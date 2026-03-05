@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Unified Audit Dashboard — Antigravity</title>
+<meta http-equiv="refresh" content="300">
+<style>
+:root {
+  --bg: #0a0a12;
+  --card: #1a1a2e;
+  --card-hover: #1f1f3a;
+  --border: #2a2a4a;
+  --text: #e0e0e0;
+  --text-dim: #888;
+  --green: #4caf50;
+  --red: #f44336;
+  --blue: #60a5fa;
+  --purple: #a78bfa;
+  --yellow: #f59e0b;
+  --cyan: #22d3ee;
+  --orange: #fb923c;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  padding: 16px;
+}
+a { color: var(--purple); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* Header */
+.header {
+  text-align: center;
+  padding: 20px 0 12px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 16px;
+}
+.header h1 { font-size: 24px; font-weight: 700; letter-spacing: 1px; }
+.header .subtitle { color: var(--text-dim); font-size: 13px; margin-top: 4px; }
+
+/* Summary cards */
+.summary-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.stat-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px 16px;
+  text-align: center;
+}
+.stat-card .label { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; }
+.stat-card .value { font-size: 28px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.stat-card .value.positive { color: var(--green); }
+.stat-card .value.negative { color: var(--red); }
+
+/* Filter bar */
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.filter-bar label { font-size: 12px; color: var(--text-dim); margin-right: 2px; }
+.filter-bar select, .filter-bar input {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 5px 8px;
+  font-size: 13px;
+}
+.filter-bar input[type="text"] { width: 160px; }
+
+/* Tabs */
+.tab-bar {
+  display: flex;
+  gap: 2px;
+  border-bottom: 2px solid var(--border);
+  margin-bottom: 16px;
+  overflow-x: auto;
+}
+.tab-btn {
+  background: transparent;
+  color: var(--text-dim);
+  border: none;
+  padding: 10px 16px;
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -2px;
+  transition: color 0.2s, border-color 0.2s;
+}
+.tab-btn:hover { color: var(--text); }
+.tab-btn.active { color: var(--purple); border-bottom-color: var(--purple); font-weight: 600; }
+
+/* Tab content */
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+/* Tables */
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.data-table th {
+  background: #0f1628;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  padding: 10px 8px;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border);
+}
+.data-table th:hover { color: var(--text); }
+.data-table td {
+  padding: 8px;
+  border-bottom: 1px solid #1a1a30;
+  vertical-align: middle;
+}
+.data-table tr:hover { background: var(--card-hover); }
+.data-table .num { text-align: right; font-variant-numeric: tabular-nums; font-family: 'Consolas', 'Fira Code', monospace; }
+
+/* Badges */
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.badge-long { background: rgba(76,175,80,0.2); color: var(--green); }
+.badge-short { background: rgba(244,67,54,0.2); color: var(--red); }
+.badge-crypto { background: rgba(167,139,250,0.2); color: var(--purple); }
+.badge-forex { background: rgba(96,165,250,0.2); color: var(--blue); }
+.badge-equity { background: rgba(34,211,238,0.2); color: var(--cyan); }
+.badge-active { background: rgba(76,175,80,0.15); color: var(--green); }
+.badge-retired { background: rgba(136,136,136,0.15); color: var(--text-dim); }
+.badge-empty { background: rgba(244,67,54,0.1); color: #777; }
+.badge-fwd { background: rgba(76,175,80,0.2); color: var(--green); }
+.badge-mixed { background: rgba(245,158,11,0.2); color: var(--yellow); }
+.badge-bt { background: rgba(96,165,250,0.2); color: var(--blue); }
+
+.pnl-pos { color: var(--green); }
+.pnl-neg { color: var(--red); }
+.pnl-zero { color: var(--text-dim); }
+
+/* Cards grid */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+.info-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+}
+.info-card h3 {
+  font-size: 15px;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.info-card .row {
+  display: flex;
+  justify-content: space-between;
+  padding: 3px 0;
+  font-size: 13px;
+}
+.info-card .row .lbl { color: var(--text-dim); }
+.info-card .row .val { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Audit log */
+.audit-entry {
+  padding: 8px 12px;
+  border-left: 3px solid var(--border);
+  margin-bottom: 6px;
+  font-size: 13px;
+  background: var(--card);
+  border-radius: 0 6px 6px 0;
+}
+.audit-entry .ts { color: var(--text-dim); font-size: 11px; }
+.audit-entry .type { font-weight: 600; color: var(--purple); }
+
+/* Empty state */
+.empty-state {
+  text-align: center;
+  padding: 40px;
+  color: var(--text-dim);
+  font-size: 14px;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .summary-row { grid-template-columns: repeat(2, 1fr); }
+  .filter-bar { flex-direction: column; }
+  .tab-btn { padding: 8px 10px; font-size: 12px; }
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Unified Audit Dashboard</h1>
+  <div class="subtitle">Birds-eye view of ALL picks, portfolios, and system performance — <span id="last-updated">loading...</span></div>
+</div>
+
+<div class="summary-row" id="summary-cards"></div>
+
+<div class="filter-bar" id="filter-bar">
+  <label>Asset:</label>
+  <select id="f-asset"><option value="">All</option><option value="CRYPTO">Crypto</option><option value="FOREX">Forex</option><option value="EQUITY">Equity</option></select>
+  <label>System:</label>
+  <select id="f-system"><option value="">All</option></select>
+  <label>Status:</label>
+  <select id="f-status"><option value="">All</option><option value="OPEN">Active</option><option value="CLOSED">Closed</option></select>
+  <label>Direction:</label>
+  <select id="f-dir"><option value="">All</option><option value="LONG">Long</option><option value="SHORT">Short</option></select>
+  <label>Search:</label>
+  <input type="text" id="f-search" placeholder="Symbol or strategy...">
+</div>
+
+<div class="tab-bar" id="tab-bar">
+  <button class="tab-btn active" data-tab="overview">Overview</button>
+  <button class="tab-btn" data-tab="active">Active Picks</button>
+  <button class="tab-btn" data-tab="closed">Closed Picks</button>
+  <button class="tab-btn" data-tab="portfolios">Portfolios</button>
+  <button class="tab-btn" data-tab="systems">Systems</button>
+  <button class="tab-btn" data-tab="btvsfwd">BT vs Forward</button>
+  <button class="tab-btn" data-tab="bundles">Bundles</button>
+  <button class="tab-btn" data-tab="audit">Audit Log</button>
+</div>
+
+<div id="tab-overview" class="tab-content active"></div>
+<div id="tab-active" class="tab-content"></div>
+<div id="tab-closed" class="tab-content"></div>
+<div id="tab-portfolios" class="tab-content"></div>
+<div id="tab-systems" class="tab-content"></div>
+<div id="tab-btvsfwd" class="tab-content"></div>
+<div id="tab-bundles" class="tab-content"></div>
+<div id="tab-audit" class="tab-content"></div>
+
+<script>
+// __DASHBOARD_DATA_PLACEHOLDER__
+const D = window.DASHBOARD_DATA || {};
+
+// ── Helpers ──
+const fmt = (n, d=1) => n != null ? Number(n).toFixed(d) : '—';
+const fmtPct = (n) => n != null ? (n >= 0 ? '+' : '') + Number(n).toFixed(2) + '%' : '—';
+const pnlClass = (n) => n > 0 ? 'pnl-pos' : n < 0 ? 'pnl-neg' : 'pnl-zero';
+const acBadge = (ac) => `<span class="badge badge-${(ac||'').toLowerCase()}">${ac||'?'}</span>`;
+const dirBadge = (d) => `<span class="badge badge-${(d||'').toLowerCase()}">${d||'?'}</span>`;
+const statusBadge = (s) => `<span class="badge badge-${s}">${s}</span>`;
+
+function el(id) { return document.getElementById(id); }
+
+// ── Summary cards ──
+function renderSummary() {
+  const s = D.summary || {};
+  const cards = [
+    { label: 'Active Picks', value: s.total_active_picks || 0 },
+    { label: 'Closed Picks', value: s.total_closed_picks || 0 },
+    { label: 'Win Rate', value: fmt(s.overall_win_rate) + '%', cls: s.overall_win_rate >= 50 ? 'positive' : 'negative' },
+    { label: 'Total PnL', value: fmtPct(s.total_pnl_pct), cls: (s.total_pnl_pct || 0) >= 0 ? 'positive' : 'negative' },
+    { label: 'Wins / Losses', value: `${s.wins || 0} / ${s.losses || 0}` },
+    { label: 'Systems', value: s.total_systems || 0 },
+    { label: 'Portfolios', value: s.total_portfolios || 0 },
+  ];
+  el('summary-cards').innerHTML = cards.map(c =>
+    `<div class="stat-card"><div class="label">${c.label}</div><div class="value ${c.cls||''}">${c.value}</div></div>`
+  ).join('');
+  el('last-updated').textContent = D.generated_at ? new Date(D.generated_at).toLocaleString() : 'unknown';
+}
+
+// ── Populate system filter ──
+function populateFilters() {
+  const sys = (D.systems || []).map(s => s.name).sort();
+  const sel = el('f-system');
+  sys.forEach(s => {
+    const o = document.createElement('option');
+    o.value = s; o.textContent = s.replace(/_/g, ' ');
+    sel.appendChild(o);
+  });
+}
+
+// ── Filtering ──
+function getFilters() {
+  return {
+    asset: el('f-asset').value,
+    system: el('f-system').value,
+    status: el('f-status').value,
+    dir: el('f-dir').value,
+    search: el('f-search').value.toUpperCase(),
+  };
+}
+function matchFilter(pick, f) {
+  if (f.asset && pick.asset_class !== f.asset) return false;
+  if (f.system && pick.source_system !== f.system) return false;
+  if (f.status && pick.status !== f.status) return false;
+  if (f.dir && pick.direction !== f.dir) return false;
+  if (f.search && !(pick.symbol||'').toUpperCase().includes(f.search) && !(pick.strategy||'').toUpperCase().includes(f.search)) return false;
+  return true;
+}
+
+// ── Sorting ──
+let sortCol = null, sortAsc = true;
+function sortPicks(picks, col) {
+  if (!col) return picks;
+  return [...picks].sort((a, b) => {
+    let va = a[col], vb = b[col];
+    if (typeof va === 'number' && typeof vb === 'number') return sortAsc ? va - vb : vb - va;
+    va = String(va||''); vb = String(vb||'');
+    return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+  });
+}
+
+// ── Picks table ──
+function picksTable(picks, cols) {
+  if (!picks.length) return '<div class="empty-state">No picks match the current filters.</div>';
+  const hdrs = cols.map(c => `<th data-col="${c.key}">${c.label}</th>`).join('');
+  const rows = picks.map(p => {
+    const tds = cols.map(c => {
+      const v = p[c.key];
+      if (c.key === 'asset_class') return `<td>${acBadge(v)}</td>`;
+      if (c.key === 'direction') return `<td>${dirBadge(v)}</td>`;
+      if (c.key === 'pnl_pct') return `<td class="num ${pnlClass(v)}">${fmtPct(v)}</td>`;
+      if (c.key === 'confidence') return `<td class="num">${fmt(v, 2)}</td>`;
+      if (c.key === 'entry_price' || c.key === 'take_profit' || c.key === 'stop_loss')
+        return `<td class="num">${v ? Number(v).toPrecision(6) : '—'}</td>`;
+      if (c.key === 'source_system') return `<td>${(v||'').replace(/_/g, ' ')}</td>`;
+      return `<td>${v || '—'}</td>`;
+    }).join('');
+    return `<tr>${tds}</tr>`;
+  }).join('');
+  return `<table class="data-table"><thead><tr>${hdrs}</tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+const activeCols = [
+  {key:'symbol',label:'Symbol'},{key:'direction',label:'Dir'},{key:'asset_class',label:'Asset'},
+  {key:'source_system',label:'System'},{key:'strategy',label:'Strategy'},
+  {key:'entry_price',label:'Entry'},{key:'take_profit',label:'TP'},{key:'stop_loss',label:'SL'},
+  {key:'confidence',label:'Conf'},{key:'pnl_pct',label:'PnL%'},{key:'timestamp',label:'Time'},
+];
+const closedCols = [
+  {key:'symbol',label:'Symbol'},{key:'direction',label:'Dir'},{key:'asset_class',label:'Asset'},
+  {key:'source_system',label:'System'},{key:'strategy',label:'Strategy'},
+  {key:'entry_price',label:'Entry'},{key:'pnl_pct',label:'PnL%'},
+  {key:'exit_reason',label:'Exit Reason'},{key:'timestamp',label:'Time'},
+];
+
+function renderPicks() {
+  const f = getFilters();
+  const activePicks = sortPicks((D.picks?.active || []).filter(p => matchFilter(p, f)), sortCol);
+  const closedPicks = sortPicks((D.picks?.recent_closed || []).filter(p => matchFilter(p, f)), sortCol);
+  el('tab-active').innerHTML = `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})</h2>` + picksTable(activePicks, activeCols);
+  el('tab-closed').innerHTML = `<h2 style="margin-bottom:12px">Recent Closed Picks (${closedPicks.length})</h2>` + picksTable(closedPicks, closedCols);
+
+  // Wire sorting
+  document.querySelectorAll('.data-table th[data-col]').forEach(th => {
+    th.addEventListener('click', () => {
+      const col = th.dataset.col;
+      if (sortCol === col) sortAsc = !sortAsc;
+      else { sortCol = col; sortAsc = true; }
+      renderPicks();
+    });
+  });
+}
+
+// ── Overview tab ──
+function renderOverview() {
+  const ac = D.performance?.by_asset_class || {};
+  let acRows = '';
+  for (const [cls, data] of Object.entries(ac)) {
+    const total = data.wins + data.losses;
+    acRows += `<tr>
+      <td>${acBadge(cls)}</td>
+      <td class="num">${data.active}</td>
+      <td class="num">${data.closed}</td>
+      <td class="num">${data.wins}</td>
+      <td class="num">${data.losses}</td>
+      <td class="num">${total > 0 ? fmt(data.win_rate) + '%' : '—'}</td>
+      <td class="num ${pnlClass(data.pnl)}">${fmtPct(data.pnl)}</td>
+    </tr>`;
+  }
+
+  // Top systems by WR
+  const topSys = [...(D.systems || [])].filter(s => s.closed_picks >= 5).sort((a,b) => b.win_rate - a.win_rate).slice(0, 8);
+  let sysRows = topSys.map(s => `<tr>
+    <td>${s.name.replace(/_/g, ' ')}</td>
+    <td class="num">${s.active_picks}</td>
+    <td class="num">${s.closed_picks}</td>
+    <td class="num">${fmt(s.win_rate)}%</td>
+    <td class="num ${pnlClass(s.total_pnl_pct)}">${fmtPct(s.total_pnl_pct)}</td>
+    <td>${statusBadge(s.status)}</td>
+  </tr>`).join('');
+
+  el('tab-overview').innerHTML = `
+    <h2 style="margin-bottom:12px">Asset Class Breakdown</h2>
+    <table class="data-table"><thead><tr>
+      <th>Asset Class</th><th>Active</th><th>Closed</th><th>Wins</th><th>Losses</th><th>Win Rate</th><th>PnL</th>
+    </tr></thead><tbody>${acRows}</tbody></table>
+
+    <h2 style="margin:20px 0 12px">Top Systems by Win Rate (min 5 closed)</h2>
+    <table class="data-table"><thead><tr>
+      <th>System</th><th>Active</th><th>Closed</th><th>Win Rate</th><th>Total PnL</th><th>Status</th>
+    </tr></thead><tbody>${sysRows}</tbody></table>
+  `;
+}
+
+// ── Portfolios tab ──
+function renderPortfolios() {
+  const ports = D.portfolios || [];
+  if (!ports.length) { el('tab-portfolios').innerHTML = '<div class="empty-state">No portfolios found.</div>'; return; }
+  el('tab-portfolios').innerHTML = '<div class="card-grid">' + ports.map(p => `
+    <div class="info-card">
+      <h3>${p.name} <span class="badge badge-${p.source === 'paper_trading' ? 'active' : 'bt'}" style="font-size:10px">${p.source.replace(/_/g,' ')}</span></h3>
+      <div class="row"><span class="lbl">Equity</span><span class="val">$${Number(p.equity||0).toLocaleString()}</span></div>
+      <div class="row"><span class="lbl">PnL</span><span class="val ${pnlClass(p.pnl_pct)}">${fmtPct(p.pnl_pct)}</span></div>
+      <div class="row"><span class="lbl">Win Rate</span><span class="val">${fmt(p.win_rate)}%</span></div>
+      <div class="row"><span class="lbl">Trades</span><span class="val">${p.total_trades || 0}</span></div>
+      <div class="row"><span class="lbl">Positions</span><span class="val">${p.positions || 0}</span></div>
+      <div class="row"><span class="lbl">Max DD</span><span class="val pnl-neg">${p.max_drawdown ? fmt(p.max_drawdown) + '%' : '—'}</span></div>
+    </div>
+  `).join('') + '</div>';
+}
+
+// ── Systems tab ──
+function renderSystems() {
+  const sys = D.systems || [];
+  if (!sys.length) { el('tab-systems').innerHTML = '<div class="empty-state">No systems found.</div>'; return; }
+  el('tab-systems').innerHTML = '<div class="card-grid">' + sys.map(s => `
+    <div class="info-card">
+      <h3>${s.name.replace(/_/g,' ')} ${statusBadge(s.status)}</h3>
+      <div class="row"><span class="lbl">Active</span><span class="val">${s.active_picks}</span></div>
+      <div class="row"><span class="lbl">Closed</span><span class="val">${s.closed_picks}</span></div>
+      <div class="row"><span class="lbl">Win Rate</span><span class="val">${fmt(s.win_rate)}%</span></div>
+      <div class="row"><span class="lbl">Avg PnL</span><span class="val ${pnlClass(s.avg_pnl_pct)}">${fmtPct(s.avg_pnl_pct)}</span></div>
+      <div class="row"><span class="lbl">Total PnL</span><span class="val ${pnlClass(s.total_pnl_pct)}">${fmtPct(s.total_pnl_pct)}</span></div>
+      <div class="row"><span class="lbl">Assets</span><span class="val">${(s.asset_classes||[]).map(a => acBadge(a)).join(' ')}</span></div>
+      <div class="row"><span class="lbl">Last Signal</span><span class="val" style="font-size:11px">${s.last_signal_at ? new Date(s.last_signal_at).toLocaleDateString() : '—'}</span></div>
+    </div>
+  `).join('') + '</div>';
+}
+
+// ── BT vs Forward tab ──
+function renderBtVsFwd() {
+  const data = D.backtest_vs_forward || [];
+  if (!data.length) { el('tab-btvsfwd').innerHTML = '<div class="empty-state">No backtest vs forward data available. Run backfill first.</div>'; return; }
+  const rows = data.map(r => {
+    const decayCls = r.decay != null ? (r.decay >= 0 ? 'pnl-pos' : 'pnl-neg') : '';
+    return `<tr>
+      <td>${r.strategy}</td>
+      <td class="num">${r.bt_wr != null ? fmt(r.bt_wr) + '%' : '—'}</td>
+      <td class="num">${r.fwd_wr != null ? fmt(r.fwd_wr) + '%' : '—'}</td>
+      <td class="num ${decayCls}">${r.decay != null ? (r.decay >= 0 ? '+' : '') + fmt(r.decay) + '%' : '—'}</td>
+      <td class="num">${r.bt_trades || 0}</td>
+      <td class="num">${r.fwd_trades || 0}</td>
+    </tr>`;
+  }).join('');
+  el('tab-btvsfwd').innerHTML = `
+    <h2 style="margin-bottom:12px">Backtest vs Forward Performance (${data.length} strategies)</h2>
+    <table class="data-table"><thead><tr>
+      <th>Strategy</th><th>BT Win Rate</th><th>FWD Win Rate</th><th>Decay</th><th>BT Trades</th><th>FWD Trades</th>
+    </tr></thead><tbody>${rows}</tbody></table>
+  `;
+}
+
+// ── Bundles tab ──
+function renderBundles() {
+  const bundles = D.bundles || [];
+  if (!bundles.length) { el('tab-bundles').innerHTML = '<div class="empty-state">No bundles found.</div>'; return; }
+  el('tab-bundles').innerHTML = '<div class="card-grid">' + bundles.map(b => {
+    const conf = b.confidence || 'backtest-projected';
+    const confCls = conf === 'forward-confirmed' ? 'fwd' : conf === 'mixed' ? 'mixed' : 'bt';
+    const confLabel = conf === 'forward-confirmed' ? 'Forward Confirmed' : conf === 'mixed' ? 'Mixed' : 'Backtest Projected';
+    const tb = b.trade_breakdown || {};
+    const bt = b.backtest || {};
+    return `<div class="info-card">
+      <h3>#${b.rank || '?'} ${b.name || 'Unknown'}</h3>
+      <div style="margin-bottom:8px"><span class="badge badge-${confCls}">${confLabel}</span></div>
+      <div class="row"><span class="lbl">Win Rate</span><span class="val">${fmt(bt.win_rate || tb.blended_wr)}%</span></div>
+      <div class="row"><span class="lbl">Total PnL</span><span class="val ${pnlClass(bt.total_return)}">${fmtPct(bt.total_return)}</span></div>
+      <div class="row"><span class="lbl">FWD Trades</span><span class="val">${tb.forward_trades || 0}</span></div>
+      <div class="row"><span class="lbl">BT Trades</span><span class="val">${tb.backtest_trades || 0}</span></div>
+      <div class="row"><span class="lbl">Quality Score</span><span class="val">${fmt(b.quality_score)}</span></div>
+      <div class="row"><span class="lbl">Strategies</span><span class="val">${(b.strategies||[]).length}</span></div>
+    </div>`;
+  }).join('') + '</div>';
+}
+
+// ── Audit log tab ──
+function renderAuditLog() {
+  const events = D.audit_events || [];
+  const filters = D.filter_events || [];
+  if (!events.length && !filters.length) {
+    el('tab-audit').innerHTML = '<div class="empty-state">No audit events found.</div>';
+    return;
+  }
+  let html = '<h2 style="margin-bottom:12px">Recent Audit Events</h2>';
+  if (events.length) {
+    html += events.map(e => `
+      <div class="audit-entry">
+        <span class="type">${e.event_type}</span>
+        ${e.symbol ? ` <span class="badge badge-crypto">${e.symbol}</span>` : ''}
+        ${e.origin ? ` <span style="color:var(--text-dim);font-size:11px">[${e.origin}]</span>` : ''}
+        <div class="ts">${e.timestamp}</div>
+      </div>
+    `).join('');
+  }
+  if (filters.length) {
+    html += '<h2 style="margin:20px 0 12px">Recent Filter Decisions</h2>';
+    html += filters.map(f => `
+      <div class="audit-entry" style="border-left-color:var(--yellow)">
+        <span class="type" style="color:var(--yellow)">${f.filter_reason}</span>
+        ${f.symbol ? ` <span class="badge badge-crypto">${f.symbol}</span>` : ''}
+        ${f.source_system ? ` <span style="color:var(--text-dim);font-size:11px">[${f.source_system}]</span>` : ''}
+        ${f.details ? `<div style="color:var(--text-dim);font-size:12px;margin-top:2px">${f.details}</div>` : ''}
+        <div class="ts">${f.timestamp}</div>
+      </div>
+    `).join('');
+  }
+  el('tab-audit').innerHTML = html;
+}
+
+// ── Tab switching ──
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    el('tab-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+// ── Filter events ──
+['f-asset', 'f-system', 'f-status', 'f-dir'].forEach(id => {
+  el(id).addEventListener('change', renderPicks);
+});
+el('f-search').addEventListener('input', renderPicks);
+
+// ── Initial render ──
+function init() {
+  if (!D.generated_at) {
+    document.body.innerHTML = '<div class="empty-state" style="margin-top:100px"><h2>No data loaded</h2><p>Run the generator: <code>python -m audit_trail.dashboard_generator</code></p></div>';
+    return;
+  }
+  renderSummary();
+  populateFilters();
+  renderOverview();
+  renderPicks();
+  renderPortfolios();
+  renderSystems();
+  renderBtVsFwd();
+  renderBundles();
+  renderAuditLog();
+}
+init();
+</script>
+</body>
+</html>

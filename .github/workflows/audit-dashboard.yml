@@ -1,0 +1,136 @@
+name: Unified Audit Dashboard
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  push:
+    branches: [main]
+    paths:
+      - 'audit_trail/dashboard_generator.py'
+      - 'audit_dashboard/template.html'
+      - '.github/workflows/audit-dashboard.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  generate-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Generate dashboard payload and build HTML
+        run: python -m audit_trail.dashboard_generator
+
+      - name: Commit updated data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add audit_trail/data/dashboard_payload.json audit_dashboard/index.html
+          git diff --cached --quiet && echo "No changes to commit" && exit 0
+          git commit -m "chore(audit-dashboard): refresh payload [skip ci]"
+          git pull --rebase origin main || true
+          git push
+
+      - name: Deploy to findtorontoevents.ca via FTP
+        continue-on-error: true
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASS: ${{ secrets.FTP_PASS }}
+        run: |
+          python3 - <<'PYEOF'
+          import ftplib, os, sys
+          from pathlib import Path
+
+          host = os.environ.get("FTP_HOST", "")
+          user = os.environ.get("FTP_USER", "")
+          pwd  = os.environ.get("FTP_PASS", "")
+          if not all([host, user, pwd]):
+              print("FTP credentials not set, skipping")
+              sys.exit(0)
+
+          src = Path("audit_dashboard/index.html")
+          if not src.exists():
+              print("index.html not found, skipping")
+              sys.exit(0)
+
+          SITE_ROOT = "findtorontoevents.ca"
+          try:
+              ftp = ftplib.FTP(host, timeout=30)
+              ftp.login(user, pwd)
+              ftp.cwd(SITE_ROOT)
+              try:
+                  ftp.mkd("audit")
+              except Exception:
+                  pass
+              ftp.cwd("audit")
+              with open(src, "rb") as f:
+                  ftp.storbinary("STOR index.html", f)
+              print(f"Uploaded {src.stat().st_size} bytes to findtorontoevents.ca/audit/")
+              ftp.quit()
+          except Exception as e:
+              print(f"FTP failed: {e}")
+              sys.exit(1)
+          PYEOF
+
+      - name: Deploy to torontoevent.net via FTP
+        continue-on-error: true
+        env:
+          FTP_HOST: ${{ secrets.FTPGODADDYHOST_TE_DOTNET }}
+          FTP_USER: ${{ secrets.FTPGODADDYUSER }}
+          FTP_PASS: ${{ secrets.FTPGODADDYPASS }}
+        run: |
+          python3 - <<'PYEOF'
+          import ftplib, os, sys
+          from pathlib import Path
+
+          host = os.environ.get("FTP_HOST", "")
+          user = os.environ.get("FTP_USER", "")
+          pwd  = os.environ.get("FTP_PASS", "")
+          if not all([host, user, pwd]):
+              print("FTP credentials not set, skipping")
+              sys.exit(0)
+
+          src = Path("audit_dashboard/index.html")
+          if not src.exists():
+              print("index.html not found, skipping")
+              sys.exit(0)
+
+          try:
+              ftp = ftplib.FTP(host, timeout=30)
+              ftp.login(user, pwd)
+              try:
+                  ftp.mkd("audit")
+              except Exception:
+                  pass
+              ftp.cwd("audit")
+              with open(src, "rb") as f:
+                  ftp.storbinary("STOR index.html", f)
+              print(f"Uploaded {src.stat().st_size} bytes to torontoevent.net/audit/")
+              ftp.quit()
+          except Exception as e:
+              print(f"FTP failed: {e}")
+              sys.exit(1)
+          PYEOF
+
+      - name: Verify URLs
+        if: always()
+        run: |
+          sleep 8
+          echo "=== Checking live URLs ==="
+          s1=$(curl -o /dev/null -s -w "%{http_code}" --max-time 15 "https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/" 2>/dev/null || echo "000")
+          s2=$(curl -o /dev/null -s -w "%{http_code}" --max-time 15 "https://findtorontoevents.ca/audit/" 2>/dev/null || echo "000")
+          s3=$(curl -o /dev/null -s -w "%{http_code}" --max-time 15 "https://torontoevent.net/audit/" 2>/dev/null || echo "000")
+          echo "GitHub Pages:             $s1"
+          echo "findtorontoevents.ca/audit: $s2"
+          echo "torontoevent.net/audit:     $s3"

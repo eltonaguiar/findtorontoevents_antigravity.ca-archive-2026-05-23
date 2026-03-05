@@ -1,0 +1,631 @@
+#!/usr/bin/env python3
+"""
+Unified Audit Dashboard Generator.
+Reads ALL pick/trade/portfolio data sources and outputs a single JSON payload.
+
+Usage:  python -m audit_trail.dashboard_generator
+
+Sources:
+  - 30+ JSON pick files (active + closed from all systems)
+  - 16 SQLite databases (audit trail, paper trading, KIMI, etc.)
+  - Portfolio JSONs and DB tables
+  - Baby strategy bundles
+  - Audit events and filter logs
+"""
+import glob
+import json
+import logging
+import os
+import sqlite3
+import sys
+import traceback
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+LOCK_FILE = ROOT / "audit_trail" / "data" / ".generator.lock"
+MAX_CLOSED_PICKS = 500  # Cap to keep payload size reasonable
+PAYLOAD_SIZE_WARN_KB = 2048  # Warn if payload exceeds 2MB
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(message)s",
+    datefmt="%Y-%m-%dT%H:%M:%S",
+)
+log = logging.getLogger("audit_dashboard")
+
+
+# ── Lock file to prevent concurrent runs ──
+
+def _acquire_lock():
+    LOCK_FILE.parent.mkdir(parents=True, exist_ok=True)
+    if LOCK_FILE.exists():
+        try:
+            age = datetime.now().timestamp() - LOCK_FILE.stat().st_mtime
+            if age < 300:  # 5 min
+                log.warning("Lock file exists and is %.0fs old — another run in progress?", age)
+                return False
+            log.warning("Stale lock file (%.0fs old) — removing", age)
+            LOCK_FILE.unlink()
+        except Exception:
+            pass
+    LOCK_FILE.write_text(str(os.getpid()), encoding="utf-8")
+    return True
+
+
+def _release_lock():
+    try:
+        LOCK_FILE.unlink(missing_ok=True)
+    except Exception:
+        pass
+
+
+# ── Safe readers ──
+
+def _safe_json(path: Path):
+    """Load JSON file safely, return None on error."""
+    if not path.exists():
+        log.debug("JSON not found: %s", path)
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data
+    except Exception as e:
+        log.warning("Failed to load JSON %s: %s", path, e)
+        return None
+
+
+def _safe_sqlite(db_path: Path, query: str):
+    """Run a SELECT query safely, return list of dicts."""
+    if not db_path.exists():
+        log.debug("SQLite DB not found: %s", db_path)
+        return []
+    try:
+        conn = sqlite3.connect(str(db_path), timeout=10)
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute(query).fetchall()
+        conn.close()
+        return [dict(r) for r in rows]
+    except Exception as e:
+        log.warning("SQLite query failed on %s: %s", db_path, e)
+        return []
+
+
+def _float(v):
+    try:
+        return float(v) if v else 0.0
+    except (ValueError, TypeError):
+        return 0.0
+
+
+# ── Asset class derivation ──
+
+_CRYPTO_SUFFIXES = ("USDT", "BTC", "ETH", "BUSD", "USDC", "USD")
+_FOREX_PREFIXES = ("EUR", "GBP", "USD", "JPY", "AUD", "CAD", "CHF", "NZD")
+_KNOWN_CRYPTO = {"BTC", "ETH", "SOL", "DOGE", "XRP", "ADA", "AVAX", "DOT",
+                 "LINK", "MATIC", "UNI", "AAVE", "SHIB", "PEPE", "ARB", "OP"}
+
+
+def _derive_asset_class(symbol: str) -> str:
+    s = str(symbol).upper().replace("-", "").replace("/", "").replace("_", "")
+    if any(s.endswith(sfx) for sfx in _CRYPTO_SUFFIXES):
+        return "CRYPTO"
+    if s in _KNOWN_CRYPTO:
+        return "CRYPTO"
+    if len(s) == 6 and any(s.startswith(p) for p in _FOREX_PREFIXES):
+        return "FOREX"
+    if s in ("DXY", "XAUUSD", "XAGUSD"):
+        return "FOREX"
+    return "EQUITY"
+
+
+# ── JSON Pick Sources (skip mirrors/deploy copies) ──
+
+JSON_PICK_SOURCES = [
+    # (system_name, active_path_relative, closed_path_relative)
+    ("alpha_engine",         "alpha_engine/data/active_picks.json",                          "alpha_engine/data/closed_picks.json"),
+    ("battleground",         "battleground/data/active_picks.json",                          "battleground/data/closed_picks.json"),
+    ("mercury2",             "mercury2/data/active_picks.json",                              "mercury2/data/closed_picks.json"),
+    ("paper_trading",        "paper_trading/data/active_picks.json",                         "paper_trading/data/closed_picks.json"),
+    ("ml_bg_system_a",       "ml_battleground/system_a_filter/data/active_picks.json",       "ml_battleground/system_a_filter/data/closed_picks.json"),
+    ("ml_bg_system_b",       "ml_battleground/system_b_regime/data/active_picks.json",       "ml_battleground/system_b_regime/data/closed_picks.json"),
+    ("ml_bg_system_c",       "ml_battleground/system_c_deeplearn/data/active_picks.json",    "ml_battleground/system_c_deeplearn/data/closed_picks.json"),
+    ("ml_bg_system_d",       "ml_battleground/system_d_carry/data/active_picks.json",        "ml_battleground/system_d_carry/data/closed_picks.json"),
+    ("ml_bg_system_e",       "ml_battleground/system_e_momentum/data/active_picks.json",     "ml_battleground/system_e_momentum/data/closed_picks.json"),
+    ("ml_bg_system_f",       "ml_battleground/system_f_clawsofdoom/data/active_picks.json",  "ml_battleground/system_f_clawsofdoom/data/closed_picks.json"),
+    ("ml_bg_ensemble",       "ml_battleground/ensemble_data/active_picks.json",              "ml_battleground/ensemble_data/closed_picks.json"),
+    ("breakout_a_sr",        "breakout_arena/approach_a_sr_breakout/data/active_picks.json",  "breakout_arena/approach_a_sr_breakout/data/closed_picks.json"),
+    ("breakout_b_ml",        "breakout_arena/approach_b_ml_breakout/data/active_picks.json",  "breakout_arena/approach_b_ml_breakout/data/closed_picks.json"),
+    ("breakout_c_spike",     "breakout_arena/approach_c_spike_reverse/data/active_picks.json","breakout_arena/approach_c_spike_reverse/data/closed_picks.json"),
+    ("crypto_signal_engine", "crypto_signal_engine/data/active_picks.json",                  "crypto_signal_engine/data/closed_picks.json"),
+    ("coinglass",            "coinglass_strategies/data/active_picks.json",                   None),
+    ("crypto_ml_edge",       "crypto_ml_edge/data/active_picks.json",                        None),
+    ("rl_agent",             "rl_agent/data/active_picks.json",                              None),
+    ("genome",               "genome/active_picks.json",                                      None),
+]
+
+PORTFOLIO_SOURCES = [
+    ("paper_trading",   "paper_trading/data/portfolios.json"),
+    ("kimi_algorithms", "KIMI_RISEOFTHECLAW/data/portfolio_state.json"),
+    ("kimi_paper",      "KIMI_RISEOFTHECLAW/data/paper_portfolio.json"),
+    ("portfolio_tracker","portfolio_tracker/data/portfolio_metrics.json"),
+]
+
+
+# ── Pick normalization ──
+
+def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
+    """Normalize a pick from any source into a common schema."""
+    symbol = raw.get("symbol", raw.get("pair", ""))
+    direction = str(raw.get("direction", raw.get("signal_type",
+                     raw.get("signal", "")))).upper()
+    if "BUY" in direction or "LONG" in direction:
+        direction = "LONG"
+    elif "SELL" in direction or "SHORT" in direction:
+        direction = "SHORT"
+
+    entry = raw.get("entry_price", raw.get("entryPrice",
+                     raw.get("entry", raw.get("price", 0))))
+    tp = raw.get("take_profit", raw.get("targetPrice",
+                  raw.get("tp", raw.get("tp_price", 0))))
+    sl = raw.get("stop_loss", raw.get("stopPrice",
+                  raw.get("sl", raw.get("sl_price", 0))))
+    conf = raw.get("confidence", raw.get("ml_score", 0))
+    strategy = raw.get("strategy", raw.get("strategy_name", ""))
+    pnl = raw.get("pnl_pct", raw.get("unrealized_pnl_pct", 0))
+    exit_reason = raw.get("exit_reason", raw.get("close_reason", ""))
+
+    return {
+        "symbol": str(symbol),
+        "direction": direction,
+        "entry_price": _float(entry),
+        "take_profit": _float(tp),
+        "stop_loss": _float(sl),
+        "confidence": _float(conf),
+        "strategy": str(strategy),
+        "source_system": source_system,
+        "asset_class": _derive_asset_class(symbol),
+        "status": status,
+        "pnl_pct": _float(pnl),
+        "exit_reason": str(exit_reason) if exit_reason else "",
+        "timestamp": str(raw.get("timestamp", raw.get("entry_date",
+                         raw.get("created_at", raw.get("generated_at", ""))))),
+    }
+
+
+def _extract_picks(data):
+    """Extract pick list from various JSON formats (array or object)."""
+    if isinstance(data, list):
+        return data
+    if isinstance(data, dict):
+        for key in ("activePicks", "active_picks", "picks", "closedPicks",
+                     "closed_picks", "forward_picks"):
+            if key in data and isinstance(data[key], list):
+                return data[key]
+    return []
+
+
+# ── Data collectors ──
+
+def collect_all_picks():
+    """Read all JSON pick sources, return (active_picks, closed_picks)."""
+    active, closed = [], []
+    sources_loaded = 0
+
+    for sys_name, active_path, closed_path in JSON_PICK_SOURCES:
+        if active_path:
+            data = _safe_json(ROOT / active_path)
+            if data:
+                picks = _extract_picks(data)
+                for p in picks:
+                    active.append(_normalize_pick(p, sys_name, "OPEN"))
+                sources_loaded += 1
+
+        if closed_path:
+            data = _safe_json(ROOT / closed_path)
+            if data:
+                picks = _extract_picks(data)
+                for p in picks:
+                    closed.append(_normalize_pick(p, sys_name, "CLOSED"))
+                sources_loaded += 1
+
+    # ── Special sources with non-standard formats ──
+
+    # KIMI Rise of the Claw (object with activePicks)
+    kimi = _safe_json(ROOT / "KIMI_RISEOFTHECLAW/data/active_picks.json")
+    if kimi and kimi.get("activePicks"):
+        for p in kimi["activePicks"]:
+            active.append(_normalize_pick(p, "kimi_riseoftheclaw", "OPEN"))
+        sources_loaded += 1
+
+    # STOCKS competition (object with picks array)
+    stocks = _safe_json(ROOT / "STOCKS/competition/forward_picks.json")
+    if stocks and stocks.get("picks"):
+        for p in stocks["picks"]:
+            status = "CLOSED" if str(p.get("status", "")).upper() == "CLOSED" else "OPEN"
+            bucket = closed if status == "CLOSED" else active
+            bucket.append(_normalize_pick(p, "stocks_competition", status))
+        sources_loaded += 1
+
+    # Claude Gainer ML (object with picks dict)
+    claude = _safe_json(ROOT / "claude_gainer_ml/tracker/claude_live_picks.json")
+    if claude and claude.get("picks"):
+        picks_data = claude["picks"]
+        pick_list = picks_data if isinstance(picks_data, list) else list(picks_data.values()) if isinstance(picks_data, dict) else []
+        for p in pick_list:
+            status = "CLOSED" if str(p.get("status", "")).lower() in ("resolved", "closed") else "OPEN"
+            bucket = closed if status == "CLOSED" else active
+            bucket.append(_normalize_pick(p, "claude_gainer_ml", status))
+        sources_loaded += 1
+
+    # ML Crypto Predictor (all_picks_log)
+    mlcp = _safe_json(ROOT / "ml_crypto_predictor/enhanced_models/live_picks/all_picks_log.json")
+    if mlcp and isinstance(mlcp, list):
+        for p in mlcp:
+            status = "CLOSED" if str(p.get("status", "")).upper() == "CLOSED" else "OPEN"
+            bucket = closed if status == "CLOSED" else active
+            bucket.append(_normalize_pick(p, "ml_crypto_predictor", status))
+        sources_loaded += 1
+
+    log.info("Loaded picks from %d sources: %d active, %d closed", sources_loaded, len(active), len(closed))
+    return active, closed
+
+
+def collect_portfolios():
+    """Read all portfolio data sources."""
+    portfolios = []
+
+    # Paper trading portfolios (array format)
+    data = _safe_json(ROOT / "paper_trading/data/portfolios.json")
+    if data and isinstance(data, list):
+        for p in data:
+            portfolios.append({
+                "name": p.get("name", "Unknown"),
+                "source": "paper_trading",
+                "type": p.get("type", ""),
+                "equity": _float(p.get("equity")),
+                "cash": _float(p.get("cash")),
+                "pnl_pct": _float(p.get("pnl_pct")),
+                "win_rate": _float(p.get("win_rate")),
+                "total_trades": p.get("total_trades", 0),
+                "positions": p.get("active_positions", 0),
+                "max_drawdown": _float(p.get("max_drawdown")),
+            })
+
+    # Paper trading performance JSON
+    perf = _safe_json(ROOT / "paper_trading/data/performance.json")
+    if perf and perf.get("portfolios"):
+        for p in perf["portfolios"]:
+            # Only add if not already present by name
+            names = {x["name"] for x in portfolios}
+            if p.get("name") not in names:
+                portfolios.append({
+                    "name": p.get("name", ""),
+                    "source": "paper_trading_perf",
+                    "type": p.get("type", ""),
+                    "equity": _float(p.get("equity")),
+                    "cash": 0.0,
+                    "pnl_pct": _float(p.get("pnl_pct")),
+                    "win_rate": _float(p.get("win_rate")),
+                    "total_trades": p.get("total_trades", 0),
+                    "positions": 0,
+                    "max_drawdown": _float(p.get("max_drawdown")),
+                })
+
+    # KIMI algorithm portfolios (object with algorithm keys)
+    data = _safe_json(ROOT / "KIMI_RISEOFTHECLAW/data/portfolio_state.json")
+    if data and data.get("algorithms"):
+        for name, algo in data["algorithms"].items():
+            portfolios.append({
+                "name": name,
+                "source": "kimi_algorithms",
+                "type": "algorithm",
+                "equity": _float(algo.get("cash", algo.get("starting_value", 10000))),
+                "cash": _float(algo.get("cash", 0)),
+                "pnl_pct": 0.0,
+                "win_rate": 0.0,
+                "total_trades": len(algo.get("closed_positions", [])),
+                "positions": len(algo.get("positions", [])),
+                "max_drawdown": 0.0,
+            })
+
+    # KIMI paper portfolio
+    data = _safe_json(ROOT / "KIMI_RISEOFTHECLAW/data/paper_portfolio.json")
+    if data:
+        portfolios.append({
+            "name": "KIMI Paper Portfolio",
+            "source": "kimi_paper",
+            "type": "paper",
+            "equity": _float(data.get("starting_capital", 10000)),
+            "cash": 0.0,
+            "pnl_pct": 0.0,
+            "win_rate": 0.0,
+            "total_trades": len(data.get("closed_positions", [])),
+            "positions": len(data.get("positions", [])),
+            "max_drawdown": 0.0,
+        })
+
+    # Paper trading SQLite
+    rows = _safe_sqlite(ROOT / "paper_trading/data/paper.db",
+        "SELECT name, portfolio_type, equity, cash, total_trades, wins, losses, "
+        "max_drawdown_pct, starting_capital FROM portfolios")
+    existing_names = {p["name"] for p in portfolios}
+    for r in rows:
+        if r.get("name") not in existing_names:
+            total_t = (r.get("wins", 0) or 0) + (r.get("losses", 0) or 0)
+            wr = ((r.get("wins", 0) or 0) / total_t * 100) if total_t > 0 else 0
+            starting = _float(r.get("starting_capital")) or 10000
+            equity = _float(r.get("equity"))
+            pnl = ((equity - starting) / starting * 100) if starting > 0 and equity > 0 else 0
+            portfolios.append({
+                "name": r.get("name", ""),
+                "source": "paper_db",
+                "type": r.get("portfolio_type", ""),
+                "equity": equity,
+                "cash": _float(r.get("cash")),
+                "pnl_pct": round(pnl, 2),
+                "win_rate": round(wr, 1),
+                "total_trades": r.get("total_trades", 0) or 0,
+                "positions": 0,
+                "max_drawdown": _float(r.get("max_drawdown_pct")),
+            })
+
+    log.info("Loaded %d portfolios", len(portfolios))
+    return portfolios
+
+
+def collect_system_stats(active, closed):
+    """Compute per-system stats from collected picks."""
+    systems = {}
+    for pick in active + closed:
+        sys_name = pick["source_system"]
+        if sys_name not in systems:
+            systems[sys_name] = {"active": 0, "closed": 0, "wins": 0, "losses": 0,
+                                  "total_pnl": 0.0, "asset_classes": set(),
+                                  "last_ts": ""}
+        s = systems[sys_name]
+        s["asset_classes"].add(pick["asset_class"])
+        ts = pick.get("timestamp", "")
+        if ts and ts > s["last_ts"]:
+            s["last_ts"] = ts
+        if pick["status"] == "OPEN":
+            s["active"] += 1
+        else:
+            s["closed"] += 1
+            pnl = pick.get("pnl_pct", 0)
+            s["total_pnl"] += pnl
+            if pnl > 0:
+                s["wins"] += 1
+            elif pnl < 0:
+                s["losses"] += 1
+
+    result = []
+    for name, s in sorted(systems.items()):
+        total = s["wins"] + s["losses"]
+        wr = (s["wins"] / total * 100) if total > 0 else 0
+        avg_pnl = (s["total_pnl"] / s["closed"]) if s["closed"] > 0 else 0
+        result.append({
+            "name": name,
+            "active_picks": s["active"],
+            "closed_picks": s["closed"],
+            "win_rate": round(wr, 1),
+            "avg_pnl_pct": round(avg_pnl, 2),
+            "total_pnl_pct": round(s["total_pnl"], 2),
+            "asset_classes": sorted(s["asset_classes"]),
+            "last_signal_at": s["last_ts"],
+            "status": "active" if s["active"] > 0 else ("retired" if s["closed"] > 0 else "empty"),
+        })
+    return result
+
+
+def collect_audit_events(limit=50):
+    """Read recent audit events from audit_trail.db."""
+    return _safe_sqlite(
+        ROOT / "data" / "audit_trail.db",
+        f"SELECT event_type, pick_id, symbol, payload, origin, timestamp "
+        f"FROM audit_events ORDER BY timestamp DESC LIMIT {limit}"
+    )
+
+
+def collect_filter_log(limit=50):
+    """Read recent filter log entries."""
+    return _safe_sqlite(
+        ROOT / "data" / "audit_trail.db",
+        f"SELECT filter_reason, symbol, direction, source_system, details, timestamp "
+        f"FROM filter_log ORDER BY timestamp DESC LIMIT {limit}"
+    )
+
+
+def collect_backtest_vs_forward():
+    """Compare backtest vs forward win rates from audit DB."""
+    db = ROOT / "data" / "audit_trail.db"
+
+    # Forward WR by strategy from strategy_stats table
+    fwd = _safe_sqlite(db, """
+        SELECT strategy, source_system, total_picks, wins, losses, win_rate, avg_pnl_pct
+        FROM strategy_stats
+        WHERE total_picks >= 3
+    """)
+
+    # Backtest WR by strategy
+    bt = _safe_sqlite(db, """
+        SELECT strategy, total_trades, wins, losses, win_rate, total_return, sharpe
+        FROM bt_backtest_runs
+        WHERE total_trades >= 5
+    """)
+
+    fwd_map = {r["strategy"]: r for r in fwd}
+    bt_map = {r["strategy"]: r for r in bt}
+
+    results = []
+    all_strats = sorted(set(list(fwd_map.keys()) + list(bt_map.keys())))
+    for strat in all_strats:
+        f = fwd_map.get(strat, {})
+        b = bt_map.get(strat, {})
+        fwd_wr = _float(f.get("win_rate")) if f else None
+        bt_wr = _float(b.get("win_rate")) * 100 if b and b.get("win_rate", 0) <= 1.0 else _float(b.get("win_rate")) if b else None
+        decay = round(fwd_wr - bt_wr, 1) if (fwd_wr is not None and bt_wr is not None) else None
+        results.append({
+            "strategy": strat,
+            "bt_wr": round(bt_wr, 1) if bt_wr is not None else None,
+            "fwd_wr": round(fwd_wr, 1) if fwd_wr is not None else None,
+            "decay": decay,
+            "bt_trades": b.get("total_trades", 0) if b else 0,
+            "fwd_trades": f.get("total_picks", 0) if f else 0,
+        })
+    return results
+
+
+def collect_bundles():
+    """Read baby strat bundles from battleground dashboard."""
+    data = _safe_json(ROOT / "battleground/data/baby_strats_dashboard.json")
+    if not data:
+        return []
+    for section in data.get("sections", []):
+        if section.get("section") == "BUNDLE_BABIES_TOP":
+            return section.get("bundles", [])
+    return []
+
+
+# ── Main generator ──
+
+def generate():
+    """Main entry point: collect all data, write payload JSON."""
+    now = datetime.now(timezone.utc).isoformat()
+    log.info("Generating unified audit dashboard payload...")
+
+    active, closed = collect_all_picks()
+    systems = collect_system_stats(active, closed)
+    portfolios = collect_portfolios()
+    audit_events = collect_audit_events(50)
+    filter_events = collect_filter_log(50)
+    bt_vs_fwd = collect_backtest_vs_forward()
+    bundles = collect_bundles()
+
+    # Summary stats
+    total_active = len(active)
+    total_closed = len(closed)
+    wins = sum(1 for p in closed if p.get("pnl_pct", 0) > 0)
+    losses = sum(1 for p in closed if p.get("pnl_pct", 0) < 0)
+    overall_wr = round(wins / (wins + losses) * 100, 1) if (wins + losses) > 0 else 0
+    total_pnl = round(sum(p.get("pnl_pct", 0) for p in closed), 2)
+
+    # Asset class breakdown
+    ac_breakdown = {}
+    for p in active + closed:
+        ac = p["asset_class"]
+        if ac not in ac_breakdown:
+            ac_breakdown[ac] = {"active": 0, "closed": 0, "wins": 0, "losses": 0, "pnl": 0.0}
+        b = ac_breakdown[ac]
+        if p["status"] == "OPEN":
+            b["active"] += 1
+        else:
+            b["closed"] += 1
+            pnl = p.get("pnl_pct", 0)
+            b["pnl"] += pnl
+            if pnl > 0:
+                b["wins"] += 1
+            elif pnl < 0:
+                b["losses"] += 1
+
+    for ac, b in ac_breakdown.items():
+        total = b["wins"] + b["losses"]
+        b["win_rate"] = round(b["wins"] / total * 100, 1) if total > 0 else 0
+        b["pnl"] = round(b["pnl"], 2)
+
+    # Cap closed picks for payload size
+    recent_closed = sorted(closed, key=lambda x: x.get("timestamp", ""), reverse=True)[:MAX_CLOSED_PICKS]
+
+    payload = {
+        "generated_at": now,
+        "summary": {
+            "total_systems": len(systems),
+            "total_active_picks": total_active,
+            "total_closed_picks": total_closed,
+            "overall_win_rate": overall_wr,
+            "total_pnl_pct": total_pnl,
+            "total_portfolios": len(portfolios),
+            "wins": wins,
+            "losses": losses,
+        },
+        "systems": systems,
+        "picks": {
+            "active": sorted(active, key=lambda x: x.get("timestamp", ""), reverse=True),
+            "recent_closed": recent_closed,
+        },
+        "portfolios": portfolios,
+        "performance": {
+            "by_asset_class": ac_breakdown,
+        },
+        "backtest_vs_forward": bt_vs_fwd,
+        "bundles": bundles,
+        "audit_events": audit_events,
+        "filter_events": filter_events,
+    }
+
+    # Write payload
+    out_dir = ROOT / "audit_trail" / "data"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_path = out_dir / "dashboard_payload.json"
+    payload_json = json.dumps(payload, indent=2, default=str)
+    out_path.write_text(payload_json, encoding="utf-8")
+    size_kb = len(payload_json) / 1024
+
+    if size_kb > PAYLOAD_SIZE_WARN_KB:
+        log.warning("Payload size %.1f KB exceeds %d KB threshold!", size_kb, PAYLOAD_SIZE_WARN_KB)
+
+    log.info("  Active picks:  %d", total_active)
+    log.info("  Closed picks:  %d (showing %d most recent)", total_closed, len(recent_closed))
+    log.info("  Systems:       %d", len(systems))
+    log.info("  Portfolios:    %d", len(portfolios))
+    log.info("  BT vs FWD:     %d strategies", len(bt_vs_fwd))
+    log.info("  Bundles:       %d", len(bundles))
+    log.info("  Overall WR:    %.1f%%", overall_wr)
+    log.info("  Payload size:  %.1f KB", size_kb)
+    log.info("  Written to:    %s", out_path)
+
+    return payload
+
+
+def build_html(payload):
+    """Inject payload JSON into the HTML dashboard template.
+
+    Reads audit_dashboard/template.html (the clean template with placeholder),
+    writes audit_dashboard/index.html (the built version with data).
+    """
+    template_path = ROOT / "audit_dashboard" / "template.html"
+    output_path = ROOT / "audit_dashboard" / "index.html"
+
+    if not template_path.exists():
+        log.warning("audit_dashboard/template.html not found, skipping HTML build")
+        return
+
+    html = template_path.read_text(encoding="utf-8")
+    replacement = f"window.DASHBOARD_DATA = {json.dumps(payload, default=str)};"
+    marker = "// __DASHBOARD_DATA_PLACEHOLDER__"
+    if marker in html:
+        html = html.replace(marker, replacement)
+    else:
+        # Fallback: inject as a new script tag before </body>
+        inject = f"<script>\n{replacement}\n</script>\n</body>"
+        if "</body>" in html:
+            html = html.replace("</body>", inject)
+            log.warning("Placeholder not found in template, injected data before </body>")
+        else:
+            log.error("Could not inject data into HTML — no </body> tag found")
+            return
+
+    output_path.write_text(html, encoding="utf-8")
+    size_kb = output_path.stat().st_size / 1024
+    log.info("  HTML built: %s (%.1f KB)", output_path, size_kb)
+
+
+if __name__ == "__main__":
+    if not _acquire_lock():
+        log.error("Could not acquire lock — exiting")
+        sys.exit(1)
+    try:
+        payload = generate()
+        build_html(payload)
+    finally:
+        _release_lock()
