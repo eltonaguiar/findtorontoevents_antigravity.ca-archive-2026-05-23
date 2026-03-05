@@ -43,8 +43,17 @@ GOLD = 0xFFD700
 GRAY = 0x6B7280
 
 
-def _fetch_binance_price(symbol: str) -> float | None:
-    """Fetch current price from Binance."""
+def _fetch_live_price(symbol: str) -> float | None:
+    """Fetch current price with multi-source fallback (Binance -> CryptoCompare -> CoinGecko)."""
+    try:
+        from paper_trading.multi_source import fetch_price
+        result = fetch_price(symbol)
+        price = float(result.get("price", 0))
+        if price > 0:
+            return price
+    except Exception:
+        pass
+    # Last-resort direct Binance call (in case multi_source fails to import)
     try:
         r = requests.get(
             "https://api.binance.com/api/v3/ticker/price",
@@ -165,7 +174,7 @@ def build_top_picks_embeds(picks: list[dict], closed: list[dict]) -> list[dict]:
 
     for pick in picks:
         symbol = pick.get("symbol", "")
-        live_price = _fetch_binance_price(symbol)
+        live_price = _fetch_live_price(symbol)
         if live_price is None:
             continue
         time.sleep(0.1)  # rate limit

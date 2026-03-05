@@ -23,7 +23,6 @@ import pandas as pd
 
 from paper_trading.strategies.base_strategy import BaseStrategy
 from paper_trading.models import NormalizedPick
-from paper_trading.helpers import fetch_json, rate_limited
 
 from baby_strategies.hoffman_variations import (
     hoffman_adaptive_atr_signals,
@@ -72,13 +71,11 @@ class _HoffmanVariationBase(BaseStrategy):
                                self.name, sym, exc)
         return all_data
 
-    @rate_limited("binance", 0.2)
     def _fetch_klines(self, symbol: str) -> pd.DataFrame:
-        """Fetch 500 bars of 15-min klines and return a DataFrame."""
-        raw = fetch_json(
-            "https://api.binance.com/api/v3/klines",
-            params={"symbol": symbol, "interval": "15m", "limit": 500},
-        )
+        """Fetch 500 bars of 15-min klines with multi-source fallback."""
+        raw = self.fetch_klines(symbol, interval="15m", limit=500)
+        if not raw:
+            raise ValueError(f"No kline data for {symbol} from any source")
         df = pd.DataFrame(raw, columns=KLINE_COLUMNS)
         for col in ("open", "high", "low", "close", "volume"):
             df[col] = df[col].astype(float)
