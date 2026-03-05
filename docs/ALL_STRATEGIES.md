@@ -169,17 +169,6 @@ This document is the **single source of truth** for every trading strategy in th
 | — | `fib_rsi_divergence` | Fibonacci + RSI Divergence | Gemini Championship (Bellet) |
 | — | `protective_momentum` | Multi-Factor Momentum | Gemini Championship (Triton) |
 | — | `adaptive_irb_hoffman` | Adaptive Regime + IRB | Gemini Championship (Quant League) |
-| — | `hoffman_irb_1h` | IRB + EMA Angle (1H hold) | Hoffman IRB (tight scalp) |
-| — | `hoffman_irb_2h` | IRB + EMA Angle (2H hold) | Hoffman IRB (balanced) |
-| — | `hoffman_irb_4h` | IRB + EMA Angle (4H hold) | Hoffman IRB (swing) |
-| — | `hoffman_adaptive_atr` | IRB + ATR-percentile TP/SL | Hoffman Variation (vol-scaled) |
-| — | `hoffman_kalman_trend` | IRB + Kalman filter trend | Hoffman Variation (PF 1.01) |
-| — | `hoffman_trailing_atr` | IRB + trailing ATR stop | Hoffman Variation (trailing) |
-| — | `hoffman_momentum_tp` | IRB + ROC-scaled TP | Hoffman Variation (momentum) |
-| — | `hoffman_kelly_sized` | IRB + Kelly criterion sizing | Hoffman Variation (Kelly) |
-| — | `hoffman_htf_confluence` | IRB + dual 1H+4H HTF filter | Hoffman Variation (PF 1.20) |
-| — | `hoffman_45_degree` | IRB + relaxed 20° threshold | Hoffman Variation (relaxed) |
-| — | `hoffman_scalper_20m` | IRB scalper EMA(9) + 15° | Hoffman Variation (rapid) |
 
 ---
 
