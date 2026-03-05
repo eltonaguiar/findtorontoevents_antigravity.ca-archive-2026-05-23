@@ -1352,30 +1352,92 @@ EXTEND_CYCLES = 24        # +2 hours per extend
 MAX_TOTAL_CYCLES = 96     # 8 hours max
 
 
+def _run_single_strategy(strat, timeout_sec=30):
+    """Run a single strategy with a per-strategy timeout. Returns (picks, error_str)."""
+    import threading
+
+    result = {"picks": [], "error": None}
+
+    def _worker():
+        try:
+            result["picks"] = strat.run()
+        except Exception as e:
+            result["error"] = f"{strat.name}: {type(e).__name__}: {e}"
+
+    t = threading.Thread(target=_worker, daemon=True)
+    t.start()
+    t.join(timeout=timeout_sec)
+    if t.is_alive():
+        result["error"] = f"{strat.name}: timed out ({timeout_sec}s)"
+        return [], result["error"]
+    return result["picks"], result["error"]
+
+
+# Priority strategies that always run first (proven strategies get guaranteed slots)
+PRIORITY_STRATEGIES = {
+    "irb_hoffman", "adaptive_irb_hoffman", "fib_rsi_divergence",
+    "protective_momentum", "hoffman_irb_1h", "hoffman_irb_2h", "hoffman_irb_4h",
+    "hoffman_adaptive_atr", "hoffman_kalman_trend", "hoffman_trailing_atr",
+    "hoffman_momentum_tp", "hoffman_kelly_sized", "hoffman_htf_confluence",
+    "hoffman_45_degree", "hoffman_scalper_20m",
+}
+
+
 def _run_spam_scan_sync():
-    """Run all paper trading strategies synchronously. Returns (picks, diagnostics)."""
+    """Run all paper trading strategies with priority ordering and per-strategy timeouts."""
+    import time as _time
+
     picks = []
     diag = {"total": 0, "ran": 0, "with_picks": 0, "errors": [], "by_strategy": {}}
+    scan_start = _time.monotonic()
+    SCAN_BUDGET = 210  # 3.5 min total budget (leaves margin for embed build + send)
 
     try:
         from paper_trading.strategies import ALL_STRATEGIES
         diag["total"] = len(ALL_STRATEGIES)
 
-        for strat in ALL_STRATEGIES:
-            try:
-                strat_picks = strat.run()
+        # Split into priority (Hoffman etc.) and rest
+        priority = [s for s in ALL_STRATEGIES if s.name in PRIORITY_STRATEGIES]
+        rest = [s for s in ALL_STRATEGIES if s.name not in PRIORITY_STRATEGIES]
+
+        # Run priority strategies first (30s timeout each, guaranteed to run)
+        for strat in priority:
+            strat_picks, err = _run_single_strategy(strat, timeout_sec=30)
+            if err:
+                diag["errors"].append(err)
+                print(f"[SPAM] {err}")
+            else:
                 diag["ran"] += 1
                 diag["by_strategy"][strat.display_name] = len(strat_picks)
                 if strat_picks:
                     diag["with_picks"] += 1
                     picks.extend(strat_picks)
-            except Exception as e:
-                diag["errors"].append(f"{strat.name}: {type(e).__name__}")
-                print(f"[SPAM] Strategy {strat.name} error: {e}")
+
+        # Run remaining strategies if time permits (15s timeout each)
+        for strat in rest:
+            elapsed = _time.monotonic() - scan_start
+            if elapsed >= SCAN_BUDGET:
+                remaining = len(rest) - diag["ran"] + len(priority)
+                diag["errors"].append(f"Budget exhausted after {elapsed:.0f}s, {remaining} strategies skipped")
+                print(f"[SPAM] Budget exhausted, skipping remaining strategies")
+                break
+            strat_picks, err = _run_single_strategy(strat, timeout_sec=15)
+            if err:
+                diag["errors"].append(err)
+                print(f"[SPAM] {err}")
+            else:
+                diag["ran"] += 1
+                diag["by_strategy"][strat.display_name] = len(strat_picks)
+                if strat_picks:
+                    diag["with_picks"] += 1
+                    picks.extend(strat_picks)
+
     except ImportError as e:
         diag["errors"].append(f"import: {e}")
         print(f"[SPAM] Import error: {e}")
 
+    elapsed = _time.monotonic() - scan_start
+    print(f"[SPAM] Scan complete: {diag['ran']}/{diag['total']} strategies in {elapsed:.1f}s, {len(picks)} picks")
     return picks, diag
 
 

@@ -124,15 +124,39 @@ class IRBHoffman(BaseStrategy):
                             'irb_low': lows[i], 'wick_pct': wick_pct,
                         })
 
-            # Check most recent setups for breakout (last 20 bars only)
+            # Check setups for breakout — scan bars AFTER IRB for entry trigger
             last_bar = len(closes) - 1
+            seen_symbols = set()  # One pick per symbol per direction
             for setup in pending_setups:
                 bars_elapsed = last_bar - setup['bar']
                 if bars_elapsed < 1 or bars_elapsed > self.TEMPORAL_DECAY:
                     continue
 
-                if setup['side'] == 'LONG' and highs[last_bar] > setup['irb_high']:
-                    entry = setup['irb_high']
+                # Check if ANY bar after the IRB broke out (not just the last bar)
+                breakout_bar = None
+                if setup['side'] == 'LONG':
+                    for b in range(setup['bar'] + 1, last_bar + 1):
+                        if highs[b] > setup['irb_high']:
+                            breakout_bar = b
+                            break
+                elif setup['side'] == 'SHORT':
+                    for b in range(setup['bar'] + 1, last_bar + 1):
+                        if lows[b] < setup['irb_low']:
+                            breakout_bar = b
+                            break
+
+                if breakout_bar is None:
+                    continue
+
+                # Only take the most recent breakout per symbol+direction
+                pick_key = f"{symbol}_{setup['side']}"
+                if pick_key in seen_symbols:
+                    continue
+
+                breakout_elapsed = breakout_bar - setup['bar']
+
+                if setup['side'] == 'LONG':
+                    entry = closes[last_bar]  # Use current price as entry
                     sl = setup['irb_low']
                     risk = entry - sl
                     if risk <= 0:
@@ -140,24 +164,25 @@ class IRBHoffman(BaseStrategy):
                     tp = entry + self.RR_RATIO * risk
                     confidence = min(0.9, 0.5 + setup['wick_pct'] * 0.4)
 
+                    seen_symbols.add(pick_key)
                     picks.append(NormalizedPick(
                         symbol=symbol, direction="LONG",
-                        entry_price=entry, tp=round(tp, 6), sl=round(sl, 6),
+                        entry_price=round(entry, 6), tp=round(tp, 6), sl=round(sl, 6),
                         strategy=self.name, strategy_name=self.display_name,
                         category=self.category,
                         confidence=round(confidence, 3),
                         reason=(f"IRB Hoffman LONG | Bullish ribbon | "
                                 f"wick={setup['wick_pct']:.0%} | "
-                                f"breakout after {bars_elapsed} bars | R:R=1:{self.RR_RATIO}"),
+                                f"breakout after {breakout_elapsed} bars | R:R=1:{self.RR_RATIO}"),
                         raw_signal={
                             "irb_high": setup['irb_high'], "irb_low": setup['irb_low'],
                             "wick_pct": round(setup['wick_pct'], 3),
-                            "bars_elapsed": bars_elapsed,
+                            "bars_elapsed": breakout_elapsed,
                         },
                     ))
 
-                elif setup['side'] == 'SHORT' and lows[last_bar] < setup['irb_low']:
-                    entry = setup['irb_low']
+                elif setup['side'] == 'SHORT':
+                    entry = closes[last_bar]
                     sl = setup['irb_high']
                     risk = sl - entry
                     if risk <= 0:
@@ -165,19 +190,20 @@ class IRBHoffman(BaseStrategy):
                     tp = entry - self.RR_RATIO * risk
                     confidence = min(0.9, 0.5 + setup['wick_pct'] * 0.4)
 
+                    seen_symbols.add(pick_key)
                     picks.append(NormalizedPick(
                         symbol=symbol, direction="SHORT",
-                        entry_price=entry, tp=round(tp, 6), sl=round(sl, 6),
+                        entry_price=round(entry, 6), tp=round(tp, 6), sl=round(sl, 6),
                         strategy=self.name, strategy_name=self.display_name,
                         category=self.category,
                         confidence=round(confidence, 3),
                         reason=(f"IRB Hoffman SHORT | Bearish ribbon | "
                                 f"wick={setup['wick_pct']:.0%} | "
-                                f"breakout after {bars_elapsed} bars | R:R=1:{self.RR_RATIO}"),
+                                f"breakout after {breakout_elapsed} bars | R:R=1:{self.RR_RATIO}"),
                         raw_signal={
                             "irb_high": setup['irb_high'], "irb_low": setup['irb_low'],
                             "wick_pct": round(setup['wick_pct'], 3),
-                            "bars_elapsed": bars_elapsed,
+                            "bars_elapsed": breakout_elapsed,
                         },
                     ))
 
