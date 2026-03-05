@@ -2299,8 +2299,8 @@
     function normSym(s) { return (s || '').trim().toUpperCase().replace(/-/g, '').replace(/USD$/, 'USDT') }
 
     const ENTRY_DATE_KEYS = [
-      'entryDate', 'timestamp_est', 'timestamp', 'entry_time', 'created_at',
-      'entry_date', 'signal_time', 'opened_at', 'open_time', 'date_opened'
+      'entryDate', 'timestamp_est', 'signal_time_est', 'timestamp', 'entry_time', 'created_at',
+      'entry_date', 'signal_time', 'opened_at', 'open_time', 'date_opened', 'issued_at'
     ];
 
     const CLOSE_DATE_KEYS = [
@@ -2380,18 +2380,32 @@
     }
 
     function extractPicks(data) {
-      if (Array.isArray(data)) return data;
-      if (data && typeof data === 'object') {
+      let arr = [];
+      if (Array.isArray(data)) arr = data;
+      else if (data && typeof data === 'object') {
         for (const k of ['active_picks', 'activePicks', 'picks', 'signals', 'super_signals', 'active_predictions'])
-          if (Array.isArray(data[k])) return data[k];
+          if (Array.isArray(data[k])) { arr = data[k]; break; }
       }
-      return [];
+      // Deduplicate: same symbol+direction+entry_price = same pick
+      if (arr.length > 50) {
+        const seen = new Set();
+        arr = arr.filter(p => {
+          const sym = (p.symbol || p.pair || p.ticker || '').toUpperCase();
+          const dir = (p.direction || p.signal_type || p.signal || '').toUpperCase();
+          const ep = p.entry_price || p.entryPrice || p.price || 0;
+          const key = `${sym}|${dir}|${ep}`;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+      }
+      return arr;
     }
 
     function getDir(p) {
       const d = (p.direction || p.signal_type || p.signal || '').toUpperCase();
-      if (d.includes('BUY') || d.includes('LONG')) return 'LONG';
-      if (d.includes('SELL') || d.includes('SHORT')) return 'SHORT';
+      if (d.includes('BUY') || d.includes('LONG') || d.includes('BULLISH')) return 'LONG';
+      if (d.includes('SELL') || d.includes('SHORT') || d.includes('BEARISH')) return 'SHORT';
       return d;
     }
 
@@ -2477,6 +2491,7 @@
     function isClosed(p) {
       const s = (p.status || '').toUpperCase();
       return s.includes('WIN') || s.includes('LOSS') || s.includes('CLOSED') || s.includes('STOPPED') ||
+        s.includes('RESOLVED') || s.includes('EXPIRED') || s.includes('EXPIRE') ||
         (p.exit_price != null) || (p.exit_reason != null) || getCloseDateRaw(p) !== null;
     }
 
@@ -2621,17 +2636,23 @@
     }
 
     function renderPick(p, showAlgo) {
-      const sym = normSym(p.symbol || p.pair || p.name || '?');
+      const sym = normSym(p.symbol || p.pair || p.ticker || p.name || '?');
       const dir = getDir(p);
       const pnlInfo = getPnlInfo(p);
-      const entry = p.entry_price || p.entryPrice || 0;
-      const tp = p.take_profit || p.tp_price || p.targetPrice || 0;
-      const sl = p.stop_loss || p.sl_price || p.stopPrice || 0;
+      const entry = p.entry_price || p.entryPrice || p.price || 0;
+      const tp = p.take_profit || p.tp_price || p.targetPrice || p.tp || 0;
+      const sl = p.stop_loss || p.sl_price || p.stopPrice || p.sl || 0;
       const closed = isClosed(p);
       const entryDate = getEntryDate(p);
       const closeDate = closed ? getCloseDate(p) : null;
       const algo = showAlgo ? getAlgoName(p) : '';
       const statusTag = getPickStatusTag(p);
+
+      // Staleness detection — flag active picks older than 7 days
+      const entryRaw = getEntryDateRaw(p);
+      const entryD = parseDateLoose(entryRaw);
+      const daysHeld = entryD ? (Date.now() - entryD.getTime()) / 86400000 : null;
+      const isStale = !closed && daysHeld !== null && daysHeld > 7;
 
       const pnlVal = pnlInfo.value;
       const pnlLabel = pnlInfo.type === 'realized' ? 'Realized' : pnlInfo.type === 'unrealized' ? 'Unrealized' : '';
@@ -2640,6 +2661,7 @@
       let dateStr = '';
       if (entryDate) dateStr += 'Opened: ' + entryDate;
       else dateStr += 'Opened: no timestamp';
+      if (isStale) dateStr += '<br><span style="color:#f59e0b;font-size:10px">⚠ ' + Math.floor(daysHeld) + 'd old — may be stale</span>';
       if (closed && closeDate) dateStr += '<br>Closed: ' + closeDate;
       else if (closed) dateStr += '<br>Closed: no timestamp';
 
@@ -2836,7 +2858,7 @@
         banner.style.display = 'block';
         let html = '';
         freshPicks.forEach(({ pick: p, sysName }) => {
-          const sym = normSym(p.symbol || p.pair || p.name || '?');
+          const sym = normSym(p.symbol || p.pair || p.ticker || p.name || '?');
           const dir = getDir(p);
           const pnlInfo = getPnlInfo(p);
           const entry = p.entry_price || p.entryPrice || 0;
@@ -3106,7 +3128,7 @@
         systemPicks[sysName] = {};
         for (const p of picks) {
           if (isClosed(p)) continue;
-          const sym = normSym(p.symbol || p.pair || p.name || '');
+          const sym = normSym(p.symbol || p.pair || p.ticker || p.name || '');
           const dir = getDir(p);
           if (sym && dir) {
             systemPicks[sysName][sym] = dir;
@@ -3245,7 +3267,7 @@
           const version = p.version || null;
           trades.push({
             date,
-            symbol: normSym(p.symbol || p.pair || p.name || '?'),
+            symbol: normSym(p.symbol || p.pair || p.ticker || p.name || '?'),
             pnl,
             won: won === true,
             lost: won === false,
@@ -3273,7 +3295,7 @@
         merged.forEach(p => {
           const entryRaw = getEntryDateRaw(p);
           const closeRaw = getCloseDateRaw(p);
-          const symbol = normSym(p.symbol || p.pair || p.name || '?');
+          const symbol = normSym(p.symbol || p.pair || p.ticker || p.name || '?');
           const strategy = getAlgoName(p) || 'default';
           const dir = getDir(p) || '?';
           const closedFlag = isClosed(p);

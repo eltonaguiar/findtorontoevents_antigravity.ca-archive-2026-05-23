@@ -421,6 +421,29 @@
     let sortCol = 'trades';
     let sortDir = 'desc';
 
+    const PAGES = 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/';
+    const SOURCE_DASHBOARDS = {
+      'alpha_engine': PAGES + 'alpha/',
+      'dna_genome': PAGES + 'genome/',
+      'incubator': PAGES + 'battleground/',
+      'baby_strats': PAGES + 'battleground/',
+      'meta_combos': PAGES + 'battleground/#panel-combos',
+      'kimi': 'https://findtorontoevents.ca/riseoftheclaw.html',
+      'KIMI_RISEOFTHECLAW': 'https://findtorontoevents.ca/riseoftheclaw.html',
+      'quant_lab': PAGES + 'genome/',
+      'crypto_ml_edge': PAGES + 'hub/',
+      'mercury2': PAGES + 'hub/',
+      'claude_gainer': PAGES + 'hub/',
+    };
+
+    function getDashboardUrl(source) {
+      if (!source) return null;
+      for (const [key, url] of Object.entries(SOURCE_DASHBOARDS)) {
+        if (source.includes(key) || source.startsWith(key)) return url;
+      }
+      return null;
+    }
+
     const DATA_URLS = [
         'data/unified_strategy_catalog.json',
         '../meta_strategy/data/unified_strategy_catalog.json',
@@ -495,8 +518,14 @@
         document.getElementById('status-text').textContent =
             `${catalog.total_strategies} strategies from ${catalog.summary?.sources_loaded || '?'} sources | ` +
             `${catalog.summary?.total_trades_tracked?.toLocaleString() || '?'} total trades tracked`;
-        document.getElementById('timestamp').textContent =
-            catalog.generated_at ? `Catalog generated: ${new Date(catalog.generated_at).toLocaleString('en-US', {timeZone:'America/New_York'})} EST` : '';
+        const genAt = catalog.generated_at ? new Date(catalog.generated_at) : null;
+        const hoursOld = genAt ? (Date.now() - genAt.getTime()) / 3600000 : null;
+        let tsText = genAt ? `Catalog generated: ${genAt.toLocaleString('en-US', {timeZone:'America/New_York'})} EST` : '';
+        if (hoursOld && hoursOld > 24) {
+            tsText += ` — ⚠ ${Math.floor(hoursOld / 24)}d ${Math.floor(hoursOld % 24)}h stale (updates daily at 5 AM UTC)`;
+        }
+        document.getElementById('timestamp').textContent = tsText;
+        document.getElementById('timestamp').style.color = hoursOld > 24 ? '#f59e0b' : '#666';
     }
 
     function renderDNAMetrics() {
@@ -692,6 +721,7 @@
                 <div class="card-footer">
                     <span>${s.kelly_fraction||s.kelly_pct ? 'Kelly: '+(s.kelly_fraction||s.kelly_pct).toFixed?.(1)+'%' : ''}</span>
                     <span>${trades<10?'⚠ Low sample':(isPhoenix?'🔥 Phoenix ✓':'✓ '+trades+' trades')}</span>
+                    ${getDashboardUrl(s.source) ? '<a href="'+getDashboardUrl(s.source)+'" target="_blank" style="color:#60a5fa;font-size:11px;text-decoration:none">Dashboard →</a>' : ''}
                 </div>
             </div>`;
         }

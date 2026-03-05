@@ -4,8 +4,8 @@ on:
   schedule:
     # Run signal validator every 15 min (offset from signal-recorder)
     - cron: '8,23,38,53 * * * *'
-    # Run full permutation evaluation + ML training daily at 5 AM UTC
-    - cron: '0 5 * * *'
+    # Run full permutation evaluation + ML training every 6 hours
+    - cron: '0 5,11,17,23 * * *'
   workflow_dispatch:
     inputs:
       mode:
