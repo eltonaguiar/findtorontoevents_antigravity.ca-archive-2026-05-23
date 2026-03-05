@@ -38,6 +38,14 @@ GEMINI_STRATEGIES = [
     "hoffman_irb_1h",
     "hoffman_irb_2h",
     "hoffman_irb_4h",
+    "hoffman_adaptive_atr",
+    "hoffman_kalman_trend",
+    "hoffman_trailing_atr",
+    "hoffman_momentum_tp",
+    "hoffman_kelly_sized",
+    "hoffman_htf_confluence",
+    "hoffman_45_degree",
+    "hoffman_scalper_20m",
 ]
 
 
