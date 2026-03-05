@@ -1,4 +1,7 @@
-"""Main scanner entry point - runs all strategies, feeds portfolio manager, reports to Discord."""
+"""Main scanner entry point - runs all strategies, feeds portfolio manager, reports to Discord.
+
+Integrates with central audit trail (ejaguiar1_stocks MySQL) to track all picks and outcomes.
+"""
 import logging
 from datetime import datetime, timezone
 
@@ -14,10 +17,135 @@ logging.basicConfig(
 logger = logging.getLogger("paper_trading")
 
 
+def _source_system_for_strategy(strategy_name: str) -> str:
+    """Map strategy name to audit trail source_system identifier."""
+    name = strategy_name.lower()
+    if name.startswith("corr_") or name.startswith("correlation"):
+        return "paper_correlation"
+    if name.startswith("leap_") or name.startswith("leap"):
+        return "paper_leap"
+    return "paper_trading"
+
+
+def _audit_raw_picks(picks, run_id):
+    """Record all raw picks to the audit trail. Returns pick_id map."""
+    try:
+        from audit_trail import record_raw_pick, record_filter
+    except ImportError:
+        logger.warning("audit_trail module not available — skipping audit recording")
+        return {}
+
+    pick_id_map = {}  # NormalizedPick.id -> audit pick_id
+    for pick in picks:
+        source = _source_system_for_strategy(pick.strategy)
+        pick_dict = {
+            "symbol": pick.symbol,
+            "direction": pick.direction,
+            "entry_price": pick.entry_price,
+            "take_profit": pick.tp,
+            "stop_loss": pick.sl,
+            "confidence": pick.confidence,
+            "strategy": pick.strategy_name,
+            "timestamp": pick.picked_at,
+            "reason": pick.reason,
+            "risk_reward": pick.risk_reward,
+            "category": getattr(pick, "category", ""),
+        }
+        try:
+            audit_id = record_raw_pick(source, pick_dict, run_id)
+            if audit_id:
+                pick_id_map[pick.id] = audit_id
+        except Exception as e:
+            logger.debug(f"Audit record_raw_pick failed for {pick.symbol}: {e}")
+    return pick_id_map
+
+
+def _audit_entries(entries, run_id):
+    """Record opened positions as consensus picks in the audit trail."""
+    try:
+        from audit_trail import record_consensus_pick, record_event
+    except ImportError:
+        return
+
+    for entry in entries:
+        source = _source_system_for_strategy(entry.get("strategy", ""))
+        pick_dict = {
+            "symbol": entry["symbol"],
+            "direction": entry["direction"],
+            "entry_price": entry["entry_price"],
+            "take_profit": entry["tp"],
+            "stop_loss": entry["sl"],
+            "confidence": entry.get("confidence", 0.5),
+            "agreement_count": 1,
+            "source_systems": [source],
+            "source_strategies": {source: entry.get("strategy", "")},
+            "consensus_tier": entry.get("tier", "speculative"),
+            "classification": entry.get("portfolio", ""),
+        }
+        try:
+            pick_id = record_consensus_pick(pick_dict, run_id)
+            record_event(
+                "PAPER_POSITION_OPENED",
+                pick_id=pick_id,
+                run_id=run_id,
+                symbol=entry["symbol"],
+                payload={
+                    "portfolio": entry.get("portfolio"),
+                    "position_usd": entry.get("position_usd"),
+                    "risk_reward": entry.get("risk_reward"),
+                    "strategy": entry.get("strategy"),
+                },
+                origin="paper_trading",
+            )
+        except Exception as e:
+            logger.debug(f"Audit record_consensus_pick failed for {entry['symbol']}: {e}")
+
+
+def _audit_exits(exits, run_id):
+    """Record closed positions in the audit trail."""
+    try:
+        from audit_trail import record_event
+    except ImportError:
+        return
+
+    for ex in exits:
+        status = ex.get("status", "EXPIRED")
+        outcome = "WON" if ex.get("pnl_usd", 0) > 0 else "LOST"
+        try:
+            record_event(
+                f"PAPER_POSITION_CLOSED_{outcome}",
+                run_id=run_id,
+                symbol=ex["symbol"],
+                payload={
+                    "direction": ex["direction"],
+                    "entry_price": ex["entry_price"],
+                    "exit_price": ex["exit_price"],
+                    "pnl_pct": ex.get("pnl_pct"),
+                    "pnl_usd": ex.get("pnl_usd"),
+                    "hold_days": ex.get("hold_days"),
+                    "portfolio": ex.get("portfolio"),
+                    "strategy": ex.get("strategy"),
+                    "exit_reason": ex.get("reason", status),
+                },
+                origin="paper_trading",
+            )
+        except Exception as e:
+            logger.debug(f"Audit exit event failed for {ex['symbol']}: {e}")
+
+
 def main():
     logger.info("=" * 60)
-    logger.info("Paper Trading Scanner v1.0 -- 10 strategies, 9 portfolios")
+    logger.info("Paper Trading Scanner v2.0 -- 26 strategies, 11 portfolios, audit trail")
     logger.info("=" * 60)
+
+    # 0. Start audit trail run
+    run_id = None
+    try:
+        from audit_trail import start_run, finish_run, refresh_strategy_stats
+        run_id = start_run(regime_data={"scanner": "paper_trading", "version": "2.0"})
+        logger.info(f"Audit trail run started: {run_id}")
+    except Exception as e:
+        logger.warning(f"Audit trail unavailable: {e}")
 
     # 1. Run all strategies
     all_picks = []
@@ -30,6 +158,10 @@ def main():
 
     logger.info(f"Total raw picks: {len(all_picks)}")
 
+    # 1b. Record raw picks to audit trail
+    if run_id:
+        _audit_raw_picks(all_picks, run_id)
+
     # 2. Feed to portfolio manager
     pm = PortfolioManager()
     try:
@@ -39,6 +171,11 @@ def main():
         exits = events.get("exits", [])
         logger.info(f"New entries: {len(entries)}")
         logger.info(f"Exits (TP/SL/expiry): {len(exits)}")
+
+        # 2b. Record entries and exits to audit trail
+        if run_id:
+            _audit_entries(entries, run_id)
+            _audit_exits(exits, run_id)
 
         # 3. Get portfolio summary
         summary = pm.get_portfolio_summary()
@@ -53,6 +190,16 @@ def main():
                   f"WR: {p['win_rate']:>5.1f}%  Trades: {p['total_trades']}")
 
         print(f"\nScanner complete at {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}")
+
+        # 6. Finish audit trail run & refresh stats
+        if run_id:
+            try:
+                finish_run(run_id, consensus_count=len(entries),
+                           systems_loaded=len(ALL_STRATEGIES), raw_count=len(all_picks))
+                refresh_strategy_stats()
+                logger.info("Audit trail run completed & stats refreshed")
+            except Exception as e:
+                logger.warning(f"Audit trail finish failed: {e}")
 
     finally:
         pm.close()

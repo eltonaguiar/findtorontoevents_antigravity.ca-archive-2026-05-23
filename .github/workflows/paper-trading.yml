@@ -38,7 +38,7 @@ jobs:
           CRYPTOQUANT_API_KEY: ${{ secrets.CRYPTOQUANT_API_KEY }}
           COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
         run: |
-          echo "=== Paper Trading Scanner v1.0 ==="
+          echo "=== Paper Trading Scanner v2.0 (audit trail) ==="
           echo "Time: $(date -u)"
           python -m paper_trading
 
@@ -57,7 +57,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add paper_trading/data/*.json paper_trading/data/*.db 2>/dev/null || true
+          git add paper_trading/data/*.json paper_trading/data/*.db data/audit_trail.db 2>/dev/null || true
           TIMESTAMP=$(date -u +"%Y-%m-%d %H:%M UTC")
           git commit -m "Paper trading scan [$TIMESTAMP] -- ${{ steps.count.outputs.count }} active positions" || echo "No changes to commit"
 
