@@ -159,9 +159,9 @@ PORTFOLIO_SOURCES = [
 
 def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     """Normalize a pick from any source into a common schema."""
-    symbol = raw.get("symbol", raw.get("pair", ""))
+    symbol = raw.get("symbol", raw.get("pair", raw.get("ticker", "")))
     direction = str(raw.get("direction", raw.get("signal_type",
-                     raw.get("signal", "")))).upper()
+                     raw.get("signal", raw.get("action", ""))))).upper()
     if "BUY" in direction or "LONG" in direction:
         direction = "LONG"
     elif "SELL" in direction or "SHORT" in direction:
@@ -170,13 +170,13 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     entry = raw.get("entry_price", raw.get("entryPrice",
                      raw.get("entry", raw.get("price", 0))))
     tp = raw.get("take_profit", raw.get("targetPrice",
-                  raw.get("tp", raw.get("tp_price", 0))))
+                  raw.get("tp", raw.get("tp_price", raw.get("tp_pct", 0)))))
     sl = raw.get("stop_loss", raw.get("stopPrice",
-                  raw.get("sl", raw.get("sl_price", 0))))
-    conf = raw.get("confidence", raw.get("ml_score", 0))
-    strategy = raw.get("strategy", raw.get("strategy_name", ""))
-    pnl = raw.get("pnl_pct", raw.get("unrealized_pnl_pct", 0))
-    exit_reason = raw.get("exit_reason", raw.get("close_reason", ""))
+                  raw.get("sl", raw.get("sl_price", raw.get("sl_pct", 0)))))
+    conf = raw.get("confidence", raw.get("ml_score", raw.get("score", 0)))
+    strategy = raw.get("strategy", raw.get("strategy_name", raw.get("algorithm", "")))
+    pnl = raw.get("pnl_pct", raw.get("unrealized_pnl_pct", raw.get("pnl_dollar", 0)))
+    exit_reason = raw.get("exit_reason", raw.get("close_reason", raw.get("resolved_reason", "")))
 
     return {
         "symbol": str(symbol),
@@ -250,12 +250,18 @@ def collect_all_picks():
             bucket.append(_normalize_pick(p, "stocks_competition", status))
         sources_loaded += 1
 
-    # Claude Gainer ML (object with picks dict)
+    # Claude Gainer ML (object with picks dict — all are BUY, tp is tp1_price)
     claude = _safe_json(ROOT / "claude_gainer_ml/tracker/claude_live_picks.json")
     if claude and claude.get("picks"):
         picks_data = claude["picks"]
         pick_list = picks_data if isinstance(picks_data, list) else list(picks_data.values()) if isinstance(picks_data, dict) else []
         for p in pick_list:
+            # Remap fields: no direction field (all BUY), tp is tp1_price
+            p.setdefault("direction", "BUY")
+            if not p.get("take_profit") and p.get("tp1_price"):
+                p["take_profit"] = p["tp1_price"]
+            if not p.get("stop_loss") and p.get("sl_price"):
+                p["stop_loss"] = p["sl_price"]
             status = "CLOSED" if str(p.get("status", "")).lower() in ("resolved", "closed") else "OPEN"
             bucket = closed if status == "CLOSED" else active
             bucket.append(_normalize_pick(p, "claude_gainer_ml", status))
