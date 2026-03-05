@@ -619,6 +619,45 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 4, 2026 — Gemini Deep Research: Championship-Winning Strategies -->
+        <div class="update-entry" style="--dot-color: #22c55e;"
+          data-tags="strategies,paper-trading,research,academic,dna,backtest" data-category="trading" data-types="feature">
+          <div class="update-date">Mar 4, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Gemini Deep Research: 4 Championship-Winning Strategies Added
+          </div>
+          <div class="update-body">
+            <h4>Google Gemini Deep Research Report</h4>
+            <p>Comprehensive analysis of <strong>championship-winning algorithmic strategies</strong> from the World Cup Trading Championships, Kaggle G-Research, and QuantConnect Quant League. Full report: <a href="https://gemini.google.com/share/09c455706175" target="_blank" rel="noopener">Gemini Deep Research &mdash; Advanced Quantitative Framework for Systematic Cryptocurrency Trading</a></p>
+
+            <h4>4 New Strategies Implemented</h4>
+            <table>
+              <tr><th>Strategy</th><th>Source</th><th>Mechanic</th><th>Backtest WR</th><th>PF</th></tr>
+              <tr><td><code>irb_hoffman</code></td><td>Rob Hoffman (23x champion)</td><td>Inventory Retracement Bar + EMA ribbon + breakout</td><td>47.1%</td><td>1.16</td></tr>
+              <tr><td><code>fib_rsi_divergence</code></td><td>Pau Perdices Bellet (WCTC 2025, 600.9% return)</td><td>Fibonacci 38.2%/50% retracement + RSI divergence</td><td>33.3%</td><td>1.24</td></tr>
+              <tr><td><code>protective_momentum</code></td><td>Triton Quant (14.88% OOS) + Lake Forest (Sharpe 3.93)</td><td>Multi-factor RSI+MACD+Vol with contrarian fade</td><td>48.4%</td><td>1.33</td></tr>
+              <tr><td><code>adaptive_regime_wrapper</code></td><td>Quant League Adaptive States (2025)</td><td>Meta-wrapper: rolling WR monitor, auto-halt at &lt;43%</td><td>&mdash;</td><td>&mdash;</td></tr>
+            </table>
+
+            <h4>Key Concepts from the Report</h4>
+            <ul>
+              <li><strong>Inventory Retracement Bar (IRB):</strong> Detects institutional liquidity exhaustion via 45% wick threshold &mdash; when institutions dump inventory, the wick shows exhaustion and trend resumes</li>
+              <li><strong>Temporal Decay:</strong> Breakout must occur within 20 bars (5 hours on 15m) or setup is discarded</li>
+              <li><strong>Adaptive State Machine:</strong> Monitors rolling 50-trade win rate; NORMAL (&gt;48%), DEGRADED (43-48%), HALTED (&lt;43%) &mdash; prevents strategy degradation in unfavorable regimes</li>
+              <li><strong>Pine Script Reference:</strong> <code>UCS_Rob_Hoffman_Inventory_Retracement_Bar</code> by UCSgears validated against our Python implementation</li>
+            </ul>
+
+            <h4>Full Pipeline Integration</h4>
+            <ul>
+              <li>Baby strategies: <code>baby_strategies/irb_hoffman.py</code>, <code>fib_rsi_divergence.py</code>, <code>protective_momentum.py</code>, <code>adaptive_regime_wrapper.py</code></li>
+              <li>Paper trading: All 4 registered in <code>paper_trading/strategies/__init__.py</code> (55 total strategies)</li>
+              <li>Genome seeds: Added to <code>genome/seed_strategies.py</code> &ldquo;recent&rdquo; island for DNA evolution</li>
+              <li>Audit trail: Registered in <code>docs/ALL_STRATEGIES.md</code> for <code>ejaguiar1_stocks</code> database sync</li>
+            </ul>
+          </div>
+        </div>
+
     <!-- Mar 4, 2026 — 22 Verified Strategies + Audit Trail + Spam Picks -->
         <div class="update-entry" style="--dot-color: #22c55e;"
           data-tags="strategies,paper-trading,audit-trail,discord,dna,fundedrelay,research,academic" data-category="trading" data-types="feature,improvement">

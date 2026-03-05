@@ -60,6 +60,12 @@ from paper_trading.strategies.kimi_strategies import (
     KimiVPINLGBMEnsemblePT,
 )
 
+# Gemini Deep Research Championship Strategies (4) — Rob Hoffman, Bellet, Quant League
+from paper_trading.strategies.irb_hoffman import IRBHoffman
+from paper_trading.strategies.fib_rsi_divergence import FibRSIDivergence
+from paper_trading.strategies.protective_momentum import ProtectiveMomentum
+from paper_trading.strategies.adaptive_regime_wrapper import AdaptiveIRBHoffman
+
 ALL_STRATEGIES = [
     # Original 10
     DefiTvlMomentum(),
@@ -128,6 +134,11 @@ ALL_STRATEGIES = [
     RiskManagedMomentumPT(),
     # VPIN + LightGBM Ensemble (per-symbol configs from Kimi Claw workspace)
     KimiVPINLGBMEnsemblePT(),
+    # Gemini Deep Research Championship Strategies (4) — Hoffman, Bellet, Quant League
+    IRBHoffman(),
+    FibRSIDivergence(),
+    ProtectiveMomentum(),
+    AdaptiveIRBHoffman(),
 ]
 
 # Map strategy name -> portfolio type

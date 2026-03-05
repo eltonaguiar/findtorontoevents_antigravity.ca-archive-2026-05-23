@@ -140,6 +140,10 @@ This document is the **single source of truth** for every trading strategy in th
 | 75 | `mercury_hma_filtered.py` | Trend / HMA + Volume |
 | 76 | `triple_confirmation.py` | Mean Reversion / BB + Z-Score |
 | 77 | `kimi_vpin_lgbm_ensemble.py` | ML / VPIN + LightGBM |
+| 78 | `irb_hoffman.py` | Trend / Price Action / Breakout |
+| 79 | `fib_rsi_divergence.py` | Mean Reversion / Fibonacci |
+| 80 | `protective_momentum.py` | Momentum / Multi-Factor |
+| 81 | `adaptive_regime_wrapper.py` | Meta / Regime Detection |
 
 ---
 
@@ -161,6 +165,10 @@ This document is the **single source of truth** for every trading strategy in th
 | 9 | `corr_hma_trend` | HMA Trend Following | Correlation Analysis |
 | 10 | `corr_kama_adaptive` | KAMA Adaptive | Correlation Analysis |
 | 11+ | *(40+ additional — FundedRelay, Verified Research, Kimi Claw, Academic)* | Various | Various |
+| — | `irb_hoffman` | IRB Breakout + EMA Ribbon | Gemini Championship (Hoffman) |
+| — | `fib_rsi_divergence` | Fibonacci + RSI Divergence | Gemini Championship (Bellet) |
+| — | `protective_momentum` | Multi-Factor Momentum | Gemini Championship (Triton) |
+| — | `adaptive_irb_hoffman` | Adaptive Regime + IRB | Gemini Championship (Quant League) |
 
 ---
 
