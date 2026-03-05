@@ -76,20 +76,44 @@ jobs:
 
           python incubator/backtest_team/batch_backtest_all.py $ARGS
 
-      - name: Commit results
+      - name: Commit and push results
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          # Stage our backtest results
           git add incubator/backtest_results/*.json battleground/data/*.json incubator/config/*.json 2>/dev/null || true
           TIMESTAMP=$(date -u +"%Y-%m-%d %H:%M UTC")
-          git commit -m "backtest: mass sweep results [$TIMESTAMP]" || echo "No changes to commit"
+          git commit -m "backtest: mass sweep results [$TIMESTAMP]" || { echo "No changes to commit"; exit 0; }
 
-      - name: Push with retry
-        run: |
-          for i in 1 2 3; do
-            git pull --rebase origin main && git push && break
-            echo "Push attempt $i failed, retrying..."
-            sleep 5
+          # Push with conflict resolution — our backtest results take priority
+          for i in 1 2 3 4 5; do
+            echo "Push attempt $i..."
+            git fetch origin main
+
+            # Try rebase first
+            if git rebase origin/main 2>/dev/null; then
+              git push origin main && echo "Push succeeded!" && break
+            fi
+
+            # If rebase fails due to conflicts, abort and use merge with ours strategy
+            git rebase --abort 2>/dev/null || true
+
+            # Reset to our commit and force-include our changes
+            git checkout --ours . 2>/dev/null || true
+            git add -A 2>/dev/null || true
+
+            # Try merge approach instead
+            git reset --soft HEAD~1 2>/dev/null || true
+            git stash 2>/dev/null || true
+            git pull origin main --no-edit 2>/dev/null || true
+            git stash pop 2>/dev/null || true
+            git add incubator/backtest_results/*.json battleground/data/*.json incubator/config/*.json 2>/dev/null || true
+            git commit -m "backtest: mass sweep results [$TIMESTAMP]" 2>/dev/null || true
+            git push origin main && echo "Push succeeded!" && break
+
+            echo "Attempt $i failed, retrying in 10s..."
+            sleep 10
           done
 
       - name: Summary
