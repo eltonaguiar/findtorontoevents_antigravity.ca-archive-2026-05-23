@@ -172,6 +172,49 @@ def load_strategy_performance():
         return json.load(f)
 
 
+ACTIVE_PICKS_PATH = ROOT / "paper_trading" / "data" / "active_picks.json"
+
+
+def load_active_picks():
+    """Load all currently-open picks from paper_trading/data/active_picks.json."""
+    if not ACTIVE_PICKS_PATH.exists():
+        return []
+    try:
+        with open(ACTIVE_PICKS_PATH, "r") as f:
+            return json.load(f)
+    except (json.JSONDecodeError, OSError):
+        return []
+
+
+def get_active_counts_by_strategy(active_picks=None):
+    """Return {strategy_name: [pick, ...]} for open picks."""
+    if active_picks is None:
+        active_picks = load_active_picks()
+    by_strat = defaultdict(list)
+    for p in active_picks:
+        strat = p.get("strategy", "unknown")
+        by_strat[strat].append(p)
+    return dict(by_strat)
+
+
+def get_latest_closed_per_strategy(closed=None):
+    """Return {strategy: latest_closed_pick_dict} by exit_date or entry_date."""
+    if closed is None:
+        closed = load_closed_picks()
+    latest = {}
+    for trade in closed:
+        strat = trade.get("strategy", "unknown")
+        ts = trade.get("exit_date") or trade.get("entry_date") or ""
+        if not ts:
+            continue
+        prev_ts = latest.get(strat, {}).get("_sort_ts", "")
+        if ts > prev_ts:
+            latest[strat] = {**trade, "_sort_ts": ts}
+    # Strip temporary sort key
+    return {k: {kk: vv for kk, vv in v.items() if kk != "_sort_ts"}
+            for k, v in latest.items()}
+
+
 def load_bundle_registry():
     """Load bundle definitions from BABY_BUNDLE_REGISTRY.md (parse YAML blocks)."""
     # We'll use the battleground DB data instead for actual metrics

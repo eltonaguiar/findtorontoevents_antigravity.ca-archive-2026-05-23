@@ -67,6 +67,7 @@ WEBHOOK_DNA_MASTER = os.environ.get("DISCORD_WEBHOOK_DNA_MASTER", "")
 USERNAME = "Cross-System Consensus"
 
 MONITOR_URL = "https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/"
+ALPHA_DASHBOARD_URL = "https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/"
 UPDATES_URL = "https://findtorontoevents.ca/updates/"
 
 # Embed colors
@@ -774,7 +775,7 @@ def send_consensus_alert(
         f"{health_emoji} {_regime_context(fng)}\n"
         f"\U0001f4ca **{len(picks)} consensus picks:** "
         f"{total_long} LONG, {total_short} SHORT{dir_stats}\n"
-        f"\U0001f517 [Live Monitor]({MONITOR_URL}) | [Updates]({UPDATES_URL})"
+        f"\U0001f517 [Live Monitor]({MONITOR_URL}) | [Dashboard]({ALPHA_DASHBOARD_URL}) | [Updates]({UPDATES_URL})"
     )
 
     embeds.append(
@@ -1098,6 +1099,28 @@ def send_tp_hit_alert(pick: dict, live_price: float, fng: int = 50):
             }
         )
 
+    # Strategy context: why picked, track record, dashboard link
+    strategy = pick.get("strategy") or pick.get("strategy_name") or ""
+    reason = pick.get("reason") or pick.get("reason_category") or ""
+    if strategy:
+        fields.append({"name": "Strategy", "value": f"`{strategy}`", "inline": True})
+    if reason:
+        fields.append({"name": "Why Picked", "value": reason[:200], "inline": False})
+    if strategy:
+        stats = _load_strategy_stats(strategy)
+        if stats and stats.get("closed"):
+            wr = (stats["win_rate"] or 0) * 100
+            fields.append({
+                "name": "Track Record",
+                "value": f"{stats['closed']} trades | {wr:.0f}% WR | PF {stats.get('profit_factor', 0):.2f}",
+                "inline": True,
+            })
+        fields.append({
+            "name": "Dashboard",
+            "value": f"[View Live]({ALPHA_DASHBOARD_URL})",
+            "inline": True,
+        })
+
     embeds = [
         {
             "title": f"\U0001f3c6 CONSENSUS TP HIT \u2014 {symbol} +{pnl:.2f}%",
@@ -1197,6 +1220,28 @@ def send_sl_hit_alert(pick: dict, live_price: float, fng: int = 50):
             "inline": False,
         }
     )
+
+    # Strategy context: why picked, track record, dashboard link
+    strategy = pick.get("strategy") or pick.get("strategy_name") or ""
+    reason = pick.get("reason") or pick.get("reason_category") or ""
+    if strategy:
+        fields.append({"name": "Strategy", "value": f"`{strategy}`", "inline": True})
+    if reason:
+        fields.append({"name": "Why Picked", "value": reason[:200], "inline": False})
+    if strategy:
+        stats = _load_strategy_stats(strategy)
+        if stats and stats.get("closed"):
+            wr = (stats["win_rate"] or 0) * 100
+            fields.append({
+                "name": "Track Record",
+                "value": f"{stats['closed']} trades | {wr:.0f}% WR | PF {stats.get('profit_factor', 0):.2f}",
+                "inline": True,
+            })
+        fields.append({
+            "name": "Dashboard",
+            "value": f"[View Live]({ALPHA_DASHBOARD_URL})",
+            "inline": True,
+        })
 
     embeds = [
         {

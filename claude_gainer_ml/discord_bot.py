@@ -727,6 +727,23 @@ def _load_quant_module(module_name):
     return importlib.import_module(f"quant_lab.{module_name}")
 
 
+ALPHA_DASHBOARD_URL = "https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/"
+
+
+def _to_est(iso_str):
+    """Convert an ISO timestamp string to EST display string."""
+    if not iso_str:
+        return "?"
+    try:
+        dt = datetime.fromisoformat(iso_str)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        est = dt.astimezone(timezone(timedelta(hours=-5)))
+        return est.strftime("%b %d %I:%M%p EST")
+    except (ValueError, TypeError):
+        return iso_str[:16] if len(iso_str) > 16 else iso_str
+
+
 @bot.command(name='edge', aliases=['kpi', 'expectancy'])
 async def quant_edge(ctx):
     """Strategy edge report — expectancy, Sharpe, Kelly, verdict per strategy."""
@@ -739,6 +756,14 @@ async def quant_edge(ctx):
         await loading.edit(content=f"❌ Error loading KPI engine: {e}")
         return
 
+    # Load active picks and latest closed per strategy
+    try:
+        active_by_strat = kpi_mod.get_active_counts_by_strategy()
+        latest_closed = kpi_mod.get_latest_closed_per_strategy()
+    except Exception:
+        active_by_strat = {}
+        latest_closed = {}
+
     await loading.delete()
 
     if not results:
@@ -749,40 +774,74 @@ async def quant_edge(ctx):
     positive = [r for r in ranked if r["expectancy_pct"] > 0]
     negative = [r for r in ranked if r["expectancy_pct"] <= 0]
     total_pnl = sum(r["total_pnl_dollar"] for r in ranked)
+    total_open = sum(len(v) for v in active_by_strat.values())
 
     embed = discord.Embed(
         title="📊 Strategy Edge Report",
         description=(
             f"**{len(positive)} strategies making money** | "
-            f"{len(negative)} losing money | Total PnL: **${total_pnl:+,.2f}**\n\n"
+            f"{len(negative)} losing money | Total PnL: **${total_pnl:+,.2f}**\n"
+            f"Open positions: **{total_open}** across "
+            f"**{len(active_by_strat)}** strategies\n\n"
             "📖 **What is Edge?** A strategy has \"edge\" if it makes money over many trades — "
             "not just from luck, but from a repeatable pattern."
         ),
         color=0x22c55e if len(positive) > len(negative) else 0xef4444,
     )
 
-    # Top 8 strategies
+    # Top 8 strategies with context
     top_text = ""
     for i, r in enumerate(ranked[:8], 1):
+        strat_id = r['entity_id']
         verdict = kpi_mod.compute_edge_verdict(r)
         emoji = "🟢" if verdict == "EDGE" else "🟡" if verdict in ("MARGINAL", "EDGE_UNCONFIRMED") else "🔴"
+
+        # Active picks count
+        open_picks = active_by_strat.get(strat_id, [])
+        open_count = len(open_picks)
+
+        # Last closed pick
+        last = latest_closed.get(strat_id)
+        last_info = ""
+        if last:
+            last_sym = last.get("symbol", "?")
+            last_pnl = last.get("pnl_pct", 0)
+            last_dt = _to_est(last.get("exit_date") or last.get("entry_date", ""))
+            last_info = f" | Last: {last_sym} {last_pnl:+.2f}% ({last_dt})"
+
+        open_info = f" | **{open_count} open**" if open_count else ""
+
         top_text += (
-            f"{emoji} **{i}. {r['entity_id'][:25]}** — "
-            f"Avg profit/trade: {r['expectancy_pct']:+.4f}% | "
-            f"Risk-adj: {r['sharpe']:.1f} | "
-            f"Bet size: {r['kelly_fraction']:+.0%} | WR: {r['win_rate']*100:.0f}% | "
-            f"[{verdict}]\n"
+            f"{emoji} **{i}. {strat_id[:25]}** — "
+            f"Avg: {r['expectancy_pct']:+.4f}% | "
+            f"Sharpe: {r['sharpe']:.1f} | "
+            f"WR: {r['win_rate']*100:.0f}% | "
+            f"[{verdict}]"
+            f"{open_info}{last_info}\n"
         )
 
     embed.add_field(name="🏆 Best Strategies (by avg profit per trade)", value=top_text[:1024] or "None", inline=False)
+
+    # Active positions detail (top 5 strategies by open count)
+    if active_by_strat:
+        active_sorted = sorted(active_by_strat.items(), key=lambda x: -len(x[1]))[:5]
+        active_text = ""
+        for strat, picks in active_sorted:
+            symbols = sorted(set(p.get("symbol", "?") for p in picks))[:4]
+            sym_str = ", ".join(symbols)
+            if len(symbols) < len(set(p.get("symbol", "?") for p in picks)):
+                sym_str += "..."
+            oldest = min(picks, key=lambda p: p.get("entry_date", "z"))
+            entry_est = _to_est(oldest.get("entry_date", ""))
+            active_text += f"**{strat[:22]}** — {len(picks)} open ({sym_str}) since {entry_est}\n"
+        embed.add_field(name="📈 Active Positions", value=active_text[:1024], inline=False)
 
     # Jargon guide
     embed.add_field(
         name="📖 What do these numbers mean?",
         value=(
-            "**Avg profit/trade** = Average % you make (or lose) per trade\n"
-            "**Risk-adj** (Sharpe) = Return vs risk — above 1.0 is good, above 2.0 is great\n"
-            "**Bet size** (Kelly) = How much of your money to risk — negative means don't trade it\n"
+            "**Avg** = Average % you make (or lose) per trade\n"
+            "**Sharpe** = Return vs risk — above 1.0 is good, above 2.0 is great\n"
             "**WR** = Win Rate — how often the strategy wins\n"
             "**Verdict**: EDGE=proven winner, MARGINAL=borderline, TRAP=looks good but isn't, DEAD=stop using"
         ),
@@ -794,13 +853,16 @@ async def quant_edge(ctx):
         bottom_text = ""
         for r in ranked[-3:]:
             verdict = kpi_mod.compute_edge_verdict(r)
+            open_count = len(active_by_strat.get(r['entity_id'], []))
+            open_tag = f" | {open_count} open" if open_count else ""
             bottom_text += (
                 f"🔴 **{r['entity_id'][:25]}** — "
-                f"Avg: {r['expectancy_pct']:+.4f}% | Bet size: {r['kelly_fraction']:+.0%} | [{verdict}]\n"
+                f"Avg: {r['expectancy_pct']:+.4f}% | Kelly: {r['kelly_fraction']:+.0%} | "
+                f"[{verdict}]{open_tag}\n"
             )
         embed.add_field(name="⚠️ Worst Performers (consider stopping these)", value=bottom_text[:1024], inline=False)
 
-    embed.set_footer(text="Use !gems for hidden gems, !regime for diversification check | Not financial advice")
+    embed.set_footer(text=f"!gems for hidden gems | !regime for diversification | Dashboard: {ALPHA_DASHBOARD_URL}")
     await ctx.send(embed=embed)
 
 
