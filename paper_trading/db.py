@@ -85,6 +85,8 @@ def init_portfolios(conn: sqlite3.Connection):
         # Correlation & Leap strategies — $1,000 each
         ("correlation", "strategy_type"),
         ("leap", "strategy_type"),
+        # Verified strategies — $1,000 each (FundedRelay + researched)
+        ("verified", "strategy_type"),
         # By conviction tier
         ("high_conviction", "conviction_tier"),
         ("medium_conviction", "conviction_tier"),

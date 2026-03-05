@@ -28,6 +28,34 @@ from paper_trading.strategies.leap_strategies import (
 # Simpleton Trend Reversal (EMA crossover)
 from paper_trading.strategies.simpleton_trend_reversal import SimpletonTrendReversal
 
+# Mercury Framework Strategies (6) — InceptionLabs Leap analysis
+from paper_trading.strategies.mercury_vol_crossover import MercuryVolCrossover
+from paper_trading.strategies.mercury_conservative import MercuryConservative
+from paper_trading.strategies.mercury_aggressive import MercuryAggressive
+from paper_trading.strategies.simpleton_mercury_hybrid import SimpletonMercuryHybrid
+from paper_trading.strategies.mercury_funding_enhanced import MercuryFundingEnhanced
+from paper_trading.strategies.mercury_hma_filtered import MercuryHMAFiltered
+
+# FundedRelay Strategies (8) — Verified from The Leap Feb 2026 (+77.7%)
+from paper_trading.strategies.fr_strategies import (
+    FRBaseReversalPT, FRMtfAlignedPT, FRLiquidityFilteredPT,
+    FRRsiDivergencePT, FRAdxRegimePT, FRPullbackEntryPT,
+    FRVolumeSpikePT, FRFullConfluencePT,
+)
+
+# Verified Research Strategies (8) — Backtested with documented performance
+from paper_trading.strategies.verified_strategies import (
+    VerifiedSuperTrendPT, VerifiedWaveTrendPT, VerifiedEMAStackPT,
+    VerifiedStochRsiPT, VerifiedKeltnerPT, VerifiedDonchianPT,
+    VerifiedWilliamsRPT, VerifiedBTC50MAPT,
+)
+
+# Kimi Claw + Academic Strategies (6) — Competition winners + peer-reviewed
+from paper_trading.strategies.kimi_strategies import (
+    KimiVPINReversionPT, KimiEMA600MomentumPT, KimiLGBMFeatureProxyPT,
+    KimiVolMomentumBlendPT, AcademicTSMOMPT, RiskManagedMomentumPT,
+)
+
 ALL_STRATEGIES = [
     # Original 10
     DefiTvlMomentum(),
@@ -60,6 +88,38 @@ ALL_STRATEGIES = [
     LeapFeeAwarePT(),
     # Simpleton Trend Reversal (EMA crossover)
     SimpletonTrendReversal(),
+    # Mercury Framework Strategies (6) — InceptionLabs Leap analysis
+    MercuryVolCrossover(),
+    MercuryConservative(),
+    MercuryAggressive(),
+    SimpletonMercuryHybrid(),
+    MercuryFundingEnhanced(),
+    MercuryHMAFiltered(),
+    # FundedRelay Strategies (8) — Verified from The Leap (+77.7%)
+    FRBaseReversalPT(),
+    FRMtfAlignedPT(),
+    FRLiquidityFilteredPT(),
+    FRRsiDivergencePT(),
+    FRAdxRegimePT(),
+    FRPullbackEntryPT(),
+    FRVolumeSpikePT(),
+    FRFullConfluencePT(),
+    # Verified Research Strategies (8) — documented backtest performance
+    VerifiedSuperTrendPT(),
+    VerifiedWaveTrendPT(),
+    VerifiedEMAStackPT(),
+    VerifiedStochRsiPT(),
+    VerifiedKeltnerPT(),
+    VerifiedDonchianPT(),
+    VerifiedWilliamsRPT(),
+    VerifiedBTC50MAPT(),
+    # Kimi Claw + Academic Strategies (6)
+    KimiVPINReversionPT(),
+    KimiEMA600MomentumPT(),
+    KimiLGBMFeatureProxyPT(),
+    KimiVolMomentumBlendPT(),
+    AcademicTSMOMPT(),
+    RiskManagedMomentumPT(),
 ]
 
 # Map strategy name -> portfolio type
