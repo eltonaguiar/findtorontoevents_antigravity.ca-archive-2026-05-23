@@ -173,9 +173,16 @@ def _sl_distance_pct(pick: dict, live_price: float) -> float:
 def build_top_picks_embeds(picks: list[dict], closed: list[dict]) -> list[dict]:
     """Build Discord embeds for top performing valid picks."""
     enriched = []
+    seen = set()  # dedup by symbol+direction — portfolio manager creates dupes across portfolio types
 
     for pick in picks:
         symbol = pick.get("symbol", "")
+        direction = pick.get("direction", "")
+        dedup_key = f"{symbol}_{direction}"
+        if dedup_key in seen:
+            continue
+        seen.add(dedup_key)
+
         live_price = _fetch_live_price(symbol)
         if live_price is None:
             continue
