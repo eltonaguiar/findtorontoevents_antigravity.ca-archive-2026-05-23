@@ -25,6 +25,7 @@ from baby_strategies.mercury_aggressive import MercuryAggressiveStrategy
 from baby_strategies.simpleton_mercury_hybrid import SimpletonMercuryHybridStrategy
 from baby_strategies.mercury_funding_enhanced import MercuryFundingEnhancedStrategy
 from baby_strategies.mercury_hma_filtered import MercuryHmaFilteredStrategy
+from baby_strategies.triple_confirmation import TripleConfirmationStrategy
 
 
 def fetch_klines(symbol: str, interval: str = "1h", limit: int = 500) -> pd.DataFrame:
@@ -180,6 +181,7 @@ def main():
         SimpletonMercuryHybridStrategy(),
         MercuryFundingEnhancedStrategy(),
         MercuryHmaFilteredStrategy(),
+        TripleConfirmationStrategy(),
     ]
 
     print("=" * 80)
