@@ -23,6 +23,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 ROOT = Path(__file__).resolve().parents[2]
 AGENTS_ROOT = ROOT / "incubator" / "agents"
+BABY_ROOT = ROOT / "baby_strategies"
 SWEEP_ROOT = ROOT / "incubator" / "backtest_results"
 OUTPUT_MAIN = ROOT / "incubator" / "config" / "baby_strats_dashboard.json"
 OUTPUT_PUBLIC = ROOT / "battleground" / "data" / "baby_strats_dashboard.json"
@@ -333,6 +334,8 @@ def _discover_strategy_files(sweep_keys: set[Tuple[str, str]]) -> List[Path]:
     disabled = _load_disabled_strategies()
     out: List[Path] = []
     skipped = 0
+
+    # Scan incubator/agents/**
     for p in sorted(AGENTS_ROOT.rglob("*.py")):
         s = str(p).replace("\\", "/")
         if "/__pycache__/" in s:
@@ -348,6 +351,21 @@ def _discover_strategy_files(sweep_keys: set[Tuple[str, str]]) -> List[Path]:
         if not (meta_exists or in_sweep):
             continue
         out.append(p)
+
+    # Also scan baby_strategies/
+    if BABY_ROOT.exists():
+        for p in sorted(BABY_ROOT.glob("*.py")):
+            if p.name.startswith("test_") or p.name.startswith("__"):
+                continue
+            if p.stem in disabled:
+                skipped += 1
+                continue
+            meta_exists = Path(str(p) + ".meta.json").exists()
+            in_sweep = (p.parent.name, p.stem) in sweep_keys
+            if not (meta_exists or in_sweep):
+                continue
+            out.append(p)
+
     if skipped:
         print(f"[GUARD] Filtered {skipped} disabled strategies from dashboard")
     return out

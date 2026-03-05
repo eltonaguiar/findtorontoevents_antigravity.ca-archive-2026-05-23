@@ -1,0 +1,125 @@
+name: Battleground Mass Backtest
+
+on:
+  workflow_dispatch:
+    inputs:
+      max_strategies:
+        description: 'Max strategies to test (0=all)'
+        default: '0'
+        type: string
+      timeout_per_strategy:
+        description: 'Timeout per strategy (seconds)'
+        default: '25'
+        type: string
+      scope:
+        description: 'Which strategies to test'
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - agents-only
+          - babies-only
+      force:
+        description: 'Re-test already tested strategies'
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  mass-backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
+
+      - name: Fix submodule entry
+        run: |
+          git rm --cached tmp/fte_clone 2>/dev/null || true
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install pandas numpy requests
+
+      - name: Run mass backtest
+        run: |
+          echo "=== Battleground Mass Backtest ==="
+          echo "Time: $(date -u)"
+          echo "Scope: ${{ inputs.scope || 'all' }}"
+          echo "Max: ${{ inputs.max_strategies || '0' }}"
+          echo "Timeout: ${{ inputs.timeout_per_strategy || '25' }}s"
+          echo ""
+
+          ARGS=""
+          if [ "${{ inputs.max_strategies }}" != "0" ] && [ -n "${{ inputs.max_strategies }}" ]; then
+            ARGS="$ARGS --max ${{ inputs.max_strategies }}"
+          fi
+          ARGS="$ARGS --timeout ${{ inputs.timeout_per_strategy || '25' }}"
+          if [ "${{ inputs.scope }}" = "agents-only" ]; then
+            ARGS="$ARGS --agents-only"
+          elif [ "${{ inputs.scope }}" = "babies-only" ]; then
+            ARGS="$ARGS --babies-only"
+          fi
+          if [ "${{ inputs.force }}" = "true" ]; then
+            ARGS="$ARGS --force"
+          fi
+
+          python incubator/backtest_team/batch_backtest_all.py $ARGS
+
+      - name: Commit results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add incubator/backtest_results/*.json battleground/data/*.json incubator/config/*.json 2>/dev/null || true
+          TIMESTAMP=$(date -u +"%Y-%m-%d %H:%M UTC")
+          git commit -m "backtest: mass sweep results [$TIMESTAMP]" || echo "No changes to commit"
+
+      - name: Push with retry
+        run: |
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push && break
+            echo "Push attempt $i failed, retrying..."
+            sleep 5
+          done
+
+      - name: Summary
+        run: |
+          echo "## Battleground Mass Backtest Complete" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Time:** $(date -u '+%Y-%m-%d %H:%M:%S UTC')" >> $GITHUB_STEP_SUMMARY
+          echo "**Scope:** ${{ inputs.scope || 'all' }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+
+          # Parse latest results
+          LATEST=$(ls -t incubator/backtest_results/real_data_sweep_*.json 2>/dev/null | head -1)
+          if [ -n "$LATEST" ]; then
+            python3 -c "
+          import json
+          data = json.loads(open('$LATEST').read())
+          print(f\"**Total tested:** {data['total_tested']}\")
+          print(f\"**Passed:** {data['passed']}\")
+          print(f\"**Failed:** {data['failed']}\")
+          print(f\"**Errors:** {data['errors']}\")
+          print(f\"**Duration:** {data['duration_sec']/60:.1f} min\")
+          print()
+          # Top performers
+          results = sorted([r for r in data['results'] if r['status'] == 'passed'], key=lambda x: x.get('sharpe') or 0, reverse=True)[:10]
+          if results:
+              print('### Top 10 Passed Strategies')
+              print('| Strategy | Sharpe | WR | PF | Trades |')
+              print('|---|---|---|---|---|')
+              for r in results:
+                  wr = f\"{r['win_rate']*100:.1f}%\" if r.get('win_rate') else 'N/A'
+                  print(f\"| {r['strategy_name']} | {r.get('sharpe', 0):.2f} | {wr} | {r.get('profit_factor', 0):.2f} | {r['total_trades']} |\")
+          " >> $GITHUB_STEP_SUMMARY
+          fi
