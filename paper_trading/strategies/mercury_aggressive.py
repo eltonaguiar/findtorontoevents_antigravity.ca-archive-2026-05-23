@@ -110,11 +110,16 @@ class MercuryAggressive(BaseStrategy):
             cross_up = ema9[-1] > ema21[-1] and ema9[-2] <= ema21[-2]
             cross_down = ema9[-1] < ema21[-1] and ema9[-2] >= ema21[-2]
 
-            # Aggressive: RSI < 35 for LONG, > 65 for SHORT (relaxed thresholds)
+            # RSI 3-bar lookback: check if RSI was extreme in last 3 bars
+            rsi_recent = rsi_vals[-3:]
+            rsi_recent_low = min(rsi_recent) if len(rsi_recent) >= 3 else rsi_now
+            rsi_recent_high = max(rsi_recent) if len(rsi_recent) >= 3 else rsi_now
+
+            # Aggressive: RSI < 35 for LONG, > 65 for SHORT (relaxed thresholds, 3-bar lookback)
             direction = None
-            if cross_up and price > ema200[-1] and rsi_now < 35:
+            if cross_up and price > ema200[-1] and rsi_recent_low < 35:
                 direction = "LONG"
-            elif cross_down and price < ema200[-1] and rsi_now > 65:
+            elif cross_down and price < ema200[-1] and rsi_recent_high > 65:
                 direction = "SHORT"
 
             if direction is None:

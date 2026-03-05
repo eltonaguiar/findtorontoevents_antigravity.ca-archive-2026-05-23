@@ -120,11 +120,16 @@ class SimpletonMercuryHybrid(BaseStrategy):
             # Volatility gate: TR must exceed ATR (from Simpleton)
             volatility_ok = tr_now > atr_now
 
-            # RSI thresholds from Mercury: < 30 LONG, > 70 SHORT
+            # RSI 3-bar lookback: check if RSI was extreme in last 3 bars
+            rsi_recent = rsi_vals[-3:]
+            rsi_recent_low = min(rsi_recent) if len(rsi_recent) >= 3 else rsi_now
+            rsi_recent_high = max(rsi_recent) if len(rsi_recent) >= 3 else rsi_now
+
+            # RSI thresholds from Mercury: < 30 LONG, > 70 SHORT (3-bar lookback)
             direction = None
-            if cross_up and price > ema200[-1] and rsi_now < 30 and volatility_ok:
+            if cross_up and price > ema200[-1] and rsi_recent_low < 30 and volatility_ok:
                 direction = "LONG"
-            elif cross_down and price < ema200[-1] and rsi_now > 70 and volatility_ok:
+            elif cross_down and price < ema200[-1] and rsi_recent_high > 70 and volatility_ok:
                 direction = "SHORT"
 
             if direction is None:

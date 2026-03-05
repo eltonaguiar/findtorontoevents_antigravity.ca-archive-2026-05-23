@@ -16,8 +16,8 @@ class MercuryConservativeStrategy:
     NAME = "mercury_conservative"
     DESCRIPTION = "Mercury conservative: wider RSI gates (20/80), 3x ATR stop, trailing after 1x ATR profit"
     ENTRY_RULES = (
-        "LONG: EMA(9) crosses above EMA(21) AND RSI(14) < 20 AND close > EMA(200); "
-        "SHORT: EMA(9) crosses below EMA(21) AND RSI(14) > 80 AND close < EMA(200)"
+        "LONG: EMA(9) crosses above EMA(21) AND RSI(14) < 20 within last 3 bars AND close > EMA(200); "
+        "SHORT: EMA(9) crosses below EMA(21) AND RSI(14) > 80 within last 3 bars AND close < EMA(200)"
     )
     EXIT_RULES = "SL = 3x ATR(14), TP = 1.5:1 RR (4.5x ATR), trail at 1.5x ATR after 1x ATR profit"
     ACADEMIC_SOURCE = "Mercury/InceptionLabs (2026) — Conservative variant with trailing stop management"
@@ -81,9 +81,11 @@ class MercuryConservativeStrategy:
             stop_dist = self.atr_stop_mult * curr_atr
             tp_dist = rr_mult * stop_dist  # 1.5 * 3 ATR = 4.5 ATR
 
-            # --- LONG: EMA(9) crosses above EMA(21) + deep RSI oversold + uptrend ---
+            # --- LONG: EMA(9) crosses above EMA(21) + deep RSI oversold (3-bar lookback) + uptrend ---
             if fast_curr > slow_curr and fast_prev <= slow_prev:
-                if curr_rsi < rsi_long_threshold and curr_close > curr_ema200:
+                # Check if RSI was extreme in last 3 bars (including current)
+                rsi_recent_low = min(float(rsi.iloc[j]) for j in range(max(0, i - 2), i + 1))
+                if rsi_recent_low < rsi_long_threshold and curr_close > curr_ema200:
                     entry_price = curr_close
                     tp = entry_price + tp_dist
                     sl = entry_price - stop_dist
@@ -107,9 +109,11 @@ class MercuryConservativeStrategy:
                         "strategy": self.NAME,
                     })
 
-            # --- SHORT: EMA(9) crosses below EMA(21) + deep RSI overbought + downtrend ---
+            # --- SHORT: EMA(9) crosses below EMA(21) + deep RSI overbought (3-bar lookback) + downtrend ---
             if fast_curr < slow_curr and fast_prev >= slow_prev:
-                if curr_rsi > rsi_short_threshold and curr_close < curr_ema200:
+                # Check if RSI was extreme in last 3 bars (including current)
+                rsi_recent_high = max(float(rsi.iloc[j]) for j in range(max(0, i - 2), i + 1))
+                if rsi_recent_high > rsi_short_threshold and curr_close < curr_ema200:
                     entry_price = curr_close
                     tp = entry_price - tp_dist
                     sl = entry_price + stop_dist

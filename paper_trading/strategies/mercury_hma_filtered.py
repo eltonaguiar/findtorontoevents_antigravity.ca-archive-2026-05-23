@@ -160,13 +160,18 @@ class MercuryHMAFiltered(BaseStrategy):
             cross_up = ema9[-1] > ema21[-1] and ema9[-2] <= ema21[-2]
             cross_down = ema9[-1] < ema21[-1] and ema9[-2] >= ema21[-2]
 
-            # HMA trend gate + EMA(200) macro trend + RSI + volume
+            # RSI 3-bar lookback: check if RSI was extreme in last 3 bars
+            rsi_recent = rsi_vals[-3:]
+            rsi_recent_low = min(rsi_recent) if len(rsi_recent) >= 3 else rsi_now
+            rsi_recent_high = max(rsi_recent) if len(rsi_recent) >= 3 else rsi_now
+
+            # HMA trend gate + EMA(200) macro trend + RSI (3-bar lookback) + volume
             direction = None
             if (cross_up and price > hma_now and price > ema200[-1]
-                    and rsi_now < 30 and volume_ok):
+                    and rsi_recent_low < 30 and volume_ok):
                 direction = "LONG"
             elif (cross_down and price < hma_now and price < ema200[-1]
-                    and rsi_now > 70 and volume_ok):
+                    and rsi_recent_high > 70 and volume_ok):
                 direction = "SHORT"
 
             if direction is None:

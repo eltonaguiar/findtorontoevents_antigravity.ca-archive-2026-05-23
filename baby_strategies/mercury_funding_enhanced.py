@@ -17,9 +17,9 @@ class MercuryFundingEnhancedStrategy:
     NAME = "mercury_funding_enhanced"
     DESCRIPTION = "Mercury EMA cross + RSI + funding rate directional bias for enhanced crypto signals"
     ENTRY_RULES = (
-        "LONG: EMA(9) crosses above EMA(21) AND close > EMA(200) AND RSI(14) < 30 "
+        "LONG: EMA(9) crosses above EMA(21) AND close > EMA(200) AND RSI(14) < 30 within last 3 bars "
         "AND (funding_rate < -0.0003 if available); "
-        "SHORT: EMA(9) crosses below EMA(21) AND close < EMA(200) AND RSI(14) > 70 "
+        "SHORT: EMA(9) crosses below EMA(21) AND close < EMA(200) AND RSI(14) > 70 within last 3 bars "
         "AND (funding_rate > 0.0005 if available)"
     )
     EXIT_RULES = "SL = 2x ATR(14), TP = 4x ATR(14) (2:1 RR)"
@@ -82,9 +82,11 @@ class MercuryFundingEnhancedStrategy:
             if has_funding and not pd.isna(df['funding_rate'].iloc[i]):
                 curr_funding = float(df['funding_rate'].iloc[i])
 
-            # --- LONG: EMA(9) crosses above EMA(21), RSI oversold ---
+            # --- LONG: EMA(9) crosses above EMA(21), RSI oversold (3-bar lookback) ---
             if fast_curr > slow_curr and fast_prev <= slow_prev:
-                if curr_close > curr_ema200 and curr_rsi < 30:
+                # Check if RSI was extreme in last 3 bars (including current)
+                rsi_recent_low = min(float(rsi.iloc[j]) for j in range(max(0, i - 2), i + 1))
+                if curr_close > curr_ema200 and rsi_recent_low < 30:
                     entry_price = curr_close
                     sl = entry_price - self.atr_stop_mult * curr_atr
                     tp = entry_price + self.atr_stop_mult * self.rr_mult * curr_atr
@@ -114,9 +116,11 @@ class MercuryFundingEnhancedStrategy:
                         "strategy": self.NAME,
                     })
 
-            # --- SHORT: EMA(9) crosses below EMA(21), RSI overbought ---
+            # --- SHORT: EMA(9) crosses below EMA(21), RSI overbought (3-bar lookback) ---
             if fast_curr < slow_curr and fast_prev >= slow_prev:
-                if curr_close < curr_ema200 and curr_rsi > 70:
+                # Check if RSI was extreme in last 3 bars (including current)
+                rsi_recent_high = max(float(rsi.iloc[j]) for j in range(max(0, i - 2), i + 1))
+                if curr_close < curr_ema200 and rsi_recent_high > 70:
                     entry_price = curr_close
                     sl = entry_price + self.atr_stop_mult * curr_atr
                     tp = entry_price - self.atr_stop_mult * self.rr_mult * curr_atr

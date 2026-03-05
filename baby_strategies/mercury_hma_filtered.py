@@ -96,9 +96,9 @@ class MercuryHmaFilteredStrategy:
     NAME = "mercury_hma_filtered"
     DESCRIPTION = "Mercury + HMA trend gate + volume filter for reduced false signals"
     ENTRY_RULES = (
-        "LONG: price > HMA(20) AND EMA(9) crosses EMA(21) AND RSI(14) < 30 "
+        "LONG: price > HMA(20) AND EMA(9) crosses EMA(21) AND RSI(14) < 30 within last 3 bars "
         "AND volume > 1.2x avg AND close > EMA(200). "
-        "SHORT: price < HMA(20) AND EMA(9) crosses below EMA(21) AND RSI(14) > 70 "
+        "SHORT: price < HMA(20) AND EMA(9) crosses below EMA(21) AND RSI(14) > 70 within last 3 bars "
         "AND volume > 1.2x avg AND close < EMA(200)."
     )
     EXIT_RULES = "TP = entry +/- 2*ATR*2 (2:1 RR), SL = entry -/+ 2*ATR"
@@ -161,9 +161,13 @@ class MercuryHmaFilteredStrategy:
 
         signals: List[Signal] = []
 
+        # RSI 3-bar lookback: check if RSI was extreme in last 3 bars (including current)
+        rsi_recent_low = min(float(rsi_vals.iloc[j]) for j in range(-3, 0) if not np.isnan(rsi_vals.iloc[j]))
+        rsi_recent_high = max(float(rsi_vals.iloc[j]) for j in range(-3, 0) if not np.isnan(rsi_vals.iloc[j]))
+
         # LONG conditions
         if (cross_up and current_price > current_hma and current_price > current_ema200
-                and current_rsi < 30 and volume_ok):
+                and rsi_recent_low < 30 and volume_ok):
             sl = round(current_price - self.atr_stop_mult * current_atr, 8)
             tp = round(current_price + self.atr_stop_mult * current_atr * 2, 8)  # 2:1 RR
             hma_dist = (current_price - current_hma) / current_hma
@@ -184,7 +188,7 @@ class MercuryHmaFilteredStrategy:
 
         # SHORT conditions
         if (cross_down and current_price < current_hma and current_price < current_ema200
-                and current_rsi > 70 and volume_ok):
+                and rsi_recent_high > 70 and volume_ok):
             sl = round(current_price + self.atr_stop_mult * current_atr, 8)
             tp = round(current_price - self.atr_stop_mult * current_atr * 2, 8)  # 2:1 RR
             hma_dist = (current_hma - current_price) / current_hma

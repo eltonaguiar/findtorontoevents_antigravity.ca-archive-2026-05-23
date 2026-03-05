@@ -17,8 +17,8 @@ class SimpletonMercuryHybridStrategy:
     NAME = "simpleton_mercury_hybrid"
     DESCRIPTION = "FundedRelay 21/55 EMA cross + Mercury RSI extremes (30/70) + ATR volatility gate"
     ENTRY_RULES = (
-        "LONG: EMA(21) crosses above EMA(55) AND close > EMA(200) AND RSI(14) < 30 AND true_range > ATR(14); "
-        "SHORT: EMA(21) crosses below EMA(55) AND close < EMA(200) AND RSI(14) > 70 AND true_range > ATR(14)"
+        "LONG: EMA(21) crosses above EMA(55) AND close > EMA(200) AND RSI(14) < 30 within last 3 bars AND true_range > ATR(14); "
+        "SHORT: EMA(21) crosses below EMA(55) AND close < EMA(200) AND RSI(14) > 70 within last 3 bars AND true_range > ATR(14)"
     )
     EXIT_RULES = "SL = 2x ATR(14), TP = 5x ATR(14) (2.5:1 RR)"
     ACADEMIC_SOURCE = "FundedRelay (2024) x Mercury/InceptionLabs (2026) -- hybrid crossover with RSI extremes"
@@ -83,9 +83,11 @@ class SimpletonMercuryHybridStrategy:
             if curr_tr <= curr_atr:
                 continue
 
-            # --- LONG: EMA(21) crosses above EMA(55), RSI oversold ---
+            # --- LONG: EMA(21) crosses above EMA(55), RSI oversold (3-bar lookback) ---
             if fast_curr > slow_curr and fast_prev <= slow_prev:
-                if curr_close > curr_ema200 and curr_rsi < rsi_long_threshold:
+                # Check if RSI was extreme in last 3 bars (including current)
+                rsi_recent_low = min(float(rsi.iloc[j]) for j in range(max(0, i - 2), i + 1))
+                if curr_close > curr_ema200 and rsi_recent_low < rsi_long_threshold:
                     entry_price = curr_close
                     sl = entry_price - self.atr_stop_mult * curr_atr
                     tp = entry_price + self.atr_stop_mult * self.rr_mult * curr_atr
@@ -107,9 +109,11 @@ class SimpletonMercuryHybridStrategy:
                         "strategy": self.NAME,
                     })
 
-            # --- SHORT: EMA(21) crosses below EMA(55), RSI overbought ---
+            # --- SHORT: EMA(21) crosses below EMA(55), RSI overbought (3-bar lookback) ---
             if fast_curr < slow_curr and fast_prev >= slow_prev:
-                if curr_close < curr_ema200 and curr_rsi > rsi_short_threshold:
+                # Check if RSI was extreme in last 3 bars (including current)
+                rsi_recent_high = max(float(rsi.iloc[j]) for j in range(max(0, i - 2), i + 1))
+                if curr_close < curr_ema200 and rsi_recent_high > rsi_short_threshold:
                     entry_price = curr_close
                     sl = entry_price + self.atr_stop_mult * curr_atr
                     tp = entry_price - self.atr_stop_mult * self.rr_mult * curr_atr
