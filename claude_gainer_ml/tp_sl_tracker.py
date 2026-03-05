@@ -149,14 +149,17 @@ def evaluate_picks(picks, current_prices):
             print(f"  [{symbol}] TP2 HIT @ ${current_price:.6f} (entry ${entry_price:.6f}, PnL {pnl_pct:+.1f}%)")
 
         elif current_price >= tp1_price:
-            # TP1 hit — mark but keep active for TP2 chance
             pick["tp1_hit"] = True
-            # If we want to partial exit at TP1, uncomment:
-            # exit_reason = "TAKE_PROFIT_1"
-            # exit_price = tp1_price
-            print(f"  [{symbol}] TP1 HIT @ ${current_price:.6f} — staying active for TP2")
-            still_active.append(pick)
-            continue
+            if time_expired:
+                # TP1 hit but time expired — close at current price as a win
+                exit_reason = "TAKE_PROFIT_1"
+                exit_price = current_price
+                print(f"  [{symbol}] TP1 HIT + TIME EXIT @ ${current_price:.6f} (entry ${entry_price:.6f}, PnL {pnl_pct:+.1f}%)")
+            else:
+                # TP1 hit — keep active for TP2 chance
+                print(f"  [{symbol}] TP1 HIT @ ${current_price:.6f} — staying active for TP2")
+                still_active.append(pick)
+                continue
 
         elif time_expired:
             exit_reason = "TIME_EXIT"
