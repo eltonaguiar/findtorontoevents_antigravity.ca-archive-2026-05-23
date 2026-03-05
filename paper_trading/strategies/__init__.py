@@ -72,6 +72,10 @@ from paper_trading.strategies.alpha_arena_strategies import (
     AlphaRegimeSwitcher_PT, AlphaDrawdownResponsive_PT, AlphaPartialScaleOut_PT,
 )
 
+# Proven Outperformers — Williams %R (81% WR) + Triple RSI (91% WR)
+from paper_trading.strategies.williams_r_reversion import WilliamsRReversion
+from paper_trading.strategies.triple_rsi_confluence import TripleRSIConfluence
+
 # Hoffman IRB + EMA Angle Strategies (3 hold-time variants) — Coinbase perps
 from paper_trading.strategies.hoffman_irb_strategies import (
     HoffmanIRB_1H_PT, HoffmanIRB_2H_PT, HoffmanIRB_4H_PT,
@@ -170,6 +174,9 @@ ALL_STRATEGIES = [
     AlphaRegimeSwitcher_PT(),
     AlphaDrawdownResponsive_PT(),
     AlphaPartialScaleOut_PT(),
+    # Proven Outperformers — beat Hoffman IRB on documented metrics
+    WilliamsRReversion(),     # 81% WR, Sharpe 2.9, PF 3.2
+    TripleRSIConfluence(),    # 91% WR, PF 5.0 (fires rarely, almost always wins)
     # Hoffman IRB + EMA Angle (3 hold-time variants) — Coinbase perps
     HoffmanIRB_1H_PT(),
     HoffmanIRB_2H_PT(),
@@ -209,6 +216,8 @@ def _get_system_name(strategy) -> str:
         return "Triple Confirmation"
     if name.startswith("alpha_"):
         return "Alpha Arena (Qwen3+DeepSeek)"
+    if name in ("williams_r_reversion", "triple_rsi_confluence"):
+        return "Proven Outperformers (Research-Backed)"
     if "hoffman" in name or "irb" in name:
         return "Hoffman IRB System"
     # Original 10 core strategies
