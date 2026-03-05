@@ -33,6 +33,8 @@ logger = logging.getLogger("hourly_top_picks")
 DATA_DIR = Path(__file__).parent / "data"
 MASTER_WEBHOOK = os.environ.get("DISCORD_MASTER_PICKS", "")
 FRESH_WEBHOOK = os.environ.get("DISCORD_FRESHPICKS", "")
+BOT_TOKEN = os.environ.get("DISCORD_BOT_TOKEN", "")
+MASTER_CHANNEL_ID = "1477931341772230808"  # #master-picks channel
 EST = timezone(timedelta(hours=-5))
 
 # Colours
@@ -304,24 +306,53 @@ def build_top_picks_embeds(picks: list[dict], closed: list[dict]) -> list[dict]:
     return embeds
 
 
-def _post_webhook(webhook: str, payload: dict, max_retries: int = 3):
-    """Post to Discord webhook with retry."""
-    if not webhook:
-        return False
-    for attempt in range(max_retries):
-        try:
-            r = requests.post(webhook, json=payload, timeout=10)
-            if r.status_code == 429:
-                wait = int(r.headers.get("Retry-After", str(2 ** (attempt + 1))))
-                time.sleep(wait)
-                continue
-            if r.status_code == 204 or r.ok:
-                return True
-            logger.warning(f"Webhook returned {r.status_code}: {r.text[:200]}")
-        except Exception as e:
-            logger.error(f"Webhook error: {e}")
-            if attempt < max_retries - 1:
-                time.sleep(2 ** attempt)
+def _post_to_discord(payload: dict, webhook: str = "", max_retries: int = 3):
+    """Post to Discord via webhook or bot token fallback.
+
+    Priority: webhook URL > bot token + channel ID
+    """
+    # Try webhook first
+    if webhook:
+        for attempt in range(max_retries):
+            try:
+                r = requests.post(webhook, json=payload, timeout=10)
+                if r.status_code == 429:
+                    wait = int(r.headers.get("Retry-After", str(2 ** (attempt + 1))))
+                    time.sleep(wait)
+                    continue
+                if r.status_code == 204 or r.ok:
+                    return True
+                logger.warning(f"Webhook returned {r.status_code}: {r.text[:200]}")
+            except Exception as e:
+                logger.error(f"Webhook error: {e}")
+                if attempt < max_retries - 1:
+                    time.sleep(2 ** attempt)
+
+    # Fallback: send via bot token to #master-picks channel
+    if BOT_TOKEN and MASTER_CHANNEL_ID:
+        logger.info("Webhook unavailable, sending via bot token to #master-picks")
+        headers = {"Authorization": f"Bot {BOT_TOKEN}", "Content-Type": "application/json"}
+        bot_payload = {"embeds": payload.get("embeds", [])}
+        for attempt in range(max_retries):
+            try:
+                r = requests.post(
+                    f"https://discord.com/api/v10/channels/{MASTER_CHANNEL_ID}/messages",
+                    headers=headers, json=bot_payload, timeout=15,
+                )
+                if r.status_code == 429:
+                    wait = int(r.headers.get("Retry-After", str(2 ** (attempt + 1))))
+                    time.sleep(wait)
+                    continue
+                if r.ok:
+                    logger.info(f"Sent via bot to #master-picks (msg: {r.json().get('id', '?')})")
+                    return True
+                logger.warning(f"Bot send failed: {r.status_code} {r.text[:200]}")
+            except Exception as e:
+                logger.error(f"Bot send error: {e}")
+                if attempt < max_retries - 1:
+                    time.sleep(2 ** attempt)
+
+    logger.error("No webhook or bot token available — cannot send to Discord")
     return False
 
 
@@ -360,9 +391,9 @@ def send_hourly_top_picks():
     active = _load_active_picks()
     if not active:
         logger.info("No active picks found")
-        if MASTER_WEBHOOK:
+        if MASTER_WEBHOOK or BOT_TOKEN:
             now_str = datetime.now(EST).strftime("%b %d, %Y %I:%M %p EST")
-            _post_webhook(MASTER_WEBHOOK, {
+            _post_to_discord({
                 "embeds": [{
                     "title": f"Paper Trading Hourly | {now_str}",
                     "description": "No active paper trading positions at this time.",
@@ -378,9 +409,9 @@ def send_hourly_top_picks():
     embeds = build_top_picks_embeds(active, closed)
     if not embeds:
         logger.info("No valid picks moving in predicted direction")
-        if MASTER_WEBHOOK:
+        if MASTER_WEBHOOK or BOT_TOKEN:
             now_str = datetime.now(EST).strftime("%b %d, %Y %I:%M %p EST")
-            _post_webhook(MASTER_WEBHOOK, {
+            _post_to_discord({
                 "embeds": [{
                     "title": f"Paper Trading Hourly | {now_str}",
                     "description": (
@@ -395,10 +426,10 @@ def send_hourly_top_picks():
 
     # Send to #master-picks (max 10 embeds per message)
     logger.info(f"Sending {len(embeds)} embeds to #master-picks")
-    success = _post_webhook(MASTER_WEBHOOK, {
+    success = _post_to_discord({
         "username": "Paper Trading | Hourly Top Picks",
         "embeds": embeds[:10],
-    })
+    }, webhook=MASTER_WEBHOOK)
     if success:
         logger.info("Successfully sent to #master-picks")
     else:
