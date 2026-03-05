@@ -18,17 +18,26 @@ from enum import Enum
 import numpy as np
 import pandas as pd
 
-from .dna_engine import (
-    StrategyDNA, DNAPermutationEngine, FitnessScore, 
-    MarketRegime, CombinationLogic
-)
+try:
+    from .dna_engine import (
+        StrategyDNA, DNAPermutationEngine, FitnessScore,
+        MarketRegime, CombinationLogic
+    )
+except ImportError:
+    from dna_engine import (
+        StrategyDNA, DNAPermutationEngine, FitnessScore,
+        MarketRegime, CombinationLogic
+    )
 
 # Configure logging
+import os as _os
+_log_dir = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'logs')
+_os.makedirs(_log_dir, exist_ok=True)
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
     handlers=[
-        logging.FileHandler('genome/logs/dna_backtester.log'),
+        logging.FileHandler(_os.path.join(_log_dir, 'dna_backtester.log')),
         logging.StreamHandler()
     ]
 )
@@ -865,47 +874,125 @@ class DNABacktester:
 
 
 if __name__ == "__main__":
-    # Example usage
-    import pandas as pd
-    
-    # Create sample data
-    dates = pd.date_range(start='2024-01-01', periods=1000, freq='1h')
-    np.random.seed(42)
-    
-    # Generate synthetic price data
-    returns = np.random.normal(0.0001, 0.01, 1000)
-    prices = 50000 * np.exp(np.cumsum(returns))
-    
-    sample_data = pd.DataFrame({
-        'open': prices * (1 + np.random.normal(0, 0.001, 1000)),
-        'high': prices * (1 + abs(np.random.normal(0, 0.005, 1000))),
-        'low': prices * (1 - abs(np.random.normal(0, 0.005, 1000))),
-        'close': prices,
-        'volume': np.random.lognormal(10, 1, 1000)
-    }, index=dates)
-    
-    # Create backtester
+    import argparse
+    import os
+    import sys
+
+    parser = argparse.ArgumentParser(description="DNA Backtester CLI")
+    parser.add_argument("--lookback", type=str, default="90d",
+                        help="Lookback period for backtesting (e.g. 90d, 30d)")
+    parser.add_argument("--symbols", type=str, default="BTC,ETH,SOL",
+                        help="Comma-separated symbols to backtest (e.g. BTC,ETH,SOL)")
+    parser.add_argument("--data-dir", type=str, default="data/market",
+                        help="Directory with market data JSON files (default: data/market)")
+    parser.add_argument("--results-dir", type=str, default="results",
+                        help="Directory with permutation results (default: results)")
+    args = parser.parse_args()
+
+    # Handle imports for both execution contexts
+    try:
+        from dna_engine import DNAPermutationEngine, create_strategy_dna, StrategyDNA
+    except ImportError:
+        from genome.dna_engine import DNAPermutationEngine, create_strategy_dna, StrategyDNA
+
+    symbols = [s.strip() for s in args.symbols.split(",")]
+    data_dir = args.data_dir
+    results_dir = args.results_dir
+
+    print(f"[INFO] Lookback: {args.lookback}")
+    print(f"[INFO] Symbols: {symbols}")
+    print(f"[INFO] Data dir: {data_dir}")
+
+    # Load market data from JSON files
+    data_dict = {}
+    for sym in symbols:
+        # Try multiple naming patterns: BTC_USDT_1h.json, BTCUSDT_1h.json, etc.
+        candidates = [
+            os.path.join(data_dir, f"{sym}_USDT_1h.json"),
+            os.path.join(data_dir, f"{sym}USDT_1h.json"),
+            os.path.join(data_dir, f"{sym}-USDT_1h.json"),
+            os.path.join(data_dir, f"{sym}_USDT_4h.json"),
+            os.path.join(data_dir, f"{sym}USDT_4h.json"),
+        ]
+        loaded = False
+        for fpath in candidates:
+            if os.path.exists(fpath):
+                try:
+                    with open(fpath, 'r') as f:
+                        raw = json.load(f)
+                    candles = raw.get('candles', [])
+                    if not candles:
+                        continue
+                    df = pd.DataFrame(candles, columns=['timestamp', 'open', 'high', 'low', 'close', 'volume'])
+                    df['timestamp'] = pd.to_datetime(df['timestamp'], unit='ms')
+                    df.set_index('timestamp', inplace=True)
+                    data_dict[f"{sym}USDT"] = df
+                    print(f"[OK] Loaded {sym} from {fpath}: {len(df)} candles")
+                    loaded = True
+                    break
+                except Exception as e:
+                    print(f"[WARN] Failed to load {fpath}: {e}")
+        if not loaded:
+            print(f"[WARN] No market data found for {sym}, generating synthetic data")
+            dates = pd.date_range(start='2024-01-01', periods=1000, freq='1h')
+            np.random.seed(42)
+            returns = np.random.normal(0.0001, 0.01, 1000)
+            prices = 50000 * np.exp(np.cumsum(returns))
+            df = pd.DataFrame({
+                'open': prices * (1 + np.random.normal(0, 0.001, 1000)),
+                'high': prices * (1 + abs(np.random.normal(0, 0.005, 1000))),
+                'low': prices * (1 - abs(np.random.normal(0, 0.005, 1000))),
+                'close': prices,
+                'volume': np.random.lognormal(10, 1, 1000)
+            }, index=dates)
+            data_dict[f"{sym}USDT"] = df
+
+    # Load permutations from results
+    permutations_path = os.path.join(results_dir, "permutations.json")
+    strategies_to_test = []
+    if os.path.exists(permutations_path):
+        try:
+            with open(permutations_path, 'r') as f:
+                perm_data = json.load(f)
+            for p in perm_data.get('permutations', []):
+                strategies_to_test.append(StrategyDNA.from_dict(p))
+            print(f"[INFO] Loaded {len(strategies_to_test)} permutations from {permutations_path}")
+        except Exception as e:
+            print(f"[WARN] Failed to load permutations: {e}")
+
+    if not strategies_to_test:
+        print("[INFO] No permutations found, creating sample strategies")
+        strategies_to_test = [
+            create_strategy_dna("EMA Cross", timeframe="1h", primary_indicator="EMA",
+                                entry_logic="golden_cross", exit_logic="death_cross", ema_fast=20, ema_slow=50),
+            create_strategy_dna("RSI Reversion", timeframe="1h", primary_indicator="RSI",
+                                entry_logic="rsi_oversold", rsi_period=14, rsi_oversold=30),
+        ]
+
+    # Run backtests
     backtester = DNABacktester()
-    
-    # Create sample strategy
-    from dna_engine import create_strategy_dna
-    
-    strategy = create_strategy_dna(
-        name="Test EMA Strategy",
-        timeframe="1h",
-        primary_indicator="EMA",
-        entry_logic="golden_cross",
-        exit_logic="death_cross",
-        ema_fast=20,
-        ema_slow=50
-    )
-    
-    # Run backtest
-    result = backtester.run_backtest(strategy, sample_data, "BTCUSDT")
-    
-    print(f"Backtest Results for {strategy.name}:")
-    print(f"  Total Trades: {result.total_trades}")
-    print(f"  Win Rate: {result.win_rate:.2%}")
-    print(f"  Sharpe: {result.sharpe_ratio:.3f}")
-    print(f"  Max DD: {result.max_drawdown_pct:.2%}")
-    print(f"  Total Return: {result.total_return_pct:.2%}")
+    all_results = []
+
+    for symbol, df in data_dict.items():
+        print(f"\n[INFO] Backtesting {len(strategies_to_test)} strategies on {symbol}...")
+        for strat in strategies_to_test[:50]:  # Limit to 50 per symbol to avoid timeout
+            try:
+                result = backtester.run_backtest(strat, df, symbol)
+                all_results.append(result.to_dict())
+            except Exception as e:
+                logger.warning(f"Backtest failed for {strat.strategy_id} on {symbol}: {e}")
+
+    print(f"\n[OK] Completed {len(all_results)} backtests")
+
+    # Save results
+    os.makedirs(results_dir, exist_ok=True)
+    output_path = os.path.join(results_dir, "backtest_results.json")
+    with open(output_path, 'w') as f:
+        json.dump({
+            'generated_at': datetime.utcnow().isoformat(),
+            'lookback': args.lookback,
+            'symbols': symbols,
+            'total_backtests': len(all_results),
+            'results': all_results
+        }, f, indent=2)
+    print(f"[OK] Saved backtest results to {output_path}")

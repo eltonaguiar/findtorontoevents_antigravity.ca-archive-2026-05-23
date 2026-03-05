@@ -464,49 +464,114 @@ class SignalQualityEngine:
 
 # Example usage and testing
 if __name__ == '__main__':
+    import argparse
+    import os
+
+    parser = argparse.ArgumentParser(description="Signal Quality Engine CLI")
+    parser.add_argument("--score-all", action="store_true",
+                        help="Score all active strategies from backtest results")
+    parser.add_argument("--results-dir", type=str, default="results",
+                        help="Directory with backtest results (default: results)")
+    args = parser.parse_args()
+
     engine = SignalQualityEngine()
-    
-    # Test signal
-    test_signal = {
-        'symbol': 'BTCUSDT',
-        'direction': 'LONG',
-        'backtest_metrics': {
-            'sharpe_ratio': 1.75,
-            'sortino_ratio': 2.1,
-            'calmar_ratio': 2.5,
-            'max_drawdown': 0.12,
-            'total_trades': 156,
-            'win_rate': 0.68,
-            'profit_factor': 2.3
-        },
-        'current_regime': 'trending_bull',
-        'optimal_regimes': ['trending_bull', 'volatile_bull'],
-        'regime_performance': {
-            'trending_bull': {'sharpe': 2.1, 'win_rate': 0.72},
-            'volatile_bull': {'sharpe': 1.5, 'win_rate': 0.65}
-        },
-        'agreeing_systems': ['alpha_engine', 'mercury2', 'dna_genome', 'kimi'],
-        'market_structure': {
-            'daily_volume_usd': 35_000_000_000,
-            'spread_pct': 0.0005,
-            'volatility_24h': 0.045
+
+    if args.score_all:
+        # Load backtest results and score them
+        backtest_path = os.path.join(args.results_dir, "backtest_results.json")
+        if os.path.exists(backtest_path):
+            with open(backtest_path, 'r') as f:
+                bt_data = json.load(f)
+            results = bt_data.get('results', [])
+            print(f"[INFO] Scoring {len(results)} backtest results...")
+
+            scored = []
+            for r in results:
+                signal = {
+                    'symbol': r.get('symbol', 'UNKNOWN'),
+                    'direction': 'LONG',
+                    'backtest_metrics': {
+                        'sharpe_ratio': r.get('sharpe_ratio', 0),
+                        'sortino_ratio': r.get('sortino_ratio', 0),
+                        'calmar_ratio': r.get('calmar_ratio', 0),
+                        'max_drawdown': r.get('max_drawdown', 0),
+                        'total_trades': r.get('total_trades', 0),
+                        'win_rate': r.get('win_rate', 0),
+                        'profit_factor': r.get('profit_factor', 0),
+                    },
+                    'strategy_id': r.get('strategy_id', 'unknown'),
+                    'dna_hash': r.get('dna_hash', 'unknown'),
+                }
+                quality = engine.calculate_quality_score(signal)
+                scored.append({
+                    'strategy_id': signal['strategy_id'],
+                    'dna_hash': signal['dna_hash'],
+                    'symbol': signal['symbol'],
+                    'quality': engine.to_dict(quality),
+                    'backtest_metrics': signal['backtest_metrics'],
+                })
+
+            # Save scored results
+            os.makedirs(args.results_dir, exist_ok=True)
+            scored_path = os.path.join(args.results_dir, "quality_scores.json")
+            with open(scored_path, 'w') as f:
+                json.dump({
+                    'scored_at': datetime.utcnow().isoformat(),
+                    'total_scored': len(scored),
+                    'scores': scored
+                }, f, indent=2)
+            print(f"[OK] Saved {len(scored)} quality scores to {scored_path}")
+
+            # Summary
+            tradeable = [s for s in scored if s['quality']['tradeable']]
+            print(f"[INFO] Tradeable signals (score >= {engine.min_live_score}): {len(tradeable)}")
+        else:
+            print(f"[WARN] No backtest results found at {backtest_path}")
+            print("[INFO] Running demo scoring instead...")
+            # Fall through to demo
+            args.score_all = False
+
+    if not args.score_all:
+        # Demo mode
+        test_signal = {
+            'symbol': 'BTCUSDT',
+            'direction': 'LONG',
+            'backtest_metrics': {
+                'sharpe_ratio': 1.75,
+                'sortino_ratio': 2.1,
+                'calmar_ratio': 2.5,
+                'max_drawdown': 0.12,
+                'total_trades': 156,
+                'win_rate': 0.68,
+                'profit_factor': 2.3
+            },
+            'current_regime': 'trending_bull',
+            'optimal_regimes': ['trending_bull', 'volatile_bull'],
+            'regime_performance': {
+                'trending_bull': {'sharpe': 2.1, 'win_rate': 0.72},
+                'volatile_bull': {'sharpe': 1.5, 'win_rate': 0.65}
+            },
+            'agreeing_systems': ['alpha_engine', 'mercury2', 'dna_genome', 'kimi'],
+            'market_structure': {
+                'daily_volume_usd': 35_000_000_000,
+                'spread_pct': 0.0005,
+                'volatility_24h': 0.045
+            }
         }
-    }
-    
-    # Calculate quality score
-    result = engine.calculate_quality_score(test_signal)
-    result_dict = engine.to_dict(result)
-    
-    print("=" * 60)
-    print("SIGNAL QUALITY SCORE RESULT")
-    print("=" * 60)
-    print(f"Total Score: {result_dict['total_score']}/100")
-    print(f"Grade: {result_dict['grade']}")
-    print(f"Verdict: {result_dict['verdict']}")
-    print(f"Confidence: {result_dict['confidence']}")
-    print(f"Tradeable: {result_dict['tradeable']}")
-    print("\nComponent Scores:")
-    for component, score in result_dict['components'].items():
-        weight = engine.WEIGHTS[component] * 100
-        print(f"  {component}: {score:.1f} (weight: {weight:.0f}%)")
-    print("=" * 60)
+
+        result = engine.calculate_quality_score(test_signal)
+        result_dict = engine.to_dict(result)
+
+        print("=" * 60)
+        print("SIGNAL QUALITY SCORE RESULT")
+        print("=" * 60)
+        print(f"Total Score: {result_dict['total_score']}/100")
+        print(f"Grade: {result_dict['grade']}")
+        print(f"Verdict: {result_dict['verdict']}")
+        print(f"Confidence: {result_dict['confidence']}")
+        print(f"Tradeable: {result_dict['tradeable']}")
+        print("\nComponent Scores:")
+        for component, score in result_dict['components'].items():
+            weight = engine.WEIGHTS[component] * 100
+            print(f"  {component}: {score:.1f} (weight: {weight:.0f}%)")
+        print("=" * 60)

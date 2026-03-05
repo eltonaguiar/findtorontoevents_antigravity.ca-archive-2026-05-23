@@ -15,14 +15,20 @@ from dataclasses import dataclass
 from pathlib import Path
 from contextlib import contextmanager
 
-from .dna_engine import StrategyDNA, FitnessScore
+try:
+    from .dna_engine import StrategyDNA, FitnessScore
+except ImportError:
+    from dna_engine import StrategyDNA, FitnessScore
 
 # Configure logging
+import os as _os
+_log_dir = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'logs')
+_os.makedirs(_log_dir, exist_ok=True)
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
     handlers=[
-        logging.FileHandler('genome/logs/strategy_registry.log'),
+        logging.FileHandler(_os.path.join(_log_dir, 'strategy_registry.log')),
         logging.StreamHandler()
     ]
 )
@@ -897,40 +903,94 @@ class StrategyRegistry:
 
 
 if __name__ == "__main__":
-    # Example usage
+    import argparse
+    import os
+    import sys
+    import random
+
+    parser = argparse.ArgumentParser(description="Strategy Registry CLI")
+    parser.add_argument("--update-performance", action="store_true",
+                        help="Update performance metrics from latest backtest results")
+    parser.add_argument("--list", action="store_true",
+                        help="List all registered strategies")
+    parser.add_argument("--leaderboard", action="store_true",
+                        help="Show strategy leaderboard")
+    parser.add_argument("--results-dir", type=str, default="results",
+                        help="Directory with backtest results (default: results)")
+    args = parser.parse_args()
+
+    # Handle imports for both execution contexts
+    try:
+        from dna_engine import create_strategy_dna, StrategyDNA
+    except ImportError:
+        from genome.dna_engine import create_strategy_dna, StrategyDNA
+
     registry = StrategyRegistry()
-    
-    # Create sample strategies
-    from dna_engine import create_strategy_dna
-    
-    strategies = [
-        create_strategy_dna(f"Strategy_{i}", timeframe=random.choice(["1h", "4h"]))
-        for i in range(5)
-    ]
-    
-    # Auto-register
-    results = registry.auto_register_strategies(strategies)
-    print(f"Registration results: {results}")
-    
-    # List strategies
-    all_strategies = registry.list_strategies()
-    print(f"Total strategies in registry: {len(all_strategies)}")
-    
-    # Record a signal
-    signal_id = registry.record_signal({
-        'strategy_id': strategies[0].strategy_id,
-        'symbol': 'BTCUSDT',
-        'direction': 'LONG',
-        'entry_price': 85000,
-        'take_profit': 93500,
-        'stop_loss': 80750,
-        'confidence': 0.78,
-        'risk_reward': 2.0,
-        'position_size': 0.1,
-        'market_regime': 'trending_up'
-    })
-    print(f"Recorded signal: {signal_id}")
-    
-    # Get active signals
-    active = registry.get_active_signals()
-    print(f"Active signals: {len(active)}")
+
+    if args.update_performance:
+        print("[INFO] Updating strategy performance from backtest results...")
+
+        # Load permutations and register strategies
+        permutations_path = os.path.join(args.results_dir, "permutations.json")
+        if os.path.exists(permutations_path):
+            try:
+                with open(permutations_path, 'r') as f:
+                    perm_data = json.load(f)
+                strategies = [StrategyDNA.from_dict(p) for p in perm_data.get('permutations', [])]
+                reg_results = registry.auto_register_strategies(strategies)
+                print(f"[OK] Registration: {reg_results}")
+            except Exception as e:
+                print(f"[WARN] Failed to load permutations: {e}")
+
+        # Load backtest results and update performance
+        backtest_path = os.path.join(args.results_dir, "backtest_results.json")
+        if os.path.exists(backtest_path):
+            try:
+                with open(backtest_path, 'r') as f:
+                    bt_data = json.load(f)
+                results = bt_data.get('results', [])
+                saved = 0
+                for r in results:
+                    try:
+                        registry.save_backtest_result(r)
+                        saved += 1
+                    except Exception as e:
+                        logger.warning(f"Failed to save result for {r.get('strategy_id')}: {e}")
+                print(f"[OK] Saved {saved} backtest results to registry")
+            except Exception as e:
+                print(f"[WARN] Failed to load backtest results: {e}")
+        else:
+            print(f"[INFO] No backtest results found at {backtest_path}")
+
+        # Show leaderboard
+        leaderboard = registry.get_leaderboard(limit=10)
+        print(f"\n[INFO] Top strategies:")
+        for i, entry in enumerate(leaderboard, 1):
+            print(f"  [{i}] {entry.get('name', 'unknown')} | "
+                  f"Sharpe: {entry.get('avg_sharpe', 0):.3f} | "
+                  f"WR: {entry.get('avg_win_rate', 0):.2%}")
+
+    elif args.list:
+        strategies = registry.list_strategies(limit=50)
+        print(f"Total strategies: {len(strategies)}")
+        for s in strategies:
+            print(f"  {s.strategy_id}: {s.name} (gen {s.generation})")
+
+    elif args.leaderboard:
+        leaderboard = registry.get_leaderboard(limit=20)
+        print("Strategy Leaderboard:")
+        for i, entry in enumerate(leaderboard, 1):
+            print(f"  [{i}] {entry.get('name', 'unknown')} | "
+                  f"Sharpe: {entry.get('avg_sharpe', 0):.3f} | "
+                  f"WR: {entry.get('avg_win_rate', 0):.2%}")
+
+    else:
+        # Demo mode
+        strategies = [
+            create_strategy_dna(f"Strategy_{i}", timeframe=random.choice(["1h", "4h"]))
+            for i in range(5)
+        ]
+        results = registry.auto_register_strategies(strategies)
+        print(f"Registration results: {results}")
+        all_strategies = registry.list_strategies()
+        print(f"Total strategies in registry: {len(all_strategies)}")

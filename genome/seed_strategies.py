@@ -4,7 +4,10 @@ Each island is seeded with proven high-WR strategies from the audit trail
 and ALL_STRATEGIES.md, rather than random genes.
 """
 from typing import List, Dict
-from genome.dna_engine import StrategyDNA, create_strategy_dna, CombinationLogic
+try:
+    from genome.dna_engine import StrategyDNA, create_strategy_dna, CombinationLogic
+except ImportError:
+    from dna_engine import StrategyDNA, create_strategy_dna, CombinationLogic
 
 ISLAND_CONFIGS: Dict[str, dict] = {
     "bear": {

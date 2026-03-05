@@ -13,16 +13,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      
+
       - name: Install dependencies
         run: |
           pip install pandas numpy ccxt ta
-      
+
       - name: Fetch Market Data
         env:
           BINANCE_API_KEY: ${{ secrets.BINANCE_API_KEY }}
@@ -87,7 +87,7 @@ jobs:
               raise SystemExit("No market data downloaded")
           print(f"Downloaded datasets: {success}")
           PYEOF
-      
+
       - name: Upload data artifact
         uses: actions/upload-artifact@v4
         with:
@@ -100,55 +100,83 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Download market data
         uses: actions/download-artifact@v4
         with:
           name: market-data
           path: genome/data/market/
-      
+
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      
+
       - name: Install dependencies
         run: pip install -r genome/requirements.txt
-      
+
+      - name: Create required directories
+        run: |
+          mkdir -p genome/logs genome/results genome/data/market
+
       - name: Run DNA Permutations
+        working-directory: genome
         run: |
-          python -m genome.dna_engine --mode permute --max-combo-size 4
-      
+          python dna_engine.py --mode permute --max-combo-size 4
+
       - name: Backtest New Combinations
+        working-directory: genome
         run: |
-          python -m genome.dna_backtester --lookback 90d --symbols BTC,ETH,SOL
-      
+          python dna_backtester.py --lookback 90d --symbols BTC,ETH,SOL
+
       - name: Update Strategy Registry
+        working-directory: genome
         run: |
-          python -m genome.strategy_registry --update-performance
+          python strategy_registry.py --update-performance
+
+      - name: Upload results artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: genome-results
+          path: |
+            genome/results/
+            genome/*.db
+          if-no-files-found: warn
 
   quality-scoring:
     needs: strategy-permutation
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      
+
+      - name: Download results artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: genome-results
+          path: genome/
+
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      
+
       - name: Install dependencies
         run: pip install -r genome/requirements.txt
-      
+
+      - name: Create required directories
+        run: |
+          mkdir -p genome/logs genome/results
+
       - name: Calculate Quality Scores
+        working-directory: genome
         run: |
-          python genome/quality_engine.py --score-all
-      
+          python quality_engine.py --score-all
+
       - name: Generate Daily Picks
+        working-directory: genome
         run: |
-          python genome/picks_generator.py --min-quality 70 --output genome/active_picks.json
-      
+          python picks_generator.py --min-quality 70 --output active_picks.json
+
       - name: Commit picks
         run: |
           git config user.name "github-actions"
@@ -174,7 +202,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Deploy to findtorontoevents.ca
         uses: SamKirkland/FTP-Deploy-Action@4.3.0
         with:
@@ -184,7 +212,7 @@ jobs:
           local-dir: ./genome/
           server-dir: /public_html/genome/
           protocol: ftps
-      
+
       - name: Deploy to tdotevent.ca
         uses: SamKirkland/FTP-Deploy-Action@4.3.0
         with:

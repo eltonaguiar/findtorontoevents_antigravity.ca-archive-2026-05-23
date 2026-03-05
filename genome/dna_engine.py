@@ -20,11 +20,14 @@ from enum import Enum
 import numpy as np
 
 # Configure logging
+import os as _os
+_log_dir = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'logs')
+_os.makedirs(_log_dir, exist_ok=True)
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
     handlers=[
-        logging.FileHandler('genome/logs/dna_engine.log'),
+        logging.FileHandler(_os.path.join(_log_dir, 'dna_engine.log')),
         logging.StreamHandler()
     ]
 )
@@ -989,54 +992,83 @@ def create_strategy_dna(
 
 
 if __name__ == "__main__":
-    # Example usage
-    engine = DNAPermutationEngine(seed=42)
-    
-    # Create sample strategies
-    strategy1 = create_strategy_dna(
-        name="EMA Cross BTC",
-        timeframe="1h",
-        primary_indicator="EMA",
-        entry_logic="golden_cross",
-        ema_fast=20,
-        ema_slow=50
-    )
-    
-    strategy2 = create_strategy_dna(
-        name="RSI Reversion",
-        timeframe="1h",
-        primary_indicator="RSI",
-        entry_logic="rsi_oversold",
-        rsi_period=14,
-        rsi_oversold=30
-    )
-    
-    strategy3 = create_strategy_dna(
-        name="MACD Momentum",
-        timeframe="1h",
-        primary_indicator="MACD",
-        entry_logic="macd_crossover"
-    )
-    
-    print(f"Strategy 1: {strategy1.strategy_id} - {strategy1.dna_hash}")
-    print(f"Strategy 2: {strategy2.strategy_id} - {strategy2.dna_hash}")
-    print(f"Strategy 3: {strategy3.strategy_id} - {strategy3.dna_hash}")
-    
-    # Combine strategies
-    combo = engine.combine_dna(
-        [strategy1, strategy2, strategy3],
-        combination_logic=CombinationLogic.WEIGHTED
-    )
-    print(f"\nCombination: {combo.strategy_id}")
-    print(f"Parents: {combo.parent_strategies}")
-    print(f"Genes: {combo.genes}")
-    
-    # Mutate
-    mutated = engine.mutate_dna(strategy1, mutation_rate=0.5)
-    print(f"\nMutated: {mutated.strategy_id}")
-    print(f"Mutations: {len(mutated.mutation_history)}")
-    
-    # Generate permutations
-    all_strategies = [strategy1, strategy2, strategy3]
-    perms = engine.generate_all_permutations(all_strategies, max_combo_size=3)
-    print(f"\nTotal permutations: {len(perms)}")
+    import argparse
+    import os
+    import sys
+
+    parser = argparse.ArgumentParser(description="DNA Permutation Engine CLI")
+    parser.add_argument("--mode", choices=["permute", "demo"], default="demo",
+                        help="Operation mode: 'permute' loads seed strategies and generates combos, 'demo' runs example")
+    parser.add_argument("--max-combo-size", type=int, default=4,
+                        help="Maximum number of strategies per combination (default: 4)")
+    parser.add_argument("--output-dir", type=str, default="results",
+                        help="Directory to save permutation results (default: results)")
+    args = parser.parse_args()
+
+    if args.mode == "permute":
+        # Load seed strategies -- handle both execution contexts
+        try:
+            from seed_strategies import get_all_island_seeds
+        except ImportError:
+            # Running as python -m genome.dna_engine from repo root
+            from genome.seed_strategies import get_all_island_seeds
+
+        engine = DNAPermutationEngine(seed=42)
+        island_seeds = get_all_island_seeds()
+
+        # Flatten all island seeds into one list
+        all_seeds = []
+        for island_name, seeds in island_seeds.items():
+            all_seeds.extend(seeds)
+            print(f"[INFO] Island '{island_name}': {len(seeds)} seed strategies")
+
+        print(f"[INFO] Total seed strategies: {len(all_seeds)}")
+        print(f"[INFO] Max combo size: {args.max_combo_size}")
+
+        # Generate permutations
+        permutations = engine.generate_all_permutations(all_seeds, max_combo_size=args.max_combo_size)
+        print(f"[INFO] Generated {len(permutations)} strategy combinations")
+
+        # Save results
+        out_dir = args.output_dir
+        os.makedirs(out_dir, exist_ok=True)
+        output_path = os.path.join(out_dir, "permutations.json")
+        engine.export_permutations(permutations, output_path)
+        print(f"[OK] Saved permutations to {output_path}")
+
+    else:
+        # Demo mode (original example code)
+        engine = DNAPermutationEngine(seed=42)
+
+        strategy1 = create_strategy_dna(
+            name="EMA Cross BTC", timeframe="1h", primary_indicator="EMA",
+            entry_logic="golden_cross", ema_fast=20, ema_slow=50
+        )
+        strategy2 = create_strategy_dna(
+            name="RSI Reversion", timeframe="1h", primary_indicator="RSI",
+            entry_logic="rsi_oversold", rsi_period=14, rsi_oversold=30
+        )
+        strategy3 = create_strategy_dna(
+            name="MACD Momentum", timeframe="1h", primary_indicator="MACD",
+            entry_logic="macd_crossover"
+        )
+
+        print(f"Strategy 1: {strategy1.strategy_id} - {strategy1.dna_hash}")
+        print(f"Strategy 2: {strategy2.strategy_id} - {strategy2.dna_hash}")
+        print(f"Strategy 3: {strategy3.strategy_id} - {strategy3.dna_hash}")
+
+        combo = engine.combine_dna(
+            [strategy1, strategy2, strategy3],
+            combination_logic=CombinationLogic.WEIGHTED
+        )
+        print(f"\nCombination: {combo.strategy_id}")
+        print(f"Parents: {combo.parent_strategies}")
+        print(f"Genes: {combo.genes}")
+
+        mutated = engine.mutate_dna(strategy1, mutation_rate=0.5)
+        print(f"\nMutated: {mutated.strategy_id}")
+        print(f"Mutations: {len(mutated.mutation_history)}")
+
+        all_strategies = [strategy1, strategy2, strategy3]
+        perms = engine.generate_all_permutations(all_strategies, max_combo_size=3)
+        print(f"\nTotal permutations: {len(perms)}")

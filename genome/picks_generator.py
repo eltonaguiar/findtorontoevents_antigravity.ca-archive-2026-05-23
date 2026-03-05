@@ -18,9 +18,14 @@ from datetime import datetime
 from typing import Dict, List, Optional, Any
 from dataclasses import dataclass, asdict
 
-from quality_engine import SignalQualityEngine, QualityScore
-from tp_sl_calculator import TPSLCalculator
-from signal_validator import SignalValidator, ValidationResult
+try:
+    from quality_engine import SignalQualityEngine, QualityScore
+    from tp_sl_calculator import TPSLCalculator
+    from signal_validator import SignalValidator, ValidationResult
+except ImportError:
+    from .quality_engine import SignalQualityEngine, QualityScore
+    from .tp_sl_calculator import TPSLCalculator
+    from .signal_validator import SignalValidator, ValidationResult
 
 
 @dataclass
@@ -461,4 +466,39 @@ def generate_daily_picks():
 
 
 if __name__ == '__main__':
-    generate_daily_picks()
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Picks Generator CLI")
+    parser.add_argument("--min-quality", type=float, default=70.0,
+                        help="Minimum quality score threshold (default: 70)")
+    parser.add_argument("--output", type=str, default="genome/active_picks.json",
+                        help="Output file path for picks JSON")
+    parser.add_argument("--max-picks", type=int, default=10,
+                        help="Maximum number of picks to generate (default: 10)")
+    args = parser.parse_args()
+
+    config = {
+        'min_quality_score': args.min_quality,
+        'output_path': args.output,
+        'max_total': args.max_picks,
+    }
+    generator = PicksGenerator(config=config)
+    result = generator.generate_daily_picks()
+
+    print("\n" + "=" * 60)
+    print("DAILY PICKS GENERATION COMPLETE")
+    print("=" * 60)
+    print(f"Generated: {result['generated_at']}")
+    print(f"Total Candidates: {result['total_candidates']}")
+    print(f"Selected Picks: {result['selected_picks']}")
+    print(f"Quality Threshold: {result['quality_threshold']}")
+    print("\nTop 5 Picks:")
+
+    for i, pick in enumerate(result['picks'][:5], 1):
+        print(f"  [{i}] {pick['symbol']} {pick['direction']}")
+        print(f"      Grade: {pick['grade']} | Score: {pick['quality_score']}")
+        print(f"      Entry: ${pick['entry_price']:,.2f}")
+        print(f"      TP: ${pick['take_profit']:,.2f} | SL: ${pick['stop_loss']:,.2f}")
+        print(f"      R:R = 1:{pick['risk_reward']} | Size: {pick['position_size_pct']}%")
+
+    print("=" * 60)

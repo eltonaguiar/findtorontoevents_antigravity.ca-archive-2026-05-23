@@ -80,11 +80,11 @@ def fetch_open_picks(conn) -> list:
 
     cur.execute(f"""
         SELECT strategy, symbol, direction, entry_price, take_profit, stop_loss,
-               confidence, picked_at
+               opened_at
         FROM at_signal_outcomes
         WHERE outcome = 'OPEN'
           AND strategy IN ({placeholders})
-        ORDER BY picked_at DESC
+        ORDER BY opened_at DESC
         LIMIT 10
     """, GEMINI_STRATEGIES)
     return list(cur.fetchall())
@@ -182,10 +182,10 @@ def format_hoffman_report(metrics: list, open_picks: list,
     if open_picks:
         lines.append(f"OPEN POSITIONS ({len(open_picks)})")
         for p in open_picks:
-            conf = float(p["confidence"] or 0) * 100
+            entry = float(p.get("entry_price") or 0)
             lines.append(
                 f"  {p['strategy'][:18]:18s} {p['symbol']:10s} "
-                f"{p['direction']:5s} conf={conf:.0f}%"
+                f"{p['direction']:5s} entry=${entry:.2f}"
             )
         lines.append("")
 
