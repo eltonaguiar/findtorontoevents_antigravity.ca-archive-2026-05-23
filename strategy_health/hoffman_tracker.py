@@ -79,7 +79,7 @@ def fetch_open_picks(conn) -> list:
     placeholders = ",".join(["%s"] * len(GEMINI_STRATEGIES))
 
     cur.execute(f"""
-        SELECT strategy, symbol, direction, entry_price, tp, sl,
+        SELECT strategy, symbol, direction, entry_price, take_profit, stop_loss,
                confidence, picked_at
         FROM at_signal_outcomes
         WHERE outcome = 'OPEN'
