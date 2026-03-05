@@ -43,7 +43,7 @@ def create_table(cur):
         notes           TEXT            DEFAULT NULL,
         created_at      DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
         updated_at      DATETIME        DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
-        UNIQUE INDEX idx_strategy_id (strategy_id),
+        UNIQUE INDEX idx_strategy_system (strategy_id, system_name),
         INDEX idx_system      (system_name),
         INDEX idx_asset_class (asset_class),
         INDEX idx_banned      (is_banned)
@@ -61,6 +61,7 @@ BANNED = {
 # Map section headers to (system_name, asset_class, module_file)
 SECTION_MAP = {
     "1. Baby Strategies": ("baby_strategies", "CRYPTO", "baby_strategies/"),
+    "1b. Paper Trading Strategies": ("paper_trading", "CRYPTO", "paper_trading/strategies/"),
     "2. Alpha Engine — Core Crypto": ("alpha_engine", "CRYPTO", "alpha_engine/crypto_strategies.py"),
     "3. Alpha Engine — On-Chain": ("alpha_engine", "CRYPTO", "alpha_engine/onchain_strategies.py"),
     "4. Alpha Engine — Quant": ("alpha_engine", "CRYPTO", "alpha_engine/quant_strategies.py"),
@@ -103,7 +104,7 @@ def parse_strategies(md_text):
 
     for line in md_text.split("\n"):
         # Detect section headers: ## N. Name
-        m = re.match(r"^## (\d+)\.\s+(.+)", line)
+        m = re.match(r"^## (\d+[a-z]?)\.\s+(.+)", line)
         if m:
             num = m.group(1)
             title = m.group(2).strip()
@@ -150,6 +151,8 @@ def parse_strategies(md_text):
                         strategy_id = val.replace(".py", "")
                         if current_system == "baby_strategies":
                             module_file = f"baby_strategies/{val}"
+                        elif current_system == "paper_trading":
+                            module_file = f"paper_trading/strategies/{val}"
                 else:
                     strategy_id = val
 

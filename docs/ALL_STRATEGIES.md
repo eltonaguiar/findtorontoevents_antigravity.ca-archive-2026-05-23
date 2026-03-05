@@ -56,7 +56,7 @@ This document is the **single source of truth** for every trading strategy in th
 
 ---
 
-## 1. Baby Strategies — 68
+## 1. Baby Strategies — 77
 
 **Location:** `baby_strategies/*.py`
 **Pipeline:** Forward-tested via Bundle-Baby system → `battleground/data/bundle_babies.db`
@@ -131,6 +131,36 @@ This document is the **single source of truth** for every trading strategy in th
 | 66 | `williams_r_volume.py` | Mean Reversion / Volume |
 | 67 | `backtest_vpcr.py` | *(Backtest utility)* |
 | 68 | `real_data_backtest.py` | *(Backtest utility)* |
+| 69 | `simpleton_trend_reversal.py` | Trend / EMA Crossover |
+| 70 | `mercury_vol_crossover.py` | Trend / EMA + RSI |
+| 71 | `mercury_conservative.py` | Trend / EMA + RSI Conservative |
+| 72 | `mercury_aggressive.py` | Trend / EMA + RSI Aggressive |
+| 73 | `simpleton_mercury_hybrid.py` | Trend / EMA Hybrid |
+| 74 | `mercury_funding_enhanced.py` | Trend / Funding Rate |
+| 75 | `mercury_hma_filtered.py` | Trend / HMA + Volume |
+| 76 | `triple_confirmation.py` | Mean Reversion / BB + Z-Score |
+| 77 | `kimi_vpin_lgbm_ensemble.py` | ML / VPIN + LightGBM |
+
+---
+
+## 1b. Paper Trading Strategies — 50+
+
+**Location:** `paper_trading/strategies/*.py`
+**Pipeline:** Every scan → audit trail `ejaguiar1_stocks` via `paper_trading/scanner.py`
+
+| # | Strategy ID | Type | Source |
+|---|-------------|------|--------|
+| 1 | `simpleton_trend_reversal` | EMA Crossover + RSI + ATR | FundedRelay (The Leap #7) |
+| 2 | `mercury_vol_crossover` | EMA 9/21 + RSI Extreme | Mercury/InceptionLabs |
+| 3 | `mercury_conservative` | RSI <20/>80 + EMA Trend | Mercury Conservative |
+| 4 | `mercury_aggressive` | RSI <35/>65 + 3:1 RR | Mercury Aggressive |
+| 5 | `simpleton_mercury_hybrid` | EMA 21/55 + RSI Extreme | Simpleton × Mercury |
+| 6 | `mercury_funding_enhanced` | EMA + Funding Rate Bias | Mercury + On-Chain |
+| 7 | `mercury_hma_filtered` | HMA + Volume + EMA | Mercury + HMA Filter |
+| 8 | `triple_confirmation` | Golden Cross + BB + Z-Score | Kimi Agent Challenge |
+| 9 | `corr_hma_trend` | HMA Trend Following | Correlation Analysis |
+| 10 | `corr_kama_adaptive` | KAMA Adaptive | Correlation Analysis |
+| 11+ | *(40+ additional — FundedRelay, Verified Research, Kimi Claw, Academic)* | Various | Various |
 
 ---
 
@@ -547,7 +577,7 @@ Focus: Multi-TF trend/vol confluence, volume breakout, session momentum, volume 
 
 ---
 
-## 22. Bundle-Optimized Portfolios (4)
+## 22. Bundle-Optimized Portfolios (8)
 
 **Location:** `baby_strategies/bundle_optimized/`
 
@@ -557,6 +587,10 @@ Focus: Multi-TF trend/vol confluence, volume breakout, session momentum, volume 
 | **Balanced Growth** | 12-18% | <20% | Moderate |
 | **Wealth Preservation** | 8-12% | <15% | Conservative |
 | **Funding Grid Momentum** | 19-21% APY | — | Mixed |
+| **Simpleton Reversal** | 15-25% | <25% | Moderate |
+| **Correlation Aggressive** | 25-40% | <35% | Aggressive |
+| **Correlation Balanced** | 15-25% | <20% | Moderate |
+| **Correlation Conservative** | 8-15% | <15% | Conservative |
 
 Supporting: `regime_position_sizing.py` (Half-Kelly + regime multipliers)
 
