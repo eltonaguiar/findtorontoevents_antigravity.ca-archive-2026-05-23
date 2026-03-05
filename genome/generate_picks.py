@@ -34,6 +34,35 @@ from genome import (
     MarketRegime
 )
 
+# ------------------------------------------------------------------ #
+#  Tier-Gated Pick Emission
+# ------------------------------------------------------------------ #
+EMIT_TIERS = {"SANDBOX", "FRESH_PICKS", "DNA_MASTER"}
+
+
+def should_emit_pick(tier) -> bool:
+    """Check if a strategy's tier allows pick emission."""
+    return tier in EMIT_TIERS
+
+
+def _get_strategy_tier(strategy_id: str) -> str:
+    """Look up strategy tier from dna_factory.db. Returns 'UNKNOWN' if not found."""
+    import sqlite3
+    db_path = Path(__file__).parent.parent / "battleground" / "data" / "dna_factory.db"
+    if not db_path.exists():
+        return "UNKNOWN"
+    try:
+        conn = sqlite3.connect(str(db_path))
+        row = conn.execute(
+            "SELECT current_tier FROM strategy_tiers WHERE strategy_id = ?",
+            (strategy_id,)
+        ).fetchone()
+        conn.close()
+        return row[0] if row else "UNKNOWN"
+    except Exception:
+        return "UNKNOWN"
+
+
 # Configure logging
 logging.basicConfig(
     level=logging.INFO,
@@ -308,7 +337,8 @@ def generate_picks(
     regime: Optional[MarketRegime] = None,
     max_picks: int = 5,
     catalog_path: str = "genome/data/unified_strategy_catalog.json",
-    output_path: str = "genome/active_picks.json"
+    output_path: str = "genome/active_picks.json",
+    tier_filter: bool = False
 ) -> Dict:
     """
     Generate active picks for trading.
@@ -351,7 +381,12 @@ def generate_picks(
         
         # Score and rank
         scored = score_strategies(candidates, symbol, regime, registry)
-        
+
+        # Tier-gate: skip strategies below SANDBOX tier
+        if tier_filter:
+            scored = [(s, score) for s, score in scored
+                      if should_emit_pick(_get_strategy_tier(s.strategy_id))]
+
         # Generate pick from top strategy
         if scored:
             top_strategy, top_score = scored[0]
@@ -442,7 +477,9 @@ def main():
                         help='Output file path')
     parser.add_argument('--catalog', type=str, default='genome/data/unified_strategy_catalog.json',
                         help='Strategy catalog path')
-    
+    parser.add_argument('--tier-filter', action='store_true', default=False,
+                        help='Only emit picks from SANDBOX+ tier strategies')
+
     args = parser.parse_args()
     
     # Parse regime if provided
@@ -460,7 +497,8 @@ def main():
         regime=regime,
         max_picks=args.max_picks,
         catalog_path=args.catalog,
-        output_path=args.output
+        output_path=args.output,
+        tier_filter=args.tier_filter
     )
     
     if 'error' in result:
