@@ -293,7 +293,7 @@ function renderSummary() {
   el('summary-cards').innerHTML = cards.map(c =>
     `<div class="stat-card"><div class="label">${c.label}</div><div class="value ${c.cls||''}">${c.value}</div></div>`
   ).join('');
-  el('last-updated').textContent = D.generated_at ? new Date(D.generated_at).toLocaleString() : 'unknown';
+  el('last-updated').textContent = D.generated_at ? new Date(D.generated_at).toLocaleString('en-US', { timeZone: 'America/New_York' }) + ' EST' : 'unknown';
 }
 
 // ── Populate system filter ──
@@ -338,6 +338,16 @@ function sortPicks(picks, col) {
   });
 }
 
+// ── Timestamp → EST formatter ──
+function toEST(ts) {
+  if (!ts) return '—';
+  try {
+    const d = new Date(ts);
+    if (isNaN(d)) return ts;
+    return d.toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
+  } catch { return ts; }
+}
+
 // ── Picks table ──
 function picksTable(picks, cols) {
   if (!picks.length) return '<div class="empty-state">No picks match the current filters.</div>';
@@ -352,6 +362,7 @@ function picksTable(picks, cols) {
       if (c.key === 'entry_price' || c.key === 'take_profit' || c.key === 'stop_loss')
         return `<td class="num">${v ? Number(v).toPrecision(6) : '—'}</td>`;
       if (c.key === 'source_system') return `<td>${(v||'').replace(/_/g, ' ')}</td>`;
+      if (c.key === 'timestamp') return `<td>${toEST(v)}</td>`;
       return `<td>${v || '—'}</td>`;
     }).join('');
     return `<tr>${tds}</tr>`;

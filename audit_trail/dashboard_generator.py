@@ -19,12 +19,12 @@ import os
 import sqlite3
 import sys
 import traceback
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LOCK_FILE = ROOT / "audit_trail" / "data" / ".generator.lock"
-MAX_CLOSED_PICKS = 500  # Cap to keep payload size reasonable
+MAX_CLOSED_PICKS = 2000  # Show more closed picks (payload is ~600KB, well under 2MB)
 PAYLOAD_SIZE_WARN_KB = 2048  # Warn if payload exceeds 2MB
 
 logging.basicConfig(
@@ -178,10 +178,25 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     pnl = raw.get("pnl_pct", raw.get("unrealized_pnl_pct", raw.get("pnl_dollar", 0)))
     exit_reason = raw.get("exit_reason", raw.get("close_reason", raw.get("resolved_reason", "")))
 
+    pnl_val = _float(pnl)
+    entry_val = _float(entry)
+    exit_price = _float(raw.get("exit_price", raw.get("current_price", 0)))
+
+    # If PnL looks like a fraction (between -1 and 1) but not zero, convert to percentage
+    if pnl_val != 0 and -1.0 < pnl_val < 1.0:
+        pnl_val = round(pnl_val * 100, 4)
+
+    # If PnL is ~0 but we have entry + exit/current prices, calculate it
+    if abs(pnl_val) < 0.01 and entry_val > 0 and exit_price > 0:
+        if direction == "SHORT":
+            pnl_val = round((entry_val - exit_price) / entry_val * 100, 4)
+        else:
+            pnl_val = round((exit_price - entry_val) / entry_val * 100, 4)
+
     return {
         "symbol": str(symbol),
         "direction": direction,
-        "entry_price": _float(entry),
+        "entry_price": entry_val,
         "take_profit": _float(tp),
         "stop_loss": _float(sl),
         "confidence": _float(conf),
@@ -189,7 +204,7 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "source_system": source_system,
         "asset_class": _derive_asset_class(symbol),
         "status": status,
-        "pnl_pct": _float(pnl),
+        "pnl_pct": pnl_val,
         "exit_reason": str(exit_reason) if exit_reason else "",
         "timestamp": str(raw.get("timestamp", raw.get("entry_date",
                          raw.get("created_at", raw.get("generated_at", ""))))),
