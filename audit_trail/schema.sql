@@ -139,3 +139,53 @@ CREATE TABLE IF NOT EXISTS strategy_stats (
 
 CREATE INDEX IF NOT EXISTS idx_stats_sys ON strategy_stats(source_system);
 CREATE INDEX IF NOT EXISTS idx_stats_ac  ON strategy_stats(asset_class);
+
+-- ── Backtesting Data Tables ──
+
+CREATE TABLE IF NOT EXISTS bt_backtest_runs (
+    id                  TEXT PRIMARY KEY,
+    source_db           TEXT NOT NULL,
+    source_table        TEXT NOT NULL DEFAULT '',
+    strategy            TEXT NOT NULL,
+    symbol              TEXT NOT NULL DEFAULT 'BTC/USDT',
+    asset_class         TEXT NOT NULL DEFAULT 'CRYPTO',
+    total_trades        INTEGER DEFAULT 0,
+    wins                INTEGER DEFAULT 0,
+    losses              INTEGER DEFAULT 0,
+    win_rate            REAL DEFAULT 0.0,
+    profit_factor       REAL DEFAULT 0.0,
+    total_return        REAL DEFAULT 0.0,
+    sharpe              REAL DEFAULT 0.0,
+    max_drawdown        REAL DEFAULT 0.0,
+    imported_at         TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_btr_strat ON bt_backtest_runs(strategy);
+CREATE INDEX IF NOT EXISTS idx_btr_asset ON bt_backtest_runs(asset_class);
+
+CREATE TABLE IF NOT EXISTS bt_backtest_trades (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    backtest_run_id     TEXT REFERENCES bt_backtest_runs(id),
+    source_db           TEXT NOT NULL,
+    source_table        TEXT NOT NULL DEFAULT '',
+    symbol              TEXT NOT NULL,
+    asset_class         TEXT NOT NULL DEFAULT 'CRYPTO',
+    direction           TEXT,
+    strategy            TEXT NOT NULL,
+    entry_price         REAL,
+    exit_price          REAL,
+    take_profit         REAL,
+    stop_loss           REAL,
+    entry_time          TEXT,
+    exit_time           TEXT,
+    pnl_pct             REAL,
+    status              TEXT,
+    confidence          REAL,
+    raw_data            TEXT,
+    imported_at         TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_btt_sym   ON bt_backtest_trades(symbol);
+CREATE INDEX IF NOT EXISTS idx_btt_asset ON bt_backtest_trades(asset_class);
+CREATE INDEX IF NOT EXISTS idx_btt_strat ON bt_backtest_trades(strategy);
+CREATE INDEX IF NOT EXISTS idx_btt_run   ON bt_backtest_trades(backtest_run_id);

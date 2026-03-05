@@ -16,6 +16,8 @@ from audit_trail.recorder import (
     refresh_strategy_stats,
     derive_asset_class,
     compute_dedup_hash,
+    record_backtest_run,
+    record_backtest_batch,
 )
 
 __all__ = [
@@ -29,4 +31,6 @@ __all__ = [
     "refresh_strategy_stats",
     "derive_asset_class",
     "compute_dedup_hash",
+    "record_backtest_run",
+    "record_backtest_batch",
 ]

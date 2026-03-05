@@ -378,3 +378,74 @@ def refresh_strategy_stats() -> None:
         GROUP BY strategy, source_system, cp.asset_class
     """)
     conn.commit()
+
+
+# ── Backtest recording ──
+
+def record_backtest_run(
+    strategy: str,
+    results: dict,
+    source_db: str = "real_data_sweep",
+    symbol: str = "BTC/USDT",
+) -> Optional[str]:
+    """Record a backtest sweep result into bt_backtest_runs."""
+    conn = get_connection()
+
+    # Ensure tables exist
+    conn.execute("""CREATE TABLE IF NOT EXISTS bt_backtest_runs (
+        id TEXT PRIMARY KEY, source_db TEXT NOT NULL, source_table TEXT NOT NULL DEFAULT '',
+        strategy TEXT NOT NULL, symbol TEXT NOT NULL DEFAULT 'BTC/USDT',
+        asset_class TEXT NOT NULL DEFAULT 'CRYPTO',
+        total_trades INTEGER DEFAULT 0, wins INTEGER DEFAULT 0, losses INTEGER DEFAULT 0,
+        win_rate REAL DEFAULT 0.0, profit_factor REAL DEFAULT 0.0,
+        total_return REAL DEFAULT 0.0, sharpe REAL DEFAULT 0.0,
+        max_drawdown REAL DEFAULT 0.0, imported_at TEXT NOT NULL
+    )""")
+
+    run_id = str(uuid.uuid4())
+    wr = results.get("win_rate") or 0
+    trades = results.get("total_trades") or 0
+    wins = int(trades * wr) if wr <= 1 else int(trades * wr / 100)
+
+    try:
+        conn.execute(
+            "INSERT OR IGNORE INTO bt_backtest_runs "
+            "(id, source_db, source_table, strategy, symbol, asset_class, "
+            "total_trades, wins, losses, win_rate, profit_factor, "
+            "total_return, sharpe, max_drawdown, imported_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (run_id, source_db, "", strategy, symbol,
+             derive_asset_class(symbol.replace("/", "")),
+             trades, wins, trades - wins,
+             wr if wr <= 1 else wr / 100,
+             results.get("profit_factor") or 0,
+             results.get("total_return") or 0,
+             results.get("sharpe") or 0,
+             results.get("max_drawdown") or 0,
+             _now_iso()),
+        )
+        conn.commit()
+        return run_id
+    except Exception:
+        conn.rollback()
+        return None
+
+
+def record_backtest_batch(sweep_results: list, source_db: str = "real_data_sweep") -> dict:
+    """Record an entire batch of backtest sweep results.
+
+    Returns dict with counts: {"recorded": N, "skipped": N}
+    """
+    recorded = 0
+    skipped = 0
+    for r in sweep_results:
+        name = r.get("strategy_name", "")
+        if not name:
+            skipped += 1
+            continue
+        run_id = record_backtest_run(name, r, source_db=source_db)
+        if run_id:
+            recorded += 1
+        else:
+            skipped += 1
+    return {"recorded": recorded, "skipped": skipped}

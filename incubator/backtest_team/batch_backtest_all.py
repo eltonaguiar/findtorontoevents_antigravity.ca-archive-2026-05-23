@@ -248,6 +248,15 @@ def run_batch(
     if meta_created:
         print(f"Created {meta_created} .meta.json files for dashboard discovery")
 
+    # Record to audit trail (backtest results → bt_backtest_runs table)
+    print("\nRecording to audit trail...")
+    try:
+        from audit_trail.recorder import record_backtest_batch
+        audit_result = record_backtest_batch(results, source_db=f"real_data_sweep_{ts}")
+        print(f"Audit trail: {audit_result['recorded']} recorded, {audit_result['skipped']} skipped")
+    except Exception as exc:
+        print(f"Audit trail recording failed (non-fatal): {exc}")
+
     # Regenerate dashboard
     print("\nRegenerating battleground dashboard...")
     try:
