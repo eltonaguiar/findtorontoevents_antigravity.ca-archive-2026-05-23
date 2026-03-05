@@ -25,6 +25,9 @@ from paper_trading.strategies.leap_strategies import (
     LeapHarmonicPT, LeapElliottPT, LeapFeeAwarePT,
 )
 
+# Simpleton Trend Reversal (EMA crossover)
+from paper_trading.strategies.simpleton_trend_reversal import SimpletonTrendReversal
+
 ALL_STRATEGIES = [
     # Original 10
     DefiTvlMomentum(),
@@ -55,6 +58,8 @@ ALL_STRATEGIES = [
     LeapHarmonicPT(),
     LeapElliottPT(),
     LeapFeeAwarePT(),
+    # Simpleton Trend Reversal (EMA crossover)
+    SimpletonTrendReversal(),
 ]
 
 # Map strategy name -> portfolio type
