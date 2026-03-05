@@ -528,7 +528,7 @@ class KimiVPINLGBMEnsemblePT(_KimiBase):
 
         return 0.25 * rsi_sig + 0.20 * macd_sig + 0.20 * bb_sig + 0.20 * vol_sig + 0.15 * mom_sig
 
-    def generate_picks(self) -> List[NormalizedPick]:
+    def generate_picks(self, data=None) -> List[NormalizedPick]:
         picks = []
         for symbol in self._SYM_CFG:
             data = self.fetch_data(symbol)

@@ -147,8 +147,8 @@ class _HoffmanIRBBase(BaseStrategy):
             reason=reason, portfolio_type=self.portfolio_type,
         )
 
-    def generate_picks(self) -> List[NormalizedPick]:
-        all_data = self.fetch_data()
+    def generate_picks(self, data=None) -> List[NormalizedPick]:
+        all_data = data if data else self.fetch_data()
         picks = []
 
         for symbol, data in all_data.items():
