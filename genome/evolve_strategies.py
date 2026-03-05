@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Strategy Evolution Script
+Strategy Evolution Script — Island-model genetic optimizer
 =========================
 
 Runs genetic algorithm evolution on strategy population.
