@@ -86,6 +86,7 @@ SYSTEMS: Dict[str, str] = {
     "incubator_fwd":    "incubator/backtest_results/forward_signals.json",
     "quantum_fusion":   "quantum_fusion_report.json",
     "genome":           "genome/active_picks.json",
+    "paper_trading":    "paper_trading/data/active_picks.json",
     "coinglass_strategies": "coinglass_strategies/data/active_picks.json",
     "rl_agent_ppo":     "rl_agent/data/active_picks.json",
 }
