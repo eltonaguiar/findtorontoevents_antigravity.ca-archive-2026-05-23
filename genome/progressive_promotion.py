@@ -92,6 +92,27 @@ def _compute_sharpe(pnl_list: List[float]) -> float:
     return (mean / std) * math.sqrt(252)
 
 
+def log_outcome_to_mysql(conn, pick: dict, outcome: str, exit_price: float, pnl_pct: float):
+    """Write a forward trade result to MySQL at_signal_outcomes."""
+    from datetime import datetime as _dt
+    sql = """
+        INSERT INTO at_signal_outcomes
+        (symbol, direction, entry_price, take_profit, stop_loss,
+         exit_price, outcome, pnl_pct, source_system, strategy,
+         asset_class, opened_at, closed_at, created_at)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW())
+    """
+    params = (
+        pick["symbol"], pick["direction"], pick["entry_price"],
+        pick.get("tp"), pick.get("sl"), exit_price, outcome,
+        round(pnl_pct, 4), "dna_genome", pick.get("strategy_id", "unknown"),
+        "CRYPTO", pick.get("opened_at"), _dt.now(timezone.utc),
+    )
+    cur = conn.cursor()
+    cur.execute(sql, params)
+    conn.commit()
+
+
 def _get_strategy_forward_stats(
     conn: sqlite3.Connection,
     strategy_id: str,
@@ -442,7 +463,15 @@ def main():
     parser.add_argument("--evaluate", action="store_true", help="Run promotion/demotion evaluation")
     parser.add_argument("--notify", action="store_true", help="Send Discord notifications (use with --evaluate)")
     parser.add_argument("--summary", action="store_true", help="Print tier summary")
+    parser.add_argument("--check", action="store_true",
+                        help="Standalone promotion check: evaluate + notify + summary")
     args = parser.parse_args()
+
+    # --check is a convenience shortcut for evaluate + notify + summary
+    if args.check:
+        args.evaluate = True
+        args.notify = True
+        args.summary = True
 
     # Default: evaluate + summary
     if not args.evaluate and not args.summary and not args.notify:
