@@ -45,7 +45,10 @@ jobs:
           FTP_PASS: ${{ secrets.FTP_PASS }}
         run: |
           lftp -u "${FTP_USER},${FTP_PASS}" -e "
-          set ftp:ssl-allow no;
+          set ssl:verify-certificate no;
+          set ftp:ssl-allow yes;
+          set net:max-retries 3;
+          set net:timeout 30;
           cd findtorontoevents.ca/MOVIESHOWS2 || mkdir -p findtorontoevents.ca/MOVIESHOWS2;
           mirror -R --verbose --only-newer movieshows2/ findtorontoevents.ca/MOVIESHOWS2/;
           bye
