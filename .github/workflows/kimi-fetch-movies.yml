@@ -44,13 +44,12 @@ jobs:
           FTP_USER: ${{ secrets.FTP_USER }}
           FTP_PASS: ${{ secrets.FTP_PASS }}
         run: |
-          lftp -c "
+          lftp -u "${FTP_USER},${FTP_PASS}" -e "
           set ftp:ssl-allow no;
-          open -u $FTP_USER,$FTP_PASS $FTP_HOST;
           cd findtorontoevents.ca/MOVIESHOWS2 || mkdir -p findtorontoevents.ca/MOVIESHOWS2;
           mirror -R --verbose --only-newer movieshows2/ findtorontoevents.ca/MOVIESHOWS2/;
           bye
-          "
+          " "${FTP_HOST}"
 
       - name: Commit fetch log
         env:

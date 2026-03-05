@@ -20,7 +20,7 @@ jobs:
         
     - name: Install dependencies
       run: |
-        pip install pandas numpy requests yfinance ccxt
+        pip install pandas numpy requests yfinance "ccxt<4.5.0"
         
     - name: Test data fetcher
       env:

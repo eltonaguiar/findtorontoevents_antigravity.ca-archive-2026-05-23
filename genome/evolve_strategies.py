@@ -263,9 +263,13 @@ def main():
     print(f"{'='*60}")
     print(f"Generations: {len(history)}")
     if history:
-        print(f"Initial best fitness: {history[0]['best_fitness']:.4f}")
-        print(f"Final best fitness: {history[-1]['best_fitness']:.4f}")
-        print(f"Improvement: {(history[-1]['best_fitness'] - history[0]['best_fitness']):.4f}")
+        # best_fitness may not exist in island-based evolution records
+        if 'best_fitness' in history[0]:
+            print(f"Initial best fitness: {history[0]['best_fitness']:.4f}")
+            print(f"Final best fitness: {history[-1]['best_fitness']:.4f}")
+            print(f"Improvement: {(history[-1]['best_fitness'] - history[0]['best_fitness']):.4f}")
+        else:
+            print(f"Island evolution mode — {len(history[0].get('islands', {}))} islands tracked")
     print(f"Final population: {len(final_pop)}")
     print(f"Results saved: {output_file}")
     print(f"{'='*60}")
