@@ -46,6 +46,9 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
 BASE_DIR = Path(__file__).parent.resolve()
+PROJECT_ROOT = BASE_DIR.parent  # findtorontoevents_antigravity.ca/
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 TRACKER_DIR = BASE_DIR / "tracker"
 LOCK_FILE = TRACKER_DIR / "refresh_lock.json"
 LIVE_PICKS_FILE = TRACKER_DIR / "claude_live_picks.json"

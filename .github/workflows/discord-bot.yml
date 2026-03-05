@@ -30,7 +30,7 @@ jobs:
           cache: 'pip'
 
       - name: Install dependencies
-        run: pip install discord.py requests
+        run: pip install discord.py requests numpy pandas pymysql
 
       - name: Pull latest data before starting
         run: git pull origin main || true
@@ -42,7 +42,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PYTHONPATH: ${{ github.workspace }}
         run: |
-          pip install numpy pandas > /dev/null 2>&1
           cd claude_gainer_ml
           timeout 21000 python discord_bot.py || true
           # 21000s = 5h 50m — bot exits gracefully, then we restart
