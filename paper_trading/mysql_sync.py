@@ -22,25 +22,18 @@ MYSQL_DB = os.environ.get("MYSQL_DB", "ejaguiar1_stocks")
 
 
 def _source_system(strategy_name: str) -> str:
-    """Map strategy name to source_system identifier."""
-    name = strategy_name.lower()
-    if "hoffman" in name or "irb" in name:
-        return "paper_hoffman_irb"
-    if name.startswith("corr_"):
-        return "paper_correlation"
-    if name.startswith("leap_"):
-        return "paper_leap"
-    if name.startswith("fr_"):
-        return "paper_funded_relay"
-    if name.startswith("verified_"):
-        return "paper_verified"
-    if name.startswith("kimi_") or name.startswith("academic_"):
-        return "paper_kimi_academic"
-    if name.startswith("mercury_") or name.startswith("simpleton"):
-        return "paper_mercury"
-    if name.startswith("alpha_"):
-        return "paper_alpha_arena"
-    return "paper_trading"
+    """Map strategy name to source_system identifier.
+
+    Uses the actual strategy display_name for proper audit trail naming.
+    """
+    try:
+        from paper_trading.strategies import STRATEGY_METADATA
+        meta = STRATEGY_METADATA.get(strategy_name)
+        if meta:
+            return meta["display_name"]
+    except ImportError:
+        pass
+    return strategy_name.replace("_", " ").title()
 
 
 def _map_status_to_outcome(status: str, pnl_pct: float) -> str:

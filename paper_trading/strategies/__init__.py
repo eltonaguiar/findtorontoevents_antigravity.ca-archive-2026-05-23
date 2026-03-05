@@ -77,12 +77,18 @@ from paper_trading.strategies.hoffman_irb_strategies import (
     HoffmanIRB_1H_PT, HoffmanIRB_2H_PT, HoffmanIRB_4H_PT,
 )
 
-# Hoffman IRB Variations (8) — incubator portfolio
-from paper_trading.strategies.hoffman_variation_strategies import (
-    HoffmanAdaptiveATR_PT, HoffmanKalmanTrend_PT, HoffmanTrailingATR_PT,
-    HoffmanMomentumTP_PT, HoffmanKellySized_PT, HoffmanHTFConfluence_PT,
-    Hoffman45Degree_PT, HoffmanScalper_PT,
-)
+# Hoffman IRB Variations (8) — incubator portfolio (requires pandas)
+try:
+    from paper_trading.strategies.hoffman_variation_strategies import (
+        HoffmanAdaptiveATR_PT, HoffmanKalmanTrend_PT, HoffmanTrailingATR_PT,
+        HoffmanMomentumTP_PT, HoffmanKellySized_PT, HoffmanHTFConfluence_PT,
+        Hoffman45Degree_PT, HoffmanScalper_PT,
+    )
+    _HOFFMAN_VARIATIONS_AVAILABLE = True
+except ImportError as _e:
+    import logging as _log
+    _log.getLogger("paper_trading").warning(f"Hoffman variations unavailable: {_e}")
+    _HOFFMAN_VARIATIONS_AVAILABLE = False
 
 ALL_STRATEGIES = [
     # Original 10
@@ -168,6 +174,7 @@ ALL_STRATEGIES = [
     HoffmanIRB_1H_PT(),
     HoffmanIRB_2H_PT(),
     HoffmanIRB_4H_PT(),
+] + ([
     # Hoffman IRB Variations (8) — incubator portfolio
     HoffmanAdaptiveATR_PT(),
     HoffmanKalmanTrend_PT(),
@@ -177,7 +184,61 @@ ALL_STRATEGIES = [
     HoffmanHTFConfluence_PT(),
     Hoffman45Degree_PT(),
     HoffmanScalper_PT(),
-]
+] if _HOFFMAN_VARIATIONS_AVAILABLE else [])
 
 # Map strategy name -> portfolio type
 STRATEGY_PORTFOLIO_MAP = {s.name: s.portfolio_type for s in ALL_STRATEGIES}
+
+
+def _get_system_name(strategy) -> str:
+    """Get the parent system name for a strategy."""
+    name = strategy.name.lower()
+    if name.startswith("corr_"):
+        return "Correlation Engine"
+    if name.startswith("leap_"):
+        return "Leap Contest Framework"
+    if name.startswith("fr_"):
+        return "FundedRelay (The Leap +77.7%)"
+    if name.startswith("verified_"):
+        return "Verified Research Lab"
+    if name.startswith("kimi_") or name.startswith("academic_") or name.startswith("risk_managed"):
+        return "Kimi Claw + Academic"
+    if name.startswith("mercury_") or name.startswith("simpleton"):
+        return "Mercury Framework"
+    if name.startswith("triple_"):
+        return "Triple Confirmation"
+    if name.startswith("alpha_"):
+        return "Alpha Arena (Qwen3+DeepSeek)"
+    if "hoffman" in name or "irb" in name:
+        return "Hoffman IRB System"
+    # Original 10 core strategies
+    return "Paper Trading Core"
+
+
+def _get_dashboard_url(strategy) -> str:
+    """Get dashboard URL for the strategy's parent system."""
+    name = strategy.name.lower()
+    if name.startswith("kimi_") or name.startswith("academic_"):
+        return "https://findtorontoevents.ca/riseoftheclaw.html"
+    if name.startswith("alpha_"):
+        return "https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/"
+    if "hoffman" in name or "irb" in name:
+        return "https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/"
+    if name.startswith("mercury_") or name.startswith("simpleton"):
+        return "https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/"
+    # Default monitor dashboard
+    return "https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/"
+
+
+# Strategy metadata registry -- maps strategy.name to rich metadata
+# Used by scanner, mysql_sync, and Discord reporters for proper display names
+STRATEGY_METADATA = {}
+for _s in ALL_STRATEGIES:
+    STRATEGY_METADATA[_s.name] = {
+        "display_name": _s.display_name,
+        "source": getattr(_s, "source", "Binance"),
+        "category": _s.category,
+        "portfolio_type": _s.portfolio_type,
+        "system_name": _get_system_name(_s),
+        "dashboard_url": _get_dashboard_url(_s),
+    }

@@ -18,27 +18,17 @@ logger = logging.getLogger("paper_trading")
 
 
 def _source_system_for_strategy(strategy_name: str) -> str:
-    """Map strategy name to audit trail source_system identifier."""
-    name = strategy_name.lower()
-    if name.startswith("corr_") or name.startswith("correlation"):
-        return "paper_correlation"
-    if name.startswith("leap_") or name.startswith("leap"):
-        return "paper_leap"
-    if name.startswith("fr_") or name.startswith("funded"):
-        return "paper_funded_relay"
-    if name.startswith("verified_"):
-        return "paper_verified"
-    if name.startswith("kimi_") or name.startswith("academic_") or name.startswith("risk_managed"):
-        return "paper_kimi_academic"
-    if name.startswith("mercury_") or name.startswith("simpleton"):
-        return "paper_mercury"
-    if name.startswith("triple_"):
-        return "paper_triple_confirm"
-    if name.startswith("alpha_"):
-        return "paper_alpha_arena"
-    if name.startswith("hoffman"):
-        return "paper_hoffman_irb"
-    return "paper_trading"
+    """Map strategy name to audit trail source_system identifier.
+
+    Uses the actual strategy display_name so audit trail shows
+    'Hoffman Kalman Trend' instead of 'paper_hoffman_irb'.
+    """
+    from paper_trading.strategies import STRATEGY_METADATA
+    meta = STRATEGY_METADATA.get(strategy_name)
+    if meta:
+        return meta["display_name"]
+    # Fallback for unknown strategies
+    return strategy_name.replace("_", " ").title()
 
 
 def _audit_raw_picks(picks, run_id):
@@ -52,6 +42,8 @@ def _audit_raw_picks(picks, run_id):
     pick_id_map = {}  # NormalizedPick.id -> audit pick_id
     for pick in picks:
         source = _source_system_for_strategy(pick.strategy)
+        from paper_trading.strategies import STRATEGY_METADATA
+        meta = STRATEGY_METADATA.get(pick.strategy)
         pick_dict = {
             "symbol": pick.symbol,
             "direction": pick.direction,
@@ -64,6 +56,8 @@ def _audit_raw_picks(picks, run_id):
             "reason": pick.reason,
             "risk_reward": pick.risk_reward,
             "category": getattr(pick, "category", ""),
+            "system_name": meta.get("system_name", "") if meta else "",
+            "dashboard_url": meta.get("dashboard_url", "") if meta else "",
         }
         try:
             audit_id = record_raw_pick(source, pick_dict, run_id)
@@ -83,6 +77,13 @@ def _audit_entries(entries, run_id):
 
     for entry in entries:
         source = _source_system_for_strategy(entry.get("strategy", ""))
+
+        # Get rich metadata for this strategy
+        from paper_trading.strategies import STRATEGY_METADATA
+        meta = STRATEGY_METADATA.get(entry.get("strategy", ""), {})
+        system_name = meta.get("system_name", source)
+        dashboard_url = meta.get("dashboard_url", "")
+
         pick_dict = {
             "symbol": entry["symbol"],
             "direction": entry["direction"],
@@ -95,6 +96,8 @@ def _audit_entries(entries, run_id):
             "source_strategies": {source: entry.get("strategy", "")},
             "consensus_tier": entry.get("tier", "speculative"),
             "classification": entry.get("portfolio", ""),
+            "system_name": system_name,
+            "dashboard_url": dashboard_url,
         }
         try:
             pick_id = record_consensus_pick(pick_dict, run_id)
