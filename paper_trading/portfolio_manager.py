@@ -357,9 +357,20 @@ class PortfolioManager:
         """Export current state to JSON files for Git commits."""
         DATA_DIR.mkdir(parents=True, exist_ok=True)
 
-        # Active picks
+        # Active picks — enriched with strategy metadata
         active = self.conn.execute("SELECT * FROM positions WHERE status='ACTIVE'").fetchall()
-        active_list = [dict(r) for r in active]
+        active_list = []
+        try:
+            from paper_trading.strategies import STRATEGY_METADATA
+        except ImportError:
+            STRATEGY_METADATA = {}
+        for r in active:
+            pick = dict(r)
+            meta = STRATEGY_METADATA.get(pick.get("strategy", ""), {})
+            pick["system_name"] = meta.get("system_name", "Paper Trading")
+            pick["dashboard_url"] = meta.get("dashboard_url", "")
+            pick["display_name"] = meta.get("display_name", pick.get("strategy_name", ""))
+            active_list.append(pick)
         (DATA_DIR / "active_picks.json").write_text(json.dumps(active_list, indent=2))
 
         # Closed picks

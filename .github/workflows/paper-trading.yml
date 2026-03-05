@@ -2,8 +2,8 @@ name: Paper Trading Portfolio
 
 on:
   schedule:
-    - cron: '0 */4 * * *'     # Every 4 hours
-  workflow_dispatch:            # Manual trigger
+    - cron: '0 * * * *'            # Every hour (was every 4h)
+  workflow_dispatch:                 # Manual trigger
 
 permissions:
   contents: write
@@ -37,10 +37,26 @@ jobs:
           DISCORD_WEBHOOK_PAPER_TRADE: ${{ secrets.DISCORD_WEBHOOK_PAPER_TRADE }}
           CRYPTOQUANT_API_KEY: ${{ secrets.CRYPTOQUANT_API_KEY }}
           COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
+          MYSQL_HOST: ${{ secrets.MYSQL_HOST }}
+          MYSQL_USER: ${{ secrets.MYSQL_USER }}
+          MYSQL_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
+          MYSQL_DB: ${{ secrets.MYSQL_DB }}
         run: |
-          echo "=== Paper Trading Scanner v2.0 (audit trail) ==="
+          echo "=== Paper Trading Scanner v2.2 (hourly + audit trail) ==="
           echo "Time: $(date -u)"
           python -m paper_trading
+
+      - name: Send hourly top picks to master-picks
+        env:
+          DISCORD_MASTER_PICKS: ${{ secrets.DISCORD_MASTER_PICKS }}
+          DISCORD_FRESHPICKS: ${{ secrets.DISCORD_FRESHPICKS }}
+          MYSQL_HOST: ${{ secrets.MYSQL_HOST }}
+          MYSQL_USER: ${{ secrets.MYSQL_USER }}
+          MYSQL_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
+          MYSQL_DB: ${{ secrets.MYSQL_DB }}
+        run: |
+          echo "=== Hourly Top Picks to #master-picks ==="
+          python paper_trading/send_hourly_top_picks.py
 
       - name: Count active positions
         id: count
