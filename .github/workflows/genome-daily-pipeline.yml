@@ -10,6 +10,10 @@ on:
     - cron: '0 */4 * * *'  # Every 4 hours
   workflow_dispatch:
 
+concurrency:
+  group: genome-daily
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
