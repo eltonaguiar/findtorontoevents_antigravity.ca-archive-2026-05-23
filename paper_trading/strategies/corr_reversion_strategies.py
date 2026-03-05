@@ -13,19 +13,13 @@ SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
 # Shared helpers
 # ---------------------------------------------------------------------------
 
-def _fetch_klines(self, symbol: str) -> list:
-    return fetch_json(
-        "https://api.binance.com/api/v3/klines",
-        params={"symbol": symbol, "interval": "30m", "limit": 100}
-    )
-
-
 def _fetch_all(self) -> dict:
     all_data = {}
     for sym in SYMBOLS:
         try:
-            klines = self._fetch(sym)
-            all_data[sym] = klines
+            klines = self.fetch_klines(sym, interval="1h", limit=100)
+            if klines:
+                all_data[sym] = klines
         except Exception:
             continue
     return all_data
@@ -153,16 +147,12 @@ def _elton_net(closes, highs, lows, volumes):
 class CorrVWAPReversion(BaseStrategy):
     name = "corr_vwap_reversion"
     display_name = "Correlation - VWAP Reversion"
-    source = "Binance"
+    source = "Multi-Source"
     category = "crypto"
     portfolio_type = "correlation"
 
     def fetch_data(self) -> dict:
         return _fetch_all(self)
-
-    @rate_limited("binance", 0.2)
-    def _fetch(self, symbol: str) -> list:
-        return _fetch_klines(self, symbol)
 
     def generate_picks(self, data: dict) -> List[NormalizedPick]:
         picks = []
@@ -207,16 +197,12 @@ class CorrVWAPReversion(BaseStrategy):
 class CorrZScoreExtreme(BaseStrategy):
     name = "corr_zscore_extreme"
     display_name = "Correlation - Z-Score Extreme"
-    source = "Binance"
+    source = "Multi-Source"
     category = "crypto"
     portfolio_type = "correlation"
 
     def fetch_data(self) -> dict:
         return _fetch_all(self)
-
-    @rate_limited("binance", 0.2)
-    def _fetch(self, symbol: str) -> list:
-        return _fetch_klines(self, symbol)
 
     def generate_picks(self, data: dict) -> List[NormalizedPick]:
         picks = []
@@ -261,16 +247,12 @@ class CorrZScoreExtreme(BaseStrategy):
 class CorrEltonNetConsensus(BaseStrategy):
     name = "corr_elton_net_consensus"
     display_name = "Correlation - Elton Net Consensus"
-    source = "Binance"
+    source = "Multi-Source"
     category = "crypto"
     portfolio_type = "correlation"
 
     def fetch_data(self) -> dict:
         return _fetch_all(self)
-
-    @rate_limited("binance", 0.2)
-    def _fetch(self, symbol: str) -> list:
-        return _fetch_klines(self, symbol)
 
     def generate_picks(self, data: dict) -> List[NormalizedPick]:
         picks = []
@@ -314,16 +296,12 @@ class CorrEltonNetConsensus(BaseStrategy):
 class CorrRSIMomentum(BaseStrategy):
     name = "corr_rsi_momentum"
     display_name = "Correlation - RSI Momentum"
-    source = "Binance"
+    source = "Multi-Source"
     category = "crypto"
     portfolio_type = "correlation"
 
     def fetch_data(self) -> dict:
         return _fetch_all(self)
-
-    @rate_limited("binance", 0.2)
-    def _fetch(self, symbol: str) -> list:
-        return _fetch_klines(self, symbol)
 
     def generate_picks(self, data: dict) -> List[NormalizedPick]:
         picks = []
@@ -366,16 +344,12 @@ class CorrRSIMomentum(BaseStrategy):
 class CorrHMAEltonConfluence(BaseStrategy):
     name = "corr_hma_elton_confluence"
     display_name = "Correlation - HMA x Elton"
-    source = "Binance"
+    source = "Multi-Source"
     category = "crypto"
     portfolio_type = "correlation"
 
     def fetch_data(self) -> dict:
         return _fetch_all(self)
-
-    @rate_limited("binance", 0.2)
-    def _fetch(self, symbol: str) -> list:
-        return _fetch_klines(self, symbol)
 
     def generate_picks(self, data: dict) -> List[NormalizedPick]:
         picks = []
@@ -423,16 +397,12 @@ class CorrHMAEltonConfluence(BaseStrategy):
 class CorrVWAPZScore(BaseStrategy):
     name = "corr_vwap_zscore_reversion"
     display_name = "Correlation - VWAP x Z-Score"
-    source = "Binance"
+    source = "Multi-Source"
     category = "crypto"
     portfolio_type = "correlation"
 
     def fetch_data(self) -> dict:
         return _fetch_all(self)
-
-    @rate_limited("binance", 0.2)
-    def _fetch(self, symbol: str) -> list:
-        return _fetch_klines(self, symbol)
 
     def generate_picks(self, data: dict) -> List[NormalizedPick]:
         picks = []
@@ -480,16 +450,12 @@ class CorrVWAPZScore(BaseStrategy):
 class CorrKAMARSI(BaseStrategy):
     name = "corr_kama_rsi_trend"
     display_name = "Correlation - KAMA x RSI"
-    source = "Binance"
+    source = "Multi-Source"
     category = "crypto"
     portfolio_type = "correlation"
 
     def fetch_data(self) -> dict:
         return _fetch_all(self)
-
-    @rate_limited("binance", 0.2)
-    def _fetch(self, symbol: str) -> list:
-        return _fetch_klines(self, symbol)
 
     def generate_picks(self, data: dict) -> List[NormalizedPick]:
         picks = []

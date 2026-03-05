@@ -156,7 +156,7 @@ def _macd(closes, fast=12, slow=26, signal=9):
 # ── Base class ───────────────────────────────────────────────────────
 
 class _AlphaArenaBase(BaseStrategy):
-    source = "Binance"
+    source = "Multi-Source"
     category = "crypto"
     portfolio_type = "verified"
     tp_pct = 0.12
@@ -164,21 +164,16 @@ class _AlphaArenaBase(BaseStrategy):
 
     def fetch_data(self, symbol=None):
         if symbol:
-            return self._fetch(symbol)
+            return self.fetch_klines(symbol, interval="4h", limit=200)
         all_data = {}
         for sym in SYMBOLS:
             try:
-                all_data[sym] = self._fetch(sym)
+                klines = self.fetch_klines(sym, interval="4h", limit=200)
+                if klines:
+                    all_data[sym] = klines
             except Exception:
                 continue
         return all_data
-
-    @rate_limited("binance", 0.2)
-    def _fetch(self, symbol):
-        return fetch_json(
-            "https://api.binance.com/api/v3/klines",
-            params={"symbol": symbol, "interval": "4h", "limit": 200},
-        )
 
     def _parse(self, klines):
         return (

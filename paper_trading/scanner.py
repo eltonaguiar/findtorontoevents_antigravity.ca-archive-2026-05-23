@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from paper_trading.strategies import ALL_STRATEGIES
 from paper_trading.portfolio_manager import PortfolioManager
 from paper_trading import discord_reporter
+from paper_trading.multi_source import clear_cache as clear_price_cache, get_cache_stats
 
 logging.basicConfig(
     level=logging.INFO,
@@ -58,6 +59,8 @@ def _audit_raw_picks(picks, run_id):
             "category": getattr(pick, "category", ""),
             "system_name": meta.get("system_name", "") if meta else "",
             "dashboard_url": meta.get("dashboard_url", "") if meta else "",
+            "raw_signal": getattr(pick, "raw_signal", None),
+            "data_source": meta.get("source", "Multi-Source") if meta else "Multi-Source",
         }
         try:
             audit_id = record_raw_pick(source, pick_dict, run_id)
@@ -164,6 +167,9 @@ def main():
     except Exception as e:
         logger.warning(f"Audit trail unavailable: {e}")
 
+    # 0b. Clear multi-source price cache for fresh data
+    clear_price_cache()
+
     # 1. Run all strategies
     all_picks = []
     for strategy in ALL_STRATEGIES:
@@ -174,6 +180,9 @@ def main():
             logger.error(f"Strategy {strategy.name} crashed: {e}")
 
     logger.info(f"Total raw picks: {len(all_picks)}")
+    cache_stats = get_cache_stats()
+    logger.info(f"Multi-source cache: {cache_stats['kline_valid']} kline entries, "
+                f"{cache_stats['price_valid']} price entries (shared across strategies)")
 
     # 1b. Record raw picks to audit trail
     if run_id:

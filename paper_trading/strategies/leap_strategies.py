@@ -18,18 +18,12 @@ def _fetch_all(self) -> dict:
     all_data = {}
     for sym in SYMBOLS:
         try:
-            klines = self._fetch(sym)
-            all_data[sym] = klines
+            klines = self.fetch_klines(sym, interval="1h", limit=100)
+            if klines:
+                all_data[sym] = klines
         except Exception:
             continue
     return all_data
-
-
-def _fetch_klines(self, symbol: str) -> list:
-    return fetch_json(
-        "https://api.binance.com/api/v3/klines",
-        params={"symbol": symbol, "interval": "30m", "limit": 100}
-    )
 
 
 def _calc_rsi(closes, period=14):
@@ -67,16 +61,12 @@ def _calc_atr(highs, lows, closes, period=14):
 class LeapSwingTrailPT(BaseStrategy):
     name = "leap_swing_trail"
     display_name = "Leap - Swing Trail"
-    source = "Binance"
+    source = "Multi-Source"
     category = "crypto"
     portfolio_type = "leap"
 
     def fetch_data(self) -> dict:
         return _fetch_all(self)
-
-    @rate_limited("binance", 0.2)
-    def _fetch(self, symbol: str) -> list:
-        return _fetch_klines(self, symbol)
 
     def generate_picks(self, data: dict) -> List[NormalizedPick]:
         picks = []
@@ -127,16 +117,12 @@ class LeapSwingTrailPT(BaseStrategy):
 class LeapHTFMomentumPT(BaseStrategy):
     name = "leap_htf_momentum"
     display_name = "Leap - HTF Momentum"
-    source = "Binance"
+    source = "Multi-Source"
     category = "crypto"
     portfolio_type = "leap"
 
     def fetch_data(self) -> dict:
         return _fetch_all(self)
-
-    @rate_limited("binance", 0.2)
-    def _fetch(self, symbol: str) -> list:
-        return _fetch_klines(self, symbol)
 
     def generate_picks(self, data: dict) -> List[NormalizedPick]:
         picks = []
@@ -180,16 +166,12 @@ class LeapHTFMomentumPT(BaseStrategy):
 class LeapConcentratedRR_PT(BaseStrategy):
     name = "leap_concentrated_rr"
     display_name = "Leap - Concentrated R:R"
-    source = "Binance"
+    source = "Multi-Source"
     category = "crypto"
     portfolio_type = "leap"
 
     def fetch_data(self) -> dict:
         return _fetch_all(self)
-
-    @rate_limited("binance", 0.2)
-    def _fetch(self, symbol: str) -> list:
-        return _fetch_klines(self, symbol)
 
     def generate_picks(self, data: dict) -> List[NormalizedPick]:
         picks = []
@@ -252,16 +234,12 @@ class LeapConcentratedRR_PT(BaseStrategy):
 class LeapHarmonicPT(BaseStrategy):
     name = "leap_harmonic_confluence"
     display_name = "Leap - Harmonic Confluence"
-    source = "Binance"
+    source = "Multi-Source"
     category = "crypto"
     portfolio_type = "leap"
 
     def fetch_data(self) -> dict:
         return _fetch_all(self)
-
-    @rate_limited("binance", 0.2)
-    def _fetch(self, symbol: str) -> list:
-        return _fetch_klines(self, symbol)
 
     def generate_picks(self, data: dict) -> List[NormalizedPick]:
         picks = []
@@ -324,16 +302,12 @@ class LeapHarmonicPT(BaseStrategy):
 class LeapElliottPT(BaseStrategy):
     name = "leap_elliott_impulse"
     display_name = "Leap - Elliott Impulse"
-    source = "Binance"
+    source = "Multi-Source"
     category = "crypto"
     portfolio_type = "leap"
 
     def fetch_data(self) -> dict:
         return _fetch_all(self)
-
-    @rate_limited("binance", 0.2)
-    def _fetch(self, symbol: str) -> list:
-        return _fetch_klines(self, symbol)
 
     def generate_picks(self, data: dict) -> List[NormalizedPick]:
         picks = []
@@ -407,16 +381,12 @@ class LeapElliottPT(BaseStrategy):
 class LeapFeeAwarePT(BaseStrategy):
     name = "leap_fee_aware_sniper"
     display_name = "Leap - Fee Aware Sniper"
-    source = "Binance"
+    source = "Multi-Source"
     category = "crypto"
     portfolio_type = "leap"
 
     def fetch_data(self) -> dict:
         return _fetch_all(self)
-
-    @rate_limited("binance", 0.2)
-    def _fetch(self, symbol: str) -> list:
-        return _fetch_klines(self, symbol)
 
     def generate_picks(self, data: dict) -> List[NormalizedPick]:
         picks = []

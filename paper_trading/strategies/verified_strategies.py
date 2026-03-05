@@ -72,7 +72,7 @@ def _atr(highs, lows, closes, period=14):
 
 
 class _VerifiedBase(BaseStrategy):
-    source = "Binance"
+    source = "Multi-Source"
     category = "crypto"
     portfolio_type = "verified"
     tp_pct = 0.12
@@ -82,17 +82,12 @@ class _VerifiedBase(BaseStrategy):
         all_data = {}
         for sym in SYMBOLS:
             try:
-                all_data[sym] = self._fetch(sym)
+                klines = self.fetch_klines(sym, interval="4h", limit=300)
+                if klines:
+                    all_data[sym] = klines
             except Exception:
                 continue
         return all_data
-
-    @rate_limited("binance", 0.2)
-    def _fetch(self, symbol: str) -> list:
-        return fetch_json(
-            "https://api.binance.com/api/v3/klines",
-            params={"symbol": symbol, "interval": "4h", "limit": 300}
-        )
 
     def _parse(self, klines):
         return (

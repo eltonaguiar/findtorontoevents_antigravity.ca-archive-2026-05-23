@@ -8,6 +8,7 @@ from typing import List, Dict, Tuple
 
 from paper_trading.models import NormalizedPick
 from paper_trading.helpers import fetch_json, rate_limited
+from paper_trading.multi_source import fetch_price as multi_fetch_price
 from paper_trading.db import get_conn, init_portfolios
 from paper_trading.strategies import STRATEGY_PORTFOLIO_MAP
 
@@ -307,10 +308,8 @@ class PortfolioManager:
         ).fetchall()
         return sum(r["position_size_usd"] + r["pnl_usd"] for r in rows)
 
-    @rate_limited("binance", 0.1)
     def _fetch_price(self, symbol: str) -> dict:
-        return fetch_json("https://api.binance.com/api/v3/ticker/price",
-                          params={"symbol": symbol})
+        return multi_fetch_price(symbol)
 
     def _snapshot_equity(self):
         """Take equity snapshot for all portfolios."""

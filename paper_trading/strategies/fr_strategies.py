@@ -124,7 +124,7 @@ def _sma(values, period):
 
 class _FRBase(BaseStrategy):
     """Common base for all FundedRelay strategy wrappers."""
-    source = "Binance"
+    source = "Multi-Source"
     category = "crypto"
     portfolio_type = "verified"  # New portfolio for verified strategies
 
@@ -136,18 +136,12 @@ class _FRBase(BaseStrategy):
         all_data = {}
         for sym in SYMBOLS:
             try:
-                klines = self._fetch(sym)
-                all_data[sym] = klines
+                klines = self.fetch_klines(sym, interval="4h", limit=300)
+                if klines:
+                    all_data[sym] = klines
             except Exception:
                 continue
         return all_data
-
-    @rate_limited("binance", 0.2)
-    def _fetch(self, symbol: str) -> list:
-        return fetch_json(
-            "https://api.binance.com/api/v3/klines",
-            params={"symbol": symbol, "interval": "4h", "limit": 300}
-        )
 
     def _parse_klines(self, klines):
         """Parse Binance klines into arrays."""

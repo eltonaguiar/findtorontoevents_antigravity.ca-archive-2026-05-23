@@ -16,7 +16,7 @@ SL_PCT = 0.02
 class Rsi2MeanReversion(BaseStrategy):
     name = "rsi2_mean_reversion"
     display_name = "RSI-2 Mean Reversion"
-    source = "Binance"
+    source = "Multi-Source"
     category = "crypto"
     portfolio_type = "technical"
 
@@ -24,18 +24,12 @@ class Rsi2MeanReversion(BaseStrategy):
         all_data = {}
         for sym in SYMBOLS:
             try:
-                klines = self._fetch(sym)
-                all_data[sym] = klines
+                klines = self.fetch_klines(sym, interval="1d", limit=10)
+                if klines:
+                    all_data[sym] = klines
             except Exception:
                 continue
         return all_data
-
-    @rate_limited("binance", 0.2)
-    def _fetch(self, symbol: str) -> list:
-        return fetch_json(
-            "https://api.binance.com/api/v3/klines",
-            params={"symbol": symbol, "interval": "1d", "limit": 10}
-        )
 
     def _rsi(self, closes: list, period: int = 2) -> float:
         if len(closes) < period + 1:

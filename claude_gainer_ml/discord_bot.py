@@ -1386,16 +1386,63 @@ PRIORITY_STRATEGIES = {
 }
 
 
+def _prewarm_kline_cache():
+    """Pre-fetch all common klines so strategies read from cache instantly.
+
+    This is the key optimization: instead of 70 strategies each fetching
+    BTCUSDT 1h independently (with rate limits), we fetch each unique
+    (symbol, interval, limit) combo ONCE upfront. Strategies then get
+    instant cache hits with zero API calls.
+    """
+    import time as _time
+    from paper_trading.multi_source import fetch_klines, clear_cache
+
+    clear_cache()  # Fresh data each cycle
+
+    # All symbols used across strategies
+    SYMBOLS_MAJOR = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
+                     "ADAUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT", "DOGEUSDT"]
+    SYMBOLS_HOFFMAN = ["BTCUSDT", "DOGEUSDT", "LTCUSDT", "SOLUSDT", "XRPUSDT"]
+
+    # All (interval, limit) combos used by strategies
+    # Cache superset logic: a 300-bar fetch covers any smaller request (limit=10, 30, 100)
+    FETCH_SPECS = [
+        ("1h", 250, SYMBOLS_MAJOR),      # Mercury, IRB Hoffman, Simpleton, Fib RSI, Protective Mom + Corr/Leap (100)
+        ("4h", 300, SYMBOLS_MAJOR),       # FR, Verified, Kimi, Alpha Arena strategies
+        ("1d", 300, SYMBOLS_MAJOR),       # Triple Confirmation, Volume Breakout, RSI-2, Whale (10/30)
+        ("15m", 200, SYMBOLS_HOFFMAN),    # Hoffman IRB 1H/2H/4H hold variants
+    ]
+
+    start = _time.monotonic()
+    fetched = 0
+    errors = 0
+    for interval, limit, symbols in FETCH_SPECS:
+        for sym in symbols:
+            try:
+                klines = fetch_klines(sym, interval=interval, limit=limit)
+                if klines:
+                    fetched += 1
+            except Exception:
+                errors += 1
+
+    elapsed = _time.monotonic() - start
+    print(f"[SPAM] Cache pre-warmed: {fetched} kline sets in {elapsed:.1f}s ({errors} errors)")
+    return fetched
+
+
 def _run_spam_scan_sync():
-    """Run all paper trading strategies with priority ordering and per-strategy timeouts."""
+    """Run all paper trading strategies with pre-warmed cache and per-strategy timeouts."""
     import time as _time
 
     picks = []
     diag = {"total": 0, "ran": 0, "with_picks": 0, "errors": [], "by_strategy": {}}
     scan_start = _time.monotonic()
-    SCAN_BUDGET = 210  # 3.5 min total budget (leaves margin for embed build + send)
+    SCAN_BUDGET = 240  # 4 min total budget
 
     try:
+        # Phase 1: Pre-warm kline cache (all API calls happen here)
+        _prewarm_kline_cache()
+
         from paper_trading.strategies import ALL_STRATEGIES
         diag["total"] = len(ALL_STRATEGIES)
 
@@ -1403,9 +1450,9 @@ def _run_spam_scan_sync():
         priority = [s for s in ALL_STRATEGIES if s.name in PRIORITY_STRATEGIES]
         rest = [s for s in ALL_STRATEGIES if s.name not in PRIORITY_STRATEGIES]
 
-        # Run priority strategies first (30s timeout each, guaranteed to run)
+        # Phase 2: Run priority strategies (data already cached, should be fast)
         for strat in priority:
-            strat_picks, err = _run_single_strategy(strat, timeout_sec=30)
+            strat_picks, err = _run_single_strategy(strat, timeout_sec=15)
             if err:
                 diag["errors"].append(err)
                 print(f"[SPAM] {err}")
@@ -1416,15 +1463,16 @@ def _run_spam_scan_sync():
                     diag["with_picks"] += 1
                     picks.extend(strat_picks)
 
-        # Run remaining strategies if time permits (15s timeout each)
+        # Phase 3: Run remaining strategies (also cached, 10s timeout each)
         for strat in rest:
             elapsed = _time.monotonic() - scan_start
             if elapsed >= SCAN_BUDGET:
-                remaining = len(rest) - diag["ran"] + len(priority)
-                diag["errors"].append(f"Budget exhausted after {elapsed:.0f}s, {remaining} strategies skipped")
-                print(f"[SPAM] Budget exhausted, skipping remaining strategies")
+                remaining_count = len(rest) - (diag["ran"] - len(priority))
+                if remaining_count > 0:
+                    diag["errors"].append(f"Budget exhausted after {elapsed:.0f}s, {remaining_count} skipped")
+                    print(f"[SPAM] Budget exhausted, skipping remaining strategies")
                 break
-            strat_picks, err = _run_single_strategy(strat, timeout_sec=15)
+            strat_picks, err = _run_single_strategy(strat, timeout_sec=10)
             if err:
                 diag["errors"].append(err)
                 print(f"[SPAM] {err}")

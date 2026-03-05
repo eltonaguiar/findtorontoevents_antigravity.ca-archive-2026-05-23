@@ -14,7 +14,7 @@ SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
 class MercuryFundingEnhanced(BaseStrategy):
     name = "mercury_funding_enhanced"
     display_name = "Mercury Funding Enhanced"
-    source = "Binance"
+    source = "Multi-Source"
     category = "crypto"
     portfolio_type = "technical"
 
@@ -22,8 +22,9 @@ class MercuryFundingEnhanced(BaseStrategy):
         all_data = {}
         for sym in SYMBOLS:
             try:
-                klines = self._fetch_klines(sym)
-                all_data[sym] = {"klines": klines}
+                klines = self.fetch_klines(sym, interval="1h", limit=250)
+                if klines:
+                    all_data[sym] = {"klines": klines}
             except Exception:
                 continue
 
@@ -36,13 +37,6 @@ class MercuryFundingEnhanced(BaseStrategy):
                 all_data[sym]["funding_rate"] = None
 
         return all_data
-
-    @rate_limited("binance", 0.2)
-    def _fetch_klines(self, symbol: str) -> list:
-        return fetch_json(
-            "https://api.binance.com/api/v3/klines",
-            params={"symbol": symbol, "interval": "1h", "limit": 250},
-        )
 
     @rate_limited("binance_futures", 0.5)
     def _fetch_funding(self, symbol: str) -> Optional[float]:

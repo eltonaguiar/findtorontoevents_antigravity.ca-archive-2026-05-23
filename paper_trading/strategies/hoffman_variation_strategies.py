@@ -50,7 +50,7 @@ KLINE_COLUMNS = [
 class _HoffmanVariationBase(BaseStrategy):
     """Shared fetch / generate logic for Hoffman IRB variation wrappers."""
 
-    source: str = "Binance"
+    source: str = "Multi-Source"
     category: str = "crypto"
     portfolio_type: str = "incubator"
 

@@ -14,7 +14,7 @@ SL_PCT = 0.03
 class WhaleAccumulation(BaseStrategy):
     name = "whale_accumulation"
     display_name = "Whale Accumulation"
-    source = "Binance"
+    source = "Multi-Source"
     category = "crypto"
     portfolio_type = "smart_money"
 
@@ -22,18 +22,12 @@ class WhaleAccumulation(BaseStrategy):
         all_data = {}
         for sym in SYMBOLS:
             try:
-                klines = self._fetch(sym)
-                all_data[sym] = klines
+                klines = self.fetch_klines(sym, interval="1d", limit=30)
+                if klines:
+                    all_data[sym] = klines
             except Exception:
                 continue
         return all_data
-
-    @rate_limited("binance", 0.2)
-    def _fetch(self, symbol: str) -> list:
-        return fetch_json(
-            "https://api.binance.com/api/v3/klines",
-            params={"symbol": symbol, "interval": "1d", "limit": 30}
-        )
 
     def generate_picks(self, data: dict) -> List[NormalizedPick]:
         picks = []

@@ -9,7 +9,7 @@ class AdaptiveIRBHoffman(BaseStrategy):
     """Wraps IRB Hoffman with adaptive regime state machine that monitors rolling WR."""
     name = "adaptive_irb_hoffman"
     display_name = "Adaptive IRB Hoffman"
-    source = "Binance"
+    source = "Multi-Source"
     category = "crypto"
     portfolio_type = "technical"
 

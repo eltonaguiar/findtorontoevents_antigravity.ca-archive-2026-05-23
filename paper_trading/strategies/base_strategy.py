@@ -10,10 +10,19 @@ logger = logging.getLogger("paper_trading")
 class BaseStrategy(ABC):
     name: str = "unnamed"
     display_name: str = "Unnamed Strategy"
-    source: str = "unknown"
+    source: str = "Multi-Source"
     category: str = "crypto"
     portfolio_type: str = "technical"
     symbols: List[str] = []
+
+    def fetch_klines(self, symbol: str, interval: str = "1h", limit: int = 250) -> list:
+        """Fetch klines via multi-source (Binance → CryptoCompare → CoinGecko).
+
+        Returns Binance-format klines: [ts_ms, O, H, L, C, V, ...]
+        Cached in-memory so multiple strategies sharing symbols don't re-fetch.
+        """
+        from paper_trading.multi_source import fetch_klines
+        return fetch_klines(symbol, interval=interval, limit=limit)
 
     @abstractmethod
     def fetch_data(self) -> dict:

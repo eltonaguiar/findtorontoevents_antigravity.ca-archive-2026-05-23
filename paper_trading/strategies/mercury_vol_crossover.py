@@ -11,7 +11,7 @@ SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
 class MercuryVolCrossover(BaseStrategy):
     name = "mercury_vol_crossover"
     display_name = "Mercury Vol-Adjusted Crossover"
-    source = "Binance"
+    source = "Multi-Source"
     category = "crypto"
     portfolio_type = "technical"
 
@@ -19,18 +19,12 @@ class MercuryVolCrossover(BaseStrategy):
         all_data = {}
         for sym in SYMBOLS:
             try:
-                klines = self._fetch_klines(sym)
-                all_data[sym] = klines
+                klines = self.fetch_klines(sym, interval="1h", limit=250)
+                if klines:
+                    all_data[sym] = klines
             except Exception:
                 continue
         return all_data
-
-    @rate_limited("binance", 0.2)
-    def _fetch_klines(self, symbol: str) -> list:
-        return fetch_json(
-            "https://api.binance.com/api/v3/klines",
-            params={"symbol": symbol, "interval": "1h", "limit": 250},
-        )
 
     # --- Indicators ---
 

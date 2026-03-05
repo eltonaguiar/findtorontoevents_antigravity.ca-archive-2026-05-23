@@ -12,7 +12,7 @@ SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
 class CorrHMATrend(BaseStrategy):
     name = "corr_hma_trend"
     display_name = "Correlation - HMA Trend"
-    source = "Binance"
+    source = "Multi-Source"
     category = "crypto"
     portfolio_type = "correlation"
 
@@ -20,18 +20,12 @@ class CorrHMATrend(BaseStrategy):
         all_data = {}
         for sym in SYMBOLS:
             try:
-                klines = self._fetch(sym)
-                all_data[sym] = klines
+                klines = self.fetch_klines(sym, interval="1h", limit=100)
+                if klines:
+                    all_data[sym] = klines
             except Exception:
                 continue
         return all_data
-
-    @rate_limited("binance", 0.2)
-    def _fetch(self, symbol: str) -> list:
-        return fetch_json(
-            "https://api.binance.com/api/v3/klines",
-            params={"symbol": symbol, "interval": "30m", "limit": 100}
-        )
 
     def _wma(self, values, period):
         if len(values) < period:
@@ -102,7 +96,7 @@ class CorrHMATrend(BaseStrategy):
 class CorrKAMAAdaptive(BaseStrategy):
     name = "corr_kama_adaptive"
     display_name = "Correlation - KAMA Adaptive"
-    source = "Binance"
+    source = "Multi-Source"
     category = "crypto"
     portfolio_type = "correlation"
 
@@ -110,18 +104,12 @@ class CorrKAMAAdaptive(BaseStrategy):
         all_data = {}
         for sym in SYMBOLS:
             try:
-                klines = self._fetch(sym)
-                all_data[sym] = klines
+                klines = self.fetch_klines(sym, interval="1h", limit=100)
+                if klines:
+                    all_data[sym] = klines
             except Exception:
                 continue
         return all_data
-
-    @rate_limited("binance", 0.2)
-    def _fetch(self, symbol: str) -> list:
-        return fetch_json(
-            "https://api.binance.com/api/v3/klines",
-            params={"symbol": symbol, "interval": "30m", "limit": 100}
-        )
 
     def _kama(self, closes, fast=2, slow=30, er_period=10):
         if len(closes) < er_period + 2:
@@ -179,7 +167,7 @@ class CorrKAMAAdaptive(BaseStrategy):
 class CorrTripleCrown(BaseStrategy):
     name = "corr_triple_crown"
     display_name = "Correlation - Triple Crown"
-    source = "Binance"
+    source = "Multi-Source"
     category = "crypto"
     portfolio_type = "correlation"
 
@@ -187,18 +175,12 @@ class CorrTripleCrown(BaseStrategy):
         all_data = {}
         for sym in SYMBOLS:
             try:
-                klines = self._fetch(sym)
-                all_data[sym] = klines
+                klines = self.fetch_klines(sym, interval="1h", limit=100)
+                if klines:
+                    all_data[sym] = klines
             except Exception:
                 continue
         return all_data
-
-    @rate_limited("binance", 0.2)
-    def _fetch(self, symbol: str) -> list:
-        return fetch_json(
-            "https://api.binance.com/api/v3/klines",
-            params={"symbol": symbol, "interval": "30m", "limit": 100}
-        )
 
     def _wma(self, values, period):
         if len(values) < period:

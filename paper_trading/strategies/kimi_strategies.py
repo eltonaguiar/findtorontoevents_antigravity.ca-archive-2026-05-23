@@ -70,7 +70,7 @@ def _rsi(closes, period=14):
 
 
 class _KimiBase(BaseStrategy):
-    source = "Binance"
+    source = "Multi-Source"
     category = "crypto"
     portfolio_type = "verified"
     tp_pct = 0.12
@@ -80,17 +80,12 @@ class _KimiBase(BaseStrategy):
         all_data = {}
         for sym in SYMBOLS:
             try:
-                all_data[sym] = self._fetch(sym)
+                klines = self.fetch_klines(sym, interval="4h", limit=300)
+                if klines:
+                    all_data[sym] = klines
             except Exception:
                 continue
         return all_data
-
-    @rate_limited("binance", 0.2)
-    def _fetch(self, symbol: str) -> list:
-        return fetch_json(
-            "https://api.binance.com/api/v3/klines",
-            params={"symbol": symbol, "interval": "4h", "limit": 300}
-        )
 
     def _parse(self, klines):
         return (
@@ -531,7 +526,7 @@ class KimiVPINLGBMEnsemblePT(_KimiBase):
     def generate_picks(self, _data=None) -> List[NormalizedPick]:
         picks = []
         for symbol in self._SYM_CFG:
-            data = self._fetch(symbol)
+            data = self.fetch_klines(symbol, interval="4h", limit=300)
             if not data or len(data) < 100:
                 continue
             closes = [float(k[4]) for k in data]
