@@ -1353,23 +1353,66 @@ MAX_TOTAL_CYCLES = 96     # 8 hours max
 
 
 def _run_spam_scan_sync():
-    """Run all paper trading strategies synchronously and return picks."""
+    """Run all paper trading strategies synchronously. Returns (picks, diagnostics)."""
     picks = []
+    diag = {"total": 0, "ran": 0, "with_picks": 0, "errors": [], "by_strategy": {}}
 
-    # Lazy import to avoid circular deps at bot startup
     try:
         from paper_trading.strategies import ALL_STRATEGIES
+        diag["total"] = len(ALL_STRATEGIES)
 
         for strat in ALL_STRATEGIES:
             try:
                 strat_picks = strat.run()
-                picks.extend(strat_picks)
+                diag["ran"] += 1
+                diag["by_strategy"][strat.display_name] = len(strat_picks)
+                if strat_picks:
+                    diag["with_picks"] += 1
+                    picks.extend(strat_picks)
             except Exception as e:
+                diag["errors"].append(f"{strat.name}: {type(e).__name__}")
                 print(f"[SPAM] Strategy {strat.name} error: {e}")
     except ImportError as e:
+        diag["errors"].append(f"import: {e}")
         print(f"[SPAM] Import error: {e}")
 
-    return picks
+    return picks, diag
+
+
+def _market_snapshot_sync():
+    """Quick market snapshot for context when no signals fire."""
+    snapshot = {}
+    try:
+        from paper_trading.helpers import fetch_json
+        # BTC price + 24h change
+        ticker = fetch_json("https://api.binance.com/api/v3/ticker/24hr",
+                            params={"symbol": "BTCUSDT"})
+        if ticker:
+            snapshot["BTC"] = {
+                "price": float(ticker.get("lastPrice", 0)),
+                "change_pct": float(ticker.get("priceChangePercent", 0)),
+            }
+        # ETH
+        ticker = fetch_json("https://api.binance.com/api/v3/ticker/24hr",
+                            params={"symbol": "ETHUSDT"})
+        if ticker:
+            snapshot["ETH"] = {
+                "price": float(ticker.get("lastPrice", 0)),
+                "change_pct": float(ticker.get("priceChangePercent", 0)),
+            }
+        # Fear & Greed
+        try:
+            fg = fetch_json("https://api.alternative.me/fng/?limit=1")
+            if fg and fg.get("data"):
+                snapshot["fear_greed"] = {
+                    "value": int(fg["data"][0]["value"]),
+                    "label": fg["data"][0]["value_classification"],
+                }
+        except Exception:
+            pass
+    except Exception as e:
+        print(f"[SPAM] Snapshot error: {e}")
+    return snapshot
 
 
 def _load_portfolio_stats():
@@ -1447,9 +1490,10 @@ async def _spam_loop(channel_id):
         time_str = f"{hours_left}h {mins_left}m" if hours_left > 0 else f"{mins_left}m"
 
         # Run strategies in thread pool (they are synchronous/blocking)
+        diag = {}
         try:
             loop = asyncio.get_event_loop()
-            picks = await loop.run_in_executor(None, _run_spam_scan_sync)
+            picks, diag = await loop.run_in_executor(None, _run_spam_scan_sync)
         except Exception as e:
             picks = []
             print(f"[SPAM] Scan error: {e}")
@@ -1471,14 +1515,16 @@ async def _spam_loop(channel_id):
             except Exception as e:
                 print(f"[SPAM] Audit trail error: {e}")
 
+        title = f"SPAM PICKS \u2014 Cycle {cycle}/{session.get('max_cycles', DEFAULT_CYCLES)} ({time_str} remaining)"
+
         if picks:
             # Sort by confidence desc, take top 10
             picks.sort(key=lambda p: p.confidence, reverse=True)
             top_picks = picks[:10]
 
             embed = discord.Embed(
-                title=f"SPAM PICKS \u2014 Cycle {cycle}/{session.get('max_cycles', DEFAULT_CYCLES)} ({time_str} remaining)",
-                description=f"{len(picks)} signals found, showing top {len(top_picks)}",
+                title=title,
+                description=f"{len(picks)} signals from {diag.get('with_picks', '?')}/{diag.get('ran', '?')} strategies",
                 color=0xf59e0b,
             )
 
@@ -1504,21 +1550,86 @@ async def _spam_loop(channel_id):
                 )
 
             embed.set_footer(text="!spam-end to stop | !spam-extend +2hr | Not financial advice")
-            try:
-                await channel.send(embed=embed)
-            except Exception as e:
-                print(f"[SPAM] Send error: {e}")
         else:
+            # ── Rich "no signals" embed with diagnostics ──
+            ran = diag.get("ran", 0)
+            total_strats = diag.get("total", 0)
+            errors = diag.get("errors", [])
+
+            # Get market snapshot for context
+            try:
+                snap = await loop.run_in_executor(None, _market_snapshot_sync)
+            except Exception:
+                snap = {}
+
+            desc_parts = [f"Scanned **{ran}/{total_strats}** strategies — none met entry criteria."]
+
+            # Market context
+            if snap:
+                market_lines = []
+                for sym in ("BTC", "ETH"):
+                    if sym in snap:
+                        s = snap[sym]
+                        arrow = "\u2B06" if s["change_pct"] >= 0 else "\u2B07"
+                        market_lines.append(
+                            f"{sym}: `${s['price']:,.0f}` {arrow} `{s['change_pct']:+.1f}%` 24h")
+                if snap.get("fear_greed"):
+                    fg = snap["fear_greed"]
+                    market_lines.append(f"Fear & Greed: `{fg['value']}` ({fg['label']})")
+                if market_lines:
+                    desc_parts.append("\n**Market:**\n" + "\n".join(market_lines))
+
             embed = discord.Embed(
-                title=f"SPAM PICKS \u2014 Cycle {cycle}/{session.get('max_cycles', DEFAULT_CYCLES)} ({time_str} remaining)",
-                description="No signals this cycle. Market quiet or data unavailable.",
+                title=title,
+                description="\n".join(desc_parts),
                 color=0x6b7280,
             )
-            embed.set_footer(text="!spam-end to stop | !spam-extend +2hr")
-            try:
-                await channel.send(embed=embed)
-            except Exception as e:
-                print(f"[SPAM] Send error: {e}")
+
+            # Show errors if any
+            if errors:
+                err_str = "\n".join(f"`{e}`" for e in errors[:5])
+                if len(errors) > 5:
+                    err_str += f"\n... +{len(errors) - 5} more"
+                embed.add_field(name=f"Errors ({len(errors)})", value=err_str, inline=False)
+
+            # Strategy breakdown — group by portfolio type
+            by_strat = diag.get("by_strategy", {})
+            if by_strat:
+                # Group categories
+                categories = {}
+                try:
+                    from paper_trading.strategies import ALL_STRATEGIES as _strats
+                    for s in _strats:
+                        cat = getattr(s, "portfolio_type", "other")
+                        if cat not in categories:
+                            categories[cat] = {"ran": 0, "picks": 0, "names": []}
+                        if s.display_name in by_strat:
+                            categories[cat]["ran"] += 1
+                            n_picks = by_strat[s.display_name]
+                            categories[cat]["picks"] += n_picks
+                            if n_picks == 0:
+                                categories[cat]["names"].append(s.display_name)
+                except ImportError:
+                    pass
+
+                if categories:
+                    cat_lines = []
+                    for cat, info in sorted(categories.items()):
+                        status = "\u2705" if info["picks"] > 0 else "\u274C"
+                        cat_lines.append(
+                            f"{status} **{cat}**: {info['ran']} strategies, {info['picks']} picks")
+                    embed.add_field(
+                        name="Strategy Groups",
+                        value="\n".join(cat_lines[:8]),
+                        inline=False,
+                    )
+
+            embed.set_footer(text="!spam-end to stop | !spam-extend +2hr | Waiting for entry criteria...")
+
+        try:
+            await channel.send(embed=embed)
+        except Exception as e:
+            print(f"[SPAM] Send error: {e}")
 
         # Decrement remaining cycles
         session["remaining"] -= 1
