@@ -1,10 +1,15 @@
 name: DNA Strategy Pipeline
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'genome/**'
+      - '.github/workflows/dna_strategy_pipeline.yml'
   schedule:
     # Run every 4 hours
     - cron: '0 */4 * * *'
-  
+
   # Allow manual trigger
   workflow_dispatch:
     inputs:

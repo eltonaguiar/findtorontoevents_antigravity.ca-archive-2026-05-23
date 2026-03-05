@@ -1,6 +1,11 @@
 name: DNA Genome Daily Pipeline
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'genome/**'
+      - '.github/workflows/genome-daily-pipeline.yml'
   schedule:
     - cron: '0 */4 * * *'  # Every 4 hours
   workflow_dispatch:
