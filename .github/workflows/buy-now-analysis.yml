@@ -95,17 +95,25 @@ jobs:
           except:
               exit(0)
           
-          # Extract key metrics (simple parsing)
-          summary = "Buy Now Analysis Complete"
-          
+          # Extract key metrics from report
+          lines = report.strip().split('\n')
+          # Grab first 800 chars of report as summary (Discord field limit 1024)
+          report_preview = report[:800].rstrip()
+          if len(report) > 800:
+              report_preview += "\n..."
+
+          repo_url = "https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/signal_aggregator/data/buy_now_report.txt"
+          now = datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC")
+
           embed = {
               "title": "📊 Buy Now Analysis",
-              "description": summary,
+              "description": "Buy Now Analysis Complete",
               "color": 0x3498db,
               "fields": [
-                  {"name": "Report", "value": "See full report in repository", "inline": False}
+                  {"name": "Summary", "value": report_preview if report_preview else "No data", "inline": False},
+                  {"name": "Full Report", "value": f"[View in repository]({repo_url})", "inline": False}
               ],
-              "footer": {"text": f"Updated: {json.dumps(datetime.utcnow().isoformat())[:10]}"}
+              "footer": {"text": f"Updated: {now}"}
           }
           
           try:
