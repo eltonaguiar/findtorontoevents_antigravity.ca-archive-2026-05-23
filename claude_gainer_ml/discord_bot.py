@@ -1916,5 +1916,18 @@ if __name__ == "__main__":
         async def on_ready():
             print(f'{bot2.user} logged in (MENTION-ONLY MODE) | ML Channel: {ML_CHANNEL_ID}')
             print(f'Commands: @{bot2.user.name} fc-pro, @{bot2.user.name} refresh, etc.')
+            # Notify the channel that ! prefix won't work
+            if ML_CHANNEL_ID:
+                ch = bot2.get_channel(ML_CHANNEL_ID)
+                if ch:
+                    try:
+                        await ch.send(
+                            "⚠️ **Bot running in mention-only mode** — `!` prefix commands won't work.\n"
+                            f"Use `@{bot2.user.name} spam-picks` instead of `!spam`.\n"
+                            "To fix: enable **Message Content Intent** at "
+                            "<https://discord.com/developers/applications/>"
+                        )
+                    except Exception:
+                        pass
 
         bot2.run(DISCORD_BOT_TOKEN)
