@@ -161,8 +161,8 @@
 <div class="section">
   <div class="section-title">All Active Picks by System <span id="all-filter-count" style="font-size:12px;color:var(--muted);font-weight:normal"></span></div>
   <table>
-    <thead><tr><th>System</th><th>Symbol</th><th>Dir</th><th>Conf</th><th>Entry</th><th>Live</th><th>P&L</th><th>TP</th><th>SL</th><th>Status</th></tr></thead>
-    <tbody id="all-picks-body"><tr><td colspan="10" class="loading">Loading all system picks...</td></tr></tbody>
+    <thead><tr><th>System</th><th>Symbol</th><th>Dir</th><th>Conf</th><th>Opened (EST)</th><th>Entry</th><th>Live</th><th>P&L</th><th>TP</th><th>SL</th><th>Status</th></tr></thead>
+    <tbody id="all-picks-body"><tr><td colspan="11" class="loading">Loading all system picks...</td></tr></tbody>
   </table>
 </div>
 
@@ -309,15 +309,27 @@ async function fetchJSON(url) {
   } catch { return null; }
 }
 
-async function fetchPrices() {
-  const symbols = ['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT','DOGEUSDT','AVAXUSDT','ADAUSDT','DOTUSDT','LINKUSDT','PEPEUSDT'];
+async function fetchPrices(extraSymbols) {
+  const base = ['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT','DOGEUSDT','AVAXUSDT','ADAUSDT','DOTUSDT','LINKUSDT','PEPEUSDT'];
+  const all = [...new Set([...base, ...(extraSymbols || [])])];
+  // Binance allows max ~100 symbols per request
+  const batch = all.slice(0, 100);
   try {
-    const r = await fetch(`${BINANCE}?symbols=${JSON.stringify(symbols)}`);
+    const r = await fetch(`${BINANCE}?symbols=${JSON.stringify(batch)}`);
     const data = await r.json();
     data.forEach(d => { prices[d.symbol] = parseFloat(d.price); });
   } catch(e) {
     console.warn('Binance fetch failed:', e);
   }
+}
+
+function toEST(isoStr) {
+  if (!isoStr) return '--';
+  try {
+    const d = new Date(isoStr);
+    if (isNaN(d)) return '--';
+    return d.toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) + ' EST';
+  } catch { return '--'; }
 }
 
 async function fetchFNG() {
@@ -358,9 +370,10 @@ function getField(pick, ...keys) {
 }
 
 async function loadAllPicks() {
-  const allPicks = [];
+  const rawPicks = [];
   const systemStats = {};
 
+  // Phase 1: collect all picks and their symbols
   const promises = Object.entries(SYSTEMS).map(async ([name, path]) => {
     const data = await fetchJSON(`${RAW}/${path}`);
     const picks = data ? extractPicks(data) : [];
@@ -375,13 +388,24 @@ async function loadAllPicks() {
       const sl = parseFloat(getField(p, 'sl', 'stop_loss', 'stopPrice')) || 0;
       let conf = parseFloat(getField(p, 'confidence', 'ml_score', 'signalProbability')) || 0;
       if (conf > 1) conf /= 100;
-      const live = prices[sym] || 0;
-      const pnl = live && entry ? computePnl(entry, live, dir) : null;
-      const status = live && entry ? checkTpSl(entry, live, tp, sl, dir) : 'NO PRICE';
-      allPicks.push({ system: name, symbol: sym, dir, entry, tp, sl, conf, live, pnl, status, strategy: p.strategy || p.strategies || '' });
+      const entryDate = p.entry_date || p.entryDate || p.timestamp || p.issued_at || '';
+      rawPicks.push({ system: name, symbol: sym, dir, entry, tp, sl, conf, entryDate, strategy: p.strategy || p.strategies || '' });
     }
   });
   await Promise.all(promises);
+
+  // Phase 2: fetch prices for ALL symbols found in picks
+  const pickSymbols = [...new Set(rawPicks.map(p => p.symbol))];
+  await fetchPrices(pickSymbols);
+
+  // Phase 3: compute live PnL and status with updated prices
+  const allPicks = rawPicks.map(p => {
+    const live = prices[p.symbol] || 0;
+    const pnl = live && p.entry ? computePnl(p.entry, live, p.dir) : null;
+    const status = live && p.entry ? checkTpSl(p.entry, live, p.tp, p.sl, p.dir) : 'NO PRICE';
+    return { ...p, live, pnl, status };
+  });
+
   return { allPicks, systemStats };
 }
 
@@ -456,6 +480,7 @@ function renderAllPicks(allPicks) {
       <td><strong>${p.symbol}</strong></td>
       <td><span class="badge ${dirBadge}">${p.dir}</span></td>
       <td>${confPct}%</td>
+      <td style="font-size:11px;white-space:nowrap;">${toEST(p.entryDate)}</td>
       <td>$${fmt(p.entry, p.entry < 1 ? 6 : 2)}</td>
       <td>$${fmt(p.live, p.live < 1 ? 6 : 2)}</td>
       <td class="${pnlClass(p.pnl)}">${p.pnl !== null ? (p.pnl >= 0 ? '+' : '') + fmt(p.pnl) + '%' : '--'}</td>
@@ -511,7 +536,12 @@ async function refreshAll() {
     btcEl.textContent = '$' + fmt(prices.BTCUSDT, 0);
   }
 
+  // loadAllPicks fetches prices for ALL symbols it finds
   const [consensus, { allPicks, systemStats }] = await Promise.all([loadConsensus(), loadAllPicks()]);
+
+  // Also fetch prices for any consensus-only symbols
+  const conSyms = consensus.map(p => normSym(p.symbol)).filter(s => s && !prices[s]);
+  if (conSyms.length) await fetchPrices(conSyms);
 
   _lastSystemStats = systemStats;
   renderConsensus(consensus);

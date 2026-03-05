@@ -136,7 +136,7 @@ def build_ml_status() -> dict:
             direction = "NEUTRAL \U0001f7e1"
         fields.append({
             "name": "\U0001f3af Top Signal",
-            "value": f"**{sym}** — {direction} {conf} ({prob:.1%} probability)",
+            "value": f"**{sym}** — {direction} {conf} ({prob:.1%} signal strength, not historical WR)",
             "inline": False,
         })
     else:

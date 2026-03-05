@@ -1727,7 +1727,7 @@ async def _spam_loop(channel_id):
                     name=f"{direction_emoji} {p.symbol} {p.direction} | {p.strategy_name}",
                     value=(
                         f"Entry: `${p.entry_price:,.4f}` | TP: `${p.tp:,.4f}` | SL: `${p.sl:,.4f}`\n"
-                        f"Confidence: `{p.confidence:.0%}` | R:R: `{rr}` | Stats: `WR {wr} | P&L {pnl} | {total} trades`"
+                        f"Signal: `{p.confidence:.0%}` | R:R: `{rr}` | Track: `WR {wr} | P&L {pnl} | {total} trades`"
                     ),
                     inline=False,
                 )

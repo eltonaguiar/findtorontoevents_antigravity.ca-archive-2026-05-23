@@ -2018,10 +2018,91 @@ function renderUnregisteredStrategies() {
   container.innerHTML = html;
 }
 
+function renderActiveTrades() {
+  const tbody = document.getElementById("active-trades-tbody");
+  const countEl = document.getElementById("active-trades-count");
+  const filterEl = document.getElementById("active-strategy-filter");
+  if (!tbody) return;
+
+  // Collect all open picks from all strategies, with bundle context
+  const allOpen = [];
+  const sections = DASHBOARD_DATA?.sections || [];
+  const bundleSection = sections.find(s => s.section === "BUNDLE_BABIES_TOP");
+  const bundleMap = {};
+  if (bundleSection?.bundles) {
+    for (const b of bundleSection.bundles) {
+      for (const stName of (b.strategies || []).map(st => st.name || st)) {
+        bundleMap[stName] = b.name || b.bundle_id || "—";
+      }
+    }
+  }
+
+  for (const s of BABY_STRATS) {
+    for (const pick of (s.forwardLivePicks || [])) {
+      const sym = pick.symbol || pick.pair || "?";
+      const dir = (pick.direction || pick.signal_type || "?").toUpperCase();
+      const entry = pick.entry_price || pick.entryPrice || pick.entry || 0;
+      const tp = pick.take_profit || pick.targetPrice || pick.tp || 0;
+      const sl = pick.stop_loss || pick.stopPrice || pick.sl || 0;
+      const entryDate = pick.entry_date || pick.entryDate || pick.timestamp || pick.issued_at || "";
+      allOpen.push({ strategy: s.name, bundle: bundleMap[s.name] || "—", symbol: sym, dir, entry, tp, sl, entryDate });
+    }
+  }
+
+  if (countEl) countEl.textContent = `(${allOpen.length} open positions)`;
+
+  // Strategy filter chips
+  const strategies = [...new Set(allOpen.map(p => p.strategy))].sort();
+  if (filterEl && strategies.length > 1) {
+    filterEl.innerHTML = `<button class="mode-btn active" onclick="filterActiveTrades('ALL')">All</button>` +
+      strategies.map(s => `<button class="mode-btn" onclick="filterActiveTrades('${s}')">${s.slice(0, 25)}</button>`).join("");
+  }
+
+  window._allOpenTrades = allOpen;
+  renderActiveTradesTable(allOpen);
+}
+
+function filterActiveTrades(strat) {
+  const btns = document.querySelectorAll("#active-strategy-filter .mode-btn");
+  btns.forEach(b => b.classList.toggle("active", b.textContent === strat || (strat === "ALL" && b.textContent === "All")));
+  const filtered = strat === "ALL" ? window._allOpenTrades : window._allOpenTrades.filter(p => p.strategy === strat);
+  renderActiveTradesTable(filtered);
+}
+
+function renderActiveTradesTable(trades) {
+  const tbody = document.getElementById("active-trades-tbody");
+  if (!trades.length) {
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#666;padding:20px">No active trades</td></tr>';
+    return;
+  }
+  tbody.innerHTML = trades.map(p => {
+    const dirBadge = p.dir === "LONG" ? "badge-passed" : "badge-failed";
+    let dateStr = "--";
+    if (p.entryDate) {
+      try {
+        const d = new Date(p.entryDate);
+        if (!isNaN(d)) dateStr = d.toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true });
+      } catch {}
+    }
+    const fmtP = v => v ? (v < 1 ? Number(v).toFixed(6) : Number(v).toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2})) : "--";
+    return `<tr>
+      <td style="font-weight:600;font-size:.78rem;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${p.strategy}">${p.strategy.slice(0, 30)}</td>
+      <td style="font-size:.72rem;color:#888">${p.bundle.slice(0, 25)}</td>
+      <td><strong>${p.symbol}</strong></td>
+      <td><span class="badge ${dirBadge}">${p.dir}</span></td>
+      <td>$${fmtP(p.entry)}</td>
+      <td>$${fmtP(p.tp)}</td>
+      <td>$${fmtP(p.sl)}</td>
+      <td style="font-size:.72rem;white-space:nowrap">${dateStr}</td>
+    </tr>`;
+  }).join("");
+}
+
 function renderAll() {
   setModeButtons();
   renderStatusFilters();
   renderVerificationSummary();
+  renderActiveTrades();
   renderBundles();
   renderForwardLeaders();
   renderBabyStrats();
@@ -2167,9 +2248,10 @@ function renderComboMetrics(data) {
   const resurrected = (data.elimination_log || []).filter(e => e.action === "RESURRECTED").length;
   el("combo-resurrected").textContent = resurrected;
 
-  // Winners table
+  // Winners table — show top 50 by default, sorted by total_trades desc
   const tbody = el("combo-tbody");
-  const winners = (data.winners || []).slice(0, 20);
+  const allWinners = (data.winners || []).sort((a, b) => (b.total_trades || 0) - (a.total_trades || 0));
+  const winners = allWinners.slice(0, 50);
   if (!winners.length) {
     tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;color:#666;padding:20px">No winning combos yet</td></tr>';
   } else {

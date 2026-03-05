@@ -46,9 +46,9 @@ def generate():
                    p.resurrection_count
             FROM permutation_results pr
             JOIN permutations p ON p.combo_id = pr.combo_id
-            WHERE pr.total_trades >= 3
-            ORDER BY pr.sharpe DESC
-            LIMIT 50
+            WHERE pr.total_trades >= 1
+            ORDER BY pr.total_trades DESC, pr.sharpe DESC
+            LIMIT 100
         """).fetchall()
         for r in rows:
             d = dict(r)

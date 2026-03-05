@@ -1166,6 +1166,7 @@
         </div>
 
         <div class="quick-links">
+            <a class="quick-link" href="#panel-active">Active Trades</a>
             <a class="quick-link" href="#panel-systems">Survivor Strategies</a>
             <a class="quick-link" href="#panel-bundles">Baby Bundles</a>
             <a class="quick-link" href="#panel-combos">Meta-Strategy Combos</a>
@@ -1324,6 +1325,36 @@
                 <span class="highlight">forward metrics</span>. Switch to
                 Backtest mode for historical results.
             </p>
+        </div>
+
+        <!-- PANEL 0: Active Trades -->
+        <div class="panel" id="panel-active">
+            <div class="panel-header">
+                <div class="panel-title">
+                    <span class="icon">📊</span> Active Trades
+                    <span style="font-size:0.75rem;color:#888;font-weight:400" id="active-trades-count"></span>
+                </div>
+            </div>
+            <div class="panel-content">
+                <div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap" id="active-strategy-filter"></div>
+                <table class="systems-table" style="font-size:0.78rem">
+                    <thead>
+                        <tr>
+                            <th>Strategy</th>
+                            <th>Bundle</th>
+                            <th>Symbol</th>
+                            <th>Dir</th>
+                            <th>Entry</th>
+                            <th>TP</th>
+                            <th>SL</th>
+                            <th>Opened (EST)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="active-trades-tbody">
+                        <tr><td colspan="8" style="text-align:center;color:#666;padding:20px">Loading active trades...</td></tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
 
         <!-- PANEL 1: Systems A-E -->
