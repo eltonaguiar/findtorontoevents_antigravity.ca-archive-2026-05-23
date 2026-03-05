@@ -58,6 +58,19 @@ jobs:
           echo "=== Hourly Top Picks to #master-picks ==="
           python paper_trading/send_hourly_top_picks.py
 
+      - name: Send incubator report to sandbox
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          MYSQL_HOST: ${{ secrets.MYSQL_HOST }}
+          MYSQL_USER: ${{ secrets.MYSQL_USER }}
+          MYSQL_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
+          MYSQL_DB: ${{ secrets.MYSQL_DB }}
+        run: |
+          echo "=== Incubator Report to #sandbox ==="
+          python paper_trading/sandbox_reporter.py || echo "Sandbox report failed (non-fatal)"
+          echo "=== Store backtest catering data to MySQL ==="
+          python paper_trading/store_backtest_to_mysql.py || echo "MySQL backtest store failed (non-fatal)"
+
       - name: Count active positions
         id: count
         run: |
