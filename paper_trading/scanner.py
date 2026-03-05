@@ -34,6 +34,8 @@ def _source_system_for_strategy(strategy_name: str) -> str:
         return "paper_mercury"
     if name.startswith("triple_"):
         return "paper_triple_confirm"
+    if name.startswith("alpha_"):
+        return "paper_alpha_arena"
     return "paper_trading"
 
 

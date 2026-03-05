@@ -66,6 +66,12 @@ from paper_trading.strategies.fib_rsi_divergence import FibRSIDivergence
 from paper_trading.strategies.protective_momentum import ProtectiveMomentum
 from paper_trading.strategies.adaptive_regime_wrapper import AdaptiveIRBHoffman
 
+# Alpha Arena Competition Strategies (6) — Qwen 3 Max + DeepSeek V3.1 winners
+from paper_trading.strategies.alpha_arena_strategies import (
+    AlphaAggressivePatience_PT, AlphaRiskParity_PT, AlphaFourLayerConfluence_PT,
+    AlphaRegimeSwitcher_PT, AlphaDrawdownResponsive_PT, AlphaPartialScaleOut_PT,
+)
+
 ALL_STRATEGIES = [
     # Original 10
     DefiTvlMomentum(),
@@ -139,6 +145,13 @@ ALL_STRATEGIES = [
     FibRSIDivergence(),
     ProtectiveMomentum(),
     AdaptiveIRBHoffman(),
+    # Alpha Arena Competition Strategies (6) — Qwen 3 Max + DeepSeek V3.1
+    AlphaAggressivePatience_PT(),
+    AlphaRiskParity_PT(),
+    AlphaFourLayerConfluence_PT(),
+    AlphaRegimeSwitcher_PT(),
+    AlphaDrawdownResponsive_PT(),
+    AlphaPartialScaleOut_PT(),
 ]
 
 # Map strategy name -> portfolio type

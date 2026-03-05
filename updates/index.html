@@ -619,6 +619,43 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 5, 2026 — Alpha Arena: AI Competition-Winning Strategies -->
+        <div class="update-entry" style="--dot-color: #f59e0b;"
+          data-tags="strategies,paper-trading,alpha-arena,competition,ai,dna,discord" data-category="trading" data-types="feature,improvement">
+          <div class="update-date">Mar 5, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Alpha Arena: 6 AI Competition-Winning Strategies + Spam Picks Overhaul
+          </div>
+          <div class="update-body">
+            <h4>Alpha Arena Competition Strategies (6 new)</h4>
+            <p>Synthesized from the Alpha Arena AI crypto trading competition (Oct-Nov 2025) where Qwen 3 Max achieved +22.32% and DeepSeek V3.1 peaked at +125%:</p>
+            <table>
+              <tr><th>Strategy</th><th>Source</th><th>Logic</th></tr>
+              <tr><td><code>AlphaAggressivePatience</code></td><td>Qwen 3 Max</td><td>BTC-only, EMA 50/200 golden cross + MACD + RSI slope, swing-low stops, 3:1 R:R</td></tr>
+              <tr><td><code>AlphaRiskParity</code></td><td>DeepSeek V3.1</td><td>Multi-asset inverse-volatility weighting, max 60% deployed</td></tr>
+              <tr><td><code>AlphaFourLayerConfluence</code></td><td>Unified</td><td>EMA cross + RSI zone + BB squeeze + momentum composite (all 4 must confirm)</td></tr>
+              <tr><td><code>AlphaRegimeSwitcher</code></td><td>DeepSeek</td><td>ADX regime detection: trend-follow when ADX&gt;25, mean-revert when ranging</td></tr>
+              <tr><td><code>AlphaDrawdownResponsive</code></td><td>Both winners</td><td>Vol-scaled momentum with 30% confidence penalty during drawdowns</td></tr>
+              <tr><td><code>AlphaPartialScaleOut</code></td><td>Qwen execution</td><td>EMA stack + volume confirmation, scale-out plan: 50%@2R, 25%@3R, runner</td></tr>
+            </table>
+
+            <h4>Spam Picks Overhaul</h4>
+            <ul>
+              <li>Fixed critical bug: <code>!spam</code> command was broken due to missing <code>PYTHONPATH</code> — <code>paper_trading</code> module couldn't be imported in GitHub Actions</li>
+              <li>Now scans <b>all 57 strategies</b> (was only 16 previously)</li>
+              <li>Rich "no signals" diagnostics: market snapshot (BTC/ETH price, Fear &amp; Greed), strategy group breakdown, error reporting</li>
+              <li>All spam picks recorded to <code>audit_trail.db</code> with <code>source_system=spam_picks</code></li>
+            </ul>
+
+            <h4>Audit Trail Expansion</h4>
+            <p>New source system routing for all strategy families: <code>paper_alpha_arena</code>, <code>paper_funded_relay</code>, <code>paper_verified</code>, <code>paper_kimi_academic</code>, <code>paper_mercury</code>, <code>paper_triple_confirm</code></p>
+
+            <h4>VPIN + LightGBM Ensemble</h4>
+            <p>New <code>KimiVPINLGBMEnsemblePT</code> strategy with per-symbol Z-score/ATR configs from Kimi Claw workspace (BTC ±2.0, ETH ±1.8, SOL ±2.2, DOGE ±2.5). Combines VPIN flow toxicity filter with 5-feature composite score.</p>
+          </div>
+        </div>
+
     <!-- Mar 4, 2026 — Gemini Deep Research: Championship-Winning Strategies -->
         <div class="update-entry" style="--dot-color: #22c55e;"
           data-tags="strategies,paper-trading,research,academic,dna,backtest" data-category="trading" data-types="feature">

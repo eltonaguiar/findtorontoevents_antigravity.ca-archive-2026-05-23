@@ -40,7 +40,9 @@ jobs:
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
           DISCORD_ML_CHANNEL_ID: '1469431505439948920'
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PYTHONPATH: ${{ github.workspace }}
         run: |
+          pip install numpy pandas > /dev/null 2>&1
           cd claude_gainer_ml
           timeout 21000 python discord_bot.py || true
           # 21000s = 5h 50m — bot exits gracefully, then we restart
