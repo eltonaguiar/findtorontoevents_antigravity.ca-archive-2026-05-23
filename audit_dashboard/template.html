@@ -138,6 +138,16 @@ a:hover { text-decoration: underline; }
 }
 .data-table tr:hover { background: var(--card-hover); }
 .data-table .num { text-align: right; font-variant-numeric: tabular-nums; font-family: 'Consolas', 'Fira Code', monospace; }
+.strat-tip-wrap { position: relative; display: inline-block; cursor: pointer; border-bottom: 1px dashed var(--text-dim); }
+.strat-tip-wrap:hover .strat-tip { display: block; }
+.strat-tip { display: none; position: absolute; z-index: 9999; top: calc(100% + 8px); left: 0; min-width: 300px; max-width: 340px; background: #12122a; border: 1px solid var(--purple); border-radius: 8px; padding: 12px 14px; box-shadow: 0 8px 32px rgba(0,0,0,0.6); pointer-events: none; font-size: 12px; line-height: 1.5; color: var(--text); }
+.strat-tip::before { content: ''; position: absolute; bottom: 100%; left: 24px; border: 6px solid transparent; border-bottom-color: var(--purple); }
+.strat-tip .tip-title { font-weight: 700; font-size: 13px; margin-bottom: 6px; color: var(--cyan); }
+.strat-tip .tip-row { display: flex; justify-content: space-between; padding: 2px 0; }
+.strat-tip .tip-label { color: var(--text-dim); }
+.strat-tip .tip-val { font-weight: 600; font-family: 'Consolas', monospace; }
+.strat-tip .tip-divider { border-top: 1px solid var(--border); margin: 5px 0; }
+.strat-tip .tip-no-data { color: var(--text-dim); font-style: italic; text-align: center; padding: 8px 0; }
 
 /* Badges */
 .badge {
@@ -394,14 +404,53 @@ function toEST(ts) {
   } catch { return ts; }
 }
 
+// ── Strategy performance lookup (from leaderboard) ──
+function buildStratLookup() {
+  const map = {};
+  (D.leaderboard || []).forEach(r => { if (r.strategy) map[r.strategy] = r; });
+  return map;
+}
+function stratTooltipHtml(stratName, lookup) {
+  const r = lookup[stratName];
+  const display = (stratName || '\u2014').replace(/_/g, ' ');
+  if (!r) return '<span class="strat-tip-wrap">' + display + '<div class="strat-tip"><div class="tip-no-data">No historical data yet</div></div></span>';
+  const vc = {SURVIVOR:'var(--green)',PROMISING:'var(--blue)',MARGINAL:'var(--yellow)',ELIMINATED:'var(--red)'}[r.bt_verdict] || 'var(--text-dim)';
+  function row(l,v,c){ return '<div class="tip-row"><span class="tip-label">'+l+'</span><span class="tip-val"'+(c?' style="color:'+c+'"':'')+'>'+v+'</span></div>'; }
+  let h = '<span class="strat-tip-wrap">' + display + '<div class="strat-tip"><div class="tip-title">' + display + '</div>';
+  if (r.bt_verdict) h += row('Verdict','<span style="color:'+vc+';font-weight:700">'+r.bt_verdict+'</span>');
+  if (r.portfolio_type) h += row('Type', r.portfolio_type);
+  if (r.fwd_trades > 0) {
+    h += '<div class="tip-divider"></div>';
+    h += row('Forward Trades', r.fwd_trades);
+    h += row('Forward Win Rate', r.fwd_wr!=null ? fmt(r.fwd_wr)+'%' : '\u2014', r.fwd_wr>=50?'var(--green)':r.fwd_wr>=40?'var(--yellow)':'var(--red)');
+    h += row('Forward PnL', r.fwd_total_pnl ? (r.fwd_total_pnl>0?'+':'')+fmt(r.fwd_total_pnl,2)+'%' : '\u2014', r.fwd_total_pnl>0?'var(--green)':'var(--red)');
+    h += row('Avg PnL/Trade', r.fwd_avg_pnl ? (r.fwd_avg_pnl>0?'+':'')+fmt(r.fwd_avg_pnl,2)+'%' : '\u2014');
+    h += row('W / L', (r.fwd_wins||0)+' / '+(r.fwd_losses||0));
+  }
+  if (r.bt_trades > 0) {
+    h += '<div class="tip-divider"></div>';
+    h += row('Backtest Trades', r.bt_trades);
+    h += row('Backtest WR', r.bt_wr!=null ? fmt(r.bt_wr)+'%' : '\u2014', r.bt_wr>=55?'var(--green)':r.bt_wr>=45?'var(--yellow)':'var(--red)');
+    h += row('Backtest Sharpe', r.bt_sharpe!=null ? fmt(r.bt_sharpe,2) : '\u2014', r.bt_sharpe>1.5?'var(--green)':r.bt_sharpe>0?'var(--yellow)':'var(--red)');
+    if (r.bt_pf!=null) h += row('Profit Factor', fmt(r.bt_pf,2));
+    if (r.bt_return!=null) h += row('Backtest Return', (r.bt_return>0?'+':'')+fmt(r.bt_return,1)+'%');
+  }
+  if (r.decay!=null) { h += '<div class="tip-divider"></div>'; h += row('BT\u2192FWD Decay', (r.decay>=0?'+':'')+fmt(r.decay,1)+'%', r.decay>=0?'var(--green)':'var(--red)'); }
+  if (r.active_picks>0) h += row('Active Picks', r.active_picks);
+  h += '</div></span>';
+  return h;
+}
+
 // ── Picks table ──
 const numCols = new Set(['entry_price','take_profit','stop_loss','confidence','pnl_pct','tp_remaining_pct','sl_remaining_pct','age_hours']);
 function picksTable(picks, cols) {
   if (!picks.length) return '<div class="empty-state">No picks match the current filters.</div>';
+  const stratLookup = buildStratLookup();
   const hdrs = cols.map(c => `<th data-col="${c.key}"${numCols.has(c.key) ? ' class="num"' : ''}>${c.label}</th>`).join('');
   const rows = picks.map(p => {
     const tds = cols.map(c => {
       const v = p[c.key];
+      if (c.key === 'strategy') return `<td>${stratTooltipHtml(v, stratLookup)}</td>`;
       if (c.key === 'asset_class') return `<td>${acBadge(v)}</td>`;
       if (c.key === 'direction') return `<td>${dirBadge(v)}</td>`;
       if (c.key === 'pnl_pct') return `<td class="num ${pnlClass(v)}">${fmtPct(v)}</td>`;
