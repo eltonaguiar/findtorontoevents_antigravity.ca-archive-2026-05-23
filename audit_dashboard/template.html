@@ -989,7 +989,7 @@ function renderBtVsFwd() {
     return `<tr data-sys="${r.system||''}">
       <td>${r.strategy}</td>
       <td style="color:var(--text-dim);font-size:12px">${(r.system||'').replace(/_/g,' ')}</td>
-      <td class="num">${r.bt_wr != null ? fmt(r.bt_wr) + '%' : '—'}</td>
+      <td class="num">${r.bt_wr != null ? fmt(r.bt_wr) + '%' : '0%'}	d>
       <td class="num">${r.fwd_wr != null ? fmt(r.fwd_wr) + '%' : '—'}</td>
       <td class="num ${decayCls}">${r.decay != null ? (r.decay >= 0 ? '+' : '') + fmt(r.decay) + '%' : '—'}</td>
       <td class="num">${r.bt_trades || 0}</td>
