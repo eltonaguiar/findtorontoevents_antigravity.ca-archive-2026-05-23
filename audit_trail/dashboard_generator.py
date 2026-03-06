@@ -661,6 +661,115 @@ def collect_backtest_vs_forward():
     return results
 
 
+def collect_strategy_leaderboard(active, closed):
+    """Build a per-strategy leaderboard combining backtest + forward metrics."""
+    strats = {}
+
+    # ── Source 1: Survivor backtest results (BT metrics) ──
+    bt_data = _safe_json(ROOT / "alpha_engine/data/survivor_backtest_results.json")
+    if bt_data and bt_data.get("results"):
+        for name, r in bt_data["results"].items():
+            strats[name] = {
+                "strategy": name,
+                "bt_wr": r.get("win_rate_pct"),
+                "bt_trades": r.get("total_trades", 0),
+                "bt_sharpe": r.get("sharpe"),
+                "bt_pf": r.get("profit_factor"),
+                "bt_return": r.get("total_return_pct"),
+                "bt_verdict": r.get("verdict", ""),
+                "bt_oos_wr": r.get("oos_wr"),
+                "bt_symbols_profitable": r.get("symbols_profitable", 0),
+                "bt_symbols_tested": r.get("symbols_tested", 0),
+                "fwd_wr": None, "fwd_trades": 0, "fwd_wins": 0, "fwd_losses": 0,
+                "fwd_avg_pnl": 0.0, "fwd_total_pnl": 0.0,
+                "systems": set(), "portfolio_type": "",
+            }
+
+    # ── Source 2: Forward-testing from all closed picks ──
+    for pick in closed:
+        name = pick.get("strategy", "")
+        if not name:
+            continue
+        if name not in strats:
+            strats[name] = {
+                "strategy": name,
+                "bt_wr": None, "bt_trades": 0, "bt_sharpe": None, "bt_pf": None,
+                "bt_return": None, "bt_verdict": "", "bt_oos_wr": None,
+                "bt_symbols_profitable": 0, "bt_symbols_tested": 0,
+                "fwd_wr": None, "fwd_trades": 0, "fwd_wins": 0, "fwd_losses": 0,
+                "fwd_avg_pnl": 0.0, "fwd_total_pnl": 0.0,
+                "systems": set(), "portfolio_type": "",
+            }
+        s = strats[name]
+        pnl = pick.get("pnl_pct", 0)
+        s["fwd_trades"] += 1
+        s["fwd_total_pnl"] += pnl
+        if pnl > 0:
+            s["fwd_wins"] += 1
+        elif pnl < 0:
+            s["fwd_losses"] += 1
+        s["systems"].add(pick.get("source_system", ""))
+
+    # ── Source 3: Active picks count ──
+    active_counts = {}
+    for pick in active:
+        name = pick.get("strategy", "")
+        if name:
+            active_counts[name] = active_counts.get(name, 0) + 1
+
+    # ── Source 4: Paper trading strategy metadata ──
+    try:
+        from paper_trading.strategies import STRATEGY_METADATA
+        for name, meta in STRATEGY_METADATA.items():
+            if name in strats:
+                strats[name]["portfolio_type"] = meta.get("portfolio_type", "")
+                strats[name]["system_name"] = meta.get("system_name", "")
+            elif name not in strats:
+                strats[name] = {
+                    "strategy": name,
+                    "bt_wr": None, "bt_trades": 0, "bt_sharpe": None, "bt_pf": None,
+                    "bt_return": None, "bt_verdict": "", "bt_oos_wr": None,
+                    "bt_symbols_profitable": 0, "bt_symbols_tested": 0,
+                    "fwd_wr": None, "fwd_trades": 0, "fwd_wins": 0, "fwd_losses": 0,
+                    "fwd_avg_pnl": 0.0, "fwd_total_pnl": 0.0,
+                    "systems": set(), "portfolio_type": meta.get("portfolio_type", ""),
+                    "system_name": meta.get("system_name", ""),
+                }
+    except ImportError:
+        pass
+
+    # ── Compute final metrics ──
+    result = []
+    for name, s in strats.items():
+        total_fwd = s["fwd_wins"] + s["fwd_losses"]
+        s["fwd_wr"] = round(s["fwd_wins"] / total_fwd * 100, 1) if total_fwd > 0 else None
+        s["fwd_avg_pnl"] = round(s["fwd_total_pnl"] / s["fwd_trades"], 2) if s["fwd_trades"] > 0 else 0
+        s["fwd_total_pnl"] = round(s["fwd_total_pnl"], 2)
+        s["active_picks"] = active_counts.get(name, 0)
+
+        # Decay: FWD WR - BT WR
+        decay = None
+        if s["fwd_wr"] is not None and s["bt_wr"] is not None:
+            decay = round(s["fwd_wr"] - s["bt_wr"], 1)
+        s["decay"] = decay
+
+        # Convert sets to lists for JSON
+        s["systems"] = sorted(s["systems"] - {""})
+
+        result.append(s)
+
+    # Sort by: strategies with forward data first (by fwd_wr desc), then bt_wr desc
+    result.sort(key=lambda x: (
+        x["fwd_trades"] > 0,  # forward-tested first
+        x["fwd_wr"] or 0,
+        x["bt_wr"] or 0,
+    ), reverse=True)
+
+    log.info("Strategy leaderboard: %d strategies (%d with forward data)",
+             len(result), sum(1 for r in result if r["fwd_trades"] > 0))
+    return result
+
+
 def collect_bundles():
     """Read baby strat bundles from battleground dashboard."""
     data = _safe_json(ROOT / "battleground/data/baby_strats_dashboard.json")
@@ -686,6 +795,7 @@ def generate():
     filter_events = collect_filter_log(50)
     bt_vs_fwd = collect_backtest_vs_forward()
     bundles = collect_bundles()
+    leaderboard = collect_strategy_leaderboard(active, closed)
 
     # Summary stats
     total_active = len(active)
@@ -744,6 +854,7 @@ def generate():
         },
         "backtest_vs_forward": bt_vs_fwd,
         "bundles": bundles,
+        "leaderboard": leaderboard,
         "audit_events": audit_events,
         "filter_events": filter_events,
     }
@@ -763,6 +874,7 @@ def generate():
     log.info("  Closed picks:  %d (showing %d most recent)", total_closed, len(recent_closed))
     log.info("  Systems:       %d", len(systems))
     log.info("  Portfolios:    %d", len(portfolios))
+    log.info("  Leaderboard:   %d strategies", len(leaderboard))
     log.info("  BT vs FWD:     %d strategies", len(bt_vs_fwd))
     log.info("  Bundles:       %d", len(bundles))
     log.info("  Overall WR:    %.1f%%", overall_wr)

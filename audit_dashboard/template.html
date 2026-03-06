@@ -264,6 +264,7 @@ a:hover { text-decoration: underline; }
   <button class="tab-btn" data-tab="dashboards">Dashboards</button>
   <button class="tab-btn" data-tab="systems">Systems</button>
   <button class="tab-btn" data-tab="btvsfwd">BT vs Forward</button>
+  <button class="tab-btn" data-tab="leaderboard">Leaderboard</button>
   <button class="tab-btn" data-tab="bundles">Bundles</button>
   <button class="tab-btn" data-tab="audit">Audit Log</button>
 </div>
@@ -275,6 +276,7 @@ a:hover { text-decoration: underline; }
 <div id="tab-dashboards" class="tab-content"></div>
 <div id="tab-systems" class="tab-content"></div>
 <div id="tab-btvsfwd" class="tab-content"></div>
+<div id="tab-leaderboard" class="tab-content"></div>
 <div id="tab-bundles" class="tab-content"></div>
 <div id="tab-audit" class="tab-content"></div>
 
@@ -722,6 +724,124 @@ function renderDashboards() {
   document.getElementById('f-discord-channel')?.addEventListener('change', renderDiscordAlerts);
 }
 
+// ── Strategy Leaderboard tab ──
+function renderLeaderboard() {
+  const data = D.leaderboard || [];
+  if (!data.length) { el('tab-leaderboard').innerHTML = '<div class="empty-state">No strategy data available. Run the generator first.</div>'; return; }
+
+  // Filter controls
+  let filterVerdict = '';
+  let filterType = '';
+  let sortKey = 'fwd_wr';
+  let sortDir = 'desc';
+
+  function verdictBadge(v) {
+    if (!v) return '';
+    const colors = { SURVIVOR: 'var(--green)', PROMISING: 'var(--blue)', MARGINAL: 'var(--yellow)', ELIMINATED: 'var(--red)', INSUFFICIENT: 'var(--text-dim)' };
+    return `<span class="badge" style="background:${colors[v] || 'var(--text-dim)'}22;color:${colors[v] || 'var(--text-dim)'}">${v}</span>`;
+  }
+  function typeBadge(t) {
+    if (!t) return '';
+    const colors = { proven: 'var(--green)', core: 'var(--blue)', incubator: 'var(--yellow)', catered: 'var(--cyan)' };
+    return `<span class="badge" style="background:${colors[t] || 'var(--text-dim)'}22;color:${colors[t] || 'var(--text-dim)'}">${t}</span>`;
+  }
+
+  function render() {
+    let filtered = data;
+    if (filterVerdict) filtered = filtered.filter(r => r.bt_verdict === filterVerdict);
+    if (filterType) filtered = filtered.filter(r => r.portfolio_type === filterType);
+
+    // Sort
+    filtered = [...filtered].sort((a, b) => {
+      let va = a[sortKey], vb = b[sortKey];
+      if (va == null) va = sortDir === 'desc' ? -Infinity : Infinity;
+      if (vb == null) vb = sortDir === 'desc' ? -Infinity : Infinity;
+      return sortDir === 'desc' ? vb - va : va - vb;
+    });
+
+    const rows = filtered.map((r, i) => {
+      const decayCls = r.decay != null ? (r.decay >= 0 ? 'pnl-pos' : 'pnl-neg') : '';
+      const fwdPnlCls = r.fwd_total_pnl > 0 ? 'pnl-pos' : r.fwd_total_pnl < 0 ? 'pnl-neg' : '';
+      return `<tr>
+        <td class="num">${i + 1}</td>
+        <td style="font-weight:600">${(r.strategy||'').replace(/_/g, ' ')}</td>
+        <td>${verdictBadge(r.bt_verdict)}</td>
+        <td>${typeBadge(r.portfolio_type)}</td>
+        <td class="num">${r.bt_wr != null ? fmt(r.bt_wr) + '%' : '—'}</td>
+        <td class="num">${r.bt_trades || '—'}</td>
+        <td class="num">${r.bt_sharpe != null ? fmt(r.bt_sharpe, 2) : '—'}</td>
+        <td class="num" style="font-weight:600">${r.fwd_wr != null ? fmt(r.fwd_wr) + '%' : '—'}</td>
+        <td class="num">${r.fwd_trades || '—'}</td>
+        <td class="num ${fwdPnlCls}">${r.fwd_total_pnl ? fmtPct(r.fwd_total_pnl) : '—'}</td>
+        <td class="num ${decayCls}">${r.decay != null ? (r.decay >= 0 ? '+' : '') + fmt(r.decay) + '%' : '—'}</td>
+        <td class="num">${r.active_picks || 0}</td>
+        <td style="font-size:11px;color:var(--text-dim)">${(r.systems||[]).join(', ').replace(/_/g,' ') || '—'}</td>
+      </tr>`;
+    }).join('');
+
+    // Summary stats
+    const withFwd = data.filter(r => r.fwd_trades > 0);
+    const survivors = data.filter(r => r.bt_verdict === 'SURVIVOR');
+    const avgDecay = withFwd.filter(r => r.decay != null);
+    const avgDecayVal = avgDecay.length ? (avgDecay.reduce((s,r) => s + r.decay, 0) / avgDecay.length) : null;
+
+    el('tab-leaderboard').innerHTML = `
+      <h2 style="margin-bottom:8px">Strategy Leaderboard (${filtered.length} of ${data.length})</h2>
+      <p style="color:var(--text-dim);font-size:12px;margin-bottom:12px">All strategies ranked by performance. Combines backtest survivor results with live forward-testing data.</p>
+
+      <div class="summary-row" style="margin-bottom:12px">
+        <div class="stat-card"><div class="label">Total Strategies</div><div class="value">${data.length}</div></div>
+        <div class="stat-card"><div class="label">BT Survivors</div><div class="value positive">${survivors.length}</div></div>
+        <div class="stat-card"><div class="label">Forward-Tested</div><div class="value" style="color:var(--blue)">${withFwd.length}</div></div>
+        <div class="stat-card"><div class="label">Avg Decay</div><div class="value ${avgDecayVal != null && avgDecayVal >= 0 ? 'positive' : 'negative'}">${avgDecayVal != null ? (avgDecayVal >= 0 ? '+' : '') + fmt(avgDecayVal) + '%' : '—'}</div></div>
+      </div>
+
+      <div class="filter-bar" style="margin-bottom:12px">
+        <label>Verdict:</label>
+        <select id="lb-verdict"><option value="">All</option><option value="SURVIVOR">Survivor</option><option value="PROMISING">Promising</option><option value="MARGINAL">Marginal</option><option value="ELIMINATED">Eliminated</option></select>
+        <label>Type:</label>
+        <select id="lb-type"><option value="">All</option><option value="proven">Proven</option><option value="core">Core</option><option value="incubator">Incubator</option><option value="catered">Catered</option></select>
+        <label>Sort:</label>
+        <select id="lb-sort">
+          <option value="fwd_wr:desc">FWD WR ↓</option>
+          <option value="bt_wr:desc">BT WR ↓</option>
+          <option value="bt_sharpe:desc">BT Sharpe ↓</option>
+          <option value="fwd_trades:desc">FWD Trades ↓</option>
+          <option value="fwd_total_pnl:desc">FWD PnL ↓</option>
+          <option value="decay:desc">Decay ↓ (best)</option>
+          <option value="decay:asc">Decay ↑ (worst)</option>
+          <option value="active_picks:desc">Active Picks ↓</option>
+        </select>
+      </div>
+
+      <table class="data-table"><thead><tr>
+        <th class="num">#</th><th>Strategy</th><th>Verdict</th><th>Type</th>
+        <th class="num">BT WR</th><th class="num">BT Trades</th><th class="num">Sharpe</th>
+        <th class="num">FWD WR</th><th class="num">FWD Trades</th><th class="num">FWD PnL</th>
+        <th class="num">Decay</th><th class="num">Active</th><th>Systems</th>
+      </tr></thead><tbody>${rows}</tbody></table>
+    `;
+
+    // Wire filter controls
+    const lbVerdict = document.getElementById('lb-verdict');
+    const lbType = document.getElementById('lb-type');
+    const lbSort = document.getElementById('lb-sort');
+    if (lbVerdict) lbVerdict.value = filterVerdict;
+    if (lbType) lbType.value = filterType;
+    if (lbSort) lbSort.value = sortKey + ':' + sortDir;
+
+    lbVerdict?.addEventListener('change', () => { filterVerdict = lbVerdict.value; render(); });
+    lbType?.addEventListener('change', () => { filterType = lbType.value; render(); });
+    lbSort?.addEventListener('change', () => {
+      const [k, d] = lbSort.value.split(':');
+      sortKey = k; sortDir = d;
+      render();
+    });
+  }
+
+  render();
+}
+
 // ── Tab switching ──
 document.querySelectorAll('.tab-btn').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -782,6 +902,7 @@ function init() {
   renderDashboards();
   renderSystems();
   renderBtVsFwd();
+  renderLeaderboard();
   renderBundles();
   renderAuditLog();
 }
