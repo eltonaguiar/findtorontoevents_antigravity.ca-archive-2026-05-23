@@ -105,6 +105,7 @@ from paper_trading.strategies.variation_strategies import (
 # HMA Variation Strategies (4) — Hull Moving Average period + entry experiments
 from paper_trading.strategies.hma_variation_strategies import (
     HMA9FastTrend, HMA25SwingTrend, HMACrossover9_25, HMARSIConfluence,
+    HMAFullSystem,
 )
 
 # Symbol-Catered Strategies (6) — backtest winners per symbol, forward-testing validation
@@ -255,6 +256,7 @@ ALL_STRATEGIES = [
     HMA25SwingTrend(),           # HMA(25) swing — smoother, larger moves
     HMACrossover9_25(),          # HMA(9) x HMA(25) — zero-lag crossover
     HMARSIConfluence(),          # HMA(16) + RSI(14) — quality confluence
+    HMAFullSystem(),             # HMA(9) + ADX + RSI + ATR + volume — Sharpe >1.6 target
 ] + _CATERED_STRATS  # Symbol-Catered (6) — backtest winners only on their proven symbols
 
 # Map strategy name -> portfolio type
