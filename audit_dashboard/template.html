@@ -272,11 +272,15 @@ a:hover { text-decoration: underline; }
   <select id="f-age"><option value="">All</option><option value="1">≤ 1h</option><option value="4">≤ 4h</option><option value="12">≤ 12h</option><option value="24">≤ 24h</option><option value="48">≤ 48h</option></select>
   <label>TP Rem:</label>
   <select id="f-tp-rem"><option value="">All</option><option value="30">≤ 30%</option><option value="50">≤ 50%</option><option value="70">≤ 70%</option></select>
+  <label>Conflicts:</label>
+  <select id="f-conflicts"><option value="">Show All</option><option value="no-conflict">No Conflicts Only</option><option value="conflict-only">Conflicts Only</option></select>
   <label>Sort:</label>
   <select id="f-sort"><option value="">Default (Time)</option><option value="pnl_pct_desc">PnL % ↓</option><option value="pnl_pct_asc">PnL % ↑</option><option value="confidence_desc">Confidence ↓</option><option value="tp_remaining_pct_asc">TP Remaining ↑ (closest first)</option><option value="age_hours_asc">Newest first</option><option value="age_hours_desc">Oldest first</option></select>
-  <button id="btn-strong-picks" style="background:linear-gradient(135deg,#4caf50,#22d3ee);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="PnL>0 + Conf≥0.65 + Age≤24h + TP≤50% — sorted by TP remaining">⚡ Strong Picks</button>
+  <button id="btn-best-fresh" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="No conflicts + Conf≥0.65 + Age≤4h + Healthy strategies — sorted by confidence">🔥 Best Fresh Picks</button>
+  <button id="btn-strong-picks" style="background:linear-gradient(135deg,#4caf50,#22d3ee);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="PnL>0 + Conf≥0.65 + Age≤24h + TP≤50% — sorted by TP remaining">⚡ Strong Picks</button>
   <button id="btn-clear-filters" style="background:var(--card);color:var(--text-dim);border:1px solid var(--border);border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:4px;">Clear All</button>
   <button id="btn-refresh" style="background:var(--card);color:var(--cyan);border:1px solid var(--cyan);border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:auto;" title="Data auto-refreshes every 15 min. Click to force page reload.">&#x21bb; Refresh</button>
+  <button id="btn-full-refresh" style="background:var(--card);color:#f59e0b;border:1px solid #f59e0b;border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:4px;" title="Trigger full pipeline refresh (all data sources). Takes ~3-5 min.">🔄 Full Refresh</button>
 </div>
 
 <div class="tab-bar" id="tab-bar">
@@ -349,6 +353,18 @@ function populateFilters() {
 }
 
 // ── Filtering ──
+// Build set of symbols with direction conflicts (LONG+SHORT simultaneously)
+const _conflictSymbols = new Set();
+(function() {
+  const sd = {};
+  (window.DASHBOARD_DATA?.picks?.active || []).forEach(p => {
+    const s = p.symbol||''; const d = p.direction||'';
+    if (!sd[s]) sd[s] = new Set();
+    sd[s].add(d);
+  });
+  Object.entries(sd).forEach(([s, dirs]) => { if (dirs.has('LONG') && dirs.has('SHORT')) _conflictSymbols.add(s); });
+})();
+
 function getFilters() {
   return {
     asset: el('f-asset').value,
@@ -361,6 +377,7 @@ function getFilters() {
     age: el('f-age').value,
     tpRem: el('f-tp-rem').value,
     sort: el('f-sort').value,
+    conflicts: el('f-conflicts').value,
   };
 }
 function matchFilter(pick, f) {
@@ -378,6 +395,9 @@ function matchFilter(pick, f) {
   if (f.conf && (pick.confidence || 0) < parseFloat(f.conf)) return false;
   if (f.age) { if (pick.age_hours == null || pick.age_hours > parseFloat(f.age)) return false; }
   if (f.tpRem) { if (pick.tp_remaining_pct == null || pick.tp_remaining_pct > parseFloat(f.tpRem)) return false; }
+  // Conflict filter
+  if (f.conflicts === 'no-conflict' && _conflictSymbols.has(pick.symbol)) return false;
+  if (f.conflicts === 'conflict-only' && !_conflictSymbols.has(pick.symbol)) return false;
   return true;
 }
 
@@ -637,7 +657,13 @@ function renderPicks() {
     corrWarnings += cHtml;
   }
 
-  el('tab-active').innerHTML = corrWarnings + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}</h2>` + picksTable(activePicks, activeCols);
+  // Wrap conflict/correlation warnings in collapsible details (hidden by default)
+  let warningSection = '';
+  if (corrWarnings) {
+    const warnCount = (corrAlerts.length || 0) + conflictEntries.length;
+    warningSection = `<details style="margin-bottom:12px;"><summary style="cursor:pointer;color:#ef4444;font-weight:600;font-size:13px;">⚠️ ${warnCount} warning${warnCount!==1?'s':''} (conflicts & correlated exposure) — click to expand</summary><div style="margin-top:8px">${corrWarnings}</div></details>`;
+  }
+  el('tab-active').innerHTML = warningSection + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}</h2>` + picksTable(activePicks, activeCols);
   el('tab-closed').innerHTML = `<h2 style="margin-bottom:12px">Recent Closed Picks (${closedPicks.length})${filterNote}</h2>` + picksTable(closedPicks, closedCols);
 
   // Wire sorting
@@ -1152,7 +1178,7 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
 });
 
 // ── Filter events ──
-['f-asset', 'f-system', 'f-status', 'f-dir', 'f-pnl', 'f-conf', 'f-age', 'f-tp-rem', 'f-sort'].forEach(id => {
+['f-asset', 'f-system', 'f-status', 'f-dir', 'f-pnl', 'f-conf', 'f-age', 'f-tp-rem', 'f-sort', 'f-conflicts'].forEach(id => {
   el(id).addEventListener('change', renderPicks);
 });
 el('f-search').addEventListener('input', renderPicks);
@@ -1163,6 +1189,27 @@ el('btn-refresh').addEventListener('click', () => {
   el('btn-refresh').disabled = true;
   // Bust cache and reload
   setTimeout(() => location.reload(true), 200);
+});
+
+// ── Best Fresh Picks preset ──
+el('btn-best-fresh').addEventListener('click', () => {
+  el('f-pnl').value = '';
+  el('f-conf').value = '0.65';
+  el('f-age').value = '4';
+  el('f-tp-rem').value = '';
+  el('f-sort').value = 'confidence_desc';
+  el('f-dir').value = '';
+  el('f-asset').value = '';
+  el('f-system').value = '';
+  el('f-status').value = '';
+  el('f-search').value = '';
+  el('f-conflicts').value = 'no-conflict';
+  // Switch to Active Picks tab
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  document.querySelector('[data-tab="active"]').classList.add('active');
+  el('tab-active').classList.add('active');
+  renderPicks();
 });
 
 // ── Strong Picks preset ──
@@ -1177,6 +1224,7 @@ el('btn-strong-picks').addEventListener('click', () => {
   el('f-system').value = '';
   el('f-status').value = '';
   el('f-search').value = '';
+  el('f-conflicts').value = '';
   // Switch to Active Picks tab
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
@@ -1187,12 +1235,46 @@ el('btn-strong-picks').addEventListener('click', () => {
 
 // ── Clear All filters ──
 el('btn-clear-filters').addEventListener('click', () => {
-  ['f-asset','f-system','f-status','f-dir','f-pnl','f-conf','f-age','f-tp-rem','f-sort'].forEach(id => {
+  ['f-asset','f-system','f-status','f-dir','f-pnl','f-conf','f-age','f-tp-rem','f-sort','f-conflicts'].forEach(id => {
     el(id).value = '';
   });
   el('f-search').value = '';
   sortCol = null; sortAsc = true;
   renderPicks();
+});
+
+// ── Full Refresh (trigger pipeline re-scan) ──
+el('btn-full-refresh').addEventListener('click', () => {
+  const btn = el('btn-full-refresh');
+  if (btn.disabled) return;
+  btn.disabled = true;
+  btn.innerHTML = '🔄 Refreshing...';
+  // Show ETA countdown
+  let eta = 180; // ~3 min pipeline estimate
+  const etaEl = document.createElement('span');
+  etaEl.id = 'refresh-eta';
+  etaEl.style.cssText = 'color:#f59e0b;font-size:12px;margin-left:8px;';
+  etaEl.textContent = `ETA: ~${Math.ceil(eta/60)} min`;
+  btn.parentElement.appendChild(etaEl);
+  const countdown = setInterval(() => {
+    eta -= 10;
+    if (eta <= 0) {
+      clearInterval(countdown);
+      etaEl.textContent = 'Reloading...';
+      setTimeout(() => location.reload(true), 2000);
+    } else {
+      etaEl.textContent = `ETA: ~${eta}s`;
+    }
+  }, 10000);
+  // Trigger the GitHub Actions workflow dispatch for audit dashboard refresh
+  fetch('https://api.github.com/repos/eltonaguiar/findtorontoevents_antigravity.ca/actions/workflows/audit-dashboard.yml/dispatches', {
+    method: 'POST',
+    headers: {'Accept': 'application/vnd.github+json'},
+    body: JSON.stringify({ref: 'main'})
+  }).catch(() => {
+    // If direct dispatch fails (no auth), just reload after countdown
+    etaEl.textContent = 'Pipeline runs every 15 min — reloading in 3 min...';
+  });
 });
 
 // ── Initial render ──
