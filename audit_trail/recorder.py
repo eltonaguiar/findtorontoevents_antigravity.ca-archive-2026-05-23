@@ -12,10 +12,23 @@ Handles:
 import datetime as dt
 import hashlib
 import json
+import logging
 import uuid
 from typing import Optional
 
 from audit_trail.db import get_connection
+
+# ── MySQL dual-write (fire-and-forget, never blocks SQLite) ──
+try:
+    from audit_trail.mysql_client import (
+        mysql_start_run, mysql_finish_run, mysql_record_raw_pick,
+        mysql_record_consensus_pick, mysql_record_filter, mysql_record_event,
+    )
+    _HAS_MYSQL = True
+except ImportError:
+    _HAS_MYSQL = False
+
+_log = logging.getLogger("audit_trail.recorder")
 
 
 # ── Asset class derivation ──
@@ -162,6 +175,13 @@ def start_run(regime_data: dict = None, portfolio_dd: float = 0.0) -> str:
     )
     conn.commit()
 
+    # MySQL dual-write
+    if _HAS_MYSQL:
+        try:
+            mysql_start_run(run_id, regime_data, portfolio_dd)
+        except Exception as e:
+            _log.warning("MySQL start_run failed: %s", e)
+
     record_event("AGGREGATION_START", run_id=run_id,
                  payload={"regime": regime_data, "portfolio_dd": portfolio_dd})
     return run_id
@@ -177,6 +197,12 @@ def finish_run(run_id: str, consensus_count: int, systems_loaded: int = 0,
         (_now_iso(), consensus_count, systems_loaded, raw_count, run_id),
     )
     conn.commit()
+
+    if _HAS_MYSQL:
+        try:
+            mysql_finish_run(run_id, consensus_count, systems_loaded, raw_count)
+        except Exception as e:
+            _log.warning("MySQL finish_run failed: %s", e)
 
 
 def record_raw_pick(source_system: str, pick: dict, run_id: str) -> Optional[str]:
@@ -225,6 +251,21 @@ def record_raw_pick(source_system: str, pick: dict, run_id: str) -> Optional[str
              json.dumps(pick, default=str), signal_ts, _now_iso(), dedup),
         )
         conn.commit()
+
+        # MySQL dual-write
+        if _HAS_MYSQL:
+            try:
+                mysql_record_raw_pick(
+                    pick_id=pick_id, run_id=run_id, source_system=source_system,
+                    symbol=symbol, direction=direction, entry_price=entry,
+                    take_profit=tp, stop_loss=sl, risk_reward=rr,
+                    confidence=conf, strategy=strategy,
+                    signal_timestamp=signal_ts, dedup_hash=dedup,
+                    raw_payload=pick,
+                )
+            except Exception as e:
+                _log.warning("MySQL record_raw_pick failed: %s", e)
+
         return pick_id
     except Exception:
         conn.rollback()
@@ -289,6 +330,13 @@ def record_consensus_pick(pick: dict, run_id: str) -> str:
              generated_at),
         )
         conn.commit()
+
+        # MySQL dual-write
+        if _HAS_MYSQL:
+            try:
+                mysql_record_consensus_pick(pick_id, run_id, pick)
+            except Exception as e:
+                _log.warning("MySQL record_consensus_pick failed: %s", e)
     except Exception:
         conn.rollback()
     return pick_id
@@ -311,6 +359,14 @@ def record_filter(symbol: str, direction: str, source_system: str,
     if raw_pick_id:
         mark_raw_pick_filtered(raw_pick_id, filter_reason)
 
+    # MySQL dual-write
+    if _HAS_MYSQL:
+        try:
+            mysql_record_filter(symbol, direction, source_system,
+                                filter_reason, details, run_id)
+        except Exception as e:
+            _log.warning("MySQL record_filter failed: %s", e)
+
 
 def record_event(event_type: str, pick_id: str = None, run_id: str = None,
                  symbol: str = None, payload: dict = None,
@@ -326,6 +382,12 @@ def record_event(event_type: str, pick_id: str = None, run_id: str = None,
          origin, _now_iso()),
     )
     conn.commit()
+
+    if _HAS_MYSQL:
+        try:
+            mysql_record_event(event_type, pick_id, run_id, symbol, payload, origin)
+        except Exception as e:
+            _log.warning("MySQL record_event failed: %s", e)
 
 
 def update_pick_outcome(pick_id: str, status: str, exit_price: float,

@@ -352,3 +352,166 @@ def is_healthy() -> bool:
         return True
     except Exception:
         return False
+
+
+# ── Core Audit Trail Recording (mirrors SQLite recorder.py) ─────────────────
+
+def mysql_start_run(run_id: str, regime_data: dict = None,
+                    portfolio_dd: float = 0.0) -> Optional[int]:
+    """Record start of an aggregation run in MySQL."""
+    now = datetime.now(tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    sql = """
+        INSERT IGNORE INTO at_aggregation_runs
+        (run_id, started_at, status, regime_data, portfolio_drawdown, source)
+        VALUES (%s, %s, 'RUNNING', %s, %s, 'aggregator')
+    """
+    return _execute_with_retry(sql, (
+        run_id, now, _json_dumps(regime_data), portfolio_dd
+    ))
+
+
+def mysql_finish_run(run_id: str, consensus_count: int,
+                     systems_loaded: int = 0, raw_count: int = 0) -> Optional[int]:
+    """Mark an aggregation run as completed in MySQL."""
+    now = datetime.now(tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    sql = """
+        UPDATE at_aggregation_runs
+        SET finished_at=%s, status='COMPLETED',
+            consensus_count=%s, systems_loaded=%s, raw_picks_count=%s
+        WHERE run_id=%s
+    """
+    return _execute_with_retry(sql, (now, consensus_count, systems_loaded, raw_count, run_id))
+
+
+def mysql_record_raw_pick(
+    pick_id: str, run_id: str, source_system: str,
+    symbol: str, direction: str, entry_price: float,
+    take_profit: float = None, stop_loss: float = None,
+    risk_reward: float = None, confidence: float = 0.5,
+    strategy: str = "", signal_timestamp: str = None,
+    dedup_hash: str = None, raw_payload: dict = None,
+    was_stale: bool = False, was_banned: bool = False,
+    was_demoted: bool = False, was_wr_suppressed: bool = False,
+) -> Optional[int]:
+    """Record a raw pick in MySQL at_raw_picks."""
+    now = datetime.now(tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    # Parse signal_timestamp to MySQL DATETIME format
+    sig_ts = None
+    if signal_timestamp:
+        try:
+            from datetime import datetime as _dt
+            ts = str(signal_timestamp).replace("Z", "+00:00")
+            for suffix in (" EST", " EDT", " UTC", " GMT"):
+                ts = ts.replace(suffix, "")
+            parsed = _dt.fromisoformat(ts)
+            sig_ts = parsed.strftime("%Y-%m-%d %H:%M:%S")
+        except Exception:
+            sig_ts = None
+
+    sql = """
+        INSERT IGNORE INTO at_raw_picks
+        (id, aggregation_run_id, source_system, symbol, asset_class, direction,
+         entry_price, take_profit, stop_loss, risk_reward, confidence, strategy,
+         raw_payload, signal_timestamp, recorded_at, dedup_hash,
+         was_stale, was_banned, was_demoted, was_wr_suppressed, created_by)
+        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'aggregator')
+    """
+    return _execute_with_retry(sql, (
+        pick_id, run_id, source_system, symbol, _derive_asset_class(symbol),
+        direction, _safe_float(entry_price), _safe_float(take_profit),
+        _safe_float(stop_loss), _safe_float(risk_reward), _safe_float(confidence),
+        strategy, _json_dumps(raw_payload), sig_ts, now, dedup_hash,
+        int(was_stale), int(was_banned), int(was_demoted), int(was_wr_suppressed),
+    ))
+
+
+def mysql_record_consensus_pick(
+    pick_id: str, run_id: str, pick: dict,
+) -> Optional[int]:
+    """Record a consensus pick in MySQL at_consensus_picks."""
+    now = datetime.now(tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    symbol = pick.get("symbol", "")
+    direction = pick.get("direction", "LONG")
+    entry = _safe_float(pick.get("entry", pick.get("entry_price", 0)))
+    tp = _safe_float(pick.get("tp", pick.get("take_profit", 0)))
+    sl = _safe_float(pick.get("sl", pick.get("stop_loss", 0)))
+    conf = _safe_float(pick.get("confidence", 0.5))
+
+    # Compute R:R
+    rr = None
+    try:
+        e, t, s = float(entry or 0), float(tp or 0), float(sl or 0)
+        if direction == "LONG" and (e - s) > 0:
+            rr = round((t - e) / (e - s), 2)
+        elif direction == "SHORT" and (s - e) > 0:
+            rr = round((e - t) / (s - e), 2)
+    except (ValueError, TypeError, ZeroDivisionError):
+        pass
+
+    generated_at = pick.get("generated_at", now)
+    if "T" in str(generated_at):
+        try:
+            from datetime import datetime as _dt
+            ts = str(generated_at).replace("Z", "+00:00")
+            generated_at = _dt.fromisoformat(ts).strftime("%Y-%m-%d %H:%M:%S")
+        except Exception:
+            generated_at = now
+
+    sql = """
+        INSERT IGNORE INTO at_consensus_picks
+        (id, aggregation_run_id, symbol, asset_class, direction,
+         entry_price, take_profit, stop_loss, risk_reward, confidence,
+         agreement_count, source_systems, source_strategies, system_confidences,
+         consensus_tier, classification, regime_data, generated_at)
+        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+    """
+    return _execute_with_retry(sql, (
+        pick_id, run_id, symbol, _derive_asset_class(symbol), direction,
+        entry, tp, sl, _safe_float(rr), conf,
+        pick.get("agreement_count"),
+        _json_dumps(pick.get("source_systems", [])),
+        _json_dumps(pick.get("source_strategies", {})),
+        _json_dumps(pick.get("system_rolling_wrs", {})),
+        pick.get("consensus_tier"),
+        pick.get("classification"),
+        _json_dumps(pick.get("regime_data")),
+        generated_at,
+    ))
+
+
+def mysql_record_filter(
+    symbol: str, direction: str, source_system: str,
+    filter_reason: str, details: str, run_id: str,
+) -> Optional[int]:
+    """Record a filter decision in MySQL at_filter_log."""
+    now = datetime.now(tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    sql = """
+        INSERT INTO at_filter_log
+        (aggregation_run_id, symbol, direction, source_system,
+         asset_class, filter_reason, details, created_at)
+        VALUES (%s,%s,%s,%s,%s,%s,%s,%s)
+    """
+    return _execute_with_retry(sql, (
+        run_id, symbol, direction, source_system,
+        _derive_asset_class(symbol) if symbol else "UNKNOWN",
+        filter_reason, (details[:500] if details else None), now,
+    ))
+
+
+def mysql_record_event(
+    event_type: str, pick_id: str = None, run_id: str = None,
+    symbol: str = None, payload: dict = None, origin: str = "aggregator",
+) -> Optional[int]:
+    """Record an audit event in MySQL at_audit_events."""
+    now = datetime.now(tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    sql = """
+        INSERT INTO at_audit_events
+        (event_type, pick_id, aggregation_run_id, symbol,
+         asset_class, payload, origin, created_at)
+        VALUES (%s,%s,%s,%s,%s,%s,%s,%s)
+    """
+    return _execute_with_retry(sql, (
+        event_type, pick_id, run_id, symbol,
+        _derive_asset_class(symbol) if symbol else "UNKNOWN",
+        _json_dumps(payload), origin, now,
+    ))
