@@ -98,6 +98,97 @@ def _float(v):
         return 0.0
 
 
+def _rolling_wr(trades: list, n: int = 10) -> float:
+    """Win rate over the last N trades. Returns 0.0 if insufficient data."""
+    if not trades:
+        return 0.0
+    recent = trades[-n:]
+    wins = sum(1 for t in recent if _float(t.get("pnl_pct", t.get("pnl", 0))) > 0)
+    return round(wins / len(recent), 4) if recent else 0.0
+
+
+def _health_score(entry: dict) -> str:
+    """Compute strategy health: HEALTHY / WATCH / DEGRADED.
+
+    Score inputs (0-100):
+    - Forward decay vs backtest: 30%
+    - Last 10 WR vs lifetime WR: 30%
+    - Days since last trade: 20%
+    - Trade volume (sample quality): 20%
+    """
+    score = 50  # baseline
+
+    # Decay component (30%)
+    decay = _float(entry.get("fwd_decay", entry.get("decay", 0)))
+    if decay > -10:
+        score += 15
+    elif decay > -30:
+        score += 5
+    else:
+        score -= 15
+
+    # Rolling WR vs lifetime (30%)
+    last10 = _float(entry.get("fwd_last10_wr", 0))
+    lifetime = _float(entry.get("fwd_wr", 0))
+    if last10 > 0 and lifetime > 0:
+        wr_ratio = last10 / lifetime if lifetime > 0 else 1.0
+        if wr_ratio >= 0.9:
+            score += 15
+        elif wr_ratio >= 0.7:
+            score += 5
+        else:
+            score -= 15
+
+    # Recency component (20%) - based on sample quality
+    sq = entry.get("sample_quality", "insufficient")
+    if sq == "strong":
+        score += 10
+    elif sq == "moderate":
+        score += 5
+    elif sq == "weak":
+        score -= 5
+    else:
+        score -= 10
+
+    # Volume component (20%)
+    trades = entry.get("fwd_trades", 0)
+    if isinstance(trades, (int, float)) and trades >= 20:
+        score += 10
+    elif isinstance(trades, (int, float)) and trades >= 10:
+        score += 5
+
+    if score >= 65:
+        return "healthy"
+    elif score >= 40:
+        return "watch"
+    else:
+        return "degraded"
+
+
+def _detect_conflicts(active_picks: list) -> list:
+    """Detect symbols with conflicting LONG+SHORT active picks."""
+    from collections import defaultdict
+    by_symbol = defaultdict(lambda: {"LONG": 0, "SHORT": 0, "strategies": []})
+    for p in active_picks:
+        sym = p.get("symbol", "")
+        d = p.get("direction", "")
+        if sym and d in ("LONG", "SHORT"):
+            by_symbol[sym][d] += 1
+            by_symbol[sym]["strategies"].append(p.get("strategy", "unknown"))
+
+    conflicts = []
+    for sym, info in by_symbol.items():
+        if info["LONG"] > 0 and info["SHORT"] > 0:
+            conflicts.append({
+                "symbol": sym,
+                "long_count": info["LONG"],
+                "short_count": info["SHORT"],
+                "total": info["LONG"] + info["SHORT"],
+                "strategies": info["strategies"][:10],
+            })
+    return conflicts
+
+
 # ── Confidence extraction (handles varied source formats) ──
 
 _TEXT_CONFIDENCE_MAP = {
@@ -898,6 +989,7 @@ def collect_strategy_leaderboard(active, closed):
 
     # ── Source 2: Forward-testing from all closed picks ──
     _strat_picks = {}  # collect per-strategy PnL series for max drawdown
+    _strat_trades = {}  # collect per-strategy trade dicts for rolling WR
     for pick in closed:
         name = pick.get("strategy", "")
         if not name:
@@ -926,6 +1018,7 @@ def collect_strategy_leaderboard(active, closed):
             s.setdefault("_loss_pnl", 0.0)
             s["_loss_pnl"] += pnl
         _strat_picks.setdefault(name, []).append(pnl)
+        _strat_trades.setdefault(name, []).append(pick)
         s["systems"].add(pick.get("source_system", ""))
 
     # Compute max drawdown per strategy from PnL series
@@ -1076,6 +1169,11 @@ def collect_strategy_leaderboard(active, closed):
             decay = round(s["fwd_wr"] - s["bt_wr"], 1)
         s["decay"] = decay
 
+        # Rolling WR (last 10 trades) and health score
+        trades_list = _strat_trades.get(name, [])
+        s["fwd_last10_wr"] = round(_rolling_wr(trades_list) * 100, 1) if trades_list else None
+        s["health"] = _health_score(s)
+
         # Convert sets to lists for JSON
         s["systems"] = sorted(s["systems"] - {""})
 
@@ -1200,6 +1298,7 @@ def generate():
         "backtest_vs_forward": bt_vs_fwd,
         "bundles": bundles,
         "leaderboard": leaderboard,
+        "conflicts": _detect_conflicts(active),
         "audit_events": audit_events,
         "filter_events": filter_events,
     }

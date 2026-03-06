@@ -46,6 +46,15 @@ class KeltnerMomentumSqueezeStrategy:
         self.tp_atr_mult = self.params.get('tp_atr_mult', 3.0)
         self.sl_atr_mult = self.params.get('sl_atr_mult', 1.5)
 
+    def _hma(self, series: pd.Series, period: int = 21) -> pd.Series:
+        """Hull Moving Average -- lag-reduced trend filter."""
+        half = max(1, period // 2)
+        sqrt_n = max(1, int(period ** 0.5))
+        wma_half = series.ewm(span=half, adjust=False).mean()
+        wma_full = series.ewm(span=period, adjust=False).mean()
+        raw = 2 * wma_half - wma_full
+        return raw.ewm(span=sqrt_n, adjust=False).mean()
+
     def generate_signals(self, data: pd.DataFrame, symbol: str = "BTCUSDT") -> List[Signal]:
         min_bars = max(self.bb_period, self.kc_period, self.mom_period, self.atr_period) + 15
         if len(data) < min_bars:
@@ -81,6 +90,10 @@ class KeltnerMomentumSqueezeStrategy:
         if np.isnan(current_atr) or current_atr <= 0:
             return []
 
+        # HMA trend filter: only trade in direction of trend
+        hma_val = self._hma(close, 21)
+        hma_rising = hma_val.iloc[-1] > hma_val.iloc[-2]
+
         signals = []
 
         # Squeeze just released (was on, now off)
@@ -89,8 +102,8 @@ class KeltnerMomentumSqueezeStrategy:
             mom_prev = momentum.iloc[-2]
 
             if not np.isnan(mom_val) and not np.isnan(mom_prev):
-                if mom_val > 0 and mom_val > mom_prev:
-                    # Bullish momentum at squeeze release
+                if mom_val > 0 and mom_val > mom_prev and hma_rising:
+                    # Bullish momentum at squeeze release + HMA confirms uptrend
                     confidence = min(0.6 + abs(mom_val) / current_atr * 0.1, 0.95)
                     tp = current_price + current_atr * self.tp_atr_mult
                     sl = current_price - current_atr * self.sl_atr_mult
@@ -98,9 +111,10 @@ class KeltnerMomentumSqueezeStrategy:
                         symbol=symbol, direction="BUY", confidence=round(confidence, 3),
                         entry_price=round(current_price, 2),
                         take_profit=round(tp, 2), stop_loss=round(sl, 2),
-                        reason=f"TTM Squeeze release bullish, momentum={mom_val:.2f}"
+                        reason=f"TTM Squeeze release bullish (HMA trend-aligned), momentum={mom_val:.2f}"
                     ))
-                elif mom_val < 0 and mom_val < mom_prev:
+                elif mom_val < 0 and mom_val < mom_prev and not hma_rising:
+                    # Bearish momentum at squeeze release + HMA confirms downtrend
                     confidence = min(0.6 + abs(mom_val) / current_atr * 0.1, 0.95)
                     tp = current_price - current_atr * self.tp_atr_mult
                     sl = current_price + current_atr * self.sl_atr_mult
@@ -108,7 +122,7 @@ class KeltnerMomentumSqueezeStrategy:
                         symbol=symbol, direction="SELL", confidence=round(confidence, 3),
                         entry_price=round(current_price, 2),
                         take_profit=round(tp, 2), stop_loss=round(sl, 2),
-                        reason=f"TTM Squeeze release bearish, momentum={mom_val:.2f}"
+                        reason=f"TTM Squeeze release bearish (HMA trend-aligned), momentum={mom_val:.2f}"
                     ))
 
         return signals

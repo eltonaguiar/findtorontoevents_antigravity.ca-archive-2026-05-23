@@ -61,6 +61,15 @@ class VerifiedKeltnerBreakoutStrategy:
         self.tp_pct = self.params.get("tp_pct", 0.10)
         self.sl_pct = self.params.get("sl_pct", 0.05)
 
+    def _hma(self, series: pd.Series, period: int = 21) -> pd.Series:
+        """Hull Moving Average -- lag-reduced trend filter."""
+        half = max(1, period // 2)
+        sqrt_n = max(1, int(period ** 0.5))
+        wma_half = series.ewm(span=half, adjust=False).mean()
+        wma_full = series.ewm(span=period, adjust=False).mean()
+        raw = 2 * wma_half - wma_full
+        return raw.ewm(span=sqrt_n, adjust=False).mean()
+
     def generate_signals(self, data: pd.DataFrame, symbol: str = "BTCUSDT") -> List[Signal]:
         min_bars = max(self.ema_period, self.atr_period) + 10
         if len(data) < min_bars:
@@ -87,10 +96,14 @@ class VerifiedKeltnerBreakoutStrategy:
         if any(np.isnan(v) for v in [current_upper, current_lower, current_ema]):
             return []
 
+        # HMA trend filter: only trade in direction of trend
+        hma_val = self._hma(close, 21)
+        hma_rising = hma_val.iloc[-1] > hma_val.iloc[-2]
+
         signals = []
 
-        # Long: Close breaks above upper Keltner
-        if current_price > current_upper:
+        # Long: Close breaks above upper Keltner + HMA rising
+        if current_price > current_upper and hma_rising:
             # Strength: how far above the band
             excess = (current_price - current_upper) / current_upper
             confidence = min(0.55 + excess * 8, 0.92)
@@ -103,11 +116,11 @@ class VerifiedKeltnerBreakoutStrategy:
                 entry_price=round(current_price, 8),
                 take_profit=round(tp, 8),
                 stop_loss=round(sl, 8),
-                reason=f"Keltner BUY breakout: price {current_price:.2f} > upper {current_upper:.2f}, EMA20={current_ema:.2f}",
+                reason=f"Keltner BUY breakout (HMA trend-aligned): price {current_price:.2f} > upper {current_upper:.2f}, EMA20={current_ema:.2f}",
             ))
 
-        # Short: Close breaks below lower Keltner
-        elif current_price < current_lower:
+        # Short: Close breaks below lower Keltner + HMA falling
+        elif current_price < current_lower and not hma_rising:
             excess = (current_lower - current_price) / current_lower
             confidence = min(0.55 + excess * 8, 0.92)
             tp = current_price * (1 - self.tp_pct)
@@ -119,7 +132,7 @@ class VerifiedKeltnerBreakoutStrategy:
                 entry_price=round(current_price, 8),
                 take_profit=round(tp, 8),
                 stop_loss=round(sl, 8),
-                reason=f"Keltner SELL breakdown: price {current_price:.2f} < lower {current_lower:.2f}, EMA20={current_ema:.2f}",
+                reason=f"Keltner SELL breakdown (HMA trend-aligned): price {current_price:.2f} < lower {current_lower:.2f}, EMA20={current_ema:.2f}",
             ))
 
         return signals

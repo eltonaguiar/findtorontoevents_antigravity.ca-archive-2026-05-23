@@ -506,10 +506,11 @@ const colTips = {
   'price_position': 'Price Pos = Visual gauge: SL (red/left) \u2192 TP (green/right). White marker = current price, cyan line = entry. Note: entry may not be at 50% if TP and SL distances are asymmetric (different R:R ratio).',
   'timestamp': 'Time the signal was generated (Eastern Time).',
   'exit_reason': 'Why the trade was closed: TP (take profit hit), SL (stop loss hit), or TIME (max hold period expired).',
+  'dist_sl_pct': 'Dist SL% = Distance from entry to stop loss as percentage. Negative for LONG (SL below entry), positive for SHORT (SL above entry). Indicates risk per trade.',
 };
 
 // ── Picks table ──
-const numCols = new Set(['entry_price','take_profit','stop_loss','confidence','pnl_pct','tp_remaining_pct','sl_remaining_pct','age_hours']);
+const numCols = new Set(['entry_price','take_profit','stop_loss','confidence','pnl_pct','tp_remaining_pct','sl_remaining_pct','age_hours','dist_sl_pct']);
 function picksTable(picks, cols) {
   if (!picks.length) return '<div class="empty-state">No picks match the current filters.</div>';
   const stratLookup = buildStratLookup();
@@ -541,6 +542,14 @@ function picksTable(picks, cols) {
           : (v >= 70 ? 'var(--green)' : v >= 40 ? 'var(--yellow)' : 'var(--red)');
         return `<td class="num" style="color:${color}">${fmt(v)}%</td>`;
       }
+      if (c.key === 'dist_sl_pct') {
+        const entry = parseFloat(p.entry_price), sl = parseFloat(p.stop_loss);
+        if (!entry || !sl) return '<td class="num" style="color:var(--text-dim)">\u2014</td>';
+        let distPct = ((sl - entry) / entry * 100);
+        if (p.direction === 'SHORT') distPct = -distPct;
+        const color = Math.abs(distPct) <= 2 ? 'var(--yellow)' : Math.abs(distPct) <= 5 ? 'var(--text)' : 'var(--red)';
+        return `<td class="num" style="color:${color}">${distPct >= 0 ? '+' : ''}${distPct.toFixed(2)}%</td>`;
+      }
       if (c.key === 'age_hours') {
         if (v == null) return '<td class="num" style="color:var(--text-dim)">—</td>';
         const color = v <= 4 ? 'var(--green)' : v <= 24 ? 'var(--yellow)' : v <= 48 ? 'var(--orange)' : 'var(--red)';
@@ -560,6 +569,7 @@ const activeCols = [
   {key:'entry_price',label:'Entry'},{key:'take_profit',label:'TP'},{key:'stop_loss',label:'SL'},
   {key:'confidence',label:'Conf'},{key:'pnl_pct',label:'PnL%'},
   {key:'price_position',label:'Price Pos'},{key:'tp_remaining_pct',label:'TP Rem%'},{key:'sl_remaining_pct',label:'SL Buf%'},
+  {key:'dist_sl_pct',label:'Dist SL%'},
   {key:'age_hours',label:'Age'},{key:'timestamp',label:'Time'},
 ];
 const closedCols = [
@@ -612,10 +622,20 @@ function renderPicks() {
     if (p.direction === 'LONG') symbolDirs[sym].LONG.push(p.strategy);
     else if (p.direction === 'SHORT') symbolDirs[sym].SHORT.push(p.strategy);
   });
-  const conflicts = Object.entries(symbolDirs)
-    .filter(([, dirs]) => dirs.LONG.length > 0 && dirs.SHORT.length > 0)
-    .map(([sym, dirs]) => `<div style="background:rgba(244,67,54,0.1);border:1px solid var(--red);border-radius:6px;padding:8px 12px;margin-bottom:8px;font-size:12px"><strong style="color:var(--red)">\u26a0 Direction conflict on ${sym}:</strong> <span style="color:var(--text)">${dirs.LONG.length} LONG (${dirs.LONG.slice(0,3).map(s=>s.replace(/_/g,' ')).join(', ')}${dirs.LONG.length>3?'...':''}) vs ${dirs.SHORT.length} SHORT (${dirs.SHORT.slice(0,3).map(s=>s.replace(/_/g,' ')).join(', ')}${dirs.SHORT.length>3?'...':''})</span></div>`);
-  if (conflicts.length) corrWarnings += conflicts.join('');
+  const conflictEntries = Object.entries(symbolDirs)
+    .filter(([, dirs]) => dirs.LONG.length > 0 && dirs.SHORT.length > 0);
+  if (conflictEntries.length) {
+    let cHtml = '<div style="background:#2d1b1b;border:1px solid #ef4444;border-radius:8px;padding:12px 16px;margin-bottom:16px;">';
+    cHtml += '<div style="color:#ef4444;font-weight:600;margin-bottom:8px">\u26a0\ufe0f Direction Conflicts Detected</div>';
+    conflictEntries.forEach(([sym, dirs]) => {
+      const lc = dirs.LONG.length, sc = dirs.SHORT.length;
+      const net = lc > sc ? 'LONG' : sc > lc ? 'SHORT' : 'NEUTRAL';
+      const netColor = net === 'LONG' ? '#22c55e' : net === 'SHORT' ? '#ef4444' : '#eab308';
+      cHtml += `<div style="color:#fca5a5;font-size:13px;margin:4px 0;">${sym}: LONG \u00d7${lc} (${dirs.LONG.slice(0,3).map(s=>s.replace(/_/g,' ')).join(', ')}${lc>3?'...':''}) vs SHORT \u00d7${sc} (${dirs.SHORT.slice(0,3).map(s=>s.replace(/_/g,' ')).join(', ')}${sc>3?'...':''}) \u2014 NET <span style="color:${netColor};font-weight:600">${net}</span> \u2014 ${lc+sc} systems conflicting</div>`;
+    });
+    cHtml += '</div>';
+    corrWarnings += cHtml;
+  }
 
   el('tab-active').innerHTML = corrWarnings + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}</h2>` + picksTable(activePicks, activeCols);
   el('tab-closed').innerHTML = `<h2 style="margin-bottom:12px">Recent Closed Picks (${closedPicks.length})${filterNote}</h2>` + picksTable(closedPicks, closedCols);
@@ -1029,6 +1049,8 @@ function renderLeaderboard() {
         <td class="num pnl-neg">${r.fwd_max_dd ? '-'+fmt(r.fwd_max_dd,1)+'%' : '\u2014'}</td>
         <td class="num ${decayCls}">${r.decay != null ? (r.decay >= 0 ? '+' : '') + fmt(r.decay) + '%' : '\u2014'}</td>
         <td class="num">${r.active_picks || 0}</td>
+        <td>${r.health === 'healthy' ? '<span style="color:#22c55e;">\ud83d\udfe2 HEALTHY</span>' : r.health === 'watch' ? '<span style="color:#eab308;">\ud83d\udfe1 WATCH</span>' : r.health === 'degraded' ? '<span style="color:#ef4444;">\ud83d\udd34 DEGRADED</span>' : '<span style="color:var(--text-dim)">\u2014</span>'}</td>
+        <td class="num" style="color:${r.fwd_last10_wr != null ? (r.fwd_last10_wr >= (r.fwd_wr || 0) ? 'var(--green)' : r.fwd_last10_wr >= (r.fwd_wr || 0) * 0.9 ? 'var(--yellow)' : 'var(--red)') : 'var(--text-dim)'}">${r.fwd_last10_wr != null ? fmt(r.fwd_last10_wr) + '%' : '\u2014'}</td>
         <td style="font-size:11px;color:var(--text-dim)">${(r.systems||[]).join(', ').replace(/_/g,' ') || '\u2014'}</td>
       </tr>`;
     }).join('');
@@ -1089,6 +1111,8 @@ function renderLeaderboard() {
         <th class="num col-tip" data-tip="FWD Max DD = Maximum peak-to-trough drawdown from cumulative forward PnL. Lower = smoother equity curve.">Max DD</th>
         <th class="num col-tip" data-tip="Decay = FWD WR minus BT WR. Positive (green) = strategy performs BETTER live than in backtesting. Negative (red) = overfitting detected, strategy degrades in live conditions.">Decay</th>
         <th class="num col-tip" data-tip="Active = Number of currently open positions from this strategy.">Active</th>
+        <th class="col-tip" data-tip="Health = Overall strategy health status based on recent performance metrics. HEALTHY = performing well. WATCH = some degradation. DEGRADED = significant underperformance.">Health</th>
+        <th class="num col-tip" data-tip="Last 10 = Win rate of the last 10 forward trades. Color coded: green = at or above lifetime WR, yellow = within 10% of lifetime, red = more than 10% below lifetime.">Last 10</th>
         <th>Systems</th>
       </tr></thead><tbody>${rows}</tbody></table>
     `;

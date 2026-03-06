@@ -32,6 +32,15 @@ class KeltnerCompressionExpansionDOGEStrategy:
         self.sl_atr_mult = self.params.get("sl_atr_mult", 1.1)
         self.min_bars = 120
 
+    def _hma(self, series: pd.Series, period: int = 21) -> pd.Series:
+        """Hull Moving Average -- lag-reduced trend filter."""
+        half = max(1, period // 2)
+        sqrt_n = max(1, int(period ** 0.5))
+        wma_half = series.ewm(span=half, adjust=False).mean()
+        wma_full = series.ewm(span=period, adjust=False).mean()
+        raw = 2 * wma_half - wma_full
+        return raw.ewm(span=sqrt_n, adjust=False).mean()
+
     def generate_signals(self, data: pd.DataFrame, symbol: str = "DOGEUSDT") -> List[Signal]:
         if len(data) < self.min_bars:
             return []
@@ -46,13 +55,16 @@ class KeltnerCompressionExpansionDOGEStrategy:
         edge_sell = max(0.0, (lower.iloc[-1] - close.iloc[-1]) / (atr.iloc[-1] + 1e-12))
         px = close.iloc[-1]
         a = atr.iloc[-1]
+        # HMA trend filter: only trade in direction of trend
+        hma_val = self._hma(close, 21)
+        hma_rising = hma_val.iloc[-1] > hma_val.iloc[-2]
         signals: List[Signal] = []
-        if comp and close.iloc[-1] > upper.iloc[-1]:
+        if comp and close.iloc[-1] > upper.iloc[-1] and hma_rising:
             conf = min(0.95, max(0.1, 0.45 + edge_buy * 0.2))
-            signals.append(self._mk(symbol, "BUY", px, a, conf, "Post-compression upside expansion"))
-        elif comp and close.iloc[-1] < lower.iloc[-1]:
+            signals.append(self._mk(symbol, "BUY", px, a, conf, "Post-compression upside expansion (HMA trend-aligned)"))
+        elif comp and close.iloc[-1] < lower.iloc[-1] and not hma_rising:
             conf = min(0.95, max(0.1, 0.45 + edge_sell * 0.2))
-            signals.append(self._mk(symbol, "SELL", px, a, conf, "Post-compression downside expansion"))
+            signals.append(self._mk(symbol, "SELL", px, a, conf, "Post-compression downside expansion (HMA trend-aligned)"))
         return signals
 
     def _mk(self, s: str, d: str, px: float, a: float, conf: float, reason: str) -> Signal:

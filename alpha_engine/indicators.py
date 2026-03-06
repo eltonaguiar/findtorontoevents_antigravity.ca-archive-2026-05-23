@@ -37,6 +37,22 @@ def vwma(close: pd.Series, volume: pd.Series, period: int) -> pd.Series:
     return (close * vol).rolling(period).sum() / vol.rolling(period).sum()
 
 
+def hma(series: pd.Series, period: int = 21) -> pd.Series:
+    """Hull Moving Average (Alan Hull 2005) — lag-reduced trend direction."""
+    half = max(1, period // 2)
+    sqrt_n = max(1, int(period ** 0.5))
+    wma_half = series.ewm(span=half, adjust=False).mean()
+    wma_full = series.ewm(span=period, adjust=False).mean()
+    raw = 2 * wma_half - wma_full
+    return raw.ewm(span=sqrt_n, adjust=False).mean()
+
+
+def hma_slope(series: pd.Series, period: int = 21) -> pd.Series:
+    """HMA trend direction: +1 uptrend, -1 downtrend, 0 flat."""
+    h = hma(series, period)
+    return np.sign(h.diff())
+
+
 def ichimoku(high: pd.Series, low: pd.Series, close: pd.Series,
              tenkan: int = 9, kijun: int = 26,
              senkou_b: int = 52, displacement: int = 26) -> dict[str, pd.Series]:
@@ -195,6 +211,12 @@ def volume_ratio(volume: pd.Series, period: int = 20) -> pd.Series:
     avg = volume.rolling(period).mean()
     ratio = volume / avg.replace(0, np.nan)
     return ratio.fillna(0.0)
+
+
+def volume_expansion(volume: pd.Series, period: int = 20, threshold: float = 1.2) -> pd.Series:
+    """Boolean: True when current volume exceeds threshold × average."""
+    avg = volume.rolling(period).mean()
+    return volume > (threshold * avg)
 
 
 def obv(close: pd.Series, volume: pd.Series) -> pd.Series:
