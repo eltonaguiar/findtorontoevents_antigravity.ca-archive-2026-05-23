@@ -194,7 +194,7 @@
 </div>
 
 <div class="footer">
-  Cross-System Signal Aggregator v1.1 | 11 Trading Systems | Consensus Threshold: 3 | Last updated: <span id="last-update">--</span>
+  Cross-System Signal Aggregator v1.2 | 11 Trading Systems | Consensus Threshold: 3 | Last updated: <span id="last-update">--</span> | <span id="price-source" style="color:#888">Prices: connecting...</span>
 </div>
 
 <script>
@@ -202,7 +202,10 @@ const REPO = 'eltonaguiar/findtorontoevents_antigravity.ca';
 const BRANCH = 'main';
 const RAW = `https://raw.githubusercontent.com/${REPO}/${BRANCH}`;
 const BINANCE = 'https://api.binance.com/api/v3/ticker/price';
+const BINANCE_PROXY = 'https://api.binance.us/api/v3/ticker/price';
+const COINGECKO = 'https://api.coingecko.com/api/v3/simple/price';
 const FNG_URL = 'https://api.alternative.me/fng/?limit=1';
+let _priceSource = 'none'; // Track which API is serving prices
 
 const SYSTEMS = {
   'Mercury 2':      'mercury2/data/active_picks.json',
@@ -309,18 +312,77 @@ async function fetchJSON(url) {
   } catch { return null; }
 }
 
+// CoinGecko ID mapping for failover
+const SYM_TO_CG = {
+  BTCUSDT:'bitcoin', ETHUSDT:'ethereum', SOLUSDT:'solana', BNBUSDT:'binancecoin',
+  XRPUSDT:'ripple', DOGEUSDT:'dogecoin', AVAXUSDT:'avalanche-2', ADAUSDT:'cardano',
+  DOTUSDT:'polkadot', LINKUSDT:'chainlink', PEPEUSDT:'pepe',
+  MATICUSDT:'matic-network', NEARUSDT:'near', APTUSDT:'aptos',
+  ARBUSDT:'arbitrum', OPUSDT:'optimism', ATOMUSDT:'cosmos',
+  UNIUSDT:'uniswap', AAVEUSDT:'aave', SHIBUSDT:'shiba-inu',
+  SUIUSDT:'sui', FTMUSDT:'fantom', INJUSDT:'injective-protocol',
+  RUNEUSDT:'thorchain', TIAUSDT:'celestia', SEIUSDT:'sei-network',
+};
+
+async function fetchPricesBinance(endpoint, batch) {
+  const r = await fetch(`${endpoint}?symbols=${JSON.stringify(batch)}`, {cache:'no-store'});
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const data = await r.json();
+  if (!Array.isArray(data) || data.length === 0) throw new Error('Empty response');
+  data.forEach(d => { prices[d.symbol] = parseFloat(d.price); });
+  return data.length;
+}
+
+async function fetchPricesCoinGecko(symbols) {
+  const ids = symbols.map(s => SYM_TO_CG[s]).filter(Boolean);
+  if (!ids.length) throw new Error('No CoinGecko IDs for symbols');
+  const url = `${COINGECKO}?ids=${ids.join(',')}&vs_currencies=usd`;
+  const r = await fetch(url, {cache:'no-store'});
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const data = await r.json();
+  // Reverse map CG id back to symbol
+  const cgToSym = {};
+  for (const [sym, cgId] of Object.entries(SYM_TO_CG)) { cgToSym[cgId] = sym; }
+  let count = 0;
+  for (const [cgId, vals] of Object.entries(data)) {
+    const sym = cgToSym[cgId];
+    if (sym && vals.usd) { prices[sym] = vals.usd; count++; }
+  }
+  if (count === 0) throw new Error('No prices in CoinGecko response');
+  return count;
+}
+
 async function fetchPrices(extraSymbols) {
   const base = ['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT','DOGEUSDT','AVAXUSDT','ADAUSDT','DOTUSDT','LINKUSDT','PEPEUSDT'];
   const all = [...new Set([...base, ...(extraSymbols || [])])];
-  // Binance allows max ~100 symbols per request
   const batch = all.slice(0, 100);
+
+  // Strategy 1: Binance.com direct
   try {
-    const r = await fetch(`${BINANCE}?symbols=${JSON.stringify(batch)}`);
-    const data = await r.json();
-    data.forEach(d => { prices[d.symbol] = parseFloat(d.price); });
-  } catch(e) {
-    console.warn('Binance fetch failed:', e);
-  }
+    const n = await fetchPricesBinance(BINANCE, batch);
+    _priceSource = `Binance (${n} symbols)`;
+    console.log('Price source: Binance.com', n, 'symbols');
+    return;
+  } catch(e) { console.warn('Binance.com failed:', e.message); }
+
+  // Strategy 2: Binance.us fallback
+  try {
+    const n = await fetchPricesBinance(BINANCE_PROXY, batch);
+    _priceSource = `Binance.us (${n} symbols)`;
+    console.log('Price source: Binance.us', n, 'symbols');
+    return;
+  } catch(e) { console.warn('Binance.us failed:', e.message); }
+
+  // Strategy 3: CoinGecko (free, no CORS issues)
+  try {
+    const n = await fetchPricesCoinGecko(batch);
+    _priceSource = `CoinGecko (${n} symbols)`;
+    console.log('Price source: CoinGecko', n, 'symbols');
+    return;
+  } catch(e) { console.warn('CoinGecko failed:', e.message); }
+
+  _priceSource = 'ALL FAILED';
+  console.error('All price APIs failed — prices unavailable');
 }
 
 function toEST(isoStr) {
@@ -333,25 +395,44 @@ function toEST(isoStr) {
 }
 
 async function fetchFNG() {
+  let fngData = null;
+
+  // Try primary API
   try {
     const data = await fetchJSON(FNG_URL);
-    if (data && data.data) {
-      fng = parseInt(data.data[0].value);
-      const cls = data.data[0].value_classification;
-      const el = document.getElementById('fng-val');
-      el.textContent = fng;
-      el.className = 'value ' + (fng <= 20 ? 'red' : fng <= 40 ? 'yellow' : 'green');
-      document.getElementById('fng-label').textContent = cls;
+    if (data && data.data) fngData = data.data[0];
+  } catch(e) { console.warn('FNG primary failed:', e); }
 
-      // Health indicator
-      const hv = document.getElementById('health-val');
-      const hd = document.getElementById('health-detail');
-      if (fng <= 15) { hv.innerHTML = '<span class="health-indicator health-panic"></span>PANIC'; hd.textContent = 'Shorts blocked, buys only'; }
-      else if (fng <= 25) { hv.innerHTML = '<span class="health-indicator health-warning"></span>WARNING'; hd.textContent = '25% size, conf>=0.70'; }
-      else if (fng <= 35) { hv.innerHTML = '<span class="health-indicator health-caution"></span>CAUTION'; hd.textContent = '50% size, conf>=0.55'; }
-      else { hv.innerHTML = '<span class="health-indicator health-safe"></span>SAFE'; hd.textContent = 'Trade freely'; }
-    }
-  } catch(e) { console.warn('FNG fetch failed:', e); }
+  // Fallback: CoinGecko global data (derive F&G from BTC market data)
+  if (!fngData) {
+    try {
+      const data = await fetchJSON('https://api.coingecko.com/api/v3/global');
+      if (data && data.data) {
+        // Approximate F&G from market cap change
+        const mcChange = data.data.market_cap_change_percentage_24h_usd || 0;
+        const approxFng = Math.max(1, Math.min(100, Math.round(50 + mcChange * 5)));
+        fngData = { value: approxFng, value_classification: approxFng <= 25 ? 'Extreme Fear' : approxFng <= 45 ? 'Fear' : approxFng <= 55 ? 'Neutral' : approxFng <= 75 ? 'Greed' : 'Extreme Greed' };
+        console.log('FNG approximated from CoinGecko global:', approxFng);
+      }
+    } catch(e) { console.warn('FNG fallback also failed:', e); }
+  }
+
+  if (fngData) {
+    fng = parseInt(fngData.value);
+    const cls = fngData.value_classification;
+    const el = document.getElementById('fng-val');
+    el.textContent = fng;
+    el.className = 'value ' + (fng <= 20 ? 'red' : fng <= 40 ? 'yellow' : 'green');
+    document.getElementById('fng-label').textContent = cls;
+
+    // Health indicator
+    const hv = document.getElementById('health-val');
+    const hd = document.getElementById('health-detail');
+    if (fng <= 15) { hv.innerHTML = '<span class="health-indicator health-panic"></span>PANIC'; hd.textContent = 'Shorts blocked, buys only'; }
+    else if (fng <= 25) { hv.innerHTML = '<span class="health-indicator health-warning"></span>WARNING'; hd.textContent = '25% size, conf>=0.70'; }
+    else if (fng <= 35) { hv.innerHTML = '<span class="health-indicator health-caution"></span>CAUTION'; hd.textContent = '50% size, conf>=0.55'; }
+    else { hv.innerHTML = '<span class="health-indicator health-safe"></span>SAFE'; hd.textContent = 'Trade freely'; }
+  }
 }
 
 function extractPicks(data) {
@@ -530,24 +611,45 @@ async function refreshAll() {
   document.getElementById('last-update').textContent = new Date().toLocaleTimeString();
   const btcEl = document.getElementById('btc-price');
 
-  await Promise.all([fetchPrices(), fetchFNG()]);
+  try {
+    await Promise.all([fetchPrices(), fetchFNG()]);
+  } catch(e) { console.warn('Price/FNG fetch error (non-fatal):', e); }
+
+  // Show price source status
+  const srcEl = document.getElementById('price-source');
+  if (_priceSource === 'ALL FAILED') {
+    srcEl.innerHTML = '<span style="color:var(--red)">Prices: OFFLINE</span>';
+  } else if (_priceSource !== 'none') {
+    srcEl.innerHTML = `<span style="color:var(--green)">via ${_priceSource}</span>`;
+  }
 
   if (prices.BTCUSDT) {
     btcEl.textContent = '$' + fmt(prices.BTCUSDT, 0);
   }
 
-  // loadAllPicks fetches prices for ALL symbols it finds
-  const [consensus, { allPicks, systemStats }] = await Promise.all([loadConsensus(), loadAllPicks()]);
+  // Load consensus and all system picks
+  let consensus = [], allPicks = [], systemStats = {};
+  try {
+    const [con, ap] = await Promise.all([loadConsensus(), loadAllPicks()]);
+    consensus = con || [];
+    allPicks = ap.allPicks || [];
+    systemStats = ap.systemStats || {};
+  } catch(e) {
+    console.error('Data load failed:', e);
+    document.getElementById('consensus-body').innerHTML =
+      `<tr><td colspan="10" style="color:var(--red);padding:16px">Data load error: ${e.message}</td></tr>`;
+    return;
+  }
 
   // Also fetch prices for any consensus-only symbols
   const conSyms = consensus.map(p => normSym(p.symbol)).filter(s => s && !prices[s]);
-  if (conSyms.length) await fetchPrices(conSyms);
+  if (conSyms.length) { try { await fetchPrices(conSyms); } catch(e) { console.warn('Extra price fetch failed:', e); } }
 
   _lastSystemStats = systemStats;
-  renderConsensus(consensus);
-  renderAllPicks(allPicks);
-  renderSystemStatus(systemStats);
-  renderDirStatsBar(allPicks);
+  try { renderConsensus(consensus); } catch(e) { console.error('renderConsensus error:', e); }
+  try { renderAllPicks(allPicks); } catch(e) { console.error('renderAllPicks error:', e); }
+  try { renderSystemStatus(systemStats); } catch(e) { console.error('renderSystemStatus error:', e); }
+  try { renderDirStatsBar(allPicks); } catch(e) { console.error('renderDirStatsBar error:', e); }
 }
 
 // Auto-refresh countdown
@@ -557,8 +659,12 @@ setInterval(() => {
   if (countdown <= 0) refreshAll();
 }, 1000);
 
-// Initial load
-refreshAll();
+// Initial load with error visibility
+refreshAll().catch(err => {
+  console.error('refreshAll failed:', err);
+  document.getElementById('consensus-body').innerHTML =
+    `<tr><td colspan="10" style="color:var(--red);padding:16px">Error loading data: ${err.message}<br>Please try refreshing (Ctrl+Shift+R)</td></tr>`;
+});
 </script>
 </body>
 </html>
