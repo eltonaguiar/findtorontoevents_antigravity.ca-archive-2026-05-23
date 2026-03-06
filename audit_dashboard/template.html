@@ -561,7 +561,7 @@ function picksTable(picks, cols) {
           const c2 = w >= 70 ? '#22c55e' : w >= 45 ? '#eab308' : '#ef4444';
           return `<div style="display:flex;align-items:center;gap:4px;font-size:11px;margin:2px 0"><span style="width:70px;text-align:right;color:#9ca3af">${label}</span><div style="flex:1;height:6px;background:#1e293b;border-radius:3px"><div style="width:${w}%;height:100%;background:${c2};border-radius:3px"></div></div><span style="width:24px;color:${c2}">${Math.round(w)}</span></div>`;
         };
-        const tooltip = `<div style="min-width:200px">${bar('Strategy',b.strategy||0)}${bar('Signal',b.signal||0)}${bar('Fresh',b.freshness||0)}${bar('Consensus',b.consensus||0)}${bar('No-conflict',b.noConflict||0)}<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#9ca3af">Strategy: FWD WR ${p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1)+'%' : 'n/a'} | PF ${p.strat_fwd_pf != null ? p.strat_fwd_pf.toFixed(2) : 'n/a'} | ${p.strat_health || 'unknown'}<br>Consensus: ${(p.agreement_count||0)} other system${(p.agreement_count||0)!==1?'s':''} agree</div></div>`;
+        const tooltip = `<div style="min-width:200px">${bar('Strategy',b.strategy||0)}${bar('Signal',b.signal||0)}${bar('Fresh',b.freshness||0)}${bar('Consensus',b.consensus||0)}${bar('No-conflict',b.noConflict||0)}<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#9ca3af">Strategy: FWD WR ${p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1)+'%' : 'n/a'} | PF ${p.strat_fwd_pf != null ? p.strat_fwd_pf.toFixed(2) : 'n/a'} | ${p.strat_health || 'unknown'}<br>Consensus: ${(p.agreement_count||0)} other system${(p.agreement_count||0)!==1?'s':''} agree</div><div style="margin-top:4px;font-size:10px;color:#9ca3af">Recent PnL: ${p.recent_pnl != null ? fmtPct(p.recent_pnl) : '—'}<br>Recent Max DD: ${p.recent_max_dd != null ? fmt(p.recent_max_dd,1)+'%' : '—'}</div></div>`;
         return `<td class="num" style="position:relative"><span class="score-badge" style="display:inline-flex;align-items:center;gap:3px;background:${color}22;border:1px solid ${color};border-radius:12px;padding:2px 8px;font-weight:700;color:${color};cursor:help;font-size:12px">${s}<span style="font-size:10px;opacity:0.8">${grade}</span></span><div class="score-tip" style="display:none;position:absolute;z-index:100;top:100%;left:0;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 12px;min-width:220px;box-shadow:0 4px 12px rgba(0,0,0,0.5)">${tooltip}</div></td>`;
       }
       if (c.key === 'strategy') return `<td>${stratTooltipHtml(v, stratLookup)}</td>`;
@@ -571,6 +571,9 @@ function picksTable(picks, cols) {
       if (c.key === 'confidence') return `<td class="num">${fmt(v, 2)}</td>`;
       if (c.key === 'bt_win_rate') return `<td class="num">${v != null ? fmt(v,1)+'%' : '—'}</td>`;
       if (c.key === 'bt_profit_factor') return `<td class="num">${v != null ? fmt(v,2) : '—'}</td>`;
+      // Recent performance metrics for top 5‑10 picks
+      if (c.key === 'recent_pnl') return `<td class="num">${v != null ? fmtPct(v) : '—'}</td>`;
+      if (c.key === 'recent_max_dd') return `<td class="num" style="color:${v != null && v < 5 ? 'var(--green)' : 'var(--red)'}">${v != null ? fmt(v,1)+'%' : '—'}</td>`;
       if (c.key === 'entry_price' || c.key === 'take_profit' || c.key === 'stop_loss')
         return `<td class="num">${v ? Number(v).toPrecision(6) : '—'}</td>`;
       if (c.key === 'source_system') return `<td>${(v||'').replace(/_/g, ' ')}</td>`;
@@ -612,6 +615,9 @@ const activeCols = [
   // Back‑test performance metrics
   {key:'bt_win_rate',label:'BT WR%'},
   {key:'bt_profit_factor',label:'BT PF'},
+  // Recent performance of top picks
+  {key:'recent_pnl',label:'Recent PnL%'},
+  {key:'recent_max_dd',label:'Recent Max DD%'},
   {key:'price_position',label:'Price Pos'},{key:'tp_remaining_pct',label:'TP Rem%'},{key:'sl_remaining_pct',label:'SL Buf%'},
   {key:'dist_sl_pct',label:'Dist SL%'},
   {key:'age_hours',label:'Age'},{key:'timestamp',label:'Time'},
