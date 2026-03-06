@@ -1297,6 +1297,30 @@ def generate():
     # Cap closed picks for payload size
     recent_closed = sorted(closed, key=lambda x: x.get("timestamp", ""), reverse=True)[:MAX_CLOSED_PICKS]
 
+    # ── Enrich active picks with strategy leaderboard stats ──
+    strat_lookup = {s["strategy"]: s for s in leaderboard}
+    conflict_symbols = set()
+    for c in _detect_conflicts(active):
+        conflict_symbols.add(c.get("symbol", ""))
+    for pick in active:
+        strat_name = pick.get("strategy", "")
+        lb = strat_lookup.get(strat_name, {})
+        pick["strat_fwd_wr"] = lb.get("fwd_wr")
+        pick["strat_fwd_pf"] = lb.get("fwd_pf")
+        pick["strat_fwd_trades"] = lb.get("fwd_trades", 0)
+        pick["strat_health"] = lb.get("health")
+        pick["strat_fwd_expectancy"] = lb.get("fwd_expectancy")
+        pick["strat_last10_wr"] = lb.get("fwd_last10_wr")
+        pick["strat_sample_quality"] = lb.get("sample_quality", "insufficient")
+        pick["strat_decay"] = lb.get("decay")
+        pick["has_conflict"] = pick.get("symbol", "") in conflict_symbols
+        # Count how many systems have the same symbol+direction active
+        same_dir = sum(1 for p in active
+                       if p.get("symbol") == pick.get("symbol")
+                       and p.get("direction") == pick.get("direction")
+                       and p.get("source_system") != pick.get("source_system"))
+        pick["agreement_count"] = same_dir
+
     payload = {
         "generated_at": now,
         "summary": {
