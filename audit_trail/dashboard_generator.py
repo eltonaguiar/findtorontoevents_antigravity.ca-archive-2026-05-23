@@ -193,21 +193,63 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         else:
             pnl_val = round((exit_price - entry_val) / entry_val * 100, 4)
 
+    tp_val = _float(tp)
+    sl_val = _float(sl)
+    conf_val = _float(conf)
+
+    # Timestamp extraction
+    ts = str(raw.get("timestamp", raw.get("entry_date",
+                     raw.get("created_at", raw.get("generated_at", "")))))
+
+    # Age in hours (from timestamp to now)
+    age_hours = None
+    try:
+        if ts:
+            pick_dt = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+            age_hours = round((datetime.now(timezone.utc) - pick_dt).total_seconds() / 3600, 1)
+    except Exception:
+        pass
+
+    # TP remaining % and SL remaining % (how far current price is from TP/SL)
+    tp_remaining_pct = None
+    sl_remaining_pct = None
+    current = exit_price if exit_price > 0 else entry_val  # best proxy for current price
+    if entry_val > 0 and tp_val > 0 and sl_val > 0 and current > 0:
+        try:
+            if direction == "LONG":
+                tp_range = tp_val - entry_val
+                sl_range = entry_val - sl_val
+                if tp_range > 0:
+                    tp_remaining_pct = round(max(0, (tp_val - current) / tp_range * 100), 1)
+                if sl_range > 0:
+                    sl_remaining_pct = round(max(0, (current - sl_val) / sl_range * 100), 1)
+            else:  # SHORT
+                tp_range = entry_val - tp_val
+                sl_range = sl_val - entry_val
+                if tp_range > 0:
+                    tp_remaining_pct = round(max(0, (current - tp_val) / tp_range * 100), 1)
+                if sl_range > 0:
+                    sl_remaining_pct = round(max(0, (sl_val - current) / sl_range * 100), 1)
+        except Exception:
+            pass
+
     return {
         "symbol": str(symbol),
         "direction": direction,
         "entry_price": entry_val,
-        "take_profit": _float(tp),
-        "stop_loss": _float(sl),
-        "confidence": _float(conf),
+        "take_profit": tp_val,
+        "stop_loss": sl_val,
+        "confidence": conf_val,
         "strategy": str(strategy),
         "source_system": source_system,
         "asset_class": _derive_asset_class(symbol),
         "status": status,
         "pnl_pct": pnl_val,
         "exit_reason": str(exit_reason) if exit_reason else "",
-        "timestamp": str(raw.get("timestamp", raw.get("entry_date",
-                         raw.get("created_at", raw.get("generated_at", ""))))),
+        "timestamp": ts,
+        "age_hours": age_hours,
+        "tp_remaining_pct": tp_remaining_pct,
+        "sl_remaining_pct": sl_remaining_pct,
     }
 
 
@@ -477,12 +519,51 @@ def collect_system_stats(active, closed):
 
 
 def collect_audit_events(limit=50):
-    """Read recent audit events from audit_trail.db."""
-    return _safe_sqlite(
+    """Read recent audit events from multiple sources."""
+    events = []
+
+    # Source 1: audit_trail.db
+    db_events = _safe_sqlite(
         ROOT / "data" / "audit_trail.db",
         f"SELECT event_type, pick_id, symbol, payload, origin, timestamp "
         f"FROM audit_events ORDER BY timestamp DESC LIMIT {limit}"
     )
+    events.extend(db_events)
+
+    # Source 2: KIMI audit_log.json (most recent entries)
+    kimi_log = _safe_json(ROOT / "KIMI_RISEOFTHECLAW/data/audit_log.json")
+    if kimi_log and isinstance(kimi_log, list):
+        for entry in kimi_log[-limit:]:
+            events.append({
+                "event_type": f"KIMI_{entry.get('tier', 'SIGNAL')}",
+                "pick_id": None,
+                "symbol": entry.get("symbol", ""),
+                "payload": json.dumps({
+                    "algorithm": entry.get("algorithm", ""),
+                    "strategy": entry.get("strategy", ""),
+                    "signal": entry.get("signal", ""),
+                    "reason": entry.get("reason", ""),
+                }),
+                "origin": "kimi_riseoftheclaw",
+                "timestamp": entry.get("timestamp", ""),
+            })
+
+    # Source 3: crypto_signal_engine audit
+    cse = _safe_json(ROOT / "crypto_signal_engine/data/audit.json")
+    if cse and cse.get("new_picks"):
+        for pick in cse["new_picks"][-20:]:
+            events.append({
+                "event_type": "CSE_NEW_PICK",
+                "pick_id": None,
+                "symbol": pick.get("symbol", ""),
+                "payload": json.dumps({"strategy": pick.get("strategy", ""), "direction": pick.get("direction", "")}),
+                "origin": "crypto_signal_engine",
+                "timestamp": cse.get("timestamp_utc", ""),
+            })
+
+    # Sort all events by timestamp desc, return top N
+    events.sort(key=lambda x: x.get("timestamp", ""), reverse=True)
+    return events[:limit]
 
 
 def collect_filter_log(limit=50):
@@ -495,42 +576,80 @@ def collect_filter_log(limit=50):
 
 
 def collect_backtest_vs_forward():
-    """Compare backtest vs forward win rates from audit DB."""
-    db = ROOT / "data" / "audit_trail.db"
+    """Compare backtest vs forward win rates.
 
-    # Forward WR by strategy from strategy_stats table
+    Uses two data sources:
+    1. audit_trail.db tables (if they exist)
+    2. baby_strats_dashboard.json (always has BT + FWD data per strategy)
+    3. Closed picks aggregated by strategy (forward performance)
+    """
+    results = []
+    seen = set()
+
+    # ── Source 1: Baby strats dashboard (has BT and FWD data side by side) ──
+    bsd = _safe_json(ROOT / "battleground/data/baby_strats_dashboard.json")
+    if bsd:
+        for strat in bsd.get("strategies", []):
+            name = strat.get("name", "")
+            if not name:
+                continue
+            bt = strat.get("backtest", {})
+            ft = strat.get("forward_trades", [])
+            bt_trades = bt.get("total_trades", 0) or 0
+            bt_wins = bt.get("wins", 0) or 0
+            bt_wr = round(bt_wins / bt_trades * 100, 1) if bt_trades > 0 else None
+
+            fwd_wins = sum(1 for t in ft if _float(t.get("pnl_pct", 0)) > 0)
+            fwd_losses = sum(1 for t in ft if _float(t.get("pnl_pct", 0)) < 0)
+            fwd_total = fwd_wins + fwd_losses
+            fwd_wr = round(fwd_wins / fwd_total * 100, 1) if fwd_total > 0 else None
+
+            if bt_wr is None and fwd_wr is None:
+                continue
+            decay = round(fwd_wr - bt_wr, 1) if (fwd_wr is not None and bt_wr is not None) else None
+            results.append({
+                "strategy": name,
+                "system": "baby_strats",
+                "bt_wr": bt_wr,
+                "fwd_wr": fwd_wr,
+                "decay": decay,
+                "bt_trades": bt_trades,
+                "fwd_trades": len(ft),
+            })
+            seen.add(name)
+
+    # ── Source 2: Audit DB tables (if they exist) ──
+    db = ROOT / "data" / "audit_trail.db"
     fwd = _safe_sqlite(db, """
         SELECT strategy, source_system, total_picks, wins, losses, win_rate, avg_pnl_pct
-        FROM strategy_stats
-        WHERE total_picks >= 3
+        FROM strategy_stats WHERE total_picks >= 3
     """)
-
-    # Backtest WR by strategy
     bt = _safe_sqlite(db, """
         SELECT strategy, total_trades, wins, losses, win_rate, total_return, sharpe
-        FROM bt_backtest_runs
-        WHERE total_trades >= 5
+        FROM bt_backtest_runs WHERE total_trades >= 5
     """)
-
     fwd_map = {r["strategy"]: r for r in fwd}
     bt_map = {r["strategy"]: r for r in bt}
-
-    results = []
-    all_strats = sorted(set(list(fwd_map.keys()) + list(bt_map.keys())))
-    for strat in all_strats:
+    for strat in sorted(set(list(fwd_map.keys()) + list(bt_map.keys()))):
+        if strat in seen:
+            continue
         f = fwd_map.get(strat, {})
         b = bt_map.get(strat, {})
         fwd_wr = _float(f.get("win_rate")) if f else None
-        bt_wr = _float(b.get("win_rate")) * 100 if b and b.get("win_rate", 0) <= 1.0 else _float(b.get("win_rate")) if b else None
+        bt_wr_raw = _float(b.get("win_rate")) if b else None
+        bt_wr = (bt_wr_raw * 100 if bt_wr_raw and bt_wr_raw <= 1.0 else bt_wr_raw) if bt_wr_raw else None
         decay = round(fwd_wr - bt_wr, 1) if (fwd_wr is not None and bt_wr is not None) else None
         results.append({
             "strategy": strat,
+            "system": f.get("source_system", ""),
             "bt_wr": round(bt_wr, 1) if bt_wr is not None else None,
             "fwd_wr": round(fwd_wr, 1) if fwd_wr is not None else None,
             "decay": decay,
             "bt_trades": b.get("total_trades", 0) if b else 0,
             "fwd_trades": f.get("total_picks", 0) if f else 0,
         })
+        seen.add(strat)
+
     return results
 
 
