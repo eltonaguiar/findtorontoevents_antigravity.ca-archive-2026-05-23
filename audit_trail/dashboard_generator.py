@@ -931,15 +931,12 @@ def collect_backtest_vs_forward():
     cg_db = ROOT / "coinglass_strategies" / "data" / "coinglass.db"
     if cg_db.exists():
         try:
-            # Try closed positions first
             cg_signals = _safe_sqlite(cg_db, """
-                SELECT s.strategy, COUNT(p.id) as total,
-                       SUM(CASE WHEN p.pnl_pct > 0 THEN 1 ELSE 0 END) as wins,
-                       SUM(CASE WHEN p.pnl_pct <= 0 THEN 1 ELSE 0 END) as losses
-                FROM positions p
-                JOIN signals s ON p.signal_id = s.signal_id
-                WHERE p.status = 'CLOSED'
-                GROUP BY s.strategy HAVING total >= 3
+                SELECT strategy, COUNT(*) as total,
+                       SUM(CASE WHEN result='WIN' THEN 1 ELSE 0 END) as wins,
+                       SUM(CASE WHEN result='LOSS' THEN 1 ELSE 0 END) as losses
+                FROM signals WHERE result IN ('WIN','LOSS')
+                GROUP BY strategy HAVING total >= 3
             """)
             for r in cg_signals:
                 name = r.get("strategy", "")
@@ -955,28 +952,6 @@ def collect_backtest_vs_forward():
                     "decay": None,
                     "bt_trades": 0,
                     "fwd_trades": total,
-                })
-                seen.add(name)
-
-            # Fallback: show signal count for strategies with no closed positions yet
-            cg_signal_counts = _safe_sqlite(cg_db, """
-                SELECT strategy, COUNT(*) as signal_count
-                FROM signals GROUP BY strategy
-            """)
-            for r in cg_signal_counts:
-                name = r.get("strategy", "")
-                if not name or name in seen:
-                    continue
-                results.append({
-                    "strategy": name,
-                    "system": "coinglass",
-                    "bt_wr": None,
-                    "fwd_wr": None,
-                    "decay": None,
-                    "bt_trades": 0,
-                    "fwd_trades": 0,
-                    "fwd_signals": r.get("signal_count", 0),
-                    "note": "No closed positions yet — forward testing",
                 })
                 seen.add(name)
         except Exception as e:
@@ -1133,14 +1108,12 @@ def collect_strategy_leaderboard(active, closed):
     if cg_db.exists():
         try:
             cg_signals = _safe_sqlite(cg_db, """
-                SELECT s.strategy, COUNT(p.id) as total,
-                       SUM(CASE WHEN p.pnl_pct > 0 THEN 1 ELSE 0 END) as wins,
-                       SUM(CASE WHEN p.pnl_pct <= 0 THEN 1 ELSE 0 END) as losses,
-                       AVG(CASE WHEN p.pnl_pct IS NOT NULL THEN p.pnl_pct ELSE 0 END) as avg_pnl
-                FROM positions p
-                JOIN signals s ON p.signal_id = s.signal_id
-                WHERE p.status = 'CLOSED'
-                GROUP BY s.strategy
+                SELECT strategy, COUNT(*) as total,
+                       SUM(CASE WHEN result='WIN' THEN 1 ELSE 0 END) as wins,
+                       SUM(CASE WHEN result='LOSS' THEN 1 ELSE 0 END) as losses,
+                       AVG(CASE WHEN pnl_pct IS NOT NULL THEN pnl_pct ELSE 0 END) as avg_pnl
+                FROM signals WHERE result IN ('WIN','LOSS')
+                GROUP BY strategy
             """)
             for r in cg_signals:
                 name = r.get("strategy", "")
