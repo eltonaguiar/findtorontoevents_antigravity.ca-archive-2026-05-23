@@ -591,6 +591,8 @@ const activeCols = [
   {key:'entry_price',label:'Entry'},{key:'take_profit',label:'TP'},{key:'stop_loss',label:'SL'},
   {key:'confidence',label:'Conf'},{key:'pnl_pct',label:'PnL%'},
   {key:'score',label:'Score'},
+  {key:'system_score',label:'SysScore'},
+  {key:'strategy_score',label:'StratScore'},
   {key:'price_position',label:'Price Pos'},{key:'rr_ratio',label:'R:R'},{key:'tp_remaining_pct',label:'To TP'},
   {key:'age_hours',label:'Age'},{key:'timestamp',label:'Time'},
 ];
@@ -612,18 +614,67 @@ function renderPicks() {
     if (age !== null && age > 168 && Math.abs(pnl) < 0.5) return false;
     return true;
   });
-  // Compute overall score for each active pick based on confidence, realized PnL, and freshness.
+  // ── Composite Pick Quality Score (0-100) ──
+  // Breaks down into 5 components weighted by importance for trade entry quality
   function computeScore(p) {
-    const conf = p.confidence ?? 0;
-    const pnl = p.pnl_pct ?? 0;
+    const breakdown = {};
+    // 1. Strategy Performance (35%) — does this strategy actually win forward?
+    const fwdWr = p.strat_fwd_wr ?? 0;  // 0-100
+    const fwdPf = p.strat_fwd_pf ?? 0;
+    const health = p.strat_health;
+    const perfBase = Math.min(100, (fwdWr * 0.6) + (Math.min(fwdPf, 3) / 3 * 100 * 0.4));
+    const healthMult = health === 'healthy' ? 1.0 : health === 'watch' ? 0.75 : health === 'degraded' ? 0.4 : 0.5;
+    breakdown.strategy = Math.round(perfBase * healthMult);  // 0-100
+
+    // 2. Signal Quality (25%) — confidence + risk:reward
+    const conf = (p.confidence ?? 0) * 100;  // 0-100
+    const entry = parseFloat(p.entry_price) || 0;
+    const tp = parseFloat(p.take_profit) || 0;
+    const sl = parseFloat(p.stop_loss) || 0;
+    let rrScore = 50;
+    if (entry && tp && sl) {
+      const rr = Math.abs(tp - entry) / (Math.abs(entry - sl) || 1);
+      rrScore = Math.min(100, rr * 40);  // 2.5:1 = 100
+    }
+    breakdown.signal = Math.round(conf * 0.6 + rrScore * 0.4);
+
+    // 3. Freshness (15%) — newer picks are more actionable
     const age = p.age_hours ?? 0;
-    const freshness = Math.max(0, (168 - age) / 168);
-    const score = (conf * 0.4) + (pnl * 0.3) + (freshness * 0.3);
-    // Round to two decimal places for display
-    return Math.round(score * 100) / 100;
+    breakdown.freshness = Math.round(Math.max(0, Math.min(100, age <= 1 ? 100 : age <= 4 ? 85 : age <= 12 ? 65 : age <= 24 ? 45 : age <= 48 ? 25 : 10)));
+
+    // 4. Consensus (15%) — how many independent systems agree
+    const agree = (p.agreement_count ?? 0);
+    breakdown.consensus = Math.min(100, agree * 35);  // 0=0, 1=35, 2=70, 3+=100
+
+    // 5. No-conflict bonus (10%) — picks on unconflicted symbols score higher
+    breakdown.noConflict = p.has_conflict ? 0 : 100;
+
+    // Weighted composite
+    const total = Math.round(
+      breakdown.strategy * 0.35 +
+      breakdown.signal * 0.25 +
+      breakdown.freshness * 0.15 +
+      breakdown.consensus * 0.15 +
+      breakdown.noConflict * 0.10
+    );
+    return { score: Math.max(0, Math.min(100, total)), breakdown };
+  }
+  // Compute system-wide performance score (0-100) based on system win rate.
+  function computeSystemScore(p) {
+    if (!D.systems) return 0;
+    const sys = D.systems.find(s => s.name === p.source_system);
+    if (!sys) return 0;
+    // Use win_rate (percentage) directly.
+    return Math.round(sys.win_rate ?? 0);
   }
   activePicks = activePicks.map(p => {
-    p.score = computeScore(p);
+    const result = computeScore(p);
+    p.score = result.score;
+    p._scoreBreakdown = result.breakdown;
+    // System performance score (0-100)
+    p.system_score = computeSystemScore(p);
+    // Strategy performance score from breakdown (0-100)
+    p.strategy_score = result.breakdown.strategy ?? 0;
     return p;
   });
   let closedPicks = (D.picks?.recent_closed || []).filter(p => matchFilter(p, f));
