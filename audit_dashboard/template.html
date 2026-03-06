@@ -269,13 +269,13 @@ a:hover { text-decoration: underline; }
   <label>Conf:</label>
   <select id="f-conf"><option value="">All</option><option value="0.5">≥ 0.50</option><option value="0.65">≥ 0.65</option><option value="0.75">≥ 0.75</option><option value="0.85">≥ 0.85</option></select>
   <label>Age:</label>
-  <select id="f-age"><option value="">All</option><option value="1">≤ 1h</option><option value="4">≤ 4h</option><option value="12">≤ 12h</option><option value="24">≤ 24h</option><option value="48">≤ 48h</option></select>
+  <select id="f-age"><option value="">All</option><option value="1">≤ 1h</option><option value="4" selected>≤ 4h</option><option value="12">≤ 12h</option><option value="24">≤ 24h</option><option value="48">≤ 48h</option></select>
   <label>TP Rem:</label>
   <select id="f-tp-rem"><option value="">All</option><option value="30">≤ 30%</option><option value="50">≤ 50%</option><option value="70">≤ 70%</option></select>
   <label>Conflicts:</label>
   <select id="f-conflicts"><option value="">Show All</option><option value="no-conflict">No Conflicts Only</option><option value="conflict-only">Conflicts Only</option></select>
   <label>Sort:</label>
-  <select id="f-sort"><option value="">Default (Time)</option><option value="pnl_pct_desc">PnL % ↓</option><option value="pnl_pct_asc">PnL % ↑</option><option value="confidence_desc">Confidence ↓</option><option value="tp_remaining_pct_asc">TP Remaining ↑ (closest first)</option><option value="age_hours_asc">Newest first</option><option value="age_hours_desc">Oldest first</option></select>
+  <select id="f-sort"><option value="">Default (Time)</option><option value="score_desc">Score ↓ (Best first)</option><option value="pnl_pct_desc">PnL % ↓</option><option value="pnl_pct_asc">PnL % ↑</option><option value="confidence_desc">Confidence ↓</option><option value="tp_remaining_pct_asc">TP Remaining ↑ (closest first)</option><option value="age_hours_asc">Newest first</option><option value="age_hours_desc">Oldest first</option></select>
   <button id="btn-best-fresh" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="No conflicts + Conf≥0.65 + Age≤4h + Healthy strategies — sorted by confidence">🔥 Best Fresh Picks</button>
   <button id="btn-strong-picks" style="background:linear-gradient(135deg,#4caf50,#22d3ee);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="PnL>0 + Conf≥0.65 + Age≤24h + TP≤50% — sorted by TP remaining">⚡ Strong Picks</button>
   <button id="btn-clear-filters" style="background:var(--card);color:var(--text-dim);border:1px solid var(--border);border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:4px;">Clear All</button>
