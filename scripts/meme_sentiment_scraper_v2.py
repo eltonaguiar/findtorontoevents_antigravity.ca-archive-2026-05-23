@@ -52,10 +52,6 @@ REDDIT_SUBS = ['cryptocurrency', 'memecoin', 'SatoshiStreetBets', 'CryptoMoonSho
 ua = UserAgent()
 analyzer = SentimentIntensityAnalyzer()
 
-# Circuit breaker for Reddit (GitHub Actions IPs are blocked)
-_reddit_failures = 0
-_reddit_max_failures = 3  # After 3 consecutive 403/failures, skip all Reddit requests
-
 def connect_db():
     """Connect to MySQL database"""
     if not HAS_MYSQL:
@@ -101,38 +97,23 @@ def store_sentiment_json(coin, score, mentions, sources):
 
 def scrape_reddit(subreddit, query, limit=20):
     """Scrape Reddit for mentions of a coin"""
-    global _reddit_failures
-
-    # Circuit breaker: skip Reddit entirely after too many failures (e.g., IP blocked with 403)
-    if _reddit_failures >= _reddit_max_failures:
-        return {'avg_sentiment': 0, 'mentions': 0, 'sentiments': []}
-
     url = f'https://www.reddit.com/r/{subreddit}/search?q={query}&restrict_sr=1&sort=new&t=day'
     headers = {'User-Agent': ua.random}
-
+    
     try:
         resp = requests.get(url, headers=headers, timeout=10)
-        if resp.status_code == 403:
-            _reddit_failures += 1
-            if _reddit_failures >= _reddit_max_failures:
-                print(f"Reddit circuit breaker tripped after {_reddit_failures} consecutive 403s - skipping all Reddit requests")
-            return {'avg_sentiment': 0, 'mentions': 0, 'sentiments': []}
         resp.raise_for_status()
-
-        # Reset failure counter on success
-        _reddit_failures = 0
-
         soup = BeautifulSoup(resp.text, 'html.parser')
-
+        
         posts = soup.find_all('div', class_='search-result')
         sentiments = []
         mentions = 0
-
+        
         for post in posts[:limit]:
             try:
                 title_elem = post.find('a', class_='search-title')
                 snippet_elem = post.find('p', class_='search-snippet')
-
+                
                 if title_elem and snippet_elem:
                     text = title_elem.text + ' ' + snippet_elem.text
                     score = analyzer.polarity_scores(text)['compound']
@@ -140,18 +121,14 @@ def scrape_reddit(subreddit, query, limit=20):
                     mentions += 1
             except:
                 continue
-
+        
         return {
             'avg_sentiment': np.mean(sentiments) if sentiments else 0,
             'mentions': mentions,
             'sentiments': sentiments
         }
     except Exception as e:
-        _reddit_failures += 1
-        if _reddit_failures >= _reddit_max_failures:
-            print(f"Reddit circuit breaker tripped after {_reddit_failures} consecutive failures - skipping all Reddit requests")
-        else:
-            print(f"Reddit scrape error for {query} in {subreddit}: {e}")
+        print(f"Reddit scrape error for {query} in {subreddit}: {e}")
         return {'avg_sentiment': 0, 'mentions': 0, 'sentiments': []}
 
 def get_coin_trends():

@@ -87,8 +87,6 @@ def init_portfolios(conn: sqlite3.Connection):
         ("leap", "strategy_type"),
         # Verified strategies — $1,000 each (FundedRelay + researched)
         ("verified", "strategy_type"),
-        # TV Discovery — TradingView Editor's Picks, LuxAlgo, lesser-known gems
-        ("tv_discovery", "strategy_type"),
         # By conviction tier
         ("high_conviction", "conviction_tier"),
         ("medium_conviction", "conviction_tier"),

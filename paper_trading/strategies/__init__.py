@@ -111,12 +111,6 @@ from paper_trading.strategies.hma_variation_strategies import (
 # Symbol-Catered Strategies (6) — backtest winners per symbol, forward-testing validation
 from paper_trading.strategies.catered_symbol_strategies import ALL_CATERED as _CATERED_STRATS
 
-# TV Discovery Strategies (6) — TradingView Editor's Picks, LuxAlgo, lesser-known gems
-from paper_trading.strategies.tv_discovery_strategies import (
-    TVSuperTrendAIPT, TVVCPMinerviniPT, TVHMMRegimePT,
-    TVLiquidityClusterPT, TVCandleStreakPT, TVCentralBankLiquidityPT,
-)
-
 # Hoffman IRB + EMA Angle Strategies (3 hold-time variants) — Coinbase perps
 from paper_trading.strategies.hoffman_irb_strategies import (
     HoffmanIRB_1H_PT, HoffmanIRB_2H_PT, HoffmanIRB_4H_PT,
@@ -263,13 +257,6 @@ ALL_STRATEGIES = [
     HMACrossover9_25(),          # HMA(9) x HMA(25) — zero-lag crossover
     HMARSIConfluence(),          # HMA(16) + RSI(14) — quality confluence
     HMAFullSystem(),             # HMA(9) + ADX + RSI + ATR + volume — Sharpe >1.6 target
-    # TV Discovery Strategies (6) — TradingView Editor's Picks + LuxAlgo + lesser-known gems
-    TVSuperTrendAIPT(),         # Regime-adaptive SuperTrend + 5-factor AI scoring
-    TVVCPMinerviniPT(),         # Volatility Contraction Pattern breakout (Minervini)
-    TVHMMRegimePT(),            # 3-state regime detector (BEAR→BULL transitions)
-    TVLiquidityClusterPT(),     # Volume profile POC + order flow delta
-    TVCandleStreakPT(),         # Candle streak z-score mean reversion
-    TVCentralBankLiquidityPT(), # Hayes liquidity proxy (macro filter)
 ] + _CATERED_STRATS  # Symbol-Catered (6) — backtest winners only on their proven symbols
 
 # Map strategy name -> portfolio type
@@ -301,8 +288,6 @@ def _get_system_name(strategy) -> str:
         return "New Mean Reversion Lab"
     if name.startswith("catered_"):
         return "Symbol-Catered (Backtest Winners)"
-    if name.startswith("tv_"):
-        return "TV Discovery (Editor's Picks + LuxAlgo)"
     if name.startswith("incub_"):
         return "Incubator (Proving Ground)"
     if name.startswith("trend_reversal_emoji"):
