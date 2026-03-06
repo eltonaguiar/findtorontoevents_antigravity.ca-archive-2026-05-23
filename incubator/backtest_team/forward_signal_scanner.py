@@ -1523,10 +1523,171 @@ TIER1_STRATEGIES = {
             "eth_1d": "66.7% WR, 9 trades, +9.14%, Sharpe 3.14",
         },
     },
+
+    # === SKYROCKET DETECTION STRATEGIES (2026-03-06) ===
+    # Source: 209 strategy-symbol-timeframe combos tested, 88 profitable (42%)
+    # Purpose: Detect coins about to pump within 1h or 24h
+
+    "SkyrocketMomentumIgnition1hStrategy": {
+        "file": "incubator/agents/claude_code_01/crypto_skyrocket_detector_v1.py",
+        "agent": "claude_code_01",
+        "best_pair": "BTCUSDT",
+        "best_params": {},
+        "tier1_sharpe": 3.02,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "AVAXUSDT"],
+        "survivor_validated": True,
+        "validation_stats": {
+            "source": "Skyrocket 1h: 3 green candles + increasing vol + above EMA9 + MACD+",
+            "total_combos_tested": 209,
+            "generic_positive_symbols": "7/8",
+            "btc_1h": "69.2% WR, 13 trades, Sharpe 3.02, PF 8.69, +17.1%",
+            "doge_1h": "58.3% WR, 12 trades, Sharpe 2.13, +17.1%",
+            "xrp_1h": "53.8% WR, 13 trades, Sharpe 1.73, +14.2%",
+            "avax_1h": "55.6% WR, 9 trades, Sharpe 1.61, +12.2%",
+            "star_performer": True,
+        },
+    },
+    "SkyrocketAcceleration1hStrategy": {
+        "file": "incubator/agents/claude_code_01/crypto_skyrocket_detector_v1.py",
+        "agent": "claude_code_01",
+        "best_pair": "XRPUSDT",
+        "best_params": {},
+        "tier1_sharpe": 1.56,
+        "passed_pairs": ["XRPUSDT", "BTCUSDT", "ADAUSDT", "ETHUSDT", "SOLUSDT", "DOGEUSDT", "AVAXUSDT"],
+        "survivor_validated": True,
+        "validation_stats": {
+            "source": "Skyrocket 1h: Price velocity accelerating + volume rising",
+            "generic_positive_symbols": "7/8",
+            "xrp_1h": "45.8% WR, 24 trades, Sharpe 1.56, +15.9%",
+            "btc_1h": "45.0% WR, 20 trades, Sharpe 1.38, +10.7%",
+            "ada_4h": "37.5% WR, 40 trades, +21.0%",
+        },
+    },
+    "SkyrocketComposite1hStrategy": {
+        "file": "incubator/agents/claude_code_01/crypto_skyrocket_detector_v1.py",
+        "agent": "claude_code_01",
+        "best_pair": "DOGEUSDT",
+        "best_params": {},
+        "tier1_sharpe": 2.18,
+        "passed_pairs": ["DOGEUSDT", "ETHUSDT", "BTCUSDT", "XRPUSDT", "SOLUSDT", "ADAUSDT", "AVAXUSDT"],
+        "survivor_validated": True,
+        "validation_stats": {
+            "source": "Skyrocket 1h composite: 10-factor score (vol,momentum,squeeze,RSI,MACD,body,accel)",
+            "generic_positive_symbols": "7/8",
+            "doge_4h": "48.3% WR, 29 trades, Sharpe 2.18, PF 3.16, +41.2%",
+            "doge_1d": "43.5% WR, 23 trades, +44.7%",
+            "eth_1d": "42.9% WR, 21 trades, +27.7%",
+        },
+    },
+    "SkyrocketComposite24hStrategy": {
+        "file": "incubator/agents/claude_code_01/crypto_skyrocket_detector_v1.py",
+        "agent": "claude_code_01",
+        "best_pair": "SOLUSDT",
+        "best_params": {},
+        "tier1_sharpe": 1.36,
+        "passed_pairs": ["SOLUSDT", "BTCUSDT", "XRPUSDT", "BNBUSDT", "ETHUSDT"],
+        "survivor_validated": True,
+        "validation_stats": {
+            "source": "Skyrocket 24h composite: 10-factor score (breakout,ema_stack,adx,vwap,vol)",
+            "sol_1d": "33.3% WR, 93 trades, +94.2%",
+            "btc_1d": "34.5% WR, 110 trades, +48.0%",
+            "xrp_4h": "44.8% WR, 58 trades, Sharpe 1.36, +49.6%",
+            "bnb_1d": "37.4% WR, 115 trades, +29.2%",
+        },
+    },
+    "SkyrocketMomentumStack24hStrategy": {
+        "file": "incubator/agents/claude_code_01/crypto_skyrocket_detector_v1.py",
+        "agent": "claude_code_01",
+        "best_pair": "BNBUSDT",
+        "best_params": {},
+        "tier1_sharpe": 0.98,
+        "passed_pairs": ["BNBUSDT", "ETHUSDT", "XRPUSDT", "BTCUSDT"],
+        "survivor_validated": True,
+        "validation_stats": {
+            "source": "Skyrocket 24h: RSI>60 + MACD>signal + EMA stack + vol>avg",
+            "bnb_1d": "50.9% WR, 57 trades, Sharpe 0.98, +67.7%",
+            "eth_1d": "43.8% WR, 32 trades, +32.0%",
+            "xrp_1d": "37.0% WR, 27 trades, +30.4%",
+        },
+    },
+    "SkyrocketVolumeProfile24hStrategy": {
+        "file": "incubator/agents/claude_code_01/crypto_skyrocket_detector_v1.py",
+        "agent": "claude_code_01",
+        "best_pair": "SOLUSDT",
+        "best_params": {},
+        "tier1_sharpe": 0.46,
+        "passed_pairs": ["SOLUSDT", "BTCUSDT"],
+        "survivor_validated": True,
+        "validation_stats": {
+            "source": "Skyrocket 24h: Above VWAP + volume accumulation + price > SMA50",
+            "sol_1d": "32.9% WR, 70 trades, +48.2%",
+            "btc_1d": "31.6% WR, 79 trades, +22.5%",
+        },
+    },
+    "SkyrocketVolumeSurge1hStrategy": {
+        "file": "incubator/agents/claude_code_01/crypto_skyrocket_detector_v1.py",
+        "agent": "claude_code_01",
+        "best_pair": "BTCUSDT",
+        "best_params": {},
+        "tier1_sharpe": 0.0,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+        "survivor_validated": False,
+        "validation_stats": {
+            "source": "Skyrocket 1h: Volume > 3x avg + price moving up + RSI rising",
+        },
+    },
+    "SkyrocketSqueezeBreak1hStrategy": {
+        "file": "incubator/agents/claude_code_01/crypto_skyrocket_detector_v1.py",
+        "agent": "claude_code_01",
+        "best_pair": "BTCUSDT",
+        "best_params": {},
+        "tier1_sharpe": 0.0,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+        "survivor_validated": False,
+        "validation_stats": {
+            "source": "Skyrocket 1h: BB squeeze breakout + volume > 2x avg",
+        },
+    },
+    "SkyrocketOrderFlowProxy1hStrategy": {
+        "file": "incubator/agents/claude_code_01/crypto_skyrocket_detector_v1.py",
+        "agent": "claude_code_01",
+        "best_pair": "BTCUSDT",
+        "best_params": {},
+        "tier1_sharpe": 0.0,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+        "survivor_validated": False,
+        "validation_stats": {
+            "source": "Skyrocket 1h: Large body candle + vol > 2.5x avg + close near high",
+        },
+    },
+    "SkyrocketBreakoutAccum24hStrategy": {
+        "file": "incubator/agents/claude_code_01/crypto_skyrocket_detector_v1.py",
+        "agent": "claude_code_01",
+        "best_pair": "BTCUSDT",
+        "best_params": {},
+        "tier1_sharpe": 0.0,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+        "survivor_validated": False,
+        "validation_stats": {
+            "source": "Skyrocket 24h: Price above 20-period high + accumulated volume",
+        },
+    },
+    "SkyrocketTrendIgnition24hStrategy": {
+        "file": "incubator/agents/claude_code_01/crypto_skyrocket_detector_v1.py",
+        "agent": "claude_code_01",
+        "best_pair": "BTCUSDT",
+        "best_params": {},
+        "tier1_sharpe": 0.0,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+        "survivor_validated": False,
+        "validation_stats": {
+            "source": "Skyrocket 24h: EMA(9) crosses EMA(21) + ADX>25 + vol above avg",
+        },
+    },
 }
 
-# Binance symbols to scan
-SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT"]
+# Binance symbols to scan — expanded to cover skyrocket detection symbols
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "ADAUSDT", "DOGEUSDT", "AVAXUSDT"]
 TIMEFRAME = "1h"
 LOOKBACK_BARS = 500  # enough for any indicator
 

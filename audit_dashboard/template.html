@@ -212,11 +212,20 @@ a:hover { text-decoration: underline; }
   font-size: 14px;
 }
 
+/* TP/SL Dial gauge */
+.dial-cell { text-align: center; padding: 2px 4px !important; }
+.dial-wrap { display: inline-block; position: relative; width: 64px; height: 40px; }
+.dial-wrap svg { width: 64px; height: 40px; }
+.dial-label { font-size: 9px; color: var(--text-dim); text-anchor: middle; }
+.dial-price { font-size: 8px; fill: var(--text); font-weight: 700; font-family: 'Consolas', monospace; }
+
 /* Responsive */
 @media (max-width: 768px) {
   .summary-row { grid-template-columns: repeat(2, 1fr); }
   .filter-bar { flex-direction: column; }
   .tab-btn { padding: 8px 10px; font-size: 12px; }
+  .dial-wrap { width: 52px; height: 34px; }
+  .dial-wrap svg { width: 52px; height: 34px; }
 }
 </style>
 </head>
@@ -389,6 +398,63 @@ function toEST(ts) {
 }
 
 // ── Picks table ──
+// ── TP/SL Dial Gauge ──
+function renderDial(pick) {
+  const entry = Number(pick.entry_price);
+  const tp = Number(pick.take_profit);
+  const sl = Number(pick.stop_loss);
+  if (!entry || !tp || !sl) return '<span style="color:var(--text-dim)">—</span>';
+  const isLong = (pick.direction || '').toUpperCase() !== 'SHORT';
+  // Use current_price from live data, or compute from PnL%
+  let cur = Number(pick.current_price) || 0;
+  if (!cur) {
+    const pnl = pick.pnl_pct || 0;
+    cur = isLong ? entry * (1 + pnl / 100) : entry * (1 - pnl / 100);
+  }
+  const range = Math.abs(tp - sl);
+  if (range === 0) return '—';
+  let pctPos;
+  if (isLong) { pctPos = (cur - sl) / (tp - sl); }
+  else { pctPos = (sl - cur) / (sl - tp); }
+  pctPos = Math.max(-0.15, Math.min(1.15, pctPos));
+  const cx = 32, cy = 34, r = 26;
+  const entryPct = isLong ? (entry - sl) / (tp - sl) : (sl - entry) / (sl - tp);
+  const entryAngle = Math.PI * (1 - Math.max(0, Math.min(1, entryPct)));
+  const needleAngle = Math.PI * (1 - pctPos);
+  function arcPt(a) { return { x: cx + r * Math.cos(a), y: cy - r * Math.sin(a) }; }
+  const slPt = arcPt(Math.PI), tpPt = arcPt(0);
+  const nx = cx + (r - 4) * Math.cos(needleAngle);
+  const ny = cy - (r - 4) * Math.sin(needleAngle);
+  let needleColor;
+  if (pctPos >= 0.7) needleColor = '#4caf50';
+  else if (pctPos >= 0.35) needleColor = '#f59e0b';
+  else needleColor = '#f44336';
+  const midAngle = Math.PI * 0.5;
+  function arcPath(a1, a2) {
+    const p1 = arcPt(a1), p2 = arcPt(a2);
+    return `M ${p1.x} ${p1.y} A ${r} ${r} 0 0 1 ${p2.x} ${p2.y}`;
+  }
+  function fmtP(v) {
+    if (v >= 10000) return (v/1000).toFixed(1) + 'k';
+    if (v >= 100) return v.toFixed(0);
+    if (v >= 1) return v.toFixed(2);
+    return v.toPrecision(3);
+  }
+  return `<div class="dial-wrap" title="SL: ${sl} | Entry: ${entry} | Current: ${cur.toFixed(2)} | TP: ${tp}">
+    <svg viewBox="0 0 64 42">
+      <path d="${arcPath(Math.PI, midAngle)}" fill="none" stroke="rgba(244,67,54,0.3)" stroke-width="4" stroke-linecap="round"/>
+      <path d="${arcPath(midAngle, 0)}" fill="none" stroke="rgba(76,175,80,0.3)" stroke-width="4" stroke-linecap="round"/>
+      <line x1="${cx + r*Math.cos(entryAngle)}" y1="${cy - r*Math.sin(entryAngle)}" x2="${cx + (r-8)*Math.cos(entryAngle)}" y2="${cy - (r-8)*Math.sin(entryAngle)}" stroke="var(--text-dim)" stroke-width="1.5" stroke-linecap="round"/>
+      <line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="${needleColor}" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="${cx}" cy="${cy}" r="2.5" fill="${needleColor}"/>
+      <circle cx="${nx}" cy="${ny}" r="1.5" fill="${needleColor}"/>
+      <text x="${slPt.x + 2}" y="${slPt.y + 2}" text-anchor="start" fill="var(--red)" font-size="7">SL</text>
+      <text x="${tpPt.x - 2}" y="${tpPt.y + 2}" text-anchor="end" fill="var(--green)" font-size="7">TP</text>
+      <text x="${cx}" y="${cy + 9}" text-anchor="middle" fill="${needleColor}" font-size="8" font-weight="700" font-family="Consolas,monospace">${fmtP(cur)}</text>
+    </svg>
+  </div>`;
+}
+
 const numCols = new Set(['entry_price','take_profit','stop_loss','confidence','pnl_pct','tp_remaining_pct','sl_remaining_pct','age_hours']);
 function picksTable(picks, cols) {
   if (!picks.length) return '<div class="empty-state">No picks match the current filters.</div>';
@@ -396,6 +462,7 @@ function picksTable(picks, cols) {
   const rows = picks.map(p => {
     const tds = cols.map(c => {
       const v = p[c.key];
+      if (c.key === 'dial') return `<td class="dial-cell">${renderDial(p)}</td>`;
       if (c.key === 'asset_class') return `<td>${acBadge(v)}</td>`;
       if (c.key === 'direction') return `<td>${dirBadge(v)}</td>`;
       if (c.key === 'pnl_pct') return `<td class="num ${pnlClass(v)}">${fmtPct(v)}</td>`;
@@ -427,6 +494,7 @@ function picksTable(picks, cols) {
 const activeCols = [
   {key:'symbol',label:'Symbol'},{key:'direction',label:'Dir'},{key:'asset_class',label:'Asset'},
   {key:'source_system',label:'System'},{key:'strategy',label:'Strategy'},
+  {key:'dial',label:'Price Dial'},
   {key:'entry_price',label:'Entry'},{key:'take_profit',label:'TP'},{key:'stop_loss',label:'SL'},
   {key:'confidence',label:'Conf'},{key:'pnl_pct',label:'PnL%'},
   {key:'tp_remaining_pct',label:'TP Rem%'},{key:'sl_remaining_pct',label:'SL Buf%'},

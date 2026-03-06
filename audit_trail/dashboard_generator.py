@@ -21,6 +21,8 @@ import sys
 import traceback
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
+from urllib.request import urlopen, Request
+from urllib.error import HTTPError, URLError
 
 ROOT = Path(__file__).resolve().parent.parent
 LOCK_FILE = ROOT / "audit_trail" / "data" / ".generator.lock"
@@ -58,6 +60,107 @@ def _release_lock():
         LOCK_FILE.unlink(missing_ok=True)
     except Exception:
         pass
+
+
+# ── Live price fetcher (Binance) ──
+
+def _fetch_live_prices(symbols: list[str]) -> dict[str, float]:
+    """Batch-fetch current prices from Binance for a list of symbols.
+
+    Uses the /api/v3/ticker/price endpoint.
+    Returns dict mapping symbol -> current price.
+    Falls back gracefully on failure.
+    """
+    prices = {}
+    if not symbols:
+        return prices
+
+    # Binance batch endpoint: fetch all tickers at once (faster than individual)
+    try:
+        req = Request(
+            "https://api.binance.com/api/v3/ticker/price",
+            headers={"User-Agent": "AuditDashboard/1.0"},
+        )
+        with urlopen(req, timeout=10) as resp:
+            data = json.loads(resp.read())
+        # Index by symbol
+        all_prices = {item["symbol"]: float(item["price"]) for item in data}
+
+        for sym in symbols:
+            clean = sym.upper().replace("-", "").replace("/", "").replace("_", "")
+            # Try exact match first
+            if clean in all_prices:
+                prices[sym] = all_prices[clean]
+            # Try common suffixes
+            elif clean + "USDT" not in clean and clean.replace("USD", "USDT") in all_prices:
+                prices[sym] = all_prices[clean.replace("USD", "USDT")]
+            # Try stripping trailing T (BTCUSDT vs BTCUSD)
+            elif clean + "T" in all_prices:
+                prices[sym] = all_prices[clean + "T"]
+        log.info("  Live prices fetched: %d/%d symbols matched", len(prices), len(symbols))
+    except Exception as e:
+        log.warning("Failed to fetch live prices from Binance: %s", e)
+
+    return prices
+
+
+def _enrich_active_picks_with_live_prices(active_picks: list[dict]):
+    """Fetch live prices and update PnL%, TP Remaining%, SL Buffer% for active picks."""
+    # Collect unique symbols
+    symbols = list({p["symbol"] for p in active_picks if p.get("symbol")})
+    if not symbols:
+        return
+
+    prices = _fetch_live_prices(symbols)
+    if not prices:
+        return
+
+    enriched = 0
+    for p in active_picks:
+        sym = p.get("symbol", "")
+        if sym not in prices:
+            continue
+
+        current = prices[sym]
+        entry_val = p.get("entry_price", 0)
+        tp_val = p.get("take_profit", 0)
+        sl_val = p.get("stop_loss", 0)
+        direction = p.get("direction", "")
+
+        if not entry_val or entry_val <= 0:
+            continue
+
+        # Calculate live PnL%
+        if direction == "SHORT":
+            p["pnl_pct"] = round((entry_val - current) / entry_val * 100, 4)
+        else:
+            p["pnl_pct"] = round((current - entry_val) / entry_val * 100, 4)
+
+        # Recalculate TP remaining% and SL buffer%
+        if tp_val > 0 and sl_val > 0:
+            try:
+                if direction == "LONG":
+                    tp_range = tp_val - entry_val
+                    sl_range = entry_val - sl_val
+                    if tp_range > 0:
+                        p["tp_remaining_pct"] = round(max(0, (tp_val - current) / tp_range * 100), 1)
+                    if sl_range > 0:
+                        p["sl_remaining_pct"] = round(max(0, (current - sl_val) / sl_range * 100), 1)
+                else:  # SHORT
+                    tp_range = entry_val - tp_val
+                    sl_range = sl_val - entry_val
+                    if tp_range > 0:
+                        p["tp_remaining_pct"] = round(max(0, (current - tp_val) / tp_range * 100), 1)
+                    if sl_range > 0:
+                        p["sl_remaining_pct"] = round(max(0, (sl_val - current) / sl_range * 100), 1)
+            except Exception:
+                pass
+
+        # Store current price for the dial
+        p["current_price"] = current
+        enriched += 1
+
+    log.info("  Enriched %d/%d active picks with live prices", enriched, len(active_picks))
 
 
 # ── Safe readers ──
@@ -802,6 +905,10 @@ def generate():
     log.info("Generating unified audit dashboard payload...")
 
     active, closed = collect_all_picks()
+
+    # Enrich active picks with live prices from Binance
+    _enrich_active_picks_with_live_prices(active)
+
     systems = collect_system_stats(active, closed)
     portfolios = collect_portfolios()
     audit_events = collect_audit_events(50)
