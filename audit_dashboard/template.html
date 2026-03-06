@@ -574,6 +574,7 @@ function picksTable(picks, cols) {
       // Recent performance metrics for top 5‑10 picks
       if (c.key === 'recent_pnl') return `<td class="num">${v != null ? fmtPct(v) : '—'}</td>`;
       if (c.key === 'recent_max_dd') return `<td class="num" style="color:${v != null && v < 5 ? 'var(--green)' : 'var(--red)'}">${v != null ? fmt(v,1)+'%' : '—'}</td>`;
+      if (c.key === 'recent_score') return `<td class="num" style="color:${v != null && v >= 70 ? 'var(--green)' : v >= 45 ? 'var(--yellow)' : 'var(--red)'}">${v != null ? v : '—'}</td>`;
       if (c.key === 'entry_price' || c.key === 'take_profit' || c.key === 'stop_loss')
         return `<td class="num">${v ? Number(v).toPrecision(6) : '—'}</td>`;
       if (c.key === 'source_system') return `<td>${(v||'').replace(/_/g, ' ')}</td>`;
@@ -621,6 +622,8 @@ const activeCols = [
   {key:'price_position',label:'Price Pos'},{key:'tp_remaining_pct',label:'TP Rem%'},{key:'sl_remaining_pct',label:'SL Buf%'},
   {key:'dist_sl_pct',label:'Dist SL%'},
   {key:'age_hours',label:'Age'},{key:'timestamp',label:'Time'},
+  // Recent strategy performance score (based on top 5‑10 picks)
+  {key:'recent_score',label:'Recent Score'},
 ];
 const closedCols = [
   {key:'symbol',label:'Symbol'},{key:'direction',label:'Dir'},{key:'asset_class',label:'Asset'},
@@ -673,6 +676,12 @@ function renderPicks() {
 
     // 5. No-conflict bonus (10%) — picks on unconflicted symbols score higher
     breakdown.noConflict = p.has_conflict ? 0 : 100;
+    // Recent picks performance score (0-100) based on recent PnL and max drawdown
+    const recentPnl = p.recent_pnl ?? 0; // percentage
+    const recentDd = p.recent_max_dd ?? 0; // percentage
+    // Simple heuristic: prioritize positive PnL and low drawdown
+    const recentScoreRaw = recentPnl - recentDd;
+    breakdown.recentScore = Math.round(Math.max(0, Math.min(100, recentScoreRaw)));
 
     // Weighted composite
     const total = Math.round(
