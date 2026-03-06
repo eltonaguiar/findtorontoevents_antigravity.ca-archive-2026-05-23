@@ -2040,12 +2040,21 @@ function renderActiveTrades() {
   for (const s of BABY_STRATS) {
     for (const pick of (s.forwardLivePicks || [])) {
       const sym = pick.symbol || pick.pair || "?";
-      const dir = (pick.direction || pick.signal_type || "?").toUpperCase();
+      let rawDir = (pick.direction || pick.signal_type || pick.side || "?").toUpperCase();
+      // Normalize BUY/SELL → LONG/SHORT for display
+      if (rawDir === "BUY") rawDir = "LONG";
+      if (rawDir === "SELL") rawDir = "SHORT";
+      const dir = rawDir;
       const entry = pick.entry_price || pick.entryPrice || pick.entry || 0;
       const tp = pick.take_profit || pick.targetPrice || pick.tp || 0;
       const sl = pick.stop_loss || pick.stopPrice || pick.sl || 0;
-      const entryDate = pick.entry_date || pick.entryDate || pick.timestamp || pick.issued_at || "";
-      allOpen.push({ strategy: s.name, bundle: bundleMap[s.name] || "—", symbol: sym, dir, entry, tp, sl, entryDate });
+      const entryDate = pick.entry_date || pick.entryDate || pick.timestamp || pick.issued_at || pick.generated_at || "";
+      // Calculate current price from DASHBOARD_DATA prices if available
+      let currentPrice = pick.current_price || 0;
+      if (!currentPrice && sym && DASHBOARD_DATA?.prices) {
+        currentPrice = DASHBOARD_DATA.prices[sym] || DASHBOARD_DATA.prices[sym.replace("USDT", "/USDT")] || 0;
+      }
+      allOpen.push({ strategy: s.name, bundle: bundleMap[s.name] || "—", symbol: sym, dir, entry, tp, sl, entryDate, currentPrice });
     }
   }
 
@@ -2072,7 +2081,7 @@ function filterActiveTrades(strat) {
 function renderActiveTradesTable(trades) {
   const tbody = document.getElementById("active-trades-tbody");
   if (!trades.length) {
-    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#666;padding:20px">No active trades</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;color:#666;padding:20px">No active trades</td></tr>';
     return;
   }
   tbody.innerHTML = trades.map(p => {
@@ -2085,6 +2094,39 @@ function renderActiveTradesTable(trades) {
       } catch {}
     }
     const fmtP = v => v ? (v < 1 ? Number(v).toFixed(6) : Number(v).toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2})) : "--";
+
+    // PnL % calculation
+    let pnlStr = "--";
+    let pnlColor = "#888";
+    if (p.entry && p.currentPrice) {
+      const pnl = p.dir === "LONG"
+        ? ((p.currentPrice - p.entry) / p.entry) * 100
+        : ((p.entry - p.currentPrice) / p.entry) * 100;
+      pnlStr = (pnl >= 0 ? "+" : "") + pnl.toFixed(2) + "%";
+      pnlColor = pnl >= 0 ? "#22c55e" : "#ef4444";
+    }
+
+    // Price position gauge (SL ← entry → TP)
+    let gaugeHtml = "--";
+    if (p.entry && p.tp && p.sl && p.currentPrice) {
+      const range = Math.abs(p.tp - p.sl);
+      if (range > 0) {
+        const isLong = p.dir === "LONG";
+        const slSide = isLong ? p.sl : p.tp;
+        const tpSide = isLong ? p.tp : p.sl;
+        // Position: 0% = SL, 100% = TP
+        const pos = ((p.currentPrice - slSide) / (tpSide - slSide)) * 100;
+        const clamped = Math.max(0, Math.min(100, pos));
+        const entryPos = ((p.entry - slSide) / (tpSide - slSide)) * 100;
+        const entryClamped = Math.max(0, Math.min(100, entryPos));
+        const barColor = pos >= entryPos ? "#22c55e" : "#ef4444";
+        gaugeHtml = `<div style="position:relative;width:100px;height:16px;background:linear-gradient(90deg,#ef4444 0%,#f59e0b 50%,#22c55e 100%);border-radius:4px;overflow:hidden" title="SL ← Price → TP: ${clamped.toFixed(0)}%">
+          <div style="position:absolute;left:${entryClamped}%;top:0;width:2px;height:100%;background:#fff;opacity:.5" title="Entry"></div>
+          <div style="position:absolute;left:${clamped}%;top:1px;width:8px;height:14px;margin-left:-4px;background:${barColor};border:1px solid #fff;border-radius:3px" title="Current: ${clamped.toFixed(0)}%"></div>
+        </div>`;
+      }
+    }
+
     return `<tr>
       <td style="font-weight:600;font-size:.78rem;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${p.strategy}">${p.strategy.slice(0, 30)}</td>
       <td style="font-size:.72rem;color:#888">${p.bundle.slice(0, 25)}</td>
@@ -2093,6 +2135,8 @@ function renderActiveTradesTable(trades) {
       <td>$${fmtP(p.entry)}</td>
       <td>$${fmtP(p.tp)}</td>
       <td>$${fmtP(p.sl)}</td>
+      <td style="font-weight:600;color:${pnlColor}">${pnlStr}</td>
+      <td>${gaugeHtml}</td>
       <td style="font-size:.72rem;white-space:nowrap">${dateStr}</td>
     </tr>`;
   }).join("");
@@ -2137,6 +2181,29 @@ async function loadBabyStrats() {
   BABY_STRATS = Array.isArray(DASHBOARD_DATA.strategies)
     ? DASHBOARD_DATA.strategies.map(mapStrategy)
     : [];
+
+  // Fetch live prices from Binance for active trade PnL/gauge
+  try {
+    const symbols = new Set();
+    for (const s of BABY_STRATS) {
+      for (const pick of (s.forwardLivePicks || [])) {
+        const sym = pick.symbol || pick.pair;
+        if (sym) symbols.add(sym.replace("/", ""));
+      }
+    }
+    if (symbols.size > 0) {
+      const symList = JSON.stringify([...symbols]);
+      const priceResp = await fetch(`https://api.binance.com/api/v3/ticker/price?symbols=${encodeURIComponent(symList)}`);
+      if (priceResp.ok) {
+        const priceData = await priceResp.json();
+        DASHBOARD_DATA.prices = {};
+        for (const p of priceData) {
+          DASHBOARD_DATA.prices[p.symbol] = parseFloat(p.price);
+        }
+      }
+    }
+  } catch (e) { console.log("Price fetch failed (non-fatal):", e?.message); }
+
   renderAll();
 }
 
