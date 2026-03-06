@@ -967,6 +967,15 @@ def aggregate() -> List[Dict]:
             print(f"  [AUDIT] Run {_audit_run_id[:8]}... logged: {_audit_raw_count} raw, {len(aggregated)} consensus")
         except Exception as e:
             print(f"  [AUDIT] Failed to finish run: {e}")
+        # Flush WAL to main DB file so git picks up changes
+        try:
+            from audit_trail.db import get_connection, close as audit_close
+            conn = get_connection()
+            conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            audit_close()
+            print("  [AUDIT] WAL checkpoint + close done")
+        except Exception as e:
+            print(f"  [AUDIT] WAL checkpoint warning: {e}")
 
     return aggregated
 

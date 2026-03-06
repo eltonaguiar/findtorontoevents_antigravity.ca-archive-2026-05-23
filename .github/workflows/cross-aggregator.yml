@@ -184,7 +184,7 @@ jobs:
           git add data/freshpicks_gate_state.json 2>/dev/null || true
           git add data/elite_picks.json data/experimental_picks.json 2>/dev/null || true
           git add data/dna_master_picks.db 2>/dev/null || true
-          git add data/audit_trail.db 2>/dev/null || true
+          git add data/audit_trail.db data/audit_trail.db-wal data/audit_trail.db-shm 2>/dev/null || true
           git add cross_aggregation/data/super_signals.json 2>/dev/null || true
           if git diff --staged --quiet; then
             echo "No changes to commit"
