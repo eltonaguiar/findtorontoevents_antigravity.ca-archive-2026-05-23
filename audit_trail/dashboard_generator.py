@@ -931,7 +931,7 @@ def collect_backtest_vs_forward():
     cg_db = ROOT / "coinglass_strategies" / "data" / "coinglass.db"
     if cg_db.exists():
         try:
-            # Try closed positions first
+            # Try closed positions first (positions table has pnl_pct)
             cg_signals = _safe_sqlite(cg_db, """
                 SELECT s.strategy, COUNT(p.id) as total,
                        SUM(CASE WHEN p.pnl_pct > 0 THEN 1 ELSE 0 END) as wins,
@@ -958,7 +958,7 @@ def collect_backtest_vs_forward():
                 })
                 seen.add(name)
 
-            # Fallback: show signal count for strategies with no closed positions yet
+            # Fallback: show strategies with signals but no closed positions yet
             cg_signal_counts = _safe_sqlite(cg_db, """
                 SELECT strategy, COUNT(*) as signal_count
                 FROM signals GROUP BY strategy
@@ -976,7 +976,7 @@ def collect_backtest_vs_forward():
                     "bt_trades": 0,
                     "fwd_trades": 0,
                     "fwd_signals": r.get("signal_count", 0),
-                    "note": "No closed positions yet — forward testing",
+                    "note": "No closed positions yet",
                 })
                 seen.add(name)
         except Exception as e:

@@ -518,8 +518,8 @@ const colTips = {
   'entry_price': 'Entry = Price at which the position was opened.',
   'take_profit': 'TP = Target price for profit. Trade closes automatically when hit.',
   'stop_loss': 'SL = Maximum loss price. Trade closes automatically when hit to limit downside.',
-  'tp_remaining_pct': 'To TP = How far price must still travel to reach Take Profit. Lower = closer to profit target.',
-  'rr_ratio': 'R:R = Risk-to-Reward ratio. TP distance / SL distance. Higher = better reward for the risk taken. 2:1+ is good.',
+  'tp_remaining_pct': 'TP Rem% = How far price must still travel to reach Take Profit. Lower = closer to TP (good for longs in profit).',
+  'sl_remaining_pct': 'SL Buf% = Safety buffer before Stop Loss is hit. Higher = more room before being stopped out (safer).',
   'pnl_pct': 'PnL% = Unrealized profit/loss since entry. Green = profitable, red = losing.',
   'confidence': 'Conf = Strategy confidence score (0.0\u20131.0). Calculated from signal strength indicators like Z-scores, RSI extremes, volume confirmation, and multi-factor alignment. Higher = more factors agree on the trade direction.',
   'age_hours': 'Age = Hours since signal was generated. Fresher signals are more actionable.',
@@ -580,15 +580,13 @@ function picksTable(picks, cols) {
           : (v >= 70 ? 'var(--green)' : v >= 40 ? 'var(--yellow)' : 'var(--red)');
         return `<td class="num" style="color:${color}">${fmt(v)}%</td>`;
       }
-      if (c.key === 'rr_ratio') {
-        const entry = parseFloat(p.entry_price), tp = parseFloat(p.take_profit), sl = parseFloat(p.stop_loss);
-        if (!entry || !tp || !sl) return '<td class="num" style="color:var(--text-dim)">\u2014</td>';
-        const risk = Math.abs(entry - sl);
-        const reward = Math.abs(tp - entry);
-        if (risk <= 0) return '<td class="num" style="color:var(--text-dim)">\u2014</td>';
-        const rr = reward / risk;
-        const color = rr >= 2 ? 'var(--green)' : rr >= 1.5 ? 'var(--yellow)' : 'var(--red)';
-        return `<td class="num" style="color:${color}">${rr.toFixed(1)}:1</td>`;
+      if (c.key === 'dist_sl_pct') {
+        const entry = parseFloat(p.entry_price), sl = parseFloat(p.stop_loss);
+        if (!entry || !sl) return '<td class="num" style="color:var(--text-dim)">\u2014</td>';
+        let distPct = ((sl - entry) / entry * 100);
+        if (p.direction === 'SHORT') distPct = -distPct;
+        const color = Math.abs(distPct) <= 2 ? 'var(--yellow)' : Math.abs(distPct) <= 5 ? 'var(--text)' : 'var(--red)';
+        return `<td class="num" style="color:${color}">${distPct >= 0 ? '+' : ''}${distPct.toFixed(2)}%</td>`;
       }
       if (c.key === 'age_hours') {
         if (v == null) return '<td class="num" style="color:var(--text-dim)">—</td>';
@@ -608,7 +606,8 @@ const activeCols = [
   {key:'source_system',label:'System'},{key:'strategy',label:'Strategy'},
   {key:'entry_price',label:'Entry'},{key:'take_profit',label:'TP'},{key:'stop_loss',label:'SL'},
   {key:'confidence',label:'Conf'},{key:'pnl_pct',label:'PnL%'},
-  {key:'price_position',label:'Price Pos'},{key:'rr_ratio',label:'R:R'},{key:'tp_remaining_pct',label:'To TP'},
+  {key:'price_position',label:'Price Pos'},{key:'tp_remaining_pct',label:'TP Rem%'},{key:'sl_remaining_pct',label:'SL Buf%'},
+  {key:'dist_sl_pct',label:'Dist SL%'},
   {key:'age_hours',label:'Age'},{key:'timestamp',label:'Time'},
 ];
 const closedCols = [
@@ -620,7 +619,6 @@ const closedCols = [
 
 function renderPicks() {
   const f = getFilters();
-  // Filter active picks based on UI filters
   let activePicks = (D.picks?.active || []).filter(p => matchFilter(p, f));
   // Auto‑remove stale low‑impact picks: hide picks older than 48 h unless they have significant PnL (>1%).
   activePicks = activePicks.filter(p => {
