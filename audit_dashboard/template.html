@@ -364,6 +364,92 @@ function showStrategyPopup(iconElem, strategyName) {
 // __DASHBOARD_DATA_PLACEHOLDER__
 const D = window.DASHBOARD_DATA || {};
 
+// ── Live Price Updater — fetches current prices and updates PnL ──
+async function fetchLivePrices() {
+  const picks = D.picks?.active || [];
+  if (!picks.length) return;
+  // Collect unique crypto symbols (XXXUSDT format)
+  const cryptoSyms = [...new Set(picks
+    .filter(p => (p.symbol||'').endsWith('USDT') || (p.symbol||'').endsWith('USD'))
+    .map(p => p.symbol.replace(/-/g,''))
+  )];
+  if (!cryptoSyms.length) return;
+  const priceMap = {};
+  // Try Binance first (all prices in one call)
+  try {
+    const resp = await fetch('https://api.binance.com/api/v3/ticker/price');
+    if (resp.ok) {
+      const tickers = await resp.json();
+      for (const t of tickers) priceMap[t.symbol] = parseFloat(t.price);
+    }
+  } catch(e) {}
+  // Fallback: CoinGecko for missing symbols
+  if (Object.keys(priceMap).length === 0) {
+    try {
+      const ids = cryptoSyms.map(s => s.replace(/USDT$/,'').replace(/USD$/,'').toLowerCase()).join(',');
+      const resp = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd`);
+      if (resp.ok) {
+        const data = await resp.json();
+        for (const [id, v] of Object.entries(data)) {
+          priceMap[id.toUpperCase() + 'USDT'] = v.usd;
+        }
+      }
+    } catch(e) {}
+  }
+  if (Object.keys(priceMap).length === 0) return;
+  // Update each pick with live price and recompute PnL
+  let updated = 0;
+  for (const p of picks) {
+    const sym = (p.symbol||'').replace(/-/g,'');
+    const livePrice = priceMap[sym] || priceMap[sym.replace(/USD$/,'USDT')];
+    if (!livePrice || !p.entry_price) continue;
+    const entry = parseFloat(p.entry_price);
+    if (!entry) continue;
+    p._livePrice = livePrice;
+    // Compute PnL from live price
+    if (p.direction === 'SHORT') {
+      p.pnl_pct = parseFloat(((entry - livePrice) / entry * 100).toFixed(4));
+    } else {
+      p.pnl_pct = parseFloat(((livePrice - entry) / entry * 100).toFixed(4));
+    }
+    // Recompute TP remaining and SL remaining with live price
+    const tp = parseFloat(p.take_profit), sl = parseFloat(p.stop_loss);
+    if (tp && sl && entry) {
+      const tpDist = Math.abs(tp - entry), slDist = Math.abs(sl - entry);
+      const total = tpDist + slDist;
+      if (total > 0) {
+        if (p.direction === 'SHORT') {
+          const progress = (entry - livePrice) / (entry - tp);
+          p.tp_remaining_pct = parseFloat(Math.max(0, Math.min(100, (1 - progress) * 100)).toFixed(1));
+          const slProgress = (livePrice - entry) / (sl - entry);
+          p.sl_remaining_pct = parseFloat(Math.max(0, Math.min(100, (1 - slProgress) * 100)).toFixed(1));
+        } else {
+          const progress = (livePrice - entry) / (tp - entry);
+          p.tp_remaining_pct = parseFloat(Math.max(0, Math.min(100, (1 - progress) * 100)).toFixed(1));
+          const slProgress = (entry - livePrice) / (entry - sl);
+          p.sl_remaining_pct = parseFloat(Math.max(0, Math.min(100, (1 - slProgress) * 100)).toFixed(1));
+        }
+        // Price position for gauge (0=SL, 100=TP)
+        if (p.direction === 'SHORT') {
+          p.price_position = parseFloat(((entry - livePrice) / total * 100 + slDist/total*100).toFixed(1));
+        } else {
+          p.price_position = parseFloat(((livePrice - sl) / total * 100).toFixed(1));
+        }
+      }
+    }
+    updated++;
+  }
+  if (updated > 0) {
+    const indicator = document.createElement('span');
+    indicator.style.cssText = 'color:#22c55e;font-size:11px;margin-left:8px;';
+    indicator.textContent = `Live prices: ${updated} picks updated`;
+    const bar = document.querySelector('.filter-bar');
+    if (bar) bar.appendChild(indicator);
+    setTimeout(() => indicator.remove(), 5000);
+    renderPicks();
+  }
+}
+
 // ── Helpers ──
 const fmt = (n, d=1) => n != null ? Number(n).toFixed(d) : '—';
 const fmtPct = (n) => n != null ? (n >= 0 ? '+' : '') + Number(n).toFixed(2) + '%' : '—';
@@ -672,13 +758,13 @@ const allActiveCols = [
   {key:'source_system',label:'System', default:true},
   {key:'strategy',label:'Strategy', default:true},
   {key:'entry_price',label:'Entry', default:true},
-  {key:'take_profit',label:'TP', default:false},
-  {key:'stop_loss',label:'SL', default:false},
+  {key:'take_profit',label:'TP', default:true},
+  {key:'stop_loss',label:'SL', default:true},
   {key:'confidence',label:'Conf', default:true},
   {key:'pnl_pct',label:'PnL%', default:true},
-  {key:'bt_win_rate',label:'BT WR%', default:true},
+  {key:'bt_win_rate',label:'BT WR%', default:false},
   {key:'bt_profit_factor',label:'BT PF', default:false},
-  {key:'recent_pnl',label:'Recent PnL%', default:true},
+  {key:'recent_pnl',label:'Recent PnL%', default:false},
   {key:'recent_max_dd',label:'Recent Max DD%', default:false},
   {key:'price_position',label:'Price Pos', default:true},
   {key:'rr_ratio',label:'R:R', default:true},
@@ -1535,6 +1621,8 @@ function init() {
   populateFilters();
   renderOverview();
   renderPicks();
+  // Fetch live prices and update PnL after initial render
+  fetchLivePrices();
   renderPortfolios();
   renderDashboards();
   renderSystems();
