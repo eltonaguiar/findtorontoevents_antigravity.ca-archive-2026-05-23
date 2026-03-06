@@ -316,6 +316,7 @@ def _update_meta_forward(
     # Individual trade records for audit trail
     meta["forward_trades"] = [
         {
+            "symbol": "BTCUSDT",
             "entry_time": str(t.entry_time),
             "exit_time": str(t.exit_time),
             "direction": str(t.direction),
