@@ -98,6 +98,71 @@ def _float(v):
         return 0.0
 
 
+# ── Confidence extraction (handles varied source formats) ──
+
+_TEXT_CONFIDENCE_MAP = {
+    "very high": 0.90, "high": 0.80, "medium-high": 0.72,
+    "medium": 0.65, "moderate": 0.60, "low-medium": 0.50,
+    "low": 0.40, "very low": 0.25,
+}
+
+def _extract_confidence(raw: dict) -> float:
+    """Extract numeric confidence from any pick source format.
+
+    Handles: numeric confidence, text confidence (HIGH/MEDIUM/LOW),
+    sentiment_score, probability, ml_score, score, win_rate, sharpe-derived.
+    """
+    # Try numeric confidence fields first
+    for key in ("confidence", "ml_score", "score", "probability"):
+        val = raw.get(key)
+        if val is not None:
+            # Handle text values like "HIGH", "MEDIUM", "LOW"
+            if isinstance(val, str):
+                mapped = _TEXT_CONFIDENCE_MAP.get(val.strip().lower())
+                if mapped is not None:
+                    return mapped
+                # Try parsing as number
+                try:
+                    return float(val)
+                except (ValueError, TypeError):
+                    continue
+            try:
+                fval = float(val)
+                if fval > 0:
+                    return min(fval, 1.0) if fval <= 1.0 else min(fval / 100.0, 1.0)
+            except (ValueError, TypeError):
+                continue
+
+    # Fallback: sentiment_score (predictions system)
+    sent = raw.get("sentiment_score", raw.get("sentiment"))
+    if sent is not None:
+        try:
+            return min(float(sent), 1.0)
+        except (ValueError, TypeError):
+            pass
+
+    # Fallback: win_rate as confidence proxy
+    wr = raw.get("win_rate", raw.get("winRate", raw.get("wr")))
+    if wr is not None:
+        try:
+            wrval = float(wr)
+            return min(wrval, 1.0) if wrval <= 1.0 else min(wrval / 100.0, 1.0)
+        except (ValueError, TypeError):
+            pass
+
+    # Fallback: sharpe ratio as confidence proxy (Sharpe > 2 = high confidence)
+    sharpe = raw.get("sharpe", raw.get("sharpe_ratio"))
+    if sharpe is not None:
+        try:
+            sv = float(sharpe)
+            if sv > 0:
+                return min(0.90, 0.40 + sv * 0.15)
+        except (ValueError, TypeError):
+            pass
+
+    return 0.0
+
+
 # ── Asset class derivation ──
 
 _CRYPTO_SUFFIXES = ("USDT", "BTC", "ETH", "BUSD", "USDC", "USD")
@@ -173,7 +238,7 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
                   raw.get("tp", raw.get("tp_price", raw.get("tp_pct", 0)))))
     sl = raw.get("stop_loss", raw.get("stopPrice",
                   raw.get("sl", raw.get("sl_price", raw.get("sl_pct", 0)))))
-    conf = raw.get("confidence", raw.get("ml_score", raw.get("score", 0)))
+    conf = _extract_confidence(raw)
     strategy = raw.get("strategy", raw.get("strategy_name", raw.get("algorithm", "")))
     pnl = raw.get("pnl_pct", raw.get("unrealized_pnl_pct", raw.get("pnl_dollar", 0)))
     exit_reason = raw.get("exit_reason", raw.get("close_reason", raw.get("resolved_reason", "")))
@@ -195,7 +260,7 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
 
     tp_val = _float(tp)
     sl_val = _float(sl)
-    conf_val = _float(conf)
+    conf_val = conf  # Already a float from _extract_confidence()
 
     # Timestamp extraction (each system uses different field names)
     _ts_keys = ("timestamp", "entry_date", "entryDate", "created_at", "generated_at",
@@ -360,7 +425,18 @@ def collect_all_picks():
         bsd_count = 0
         for strat in bsd.get("strategies", []):
             ft = strat.get("forward_trades", [])
+            # Derive confidence from parent strategy metrics if trade has none
+            strat_wr = _float(strat.get("win_rate", strat.get("wr", 0)))
+            strat_sharpe = _float(strat.get("sharpe", strat.get("sharpe_ratio", 0)))
+            strat_conf = 0
+            if strat_wr > 0:
+                strat_conf = min(0.90, strat_wr if strat_wr <= 1.0 else strat_wr / 100.0)
+            elif strat_sharpe > 0:
+                strat_conf = min(0.90, 0.40 + strat_sharpe * 0.15)
             for t in ft:
+                trade_conf = t.get("confidence", 0)
+                if not trade_conf or _float(trade_conf) == 0:
+                    trade_conf = strat_conf if strat_conf > 0 else 0.55  # default moderate
                 pick = {
                     "symbol": t.get("symbol", strat.get("symbol", "BTCUSDT")),
                     "direction": t.get("direction", ""),
@@ -371,7 +447,7 @@ def collect_all_picks():
                     "strategy": strat.get("name", ""),
                     "timestamp": t.get("exit_time", t.get("entry_time", "")),
                     "exit_reason": t.get("exit_reason", ""),
-                    "confidence": t.get("confidence", 0),
+                    "confidence": trade_conf,
                 }
                 status = "CLOSED" if t.get("pnl_pct") is not None else "OPEN"
                 bucket = closed if status == "CLOSED" else active
