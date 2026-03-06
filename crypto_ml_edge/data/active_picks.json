@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-03-05T13:04:34Z",
+  "generated_at": "2026-03-06T02:09:51Z",
   "engine_version": "1.0.0",
   "capital_base": 10000,
   "picks": [
@@ -136,54 +136,6 @@
       "last_checked": "2026-03-05T08:45:07Z"
     },
     {
-      "id": "vix_spike_intraday::SPY::2026-03-03",
-      "pair": "SPY",
-      "symbol_display": "SPY",
-      "asset_class": "ETF",
-      "asset_description": "S&P 500 ETF",
-      "timeframe": "1d",
-      "direction": "long",
-      "confidence": 0.8,
-      "tier": "MEDIUM",
-      "entry_price": 686.38,
-      "tp_price": 696.6757,
-      "sl_price": 676.0843,
-      "position_size_usd": 440.0,
-      "position_size_pct": 0.044,
-      "risk_reward_ratio": 1.0,
-      "max_hold_bars": 10,
-      "signal_time": "2026-03-03T13:01:34Z",
-      "signal_time_est": "2026-03-03 08:01:34 AM EST",
-      "source": "quick_engine",
-      "status": "active",
-      "bars_held": 9,
-      "audit": {
-        "strategy_id": "vix_spike_intraday",
-        "strategy_name": "VIX/Fear Reversal (Spike Intraday)",
-        "reasons": [
-          "VIX spiked +16% to 25.0. Institutional panic creating buy opportunity. SPY RSI-2=11, above 200SMA. Academic: Connors Research \u2014 80% 5-day WR after VIX spike >15%.",
-          "VIX level: 25.0",
-          "VIX 1-day spike: +16.5%",
-          "SPY RSI-2: 10.5"
-        ],
-        "academic_source": "Connors Research (2010), Whaley (2009) 'The Investor Fear Gauge'",
-        "market_regime": "normal",
-        "strategy_indicators": {
-          "vix_level": 24.97,
-          "vix_spike_pct": 16.5,
-          "spy_rsi2": 10.5,
-          "spy_above_200sma": true
-        },
-        "confidence_factors": [
-          "Base confidence: 0.80",
-          "Signal subtype: spike_intraday"
-        ]
-      },
-      "current_price": 685.13,
-      "unrealized_pnl_pct": -0.1821,
-      "last_checked": "2026-03-05T13:04:32Z"
-    },
-    {
       "id": "connors_rsi2::COPX::2026-03-03",
       "pair": "COPX",
       "symbol_display": "COPX",
@@ -271,53 +223,6 @@
           "Base confidence: 0.73"
         ]
       }
-    },
-    {
-      "id": "connors_rsi2::TLT::2026-03-03",
-      "pair": "TLT",
-      "symbol_display": "TLT",
-      "asset_class": "ETF",
-      "asset_description": "20+ Year Treasury Bond ETF",
-      "timeframe": "1d",
-      "direction": "long",
-      "confidence": 0.73,
-      "tier": "MEDIUM",
-      "entry_price": 89.43,
-      "tp_price": 90.3398625,
-      "sl_price": 88.823425,
-      "position_size_usd": 356.0,
-      "position_size_pct": 0.0356,
-      "risk_reward_ratio": 1.5,
-      "max_hold_bars": 10,
-      "signal_time": "2026-03-04T02:07:52Z",
-      "signal_time_est": "2026-03-03 09:07:52 PM EST",
-      "source": "quick_engine",
-      "status": "active",
-      "bars_held": 8,
-      "audit": {
-        "strategy_id": "connors_rsi2",
-        "strategy_name": "Connors RSI-2 Mean Reversion",
-        "reasons": [
-          "RSI-2 = 0.0 (EXTREME OVERSOLD, threshold < 5)",
-          "Connors RSI = 24.8",
-          "Above 200-day SMA (trend: BULL)",
-          "RSI-2=0.0 EXTREME OVERSOLD (<5.0). ConnorsRSI=24.8. Price above 200SMA ($86.40). Academic: Connors 2008 \u2014 73% WR historically."
-        ],
-        "academic_source": "Connors & Alvarez (2008) 'Short Term Trading Strategies That Work'",
-        "market_regime": "bull",
-        "strategy_indicators": {
-          "rsi2": 0.0,
-          "connors_rsi": 24.83,
-          "sma200": 86.3966,
-          "atr": 0.6066
-        },
-        "confidence_factors": [
-          "Base confidence: 0.73"
-        ]
-      },
-      "current_price": 89.15,
-      "unrealized_pnl_pct": -0.3131,
-      "last_checked": "2026-03-05T13:04:32Z"
     },
     {
       "id": "connors_rsi2::VDE::2026-03-04",
@@ -962,17 +867,120 @@
       "exit_price": 608.09,
       "closed_at": "2026-03-03T02:13:49Z",
       "pnl_pct": 0.1317
+    },
+    {
+      "id": "vix_spike_intraday::SPY::2026-03-03",
+      "pair": "SPY",
+      "symbol_display": "SPY",
+      "asset_class": "ETF",
+      "asset_description": "S&P 500 ETF",
+      "timeframe": "1d",
+      "direction": "long",
+      "confidence": 0.8,
+      "tier": "MEDIUM",
+      "entry_price": 686.38,
+      "tp_price": 696.6757,
+      "sl_price": 676.0843,
+      "position_size_usd": 440.0,
+      "position_size_pct": 0.044,
+      "risk_reward_ratio": 1.0,
+      "max_hold_bars": 10,
+      "signal_time": "2026-03-03T13:01:34Z",
+      "signal_time_est": "2026-03-03 08:01:34 AM EST",
+      "source": "quick_engine",
+      "status": "closed",
+      "bars_held": 10,
+      "audit": {
+        "strategy_id": "vix_spike_intraday",
+        "strategy_name": "VIX/Fear Reversal (Spike Intraday)",
+        "reasons": [
+          "VIX spiked +16% to 25.0. Institutional panic creating buy opportunity. SPY RSI-2=11, above 200SMA. Academic: Connors Research \u2014 80% 5-day WR after VIX spike >15%.",
+          "VIX level: 25.0",
+          "VIX 1-day spike: +16.5%",
+          "SPY RSI-2: 10.5"
+        ],
+        "academic_source": "Connors Research (2010), Whaley (2009) 'The Investor Fear Gauge'",
+        "market_regime": "normal",
+        "strategy_indicators": {
+          "vix_level": 24.97,
+          "vix_spike_pct": 16.5,
+          "spy_rsi2": 10.5,
+          "spy_above_200sma": true
+        },
+        "confidence_factors": [
+          "Base confidence: 0.80",
+          "Signal subtype: spike_intraday"
+        ]
+      },
+      "current_price": 685.13,
+      "unrealized_pnl_pct": -0.1821,
+      "last_checked": "2026-03-05T13:04:32Z",
+      "result": "timeout",
+      "exit_price": 681.31,
+      "closed_at": "2026-03-06T02:09:49Z",
+      "pnl_pct": -0.7387
+    },
+    {
+      "id": "connors_rsi2::TLT::2026-03-03",
+      "pair": "TLT",
+      "symbol_display": "TLT",
+      "asset_class": "ETF",
+      "asset_description": "20+ Year Treasury Bond ETF",
+      "timeframe": "1d",
+      "direction": "long",
+      "confidence": 0.73,
+      "tier": "MEDIUM",
+      "entry_price": 89.43,
+      "tp_price": 90.3398625,
+      "sl_price": 88.823425,
+      "position_size_usd": 356.0,
+      "position_size_pct": 0.0356,
+      "risk_reward_ratio": 1.5,
+      "max_hold_bars": 10,
+      "signal_time": "2026-03-04T02:07:52Z",
+      "signal_time_est": "2026-03-03 09:07:52 PM EST",
+      "source": "quick_engine",
+      "status": "closed",
+      "bars_held": 9,
+      "audit": {
+        "strategy_id": "connors_rsi2",
+        "strategy_name": "Connors RSI-2 Mean Reversion",
+        "reasons": [
+          "RSI-2 = 0.0 (EXTREME OVERSOLD, threshold < 5)",
+          "Connors RSI = 24.8",
+          "Above 200-day SMA (trend: BULL)",
+          "RSI-2=0.0 EXTREME OVERSOLD (<5.0). ConnorsRSI=24.8. Price above 200SMA ($86.40). Academic: Connors 2008 \u2014 73% WR historically."
+        ],
+        "academic_source": "Connors & Alvarez (2008) 'Short Term Trading Strategies That Work'",
+        "market_regime": "bull",
+        "strategy_indicators": {
+          "rsi2": 0.0,
+          "connors_rsi": 24.83,
+          "sma200": 86.3966,
+          "atr": 0.6066
+        },
+        "confidence_factors": [
+          "Base confidence: 0.73"
+        ]
+      },
+      "current_price": 89.15,
+      "unrealized_pnl_pct": -0.3131,
+      "last_checked": "2026-03-05T13:04:32Z",
+      "result": "loss",
+      "exit_price": 88.823425,
+      "closed_at": "2026-03-06T02:09:50Z",
+      "pnl_pct": -0.6783
     }
   ],
   "gainer_picks": [],
   "performance": {
-    "total_picks": 14,
+    "total_picks": 16,
     "wins": 0,
-    "losses": 0,
-    "timeouts": 8,
+    "losses": 1,
+    "timeouts": 9,
     "win_rate": 0.0,
-    "total_return_pct": -5.2,
-    "sharpe_estimate": -1.22
+    "total_return_pct": -6.61,
+    "sharpe_estimate": -1.55
   },
   "gainer_performance": {
     "total_picks": 0,
@@ -985,14 +993,14 @@
   "model_health": {
     "models_loaded": 10,
     "last_training": "2026-02-25T16:01:47.857078+00:00",
-    "last_scan": "2026-03-05T13:04:29Z",
+    "last_scan": "2026-03-06T02:09:47Z",
     "dsr_pass_count": 10,
     "dsr_fail_count": 3
   },
   "quick_engine": {
     "strategies_active": 3,
-    "last_scan_est": "2026-03-05 08:04:26 AM EST",
-    "last_scan_utc": "2026-03-05T13:04:29Z",
+    "last_scan_est": "2026-03-05 09:09:45 PM EST",
+    "last_scan_utc": "2026-03-06T02:09:47Z",
     "strategy_counts": {},
     "errors": null
   }
