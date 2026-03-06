@@ -547,7 +547,8 @@ function picksTable(picks, cols) {
     const tds = cols.map(c => {
       const v = p[c.key];
       if (c.key === 'symbol') {
-        const url = `/symbol/${encodeURIComponent(v)}`;
+        // Use absolute URL and lower‑case symbol for navigation
+        const url = `https://findtorontoevents.ca/symbol/${encodeURIComponent(v.toLowerCase())}`;
         return `<td><a href="${url}" target="_blank">${v}</a></td>`;
       }
       if (c.key === 'score') {
