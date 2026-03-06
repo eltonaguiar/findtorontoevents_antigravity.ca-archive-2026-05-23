@@ -619,6 +619,64 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 5, 2026 — 15 New Strategies + HMA System + Audit Fix -->
+        <div class="update-entry" style="--dot-color: #22c55e;"
+          data-tags="strategies,hma,paper-trading,incubator,variations,audit,baby-strats,trend-reversal" data-category="strategies" data-types="feature,improvement,bugfix">
+          <div class="update-date">Mar 5, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            15 New Strategies — Trend Reversal Emoji, HMA Full System, Literature-Backed Variations
+          </div>
+          <div class="update-body">
+            <h4>Strategy Count: 91 &rarr; 102 (+15 new strategies)</h4>
+            <p>Massive strategy expansion from comprehensive audit of 136 scrapped strategies + academic literature review. Three new strategy families added to paper trading and incubator.</p>
+
+            <h4>Trend Reversal Emoji (4 timeframes)</h4>
+            <table>
+              <tr><th>Variant</th><th>Timeframe</th><th>Max Picks</th><th>Entry Logic</th></tr>
+              <tr><td><code>trend_reversal_emoji_5m</code></td><td>5m</td><td>3</td><td>EMA(21)x EMA(55) + RSI(14) + ATR gate</td></tr>
+              <tr><td><code>trend_reversal_emoji_15m</code></td><td>15m (optimal per Hsu &amp; Kuan 2005)</td><td>4</td><td>Same logic, research-optimal TF</td></tr>
+              <tr><td><code>trend_reversal_emoji_1h</code></td><td>1h</td><td>5</td><td>Standard swing timeframe</td></tr>
+              <tr><td><code>trend_reversal_emoji_4h</code></td><td>4h</td><td>5</td><td>Swing trading variant</td></tr>
+            </table>
+            <p>All 4 variants also registered as baby strats in <code>incubator/agents/trend_reversal/</code> for BT vs Forward comparison. TP = 2.5x ATR, SL = 1.5x ATR (R:R 1.67:1).</p>
+
+            <h4>HMA (Hull Moving Average) Strategies (5 new, 8 total)</h4>
+            <table>
+              <tr><th>Strategy</th><th>Description</th><th>Academic Basis</th></tr>
+              <tr><td><code>var_hma9_fast</code></td><td>HMA(9) fast trend &mdash; high frequency scalping</td><td>Hull (2005), sqrt(9)=3 final step</td></tr>
+              <tr><td><code>var_hma25_swing</code></td><td>HMA(25) swing trend &mdash; smoother, larger moves</td><td>Hull (2005), sqrt(25)=5 final step</td></tr>
+              <tr><td><code>var_hma_cross_9_25</code></td><td>HMA(9) x HMA(25) crossover &mdash; zero-lag MA cross</td><td>Brock et al. (1992) + Hull</td></tr>
+              <tr><td><code>var_hma16_rsi</code></td><td>HMA(16) + RSI(14) confluence</td><td>Wilder (1978) + Hull (2005)</td></tr>
+              <tr><td><code>var_hma_full_system</code></td><td><strong>HMA Full System</strong> &mdash; ADX + RSI + ATR + Volume + SMA(200)</td><td>Multi-filter, target Sharpe &gt;1.6</td></tr>
+            </table>
+            <p>The <strong>HMA Full System</strong> is the crown jewel &mdash; 6 orthogonal filters (ADX&gt;25 regime, RSI&lt;30/&gt;70 momentum, ATR-based 2:1 R:R stops, 1.5x volume confirmation, SMA-200 trend). Expected 55-60% WR, Sharpe 1.6-2.0.</p>
+
+            <h4>Literature-Backed Variation Strategies (6)</h4>
+            <table>
+              <tr><th>Strategy</th><th>Variation Of</th><th>Academic Source</th></tr>
+              <tr><td><code>var_williams_r5</code></td><td>Williams %R(14) &rarr; %R(5)</td><td>QuantifiedStrategies crypto research</td></tr>
+              <tr><td><code>var_keltner_tight</code></td><td>Keltner 2.0x &rarr; 1.5x ATR</td><td>Raschke &amp; Connors (1996) "Street Smarts"</td></tr>
+              <tr><td><code>var_fast_macd_div</code></td><td>MACD(12/26/9) &rarr; (8/17/9)</td><td>Bernstein fast MACD, 40% faster signals</td></tr>
+              <tr><td><code>var_bb25_breakout</code></td><td>BB 2.0 StdDev &rarr; 2.5 StdDev</td><td>Bollinger (2001) for volatile instruments</td></tr>
+              <tr><td><code>var_funding_strict</code></td><td>Funding RSI 40/60 &rarr; 30/70</td><td>Wilder (1978) standard O/S levels</td></tr>
+              <tr><td><code>var_ema_9_21_cross</code></td><td>EMA 21/55 &rarr; 9/21 fast cross</td><td>Brock, Lakonishok &amp; LeBaron (1992)</td></tr>
+            </table>
+
+            <h4>Strategy Variation Audit Findings</h4>
+            <p>Audited 136 scrapped/disabled strategies from the battleground. Top resurrection candidates (missed validation gate by tiny margins):</p>
+            <ul>
+              <li><strong>volume_profile_deviation</strong> &mdash; Sharpe 4.44, missed WR gate by 0.96% (44.04% vs 45%)</li>
+              <li><strong>crypto_fng_funding_regime_router</strong> &mdash; 335 trades, +46% return, Sharpe 2.21</li>
+              <li><strong>crossasset_btcspx_divergence</strong> &mdash; 864 trades, +105% return, Sharpe 2.01</li>
+              <li><strong>verified_ema_stack</strong> &mdash; 487 trades, +74% return, only failed on drawdown (31% vs 25% gate)</li>
+            </ul>
+
+            <h4>Audit Dashboard Age Filter Bug Fix</h4>
+            <p>Fixed a bug where the "Age &le; 1h" filter showed February picks. Root cause: timestamps with EST/EDT suffixes (e.g., "2026-02-16 16:54:00 EST") failed ISO parsing, leaving <code>age_hours = null</code>, which bypassed the filter. Now parses 8 timezone abbreviations and excludes null-age picks from age filters.</p>
+          </div>
+        </div>
+
     <!-- Mar 5, 2026 — Strategy Leaderboard -->
         <div class="update-entry" style="--dot-color: #22c55e;"
           data-tags="leaderboard,strategies,backtest,forward-testing,audit,dashboard" data-category="infrastructure" data-types="feature,improvement">
