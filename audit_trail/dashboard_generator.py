@@ -197,9 +197,17 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     sl_val = _float(sl)
     conf_val = _float(conf)
 
-    # Timestamp extraction
-    ts = str(raw.get("timestamp", raw.get("entry_date",
-                     raw.get("created_at", raw.get("generated_at", "")))))
+    # Timestamp extraction (each system uses different field names)
+    _ts_keys = ("timestamp", "entry_date", "entryDate", "created_at", "generated_at",
+                "signal_time", "signal_time_est", "opened_at", "last_checked",
+                "timestamp_est", "last_checked_est", "scraped_at",
+                "resolved_at", "closed_at", "exit_time", "entry_time")
+    ts = ""
+    for _k in _ts_keys:
+        _v = raw.get(_k)
+        if _v:
+            ts = str(_v)
+            break
 
     # Age in hours (from timestamp to now)
     age_hours = None
