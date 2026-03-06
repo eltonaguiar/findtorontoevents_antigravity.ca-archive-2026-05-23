@@ -131,6 +131,8 @@ a:hover { text-decoration: underline; }
   border-bottom: 1px solid var(--border);
 }
 .data-table th:hover { color: var(--text); }
+/* Sticky header for tables */
+.data-table thead { position: sticky; top: 0; background: var(--bg); z-index: 5; }
 .data-table td {
   padding: 8px;
   border-bottom: 1px solid #1a1a30;
@@ -279,6 +281,15 @@ a:hover { text-decoration: underline; }
   <button id="btn-best-fresh" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Best available picks — highest score, recent, good confidence">🔥 Best Picks</button>
   <button id="btn-strong-picks" style="background:linear-gradient(135deg,#4caf50,#22d3ee);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Currently profitable picks moving toward target">⚡ In Profit</button>
   <button id="btn-clear-filters" style="background:var(--card);color:var(--text-dim);border:1px solid var(--border);border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:4px;">Clear All</button>
+  <button id="btn-col-settings" style="background:var(--card);color:var(--cyan);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:14px;cursor:pointer;margin-left:4px;" title="Customize visible columns">&#x2699;</button>
+  <div id="col-settings-panel" style="display:none;position:absolute;right:20px;top:100%;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:12px;z-index:999;min-width:220px;box-shadow:0 4px 16px rgba(0,0,0,0.5);">
+    <div style="font-weight:700;margin-bottom:8px;color:var(--text);font-size:13px;">Visible Columns</div>
+    <div id="col-checkboxes" style="max-height:300px;overflow-y:auto;"></div>
+    <div style="margin-top:8px;display:flex;gap:6px;">
+      <button id="col-apply" style="flex:1;background:var(--cyan);color:#000;border:none;border-radius:4px;padding:4px 8px;font-size:11px;font-weight:600;cursor:pointer;">Apply</button>
+      <button id="col-reset" style="flex:1;background:var(--card);color:var(--text-dim);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:11px;cursor:pointer;">Reset</button>
+    </div>
+  </div>
   <button id="btn-refresh" style="background:var(--card);color:var(--cyan);border:1px solid var(--cyan);border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:auto;" title="Data auto-refreshes every 15 min. Click to force page reload.">&#x21bb; Refresh</button>
   <button id="btn-full-refresh" style="background:var(--card);color:#f59e0b;border:1px solid #f59e0b;border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:4px;" title="Trigger full pipeline refresh (all data sources). Takes ~3-5 min.">🔄 Full Refresh</button>
 </div>
@@ -538,7 +549,7 @@ function priceGauge(pick) {
   } else {
     pct = (sl - current) / (sl - tp) * 100;
   }
-  pct = Math.max(-10, Math.min(110, pct));
+  pct = Math.max(0, Math.min(100, pct));
   // Entry position on the gauge
   let entryPct;
   if (isLong) {
@@ -575,7 +586,7 @@ const colTips = {
 };
 
 // ── Picks table ──
-const numCols = new Set(['entry_price','take_profit','stop_loss','confidence','pnl_pct','tp_remaining_pct','sl_remaining_pct','age_hours','rr_ratio','score']);
+const numCols = new Set(['entry_price','take_profit','stop_loss','confidence','pnl_pct','tp_remaining_pct','sl_remaining_pct','age_hours','rr_ratio','score','bt_win_rate','bt_profit_factor','recent_pnl','recent_max_dd']);
 function picksTable(picks, cols) {
   if (!picks.length) return '<div class="empty-state">No picks match the current filters.</div>';
   const stratLookup = buildStratLookup();
@@ -619,8 +630,9 @@ function picksTable(picks, cols) {
       if (c.key === 'recent_pnl') return `<td class="num">${v != null ? fmtPct(v) : '—'}</td>`;
       if (c.key === 'recent_max_dd') return `<td class="num" style="color:${v != null && v < 5 ? 'var(--green)' : 'var(--red)'}">${v != null ? fmt(v,1)+'%' : '—'}</td>`;
       if (c.key === 'recent_score') return `<td class="num" style="color:${v != null && v >= 70 ? 'var(--green)' : v >= 45 ? 'var(--yellow)' : 'var(--red)'}">${v != null ? v : '—'}</td>`;
-      if (c.key === 'entry_price' || c.key === 'take_profit' || c.key === 'stop_loss')
-        return `<td class="num">${v ? Number(v).toPrecision(6) : '—'}</td>`;
+      if (c.key === 'entry_price') return `<td class="num">${v ? Number(v).toPrecision(6) : '—'}</td>`;
+      if (c.key === 'take_profit') return `<td class="num" style="color:var(--green)">${v ? Number(v).toPrecision(6) : '—'}</td>`;
+      if (c.key === 'stop_loss') return `<td class="num" style="color:var(--red)">${v ? Number(v).toPrecision(6) : '—'}</td>`;
       if (c.key === 'source_system') return `<td>${(v||'').replace(/_/g, ' ')}</td>`;
       if (c.key === 'timestamp') return `<td style="white-space:nowrap;font-size:11px">${toEST(v)}</td>`;
       if (c.key === 'price_position') return priceGauge(p);
@@ -652,23 +664,45 @@ function picksTable(picks, cols) {
   return `<table class="data-table"><thead><tr>${hdrs}</tr></thead><tbody>${rows}</tbody></table>`;
 }
 
-const activeCols = [
-  {key:'score',label:'Score'},{key:'symbol',label:'Symbol'},{key:'direction',label:'Dir'},
-  {key:'source_system',label:'System'},{key:'strategy',label:'Strategy'},
-  {key:'entry_price',label:'Entry'},{key:'take_profit',label:'TP'},{key:'stop_loss',label:'SL'},
-  {key:'confidence',label:'Conf'},{key:'pnl_pct',label:'PnL%'},
-  // Back‑test performance metrics
-  {key:'bt_win_rate',label:'BT WR%'},
-  {key:'bt_profit_factor',label:'BT PF'},
-  // Recent performance of top picks
-  {key:'recent_pnl',label:'Recent PnL%'},
-  {key:'recent_max_dd',label:'Recent Max DD%'},
-  {key:'price_position',label:'Price Pos'},{key:'tp_remaining_pct',label:'TP Rem%'},{key:'sl_remaining_pct',label:'SL Buf%'},
-  {key:'dist_sl_pct',label:'Dist SL%'},
-  {key:'age_hours',label:'Age'},{key:'timestamp',label:'Time'},
-  // Recent strategy performance score (based on top 5‑10 picks)
-  {key:'recent_score',label:'Recent Score'},
+// All available columns — user can toggle visibility via gear icon
+const allActiveCols = [
+  {key:'score',label:'Score', default:true},
+  {key:'symbol',label:'Symbol', default:true},
+  {key:'direction',label:'Dir', default:true},
+  {key:'source_system',label:'System', default:true},
+  {key:'strategy',label:'Strategy', default:true},
+  {key:'entry_price',label:'Entry', default:true},
+  {key:'take_profit',label:'TP', default:false},
+  {key:'stop_loss',label:'SL', default:false},
+  {key:'confidence',label:'Conf', default:true},
+  {key:'pnl_pct',label:'PnL%', default:true},
+  {key:'bt_win_rate',label:'BT WR%', default:true},
+  {key:'bt_profit_factor',label:'BT PF', default:false},
+  {key:'recent_pnl',label:'Recent PnL%', default:true},
+  {key:'recent_max_dd',label:'Recent Max DD%', default:false},
+  {key:'price_position',label:'Price Pos', default:true},
+  {key:'rr_ratio',label:'R:R', default:true},
+  {key:'tp_remaining_pct',label:'To TP', default:true},
+  {key:'age_hours',label:'Age', default:true},
+  {key:'timestamp',label:'Time', default:true},
 ];
+// Load saved column prefs or use defaults
+function loadColPrefs() {
+  try {
+    const saved = localStorage.getItem('audit_active_cols');
+    if (saved) return JSON.parse(saved);
+  } catch(e) {}
+  return null;
+}
+function saveColPrefs(visible) {
+  try { localStorage.setItem('audit_active_cols', JSON.stringify(visible)); } catch(e) {}
+}
+function getVisibleCols() {
+  const prefs = loadColPrefs();
+  if (prefs) return allActiveCols.filter(c => prefs.includes(c.key));
+  return allActiveCols.filter(c => c.default);
+}
+let activeCols = getVisibleCols();
 const closedCols = [
   {key:'symbol',label:'Symbol'},{key:'direction',label:'Dir'},{key:'asset_class',label:'Asset'},
   {key:'source_system',label:'System'},{key:'strategy',label:'Strategy'},
@@ -1416,6 +1450,44 @@ el('btn-clear-filters').addEventListener('click', () => {
   });
   el('f-search').value = '';
   sortCol = null; sortAsc = true;
+  renderPicks();
+});
+
+// ── Column Settings gear icon ──
+el('btn-col-settings').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const panel = el('col-settings-panel');
+  const isOpen = panel.style.display !== 'none';
+  panel.style.display = isOpen ? 'none' : 'block';
+  if (!isOpen) {
+    const container = el('col-checkboxes');
+    const currentKeys = new Set(activeCols.map(c => c.key));
+    container.innerHTML = allActiveCols.map(c =>
+      `<label style="display:block;padding:3px 0;font-size:12px;color:var(--text);cursor:pointer;">
+        <input type="checkbox" data-col="${c.key}" ${currentKeys.has(c.key) ? 'checked' : ''} style="margin-right:6px;">
+        ${c.label}
+      </label>`
+    ).join('');
+  }
+});
+document.addEventListener('click', (e) => {
+  const panel = el('col-settings-panel');
+  if (panel.style.display !== 'none' && !panel.contains(e.target) && e.target.id !== 'btn-col-settings') {
+    panel.style.display = 'none';
+  }
+});
+el('col-apply').addEventListener('click', () => {
+  const checked = [...el('col-checkboxes').querySelectorAll('input:checked')].map(i => i.dataset.col);
+  if (checked.length === 0) return;
+  saveColPrefs(checked);
+  activeCols = allActiveCols.filter(c => checked.includes(c.key));
+  el('col-settings-panel').style.display = 'none';
+  renderPicks();
+});
+el('col-reset').addEventListener('click', () => {
+  try { localStorage.removeItem('audit_active_cols'); } catch(e) {}
+  activeCols = allActiveCols.filter(c => c.default);
+  el('col-settings-panel').style.display = 'none';
   renderPicks();
 });
 
