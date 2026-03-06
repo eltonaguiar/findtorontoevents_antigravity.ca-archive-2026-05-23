@@ -351,8 +351,8 @@ function matchFilter(pick, f) {
   if (f.pnl === 'gt5' && pnl <= 5) return false;
   if (f.pnl === 'gt10' && pnl <= 10) return false;
   if (f.conf && (pick.confidence || 0) < parseFloat(f.conf)) return false;
-  if (f.age && pick.age_hours != null && pick.age_hours > parseFloat(f.age)) return false;
-  if (f.tpRem && pick.tp_remaining_pct != null && pick.tp_remaining_pct > parseFloat(f.tpRem)) return false;
+  if (f.age) { if (pick.age_hours == null || pick.age_hours > parseFloat(f.age)) return false; }
+  if (f.tpRem) { if (pick.tp_remaining_pct == null || pick.tp_remaining_pct > parseFloat(f.tpRem)) return false; }
   return true;
 }
 

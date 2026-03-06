@@ -90,6 +90,18 @@ from paper_trading.strategies.williams_percent_r_extreme import WilliamsPercentR
 from paper_trading.strategies.stochastic_rsi_divergence import StochasticRSIDivergencePT
 from paper_trading.strategies.keltner_channel_reversion import KeltnerChannelReversionPT
 
+# Advanced Trend Reversal Emoji (4 timeframes) — incubator multi-TF comparison
+from paper_trading.strategies.trend_reversal_emoji import (
+    TrendReversalEmoji5m, TrendReversalEmoji15m,
+    TrendReversalEmoji1h, TrendReversalEmoji4h,
+)
+
+# Variation Strategies (6) — parameter variations of existing strategies, literature-backed
+from paper_trading.strategies.variation_strategies import (
+    WilliamsR5Reversion, KeltnerTightSqueeze, FastMACDDivergence,
+    BB25VolBreakout, FundingContrarian30_70, EMA9_21CrossTrend,
+)
+
 # Symbol-Catered Strategies (6) — backtest winners per symbol, forward-testing validation
 from paper_trading.strategies.catered_symbol_strategies import ALL_CATERED as _CATERED_STRATS
 
@@ -221,6 +233,18 @@ ALL_STRATEGIES = [
     WilliamsPercentRExtremePT(),    # Williams %R extreme + volume — Williams (1973)
     StochasticRSIDivergencePT(),    # StochRSI crossover in extremes — Chande & Kroll (1994)
     KeltnerChannelReversionPT(),    # Keltner band touch + RSI — Raschke & Connors (1996)
+    # Advanced Trend Reversal Emoji (4 TFs) — multi-timeframe incubator comparison
+    TrendReversalEmoji5m(),     # 5m — higher frequency, capped at 3 picks
+    TrendReversalEmoji15m(),    # 15m — optimal per Hsu & Kuan (2005)
+    TrendReversalEmoji1h(),     # 1h — standard timeframe
+    TrendReversalEmoji4h(),     # 4h — swing trading
+    # Variation Strategies (6) — parameter variations backed by academic literature
+    WilliamsR5Reversion(),       # %R(5) per QuantifiedStrategies — faster than period=14
+    KeltnerTightSqueeze(),       # 1.5x ATR per Raschke & Connors (1996) original spec
+    FastMACDDivergence(),        # MACD(8/17/9) per Bernstein — 40% faster signals
+    BB25VolBreakout(),           # BB 2.5 std per Bollinger (2001) — for volatile instruments
+    FundingContrarian30_70(),    # RSI 30/70 per Wilder (1978) — stricter thresholds
+    EMA9_21CrossTrend(),         # 9/21 cross per Brock et al. (1992) — scalping cross
 ] + _CATERED_STRATS  # Symbol-Catered (6) — backtest winners only on their proven symbols
 
 # Map strategy name -> portfolio type
@@ -254,6 +278,10 @@ def _get_system_name(strategy) -> str:
         return "Symbol-Catered (Backtest Winners)"
     if name.startswith("incub_"):
         return "Incubator (Proving Ground)"
+    if name.startswith("trend_reversal_emoji"):
+        return "Trend Reversal Emoji (Multi-TF Incubator)"
+    if name.startswith("var_"):
+        return "Variation Lab (Literature-Backed)"
     if "hoffman" in name or "irb" in name:
         return "Hoffman IRB System"
     # Original 10 core strategies

@@ -213,7 +213,20 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     age_hours = None
     try:
         if ts:
-            pick_dt = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+            # Strip timezone abbreviations that fromisoformat can't handle
+            _ts_clean = ts.strip()
+            for _tz_suffix in (" EST", " EDT", " UTC", " GMT", " PST", " PDT", " CST", " CDT"):
+                if _ts_clean.endswith(_tz_suffix):
+                    _ts_clean = _ts_clean[: -len(_tz_suffix)]
+                    # Append proper UTC offset for known abbreviations
+                    _tz_offsets = {"EST": "-05:00", "EDT": "-04:00", "UTC": "+00:00",
+                                   "GMT": "+00:00", "PST": "-08:00", "PDT": "-07:00",
+                                   "CST": "-06:00", "CDT": "-05:00"}
+                    _ts_clean += _tz_offsets.get(_tz_suffix.strip(), "+00:00")
+                    break
+            pick_dt = datetime.fromisoformat(_ts_clean.replace("Z", "+00:00"))
+            if pick_dt.tzinfo is None:
+                pick_dt = pick_dt.replace(tzinfo=timezone.utc)
             age_hours = round((datetime.now(timezone.utc) - pick_dt).total_seconds() / 3600, 1)
     except Exception:
         pass

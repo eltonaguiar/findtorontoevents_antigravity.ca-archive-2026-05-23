@@ -619,6 +619,41 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 5, 2026 — Strategy Leaderboard -->
+        <div class="update-entry" style="--dot-color: #22c55e;"
+          data-tags="leaderboard,strategies,backtest,forward-testing,audit,dashboard" data-category="infrastructure" data-types="feature,improvement">
+          <div class="update-date">Mar 5, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Strategy Leaderboard — Track Top Performers Across BT + Forward
+          </div>
+          <div class="update-body">
+            <p>New <b>Leaderboard tab</b> on the <a href="https://findtorontoevents.ca/audit/">Unified Audit Dashboard</a> ranking <b>283 strategies</b> by combining backtest survivor results with live forward-testing data.</p>
+            <h4>What It Shows</h4>
+            <table>
+              <tr><td><code>BT WR%</code></td><td>Backtest win rate from 5-year anti-overfit survivor framework (29 strategies tested across 24 symbols)</td></tr>
+              <tr><td><code>FWD WR%</code></td><td>Live forward-testing win rate from all 22 systems (170+ strategies with real trades)</td></tr>
+              <tr><td><code>Decay</code></td><td>FWD WR − BT WR — negative means strategy performs worse live than in backtesting</td></tr>
+              <tr><td><code>Sharpe</code></td><td>Risk-adjusted return from backtesting period</td></tr>
+              <tr><td><code>Active Picks</code></td><td>Currently open positions for each strategy</td></tr>
+            </table>
+            <h4>Filters &amp; Sorting</h4>
+            <ul>
+              <li>Filter by <b>verdict</b>: Survivor, Promising, Marginal, Eliminated</li>
+              <li>Filter by <b>portfolio type</b>: Proven, Core, Incubator, Catered</li>
+              <li>Sort by FWD WR, BT WR, Sharpe, FWD Trades, FWD PnL, Decay, Active Picks</li>
+            </ul>
+            <h4>Data Sources</h4>
+            <ul>
+              <li><b>Survivor backtest results</b> — 29 strategies with 8 anti-overfit checks (min trades, OOS profitable, multi-asset, regime, consistent halves)</li>
+              <li><b>All closed picks</b> across 22 systems — real forward performance from paper trading, battleground, ML systems, breakout arena, etc.</li>
+              <li><b>Paper trading metadata</b> — 87 registered strategies with portfolio type and system name classification</li>
+            </ul>
+            <p>Summary cards show: Total Strategies, BT Survivors count, Forward-Tested count, and Average Decay across all strategies.</p>
+            <p><a href="https://findtorontoevents.ca/audit/">View the Leaderboard →</a></p>
+          </div>
+        </div>
+
     <!-- Mar 5, 2026 — Unified Audit Dashboard -->
         <div class="update-entry" style="--dot-color: #a78bfa;"
           data-tags="audit,dashboard,monitoring,portfolios,picks,systems" data-category="infrastructure" data-types="feature">
