@@ -90,6 +90,9 @@ from paper_trading.strategies.williams_percent_r_extreme import WilliamsPercentR
 from paper_trading.strategies.stochastic_rsi_divergence import StochasticRSIDivergencePT
 from paper_trading.strategies.keltner_channel_reversion import KeltnerChannelReversionPT
 
+# Symbol-Catered Strategies (6) — backtest winners per symbol, forward-testing validation
+from paper_trading.strategies.catered_symbol_strategies import ALL_CATERED as _CATERED_STRATS
+
 # Hoffman IRB + EMA Angle Strategies (3 hold-time variants) — Coinbase perps
 from paper_trading.strategies.hoffman_irb_strategies import (
     HoffmanIRB_1H_PT, HoffmanIRB_2H_PT, HoffmanIRB_4H_PT,
@@ -218,7 +221,7 @@ ALL_STRATEGIES = [
     WilliamsPercentRExtremePT(),    # Williams %R extreme + volume — Williams (1973)
     StochasticRSIDivergencePT(),    # StochRSI crossover in extremes — Chande & Kroll (1994)
     KeltnerChannelReversionPT(),    # Keltner band touch + RSI — Raschke & Connors (1996)
-]
+] + _CATERED_STRATS  # Symbol-Catered (6) — backtest winners only on their proven symbols
 
 # Map strategy name -> portfolio type
 STRATEGY_PORTFOLIO_MAP = {s.name: s.portfolio_type for s in ALL_STRATEGIES}
@@ -247,6 +250,8 @@ def _get_system_name(strategy) -> str:
         return "Proven Outperformers (Research-Backed)"
     if name in ("williams_pct_r_extreme", "stoch_rsi_divergence", "keltner_channel_reversion"):
         return "New Mean Reversion Lab"
+    if name.startswith("catered_"):
+        return "Symbol-Catered (Backtest Winners)"
     if name.startswith("incub_"):
         return "Incubator (Proving Ground)"
     if "hoffman" in name or "irb" in name:
