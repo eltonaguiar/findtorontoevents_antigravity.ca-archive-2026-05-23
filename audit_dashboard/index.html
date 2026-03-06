@@ -149,6 +149,18 @@ a:hover { text-decoration: underline; }
 .strat-tip .tip-divider { border-top: 1px solid var(--border); margin: 5px 0; }
 .strat-tip .tip-no-data { color: var(--text-dim); font-style: italic; text-align: center; padding: 8px 0; }
 
+/* Price position gauge — mini bar showing where price sits between SL and TP */
+.price-gauge { display: inline-flex; align-items: center; gap: 4px; width: 100%; min-width: 90px; }
+.price-gauge-bar { position: relative; flex: 1; height: 8px; background: linear-gradient(90deg, var(--red) 0%, var(--yellow) 40%, var(--green) 100%); border-radius: 4px; overflow: visible; }
+.price-gauge-marker { position: absolute; top: -3px; width: 3px; height: 14px; background: #fff; border-radius: 2px; box-shadow: 0 0 4px rgba(255,255,255,0.6); transform: translateX(-1px); }
+.price-gauge-entry { position: absolute; top: -2px; width: 1px; height: 12px; background: var(--cyan); opacity: 0.6; }
+.price-gauge-label { font-size: 9px; color: var(--text-dim); white-space: nowrap; }
+
+/* Column header tooltips */
+.col-tip { position: relative; cursor: help; }
+.col-tip::after { content: attr(data-tip); display: none; position: absolute; z-index: 9999; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); min-width: 200px; max-width: 280px; background: #12122a; border: 1px solid var(--purple); border-radius: 6px; padding: 8px 10px; font-size: 11px; font-weight: 400; color: var(--text); line-height: 1.4; text-transform: none; letter-spacing: 0; box-shadow: 0 4px 16px rgba(0,0,0,0.5); white-space: normal; pointer-events: none; }
+.col-tip:hover::after { display: block; }
+
 /* Badges */
 .badge {
   display: inline-block;
@@ -441,12 +453,58 @@ function stratTooltipHtml(stratName, lookup) {
   return h;
 }
 
+// ── Price position gauge ──
+function priceGauge(pick) {
+  const entry = parseFloat(pick.entry_price);
+  const tp = parseFloat(pick.take_profit);
+  const sl = parseFloat(pick.stop_loss);
+  if (!entry || !tp || !sl || tp === sl) return '<td>—</td>';
+  const pnl = parseFloat(pick.pnl_pct) || 0;
+  const isLong = (pick.direction || '').toUpperCase().includes('LONG');
+  const current = isLong ? entry * (1 + pnl / 100) : entry * (1 - pnl / 100);
+  const range = Math.abs(tp - sl);
+  let pct;
+  if (isLong) {
+    pct = (current - sl) / (tp - sl) * 100;
+  } else {
+    pct = (sl - current) / (sl - tp) * 100;
+  }
+  pct = Math.max(-10, Math.min(110, pct));
+  let entryPct;
+  if (isLong) {
+    entryPct = (entry - sl) / (tp - sl) * 100;
+  } else {
+    entryPct = (sl - entry) / (sl - tp) * 100;
+  }
+  entryPct = Math.max(0, Math.min(100, entryPct));
+  const markerColor = pct >= entryPct ? 'var(--green)' : 'var(--red)';
+  const pctLabel = pct.toFixed(0) + '%';
+  return `<td><div class="price-gauge"><div class="price-gauge-bar"><div class="price-gauge-entry" style="left:${entryPct}%"></div><div class="price-gauge-marker" style="left:${Math.max(0,Math.min(100,pct))}%;background:${markerColor}"></div></div><span class="price-gauge-label">${pctLabel}</span></div></td>`;
+}
+
+// ── Column header tooltips ──
+const colTips = {
+  'tp_remaining_pct': 'TP Rem% = How far price must still travel to reach Take Profit. Lower = closer to TP (good for longs in profit).',
+  'sl_remaining_pct': 'SL Buf% = Safety buffer before Stop Loss is hit. Higher = more room before being stopped out (safer).',
+  'pnl_pct': 'PnL% = Unrealized profit/loss since entry. Green = profitable, red = losing.',
+  'confidence': 'Conf = Strategy confidence score (0-1). Higher = stronger signal conviction.',
+  'age_hours': 'Age = Time since signal was generated. Fresh signals are more relevant.',
+  'price_position': 'Price Position = Visual gauge showing where current price sits between SL (left/red) and TP (right/green). White marker = current price, cyan line = entry.',
+};
+
 // ── Picks table ──
 const numCols = new Set(['entry_price','take_profit','stop_loss','confidence','pnl_pct','tp_remaining_pct','sl_remaining_pct','age_hours']);
 function picksTable(picks, cols) {
   if (!picks.length) return '<div class="empty-state">No picks match the current filters.</div>';
   const stratLookup = buildStratLookup();
-  const hdrs = cols.map(c => `<th data-col="${c.key}"${numCols.has(c.key) ? ' class="num"' : ''}>${c.label}</th>`).join('');
+  const hdrs = cols.map(c => {
+    const tip = colTips[c.key];
+    const cls = [numCols.has(c.key) ? 'num' : '', tip ? 'col-tip' : ''].filter(Boolean).join(' ');
+    const attrs = [`data-col="${c.key}"`];
+    if (cls) attrs.push(`class="${cls}"`);
+    if (tip) attrs.push(`data-tip="${tip}"`);
+    return `<th ${attrs.join(' ')}>${c.label}</th>`;
+  }).join('');
   const rows = picks.map(p => {
     const tds = cols.map(c => {
       const v = p[c.key];
@@ -459,6 +517,7 @@ function picksTable(picks, cols) {
         return `<td class="num">${v ? Number(v).toPrecision(6) : '—'}</td>`;
       if (c.key === 'source_system') return `<td>${(v||'').replace(/_/g, ' ')}</td>`;
       if (c.key === 'timestamp') return `<td style="white-space:nowrap;font-size:11px">${toEST(v)}</td>`;
+      if (c.key === 'price_position') return priceGauge(p);
       if (c.key === 'tp_remaining_pct' || c.key === 'sl_remaining_pct') {
         if (v == null) return '<td class="num" style="color:var(--text-dim)">—</td>';
         const color = c.key === 'tp_remaining_pct'
@@ -484,7 +543,7 @@ const activeCols = [
   {key:'source_system',label:'System'},{key:'strategy',label:'Strategy'},
   {key:'entry_price',label:'Entry'},{key:'take_profit',label:'TP'},{key:'stop_loss',label:'SL'},
   {key:'confidence',label:'Conf'},{key:'pnl_pct',label:'PnL%'},
-  {key:'tp_remaining_pct',label:'TP Rem%'},{key:'sl_remaining_pct',label:'SL Buf%'},
+  {key:'price_position',label:'Price Pos'},{key:'tp_remaining_pct',label:'TP Rem%'},{key:'sl_remaining_pct',label:'SL Buf%'},
   {key:'age_hours',label:'Age'},{key:'timestamp',label:'Time'},
 ];
 const closedCols = [
