@@ -1,0 +1,39 @@
+name: Gainer Predictor Scanner
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'  # Every 30 minutes
+  workflow_dispatch:
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install requests numpy pandas
+
+      - name: Run gainer scoring service
+        run: python incubator/agents/claude_code_01/gainer_scoring_service.py --top 20 --save
+
+      - name: Run gainer data pipeline
+        run: python incubator/agents/claude_code_01/gainer_data_pipeline.py
+
+      - name: Commit results
+        run: |
+          git config user.name "Gainer Predictor"
+          git config user.email "predictor@bot"
+          git add incubator/agents/claude_code_01/data/
+          git diff --cached --quiet || git commit -m "Gainer scan $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]"
+          git pull --rebase origin main
+          git push

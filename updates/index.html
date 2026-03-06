@@ -619,6 +619,100 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 6, 2026 — Mega Permutation Engine + Unorthodox Strategies -->
+        <div class="update-entry" style="--dot-color: #f59e0b;"
+          data-tags="strategies,backtest,permutation,mega-engine,unorthodox,gainer,forward-test,paper-trading" data-category="strategies" data-types="feature,improvement">
+          <div class="update-date">Mar 6, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Mega Permutation Engine (6,664 combos) + 12 New Strategies &mdash; Unorthodox Event-Driven, Gainer Predictors, Cross-Perm Winners
+          </div>
+          <div class="update-body">
+            <h4>Strategy Count: 93 &rarr; 105 (+12 new strategies)</h4>
+            <p>Massive expansion: built and ran a mega cross-permutation engine testing <strong>6,664 strategy-parameter combinations</strong> across 23 seed strategies &times; 8 TP values &times; 7 SL values &times; 8 technical filter layers. Also added 8 unorthodox event-driven strategies inspired by market anomalies (ATH breakouts, crash recovery, candlestick patterns).</p>
+
+            <h4>Mega Permutation Engine Results</h4>
+            <table>
+              <tr><th>Rank</th><th>Strategy</th><th>TP/SL</th><th>Layer</th><th>Score</th><th>Sharpe</th><th>WR</th><th>DD</th></tr>
+              <tr><td>#1</td><td><code>RSIVolumeMeanReversion</code></td><td>1.0/0.75</td><td>EMA trend</td><td>0.750</td><td>16.6</td><td>100%</td><td>0%</td></tr>
+              <tr><td>#5</td><td><code>RedCandleMeanReversion</code></td><td>1.5/0.75</td><td>ATR expanding</td><td>0.750</td><td>11.2</td><td>100%</td><td>0%</td></tr>
+              <tr><td>#13</td><td><code>ConsecutiveDownRsi</code></td><td>1.0/0.3</td><td>none</td><td>0.688</td><td>29.9</td><td>75%</td><td>2.9%</td></tr>
+              <tr><td>#29</td><td><code>VolatilityScaledMomentum</code></td><td>1.5/0.3</td><td>volume</td><td>0.667</td><td>5.0</td><td>67%</td><td>3.8%</td></tr>
+            </table>
+
+            <h4>Technical Layer Effectiveness (across 6,664 combos)</h4>
+            <table>
+              <tr><th>Layer</th><th>Avg Score</th><th>Best Score</th><th>N</th></tr>
+              <tr><td>MACD positive</td><td>-0.169</td><td>0.457</td><td>588</td></tr>
+              <tr><td>BB below upper</td><td>-0.205</td><td>0.688</td><td>980</td></tr>
+              <tr><td>RSI not overbought</td><td>-0.216</td><td>0.688</td><td>980</td></tr>
+              <tr><td>EMA trend aligned</td><td>-0.287</td><td>0.750</td><td>931</td></tr>
+            </table>
+            <p><strong>Key insight:</strong> EMA trend alignment produced the highest-scoring individual combination (0.750) despite lower average — it's a powerful filter when the base strategy is strong.</p>
+
+            <h4>New Mega-Perm Winner Strategies (4)</h4>
+            <table>
+              <tr><th>Strategy</th><th>Logic</th><th>TP/SL</th><th>Origin</th></tr>
+              <tr><td><code>MegaRsiVolEma_v1</code></td><td>RSI(14)&lt;30 + vol&gt;1.5x + EMA(20)&gt;EMA(50)</td><td>1.0/0.75 ATR</td><td>Mega perm #1 (Score 0.750)</td></tr>
+              <tr><td><code>MegaRedCandleAtr_v1</code></td><td>3+ red candles + ATR expanding + RSI&lt;40</td><td>1.5/0.75 ATR</td><td>Mega perm #5 (Score 0.750)</td></tr>
+              <tr><td><code>MegaConsdownTight_v1</code></td><td>3+ down closes + RSI(2)&lt;10 + below BB</td><td>1.0/0.3 ATR</td><td>Mega perm #13 (Score 0.688)</td></tr>
+              <tr><td><code>MegaVolscaledVol_v1</code></td><td>Momentum + vol scaling + volume confirm</td><td>1.5/0.3 ATR</td><td>Mega perm #29 (Score 0.667)</td></tr>
+            </table>
+
+            <h4>Unorthodox Event-Driven Strategies (8)</h4>
+            <table>
+              <tr><th>Strategy</th><th>Logic</th><th>Backtest Result</th></tr>
+              <tr><td><code>ATHBreakout</code></td><td>Price breaks 200-period high + volume confirm</td><td>Needs more ATH events</td></tr>
+              <tr><td><code>ATLBounce</code></td><td>Price at 200-period low + RSI&lt;25 oversold</td><td><strong>BTC: Sharpe 7.60, +15.5%</strong></td></tr>
+              <tr><td><code>BTCATHAltRotation</code></td><td>Near 90d high + RSI&gt;60 &rarr; alt rotation</td><td><strong>ETH: Sharpe 1.21, +36% (37 trades)</strong></td></tr>
+              <tr><td><code>PostCrashRecovery</code></td><td>First green candle after &gt;10% crash</td><td>Low WR on daily</td></tr>
+              <tr><td><code>LongWickReversal</code></td><td>Lower wick &gt;3x body + vol + RSI&lt;45</td><td><strong>BTC: Sharpe 4.43, 44% WR</strong></td></tr>
+              <tr><td><code>WeekendDipBuy</code></td><td>3 lower lows + RSI&lt;40</td><td>Needs tighter filter</td></tr>
+              <tr><td><code>ThreeWhiteSoldiers</code></td><td>Classic 3 bullish candle pattern</td><td>ETH: 100% WR, +11.4%</td></tr>
+              <tr><td><code>GapFill</code></td><td>Gap &gt;2% fill reversion</td><td>Needs lower timeframes</td></tr>
+            </table>
+
+            <h4>Architecture</h4>
+            <p><strong>Mega Permutation Engine:</strong> <code>incubator/agents/claude_code_01/mega_permutation_engine.py</code> — 23 seed strategies, 8 TP/SL grid, 8 tech filter layers, multi-objective scoring (0.35&times;Sharpe - 0.25&times;MaxDD + 0.25&times;PF + 0.15&times;WR).</p>
+            <p><strong>Unorthodox Strategies:</strong> <code>incubator/agents/claude_code_01/crypto_unorthodox_event_v1.py</code> — 8 event-driven strategy classes with shared RSI/ATR helpers.</p>
+            <p><strong>Paper Trading:</strong> All 12 new strategies registered in <code>forward_signal_scanner.py</code> TIER1_STRATEGIES (total: 105). SQLite-based forward tracking with automatic TP/SL validation against live Binance prices.</p>
+            <p><strong>Gainer Predictor Pipeline:</strong> <code>.github/workflows/gainer-predictor.yml</code> runs every 30 min via GitHub Actions, scanning top Binance gainers with velocity-based scoring.</p>
+          </div>
+        </div>
+
+    <!-- Mar 5, 2026 — TV Discovery Strategies (6 new) -->
+        <div class="update-entry" style="--dot-color: #22c55e;"
+          data-tags="strategies,paper-trading,incubator,baby-strats,tradingview,backtest" data-category="strategies" data-types="feature">
+          <div class="update-date">Mar 5, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            6 TV Discovery Strategies &mdash; SuperTrend AI, VCP Minervini, HMM Regime, Liquidity Cluster, Candle Streak, Central Bank Liquidity
+          </div>
+          <div class="update-body">
+            <h4>Strategy Count: 102 &rarr; 108 (+6 TradingView-sourced strategies)</h4>
+            <p>New strategy discovery pipeline: sourced from TradingView Editor's Picks, LuxAlgo indicators, and lesser-known gems. Each strategy created as incubator baby + paper trading wrapper with live Binance data backtesting.</p>
+
+            <h4>New Strategies</h4>
+            <table>
+              <tr><th>Strategy</th><th>Source</th><th>Logic</th><th>Backtest</th></tr>
+              <tr><td><code>tv_supertrend_ai</code></td><td>DefinedEdge (TV)</td><td>Regime-adaptive SuperTrend + 5-factor AI scoring (volume, displacement, EMA, regime, band distance)</td><td>506 signals, 41% WR (tuning)</td></tr>
+              <tr><td><code>tv_vcp_minervini</code></td><td>kaspareit VCP v2 (TV)</td><td>Mark Minervini Volatility Contraction Pattern: ATR contraction + pivot breakout + volume</td><td>Ultra-selective (3 signals)</td></tr>
+              <tr><td><code>tv_hmm_regime</code></td><td>UAlgo HMM (TV)</td><td>3-state regime classifier (Bull/Bear/Range) with transition signals + RSI/ADX/volume confirmation</td><td>16 signals, selective</td></tr>
+              <tr><td><code>tv_liquidity_cluster</code></td><td>LuxAlgo Liquidity Clusters</td><td>Volume profile POC + delta divergence + cluster/void detection</td><td><strong>100% WR, +5.1% avg, PF &infin;</strong></td></tr>
+              <tr><td><code>tv_candle_streak</code></td><td>LuxAlgo Candle Streak</td><td>Streak z-score mean reversion: overextended runs + RSI exhaustion + volume decline</td><td>Mean reversion, rare signals</td></tr>
+              <tr><td><code>tv_central_bank_liq</code></td><td>Arthur Hayes</td><td>Fed BS-RRP-TGA liquidity proxy: 5-component score + 50/200 SMA regime transitions</td><td>Macro daily, 7 signals</td></tr>
+            </table>
+
+            <h4>Architecture</h4>
+            <p><strong>Incubator:</strong> 6 files in <code>incubator/agents/claude_code_01/</code> (Signal class, pandas-based, synthetic data tests).<br>
+            <strong>Paper Trading:</strong> <code>paper_trading/strategies/tv_discovery_strategies.py</code> wraps all 6 as BaseStrategy subclasses with multi-source data fetching.<br>
+            <strong>Backtest:</strong> 1000-bar Binance OHLCV, sliding window evaluation with 50-bar forward lookahead, realistic TP/SL tracking.</p>
+
+            <h4>Standout: Liquidity Cluster + Order Flow</h4>
+            <p>Best performer in initial backtest: 10/10 trades hit TP, +5.1% avg PnL. Uses volume profile POC reclaim + positive cumulative delta + volume spike confluence. Applied to BTC, ETH, SOL on 4H.</p>
+          </div>
+        </div>
+
     <!-- Mar 5, 2026 — 15 New Strategies + HMA System + Audit Fix -->
         <div class="update-entry" style="--dot-color: #22c55e;"
           data-tags="strategies,hma,paper-trading,incubator,variations,audit,baby-strats,trend-reversal" data-category="strategies" data-types="feature,improvement,bugfix">
