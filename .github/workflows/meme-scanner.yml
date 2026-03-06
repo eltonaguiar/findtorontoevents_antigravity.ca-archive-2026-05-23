@@ -1,9 +1,12 @@
 name: Meme Coin Scanner — Auto Scan & Resolve
 
+concurrency:
+  group: "meme-scanner-${{ github.ref }}"
+  cancel-in-progress: true
 on:
   schedule:
-    # Scan every 10 minutes (memes move fast)
-    - cron: '*/10 * * * *'
+    # Scan every 30 minutes (reduced frequency to avoid overload)
+    - cron: '*/30 * * * *'
     # Resolve past signals every 3 hours (2h window + buffer)
     - cron: '0 */3 * * *'
   workflow_dispatch:  # Manual trigger
