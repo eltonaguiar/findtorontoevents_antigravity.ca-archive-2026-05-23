@@ -582,8 +582,9 @@ def collect_system_stats(active, closed):
         sys_name = pick["source_system"]
         if sys_name not in systems:
             systems[sys_name] = {"active": 0, "closed": 0, "wins": 0, "losses": 0,
-                                  "total_pnl": 0.0, "asset_classes": set(),
-                                  "last_ts": ""}
+                                  "total_pnl": 0.0, "win_pnl": 0.0, "loss_pnl": 0.0,
+                                  "asset_classes": set(), "last_ts": "",
+                                  "pnl_series": []}
         s = systems[sys_name]
         s["asset_classes"].add(pick["asset_class"])
         ts = pick.get("timestamp", "")
@@ -595,16 +596,35 @@ def collect_system_stats(active, closed):
             s["closed"] += 1
             pnl = pick.get("pnl_pct", 0)
             s["total_pnl"] += pnl
+            s["pnl_series"].append(pnl)
             if pnl > 0:
                 s["wins"] += 1
+                s["win_pnl"] += pnl
             elif pnl < 0:
                 s["losses"] += 1
+                s["loss_pnl"] += pnl
 
     result = []
     for name, s in sorted(systems.items()):
         total = s["wins"] + s["losses"]
         wr = (s["wins"] / total * 100) if total > 0 else 0
         avg_pnl = (s["total_pnl"] / s["closed"]) if s["closed"] > 0 else 0
+        avg_win = round(s["win_pnl"] / s["wins"], 2) if s["wins"] > 0 else 0
+        avg_loss = round(abs(s["loss_pnl"]) / s["losses"], 2) if s["losses"] > 0 else 0
+        pf = round(s["win_pnl"] / abs(s["loss_pnl"]), 2) if s["loss_pnl"] < 0 else None
+        expectancy = round((wr / 100 * avg_win) - ((1 - wr / 100) * avg_loss), 2) if total > 0 else 0
+        # Max drawdown from cumulative PnL series
+        max_dd = 0.0
+        if s["pnl_series"]:
+            cum = 0.0
+            peak = 0.0
+            for p in s["pnl_series"]:
+                cum += p
+                if cum > peak:
+                    peak = cum
+                dd = peak - cum
+                if dd > max_dd:
+                    max_dd = dd
         result.append({
             "name": name,
             "active_picks": s["active"],
@@ -612,6 +632,11 @@ def collect_system_stats(active, closed):
             "win_rate": round(wr, 1),
             "avg_pnl_pct": round(avg_pnl, 2),
             "total_pnl_pct": round(s["total_pnl"], 2),
+            "avg_win": avg_win,
+            "avg_loss": avg_loss,
+            "profit_factor": pf,
+            "expectancy": expectancy,
+            "max_drawdown": round(max_dd, 2),
             "asset_classes": sorted(s["asset_classes"]),
             "last_signal_at": s["last_ts"],
             "status": "active" if s["active"] > 0 else ("retired" if s["closed"] > 0 else "empty"),
@@ -867,10 +892,12 @@ def collect_strategy_leaderboard(active, closed):
                 "bt_symbols_tested": r.get("symbols_tested", 0),
                 "fwd_wr": None, "fwd_trades": 0, "fwd_wins": 0, "fwd_losses": 0,
                 "fwd_avg_pnl": 0.0, "fwd_total_pnl": 0.0,
+                "_win_pnl": 0.0, "_loss_pnl": 0.0, "_max_dd": 0.0,
                 "systems": set(), "portfolio_type": "",
             }
 
     # ── Source 2: Forward-testing from all closed picks ──
+    _strat_picks = {}  # collect per-strategy PnL series for max drawdown
     for pick in closed:
         name = pick.get("strategy", "")
         if not name:
@@ -883,6 +910,7 @@ def collect_strategy_leaderboard(active, closed):
                 "bt_symbols_profitable": 0, "bt_symbols_tested": 0,
                 "fwd_wr": None, "fwd_trades": 0, "fwd_wins": 0, "fwd_losses": 0,
                 "fwd_avg_pnl": 0.0, "fwd_total_pnl": 0.0,
+                "_win_pnl": 0.0, "_loss_pnl": 0.0,
                 "systems": set(), "portfolio_type": "",
             }
         s = strats[name]
@@ -891,9 +919,29 @@ def collect_strategy_leaderboard(active, closed):
         s["fwd_total_pnl"] += pnl
         if pnl > 0:
             s["fwd_wins"] += 1
+            s.setdefault("_win_pnl", 0.0)
+            s["_win_pnl"] += pnl
         elif pnl < 0:
             s["fwd_losses"] += 1
+            s.setdefault("_loss_pnl", 0.0)
+            s["_loss_pnl"] += pnl
+        _strat_picks.setdefault(name, []).append(pnl)
         s["systems"].add(pick.get("source_system", ""))
+
+    # Compute max drawdown per strategy from PnL series
+    for name, pnl_series in _strat_picks.items():
+        if name in strats:
+            cum = 0.0
+            peak = 0.0
+            max_dd = 0.0
+            for p in pnl_series:
+                cum += p
+                if cum > peak:
+                    peak = cum
+                dd = peak - cum
+                if dd > max_dd:
+                    max_dd = dd
+            strats[name]["_max_dd"] = round(max_dd, 2)
 
     # ── Source 3: Active picks count ──
     active_counts = {}
@@ -1002,6 +1050,26 @@ def collect_strategy_leaderboard(active, closed):
         s["fwd_total_pnl"] = round(s["fwd_total_pnl"], 2)
         s["active_picks"] = active_counts.get(name, 0)
 
+        # Enhanced forward metrics: avg_win, avg_loss, profit_factor, expectancy
+        win_pnl = s.pop("_win_pnl", 0.0)
+        loss_pnl = s.pop("_loss_pnl", 0.0)
+        s["fwd_avg_win"] = round(win_pnl / s["fwd_wins"], 2) if s["fwd_wins"] > 0 else 0
+        s["fwd_avg_loss"] = round(abs(loss_pnl) / s["fwd_losses"], 2) if s["fwd_losses"] > 0 else 0
+        s["fwd_pf"] = round(win_pnl / abs(loss_pnl), 2) if loss_pnl < 0 else None
+        wr_frac = s["fwd_wr"] / 100 if s["fwd_wr"] is not None else 0
+        s["fwd_expectancy"] = round((wr_frac * s["fwd_avg_win"]) - ((1 - wr_frac) * s["fwd_avg_loss"]), 2) if total_fwd > 0 else None
+        s["fwd_max_dd"] = s.pop("_max_dd", 0.0)
+
+        # Sample quality label
+        if s["fwd_trades"] >= 20:
+            s["sample_quality"] = "strong"
+        elif s["fwd_trades"] >= 10:
+            s["sample_quality"] = "moderate"
+        elif s["fwd_trades"] >= 5:
+            s["sample_quality"] = "weak"
+        else:
+            s["sample_quality"] = "insufficient"
+
         # Decay: FWD WR - BT WR
         decay = None
         if s["fwd_wr"] is not None and s["bt_wr"] is not None:
@@ -1059,13 +1127,21 @@ def generate():
     losses = sum(1 for p in closed if p.get("pnl_pct", 0) < 0)
     overall_wr = round(wins / (wins + losses) * 100, 1) if (wins + losses) > 0 else 0
     total_pnl = round(sum(p.get("pnl_pct", 0) for p in closed), 2)
+    total_win_pnl = sum(p.get("pnl_pct", 0) for p in closed if p.get("pnl_pct", 0) > 0)
+    total_loss_pnl = sum(p.get("pnl_pct", 0) for p in closed if p.get("pnl_pct", 0) < 0)
+    overall_pf = round(total_win_pnl / abs(total_loss_pnl), 2) if total_loss_pnl < 0 else None
+    overall_avg_win = round(total_win_pnl / wins, 2) if wins > 0 else 0
+    overall_avg_loss = round(abs(total_loss_pnl) / losses, 2) if losses > 0 else 0
+    wr_f = overall_wr / 100
+    overall_expectancy = round((wr_f * overall_avg_win) - ((1 - wr_f) * overall_avg_loss), 2) if (wins + losses) > 0 else 0
 
     # Asset class breakdown
     ac_breakdown = {}
     for p in active + closed:
         ac = p["asset_class"]
         if ac not in ac_breakdown:
-            ac_breakdown[ac] = {"active": 0, "closed": 0, "wins": 0, "losses": 0, "pnl": 0.0}
+            ac_breakdown[ac] = {"active": 0, "closed": 0, "wins": 0, "losses": 0,
+                                "pnl": 0.0, "win_pnl": 0.0, "loss_pnl": 0.0}
         b = ac_breakdown[ac]
         if p["status"] == "OPEN":
             b["active"] += 1
@@ -1075,13 +1151,23 @@ def generate():
             b["pnl"] += pnl
             if pnl > 0:
                 b["wins"] += 1
+                b["win_pnl"] += pnl
             elif pnl < 0:
                 b["losses"] += 1
+                b["loss_pnl"] += pnl
 
     for ac, b in ac_breakdown.items():
         total = b["wins"] + b["losses"]
         b["win_rate"] = round(b["wins"] / total * 100, 1) if total > 0 else 0
         b["pnl"] = round(b["pnl"], 2)
+        b["avg_win"] = round(b["win_pnl"] / b["wins"], 2) if b["wins"] > 0 else 0
+        b["avg_loss"] = round(abs(b["loss_pnl"]) / b["losses"], 2) if b["losses"] > 0 else 0
+        b["profit_factor"] = round(b["win_pnl"] / abs(b["loss_pnl"]), 2) if b["loss_pnl"] < 0 else None
+        wr_frac = b["win_rate"] / 100
+        b["expectancy"] = round((wr_frac * b["avg_win"]) - ((1 - wr_frac) * b["avg_loss"]), 2) if total > 0 else 0
+        # Clean up internal fields
+        del b["win_pnl"]
+        del b["loss_pnl"]
 
     # Cap closed picks for payload size
     recent_closed = sorted(closed, key=lambda x: x.get("timestamp", ""), reverse=True)[:MAX_CLOSED_PICKS]
@@ -1094,6 +1180,10 @@ def generate():
             "total_closed_picks": total_closed,
             "overall_win_rate": overall_wr,
             "total_pnl_pct": total_pnl,
+            "profit_factor": overall_pf,
+            "avg_win": overall_avg_win,
+            "avg_loss": overall_avg_loss,
+            "expectancy": overall_expectancy,
             "total_portfolios": len(portfolios),
             "wins": wins,
             "losses": losses,

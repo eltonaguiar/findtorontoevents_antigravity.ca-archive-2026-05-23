@@ -325,9 +325,11 @@ function renderSummary() {
     { label: 'Closed Picks', value: s.total_closed_picks || 0 },
     { label: 'Win Rate', value: fmt(s.overall_win_rate) + '%', cls: s.overall_win_rate >= 50 ? 'positive' : 'negative' },
     { label: 'Total PnL', value: fmtPct(s.total_pnl_pct), cls: (s.total_pnl_pct || 0) >= 0 ? 'positive' : 'negative' },
-    { label: 'Wins / Losses', value: `${s.wins || 0} / ${s.losses || 0}` },
+    { label: 'Profit Factor', value: s.profit_factor != null ? fmt(s.profit_factor, 2) : '\u2014', cls: (s.profit_factor || 0) >= 1.0 ? 'positive' : 'negative' },
+    { label: 'Expectancy', value: s.expectancy != null ? (s.expectancy >= 0 ? '+' : '') + fmt(s.expectancy, 2) + '%' : '\u2014', cls: (s.expectancy || 0) >= 0 ? 'positive' : 'negative' },
+    { label: 'Avg Win / Loss', value: `+${fmt(s.avg_win, 2)}% / -${fmt(s.avg_loss, 2)}%` },
+    { label: 'W / L', value: `${s.wins || 0} / ${s.losses || 0}` },
     { label: 'Systems', value: s.total_systems || 0 },
-    { label: 'Portfolios', value: s.total_portfolios || 0 },
   ];
   el('summary-cards').innerHTML = cards.map(c =>
     `<div class="stat-card"><div class="label">${c.label}</div><div class="value ${c.cls||''}">${c.value}</div></div>`
@@ -585,7 +587,37 @@ function renderPicks() {
   const activeFilterCount = [f.pnl, f.conf, f.age, f.tpRem, f.sort].filter(Boolean).length;
   const filterNote = activeFilterCount > 0 ? ` <span style="color:var(--purple);font-size:12px">(${activeFilterCount} advanced filter${activeFilterCount>1?'s':''} active)</span>` : '';
 
-  el('tab-active').innerHTML = `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}</h2>` + picksTable(activePicks, activeCols);
+  // Correlation warning: detect ≥3 picks with same strategy+direction on different symbols
+  let corrWarnings = '';
+  const corrGroups = {};
+  (D.picks?.active || []).forEach(p => {
+    const key = (p.strategy||'') + '|' + (p.direction||'');
+    if (!corrGroups[key]) corrGroups[key] = [];
+    corrGroups[key].push(p.symbol);
+  });
+  const corrAlerts = Object.entries(corrGroups)
+    .filter(([, syms]) => new Set(syms).size >= 3)
+    .map(([key, syms]) => {
+      const [strat, dir] = key.split('|');
+      const uniq = [...new Set(syms)];
+      return `<div style="background:rgba(245,158,11,0.1);border:1px solid var(--yellow);border-radius:6px;padding:8px 12px;margin-bottom:8px;font-size:12px"><strong style="color:var(--yellow)">\u26a0 Correlated exposure:</strong> <span style="color:var(--text)">${strat.replace(/_/g,' ')} ${dir} on ${uniq.join(', ')} (${uniq.length} assets)</span></div>`;
+    });
+  if (corrAlerts.length) corrWarnings = corrAlerts.join('');
+
+  // Conflict warning: same symbol with LONG+SHORT simultaneously
+  const symbolDirs = {};
+  (D.picks?.active || []).forEach(p => {
+    const sym = p.symbol || '';
+    if (!symbolDirs[sym]) symbolDirs[sym] = {LONG:[], SHORT:[]};
+    if (p.direction === 'LONG') symbolDirs[sym].LONG.push(p.strategy);
+    else if (p.direction === 'SHORT') symbolDirs[sym].SHORT.push(p.strategy);
+  });
+  const conflicts = Object.entries(symbolDirs)
+    .filter(([, dirs]) => dirs.LONG.length > 0 && dirs.SHORT.length > 0)
+    .map(([sym, dirs]) => `<div style="background:rgba(244,67,54,0.1);border:1px solid var(--red);border-radius:6px;padding:8px 12px;margin-bottom:8px;font-size:12px"><strong style="color:var(--red)">\u26a0 Direction conflict on ${sym}:</strong> <span style="color:var(--text)">${dirs.LONG.length} LONG (${dirs.LONG.slice(0,3).map(s=>s.replace(/_/g,' ')).join(', ')}${dirs.LONG.length>3?'...':''}) vs ${dirs.SHORT.length} SHORT (${dirs.SHORT.slice(0,3).map(s=>s.replace(/_/g,' ')).join(', ')}${dirs.SHORT.length>3?'...':''})</span></div>`);
+  if (conflicts.length) corrWarnings += conflicts.join('');
+
+  el('tab-active').innerHTML = corrWarnings + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}</h2>` + picksTable(activePicks, activeCols);
   el('tab-closed').innerHTML = `<h2 style="margin-bottom:12px">Recent Closed Picks (${closedPicks.length})${filterNote}</h2>` + picksTable(closedPicks, closedCols);
 
   // Wire sorting
@@ -603,42 +635,95 @@ function renderPicks() {
 // ── Overview tab ──
 function renderOverview() {
   const ac = D.performance?.by_asset_class || {};
+  // System dashboard links
+  const sysLinks = {
+    'battleground': '/battleground/',
+    'alpha_engine': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/',
+    'kimi_riseoftheclaw': '/riseoftheclaw.html',
+    'baby_strats_forward': '/battleground/',
+    'spike_scanner': '/spikes/',
+    'coinglass': '/coinglass/',
+  };
+  function sysLink(name) {
+    const url = sysLinks[name];
+    const display = name.replace(/_/g, ' ');
+    return url ? `<a href="${url}" target="_blank" title="Open ${display} dashboard">${display}</a>` : display;
+  }
+  function drillLink(count, filterKey, filterVal, tab) {
+    return `<a href="#" class="drill-link" data-filter-key="${filterKey}" data-filter-val="${filterVal}" data-tab="${tab||'active'}" style="color:inherit;text-decoration:underline dotted;cursor:pointer">${count}</a>`;
+  }
+
   let acRows = '';
   for (const [cls, data] of Object.entries(ac)) {
     const total = data.wins + data.losses;
     acRows += `<tr>
       <td>${acBadge(cls)}</td>
-      <td class="num">${data.active}</td>
-      <td class="num">${data.closed}</td>
+      <td class="num">${drillLink(data.active, 'f-asset', cls, 'active')}</td>
+      <td class="num">${drillLink(data.closed, 'f-asset', cls, 'closed')}</td>
       <td class="num">${data.wins}</td>
       <td class="num">${data.losses}</td>
-      <td class="num">${total > 0 ? fmt(data.win_rate) + '%' : '—'}</td>
+      <td class="num">${total > 0 ? fmt(data.win_rate) + '%' : '\u2014'}</td>
       <td class="num ${pnlClass(data.pnl)}">${fmtPct(data.pnl)}</td>
+      <td class="num" style="color:${(data.profit_factor||0)>=1?'var(--green)':'var(--red)'}">${data.profit_factor!=null ? fmt(data.profit_factor,2) : '\u2014'}</td>
+      <td class="num">${data.avg_win ? '+'+fmt(data.avg_win,2)+'%' : '\u2014'}</td>
+      <td class="num">${data.avg_loss ? '-'+fmt(data.avg_loss,2)+'%' : '\u2014'}</td>
+      <td class="num" style="color:${(data.expectancy||0)>=0?'var(--green)':'var(--red)'}">${data.expectancy!=null ? (data.expectancy>=0?'+':'')+fmt(data.expectancy,2)+'%' : '\u2014'}</td>
     </tr>`;
   }
 
   // Top systems by WR
-  const topSys = [...(D.systems || [])].filter(s => s.closed_picks >= 5).sort((a,b) => b.win_rate - a.win_rate).slice(0, 8);
+  const topSys = [...(D.systems || [])].filter(s => s.closed_picks >= 5).sort((a,b) => b.win_rate - a.win_rate).slice(0, 12);
   let sysRows = topSys.map(s => `<tr>
-    <td>${s.name.replace(/_/g, ' ')}</td>
-    <td class="num">${s.active_picks}</td>
-    <td class="num">${s.closed_picks}</td>
+    <td>${sysLink(s.name)}</td>
+    <td class="num">${drillLink(s.active_picks, 'f-system', s.name, 'active')}</td>
+    <td class="num">${drillLink(s.closed_picks, 'f-system', s.name, 'closed')}</td>
     <td class="num">${fmt(s.win_rate)}%</td>
     <td class="num ${pnlClass(s.total_pnl_pct)}">${fmtPct(s.total_pnl_pct)}</td>
+    <td class="num" style="color:${(s.profit_factor||0)>=1?'var(--green)':'var(--red)'}">${s.profit_factor!=null ? fmt(s.profit_factor,2) : '\u2014'}</td>
+    <td class="num" style="color:${(s.expectancy||0)>=0?'var(--green)':'var(--red)'}">${s.expectancy!=null ? (s.expectancy>=0?'+':'')+fmt(s.expectancy,2)+'%' : '\u2014'}</td>
+    <td style="white-space:nowrap;font-size:11px;color:var(--text-dim)">${s.last_signal_at ? toEST(s.last_signal_at) : '\u2014'}</td>
     <td>${statusBadge(s.status)}</td>
   </tr>`).join('');
 
   el('tab-overview').innerHTML = `
     <h2 style="margin-bottom:12px">Asset Class Breakdown</h2>
     <table class="data-table"><thead><tr>
-      <th>Asset Class</th><th class="num">Active</th><th class="num">Closed</th><th class="num">Wins</th><th class="num">Losses</th><th class="num">Win Rate</th><th class="num">PnL</th>
+      <th>Asset Class</th><th class="num">Active</th><th class="num">Closed</th><th class="num">Wins</th><th class="num">Losses</th>
+      <th class="num col-tip" data-tip="Win Rate = Percentage of trades that were profitable.">Win Rate</th>
+      <th class="num col-tip" data-tip="Total cumulative PnL across all closed trades.">PnL</th>
+      <th class="num col-tip" data-tip="Profit Factor = gross wins / gross losses. >1.0 = profitable system. The KEY metric explaining why 44% WR = negative PnL.">PF</th>
+      <th class="num col-tip" data-tip="Average PnL of winning trades.">Avg Win</th>
+      <th class="num col-tip" data-tip="Average PnL of losing trades.">Avg Loss</th>
+      <th class="num col-tip" data-tip="Expectancy = expected PnL per trade = (WR\u00d7AvgWin) \u2212 (LR\u00d7AvgLoss). Positive = profitable over time.">Expect.</th>
     </tr></thead><tbody>${acRows}</tbody></table>
 
     <h2 style="margin:20px 0 12px">Top Systems by Win Rate (min 5 closed)</h2>
     <table class="data-table"><thead><tr>
-      <th>System</th><th class="num">Active</th><th class="num">Closed</th><th class="num">Win Rate</th><th class="num">Total PnL</th><th>Status</th>
+      <th>System</th><th class="num">Active</th><th class="num">Closed</th>
+      <th class="num">Win Rate</th><th class="num">Total PnL</th>
+      <th class="num col-tip" data-tip="Profit Factor = gross wins / gross losses. >1 = profitable.">PF</th>
+      <th class="num col-tip" data-tip="Expectancy per trade.">Expect.</th>
+      <th class="col-tip" data-tip="When this system last generated a pick.">Last Pick</th>
+      <th>Status</th>
     </tr></thead><tbody>${sysRows}</tbody></table>
   `;
+
+  // Wire drill-down links
+  document.querySelectorAll('.drill-link').forEach(a => {
+    a.addEventListener('click', (e) => {
+      e.preventDefault();
+      const key = a.dataset.filterKey;
+      const val = a.dataset.filterVal;
+      const tab = a.dataset.tab;
+      el(key).value = val;
+      // Switch to target tab
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      document.querySelector('[data-tab="' + tab + '"]').classList.add('active');
+      el('tab-' + tab).classList.add('active');
+      renderPicks();
+    });
+  });
 }
 
 // ── Portfolios tab ──
@@ -662,18 +747,32 @@ function renderPortfolios() {
 function renderSystems() {
   const sys = D.systems || [];
   if (!sys.length) { el('tab-systems').innerHTML = '<div class="empty-state">No systems found.</div>'; return; }
-  el('tab-systems').innerHTML = '<div class="card-grid">' + sys.map(s => `
-    <div class="info-card">
-      <h3>${s.name.replace(/_/g,' ')} ${statusBadge(s.status)}</h3>
+  const sysLinksMap = {
+    'battleground': '/battleground/',
+    'alpha_engine': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/',
+    'kimi_riseoftheclaw': '/riseoftheclaw.html',
+    'baby_strats_forward': '/battleground/',
+  };
+  el('tab-systems').innerHTML = '<div class="card-grid">' + sys.map(s => {
+    const link = sysLinksMap[s.name];
+    const nameHtml = link ? `<a href="${link}" target="_blank" style="color:var(--cyan);text-decoration:none">${s.name.replace(/_/g,' ')}</a>` : s.name.replace(/_/g,' ');
+    const pfColor = (s.profit_factor||0) >= 1 ? 'var(--green)' : 'var(--red)';
+    const expColor = (s.expectancy||0) >= 0 ? 'var(--green)' : 'var(--red)';
+    return `<div class="info-card">
+      <h3>${nameHtml} ${statusBadge(s.status)}</h3>
       <div class="row"><span class="lbl">Active</span><span class="val">${s.active_picks}</span></div>
       <div class="row"><span class="lbl">Closed</span><span class="val">${s.closed_picks}</span></div>
       <div class="row"><span class="lbl">Win Rate</span><span class="val">${fmt(s.win_rate)}%</span></div>
-      <div class="row"><span class="lbl">Avg PnL</span><span class="val ${pnlClass(s.avg_pnl_pct)}">${fmtPct(s.avg_pnl_pct)}</span></div>
+      <div class="row"><span class="lbl">Profit Factor</span><span class="val" style="color:${pfColor}">${s.profit_factor!=null ? fmt(s.profit_factor,2) : '\u2014'}</span></div>
+      <div class="row"><span class="lbl">Avg Win</span><span class="val pnl-pos">+${fmt(s.avg_win,2)}%</span></div>
+      <div class="row"><span class="lbl">Avg Loss</span><span class="val pnl-neg">-${fmt(s.avg_loss,2)}%</span></div>
+      <div class="row"><span class="lbl">Expectancy</span><span class="val" style="color:${expColor}">${s.expectancy!=null ? (s.expectancy>=0?'+':'')+fmt(s.expectancy,2)+'%/trade' : '\u2014'}</span></div>
+      <div class="row"><span class="lbl">Max Drawdown</span><span class="val pnl-neg">${s.max_drawdown ? '-'+fmt(s.max_drawdown,2)+'%' : '\u2014'}</span></div>
       <div class="row"><span class="lbl">Total PnL</span><span class="val ${pnlClass(s.total_pnl_pct)}">${fmtPct(s.total_pnl_pct)}</span></div>
       <div class="row"><span class="lbl">Assets</span><span class="val">${(s.asset_classes||[]).map(a => acBadge(a)).join(' ')}</span></div>
-      <div class="row"><span class="lbl">Last Signal</span><span class="val" style="font-size:11px">${s.last_signal_at ? new Date(s.last_signal_at).toLocaleDateString() : '—'}</span></div>
-    </div>
-  `).join('') + '</div>';
+      <div class="row"><span class="lbl">Last Pick</span><span class="val" style="font-size:11px">${s.last_signal_at ? toEST(s.last_signal_at) : '\u2014'}</span></div>
+    </div>`;
+  }).join('') + '</div>';
 }
 
 // ── BT vs Forward tab ──
@@ -910,20 +1009,27 @@ function renderLeaderboard() {
     const rows = filtered.map((r, i) => {
       const decayCls = r.decay != null ? (r.decay >= 0 ? 'pnl-pos' : 'pnl-neg') : '';
       const fwdPnlCls = r.fwd_total_pnl > 0 ? 'pnl-pos' : r.fwd_total_pnl < 0 ? 'pnl-neg' : '';
-      return `<tr>
+      const sqColors = {strong:'var(--green)',moderate:'var(--blue)',weak:'var(--yellow)',insufficient:'var(--red)'};
+      const sqBadge = r.sample_quality ? `<span class="badge" style="background:${sqColors[r.sample_quality]||'var(--text-dim)'}22;color:${sqColors[r.sample_quality]||'var(--text-dim)'};font-size:9px;margin-left:4px">${r.sample_quality}</span>` : '';
+      const decayWarn = r.decay != null && r.decay < -40 ? ' style="border-left:3px solid var(--red)"' : '';
+      const dimStyle = r.fwd_trades < 5 ? ' style="opacity:0.5"' : '';
+      return `<tr${decayWarn}${dimStyle}>
         <td class="num">${i + 1}</td>
         <td style="font-weight:600">${stratTooltipHtml(r.strategy, stratLookup)}</td>
         <td>${verdictBadge(r.bt_verdict)}</td>
         <td>${typeBadge(r.portfolio_type)}</td>
-        <td class="num">${r.bt_wr != null ? fmt(r.bt_wr) + '%' : '—'}</td>
-        <td class="num">${r.bt_trades || '—'}</td>
-        <td class="num">${r.bt_sharpe != null ? fmt(r.bt_sharpe, 2) : '—'}</td>
-        <td class="num" style="font-weight:600">${r.fwd_wr != null ? fmt(r.fwd_wr) + '%' : '—'}</td>
-        <td class="num">${r.fwd_trades || '—'}</td>
-        <td class="num ${fwdPnlCls}">${r.fwd_total_pnl ? fmtPct(r.fwd_total_pnl) : '—'}</td>
-        <td class="num ${decayCls}">${r.decay != null ? (r.decay >= 0 ? '+' : '') + fmt(r.decay) + '%' : '—'}</td>
+        <td class="num">${r.bt_wr != null ? fmt(r.bt_wr) + '%' : '\u2014'}</td>
+        <td class="num">${r.bt_trades || '\u2014'}</td>
+        <td class="num">${r.bt_sharpe != null ? fmt(r.bt_sharpe, 2) : '\u2014'}</td>
+        <td class="num" style="font-weight:600">${r.fwd_wr != null ? fmt(r.fwd_wr) + '%' : '\u2014'}</td>
+        <td class="num">${r.fwd_trades || '\u2014'}${sqBadge}</td>
+        <td class="num ${fwdPnlCls}">${r.fwd_total_pnl ? fmtPct(r.fwd_total_pnl) : '\u2014'}</td>
+        <td class="num" style="color:${(r.fwd_pf||0)>=1?'var(--green)':'var(--red)'}">${r.fwd_pf != null ? fmt(r.fwd_pf, 2) : '\u2014'}</td>
+        <td class="num" style="color:${(r.fwd_expectancy||0)>=0?'var(--green)':'var(--red)'}">${r.fwd_expectancy != null ? (r.fwd_expectancy>=0?'+':'')+fmt(r.fwd_expectancy, 2)+'%' : '\u2014'}</td>
+        <td class="num pnl-neg">${r.fwd_max_dd ? '-'+fmt(r.fwd_max_dd,1)+'%' : '\u2014'}</td>
+        <td class="num ${decayCls}">${r.decay != null ? (r.decay >= 0 ? '+' : '') + fmt(r.decay) + '%' : '\u2014'}</td>
         <td class="num">${r.active_picks || 0}</td>
-        <td style="font-size:11px;color:var(--text-dim)">${(r.systems||[]).join(', ').replace(/_/g,' ') || '—'}</td>
+        <td style="font-size:11px;color:var(--text-dim)">${(r.systems||[]).join(', ').replace(/_/g,' ') || '\u2014'}</td>
       </tr>`;
     }).join('');
 
@@ -959,6 +1065,8 @@ function renderLeaderboard() {
           <option value="bt_sharpe:desc">BT Sharpe ↓</option>
           <option value="fwd_trades:desc">FWD Trades ↓</option>
           <option value="fwd_total_pnl:desc">FWD PnL ↓</option>
+          <option value="fwd_pf:desc">Profit Factor ↓</option>
+          <option value="fwd_expectancy:desc">Expectancy ↓</option>
           <option value="decay:desc">Decay ↓ (best)</option>
           <option value="decay:asc">Decay ↑ (worst)</option>
           <option value="active_picks:desc">Active Picks ↓</option>
@@ -976,6 +1084,9 @@ function renderLeaderboard() {
         <th class="num col-tip" data-tip="FWD WR = Forward (live paper) Win Rate. Performance on unseen real market data. This is the TRUE measure of strategy quality.">FWD WR</th>
         <th class="num col-tip" data-tip="FWD Trades = Number of trades in forward/paper testing on real market data.">FWD Trades</th>
         <th class="num col-tip" data-tip="FWD PnL = Cumulative profit/loss from forward testing. Green = profitable, red = losing.">FWD PnL</th>
+        <th class="num col-tip" data-tip="Profit Factor = gross winning PnL / gross losing PnL. >1.0 = profitable. This is the KEY metric — explains why a 44% WR system can lose money (avg loss >> avg win).">PF</th>
+        <th class="num col-tip" data-tip="Expectancy = expected PnL per trade = (WR × AvgWin) − (LR × AvgLoss). Positive = profitable over time. THE most important single metric.">Expect.</th>
+        <th class="num col-tip" data-tip="FWD Max DD = Maximum peak-to-trough drawdown from cumulative forward PnL. Lower = smoother equity curve.">Max DD</th>
         <th class="num col-tip" data-tip="Decay = FWD WR minus BT WR. Positive (green) = strategy performs BETTER live than in backtesting. Negative (red) = overfitting detected, strategy degrades in live conditions.">Decay</th>
         <th class="num col-tip" data-tip="Active = Number of currently open positions from this strategy.">Active</th>
         <th>Systems</th>
@@ -1083,9 +1194,11 @@ function init() {
   function updateAge() {
     const mins = Math.floor((Date.now() - genAt.getTime()) / 60000);
     const ageText = mins < 1 ? 'just now' : mins < 60 ? mins + 'm ago' : Math.floor(mins/60) + 'h ' + (mins%60) + 'm ago';
-    el('last-updated').innerHTML = 'Data from ' + ageText + ' <span style="color:' + (mins > 20 ? 'var(--yellow)' : 'var(--green)') + '">\u25cf</span>';
-    if (mins > 20) {
-      el('last-updated').title = 'Data may be stale. Auto-refreshes every 5 min via meta tag, or click Refresh button.';
+    const ageColor = mins > 60 ? 'var(--red)' : mins > 15 ? 'var(--yellow)' : 'var(--green)';
+    const staleWarn = mins > 60 ? ' \u2014 DATA STALE! Check workflow status.' : '';
+    el('last-updated').innerHTML = 'Data from ' + ageText + staleWarn + ' <span style="color:' + ageColor + '">\u25cf</span>';
+    if (mins > 15) {
+      el('last-updated').title = 'Data may be stale (>' + mins + 'm old). Auto-refreshes every 5 min via meta tag, or click Refresh button.';
     }
   }
   updateAge();
