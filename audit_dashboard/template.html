@@ -387,9 +387,10 @@ function toEST(ts) {
 }
 
 // ── Picks table ──
+const numCols = new Set(['entry_price','take_profit','stop_loss','confidence','pnl_pct','tp_remaining_pct','sl_remaining_pct','age_hours']);
 function picksTable(picks, cols) {
   if (!picks.length) return '<div class="empty-state">No picks match the current filters.</div>';
-  const hdrs = cols.map(c => `<th data-col="${c.key}">${c.label}</th>`).join('');
+  const hdrs = cols.map(c => `<th data-col="${c.key}"${numCols.has(c.key) ? ' class="num"' : ''}>${c.label}</th>`).join('');
   const rows = picks.map(p => {
     const tds = cols.map(c => {
       const v = p[c.key];
@@ -500,12 +501,12 @@ function renderOverview() {
   el('tab-overview').innerHTML = `
     <h2 style="margin-bottom:12px">Asset Class Breakdown</h2>
     <table class="data-table"><thead><tr>
-      <th>Asset Class</th><th>Active</th><th>Closed</th><th>Wins</th><th>Losses</th><th>Win Rate</th><th>PnL</th>
+      <th>Asset Class</th><th class="num">Active</th><th class="num">Closed</th><th class="num">Wins</th><th class="num">Losses</th><th class="num">Win Rate</th><th class="num">PnL</th>
     </tr></thead><tbody>${acRows}</tbody></table>
 
     <h2 style="margin:20px 0 12px">Top Systems by Win Rate (min 5 closed)</h2>
     <table class="data-table"><thead><tr>
-      <th>System</th><th>Active</th><th>Closed</th><th>Win Rate</th><th>Total PnL</th><th>Status</th>
+      <th>System</th><th class="num">Active</th><th class="num">Closed</th><th class="num">Win Rate</th><th class="num">Total PnL</th><th>Status</th>
     </tr></thead><tbody>${sysRows}</tbody></table>
   `;
 }
@@ -565,7 +566,7 @@ function renderBtVsFwd() {
     <h2 style="margin-bottom:12px">Backtest vs Forward Performance (${data.length} strategies)</h2>
     <p style="color:var(--text-dim);font-size:12px;margin-bottom:12px">Decay = FWD WR − BT WR. Negative decay means the strategy performs worse in live conditions than in backtesting.</p>
     <table class="data-table"><thead><tr>
-      <th>Strategy</th><th>System</th><th>BT Win Rate</th><th>FWD Win Rate</th><th>Decay</th><th>BT Trades</th><th>FWD Trades</th>
+      <th>Strategy</th><th>System</th><th class="num">BT Win Rate</th><th class="num">FWD Win Rate</th><th class="num">Decay</th><th class="num">BT Trades</th><th class="num">FWD Trades</th>
     </tr></thead><tbody>${rows}</tbody></table>
   `;
 }
