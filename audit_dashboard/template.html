@@ -269,15 +269,15 @@ a:hover { text-decoration: underline; }
   <label>Conf:</label>
   <select id="f-conf"><option value="">All</option><option value="0.5">≥ 0.50</option><option value="0.65">≥ 0.65</option><option value="0.75">≥ 0.75</option><option value="0.85">≥ 0.85</option></select>
   <label>Age:</label>
-  <select id="f-age"><option value="">All</option><option value="1">≤ 1h</option><option value="4" selected>≤ 4h</option><option value="12">≤ 12h</option><option value="24">≤ 24h</option><option value="48">≤ 48h</option></select>
+  <select id="f-age"><option value="" selected>All</option><option value="1">≤ 1h</option><option value="4">≤ 4h</option><option value="12">≤ 12h</option><option value="24">≤ 24h</option><option value="48">≤ 48h</option></select>
   <label>TP Rem:</label>
   <select id="f-tp-rem"><option value="">All</option><option value="30">≤ 30%</option><option value="50">≤ 50%</option><option value="70">≤ 70%</option></select>
   <label>Conflicts:</label>
   <select id="f-conflicts"><option value="">Show All</option><option value="no-conflict">No Conflicts Only</option><option value="conflict-only">Conflicts Only</option></select>
   <label>Sort:</label>
   <select id="f-sort"><option value="">Default (Time)</option><option value="score_desc">Score ↓ (Best first)</option><option value="pnl_pct_desc">PnL % ↓</option><option value="pnl_pct_asc">PnL % ↑</option><option value="confidence_desc">Confidence ↓</option><option value="tp_remaining_pct_asc">TP Remaining ↑ (closest first)</option><option value="age_hours_asc">Newest first</option><option value="age_hours_desc">Oldest first</option></select>
-  <button id="btn-best-fresh" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="No conflicts + Conf≥0.65 + Age≤4h + Healthy strategies — sorted by confidence">🔥 Best Fresh Picks</button>
-  <button id="btn-strong-picks" style="background:linear-gradient(135deg,#4caf50,#22d3ee);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="PnL>0 + Conf≥0.65 + Age≤24h + TP≤50% — sorted by TP remaining">⚡ Strong Picks</button>
+  <button id="btn-best-fresh" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Best available picks — highest score, recent, good confidence">🔥 Best Picks</button>
+  <button id="btn-strong-picks" style="background:linear-gradient(135deg,#4caf50,#22d3ee);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Currently profitable picks moving toward target">⚡ In Profit</button>
   <button id="btn-clear-filters" style="background:var(--card);color:var(--text-dim);border:1px solid var(--border);border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:4px;">Clear All</button>
   <button id="btn-refresh" style="background:var(--card);color:var(--cyan);border:1px solid var(--cyan);border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:auto;" title="Data auto-refreshes every 15 min. Click to force page reload.">&#x21bb; Refresh</button>
   <button id="btn-full-refresh" style="background:var(--card);color:#f59e0b;border:1px solid #f59e0b;border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:4px;" title="Trigger full pipeline refresh (all data sources). Takes ~3-5 min.">🔄 Full Refresh</button>
@@ -308,6 +308,48 @@ a:hover { text-decoration: underline; }
 <div id="tab-audit" class="tab-content"></div>
 
 <script>
+// Function to display detailed strategy performance popup
+function showStrategyPopup(iconElem, strategyName) {
+  // Find the nearest popup container
+  const popup = iconElem.parentElement.querySelector('.strategy-popup');
+  if (!popup) return;
+  // If already visible, toggle off
+  if (popup.style.display === 'block') {
+    popup.style.display = 'none';
+    return;
+  }
+  // Gather data for the strategy from the global dashboard data
+  const stratData = (window.D && window.D.leaderboard) ? window.D.leaderboard.find(s => s.strategy === strategyName) : null;
+  if (!stratData) {
+    popup.innerHTML = '<div style="color:#f87171">Data not available</div>';
+    popup.style.display = 'block';
+    return;
+  }
+  // Build HTML content with required metrics
+  const content = `
+    <div style="font-weight:600; margin-bottom:4px;">${strategyName}</div>
+    <div style="font-size:12px;">
+      <b>Forward Trades:</b> ${stratData.fwd_trades ?? 'n/a'}<br/>
+      <b>Forward Win Rate:</b> ${stratData.fwd_wr ?? 'n/a'}%<br/>
+      <b>Forward PnL:</b> ${stratData.fwd_pnl_pct ?? 'n/a'}%<br/>
+      <b>Forward Max Drawdown:</b> ${stratData.fwd_max_dd ?? 'n/a'}%<br/>
+      <b>Sharpe Ratio:</b> ${stratData.sharpe ?? 'n/a'}<br/>
+      <b>Avg PnL / Trade:</b> ${stratData.avg_pnl_per_trade ?? 'n/a'}%<br/>
+      <b>Profit Factor:</b> ${stratData.profit_factor ?? 'n/a'}<br/>
+      <b>W/L Ratio:</b> ${stratData.wl_ratio ?? 'n/a'}<br/>
+      <b>Active Picks:</b> ${stratData.active_picks ?? 'n/a'}<br/>
+      <b>Last 5 Picks:</b> ${stratData.last_5_picks ?? 'n/a'}<br/>
+      <b>Backtest (90d) Win Rate:</b> ${stratData.bt_wr_90d ?? 'n/a'}%<br/>
+      <b>Backtest (90d) PnL:</b> ${stratData.bt_pnl_90d ?? 'n/a'}%<br/>
+    </div>
+  `;
+  popup.innerHTML = content;
+  popup.style.display = 'block';
+  // Position popup near the icon
+  const rect = iconElem.getBoundingClientRect();
+  popup.style.top = (rect.bottom + window.scrollY) + 'px';
+  popup.style.left = (rect.left + window.scrollX) + 'px';
+}
 // __DASHBOARD_DATA_PLACEHOLDER__
 const D = window.DASHBOARD_DATA || {};
 
