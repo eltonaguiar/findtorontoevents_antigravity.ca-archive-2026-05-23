@@ -102,6 +102,11 @@ from paper_trading.strategies.variation_strategies import (
     BB25VolBreakout, FundingContrarian30_70, EMA9_21CrossTrend,
 )
 
+# HMA Variation Strategies (4) — Hull Moving Average period + entry experiments
+from paper_trading.strategies.hma_variation_strategies import (
+    HMA9FastTrend, HMA25SwingTrend, HMACrossover9_25, HMARSIConfluence,
+)
+
 # Symbol-Catered Strategies (6) — backtest winners per symbol, forward-testing validation
 from paper_trading.strategies.catered_symbol_strategies import ALL_CATERED as _CATERED_STRATS
 
@@ -245,6 +250,11 @@ ALL_STRATEGIES = [
     BB25VolBreakout(),           # BB 2.5 std per Bollinger (2001) — for volatile instruments
     FundingContrarian30_70(),    # RSI 30/70 per Wilder (1978) — stricter thresholds
     EMA9_21CrossTrend(),         # 9/21 cross per Brock et al. (1992) — scalping cross
+    # HMA Variation Strategies (4) — Hull Moving Average experiments
+    HMA9FastTrend(),             # HMA(9) fast scalping — high frequency
+    HMA25SwingTrend(),           # HMA(25) swing — smoother, larger moves
+    HMACrossover9_25(),          # HMA(9) x HMA(25) — zero-lag crossover
+    HMARSIConfluence(),          # HMA(16) + RSI(14) — quality confluence
 ] + _CATERED_STRATS  # Symbol-Catered (6) — backtest winners only on their proven symbols
 
 # Map strategy name -> portfolio type
