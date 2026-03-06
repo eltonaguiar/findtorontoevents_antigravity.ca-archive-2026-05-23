@@ -526,6 +526,8 @@ function priceGauge(pick) {
   if (!entry || !tp || !sl || tp === sl) return '<td>—</td>';
   // Current price approximation: use entry adjusted by pnl_pct, or entry if no pnl
   const pnl = parseFloat(pick.pnl_pct) || 0;
+  // If no performance change (pnl ~ 0), avoid showing a misleading gauge
+  if (Math.abs(pnl) < 0.01) return '<td>—</td>';
   const isLong = (pick.direction || '').toUpperCase().includes('LONG');
   const current = isLong ? entry * (1 + pnl / 100) : entry * (1 - pnl / 100);
   // Normalize position: 0% = SL, 100% = TP
