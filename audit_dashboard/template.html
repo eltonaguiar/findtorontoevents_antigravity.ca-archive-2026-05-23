@@ -590,6 +590,7 @@ const activeCols = [
   {key:'source_system',label:'System'},{key:'strategy',label:'Strategy'},
   {key:'entry_price',label:'Entry'},{key:'take_profit',label:'TP'},{key:'stop_loss',label:'SL'},
   {key:'confidence',label:'Conf'},{key:'pnl_pct',label:'PnL%'},
+  {key:'score',label:'Score'},
   {key:'price_position',label:'Price Pos'},{key:'rr_ratio',label:'R:R'},{key:'tp_remaining_pct',label:'To TP'},
   {key:'age_hours',label:'Age'},{key:'timestamp',label:'Time'},
 ];
@@ -610,6 +611,20 @@ function renderPicks() {
     const pnl = p.pnl_pct ?? 0;
     if (age !== null && age > 168 && Math.abs(pnl) < 0.5) return false;
     return true;
+  });
+  // Compute overall score for each active pick based on confidence, realized PnL, and freshness.
+  function computeScore(p) {
+    const conf = p.confidence ?? 0;
+    const pnl = p.pnl_pct ?? 0;
+    const age = p.age_hours ?? 0;
+    const freshness = Math.max(0, (168 - age) / 168);
+    const score = (conf * 0.4) + (pnl * 0.3) + (freshness * 0.3);
+    // Round to two decimal places for display
+    return Math.round(score * 100) / 100;
+  }
+  activePicks = activePicks.map(p => {
+    p.score = computeScore(p);
+    return p;
   });
   let closedPicks = (D.picks?.recent_closed || []).filter(p => matchFilter(p, f));
 
