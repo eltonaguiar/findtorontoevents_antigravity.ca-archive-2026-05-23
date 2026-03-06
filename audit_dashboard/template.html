@@ -1350,19 +1350,34 @@ el('btn-refresh').addEventListener('click', () => {
   setTimeout(() => location.reload(true), 200);
 });
 
-// ── Best Fresh Picks preset ──
+// ── Best Picks preset — progressive relaxation to always show results ──
 el('btn-best-fresh').addEventListener('click', () => {
-  el('f-pnl').value = '';
-  el('f-conf').value = '0.65';
-  el('f-age').value = '4';
-  el('f-tp-rem').value = '';
-  el('f-sort').value = 'score_desc';
-  el('f-dir').value = '';
-  el('f-asset').value = '';
-  el('f-system').value = '';
-  el('f-status').value = '';
+  const allPicks = D.picks?.active || [];
+  // Clear all filters first
+  ['f-pnl','f-conf','f-age','f-tp-rem','f-dir','f-asset','f-system','f-status','f-conflicts'].forEach(id => el(id).value = '');
   el('f-search').value = '';
-  el('f-conflicts').value = 'no-conflict';
+  el('f-sort').value = 'score_desc';
+  // Try progressively relaxed tiers until we get results
+  const tiers = [
+    { conf: '0.65', age: '12', conflicts: 'no-conflict' },
+    { conf: '0.50', age: '24', conflicts: 'no-conflict' },
+    { conf: '0.50', age: '48', conflicts: '' },
+    { conf: '',     age: '',   conflicts: '' },
+  ];
+  for (const t of tiers) {
+    const count = allPicks.filter(p => {
+      if (t.conf && (p.confidence || 0) < parseFloat(t.conf)) return false;
+      if (t.age && (p.age_hours == null || p.age_hours > parseFloat(t.age))) return false;
+      if (t.conflicts === 'no-conflict' && _conflictSymbols.has(p.symbol)) return false;
+      return true;
+    }).length;
+    if (count > 0) {
+      el('f-conf').value = t.conf;
+      el('f-age').value = t.age;
+      el('f-conflicts').value = t.conflicts;
+      break;
+    }
+  }
   // Switch to Active Picks tab
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
@@ -1371,19 +1386,19 @@ el('btn-best-fresh').addEventListener('click', () => {
   renderPicks();
 });
 
-// ── Strong Picks preset ──
+// ── In Profit preset — currently profitable picks ──
 el('btn-strong-picks').addEventListener('click', () => {
-  el('f-pnl').value = 'pos';
-  el('f-conf').value = '0.65';
-  el('f-age').value = '24';
-  el('f-tp-rem').value = '50';
-  el('f-sort').value = 'tp_remaining_pct_asc';
-  el('f-dir').value = '';
-  el('f-asset').value = '';
-  el('f-system').value = '';
-  el('f-status').value = '';
+  const allPicks = D.picks?.active || [];
+  // Clear all filters first
+  ['f-conf','f-age','f-tp-rem','f-dir','f-asset','f-system','f-status','f-conflicts'].forEach(id => el(id).value = '');
   el('f-search').value = '';
-  el('f-conflicts').value = '';
+  el('f-pnl').value = 'pos';
+  el('f-sort').value = 'pnl_pct_desc';
+  // If no profitable picks, show all sorted by PnL descending
+  const profitCount = allPicks.filter(p => (p.pnl_pct || 0) > 0).length;
+  if (profitCount === 0) {
+    el('f-pnl').value = '';
+  }
   // Switch to Active Picks tab
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
