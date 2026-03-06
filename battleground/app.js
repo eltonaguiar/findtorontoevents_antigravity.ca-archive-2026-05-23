@@ -2054,7 +2054,15 @@ function renderActiveTrades() {
       if (!currentPrice && sym && DASHBOARD_DATA?.prices) {
         currentPrice = DASHBOARD_DATA.prices[sym] || DASHBOARD_DATA.prices[sym.replace("USDT", "/USDT")] || 0;
       }
-      allOpen.push({ strategy: s.name, bundle: bundleMap[s.name] || "—", symbol: sym, dir, entry, tp, sl, entryDate, currentPrice });
+      // Attach strategy-level backtest/forward stats for fallback display
+      const bt = s.backtest || {};
+      const fw = s.forward || {};
+      allOpen.push({
+        strategy: s.name, bundle: bundleMap[s.name] || "—", symbol: sym, dir, entry, tp, sl, entryDate, currentPrice,
+        btWR: bt.winRate, btSharpe: bt.sharpe, btTrades: bt.trades, btPnl: s.forwardPnlPct,
+        fwWR: fw.winRate, fwSharpe: fw.sharpe, fwTrades: fw.trades,
+        fwClosedTrades: s.forwardTrades || [],
+      });
     }
   }
 
@@ -2095,26 +2103,39 @@ function renderActiveTradesTable(trades) {
     }
     const fmtP = v => v ? (v < 1 ? Number(v).toFixed(6) : Number(v).toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2})) : "--";
 
-    // PnL % calculation
+    // PnL % calculation — live price first, then backtest/forward fallback
     let pnlStr = "--";
     let pnlColor = "#888";
-    if (p.entry && p.currentPrice) {
+    let pnlSource = "";
+    let hasLivePrice = !!(p.entry && p.currentPrice);
+    if (hasLivePrice) {
       const pnl = p.dir === "LONG"
         ? ((p.currentPrice - p.entry) / p.entry) * 100
         : ((p.entry - p.currentPrice) / p.entry) * 100;
       pnlStr = (pnl >= 0 ? "+" : "") + pnl.toFixed(2) + "%";
       pnlColor = pnl >= 0 ? "#22c55e" : "#ef4444";
+      pnlSource = "live";
+    } else {
+      // Fallback: show forward WR or backtest WR
+      const wr = p.fwWR ?? p.btWR;
+      const sharpe = p.fwSharpe ?? p.btSharpe;
+      const trades = p.fwTrades ?? p.btTrades ?? 0;
+      const src = p.fwWR != null ? "fwd" : (p.btWR != null ? "bt" : "");
+      if (wr != null) {
+        pnlStr = `${Number(wr).toFixed(0)}% WR`;
+        pnlColor = wr >= 55 ? "#22c55e" : wr >= 45 ? "#f59e0b" : "#ef4444";
+        pnlSource = src;
+      }
     }
 
-    // Price position gauge (SL ← entry → TP)
+    // Price position gauge — live price first, then backtest WR bar fallback
     let gaugeHtml = "--";
-    if (p.entry && p.tp && p.sl && p.currentPrice) {
+    if (hasLivePrice && p.entry && p.tp && p.sl) {
       const range = Math.abs(p.tp - p.sl);
       if (range > 0) {
         const isLong = p.dir === "LONG";
         const slSide = isLong ? p.sl : p.tp;
         const tpSide = isLong ? p.tp : p.sl;
-        // Position: 0% = SL, 100% = TP
         const pos = ((p.currentPrice - slSide) / (tpSide - slSide)) * 100;
         const clamped = Math.max(0, Math.min(100, pos));
         const entryPos = ((p.entry - slSide) / (tpSide - slSide)) * 100;
@@ -2123,6 +2144,21 @@ function renderActiveTradesTable(trades) {
         gaugeHtml = `<div style="position:relative;width:100px;height:16px;background:linear-gradient(90deg,#ef4444 0%,#f59e0b 50%,#22c55e 100%);border-radius:4px;overflow:hidden" title="SL ← Price → TP: ${clamped.toFixed(0)}%">
           <div style="position:absolute;left:${entryClamped}%;top:0;width:2px;height:100%;background:#fff;opacity:.5" title="Entry"></div>
           <div style="position:absolute;left:${clamped}%;top:1px;width:8px;height:14px;margin-left:-4px;background:${barColor};border:1px solid #fff;border-radius:3px" title="Current: ${clamped.toFixed(0)}%"></div>
+        </div>`;
+      }
+    } else {
+      // Fallback: show backtest/forward stats as mini bar
+      const wr = p.fwWR ?? p.btWR;
+      const sharpe = p.fwSharpe ?? p.btSharpe;
+      const trades = p.fwTrades ?? p.btTrades ?? 0;
+      const src = p.fwWR != null ? "fwd" : (p.btWR != null ? "bt" : "");
+      if (wr != null && trades > 0) {
+        const wrClamped = Math.max(0, Math.min(100, Number(wr)));
+        const wrColor = wrClamped >= 55 ? "#22c55e" : wrClamped >= 45 ? "#f59e0b" : "#ef4444";
+        const sharpeTxt = sharpe != null ? ` · S ${Number(sharpe).toFixed(1)}` : "";
+        gaugeHtml = `<div style="position:relative;width:100px;height:16px;background:#1a1a2e;border-radius:4px;overflow:hidden" title="${src === 'fwd' ? 'Forward' : 'Backtest'}: ${wrClamped.toFixed(0)}% WR, ${trades} trades${sharpeTxt}">
+          <div style="width:${wrClamped}%;height:100%;background:${wrColor};border-radius:4px;opacity:.7"></div>
+          <span style="position:absolute;left:4px;top:0;line-height:16px;font-size:9px;color:#fff;text-shadow:0 0 3px #000">${src === 'fwd' ? 'FWD' : 'BT'} ${trades}t</span>
         </div>`;
       }
     }
@@ -2135,7 +2171,7 @@ function renderActiveTradesTable(trades) {
       <td>$${fmtP(p.entry)}</td>
       <td>$${fmtP(p.tp)}</td>
       <td>$${fmtP(p.sl)}</td>
-      <td style="font-weight:600;color:${pnlColor}">${pnlStr}</td>
+      <td style="font-weight:600;color:${pnlColor}" title="${pnlSource === 'live' ? 'Live unrealized PnL' : pnlSource === 'fwd' ? 'Forward test win rate (no live price)' : pnlSource === 'bt' ? 'Backtest win rate (no live price)' : 'No data'}">${pnlStr}${pnlSource && pnlSource !== 'live' ? `<span style="font-size:.6rem;color:#666;margin-left:2px">${pnlSource}</span>` : ''}</td>
       <td>${gaugeHtml}</td>
       <td style="font-size:.72rem;white-space:nowrap">${dateStr}</td>
     </tr>`;
