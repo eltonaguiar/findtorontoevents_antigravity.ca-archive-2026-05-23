@@ -1302,6 +1302,17 @@ def generate():
     conflict_symbols = set()
     for c in _detect_conflicts(active):
         conflict_symbols.add(c.get("symbol", ""))
+    # Build recent PnL metrics from closed picks per strategy
+    _recent_strat = {}
+    for pick in sorted(closed, key=lambda x: x.get("timestamp", ""), reverse=True):
+        sn = pick.get("strategy", "")
+        if not sn:
+            continue
+        if sn not in _recent_strat:
+            _recent_strat[sn] = []
+        if len(_recent_strat[sn]) < 10:
+            _recent_strat[sn].append(pick.get("pnl_pct", 0) or 0)
+
     for pick in active:
         strat_name = pick.get("strategy", "")
         lb = strat_lookup.get(strat_name, {})
@@ -1313,6 +1324,27 @@ def generate():
         pick["strat_last10_wr"] = lb.get("fwd_last10_wr")
         pick["strat_sample_quality"] = lb.get("sample_quality", "insufficient")
         pick["strat_decay"] = lb.get("decay")
+        # Backtest metrics for active picks columns
+        pick["bt_win_rate"] = lb.get("bt_wr")
+        pick["bt_profit_factor"] = lb.get("bt_pf")
+        # Recent performance from last 10 closed trades for this strategy
+        recent_pnls = _recent_strat.get(strat_name, [])
+        if recent_pnls:
+            pick["recent_pnl"] = round(sum(recent_pnls), 2)
+            cum = 0.0
+            peak = 0.0
+            max_dd = 0.0
+            for p in recent_pnls:
+                cum += p
+                if cum > peak:
+                    peak = cum
+                dd = peak - cum
+                if dd > max_dd:
+                    max_dd = dd
+            pick["recent_max_dd"] = round(max_dd, 2) if max_dd > 0 else None
+        else:
+            pick["recent_pnl"] = None
+            pick["recent_max_dd"] = None
         pick["has_conflict"] = pick.get("symbol", "") in conflict_symbols
         # Count how many systems have the same symbol+direction active
         same_dir = sum(1 for p in active
