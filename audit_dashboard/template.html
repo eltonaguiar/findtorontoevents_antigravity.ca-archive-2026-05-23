@@ -276,6 +276,7 @@ a:hover { text-decoration: underline; }
   <select id="f-sort"><option value="">Default (Time)</option><option value="pnl_pct_desc">PnL % ↓</option><option value="pnl_pct_asc">PnL % ↑</option><option value="confidence_desc">Confidence ↓</option><option value="tp_remaining_pct_asc">TP Remaining ↑ (closest first)</option><option value="age_hours_asc">Newest first</option><option value="age_hours_desc">Oldest first</option></select>
   <button id="btn-strong-picks" style="background:linear-gradient(135deg,#4caf50,#22d3ee);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="PnL>0 + Conf≥0.65 + Age≤24h + TP≤50% — sorted by TP remaining">⚡ Strong Picks</button>
   <button id="btn-clear-filters" style="background:var(--card);color:var(--text-dim);border:1px solid var(--border);border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:4px;">Clear All</button>
+  <button id="btn-refresh" style="background:var(--card);color:var(--cyan);border:1px solid var(--cyan);border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:auto;" title="Data auto-refreshes every 15 min. Click to force page reload.">&#x21bb; Refresh</button>
 </div>
 
 <div class="tab-bar" id="tab-bar">
@@ -425,7 +426,7 @@ function buildStratLookup() {
 function stratTooltipHtml(stratName, lookup) {
   const r = lookup[stratName];
   const display = (stratName || '\u2014').replace(/_/g, ' ');
-  if (!r) return '<span class="strat-tip-wrap">' + display + '<div class="strat-tip"><div class="tip-no-data">No historical data yet</div></div></span>';
+  if (!r) return '<span class="strat-tip-wrap">' + display + '<div class="strat-tip"><div class="tip-title">' + display + '</div><div class="tip-no-data">No backtest or forward data in leaderboard yet.<br><span style="font-size:11px;color:var(--text-dim)">Strategy may be new or from a system not yet integrated into the leaderboard.</span></div></div></span>';
   const vc = {SURVIVOR:'var(--green)',PROMISING:'var(--blue)',MARGINAL:'var(--yellow)',ELIMINATED:'var(--red)'}[r.bt_verdict] || 'var(--text-dim)';
   function row(l,v,c){ return '<div class="tip-row"><span class="tip-label">'+l+'</span><span class="tip-val"'+(c?' style="color:'+c+'"':'')+'>'+v+'</span></div>'; }
   let h = '<span class="strat-tip-wrap">' + display + '<div class="strat-tip"><div class="tip-title">' + display + '</div>';
@@ -487,12 +488,22 @@ function priceGauge(pick) {
 
 // ── Column header tooltips ──
 const colTips = {
+  'symbol': 'Trading pair / ticker symbol (e.g. BTCUSDT, EURUSD).',
+  'direction': 'Trade direction: LONG (buy, expecting price rise) or SHORT (sell, expecting price drop).',
+  'asset_class': 'Asset type: CRYPTO, FOREX, or EQUITY.',
+  'source_system': 'The trading system that generated this pick (e.g. battleground, alpha_engine, coinglass).',
+  'strategy': 'The specific strategy algorithm. Hover for backtest + forward performance details.',
+  'entry_price': 'Entry = Price at which the position was opened.',
+  'take_profit': 'TP = Target price for profit. Trade closes automatically when hit.',
+  'stop_loss': 'SL = Maximum loss price. Trade closes automatically when hit to limit downside.',
   'tp_remaining_pct': 'TP Rem% = How far price must still travel to reach Take Profit. Lower = closer to TP (good for longs in profit).',
   'sl_remaining_pct': 'SL Buf% = Safety buffer before Stop Loss is hit. Higher = more room before being stopped out (safer).',
   'pnl_pct': 'PnL% = Unrealized profit/loss since entry. Green = profitable, red = losing.',
-  'confidence': 'Conf = Strategy confidence score (0-1). Higher = stronger signal conviction.',
-  'age_hours': 'Age = Time since signal was generated. Fresh signals are more relevant.',
-  'price_position': 'Price Position = Visual gauge showing where current price sits between SL (left/red) and TP (right/green). White marker = current price, cyan line = entry.',
+  'confidence': 'Conf = Strategy confidence score (0.0\u20131.0). Calculated from signal strength indicators like Z-scores, RSI extremes, volume confirmation, and multi-factor alignment. Higher = more factors agree on the trade direction.',
+  'age_hours': 'Age = Hours since signal was generated. Fresher signals are more actionable.',
+  'price_position': 'Price Pos = Visual gauge: SL (red/left) \u2192 TP (green/right). White marker = current price, cyan line = entry. Note: entry may not be at 50% if TP and SL distances are asymmetric (different R:R ratio).',
+  'timestamp': 'Time the signal was generated (Eastern Time).',
+  'exit_reason': 'Why the trade was closed: TP (take profit hit), SL (stop loss hit), or TIME (max hold period expired).',
 };
 
 // ── Picks table ──
@@ -671,7 +682,7 @@ function renderBtVsFwd() {
   if (!data.length) { el('tab-btvsfwd').innerHTML = '<div class="empty-state">No backtest vs forward data available. Run backfill first.</div>'; return; }
   const rows = data.map(r => {
     const decayCls = r.decay != null ? (r.decay >= 0 ? 'pnl-pos' : 'pnl-neg') : '';
-    return `<tr>
+    return `<tr data-sys="${r.system||''}">
       <td>${r.strategy}</td>
       <td style="color:var(--text-dim);font-size:12px">${(r.system||'').replace(/_/g,' ')}</td>
       <td class="num">${r.bt_wr != null ? fmt(r.bt_wr) + '%' : '—'}</td>
@@ -681,11 +692,25 @@ function renderBtVsFwd() {
       <td class="num">${r.fwd_trades || 0}</td>
     </tr>`;
   }).join('');
+  // Build system filter options
+  const bfSystems = [...new Set(data.map(r => r.system).filter(Boolean))].sort();
+  const bfSysOpts = bfSystems.map(s => `<option value="${s}">${s.replace(/_/g,' ')}</option>`).join('');
+
   el('tab-btvsfwd').innerHTML = `
     <h2 style="margin-bottom:12px">Backtest vs Forward Performance (${data.length} strategies)</h2>
-    <p style="color:var(--text-dim);font-size:12px;margin-bottom:12px">Decay = FWD WR − BT WR. Negative decay means the strategy performs worse in live conditions than in backtesting.</p>
+    <p style="color:var(--text-dim);font-size:12px;margin-bottom:12px">Compare how strategies perform in backtesting vs live forward testing. Decay = FWD WR − BT WR. Negative decay = overfitting (worse live than backtested).</p>
+    <div class="filter-bar" style="margin-bottom:12px">
+      <label>System:</label>
+      <select id="bf-system" onchange="this.closest('.tab-content').querySelector('tbody').parentElement.querySelectorAll('tr[data-sys]').forEach(r => r.style.display = !this.value || r.dataset.sys === this.value ? '' : 'none')"><option value="">All Systems</option>${bfSysOpts}</select>
+    </div>
     <table class="data-table"><thead><tr>
-      <th>Strategy</th><th>System</th><th class="num">BT Win Rate</th><th class="num">FWD Win Rate</th><th class="num">Decay</th><th class="num">BT Trades</th><th class="num">FWD Trades</th>
+      <th class="col-tip" data-tip="Strategy algorithm name. Each strategy uses different indicators and rules to generate trade signals.">Strategy</th>
+      <th class="col-tip" data-tip="System = Which trading engine runs this strategy (baby_strats, alpha_engine, coinglass, etc).">System</th>
+      <th class="num col-tip" data-tip="BT Win Rate = Percentage of winning trades in historical backtesting. Tested on past data — may overfit.">BT Win Rate</th>
+      <th class="num col-tip" data-tip="FWD Win Rate = Percentage of winning trades in live forward/paper testing on real unseen market data.">FWD Win Rate</th>
+      <th class="num col-tip" data-tip="Decay = FWD WR − BT WR. Green/positive = holds up or improves in live conditions. Red/negative = overfitting, strategy degrades when facing real data.">Decay</th>
+      <th class="num col-tip" data-tip="Number of completed trades in historical backtesting.">BT Trades</th>
+      <th class="num col-tip" data-tip="Number of completed trades in live forward/paper testing.">FWD Trades</th>
     </tr></thead><tbody>${rows}</tbody></table>
   `;
 }
@@ -863,10 +888,15 @@ function renderLeaderboard() {
     return `<span class="badge" style="background:${colors[t] || 'var(--text-dim)'}22;color:${colors[t] || 'var(--text-dim)'}">${t}</span>`;
   }
 
+  let filterMinWr = '';
+  let filterActiveOnly = false;
+
   function render() {
     let filtered = data;
     if (filterVerdict) filtered = filtered.filter(r => r.bt_verdict === filterVerdict);
     if (filterType) filtered = filtered.filter(r => r.portfolio_type === filterType);
+    if (filterMinWr) { const min = parseFloat(filterMinWr); filtered = filtered.filter(r => (r.fwd_wr || r.bt_wr || 0) >= min); }
+    if (filterActiveOnly) filtered = filtered.filter(r => (r.active_picks || 0) > 0);
 
     // Sort
     filtered = [...filtered].sort((a, b) => {
@@ -876,12 +906,13 @@ function renderLeaderboard() {
       return sortDir === 'desc' ? vb - va : va - vb;
     });
 
+    const stratLookup = buildStratLookup();
     const rows = filtered.map((r, i) => {
       const decayCls = r.decay != null ? (r.decay >= 0 ? 'pnl-pos' : 'pnl-neg') : '';
       const fwdPnlCls = r.fwd_total_pnl > 0 ? 'pnl-pos' : r.fwd_total_pnl < 0 ? 'pnl-neg' : '';
       return `<tr>
         <td class="num">${i + 1}</td>
-        <td style="font-weight:600">${(r.strategy||'').replace(/_/g, ' ')}</td>
+        <td style="font-weight:600">${stratTooltipHtml(r.strategy, stratLookup)}</td>
         <td>${verdictBadge(r.bt_verdict)}</td>
         <td>${typeBadge(r.portfolio_type)}</td>
         <td class="num">${r.bt_wr != null ? fmt(r.bt_wr) + '%' : '—'}</td>
@@ -918,6 +949,9 @@ function renderLeaderboard() {
         <select id="lb-verdict"><option value="">All</option><option value="SURVIVOR">Survivor</option><option value="PROMISING">Promising</option><option value="MARGINAL">Marginal</option><option value="ELIMINATED">Eliminated</option></select>
         <label>Type:</label>
         <select id="lb-type"><option value="">All</option><option value="proven">Proven</option><option value="core">Core</option><option value="incubator">Incubator</option><option value="catered">Catered</option></select>
+        <label>Min FWD WR:</label>
+        <select id="lb-min-wr"><option value="">All</option><option value="50">≥ 50%</option><option value="55">≥ 55%</option><option value="60">≥ 60%</option><option value="65">≥ 65%</option><option value="70">≥ 70%</option></select>
+        <label style="margin-left:8px"><input type="checkbox" id="lb-active-only" style="margin-right:4px;vertical-align:middle">Active Picks Only</label>
         <label>Sort:</label>
         <select id="lb-sort">
           <option value="fwd_wr:desc">FWD WR ↓</option>
@@ -932,10 +966,19 @@ function renderLeaderboard() {
       </div>
 
       <table class="data-table"><thead><tr>
-        <th class="num">#</th><th>Strategy</th><th>Verdict</th><th>Type</th>
-        <th class="num">BT WR</th><th class="num">BT Trades</th><th class="num">Sharpe</th>
-        <th class="num">FWD WR</th><th class="num">FWD Trades</th><th class="num">FWD PnL</th>
-        <th class="num">Decay</th><th class="num">Active</th><th>Systems</th>
+        <th class="num">#</th>
+        <th>Strategy</th>
+        <th class="col-tip" data-tip="Verdict = Backtest survival classification. SURVIVOR: passed rigorous multi-symbol testing. PROMISING: shows potential. MARGINAL: weak edge. ELIMINATED: failed testing. Blank = not yet backtested.">Verdict</th>
+        <th class="col-tip" data-tip="Type = Portfolio category. proven: statistically validated. core: standard strategies. incubator: experimental/new.">Type</th>
+        <th class="num col-tip" data-tip="BT WR = Backtest Win Rate. Percentage of winning trades in historical backtesting. Higher is better but watch for overfitting (compare with FWD WR).">BT WR</th>
+        <th class="num col-tip" data-tip="BT Trades = Total number of trades in backtesting. More trades = more statistical significance.">BT Trades</th>
+        <th class="num col-tip" data-tip="Sharpe = Risk-adjusted return ratio from backtesting. >1.0 = good, >2.0 = excellent, >3.0 = exceptional. Measures return per unit of risk.">Sharpe</th>
+        <th class="num col-tip" data-tip="FWD WR = Forward (live paper) Win Rate. Performance on unseen real market data. This is the TRUE measure of strategy quality.">FWD WR</th>
+        <th class="num col-tip" data-tip="FWD Trades = Number of trades in forward/paper testing on real market data.">FWD Trades</th>
+        <th class="num col-tip" data-tip="FWD PnL = Cumulative profit/loss from forward testing. Green = profitable, red = losing.">FWD PnL</th>
+        <th class="num col-tip" data-tip="Decay = FWD WR minus BT WR. Positive (green) = strategy performs BETTER live than in backtesting. Negative (red) = overfitting detected, strategy degrades in live conditions.">Decay</th>
+        <th class="num col-tip" data-tip="Active = Number of currently open positions from this strategy.">Active</th>
+        <th>Systems</th>
       </tr></thead><tbody>${rows}</tbody></table>
     `;
 
@@ -954,6 +997,10 @@ function renderLeaderboard() {
       sortKey = k; sortDir = d;
       render();
     });
+    const lbMinWr = document.getElementById('lb-min-wr');
+    const lbActiveOnly = document.getElementById('lb-active-only');
+    lbMinWr?.addEventListener('change', () => { filterMinWr = lbMinWr.value; render(); });
+    lbActiveOnly?.addEventListener('change', () => { filterActiveOnly = lbActiveOnly.checked; render(); });
   }
 
   render();
@@ -974,6 +1021,14 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
   el(id).addEventListener('change', renderPicks);
 });
 el('f-search').addEventListener('input', renderPicks);
+
+// ── Refresh button ──
+el('btn-refresh').addEventListener('click', () => {
+  el('btn-refresh').textContent = 'Refreshing...';
+  el('btn-refresh').disabled = true;
+  // Bust cache and reload
+  setTimeout(() => location.reload(true), 200);
+});
 
 // ── Strong Picks preset ──
 el('btn-strong-picks').addEventListener('click', () => {
@@ -1022,6 +1077,19 @@ function init() {
   renderLeaderboard();
   renderBundles();
   renderAuditLog();
+
+  // Show data age and auto-refresh countdown
+  const genAt = new Date(D.generated_at);
+  function updateAge() {
+    const mins = Math.floor((Date.now() - genAt.getTime()) / 60000);
+    const ageText = mins < 1 ? 'just now' : mins < 60 ? mins + 'm ago' : Math.floor(mins/60) + 'h ' + (mins%60) + 'm ago';
+    el('last-updated').innerHTML = 'Data from ' + ageText + ' <span style="color:' + (mins > 20 ? 'var(--yellow)' : 'var(--green)') + '">\u25cf</span>';
+    if (mins > 20) {
+      el('last-updated').title = 'Data may be stale. Auto-refreshes every 5 min via meta tag, or click Refresh button.';
+    }
+  }
+  updateAge();
+  setInterval(updateAge, 30000);
 }
 init();
 </script>

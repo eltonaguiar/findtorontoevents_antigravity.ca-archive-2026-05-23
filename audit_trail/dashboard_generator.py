@@ -679,15 +679,17 @@ def collect_filter_log(limit=50):
 def collect_backtest_vs_forward():
     """Compare backtest vs forward win rates.
 
-    Uses two data sources:
-    1. audit_trail.db tables (if they exist)
-    2. baby_strats_dashboard.json (always has BT + FWD data per strategy)
-    3. Closed picks aggregated by strategy (forward performance)
+    Uses multiple data sources:
+    1. baby_strats_dashboard.json (baby strat BT + FWD)
+    2. survivor_backtest_results.json (alpha engine BT results)
+    3. Baby strat meta.json files (forward metrics per strategy)
+    4. audit_trail.db tables (strategy_stats + bt_backtest_runs)
+    5. Coinglass signal DB (coinglass strategy performance)
     """
     results = []
     seen = set()
 
-    # ── Source 1: Baby strats dashboard (has BT and FWD data side by side) ──
+    # ── Source 1: Baby strats dashboard ──
     bsd = _safe_json(ROOT / "battleground/data/baby_strats_dashboard.json")
     if bsd:
         for strat in bsd.get("strategies", []):
@@ -719,7 +721,65 @@ def collect_backtest_vs_forward():
             })
             seen.add(name)
 
-    # ── Source 2: Audit DB tables (if they exist) ──
+    # ── Source 2: Survivor backtest results (alpha engine) ──
+    survivor = _safe_json(ROOT / "alpha_engine/data/survivor_backtest_results.json")
+    if survivor and survivor.get("results"):
+        for name, r in survivor["results"].items():
+            if name in seen:
+                continue
+            bt_wr = r.get("win_rate_pct")
+            bt_trades = r.get("total_trades", 0)
+            if bt_wr is None and bt_trades == 0:
+                continue
+            results.append({
+                "strategy": name,
+                "system": "alpha_engine",
+                "bt_wr": round(bt_wr, 1) if bt_wr is not None else None,
+                "fwd_wr": None,
+                "decay": None,
+                "bt_trades": bt_trades,
+                "fwd_trades": 0,
+                "bt_sharpe": r.get("sharpe"),
+                "bt_verdict": r.get("verdict", ""),
+            })
+            seen.add(name)
+
+    # ── Source 3: Baby strat meta.json files (forward testing metrics) ──
+    for meta_path in sorted(glob.glob(str(ROOT / "incubator/agents/**/*.py.meta.json"), recursive=True)):
+        try:
+            meta = json.loads(Path(meta_path).read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        name = meta.get("strategy_name", "")
+        if not name or name in seen:
+            continue
+        fm = meta.get("forward_metrics", {})
+        total_fwd = fm.get("total_trades") or 0
+        fwd_wr_raw = fm.get("win_rate")
+        fwd_wr = round(fwd_wr_raw * 100, 1) if fwd_wr_raw is not None and total_fwd > 0 else None
+        if fwd_wr is None and total_fwd == 0:
+            continue
+        # Check if survivor BT data exists for this strategy
+        existing = next((r for r in results if r["strategy"] == name), None)
+        if existing:
+            existing["fwd_wr"] = fwd_wr
+            existing["fwd_trades"] = total_fwd
+            if existing["bt_wr"] is not None and fwd_wr is not None:
+                existing["decay"] = round(fwd_wr - existing["bt_wr"], 1)
+            seen.add(name)
+            continue
+        results.append({
+            "strategy": name,
+            "system": meta.get("agent_id", "incubator"),
+            "bt_wr": None,
+            "fwd_wr": fwd_wr,
+            "decay": None,
+            "bt_trades": 0,
+            "fwd_trades": total_fwd,
+        })
+        seen.add(name)
+
+    # ── Source 4: Audit DB tables (if they exist) ──
     db = ROOT / "data" / "audit_trail.db"
     fwd = _safe_sqlite(db, """
         SELECT strategy, source_system, total_picks, wins, losses, win_rate, avg_pnl_pct
@@ -751,6 +811,38 @@ def collect_backtest_vs_forward():
         })
         seen.add(strat)
 
+    # ── Source 5: Coinglass signal DB ──
+    cg_db = ROOT / "coinglass_strategies" / "data" / "coinglass.db"
+    if cg_db.exists():
+        try:
+            cg_signals = _safe_sqlite(cg_db, """
+                SELECT strategy, COUNT(*) as total,
+                       SUM(CASE WHEN result='WIN' THEN 1 ELSE 0 END) as wins,
+                       SUM(CASE WHEN result='LOSS' THEN 1 ELSE 0 END) as losses
+                FROM signals WHERE result IN ('WIN','LOSS')
+                GROUP BY strategy HAVING total >= 3
+            """)
+            for r in cg_signals:
+                name = r.get("strategy", "")
+                if not name or name in seen:
+                    continue
+                total = r.get("wins", 0) + r.get("losses", 0)
+                fwd_wr = round(r["wins"] / total * 100, 1) if total > 0 else None
+                results.append({
+                    "strategy": name,
+                    "system": "coinglass",
+                    "bt_wr": None,
+                    "fwd_wr": fwd_wr,
+                    "decay": None,
+                    "bt_trades": 0,
+                    "fwd_trades": total,
+                })
+                seen.add(name)
+        except Exception as e:
+            log.warning("Coinglass DB query failed: %s", e)
+
+    log.info("BT vs Forward: %d strategies from %d sources",
+             len(results), len(set(r.get("system", "") for r in results)))
     return results
 
 
@@ -830,6 +922,76 @@ def collect_strategy_leaderboard(active, closed):
                 }
     except ImportError:
         pass
+
+    # ── Source 5: Baby strat meta.json files (forward metrics) ──
+    _default_strat = lambda name: {
+        "strategy": name,
+        "bt_wr": None, "bt_trades": 0, "bt_sharpe": None, "bt_pf": None,
+        "bt_return": None, "bt_verdict": "", "bt_oos_wr": None,
+        "bt_symbols_profitable": 0, "bt_symbols_tested": 0,
+        "fwd_wr": None, "fwd_trades": 0, "fwd_wins": 0, "fwd_losses": 0,
+        "fwd_avg_pnl": 0.0, "fwd_total_pnl": 0.0,
+        "systems": set(), "portfolio_type": "incubator",
+    }
+    for meta_path in glob.glob(str(ROOT / "incubator/agents/**/*.py.meta.json"), recursive=True):
+        try:
+            meta = json.loads(Path(meta_path).read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        name = meta.get("strategy_name", "")
+        if not name:
+            continue
+        fm = meta.get("forward_metrics", {})
+        total_fwd = fm.get("total_trades") or 0
+        fwd_wr_raw = fm.get("win_rate")
+        if name not in strats:
+            strats[name] = _default_strat(name)
+        s = strats[name]
+        if total_fwd > 0 and fwd_wr_raw is not None:
+            s["fwd_trades"] = max(s["fwd_trades"], total_fwd)
+            # Compute wins/losses from forward trades in meta
+            ft = meta.get("forward_trades", [])
+            meta_wins = sum(1 for t in ft if (t.get("pnl_pct") or 0) > 0)
+            meta_losses = sum(1 for t in ft if (t.get("pnl_pct") or 0) < 0)
+            meta_total_pnl = sum(t.get("pnl_pct", 0) for t in ft)
+            if meta_wins + meta_losses > s["fwd_wins"] + s["fwd_losses"]:
+                s["fwd_wins"] = meta_wins
+                s["fwd_losses"] = meta_losses
+                s["fwd_total_pnl"] = meta_total_pnl
+        agent = meta.get("agent_id", "")
+        if agent:
+            s["systems"].add(agent)
+
+    # ── Source 6: Coinglass signal DB ──
+    cg_db = ROOT / "coinglass_strategies" / "data" / "coinglass.db"
+    if cg_db.exists():
+        try:
+            cg_signals = _safe_sqlite(cg_db, """
+                SELECT strategy, COUNT(*) as total,
+                       SUM(CASE WHEN result='WIN' THEN 1 ELSE 0 END) as wins,
+                       SUM(CASE WHEN result='LOSS' THEN 1 ELSE 0 END) as losses,
+                       AVG(CASE WHEN pnl_pct IS NOT NULL THEN pnl_pct ELSE 0 END) as avg_pnl
+                FROM signals WHERE result IN ('WIN','LOSS')
+                GROUP BY strategy
+            """)
+            for r in cg_signals:
+                name = r.get("strategy", "")
+                if not name:
+                    continue
+                if name not in strats:
+                    strats[name] = _default_strat(name)
+                s = strats[name]
+                cg_wins = r.get("wins", 0) or 0
+                cg_losses = r.get("losses", 0) or 0
+                if cg_wins + cg_losses > s["fwd_wins"] + s["fwd_losses"]:
+                    s["fwd_wins"] = cg_wins
+                    s["fwd_losses"] = cg_losses
+                    s["fwd_trades"] = r.get("total", 0) or 0
+                s["fwd_avg_pnl"] = round(r.get("avg_pnl", 0) or 0, 2)
+                s["systems"].add("coinglass")
+                s["portfolio_type"] = "incubator"
+        except Exception as e:
+            log.warning("Coinglass leaderboard query failed: %s", e)
 
     # ── Compute final metrics ──
     result = []
