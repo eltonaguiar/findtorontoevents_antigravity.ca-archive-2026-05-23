@@ -64,6 +64,7 @@ SYSTEMS: Dict[str, str] = {
     "mercury2":         "mercury2/data/active_picks.json",
     "alpha_engine":     "alpha_engine/data/active_picks.json",
     "kimi":             "KIMI_RISEOFTHECLAW/data/active_picks.json",
+    "battleground":     "battleground/data/active_picks.json",
     "signal_engine":    "crypto_signal_engine/data/active_picks.json",
     "crypto_ml_edge":   "crypto_ml_edge/data/active_picks.json",
     "ml_bg_a":          "ml_battleground/system_a_filter/data/active_picks.json",
@@ -79,16 +80,14 @@ SYSTEMS: Dict[str, str] = {
     "ml_bg_d":          "ml_battleground/system_d_carry/data/active_picks.json",
     "ml_bg_e":          "ml_battleground/system_e_momentum/data/active_picks.json",
     "regime_terminal":  "regime_terminal/data/active_signals.json",
-    "kimi_feb17":       "KIMI_FEB172026/data/latest_signals.json",
     "ml_crypto_pred":   "ml_crypto_predictor/enhanced_models/live_picks/active_picks.json",
-    "fc_crypto_pro":    "data/fc_crypto_pro_picks.json",
-    "crypto_gainer":    "crypto_gainer_ml/tracker/live_picks.json",
     "incubator_fwd":    "incubator/backtest_results/forward_signals.json",
-    "quantum_fusion":   "quantum_fusion_report.json",
     "genome":           "genome/active_picks.json",
     "paper_trading":    "paper_trading/data/active_picks.json",
     "coinglass_strategies": "coinglass_strategies/data/active_picks.json",
     "rl_agent_ppo":     "rl_agent/data/active_picks.json",
+    # Removed dead systems: kimi_feb17 (no file), fc_crypto_pro (no file),
+    # quantum_fusion (no file), crypto_gainer (empty file)
 }
 
 CONSENSUS_THRESHOLD: int = 2       # Minimum agreeing systems to emit a pick (was 3 — produced zero picks)

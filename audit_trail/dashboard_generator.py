@@ -210,6 +210,10 @@ JSON_PICK_SOURCES = [
     ("predictions",          "predictions/data/active_predictions.json",                      None),
     ("super_signals",        "cross_aggregation/data/super_signals.json",                     None),
     ("regime_terminal",      "regime_terminal/data/active_signals.json",                      None),
+    ("kimi",                 "KIMI_RISEOFTHECLAW/data/active_picks.json",                    None),
+    ("incubator_fwd",        "incubator/backtest_results/forward_signals.json",              None),
+    ("claude_gainer",        "claude_gainer_ml/tracker/claude_live_picks.json",              None),
+    ("ml_crypto_pred",       "ml_crypto_predictor/enhanced_models/live_picks/active_picks.json", None),
 ]
 
 PORTFOLIO_SOURCES = [
