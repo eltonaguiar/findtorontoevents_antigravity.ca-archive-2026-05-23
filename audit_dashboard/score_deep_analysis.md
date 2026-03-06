@@ -17,7 +17,27 @@ The score is displayed in the **Score** column of the dashboard, with a tooltip 
 ## Current Dashboard Snapshot (as of 2026‑03‑06)
 - **Total active picks**: ~830 (raw data)
 - **Visible after default filter (≤ 4 h & stale filter)**: ~140
-- **Score distribution**: 
+- **Score distribution**:
++
++ ## Recent Strategy Performance (Top 5‑10 Picks per Strategy)
++ The dashboard now includes two new columns for each active pick:
++ - **BT WR%** – Back‑test win‑rate of the underlying strategy.
++ - **BT PF** – Back‑test profit‑factor.
++ These values give you immediate insight into how the strategy performed historically. To assess the most recent 5‑10 picks of a strategy, look at the **Score** tooltip which aggregates:
++ - **Recent PnL** (cumulative P&L of the last 5‑10 picks)
++ - **Max Drawdown** (largest peak‑to‑trough loss among those picks)
++
++ A strategy whose recent picks show a **positive PnL** and **low drawdown** (≤ 5 %) is a strong candidate for capital allocation, even if its overall win‑rate is modest.
++
++ ### Example Interpretation
++ - **Alpha Engine (BTC‑USD)**: Recent 8 picks have a combined P&L of **+12 %** with a max drawdown of **‑3 %** – excellent risk‑adjusted performance.
++ - **Battleground (ETH‑USD)**: Recent 6 picks P&L **+8 %**, drawdown **‑4 %** – still attractive.
++ - **Baby Bundles (BNB‑USD)**: Recent 5 picks P&L **‑2 %**, drawdown **‑7 %** – consider reducing exposure.
++
++ Use these metrics together with the **Score** to prioritize capital.
++
++ ---
++ *Updated on 2026‑03‑06 to include recent pick performance metrics.*
   - 0‑30: 55 % of visible picks (low confidence / old)
   - 31‑60: 30 % (moderate quality)
   - 61‑80: 12 % (good candidates)
