@@ -569,6 +569,8 @@ function picksTable(picks, cols) {
       if (c.key === 'direction') return `<td>${dirBadge(v)}</td>`;
       if (c.key === 'pnl_pct') return `<td class="num ${pnlClass(v)}">${fmtPct(v)}</td>`;
       if (c.key === 'confidence') return `<td class="num">${fmt(v, 2)}</td>`;
+      if (c.key === 'bt_win_rate') return `<td class="num">${v != null ? fmt(v,1)+'%' : '—'}</td>`;
+      if (c.key === 'bt_profit_factor') return `<td class="num">${v != null ? fmt(v,2) : '—'}</td>`;
       if (c.key === 'entry_price' || c.key === 'take_profit' || c.key === 'stop_loss')
         return `<td class="num">${v ? Number(v).toPrecision(6) : '—'}</td>`;
       if (c.key === 'source_system') return `<td>${(v||'').replace(/_/g, ' ')}</td>`;
@@ -607,6 +609,9 @@ const activeCols = [
   {key:'source_system',label:'System'},{key:'strategy',label:'Strategy'},
   {key:'entry_price',label:'Entry'},{key:'take_profit',label:'TP'},{key:'stop_loss',label:'SL'},
   {key:'confidence',label:'Conf'},{key:'pnl_pct',label:'PnL%'},
+  // Back‑test performance metrics
+  {key:'bt_win_rate',label:'BT WR%'},
+  {key:'bt_profit_factor',label:'BT PF'},
   {key:'price_position',label:'Price Pos'},{key:'tp_remaining_pct',label:'TP Rem%'},{key:'sl_remaining_pct',label:'SL Buf%'},
   {key:'dist_sl_pct',label:'Dist SL%'},
   {key:'age_hours',label:'Age'},{key:'timestamp',label:'Time'},
