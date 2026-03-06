@@ -84,12 +84,32 @@ def _slice_series_to_ts(series: pd.Series, ts: pd.Timestamp) -> pd.Series:
     return series[series.index <= ts].copy()
 
 
-def _build_kwargs(runner: RealDataSweepRunner, param_names: List[str], ts: pd.Timestamp, equity: float) -> Dict[str, Any]:
+def _pair_to_ticker(pair: str) -> str:
+    """Convert 'ETH/USDT' -> 'ETHUSDT'."""
+    return pair.replace("/", "")
+
+
+def _resolve_pair(meta: Dict[str, Any], strategy_class: Optional[type] = None) -> str:
+    """Determine the target trading pair for a strategy.
+
+    Priority: meta.json 'pair' field > strategy class TARGET_PAIR > default BTC/USDT.
+    """
+    pair = meta.get("pair")
+    if pair:
+        return str(pair)
+    if strategy_class is not None:
+        cls_pair = getattr(strategy_class, "TARGET_PAIR", None)
+        if cls_pair:
+            return str(cls_pair)
+    return "BTC/USDT"
+
+
+def _build_kwargs(runner: RealDataSweepRunner, param_names: List[str], ts: pd.Timestamp, equity: float, symbol: str = "BTCUSDT") -> Dict[str, Any]:
     ctx = runner._ctx
     kwargs: Dict[str, Any] = {}
     for p in param_names:
         if p == "symbol":
-            kwargs[p] = "BTCUSDT"
+            kwargs[p] = symbol
         elif p in ("data", "btc_data", "data_1h"):
             kwargs[p] = _slice_df_to_ts(ctx["btc"], ts)
         elif p == "data_4h":
@@ -189,6 +209,7 @@ def _evaluate_strategy_forward(
     meta: Dict[str, Any],
     min_bars: int,
     strategy_timeout_sec: int,
+    symbol: str = "BTCUSDT",
 ) -> Dict[str, Any]:
     started_at = _parse_dt(((meta.get("paper_trading") or {}).get("started_at")))
     if started_at is None:
@@ -224,7 +245,7 @@ def _evaluate_strategy_forward(
 
         ts = pd.to_datetime(btc.iloc[end_idx]["timestamp"], utc=True)
         try:
-            kwargs = _build_kwargs(runner, param_names, ts, equity)
+            kwargs = _build_kwargs(runner, param_names, ts, equity, symbol=symbol)
             raw = generate_fn(**kwargs)
             signals = runner._normalize_signals(raw)
         except Exception:
@@ -287,6 +308,7 @@ def _update_meta_forward(
     trades: List[Trade],
     now_utc: datetime,
     live_picks: Optional[List[Dict[str, Any]]] = None,
+    symbol: str = "BTCUSDT",
 ) -> None:
     paper = meta.setdefault("paper_trading", {})
     started_at = _parse_dt(paper.get("started_at")) or _parse_dt(meta.get("created_at")) or pd.Timestamp(now_utc)
@@ -316,6 +338,7 @@ def _update_meta_forward(
     # Individual trade records for audit trail
     meta["forward_trades"] = [
         {
+            "symbol": symbol,
             "entry_time": str(t.entry_time),
             "exit_time": str(t.exit_time),
             "direction": str(t.direction),
@@ -331,24 +354,47 @@ def _update_meta_forward(
     _save_json(meta_path, meta)
 
 
+def _get_runner(
+    runners: Dict[str, RealDataSweepRunner],
+    pair: str,
+    args: argparse.Namespace,
+) -> Optional[RealDataSweepRunner]:
+    """Get or create a RealDataSweepRunner for the given pair (lazy cache)."""
+    if pair in runners:
+        return runners[pair]
+    try:
+        runner = RealDataSweepRunner(
+            db_path=args.db_path,
+            pair=pair,
+            bars=args.bars,
+            initial_capital=10_000.0,
+            commission=args.commission,
+            max_hold_bars=args.max_hold_bars,
+            min_bars=args.min_bars,
+            bar_step=args.bar_step,
+            strategy_timeout_sec=args.strategy_timeout_sec,
+        )
+        runners[pair] = runner
+        print(f"[FORWARD] Loaded runner for {pair}")
+        return runner
+    except Exception as exc:
+        print(f"[FORWARD] Could not create runner for {pair}: {exc}")
+        runners[pair] = None  # type: ignore[assignment]
+        return None
+
+
 def run(args: argparse.Namespace) -> int:
-    runner = RealDataSweepRunner(
-        db_path=args.db_path,
-        pair=args.pair,
-        bars=args.bars,
-        initial_capital=10_000.0,
-        commission=args.commission,
-        max_hold_bars=args.max_hold_bars,
-        min_bars=args.min_bars,
-        bar_step=args.bar_step,
-        strategy_timeout_sec=args.strategy_timeout_sec,
-    )
+    runners: Dict[str, RealDataSweepRunner] = {}
+
+    # Pre-load the default BTC/USDT runner
+    _get_runner(runners, args.pair, args)
 
     meta_files = _discover_meta_files(AGENTS_ROOT)
     now_utc = datetime.now(timezone.utc)
     processed = 0
     updated = 0
     skipped_nonreal = 0
+    skipped_no_data = 0
     with_matches = 0
     rows: List[Dict[str, Any]] = []
 
@@ -372,6 +418,16 @@ def run(args: argparse.Namespace) -> int:
                 skipped_nonreal += 1
                 continue
 
+        # Resolve target pair — check meta, then strategy class, then default
+        strategy_class, _ = _load_strategy_class(py_file)
+        pair = _resolve_pair(meta, strategy_class)
+        ticker = _pair_to_ticker(pair)
+
+        runner = _get_runner(runners, pair, args)
+        if runner is None:
+            skipped_no_data += 1
+            continue
+
         processed += 1
         eval_result = _evaluate_strategy_forward(
             runner=runner,
@@ -379,11 +435,12 @@ def run(args: argparse.Namespace) -> int:
             meta=meta,
             min_bars=args.min_bars,
             strategy_timeout_sec=args.strategy_timeout_sec,
+            symbol=ticker,
         )
 
         trades = eval_result.get("trades", []) if isinstance(eval_result.get("trades"), list) else []
         live_picks = eval_result.get("live_picks", []) if isinstance(eval_result.get("live_picks"), list) else []
-        _update_meta_forward(meta_path, meta, trades, now_utc, live_picks)
+        _update_meta_forward(meta_path, meta, trades, now_utc, live_picks, symbol=ticker)
         updated += 1
         if len(trades) > 0:
             with_matches += 1
@@ -392,6 +449,7 @@ def run(args: argparse.Namespace) -> int:
             {
                 "agent_id": meta.get("agent_id", py_file.parent.name),
                 "strategy_name": meta.get("strategy_name", py_file.stem),
+                "pair": pair,
                 "status": eval_result.get("status"),
                 "trade_matches": len(trades),
                 "errors_seen": int(eval_result.get("errors_seen") or 0),
@@ -406,17 +464,20 @@ def run(args: argparse.Namespace) -> int:
     report_payload = {
         "generated_at": now_utc.isoformat(),
         "db_path": args.db_path,
-        "pair": args.pair,
+        "default_pair": args.pair,
+        "pairs_loaded": list(runners.keys()),
         "processed": processed,
         "updated": updated,
         "real_only": bool(args.real_only),
         "skipped_non_real": skipped_nonreal,
+        "skipped_no_data": skipped_no_data,
         "with_matches": with_matches,
         "rows": rows,
     }
     _save_json(report_path, report_payload)
 
-    print(f"[FORWARD] Processed: {processed}, Updated: {updated}, With matches: {with_matches}, Skipped non-real: {skipped_nonreal}")
+    print(f"[FORWARD] Pairs loaded: {list(runners.keys())}")
+    print(f"[FORWARD] Processed: {processed}, Updated: {updated}, With matches: {with_matches}, Skipped non-real: {skipped_nonreal}, No data: {skipped_no_data}")
     print(f"[FORWARD] Report: {report_path}")
     return 0
 
