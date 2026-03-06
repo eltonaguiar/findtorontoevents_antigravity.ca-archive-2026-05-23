@@ -25,7 +25,7 @@ SYSTEM_ID = "approach_a"
 VERSION = "1.0.0"
 TIMEFRAME = "4h"
 SCAN_FREQUENCY = "Every 30 minutes"
-PAIRS = ["BTCUSDT"]
+PAIRS = ["BTCUSDT", "ETHUSDT", "SOLUSDT"]
 CORRELATION_PAIR = "ETHUSDT"
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
@@ -43,10 +43,10 @@ TRAILING_ACTIVATION_PCT = 0.02   # activate trailing stop at +2%
 TRAILING_DISTANCE_PCT = 0.03     # trail 3% from HWM
 
 # Breakout filters
-VOLUME_RATIO_THRESHOLD = 2.0     # volume must be 2x 20-bar avg
-ATR_EXPANSION_RATIO = 1.2        # ATR(14) > 1.2x SMA(20) of ATR
-RSI_BUY_RANGE = (40, 75)
-RSI_SELL_RANGE = (25, 60)
+VOLUME_RATIO_THRESHOLD = 1.3     # volume must be 1.3x 20-bar avg (was 2.0 — too strict, BTC rarely 2x)
+ATR_EXPANSION_RATIO = 0.9        # ATR(14) > 0.9x SMA(20) of ATR (was 1.2 — missed breakouts in low-vol)
+RSI_BUY_RANGE = (35, 80)
+RSI_SELL_RANGE = (20, 65)
 FEAR_GREED_BUY_MIN = 20
 FEAR_GREED_SELL_MAX = 80
 MIN_RR = 1.5

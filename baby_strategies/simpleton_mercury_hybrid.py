@@ -25,10 +25,11 @@ class SimpletonMercuryHybridStrategy:
     EXPECTED_WR = "38-48%"
     EXPECTED_TRADES_PER_YEAR = "8-20 per symbol"
 
-    def __init__(self, atr_stop_mult: float = 2.0, rr_mult: float = 2.5, rsi_extreme: float = 30):
+    def __init__(self, atr_stop_mult: float = 2.0, rr_mult: float = 2.5, rsi_extreme: float = 40):
         self.atr_stop_mult = atr_stop_mult
         self.rr_mult = rr_mult
         self.rsi_extreme = rsi_extreme  # LONG: RSI < rsi_extreme, SHORT: RSI > (100 - rsi_extreme)
+        # NOTE: Default relaxed from 30→40 to generate trades in normal markets
 
     def generate_signals(self, df: pd.DataFrame, symbol: str = "UNKNOWN") -> list[dict]:
         """Generate hybrid Simpleton/Mercury signals."""
@@ -79,8 +80,9 @@ class SimpletonMercuryHybridStrategy:
             slow_curr = float(ema55.iloc[i])
             slow_prev = float(ema55.iloc[i - 1])
 
-            # Volatility gate: current bar's true range must exceed ATR
-            if curr_tr <= curr_atr:
+            # Volatility gate: current bar's true range must be at least 70% of ATR
+            # (was 100% — too strict, filtered out most valid crossovers)
+            if curr_tr <= curr_atr * 0.7:
                 continue
 
             # --- LONG: EMA(21) crosses above EMA(55), RSI oversold (3-bar lookback) ---

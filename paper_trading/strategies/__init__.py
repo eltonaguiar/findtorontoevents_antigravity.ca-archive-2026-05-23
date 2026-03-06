@@ -85,6 +85,11 @@ from paper_trading.strategies.incubator_strategies import (
     ADXBreakoutMomentum, MACDHistogramDivergence,
 )
 
+# New Mean Reversion Strategies (3) — academic-backed replacements for underperformers
+from paper_trading.strategies.williams_percent_r_extreme import WilliamsPercentRExtremePT
+from paper_trading.strategies.stochastic_rsi_divergence import StochasticRSIDivergencePT
+from paper_trading.strategies.keltner_channel_reversion import KeltnerChannelReversionPT
+
 # Hoffman IRB + EMA Angle Strategies (3 hold-time variants) — Coinbase perps
 from paper_trading.strategies.hoffman_irb_strategies import (
     HoffmanIRB_1H_PT, HoffmanIRB_2H_PT, HoffmanIRB_4H_PT,
@@ -209,6 +214,10 @@ ALL_STRATEGIES = [
     StochasticMomentumIndex(),
     ADXBreakoutMomentum(),
     MACDHistogramDivergence(),
+    # New Mean Reversion Strategies (3) — academic-backed, target 58-68% WR
+    WilliamsPercentRExtremePT(),    # Williams %R extreme + volume — Williams (1973)
+    StochasticRSIDivergencePT(),    # StochRSI crossover in extremes — Chande & Kroll (1994)
+    KeltnerChannelReversionPT(),    # Keltner band touch + RSI — Raschke & Connors (1996)
 ]
 
 # Map strategy name -> portfolio type
@@ -236,6 +245,8 @@ def _get_system_name(strategy) -> str:
         return "Alpha Arena (Qwen3+DeepSeek)"
     if name in ("williams_r_reversion", "triple_rsi_confluence", "generic_volatility_breakout"):
         return "Proven Outperformers (Research-Backed)"
+    if name in ("williams_pct_r_extreme", "stoch_rsi_divergence", "keltner_channel_reversion"):
+        return "New Mean Reversion Lab"
     if name.startswith("incub_"):
         return "Incubator (Proving Ground)"
     if "hoffman" in name or "irb" in name:

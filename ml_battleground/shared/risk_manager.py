@@ -12,11 +12,11 @@ import numpy as np
 
 
 MAX_RISK_PER_TRADE = 0.02
-MAX_DRAWDOWN = 0.15        # widened from 10% to 15% — allow systems to learn through drawdowns
+MAX_DRAWDOWN = 0.20        # widened from 15% to 20% — crypto vol needs wider breaker during learning phase
 MAX_CONCURRENT = 8         # raised from 5 to 8 — more concurrent picks = faster data collection
 KELLY_FRACTION = 0.25
 MIN_POSITION_SIZE = 0.003  # 0.3% minimum (was 0.5% — tighter floor for Sharpe)
-DRAWDOWN_HALT_PCT = 0.12   # raised from 8% to 12% — don't halt too early during learning phase
+DRAWDOWN_HALT_PCT = 0.15   # raised from 12% to 15% — align with previous MAX_DRAWDOWN level
 TARGET_DAILY_VOL = 0.008   # 0.8% daily portfolio vol target
 
 

@@ -7584,6 +7584,8 @@ def apply_confluence_filter(new_picks: list[dict], algos_by_id: dict, live: dict
             symbol_groups[sym].append(pick)
 
     # Identify symbols that pass confluence threshold
+    # High-confidence bypass: single-algo picks with confidence >= 0.80 are allowed through
+    HIGH_CONFIDENCE_BYPASS = 0.80
     confluent_symbols: set[str] = set()
     low_confluence_symbols: set[str] = set()
     for sym, group in symbol_groups.items():
@@ -7591,7 +7593,15 @@ def apply_confluence_filter(new_picks: list[dict], algos_by_id: dict, live: dict
         if len(algo_ids) >= min_agreement:
             confluent_symbols.add(sym)
         else:
-            low_confluence_symbols.add(sym)
+            # High-confidence bypass: allow single-algo picks if any pick has high confidence
+            max_conf = max((float(p.get("confidence", 0) or 0) for p in group), default=0)
+            if max_conf >= HIGH_CONFIDENCE_BYPASS:
+                confluent_symbols.add(sym)
+                for p in group:
+                    p["confluence_bypass"] = "high_confidence"
+                print(f"    BYPASS {sym}: single algo but confidence {max_conf:.2f} >= {HIGH_CONFIDENCE_BYPASS}")
+            else:
+                low_confluence_symbols.add(sym)
 
     # Remove low-confluence picks from algo activePicks and refund cash
     removed_count = 0

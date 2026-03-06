@@ -1182,6 +1182,16 @@ def scan(dry_run: bool = False):
 
         signal = _validate_signal(matches, current_pattern, ema9_val, ema50_val, volume_ratio)
 
+    # F&G guard: block SELL during extreme fear (contrarian bounce likely), block BUY during extreme greed
+    if signal and fear_greed is not None:
+        direction = signal.get("expected_direction", "")
+        if direction == "SELL" and fear_greed < 20:
+            print(f"\n  [F&G GUARD] Blocking SELL signal: F&G={fear_greed} < 20 (extreme fear = bounce likely)")
+            signal = None
+        elif direction == "BUY" and fear_greed > 85:
+            print(f"\n  [F&G GUARD] Blocking BUY signal: F&G={fear_greed} > 85 (extreme greed = correction likely)")
+            signal = None
+
     if signal:
         entry_price = float(df_4h["Close"].iloc[-1])
         atr_val = float(_atr(df_4h["High"], df_4h["Low"], df_4h["Close"], 14).iloc[-1])
