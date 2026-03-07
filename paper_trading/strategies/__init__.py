@@ -148,6 +148,32 @@ except ImportError as _e:
     _log.getLogger("paper_trading").warning(f"Championship strategies unavailable: {_e}")
     _CHAMPIONSHIP = []
 
+# Prop Firm Classic Strategies (11) — battle-tested + Justin's methods + J Bravo
+try:
+    from paper_trading.strategies.prop_firm_classics_pt import (
+        OpeningRangeBreakoutPT, TurtleDonchianBreakoutPT, InsideBarBreakoutPT,
+        VWAPMeanReversionPT, SessionMomentumPT,
+        EMA9CloseCrossoverPT, RSIMultiTimeframeBiasPT, DoubleTweeterPatternPT,
+        BravoTripleMAPT, GoGoJuicePT, Bravo9CountExhaustionPT,
+    )
+    _PROP_CLASSICS = [
+        OpeningRangeBreakoutPT(),     # 55-65% WR — session range breakout
+        TurtleDonchianBreakoutPT(),   # 40-45% WR — Richard Dennis classic, big R:R
+        InsideBarBreakoutPT(),        # 60-75% WR — consolidation breakout
+        VWAPMeanReversionPT(),        # 50-55% WR — deviation from VWAP snaps back
+        SessionMomentumPT(),          # 55-62% WR — high-volume window momentum
+        EMA9CloseCrossoverPT(),       # 45-55% WR — Justin's primary method
+        RSIMultiTimeframeBiasPT(),    # 55-65% WR — Justin's HTF RSI + EMA9
+        DoubleTweeterPatternPT(),     # 55-65% WR — double top/bottom + tweezer
+        BravoTripleMAPT(),            # 50-60% WR — J Bravo SMA9/EMA20/SMA180
+        GoGoJuicePT(),                # 50-55% WR — J Bravo VWAP x EMA20
+        Bravo9CountExhaustionPT(),    # 50-60% WR — J Bravo 9 count exhaustion
+    ]
+except ImportError as _e:
+    import logging as _log
+    _log.getLogger("paper_trading").warning(f"Prop firm classics unavailable: {_e}")
+    _PROP_CLASSICS = []
+
 # Hoffman IRB + EMA Angle Strategies (3 hold-time variants) — Coinbase perps
 from paper_trading.strategies.hoffman_irb_strategies import (
     HoffmanIRB_1H_PT, HoffmanIRB_2H_PT, HoffmanIRB_4H_PT,
@@ -294,7 +320,7 @@ ALL_STRATEGIES = [
     HMACrossover9_25(),          # HMA(9) x HMA(25) — zero-lag crossover
     HMARSIConfluence(),          # HMA(16) + RSI(14) — quality confluence
     HMAFullSystem(),             # HMA(9) + ADX + RSI + ATR + volume — Sharpe >1.6 target
-] + _CATERED_STRATS + _HOFFMAN_WINNING + _CHAMPIONSHIP  # Symbol-Catered + Winning combos + Championship
+] + _CATERED_STRATS + _HOFFMAN_WINNING + _CHAMPIONSHIP + _PROP_CLASSICS  # Symbol-Catered + Winning combos + Championship + Prop Firm Classics
 
 # Map strategy name -> portfolio type
 STRATEGY_PORTFOLIO_MAP = {s.name: s.portfolio_type for s in ALL_STRATEGIES}
@@ -338,6 +364,12 @@ def _get_system_name(strategy) -> str:
                  "mtf_confluence_swing", "volatility_compression_breakout",
                  "smart_money_reversal"):
         return "Championship Strategies (Competition Winners)"
+    if name.startswith("prop_"):
+        if "bravo" in name or "gogo" in name:
+            return "Prop Firm Classics (J Bravo / ChartPrime)"
+        if "justin" in name:
+            return "Prop Firm Classics (Justin's Methods)"
+        return "Prop Firm Classics (Battle-Tested)"
     if "hoffman" in name or "irb" in name:
         return "Hoffman IRB System"
     # Original 10 core strategies

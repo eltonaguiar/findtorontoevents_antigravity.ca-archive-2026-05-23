@@ -483,7 +483,7 @@ def generate_predictions() -> list:
                 "reasoning": reasons,
                 "sl_distance_pct": round(sl_pct, 3),
                 "tp_distance_pct": round(tp_pct, 3),
-                "fear_greed": fear_greed.get("value", None) if fear_greed else None,
+                "fear_greed": fear_greed.get("value", None) if isinstance(fear_greed, dict) else fear_greed,
                 "btc_regime": "bearish" if btc_regime_bearish else "neutral",
             }
             predictions.append(prediction)
