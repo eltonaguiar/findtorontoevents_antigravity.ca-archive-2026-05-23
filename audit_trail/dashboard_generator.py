@@ -329,6 +329,8 @@ JSON_PICK_SOURCES = [
     ("goldmine_meme",        "data/goldmine/meme_winners.json",                                   None),
     # ── Rapid Fire (NOW.py) — real-time 1h crypto scanner ──
     ("rapid_fire",           "rapid_fire_data/active_picks.json",                                 "rapid_fire_data/now_picks.json"),
+    # ── Claude Gainer Short-Term — 1h/4h ML predictor ──
+    ("claude_gainer_st",     "claude_gainer_ml/tracker/short_term_active.json",                   "claude_gainer_ml/tracker/short_term_picks.json"),
 ]
 
 PORTFOLIO_SOURCES = [

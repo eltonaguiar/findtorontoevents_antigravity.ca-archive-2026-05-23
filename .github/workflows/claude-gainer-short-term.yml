@@ -1,0 +1,62 @@
+name: Claude Gainer Short-Term Predictor
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'  # Every 30 minutes
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: claude-gainer-st
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install pymysql numpy
+
+      - name: Run Short-Term Scanner
+        env:
+          AUDIT_DB_HOST: ${{ secrets.AUDIT_DB_HOST }}
+          AUDIT_DB_USER: ${{ secrets.AUDIT_DB_USER }}
+          AUDIT_DB_PASS: ${{ secrets.AUDIT_DB_PASS }}
+          AUDIT_DB_NAME: ${{ secrets.AUDIT_DB_NAME }}
+          DISCORD_WEBHOOK_FRESHPICKS: ${{ secrets.DISCORD_WEBHOOK_FRESHPICKS }}
+        run: |
+          echo "============================================"
+          echo "  CLAUDE GAINER — Short-Term Predictor v1.0"
+          echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+          echo "============================================"
+          python -m claude_gainer_ml.short_term_scanner --timeframe both --pairs 20
+
+      - name: Commit results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add claude_gainer_ml/tracker/short_term_*.json || true
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git stash
+            git pull --rebase origin main || (git rebase --abort && git pull --no-rebase origin main)
+            git stash pop || true
+            git add claude_gainer_ml/tracker/short_term_*.json || true
+            git diff --cached --quiet && echo "No changes after pull" && exit 0
+            git commit -m "Claude Gainer ST scan $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]"
+            git push origin main || echo "Push failed (non-fatal)"
+          fi
