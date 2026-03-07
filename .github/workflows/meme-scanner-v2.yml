@@ -29,12 +29,34 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
-      
+
     - name: Set up Python
       uses: actions/setup-python@v5
       with:
         python-version: '3.11'
-    
+
+    # Step 0: Deploy PHP file to server (ensures server has latest version)
+    - name: Deploy meme_scanner_fixed.php to server
+      if: github.event.schedule == '0 * * * *' || inputs.action == 'full'
+      continue-on-error: true
+      env:
+        FTP_SERVER: ${{ secrets.FTP_SERVER }}
+        FTP_USER: ${{ secrets.FTP_USER }}
+        FTP_PASS: ${{ secrets.FTP_PASS }}
+      run: |
+        if [ -z "$FTP_SERVER" ] || [ -z "$FTP_USER" ]; then
+          echo "::warning::FTP credentials not configured. Skipping FTP deploy."
+          exit 0
+        fi
+        sudo apt-get update -qq && sudo apt-get install -y -qq lftp > /dev/null 2>&1
+        lftp -u "$FTP_USER,$FTP_PASS" "$FTP_SERVER" << FTPEOF
+        set ssl:verify-certificate no
+        cd /findcryptopairs/api/
+        put findcryptopairs/api/meme_scanner_fixed.php
+        quit
+        FTPEOF
+        echo "✅ Deployed meme_scanner_fixed.php to server"
+
     # Step 1: Health Check (runs on hourly schedule)
     - name: Health Check
       if: github.event.schedule == '0 * * * *' || inputs.action == 'health_check' || inputs.action == 'full'

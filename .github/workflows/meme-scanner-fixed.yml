@@ -1,13 +1,9 @@
 name: Meme Coin Scanner — Fixed with Monitoring
-# FIXED VERSION: Added redundancy, monitoring, and alerting
+# DEPRECATED: Superseded by meme-scanner-v2.yml. Schedule disabled to prevent conflicts.
 
 on:
-  schedule:
-    # Scan every 10 minutes (memes move fast)
-    - cron: '*/10 * * * *'
-    # Resolve past signals every 3 hours (2h window + buffer)
-    - cron: '0 */3 * * *'
-  workflow_dispatch:  # Manual trigger
+  # schedule disabled — use meme-scanner-v2.yml instead
+  workflow_dispatch:  # Manual trigger only
 
 jobs:
   meme-scan:
