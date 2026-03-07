@@ -364,11 +364,14 @@ def build_features(df: pd.DataFrame, btc_df: Optional[pd.DataFrame] = None,
 
 def build_target(close: pd.Series, horizon: int, tp_pct: float = 0.02, sl_pct: float = -0.01,
                   high: Optional[pd.Series] = None, low: Optional[pd.Series] = None,
-                  atr: Optional[pd.Series] = None) -> pd.Series:
+                  atr: Optional[pd.Series] = None,
+                  tp_atr_mult: float = 2.5, sl_atr_mult: float = 2.0) -> pd.Series:
     """
     Triple Barrier labeling (v1.5 — Lopez de Prado 2018):
     Uses HIGH/LOW for realistic intra-bar TP/SL detection.
-    Optionally uses ATR for dynamic per-bar TP/SL levels.
+    When ATR is provided, uses ATR-based dynamic TP/SL (preferred).
+    tp_atr_mult/sl_atr_mult control ATR multipliers per timeframe style.
+    Falls back to fixed tp_pct/sl_pct when ATR unavailable.
     """
     target = pd.Series(0, index=close.index, dtype=int)
     h = high if high is not None else close
@@ -379,8 +382,8 @@ def build_target(close: pd.Series, horizon: int, tp_pct: float = 0.02, sl_pct: f
 
         if atr is not None and not np.isnan(atr.iloc[i]) and atr.iloc[i] > 0:
             atr_val = atr.iloc[i]
-            tp_level = entry_price + 2.5 * atr_val
-            sl_level = entry_price - 2.0 * atr_val
+            tp_level = entry_price + tp_atr_mult * atr_val
+            sl_level = entry_price - sl_atr_mult * atr_val
         else:
             tp_level = entry_price * (1 + tp_pct)
             sl_level = entry_price * (1 + sl_pct)

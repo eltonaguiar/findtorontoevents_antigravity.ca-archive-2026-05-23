@@ -23,6 +23,8 @@ TIMEFRAME = "1h"
 HIST_DAYS = 365 * 2          # 2 years for training
 SCAN_BARS = 300              # Bars to fetch for live scanning (≈12.5 days)
 ATR_PERIOD = 14
+TP_ATR_MULT = 2.0            # ATR-based TP multiplier for training labels
+SL_ATR_MULT = 1.5            # ATR-based SL multiplier for training labels
 
 # ── Risk parameters ──
 CAPITAL = 10_000

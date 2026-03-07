@@ -569,6 +569,15 @@ const pnlClass = (n) => n > 0 ? 'pnl-pos' : n < 0 ? 'pnl-neg' : 'pnl-zero';
 const acBadge = (ac) => `<span class="badge badge-${(ac||'').toLowerCase()}">${ac||'?'}</span>`;
 const dirBadge = (d) => `<span class="badge badge-${(d||'').toLowerCase()}">${d||'?'}</span>`;
 const statusBadge = (s) => `<span class="badge badge-${s}">${s}</span>`;
+const healthBadge = (lastSignalAt) => {
+  if (!lastSignalAt) return '<span class="badge" style="background:#ef4444;color:#fff;font-size:10px">offline</span>';
+  const ageMs = Date.now() - new Date(lastSignalAt).getTime();
+  const ageH = ageMs / 3600000;
+  if (ageH <= 2) return '<span class="badge" style="background:#22c55e;color:#fff;font-size:10px">healthy</span>';
+  if (ageH <= 6) return '<span class="badge" style="background:#eab308;color:#000;font-size:10px">degraded</span>';
+  if (ageH <= 24) return '<span class="badge" style="background:#f97316;color:#fff;font-size:10px">retraining</span>';
+  return '<span class="badge" style="background:#ef4444;color:#fff;font-size:10px">offline</span>';
+};
 
 function el(id) { return document.getElementById(id); }
 
@@ -1362,6 +1371,7 @@ function renderSystems() {
     'alpha_engine': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/',
     'kimi_riseoftheclaw': '/riseoftheclaw.html',
     'baby_strats_forward': '/battleground/',
+    'mercury2': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/mercury2/',
   };
   el('tab-systems').innerHTML = '<div class="card-grid">' + sys.map(s => {
     const link = sysLinksMap[s.name];
@@ -1369,7 +1379,7 @@ function renderSystems() {
     const pfColor = (s.profit_factor||0) >= 1 ? 'var(--green)' : 'var(--red)';
     const expColor = (s.expectancy||0) >= 0 ? 'var(--green)' : 'var(--red)';
     return `<div class="info-card">
-      <h3>${nameHtml} ${statusBadge(s.status)}</h3>
+      <h3>${nameHtml} ${statusBadge(s.status)} ${healthBadge(s.last_signal_at)}</h3>
       <div class="row"><span class="lbl">Active</span><span class="val">${s.active_picks}</span></div>
       <div class="row"><span class="lbl">Closed</span><span class="val">${s.closed_picks}</span></div>
       <div class="row"><span class="lbl">Win Rate</span><span class="val">${fmt(s.win_rate)}%</span></div>

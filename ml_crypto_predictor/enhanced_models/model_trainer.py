@@ -616,12 +616,17 @@ def train_full_suite(pairs: Optional[List[str]] = None,
                 except Exception:
                     pass
 
-            # Build target: TP/SL-based binary classification
-            # Scale TP/SL% based on timeframe ATR multiplier
-            tp_pct = tpsl["tp_atr_mult"] * 0.01  # Approximate: ATR ≈ 1% for crypto
-            sl_pct = -tpsl["sl_atr_mult"] * 0.01
+            # Build target: ATR-based triple-barrier classification
+            # Pass actual ATR series so TP/SL adapt to each bar's volatility
+            # (eliminates train-serve skew from fixed-% approximation)
+            atr_series = _atr(df["high"], df["low"], df["close"], 14)
             target = build_target(df["close"], tf_config["horizon"],
-                                  tp_pct=tp_pct, sl_pct=sl_pct)
+                                  tp_pct=tpsl["tp_atr_mult"] * 0.01,
+                                  sl_pct=-tpsl["sl_atr_mult"] * 0.01,
+                                  high=df["high"], low=df["low"],
+                                  atr=atr_series,
+                                  tp_atr_mult=tpsl["tp_atr_mult"],
+                                  sl_atr_mult=tpsl["sl_atr_mult"])
             
             # Train all 4 variants
             results = train_all_variants_for_pair(pair, tf_name, features, target)

@@ -117,9 +117,46 @@ def add_features(df: pd.DataFrame, fng: int | None = None,
 
 
 def add_labels_classification(df: pd.DataFrame, horizon: int = 4) -> pd.DataFrame:
-    """Binary label: 1 if price `horizon` bars ahead > current close."""
-    df["future_ret"] = df["close"].shift(-horizon) / df["close"] - 1
-    df["label"] = (df["future_ret"] > 0).astype(int)
+    """ATR-based triple-barrier label: 1 if TP hit before SL within horizon.
+
+    Uses ATR(14) to set dynamic TP/SL thresholds per bar, eliminating
+    train-serve skew between fixed-% training labels and ATR-based live TP.
+    """
+    from .config import TP_ATR_MULT, SL_ATR_MULT
+
+    # Ensure ATR column exists
+    if "atr" not in df.columns:
+        df["atr"] = compute_atr(df, 14)
+
+    close = df["close"].values
+    high = df["high"].values
+    low = df["low"].values
+    atr_vals = df["atr"].values
+    n = len(df)
+
+    labels = np.full(n, np.nan)
+
+    for i in range(n - horizon):
+        entry = close[i]
+        atr_now = atr_vals[i]
+        if np.isnan(atr_now) or atr_now <= 0 or entry <= 0:
+            continue
+
+        tp_price = entry + TP_ATR_MULT * atr_now
+        sl_price = entry - SL_ATR_MULT * atr_now
+
+        label = 0  # default: neither hit or SL hit first
+        for j in range(i + 1, min(i + horizon + 1, n)):
+            if low[j] <= sl_price:
+                label = 0
+                break
+            if high[j] >= tp_price:
+                label = 1
+                break
+
+        labels[i] = label
+
+    df["label"] = labels
     return df
 
 
