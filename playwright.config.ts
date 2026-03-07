@@ -65,6 +65,8 @@ export default defineConfig({
     /(?:^|\/)tests\/unified_dashboard_verify\.spec\.ts$/,
     /(?:^|\/)tests\/ms3_browse_play\.spec\.ts$/,
     /(?:^|\/)tests\/audit_dashboard_quality\.spec\.ts$/,
+    /(?:^|\/)tests\/alpha_audit_validation\.spec\.ts$/,
+    /(?:^|\/)tests\/test_dashboards\.spec\.ts$/,
   ],
   timeout: isRemoteVerify ? 90000 : 30000,
   retries: isRemoteVerify ? 1 : 0,
