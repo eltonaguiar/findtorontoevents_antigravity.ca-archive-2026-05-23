@@ -1,0 +1,318 @@
+"""
+QuanEngine Scanner — Main Entry Point
+=======================================
+GitHub Actions calls this every 30 min.
+
+Pipeline:
+  1. Fetch OHLCV for all symbols
+  2. RegimeRouter classifies each symbol
+  3. Activate correct strategy pool per regime
+  4. QuanEnsemble votes on direction
+  5. ModeDispatcher calculates TP/SL/mode
+  6. RiskGate approves + sizes position
+  7. ForwardTracker records + validates
+  8. Export active_signals.json for dashboard
+"""
+import os
+import sys
+import json
+import logging
+import urllib.request
+from datetime import datetime
+from typing import Dict, List, Optional
+
+import numpy as np
+import pandas as pd
+
+# Ensure project root is on path
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
+
+from quan_engine import config
+from quan_engine.regime_router import RegimeRouter
+from quan_engine.ensemble_layer import QuanEnsemble, Vote
+from quan_engine.mode_dispatcher import ModeDispatcher
+from quan_engine.risk_gate import RiskGate
+from quan_engine.forward_tracker import ForwardTracker
+from quan_engine.strategy_pool import StrategyPool
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(name)s] %(levelname)s: %(message)s",
+)
+logger = logging.getLogger("QuanEngine.Scanner")
+
+
+def fetch_klines(symbol: str, interval: str = "1h", limit: int = 500) -> pd.DataFrame:
+    """Fetch klines from Binance REST API (no ccxt dependency)."""
+    try:
+        url = (
+            f"{config.BINANCE_BASE}/api/v3/klines"
+            f"?symbol={symbol}&interval={interval}&limit={limit}"
+        )
+        req = urllib.request.Request(url)
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            raw = json.loads(resp.read().decode())
+
+        df = pd.DataFrame(raw, columns=[
+            "open_time", "open", "high", "low", "close", "volume",
+            "close_time", "quote_volume", "trades", "taker_buy_base",
+            "taker_buy_quote", "ignore",
+        ])
+        for col in ["open", "high", "low", "close", "volume"]:
+            df[col] = df[col].astype(float)
+        df["timestamp"] = pd.to_datetime(df["open_time"], unit="ms")
+        df = df.set_index("timestamp")
+        return df[["open", "high", "low", "close", "volume"]]
+
+    except Exception as e:
+        logger.error(f"Failed to fetch klines for {symbol}: {e}")
+        return pd.DataFrame()
+
+
+def fetch_fear_greed() -> int:
+    """Fetch current Fear & Greed index."""
+    try:
+        req = urllib.request.Request(config.FEAR_GREED_URL)
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            data = json.loads(resp.read().decode())
+            return int(data["data"][0]["value"])
+    except Exception:
+        return 50  # Default to neutral
+
+
+def compute_atr_pct(df: pd.DataFrame, period: int = 14) -> float:
+    """Compute ATR as a percentage of current price."""
+    if len(df) < period + 1:
+        return 0.0
+
+    high = df["high"].values
+    low = df["low"].values
+    close = df["close"].values
+
+    tr = np.zeros(len(df))
+    tr[0] = high[0] - low[0]
+    for i in range(1, len(df)):
+        tr[i] = max(high[i] - low[i],
+                     abs(high[i] - close[i-1]),
+                     abs(low[i] - close[i-1]))
+
+    atr = np.mean(tr[-period:])
+    current_price = close[-1]
+    return (atr / current_price * 100) if current_price > 0 else 0.0
+
+
+def run_scan():
+    """Main scan loop."""
+    logger.info("=" * 60)
+    logger.info(f"QuanEngine Scan — {datetime.utcnow().isoformat()}")
+    logger.info("=" * 60)
+
+    # Initialize components
+    router = RegimeRouter()
+    ensemble = QuanEnsemble()
+    dispatcher = ModeDispatcher()
+    risk_gate = RiskGate()
+    tracker = ForwardTracker()
+
+    # Initialize strategy pools
+    trending_pool = StrategyPool("TRENDING")
+    mr_pool = StrategyPool("MEAN_REVERSION")
+    prop_pool = StrategyPool("PROP")
+
+    # Fetch Fear & Greed
+    fng = fetch_fear_greed()
+    logger.info(f"Fear & Greed: {fng}")
+
+    # Inject F&G into contrarian strategy
+    fgc = prop_pool.strategies.get("fear_greed_contrarian")
+    if fgc and hasattr(fgc, "set_fear_greed"):
+        fgc.set_fear_greed(fng)
+
+    # Fetch BTC data for health check
+    btc_df = fetch_klines("BTCUSDT", "1h", 500)
+
+    # Validate existing active signals first
+    closed = tracker.validate_active_signals()
+    if closed:
+        logger.info(f"Closed {len(closed)} signals: {closed}")
+
+    new_signals = []
+
+    for symbol in config.SYMBOLS:
+        try:
+            logger.info(f"--- Scanning {symbol} ---")
+
+            # Fetch data
+            df = fetch_klines(symbol, "1h", 500)
+            if df.empty or len(df) < 200:
+                logger.warning(f"{symbol}: insufficient data ({len(df)} bars)")
+                continue
+
+            # 1. Regime classification
+            close_prices = df["close"].values
+            regime = router.classify(close_prices)
+            hurst_val = router._hurst._compute_hurst(
+                close_prices[-config.HURST_WINDOW:]
+            )
+            logger.info(f"{symbol}: Regime={regime}, H={hurst_val:.3f}")
+
+            # 2. Run ALL strategy pools — regime pool at full weight, others at 0.8x
+            #    PROP pool always runs at full weight (always-on strategies)
+            #    RANDOM regime: still run prop pool (prop firm can't sit idle)
+            trending_votes = trending_pool.get_votes(df, symbol)
+            mr_votes = mr_pool.get_votes(df, symbol)
+            prop_votes = prop_pool.get_votes(df, symbol)
+
+            if regime == "RANDOM":
+                # In random regime, discount regime-specific strategies but keep prop
+                for v in trending_votes + mr_votes:
+                    if v["direction"] != "ABSTAIN":
+                        v["confidence"] = v.get("confidence", 0) * 0.7
+            elif regime == "TRENDING":
+                for v in mr_votes:
+                    if v["direction"] != "ABSTAIN":
+                        v["confidence"] = v.get("confidence", 0) * 0.8
+            else:
+                for v in trending_votes:
+                    if v["direction"] != "ABSTAIN":
+                        v["confidence"] = v.get("confidence", 0) * 0.8
+
+            votes_raw = trending_votes + mr_votes + prop_votes
+            active_count = sum(1 for v in votes_raw if v["direction"] != "ABSTAIN")
+            logger.info(f"{symbol}: {active_count} active votes out of {len(votes_raw)} total")
+
+            # Convert to Vote objects
+            votes = []
+            for v in votes_raw:
+                votes.append(Vote(
+                    strategy=v["strategy"],
+                    direction=v["direction"],
+                    confidence=v.get("confidence", 0),
+                    metadata={
+                        "entry_price": v.get("entry_price"),
+                        "take_profit": v.get("take_profit"),
+                        "stop_loss": v.get("stop_loss"),
+                        "reason": v.get("reason", ""),
+                    }
+                ))
+
+            # 3. Ensemble voting
+            active_votes = [v for v in votes if v.direction in ("BUY", "SELL")]
+            logger.info(f"{symbol}: {len(active_votes)} active votes out of {len(votes)} total")
+            signal = ensemble.vote(votes)
+            if signal is None:
+                logger.info(f"{symbol}: No consensus (need {config.CONSENSUS_THRESHOLD:.0%})")
+                continue
+
+            logger.info(
+                f"{symbol}: CONSENSUS {signal.direction} "
+                f"({signal.consensus_pct:.0%}, conf={signal.avg_confidence:.3f})"
+            )
+
+            # 4. Mode dispatch
+            atr_pct = compute_atr_pct(df)
+            atr_abs = df["close"].values[-1] * atr_pct / 100
+            entry_price = df["close"].values[-1]
+
+            setup = dispatcher.create_setup(
+                symbol=symbol,
+                direction=signal.direction,
+                entry_price=entry_price,
+                confidence=signal.avg_confidence,
+                consensus_pct=signal.consensus_pct,
+                strategies_agreed=[v.strategy for v in signal.votes if v.direction == signal.direction],
+                atr=atr_abs,
+                hurst_value=hurst_val,
+                atr_pct=atr_pct,
+            )
+
+            logger.info(
+                f"{symbol}: Mode={setup.mode}, TP={setup.take_profit:.4f}, "
+                f"SL={setup.stop_loss:.4f}, R:R={setup.rr_ratio:.1f}"
+            )
+
+            # 5. Risk gate
+            # Compute symbol returns for correlation check
+            symbol_returns = {}
+            for s in [symbol] + [p.symbol for p in risk_gate.active_positions]:
+                sdf = fetch_klines(s, "1h", 50) if s != symbol else df
+                if not sdf.empty:
+                    symbol_returns[s] = sdf["close"].pct_change().dropna().values
+
+            risk_result = risk_gate.evaluate(
+                setup=setup,
+                fear_greed=fng,
+                btc_df=btc_df if not btc_df.empty else None,
+                symbol_returns=symbol_returns,
+            )
+
+            if not risk_result["approved"]:
+                logger.info(f"{symbol}: REJECTED — {risk_result['reason']}")
+                continue
+
+            logger.info(
+                f"{symbol}: APPROVED — size={risk_result['position_size']:.4f}, "
+                f"health={risk_result.get('health', 'N/A')}"
+            )
+
+            # 6. Record signal
+            signal_id = tracker.record_signal(
+                setup=setup,
+                position_size=risk_result["position_size"],
+                health=risk_result.get("health", "SAFE"),
+            )
+            risk_gate.add_position(setup)
+
+            new_signals.append({
+                "id": signal_id,
+                "symbol": symbol,
+                "direction": setup.direction,
+                "mode": setup.mode,
+                "entry_price": setup.entry_price,
+                "take_profit": setup.take_profit,
+                "stop_loss": setup.stop_loss,
+                "confidence": setup.confidence,
+                "consensus_pct": setup.consensus_pct,
+                "position_size": risk_result["position_size"],
+            })
+
+        except Exception as e:
+            logger.error(f"{symbol}: Error — {e}", exc_info=True)
+            continue
+
+    # 7. Export results
+    output_path = tracker.export_active_json()
+    logger.info(f"Exported active signals to {output_path}")
+
+    # Summary
+    logger.info("=" * 60)
+    logger.info(f"Scan complete: {len(new_signals)} new signals")
+    perf = tracker.compute_performance()
+    logger.info(
+        f"Performance: {perf.get('total_trades', 0)} total trades, "
+        f"WR={perf.get('win_rate', 0):.1%}, "
+        f"Sharpe={perf.get('sharpe', 0):.2f}, "
+        f"PF={perf.get('profit_factor', 0):.2f}"
+    )
+    logger.info("=" * 60)
+
+    tracker.close()
+
+    # Run extended market analysis (next-best picks + full overview)
+    try:
+        from quan_engine.market_analysis import run_market_analysis
+        logger.info("Running extended market analysis...")
+        analysis = run_market_analysis()
+        logger.info(
+            f"Market analysis: {analysis['market_summary']['symbols_scanned']} pairs, "
+            f"bias={analysis['market_summary']['market_bias']}, "
+            f"next-best-buys={len(analysis.get('next_best_buys', []))}"
+        )
+    except Exception as e:
+        logger.error(f"Market analysis failed (non-fatal): {e}", exc_info=True)
+
+    return new_signals
+
+
+if __name__ == "__main__":
+    run_scan()

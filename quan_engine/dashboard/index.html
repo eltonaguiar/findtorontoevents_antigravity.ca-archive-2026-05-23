@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QuanEngine -- Prop Firm Grade Predictions</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#0a0a12;--card:#12121e;--card-border:#1e1e30;
+    --text:#e0e0e8;--text-muted:#8888a0;--text-dim:#55556a;
+    --green:#22c55e;--green-dim:#16a34a;--red:#ef4444;--red-dim:#dc2626;
+    --yellow:#eab308;--blue:#3b82f6;--purple:#a855f7;--cyan:#06b6d4;
+    --accent:#6366f1;--accent-glow:rgba(99,102,241,.15);
+    --orange:#f97316;
+  }
+  body{
+    font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+    background:var(--bg);color:var(--text);line-height:1.5;
+    min-height:100vh;padding:0;
+  }
+  a{color:var(--accent);text-decoration:none}
+  .container{max-width:1480px;margin:0 auto;padding:20px 24px 40px}
+  /* --- Header --- */
+  .header{text-align:center;padding:40px 0 32px;position:relative}
+  .header::after{
+    content:'';position:absolute;bottom:0;left:50%;transform:translateX(-50%);
+    width:200px;height:1px;background:linear-gradient(90deg,transparent,var(--accent),transparent);
+  }
+  .header h1{
+    font-size:2.2rem;font-weight:700;letter-spacing:-.02em;
+    background:linear-gradient(135deg,#e0e0e8,var(--accent));
+    -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  }
+  .header .subtitle{color:var(--text-muted);font-size:.95rem;margin-top:6px}
+  .version-badge{
+    display:inline-block;margin-top:10px;padding:3px 12px;font-size:.75rem;
+    background:var(--accent-glow);border:1px solid var(--accent);border-radius:20px;
+    color:var(--accent);font-weight:600;letter-spacing:.04em;
+  }
+  .last-update{color:var(--text-dim);font-size:.8rem;margin-top:8px}
+  /* --- KPI Cards --- */
+  .kpi-grid{
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+    gap:14px;margin:28px 0;
+  }
+  .kpi-card{
+    background:var(--card);border:1px solid var(--card-border);border-radius:12px;
+    padding:18px;text-align:center;transition:transform .2s,border-color .2s;
+  }
+  .kpi-card:hover{transform:translateY(-2px);border-color:var(--accent)}
+  .kpi-label{font-size:.72rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em}
+  .kpi-value{font-size:1.7rem;font-weight:700;margin:4px 0 2px;font-variant-numeric:tabular-nums}
+  .kpi-sub{font-size:.72rem;color:var(--text-dim)}
+  .kpi-value.green{color:var(--green)}.kpi-value.red{color:var(--red)}.kpi-value.yellow{color:var(--yellow)}.kpi-value.neutral{color:var(--text)}
+  .kpi-value.blue{color:var(--blue)}.kpi-value.purple{color:var(--purple)}.kpi-value.cyan{color:var(--cyan)}.kpi-value.orange{color:var(--orange)}
+  /* --- Section --- */
+  .section{margin:32px 0}
+  .section-title{
+    font-size:1.15rem;font-weight:600;margin-bottom:14px;
+    padding-bottom:8px;border-bottom:1px solid var(--card-border);
+    display:flex;align-items:center;gap:8px;
+  }
+  .section-title .icon{font-size:1.1rem}
+  .section-title .count{
+    font-size:.75rem;background:var(--accent-glow);border:1px solid var(--accent);
+    border-radius:12px;padding:1px 10px;color:var(--accent);font-weight:600;
+  }
+  /* --- Tables --- */
+  .table-wrap{overflow-x:auto;border-radius:12px;border:1px solid var(--card-border)}
+  .data-table{width:100%;border-collapse:collapse;background:var(--card);min-width:900px}
+  .data-table th{
+    background:#16162a;text-align:left;padding:10px 12px;
+    font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);
+    position:sticky;top:0;white-space:nowrap;cursor:pointer;user-select:none;
+  }
+  .data-table th:hover{color:var(--accent)}
+  .data-table td{
+    padding:10px 12px;border-top:1px solid var(--card-border);font-size:.83rem;
+    white-space:nowrap;font-variant-numeric:tabular-nums;
+  }
+  .data-table tbody tr{transition:background .15s}
+  .data-table tbody tr:hover{background:rgba(99,102,241,.06)}
+  /* Direction badges */
+  .dir-buy{color:var(--green);font-weight:700}.dir-sell{color:var(--red);font-weight:700}
+  /* Mode badges */
+  .mode-badge{
+    display:inline-block;padding:2px 10px;border-radius:10px;font-size:.72rem;
+    font-weight:600;letter-spacing:.04em;
+  }
+  .mode-SCALP{background:rgba(6,182,212,.15);color:var(--cyan);border:1px solid rgba(6,182,212,.3)}
+  .mode-SWING{background:rgba(168,85,247,.15);color:var(--purple);border:1px solid rgba(168,85,247,.3)}
+  .mode-POSITION{background:rgba(59,130,246,.15);color:var(--blue);border:1px solid rgba(59,130,246,.3)}
+  /* Verdict badges */
+  .verdict{display:inline-block;padding:2px 10px;border-radius:10px;font-size:.72rem;font-weight:700;letter-spacing:.03em}
+  .verdict-STRONG_BUY{background:rgba(34,197,94,.2);color:var(--green);border:1px solid rgba(34,197,94,.4)}
+  .verdict-BUY{background:rgba(34,197,94,.1);color:#6ee7b7;border:1px solid rgba(34,197,94,.2)}
+  .verdict-NEUTRAL{background:rgba(136,136,160,.1);color:var(--text-muted);border:1px solid rgba(136,136,160,.2)}
+  .verdict-SELL{background:rgba(239,68,68,.1);color:#fca5a5;border:1px solid rgba(239,68,68,.2)}
+  .verdict-STRONG_SELL{background:rgba(239,68,68,.2);color:var(--red);border:1px solid rgba(239,68,68,.4)}
+  /* Regime badges */
+  .regime{display:inline-block;padding:1px 8px;border-radius:8px;font-size:.68rem;font-weight:600;letter-spacing:.03em}
+  .regime-TRENDING{background:rgba(59,130,246,.12);color:var(--blue);border:1px solid rgba(59,130,246,.25)}
+  .regime-MEAN_REVERSION{background:rgba(168,85,247,.12);color:var(--purple);border:1px solid rgba(168,85,247,.25)}
+  .regime-RANDOM{background:rgba(136,136,160,.1);color:var(--text-muted);border:1px solid rgba(136,136,160,.2)}
+  /* Score bar */
+  .score-bar{display:flex;align-items:center;gap:5px}
+  .score-track{width:50px;height:7px;background:#1e1e30;border-radius:4px;overflow:hidden}
+  .score-fill{height:100%;border-radius:4px}
+  /* Confidence bar */
+  .conf-bar{display:flex;align-items:center;gap:6px}
+  .conf-track{width:60px;height:6px;background:#1e1e30;border-radius:3px;overflow:hidden}
+  .conf-fill{height:100%;border-radius:3px;transition:width .4s}
+  /* Health */
+  .health-safe{color:var(--green)}.health-caution{color:var(--yellow)}.health-danger{color:var(--red)}.health-panic{color:var(--orange)}
+  /* P&L */
+  .pnl-pos{color:var(--green)}.pnl-neg{color:var(--red)}
+  /* --- Mode Cards --- */
+  .mode-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+  .mode-card{
+    background:var(--card);border:1px solid var(--card-border);border-radius:12px;
+    padding:20px;transition:transform .2s,border-color .2s;
+  }
+  .mode-card:hover{transform:translateY(-2px);border-color:var(--accent)}
+  .mode-card h3{font-size:1rem;font-weight:600;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+  .mode-stat{display:flex;justify-content:space-between;padding:6px 0;font-size:.88rem}
+  .mode-stat .label{color:var(--text-muted)}.mode-stat .val{font-weight:600;font-variant-numeric:tabular-nums}
+  /* --- Market Summary Banner --- */
+  .market-banner{
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;
+    padding:20px;background:var(--card);border:1px solid var(--card-border);border-radius:12px;margin-bottom:24px;
+  }
+  .mb-item{text-align:center}
+  .mb-label{font-size:.72rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em}
+  .mb-value{font-size:1.2rem;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+  /* --- Factor pills --- */
+  .factors{display:flex;flex-wrap:wrap;gap:4px;max-width:320px}
+  .factor-pill{
+    display:inline-block;padding:1px 8px;border-radius:8px;font-size:.65rem;
+    background:rgba(99,102,241,.08);border:1px solid rgba(99,102,241,.15);color:var(--text-muted);
+    white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis;
+  }
+  /* --- Targets Table --- */
+  .targets-table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden}
+  .targets-table th{
+    background:#16162a;text-align:left;padding:12px 16px;
+    font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);
+  }
+  .targets-table td{
+    padding:12px 16px;border-top:1px solid var(--card-border);font-size:.9rem;
+    font-variant-numeric:tabular-nums;
+  }
+  .targets-table tr:hover td{background:rgba(99,102,241,.04)}
+  .status-pass{color:var(--green);font-weight:700;font-size:1.1rem}
+  .status-fail{color:var(--red);font-weight:700;font-size:1.1rem}
+  /* --- Tabs --- */
+  .tab-row{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+  .tab-btn{
+    padding:6px 18px;border-radius:8px;font-size:.82rem;font-weight:600;cursor:pointer;
+    background:var(--card);border:1px solid var(--card-border);color:var(--text-muted);transition:.2s;
+  }
+  .tab-btn:hover{border-color:var(--accent);color:var(--text)}
+  .tab-btn.active{background:var(--accent-glow);border-color:var(--accent);color:var(--accent)}
+  /* --- Footer --- */
+  .footer{
+    text-align:center;padding:32px 0 0;margin-top:40px;
+    border-top:1px solid var(--card-border);color:var(--text-dim);font-size:.8rem;
+  }
+  /* --- Loading / Error --- */
+  .loading{text-align:center;padding:60px;color:var(--text-muted)}
+  .loading .spinner{
+    width:36px;height:36px;border:3px solid var(--card-border);border-top-color:var(--accent);
+    border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 16px;
+  }
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .error-banner{
+    background:rgba(239,68,68,.1);border:1px solid var(--red);border-radius:10px;
+    padding:16px 20px;margin:20px 0;color:var(--red);font-size:.9rem;text-align:center;
+  }
+  .empty-state{text-align:center;padding:40px;color:var(--text-dim);font-size:.9rem}
+  /* --- Animations --- */
+  @keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+  .fade-up{animation:fadeUp .4s ease-out both}
+  .fade-up:nth-child(2){animation-delay:.05s}
+  .fade-up:nth-child(3){animation-delay:.1s}
+  .fade-up:nth-child(4){animation-delay:.15s}
+  .fade-up:nth-child(5){animation-delay:.2s}
+  .fade-up:nth-child(6){animation-delay:.25s}
+  @media(max-width:768px){
+    .container{padding:12px 12px 32px}
+    .header h1{font-size:1.6rem}
+    .kpi-grid{grid-template-columns:repeat(2,1fr)}
+    .kpi-value{font-size:1.3rem}
+    .market-banner{grid-template-columns:repeat(2,1fr)}
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Header -->
+  <div class="header fade-up">
+    <h1>QuanEngine -- Prop Firm Grade Predictions</h1>
+    <div class="subtitle">Regime-aware ensemble &bull; 50% consensus gate &bull; 45 pairs scanned &bull; Walk-forward validated</div>
+    <div class="version-badge">v1.1.0</div>
+    <div class="last-update" id="lastUpdate">Loading...</div>
+  </div>
+
+  <!-- KPI Cards -->
+  <div class="kpi-grid" id="kpiGrid">
+    <div class="kpi-card fade-up"><div class="kpi-label">Fear &amp; Greed</div><div class="kpi-value orange" id="kpiFG">--</div><div class="kpi-sub" id="kpiFGLabel">index</div></div>
+    <div class="kpi-card fade-up"><div class="kpi-label">Market Bias</div><div class="kpi-value neutral" id="kpiBias">--</div><div class="kpi-sub">composite score</div></div>
+    <div class="kpi-card fade-up"><div class="kpi-label">Active Picks</div><div class="kpi-value cyan" id="kpiActive">--</div><div class="kpi-sub">open positions</div></div>
+    <div class="kpi-card fade-up"><div class="kpi-label">Next Best Buys</div><div class="kpi-value green" id="kpiNextBuys">--</div><div class="kpi-sub">opportunities</div></div>
+    <div class="kpi-card fade-up"><div class="kpi-label">Pairs Scanned</div><div class="kpi-value purple" id="kpiScanned">--</div><div class="kpi-sub">extended universe</div></div>
+    <div class="kpi-card fade-up"><div class="kpi-label">Avg RSI(14)</div><div class="kpi-value neutral" id="kpiAvgRSI">--</div><div class="kpi-sub">market-wide</div></div>
+    <div class="kpi-card fade-up"><div class="kpi-label">Avg 24h Change</div><div class="kpi-value neutral" id="kpiAvg24h">--</div><div class="kpi-sub">all pairs</div></div>
+    <div class="kpi-card fade-up"><div class="kpi-label">Win Rate</div><div class="kpi-value neutral" id="kpiWR">--</div><div class="kpi-sub">target: 65%</div></div>
+  </div>
+
+  <!-- Market Summary Banner -->
+  <div class="market-banner fade-up" id="marketBanner" style="display:none">
+    <div class="mb-item"><div class="mb-label">Strong Buy</div><div class="mb-value" style="color:var(--green)" id="mbSB">0</div></div>
+    <div class="mb-item"><div class="mb-label">Buy</div><div class="mb-value" style="color:#6ee7b7" id="mbB">0</div></div>
+    <div class="mb-item"><div class="mb-label">Neutral</div><div class="mb-value" style="color:var(--text-muted)" id="mbN">0</div></div>
+    <div class="mb-item"><div class="mb-label">Sell</div><div class="mb-value" style="color:#fca5a5" id="mbS">0</div></div>
+    <div class="mb-item"><div class="mb-label">Strong Sell</div><div class="mb-value" style="color:var(--red)" id="mbSS">0</div></div>
+    <div class="mb-item"><div class="mb-label">Trending</div><div class="mb-value" style="color:var(--blue)" id="mbTrend">0</div></div>
+    <div class="mb-item"><div class="mb-label">Mean Rev</div><div class="mb-value" style="color:var(--purple)" id="mbMR">0</div></div>
+    <div class="mb-item"><div class="mb-label">Random</div><div class="mb-value" style="color:var(--text-dim)" id="mbRand">0</div></div>
+  </div>
+
+  <!-- Active Picks -->
+  <div class="section fade-up">
+    <div class="section-title"><span class="icon">&#128640;</span> Active Picks <span class="count" id="activeCount">0</span></div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr>
+          <th>Symbol</th><th>Direction</th><th>Mode</th><th>Entry</th><th>TP</th><th>SL</th>
+          <th>R:R</th><th>Confidence</th><th>Consensus</th><th>Size</th><th>Time Active</th><th>Health</th>
+        </tr></thead>
+        <tbody id="activeBody"></tbody>
+      </table>
+    </div>
+    <div class="empty-state" id="activeEmpty" style="display:none">No active picks right now. Scanner runs every 30 min.</div>
+  </div>
+
+  <!-- Next Best Picks -->
+  <div class="section fade-up">
+    <div class="section-title"><span class="icon">&#127775;</span> Next Best Picks <span class="count" id="nextCount">0</span></div>
+    <p style="color:var(--text-muted);font-size:.82rem;margin:-8px 0 14px">Highest-scoring opportunities across 45 pairs. Ranked by composite buy/sell score using RSI, EMA structure, Bollinger Bands, volume, regime, and Fear &amp; Greed.</p>
+    <div class="table-wrap">
+      <table class="data-table" id="nextTable">
+        <thead><tr>
+          <th>Symbol</th><th>Verdict</th><th>Buy Score</th><th>Price</th><th>RSI(14)</th><th>RSI(2)</th>
+          <th>24h %</th><th>7d %</th><th>ATR %</th><th>Regime</th><th>BB %</th><th>Key Factors</th>
+        </tr></thead>
+        <tbody id="nextBody"></tbody>
+      </table>
+    </div>
+    <div class="empty-state" id="nextEmpty" style="display:none">No strong candidates right now.</div>
+  </div>
+
+  <!-- Full Market Overview -->
+  <div class="section fade-up">
+    <div class="section-title"><span class="icon">&#127760;</span> Full Market Overview <span class="count" id="overviewCount">0</span></div>
+    <div class="tab-row" id="overviewTabs">
+      <button class="tab-btn active" data-filter="ALL">All</button>
+      <button class="tab-btn" data-filter="STRONG_BUY">Strong Buy</button>
+      <button class="tab-btn" data-filter="BUY">Buy</button>
+      <button class="tab-btn" data-filter="NEUTRAL">Neutral</button>
+      <button class="tab-btn" data-filter="SELL">Sell</button>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table" id="overviewTable">
+        <thead><tr>
+          <th data-sort="symbol">Symbol</th><th data-sort="verdict">Verdict</th>
+          <th data-sort="buy_score">Buy</th><th data-sort="sell_score">Sell</th>
+          <th data-sort="price">Price</th><th data-sort="rsi_14">RSI</th>
+          <th data-sort="pct_24h">24h %</th><th data-sort="pct_7d">7d %</th>
+          <th data-sort="atr_pct">ATR %</th><th data-sort="regime">Regime</th>
+          <th>SMA200</th><th data-sort="volume_ratio">Vol</th>
+        </tr></thead>
+        <tbody id="overviewBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Targets -->
+  <div class="section fade-up">
+    <div class="section-title"><span class="icon">&#127919;</span> Performance vs Targets</div>
+    <div class="table-wrap">
+      <table class="targets-table" id="targetsTable">
+        <thead><tr><th>Metric</th><th>Current</th><th>Target</th><th>Stretch</th><th>Status</th></tr></thead>
+        <tbody id="targetsBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Performance by Mode -->
+  <div class="section fade-up">
+    <div class="section-title"><span class="icon">&#128202;</span> Performance by Mode</div>
+    <div class="mode-grid" id="modeGrid"></div>
+  </div>
+
+  <!-- Closed Picks -->
+  <div class="section fade-up">
+    <div class="section-title"><span class="icon">&#128218;</span> Recent Closed Picks</div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr>
+          <th>Symbol</th><th>Direction</th><th>Mode</th><th>Entry</th><th>Exit</th>
+          <th>P&amp;L %</th><th>Exit Reason</th><th>Hold Time</th>
+        </tr></thead>
+        <tbody id="closedBody"></tbody>
+      </table>
+    </div>
+    <div class="empty-state" id="closedEmpty" style="display:none">No closed picks yet. First trades are live!</div>
+  </div>
+
+  <!-- Footer -->
+  <div class="footer">
+    Built by Claude Code &bull; QuanEngine v1.1 &bull; 45 pairs &bull; Regime-aware consensus ensemble<br>
+    <span id="refreshNote">Auto-refreshes every 5 minutes</span>
+  </div>
+</div>
+
+<!-- Loading overlay -->
+<div class="loading" id="loadingOverlay">
+  <div class="spinner"></div>
+  Fetching QuanEngine data...
+</div>
+
+<script>
+(function(){
+  const SIGNALS_URL = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/quan_engine/data/active_signals.json';
+  const ANALYSIS_URL = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/quan_engine/data/market_analysis.json';
+  const REFRESH_MS = 5 * 60 * 1000;
+
+  let overviewData = [];  // For filtering/sorting
+  let currentFilter = 'ALL';
+  let sortCol = 'buy_score';
+  let sortDir = -1; // -1 = desc
+
+  function $(id){ return document.getElementById(id); }
+
+  function fmtPrice(v){
+    if(v == null) return '--';
+    const n = Number(v);
+    if(isNaN(n)) return '--';
+    if(n >= 1000) return n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+    if(n >= 1) return n.toFixed(4);
+    if(n >= 0.001) return n.toFixed(6);
+    return n.toFixed(8);
+  }
+
+  function fmtPct(v,dec){
+    if(v == null) return '--';
+    return (Number(v)*100).toFixed(dec||1)+'%';
+  }
+
+  function fmtPctRaw(v,dec){
+    if(v == null) return '--';
+    return Number(v).toFixed(dec||1)+'%';
+  }
+
+  function fmtChange(v){
+    if(v == null) return '--';
+    const n = Number(v);
+    const cls = n >= 0 ? 'pnl-pos' : 'pnl-neg';
+    return `<span class="${cls}">${n >= 0 ? '+' : ''}${n.toFixed(2)}%</span>`;
+  }
+
+  function timeSince(iso){
+    if(!iso) return '--';
+    const diff = Date.now() - new Date(iso).getTime();
+    if(diff < 0) return 'just now';
+    const h = Math.floor(diff/3600000);
+    const m = Math.floor((diff%3600000)/60000);
+    if(h > 24){ const d = Math.floor(h/24); return d+'d '+(h%24)+'h'; }
+    return h+'h '+m+'m';
+  }
+
+  function scoreColor(v){ return v >= 85 ? 'var(--green)' : v >= 70 ? '#6ee7b7' : v >= 55 ? 'var(--yellow)' : 'var(--text-muted)'; }
+  function rsiColor(v){ return v < 30 ? 'var(--green)' : v > 70 ? 'var(--red)' : v < 40 ? '#6ee7b7' : v > 60 ? '#fca5a5' : 'var(--text)'; }
+  function wrColor(v){ return v >= 0.65 ? 'green' : v >= 0.50 ? 'yellow' : 'red'; }
+
+  function healthIcon(h){
+    if(!h) return '<span class="health-safe">&#9679; OK</span>';
+    const l = (h+'').toUpperCase();
+    if(l === 'SAFE' || l === 'HEALTHY') return '<span class="health-safe">&#9679; SAFE</span>';
+    if(l === 'CAUTION' || l === 'WARNING') return '<span class="health-caution">&#9679; CAUTION</span>';
+    if(l === 'PANIC') return '<span class="health-panic">&#9679; PANIC</span>';
+    return '<span class="health-danger">&#9679; DANGER</span>';
+  }
+
+  function calcRR(entry, tp, sl){
+    if(!entry || !tp || !sl) return '--';
+    const risk = Math.abs(entry - sl);
+    const reward = Math.abs(tp - entry);
+    if(risk === 0) return '--';
+    return (reward/risk).toFixed(2);
+  }
+
+  function fgLabel(v){
+    if(v <= 10) return 'Extreme Fear';
+    if(v <= 25) return 'Fear';
+    if(v <= 45) return 'Neutral-Fear';
+    if(v <= 55) return 'Neutral';
+    if(v <= 75) return 'Greed';
+    return 'Extreme Greed';
+  }
+
+  function fgColor(v){
+    if(v <= 25) return 'red';
+    if(v <= 45) return 'orange';
+    if(v <= 55) return 'yellow';
+    if(v <= 75) return 'green';
+    return 'green';
+  }
+
+  // --- Render ---
+  function render(signals, analysis){
+    $('loadingOverlay').style.display = 'none';
+
+    const ts = analysis ? analysis.updated_at : (signals ? signals.updated_at : null);
+    if(ts){
+      const d = new Date(ts);
+      $('lastUpdate').textContent = 'Last updated: ' + d.toLocaleString() + ' (' + timeSince(ts) + ' ago)';
+    }
+
+    const picks = (signals ? signals.active_picks : []) || [];
+    const perf = (signals ? signals.performance : {}) || {};
+    const summary = (analysis ? analysis.market_summary : {}) || {};
+    const nextBuys = (analysis ? analysis.next_best_buys : []) || [];
+    const nextSells = (analysis ? analysis.next_best_sells : []) || [];
+    overviewData = (analysis ? analysis.market_overview : []) || [];
+
+    // --- KPIs ---
+    const fng = summary.fear_greed;
+    if(fng != null){
+      $('kpiFG').textContent = fng;
+      $('kpiFG').className = 'kpi-value ' + fgColor(fng);
+      $('kpiFGLabel').textContent = fgLabel(fng);
+    }
+
+    const bias = summary.market_bias || '--';
+    $('kpiBias').textContent = bias;
+    $('kpiBias').className = 'kpi-value ' + (bias === 'BULLISH' ? 'green' : bias === 'BEARISH' ? 'red' : 'yellow');
+
+    $('kpiActive').textContent = picks.filter(p => (p.status||'ACTIVE').toUpperCase() === 'ACTIVE').length;
+    $('kpiNextBuys').textContent = nextBuys.length;
+    $('kpiScanned').textContent = summary.symbols_scanned || overviewData.length || '--';
+
+    if(summary.avg_rsi_14 != null){
+      $('kpiAvgRSI').textContent = summary.avg_rsi_14.toFixed(1);
+      $('kpiAvgRSI').style.color = rsiColor(summary.avg_rsi_14);
+    }
+    if(summary.avg_24h_change != null){
+      const v = summary.avg_24h_change;
+      $('kpiAvg24h').textContent = (v >= 0 ? '+' : '') + v.toFixed(2) + '%';
+      $('kpiAvg24h').className = 'kpi-value ' + (v >= 0 ? 'green' : 'red');
+    }
+
+    const wr = perf.win_rate;
+    $('kpiWR').textContent = wr != null ? fmtPct(wr) : '--';
+    $('kpiWR').className = 'kpi-value ' + (wr != null ? wrColor(wr) : 'neutral');
+
+    // --- Market Summary Banner ---
+    if(summary.verdict_distribution){
+      $('marketBanner').style.display = 'grid';
+      const vd = summary.verdict_distribution;
+      const rd = summary.regime_distribution || {};
+      $('mbSB').textContent = vd.STRONG_BUY || 0;
+      $('mbB').textContent = vd.BUY || 0;
+      $('mbN').textContent = vd.NEUTRAL || 0;
+      $('mbS').textContent = vd.SELL || 0;
+      $('mbSS').textContent = vd.STRONG_SELL || 0;
+      $('mbTrend').textContent = rd.TRENDING || 0;
+      $('mbMR').textContent = rd.MEAN_REVERSION || 0;
+      $('mbRand').textContent = rd.RANDOM || 0;
+    }
+
+    // --- Active Picks ---
+    const activePicks = picks.filter(p => (p.status||'ACTIVE').toUpperCase() === 'ACTIVE')
+      .sort((a,b) => (b.confidence||0) - (a.confidence||0));
+    $('activeCount').textContent = activePicks.length;
+
+    if(activePicks.length === 0){
+      $('activeBody').innerHTML = '';
+      $('activeEmpty').style.display = 'block';
+    } else {
+      $('activeEmpty').style.display = 'none';
+      $('activeBody').innerHTML = activePicks.map(p => {
+        const dir = (p.direction||'').toUpperCase();
+        const mode = (p.mode||'SWING').toUpperCase();
+        const conf = p.confidence || 0;
+        const confPct = (conf*100).toFixed(0);
+        const confColor = conf >= 0.7 ? 'var(--green)' : conf >= 0.5 ? 'var(--yellow)' : 'var(--red)';
+        const consPct = p.consensus_pct != null ? fmtPct(p.consensus_pct,0) : '--';
+        const rr = calcRR(p.entry_price, p.take_profit, p.stop_loss);
+        return `<tr>
+          <td><strong>${p.symbol||'--'}</strong></td>
+          <td class="${dir==='BUY'?'dir-buy':'dir-sell'}">${dir}</td>
+          <td><span class="mode-badge mode-${mode}">${mode}</span></td>
+          <td>${fmtPrice(p.entry_price)}</td>
+          <td>${fmtPrice(p.take_profit)}</td>
+          <td>${fmtPrice(p.stop_loss)}</td>
+          <td>${rr}</td>
+          <td><div class="conf-bar"><div class="conf-track"><div class="conf-fill" style="width:${confPct}%;background:${confColor}"></div></div><span>${confPct}%</span></div></td>
+          <td>${consPct}</td>
+          <td>${p.position_size != null ? (p.position_size*100).toFixed(1)+'%' : '--'}</td>
+          <td>${timeSince(p.entry_time)}</td>
+          <td>${healthIcon(p.health_at_entry || p.health)}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    // --- Next Best Picks ---
+    const allNext = [...nextBuys, ...nextSells];
+    $('nextCount').textContent = allNext.length;
+
+    if(allNext.length === 0){
+      $('nextBody').innerHTML = '';
+      $('nextEmpty').style.display = 'block';
+    } else {
+      $('nextEmpty').style.display = 'none';
+      $('nextBody').innerHTML = allNext.map(p => {
+        const v = p.verdict || 'NEUTRAL';
+        const isSell = v.includes('SELL');
+        const mainScore = isSell ? p.sell_score : p.buy_score;
+        const factors = (p.factors || []).slice(0,4);
+        return `<tr>
+          <td><strong>${p.symbol}</strong></td>
+          <td><span class="verdict verdict-${v}">${v.replace('_',' ')}</span></td>
+          <td><div class="score-bar"><div class="score-track"><div class="score-fill" style="width:${mainScore}%;background:${scoreColor(mainScore)}"></div></div><span style="color:${scoreColor(mainScore)}">${mainScore}</span></div></td>
+          <td>${fmtPrice(p.price)}</td>
+          <td style="color:${rsiColor(p.rsi_14)}">${p.rsi_14}</td>
+          <td style="color:${rsiColor(p.rsi_2)}">${p.rsi_2}</td>
+          <td>${fmtChange(p.pct_24h)}</td>
+          <td>${fmtChange(p.pct_7d)}</td>
+          <td>${p.atr_pct}%</td>
+          <td><span class="regime regime-${p.regime}">${p.regime}</span></td>
+          <td>${(p.bb_pct*100).toFixed(0)}%</td>
+          <td><div class="factors">${factors.map(f=>'<span class="factor-pill" title="'+f+'">'+f+'</span>').join('')}</div></td>
+        </tr>`;
+      }).join('');
+    }
+
+    // --- Full Market Overview ---
+    renderOverview();
+
+    // --- Targets ---
+    const sh = perf.sharpe;
+    const pf = perf.profit_factor;
+    const dd = perf.max_drawdown;
+    const targets = [
+      { metric:'Win Rate', current: wr, fmt: v=>fmtPct(v), target:'65%', stretch:'70%', pass: wr != null && wr >= 0.65 },
+      { metric:'Sharpe Ratio', current: sh, fmt: v=>v!=null?v.toFixed(2):'--', target:'>2.0', stretch:'>3.0', pass: sh != null && sh >= 2.0 },
+      { metric:'Profit Factor', current: pf, fmt: v=>v!=null?v.toFixed(2):'--', target:'>2.0', stretch:'>2.5', pass: pf != null && pf >= 2.0 },
+      { metric:'Max Drawdown', current: dd, fmt: v=>v!=null?fmtPctRaw(v):'--', target:'<15%', stretch:'<10%', pass: dd != null && dd < 15 },
+    ];
+    $('targetsBody').innerHTML = targets.map(t => `<tr>
+      <td>${t.metric}</td><td>${t.fmt(t.current)}</td><td>${t.target}</td><td>${t.stretch}</td>
+      <td class="${t.current != null ? (t.pass ? 'status-pass' : 'status-fail') : ''}">${t.current != null ? (t.pass ? '&#10003;' : '&#10007;') : '--'}</td>
+    </tr>`).join('');
+
+    // --- Mode Cards ---
+    const byMode = perf.by_mode || {};
+    const modeNames = ['SCALP','SWING','POSITION'];
+    $('modeGrid').innerHTML = modeNames.map(m => {
+      const d = byMode[m] || {};
+      const mwr = d.win_rate;
+      const pnl = d.total_pnl;
+      return `<div class="mode-card">
+        <h3><span class="mode-badge mode-${m}">${m}</span></h3>
+        <div class="mode-stat"><span class="label">Trades</span><span class="val">${d.trades != null ? d.trades : 0}</span></div>
+        <div class="mode-stat"><span class="label">Win Rate</span><span class="val" style="color:${mwr!=null?(mwr>=0.6?'var(--green)':mwr>=0.5?'var(--yellow)':'var(--red)'):'var(--text-dim)'}">${mwr!=null?fmtPct(mwr):'--'}</span></div>
+        <div class="mode-stat"><span class="label">P&amp;L</span><span class="val ${pnl!=null?(pnl>=0?'pnl-pos':'pnl-neg'):''}">${pnl!=null?(pnl>=0?'+':'')+pnl.toFixed(2)+'%':'--'}</span></div>
+      </div>`;
+    }).join('');
+
+    // --- Closed Picks ---
+    const closed = (signals ? signals.closed_picks : []) || [];
+    const recentClosed = closed.slice(0, 20);
+    if(recentClosed.length === 0){
+      $('closedBody').innerHTML = '';
+      $('closedEmpty').style.display = 'block';
+    } else {
+      $('closedEmpty').style.display = 'none';
+      $('closedBody').innerHTML = recentClosed.map(p => {
+        const dir = (p.direction||'').toUpperCase();
+        const mode = (p.mode||'SWING').toUpperCase();
+        const pnl = p.pnl_pct != null ? p.pnl_pct : p.pnl;
+        const pnlStr = pnl != null ? ((pnl>=0?'+':'')+pnl.toFixed(2)+'%') : '--';
+        const pnlClass = pnl != null ? (pnl >= 0 ? 'pnl-pos' : 'pnl-neg') : '';
+        return `<tr>
+          <td><strong>${p.symbol||'--'}</strong></td>
+          <td class="${dir==='BUY'?'dir-buy':'dir-sell'}">${dir}</td>
+          <td><span class="mode-badge mode-${mode}">${mode}</span></td>
+          <td>${fmtPrice(p.entry_price)}</td>
+          <td>${fmtPrice(p.exit_price)}</td>
+          <td class="${pnlClass}">${pnlStr}</td>
+          <td>${p.exit_reason||'--'}</td>
+          <td>${p.hold_bars ? p.hold_bars+'h' : '--'}</td>
+        </tr>`;
+      }).join('');
+    }
+  }
+
+  function renderOverview(){
+    let data = overviewData;
+    if(currentFilter !== 'ALL'){
+      data = data.filter(m => m.verdict === currentFilter);
+    }
+    // Sort
+    data.sort((a,b) => {
+      let va = a[sortCol], vb = b[sortCol];
+      if(typeof va === 'string') return sortDir * va.localeCompare(vb);
+      return sortDir * ((va||0) - (vb||0));
+    });
+
+    $('overviewCount').textContent = data.length;
+    $('overviewBody').innerHTML = data.map(m => {
+      const v = m.verdict || 'NEUTRAL';
+      return `<tr>
+        <td><strong>${m.symbol}</strong></td>
+        <td><span class="verdict verdict-${v}">${v.replace('_',' ')}</span></td>
+        <td style="color:${scoreColor(m.buy_score)}">${m.buy_score}</td>
+        <td style="color:${m.sell_score >= 70 ? 'var(--red)' : 'var(--text-dim)'}">${m.sell_score}</td>
+        <td>${fmtPrice(m.price)}</td>
+        <td style="color:${rsiColor(m.rsi_14)}">${m.rsi_14}</td>
+        <td>${fmtChange(m.pct_24h)}</td>
+        <td>${fmtChange(m.pct_7d)}</td>
+        <td>${m.atr_pct}%</td>
+        <td><span class="regime regime-${m.regime}">${m.regime}</span></td>
+        <td>${m.above_sma200 ? '<span style="color:var(--green)">Above</span>' : '<span style="color:var(--red)">Below</span>'}</td>
+        <td>${m.volume_ratio}x</td>
+      </tr>`;
+    }).join('');
+  }
+
+  // --- Tab filtering ---
+  document.querySelectorAll('#overviewTabs .tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#overviewTabs .tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentFilter = btn.dataset.filter;
+      renderOverview();
+    });
+  });
+
+  // --- Column sorting ---
+  document.querySelectorAll('#overviewTable th[data-sort]').forEach(th => {
+    th.addEventListener('click', () => {
+      const col = th.dataset.sort;
+      if(sortCol === col) sortDir *= -1;
+      else { sortCol = col; sortDir = -1; }
+      renderOverview();
+    });
+  });
+
+  function showError(msg){
+    $('loadingOverlay').innerHTML = `<div class="error-banner">${msg}<br><small>Will retry in 5 minutes.</small></div>`;
+  }
+
+  async function fetchData(){
+    try {
+      const [sigResp, anaResp] = await Promise.all([
+        fetch(SIGNALS_URL + '?t=' + Date.now()).catch(() => null),
+        fetch(ANALYSIS_URL + '?t=' + Date.now()).catch(() => null),
+      ]);
+      const signals = sigResp && sigResp.ok ? await sigResp.json() : null;
+      const analysis = anaResp && anaResp.ok ? await anaResp.json() : null;
+      if(!signals && !analysis) throw new Error('Both data sources failed');
+      render(signals, analysis);
+    } catch(e){
+      console.error('Fetch error:', e);
+      showError('Failed to load data: ' + e.message);
+    }
+  }
+
+  fetchData();
+  setInterval(fetchData, REFRESH_MS);
+})();
+</script>
+</body>
+</html>
