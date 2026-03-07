@@ -57,7 +57,17 @@
             try {
                 const res = await fetch('api/algo_competition.php?action=current&_cb=' + Date.now(), {cache: 'no-store'});
                 const data = await res.json();
-                const picks = (data.by_algo && data.by_algo['pump-watch-live']) || [];
+                let picks = (data.by_algo && data.by_algo['pump-watch-live']) || [];
+                if (picks.length === 0) {
+                    // Load demo data if no live picks
+                    try {
+                        const demoRes = await fetch('api/pump_watch_demo.json', {cache: 'no-store'});
+                        const demoData = await demoRes.json();
+                        picks = (demoData.by_algo && demoData.by_algo['pump-watch-live']) || [];
+                    } catch (e) {
+                        console.error('Failed to load demo data', e);
+                    }
+                }
                 const tbody = document.getElementById('picks-body');
                 if (picks.length === 0) {
                     tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#888;">No active pump‑watch picks.</td></tr>';
