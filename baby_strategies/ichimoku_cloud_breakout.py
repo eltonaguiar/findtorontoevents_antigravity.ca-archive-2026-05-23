@@ -139,4 +139,4 @@ class IchimokuCloudBreakoutStrategy:
         tr3 = abs(low - close.shift())
         tr = pd.concat([tr1, tr2, tr3], axis=1).max(axis=1)
         atr = tr.rolling(window=period, min_periods=1).mean()
-        return atr</content>
+        return atr
