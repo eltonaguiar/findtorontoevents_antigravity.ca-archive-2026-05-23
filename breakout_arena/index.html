@@ -138,6 +138,7 @@ function renderPick(p, closed=false) {
       R:R: <span>${fmt(p.risk_reward,1)}</span>
     </div>
     <div class="pick-pnl ${pnlClass(pnl)}">${fmtPct(pnl)}${closed?' (closed)':''}</div>
+    <div style="font-size:10px;color:#666;margin-top:4px">${p.timestamp_est || p.closed_at || p.timestamp || ''}</div>
     ${p.pick_reason ? '<div class="pick-reason">'+p.pick_reason+'</div>' : ''}
   </div>`;
 }
