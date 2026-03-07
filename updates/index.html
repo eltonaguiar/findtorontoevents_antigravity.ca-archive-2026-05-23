@@ -638,6 +638,100 @@
   <div class="container" id="updatesContainer">
     <div class="section-year">March 2026</div>
 
+    <!-- Mar 7, 2026 — Dashboard Audit Fixes + Arena Auto-Expiry -->
+    <div class="update-entry" style="--dot-color: #ef4444;"
+      data-tags="bugfix,arena,predictions,genome,audit,deploy,dashboard,stale-data" data-category="fix"
+      data-types="fix,improvement">
+      <div class="update-date">Mar 7, 2026</div>
+      <div class="update-title">
+        <span class="badge" style="background:rgba(239,68,68,0.15);color:#ef4444;border:1px solid rgba(239,68,68,0.3)">BUG FIX</span>
+        Dashboard Audit Fixes &mdash; Win Rate Bug, Genome Crash, Arena Auto-Expiry
+      </div>
+      <div class="update-meta">
+        <span class="meta-time">Mar 7, 2026 &bull; 2:00 AM EST</span>
+        <span style="color:#ef4444;font-weight:700">Triggered by: Google Antigravity Dashboard Audit</span>
+      </div>
+      <div class="update-body">
+        <p>Following the <strong>Google Antigravity tier list audit</strong> (see entry below), we fixed every Tier B/C issue identified.
+          The ecosystem grade should improve from <strong>B&minus; (72/100)</strong> once these deploy.</p>
+
+        <h4>Critical Bugs Fixed</h4>
+        <table style="width:100%;margin:8px 0;border-collapse:collapse;font-size:0.85em">
+          <thead>
+            <tr>
+              <th style="text-align:left;padding:4px 8px;border-bottom:1px solid rgba(255,255,255,0.1)">Dashboard</th>
+              <th style="text-align:left;padding:4px 8px;border-bottom:1px solid rgba(255,255,255,0.1)">Issue</th>
+              <th style="text-align:left;padding:4px 8px;border-bottom:1px solid rgba(255,255,255,0.1)">Fix</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="padding:4px 8px"><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/predictions/dashboard/" style="color:#a855f7">Predictions Dashboard</a></td>
+              <td style="padding:4px 8px;color:#ef4444">Win rate stuck at 16.7% for all predictors</td>
+              <td style="padding:4px 8px;color:#22c55e">SQL bug: <code>CAST(wins)</code> used old value before increment. Fixed to <code>CAST(wins+1)</code>. Added <code>recalc_all_win_rates()</code> to repair all stale data on every validation run.</td>
+            </tr>
+            <tr>
+              <td style="padding:4px 8px"><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/genome/" style="color:#a855f7">Strategy DNA Genome</a></td>
+              <td style="padding:4px 8px;color:#ef4444">5 days stale &mdash; catalog never refreshed since Mar 2</td>
+              <td style="padding:4px 8px;color:#22c55e"><code>unified_performance_loader.py</code> was crashing silently on <code>NoneType / int</code>. Fixed null guard. Catalog now regenerates: 337 &rarr; <strong>1,615 strategies</strong>.</td>
+            </tr>
+            <tr>
+              <td style="padding:4px 8px"><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/arena/" style="color:#a855f7">Breakout Arena</a></td>
+              <td style="padding:4px 8px;color:#ef4444">7 picks all 5&ndash;10 days old, never closing</td>
+              <td style="padding:4px 8px;color:#22c55e">Added <strong>72-hour auto-expiry</strong> to Approaches A &amp; B (C already had 48h). Stale picks now auto-close at market price with P&amp;L recorded.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h4>Deploy Gaps Closed</h4>
+        <table style="width:100%;margin:8px 0;border-collapse:collapse;font-size:0.85em">
+          <thead>
+            <tr>
+              <th style="text-align:left;padding:4px 8px;border-bottom:1px solid rgba(255,255,255,0.1)">Page</th>
+              <th style="text-align:left;padding:4px 8px;border-bottom:1px solid rgba(255,255,255,0.1)">Before</th>
+              <th style="text-align:left;padding:4px 8px;border-bottom:1px solid rgba(255,255,255,0.1)">After</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="padding:4px 8px"><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit/" style="color:#3b82f6">Audit Dashboard</a> &mdash; Central trade audit trail across all 33+ systems</td>
+              <td style="padding:4px 8px;color:#ef4444">404 on GitHub Pages</td>
+              <td style="padding:4px 8px;color:#22c55e">Now deployed to <code>/audit/</code></td>
+            </tr>
+            <tr>
+              <td style="padding:4px 8px"><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/findcryptopairs/pump-watch.html" style="color:#3b82f6">Pump Watch</a> &mdash; Real-time crypto pump detection scanner</td>
+              <td style="padding:4px 8px;color:#ef4444">404 on GitHub Pages</td>
+              <td style="padding:4px 8px;color:#22c55e">Now deployed</td>
+            </tr>
+            <tr>
+              <td style="padding:4px 8px"><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/findcryptopairs/now.html" style="color:#3b82f6">Rapid Fire NOW</a> &mdash; Live fast-moving crypto signal feed</td>
+              <td style="padding:4px 8px;color:#ef4444">404 on GitHub Pages</td>
+              <td style="padding:4px 8px;color:#22c55e">Now deployed</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h4>Audit Trail Integration</h4>
+        <p>The <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/arena/" style="color:#3b82f6">Breakout Arena</a>
+          now pushes all active picks to the <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit/" style="color:#3b82f6">central audit dashboard</a>
+          (SQLite + MySQL dual-write) every 30 minutes via <code>breakout_arena/audit_push.py</code>.
+          All three approaches (A: S/R Breakout, B: ML Breakout, C: Spike Reverse) are tracked and compared against the 33+ other systems.</p>
+
+        <h4>Dead Link Cleanup</h4>
+        <p>Fixed 3 broken <code>/audit_dashboard/</code> URLs &rarr; <code>/audit/</code> across this updates page.</p>
+
+        <h4>All Affected Dashboards</h4>
+        <ul>
+          <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/predictions/dashboard/" style="color:#a855f7">Predictions Dashboard</a> &mdash; Social media prediction tracker with 13 data sources (Reddit, Twitter, TradingView, etc.). Win rates now calculate correctly.</li>
+          <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/genome/" style="color:#a855f7">Strategy DNA Genome</a> &mdash; Evolutionary strategy catalog tracking 1,615 strategies across all systems with mutation/crossover optimization.</li>
+          <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/arena/" style="color:#a855f7">Breakout Arena</a> &mdash; 3-approach forward test (S/R vs ML vs Spike pattern matching). Now with 72h auto-expiry and audit trail integration.</li>
+          <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit/" style="color:#3b82f6">Audit Dashboard</a> &mdash; Unified audit trail for 5,200+ trades across 33 systems. Now accessible on GitHub Pages.</li>
+          <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/findcryptopairs/pump-watch.html" style="color:#3b82f6">Pump Watch</a> &mdash; Real-time crypto pump scanner. Now deployed to GitHub Pages as backup.</li>
+          <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/findcryptopairs/now.html" style="color:#3b82f6">Rapid Fire NOW</a> &mdash; Live fast-moving signals. Now deployed to GitHub Pages as backup.</li>
+        </ul>
+      </div>
+    </div>
+
     <!-- Mar 7, 2026 — QuanEngine: Prop Firm Stretch Goal -->
     <div class="update-entry" style="--dot-color: #10b981;"
       data-tags="quan-engine,strategy,prop-firm,ensemble,regime,backtest,automation,ai" data-category="strategy"

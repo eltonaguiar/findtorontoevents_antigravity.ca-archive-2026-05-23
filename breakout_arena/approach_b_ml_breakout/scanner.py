@@ -71,6 +71,7 @@ TP_ATR_MULT = 3.0
 SL_ATR_MULT = 1.0
 TRAILING_ACTIVATE_PCT = 0.02      # +2% to activate
 TRAILING_DISTANCE_PCT = 0.03      # 3% from HWM
+MAX_HOLD_HOURS = 72               # 3 days max hold — auto-expire stale picks
 
 # Cost
 BTC_COST = 0.0025                 # 0.25% round-trip
@@ -602,6 +603,34 @@ def validate_active_picks(active: list[dict]) -> tuple[list[dict], list[dict]]:
         sl = pick["stop_loss"]
         entry = pick["entry_price"]
         signal_type = pick.get("signal_type", "BUY")
+
+        # Max-hold expiry — auto-close stale picks
+        opened_at = pick.get("timestamp")
+        if opened_at:
+            try:
+                age_hours = (datetime.now(timezone.utc) - datetime.fromisoformat(opened_at)).total_seconds() / 3600
+                if age_hours > MAX_HOLD_HOURS:
+                    if signal_type == "BUY":
+                        pnl_pct = (current_price - entry) / entry * 100
+                    else:
+                        pnl_pct = (entry - current_price) / entry * 100
+                    cost = round_trip_cost(symbol)
+                    pick.update({
+                        "exit_price": round(current_price, 8),
+                        "pnl_pct": round(pnl_pct, 4),
+                        "cost": cost,
+                        "net_pnl_pct": round(pnl_pct - cost * 100, 4),
+                        "outcome": "win" if pnl_pct > 0 else "loss",
+                        "exit_reason": f"expired_{int(age_hours)}h",
+                        "exit_time": datetime.now(timezone.utc).isoformat(),
+                        "current_price": current_price,
+                    })
+                    newly_closed.append(pick)
+                    log.info(f"EXPIRED {symbol} {signal_type} after {int(age_hours)}h: "
+                             f"PnL={pnl_pct:+.2f}% (net {pick['net_pnl_pct']:+.2f}%)")
+                    continue
+            except (ValueError, TypeError):
+                pass
 
         hit_tp = False
         hit_sl = False

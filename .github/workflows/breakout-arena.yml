@@ -46,11 +46,22 @@ jobs:
           echo "=== Approach C: Spike Reverse ==="
           python -m breakout_arena.approach_c_spike_reverse.scanner 2>&1 || echo "Approach C failed"
 
+      - name: Push to Audit Trail (SQLite + MySQL)
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          MYSQL_HOST: ${{ secrets.MYSQL_HOST }}
+          MYSQL_USER: ${{ secrets.MYSQL_USER }}
+          MYSQL_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
+          MYSQL_DB: ${{ secrets.MYSQL_DB }}
+        run: |
+          echo "=== Pushing Arena picks to Audit Trail ==="
+          python -m breakout_arena.audit_push 2>&1 || echo "Audit push failed (non-fatal)"
+
       - name: Commit results
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add breakout_arena/*/data/*.json
+          git add breakout_arena/*/data/*.json audit_trail/data/*.db 2>/dev/null || true
           if git diff --cached --quiet; then
             echo "No changes to commit"
           else

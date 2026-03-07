@@ -41,6 +41,7 @@ EQUITY_RISK_PCT = 0.02       # 2% risk per trade
 STARTING_EQUITY = 10_000.0
 TRAILING_ACTIVATION_PCT = 0.02   # activate trailing stop at +2%
 TRAILING_DISTANCE_PCT = 0.03     # trail 3% from HWM
+MAX_HOLD_HOURS = 72              # 3 days max hold — auto-expire stale picks
 
 # Breakout filters
 VOLUME_RATIO_THRESHOLD = 1.3     # volume must be 1.3x 20-bar avg (was 2.0 — too strict, BTC rarely 2x)
@@ -765,6 +766,33 @@ def manage_positions(active_picks: list[dict], closed_picks: list[dict]) -> tupl
         else:
             hwm = min(hwm, current_price)
         pick["hwm"] = hwm
+
+        # Max-hold expiry — auto-close stale picks
+        opened_at = pick.get("timestamp")
+        if opened_at:
+            try:
+                age_hours = (datetime.now(timezone.utc) - datetime.fromisoformat(opened_at)).total_seconds() / 3600
+                if age_hours > MAX_HOLD_HOURS:
+                    if sig_type == "BUY":
+                        raw_pnl_pct = (current_price - entry) / entry
+                    else:
+                        raw_pnl_pct = (entry - current_price) / entry
+                    net_pnl_pct = raw_pnl_pct - ROUND_TRIP_COST_PCT
+
+                    pick["exit_price"] = current_price
+                    pick["exit_reason"] = f"Expired ({int(age_hours)}h)"
+                    pick["exit_timestamp"] = datetime.now(timezone.utc).isoformat()
+                    pick["exit_timestamp_est"] = datetime.now(timezone.utc).astimezone(EST).strftime("%Y-%m-%d %H:%M EST")
+                    pick["pnl_pct"] = round(net_pnl_pct * 100, 2)
+                    pick["pnl_net"] = round(net_pnl_pct * 100, 2)
+                    pick["result"] = "WIN" if net_pnl_pct > 0 else "LOSS"
+
+                    newly_closed.append(pick)
+                    print(f"  [EXPIRED] {pick['symbol']} {sig_type} after {int(age_hours)}h | "
+                          f"PnL: {pick['pnl_pct']:+.2f}% | Entry: ${entry:,.0f} Exit: ${current_price:,.0f}")
+                    continue
+            except (ValueError, TypeError):
+                pass
 
         # Check trailing stop activation
         if sig_type == "BUY":
