@@ -318,9 +318,97 @@
     <div class="empty-state" id="closedEmpty" style="display:none">No closed picks yet. First trades are live!</div>
   </div>
 
+  <!-- Prop Firm Compliance -->
+  <div class="section fade-up">
+    <div class="section-title"><span class="icon">&#127942;</span> Prop Firm Challenge Compliance</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px">
+      <div class="mode-card">
+        <h3 style="color:var(--accent)">How QuanEngine Meets Prop Firm Rules</h3>
+        <p style="color:var(--text-muted);font-size:.85rem;line-height:1.7;margin-top:8px">
+          Prop firm challenges (FTMO, MyForexFunds, The5ers, etc.) typically require traders to hit a <strong>profit target of 8-10%</strong> within 30-60 days while staying within a <strong>maximum drawdown of 5-10%</strong> (daily 4-5%). Our system is designed specifically to operate within these constraints.
+        </p>
+        <div style="margin-top:16px">
+          <div class="mode-stat"><span class="label">Profit Target</span><span class="val" style="color:var(--green)">8-10% in 30d</span></div>
+          <div class="mode-stat"><span class="label">Our R:R per trade</span><span class="val">2:1 minimum</span></div>
+          <div class="mode-stat"><span class="label">Trades needed @ 2:1</span><span class="val">~15-20 winning trades</span></div>
+          <div class="mode-stat"><span class="label">With 65% WR</span><span class="val" style="color:var(--green)">~10 net wins in 30d</span></div>
+        </div>
+      </div>
+
+      <div class="mode-card">
+        <h3 style="color:var(--red)">Risk Management Rules</h3>
+        <div style="margin-top:8px">
+          <div class="mode-stat"><span class="label">Max Daily Drawdown</span><span class="val">4-5% (firm rule)</span></div>
+          <div class="mode-stat"><span class="label">Our Max Daily Loss</span><span class="val" style="color:var(--green)">&lt;3% (Half-Kelly sizing)</span></div>
+          <div class="mode-stat"><span class="label">Max Total Drawdown</span><span class="val">8-10% (firm rule)</span></div>
+          <div class="mode-stat"><span class="label">Our Max Drawdown Target</span><span class="val" style="color:var(--green)">&lt;5% (position caps)</span></div>
+          <div class="mode-stat"><span class="label">Position Size Cap</span><span class="val">3% SCALP / 5% SWING</span></div>
+          <div class="mode-stat"><span class="label">Max Concurrent</span><span class="val">6 total (3 per mode)</span></div>
+          <div class="mode-stat"><span class="label">Correlation Filter</span><span class="val">Skip if &gt;0.7 correlated</span></div>
+        </div>
+      </div>
+
+      <div class="mode-card">
+        <h3 style="color:var(--cyan)">Never Sits Idle</h3>
+        <p style="color:var(--text-muted);font-size:.85rem;line-height:1.7;margin-top:8px">
+          Prop firm challenges have <strong>time limits</strong> &mdash; you can't wait for "perfect" setups. QuanEngine uses 4 always-on prop strategies that fire in ANY market condition, even during extreme fear or bear markets:
+        </p>
+        <div style="margin-top:12px">
+          <div class="mode-stat"><span class="label">RSI Momentum</span><span class="val">No SMA200 gate</span></div>
+          <div class="mode-stat"><span class="label">ATR Breakout</span><span class="val">Direction-agnostic</span></div>
+          <div class="mode-stat"><span class="label">EMA Crossover</span><span class="val">Works in downtrends</span></div>
+          <div class="mode-stat"><span class="label">Fear/Greed Contrarian</span><span class="val">BUY at extreme fear</span></div>
+        </div>
+        <p style="color:var(--text-dim);font-size:.78rem;margin-top:12px">During PANIC markets, position sizes are reduced to 10% of normal (0.3% instead of 3%) to protect the challenge account while still generating activity.</p>
+      </div>
+
+      <div class="mode-card">
+        <h3 style="color:var(--purple)">3-Mode Time Horizon</h3>
+        <p style="color:var(--text-muted);font-size:.85rem;line-height:1.7;margin-top:8px">
+          Each signal is routed to the optimal timeframe based on regime strength and volatility:
+        </p>
+        <div style="margin-top:12px">
+          <div class="mode-stat"><span class="label"><span class="mode-badge mode-SCALP">SCALP</span></span><span class="val">1-2h hold, 2:1 R:R</span></div>
+          <div class="mode-stat"><span class="label"><span class="mode-badge mode-SWING">SWING</span></span><span class="val">24-48h hold, 2.8:1 R:R</span></div>
+          <div class="mode-stat"><span class="label"><span class="mode-badge mode-POSITION">POSITION</span></span><span class="val">~30d hold, 3.6:1 R:R</span></div>
+        </div>
+        <p style="color:var(--text-dim);font-size:.78rem;margin-top:12px">ATR-based TP/SL levels adapt to each coin's volatility. Trailing stops activate at 1.5x ATR profit for SWING and 2x ATR for POSITION modes.</p>
+      </div>
+
+      <div class="mode-card">
+        <h3 style="color:var(--yellow)">Regime-Aware Ensemble</h3>
+        <p style="color:var(--text-muted);font-size:.85rem;line-height:1.7;margin-top:8px">
+          The Hurst exponent classifies each coin's market regime (trending vs mean-reverting vs random walk). Strategy pools are weighted accordingly:
+        </p>
+        <div style="margin-top:12px">
+          <div class="mode-stat"><span class="label">H &gt; 0.55</span><span class="val"><span class="regime regime-TRENDING">TRENDING</span> pool at full weight</span></div>
+          <div class="mode-stat"><span class="label">H &lt; 0.45</span><span class="val"><span class="regime regime-MEAN_REVERSION">MEAN REV</span> pool at full weight</span></div>
+          <div class="mode-stat"><span class="label">0.45-0.55</span><span class="val"><span class="regime regime-RANDOM">RANDOM</span> prop pool only</span></div>
+          <div class="mode-stat"><span class="label">Consensus</span><span class="val">50%+ of voters must agree</span></div>
+        </div>
+        <p style="color:var(--text-dim);font-size:.78rem;margin-top:12px">12 strategies across 3 pools (4 trending, 4 mean-reversion, 4 prop) vote on every signal. No single strategy can force a trade.</p>
+      </div>
+
+      <div class="mode-card">
+        <h3 style="color:var(--green)">Forward-Tested &amp; Audited</h3>
+        <p style="color:var(--text-muted);font-size:.85rem;line-height:1.7;margin-top:8px">
+          Every signal is tracked in SQLite with Binance price validation. Auto-closes at TP, SL, or max hold time. Results feed into the central audit trail.
+        </p>
+        <div style="margin-top:12px">
+          <div class="mode-stat"><span class="label">Scan Frequency</span><span class="val">Every 30 minutes</span></div>
+          <div class="mode-stat"><span class="label">Price Source</span><span class="val">Binance spot API</span></div>
+          <div class="mode-stat"><span class="label">45 Pairs</span><span class="val">BTC, ETH, SOL + 42 alts</span></div>
+          <div class="mode-stat"><span class="label">Audit Trail</span><span class="val">SQLite + MySQL dual-write</span></div>
+          <div class="mode-stat"><span class="label">Walk-Forward</span><span class="val">8 anti-overfit checks</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Footer -->
   <div class="footer">
     Built by Claude Code &bull; QuanEngine v1.1 &bull; 45 pairs &bull; Regime-aware consensus ensemble<br>
+    Designed for prop firm challenges (FTMO, MyForexFunds, The5ers, TopStep) &bull; Half-Kelly sizing &bull; ATR-based TP/SL<br>
     <span id="refreshNote">Auto-refreshes every 5 minutes</span>
   </div>
 </div>
