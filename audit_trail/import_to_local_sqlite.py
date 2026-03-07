@@ -211,6 +211,133 @@ def collect_trades():
     except Exception as e:
         print(f"  [sandbox_opposite] error: {e}")
 
+    # 7. KIMI trading picks (closed)
+    try:
+        kconn = sqlite3.connect(str(ROOT / "KIMI_RISEOFTHECLAW/data/kimi_trading.db"))
+        kconn.row_factory = sqlite3.Row
+        rows = kconn.execute('SELECT * FROM picks WHERE status IN ("WIN","LOSS","WON","LOST")').fetchall()
+        for r in rows:
+            sym = r["symbol"] if "symbol" in r.keys() else ""
+            # Normalize X-USD to XUSDT
+            if sym.endswith("-USD"):
+                sym = sym.replace("-USD", "USDT")
+            trades.append({
+                "source_db": "KIMI_RISEOFTHECLAW/data/kimi_trading.db",
+                "source_table": "picks",
+                "symbol": sym,
+                "asset_class": "CRYPTO",
+                "direction": norm_dir(r["direction"] if "direction" in r.keys() else ""),
+                "strategy": r["strategy"] if "strategy" in r.keys() else "kimi",
+                "entry_price": r["entry_price"] if "entry_price" in r.keys() else None,
+                "exit_price": r["exit_price"] if "exit_price" in r.keys() else None,
+                "take_profit": r["take_profit"] if "take_profit" in r.keys() else None,
+                "stop_loss": r["stop_loss"] if "stop_loss" in r.keys() else None,
+                "entry_time": r["created_at"] if "created_at" in r.keys() else None,
+                "exit_time": r["closed_at"] if "closed_at" in r.keys() else None,
+                "pnl_pct": r["pnl_pct"] if "pnl_pct" in r.keys() else 0,
+                "status": r["status"],
+                "confidence": r["confidence"] if "confidence" in r.keys() else None,
+            })
+        print(f"  [kimi_trading] {len(rows)} trades")
+        kconn.close()
+    except Exception as e:
+        print(f"  [kimi_trading] error: {e}")
+
+    # 8. KIMI signal tracker (closed, deduplicated)
+    try:
+        stconn = sqlite3.connect(str(ROOT / "KIMI_RISEOFTHECLAW/data/signal_tracker.db"))
+        stconn.row_factory = sqlite3.Row
+        rows = stconn.execute('SELECT * FROM tracked_signals WHERE status IN ("WIN","LOSS","WON","LOST","TP_HIT","SL_HIT")').fetchall()
+        seen = set()
+        dedup_count = 0
+        for r in rows:
+            sym = r["symbol"] if "symbol" in r.keys() else ""
+            if sym.endswith("-USD"):
+                sym = sym.replace("-USD", "USDT")
+            key = (sym, r["direction"] if "direction" in r.keys() else "",
+                   str(r["entry_price"] if "entry_price" in r.keys() else ""))
+            if key in seen:
+                dedup_count += 1
+                continue
+            seen.add(key)
+            trades.append({
+                "source_db": "KIMI_RISEOFTHECLAW/data/signal_tracker.db",
+                "source_table": "tracked_signals",
+                "symbol": sym,
+                "asset_class": "CRYPTO",
+                "direction": norm_dir(r["direction"] if "direction" in r.keys() else ""),
+                "strategy": r["algorithm"] if "algorithm" in r.keys() else "kimi_tracker",
+                "entry_price": r["entry_price"] if "entry_price" in r.keys() else None,
+                "exit_price": r["exit_price"] if "exit_price" in r.keys() else None,
+                "take_profit": r["take_profit"] if "take_profit" in r.keys() else None,
+                "stop_loss": r["stop_loss"] if "stop_loss" in r.keys() else None,
+                "entry_time": r["created_at"] if "created_at" in r.keys() else None,
+                "exit_time": r["resolved_at"] if "resolved_at" in r.keys() else None,
+                "pnl_pct": r["pnl_pct"] if "pnl_pct" in r.keys() else 0,
+                "status": r["status"],
+                "confidence": r["confidence"] if "confidence" in r.keys() else None,
+            })
+        print(f"  [kimi_signal_tracker] {len(rows)-dedup_count} trades (deduped {dedup_count})")
+        stconn.close()
+    except Exception as e:
+        print(f"  [kimi_signal_tracker] error: {e}")
+
+    # 9. Predictions DB (closed)
+    try:
+        pconn = sqlite3.connect(str(ROOT / "predictions/data/predictions.db"))
+        pconn.row_factory = sqlite3.Row
+        rows = pconn.execute('SELECT * FROM predictions WHERE status IN ("SL_HIT","TP_HIT","CLOSED","EXPIRED")').fetchall()
+        for r in rows:
+            trades.append({
+                "source_db": "predictions/data/predictions.db",
+                "source_table": "predictions",
+                "symbol": r["symbol"] if "symbol" in r.keys() else "",
+                "asset_class": "CRYPTO",
+                "direction": norm_dir(r["direction"] if "direction" in r.keys() else ""),
+                "strategy": "predictions",
+                "entry_price": r["entry_price"] if "entry_price" in r.keys() else None,
+                "exit_price": r["exit_price"] if "exit_price" in r.keys() else None,
+                "take_profit": r["take_profit"] if "take_profit" in r.keys() else None,
+                "stop_loss": r["stop_loss"] if "stop_loss" in r.keys() else None,
+                "entry_time": r["created_at"] if "created_at" in r.keys() else None,
+                "exit_time": r["resolved_at"] if "resolved_at" in r.keys() else None,
+                "pnl_pct": r["pnl_pct"] if "pnl_pct" in r.keys() else 0,
+                "status": r["status"],
+                "confidence": r["confidence"] if "confidence" in r.keys() else None,
+            })
+        print(f"  [predictions] {len(rows)} trades")
+        pconn.close()
+    except Exception as e:
+        print(f"  [predictions] error: {e}")
+
+    # 10. Meta-strategy permutation signals (closed)
+    try:
+        mconn = sqlite3.connect(str(ROOT / "meta_strategy/data/meta_strategy.db"))
+        mconn.row_factory = sqlite3.Row
+        rows = mconn.execute('SELECT * FROM permutation_signals WHERE status IN ("SL_HIT","TP_HIT","CLOSED")').fetchall()
+        for r in rows:
+            trades.append({
+                "source_db": "meta_strategy/data/meta_strategy.db",
+                "source_table": "permutation_signals",
+                "symbol": r["symbol"] if "symbol" in r.keys() else "",
+                "asset_class": "CRYPTO",
+                "direction": norm_dir(r["direction"] if "direction" in r.keys() else ""),
+                "strategy": r["strategy"] if "strategy" in r.keys() else "meta_permutation",
+                "entry_price": r["entry_price"] if "entry_price" in r.keys() else None,
+                "exit_price": r["exit_price"] if "exit_price" in r.keys() else None,
+                "take_profit": r["take_profit"] if "take_profit" in r.keys() else None,
+                "stop_loss": r["stop_loss"] if "stop_loss" in r.keys() else None,
+                "entry_time": r["created_at"] if "created_at" in r.keys() else None,
+                "exit_time": r["resolved_at"] if "resolved_at" in r.keys() else None,
+                "pnl_pct": r["pnl_pct"] if "pnl_pct" in r.keys() else 0,
+                "status": r["status"],
+                "confidence": r["confidence"] if "confidence" in r.keys() else None,
+            })
+        print(f"  [meta_strategy] {len(rows)} trades")
+        mconn.close()
+    except Exception as e:
+        print(f"  [meta_strategy] error: {e}")
+
     return trades
 
 
@@ -219,6 +346,20 @@ def main():
     trades = collect_trades()
     print(f"\nTotal trades: {len(trades)}")
 
+    # Normalize statuses to canonical values
+    _status_map = {
+        "WON": "WIN", "TP_HIT": "WIN", "CLOSED_TP": "WIN",
+        "LOST": "LOSS", "SL_HIT": "LOSS", "CLOSED_SL": "LOSS",
+        "closed": "CLOSED", "RESOLVED": "CLOSED",
+        "expired": "EXPIRED",
+    }
+    # Normalize symbols: X-USD → XUSDT
+    for t in trades:
+        t["status"] = _status_map.get(t["status"], t["status"])
+        sym = t.get("symbol", "")
+        if sym.endswith("-USD"):
+            t["symbol"] = sym.replace("-USD", "USDT")
+
     conn = sqlite3.connect(str(DB_PATH))
     c = conn.cursor()
 
@@ -226,8 +367,15 @@ def main():
     c.execute("DELETE FROM bt_backtest_trades")
     c.execute("DELETE FROM bt_backtest_runs")
 
-    # Insert trades
+    # Insert trades (deduplicated by symbol+direction+strategy+entry_time)
+    seen = set()
+    dedup_total = 0
     for t in trades:
+        dedup_key = (t["symbol"], t["direction"], t["strategy"], t.get("entry_time", ""))
+        if dedup_key in seen:
+            dedup_total += 1
+            continue
+        seen.add(dedup_key)
         c.execute(
             """INSERT INTO bt_backtest_trades
             (source_db, source_table, symbol, asset_class, direction, strategy,

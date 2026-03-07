@@ -301,8 +301,8 @@ JSON_PICK_SOURCES = [
     ("predictions",          "predictions/data/active_predictions.json",                      None),
     ("super_signals",        "cross_aggregation/data/super_signals.json",                     None),
     ("regime_terminal",      "regime_terminal/data/active_signals.json",                      None),
-    ("kimi",                 "KIMI_RISEOFTHECLAW/data/active_picks.json",                    None),
-    ("incubator_fwd",        "incubator/backtest_results/forward_signals.json",              None),
+    # kimi handled separately below (special activePicks key + kimi_riseoftheclaw system name)
+    # incubator_fwd handled separately below (open_trades key)
     # claude_gainer handled separately below (needs direction=BUY default + tp1_price remap)
     ("ml_crypto_pred",       "ml_crypto_predictor/enhanced_models/live_picks/active_picks.json", None),
 ]
@@ -451,7 +451,8 @@ def _extract_picks(data):
         return data
     if isinstance(data, dict):
         for key in ("activePicks", "active_picks", "picks", "closedPicks",
-                     "closed_picks", "forward_picks"):
+                     "closed_picks", "forward_picks", "open_trades",
+                     "super_signals", "signals", "predictions"):
             if key in data and isinstance(data[key], list):
                 return data[key]
     return []
@@ -861,11 +862,14 @@ def collect_backtest_vs_forward():
             name = strat.get("name", "")
             if not name:
                 continue
-            bt = strat.get("backtest", {})
-            ft = strat.get("forward_trades", [])
+            bt = strat.get("backtest_metrics", strat.get("backtest", {})) or {}
+            ft = strat.get("forward_trades", []) or []
             bt_trades = bt.get("total_trades", 0) or 0
-            bt_wins = bt.get("wins", 0) or 0
-            bt_wr = round(bt_wins / bt_trades * 100, 1) if bt_trades > 0 else None
+            bt_wr_raw = bt.get("win_rate", 0) or 0
+            # win_rate may be 0-100 or 0-1 — normalize to 0-100
+            if bt_wr_raw > 0 and bt_wr_raw <= 1:
+                bt_wr_raw = bt_wr_raw * 100
+            bt_wr = round(bt_wr_raw, 1) if bt_trades > 0 else None
 
             fwd_wins = sum(1 for t in ft if _float(t.get("pnl_pct", 0)) > 0)
             fwd_losses = sum(1 for t in ft if _float(t.get("pnl_pct", 0)) < 0)
@@ -1177,7 +1181,56 @@ def collect_strategy_leaderboard(active, closed):
         if agent:
             s["systems"].add(agent)
 
-    # ── Source 6: Coinglass signal DB ──
+    # ── Source 6: Baby strats dashboard (BT + FWD metrics for ALL baby strategies) ──
+    bsd = _safe_json(ROOT / "battleground/data/baby_strats_dashboard.json")
+    if bsd:
+        for strat in bsd.get("strategies", []):
+            name = strat.get("name", "")
+            if not name:
+                continue
+            bm = strat.get("backtest_metrics", {}) or {}
+            fm = strat.get("forward_metrics", {}) or {}
+            ft = strat.get("forward_trades", []) or []
+            bt_trades = bm.get("total_trades", 0) or 0
+            bt_wr_raw = bm.get("win_rate", 0) or 0
+            if bt_wr_raw > 0 and bt_wr_raw <= 1:
+                bt_wr_raw = bt_wr_raw * 100
+            bt_sharpe = bm.get("sharpe", 0) or 0
+            bt_pf = bm.get("profit_factor", 0) or 0
+            bt_return = bm.get("total_return", 0) or 0
+
+            if name not in strats:
+                strats[name] = _default_strat(name)
+            s = strats[name]
+            # Fill in backtest data if not already populated from survivor results
+            if s["bt_wr"] is None and bt_trades > 0:
+                s["bt_wr"] = round(bt_wr_raw, 1)
+                s["bt_trades"] = bt_trades
+                s["bt_sharpe"] = bt_sharpe
+                s["bt_pf"] = bt_pf
+                s["bt_return"] = bt_return
+            # Fill forward data from baby_strats forward_trades if richer
+            if ft:
+                meta_wins = sum(1 for t in ft if isinstance(t, dict) and (t.get("pnl_pct", 0) or 0) > 0)
+                meta_losses = sum(1 for t in ft if isinstance(t, dict) and (t.get("pnl_pct", 0) or 0) < 0)
+                meta_pnl = sum(t.get("pnl_pct", 0) or 0 for t in ft if isinstance(t, dict))
+                if meta_wins + meta_losses > s["fwd_wins"] + s["fwd_losses"]:
+                    s["fwd_wins"] = meta_wins
+                    s["fwd_losses"] = meta_losses
+                    s["fwd_trades"] = max(s["fwd_trades"], len(ft))
+                    s["fwd_total_pnl"] = meta_pnl
+            # Track live picks
+            live_count = strat.get("forward_live_pick_count", 0) or 0
+            if live_count > 0:
+                s.setdefault("live_picks", 0)
+                s["live_picks"] = max(s.get("live_picks", 0), live_count)
+            s["systems"].add("baby_strats_forward")
+            s["portfolio_type"] = s.get("portfolio_type") or "incubator"
+            s["baby_status"] = strat.get("status", "")
+            s["baby_stage"] = strat.get("stage", 0)
+            s["category"] = strat.get("category", "")
+
+    # ── Source 7: Coinglass signal DB ──
     cg_db = ROOT / "coinglass_strategies" / "data" / "coinglass.db"
     if cg_db.exists():
         try:
