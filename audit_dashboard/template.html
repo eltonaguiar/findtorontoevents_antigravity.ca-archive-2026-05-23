@@ -180,6 +180,7 @@ a:hover { text-decoration: underline; }
 .badge-equity { background: rgba(34,211,238,0.2); color: var(--cyan); }
 .badge-active { background: rgba(76,175,80,0.15); color: var(--green); }
 .badge-retired { background: rgba(136,136,136,0.15); color: var(--text-dim); }
+.badge-monitoring { background: rgba(255,193,7,0.15); color: #ffc107; }
 .badge-empty { background: rgba(244,67,54,0.1); color: #777; }
 .badge-fwd { background: rgba(76,175,80,0.2); color: var(--green); }
 .badge-mixed { background: rgba(245,158,11,0.2); color: var(--yellow); }
@@ -476,6 +477,32 @@ function showStrategyPopup(iconElem, strategyName) {
 // __DASHBOARD_DATA_PLACEHOLDER__
 const D = window.DASHBOARD_DATA || {};
 
+const sysLinks = {
+  'battleground': '/battleground/',
+  'alpha_engine': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/',
+  'kimi_riseoftheclaw': '/riseoftheclaw.html',
+  'kimi_signal_tracking': '/riseoftheclaw.html',
+  'kimi_live_signals': '/riseoftheclaw.html',
+  'baby_strats_forward': '/battleground/',
+  'spike_scanner': '/spikes/',
+  'coinglass': '/coinglass/',
+  'rapid_fire': '/findcryptopairs/now.html',
+  'paper_trading': '/findcryptopairs/paper_trading.html',
+  'mercury2': '/findcryptopairs/mercury.html',
+  'aggregated_picks': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/',
+  'signal_aggregator': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/',
+  'crypto_ml_edge': '/findcryptopairs/ml_edge.html',
+  'ml_crypto_pred': '/findcryptopairs/ml_predictions.html',
+  'predictions': '/findcryptopairs/ml_predictions.html',
+  'genome': '/findcryptopairs/genome.html',
+  'claude_gainer': '/findcryptopairs/claude_gainer.html',
+  'claude_gainer_st': '/findcryptopairs/claude_gainer.html',
+  'claude_gainer_ml_perf': '/findcryptopairs/claude_gainer.html',
+  'stocks_competition': '/findcryptopairs/competition.html',
+  'crypto_signal_engine': '/findcryptopairs/signals.html',
+  'regime_terminal': '/findcryptopairs/regime.html',
+};
+
 // ── Live Price Updater — fetches current prices and updates PnL ──
 async function fetchLivePrices() {
   const picks = D.picks?.active || [];
@@ -712,7 +739,7 @@ function showStratHistory(strategy, system) {
         <td>${t.exit_reason||'—'}</td>
         <td class="num">${t.entry_price ? Number(t.entry_price).toPrecision(6) : '—'}</td>
         <td style="font-size:11px;white-space:nowrap">${toEST(t.timestamp)}</td>
-        <td style="font-size:11px;color:var(--text-dim)">${(t.source_system||'').replace(/_/g,' ')}</td>
+        <td style="font-size:11px;color:var(--text-dim)">${sysLinks[t.source_system] ? `<a href="${sysLinks[t.source_system]}" target="_blank" style="color:var(--cyan)">${(t.source_system||'').replace(/_/g,' ')}</a>` : (t.source_system||'').replace(/_/g,' ')}</td>
       </tr>`;
     }).join('');
 
@@ -960,7 +987,7 @@ function picksTable(picks, cols) {
       if (c.key === 'entry_price') return `<td class="num">${v ? Number(v).toPrecision(6) : '—'}</td>`;
       if (c.key === 'take_profit') return `<td class="num" style="color:var(--green)">${v ? Number(v).toPrecision(6) : '—'}</td>`;
       if (c.key === 'stop_loss') return `<td class="num" style="color:var(--red)">${v ? Number(v).toPrecision(6) : '—'}</td>`;
-      if (c.key === 'source_system') return `<td>${(v||'').replace(/_/g, ' ')}</td>`;
+      if (c.key === 'source_system') { const sUrl = sysLinks[v]; const sDisp = (v||'').replace(/_/g, ' '); return sUrl ? `<td><a href="${sUrl}" target="_blank" style="color:var(--cyan)">${sDisp}</a></td>` : `<td>${sDisp}</td>`; }
       if (c.key === 'timestamp') return `<td style="white-space:nowrap;font-size:11px">${toEST(v)}</td>`;
       if (c.key === 'price_position') return priceGauge(p);
       if (c.key === 'tp_remaining_pct' || c.key === 'sl_remaining_pct') {
@@ -1245,15 +1272,6 @@ function renderPicks() {
 // ── Overview tab ──
 function renderOverview() {
   const ac = D.performance?.by_asset_class || {};
-  // System dashboard links
-  const sysLinks = {
-    'battleground': '/battleground/',
-    'alpha_engine': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/',
-    'kimi_riseoftheclaw': '/riseoftheclaw.html',
-    'baby_strats_forward': '/battleground/',
-    'spike_scanner': '/spikes/',
-    'coinglass': '/coinglass/',
-  };
   function sysLink(name) {
     const url = sysLinks[name];
     const display = name.replace(/_/g, ' ');
@@ -1357,12 +1375,7 @@ function renderPortfolios() {
 function renderSystems() {
   const sys = D.systems || [];
   if (!sys.length) { el('tab-systems').innerHTML = '<div class="empty-state">No systems found.</div>'; return; }
-  const sysLinksMap = {
-    'battleground': '/battleground/',
-    'alpha_engine': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/',
-    'kimi_riseoftheclaw': '/riseoftheclaw.html',
-    'baby_strats_forward': '/battleground/',
-  };
+  const sysLinksMap = Object.assign({}, sysLinks);
   el('tab-systems').innerHTML = '<div class="card-grid">' + sys.map(s => {
     const link = sysLinksMap[s.name];
     const nameHtml = link ? `<a href="${link}" target="_blank" style="color:var(--cyan);text-decoration:none">${s.name.replace(/_/g,' ')}</a>` : s.name.replace(/_/g,' ');

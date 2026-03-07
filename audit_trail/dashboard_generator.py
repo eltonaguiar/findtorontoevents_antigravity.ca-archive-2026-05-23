@@ -939,7 +939,7 @@ def collect_system_stats(active, closed):
             "max_drawdown": round(max_dd, 2),
             "asset_classes": sorted(s["asset_classes"]),
             "last_signal_at": s["last_ts"],
-            "status": "active" if s["active"] > 0 else ("retired" if s["closed"] > 0 else "empty"),
+            "status": "active" if s["active"] > 0 else ("monitoring" if s["closed"] > 0 else "empty"),
         })
     return result
 
