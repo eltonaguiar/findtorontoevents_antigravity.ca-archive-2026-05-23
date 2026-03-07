@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rapid Fire - Real-Time 1h Crypto Signals</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0a0a0f; color: #e0e0f0; line-height: 1.6; }
+        .container { max-width: 1500px; margin: 0 auto; padding: 20px; }
+        .header { background: linear-gradient(135deg, #1a0a2e 0%, #2e1a0a 100%); padding: 30px; border-radius: 12px; margin-bottom: 20px; border: 1px solid #3a2a1a; }
+        .header h1 { font-size: 2.2rem; background: linear-gradient(90deg, #ff6b35, #f7c948, #ff6b35); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .header p { color: #aaa; margin-top: 8px; }
+        .stats-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 15px; margin-bottom: 25px; }
+        .stat-card { background: #12121c; border: 1px solid #2a2a3a; border-radius: 10px; padding: 16px; text-align: center; }
+        .stat-label { font-size: 0.72rem; text-transform: uppercase; color: #888; letter-spacing: 1px; }
+        .stat-value { font-size: 1.5rem; font-weight: 700; margin-top: 4px; }
+        .stat-value.green { color: #22c55e; } .stat-value.red { color: #ef4444; }
+        .stat-value.orange { color: #f59e0b; } .stat-value.blue { color: #3b82f6; }
+        .tabs { display: flex; gap: 5px; margin-bottom: 20px; flex-wrap: wrap; }
+        .tab { padding: 8px 20px; border-radius: 6px; cursor: pointer; font-size: 0.9rem; font-weight: 500; background: transparent; color: #888; border: 1px solid #2a2a3a; transition: all 0.2s; }
+        .tab:hover { color: #e0e0f0; border-color: #555; }
+        .tab.active { background: #ff6b35; color: white; border-color: #ff6b35; }
+        .tab-content { display: none; } .tab-content.active { display: block; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        th { text-align: left; padding: 10px 12px; background: #1a1a25; color: #888; font-weight: 600; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; position: sticky; top: 0; }
+        td { padding: 10px 12px; border-bottom: 1px solid #1a1a2a; }
+        tr:hover { background: rgba(255,255,255,0.03); }
+        .symbol { font-weight: bold; color: #ff6b35; }
+        .pnl-pos { color: #22c55e; font-weight: 600; } .pnl-neg { color: #ef4444; font-weight: 600; }
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.7rem; font-weight: bold; text-transform: uppercase; }
+        .badge-high { background: #22c55e; color: white; } .badge-medium { background: #f59e0b; color: black; }
+        .badge-low { background: #6b7280; color: white; } .badge-closed { background: #374151; color: #9ca3af; }
+        .badge-active { background: rgba(34,197,94,0.2); color: #22c55e; border: 1px solid #22c55e; }
+        .section { background: #12121c; border: 1px solid #2a2a3a; border-radius: 10px; padding: 20px; margin-bottom: 20px; }
+        .section h3 { color: #ff6b35; margin-bottom: 15px; }
+        .last-updated { text-align: center; color: #888; font-size: 0.85rem; margin-top: 30px; padding: 20px; border-top: 1px solid #2a2a3a; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>RAPID FIRE</h1>
+        <p>Real-Time 1h Crypto Signals — 8 strategies scanning 50 pairs every 15 min. Dual R:R tracking (1.5:1 &amp; 2:1).</p>
+    </div>
+
+    <div class="stats-bar">
+        <div class="stat-card"><div class="stat-label">Signals Now</div><div class="stat-value orange">3</div></div>
+        <div class="stat-card"><div class="stat-label">Total Tracked</div><div class="stat-value blue">0</div></div>
+        <div class="stat-card"><div class="stat-label">Win Rate (1.5:1)</div><div class="stat-value red">0.0%</div></div>
+        <div class="stat-card"><div class="stat-label">Wins (1.5:1)</div><div class="stat-value green">0</div></div>
+        <div class="stat-card"><div class="stat-label">Losses</div><div class="stat-value red">0</div></div>
+        <div class="stat-card"><div class="stat-label">Last Resolved</div><div class="stat-value blue">0</div></div>
+    </div>
+
+    <div class="tabs">
+        <div class="tab active" data-tab="picks">Top Picks Now</div>
+        <div class="tab" data-tab="track">Track Record</div>
+        <div class="tab" data-tab="history">Recent History</div>
+    </div>
+
+    <div class="tab-content active" id="tab-picks">
+        <table>
+            <thead><tr>
+                <th>#</th><th>Symbol</th><th>Dir</th><th>Strategy</th><th>Entry</th>
+                <th>TP/SL (1.5:1)</th><th>TP/SL (2:1)</th><th>Confidence</th><th>Reason</th>
+            </tr></thead>
+            <tbody><tr>
+            <td>1</td>
+            <td><span class="symbol">XRPUSDT</span></td>
+            <td><span class="badge badge-active">LONG</span></td>
+            <td>ema_stack</td>
+            <td>$1.3682</td>
+            <td><span style="color:#22c55e">+2.7%</span> / <span style="color:#ef4444">-1.8%</span></td>
+            <td><span style="color:#22c55e">+3.6%</span> / <span style="color:#ef4444">-1.8%</span></td>
+            <td><span class="badge badge-medium">61%</span></td>
+            <td style="font-size:0.75rem;color:#aaa;max-width:300px">EMA stack aligned (9>1.37 > 21>1.37 > 50>1.37). Price bounced off 9 EMA.</td>
+        </tr><tr>
+            <td>2</td>
+            <td><span class="symbol">ETHUSDT</span></td>
+            <td><span class="badge badge-active">LONG</span></td>
+            <td>ema_stack</td>
+            <td>$1,982.8600</td>
+            <td><span style="color:#22c55e">+2.7%</span> / <span style="color:#ef4444">-1.8%</span></td>
+            <td><span style="color:#22c55e">+3.6%</span> / <span style="color:#ef4444">-1.8%</span></td>
+            <td><span class="badge badge-medium">61%</span></td>
+            <td style="font-size:0.75rem;color:#aaa;max-width:300px">EMA stack aligned (9>1983.61 > 21>1982.58 > 50>1981.62). Price bounced off 9 EMA.</td>
+        </tr><tr>
+            <td>3</td>
+            <td><span class="symbol">USDCUSDT</span></td>
+            <td><span class="badge badge-active">LONG</span></td>
+            <td>ema_stack</td>
+            <td>$1.0001</td>
+            <td><span style="color:#22c55e">+2.7%</span> / <span style="color:#ef4444">-1.8%</span></td>
+            <td><span style="color:#22c55e">+3.6%</span> / <span style="color:#ef4444">-1.8%</span></td>
+            <td><span class="badge badge-medium">60%</span></td>
+            <td style="font-size:0.75rem;color:#aaa;max-width:300px">EMA stack aligned (9>1.00 > 21>1.00 > 50>1.00). Price bounced off 9 EMA.</td>
+        </tr></tbody>
+        </table>
+    </div>
+
+    <div class="tab-content" id="tab-track">
+        <div class="section">
+            <h3>Strategy Performance (Forward-Tested, Real Outcomes)</h3>
+            <table>
+                <thead><tr>
+                    <th>Strategy</th><th>Picks</th><th>Wins</th><th>Losses</th>
+                    <th>WR (1.5:1)</th><th>WR (2:1)</th><th>Avg PnL</th><th>Best</th><th>Worst</th>
+                </tr></thead>
+                <tbody><tr><td colspan="9" style="text-align:center;color:#888;padding:20px;">No resolved picks yet. Stats appear after 1+ hour of tracking.</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="tab-content" id="tab-history">
+        <table>
+            <thead><tr>
+                <th>Time</th><th>Symbol</th><th>Strategy</th><th>Entry</th><th>PnL</th><th>1.5:1</th><th>2:1</th>
+            </tr></thead>
+            <tbody><tr style="">
+            <td>Mar 07 03:48 AM</td>
+            <td class="symbol">XRPUSDT</td>
+            <td>ema_stack</td>
+            <td>$1.3682</td>
+            <td class="pnl-pos">+0.00%</td>
+            <td><span class="badge badge-medium">PENDING</span></td>
+            <td><span class="badge badge-medium">PENDING</span></td>
+        </tr><tr style="">
+            <td>Mar 07 03:48 AM</td>
+            <td class="symbol">ETHUSDT</td>
+            <td>ema_stack</td>
+            <td>$1,982.8600</td>
+            <td class="pnl-pos">+0.00%</td>
+            <td><span class="badge badge-medium">PENDING</span></td>
+            <td><span class="badge badge-medium">PENDING</span></td>
+        </tr><tr style="">
+            <td>Mar 07 03:48 AM</td>
+            <td class="symbol">USDCUSDT</td>
+            <td>ema_stack</td>
+            <td>$1.0001</td>
+            <td class="pnl-pos">+0.00%</td>
+            <td><span class="badge badge-medium">PENDING</span></td>
+            <td><span class="badge badge-medium">PENDING</span></td>
+        </tr></tbody>
+        </table>
+    </div>
+
+    <div class="last-updated">
+        Scan: Mar 06, 2026 10:48 PM EST | Run ID: 9b7546e5 | Resolved: 0 picks |
+        TP hit: 0 (1.5:1) / 0 (2:1)
+    </div>
+</div>
+<script>
+document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(tc => tc.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+    });
+});
+</script>
+</body>
+</html>

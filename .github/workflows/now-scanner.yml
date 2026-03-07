@@ -1,0 +1,107 @@
+name: Rapid Fire - NOW Scanner
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'  # Every 15 minutes
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: now-scanner
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install pymysql
+
+      - name: Run Rapid Fire Scanner
+        env:
+          AUDIT_DB_HOST: ${{ secrets.AUDIT_DB_HOST }}
+          AUDIT_DB_USER: ${{ secrets.AUDIT_DB_USER }}
+          AUDIT_DB_PASS: ${{ secrets.AUDIT_DB_PASS }}
+          AUDIT_DB_NAME: ${{ secrets.AUDIT_DB_NAME }}
+        run: |
+          echo "============================================"
+          echo "  RAPID FIRE — Real-Time 1h Crypto Scanner"
+          echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+          echo "============================================"
+          python NOW.py
+
+      - name: Send FreshPicks to Discord
+        env:
+          DISCORD_WEBHOOK_FRESHPICKS: ${{ secrets.DISCORD_WEBHOOK_FRESHPICKS }}
+        run: |
+          if [ -n "$DISCORD_WEBHOOK_FRESHPICKS" ] && [ -f "rapid_fire_data/active_picks.json" ]; then
+            python3 -c "
+          import json, os, sys
+          sys.path.insert(0, '.')
+
+          picks_path = 'rapid_fire_data/active_picks.json'
+          if not os.path.exists(picks_path):
+              print('No active picks')
+              exit(0)
+
+          picks = json.load(open(picks_path))
+          if not picks:
+              print('No picks to send')
+              exit(0)
+
+          try:
+              from cross_aggregation.freshpicks_notify import send_fresh_pick
+              dashboard = 'https://findtorontoevents.ca/findcryptopairs/now.html'
+              stats = {'total': len(picks), 'active': len(picks), 'wins': 0, 'losses': 0,
+                       'win_rate': 0, 'tracking_since': '$(date +%b\ %d)'}
+              sent = 0
+              for p in picks[:5]:  # Top 5 only
+                  fp = {
+                      'symbol': p.get('symbol', ''),
+                      'direction': p.get('direction', 'LONG'),
+                      'entry_price': p.get('entry_price', 0),
+                      'tp_price': p.get('tp_price_1_5', 0),
+                      'sl_price': p.get('sl_price', 0),
+                      'confidence': p.get('confidence', 0) / 100,
+                      'strategy': p.get('strategy', 'unknown'),
+                      'reason': (p.get('reason', '') or '')[:200],
+                  }
+                  if send_fresh_pick('Rapid Fire', fp, dashboard, stats=stats):
+                      sent += 1
+              print(f'Sent {sent} Rapid Fire picks to #fresh-picks')
+          except Exception as e:
+              print(f'Discord notify failed (non-fatal): {e}')
+          " || echo "Discord notification failed (non-fatal)"
+          else
+            echo "No DISCORD_WEBHOOK_FRESHPICKS or no picks"
+          fi
+
+      - name: Commit results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add findcryptopairs/now.html rapid_fire_data/ || true
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git stash
+            git pull --rebase origin main || (git rebase --abort && git pull --no-rebase origin main)
+            git stash pop || true
+            git add findcryptopairs/now.html rapid_fire_data/ || true
+            git diff --cached --quiet && echo "No changes after pull" && exit 0
+            git commit -m "Rapid Fire scan $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]"
+            git push origin main || echo "Push failed (non-fatal)"
+          fi
