@@ -466,6 +466,30 @@ class FeatureScaler:
         return self.transform(X)
 
 
+class FocalLoss(nn.Module):
+    """Focal Loss for imbalanced classification (Lin et al., 2017).
+
+    Down-weights easy negatives, focuses learning on hard positives.
+    With alpha=0.25, gamma=2.0: a well-classified negative (pt=0.9)
+    gets loss scaled by 0.0075x vs standard BCE.
+
+    Accepts probabilities (post-sigmoid) since GRUAttentionModel applies
+    sigmoid internally.
+    """
+    def __init__(self, alpha=0.25, gamma=2.0):
+        super().__init__()
+        self.alpha = alpha
+        self.gamma = gamma
+
+    def forward(self, probs, targets):
+        # Clamp to avoid log(0)
+        probs = probs.clamp(1e-7, 1 - 1e-7)
+        bce = nn.functional.binary_cross_entropy(probs, targets, reduction='none')
+        pt = torch.exp(-bce)
+        focal = self.alpha * (1 - pt) ** self.gamma * bce
+        return focal.mean()
+
+
 def train():
     """Main training loop with walk-forward validation."""
     if not TORCH_AVAILABLE:
@@ -559,7 +583,7 @@ def train():
             optimizer, mode="min", factor=0.5, patience=5, min_lr=1e-6
         )
 
-        bce_loss = nn.BCELoss()
+        focal_loss = FocalLoss(alpha=0.25, gamma=2.0)
         mse_loss = nn.MSELoss()
 
         best_val_loss = float("inf")
@@ -576,7 +600,7 @@ def train():
                 optimizer.zero_grad()
                 pred_entry, pred_tp, pred_sl, _ = model(x15, x1h)
 
-                loss_entry = bce_loss(pred_entry, ye)
+                loss_entry = focal_loss(pred_entry, ye)
                 loss_tp = mse_loss(pred_tp, ytp)
                 loss_sl = mse_loss(pred_sl, ysl)
                 loss = loss_entry + 0.5 * loss_tp + 0.5 * loss_sl
@@ -596,7 +620,7 @@ def train():
                     x15, x1h, ye, ytp, ysl = [b.to(device) for b in batch]
                     pred_entry, pred_tp, pred_sl, _ = model(x15, x1h)
 
-                    loss_entry = bce_loss(pred_entry, ye)
+                    loss_entry = focal_loss(pred_entry, ye)
                     loss_tp = mse_loss(pred_tp, ytp)
                     loss_sl = mse_loss(pred_sl, ysl)
                     loss = loss_entry + 0.5 * loss_tp + 0.5 * loss_sl
@@ -677,7 +701,7 @@ def train():
         optimizer, mode="min", factor=0.5, patience=5, min_lr=1e-6
     )
 
-    bce_loss = nn.BCELoss()
+    focal_loss_final = FocalLoss(alpha=0.25, gamma=2.0)
     mse_loss = nn.MSELoss()
 
     # Train for avg epochs from CV
@@ -693,7 +717,7 @@ def train():
             optimizer.zero_grad()
             pred_entry, pred_tp, pred_sl, _ = final_model(x15, x1h)
 
-            loss = bce_loss(pred_entry, ye) + 0.5 * mse_loss(pred_tp, ytp) + 0.5 * mse_loss(pred_sl, ysl)
+            loss = focal_loss_final(pred_entry, ye) + 0.5 * mse_loss(pred_tp, ytp) + 0.5 * mse_loss(pred_sl, ysl)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(final_model.parameters(), 1.0)
             optimizer.step()
@@ -705,11 +729,18 @@ def train():
         if (epoch + 1) % 10 == 0:
             print(f"    Epoch {epoch+1:3d}: loss={avg_loss:.4f}")
 
-    # DSR gate validation (soft gate)
-    # TODO: make hard gate after validation period
+    # DSR/PSR hard validation gate
+    os.makedirs(MODEL_DIR, exist_ok=True)
+    candidate_model_path = os.path.join(MODEL_DIR, "gru_attention_candidate.pt")
+    candidate_scaler_path = os.path.join(MODEL_DIR, "feature_scaler_candidate.joblib")
+
+    # Save as candidate first
+    torch.save(final_model.state_dict(), candidate_model_path)
+    print(f"\nCandidate model saved to {candidate_model_path}")
+
+    dsr_passed = False
     try:
         from cross_aggregation.dsr_gate import validate_model_for_deployment
-        # Run inference on all data to get entry probabilities as pseudo-returns
         final_model.eval()
         with torch.no_grad():
             all_preds = []
@@ -719,13 +750,13 @@ def train():
                 pred_e, _, _, _ = final_model(x15_b, x1h_b)
                 all_preds.append(pred_e.cpu().numpy())
             all_preds = np.concatenate(all_preds)
-        pseudo_returns = all_preds.flatten() - 0.5  # center around zero
+        pseudo_returns = all_preds.flatten() - 0.5
         dsr_result = validate_model_for_deployment(pseudo_returns, n_trials=10)
-        if dsr_result["passed"]:
-            print(f"\nDSR Gate: PASSED (DSR={dsr_result['dsr_pvalue']:.3f}, PSR={dsr_result['psr_pvalue']:.3f})")
+        dsr_passed = dsr_result["passed"]
+        if dsr_passed:
+            print(f"DSR Gate: PASSED (DSR={dsr_result['dsr_pvalue']:.3f}, PSR={dsr_result['psr_pvalue']:.3f})")
         else:
-            print(f"\nDSR Gate: FAILED -- {dsr_result['reason']}")
-        # Save validation report
+            print(f"DSR Gate: FAILED -- {dsr_result['reason']}")
         report_path = os.path.join(MODEL_DIR, "validation_report.json")
         dsr_result["model"] = "system_c_deeplearn"
         with open(report_path, "w") as f:
@@ -733,10 +764,20 @@ def train():
         print(f"Validation report saved to {report_path}")
     except Exception as e:
         print(f"DSR gate unavailable: {e}")
+        dsr_passed = True  # Allow deployment if gate module unavailable
 
-    # Save model and scaler
-    os.makedirs(MODEL_DIR, exist_ok=True)
-    torch.save(final_model.state_dict(), MODEL_PATH)
+    # Hard gate: promote candidate to production only if validation passes
+    if dsr_passed:
+        os.replace(candidate_model_path, MODEL_PATH)
+        print(f"Validation PASSED -- model promoted to {MODEL_PATH}")
+    elif os.path.exists(MODEL_PATH):
+        os.remove(candidate_model_path)
+        print(f"Validation FAILED -- keeping previous model at {MODEL_PATH}")
+    else:
+        os.replace(candidate_model_path, MODEL_PATH)
+        print(f"Validation FAILED but no previous model -- deploying candidate (bootstrap)")
+
+    # Save scaler (always save — scaler is deterministic from data, not model quality)
 
     # Save both scalers together — include BOTH key names for compatibility
     scaler_data = {

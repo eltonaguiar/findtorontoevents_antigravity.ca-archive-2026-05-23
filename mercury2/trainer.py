@@ -112,9 +112,11 @@ def run_training():
 
     log.info(f"  Train: {len(X_train)}, Test: {len(X_test)}")
     models = train_ensemble(X_train, y_train, X_test, y_test)
-    save_ensemble(models)
 
-    # ── 4. Validate ensemble (DSR/PSR) ──
+    # Save as candidates first (not directly to production)
+    save_ensemble(models, prefix="ensemble_candidate")
+
+    # ── 4. Validate ensemble (DSR/PSR) — HARD GATE ──
     probs = ensemble_predict(models, X_test)
     mean_prob = probs.mean()
     sharpe_hat = (mean_prob - 0.5) / np.sqrt(mean_prob * (1 - mean_prob)) if 0 < mean_prob < 1 else 0
@@ -123,28 +125,26 @@ def run_training():
 
     log.info(f"  Ensemble validation:")
     log.info(f"    Mean prob: {mean_prob:.4f}")
-    log.info(f"    Sharpe≈{sharpe_hat:.3f}")
+    log.info(f"    Sharpe={sharpe_hat:.3f}")
     log.info(f"    DSR={dsr:.3f} (gate={DSR_GATE}): {'PASS' if dsr >= DSR_GATE else 'FAIL'}")
     log.info(f"    PSR={psr:.3f} (gate={PSR_GATE}): {'PASS' if psr >= PSR_GATE else 'FAIL'}")
 
     ensemble_valid = dsr >= DSR_GATE and psr >= PSR_GATE
 
     # ── 4b. DSR hard gate (cross_aggregation shared module) ──
-    # TODO: make hard gate after validation period
     dsr_gate_result = None
     try:
         from cross_aggregation.dsr_gate import validate_model_for_deployment
-        # Construct pseudo-returns from probability predictions:
-        # return = (prob - 0.5) per observation, simulating directional bets
         pseudo_returns = (probs - 0.5).flatten()
         dsr_gate_result = validate_model_for_deployment(
             pseudo_returns, n_trials=len(SYMBOLS), min_dsr=DSR_GATE, min_psr=PSR_GATE
         )
         if dsr_gate_result["passed"]:
             log.info(f"    DSR Gate: PASSED (DSR={dsr_gate_result['dsr_pvalue']:.3f}, PSR={dsr_gate_result['psr_pvalue']:.3f})")
+            ensemble_valid = True
         else:
             log.warning(f"    DSR Gate: FAILED -- {dsr_gate_result['reason']}")
-        # Save validation report
+            ensemble_valid = False
         dsr_gate_result["timestamp"] = now.isoformat()
         dsr_gate_result["model"] = "mercury2_ensemble"
         dsr_gate_result["version"] = VERSION
@@ -153,6 +153,36 @@ def run_training():
         log.info(f"    Validation report saved to data/validation_report.json")
     except Exception as e:
         log.warning(f"    DSR gate unavailable: {e}")
+        # If gate module unavailable, fall back to local DSR/PSR check
+        ensemble_valid = dsr >= DSR_GATE and psr >= PSR_GATE
+
+    # Hard gate: promote candidate to production or keep previous
+    import pathlib
+    candidate_names = [f"ensemble_candidate_{name}.joblib" for name in ENSEMBLE_PARAMS]
+    production_names = [f"ensemble_{name}.joblib" for name in ENSEMBLE_PARAMS]
+
+    if ensemble_valid:
+        for cand, prod in zip(candidate_names, production_names):
+            cand_path = MODEL_DIR / cand
+            prod_path = MODEL_DIR / prod
+            if cand_path.exists():
+                cand_path.replace(prod_path)
+        log.info("    Validation PASSED -- ensemble promoted to production")
+    elif any((MODEL_DIR / prod).exists() for prod in production_names):
+        # Keep previous models, discard candidates
+        for cand in candidate_names:
+            cand_path = MODEL_DIR / cand
+            if cand_path.exists():
+                cand_path.unlink()
+        log.warning("    Validation FAILED -- keeping previous ensemble models")
+    else:
+        # No previous models (bootstrap) — deploy candidate anyway
+        for cand, prod in zip(candidate_names, production_names):
+            cand_path = MODEL_DIR / cand
+            prod_path = MODEL_DIR / prod
+            if cand_path.exists():
+                cand_path.replace(prod_path)
+        log.warning("    Validation FAILED but no previous models -- deploying candidates (bootstrap)")
 
     # ── 5. Train top-gainer regressor ──
     log.info("=== Training top-gainer regressor ===")

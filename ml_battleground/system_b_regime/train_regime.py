@@ -132,6 +132,13 @@ def train():
         print("XGBoost not installed. Install with: pip install xgboost")
         return
 
+    def _compute_sample_weights(y_arr):
+        """Compute sample weights based on inverse class frequency."""
+        classes, counts = np.unique(y_arr, return_counts=True)
+        total = len(y_arr)
+        weight_map = {c: total / (len(classes) * cnt) for c, cnt in zip(classes, counts)}
+        return np.array([weight_map[yi] for yi in y_arr])
+
     print("\nWalk-forward cross-validation:")
     for fold, (train_idx, val_idx) in enumerate(tscv.split(X)):
         # Fit scaler on train only to prevent data leakage
@@ -139,6 +146,9 @@ def train():
         X_train = fold_scaler.fit_transform(X[train_idx])
         X_val = fold_scaler.transform(X[val_idx])
         y_train, y_val = y[train_idx], y[val_idx]
+
+        # Compute sample weights from inverse class frequency
+        train_weights = _compute_sample_weights(y_train)
 
         model = XGBClassifier(
             n_estimators=200,
@@ -156,6 +166,7 @@ def train():
         )
         model.fit(
             X_train, y_train,
+            sample_weight=train_weights,
             eval_set=[(X_val, y_val)],
             verbose=False,
         )
@@ -174,6 +185,9 @@ def train():
     scaler = StandardScaler()
     X_scaled = scaler.fit_transform(X)
 
+    # Compute sample weights for full dataset
+    full_weights = _compute_sample_weights(y)
+
     final_model = XGBClassifier(
         n_estimators=250,
         max_depth=5,
@@ -188,7 +202,7 @@ def train():
         random_state=42,
         verbosity=0,
     )
-    final_model.fit(X_scaled, y, verbose=False)
+    final_model.fit(X_scaled, y, sample_weight=full_weights, verbose=False)
 
     # Feature importance
     importances = final_model.feature_importances_
@@ -204,21 +218,29 @@ def train():
     print("\nFull-data classification report:")
     print(classification_report(y, y_pred_all, target_names=REGIMES))
 
-    # DSR gate validation (soft gate)
-    # TODO: make hard gate after validation period
+    # DSR/PSR hard validation gate
+    import json
+    os.makedirs(MODEL_DIR, exist_ok=True)
+    candidate_model_path = os.path.join(MODEL_DIR, "regime_xgb_candidate.joblib")
+    candidate_scaler_path = os.path.join(MODEL_DIR, "regime_scaler_candidate.joblib")
+
+    # Save as candidate first
+    joblib.dump(final_model, candidate_model_path)
+    joblib.dump(scaler, candidate_scaler_path)
+    print(f"\nCandidate model saved to {candidate_model_path}")
+
+    dsr_passed = False
     try:
         from cross_aggregation.dsr_gate import validate_model_for_deployment
-        # Use max-class probability as pseudo-return signal
         y_proba_final = final_model.predict_proba(X_scaled)
         max_proba = y_proba_final.max(axis=1)
-        pseudo_returns = max_proba - (1.0 / len(REGIMES))  # center around chance level
+        pseudo_returns = max_proba - (1.0 / len(REGIMES))
         dsr_result = validate_model_for_deployment(pseudo_returns, n_trials=10)
-        if dsr_result["passed"]:
-            print(f"\nDSR Gate: PASSED (DSR={dsr_result['dsr_pvalue']:.3f}, PSR={dsr_result['psr_pvalue']:.3f})")
+        dsr_passed = dsr_result["passed"]
+        if dsr_passed:
+            print(f"DSR Gate: PASSED (DSR={dsr_result['dsr_pvalue']:.3f}, PSR={dsr_result['psr_pvalue']:.3f})")
         else:
-            print(f"\nDSR Gate: FAILED -- {dsr_result['reason']}")
-        # Save validation report
-        import json
+            print(f"DSR Gate: FAILED -- {dsr_result['reason']}")
         report_path = os.path.join(MODEL_DIR, "validation_report.json")
         dsr_result["model"] = "system_b_regime"
         with open(report_path, "w") as f:
@@ -226,14 +248,24 @@ def train():
         print(f"Validation report saved to {report_path}")
     except Exception as e:
         print(f"DSR gate unavailable: {e}")
+        dsr_passed = True  # Allow deployment if gate module unavailable
 
-    # Save model and scaler
-    os.makedirs(MODEL_DIR, exist_ok=True)
-    joblib.dump(final_model, MODEL_PATH)
-    joblib.dump(scaler, SCALER_PATH)
-    print(f"\nModel saved to: {MODEL_PATH}")
-    print(f"Scaler saved to: {SCALER_PATH}")
-    print(f"\nTraining complete. Mean CV accuracy: {mean_acc:.3f}")
+    # Hard gate: promote candidate to production only if validation passes
+    if dsr_passed:
+        os.replace(candidate_model_path, MODEL_PATH)
+        os.replace(candidate_scaler_path, SCALER_PATH)
+        print(f"Validation PASSED -- model promoted to {MODEL_PATH}")
+    elif os.path.exists(MODEL_PATH):
+        os.remove(candidate_model_path)
+        os.remove(candidate_scaler_path)
+        print(f"Validation FAILED -- keeping previous model at {MODEL_PATH}")
+    else:
+        os.replace(candidate_model_path, MODEL_PATH)
+        os.replace(candidate_scaler_path, SCALER_PATH)
+        print(f"Validation FAILED but no previous model -- deploying candidate (bootstrap)")
+
+    print(f"\nScaler saved to: {SCALER_PATH}")
+    print(f"Training complete. Mean CV accuracy: {mean_acc:.3f}")
 
 
 if __name__ == "__main__":

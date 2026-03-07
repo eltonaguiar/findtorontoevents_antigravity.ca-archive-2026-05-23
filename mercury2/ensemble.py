@@ -11,10 +11,17 @@ log = logging.getLogger("mercury2.ensemble")
 def train_ensemble(X_train: pd.DataFrame, y_train: pd.Series,
                    X_test: pd.DataFrame, y_test: pd.Series) -> dict:
     """Train 3 XGBoost classifiers and return dict of models."""
+    # Compute scale_pos_weight from actual class ratios
+    n_neg = int((y_train == 0).sum())
+    n_pos = int((y_train == 1).sum())
+    spw = max(1.0, n_neg / max(1, n_pos))
+    log.info(f"  Class balance: neg={n_neg}, pos={n_pos}, scale_pos_weight={spw:.2f}")
+
     models = {}
     for name, params in ENSEMBLE_PARAMS.items():
         model = xgb.XGBClassifier(
             **params,
+            scale_pos_weight=spw,
             use_label_encoder=False,
             eval_metric="logloss",
             verbosity=0,

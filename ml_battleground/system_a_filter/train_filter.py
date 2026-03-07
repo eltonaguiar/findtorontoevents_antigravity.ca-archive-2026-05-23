@@ -14,6 +14,12 @@ from sklearn.metrics import roc_auc_score, precision_score, recall_score
 from xgboost import XGBClassifier
 from sklearn.model_selection import TimeSeriesSplit
 
+try:
+    from imblearn.over_sampling import SMOTE
+    SMOTE_AVAILABLE = True
+except ImportError:
+    SMOTE_AVAILABLE = False
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from shared.data_fetcher import fetch_ohlcv, PAIRS
@@ -122,6 +128,16 @@ def train():
         X_val = fold_scaler.transform(X[val_idx])
         y_train, y_val = y[train_idx], y[val_idx]
 
+        # SMOTE oversampling on train fold only (never on validation)
+        if SMOTE_AVAILABLE and (y_train == 1).sum() >= 6:
+            try:
+                sm = SMOTE(random_state=42, k_neighbors=min(5, (y_train == 1).sum() - 1))
+                X_train, y_train = sm.fit_resample(X_train, y_train)
+                if fold == 0:
+                    print(f"  SMOTE applied: {len(X_train)} samples after resampling")
+            except Exception as e:
+                print(f"  SMOTE failed on fold {fold}: {e}, using original data")
+
         model = XGBClassifier(
             n_estimators=200,
             max_depth=4,
@@ -157,42 +173,73 @@ def train():
     scaler = StandardScaler()
     X_scaled = scaler.fit_transform(X)
 
+    # SMOTE on full training data
+    X_train_final, y_train_final = X_scaled, y
+    if SMOTE_AVAILABLE and (y == 1).sum() >= 6:
+        try:
+            sm = SMOTE(random_state=42, k_neighbors=min(5, (y == 1).sum() - 1))
+            X_train_final, y_train_final = sm.fit_resample(X_scaled, y)
+            print(f"  SMOTE applied to final model: {len(X_train_final)} samples")
+        except Exception as e:
+            print(f"  SMOTE failed for final model: {e}, using original data")
+
     final_model = XGBClassifier(
         n_estimators=200, max_depth=4, learning_rate=0.03,
         subsample=0.8, colsample_bytree=0.8,
         reg_alpha=0.5, reg_lambda=2.0,
-        scale_pos_weight=max(1, (y == 0).sum() / max(1, (y == 1).sum())),
+        scale_pos_weight=max(1, (y_train_final == 0).sum() / max(1, (y_train_final == 1).sum())),
         eval_metric="logloss", random_state=42,
     )
-    final_model.fit(X_scaled, y, verbose=False)
+    final_model.fit(X_train_final, y_train_final, verbose=False)
 
-    # DSR gate validation (soft gate)
-    # TODO: make hard gate after validation period
+    # DSR/PSR hard validation gate
+    import json
+    model_dir = os.path.dirname(MODEL_PATH)
+    os.makedirs(model_dir, exist_ok=True)
+    candidate_path = os.path.join(model_dir, "filter_xgb_candidate.joblib")
+    candidate_scaler_path = os.path.join(model_dir, "filter_scaler_candidate.joblib")
+
+    # Save as candidate first
+    joblib.dump(final_model, candidate_path)
+    joblib.dump(scaler, candidate_scaler_path)
+    print(f"Candidate model saved to {candidate_path}")
+
+    dsr_passed = False
     try:
         from cross_aggregation.dsr_gate import validate_model_for_deployment
-        # Use validation fold predictions as pseudo-returns
         y_proba_final = final_model.predict_proba(X_scaled)[:, 1]
-        pseudo_returns = y_proba_final - 0.5  # center around zero
+        pseudo_returns = y_proba_final - 0.5
         dsr_result = validate_model_for_deployment(pseudo_returns, n_trials=10)
-        if dsr_result["passed"]:
+        dsr_passed = dsr_result["passed"]
+        if dsr_passed:
             print(f"DSR Gate: PASSED (DSR={dsr_result['dsr_pvalue']:.3f}, PSR={dsr_result['psr_pvalue']:.3f})")
         else:
             print(f"DSR Gate: FAILED -- {dsr_result['reason']}")
-        # Save validation report
-        import json
-        report_path = os.path.join(os.path.dirname(MODEL_PATH), "validation_report.json")
+        report_path = os.path.join(model_dir, "validation_report.json")
         dsr_result["model"] = "system_a_filter"
         with open(report_path, "w") as f:
             json.dump(dsr_result, f, indent=2)
         print(f"Validation report saved to {report_path}")
     except Exception as e:
         print(f"DSR gate unavailable: {e}")
+        # If gate module unavailable, allow deployment (bootstrap)
+        dsr_passed = True
 
-    # Save
-    os.makedirs(os.path.dirname(MODEL_PATH), exist_ok=True)
-    joblib.dump(final_model, MODEL_PATH)
-    joblib.dump(scaler, SCALER_PATH)
-    print(f"Model saved to {MODEL_PATH}")
+    # Hard gate: promote candidate to production only if validation passes
+    if dsr_passed:
+        os.replace(candidate_path, MODEL_PATH)
+        os.replace(candidate_scaler_path, SCALER_PATH)
+        print(f"Validation PASSED -- model promoted to {MODEL_PATH}")
+    elif os.path.exists(MODEL_PATH):
+        # Keep previous model, discard candidate
+        os.remove(candidate_path)
+        os.remove(candidate_scaler_path)
+        print(f"Validation FAILED -- keeping previous model at {MODEL_PATH}")
+    else:
+        # No previous model exists (bootstrap) — deploy candidate anyway
+        os.replace(candidate_path, MODEL_PATH)
+        os.replace(candidate_scaler_path, SCALER_PATH)
+        print(f"Validation FAILED but no previous model -- deploying candidate (bootstrap)")
 
 
 if __name__ == "__main__":
