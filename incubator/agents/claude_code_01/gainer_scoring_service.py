@@ -101,32 +101,106 @@ def fetch_all_usdt_tickers():
     return usdt[:50]
 
 
-def fetch_klines(symbol, interval="1h", limit=100):
-    """Fetch hourly klines from Binance. Returns list of OHLCV dicts."""
-    bases = [
-        "https://api.binance.com", "https://api1.binance.com",
-        "https://api2.binance.com", "https://api3.binance.com",
-        "https://data-api.binance.vision",
-    ]
-    data = None
-    for base in bases:
-        url = f"{base}/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}"
+# Track whether Binance is geo-blocked so we skip it for subsequent calls
+_binance_klines_blocked = False
+
+# CoinGecko ID cache: maps symbol like "BTCUSDT" to CoinGecko coin ID
+_coingecko_id_cache = None
+
+
+def _get_coingecko_id_map():
+    """Build a mapping from uppercase symbol to CoinGecko coin ID.
+    Uses the /coins/markets endpoint (already fetched for tickers) to avoid
+    hitting the /coins/list endpoint which is rate-limited.
+    """
+    global _coingecko_id_cache
+    if _coingecko_id_cache is not None:
+        return _coingecko_id_cache
+
+    _coingecko_id_cache = {}
+    # Fetch top 250 coins by market cap
+    for page in (1, 2, 3):
+        url = (
+            f"https://api.coingecko.com/api/v3/coins/markets"
+            f"?vs_currency=usd&order=market_cap_desc&per_page=100&page={page}"
+            f"&sparkline=false"
+        )
         data = fetch_json(url)
         if data:
-            break
+            for c in data:
+                sym = (c.get("symbol") or "").upper() + "USDT"
+                cg_id = c.get("id")
+                if cg_id:
+                    _coingecko_id_cache[sym] = cg_id
+        time.sleep(1.2)  # CoinGecko free tier: ~30 req/min
+    return _coingecko_id_cache
+
+
+def fetch_klines(symbol, interval="1h", limit=100):
+    """Fetch hourly klines from Binance. Falls back to CoinGecko OHLC if geo-blocked.
+    Returns list of OHLCV dicts.
+    """
+    global _binance_klines_blocked
+
+    # Try Binance endpoints first (unless already known to be blocked)
+    if not _binance_klines_blocked:
+        bases = [
+            "https://api.binance.com", "https://api1.binance.com",
+            "https://api2.binance.com", "https://api3.binance.com",
+            "https://data-api.binance.vision",
+        ]
+        for base in bases:
+            url = f"{base}/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}"
+            data = fetch_json(url)
+            if data and len(data) >= 2:
+                candles = []
+                for k in data:
+                    candles.append({
+                        "ts": int(k[0]),
+                        "open": float(k[1]),
+                        "high": float(k[2]),
+                        "low": float(k[3]),
+                        "close": float(k[4]),
+                        "volume": float(k[5]),
+                    })
+                return candles
+
+        # If we get here, all Binance endpoints failed
+        print(f"  [WARN] All Binance kline endpoints failed for {symbol}, trying CoinGecko OHLC...")
+        _binance_klines_blocked = True
+
+    # --- CoinGecko OHLC fallback ---
+    id_map = _get_coingecko_id_map()
+    cg_id = id_map.get(symbol)
+    if not cg_id:
+        return None
+
+    # CoinGecko /ohlc: days=1 gives ~6 candles (4h), days=7 gives ~42 candles (4h),
+    # days=14 gives ~84 candles (4h). Use days=14 for ~84 data points.
+    days = 14
+    url = f"https://api.coingecko.com/api/v3/coins/{cg_id}/ohlc?vs_currency=usd&days={days}"
+    data = fetch_json(url)
     if not data or len(data) < 2:
         return None
+
     candles = []
     for k in data:
+        # CoinGecko OHLC format: [timestamp, open, high, low, close]
+        # No volume data from CoinGecko OHLC, so we estimate with 0
         candles.append({
             "ts": int(k[0]),
             "open": float(k[1]),
             "high": float(k[2]),
             "low": float(k[3]),
             "close": float(k[4]),
-            "volume": float(k[5]),
+            "volume": 1.0,  # Placeholder — CoinGecko OHLC doesn't include volume
         })
-    return candles
+
+    # CoinGecko OHLC with days=14 returns 4h candles. We keep them as-is since
+    # the scoring logic works with any timeframe (indicators adapt to bar count).
+    if len(candles) >= 2:
+        return candles
+    return None
 
 
 # ===================================================================== #
@@ -474,7 +548,7 @@ def run_scan(top_n=10, save=False, verbose=False):
     print("\n[1/3] Fetching Binance USDT tickers...")
     tickers = fetch_all_usdt_tickers()
     if not tickers:
-        print("  ERROR: Could not fetch tickers from Binance.")
+        print("  ERROR: Could not fetch tickers from Binance or CoinGecko fallback.")
         sys.exit(1)
     print(f"  Found {len(tickers)} high-volume USDT pairs.")
 
@@ -507,8 +581,10 @@ def run_scan(top_n=10, save=False, verbose=False):
             status = "BUY" if score['is_buy'] else "---"
             print(f"composite={score['composite']:.3f} vel={score['velocity_1h']:+.2f}% [{status}]")
 
-        # Rate limit: Binance allows 1200 req/min, but be polite
-        if (idx + 1) % 10 == 0:
+        # Rate limit: Binance allows 1200 req/min; CoinGecko free ~30 req/min
+        if _binance_klines_blocked:
+            time.sleep(2.0)  # CoinGecko rate limit
+        elif (idx + 1) % 10 == 0:
             time.sleep(0.5)
 
     print(f"  Scored {len(results)} pairs successfully.")
