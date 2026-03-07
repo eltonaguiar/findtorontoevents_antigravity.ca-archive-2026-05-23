@@ -223,26 +223,117 @@
 
     async function loadData() {
         try {
-            const sources = [
-                'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/riseoftheclaw/data/live_competition.json',
-                'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/KIMI_RISEOFTHECLAW/data/active_picks.json',
-                'api/pump_watch_demo.json',
+            // Fetch from multiple live sources and merge into a composite view
+            const liveSourceUrls = [
+                { url: 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/KIMI_RISEOFTHECLAW/data/live_competition.json', id: 'kimi' },
+                { url: 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/active_picks.json', id: 'alpha' },
+                { url: 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/ml_battleground/system_f_clawsofdoom/data/active_picks.json', id: 'claws' },
+                { url: 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/mercury2/data/active_picks.json', id: 'mercury2' },
+                { url: 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/ml_battleground/system_f_clawsofdoom/data/closed_picks.json', id: 'claws_closed' },
+                { url: 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/mercury2/data/closed_picks.json', id: 'mercury2_closed' },
+                { url: 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/closed_picks.json', id: 'alpha_closed' },
             ];
 
+            // Fetch all sources in parallel
+            const fetchResults = await Promise.allSettled(
+                liveSourceUrls.map(s => fetch(s.url, {cache: 'no-store'}).then(r => r.ok ? r.json() : null).catch(() => null))
+            );
+
+            const sourceData = {};
+            fetchResults.forEach((r, i) => {
+                if (r.status === 'fulfilled' && r.value) sourceData[liveSourceUrls[i].id] = r.value;
+            });
+
+            // Build composite compData from whatever sources loaded
             let compData = null;
-            for (const url of sources) {
-                try {
-                    const res = await fetch(url, {cache: 'no-store'});
-                    if (!res.ok) continue;
-                    const data = await res.json();
-                    if (data.algorithms || data.activePicks || data.by_algo) {
-                        compData = data;
-                        break;
-                    }
-                } catch(e) { continue; }
+            const kimiData = sourceData.kimi;
+            if (kimiData && (kimiData.algorithms || kimiData.activePicks)) {
+                compData = kimiData;
             }
 
-            if (!compData) {
+            // If KIMI didn't load or has stale data, build synthetic algorithms from other sources
+            if (!compData || !compData.algorithms) {
+                compData = { algorithms: [], competition: { lastUpdated: new Date().toISOString() } };
+            }
+
+            // Ensure algorithms is an array
+            if (compData.algorithms && !Array.isArray(compData.algorithms)) {
+                compData.algorithms = Object.entries(compData.algorithms).map(([k,v]) => ({...v, id: k}));
+            }
+
+            // Inject picks from other live sources as synthetic "algorithms"
+            const now = new Date().toISOString();
+            function injectSource(data, systemName, isClosedSource) {
+                if (!data) return;
+                const picks = Array.isArray(data) ? data : (data.activePicks || data.active_picks || data.picks || []);
+                if (picks.length === 0) return;
+
+                // Group by strategy
+                const byStrat = {};
+                for (const p of picks) {
+                    const strat = p.strategy || p.algorithm || systemName;
+                    if (!byStrat[strat]) byStrat[strat] = { active: [], closed: [] };
+                    const pick = {
+                        symbol: (p.symbol || p.pair || '').replace(/-/g,'').replace(/USD$/,'USDT'),
+                        entryPrice: p.entry_price || p.entryPrice || p.price || 0,
+                        currentPrice: p.current_price || p.currentPrice || p.exit_price || p.exitPrice || 0,
+                        peakPrice: p.peak_price || p.peakPrice || 0,
+                        entryDate: p.timestamp || p.entry_date || p.created_at || now,
+                        direction: (p.direction || p.signal_type || 'LONG').toUpperCase(),
+                        takeProfit: p.take_profit || p.targetPrice || 0,
+                        stopLoss: p.stop_loss || p.stopPrice || 0,
+                        pnlPct: p.realized_pnl_pct || p.pnl_pct || p.unrealized_pnl_pct || 0,
+                        status: p.status || (isClosedSource ? 'CLOSED' : 'ACTIVE'),
+                    };
+                    if (isClosedSource || (p.status || '').toLowerCase().includes('closed')) {
+                        byStrat[strat].closed.push(pick);
+                    } else {
+                        byStrat[strat].active.push(pick);
+                    }
+                }
+
+                for (const [strat, picks] of Object.entries(byStrat)) {
+                    const existing = compData.algorithms.find(a => (a.id || a.name) === strat);
+                    if (existing) {
+                        existing.activePicks = (existing.activePicks || []).concat(picks.active);
+                        existing.closedPicks = (existing.closedPicks || []).concat(picks.closed);
+                    } else {
+                        const wins = picks.closed.filter(p => p.pnlPct > 0).length;
+                        const losses = picks.closed.filter(p => p.pnlPct < 0).length;
+                        const totalPnl = picks.closed.reduce((s,p) => s + (p.pnlPct || 0), 0);
+                        compData.algorithms.push({
+                            id: strat,
+                            name: `${systemName}: ${strat}`,
+                            category: 'crypto',
+                            tier: picks.active.length >= 3 ? 'TIER_1' : 'SCOUT',
+                            startingValue: 10000,
+                            currentValue: 10000 + (totalPnl * 100),
+                            totalReturn: totalPnl,
+                            activePicks: picks.active,
+                            closedPicks: picks.closed,
+                        });
+                    }
+                }
+
+                // Update timestamp to most recent
+                const latest = picks.reduce((best, p) => {
+                    const t = p.timestamp || p.entry_date || '';
+                    return t > best ? t : best;
+                }, '');
+                if (latest > (compData.competition?.lastUpdated || '')) {
+                    if (!compData.competition) compData.competition = {};
+                    compData.competition.lastUpdated = latest;
+                }
+            }
+
+            injectSource(sourceData.alpha, 'Alpha Engine', false);
+            injectSource(sourceData.claws, 'Claws of Doom', false);
+            injectSource(sourceData.mercury2, 'Mercury 2', false);
+            injectSource(sourceData.alpha_closed, 'Alpha Engine', true);
+            injectSource(sourceData.claws_closed, 'Claws of Doom', true);
+            injectSource(sourceData.mercury2_closed, 'Mercury 2', true);
+
+            if (compData.algorithms.length === 0) {
                 document.getElementById('status-bar').textContent = 'Failed to load data from all sources.';
                 return;
             }
@@ -301,12 +392,10 @@
                 }
             }
 
-            // Sort: pump algos first, then by active count
-            allActive.sort((a,b) => {
-                const ap = PUMP_ALGOS.includes(a.algo) ? 1 : 0;
-                const bp = PUMP_ALGOS.includes(b.algo) ? 1 : 0;
-                return bp - ap;
-            });
+            // Sort ALL picks by date descending (newest first)
+            const getTime = p => new Date(p.timestamp || p.entryDate || p.created_at || p.exitDate || '1970-01-01').getTime();
+            allActive.sort((a,b) => getTime(b) - getTime(a));
+            allClosed.sort((a,b) => getTime(b) - getTime(a));
 
             // === STATS BAR ===
             const totalActive = allActive.length;
@@ -344,7 +433,7 @@
             if (allActive.length === 0 && allClosed.length === 0) {
                 tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#888;">No active picks. 91 algorithms scanning every 20 min.</td></tr>';
             } else {
-                const allPicks = [...allActive, ...allClosed.slice(-20)];
+                const allPicks = [...allActive, ...allClosed.slice(0, 20)];
                 tbody.innerHTML = allPicks.map(p => {
                     const sym = p.symbol || p.pair || '??';
                     const entry = parseFloat(p.entryPrice || p.entry_price || 0);
@@ -493,7 +582,7 @@
 
             // === AUDIT LOG TAB ===
             const auditEntries = [];
-            for (const p of allClosed.slice(-30)) {
+            for (const p of allClosed.slice(0, 30)) {
                 auditEntries.push({
                     time: p.exitDate || p.entryDate || p.timestamp || '',
                     algo: p.algo,
