@@ -27,6 +27,33 @@ from .risk_engine import evaluate_signal
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
 log = logging.getLogger("mercury2.scanner")
 
+SCAN_STATE_PATH = DATA_DIR / "last_scan_state.json"
+
+
+def _check_candle_gate(reference_df) -> bool:
+    """Returns True if a new 1h candle has closed since last scan.
+
+    Uses the first symbol's 1h data as the reference candle clock. If the
+    latest candle close timestamp matches the stored one, skip the scan to
+    avoid computing features on incomplete (mid-candle) data.
+    """
+    if reference_df is None or reference_df.empty:
+        return True  # No data = let it try
+    latest_close = str(reference_df.index[-1])
+    if SCAN_STATE_PATH.exists():
+        try:
+            with open(SCAN_STATE_PATH) as f:
+                state = json.load(f)
+            if state.get("last_candle_close") == latest_close:
+                return False
+        except (json.JSONDecodeError, OSError):
+            pass
+    # Update state
+    SCAN_STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with open(SCAN_STATE_PATH, 'w') as f:
+        json.dump({"last_candle_close": latest_close}, f)
+    return True
+
 
 def load_active_picks() -> list[dict]:
     path = DATA_DIR / "active_picks.json"
@@ -172,7 +199,26 @@ def run_scan():
     btc_dom = fetch_btc_dominance()
     log.info(f"  F&G={fng}, BTC dominance={btc_dom:.1f}%")
 
-    # ── 4. Fetch data for all symbols ──
+    # ── 4. Candle-Close Gate: skip if no new candle closed ──
+    _ref_sym = "BTCUSDT" if "BTCUSDT" in SYMBOLS else SYMBOLS[0]
+    _ref_df = fetch_ohlcv(_ref_sym, TIMEFRAME, limit=SCAN_BARS)
+    if not _check_candle_gate(_ref_df):
+        log.info("  Skipping scan: no new 1h candle closed since last scan")
+        # Still resolve existing picks (TP/SL check uses latest prices)
+        # but skip new signal generation
+        _ref_price = {}
+        if not _ref_df.empty:
+            _ref_price[_ref_sym] = float(_ref_df["close"].iloc[-1])
+        still_active, newly_closed, resolution_msgs = resolve_picks(active, _ref_price, now)
+        for msg in resolution_msgs:
+            log.info(msg)
+        closed.extend(newly_closed)
+        save_json(still_active, "active_picks.json")
+        save_json(closed, "closed_picks.json")
+        log.info("=== Scan complete (no new candle) ===")
+        return
+
+    # ── 5. Fetch data for all symbols ──
     latest_prices = {}
     symbol_data = {}
     for sym in SYMBOLS:

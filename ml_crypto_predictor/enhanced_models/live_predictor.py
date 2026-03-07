@@ -16,6 +16,33 @@ from .meta_labeler import apply_meta_filter
 # Cache the expected feature names from the first successful model load
 _MODEL_FEATURE_CACHE: dict[str, list[str]] = {}
 
+SCAN_STATE_PATH = RESULTS_DIR / "last_scan_state.json"
+
+
+def _check_candle_gate(reference_df) -> bool:
+    """Returns True if a new 1h candle has closed since last scan.
+
+    Uses BTCUSDT 1h as the reference candle clock. If the latest candle
+    close timestamp matches the stored one, skip the scan to avoid
+    computing features on incomplete (mid-candle) data.
+    """
+    if reference_df is None or reference_df.empty:
+        return True  # No data = let it try
+    latest_close = str(reference_df.index[-1])
+    if SCAN_STATE_PATH.exists():
+        try:
+            with open(SCAN_STATE_PATH) as f:
+                state = json.load(f)
+            if state.get("last_candle_close") == latest_close:
+                return False
+        except (json.JSONDecodeError, OSError):
+            pass
+    # Update state
+    SCAN_STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with open(SCAN_STATE_PATH, 'w') as f:
+        json.dump({"last_candle_close": latest_close}, f)
+    return True
+
 
 def load_model(pair: str, timeframe: str, variant: str) -> tuple:
     model_path = MODELS_DIR / f"{pair}_{timeframe}_{variant}.joblib"
@@ -85,6 +112,16 @@ def run_live_scan(timeframe: str = "1h", threshold: float = 0.55):
     # Fetch BTC data once for cross-correlation features
     btc_df = _fetch_btc_df(timeframe)
     btc_arg = btc_df if not btc_df.empty else None
+
+    # --- Candle-Close Gate: skip scan if no new 1h candle has closed ---
+    if not _check_candle_gate(btc_df):
+        print(f"  Skipping scan: no new {timeframe} candle closed since last scan")
+        # Return empty result without running inference
+        out_path = RESULTS_DIR / f"live_picks_{timeframe}.json"
+        result = {"active_picks": [], "picks": [], "count": 0, "skipped": "no_new_candle"}
+        with open(out_path, "w") as f:
+            json.dump(result, f, indent=2)
+        return result
 
     for pair in CRYPTO_PAIRS:
         df = fetch_klines(pair, timeframe, limit=100)  # Last 100 bars for features

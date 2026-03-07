@@ -424,6 +424,15 @@ def scan():
     # --- Market Health Gate ---
     btc_health_data = fetch_ohlcv(["BTCUSDT"], "1h", 300)
     btc_df_health = btc_health_data.get("BTCUSDT")
+
+    # --- Candle-Close Gate: skip scan if no new 1h candle has closed ---
+    if not _check_candle_gate(btc_df_health):
+        print(f"  Skipping scan: no new 1h candle closed since last scan")
+        save_picks(active, newly_closed, DATA_DIR)
+        _write_dashboard_data(active, closed, stats, [])
+        print(f"[System E] Scan complete (no new candle).")
+        return
+
     health, health_details = check_market_health(fear_greed, btc_df_health, funding_rates_data)
     print(f"  Market Health: {health.value} | F&G={fear_greed}, BTC trend={health_details.get('btc_trend', '?')}, "
           f"BTC 24h={health_details.get('btc_24h_change', '?')}%, volatility={health_details.get('volatility', '?')}")
