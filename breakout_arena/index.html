@@ -37,10 +37,12 @@ body{background:#0a0a12;color:#e0e0e0;font-family:'Segoe UI',system-ui,-apple-sy
 .equity-chart canvas{width:100%;height:80px}
 .picks-section{padding:12px 16px}
 .picks-section h3{font-size:13px;color:#888;text-transform:uppercase;margin-bottom:8px;letter-spacing:0.5px}
-.pick{background:#1a1a2e;border-radius:6px;padding:10px 12px;margin-bottom:6px;border-left:3px solid #3b82f6}
+.pick{background:#1a1a2e;border-radius:6px;padding:10px 12px;margin-bottom:6px;border-left:3px solid #3b82f6;position:relative}
 .pick.sell{border-left-color:#ef4444}
 .pick.closed-win{border-left-color:#22c55e;opacity:0.8}
 .pick.closed-loss{border-left-color:#ef4444;opacity:0.6}
+.pick.stale-warning{border-right:3px solid #f59e0b}
+.pick.stale-critical{border-right:3px solid #ef4444;background:linear-gradient(90deg,#1a1a2e 0%,#1e1418 100%)}
 .pick-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
 .pick-symbol{font-weight:700;font-size:14px;color:#fff}
 .pick-type{font-size:11px;padding:2px 6px;border-radius:3px;font-weight:600}
@@ -50,6 +52,14 @@ body{background:#0a0a12;color:#e0e0e0;font-family:'Segoe UI',system-ui,-apple-sy
 .pick-details span{color:#ccc}
 .pick-pnl{font-size:13px;font-weight:700;text-align:right}
 .pick-reason{font-size:10px;color:#666;margin-top:4px;font-style:italic}
+.pick-timestamp{display:flex;justify-content:space-between;align-items:center;margin-top:6px;padding-top:6px;border-top:1px solid #2a2a3e;font-size:11px;gap:8px}
+.pick-timestamp .ts-label{color:#666;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;font-size:10px}
+.pick-timestamp .ts-value{color:#aaa;font-family:'Consolas','Courier New',monospace;font-size:11px}
+.freshness-badge{font-size:9px;padding:2px 6px;border-radius:3px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase}
+.freshness-badge.fresh{background:#22c55e22;color:#22c55e;border:1px solid #22c55e44}
+.freshness-badge.stale{background:#f59e0b22;color:#f59e0b;border:1px solid #f59e0b44}
+.freshness-badge.critical{background:#ef444422;color:#ef4444;border:1px solid #ef444444;animation:pulse-red 2s infinite}
+@keyframes pulse-red{0%,100%{opacity:1}50%{opacity:0.6}}
 .market-ctx{padding:12px 16px;border-top:1px solid #2a2a3e}
 .market-ctx h3{font-size:13px;color:#888;text-transform:uppercase;margin-bottom:8px}
 .ctx-pills{display:flex;gap:6px;flex-wrap:wrap}
@@ -122,11 +132,29 @@ function fmtPct(n) { return n != null ? (n >= 0 ? '+' : '') + Number(n).toFixed(
 
 function pnlClass(n) { return n > 0 ? 'positive' : n < 0 ? 'negative' : ''; }
 
+function getAgeBadge(ts) {
+  if (!ts) return {cls:'stale', label:'NO DATE', hours:999, staleClass:'stale-critical'};
+  const d = new Date(ts);
+  if (isNaN(d)) return {cls:'stale', label:'INVALID', hours:999, staleClass:'stale-critical'};
+  const hours = (Date.now() - d.getTime()) / 3600000;
+  if (hours < 24) return {cls:'fresh', label:'FRESH', hours, staleClass:''};
+  if (hours < 72) return {cls:'stale', label: Math.floor(hours/24)+'d STALE', hours, staleClass:'stale-warning'};
+  return {cls:'critical', label: Math.floor(hours/24)+'d STALE', hours, staleClass:'stale-critical'};
+}
+
+function fmtTimestamp(ts) {
+  if (!ts) return 'N/A';
+  return ts.replace(/T.*/, ' ') || ts;
+}
+
 function renderPick(p, closed=false) {
   const isBuy = p.signal_type === 'BUY';
   const pnl = closed ? (p.net_pnl_pct || p.gross_pnl_pct || 0) : (p.unrealized_pnl_pct || 0);
-  const cls = closed ? (pnl >= 0 ? 'closed-win' : 'closed-loss') : (isBuy ? '' : 'sell');
-  return `<div class="pick ${cls}">
+  const ts = p.timestamp || p.closed_at || null;
+  const tsDisplay = p.timestamp_est || (p.closed_at ? new Date(p.closed_at).toLocaleString() : '') || '';
+  const age = getAgeBadge(ts);
+  const baseCls = closed ? (pnl >= 0 ? 'closed-win' : 'closed-loss') : (isBuy ? '' : 'sell');
+  return `<div class="pick ${baseCls} ${age.staleClass}">
     <div class="pick-header">
       <span class="pick-symbol">${p.symbol}</span>
       <span class="pick-type ${isBuy?'buy':'sell'}">${p.signal_type}</span>
@@ -138,7 +166,10 @@ function renderPick(p, closed=false) {
       R:R: <span>${fmt(p.risk_reward,1)}</span>
     </div>
     <div class="pick-pnl ${pnlClass(pnl)}">${fmtPct(pnl)}${closed?' (closed)':''}</div>
-    <div style="font-size:10px;color:#666;margin-top:4px">${p.timestamp_est || p.closed_at || p.timestamp || ''}</div>
+    <div class="pick-timestamp">
+      <div><span class="ts-label">${closed ? 'Closed:' : 'Opened:'}</span> <span class="ts-value">${tsDisplay}</span></div>
+      <span class="freshness-badge ${age.cls}">${age.label}</span>
+    </div>
     ${p.pick_reason ? '<div class="pick-reason">'+p.pick_reason+'</div>' : ''}
   </div>`;
 }
