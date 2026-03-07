@@ -38,6 +38,7 @@ from shared.strategy_health import filter_signals_by_health
 from shared.symbol_lock import filter_signals_by_lock
 from shared.revision_marker import check_revision
 from shared.meta_labeler import filter_signals_batch as meta_label_filter
+from shared.feature_snapshot import snapshot_from_dict
 
 VERSION = "1.0.0"
 SYSTEM_NAME = "system_d_carry"
@@ -47,6 +48,7 @@ MIN_RR = 1.5
 MIN_CONFIDENCE = 0.52  # lowered from 0.60 — cold-start fix: allow trades through to accumulate data
 EST = timezone(timedelta(hours=-5))
 SCAN_FREQUENCY = "Every 30 minutes"
+SCAN_STATE_PATH = os.path.join(DATA_DIR, "last_scan_state.json")
 
 # Funding rate thresholds (research-backed)
 FUNDING_SHORT_THRESHOLD = 0.0003   # 0.03% — longs overleveraged, pay shorts
@@ -205,6 +207,31 @@ def generate_funding_signals(
 # Main Scan
 # ---------------------------------------------------------------------------
 
+def _check_candle_gate(reference_df) -> bool:
+    """Returns True if a new 1h candle has closed since last scan.
+
+    Uses BTCUSDT 1h as the reference candle clock. If the latest candle
+    close timestamp matches the stored one, skip the scan to avoid
+    computing features on incomplete (mid-candle) data.
+    """
+    if reference_df is None or len(reference_df) == 0:
+        return True  # No data = let it try
+    latest_close = str(reference_df.index[-1])
+    if os.path.exists(SCAN_STATE_PATH):
+        try:
+            with open(SCAN_STATE_PATH) as f:
+                state = json.load(f)
+            if state.get("last_candle_close") == latest_close:
+                return False
+        except (json.JSONDecodeError, OSError):
+            pass
+    # Update state
+    os.makedirs(os.path.dirname(SCAN_STATE_PATH), exist_ok=True)
+    with open(SCAN_STATE_PATH, 'w') as f:
+        json.dump({"last_candle_close": latest_close}, f)
+    return True
+
+
 def scan():
     """Main scan cycle for System D — The Carry Trade."""
     now = datetime.now(timezone.utc)
@@ -273,6 +300,15 @@ def scan():
     # --- Market Health Gate ---
     btc_health_data = fetch_ohlcv(["BTCUSDT"], "1h", 300)
     btc_df_health = btc_health_data.get("BTCUSDT")
+
+    # --- Candle-Close Gate: skip scan if no new 1h candle has closed ---
+    if not _check_candle_gate(btc_df_health):
+        print(f"  Skipping scan: no new 1h candle closed since last scan")
+        save_picks(active, newly_closed, DATA_DIR)
+        _write_dashboard_data(active, closed, stats, {})
+        print(f"[System D] Scan complete (no new candle).")
+        return
+
     health, health_details = check_market_health(fear_greed, btc_df_health, funding_rates)
     print(f"  Market Health: {health.value} | F&G={fear_greed}, BTC trend={health_details.get('btc_trend', '?')}, "
           f"BTC 24h={health_details.get('btc_24h_change', '?')}%, volatility={health_details.get('volatility', '?')}")
@@ -487,10 +523,25 @@ def scan():
         # --- Attach full signal metadata ---
         current_price = float(df[close_col].iloc[-1])
 
+        # Capture feature snapshot at entry time (Design 3E)
+        _entry_features = {
+            "close": float(df[close_col].iloc[-1]),
+            "high": float(df[high_col].iloc[-1]),
+            "low": float(df[low_col].iloc[-1]),
+            "volume": float(df[vol_col].iloc[-1]),
+            "atr_14": float(atr_vals.iloc[-1]) if len(atr_vals) > 0 else 0.0,
+            "rsi_14": rsi_val,
+            "funding_rate": current_rate,
+            "funding_percentile": funding_pctile,
+            "fear_greed": fear_greed,
+            "confidence": sig["confidence"],
+        }
+
         sig.update({
             "take_profit": round(tp, 8),
             "stop_loss": round(sl, 8),
             "risk_reward": round(rr, 2),
+            "features": snapshot_from_dict(_entry_features),
             "tp_sl_method": "atr_4h_2.5x_1.5x",
             "timeframe": "4h",
             "market_health": health.value,

@@ -47,6 +47,32 @@ MIN_RR = 1.5
 MIN_CONFIDENCE = 0.55  # raised from 0.40 — stop accepting garbage picks
 EST = timezone(timedelta(hours=-5))
 SCAN_FREQUENCY = "Every 30 minutes"
+SCAN_STATE_PATH = os.path.join(DATA_DIR, "last_scan_state.json")
+
+
+def _check_candle_gate(reference_df) -> bool:
+    """Returns True if a new 1h candle has closed since last scan.
+
+    Uses BTCUSDT 1h as the reference candle clock. If the latest candle
+    close timestamp matches the stored one, skip the scan to avoid
+    computing features on incomplete (mid-candle) data.
+    """
+    if reference_df is None or len(reference_df) == 0:
+        return True  # No data = let it try
+    latest_close = str(reference_df.index[-1])
+    if os.path.exists(SCAN_STATE_PATH):
+        try:
+            with open(SCAN_STATE_PATH) as f:
+                state = json.load(f)
+            if state.get("last_candle_close") == latest_close:
+                return False
+        except (json.JSONDecodeError, OSError):
+            pass
+    # Update state
+    os.makedirs(os.path.dirname(SCAN_STATE_PATH), exist_ok=True)
+    with open(SCAN_STATE_PATH, 'w') as f:
+        json.dump({"last_candle_close": latest_close}, f)
+    return True
 
 
 def scan():
@@ -117,6 +143,16 @@ def scan():
     # --- Market Health Gate ---
     btc_health_data = fetch_ohlcv(["BTCUSDT"], "1h", 300)
     btc_df_health = btc_health_data.get("BTCUSDT")
+
+    # --- Candle-Close Gate: skip scan if no new 1h candle has closed ---
+    if not _check_candle_gate(btc_df_health):
+        print(f"  Skipping scan: no new 1h candle closed since last scan")
+        save_picks(active, newly_closed, DATA_DIR)
+        _write_dashboard_data(active, closed, stats, "range_bound", 0.0)
+        _send_status(active, closed, stats, "range_bound", 0.0)
+        print(f"[System B] Scan complete (no new candle).")
+        return
+
     health, health_details = check_market_health(fear_greed, btc_df_health, funding_rates)
     print(f"  Market Health: {health.value} | F&G={fear_greed}, BTC trend={health_details.get('btc_trend','?')}, "
           f"BTC 24h={health_details.get('btc_24h_change','?')}%, volatility={health_details.get('volatility','?')}")

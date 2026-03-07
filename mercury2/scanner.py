@@ -8,7 +8,7 @@ Loads pre-trained models, fetches latest candles, runs inference through
 the risk engine, outputs active_picks.json + top_gainers.json.
 """
 
-import logging, json, sys, time, numpy as np, pandas as pd
+import logging, json, sys, time, math, numpy as np, pandas as pd
 from datetime import datetime, timezone
 
 from .config import (
@@ -260,6 +260,14 @@ def run_scan():
         )
 
         if trade:
+            # Capture feature snapshot at entry time (Design 3E)
+            _feat_snapshot = {}
+            for col in FEATURE_COLS:
+                val = float(X[col].iloc[0]) if col in X.columns else 0.0
+                if math.isnan(val) or math.isinf(val):
+                    val = 0.0
+                _feat_snapshot[col] = val
+            trade["features"] = _feat_snapshot
             trade["timestamp"] = now.isoformat()
             trade["timestamp_est"] = now.strftime("%Y-%m-%d %I:%M %p UTC")
             trade["system"] = SYSTEM_NAME

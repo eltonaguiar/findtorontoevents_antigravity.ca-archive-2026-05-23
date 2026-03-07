@@ -47,6 +47,7 @@ from shared.strategy_health import filter_signals_by_health
 from shared.symbol_lock import filter_signals_by_lock
 from shared.revision_marker import check_revision
 from shared.meta_labeler import filter_signals_batch as meta_label_filter
+from shared.feature_snapshot import snapshot_from_array
 
 VERSION = "1.0.0"
 SYSTEM_NAME = "system_c_deeplearn"
@@ -54,6 +55,7 @@ SYSTEM_LABEL = "The Neural Net"
 DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
 EST = timezone(timedelta(hours=-5))
 SCAN_FREQUENCY = "Every 30 minutes"
+SCAN_STATE_PATH = os.path.join(DATA_DIR, "last_scan_state.json")
 MODEL_DIR = os.path.join(os.path.dirname(__file__), "models")
 MODEL_PATH = os.path.join(MODEL_DIR, "gru_attention.pt")
 SCALER_PATH = os.path.join(MODEL_DIR, "feature_scaler.joblib")
@@ -73,6 +75,15 @@ ENTRY_THRESHOLD = 0.65      # minimum entry probability
 MIN_RR = 1.5                # minimum risk-reward ratio
 SEQ_LEN = _ARCH_CFG.get("seq_len", 200)  # sequence length for model input
 NUM_FEATURES = 25  # was 24 — added fractional differentiation (Lopez de Prado AFML Ch.5)
+# Feature names matching build_features_for_inference column order (Design 3E)
+_FEATURE_NAMES = [
+    "open_norm", "high_norm", "low_norm", "close_norm", "volume_norm",  # 0-4
+    "rsi_14", "macd_hist", "bb_pctb", "vol_ratio_20", "atr_norm",       # 5-9
+    "hour_sin", "hour_cos", "btc_return", "fear_greed", "funding_rate", "price_ema200",  # 10-15
+    "log_return", "lag_3", "lag_5", "lag_10", "lag_20",                  # 16-20
+    "fib_position", "dist_fib_618", "vol_zscore",                        # 21-23
+    "close_fracdiff",                                                     # 24
+]
 
 
 def load_model():
@@ -333,6 +344,7 @@ def run_inference(model, scaler_primary, scaler_1h, df_primary, df_1h,
             float(tp_dist.cpu().item()),
             float(sl_dist.cpu().item()),
             attn_weights.cpu().numpy() if attn_weights is not None else None,
+            seq_primary[-1],  # last row of feature vector for snapshot (Design 3E)
         )
 
     except Exception as e:
@@ -361,6 +373,31 @@ def calibrate_confidence(raw_prob: float, temperature: float = 2.5) -> float:
 
     # Hard cap: bootstrap model max 75% confidence
     return min(calibrated, 0.75)
+
+
+def _check_candle_gate(reference_df) -> bool:
+    """Returns True if a new 1h candle has closed since last scan.
+
+    Uses BTCUSDT 1h as the reference candle clock. If the latest candle
+    close timestamp matches the stored one, skip the scan to avoid
+    computing features on incomplete (mid-candle) data.
+    """
+    if reference_df is None or len(reference_df) == 0:
+        return True  # No data = let it try
+    latest_close = str(reference_df.index[-1])
+    if os.path.exists(SCAN_STATE_PATH):
+        try:
+            with open(SCAN_STATE_PATH) as f:
+                state = json.load(f)
+            if state.get("last_candle_close") == latest_close:
+                return False
+        except (json.JSONDecodeError, OSError):
+            pass
+    # Update state
+    os.makedirs(os.path.dirname(SCAN_STATE_PATH), exist_ok=True)
+    with open(SCAN_STATE_PATH, 'w') as f:
+        json.dump({"last_candle_close": latest_close}, f)
+    return True
 
 
 def scan():
@@ -460,6 +497,18 @@ def scan():
     # 15m removed — too noisy for crypto, destroys profitability via transaction costs
     btc_4h = fetch_single("BTCUSDT", "4h", SEQ_LEN + 50)
     btc_1h = fetch_single("BTCUSDT", "1h", SEQ_LEN + 50)
+
+    # --- Candle-Close Gate: skip scan if no new 1h candle has closed ---
+    if not _check_candle_gate(btc_1h):
+        print(f"  Skipping scan: no new 1h candle closed since last scan")
+        all_closed = closed + newly_closed
+        save_picks(active, newly_closed, DATA_DIR)
+        stats = compute_stats(all_closed)
+        _write_dashboard_data(active, all_closed, stats, model_loaded=(model is not None))
+        _send_status(active, all_closed, stats)
+        print(f"[System C] Scan complete (no new candle).")
+        return
+
     btc_ret_4h_series = btc_4h["Close"].pct_change().fillna(0) if btc_4h is not None else None
     btc_ret_1h_series = btc_1h["Close"].pct_change().fillna(0) if btc_1h is not None else None
 
@@ -567,7 +616,7 @@ def scan():
         if result is None:
             continue
 
-        raw_prob, tp_dist_atr, sl_dist_atr, attn_weights = result
+        raw_prob, tp_dist_atr, sl_dist_atr, attn_weights, _last_feat_row = result
 
         # Calibrate overconfident neural net output (temperature scaling)
         # T=2.5: moderate compression (0.93→0.73, 0.85→0.64, 0.70→0.56)
@@ -751,6 +800,7 @@ def scan():
             "atr_value": round(atr_now, 8),
             "rsi_value": round(rsi_val, 2),
             "position_size_pct": round(pos_size * 100, 2),
+            "features": snapshot_from_array(_last_feat_row, _FEATURE_NAMES),
             "strategy": "gru_attention",
             "tp_sl_method": "neural_net",
             "timeframe": "4h",

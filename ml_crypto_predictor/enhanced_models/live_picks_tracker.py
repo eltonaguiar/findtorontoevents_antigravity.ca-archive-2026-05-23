@@ -47,6 +47,33 @@ from .config import CRYPTO_PAIRS, TIMEFRAMES, TPSL_CONFIG, BINANCE_SPOT_BASE
 from .data_fetcher import fetch_klines
 from .feature_engine import build_features
 from .meta_labeler import apply_meta_filter
+import math
+
+
+def _sanitize_features(features_row) -> dict:
+    """Convert a feature row (Series/array/dict) to JSON-safe dict (Design 3E)."""
+    result = {}
+    if hasattr(features_row, 'items'):
+        # pandas Series or dict
+        for k, v in features_row.items():
+            try:
+                val = float(v)
+            except (TypeError, ValueError):
+                val = 0.0
+            if math.isnan(val) or math.isinf(val):
+                val = 0.0
+            result[str(k)] = val
+    elif hasattr(features_row, '__len__'):
+        # numpy array
+        for i, v in enumerate(features_row):
+            try:
+                val = float(v)
+            except (TypeError, ValueError):
+                val = 0.0
+            if math.isnan(val) or math.isinf(val):
+                val = 0.0
+            result[f"feature_{i}"] = val
+    return result
 
 
 def get_current_price(symbol: str) -> Optional[float]:
@@ -441,6 +468,7 @@ def generate_predictions() -> list:
                 "stop_loss": round(sl_price, 8),
                 "probability": round(directional_confidence, 4),
                 "confidence": confidence,
+                "features": _sanitize_features(latest_features.iloc[0]),
                 "model_variant": best_variant,
                 "generated_at": now.isoformat(),
                 "generated_at_est": est_now.strftime("%Y-%m-%d %I:%M %p EST"),

@@ -26,6 +26,7 @@ from shared.strategy_health import filter_signals_by_health
 from shared.symbol_lock import filter_signals_by_lock
 from shared.revision_marker import check_revision
 from shared.meta_labeler import filter_signals_batch as meta_label_filter
+from shared.feature_snapshot import snapshot_from_dict
 
 VERSION = "1.0.0"
 SYSTEM_NAME = "system_e_momentum"
@@ -37,6 +38,7 @@ SCAN_FREQUENCY = "Every 30 minutes"
 TOP_N = 3   # buy top 3
 BOTTOM_N = 3  # sell bottom 3
 EST = timezone(timedelta(hours=-5))
+SCAN_STATE_PATH = os.path.join(DATA_DIR, "last_scan_state.json")
 
 
 def rank_momentum(data: dict) -> list[dict]:
@@ -284,6 +286,22 @@ def _generate_signals(rankings: list[dict], data: dict, active_symbols: set,
         # Momentum rank position
         rank_pos = next((i for i, r in enumerate(rankings) if r["pair"] == pair), -1) + 1
 
+        # Capture feature snapshot at entry time (Design 3E)
+        _entry_features = {
+            "close": entry_price,
+            "ret_7d": ret_7d,
+            "ret_30d": ret_30d,
+            "rsi_14": rsi_now,
+            "ema20": ema20_val,
+            "ema50": ema50_val,
+            "vol_ratio": vol_ratio,
+            "atr_14": float(atr_vals.iloc[-1]) if len(atr_vals) > 0 else 0.0,
+            "momentum_rank": rank_pos,
+            "fear_greed": fear_greed,
+            "funding_rate": funding_rates.get(pair, 0.0),
+            "confidence": confidence,
+        }
+
         sig = {
             "symbol": pair,
             "signal_type": signal_type,
@@ -293,6 +311,7 @@ def _generate_signals(rankings: list[dict], data: dict, active_symbols: set,
             "stop_loss": round(sl, 8),
             "risk_reward": round(rr, 2),
             "confidence": confidence,
+            "features": snapshot_from_dict(_entry_features),
             "market_health": health.value,
             "timestamp": now.isoformat(),
             "system": SYSTEM_NAME,
@@ -329,6 +348,31 @@ def _generate_signals(rankings: list[dict], data: dict, active_symbols: set,
             sell_count += 1
 
     return signals
+
+
+def _check_candle_gate(reference_df) -> bool:
+    """Returns True if a new 1h candle has closed since last scan.
+
+    Uses BTCUSDT 1h as the reference candle clock. If the latest candle
+    close timestamp matches the stored one, skip the scan to avoid
+    computing features on incomplete (mid-candle) data.
+    """
+    if reference_df is None or len(reference_df) == 0:
+        return True  # No data = let it try
+    latest_close = str(reference_df.index[-1])
+    if os.path.exists(SCAN_STATE_PATH):
+        try:
+            with open(SCAN_STATE_PATH) as f:
+                state = json.load(f)
+            if state.get("last_candle_close") == latest_close:
+                return False
+        except (json.JSONDecodeError, OSError):
+            pass
+    # Update state
+    os.makedirs(os.path.dirname(SCAN_STATE_PATH), exist_ok=True)
+    with open(SCAN_STATE_PATH, 'w') as f:
+        json.dump({"last_candle_close": latest_close}, f)
+    return True
 
 
 def scan():
