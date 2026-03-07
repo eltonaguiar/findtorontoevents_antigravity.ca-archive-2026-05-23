@@ -237,6 +237,27 @@ a:hover { text-decoration: underline; }
   font-size: 14px;
 }
 
+/* Agreement Matrix */
+.matrix-table { border-collapse: collapse; width: 100%; font-family: 'Consolas', 'Fira Code', monospace; font-size: 13px; }
+.matrix-table th { background: #0f1628; color: var(--text-dim); font-size: 11px; text-transform: uppercase; letter-spacing: 0.3px; padding: 8px 6px; text-align: center; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.matrix-table th:first-child { text-align: left; min-width: 140px; }
+.matrix-table td { padding: 6px; text-align: center; border-bottom: 1px solid #1a1a30; position: relative; }
+.matrix-table td:first-child { text-align: left; font-size: 12px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px; }
+.matrix-table tr:hover { background: var(--card-hover); }
+.matrix-table .agree-row td { border-top: 2px solid var(--border); font-weight: 700; font-size: 12px; background: rgba(15,22,40,0.6); }
+.matrix-cell { cursor: default; font-size: 15px; font-weight: 700; }
+.matrix-cell-long { color: var(--green); }
+.matrix-cell-short { color: var(--red); }
+.matrix-cell-dash { color: #333; font-size: 12px; }
+.matrix-tooltip { display: none; position: absolute; z-index: 9999; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); min-width: 220px; max-width: 300px; background: #12122a; border: 1px solid var(--purple); border-radius: 8px; padding: 10px 12px; box-shadow: 0 8px 32px rgba(0,0,0,0.6); font-size: 11px; line-height: 1.5; color: var(--text); text-align: left; pointer-events: none; white-space: normal; }
+.matrix-tooltip::after { content: ''; position: absolute; top: 100%; left: 50%; transform: translateX(-50%); border: 6px solid transparent; border-top-color: var(--purple); }
+.matrix-cell-wrap { position: relative; display: inline-block; }
+.matrix-cell-wrap:hover .matrix-tooltip { display: block; }
+.agree-strong-long { color: var(--green); text-shadow: 0 0 6px rgba(76,175,80,0.4); }
+.agree-strong-short { color: var(--red); text-shadow: 0 0 6px rgba(244,67,54,0.4); }
+.agree-moderate { color: var(--yellow); }
+.agree-weak { color: var(--text-dim); }
+
 /* Responsive */
 @media (max-width: 768px) {
   .summary-row { grid-template-columns: repeat(2, 1fr); }
@@ -293,6 +314,15 @@ a:hover { text-decoration: underline; }
   </div>
   <button id="btn-refresh" style="background:var(--card);color:var(--cyan);border:1px solid var(--cyan);border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:auto;" title="Data auto-refreshes every 15 min. Click to force page reload.">&#x21bb; Refresh</button>
   <button id="btn-full-refresh" style="background:var(--card);color:#f59e0b;border:1px solid #f59e0b;border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:4px;" title="Trigger full pipeline refresh (all data sources). Takes ~3-5 min.">🔄 Full Refresh</button>
+</div>
+
+<!-- Cross-System Agreement Matrix -->
+<div id="agreement-matrix" style="margin-bottom:16px;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:16px;display:none;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+    <h2 style="font-size:16px;font-weight:700;letter-spacing:0.5px;">Cross-System Agreement Matrix</h2>
+    <span id="matrix-timestamp" style="font-size:11px;color:var(--text-dim);"></span>
+  </div>
+  <div id="matrix-body" style="overflow-x:auto;"></div>
 </div>
 
 <div class="tab-bar" id="tab-bar">
@@ -1796,6 +1826,152 @@ el('btn-full-refresh').addEventListener('click', () => {
   });
 });
 
+// ── Cross-System Agreement Matrix ──
+function renderAgreementMatrix() {
+  const TRACKED_SYMBOLS = ['BTCUSDT','ETHUSDT','SOLUSDT','XRPUSDT','DOGEUSDT','BNBUSDT','ADAUSDT','AVAXUSDT','LINKUSDT','DOTUSDT','NEARUSDT','FILUSDT','RENDERUSDT','SUIUSDT','HBARUSDT'];
+  const picks = D.picks?.active || [];
+  if (!picks.length) { el('agreement-matrix').style.display = 'none'; return; }
+
+  // Normalize symbol to XXXUSDT format
+  function normSym(s) {
+    s = (s||'').toUpperCase().replace(/-/g,'').replace(/\/.*$/,'');
+    if (s.endsWith('USD') && !s.endsWith('USDT')) s += 'T';
+    if (!s.endsWith('USDT') && !s.endsWith('USD')) s += 'USDT';
+    return s;
+  }
+  function shortSym(s) { return s.replace(/USDT$/,''); }
+
+  // Build map: system -> symbol -> [{direction, strategy, entry, tp, sl, confidence}]
+  const sysMap = {};
+  for (const p of picks) {
+    const sym = normSym(p.symbol);
+    if (!TRACKED_SYMBOLS.includes(sym)) continue;
+    const sys = p.source_system || 'unknown';
+    const dir = (p.direction || '').toUpperCase();
+    if (dir !== 'LONG' && dir !== 'SHORT') continue;
+    if (!sysMap[sys]) sysMap[sys] = {};
+    if (!sysMap[sys][sym]) sysMap[sys][sym] = [];
+    sysMap[sys][sym].push({
+      direction: dir,
+      strategy: p.strategy || '?',
+      entry: p.entry_price,
+      tp: p.take_profit,
+      sl: p.stop_loss,
+      confidence: p.confidence
+    });
+  }
+
+  // Filter symbols to only those with 2+ systems signaling
+  const symSignalCount = {};
+  for (const sym of TRACKED_SYMBOLS) {
+    let count = 0;
+    for (const sys of Object.keys(sysMap)) {
+      if (sysMap[sys][sym] && sysMap[sys][sym].length > 0) count++;
+    }
+    symSignalCount[sym] = count;
+  }
+  const activeSyms = TRACKED_SYMBOLS.filter(s => symSignalCount[s] >= 2);
+
+  if (!activeSyms.length) { el('agreement-matrix').style.display = 'none'; return; }
+
+  // Sort systems by number of active signals (most first)
+  const systems = Object.keys(sysMap).sort((a, b) => {
+    const cntA = activeSyms.reduce((n, s) => n + (sysMap[a][s] ? 1 : 0), 0);
+    const cntB = activeSyms.reduce((n, s) => n + (sysMap[b][s] ? 1 : 0), 0);
+    return cntB - cntA;
+  });
+
+  // Compute agreement row
+  const agreeData = {};
+  for (const sym of activeSyms) {
+    let longs = 0, shorts = 0;
+    for (const sys of systems) {
+      const entries = sysMap[sys][sym] || [];
+      for (const e of entries) {
+        if (e.direction === 'LONG') longs++;
+        else if (e.direction === 'SHORT') shorts++;
+      }
+    }
+    agreeData[sym] = { longs, shorts };
+  }
+
+  // Build table header
+  let html = '<table class="matrix-table"><thead><tr><th>System</th>';
+  for (const sym of activeSyms) {
+    html += '<th>' + shortSym(sym) + '</th>';
+  }
+  html += '</tr></thead><tbody>';
+
+  // System rows
+  for (const sys of systems) {
+    const displayName = sys.replace(/_/g, ' ');
+    html += '<tr><td title="' + sys + '">' + displayName + '</td>';
+    for (const sym of activeSyms) {
+      const entries = sysMap[sys][sym] || [];
+      if (!entries.length) {
+        html += '<td><span class="matrix-cell matrix-cell-dash">&mdash;</span></td>';
+      } else {
+        // Determine dominant direction (if mixed, show both)
+        const hasLong = entries.some(e => e.direction === 'LONG');
+        const hasShort = entries.some(e => e.direction === 'SHORT');
+        let arrow = '', cellClass = '';
+        if (hasLong && hasShort) {
+          arrow = '<span class="matrix-cell-long">&blacktriangle;</span><span class="matrix-cell-short">&blacktriangledown;</span>';
+          cellClass = '';
+        } else if (hasLong) {
+          arrow = '&blacktriangle;';
+          cellClass = 'matrix-cell-long';
+        } else {
+          arrow = '&blacktriangledown;';
+          cellClass = 'matrix-cell-short';
+        }
+        // Build tooltip content
+        let tipHtml = '<div style="font-weight:700;color:var(--cyan);margin-bottom:4px;">' + shortSym(sym) + ' — ' + displayName + '</div>';
+        for (const e of entries) {
+          const dirColor = e.direction === 'LONG' ? 'var(--green)' : 'var(--red)';
+          tipHtml += '<div style="border-top:1px solid var(--border);padding-top:4px;margin-top:4px;">';
+          tipHtml += '<div><span style="color:' + dirColor + ';font-weight:600;">' + e.direction + '</span> — ' + (e.strategy || '?') + '</div>';
+          tipHtml += '<div style="display:flex;gap:12px;margin-top:2px;">';
+          tipHtml += '<span>Entry: <b>' + (e.entry != null ? Number(e.entry).toLocaleString(undefined,{maximumFractionDigits:6}) : '?') + '</b></span>';
+          tipHtml += '</div><div style="display:flex;gap:12px;">';
+          tipHtml += '<span style="color:var(--green)">TP: ' + (e.tp != null ? Number(e.tp).toLocaleString(undefined,{maximumFractionDigits:6}) : '?') + '</span>';
+          tipHtml += '<span style="color:var(--red)">SL: ' + (e.sl != null ? Number(e.sl).toLocaleString(undefined,{maximumFractionDigits:6}) : '?') + '</span>';
+          tipHtml += '</div>';
+          if (e.confidence != null) {
+            const confPct = (e.confidence * 100).toFixed(0);
+            tipHtml += '<div>Confidence: <b style="color:var(--yellow)">' + confPct + '%</b></div>';
+          }
+          tipHtml += '</div>';
+        }
+        html += '<td><div class="matrix-cell-wrap"><span class="matrix-cell ' + cellClass + '">' + arrow + '</span>';
+        html += '<div class="matrix-tooltip">' + tipHtml + '</div></div></td>';
+      }
+    }
+    html += '</tr>';
+  }
+
+  // AGREE row
+  html += '<tr class="agree-row"><td style="font-weight:700;color:var(--cyan);text-transform:uppercase;font-size:11px;letter-spacing:0.5px;">Agree</td>';
+  for (const sym of activeSyms) {
+    const a = agreeData[sym];
+    const dominant = a.longs >= a.shorts ? a.longs : a.shorts;
+    const dominantDir = a.longs >= a.shorts ? 'LONG' : 'SHORT';
+    let cls = 'agree-weak';
+    if (dominant >= 3) cls = dominantDir === 'LONG' ? 'agree-strong-long' : 'agree-strong-short';
+    else if (dominant >= 2) cls = 'agree-moderate';
+    const label = dominant + (dominantDir === 'LONG' ? ' L' : ' S');
+    const detail = a.longs + ' Long / ' + a.shorts + ' Short';
+    html += '<td title="' + detail + '"><span class="' + cls + '">' + label + '</span></td>';
+  }
+  html += '</tr>';
+
+  html += '</tbody></table>';
+
+  el('matrix-body').innerHTML = html;
+  el('matrix-timestamp').textContent = D.generated_at ? 'Data: ' + new Date(D.generated_at).toLocaleString('en-US', { timeZone: 'America/New_York' }) + ' EST' : '';
+  el('agreement-matrix').style.display = 'block';
+}
+
 // ── Initial render ──
 function init() {
   if (!D.generated_at) {
@@ -1804,6 +1980,7 @@ function init() {
   }
   renderSummary();
   populateFilters();
+  renderAgreementMatrix();
   renderOverview();
   renderPicks();
   // Fetch live prices and update PnL after initial render

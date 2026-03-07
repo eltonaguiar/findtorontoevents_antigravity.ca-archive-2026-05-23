@@ -39,6 +39,9 @@
   .badge-tp { background: rgba(34,197,94,0.25); color: var(--green); border: 1px solid var(--green); }
   .badge-sl { background: rgba(239,68,68,0.25); color: var(--red); border: 1px solid var(--red); }
   .badge-open { background: rgba(59,130,246,0.15); color: var(--blue); }
+  .badge-await { background: rgba(234,179,8,0.15); color: var(--yellow); }
+  .badge-stale { background: rgba(239,68,68,0.12); color: var(--red); font-weight: 700; }
+  .stale-row { background: rgba(239,68,68,0.04); }
   .badge-consensus { background: rgba(139,92,246,0.2); color: var(--accent); border: 1px solid var(--accent); }
   .conf-bar { display: inline-block; height: 6px; border-radius: 3px; background: var(--border); width: 60px; vertical-align: middle; margin-left: 6px; }
   .conf-fill { height: 100%; border-radius: 3px; }
@@ -153,8 +156,8 @@
 <div class="section">
   <div class="section-title">Consensus Picks (>=3 Systems Agree) <span id="consensus-filter-count" style="font-size:12px;color:var(--muted);font-weight:normal"></span></div>
   <table>
-    <thead><tr><th>Symbol</th><th>Direction</th><th>Confidence</th><th>Entry</th><th>Live</th><th>P&L</th><th>TP</th><th>SL</th><th>Status</th><th>Systems</th></tr></thead>
-    <tbody id="consensus-body"><tr><td colspan="10" class="loading">Loading consensus picks...</td></tr></tbody>
+    <thead><tr><th>Symbol</th><th>Direction</th><th>Confidence</th><th>Consensus Time (EST)</th><th>Entry</th><th>Live</th><th>P&L</th><th>TP</th><th>SL</th><th>Status</th><th>Systems</th></tr></thead>
+    <tbody id="consensus-body"><tr><td colspan="11" class="loading">Loading consensus picks...</td></tr></tbody>
   </table>
 </div>
 
@@ -480,11 +483,14 @@ async function loadAllPicks() {
   await fetchPrices(pickSymbols);
 
   // Phase 3: compute live PnL and status with updated prices
+  // If no live price available, use entry price as fallback (avoids "NO PRICE" errors)
   const allPicks = rawPicks.map(p => {
-    const live = prices[p.symbol] || 0;
-    const pnl = live && p.entry ? computePnl(p.entry, live, p.dir) : null;
-    const status = live && p.entry ? checkTpSl(p.entry, live, p.tp, p.sl, p.dir) : 'NO PRICE';
-    return { ...p, live, pnl, status };
+    const liveRaw = prices[p.symbol] || 0;
+    const hasLivePrice = liveRaw > 0;
+    const live = hasLivePrice ? liveRaw : p.entry;  // fallback to entry price
+    const pnl = hasLivePrice && p.entry ? computePnl(p.entry, live, p.dir) : null;
+    const status = p.entry ? (hasLivePrice ? checkTpSl(p.entry, live, p.tp, p.sl, p.dir) : 'AWAITING PRICE') : 'NO ENTRY';
+    return { ...p, live, pnl, status, hasLivePrice };
   });
 
   return { allPicks, systemStats };
@@ -497,33 +503,55 @@ async function loadConsensus() {
 function renderConsensus(consensus) {
   _lastConsensus = consensus;
   const tbody = document.getElementById('consensus-body');
+  // Sort consensus by generated_at descending (newest first)
+  consensus.sort((a, b) => {
+    const tA = a.generated_at ? new Date(a.generated_at).getTime() : 0;
+    const tB = b.generated_at ? new Date(b.generated_at).getTime() : 0;
+    return (tB || 0) - (tA || 0);
+  });
   const filtered = _dirFilter === 'ALL' ? consensus : consensus.filter(p => (p.direction || '').toUpperCase() === _dirFilter);
   document.getElementById('consensus-filter-count').textContent = _dirFilter !== 'ALL' ? `(${filtered.length}/${consensus.length} ${_dirFilter})` : '';
-  if (!filtered.length) { tbody.innerHTML = `<tr><td colspan="10" class="loading">No ${_dirFilter !== 'ALL' ? _dirFilter + ' ' : ''}consensus picks</td></tr>`; return; }
+  if (!filtered.length) { tbody.innerHTML = `<tr><td colspan="11" class="loading">No ${_dirFilter !== 'ALL' ? _dirFilter + ' ' : ''}consensus picks</td></tr>`; return; }
 
   let tpHits = 0, slHits = 0;
   tbody.innerHTML = filtered.map(p => {
     const sym = normSym(p.symbol);
-    const live = prices[sym] || 0;
-    const pnl = live && p.entry ? computePnl(p.entry, live, p.direction) : null;
-    const status = live && p.entry ? checkTpSl(p.entry, live, p.tp, p.sl, p.direction) : 'NO PRICE';
+    const liveRaw = prices[sym] || 0;
+    const hasLive = liveRaw > 0;
+    const live = hasLive ? liveRaw : (p.entry || 0);
+    const pnl = hasLive && p.entry ? computePnl(p.entry, live, p.direction) : null;
+    const status = p.entry ? (hasLive ? checkTpSl(p.entry, live, p.tp, p.sl, p.direction) : 'AWAITING PRICE') : 'NO ENTRY';
     const tpDist = tpDistance(live, p.tp, p.direction);
     if (status === 'HIT TP') tpHits++;
     if (status === 'HIT SL') slHits++;
 
+    // Staleness for consensus picks
+    const genAt = p.generated_at || '';
+    let conStale = '';
+    if (genAt) {
+      const ageMs = Date.now() - new Date(genAt).getTime();
+      const ageH = ageMs / 3600000;
+      if (ageH > 48) {
+        const days = Math.floor(ageH / 24);
+        conStale = `<span style="color:var(--red);font-size:10px;font-weight:700;margin-left:4px" title="Consensus is ${days}d old">&#9888; ${days}d old</span>`;
+      }
+    }
+
     const dirBadge = p.direction === 'LONG' ? 'badge-long' : 'badge-short';
-    const statusBadge = status === 'HIT TP' ? 'badge-tp' : status === 'HIT SL' ? 'badge-sl' : 'badge-open';
+    const statusBadge = status === 'HIT TP' ? 'badge-tp' : status === 'HIT SL' ? 'badge-sl' : status === 'AWAITING PRICE' ? 'badge-await' : 'badge-open';
     const confPct = Math.round((p.confidence || 0) * 100);
     const confColor = confPct >= 80 ? 'var(--green)' : confPct >= 60 ? 'var(--yellow)' : 'var(--red)';
     const systems = (p.source_systems || []);
     const uniqueSys = [...new Set(systems)];
+    const liveLabel = hasLive ? '' : '<span style="color:var(--muted);font-size:9px"> (entry)</span>';
 
     return `<tr>
       <td><strong>${p.symbol}</strong> <span class="badge badge-consensus">${p.agreement_count}/${p.total_systems}</span></td>
       <td><span class="badge ${dirBadge}">${p.direction}</span></td>
       <td>${confPct}%<span class="conf-bar"><span class="conf-fill" style="width:${confPct}%;background:${confColor}"></span></span></td>
+      <td style="font-size:11px;white-space:nowrap;">${toEST(genAt)}${conStale}</td>
       <td>$${fmt(p.entry)}</td>
-      <td>$${fmt(live)}</td>
+      <td>$${fmt(live)}${liveLabel}</td>
       <td class="${pnlClass(pnl)}">${pnl !== null ? (pnl >= 0 ? '+' : '') + fmt(pnl) + '%' : '--'}</td>
       <td>$${fmt(p.tp)}${tpDist !== null ? '<br><span class="tp-proximity">' + fmt(tpDist,1) + '% away</span>' : ''}</td>
       <td>$${fmt(p.sl)}</td>
@@ -536,10 +564,33 @@ function renderConsensus(consensus) {
   document.getElementById('consensus-detail').textContent = `${tpHits} hit TP, ${slHits} hit SL`;
 }
 
+function pickAgeMs(p) {
+  if (!p.entryDate) return Infinity;
+  const d = new Date(p.entryDate);
+  return isNaN(d) ? Infinity : Date.now() - d.getTime();
+}
+
+function stalenessTag(p) {
+  const ms = pickAgeMs(p);
+  if (ms === Infinity) return '<span style="color:var(--yellow);font-size:10px;margin-left:4px" title="No timestamp available">&#9888; no time</span>';
+  const hours = ms / 3600000;
+  if (hours > 48) {
+    const days = Math.floor(hours / 24);
+    return `<span style="color:var(--red);font-size:10px;font-weight:700;margin-left:4px" title="This pick is ${days}d old and may be stale">&#9888; ${days}d old</span>`;
+  }
+  return '';
+}
+
 function renderAllPicks(allPicks) {
   _lastAllPicks = allPicks;
   const tbody = document.getElementById('all-picks-body');
-  allPicks.sort((a, b) => a.system.localeCompare(b.system) || (b.pnl || 0) - (a.pnl || 0));
+  // Sort by timestamp descending (newest first); fallback to system name
+  allPicks.sort((a, b) => {
+    const tA = a.entryDate ? new Date(a.entryDate).getTime() : 0;
+    const tB = b.entryDate ? new Date(b.entryDate).getTime() : 0;
+    if (tA || tB) return (tB || 0) - (tA || 0);
+    return a.system.localeCompare(b.system);
+  });
   const filtered = _dirFilter === 'ALL' ? allPicks : allPicks.filter(p => p.dir === _dirFilter);
   document.getElementById('all-filter-count').textContent = _dirFilter !== 'ALL' ? `(${filtered.length}/${allPicks.length} ${_dirFilter})` : '';
 
@@ -553,17 +604,18 @@ function renderAllPicks(allPicks) {
     if (p.dir === 'SHORT' && fng !== null && fng <= 15) { shortsBlocked++; if (p.pnl < 0) shortsLoss += p.pnl; }
 
     const dirBadge = p.dir === 'LONG' ? 'badge-long' : 'badge-short';
-    const statusBadge = p.status === 'HIT TP' ? 'badge-tp' : p.status === 'HIT SL' ? 'badge-sl' : 'badge-open';
+    const statusBadge = p.status === 'HIT TP' ? 'badge-tp' : p.status === 'HIT SL' ? 'badge-sl' : p.status === 'AWAITING PRICE' ? 'badge-await' : 'badge-open';
     const confPct = Math.round(p.conf * 100);
 
-    return `<tr>
-      <td>${p.system}</td>
+    const isStale = pickAgeMs(p) > 48 * 3600000;
+    return `<tr${isStale ? ' class="stale-row"' : ''}>
+      <td>${p.system}${isStale ? ' <span class="badge badge-stale">STALE</span>' : ''}</td>
       <td><strong>${p.symbol}</strong></td>
       <td><span class="badge ${dirBadge}">${p.dir}</span></td>
       <td>${confPct}%</td>
-      <td style="font-size:11px;white-space:nowrap;">${toEST(p.entryDate)}</td>
+      <td style="font-size:11px;white-space:nowrap;">${toEST(p.entryDate)}${stalenessTag(p)}</td>
       <td>$${fmt(p.entry, p.entry < 1 ? 6 : 2)}</td>
-      <td>$${fmt(p.live, p.live < 1 ? 6 : 2)}</td>
+      <td>${p.hasLivePrice ? '' : '<span style="color:var(--yellow);font-size:9px">&#9888;</span>'}$${fmt(p.live, p.live < 1 ? 6 : 2)}${p.hasLivePrice ? '' : '<span style="color:var(--muted);font-size:9px"> (entry)</span>'}</td>
       <td class="${pnlClass(p.pnl)}">${p.pnl !== null ? (p.pnl >= 0 ? '+' : '') + fmt(p.pnl) + '%' : '--'}</td>
       <td>$${fmt(p.tp, p.tp < 1 ? 6 : 2)}</td>
       <td>$${fmt(p.sl, p.sl < 1 ? 6 : 2)}</td>
@@ -637,7 +689,7 @@ async function refreshAll() {
   } catch(e) {
     console.error('Data load failed:', e);
     document.getElementById('consensus-body').innerHTML =
-      `<tr><td colspan="10" style="color:var(--red);padding:16px">Data load error: ${e.message}</td></tr>`;
+      `<tr><td colspan="11" style="color:var(--red);padding:16px">Data load error: ${e.message}</td></tr>`;
     return;
   }
 
@@ -663,7 +715,7 @@ setInterval(() => {
 refreshAll().catch(err => {
   console.error('refreshAll failed:', err);
   document.getElementById('consensus-body').innerHTML =
-    `<tr><td colspan="10" style="color:var(--red);padding:16px">Error loading data: ${err.message}<br>Please try refreshing (Ctrl+Shift+R)</td></tr>`;
+    `<tr><td colspan="11" style="color:var(--red);padding:16px">Error loading data: ${err.message}<br>Please try refreshing (Ctrl+Shift+R)</td></tr>`;
 });
 </script>
 </body>

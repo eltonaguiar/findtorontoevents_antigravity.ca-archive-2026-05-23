@@ -985,8 +985,60 @@ def _release_lock():
         pass
 
 
+def _fetch_binance_klines(symbol, interval="1h", limit=168):
+    """Fetch klines from Binance for a single symbol, with OKX fallback on 451."""
+    try:
+        r = requests.get(
+            f"{BINANCE_BASE}/klines",
+            params={"symbol": symbol, "interval": interval, "limit": limit},
+            timeout=10,
+        )
+        if r.ok:
+            data = r.json()
+            return [[int(k[0]), float(k[1]), float(k[2]), float(k[3]),
+                      float(k[4]), float(k[5])] for k in data]
+        elif r.status_code in (451, 403):
+            return _fetch_okx_klines_raw(symbol, interval, limit)
+    except Exception as e:
+        if "451" in str(e) or "403" in str(e):
+            return _fetch_okx_klines_raw(symbol, interval, limit)
+    return []
+
+
+_OKX_INTERVAL_MAP = {
+    "1m": "1m", "5m": "5m", "15m": "15m", "30m": "30m",
+    "1h": "1H", "4h": "4H", "1d": "1D",
+}
+
+
+def _fetch_okx_klines_raw(symbol, interval="1h", limit=168):
+    """Fetch klines from OKX as fallback when Binance is geo-blocked."""
+    if symbol.endswith("USDT"):
+        okx_inst = symbol[:-4] + "-USDT"
+    else:
+        return []
+    okx_bar = _OKX_INTERVAL_MAP.get(interval, interval)
+    try:
+        r = requests.get(
+            "https://www.okx.com/api/v5/market/candles",
+            params={"instId": okx_inst, "bar": okx_bar, "limit": str(min(limit, 300))},
+            timeout=10,
+        )
+        if r.ok:
+            candles = r.json().get("data", [])
+            # OKX returns newest first, reverse it
+            candles = list(reversed(candles))
+            return [[int(c[0]), float(c[1]), float(c[2]), float(c[3]),
+                      float(c[4]), float(c[5])] for c in candles]
+    except Exception:
+        pass
+    return []
+
+
 def _fetch_coingecko_legacy(num_coins=200):
-    """Legacy CoinGecko fallback for when data_fetcher is unavailable."""
+    """Legacy CoinGecko fallback for when data_fetcher is unavailable.
+    Uses CoinGecko for coin list + metadata, then Binance for 1h klines.
+    """
     all_coins = []
     pages = max(1, num_coins // 100)
     for page in range(1, pages + 1):
@@ -1004,9 +1056,16 @@ def _fetch_coingecko_legacy(num_coins=200):
             time.sleep(RATE_LIMIT_DELAY)
 
     results = {}
+    fetched_klines = 0
     for coin in all_coins:
         sym = coin.get("symbol", "").upper()
         pair = f"{sym}USDT"
+
+        # Fetch 1h klines from Binance (no rate limit needed, generous limits)
+        ohlcv_1h = _fetch_binance_klines(pair, "1h", 168)
+        if ohlcv_1h:
+            fetched_klines += 1
+
         results[pair] = {
             "pair": pair, "symbol": sym,
             "coin_id": coin.get("id", ""),
@@ -1019,9 +1078,11 @@ def _fetch_coingecko_legacy(num_coins=200):
             "low_24h": coin.get("low_24h", 0) or 0,
             "ath": coin.get("ath", 0) or 0,
             "atl": coin.get("atl", 0) or 0,
-            "ohlcv_1h": [],
-            "source": "coingecko_legacy",
+            "ohlcv_1h": ohlcv_1h,
+            "source": "coingecko_legacy+binance",
         }
+
+    print(f"[SCAN] Fetched Binance 1h klines for {fetched_klines}/{len(all_coins)} coins")
     return results
 
 

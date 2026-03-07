@@ -8,12 +8,13 @@ class ConsensusEngine {
     this.manifestUrl = manifestUrl;
     this.manifest = null;
     this.systemData = new Map();
+    this.systemClosedData = new Map(); // Closed picks per system
     this.consensusMatrix = new Map();
     this.lastUpdate = null;
     this.refreshInterval = null;
     this.listeners = [];
-    this.qualityScorer = typeof window !== 'undefined' && window.qualityScorer 
-      ? window.qualityScorer 
+    this.qualityScorer = typeof window !== 'undefined' && window.qualityScorer
+      ? window.qualityScorer
       : new (this.getQualityScorerClass());
   }
 
@@ -57,10 +58,10 @@ class ConsensusEngine {
   getDefaultManifest() {
     return {
       systems: [
-        { id: 'mercury2', name: 'ML: Mercury 2', data_endpoints: { active: 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/mercury2/data/active_picks.json' } },
-        { id: 'claws_of_doom', name: 'ML: Claws of Doom', data_endpoints: { active: 'https://raw.githubusercontent.com/eltonaguiar/CLAWSOFDOOM/main/docs/active_picks.json' } },
-        { id: 'alpha_engine', name: 'ML: Alpha Engine', data_endpoints: { active: 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/active_picks.json' } },
-        { id: 'kimi', name: 'KIMI Rise of the Claw', data_endpoints: { active: 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/KIMI_RISEOFTHECLAW/data/active_picks.json' } },
+        { id: 'mercury2', name: 'ML: Mercury 2', data_endpoints: { active: 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/mercury2/data/active_picks.json', closed: 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/mercury2/data/closed_picks.json' } },
+        { id: 'claws_of_doom', name: 'ML: Claws of Doom', data_endpoints: { active: 'https://raw.githubusercontent.com/eltonaguiar/CLAWSOFDOOM/main/docs/active_picks.json', closed: 'https://raw.githubusercontent.com/eltonaguiar/CLAWSOFDOOM/main/docs/closed_picks.json' } },
+        { id: 'alpha_engine', name: 'ML: Alpha Engine', data_endpoints: { active: 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/active_picks.json', closed: 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/closed_picks.json' } },
+        { id: 'kimi', name: 'KIMI Rise of the Claw', data_endpoints: { active: 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/KIMI_RISEOFTHECLAW/data/active_picks.json', closed: 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/KIMI_RISEOFTHECLAW/data/closed_picks.json' } },
         { id: 'crypto_ml_edge', name: 'ML: Crypto ML Edge', data_endpoints: { active: 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/crypto_ml_edge/data/active_picks.json' } },
         { id: 'dna_genome', name: 'DNA Genome Engine', data_endpoints: { active: 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/genome/active_picks.json' } }
       ],
@@ -78,14 +79,22 @@ class ConsensusEngine {
    */
   async fetchAllSystems() {
     if (!this.manifest) await this.initialize();
-    
+
     const systems = this.manifest.systems?.filter(s => s.status !== 'dormant') || [];
-    const promises = systems.map(sys => this.fetchSystemData(sys));
-    
-    const results = await Promise.allSettled(promises);
+
+    // Fetch active and closed picks in parallel for all systems
+    const activePromises = systems.map(sys => this.fetchSystemData(sys));
+    const closedPromises = systems.map(sys => this.fetchSystemClosedData(sys));
+
+    const [activeResults, closedResults] = await Promise.all([
+      Promise.allSettled(activePromises),
+      Promise.allSettled(closedPromises)
+    ]);
+
     this.systemData.clear();
-    
-    results.forEach((result, index) => {
+    this.systemClosedData.clear();
+
+    activeResults.forEach((result, index) => {
       const sys = systems[index];
       if (result.status === 'fulfilled' && result.value) {
         this.systemData.set(sys.id, {
@@ -94,40 +103,105 @@ class ConsensusEngine {
           timestamp: new Date()
         });
       } else {
-        console.warn(`[ConsensusEngine] Failed to fetch ${sys.id}:`, result.reason);
+        console.warn(`[ConsensusEngine] Failed to fetch active ${sys.id}:`, result.reason);
       }
     });
-    
+
+    closedResults.forEach((result, index) => {
+      const sys = systems[index];
+      if (result.status === 'fulfilled' && result.value && result.value.length > 0) {
+        this.systemClosedData.set(sys.id, result.value);
+        console.log(`[ConsensusEngine] Loaded ${result.value.length} closed picks for ${sys.id}`);
+      }
+    });
+
     this.lastUpdate = new Date();
     this.calculateConsensus();
     this.notifyListeners();
-    
+
     return this.systemData;
   }
 
   /**
-   * Fetch data for a single system
+   * Fetch active picks for a single system
    */
   async fetchSystemData(system) {
     const url = system.data_endpoints?.active;
     if (!url) return null;
-    
+
     try {
       const response = await fetch(url, { cache: 'no-store' });
       if (!response.ok) return null;
       const data = await response.json();
-      return this.normalizePicks(data, system);
+      return this.normalizePicks(data, system, 'active');
     } catch (error) {
       throw error;
     }
   }
 
   /**
-   * Normalize picks from different formats
+   * Fetch closed picks for a single system
    */
-  normalizePicks(data, system) {
+  async fetchSystemClosedData(system) {
+    // Some systems embed closed picks inside the active endpoint
+    const closedUrl = system.data_endpoints?.closed;
+    const activeUrl = system.data_endpoints?.active;
+
+    let closedPicks = [];
+
+    // 1. Try dedicated closed endpoint
+    if (closedUrl) {
+      try {
+        const response = await fetch(closedUrl, { cache: 'no-store' });
+        if (response.ok) {
+          const data = await response.json();
+          closedPicks = this.normalizeClosedPicks(data, system);
+        }
+      } catch (e) {
+        console.warn(`[ConsensusEngine] Failed to fetch closed for ${system.id}:`, e.message);
+      }
+    }
+
+    // 2. If no dedicated closed endpoint or it returned empty, check if active endpoint
+    //    contains embedded closed picks (e.g. crypto_ml_edge has closed_picks key)
+    if (closedPicks.length === 0 && activeUrl) {
+      try {
+        const response = await fetch(activeUrl, { cache: 'no-store' });
+        if (response.ok) {
+          const data = await response.json();
+          if (data && typeof data === 'object' && !Array.isArray(data)) {
+            // Check for embedded closed picks keys
+            const closedKeys = ['closed_picks', 'closedPicks', 'closed'];
+            for (const key of closedKeys) {
+              if (Array.isArray(data[key]) && data[key].length > 0) {
+                closedPicks = this.normalizeClosedPicks(data[key], system);
+                break;
+              }
+            }
+            // Also check embedded performance data
+            if (data.performance && closedPicks.length === 0) {
+              // Store raw performance for systems that provide pre-calculated metrics
+              closedPicks._embeddedPerformance = data.performance;
+            }
+          }
+        }
+      } catch (e) {
+        // Ignore - active endpoint may have already been fetched
+      }
+    }
+
+    return closedPicks;
+  }
+
+  /**
+   * Normalize picks from different formats
+   * @param {*} data - Raw data from endpoint
+   * @param {Object} system - System config
+   * @param {string} type - 'active' or 'closed'
+   */
+  normalizePicks(data, system, type = 'active') {
     let picks = [];
-    
+
     if (Array.isArray(data)) {
       picks = data;
     } else if (data && typeof data === 'object') {
@@ -140,20 +214,85 @@ class ConsensusEngine {
         }
       }
     }
-    
+
+    // For active picks, filter out closed ones (they belong in closed data)
+    if (type === 'active') {
+      picks = picks.filter(p => {
+        const status = (p.status || '').toLowerCase();
+        return !status.includes('closed') && !status.includes('exited');
+      });
+    }
+
     return picks.map(p => ({
       symbol: this.normalizeSymbol(p.symbol || p.pair || p.name || ''),
       direction: this.normalizeDirection(p.direction || p.signal_type || p.signal || ''),
       entryPrice: p.entry_price || p.entryPrice || p.price || 0,
       targetPrice: p.take_profit || p.tp_price || p.targetPrice || 0,
       stopPrice: p.stop_loss || p.sl_price || p.stopPrice || 0,
-      timestamp: p.timestamp || p.entryDate || p.created_at || new Date().toISOString(),
+      timestamp: p.timestamp || p.entryDate || p.entry_date || p.created_at || new Date().toISOString(),
       algorithm: p.algorithm || p.algorithmName || p.strategy || system.name,
       quality: p.quality_score || p.sharpe_ratio || 0,
       systemId: system.id,
       systemName: system.name,
       raw: p
     })).filter(p => p.symbol && p.direction);
+  }
+
+  /**
+   * Normalize closed picks from different formats
+   * Handles various PnL field names across systems
+   */
+  normalizeClosedPicks(data, system) {
+    let picks = [];
+
+    if (Array.isArray(data)) {
+      picks = data;
+    } else if (data && typeof data === 'object') {
+      const keys = ['closed_picks', 'closedPicks', 'closed', 'picks'];
+      for (const key of keys) {
+        if (Array.isArray(data[key])) {
+          picks = data[key];
+          break;
+        }
+      }
+    }
+
+    // Only keep picks that are actually closed (have exit info or closed status)
+    return picks.filter(p => {
+      const status = (p.status || '').toLowerCase();
+      return p.exit_price || p.exitPrice ||
+             p.realized_pnl_pct !== undefined || p.pnl_pct !== undefined ||
+             p.result !== undefined ||
+             status.includes('closed') || status.includes('exited') ||
+             status.includes('stopped') || status.includes('tp_hit');
+    }).map(p => ({
+      symbol: this.normalizeSymbol(p.symbol || p.pair || p.name || ''),
+      direction: this.normalizeDirection(p.direction || p.signal_type || p.signal || ''),
+      entryPrice: p.entry_price || p.entryPrice || p.price || 0,
+      exitPrice: p.exit_price || p.exitPrice || 0,
+      // Normalize PnL: different systems use different field names
+      pnlPct: p.realized_pnl_pct ?? p.pnl_pct ?? p.pnl ?? this.inferPnl(p),
+      exitReason: p.exit_reason || p.exitReason || p.result || '',
+      timestamp: p.timestamp || p.entryDate || p.entry_date || p.created_at || '',
+      exitTime: p.exit_time || p.exitTime || p.exit_date || p.closed_at || '',
+      algorithm: p.algorithm || p.algorithmName || p.strategy || system.name,
+      systemId: system.id,
+      systemName: system.name,
+      raw: p
+    }));
+  }
+
+  /**
+   * Infer PnL from entry/exit prices when no explicit PnL field exists
+   */
+  inferPnl(pick) {
+    const entry = pick.entry_price || pick.entryPrice || pick.price || 0;
+    const exit = pick.exit_price || pick.exitPrice || 0;
+    if (!entry || !exit) return 0;
+    const dir = this.normalizeDirection(pick.direction || pick.signal_type || pick.signal || '');
+    if (dir === 'LONG') return ((exit - entry) / entry) * 100;
+    if (dir === 'SHORT') return ((entry - exit) / entry) * 100;
+    return ((exit - entry) / entry) * 100;
   }
 
   /**
@@ -212,9 +351,26 @@ class ConsensusEngine {
       const dominantSignals = dominantDirection === 'LONG' ? longs : shorts;
       const consensusRatio = Math.max(longConsensus, shortConsensus);
       
-      // Calculate average quality of agreeing systems
+      // Calculate average quality using system-level metrics (from closed picks)
       const avgQuality = dominantSignals.reduce((sum, s) => {
-        return sum + (this.qualityScorer.calculateSignalQuality(s.pick) || 50);
+        // Look up system-level quality score from closed pick metrics
+        const systemId = s.system;
+        const closedPicks = this.systemClosedData.get(systemId) || [];
+        if (closedPicks.length > 0) {
+          const pnls = closedPicks.map(p => p.pnlPct || 0);
+          const wr = closedPicks.filter(p => (p.pnlPct || 0) > 0).length / closedPicks.length;
+          const sharpe = this.calculateSharpe(pnls);
+          return sum + this.qualityScorer.calculateSignalQuality({
+            sharpe_ratio: sharpe,
+            win_rate: wr,
+            max_drawdown: 0.15,
+            total_trades: closedPicks.length,
+            consensus_count: dominantSignals.length
+          });
+        }
+        // Fallback: use pick confidence as a rough quality proxy
+        const conf = s.pick?.raw?.confidence || s.pick?.quality || 0;
+        return sum + Math.min(100, Math.max(10, conf * 100));
       }, 0) / dominantSignals.length;
       
       // Determine signal tier
@@ -323,14 +479,16 @@ class ConsensusEngine {
 
   /**
    * Get leaderboard of systems by performance
+   * Uses closed picks (from dedicated closed endpoint) for WR/Sharpe calculation
    */
   getSystemLeaderboard() {
     const leaderboard = [];
-    
+
     this.systemData.forEach((data, systemId) => {
-      const picks = data.data || [];
-      const metrics = this.calculateSystemMetrics(picks);
-      
+      const activePicks = data.data || [];
+      const closedPicks = this.systemClosedData.get(systemId) || [];
+      const metrics = this.calculateSystemMetrics(activePicks, closedPicks);
+
       leaderboard.push({
         systemId,
         systemName: data.system.name,
@@ -340,45 +498,81 @@ class ConsensusEngine {
         lastUpdate: data.timestamp
       });
     });
-    
-    // Sort by 30-day Sharpe ratio
-    return leaderboard.sort((a, b) => (b.sharpe30 || 0) - (a.sharpe30 || 0));
+
+    // Sort by 30-day Sharpe ratio, then by win rate
+    return leaderboard.sort((a, b) => {
+      if ((b.sharpe30 || 0) !== (a.sharpe30 || 0)) return (b.sharpe30 || 0) - (a.sharpe30 || 0);
+      return (b.winRate || 0) - (a.winRate || 0);
+    });
   }
 
   /**
-   * Calculate metrics for a system's picks
+   * Calculate metrics for a system using both active and closed picks
+   * @param {Array} activePicks - Normalized active picks
+   * @param {Array} closedPicks - Normalized closed picks (from closed endpoint)
    */
-  calculateSystemMetrics(picks) {
-    const activePicks = picks.filter(p => !p.raw?.exit_price);
-    const closedPicks = picks.filter(p => p.raw?.exit_price || p.raw?.status?.toLowerCase().includes('closed'));
-    
-    const total = picks.length;
-    const wins = closedPicks.filter(p => (p.raw?.realized_pnl_pct || 0) > 0).length;
-    const losses = closedPicks.filter(p => (p.raw?.realized_pnl_pct || 0) < 0).length;
-    const winRate = closedPicks.length > 0 ? wins / closedPicks.length : 0;
-    
-    const pnls = closedPicks.map(p => p.raw?.realized_pnl_pct || 0);
+  calculateSystemMetrics(activePicks, closedPicks) {
+    const totalActive = activePicks.length;
+    const totalClosed = closedPicks.length;
+
+    // Calculate win/loss from closed picks using normalized pnlPct field
+    const wins = closedPicks.filter(p => (p.pnlPct || 0) > 0).length;
+    const losses = closedPicks.filter(p => (p.pnlPct || 0) < 0).length;
+    const breakeven = totalClosed - wins - losses;
+    const winRate = totalClosed > 0 ? wins / totalClosed : 0;
+
+    // Calculate PnL stats from closed picks
+    const pnls = closedPicks.map(p => p.pnlPct || 0);
     const avgPnl = pnls.length > 0 ? pnls.reduce((a, b) => a + b, 0) / pnls.length : 0;
-    
+    const totalPnl = pnls.reduce((a, b) => a + b, 0);
+
     // Calculate Sharpe (simplified)
     const sharpe = this.calculateSharpe(pnls);
-    
+
+    // Calculate max drawdown from sequential PnL
+    const maxDrawdown = this.calculateMaxDrawdown(pnls);
+
+    // Quality score uses system-level metrics (not individual pick fields)
+    const qualityScore = this.qualityScorer.calculateSignalQuality({
+      sharpe_ratio: sharpe,
+      win_rate: winRate,
+      max_drawdown: maxDrawdown,
+      total_trades: totalClosed,
+      consensus_count: 1
+    });
+
     return {
-      totalPicks: total,
-      activePicks: activePicks.length,
-      closedPicks: closedPicks.length,
+      totalPicks: totalActive + totalClosed,
+      activePicks: totalActive,
+      closedPicks: totalClosed,
       wins,
       losses,
+      breakeven,
       winRate,
       avgPnl,
+      totalPnl,
       sharpe30: sharpe,
-      qualityScore: this.qualityScorer.calculateSignalQuality({
-        sharpe_ratio: sharpe,
-        win_rate: winRate,
-        max_drawdown: 0.15,
-        total_trades: closedPicks.length
-      })
+      maxDrawdown,
+      qualityScore
     };
+  }
+
+  /**
+   * Calculate max drawdown from a series of PnL values
+   */
+  calculateMaxDrawdown(pnls) {
+    if (!pnls || pnls.length === 0) return 0;
+    let cumulative = 0;
+    let peak = 0;
+    let maxDD = 0;
+    for (const pnl of pnls) {
+      cumulative += pnl;
+      if (cumulative > peak) peak = cumulative;
+      const dd = peak - cumulative;
+      if (dd > maxDD) maxDD = dd;
+    }
+    // Normalize: convert from percentage points to ratio
+    return peak > 0 ? maxDD / (peak + 100) : maxDD / 100;
   }
 
   /**
@@ -434,6 +628,7 @@ class ConsensusEngine {
   notifyListeners() {
     const data = {
       systemData: this.systemData,
+      systemClosedData: this.systemClosedData,
       consensusMatrix: this.consensusMatrix,
       superSignals: this.getSuperSignals(),
       lastUpdate: this.lastUpdate

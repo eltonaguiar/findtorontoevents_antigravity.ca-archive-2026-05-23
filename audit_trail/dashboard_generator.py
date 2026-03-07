@@ -19,6 +19,7 @@ import os
 import sqlite3
 import sys
 import traceback
+import urllib.request
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
@@ -638,6 +639,79 @@ def collect_all_picks():
         for t in inc.get("open_trades", []):
             active.append(_normalize_pick(t, "incubator_forward", "OPEN"))
         sources_loaded += 1
+
+    # ── Crypto Winners (PHP API) ──
+    # Fetches historical picks from the findtorontoevents.ca crypto_winners API
+    # and caches the result locally for offline/fast access.
+    crypto_winners_cache = ROOT / "audit_trail" / "data" / "crypto_winners_cache.json"
+    try:
+        url = "https://findtorontoevents.ca/findcryptopairs/api/crypto_winners.php?action=history"
+        req = urllib.request.Request(url, headers={"User-Agent": "AuditDashboard/1.0"})
+        resp = urllib.request.urlopen(req, timeout=15)
+        cw_data = json.loads(resp.read().decode("utf-8"))
+        # Cache for offline use
+        crypto_winners_cache.parent.mkdir(parents=True, exist_ok=True)
+        crypto_winners_cache.write_text(json.dumps(cw_data), encoding="utf-8")
+        log.info("  Crypto Winners API: fetched successfully")
+    except Exception as e:
+        log.warning("Crypto Winners API fetch failed (%s), using cache", e)
+        cw_data = _safe_json(crypto_winners_cache)
+
+    if cw_data:
+        cw_history = cw_data.get("history", cw_data if isinstance(cw_data, list) else [])
+        cw_count = 0
+        for entry in cw_history:
+            if not isinstance(entry, dict):
+                continue
+            # Map crypto_winners fields to standard pick format
+            verdict = str(entry.get("verdict", "")).upper()
+            direction = "LONG" if verdict in ("BUY", "LEAN_BUY") else "SHORT" if verdict == "SELL" else "LONG"
+            outcome = str(entry.get("outcome", "")).lower()
+            is_closed = outcome in ("win", "loss", "partial_win", "partial_loss")
+            status = "CLOSED" if is_closed else "OPEN"
+            pick = {
+                "symbol": entry.get("pair", ""),
+                "direction": direction,
+                "entry_price": entry.get("price_at_signal", 0),
+                "exit_price": entry.get("price_at_resolve", 0),
+                "take_profit": _float(entry.get("price_at_signal", 0)) * (1 + _float(entry.get("target_pct", 0)) / 100)
+                    if _float(entry.get("price_at_signal", 0)) > 0 and _float(entry.get("target_pct", 0)) != 0 else 0,
+                "stop_loss": _float(entry.get("price_at_signal", 0)) * (1 - _float(entry.get("risk_pct", 0)) / 100)
+                    if _float(entry.get("price_at_signal", 0)) > 0 and _float(entry.get("risk_pct", 0)) != 0 else 0,
+                "pnl_pct": entry.get("pnl_pct", 0),
+                "score": entry.get("score", 0),
+                "confidence": min(1.0, _float(entry.get("score", 0)) / 100) if _float(entry.get("score", 0)) > 0 else 0.5,
+                "strategy": "crypto_winners",
+                "timestamp": entry.get("created_at", ""),
+                "exit_reason": outcome if is_closed else "",
+                "resolved_at": entry.get("resolved_at", ""),
+            }
+            bucket = closed if status == "CLOSED" else active
+            bucket.append(_normalize_pick(pick, "crypto_winners", status))
+            cw_count += 1
+        if cw_count:
+            sources_loaded += 1
+            log.info("  Crypto Winners: %d picks loaded", cw_count)
+
+    # ── Claude Gainer ML performance enrichment ──
+    # The live picks are already handled above (claude_gainer special handler).
+    # Also load performance summary for closed trade stats.
+    cg_perf = _safe_json(ROOT / "claude_gainer_ml/tracker/claude_performance.json")
+    if cg_perf and cg_perf.get("recent_10"):
+        for t in cg_perf["recent_10"]:
+            if not isinstance(t, dict):
+                continue
+            pick = {
+                "symbol": t.get("symbol", ""),
+                "direction": "BUY",
+                "pnl_pct": t.get("pnl_pct", 0),
+                "strategy": "claude_gainer_ml",
+                "exit_reason": t.get("exit_reason", ""),
+                "confidence": t.get("confidence", ""),
+            }
+            closed.append(_normalize_pick(pick, "claude_gainer_ml_perf", "CLOSED"))
+        sources_loaded += 1
+        log.info("  Claude Gainer ML performance: %d recent trades", len(cg_perf.get("recent_10", [])))
 
     log.info("Loaded picks from %d sources: %d active, %d closed", sources_loaded, len(active), len(closed))
 
@@ -1743,6 +1817,63 @@ def collect_volatility_tracking(active, closed):
     }
 
 
+def collect_predictions_leaderboard():
+    """Read analyst/predictor leaderboard from the predictions engine.
+
+    Returns top analysts sorted by win rate, including platform and tier data.
+    Also loads claude_gainer_ml performance summary.
+    """
+    analysts = []
+
+    # Source 1: predictions/data/leaderboard.json
+    lb = _safe_json(ROOT / "predictions/data/leaderboard.json")
+    if lb:
+        for entry in lb.get("leaderboard", []):
+            if not isinstance(entry, dict):
+                continue
+            analysts.append({
+                "predictor_id": entry.get("predictor_id", ""),
+                "platform": entry.get("platform", ""),
+                "display_name": entry.get("display_name", ""),
+                "total_predictions": entry.get("total_predictions", 0),
+                "wins": entry.get("wins", 0),
+                "losses": entry.get("losses", 0),
+                "win_rate": round(_float(entry.get("win_rate", 0)) * 100, 1)
+                    if _float(entry.get("win_rate", 0)) <= 1.0
+                    else round(_float(entry.get("win_rate", 0)), 1),
+                "avg_pnl_pct": round(_float(entry.get("avg_pnl_pct", 0)), 2),
+                "sharpe": round(_float(entry.get("sharpe", 0)), 2),
+                "tier": entry.get("tier", ""),
+                "first_seen": entry.get("first_seen", ""),
+                "last_active": entry.get("last_active", ""),
+                "source": "predictions_engine",
+            })
+
+    # Source 2: claude_gainer_ml/tracker/claude_performance.json
+    cg_perf = _safe_json(ROOT / "claude_gainer_ml/tracker/claude_performance.json")
+    if cg_perf:
+        analysts.append({
+            "predictor_id": "claude_gainer_ml",
+            "platform": "ml_model",
+            "display_name": "Claude Gainer ML",
+            "total_predictions": cg_perf.get("total_picks", 0),
+            "wins": cg_perf.get("total_wins", 0),
+            "losses": cg_perf.get("total_losses", 0),
+            "win_rate": round(_float(cg_perf.get("win_rate", 0)), 1),
+            "avg_pnl_pct": round(_float(cg_perf.get("avg_pnl_pct", 0)), 2),
+            "sharpe": round(_float(cg_perf.get("sharpe_ratio", 0)), 2),
+            "profit_factor": cg_perf.get("profit_factor"),
+            "max_drawdown": cg_perf.get("max_drawdown_pct"),
+            "tier": "ML_MODEL",
+            "source": "claude_gainer_ml",
+        })
+
+    # Sort by win rate descending
+    analysts.sort(key=lambda x: x.get("win_rate", 0), reverse=True)
+    log.info("Predictions leaderboard: %d analysts/predictors", len(analysts))
+    return analysts
+
+
 # ── Main generator ──
 
 def generate():
@@ -1760,6 +1891,7 @@ def generate():
     leaderboard = collect_strategy_leaderboard(active, closed)
     consensus = collect_consensus_analysis(active, closed)
     volatility = collect_volatility_tracking(active, closed)
+    predictions_lb = collect_predictions_leaderboard()
 
     # Summary stats
     total_active = len(active)
@@ -1900,6 +2032,7 @@ def generate():
         "conflicts": _detect_conflicts(active),
         "consensus": consensus,
         "volatility": volatility,
+        "predictions_leaderboard": predictions_lb,
         "audit_events": audit_events,
         "filter_events": filter_events,
     }
@@ -1922,6 +2055,7 @@ def generate():
     log.info("  Leaderboard:   %d strategies", len(leaderboard))
     log.info("  BT vs FWD:     %d strategies", len(bt_vs_fwd))
     log.info("  Bundles:       %d", len(bundles))
+    log.info("  Predictors:    %d", len(predictions_lb))
     log.info("  Overall WR:    %.1f%%", overall_wr)
     log.info("  Payload size:  %.1f KB", size_kb)
     log.info("  Written to:    %s", out_path)

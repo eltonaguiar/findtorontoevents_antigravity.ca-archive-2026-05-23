@@ -33,9 +33,12 @@ MAX_CONCURRENT_PICKS = 5     # reduced from 10 — concentrate on highest-convic
 TOP_K = 3                    # top-gainer bucket size (reduced from 5 — less dilution)
 MIN_RR = 2.0                 # minimum risk:reward ratio (raised from 1.5 — need better R:R to survive 31% WR)
 
-# ── Symbol blacklist (0% WR symbols removed from trading) ──
-# Based on forward performance audit 2026-03-02: INJ 0/2, XRP 0/2, BTC 0/2, FET 0/2, ETH 0/2
-SYMBOL_BLACKLIST = {"DOTUSDT", "XRPUSDT", "ETHUSDT", "INJUSDT", "FETUSDT", "BTCUSDT"}
+# ── Symbol blacklist (persistently poor-performing symbols) ──
+# Previous blacklist had BTC/ETH/XRP/DOT/INJ/FET based on only 0/2 trades each
+# — too small a sample (6/20 symbols blocked = 30% of universe).
+# Keeping only low-liquidity symbols with structural issues. BTC/ETH/XRP
+# are high-liquidity majors that deserve re-evaluation with better risk guards.
+SYMBOL_BLACKLIST = {"INJUSDT", "FETUSDT"}
 
 # ── Cost model (round-trip) ──
 ROUND_TRIP_FEE = 0.002       # 0.20% maker-only

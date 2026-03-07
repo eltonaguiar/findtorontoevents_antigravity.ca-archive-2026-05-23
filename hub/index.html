@@ -3943,7 +3943,7 @@
       document.getElementById('dnaDiversity').textContent = dnaCount > 0 ? dnaCount * 4 : '--';
     }
 
-    // Render Quality Panel
+    // Render Quality Panel - uses system-level metrics from closed picks
     function renderQualityPanel() {
       if (!qualityScorerInstance || !consensusEngineInstance) return;
 
@@ -3958,8 +3958,9 @@
       let mlCount = 0, dnaCount = 0, aggCount = 0;
 
       systems.forEach((data, sysId) => {
-        const picks = data.data || [];
-        const metrics = calculateMetricsForPicks(picks);
+        // Use closed picks from the consensus engine for system-level metrics
+        const closedPicks = consensusEngineInstance.systemClosedData.get(sysId) || [];
+        const metrics = calculateMetricsFromClosedPicks(closedPicks);
         const score = qualityScorerInstance.calculateSystemQuality(metrics);
 
         totalScore += score;
@@ -4033,12 +4034,16 @@
       const allPicks = [];
       consensusEngineInstance.systemData.forEach((data, sysId) => {
         const picks = data.data || [];
+        // Get system-level quality from closed picks instead of per-pick quality
+        const closedPicks = consensusEngineInstance.systemClosedData.get(sysId) || [];
+        const sysMetrics = calculateMetricsFromClosedPicks(closedPicks);
+        const sysQuality = qualityScorerInstance?.calculateSystemQuality(sysMetrics) || 50;
         picks.forEach(pick => {
           allPicks.push({
             ...pick,
             systemName: data.system.name,
             systemId: sysId,
-            quality: qualityScorerInstance?.calculateSignalQuality(pick) || 50
+            quality: sysQuality
           });
         });
       });
@@ -4154,31 +4159,65 @@
       }
     }
 
-    // Helper function to calculate metrics for picks
-    function calculateMetricsForPicks(picks) {
-      const closedPicks = picks.filter(p => p.raw?.exit_price || p.raw?.status?.toLowerCase().includes('closed'));
-      const total = picks.length;
-      const wins = closedPicks.filter(p => (p.raw?.realized_pnl_pct || 0) > 0).length;
-      const losses = closedPicks.filter(p => (p.raw?.realized_pnl_pct || 0) < 0).length;
-      const winRate = closedPicks.length > 0 ? wins / closedPicks.length : 0;
+    // Helper: calculate metrics from normalized closed picks (from consensus engine)
+    function calculateMetricsFromClosedPicks(closedPicks) {
+      if (!closedPicks || closedPicks.length === 0) {
+        return { totalTrades: 0, winRate: 0, sharpe: 0, maxDrawdown: 0, consensusCount: 1 };
+      }
 
-      const pnls = closedPicks.map(p => p.raw?.realized_pnl_pct || 0);
-      const avgPnl = pnls.length > 0 ? pnls.reduce((a, b) => a + b, 0) / pnls.length : 0;
+      const pnls = closedPicks.map(p => p.pnlPct || 0);
+      const wins = closedPicks.filter(p => (p.pnlPct || 0) > 0).length;
+      const winRate = closedPicks.length > 0 ? wins / closedPicks.length : 0;
+      const avgPnl = pnls.reduce((a, b) => a + b, 0) / pnls.length;
 
       // Simplified Sharpe
       let sharpe = 0;
       if (pnls.length > 1) {
-        const mean = avgPnl;
-        const variance = pnls.reduce((sum, r) => sum + Math.pow(r - mean, 2), 0) / pnls.length;
+        const variance = pnls.reduce((sum, r) => sum + Math.pow(r - avgPnl, 2), 0) / pnls.length;
         const stdDev = Math.sqrt(variance);
-        sharpe = stdDev > 0 ? mean / stdDev : 0;
+        sharpe = stdDev > 0 ? avgPnl / stdDev : 0;
+      }
+
+      // Max drawdown
+      let cumulative = 0, peak = 0, maxDD = 0;
+      for (const pnl of pnls) {
+        cumulative += pnl;
+        if (cumulative > peak) peak = cumulative;
+        const dd = peak - cumulative;
+        if (dd > maxDD) maxDD = dd;
+      }
+      const maxDrawdown = peak > 0 ? maxDD / (peak + 100) : maxDD / 100;
+
+      return {
+        totalTrades: closedPicks.length,
+        winRate,
+        sharpe,
+        maxDrawdown,
+        consensusCount: 1
+      };
+    }
+
+    // Legacy helper: calculate metrics from active picks (fallback)
+    function calculateMetricsForPicks(picks) {
+      const closedPicks = picks.filter(p => p.raw?.exit_price || p.raw?.status?.toLowerCase().includes('closed'));
+      const wins = closedPicks.filter(p => (p.raw?.realized_pnl_pct || p.raw?.pnl_pct || 0) > 0).length;
+      const winRate = closedPicks.length > 0 ? wins / closedPicks.length : 0;
+
+      const pnls = closedPicks.map(p => p.raw?.realized_pnl_pct || p.raw?.pnl_pct || 0);
+      const avgPnl = pnls.length > 0 ? pnls.reduce((a, b) => a + b, 0) / pnls.length : 0;
+
+      let sharpe = 0;
+      if (pnls.length > 1) {
+        const variance = pnls.reduce((sum, r) => sum + Math.pow(r - avgPnl, 2), 0) / pnls.length;
+        const stdDev = Math.sqrt(variance);
+        sharpe = stdDev > 0 ? avgPnl / stdDev : 0;
       }
 
       return {
         totalTrades: closedPicks.length,
         winRate,
         sharpe,
-        maxDrawdown: 0.15, // Placeholder
+        maxDrawdown: 0.15,
         consensusCount: 1
       };
     }

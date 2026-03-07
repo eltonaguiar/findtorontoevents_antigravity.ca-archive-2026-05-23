@@ -7585,8 +7585,10 @@ def apply_confluence_filter(new_picks: list[dict], algos_by_id: dict, live: dict
             symbol_groups[sym].append(pick)
 
     # Identify symbols that pass confluence threshold
-    # High-confidence bypass: single-algo picks with confidence >= 0.80 are allowed through
-    HIGH_CONFIDENCE_BYPASS = 0.80
+    # High-confidence bypass: single-algo picks with confidence >= 0.65 are allowed through
+    # Lowered from 0.80 — algorithms are too independent for multi-algo confluence,
+    # so a single confident signal should be sufficient to generate picks.
+    HIGH_CONFIDENCE_BYPASS = 0.65
     confluent_symbols: set[str] = set()
     low_confluence_symbols: set[str] = set()
     for sym, group in symbol_groups.items():
@@ -7653,8 +7655,11 @@ def apply_confluence_filter(new_picks: list[dict], algos_by_id: dict, live: dict
     # Log summary
     total_before = len(new_picks)
     total_after = len(filtered)
-    print(f"  [CONFLUENCE] {total_before} raw picks -> {total_after} after filter "
-          f"(min_agreement={min_agreement}, removed {removed_count} low-confluence positions)")
+    bypass_count = sum(1 for p in filtered if p.get("confluence_bypass") == "high_confidence")
+    multi_algo_count = total_after - bypass_count
+    print(f"  [CONFLUENCE] {total_before} raw signals -> {total_after} passed "
+          f"({multi_algo_count} multi-algo, {bypass_count} high-confidence bypass) | "
+          f"{removed_count} rejected (min_agreement={min_agreement}, bypass>={HIGH_CONFIDENCE_BYPASS})")
     if confluent_symbols:
         for sym in sorted(confluent_symbols):
             group = symbol_groups[sym]
@@ -8826,7 +8831,7 @@ def run_scanner() -> int:
     # Removes single-algo picks from activePicks and refunds cash.
     # Must run BEFORE drought tracking, convergence boost, and JSON writes.
     # -----------------------------------------------------------------------
-    new_picks_flat = apply_confluence_filter(new_picks_flat, algos_by_id, live, min_agreement=2)
+    new_picks_flat = apply_confluence_filter(new_picks_flat, algos_by_id, live, min_agreement=1)
 
     # Recalculate portfolio values after confluence removals
     for algo in live["algorithms"]:

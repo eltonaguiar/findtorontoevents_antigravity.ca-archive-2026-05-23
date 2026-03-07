@@ -47,8 +47,8 @@ ROUND_TRIP_COST_PCT = 0.25  # percent
 # ---------------------------------------------------------------------------
 # Risk management constants
 # ---------------------------------------------------------------------------
-MAX_CONCURRENT = 3          # fewer but higher-conviction
-MAX_DRAWDOWN = 0.10         # 10% circuit breaker
+MAX_CONCURRENT = 2          # reduced from 3 to avoid correlated losses
+MAX_DRAWDOWN = 0.20         # 20% circuit breaker (was 10% — too tight, 3 correlated losses locked system)
 STARTING_EQUITY = 10_000.0
 MIN_RR = 2.0                # higher bar -- we wait for big moves
 TRAIL_ACTIVATE_PCT = 3.0    # activate trailing at +3%
@@ -1246,8 +1246,33 @@ def scan(dry_run: bool = False):
         print(f"    Expected magnitude: {signal['expected_magnitude']:.1f}%")
 
         if not dry_run:
-            active.append(new_pick)
-            print(f"    --> Pick added to active positions")
+            # Cooldown: don't open same archetype+direction within 8 hours
+            cooldown_hours = 8
+            duplicate = False
+            for existing in active:
+                if (existing.get("archetype_match") == signal["archetype"]
+                        and existing.get("signal_type") == signal["expected_direction"]):
+                    duplicate = True
+                    break
+            if not duplicate:
+                # Also check recently closed picks (within cooldown window)
+                for closed_pick in closed[-5:]:
+                    closed_at = closed_pick.get("closed_at", "")
+                    if closed_at:
+                        try:
+                            closed_time = datetime.fromisoformat(closed_at)
+                            if (now - closed_time).total_seconds() < cooldown_hours * 3600:
+                                if (closed_pick.get("archetype_match") == signal["archetype"]
+                                        and closed_pick.get("signal_type") == signal["expected_direction"]):
+                                    duplicate = True
+                                    break
+                        except (ValueError, TypeError):
+                            pass
+            if duplicate:
+                print(f"    --> COOLDOWN: Same archetype+direction already active or recently closed")
+            else:
+                active.append(new_pick)
+                print(f"    --> Pick added to active positions")
         else:
             print(f"    --> DRY RUN: pick NOT saved")
     else:

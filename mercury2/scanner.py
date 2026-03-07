@@ -8,7 +8,7 @@ Loads pre-trained models, fetches latest candles, runs inference through
 the risk engine, outputs active_picks.json + top_gainers.json.
 """
 
-import logging, json, sys, time, os, numpy as np, pandas as pd
+import logging, json, sys, time, numpy as np, pandas as pd
 from datetime import datetime, timezone
 
 from .config import (
@@ -137,23 +137,21 @@ def run_scan():
     now = datetime.now(timezone.utc)
     log.info(f"=== Mercury 2 Scanner v{VERSION} — {now.isoformat()} ===")
 
-    # ── 0. Validation gate — warn if model failed DSR/PSR ──
+    # ── 0. Validation gate — degrade if model failed DSR/PSR ──
     val_status = _check_validation_gate()
     validation_passed = val_status["passed"]
-    
-    # Check for FORCE_MODE override (allow picks despite validation failure)
-    force_mode = os.getenv('MERCURY2_FORCE_MODE', 'false').lower() == 'true'
-    
+    degraded_mode = False
+
+    # Degraded mode parameters (tighter than normal when validation fails)
+    degraded_max_picks = 3        # vs normal MAX_CONCURRENT_PICKS (5)
+    degraded_min_conf = 0.65      # vs normal MIN_CONFIDENCE (0.60)
+
     if not validation_passed:
-        log.warning(f"  ⚠️  VALIDATION GATE FAILED: {val_status['reason']}")
-        log.warning(f"  ⚠️  DSR={val_status.get('dsr', 0):.3f}, PSR={val_status.get('psr', 0):.3f}, Sharpe={val_status.get('sharpe', 0):.2f}")
-        
-        if force_mode:
-            log.warning("  🚨 FORCE_MODE enabled — generating picks anyway with WARNING flag")
-            validation_passed = True  # Override but mark picks
-        else:
-            log.warning("  Scanner will resolve existing picks but will NOT open new positions.")
-            log.warning("  Set MERCURY2_FORCE_MODE=true to override (picks will be marked with validation_warning)")
+        log.warning(f"  VALIDATION GATE FAILED: {val_status['reason']}")
+        log.warning(f"  DSR={val_status.get('dsr', 0):.3f}, PSR={val_status.get('psr', 0):.3f}, Sharpe={val_status.get('sharpe', 0):.2f}")
+        log.warning("  Entering DEGRADED MODE: max_picks=%d, min_conf=%.2f (picks will carry validation_warning)",
+                    degraded_max_picks, degraded_min_conf)
+        degraded_mode = True
 
     # ── 1. Load models ──
     models = load_ensemble()
@@ -211,18 +209,17 @@ def run_scan():
         log.info(msg)
     closed.extend(newly_closed)
 
-    # ── 6. Generate new signals (gated by validation) ──
+    # ── 6. Generate new signals (degraded mode if validation failed) ──
     new_picks = []
-    if not validation_passed:
-        log.info("  Skipping new signal generation — model failed validation. Existing picks still tracked.")
+    effective_max_picks = degraded_max_picks if degraded_mode else MAX_CONCURRENT_PICKS
+    effective_min_conf = degraded_min_conf if degraded_mode else MIN_CONFIDENCE
 
     for sym, df in symbol_data.items():
-        if not validation_passed:
-            break  # Don't open new positions with an invalid model
         if sym in active_symbols:
             continue  # Already have an active pick
-        if len(still_active) + len(new_picks) >= MAX_CONCURRENT_PICKS:
-            log.info(f"  Max concurrent picks ({MAX_CONCURRENT_PICKS}) reached")
+        if len(still_active) + len(new_picks) >= effective_max_picks:
+            log.info(f"  Max concurrent picks ({effective_max_picks}) reached" +
+                     (" [degraded mode]" if degraded_mode else ""))
             break
 
         row = df.iloc[-1]
@@ -238,6 +235,11 @@ def run_scan():
             f"  [{sym}] prob={prob:.4f} rsi={row.get('rsi_14', 0):.1f} "
             f"above_200={row.get('above_200', 0)} funding_z={row.get('funding_z', 0):.2f}"
         )
+
+        # In degraded mode, enforce higher confidence floor
+        if degraded_mode and prob < effective_min_conf:
+            log.info(f"  [{sym}] SKIPPED — prob {prob:.4f} < degraded min_conf {effective_min_conf}")
+            continue
 
         # Compute 30-bar average ATR for high-volatility guard
         atr_avg_30 = float(df["atr"].tail(30).mean()) if "atr" in df.columns and len(df) >= 30 else 0.0
@@ -263,8 +265,8 @@ def run_scan():
             trade["system"] = SYSTEM_NAME
             trade["version"] = VERSION
             trade["status"] = "ACTIVE"
-            # Add validation warning if in force mode
-            if os.getenv('MERCURY2_FORCE_MODE', 'false').lower() == 'true':
+            # Add validation warning if in degraded mode
+            if degraded_mode:
                 trade["validation_warning"] = True
                 trade["validation_reason"] = val_status.get('reason', 'DSR/PSR validation failed')
                 trade["dsr"] = val_status.get('dsr', 0)
@@ -350,6 +352,7 @@ def run_scan():
         "total_pnl_pct": round(total_pnl, 2),
         "symbols_scanned": len(symbol_data),
         "validation_passed": validation_passed,
+        "degraded_mode": degraded_mode,
         "validation_reason": val_status.get("reason", ""),
     }
     save_json(summary, "scan_summary.json")

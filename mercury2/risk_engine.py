@@ -54,11 +54,13 @@ def evaluate_signal(symbol: str, price: float, atr_val: float,
     reasons_passed.append(f"edge={prob:.3f}≥{cost_threshold:.4f}(2×cost)")
 
     # ── Guard 3: Trend / Fear-Greed ──
+    # Accept if: bullish trend (price > 200 SMA) OR extreme fear (F&G < 20)
+    # Reject if: bearish trend (below 200 SMA) AND greedy market (F&G >= 80)
     trend_ok = above_200 == 1
-    # Enforce SMA < 200 filter: reject signals where price is above 200‑day SMA (i.e., above_200 == 1)
-    if above_200 == 1:
-        return None
     fear_ok = fng < 20
+    bearish_and_greedy = (above_200 == 0) and (fng >= 80)
+    if bearish_and_greedy and not fear_ok:
+        return None
     if not (trend_ok or fear_ok):
         return None
     if trend_ok:

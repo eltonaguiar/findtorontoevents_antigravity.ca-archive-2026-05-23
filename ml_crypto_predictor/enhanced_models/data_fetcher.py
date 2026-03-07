@@ -73,22 +73,74 @@ def fetch_klines(symbol: str, interval: str, limit: int = 1000,
 
 
 def _single_fetch_klines(symbol: str, interval: str, limit: int) -> pd.DataFrame:
-    """Fetch up to 1000 candles in a single API call."""
+    """Fetch up to 1000 candles. Tries Binance first, falls back to OKX on 451/error."""
     url = f"{BINANCE_SPOT_BASE}/api/v3/klines"
     params = {"symbol": symbol, "interval": interval, "limit": min(limit, 1000)}
-    
+
     try:
         resp = requests.get(url, params=params, timeout=15)
         resp.raise_for_status()
         data = resp.json()
+        if data:
+            return _parse_klines(data)
     except Exception as e:
+        err_str = str(e)
+        # 451 = geo-blocked (US GitHub Actions runners), try OKX fallback
+        if "451" in err_str or "403" in err_str:
+            return _fetch_okx_klines(symbol, interval, limit)
         print(f"[WARN] Failed to fetch {symbol} {interval}: {e}")
+
+    return pd.DataFrame()
+
+
+# OKX interval mapping: Binance → OKX
+_OKX_INTERVAL_MAP = {
+    "1m": "1m", "3m": "3m", "5m": "5m", "15m": "15m", "30m": "30m",
+    "1h": "1H", "2h": "2H", "4h": "4H", "6h": "6H", "12h": "12H",
+    "1d": "1D", "1w": "1W",
+}
+
+
+def _fetch_okx_klines(symbol: str, interval: str, limit: int) -> pd.DataFrame:
+    """Fallback: fetch klines from OKX when Binance is geo-blocked (451)."""
+    # Convert BTCUSDT → BTC-USDT for OKX
+    if symbol.endswith("USDT"):
+        okx_inst = symbol[:-4] + "-USDT"
+    elif symbol.endswith("BUSD"):
+        okx_inst = symbol[:-4] + "-USDT"
+    else:
         return pd.DataFrame()
-    
-    if not data:
+
+    okx_interval = _OKX_INTERVAL_MAP.get(interval, interval)
+    url = "https://www.okx.com/api/v5/market/candles"
+    params = {"instId": okx_inst, "bar": okx_interval, "limit": str(min(limit, 300))}
+
+    try:
+        resp = requests.get(url, params=params, timeout=15)
+        resp.raise_for_status()
+        result = resp.json()
+        candles = result.get("data", [])
+        if not candles:
+            return pd.DataFrame()
+
+        # OKX returns: [ts, open, high, low, close, vol, volCcy, volCcyQuote, confirm]
+        # Reverse because OKX returns newest first
+        candles = list(reversed(candles))
+        rows = []
+        for c in candles:
+            rows.append([
+                int(c[0]),          # timestamp ms
+                float(c[1]),        # open
+                float(c[2]),        # high
+                float(c[3]),        # low
+                float(c[4]),        # close
+                float(c[5]),        # volume
+                0, 0, 0, 0, 0, 0   # pad to match Binance format
+            ])
+        return _parse_klines(rows)
+    except Exception as e:
+        print(f"[WARN] OKX fallback failed for {symbol} {interval}: {e}")
         return pd.DataFrame()
-    
-    return _parse_klines(data)
 
 
 def _batch_fetch_klines(symbol: str, interval: str, total_candles: int) -> pd.DataFrame:
@@ -113,6 +165,10 @@ def _batch_fetch_klines(symbol: str, interval: str, total_candles: int) -> pd.Da
             resp.raise_for_status()
             data = resp.json()
         except Exception as e:
+            if "451" in str(e) or "403" in str(e):
+                # Geo-blocked: fall back to OKX for what we can get (max 300)
+                print(f"[WARN] Binance geo-blocked, using OKX fallback for {symbol}")
+                return _fetch_okx_klines(symbol, interval, min(total_candles, 300))
             print(f"[WARN] Batch {batch_num} failed for {symbol}: {e}")
             break
         
@@ -223,14 +279,26 @@ def fetch_funding_rates(symbols: Optional[List[str]] = None) -> Dict[str, float]
         resp = requests.get(url, timeout=10)
         resp.raise_for_status()
         data = resp.json()
-        
+
         for item in data:
             sym = item.get("symbol", "")
             if sym in symbols:
                 rates[sym] = float(item.get("lastFundingRate", 0))
     except Exception as e:
-        print(f"[WARN] Failed to fetch funding rates: {e}")
-    
+        print(f"[WARN] Binance funding rates failed ({e}), trying OKX...")
+        # OKX fallback for funding rates
+        try:
+            for sym in symbols:
+                okx_inst = sym[:-4] + "-USDT-SWAP" if sym.endswith("USDT") else sym
+                url = "https://www.okx.com/api/v5/public/funding-rate"
+                resp = requests.get(url, params={"instId": okx_inst}, timeout=10)
+                if resp.ok:
+                    okx_data = resp.json().get("data", [])
+                    if okx_data:
+                        rates[sym] = float(okx_data[0].get("fundingRate", 0))
+        except Exception as e2:
+            print(f"[WARN] OKX funding rates also failed: {e2}")
+
     return rates
 
 
