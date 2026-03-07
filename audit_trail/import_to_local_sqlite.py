@@ -151,6 +151,37 @@ def collect_trades():
                 "confidence": p.get("confidence"),
             })
         print(f"  [ml_bg_clawsofdoom] {len(data)} trades")
+        # 7. Other ML Battleground systems
+        ml_systems = [
+            ("ml_battleground/system_a_filter/data/closed_picks.json", "ml_bg_system_a"),
+            ("ml_battleground/system_b_regime/data/closed_picks.json", "ml_bg_system_b"),
+            ("ml_battleground/system_c_deeplearn/data/closed_picks.json", "ml_bg_system_c"),
+            ("ml_battleground/system_d_carry/data/closed_picks.json", "ml_bg_system_d"),
+            ("ml_battleground/system_e_momentum/data/closed_picks.json", "ml_bg_system_e"),
+            ("ml_battleground/ensemble_data/closed_picks.json", "ml_bg_ensemble")
+        ]
+        for path, sys_name in ml_systems:
+            data = load_json(ROOT / path)
+            if data:
+                for p in data:
+                    trades.append({
+                        "source_db": f"{path}",
+                        "source_table": "closed_picks",
+                        "symbol": p.get("symbol", ""),
+                        "asset_class": "CRYPTO",
+                        "direction": norm_dir(p.get("direction", "")),
+                        "strategy": p.get("strategy", ""),
+                        "entry_price": p.get("entry_price"),
+                        "exit_price": p.get("exit_price"),
+                        "take_profit": p.get("take_profit"),
+                        "stop_loss": p.get("stop_loss"),
+                        "entry_time": p.get("entry_time"),
+                        "exit_time": p.get("exit_time"),
+                        "pnl_pct": p.get("pnl_pct", 0),
+                        "status": "CLOSED",
+                        "confidence": p.get("confidence")
+                    })
+                print(f"  [{sys_name}] {len(data)} trades")
 
     # 6. Sandbox opposite day
     try:
