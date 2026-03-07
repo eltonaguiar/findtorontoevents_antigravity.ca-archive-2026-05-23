@@ -1399,15 +1399,32 @@ function renderSystems() {
 }
 
 // ── BT vs Forward tab ──
+let bfSortCol = 'bt_wr', bfSortAsc = false;
 function renderBtVsFwd() {
   const data = D.backtest_vs_forward || [];
   if (!data.length) { el('tab-btvsfwd').innerHTML = '<div class="empty-state">No backtest vs forward data available. Run backfill first.</div>'; return; }
-  const rows = data.map(r => {
+
+  // Apply system filter
+  const sysFilt = document.getElementById('bf-system');
+  const sysVal = sysFilt ? sysFilt.value : '';
+  let filtered = sysVal ? data.filter(r => r.system === sysVal) : [...data];
+
+  // Sort
+  filtered.sort((a, b) => {
+    let va = a[bfSortCol], vb = b[bfSortCol];
+    if (typeof va === 'string') va = (va||'').toLowerCase();
+    if (typeof vb === 'string') vb = (vb||'').toLowerCase();
+    if (va == null) va = -Infinity;
+    if (vb == null) vb = -Infinity;
+    return bfSortAsc ? (va > vb ? 1 : va < vb ? -1 : 0) : (va < vb ? 1 : va > vb ? -1 : 0);
+  });
+
+  const rows = filtered.map(r => {
     const decayCls = r.decay != null ? (r.decay >= 0 ? 'pnl-pos' : 'pnl-neg') : '';
     return `<tr data-sys="${r.system||''}">
-      <td>${r.strategy}</td>
+      <td>${stratTooltipHtml(r.strategy, r.system)}</td>
       <td style="color:var(--text-dim);font-size:12px">${(r.system||'').replace(/_/g,' ')}</td>
-      <td class="num">${r.bt_wr != null ? fmt(r.bt_wr) + '%' : '0%'}	d>
+      <td class="num">${r.bt_wr != null ? fmt(r.bt_wr) + '%' : '0%'}</td>
       <td class="num">${r.fwd_wr != null ? fmt(r.fwd_wr) + '%' : '—'}</td>
       <td class="num ${decayCls}">${r.decay != null ? (r.decay >= 0 ? '+' : '') + fmt(r.decay) + '%' : '—'}</td>
       <td class="num">${r.bt_trades || 0}</td>
@@ -1416,25 +1433,33 @@ function renderBtVsFwd() {
   }).join('');
   // Build system filter options
   const bfSystems = [...new Set(data.map(r => r.system).filter(Boolean))].sort();
-  const bfSysOpts = bfSystems.map(s => `<option value="${s}">${s.replace(/_/g,' ')}</option>`).join('');
+  const bfSysOpts = bfSystems.map(s => `<option value="${s}"${s === sysVal ? ' selected' : ''}>${s.replace(/_/g,' ')}</option>`).join('');
+
+  const arrow = c => c === bfSortCol ? (bfSortAsc ? ' ▲' : ' ▼') : '';
 
   el('tab-btvsfwd').innerHTML = `
-    <h2 style="margin-bottom:12px">Backtest vs Forward Performance (${data.length} strategies)</h2>
-    <p style="color:var(--text-dim);font-size:12px;margin-bottom:12px">Compare how strategies perform in backtesting vs live forward testing. Decay = FWD WR − BT WR. Negative decay = overfitting (worse live than backtested).</p>
+    <h2 style="margin-bottom:12px">Backtest vs Forward Performance (${data.length} strategies${sysVal ? ', showing ' + filtered.length : ''})</h2>
+    <p style="color:var(--text-dim);font-size:12px;margin-bottom:12px">Compare how strategies perform in backtesting vs live forward testing. Decay = FWD WR − BT WR. Negative decay = overfitting (worse live than backtested). Click column headers to sort.</p>
     <div class="filter-bar" style="margin-bottom:12px">
       <label>System:</label>
-      <select id="bf-system" onchange="this.closest('.tab-content').querySelector('tbody').parentElement.querySelectorAll('tr[data-sys]').forEach(r => r.style.display = !this.value || r.dataset.sys === this.value ? '' : 'none')"><option value="">All Systems</option>${bfSysOpts}</select>
+      <select id="bf-system" onchange="renderBtVsFwd()"><option value="">All Systems</option>${bfSysOpts}</select>
     </div>
     <table class="data-table"><thead><tr>
-      <th class="col-tip" data-tip="Strategy algorithm name. Each strategy uses different indicators and rules to generate trade signals.">Strategy</th>
-      <th class="col-tip" data-tip="System = Which trading engine runs this strategy (baby_strats, alpha_engine, coinglass, etc).">System</th>
-      <th class="num col-tip" data-tip="BT Win Rate = Percentage of winning trades in historical backtesting. Tested on past data — may overfit.">BT Win Rate</th>
-      <th class="num col-tip" data-tip="FWD Win Rate = Percentage of winning trades in live forward/paper testing on real unseen market data.">FWD Win Rate</th>
-      <th class="num col-tip" data-tip="Decay = FWD WR − BT WR. Green/positive = holds up or improves in live conditions. Red/negative = overfitting, strategy degrades when facing real data.">Decay</th>
-      <th class="num col-tip" data-tip="Number of completed trades in historical backtesting.">BT Trades</th>
-      <th class="num col-tip" data-tip="Number of completed trades in live forward/paper testing.">FWD Trades</th>
+      <th class="col-tip" data-tip="Strategy algorithm name." data-sort="strategy" onclick="bfSort(this)">Strategy${arrow('strategy')}</th>
+      <th class="col-tip" data-tip="Which trading engine runs this strategy." data-sort="system" onclick="bfSort(this)">System${arrow('system')}</th>
+      <th class="num col-tip" data-tip="BT Win Rate = Percentage of winning trades in historical backtesting." data-sort="bt_wr" onclick="bfSort(this)">BT Win Rate${arrow('bt_wr')}</th>
+      <th class="num col-tip" data-tip="FWD Win Rate = Percentage of winning trades in live forward/paper testing." data-sort="fwd_wr" onclick="bfSort(this)">FWD Win Rate${arrow('fwd_wr')}</th>
+      <th class="num col-tip" data-tip="Decay = FWD WR − BT WR. Green = holds up. Red = overfitting." data-sort="decay" onclick="bfSort(this)">Decay${arrow('decay')}</th>
+      <th class="num col-tip" data-tip="Number of completed trades in backtesting." data-sort="bt_trades" onclick="bfSort(this)">BT Trades${arrow('bt_trades')}</th>
+      <th class="num col-tip" data-tip="Number of completed trades in forward testing." data-sort="fwd_trades" onclick="bfSort(this)">FWD Trades${arrow('fwd_trades')}</th>
     </tr></thead><tbody>${rows}</tbody></table>
   `;
+}
+function bfSort(th) {
+  const col = th.dataset.sort;
+  if (bfSortCol === col) bfSortAsc = !bfSortAsc;
+  else { bfSortCol = col; bfSortAsc = col === 'strategy' || col === 'system'; }
+  renderBtVsFwd();
 }
 
 // ── Bundles tab ──
