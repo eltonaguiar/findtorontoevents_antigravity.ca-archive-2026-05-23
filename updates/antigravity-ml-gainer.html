@@ -1304,8 +1304,8 @@
             document.getElementById('perfVerdict').textContent = perf.verdict;
 
             // Win/Loss/Pending
-            document.getElementById('wlpWins').textContent = sc.tp_hits || 0;
-            document.getElementById('wlpLosses').textContent = sc.sl_hits || 0;
+            document.getElementById('wlpWins').textContent = sc.wins || sc.tp_hits || 0;
+            document.getElementById('wlpLosses').textContent = sc.losses || sc.sl_hits || 0;
             document.getElementById('wlpExpired').textContent = sc.expired || 0;
             document.getElementById('wlpPending').textContent = picks.length;
 
@@ -1415,43 +1415,24 @@
             var btn = document.getElementById('refreshBtn');
             btn.classList.add('loading');
             btn.disabled = true;
-            document.getElementById('refreshBtnText').textContent = 'Scanning...';
+            document.getElementById('refreshBtnText').textContent = 'Info';
 
-            updateStatusPill('scanning', 'Refresh in progress...');
-            startEtaCountdown(900); // 15 min est
+            updateStatusPill('idle', 'Auto-refreshes every 30 min via GitHub Actions');
 
-            // Try GitHub Actions dispatch first
-            fetch('https://api.github.com/repos/eltonaguiar/findtorontoevents_antigravity.ca/actions/workflows/claude-gainer-tracker.yml/dispatches', {
-                method: 'POST',
-                headers: {
-                    'Accept': 'application/vnd.github.v3+json',
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    ref: 'main',
-                    inputs: { mode: 'predict', refresh_source: 'web_dashboard' }
-                })
-            }).then(function (r) {
-                if (r.status === 204 || r.status === 200) {
-                    updateStatusPill('scanning', 'GitHub Action triggered — scanning...');
-                    startEtaCountdown(1200); // 20 min for full pipeline
-                    pollForCompletion();
-                } else if (r.status === 401 || r.status === 403) {
-                    // No auth token, but show message
-                    updateStatusPill('scanning', 'Refresh requested — waiting for next scan cycle...');
-                    startEtaCountdown(600);
-                    setTimeout(function () {
-                        resetRefreshState();
-                    }, 300000); // Reset after 5 min
-                } else {
-                    updateStatusPill('idle', 'Use Discord !refresh for on-demand scan');
-                    resetRefreshState();
-                }
-            }).catch(function () {
-                updateStatusPill('scanning', 'Refresh queued — checking status...');
-                startEtaCountdown(900);
-                pollForCompletion();
-            });
+            // Show informational message instead of unauthorized API call
+            var msg = document.createElement('div');
+            msg.style.cssText = 'background:#1a1a2e;border:1px solid #38bdf8;border-radius:8px;padding:16px;margin:16px auto;max-width:600px;text-align:center;color:#e0e0e0;position:fixed;top:80px;left:50%;transform:translateX(-50%);z-index:9999;box-shadow:0 4px 20px rgba(0,0,0,0.5);';
+            msg.innerHTML = '<p style="margin:0 0 8px;font-weight:600;color:#38bdf8;">Data refreshes automatically every 30 minutes</p>' +
+                '<p style="margin:0 0 12px;font-size:0.9em;">The ML scanner runs via GitHub Actions on a schedule. No manual trigger needed.</p>' +
+                '<p style="margin:0 0 12px;font-size:0.85em;color:#94a3b8;">To trigger manually, visit <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/workflows/claude-gainer-tracker.yml" target="_blank" style="color:#38bdf8;">GitHub Actions</a> and click "Run workflow".</p>' +
+                '<button onclick="this.parentElement.remove()" style="background:#38bdf8;color:#000;border:none;padding:8px 20px;border-radius:4px;cursor:pointer;font-weight:600;">Got it</button>';
+            document.body.appendChild(msg);
+
+            // Auto-dismiss after 8 seconds and reset button
+            setTimeout(function() {
+                if (msg.parentElement) msg.remove();
+                resetRefreshState();
+            }, 8000);
         }
 
         function updateStatusPill(status, text) {

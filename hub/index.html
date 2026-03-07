@@ -2300,7 +2300,7 @@
 
     const ENTRY_DATE_KEYS = [
       'entryDate', 'timestamp_est', 'signal_time_est', 'timestamp', 'entry_time', 'created_at',
-      'entry_date', 'signal_time', 'opened_at', 'open_time', 'date_opened', 'issued_at'
+      'entry_date', 'signal_time', 'opened_at', 'open_time', 'date_opened', 'issued_at', 'generated_at'
     ];
 
     const CLOSE_DATE_KEYS = [
@@ -2385,6 +2385,10 @@
       else if (data && typeof data === 'object') {
         for (const k of ['active_picks', 'activePicks', 'picks', 'signals', 'super_signals', 'active_predictions'])
           if (Array.isArray(data[k])) { arr = data[k]; break; }
+        // Inherit parent-level generated_at into each pick (super_signals has it at top level only)
+        if (data.generated_at && arr.length) {
+          arr = arr.map(p => p.generated_at ? p : { ...p, generated_at: data.generated_at });
+        }
       }
       // Deduplicate: same symbol+direction+entry_price = same pick
       if (arr.length > 50) {
@@ -2477,6 +2481,19 @@
 
     function getAlgoName(p) {
       return p.algorithmName || p.algorithm || p.strategy_name || p.strategy || '';
+    }
+
+    function getAlgoTooltip(name) {
+      if (!name) return '';
+      const n = name.toLowerCase();
+      if (n.includes('super signal') || n.includes('super_signal')) return 'Cross-system consensus: fires when 60%+ of pairs AND 2+ systems agree. SUPER = 70%+ pairs + 3 systems.';
+      if (n.includes('betting-against-beta') || n.includes('betting_against_beta')) return 'Low-beta assets outperform high-beta on risk-adjusted basis (Frazzini & Pedersen 2014).';
+      if (n.includes('connors') || n.includes('rsi-2') || n.includes('rsi_2')) return 'Connors RSI-2 mean reversion: buy when RSI(2) is extremely oversold, sell when overbought.';
+      if (n.includes('vix') && n.includes('spike')) return 'VIX spike reversal: buy fear capitulation when VIX > 30 and RSI oversold.';
+      if (n.includes('funding') && n.includes('rate')) return 'Funding rate carry: short overleveraged longs when funding is extremely positive.';
+      if (n.includes('breakout')) return 'Price breakout strategy: enters when price breaks key support/resistance with volume confirmation.';
+      if (n.includes('momentum')) return 'Momentum: buys top performers expecting trend continuation (Jegadeesh & Titman 1993).';
+      return '';
     }
 
     function isWin(p) {
@@ -2672,7 +2689,7 @@
     ${statusTag}
     <span class="pick-dir ${dir.toLowerCase()}">${dir}</span>
     <span class="pick-meta">
-      ${algo ? '<span class="algo">' + algo + '</span><br>' : ''}
+      ${algo ? '<span class="algo" title="' + getAlgoTooltip(algo).replace(/"/g,'&quot;') + '" style="' + (getAlgoTooltip(algo) ? 'cursor:help;text-decoration:underline dotted;text-underline-offset:2px' : '') + '">' + algo + '</span><br>' : ''}
       <span class="prices">E:${fmtPrice(entry)} TP:${fmtPrice(tp)} SL:${fmtPrice(sl)}</span>
     </span>
     <span class="pick-date">${dateStr}</span>
@@ -3010,7 +3027,11 @@
       const healthPromise = runHealthProbes();
       const [fngData, btcData, aggregatorData] = await Promise.all([
         fetchJSON('https://api.alternative.me/fng/?limit=1'),
-        fetchJSON('https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT'),
+        fetchJSON('https://min-api.cryptocompare.com/data/price?fsym=BTC&tsyms=USD')
+          .then(d => d && d.USD ? { price: d.USD } : null)
+          .catch(() => fetchJSON('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd')
+            .then(d => d && d.bitcoin ? { price: d.bitcoin.usd } : null)
+            .catch(() => null)),
         fetchJSON('../signal_aggregator/data/dashboard_data.json').catch(() => null)
       ]);
       await healthPromise; // Ensure health results are ready before rendering cards

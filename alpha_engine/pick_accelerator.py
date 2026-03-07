@@ -122,9 +122,24 @@ def get_ml_status() -> dict:
     # ETA to ML training
     eta_days = round(n_remaining / velocity) if velocity > 0 else 999
 
-    # Win/loss stats
-    wins = sum(1 for p in closed if p.get("status") == "WON")
-    losses = sum(1 for p in closed if p.get("status") == "LOST")
+    # Win/loss stats — check both status field (SQLite uses WON/LOST)
+    # and pnl_pct (JSON pipeline sets status="closed"/"expired", so use pnl_pct > 0)
+    wins = 0
+    losses = 0
+    for p in closed:
+        st = p.get("status", "")
+        if st == "WON":
+            wins += 1
+        elif st == "LOST":
+            losses += 1
+        else:
+            # JSON pipeline: status is "closed", "expired", etc.
+            # Determine win/loss from realized PnL
+            pnl = p.get("pnl_pct", 0) or 0
+            if pnl > 0:
+                wins += 1
+            else:
+                losses += 1
 
     # ML model status
     ml_trained = ML_MODEL.exists()

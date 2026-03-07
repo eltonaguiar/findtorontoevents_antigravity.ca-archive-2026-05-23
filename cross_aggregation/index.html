@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📊</text></svg>">
 <title>Cross-System Forward Test Monitor</title>
 <style>
   :root {
@@ -207,8 +208,13 @@ const RAW = `https://raw.githubusercontent.com/${REPO}/${BRANCH}`;
 const BINANCE = 'https://api.binance.com/api/v3/ticker/price';
 const BINANCE_PROXY = 'https://api.binance.us/api/v3/ticker/price';
 const COINGECKO = 'https://api.coingecko.com/api/v3/simple/price';
+const CRYPTOCOMPARE = 'https://min-api.cryptocompare.com/data/pricemulti';
 const FNG_URL = 'https://api.alternative.me/fng/?limit=1';
 let _priceSource = 'none'; // Track which API is serving prices
+
+// Non-crypto symbols that should not be sent to crypto APIs
+const NON_CRYPTO = new Set(['SPY','QQQ','GLD','TLT','IWM','COPX','SLV','VDE','COIN',
+  'GBPJPY=X','EURUSD=X','USDJPY=X']);
 
 const SYSTEMS = {
   'Mercury 2':      'mercury2/data/active_picks.json',
@@ -327,6 +333,12 @@ const SYM_TO_CG = {
   RUNEUSDT:'thorchain', TIAUSDT:'celestia', SEIUSDT:'sei-network',
 };
 
+// CryptoCompare symbol mapping (strip USDT suffix for CC API)
+const SYM_TO_CC = {};
+for (const s of Object.keys(SYM_TO_CG)) {
+  SYM_TO_CC[s] = s.replace(/USDT$/, '');
+}
+
 async function fetchPricesBinance(endpoint, batch) {
   const r = await fetch(`${endpoint}?symbols=${JSON.stringify(batch)}`, {cache:'no-store'});
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -336,14 +348,38 @@ async function fetchPricesBinance(endpoint, batch) {
   return data.length;
 }
 
+async function fetchPricesCryptoCompare(symbols) {
+  // CryptoCompare supports CORS and is free for price data
+  const cryptoSyms = symbols.filter(s => !NON_CRYPTO.has(s));
+  const ccSyms = cryptoSyms.map(s => SYM_TO_CC[s] || s.replace(/USDT$/, '')).filter(Boolean);
+  const unique = [...new Set(ccSyms)];
+  if (!unique.length) throw new Error('No symbols for CryptoCompare');
+  const url = `${CRYPTOCOMPARE}?fsyms=${unique.join(',')}&tsyms=USD`;
+  const r = await fetch(url, {cache:'no-store'});
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const data = await r.json();
+  if (data.Response === 'Error') throw new Error(data.Message || 'CC API error');
+  let count = 0;
+  for (const [cc, vals] of Object.entries(data)) {
+    if (vals && vals.USD) {
+      // Map back to USDT symbol
+      const sym = cc + 'USDT';
+      prices[sym] = vals.USD;
+      count++;
+    }
+  }
+  if (count === 0) throw new Error('No prices in CryptoCompare response');
+  return count;
+}
+
 async function fetchPricesCoinGecko(symbols) {
-  const ids = symbols.map(s => SYM_TO_CG[s]).filter(Boolean);
+  const cryptoSyms = symbols.filter(s => !NON_CRYPTO.has(s));
+  const ids = cryptoSyms.map(s => SYM_TO_CG[s]).filter(Boolean);
   if (!ids.length) throw new Error('No CoinGecko IDs for symbols');
   const url = `${COINGECKO}?ids=${ids.join(',')}&vs_currencies=usd`;
   const r = await fetch(url, {cache:'no-store'});
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const data = await r.json();
-  // Reverse map CG id back to symbol
   const cgToSym = {};
   for (const [sym, cgId] of Object.entries(SYM_TO_CG)) { cgToSym[cgId] = sym; }
   let count = 0;
@@ -355,34 +391,56 @@ async function fetchPricesCoinGecko(symbols) {
   return count;
 }
 
+async function fetchPricesFromSnapshot(symbols) {
+  // Fallback: load pre-baked prices from GitHub Actions aggregator output
+  const data = await fetchJSON(`${RAW}/cross_aggregation/data/price_snapshot.json`);
+  if (!data || !data.prices) throw new Error('No price snapshot');
+  let count = 0;
+  for (const [sym, price] of Object.entries(data.prices)) {
+    if (price > 0) { prices[sym] = price; count++; }
+  }
+  if (count === 0) throw new Error('Empty price snapshot');
+  const age = data.generated_at ? Math.round((Date.now() - new Date(data.generated_at).getTime()) / 60000) : '?';
+  _priceSource = `Snapshot (${count} symbols, ${age}min old)`;
+  return count;
+}
+
 async function fetchPrices(extraSymbols) {
   const base = ['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT','DOGEUSDT','AVAXUSDT','ADAUSDT','DOTUSDT','LINKUSDT','PEPEUSDT'];
   const all = [...new Set([...base, ...(extraSymbols || [])])];
-  const batch = all.slice(0, 100);
+  // Filter out non-crypto symbols for crypto APIs
+  const cryptoBatch = all.filter(s => !NON_CRYPTO.has(s)).slice(0, 100);
 
-  // Strategy 1: Binance.com direct
+  // Strategy 1: CryptoCompare (CORS-friendly, best for browsers)
   try {
-    const n = await fetchPricesBinance(BINANCE, batch);
+    const n = await fetchPricesCryptoCompare(cryptoBatch);
+    _priceSource = `CryptoCompare (${n} symbols)`;
+    console.log('Price source: CryptoCompare', n, 'symbols');
+    return;
+  } catch(e) { console.warn('CryptoCompare failed:', e.message); }
+
+  // Strategy 2: Binance.com direct (works when not CORS-blocked)
+  try {
+    const n = await fetchPricesBinance(BINANCE, cryptoBatch);
     _priceSource = `Binance (${n} symbols)`;
     console.log('Price source: Binance.com', n, 'symbols');
     return;
   } catch(e) { console.warn('Binance.com failed:', e.message); }
 
-  // Strategy 2: Binance.us fallback
+  // Strategy 3: CoinGecko
   try {
-    const n = await fetchPricesBinance(BINANCE_PROXY, batch);
-    _priceSource = `Binance.us (${n} symbols)`;
-    console.log('Price source: Binance.us', n, 'symbols');
-    return;
-  } catch(e) { console.warn('Binance.us failed:', e.message); }
-
-  // Strategy 3: CoinGecko (free, no CORS issues)
-  try {
-    const n = await fetchPricesCoinGecko(batch);
+    const n = await fetchPricesCoinGecko(cryptoBatch);
     _priceSource = `CoinGecko (${n} symbols)`;
     console.log('Price source: CoinGecko', n, 'symbols');
     return;
   } catch(e) { console.warn('CoinGecko failed:', e.message); }
+
+  // Strategy 4: Pre-baked price snapshot from GitHub Actions
+  try {
+    const n = await fetchPricesFromSnapshot(cryptoBatch);
+    console.log('Price source: Snapshot', n, 'symbols');
+    return;
+  } catch(e) { console.warn('Price snapshot failed:', e.message); }
 
   _priceSource = 'ALL FAILED';
   console.error('All price APIs failed — prices unavailable');
@@ -472,7 +530,7 @@ async function loadAllPicks() {
       const sl = parseFloat(getField(p, 'sl', 'stop_loss', 'stopPrice')) || 0;
       let conf = parseFloat(getField(p, 'confidence', 'ml_score', 'signalProbability')) || 0;
       if (conf > 1) conf /= 100;
-      const entryDate = p.entry_date || p.entryDate || p.timestamp || p.issued_at || '';
+      const entryDate = p.entry_date || p.entryDate || p.timestamp || p.generated_at || p.issued_at || '';
       rawPicks.push({ system: name, symbol: sym, dir, entry, tp, sl, conf, entryDate, strategy: p.strategy || p.strategies || '' });
     }
   });

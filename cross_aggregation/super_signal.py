@@ -242,6 +242,13 @@ def detect_super_signals(root: pathlib.Path) -> dict:
 
     now_iso = dt.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
 
+    # Stamp each pick with generated_at and a descriptive strategy name
+    for sig in super_signals:
+        sig["generated_at"] = now_iso
+        tier = sig.get("signal_tier", "consensus").lower()
+        src = sig.get("source_system", "")
+        sig["strategy"] = f"super signal ({tier})" + (f" via {src}" if src else "")
+
     result = {
         "generated_at": now_iso,
         "market_direction": market_direction if cross_pair_ratio >= CROSS_PAIR_THRESHOLD else "NEUTRAL",

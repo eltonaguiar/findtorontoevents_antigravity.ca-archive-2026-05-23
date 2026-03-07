@@ -789,6 +789,10 @@ function buildStratLookup() {
 function stratTooltipHtml(stratName, lookup) {
   const r = lookup[stratName];
   const display = (stratName || '\u2014').replace(/_/g, ' ');
+  // Special description for super signal (cross-system consensus) picks
+  if (!r && display.startsWith('super signal')) {
+    return '<span class="strat-tip-wrap">' + display + '<div class="strat-tip"><div class="tip-title">' + display + '</div><div class="tip-no-data" style="color:var(--text-light)"><strong>Cross-System Consensus Signal</strong><br>Fires when 60%+ of crypto pairs AND 2+ independent systems agree on the same direction.<br><br><span style="font-size:11px;color:var(--text-dim)"><b>SUPER tier</b>: 70%+ pair consensus + 3 systems<br><b>STRONG tier</b>: 60%+ pairs + 2 systems<br><br>Higher conviction than any single system alone.</span></div></div></span>';
+  }
   if (!r) return '<span class="strat-tip-wrap">' + display + '<div class="strat-tip"><div class="tip-title">' + display + '</div><div class="tip-no-data">No backtest or forward data in leaderboard yet.<br><span style="font-size:11px;color:var(--text-dim)">Strategy may be new or from a system not yet integrated into the leaderboard.</span></div></div></span>';
   const vc = {SURVIVOR:'var(--green)',PROMISING:'var(--blue)',MARGINAL:'var(--yellow)',ELIMINATED:'var(--red)'}[r.bt_verdict] || 'var(--text-dim)';
   function row(l,v,c){ return '<div class="tip-row"><span class="tip-label">'+l+'</span><span class="tip-val"'+(c?' style="color:'+c+'"':'')+'>'+v+'</span></div>'; }
@@ -1492,6 +1496,7 @@ function renderDashboards() {
     { name: 'Cross-System Monitor', url: 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/', desc: 'Consensus picks across all systems', status: 'active' },
     { name: 'Updates Page', url: 'https://findtorontoevents.ca/updates/', desc: 'Project changelog and feature announcements', status: 'active' },
     { name: 'Paper Trading Dashboard', url: 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/paper_trading/', desc: '12 conviction-tier portfolios', status: 'active' },
+    { name: 'Claude Gainer ML', url: 'https://findtorontoevents.ca/updates/antigravity-ml-gainer.html', desc: 'ML gainer predictor — 56.25% Win Rate | Profit Factor 2.15 | Sharpe 5.25 (32 forward-tested picks)', status: 'active' },
   ];
 
   const discordChannels = [

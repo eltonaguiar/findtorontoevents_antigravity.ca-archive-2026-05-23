@@ -1144,7 +1144,8 @@ def print_report(signals: list[dict], closed: list[dict],
     if closed:
         print(f"\n  CLOSED PICKS ({len(closed)}):")
         for c in closed:
-            emoji = "W" if c.get("status") == "WON" else "L"
+            pnl = c.get("pnl_pct", 0) or 0
+            emoji = "W" if c.get("status") == "WON" or (c.get("status") != "LOST" and pnl > 0) else "L"
             gross_pnl = c.get("gross_pnl_pct", c["pnl_pct"])
             net_pnl = c.get("net_pnl_pct", c["pnl_pct"])
             cost_pct = c.get("transaction_cost_pct", 0)
