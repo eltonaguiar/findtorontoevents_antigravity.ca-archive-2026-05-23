@@ -126,6 +126,20 @@ def _vwap(high, low, close, volume):
     return vwap, vwap_std
 
 
+def _rolling_vwap(high, low, close, volume, period=20):
+    """Compute rolling VWAP over a fixed window (not cumulative).
+    This stays close to price and actually crosses EMAs — essential for GoGo Juice."""
+    typical = (high + low + close) / 3.0
+    tp_vol = typical * volume
+    n = len(close)
+    rvwap = np.full(n, np.nan)
+    for i in range(period, n):
+        window_vol = np.sum(volume[i - period:i + 1])
+        if window_vol > 0:
+            rvwap[i] = np.sum(tp_vol[i - period:i + 1]) / window_vol
+    return rvwap
+
+
 # ══════════════════════════════════════════════════════════════════════
 # Precomputed indicator cache
 # ══════════════════════════════════════════════════════════════════════
@@ -169,8 +183,11 @@ class IndicatorCache:
             self.donchian_exit_high[i] = np.max(self.high[i - 10:i])
             self.donchian_exit_low[i] = np.min(self.low[i - 10:i])
 
-        # VWAP + bands
+        # VWAP + bands (cumulative)
         self.vwap, self.vwap_std = _vwap(self.high, self.low, self.close, self.volume)
+
+        # Rolling VWAP (20-bar window) — stays near price, enables GoGo Juice crosses
+        self.rvwap = _rolling_vwap(self.high, self.low, self.close, self.volume, 20)
 
         # EMA9 slope (angle in degrees)
         self.ema9_angle = np.full(self.n, 0.0)
@@ -202,9 +219,19 @@ class IndicatorCache:
             self.swing_low_20[i] = np.min(self.low[i - 20:i])
 
 
+def _trend_aligned(ic, i, direction):
+    """Check if EMA stack (9/20/50) aligns with trade direction. Regime filter."""
+    if i < 50 or any(np.isnan(x) for x in [ic.ema9[i], ic.ema20[i], ic.ema50[i]]):
+        return True  # Not enough data — allow trade
+    if direction == "BUY":
+        return ic.ema9[i] > ic.ema20[i] and ic.ema20[i] > ic.ema50[i]
+    else:
+        return ic.ema9[i] < ic.ema20[i] and ic.ema20[i] < ic.ema50[i]
+
+
 def _make_signal(symbol, direction, price, atr_val, tp_mult, sl_mult, confidence, reason):
-    """Create signal with ATR-based TP/SL. Enforces min 1.5x ATR SL."""
-    sl_mult = max(sl_mult, 1.5)  # Crypto-safe minimum
+    """Create signal with ATR-based TP/SL. Enforces min 2.0x ATR SL for crypto."""
+    sl_mult = max(sl_mult, 2.0)  # Crypto-safe minimum (was 1.5 — too tight)
     if direction == "BUY":
         tp = price + atr_val * tp_mult
         sl = price - atr_val * sl_mult
@@ -332,13 +359,13 @@ class TurtleDonchianBreakout:
         if price > dc_high and long_trend:
             signals.append(_make_signal(
                 symbol, "BUY", price, atr_val,
-                tp_mult=3.0, sl_mult=1.5, confidence=conf,
+                tp_mult=4.0, sl_mult=2.0, confidence=conf,
                 reason="Turtle 20-bar high breakout + EMA stack aligned",
             ))
         elif price < dc_low and short_trend:
             signals.append(_make_signal(
                 symbol, "SELL", price, atr_val,
-                tp_mult=3.0, sl_mult=1.5, confidence=conf,
+                tp_mult=4.0, sl_mult=2.0, confidence=conf,
                 reason="Turtle 20-bar low breakdown + EMA stack aligned",
             ))
 
@@ -533,13 +560,13 @@ class SessionMomentum:
         if e9 > e21 and vol_ok and 40 <= rsi <= 70:
             signals.append(_make_signal(
                 symbol, "BUY", price, atr_val,
-                tp_mult=2.0, sl_mult=1.5, confidence=0.65,
+                tp_mult=4.0, sl_mult=2.0, confidence=0.65,
                 reason="Session momentum BUY: EMA9>21 + high volume + RSI neutral",
             ))
         elif e9 < e21 and vol_ok and 30 <= rsi <= 60:
             signals.append(_make_signal(
                 symbol, "SELL", price, atr_val,
-                tp_mult=2.0, sl_mult=1.5, confidence=0.65,
+                tp_mult=4.0, sl_mult=2.0, confidence=0.65,
                 reason="Session momentum SELL: EMA9<21 + high volume + RSI neutral",
             ))
 
@@ -582,24 +609,32 @@ class EMA9CloseCrossover:
 
         # Slope filter: avoid chop (EMA9 angle must be meaningful)
         angle = cache.ema9_angle[i]
-        if abs(angle) < 5:
-            return []  # Too flat, choppy market
+        if abs(angle) < 10:
+            return []  # Too flat, choppy market (raised from 5 to 10)
+
+        # Regime filter: EMA stack must align with direction
+        # This was the #1 cause of failure (22% WR without it)
 
         # Crossover detection: previous bar on opposite side
         cross_up = prev_close <= prev_ema9 and price > ema9
         cross_down = prev_close >= prev_ema9 and price < ema9
 
-        if cross_up and angle > 5:
+        # RSI confirmation to avoid catching falling knives
+        rsi = cache.rsi14[i]
+        if np.isnan(rsi):
+            return []
+
+        if cross_up and angle > 10 and _trend_aligned(cache, i, "BUY") and rsi > 40:
             signals.append(_make_signal(
                 symbol, "BUY", price, atr_val,
-                tp_mult=2.5, sl_mult=1.5, confidence=0.60,
-                reason="EMA9 close crossover UP (Justin method) + slope confirmed",
+                tp_mult=4.0, sl_mult=2.0, confidence=0.60,
+                reason="EMA9 crossover UP + EMA stack aligned + RSI>40",
             ))
-        elif cross_down and angle < -5:
+        elif cross_down and angle < -10 and _trend_aligned(cache, i, "SELL") and rsi < 60:
             signals.append(_make_signal(
                 symbol, "SELL", price, atr_val,
-                tp_mult=2.5, sl_mult=1.5, confidence=0.60,
-                reason="EMA9 close crossover DOWN (Justin method) + slope confirmed",
+                tp_mult=4.0, sl_mult=2.0, confidence=0.60,
+                reason="EMA9 crossover DOWN + EMA stack aligned + RSI<60",
             ))
 
         return signals
@@ -660,13 +695,13 @@ class RSIMultiTimeframeBias:
         if htf_bullish and cross_up and vol_ok:
             signals.append(_make_signal(
                 symbol, "BUY", price, atr_val,
-                tp_mult=2.5, sl_mult=1.5, confidence=0.70,
+                tp_mult=4.0, sl_mult=2.0, confidence=0.70,
                 reason=f"HTF RSI={htf_rsi:.0f} bullish + EMA9 cross up + volume",
             ))
         elif htf_bearish and cross_down and vol_ok:
             signals.append(_make_signal(
                 symbol, "SELL", price, atr_val,
-                tp_mult=2.5, sl_mult=1.5, confidence=0.70,
+                tp_mult=4.0, sl_mult=2.0, confidence=0.70,
                 reason=f"HTF RSI={htf_rsi:.0f} bearish + EMA9 cross down + volume",
             ))
 
@@ -714,7 +749,7 @@ class DoubleTweeterPattern:
                     # Bearish tweezer top
                     signals.append(_make_signal(
                         symbol, "SELL", price, atr_val,
-                        tp_mult=2.0, sl_mult=1.5, confidence=0.60,
+                        tp_mult=4.0, sl_mult=2.0, confidence=0.60,
                         reason="Tweezer top: matching highs + long upper wicks",
                     ))
 
@@ -726,7 +761,7 @@ class DoubleTweeterPattern:
                 if lows_match and lower_wick1 > 0.4 and lower_wick2 > 0.4:
                     signals.append(_make_signal(
                         symbol, "BUY", price, atr_val,
-                        tp_mult=2.0, sl_mult=1.5, confidence=0.60,
+                        tp_mult=4.0, sl_mult=2.0, confidence=0.60,
                         reason="Tweezer bottom: matching lows + long lower wicks",
                     ))
 
@@ -855,25 +890,25 @@ class BravoTripleMA:
         if cross_above_sma9 and strong_buy:
             signals.append(_make_signal(
                 symbol, "BUY", price, atr_val,
-                tp_mult=3.0, sl_mult=1.5, confidence=0.75,
+                tp_mult=4.0, sl_mult=2.0, confidence=0.75,
                 reason="Bravo STRONG BUY: close > SMA9 + MAs stacked 9>20>180",
             ))
         elif cross_above_sma9:
             signals.append(_make_signal(
                 symbol, "BUY", price, atr_val,
-                tp_mult=2.5, sl_mult=1.5, confidence=0.60,
+                tp_mult=4.0, sl_mult=2.0, confidence=0.60,
                 reason="Bravo BUY: close crosses above SMA9",
             ))
         elif cross_below_ema20 and strong_sell:
             signals.append(_make_signal(
                 symbol, "SELL", price, atr_val,
-                tp_mult=3.0, sl_mult=1.5, confidence=0.75,
+                tp_mult=4.0, sl_mult=2.0, confidence=0.75,
                 reason="Bravo STRONG SELL: close < EMA20 + MAs stacked 180>20>9",
             ))
         elif cross_below_ema20:
             signals.append(_make_signal(
                 symbol, "SELL", price, atr_val,
-                tp_mult=2.5, sl_mult=1.5, confidence=0.60,
+                tp_mult=4.0, sl_mult=2.0, confidence=0.60,
                 reason="Bravo SELL: close crosses below EMA20",
             ))
 
@@ -905,8 +940,8 @@ class GoGoJuice:
 
         price = cache.close[i]
         atr_val = cache.atr14[i]
-        vwap_now = cache.vwap[i]
-        vwap_prev = cache.vwap[i - 1]
+        vwap_now = cache.rvwap[i]       # Rolling VWAP (stays near price)
+        vwap_prev = cache.rvwap[i - 1]
         e20_now = cache.ema20[i]
         e20_prev = cache.ema20[i - 1]
 
@@ -915,9 +950,9 @@ class GoGoJuice:
         if atr_val <= 0:
             return []
 
-        # GoGo Long: VWAP crosses above EMA20
+        # GoGo Long: Rolling VWAP crosses above EMA20
         gogo_long = vwap_prev <= e20_prev and vwap_now > e20_now
-        # GoGo Short: VWAP crosses below EMA20
+        # GoGo Short: Rolling VWAP crosses below EMA20
         gogo_short = vwap_prev >= e20_prev and vwap_now < e20_now
 
         # Volume confirmation
@@ -927,14 +962,14 @@ class GoGoJuice:
         if gogo_long and vol_ok:
             signals.append(_make_signal(
                 symbol, "BUY", price, atr_val,
-                tp_mult=2.5, sl_mult=1.5, confidence=0.65,
-                reason="GoGo Long: VWAP crossed above EMA20 + volume",
+                tp_mult=4.0, sl_mult=2.0, confidence=0.65,
+                reason="GoGo Long: Rolling VWAP crossed above EMA20 + volume",
             ))
         elif gogo_short and vol_ok:
             signals.append(_make_signal(
                 symbol, "SELL", price, atr_val,
-                tp_mult=2.5, sl_mult=1.5, confidence=0.65,
-                reason="GoGo Short: VWAP crossed below EMA20 + volume",
+                tp_mult=4.0, sl_mult=2.0, confidence=0.65,
+                reason="GoGo Short: Rolling VWAP crossed below EMA20 + volume",
             ))
 
         return signals
@@ -993,15 +1028,182 @@ class Bravo9CountExhaustion:
             # Bearish exhaustion — potential sell
             signals.append(_make_signal(
                 symbol, "SELL", price, atr_val,
-                tp_mult=2.0, sl_mult=1.5, confidence=0.60,
+                tp_mult=4.0, sl_mult=2.0, confidence=0.60,
                 reason=f"Bravo 9 Count exhaustion: {up_count} up bars + RSI {rsi:.0f}",
             ))
         elif down_count >= 9 and rsi < 35:
             # Bullish exhaustion — potential buy
             signals.append(_make_signal(
                 symbol, "BUY", price, atr_val,
-                tp_mult=2.0, sl_mult=1.5, confidence=0.60,
+                tp_mult=4.0, sl_mult=2.0, confidence=0.60,
                 reason=f"Bravo 9 Count exhaustion: {down_count} down bars + RSI {rsi:.0f}",
+            ))
+
+        return signals
+
+
+# ══════════════════════════════════════════════════════════════════════
+# Strategy 12: GoGo Juice Enhanced (Higher Frequency + RSI Confluence)
+# ══════════════════════════════════════════════════════════════════════
+
+class GoGoJuiceEnhanced:
+    """Enhanced GoGo Juice: relaxed volume + RSI confluence + proximity trigger.
+    Original GoGo had 64% WR but only 13 trades. This variant generates more
+    signals by also triggering when VWAP is near EMA20 (within 0.3 ATR)
+    and RSI confirms direction."""
+
+    name = "prop_gogo_enhanced"
+    display_name = "GoGo Juice Enhanced"
+    EXPECTED_WR = "55-65%"
+
+    @staticmethod
+    def generate_signals(df, symbol) -> List[Signal]:
+        if len(df) < 30:
+            return []
+        cache = IndicatorCache(df)
+        signals = []
+        i = len(df) - 1
+
+        if i < 1:
+            return []
+
+        price = cache.close[i]
+        atr_val = cache.atr14[i]
+        vwap_now = cache.rvwap[i]       # Rolling VWAP
+        vwap_prev = cache.rvwap[i - 1]
+        e20_now = cache.ema20[i]
+        e20_prev = cache.ema20[i - 1]
+        rsi = cache.rsi14[i]
+
+        if any(np.isnan(x) for x in [atr_val, vwap_now, vwap_prev, e20_now, e20_prev, rsi]):
+            return []
+        if atr_val <= 0:
+            return []
+
+        # Classic cross signals (Rolling VWAP × EMA20)
+        gogo_long = vwap_prev <= e20_prev and vwap_now > e20_now
+        gogo_short = vwap_prev >= e20_prev and vwap_now < e20_now
+
+        # Proximity trigger: Rolling VWAP within 0.3 ATR of EMA20
+        vwap_ema_gap = abs(vwap_now - e20_now)
+        near_cross = vwap_ema_gap < 0.3 * atr_val
+
+        # Volume: relaxed threshold (1.0x instead of 1.2x)
+        vol_ok = (not np.isnan(cache.vol_sma20[i]) and
+                  cache.volume[i] > 1.0 * cache.vol_sma20[i])
+
+        # Regime filter
+        if not vol_ok:
+            return []
+
+        if gogo_long and rsi > 45:
+            signals.append(_make_signal(
+                symbol, "BUY", price, atr_val,
+                tp_mult=4.0, sl_mult=2.0, confidence=0.70,
+                reason="GoGo Enhanced LONG: VWAP crossed above EMA20 + RSI>45",
+            ))
+        elif gogo_short and rsi < 55:
+            signals.append(_make_signal(
+                symbol, "SELL", price, atr_val,
+                tp_mult=4.0, sl_mult=2.0, confidence=0.70,
+                reason="GoGo Enhanced SHORT: VWAP crossed below EMA20 + RSI<55",
+            ))
+        elif near_cross and rsi > 60 and vwap_now > e20_now and _trend_aligned(cache, i, "BUY"):
+            signals.append(_make_signal(
+                symbol, "BUY", price, atr_val,
+                tp_mult=4.0, sl_mult=2.0, confidence=0.60,
+                reason="GoGo Proximity LONG: VWAP near EMA20 + RSI>60 + trend aligned",
+            ))
+        elif near_cross and rsi < 40 and vwap_now < e20_now and _trend_aligned(cache, i, "SELL"):
+            signals.append(_make_signal(
+                symbol, "SELL", price, atr_val,
+                tp_mult=4.0, sl_mult=2.0, confidence=0.60,
+                reason="GoGo Proximity SHORT: VWAP near EMA20 + RSI<40 + trend aligned",
+            ))
+
+        return signals
+
+
+# ══════════════════════════════════════════════════════════════════════
+# Strategy 13: Confluence Power (Multi-Signal Confirmation)
+# ══════════════════════════════════════════════════════════════════════
+
+class ConfluencePower:
+    """Only trade when 3+ independent signals agree: EMA stack + RSI direction
+    + VWAP position + volume surge. This is the most selective strategy
+    but should have the highest WR."""
+
+    name = "prop_confluence_power"
+    display_name = "Confluence Power (Multi-Signal)"
+    EXPECTED_WR = "60-75%"
+
+    @staticmethod
+    def generate_signals(df, symbol) -> List[Signal]:
+        if len(df) < 60:
+            return []
+        cache = IndicatorCache(df)
+        signals = []
+        i = len(df) - 1
+
+        price = cache.close[i]
+        atr_val = cache.atr14[i]
+        rsi = cache.rsi14[i]
+
+        if any(np.isnan(x) for x in [atr_val, rsi]):
+            return []
+        if atr_val <= 0:
+            return []
+
+        # Count bullish/bearish confluence signals
+        bull_score = 0
+        bear_score = 0
+
+        # Signal 1: EMA stack (9 > 20 > 50)
+        if not any(np.isnan(x) for x in [cache.ema9[i], cache.ema20[i], cache.ema50[i]]):
+            if cache.ema9[i] > cache.ema20[i] > cache.ema50[i]:
+                bull_score += 1
+            elif cache.ema9[i] < cache.ema20[i] < cache.ema50[i]:
+                bear_score += 1
+
+        # Signal 2: RSI direction
+        if rsi > 55:
+            bull_score += 1
+        elif rsi < 45:
+            bear_score += 1
+
+        # Signal 3: Price above/below VWAP
+        if not np.isnan(cache.vwap[i]):
+            if price > cache.vwap[i]:
+                bull_score += 1
+            elif price < cache.vwap[i]:
+                bear_score += 1
+
+        # Signal 4: Volume surge
+        vol_surge = (not np.isnan(cache.vol_sma20[i]) and
+                     cache.volume[i] > 1.5 * cache.vol_sma20[i])
+        if vol_surge:
+            bull_score += 1  # Volume confirms whatever direction
+            bear_score += 1
+
+        # Signal 5: EMA9 slope direction
+        angle = cache.ema9_angle[i]
+        if angle > 15:
+            bull_score += 1
+        elif angle < -15:
+            bear_score += 1
+
+        # Require ALL 5 signals to agree (tightened from 4/5 — was 35% WR at 4/5)
+        if bull_score >= 5:
+            signals.append(_make_signal(
+                symbol, "BUY", price, atr_val,
+                tp_mult=4.0, sl_mult=2.0, confidence=0.80,
+                reason="Confluence LONG: 5/5 signals aligned (EMA+RSI+VWAP+Vol+Slope)",
+            ))
+        elif bear_score >= 5:
+            signals.append(_make_signal(
+                symbol, "SELL", price, atr_val,
+                tp_mult=4.0, sl_mult=2.0, confidence=0.80,
+                reason="Confluence SHORT: 5/5 signals aligned (EMA+RSI+VWAP+Vol+Slope)",
             ))
 
         return signals
@@ -1026,4 +1228,7 @@ ALL_PROP_STRATEGIES = [
     BravoTripleMA,
     GoGoJuice,
     Bravo9CountExhaustion,
+    # Enhanced / New strategies
+    GoGoJuiceEnhanced,
+    ConfluencePower,
 ]

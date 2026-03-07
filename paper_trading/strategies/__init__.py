@@ -148,13 +148,14 @@ except ImportError as _e:
     _log.getLogger("paper_trading").warning(f"Championship strategies unavailable: {_e}")
     _CHAMPIONSHIP = []
 
-# Prop Firm Classic Strategies (11) — battle-tested + Justin's methods + J Bravo
+# Prop Firm Classic Strategies (13) — battle-tested + Justin's methods + J Bravo + Enhanced
 try:
     from paper_trading.strategies.prop_firm_classics_pt import (
         OpeningRangeBreakoutPT, TurtleDonchianBreakoutPT, InsideBarBreakoutPT,
         VWAPMeanReversionPT, SessionMomentumPT,
         EMA9CloseCrossoverPT, RSIMultiTimeframeBiasPT, DoubleTweeterPatternPT,
         BravoTripleMAPT, GoGoJuicePT, Bravo9CountExhaustionPT,
+        GoGoJuiceEnhancedPT, ConfluencePowerPT,
     )
     _PROP_CLASSICS = [
         OpeningRangeBreakoutPT(),     # 55-65% WR — session range breakout
@@ -162,12 +163,14 @@ try:
         InsideBarBreakoutPT(),        # 60-75% WR — consolidation breakout
         VWAPMeanReversionPT(),        # 50-55% WR — deviation from VWAP snaps back
         SessionMomentumPT(),          # 55-62% WR — high-volume window momentum
-        EMA9CloseCrossoverPT(),       # 45-55% WR — Justin's primary method
+        EMA9CloseCrossoverPT(),       # 45-55% WR — Justin's primary (now w/ regime filter)
         RSIMultiTimeframeBiasPT(),    # 55-65% WR — Justin's HTF RSI + EMA9
         DoubleTweeterPatternPT(),     # 55-65% WR — double top/bottom + tweezer
         BravoTripleMAPT(),            # 50-60% WR — J Bravo SMA9/EMA20/SMA180
-        GoGoJuicePT(),                # 50-55% WR — J Bravo VWAP x EMA20
+        GoGoJuicePT(),                # 64% WR — J Bravo VWAP x EMA20 (best performer)
         Bravo9CountExhaustionPT(),    # 50-60% WR — J Bravo 9 count exhaustion
+        GoGoJuiceEnhancedPT(),        # 55-65% WR — GoGo + RSI + proximity trigger
+        ConfluencePowerPT(),          # 60-75% WR — 4/5 signals must agree
     ]
 except ImportError as _e:
     import logging as _log

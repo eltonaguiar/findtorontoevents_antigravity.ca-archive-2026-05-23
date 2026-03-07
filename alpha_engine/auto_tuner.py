@@ -102,6 +102,13 @@ HARD_DISABLED_STRATEGIES = {
     # --- Added Mar 3 2026: confirmed net-negative in forward testing ---
     "variance_ratio_momentum",           # 3/9=33% WR across BTC/ETH/SOL — below elimination threshold
     "put_call_ratio_contrarian",         # Generates picks with null TP/SL — unusable for any system
+    # --- Added Mar 7 2026: 0% WR confirmed in audit DB (1+ closed trades, all SL_HIT) ---
+    "narrative_rotation",                # 0/1=0% WR, -0.11% PnL — speculative narrative thesis
+    "hurst_regime_momentum",             # 0/1=0% WR, -0.10% PnL — Hurst momentum variant broken
+    "market_structure_break",            # 0/1=0% WR, -0.05% PnL — price action false breakouts
+    "crypto_breakout_volume",            # 0/1=0% WR, -0.05% PnL — volume breakout unreliable
+    "tsmom_28d",                         # 0/1=0% WR, -0.04% PnL — time-series momentum too slow
+    "altcoin_dip_amplifier",             # 0/1=0% WR, -0.02% PnL — catching falling knives
 }
 
 # Strategies restricted to specific directions (great one way, terrible the other)

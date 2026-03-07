@@ -2,10 +2,11 @@
 Prop Firm Classic Strategies + Justin's Methods + J Bravo — Paper Trading
 ==========================================================================
 
-11 strategies for prop firm challenges:
+13 strategies for prop firm challenges:
   - 5 battle-tested classics (ORB, Turtle, Inside Bar, VWAP, Session)
   - 3 Justin's methods (EMA9 Close, RSI MTF, Double Top/Tweezer)
   - 3 J Bravo / ChartPrime (Triple MA, GoGo Juice, 9 Count)
+  - 2 Enhanced (GoGo Enhanced, Confluence Power)
 """
 
 from typing import List
@@ -17,6 +18,7 @@ from baby_strategies.prop_firm_classics import (
     VWAPMeanReversion, SessionMomentum,
     EMA9CloseCrossover, RSIMultiTimeframeBias, DoubleTweeterPattern,
     BravoTripleMA, GoGoJuice, Bravo9CountExhaustion,
+    GoGoJuiceEnhanced, ConfluencePower,
 )
 
 SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "DOGEUSDT",
@@ -104,3 +106,7 @@ DoubleTweeterPatternPT = _make_pt_class(DoubleTweeterPattern, "1h", 200)
 BravoTripleMAPT = _make_pt_class(BravoTripleMA, "1h", 250)
 GoGoJuicePT = _make_pt_class(GoGoJuice, "15m", 200)
 Bravo9CountExhaustionPT = _make_pt_class(Bravo9CountExhaustion, "1h", 200)
+
+# Enhanced strategies
+GoGoJuiceEnhancedPT = _make_pt_class(GoGoJuiceEnhanced, "15m", 200)
+ConfluencePowerPT = _make_pt_class(ConfluencePower, "15m", 200)
