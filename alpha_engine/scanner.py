@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import sys
 import time
 from datetime import datetime, timezone
@@ -721,6 +722,33 @@ def check_open_picks(db: SQLiteStore, data: dict[str, pd.DataFrame]) -> list[dic
             )
             closed.append(result)
 
+            # Record trade outcome in tournament engine (feature-flagged)
+            try:
+                use_tournament = os.environ.get("ALPHA_TOURNAMENT", "0") == "1"
+                if use_tournament:
+                    from tournament_engine import TournamentEngine
+                    from config import DATA_DIR as _DATA_DIR
+                    _db_path = str(_DATA_DIR / "alpha.db")
+                    status = result.get("status", "")
+                    pnl_pct = result.get("pnl_pct", 0) or 0
+                    won = (status == "WON")
+                    regime = pick.get("regime", "all") or "all"
+
+                    for portfolio_name in ["conservative", "moderate", "aggressive"]:
+                        te = TournamentEngine(_db_path, portfolio=portfolio_name)
+                        te.record_trade(pick["strategy"], won=won,
+                                       pnl_pct=pnl_pct, regime=regime)
+                        # Record combo if confluence data exists
+                        extra = json.loads(pick["extra_json"]) if pick.get("extra_json") else {}
+                        combo_strats = extra.get("confluence_strategies")
+                        if combo_strats and len(combo_strats) > 1:
+                            combo_id = te.get_combo_id(combo_strats)
+                            te.record_trade(combo_id, won=won,
+                                          pnl_pct=pnl_pct, entity_type="combo", regime=regime)
+                        te.evaluate(pick["strategy"], regime=regime)
+            except Exception as e:
+                print(f"  Warning: Tournament recording failed for {pick.get('strategy', '?')}: {e}")
+
     return closed
 
 
@@ -822,6 +850,14 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
                 print(f"  [{name}] -> {len(signals)} signal(s)")
         except Exception as e:
             print(f"  [{name}] ERROR: {e}")
+
+    # Annotate each signal with its indicator family (for confluence engine)
+    try:
+        from config import STRATEGY_FAMILIES
+        for sig in all_signals:
+            sig["family"] = STRATEGY_FAMILIES.get(sig.get("strategy", ""), "unknown")
+    except Exception as e:
+        print(f"  Warning: Could not annotate signal families: {e}")
 
     return all_signals
 
@@ -1051,6 +1087,23 @@ def open_new_picks(signals: list[dict], db: SQLiteStore) -> list[str]:
         cat_exposure = sector_exposure.get(category, 0)
         if cat_exposure >= STARTING_CAPITAL * MAX_CORRELATED_EXPOSURE:
             continue
+
+        # Tournament tier gate: Challenger strategies are paper-only (feature-flagged)
+        try:
+            use_tournament = os.environ.get("ALPHA_TOURNAMENT", "0") == "1"
+            if use_tournament:
+                from tournament_engine import TournamentEngine
+                from config import DATA_DIR as _DATA_DIR
+                _db_path = str(_DATA_DIR / "alpha.db")
+                te = TournamentEngine(_db_path, portfolio="moderate")
+                tier = te.get_tier(strategy)
+                tier_risk = te.get_risk_pct(tier)
+                if tier_risk == 0.0:  # challenger = paper only
+                    print(f"  {strategy} is Challenger (paper-only), skipping live pick")
+                    db.record_signal(signal)  # still record for tracking
+                    continue
+        except Exception as e:
+            print(f"  Warning: Tournament tier check failed for {strategy}: {e}")
 
         # Record signal
         db.record_signal(signal)
@@ -1348,6 +1401,31 @@ def main():
     signals = run_strategies(data, context, strategy_filter)
     print(f"  Total raw signals: {len(signals)}")
 
+    # Confluence filtering: require 2+ indicator families to agree (feature-flagged)
+    use_confluence = os.environ.get("ALPHA_CONFLUENCE", "0") == "1"
+    if use_confluence and signals:
+        try:
+            from confluence_engine import ConfluenceEngine
+            min_fam = int(os.environ.get("ALPHA_MIN_FAMILIES", "2"))
+            ce = ConfluenceEngine(min_families=min_fam, time_window_hours=4.0)
+            confluence_results = ce.process_signals(signals)
+            print(f"  Confluence: {len(signals)} raw -> {len(confluence_results)} groups "
+                  f"after {min_fam}+ family filter")
+            # Mark approved signals with confluence metadata
+            approved = set()
+            for cs in confluence_results:
+                for s in cs["contributing_signals"]:
+                    s["confluence_score"] = cs["confluence_score"]
+                    s["confluence_families"] = cs["family_count"]
+                    s["confluence_strategies"] = cs["contributing_strategies"]
+                    approved.add((s["strategy"], s["symbol"], s["signal_type"]))
+            before_count = len(signals)
+            signals = [s for s in signals
+                       if (s["strategy"], s["symbol"], s["signal_type"]) in approved]
+            print(f"  Confluence filter: {before_count} -> {len(signals)} signals passed")
+        except Exception as e:
+            print(f"  Warning: Confluence filtering failed, using all signals: {e}")
+
     # Log regime compatibility stats (Action 3.1)
     if signals:
         compat = sum(1 for s in signals if s.get("regime_compatible", True))
@@ -1430,6 +1508,23 @@ def main():
         print(f"  Updated strategy performance for {len(strat_perf)} strategies")
     except Exception as e:
         print(f"  Warning: Could not export closed picks / strategy performance: {e}")
+
+    # Export tournament state (feature-flagged)
+    try:
+        use_tournament = os.environ.get("ALPHA_TOURNAMENT", "0") == "1"
+        if use_tournament:
+            from tournament_engine import TournamentEngine
+            tournament_data = {}
+            _db_path = str(DATA_DIR / "alpha.db")
+            for pname in ["conservative", "moderate", "aggressive"]:
+                te = TournamentEngine(_db_path, portfolio=pname)
+                tournament_data[pname] = te.get_all_states()
+            tournament_path = DATA_DIR / "tournament_state.json"
+            with open(tournament_path, "w") as f:
+                json.dump(_sanitize_for_json(tournament_data), f, indent=2, default=str)
+            print(f"  Exported tournament state to {tournament_path}")
+    except Exception as e:
+        print(f"  Warning: Could not export tournament state: {e}")
 
     # Compute regime summary for snapshot (Action 3.1)
     regime_summary = {"trending": 0, "ranging": 0, "transitional": 0, "unknown": 0}
