@@ -304,3 +304,292 @@ REGIME_PARAMS = {
     "bull_threshold": 0.0,       # Price above 200d SMA = bull
     "high_vol_threshold": 0.25,  # 25% annualized vol = high volatility
 }
+
+
+# ===========================================================================
+# Confluence Engine — Indicator Family Classification
+# ===========================================================================
+# Each strategy is assigned to ONE family based on its PRIMARY signal type.
+# The confluence engine requires 2+ agreeing strategies from DIFFERENT families
+# before generating a trade signal, reducing false positives.
+#
+# Families:
+#   momentum   — RSI, MACD, Connors RSI, StochRSI, cross-sectional momentum
+#   trend      — EMA, Ichimoku, Hull MA, ADX, SMA bounce, moving average systems
+#   volume     — OBV, VWAP, Volume Profile, CMF, MFI, volume-based signals
+#   sentiment  — Fear & Greed, funding rates, social momentum, carry trade
+#   on_chain   — MVRV, hash ribbon, whale flows, stablecoin supply, exchange flows
+#   structure  — S/R, FVG, BOS, Wyckoff, swing failure, chart patterns
+#   volatility — Bollinger, Keltner, ATR, DVOL, squeeze, mean reversion
+# ===========================================================================
+
+INDICATOR_FAMILIES = {
+    "momentum",
+    "trend",
+    "volume",
+    "sentiment",
+    "on_chain",
+    "structure",
+    "volatility",
+}
+
+STRATEGY_FAMILIES: dict[str, str] = {
+    # -----------------------------------------------------------------------
+    # CRYPTO_STRATEGIES — core (crypto_strategies.py)
+    # -----------------------------------------------------------------------
+    "btc_ichimoku_cloud":               "trend",
+    "btc_200d_sma_bounce":              "trend",
+    "crypto_fear_greed_contrarian":      "sentiment",
+    "funding_rate_extreme":             "sentiment",
+    "wyckoff_accumulation":             "structure",
+    "smart_money_fvg":                  "structure",
+    "rsi_hidden_divergence":            "momentum",
+    "crypto_breakout_volume":           "volume",
+    "stochrsi_oversold_bounce":         "momentum",
+    "hurst_mean_reversion":             "volatility",
+    "entropy_adaptive_rsi":             "momentum",
+    "coingecko_trending_volume":        "volume",
+    "altcoin_season_rotation":          "momentum",
+    "ape_wisdom_social_momentum":       "sentiment",
+    "btc_dominance_reversal":           "sentiment",
+    "crypto_weekend_drift":             "volatility",
+    "connors_rsi2_crypto":              "momentum",
+    "obv_divergence_breakout":          "volume",
+    "liquidity_sweep_reversal":         "structure",
+    "volume_climax_reversal":           "volume",
+    "vwap_sd_mean_reversion":           "volume",
+    "cmf_zero_line_cross":              "volume",
+    "mfi_smart_money_detection":        "volume",
+    # Wave 2 — Millionaire trader / quant / SMC
+    "swing_failure_pattern":            "structure",
+    "break_of_structure":               "structure",
+    "funding_rate_carry":               "sentiment",
+    "oi_funding_squeeze":               "sentiment",
+    "liquidation_cascade_bottom":       "structure",
+    "cross_sectional_momentum":         "momentum",
+    "atr_volatility_breakout":          "volatility",
+    "whale_accumulation_detector":      "volume",
+    "multi_timeframe_ema_stack":        "trend",
+    "rsi_macd_confluence":              "momentum",
+
+    # -----------------------------------------------------------------------
+    # Community strategies (community_strategies.py)
+    # -----------------------------------------------------------------------
+    "community_ema_9_21_rsi_crypto":            "trend",
+    "community_bb_squeeze_breakout_crypto":      "volatility",
+    "community_rsi_extreme_reversal_crypto":     "momentum",
+    "community_vwap_bounce_crypto":             "volume",
+    "community_momentum_breakout_volume_crypto": "momentum",
+    "community_ict_fvg_selective":              "structure",
+    "community_ema_8_21_scalp_forex":           "trend",
+    "community_london_breakout_v2_forex":       "volatility",
+    "community_forex_zscore_mean_reversion":    "volatility",
+    "community_orb_equity":                     "volatility",
+    "community_penny_volume_surge":             "volume",
+
+    # -----------------------------------------------------------------------
+    # Spike predictor (spike_predictor.py)
+    # -----------------------------------------------------------------------
+    "spike_momentum_ignition":          "momentum",
+    "spike_squeeze_breakout":           "volatility",
+    "spike_rsi_extreme":                "momentum",
+    "spike_volume_explosion":           "volume",
+    "spike_macd_divergence":            "momentum",
+    "spike_zscore_extreme":             "volatility",
+
+    # -----------------------------------------------------------------------
+    # On-chain strategies (onchain_strategies.py)
+    # -----------------------------------------------------------------------
+    "mvrv_sma_proxy":                   "on_chain",
+    "hash_ribbon_buy":                  "on_chain",
+    "stablecoin_buying_power":          "on_chain",
+    "nvt_overvaluation":                "on_chain",
+    "fear_greed_extreme_dca":           "sentiment",
+    "sopr_dip_buy_proxy":               "on_chain",
+    "onchain_composite_score":          "on_chain",
+    "hayes_liquidity_index":            "on_chain",
+    "pentoshi_htf_structure":           "trend",
+    "funding_rate_arbitrage":           "sentiment",
+
+    # -----------------------------------------------------------------------
+    # Quant strategies (quant_strategies.py)
+    # -----------------------------------------------------------------------
+    "tsmom_28d":                        "momentum",
+    "cointegrated_pairs":               "volatility",
+    "momentum_mean_rev_blend":          "momentum",
+    "oi_price_divergence":              "volume",
+
+    # -----------------------------------------------------------------------
+    # Event strategies (event_strategies.py)
+    # -----------------------------------------------------------------------
+    "token_unlock_short":               "sentiment",
+    "liquidation_cascade_buy":          "structure",
+    "exchange_netflow_reversal":        "on_chain",
+    "btc_dip_recovery":                 "momentum",
+    "narrative_rotation":               "sentiment",
+    "new_pair_momentum":                "momentum",
+    "cross_exchange_spread":            "volatility",
+    "momentum_crash_hedge":             "momentum",
+
+    # -----------------------------------------------------------------------
+    # Advanced strategies (advanced_strategies.py)
+    # -----------------------------------------------------------------------
+    "vol_risk_premium":                 "volatility",
+    "dynamic_momentum_scaling":         "momentum",
+    "goplus_filtered_sniper":           "sentiment",
+    "altcoin_dip_amplifier":            "momentum",
+    "unlock_scoring_enhanced":          "sentiment",
+    "cascade_volume_detector":          "volume",
+    "dvol_extreme_buy":                 "volatility",
+    "sector_momentum_7d":               "momentum",
+
+    # -----------------------------------------------------------------------
+    # Statistical strategies (statistical_strategies.py)
+    # -----------------------------------------------------------------------
+    "multi_sigma_reversal":             "volatility",
+    "ornstein_uhlenbeck_reversion":     "volatility",
+    "variance_ratio_momentum":          "momentum",
+    "hurst_regime_adaptive":            "volatility",
+    "bollinger_keltner_squeeze_breakout": "volatility",
+    "autocorrelation_exploiter":        "volatility",
+    "volume_profile_poc_reversion":     "volume",
+    "mean_reversion_halflife":          "volatility",
+    "cumulative_delta_divergence":      "volume",
+    "multi_factor_composite":           "momentum",
+
+    # -----------------------------------------------------------------------
+    # Pattern strategies (pattern_strategies.py)
+    # -----------------------------------------------------------------------
+    "fractal_sr_bounce":                "structure",
+    "head_shoulders_detector":          "structure",
+    "ascending_triangle_breakout":      "structure",
+    "sr_breakout_retest":               "structure",
+    "price_level_magnetism":            "structure",
+    "pattern_repetition_forecast":      "structure",
+    "volume_profile_value_area":        "volume",
+    "multi_touch_level_strength":       "structure",
+    "failed_breakout_reversal":         "structure",
+
+    # -----------------------------------------------------------------------
+    # Cyclical strategies (cyclical_strategies.py)
+    # -----------------------------------------------------------------------
+    "halving_cycle_position":           "on_chain",
+    "monthly_seasonality":              "sentiment",
+    "day_of_week_effect":               "sentiment",
+    "btc_dominance_rotation":           "sentiment",
+    "turn_of_month_effect":             "sentiment",
+    "halloween_effect":                 "sentiment",
+    "fourier_cycle_detector":           "volatility",
+    "price_touch_recurrence":           "structure",
+    "markov_zone_transition":           "volatility",
+    "m2_liquidity_lag":                 "on_chain",
+
+    # -----------------------------------------------------------------------
+    # Experimental strategies (experimental_strategies.py)
+    # -----------------------------------------------------------------------
+    "adaptive_vr_confluence":           "volatility",
+    "macd_rsi_multi_tf":                "momentum",
+    "session_range_breakout":           "volatility",
+    "sentiment_fear_z_reversal":        "sentiment",
+
+    # -----------------------------------------------------------------------
+    # Mercury AI strategies (mercury_ai_strategies.py)
+    # -----------------------------------------------------------------------
+    "hurst_regime_momentum":            "volatility",
+    "lw_vwap_mean_reversion":           "volume",
+    "funding_term_structure":           "sentiment",
+    "spot_perp_basis_arb":              "volatility",
+    "iv_skew_reversion":                "volatility",
+
+    # -----------------------------------------------------------------------
+    # NextGen strategies (nextgen_strategies.py)
+    # -----------------------------------------------------------------------
+    "cointegration_pair_trade":         "volatility",
+    "adx_volatility_breakout":          "trend",
+    "seasonal_factor_rotation":         "sentiment",
+    "multi_factor_equity_rotation":     "momentum",
+    "dead_cat_bounce_momentum":         "momentum",
+    "market_structure_break":           "structure",
+    "volume_acceleration_reversion":    "volume",
+    "night_liquidity_drift":            "volatility",
+    "spread_of_candles_gap":            "volatility",
+    "vix_correlation_divergence":       "sentiment",
+    "profit_taking_reentry":            "momentum",
+    "bb_rsi_mean_reversion":            "volatility",
+    "pi_cycle_regime_gate":             "on_chain",
+    "puell_multiple_extreme":           "on_chain",
+
+    # -----------------------------------------------------------------------
+    # Cerebrus strategies (cerebrus_strategies.py)
+    # -----------------------------------------------------------------------
+    "relative_strength_pair_cmr":       "momentum",
+    "funding_rate_carry_pro":           "sentiment",
+    "mvrv_contrarian_dip":              "on_chain",
+    "volume_spike_breakout":            "volume",
+    "liquidity_imbalance_reversal":     "structure",
+    "stablecoin_dry_powder":            "on_chain",
+
+    # -----------------------------------------------------------------------
+    # Untapped strategies (untapped_strategies.py)
+    # -----------------------------------------------------------------------
+    "max_pain_gravitational":           "structure",
+    "put_call_ratio_contrarian":        "sentiment",
+    "google_trends_contrarian":         "sentiment",
+    "btc_options_expiry_anomaly":       "volatility",
+    "turn_of_month_enhanced":           "sentiment",
+    "vix_term_structure_signal":        "sentiment",
+
+    # -----------------------------------------------------------------------
+    # Market microstructure (market_microstructure_strategies.py)
+    # -----------------------------------------------------------------------
+    "options_25delta_skew":             "volatility",
+    "coinbase_premium_index":           "on_chain",
+    "obi_microstructure":               "volume",
+    "perpetual_basis_ms":               "volatility",
+
+    # -----------------------------------------------------------------------
+    # Order book strategies (orderbook_strategies.py)
+    # -----------------------------------------------------------------------
+    "order_book_imbalance":             "volume",
+
+    # -----------------------------------------------------------------------
+    # DXY Divergence Alpha (crypto_strategies.py, appended after registry)
+    # -----------------------------------------------------------------------
+    "dxy_divergence_alpha":             "trend",
+
+    # -----------------------------------------------------------------------
+    # Opposite Day strategies (opposite_day_strategies.py)
+    # -----------------------------------------------------------------------
+    "overbought_reversal_short":        "momentum",
+    "macro_regime_short_filter":        "trend",
+    "crowd_contrarian_timer":           "sentiment",
+    "cluster_short_momentum":           "momentum",
+    "news_sentiment_contrarian":        "sentiment",
+
+    # -----------------------------------------------------------------------
+    # FOREX_STRATEGIES — core (forex_strategies.py)
+    # -----------------------------------------------------------------------
+    "carry_trade_momentum":             "sentiment",
+    "forex_mean_reversion_200d":        "trend",
+    "jpy_risk_off":                     "sentiment",
+    "dxy_correlation_regime":           "trend",
+    "forex_bollinger_squeeze":          "volatility",
+    "session_momentum_continuation":    "momentum",
+    "dxy_rsi_mean_reversion":           "momentum",
+
+    # -----------------------------------------------------------------------
+    # EQUITY_STRATEGIES — core (equity_strategies.py)
+    # -----------------------------------------------------------------------
+    "momentum_factor_12m":              "momentum",
+    "penny_volume_breakout":            "volume",
+    "meme_social_velocity":             "sentiment",
+    "quality_value_composite":          "momentum",
+    "intermarket_risk_on":              "sentiment",
+    "support_resistance_bounce":        "structure",
+    "connors_rsi2_scanner":             "momentum",
+    "triple_rsi_scanner":               "momentum",
+    "vix_spike_reversal_scanner":       "sentiment",
+    "turn_of_month_scanner":            "sentiment",
+    "earnings_gap_reversal_scanner":    "volatility",
+    "gap_reversal_tech_stocks":         "volatility",
+}
