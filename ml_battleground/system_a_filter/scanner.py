@@ -36,6 +36,32 @@ FILTER_THRESHOLD = 0.65  # minimum ML score to take a signal (raised from 0.55)
 VERSION = "1.0.0"
 EST = timezone(timedelta(hours=-5))
 SCAN_FREQUENCY = "Every 30 minutes"
+SCAN_STATE_PATH = os.path.join(DATA_DIR, "last_scan_state.json")
+
+
+def _check_candle_gate(reference_df) -> bool:
+    """Returns True if a new 1h candle has closed since last scan.
+
+    Uses BTCUSDT 1h as the reference candle clock. If the latest candle
+    close timestamp matches the stored one, skip the scan to avoid
+    computing features on incomplete (mid-candle) data.
+    """
+    if reference_df is None or len(reference_df) == 0:
+        return True  # No data = let it try
+    latest_close = str(reference_df.index[-1])
+    if os.path.exists(SCAN_STATE_PATH):
+        try:
+            with open(SCAN_STATE_PATH) as f:
+                state = json.load(f)
+            if state.get("last_candle_close") == latest_close:
+                return False
+        except (json.JSONDecodeError, OSError):
+            pass
+    # Update state
+    os.makedirs(os.path.dirname(SCAN_STATE_PATH), exist_ok=True)
+    with open(SCAN_STATE_PATH, 'w') as f:
+        json.dump({"last_candle_close": latest_close}, f)
+    return True
 
 
 def scan():
