@@ -327,16 +327,26 @@ def strategy_macd_crossover(symbol: str, klines: List[dict]) -> Optional[Signal]
     closes = [k['close'] for k in klines]
     macd_line, sig_line, hist = macd(closes)
 
-    # Bullish cross: MACD was below signal, now above
+    # Bullish cross: MACD crossed above signal in last 3 bars
     if len(hist) < 3:
         return None
-    if macd_line[-1] > sig_line[-1] and macd_line[-2] <= sig_line[-2]:
-        # Histogram should be growing
-        if hist[-1] > hist[-2] > 0:
+    cross_recent = any(macd_line[-i] > sig_line[-i] and macd_line[-i-1] <= sig_line[-i-1]
+                       for i in range(1, 4) if len(macd_line) > i)
+    if cross_recent and macd_line[-1] > sig_line[-1]:
+        # Histogram should be positive and growing
+        if hist[-1] > 0 and hist[-1] > hist[-2]:
             confidence = 55 + min(abs(hist[-1]) * 1000, 20)
             return Signal(symbol, 'LONG', 'macd_crossover', confidence,
                          closes[-1], f"MACD bullish cross. Histogram: {hist[-1]:.6f} (growing). "
                          f"MACD: {macd_line[-1]:.6f} > Signal: {sig_line[-1]:.6f}")
+    # Bearish cross for SHORT
+    bear_cross = any(macd_line[-i] < sig_line[-i] and macd_line[-i-1] >= sig_line[-i-1]
+                     for i in range(1, 4) if len(macd_line) > i)
+    if bear_cross and macd_line[-1] < sig_line[-1] and hist[-1] < 0 and hist[-1] < hist[-2]:
+        confidence = 55 + min(abs(hist[-1]) * 1000, 20)
+        return Signal(symbol, 'SHORT', 'macd_crossover', confidence,
+                     closes[-1], f"MACD bearish cross. Histogram: {hist[-1]:.6f} (falling). "
+                     f"MACD: {macd_line[-1]:.6f} < Signal: {sig_line[-1]:.6f}")
     return None
 
 
@@ -358,6 +368,17 @@ def strategy_rsi_bounce(symbol: str, klines: List[dict]) -> Optional[Signal]:
             confidence = 58 + min(vol_ratio * 5, 15) + min((30 - min(rsi_vals[-4:-1])) * 0.5, 10)
             return Signal(symbol, 'LONG', 'rsi_bounce', confidence,
                          closes[-1], f"RSI bounced from {min(rsi_vals[-4:-1]):.1f} to {rsi_vals[-1]:.1f}. "
+                         f"Volume {vol_ratio:.1f}x average.", sl_pct=2.5)
+
+    # RSI Overbought Reversal (SHORT)
+    if rsi_vals[-1] < 70 and any(r > 70 for r in rsi_vals[-4:-1]):
+        volumes = [k['volume'] for k in klines[-20:]]
+        avg_vol = sum(volumes[:-1]) / len(volumes[:-1]) if len(volumes) > 1 else 1
+        vol_ratio = volumes[-1] / avg_vol if avg_vol > 0 else 1
+        if vol_ratio > 0.8:
+            confidence = 56 + min(vol_ratio * 5, 15) + min((max(rsi_vals[-4:-1]) - 70) * 0.5, 10)
+            return Signal(symbol, 'SHORT', 'rsi_overbought', confidence,
+                         closes[-1], f"RSI dropped from {max(rsi_vals[-4:-1]):.1f} to {rsi_vals[-1]:.1f}. "
                          f"Volume {vol_ratio:.1f}x average.", sl_pct=2.5)
     return None
 
@@ -397,9 +418,9 @@ def strategy_volume_spike_breakout(symbol: str, klines: List[dict]) -> Optional[
     cur_vol = volumes[-1]
     vol_ratio = cur_vol / avg_vol if avg_vol > 0 else 0
 
-    # Volume > 3x and price breaking above recent 20-bar high
+    # Volume > 2x and price breaking above recent 20-bar high
     recent_high = max(highs[-21:-1]) if len(highs) >= 21 else max(highs[:-1])
-    if vol_ratio >= 3.0 and closes[-1] > recent_high:
+    if vol_ratio >= 2.0 and closes[-1] > recent_high * 0.998:  # Within 0.2% of breakout
         confidence = 60 + min(vol_ratio * 3, 20)
         return Signal(symbol, 'LONG', 'volume_spike_breakout', confidence,
                      closes[-1], f"Volume spike {vol_ratio:.1f}x average. "
@@ -427,12 +448,17 @@ def strategy_bollinger_squeeze(symbol: str, klines: List[dict]) -> Optional[Sign
     sorted_w = sorted(widths)
     is_squeeze = widths[-1] <= sorted_w[len(sorted_w) // 4] if sorted_w else False
 
-    # Price breaking above upper band after squeeze
-    if is_squeeze and closes[-1] > upper[-1] and closes[-2] <= upper[-2]:
-        confidence = 62 + min((closes[-1] - upper[-1]) / upper[-1] * 1000, 15)
+    # Price breaking above upper band after squeeze (or within 0.3%)
+    near_upper = closes[-1] > upper[-1] * 0.997
+    if is_squeeze and near_upper:
+        above = closes[-1] > upper[-1]
+        confidence = 62 + min(abs(closes[-1] - upper[-1]) / upper[-1] * 1000, 15)
+        if not above:
+            confidence -= 3  # Slight penalty for not fully breaking out
         return Signal(symbol, 'LONG', 'bollinger_squeeze', confidence,
-                     closes[-1], f"Bollinger squeeze breakout. Width at {widths[-1]:.2f}% "
-                     f"(bottom quartile). Price broke above upper band ${upper[-1]:.4f}.",
+                     closes[-1], f"Bollinger squeeze {'breakout' if above else 'near-breakout'}. "
+                     f"Width at {widths[-1]:.2f}% (bottom quartile). "
+                     f"Price {'broke above' if above else 'approaching'} upper band ${upper[-1]:.4f}.",
                      sl_pct=2.0)
     return None
 
@@ -451,11 +477,12 @@ def strategy_ema_stack(symbol: str, klines: List[dict]) -> Optional[Signal]:
 
     # Bullish stack: 9 > 21 > 50
     if ema9[-1] > ema21[-1] > ema50[-1]:
-        # Pullback: price was near or below 9 EMA, now bouncing
-        near_ema9 = abs(closes[-2] - ema9[-2]) / ema9[-2] < 0.003 if ema9[-2] else False
+        # Pullback: price near 9 EMA, between 9/21, or bouncing off 9
+        near_ema9 = abs(closes[-2] - ema9[-2]) / ema9[-2] < 0.005 if ema9[-2] else False
         bouncing = closes[-1] > ema9[-1] and closes[-2] <= ema9[-2]
+        between_emas = ema21[-1] <= closes[-1] <= ema9[-1] * 1.002  # Between 9 and 21 EMA
 
-        if near_ema9 or bouncing:
+        if near_ema9 or bouncing or between_emas:
             # Stack separation strength
             sep = (ema9[-1] - ema50[-1]) / ema50[-1] * 100 if ema50[-1] else 0
             confidence = 60 + min(sep * 5, 15)
@@ -507,9 +534,11 @@ def strategy_stochrsi_macd_combo(symbol: str, klines: List[dict]) -> Optional[Si
     if len(k_line) < 3 or len(hist) < 2:
         return None
 
-    k_cross = k_line[-1] > d_line[-1] and k_line[-2] <= d_line[-2]
-    was_oversold = any(k < 20 for k in k_line[-5:-1])
-    macd_positive = hist[-1] > 0
+    # K crossed above D in last 3 bars and still above
+    k_cross = k_line[-1] > d_line[-1] and any(
+        k_line[-i-1] <= d_line[-i-1] for i in range(1, 4) if len(k_line) > i)
+    was_oversold = any(k < 25 for k in k_line[-6:-1])
+    macd_positive = hist[-1] > 0 or (hist[-1] > hist[-2])  # positive or improving
 
     if k_cross and was_oversold and macd_positive:
         confidence = 63 + min(k_line[-1] - d_line[-1], 15)
@@ -529,6 +558,59 @@ ALL_STRATEGIES = [
     strategy_funding_reversal,
     strategy_stochrsi_macd_combo,
 ]
+
+
+# ── Self-Learning: Strategy Weight Adaptation ────────────────────────────────
+
+_strategy_weights: dict = {}  # strategy_name -> multiplier (0.5 to 1.5)
+
+def load_strategy_weights():
+    """Load strategy performance from DB and compute adaptive weights.
+    Winners get boosted confidence, losers get penalized.
+    Only activates after MIN_PICKS resolved per strategy."""
+    global _strategy_weights
+    MIN_PICKS = 10  # Need at least 10 resolved picks to start adapting
+    try:
+        conn = get_db()
+        cur = conn.cursor()
+        cur.execute("SELECT strategy, total_picks, wins_1_5, losses_1_5, win_rate_1_5, avg_pnl_pct FROM now_strategy_stats")
+        cols = [d[0] for d in cur.description]
+        rows = [dict(zip(cols, row)) for row in cur.fetchall()]
+        cur.close()
+        conn.close()
+
+        for row in rows:
+            name = row['strategy']
+            total = int(row.get('total_picks', 0))
+            wr = float(row.get('win_rate_1_5', 50))
+            avg_pnl = float(row.get('avg_pnl_pct', 0))
+
+            if total < MIN_PICKS:
+                _strategy_weights[name] = 1.0  # Not enough data yet
+                continue
+
+            # Performance score: WR deviation from 50% baseline + PnL bonus
+            wr_factor = (wr - 50) / 50  # -1.0 to +0.9 range
+            pnl_factor = max(min(avg_pnl / 5.0, 0.3), -0.3)  # cap at ±0.3
+            weight = 1.0 + wr_factor * 0.5 + pnl_factor  # Range: ~0.5 to ~1.5
+            _strategy_weights[name] = max(0.5, min(1.5, weight))
+
+        if _strategy_weights:
+            log.info(f"Self-learning weights loaded: {_strategy_weights}")
+    except Exception as e:
+        log.debug(f"Could not load strategy weights: {e}")
+
+
+def apply_strategy_weight(signal: Signal) -> Signal:
+    """Apply self-learning weight to a signal's confidence score."""
+    w = _strategy_weights.get(signal.strategy, 1.0)
+    if w != 1.0:
+        old_conf = signal.confidence
+        signal.confidence = min(95, max(30, signal.confidence * w))
+        if abs(old_conf - signal.confidence) > 1:
+            log.info(f"  Self-learn: {signal.strategy} weight={w:.2f} -> "
+                     f"conf {old_conf:.0f}% -> {signal.confidence:.0f}%")
+    return signal
 
 
 # ── MySQL Database ───────────────────────────────────────────────────────────
@@ -1054,6 +1136,10 @@ def run_scan(pair_count: int = TOP_N_PAIRS):
                  f"TP(1.5:1)={resolve_stats['tp_1_5']}, TP(2:1)={resolve_stats['tp_2_0']}, "
                  f"SL={resolve_stats['sl']}, Expired={resolve_stats['expired']}")
 
+    # 2b. Load self-learning weights
+    if db_ok:
+        load_strategy_weights()
+
     # 3. Get top pairs
     log.info(f"Fetching top {pair_count} USDT pairs...")
     pairs = get_top_pairs()[:pair_count]
@@ -1077,7 +1163,8 @@ def run_scan(pair_count: int = TOP_N_PAIRS):
     scan_duration = time.time() - t_fetch
     log.info(f"  Scanned {len(pairs)} pairs in {scan_duration:.1f}s")
 
-    # Sort by confidence descending
+    # Apply self-learning weights and sort by confidence descending
+    all_signals = [apply_strategy_weight(s) for s in all_signals]
     all_signals.sort(key=lambda s: s.confidence, reverse=True)
 
     # 5. Log to DB

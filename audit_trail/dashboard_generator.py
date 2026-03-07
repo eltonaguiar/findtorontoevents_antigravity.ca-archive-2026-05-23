@@ -327,6 +327,8 @@ JSON_PICK_SOURCES = [
     ("stocks_meme_comp",     "STOCKS/competition/competition-meme_coins.json",                    None),
     ("goldmine_stocks",      "data/goldmine/stock_picks.json",                                    None),
     ("goldmine_meme",        "data/goldmine/meme_winners.json",                                   None),
+    # ── Rapid Fire (NOW.py) — real-time 1h crypto scanner ──
+    ("rapid_fire",           "rapid_fire_data/active_picks.json",                                 "rapid_fire_data/now_picks.json"),
 ]
 
 PORTFOLIO_SOURCES = [
@@ -360,7 +362,8 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     entry = raw.get("entry_price", raw.get("entryPrice",
                      raw.get("entry", raw.get("price", 0))))
     tp = raw.get("take_profit", raw.get("targetPrice",
-                  raw.get("tp", raw.get("tp_price", raw.get("tp_pct", 0)))))
+                  raw.get("tp", raw.get("tp_price", raw.get("tp_price_1_5",
+                  raw.get("tp_pct", 0))))))
     sl = raw.get("stop_loss", raw.get("stopPrice",
                   raw.get("sl", raw.get("sl_price", raw.get("sl_pct", 0)))))
     conf = _extract_confidence(raw)
@@ -391,7 +394,7 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     _ts_keys = ("timestamp", "entry_date", "entryDate", "created_at", "generated_at",
                 "signal_time", "signal_time_est", "opened_at", "last_checked",
                 "timestamp_est", "last_checked_est", "scraped_at",
-                "resolved_at", "closed_at", "exit_time", "entry_time")
+                "resolved_at", "closed_at", "exit_time", "entry_time", "scan_time")
     ts = ""
     for _k in _ts_keys:
         _v = raw.get(_k)
@@ -476,7 +479,19 @@ def _extract_picks(data):
                      "closed_picks", "forward_picks", "open_trades",
                      "super_signals", "signals", "predictions"):
             if key in data and isinstance(data[key], list):
-                return data[key]
+                picks = data[key]
+                # Propagate parent-level generated_at into each pick that lacks a timestamp
+                parent_ts = data.get("generated_at", "")
+                if parent_ts and key == "super_signals":
+                    for p in picks:
+                        if not p.get("generated_at") and not p.get("timestamp"):
+                            p["generated_at"] = parent_ts
+                        # Set a descriptive strategy name from signal tier + source system
+                        if not p.get("strategy") and not p.get("algorithm"):
+                            tier = p.get("signal_tier", "consensus").lower()
+                            src = p.get("source_system", "")
+                            p["strategy"] = f"super signal ({tier})" + (f" via {src}" if src else "")
+                return picks
     return []
 
 
