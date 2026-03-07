@@ -179,7 +179,7 @@ def load_baby_strategies() -> list[dict]:
                     "forward_win_rate": (fm.get("win_rate", 0) or 0) / 100.0 if (fm.get("win_rate", 0) or 0) > 1 else fm.get("win_rate", 0),
                     "forward_trades": len(fwd_trades),
                     "forward_pnl_pct": fwd_pnl,
-                    "avg_pnl_pct": bm.get("total_return", 0) / max(bt_trades, 1) if bt_trades else 0,
+                    "avg_pnl_pct": (bm.get("total_return", 0) or 0) / max(bt_trades, 1) if bt_trades else 0,
                     "total_pnl_pct": bm.get("total_return", 0) or 0,
                     "sharpe": bm.get("sharpe", 0) or 0,
                     "max_drawdown": bm.get("max_drawdown", 0) or 0,

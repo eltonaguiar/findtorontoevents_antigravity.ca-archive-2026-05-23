@@ -31,6 +31,7 @@ def validate_all() -> dict:
     active = get_active_predictions(conn)
     if not active:
         print("No active predictions to validate.")
+        recalc_all_win_rates(conn)
         export_leaderboard_json(conn, LEADERBOARD_JSON)
         conn.close()
         return {"validated": 0, "closed": 0}
@@ -163,6 +164,8 @@ def validate_all() -> dict:
 
         still_active.append(pred)
 
+    # Recalculate all win_rates from actual counts (fixes stale values from pre-fix bug)
+    recalc_all_win_rates(conn)
     export_leaderboard_json(conn, LEADERBOARD_JSON)
     ACTIVE_JSON.parent.mkdir(parents=True, exist_ok=True)
     ACTIVE_JSON.write_text(json.dumps(still_active, indent=2, default=str))
@@ -186,7 +189,7 @@ def _update_predictor_stats(conn, predictor_id: str, won: bool, pnl: float) -> N
     if won:
         conn.execute("""
             UPDATE predictors SET wins = wins + 1,
-                win_rate = CAST(wins AS REAL) / CASE WHEN total_predictions > 0 THEN total_predictions ELSE 1 END
+                win_rate = CAST(wins + 1 AS REAL) / CASE WHEN total_predictions > 0 THEN total_predictions ELSE 1 END
             WHERE predictor_id = ?
         """, (predictor_id,))
     else:
@@ -243,6 +246,18 @@ def _update_predictor_stats(conn, predictor_id: str, won: bool, pnl: float) -> N
                 tier = "LOSING"
         conn.execute("UPDATE predictors SET tier = ? WHERE predictor_id = ?", (tier, predictor_id))
     conn.commit()
+
+
+def recalc_all_win_rates(conn) -> int:
+    """Recalculate win_rate for all predictors from actual wins/total counts."""
+    conn.execute("""
+        UPDATE predictors SET win_rate = CASE
+            WHEN total_predictions > 0 THEN CAST(wins AS REAL) / total_predictions
+            ELSE 0.0
+        END
+    """)
+    conn.commit()
+    return conn.execute("SELECT changes()").fetchone()[0]
 
 
 if __name__ == "__main__":

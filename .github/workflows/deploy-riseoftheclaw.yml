@@ -439,6 +439,21 @@ jobs:
             cp social_prediction_tracker/data/*.json _site/predictions/data/ 2>/dev/null || true
           fi
 
+          # Audit Dashboard (deployed to /audit/ path to match FTP layout)
+          if [ -f audit_dashboard/index.html ]; then
+            mkdir -p _site/audit
+            cp audit_dashboard/index.html _site/audit/index.html
+          fi
+
+          # FindCryptoPairs pages (pump-watch, now, etc.)
+          if [ -d findcryptopairs ]; then
+            mkdir -p _site/findcryptopairs
+            cp findcryptopairs/pump-watch.html _site/findcryptopairs/ 2>/dev/null || true
+            cp findcryptopairs/now.html _site/findcryptopairs/ 2>/dev/null || true
+            cp findcryptopairs/algo-competition-enhanced.html _site/findcryptopairs/ 2>/dev/null || true
+            cp findcryptopairs/audit-trail.html _site/findcryptopairs/ 2>/dev/null || true
+          fi
+
           # Rewrite /next asset paths for GitHub Pages project site base path
           PAGES_BASE=/findtorontoevents_antigravity.ca
           for f in $(find _site -name '*.html'); do

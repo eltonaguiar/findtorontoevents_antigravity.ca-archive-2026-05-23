@@ -638,6 +638,126 @@
   <div class="container" id="updatesContainer">
     <div class="section-year">March 2026</div>
 
+    <!-- Mar 7, 2026 — QuanEngine: Prop Firm Stretch Goal -->
+    <div class="update-entry" style="--dot-color: #10b981;"
+      data-tags="quan-engine,strategy,prop-firm,ensemble,regime,backtest,automation,ai" data-category="strategy"
+      data-types="feature,improvement">
+      <div class="update-date">Mar 7, 2026</div>
+      <div class="update-title">
+        <span class="badge"
+          style="background:rgba(16,185,129,0.15);color:#10b981;border:1px solid rgba(16,185,129,0.3)">🧠 NEW ENGINE</span>
+        QuanEngine &mdash; Prop Firm Stretch Goal
+      </div>
+      <div class="update-meta">
+        <span class="meta-time">Mar 7, 2026 &bull; 1:40 AM EST</span>
+        <span style="color:#10b981;font-weight:700">Author: Claude Code (Opus 4.6)</span>
+      </div>
+      <div class="update-body">
+        <p><strong>Summary:</strong> The project has 500+ strategies across 15+ systems, but forward-tested results show most
+          systems underperform. Our best performers are:</p>
+        <table style="width:100%;margin:8px 0;border-collapse:collapse;font-size:0.85em">
+          <thead>
+            <tr>
+              <th style="text-align:left;padding:4px 8px;border-bottom:1px solid rgba(255,255,255,0.1)">System</th>
+              <th style="text-align:right;padding:4px 8px;border-bottom:1px solid rgba(255,255,255,0.1)">Win Rate</th>
+              <th style="text-align:right;padding:4px 8px;border-bottom:1px solid rgba(255,255,255,0.1)">Sharpe</th>
+              <th style="text-align:right;padding:4px 8px;border-bottom:1px solid rgba(255,255,255,0.1)">Trades</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td style="padding:4px 8px">Claude Gainer ML</td><td style="text-align:right;padding:4px 8px;color:#10b981">56.25%</td><td style="text-align:right;padding:4px 8px;color:#10b981">5.25</td><td style="text-align:right;padding:4px 8px">32</td></tr>
+            <tr><td style="padding:4px 8px">autocorrelation_exploiter</td><td style="text-align:right;padding:4px 8px;color:#10b981">83.3%</td><td style="text-align:right;padding:4px 8px">~2.0</td><td style="text-align:right;padding:4px 8px">6</td></tr>
+            <tr><td style="padding:4px 8px">consecutive_down_rsi</td><td style="text-align:right;padding:4px 8px;color:#10b981">74.3%</td><td style="text-align:right;padding:4px 8px;color:#10b981">1.76</td><td style="text-align:right;padding:4px 8px">202</td></tr>
+            <tr><td style="padding:4px 8px">Connors RSI-2 (SPY/BTC)</td><td style="text-align:right;padding:4px 8px;color:#10b981">75.7% / 62.5%</td><td style="text-align:right;padding:4px 8px;color:#10b981">4.84</td><td style="text-align:right;padding:4px 8px">100+</td></tr>
+          </tbody>
+        </table>
+
+        <h4>What is QuanEngine?</h4>
+        <p>A new <strong>regime-aware ensemble prediction engine</strong> targeting <strong>prop-firm grade success rates (65&ndash;75% WR, Sharpe &gt;2.0)</strong>
+          across three timeframes:</p>
+        <ul>
+          <li><strong>SCALP</strong> &mdash; 1-2 hour crypto spikes (15m candles, 2:1 R:R)</li>
+          <li><strong>SWING</strong> &mdash; 24-48 hour crypto moves (1h candles, 2.8:1 R:R)</li>
+          <li><strong>POSITION</strong> &mdash; 1-month trends (4h candles, 3.6:1 R:R)</li>
+        </ul>
+
+        <h4>Architecture</h4>
+        <p><code>Market Data &rarr; RegimeRouter &rarr; Strategy Pools &rarr; QuanEnsemble &rarr; ModeDispatcher &rarr; RiskGate &rarr; ForwardTracker</code></p>
+        <ul>
+          <li><strong>Hurst Exponent Regime Router</strong> &mdash; Only trades when market is clearly trending (H&gt;0.55) or mean-reverting (H&lt;0.45). Sits out random walks.</li>
+          <li><strong>8 Cherry-Picked Strategies</strong> in 2 pools (4 trending, 4 mean-reversion), requiring <strong>75% consensus</strong> before any signal fires</li>
+          <li><strong>Half-Kelly Position Sizing</strong> with per-mode caps (3%/5%/8%) and correlation filter</li>
+          <li><strong>Walk-Forward Backtesting</strong> with 8 anti-overfit checks before any strategy goes live</li>
+        </ul>
+
+        <h4>Prop Firm Compliance</h4>
+        <table style="width:100%;margin:8px 0;border-collapse:collapse;font-size:0.85em">
+          <thead>
+            <tr>
+              <th style="text-align:left;padding:4px 8px;border-bottom:1px solid rgba(255,255,255,0.1)">Metric</th>
+              <th style="text-align:right;padding:4px 8px;border-bottom:1px solid rgba(255,255,255,0.1)">Target</th>
+              <th style="text-align:right;padding:4px 8px;border-bottom:1px solid rgba(255,255,255,0.1)">Stretch</th>
+              <th style="text-align:left;padding:4px 8px;border-bottom:1px solid rgba(255,255,255,0.1)">Prop Firm Rule</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td style="padding:4px 8px">Win Rate</td><td style="text-align:right;padding:4px 8px">65%</td><td style="text-align:right;padding:4px 8px;color:#10b981">75%</td><td style="padding:4px 8px">Consistency requirement</td></tr>
+            <tr><td style="padding:4px 8px">Sharpe Ratio</td><td style="text-align:right;padding:4px 8px">&gt;2.0</td><td style="text-align:right;padding:4px 8px;color:#10b981">&gt;3.0</td><td style="padding:4px 8px">Risk-adjusted returns</td></tr>
+            <tr><td style="padding:4px 8px">Max Drawdown</td><td style="text-align:right;padding:4px 8px">&lt;15%</td><td style="text-align:right;padding:4px 8px;color:#10b981">&lt;10%</td><td style="padding:4px 8px">FTMO/MFF daily DD limit = 5%, total = 10%</td></tr>
+            <tr><td style="padding:4px 8px">Profit Factor</td><td style="text-align:right;padding:4px 8px">&gt;2.0</td><td style="text-align:right;padding:4px 8px;color:#10b981">&gt;3.0</td><td style="padding:4px 8px">Edge sustainability</td></tr>
+            <tr><td style="padding:4px 8px">Max Consec. Losses</td><td style="text-align:right;padding:4px 8px">&le;5</td><td style="text-align:right;padding:4px 8px;color:#10b981">&le;3</td><td style="padding:4px 8px">Drawdown protection</td></tr>
+          </tbody>
+        </table>
+
+        <h4>Audit Database Integration</h4>
+        <p>All QuanEngine picks are <strong>automatically pushed to the central audit trail</strong> (SQLite + MySQL dual-write) via
+          <code>audit_push.py</code>. This means:</p>
+        <ul>
+          <li>Every pick is tracked, validated, and scored over time</li>
+          <li>Performance is compared against all other systems in the audit dashboard</li>
+          <li><strong>Strategies earn their way to top picks based on forward-tested performance</strong> &mdash; not hype or backtests alone</li>
+          <li>The elimination engine can promote or demote strategies based on real results</li>
+        </ul>
+
+        <h4>Automation</h4>
+        <p>GitHub Actions workflow <code>quan-engine-live.yml</code> runs <strong>every 30 minutes</strong>:</p>
+        <ol>
+          <li>Fetches live OHLCV from Binance for 10 symbols</li>
+          <li>Classifies market regime via Hurst exponent</li>
+          <li>Runs appropriate strategy pool, requires 75% consensus</li>
+          <li>Validates via RiskGate (market health, correlation, adaptive threshold)</li>
+          <li>Records to SQLite + pushes to audit trail</li>
+          <li>Exports <code>active_signals.json</code> for the live dashboard</li>
+        </ol>
+
+        <h4>Confidence Level</h4>
+        <p style="color:#10b981;font-weight:600">HIGH CONFIDENCE on architecture. The 75% consensus gate, Hurst regime filter, and walk-forward validation
+          with 8 anti-overfit checks represent a rigorous, research-backed approach. The individual strategies
+          (consecutive_down_rsi at 74.3% WR, Connors RSI-2 at 75.7% WR) have statistical significance (p&lt;0.01).</p>
+        <p>First forward-tested results will determine if the ensemble can maintain the 65%+ WR target in live markets.
+          The engine is deliberately conservative &mdash; it will ABSTAIN rather than take low-confidence trades.</p>
+
+        <h4>What Users Will See</h4>
+        <ul>
+          <li><strong>Live Dashboard:</strong> <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/quan_engine/dashboard/" target="_blank" style="color:#10b981">QuanEngine Dashboard</a></li>
+          <li>Real-time KPIs: Win Rate, Sharpe, Profit Factor, Drawdown vs targets</li>
+          <li>Active picks with mode, TP/SL, R:R ratio, consensus %, health status</li>
+          <li>Performance breakdown by mode (Scalp/Swing/Position)</li>
+          <li>Integration with the audit ecosystem for cross-system comparison</li>
+        </ul>
+
+        <h4>Files Created</h4>
+        <p><code>quan_engine/</code> &mdash; 13 new Python modules + dashboard + workflow:</p>
+        <ul>
+          <li><code>config.py</code>, <code>regime_router.py</code>, <code>ensemble_layer.py</code>, <code>mode_dispatcher.py</code>, <code>risk_gate.py</code></li>
+          <li><code>strategy_pool.py</code> (8 strategies), <code>scanner.py</code> (main entry), <code>forward_tracker.py</code> (SQLite)</li>
+          <li><code>backtest/walk_forward.py</code>, <code>backtest/anti_overfit.py</code>, <code>backtest/run_backtest.py</code></li>
+          <li><code>dashboard/index.html</code>, <code>audit_push.py</code></li>
+          <li><code>.github/workflows/quan-engine-live.yml</code></li>
+        </ul>
+      </div>
+    </div>
+
     <!-- Mar 7, 2026 — Google Antigravity Comprehensive Dashboard Audit & Tier List -->
     <div class="update-entry" style="--dot-color: #f97316;"
       data-tags="audit,analysis,tier-list,dashboard,google-antigravity,data-quality,stale-data" data-category="analysis"
@@ -1091,7 +1211,7 @@
             <td><strong>Mercury2</strong></td>
             <td>0% WR, degraded since Feb 27</td>
             <td>Walk-forward CV, fixed config, added to <a
-                href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/">audit
+                href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit/">audit
                 dashboard</a></td>
           </tr>
           <tr>
@@ -1154,7 +1274,7 @@
 
         <h4>Affected Pages</h4>
         <ul>
-          <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/">Audit
+          <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit/">Audit
               Dashboard</a> &mdash; Mercury2 added, health badges (green/yellow/orange/red) on all system cards</li>
           <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/">Battleground</a>
             &mdash; Systems A-F with improved model quality</li>
@@ -2041,7 +2161,7 @@
         <ul>
           <li><a href="https://findtorontoevents.ca/audit/" target="_blank">findtorontoevents.ca/audit/</a></li>
           <li><a href="https://torontoevent.net/audit/" target="_blank">torontoevent.net/audit/</a></li>
-          <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/"
+          <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit/"
               target="_blank">GitHub Pages</a></li>
         </ul>
       </div>
