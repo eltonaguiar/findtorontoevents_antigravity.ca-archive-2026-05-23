@@ -303,7 +303,7 @@ JSON_PICK_SOURCES = [
     ("regime_terminal",      "regime_terminal/data/active_signals.json",                      None),
     ("kimi",                 "KIMI_RISEOFTHECLAW/data/active_picks.json",                    None),
     ("incubator_fwd",        "incubator/backtest_results/forward_signals.json",              None),
-    ("claude_gainer",        "claude_gainer_ml/tracker/claude_live_picks.json",              None),
+    # claude_gainer handled separately below (needs direction=BUY default + tp1_price remap)
     ("ml_crypto_pred",       "ml_crypto_predictor/enhanced_models/live_picks/active_picks.json", None),
 ]
 
@@ -326,6 +326,14 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         direction = "LONG"
     elif "SELL" in direction or "SHORT" in direction:
         direction = "SHORT"
+    elif not direction or direction in ("", "NONE", "UNKNOWN"):
+        # Infer from TP/SL vs entry: if TP > entry, it's LONG
+        _e = _float(raw.get("entry_price", raw.get("entryPrice", raw.get("entry", 0))))
+        _t = _float(raw.get("take_profit", raw.get("targetPrice", raw.get("tp", raw.get("tp1_price", 0)))))
+        if _e and _t:
+            direction = "LONG" if _t > _e else "SHORT"
+        else:
+            direction = "LONG"  # default assumption
 
     entry = raw.get("entry_price", raw.get("entryPrice",
                      raw.get("entry", raw.get("price", 0))))
@@ -431,6 +439,9 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "age_hours": age_hours,
         "tp_remaining_pct": tp_remaining_pct,
         "sl_remaining_pct": sl_remaining_pct,
+        "rr_ratio": round(abs(tp_val - entry_val) / abs(entry_val - sl_val), 2)
+            if entry_val and tp_val and sl_val and abs(entry_val - sl_val) > 0
+            else None,
     }
 
 
@@ -502,7 +513,7 @@ def collect_all_picks():
                 p["stop_loss"] = p["sl_price"]
             status = "CLOSED" if str(p.get("status", "")).lower() in ("resolved", "closed") else "OPEN"
             bucket = closed if status == "CLOSED" else active
-            bucket.append(_normalize_pick(p, "claude_gainer_ml", status))
+            bucket.append(_normalize_pick(p, "claude_gainer", status))
         sources_loaded += 1
 
     # ML Crypto Predictor (all_picks_log)
@@ -560,6 +571,44 @@ def collect_all_picks():
         sources_loaded += 1
 
     log.info("Loaded picks from %d sources: %d active, %d closed", sources_loaded, len(active), len(closed))
+
+    # ── Auto-expire stale picks (>72h old) ──
+    from datetime import datetime, timedelta, timezone
+    max_age = timedelta(hours=72)
+    now = datetime.now(timezone.utc)
+    _tz_map = {"EST": "-05:00", "EDT": "-04:00", "CST": "-06:00",
+               "CDT": "-05:00", "PST": "-08:00", "PDT": "-07:00", "UTC": "+00:00"}
+    fresh_active = []
+    expired_count = 0
+    for p in active:
+        ts = p.get("timestamp", "")
+        if ts:
+            try:
+                # Strip timezone abbreviations and replace with offset
+                ts_clean = ts.strip()
+                for abbr, offset in _tz_map.items():
+                    if ts_clean.endswith(" " + abbr):
+                        ts_clean = ts_clean[:-len(abbr)-1].strip() + offset
+                        break
+                ts_clean = ts_clean.replace("Z", "+00:00")
+                if "+" not in ts_clean and "-" not in ts_clean[10:] and len(ts_clean) >= 19:
+                    ts_clean += "+00:00"
+                dt = datetime.fromisoformat(ts_clean)
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=timezone.utc)
+                if now - dt > max_age:
+                    p["status"] = "EXPIRED"
+                    p["exit_reason"] = "STALE (auto-expired >72h)"
+                    closed.append(p)
+                    expired_count += 1
+                    continue
+            except (ValueError, TypeError):
+                pass
+        fresh_active.append(p)
+    if expired_count:
+        log.info("  Auto-expired %d stale picks (>72h old)", expired_count)
+    active = fresh_active
+
     return active, closed
 
 

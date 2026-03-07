@@ -307,6 +307,19 @@ a:hover { text-decoration: underline; }
   <button class="tab-btn" data-tab="audit">Audit Log</button>
 </div>
 
+<!-- Strategy History Modal -->
+<div id="strat-history-modal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);z-index:9999;overflow:auto">
+  <div style="max-width:900px;margin:40px auto;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;max-height:80vh;overflow:auto">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h3 id="strat-history-title" style="margin:0;color:var(--text)">Strategy History</h3>
+      <button onclick="el('strat-history-modal').style.display='none'" style="background:none;border:none;color:var(--text-dim);font-size:20px;cursor:pointer">&times;</button>
+    </div>
+    <div id="strat-history-stats" style="margin-bottom:12px;font-size:13px;color:var(--text-dim)"></div>
+    <div id="strat-history-body"></div>
+    <div id="strat-history-more" style="text-align:center;margin-top:12px"></div>
+  </div>
+</div>
+
 <div id="tab-overview" class="tab-content active"></div>
 <div id="tab-active" class="tab-content"></div>
 <div id="tab-closed" class="tab-content"></div>
@@ -540,6 +553,96 @@ function matchFilter(pick, f) {
   return true;
 }
 
+// ── Strategy History Modal ──
+let _historyPageSize = 20;
+function showStratHistory(strategy, system) {
+  const modal = el('strat-history-modal');
+  const title = el('strat-history-title');
+  const stats = el('strat-history-stats');
+  const body = el('strat-history-body');
+  const more = el('strat-history-more');
+
+  // Find all closed trades for this strategy (or system if strategy is empty)
+  let trades = (D.picks?.recent_closed || []).filter(p => {
+    if (strategy) return p.strategy === strategy;
+    if (system) return p.source_system === system;
+    return false;
+  });
+
+  // Sort by timestamp descending
+  trades.sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''));
+
+  title.textContent = strategy || system || 'Strategy History';
+
+  // Compute stats
+  const wins = trades.filter(t => (t.pnl_pct || 0) > 0).length;
+  const losses = trades.length - wins;
+  const totalPnl = trades.reduce((s, t) => s + (t.pnl_pct || 0), 0);
+  const wr = trades.length > 0 ? (wins / trades.length * 100).toFixed(1) : '—';
+  const winPnl = trades.filter(t => (t.pnl_pct||0) > 0).reduce((s,t) => s + t.pnl_pct, 0);
+  const lossPnl = Math.abs(trades.filter(t => (t.pnl_pct||0) < 0).reduce((s,t) => s + t.pnl_pct, 0));
+  const pf = lossPnl > 0 ? (winPnl / lossPnl).toFixed(2) : '—';
+
+  stats.innerHTML = `
+    <span style="color:var(--text)"><b>${trades.length}</b> closed trades</span> &bull;
+    <span>WR: <b style="color:${parseFloat(wr)>=50?'var(--green)':'var(--red)'}">${wr}%</b></span> &bull;
+    <span>W/L: <b style="color:var(--green)">${wins}</b>/<b style="color:var(--red)">${losses}</b></span> &bull;
+    <span>PF: <b>${pf}</b></span> &bull;
+    <span>Total PnL: <b class="${totalPnl>=0?'pnl-pos':'pnl-neg'}">${totalPnl>=0?'+':''}${totalPnl.toFixed(2)}%</b></span>
+  `;
+
+  // Render paginated trades
+  let shown = 0;
+  function renderPage() {
+    const page = trades.slice(shown, shown + _historyPageSize);
+    if (shown === 0) body.innerHTML = '';
+    if (!page.length && shown === 0) {
+      body.innerHTML = '<div style="color:var(--text-dim);padding:20px;text-align:center">No closed trades found for this strategy in the dashboard data.<br><span style="font-size:11px">Note: Only the most recent 2,000 closed trades are loaded.</span></div>';
+      more.innerHTML = '';
+      return;
+    }
+    const rows = page.map(t => {
+      const pnl = t.pnl_pct || 0;
+      const cls = pnl > 0 ? 'pnl-pos' : pnl < 0 ? 'pnl-neg' : '';
+      const icon = pnl > 0 ? '&#x2705;' : '&#x274c;';
+      return `<tr>
+        <td>${icon}</td>
+        <td>${t.symbol||'—'}</td>
+        <td>${t.direction||'—'}</td>
+        <td class="num ${cls}" style="font-weight:600">${fmtPct(pnl)}</td>
+        <td>${t.exit_reason||'—'}</td>
+        <td class="num">${t.entry_price ? Number(t.entry_price).toPrecision(6) : '—'}</td>
+        <td style="font-size:11px;white-space:nowrap">${toEST(t.timestamp)}</td>
+        <td style="font-size:11px;color:var(--text-dim)">${(t.source_system||'').replace(/_/g,' ')}</td>
+      </tr>`;
+    }).join('');
+
+    const table = `<table class="data-table"><thead><tr>
+      <th></th><th>Symbol</th><th>Dir</th><th>PnL%</th><th>Exit</th><th>Entry</th><th>Time</th><th>System</th>
+    </tr></thead><tbody>${rows}</tbody></table>`;
+
+    if (shown === 0) {
+      body.innerHTML = table;
+    } else {
+      // Append rows to existing table
+      body.querySelector('tbody').insertAdjacentHTML('beforeend', rows);
+    }
+    shown += page.length;
+
+    if (shown < trades.length) {
+      more.innerHTML = `<button onclick="this.parentElement._loadMore()" style="background:var(--card);color:var(--cyan);border:1px solid var(--cyan);border-radius:6px;padding:6px 16px;cursor:pointer;font-size:12px">Show more (${trades.length - shown} remaining)</button>`;
+      more._loadMore = renderPage;
+    } else {
+      more.innerHTML = shown > 0 ? `<span style="color:var(--text-dim);font-size:11px">Showing all ${shown} trades</span>` : '';
+    }
+  }
+
+  renderPage();
+  modal.style.display = 'block';
+  // Close on Escape
+  modal.onclick = (e) => { if (e.target === modal) modal.style.display = 'none'; };
+}
+
 // ── Sorting ──
 let sortCol = 'score', sortAsc = false;
 function sortPicks(picks, col) {
@@ -669,6 +772,11 @@ const colTips = {
   'exit_reason': 'Why the trade was closed: TP (take profit hit), SL (stop loss hit), or TIME (max hold period expired).',
   'sl_remaining_pct': 'SL Buf% = Safety buffer before Stop Loss is hit. Higher = more room.',
   'score': 'Score = Composite pick quality (0-100). Hover for breakdown: Strategy Performance (35%), Signal Quality (25%), Freshness (15%), Consensus (15%), No-Conflict (10%). Higher = stronger trade opportunity.',
+  'rr_ratio': 'R:R = Reward-to-Risk ratio. Distance to TP ÷ Distance to SL. Higher = more reward per unit of risk. A good trade has R:R ≥ 1.5.',
+  'bt_win_rate': 'BT WR% = Backtest win rate from historical closed trades for this strategy. Based on actual imported trade data.',
+  'bt_profit_factor': 'BT PF = Backtest Profit Factor. Total winning PnL ÷ Total losing PnL. PF > 1.0 = profitable strategy, PF > 2.0 = strong.',
+  'recent_pnl': 'Recent PnL% = Sum of PnL% from last 10 closed trades for this strategy. Click to view trade history.',
+  'recent_max_dd': 'Recent Max DD% = Worst peak-to-trough drawdown in last 10 closed trades. Lower = smoother equity curve.',
 };
 
 // ── Picks table ──
@@ -702,20 +810,54 @@ function picksTable(picks, cols) {
           const c2 = w >= 70 ? '#22c55e' : w >= 45 ? '#eab308' : '#ef4444';
           return `<div style="display:flex;align-items:center;gap:4px;font-size:11px;margin:2px 0"><span style="width:70px;text-align:right;color:#9ca3af">${label}</span><div style="flex:1;height:6px;background:#1e293b;border-radius:3px"><div style="width:${w}%;height:100%;background:${c2};border-radius:3px"></div></div><span style="width:24px;color:${c2}">${Math.round(w)}</span></div>`;
         };
-        const tooltip = `<div style="min-width:200px">${bar('Strategy',b.strategy||0)}${bar('Signal',b.signal||0)}${bar('Fresh',b.freshness||0)}${bar('Consensus',b.consensus||0)}${bar('No-conflict',b.noConflict||0)}<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#9ca3af">Strategy: FWD WR ${p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1)+'%' : 'n/a'} | PF ${p.strat_fwd_pf != null ? p.strat_fwd_pf.toFixed(2) : 'n/a'} | ${p.strat_health || 'unknown'}<br>Consensus: ${(p.agreement_count||0)} other system${(p.agreement_count||0)!==1?'s':''} agree</div><div style="margin-top:4px;font-size:10px;color:#9ca3af">Recent PnL: ${p.recent_pnl != null ? fmtPct(p.recent_pnl) : '—'}<br>Recent Max DD: ${p.recent_max_dd != null ? fmt(p.recent_max_dd,1)+'%' : '—'}</div></div>`;
-        return `<td class="num" style="position:relative"><span class="score-badge" style="display:inline-flex;align-items:center;gap:3px;background:${color}22;border:1px solid ${color};border-radius:12px;padding:2px 8px;font-weight:700;color:${color};cursor:help;font-size:12px">${s}<span style="font-size:10px;opacity:0.8">${grade}</span></span><div class="score-tip" style="display:none;position:absolute;z-index:100;top:100%;left:0;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 12px;min-width:220px;box-shadow:0 4px 12px rgba(0,0,0,0.5)">${tooltip}</div></td>`;
+        // Build conflict section for tooltip
+        let conflictHtml = '';
+        const ci = p._conflictInfo;
+        if (ci) {
+          const hasProven = ci.provenOpposing > 0;
+          conflictHtml = `<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:${hasProven ? '#fca5a5' : '#fbbf24'}">` +
+            `${hasProven ? '\u26a0\ufe0f' : '\u2139\ufe0f'} Conflict: ${ci.opposing} system${ci.opposing!==1?'s':''} say ${ci.oppDir}` +
+            (hasProven ? `<br><span style="color:#fca5a5;font-weight:600">${ci.provenNames.join(', ')} (100+ trades) opposes!</span>` : '') +
+            ci.opposingSystems.map(os => `<br>&nbsp;&nbsp;• ${os.system.replace(/_/g,' ')} (${os.trades} trades, ${os.wr.toFixed(0)}% WR) → ${ci.oppDir}`).join('') +
+            `</div>`;
+        }
+        const tooltip = `<div style="min-width:200px">${bar('Strategy',b.strategy||0)}${bar('Signal',b.signal||0)}${bar('Fresh',b.freshness||0)}${bar('Consensus',b.consensus||0)}${bar('No-conflict',b.noConflict||0)}<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#9ca3af">Strategy: FWD WR ${p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1)+'%' : 'n/a'} | PF ${p.strat_fwd_pf != null ? p.strat_fwd_pf.toFixed(2) : 'n/a'} | ${p.strat_health || 'unknown'}<br>Consensus: ${(p.agreement_count||0)} other system${(p.agreement_count||0)!==1?'s':''} agree</div><div style="margin-top:4px;font-size:10px;color:#9ca3af">Recent PnL: ${p.recent_pnl != null ? fmtPct(p.recent_pnl) : '—'}<br>Recent Max DD: ${p.recent_max_dd != null ? fmt(p.recent_max_dd,1)+'%' : '—'}</div>${conflictHtml}</div>`;
+        const warnIcon = ci && ci.provenOpposing > 0 ? '<span title="Proven system(s) oppose this pick!" style="cursor:help;margin-left:2px">\u26a0\ufe0f</span>' : '';
+        return `<td class="num" style="position:relative"><span class="score-badge" style="display:inline-flex;align-items:center;gap:3px;background:${color}22;border:1px solid ${color};border-radius:12px;padding:2px 8px;font-weight:700;color:${color};cursor:help;font-size:12px">${s}<span style="font-size:10px;opacity:0.8">${grade}</span>${warnIcon}</span><div class="score-tip" style="display:none;position:absolute;z-index:100;top:100%;left:0;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 12px;min-width:220px;box-shadow:0 4px 12px rgba(0,0,0,0.5)">${tooltip}</div></td>`;
       }
       if (c.key === 'strategy') return `<td>${stratTooltipHtml(v, stratLookup)}</td>`;
       if (c.key === 'asset_class') return `<td>${acBadge(v)}</td>`;
       if (c.key === 'direction') return `<td>${dirBadge(v)}</td>`;
       if (c.key === 'pnl_pct') return `<td class="num ${pnlClass(v)}">${fmtPct(v)}</td>`;
-      if (c.key === 'confidence') return `<td class="num">${fmt(v, 2)}</td>`;
+      if (c.key === 'confidence') {
+        const pct = v != null ? (v * 100).toFixed(0) : null;
+        const confColor = pct != null ? (pct >= 70 ? 'var(--green)' : pct >= 50 ? 'var(--yellow)' : 'var(--red)') : 'var(--text-dim)';
+        const confTip = `Signal confidence: ${pct != null ? pct+'%' : 'n/a'}. Based on indicator alignment (RSI, MACD, volume, multi-factor). Higher = more factors agree.`;
+        return `<td class="num" style="color:${confColor};cursor:help" title="${confTip}">${v != null ? fmt(v, 2) : '—'}</td>`;
+      }
       if (c.key === 'bt_win_rate') return `<td class="num">${v != null ? fmt(v,1)+'%' : '—'}</td>`;
       if (c.key === 'bt_profit_factor') return `<td class="num">${v != null ? fmt(v,2) : '—'}</td>`;
       // Recent performance metrics for top 5‑10 picks
-      if (c.key === 'recent_pnl') return `<td class="num">${v != null ? fmtPct(v) : '—'}</td>`;
+      if (c.key === 'recent_pnl') {
+        const cls = v != null ? (v > 0 ? 'pnl-pos' : v < 0 ? 'pnl-neg' : '') : '';
+        const strat = (p.strategy||'').replace(/'/g,'\\\'');
+        const sys = (p.source_system||'').replace(/'/g,'\\\'');
+        return `<td class="num ${cls}" style="cursor:pointer;text-decoration:underline dotted" onclick="showStratHistory('${strat}','${sys}')" title="Click to see historical trades">${v != null ? fmtPct(v) : '—'}</td>`;
+      }
       if (c.key === 'recent_max_dd') return `<td class="num" style="color:${v != null && v < 5 ? 'var(--green)' : 'var(--red)'}">${v != null ? fmt(v,1)+'%' : '—'}</td>`;
       if (c.key === 'recent_score') return `<td class="num" style="color:${v != null && v >= 70 ? 'var(--green)' : v >= 45 ? 'var(--yellow)' : 'var(--red)'}">${v != null ? v : '—'}</td>`;
+      if (c.key === 'rr_ratio') {
+        // Compute client-side if server didn't provide it
+        let rr = v;
+        if (rr == null) {
+          const e2 = parseFloat(p.entry_price)||0, t2 = parseFloat(p.take_profit)||0, s2 = parseFloat(p.stop_loss)||0;
+          if (e2 && t2 && s2 && Math.abs(e2-s2) > 0) rr = Math.abs(t2-e2)/Math.abs(e2-s2);
+        }
+        if (rr == null) return '<td class="num" style="color:var(--text-dim)">—</td>';
+        const rrColor = rr >= 2 ? 'var(--green)' : rr >= 1 ? 'var(--yellow)' : 'var(--red)';
+        const rrTip = `Reward:Risk = ${rr.toFixed(2)}:1. ${rr >= 2 ? 'Excellent' : rr >= 1.5 ? 'Good' : rr >= 1 ? 'Fair' : 'Poor'} risk profile.`;
+        return `<td class="num" style="color:${rrColor};cursor:help" title="${rrTip}">${rr.toFixed(2)}</td>`;
+      }
       if (c.key === 'entry_price') return `<td class="num">${v ? Number(v).toPrecision(6) : '—'}</td>`;
       if (c.key === 'take_profit') return `<td class="num" style="color:var(--green)">${v ? Number(v).toPrecision(6) : '—'}</td>`;
       if (c.key === 'stop_loss') return `<td class="num" style="color:var(--red)">${v ? Number(v).toPrecision(6) : '—'}</td>`;
@@ -865,7 +1007,49 @@ function renderPicks() {
     // Use win_rate (percentage) directly.
     return Math.round(sys.win_rate ?? 0);
   }
+  // Build conflict details: for each symbol, track opposing picks with system trade counts
+  const _conflictDetails = {};
+  (function buildConflictDetails() {
+    const bySymDir = {};
+    for (const p of activePicks) {
+      const sym = p.symbol || '';
+      const dir = (p.direction || '').toUpperCase();
+      if (!bySymDir[sym]) bySymDir[sym] = {};
+      if (!bySymDir[sym][dir]) bySymDir[sym][dir] = [];
+      // Find system trade count from leaderboard
+      const sysTrades = (D.systems || []).find(s => s.name === p.source_system);
+      bySymDir[sym][dir].push({
+        system: p.source_system || '',
+        strategy: p.strategy || '',
+        trades: sysTrades?.total_trades || 0,
+        wr: sysTrades?.win_rate || 0,
+      });
+    }
+    for (const [sym, dirs] of Object.entries(bySymDir)) {
+      if (dirs['LONG'] && dirs['SHORT']) {
+        _conflictDetails[sym] = { LONG: dirs['LONG'], SHORT: dirs['SHORT'] };
+      }
+    }
+  })();
+
   activePicks = activePicks.map(p => {
+    p.has_conflict = _conflictSymbols.has(p.symbol);
+    // Attach conflict details for tooltip
+    if (p.has_conflict && _conflictDetails[p.symbol]) {
+      const myDir = (p.direction || '').toUpperCase();
+      const oppDir = myDir === 'LONG' ? 'SHORT' : 'LONG';
+      const opposingSystems = (_conflictDetails[p.symbol][oppDir] || []);
+      // Check if any opposing system has 100+ trades (proven)
+      const provenOpposing = opposingSystems.filter(s => s.trades >= 100);
+      p._conflictInfo = {
+        myDir,
+        oppDir,
+        opposing: opposingSystems.length,
+        opposingSystems: opposingSystems.slice(0, 5), // top 5 for tooltip
+        provenOpposing: provenOpposing.length,
+        provenNames: provenOpposing.map(s => s.system),
+      };
+    }
     const result = computeScore(p);
     p.score = result.score;
     p._scoreBreakdown = result.breakdown;

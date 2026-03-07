@@ -49,6 +49,7 @@ try:
         fetch_binance_orderbook,
         print_fetch_summary,
         get_fetch_stats,
+        reset_circuit_breakers,
     )
     _HAS_MULTI_FETCH = True
 except ImportError as _e:
@@ -7680,6 +7681,10 @@ def run_scanner() -> int:
     now = datetime.now(timezone.utc)
     scan_start = now
     print(f"Timestamp: {now.strftime('%Y-%m-%d %H:%M:%S UTC')}")
+
+    # Reset circuit breakers at start of each scan cycle
+    if _HAS_MULTI_FETCH:
+        reset_circuit_breakers()
     print()
 
     live_path = DATA_DIR / "live_competition.json"

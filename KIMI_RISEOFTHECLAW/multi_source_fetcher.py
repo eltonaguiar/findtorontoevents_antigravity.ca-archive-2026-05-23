@@ -40,6 +40,40 @@ import pandas as pd
 
 
 # ---------------------------------------------------------------------------
+# Circuit Breaker — skip sources after repeated failures within a scan
+# ---------------------------------------------------------------------------
+
+_source_failures: dict[str, int] = {}
+_CIRCUIT_BREAKER_THRESHOLD = 3
+
+# CI Geo-Block: detect GitHub Actions and skip always-blocked exchanges
+_IN_GITHUB_ACTIONS = bool(os.environ.get("GITHUB_ACTIONS"))
+_CI_BLOCKED_SOURCES = {"binance", "bybit"}  # geo-blocked from US runners
+
+
+def reset_circuit_breakers():
+    """Call at the start of each scan cycle to reset failure counts."""
+    _source_failures.clear()
+
+
+def _circuit_open(source: str) -> bool:
+    """Return True if circuit breaker is tripped for this source."""
+    return _source_failures.get(source, 0) >= _CIRCUIT_BREAKER_THRESHOLD
+
+
+def _record_failure(source: str):
+    """Record a failure for circuit breaker tracking."""
+    _source_failures[source] = _source_failures.get(source, 0) + 1
+    if _source_failures[source] == _CIRCUIT_BREAKER_THRESHOLD:
+        print(f"  [circuit-breaker] {source} tripped after {_CIRCUIT_BREAKER_THRESHOLD} consecutive failures — skipping for rest of scan")
+
+
+def _ci_blocked(source: str) -> bool:
+    """Return True if source is geo-blocked in CI environment."""
+    return _IN_GITHUB_ACTIONS and source in _CI_BLOCKED_SOURCES
+
+
+# ---------------------------------------------------------------------------
 # API Base URLs
 # ---------------------------------------------------------------------------
 
@@ -560,58 +594,70 @@ def fetch_symbol_data_multi(symbol: str, period: str = "1y") -> Optional[pd.Data
     if _is_crypto(symbol):
 
         # 1. KuCoin (no geo-block, weight-based limits)
-        kucoin_sym = _yf_to_kucoin(symbol)
-        if kucoin_sym:
-            df = fetch_kucoin_klines(kucoin_sym, ktype="1day", days=days)
-            if df is not None and len(df) >= 20:
-                _fetch_stats["kucoin_ok"] += 1
-                return df
-            _fetch_stats["kucoin_fail"] += 1
+        if not _circuit_open("kucoin"):
+            kucoin_sym = _yf_to_kucoin(symbol)
+            if kucoin_sym:
+                df = fetch_kucoin_klines(kucoin_sym, ktype="1day", days=days)
+                if df is not None and len(df) >= 20:
+                    _fetch_stats["kucoin_ok"] += 1
+                    return df
+                _fetch_stats["kucoin_fail"] += 1
+                _record_failure("kucoin")
 
         # 2. Kraken (no geo-block, ~1 req/s, max 720 candles)
-        kraken_pair = _YF_TO_KRAKEN.get(symbol)
-        if kraken_pair:
-            df = fetch_kraken_ohlc(kraken_pair, interval=1440)
-            if df is not None and len(df) >= 20:
-                _fetch_stats["kraken_ok"] += 1
-                return df
-            _fetch_stats["kraken_fail"] += 1
+        if not _circuit_open("kraken"):
+            kraken_pair = _YF_TO_KRAKEN.get(symbol)
+            if kraken_pair:
+                df = fetch_kraken_ohlc(kraken_pair, interval=1440)
+                if df is not None and len(df) >= 20:
+                    _fetch_stats["kraken_ok"] += 1
+                    return df
+                _fetch_stats["kraken_fail"] += 1
+                _record_failure("kraken")
 
         # 3. OKX (no geo-block for market data, 20 req/2s)
-        okx_sym = _yf_to_okx(symbol)
-        if okx_sym:
-            df = _fetch_okx_full(okx_sym, days=days)
-            if df is not None and len(df) >= 20:
-                _fetch_stats["okx_ok"] += 1
-                return df
-            _fetch_stats["okx_fail"] += 1
+        if not _circuit_open("okx"):
+            okx_sym = _yf_to_okx(symbol)
+            if okx_sym:
+                df = _fetch_okx_full(okx_sym, days=days)
+                if df is not None and len(df) >= 20:
+                    _fetch_stats["okx_ok"] += 1
+                    return df
+                _fetch_stats["okx_fail"] += 1
+                _record_failure("okx")
 
         # 4. CoinCap (no geo-block, close-only, approximate OHLV)
-        df = fetch_coincap_history(symbol, interval="d1", days=days)
-        if df is not None and len(df) >= 20:
-            _fetch_stats["coincap_ok"] += 1
-            return df
-        _fetch_stats["coincap_fail"] += 1
+        if not _circuit_open("coincap"):
+            df = fetch_coincap_history(symbol, interval="d1", days=days)
+            if df is not None and len(df) >= 20:
+                _fetch_stats["coincap_ok"] += 1
+                return df
+            _fetch_stats["coincap_fail"] += 1
+            _record_failure("coincap")
 
         # --- Geo-blocked sources (work locally, fail on GitHub Actions) ---
 
         # 5. Binance (geo-blocked from US/GitHub Actions)
-        binance_sym = _yf_to_binance(symbol)
-        if binance_sym:
-            df = fetch_binance_klines(binance_sym, interval="1d", limit=min(days, 1000))
-            if df is not None and len(df) >= 20:
-                _fetch_stats["binance_ok"] += 1
-                return df
-            _fetch_stats["binance_fail"] += 1
+        if not _ci_blocked("binance") and not _circuit_open("binance"):
+            binance_sym = _yf_to_binance(symbol)
+            if binance_sym:
+                df = fetch_binance_klines(binance_sym, interval="1d", limit=min(days, 1000))
+                if df is not None and len(df) >= 20:
+                    _fetch_stats["binance_ok"] += 1
+                    return df
+                _fetch_stats["binance_fail"] += 1
+                _record_failure("binance")
 
         # 6. Bybit (geo-blocked via CloudFront)
-        bybit_sym = _yf_to_bybit(symbol)
-        if bybit_sym:
-            df = fetch_bybit_klines(bybit_sym, interval="D", limit=min(days, 1000))
-            if df is not None and len(df) >= 20:
-                _fetch_stats["bybit_ok"] += 1
-                return df
-            _fetch_stats["bybit_fail"] += 1
+        if not _ci_blocked("bybit") and not _circuit_open("bybit"):
+            bybit_sym = _yf_to_bybit(symbol)
+            if bybit_sym:
+                df = fetch_bybit_klines(bybit_sym, interval="D", limit=min(days, 1000))
+                if df is not None and len(df) >= 20:
+                    _fetch_stats["bybit_ok"] += 1
+                    return df
+                _fetch_stats["bybit_fail"] += 1
+                _record_failure("bybit")
 
     # --- FOREX: Frankfurter → yfinance ---
     if _is_forex(symbol):
@@ -708,46 +754,52 @@ def fetch_latest_price_multi(symbol: str) -> Optional[float]:
         # --- Non-geo-blocked sources first (work from GitHub Actions) ---
 
         # 1. KuCoin (no geo-block, weight-based limits)
-        kucoin_sym = _yf_to_kucoin(symbol)
-        if kucoin_sym:
-            price = _fetch_kucoin_price(kucoin_sym)
-            if price and price > 0:
-                return price
+        if not _circuit_open("kucoin"):
+            kucoin_sym = _yf_to_kucoin(symbol)
+            if kucoin_sym:
+                price = _fetch_kucoin_price(kucoin_sym)
+                if price and price > 0:
+                    return price
 
         # 2. Kraken (no geo-block, ~1 req/s)
-        kraken_pair = _YF_TO_KRAKEN.get(symbol)
-        if kraken_pair:
-            price = _fetch_kraken_price(kraken_pair)
-            if price and price > 0:
-                return price
+        if not _circuit_open("kraken"):
+            kraken_pair = _YF_TO_KRAKEN.get(symbol)
+            if kraken_pair:
+                price = _fetch_kraken_price(kraken_pair)
+                if price and price > 0:
+                    return price
 
         # 3. OKX (no geo-block for market data)
-        okx_sym = _yf_to_okx(symbol)
-        if okx_sym:
-            price = _fetch_okx_price(okx_sym)
-            if price and price > 0:
-                return price
+        if not _circuit_open("okx"):
+            okx_sym = _yf_to_okx(symbol)
+            if okx_sym:
+                price = _fetch_okx_price(okx_sym)
+                if price and price > 0:
+                    return price
 
         # 4. CoinCap (no geo-block, 200 req/min)
-        price = _fetch_coincap_price(symbol)
-        if price and price > 0:
-            return price
+        if not _circuit_open("coincap"):
+            price = _fetch_coincap_price(symbol)
+            if price and price > 0:
+                return price
 
         # --- Geo-blocked sources (work locally, fail on GitHub Actions) ---
 
         # 5. Binance (geo-blocked from US/GitHub Actions)
-        binance_sym = _yf_to_binance(symbol)
-        if binance_sym:
-            price = fetch_binance_price(binance_sym)
-            if price and price > 0:
-                return price
+        if not _ci_blocked("binance") and not _circuit_open("binance"):
+            binance_sym = _yf_to_binance(symbol)
+            if binance_sym:
+                price = fetch_binance_price(binance_sym)
+                if price and price > 0:
+                    return price
 
         # 6. Bybit (geo-blocked via CloudFront)
-        bybit_sym = _yf_to_bybit(symbol)
-        if bybit_sym:
-            price = fetch_bybit_price(bybit_sym)
-            if price and price > 0:
-                return price
+        if not _ci_blocked("bybit") and not _circuit_open("bybit"):
+            bybit_sym = _yf_to_bybit(symbol)
+            if bybit_sym:
+                price = fetch_bybit_price(bybit_sym)
+                if price and price > 0:
+                    return price
 
     # 7. Fallback: yfinance
     try:
@@ -778,9 +830,18 @@ def print_fetch_summary():
         ok = s.get(f"{name}_ok", 0)
         fail = s.get(f"{name}_fail", 0)
         if ok + fail > 0:
-            sources.append(f"{name.capitalize()} {ok}/{ok+fail}")
+            label = f"{name.capitalize()} {ok}/{ok+fail}"
+            if _circuit_open(name):
+                label += " [TRIPPED]"
+            sources.append(label)
     print(f"  Data sources: {' | '.join(sources)}")
     print(f"  Total: {total_ok} fetched, {total_fail} fallthrough")
+    # Report circuit breaker and CI skip status
+    tripped = [name for name in _source_failures if _circuit_open(name)]
+    if tripped:
+        print(f"  Circuit breakers tripped: {', '.join(tripped)}")
+    if _IN_GITHUB_ACTIONS:
+        print(f"  CI geo-block skip: {', '.join(sorted(_CI_BLOCKED_SOURCES))}")
 
 
 # ===================================================================
