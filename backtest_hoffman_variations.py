@@ -31,9 +31,9 @@ KLINE_COLUMNS = [
 ]
 
 # Also add the 3 original hold-time variants
-from paper_trading.strategies.hoffman_irb_strategies import (
-    _ema, _atr, _detect_irb_at, _ema_angle_degrees, _htf_ema_trend, IRB_RETRACE_PCT,
-)
+# from paper_trading.strategies.hoffman_irb_strategies import (
+#     _ema, _atr, _detect_irb_at, _ema_angle_degrees, _htf_ema_trend, IRB_RETRACE_PCT,
+# )
 
 
 def fetch_historical(symbol: str, interval: str = "15m", limit: int = 1000) -> pd.DataFrame:
@@ -51,8 +51,7 @@ def fetch_historical(symbol: str, interval: str = "15m", limit: int = 1000) -> p
 def simulate_trades(signals_by_bar, df, max_hold_bars=16):
     """Walk-forward simulation: enter on signal, exit on TP/SL/time.
 
-    Returns list of trade dicts with PnL info.
-    """
+    Returns list of trade dicts with PnL info. Position size is derived from the signal's confidence (treated as a Kelly‑scaled fraction of equity)."""
     trades = []
     position = None  # {entry_bar, entry_price, tp, sl, direction, reason, conf}
 
@@ -65,11 +64,13 @@ def simulate_trades(signals_by_bar, df, max_hold_bars=16):
         if position is not None:
             entry = position["entry_price"]
             hold_bars = bar_idx - position["entry_bar"]
+            conf = position["conf"]  # confidence used as position fraction (0‑1)
 
             if position["direction"] == "BUY":
                 # Check SL first (more conservative)
                 if low <= position["sl"]:
-                    pnl_pct = (position["sl"] - entry) / entry * 100
+                    raw_pct = (position["sl"] - entry) / entry * 100
+                    pnl_pct = raw_pct * conf
                     trades.append({
                         "entry_bar": position["entry_bar"],
                         "exit_bar": bar_idx,
@@ -79,12 +80,14 @@ def simulate_trades(signals_by_bar, df, max_hold_bars=16):
                         "pnl_pct": pnl_pct,
                         "exit_reason": "SL",
                         "hold_bars": hold_bars,
-                        "confidence": position["conf"],
+                        "confidence": conf,
                     })
+                    print("TRADE:", trades[-1])
                     position = None
                     continue
                 elif high >= position["tp"]:
-                    pnl_pct = (position["tp"] - entry) / entry * 100
+                    raw_pct = (position["tp"] - entry) / entry * 100
+                    pnl_pct = raw_pct * conf
                     trades.append({
                         "entry_bar": position["entry_bar"],
                         "exit_bar": bar_idx,
@@ -94,13 +97,14 @@ def simulate_trades(signals_by_bar, df, max_hold_bars=16):
                         "pnl_pct": pnl_pct,
                         "exit_reason": "TP",
                         "hold_bars": hold_bars,
-                        "confidence": position["conf"],
+                        "confidence": conf,
                     })
                     position = None
                     continue
             else:  # SELL/SHORT
                 if high >= position["sl"]:
-                    pnl_pct = (entry - position["sl"]) / entry * 100
+                    raw_pct = (entry - position["sl"]) / entry * 100
+                    pnl_pct = raw_pct * conf
                     trades.append({
                         "entry_bar": position["entry_bar"],
                         "exit_bar": bar_idx,
@@ -110,12 +114,13 @@ def simulate_trades(signals_by_bar, df, max_hold_bars=16):
                         "pnl_pct": pnl_pct,
                         "exit_reason": "SL",
                         "hold_bars": hold_bars,
-                        "confidence": position["conf"],
+                        "confidence": conf,
                     })
                     position = None
                     continue
                 elif low <= position["tp"]:
-                    pnl_pct = (entry - position["tp"]) / entry * 100
+                    raw_pct = (entry - position["tp"]) / entry * 100
+                    pnl_pct = raw_pct * conf
                     trades.append({
                         "entry_bar": position["entry_bar"],
                         "exit_bar": bar_idx,
@@ -125,7 +130,7 @@ def simulate_trades(signals_by_bar, df, max_hold_bars=16):
                         "pnl_pct": pnl_pct,
                         "exit_reason": "TP",
                         "hold_bars": hold_bars,
-                        "confidence": position["conf"],
+                        "confidence": conf,
                     })
                     position = None
                     continue
@@ -133,9 +138,10 @@ def simulate_trades(signals_by_bar, df, max_hold_bars=16):
             # Time stop
             if hold_bars >= max_hold_bars:
                 if position["direction"] == "BUY":
-                    pnl_pct = (price - entry) / entry * 100
+                    raw_pct = (price - entry) / entry * 100
                 else:
-                    pnl_pct = (entry - price) / entry * 100
+                    raw_pct = (entry - price) / entry * 100
+                pnl_pct = raw_pct * conf
                 trades.append({
                     "entry_bar": position["entry_bar"],
                     "exit_bar": bar_idx,
@@ -145,7 +151,7 @@ def simulate_trades(signals_by_bar, df, max_hold_bars=16):
                     "pnl_pct": pnl_pct,
                     "exit_reason": "TIME",
                     "hold_bars": hold_bars,
-                    "confidence": position["conf"],
+                    "confidence": conf,
                 })
                 position = None
                 continue

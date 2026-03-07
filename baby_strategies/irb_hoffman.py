@@ -70,7 +70,7 @@ class IRBHoffmanStrategy:
         for i in range(50, len(df)):
             if pd.isna(sma50.iloc[i]) or pd.isna(atr.iloc[i]):
                 continue
-
+        
             curr_high = float(df['high'].iloc[i])
             curr_low = float(df['low'].iloc[i])
             curr_open = float(df['open'].iloc[i])
@@ -79,40 +79,67 @@ class IRBHoffmanStrategy:
             curr_ema20 = float(ema20.iloc[i])
             curr_sma50 = float(sma50.iloc[i])
             curr_atr = float(atr.iloc[i])
-
+            curr_vol = float(v[i])
+        
             candle_range = curr_high - curr_low
-
+        
             # Skip tiny candles (less than 0.1x ATR — noise)
             if candle_range < 0.1 * curr_atr:
                 # Still check pending setups for breakout
                 self._check_breakouts(i, df, pending_setups, signals, symbol, atr)
                 continue
-
+        
+            # --- Volume filter (require ≥1.2× 20‑period average) ---
+            if i >= 20:
+                avg_vol = np.mean(v[i-20:i])
+                if curr_vol < 1.2 * avg_vol:
+                    # Low volume – skip IRB detection for this bar
+                    self._check_breakouts(i, df, pending_setups, signals, symbol, atr)
+                    continue
+        
+            # --- Regime filter (ATR percentile & HMA slope) ---
+            if i >= 100:
+                # ATR percentile rank over last 100 candles
+                atr_window = atr[i-100:i]
+                atr_rank = np.sum(atr_window <= curr_atr) / len(atr_window)
+                # Require moderate‑to‑high volatility
+                if atr_rank < 0.3:
+                    self._check_breakouts(i, df, pending_setups, signals, symbol, atr)
+                    continue
+                # HMA slope (using EMA(21) as proxy)
+                hma = _ema(c, 21)
+                if i >= 21:
+                    hma_slope = np.sign(hma[i] - hma[i-1])
+                    # For LONG require positive slope, for SHORT require negative slope
+                    if (bullish_ribbon and hma_slope <= 0) or (bearish_ribbon and hma_slope >= 0):
+                        self._check_breakouts(i, df, pending_setups, signals, symbol, atr)
+                        continue
+        
             # --- Determine trend regime ---
             bullish_ribbon = curr_ema5 > curr_ema20 > curr_sma50
             bearish_ribbon = curr_ema5 < curr_ema20 < curr_sma50
-
+        
             # --- IRB Detection (from Pine: UCS_RH_IRB) ---
             body = abs(curr_close - curr_open)
             top_of_body = max(curr_open, curr_close)
             bottom_of_body = min(curr_open, curr_close)
-
+        
             # Body must be less than wick_pct of range (large wick)
             body_small = body < self.wick_pct * candle_range
-
+        
             if body_small:
                 # LONG setup: open & close in lower portion, long upper wick
                 # Pine: high > y and close < y and open < y where y = high - 0.45 * range
                 y_threshold = curr_high - self.wick_pct * candle_range
                 irb_long = (curr_close < y_threshold and curr_open < y_threshold
                             and bullish_ribbon)
-
+        
                 # SHORT setup: open & close in upper portion, long lower wick
                 # Pine: low < x and close > x and open > x where x = low + 0.45 * range
                 x_threshold = curr_low + self.wick_pct * candle_range
                 irb_short = (curr_close > x_threshold and curr_open > x_threshold
                              and bearish_ribbon)
-
+        
                 if irb_long:
                     pending_setups.append({
                         'side': 'LONG',
@@ -121,7 +148,7 @@ class IRBHoffmanStrategy:
                         'irb_low': curr_low,
                         'wick_pct_actual': (curr_high - top_of_body) / candle_range,
                     })
-
+        
                 if irb_short:
                     pending_setups.append({
                         'side': 'SHORT',
@@ -130,10 +157,10 @@ class IRBHoffmanStrategy:
                         'irb_low': curr_low,
                         'wick_pct_actual': (bottom_of_body - curr_low) / candle_range,
                     })
-
+        
             # --- Check pending setups for breakout entry ---
             self._check_breakouts(i, df, pending_setups, signals, symbol, atr)
-
+        
         return signals
 
     def _check_breakouts(self, current_bar: int, df: pd.DataFrame,

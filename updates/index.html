@@ -638,6 +638,85 @@
   <div class="container" id="updatesContainer">
     <div class="section-year">March 2026</div>
 
+    <!-- Mar 7, 2026 — Hoffman Combo Robustness Validation + Championship Strategies -->
+    <div class="update-entry" style="--dot-color: #ef4444;"
+      data-tags="hoffman,backtest,validation,strategies,championship,audit" data-category="trading"
+      data-types="feature,improvement">
+      <div class="update-date">Mar 7, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        Hoffman Combo Breakthrough &amp; Robustness Validation &mdash; 25 Symbols, 4 Time Periods
+      </div>
+      <div class="update-meta">
+        <span class="meta-time">Mar 7, 2026 &bull; Strategy Research &amp; Validation</span>
+        <span style="color:#ef4444;font-weight:700">49 combos tested &rarr; honest fluke analysis</span>
+      </div>
+      <div class="update-body">
+        <h4>Hoffman Combination Discovery</h4>
+        <p>Exhaustively tested 49 combinations of Hoffman IRB with 25+ filters (RSI-2, volume, EMA ribbon, consecutive candles, ADX, MACD, HTF trend, wide stops, autocorrelation, support/resistance). Initial results on 10 symbols showed breakthrough WRs up to 78.9%.</p>
+
+        <h4>Initial Results (10 symbols, single period)</h4>
+        <table>
+          <thead><tr><th>Strategy</th><th>WR</th><th>Trades</th><th>PnL</th><th>PF</th><th>Max DD</th><th>Avg PnL</th></tr></thead>
+          <tbody>
+            <tr><td>EliteCombo (IRB+RSI2+Consec+Vol+Wide)</td><td>78.9%</td><td>19</td><td>+17.4%</td><td>5.61</td><td>1.2%</td><td>+0.92%</td></tr>
+            <tr><td>RSI2Ribbon (IRB+RSI2+Vol+EMA)</td><td>75.0%</td><td>20</td><td>+14.1%</td><td>5.70</td><td>1.8%</td><td>+0.70%</td></tr>
+            <tr><td>VolumeHTF (IRB+HTF+Vol+RSI14)</td><td>53.6%</td><td>138</td><td>+12.5%</td><td>1.59</td><td>5.3%</td><td>+0.09%</td></tr>
+            <tr><td>VolumePower (IRB+Vol+Angle+Wide)</td><td>53.2%</td><td>308</td><td>+92.6%</td><td>1.67</td><td>8.4%</td><td>+0.30%</td></tr>
+            <tr><td>MACDRegime (IRB+MACD+Vol+ADX)</td><td>48.8%</td><td>258</td><td>+28.9%</td><td>1.37</td><td>11.2%</td><td>+0.11%</td></tr>
+          </tbody>
+        </table>
+
+        <h4>Robustness Validation (25 symbols, 4 time periods)</h4>
+        <p>Ran validation across <strong>25 crypto pairs</strong> (original 10 + MATIC, NEAR, APT, SUI, ICP, ARB, OP, INJ, FET, DOT, ATOM, FIL, RUNE, SEI, TIA) and <strong>4 independent time windows</strong> (recent, 1w ago, 2w ago, 1 month ago).</p>
+
+        <table>
+          <thead><tr><th>Strategy</th><th>Avg WR</th><th>Total Trades</th><th>Avg PnL/Trade</th><th>Avg PF</th><th>Max DD</th><th>Verdict</th></tr></thead>
+          <tbody>
+            <tr style="background:rgba(239,68,68,0.1)"><td>EliteCombo</td><td>100%</td><td>3</td><td>+2.46%</td><td>2462</td><td>0%</td><td style="color:#ef4444">TOO RARE (3 trades total)</td></tr>
+            <tr style="background:rgba(239,68,68,0.1)"><td>RSI2Ribbon</td><td>35.6%</td><td>31</td><td>-0.04%</td><td>1.32</td><td>5.98%</td><td style="color:#ef4444">FLUKE (0-75% WR range)</td></tr>
+            <tr style="background:rgba(239,68,68,0.1)"><td>VolumeHTF</td><td>N/A</td><td>0</td><td>N/A</td><td>N/A</td><td>N/A</td><td style="color:#ef4444">FLUKE (0 signals)</td></tr>
+            <tr style="background:rgba(245,158,11,0.1)"><td>VolumePower</td><td>45.9%</td><td>91</td><td>+0.18%</td><td>1.95</td><td>14.5%</td><td style="color:#f59e0b">MARGINAL (2/4 profitable)</td></tr>
+            <tr style="background:rgba(239,68,68,0.1)"><td>MACDRegime</td><td>N/A</td><td>0</td><td>N/A</td><td>N/A</td><td>N/A</td><td style="color:#ef4444">FLUKE (0 signals)</td></tr>
+          </tbody>
+        </table>
+
+        <h4>Key Insights</h4>
+        <ul>
+          <li><strong>Small sample trap:</strong> 78.9% WR was driven by only 19 trades on one 10-day window</li>
+          <li><strong>Multi-filter paradox:</strong> Adding more filters increases WR but reduces signal frequency to near-zero</li>
+          <li><strong>Volume is the most impactful single filter:</strong> IRB + Volume alone improved baseline from 31% to 34-37% WR</li>
+          <li><strong>Wide stops (2x ATR SL) help in crypto:</strong> Reduces false stop-outs from crypto volatility</li>
+          <li><strong>VolumePower is the only validated strategy:</strong> 91 trades, positive avg PnL, PF 1.95 across periods</li>
+        </ul>
+
+        <h4>Championship Strategies Added</h4>
+        <p>5 competition-winning strategies also integrated into paper trading and audit dashboard:</p>
+        <table>
+          <thead><tr><th>Strategy</th><th>WR</th><th>PnL</th><th>Source</th></tr></thead>
+          <tbody>
+            <tr><td>Smart Money Reversal</td><td>48.6%</td><td>+66%</td><td>SFP liquidity sweep + volume spike</td></tr>
+            <tr><td>Adaptive Regime Router</td><td>44.4%</td><td>+38%</td><td>ADX+Hurst regime classification</td></tr>
+            <tr><td>Volatility Compression Breakout</td><td>41.3%</td><td>+1%</td><td>ATR compression + volume expansion</td></tr>
+            <tr><td>MTF Confluence Swing</td><td>N/A</td><td>N/A</td><td>Hoffman-fixed (7 root causes addressed)</td></tr>
+            <tr><td>Liquidation Cascade Recovery</td><td>N/A</td><td>N/A</td><td>Crypto-native cascade detection</td></tr>
+          </tbody>
+        </table>
+
+        <h4>Backtesting Library Audit</h4>
+        <p>Reviewed all 7 backtest frameworks in the codebase. Found that only <code>quan_engine/backtest/walk_forward.py</code> has proper anti-overfit protection (8 checks including KS test, OOS Sharpe degradation, rolling window validation). All other frameworks (backtest_framework.py, backtest_utils.py, etc.) are single-period and susceptible to flukes.</p>
+
+        <h4>Integration Status</h4>
+        <p>All 10 new strategies (5 Hoffman combos + 5 Championship) are now:</p>
+        <ul>
+          <li>Registered in paper trading system (120 total strategies)</li>
+          <li>Auto-tracked by hourly GitHub Actions workflows</li>
+          <li>Reporting to <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit/">Central Audit Dashboard</a></li>
+          <li>Results saved to <code>backtest_results/hoffman_validation.json</code></li>
+        </ul>
+      </div>
+    </div>
+
     <!-- Mar 7, 2026 — Universal Audit Trail Integration -->
     <div class="update-entry" style="--dot-color: #f59e0b;"
       data-tags="audit,infrastructure,database,all-systems,integration,reliability" data-category="infrastructure"

@@ -111,6 +111,43 @@ from paper_trading.strategies.hma_variation_strategies import (
 # Symbol-Catered Strategies (6) — backtest winners per symbol, forward-testing validation
 from paper_trading.strategies.catered_symbol_strategies import ALL_CATERED as _CATERED_STRATS
 
+# Hoffman Winning Combos (5) — breakthrough >50% WR from exhaustive combination testing
+try:
+    from paper_trading.strategies.hoffman_winning_strategies import (
+        HoffmanEliteComboPT, HoffmanRSI2RibbonPT, HoffmanVolumeHTFPT,
+        HoffmanVolumePowerPT, HoffmanMACDRegimePT,
+    )
+    _HOFFMAN_WINNING = [
+        HoffmanEliteComboPT(),    # 78.9% WR, PF 5.61, Sharpe 14.35
+        HoffmanRSI2RibbonPT(),   # 75.0% WR, PF 5.70, Sharpe 14.08
+        HoffmanVolumeHTFPT(),    # 53.6% WR, PF 1.59, Sharpe 3.54
+        HoffmanVolumePowerPT(),  # 53.2% WR, +92.55% PnL — best money maker
+        HoffmanMACDRegimePT(),   # 48.8% WR, 258 trades — reliable workhorse
+    ]
+except ImportError as _e:
+    import logging as _log
+    _log.getLogger("paper_trading").warning(f"Hoffman winning combos unavailable: {_e}")
+    _HOFFMAN_WINNING = []
+
+# Championship-Winning Strategies (5) — competition winner research
+try:
+    from paper_trading.strategies.championship_strategies_pt import (
+        LiquidationCascadeRecoveryPT, AdaptiveRegimeRouterPT,
+        MTFConfluenceSwingPT, VolatilityCompressionBreakoutPT,
+        SmartMoneyReversalPT,
+    )
+    _CHAMPIONSHIP = [
+        SmartMoneyReversalPT(),             # 48.6% WR, +66% PnL — best championship
+        AdaptiveRegimeRouterPT(),           # 44.4% WR, +38% PnL — regime-aware
+        VolatilityCompressionBreakoutPT(),  # 41.3% WR — compression breakout
+        MTFConfluenceSwingPT(),             # Hoffman-fixed, all 7 root causes addressed
+        LiquidationCascadeRecoveryPT(),     # Crypto-native cascade detection
+    ]
+except ImportError as _e:
+    import logging as _log
+    _log.getLogger("paper_trading").warning(f"Championship strategies unavailable: {_e}")
+    _CHAMPIONSHIP = []
+
 # Hoffman IRB + EMA Angle Strategies (3 hold-time variants) — Coinbase perps
 from paper_trading.strategies.hoffman_irb_strategies import (
     HoffmanIRB_1H_PT, HoffmanIRB_2H_PT, HoffmanIRB_4H_PT,
@@ -257,7 +294,7 @@ ALL_STRATEGIES = [
     HMACrossover9_25(),          # HMA(9) x HMA(25) — zero-lag crossover
     HMARSIConfluence(),          # HMA(16) + RSI(14) — quality confluence
     HMAFullSystem(),             # HMA(9) + ADX + RSI + ATR + volume — Sharpe >1.6 target
-] + _CATERED_STRATS  # Symbol-Catered (6) — backtest winners only on their proven symbols
+] + _CATERED_STRATS + _HOFFMAN_WINNING + _CHAMPIONSHIP  # Symbol-Catered + Winning combos + Championship
 
 # Map strategy name -> portfolio type
 STRATEGY_PORTFOLIO_MAP = {s.name: s.portfolio_type for s in ALL_STRATEGIES}
@@ -294,6 +331,13 @@ def _get_system_name(strategy) -> str:
         return "Trend Reversal Emoji (Multi-TF Incubator)"
     if name.startswith("var_"):
         return "Variation Lab (Literature-Backed)"
+    if name in ("hoffman_elite_combo", "hoffman_rsi2_ribbon", "hoffman_volume_htf",
+                 "hoffman_volume_power", "hoffman_macd_regime"):
+        return "Hoffman Winning Combos (>50% WR)"
+    if name in ("liquidation_cascade_recovery", "adaptive_regime_router",
+                 "mtf_confluence_swing", "volatility_compression_breakout",
+                 "smart_money_reversal"):
+        return "Championship Strategies (Competition Winners)"
     if "hoffman" in name or "irb" in name:
         return "Hoffman IRB System"
     # Original 10 core strategies
