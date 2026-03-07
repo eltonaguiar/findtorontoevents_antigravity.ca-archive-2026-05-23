@@ -1017,6 +1017,15 @@ def generate_html_report(signals: List[Signal], run_id: str, scan_time: str,
     <div class="header">
         <h1>RAPID FIRE</h1>
         <p>Real-Time 1h Crypto Signals — 8 strategies scanning 50 pairs every 15 min. Dual R:R tracking (1.5:1 &amp; 2:1).</p>
+        <details style="margin-top:12px;cursor:pointer">
+            <summary style="color:#ff6b35;font-weight:600;font-size:14px">How It Works — Self-Learning ML System</summary>
+            <div style="margin-top:10px;color:#ccc;font-size:13px;line-height:1.6">
+                <p><strong>8 Technical Strategies:</strong> MACD Crossover, Bollinger Squeeze, RSI Extremes, StochRSI+MACD Confluence, Volume Spike, EMA Stack Alignment, VWAP Reversion, Mean Reversion.</p>
+                <p><strong>Self-Learning Weights:</strong> Each strategy's confidence is dynamically adjusted based on its historical win rate. Strategies that perform well get boosted (up to 1.5x), underperformers get dampened (down to 0.5x). Weights retrain automatically from resolved picks stored in MySQL.</p>
+                <p><strong>Signal Pipeline:</strong> Binance 1h klines → technical indicator computation → strategy rule evaluation → confidence scoring with adaptive weights → ATR-based TP/SL (1.5:1 and 2:1 R:R) → pick output with auto-resolution tracking.</p>
+                <p><strong>Resolution:</strong> Every 15-minute scan resolves prior picks against live prices. Wins/losses feed back into strategy weights, creating a continuously improving system.</p>
+            </div>
+        </details>
     </div>
 
     <div class="stats-bar">
