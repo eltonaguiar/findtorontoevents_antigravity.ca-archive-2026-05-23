@@ -286,7 +286,7 @@ function normDir(d) {
 }
 
 function fmt(n, dec=2) {
-  if (n === null || n === undefined) return '--';
+  if (n === null || n === undefined || n === 0) return '--';
   return Number(n).toLocaleString(undefined, {minimumFractionDigits: dec, maximumFractionDigits: dec});
 }
 
@@ -526,11 +526,11 @@ async function loadAllPicks() {
       const dir = normDir(p.direction || p.signal_type || p.signal || '');
       if (!sym || !dir) continue;
       const entry = parseFloat(getField(p, 'entry', 'entry_price', 'entryPrice')) || 0;
-      const tp = parseFloat(getField(p, 'tp', 'take_profit', 'targetPrice')) || 0;
-      const sl = parseFloat(getField(p, 'sl', 'stop_loss', 'stopPrice')) || 0;
+      const tp = parseFloat(getField(p, 'tp', 'take_profit', 'targetPrice', 'tp_price', 'tp1_price', 'tp_price_1_5', 'target_price')) || 0;
+      const sl = parseFloat(getField(p, 'sl', 'stop_loss', 'stopPrice', 'sl_price', 'stop_price')) || 0;
       let conf = parseFloat(getField(p, 'confidence', 'ml_score', 'signalProbability')) || 0;
       if (conf > 1) conf /= 100;
-      const entryDate = p.entry_date || p.entryDate || p.timestamp || p.generated_at || p.issued_at || '';
+      const entryDate = p.entry_date || p.entryDate || p.timestamp || p.generated_at || p.issued_at || p.scraped_at || p.scan_time || p.time || '';
       rawPicks.push({ system: name, symbol: sym, dir, entry, tp, sl, conf, entryDate, strategy: p.strategy || p.strategies || '' });
     }
   });
@@ -606,7 +606,7 @@ function renderConsensus(consensus) {
     return `<tr>
       <td><strong>${p.symbol}</strong> <span class="badge badge-consensus">${p.agreement_count}/${p.total_systems}</span></td>
       <td><span class="badge ${dirBadge}">${p.direction}</span></td>
-      <td>${confPct}%<span class="conf-bar"><span class="conf-fill" style="width:${confPct}%;background:${confColor}"></span></span></td>
+      <td title="Confidence: weighted average of system scores. 80%+=High, 60-79%=Medium, <60%=Low">${confPct}%<span class="conf-bar"><span class="conf-fill" style="width:${confPct}%;background:${confColor}"></span></span></td>
       <td style="font-size:11px;white-space:nowrap;">${toEST(genAt)}${conStale}</td>
       <td>$${fmt(p.entry)}</td>
       <td>$${fmt(live)}${liveLabel}</td>
@@ -670,7 +670,7 @@ function renderAllPicks(allPicks) {
       <td>${p.system}${isStale ? ' <span class="badge badge-stale">STALE</span>' : ''}</td>
       <td><strong>${p.symbol}</strong></td>
       <td><span class="badge ${dirBadge}">${p.dir}</span></td>
-      <td>${confPct}%</td>
+      <td title="Confidence: system signal strength. 80%+=High, 60-79%=Medium, <60%=Low">${confPct}%</td>
       <td style="font-size:11px;white-space:nowrap;">${toEST(p.entryDate)}${stalenessTag(p)}</td>
       <td>$${fmt(p.entry, p.entry < 1 ? 6 : 2)}</td>
       <td>${p.hasLivePrice ? '' : '<span style="color:var(--yellow);font-size:9px">&#9888;</span>'}$${fmt(p.live, p.live < 1 ? 6 : 2)}${p.hasLivePrice ? '' : '<span style="color:var(--muted);font-size:9px"> (entry)</span>'}</td>

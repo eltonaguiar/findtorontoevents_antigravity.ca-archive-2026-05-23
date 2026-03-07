@@ -540,7 +540,7 @@ def aggregate() -> List[Dict]:
 
             # ── Signal staleness guard ──
             # Discard picks older than MAX_SIGNAL_AGE_MIN to prevent stale entries
-            pick_ts = pick.get("timestamp", pick.get("generated_at", pick.get("time", "")))
+            pick_ts = pick.get("timestamp", pick.get("generated_at", pick.get("time", pick.get("scraped_at", pick.get("scan_time", pick.get("entry_date", ""))))))
             if pick_ts:
                 try:
                     pick_dt = dt.datetime.fromisoformat(str(pick_ts).replace("Z", "+00:00"))
@@ -682,7 +682,7 @@ def aggregate() -> List[Dict]:
             "direction": chosen_dir,
             "confidence": round(boosted_conf, 3),
             "entry": best.get("entry", best.get("entry_price", best.get("entryPrice", best.get("price", 0)))),
-            "tp": best.get("tp", best.get("take_profit", best.get("tp_price", best.get("targetPrice", best.get("target_price", 0))))),
+            "tp": best.get("tp", best.get("take_profit", best.get("tp_price", best.get("targetPrice", best.get("target_price", best.get("tp1_price", best.get("tp_price_1_5", 0))))))),
             "sl": best.get("sl", best.get("stop_loss", best.get("sl_price", best.get("stopPrice", best.get("stop_price", 0))))),
             "source_systems": list(long_systems if chosen_dir == "LONG" else short_systems),
             "system_rolling_wrs": system_wrs,

@@ -32,10 +32,10 @@ jobs:
 
       - name: Run Short-Term Scanner
         env:
-          AUDIT_DB_HOST: ${{ secrets.AUDIT_DB_HOST }}
-          AUDIT_DB_USER: ${{ secrets.AUDIT_DB_USER }}
-          AUDIT_DB_PASS: ${{ secrets.AUDIT_DB_PASS }}
-          AUDIT_DB_NAME: ${{ secrets.AUDIT_DB_NAME }}
+          AUDIT_DB_HOST: ${{ secrets.DB_HOST }}
+          AUDIT_DB_USER: ${{ secrets.DB_USER }}
+          AUDIT_DB_PASS: ${{ secrets.DB_PASS }}
+          AUDIT_DB_NAME: ${{ secrets.DB_NAME }}
           DISCORD_WEBHOOK_FRESHPICKS: ${{ secrets.DISCORD_WEBHOOK_FRESHPICKS }}
         run: |
           echo "============================================"
