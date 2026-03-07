@@ -32,11 +32,17 @@ jobs:
           echo "=== System D: The Carry Trade v1.0.0 ==="
           python -m ml_battleground.system_d_carry.scanner
 
+      - name: Push Battleground D picks to Audit Trail
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python ml_battleground/audit_push.py 2>&1 || echo "Battleground audit push failed (non-fatal)"
+
       - name: Commit results
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add ml_battleground/system_d_carry/data/ || true
+          git add data/audit_trail.db 2>/dev/null || true
           if git diff --cached --quiet; then
             echo "No changes to commit"
           else

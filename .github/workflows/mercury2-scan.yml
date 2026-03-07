@@ -49,11 +49,17 @@ jobs:
           fi
           python -m mercury2
 
+      - name: Push Mercury2 picks to Audit Trail
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python mercury2/audit_push.py 2>&1 || echo "Mercury2 audit push failed (non-fatal)"
+
       - name: Commit results
         run: |
           git config user.name "Mercury 2 Bot"
           git config user.email "mercury2@findtorontoevents.ca"
           git add mercury2/data/ || true
+          git add data/audit_trail.db 2>/dev/null || true
           git diff --cached --quiet && echo "No changes" && exit 0
           git commit -m "🔮 Mercury 2 scan $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           for i in 1 2 3; do

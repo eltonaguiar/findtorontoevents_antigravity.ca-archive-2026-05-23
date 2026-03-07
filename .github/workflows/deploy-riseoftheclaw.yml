@@ -208,6 +208,11 @@ jobs:
             echo "No DISCORD_WEBHOOK_FRESHPICKS set, skipping"
           fi
 
+      - name: Push KIMI picks to Audit Trail
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python KIMI_RISEOFTHECLAW/audit_push.py 2>&1 || echo "KIMI audit push failed (non-fatal)"
+
       - name: Commit all scanner data (single atomic push)
         run: |
           git config user.name "github-actions[bot]"
@@ -225,6 +230,7 @@ jobs:
           # Stage both source and deployed-dashboard data in one shot
           git add KIMI_RISEOFTHECLAW/data/ riseoftheclaw/data/ 2>/dev/null || true
           git add data/freshpicks_gate_state.json 2>/dev/null || true
+          git add data/audit_trail.db 2>/dev/null || true
 
           if git diff --cached --quiet; then
             echo "No scanner data changes to commit"

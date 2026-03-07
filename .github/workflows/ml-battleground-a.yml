@@ -32,11 +32,17 @@ jobs:
           python -m system_a_filter.scanner
         # env DISABLED: system underperforming — DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
 
+      - name: Push Battleground A picks to Audit Trail
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python ml_battleground/audit_push.py 2>&1 || echo "Battleground audit push failed (non-fatal)"
+
       - name: Commit results
         run: |
           git config user.name "Superpowers Bot"
           git config user.email "superpowers@findtorontoevents.ca"
           git add ml_battleground/system_a_filter/data/ || true
+          git add data/audit_trail.db 2>/dev/null || true
           git diff --cached --quiet && echo "No changes" && exit 0
           git commit -m "⚡ Superpowers A scan $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           for i in 1 2 3; do

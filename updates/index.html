@@ -638,6 +638,76 @@
   <div class="container" id="updatesContainer">
     <div class="section-year">March 2026</div>
 
+    <!-- Mar 7, 2026 — Universal Audit Trail Integration -->
+    <div class="update-entry" style="--dot-color: #f59e0b;"
+      data-tags="audit,infrastructure,database,all-systems,integration,reliability" data-category="infrastructure"
+      data-types="feature,improvement,fix">
+      <div class="update-date">Mar 7, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        Universal Audit Trail Integration &mdash; All 12 Systems Now Report to Central Database
+      </div>
+      <div class="update-meta">
+        <span class="meta-time">Mar 7, 2026 &bull; Infrastructure Overhaul</span>
+        <span style="color:#f59e0b;font-weight:700">12 systems &rarr; 1 unified audit DB</span>
+      </div>
+      <div class="update-body">
+        <h4>What Changed</h4>
+        <p>Every autonomous trading system now pushes its picks to the central <code>audit_trail.db</code> SQLite database on every scan cycle. Previously only 5 of 12 systems were connected. This gives the <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit/">Unified Audit Dashboard</a> a complete, real-time view of all active and closed picks across the entire platform.</p>
+
+        <h4>Systems Now Integrated</h4>
+        <table>
+          <thead><tr><th>System</th><th>Source ID</th><th>Status</th><th>Dashboard</th></tr></thead>
+          <tbody>
+            <tr><td>KIMI Rise of the Claw</td><td><code>KIMI_RiseOfTheClaw</code></td><td style="color:#22c55e">NEW</td><td><a href="https://findtorontoevents.ca/riseoftheclaw.html">KIMI Dashboard</a> &mdash; 81-algorithm live scanner</td></tr>
+            <tr><td>Alpha Engine</td><td><code>AlphaEngine</code></td><td style="color:#22c55e">NEW</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/">Alpha Dashboard</a> &mdash; 100-strategy proven portfolio</td></tr>
+            <tr><td>Mercury 2</td><td><code>Mercury2</code></td><td style="color:#22c55e">NEW</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/mercury2/">Mercury2 Dashboard</a> &mdash; XGBoost signal scanner</td></tr>
+            <tr><td>Crypto ML Edge</td><td><code>CryptoMLEdge</code></td><td style="color:#22c55e">NEW</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/edge/">Edge Dashboard</a> &mdash; GSD multi-strategy scanner</td></tr>
+            <tr><td>Signal Engine</td><td><code>SignalEngine</code></td><td style="color:#22c55e">NEW</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/signal-engine/">Signal Engine</a> &mdash; ML retrain + scan pipeline</td></tr>
+            <tr><td>ML Battleground A</td><td><code>Battleground_A</code></td><td style="color:#22c55e">NEW</td><td rowspan="7"><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/">Battleground Arena</a> &mdash; 7-system competitive trading arena</td></tr>
+            <tr><td>ML Battleground B</td><td><code>Battleground_B</code></td><td style="color:#22c55e">NEW</td></tr>
+            <tr><td>ML Battleground C</td><td><code>Battleground_C</code></td><td style="color:#22c55e">NEW</td></tr>
+            <tr><td>ML Battleground D</td><td><code>Battleground_D</code></td><td style="color:#22c55e">NEW</td></tr>
+            <tr><td>ML Battleground E</td><td><code>Battleground_E</code></td><td style="color:#22c55e">NEW</td></tr>
+            <tr><td>ML Battleground F</td><td><code>Battleground_F</code></td><td style="color:#22c55e">NEW</td></tr>
+            <tr><td>Battleground Ensemble</td><td><code>Battleground_Main</code></td><td style="color:#22c55e">NEW</td></tr>
+            <tr><td>Breakout Arena (A/B/C)</td><td><code>BreakoutArena_*</code></td><td style="color:#888">existing</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/breakout-arena/">Breakout Arena</a> &mdash; SR/ML/Momentum breakout picks</td></tr>
+            <tr><td>Cross-System Aggregator</td><td><code>CrossAggregator</code></td><td style="color:#888">existing</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/">Cross Monitor</a> &mdash; consensus picks across all systems</td></tr>
+          </tbody>
+        </table>
+
+        <h4>How It Works</h4>
+        <p>Each system's GitHub Actions workflow now runs <code>audit_push.py</code> after scanning, which:</p>
+        <ul>
+          <li>Normalizes picks to a standard schema (symbol, direction, entry/TP/SL, confidence, strategy)</li>
+          <li>Deduplicates via content hash to prevent double-counting</li>
+          <li>Records run metadata (start time, pick count, status) for uptime tracking</li>
+          <li>Commits <code>audit_trail.db</code> alongside system data files</li>
+        </ul>
+
+        <h4>Bug Fixes Included</h4>
+        <table>
+          <thead><tr><th>System</th><th>Bug</th><th>Fix</th></tr></thead>
+          <tbody>
+            <tr><td>Predictions</td><td>Win rate calculated BEFORE incrementing wins counter (SQL evaluation order bug)</td><td>Changed to <code>CAST(wins + 1)</code> + added <code>recalc_all_win_rates()</code></td></tr>
+            <tr><td>Strategy DNA Genome</td><td><code>unified_performance_loader.py</code> crashed on NoneType division</td><td>Added <code>or 0</code> guard: <code>(bm.get("total_return", 0) or 0)</code></td></tr>
+            <tr><td>Breakout Arena A/B</td><td>No auto-expiry &mdash; stale picks lingered indefinitely</td><td>Added 72-hour <code>MAX_HOLD_HOURS</code> with PnL-aware expiry</td></tr>
+            <tr><td>Audit Dashboard</td><td>3 dead links pointed to <code>/audit_dashboard/</code></td><td>Fixed to correct path <code>/audit/</code></td></tr>
+          </tbody>
+        </table>
+
+        <h4>Affected Dashboards</h4>
+        <ul>
+          <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit/">Unified Audit Dashboard</a> &mdash; Central view of all system picks, performance, and uptime</li>
+          <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/">Cross-System Monitor</a> &mdash; Real-time consensus detection across all 12 systems</li>
+          <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/">Battleground Arena</a> &mdash; 7 competing ML systems with live leaderboard</li>
+          <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/breakout-arena/">Breakout Arena</a> &mdash; S/R, ML, and momentum breakout picks with 72h auto-expiry</li>
+          <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/">Alpha Engine</a> &mdash; 100 statistically proven strategies</li>
+          <li><a href="https://findtorontoevents.ca/riseoftheclaw.html">KIMI Rise of the Claw</a> &mdash; 81-algorithm autonomous scanner</li>
+        </ul>
+      </div>
+    </div>
+
     <!-- Mar 7, 2026 — Hybrid Confluence + Tournament System -->
     <div class="update-entry" style="--dot-color: #22c55e;"
       data-tags="alpha-engine,crypto,strategies,ml,confluence,tournament,architecture" data-category="crypto"

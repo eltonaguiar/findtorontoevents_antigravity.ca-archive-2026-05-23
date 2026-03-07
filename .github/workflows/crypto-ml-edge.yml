@@ -109,11 +109,17 @@ jobs:
           send_scan_notification(data, n_models=n_strats)
           "
 
+      - name: Push Edge picks to Audit Trail
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python crypto_ml_edge/audit_push.py 2>&1 || echo "Edge audit push failed (non-fatal)"
+
       - name: Commit updated picks
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add crypto_ml_edge/data/active_picks.json
+          git add data/audit_trail.db 2>/dev/null || true
           git diff --cached --quiet || git commit -m "GSD Edge Engine: auto-update picks $(date -u +%Y-%m-%d\ %H:%M\ UTC)"
           git push || echo "Push failed, will retry next cycle"
 

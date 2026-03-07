@@ -45,11 +45,17 @@ jobs:
       - name: Run Signal Engine
         run: python -m crypto_signal_engine --mode ${{ steps.mode.outputs.mode }}
 
+      - name: Push Signal Engine picks to Audit Trail
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python crypto_signal_engine/audit_push.py 2>&1 || echo "Signal Engine audit push failed (non-fatal)"
+
       - name: Commit data files
         run: |
           git config user.name "Signal Engine Bot"
           git config user.email "bot@findtorontoevents.ca"
           git add -f crypto_signal_engine/data/*.json 2>/dev/null || true
+          git add data/audit_trail.db 2>/dev/null || true
           git add -f crypto_signal_engine/data/models/*.json 2>/dev/null || true
           git add -f crypto_signal_engine/data/models/*.txt 2>/dev/null || true
           if git diff --staged --quiet; then

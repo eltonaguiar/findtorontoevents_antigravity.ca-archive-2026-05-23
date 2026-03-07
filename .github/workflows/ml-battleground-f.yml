@@ -211,6 +211,11 @@ jobs:
                       print(f'  FreshPicks: {sym} failed ({e2})')
           PYEOF
 
+      - name: Push Battleground F picks to Audit Trail
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python ml_battleground/audit_push.py 2>&1 || echo "Battleground audit push failed (non-fatal)"
+
       - name: Commit synced data
         run: |
           git config user.name "github-actions[bot]"
