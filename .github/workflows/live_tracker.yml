@@ -2,6 +2,11 @@ name: Live Picks Tracker
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'alpha_engine/live_dashboard.html'
+      - '.github/workflows/live_tracker.yml'
   schedule:
     - cron: '*/15 * * * *'  # Every 15 minutes
 
@@ -32,7 +37,13 @@ jobs:
       run: python live_picks_tracker.py
       
     - name: Update dashboard
-      run: python dashboard/generate_dashboard.py
+      run: |
+        python dashboard/generate_dashboard.py
+        # Override with the comprehensive live_dashboard.html
+        if [ -f alpha_engine/live_dashboard.html ]; then
+          cp alpha_engine/live_dashboard.html dashboard/index.html
+          echo "✅ Deployed comprehensive Alpha Engine dashboard"
+        fi
         
     - name: Commit dashboard
       env:

@@ -110,7 +110,7 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
     gap: 16px;
-    max-width: 900px;
+    max-width: 1200px;
     margin: 0 auto;
   }
 
@@ -1275,6 +1275,34 @@
         <div class="stat-value purple" id="picks-count">0</div>
         <div class="stat-sub" id="strategies-count">-- strategies</div>
       </div>
+
+      <!-- Closed Trades -->
+      <div class="hero-stat fade-in stagger-5" id="stat-closed">
+        <div class="stat-label">Closed Trades</div>
+        <div class="stat-value" id="closed-count">0</div>
+        <div class="stat-sub" id="closed-sub">-- realized</div>
+      </div>
+
+      <!-- Avg P/L per Trade -->
+      <div class="hero-stat fade-in stagger-6" id="stat-avg-pnl">
+        <div class="stat-label">Avg P/L per Trade</div>
+        <div class="stat-value" id="avg-pnl-value">$0</div>
+        <div class="stat-sub" id="avg-pnl-sub">per $2k position</div>
+      </div>
+
+      <!-- Unrealized P/L -->
+      <div class="hero-stat fade-in stagger-7" id="stat-unrealized">
+        <div class="stat-label">Unrealized P/L</div>
+        <div class="stat-value" id="unrealized-value">$0</div>
+        <div class="stat-sub" id="unrealized-sub">-- open picks</div>
+      </div>
+
+      <!-- Profit Factor -->
+      <div class="hero-stat fade-in stagger-8" id="stat-pf">
+        <div class="stat-label">Profit Factor</div>
+        <div class="stat-value" id="pf-value">--</div>
+        <div class="stat-sub" id="pf-sub">gross wins / gross losses</div>
+      </div>
     </div>
   </header>
 
@@ -2422,6 +2450,78 @@ function renderHero() {
   document.getElementById('picks-count').textContent = openPicks;
   const activeStrategies = new Set(activePicks.map(p => p.strategy));
   document.getElementById('strategies-count').textContent = activeStrategies.size + ' strategies';
+
+  // ── NEW STAT CARDS ──
+
+  // Closed trades
+  const closedCount = stats.traded;
+  document.getElementById('closed-count').textContent = closedCount;
+  document.getElementById('closed-sub').textContent = `${stats.totalWins} wins · ${stats.totalLosses} losses`;
+
+  // Avg P/L per trade
+  const avgPnlDollar = closedCount > 0 ? stats.totalPnl / closedCount : 0;
+  const avgEl = document.getElementById('avg-pnl-value');
+  avgEl.textContent = formatPnl(avgPnlDollar);
+  avgEl.className = 'stat-value ' + (avgPnlDollar >= 0 ? 'positive' : 'negative');
+  const avgCard = document.getElementById('stat-avg-pnl');
+  avgCard.className = 'hero-stat fade-in stagger-6 ' + (avgPnlDollar >= 0 ? 'green' : 'red');
+  // Also compute avg pnl %
+  let totalAvgPnlPct = 0, stratCount = 0;
+  for (const [name, s] of Object.entries(strategyPerf)) {
+    if (KILLED_STRATEGIES.has(name)) continue;
+    if (s.avg_pnl_pct !== undefined && s.closed_picks > 0) {
+      totalAvgPnlPct += s.avg_pnl_pct * s.closed_picks;
+      stratCount += s.closed_picks;
+    }
+  }
+  const overallAvgPct = stratCount > 0 ? (totalAvgPnlPct / stratCount * 100).toFixed(2) : '0';
+  document.getElementById('avg-pnl-sub').textContent = `${overallAvgPct}% avg per trade`;
+
+  // Unrealized P/L (from active picks)
+  let totalUnrealized = 0;
+  activePicks.forEach(p => {
+    const raw = p.unrealized_pnl_pct || 0;
+    const pct = Math.abs(raw) < 1 ? raw : raw / 100;
+    totalUnrealized += pct * ALLOC_PER_PICK;
+  });
+  const unrealEl = document.getElementById('unrealized-value');
+  unrealEl.textContent = formatPnl(totalUnrealized);
+  unrealEl.className = 'stat-value ' + (totalUnrealized >= 0 ? 'positive' : 'negative');
+  const unrealCard = document.getElementById('stat-unrealized');
+  unrealCard.className = 'hero-stat fade-in stagger-7 ' + (totalUnrealized >= 0 ? 'green' : 'red');
+  document.getElementById('unrealized-sub').textContent = `${openPicks} open picks`;
+
+  // Profit Factor
+  let grossWins = 0, grossLosses = 0;
+  for (const [name, s] of Object.entries(strategyPerf)) {
+    if (KILLED_STRATEGIES.has(name)) continue;
+    const pf = s.profit_factor || 0;
+    const wins = (s.wins || 0);
+    const losses = (s.losses || 0);
+    const avgPnl = s.avg_pnl_pct || 0;
+    // Approximate from total_pnl_dollar: wins contribute positive, losses contribute negative
+    if (s.total_pnl_dollar !== undefined) {
+      const avgWinD = wins > 0 && s.total_pnl_dollar > 0 ? s.total_pnl_dollar / wins : 0;
+      // Use per-strategy wins/losses for gross calculation
+      grossWins += Math.max(0, s.total_pnl_dollar > 0 ? s.total_pnl_dollar : 0);
+      grossLosses += Math.abs(Math.min(0, s.total_pnl_dollar < 0 ? s.total_pnl_dollar : 0));
+    }
+  }
+  // Better approach: sum positive strategy pnl as gross win, negative as gross loss
+  let sumPos = 0, sumNeg = 0;
+  for (const [name, s] of Object.entries(strategyPerf)) {
+    if (KILLED_STRATEGIES.has(name)) continue;
+    const pnl = s.total_pnl_dollar || 0;
+    if (pnl > 0) sumPos += pnl;
+    else sumNeg += Math.abs(pnl);
+  }
+  const pf = sumNeg > 0 ? (sumPos / sumNeg) : (sumPos > 0 ? 99 : 0);
+  const pfEl = document.getElementById('pf-value');
+  pfEl.textContent = pf >= 99 ? '∞' : pf.toFixed(2);
+  pfEl.className = 'stat-value ' + (pf >= 1 ? 'positive' : 'negative');
+  const pfCard = document.getElementById('stat-pf');
+  pfCard.className = 'hero-stat fade-in stagger-8 ' + (pf >= 1 ? 'green' : 'red');
+  document.getElementById('pf-sub').textContent = `$${formatPnl(sumPos).replace(/[+-]/, '')} won / $${formatPnl(sumNeg).replace(/[+-]/, '')} lost`;
 }
 
 function pad(n) { return String(n).padStart(2, '0'); }
@@ -2679,6 +2779,24 @@ function toggleStrategyDetail(stratName, detailId, row) {
   const totalRealPnl = pnlVals.reduce((a,b) => a+b, 0).toFixed(2);
 
   let html = `<div class="detail-heading">Pick History \u2014 ${escHtml(stratName)} (${stratPicks.length} picks)</div>`;
+
+  // Strategy description from glossary
+  const glossary = STRATEGY_GLOSSARY[stratName];
+  if (glossary) {
+    html += `<details style="margin:6px 0 10px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:0;">
+      <summary style="cursor:pointer;padding:10px 14px;font-size:12px;font-weight:600;color:var(--purple-light);list-style:none;display:flex;align-items:center;gap:8px;">
+        <span style="font-size:14px;transition:transform .2s;">\u25B6</span> How ${escHtml(glossary.name || stratName.replace(/_/g, ' '))} works
+      </summary>
+      <div style="padding:4px 14px 12px;font-size:12px;line-height:1.6;color:var(--text-dim);">
+        <p style="margin:0 0 6px;color:var(--text);">${escHtml(glossary.explain)}</p>
+        ${glossary.source ? `<p style="margin:0;font-size:10px;color:var(--text-muted);">\uD83D\uDCDA Source: ${escHtml(glossary.source)}</p>` : ''}
+        ${glossary.category ? `<p style="margin:4px 0 0;font-size:10px;"><span style="background:var(--purple);padding:2px 6px;border-radius:4px;color:#fff;font-size:9px;text-transform:uppercase;">${escHtml(glossary.category)}</span> <span style="background:var(--card);border:1px solid var(--border);padding:2px 6px;border-radius:4px;color:var(--text-dim);font-size:9px;text-transform:uppercase;">${escHtml(glossary.style || '')}</span></p>` : ''}
+      </div>
+    </details>`;
+  } else {
+    html += `<div style="margin:6px 0 8px;font-size:11px;color:var(--text-muted);font-style:italic;">Strategy description not yet documented.</div>`;
+  }
+
   html += `<div style="font-family:var(--mono);font-size:11px;padding:4px 0 10px;color:var(--text-dim);display:flex;flex-wrap:wrap;gap:6px 16px;">`;
   html += `<span>${stratWins}W / ${stratLosses}L <span style="color:var(--text)">(${stratWR}% WR)</span></span>`;
   html += `<span>Avg: <span style="color:${parseFloat(avgPnl) >= 0 ? 'var(--green)' : 'var(--red)'}">${avgPnl}%</span></span>`;
