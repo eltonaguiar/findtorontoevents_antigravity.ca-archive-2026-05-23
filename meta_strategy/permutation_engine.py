@@ -867,7 +867,9 @@ def walk_forward_validate(data: dict, combo: dict, n_folds: int = 5,
 
     # Aggregate
     if not fold_results:
-        return {"robust": False, "reason": "no_valid_folds", "folds": []}
+        return {"robust": False, "reason": "no_valid_folds", "folds": [],
+                "robust_folds": 0, "total_folds": 0, "avg_oos_sharpe": 0.0,
+                "avg_degradation_pct": 0.0}
 
     robust_folds = sum(1 for f in fold_results if f["is_robust"])
     avg_oos_sharpe = sum(f["test_sharpe"] for f in fold_results) / len(fold_results)

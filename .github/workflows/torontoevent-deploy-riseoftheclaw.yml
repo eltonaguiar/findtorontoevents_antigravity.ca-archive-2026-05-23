@@ -43,7 +43,7 @@ jobs:
       - name: Install Python dependencies
         run: |
           echo "📦 Installing dependencies..."
-          pip install pandas numpy yfinance "ccxt<4.5.0" requests statsmodels pytz \
+          pip install pandas numpy yfinance "ccxt>=4.3.80,<4.4" requests statsmodels pytz \
             scikit-learn joblib telethon tweepy
 
       - name: Run Live Trading Pipeline
