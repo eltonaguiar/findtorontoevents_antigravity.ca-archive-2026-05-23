@@ -40,6 +40,8 @@ on:
       - 'crypto_ml_edge/**'
       - 'breakout_arena/**'
       - 'cross_aggregation/**'
+      - 'quan_engine/dashboard/**'
+      - 'quan_engine/data/**'
       - '.github/workflows/deploy-riseoftheclaw.yml'
 
 # Required permissions for GitHub Pages deployment + committing scanner data
@@ -353,6 +355,12 @@ jobs:
           mkdir -p _site/mercury2/data
           cp mercury2/index.html _site/mercury2/index.html
           cp mercury2/data/*.json _site/mercury2/data/ 2>/dev/null || true
+
+          # QuanEngine dashboard (prop firm grade predictions)
+          mkdir -p _site/quan_engine/dashboard _site/quan_engine/data
+          cp quan_engine/dashboard/index.html _site/quan_engine/dashboard/index.html
+          cp quan_engine/data/active_signals.json _site/quan_engine/data/ 2>/dev/null || true
+          cp quan_engine/data/market_analysis.json _site/quan_engine/data/ 2>/dev/null || true
 
           # Cross-System Forward Test Monitor
           mkdir -p _site/monitor
