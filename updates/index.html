@@ -626,6 +626,59 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 7, 2026 — ML Revival: Online Learning & Feedback Loops -->
+        <div class="update-entry" style="--dot-color: #f59e0b;"
+          data-tags="ml,battleground,mercury2,ml-crypto-predictor,audit,online-learning,feedback-loop" data-category="ml" data-types="feature,improvement">
+          <div class="update-date">Mar 7, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            ML Revival &mdash; Online Learning &amp; Autonomous Feedback Loops
+          </div>
+          <div class="update-body">
+            <p>Revived 3 dead ML systems (ML Battleground A-F, Mercury2, ml_crypto_predictor with 1,745 models) by fixing critical bugs, adding feedback loops, and implementing online learning infrastructure. Models now <strong>learn from their own mistakes</strong> and retrain automatically when performance degrades.</p>
+
+            <h4>Systems Revived</h4>
+            <table>
+              <tr><th>System</th><th>Before</th><th>After</th></tr>
+              <tr><td><strong>ML Battleground A-F</strong></td><td>A: 10% WR; B/C/D/E: 0 picks</td><td>ATR-based labels, class balancing, focal loss, hard validation gates</td></tr>
+              <tr><td><strong>Mercury2</strong></td><td>0% WR, degraded since Feb 27</td><td>Walk-forward CV, fixed config, added to <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/">audit dashboard</a></td></tr>
+              <tr><td><strong>ml_crypto_predictor</strong></td><td>1,745 models, 0 forward tests</td><td>Forward-test pipeline wired up, feature persistence enabled</td></tr>
+            </table>
+
+            <h4>Online Learning Infrastructure (New)</h4>
+            <table>
+              <tr><th>Component</th><th>Purpose</th></tr>
+              <tr><td><code>feedback_loop.py</code></td><td>Binomial test degradation detection (p &lt; 0.05), 30-pick minimum gate, 8-loss circuit breaker</td></tr>
+              <tr><td><code>drift_monitor.py</code></td><td>Welch&rsquo;s t-test on prediction residuals with 24h retrain cooldown</td></tr>
+              <tr><td><code>incremental_trainer.py</code></td><td>Warm-start XGBoost/LightGBM/RF/GRU with model size caps (500/600 trees)</td></tr>
+              <tr><td><code>model_versioning.py</code></td><td>Shadow testing (30 picks), auto-rollback, candidate &rarr; production promotion</td></tr>
+              <tr><td><code>exposure_guard.py</code></td><td>Portfolio-level correlated cluster exposure limits</td></tr>
+            </table>
+
+            <h4>Training Quality Fixes</h4>
+            <ul>
+              <li><strong>Label/TP mismatch fixed</strong> &mdash; Training labels now use ATR-based targets matching live TP/SL (eliminated train-serve skew)</li>
+              <li><strong>Candle-close gate</strong> &mdash; Scanners only run when a fresh candle has closed (no mid-candle noise)</li>
+              <li><strong>Feature persistence</strong> &mdash; Every forward-test pick stores full feature vector at entry for retraining</li>
+              <li><strong>Hard validation gates</strong> &mdash; Models save as candidates, promote only if DSR/PSR &ge; 0.5</li>
+              <li><strong>Class balancing</strong> &mdash; SMOTE (System A), sample weights (System B), focal loss (System C)</li>
+            </ul>
+
+            <h4>New Workflows</h4>
+            <ul>
+              <li><code>ml-feedback-loop.yml</code> &mdash; Every 6h: performance check + drift detection &rarr; auto-triggers retrain</li>
+              <li><code>ml-monthly-retrain.yml</code> &mdash; 1st of month: full retrain all systems with 12-month rolling window</li>
+              <li>Bootstrap workflow now accepts <code>repository_dispatch</code> from feedback loop</li>
+            </ul>
+
+            <h4>Affected Pages</h4>
+            <ul>
+              <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/">Audit Dashboard</a> &mdash; Mercury2 added, health badges (green/yellow/orange/red) on all system cards</li>
+              <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/">Battleground</a> &mdash; Systems A-F with improved model quality</li>
+            </ul>
+          </div>
+        </div>
+
     <!-- Mar 7, 2026 — Claude's Dashboard Tier List & Data Quality Audit -->
         <div class="update-entry" style="--dot-color: #a855f7;"
           data-tags="audit,analysis,ml,dashboard,tier-list" data-category="analysis" data-types="feature,improvement">
