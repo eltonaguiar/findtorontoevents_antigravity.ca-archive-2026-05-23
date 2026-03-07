@@ -1,6 +1,6 @@
 {
   "pilot": "ou_pairs_trading",
-  "timestamp": "2026-03-07T09:57:39.841264+00:00",
+  "timestamp": "2026-03-07T10:32:52.929555+00:00",
   "parameters": {
     "entry_zscore": 2.0,
     "exit_zscore": 0.0,
@@ -8,61 +8,35 @@
     "lookback_hours": 500
   },
   "pairs_analyzed": 4,
-  "cointegrated_count": 2,
+  "cointegrated_count": 1,
   "active_signals": 0,
   "model_type": "OLS_cointegration_OU",
   "reference": "Huang (2016): OU optimal pairs Sharpe 0.8-2.4",
   "pairs": [
     {
-      "pair": "XRPUSDT/ADAUSDT",
-      "sym_a": "XRPUSDT",
-      "sym_b": "ADAUSDT",
-      "price_a": 1.3664,
-      "price_b": 0.2585,
-      "cointegrated": true,
-      "adf_stat": -2.925,
-      "cointegration_pvalue": 0.0425,
-      "hedge_ratio": 0.4619,
-      "half_life_hours": 14.8,
-      "half_life_days": 0.62,
-      "z_score": 0.531,
-      "z_score_rolling": -0.4922,
-      "signal": "NO_SIGNAL",
-      "direction_a": "",
-      "direction_b": "",
-      "reason": "Spread z=0.53 within normal range (-2.0 to 2.0)",
-      "spread_stats": {
-        "mean": 0.0,
-        "std": 0.02051,
-        "current": 0.010891,
-        "min_30d": -0.059745,
-        "max_30d": 0.038647
-      }
-    },
-    {
       "pair": "SOLUSDT/AVAXUSDT",
       "sym_a": "SOLUSDT",
       "sym_b": "AVAXUSDT",
-      "price_a": 84.6031,
-      "price_b": 9.0236,
+      "price_a": 84.6215,
+      "price_b": 9.0172,
       "cointegrated": true,
-      "adf_stat": -3.457,
-      "cointegration_pvalue": 0.0092,
-      "hedge_ratio": 1.3341,
-      "half_life_hours": 5.3,
+      "adf_stat": -3.5392,
+      "cointegration_pvalue": 0.007,
+      "hedge_ratio": 1.3408,
+      "half_life_hours": 5.2,
       "half_life_days": 0.22,
-      "z_score": 0.127,
-      "z_score_rolling": 0.2345,
+      "z_score": 0.2722,
+      "z_score_rolling": 0.4072,
       "signal": "EXIT",
       "direction_a": "",
       "direction_b": "",
-      "reason": "Spread z=0.13 near mean: close positions",
+      "reason": "Spread z=0.27 near mean: close positions",
       "spread_stats": {
-        "mean": -0.0,
-        "std": 0.009189,
-        "current": 0.001167,
-        "min_30d": -0.025816,
-        "max_30d": 0.021715
+        "mean": 0.0,
+        "std": 0.009162,
+        "current": 0.002494,
+        "min_30d": -0.025798,
+        "max_30d": 0.021556
       }
     },
     {
@@ -70,22 +44,33 @@
       "sym_a": "BTCUSDT",
       "sym_b": "ETHUSDT",
       "cointegrated": false,
-      "adf_stat": -2.4838,
-      "cointegration_pvalue": 0.1195,
-      "hedge_ratio": 0.9908,
+      "adf_stat": -2.5019,
+      "cointegration_pvalue": 0.115,
+      "hedge_ratio": 0.9926,
       "signal": "NO_SIGNAL",
-      "reason": "Not cointegrated (p=0.119)"
+      "reason": "Not cointegrated (p=0.115)"
     },
     {
       "pair": "ETHUSDT/BNBUSDT",
       "sym_a": "ETHUSDT",
       "sym_b": "BNBUSDT",
       "cointegrated": false,
-      "adf_stat": -2.7759,
-      "cointegration_pvalue": 0.0618,
-      "hedge_ratio": 1.3503,
+      "adf_stat": -2.8104,
+      "cointegration_pvalue": 0.0568,
+      "hedge_ratio": 1.3579,
       "signal": "NO_SIGNAL",
-      "reason": "Not cointegrated (p=0.062)"
+      "reason": "Not cointegrated (p=0.057)"
+    },
+    {
+      "pair": "XRPUSDT/ADAUSDT",
+      "sym_a": "XRPUSDT",
+      "sym_b": "ADAUSDT",
+      "cointegrated": false,
+      "adf_stat": -2.8425,
+      "cointegration_pvalue": 0.0524,
+      "hedge_ratio": 0.4413,
+      "signal": "NO_SIGNAL",
+      "reason": "Not cointegrated (p=0.052)"
     }
   ]
 }
