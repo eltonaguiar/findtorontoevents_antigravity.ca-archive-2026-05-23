@@ -47,10 +47,16 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "mode=${{ github.event.inputs.mode }}" >> $GITHUB_OUTPUT
-          elif [ "$(date -u +%H)" = "05" ] && [ "$(date -u +%M)" -lt "10" ]; then
-            echo "mode=full" >> $GITHUB_OUTPUT
           else
-            echo "mode=validate" >> $GITHUB_OUTPUT
+            # Check if this was triggered by the 6-hourly cron (0 5,11,17,23 * * *)
+            # GitHub Actions can delay jobs 20-40+ min, so we can't rely on wall-clock time.
+            # Instead: use the GITHUB_EVENT cron expression to distinguish the two schedules.
+            CRON="${{ github.event.schedule }}"
+            if [ "$CRON" = "0 5,11,17,23 * * *" ]; then
+              echo "mode=full" >> $GITHUB_OUTPUT
+            else
+              echo "mode=validate" >> $GITHUB_OUTPUT
+            fi
           fi
 
       - name: Run signal validator (always)
@@ -123,6 +129,9 @@ jobs:
         run: |
           echo "Loading performance data from all 8 subsystems..."
           python -m meta_strategy.unified_performance_loader
+          # Copy catalog to genome/data/ so the genome dashboard can find it
+          mkdir -p genome/data
+          cp meta_strategy/data/unified_strategy_catalog.json genome/data/unified_strategy_catalog.json 2>/dev/null || true
 
       - name: Run evolutionary genome optimization
         if: steps.mode.outputs.mode == 'full'
@@ -163,7 +172,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add meta_strategy/data/ battleground/data/combo_metrics.json || true
+          git add meta_strategy/data/ battleground/data/combo_metrics.json genome/data/unified_strategy_catalog.json || true
           TIMESTAMP=$(date -u '+%Y-%m-%d %H:%M UTC')
           MODE="${{ steps.mode.outputs.mode }}"
           git diff --staged --quiet || \
