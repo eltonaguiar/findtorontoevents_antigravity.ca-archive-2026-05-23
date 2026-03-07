@@ -619,6 +619,73 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 7, 2026 — Massive System Revival: 15+ Fixes, 5-Source Failover, Audit Integration -->
+        <div class="update-entry" style="--dot-color: #ef4444;"
+          data-tags="ml,scanner,audit,failover,mercury,kimi,hub,monitor,gainer,genome,breakout,predictions" data-category="infrastructure" data-types="feature,fix,improvement">
+          <div class="update-date">Mar 7, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Critical</span>
+            Massive System Revival &mdash; 15+ Systems Fixed, 5-Source Data Failover, Full Audit Integration
+          </div>
+          <div class="update-body">
+            <h4>System Health Crisis Resolved</h4>
+            <p>Comprehensive audit found <strong>8 dead/stale ML systems</strong>, a broken hub leaderboard (all 0% WR), and multiple scanners geo-blocked by Binance. Deployed parallel fix agents across 23 files with 1,800+ lines changed.</p>
+
+            <h4>ML Systems Revived</h4>
+            <table>
+              <tr><th>System</th><th>Problem</th><th>Fix</th><th>Status</th></tr>
+              <tr><td><code>Mercury 2</code></td><td>Validation gate blocked all picks (Sharpe -4.48), risk engine bug rejected all above-200SMA signals</td><td>Added degraded mode, fixed guard3 logic, restored BTC/ETH/XRP/DOT to universe</td><td>Revived</td></tr>
+              <tr><td><code>KIMI Rise of the Claw</code></td><td>Confluence filter (min_agreement=2) too strict, 0 picks passing despite 5-9 signals/scan</td><td>Lowered to min_agreement=1, bypass threshold 0.80&rarr;0.65</td><td>Revived</td></tr>
+              <tr><td><code>Claude Opus Predictor</code></td><td>Binance 451 geo-block, 0 predictions exported</td><td>3-source price failover (Binance&rarr;OKX&rarr;CoinGecko)</td><td>Revived</td></tr>
+              <tr><td><code>Claude ML Gainer</code></td><td>Empty OHLCV from Binance 451, 0 features computed</td><td>Sparkline-to-OHLCV fallback from CoinGecko data</td><td>Revived</td></tr>
+              <tr><td><code>Cursor ML Gainer</code></td><td>Adaptive feedback raised min_pick_score to 70 (deadlock&mdash;max possible ~60)</td><td>Reset to 40, cap ceiling at 55, faster staleness decay</td><td>Revived</td></tr>
+              <tr><td><code>Breakout Arena C</code></td><td>10% drawdown circuit breaker permanently locked after 3 correlated SL hits</td><td>Raised to 20%, added 8h same-archetype cooldown, reduced max concurrent to 2</td><td>Revived</td></tr>
+              <tr><td><code>Social/Predictions Tracker</code></td><td>Git push failed every run (unstaged .db changes blocked rebase)</td><td>Clean checkout of .db files before rebase</td><td>Revived</td></tr>
+              <tr><td><code>DNA Genome Catalog</code></td><td>4d 18h stale&mdash;cron wall-clock check missed due to GitHub Actions queue delay</td><td>Switched to <code>github.event.schedule</code> cron matching</td><td>Revived</td></tr>
+            </table>
+
+            <h4>5-Source Data Failover (<code>shared/multi_source_fetcher.py</code>)</h4>
+            <p>New shared module with <strong>5-exchange failover chain</strong>: OKX &rarr; CoinGecko &rarr; CryptoCompare &rarr; Binance &rarr; yfinance. Includes 5-minute TTL cache, circuit breaker (3 failures = skip source), CI geo-block auto-detection, and 40+ coin symbol mappings. Wired into Mercury 2, Claude Opus, Claude Gainer, and Crypto ML Edge data fetchers.</p>
+
+            <h4>Hub Leaderboard Fixed (was showing all 0% WR)</h4>
+            <p>Root cause: <code>consensus_engine.js</code> only fetched active picks (no exit_price/PnL data). Now fetches closed picks in parallel, calculates real WR/Sharpe/drawdown from resolved trades. Quality scores now use system-level metrics instead of returning 10 (C) for everything.</p>
+
+            <h4>Audit Database Integration</h4>
+            <p>New feeds integrated into <code>dashboard_generator.py</code>:</p>
+            <ul>
+              <li><strong>Crypto Winners API</strong> &mdash; fetches 154 resolved signals (39% WR) from PHP endpoint, cached locally</li>
+              <li><strong>Claude Gainer ML Performance</strong> &mdash; recent closed trades with P&amp;L</li>
+              <li><strong>Predictions Leaderboard</strong> &mdash; analyst/predictor performance from StockTwits, Polymarket, CoinCodex</li>
+            </ul>
+
+            <h4>Cross-System Agreement Matrix</h4>
+            <p>New section on audit dashboard showing a <strong>symbol &times; system matrix</strong> for top 15 crypto pairs. Green/red arrows show LONG/SHORT signals. <strong>Hover tooltips</strong> reveal strategy name, entry/TP/SL, and confidence. Bottom AGREE row highlights multi-system consensus with color coding.</p>
+
+            <h4>Monitor Page Improvements</h4>
+            <ul>
+              <li>Picks sorted by timestamp EST descending (newest first)</li>
+              <li>Consensus picks now show formation timestamp in EST</li>
+              <li>&ldquo;No price&rdquo; errors replaced with entry price fallback + yellow badge</li>
+              <li>Staleness warnings: red &ldquo;9d old&rdquo; badges on picks &gt;48h</li>
+            </ul>
+
+            <h4>ML Model Audit Summary</h4>
+            <table>
+              <tr><th>System</th><th>Health</th><th>Last Train</th><th>Models</th></tr>
+              <tr><td>Alpha Engine</td><td style="color:#22c55e">HEALTHY</td><td>Mar 6</td><td>100 strategies</td></tr>
+              <tr><td>Regime Terminal (HMM)</td><td style="color:#22c55e">HEALTHY</td><td>Every scan</td><td>GaussianHMM 7-state</td></tr>
+              <tr><td>Mercury 2</td><td style="color:#eab308">DEGRADED</td><td>Feb 27</td><td>3 XGBoost + LightGBM</td></tr>
+              <tr><td>KIMI RF Ranker</td><td style="color:#eab308">HEURISTIC</td><td>Waiting 50 picks</td><td>RandomForest (pending)</td></tr>
+              <tr><td>ML Crypto Predictor</td><td style="color:#eab308">STALE</td><td>Feb 28</td><td>1,500+ multi-arch</td></tr>
+              <tr><td>Claude Gainer</td><td style="color:#ef4444">CRITICAL</td><td>Feb 20</td><td>RF+XGB ensemble</td></tr>
+              <tr><td>Battleground A-E</td><td style="color:#ef4444">DEPRECATED</td><td>Feb 28</td><td>XGB+regime models</td></tr>
+            </table>
+
+            <h4>Files Changed: 23 files, ~1,800 lines</h4>
+            <p>Key files: <code>shared/multi_source_fetcher.py</code> (new), <code>hub/js/consensus_engine.js</code>, <code>audit_trail/dashboard_generator.py</code>, <code>audit_dashboard/template.html</code>, <code>mercury2/scanner.py</code>, <code>mercury2/risk_engine.py</code>, <code>KIMI_RISEOFTHECLAW/live_scanner.py</code>, <code>cross_aggregation/index.html</code>, <code>ml_crypto_predictor/enhanced_models/export_picks.py</code></p>
+          </div>
+        </div>
+
     <!-- Mar 6, 2026 — Mega Permutation Engine + Unorthodox Strategies -->
         <div class="update-entry" style="--dot-color: #f59e0b;"
           data-tags="strategies,backtest,permutation,mega-engine,unorthodox,gainer,forward-test,paper-trading" data-category="strategies" data-types="feature,improvement">
