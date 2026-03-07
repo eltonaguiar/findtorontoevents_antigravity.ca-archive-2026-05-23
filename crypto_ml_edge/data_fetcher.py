@@ -3,11 +3,13 @@ Data Fetcher — Zero-lookahead Binance OHLCV + Funding Rates
 ============================================================
 Proven pattern from ml_crypto_predictor/enhanced_models/data_fetcher.py.
 Parquet cache, batch pagination, funding rate history.
+Multi-source failover: Binance -> OKX -> CoinGecko -> CryptoCompare -> yfinance.
 
 CRITICAL: Every function returns data indexed by timestamp.
 No future data is ever exposed — the caller sees only data available at bar T.
 """
 
+import sys
 import time
 import json
 import requests
@@ -22,6 +24,16 @@ from .config import (
     COINGECKO_BASE, DATA_DIR, CACHE_TTL_HOURS, CANDIDATE_PAIRS,
     DEFAULT_PAIRS, TIMEFRAMES, MIN_24H_VOLUME_USD,
 )
+
+# Import shared multi-source fetcher for failover
+try:
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from shared.multi_source_fetcher import (
+        fetch_klines as _shared_fetch_klines,
+    )
+    _HAS_SHARED_FETCHER = True
+except ImportError:
+    _HAS_SHARED_FETCHER = False
 
 
 # ─── OHLCV Fetching ─────────────────────────────────────────────────────────
@@ -68,16 +80,38 @@ def fetch_klines(symbol: str, interval: str, limit: int = 1000,
 
 
 def _single_fetch_klines(symbol: str, interval: str, limit: int) -> pd.DataFrame:
-    """Fetch up to 1000 candles in a single API call."""
+    """Fetch up to 1000 candles. Tries Binance first, then shared multi-source failover."""
     url = f"{BINANCE_SPOT_BASE}/api/v3/klines"
     params = {"symbol": symbol, "interval": interval, "limit": min(limit, 1000)}
     try:
         resp = requests.get(url, params=params, timeout=15)
         resp.raise_for_status()
-        return _parse_klines(resp.json())
+        data = resp.json()
+        if data:
+            return _parse_klines(data)
     except Exception as e:
+        err_str = str(e)
+        if ("451" in err_str or "403" in err_str) and _HAS_SHARED_FETCHER:
+            print(f"[WARN] Binance geo-blocked for {symbol}, using multi-source failover")
+            return _shared_failover_fetch(symbol, interval, limit)
         print(f"[WARN] fetch {symbol} {interval}: {e}")
+
+    # Binance returned empty or failed — try shared failover
+    if _HAS_SHARED_FETCHER:
+        return _shared_failover_fetch(symbol, interval, limit)
+    return pd.DataFrame()
+
+
+def _shared_failover_fetch(symbol: str, interval: str, limit: int) -> pd.DataFrame:
+    """Use shared multi-source fetcher and convert raw arrays to DataFrame."""
+    raw = _shared_fetch_klines(symbol, interval, limit)
+    if not raw:
         return pd.DataFrame()
+    # Convert raw [ts_ms, o, h, l, c, vol] to Binance-format rows for _parse_klines
+    rows = []
+    for r in raw:
+        rows.append(r + [0, 0, 0, 0, 0, 0])  # pad to 12 columns like Binance
+    return _parse_klines(rows)
 
 
 def _batch_fetch_klines(symbol: str, interval: str, total: int) -> pd.DataFrame:
@@ -96,6 +130,9 @@ def _batch_fetch_klines(symbol: str, interval: str, total: int) -> pd.DataFrame:
             resp.raise_for_status()
             data = resp.json()
         except Exception as e:
+            if ("451" in str(e) or "403" in str(e)) and _HAS_SHARED_FETCHER:
+                print(f"[WARN] Binance geo-blocked in batch, using multi-source for {symbol}")
+                return _shared_failover_fetch(symbol, interval, min(total, 300))
             print(f"[WARN] batch fetch {symbol}: {e}")
             break
 

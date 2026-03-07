@@ -1,9 +1,22 @@
 # -*- coding: utf-8 -*-
-"""Mercury 2 — Data fetcher (Binance REST, no ccxt)."""
+"""Mercury 2 — Data fetcher (Binance REST + multi-source failover)."""
 
-import time, requests, logging, numpy as np, pandas as pd
+import sys, time, requests, logging, numpy as np, pandas as pd
+from pathlib import Path
 
 log = logging.getLogger("mercury2.data")
+
+# Import shared multi-source fetcher for failover
+try:
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from shared.multi_source_fetcher import (
+        fetch_klines as _shared_fetch_klines,
+        fetch_current_price as _shared_fetch_price,
+    )
+    _HAS_SHARED_FETCHER = True
+except ImportError:
+    _HAS_SHARED_FETCHER = False
+    log.warning("shared.multi_source_fetcher not available — Binance-only mode")
 
 BINANCE_BASES = [
     "https://api.binance.com",       # Primary (blocked from US)
@@ -48,7 +61,20 @@ def fetch_ohlcv(symbol: str, interval: str = "1h", limit: int = 300,
             continue
 
     if not all_rows:
-        log.warning(f"  [fetch] {symbol}: all endpoints failed")
+        # All Binance endpoints failed — try shared multi-source failover
+        if _HAS_SHARED_FETCHER:
+            log.info(f"  [fetch] {symbol}: Binance failed, trying multi-source failover")
+            raw = _shared_fetch_klines(symbol, interval, limit)
+            if raw:
+                df = pd.DataFrame(raw, columns=["ts", "open", "high", "low", "close", "volume"])
+                df["ts"] = pd.to_datetime(df["ts"], unit="ms")
+                df.set_index("ts", inplace=True)
+                for col in ["open", "high", "low", "close", "volume"]:
+                    df[col] = df[col].astype(float)
+                df = df[~df.index.duplicated(keep="last")]
+                log.info(f"  [fetch] {symbol}: got {len(df)} bars from multi-source failover")
+                return df
+        log.warning(f"  [fetch] {symbol}: all endpoints failed (including failover)")
         return pd.DataFrame()
 
     # Continue pagination from the working base URL

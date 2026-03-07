@@ -1,11 +1,13 @@
 """
 Data Fetcher — Binance OHLCV for 30 pairs × 5 timeframes
 ==========================================================
-Uses public Binance API (no auth required).
+Uses public Binance API (no auth required) with multi-source failover
+(OKX, CoinGecko, CryptoCompare, yfinance) when Binance is geo-blocked.
 Caches data locally to avoid re-fetching during training.
 """
 
 import json
+import sys
 import time
 import requests
 import pandas as pd
@@ -18,6 +20,16 @@ from .config import (
     CRYPTO_PAIRS, TIMEFRAMES, BINANCE_SPOT_BASE,
     BINANCE_FUTURES_BASE, FEAR_GREED_URL, DATA_DIR,
 )
+
+# Import shared multi-source fetcher for failover
+try:
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
+    from shared.multi_source_fetcher import (
+        fetch_klines as _shared_fetch_klines,
+    )
+    _HAS_SHARED_FETCHER = True
+except ImportError:
+    _HAS_SHARED_FETCHER = False
 
 
 def fetch_klines(symbol: str, interval: str, limit: int = 1000,
@@ -73,7 +85,7 @@ def fetch_klines(symbol: str, interval: str, limit: int = 1000,
 
 
 def _single_fetch_klines(symbol: str, interval: str, limit: int) -> pd.DataFrame:
-    """Fetch up to 1000 candles. Tries Binance first, falls back to OKX on 451/error."""
+    """Fetch up to 1000 candles. Tries Binance first, falls back to OKX, then shared multi-source."""
     url = f"{BINANCE_SPOT_BASE}/api/v3/klines"
     params = {"symbol": symbol, "interval": interval, "limit": min(limit, 1000)}
 
@@ -87,10 +99,31 @@ def _single_fetch_klines(symbol: str, interval: str, limit: int) -> pd.DataFrame
         err_str = str(e)
         # 451 = geo-blocked (US GitHub Actions runners), try OKX fallback
         if "451" in err_str or "403" in err_str:
-            return _fetch_okx_klines(symbol, interval, limit)
+            df = _fetch_okx_klines(symbol, interval, limit)
+            if not df.empty:
+                return df
+            # OKX also failed — try full shared multi-source failover
+            if _HAS_SHARED_FETCHER:
+                return _shared_failover_fetch(symbol, interval, limit)
+            return pd.DataFrame()
         print(f"[WARN] Failed to fetch {symbol} {interval}: {e}")
 
+    # Binance returned empty or failed without geo-block — try shared failover
+    if _HAS_SHARED_FETCHER:
+        return _shared_failover_fetch(symbol, interval, limit)
     return pd.DataFrame()
+
+
+def _shared_failover_fetch(symbol: str, interval: str, limit: int) -> pd.DataFrame:
+    """Use shared multi-source fetcher and convert raw arrays to DataFrame."""
+    raw = _shared_fetch_klines(symbol, interval, limit)
+    if not raw:
+        return pd.DataFrame()
+    # Convert raw [ts_ms, o, h, l, c, vol] to Binance-format rows for _parse_klines
+    rows = []
+    for r in raw:
+        rows.append(r + [0, 0, 0, 0, 0, 0])  # pad to 12 columns like Binance
+    return _parse_klines(rows)
 
 
 # OKX interval mapping: Binance → OKX
@@ -168,7 +201,14 @@ def _batch_fetch_klines(symbol: str, interval: str, total_candles: int) -> pd.Da
             if "451" in str(e) or "403" in str(e):
                 # Geo-blocked: fall back to OKX for what we can get (max 300)
                 print(f"[WARN] Binance geo-blocked, using OKX fallback for {symbol}")
-                return _fetch_okx_klines(symbol, interval, min(total_candles, 300))
+                df = _fetch_okx_klines(symbol, interval, min(total_candles, 300))
+                if not df.empty:
+                    return df
+                # OKX also failed — try shared multi-source failover
+                if _HAS_SHARED_FETCHER:
+                    print(f"[WARN] OKX also failed, trying shared multi-source for {symbol}")
+                    return _shared_failover_fetch(symbol, interval, min(total_candles, 300))
+                return pd.DataFrame()
             print(f"[WARN] Batch {batch_num} failed for {symbol}: {e}")
             break
         

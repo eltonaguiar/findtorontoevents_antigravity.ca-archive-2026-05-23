@@ -407,15 +407,18 @@ def run_feedback_loop(history: List[Dict], config: Dict) -> Dict:
     
     adjustments = []
 
-    # Anti-deadlock: if threshold is elevated and no new picks for 48h+, decay it
+    # Anti-deadlock: if threshold is elevated and no new picks for 24h+, decay it
+    # v1.2: More aggressive decay (24h instead of 48h, floor 40 instead of 50)
+    # because the scoring system maxes out around 50-70 in practice.
     last_adj = config.get("last_adjustment")
-    if last_adj and config["min_pick_score"] > 50:
+    if last_adj and config["min_pick_score"] > 40:
         try:
             last_adj_dt = datetime.fromisoformat(last_adj)
             hours_since = (datetime.now(timezone.utc) - last_adj_dt).total_seconds() / 3600
-            if hours_since > 48:
+            if hours_since > 24:
                 old_thresh = config["min_pick_score"]
-                config["min_pick_score"] = max(50, old_thresh - 5)
+                # Decay by 10 every 24h (was 5 every 48h) to escape deadlock faster
+                config["min_pick_score"] = max(40, old_thresh - 10)
                 if config["min_pick_score"] != old_thresh:
                     adjustments.append(
                         f"Staleness decay {old_thresh}→{config['min_pick_score']} "
@@ -427,8 +430,9 @@ def run_feedback_loop(history: List[Dict], config: Dict) -> Dict:
     # Auto-adjust pick threshold based on win rate
     if win_rate < config["win_rate_threshold_for_decrease"]:
         # Losing too much — raise threshold (be more selective)
+        # v1.2: Cap at 55 instead of 70 (scoring system only produces 20-60 range)
         old_thresh = config["min_pick_score"]
-        config["min_pick_score"] = min(70, old_thresh + 5)
+        config["min_pick_score"] = min(55, old_thresh + 5)
         if config["min_pick_score"] != old_thresh:
             adjustments.append(f"Raised pick threshold {old_thresh}→{config['min_pick_score']} (WR={win_rate:.1f}% too low)")
     elif win_rate > config["win_rate_threshold_for_increase"] and len(history) >= 20:

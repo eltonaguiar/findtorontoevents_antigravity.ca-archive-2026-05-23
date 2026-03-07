@@ -28,6 +28,18 @@ import joblib
 
 warnings.filterwarnings("ignore", category=FutureWarning)
 
+# ── Shared multi-source fetcher ──────────────────────────────────────────
+try:
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from shared.multi_source_fetcher import (
+        fetch_klines as _shared_fetch_klines,
+        fetch_current_price as _shared_fetch_price,
+    )
+    _HAS_SHARED_FETCHER = True
+except Exception as _e:
+    _HAS_SHARED_FETCHER = False
+    print(f"[WARN] shared.multi_source_fetcher import failed: {_e}")
+
 # ── Paths ────────────────────────────────────────────────────────────────
 BASE_DIR = Path(__file__).resolve().parent
 MODEL_DIR = BASE_DIR / "models"
@@ -501,17 +513,13 @@ def predict_coins(coins_with_features, rf, xgb_model, scaler, weights, model_met
 
 def _check_btc_trend():
     """v1.4: Check BTC trend using multiple timeframes (4h, 12h, EMA).
-    Returns ('bearish', reason) or ('bullish', None)."""
+    Returns ('bearish', reason) or ('bullish', None).
+    Tries Binance first, falls back to OKX."""
     try:
-        resp = requests.get(
-            f"{BINANCE_BASE}/klines",
-            params={"symbol": "BTCUSDT", "interval": "1h", "limit": 50},
-            timeout=10,
-        )
-        if not resp.ok:
+        klines_raw = _fetch_binance_klines("BTCUSDT", "1h", 50)
+        if not klines_raw:
             return "unknown", None
-        klines = resp.json()
-        closes = [float(k[4]) for k in klines]
+        closes = [bar[4] for bar in klines_raw]
         if len(closes) < 50:
             return "unknown", None
 
@@ -986,7 +994,7 @@ def _release_lock():
 
 
 def _fetch_binance_klines(symbol, interval="1h", limit=168):
-    """Fetch klines from Binance for a single symbol, with OKX fallback on 451."""
+    """Fetch klines from Binance, with OKX fallback, then shared multi-source failover."""
     try:
         r = requests.get(
             f"{BINANCE_BASE}/klines",
@@ -998,10 +1006,24 @@ def _fetch_binance_klines(symbol, interval="1h", limit=168):
             return [[int(k[0]), float(k[1]), float(k[2]), float(k[3]),
                       float(k[4]), float(k[5])] for k in data]
         elif r.status_code in (451, 403):
-            return _fetch_okx_klines_raw(symbol, interval, limit)
+            result = _fetch_okx_klines_raw(symbol, interval, limit)
+            if result:
+                return result
+            # OKX also failed — try shared multi-source failover
+            if _HAS_SHARED_FETCHER:
+                return _shared_fetch_klines(symbol, interval, limit)
+            return []
     except Exception as e:
         if "451" in str(e) or "403" in str(e):
-            return _fetch_okx_klines_raw(symbol, interval, limit)
+            result = _fetch_okx_klines_raw(symbol, interval, limit)
+            if result:
+                return result
+            if _HAS_SHARED_FETCHER:
+                return _shared_fetch_klines(symbol, interval, limit)
+            return []
+    # Binance failed for non-geo-block reason — try shared failover
+    if _HAS_SHARED_FETCHER:
+        return _shared_fetch_klines(symbol, interval, limit)
     return []
 
 
@@ -1035,9 +1057,39 @@ def _fetch_okx_klines_raw(symbol, interval="1h", limit=168):
     return []
 
 
+def _sparkline_to_ohlcv(sparkline_prices, current_price=0, volume_24h=0):
+    """Convert CoinGecko sparkline (hourly closes for 7 days) into synthetic OHLCV bars.
+
+    Sparkline gives ~168 hourly close prices. We synthesize O/H/L from adjacent closes
+    and distribute volume evenly. This is approximate but sufficient for feature computation.
+    """
+    if not sparkline_prices or len(sparkline_prices) < 24:
+        return []
+
+    bars = []
+    avg_vol = max(volume_24h / 24, 1.0)  # rough hourly volume estimate
+    now_ms = int(time.time() * 1000)
+    n = len(sparkline_prices)
+
+    for i in range(n):
+        close = sparkline_prices[i]
+        if close is None or close <= 0:
+            continue
+        # Synthesize OHLC from close prices
+        prev_close = sparkline_prices[i - 1] if i > 0 and sparkline_prices[i - 1] else close
+        open_price = prev_close
+        high = max(open_price, close) * 1.002  # small synthetic wick
+        low = min(open_price, close) * 0.998
+        ts = now_ms - (n - i) * 3600_000  # approximate timestamp
+        bars.append([ts, open_price, high, low, close, avg_vol])
+
+    return bars
+
+
 def _fetch_coingecko_legacy(num_coins=200):
     """Legacy CoinGecko fallback for when data_fetcher is unavailable.
     Uses CoinGecko for coin list + metadata, then Binance for 1h klines.
+    Falls back to CoinGecko sparkline data when exchange klines unavailable.
     """
     all_coins = []
     pages = max(1, num_coins // 100)
@@ -1050,21 +1102,75 @@ def _fetch_coingecko_legacy(num_coins=200):
         try:
             r = requests.get(CG_MARKETS, params=params, headers=CG_HEADERS, timeout=30)
             if r.ok:
-                all_coins.extend(r.json())
+                resp = r.json()
+                if isinstance(resp, list):
+                    all_coins.extend(resp)
+                else:
+                    print(f"[WARN] CoinGecko page {page} returned non-list: {type(resp).__name__}")
+            else:
+                print(f"[WARN] CoinGecko page {page} HTTP {r.status_code}")
             time.sleep(RATE_LIMIT_DELAY)
-        except Exception:
+        except Exception as e:
+            print(f"[WARN] CoinGecko page {page} error: {e}")
             time.sleep(RATE_LIMIT_DELAY)
+
+    print(f"[SCAN] CoinGecko returned {len(all_coins)} coins")
+
+    # Detect if Binance is geo-blocked by testing one known pair first
+    binance_blocked = False
+    try:
+        test_r = requests.get(
+            f"{BINANCE_BASE}/klines",
+            params={"symbol": "BTCUSDT", "interval": "1h", "limit": 5},
+            timeout=10,
+        )
+        if test_r.status_code in (451, 403):
+            print("[SCAN] Binance geo-blocked (451/403), will use OKX + sparkline fallback")
+            binance_blocked = True
+        elif not test_r.ok:
+            print(f"[SCAN] Binance test returned HTTP {test_r.status_code}")
+    except Exception as e:
+        print(f"[SCAN] Binance unreachable: {e}")
+        binance_blocked = True
 
     results = {}
     fetched_klines = 0
+    sparkline_used = 0
+    failed_klines = 0
+
     for coin in all_coins:
         sym = coin.get("symbol", "").upper()
         pair = f"{sym}USDT"
 
-        # Fetch 1h klines from Binance (no rate limit needed, generous limits)
-        ohlcv_1h = _fetch_binance_klines(pair, "1h", 168)
-        if ohlcv_1h:
+        # Skip stablecoins — they won't have meaningful price action
+        if sym in ("USDT", "USDC", "DAI", "BUSD", "TUSD", "USDP", "FDUSD", "PYUSD"):
+            continue
+
+        # Fetch 1h klines from Binance/OKX
+        ohlcv_1h = []
+        if not binance_blocked:
+            ohlcv_1h = _fetch_binance_klines(pair, "1h", 168)
+        else:
+            # Go straight to OKX when Binance is blocked
+            ohlcv_1h = _fetch_okx_klines_raw(pair, "1h", 168)
+
+        if ohlcv_1h and len(ohlcv_1h) >= 24:
             fetched_klines += 1
+        else:
+            # Fallback: synthesize OHLCV from CoinGecko sparkline data
+            sparkline = coin.get("sparkline_in_7d", {}).get("price", [])
+            if sparkline and len(sparkline) >= 24:
+                ohlcv_1h = _sparkline_to_ohlcv(
+                    sparkline,
+                    current_price=coin.get("current_price", 0) or 0,
+                    volume_24h=coin.get("total_volume", 0) or 0,
+                )
+                if ohlcv_1h and len(ohlcv_1h) >= 24:
+                    sparkline_used += 1
+                else:
+                    failed_klines += 1
+            else:
+                failed_klines += 1
 
         results[pair] = {
             "pair": pair, "symbol": sym,
@@ -1079,10 +1185,10 @@ def _fetch_coingecko_legacy(num_coins=200):
             "ath": coin.get("ath", 0) or 0,
             "atl": coin.get("atl", 0) or 0,
             "ohlcv_1h": ohlcv_1h,
-            "source": "coingecko_legacy+binance",
+            "source": "coingecko_legacy+binance" if fetched_klines > 0 else "coingecko_sparkline",
         }
 
-    print(f"[SCAN] Fetched Binance 1h klines for {fetched_klines}/{len(all_coins)} coins")
+    print(f"[SCAN] Klines: {fetched_klines} exchange, {sparkline_used} sparkline, {failed_klines} failed (of {len(all_coins)} coins)")
     return results
 
 

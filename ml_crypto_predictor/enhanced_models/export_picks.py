@@ -24,14 +24,60 @@ BEST_VARIANT_ONLY = True
 
 
 def fetch_binance_prices() -> dict[str, float]:
-    """Fetch current prices for all crypto pairs from Binance."""
+    """Fetch current prices for all crypto pairs from Binance, with OKX fallback."""
+    # Try Binance first
     try:
         resp = requests.get("https://api.binance.com/api/v3/ticker/price", timeout=10)
         resp.raise_for_status()
         return {t["symbol"]: float(t["price"]) for t in resp.json()}
     except Exception as e:
-        print(f"  Price fetch error: {e}")
-        return {}
+        print(f"  Binance price fetch failed ({e}), trying OKX...")
+
+    # OKX fallback
+    try:
+        resp = requests.get(
+            "https://www.okx.com/api/v5/market/tickers",
+            params={"instType": "SPOT"},
+            timeout=15,
+        )
+        if resp.ok:
+            tickers = resp.json().get("data", [])
+            prices = {}
+            for t in tickers:
+                inst = t.get("instId", "")
+                last = t.get("last", "")
+                if inst.endswith("-USDT") and last:
+                    # Convert OKX format (BTC-USDT) to Binance format (BTCUSDT)
+                    symbol = inst.replace("-", "")
+                    prices[symbol] = float(last)
+            print(f"  OKX fallback: {len(prices)} prices fetched")
+            return prices
+    except Exception as e2:
+        print(f"  OKX price fetch also failed: {e2}")
+
+    # CoinGecko last resort - fetch top 250 coins
+    try:
+        all_prices = {}
+        for page in range(1, 3):
+            resp = requests.get(
+                "https://api.coingecko.com/api/v3/coins/markets",
+                params={"vs_currency": "usd", "order": "market_cap_desc",
+                        "per_page": 250, "page": page},
+                timeout=15,
+            )
+            if resp.ok:
+                for coin in resp.json():
+                    sym = coin.get("symbol", "").upper()
+                    price = coin.get("current_price")
+                    if sym and price:
+                        all_prices[f"{sym}USDT"] = float(price)
+        if all_prices:
+            print(f"  CoinGecko fallback: {len(all_prices)} prices fetched")
+            return all_prices
+    except Exception as e3:
+        print(f"  CoinGecko price fetch also failed: {e3}")
+
+    return {}
 
 
 def export_picks() -> int:
