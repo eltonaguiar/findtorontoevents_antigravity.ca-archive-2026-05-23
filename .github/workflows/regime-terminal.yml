@@ -63,17 +63,11 @@ jobs:
             echo "No changes to commit"
           else
             git commit -m "Regime Terminal scan: $(date -u '+%Y-%m-%d %H:%M UTC')"
-            # Handle concurrent pushes: fetch, reset to keep our data files, force commit
+            # Handle concurrent pushes with rebase (preserves other commits)
             for i in 1 2 3; do
+              git pull --rebase origin main || true
               git push origin main && break
-              echo "Push attempt $i failed, rebasing..."
-              git fetch origin main
-              git reset --soft origin/main
-              git checkout HEAD -- regime_terminal/data/ || true
-              git add regime_terminal/data/regime_state.json || echo "No regime_state.json changes"
-              git add regime_terminal/data/active_signals.json || echo "No active_signals.json changes"
-              git add STOCKS/competition/.regime_cache.json || echo "No regime_cache.json changes"
-              git add alpha_engine/data/hmm_regime.json || echo "No hmm_regime.json changes"
-              git diff --staged --quiet || git commit -m "Regime Terminal scan: $(date -u '+%Y-%m-%d %H:%M UTC')"
+              echo "Push attempt $i failed, retrying in 5s..."
+              sleep 5
             done
           fi
