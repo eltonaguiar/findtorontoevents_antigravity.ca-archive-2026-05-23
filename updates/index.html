@@ -638,6 +638,85 @@
   <div class="container" id="updatesContainer">
     <div class="section-year">March 2026</div>
 
+    <!-- Mar 7, 2026 — Hybrid Confluence + Tournament System -->
+    <div class="update-entry" style="--dot-color: #22c55e;"
+      data-tags="alpha-engine,crypto,strategies,ml,confluence,tournament,architecture" data-category="crypto"
+      data-types="feature,improvement">
+      <div class="update-date">Mar 7, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        Hybrid Confluence + Tournament System &mdash; Alpha Engine Strategy Overhaul
+      </div>
+      <div class="update-meta">
+        <span class="meta-time">Mar 7, 2026 &bull; Multi-AI Review (Claude, Grok, Gemini)</span>
+        <span style="color:#22c55e;font-weight:700">Win rate target: 36% &rarr; 55%+</span>
+      </div>
+      <div class="update-body">
+        <p>Complete architectural overhaul of the Alpha Engine's signal pipeline. Instead of 100+ strategies trading independently (36% win rate),
+           signals now require <strong>cross-family confluence</strong> &mdash; 2+ strategies from different indicator families must agree before trading.</p>
+
+        <h4>What Changed</h4>
+        <table style="width:100%;margin:8px 0;border-collapse:collapse;font-size:0.85em">
+          <thead>
+            <tr>
+              <th style="text-align:left;padding:4px 8px;border-bottom:1px solid rgba(255,255,255,0.1)">Component</th>
+              <th style="text-align:left;padding:4px 8px;border-bottom:1px solid rgba(255,255,255,0.1)">Purpose</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td style="padding:4px 8px;color:#38bdf8">Confluence Engine</td>
+                <td style="padding:4px 8px">Requires 2+ indicator families (Momentum, Trend, Volume, Sentiment, On-Chain, Structure, Volatility) to agree on same symbol/direction</td></tr>
+            <tr><td style="padding:4px 8px;color:#38bdf8">Tournament Engine</td>
+                <td style="padding:4px 8px">Strategies earn tiers (Challenger&rarr;Bronze&rarr;Silver&rarr;Gold) through forward performance. Uses EMA-based demotion (prevents tier churn)</td></tr>
+            <tr><td style="padding:4px 8px;color:#38bdf8">3 Parallel Portfolios</td>
+                <td style="padding:4px 8px">Conservative (3+ families, 5% circuit breaker), Moderate (2+, 10%), Aggressive (2+, 15%) &mdash; empirically determines optimal risk level</td></tr>
+            <tr><td style="padding:4px 8px;color:#38bdf8">Combo Strategy Tracking</td>
+                <td style="padding:4px 8px">Strategy pairs tracked as atomic units &mdash; weak strategies can win through combination (e.g., RSI + Volume surge)</td></tr>
+            <tr><td style="padding:4px 8px;color:#38bdf8">Per-Regime Tiers</td>
+                <td style="padding:4px 8px">Strategies get separate rankings per market regime (trending/ranging) &mdash; momentum strategies aren't punished during choppy markets</td></tr>
+          </tbody>
+        </table>
+
+        <h4>Key Pages</h4>
+        <ul style="margin:4px 0;padding-left:20px;font-size:0.85em">
+          <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/" target="_blank" style="color:#38bdf8">Alpha Engine Dashboard</a> &mdash; live KPIs, strategy leaderboard, glossary (100+ strategies with descriptions)</li>
+          <li><a href="https://findtorontoevents.ca/updates/antigravity-ml-gainer.html" target="_blank" style="color:#38bdf8">Gainer ML Dashboard</a> &mdash; ML prediction tracker with resolved trade log, dynamic R:R ratio</li>
+          <li><a href="https://findtorontoevents.ca/audit/" target="_blank" style="color:#38bdf8">Audit Dashboard</a> &mdash; backtest vs forward performance, sortable columns, strategy tooltips</li>
+        </ul>
+
+        <h4>Reviewed By</h4>
+        <p style="font-size:0.85em;color:rgba(255,255,255,0.7)">
+          Design reviewed and approved by <strong>Claude</strong> (Anthropic), <strong>Grok</strong> (xAI), and <strong>Gemini</strong> (Google).
+          Google's feedback incorporated: EMA-based demotion, per-regime tracking, graduated circuit breaker recovery, time-weighted performance decay.
+        </p>
+
+        <p style="font-size:0.85em;margin-top:8px"><strong>35 unit tests passing</strong> across confluence, tournament, and portfolio modules. Feature-flagged for safe rollout.</p>
+      </div>
+    </div>
+
+    <!-- Mar 7, 2026 — Dashboard Audit Fixes + Gainer Field Mapping -->
+    <div class="update-entry" style="--dot-color: #ef4444;"
+      data-tags="bugfix,gainer,audit,dashboard,deploy,workflow" data-category="fix"
+      data-types="fix,improvement">
+      <div class="update-date">Mar 7, 2026</div>
+      <div class="update-title">
+        <span class="badge" style="background:rgba(239,68,68,0.15);color:#ef4444;border:1px solid rgba(239,68,68,0.3)">BUG FIX</span>
+        Gainer Dashboard Field Mapping + Regime Workflow Fix
+      </div>
+      <div class="update-body">
+        <p>Fixed the <a href="https://findtorontoevents.ca/updates/antigravity-ml-gainer.html" target="_blank" style="color:#38bdf8">Gainer ML Dashboard</a>
+           resolved trade log showing blank data due to field name mismatches between data JSON and HTML.</p>
+        <ul style="margin:4px 0;padding-left:20px;font-size:0.85em">
+          <li>Fixed field mapping: <code>exit_reason</code>&rarr;outcome, <code>entry_price</code>&rarr;price, <code>entry_time</code>&rarr;dates</li>
+          <li>Added dynamic R:R ratio calculation (was hardcoded 2.5:1)</li>
+          <li>Normalized outcomes: STOP_LOSS&rarr;SL HIT, TAKE_PROFIT&rarr;TP HIT</li>
+          <li>Fixed <code>regime-terminal.yml</code> workflow that was reverting UI changes via <code>git reset --soft</code></li>
+          <li>Added gainer HTML path to FTP deploy triggers for automatic deployment</li>
+        </ul>
+        <p style="font-size:0.85em"><strong>16/16 Playwright tests passing</strong> across Alpha, Audit, and Gainer dashboards.</p>
+      </div>
+    </div>
+
     <!-- Mar 7, 2026 — Dashboard Audit Fixes + Arena Auto-Expiry -->
     <div class="update-entry" style="--dot-color: #ef4444;"
       data-tags="bugfix,arena,predictions,genome,audit,deploy,dashboard,stale-data" data-category="fix"
