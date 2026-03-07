@@ -626,6 +626,43 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 7, 2026 — Trade Outcome Analysis (Paper Trading Orders) -->
+        <div class="update-entry" style="--dot-color: #3b82f6;"
+          data-tags="analysis,paper-trading,trades,orders" data-category="analysis" data-types="feature">
+          <div class="update-date">Mar 7, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Analysis</span>
+            Trade Outcome Analysis &mdash; Paper Trading Orders (Mar 6, 2026)
+          </div>
+          <div class="update-body">
+            <p><em>Analysis of 14 paper trading orders placed on Mar 6, 2026 across 6 assets. 9 filled, 5 cancelled. All trades used 10:1 leverage.</em></p>
+
+            <h4>Filled Orders Summary</h4>
+            <table>
+              <tr><th>Symbol</th><th>Side</th><th>Type</th><th>Fill Price</th><th>Leverage</th><th>Time (UTC)</th></tr>
+              <tr><td><code>BITSTAMP:BTCUSD</code></td><td>Sell</td><td>Market</td><td>$68,301</td><td>10:1</td><td>20:01:03</td></tr>
+              <tr><td><code>OKX:COINUSDT.P</code></td><td>Sell</td><td>Market</td><td>$196.34</td><td>10:1</td><td>20:01:09</td></tr>
+              <tr><td><code>COINBASE:ETHUSD</code></td><td>Buy</td><td>Market</td><td>$1,982.72</td><td>10:1</td><td>20:01:15</td></tr>
+              <tr><td><code>COINBASE:FILUSD</code></td><td>Sell</td><td>Market</td><td>$0.98</td><td>10:1</td><td>20:01:21</td></tr>
+              <tr><td><code>CRYPTO:NEARUSD</code></td><td>Buy</td><td>Market</td><td>$1.24</td><td>10:1</td><td>20:01:30</td></tr>
+              <tr><td><code>KRAKEN:WARUSD</code></td><td>Buy</td><td>Market</td><td>$0.04443</td><td>10:1</td><td>20:10:18</td></tr>
+              <tr><td><code>KRAKEN:WARUSD</code></td><td>Sell</td><td>Limit</td><td>$0.04553</td><td>&mdash;</td><td>20:10:18 &rarr; 20:17:06</td></tr>
+              <tr><td><code>BITSTAMP:BTCUSD</code></td><td>Buy</td><td>Market</td><td>$68,388</td><td>10:1</td><td>22:02:38</td></tr>
+              <tr><td><code>COINBASE:FILUSD</code></td><td>Buy</td><td>Market</td><td>$0.979</td><td>10:1</td><td>22:05:49</td></tr>
+            </table>
+
+            <h4>Observations</h4>
+            <ul>
+              <li><strong>Round-trip trades identified:</strong> BTC sold at $68,301 then bought at $68,388 (&minus;$87, &minus;0.13%). FIL sold at $0.98 then bought at $0.979 (+$0.001, +0.10%). WAR bought at $0.04443 then limit-sold at $0.04553 (+2.48% &mdash; only profitable round-trip).</li>
+              <li><strong>Net result:</strong> WAR trade was the only clear winner (+2.48%). BTC round-trip was a small loss. FIL was roughly breakeven. ETH, NEAR, COIN positions remain open.</li>
+              <li><strong>All 9 fills were market orders</strong> except WAR limit sell. 5 cancelled orders were all stop orders (protective stops that weren&rsquo;t triggered).</li>
+              <li><strong>Execution window:</strong> All trades placed within a 2-hour window (20:01&ndash;22:06 UTC), suggesting a concentrated trading session.</li>
+            </ul>
+
+            <p style="color:#888;font-size:12px;margin-top:12px"><em>Analysis by Claude Opus 4.6. Source: paper_trading.csv (14 orders, Mar 6 2026).</em></p>
+          </div>
+        </div>
+
     <!-- Mar 7, 2026 — ML Revival: Online Learning & Feedback Loops -->
         <div class="update-entry" style="--dot-color: #f59e0b;"
           data-tags="ml,battleground,mercury2,ml-crypto-predictor,audit,online-learning,feedback-loop" data-category="ml" data-types="feature,improvement">
