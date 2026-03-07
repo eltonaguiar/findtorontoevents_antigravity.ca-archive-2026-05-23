@@ -43,6 +43,7 @@ import aiohttp
 import pandas as pd
 
 # Configure logging
+Path('KIMI_FEB172026/logs').mkdir(parents=True, exist_ok=True)
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(levelname)s - %(message)s',

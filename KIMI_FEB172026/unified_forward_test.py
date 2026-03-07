@@ -33,6 +33,7 @@ import aiohttp
 import yfinance as yf
 
 # Configure logging
+Path('logs').mkdir(exist_ok=True)
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(message)s',

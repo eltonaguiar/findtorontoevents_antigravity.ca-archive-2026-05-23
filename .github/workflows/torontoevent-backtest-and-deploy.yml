@@ -44,7 +44,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install yfinance pandas numpy "ccxt<4.5.0" requests statsmodels
+          pip install yfinance pandas numpy "ccxt>=4.3.80,<4.4" requests statsmodels
 
       - name: Run Tier 1 backtests
         if: github.event.schedule == '0 6 * * *' || github.event_name != 'schedule'

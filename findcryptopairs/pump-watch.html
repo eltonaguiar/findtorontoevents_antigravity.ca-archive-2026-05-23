@@ -118,6 +118,7 @@
 
         <!-- Score Movers Tab -->
         <div class="tab-content" id="tab-movers">
+            <div id="movers-header" style="margin-bottom:12px;font-size:0.85rem;color:#888;"></div>
             <table>
                 <thead>
                     <tr>
@@ -128,12 +129,13 @@
                         <th>Closed</th>
                         <th>Win Rate</th>
                         <th>Avg PnL</th>
+                        <th>Last Pick (EST)</th>
                         <th>Drought</th>
                         <th>Status</th>
                     </tr>
                 </thead>
                 <tbody id="movers-body">
-                    <tr><td colspan="9" style="text-align:center; color:#888;">Loading...</td></tr>
+                    <tr><td colspan="10" style="text-align:center; color:#888;">Loading...</td></tr>
                 </tbody>
             </table>
         </div>
@@ -223,26 +225,117 @@
 
     async function loadData() {
         try {
-            const sources = [
-                'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/riseoftheclaw/data/live_competition.json',
-                'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/KIMI_RISEOFTHECLAW/data/active_picks.json',
-                'api/pump_watch_demo.json',
+            // Fetch from multiple live sources and merge into a composite view
+            const liveSourceUrls = [
+                { url: 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/KIMI_RISEOFTHECLAW/data/live_competition.json', id: 'kimi' },
+                { url: 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/active_picks.json', id: 'alpha' },
+                { url: 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/ml_battleground/system_f_clawsofdoom/data/active_picks.json', id: 'claws' },
+                { url: 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/mercury2/data/active_picks.json', id: 'mercury2' },
+                { url: 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/ml_battleground/system_f_clawsofdoom/data/closed_picks.json', id: 'claws_closed' },
+                { url: 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/mercury2/data/closed_picks.json', id: 'mercury2_closed' },
+                { url: 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/closed_picks.json', id: 'alpha_closed' },
             ];
 
+            // Fetch all sources in parallel
+            const fetchResults = await Promise.allSettled(
+                liveSourceUrls.map(s => fetch(s.url, {cache: 'no-store'}).then(r => r.ok ? r.json() : null).catch(() => null))
+            );
+
+            const sourceData = {};
+            fetchResults.forEach((r, i) => {
+                if (r.status === 'fulfilled' && r.value) sourceData[liveSourceUrls[i].id] = r.value;
+            });
+
+            // Build composite compData from whatever sources loaded
             let compData = null;
-            for (const url of sources) {
-                try {
-                    const res = await fetch(url, {cache: 'no-store'});
-                    if (!res.ok) continue;
-                    const data = await res.json();
-                    if (data.algorithms || data.activePicks || data.by_algo) {
-                        compData = data;
-                        break;
-                    }
-                } catch(e) { continue; }
+            const kimiData = sourceData.kimi;
+            if (kimiData && (kimiData.algorithms || kimiData.activePicks)) {
+                compData = kimiData;
             }
 
-            if (!compData) {
+            // If KIMI didn't load or has stale data, build synthetic algorithms from other sources
+            if (!compData || !compData.algorithms) {
+                compData = { algorithms: [], competition: { lastUpdated: new Date().toISOString() } };
+            }
+
+            // Ensure algorithms is an array
+            if (compData.algorithms && !Array.isArray(compData.algorithms)) {
+                compData.algorithms = Object.entries(compData.algorithms).map(([k,v]) => ({...v, id: k}));
+            }
+
+            // Inject picks from other live sources as synthetic "algorithms"
+            const now = new Date().toISOString();
+            function injectSource(data, systemName, isClosedSource) {
+                if (!data) return;
+                const picks = Array.isArray(data) ? data : (data.activePicks || data.active_picks || data.picks || []);
+                if (picks.length === 0) return;
+
+                // Group by strategy
+                const byStrat = {};
+                for (const p of picks) {
+                    const strat = p.strategy || p.algorithm || systemName;
+                    if (!byStrat[strat]) byStrat[strat] = { active: [], closed: [] };
+                    const pick = {
+                        symbol: (p.symbol || p.pair || '').replace(/-/g,'').replace(/USD$/,'USDT'),
+                        entryPrice: p.entry_price || p.entryPrice || p.price || 0,
+                        currentPrice: p.current_price || p.currentPrice || p.exit_price || p.exitPrice || 0,
+                        peakPrice: p.peak_price || p.peakPrice || 0,
+                        entryDate: p.timestamp || p.entry_date || p.created_at || now,
+                        direction: (p.direction || p.signal_type || 'LONG').toUpperCase(),
+                        takeProfit: p.take_profit || p.targetPrice || 0,
+                        stopLoss: p.stop_loss || p.stopPrice || 0,
+                        pnlPct: p.realized_pnl_pct || p.pnl_pct || p.unrealized_pnl_pct || 0,
+                        status: p.status || (isClosedSource ? 'CLOSED' : 'ACTIVE'),
+                    };
+                    if (isClosedSource || (p.status || '').toLowerCase().includes('closed')) {
+                        byStrat[strat].closed.push(pick);
+                    } else {
+                        byStrat[strat].active.push(pick);
+                    }
+                }
+
+                for (const [strat, picks] of Object.entries(byStrat)) {
+                    const existing = compData.algorithms.find(a => (a.id || a.name) === strat);
+                    if (existing) {
+                        existing.activePicks = (existing.activePicks || []).concat(picks.active);
+                        existing.closedPicks = (existing.closedPicks || []).concat(picks.closed);
+                    } else {
+                        const wins = picks.closed.filter(p => p.pnlPct > 0).length;
+                        const losses = picks.closed.filter(p => p.pnlPct < 0).length;
+                        const totalPnl = picks.closed.reduce((s,p) => s + (p.pnlPct || 0), 0);
+                        compData.algorithms.push({
+                            id: strat,
+                            name: `${systemName}: ${strat}`,
+                            category: 'crypto',
+                            tier: picks.active.length >= 3 ? 'TIER_1' : 'SCOUT',
+                            startingValue: 10000,
+                            currentValue: 10000 + (totalPnl * 100),
+                            totalReturn: totalPnl,
+                            activePicks: picks.active,
+                            closedPicks: picks.closed,
+                        });
+                    }
+                }
+
+                // Update timestamp to most recent
+                const latest = picks.reduce((best, p) => {
+                    const t = p.timestamp || p.entry_date || '';
+                    return t > best ? t : best;
+                }, '');
+                if (latest > (compData.competition?.lastUpdated || '')) {
+                    if (!compData.competition) compData.competition = {};
+                    compData.competition.lastUpdated = latest;
+                }
+            }
+
+            injectSource(sourceData.alpha, 'Alpha Engine', false);
+            injectSource(sourceData.claws, 'Claws of Doom', false);
+            injectSource(sourceData.mercury2, 'Mercury 2', false);
+            injectSource(sourceData.alpha_closed, 'Alpha Engine', true);
+            injectSource(sourceData.claws_closed, 'Claws of Doom', true);
+            injectSource(sourceData.mercury2_closed, 'Mercury 2', true);
+
+            if (compData.algorithms.length === 0) {
                 document.getElementById('status-bar').textContent = 'Failed to load data from all sources.';
                 return;
             }
@@ -274,6 +367,7 @@
 
                 // Stats per algorithm
                 let wins = 0, losses = 0, totalPnl = 0, bestTrade = -999, worstTrade = 999;
+                let lastPickTime = '';
                 for (const t of cp) {
                     const pnl = parseFloat(t.pnlPct || t.pnl_pct || 0);
                     if (pnl > 0) wins++;
@@ -281,6 +375,12 @@
                     totalPnl += pnl;
                     if (pnl > bestTrade) bestTrade = pnl;
                     if (pnl < worstTrade) worstTrade = pnl;
+                    const ts = t.entryDate || t.timestamp || t.created_at || '';
+                    if (ts > lastPickTime) lastPickTime = ts;
+                }
+                for (const p of ap) {
+                    const ts = p.entryDate || p.timestamp || p.created_at || '';
+                    if (ts > lastPickTime) lastPickTime = ts;
                 }
                 const wr = (wins + losses) > 0 ? (wins / (wins + losses) * 100) : 0;
                 const avgPnl = cp.length > 0 ? totalPnl / cp.length : 0;
@@ -288,7 +388,7 @@
                 algoStats.push({
                     id, cat, active: ap.length, closed: cp.length,
                     wins, losses, wr, avgPnl, totalPnl, bestTrade, worstTrade,
-                    drought, isPump: PUMP_ALGOS.includes(id),
+                    drought, isPump: PUMP_ALGOS.includes(id), lastPickTime,
                 });
 
                 totalScanned += drought + ap.length + cp.length;
@@ -301,12 +401,10 @@
                 }
             }
 
-            // Sort: pump algos first, then by active count
-            allActive.sort((a,b) => {
-                const ap = PUMP_ALGOS.includes(a.algo) ? 1 : 0;
-                const bp = PUMP_ALGOS.includes(b.algo) ? 1 : 0;
-                return bp - ap;
-            });
+            // Sort ALL picks by date descending (newest first)
+            const getTime = p => new Date(p.timestamp || p.entryDate || p.created_at || p.exitDate || '1970-01-01').getTime();
+            allActive.sort((a,b) => getTime(b) - getTime(a));
+            allClosed.sort((a,b) => getTime(b) - getTime(a));
 
             // === STATS BAR ===
             const totalActive = allActive.length;
@@ -344,7 +442,17 @@
             if (allActive.length === 0 && allClosed.length === 0) {
                 tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#888;">No active picks. 91 algorithms scanning every 20 min.</td></tr>';
             } else {
-                const allPicks = [...allActive, ...allClosed.slice(-20)];
+                const allPicks = [...allActive, ...allClosed.slice(0, 20)];
+                // Sort by PnL descending (best performers first)
+                allPicks.sort((a, b) => {
+                    const entryA = parseFloat(a.entryPrice || a.entry_price || 0);
+                    const curA = parseFloat(a.currentPrice || a.current_price || a.exitPrice || entryA);
+                    const pnlA = parseFloat(a.pnlPct || a.pnl_pct || (entryA ? ((curA - entryA) / entryA * 100) : 0));
+                    const entryB = parseFloat(b.entryPrice || b.entry_price || 0);
+                    const curB = parseFloat(b.currentPrice || b.current_price || b.exitPrice || entryB);
+                    const pnlB = parseFloat(b.pnlPct || b.pnl_pct || (entryB ? ((curB - entryB) / entryB * 100) : 0));
+                    return pnlB - pnlA;
+                });
                 tbody.innerHTML = allPicks.map(p => {
                     const sym = p.symbol || p.pair || '??';
                     const entry = parseFloat(p.entryPrice || p.entry_price || 0);
@@ -353,8 +461,19 @@
                     const conf = (p.confidence || p.signal_strength || 60);
                     const confLabel = conf >= 70 ? 'HIGH' : conf >= 50 ? 'MEDIUM' : 'LOW';
                     const confCls = conf >= 70 ? 'badge-high' : conf >= 50 ? 'badge-medium' : 'badge-low';
-                    const tp = p.tpPct || p.tp_pct || p.tp || '--';
-                    const sl = p.slPct || p.sl_pct || p.sl || '--';
+                    // TP/SL: try percentage fields first, then compute from absolute price vs entry
+                    let tpRaw = p.tpPct || p.tp_pct || p.tp || 0;
+                    let slRaw = p.slPct || p.sl_pct || p.sl || 0;
+                    if (!tpRaw) {
+                        const tpPrice = parseFloat(p.takeProfit || p.take_profit || p.targetPrice || p.target_price || 0);
+                        if (tpPrice && entry) tpRaw = ((tpPrice - entry) / entry * 100).toFixed(1);
+                    }
+                    if (!slRaw) {
+                        const slPrice = parseFloat(p.stopLoss || p.stop_loss || p.stopPrice || p.stop_price || 0);
+                        if (slPrice && entry) slRaw = ((slPrice - entry) / entry * 100).toFixed(1);
+                    }
+                    const tpStr = tpRaw ? (parseFloat(tpRaw) >= 0 ? '+' : '') + parseFloat(tpRaw).toFixed(1) : '--';
+                    const slStr = slRaw ? (parseFloat(slRaw) >= 0 ? '+' : '') + parseFloat(slRaw).toFixed(1) : '--';
                     let dt = '';
                     try { dt = new Date(p.timestamp || p.entryDate || p.created_at || '').toLocaleString('en-US', {timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'}); } catch(e) {}
                     const isClosed = p.closed;
@@ -366,7 +485,7 @@
                         <td>${fmtPrice(entry)} → ${fmtPrice(cur)}</td>
                         <td class="${pnl >= 0 ? 'pnl-pos' : 'pnl-neg'}">${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}%</td>
                         <td><span class="badge ${confCls}">${confLabel}</span></td>
-                        <td>${tp}% / ${sl}%</td>
+                        <td><span style="color:${tpStr !== '--' ? '#22c55e' : '#888'}">${tpStr}%</span> / <span style="color:${slStr !== '--' ? '#ef4444' : '#888'}">${slStr}%</span></td>
                         <td style="font-size:0.8rem;color:#888;">${dt}</td>
                         <td>${isClosed ? '<span class="badge badge-closed">Closed</span>' : '<span class="badge badge-active">Active</span>'}</td>
                     </tr>`;
@@ -374,6 +493,12 @@
             }
 
             // === SCORE MOVERS TAB ===
+            const scanTimeEST = updatedDate
+                ? updatedDate.toLocaleString('en-US', {timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit'})
+                : 'Unknown';
+            document.getElementById('movers-header').innerHTML =
+                `<strong>Last scan:</strong> ${scanTimeEST} EST &mdash; ${algos.length} algorithms tracked across crypto, stocks, forex &amp; meme coins`;
+
             algoStats.sort((a,b) => b.closed - a.closed || b.wr - a.wr);
             document.getElementById('movers-body').innerHTML = algoStats.map((a, i) => {
                 const catColor = ALGO_CATEGORIES[a.cat] || '#888';
@@ -383,6 +508,12 @@
                                a.drought >= 100 ? '<span class="badge badge-low">DROUGHT</span>' :
                                a.active > 0 ? '<span class="badge badge-active">ACTIVE</span>' :
                                '<span class="badge badge-closed">IDLE</span>';
+                let lastPickEST = '--';
+                if (a.lastPickTime) {
+                    try {
+                        lastPickEST = new Date(a.lastPickTime).toLocaleString('en-US', {timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'});
+                    } catch(e) { lastPickEST = a.lastPickTime; }
+                }
                 return `<tr>
                     <td>${i+1}</td>
                     <td><div class="algo-row"><span class="algo-icon" style="background:${catColor}"></span>${a.id}</div></td>
@@ -391,6 +522,7 @@
                     <td>${a.closed}</td>
                     <td class="${wrCls}">${a.closed > 0 ? a.wr.toFixed(1) + '%' : '--'}</td>
                     <td class="${a.avgPnl >= 0 ? 'pnl-pos' : 'pnl-neg'}">${a.closed > 0 ? (a.avgPnl >= 0 ? '+' : '') + a.avgPnl.toFixed(2) + '%' : '--'}</td>
+                    <td style="font-size:0.8rem;color:#aaa">${lastPickEST}</td>
                     <td style="${droughtCls}">${a.drought}</td>
                     <td>${status}</td>
                 </tr>`;
@@ -493,7 +625,7 @@
 
             // === AUDIT LOG TAB ===
             const auditEntries = [];
-            for (const p of allClosed.slice(-30)) {
+            for (const p of allClosed.slice(0, 30)) {
                 auditEntries.push({
                     time: p.exitDate || p.entryDate || p.timestamp || '',
                     algo: p.algo,
