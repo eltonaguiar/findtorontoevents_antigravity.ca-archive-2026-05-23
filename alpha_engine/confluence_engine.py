@@ -21,8 +21,9 @@ from __future__ import annotations
 import json
 import logging
 from collections import defaultdict
+from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -405,3 +406,179 @@ def get_ensemble_summary(signals: list[dict]) -> dict:
             for s in sorted(confluent, key=lambda x: x.get("confluence_score", 0), reverse=True)[:5]
         ],
     }
+
+
+# ===========================================================================
+# ConfluenceEngine — Cross-Family Signal Aggregation (v2)
+# ===========================================================================
+# Unlike the synergy-pair approach above (which boosts/suppresses individual
+# signals), this class GROUPS signals by (symbol, direction) and requires
+# 2+ strategies from DIFFERENT indicator families (config.INDICATOR_FAMILIES)
+# to agree within a time window before emitting a trade signal.
+#
+# Scoring weights (research-backed):
+#   40% family diversity  — independent confirmation is most valuable
+#   20% avg confidence    — strategy self-reported conviction
+#   20% avg ML score      — ML ranker probability
+#   10% signal count      — more signals = more conviction
+#   10% avg risk:reward   — better R:R = higher expected value
+# ===========================================================================
+
+
+class ConfluenceEngine:
+    """Aggregate raw strategy signals into confluence-filtered trade signals.
+
+    Only emits a signal when ``min_families`` distinct indicator families
+    agree on the same symbol + direction within ``time_window_hours``.
+    """
+
+    def __init__(self, min_families: int = 2, time_window_hours: float = 4.0):
+        self.min_families = min_families
+        self.time_window = timedelta(hours=time_window_hours)
+
+    def process_signals(self, raw_signals: list[dict]) -> list[dict]:
+        """Group signals by (symbol, direction), filter by family diversity.
+
+        Parameters
+        ----------
+        raw_signals : list[dict]
+            Each dict must have keys: strategy, symbol, signal_type,
+            family, confidence, ml_score, timestamp, entry_price,
+            take_profit, stop_loss, risk_reward.
+
+        Returns
+        -------
+        list[dict]
+            Confluence signals sorted by confluence_score descending.
+        """
+        if not raw_signals:
+            return []
+
+        now = datetime.utcnow()
+
+        # Filter out signals outside the time window
+        valid_signals: list[dict] = []
+        for sig in raw_signals:
+            ts = self._parse_timestamp(sig.get("timestamp"))
+            if ts is not None and (now - ts) <= self.time_window:
+                valid_signals.append(sig)
+
+        # Group by (symbol, direction)
+        groups: dict[tuple[str, str], list[dict]] = {}
+        for sig in valid_signals:
+            key = (sig["symbol"], sig["signal_type"])
+            groups.setdefault(key, []).append(sig)
+
+        # Build confluence signals for groups meeting min_families
+        results: list[dict] = []
+        for (symbol, direction), signals in groups.items():
+            families = set(sig["family"] for sig in signals)
+            if len(families) < self.min_families:
+                continue
+
+            score = self._compute_score(signals, families)
+            entry, tp, sl = self._pick_best_levels(signals)
+
+            confidences = [sig.get("confidence", 0.0) for sig in signals]
+            ml_scores = [sig.get("ml_score", 0.0) for sig in signals]
+
+            results.append({
+                "symbol": symbol,
+                "direction": direction,
+                "contributing_signals": signals,
+                "contributing_strategies": [sig["strategy"] for sig in signals],
+                "family_count": len(families),
+                "families": sorted(families),
+                "confluence_score": round(score, 4),
+                "signal_count": len(signals),
+                "entry_price": entry,
+                "take_profit": tp,
+                "stop_loss": sl,
+                "avg_confidence": round(
+                    sum(confidences) / len(confidences), 4
+                ),
+                "avg_ml_score": round(
+                    sum(ml_scores) / len(ml_scores), 4
+                ),
+            })
+
+        results.sort(key=lambda x: x["confluence_score"], reverse=True)
+        return results
+
+    @staticmethod
+    def _compute_score(signals: list[dict], families: set[str]) -> float:
+        """Score a confluence group.
+
+        Weights:
+          40% family diversity  (family_count / 7, capped at 1.0)
+          20% avg confidence
+          20% avg ML score
+          10% signal count      (count / 10, capped at 1.0)
+          10% avg risk:reward   (avg_rr / 5, capped at 1.0)
+        """
+        n = len(signals)
+        family_score = min(len(families) / 7.0, 1.0)
+
+        avg_conf = sum(sig.get("confidence", 0.0) for sig in signals) / n
+        avg_ml = sum(sig.get("ml_score", 0.0) for sig in signals) / n
+        count_score = min(n / 10.0, 1.0)
+
+        rr_values = [sig.get("risk_reward", 0.0) for sig in signals]
+        avg_rr = sum(rr_values) / n if rr_values else 0.0
+        rr_score = min(avg_rr / 5.0, 1.0)
+
+        return (
+            0.40 * family_score
+            + 0.20 * avg_conf
+            + 0.20 * avg_ml
+            + 0.10 * count_score
+            + 0.10 * rr_score
+        )
+
+    @staticmethod
+    def _pick_best_levels(
+        signals: list[dict],
+    ) -> tuple[float, float, float]:
+        """Pick best entry, TP, and SL from contributing signals.
+
+        - Entry: average of all entry prices (consensus level)
+        - Take profit: maximum (most optimistic, reward potential)
+        - Stop loss: minimum (widest, most protective)
+        """
+        entries = [
+            sig["entry_price"] for sig in signals if sig.get("entry_price")
+        ]
+        tps = [
+            sig["take_profit"] for sig in signals if sig.get("take_profit")
+        ]
+        sls = [sig["stop_loss"] for sig in signals if sig.get("stop_loss")]
+
+        entry = sum(entries) / len(entries) if entries else 0.0
+        tp = max(tps) if tps else 0.0
+        sl = min(sls) if sls else 0.0
+
+        return round(entry, 8), round(tp, 8), round(sl, 8)
+
+    @staticmethod
+    def _parse_timestamp(ts: Any) -> datetime | None:
+        """Parse a timestamp from ISO string or datetime object."""
+        if ts is None:
+            return None
+        if isinstance(ts, datetime):
+            return ts
+        if isinstance(ts, str):
+            # Handle ISO format with or without microseconds/Z suffix
+            ts_clean = ts.replace("Z", "+00:00")
+            try:
+                dt = datetime.fromisoformat(ts_clean)
+                # Strip timezone info for UTC comparison
+                return dt.replace(tzinfo=None)
+            except ValueError:
+                pass
+            # Fallback: strptime common formats
+            for fmt in ("%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M:%S.%f"):
+                try:
+                    return datetime.strptime(ts, fmt)
+                except ValueError:
+                    continue
+        return None

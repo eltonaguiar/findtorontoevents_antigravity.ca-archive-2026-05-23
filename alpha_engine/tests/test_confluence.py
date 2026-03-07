@@ -177,3 +177,108 @@ class TestStrategyFamiliesValidity:
         # the config file doesn't have duplicates (last one wins silently).
         families, _ = _load_config_mapping()
         assert len(families) > 0, "STRATEGY_FAMILIES is empty"
+
+
+# ===========================================================================
+# ConfluenceEngine -- Cross-Family Signal Aggregation Tests
+# ===========================================================================
+
+from datetime import datetime, timedelta
+
+# Import ConfluenceEngine (config.py has no heavy deps)
+import sys as _sys
+_sys.path.insert(0, ALPHA_DIR)
+from confluence_engine import ConfluenceEngine
+
+
+def _make_signal(strategy, symbol, direction, family, confidence=0.7,
+                 ml_score=0.6, timestamp=None):
+    return {
+        "strategy": strategy, "symbol": symbol, "signal_type": direction,
+        "family": family, "confidence": confidence, "ml_score": ml_score,
+        "timestamp": (timestamp or datetime.utcnow()).isoformat(),
+        "entry_price": 100.0, "take_profit": 110.0, "stop_loss": 95.0,
+        "risk_reward": 2.0,
+    }
+
+
+class TestConfluenceEngine:
+    """Tests for the ConfluenceEngine cross-family aggregation."""
+
+    def test_confluence_requires_two_families(self):
+        """Two signals from the SAME family should NOT produce a confluence signal."""
+        engine = ConfluenceEngine(min_families=2)
+        signals = [
+            _make_signal("rsi_a", "BTC-USD", "BUY", "momentum"),
+            _make_signal("rsi_b", "BTC-USD", "BUY", "momentum"),
+        ]
+        results = engine.process_signals(signals)
+        assert len(results) == 0
+
+    def test_confluence_passes_with_two_families(self):
+        """Momentum + volume on same symbol+direction should produce 1 result."""
+        engine = ConfluenceEngine(min_families=2)
+        signals = [
+            _make_signal("rsi_strat", "BTC-USD", "BUY", "momentum"),
+            _make_signal("obv_strat", "BTC-USD", "BUY", "volume"),
+        ]
+        results = engine.process_signals(signals)
+        assert len(results) == 1
+        assert results[0]["family_count"] == 2
+        assert results[0]["symbol"] == "BTC-USD"
+        assert results[0]["direction"] == "BUY"
+        assert set(results[0]["families"]) == {"momentum", "volume"}
+
+    def test_confluence_separates_directions(self):
+        """BUY momentum + SELL volume on same symbol should NOT match."""
+        engine = ConfluenceEngine(min_families=2)
+        signals = [
+            _make_signal("rsi_strat", "BTC-USD", "BUY", "momentum"),
+            _make_signal("obv_strat", "BTC-USD", "SELL", "volume"),
+        ]
+        results = engine.process_signals(signals)
+        assert len(results) == 0
+
+    def test_confluence_time_window_filters_old(self):
+        """A signal older than the time window should be excluded."""
+        engine = ConfluenceEngine(min_families=2, time_window_hours=4.0)
+        old_ts = datetime.utcnow() - timedelta(hours=5)
+        signals = [
+            _make_signal("rsi_strat", "BTC-USD", "BUY", "momentum"),
+            _make_signal("obv_strat", "BTC-USD", "BUY", "volume",
+                         timestamp=old_ts),
+        ]
+        results = engine.process_signals(signals)
+        assert len(results) == 0
+
+    def test_confluence_three_families_scored_higher(self):
+        """Three families should produce a higher score than two families."""
+        engine = ConfluenceEngine(min_families=2)
+        two_fam = [
+            _make_signal("rsi_strat", "BTC-USD", "BUY", "momentum"),
+            _make_signal("obv_strat", "BTC-USD", "BUY", "volume"),
+        ]
+        three_fam = [
+            _make_signal("rsi_strat", "ETH-USD", "BUY", "momentum"),
+            _make_signal("obv_strat", "ETH-USD", "BUY", "volume"),
+            _make_signal("ema_strat", "ETH-USD", "BUY", "trend"),
+        ]
+        r2 = engine.process_signals(two_fam)
+        r3 = engine.process_signals(three_fam)
+        assert len(r2) == 1
+        assert len(r3) == 1
+        assert r3[0]["confluence_score"] > r2[0]["confluence_score"]
+
+    def test_confluence_multiple_symbols(self):
+        """Signals for BTC and ETH should produce 2 separate results."""
+        engine = ConfluenceEngine(min_families=2)
+        signals = [
+            _make_signal("rsi_strat", "BTC-USD", "BUY", "momentum"),
+            _make_signal("obv_strat", "BTC-USD", "BUY", "volume"),
+            _make_signal("ema_strat", "ETH-USD", "BUY", "trend"),
+            _make_signal("vwap_strat", "ETH-USD", "BUY", "volume"),
+        ]
+        results = engine.process_signals(signals)
+        assert len(results) == 2
+        symbols = {r["symbol"] for r in results}
+        assert symbols == {"BTC-USD", "ETH-USD"}
