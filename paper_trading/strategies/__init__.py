@@ -148,7 +148,7 @@ except ImportError as _e:
     _log.getLogger("paper_trading").warning(f"Championship strategies unavailable: {_e}")
     _CHAMPIONSHIP = []
 
-# Prop Firm Classic Strategies (13) — battle-tested + Justin's methods + J Bravo + Enhanced
+# Prop Firm Classic Strategies (16) — battle-tested + Justin + J Bravo + Enhanced + Hybrids
 try:
     from paper_trading.strategies.prop_firm_classics_pt import (
         OpeningRangeBreakoutPT, TurtleDonchianBreakoutPT, InsideBarBreakoutPT,
@@ -156,21 +156,24 @@ try:
         EMA9CloseCrossoverPT, RSIMultiTimeframeBiasPT, DoubleTweeterPatternPT,
         BravoTripleMAPT, GoGoJuicePT, Bravo9CountExhaustionPT,
         GoGoJuiceEnhancedPT, ConfluencePowerPT,
+        VWAPGoGoHybridPT, ExhaustionReversalPT,
     )
     _PROP_CLASSICS = [
         OpeningRangeBreakoutPT(),     # 55-65% WR — session range breakout
-        TurtleDonchianBreakoutPT(),   # 40-45% WR — Richard Dennis classic, big R:R
+        TurtleDonchianBreakoutPT(),   # 36% WR but +0.03% avg — big R:R classic
         InsideBarBreakoutPT(),        # 60-75% WR — consolidation breakout
-        VWAPMeanReversionPT(),        # 50-55% WR — deviation from VWAP snaps back
+        VWAPMeanReversionPT(),        # 52.5% WR on 1h — TOP PERFORMER (+159% total)
         SessionMomentumPT(),          # 55-62% WR — high-volume window momentum
-        EMA9CloseCrossoverPT(),       # 45-55% WR — Justin's primary (now w/ regime filter)
-        RSIMultiTimeframeBiasPT(),    # 55-65% WR — Justin's HTF RSI + EMA9
-        DoubleTweeterPatternPT(),     # 55-65% WR — double top/bottom + tweezer
-        BravoTripleMAPT(),            # 50-60% WR — J Bravo SMA9/EMA20/SMA180
-        GoGoJuicePT(),                # 64% WR — J Bravo VWAP x EMA20 (best performer)
-        Bravo9CountExhaustionPT(),    # 50-60% WR — J Bravo 9 count exhaustion
-        GoGoJuiceEnhancedPT(),        # 55-65% WR — GoGo + RSI + proximity trigger
-        ConfluencePowerPT(),          # 60-75% WR — 4/5 signals must agree
+        EMA9CloseCrossoverPT(),       # Justin's primary (now w/ regime filter)
+        RSIMultiTimeframeBiasPT(),    # Justin's HTF RSI + EMA9
+        DoubleTweeterPatternPT(),     # 45.2% WR on 1h — improved from 11% on 15m
+        BravoTripleMAPT(),            # 40% WR on 1h — improved from 26% on 15m
+        GoGoJuicePT(),                # 53.8% WR — rolling VWAP x EMA20
+        Bravo9CountExhaustionPT(),    # 46.7% WR, +1.17% avg PnL — strong R:R
+        GoGoJuiceEnhancedPT(),        # GoGo + RSI + proximity trigger
+        ConfluencePowerPT(),          # 44.7% WR — 5/5 signals must agree
+        VWAPGoGoHybridPT(),           # 48.7% WR, +1.04% avg — VWAP deviation + GoGo
+        ExhaustionReversalPT(),       # 60.6% WR, +2.24% avg — 9Count + VWAP reversal
     ]
 except ImportError as _e:
     import logging as _log

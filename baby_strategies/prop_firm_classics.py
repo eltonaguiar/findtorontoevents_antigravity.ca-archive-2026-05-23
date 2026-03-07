@@ -230,14 +230,30 @@ def _trend_aligned(ic, i, direction):
 
 
 def _make_signal(symbol, direction, price, atr_val, tp_mult, sl_mult, confidence, reason):
-    """Create signal with ATR-based TP/SL. Enforces min 2.0x ATR SL for crypto."""
+    """Create signal with ATR-based TP/SL. Enforces min 2.0x ATR SL for crypto.
+    Also enforces a minimum SL distance of 1% of price (prevents noise stops on low-TF)."""
     sl_mult = max(sl_mult, 2.0)  # Crypto-safe minimum (was 1.5 — too tight)
-    if direction == "BUY":
-        tp = price + atr_val * tp_mult
-        sl = price - atr_val * sl_mult
+
+    # Calculate ATR-based SL distance
+    sl_dist = atr_val * sl_mult
+
+    # Enforce minimum 1% SL distance (prevents getting stopped by 15m noise)
+    min_sl_dist = price * 0.01
+    if sl_dist < min_sl_dist:
+        sl_dist = min_sl_dist
+        # Scale TP proportionally to maintain R:R
+        tp_mult_adj = (sl_dist / atr_val) * (tp_mult / sl_mult)
     else:
-        tp = price - atr_val * tp_mult
-        sl = price + atr_val * sl_mult
+        tp_mult_adj = tp_mult
+
+    tp_dist = atr_val * tp_mult_adj
+
+    if direction == "BUY":
+        tp = price + tp_dist
+        sl = price - sl_dist
+    else:
+        tp = price - tp_dist
+        sl = price + sl_dist
     return Signal(
         symbol=symbol, direction=direction, confidence=confidence,
         entry_price=price, take_profit=tp, stop_loss=sl, reason=reason,
@@ -1210,6 +1226,230 @@ class ConfluencePower:
 
 
 # ══════════════════════════════════════════════════════════════════════
+# Strategy 14: VWAP + GoGo Hybrid (top 2 winners combined)
+# ══════════════════════════════════════════════════════════════════════
+
+class VWAPGoGoHybrid:
+    """Combines the two best performers: VWAP Reversion (52.5% WR) +
+    GoGo Juice rolling VWAP cross (53.8% WR). Triggers when BOTH
+    VWAP deviation AND rolling VWAP/EMA20 alignment agree on direction."""
+
+    name = "prop_vwap_gogo_hybrid"
+    display_name = "VWAP + GoGo Hybrid"
+    EXPECTED_WR = "55-65%"
+
+    @staticmethod
+    def generate_signals(df, symbol) -> List[Signal]:
+        if len(df) < 60:
+            return []
+        cache = IndicatorCache(df)
+        signals = []
+        i = len(df) - 1
+
+        price = cache.close[i]
+        atr_val = cache.atr14[i]
+        vwap_cum = cache.vwap[i]
+        rvwap = cache.rvwap[i]
+        e20 = cache.ema20[i]
+        rsi = cache.rsi14[i]
+
+        if any(np.isnan(x) for x in [atr_val, vwap_cum, rvwap, e20, rsi]):
+            return []
+        if atr_val <= 0:
+            return []
+
+        vwap_std = cache.vwap_std[i]
+        if np.isnan(vwap_std) or vwap_std <= 0:
+            return []
+
+        # Condition 1: VWAP deviation (price far from cumulative VWAP)
+        dev = (price - vwap_cum) / vwap_std if vwap_std > 0 else 0
+
+        # Condition 2: Rolling VWAP position vs EMA20
+        gogo_bull = rvwap > e20  # Rolling VWAP above EMA20 = bullish
+        gogo_bear = rvwap < e20  # Rolling VWAP below EMA20 = bearish
+
+        # Volume filter
+        vol_ok = (not np.isnan(cache.vol_sma20[i]) and
+                  cache.volume[i] > 0.8 * cache.vol_sma20[i])
+
+        if not vol_ok:
+            return []
+
+        # LONG: price below VWAP (oversold) + rolling VWAP bullish + RSI not overbought
+        if dev < -1.5 and gogo_bull and rsi < 60:
+            signals.append(_make_signal(
+                symbol, "BUY", price, atr_val,
+                tp_mult=4.0, sl_mult=2.0, confidence=0.72,
+                reason=f"VWAP+GoGo LONG: price {dev:.1f}σ below VWAP + RVWAP>EMA20",
+            ))
+        # SHORT: price above VWAP (overbought) + rolling VWAP bearish + RSI not oversold
+        elif dev > 1.5 and gogo_bear and rsi > 40:
+            signals.append(_make_signal(
+                symbol, "SELL", price, atr_val,
+                tp_mult=4.0, sl_mult=2.0, confidence=0.72,
+                reason=f"VWAP+GoGo SHORT: price {dev:.1f}σ above VWAP + RVWAP<EMA20",
+            ))
+
+        return signals
+
+
+# ══════════════════════════════════════════════════════════════════════
+# Strategy 15: Exhaustion Reversal (9 Count + VWAP snap)
+# ══════════════════════════════════════════════════════════════════════
+
+class ExhaustionReversal:
+    """Combines Bravo 9 Count exhaustion with VWAP mean reversion.
+    Triggers when a trend is exhausted (9+ consecutive same-direction closes)
+    AND price is extended from VWAP. This catches reversals with confirmation."""
+
+    name = "prop_exhaustion_reversal"
+    display_name = "Exhaustion Reversal (9Count+VWAP)"
+    EXPECTED_WR = "50-60%"
+
+    @staticmethod
+    def generate_signals(df, symbol) -> List[Signal]:
+        if len(df) < 60:
+            return []
+        cache = IndicatorCache(df)
+        signals = []
+        i = len(df) - 1
+
+        price = cache.close[i]
+        atr_val = cache.atr14[i]
+
+        if np.isnan(atr_val) or atr_val <= 0:
+            return []
+
+        # Count consecutive closes in same direction (Bravo 9 count logic)
+        up_count = 0
+        down_count = 0
+        for j in range(i, max(i - 15, 3), -1):
+            if cache.close[j] > cache.close[j - 4]:
+                up_count += 1
+            else:
+                break
+        for j in range(i, max(i - 15, 3), -1):
+            if cache.close[j] < cache.close[j - 4]:
+                down_count += 1
+            else:
+                break
+
+        # VWAP deviation check
+        vwap_std = cache.vwap_std[i]
+        vwap_cum = cache.vwap[i]
+        if np.isnan(vwap_cum) or np.isnan(vwap_std) or vwap_std <= 0:
+            return []
+        dev = (price - vwap_cum) / vwap_std
+
+        # RSI extreme confirmation
+        rsi = cache.rsi14[i]
+        if np.isnan(rsi):
+            return []
+
+        # Exhaustion SHORT: 9+ up closes + price extended above VWAP + RSI overbought
+        if up_count >= 9 and dev > 1.0 and rsi > 65:
+            signals.append(_make_signal(
+                symbol, "SELL", price, atr_val,
+                tp_mult=4.0, sl_mult=2.0, confidence=0.68,
+                reason=f"Exhaustion SHORT: {up_count} up closes + {dev:.1f}σ above VWAP + RSI {rsi:.0f}",
+            ))
+        # Exhaustion LONG: 9+ down closes + price extended below VWAP + RSI oversold
+        elif down_count >= 9 and dev < -1.0 and rsi < 35:
+            signals.append(_make_signal(
+                symbol, "BUY", price, atr_val,
+                tp_mult=4.0, sl_mult=2.0, confidence=0.68,
+                reason=f"Exhaustion LONG: {down_count} down closes + {dev:.1f}σ below VWAP + RSI {rsi:.0f}",
+            ))
+
+        return signals
+
+
+# ══════════════════════════════════════════════════════════════════════
+# Strategy 16: EMA Ribbon Momentum (inspired by Battleground 61% WR)
+# ══════════════════════════════════════════════════════════════════════
+
+class EMARibbonMomentum:
+    """Inspired by Battleground's 61% WR kalman trend strategy.
+    Uses EMA ribbon (8/9/20/21/50) expansion as momentum signal.
+    Only enters when ribbon is expanding (trending) and RSI confirms."""
+
+    name = "prop_ema_ribbon_momentum"
+    display_name = "EMA Ribbon Momentum"
+    EXPECTED_WR = "50-60%"
+
+    @staticmethod
+    def generate_signals(df, symbol) -> List[Signal]:
+        if len(df) < 60:
+            return []
+        cache = IndicatorCache(df)
+        signals = []
+        i = len(df) - 1
+
+        price = cache.close[i]
+        atr_val = cache.atr14[i]
+
+        if np.isnan(atr_val) or atr_val <= 0:
+            return []
+
+        e8 = cache.ema8[i]
+        e9 = cache.ema9[i]
+        e20 = cache.ema20[i]
+        e21 = cache.ema21[i]
+        e50 = cache.ema50[i]
+        rsi = cache.rsi14[i]
+
+        if any(np.isnan(x) for x in [e8, e9, e20, e21, e50, rsi]):
+            return []
+
+        # Check if EMA ribbon is fully stacked (bullish or bearish)
+        bull_stack = e8 > e9 > e20 > e21 > e50
+        bear_stack = e8 < e9 < e20 < e21 < e50
+
+        # Ribbon expansion: current spread vs 5 bars ago
+        spread_now = abs(e8 - e50) / atr_val
+        if i >= 5:
+            e8_prev = cache.ema8[i - 5]
+            e50_prev = cache.ema50[i - 5]
+            if not np.isnan(e8_prev) and not np.isnan(e50_prev):
+                atr_prev = cache.atr14[i - 5]
+                if not np.isnan(atr_prev) and atr_prev > 0:
+                    spread_prev = abs(e8_prev - e50_prev) / atr_prev
+                else:
+                    spread_prev = spread_now
+            else:
+                spread_prev = spread_now
+        else:
+            spread_prev = spread_now
+
+        expanding = spread_now > spread_prev * 1.1  # 10% expansion
+
+        # Volume confirmation
+        vol_ok = (not np.isnan(cache.vol_sma20[i]) and
+                  cache.volume[i] > 0.8 * cache.vol_sma20[i])
+
+        if not vol_ok:
+            return []
+
+        # LONG: full bullish stack + expanding + RSI 45-75 (momentum, not overbought)
+        if bull_stack and expanding and 45 < rsi < 75:
+            signals.append(_make_signal(
+                symbol, "BUY", price, atr_val,
+                tp_mult=4.0, sl_mult=2.0, confidence=0.70,
+                reason=f"EMA Ribbon LONG: 5-EMA bullish stack expanding ({spread_now:.1f}x ATR)",
+            ))
+        # SHORT: full bearish stack + expanding + RSI 25-55
+        elif bear_stack and expanding and 25 < rsi < 55:
+            signals.append(_make_signal(
+                symbol, "SELL", price, atr_val,
+                tp_mult=4.0, sl_mult=2.0, confidence=0.70,
+                reason=f"EMA Ribbon SHORT: 5-EMA bearish stack expanding ({spread_now:.1f}x ATR)",
+            ))
+
+        return signals
+
+
+# ══════════════════════════════════════════════════════════════════════
 # Registry of all strategies
 # ══════════════════════════════════════════════════════════════════════
 
@@ -1231,4 +1471,8 @@ ALL_PROP_STRATEGIES = [
     # Enhanced / New strategies
     GoGoJuiceEnhanced,
     ConfluencePower,
+    # Hybrid variations (combining winning patterns)
+    VWAPGoGoHybrid,
+    ExhaustionReversal,
+    # EMARibbonMomentum DISABLED — 24.8% WR, -103% total in backtest
 ]

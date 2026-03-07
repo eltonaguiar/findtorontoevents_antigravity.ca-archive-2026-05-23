@@ -19,6 +19,7 @@ from baby_strategies.prop_firm_classics import (
     EMA9CloseCrossover, RSIMultiTimeframeBias, DoubleTweeterPattern,
     BravoTripleMA, GoGoJuice, Bravo9CountExhaustion,
     GoGoJuiceEnhanced, ConfluencePower,
+    VWAPGoGoHybrid, ExhaustionReversal,
 )
 
 SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "DOGEUSDT",
@@ -90,23 +91,27 @@ def _make_pt_class(strategy_cls, interval="15m", limit=200):
     return PT
 
 
-# Battle-tested classics
-OpeningRangeBreakoutPT = _make_pt_class(OpeningRangeBreakout, "15m", 200)
+# Battle-tested classics (all 1h — 15m ATR is too small for proper stops)
+OpeningRangeBreakoutPT = _make_pt_class(OpeningRangeBreakout, "1h", 200)
 TurtleDonchianBreakoutPT = _make_pt_class(TurtleDonchianBreakout, "1h", 200)
 InsideBarBreakoutPT = _make_pt_class(InsideBarBreakout, "1h", 200)
-VWAPMeanReversionPT = _make_pt_class(VWAPMeanReversion, "15m", 200)
-SessionMomentumPT = _make_pt_class(SessionMomentum, "15m", 200)
+VWAPMeanReversionPT = _make_pt_class(VWAPMeanReversion, "1h", 200)
+SessionMomentumPT = _make_pt_class(SessionMomentum, "1h", 200)
 
-# Justin's methods
-EMA9CloseCrossoverPT = _make_pt_class(EMA9CloseCrossover, "15m", 200)
-RSIMultiTimeframeBiasPT = _make_pt_class(RSIMultiTimeframeBias, "15m", 200)
+# Justin's methods (1h for proper ATR-based stops)
+EMA9CloseCrossoverPT = _make_pt_class(EMA9CloseCrossover, "1h", 200)
+RSIMultiTimeframeBiasPT = _make_pt_class(RSIMultiTimeframeBias, "1h", 200)
 DoubleTweeterPatternPT = _make_pt_class(DoubleTweeterPattern, "1h", 200)
 
-# J Bravo / ChartPrime
+# J Bravo / ChartPrime (1h)
 BravoTripleMAPT = _make_pt_class(BravoTripleMA, "1h", 250)
-GoGoJuicePT = _make_pt_class(GoGoJuice, "15m", 200)
+GoGoJuicePT = _make_pt_class(GoGoJuice, "1h", 200)
 Bravo9CountExhaustionPT = _make_pt_class(Bravo9CountExhaustion, "1h", 200)
 
-# Enhanced strategies
-GoGoJuiceEnhancedPT = _make_pt_class(GoGoJuiceEnhanced, "15m", 200)
-ConfluencePowerPT = _make_pt_class(ConfluencePower, "15m", 200)
+# Enhanced strategies (1h for better SL distance)
+GoGoJuiceEnhancedPT = _make_pt_class(GoGoJuiceEnhanced, "1h", 200)
+ConfluencePowerPT = _make_pt_class(ConfluencePower, "1h", 200)
+
+# Hybrid variations (combining winning patterns)
+VWAPGoGoHybridPT = _make_pt_class(VWAPGoGoHybrid, "1h", 200)
+ExhaustionReversalPT = _make_pt_class(ExhaustionReversal, "1h", 200)
