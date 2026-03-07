@@ -7,169 +7,522 @@
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0a0a0f; color: #e0e0f0; line-height: 1.6; }
-        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
-        .header { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); padding: 30px; border-radius: 12px; margin-bottom: 30px; border: 1px solid #2a2a3a; }
+        .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+        .header { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); padding: 30px; border-radius: 12px; margin-bottom: 20px; border: 1px solid #2a2a3a; }
         .header h1 { font-size: 2rem; margin-bottom: 10px; }
-        .header p { margin-bottom: 20px; }
-        .explanation-box { background: #1e3a2f; border: 1px solid #22c55e; border-radius: 8px; padding: 20px; margin-bottom: 20px; }
-        .picks-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-        .picks-table th { text-align: left; padding: 12px; background: #1a1a25; color: #888; font-weight: 600; }
-        .picks-table td { padding: 12px; border-bottom: 1px solid #2a2a3a; }
+        .header p { margin-bottom: 15px; color: #aaa; }
+        .status-bar { background: rgba(239,68,68,0.15); border: 1px solid #ef4444; border-radius: 8px; padding: 10px 16px; text-align: center; font-size: 0.85rem; color: #f87171; margin-bottom: 20px; }
+        .status-bar.ok { background: rgba(34,197,94,0.1); border-color: #22c55e; color: #4ade80; }
+        .stats-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; margin-bottom: 25px; }
+        .stat-card { background: #12121c; border: 1px solid #2a2a3a; border-radius: 10px; padding: 18px; text-align: center; }
+        .stat-label { font-size: 0.75rem; text-transform: uppercase; color: #888; letter-spacing: 1px; }
+        .stat-value { font-size: 1.6rem; font-weight: 700; margin-top: 4px; }
+        .stat-value.green { color: #22c55e; }
+        .stat-value.red { color: #ef4444; }
+        .stat-value.orange { color: #f59e0b; }
+        .stat-value.blue { color: #3b82f6; }
+        .tabs { display: flex; gap: 5px; margin-bottom: 20px; flex-wrap: wrap; }
+        .tab { padding: 8px 20px; border-radius: 6px; cursor: pointer; font-size: 0.9rem; font-weight: 500; background: transparent; color: #888; border: 1px solid #2a2a3a; transition: all 0.2s; }
+        .tab:hover { color: #e0e0f0; border-color: #555; }
+        .tab.active { background: #ef4444; color: white; border-color: #ef4444; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .btn { padding: 8px 18px; border-radius: 6px; cursor: pointer; font-size: 0.85rem; font-weight: 600; border: none; color: white; transition: all 0.2s; }
+        .btn-red { background: #ef4444; }
+        .btn-green { background: #22c55e; }
+        .btn-blue { background: #3b82f6; }
+        .btn:hover { opacity: 0.85; transform: translateY(-1px); }
+        .buttons-row { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; align-items: center; }
+        .info-text { font-size: 0.8rem; color: #666; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        th { text-align: left; padding: 10px 12px; background: #1a1a25; color: #888; font-weight: 600; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; position: sticky; top: 0; }
+        td { padding: 10px 12px; border-bottom: 1px solid #1a1a2a; }
+        tr:hover { background: rgba(255,255,255,0.03); }
         .symbol { font-weight: bold; color: #22c55e; }
-        .pnl-pos { color: #22c55e; }
-        .pnl-neg { color: #ef4444; }
+        .pnl-pos { color: #22c55e; font-weight: 600; }
+        .pnl-neg { color: #ef4444; font-weight: 600; }
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.7rem; font-weight: bold; text-transform: uppercase; }
+        .badge-high { background: #22c55e; color: white; }
+        .badge-medium { background: #f59e0b; color: black; }
+        .badge-low { background: #6b7280; color: white; }
+        .badge-closed { background: #374151; color: #9ca3af; }
+        .badge-active { background: rgba(34,197,94,0.2); color: #22c55e; border: 1px solid #22c55e; }
+        .badge-eliminated { background: rgba(239,68,68,0.2); color: #ef4444; }
+        .perf-box { background: #12121c; border: 1px solid #2a2a3a; border-radius: 10px; padding: 20px; margin-bottom: 20px; }
+        .perf-box h3 { color: #ef4444; margin-bottom: 15px; }
+        .perf-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 15px; }
+        .perf-item { text-align: center; }
+        .perf-item .label { font-size: 0.75rem; color: #888; }
+        .perf-item .value { font-size: 1.4rem; font-weight: 700; }
+        .algo-row { display: flex; align-items: center; gap: 8px; }
+        .algo-icon { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
         .last-updated { text-align: center; color: #888; font-size: 0.85rem; margin-top: 30px; padding: 20px; border-top: 1px solid #2a2a3a; }
+        .volatility-card { background: #12121c; border: 1px solid #2a2a3a; border-radius: 10px; padding: 16px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+        .vol-symbol { font-size: 1.1rem; font-weight: 700; color: #f59e0b; }
+        .vol-metric { text-align: center; }
+        .vol-metric .label { font-size: 0.7rem; color: #888; }
+        .vol-metric .value { font-size: 1rem; font-weight: 600; }
+        .rug-warning { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3); border-radius: 8px; padding: 12px; margin-bottom: 10px; }
+        .rug-warning .title { color: #ef4444; font-weight: 700; font-size: 0.9rem; }
+        .rug-warning .detail { color: #888; font-size: 0.8rem; margin-top: 4px; }
+        @media (max-width: 768px) {
+            .stats-bar { grid-template-columns: repeat(3, 1fr); }
+            .perf-grid { grid-template-columns: repeat(3, 1fr); }
+        }
     </style>
 </head>
 <body>
     <div class="container">
         <div class="header">
             <h1>Pump Watch</h1>
-            <p>Detects potential pump activity in crypto via extreme volume spikes.</p>
+            <p>Monitors 91 algorithms across crypto, stocks, forex, and meme coins for volume spikes, pump patterns, and trading signals. Data from KIMI Rise of the Claw competition engine.</p>
         </div>
-        <div class="explanation-box">
-            <h3>How it works</h3>
-            <ul>
-                <li>Monitors 24‑hour trading volume for sudden spikes.</li>
-                <li>Filters out known bots and low‑li coins.</li>
-                <li>Shows entry price, current price, PnL and confidence level.</li>
-            </ul>
+        <div id="status-bar" class="status-bar">Loading data...</div>
+        <div class="stats-bar" id="stats-bar"></div>
+
+        <div class="tabs">
+            <div class="tab active" data-tab="candidates">Pump Candidates</div>
+            <div class="tab" data-tab="movers">Score Movers</div>
+            <div class="tab" data-tab="performance">Performance</div>
+            <div class="tab" data-tab="volatility">Volatility / Rug Pull</div>
+            <div class="tab" data-tab="audit">Audit Log</div>
         </div>
-        <table class="picks-table" id="picks-table">
-            <thead>
-                <tr>
-                    <th>Coin</th>
-                    <th>Entry → Current</th>
-                    <th>PnL</th>
-                    <th>Confidence</th>
-                    <th>Target/Stop</th>
-                    <th>Picked (EST)</th>
-                </tr>
-            </thead>
-            <tbody id="picks-body">
-                <tr><td colspan="6" style="text-align:center; color:#888;">Loading data...</td></tr>
-            </tbody>
-        </table>
+
+        <div class="buttons-row">
+            <button class="btn btn-red" onclick="loadData()">Scan Top Pairs</button>
+            <button class="btn btn-green" onclick="loadData()">Scan ORDI + Extras</button>
+            <button class="btn btn-blue" onclick="loadData()">Monitor</button>
+            <span class="info-text" id="candidate-count"></span>
+        </div>
+
+        <!-- Pump Candidates Tab -->
+        <div class="tab-content active" id="tab-candidates">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Coin</th>
+                        <th>Algorithm</th>
+                        <th>Entry → Current</th>
+                        <th>PnL</th>
+                        <th>Confidence</th>
+                        <th>TP / SL</th>
+                        <th>Signal Date</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody id="picks-body">
+                    <tr><td colspan="8" style="text-align:center; color:#888;">Loading data...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Score Movers Tab -->
+        <div class="tab-content" id="tab-movers">
+            <table>
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Algorithm</th>
+                        <th>Category</th>
+                        <th>Active</th>
+                        <th>Closed</th>
+                        <th>Win Rate</th>
+                        <th>Avg PnL</th>
+                        <th>Drought</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody id="movers-body">
+                    <tr><td colspan="9" style="text-align:center; color:#888;">Loading...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Performance Tab -->
+        <div class="tab-content" id="tab-performance">
+            <div class="perf-box" id="perf-overall"></div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Algorithm</th>
+                        <th>Wins</th>
+                        <th>Losses</th>
+                        <th>Win %</th>
+                        <th>Avg PnL</th>
+                        <th>Best</th>
+                        <th>Worst</th>
+                        <th>Total PnL</th>
+                    </tr>
+                </thead>
+                <tbody id="perf-body">
+                    <tr><td colspan="9" style="text-align:center; color:#888;">Loading...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Volatility / Rug Pull Tab -->
+        <div class="tab-content" id="tab-volatility">
+            <div id="rug-warnings"></div>
+            <div id="volatility-list"></div>
+        </div>
+
+        <!-- Audit Log Tab -->
+        <div class="tab-content" id="tab-audit">
+            <table>
+                <thead>
+                    <tr><th>Time</th><th>Algorithm</th><th>Symbol</th><th>Action</th><th>Details</th></tr>
+                </thead>
+                <tbody id="audit-body">
+                    <tr><td colspan="5" style="text-align:center; color:#888;">Loading...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
         <div class="last-updated" id="last-updated"></div>
     </div>
     <script>
-        // Pump detection algorithms (migrated from pump-watch-live → volume-spike-scout + pump-detector-scout)
-        const PUMP_ALGOS = ['volume-spike-scout', 'pump-detector-scout', 'pump-watch-live'];
+    // === Tab switching ===
+    document.querySelectorAll('.tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(tc => tc.classList.remove('active'));
+            tab.classList.add('active');
+            document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+        });
+    });
 
-        async function loadData() {
-            try {
-                // Try live competition data from KIMI Rise of the Claw (GitHub raw)
-                const sources = [
-                    'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/riseoftheclaw/data/live_competition.json',
-                    'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/KIMI_RISEOFTHECLAW/data/active_picks.json',
-                    'api/pump_watch_demo.json',
-                ];
-                let picks = [];
-                for (const url of sources) {
-                    try {
-                        const res = await fetch(url, {cache: 'no-store'});
-                        if (!res.ok) continue;
-                        const data = await res.json();
+    // Pump/volume algorithms get priority display
+    const PUMP_ALGOS = ['volume-spike-scout', 'pump-detector', 'pump-watch-live', 'meme-velocity',
+                        'volume-anomaly-scout', 'flash-crash-reversal', 'meme-bollinger-mean-rev',
+                        'meme-scanner-live', 'bollinger-squeeze'];
 
-                        // live_competition.json format: {algorithms: {algo_id: {activePicks: [...]}}}
-                        if (data.algorithms) {
-                            for (const algoId of PUMP_ALGOS) {
-                                const algo = data.algorithms[algoId];
-                                if (!algo) continue;
-                                const ap = algo.activePicks || [];
-                                for (const p of ap) {
-                                    picks.push({
-                                        symbol: p.symbol || p.pair || '',
-                                        entry_price: p.entryPrice || p.entry_price || 0,
-                                        current_price: p.currentPrice || p.current_price || p.entryPrice || 0,
-                                        pnl_pct: p.pnlPct || p.pnl_pct || 0,
-                                        confidence: (p.confidence || p.signal_strength || 70) >= 70 ? 'HIGH' : 'MEDIUM',
-                                        tp_pct: p.tpPct || p.tp_pct || '5',
-                                        sl_pct: p.slPct || p.sl_pct || '3',
-                                        created_at: p.timestamp || p.created_at || p.entryDate || '',
-                                        algo: algoId,
-                                    });
-                                }
-                                // Also show closed trades for context
-                                const closed = algo.closedTrades || [];
-                                for (const t of closed.slice(-5)) {
-                                    picks.push({
-                                        symbol: t.symbol || '',
-                                        entry_price: t.entryPrice || 0,
-                                        current_price: t.exitPrice || t.entryPrice || 0,
-                                        pnl_pct: t.pnlPct || 0,
-                                        confidence: t.outcome === 'TP' ? 'HIGH' : 'LOW',
-                                        tp_pct: '-', sl_pct: '-',
-                                        created_at: t.exitDate || t.entryDate || '',
-                                        algo: algoId,
-                                        closed: true,
-                                    });
-                                }
-                            }
-                        }
+    // Category mapping for display
+    const ALGO_CATEGORIES = {
+        'crypto': '#3b82f6', 'stock': '#22c55e', 'forex': '#f59e0b',
+        'meme': '#ef4444', 'penny': '#a855f7', 'scout': '#06b6d4'
+    };
 
-                        // active_picks.json format: {activePicks: [...]} or [{...}]
-                        if (!data.algorithms) {
-                            const ap = data.activePicks || (Array.isArray(data) ? data : []);
-                            for (const p of ap) {
-                                const algo = (p.algorithm || p.algo || '').toLowerCase();
-                                if (PUMP_ALGOS.some(a => algo.includes(a.replace(/-/g, '')) || algo.includes('pump') || algo.includes('spike'))) {
-                                    picks.push({
-                                        symbol: p.symbol || p.pair || '',
-                                        entry_price: p.entryPrice || p.entry_price || 0,
-                                        current_price: p.currentPrice || p.current_price || 0,
-                                        pnl_pct: p.pnlPct || p.pnl_pct || 0,
-                                        confidence: 'MEDIUM',
-                                        tp_pct: p.tpPct || '5', sl_pct: p.slPct || '3',
-                                        created_at: p.timestamp || p.created_at || '',
-                                        algo: algo,
-                                    });
-                                }
-                            }
-                        }
+    function classifyAlgo(id) {
+        if (id.includes('meme') || id.includes('pump')) return 'meme';
+        if (id.includes('stock') || id.includes('golden') || id.includes('sector') || id.includes('quality') || id.includes('betting') || id.includes('momentum-factor') || id.includes('ema-ribbon')) return 'stock';
+        if (id.includes('forex') || id.includes('carry') || id.includes('london') || id.includes('dxy')) return 'forex';
+        if (id.includes('penny') || id.includes('gap-and-go') || id.includes('short-squeeze')) return 'penny';
+        if (id.includes('scout')) return 'scout';
+        return 'crypto';
+    }
 
-                        // Old demo format: {by_algo: {'pump-watch-live': [...]}}
-                        if (data.by_algo) {
-                            for (const algoId of PUMP_ALGOS) {
-                                const ap = data.by_algo[algoId] || [];
-                                picks.push(...ap.map(p => ({...p, algo: algoId})));
-                            }
-                        }
+    function fmtPrice(p) {
+        p = parseFloat(p) || 0;
+        if (p === 0) return '--';
+        if (p < 0.001) return '$' + p.toFixed(8);
+        if (p < 1) return '$' + p.toFixed(6);
+        if (p < 100) return '$' + p.toFixed(4);
+        return '$' + p.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    }
 
-                        if (picks.length > 0) break;
-                    } catch (e) { continue; }
-                }
+    async function loadData() {
+        try {
+            const sources = [
+                'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/riseoftheclaw/data/live_competition.json',
+                'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/KIMI_RISEOFTHECLAW/data/active_picks.json',
+                'api/pump_watch_demo.json',
+            ];
 
-                const tbody = document.getElementById('picks-body');
-                if (picks.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#888;">No active pump‑watch picks. Scanner runs every 15 min via KIMI Rise of the Claw.</td></tr>';
-                } else {
-                    tbody.innerHTML = picks.map(p => {
-                        const pnl = parseFloat(p.pnl_pct) || 0;
-                        const entry = parseFloat(p.entry_price) || 0;
-                        const current = parseFloat(p.current_price) || entry;
-                        let pickTime = '';
-                        try { pickTime = new Date(p.created_at).toLocaleString('en-US', {timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'}); } catch(e) {}
-                        const closedTag = p.closed ? ' <span style="font-size:.7rem;color:#888">(closed)</span>' : '';
-                        return `<tr>
-                            <td><span class="symbol">${p.symbol}</span>${closedTag}</td>
-                            <td>$${entry.toFixed(entry < 1 ? 6 : 2)} → $${current.toFixed(current < 1 ? 6 : 2)}</td>
-                            <td class="${pnl >= 0 ? 'pnl-pos' : 'pnl-neg'}">${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}%</td>
-                            <td><span style="padding:2px 8px;border-radius:4px;font-size:0.75rem;font-weight:bold;background:${p.confidence === 'HIGH' ? '#22c55e' : p.confidence === 'MEDIUM' ? '#f59e0b' : '#6b7280'};color:${p.confidence === 'MEDIUM' ? 'black' : 'white'};">${p.confidence}</span></td>
-                            <td>${p.tp_pct}%/${p.sl_pct}%</td>
-                            <td style="font-size:0.8rem;color:#888;">${pickTime} EST</td>
-                        </tr>`;
-                    }).join('');
-                }
-                const now = new Date();
-                document.getElementById('last-updated').textContent = 'Data refreshed: ' + now.toLocaleString('en-US', {timeZone: 'America/New_York'}) + ' EST';
-            } catch (e) {
-                console.error(e);
-                document.getElementById('picks-body').innerHTML = '<tr><td colspan="6" style="text-align:center;color:#ef4444;">Error loading data.</td></tr>';
+            let compData = null;
+            for (const url of sources) {
+                try {
+                    const res = await fetch(url, {cache: 'no-store'});
+                    if (!res.ok) continue;
+                    const data = await res.json();
+                    if (data.algorithms || data.activePicks || data.by_algo) {
+                        compData = data;
+                        break;
+                    }
+                } catch(e) { continue; }
             }
+
+            if (!compData) {
+                document.getElementById('status-bar').textContent = 'Failed to load data from all sources.';
+                return;
+            }
+
+            // Normalize algorithms to array
+            let algos = [];
+            if (compData.algorithms) {
+                algos = Array.isArray(compData.algorithms) ? compData.algorithms :
+                        Object.entries(compData.algorithms).map(([k,v]) => ({...v, id: k}));
+            }
+
+            const lastUpdated = compData.competition?.lastUpdated || compData.lastUpdated || '';
+            const updatedDate = lastUpdated ? new Date(lastUpdated) : null;
+            const ageMinutes = updatedDate ? Math.round((Date.now() - updatedDate.getTime()) / 60000) : 999;
+            const ageText = ageMinutes < 60 ? `${ageMinutes}m ago` : ageMinutes < 1440 ? `${Math.round(ageMinutes/60)}h ago` : `${Math.round(ageMinutes/1440)}d ago`;
+
+            // Collect all active + closed picks
+            let allActive = [];
+            let allClosed = [];
+            let totalScanned = 0;
+            let algoStats = [];
+
+            for (const algo of algos) {
+                const id = algo.id || algo.name || 'unknown';
+                const ap = algo.activePicks || [];
+                const cp = algo.closedPicks || algo.closedTrades || [];
+                const drought = algo.droughtScans || 0;
+                const cat = classifyAlgo(id);
+
+                // Stats per algorithm
+                let wins = 0, losses = 0, totalPnl = 0, bestTrade = -999, worstTrade = 999;
+                for (const t of cp) {
+                    const pnl = parseFloat(t.pnlPct || t.pnl_pct || 0);
+                    if (pnl > 0) wins++;
+                    else if (pnl < 0) losses++;
+                    totalPnl += pnl;
+                    if (pnl > bestTrade) bestTrade = pnl;
+                    if (pnl < worstTrade) worstTrade = pnl;
+                }
+                const wr = (wins + losses) > 0 ? (wins / (wins + losses) * 100) : 0;
+                const avgPnl = cp.length > 0 ? totalPnl / cp.length : 0;
+
+                algoStats.push({
+                    id, cat, active: ap.length, closed: cp.length,
+                    wins, losses, wr, avgPnl, totalPnl, bestTrade, worstTrade,
+                    drought, isPump: PUMP_ALGOS.includes(id),
+                });
+
+                totalScanned += drought + ap.length + cp.length;
+
+                for (const p of ap) {
+                    allActive.push({...p, algo: id, cat});
+                }
+                for (const t of cp) {
+                    allClosed.push({...t, algo: id, cat, closed: true});
+                }
+            }
+
+            // Sort: pump algos first, then by active count
+            allActive.sort((a,b) => {
+                const ap = PUMP_ALGOS.includes(a.algo) ? 1 : 0;
+                const bp = PUMP_ALGOS.includes(b.algo) ? 1 : 0;
+                return bp - ap;
+            });
+
+            // === STATS BAR ===
+            const totalActive = allActive.length;
+            const totalClosed = allClosed.length;
+            const overallWins = algoStats.reduce((s,a) => s + a.wins, 0);
+            const overallLosses = algoStats.reduce((s,a) => s + a.losses, 0);
+            const overallWR = (overallWins + overallLosses) > 0 ? (overallWins / (overallWins + overallLosses) * 100) : 0;
+            const overallPnl = algoStats.reduce((s,a) => s + a.totalPnl, 0);
+            const highDrought = algoStats.filter(a => a.drought >= 200).length;
+            const extremeVol = allActive.filter(p => {
+                const entry = parseFloat(p.entryPrice || p.entry_price || 0);
+                const cur = parseFloat(p.currentPrice || p.current_price || 0);
+                return entry && cur && Math.abs((cur - entry) / entry) > 0.1;
+            }).length;
+
+            document.getElementById('stats-bar').innerHTML = [
+                {label: 'Total Scanned', value: totalScanned.toLocaleString(), cls: 'blue'},
+                {label: 'High (45+)', value: algoStats.filter(a => a.closed >= 5 && a.wr >= 45).length, cls: 'orange'},
+                {label: 'Extreme (60+)', value: algoStats.filter(a => a.closed >= 5 && a.wr >= 60).length, cls: 'orange'},
+                {label: 'Win Rate', value: overallWR.toFixed(1) + '%', cls: overallWR >= 50 ? 'green' : 'red'},
+                {label: 'Avg P&L', value: (overallPnl / Math.max(totalClosed,1) > 0 ? '+' : '') + (overallPnl / Math.max(totalClosed,1)).toFixed(2) + '%', cls: overallPnl >= 0 ? 'green' : 'red'},
+                {label: 'Resolved', value: totalClosed, cls: 'blue'},
+            ].map(s => `<div class="stat-card"><div class="stat-label">${s.label}</div><div class="stat-value ${s.cls}">${s.value}</div></div>`).join('');
+
+            // === STATUS BAR ===
+            const isOk = ageMinutes < 60;
+            const statusBar = document.getElementById('status-bar');
+            statusBar.className = 'status-bar' + (isOk ? ' ok' : '');
+            statusBar.innerHTML = `Data as of: ${updatedDate ? updatedDate.toLocaleString('en-US', {timeZone: 'America/New_York'}) : 'Unknown'} EST &mdash; ${isOk ? 'auto-refreshes every 5 min' : 'STALE DATA (' + ageText + ')'}`;
+
+            document.getElementById('candidate-count').textContent = `${totalActive} candidates loaded. Auto-refreshes via GitHub Actions.`;
+
+            // === PUMP CANDIDATES TAB ===
+            const tbody = document.getElementById('picks-body');
+            if (allActive.length === 0 && allClosed.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#888;">No active picks. 91 algorithms scanning every 20 min.</td></tr>';
+            } else {
+                const allPicks = [...allActive, ...allClosed.slice(-20)];
+                tbody.innerHTML = allPicks.map(p => {
+                    const sym = p.symbol || p.pair || '??';
+                    const entry = parseFloat(p.entryPrice || p.entry_price || 0);
+                    const cur = parseFloat(p.currentPrice || p.current_price || p.exitPrice || entry);
+                    const pnl = parseFloat(p.pnlPct || p.pnl_pct || (entry ? ((cur - entry) / entry * 100) : 0));
+                    const conf = (p.confidence || p.signal_strength || 60);
+                    const confLabel = conf >= 70 ? 'HIGH' : conf >= 50 ? 'MEDIUM' : 'LOW';
+                    const confCls = conf >= 70 ? 'badge-high' : conf >= 50 ? 'badge-medium' : 'badge-low';
+                    const tp = p.tpPct || p.tp_pct || p.tp || '--';
+                    const sl = p.slPct || p.sl_pct || p.sl || '--';
+                    let dt = '';
+                    try { dt = new Date(p.timestamp || p.entryDate || p.created_at || '').toLocaleString('en-US', {timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'}); } catch(e) {}
+                    const isClosed = p.closed;
+                    const cat = p.cat || 'crypto';
+                    const catColor = ALGO_CATEGORIES[cat] || '#888';
+                    return `<tr style="${isClosed ? 'opacity:0.6' : ''}">
+                        <td><span class="symbol">${sym}</span></td>
+                        <td><div class="algo-row"><span class="algo-icon" style="background:${catColor}"></span>${p.algo}</div></td>
+                        <td>${fmtPrice(entry)} → ${fmtPrice(cur)}</td>
+                        <td class="${pnl >= 0 ? 'pnl-pos' : 'pnl-neg'}">${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}%</td>
+                        <td><span class="badge ${confCls}">${confLabel}</span></td>
+                        <td>${tp}% / ${sl}%</td>
+                        <td style="font-size:0.8rem;color:#888;">${dt}</td>
+                        <td>${isClosed ? '<span class="badge badge-closed">Closed</span>' : '<span class="badge badge-active">Active</span>'}</td>
+                    </tr>`;
+                }).join('');
+            }
+
+            // === SCORE MOVERS TAB ===
+            algoStats.sort((a,b) => b.closed - a.closed || b.wr - a.wr);
+            document.getElementById('movers-body').innerHTML = algoStats.map((a, i) => {
+                const catColor = ALGO_CATEGORIES[a.cat] || '#888';
+                const droughtCls = a.drought >= 200 ? 'color:#ef4444' : a.drought >= 100 ? 'color:#f59e0b' : '';
+                const wrCls = a.wr >= 55 ? 'pnl-pos' : a.wr > 0 && a.wr < 45 ? 'pnl-neg' : '';
+                const status = a.drought >= 229 ? '<span class="badge badge-eliminated">DORMANT</span>' :
+                               a.drought >= 100 ? '<span class="badge badge-low">DROUGHT</span>' :
+                               a.active > 0 ? '<span class="badge badge-active">ACTIVE</span>' :
+                               '<span class="badge badge-closed">IDLE</span>';
+                return `<tr>
+                    <td>${i+1}</td>
+                    <td><div class="algo-row"><span class="algo-icon" style="background:${catColor}"></span>${a.id}</div></td>
+                    <td style="color:${catColor}">${a.cat}</td>
+                    <td>${a.active}</td>
+                    <td>${a.closed}</td>
+                    <td class="${wrCls}">${a.closed > 0 ? a.wr.toFixed(1) + '%' : '--'}</td>
+                    <td class="${a.avgPnl >= 0 ? 'pnl-pos' : 'pnl-neg'}">${a.closed > 0 ? (a.avgPnl >= 0 ? '+' : '') + a.avgPnl.toFixed(2) + '%' : '--'}</td>
+                    <td style="${droughtCls}">${a.drought}</td>
+                    <td>${status}</td>
+                </tr>`;
+            }).join('');
+
+            // === PERFORMANCE TAB ===
+            const withTrades = algoStats.filter(a => a.closed > 0);
+            withTrades.sort((a,b) => b.wr - a.wr || b.totalPnl - a.totalPnl);
+
+            const bestTradeAll = allClosed.reduce((best, t) => {
+                const pnl = parseFloat(t.pnlPct || t.pnl_pct || 0);
+                return pnl > best.pnl ? {sym: t.symbol || t.pair, pnl, algo: t.algo} : best;
+            }, {sym: '--', pnl: -999, algo: ''});
+            const worstTradeAll = allClosed.reduce((worst, t) => {
+                const pnl = parseFloat(t.pnlPct || t.pnl_pct || 0);
+                return pnl < worst.pnl ? {sym: t.symbol || t.pair, pnl, algo: t.algo} : worst;
+            }, {sym: '--', pnl: 999, algo: ''});
+
+            document.getElementById('perf-overall').innerHTML = `
+                <h3>TRACK RECORD <span style="font-weight:400;font-size:0.8rem;color:#888">How picks performed after being flagged.</span></h3>
+                <div class="perf-box" style="border:none;padding:0;margin-top:10px;">
+                    <h4 style="color:#ef4444;margin-bottom:12px;">Overall Performance</h4>
+                    <div class="perf-grid">
+                        <div class="perf-item"><div class="label">Win Rate</div><div class="value ${overallWR >= 50 ? 'green' : 'red'}">${overallWR.toFixed(1)}%</div></div>
+                        <div class="perf-item"><div class="label">Wins</div><div class="value green">${overallWins}</div></div>
+                        <div class="perf-item"><div class="label">Losses</div><div class="value red">${overallLosses}</div></div>
+                        <div class="perf-item"><div class="label">Expired</div><div class="value" style="color:#888">0</div></div>
+                        <div class="perf-item"><div class="label">Avg PnL</div><div class="value ${overallPnl >= 0 ? 'green' : 'red'}">${overallPnl >= 0 ? '+' : ''}${(overallPnl / Math.max(totalClosed,1)).toFixed(4)}%</div></div>
+                        <div class="perf-item"><div class="label">Active Picks</div><div class="value blue">${totalActive}</div></div>
+                    </div>
+                    <div style="margin-top:12px;font-size:0.8rem;color:#888;">
+                        Best trade: ${bestTradeAll.sym} <span class="pnl-pos">+${bestTradeAll.pnl !== -999 ? bestTradeAll.pnl.toFixed(4) : 0}%</span><br>
+                        Worst trade: ${worstTradeAll.sym} <span class="pnl-neg">${worstTradeAll.pnl !== 999 ? worstTradeAll.pnl.toFixed(4) : 0}%</span>
+                    </div>
+                </div>`;
+
+            document.getElementById('perf-body').innerHTML = withTrades.map((a, i) => {
+                const avgPnl = a.totalPnl / a.closed;
+                return `<tr>
+                    <td>${i+1}</td>
+                    <td>${a.id}</td>
+                    <td class="pnl-pos">${a.wins}</td>
+                    <td class="pnl-neg">${a.losses}</td>
+                    <td class="${a.wr >= 50 ? 'pnl-pos' : 'pnl-neg'}">${a.wr.toFixed(1)}%</td>
+                    <td class="${avgPnl >= 0 ? 'pnl-pos' : 'pnl-neg'}">${avgPnl >= 0 ? '+' : ''}${avgPnl.toFixed(2)}%</td>
+                    <td class="pnl-pos">${a.bestTrade !== -999 ? '+' + a.bestTrade.toFixed(2) + '%' : '--'}</td>
+                    <td class="pnl-neg">${a.worstTrade !== 999 ? a.worstTrade.toFixed(2) + '%' : '--'}</td>
+                    <td class="${a.totalPnl >= 0 ? 'pnl-pos' : 'pnl-neg'}">${a.totalPnl >= 0 ? '+' : ''}${a.totalPnl.toFixed(2)}%</td>
+                </tr>`;
+            }).join('') || '<tr><td colspan="9" style="text-align:center;color:#888">No closed trades yet</td></tr>';
+
+            // === VOLATILITY / RUG PULL TAB ===
+            // Detect potential rug pulls: huge pump (>30%) then reversal, or meme coins with extreme moves
+            const rugWarnings = [];
+            const volatileCoins = [];
+
+            for (const p of [...allActive, ...allClosed]) {
+                const sym = p.symbol || p.pair || '';
+                const entry = parseFloat(p.entryPrice || p.entry_price || 0);
+                const cur = parseFloat(p.currentPrice || p.current_price || p.exitPrice || 0);
+                if (!entry || !cur) continue;
+                const change = ((cur - entry) / entry) * 100;
+                const absChange = Math.abs(change);
+
+                if (absChange > 5) {
+                    volatileCoins.push({sym, change, entry, cur, algo: p.algo, closed: !!p.closed});
+                }
+                // Rug pull warning: meme coin dropped >20% after entry
+                if (change < -20 && (p.algo || '').match(/meme|pump|velocity/)) {
+                    rugWarnings.push({sym, change, algo: p.algo, entry, cur});
+                }
+                // Extreme pump warning: >50% gain could be manipulation
+                if (change > 50) {
+                    rugWarnings.push({sym, change, algo: p.algo, entry, cur, type: 'PUMP'});
+                }
+            }
+
+            volatileCoins.sort((a,b) => Math.abs(b.change) - Math.abs(a.change));
+
+            const rugHtml = rugWarnings.length > 0
+                ? rugWarnings.map(r => `<div class="rug-warning">
+                    <div class="title">${r.type === 'PUMP' ? '⚠️ EXTREME PUMP' : '🔴 POTENTIAL RUG PULL'}: ${r.sym}</div>
+                    <div class="detail">Algorithm: ${r.algo} | Entry: ${fmtPrice(r.entry)} → ${fmtPrice(r.cur)} (${r.change >= 0 ? '+' : ''}${r.change.toFixed(2)}%)</div>
+                </div>`).join('')
+                : '<div style="text-align:center;color:#888;padding:30px;">No rug pull warnings at this time. Monitoring active picks for extreme drops.</div>';
+            document.getElementById('rug-warnings').innerHTML = `<h3 style="color:#ef4444;margin-bottom:12px;">⚠️ Rug Pull / Manipulation Alerts</h3>${rugHtml}`;
+
+            const volHtml = volatileCoins.length > 0
+                ? volatileCoins.slice(0, 30).map(v => `<div class="volatility-card">
+                    <div>
+                        <div class="vol-symbol">${v.sym}</div>
+                        <div style="font-size:0.75rem;color:#888">${v.algo} ${v.closed ? '(closed)' : '(active)'}</div>
+                    </div>
+                    <div class="vol-metric"><div class="label">Change</div><div class="value ${v.change >= 0 ? 'pnl-pos' : 'pnl-neg'}">${v.change >= 0 ? '+' : ''}${v.change.toFixed(2)}%</div></div>
+                    <div class="vol-metric"><div class="label">Entry</div><div class="value">${fmtPrice(v.entry)}</div></div>
+                    <div class="vol-metric"><div class="label">Current</div><div class="value">${fmtPrice(v.cur)}</div></div>
+                </div>`).join('')
+                : '<div style="text-align:center;color:#888;padding:30px;">No extreme movers detected.</div>';
+            document.getElementById('volatility-list').innerHTML = `<h3 style="color:#f59e0b;margin:20px 0 12px;">📊 Top Volatile Movers (>5% move)</h3>${volHtml}`;
+
+            // === AUDIT LOG TAB ===
+            const auditEntries = [];
+            for (const p of allClosed.slice(-30)) {
+                auditEntries.push({
+                    time: p.exitDate || p.entryDate || p.timestamp || '',
+                    algo: p.algo,
+                    sym: p.symbol || p.pair || '',
+                    action: (parseFloat(p.pnlPct || p.pnl_pct || 0)) >= 0 ? 'TP HIT' : 'SL HIT',
+                    detail: `PnL: ${(parseFloat(p.pnlPct || p.pnl_pct || 0)).toFixed(2)}% | ${p.outcome || p.exitReason || 'resolved'}`
+                });
+            }
+            auditEntries.sort((a,b) => (b.time || '').localeCompare(a.time || ''));
+            document.getElementById('audit-body').innerHTML = auditEntries.length > 0
+                ? auditEntries.map(a => {
+                    let dt = '';
+                    try { dt = new Date(a.time).toLocaleString('en-US', {timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'}); } catch(e) { dt = a.time; }
+                    return `<tr><td style="font-size:0.8rem">${dt}</td><td>${a.algo}</td><td class="symbol">${a.sym}</td><td>${a.action}</td><td style="font-size:0.8rem;color:#888">${a.detail}</td></tr>`;
+                }).join('')
+                : '<tr><td colspan="5" style="text-align:center;color:#888">No audit entries yet</td></tr>';
+
+            // Update timestamp
+            document.getElementById('last-updated').textContent =
+                `Data as of: ${updatedDate ? updatedDate.toLocaleString('en-US', {timeZone: 'America/New_York'}) : 'Unknown'} EST — auto-refreshes every 5 min`;
+
+        } catch (e) {
+            console.error(e);
+            document.getElementById('picks-body').innerHTML = '<tr><td colspan="8" style="text-align:center;color:#ef4444;">Error loading data: ' + e.message + '</td></tr>';
         }
-        loadData();
-        setInterval(loadData, 300000);
+    }
+
+    loadData();
+    setInterval(loadData, 300000); // 5 min refresh
     </script>
 </body>
 </html>

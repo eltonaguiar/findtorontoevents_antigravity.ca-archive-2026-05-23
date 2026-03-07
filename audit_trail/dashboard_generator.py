@@ -1103,6 +1103,71 @@ def collect_backtest_vs_forward():
         except Exception as e:
             log.warning("Coinglass DB query failed: %s", e)
 
+    # ── Source 6: KIMI competition algorithms (91 algos with forward trading data) ──
+    kimi_comp = _safe_json(ROOT / "riseoftheclaw/data/live_competition.json")
+    if kimi_comp:
+        algos = kimi_comp.get("algorithms", [])
+        if isinstance(algos, dict):
+            algos = list(algos.values())
+        kimi_bt_count = 0
+        for algo in algos:
+            if not isinstance(algo, dict):
+                continue
+            name = algo.get("id", algo.get("name", ""))
+            if not name or name in seen:
+                continue
+            cp = algo.get("closedPicks", algo.get("closedTrades", []))
+            ap = algo.get("activePicks", [])
+            if not cp and not ap:
+                continue
+            wins = sum(1 for t in cp if _float(t.get("pnlPct", t.get("pnl_pct", 0))) > 0)
+            losses = sum(1 for t in cp if _float(t.get("pnlPct", t.get("pnl_pct", 0))) < 0)
+            total = wins + losses
+            fwd_wr = round(wins / total * 100, 1) if total > 0 else None
+            results.append({
+                "strategy": name,
+                "system": "kimi_competition",
+                "bt_wr": None,
+                "fwd_wr": fwd_wr,
+                "decay": None,
+                "bt_trades": 0,
+                "fwd_trades": total,
+                "active_picks": len(ap),
+                "drought_scans": algo.get("droughtScans", 0),
+            })
+            seen.add(name)
+            kimi_bt_count += 1
+        if kimi_bt_count:
+            log.info("  KIMI competition algorithms BT vs FWD: %d", kimi_bt_count)
+
+    # ── Source 7: Backtest rankings from backtest_engine ──
+    bt_rankings = _safe_json(ROOT / "KIMI_RISEOFTHECLAW/data/backtest_rankings.json")
+    if bt_rankings:
+        rankings_list = bt_rankings if isinstance(bt_rankings, list) else bt_rankings.get("rankings", bt_rankings.get("results", []))
+        for r in rankings_list:
+            if not isinstance(r, dict):
+                continue
+            name = r.get("strategy_id", r.get("id", r.get("name", "")))
+            if not name or name in seen:
+                continue
+            bt_wr = r.get("win_rate") or r.get("win_rate_pct")
+            bt_trades = r.get("total_trades", 0) or r.get("trades", 0)
+            bt_sharpe = r.get("sharpe")
+            tier = r.get("tier", r.get("status", ""))
+            results.append({
+                "strategy": name,
+                "system": "backtest_arena",
+                "bt_wr": round(bt_wr, 1) if bt_wr is not None else None,
+                "fwd_wr": None,
+                "decay": None,
+                "bt_trades": bt_trades,
+                "fwd_trades": 0,
+                "bt_sharpe": bt_sharpe,
+                "tier": tier,
+                "eliminated": str(tier).upper() == "ELIMINATED",
+            })
+            seen.add(name)
+
     log.info("BT vs Forward: %d strategies from %d sources",
              len(results), len(set(r.get("system", "") for r in results)))
     return results
@@ -1331,6 +1396,70 @@ def collect_strategy_leaderboard(active, closed):
         except Exception as e:
             log.warning("Coinglass leaderboard query failed: %s", e)
 
+    # ── Source 8: KIMI competition algorithms (91 algos with actual forward picks) ──
+    kimi_comp = _safe_json(ROOT / "riseoftheclaw/data/live_competition.json")
+    if kimi_comp:
+        algos = kimi_comp.get("algorithms", [])
+        if isinstance(algos, dict):
+            algos = list(algos.values())
+        kimi_lb_count = 0
+        for algo in algos:
+            if not isinstance(algo, dict):
+                continue
+            name = algo.get("id", algo.get("name", ""))
+            if not name:
+                continue
+            cp = algo.get("closedPicks", algo.get("closedTrades", []))
+            ap = algo.get("activePicks", [])
+            if name not in strats:
+                strats[name] = _default_strat(name)
+            s = strats[name]
+            # Merge forward data from competition (may have more data than audit picks)
+            kimi_wins = sum(1 for t in cp if _float(t.get("pnlPct", t.get("pnl_pct", 0))) > 0)
+            kimi_losses = sum(1 for t in cp if _float(t.get("pnlPct", t.get("pnl_pct", 0))) < 0)
+            kimi_pnl = sum(_float(t.get("pnlPct", t.get("pnl_pct", 0))) for t in cp)
+            if kimi_wins + kimi_losses > s["fwd_wins"] + s["fwd_losses"]:
+                s["fwd_wins"] = kimi_wins
+                s["fwd_losses"] = kimi_losses
+                s["fwd_trades"] = max(s["fwd_trades"], len(cp))
+                s["fwd_total_pnl"] = kimi_pnl
+                s.setdefault("_win_pnl", 0.0)
+                s["_win_pnl"] = sum(_float(t.get("pnlPct", 0)) for t in cp if _float(t.get("pnlPct", 0)) > 0)
+                s.setdefault("_loss_pnl", 0.0)
+                s["_loss_pnl"] = sum(_float(t.get("pnlPct", 0)) for t in cp if _float(t.get("pnlPct", 0)) < 0)
+            s["systems"].add("kimi_competition")
+            s["portfolio_type"] = s.get("portfolio_type") or "kimi"
+            s["drought_scans"] = algo.get("droughtScans", 0)
+            s["kimi_tier"] = algo.get("tier", "")
+            kimi_lb_count += 1
+        if kimi_lb_count:
+            log.info("  KIMI competition leaderboard: %d algos", kimi_lb_count)
+
+    # ── Source 9: Backtest rankings JSON (from weekly backtest engine) ──
+    bt_rankings = _safe_json(ROOT / "KIMI_RISEOFTHECLAW/data/backtest_rankings.json")
+    if bt_rankings:
+        rankings_list = bt_rankings if isinstance(bt_rankings, list) else bt_rankings.get("rankings", bt_rankings.get("results", []))
+        for r in rankings_list:
+            if not isinstance(r, dict):
+                continue
+            name = r.get("strategy_id", r.get("id", r.get("name", "")))
+            if not name:
+                continue
+            if name not in strats:
+                strats[name] = _default_strat(name)
+            s = strats[name]
+            # Fill BT data if not already richer
+            bt_wr = r.get("win_rate") or r.get("win_rate_pct")
+            bt_trades = r.get("total_trades", 0) or r.get("trades", 0)
+            if s["bt_wr"] is None and bt_wr is not None:
+                s["bt_wr"] = round(bt_wr, 1)
+                s["bt_trades"] = bt_trades
+                s["bt_sharpe"] = r.get("sharpe")
+                s["bt_pf"] = r.get("profit_factor")
+            s["bt_tier"] = r.get("tier", r.get("status", ""))
+            s["bt_eliminated"] = str(s.get("bt_tier", "")).upper() == "ELIMINATED"
+            s["systems"].add("backtest_arena")
+
     # ── Compute final metrics ──
     result = []
     for name, s in strats.items():
@@ -1399,6 +1528,221 @@ def collect_bundles():
     return []
 
 
+def collect_consensus_analysis(active, closed):
+    """Analyze which strategy combinations / consensus signals produce the best results.
+
+    Returns:
+      - consensus_picks: active picks where 2+ systems agree on symbol+direction
+      - algo_consensus_stats: which algorithm combos correlate with wins
+      - symbol_performance: per-symbol win rate across all strategies
+      - holding_period_analysis: best holding periods by strategy/symbol
+    """
+    # === Consensus picks (active): where multiple systems agree ===
+    from collections import defaultdict
+    symbol_dir = defaultdict(list)  # (symbol, direction) -> [pick, ...]
+    for p in active:
+        key = (p.get("symbol", ""), p.get("direction", "BUY"))
+        symbol_dir[key].append(p)
+
+    consensus_picks = []
+    for (sym, direction), picks in symbol_dir.items():
+        if len(picks) < 2 or not sym:
+            continue
+        systems = list(set(p.get("source_system", "") for p in picks))
+        strategies = list(set(p.get("strategy", "") for p in picks if p.get("strategy")))
+        avg_conf = sum(_float(p.get("confidence", 0.5)) for p in picks) / len(picks)
+        consensus_picks.append({
+            "symbol": sym,
+            "direction": direction,
+            "agreement_count": len(picks),
+            "systems": systems,
+            "strategies": strategies,
+            "avg_confidence": round(avg_conf, 3),
+            "certainty": "VERY HIGH" if len(picks) >= 4 else "HIGH" if len(picks) >= 3 else "MODERATE",
+        })
+    consensus_picks.sort(key=lambda x: x["agreement_count"], reverse=True)
+
+    # === Algorithm consensus stats (from closed trades): which combos win ===
+    # Group closed trades by symbol to find where multiple algos agreed
+    sym_closed = defaultdict(list)
+    for p in closed:
+        sym = p.get("symbol", "")
+        if sym:
+            sym_closed[sym].append(p)
+
+    algo_combo_wins = defaultdict(lambda: {"wins": 0, "total": 0, "pnl": 0.0})
+    for sym, trades in sym_closed.items():
+        if len(trades) < 2:
+            continue
+        strategies = sorted(set(t.get("strategy", "") for t in trades if t.get("strategy")))
+        if len(strategies) < 2:
+            continue
+        combo_key = " + ".join(strategies[:4])  # Cap at 4 for readability
+        for t in trades:
+            algo_combo_wins[combo_key]["total"] += 1
+            pnl = _float(t.get("pnl_pct", 0))
+            algo_combo_wins[combo_key]["pnl"] += pnl
+            if pnl > 0:
+                algo_combo_wins[combo_key]["wins"] += 1
+
+    algo_consensus_stats = []
+    for combo, stats in algo_combo_wins.items():
+        if stats["total"] >= 3:
+            wr = round(stats["wins"] / stats["total"] * 100, 1)
+            algo_consensus_stats.append({
+                "combo": combo,
+                "trades": stats["total"],
+                "wins": stats["wins"],
+                "win_rate": wr,
+                "total_pnl": round(stats["pnl"], 2),
+            })
+    algo_consensus_stats.sort(key=lambda x: x["win_rate"], reverse=True)
+
+    # === Per-symbol performance ===
+    sym_perf = defaultdict(lambda: {"wins": 0, "losses": 0, "pnl": 0.0, "strategies": set()})
+    for p in closed:
+        sym = p.get("symbol", "")
+        if not sym:
+            continue
+        pnl = _float(p.get("pnl_pct", 0))
+        sp = sym_perf[sym]
+        sp["pnl"] += pnl
+        sp["strategies"].add(p.get("strategy", ""))
+        if pnl > 0:
+            sp["wins"] += 1
+        elif pnl < 0:
+            sp["losses"] += 1
+
+    symbol_performance = []
+    for sym, sp in sym_perf.items():
+        total = sp["wins"] + sp["losses"]
+        if total < 2:
+            continue
+        symbol_performance.append({
+            "symbol": sym,
+            "trades": total,
+            "wins": sp["wins"],
+            "win_rate": round(sp["wins"] / total * 100, 1),
+            "total_pnl": round(sp["pnl"], 2),
+            "strategy_count": len(sp["strategies"] - {""}),
+        })
+    symbol_performance.sort(key=lambda x: x["win_rate"], reverse=True)
+
+    # === Best holding period analysis ===
+    holding_stats = defaultdict(lambda: {"wins": 0, "losses": 0, "pnl": 0.0})
+    for p in closed:
+        ts_str = p.get("timestamp", "")
+        exit_str = p.get("exit_timestamp", p.get("closed_at", ""))
+        if not ts_str or not exit_str:
+            continue
+        try:
+            ts_open = datetime.fromisoformat(ts_str.replace("Z", "+00:00"))
+            ts_close = datetime.fromisoformat(exit_str.replace("Z", "+00:00"))
+            hours = (ts_close - ts_open).total_seconds() / 3600
+            bucket = "<1h" if hours < 1 else "1-4h" if hours < 4 else "4-12h" if hours < 12 else "12-24h" if hours < 24 else "1-3d" if hours < 72 else "3-7d" if hours < 168 else "7d+"
+            pnl = _float(p.get("pnl_pct", 0))
+            hs = holding_stats[bucket]
+            hs["pnl"] += pnl
+            if pnl > 0:
+                hs["wins"] += 1
+            else:
+                hs["losses"] += 1
+        except Exception:
+            continue
+
+    holding_analysis = []
+    for bucket, hs in holding_stats.items():
+        total = hs["wins"] + hs["losses"]
+        if total < 2:
+            continue
+        holding_analysis.append({
+            "period": bucket,
+            "trades": total,
+            "wins": hs["wins"],
+            "win_rate": round(hs["wins"] / total * 100, 1),
+            "avg_pnl": round(hs["pnl"] / total, 2),
+        })
+
+    log.info("Consensus: %d consensus picks, %d algo combos, %d symbols, %d holding periods",
+             len(consensus_picks), len(algo_consensus_stats), len(symbol_performance), len(holding_analysis))
+
+    return {
+        "consensus_picks": consensus_picks[:50],
+        "algo_consensus_stats": algo_consensus_stats[:30],
+        "symbol_performance": symbol_performance[:50],
+        "holding_period_analysis": holding_analysis,
+    }
+
+
+def collect_volatility_tracking(active, closed):
+    """Track extreme volatility moves and potential rug pulls across all picks.
+
+    Returns alerts for:
+      - Extreme pumps (>30% gain from entry)
+      - Potential rug pulls (>20% drop on meme/penny coins)
+      - High volatility movers (>10% move either direction)
+    """
+    alerts = []
+    volatile_movers = []
+
+    for p in active + closed:
+        sym = p.get("symbol", "")
+        entry = _float(p.get("entry_price", 0))
+        current = _float(p.get("current_price", p.get("exit_price", 0)))
+        if not sym or not entry or not current:
+            continue
+        pnl_pct = ((current - entry) / entry) * 100
+        abs_move = abs(pnl_pct)
+        strat = p.get("strategy", "")
+        source = p.get("source_system", "")
+        is_meme = any(kw in strat.lower() for kw in ["meme", "pump", "velocity", "penny"])
+        is_meme = is_meme or any(kw in sym.upper() for kw in ["DOGE", "SHIB", "PEPE", "FLOKI", "BONK", "WIF", "MEME"])
+
+        if abs_move > 10:
+            volatile_movers.append({
+                "symbol": sym,
+                "strategy": strat,
+                "source": source,
+                "entry_price": entry,
+                "current_price": current,
+                "pnl_pct": round(pnl_pct, 2),
+                "status": p.get("status", "OPEN"),
+                "is_meme": is_meme,
+            })
+
+        # Rug pull alert: meme/penny coin dropped >20%
+        if pnl_pct < -20 and is_meme:
+            alerts.append({
+                "type": "RUG_PULL",
+                "severity": "HIGH" if pnl_pct < -40 else "MEDIUM",
+                "symbol": sym,
+                "strategy": strat,
+                "pnl_pct": round(pnl_pct, 2),
+                "entry_price": entry,
+                "current_price": current,
+            })
+        # Extreme pump alert: >50% gain (potential manipulation)
+        elif pnl_pct > 50:
+            alerts.append({
+                "type": "EXTREME_PUMP",
+                "severity": "HIGH" if pnl_pct > 100 else "MEDIUM",
+                "symbol": sym,
+                "strategy": strat,
+                "pnl_pct": round(pnl_pct, 2),
+                "entry_price": entry,
+                "current_price": current,
+            })
+
+    volatile_movers.sort(key=lambda x: abs(x["pnl_pct"]), reverse=True)
+    alerts.sort(key=lambda x: abs(x["pnl_pct"]), reverse=True)
+
+    log.info("Volatility: %d alerts, %d volatile movers (>10%% move)", len(alerts), len(volatile_movers))
+    return {
+        "alerts": alerts[:30],
+        "volatile_movers": volatile_movers[:50],
+    }
+
+
 # ── Main generator ──
 
 def generate():
@@ -1414,6 +1758,8 @@ def generate():
     bt_vs_fwd = collect_backtest_vs_forward()
     bundles = collect_bundles()
     leaderboard = collect_strategy_leaderboard(active, closed)
+    consensus = collect_consensus_analysis(active, closed)
+    volatility = collect_volatility_tracking(active, closed)
 
     # Summary stats
     total_active = len(active)
@@ -1552,6 +1898,8 @@ def generate():
         "bundles": bundles,
         "leaderboard": leaderboard,
         "conflicts": _detect_conflicts(active),
+        "consensus": consensus,
+        "volatility": volatility,
         "audit_events": audit_events,
         "filter_events": filter_events,
     }
