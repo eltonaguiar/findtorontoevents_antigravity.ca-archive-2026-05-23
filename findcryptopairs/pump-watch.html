@@ -118,6 +118,7 @@
 
         <!-- Score Movers Tab -->
         <div class="tab-content" id="tab-movers">
+            <div id="movers-header" style="margin-bottom:12px;font-size:0.85rem;color:#888;"></div>
             <table>
                 <thead>
                     <tr>
@@ -128,12 +129,13 @@
                         <th>Closed</th>
                         <th>Win Rate</th>
                         <th>Avg PnL</th>
+                        <th>Last Pick (EST)</th>
                         <th>Drought</th>
                         <th>Status</th>
                     </tr>
                 </thead>
                 <tbody id="movers-body">
-                    <tr><td colspan="9" style="text-align:center; color:#888;">Loading...</td></tr>
+                    <tr><td colspan="10" style="text-align:center; color:#888;">Loading...</td></tr>
                 </tbody>
             </table>
         </div>
@@ -365,6 +367,7 @@
 
                 // Stats per algorithm
                 let wins = 0, losses = 0, totalPnl = 0, bestTrade = -999, worstTrade = 999;
+                let lastPickTime = '';
                 for (const t of cp) {
                     const pnl = parseFloat(t.pnlPct || t.pnl_pct || 0);
                     if (pnl > 0) wins++;
@@ -372,6 +375,12 @@
                     totalPnl += pnl;
                     if (pnl > bestTrade) bestTrade = pnl;
                     if (pnl < worstTrade) worstTrade = pnl;
+                    const ts = t.entryDate || t.timestamp || t.created_at || '';
+                    if (ts > lastPickTime) lastPickTime = ts;
+                }
+                for (const p of ap) {
+                    const ts = p.entryDate || p.timestamp || p.created_at || '';
+                    if (ts > lastPickTime) lastPickTime = ts;
                 }
                 const wr = (wins + losses) > 0 ? (wins / (wins + losses) * 100) : 0;
                 const avgPnl = cp.length > 0 ? totalPnl / cp.length : 0;
@@ -379,7 +388,7 @@
                 algoStats.push({
                     id, cat, active: ap.length, closed: cp.length,
                     wins, losses, wr, avgPnl, totalPnl, bestTrade, worstTrade,
-                    drought, isPump: PUMP_ALGOS.includes(id),
+                    drought, isPump: PUMP_ALGOS.includes(id), lastPickTime,
                 });
 
                 totalScanned += drought + ap.length + cp.length;
@@ -463,6 +472,12 @@
             }
 
             // === SCORE MOVERS TAB ===
+            const scanTimeEST = updatedDate
+                ? updatedDate.toLocaleString('en-US', {timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit'})
+                : 'Unknown';
+            document.getElementById('movers-header').innerHTML =
+                `<strong>Last scan:</strong> ${scanTimeEST} EST &mdash; ${algos.length} algorithms tracked across crypto, stocks, forex &amp; meme coins`;
+
             algoStats.sort((a,b) => b.closed - a.closed || b.wr - a.wr);
             document.getElementById('movers-body').innerHTML = algoStats.map((a, i) => {
                 const catColor = ALGO_CATEGORIES[a.cat] || '#888';
@@ -472,6 +487,12 @@
                                a.drought >= 100 ? '<span class="badge badge-low">DROUGHT</span>' :
                                a.active > 0 ? '<span class="badge badge-active">ACTIVE</span>' :
                                '<span class="badge badge-closed">IDLE</span>';
+                let lastPickEST = '--';
+                if (a.lastPickTime) {
+                    try {
+                        lastPickEST = new Date(a.lastPickTime).toLocaleString('en-US', {timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'});
+                    } catch(e) { lastPickEST = a.lastPickTime; }
+                }
                 return `<tr>
                     <td>${i+1}</td>
                     <td><div class="algo-row"><span class="algo-icon" style="background:${catColor}"></span>${a.id}</div></td>
@@ -480,6 +501,7 @@
                     <td>${a.closed}</td>
                     <td class="${wrCls}">${a.closed > 0 ? a.wr.toFixed(1) + '%' : '--'}</td>
                     <td class="${a.avgPnl >= 0 ? 'pnl-pos' : 'pnl-neg'}">${a.closed > 0 ? (a.avgPnl >= 0 ? '+' : '') + a.avgPnl.toFixed(2) + '%' : '--'}</td>
+                    <td style="font-size:0.8rem;color:#aaa">${lastPickEST}</td>
                     <td style="${droughtCls}">${a.drought}</td>
                     <td>${status}</td>
                 </tr>`;
