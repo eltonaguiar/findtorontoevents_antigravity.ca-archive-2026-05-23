@@ -907,7 +907,7 @@
         </div>
         <div class="kpi">
             <div class="label">R:R Ratio</div>
-            <div class="value">2.5:1</div>
+            <div class="value" id="kpiRR">2.5:1</div>
             <div class="detail">reward / risk</div>
         </div>
     </div>
@@ -1322,6 +1322,9 @@
             pnlEl.textContent = pnl != null ? (pnl >= 0 ? '+' : '') + fmt(pnl) + '%' : '\u2014';
             pnlEl.parentElement.className = 'kpi ' + (pnl > 0 ? 'green' : pnl < 0 ? 'red' : '');
             document.getElementById('kpiPF').textContent = sc.profit_factor != null ? fmt(sc.profit_factor) : '\u2014';
+            var avgW = sc.avg_win_pct || 0;
+            var avgL = Math.abs(sc.avg_loss_pct || 0);
+            document.getElementById('kpiRR').textContent = avgL > 0 ? fmt(avgW / avgL, 1) + ':1' : '2.5:1';
 
             // Transparency
             var rt = document.getElementById('resolvedTotal');
@@ -1376,21 +1379,29 @@
                 rb.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text3);padding:24px">Picks appear here as they resolve.</td></tr>';
             } else {
                 var rrows = [];
-                history.sort(function (a, b) { return new Date(b.resolved_at || 0) - new Date(a.resolved_at || 0); });
+                history.sort(function (a, b) { return new Date(b.resolved_at || b.entry_time || 0) - new Date(a.resolved_at || a.entry_time || 0); });
                 for (var k = 0; k < history.length; k++) {
                     var h = history[k];
-                    var oc = h.outcome || '';
-                    var ocCls = oc === 'TP_HIT' ? 'tp' : oc === 'SL_HIT' ? 'sl' : 'exp';
+                    // Support both old format (outcome) and new format (exit_reason)
+                    var oc = h.outcome || h.exit_reason || '';
+                    var ocNorm = oc.toUpperCase().replace(/\s+/g, '_');
+                    var ocCls = (ocNorm.indexOf('PROFIT') >= 0 || ocNorm === 'TP_HIT') ? 'tp' : (ocNorm.indexOf('STOP') >= 0 || ocNorm === 'SL_HIT') ? 'sl' : 'exp';
+                    var ocLabel = ocNorm.indexOf('PROFIT') >= 0 ? 'TP HIT' : ocNorm.indexOf('STOP') >= 0 ? 'SL HIT' : oc.replace(/_/g, ' ');
                     var hpnl = h.pnl_pct || 0;
+                    var entryP = h.price || h.entry_price || 0;
+                    var exitP = h.exit_price || (entryP && hpnl ? entryP * (1 + hpnl / 100) : 0);
+                    var score = h.gainer_score || h.score || '';
+                    var pickedAt = h.predicted_at || h.entry_time || h.picked_at || '';
+                    var resolvedAt = h.resolved_at || h.exit_time || '';
                     rrows.push('<tr>' +
                         '<td><strong style="color:#fff">' + (h.symbol || h.coin_id) + '</strong></td>' +
-                        '<td><span class="outcome ' + ocCls + '">' + oc.replace('_', ' ') + '</span></td>' +
-                        '<td class="mono">' + fmtPrice(h.price) + '</td>' +
-                        '<td class="mono">' + fmtPrice(h.exit_price) + '</td>' +
+                        '<td><span class="outcome ' + ocCls + '">' + ocLabel + '</span></td>' +
+                        '<td class="mono">' + fmtPrice(entryP) + '</td>' +
+                        '<td class="mono">' + fmtPrice(exitP) + '</td>' +
                         '<td class="mono ' + (hpnl >= 0 ? 'pnl-pos' : 'pnl-neg') + '">' + (hpnl >= 0 ? '+' : '') + fmt(hpnl) + '%</td>' +
-                        '<td class="mono" style="color:' + scColor(h.gainer_score || 0) + '">' + (h.gainer_score || '\u2014') + '</td>' +
-                        '<td style="color:var(--text3);font-size:11px">' + fmtEST(h.predicted_at) + '</td>' +
-                        '<td style="color:var(--text3);font-size:11px">' + fmtEST(h.resolved_at) + '</td>' +
+                        '<td class="mono" style="color:' + scColor(score || 0) + '">' + (score || '\u2014') + '</td>' +
+                        '<td style="color:var(--text3);font-size:11px">' + fmtEST(pickedAt) + '</td>' +
+                        '<td style="color:var(--text3);font-size:11px">' + fmtEST(resolvedAt) + '</td>' +
                         '</tr>');
                 }
                 rb.innerHTML = rrows.join('');
