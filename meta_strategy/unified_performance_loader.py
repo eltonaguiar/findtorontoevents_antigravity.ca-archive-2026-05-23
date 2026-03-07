@@ -149,25 +149,46 @@ def load_baby_strategies() -> list[dict]:
             for s in strats:
                 if not isinstance(s, dict):
                     continue
-                vs = s.get("verification_summary", {})
-                if not isinstance(vs, dict):
-                    vs = {}
+                # Primary: backtest_metrics (the actual field name in the JSON)
+                bm = s.get("backtest_metrics", {})
+                if not isinstance(bm, dict):
+                    bm = {}
+                # Forward metrics for strategies in paper trading
+                fm = s.get("forward_metrics", {})
+                if not isinstance(fm, dict):
+                    fm = {}
+                # Forward trades list for realized P/L
+                fwd_trades = s.get("forward_trades", [])
+                if not isinstance(fwd_trades, list):
+                    fwd_trades = []
+                fwd_wins = sum(1 for t in fwd_trades if isinstance(t, dict) and (t.get("pnl_pct", 0) or 0) > 0)
+                fwd_pnl = sum(t.get("pnl_pct", 0) or 0 for t in fwd_trades if isinstance(t, dict))
+
+                bt_trades = bm.get("total_trades", 0) or 0
+                bt_wr = bm.get("win_rate", 0) or 0
+                bt_wins = int(bt_trades * (bt_wr / 100.0 if bt_wr > 1 else bt_wr))
+
                 strategies.append({
-                    "name": s.get("strategy_name", "unknown"),
+                    "name": s.get("name", s.get("strategy_name", "unknown")),
                     "source": "baby_strategies",
-                    "source_type": "backtest",
-                    "trades": vs.get("total_trades", 0),
-                    "wins": vs.get("wins", 0),
-                    "losses": vs.get("losses", 0),
-                    "win_rate": vs.get("win_rate", 0),
-                    "avg_pnl_pct": vs.get("avg_return_pct", 0),
-                    "total_pnl_pct": vs.get("total_return_pct", 0),
-                    "sharpe": vs.get("sharpe_ratio", 0),
-                    "max_drawdown": vs.get("max_drawdown_pct", 0),
-                    "profit_factor": vs.get("profit_factor", 0),
+                    "source_type": "forward" if fwd_trades else "backtest",
+                    "trades": len(fwd_trades) if fwd_trades else bt_trades,
+                    "wins": fwd_wins if fwd_trades else bt_wins,
+                    "losses": (len(fwd_trades) - fwd_wins) if fwd_trades else (bt_trades - bt_wins),
+                    "win_rate": bt_wr / 100.0 if bt_wr > 1 else bt_wr,
+                    "forward_win_rate": (fm.get("win_rate", 0) or 0) / 100.0 if (fm.get("win_rate", 0) or 0) > 1 else fm.get("win_rate", 0),
+                    "forward_trades": len(fwd_trades),
+                    "forward_pnl_pct": fwd_pnl,
+                    "avg_pnl_pct": bm.get("total_return", 0) / max(bt_trades, 1) if bt_trades else 0,
+                    "total_pnl_pct": bm.get("total_return", 0) or 0,
+                    "sharpe": bm.get("sharpe", 0) or 0,
+                    "max_drawdown": bm.get("max_drawdown", 0) or 0,
+                    "profit_factor": bm.get("profit_factor", 0) or 0,
                     "p_value": 1.0,
-                    "backtest_passed": s.get("backtest_passed", False),
-                    "in_paper_trading": s.get("in_paper_trading", False),
+                    "status": s.get("status", "unknown"),
+                    "stage": s.get("stage", 0),
+                    "category": s.get("category", ""),
+                    "live_picks": s.get("forward_live_pick_count", 0) or 0,
                 })
 
     # Also try tiered backtest results
@@ -223,7 +244,13 @@ def load_incubator_results() -> list[dict]:
         data = _safe_json_load(jf)
         if not data:
             continue
-        results = data if isinstance(data, list) else data.get("results", [])
+        # Support all JSON formats: raw list, {"results": [...]}, {"rows": [...]}
+        if isinstance(data, list):
+            results = data
+        elif isinstance(data, dict):
+            results = data.get("results", data.get("rows", []))
+        else:
+            results = []
         if not isinstance(results, list):
             continue
         for r in results:

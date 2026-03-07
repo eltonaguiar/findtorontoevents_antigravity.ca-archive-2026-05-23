@@ -53,50 +53,123 @@
         <div class="last-updated" id="last-updated"></div>
     </div>
     <script>
+        // Pump detection algorithms (migrated from pump-watch-live → volume-spike-scout + pump-detector-scout)
+        const PUMP_ALGOS = ['volume-spike-scout', 'pump-detector-scout', 'pump-watch-live'];
+
         async function loadData() {
             try {
-                const res = await fetch('api/algo_competition.php?action=current&_cb=' + Date.now(), {cache: 'no-store'});
-                const data = await res.json();
-                let picks = (data.by_algo && data.by_algo['pump-watch-live']) || [];
-                if (picks.length === 0) {
-                    // Load demo data if no live picks
+                // Try live competition data from KIMI Rise of the Claw (GitHub raw)
+                const sources = [
+                    'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/riseoftheclaw/data/live_competition.json',
+                    'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/KIMI_RISEOFTHECLAW/data/active_picks.json',
+                    'api/pump_watch_demo.json',
+                ];
+                let picks = [];
+                for (const url of sources) {
                     try {
-                        const demoRes = await fetch('api/pump_watch_demo.json', {cache: 'no-store'});
-                        const demoData = await demoRes.json();
-                        picks = (demoData.by_algo && demoData.by_algo['pump-watch-live']) || [];
-                    } catch (e) {
-                        console.error('Failed to load demo data', e);
-                    }
+                        const res = await fetch(url, {cache: 'no-store'});
+                        if (!res.ok) continue;
+                        const data = await res.json();
+
+                        // live_competition.json format: {algorithms: {algo_id: {activePicks: [...]}}}
+                        if (data.algorithms) {
+                            for (const algoId of PUMP_ALGOS) {
+                                const algo = data.algorithms[algoId];
+                                if (!algo) continue;
+                                const ap = algo.activePicks || [];
+                                for (const p of ap) {
+                                    picks.push({
+                                        symbol: p.symbol || p.pair || '',
+                                        entry_price: p.entryPrice || p.entry_price || 0,
+                                        current_price: p.currentPrice || p.current_price || p.entryPrice || 0,
+                                        pnl_pct: p.pnlPct || p.pnl_pct || 0,
+                                        confidence: (p.confidence || p.signal_strength || 70) >= 70 ? 'HIGH' : 'MEDIUM',
+                                        tp_pct: p.tpPct || p.tp_pct || '5',
+                                        sl_pct: p.slPct || p.sl_pct || '3',
+                                        created_at: p.timestamp || p.created_at || p.entryDate || '',
+                                        algo: algoId,
+                                    });
+                                }
+                                // Also show closed trades for context
+                                const closed = algo.closedTrades || [];
+                                for (const t of closed.slice(-5)) {
+                                    picks.push({
+                                        symbol: t.symbol || '',
+                                        entry_price: t.entryPrice || 0,
+                                        current_price: t.exitPrice || t.entryPrice || 0,
+                                        pnl_pct: t.pnlPct || 0,
+                                        confidence: t.outcome === 'TP' ? 'HIGH' : 'LOW',
+                                        tp_pct: '-', sl_pct: '-',
+                                        created_at: t.exitDate || t.entryDate || '',
+                                        algo: algoId,
+                                        closed: true,
+                                    });
+                                }
+                            }
+                        }
+
+                        // active_picks.json format: {activePicks: [...]} or [{...}]
+                        if (!data.algorithms) {
+                            const ap = data.activePicks || (Array.isArray(data) ? data : []);
+                            for (const p of ap) {
+                                const algo = (p.algorithm || p.algo || '').toLowerCase();
+                                if (PUMP_ALGOS.some(a => algo.includes(a.replace(/-/g, '')) || algo.includes('pump') || algo.includes('spike'))) {
+                                    picks.push({
+                                        symbol: p.symbol || p.pair || '',
+                                        entry_price: p.entryPrice || p.entry_price || 0,
+                                        current_price: p.currentPrice || p.current_price || 0,
+                                        pnl_pct: p.pnlPct || p.pnl_pct || 0,
+                                        confidence: 'MEDIUM',
+                                        tp_pct: p.tpPct || '5', sl_pct: p.slPct || '3',
+                                        created_at: p.timestamp || p.created_at || '',
+                                        algo: algo,
+                                    });
+                                }
+                            }
+                        }
+
+                        // Old demo format: {by_algo: {'pump-watch-live': [...]}}
+                        if (data.by_algo) {
+                            for (const algoId of PUMP_ALGOS) {
+                                const ap = data.by_algo[algoId] || [];
+                                picks.push(...ap.map(p => ({...p, algo: algoId})));
+                            }
+                        }
+
+                        if (picks.length > 0) break;
+                    } catch (e) { continue; }
                 }
+
                 const tbody = document.getElementById('picks-body');
                 if (picks.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#888;">No active pump‑watch picks.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#888;">No active pump‑watch picks. Scanner runs every 15 min via KIMI Rise of the Claw.</td></tr>';
                 } else {
                     tbody.innerHTML = picks.map(p => {
-                        const pnl = parseFloat(p.pnl_pct);
-                        const pickTime = new Date(p.created_at + ' UTC').toLocaleString('en-US', {timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'});
-                        return `
-                            <tr>
-                                <td><span class="symbol">${p.symbol}</span></td>
-                                <td>$${parseFloat(p.entry_price).toFixed(6)} → $${parseFloat(p.current_price).toFixed(6)}</td>
-                                <td class="${pnl >= 0 ? 'pnl-pos' : 'pnl-neg'}">${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}%</td>
-                                <td><span style="padding:2px 8px;border-radius:4px;font-size:0.75rem;font-weight:bold;background:${p.confidence === 'HIGH' ? '#22c55e' : p.confidence === 'MEDIUM' ? '#f59e0b' : '#6b7280'};color:${p.confidence === 'MEDIUM' ? 'black' : 'white'};">${p.confidence}</span></td>
-                                <td>${p.tp_pct}%/${p.sl_pct}%</td>
-                                <td style="font-size:0.8rem;color:#888;">${pickTime} EST</td>
-                            </tr>
-                        `;
+                        const pnl = parseFloat(p.pnl_pct) || 0;
+                        const entry = parseFloat(p.entry_price) || 0;
+                        const current = parseFloat(p.current_price) || entry;
+                        let pickTime = '';
+                        try { pickTime = new Date(p.created_at).toLocaleString('en-US', {timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'}); } catch(e) {}
+                        const closedTag = p.closed ? ' <span style="font-size:.7rem;color:#888">(closed)</span>' : '';
+                        return `<tr>
+                            <td><span class="symbol">${p.symbol}</span>${closedTag}</td>
+                            <td>$${entry.toFixed(entry < 1 ? 6 : 2)} → $${current.toFixed(current < 1 ? 6 : 2)}</td>
+                            <td class="${pnl >= 0 ? 'pnl-pos' : 'pnl-neg'}">${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}%</td>
+                            <td><span style="padding:2px 8px;border-radius:4px;font-size:0.75rem;font-weight:bold;background:${p.confidence === 'HIGH' ? '#22c55e' : p.confidence === 'MEDIUM' ? '#f59e0b' : '#6b7280'};color:${p.confidence === 'MEDIUM' ? 'black' : 'white'};">${p.confidence}</span></td>
+                            <td>${p.tp_pct}%/${p.sl_pct}%</td>
+                            <td style="font-size:0.8rem;color:#888;">${pickTime} EST</td>
+                        </tr>`;
                     }).join('');
                 }
-                // Update last refreshed time
                 const now = new Date();
-                document.getElementById('last-updated').textContent = 'Data refreshed: ' + now.toLocaleString('en-US', {timeZone: 'America/New_York'}); + ' EST';
+                document.getElementById('last-updated').textContent = 'Data refreshed: ' + now.toLocaleString('en-US', {timeZone: 'America/New_York'}) + ' EST';
             } catch (e) {
                 console.error(e);
                 document.getElementById('picks-body').innerHTML = '<tr><td colspan="6" style="text-align:center;color:#ef4444;">Error loading data.</td></tr>';
             }
         }
         loadData();
-        setInterval(loadData, 300000); // refresh every 5 minutes
+        setInterval(loadData, 300000);
     </script>
 </body>
 </html>

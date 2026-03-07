@@ -54,9 +54,34 @@ def fetch_json(url, retries=2):
 # ===================================================================== #
 
 def fetch_all_usdt_tickers():
-    """Get 24hr ticker for all USDT pairs, return top 50 by quoteVolume."""
-    data = fetch_json("https://api.binance.com/api/v3/ticker/24hr")
+    """Get 24hr ticker for all USDT pairs, return top 50 by quoteVolume.
+    Falls back to alternate Binance endpoints if primary is geo-blocked (HTTP 451).
+    """
+    # Try multiple Binance API endpoints (some regions block api.binance.com)
+    endpoints = [
+        "https://api.binance.com/api/v3/ticker/24hr",
+        "https://api1.binance.com/api/v3/ticker/24hr",
+        "https://api2.binance.com/api/v3/ticker/24hr",
+        "https://api3.binance.com/api/v3/ticker/24hr",
+        "https://api4.binance.com/api/v3/ticker/24hr",
+        "https://data-api.binance.vision/api/v3/ticker/24hr",
+    ]
+    data = None
+    for ep in endpoints:
+        data = fetch_json(ep)
+        if data:
+            break
     if not data:
+        # Last resort: try CoinGecko for top coins
+        print("  [WARN] All Binance endpoints failed, trying CoinGecko fallback...")
+        cg = fetch_json("https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=volume_desc&per_page=50&page=1&sparkline=false&price_change_percentage=24h")
+        if cg:
+            return [{
+                "symbol": (c.get("symbol", "").upper() + "USDT"),
+                "price": float(c.get("current_price", 0)),
+                "change_pct": float(c.get("price_change_percentage_24h", 0) or 0),
+                "quote_volume": float(c.get("total_volume", 0)),
+            } for c in cg if c.get("current_price")]
         return []
     usdt = []
     for d in data:
@@ -78,11 +103,17 @@ def fetch_all_usdt_tickers():
 
 def fetch_klines(symbol, interval="1h", limit=100):
     """Fetch hourly klines from Binance. Returns list of OHLCV dicts."""
-    url = (
-        f"https://api.binance.com/api/v3/klines"
-        f"?symbol={symbol}&interval={interval}&limit={limit}"
-    )
-    data = fetch_json(url)
+    bases = [
+        "https://api.binance.com", "https://api1.binance.com",
+        "https://api2.binance.com", "https://api3.binance.com",
+        "https://data-api.binance.vision",
+    ]
+    data = None
+    for base in bases:
+        url = f"{base}/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}"
+        data = fetch_json(url)
+        if data:
+            break
     if not data or len(data) < 2:
         return None
     candles = []

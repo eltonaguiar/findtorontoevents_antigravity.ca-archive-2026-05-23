@@ -305,6 +305,27 @@ JSON_PICK_SOURCES = [
     # incubator_fwd handled separately below (open_trades key)
     # claude_gainer handled separately below (needs direction=BUY default + tp1_price remap)
     ("ml_crypto_pred",       "ml_crypto_predictor/enhanced_models/live_picks/active_picks.json", None),
+    # ── Additional systems wired 2026-03-06 ──
+    ("riseoftheclaw",        "riseoftheclaw/data/active_picks.json",                             None),
+    ("crypto_gainer_ml",     "crypto_gainer_ml/tracker/live_picks.json",                         None),
+    ("abc_forward_a",        "ml_battleground/abc_forward_test/data/approach_a_picks.json",      None),
+    ("abc_forward_b",        "ml_battleground/abc_forward_test/data/approach_b_picks.json",      None),
+    ("abc_forward_c",        "ml_battleground/abc_forward_test/data/approach_c_picks.json",      None),
+    ("fc_crypto_pro",        "data/fc_crypto_pro_picks.json",                                    None),
+    ("aggregated_picks",     "data/aggregated_picks.json",                                       None),
+    ("signal_aggregator",    "signal_aggregator/data/master_picks_tracker.json",                  None),
+    ("kimi_live_signals",    "KIMI_RISEOFTHECLAW/data/live_signals_now.json",                     None),
+    ("kimi_signal_tracking", "riseoftheclaw/data/signal_tracking.json",                           None),
+    ("goldmine_unified",     "data/goldmine/unified_picks.json",                                  None),
+    ("incubator_gainer",     "incubator/agents/claude_code_01/data/gainer_scores_latest.json",   None),
+    # ── Stock & Multi-Asset systems ──
+    ("stocks_competition",   "STOCKS/competition/forward_picks.json",                             None),
+    ("stocks_crypto_comp",   "STOCKS/competition/competition-crypto.json",                        None),
+    ("stocks_forex_comp",    "STOCKS/competition/competition-forex.json",                         None),
+    ("stocks_penny_comp",    "STOCKS/competition/competition-penny_stocks.json",                  None),
+    ("stocks_meme_comp",     "STOCKS/competition/competition-meme_coins.json",                    None),
+    ("goldmine_stocks",      "data/goldmine/stock_picks.json",                                    None),
+    ("goldmine_meme",        "data/goldmine/meme_winners.json",                                   None),
 ]
 
 PORTFOLIO_SOURCES = [
@@ -563,6 +584,53 @@ def collect_all_picks():
         if bsd_count:
             sources_loaded += 1
             log.info("  Baby strats forward trades: %d", bsd_count)
+
+    # KIMI Rise of the Claw — live_competition.json (closed trades per algorithm)
+    kimi_comp = _safe_json(ROOT / "riseoftheclaw/data/live_competition.json")
+    if kimi_comp:
+        kimi_closed_count = 0
+        algos = kimi_comp.get("algorithms", [])
+        if isinstance(algos, dict):
+            algos = list(algos.values())
+        for algo in algos:
+            if not isinstance(algo, dict):
+                continue
+            algo_name = algo.get("id", algo.get("name", "kimi_unknown"))
+            for t in algo.get("closedPicks", algo.get("closedTrades", [])):
+                if not isinstance(t, dict):
+                    continue
+                pick = {
+                    "symbol": t.get("symbol", t.get("pair", "")),
+                    "direction": "BUY" if str(t.get("signal", "BUY")).upper() in ("BUY", "LONG") else "SELL",
+                    "entry_price": t.get("entryPrice", t.get("entry_price", 0)),
+                    "take_profit": t.get("tp", 0),
+                    "stop_loss": t.get("sl", 0),
+                    "pnl_pct": t.get("pnlPct", t.get("pnl_pct", 0)),
+                    "strategy": algo_name,
+                    "timestamp": t.get("exitDate", t.get("entryDate", "")),
+                    "exit_reason": t.get("outcome", t.get("exitReason", "")),
+                    "confidence": t.get("confidence", 0.6),
+                }
+                closed.append(_normalize_pick(pick, "kimi_riseoftheclaw", "CLOSED"))
+                kimi_closed_count += 1
+            # Also pick up active picks per algorithm
+            for p in algo.get("activePicks", []):
+                if not isinstance(p, dict):
+                    continue
+                pick = {
+                    "symbol": p.get("symbol", p.get("pair", "")),
+                    "direction": "BUY" if str(p.get("signal", "BUY")).upper() in ("BUY", "LONG") else "SELL",
+                    "entry_price": p.get("entryPrice", p.get("entry_price", 0)),
+                    "take_profit": p.get("tp", 0),
+                    "stop_loss": p.get("sl", 0),
+                    "strategy": algo_name,
+                    "timestamp": p.get("entryDate", p.get("timestamp", "")),
+                    "confidence": p.get("confidence", 0.6),
+                }
+                active.append(_normalize_pick(pick, "kimi_riseoftheclaw", "OPEN"))
+        if kimi_closed_count:
+            sources_loaded += 1
+            log.info("  KIMI live_competition closed trades: %d", kimi_closed_count)
 
     # Incubator forward signals
     inc = _safe_json(ROOT / "incubator/backtest_results/forward_signals.json")

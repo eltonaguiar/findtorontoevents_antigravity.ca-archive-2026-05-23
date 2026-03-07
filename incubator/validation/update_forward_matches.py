@@ -159,7 +159,7 @@ def _daily_from_trades(trades: List[Trade]) -> List[Dict[str, Any]]:
         b["pnl"] += float(t.pnl)
         b["pnl_pct"] += float(t.pnl_pct) * 100.0
         b["trades"] += 1
-        if float(t.pnl) > 0:
+        if float(t.pnl_pct) > 0:
             b["wins"] += 1
         else:
             b["losses"] += 1

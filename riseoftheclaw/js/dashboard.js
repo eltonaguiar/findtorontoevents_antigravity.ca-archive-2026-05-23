@@ -4,9 +4,74 @@ let refreshInterval = null;
 let currentCategory = 'all';
 let currentSort = 'return';
 
+// ── Live Price Refresh via CoinGecko ──
+const SYMBOL_TO_COINGECKO = {
+    'BTC-USD': 'bitcoin', 'ETH-USD': 'ethereum', 'SOL-USD': 'solana',
+    'DOGE-USD': 'dogecoin', 'ADA-USD': 'cardano', 'XRP-USD': 'ripple',
+    'DOT-USD': 'polkadot', 'AVAX-USD': 'avalanche-2', 'LINK-USD': 'chainlink',
+    'ATOM-USD': 'cosmos', 'NEAR-USD': 'near', 'FIL-USD': 'filecoin',
+    'SHIB-USD': 'shiba-inu', 'PEPE-USD': 'pepe', 'WIF-USD': 'dogwifcoin',
+    'BONK-USD': 'bonk', 'MATIC-USD': 'matic-network', 'ARB-USD': 'arbitrum',
+    'OP-USD': 'optimism', 'APT-USD': 'aptos', 'SUI-USD': 'sui',
+    'INJ-USD': 'injective-protocol', 'TIA-USD': 'celestia',
+    'RENDER-USD': 'render-token', 'FET-USD': 'fetch-ai',
+    'RNDR-USD': 'render-token', 'COIN': 'bitcoin',
+};
+
+async function refreshLivePrices() {
+    if (!currentData || !currentData.algorithms) return;
+    // Collect all symbols from active picks
+    const symbols = new Set();
+    currentData.algorithms.forEach(function(algo) {
+        (algo.activePicks || []).forEach(function(p) {
+            const sym = (p.symbol || p.pair || '').toUpperCase();
+            if (sym && SYMBOL_TO_COINGECKO[sym]) symbols.add(sym);
+        });
+    });
+    if (symbols.size === 0) return;
+    const cgIds = [...symbols].map(s => SYMBOL_TO_COINGECKO[s]).filter(Boolean);
+    const unique = [...new Set(cgIds)];
+    if (unique.length === 0) return;
+    try {
+        const resp = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=' + unique.join(',') + '&vs_currencies=usd', {cache: 'no-store'});
+        if (!resp.ok) return;
+        const prices = await resp.json();
+        // Build symbol → price map
+        const priceMap = {};
+        for (const sym of symbols) {
+            const cgId = SYMBOL_TO_COINGECKO[sym];
+            if (cgId && prices[cgId] && prices[cgId].usd) {
+                priceMap[sym] = prices[cgId].usd;
+            }
+        }
+        // Update active picks in-place
+        let updated = 0;
+        currentData.algorithms.forEach(function(algo) {
+            (algo.activePicks || []).forEach(function(p) {
+                const sym = (p.symbol || p.pair || '').toUpperCase();
+                if (priceMap[sym]) {
+                    p.currentPrice = priceMap[sym];
+                    const entry = p.entryPrice || 0;
+                    if (entry > 0) p.pnlPct = ((priceMap[sym] - entry) / entry * 100);
+                    updated++;
+                }
+            });
+        });
+        if (updated > 0) {
+            console.log('[PriceRefresh] Updated ' + updated + ' active pick prices');
+            renderActivePicks(currentData);
+        }
+    } catch (e) {
+        console.warn('[PriceRefresh] CoinGecko fetch failed:', e.message);
+    }
+}
+
 // Initialize dashboard
 document.addEventListener('DOMContentLoaded', async () => {
     await loadDashboardData();
+    // Refresh live prices immediately, then every 2 minutes
+    setTimeout(refreshLivePrices, 2000);
+    setInterval(refreshLivePrices, 120000);
     startAutoRefresh();
     updateLastUpdated();
 });

@@ -229,13 +229,13 @@ function mapStrategy(s) {
     : null;
   const forwardPnlFromPaper = toNum(s?.paper_trading?.current_pnl);
 
-  // Compute forward metrics from raw trades when pre-computed fields are null
+  // Compute forward metrics from raw trades — always prefer computed from actual trades
   let fwd = normalizeMetrics(s?.forward_metrics || {});
   const fwTrades = Array.isArray(s?.forward_trades) ? s.forward_trades : [];
-  if (fwTrades.length > 0 && (fwd.winRate === null || fwd.sharpe === null)) {
+  if (fwTrades.length > 0) {
     const fm = computeForwardMetrics(fwTrades);
-    if (fwd.winRate === null && fm.wr !== null) fwd.winRate = fm.wr;
-    if (fwd.sharpe === null && fm.sharpe !== null) fwd.sharpe = fm.sharpe;
+    if (fm.wr !== null) fwd.winRate = fm.wr;
+    if (fm.sharpe !== null) fwd.sharpe = fm.sharpe;
     if (fwd.trades <= 0) fwd.trades = fwTrades.length;
   }
 
@@ -720,23 +720,45 @@ function renderBabyStrats() {
 </div>
 ${forwardMissing ? '<div class="trades-count" style="text-align:left;color:#9aa0d1;margin-top:8px"><strong>No forward data yet.</strong> This strategy is in backtest stage. Switch to Backtest mode to see historical results.</div>' : ""}
 ${s.failureReason ? `<div class="trades-count" style="text-align:left;margin-top:8px;color:#999">${s.failureReason}</div>` : ""}
-${
-  s.forwardTrades.length > 0 ||
-  s.forwardLivePicks.length > 0 ||
-  (s.forward.trades > 0 && !forwardMissing)
-    ? `<div class="audit-bar"><span class="realized-label">Realized: <strong class="metric-value ${s.forwardTrades.reduce((a, t) => a + (Number(t.pnl_pct) || 0), 0) >= 0 ? "positive" : "negative"}">${
-        s.forwardTrades.length > 0
-          ? fmtPct(
-              s.forwardTrades.reduce((a, t) => a + (Number(t.pnl_pct) || 0), 0),
-              2,
-              true,
-            )
-          : s.forwardPnlPct !== null
-            ? fmtPct(s.forwardPnlPct, 2, true)
-            : "pending"
-      }</strong></span>${s.forwardLivePicks.length > 0 ? `<span class="unrealized-label">Open: <strong>${s.forwardLivePicks.length}</strong></span>` : ""}<button class="audit-btn" onclick="event.stopPropagation();showTradeAudit('${s.name}')">Audit Trades</button></div>`
-    : ""
-}
+${(() => {
+  const hasTrades = s.forwardTrades.length > 0 || s.forwardLivePicks.length > 0 || (s.forward.trades > 0 && !forwardMissing);
+  if (!hasTrades) return "";
+  const realizedPnl = s.forwardTrades.reduce((a, t) => a + (Number(t.pnl_pct) || 0), 0);
+  const realizedStr = s.forwardTrades.length > 0 ? fmtPct(realizedPnl, 2, true) : s.forwardPnlPct !== null ? fmtPct(s.forwardPnlPct, 2, true) : "pending";
+  const realizedCls = realizedPnl >= 0 ? "positive" : "negative";
+
+  // Last pick date — most recent from closed trades or live picks
+  const dates = [];
+  for (const t of s.forwardTrades) { if (t.exit_time) dates.push(t.exit_time); else if (t.entry_time) dates.push(t.entry_time); }
+  for (const p of s.forwardLivePicks) { if (p.generated_at) dates.push(p.generated_at); else if (p.entry_time) dates.push(p.entry_time); }
+  dates.sort((a, b) => String(b).localeCompare(String(a)));
+  const lastPickDate = dates[0] ? toEST(dates[0]) : "";
+
+  // Unrealized P/L for live picks
+  let unrealizedHtml = "";
+  if (s.forwardLivePicks.length > 0) {
+    let totalUnrealized = 0;
+    let hasPrice = false;
+    for (const p of s.forwardLivePicks) {
+      const sym = p.symbol || "BTCUSDT";
+      const entry = parseFloat(p.entry_price) || 0;
+      let cur = parseFloat(p.current_price) || 0;
+      if (!cur && DASHBOARD_DATA?.prices) {
+        cur = DASHBOARD_DATA.prices[sym] || DASHBOARD_DATA.prices[sym.replace("USDT", "/USDT")] || 0;
+      }
+      if (entry && cur) {
+        const side = String(p.side || p.direction || "BUY").toUpperCase();
+        const pnl = (side === "BUY" || side === "LONG") ? ((cur - entry) / entry) * 100 : ((entry - cur) / entry) * 100;
+        totalUnrealized += pnl;
+        hasPrice = true;
+      }
+    }
+    const uCls = totalUnrealized >= 0 ? "positive" : "negative";
+    unrealizedHtml = `<span class="unrealized-label">Open: <strong>${s.forwardLivePicks.length}</strong>${hasPrice ? ` <span class="metric-value ${uCls}">(${totalUnrealized >= 0 ? "+" : ""}${totalUnrealized.toFixed(2)}%)</span>` : ""}</span>`;
+  }
+
+  return `<div class="audit-bar"><span class="realized-label">Realized: <strong class="metric-value ${realizedCls}">${realizedStr}</strong></span>${unrealizedHtml}${lastPickDate ? `<span class="last-pick-label" style="color:#9aa0d1;font-size:.65rem" title="Most recent pick">Last: ${lastPickDate}</span>` : ""}<button class="audit-btn" onclick="event.stopPropagation();showTradeAudit('${s.name}')">Audit Trades</button></div>`;
+})()}
 </div>`;
     })
     .join("");
