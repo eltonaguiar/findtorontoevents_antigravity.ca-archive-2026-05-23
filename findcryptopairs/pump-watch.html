@@ -37,7 +37,7 @@
         table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
         th { text-align: left; padding: 10px 12px; background: #1a1a25; color: #888; font-weight: 600; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; position: sticky; top: 0; }
         td { padding: 10px 12px; border-bottom: 1px solid #1a1a2a; }
-        tr:hover { background: rgba(255,255,255,0.03); }
+        tr:hover { background: rgba(255,255,255,0.03); cursor: pointer; }
         .symbol { font-weight: bold; color: #22c55e; }
         .pnl-pos { color: #22c55e; font-weight: 600; }
         .pnl-neg { color: #ef4444; font-weight: 600; }
@@ -48,6 +48,19 @@
         .badge-closed { background: #374151; color: #9ca3af; }
         .badge-active { background: rgba(34,197,94,0.2); color: #22c55e; border: 1px solid #22c55e; }
         .badge-eliminated { background: rgba(239,68,68,0.2); color: #ef4444; }
+        .badge-long { background: rgba(34,197,94,0.25); color: #4ade80; font-weight: 700; }
+        .badge-short { background: rgba(239,68,68,0.25); color: #f87171; font-weight: 700; }
+        .badge-crypto { background: rgba(59,130,246,0.2); color: #60a5fa; }
+        .badge-stock { background: rgba(34,197,94,0.2); color: #4ade80; }
+        .badge-forex { background: rgba(245,158,11,0.2); color: #fbbf24; }
+        .badge-meme { background: rgba(239,68,68,0.2); color: #f87171; }
+        .badge-penny { background: rgba(168,85,247,0.2); color: #c084fc; }
+        .filter-bar { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+        .filter-btn { padding: 6px 14px; border-radius: 20px; cursor: pointer; font-size: 0.8rem; font-weight: 600; border: 1px solid #2a2a3a; background: transparent; color: #888; transition: all 0.2s; }
+        .filter-btn:hover { border-color: #555; color: #e0e0f0; }
+        .filter-btn.active { background: #ef4444; color: white; border-color: #ef4444; }
+        .filter-btn.active-green { background: #22c55e; color: white; border-color: #22c55e; }
+        .filter-label { font-size: 0.75rem; color: #666; text-transform: uppercase; letter-spacing: 0.5px; margin-right: 4px; }
         .perf-box { background: #12121c; border: 1px solid #2a2a3a; border-radius: 10px; padding: 20px; margin-bottom: 20px; }
         .perf-box h3 { color: #ef4444; margin-bottom: 15px; }
         .perf-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 15px; }
@@ -97,10 +110,20 @@
 
         <!-- Pump Candidates Tab -->
         <div class="tab-content active" id="tab-candidates">
+            <div class="filter-bar" id="filter-bar">
+                <span class="filter-label">Show:</span>
+                <button class="filter-btn active" id="filter-48h" onclick="toggleFilter('48h')">Last 48h Only</button>
+                <button class="filter-btn active" id="filter-hide-closed" onclick="toggleFilter('closed')">Hide Closed</button>
+                <button class="filter-btn" id="filter-long" onclick="toggleFilter('long')">LONG Only</button>
+                <button class="filter-btn" id="filter-short" onclick="toggleFilter('short')">SHORT Only</button>
+                <span style="margin-left:auto;font-size:0.75rem;color:#666;" id="filter-count"></span>
+            </div>
             <table>
                 <thead>
                     <tr>
                         <th>Coin</th>
+                        <th>Type</th>
+                        <th>Dir</th>
                         <th>Algorithm</th>
                         <th>Entry → Current</th>
                         <th>PnL</th>
@@ -111,7 +134,7 @@
                     </tr>
                 </thead>
                 <tbody id="picks-body">
-                    <tr><td colspan="8" style="text-align:center; color:#888;">Loading data...</td></tr>
+                    <tr><td colspan="10" style="text-align:center; color:#888;">Loading data...</td></tr>
                 </tbody>
             </table>
         </div>
@@ -438,59 +461,13 @@
             document.getElementById('candidate-count').textContent = `${totalActive} candidates loaded. Auto-refreshes via GitHub Actions.`;
 
             // === PUMP CANDIDATES TAB ===
-            const tbody = document.getElementById('picks-body');
-            if (allActive.length === 0 && allClosed.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#888;">No active picks. 91 algorithms scanning every 20 min.</td></tr>';
-            } else {
-                const allPicks = [...allActive, ...allClosed.slice(0, 20)];
-                // Sort by PnL descending (best performers first)
-                allPicks.sort((a, b) => {
-                    const entryA = parseFloat(a.entryPrice || a.entry_price || 0);
-                    const curA = parseFloat(a.currentPrice || a.current_price || a.exitPrice || entryA);
-                    const pnlA = parseFloat(a.pnlPct || a.pnl_pct || (entryA ? ((curA - entryA) / entryA * 100) : 0));
-                    const entryB = parseFloat(b.entryPrice || b.entry_price || 0);
-                    const curB = parseFloat(b.currentPrice || b.current_price || b.exitPrice || entryB);
-                    const pnlB = parseFloat(b.pnlPct || b.pnl_pct || (entryB ? ((curB - entryB) / entryB * 100) : 0));
-                    return pnlB - pnlA;
-                });
-                tbody.innerHTML = allPicks.map(p => {
-                    const sym = p.symbol || p.pair || '??';
-                    const entry = parseFloat(p.entryPrice || p.entry_price || 0);
-                    const cur = parseFloat(p.currentPrice || p.current_price || p.exitPrice || entry);
-                    const pnl = parseFloat(p.pnlPct || p.pnl_pct || (entry ? ((cur - entry) / entry * 100) : 0));
-                    const conf = (p.confidence || p.signal_strength || 60);
-                    const confLabel = conf >= 70 ? 'HIGH' : conf >= 50 ? 'MEDIUM' : 'LOW';
-                    const confCls = conf >= 70 ? 'badge-high' : conf >= 50 ? 'badge-medium' : 'badge-low';
-                    // TP/SL: try percentage fields first, then compute from absolute price vs entry
-                    let tpRaw = p.tpPct || p.tp_pct || p.tp || 0;
-                    let slRaw = p.slPct || p.sl_pct || p.sl || 0;
-                    if (!tpRaw) {
-                        const tpPrice = parseFloat(p.takeProfit || p.take_profit || p.targetPrice || p.target_price || 0);
-                        if (tpPrice && entry) tpRaw = ((tpPrice - entry) / entry * 100).toFixed(1);
-                    }
-                    if (!slRaw) {
-                        const slPrice = parseFloat(p.stopLoss || p.stop_loss || p.stopPrice || p.stop_price || 0);
-                        if (slPrice && entry) slRaw = ((slPrice - entry) / entry * 100).toFixed(1);
-                    }
-                    const tpStr = tpRaw ? (parseFloat(tpRaw) >= 0 ? '+' : '') + parseFloat(tpRaw).toFixed(1) : '--';
-                    const slStr = slRaw ? (parseFloat(slRaw) >= 0 ? '+' : '') + parseFloat(slRaw).toFixed(1) : '--';
-                    let dt = '';
-                    try { dt = new Date(p.timestamp || p.entryDate || p.created_at || '').toLocaleString('en-US', {timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'}); } catch(e) {}
-                    const isClosed = p.closed;
-                    const cat = p.cat || 'crypto';
-                    const catColor = ALGO_CATEGORIES[cat] || '#888';
-                    return `<tr style="${isClosed ? 'opacity:0.6' : ''}">
-                        <td><span class="symbol">${sym}</span></td>
-                        <td><div class="algo-row"><span class="algo-icon" style="background:${catColor}"></span>${p.algo}</div></td>
-                        <td>${fmtPrice(entry)} → ${fmtPrice(cur)}</td>
-                        <td class="${pnl >= 0 ? 'pnl-pos' : 'pnl-neg'}">${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}%</td>
-                        <td><span class="badge ${confCls}">${confLabel}</span></td>
-                        <td><span style="color:${tpStr !== '--' ? '#22c55e' : '#888'}">${tpStr}%</span> / <span style="color:${slStr !== '--' ? '#ef4444' : '#888'}">${slStr}%</span></td>
-                        <td style="font-size:0.8rem;color:#888;">${dt}</td>
-                        <td>${isClosed ? '<span class="badge badge-closed">Closed</span>' : '<span class="badge badge-active">Active</span>'}</td>
-                    </tr>`;
-                }).join('');
-            }
+            // Store globally for filtering
+            window._allActive = allActive;
+            window._allClosed = allClosed;
+            renderCandidates();
+            // Store algoStats globally for drill-down
+            window._algoStats = algoStats;
+            window._allPicks = [...allActive, ...allClosed];
 
             // === SCORE MOVERS TAB ===
             const scanTimeEST = updatedDate
@@ -514,7 +491,7 @@
                         lastPickEST = new Date(a.lastPickTime).toLocaleString('en-US', {timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'});
                     } catch(e) { lastPickEST = a.lastPickTime; }
                 }
-                return `<tr>
+                return `<tr style="cursor:pointer" data-algo="${a.id}" onclick="showPickDetail(this)">
                     <td>${i+1}</td>
                     <td><div class="algo-row"><span class="algo-icon" style="background:${catColor}"></span>${a.id}</div></td>
                     <td style="color:${catColor}">${a.cat}</td>
@@ -561,7 +538,7 @@
 
             document.getElementById('perf-body').innerHTML = withTrades.map((a, i) => {
                 const avgPnl = a.totalPnl / a.closed;
-                return `<tr>
+                return `<tr style="cursor:pointer" data-algo="${a.id}" onclick="showPickDetail(this)">
                     <td>${i+1}</td>
                     <td>${a.id}</td>
                     <td class="pnl-pos">${a.wins}</td>
@@ -611,7 +588,7 @@
             document.getElementById('rug-warnings').innerHTML = `<h3 style="color:#ef4444;margin-bottom:12px;">⚠️ Rug Pull / Manipulation Alerts</h3>${rugHtml}`;
 
             const volHtml = volatileCoins.length > 0
-                ? volatileCoins.slice(0, 30).map(v => `<div class="volatility-card">
+                ? volatileCoins.slice(0, 30).map(v => `<div class="volatility-card" style="cursor:pointer" data-algo="${v.algo}" onclick="showPickDetail(this)">
                     <div>
                         <div class="vol-symbol">${v.sym}</div>
                         <div style="font-size:0.75rem;color:#888">${v.algo} ${v.closed ? '(closed)' : '(active)'}</div>
@@ -639,7 +616,7 @@
                 ? auditEntries.map(a => {
                     let dt = '';
                     try { dt = new Date(a.time).toLocaleString('en-US', {timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'}); } catch(e) { dt = a.time; }
-                    return `<tr><td style="font-size:0.8rem">${dt}</td><td>${a.algo}</td><td class="symbol">${a.sym}</td><td>${a.action}</td><td style="font-size:0.8rem;color:#888">${a.detail}</td></tr>`;
+                    return `<tr data-algo="${a.algo}" onclick="showPickDetail(this)"><td style="font-size:0.8rem">${dt}</td><td>${a.algo}</td><td class="symbol">${a.sym}</td><td>${a.action}</td><td style="font-size:0.8rem;color:#888">${a.detail}</td></tr>`;
                 }).join('')
                 : '<tr><td colspan="5" style="text-align:center;color:#888">No audit entries yet</td></tr>';
 
@@ -649,12 +626,231 @@
 
         } catch (e) {
             console.error(e);
-            document.getElementById('picks-body').innerHTML = '<tr><td colspan="8" style="text-align:center;color:#ef4444;">Error loading data: ' + e.message + '</td></tr>';
+            document.getElementById('picks-body').innerHTML = '<tr><td colspan="10" style="text-align:center;color:#ef4444;">Error loading data: ' + e.message + '</td></tr>';
         }
     }
 
-    loadData();
-    setInterval(loadData, 300000); // 5 min refresh
+    // === FILTERS ===
+    const filters = { '48h': true, closed: true, long: false, short: false };
+    function toggleFilter(key) {
+        if (key === 'long' && !filters.long) { filters.long = true; filters.short = false; }
+        else if (key === 'short' && !filters.short) { filters.short = true; filters.long = false; }
+        else if (key === 'long' || key === 'short') { filters[key] = false; }
+        else { filters[key] = !filters[key]; }
+        document.getElementById('filter-48h').className = 'filter-btn' + (filters['48h'] ? ' active' : '');
+        document.getElementById('filter-hide-closed').className = 'filter-btn' + (filters.closed ? ' active' : '');
+        document.getElementById('filter-long').className = 'filter-btn' + (filters.long ? ' active-green filter-btn' : '');
+        document.getElementById('filter-short').className = 'filter-btn' + (filters.short ? ' active filter-btn' : '');
+        renderCandidates();
+    }
+
+    function detectDirection(p) {
+        // Explicit direction field
+        const dir = (p.direction || p.signal_type || '').toUpperCase();
+        if (dir === 'SHORT' || dir === 'SELL') return 'SHORT';
+        if (dir === 'LONG' || dir === 'BUY') return 'LONG';
+        // Infer from TP/SL: if TP < entry, it's a SHORT
+        const entry = parseFloat(p.entryPrice || p.entry_price || 0);
+        const tp = parseFloat(p.takeProfit || p.take_profit || p.targetPrice || p.target_price || 0);
+        const sl = parseFloat(p.stopLoss || p.stop_loss || p.stopPrice || p.stop_price || 0);
+        if (tp && entry && tp < entry * 0.97) return 'SHORT';
+        if (sl && entry && sl > entry * 1.03) return 'SHORT';
+        return 'LONG';
+    }
+
+    function getAssetClass(sym, cat) {
+        const s = (sym || '').toUpperCase();
+        if (cat === 'stock' || cat === 'penny') return 'stock';
+        if (cat === 'forex') return 'forex';
+        if (cat === 'meme') return 'meme';
+        // Common stocks/ETFs
+        if (['SPY','QQQ','AAPL','MSFT','AMZN','GOOG','TSLA','NVDA','META','GLD','TLT','IWM','COPX','SLV','VDE','COIN'].includes(s.replace(/USDT$/,''))) return 'stock';
+        // Forex pairs
+        if (s.match(/^(EUR|GBP|USD|JPY|AUD|CAD|CHF|NZD)/i) && s.includes('=')) return 'forex';
+        return 'crypto';
+    }
+
+    function progressBar(entry, current, tp, sl, direction) {
+        // Compute how far price has moved toward TP vs SL
+        if (!entry || !tp || !sl || tp === sl) return '<span style="color:#666">--</span>';
+        const isShort = direction === 'SHORT';
+        // Normalize: for LONG, profit = price going up; for SHORT, profit = price going down
+        let progress;
+        if (isShort) {
+            // SHORT: entry is top, TP is below, SL is above
+            const totalRange = sl - tp; // full range from TP to SL
+            const curPos = sl - current; // how far from SL toward TP
+            progress = totalRange > 0 ? (curPos / totalRange) * 100 : 0;
+        } else {
+            // LONG: entry is bottom, TP is above, SL is below
+            const totalRange = tp - sl;
+            const curPos = current - sl;
+            progress = totalRange > 0 ? (curPos / totalRange) * 100 : 0;
+        }
+        progress = Math.max(0, Math.min(100, progress));
+        const entryPct = isShort
+            ? ((sl - entry) / (sl - tp) * 100)
+            : ((entry - sl) / (tp - sl) * 100);
+        const entryPos = Math.max(0, Math.min(100, entryPct));
+        // Color: green if above entry progress, red if below
+        const inProfit = progress > entryPos;
+        const barColor = inProfit ? '#22c55e' : '#ef4444';
+        const bgColor = '#1a1a2a';
+        return `<div style="position:relative;width:100px;height:14px;background:${bgColor};border-radius:7px;overflow:hidden;display:inline-block;vertical-align:middle;" title="Progress: ${progress.toFixed(0)}% toward TP">
+            <div style="width:${progress}%;height:100%;background:${barColor};border-radius:7px;transition:width 0.3s;"></div>
+            <div style="position:absolute;top:0;left:${entryPos}%;width:2px;height:100%;background:#fff;opacity:0.5;" title="Entry"></div>
+            <span style="position:absolute;top:0;left:4px;font-size:9px;line-height:14px;color:#fff;font-weight:600;">${progress.toFixed(0)}%</span>
+        </div>`;
+    }
+
+    function renderCandidates() {
+        const allActive = window._allActive || [];
+        const allClosed = window._allClosed || [];
+        const tbody = document.getElementById('picks-body');
+        const now48h = Date.now() - (48 * 60 * 60 * 1000);
+
+        if (allActive.length === 0 && allClosed.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; color:#888;">No active picks. 91 algorithms scanning every 20 min.</td></tr>';
+            return;
+        }
+
+        let allPicks = [...allActive, ...allClosed];
+        // Apply filters
+        allPicks = allPicks.filter(p => {
+            const isClosed = !!p.closed;
+            if (filters.closed && isClosed) return false;
+            if (filters['48h']) {
+                const t = new Date(p.timestamp || p.entryDate || p.created_at || '1970-01-01').getTime();
+                if (t < now48h) return false;
+            }
+            const dir = detectDirection(p);
+            if (filters.long && dir !== 'LONG') return false;
+            if (filters.short && dir !== 'SHORT') return false;
+            return true;
+        });
+
+        // Sort by date descending (newest first)
+        allPicks.sort((a, b) => {
+            const tA = new Date(a.timestamp || a.entryDate || a.created_at || '1970-01-01').getTime();
+            const tB = new Date(b.timestamp || b.entryDate || b.created_at || '1970-01-01').getTime();
+            return tB - tA;
+        });
+
+        document.getElementById('filter-count').textContent = `${allPicks.length} signals shown`;
+
+        if (allPicks.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; color:#888;">No signals match filters. Try adjusting above.</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = allPicks.map(p => {
+            const sym = p.symbol || p.pair || '??';
+            const entry = parseFloat(p.entryPrice || p.entry_price || 0);
+            const cur = parseFloat(p.currentPrice || p.current_price || p.exitPrice || entry);
+            const pnl = parseFloat(p.pnlPct || p.pnl_pct || (entry ? ((cur - entry) / entry * 100) : 0));
+            const conf = (p.confidence || p.signal_strength || 60);
+            const confLabel = conf >= 70 ? 'HIGH' : conf >= 50 ? 'MEDIUM' : 'LOW';
+            const confCls = conf >= 70 ? 'badge-high' : conf >= 50 ? 'badge-medium' : 'badge-low';
+            const direction = detectDirection(p);
+            const cat = p.cat || 'crypto';
+            const assetClass = getAssetClass(sym, cat);
+            const isClosed = !!p.closed;
+
+            // TP/SL with direction awareness
+            const tpPrice = parseFloat(p.takeProfit || p.take_profit || p.targetPrice || p.target_price || 0);
+            const slPrice = parseFloat(p.stopLoss || p.stop_loss || p.stopPrice || p.stop_price || 0);
+            let tpPct = parseFloat(p.tpPct || p.tp_pct || p.tp || 0);
+            let slPct = parseFloat(p.slPct || p.sl_pct || p.sl || 0);
+            if (!tpPct && tpPrice && entry) tpPct = ((tpPrice - entry) / entry * 100);
+            if (!slPct && slPrice && entry) slPct = ((slPrice - entry) / entry * 100);
+            // For display: show absolute distance for clarity
+            const tpAbs = Math.abs(tpPct);
+            const slAbs = Math.abs(slPct);
+            const tpStr = tpPct ? '+' + tpAbs.toFixed(1) : '--';
+            const slStr = slPct ? '-' + slAbs.toFixed(1) : '--';
+
+            // Progress bar
+            const bar = progressBar(entry, cur, tpPrice || (entry * (1 + tpPct/100)), slPrice || (entry * (1 + slPct/100)), direction);
+
+            // Signal age
+            const sigTime = new Date(p.timestamp || p.entryDate || p.created_at || '').getTime();
+            const ageHrs = sigTime ? Math.round((Date.now() - sigTime) / 3600000) : null;
+            const ageLabel = ageHrs !== null ? (ageHrs < 1 ? '<1h' : ageHrs < 24 ? ageHrs + 'h' : Math.round(ageHrs/24) + 'd') : '';
+            let dt = '';
+            try { dt = new Date(p.timestamp || p.entryDate || p.created_at || '').toLocaleString('en-US', {timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'}); } catch(e) {}
+
+            const staleStyle = ageHrs > 48 ? 'opacity:0.5;' : '';
+            const catColor = ALGO_CATEGORIES[assetClass] || '#888';
+
+            return `<tr style="${isClosed ? 'opacity:0.5;' : ''}${staleStyle}" data-algo="${p.algo}" onclick="showPickDetail(this)" class="pick-row">
+                <td><span class="symbol">${sym}</span></td>
+                <td><span class="badge badge-${assetClass}">${assetClass.toUpperCase()}</span></td>
+                <td><span class="badge badge-${direction.toLowerCase()}">${direction}</span></td>
+                <td><div class="algo-row"><span class="algo-icon" style="background:${catColor}"></span>${p.algo}</div></td>
+                <td>${fmtPrice(entry)} → ${fmtPrice(cur)} ${bar}</td>
+                <td class="${pnl >= 0 ? 'pnl-pos' : 'pnl-neg'}">${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}%</td>
+                <td><span class="badge ${confCls}">${confLabel}</span></td>
+                <td><span style="color:#22c55e">${tpStr}%</span> / <span style="color:#ef4444">${slStr}%</span></td>
+                <td style="font-size:0.8rem;color:#888;">${dt}${ageLabel ? ' <span style="color:'+(ageHrs>48?'#ef4444':'#666')+';font-size:0.7rem">('+ageLabel+' ago)</span>' : ''}</td>
+                <td>${isClosed ? '<span class="badge badge-closed">Closed</span>' : '<span class="badge badge-active">Active</span>'}</td>
+            </tr>`;
+        }).join('');
+    }
+
+    // === DRILL-DOWN: click any row for detail ===
+    function showPickDetail(row) {
+        const algo = row.dataset.algo;
+        if (!algo) return;
+        // Find all picks for this algorithm
+        const stats = (window._algoStats || []).find(a => a.id === algo);
+        const picks = (window._allPicks || []).filter(p => p.algo === algo);
+        const active = picks.filter(p => !p.closed);
+        const closed = picks.filter(p => p.closed);
+        const wins = closed.filter(p => (parseFloat(p.pnlPct || p.pnl_pct || 0)) > 0).length;
+        const losses = closed.length - wins;
+        const wr = closed.length > 0 ? (wins / closed.length * 100).toFixed(1) : '--';
+        const totalPnl = closed.reduce((s, p) => s + parseFloat(p.pnlPct || p.pnl_pct || 0), 0);
+
+        const modal = document.createElement('div');
+        modal.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.8);z-index:1000;display:flex;align-items:center;justify-content:center;';
+        modal.onclick = e => { if (e.target === modal) modal.remove(); };
+
+        let picksHtml = picks.slice(0, 20).map(p => {
+            const sym = p.symbol || p.pair || '';
+            const pnl = parseFloat(p.pnlPct || p.pnl_pct || 0);
+            const dir = detectDirection(p);
+            let dt = '';
+            try { dt = new Date(p.timestamp || p.entryDate || p.created_at || '').toLocaleString('en-US', {timeZone:'America/New_York', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'}); } catch(e) {}
+            return `<tr>
+                <td class="symbol">${sym}</td>
+                <td><span class="badge badge-${dir.toLowerCase()}">${dir}</span></td>
+                <td>${fmtPrice(parseFloat(p.entryPrice || p.entry_price || 0))}</td>
+                <td class="${pnl >= 0 ? 'pnl-pos' : 'pnl-neg'}">${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}%</td>
+                <td style="font-size:0.8rem">${dt}</td>
+                <td>${p.closed ? '<span class="badge badge-closed">Closed</span>' : '<span class="badge badge-active">Active</span>'}</td>
+            </tr>`;
+        }).join('');
+
+        modal.innerHTML = `<div style="background:#12121c;border:1px solid #2a2a3a;border-radius:12px;padding:24px;max-width:700px;width:90%;max-height:80vh;overflow-y:auto;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+                <h3 style="color:#ef4444;">${algo}</h3>
+                <button onclick="this.closest('div[style*=fixed]').remove()" style="background:none;border:none;color:#888;font-size:1.5rem;cursor:pointer;">&times;</button>
+            </div>
+            <div class="perf-grid" style="margin-bottom:16px;">
+                <div class="perf-item"><div class="label">Win Rate</div><div class="value ${parseFloat(wr)>=50?'green':'red'}">${wr}%</div></div>
+                <div class="perf-item"><div class="label">Wins</div><div class="value green">${wins}</div></div>
+                <div class="perf-item"><div class="label">Losses</div><div class="value red">${losses}</div></div>
+                <div class="perf-item"><div class="label">Total PnL</div><div class="value ${totalPnl>=0?'green':'red'}">${totalPnl>=0?'+':''}${totalPnl.toFixed(2)}%</div></div>
+                <div class="perf-item"><div class="label">Active</div><div class="value blue">${active.length}</div></div>
+                <div class="perf-item"><div class="label">Closed</div><div class="value">${closed.length}</div></div>
+            </div>
+            <table style="width:100%;font-size:0.8rem;">
+                <thead><tr><th>Symbol</th><th>Dir</th><th>Entry</th><th>PnL</th><th>Date</th><th>Status</th></tr></thead>
+                <tbody>${picksHtml || '<tr><td colspan="6" style="text-align:center;color:#888">No picks</td></tr>'}</tbody>
+            </table>
+        </div>`;
+        document.body.appendChild(modal);
+    }
     </script>
 </body>
 </html>
