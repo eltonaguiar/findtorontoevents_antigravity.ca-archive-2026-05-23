@@ -1425,6 +1425,35 @@
     <div class="status-box loading">Loading picks...</div>
   </div>
 
+  <!-- STRATEGY GLOSSARY -->
+  <div class="section-header" style="margin-top:32px;">
+    <div class="section-title">Strategy Glossary</div>
+    <div class="section-line"></div>
+    <div class="section-badge" id="glossary-badge">-- strategies</div>
+  </div>
+
+  <div style="margin-bottom:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+    <input type="text" id="glossary-search" placeholder="Search strategies..." style="background:var(--card);border:1px solid var(--border);border-radius:6px;padding:8px 12px;color:var(--text);font-family:var(--mono);font-size:12px;width:260px;">
+    <select id="glossary-cat-filter" style="background:var(--card);border:1px solid var(--border);border-radius:6px;padding:8px 10px;color:var(--text);font-family:var(--mono);font-size:11px;">
+      <option value="">All Categories</option>
+      <option value="crypto">Crypto</option>
+      <option value="forex">Forex</option>
+      <option value="equity">Equity</option>
+    </select>
+    <select id="glossary-style-filter" style="background:var(--card);border:1px solid var(--border);border-radius:6px;padding:8px 10px;color:var(--text);font-family:var(--mono);font-size:11px;">
+      <option value="">All Styles</option>
+      <option value="momentum">Momentum</option>
+      <option value="reversal">Reversal</option>
+      <option value="breakout">Breakout</option>
+      <option value="carry">Carry</option>
+      <option value="seasonal">Seasonal</option>
+    </select>
+  </div>
+
+  <div id="glossary-container" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px;">
+    <div class="status-box loading">Loading glossary...</div>
+  </div>
+
   <!-- AUDIT LOG -->
   <div class="section-header" style="margin-top:32px;">
     <div class="section-title">Audit Log</div>
@@ -2365,6 +2394,7 @@ function renderAll() {
   renderSystemHealth();
   renderLeaderboard();
   renderStrategyGuide();
+  renderGlossary();
   buildFilterBar();
   renderPicks();
   renderAuditLog();
@@ -2872,6 +2902,78 @@ function toggleStrategyDetail(stratName, detailId, row) {
 
   panel.innerHTML = html;
 }
+
+// ── STRATEGY GLOSSARY SECTION ─────────────────────────────────────────────────
+function renderGlossary() {
+  const container = document.getElementById('glossary-container');
+  const badge = document.getElementById('glossary-badge');
+  const searchVal = (document.getElementById('glossary-search')?.value || '').toLowerCase();
+  const catVal = document.getElementById('glossary-cat-filter')?.value || '';
+  const styleVal = document.getElementById('glossary-style-filter')?.value || '';
+
+  const entries = Object.entries(STRATEGY_GLOSSARY).filter(([key, g]) => {
+    if (catVal && g.category !== catVal) return false;
+    if (styleVal && g.style !== styleVal) return false;
+    if (searchVal && !key.includes(searchVal) && !(g.name || '').toLowerCase().includes(searchVal) && !(g.explain || '').toLowerCase().includes(searchVal)) return false;
+    return true;
+  }).sort((a, b) => (a[1].name || a[0]).localeCompare(b[1].name || b[0]));
+
+  badge.textContent = `${entries.length} strategies documented`;
+
+  if (!entries.length) {
+    container.innerHTML = '<div style="color:var(--text-muted);padding:20px;text-align:center;">No matching strategies found.</div>';
+    return;
+  }
+
+  // Check if strategy has performance data
+  const perfLookup = (key) => strategyPerf[key] || null;
+
+  container.innerHTML = entries.map(([key, g]) => {
+    const perf = perfLookup(key);
+    const catColor = g.category === 'crypto' ? 'var(--purple)' : g.category === 'forex' ? 'var(--blue)' : g.category === 'equity' ? 'var(--orange)' : 'var(--border)';
+    const styleColor = g.style === 'momentum' ? 'var(--green)' : g.style === 'reversal' ? 'var(--orange)' : g.style === 'breakout' ? 'var(--blue)' : 'var(--text-muted)';
+
+    let perfHtml = '';
+    if (perf && perf.closed_picks > 0) {
+      const wr = (perf.win_rate * 100).toFixed(0);
+      const wrColor = perf.win_rate >= 0.5 ? 'var(--green)' : perf.win_rate >= 0.35 ? 'var(--yellow)' : 'var(--red)';
+      const pnl = perf.total_pnl_dollar || 0;
+      const pnlColor = pnl >= 0 ? 'var(--green)' : 'var(--red)';
+      perfHtml = `<div style="display:flex;gap:12px;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-family:var(--mono);font-size:11px;">
+        <span style="color:${wrColor}">${wr}% WR</span>
+        <span>${perf.closed_picks} trades</span>
+        <span style="color:${pnlColor}">${formatPnl(pnl)}</span>
+      </div>`;
+    } else {
+      perfHtml = `<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:10px;color:var(--text-muted);">No live performance data yet</div>`;
+    }
+
+    return `<div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px;position:relative;overflow:hidden;">
+      <div style="position:absolute;top:0;left:0;right:0;height:2px;background:${catColor};"></div>
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;">
+        <div style="font-weight:700;font-size:13px;color:var(--text);">${escHtml(g.name || key.replace(/_/g, ' '))}</div>
+        <div style="display:flex;gap:4px;">
+          ${g.category ? `<span style="background:${catColor};padding:2px 6px;border-radius:4px;font-size:9px;text-transform:uppercase;color:#fff;">${escHtml(g.category)}</span>` : ''}
+          ${g.style ? `<span style="border:1px solid ${styleColor};padding:2px 6px;border-radius:4px;font-size:9px;text-transform:uppercase;color:${styleColor};">${escHtml(g.style)}</span>` : ''}
+        </div>
+      </div>
+      <div style="font-size:12px;line-height:1.5;color:var(--text-dim);margin-bottom:4px;">${escHtml(g.explain)}</div>
+      ${g.source ? `<div style="font-size:10px;color:var(--text-muted);margin-top:4px;">\uD83D\uDCDA ${escHtml(g.source)}</div>` : ''}
+      ${perfHtml}
+    </div>`;
+  }).join('');
+}
+
+// Wire glossary filters
+document.addEventListener('DOMContentLoaded', () => {
+  let debounce;
+  const gs = document.getElementById('glossary-search');
+  if (gs) gs.addEventListener('input', () => { clearTimeout(debounce); debounce = setTimeout(renderGlossary, 200); });
+  const gc = document.getElementById('glossary-cat-filter');
+  if (gc) gc.addEventListener('change', renderGlossary);
+  const gst = document.getElementById('glossary-style-filter');
+  if (gst) gst.addEventListener('change', renderGlossary);
+});
 
 // ── FILTER STATE ──────────────────────────────────────────────────────────────
 const filterState = { category: 'all', direction: 'all', strategy: 'all', status: 'active' };
