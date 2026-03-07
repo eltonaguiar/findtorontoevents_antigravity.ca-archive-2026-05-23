@@ -64,9 +64,14 @@ jobs:
       - name: Full cycle (validate + generate + tweak)
         if: steps.mode.outputs.mode == 'full-cycle'
         working-directory: alpha_engine
+        env:
+          ALPHA_CONFLUENCE: "1"
+          ALPHA_TOURNAMENT: "1"
+          ALPHA_MIN_FAMILIES: "2"
         run: |
           echo "============================================"
           echo "  ALPHA ENGINE v2.0 - Premium Signal Service"
+          echo "  Confluence + Tournament System ACTIVE"
           echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
           echo "============================================"
           python production_scanner.py
@@ -220,6 +225,11 @@ jobs:
             echo "No DISCORD_WEBHOOK_FRESHPICKS set, skipping"
           fi
 
+      - name: Push Alpha Engine picks to Audit Trail
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python alpha_engine/audit_push.py 2>&1 || echo "Alpha audit push failed (non-fatal)"
+
       # ── Commit results to git ──
       - name: Commit results
         if: steps.mode.outputs.mode != 'report'
@@ -230,6 +240,7 @@ jobs:
           git add alpha_engine/data/
           git add alpha_engine/data/freshpicks_sent.json 2>/dev/null || true
           git add data/freshpicks_gate_state.json 2>/dev/null || true
+          git add data/audit_trail.db 2>/dev/null || true
 
           if git diff --cached --quiet; then
             echo "No changes to commit"
