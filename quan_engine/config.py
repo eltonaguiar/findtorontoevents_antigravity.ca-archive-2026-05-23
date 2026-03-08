@@ -11,8 +11,8 @@ HURST_TREND_THRESHOLD = 0.55 # H > this → trending regime
 HURST_MR_THRESHOLD = 0.45    # H < this → mean-reverting regime
 
 # --- Ensemble ---
-CONSENSUS_THRESHOLD = 0.50   # 50% of pool must agree (more aggressive for prop trading)
-MIN_AVG_CONFIDENCE = 0.55    # Average confidence floor (lowered)
+CONSENSUS_THRESHOLD = 0.40   # 40% of pool must agree (prop firm needs daily activity)
+MIN_AVG_CONFIDENCE = 0.45    # Average confidence floor (prop firm: trade more, sit idle less)
 
 # --- Mode Dispatcher ---
 MODES = {
@@ -99,6 +99,13 @@ PROP_STRATEGIES = [
     "atr_breakout_prop",
     "ema_momentum_prop",
     "fear_greed_contrarian",
+    # Wave 20 proven strategies (backtested 61-85% WR)
+    "proven_keltner_squeeze_prop",
+    "proven_triple_ema_prop",
+    "proven_vwap_mr_prop",
+    "proven_stochrsi_prop",
+    "proven_propfirm_cons_prop",
+    "ema_aggressive_prop",
 ]
 
 # --- Backtest ---

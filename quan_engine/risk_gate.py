@@ -58,11 +58,11 @@ class RiskGate:
             result["reason"] = f"{setup.symbol} too correlated with existing positions"
             return result
 
-        # 3. Market health check (relaxed for prop trading)
+        # 3. Market health check (PROP FIRM MODE: must trade daily, can't sit idle)
         health, health_details = check_market_health(fear_greed, btc_df)
+        # Prop firms require daily P&L — reduced sizing but NEVER zero
         if health == MarketHealth.PANIC:
-            # For prop firm challenges, allow trading during panic but reduce size
-            size_multiplier = 0.1  # 10% of normal size during panic
+            size_multiplier = 0.5  # 50% size during panic (was 10% — too aggressive)
         else:
             size_multiplier = 1.0
 
@@ -77,13 +77,16 @@ class RiskGate:
         # 5. Position sizing
         size = self.kelly_size(win_rate, avg_win, avg_loss, setup.mode)
 
-        # Health-based scaling (relaxed for prop trading)
+        # Health-based scaling (PROP FIRM: reduced but never zero)
         if health == MarketHealth.PANIC:
-            size *= size_multiplier  # 0.1 during panic
+            size *= size_multiplier  # 0.5 during panic
         elif health == MarketHealth.WARNING:
-            size *= 0.25
+            size *= 0.5   # Was 0.25 — too restrictive for prop firms
         elif health == MarketHealth.CAUTION:
-            size *= 0.50
+            size *= 0.75  # Was 0.50
+
+        # Prop firm floor: always allow minimum position
+        size = max(size, 0.01)  # 1% minimum position
 
         if size <= 0.001:
             result["reason"] = "Position size too small"

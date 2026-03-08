@@ -111,6 +111,29 @@ try:
 except ImportError as e:
     logger.warning("Could not import FearGreedContrarianStrategy: %s", e)
 
+# Wave 20 proven strategies
+_KeltnerSqueezeStrategy = None
+_TripleEMAPullbackStrategy = None
+_VWAPMeanReversionStrategy = None
+_StochRSIDivergenceStrategy = None
+_PropFirmConservativeStrategy = None
+_EMAMomentumAggressiveStrategy = None
+
+try:
+    from quan_engine.prop_strategies import (
+        KeltnerSqueezeStrategy, TripleEMAPullbackStrategy,
+        VWAPMeanReversionStrategy, StochRSIDivergenceStrategy,
+        PropFirmConservativeStrategy, EMAMomentumAggressiveStrategy,
+    )
+    _KeltnerSqueezeStrategy = KeltnerSqueezeStrategy
+    _TripleEMAPullbackStrategy = TripleEMAPullbackStrategy
+    _VWAPMeanReversionStrategy = VWAPMeanReversionStrategy
+    _StochRSIDivergenceStrategy = StochRSIDivergenceStrategy
+    _PropFirmConservativeStrategy = PropFirmConservativeStrategy
+    _EMAMomentumAggressiveStrategy = EMAMomentumAggressiveStrategy
+except ImportError as e:
+    logger.warning("Could not import Wave 20 proven strategies: %s", e)
+
 
 # ---------------------------------------------------------------------------
 # Registry: strategy_name -> (class_ref, interface_type)
@@ -168,6 +191,31 @@ STRATEGY_REGISTRY: Dict[str, dict] = {
     },
     "fear_greed_contrarian": {
         "cls": _FearGreedContrarianStrategy,
+        "interface": "generate_signals",
+    },
+    # Wave 20 proven strategies
+    "proven_keltner_squeeze_prop": {
+        "cls": _KeltnerSqueezeStrategy,
+        "interface": "generate_signals",
+    },
+    "proven_triple_ema_prop": {
+        "cls": _TripleEMAPullbackStrategy,
+        "interface": "generate_signals",
+    },
+    "proven_vwap_mr_prop": {
+        "cls": _VWAPMeanReversionStrategy,
+        "interface": "generate_signals",
+    },
+    "proven_stochrsi_prop": {
+        "cls": _StochRSIDivergenceStrategy,
+        "interface": "generate_signals",
+    },
+    "proven_propfirm_cons_prop": {
+        "cls": _PropFirmConservativeStrategy,
+        "interface": "generate_signals",
+    },
+    "ema_aggressive_prop": {
+        "cls": _EMAMomentumAggressiveStrategy,
         "interface": "generate_signals",
     },
 }
