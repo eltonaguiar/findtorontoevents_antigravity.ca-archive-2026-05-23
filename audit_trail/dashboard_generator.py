@@ -906,6 +906,14 @@ def collect_system_stats(active, closed):
                 s["losses"] += 1
                 s["loss_pnl"] += pnl
 
+    # Ensure all registered JSON_PICK_SOURCES appear even with 0 picks
+    for sys_name, _, _ in JSON_PICK_SOURCES:
+        if sys_name not in systems:
+            systems[sys_name] = {"active": 0, "closed": 0, "wins": 0, "losses": 0,
+                                  "total_pnl": 0.0, "win_pnl": 0.0, "loss_pnl": 0.0,
+                                  "asset_classes": {"CRYPTO"}, "last_ts": "",
+                                  "pnl_series": []}
+
     result = []
     for name, s in sorted(systems.items()):
         total = s["wins"] + s["losses"]
