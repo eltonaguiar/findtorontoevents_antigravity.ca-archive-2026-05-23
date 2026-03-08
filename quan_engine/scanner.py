@@ -24,6 +24,12 @@ from typing import Dict, List, Optional
 import numpy as np
 import pandas as pd
 
+try:
+    import yfinance as yf
+    HAS_YFINANCE = True
+except ImportError:
+    HAS_YFINANCE = False
+
 # Ensure project root is on path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
@@ -34,6 +40,24 @@ from quan_engine.mode_dispatcher import ModeDispatcher
 from quan_engine.risk_gate import RiskGate
 from quan_engine.forward_tracker import ForwardTracker
 from quan_engine.strategy_pool import StrategyPool
+
+# Binance symbol -> yfinance ticker mapping
+_YF_MAP = {
+    "BTCUSDT": "BTC-USD", "ETHUSDT": "ETH-USD", "SOLUSDT": "SOL-USD",
+    "BNBUSDT": "BNB-USD", "DOGEUSDT": "DOGE-USD", "XRPUSDT": "XRP-USD",
+    "ADAUSDT": "ADA-USD", "AVAXUSDT": "AVAX-USD", "DOTUSDT": "DOT-USD",
+    "MATICUSDT": "MATIC-USD", "LTCUSDT": "LTC-USD", "LINKUSDT": "LINK-USD",
+    "UNIUSDT": "UNI-USD", "AAVEUSDT": "AAVE-USD", "ATOMUSDT": "ATOM-USD",
+    "NEARUSDT": "NEAR-USD", "APTUSDT": "APT-USD", "SUIUSDT": "SUI-USD",
+    "TONUSDT": "TON-USD", "ICPUSDT": "ICP-USD", "ARBUSDT": "ARB-USD",
+    "OPUSDT": "OP-USD", "MKRUSDT": "MKR-USD", "INJUSDT": "INJ-USD",
+    "FETUSDT": "FET-USD", "TIAUSDT": "TIA-USD", "SEIUSDT": "SEI-USD",
+    "JUPUSDT": "JUP-USD", "WIFUSDT": "WIF-USD", "PEPEUSDT": "PEPE-USD",
+    "FILUSDT": "FIL-USD", "TRXUSDT": "TRX-USD", "ETCUSDT": "ETC-USD",
+    "ALGOUSDT": "ALGO-USD", "XLMUSDT": "XLM-USD", "VETUSDT": "VET-USD",
+    "HBARUSDT": "HBAR-USD", "SANDUSDT": "SAND-USD", "MANAUSDT": "MANA-USD",
+    "AXSUSDT": "AXS-USD",
+}
 
 logging.basicConfig(
     level=logging.INFO,

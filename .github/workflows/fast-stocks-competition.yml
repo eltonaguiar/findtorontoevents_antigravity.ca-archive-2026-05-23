@@ -1,0 +1,72 @@
+name: Fast Stocks Competition — High Frequency Scanner
+
+on:
+  schedule:
+    - cron: "0 14 * * 1-5"    # Monday-Friday at 14:00 UTC (9:00 AM EST - market open)
+  workflow_dispatch:
+    inputs:
+      force_refresh:
+        description: 'Force refresh of all signals'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+
+concurrency:
+  group: fast-stocks-competition
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Run Fast Stocks Competition
+        env:
+          FORCE_REFRESH: ${{ github.event.inputs.force_refresh || 'false' }}
+        run: |
+          echo "=== Fast Stocks Competition Scanner ==="
+          if [ "$FORCE_REFRESH" = "true" ]; then
+            echo "🔄 FORCE REFRESH ENABLED — Clearing existing picks"
+            rm -f STOCKS/competition/fast_forward_picks.json
+          fi
+          cd STOCKS/competition
+          python run_fast_competition.py
+
+      - name: Regenerate Dashboard
+        run: |
+          echo "=== Regenerating Audit Dashboard ==="
+          python -m audit_trail.dashboard_generator
+
+      - name: Commit and push changes
+        run: |
+          git config --global user.name "GitHub Actions"
+          git config --global user.email "actions@github.com"
+
+          # Check if there are changes to commit
+          if git diff --quiet && git diff --staged --quiet; then
+            echo "No changes to commit"
+          else
+            echo "Committing fast stocks competition results..."
+            git add STOCKS/competition/fast_forward_picks.json
+            git add audit_trail/data/dashboard_payload.json
+            git add audit_dashboard/index.html
+            git commit -m "🤖 Fast Stocks Competition: $(date +'%Y-%m-%d %H:%M') [AUTO]"
+            git push
+          fi

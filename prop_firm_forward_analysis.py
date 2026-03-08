@@ -27,6 +27,9 @@ class PropFirmForwardAnalysis:
         # Calculate prop firm specific metrics
         self._calculate_prop_firm_metrics()
 
+        # Extract trade-by-trade data for auditability
+        self._extract_trade_by_trade_data()
+
         # Analyze drawdown patterns
         self._analyze_drawdown_patterns()
 
@@ -157,6 +160,50 @@ class PropFirmForwardAnalysis:
         }
 
         print(f"✅ Prop firm metrics calculated: {win_rate:.1f}% WR, {total_trades} trades")
+
+    def _extract_trade_by_trade_data(self):
+        """Extract individual trade data for auditability"""
+        print("📊 Extracting trade-by-trade data...")
+
+        battleground = self.forward_data.get('battleground', [])
+
+        if not battleground:
+            return []
+
+        trade_details = []
+        cumulative_return = 0
+        trade_number = 1
+
+        for trade in battleground:
+            if isinstance(trade, dict) and 'pnl_pct' in trade:
+                pnl_pct = trade['pnl_pct']
+                cumulative_return += pnl_pct
+
+                # Extract additional trade information if available
+                trade_info = {
+                    'trade_number': trade_number,
+                    'pnl_pct': pnl_pct,
+                    'pnl_usd': trade.get('pnl_usd', 0),
+                    'symbol': trade.get('symbol', 'Unknown'),
+                    'direction': trade.get('direction', 'Unknown'),
+                    'entry_price': trade.get('entry_price', 0),
+                    'exit_price': trade.get('exit_price', 0),
+                    'entry_time': trade.get('entry_time', ''),
+                    'exit_time': trade.get('exit_time', ''),
+                    'strategy': trade.get('strategy', 'Unknown'),
+                    'timeframe': trade.get('timeframe', 'Unknown'),
+                    'cumulative_return': cumulative_return,
+                    'is_win': pnl_pct > 0,
+                    'trade_type': 'win' if pnl_pct > 0 else 'loss'
+                }
+
+                trade_details.append(trade_info)
+                trade_number += 1
+
+        self.trade_by_trade_data = trade_details
+        print(f"✅ Extracted {len(trade_details)} individual trades for audit")
+
+        return trade_details
 
     def _analyze_drawdown_patterns(self):
         """Analyze drawdown patterns for prop firm compliance"""

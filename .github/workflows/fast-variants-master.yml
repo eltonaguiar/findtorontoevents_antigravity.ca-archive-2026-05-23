@@ -1,0 +1,134 @@
+name: Fast Trading Variants — Master Scheduler
+
+on:
+  schedule:
+    - cron: "0 13 * * 1-5"    # Monday-Friday at 13:00 UTC (8:00 AM EST - pre-market)
+  workflow_dispatch:
+    inputs:
+      run_stocks:
+        description: 'Run fast stocks competition'
+        required: false
+        default: 'true'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+      run_crypto:
+        description: 'Run mercury2 fast crypto'
+        required: false
+        default: 'true'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+      force_refresh:
+        description: 'Force refresh of all signals'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+
+concurrency:
+  group: fast-variants-master
+  cancel-in-progress: false  # Allow parallel runs
+
+permissions:
+  contents: write
+
+jobs:
+  fast-stocks:
+    if: github.event.inputs.run_stocks == 'true' || github.event.schedule
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Run Fast Stocks Competition
+        env:
+          FORCE_REFRESH: ${{ github.event.inputs.force_refresh || 'false' }}
+        run: |
+          echo "=== Fast Stocks Competition Scanner ==="
+          if [ "$FORCE_REFRESH" = "true" ]; then
+            echo "🔄 FORCE REFRESH ENABLED — Clearing existing picks"
+            rm -f STOCKS/competition/fast_forward_picks.json
+          fi
+          cd STOCKS/competition
+          python run_fast_competition.py
+
+  mercury2-fast:
+    if: github.event.inputs.run_crypto == 'true' || github.event.schedule
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Run Mercury2 Fast Scanner
+        env:
+          FORCE_REFRESH: ${{ github.event.inputs.force_refresh || 'false' }}
+        run: |
+          echo "=== Mercury2 Fast Crypto Scanner ==="
+          if [ "$FORCE_REFRESH" = "true" ]; then
+            echo "🔄 FORCE REFRESH ENABLED — Clearing existing picks"
+            rm -f mercury2/mercury2_fast_picks.json
+          fi
+          cd mercury2
+          python mercury2_fast.py
+
+  regenerate-dashboard:
+    needs: [fast-stocks, mercury2-fast]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Regenerate Dashboard
+        run: |
+          echo "=== Regenerating Audit Dashboard ==="
+          python -m audit_trail.dashboard_generator
+
+      - name: Commit and push changes
+        run: |
+          git config --global user.name "GitHub Actions"
+          git config --global user.email "actions@github.com"
+
+          # Check if there are changes to commit
+          if git diff --quiet && git diff --staged --quiet; then
+            echo "No changes to commit"
+          else
+            echo "Committing fast variants results..."
+            git add STOCKS/competition/fast_forward_picks.json
+            git add mercury2/mercury2_fast_picks.json
+            git add audit_trail/data/dashboard_payload.json
+            git add audit_dashboard/index.html
+            git commit -m "⚡ Fast Variants Update: $(date +'%Y-%m-%d %H:%M') [AUTO]"
+            git push
+          fi
