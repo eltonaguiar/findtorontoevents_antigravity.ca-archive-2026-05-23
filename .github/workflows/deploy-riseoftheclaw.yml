@@ -272,10 +272,11 @@ jobs:
           # Alpha Engine dashboards
           cp alpha_engine/live_dashboard.html _site/alpha/index.html
           cp alpha_engine/premium_dashboard.html _site/alpha/premium.html
+          cp alpha_engine/performance.html _site/alpha/performance.html
 
           # Alpha Engine data (for dashboard fallback fetching)
           mkdir -p _site/alpha/data
-          for f in premium_signals.json active_picks.json closed_picks.json strategy_performance.json; do
+          for f in premium_signals.json active_picks.json closed_picks.json strategy_performance.json track_record.json; do
             [ -f "alpha_engine/data/$f" ] && cp "alpha_engine/data/$f" "_site/alpha/data/$f"
           done
 
