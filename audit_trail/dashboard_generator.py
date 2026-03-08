@@ -333,6 +333,8 @@ JSON_PICK_SOURCES = [
     ("claude_gainer_st",     "claude_gainer_ml/tracker/short_term_active.json",                   "claude_gainer_ml/tracker/short_term_picks.json"),
     # ── QuanEngine — quant prop-strategy scanner ──
     ("quan_engine",          "quan_engine/data/active_signals.json",                                 None),
+    # ── Prop Firm Strategies — specialized prop firm strategies ──
+    ("prop_firm_strategies", "audit_trail/data/prop_firm_picks.json",                                None),
 ]
 
 PORTFOLIO_SOURCES = [
