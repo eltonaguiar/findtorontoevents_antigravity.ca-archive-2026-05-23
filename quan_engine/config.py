@@ -130,6 +130,11 @@ SIGNALS_PATH = os.path.join(DATA_DIR, "active_signals.json")
 
 # --- API ---
 BINANCE_BASE = "https://api.binance.com"
+# Fallbacks for geo-restricted environments (GitHub Actions US runners get HTTP 451)
+BINANCE_FALLBACK_URLS = [
+    "https://data-api.binance.vision",   # Public data API (unrestricted)
+    "https://api.binance.us",            # US-legal endpoint
+]
 FEAR_GREED_URL = "https://api.alternative.me/fng/?limit=1"
 
 # --- Backtest cost model ---

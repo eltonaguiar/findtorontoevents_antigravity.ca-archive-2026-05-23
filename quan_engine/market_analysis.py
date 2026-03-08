@@ -29,28 +29,30 @@ logger = logging.getLogger("QuanEngine.MarketAnalysis")
 
 
 def fetch_klines(symbol: str, interval: str = "1h", limit: int = 500) -> pd.DataFrame:
-    """Fetch klines from Binance REST API."""
-    try:
-        url = (
-            f"{config.BINANCE_BASE}/api/v3/klines"
-            f"?symbol={symbol}&interval={interval}&limit={limit}"
-        )
-        req = urllib.request.Request(url)
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            raw = json.loads(resp.read().decode())
-        df = pd.DataFrame(raw, columns=[
-            "open_time", "open", "high", "low", "close", "volume",
-            "close_time", "quote_volume", "trades", "taker_buy_base",
-            "taker_buy_quote", "ignore",
-        ])
-        for col in ["open", "high", "low", "close", "volume", "quote_volume"]:
-            df[col] = df[col].astype(float)
-        df["timestamp"] = pd.to_datetime(df["open_time"], unit="ms")
-        df = df.set_index("timestamp")
-        return df[["open", "high", "low", "close", "volume", "quote_volume"]]
-    except Exception as e:
-        logger.warning(f"Failed to fetch {symbol}: {e}")
-        return pd.DataFrame()
+    """Fetch klines from Binance REST API with geo-restriction fallbacks."""
+    bases = [config.BINANCE_BASE] + getattr(config, "BINANCE_FALLBACK_URLS", [])
+    last_err = None
+    for base in bases:
+        try:
+            url = f"{base}/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}"
+            req = urllib.request.Request(url, headers={"User-Agent": "QuanEngine/1.0"})
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                raw = json.loads(resp.read().decode())
+            df = pd.DataFrame(raw, columns=[
+                "open_time", "open", "high", "low", "close", "volume",
+                "close_time", "quote_volume", "trades", "taker_buy_base",
+                "taker_buy_quote", "ignore",
+            ])
+            for col in ["open", "high", "low", "close", "volume", "quote_volume"]:
+                df[col] = df[col].astype(float)
+            df["timestamp"] = pd.to_datetime(df["open_time"], unit="ms")
+            df = df.set_index("timestamp")
+            return df[["open", "high", "low", "close", "volume", "quote_volume"]]
+        except Exception as e:
+            last_err = e
+            continue
+    logger.warning(f"Failed to fetch {symbol} (all endpoints): {last_err}")
+    return pd.DataFrame()
 
 
 def fetch_fear_greed() -> int:
