@@ -3729,3 +3729,12 @@ try:
     CRYPTO_STRATEGIES.update(PROVEN_STRATEGIES)
 except ImportError:
     pass
+
+# Merge Hybrid strategies — Wave 21 (Hurst-POC Confluence, Hurst-Markov Gated,
+# Multi-Sigma EMA Stack, Cross-System Regime Arbitrage, Widened TP Carry).
+# Combines top-performing signal pairs for improved accuracy (March 2026).
+try:
+    from hybrid_strategies import HYBRID_STRATEGIES
+    CRYPTO_STRATEGIES.update(HYBRID_STRATEGIES)
+except ImportError:
+    pass
