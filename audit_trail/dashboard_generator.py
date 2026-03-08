@@ -331,6 +331,8 @@ JSON_PICK_SOURCES = [
     ("rapid_fire",           "rapid_fire_data/active_picks.json",                                 "rapid_fire_data/now_picks.json"),
     # ── Claude Gainer Short-Term — 1h/4h ML predictor ──
     ("claude_gainer_st",     "claude_gainer_ml/tracker/short_term_active.json",                   "claude_gainer_ml/tracker/short_term_picks.json"),
+    # ── QuanEngine — quant prop-strategy scanner ──
+    ("quan_engine",          "quan_engine/data/active_signals.json",                                 None),
 ]
 
 PORTFOLIO_SOURCES = [
