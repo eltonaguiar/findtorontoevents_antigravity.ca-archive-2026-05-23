@@ -1,0 +1,274 @@
+-- Strategy Registry Insert/Update Statements
+-- Generated: 2026-03-08T01:07:28.122664
+
+
+INSERT INTO strategy_registry (
+    strategy_name, strategy_type, category, description,
+    target_win_rate, target_profit_factor, max_drawdown_target,
+    timeframe, hold_time_hours, position_size, risk_reward,
+    asset_class, symbols, entry_logic, exit_logic, status,
+    forward_test_allocation, created_at, updated_at
+) VALUES (
+    'KC_SCALP_v1',
+    'PROP_FIRM',
+    'SCALPING',
+    'Keltner Channel compression breakout scalper',
+    0.75,
+    2.0,
+    0.05,
+    '1h',
+    4,
+    0.1,
+    1.5,
+    'CRYPTO',
+    '["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]',
+    'Keltner band compression + volume expansion',
+    'ATR-based TP/SL + 4h time stop',
+    'APPROVED_FOR_FORWARD',
+    0.15,
+    NOW(),
+    NOW()
+) ON DUPLICATE KEY UPDATE
+    target_win_rate = 0.75,
+    target_profit_factor = 2.0,
+    status = 'APPROVED_FOR_FORWARD',
+    forward_test_allocation = 0.15,
+    updated_at = NOW();
+
+
+INSERT INTO strategy_registry (
+    strategy_name, strategy_type, category, description,
+    target_win_rate, target_profit_factor, max_drawdown_target,
+    timeframe, hold_time_hours, position_size, risk_reward,
+    asset_class, symbols, entry_logic, exit_logic, status,
+    forward_test_allocation, created_at, updated_at
+) VALUES (
+    'VWAP_ELITE_v1',
+    'PROP_FIRM',
+    'MEAN_REVERSION',
+    'VWAP mean reversion with RSI and volatility filters',
+    0.7,
+    1.8,
+    0.06,
+    '1h',
+    6,
+    0.08,
+    1.5,
+    'CRYPTO',
+    '["BTCUSDT", "ETHUSDT", "SOLUSDT", "LINKUSDT", "AVAXUSDT"]',
+    'Price >2std from VWAP + RSI extreme + vol filter',
+    'Return to VWAP or 6h time stop',
+    'APPROVED_FOR_FORWARD',
+    0.12,
+    NOW(),
+    NOW()
+) ON DUPLICATE KEY UPDATE
+    target_win_rate = 0.7,
+    target_profit_factor = 1.8,
+    status = 'APPROVED_FOR_FORWARD',
+    forward_test_allocation = 0.12,
+    updated_at = NOW();
+
+
+INSERT INTO strategy_registry (
+    strategy_name, strategy_type, category, description,
+    target_win_rate, target_profit_factor, max_drawdown_target,
+    timeframe, hold_time_hours, position_size, risk_reward,
+    asset_class, symbols, entry_logic, exit_logic, status,
+    forward_test_allocation, created_at, updated_at
+) VALUES (
+    'MTF_RSI_v1',
+    'PROP_FIRM',
+    'MOMENTUM',
+    'Multi-timeframe RSI confluence for high-confidence entries',
+    0.72,
+    1.9,
+    0.05,
+    '1h',
+    12,
+    0.1,
+    1.67,
+    'CRYPTO',
+    '["BTCUSDT", "ETHUSDT", "SOLUSDT", "ADAUSDT", "DOTUSDT"]',
+    'RSI(1h,4h,1d) all aligned oversold/overbought',
+    'RSI reversion to 50 or TP/SL',
+    'APPROVED_FOR_FORWARD',
+    0.13,
+    NOW(),
+    NOW()
+) ON DUPLICATE KEY UPDATE
+    target_win_rate = 0.72,
+    target_profit_factor = 1.9,
+    status = 'APPROVED_FOR_FORWARD',
+    forward_test_allocation = 0.13,
+    updated_at = NOW();
+
+
+INSERT INTO strategy_registry (
+    strategy_name, strategy_type, category, description,
+    target_win_rate, target_profit_factor, max_drawdown_target,
+    timeframe, hold_time_hours, position_size, risk_reward,
+    asset_class, symbols, entry_logic, exit_logic, status,
+    forward_test_allocation, created_at, updated_at
+) VALUES (
+    'FLASH_REV_v1',
+    'GENERAL',
+    'CRISIS_ALPHA',
+    'Flash crash reversal hunter - extreme drop capture',
+    0.78,
+    2.5,
+    0.08,
+    '1h',
+    12,
+    0.05,
+    2.0,
+    'CRYPTO',
+    '["BTCUSDT", "ETHUSDT", "SOLUSDT", "AVAXUSDT", "LINKUSDT"]',
+    '>5% drop in 4h + RSI <25 + volume spike',
+    'RSI recovery or 12h time stop',
+    'APPROVED_FOR_FORWARD',
+    0.08,
+    NOW(),
+    NOW()
+) ON DUPLICATE KEY UPDATE
+    target_win_rate = 0.78,
+    target_profit_factor = 2.5,
+    status = 'APPROVED_FOR_FORWARD',
+    forward_test_allocation = 0.08,
+    updated_at = NOW();
+
+
+INSERT INTO strategy_registry (
+    strategy_name, strategy_type, category, description,
+    target_win_rate, target_profit_factor, max_drawdown_target,
+    timeframe, hold_time_hours, position_size, risk_reward,
+    asset_class, symbols, entry_logic, exit_logic, status,
+    forward_test_allocation, created_at, updated_at
+) VALUES (
+    'FUNDING_PRO_v1',
+    'GENERAL',
+    'FUNDING_ARB',
+    'Funding rate momentum with RSI confirmation',
+    0.7,
+    2.0,
+    0.06,
+    '1h',
+    8,
+    0.08,
+    1.67,
+    'CRYPTO',
+    '["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "DOGEUSDT"]',
+    'Extreme funding rate + RSI confirmation',
+    'Funding normalization or TP/SL',
+    'APPROVED_FOR_FORWARD',
+    0.1,
+    NOW(),
+    NOW()
+) ON DUPLICATE KEY UPDATE
+    target_win_rate = 0.7,
+    target_profit_factor = 2.0,
+    status = 'APPROVED_FOR_FORWARD',
+    forward_test_allocation = 0.1,
+    updated_at = NOW();
+
+
+INSERT INTO strategy_registry (
+    strategy_name, strategy_type, category, description,
+    target_win_rate, target_profit_factor, max_drawdown_target,
+    timeframe, hold_time_hours, position_size, risk_reward,
+    asset_class, symbols, entry_logic, exit_logic, status,
+    forward_test_allocation, created_at, updated_at
+) VALUES (
+    'HMA_TREND_v1',
+    'GENERAL',
+    'TREND_FOLLOWING',
+    'HMA trend following with ADX confirmation',
+    0.65,
+    1.8,
+    0.08,
+    '1h',
+    24,
+    0.08,
+    2.0,
+    'CRYPTO',
+    '["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "LINKUSDT"]',
+    'HMA slope + ADX>25 + pullback to HMA',
+    'HMA reversal or trailing stop',
+    'APPROVED_FOR_FORWARD',
+    0.08,
+    NOW(),
+    NOW()
+) ON DUPLICATE KEY UPDATE
+    target_win_rate = 0.65,
+    target_profit_factor = 1.8,
+    status = 'APPROVED_FOR_FORWARD',
+    forward_test_allocation = 0.08,
+    updated_at = NOW();
+
+
+INSERT INTO strategy_registry (
+    strategy_name, strategy_type, category, description,
+    target_win_rate, target_profit_factor, max_drawdown_target,
+    timeframe, hold_time_hours, position_size, risk_reward,
+    asset_class, symbols, entry_logic, exit_logic, status,
+    forward_test_allocation, created_at, updated_at
+) VALUES (
+    'BB_SQUEEZE_v1',
+    'GENERAL',
+    'BREAKOUT',
+    'Bollinger Band squeeze breakout with volume',
+    0.68,
+    1.8,
+    0.06,
+    '1h',
+    8,
+    0.08,
+    1.67,
+    'CRYPTO',
+    '["BTCUSDT", "ETHUSDT", "SOLUSDT", "AVAXUSDT", "MATICUSDT"]',
+    'BB width compression + breakout + volume',
+    'Opposite band touch or TP/SL',
+    'APPROVED_FOR_FORWARD',
+    0.08,
+    NOW(),
+    NOW()
+) ON DUPLICATE KEY UPDATE
+    target_win_rate = 0.68,
+    target_profit_factor = 1.8,
+    status = 'APPROVED_FOR_FORWARD',
+    forward_test_allocation = 0.08,
+    updated_at = NOW();
+
+
+INSERT INTO strategy_registry (
+    strategy_name, strategy_type, category, description,
+    target_win_rate, target_profit_factor, max_drawdown_target,
+    timeframe, hold_time_hours, position_size, risk_reward,
+    asset_class, symbols, entry_logic, exit_logic, status,
+    forward_test_allocation, created_at, updated_at
+) VALUES (
+    'MULTI_FACTOR_v1',
+    'GENERAL',
+    'ENSEMBLE',
+    'Adaptive multi-factor scoring ensemble',
+    0.65,
+    1.7,
+    0.07,
+    '1h',
+    12,
+    0.06,
+    1.67,
+    'CRYPTO',
+    '["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]',
+    'Composite score >0.6 from trend/momentum/vol/volume',
+    'Score reversal or 12h time stop',
+    'APPROVED_FOR_FORWARD',
+    0.06,
+    NOW(),
+    NOW()
+) ON DUPLICATE KEY UPDATE
+    target_win_rate = 0.65,
+    target_profit_factor = 1.7,
+    status = 'APPROVED_FOR_FORWARD',
+    forward_test_allocation = 0.06,
+    updated_at = NOW();
