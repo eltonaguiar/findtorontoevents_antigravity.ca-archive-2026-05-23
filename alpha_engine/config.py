@@ -592,4 +592,15 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "turn_of_month_scanner":            "sentiment",
     "earnings_gap_reversal_scanner":    "volatility",
     "gap_reversal_tech_stocks":         "volatility",
+
+    # -----------------------------------------------------------------------
+    # Proven strategies — Wave 20 (proven_scanner_strategies.py)
+    # Backtested across crypto/equity/futures, prop-firm elite (March 2026)
+    # -----------------------------------------------------------------------
+    "proven_keltner_squeeze":           "volatility",
+    "proven_triple_ema_pullback":       "trend",
+    "proven_vwap_mean_reversion":       "volume",
+    "proven_inverse_fvg":               "structure",
+    "proven_stochrsi_divergence":       "momentum",
+    "proven_propfirm_conservative":     "trend",
 }

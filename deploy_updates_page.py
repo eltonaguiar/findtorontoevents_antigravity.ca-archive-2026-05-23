@@ -22,6 +22,8 @@ FILES = [
     ('updates/index.html', '/findtorontoevents.ca/updates/index.html'),
     # Markdown updates (for reference)
     ('updates_findtorontoevents.md', '/findtorontoevents.ca/updates/updates_findtorontoevents.md'),
+    # Prop firm analysis
+    ('PROP_FIRM_FORWARD_ANALYSIS.json', '/findtorontoevents.ca/PROP_FIRM_FORWARD_ANALYSIS.json'),
     # Reports
     ('PROP_FIRM_FUTURES_COMPARISON_SUMMARY.md', '/findtorontoevents.ca/PROP_FIRM_FUTURES_COMPARISON_SUMMARY.md'),
     ('NEW_STRATEGIES_FINAL_REPORT.md', '/findtorontoevents.ca/NEW_STRATEGIES_FINAL_REPORT.md'),

@@ -3720,3 +3720,12 @@ try:
     CRYPTO_STRATEGIES.update(OPPOSITE_DAY_STRATEGIES)
 except ImportError:
     pass
+
+# Merge Proven strategies — Wave 20 (Keltner Squeeze Breakout, Triple EMA Pullback,
+# VWAP Mean Reversion, Inverse FVG Contrarian, StochRSI Divergence, PropFirm Conservative).
+# Backtested across crypto/equity/futures with prop-firm elite classification (March 2026).
+try:
+    from proven_scanner_strategies import PROVEN_STRATEGIES
+    CRYPTO_STRATEGIES.update(PROVEN_STRATEGIES)
+except ImportError:
+    pass
