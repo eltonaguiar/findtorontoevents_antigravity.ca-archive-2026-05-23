@@ -2253,6 +2253,179 @@ el('btn-full-refresh').addEventListener('click', () => {
 });
 
 // ── Permutations tab ──
+
+// ── Trade Drill-Down Modal & Tooltip Helpers ──
+function formatDateEST(ts) {
+  if (!ts) return '—';
+  try {
+    const d = new Date(ts);
+    if (isNaN(d.getTime())) return '—';
+    return d.toLocaleString('en-US', {timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true}) + ' EST';
+  } catch(e) { return '—'; }
+}
+
+function showTradeModal(title, trades) {
+  const overlay = document.getElementById('trade-modal-overlay');
+  const content = document.getElementById('trade-modal-content');
+  if (!trades || !trades.length) {
+    content.innerHTML = '<h3>' + title + '</h3><p style="color:var(--text-dim);">No trade data available.</p>';
+    overlay.classList.add('active');
+    return;
+  }
+
+  // Sort by PnL% descending
+  const sorted = [...trades].sort((a, b) => (b.pnl_pct || 0) - (a.pnl_pct || 0));
+
+  // Summary stats
+  const total = sorted.length;
+  const wins = sorted.filter(t => (t.pnl_pct || 0) > 0).length;
+  const losses = sorted.filter(t => (t.pnl_pct || 0) < 0).length;
+  const wr = total > 0 ? (wins / total * 100).toFixed(1) : '0.0';
+  const avgPnl = total > 0 ? (sorted.reduce((s, t) => s + (t.pnl_pct || 0), 0) / total).toFixed(2) : '0.00';
+  const totalPnl = sorted.reduce((s, t) => s + (t.pnl_pct || 0), 0).toFixed(2);
+
+  // Collect unique systems
+  const systems = [...new Set(sorted.map(t => t.source_system || 'unknown'))];
+
+  let h = '<h3>' + title + '</h3>';
+
+  // Stats bar
+  h += '<div class="trade-modal-stats">';
+  h += '<div class="trade-modal-stat"><div class="tm-label">Total Trades</div><div class="tm-value">' + total + '</div></div>';
+  h += '<div class="trade-modal-stat"><div class="tm-label">Win Rate</div><div class="tm-value" style="color:' + (parseFloat(wr) >= 50 ? 'var(--green)' : 'var(--red)') + ';">' + wr + '%</div></div>';
+  h += '<div class="trade-modal-stat"><div class="tm-label">Avg PnL</div><div class="tm-value" style="color:' + (parseFloat(avgPnl) >= 0 ? 'var(--green)' : 'var(--red)') + ';">' + (parseFloat(avgPnl) >= 0 ? '+' : '') + avgPnl + '%</div></div>';
+  h += '<div class="trade-modal-stat"><div class="tm-label">Total PnL</div><div class="tm-value" style="color:' + (parseFloat(totalPnl) >= 0 ? 'var(--green)' : 'var(--red)') + ';">' + (parseFloat(totalPnl) >= 0 ? '+' : '') + totalPnl + '%</div></div>';
+  h += '<div class="trade-modal-stat"><div class="tm-label">Won / Lost</div><div class="tm-value"><span style="color:var(--green);">' + wins + '</span> / <span style="color:var(--red);">' + losses + '</span></div></div>';
+  h += '<div class="trade-modal-stat"><div class="tm-label">Systems</div><div class="tm-value" style="font-size:12px;color:var(--cyan);">' + systems.join(', ').replace(/_/g,' ') + '</div></div>';
+  h += '</div>';
+
+  // Trade table
+  h += '<div style="overflow-x:auto;max-height:55vh;overflow-y:auto;">';
+  h += '<table><thead><tr>';
+  h += '<th>Symbol</th><th>Direction</th><th>Entry Price</th><th>Exit Price</th>';
+  h += '<th>PnL%</th><th>System</th><th>Entry Date (EST)</th><th>Close Date (EST)</th><th>Status</th>';
+  h += '</tr></thead><tbody>';
+
+  for (const t of sorted) {
+    const pnl = t.pnl_pct || 0;
+    const pnlColor = pnl > 0 ? 'var(--green)' : pnl < 0 ? 'var(--red)' : 'var(--text-dim)';
+    const statusLabel = pnl > 0 ? 'WON' : pnl < 0 ? 'LOST' : 'FLAT';
+    const statusColor = pnl > 0 ? 'var(--green)' : pnl < 0 ? 'var(--red)' : 'var(--text-dim)';
+    const sym = (t.symbol || '').replace(/-USD$/,'').replace(/USDT$/,'').toUpperCase();
+    const dir = (t.direction || 'LONG').toUpperCase();
+    const entryP = t.entry_price != null ? parseFloat(t.entry_price).toFixed(t.entry_price > 100 ? 2 : 6) : '—';
+    const exitP = t.close_price != null ? parseFloat(t.close_price).toFixed(t.close_price > 100 ? 2 : 6) : (t.exit_price != null ? parseFloat(t.exit_price).toFixed(t.exit_price > 100 ? 2 : 6) : '—');
+    const entryDate = formatDateEST(t.timestamp || t.entry_time || t.created_at);
+    const closeDate = formatDateEST(t.closed_at || t.close_time || t.exit_time);
+    const sys = (t.source_system || 'unknown').replace(/_/g, ' ');
+
+    h += '<tr>';
+    h += '<td style="font-weight:600;">' + sym + '</td>';
+    h += '<td style="color:' + (dir === 'LONG' ? 'var(--green)' : 'var(--red)') + ';font-weight:600;">' + dir + '</td>';
+    h += '<td style="font-variant-numeric:tabular-nums;">' + entryP + '</td>';
+    h += '<td style="font-variant-numeric:tabular-nums;">' + exitP + '</td>';
+    h += '<td style="color:' + pnlColor + ';font-weight:700;">' + (pnl >= 0 ? '+' : '') + pnl.toFixed(2) + '%</td>';
+    h += '<td style="font-size:11px;color:var(--cyan);">' + sys + '</td>';
+    h += '<td style="font-size:11px;">' + entryDate + '</td>';
+    h += '<td style="font-size:11px;">' + closeDate + '</td>';
+    h += '<td style="font-weight:600;color:' + statusColor + ';">' + statusLabel + '</td>';
+    h += '</tr>';
+  }
+  h += '</tbody></table></div>';
+
+  content.innerHTML = h;
+  overlay.classList.add('active');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeTradeModal() {
+  document.getElementById('trade-modal-overlay').classList.remove('active');
+  document.body.style.overflow = '';
+}
+
+// Close modal on Escape key
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') closeTradeModal();
+});
+
+// ── Tooltip text builders for permutation tables ──
+function buildHeatmapTooltip(sym, level, picks) {
+  const filtered = picks.filter(p => {
+    const ps = (p.symbol || '').replace(/-USD$/,'').replace(/USDT$/,'').replace(/-/g,'').toUpperCase();
+    return ps === sym && (p.agreement_count || 1) === level;
+  });
+  if (!filtered.length) return '';
+  const systems = [...new Set(filtered.map(p => (p.source_system || 'unknown').replace(/_/g, ' ')))];
+  const wins = filtered.filter(p => (p.pnl_pct || 0) > 0).length;
+  const losses = filtered.filter(p => (p.pnl_pct || 0) <= 0).length;
+  // Avg time from entry to close
+  let totalMs = 0, timeCount = 0;
+  filtered.forEach(p => {
+    const entry = new Date(p.timestamp || p.entry_time || p.created_at);
+    const close = new Date(p.closed_at || p.close_time || p.exit_time);
+    if (!isNaN(entry.getTime()) && !isNaN(close.getTime())) {
+      totalMs += close.getTime() - entry.getTime();
+      timeCount++;
+    }
+  });
+  const avgHrs = timeCount > 0 ? (totalMs / timeCount / 3600000).toFixed(1) : '—';
+  let tip = 'Systems: ' + systems.join(', ') + '\n';
+  tip += 'Trades: ' + filtered.length + ' | Won: ' + wins + ' | Lost: ' + losses + '\n';
+  tip += 'Avg Hold Time: ' + avgHrs + (avgHrs !== '—' ? 'h' : '') + '\n';
+  tip += '---\n';
+  filtered.slice(0, 8).forEach(p => {
+    const s = (p.symbol || '').replace(/-USD$/,'').replace(/USDT$/,'').toUpperCase();
+    const pnl = (p.pnl_pct || 0);
+    const sys = (p.source_system || '?').replace(/_/g,' ');
+    tip += s + ' ' + (p.direction||'LONG') + ' ' + (pnl >= 0 ? '+' : '') + pnl.toFixed(2) + '% [' + sys + '] ' + formatDateEST(p.timestamp) + '\n';
+  });
+  if (filtered.length > 8) tip += '... +' + (filtered.length - 8) + ' more (click to see all)';
+  return tip;
+}
+
+function buildAgreeLevelTooltip(levelLabel, picks, min, max) {
+  const filtered = picks.filter(p => (p.agreement_count || 1) >= min && (p.agreement_count || 1) <= max);
+  if (!filtered.length) return '';
+  const systems = [...new Set(filtered.map(p => (p.source_system || 'unknown').replace(/_/g, ' ')))];
+  const sysCounts = {};
+  filtered.forEach(p => {
+    const s = (p.source_system || 'unknown').replace(/_/g, ' ');
+    sysCounts[s] = (sysCounts[s] || 0) + 1;
+  });
+  const topSystems = Object.entries(sysCounts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  let tip = levelLabel + ' — ' + filtered.length + ' trades\n';
+  tip += 'Top systems: ' + topSystems.map(([s, c]) => s + ' (' + c + ')').join(', ') + '\n';
+  tip += '---\nSample trades:\n';
+  const samples = [...filtered].sort((a, b) => Math.abs(b.pnl_pct || 0) - Math.abs(a.pnl_pct || 0)).slice(0, 6);
+  samples.forEach(p => {
+    const s = (p.symbol || '').replace(/-USD$/,'').replace(/USDT$/,'').toUpperCase();
+    const pnl = (p.pnl_pct || 0);
+    tip += s + ' ' + (pnl >= 0 ? '+' : '') + pnl.toFixed(2) + '% [' + (p.source_system||'?').replace(/_/g,' ') + '] ' + formatDateEST(p.timestamp) + '\n';
+  });
+  if (filtered.length > 6) tip += '... click for all ' + filtered.length + ' trades';
+  return tip;
+}
+
+function buildPairTooltip(pairName, pairPicks) {
+  if (!pairPicks || !pairPicks.length) return '';
+  const symbols = [...new Set(pairPicks.map(p => (p.symbol || '').replace(/-USD$/,'').replace(/USDT$/,'').replace(/-/g,'').toUpperCase()))];
+  const sorted = [...pairPicks].sort((a, b) => (b.pnl_pct || 0) - (a.pnl_pct || 0));
+  const best = sorted[0];
+  const worst = sorted[sorted.length - 1];
+  const dates = pairPicks.map(p => new Date(p.timestamp || p.created_at)).filter(d => !isNaN(d.getTime()));
+  const minDate = dates.length ? formatDateEST(new Date(Math.min(...dates.map(d => d.getTime()))).toISOString()) : '—';
+  const maxDate = dates.length ? formatDateEST(new Date(Math.max(...dates.map(d => d.getTime()))).toISOString()) : '—';
+
+  let tip = pairName.replace(/_/g, ' ') + '\n';
+  tip += 'Shared symbols: ' + symbols.join(', ') + '\n';
+  tip += 'Date range: ' + minDate + ' — ' + maxDate + '\n';
+  tip += '---\n';
+  if (best) tip += 'Best trade: ' + (best.symbol||'').replace(/-USD$/,'').replace(/USDT$/,'').toUpperCase() + ' ' + (best.pnl_pct >= 0 ? '+' : '') + (best.pnl_pct||0).toFixed(2) + '%\n';
+  if (worst) tip += 'Worst trade: ' + (worst.symbol||'').replace(/-USD$/,'').replace(/USDT$/,'').toUpperCase() + ' ' + (worst.pnl_pct >= 0 ? '+' : '') + (worst.pnl_pct||0).toFixed(2) + '%\n';
+  tip += 'Click for full trade list';
+  return tip;
+}
+
 function renderPermutations() {
   const sysPerm = D.cross_system_permutations || {};
   const stratPerm = D.cross_strategy_permutations || {};
@@ -3624,178 +3797,5 @@ init();
   </div>
 </div>
 
-<script>
-// ── Trade Drill-Down Modal & Tooltip Helpers ──
-function formatDateEST(ts) {
-  if (!ts) return '—';
-  try {
-    const d = new Date(ts);
-    if (isNaN(d.getTime())) return '—';
-    return d.toLocaleString('en-US', {timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true}) + ' EST';
-  } catch(e) { return '—'; }
-}
-
-function showTradeModal(title, trades) {
-  const overlay = document.getElementById('trade-modal-overlay');
-  const content = document.getElementById('trade-modal-content');
-  if (!trades || !trades.length) {
-    content.innerHTML = '<h3>' + title + '</h3><p style="color:var(--text-dim);">No trade data available.</p>';
-    overlay.classList.add('active');
-    return;
-  }
-
-  // Sort by PnL% descending
-  const sorted = [...trades].sort((a, b) => (b.pnl_pct || 0) - (a.pnl_pct || 0));
-
-  // Summary stats
-  const total = sorted.length;
-  const wins = sorted.filter(t => (t.pnl_pct || 0) > 0).length;
-  const losses = sorted.filter(t => (t.pnl_pct || 0) < 0).length;
-  const wr = total > 0 ? (wins / total * 100).toFixed(1) : '0.0';
-  const avgPnl = total > 0 ? (sorted.reduce((s, t) => s + (t.pnl_pct || 0), 0) / total).toFixed(2) : '0.00';
-  const totalPnl = sorted.reduce((s, t) => s + (t.pnl_pct || 0), 0).toFixed(2);
-
-  // Collect unique systems
-  const systems = [...new Set(sorted.map(t => t.source_system || 'unknown'))];
-
-  let h = '<h3>' + title + '</h3>';
-
-  // Stats bar
-  h += '<div class="trade-modal-stats">';
-  h += '<div class="trade-modal-stat"><div class="tm-label">Total Trades</div><div class="tm-value">' + total + '</div></div>';
-  h += '<div class="trade-modal-stat"><div class="tm-label">Win Rate</div><div class="tm-value" style="color:' + (parseFloat(wr) >= 50 ? 'var(--green)' : 'var(--red)') + ';">' + wr + '%</div></div>';
-  h += '<div class="trade-modal-stat"><div class="tm-label">Avg PnL</div><div class="tm-value" style="color:' + (parseFloat(avgPnl) >= 0 ? 'var(--green)' : 'var(--red)') + ';">' + (parseFloat(avgPnl) >= 0 ? '+' : '') + avgPnl + '%</div></div>';
-  h += '<div class="trade-modal-stat"><div class="tm-label">Total PnL</div><div class="tm-value" style="color:' + (parseFloat(totalPnl) >= 0 ? 'var(--green)' : 'var(--red)') + ';">' + (parseFloat(totalPnl) >= 0 ? '+' : '') + totalPnl + '%</div></div>';
-  h += '<div class="trade-modal-stat"><div class="tm-label">Won / Lost</div><div class="tm-value"><span style="color:var(--green);">' + wins + '</span> / <span style="color:var(--red);">' + losses + '</span></div></div>';
-  h += '<div class="trade-modal-stat"><div class="tm-label">Systems</div><div class="tm-value" style="font-size:12px;color:var(--cyan);">' + systems.join(', ').replace(/_/g,' ') + '</div></div>';
-  h += '</div>';
-
-  // Trade table
-  h += '<div style="overflow-x:auto;max-height:55vh;overflow-y:auto;">';
-  h += '<table><thead><tr>';
-  h += '<th>Symbol</th><th>Direction</th><th>Entry Price</th><th>Exit Price</th>';
-  h += '<th>PnL%</th><th>System</th><th>Entry Date (EST)</th><th>Close Date (EST)</th><th>Status</th>';
-  h += '</tr></thead><tbody>';
-
-  for (const t of sorted) {
-    const pnl = t.pnl_pct || 0;
-    const pnlColor = pnl > 0 ? 'var(--green)' : pnl < 0 ? 'var(--red)' : 'var(--text-dim)';
-    const statusLabel = pnl > 0 ? 'WON' : pnl < 0 ? 'LOST' : 'FLAT';
-    const statusColor = pnl > 0 ? 'var(--green)' : pnl < 0 ? 'var(--red)' : 'var(--text-dim)';
-    const sym = (t.symbol || '').replace(/-USD$/,'').replace(/USDT$/,'').toUpperCase();
-    const dir = (t.direction || 'LONG').toUpperCase();
-    const entryP = t.entry_price != null ? parseFloat(t.entry_price).toFixed(t.entry_price > 100 ? 2 : 6) : '—';
-    const exitP = t.close_price != null ? parseFloat(t.close_price).toFixed(t.close_price > 100 ? 2 : 6) : (t.exit_price != null ? parseFloat(t.exit_price).toFixed(t.exit_price > 100 ? 2 : 6) : '—');
-    const entryDate = formatDateEST(t.timestamp || t.entry_time || t.created_at);
-    const closeDate = formatDateEST(t.closed_at || t.close_time || t.exit_time);
-    const sys = (t.source_system || 'unknown').replace(/_/g, ' ');
-
-    h += '<tr>';
-    h += '<td style="font-weight:600;">' + sym + '</td>';
-    h += '<td style="color:' + (dir === 'LONG' ? 'var(--green)' : 'var(--red)') + ';font-weight:600;">' + dir + '</td>';
-    h += '<td style="font-variant-numeric:tabular-nums;">' + entryP + '</td>';
-    h += '<td style="font-variant-numeric:tabular-nums;">' + exitP + '</td>';
-    h += '<td style="color:' + pnlColor + ';font-weight:700;">' + (pnl >= 0 ? '+' : '') + pnl.toFixed(2) + '%</td>';
-    h += '<td style="font-size:11px;color:var(--cyan);">' + sys + '</td>';
-    h += '<td style="font-size:11px;">' + entryDate + '</td>';
-    h += '<td style="font-size:11px;">' + closeDate + '</td>';
-    h += '<td style="font-weight:600;color:' + statusColor + ';">' + statusLabel + '</td>';
-    h += '</tr>';
-  }
-  h += '</tbody></table></div>';
-
-  content.innerHTML = h;
-  overlay.classList.add('active');
-  document.body.style.overflow = 'hidden';
-}
-
-function closeTradeModal() {
-  document.getElementById('trade-modal-overlay').classList.remove('active');
-  document.body.style.overflow = '';
-}
-
-// Close modal on Escape key
-document.addEventListener('keydown', function(e) {
-  if (e.key === 'Escape') closeTradeModal();
-});
-
-// ── Tooltip text builders for permutation tables ──
-function buildHeatmapTooltip(sym, level, picks) {
-  const filtered = picks.filter(p => {
-    const ps = (p.symbol || '').replace(/-USD$/,'').replace(/USDT$/,'').replace(/-/g,'').toUpperCase();
-    return ps === sym && (p.agreement_count || 1) === level;
-  });
-  if (!filtered.length) return '';
-  const systems = [...new Set(filtered.map(p => (p.source_system || 'unknown').replace(/_/g, ' ')))];
-  const wins = filtered.filter(p => (p.pnl_pct || 0) > 0).length;
-  const losses = filtered.filter(p => (p.pnl_pct || 0) <= 0).length;
-  // Avg time from entry to close
-  let totalMs = 0, timeCount = 0;
-  filtered.forEach(p => {
-    const entry = new Date(p.timestamp || p.entry_time || p.created_at);
-    const close = new Date(p.closed_at || p.close_time || p.exit_time);
-    if (!isNaN(entry.getTime()) && !isNaN(close.getTime())) {
-      totalMs += close.getTime() - entry.getTime();
-      timeCount++;
-    }
-  });
-  const avgHrs = timeCount > 0 ? (totalMs / timeCount / 3600000).toFixed(1) : '—';
-  let tip = 'Systems: ' + systems.join(', ') + '\n';
-  tip += 'Trades: ' + filtered.length + ' | Won: ' + wins + ' | Lost: ' + losses + '\n';
-  tip += 'Avg Hold Time: ' + avgHrs + (avgHrs !== '—' ? 'h' : '') + '\n';
-  tip += '---\n';
-  filtered.slice(0, 8).forEach(p => {
-    const s = (p.symbol || '').replace(/-USD$/,'').replace(/USDT$/,'').toUpperCase();
-    const pnl = (p.pnl_pct || 0);
-    const sys = (p.source_system || '?').replace(/_/g,' ');
-    tip += s + ' ' + (p.direction||'LONG') + ' ' + (pnl >= 0 ? '+' : '') + pnl.toFixed(2) + '% [' + sys + '] ' + formatDateEST(p.timestamp) + '\n';
-  });
-  if (filtered.length > 8) tip += '... +' + (filtered.length - 8) + ' more (click to see all)';
-  return tip;
-}
-
-function buildAgreeLevelTooltip(levelLabel, picks, min, max) {
-  const filtered = picks.filter(p => (p.agreement_count || 1) >= min && (p.agreement_count || 1) <= max);
-  if (!filtered.length) return '';
-  const systems = [...new Set(filtered.map(p => (p.source_system || 'unknown').replace(/_/g, ' ')))];
-  const sysCounts = {};
-  filtered.forEach(p => {
-    const s = (p.source_system || 'unknown').replace(/_/g, ' ');
-    sysCounts[s] = (sysCounts[s] || 0) + 1;
-  });
-  const topSystems = Object.entries(sysCounts).sort((a, b) => b[1] - a[1]).slice(0, 5);
-  let tip = levelLabel + ' — ' + filtered.length + ' trades\n';
-  tip += 'Top systems: ' + topSystems.map(([s, c]) => s + ' (' + c + ')').join(', ') + '\n';
-  tip += '---\nSample trades:\n';
-  const samples = [...filtered].sort((a, b) => Math.abs(b.pnl_pct || 0) - Math.abs(a.pnl_pct || 0)).slice(0, 6);
-  samples.forEach(p => {
-    const s = (p.symbol || '').replace(/-USD$/,'').replace(/USDT$/,'').toUpperCase();
-    const pnl = (p.pnl_pct || 0);
-    tip += s + ' ' + (pnl >= 0 ? '+' : '') + pnl.toFixed(2) + '% [' + (p.source_system||'?').replace(/_/g,' ') + '] ' + formatDateEST(p.timestamp) + '\n';
-  });
-  if (filtered.length > 6) tip += '... click for all ' + filtered.length + ' trades';
-  return tip;
-}
-
-function buildPairTooltip(pairName, pairPicks) {
-  if (!pairPicks || !pairPicks.length) return '';
-  const symbols = [...new Set(pairPicks.map(p => (p.symbol || '').replace(/-USD$/,'').replace(/USDT$/,'').replace(/-/g,'').toUpperCase()))];
-  const sorted = [...pairPicks].sort((a, b) => (b.pnl_pct || 0) - (a.pnl_pct || 0));
-  const best = sorted[0];
-  const worst = sorted[sorted.length - 1];
-  const dates = pairPicks.map(p => new Date(p.timestamp || p.created_at)).filter(d => !isNaN(d.getTime()));
-  const minDate = dates.length ? formatDateEST(new Date(Math.min(...dates.map(d => d.getTime()))).toISOString()) : '—';
-  const maxDate = dates.length ? formatDateEST(new Date(Math.max(...dates.map(d => d.getTime()))).toISOString()) : '—';
-
-  let tip = pairName.replace(/_/g, ' ') + '\n';
-  tip += 'Shared symbols: ' + symbols.join(', ') + '\n';
-  tip += 'Date range: ' + minDate + ' — ' + maxDate + '\n';
-  tip += '---\n';
-  if (best) tip += 'Best trade: ' + (best.symbol||'').replace(/-USD$/,'').replace(/USDT$/,'').toUpperCase() + ' ' + (best.pnl_pct >= 0 ? '+' : '') + (best.pnl_pct||0).toFixed(2) + '%\n';
-  if (worst) tip += 'Worst trade: ' + (worst.symbol||'').replace(/-USD$/,'').replace(/USDT$/,'').toUpperCase() + ' ' + (worst.pnl_pct >= 0 ? '+' : '') + (worst.pnl_pct||0).toFixed(2) + '%\n';
-  tip += 'Click for full trade list';
-  return tip;
-}
-</script>
 </body>
 </html>
