@@ -812,6 +812,91 @@ def collect_all_picks():
             active.append(_normalize_pick(t, "incubator_forward", "OPEN"))
         sources_loaded += 1
 
+    # Incubator Gainer (non-standard: picks in "top" array with composite scores)
+    inc_gainer = _safe_json(ROOT / "incubator/agents/claude_code_01/data/gainer_scores_latest.json")
+    if inc_gainer and inc_gainer.get("top"):
+        inc_count = 0
+        for p in inc_gainer["top"]:
+            if not isinstance(p, dict) or not p.get("is_buy"):
+                continue
+            pick = {
+                "symbol": p.get("symbol", ""),
+                "direction": "BUY",
+                "entry_price": p.get("price", 0),
+                "take_profit": p.get("tp", 0),
+                "stop_loss": p.get("sl", 0),
+                "confidence": p.get("confidence", 0),
+                "strategy": "incubator_gainer_composite",
+                "timestamp": inc_gainer.get("generated_at", ""),
+            }
+            active.append(_normalize_pick(pick, "incubator_gainer", "OPEN"))
+            inc_count += 1
+        if inc_count:
+            sources_loaded += 1
+            log.info("  Incubator gainer picks: %d", inc_count)
+
+    # Goldmine Unified Picks (non-standard: picks in "picks" array — already compatible)
+    gm_unified = _safe_json(ROOT / "data/goldmine/unified_picks.json")
+    if gm_unified and gm_unified.get("picks"):
+        gm_count = 0
+        for p in gm_unified["picks"]:
+            if not isinstance(p, dict):
+                continue
+            p_type = p.get("type", "unknown")
+            sys_name = "goldmine_meme" if "meme" in p_type else "goldmine_stocks"
+            status = "CLOSED" if str(p.get("status", "")).lower() in ("closed", "resolved") else "OPEN"
+            bucket = closed if status == "CLOSED" else active
+            bucket.append(_normalize_pick(p, sys_name, status))
+            gm_count += 1
+        if gm_count:
+            sources_loaded += 1
+            log.info("  Goldmine unified picks: %d", gm_count)
+
+    # Goldmine Stock Picks (non-standard: picks in "consensus_picks" array)
+    gm_stocks = _safe_json(ROOT / "data/goldmine/stock_picks.json")
+    if gm_stocks and gm_stocks.get("consensus_picks"):
+        gs_count = 0
+        for p in gm_stocks["consensus_picks"]:
+            if not isinstance(p, dict):
+                continue
+            pick = {
+                "symbol": p.get("ticker", ""),
+                "direction": "BUY",
+                "entry_price": p.get("avg_entry_price", p.get("latest_price", 0)),
+                "confidence": min(1.0, (p.get("consensus_score", 0) / 100.0) if p.get("consensus_score", 0) > 1 else p.get("consensus_score", 0)),
+                "strategy": "goldmine_consensus",
+                "timestamp": gm_stocks.get("generated_at", ""),
+            }
+            active.append(_normalize_pick(pick, "goldmine_stocks", "OPEN"))
+            gs_count += 1
+        if gs_count:
+            sources_loaded += 1
+            log.info("  Goldmine stock consensus picks: %d", gs_count)
+
+    # KIMI Live Signals (non-standard: "crypto_signals" + "forex_signals" keys)
+    kimi_live = _safe_json(ROOT / "KIMI_RISEOFTHECLAW/data/live_signals_now.json")
+    if kimi_live:
+        kls_count = 0
+        for sig_key in ("crypto_signals", "forex_signals"):
+            for p in kimi_live.get(sig_key, []):
+                if not isinstance(p, dict):
+                    continue
+                pick = {
+                    "symbol": p.get("symbol", ""),
+                    "direction": "BUY" if str(p.get("signal", "BUY")).upper() in ("BUY", "LONG") else "SELL",
+                    "entry_price": p.get("entryPrice", p.get("price", 0)),
+                    "take_profit": p.get("take_profit", p.get("targetPrice", 0)),
+                    "stop_loss": p.get("stop_loss", p.get("stopPrice", 0)),
+                    "confidence": (p.get("confidence", 0) / 100.0) if p.get("confidence", 0) > 1 else p.get("confidence", 0),
+                    "strategy": p.get("algorithm", "kimi_live"),
+                    "timestamp": kimi_live.get("generated_at", ""),
+                }
+                active.append(_normalize_pick(pick, "kimi_live_signals", "OPEN"))
+                kls_count += 1
+        if kls_count:
+            sources_loaded += 1
+            log.info("  KIMI live signals: %d", kls_count)
+
     # ── Crypto Winners (PHP API) ──
     # Fetches historical picks from the findtorontoevents.ca crypto_winners API
     # and caches the result locally for offline/fast access.
