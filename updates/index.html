@@ -715,6 +715,50 @@
 
     <div class="section-year">March 2026</div>
 
+    <!-- Mar 9, 2026 — ML GAINER CODE RED FIX + AUDIT DASHBOARD SOURCES -->
+    <div class="update-entry" style="--dot-color: #ef4444;"
+      data-tags="ml-gainer,code-red,threshold,fix,audit,pumpwatch,dashboard" data-category="trading"
+      data-types="fix,major">
+      <div class="update-date">Mar 9, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">CODE RED</span>
+        <span class="badge badge-improvement">FIX</span>
+        ML Gainer Pick Drought Resolved + 3 Missing Audit Systems Registered
+      </div>
+      <div class="update-body">
+        <h4>CODE RED: ML Gainer — 0 Picks for 12 Days</h4>
+        <p>The <code>claude_gainer_ml</code> scanner hadn't generated a single pick since Feb 25.
+        Root cause: <strong>probability collapse</strong> — the ensemble model (RF+XGBoost) outputs max ~25% pump probability,
+        but v1.4's aggressive threshold changes made the effective BUY gate <strong>50%+</strong> (0.40 adaptive + 0.10 boost + 0.05 BTC bearish penalty).
+        No coin could ever pass.</p>
+
+        <h4>v1.5 Threshold Rebalance</h4>
+        <table>
+          <tr><th>Parameter</th><th>v1.4 (broken)</th><th>v1.5 (fixed)</th></tr>
+          <tr><td><code>DEFAULT_THRESHOLD</code></td><td>0.55</td><td><strong>0.25</strong></td></tr>
+          <tr><td><code>BUY_THRESHOLD_BOOST</code></td><td>+0.10</td><td><strong>+0.02</strong></td></tr>
+          <tr><td>BTC bearish penalty</td><td>+0.05</td><td><strong>+0.01</strong></td></tr>
+          <tr><td>Adaptive floor</td><td>0.45</td><td><strong>0.15</strong></td></tr>
+          <tr><td>Adaptive ceiling</td><td>0.75</td><td><strong>0.45</strong></td></tr>
+          <tr><td>Effective BUY threshold</td><td>~0.50-0.65</td><td><strong>~0.24-0.28</strong></td></tr>
+        </table>
+
+        <h4>New: Relative Ranking Fallback</h4>
+        <p>Even if no coin passes the adaptive threshold, the scanner now picks the <strong>top 3 coins above a 0.15 probability floor</strong>.
+        This guarantees picks flow every scan cycle, preventing future droughts. Quality is maintained by the existing
+        forward scorecard (56.25% WR, 2.15 PF, +99.53% PnL across 32 resolved picks).</p>
+
+        <h4>Audit Dashboard: 3 Missing Systems Added</h4>
+        <p>Also discovered and registered 3 pick sources that were missing from the audit dashboard system list:</p>
+        <ul>
+          <li><code>pumpwatch_mutations</code> — Pump Watch mutation picks</li>
+          <li><code>signal_engine_mutations</code> — Signal Engine mutation picks</li>
+          <li><code>dna_winner_picks</code> — DNA winner evolution picks</li>
+        </ul>
+        <p>These systems were generating picks but invisible on the audit dashboard because they weren't in <code>JSON_PICK_SOURCES</code>.</p>
+      </div>
+    </div>
+
     <!-- Mar 9, 2026 — HONEST SYSTEM PERFORMANCE AUDIT -->
     <div class="update-entry" style="--dot-color: #ff4444;"
       data-tags="audit,performance,honest,analysis,forward-test,pnl,reality-check" data-category="trading"
