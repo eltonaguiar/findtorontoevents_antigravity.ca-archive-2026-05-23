@@ -566,6 +566,88 @@ class Backfiller:
             )
             print(f"    {rel_path}/{table}: {count} rows")
 
+    # ── Genome mutation results processor ──
+
+    def _process_genome_mutations(self):
+        """Process genome mutation result files — register mutations as backtest trades."""
+        import glob as glob_mod
+        pattern = str(REPO_ROOT / "genome" / "results" / "top_performer_mutations_*.json")
+        files = sorted(glob_mod.glob(pattern))
+        count = 0
+        for fpath in files:
+            try:
+                data = json.load(open(fpath))
+            except Exception:
+                continue
+            mutations = data if isinstance(data, list) else data.get("mutations", [])
+            for m in mutations:
+                if not isinstance(m, dict):
+                    continue
+                sym = _norm_symbol(m.get("symbol", ""))
+                if not sym:
+                    continue
+                direction = _norm_direction(m.get("direction", "LONG"))
+                entry = _safe_float(m.get("entry_price"))
+                tp = _safe_float(m.get("take_profit"))
+                sl = _safe_float(m.get("stop_loss"))
+                conf = _safe_float(m.get("confidence", 0.5))
+                strategy = m.get("strategy", m.get("mutation_name", m.get("name", "")))
+                ts = m.get("timestamp", m.get("generated_at", m.get("created_at", "")))
+                ac = derive_asset_class_ext(sym, "genome_mutations", entry or 0)
+
+                # Insert as raw pick so it's tracked
+                if entry and entry > 0:
+                    if self._insert_raw(
+                        "genome_mutations", sym, ac, direction or "LONG",
+                        entry, tp, sl, conf, strategy, ts,
+                        "OPEN", None, None, None, m
+                    ):
+                        count += 1
+        if count:
+            print(f"  Genome mutations: {count} picks from {len(files)} result files")
+
+    def _push_to_mysql_direct(self):
+        """Push backfill SQL directly to MySQL if pymysql is available."""
+        try:
+            import pymysql
+        except ImportError:
+            print("  pymysql not available — skipping direct MySQL push")
+            print("  Import SQL manually: mysql < audit_trail/backfill_import.sql")
+            return
+
+        host = os.environ.get("AUDIT_DB_HOST", "mysql.50webs.com")
+        port = int(os.environ.get("AUDIT_DB_PORT", "3306"))
+        user = os.environ.get("AUDIT_DB_USER", "ejaguiar1_stocks")
+        passwd = os.environ.get("AUDIT_DB_PASS", "stocks")
+        db = os.environ.get("AUDIT_DB_NAME", "ejaguiar1_stocks")
+
+        try:
+            conn = pymysql.connect(
+                host=host, port=port, user=user, password=passwd,
+                database=db, connect_timeout=15, charset="utf8mb4",
+                autocommit=True,
+            )
+        except Exception as e:
+            print(f"  MySQL connect failed: {e}")
+            print("  SQL file still generated at audit_trail/backfill_import.sql")
+            return
+
+        cur = conn.cursor()
+        executed = 0
+        errors = 0
+        for line in self.mysql:
+            line = line.strip()
+            if not line or line.startswith("--"):
+                continue
+            try:
+                cur.execute(line)
+                executed += 1
+            except Exception:
+                errors += 1
+
+        conn.close()
+        print(f"  MySQL direct push: {executed} statements executed, {errors} errors/dupes skipped")
+
     # ── Main run ──
 
     def run(self):
@@ -574,7 +656,7 @@ class Backfiller:
         print("=" * 60)
 
         # ── 1. Closed picks JSON ──
-        print("\n[1/5] Closed picks JSON files...")
+        print("\n[1/7] Closed picks JSON files...")
         closed_sources = [
             ("alpha_engine/data/closed_picks.json", "alpha_engine"),
             ("mercury2/data/closed_picks.json", "mercury2"),
@@ -587,6 +669,20 @@ class Backfiller:
             ("breakout_arena/approach_c_spike_reverse/data/closed_picks.json", "breakout_spike"),
             ("crypto_signal_engine/data/closed_picks.json", "crypto_signal_engine"),
             ("ml_crypto_predictor/enhanced_models/live_picks/archive_v1.2/closed_picks.json", "ml_predictor"),
+            # ── Added: previously missing closed pick sources ──
+            ("paper_trading/data/closed_picks.json", "paper_trading"),
+            ("ml_crypto_predictor/enhanced_models/live_picks/closed_picks.json", "ml_predictor_live"),
+            ("breakout_arena/approach_a_sr_breakout/data/closed_picks.json", "breakout_a_pure_sr"),
+            ("breakout_arena/approach_b_ml_breakout/data/closed_picks.json", "breakout_b_ml"),
+            ("ml_battleground/system_d_carry/data/closed_picks.json", "ml_system_d_carry"),
+            ("ml_battleground/system_e_momentum/data/closed_picks.json", "ml_system_e_momentum"),
+            ("KIMI_RISEOFTHECLAW/data/closed_picks.json", "kimi_riseoftheclaw"),
+            ("riseoftheclaw/data/closed_picks.json", "riseoftheclaw"),
+            ("rapid_fire_data/closed_picks.json", "rapid_fire"),
+            ("rl_agent/data/closed_picks.json", "rl_agent"),
+            ("claude_gainer_ml/tracker/closed_picks.json", "claude_gainer_ml"),
+            ("crypto_gainer_ml/tracker/closed_picks.json", "crypto_gainer_ml"),
+            ("crypto_ml_edge/data/closed_picks.json", "crypto_ml_edge"),
         ]
         for rel, src in closed_sources:
             fp = REPO_ROOT / rel
@@ -594,13 +690,40 @@ class Backfiller:
                 self._process_closed_json(str(fp), src)
 
         # ── 2. Active picks JSON ──
-        print("\n[2/5] Active picks JSON files...")
+        print("\n[2/7] Active picks JSON files...")
         active_sources = [
             ("alpha_engine/data/active_picks.json", "alpha_engine"),
             ("mercury2/data/active_picks.json", "mercury2"),
             ("KIMI_RISEOFTHECLAW/data/active_picks.json", "kimi_riseoftheclaw"),
             ("coinglass_strategies/data/active_picks.json", "coinglass"),
             ("data/aggregated_picks.json", "cross_aggregator"),
+            # ── Added: previously missing active pick sources ──
+            ("paper_trading/data/active_picks.json", "paper_trading"),
+            ("rapid_fire_data/active_picks.json", "rapid_fire"),
+            ("rapid_fire_data/now_picks.json", "rapid_fire_now"),
+            ("breakout_arena/approach_a_sr_breakout/data/active_picks.json", "breakout_a_pure_sr"),
+            ("breakout_arena/approach_b_ml_breakout/data/active_picks.json", "breakout_b_ml"),
+            ("crypto_ml_edge/data/active_picks.json", "crypto_ml_edge"),
+            ("ml_battleground/system_f_clawsofdoom/data/active_picks.json", "ml_clawsofdoom"),
+            ("ml_crypto_predictor/enhanced_models/live_picks/active_picks.json", "ml_predictor_live"),
+            ("rl_agent/data/active_picks.json", "rl_agent"),
+            ("riseoftheclaw/data/active_picks.json", "riseoftheclaw"),
+            ("KIMI_RISEOFTHECLAW/data/live_signals_now.json", "kimi_live_signals"),
+            ("riseoftheclaw/data/live_signals_now.json", "riseoftheclaw_live"),
+            ("claude_gainer_ml/tracker/claude_live_picks.json", "claude_gainer_ml"),
+            ("battleground/data/active_picks.json", "battleground"),
+            # ── Genome / DNA evolution picks ──
+            ("genome/data/gp_active_picks.json", "genome_gp"),
+            ("genome/data/mape_active_picks.json", "genome_mape"),
+            ("genome/data/ensemble_active_picks.json", "genome_ensemble"),
+            ("genome/data/momentum_active_picks.json", "genome_momentum"),
+            ("genome/data/ae_active_picks.json", "genome_ae"),
+            ("genome/data/contrarian_active_picks.json", "genome_contrarian"),
+            ("genome/data/multitf_active_picks.json", "genome_multitf"),
+            ("genome/data/hyperparam_active_picks.json", "genome_hyperparam"),
+            ("genome/data/neat_active_picks.json", "genome_neat"),
+            ("genome/data/failure_evolved_picks.json", "genome_failure_evolved"),
+            ("genome/active_picks.json", "genome_root"),
         ]
         for rel, src in active_sources:
             fp = REPO_ROOT / rel
@@ -608,7 +731,7 @@ class Backfiller:
                 self._process_active_json(str(fp), src)
 
         # ── 3. Discord sent tracking ──
-        print("\n[3/5] Discord sent picks tracking...")
+        print("\n[3/7] Discord sent picks tracking...")
         fp = REPO_ROOT / "data" / "freshpicks_consensus_sent.json"
         if fp.exists():
             self._process_discord_consensus_sent(str(fp))
@@ -626,7 +749,7 @@ class Backfiller:
             self._process_discord_system_sent(str(fp), "kimi", "kimi_riseoftheclaw")
 
         # ── 4. Signal history JSON (KIMI) ──
-        print("\n[4/5] Signal history JSON files...")
+        print("\n[4/7] Signal history JSON files...")
         for rel in ["KIMI_RISEOFTHECLAW/data/signal_history.json",
                      "KIMI_RISEOFTHECLAW/data/signal_tracking.json",
                      "riseoftheclaw/data/signal_tracking.json"]:
@@ -696,7 +819,7 @@ class Backfiller:
                     print(f"  ERROR {rel}: {e}")
 
         # ── 5. SQLite databases ──
-        print("\n[5/5] SQLite databases...")
+        print("\n[5/7] SQLite databases...")
         sqlite_sources = [
             ("KIMI_RISEOFTHECLAW/data/kimi_trading.db", "kimi"),
             ("KIMI_RISEOFTHECLAW/data/signal_tracker.db", "kimi_tracker"),
@@ -706,6 +829,9 @@ class Backfiller:
             ("signal_recorder/data/signal_log.db", "signal_recorder"),
             ("forward_testing/forward_signals.db", "forward_testing"),
             ("genome/strategy_registry.db", "genome"),
+            ("genome/genetic_programmer.db", "genome_gp_db"),
+            ("genome/ensemble_evolver.db", "genome_ensemble_db"),
+            ("genome/mape_evolver.db", "genome_mape_db"),
             ("battleground/data/bundle_babies.db", "bundle_babies"),
             ("battleground/data/dna_factory.db", "dna_factory"),
             ("trading/data/atm_challenge.db", "atm_challenge"),
@@ -719,12 +845,25 @@ class Backfiller:
             ("meta_strategy/data/meta_strategy.db", "meta_strategy"),
             ("ab_testing_agent/ab_testing.db", "ab_testing"),
             ("KIMI_FEB172026/data/kimi_trading.db", "kimi_feb17"),
+            # ── Added: previously missing SQLite databases ──
+            ("alpha_engine/data/incubator.db", "alpha_incubator"),
+            ("rl_agent/data/rl_agent.db", "rl_agent_db"),
+            ("crypto_ml_edge/data/crypto_ml_edge.db", "crypto_ml_edge_db"),
+            ("claude_gainer_ml/data/claude_gainer.db", "claude_gainer_db"),
         ]
         for rel, src in sqlite_sources:
             fp = REPO_ROOT / rel
             if fp.exists():
                 print(f"  Processing {rel}...")
                 self._process_sqlite(str(fp), src)
+
+        # ── 6. Genome mutation results ──
+        print("\n[6/7] Genome mutation results...")
+        self._process_genome_mutations()
+
+        # ── 7. Direct MySQL push ──
+        print("\n[7/7] Direct MySQL push...")
+        self._push_to_mysql_direct()
 
         # ── Finalize ──
         self.conn.execute(

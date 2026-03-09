@@ -32,6 +32,8 @@ h3 { color: #cc44ff; font-size: 1.1em; margin: 20px 0 10px; }
 .card-nexus { border-left: 3px solid #ff6600; }
 .card-legion { border-left: 3px solid #cc44ff; }
 .card-helix { border-left: 3px solid #ffcc00; }
+.card-cortex { border-left: 3px solid #ff3366; }
+.card-adapt { border-left: 3px solid #33cccc; }
 
 /* Tables */
 table { width: 100%; border-collapse: collapse; margin: 10px 0; background: #12121e; border-radius: 8px; overflow: hidden; }
@@ -113,7 +115,7 @@ tr:hover { background: #1a1a2e; }
   <button class="tts-btn stop" onclick="ttsStop()" title="Stop reading">&#9632; Stop</button>
   <select class="tts-select tts-section-picker" id="ttsSectionPicker" onchange="ttsChangeSection()">
     <option value="overview">Quick Overview (2 min)</option>
-    <option value="engines">All 5 DNA Engines (3 min)</option>
+    <option value="engines">All 7 DNA Engines (5 min)</option>
     <option value="scoring">Performance Scoring Explained (1 min)</option>
     <option value="backtest-vs-forward">Backtest vs Forward Testing (2 min)</option>
     <option value="technical">Technical Deep-Dive (4 min)</option>
@@ -133,7 +135,7 @@ tr:hover { background: #1a1a2e; }
   <div class="tts-status" id="ttsStatus">Ready</div>
 </div>
 
-<h1>DNA Evolution Performance <span class="header-badge">DARWIN ENGINE v1.0</span></h1>
+<h1>DNA Evolution Performance <span class="header-badge">DARWIN ENGINE v2.0</span></h1>
 <p class="subtitle">Backtesting vs Forward-Testing | DNA Evolution Strategy Results | Genetic Programming Trading</p>
 <p id="lastUpdate">Loading...</p>
 
@@ -169,6 +171,18 @@ tr:hover { background: #1a1a2e; }
     <div class="card-value">1,074</div>
     <div class="card-label">Lines of DNA code | 8 combo definitions</div>
   </div>
+  <div class="card card-cortex">
+    <div class="card-title" style="color:#ff3366">CORTEX <span class="badge badge-live">LIVE</span></div>
+    <div class="card-label">NEAT Neural Topology Evolution</div>
+    <div class="card-value" id="cortex-fitness">--</div>
+    <div class="card-label">Performance Score* | <span id="cortex-picks">--</span> picks | <span id="cortex-species">--</span> species</div>
+  </div>
+  <div class="card card-adapt">
+    <div class="card-title" style="color:#33cccc">ADAPT <span class="badge badge-live">LIVE</span></div>
+    <div class="card-label">Self-Adaptive Hyperparameter DNA Evolution</div>
+    <div class="card-value" id="adapt-fitness">--</div>
+    <div class="card-label">Performance Score* | <span id="adapt-picks">--</span> picks</div>
+  </div>
 </div>
 
 <div class="card" style="margin: 15px 0; border-left: 3px solid #ffaa00;">
@@ -189,7 +203,7 @@ tr:hover { background: #1a1a2e; }
 <p style="font-size: 0.85em; color: #888; margin-bottom: 10px;"><strong>Backtesting</strong> = testing strategies against past price data (750 hourly candles). <strong>Forward-testing</strong> = tracking live paper-trading picks in real-time. Forward results are always the true measure of a strategy's worth.</p>
 <table>
   <thead>
-    <tr><th>Metric</th><th>GENESIS (GP)</th><th>ATLAS (MAPE)</th><th>NEXUS (Ensemble)</th><th>LEGION (Coevol)</th><th>HELIX (Classic)</th></tr>
+    <tr><th>Metric</th><th>GENESIS (GP)</th><th>ATLAS (MAPE)</th><th>NEXUS (Ensemble)</th><th>LEGION (Coevol)</th><th>HELIX (Classic)</th><th>CORTEX (NEAT)</th><th>ADAPT (Hyper)</th></tr>
   </thead>
   <tbody>
     <tr>
@@ -199,6 +213,8 @@ tr:hover { background: #1a1a2e; }
       <td class="positive">68% (proxy)</td>
       <td class="neutral">50-60%</td>
       <td class="positive">62-72%</td>
+      <td class="positive">55-70%</td>
+      <td class="positive">60-72%</td>
     </tr>
     <tr>
       <td>Win Rate <span style="color:#00ff88;font-size:0.8em">(FORWARD - live paper trading)</span></td>
@@ -207,6 +223,8 @@ tr:hover { background: #1a1a2e; }
       <td id="nexus-fwd-wr">Tracking...</td>
       <td id="legion-fwd-wr">Tracking...</td>
       <td>58-68%</td>
+      <td id="cortex-fwd-wr">Tracking...</td>
+      <td id="adapt-fwd-wr">Tracking...</td>
     </tr>
     <tr>
       <td>Sharpe Ratio <span style="color:#cc44ff;font-size:0.8em">(BACKTEST)</span></td>
@@ -215,6 +233,8 @@ tr:hover { background: #1a1a2e; }
       <td class="positive">1.8</td>
       <td class="neutral">0.4-0.5</td>
       <td class="positive">1.5-2.5</td>
+      <td class="neutral">0.5-1.2</td>
+      <td class="positive">1.0-2.0</td>
     </tr>
     <tr>
       <td>Sharpe Ratio <span style="color:#00ff88;font-size:0.8em">(FORWARD - live)</span></td>
@@ -223,6 +243,8 @@ tr:hover { background: #1a1a2e; }
       <td id="nexus-fwd-sharpe">Tracking...</td>
       <td id="legion-fwd-sharpe">Tracking...</td>
       <td>1.2-1.8</td>
+      <td id="cortex-fwd-sharpe">Tracking...</td>
+      <td id="adapt-fwd-sharpe">Tracking...</td>
     </tr>
     <tr>
       <td>Max Drawdown (Backtest)</td>
@@ -231,6 +253,8 @@ tr:hover { background: #1a1a2e; }
       <td>-12%</td>
       <td>-15% to -25%</td>
       <td>-12% to -18%</td>
+      <td>-10% to -20%</td>
+      <td>-8% to -15%</td>
     </tr>
     <tr>
       <td>Avg Holding Time</td>
@@ -239,6 +263,8 @@ tr:hover { background: #1a1a2e; }
       <td>N/A (meta)</td>
       <td>6-18 bars</td>
       <td>4-12h</td>
+      <td>6-24 bars</td>
+      <td>4-18 bars</td>
     </tr>
     <tr>
       <td>DNA Type</td>
@@ -247,6 +273,8 @@ tr:hover { background: #1a1a2e; }
       <td>Weight vectors</td>
       <td>Team composition</td>
       <td>Parameter genes</td>
+      <td>Neural topologies</td>
+      <td>Self-adaptive params</td>
     </tr>
     <tr>
       <td>Strategies Evolved</td>
@@ -255,6 +283,8 @@ tr:hover { background: #1a1a2e; }
       <td>40+ source weights</td>
       <td>20+ ensembles</td>
       <td>1000+ combos</td>
+      <td>8+ networks</td>
+      <td>8+ configs</td>
     </tr>
   </tbody>
 </table>
@@ -272,7 +302,7 @@ tr:hover { background: #1a1a2e; }
 <h2>New DNA Evolution vs Classic DNA Engine</h2>
 <table>
   <thead>
-    <tr><th>Feature</th><th>HELIX (Classic DNA)</th><th>GENESIS (GP DNA)</th><th>ATLAS (MAP-Elites)</th><th>NEXUS (Audit Ensemble)</th><th>LEGION (Coevolution)</th></tr>
+    <tr><th>Feature</th><th>HELIX (Classic)</th><th>GENESIS (GP)</th><th>ATLAS (MAPE)</th><th>NEXUS (Ensemble)</th><th>LEGION (Coevol)</th><th>CORTEX (NEAT)</th><th>ADAPT (Hyper)</th></tr>
   </thead>
   <tbody>
     <tr>
@@ -282,6 +312,8 @@ tr:hover { background: #1a1a2e; }
       <td>Diverse niches</td>
       <td>System trust weights</td>
       <td>Voting teams</td>
+      <td>Neural topologies</td>
+      <td>Strategy parameters</td>
     </tr>
     <tr>
       <td>DNA Representation</td>
@@ -290,6 +322,8 @@ tr:hover { background: #1a1a2e; }
       <td>Expression tree + behavior</td>
       <td>Weight vector (softmax)</td>
       <td>Team + weights + consensus</td>
+      <td>Node + connection genes</td>
+      <td>Params + mutation rates</td>
     </tr>
     <tr>
       <td>Evolution Type</td>
@@ -298,6 +332,8 @@ tr:hover { background: #1a1a2e; }
       <td>Niche illumination</td>
       <td>Meta-optimization</td>
       <td>Cooperative coevolution</td>
+      <td>Topology complexification</td>
+      <td>Self-adaptive mutation</td>
     </tr>
     <tr>
       <td>Crossover</td>
@@ -306,6 +342,8 @@ tr:hover { background: #1a1a2e; }
       <td>Subtree + archive</td>
       <td>Single-point vector</td>
       <td>Member exchange</td>
+      <td>Innovation-aligned</td>
+      <td>Param + rate crossover</td>
     </tr>
     <tr>
       <td>Mutation</td>
@@ -314,6 +352,8 @@ tr:hover { background: #1a1a2e; }
       <td>Subtree + rate adapt</td>
       <td>Gaussian noise</td>
       <td>Weight/member/consensus</td>
+      <td>Add node/connection</td>
+      <td>Epigenetic adaptation</td>
     </tr>
     <tr>
       <td>Selection</td>
@@ -321,6 +361,8 @@ tr:hover { background: #1a1a2e; }
       <td>Tournament (k=5)</td>
       <td>Random archive elite</td>
       <td>Tournament (k=2)</td>
+      <td>Tournament (k=3)</td>
+      <td>Species-based fitness</td>
       <td>Tournament (k=3)</td>
     </tr>
     <tr>
@@ -330,6 +372,8 @@ tr:hover { background: #1a1a2e; }
       <td>Diverse archive</td>
       <td>Source weightings</td>
       <td>Voting ensembles</td>
+      <td>Neural networks</td>
+      <td>Optimized configs</td>
     </tr>
     <tr>
       <td>Lines of Code</td>
@@ -338,6 +382,8 @@ tr:hover { background: #1a1a2e; }
       <td>617</td>
       <td>335</td>
       <td>833</td>
+      <td>607</td>
+      <td>582</td>
     </tr>
   </tbody>
 </table>
@@ -366,6 +412,14 @@ tr:hover { background: #1a1a2e; }
   <h3>LEGION: Ensemble Coevolution</h3>
   <p>LEGION evolves teams of 3-8 strategies that vote together. The DNA encodes: member selection, voting weights, consensus mechanism (majority/weighted/unanimous/cascade/bayesian), veto powers, and participation thresholds. Fitness is evaluated at the ensemble level — the team's collective trading performance, not any individual member's.</p>
   <p>Crossover swaps members between parent ensembles. Mutation can: perturb weights, add/remove members, switch consensus mechanism, or adjust thresholds. A mediocre strategy might be valuable if it provides unique perspective to the team.</p>
+
+  <h3>CORTEX: NEAT Neural Topology Evolution</h3>
+  <p>Based on <em>Stanley & Miikkulainen (2002)</em>, CORTEX evolves neural network <strong>topologies</strong> — both structure and weights simultaneously. Networks start minimal (inputs directly connected to outputs) and complexify over generations by adding nodes and connections through structural mutations.</p>
+  <p>Innovation numbers (historical markings) enable meaningful crossover between networks with different topologies. Species-based evolution protects new structural innovations from premature elimination, giving novel topologies time to optimize their weights. Each pick includes node count, connection complexity, species ID, and generation.</p>
+
+  <h3>ADAPT: Self-Adaptive Hyperparameter DNA Evolution</h3>
+  <p>ADAPT evolves <strong>20 strategy parameters</strong> (TP/SL multipliers, position sizing, regime sensitivity, indicator periods, etc.) with a unique twist: each parameter carries its own evolving mutation rate. Parameters that strongly affect fitness develop higher mutation rates (more exploration), while stable parameters converge (lower mutation rates).</p>
+  <p>Epigenetic importance tracking measures each parameter's sensitivity to fitness changes. High-importance parameters (like stop-loss multiplier) get fine-tuned more carefully, while low-importance ones are explored broadly. This self-adaptive mechanism outperforms fixed mutation rates in complex parameter spaces.</p>
 </div>
 
 <div id="executive" class="tab-content">
@@ -376,6 +430,8 @@ tr:hover { background: #1a1a2e; }
     <li><strong>ATLAS</strong> maps the entire landscape of viable strategies, ensuring we have diverse options for different market conditions</li>
     <li><strong>NEXUS</strong> learns the optimal way to combine opinions from our 40+ existing trading systems</li>
     <li><strong>LEGION</strong> builds optimal teams of strategies that make better decisions together than any single strategy alone</li>
+    <li><strong>CORTEX</strong> evolves neural network topologies — the structure of the brain itself, not just the weights — using species-based protection for innovation</li>
+    <li><strong>ADAPT</strong> evolves strategy parameters with self-adaptive mutation rates and epigenetic tracking, automatically fine-tuning the most important parameters</li>
   </ul>
   <p>Each engine produces trading picks that are tracked in separate paper portfolios starting at $10,000. Over time, the engines that produce the best forward-testing results earn more capital allocation.</p>
 </div>
@@ -388,6 +444,8 @@ tr:hover { background: #1a1a2e; }
     <li><strong>ATLAS</strong> is like creating a zoo instead of just finding the "best" animal. We want the fastest runner, the best swimmer, the strongest climber, the smallest burrower — one champion for every category.</li>
     <li><strong>NEXUS</strong> is like figuring out which of your 40 friends gives the best advice. Instead of listening to all of them equally, you learn that Friend A is great at predicting sports, Friend B knows movies, and Friend C is terrible at everything. You weight their opinions accordingly.</li>
     <li><strong>LEGION</strong> is like drafting a fantasy sports team. The best team isn't always 5 superstars — sometimes you need role players who complement each other. We evolve the team composition, not just individual players.</li>
+    <li><strong>CORTEX</strong> is like growing a brain from scratch. Start with a tiny brain (just a few neurons connected). Over time, new neurons and connections appear. Brains that make good trading decisions survive and grow more complex. Dumb brains die off. Species protection means weird new brain shapes get a fair chance before being judged.</li>
+    <li><strong>ADAPT</strong> is like a chef who adjusts how much they experiment with each ingredient. Salt is critical, so they make tiny adjustments. Garnish doesn't matter much, so they try wild variations. The recipe evolves, AND the chef's approach to experimenting evolves too.</li>
   </ul>
   <p>All of these run automatically every 30 minutes, testing thousands of possibilities and keeping only the winners. It's survival of the fittest — Darwin's evolution, but for trading strategies. That's why we call it the <strong>DARWIN ENGINE</strong>.</p>
 </div>
@@ -401,6 +459,8 @@ tr:hover { background: #1a1a2e; }
     <tr><td>audit_ensemble_evolver.py</td><td>335</td><td>NEXUS: Meta-weight DNA evolution</td><td>Weight vectors</td></tr>
     <tr><td>ensemble_evolver.py</td><td>833</td><td>LEGION: Team DNA coevolution</td><td>Ensemble DNA</td></tr>
     <tr><td>dna_engine.py</td><td>1,074</td><td>HELIX: Classic parameter DNA evolution</td><td>Gene arrays</td></tr>
+    <tr><td>neat_neural_evolver.py</td><td>607</td><td>CORTEX: NEAT topology DNA evolution</td><td>Node + connection genes</td></tr>
+    <tr><td>hyperparameter_dna_evolver.py</td><td>582</td><td>ADAPT: Self-adaptive parameter DNA evolution</td><td>Params + mutation rates</td></tr>
     <tr><td>universal_evolver.py</td><td>356</td><td>Orchestrates all DNA evolution engines</td><td>All</td></tr>
     <tr><td>darwin_portfolio_tracker.py</td><td>280</td><td>Paper portfolio per DNA evolution family</td><td>N/A</td></tr>
     <tr><td>dna_backtester.py</td><td>1,001</td><td>Walk-forward DNA backtesting</td><td>All</td></tr>
@@ -408,13 +468,13 @@ tr:hover { background: #1a1a2e; }
     <tr><td>strategy_registry.py</td><td>996</td><td>Central DNA strategy registry</td><td>All</td></tr>
   </tbody>
   <tfoot>
-    <tr><th>Total</th><th>19,250+</th><th colspan="2">36 modules | 5 DNA evolution engines</th></tr>
+    <tr><th>Total</th><th>20,400+</th><th colspan="2">38 modules | 7 DNA evolution engines</th></tr>
   </tfoot>
 </table>
 
 <div class="footer">
   <p><strong>DARWIN ENGINE</strong> - DNA Evolution Trading Intelligence | <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/genome/dashboard/">Dashboard</a> | <a href="https://findtorontoevents.ca/updates/">Updates</a></p>
-  <p>5 DNA Evolution Engines | 40+ Audit Sources | 19,250+ Lines of Code | Pure Numpy (Python 3.14 Compatible)</p>
+  <p>7 DNA Evolution Engines | 40+ Audit Sources | 20,400+ Lines of Code | Pure Numpy (Python 3.14 Compatible)</p>
 </div>
 
 <script>
@@ -466,6 +526,32 @@ async function loadData() {
       const ae = await aeRes.json();
       document.getElementById('nexus-fitness').textContent = (ae.top_ensemble_fitness || 0).toFixed(3);
       document.getElementById('nexus-picks').textContent = ae.total_picks || 0;
+    }
+  } catch(e) {}
+
+  try {
+    // Load NEAT Neural (CORTEX) picks
+    const neatRes = await fetch(BASE + 'neat_active_picks.json');
+    if (neatRes.ok) {
+      const neat = await neatRes.json();
+      const picks = neat.picks || [];
+      const maxFit = picks.length ? Math.max(...picks.map(p => p.fitness || 0)) : 0;
+      const species = new Set(picks.map(p => p.species)).size;
+      document.getElementById('cortex-fitness').textContent = maxFit.toFixed(3);
+      document.getElementById('cortex-picks').textContent = neat.total_picks || picks.length;
+      document.getElementById('cortex-species').textContent = species;
+    }
+  } catch(e) {}
+
+  try {
+    // Load Hyperparameter DNA (ADAPT) picks
+    const hpRes = await fetch(BASE + 'hyperparam_active_picks.json');
+    if (hpRes.ok) {
+      const hp = await hpRes.json();
+      const picks = hp.picks || [];
+      const maxFit = picks.length ? Math.max(...picks.map(p => p.fitness || 0)) : 0;
+      document.getElementById('adapt-fitness').textContent = maxFit.toFixed(3);
+      document.getElementById('adapt-picks').textContent = hp.total_picks || picks.length;
     }
   } catch(e) {}
 
@@ -535,11 +621,11 @@ const TTS_SCRIPTS = {
 
 This system uses biological evolution to automatically discover profitable trading strategies. Instead of humans designing strategies by hand, we let evolution do the work: generating thousands of random strategies, testing them against real market data, keeping the winners, and breeding them together to create even better ones. This process repeats every 30 minutes, 24 hours a day.
 
-The system currently runs 5 different DNA evolution engines, each taking a different approach to finding winning strategies. Together they have evolved over 200 unique strategies across Bitcoin, Ethereum, Solana, Avalanche, and Dogecoin.
+The system currently runs 7 different DNA evolution engines, each taking a different approach to finding winning strategies. Together they have evolved over 200 unique strategies across Bitcoin, Ethereum, Solana, Avalanche, and Dogecoin.
 
 Each engine's best strategies are tracked in separate paper trading portfolios starting at 10,000 dollars each, so we can compare how well backtested results hold up in real-time forward testing.`,
 
-  engines: `The DARWIN ENGINE runs 5 DNA evolution engines. Here's what each one does:
+  engines: `The DARWIN ENGINE runs 7 DNA evolution engines. Here's what each one does:
 
 Engine 1: GENESIS, the Genetic Programming engine. This invents brand-new mathematical formulas for trading signals. It builds expression trees from basic math operations like add, subtract, multiply, along with functions like sine, cosine, and square root, applied to price data and technical indicators. The result: trading indicators that don't exist in any textbook. Best backtest win rate: 76 percent on Bitcoin.
 
@@ -549,7 +635,11 @@ Engine 3: NEXUS, the Audit Ensemble engine. This doesn't evolve strategies at al
 
 Engine 4: LEGION, the Ensemble Coevolution engine. This evolves teams of 3 to 8 strategies that vote together. The DNA encodes which strategies are on the team, their voting weights, and the consensus mechanism: majority vote, weighted vote, unanimous agreement, or Bayesian combination. A mediocre strategy might be valuable if it adds a unique perspective to the team.
 
-Engine 5: HELIX, the Classic DNA engine. This is the original evolution engine with 1,074 lines of code. It evolves strategy parameters like RSI periods and EMA lengths, using gene arrays with combination logic and market regime detection. It serves as the baseline that the newer engines aim to beat.`,
+Engine 5: HELIX, the Classic DNA engine. This is the original evolution engine with 1,074 lines of code. It evolves strategy parameters like RSI periods and EMA lengths, using gene arrays with combination logic and market regime detection. It serves as the baseline that the newer engines aim to beat.
+
+Engine 6: CORTEX, the NEAT Neural Topology engine. Based on the NEAT algorithm by Stanley and Miikkulainen, this evolves neural network topologies, meaning both the structure and the weights of the network. Networks start minimal and complexify over generations by adding new nodes and connections. Species-based evolution protects structural innovations from premature elimination. Each network is a unique brain that learns to read market patterns.
+
+Engine 7: ADAPT, the Self-Adaptive Hyperparameter engine. This evolves 20 strategy parameters, but with a twist: each parameter has its own evolving mutation rate. Parameters that strongly affect performance get fine-tuned carefully, while less important ones are explored broadly. Epigenetic importance tracking means the system learns which knobs matter most, then turns them more precisely.`,
 
   scoring: `Let me explain what the Performance Score means.
 
@@ -587,7 +677,7 @@ LEGION evolves teams of 3 to 8 strategies. The DNA encodes member selection, vot
 
   executive: `Here is the executive summary of the DARWIN ENGINE.
 
-Instead of humans designing trading strategies, we use biological evolution to automatically discover profitable approaches. The system runs 4 different types of DNA evolution simultaneously, plus one classic engine as a baseline.
+Instead of humans designing trading strategies, we use biological evolution to automatically discover profitable approaches. The system runs 6 different types of DNA evolution simultaneously, plus one classic engine as a baseline.
 
 GENESIS invents brand-new mathematical formulas for trading signals. These are formulas no human would think of, combining basic math with market data in novel ways.
 
@@ -596,6 +686,10 @@ ATLAS maps the entire landscape of viable strategies, ensuring we have diverse o
 NEXUS learns the optimal way to combine opinions from our 40-plus existing trading systems. Instead of treating every system equally, it evolves how much to trust each one based on their track record.
 
 LEGION builds optimal teams of strategies that make better decisions together than any single strategy alone. It's like drafting the perfect committee of advisors.
+
+CORTEX evolves neural network topologies using the NEAT algorithm. Networks start minimal and grow in complexity, with species-based protection ensuring new structural innovations get a fair chance before being judged.
+
+ADAPT evolves strategy parameters with self-adaptive mutation rates. Each parameter carries its own evolving mutation rate, and epigenetic importance tracking ensures the most critical parameters get fine-tuned precisely.
 
 Each engine produces trading picks that are tracked in separate paper portfolios starting at 10,000 dollars. Over time, the engines that produce the best forward-testing results earn more credibility. The system evolves new strategies every 30 minutes, around the clock.`,
 
@@ -611,13 +705,17 @@ NEXUS is like figuring out which of your 40 friends gives the best advice. Inste
 
 LEGION is like drafting a fantasy sports team. The best team isn't always 5 superstars. Sometimes you need role players who complement each other. We evolve the team composition, not just individual players, because a good team is greater than the sum of its parts.
 
+CORTEX is like growing a brain from scratch. You start with just a few neurons connected together. Over time, new neurons and connections appear randomly. Brains that make good trading decisions survive and grow more complex. Dumb brains die off. And species protection means weird new brain shapes get a fair trial before being judged.
+
+ADAPT is like a chef who adjusts how much they experiment with each ingredient. Salt is critical so they make tiny adjustments. Garnish doesn't matter much so they try wild variations. The recipe evolves, and the chef's approach to experimenting evolves too. It's evolution of the evolution itself.
+
 All of these run automatically every 30 minutes, testing thousands of possibilities and keeping only the winners. It's survival of the fittest, Darwin's evolution, but for trading strategies. That's why we call it the DARWIN ENGINE.`,
 
   'full-blueprint': `This is the full DNA Evolution Blueprint for the DARWIN ENGINE system.
 
 The DARWIN ENGINE is a multi-engine DNA evolution platform that automatically generates, backtests, and deploys trading strategies. Unlike traditional trading systems that rely on human-designed indicators, DARWIN uses biological evolution principles to discover strategies that no human would conceive.
 
-The system has 5 evolution engines. GENESIS, codenamed for Genetic Programming, evolves indicator formulas represented as expression trees. ATLAS, for MAP-Elites, evolves diverse strategy niches archived across a 5-dimensional behavior space. NEXUS, for Audit Ensemble, evolves trust weights across 40-plus trading systems. LEGION, for Ensemble Coevolution, evolves voting teams of strategies. And HELIX, the classic DNA engine, evolves strategy parameters and combinations.
+The system has 7 evolution engines. GENESIS, codenamed for Genetic Programming, evolves indicator formulas represented as expression trees. ATLAS, for MAP-Elites, evolves diverse strategy niches archived across a 5-dimensional behavior space. NEXUS, for Audit Ensemble, evolves trust weights across 40-plus trading systems. LEGION, for Ensemble Coevolution, evolves voting teams of strategies. HELIX, the classic DNA engine, evolves strategy parameters and combinations. CORTEX, for NEAT Neural, evolves neural network topologies with species-based protection. And ADAPT, for Hyperparameter DNA, evolves strategy parameters with self-adaptive mutation rates and epigenetic importance tracking.
 
 The GENESIS engine has 978 lines of code. Each strategy's DNA is an expression tree with binary operators like add, subtract, multiply, and divide; unary operators like sine, cosine, and square root; 26 input features from market data and technical indicators; and random constants. It uses tournament selection, subtree crossover at 70 percent probability, and adaptive mutation that increases from 15 percent to 40 percent during stagnation.
 
@@ -631,7 +729,7 @@ The LEGION engine evolves teams of 3 to 8 strategies. It supports 5 consensus me
 
 Each engine has a dedicated paper trading portfolio starting at 10,000 dollars. Position management uses a maximum of 5 positions per portfolio, 20 percent of capital per position, 5 percent take profit, and 2.5 percent stop loss.
 
-The total codebase spans 19,250-plus lines across 36 modules in the genome directory, with 5 DNA evolution engines, over 200 strategies evolved, 40-plus audit sources aggregated, and primary focus on cryptocurrency with secondary expansion planned for stocks, futures, and forex.
+The total codebase spans 20,400-plus lines across 38 modules in the genome directory, with 7 DNA evolution engines, over 200 strategies evolved, 40-plus audit sources aggregated, and primary focus on cryptocurrency with secondary expansion planned for stocks, futures, and forex.
 
 The system runs evolution cycles every 30 minutes via scheduled automation. Hall of Fame seeding ensures that winners from previous runs seed future populations for cumulative improvement across runs. The fitness score climbed from 0.36 in Run 1 to 0.66 in Run 4 through this seeding mechanism.
 

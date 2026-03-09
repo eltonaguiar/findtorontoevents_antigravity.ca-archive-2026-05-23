@@ -28,6 +28,7 @@ from order_block_retest import OrderBlockRetestStrategy
 from multi_timeframe_confluence import MultiTimeframeConfluenceStrategy
 from relative_strength_rotation import RelativeStrengthRotationStrategy
 from volatility_regime_switch import VolatilityRegimeSwitchStrategy
+from price_roc_mean_reversion_strategy import PriceRocMeanReversionStrategy
 
 
 @dataclass
@@ -229,7 +230,8 @@ def get_all_strategies():
         OrderBlockRetestStrategy(),
         MultiTimeframeConfluenceStrategy(),
         RelativeStrengthRotationStrategy(),
-        VolatilityRegimeSwitchStrategy()
+        VolatilityRegimeSwitchStrategy(),
+        PriceRocMeanReversionStrategy()
     ]
 
 

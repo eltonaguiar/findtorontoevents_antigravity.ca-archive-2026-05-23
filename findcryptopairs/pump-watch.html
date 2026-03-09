@@ -82,6 +82,25 @@
             .stats-bar { grid-template-columns: repeat(3, 1fr); }
             .perf-grid { grid-template-columns: repeat(3, 1fr); }
         }
+        .tooltip {
+            position: relative;
+            cursor: help;
+            border-bottom: 1px dashed #666;
+        }
+        .tooltip:hover::after {
+            content: attr(data-tooltip);
+            position: absolute;
+            left: 0;
+            top: 100%;
+            background: #222;
+            color: #fff;
+            padding: 4px 8px;
+            border-radius: 4px;
+            white-space: nowrap;
+            font-size: 0.75rem;
+            z-index: 10;
+            margin-top: 4px;
+        }
     </style>
 </head>
 <body>
@@ -800,7 +819,7 @@
                 <td>${fmtPrice(entry)} → ${fmtPrice(cur)} ${bar}</td>
                 <td class="${pnl >= 0 ? 'pnl-pos' : 'pnl-neg'}">${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}%</td>
                 <td><span class="badge ${confCls}">${confLabel}</span></td>
-                <td><span style="color:#22c55e">${tpStr}%</span> / <span style="color:#ef4444">${slStr}%</span></td>
+                <td class="${tpStr === '--' || slStr === '--' ? 'tooltip' : ''}" data-tooltip="${tpStr === '--' && slStr === '--' ? 'TP/SL not provided for this pick' : tpStr === '--' ? 'TP not provided' : slStr === '--' ? 'SL not provided' : ''}"><span style="color:#22c55e">${tpStr}%</span> / <span style="color:#ef4444">${slStr}%</span></td>
                 <td style="font-size:0.8rem;color:#888;">${dt}${ageLabel ? ' <span style="color:'+(ageHrs>48?'#ef4444':'#666')+';font-size:0.7rem">('+ageLabel+' ago)</span>' : ''}</td>
                 <td>${isClosed ? '<span class="badge badge-closed">Closed</span>' : '<span class="badge badge-active">Active</span>'}</td>
             </tr>`;
