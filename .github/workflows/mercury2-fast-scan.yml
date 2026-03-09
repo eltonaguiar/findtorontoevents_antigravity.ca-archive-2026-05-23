@@ -1,0 +1,69 @@
+name: Mercury2 Fast — High Frequency Crypto Scanner
+
+on:
+  schedule:
+    - cron: "0 */4 * * *"    # Every 4 hours (00:00, 04:00, 08:00, 12:00, 16:00, 20:00 UTC)
+  workflow_dispatch:
+    inputs:
+      force_refresh:
+        description: 'Force refresh of all signals'
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: mercury2-fast-scan
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Run Mercury2 Fast Scanner
+        env:
+          FORCE_REFRESH: ${{ github.event.inputs.force_refresh || false }}
+        run: |
+          echo "=== Mercury2 Fast Crypto Scanner ==="
+          if [ "$FORCE_REFRESH" = "true" ]; then
+            echo "🔄 FORCE REFRESH ENABLED — Clearing existing picks"
+            rm -f mercury2/mercury2_fast_picks.json
+          fi
+          cd mercury2 || exit
+          python mercury2_fast.py
+
+      - name: Regenerate Dashboard
+        run: |
+          echo "=== Regenerating Audit Dashboard ==="
+          python -m audit_trail.dashboard_generator
+
+      - name: Commit and push changes
+        run: |
+          git config --global user.name "GitHub Actions"
+          git config --global user.email "actions@github.com"
+
+          # Check if there are changes to commit
+          if git diff --quiet && git diff --staged --quiet; then
+            echo "No changes to commit"
+          else
+            echo "Committing Mercury2 Fast results..."
+            git add mercury2/mercury2_fast_picks.json
+            git add audit_trail/data/dashboard_payload.json
+            git add audit_dashboard/index.html
+            git commit -m "🚀 Mercury2 Fast: $(date +'%Y-%m-%d %H:%M') [AUTO]"
+            git push
+          fi

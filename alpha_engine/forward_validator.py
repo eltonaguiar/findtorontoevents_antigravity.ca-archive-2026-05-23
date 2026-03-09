@@ -74,13 +74,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import (
     DATA_DIR, ALL_SYMBOLS, CATEGORY_RISK, TRAILING_STOP,
     TRAIL_ACTIVATE_PCT, CRYPTO_SYMBOLS, FOREX_SYMBOLS,
+    FAST_MODE,
 )
 
 # ---------------------------------------------------------------------------
 # File paths (JSON -- persisted in git)
 # ---------------------------------------------------------------------------
-ACTIVE_PICKS_PATH = DATA_DIR / "active_picks.json"
-CLOSED_PICKS_PATH = DATA_DIR / "closed_picks.json"
+_SUFFIX = "_fast" if FAST_MODE else ""
+ACTIVE_PICKS_PATH = DATA_DIR / f"active_picks{_SUFFIX}.json"
+CLOSED_PICKS_PATH = DATA_DIR / f"closed_picks{_SUFFIX}.json"
 STRATEGY_PERFORMANCE_PATH = DATA_DIR / "strategy_performance.json"
 VALIDATION_LOG_PATH = DATA_DIR / "validation_log.json"
 TWEAKS_PATH = DATA_DIR / "strategy_tweaks.json"

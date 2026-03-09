@@ -86,12 +86,18 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add paper_trading/data/*.json paper_trading/data/*.db data/audit_trail.db data/audit_trail.db-wal data/audit_trail.db-shm 2>/dev/null || true
+          # Stage all data files (json + db) - use explicit paths to avoid glob issues
+          git add paper_trading/data/ data/audit_trail.db data/audit_trail.db-wal data/audit_trail.db-shm 2>/dev/null || true
+          # Remove any accidentally staged cache files
+          git reset HEAD paper_trading/data/.cache/ 2>/dev/null || true
           TIMESTAMP=$(date -u +"%Y-%m-%d %H:%M UTC")
-          git commit -m "Paper trading scan [$TIMESTAMP] -- ${{ steps.count.outputs.count }} active positions" || echo "No changes to commit"
+          git diff --cached --quiet || git commit -m "Paper trading scan [$TIMESTAMP] -- ${{ steps.count.outputs.count }} active positions"
 
       - name: Push with retry
         run: |
+          # Clean untracked/unstaged files that block git pull --rebase
+          git clean -fd 2>/dev/null || true
+          git checkout -- . 2>/dev/null || true
           for i in 1 2 3; do
             git pull --rebase origin main && git push && break
             echo "Push attempt $i failed, retrying..."

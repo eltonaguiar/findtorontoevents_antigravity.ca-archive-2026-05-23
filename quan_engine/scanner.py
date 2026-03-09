@@ -24,6 +24,12 @@ from typing import Dict, List, Optional
 import numpy as np
 import pandas as pd
 
+try:
+    import yfinance as yf
+    HAS_YFINANCE = True
+except ImportError:
+    HAS_YFINANCE = False
+
 # Ensure project root is on path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
@@ -35,6 +41,24 @@ from quan_engine.risk_gate import RiskGate
 from quan_engine.forward_tracker import ForwardTracker
 from quan_engine.strategy_pool import StrategyPool
 
+# Binance symbol -> yfinance ticker mapping
+_YF_MAP = {
+    "BTCUSDT": "BTC-USD", "ETHUSDT": "ETH-USD", "SOLUSDT": "SOL-USD",
+    "BNBUSDT": "BNB-USD", "DOGEUSDT": "DOGE-USD", "XRPUSDT": "XRP-USD",
+    "ADAUSDT": "ADA-USD", "AVAXUSDT": "AVAX-USD", "DOTUSDT": "DOT-USD",
+    "MATICUSDT": "MATIC-USD", "LTCUSDT": "LTC-USD", "LINKUSDT": "LINK-USD",
+    "UNIUSDT": "UNI-USD", "AAVEUSDT": "AAVE-USD", "ATOMUSDT": "ATOM-USD",
+    "NEARUSDT": "NEAR-USD", "APTUSDT": "APT-USD", "SUIUSDT": "SUI-USD",
+    "TONUSDT": "TON-USD", "ICPUSDT": "ICP-USD", "ARBUSDT": "ARB-USD",
+    "OPUSDT": "OP-USD", "MKRUSDT": "MKR-USD", "INJUSDT": "INJ-USD",
+    "FETUSDT": "FET-USD", "TIAUSDT": "TIA-USD", "SEIUSDT": "SEI-USD",
+    "JUPUSDT": "JUP-USD", "WIFUSDT": "WIF-USD", "PEPEUSDT": "PEPE-USD",
+    "FILUSDT": "FIL-USD", "TRXUSDT": "TRX-USD", "ETCUSDT": "ETC-USD",
+    "ALGOUSDT": "ALGO-USD", "XLMUSDT": "XLM-USD", "VETUSDT": "VET-USD",
+    "HBARUSDT": "HBAR-USD", "SANDUSDT": "SAND-USD", "MANAUSDT": "MANA-USD",
+    "AXSUSDT": "AXS-USD",
+}
+
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(name)s] %(levelname)s: %(message)s",
@@ -42,8 +66,34 @@ logging.basicConfig(
 logger = logging.getLogger("QuanEngine.Scanner")
 
 
-def fetch_klines(symbol: str, interval: str = "1h", limit: int = 500) -> pd.DataFrame:
-    """Fetch klines from Binance REST API with geo-restriction fallbacks."""
+def _fetch_klines_yfinance(symbol: str, interval: str = "1h", limit: int = 500) -> pd.DataFrame:
+    """Fetch OHLCV via yfinance (works from any geo, including US GitHub Actions)."""
+    yf_ticker = _YF_MAP.get(symbol, symbol.replace("USDT", "-USD"))
+    # Map interval: yfinance uses "1h", "1d", etc. — same as our format
+    # For limit: yfinance needs a period. 500 bars of 1h ≈ 21 days
+    period_map = {"1h": "25d", "4h": "60d", "1d": "2y", "15m": "7d"}
+    period = period_map.get(interval, "25d")
+    try:
+        df = yf.download(yf_ticker, period=period, interval=interval, progress=False)
+        if df is None or df.empty:
+            return pd.DataFrame()
+        # Flatten MultiIndex columns if present (yfinance 0.2.31+)
+        if isinstance(df.columns, pd.MultiIndex):
+            df.columns = df.columns.get_level_values(0)
+        # Normalize column names to lowercase
+        df = df.rename(columns={"Open": "open", "High": "high", "Low": "low",
+                                "Close": "close", "Volume": "volume"})
+        df = df[["open", "high", "low", "close", "volume"]].dropna()
+        if len(df) > limit:
+            df = df.tail(limit)
+        return df
+    except Exception as e:
+        logger.warning(f"yfinance failed for {symbol} ({yf_ticker}): {e}")
+        return pd.DataFrame()
+
+
+def _fetch_klines_binance(symbol: str, interval: str = "1h", limit: int = 500) -> pd.DataFrame:
+    """Fetch klines from Binance REST API (fallback, may fail from US runners)."""
     bases = [config.BINANCE_BASE] + getattr(config, "BINANCE_FALLBACK_URLS", [])
     last_err = None
     for base in bases:
@@ -52,7 +102,6 @@ def fetch_klines(symbol: str, interval: str = "1h", limit: int = 500) -> pd.Data
             req = urllib.request.Request(url, headers={"User-Agent": "QuanEngine/1.0"})
             with urllib.request.urlopen(req, timeout=15) as resp:
                 raw = json.loads(resp.read().decode())
-
             df = pd.DataFrame(raw, columns=[
                 "open_time", "open", "high", "low", "close", "volume",
                 "close_time", "quote_volume", "trades", "taker_buy_base",
@@ -66,8 +115,14 @@ def fetch_klines(symbol: str, interval: str = "1h", limit: int = 500) -> pd.Data
         except Exception as e:
             last_err = e
             continue
-    logger.error(f"Failed to fetch klines for {symbol} (all endpoints): {last_err}")
+    logger.warning(f"Binance fallback failed for {symbol}: {last_err}")
     return pd.DataFrame()
+
+
+def fetch_klines(symbol: str, interval: str = "1h", limit: int = 500) -> pd.DataFrame:
+    """Fetch klines with full multi-tier failover."""
+    from quan_engine.failover_system import fetch_klines_with_failover
+    return fetch_klines_with_failover(symbol, interval, limit)
 
 
 def fetch_fear_greed() -> int:

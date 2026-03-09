@@ -137,5 +137,63 @@ BINANCE_FALLBACK_URLS = [
 ]
 FEAR_GREED_URL = "https://api.alternative.me/fng/?limit=1"
 
+# --- Failover System Configuration ---
+FAILOVER_CONFIG = {
+    # Data source priority (higher = later fallback)
+    "data_source_priority": [
+        "yfinance",          # Tier 1: Primary (geo-safe)
+        "binance",           # Tier 1: Primary exchange
+        "coingecko",         # Tier 2: Crypto data API
+        "cryptocompare",     # Tier 2: Crypto data API
+        "cache",             # Tier 3: Local cache
+        "mock",              # Tier 4: Mock data (testing only)
+    ],
+    
+    # Cache settings
+    "cache_ttl_minutes": 60,
+    "stale_data_ttl_hours": 24,
+    "enable_stale_cache_fallback": True,
+    "enable_mock_fallback": False,  # NEVER enable in production
+    
+    # Retry settings
+    "max_retries_per_source": 3,
+    "retry_base_delay_seconds": 1.0,
+    "retry_max_delay_seconds": 10.0,
+    "retry_backoff_multiplier": 2.0,
+    
+    # Rate limits (requests per minute)
+    "rate_limits": {
+        "coingecko": 10,       # Free tier: 10-30 calls/min
+        "cryptocompare": 100,  # Free tier: 100k/month
+        "binance": 1200,       # 1200 weight per minute
+    },
+    
+    # Health monitoring
+    "health_check_interval_minutes": 5,
+    "failure_threshold_for_unhealthy": 3,
+    "auto_disable_unhealthy_sources": True,
+    
+    # Notification failover
+    "notification_channels": [
+        "discord_webhook",
+        "discord_bot",
+        "email",
+        "slack_webhook",
+        "file_fallback",
+    ],
+    "notification_batch_window_seconds": 5,
+    "notification_rate_limit_per_minute": 30,
+    "critical_notification_retry": True,
+    
+    # Circuit breaker settings
+    "circuit_breaker_failure_threshold": 5,
+    "circuit_breaker_timeout_seconds": 60,
+    "circuit_breaker_half_open_max_calls": 3,
+}
+
+# CoinGecko symbol mapping (loaded dynamically in failover_system.py)
+COINGECKO_API_BASE = "https://api.coingecko.com/api/v3"
+CRYPTOCOMPARE_API_BASE = "https://min-api.cryptocompare.com/data"
+
 # --- Backtest cost model ---
 ROUND_TRIP_COST_PCT = 0.0015  # 0.15% (taker + maker + slippage)

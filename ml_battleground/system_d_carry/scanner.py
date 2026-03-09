@@ -80,19 +80,29 @@ def fetch_funding_history(pair: str, limit: int = 90) -> list[float]:
         if _time.time() - cached_ts < _FUNDING_CACHE_TTL:
             return cached_rates
 
-    url = "https://fapi.binance.com/fapi/v1/fundingRate"
-    for attempt in range(3):
+    # Try Binance Futures first, then OKX fallback (Binance fapi geo-blocked on GH Actions)
+    endpoints = [
+        ("https://fapi.binance.com/fapi/v1/fundingRate", "binance"),
+        ("https://www.okx.com/api/v5/public/funding-rate-history", "okx"),
+    ]
+    for url, source in endpoints:
         try:
-            resp = requests.get(url, params={"symbol": pair, "limit": limit},
-                                timeout=15 + attempt * 5)
-            resp.raise_for_status()
-            rates = [float(r["fundingRate"]) for r in resp.json()]
+            if source == "binance":
+                resp = requests.get(url, params={"symbol": pair, "limit": limit}, timeout=15)
+                resp.raise_for_status()
+                rates = [float(r["fundingRate"]) for r in resp.json()]
+            else:
+                inst_id = pair.replace("USDT", "-USDT-SWAP")
+                resp = requests.get(url, params={"instId": inst_id, "limit": str(limit)}, timeout=15)
+                resp.raise_for_status()
+                data = resp.json().get("data", [])
+                data.reverse()  # OKX returns newest first
+                rates = [float(r["fundingRate"]) for r in data]
             if rates:
                 _funding_cache[pair] = (_time.time(), rates)
-            return rates
+                return rates
         except Exception:
-            if attempt < 2:
-                _time.sleep(1 + attempt)
+            continue
     # Return stale cache if available, else empty
     if pair in _funding_cache:
         return _funding_cache[pair][1]

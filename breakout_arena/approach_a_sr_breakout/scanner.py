@@ -25,7 +25,8 @@ SYSTEM_ID = "approach_a"
 VERSION = "1.0.0"
 TIMEFRAME = "4h"
 SCAN_FREQUENCY = "Every 30 minutes"
-PAIRS = ["BTCUSDT", "ETHUSDT", "SOLUSDT"]
+PAIRS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
+         "ADAUSDT", "AVAXUSDT", "LINKUSDT", "DOGEUSDT", "DOTUSDT"]
 CORRELATION_PAIR = "ETHUSDT"
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")

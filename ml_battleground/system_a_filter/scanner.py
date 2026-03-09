@@ -252,7 +252,7 @@ def scan():
                 sig_type_for_filter = sig.get("signal_type", "BUY")
                 dynamic_filter = FILTER_THRESHOLD
                 if health == MarketHealth.PANIC:
-                    dynamic_filter = 0.55 if sig_type_for_filter == "SELL" else 0.85
+                    dynamic_filter = 0.55 if sig_type_for_filter == "SELL" else 0.70
                 elif health == MarketHealth.WARNING:
                     dynamic_filter = 0.60 if sig_type_for_filter == "SELL" else 0.75
                 print(f"    ML filter: {pair} {sig.get('strategy','?')} -> score={ml_score:.3f} ({method}), threshold={dynamic_filter} (health={health.value})")

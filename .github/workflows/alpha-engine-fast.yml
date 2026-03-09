@@ -1,0 +1,63 @@
+name: ALPHA ENGINE FAST — Tighter TP/SL, Shorter Holds
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'  # Same 15-min cadence as regular Alpha Engine
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: alpha-engine-fast
+  cancel-in-progress: true
+
+jobs:
+  alpha-fast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install yfinance pandas numpy scikit-learn joblib requests
+
+      - name: Run Alpha Engine FAST variant
+        working-directory: alpha_engine
+        env:
+          ALPHA_FAST_MODE: "1"
+          ALPHA_CONFLUENCE: "1"
+          ALPHA_TOURNAMENT: "1"
+          ALPHA_MIN_FAMILIES: "2"
+        run: |
+          echo "============================================"
+          echo "  ALPHA ENGINE FAST — Tight TP/SL Variant"
+          echo "  50% tighter TP/SL, 50% shorter holds"
+          echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+          echo "============================================"
+          python production_scanner.py
+
+      - name: Commit fast variant data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add alpha_engine/data/active_picks_fast.json alpha_engine/data/closed_picks_fast.json 2>/dev/null || true
+          git diff --cached --quiet || git commit -m "Alpha Engine FAST: $(date -u '+%Y-%m-%d %H:%M') [AUTO]"
+
+      - name: Push with retry
+        run: |
+          git clean -fd 2>/dev/null || true
+          git checkout -- . 2>/dev/null || true
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push && break
+            echo "Push attempt $i failed, retrying..."
+            sleep 5
+          done
