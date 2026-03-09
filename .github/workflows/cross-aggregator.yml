@@ -170,6 +170,11 @@ jobs:
         run: python signal_aggregator/audit_push.py
         continue-on-error: true
 
+      - name: Track consensus pick outcomes (TP/SL)
+        run: |
+          echo "Tracking consensus + super signal TP/SL outcomes..."
+          python -m cross_aggregation.consensus_outcome_tracker || echo "Consensus outcome tracking failed (non-fatal)"
+
       - name: DNA Master Picks — check exits
         env:
           DISCORD_WEBHOOK_DNA_MASTER: ${{ secrets.DISCORD_WEBHOOK_DNA_MASTER }}
@@ -190,6 +195,7 @@ jobs:
           git add data/dna_master_picks.db 2>/dev/null || true
           git add data/audit_trail.db data/audit_trail.db-wal data/audit_trail.db-shm 2>/dev/null || true
           git add cross_aggregation/data/super_signals.json 2>/dev/null || true
+          git add cross_aggregation/data/consensus_outcomes.json 2>/dev/null || true
           if git diff --staged --quiet; then
             echo "No changes to commit"
           else

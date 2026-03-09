@@ -73,7 +73,10 @@ jobs:
           else
             git commit -m "data: Auto-update backtest results $(date -u '+%Y-%m-%d %H:%M UTC')"
             for i in 1 2 3; do
-              git pull --rebase origin main && git push && break
+              # Stash unstaged .db changes so git pull --rebase can proceed
+              git stash --include-untracked 2>/dev/null || true
+              git pull --rebase origin main && git push && { git stash pop 2>/dev/null || true; echo "Committed and pushed"; break; }
+              git stash pop 2>/dev/null || true
               echo "Push attempt $i failed, retrying..."
               sleep 5
             done

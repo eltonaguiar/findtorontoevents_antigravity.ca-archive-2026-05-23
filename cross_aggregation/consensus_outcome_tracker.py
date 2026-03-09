@@ -1,0 +1,449 @@
+#!/usr/bin/env python3
+"""
+Consensus Outcome Tracker — Forward-tracks TP/SL hits for consensus picks
+=========================================================================
+Reads consensus picks from data/aggregated_picks.json and super signals from
+cross_aggregation/data/super_signals.json, checks live prices against TP/SL
+levels, and records outcomes in a JSON file for dashboard consumption.
+
+Design:
+  - Lightweight JSON-based storage (no SQLite dependency beyond what exists)
+  - Reuses Binance price fetch pattern from dna_master_tracker.py
+  - Handles both crypto (Binance) and equity/forex (Yahoo Finance fallback)
+  - Deduplicates picks by symbol+direction+entry_price (within 0.5%)
+  - Tracks: active picks, closed (WON/LOST), cumulative PnL, win rate
+  - Expires stale picks after 7 days if neither TP nor SL hit
+
+Output: cross_aggregation/data/consensus_outcomes.json
+
+Usage:
+    python -m cross_aggregation.consensus_outcome_tracker
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import pathlib
+import urllib.request
+from datetime import datetime, timezone, timedelta
+from typing import Dict, List, Optional
+
+# ---------------------------------------------------------------------------
+# Paths
+# ---------------------------------------------------------------------------
+REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+AGGREGATED_PICKS = REPO_ROOT / "data" / "aggregated_picks.json"
+SUPER_SIGNALS = REPO_ROOT / "cross_aggregation" / "data" / "super_signals.json"
+OUTCOMES_FILE = REPO_ROOT / "cross_aggregation" / "data" / "consensus_outcomes.json"
+
+EST = timezone(timedelta(hours=-5))
+STALE_HOURS = 7 * 24  # Expire picks after 7 days
+
+# ---------------------------------------------------------------------------
+# Price fetching (mirrors dna_master_tracker._get_binance_price)
+# ---------------------------------------------------------------------------
+_BINANCE_BASES = [
+    "https://api.binance.com",
+    "https://api1.binance.com",
+    "https://data-api.binance.vision",
+    "https://api.binance.us",
+]
+
+
+def _get_binance_price(symbol: str) -> Optional[float]:
+    """Fetch current price from Binance API with endpoint failover."""
+    for base in _BINANCE_BASES:
+        try:
+            url = f"{base}/api/v3/ticker/price?symbol={symbol}"
+            req = urllib.request.Request(url, headers={"User-Agent": "ConsensusTracker/1.0"})
+            data = json.loads(urllib.request.urlopen(req, timeout=10).read())
+            return float(data["price"])
+        except Exception:
+            continue
+    return None
+
+
+def _normalize_binance_symbol(symbol: str) -> str:
+    """Normalize symbol for Binance API lookup."""
+    s = symbol.strip().upper().replace("-", "").replace("/", "")
+    # Remove =X suffix (Yahoo forex format)
+    if s.endswith("=X"):
+        s = s[:-2]
+    # Add USDT if it looks like bare crypto
+    if s in ("BTC", "ETH", "SOL", "XRP", "ADA", "BNB", "DOGE", "AVAX",
+             "LINK", "DOT", "NEAR", "FIL", "RENDER", "SUI", "ATOM", "ALGO",
+             "TON", "AAVE", "FET", "INJ", "ARB", "TIA", "SHIB", "ETC",
+             "BONK", "WIF", "GALA", "APE", "CHZ", "STRK", "JTO", "W", "ZRO"):
+        s += "USDT"
+    return s
+
+
+def _get_yahoo_price(symbol: str) -> Optional[float]:
+    """Fallback price fetch via Yahoo Finance for equities/forex."""
+    try:
+        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?interval=1d&range=1d"
+        req = urllib.request.Request(url, headers={
+            "User-Agent": "ConsensusTracker/1.0",
+            "Accept": "application/json",
+        })
+        data = json.loads(urllib.request.urlopen(req, timeout=10).read())
+        meta = data["chart"]["result"][0]["meta"]
+        return float(meta["regularMarketPrice"])
+    except Exception:
+        return None
+
+
+def _is_crypto(symbol: str) -> bool:
+    """Check if symbol is a crypto pair."""
+    s = symbol.upper()
+    return any(s.endswith(sfx) for sfx in ("USDT", "BUSD", "USDC", "BTC", "ETH"))
+
+
+def get_current_price(symbol: str) -> Optional[float]:
+    """Get current price using best available source."""
+    binance_sym = _normalize_binance_symbol(symbol)
+    # Try Binance first for crypto
+    price = _get_binance_price(binance_sym)
+    if price is not None:
+        return price
+    # Fallback to Yahoo for equities/forex
+    return _get_yahoo_price(symbol)
+
+
+# ---------------------------------------------------------------------------
+# Pick key for deduplication
+# ---------------------------------------------------------------------------
+def _pick_key(symbol: str, direction: str, entry_price: float) -> str:
+    """Generate unique key for a pick (used for dedup)."""
+    return f"{symbol.upper()}__{direction.upper()}__{round(float(entry_price), 4)}"
+
+
+def _is_similar_entry(existing_entry: float, new_entry: float) -> bool:
+    """Check if two entry prices are within 0.5% (duplicate)."""
+    if existing_entry == 0:
+        return False
+    return abs(existing_entry - new_entry) / existing_entry < 0.005
+
+
+# ---------------------------------------------------------------------------
+# Core tracker logic
+# ---------------------------------------------------------------------------
+def load_outcomes() -> Dict:
+    """Load existing outcomes state from JSON file."""
+    if OUTCOMES_FILE.exists():
+        try:
+            return json.loads(OUTCOMES_FILE.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError):
+            pass
+    return {
+        "active": [],
+        "closed": [],
+        "stats": {
+            "total_tracked": 0,
+            "wins": 0,
+            "losses": 0,
+            "expired": 0,
+            "win_rate": 0.0,
+            "cumulative_pnl_pct": 0.0,
+            "avg_pnl_pct": 0.0,
+            "best_trade_pct": 0.0,
+            "worst_trade_pct": 0.0,
+            "tracking_since": "",
+        },
+        "last_checked": "",
+    }
+
+
+def save_outcomes(outcomes: Dict) -> None:
+    """Write outcomes state to JSON file."""
+    OUTCOMES_FILE.parent.mkdir(parents=True, exist_ok=True)
+    OUTCOMES_FILE.write_text(
+        json.dumps(outcomes, indent=2, default=str),
+        encoding="utf-8",
+    )
+
+
+def _load_consensus_picks() -> List[Dict]:
+    """Load current consensus picks from aggregated_picks.json."""
+    if not AGGREGATED_PICKS.exists():
+        return []
+    try:
+        data = json.loads(AGGREGATED_PICKS.read_text(encoding="utf-8"))
+        return data if isinstance(data, list) else []
+    except (json.JSONDecodeError, OSError):
+        return []
+
+
+def _load_super_signals() -> List[Dict]:
+    """Load current super signals."""
+    if not SUPER_SIGNALS.exists():
+        return []
+    try:
+        data = json.loads(SUPER_SIGNALS.read_text(encoding="utf-8"))
+        return data.get("super_signals", []) if isinstance(data, dict) else []
+    except (json.JSONDecodeError, OSError):
+        return []
+
+
+def _normalize_pick(pick: Dict, source: str) -> Optional[Dict]:
+    """Normalize a pick from either source into a standard format."""
+    symbol = pick.get("symbol", "")
+    direction = pick.get("direction", "")
+    if not symbol or not direction:
+        return None
+
+    # Handle different field names between aggregated_picks and super_signals
+    entry = float(pick.get("entry", 0) or pick.get("entry_price", 0) or 0)
+    tp = float(pick.get("tp", 0) or pick.get("take_profit", 0) or 0)
+    sl = float(pick.get("sl", 0) or pick.get("stop_loss", 0) or 0)
+
+    if entry <= 0 or tp <= 0 or sl <= 0:
+        return None
+
+    return {
+        "symbol": symbol.upper(),
+        "direction": direction.upper(),
+        "entry_price": entry,
+        "tp_price": tp,
+        "sl_price": sl,
+        "confidence": float(pick.get("confidence", 0)),
+        "agreement_count": int(pick.get("agreement_count", 0)),
+        "source_systems": pick.get("source_systems", pick.get("agreeing_systems", [])),
+        "consensus_tier": pick.get("consensus_tier", pick.get("signal_tier", "MODERATE")),
+        "source": source,
+        "generated_at": pick.get("generated_at", datetime.now(timezone.utc).isoformat()),
+        "tracked_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+def ingest_new_picks(outcomes: Dict) -> int:
+    """Ingest new consensus picks that aren't already being tracked."""
+    # Build set of active pick keys for dedup
+    active_keys = set()
+    for p in outcomes["active"]:
+        active_keys.add(_pick_key(p["symbol"], p["direction"], p["entry_price"]))
+
+    # Also check closed picks (don't re-track picks that already resolved)
+    for p in outcomes["closed"]:
+        active_keys.add(_pick_key(p["symbol"], p["direction"], p["entry_price"]))
+
+    new_count = 0
+
+    # Ingest from aggregated_picks.json
+    for pick in _load_consensus_picks():
+        norm = _normalize_pick(pick, "consensus")
+        if norm is None:
+            continue
+        key = _pick_key(norm["symbol"], norm["direction"], norm["entry_price"])
+        if key in active_keys:
+            continue
+        # Also check for similar entries (within 0.5%)
+        is_dup = False
+        for existing in outcomes["active"]:
+            if (existing["symbol"] == norm["symbol"] and
+                existing["direction"] == norm["direction"] and
+                _is_similar_entry(existing["entry_price"], norm["entry_price"])):
+                is_dup = True
+                break
+        if is_dup:
+            continue
+        outcomes["active"].append(norm)
+        active_keys.add(key)
+        new_count += 1
+
+    # Ingest from super_signals.json
+    for pick in _load_super_signals():
+        norm = _normalize_pick(pick, "super_signal")
+        if norm is None:
+            continue
+        key = _pick_key(norm["symbol"], norm["direction"], norm["entry_price"])
+        if key in active_keys:
+            continue
+        is_dup = False
+        for existing in outcomes["active"]:
+            if (existing["symbol"] == norm["symbol"] and
+                existing["direction"] == norm["direction"] and
+                _is_similar_entry(existing["entry_price"], norm["entry_price"])):
+                is_dup = True
+                break
+        if is_dup:
+            continue
+        outcomes["active"].append(norm)
+        active_keys.add(key)
+        new_count += 1
+
+    return new_count
+
+
+def check_outcomes(outcomes: Dict) -> List[Dict]:
+    """Check all active picks against live prices. Returns list of exits."""
+    exits = []
+    still_active = []
+    now = datetime.now(timezone.utc)
+
+    for pick in outcomes["active"]:
+        symbol = pick["symbol"]
+        direction = pick["direction"]
+        entry = pick["entry_price"]
+        tp = pick["tp_price"]
+        sl = pick["sl_price"]
+
+        # Check for stale picks (older than STALE_HOURS)
+        tracked_at = pick.get("tracked_at", pick.get("generated_at", ""))
+        try:
+            pick_time = datetime.fromisoformat(tracked_at.replace("Z", "+00:00"))
+            age_hours = (now - pick_time).total_seconds() / 3600
+        except (ValueError, TypeError, AttributeError):
+            age_hours = 0
+
+        if age_hours > STALE_HOURS:
+            # Expire the pick
+            pick["status"] = "EXPIRED"
+            pick["closed_at"] = now.isoformat()
+            pick["close_reason"] = f"Stale after {age_hours:.0f}h (limit: {STALE_HOURS}h)"
+            pick["pnl_pct"] = 0.0
+            outcomes["closed"].append(pick)
+            exits.append(pick)
+            continue
+
+        # Fetch current price
+        price = get_current_price(symbol)
+        if price is None:
+            still_active.append(pick)
+            continue
+
+        # Store last checked price
+        pick["last_price"] = price
+        pick["last_checked"] = now.isoformat()
+
+        # Calculate unrealized PnL for display
+        if direction == "LONG":
+            pick["unrealized_pnl_pct"] = round((price / entry - 1) * 100, 4)
+        else:
+            pick["unrealized_pnl_pct"] = round((1 - price / entry) * 100, 4)
+
+        # Check TP/SL
+        hit = None
+        pnl = 0.0
+        if direction == "LONG":
+            if price >= tp:
+                hit = "WON"
+                pnl = (tp / entry - 1) * 100
+            elif price <= sl:
+                hit = "LOST"
+                pnl = (sl / entry - 1) * 100
+        else:  # SHORT
+            if price <= tp:
+                hit = "WON"
+                pnl = (1 - tp / entry) * 100
+            elif price >= sl:
+                hit = "LOST"
+                pnl = (1 - sl / entry) * 100
+
+        if hit:
+            pick["status"] = hit
+            pick["exit_price"] = price
+            pick["pnl_pct"] = round(pnl, 4)
+            pick["closed_at"] = now.isoformat()
+            outcomes["closed"].append(pick)
+            exits.append(pick)
+        else:
+            still_active.append(pick)
+
+    outcomes["active"] = still_active
+    return exits
+
+
+def compute_stats(outcomes: Dict) -> None:
+    """Recompute aggregate stats from closed picks."""
+    closed = outcomes["closed"]
+    wins = [p for p in closed if p.get("status") == "WON"]
+    losses = [p for p in closed if p.get("status") == "LOST"]
+    expired = [p for p in closed if p.get("status") == "EXPIRED"]
+
+    decided = len(wins) + len(losses)  # Exclude expired from WR calc
+    total_tracked = len(closed) + len(outcomes["active"])
+
+    cum_pnl = sum(p.get("pnl_pct", 0) for p in closed)
+    all_pnls = [p.get("pnl_pct", 0) for p in closed if p.get("status") in ("WON", "LOST")]
+
+    # Find tracking start
+    all_times = []
+    for p in closed + outcomes["active"]:
+        t = p.get("tracked_at", p.get("generated_at", ""))
+        if t:
+            all_times.append(t)
+    tracking_since = min(all_times) if all_times else ""
+
+    outcomes["stats"] = {
+        "total_tracked": total_tracked,
+        "active_count": len(outcomes["active"]),
+        "wins": len(wins),
+        "losses": len(losses),
+        "expired": len(expired),
+        "decided": decided,
+        "win_rate": round(len(wins) / decided * 100, 1) if decided else 0.0,
+        "cumulative_pnl_pct": round(cum_pnl, 2),
+        "avg_pnl_pct": round(cum_pnl / decided, 2) if decided else 0.0,
+        "best_trade_pct": round(max(all_pnls), 2) if all_pnls else 0.0,
+        "worst_trade_pct": round(min(all_pnls), 2) if all_pnls else 0.0,
+        "tracking_since": tracking_since,
+    }
+
+    # Keep closed list capped at 200 most recent (prevent unbounded growth)
+    if len(outcomes["closed"]) > 200:
+        outcomes["closed"] = outcomes["closed"][-200:]
+
+
+def run() -> Dict:
+    """Main entry point: ingest picks, check outcomes, update stats."""
+    print("\n" + "=" * 60)
+    print("  CONSENSUS OUTCOME TRACKER")
+    print("=" * 60)
+
+    outcomes = load_outcomes()
+
+    # 1. Ingest new picks
+    new_count = ingest_new_picks(outcomes)
+    print(f"  New picks ingested:  {new_count}")
+    print(f"  Active picks:        {len(outcomes['active'])}")
+
+    # 2. Check TP/SL exits
+    exits = check_outcomes(outcomes)
+    if exits:
+        print(f"\n  Exits triggered: {len(exits)}")
+        for ex in exits:
+            status = ex.get("status", "?")
+            pnl = ex.get("pnl_pct", 0)
+            icon = "WIN" if status == "WON" else "LOSS" if status == "LOST" else "EXPIRED"
+            print(f"    {icon}: {ex['symbol']} {ex['direction']} -> {pnl:+.2f}%")
+    else:
+        print(f"\n  No exits triggered")
+
+    # 3. Recompute stats
+    compute_stats(outcomes)
+    stats = outcomes["stats"]
+    print(f"\n  --- Cumulative Stats ---")
+    print(f"  Total tracked:  {stats['total_tracked']}")
+    print(f"  Active:         {stats['active_count']}")
+    print(f"  Decided:        {stats['decided']} (W: {stats['wins']} / L: {stats['losses']})")
+    print(f"  Win rate:       {stats['win_rate']:.1f}%")
+    print(f"  Cum PnL:        {stats['cumulative_pnl_pct']:+.2f}%")
+    if stats["decided"] > 0:
+        print(f"  Avg PnL/trade:  {stats['avg_pnl_pct']:+.2f}%")
+        print(f"  Best trade:     {stats['best_trade_pct']:+.2f}%")
+        print(f"  Worst trade:    {stats['worst_trade_pct']:+.2f}%")
+    print(f"  Expired:        {stats['expired']}")
+
+    # 4. Save
+    outcomes["last_checked"] = datetime.now(timezone.utc).isoformat()
+    save_outcomes(outcomes)
+    print(f"\n  Output: {OUTCOMES_FILE}")
+    print("=" * 60 + "\n")
+
+    return outcomes
+
+
+if __name__ == "__main__":
+    run()
