@@ -111,6 +111,14 @@ AGGRESSIVE_VARIANTS = {
     "rapid_volume_gate_mut": {"tier": "SANDBOX", "weight": 0.30, "reason": "DNA mutation: rapid fire + vol > 1.3x avg — real participation gate"},
     "rapid_top10_only_mut": {"tier": "SANDBOX", "weight": 0.30, "reason": "DNA mutation: rapid fire restricted to top-10 mktcap — liquid assets only"},
     "rapid_rsi_filter_mut": {"tier": "SANDBOX", "weight": 0.30, "reason": "DNA mutation: rapid fire + RSI < 60 LONG / > 40 SHORT — no extreme chasing"},
+    # --- DNA Confluence Mutations (genome/dna_confluence_mutations.py) ---
+    # Baby-Strats + Battleground overlap — symbol-locked to proven assets
+    "confluence_keltner_funding_btc": {"tier": "SANDBOX", "weight": 0.40, "reason": "Keltner compression + funding gate — BTC ONLY (72.2% WR, +490.9%)"},
+    "confluence_vwap_funding_btc": {"tier": "SANDBOX", "weight": 0.40, "reason": "VWAP deviation reversion + funding — BTC ONLY (63.6% WR, +290.2%)"},
+    "confluence_rsi_recovery_eth": {"tier": "SANDBOX", "weight": 0.40, "reason": "Drawdown recovery RSI — ETH ONLY (72.7% WR, +145.5%)"},
+    "confluence_multi_rsi_xrp": {"tier": "SANDBOX", "weight": 0.40, "reason": "Multi-period RSI confluence — XRP ONLY (83.3% WR, +78.7%)"},
+    "confluence_keltner_vwap_combo_btc": {"tier": "SANDBOX", "weight": 0.40, "reason": "Keltner+VWAP double confirmation — BTC ONLY (highest conviction)"},
+    "confluence_funding_gate_multi": {"tier": "SANDBOX", "weight": 0.30, "reason": "Funding momentum gate on 10 symbols (66.9% WR, +940%)"},
 }
 
 # Strategies that LOOK proven but are actually losing on certain symbols
