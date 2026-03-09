@@ -191,11 +191,23 @@ jobs:
           pip install yfinance 2>/dev/null || true
           python genome/dna_winner_mutations.py --interval 1h --output genome/data/dna_winner_picks.json || echo "DNA mutations completed with warnings"
 
+      - name: Run MACD DNA Mutations
+        run: |
+          python genome/dna_macd_mutations.py --interval 1h --output genome/data/macd_mutation_picks.json || echo "MACD mutations completed with warnings"
+
+      - name: Run DNA Pumpwatch Mutations
+        run: |
+          python genome/dna_pumpwatch_mutations.py --interval 1h --output genome/data/pumpwatch_mutation_picks.json || echo "Pumpwatch mutations completed with warnings"
+
+      - name: Run DNA Signal Engine Mutations
+        run: |
+          python genome/dna_signal_engine_mutations.py --interval 1h --output genome/data/signal_engine_mutation_picks.json || echo "Signal engine mutations completed with warnings"
+
       - name: Commit picks
         run: |
           git config user.name "github-actions"
           git config user.email "actions@github.com"
-          git add genome/active_picks.json genome/data/ genome/data/dna_winner_picks.json 2>/dev/null || true
+          git add genome/active_picks.json genome/data/ genome/data/dna_winner_picks.json genome/data/macd_mutation_picks.json genome/data/pumpwatch_mutation_picks.json genome/data/signal_engine_mutation_picks.json 2>/dev/null || true
           if git diff --staged --quiet; then
             echo "No changes"
             exit 0

@@ -75,6 +75,28 @@ AGGRESSIVE_VARIANTS = {
     "battleground_rsi_no_regime_mut": {"tier": "SANDBOX", "weight": 0.3, "reason": "DNA mutation: dual RSI no regime gate from 61.6% WR bg"},
     "battleground_vwap_1h_mut": {"tier": "SANDBOX", "weight": 0.3, "reason": "DNA mutation: VWAP 1.2-sigma on 1h from 61.6% WR bg"},
     "battleground_contrarian_sell_mut": {"tier": "SANDBOX", "weight": 0.3, "reason": "DNA mutation: inverted BUY->SELL from 61.6% WR bg"},
+    # --- MACD DNA Mutations (genome/dna_macd_mutations.py) ---
+    "macd_classic_crossover": {"tier": "SANDBOX", "weight": 0.35, "reason": "MACD(12,26,9) standard crossover — baseline"},
+    "macd_fast_scalp": {"tier": "SANDBOX", "weight": 0.25, "reason": "MACD(8,17,6) fast scalp — aggressive, tighter TP/SL"},
+    "macd_histogram_reversal": {"tier": "SANDBOX", "weight": 0.30, "reason": "MACD histogram slope reversal — early momentum"},
+    "macd_zero_line_bounce": {"tier": "SANDBOX", "weight": 0.35, "reason": "MACD zero-line bounce — trend pullback entries"},
+    "macd_divergence_hunter": {"tier": "SANDBOX", "weight": 0.40, "reason": "MACD price divergence — highest conviction"},
+    "macd_multi_timeframe": {"tier": "SANDBOX", "weight": 0.40, "reason": "MACD 1h+4h alignment — most confirmation"},
+    "macd_rsi_confluence": {"tier": "SANDBOX", "weight": 0.35, "reason": "MACD crossover + RSI(14) — double confirmation"},
+    "macd_volume_confirmed": {"tier": "SANDBOX", "weight": 0.35, "reason": "MACD crossover + volume > 1.5x avg — institutional"},
+    # --- DNA Pumpwatch Mutations (genome/dna_pumpwatch_mutations.py) ---
+    # Parent: pumpwatch / volume-spike-scout (1W/3L historically, 5 open in profit)
+    "pump_volume_relaxed_mut": {"tier": "SANDBOX", "weight": 0.3, "reason": "DNA mutation: vol 1.5x (was 2.0x) + RSI<50 from pumpwatch"},
+    "pump_volume_momentum_mut": {"tier": "SANDBOX", "weight": 0.3, "reason": "DNA mutation: vol 1.5x + MACD histogram confirmation from pumpwatch"},
+    "pump_multi_exchange_mut": {"tier": "SANDBOX", "weight": 0.3, "reason": "DNA mutation: Binance+CoinGecko cross-exchange verify from pumpwatch"},
+    "pump_smart_entry_mut": {"tier": "SANDBOX", "weight": 0.3, "reason": "DNA mutation: 1% pullback entry after spike from pumpwatch"},
+    "pump_regime_aware_mut": {"tier": "SANDBOX", "weight": 0.3, "reason": "DNA mutation: pump only when F&G<40 (contrarian) from pumpwatch"},
+    # --- DNA Signal Engine Mutations (genome/dna_signal_engine_mutations.py) ---
+    # Parent: crypto_signal_engine (100% WR, 2 trades, 0 active — too strict)
+    "signal_engine_relaxed_mut": {"tier": "SANDBOX", "weight": 0.3, "reason": "DNA mutation: MIN_CONF 0.40 (was 0.60), no trend guard from 100% WR engine"},
+    "signal_engine_wide_net_mut": {"tier": "SANDBOX", "weight": 0.3, "reason": "DNA mutation: 15 symbols (was 3), MIN_CONF 0.45 from 100% WR engine"},
+    "signal_engine_no_premium_mut": {"tier": "SANDBOX", "weight": 0.3, "reason": "DNA mutation: flat 0.50 conf (no premium gate) from 100% WR engine"},
+    "signal_engine_momentum_mut": {"tier": "SANDBOX", "weight": 0.3, "reason": "DNA mutation: momentum-only mode (no mean-rev) from 100% WR engine"},
 }
 
 # Strategies that LOOK proven but are actually losing on certain symbols
