@@ -103,12 +103,15 @@ def _fmt_price(val) -> str:
     else:
         return f"${val:.10f}"
 
-# ── Adaptive Threshold (v1.4: raised from 0.30 — coin-flip picks killed WR) ──
-DEFAULT_THRESHOLD = 0.55
-# v1.4: Asymmetric thresholds — SELL signals are 85.7% accurate, BUY only 3.7%
-BUY_THRESHOLD_BOOST = 0.10   # BUY needs threshold + 0.10 (i.e. 0.65 default)
-SELL_THRESHOLD_DISCOUNT = 0.05  # SELL can be threshold - 0.05 (i.e. 0.50 default)
-MIN_SL_DISTANCE_PCT = 0.008  # v1.4: min 0.8% SL distance (was implicit 0.5%)
+# ── Adaptive Threshold (v1.5: rebalanced — v1.4 was unreachable, 0 picks for 12 days) ──
+DEFAULT_THRESHOLD = 0.25
+# v1.5: Reduced boost — model max output ~25%, old 0.55+0.10=0.65 was impossible
+BUY_THRESHOLD_BOOST = 0.02   # BUY needs threshold + 0.02 (effective ~0.27)
+SELL_THRESHOLD_DISCOUNT = 0.05  # SELL can be threshold - 0.05
+MIN_SL_DISTANCE_PCT = 0.008  # v1.4: min 0.8% SL distance
+# v1.5: Relative ranking fallback — if nothing passes threshold, pick top N above floor
+RELATIVE_RANKING_FLOOR = 0.15  # Minimum probability for relative picks
+RELATIVE_RANKING_MAX = 3       # Max picks in relative mode
 ADAPTIVE_THRESHOLD_FILE = TRACKER_DIR / "adaptive_threshold.json"
 
 # ── Feature definitions (must match train_model.py v3.0) ─────────────────
@@ -558,20 +561,30 @@ def generate_picks(ranked_coins, threshold=0.5, max_picks=10, regime_info=None):
     if regime_info:
         max_picks = min(max_picks, regime_info.get("max_picks", max_picks))
 
-    # v1.4: BTC trend check — block BUY signals in bearish markets
+    # v1.5: BTC trend check — mild penalty in bearish (was +0.05, now +0.01)
     btc_trend, btc_reason = _check_btc_trend()
     if btc_trend == "bearish":
-        print(f"[v1.4] BTC BEARISH ({btc_reason}) — BUY threshold raised to {threshold + BUY_THRESHOLD_BOOST + 0.05:.2f}")
+        print(f"[v1.5] BTC BEARISH ({btc_reason}) — BUY threshold nudged +0.01")
 
-    # v1.4: Asymmetric threshold — BUY needs higher confidence than SELL
+    # v1.5: Asymmetric threshold — BUY needs slightly higher confidence
     buy_threshold = threshold + BUY_THRESHOLD_BOOST
-    sell_threshold = max(threshold - SELL_THRESHOLD_DISCOUNT, 0.45)
+    sell_threshold = max(threshold - SELL_THRESHOLD_DISCOUNT, 0.15)
     if btc_trend == "bearish":
-        buy_threshold += 0.05  # Extra penalty for BUY in bearish
+        buy_threshold += 0.01  # v1.5: mild penalty (was 0.05)
 
     candidates = [c for c in ranked_coins if c["pump_probability"] >= sell_threshold]
+
+    # v1.5: Relative ranking fallback — if nothing passes buy_threshold,
+    # pick top RELATIVE_RANKING_MAX coins above RELATIVE_RANKING_FLOOR
     if not candidates:
-        return []
+        fallback = [c for c in ranked_coins if c["pump_probability"] >= RELATIVE_RANKING_FLOOR]
+        fallback.sort(key=lambda x: x["pump_probability"], reverse=True)
+        candidates = fallback[:RELATIVE_RANKING_MAX]
+        if candidates:
+            print(f"[v1.5] RELATIVE RANKING: {len(candidates)} picks above floor {RELATIVE_RANKING_FLOOR}")
+            buy_threshold = RELATIVE_RANKING_FLOOR  # Use floor as effective threshold
+        else:
+            return []
 
     all_probs = [c["pump_probability"] for c in ranked_coins]
     p95 = np.percentile(all_probs, 95) if len(all_probs) > 10 else 0.7
@@ -764,21 +777,21 @@ def get_adaptive_threshold():
 
 
 def update_adaptive_threshold(resolved_picks):
-    """v1.4: Smarter adaptive threshold with higher floor (0.45) and ceiling (0.75)."""
+    """v1.5: Rebalanced adaptive threshold — floor 0.15, ceiling 0.45, gentler steps."""
     if len(resolved_picks) < 5:
         return
-    recent = resolved_picks[-30:]  # v1.4: look at 30 picks instead of 20
+    recent = resolved_picks[-30:]
     wins = sum(1 for p in recent if (p.get("pnl_pct") or 0) > 0)
     wr = wins / len(recent) if recent else 0
     current = get_adaptive_threshold()
 
-    # v1.4: More aggressive threshold adjustment
-    if wr < 0.30 and current < 0.75:
-        new_t = min(current + 0.05, 0.75)  # Ceiling raised from 0.60 to 0.75
+    # v1.5: Gentler adjustments, realistic floor/ceiling for weak model
+    if wr < 0.30 and current < 0.45:
+        new_t = min(current + 0.02, 0.45)  # Ceiling 0.45 (was 0.75)
         reason = f"WR {wr:.0%} too low — tightening"
-    elif wr > 0.55 and current > 0.45:
-        new_t = max(current - 0.02, 0.45)  # Floor raised from 0.20 to 0.45
-        reason = f"WR {wr:.0%} strong — relaxing slightly"
+    elif wr > 0.45 and current > 0.15:
+        new_t = max(current - 0.02, 0.15)  # Floor 0.15 (was 0.45)
+        reason = f"WR {wr:.0%} strong — relaxing"
     else:
         return
 
