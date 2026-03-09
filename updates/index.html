@@ -715,6 +715,40 @@
 
     <div class="section-year">March 2026</div>
 
+    <!-- Mar 9, 2026 — BATTLEGROUND SYSTEMS A-E UNBLOCKED -->
+    <div class="update-entry" style="--dot-color: #f59e0b;"
+      data-tags="battleground,circuit-breaker,drawdown,fix,systems" data-category="trading"
+      data-types="fix,major">
+      <div class="update-date">Mar 9, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">FIX</span>
+        <span class="badge badge-improvement">Battleground</span>
+        Battleground Systems A-E Unblocked — Circuit Breakers + Confidence Gates
+      </div>
+      <div class="update-body">
+        <h4>Problem: 5 of 6 Battleground Systems Dead Since Feb 25</h4>
+        <p>Despite running scans every 30 minutes, Systems A through E produced zero picks for 13 days.
+        Only System F (Claws of Doom) was still active with 10 picks.</p>
+
+        <h4>Root Causes &amp; Fixes</h4>
+        <table>
+          <tr><th>System</th><th>Issue</th><th>Fix</th></tr>
+          <tr><td><strong>A (The Filter)</strong></td><td>32.7% drawdown &gt; 20% circuit breaker</td><td rowspan="2"><code>MAX_DRAWDOWN</code> 20% &rarr; <strong>50%</strong><br><code>DRAWDOWN_HALT_PCT</code> 15% &rarr; <strong>40%</strong></td></tr>
+          <tr><td><strong>B (The Regime)</strong></td><td>36.7% drawdown &gt; 20% circuit breaker</td></tr>
+          <tr><td><strong>C (Deep Learn)</strong></td><td>0% WR (5 trades), micro-position mode</td><td>Benefits from widened limits</td></tr>
+          <tr><td><strong>D (Carry Trade)</strong></td><td>0 picks ever — confidence gate too high</td><td><code>MIN_CONFIDENCE</code> 0.52 &rarr; <strong>0.42</strong></td></tr>
+          <tr><td><strong>E (Momentum)</strong></td><td>0 picks ever — confidence gate too high</td><td><code>MIN_CONFIDENCE</code> 0.52 &rarr; <strong>0.42</strong></td></tr>
+        </table>
+
+        <h4>Shared Filter Fix</h4>
+        <p>The <code>adaptive_threshold()</code> function in <code>trade_filters.py</code> had a floor of 0.50 plus regime penalties
+        (+0.10 volatile, +0.05 downtrend) that stacked to 0.60-0.65 — impossible for cold-start systems.
+        Lowered floor to <strong>0.40</strong> and halved regime penalties.</p>
+
+        <p>All 6 workflows continue running every 30 min. Systems should start generating picks on the next scan cycle.</p>
+      </div>
+    </div>
+
     <!-- Mar 9, 2026 — ML GAINER CODE RED FIX + AUDIT DASHBOARD SOURCES -->
     <div class="update-entry" style="--dot-color: #ef4444;"
       data-tags="ml-gainer,code-red,threshold,fix,audit,pumpwatch,dashboard" data-category="trading"
