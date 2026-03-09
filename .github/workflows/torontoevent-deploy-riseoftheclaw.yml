@@ -105,6 +105,16 @@ jobs:
           # Also copy dashboard_live.html (Antigravity Alpha live dashboard)
           cp KIMI_RISEOFTHECLAW/dashboard_live.html deploy_riseoftheclaw/KIMI_RISEOFTHECLAW/dashboard_live.html || true
 
+          # DARWIN ENGINE DNA Evolution dashboards
+          mkdir -p deploy_riseoftheclaw/dna
+          mkdir -p deploy_riseoftheclaw/genome/dashboard
+          mkdir -p deploy_riseoftheclaw/genome/data
+          cp dna/index.html deploy_riseoftheclaw/dna/index.html 2>/dev/null || true
+          cp genome/dashboard/index.html deploy_riseoftheclaw/genome/dashboard/index.html 2>/dev/null || true
+          cp genome/dna_performance.html deploy_riseoftheclaw/genome/dna_performance.html 2>/dev/null || true
+          cp genome/dashboard/paper_portfolios.html deploy_riseoftheclaw/genome/dashboard/paper_portfolios.html 2>/dev/null || true
+          cp genome/data/*.json deploy_riseoftheclaw/genome/data/ 2>/dev/null || true
+
           echo "✅ Deployment directory ready"
 
       - name: Deploy to torontoevent.net via FTP

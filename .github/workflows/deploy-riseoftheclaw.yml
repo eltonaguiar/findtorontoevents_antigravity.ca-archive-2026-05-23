@@ -327,9 +327,24 @@ jobs:
           cp ml_battleground/system_b_regime/data/*.json _site/battleground/b/data/ 2>/dev/null || true
           cp ml_battleground/system_c_deeplearn/data/*.json _site/battleground/c/data/ 2>/dev/null || true
 
-          # Strategy DNA Genome dashboard
-          mkdir -p _site/genome/data _site/meta_strategy/data
+          # DNA redirect (/dna -> /genome/dashboard/)
+          mkdir -p _site/dna
+          cp dna/index.html _site/dna/index.html
+
+          # Strategy DNA Genome dashboard + DARWIN ENGINE
+          mkdir -p _site/genome/data _site/genome/dashboard _site/meta_strategy/data
           cp genome/index.html _site/genome/index.html
+          cp genome/dna_performance.html _site/genome/dna_performance.html 2>/dev/null || true
+          cp genome/dashboard/index.html _site/genome/dashboard/index.html 2>/dev/null || true
+          cp genome/dashboard/paper_portfolios.html _site/genome/dashboard/paper_portfolios.html 2>/dev/null || true
+          cp genome/data/gp_active_picks.json _site/genome/data/ 2>/dev/null || true
+          cp genome/data/mape_active_picks.json _site/genome/data/ 2>/dev/null || true
+          cp genome/data/ae_active_picks.json _site/genome/data/ 2>/dev/null || true
+          cp genome/data/ensemble_active_picks.json _site/genome/data/ 2>/dev/null || true
+          cp genome/data/universal_picks.json _site/genome/data/ 2>/dev/null || true
+          cp genome/data/darwin_portfolios.json _site/genome/data/ 2>/dev/null || true
+          cp genome/data/failure_evolved_picks.json _site/genome/data/ 2>/dev/null || true
+          cp genome/data/mape_archive.json _site/genome/data/ 2>/dev/null || true
           cp meta_strategy/data/unified_strategy_catalog.json _site/genome/data/ 2>/dev/null || true
           cp meta_strategy/data/unified_strategy_catalog.json _site/meta_strategy/data/ 2>/dev/null || true
 

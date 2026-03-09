@@ -1,6 +1,6 @@
 # ALL STRATEGIES — Central Repository
 
-> **Last updated:** 2026-03-04
+> **Last updated:** 2026-03-09
 > **Total:** 500+ individual strategies + thousands of meta-permutations across 15+ systems
 > **Repo:** 5,758 Python files, 29 Pine scripts
 
@@ -624,11 +624,13 @@ Multi-regime fusion system combining multiple signal sources across asset classe
 
 ---
 
-## 25. DNA / Genome Engine
+## 25. DNA / Genome Engine — DARWIN ENGINE
 
 **Location:** `genome/`
 
-Not a fixed strategy list — a **combinatorial engine** that evolves strategy permutations from Baby Strategies.
+Not a fixed strategy list — a **combinatorial engine** that evolves strategy permutations via genetic programming. Now expanded to **9 evolution engines** operating as the DARWIN ENGINE.
+
+### 25a. Core Modules
 
 | Module | Purpose |
 |--------|---------|
@@ -642,6 +644,40 @@ Not a fixed strategy list — a **combinatorial engine** that evolves strategy p
 | `strategy_registry.py` | DNA strategy registry (SQLite) |
 
 **Combination types:** AND, OR, MAJORITY, WEIGHTED, SEQUENTIAL, UNANIMOUS, CONSENSUS_75
+
+### 25b. Genetic Programming Evolution Engine (GENESIS)
+
+**File:** `genome/genetic_programmer.py` | **Dashboard:** `/genome/dashboard/`
+
+Expression tree DNA evolution — invents novel indicator formulas from 26 market inputs using GP primitives (add, sub, mul, div, sin, cos, tanh, log, sqrt). Each strategy has a buy tree + sell tree that are crossbred and mutated across generations.
+
+**Latest Runs (Runs #6-#7 — 2026-03-09):** Pop=60, Gens=15, 5 symbols, seeded from 20+ Hall of Fame winners
+
+| Rank | Strategy | Best Symbol | WR | Sharpe | Fitness | Run |
+|------|----------|-------------|-----|--------|---------|-----|
+| 1 | GPX_Gen15_f26819 | SOLUSDT | **84.6%** | 34.86 | 0.730 | #6 |
+| 2 | GPX_Gen12_156f51 | DOGEUSDT | 78.6% | 39.60 | 0.730 | #6 |
+| 3 | GPX_Gen15_442ee3 | DOGEUSDT | 80.0% | 26.88 | 0.521 | #7 |
+| 4 | GPX_Gen15_b70f64 | DOGEUSDT | 80.0% | 24.15 | 0.511 | #7 |
+| 5 | GPM_Gen15_3d2e0f | DOGEUSDT | 78.1% | 32.50 | 0.729 | #6 |
+
+**PRODUCTION CANDIDATE:** `GPX_Gen15_f26819` — SHORT SOLUSDT @ 84.6% WR, Sharpe 34.86, confidence 1.000
+
+**Run #7 notes:** Best fitness 0.586 (vs #6: 0.730). Two DOGE strategies hit 80% WR. 100% SHORT across both runs — bearish market confirmed by all 9 DARWIN engines. ETH had highest consensus (23 SHORT signals from GP + 6 engines). Bonus strategies underperform evolved ones (best bonus 46.7% WR vs evolved 84.6%).
+
+### 25c. All 9 DARWIN Evolution Engines
+
+| Engine | Codename | File | Method | Picks | Avg WR |
+|--------|----------|------|--------|-------|--------|
+| GENESIS | GP | `genetic_programmer.py` | Expression tree evolution | 50 | 57% |
+| ATLAS | MAP-Elites | `mape_evolver.py` | Quality-diversity mapping | 27 | 54% |
+| NEXUS | Audit Ensemble | `audit_ensemble_evolver.py` | Meta-weight optimization | 4 | — |
+| LEGION | Coevolution | `ensemble_evolver.py` | Team voting ensembles | 25 | 58% |
+| PHOENIX | Failure | `failure_evolver.py` | Failure mode correction | 3 | 51% |
+| VORTEX | Momentum | `momentum_evolver.py` | Momentum scan + evolve | 8 | 64% |
+| HORIZON | Multi-TF | `multitf_evolver.py` | 1h/4h/1d swing trades | 5 | 65% |
+| REBEL | Contrarian | `contrarian_evolver.py` | Mean-reversion / consensus fade | 5 | 65% |
+| CONSENSUS | Universal | `universal_evolver.py` | Cross-engine agreement | — | — |
 
 ---
 
