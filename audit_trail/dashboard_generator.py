@@ -421,6 +421,7 @@ JSON_PICK_SOURCES = [
     ("pumpwatch_mutations",  "genome/data/pumpwatch_mutation_picks.json",                           None),
     ("signal_engine_mutations", "genome/data/signal_engine_mutation_picks.json",                    None),
     ("dna_winner_picks",     "genome/data/dna_winner_picks.json",                                  None),
+    ("battleground_mutations", "genome/data/battleground_mutation_picks.json",                      None),
     ("predictions",          "predictions/data/active_predictions.json",                      None),
     ("super_signals",        "cross_aggregation/data/super_signals.json",                     None),
     ("regime_terminal",      "regime_terminal/data/active_signals.json",                      None),

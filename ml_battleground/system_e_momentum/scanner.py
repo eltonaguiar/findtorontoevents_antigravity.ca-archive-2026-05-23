@@ -157,8 +157,8 @@ def _generate_signals(rankings: list[dict], data: dict, active_symbols: set,
         avg_vol = float(np.mean(volumes[-42:])) if len(volumes) >= 42 else float(np.mean(volumes))
         current_vol = float(volumes[-1])
         vol_ratio = current_vol / avg_vol if avg_vol > 0 else 0
-        if vol_ratio < 0.8:
-            print(f"    [filtered] {pair}: volume ratio {vol_ratio:.2f} < 0.8")
+        if vol_ratio < 0.3:  # lowered from 0.8 — weekend/low-activity was filtering everything
+            print(f"    [filtered] {pair}: volume ratio {vol_ratio:.2f} < 0.3")
             continue
 
         # EMA trend filter: BUY needs EMA20 > EMA50, SELL needs EMA20 < EMA50
