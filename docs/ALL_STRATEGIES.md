@@ -655,18 +655,20 @@ Expression tree DNA evolution — invents novel indicator formulas from 26 marke
 
 | Rank | Strategy | Best Symbol | WR | Sharpe | Fitness | Run |
 |------|----------|-------------|-----|--------|---------|-----|
-| 1 | GPX_Gen13_c363e8 | SOLUSDT | **87.0%** | **60.78** | 0.730 | #14 |
-| 2 | GPX_Gen15_529058 | SOLUSDT | 86.2% | 38.98 | 0.745 | #14 |
-| 3 | GPX_Gen15_e6722f | SOLUSDT | 85.7% | 42.14 | 0.754 | #14 |
-| 4 | GPX_Gen15_f26819 | SOLUSDT | 84.6% | 34.86 | 0.730 | #6 |
-| 5 | GPX_Gen14_a51ad2 | SOLUSDT | 84.6% | 48.09 | 0.742 | #14 |
+| 1 | GPX_Gen14_22f5d3 | SOLUSDT | **90.5%** | **95.70** | 0.739 | #25 |
+| 2 | GPX_Gen14_8cdd4b | SOLUSDT | **90.5%** | 95.35 | 0.736 | #25 |
+| 3 | GPX_Gen15_c5e265 | SOLUSDT | 90.0% | **97.08** | 0.732 | #25 |
+| 4 | GPX_Gen13_c363e8 | SOLUSDT | 87.0% | 60.78 | 0.730 | #14 |
+| 5 | GPX_Gen13_76be04 | SOLUSDT | 90.5% | 84.41 | 0.733 | #25 |
 
-**PRODUCTION CANDIDATES (30 strategies >80% WR or >50 Sharpe in Run #14):**
-- `GPX_Gen13_c363e8` — SHORT SOLUSDT @ **87.0% WR, Sharpe 60.78** — NEW ALL-TIME BEST (both WR and Sharpe records)
-- `GPX_Gen15_529058` — SHORT SOLUSDT @ 86.2% WR, Sharpe 38.98 (Run #14)
-- `GPX_Gen15_e6722f` — SHORT SOLUSDT @ 85.7% WR, Sharpe 42.14 (Run #14)
-- BTC SHORT @ 84.2% WR, Sharpe 62.8 | DOGE SHORT @ 85.7% WR | AVAX SHORT @ 81.0% WR
-- Prior: `GPX_Gen15_f26819` — SHORT SOLUSDT @ 84.6% WR (Run #6), `GPX_Gen14_324025` — SHORT DOGEUSDT @ 81.0% WR (Run #13)
+**PRODUCTION CANDIDATES — Run #25 BREAKTHROUGH (17 candidates, NEW ALL-TIME RECORDS):**
+- `GPX_Gen14_22f5d3` — SHORT SOLUSDT @ **90.5% WR, Sharpe 95.70** — NEW ALL-TIME WR RECORD
+- `GPX_Gen15_c5e265` — SHORT SOLUSDT @ **90.0% WR, Sharpe 97.08** — NEW ALL-TIME SHARPE RECORD
+- `GPX_Gen14_8cdd4b` — SHORT SOLUSDT @ 90.5% WR, Sharpe 95.35
+- `GPX_Gen13_76be04` — SHORT SOLUSDT @ 90.5% WR, Sharpe 84.41
+- 6 more SOL SHORT @ 85.0% WR (Sharpe 83-88)
+- 7 BTC SHORT @ 72.2% WR with Sharpe >50 (cross-symbol confirmation)
+- Prior records: Run #14 (87.0% WR, 60.78 Sharpe) — **SURPASSED**
 
 **Run #9 notes:** Fitness 0.695. New all-time Sharpe record: **45.87** (ETH SHORT, GPX_Gen15_87e5d4). ETH dominated top 10 (7/10 strategies). Back to 100% SHORT after Run #8's LONG anomaly — confirms bearish trend is genuine. BTC 77.3% WR, ETH 77.8% WR. Consensus: 22-23 SHORT signals per symbol across GP + 6 other DARWIN engines.
 
@@ -693,6 +695,34 @@ Expression tree DNA evolution — invents novel indicator formulas from 26 marke
 **Run #20 notes:** Fitness 0.573 — weakest since #12. Direction: **98% SHORT** — Run #19's LONG flip reverted immediately. No production candidates.
 
 **Run #21 notes:** Fitness 0.683 — recovery. Champion: `GPX_Gen15_cd9c1f` — AVAXUSDT 60.0% WR, Sharpe 36.46. Direction: **94% LONG** — another LONG flip, now occurring every other run (#19 LONG → #20 SHORT → #21 LONG). Direction oscillation is accelerating — a hallmark of regime transition. LONG consensus building: ETHUSDT_LONG and SOLUSDT_LONG now at 12 sources each. SHORT consensus weakening (down to 13-15 from prior 21-23). BTC best avg 61.1%. No production candidates. **16 runs completed**: market direction increasingly uncertain, GP detecting genuine indecision in price action.
+
+**Run #22 notes:** Fitness 0.5761 — moderate. Champion: `GPM_Gen15_424649` — DOGEUSDT 56.0% WR, Sharpe 11.81 (mutant). Direction: **88% SHORT**. No production candidates.
+
+**Run #23 notes:** Fitness 0.6901 — strongest since #14. Champion: `GPX_Gen13_437beb` — DOGE 76.5% WR. Direction: **76% LONG**. 5 consecutive direction flips (#19-#23). No production candidates.
+
+**Run #24 notes:** Fitness 0.6322. Champion: `GPM_Gen14_041586` — AVAX 77.3% WR. Direction: **93% SHORT**. 2 production candidates (AVAX SHORT 81.0% WR).
+
+**Run #25 notes:** Fitness 0.7408 — **🏆 HISTORIC BREAKTHROUGH: 17 PRODUCTION CANDIDATES.** NEW ALL-TIME RECORDS: WR=90.5%, Sharpe=97.08 (SOL SHORT). Hall of Fame seeding producing compounding gains.
+
+**Run #26 notes:** Fitness 0.6184 — cooldown. SOL/AVAX flipped 80% LONG. No production candidates.
+
+**Run #27 notes:** Fitness 0.6350. ETH/SOL/AVAX 100% LONG, BTC/DOGE 100% SHORT — perfect polarization. No production candidates.
+
+**Run #28 notes:** Fitness 0.6227. BTC flipped LONG. ETH/SOL LONG, DOGE SHORT, AVAX split. No production candidates.
+
+**Run #29 notes:** Fitness 0.6233. 56% LONG / 44% SHORT — most balanced ever. BTC back SHORT. No production candidates.
+
+**Run #30 notes:** Fitness 0.5455 — lowest since #12. **100% SHORT** unanimous. Consolidation phase ended.
+
+**Run #31 notes:** Fitness 0.7603 — **🏆 ALL-TIME FITNESS RECORD.** 21 production candidates. 100% SHORT. All top-10 >80% WR.
+
+**Run #32 notes:** Fitness 0.7404 — back-to-back elite. **25 PRODUCTION CANDIDATES.** DOGE 87.1%, BTC Sharpe 58.53. 100% SHORT — 3rd consecutive.
+
+**Run #33 notes:** Fitness 0.5711 — regression. DOGE-dominated. Consensus fragmented. No production candidates.
+
+**Run #34 notes:** Fitness 0.7341 — 4th highest. BTC/SOL SHORT, ETH/AVAX LONG — clean polarization. ETH 79.2% WR near threshold. No production candidates.
+
+**Run #35 notes:** Fitness 0.6242. Champion: `GPM_Gen15_b8eb75` — BTC 59.3% WR, Sharpe 13.41. Direction: **100% SHORT** — unanimous again. ETH/AVAX LONG consensus from #34 completely collapsed. Tight fitness clustering (0.603-0.624, spread 0.021). BTC/DOGE split top-10 leadership. Moderate run — consolidation continues between elite bursts. No production candidates. **30 runs completed.**
 
 ### 25c. All 9 DARWIN Evolution Engines
 
