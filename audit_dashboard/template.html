@@ -336,6 +336,7 @@ a:hover { text-decoration: underline; }
   <button class="tab-btn" data-tab="btvsfwd">BT vs Forward</button>
   <button class="tab-btn" data-tab="leaderboard">Leaderboard</button>
   <button class="tab-btn" data-tab="bundles">Bundles</button>
+  <button class="tab-btn" data-tab="permutations">Permutations</button>
   <button class="tab-btn" data-tab="audit">Audit Log</button>
   <button class="tab-btn" data-tab="links">Links</button>
 </div>
@@ -362,6 +363,7 @@ a:hover { text-decoration: underline; }
 <div id="tab-btvsfwd" class="tab-content"></div>
 <div id="tab-leaderboard" class="tab-content"></div>
 <div id="tab-bundles" class="tab-content"></div>
+<div id="tab-permutations" class="tab-content"></div>
 <div id="tab-audit" class="tab-content"></div>
 <div id="tab-links" class="tab-content">
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px;padding:8px 0">
@@ -525,6 +527,7 @@ const sysLinks = {
   'stocks_competition': '/findcryptopairs/competition.html',
   'crypto_signal_engine': '/findcryptopairs/signals.html',
   'regime_terminal': '/findcryptopairs/regime.html',
+  'ml_bg_system_f': '/battleground/',
 };
 
 // ── Live Price Updater — fetches current prices and updates PnL ──
@@ -1103,11 +1106,23 @@ function sysLink(name) {
 function renderPicks() {
   const f = getFilters();
   let activePicks = (D.picks?.active || []).filter(p => matchFilter(p, f));
-  // Auto‑remove stale low‑impact picks: hide picks older than 48 h unless they have significant PnL (>1%).
+  // Compute live age_hours from timestamp (server-side age_hours goes stale between regenerations)
+  const _now = Date.now();
+  activePicks.forEach(p => {
+    if (p.timestamp) {
+      try {
+        let ts = String(p.timestamp).trim();
+        if (!/[Z+-]\d{2}:?\d{2}$/.test(ts) && !ts.endsWith('Z')) ts += 'Z';
+        const ms = Date.parse(ts);
+        if (!isNaN(ms)) p.age_hours = Math.max(0, (_now - ms) / 3600000);
+      } catch(e) {}
+    }
+  });
+  // Auto-remove stale low-impact picks: hide picks older than 48h unless significant PnL (>1%).
   activePicks = activePicks.filter(p => {
-    const age = p.age_hours ?? null;
+    const age = p.age_hours ?? 999;
     const pnl = p.pnl_pct ?? 0;
-    if (age !== null && age > 48 && Math.abs(pnl) < 1) return false;
+    if (age > 48 && Math.abs(pnl) < 1) return false;
     return true;
   });
   // ── Composite Pick Quality Score (0-100) ──
@@ -1177,8 +1192,8 @@ function renderPicks() {
     }
     breakdown.signal = Math.round(conf * 0.6 + rrScore * 0.4);
 
-    // 3. Freshness (15%)
-    const age = p.age_hours ?? 0;
+    // 3. Freshness (20%) — age_hours computed client-side from timestamp above
+    const age = p.age_hours ?? 999;
     breakdown.freshness = Math.round(Math.max(0, Math.min(100, age <= 1 ? 100 : age <= 4 ? 85 : age <= 12 ? 65 : age <= 24 ? 45 : age <= 48 ? 25 : 10)));
 
     // 4. Consensus (15%)
@@ -1194,9 +1209,9 @@ function renderPicks() {
 
     // Weighted composite (raw, before trust tier)
     const rawTotal = Math.round(
-      breakdown.strategy * 0.35 +
+      breakdown.strategy * 0.30 +
       breakdown.signal * 0.25 +
-      breakdown.freshness * 0.15 +
+      breakdown.freshness * 0.20 +
       breakdown.consensus * 0.15 +
       breakdown.noConflict * 0.10
     );
@@ -1994,6 +2009,220 @@ el('btn-full-refresh').addEventListener('click', () => {
   });
 });
 
+// ── Permutations tab ──
+function renderPermutations() {
+  const sysPerm = D.cross_system_permutations || {};
+  const stratPerm = D.cross_strategy_permutations || {};
+  const sysPerms = sysPerm.permutations || [];
+  const stratPerms = stratPerm.permutations || [];
+  const sysSummary = sysPerm.summary || {};
+  const stratSummary = stratPerm.summary || {};
+
+  if (!sysPerms.length && !stratPerms.length) {
+    el('tab-permutations').innerHTML = '<div class="empty-state">No permutation data available yet.</div>';
+    return;
+  }
+
+  // Trust tier colors
+  const tierColor = t => ({'Highly Trusted':'#22c55e','Trusted':'#3b82f6','Promising':'#f59e0b','Unproven':'#6b7280'}[t] || '#6b7280');
+  const trustScoreColor = s => s >= 70 ? '#22c55e' : s >= 50 ? '#f59e0b' : s >= 30 ? '#fb923c' : '#ef4444';
+  const tierBadge = t => '<span style="display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;color:#fff;background:'+tierColor(t)+'">'+t+'</span>';
+
+  // Compute summary across all perms
+  const allPerms = sysPerms.concat(stratPerms);
+  const withTrades = allPerms.filter(p => p.total_trades > 0);
+  const totalPortfolios = allPerms.length;
+  const bestPerformer = withTrades.length ? withTrades.reduce((a,b) => a.trust_score > b.trust_score ? a : b) : null;
+  const worstPerformer = withTrades.length ? withTrades.reduce((a,b) => a.trust_score < b.trust_score ? a : b) : null;
+  const avgWR = withTrades.length ? (withTrades.reduce((s,p) => s + p.win_rate, 0) / withTrades.length).toFixed(1) : '0.0';
+
+  // Sort state
+  let sortKey = 'trust_score';
+  let sortDir = -1; // descending
+
+  function buildTable(perms, type) {
+    const sorted = [...perms].sort((a, b) => {
+      let av = a[sortKey] ?? 0, bv = b[sortKey] ?? 0;
+      if (sortKey === 'active_picks_count') { av = Array.isArray(a.active_picks) ? a.active_picks.length : (a.active_picks||0); bv = Array.isArray(b.active_picks) ? b.active_picks.length : (b.active_picks||0); }
+      if (typeof av === 'string') return av.localeCompare(bv) * sortDir;
+      return ((av||0) - (bv||0)) * sortDir;
+    });
+    let html = '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;">';
+    html += '<thead><tr style="border-bottom:2px solid var(--border);text-align:left;">';
+    const cols = [
+      {key:'name',label:'Name'},
+      {key:'category',label:'Category'},
+      {key:'min_agreement',label:'Agreement'},
+      {key:'total_trades',label:'Trades'},
+      {key:'win_rate',label:'Win Rate'},
+      {key:'total_pnl',label:'Total PnL'},
+      {key:'profit_factor',label:'PF'},
+      {key:'avg_pnl',label:'Expectancy'},
+      {key:'trust_score',label:'Trust Score'},
+      {key:'trust_tier',label:'Tier'},
+      {key:'active_picks_count',label:'Active'}
+    ];
+    for (const c of cols) {
+      const arrow = sortKey === c.key ? (sortDir > 0 ? ' \\u25B2' : ' \\u25BC') : '';
+      html += '<th style="padding:8px 10px;color:var(--text-dim);font-size:11px;text-transform:uppercase;cursor:pointer;white-space:nowrap;" data-sort-key="'+c.key+'" data-sort-type="'+type+'">'+c.label+arrow+'</th>';
+    }
+    html += '</tr></thead><tbody>';
+
+    for (const p of sorted) {
+      const tierBg = tierColor(p.trust_tier);
+      const rowBg = p.total_trades > 0 ? 'rgba(' + (p.trust_tier === 'Highly Trusted' ? '34,197,94' : p.trust_tier === 'Trusted' ? '59,130,246' : p.trust_tier === 'Promising' ? '245,158,11' : '107,114,128') + ',0.06)' : 'transparent';
+      const cat = type === 'strategy' ? (p.category || '—') : (p.systems?.length === 1 ? 'solo' : p.systems?.length === 2 ? 'pair' : p.systems?.length >= 3 ? (p.name.toLowerCase().includes('flex') ? 'flexible' : 'triplet') : '—');
+      const catBadge = '<span style="display:inline-block;padding:1px 6px;border-radius:3px;font-size:10px;font-weight:600;background:var(--card-hover);color:var(--text-dim);text-transform:uppercase;">'+cat+'</span>';
+      const wrColor = p.win_rate >= 60 ? 'var(--green)' : p.win_rate >= 45 ? 'var(--yellow)' : p.win_rate > 0 ? 'var(--red)' : 'var(--text-dim)';
+      const pnlColor = p.total_pnl > 0 ? 'var(--green)' : p.total_pnl < 0 ? 'var(--red)' : 'var(--text-dim)';
+      const expColor = (p.avg_pnl||0) >= 0 ? 'var(--green)' : 'var(--red)';
+      const pfColor = (p.profit_factor||0) >= 1 ? 'var(--green)' : (p.profit_factor||0) > 0 ? 'var(--red)' : 'var(--text-dim)';
+      const activeCount = Array.isArray(p.active_picks) ? p.active_picks.length : (p.active_picks || 0);
+      html += '<tr style="border-bottom:1px solid var(--border);background:'+rowBg+';">';
+      html += '<td style="padding:8px 10px;font-weight:600;white-space:nowrap;">'+p.name+'</td>';
+      html += '<td style="padding:8px 10px;">'+catBadge+'</td>';
+      html += '<td style="padding:8px 10px;text-align:center;"><span style="background:var(--card-hover);padding:2px 8px;border-radius:4px;font-weight:600;">'+p.min_agreement+'</span></td>';
+      html += '<td style="padding:8px 10px;text-align:center;font-variant-numeric:tabular-nums;">'+p.total_trades+'</td>';
+      html += '<td style="padding:8px 10px;text-align:center;color:'+wrColor+';font-weight:600;">'+fmt(p.win_rate)+'%</td>';
+      html += '<td style="padding:8px 10px;text-align:right;color:'+pnlColor+';font-weight:600;font-variant-numeric:tabular-nums;">'+(p.total_pnl >= 0 ? '+' : '')+fmt(p.total_pnl,1)+'%</td>';
+      html += '<td style="padding:8px 10px;text-align:center;color:'+pfColor+';">'+(p.profit_factor != null ? fmt(p.profit_factor,2) : '\u2014')+'</td>';
+      html += '<td style="padding:8px 10px;text-align:center;color:'+expColor+';">'+(p.avg_pnl != null ? (p.avg_pnl >= 0 ? '+' : '') + fmt(p.avg_pnl,2) + '%' : '\u2014')+'</td>';
+      html += '<td style="padding:8px 10px;text-align:center;"><span style="display:inline-block;min-width:36px;padding:3px 8px;border-radius:6px;font-weight:700;color:#fff;background:'+trustScoreColor(p.trust_score)+';">'+fmt(p.trust_score,0)+'</span></td>';
+      html += '<td style="padding:8px 10px;">'+tierBadge(p.trust_tier)+'</td>';
+      html += '<td style="padding:8px 10px;text-align:center;">'+activeCount+'</td>';
+      html += '</tr>';
+    }
+    html += '</tbody></table></div>';
+    return html;
+  }
+
+  // Build per-symbol heatmap from closed picks
+  function buildSymbolHeatmap() {
+    const symAgree = {};
+    const agreeLevels = new Set();
+    for (const p of sysPerms) {
+      const agree = p.min_agreement;
+      agreeLevels.add(agree);
+      for (const pick of (p.closed_picks || [])) {
+        const sym = (pick.symbol || '').replace(/-USD$/,'').replace(/USDT$/,'').replace(/-/g,'').toUpperCase();
+        if (!sym) continue;
+        if (!symAgree[sym]) symAgree[sym] = {};
+        if (!symAgree[sym][agree]) symAgree[sym][agree] = {wins:0,total:0};
+        symAgree[sym][agree].total++;
+        if ((pick.pnl_pct || 0) > 0) symAgree[sym][agree].wins++;
+      }
+    }
+    // Also include strategy perms
+    for (const p of stratPerms) {
+      const agree = p.min_agreement;
+      agreeLevels.add(agree);
+      for (const pick of (p.closed_picks || [])) {
+        const sym = (pick.symbol || '').replace(/-USD$/,'').replace(/USDT$/,'').replace(/-/g,'').toUpperCase();
+        if (!sym) continue;
+        if (!symAgree[sym]) symAgree[sym] = {};
+        if (!symAgree[sym][agree]) symAgree[sym][agree] = {wins:0,total:0};
+        symAgree[sym][agree].total++;
+        if ((pick.pnl_pct || 0) > 0) symAgree[sym][agree].wins++;
+      }
+    }
+
+    const levels = [...agreeLevels].sort((a,b) => a - b);
+    // Filter to symbols with at least 5 trades
+    const symbols = Object.keys(symAgree).filter(s => {
+      const total = levels.reduce((n, l) => n + (symAgree[s][l]?.total || 0), 0);
+      return total >= 5;
+    }).sort((a, b) => {
+      // Sort by best WR at any level
+      const bestA = Math.max(...levels.map(l => symAgree[a][l] ? symAgree[a][l].wins / symAgree[a][l].total * 100 : 0));
+      const bestB = Math.max(...levels.map(l => symAgree[b][l] ? symAgree[b][l].wins / symAgree[b][l].total * 100 : 0));
+      return bestB - bestA;
+    });
+
+    if (!symbols.length) return '<div style="color:var(--text-dim);padding:12px;">Insufficient data for per-symbol heatmap (need 5+ trades per symbol).</div>';
+
+    let html = '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:13px;">';
+    html += '<thead><tr style="border-bottom:2px solid var(--border);"><th style="padding:8px 10px;text-align:left;color:var(--text-dim);font-size:11px;text-transform:uppercase;">Symbol</th>';
+    for (const l of levels) {
+      html += '<th style="padding:8px 10px;text-align:center;color:var(--text-dim);font-size:11px;">' + (l === 1 ? '1 (Solo)' : l + '-Sys') + '</th>';
+    }
+    html += '<th style="padding:8px 10px;text-align:center;color:var(--text-dim);font-size:11px;">Best Level</th>';
+    html += '</tr></thead><tbody>';
+
+    for (const sym of symbols) {
+      let bestLevel = null, bestWR = -1;
+      html += '<tr style="border-bottom:1px solid var(--border);">';
+      html += '<td style="padding:6px 10px;font-weight:600;">' + sym + '</td>';
+      for (const l of levels) {
+        const d = symAgree[sym][l];
+        if (!d || d.total === 0) {
+          html += '<td style="padding:6px 10px;text-align:center;color:var(--text-dim);">&mdash;</td>';
+        } else {
+          const wr = d.wins / d.total * 100;
+          if (wr > bestWR) { bestWR = wr; bestLevel = l; }
+          // Heatmap color: green for high WR, red for low
+          const r = wr >= 60 ? 34 : wr >= 45 ? 245 : 239;
+          const g = wr >= 60 ? 197 : wr >= 45 ? 158 : 68;
+          const b2 = wr >= 60 ? 94 : wr >= 45 ? 11 : 68;
+          const alpha = Math.min(0.4, 0.15 + (d.total / 100) * 0.25);
+          html += '<td style="padding:6px 10px;text-align:center;background:rgba('+r+','+g+','+b2+','+alpha.toFixed(2)+');"><span style="font-weight:600;color:'+(wr >= 60 ? 'var(--green)' : wr >= 45 ? 'var(--yellow)' : 'var(--red)')+';">'+wr.toFixed(1)+'%</span><br><span style="font-size:10px;color:var(--text-dim);">n='+d.total+'</span></td>';
+        }
+      }
+      // Best level column
+      if (bestLevel !== null) {
+        html += '<td style="padding:6px 10px;text-align:center;"><span style="background:var(--card-hover);padding:2px 8px;border-radius:4px;font-weight:700;color:var(--cyan);">' + (bestLevel === 1 ? 'Solo' : bestLevel + '-Sys') + '</span></td>';
+      } else {
+        html += '<td style="padding:6px 10px;text-align:center;color:var(--text-dim);">&mdash;</td>';
+      }
+      html += '</tr>';
+    }
+    html += '</tbody></table></div>';
+    return html;
+  }
+
+  // Main layout
+  let html = '';
+
+  // Summary cards
+  html += '<div class="summary-row" style="margin-bottom:20px;">';
+  html += '<div class="stat-card"><div class="label">Total Portfolios</div><div class="value">'+totalPortfolios+'</div></div>';
+  html += '<div class="stat-card"><div class="label">With Trades</div><div class="value">'+withTrades.length+'</div></div>';
+  html += '<div class="stat-card"><div class="label">Best Performer</div><div class="value" style="font-size:16px;color:'+tierColor(bestPerformer?.trust_tier)+'">'+(bestPerformer ? bestPerformer.name : '\u2014')+'</div><div style="font-size:12px;color:var(--text-dim);margin-top:2px;">'+(bestPerformer ? 'Trust: ' + fmt(bestPerformer.trust_score,0) + ' | WR: ' + fmt(bestPerformer.win_rate) + '%' : '')+'</div></div>';
+  html += '<div class="stat-card"><div class="label">Worst Performer</div><div class="value" style="font-size:16px;color:'+tierColor(worstPerformer?.trust_tier)+'">'+(worstPerformer ? worstPerformer.name : '\u2014')+'</div><div style="font-size:12px;color:var(--text-dim);margin-top:2px;">'+(worstPerformer ? 'Trust: ' + fmt(worstPerformer.trust_score,0) + ' | WR: ' + fmt(worstPerformer.win_rate) + '%' : '')+'</div></div>';
+  html += '<div class="stat-card"><div class="label">Avg Win Rate</div><div class="value '+(parseFloat(avgWR) >= 50 ? 'positive' : 'negative')+'">'+avgWR+'%</div></div>';
+  html += '</div>';
+
+  // System Permutations section
+  html += '<div style="margin-bottom:24px;">';
+  html += '<h3 style="font-size:16px;color:var(--cyan);margin-bottom:4px;display:flex;align-items:center;gap:8px;">System Permutations <span style="font-size:12px;color:var(--text-dim);font-weight:400;">' + sysPerms.length + ' portfolios | ' + (sysSummary.highly_trusted||0) + ' highly trusted, ' + (sysSummary.trusted||0) + ' trusted</span></h3>';
+  html += '<div id="perm-sys-table">' + buildTable(sysPerms, 'system') + '</div>';
+  html += '</div>';
+
+  // Strategy Permutations section
+  html += '<div style="margin-bottom:24px;">';
+  html += '<h3 style="font-size:16px;color:var(--purple);margin-bottom:4px;display:flex;align-items:center;gap:8px;">Strategy Permutations <span style="font-size:12px;color:var(--text-dim);font-weight:400;">' + stratPerms.length + ' portfolios | ' + (stratSummary.highly_trusted||0) + ' highly trusted, ' + (stratSummary.trusted||0) + ' trusted</span></h3>';
+  html += '<div id="perm-strat-table">' + buildTable(stratPerms, 'strategy') + '</div>';
+  html += '</div>';
+
+  // Per-Symbol Heatmap
+  html += '<div style="margin-bottom:24px;">';
+  html += '<h3 style="font-size:16px;color:var(--yellow);margin-bottom:8px;">Per-Symbol Performance by Agreement Level</h3>';
+  html += '<p style="font-size:12px;color:var(--text-dim);margin-bottom:12px;">Which agreement level works best for each symbol? Cells show Win Rate with sample size. Only symbols with 5+ total trades shown.</p>';
+  html += buildSymbolHeatmap();
+  html += '</div>';
+
+  el('tab-permutations').innerHTML = html;
+
+  // Wire sort headers via event delegation
+  el('tab-permutations').addEventListener('click', function(e) {
+    const th = e.target.closest('th[data-sort-key]');
+    if (!th) return;
+    const key = th.dataset.sortKey;
+    if (sortKey === key) { sortDir *= -1; } else { sortKey = key; sortDir = key === 'name' || key === 'trust_tier' || key === 'category' ? 1 : -1; }
+    el('perm-sys-table').innerHTML = buildTable(sysPerms, 'system');
+    el('perm-strat-table').innerHTML = buildTable(stratPerms, 'strategy');
+  });
+}
+
 // ── Cross-System Agreement Matrix ──
 function renderAgreementMatrix() {
   const TRACKED_SYMBOLS = ['BTCUSDT','ETHUSDT','SOLUSDT','XRPUSDT','DOGEUSDT','BNBUSDT','ADAUSDT','AVAXUSDT','LINKUSDT','DOTUSDT','NEARUSDT','FILUSDT','RENDERUSDT','SUIUSDT','HBARUSDT'];
@@ -2160,6 +2389,7 @@ function init() {
   renderBtVsFwd();
   renderLeaderboard();
   renderBundles();
+  renderPermutations();
   renderAuditLog();
 
   // Show data age and auto-refresh countdown
