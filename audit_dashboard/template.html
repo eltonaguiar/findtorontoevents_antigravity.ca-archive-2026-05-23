@@ -2091,6 +2091,7 @@ function renderAgreementMatrix() {
   // System rows
   for (const sys of systems) {
     // Use sysLink to provide hyperlink if available
+    const displayName = sys.replace(/_/g, ' ');
     html += '<tr><td title="' + sys + '">' + sysLink(sys) + '</td>';
     for (const sym of activeSyms) {
       const entries = sysMap[sys][sym] || [];
