@@ -1084,6 +1084,21 @@ const colTips = {
   'recent_max_dd': 'Recent Max DD% = Worst peak-to-trough drawdown in last 10 closed trades. Lower = smoother equity curve.',
 };
 
+// ── Meme / high-volatility coin warning ──
+const _MEME_COINS = new Set([
+  'DOGEUSDT','SHIBUSDT','PEPEUSDT','FLOKIUSDT','WIFUSDT','BONKUSDT','BOMEUSDT',
+  'MEMEUSDT','MYROUSDT','TURTLEUSDT','COQIUSDT','WENUUSDT','BRETTUSDT','MOGUSDТ',
+  'BABYDOGEUSDT','ELONUSDT','SAMOUSDT','CATEUSDT','NEIROUSDT','ACTUSDT',
+  'DOGE','SHIB','PEPE','FLOKI','WIF','BONK','BOME','MEME','BRETT','BABYDOGE',
+]);
+function isMeme(symbol) {
+  const s = (symbol||'').replace(/-/g,'').replace(/\//g,'').toUpperCase();
+  if (_MEME_COINS.has(s)) return true;
+  // Also check without trailing USDT/USD
+  const base = s.replace(/USDT$|USD$|BUSD$/,'');
+  return _MEME_COINS.has(base) || _MEME_COINS.has(base + 'USDT');
+}
+
 // ── Picks table ──
 const numCols = new Set(['entry_price','take_profit','stop_loss','confidence','pnl_pct','tp_remaining_pct','sl_remaining_pct','age_hours','rr_ratio','score','bt_win_rate','bt_profit_factor','recent_pnl','recent_max_dd']);
 function picksTable(picks, cols) {
@@ -1103,7 +1118,8 @@ function picksTable(picks, cols) {
       if (c.key === 'symbol') {
         // Use absolute URL and lower‑case symbol for navigation
         const url = `https://findtorontoevents.ca/symbol/${encodeURIComponent(v.toLowerCase())}`;
-        return `<td><a href="${url}" target="_blank">${v}</a></td>`;
+        const memeWarn = isMeme(v) ? ' <span title="Meme coin — high volatility, wider swings, less predictable. Use tighter position sizing." style="cursor:help;font-size:10px;background:#f59e0b22;color:#f59e0b;border:1px solid #f59e0b55;border-radius:3px;padding:0 3px;margin-left:2px;white-space:nowrap">MEME</span>' : '';
+        return `<td><a href="${url}" target="_blank">${v}</a>${memeWarn}</td>`;
       }
       if (c.key === 'score') {
         const s = p.score ?? 0;
@@ -1128,7 +1144,8 @@ function picksTable(picks, cols) {
         }
         const trustColor = p.trust_tier === 'PROVEN' ? '#22c55e' : p.trust_tier === 'SANDBOX' ? '#eab308' : '#ef4444';
         const trustHtml = `<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px"><span style="color:${trustColor};font-weight:600">${p.trust_tier || 'SANDBOX'}</span> <span style="color:#9ca3af">(${Math.round((p.trust_weight||0.25)*100)}% weight)</span><br><span style="color:#6b7280">${p.trust_reason || ''}</span></div>`;
-        const tooltip = `<div style="min-width:200px">${bar('Strategy',b.strategy||0)}${bar('Signal',b.signal||0)}${bar('Fresh',b.freshness||0)}${bar('Fwd Perf',b.forward||0)}${bar('Consensus',b.consensus||0)}${bar('No-conflict',b.noConflict||0)}${bar('Trust',b.trust||25)}<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#9ca3af">Strategy: FWD WR ${p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1)+'%' : 'n/a'} | PF ${p.strat_fwd_pf != null ? p.strat_fwd_pf.toFixed(2) : 'n/a'} | ${p.strat_health || 'unknown'}<br>Consensus: ${(p.agreement_count||0)} other system${(p.agreement_count||0)!==1?'s':''} agree</div><div style="margin-top:4px;font-size:10px;color:#9ca3af">Recent PnL: ${p.recent_pnl != null ? fmtPct(p.recent_pnl) : '—'}<br>Recent Max DD: ${p.recent_max_dd != null ? fmt(p.recent_max_dd,1)+'%' : '—'}</div>${trustHtml}${conflictHtml}</div>`;
+        const memeHtml = isMeme(p.symbol) ? '<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#f59e0b"><b>MEME COIN</b> — High volatility asset. Wider price swings, thinner liquidity, vulnerable to social media sentiment. Consider: smaller position size, wider stops, faster take-profits.</div>' : '';
+        const tooltip = `<div style="min-width:200px">${bar('Strategy',b.strategy||0)}${bar('Signal',b.signal||0)}${bar('Fresh',b.freshness||0)}${bar('Fwd Perf',b.forward||0)}${bar('Consensus',b.consensus||0)}${bar('No-conflict',b.noConflict||0)}${bar('Trust',b.trust||25)}<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#9ca3af">Strategy: FWD WR ${p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1)+'%' : 'n/a'} | PF ${p.strat_fwd_pf != null ? p.strat_fwd_pf.toFixed(2) : 'n/a'} | ${p.strat_health || 'unknown'}<br>Consensus: ${(p.agreement_count||0)} other system${(p.agreement_count||0)!==1?'s':''} agree</div><div style="margin-top:4px;font-size:10px;color:#9ca3af">Recent PnL: ${p.recent_pnl != null ? fmtPct(p.recent_pnl) : '—'}<br>Recent Max DD: ${p.recent_max_dd != null ? fmt(p.recent_max_dd,1)+'%' : '—'}</div>${trustHtml}${conflictHtml}${memeHtml}</div>`;
         const warnIcon = ci && ci.provenOpposing > 0 ? '<span title="Proven system(s) oppose this pick!" style="cursor:help;margin-left:2px">\u26a0\ufe0f</span>' : '';
         const tierBadge = p.trust_tier === 'PROVEN' ? '<span style="font-size:8px;background:#22c55e33;color:#22c55e;border-radius:3px;padding:0 3px;margin-left:2px">P</span>' : p.trust_tier === 'PROBATION' ? '<span style="font-size:8px;background:#ef444433;color:#ef4444;border-radius:3px;padding:0 3px;margin-left:2px">!</span>' : '';
         return `<td class="num" style="position:relative"><span class="score-badge" style="display:inline-flex;align-items:center;gap:3px;background:${color}22;border:1px solid ${color};border-radius:12px;padding:2px 8px;font-weight:700;color:${color};cursor:help;font-size:12px">${s}<span style="font-size:10px;opacity:0.8">${grade}</span>${tierBadge}${warnIcon}</span><div class="score-tip" style="display:none;position:absolute;z-index:100;top:100%;left:0;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 12px;min-width:220px;box-shadow:0 4px 12px rgba(0,0,0,0.5)">${tooltip}</div></td>`;
