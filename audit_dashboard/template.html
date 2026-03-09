@@ -825,6 +825,8 @@ function toEST(ts) {
     for (const [abbr, off] of Object.entries(tzOffsets)) {
       if (clean.endsWith(' ' + abbr)) { clean = clean.slice(0, -abbr.length - 1) + off; break; }
     }
+    // Timestamps without timezone info are UTC — append Z so browser doesn't treat as local
+    if (!/[Z+-]\d{2}:?\d{2}$/.test(clean) && !clean.endsWith('Z')) clean += 'Z';
     const d = new Date(clean);
     if (isNaN(d)) return ts;
     return d.toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
