@@ -731,6 +731,24 @@
       <div class="update-body">
         <h4>What Is DARWIN ENGINE?</h4>
         <p>A full genetic programming (GP) evolution system that <strong>invents brand-new trading indicators</strong> &mdash; not RSI or MACD, but novel mathematical formulas evolved from 26 raw market inputs using GP primitives (add, sub, mul, div, sin, cos, tanh, log, sqrt). Each strategy has a buy tree + sell tree that crossbreed and mutate across generations, seeded from a Hall of Fame of prior winners.</p>
+        <p><strong>Live Dashboards &amp; Data:</strong></p>
+        <ul>
+          <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/genome/dashboard/" target="_blank">DARWIN ENGINE Dashboard &rarr;</a></li>
+          <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/genome/dna_performance.html" target="_blank">DNA Performance Report &rarr;</a></li>
+          <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/genome/" target="_blank">Strategy DNA Genome Catalog &rarr;</a></li>
+          <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit/" target="_blank">Unified Audit Dashboard (all systems) &rarr;</a></li>
+          <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/" target="_blank">Alpha Engine Dashboard &rarr;</a></li>
+        </ul>
+        <p><strong>Live JSON Data Feeds:</strong></p>
+        <ul>
+          <li><a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/genome/data/gp_active_picks.json" target="_blank">GP Active Picks (GENESIS)</a></li>
+          <li><a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/genome/data/momentum_active_picks.json" target="_blank">Momentum Picks (VORTEX)</a></li>
+          <li><a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/genome/data/multitf_active_picks.json" target="_blank">Multi-TF Picks (HORIZON)</a></li>
+          <li><a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/genome/data/contrarian_active_picks.json" target="_blank">Contrarian Picks (REBEL)</a></li>
+          <li><a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/genome/data/darwin_portfolios.json" target="_blank">DARWIN Portfolios</a></li>
+          <li><a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/genome/data/panel_backtest_results.json" target="_blank">Panel Backtest Results</a></li>
+          <li><a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/docs/ALL_STRATEGIES.md" target="_blank">Full Strategy Documentation (ALL_STRATEGIES.md) &rarr;</a></li>
+        </ul>
 
         <h4>9 Evolution Engines</h4>
         <table>
@@ -798,7 +816,19 @@
         <p>Loads consensus direction from all other engines, then rewards strategies that go <em>against</em> the crowd. Computes RSI, Bollinger Band %B, volume spikes, mean distance. Penalizes &gt;80% directional bias. Uses tight mean-reversion parameters: TP 2-6%, SL 1-3%, hold 6-36 bars. Result: 5 picks, 65% WR.</p>
 
         <h4>Integration</h4>
-        <p>All 3 engines integrated into the audit dashboard (<code>audit_trail/dashboard_generator.py</code>), portfolio tracker (<code>darwin_portfolio_tracker.py</code>), and full panel backtester. 80+ DNA picks now flow into the main audit trail.</p>
+        <p>All 3 engines integrated into the audit dashboard, portfolio tracker, and full panel backtester. 80+ DNA picks now flow into the main audit trail.</p>
+        <p><strong>Source Code:</strong></p>
+        <ul>
+          <li><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/genome/momentum_evolver.py" target="_blank">VORTEX source (momentum_evolver.py) &rarr;</a></li>
+          <li><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/genome/multitf_evolver.py" target="_blank">HORIZON source (multitf_evolver.py) &rarr;</a></li>
+          <li><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/genome/contrarian_evolver.py" target="_blank">REBEL source (contrarian_evolver.py) &rarr;</a></li>
+          <li><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/genome/genetic_programmer.py" target="_blank">Core GP Engine (genetic_programmer.py) &rarr;</a></li>
+        </ul>
+        <p><strong>Live Picks:</strong>
+          <a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/genome/data/momentum_active_picks.json" target="_blank">VORTEX</a> &bull;
+          <a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/genome/data/multitf_active_picks.json" target="_blank">HORIZON</a> &bull;
+          <a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/genome/data/contrarian_active_picks.json" target="_blank">REBEL</a>
+        </p>
       </div>
     </div>
 
@@ -823,6 +853,11 @@
           <li>Direction bias analysis with imbalance warnings</li>
           <li>Results saved to <code>genome/data/panel_backtest_results.json</code></li>
         </ul>
+        <p><strong>Links:</strong>
+          <a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/genome/data/panel_backtest_results.json" target="_blank">Panel Results JSON &rarr;</a> &bull;
+          <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/genome/full_panel_backtest.py" target="_blank">Source Code &rarr;</a> &bull;
+          <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/genome/dashboard/" target="_blank">DARWIN Dashboard &rarr;</a>
+        </p>
       </div>
     </div>
 
