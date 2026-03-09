@@ -200,9 +200,11 @@ def fear_greed_persistence(history: list[int], threshold_low: int = 25, threshol
 
 
 def fetch_funding_rates(pairs: Optional[list[str]] = None) -> dict[str, float]:
-    """Fetch Binance futures funding rates."""
+    """Fetch perpetual funding rates with Binance → OKX → Bybit fallback."""
     pairs = pairs or PAIRS
     result = {}
+
+    # Try Binance Futures first
     try:
         resp = requests.get(f"{BINANCE_BASE.replace('api', 'fapi')}/fapi/v1/premiumIndex", timeout=10)
         resp.raise_for_status()
@@ -212,6 +214,37 @@ def fetch_funding_rates(pairs: Optional[list[str]] = None) -> dict[str, float]:
                 result[sym] = float(item.get("lastFundingRate", 0))
     except Exception:
         pass
+
+    # Fallback to OKX if Binance returned nothing (geo-blocked on GitHub Actions)
+    if not result:
+        try:
+            resp = requests.get(f"{OKX_BASE}/api/v5/public/funding-rate", timeout=10)
+            resp.raise_for_status()
+            for item in resp.json().get("data", []):
+                inst_id = item.get("instId", "")
+                sym = inst_id.replace("-", "")  # BTC-USDT-SWAP → BTCUSDTSWAP
+                sym = sym.replace("SWAP", "")   # → BTCUSDT
+                if sym in pairs:
+                    result[sym] = float(item.get("fundingRate", 0))
+        except Exception:
+            pass
+
+    # Fallback to Bybit
+    if not result:
+        try:
+            resp = requests.get(
+                f"{BYBIT_BASE}/v5/market/tickers",
+                params={"category": "linear"},
+                timeout=10,
+            )
+            resp.raise_for_status()
+            for item in resp.json().get("result", {}).get("list", []):
+                sym = item.get("symbol", "")
+                if sym in pairs and "fundingRate" in item:
+                    result[sym] = float(item["fundingRate"])
+        except Exception:
+            pass
+
     return result
 
 

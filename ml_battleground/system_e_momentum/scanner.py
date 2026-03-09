@@ -99,10 +99,11 @@ def _generate_signals(rankings: list[dict], data: dict, active_symbols: set,
     now = datetime.now(timezone.utc)
     signals = []
 
-    # Top N for BUY — in bear markets (F&G<25), relax 30d filter to allow recovery plays
+    # Top N for BUY — in bear markets (F&G<25), lower thresholds significantly
+    # Cross-sectional momentum profits from RELATIVE performance, not absolute
     if fear_greed < 25:
-        buy_candidates = [r for r in rankings if r["ret_7d"] > 5][:TOP_N * 3]
-        sell_candidates = [r for r in reversed(rankings) if r["ret_7d"] < -5][:BOTTOM_N * 3]
+        buy_candidates = [r for r in rankings if r["ret_7d"] > 0][:TOP_N * 3]
+        sell_candidates = [r for r in reversed(rankings) if r["ret_7d"] < -3][:BOTTOM_N * 3]
     else:
         buy_candidates = [r for r in rankings if r["ret_7d"] > 3 and r["ret_30d"] > 0][:TOP_N * 3]
         sell_candidates = [r for r in reversed(rankings) if r["ret_7d"] < -3 and r["ret_30d"] < 0][:BOTTOM_N * 3]
@@ -172,10 +173,10 @@ def _generate_signals(rankings: list[dict], data: dict, active_symbols: set,
             print(f"    [filtered] {pair}: EMA20 > EMA50 (uptrend, need downtrend for SELL)")
             continue
 
-        # F&G directional filter
-        if fg_direction and signal_type != fg_direction:
-            print(f"    [filtered] {pair}: {signal_type} blocked (F&G={fear_greed} -> {fg_direction} only)")
-            continue
+        # F&G directional filter — SKIP for cross-sectional momentum
+        # Cross-sectional momentum is market-neutral (long winners + short losers)
+        # so both directions are valid regardless of F&G sentiment
+        # Only apply F&G filter for directional systems (not this one)
 
         # PANIC mode: respect F&G contrarian direction (Feb 26 2026 fix)
         # OLD CODE blocked ALL BUYs in PANIC — contradicted F&G contrarian logic

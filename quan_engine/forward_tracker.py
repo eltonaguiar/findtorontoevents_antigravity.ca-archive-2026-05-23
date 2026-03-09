@@ -73,19 +73,9 @@ def _init_db(db_path: str) -> sqlite3.Connection:
 
 
 def get_binance_price(symbol: str) -> Optional[float]:
-    """Fetch current spot price from Binance with geo-restriction fallbacks."""
-    bases = [config.BINANCE_BASE] + getattr(config, "BINANCE_FALLBACK_URLS", [])
-    for base in bases:
-        try:
-            url = f"{base}/api/v3/ticker/price?symbol={symbol}"
-            req = urllib.request.Request(url, headers={"User-Agent": "QuanEngine/1.0"})
-            with urllib.request.urlopen(req, timeout=10) as resp:
-                data = json.loads(resp.read().decode())
-                return float(data["price"])
-        except Exception:
-            continue
-    logger.warning(f"Failed to fetch price for {symbol} (all endpoints)")
-    return None
+    """Fetch current spot price with multi-tier failover."""
+    from quan_engine.failover_system import fetch_price_with_failover
+    return fetch_price_with_failover(symbol)
 
 
 class ForwardTracker:

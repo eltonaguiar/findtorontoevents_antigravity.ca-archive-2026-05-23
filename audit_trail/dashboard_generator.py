@@ -20,6 +20,7 @@ import sqlite3
 import sys
 import traceback
 import urllib.request
+from collections import defaultdict
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
@@ -321,6 +322,7 @@ JSON_PICK_SOURCES = [
     ("incubator_gainer",     "incubator/agents/claude_code_01/data/gainer_scores_latest.json",   None),
     # ── Stock & Multi-Asset systems ──
     ("stocks_competition",   "STOCKS/competition/forward_picks.json",                             None),
+    # stocks_competition_fast removed — handled by special handler as "fast_stocks_competition" (line ~557)
     ("stocks_crypto_comp",   "STOCKS/competition/competition-crypto.json",                        None),
     ("stocks_forex_comp",    "STOCKS/competition/competition-forex.json",                         None),
     ("stocks_penny_comp",    "STOCKS/competition/competition-penny_stocks.json",                  None),
@@ -335,6 +337,8 @@ JSON_PICK_SOURCES = [
     ("quan_engine",          "quan_engine/data/active_signals.json",                                 None),
     # ── Prop Firm Strategies — specialized prop firm strategies ──
     ("prop_firm_strategies", "audit_trail/data/prop_firm_picks.json",                                None),
+    # ── Alpha Engine FAST — tighter TP/SL, shorter holds for more frequent signals ──
+    ("alpha_engine_fast",    "alpha_engine/data/active_picks_fast.json",                              "alpha_engine/data/closed_picks_fast.json"),
 ]
 
 PORTFOLIO_SOURCES = [
@@ -522,6 +526,14 @@ def collect_all_picks():
             if data:
                 picks = _extract_picks(data)
                 for p in picks:
+                    # For rapid_fire now_picks.json, only count as closed if outcome is resolved (not PENDING)
+                    if sys_name == "rapid_fire" and closed_path.endswith("now_picks.json"):
+                        outcome_1_5 = p.get("outcome_1_5", "")
+                        outcome_2_0 = p.get("outcome_2_0", "")
+                        # If both outcomes are PENDING, this is actually an active pick
+                        if outcome_1_5 == "PENDING" and outcome_2_0 == "PENDING":
+                            active.append(_normalize_pick(p, sys_name, "OPEN"))
+                            continue
                     closed.append(_normalize_pick(p, sys_name, "CLOSED"))
                 sources_loaded += 1
 
@@ -541,6 +553,24 @@ def collect_all_picks():
             status = "CLOSED" if str(p.get("status", "")).upper() == "CLOSED" else "OPEN"
             bucket = closed if status == "CLOSED" else active
             bucket.append(_normalize_pick(p, "stocks_competition", status))
+        sources_loaded += 1
+
+    # Fast STOCKS competition (object with picks array)
+    fast_stocks = _safe_json(ROOT / "STOCKS/competition/fast_forward_picks.json")
+    if fast_stocks and fast_stocks.get("picks"):
+        for p in fast_stocks["picks"]:
+            status = "CLOSED" if str(p.get("status", "")).upper() == "CLOSED" else "OPEN"
+            bucket = closed if status == "CLOSED" else active
+            bucket.append(_normalize_pick(p, "fast_stocks_competition", status))
+        sources_loaded += 1
+
+    # Mercury2 Fast (object with picks array)
+    mercury2_fast = _safe_json(ROOT / "mercury2/mercury2_fast_picks.json")
+    if mercury2_fast and mercury2_fast.get("picks"):
+        for p in mercury2_fast["picks"]:
+            status = "CLOSED" if str(p.get("status", "")).upper() == "CLOSED" else "OPEN"
+            bucket = closed if status == "CLOSED" else active
+            bucket.append(_normalize_pick(p, "mercury2_fast", status))
         sources_loaded += 1
 
     # Claude Gainer ML (object with picks dict — all are BUY, tp is tp1_price)
@@ -719,6 +749,8 @@ def collect_all_picks():
     # Also load performance summary for closed trade stats.
     cg_perf = _safe_json(ROOT / "claude_gainer_ml/tracker/claude_performance.json")
     if cg_perf and cg_perf.get("recent_10"):
+        # Use the file's updated_at timestamp as a fallback for picks without timestamps
+        fallback_timestamp = cg_perf.get("updated_at", "")
         for t in cg_perf["recent_10"]:
             if not isinstance(t, dict):
                 continue
@@ -730,6 +762,9 @@ def collect_all_picks():
                 "exit_reason": t.get("exit_reason", ""),
                 "confidence": t.get("confidence", ""),
             }
+            # Add fallback timestamp if the pick doesn't have one
+            if not pick.get("timestamp") and fallback_timestamp:
+                pick["timestamp"] = fallback_timestamp
             closed.append(_normalize_pick(pick, "claude_gainer_ml_perf", "CLOSED"))
         sources_loaded += 1
         log.info("  Claude Gainer ML performance: %d recent trades", len(cg_perf.get("recent_10", [])))
@@ -886,7 +921,7 @@ def collect_system_stats(active, closed):
         sys_name = pick["source_system"]
         if sys_name not in systems:
             systems[sys_name] = {"active": 0, "closed": 0, "wins": 0, "losses": 0,
-                                  "total_pnl": 0.0, "win_pnl": 0.0, "loss_pnl": 0.0,
+                                  "total_pnl": 0.0, "unrealized_pnl": 0.0, "win_pnl": 0.0, "loss_pnl": 0.0,
                                   "asset_classes": set(), "last_ts": "",
                                   "pnl_series": []}
         s = systems[sys_name]
@@ -896,6 +931,9 @@ def collect_system_stats(active, closed):
             s["last_ts"] = ts
         if pick["status"] == "OPEN":
             s["active"] += 1
+            # Add unrealized PNL for active picks
+            unrealized = pick.get("unrealized_pnl_pct", pick.get("pnl_pct", 0))
+            s["unrealized_pnl"] += unrealized
         else:
             s["closed"] += 1
             pnl = pick.get("pnl_pct", 0)
@@ -912,7 +950,7 @@ def collect_system_stats(active, closed):
     for sys_name, _, _ in JSON_PICK_SOURCES:
         if sys_name not in systems:
             systems[sys_name] = {"active": 0, "closed": 0, "wins": 0, "losses": 0,
-                                  "total_pnl": 0.0, "win_pnl": 0.0, "loss_pnl": 0.0,
+                                  "total_pnl": 0.0, "unrealized_pnl": 0.0, "win_pnl": 0.0, "loss_pnl": 0.0,
                                   "asset_classes": {"CRYPTO"}, "last_ts": "",
                                   "pnl_series": []}
 
@@ -944,6 +982,7 @@ def collect_system_stats(active, closed):
             "win_rate": round(wr, 1),
             "avg_pnl_pct": round(avg_pnl, 2),
             "total_pnl_pct": round(s["total_pnl"], 2),
+            "unrealized_pnl_pct": round(s["unrealized_pnl"], 2),
             "avg_win": avg_win,
             "avg_loss": avg_loss,
             "profit_factor": pf,
@@ -1846,6 +1885,336 @@ def collect_volatility_tracking(active, closed):
     }
 
 
+def collect_cross_system_permutations(active, closed):
+    """Track cross-system permutation portfolios and their performance.
+    
+    This analyzes which combinations of systems (solo, pairs, triplets, etc.)
+    are performing best in forward testing.
+    """
+    from collections import defaultdict
+    
+    # Define the system permutations we want to track
+    PERMUTATIONS = {
+        # Solo systems
+        "solo_alpha": {"name": "Solo: Alpha Engine", "systems": ["alpha_engine"], "min_agree": 1},
+        "solo_battleground": {"name": "Solo: Battleground", "systems": ["battleground"], "min_agree": 1},
+        "solo_rapid_fire": {"name": "Solo: Rapid Fire", "systems": ["rapid_fire"], "min_agree": 1},
+        "solo_kimi": {"name": "Solo: KIMI Signals", "systems": ["kimi_signal_tracking"], "min_agree": 1},
+        "solo_claude": {"name": "Solo: Claude Gainer", "systems": ["claude_gainer_ml_perf"], "min_agree": 1},
+        "solo_crypto_ml": {"name": "Solo: Crypto ML Edge", "systems": ["crypto_ml_edge"], "min_agree": 1},
+        
+        # Pairs
+        "pair_alpha_battle": {"name": "Pair: Alpha + Battleground", "systems": ["alpha_engine", "battleground"], "min_agree": 2},
+        "pair_alpha_kimi": {"name": "Pair: Alpha + KIMI", "systems": ["alpha_engine", "kimi_signal_tracking"], "min_agree": 2},
+        "pair_battle_kimi": {"name": "Pair: Battleground + KIMI", "systems": ["battleground", "kimi_signal_tracking"], "min_agree": 2},
+        "pair_alpha_claude": {"name": "Pair: Alpha + Claude", "systems": ["alpha_engine", "claude_gainer_ml_perf"], "min_agree": 2},
+        
+        # Triplets
+        "triple_alpha_battle_kimi": {"name": "Triple: Alpha + Battle + KIMI", "systems": ["alpha_engine", "battleground", "kimi_signal_tracking"], "min_agree": 3},
+        "triple_alpha_kimi_claude": {"name": "Triple: Alpha + KIMI + Claude", "systems": ["alpha_engine", "kimi_signal_tracking", "claude_gainer_ml_perf"], "min_agree": 3},
+        
+        # Flexible consensus
+        "flex_2of3_alpha_battle_kimi": {"name": "Flex 2/3: Alpha/Battle/KIMI", "systems": ["alpha_engine", "battleground", "kimi_signal_tracking"], "min_agree": 2},
+    }
+    
+    # Calculate performance for each permutation
+    permutation_stats = {}
+    
+    for perm_id, config in PERMUTATIONS.items():
+        stats = {
+            "id": perm_id,
+            "name": config["name"],
+            "systems": config["systems"],
+            "min_agreement": config["min_agree"],
+            "active_picks": [],
+            "closed_picks": [],
+            "total_trades": 0,
+            "wins": 0,
+            "losses": 0,
+            "win_rate": 0.0,
+            "total_pnl": 0.0,
+            "avg_pnl": 0.0,
+            "profit_factor": None,
+        }
+        
+        target_systems = set(config["systems"])
+        min_agree = config["min_agree"]
+        
+        # Analyze active picks
+        for pick in active:
+            pick_systems = set(pick.get("source_systems", []))
+            if not pick_systems:
+                pick_systems = {pick.get("source_system", "unknown")}
+            
+            # Count how many target systems are in this pick
+            agreement = len(pick_systems.intersection(target_systems))
+            
+            if agreement >= min_agree:
+                stats["active_picks"].append({
+                    "symbol": pick.get("symbol"),
+                    "direction": pick.get("direction"),
+                    "systems": list(pick_systems),
+                    "agreement_count": agreement,
+                    "confidence": pick.get("confidence"),
+                    "pnl_pct": pick.get("pnl_pct"),
+                })
+        
+        # Analyze closed picks
+        for pick in closed:
+            pick_systems = set(pick.get("source_systems", []))
+            if not pick_systems:
+                pick_systems = {pick.get("source_system", "unknown")}
+            
+            agreement = len(pick_systems.intersection(target_systems))
+            
+            if agreement >= min_agree:
+                pnl = pick.get("pnl_pct", 0)
+                stats["closed_picks"].append({
+                    "symbol": pick.get("symbol"),
+                    "direction": pick.get("direction"),
+                    "systems": list(pick_systems),
+                    "agreement_count": agreement,
+                    "pnl_pct": pnl,
+                    "exit_reason": pick.get("exit_reason"),
+                })
+                stats["total_trades"] += 1
+                stats["total_pnl"] += pnl
+                if pnl > 0:
+                    stats["wins"] += 1
+                else:
+                    stats["losses"] += 1
+        
+        # Calculate derived metrics
+        if stats["total_trades"] > 0:
+            stats["win_rate"] = round(stats["wins"] / stats["total_trades"] * 100, 1)
+            stats["avg_pnl"] = round(stats["total_pnl"] / stats["total_trades"], 2)
+        
+        # Calculate profit factor
+        win_pnl = sum(p["pnl_pct"] for p in stats["closed_picks"] if p["pnl_pct"] > 0)
+        loss_pnl = abs(sum(p["pnl_pct"] for p in stats["closed_picks"] if p["pnl_pct"] < 0))
+        if loss_pnl > 0:
+            stats["profit_factor"] = round(win_pnl / loss_pnl, 2)
+        
+        permutation_stats[perm_id] = stats
+    
+    # Calculate trust scores
+    for perm_id, stats in permutation_stats.items():
+        score = 0
+        if stats["total_trades"] >= 10:
+            score += min(40, stats["win_rate"] * 0.4)
+            score += min(30, max(0, stats["total_pnl"]) * 1.5)
+            score += min(20, stats["total_trades"] * 0.2)
+            if stats["profit_factor"] and stats["profit_factor"] > 1:
+                score += 10
+        stats["trust_score"] = round(score, 1)
+        stats["trust_tier"] = (
+            "Highly Trusted" if score >= 70 else
+            "Trusted" if score >= 50 else
+            "Promising" if score >= 30 else
+            "Unproven" if stats["total_trades"] < 10 else
+            "Untrustworthy"
+        )
+    
+    # Sort by trust score
+    sorted_perms = sorted(permutation_stats.values(), key=lambda x: x["trust_score"], reverse=True)
+    
+    log.info("Cross-system permutations: %d tracked, top trust score: %.1f",
+             len(sorted_perms), sorted_perms[0]["trust_score"] if sorted_perms else 0)
+    
+    return {
+        "permutations": sorted_perms,
+        "summary": {
+            "total_tracked": len(sorted_perms),
+            "highly_trusted": sum(1 for p in sorted_perms if p["trust_score"] >= 70),
+            "trusted": sum(1 for p in sorted_perms if 50 <= p["trust_score"] < 70),
+            "with_trades": sum(1 for p in sorted_perms if p["total_trades"] > 0),
+        }
+    }
+
+
+def collect_cross_strategy_permutations(active, closed):
+    """Track cross-strategy permutation portfolios and their performance.
+    
+    This analyzes which combinations of strategies (solo, pairs, triplets, etc.)
+    are performing best in forward testing.
+    """
+    
+    # Define strategy permutations to track
+    STRATEGY_PERMUTATIONS = {
+        # Solo strategies - top performers
+        "solo_ema_stack": {"name": "Solo: EMA Stack", "strategies": ["ema_stack"], "min_agree": 1, "category": "trend"},
+        "solo_macd": {"name": "Solo: MACD Crossover", "strategies": ["macd_crossover"], "min_agree": 1, "category": "trend"},
+        "solo_stochrsi": {"name": "Solo: StochRSI MACD", "strategies": ["stochrsi_macd_combo"], "min_agree": 1, "category": "momentum"},
+        "solo_volume_breakout": {"name": "Solo: Volume Breakout", "strategies": ["volume_spike_breakout"], "min_agree": 1, "category": "breakout"},
+        "solo_bollinger": {"name": "Solo: Bollinger Squeeze", "strategies": ["bollinger_squeeze"], "min_agree": 1, "category": "volatility"},
+        "solo_irb": {"name": "Solo: IRB Hoffman", "strategies": ["irb_hoffman"], "min_agree": 1, "category": "prop_firm"},
+        
+        # Strategy pairs - confluence
+        "pair_trend_momentum": {"name": "Pair: Trend + Momentum", "strategies": ["ema_stack", "macd_crossover", "stochrsi_macd_combo"], "min_agree": 2, "category": "confluence"},
+        "pair_breakout_volatility": {"name": "Pair: Breakout + Volatility", "strategies": ["volume_spike_breakout", "bollinger_squeeze"], "min_agree": 2, "category": "confluence"},
+        "pair_prop_tech": {"name": "Pair: Prop + Technical", "strategies": ["irb_hoffman", "ema_stack", "macd_crossover"], "min_agree": 2, "category": "confluence"},
+        
+        # Category combinations
+        "cat_trend_following": {"name": "Category: All Trend", "strategies": ["ema_stack", "macd_crossover", "hma_trend", "triple_confirmation"], "min_agree": 1, "category": "category"},
+        "cat_mean_reversion": {"name": "Category: All Mean Rev", "strategies": ["rsi_bounce", "stochrsi_macd_combo", "williams_r_reversion", "vwap_reversion"], "min_agree": 1, "category": "category"},
+        "cat_breakout": {"name": "Category: All Breakout", "strategies": ["volume_spike_breakout", "bollinger_squeeze", "generic_volatility_breakout"], "min_agree": 1, "category": "category"},
+        
+        # Strict confluence - must agree
+        "conf_2strat_any": {"name": "Confluence: Any 2 Strategies", "strategies": ["ema_stack", "macd_crossover", "rsi_bounce", "volume_spike_breakout", "irb_hoffman"], "min_agree": 2, "category": "strict"},
+        "conf_2strat_trend": {"name": "Confluence: 2 Trend Agree", "strategies": ["ema_stack", "macd_crossover", "hma_trend"], "min_agree": 2, "category": "strict"},
+        
+        # ML + Technical
+        "ml_plus_tech": {"name": "ML + Technical", "strategies": ["enhanced_ml_A_xgboost", "ema_stack", "macd_crossover"], "min_agree": 2, "category": "hybrid"},
+    }
+    
+    # Calculate performance for each permutation
+    permutation_stats = {}
+    
+    for perm_id, config in STRATEGY_PERMUTATIONS.items():
+        stats = {
+            "id": perm_id,
+            "name": config["name"],
+            "strategies": config["strategies"],
+            "category": config["category"],
+            "min_agreement": config["min_agree"],
+            "active_picks": [],
+            "closed_picks": [],
+            "total_trades": 0,
+            "wins": 0,
+            "losses": 0,
+            "win_rate": 0.0,
+            "total_pnl": 0.0,
+            "avg_pnl": 0.0,
+            "profit_factor": None,
+        }
+        
+        target_strategies = set(config["strategies"])
+        min_agree = config["min_agree"]
+        
+        # Analyze active picks
+        for pick in active:
+            pick_strategy = pick.get("strategy", "")
+            # Check if this pick's strategy is in the target set
+            if pick_strategy in target_strategies:
+                stats["active_picks"].append({
+                    "symbol": pick.get("symbol"),
+                    "direction": pick.get("direction"),
+                    "strategy": pick_strategy,
+                    "confidence": pick.get("confidence"),
+                    "pnl_pct": pick.get("pnl_pct"),
+                })
+            # For confluence strategies, also check agreement count
+            pick_strategies = pick.get("source_strategies", [pick_strategy])
+            if not isinstance(pick_strategies, list):
+                pick_strategies = [pick_strategies]
+            
+            agreement = len(set(pick_strategies).intersection(target_strategies))
+            if config["category"] in ["confluence", "strict", "hybrid"] and agreement >= min_agree:
+                if pick not in stats["active_picks"]:  # Avoid duplicates
+                    stats["active_picks"].append({
+                        "symbol": pick.get("symbol"),
+                        "direction": pick.get("direction"),
+                        "strategies": pick_strategies,
+                        "agreement_count": agreement,
+                        "confidence": pick.get("confidence"),
+                        "pnl_pct": pick.get("pnl_pct"),
+                    })
+        
+        # Analyze closed picks
+        for pick in closed:
+            pick_strategy = pick.get("strategy", "")
+            pick_strategies = pick.get("source_strategies", [pick_strategy])
+            if not isinstance(pick_strategies, list):
+                pick_strategies = [pick_strategies]
+            
+            # For solo strategies
+            if config["category"] == "trend" and pick_strategy in target_strategies:
+                pnl = pick.get("pnl_pct", 0)
+                stats["closed_picks"].append({
+                    "symbol": pick.get("symbol"),
+                    "direction": pick.get("direction"),
+                    "strategy": pick_strategy,
+                    "pnl_pct": pnl,
+                })
+                stats["total_trades"] += 1
+                stats["total_pnl"] += pnl
+                if pnl > 0:
+                    stats["wins"] += 1
+                else:
+                    stats["losses"] += 1
+            # For confluence/category strategies
+            elif config["category"] in ["confluence", "strict", "hybrid", "category"]:
+                agreement = len(set(pick_strategies).intersection(target_strategies))
+                if agreement >= min_agree:
+                    pnl = pick.get("pnl_pct", 0)
+                    stats["closed_picks"].append({
+                        "symbol": pick.get("symbol"),
+                        "direction": pick.get("direction"),
+                        "strategies": pick_strategies,
+                        "agreement_count": agreement,
+                        "pnl_pct": pnl,
+                    })
+                    stats["total_trades"] += 1
+                    stats["total_pnl"] += pnl
+                    if pnl > 0:
+                        stats["wins"] += 1
+                    else:
+                        stats["losses"] += 1
+        
+        # Calculate derived metrics
+        if stats["total_trades"] > 0:
+            stats["win_rate"] = round(stats["wins"] / stats["total_trades"] * 100, 1)
+            stats["avg_pnl"] = round(stats["total_pnl"] / stats["total_trades"], 2)
+        
+        # Calculate profit factor
+        win_pnl = sum(p["pnl_pct"] for p in stats["closed_picks"] if p["pnl_pct"] > 0)
+        loss_pnl = abs(sum(p["pnl_pct"] for p in stats["closed_picks"] if p["pnl_pct"] < 0))
+        if loss_pnl > 0:
+            stats["profit_factor"] = round(win_pnl / loss_pnl, 2)
+        
+        permutation_stats[perm_id] = stats
+    
+    # Calculate trust scores
+    for perm_id, stats in permutation_stats.items():
+        score = 0
+        if stats["total_trades"] >= 10:
+            score += min(40, stats["win_rate"] * 0.4)
+            score += min(30, max(0, stats["total_pnl"]) * 1.5)
+            score += min(20, stats["total_trades"] * 0.2)
+            if stats["profit_factor"] and stats["profit_factor"] > 1:
+                score += 10
+        stats["trust_score"] = round(score, 1)
+        stats["trust_tier"] = (
+            "Highly Trusted" if score >= 70 else
+            "Trusted" if score >= 50 else
+            "Promising" if score >= 30 else
+            "Unproven" if stats["total_trades"] < 10 else
+            "Untrustworthy"
+        )
+    
+    # Sort by trust score
+    sorted_perms = sorted(permutation_stats.values(), key=lambda x: x["trust_score"], reverse=True)
+    
+    # Group by category
+    by_category = defaultdict(list)
+    for p in sorted_perms:
+        by_category[p["category"]].append(p)
+    
+    log.info("Cross-strategy permutations: %d tracked, top trust score: %.1f",
+             len(sorted_perms), sorted_perms[0]["trust_score"] if sorted_perms else 0)
+    
+    return {
+        "permutations": sorted_perms,
+        "by_category": dict(by_category),
+        "summary": {
+            "total_tracked": len(sorted_perms),
+            "highly_trusted": sum(1 for p in sorted_perms if p["trust_score"] >= 70),
+            "trusted": sum(1 for p in sorted_perms if 50 <= p["trust_score"] < 70),
+            "with_trades": sum(1 for p in sorted_perms if p["total_trades"] > 0),
+        }
+    }
+
+
 def collect_predictions_leaderboard():
     """Read analyst/predictor leaderboard from the predictions engine.
 
@@ -1921,6 +2290,20 @@ def generate():
     consensus = collect_consensus_analysis(active, closed)
     volatility = collect_volatility_tracking(active, closed)
     predictions_lb = collect_predictions_leaderboard()
+    cross_system_perms = collect_cross_system_permutations(active, closed)
+    cross_strategy_perms = collect_cross_strategy_permutations(active, closed)
+
+    # Sync permutation data to MySQL audit database
+    try:
+        from audit_trail.mysql_client import mysql_sync_permutations
+        perm_sync = mysql_sync_permutations(cross_system_perms, cross_strategy_perms)
+        if perm_sync.get("success"):
+            log.info("Permutation MySQL sync: %d system + %d strategy snapshots",
+                     perm_sync["system_snapshots"], perm_sync["strategy_snapshots"])
+        else:
+            log.warning("Permutation MySQL sync failed — dashboard data still generated locally")
+    except Exception as e:
+        log.warning("Permutation MySQL sync skipped: %s", e)
 
     # Summary stats
     total_active = len(active)
@@ -1973,6 +2356,19 @@ def generate():
 
     # Cap closed picks for payload size
     recent_closed = sorted(closed, key=lambda x: x.get("timestamp", ""), reverse=True)[:MAX_CLOSED_PICKS]
+
+    # ── Build symbol+direction to systems map for cross-system analysis ──
+    symdir_systems = defaultdict(set)
+    for pick in active + closed:
+        key = (pick.get("symbol"), pick.get("direction"))
+        sys_name = pick.get("source_system", "unknown")
+        symdir_systems[key].add(sys_name)
+    
+    # Add source_systems to each pick
+    for pick in active + closed:
+        key = (pick.get("symbol"), pick.get("direction"))
+        pick["source_systems"] = sorted(symdir_systems[key])
+        pick["system_agreement_count"] = len(symdir_systems[key])
 
     # ── Enrich active picks with strategy leaderboard stats ──
     strat_lookup = {s["strategy"]: s for s in leaderboard}
@@ -2062,6 +2458,8 @@ def generate():
         "consensus": consensus,
         "volatility": volatility,
         "predictions_leaderboard": predictions_lb,
+        "cross_system_permutations": cross_system_perms,
+        "cross_strategy_permutations": cross_strategy_perms,
         "audit_events": audit_events,
         "filter_events": filter_events,
     }

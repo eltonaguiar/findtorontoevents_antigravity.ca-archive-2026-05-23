@@ -280,7 +280,7 @@ def scan():
                 # The regime classifier correctly identifies direction but route()
                 # still returns counter-trend signals. Block them here.
                 sig_dir = sig.get("signal_type", "BUY")
-                if regime == "trending_down" and regime_confidence >= 0.70 and sig_dir == "BUY":
+                if regime == "trending_down" and regime_confidence >= 0.85 and sig_dir == "BUY":
                     print(f"    [filtered] {pair}: BUY blocked (regime=trending_down, conf={regime_confidence:.0%})")
                     continue
                 if regime == "trending_up" and regime_confidence >= 0.70 and sig_dir == "SELL":

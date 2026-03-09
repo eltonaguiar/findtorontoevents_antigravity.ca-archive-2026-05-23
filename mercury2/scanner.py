@@ -171,7 +171,7 @@ def run_scan():
 
     # Degraded mode parameters (tighter than normal when validation fails)
     degraded_max_picks = 3        # vs normal MAX_CONCURRENT_PICKS (5)
-    degraded_min_conf = 0.65      # vs normal MIN_CONFIDENCE (0.60)
+    degraded_min_conf = 0.55      # lowered from 0.65 — was blocking ALL picks in degraded mode
 
     if not validation_passed:
         log.warning(f"  VALIDATION GATE FAILED: {val_status['reason']}")

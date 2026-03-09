@@ -8,7 +8,7 @@ on:
       force_refresh:
         description: 'Force refresh of all signals'
         required: false
-        default: 'false'
+        default: false
         type: boolean
 
 concurrency:
@@ -36,14 +36,14 @@ jobs:
 
       - name: Run Mercury2 Fast Scanner
         env:
-          FORCE_REFRESH: ${{ github.event.inputs.force_refresh || 'false' }}
+          FORCE_REFRESH: ${{ github.event.inputs.force_refresh || false }}
         run: |
           echo "=== Mercury2 Fast Crypto Scanner ==="
           if [ "$FORCE_REFRESH" = "true" ]; then
             echo "🔄 FORCE REFRESH ENABLED — Clearing existing picks"
             rm -f mercury2/mercury2_fast_picks.json
           fi
-          cd mercury2
+          cd mercury2 || exit
           python mercury2_fast.py
 
       - name: Regenerate Dashboard

@@ -2,13 +2,13 @@ name: Fast Stocks Competition — High Frequency Scanner
 
 on:
   schedule:
-    - cron: "0 14 * * 1-5"    # Monday-Friday at 14:00 UTC (9:00 AM EST - market open)
+    - cron: "0 14,18 * * 1-5"  # Monday-Friday at 14:00 + 18:00 UTC (market open + mid-session)
   workflow_dispatch:
     inputs:
       force_refresh:
         description: 'Force refresh of all signals'
         required: false
-        default: 'false'
+        default: false
         type: boolean
 
 concurrency:
@@ -36,14 +36,14 @@ jobs:
 
       - name: Run Fast Stocks Competition
         env:
-          FORCE_REFRESH: ${{ github.event.inputs.force_refresh || 'false' }}
+          FORCE_REFRESH: ${{ github.event.inputs.force_refresh || false }}
         run: |
           echo "=== Fast Stocks Competition Scanner ==="
           if [ "$FORCE_REFRESH" = "true" ]; then
             echo "🔄 FORCE REFRESH ENABLED — Clearing existing picks"
             rm -f STOCKS/competition/fast_forward_picks.json
           fi
-          cd STOCKS/competition
+          cd STOCKS/competition || exit
           python run_fast_competition.py
 
       - name: Regenerate Dashboard

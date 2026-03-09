@@ -6,6 +6,7 @@ All thresholds are research-backed with citations in strategy files.
 """
 
 from __future__ import annotations
+import os
 from pathlib import Path
 
 # ---------------------------------------------------------------------------
@@ -52,6 +53,21 @@ CATEGORY_RISK: dict[str, tuple[float, float, int]] = {
     "forex":   (-0.025, 0.03, 14),
     "stock":   (-0.06, 0.12, 10),
 }
+
+# Fast variant: 50% tighter TP/SL, 50% shorter hold times
+# Produces more frequent signal resolution (TP/SL hit faster)
+CATEGORY_RISK_FAST: dict[str, tuple[float, float, int]] = {
+    "crypto":  (-0.04, 0.075, 3),
+    "meme":    (-0.075, 0.175, 2),
+    "penny":   (-0.06, 0.125, 3),
+    "forex":   (-0.012, 0.015, 7),
+    "stock":   (-0.03, 0.06, 5),
+}
+
+# Fast mode: swap to tighter risk parameters when ALPHA_FAST_MODE=1
+FAST_MODE = bool(os.environ.get("ALPHA_FAST_MODE"))
+if FAST_MODE:
+    CATEGORY_RISK = CATEGORY_RISK_FAST  # noqa: F811 — intentional reassignment
 
 # Trailing stop (activates after TRAIL_ACTIVATE_PCT profit)
 TRAILING_STOP: dict[str, float] = {

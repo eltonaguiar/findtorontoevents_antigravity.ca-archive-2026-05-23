@@ -181,9 +181,12 @@ def _heuristic_filter(signal: dict, closed_picks: list) -> Tuple[bool, float, st
     if rr < 1.3:
         return False, confidence * 0.8, f"heuristic: R:R {rr:.1f} < 1.3"
 
-    # Rule 3: Panic = SELL only
+    # Rule 3: Panic — reduce BUY confidence but don't hard-block
+    # Hard-blocking all BUYs was too aggressive — missed F&G contrarian bounces
     if health == "panic" and sig_type == "BUY":
-        return False, confidence * 0.5, "heuristic: BUY blocked in panic market"
+        if confidence < 0.55:
+            return False, confidence * 0.5, "heuristic: low-conf BUY blocked in panic market"
+        return True, confidence * 0.85, "heuristic: BUY penalized in panic (not blocked)"
 
     # Rule 4: Strategy recent WR check
     if closed_picks:

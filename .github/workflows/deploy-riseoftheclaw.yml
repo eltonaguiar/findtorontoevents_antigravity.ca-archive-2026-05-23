@@ -227,10 +227,11 @@ jobs:
           cp -f KIMI_RISEOFTHECLAW/data/paper_portfolio.json riseoftheclaw/data/ 2>/dev/null || true
           cp -f KIMI_RISEOFTHECLAW/data/active_picks.json riseoftheclaw/data/ 2>/dev/null || true
 
-          # Stage both source and deployed-dashboard data in one shot
-          git add KIMI_RISEOFTHECLAW/data/ riseoftheclaw/data/ 2>/dev/null || true
+          # Stage JSON data files only — exclude .db files (kimi_trading.db is >100MB, exceeds GitHub limit)
+          git add KIMI_RISEOFTHECLAW/data/*.json riseoftheclaw/data/ 2>/dev/null || true
           git add data/freshpicks_gate_state.json 2>/dev/null || true
-          git add data/audit_trail.db 2>/dev/null || true
+          # Note: kimi_trading.db excluded (100MB+ exceeds GitHub file size limit)
+          git reset HEAD KIMI_RISEOFTHECLAW/data/*.db 2>/dev/null || true
 
           if git diff --cached --quiet; then
             echo "No scanner data changes to commit"

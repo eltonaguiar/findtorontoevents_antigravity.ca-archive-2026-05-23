@@ -2,23 +2,23 @@ name: Fast Trading Variants — Master Scheduler
 
 on:
   schedule:
-    - cron: "0 13 * * 1-5"    # Monday-Friday at 13:00 UTC (8:00 AM EST - pre-market)
+    - cron: "0 */4 * * *"      # Every 4 hours (crypto 24/7 + pre/post market stocks)
   workflow_dispatch:
     inputs:
       run_stocks:
         description: 'Run fast stocks competition'
         required: false
-        default: 'true'
+        default: true
         type: boolean
       run_crypto:
         description: 'Run mercury2 fast crypto'
         required: false
-        default: 'true'
+        default: true
         type: boolean
       force_refresh:
         description: 'Force refresh of all signals'
         required: false
-        default: 'false'
+        default: false
         type: boolean
 
 concurrency:
@@ -30,7 +30,7 @@ permissions:
 
 jobs:
   fast-stocks:
-    if: github.event.inputs.run_stocks == 'true' || github.event.schedule
+    if: github.event.inputs.run_stocks == true || github.event.schedule
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -47,18 +47,18 @@ jobs:
 
       - name: Run Fast Stocks Competition
         env:
-          FORCE_REFRESH: ${{ github.event.inputs.force_refresh || 'false' }}
+          FORCE_REFRESH: ${{ github.event.inputs.force_refresh || false }}
         run: |
           echo "=== Fast Stocks Competition Scanner ==="
           if [ "$FORCE_REFRESH" = "true" ]; then
             echo "🔄 FORCE REFRESH ENABLED — Clearing existing picks"
             rm -f STOCKS/competition/fast_forward_picks.json
           fi
-          cd STOCKS/competition
+          cd STOCKS/competition || exit
           python run_fast_competition.py
 
   mercury2-fast:
-    if: github.event.inputs.run_crypto == 'true' || github.event.schedule
+    if: github.event.inputs.run_crypto == true || github.event.schedule
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -75,14 +75,14 @@ jobs:
 
       - name: Run Mercury2 Fast Scanner
         env:
-          FORCE_REFRESH: ${{ github.event.inputs.force_refresh || 'false' }}
+          FORCE_REFRESH: ${{ github.event.inputs.force_refresh || false }}
         run: |
           echo "=== Mercury2 Fast Crypto Scanner ==="
           if [ "$FORCE_REFRESH" = "true" ]; then
             echo "🔄 FORCE REFRESH ENABLED — Clearing existing picks"
             rm -f mercury2/mercury2_fast_picks.json
           fi
-          cd mercury2
+          cd mercury2 || exit
           python mercury2_fast.py
 
   regenerate-dashboard:

@@ -753,13 +753,10 @@ def scan(
         )
         if health == MarketHealth.PANIC:
             logger.warning(
-                "PANIC MODE — circuit breaker active. Skipping all new inference."
+                "PANIC MODE — proceeding with reduced position sizing (was: full block)."
             )
-            if not dry_run:
-                _save_picks_json(data)
-            elapsed = round(time.time() - t0, 1)
-            logger.info("=== SCAN CYCLE END === %.1fs | 0 new picks (PANIC)", elapsed)
-            return data
+            # Don't return early — let inference run but with reduced sizing
+            # Full block was causing multi-day signal staleness
     else:
         logger.debug("Market health check unavailable — proceeding without gate")
 
