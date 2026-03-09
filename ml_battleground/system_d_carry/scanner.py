@@ -45,7 +45,7 @@ SYSTEM_NAME = "system_d_carry"
 SYSTEM_LABEL = "The Carry Trade"
 DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
 MIN_RR = 1.5
-MIN_CONFIDENCE = 0.52  # lowered from 0.60 — cold-start fix: allow trades through to accumulate data
+MIN_CONFIDENCE = 0.42  # lowered from 0.52 — System D never generated a single pick in 13 days
 EST = timezone(timedelta(hours=-5))
 SCAN_FREQUENCY = "Every 30 minutes"
 SCAN_STATE_PATH = os.path.join(DATA_DIR, "last_scan_state.json")

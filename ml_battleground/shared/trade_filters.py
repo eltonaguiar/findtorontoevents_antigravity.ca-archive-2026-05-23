@@ -48,18 +48,18 @@ def adaptive_threshold(
     # Add buffer above breakeven (need edge, not just breakeven)
     buffer = 0.05  # 5% above breakeven
 
-    # Regime adjustments
+    # Regime adjustments — reduced from v1.0 (was blocking all trades in bear markets)
     if regime in ("high_volatility", "volatile"):
-        buffer += 0.10  # higher bar in volatile markets
+        buffer += 0.05  # was 0.10 — too aggressive, blocked D+E entirely
     elif regime in ("trending_down",):
-        buffer += 0.05  # slightly higher bar in downtrends
+        buffer += 0.02  # was 0.05
 
-    # If recent performance is bad, raise the bar
-    if recent_win_rate is not None and recent_win_rate < 0.4:
-        buffer += 0.05
+    # If recent performance is bad, raise the bar (only with enough data)
+    if recent_win_rate is not None and recent_win_rate < 0.3:
+        buffer += 0.03  # was 0.05
 
-    threshold = min(breakeven + buffer, 0.90)
-    return round(max(threshold, 0.50), 3)  # floor at 0.50
+    threshold = min(breakeven + buffer, 0.85)
+    return round(max(threshold, 0.40), 3)  # floor lowered from 0.50 to 0.40
 
 
 def atr_percentile_filter(
