@@ -1,0 +1,3598 @@
+{
+  "last_run": "2026-03-09T13:02:20.467253+00:00",
+  "history": [
+    {
+      "generation": 0,
+      "best_fitness": 0.3854,
+      "avg_fitness": -0.7813,
+      "best_strategy": "GPBonus_BreakoutVolume",
+      "stagnation": 0,
+      "mutation_rate": 0.15
+    },
+    {
+      "generation": 1,
+      "best_fitness": 0.4174,
+      "avg_fitness": -0.3509,
+      "best_strategy": "GPX_Gen1_f0ac4f",
+      "stagnation": 0,
+      "mutation_rate": 0.15
+    },
+    {
+      "generation": 2,
+      "best_fitness": 0.438,
+      "avg_fitness": -0.1057,
+      "best_strategy": "GPX_Gen2_ccb142",
+      "stagnation": 0,
+      "mutation_rate": 0.15
+    },
+    {
+      "generation": 3,
+      "best_fitness": 0.5189,
+      "avg_fitness": -0.0681,
+      "best_strategy": "GPX_Gen3_a9b028",
+      "stagnation": 0,
+      "mutation_rate": 0.15
+    },
+    {
+      "generation": 4,
+      "best_fitness": 0.5695,
+      "avg_fitness": -0.0822,
+      "best_strategy": "GPM_Gen4_d039db",
+      "stagnation": 0,
+      "mutation_rate": 0.15
+    },
+    {
+      "generation": 5,
+      "best_fitness": 0.6014,
+      "avg_fitness": -0.0801,
+      "best_strategy": "GPM_Gen5_f2ba64",
+      "stagnation": 0,
+      "mutation_rate": 0.15
+    },
+    {
+      "generation": 6,
+      "best_fitness": 0.6014,
+      "avg_fitness": -0.3014,
+      "best_strategy": "GPM_Gen5_f2ba64",
+      "stagnation": 1,
+      "mutation_rate": 0.15
+    },
+    {
+      "generation": 7,
+      "best_fitness": 0.6014,
+      "avg_fitness": -0.0731,
+      "best_strategy": "GPM_Gen5_f2ba64",
+      "stagnation": 2,
+      "mutation_rate": 0.15
+    },
+    {
+      "generation": 8,
+      "best_fitness": 0.6014,
+      "avg_fitness": -0.1078,
+      "best_strategy": "GPM_Gen5_f2ba64",
+      "stagnation": 3,
+      "mutation_rate": 0.15
+    },
+    {
+      "generation": 9,
+      "best_fitness": 0.6146,
+      "avg_fitness": -0.0332,
+      "best_strategy": "GPX_Gen9_6ecabd",
+      "stagnation": 0,
+      "mutation_rate": 0.15
+    },
+    {
+      "generation": 10,
+      "best_fitness": 0.6146,
+      "avg_fitness": -0.0798,
+      "best_strategy": "GPX_Gen9_6ecabd",
+      "stagnation": 1,
+      "mutation_rate": 0.15
+    },
+    {
+      "generation": 11,
+      "best_fitness": 0.6599,
+      "avg_fitness": -0.1447,
+      "best_strategy": "GPM_Gen11_7d8bb4",
+      "stagnation": 0,
+      "mutation_rate": 0.15
+    },
+    {
+      "generation": 12,
+      "best_fitness": 0.6599,
+      "avg_fitness": -0.2248,
+      "best_strategy": "GPM_Gen11_7d8bb4",
+      "stagnation": 1,
+      "mutation_rate": 0.15
+    },
+    {
+      "generation": 13,
+      "best_fitness": 0.6599,
+      "avg_fitness": 0.0329,
+      "best_strategy": "GPM_Gen11_7d8bb4",
+      "stagnation": 2,
+      "mutation_rate": 0.15
+    },
+    {
+      "generation": 14,
+      "best_fitness": 0.6651,
+      "avg_fitness": 0.0811,
+      "best_strategy": "GPX_Gen14_e2f28f",
+      "stagnation": 0,
+      "mutation_rate": 0.15
+    }
+  ],
+  "hall_of_fame": [
+    {
+      "strategy_id": "gpbonus_eecad35cb5b9",
+      "name": "GPBonus_BreakoutVolume",
+      "generation": 0,
+      "buy_tree": {
+        "type": "binary",
+        "value": "mul",
+        "children": [
+          {
+            "type": "binary",
+            "value": "sub",
+            "children": [
+              {
+                "type": "input",
+                "value": "close",
+                "children": []
+              },
+              {
+                "type": "input",
+                "value": "bb_upper",
+                "children": []
+              }
+            ]
+          },
+          {
+            "type": "input",
+            "value": "vol_ratio",
+            "children": []
+          }
+        ]
+      },
+      "sell_tree": {
+        "type": "binary",
+        "value": "sub",
+        "children": [
+          {
+            "type": "input",
+            "value": "ema_9",
+            "children": []
+          },
+          {
+            "type": "input",
+            "value": "close",
+            "children": []
+          }
+        ]
+      },
+      "buy_formula": "mul(sub(close, bb_upper), vol_ratio)",
+      "sell_formula": "sub(ema_9, close)",
+      "tp_pct": 0.06,
+      "sl_pct": 0.03,
+      "buy_threshold": 0.0,
+      "sell_threshold": 0.0,
+      "max_hold_bars": 48,
+      "parents": [],
+      "mutation_log": [
+        "bonus_template:GPBonus_BreakoutVolume"
+      ],
+      "created_at": "2026-03-09T13:01:37.571860+00:00",
+      "fitness": {
+        "overall_fitness": 0.3854
+      },
+      "dna_hash": "41bea87987e1ddd6"
+    },
+    {
+      "strategy_id": "gp_818c045808a1",
+      "name": "GP_Gen0_5808a1",
+      "generation": 0,
+      "buy_tree": {
+        "type": "binary",
+        "value": "sub",
+        "children": [
+          {
+            "type": "binary",
+            "value": "div",
+            "children": [
+              {
+                "type": "unary",
+                "value": "neg",
+                "children": [
+                  {
+                    "type": "constant",
+                    "value": -0.0718,
+                    "children": []
+                  }
+                ]
+              },
+              {
+                "type": "constant",
+                "value": -0.6133,
+                "children": []
+              }
+            ]
+          },
+          {
+            "type": "binary",
+            "value": "mul",
+            "children": [
+              {
+                "type": "input",
+                "value": "macd_signal",
+                "children": []
+              },
+              {
+                "type": "binary",
+                "value": "max",
+                "children": [
+                  {
+                    "type": "constant",
+                    "value": -0.1352,
+                    "children": []
+                  },
+                  {
+                    "type": "constant",
+                    "value": 0.0444,
+                    "children": []
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "sell_tree": {
+        "type": "binary",
+        "value": "gt",
+        "children": [
+          {
+            "type": "binary",
+            "value": "mul",
+            "children": [
+              {
+                "type": "binary",
+                "value": "add",
+                "children": [
+                  {
+                    "type": "binary",
+                    "value": "sub",
+                    "children": [
+                      {
+                        "type": "input",
+                        "value": "depth_imbalance",
+                        "children": []
+                      },
+                      {
+                        "type": "constant",
+                        "value": -0.8715,
+                        "children": []
+                      }
+                    ]
+                  },
+                  {
+                    "type": "unary",
+                    "value": "abs",
+                    "children": [
+                      {
+                        "type": "constant",
+                        "value": 0.7245,
+                        "children": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "binary",
+                "value": "sub",
+                "children": [
+                  {
+                    "type": "unary",
+                    "value": "log",
+                    "children": [
+                      {
+                        "type": "input",
+                        "value": "bb_upper",
+                        "children": []
+                      }
+                    ]
+                  },
+                  {
+                    "type": "unary",
+                    "value": "clip",
+                    "children": [
+                      {
+                        "type": "constant",
+                        "value": -0.663,
+                        "children": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "binary",
+            "value": "add",
+            "children": [
+              {
+                "type": "input",
+                "value": "volume",
+                "children": []
+              },
+              {
+                "type": "unary",
+                "value": "neg",
+                "children": [
+                  {
+                    "type": "unary",
+                    "value": "sin",
+                    "children": [
+                      {
+                        "type": "input",
+                        "value": "bb_lower",
+                        "children": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "buy_formula": "sub(div(neg(-0.072), -0.613), mul(macd_signal, max(-0.135, 0.044)))",
+      "sell_formula": "gt(mul(add(sub(depth_imbalance, -0.872), abs(0.725)), sub(log(bb_upper), clip(-0.663))), add(volume, neg(sin(bb_lower))))",
+      "tp_pct": 0.0314,
+      "sl_pct": 0.0364,
+      "buy_threshold": -0.087,
+      "sell_threshold": 0.352,
+      "max_hold_bars": 24,
+      "parents": [],
+      "mutation_log": [],
+      "created_at": "2026-03-09T13:01:37.571249+00:00",
+      "fitness": {
+        "overall_fitness": 0.3475
+      },
+      "dna_hash": "34341795d99792c9"
+    },
+    {
+      "strategy_id": "gp_68c26df0ac4f",
+      "name": "GPX_Gen1_f0ac4f",
+      "generation": 1,
+      "buy_tree": {
+        "type": "binary",
+        "value": "min",
+        "children": [
+          {
+            "type": "binary",
+            "value": "add",
+            "children": [
+              {
+                "type": "input",
+                "value": "open",
+                "children": []
+              },
+              {
+                "type": "unary",
+                "value": "log",
+                "children": [
+                  {
+                    "type": "binary",
+                    "value": "add",
+                    "children": [
+                      {
+                        "type": "binary",
+                        "value": "div",
+                        "children": [
+                          {
+                            "type": "input",
+                            "value": "bb_upper",
+                            "children": []
+                          },
+                          {
+                            "type": "input",
+                            "value": "bb_upper",
+                            "children": []
+                          }
+                        ]
+                      },
+                      {
+                        "type": "binary",
+                        "value": "div",
+                        "children": [
+                          {
+                            "type": "input",
+                            "value": "rsi_14",
+                            "children": []
+                          },
+                          {
+                            "type": "input",
+                            "value": "pct_7",
+                            "children": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "binary",
+            "value": "sub",
+            "children": [
+              {
+                "type": "binary",
+                "value": "min",
+                "children": [
+                  {
+                    "type": "binary",
+                    "value": "div",
+                    "children": [
+                      {
+                        "type": "input",
+                        "value": "funding_skew",
+                        "children": []
+                      },
+                      {
+                        "type": "binary",
+                        "value": "add",
+                        "children": [
+                          {
+                            "type": "input",
+                            "value": "macd_signal",
+                            "children": []
+                          },
+                          {
+                            "type": "input",
+                            "value": "pct_7",
+                            "children": []
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "binary",
+                    "value": "min",
+                    "children": [
+                      {
+                        "type": "input",
+                        "value": "vwap",
+                        "children": []
+                      },
+                      {
+                        "type": "input",
+                        "value": "rsi_14",
+                        "children": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "binary",
+                "value": "div",
+                "children": [
+                  {
+                    "type": "input",
+                    "value": "ema_9",
+                    "children": []
+                  },
+                  {
+                    "type": "binary",
+                    "value": "sub",
+                    "children": [
+                      {
+                        "type": "input",
+                        "value": "macd_signal",
+                        "children": []
+                      },
+                      {
+                        "type": "constant",
+                        "value": -0.6711,
+                        "children": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "sell_tree": {
+        "type": "unary",
+        "value": "neg",
+        "children": [
+          {
+            "type": "unary",
+            "value": "clip",
+            "children": [
+              {
+                "type": "binary",
+                "value": "max",
+                "children": [
+                  {
+                    "type": "unary",
+                    "value": "cos",
+                    "children": [
+                      {
+                        "type": "binary",
+                        "value": "max",
+                        "children": [
+                          {
+                            "type": "constant",
+                            "value": -0.1165,
+                            "children": []
+                          },
+                          {
+                            "type": "input",
+                            "value": "close",
+                            "children": []
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "constant",
+                    "value": 0.2962,
+                    "children": []
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "buy_formula": "min(add(open, log(add(div(bb_upper, bb_upper), div(rsi_14, pct_7)))), sub(min(div(funding_skew, add(macd_signal, pct_7)), min(vwap, rsi_14)), div(ema_9, sub(macd_signal, -0.671))))",
+      "sell_formula": "neg(clip(max(cos(max(-0.117, close)), 0.296)))",
+      "tp_pct": 0.0495,
+      "sl_pct": 0.0388,
+      "buy_threshold": -0.154,
+      "sell_threshold": -0.095,
+      "max_hold_bars": 48,
+      "parents": [
+        "gp_ffbf838b9b8c",
+        "gp_eac43f71c38b"
+      ],
+      "mutation_log": [
+        "crossover(GP_Gen0_8b9b8c, GP_Gen0_71c38b)"
+      ],
+      "created_at": "2026-03-09T13:01:40.819706+00:00",
+      "fitness": {
+        "overall_fitness": 0.4174
+      },
+      "dna_hash": "298d5d1eb67ada96"
+    },
+    {
+      "strategy_id": "gp_b732faf11530",
+      "name": "GPX_Gen1_f11530",
+      "generation": 1,
+      "buy_tree": {
+        "type": "binary",
+        "value": "mul",
+        "children": [
+          {
+            "type": "binary",
+            "value": "max",
+            "children": [
+              {
+                "type": "unary",
+                "value": "abs",
+                "children": [
+                  {
+                    "type": "input",
+                    "value": "depth_imbalance",
+                    "children": []
+                  }
+                ]
+              },
+              {
+                "type": "binary",
+                "value": "max",
+                "children": [
+                  {
+                    "type": "input",
+                    "value": "ema_21",
+                    "children": []
+                  },
+                  {
+                    "type": "input",
+                    "value": "rsi_2",
+                    "children": []
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "unary",
+            "value": "log",
+            "children": [
+              {
+                "type": "binary",
+                "value": "min",
+                "children": [
+                  {
+                    "type": "input",
+                    "value": "depth_imbalance",
+                    "children": []
+                  },
+                  {
+                    "type": "constant",
+                    "value": 0.9802,
+                    "children": []
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "sell_tree": {
+        "type": "binary",
+        "value": "mul",
+        "children": [
+          {
+            "type": "unary",
+            "value": "log",
+            "children": [
+              {
+                "type": "input",
+                "value": "vol_ratio",
+                "children": []
+              }
+            ]
+          },
+          {
+            "type": "binary",
+            "value": "max",
+            "children": [
+              {
+                "type": "constant",
+                "value": 0.3177,
+                "children": []
+              },
+              {
+                "type": "input",
+                "value": "bb_mid",
+                "children": []
+              }
+            ]
+          }
+        ]
+      },
+      "buy_formula": "mul(max(abs(depth_imbalance), max(ema_21, rsi_2)), log(min(depth_imbalance, 0.980)))",
+      "sell_formula": "mul(log(vol_ratio), max(0.318, bb_mid))",
+      "tp_pct": 0.0606,
+      "sl_pct": 0.0278,
+      "buy_threshold": -0.108,
+      "sell_threshold": -0.281,
+      "max_hold_bars": 48,
+      "parents": [
+        "gp_5737c3f0f4e8",
+        "gp_09ec60e61ada"
+      ],
+      "mutation_log": [
+        "crossover(GP_Gen0_f0f4e8, GP_Gen0_e61ada)"
+      ],
+      "created_at": "2026-03-09T13:01:40.810208+00:00",
+      "fitness": {
+        "overall_fitness": 0.3427
+      },
+      "dna_hash": "070619ff7af47d94"
+    },
+    {
+      "strategy_id": "gp_182fd9ccb142",
+      "name": "GPX_Gen2_ccb142",
+      "generation": 2,
+      "buy_tree": {
+        "type": "binary",
+        "value": "lt",
+        "children": [
+          {
+            "type": "binary",
+            "value": "add",
+            "children": [
+              {
+                "type": "input",
+                "value": "bb_pctb",
+                "children": []
+              },
+              {
+                "type": "input",
+                "value": "ema_21",
+                "children": []
+              }
+            ]
+          },
+          {
+            "type": "unary",
+            "value": "tanh",
+            "children": [
+              {
+                "type": "binary",
+                "value": "div",
+                "children": [
+                  {
+                    "type": "input",
+                    "value": "macd_signal",
+                    "children": []
+                  },
+                  {
+                    "type": "constant",
+                    "value": -0.7954,
+                    "children": []
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "sell_tree": {
+        "type": "unary",
+        "value": "sin",
+        "children": [
+          {
+            "type": "input",
+            "value": "volume",
+            "children": []
+          }
+        ]
+      },
+      "buy_formula": "lt(add(bb_pctb, ema_21), tanh(div(macd_signal, -0.795)))",
+      "sell_formula": "sin(volume)",
+      "tp_pct": 0.0537,
+      "sl_pct": 0.0247,
+      "buy_threshold": 0.19,
+      "sell_threshold": -0.241,
+      "max_hold_bars": 72,
+      "parents": [
+        "gp_a2708feefcae",
+        "gp_08e5e65a7766"
+      ],
+      "mutation_log": [
+        "crossover(GPX_Gen1_eefcae, GPX_Gen1_5a7766)"
+      ],
+      "created_at": "2026-03-09T13:01:43.448802+00:00",
+      "fitness": {
+        "overall_fitness": 0.438
+      },
+      "dna_hash": "cab4df3ed2a7be9c"
+    },
+    {
+      "strategy_id": "gp_17fcc8ec33de",
+      "name": "GPX_Gen2_ec33de",
+      "generation": 2,
+      "buy_tree": {
+        "type": "binary",
+        "value": "min",
+        "children": [
+          {
+            "type": "unary",
+            "value": "neg",
+            "children": [
+              {
+                "type": "input",
+                "value": "depth_imbalance",
+                "children": []
+              }
+            ]
+          },
+          {
+            "type": "binary",
+            "value": "sub",
+            "children": [
+              {
+                "type": "constant",
+                "value": -0.6117,
+                "children": []
+              },
+              {
+                "type": "input",
+                "value": "bb_pctb",
+                "children": []
+              }
+            ]
+          }
+        ]
+      },
+      "sell_tree": {
+        "type": "binary",
+        "value": "mul",
+        "children": [
+          {
+            "type": "unary",
+            "value": "log",
+            "children": [
+              {
+                "type": "input",
+                "value": "vol_ratio",
+                "children": []
+              }
+            ]
+          },
+          {
+            "type": "input",
+            "value": "open",
+            "children": []
+          }
+        ]
+      },
+      "buy_formula": "min(neg(depth_imbalance), sub(-0.612, bb_pctb))",
+      "sell_formula": "mul(log(vol_ratio), open)",
+      "tp_pct": 0.0565,
+      "sl_pct": 0.029,
+      "buy_threshold": 0.127,
+      "sell_threshold": -0.252,
+      "max_hold_bars": 48,
+      "parents": [
+        "gp_08e5e65a7766",
+        "gp_b732faf11530"
+      ],
+      "mutation_log": [
+        "crossover(GPX_Gen1_5a7766, GPX_Gen1_f11530)"
+      ],
+      "created_at": "2026-03-09T13:01:43.446951+00:00",
+      "fitness": {
+        "overall_fitness": 0.3478
+      },
+      "dna_hash": "7cc000cf9d532e3e"
+    },
+    {
+      "strategy_id": "gp_278694a9b028",
+      "name": "GPX_Gen3_a9b028",
+      "generation": 3,
+      "buy_tree": {
+        "type": "binary",
+        "value": "min",
+        "children": [
+          {
+            "type": "binary",
+            "value": "add",
+            "children": [
+              {
+                "type": "input",
+                "value": "open",
+                "children": []
+              },
+              {
+                "type": "unary",
+                "value": "log",
+                "children": [
+                  {
+                    "type": "binary",
+                    "value": "add",
+                    "children": [
+                      {
+                        "type": "binary",
+                        "value": "div",
+                        "children": [
+                          {
+                            "type": "input",
+                            "value": "bb_upper",
+                            "children": []
+                          },
+                          {
+                            "type": "input",
+                            "value": "bb_upper",
+                            "children": []
+                          }
+                        ]
+                      },
+                      {
+                        "type": "binary",
+                        "value": "div",
+                        "children": [
+                          {
+                            "type": "input",
+                            "value": "rsi_14",
+                            "children": []
+                          },
+                          {
+                            "type": "input",
+                            "value": "pct_7",
+                            "children": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "binary",
+            "value": "sub",
+            "children": [
+              {
+                "type": "binary",
+                "value": "min",
+                "children": [
+                  {
+                    "type": "binary",
+                    "value": "div",
+                    "children": [
+                      {
+                        "type": "input",
+                        "value": "funding_skew",
+                        "children": []
+                      },
+                      {
+                        "type": "binary",
+                        "value": "add",
+                        "children": [
+                          {
+                            "type": "input",
+                            "value": "macd_signal",
+                            "children": []
+                          },
+                          {
+                            "type": "input",
+                            "value": "pct_7",
+                            "children": []
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "binary",
+                    "value": "min",
+                    "children": [
+                      {
+                        "type": "binary",
+                        "value": "add",
+                        "children": [
+                          {
+                            "type": "unary",
+                            "value": "abs",
+                            "children": [
+                              {
+                                "type": "binary",
+                                "value": "max",
+                                "children": [
+                                  {
+                                    "type": "unary",
+                                    "value": "log",
+                                    "children": [
+                                      {
+                                        "type": "unary",
+                                        "value": "tanh",
+                                        "children": [
+                                          {
+                                            "type": "constant",
+                                            "value": 0.03,
+                                            "children": []
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "input",
+                                    "value": "pct_1",
+                                    "children": []
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "type": "input",
+                            "value": "ema_21",
+                            "children": []
+                          }
+                        ]
+                      },
+                      {
+                        "type": "input",
+                        "value": "rsi_14",
+                        "children": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "binary",
+                "value": "div",
+                "children": [
+                  {
+                    "type": "input",
+                    "value": "ema_9",
+                    "children": []
+                  },
+                  {
+                    "type": "binary",
+                    "value": "sub",
+                    "children": [
+                      {
+                        "type": "input",
+                        "value": "macd_signal",
+                        "children": []
+                      },
+                      {
+                        "type": "constant",
+                        "value": -0.6711,
+                        "children": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "sell_tree": {
+        "type": "unary",
+        "value": "neg",
+        "children": [
+          {
+            "type": "unary",
+            "value": "clip",
+            "children": [
+              {
+                "type": "binary",
+                "value": "max",
+                "children": [
+                  {
+                    "type": "unary",
+                    "value": "cos",
+                    "children": [
+                      {
+                        "type": "unary",
+                        "value": "log",
+                        "children": [
+                          {
+                            "type": "input",
+                            "value": "vol_ratio",
+                            "children": []
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "constant",
+                    "value": 0.2962,
+                    "children": []
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "buy_formula": "min(add(open, log(add(div(bb_upper, bb_upper), div(rsi_14, pct_7)))), sub(min(div(funding_skew, add(macd_signal, pct_7)), min(add(abs(max(log(tanh(0.030)), pct_1)), ema_21), rsi_14)), div(ema_9, sub(m",
+      "sell_formula": "neg(clip(max(cos(log(vol_ratio)), 0.296)))",
+      "tp_pct": 0.0598,
+      "sl_pct": 0.0335,
+      "buy_threshold": -0.025,
+      "sell_threshold": 0.001,
+      "max_hold_bars": 48,
+      "parents": [
+        "gp_49ea95829203",
+        "gp_68c26df0ac4f"
+      ],
+      "mutation_log": [
+        "crossover(GPX_Gen2_829203, GPX_Gen1_f0ac4f)"
+      ],
+      "created_at": "2026-03-09T13:01:46.039352+00:00",
+      "fitness": {
+        "overall_fitness": 0.5189
+      },
+      "dna_hash": "b9a330b5a9fa8b10"
+    },
+    {
+      "strategy_id": "gp_72de624b23f6",
+      "name": "GPM_Gen3_4b23f6",
+      "generation": 3,
+      "buy_tree": {
+        "type": "binary",
+        "value": "lt",
+        "children": [
+          {
+            "type": "binary",
+            "value": "add",
+            "children": [
+              {
+                "type": "unary",
+                "value": "abs",
+                "children": [
+                  {
+                    "type": "binary",
+                    "value": "min",
+                    "children": [
+                      {
+                        "type": "unary",
+                        "value": "log",
+                        "children": [
+                          {
+                            "type": "unary",
+                            "value": "tanh",
+                            "children": [
+                              {
+                                "type": "constant",
+                                "value": 0.03,
+                                "children": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "input",
+                        "value": "pct_1",
+                        "children": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "input",
+                "value": "ema_21",
+                "children": []
+              }
+            ]
+          },
+          {
+            "type": "unary",
+            "value": "tanh",
+            "children": [
+              {
+                "type": "binary",
+                "value": "div",
+                "children": [
+                  {
+                    "type": "input",
+                    "value": "bb_upper",
+                    "children": []
+                  },
+                  {
+                    "type": "constant",
+                    "value": -0.7954,
+                    "children": []
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "sell_tree": {
+        "type": "binary",
+        "value": "mul",
+        "children": [
+          {
+            "type": "unary",
+            "value": "log",
+            "children": [
+              {
+                "type": "input",
+                "value": "vol_ratio",
+                "children": []
+              }
+            ]
+          },
+          {
+            "type": "unary",
+            "value": "log",
+            "children": [
+              {
+                "type": "binary",
+                "value": "mul",
+                "children": [
+                  {
+                    "type": "input",
+                    "value": "ema_9",
+                    "children": []
+                  },
+                  {
+                    "type": "input",
+                    "value": "rsi_2",
+                    "children": []
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "buy_formula": "lt(add(abs(min(log(tanh(0.030)), pct_1)), ema_21), tanh(div(bb_upper, -0.795)))",
+      "sell_formula": "mul(log(vol_ratio), log(mul(ema_9, rsi_2)))",
+      "tp_pct": 0.07,
+      "sl_pct": 0.0225,
+      "buy_threshold": -0.109,
+      "sell_threshold": 0.091,
+      "max_hold_bars": 72,
+      "parents": [
+        "gp_49ea95829203"
+      ],
+      "mutation_log": [
+        "crossover(GPX_Gen1_eefcae, GPX_Gen1_56a4a8)",
+        "mutation(rate=0.15)"
+      ],
+      "created_at": "2026-03-09T13:01:43.448163+00:00",
+      "fitness": {
+        "overall_fitness": 0.4413
+      },
+      "dna_hash": "c33dfde62c2d8323"
+    },
+    {
+      "strategy_id": "gp_c026765bb9be",
+      "name": "GPX_Gen3_5bb9be",
+      "generation": 3,
+      "buy_tree": {
+        "type": "binary",
+        "value": "sub",
+        "children": [
+          {
+            "type": "binary",
+            "value": "div",
+            "children": [
+              {
+                "type": "unary",
+                "value": "neg",
+                "children": [
+                  {
+                    "type": "constant",
+                    "value": -0.0718,
+                    "children": []
+                  }
+                ]
+              },
+              {
+                "type": "constant",
+                "value": -0.6133,
+                "children": []
+              }
+            ]
+          },
+          {
+            "type": "binary",
+            "value": "mul",
+            "children": [
+              {
+                "type": "input",
+                "value": "macd_signal",
+                "children": []
+              },
+              {
+                "type": "binary",
+                "value": "lt",
+                "children": [
+                  {
+                    "type": "binary",
+                    "value": "sub",
+                    "children": [
+                      {
+                        "type": "input",
+                        "value": "pct_7",
+                        "children": []
+                      },
+                      {
+                        "type": "input",
+                        "value": "pct_7",
+                        "children": []
+                      }
+                    ]
+                  },
+                  {
+                    "type": "constant",
+                    "value": 0.0382,
+                    "children": []
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "sell_tree": {
+        "type": "binary",
+        "value": "gt",
+        "children": [
+          {
+            "type": "binary",
+            "value": "mul",
+            "children": [
+              {
+                "type": "binary",
+                "value": "add",
+                "children": [
+                  {
+                    "type": "binary",
+                    "value": "sub",
+                    "children": [
+                      {
+                        "type": "input",
+                        "value": "depth_imbalance",
+                        "children": []
+                      },
+                      {
+                        "type": "constant",
+                        "value": -0.8715,
+                        "children": []
+                      }
+                    ]
+                  },
+                  {
+                    "type": "unary",
+                    "value": "abs",
+                    "children": [
+                      {
+                        "type": "constant",
+                        "value": 0.7245,
+                        "children": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "binary",
+                "value": "sub",
+                "children": [
+                  {
+                    "type": "unary",
+                    "value": "log",
+                    "children": [
+                      {
+                        "type": "input",
+                        "value": "bb_upper",
+                        "children": []
+                      }
+                    ]
+                  },
+                  {
+                    "type": "unary",
+                    "value": "clip",
+                    "children": [
+                      {
+                        "type": "constant",
+                        "value": -0.663,
+                        "children": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "binary",
+            "value": "add",
+            "children": [
+              {
+                "type": "input",
+                "value": "volume",
+                "children": []
+              },
+              {
+                "type": "input",
+                "value": "ema_9",
+                "children": []
+              }
+            ]
+          }
+        ]
+      },
+      "buy_formula": "sub(div(neg(-0.072), -0.613), mul(macd_signal, lt(sub(pct_7, pct_7), 0.038)))",
+      "sell_formula": "gt(mul(add(sub(depth_imbalance, -0.872), abs(0.725)), sub(log(bb_upper), clip(-0.663))), add(volume, ema_9))",
+      "tp_pct": 0.0396,
+      "sl_pct": 0.0293,
+      "buy_threshold": -0.011,
+      "sell_threshold": 0.197,
+      "max_hold_bars": 48,
+      "parents": [
+        "gp_7c3367cb61f4",
+        "gp_494b89bc41f6"
+      ],
+      "mutation_log": [
+        "crossover(GPM_Gen2_cb61f4, GPX_Gen2_bc41f6)"
+      ],
+      "created_at": "2026-03-09T13:01:46.032243+00:00",
+      "fitness": {
+        "overall_fitness": 0.4014
+      },
+      "dna_hash": "90b8bd95bc84bbdc"
+    },
+    {
+      "strategy_id": "gp_742f09d039db",
+      "name": "GPM_Gen4_d039db",
+      "generation": 4,
+      "buy_tree": {
+        "type": "binary",
+        "value": "min",
+        "children": [
+          {
+            "type": "binary",
+            "value": "add",
+            "children": [
+              {
+                "type": "input",
+                "value": "open",
+                "children": []
+              },
+              {
+                "type": "unary",
+                "value": "tanh",
+                "children": [
+                  {
+                    "type": "binary",
+                    "value": "gt",
+                    "children": [
+                      {
+                        "type": "binary",
+                        "value": "div",
+                        "children": [
+                          {
+                            "type": "input",
+                            "value": "bb_upper",
+                            "children": []
+                          },
+                          {
+                            "type": "input",
+                            "value": "bb_upper",
+                            "children": []
+                          }
+                        ]
+                      },
+                      {
+                        "type": "binary",
+                        "value": "div",
+                        "children": [
+                          {
+                            "type": "input",
+                            "value": "rsi_14",
+                            "children": []
+                          },
+                          {
+                            "type": "input",
+                            "value": "pct_7",
+                            "children": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "binary",
+            "value": "sub",
+            "children": [
+              {
+                "type": "binary",
+                "value": "min",
+                "children": [
+                  {
+                    "type": "binary",
+                    "value": "div",
+                    "children": [
+                      {
+                        "type": "input",
+                        "value": "funding_skew",
+                        "children": []
+                      },
+                      {
+                        "type": "binary",
+                        "value": "add",
+                        "children": [
+                          {
+                            "type": "input",
+                            "value": "macd_signal",
+                            "children": []
+                          },
+                          {
+                            "type": "input",
+                            "value": "pct_7",
+                            "children": []
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "binary",
+                    "value": "min",
+                    "children": [
+                      {
+                        "type": "binary",
+                        "value": "add",
+                        "children": [
+                          {
+                            "type": "input",
+                            "value": "macd_hist",
+                            "children": []
+                          },
+                          {
+                            "type": "input",
+                            "value": "ema_21",
+                            "children": []
+                          }
+                        ]
+                      },
+                      {
+                        "type": "input",
+                        "value": "rsi_14",
+                        "children": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "binary",
+                "value": "div",
+                "children": [
+                  {
+                    "type": "input",
+                    "value": "ema_9",
+                    "children": []
+                  },
+                  {
+                    "type": "binary",
+                    "value": "sub",
+                    "children": [
+                      {
+                        "type": "input",
+                        "value": "macd_signal",
+                        "children": []
+                      },
+                      {
+                        "type": "constant",
+                        "value": -0.6711,
+                        "children": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "sell_tree": {
+        "type": "unary",
+        "value": "sin",
+        "children": [
+          {
+            "type": "binary",
+            "value": "sub",
+            "children": [
+              {
+                "type": "unary",
+                "value": "sin",
+                "children": [
+                  {
+                    "type": "input",
+                    "value": "low",
+                    "children": []
+                  }
+                ]
+              },
+              {
+                "type": "binary",
+                "value": "lt",
+                "children": [
+                  {
+                    "type": "input",
+                    "value": "pct_3",
+                    "children": []
+                  },
+                  {
+                    "type": "constant",
+                    "value": 0.7441,
+                    "children": []
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "buy_formula": "min(add(open, tanh(gt(div(bb_upper, bb_upper), div(rsi_14, pct_7)))), sub(min(div(funding_skew, add(macd_signal, pct_7)), min(add(macd_hist, ema_21), rsi_14)), div(ema_9, sub(macd_signal, -0.671))))",
+      "sell_formula": "sin(sub(sin(low), lt(pct_3, 0.744)))",
+      "tp_pct": 0.0607,
+      "sl_pct": 0.0394,
+      "buy_threshold": 0.108,
+      "sell_threshold": 0.02,
+      "max_hold_bars": 48,
+      "parents": [
+        "gp_8abb5a7393ba"
+      ],
+      "mutation_log": [
+        "crossover(GPM_Gen3_d6e1a9, GPX_Gen3_a9b028)",
+        "mutation(rate=0.15)"
+      ],
+      "created_at": "2026-03-09T13:01:48.638489+00:00",
+      "fitness": {
+        "overall_fitness": 0.5695
+      },
+      "dna_hash": "92bdccdff06097bc"
+    },
+    {
+      "strategy_id": "gp_37ce4af2ba64",
+      "name": "GPM_Gen5_f2ba64",
+      "generation": 5,
+      "buy_tree": {
+        "type": "binary",
+        "value": "add",
+        "children": [
+          {
+            "type": "binary",
+            "value": "div",
+            "children": [
+              {
+                "type": "constant",
+                "value": -0.4696,
+                "children": []
+              },
+              {
+                "type": "binary",
+                "value": "max",
+                "children": [
+                  {
+                    "type": "unary",
+                    "value": "sin",
+                    "children": [
+                      {
+                        "type": "input",
+                        "value": "vol_ratio",
+                        "children": []
+                      }
+                    ]
+                  },
+                  {
+                    "type": "binary",
+                    "value": "div",
+                    "children": [
+                      {
+                        "type": "input",
+                        "value": "macd",
+                        "children": []
+                      },
+                      {
+                        "type": "constant",
+                        "value": 0.4552,
+                        "children": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "unary",
+            "value": "clip",
+            "children": [
+              {
+                "type": "constant",
+                "value": -0.4962,
+                "children": []
+              }
+            ]
+          }
+        ]
+      },
+      "sell_tree": {
+        "type": "unary",
+        "value": "cos",
+        "children": [
+          {
+            "type": "binary",
+            "value": "sub",
+            "children": [
+              {
+                "type": "input",
+                "value": "pct_3",
+                "children": []
+              },
+              {
+                "type": "input",
+                "value": "volume",
+                "children": []
+              }
+            ]
+          }
+        ]
+      },
+      "buy_formula": "add(div(-0.470, max(sin(vol_ratio), div(macd, 0.455))), clip(-0.496))",
+      "sell_formula": "cos(sub(pct_3, volume))",
+      "tp_pct": 0.0621,
+      "sl_pct": 0.0342,
+      "buy_threshold": -0.259,
+      "sell_threshold": 0.315,
+      "max_hold_bars": 72,
+      "parents": [
+        "gp_999a056b9480"
+      ],
+      "mutation_log": [
+        "crossover(GPX_Gen2_e15c81, GPX_Gen2_ccb142)",
+        "mutation(rate=0.15)",
+        "mutation(rate=0.15)"
+      ],
+      "created_at": "2026-03-09T13:01:46.031550+00:00",
+      "fitness": {
+        "overall_fitness": 0.6014
+      },
+      "dna_hash": "585fd8f51218111f"
+    },
+    {
+      "strategy_id": "gp_df0e7af840a5",
+      "name": "GPX_Gen5_f840a5",
+      "generation": 5,
+      "buy_tree": {
+        "type": "binary",
+        "value": "min",
+        "children": [
+          {
+            "type": "binary",
+            "value": "add",
+            "children": [
+              {
+                "type": "input",
+                "value": "open",
+                "children": []
+              },
+              {
+                "type": "unary",
+                "value": "tanh",
+                "children": [
+                  {
+                    "type": "binary",
+                    "value": "gt",
+                    "children": [
+                      {
+                        "type": "binary",
+                        "value": "div",
+                        "children": [
+                          {
+                            "type": "input",
+                            "value": "bb_upper",
+                            "children": []
+                          },
+                          {
+                            "type": "input",
+                            "value": "bb_upper",
+                            "children": []
+                          }
+                        ]
+                      },
+                      {
+                        "type": "binary",
+                        "value": "div",
+                        "children": [
+                          {
+                            "type": "input",
+                            "value": "rsi_14",
+                            "children": []
+                          },
+                          {
+                            "type": "input",
+                            "value": "pct_7",
+                            "children": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "binary",
+            "value": "sub",
+            "children": [
+              {
+                "type": "binary",
+                "value": "min",
+                "children": [
+                  {
+                    "type": "binary",
+                    "value": "div",
+                    "children": [
+                      {
+                        "type": "input",
+                        "value": "funding_skew",
+                        "children": []
+                      },
+                      {
+                        "type": "binary",
+                        "value": "add",
+                        "children": [
+                          {
+                            "type": "input",
+                            "value": "macd_signal",
+                            "children": []
+                          },
+                          {
+                            "type": "input",
+                            "value": "pct_7",
+                            "children": []
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "unary",
+                    "value": "tanh",
+                    "children": [
+                      {
+                        "type": "constant",
+                        "value": -0.6711,
+                        "children": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "binary",
+                "value": "div",
+                "children": [
+                  {
+                    "type": "input",
+                    "value": "ema_9",
+                    "children": []
+                  },
+                  {
+                    "type": "binary",
+                    "value": "sub",
+                    "children": [
+                      {
+                        "type": "input",
+                        "value": "macd_signal",
+                        "children": []
+                      },
+                      {
+                        "type": "constant",
+                        "value": -0.6711,
+                        "children": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "sell_tree": {
+        "type": "unary",
+        "value": "sin",
+        "children": [
+          {
+            "type": "binary",
+            "value": "sub",
+            "children": [
+              {
+                "type": "unary",
+                "value": "log",
+                "children": [
+                  {
+                    "type": "input",
+                    "value": "vol_ratio",
+                    "children": []
+                  }
+                ]
+              },
+              {
+                "type": "binary",
+                "value": "lt",
+                "children": [
+                  {
+                    "type": "input",
+                    "value": "pct_3",
+                    "children": []
+                  },
+                  {
+                    "type": "constant",
+                    "value": 0.7441,
+                    "children": []
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "buy_formula": "min(add(open, tanh(gt(div(bb_upper, bb_upper), div(rsi_14, pct_7)))), sub(min(div(funding_skew, add(macd_signal, pct_7)), tanh(-0.671)), div(ema_9, sub(macd_signal, -0.671))))",
+      "sell_formula": "sin(sub(log(vol_ratio), lt(pct_3, 0.744)))",
+      "tp_pct": 0.066,
+      "sl_pct": 0.0319,
+      "buy_threshold": 0.043,
+      "sell_threshold": -0.089,
+      "max_hold_bars": 48,
+      "parents": [
+        "gp_7d6e156b7cd9",
+        "gp_742f09d039db"
+      ],
+      "mutation_log": [
+        "crossover(GPX_Gen4_6b7cd9, GPM_Gen4_d039db)"
+      ],
+      "created_at": "2026-03-09T13:01:51.243600+00:00",
+      "fitness": {
+        "overall_fitness": 0.4593
+      },
+      "dna_hash": "a5a98f69f163a996"
+    },
+    {
+      "strategy_id": "gp_45a501319beb",
+      "name": "GPX_Gen6_319beb",
+      "generation": 6,
+      "buy_tree": {
+        "type": "binary",
+        "value": "min",
+        "children": [
+          {
+            "type": "binary",
+            "value": "add",
+            "children": [
+              {
+                "type": "input",
+                "value": "open",
+                "children": []
+              },
+              {
+                "type": "unary",
+                "value": "tanh",
+                "children": [
+                  {
+                    "type": "binary",
+                    "value": "gt",
+                    "children": [
+                      {
+                        "type": "binary",
+                        "value": "div",
+                        "children": [
+                          {
+                            "type": "input",
+                            "value": "bb_upper",
+                            "children": []
+                          },
+                          {
+                            "type": "input",
+                            "value": "bb_upper",
+                            "children": []
+                          }
+                        ]
+                      },
+                      {
+                        "type": "binary",
+                        "value": "div",
+                        "children": [
+                          {
+                            "type": "input",
+                            "value": "rsi_14",
+                            "children": []
+                          },
+                          {
+                            "type": "input",
+                            "value": "pct_7",
+                            "children": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "binary",
+            "value": "sub",
+            "children": [
+              {
+                "type": "binary",
+                "value": "min",
+                "children": [
+                  {
+                    "type": "binary",
+                    "value": "div",
+                    "children": [
+                      {
+                        "type": "input",
+                        "value": "funding_skew",
+                        "children": []
+                      },
+                      {
+                        "type": "binary",
+                        "value": "add",
+                        "children": [
+                          {
+                            "type": "input",
+                            "value": "macd_signal",
+                            "children": []
+                          },
+                          {
+                            "type": "input",
+                            "value": "pct_7",
+                            "children": []
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "binary",
+                    "value": "min",
+                    "children": [
+                      {
+                        "type": "input",
+                        "value": "macd_signal",
+                        "children": []
+                      },
+                      {
+                        "type": "input",
+                        "value": "rsi_14",
+                        "children": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "binary",
+                "value": "div",
+                "children": [
+                  {
+                    "type": "input",
+                    "value": "ema_9",
+                    "children": []
+                  },
+                  {
+                    "type": "binary",
+                    "value": "sub",
+                    "children": [
+                      {
+                        "type": "input",
+                        "value": "macd_signal",
+                        "children": []
+                      },
+                      {
+                        "type": "constant",
+                        "value": -0.6711,
+                        "children": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "sell_tree": {
+        "type": "unary",
+        "value": "neg",
+        "children": [
+          {
+            "type": "unary",
+            "value": "clip",
+            "children": [
+              {
+                "type": "binary",
+                "value": "max",
+                "children": [
+                  {
+                    "type": "unary",
+                    "value": "cos",
+                    "children": [
+                      {
+                        "type": "binary",
+                        "value": "max",
+                        "children": [
+                          {
+                            "type": "input",
+                            "value": "low",
+                            "children": []
+                          },
+                          {
+                            "type": "input",
+                            "value": "close",
+                            "children": []
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "constant",
+                    "value": 0.2962,
+                    "children": []
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "buy_formula": "min(add(open, tanh(gt(div(bb_upper, bb_upper), div(rsi_14, pct_7)))), sub(min(div(funding_skew, add(macd_signal, pct_7)), min(macd_signal, rsi_14)), div(ema_9, sub(macd_signal, -0.671))))",
+      "sell_formula": "neg(clip(max(cos(max(low, close)), 0.296)))",
+      "tp_pct": 0.0601,
+      "sl_pct": 0.0384,
+      "buy_threshold": -0.023,
+      "sell_threshold": -0.037,
+      "max_hold_bars": 48,
+      "parents": [
+        "gp_68c26df0ac4f",
+        "gp_742f09d039db"
+      ],
+      "mutation_log": [
+        "crossover(GPX_Gen1_f0ac4f, GPM_Gen4_d039db)"
+      ],
+      "created_at": "2026-03-09T13:01:53.860561+00:00",
+      "fitness": {
+        "overall_fitness": 0.453
+      },
+      "dna_hash": "2bd84153845d60e5"
+    },
+    {
+      "strategy_id": "gp_24ba03cb9f5f",
+      "name": "GPX_Gen7_cb9f5f",
+      "generation": 7,
+      "buy_tree": {
+        "type": "binary",
+        "value": "add",
+        "children": [
+          {
+            "type": "binary",
+            "value": "div",
+            "children": [
+              {
+                "type": "constant",
+                "value": -0.4696,
+                "children": []
+              },
+              {
+                "type": "binary",
+                "value": "max",
+                "children": [
+                  {
+                    "type": "unary",
+                    "value": "sin",
+                    "children": [
+                      {
+                        "type": "input",
+                        "value": "vol_ratio",
+                        "children": []
+                      }
+                    ]
+                  },
+                  {
+                    "type": "binary",
+                    "value": "div",
+                    "children": [
+                      {
+                        "type": "constant",
+                        "value": -0.4696,
+                        "children": []
+                      },
+                      {
+                        "type": "binary",
+                        "value": "max",
+                        "children": [
+                          {
+                            "type": "unary",
+                            "value": "sin",
+                            "children": [
+                              {
+                                "type": "input",
+                                "value": "vol_ratio",
+                                "children": []
+                              }
+                            ]
+                          },
+                          {
+                            "type": "binary",
+                            "value": "div",
+                            "children": [
+                              {
+                                "type": "input",
+                                "value": "macd",
+                                "children": []
+                              },
+                              {
+                                "type": "constant",
+                                "value": 0.4552,
+                                "children": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "unary",
+            "value": "clip",
+            "children": [
+              {
+                "type": "constant",
+                "value": -0.4962,
+                "children": []
+              }
+            ]
+          }
+        ]
+      },
+      "sell_tree": {
+        "type": "unary",
+        "value": "cos",
+        "children": [
+          {
+            "type": "binary",
+            "value": "sub",
+            "children": [
+              {
+                "type": "input",
+                "value": "pct_3",
+                "children": []
+              },
+              {
+                "type": "binary",
+                "value": "sub",
+                "children": [
+                  {
+                    "type": "input",
+                    "value": "pct_3",
+                    "children": []
+                  },
+                  {
+                    "type": "input",
+                    "value": "volume",
+                    "children": []
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "buy_formula": "add(div(-0.470, max(sin(vol_ratio), div(-0.470, max(sin(vol_ratio), div(macd, 0.455))))), clip(-0.496))",
+      "sell_formula": "cos(sub(pct_3, sub(pct_3, volume)))",
+      "tp_pct": 0.062,
+      "sl_pct": 0.0375,
+      "buy_threshold": -0.259,
+      "sell_threshold": 0.315,
+      "max_hold_bars": 72,
+      "parents": [
+        "gp_37ce4af2ba64",
+        "gp_37ce4af2ba64"
+      ],
+      "mutation_log": [
+        "crossover(GPM_Gen5_f2ba64, GPM_Gen5_f2ba64)"
+      ],
+      "created_at": "2026-03-09T13:01:56.525302+00:00",
+      "fitness": {
+        "overall_fitness": 0.5896
+      },
+      "dna_hash": "4b2fa83217fd7678"
+    },
+    {
+      "strategy_id": "gp_c0fbd8e5a18b",
+      "name": "GPX_Gen7_e5a18b",
+      "generation": 7,
+      "buy_tree": {
+        "type": "binary",
+        "value": "add",
+        "children": [
+          {
+            "type": "binary",
+            "value": "div",
+            "children": [
+              {
+                "type": "constant",
+                "value": -0.4696,
+                "children": []
+              },
+              {
+                "type": "binary",
+                "value": "max",
+                "children": [
+                  {
+                    "type": "unary",
+                    "value": "sin",
+                    "children": [
+                      {
+                        "type": "input",
+                        "value": "vol_ratio",
+                        "children": []
+                      }
+                    ]
+                  },
+                  {
+                    "type": "binary",
+                    "value": "div",
+                    "children": [
+                      {
+                        "type": "input",
+                        "value": "macd_signal",
+                        "children": []
+                      },
+                      {
+                        "type": "constant",
+                        "value": 0.4552,
+                        "children": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "unary",
+            "value": "clip",
+            "children": [
+              {
+                "type": "constant",
+                "value": -0.4962,
+                "children": []
+              }
+            ]
+          }
+        ]
+      },
+      "sell_tree": {
+        "type": "unary",
+        "value": "cos",
+        "children": [
+          {
+            "type": "input",
+            "value": "volume",
+            "children": []
+          }
+        ]
+      },
+      "buy_formula": "add(div(-0.470, max(sin(vol_ratio), div(macd_signal, 0.455))), clip(-0.496))",
+      "sell_formula": "cos(volume)",
+      "tp_pct": 0.0521,
+      "sl_pct": 0.0424,
+      "buy_threshold": -0.163,
+      "sell_threshold": 0.213,
+      "max_hold_bars": 72,
+      "parents": [
+        "gp_36bbc9339e93",
+        "gp_37ce4af2ba64"
+      ],
+      "mutation_log": [
+        "crossover(GPX_Gen6_339e93, GPM_Gen5_f2ba64)"
+      ],
+      "created_at": "2026-03-09T13:01:56.525491+00:00",
+      "fitness": {
+        "overall_fitness": 0.5481
+      },
+      "dna_hash": "a05b6173c01855a9"
+    },
+    {
+      "strategy_id": "gp_698eb66ecabd",
+      "name": "GPX_Gen9_6ecabd",
+      "generation": 9,
+      "buy_tree": {
+        "type": "binary",
+        "value": "add",
+        "children": [
+          {
+            "type": "binary",
+            "value": "div",
+            "children": [
+              {
+                "type": "constant",
+                "value": -0.4696,
+                "children": []
+              },
+              {
+                "type": "binary",
+                "value": "max",
+                "children": [
+                  {
+                    "type": "unary",
+                    "value": "sin",
+                    "children": [
+                      {
+                        "type": "input",
+                        "value": "vol_ratio",
+                        "children": []
+                      }
+                    ]
+                  },
+                  {
+                    "type": "binary",
+                    "value": "div",
+                    "children": [
+                      {
+                        "type": "unary",
+                        "value": "neg",
+                        "children": [
+                          {
+                            "type": "constant",
+                            "value": -0.0718,
+                            "children": []
+                          }
+                        ]
+                      },
+                      {
+                        "type": "unary",
+                        "value": "clip",
+                        "children": [
+                          {
+                            "type": "constant",
+                            "value": -0.4962,
+                            "children": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "unary",
+            "value": "clip",
+            "children": [
+              {
+                "type": "constant",
+                "value": -0.4962,
+                "children": []
+              }
+            ]
+          }
+        ]
+      },
+      "sell_tree": {
+        "type": "unary",
+        "value": "cos",
+        "children": [
+          {
+            "type": "input",
+            "value": "volume",
+            "children": []
+          }
+        ]
+      },
+      "buy_formula": "add(div(-0.470, max(sin(vol_ratio), div(neg(-0.072), clip(-0.496)))), clip(-0.496))",
+      "sell_formula": "cos(volume)",
+      "tp_pct": 0.0544,
+      "sl_pct": 0.0354,
+      "buy_threshold": -0.139,
+      "sell_threshold": 0.184,
+      "max_hold_bars": 72,
+      "parents": [
+        "gp_c0fbd8e5a18b",
+        "gp_db82a3571b4b"
+      ],
+      "mutation_log": [
+        "crossover(GPX_Gen7_e5a18b, GPX_Gen8_571b4b)"
+      ],
+      "created_at": "2026-03-09T13:02:01.834714+00:00",
+      "fitness": {
+        "overall_fitness": 0.6146
+      },
+      "dna_hash": "9e30b7f083755a8b"
+    },
+    {
+      "strategy_id": "gp_577160528fb8",
+      "name": "GPX_Gen9_528fb8",
+      "generation": 9,
+      "buy_tree": {
+        "type": "binary",
+        "value": "add",
+        "children": [
+          {
+            "type": "binary",
+            "value": "div",
+            "children": [
+              {
+                "type": "constant",
+                "value": -0.4696,
+                "children": []
+              },
+              {
+                "type": "binary",
+                "value": "max",
+                "children": [
+                  {
+                    "type": "unary",
+                    "value": "sin",
+                    "children": [
+                      {
+                        "type": "input",
+                        "value": "vol_ratio",
+                        "children": []
+                      }
+                    ]
+                  },
+                  {
+                    "type": "binary",
+                    "value": "div",
+                    "children": [
+                      {
+                        "type": "constant",
+                        "value": -0.4696,
+                        "children": []
+                      },
+                      {
+                        "type": "binary",
+                        "value": "max",
+                        "children": [
+                          {
+                            "type": "unary",
+                            "value": "sin",
+                            "children": [
+                              {
+                                "type": "input",
+                                "value": "vol_ratio",
+                                "children": []
+                              }
+                            ]
+                          },
+                          {
+                            "type": "binary",
+                            "value": "div",
+                            "children": [
+                              {
+                                "type": "input",
+                                "value": "ema_21",
+                                "children": []
+                              },
+                              {
+                                "type": "constant",
+                                "value": 0.4552,
+                                "children": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "unary",
+            "value": "clip",
+            "children": [
+              {
+                "type": "constant",
+                "value": -0.4962,
+                "children": []
+              }
+            ]
+          }
+        ]
+      },
+      "sell_tree": {
+        "type": "unary",
+        "value": "cos",
+        "children": [
+          {
+            "type": "binary",
+            "value": "sub",
+            "children": [
+              {
+                "type": "input",
+                "value": "pct_3",
+                "children": []
+              },
+              {
+                "type": "binary",
+                "value": "sub",
+                "children": [
+                  {
+                    "type": "binary",
+                    "value": "sub",
+                    "children": [
+                      {
+                        "type": "unary",
+                        "value": "sin",
+                        "children": [
+                          {
+                            "type": "input",
+                            "value": "low",
+                            "children": []
+                          }
+                        ]
+                      },
+                      {
+                        "type": "binary",
+                        "value": "lt",
+                        "children": [
+                          {
+                            "type": "input",
+                            "value": "pct_3",
+                            "children": []
+                          },
+                          {
+                            "type": "constant",
+                            "value": 0.7441,
+                            "children": []
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "input",
+                    "value": "volume",
+                    "children": []
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "buy_formula": "add(div(-0.470, max(sin(vol_ratio), div(-0.470, max(sin(vol_ratio), div(ema_21, 0.455))))), clip(-0.496))",
+      "sell_formula": "cos(sub(pct_3, sub(sub(sin(low), lt(pct_3, 0.744)), volume)))",
+      "tp_pct": 0.0624,
+      "sl_pct": 0.0404,
+      "buy_threshold": -0.076,
+      "sell_threshold": 0.168,
+      "max_hold_bars": 48,
+      "parents": [
+        "gp_24ba03cb9f5f",
+        "gp_742f09d039db"
+      ],
+      "mutation_log": [
+        "crossover(GPX_Gen7_cb9f5f, GPM_Gen4_d039db)"
+      ],
+      "created_at": "2026-03-09T13:02:01.831642+00:00",
+      "fitness": {
+        "overall_fitness": 0.6067
+      },
+      "dna_hash": "9e9a90e499e14653"
+    },
+    {
+      "strategy_id": "gp_35484a0777a5",
+      "name": "GPX_Gen9_0777a5",
+      "generation": 9,
+      "buy_tree": {
+        "type": "binary",
+        "value": "add",
+        "children": [
+          {
+            "type": "binary",
+            "value": "div",
+            "children": [
+              {
+                "type": "constant",
+                "value": -0.4696,
+                "children": []
+              },
+              {
+                "type": "binary",
+                "value": "max",
+                "children": [
+                  {
+                    "type": "unary",
+                    "value": "sin",
+                    "children": [
+                      {
+                        "type": "input",
+                        "value": "vol_ratio",
+                        "children": []
+                      }
+                    ]
+                  },
+                  {
+                    "type": "binary",
+                    "value": "div",
+                    "children": [
+                      {
+                        "type": "input",
+                        "value": "macd",
+                        "children": []
+                      },
+                      {
+                        "type": "constant",
+                        "value": 0.4552,
+                        "children": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "constant",
+            "value": -0.4962,
+            "children": []
+          }
+        ]
+      },
+      "sell_tree": {
+        "type": "unary",
+        "value": "cos",
+        "children": [
+          {
+            "type": "binary",
+            "value": "sub",
+            "children": [
+              {
+                "type": "unary",
+                "value": "log",
+                "children": [
+                  {
+                    "type": "input",
+                    "value": "volume",
+                    "children": []
+                  }
+                ]
+              },
+              {
+                "type": "input",
+                "value": "volume",
+                "children": []
+              }
+            ]
+          }
+        ]
+      },
+      "buy_formula": "add(div(-0.470, max(sin(vol_ratio), div(macd, 0.455))), -0.496)",
+      "sell_formula": "cos(sub(log(volume), volume))",
+      "tp_pct": 0.0591,
+      "sl_pct": 0.0346,
+      "buy_threshold": -0.187,
+      "sell_threshold": 0.235,
+      "max_hold_bars": 72,
+      "parents": [
+        "gp_db82a3571b4b",
+        "gp_37ce4af2ba64"
+      ],
+      "mutation_log": [
+        "crossover(GPX_Gen8_571b4b, GPM_Gen5_f2ba64)"
+      ],
+      "created_at": "2026-03-09T13:02:01.835339+00:00",
+      "fitness": {
+        "overall_fitness": 0.5986
+      },
+      "dna_hash": "0de99a61d739cfe8"
+    },
+    {
+      "strategy_id": "gp_ca59265847b7",
+      "name": "GPX_Gen10_5847b7",
+      "generation": 10,
+      "buy_tree": {
+        "type": "binary",
+        "value": "add",
+        "children": [
+          {
+            "type": "binary",
+            "value": "div",
+            "children": [
+              {
+                "type": "constant",
+                "value": -0.4696,
+                "children": []
+              },
+              {
+                "type": "binary",
+                "value": "max",
+                "children": [
+                  {
+                    "type": "unary",
+                    "value": "sin",
+                    "children": [
+                      {
+                        "type": "input",
+                        "value": "vol_ratio",
+                        "children": []
+                      }
+                    ]
+                  },
+                  {
+                    "type": "binary",
+                    "value": "div",
+                    "children": [
+                      {
+                        "type": "constant",
+                        "value": -0.4696,
+                        "children": []
+                      },
+                      {
+                        "type": "binary",
+                        "value": "max",
+                        "children": [
+                          {
+                            "type": "unary",
+                            "value": "sin",
+                            "children": [
+                              {
+                                "type": "binary",
+                                "value": "div",
+                                "children": [
+                                  {
+                                    "type": "constant",
+                                    "value": -0.4696,
+                                    "children": []
+                                  },
+                                  {
+                                    "type": "binary",
+                                    "value": "max",
+                                    "children": [
+                                      {
+                                        "type": "unary",
+                                        "value": "sin",
+                                        "children": [
+                                          {
+                                            "type": "input",
+                                            "value": "vol_ratio",
+                                            "children": []
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "type": "binary",
+                                        "value": "div",
+                                        "children": [
+                                          {
+                                            "type": "input",
+                                            "value": "macd",
+                                            "children": []
+                                          },
+                                          {
+                                            "type": "constant",
+                                            "value": 0.4552,
+                                            "children": []
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "type": "binary",
+                            "value": "div",
+                            "children": [
+                              {
+                                "type": "input",
+                                "value": "macd",
+                                "children": []
+                              },
+                              {
+                                "type": "constant",
+                                "value": 0.4552,
+                                "children": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "unary",
+            "value": "clip",
+            "children": [
+              {
+                "type": "constant",
+                "value": -0.4962,
+                "children": []
+              }
+            ]
+          }
+        ]
+      },
+      "sell_tree": {
+        "type": "unary",
+        "value": "cos",
+        "children": [
+          {
+            "type": "binary",
+            "value": "sub",
+            "children": [
+              {
+                "type": "input",
+                "value": "pct_3",
+                "children": []
+              },
+              {
+                "type": "binary",
+                "value": "sub",
+                "children": [
+                  {
+                    "type": "input",
+                    "value": "pct_3",
+                    "children": []
+                  },
+                  {
+                    "type": "input",
+                    "value": "volume",
+                    "children": []
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "buy_formula": "add(div(-0.470, max(sin(vol_ratio), div(-0.470, max(sin(div(-0.470, max(sin(vol_ratio), div(macd, 0.455)))), div(macd, 0.455))))), clip(-0.496))",
+      "sell_formula": "cos(sub(pct_3, sub(pct_3, volume)))",
+      "tp_pct": 0.0657,
+      "sl_pct": 0.0364,
+      "buy_threshold": -0.259,
+      "sell_threshold": 0.315,
+      "max_hold_bars": 72,
+      "parents": [
+        "gp_37ce4af2ba64",
+        "gp_24ba03cb9f5f"
+      ],
+      "mutation_log": [
+        "crossover(GPM_Gen5_f2ba64, GPX_Gen7_cb9f5f)"
+      ],
+      "created_at": "2026-03-09T13:02:04.449801+00:00",
+      "fitness": {
+        "overall_fitness": 0.6085
+      },
+      "dna_hash": "2a946cfe80580049"
+    },
+    {
+      "strategy_id": "gp_0705547d8bb4",
+      "name": "GPM_Gen11_7d8bb4",
+      "generation": 11,
+      "buy_tree": {
+        "type": "binary",
+        "value": "add",
+        "children": [
+          {
+            "type": "binary",
+            "value": "div",
+            "children": [
+              {
+                "type": "constant",
+                "value": -0.4696,
+                "children": []
+              },
+              {
+                "type": "binary",
+                "value": "max",
+                "children": [
+                  {
+                    "type": "unary",
+                    "value": "sin",
+                    "children": [
+                      {
+                        "type": "input",
+                        "value": "vol_ratio",
+                        "children": []
+                      }
+                    ]
+                  },
+                  {
+                    "type": "binary",
+                    "value": "div",
+                    "children": [
+                      {
+                        "type": "constant",
+                        "value": -0.4696,
+                        "children": []
+                      },
+                      {
+                        "type": "binary",
+                        "value": "max",
+                        "children": [
+                          {
+                            "type": "binary",
+                            "value": "sub",
+                            "children": [
+                              {
+                                "type": "binary",
+                                "value": "max",
+                                "children": [
+                                  {
+                                    "type": "input",
+                                    "value": "ema_9",
+                                    "children": []
+                                  },
+                                  {
+                                    "type": "input",
+                                    "value": "vol_ratio",
+                                    "children": []
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "unary",
+                                "value": "log",
+                                "children": [
+                                  {
+                                    "type": "constant",
+                                    "value": 0.0121,
+                                    "children": []
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "type": "binary",
+                            "value": "div",
+                            "children": [
+                              {
+                                "type": "input",
+                                "value": "macd",
+                                "children": []
+                              },
+                              {
+                                "type": "constant",
+                                "value": 0.4552,
+                                "children": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "unary",
+            "value": "clip",
+            "children": [
+              {
+                "type": "constant",
+                "value": -0.7438,
+                "children": []
+              }
+            ]
+          }
+        ]
+      },
+      "sell_tree": {
+        "type": "unary",
+        "value": "cos",
+        "children": [
+          {
+            "type": "binary",
+            "value": "sub",
+            "children": [
+              {
+                "type": "input",
+                "value": "pct_3",
+                "children": []
+              },
+              {
+                "type": "binary",
+                "value": "sub",
+                "children": [
+                  {
+                    "type": "input",
+                    "value": "low",
+                    "children": []
+                  },
+                  {
+                    "type": "binary",
+                    "value": "sub",
+                    "children": [
+                      {
+                        "type": "unary",
+                        "value": "log",
+                        "children": [
+                          {
+                            "type": "input",
+                            "value": "ema_50",
+                            "children": []
+                          }
+                        ]
+                      },
+                      {
+                        "type": "binary",
+                        "value": "mul",
+                        "children": [
+                          {
+                            "type": "constant",
+                            "value": -0.6329,
+                            "children": []
+                          },
+                          {
+                            "type": "input",
+                            "value": "rsi_14",
+                            "children": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "buy_formula": "add(div(-0.470, max(sin(vol_ratio), div(-0.470, max(sub(max(ema_9, vol_ratio), log(0.012)), div(macd, 0.455))))), clip(-0.744))",
+      "sell_formula": "cos(sub(pct_3, sub(low, sub(log(ema_50), mul(-0.633, rsi_14)))))",
+      "tp_pct": 0.0623,
+      "sl_pct": 0.0401,
+      "buy_threshold": -0.164,
+      "sell_threshold": 0.219,
+      "max_hold_bars": 72,
+      "parents": [
+        "gp_ca59265847b7"
+      ],
+      "mutation_log": [
+        "crossover(GPM_Gen5_f2ba64, GPX_Gen7_cb9f5f)",
+        "mutation(rate=0.15)"
+      ],
+      "created_at": "2026-03-09T13:02:04.449801+00:00",
+      "fitness": {
+        "overall_fitness": 0.6599,
+        "per_symbol": {
+          "BTCUSDT": {
+            "win_rate": 0.6667,
+            "avg_win_pct": 1.796,
+            "avg_loss_pct": 2.2796,
+            "profit_factor": 1.5757,
+            "sharpe_ratio": 12.3158,
+            "max_drawdown_pct": 11.4533,
+            "total_return_pct": 12.7091,
+            "total_trades": 30,
+            "wins": 20,
+            "losses": 10,
+            "overall_fitness": 0.6526,
+            "final_capital": 11270.91,
+            "trades": [
+              {
+                "entry_idx": 411,
+                "exit_idx": 466,
+                "direction": "SHORT",
+                "pnl_pct": -4.9137,
+                "exit_reason": "SL"
+              },
+              {
+                "entry_idx": 473,
+                "exit_idx": 526,
+                "direction": "SHORT",
+                "pnl_pct": 7.1735,
+                "exit_reason": "TP"
+              },
+              {
+                "entry_idx": 526,
+                "exit_idx": 528,
+                "direction": "LONG",
+                "pnl_pct": 0.207,
+                "exit_reason": "SIGNAL"
+              },
+              {
+                "entry_idx": 531,
+                "exit_idx": 540,
+                "direction": "SHORT",
+                "pnl_pct": -5.0797,
+                "exit_reason": "SL"
+              },
+              {
+                "entry_idx": 544,
+                "exit_idx": 583,
+                "direction": "SHORT",
+                "pnl_pct": -3.7018,
+                "exit_reason": "SIGNAL"
+              },
+              {
+                "entry_idx": 583,
+                "exit_idx": 590,
+                "direction": "LONG",
+                "pnl_pct": 0.2488,
+                "exit_reason": "SIGNAL"
+              },
+              {
+                "entry_idx": 591,
+                "exit_idx": 624,
+                "direction": "SHORT",
+                "pnl_pct": -3.3692,
+                "exit_reason": "SIGNAL"
+              },
+              {
+                "entry_idx": 624,
+                "exit_idx": 626,
+                "direction": "LONG",
+                "pnl_pct": 0.2753,
+                "exit_reason": "SIGNAL"
+              },
+              {
+                "entry_idx": 629,
+                "exit_idx": 678,
+                "direction": "SHORT",
+                "pnl_pct": 4.0913,
+                "exit_reason": "SIGNAL"
+              },
+              {
+                "entry_idx": 678,
+                "exit_idx": 679,
+                "direction": "LONG",
+                "pnl_pct": -0.0614,
+                "exit_reason": "SIGNAL"
+              }
+            ]
+          },
+          "ETHUSDT": {
+            "win_rate": 0.475,
+            "avg_win_pct": 2.4322,
+            "avg_loss_pct": 1.8662,
+            "profit_factor": 1.1791,
+            "sharpe_ratio": 4.6663,
+            "max_drawdown_pct": 16.2093,
+            "total_return_pct": 5.4488,
+            "total_trades": 40,
+            "wins": 19,
+            "losses": 21,
+            "overall_fitness": 0.5327,
+            "final_capital": 10544.88,
+            "trades": [
+              {
+                "entry_idx": 638,
+                "exit_idx": 655,
+                "direction": "SHORT",
+                "pnl_pct": 1.9176,
+                "exit_reason": "SIGNAL"
+              },
+              {
+                "entry_idx": 655,
+                "exit_idx": 656,
+                "direction": "LONG",
+                "pnl_pct": -0.5254,
+                "exit_reason": "SIGNAL"
+              },
+              {
+                "entry_idx": 658,
+                "exit_idx": 678,
+                "direction": "SHORT",
+                "pnl_pct": 4.3767,
+                "exit_reason": "SIGNAL"
+              },
+              {
+                "entry_idx": 678,
+                "exit_idx": 681,
+                "direction": "LONG",
+                "pnl_pct": -0.9464,
+                "exit_reason": "SIGNAL"
+              },
+              {
+                "entry_idx": 684,
+                "exit_idx": 714,
+                "direction": "SHORT",
+                "pnl_pct": 1.6341,
+                "exit_reason": "SIGNAL"
+              },
+              {
+                "entry_idx": 714,
+                "exit_idx": 718,
+                "direction": "LONG",
+                "pnl_pct": 0.094,
+                "exit_reason": "SIGNAL"
+              },
+              {
+                "entry_idx": 722,
+                "exit_idx": 723,
+                "direction": "LONG",
+                "pnl_pct": -1.3549,
+                "exit_reason": "SIGNAL"
+              },
+              {
+                "entry_idx": 724,
+                "exit_idx": 726,
+                "direction": "LONG",
+                "pnl_pct": -0.2396,
+                "exit_reason": "SIGNAL"
+              },
+              {
+                "entry_idx": 728,
+                "exit_idx": 734,
+                "direction": "SHORT",
+                "pnl_pct": -0.5268,
+                "exit_reason": "SIGNAL"
+              },
+              {
+                "entry_idx": 734,
+                "exit_idx": 735,
+                "direction": "LONG",
+                "pnl_pct": -0.5139,
+                "exit_reason": "SIGNAL"
+              }
+            ]
+          },
+          "SOLUSDT": {
+            "win_rate": 0.5278,
+            "avg_win_pct": 3.4751,
+            "avg_loss_pct": 2.5722,
+            "profit_factor": 1.51,
+            "sharpe_ratio": 12.7576,
+            "max_drawdown_pct": 10.9613,
+            "total_return_pct": 21.7646,
+            "total_trades": 36,
+            "wins": 19,
+            "losses": 17,
+            "overall_fitness": 0.6431,
+            "final_capital": 12176.46,
+            "trades": [
+              {
+                "entry_idx": 539,
+                "exit_idx": 545,
+                "direction": "SHORT",
+                "pnl_pct": -5.7224,
+                "exit_reason": "SL"
+              },
+              {
+                "entry_idx": 547,
+                "exit_idx": 564,
+                "direction": "SHORT",
+                "pnl_pct": 6.6621,
+                "exit_reason": "TP"
+              },
+              {
+                "entry_idx": 568,
+                "exit_idx": 583,
+                "direction": "SHORT",
+                "pnl_pct": -4.6353,
+                "exit_reason": "SL"
+              },
+              {
+                "entry_idx": 583,
+                "exit_idx": 584,
+                "direction": "LONG",
+                "pnl_pct": -0.1099,
+                "exit_reason": "SIGNAL"
+              },
+              {
+                "entry_idx": 587,
+                "exit_idx": 631,
+                "direction": "SHORT",
+                "pnl_pct": -6.2354,
+                "exit_reason": "SL"
+              },
+              {
+                "entry_idx": 634,
+                "exit_idx": 676,
+                "direction": "SHORT",
+                "pnl_pct": 6.1975,
+                "exit_reason": "TP"
+              },
+              {
+                "entry_idx": 676,
+                "exit_idx": 678,
+                "direction": "SHORT",
+                "pnl_pct": 2.2633,
+                "exit_reason": "SIGNAL"
+              },
+              {
+                "entry_idx": 678,
+                "exit_idx": 680,
+                "direction": "LONG",
+                "pnl_pct": -0.1763,
+                "exit_reason": "SIGNAL"
+              },
+              {
+                "entry_idx": 685,
+                "exit_idx": 734,
+                "direction": "SHORT",
+                "pnl_pct": 3.0224,
+                "exit_reason": "SIGNAL"
+              },
+              {
+                "entry_idx": 734,
+                "exit_idx": 736,
+                "direction": "LONG",
+                "pnl_pct": 0.2391,
+                "exit_reason": "SIGNAL"
+              }
+            ]
+          },
+          "AVAXUSDT": {
+            "win_rate": 0.5833,
+            "avg_win_pct": 2.6792,
+            "avg_loss_pct": 2.6032,
+            "profit_factor": 1.4409,
+            "sharpe_ratio": 10.6848,
+            "max_drawdown_pct": 9.8997,
+            "total_return_pct": 16.2146,
+            "total_trades": 36,
+            "wins": 21,
+            "losses": 15,
+            "overall_fitness": 0.641,
+            "final_capital": 11621.46,
+            "trades": [
+              {
+                "entry_idx": 550,
+                "exit_idx": 583,
+                "direction": "SHORT",
+                "pnl_pct": -1.5072,
+                "exit_reason": "SIGNAL"
+              },
+              {
+                "entry_idx": 583,
+                "exit_idx": 584,
+                "direction": "LONG",
+                "pnl_pct": 0.5527,
+                "exit_reason": "SIGNAL"
+              },
+              {
+                "entry_idx": 585,
+                "exit_idx": 621,
+                "direction": "SHORT",
+                "pnl_pct": 2.2784,
+                "exit_reason": "SIGNAL"
+              },
+              {
+                "entry_idx": 621,
+                "exit_idx": 622,
+                "direction": "LONG",
+                "pnl_pct": 0.1315,
+                "exit_reason": "SIGNAL"
+              },
+              {
+                "entry_idx": 623,
+                "exit_idx": 631,
+                "direction": "SHORT",
+                "pnl_pct": -6.0824,
+                "exit_reason": "SL"
+              },
+              {
+                "entry_idx": 631,
+                "exit_idx": 677,
+                "direction": "SHORT",
+                "pnl_pct": 6.2815,
+                "exit_reason": "TP"
+              },
+              {
+                "entry_idx": 677,
+                "exit_idx": 679,
+                "direction": "LONG",
+                "pnl_pct": -1.4101,
+                "exit_reason": "SIGNAL"
+              },
+              {
+                "entry_idx": 681,
+                "exit_idx": 734,
+                "direction": "SHORT",
+                "pnl_pct": 0.5848,
+                "exit_reason": "SIGNAL"
+              },
+              {
+                "entry_idx": 734,
+                "exit_idx": 739,
+                "direction": "LONG",
+                "pnl_pct": 1.1559,
+                "exit_reason": "SIGNAL"
+              },
+              {
+                "entry_idx": 741,
+                "exit_idx": 743,
+                "direction": "LONG",
+                "pnl_pct": -1.6115,
+                "exit_reason": "SIGNAL"
+              }
+            ]
+          },
+          "DOGEUSDT": {
+            "win_rate": 0.6591,
+            "avg_win_pct": 2.6644,
+            "avg_loss_pct": 2.03,
+            "profit_factor": 2.5376,
+            "sharpe_ratio": 27.0004,
+            "max_drawdown_pct": 10.7296,
+            "total_return_pct": 56.1411,
+            "total_trades": 44,
+            "wins": 29,
+            "losses": 15,
+            "overall_fitness": 0.8303,
+            "final_capital": 15614.11,
+            "trades": [
+              {
+                "entry_idx": 627,
+                "exit_idx": 630,
+                "direction": "SHORT",
+                "pnl_pct": -3.3853,
+                "exit_reason": "SIGNAL"
+              },
+              {
+                "entry_idx": 630,
+                "exit_idx": 631,
+                "direction": "LONG",
+                "pnl_pct": 3.8004,
+                "exit_reason": "SIGNAL"
+              },
+              {
+                "entry_idx": 631,
+                "exit_idx": 632,
+                "direction": "LONG",
+                "pnl_pct": 0.3654,
+                "exit_reason": "SIGNAL"
+              },
+              {
+                "entry_idx": 636,
+                "exit_idx": 647,
+                "direction": "SHORT",
+                "pnl_pct": 6.1882,
+                "exit_reason": "TP"
+              },
+              {
+                "entry_idx": 650,
+                "exit_idx": 677,
+                "direction": "SHORT",
+                "pnl_pct": 6.0545,
+                "exit_reason": "TP"
+              },
+              {
+                "entry_idx": 677,
+                "exit_idx": 681,
+                "direction": "LONG",
+                "pnl_pct": -1.5977,
+                "exit_reason": "SIGNAL"
+              },
+              {
+                "entry_idx": 684,
+                "exit_idx": 702,
+                "direction": "SHORT",
+                "pnl_pct": 0.8653,
+                "exit_reason": "SIGNAL"
+              },
+              {
+                "entry_idx": 702,
+                "exit_idx": 703,
+                "direction": "LONG",
+                "pnl_pct": -0.2666,
+                "exit_reason": "SIGNAL"
+              },
+              {
+                "entry_idx": 705,
+                "exit_idx": 734,
+                "direction": "SHORT",
+                "pnl_pct": 0.9385,
+                "exit_reason": "SIGNAL"
+              },
+              {
+                "entry_idx": 734,
+                "exit_idx": 740,
+                "direction": "LONG",
+                "pnl_pct": 0.8174,
+                "exit_reason": "SIGNAL"
+              }
+            ]
+          }
+        }
+      },
+      "dna_hash": "f7a6f39736e4a6c0"
+    }
+  ]
+}

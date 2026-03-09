@@ -651,19 +651,48 @@ Not a fixed strategy list — a **combinatorial engine** that evolves strategy p
 
 Expression tree DNA evolution — invents novel indicator formulas from 26 market inputs using GP primitives (add, sub, mul, div, sin, cos, tanh, log, sqrt). Each strategy has a buy tree + sell tree that are crossbred and mutated across generations.
 
-**Latest Runs (Runs #6-#7 — 2026-03-09):** Pop=60, Gens=15, 5 symbols, seeded from 20+ Hall of Fame winners
+**Latest Runs (Runs #6-#21 — 2026-03-09):** Pop=60, Gens=15, 5 symbols, seeded from 20+ Hall of Fame winners
 
 | Rank | Strategy | Best Symbol | WR | Sharpe | Fitness | Run |
 |------|----------|-------------|-----|--------|---------|-----|
-| 1 | GPX_Gen15_f26819 | SOLUSDT | **84.6%** | 34.86 | 0.730 | #6 |
-| 2 | GPX_Gen12_156f51 | DOGEUSDT | 78.6% | 39.60 | 0.730 | #6 |
-| 3 | GPX_Gen15_442ee3 | DOGEUSDT | 80.0% | 26.88 | 0.521 | #7 |
-| 4 | GPX_Gen15_b70f64 | DOGEUSDT | 80.0% | 24.15 | 0.511 | #7 |
-| 5 | GPM_Gen15_3d2e0f | DOGEUSDT | 78.1% | 32.50 | 0.729 | #6 |
+| 1 | GPX_Gen13_c363e8 | SOLUSDT | **87.0%** | **60.78** | 0.730 | #14 |
+| 2 | GPX_Gen15_529058 | SOLUSDT | 86.2% | 38.98 | 0.745 | #14 |
+| 3 | GPX_Gen15_e6722f | SOLUSDT | 85.7% | 42.14 | 0.754 | #14 |
+| 4 | GPX_Gen15_f26819 | SOLUSDT | 84.6% | 34.86 | 0.730 | #6 |
+| 5 | GPX_Gen14_a51ad2 | SOLUSDT | 84.6% | 48.09 | 0.742 | #14 |
 
-**PRODUCTION CANDIDATE:** `GPX_Gen15_f26819` — SHORT SOLUSDT @ 84.6% WR, Sharpe 34.86, confidence 1.000
+**PRODUCTION CANDIDATES (30 strategies >80% WR or >50 Sharpe in Run #14):**
+- `GPX_Gen13_c363e8` — SHORT SOLUSDT @ **87.0% WR, Sharpe 60.78** — NEW ALL-TIME BEST (both WR and Sharpe records)
+- `GPX_Gen15_529058` — SHORT SOLUSDT @ 86.2% WR, Sharpe 38.98 (Run #14)
+- `GPX_Gen15_e6722f` — SHORT SOLUSDT @ 85.7% WR, Sharpe 42.14 (Run #14)
+- BTC SHORT @ 84.2% WR, Sharpe 62.8 | DOGE SHORT @ 85.7% WR | AVAX SHORT @ 81.0% WR
+- Prior: `GPX_Gen15_f26819` — SHORT SOLUSDT @ 84.6% WR (Run #6), `GPX_Gen14_324025` — SHORT DOGEUSDT @ 81.0% WR (Run #13)
 
-**Run #7 notes:** Best fitness 0.586 (vs #6: 0.730). Two DOGE strategies hit 80% WR. 100% SHORT across both runs — bearish market confirmed by all 9 DARWIN engines. ETH had highest consensus (23 SHORT signals from GP + 6 engines). Bonus strategies underperform evolved ones (best bonus 46.7% WR vs evolved 84.6%).
+**Run #9 notes:** Fitness 0.695. New all-time Sharpe record: **45.87** (ETH SHORT, GPX_Gen15_87e5d4). ETH dominated top 10 (7/10 strategies). Back to 100% SHORT after Run #8's LONG anomaly — confirms bearish trend is genuine. BTC 77.3% WR, ETH 77.8% WR. Consensus: 22-23 SHORT signals per symbol across GP + 6 other DARWIN engines.
+
+**Run #10 notes:** Fitness 0.614 (lowest of runs #6-#10). Champion: `GPX_Gen11_f67a01` — ETHUSDT 60.7% WR, Sharpe 12.05. Mixed direction split: 42% LONG / 58% SHORT — BTC and ETH flipped LONG while SOL, DOGE, AVAX stayed SHORT. Best WR 62.5% (AVAX), best Sharpe 15.0. No production candidates this run. Lower fitness may indicate market regime transition — monitoring next runs for confirmation.
+
+**Run #11 notes:** Fitness **0.7918** — NEW ALL-TIME BEST FITNESS. Champion: `GPX_Gen14_c71526` — DOGEUSDT 67.9% WR, Sharpe 28.86. Massive LONG flip: **94% LONG / 6% SHORT** — complete reversal from Run #9's 100% SHORT. BTC best WR 70.5%, DOGE 69.8%. Market regime confirmed shifting bullish. Bonus strategies still underperform (best 48.4% vs evolved 70.5%). Cross-engine consensus: DOGEUSDT SHORT remains strongest signal at 61.7% WR across 14 engine sources, but GP has flipped to LONG — potential divergence trade.
+
+**Run #12 notes:** Fitness 0.539 — cooldown run. Champion: `GPX_Gen12_9778ff` — DOGEUSDT 41.4% WR, Sharpe 19.33. Direction: **100% SHORT** — snapped back from Run #11's 94% LONG. Best WR only 50.0% (ETH, DOGE). Overwhelming SHORT consensus: 22-23 sources per symbol across 6 engines (GENESIS, ATLAS, LEGION, REBEL, VORTEX, PHOENIX). Run-to-run direction oscillation (#9 SHORT → #10 mixed → #11 LONG → #12 SHORT) suggests choppy/indecisive market regime. No production candidates.
+
+**Run #13 notes:** Fitness 0.661 — strong rebound from #12. Champion: `GPX_Gen14_324025` — **DOGEUSDT 81.0% WR, Sharpe 43.57 — PRODUCTION CANDIDATE** (2nd ever >80% WR). Direction: **100% SHORT**. DOGE dominated all top 10 strategies. DOGEUSDT SHORT now the strongest cross-engine consensus signal: 22 sources across 5 engines at 65.6% avg WR. All 5 symbols unanimously SHORT across 6 engines (22-23 sources each). Hall of Fame seeding paying off — Run #13 produced two top-5 all-time entries despite lower overall fitness than Run #11.
+
+**Run #14 notes:** Fitness 0.755 — BREAKTHROUGH RUN. **30 out of 50 picks are production candidates** (>80% WR or >50 Sharpe). NEW ALL-TIME RECORDS: **87.0% WR** (`GPX_Gen13_c363e8` SOL SHORT) and **Sharpe 60.78** (same strategy) — first-ever dual record holder. Also **BTC SHORT Sharpe 62.8**. SOL dominated all top 10 (best symbol avg 85.1% WR). Direction: **100% SHORT**. Per-symbol: SOL 85.1% avg, BTC 82.3%, DOGE 81.6%, AVAX 79.0%, ETH 68.7%. Run #14 replaced 4 of 5 all-time top strategies. Cross-engine consensus: DOGEUSDT SHORT strongest at 71.2% avg WR across 22 sources. Hall of Fame compounding is clearly accelerating — each run builds on prior winners.
+
+**Run #15 notes:** Fitness 0.627 — expected mean reversion after #14's peak. Champion: `GPM_Gen13_996d9f` — BTCUSDT 70.0% WR, Sharpe 13.25. Direction: **90% SHORT / 10% LONG** — ETH showing 4 LONG picks (40%), possible early divergence signal. BTC best symbol avg 68.3% WR. 7 generations of stagnation (gens 3-10) before late breakthrough — tougher fitness landscape this window. No production candidates. Cross-engine SHORT consensus holds firm at 22 sources per symbol.
+
+**Run #16 notes:** Fitness 0.716 — strong rebound. **2 production candidates**: `GPM_Gen14_f03f38` DOGE SHORT 84.0% WR Sharpe 33.45, SOL SHORT 81.5% WR. Direction: **100% SHORT** — ETH LONG divergence from #15 gone, full consensus restored. DOGE best symbol avg 73.3% WR, BTC 70.1%, SOL 68.4%. DOGE SHORT consensus across all engines at 67.4% avg WR (22 sources). Consistent production candidate output: Runs #13, #14, #16 all produced >80% WR strategies. Hall of Fame seeding maintaining quality floor.
+
+**Run #17 notes:** Fitness 0.600 — weakest since Run #12 (0.539). 8 generations of early stagnation (gens 0-7) before late recovery. Champion: `GPM_Gen12_04340d` — DOGEUSDT 60.0% WR, Sharpe 28.20. Direction: **100% SHORT**. WRs compressed: ETH 46.5% avg, SOL 47.4% avg — both below 50%, suggesting the SHORT edge is weakening on these pairs. DOGE and BTC still positive at 58.5% and 56.0%. Only 48 picks (2 filtered). No production candidates. Consensus WRs declining across the board — may signal approaching regime change.
+
+**Run #18 notes:** Fitness 0.693 — solid rebound from #17. Champion: `GPX_Gen15_5ca2dd` — AVAXUSDT 70.0% WR, Sharpe 26.06. **AVAX dominated top 10** (9/10 strategies) — new alpha symbol emerging. Direction: **100% SHORT**. All symbols recovered above 60% avg WR (AVAX 69.7%, DOGE 66.5%, SOL 65.5%, ETH 63.9%, BTC 61.1%) — Run #17's sub-50% WRs on ETH/SOL were transient. No production candidates but quality floor restored. DOGE SHORT consensus strongest at 64.3% across 22 sources.
+
+**Run #19 notes:** Fitness 0.689 — consistent with #18. Champion: `GPX_Gen14_43d872` — SOLUSDT 65.5% WR, Sharpe 17.47. **MAJOR DIRECTION SHIFT: 80% LONG / 20% SHORT** — first LONG-dominant run since #11 (94% LONG), ending 6 consecutive 100% SHORT runs (#13-#18). Every symbol uniformly 8L/2S split. BTC best avg WR 66.5%, best single pick BTC LONG 76.2%. SHORT consensus sources dropped from 22-23 to 14-15 — the bearish regime may be ending. No production candidates.
+
+**Run #20 notes:** Fitness 0.573 — weakest since #12. Direction: **98% SHORT** — Run #19's LONG flip reverted immediately. No production candidates.
+
+**Run #21 notes:** Fitness 0.683 — recovery. Champion: `GPX_Gen15_cd9c1f` — AVAXUSDT 60.0% WR, Sharpe 36.46. Direction: **94% LONG** — another LONG flip, now occurring every other run (#19 LONG → #20 SHORT → #21 LONG). Direction oscillation is accelerating — a hallmark of regime transition. LONG consensus building: ETHUSDT_LONG and SOLUSDT_LONG now at 12 sources each. SHORT consensus weakening (down to 13-15 from prior 21-23). BTC best avg 61.1%. No production candidates. **16 runs completed**: market direction increasingly uncertain, GP detecting genuine indecision in price action.
 
 ### 25c. All 9 DARWIN Evolution Engines
 
