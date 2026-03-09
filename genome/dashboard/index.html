@@ -110,6 +110,43 @@ tr:hover td{background:rgba(255,255,255,.02)}
 .loading .spinner{display:inline-block;width:20px;height:20px;border:2px solid var(--border);border-top-color:var(--atlas);border-radius:50%;animation:spin .8s linear infinite;margin-right:.5rem;vertical-align:middle}
 @keyframes spin{to{transform:rotate(360deg)}}
 
+/* Expandable pick rows */
+.pick-row{cursor:pointer;transition:background .15s}
+.pick-row:hover td{background:rgba(255,255,255,.04)}
+.pick-row.active td{background:rgba(0,170,255,.06)}
+.pick-detail-row{display:none}
+.pick-detail-row.open{display:table-row}
+.pick-detail-row td{padding:1rem 1.2rem;background:rgba(0,0,0,.2);border-top:none}
+.pick-detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.7rem}
+.pick-detail-item{background:rgba(255,255,255,.03);border-radius:6px;padding:.5rem .7rem}
+.pick-detail-item .dl{font-size:.65rem;text-transform:uppercase;color:var(--text-dim);letter-spacing:.04em}
+.pick-detail-item .dv{font-size:.95rem;font-weight:700;color:var(--text-bright)}
+
+/* Pick status badges */
+.pick-status{padding:2px 8px;border-radius:10px;font-size:.68rem;font-weight:700;text-transform:uppercase}
+.pick-status.active-pick{background:rgba(0,255,136,.12);color:var(--genesis)}
+.pick-status.tp-hit{background:rgba(0,255,136,.2);color:#00ff88;border:1px solid rgba(0,255,136,.3)}
+.pick-status.sl-hit{background:rgba(255,68,68,.2);color:#ff4444;border:1px solid rgba(255,68,68,.3)}
+.pick-status.expired{background:rgba(255,170,0,.12);color:var(--neutral)}
+
+/* Closed Picks Section */
+.closed-section{margin-top:1.5rem}
+.closed-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:.5rem}
+.closed-stats{display:flex;gap:1rem;font-size:.8rem}
+.closed-stats .stat-win{color:var(--positive);font-weight:600}
+.closed-stats .stat-loss{color:var(--negative);font-weight:600}
+.closed-stats .stat-total{color:var(--text-dim)}
+.clear-closed-btn{background:transparent;border:1px solid var(--border);color:var(--text-dim);padding:3px 10px;border-radius:6px;font-size:.72rem;cursor:pointer}
+.clear-closed-btn:hover{border-color:var(--phoenix);color:var(--phoenix)}
+
+/* Timestamp in table */
+.ts-cell{font-size:.75rem;color:var(--text-dim)}
+.ts-cell .ts-date{color:var(--text);font-weight:500}
+
+/* Price cells */
+.price-cell{font-family:'SF Mono','Fira Code',monospace;font-size:.82rem}
+.price-cell.no-data{color:var(--text-dim);font-style:italic;font-family:inherit}
+
 /* Responsive */
 @media(max-width:768px){
   .header h1{font-size:1.8rem}
@@ -117,6 +154,7 @@ tr:hover td{background:rgba(255,255,255,.02)}
   .evo-stats-grid{grid-template-columns:1fr 1fr}
   .tabs{flex-wrap:wrap}
   .tab-btn{font-size:.8rem;padding:.5rem .8rem}
+  .pick-detail-grid{grid-template-columns:1fr 1fr}
 }
 </style>
 </head>
@@ -203,14 +241,31 @@ tr:hover td{background:rgba(255,255,255,.02)}
   </div>
 
   <!-- Live Picks Table -->
-  <div class="section-title">Live Picks — All Engines</div>
+  <div class="section-title">Active Picks — All Engines</div>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Symbol</th><th>Direction</th><th>Confidence</th><th>Strategy</th><th>Engine</th><th>Win Rate</th><th>Sharpe</th></tr></thead>
+      <thead><tr><th>Symbol</th><th>Direction</th><th>Date/Time (EST)</th><th>Entry</th><th>TP</th><th>SL</th><th>Confidence</th><th>Engine</th><th>Status</th></tr></thead>
       <tbody id="picksBody">
-        <tr><td colspan="7" class="loading"><span class="spinner"></span> Loading picks...</td></tr>
+        <tr><td colspan="9" class="loading"><span class="spinner"></span> Loading picks...</td></tr>
       </tbody>
     </table>
+  </div>
+
+  <!-- Closed Picks Table -->
+  <div class="closed-section">
+    <div class="section-title">Closed Picks — TP/SL Resolved</div>
+    <div class="closed-header">
+      <div class="closed-stats" id="closedStats"></div>
+      <button class="clear-closed-btn" onclick="clearClosedPicks()">Clear History</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Symbol</th><th>Direction</th><th>Opened (EST)</th><th>Closed (EST)</th><th>Entry</th><th>Exit</th><th>Result</th><th>P/L %</th><th>Engine</th></tr></thead>
+        <tbody id="closedBody">
+          <tr><td colspan="9" style="text-align:center;color:var(--text-dim);padding:1.5rem">No closed picks yet</td></tr>
+        </tbody>
+      </table>
+    </div>
   </div>
 
   <!-- Evolution Stats -->
@@ -324,8 +379,47 @@ const DATA_BASE_LOCAL = '../data/';
 const DATA_BASE_GH = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/genome/data/';
 const ENGINES = ['genesis','atlas','nexus','legion','phoenix'];
 const ENGINE_COLORS = {genesis:'#00ff88',atlas:'#00aaff',nexus:'#ff6600',legion:'#cc44ff',phoenix:'#ff4444'};
+const ENGINE_NAMES_MAP = {
+  genetic_programmer:'genesis', gp:'genesis', audit_ensemble:'nexus', audit:'nexus',
+  mape:'atlas', map_elites:'atlas', ensemble:'legion', ensemble_coevolution:'legion',
+  failure_evolver:'phoenix', failure:'phoenix'
+};
+const CLOSED_PICKS_KEY = 'darwin_closed_picks';
+const TRACKED_PICKS_KEY = 'darwin_tracked_picks';
 
 let allPicks = [];
+let closedPicks = [];
+let trackedPicks = {};
+
+// Load persisted state from localStorage
+function loadPersistedState() {
+  try {
+    closedPicks = JSON.parse(localStorage.getItem(CLOSED_PICKS_KEY) || '[]');
+    trackedPicks = JSON.parse(localStorage.getItem(TRACKED_PICKS_KEY) || '{}');
+  } catch(e) { closedPicks = []; trackedPicks = {}; }
+}
+
+function savePersistedState() {
+  try {
+    // Keep max 200 closed picks
+    if (closedPicks.length > 200) closedPicks = closedPicks.slice(-200);
+    localStorage.setItem(CLOSED_PICKS_KEY, JSON.stringify(closedPicks));
+    localStorage.setItem(TRACKED_PICKS_KEY, JSON.stringify(trackedPicks));
+  } catch(e) {}
+}
+
+function clearClosedPicks() {
+  if (!confirm('Clear all closed pick history?')) return;
+  closedPicks = [];
+  trackedPicks = {};
+  savePersistedState();
+  renderClosedPicks();
+}
+
+// Generate a unique key for a pick to track it
+function pickKey(p) {
+  return (p.symbol||'') + '_' + (p.engine||p.source_system||'') + '_' + (p.strategy||'') + '_' + (p.direction||'');
+}
 
 function timeAgo(ts) {
   if (!ts) return '—';
@@ -338,16 +432,41 @@ function timeAgo(ts) {
   return Math.floor(s/86400) + 'd ago';
 }
 
+function toEST(ts) {
+  if (!ts) return { date: '—', time: '', full: '—' };
+  const d = new Date(ts);
+  if (isNaN(d)) return { date: ts, time: '', full: ts };
+  const opts = { timeZone: 'America/New_York' };
+  const datePart = d.toLocaleDateString('en-US', { ...opts, month: 'short', day: 'numeric', year: 'numeric' });
+  const timePart = d.toLocaleTimeString('en-US', { ...opts, hour: 'numeric', minute: '2-digit', hour12: true });
+  return { date: datePart, time: timePart, full: datePart + ' ' + timePart + ' EST' };
+}
+
 function fmt(v, dec=2) {
   if (v === null || v === undefined || v === '') return '—';
   const n = parseFloat(v);
   return isNaN(n) ? v : n.toFixed(dec);
 }
 
+function fmtPrice(v, symbol) {
+  if (!v || v === 0) return null;
+  const n = parseFloat(v);
+  if (isNaN(n) || n === 0) return null;
+  // Determine decimal places based on price magnitude
+  if (n >= 1000) return '$' + n.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+  if (n >= 1) return '$' + n.toFixed(4);
+  return '$' + n.toFixed(6);
+}
+
 function pct(v) {
   if (v === null || v === undefined) return '—';
   const n = parseFloat(v);
   return isNaN(n) ? v : (n * (n <= 1 ? 100 : 1)).toFixed(1) + '%';
+}
+
+function resolveEngine(p) {
+  const raw = (p.engine || p.source_system || 'unknown').toLowerCase();
+  return ENGINE_NAMES_MAP[raw] || raw;
 }
 
 async function fetchJSON(url) {
@@ -359,10 +478,111 @@ async function fetchJSON(url) {
 }
 
 async function fetchData(filename) {
-  // Try local relative path first (FTP deploy), then GitHub raw
   let data = await fetchJSON(DATA_BASE_LOCAL + filename);
   if (!data) data = await fetchJSON(DATA_BASE_GH + filename);
   return data;
+}
+
+// Fetch live price from Binance for TP/SL checking
+async function fetchLivePrice(symbol) {
+  try {
+    const r = await fetch('https://api.binance.com/api/v3/ticker/price?symbol=' + symbol);
+    if (r.ok) {
+      const d = await r.json();
+      return parseFloat(d.price);
+    }
+  } catch {}
+  try {
+    const r = await fetch('https://data-api.binance.vision/api/v3/ticker/price?symbol=' + symbol);
+    if (r.ok) {
+      const d = await r.json();
+      return parseFloat(d.price);
+    }
+  } catch {}
+  return null;
+}
+
+// Check if any active picks have hit TP or SL
+async function checkTPSL(picks) {
+  if (!picks || picks.length === 0) return;
+  const symbols = [...new Set(picks.map(p => p.symbol).filter(Boolean))];
+  const prices = {};
+  await Promise.all(symbols.map(async sym => {
+    const price = await fetchLivePrice(sym);
+    if (price) prices[sym] = price;
+  }));
+
+  let changed = false;
+  for (const p of picks) {
+    const key = pickKey(p);
+    const price = prices[p.symbol];
+    if (!price) continue;
+
+    const entry = parseFloat(p.entry_price) || 0;
+    const tp = parseFloat(p.take_profit) || 0;
+    const sl = parseFloat(p.stop_loss) || 0;
+    const dir = (p.direction || '').toUpperCase();
+
+    // Calculate TP/SL from percentages if absolute values are 0 but percentages exist
+    let effectiveTP = tp;
+    let effectiveSL = sl;
+    if (entry > 0) {
+      if (tp === 0 && p.tp_pct) {
+        effectiveTP = dir === 'LONG' ? entry * (1 + p.tp_pct) : entry * (1 - p.tp_pct);
+      }
+      if (sl === 0 && p.sl_pct) {
+        effectiveSL = dir === 'LONG' ? entry * (1 - p.sl_pct) : entry * (1 + p.sl_pct);
+      }
+    }
+
+    if (effectiveTP === 0 && effectiveSL === 0) continue;
+    if (trackedPicks[key] && trackedPicks[key].closed) continue;
+
+    // Track this pick if not already tracked
+    if (!trackedPicks[key]) {
+      trackedPicks[key] = {
+        symbol: p.symbol,
+        direction: dir,
+        entry_price: entry || price,
+        take_profit: effectiveTP,
+        stop_loss: effectiveSL,
+        engine: resolveEngine(p),
+        strategy: p.strategy,
+        opened: p.timestamp || new Date().toISOString(),
+        closed: false
+      };
+      changed = true;
+    }
+
+    const tracked = trackedPicks[key];
+    const entryP = tracked.entry_price || price;
+    let result = null;
+
+    if (dir === 'LONG') {
+      if (effectiveTP > 0 && price >= effectiveTP) result = 'TP_HIT';
+      else if (effectiveSL > 0 && price <= effectiveSL) result = 'SL_HIT';
+    } else if (dir === 'SHORT') {
+      if (effectiveTP > 0 && price <= effectiveTP) result = 'TP_HIT';
+      else if (effectiveSL > 0 && price >= effectiveSL) result = 'SL_HIT';
+    }
+
+    if (result) {
+      const pnlPct = dir === 'LONG'
+        ? ((price - entryP) / entryP * 100)
+        : ((entryP - price) / entryP * 100);
+      tracked.closed = true;
+      tracked.close_time = new Date().toISOString();
+      tracked.close_price = price;
+      tracked.result = result;
+      tracked.pnl_pct = pnlPct;
+      closedPicks.push({ ...tracked });
+      changed = true;
+    }
+  }
+  if (changed) {
+    savePersistedState();
+    renderClosedPicks();
+  }
 }
 
 function updateEngineCard(engine, data) {
@@ -373,8 +593,8 @@ function updateEngineCard(engine, data) {
     document.getElementById(pre+'-statustext').textContent = 'Data file not found';
     return;
   }
-  document.getElementById(pre+'-lastrun').textContent = timeAgo(data.last_run || data.timestamp);
-  document.getElementById(pre+'-picks').textContent = data.picks_count || (data.picks ? data.picks.length : 0);
+  document.getElementById(pre+'-lastrun').textContent = timeAgo(data.last_run || data.generated_at || data.timestamp);
+  document.getElementById(pre+'-picks').textContent = data.picks_count || data.total_picks || (data.picks ? data.picks.length : 0);
   document.getElementById(pre+'-fitness').textContent = fmt(data.best_fitness);
 
   if (engine === 'atlas') {
@@ -404,27 +624,124 @@ function updateEngineCard(engine, data) {
   }
 }
 
+function togglePickDetail(idx) {
+  const row = document.getElementById('pick-detail-' + idx);
+  const mainRow = document.getElementById('pick-row-' + idx);
+  if (!row) return;
+  row.classList.toggle('open');
+  mainRow.classList.toggle('active');
+}
+
 function renderPicks(picks) {
   const tbody = document.getElementById('picksBody');
   if (!picks || picks.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text-dim);padding:1.5rem">No active picks from any engine</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--text-dim);padding:1.5rem">No active picks from any engine</td></tr>';
     return;
   }
-  picks.sort((a,b) => (b.confidence||0) - (a.confidence||0));
-  tbody.innerHTML = picks.map(p => {
-    const eng = (p.engine || 'unknown').toLowerCase();
+  // Filter out picks that have been closed via TP/SL tracking
+  const activePicks = picks.filter(p => {
+    const key = pickKey(p);
+    return !trackedPicks[key] || !trackedPicks[key].closed;
+  });
+
+  activePicks.sort((a,b) => (b.confidence||0) - (a.confidence||0));
+  let html = '';
+  activePicks.forEach((p, idx) => {
+    const eng = resolveEngine(p);
     const conf = parseFloat(p.confidence||0);
     const confPct = (conf <= 1 ? conf*100 : conf).toFixed(0);
     const barW = Math.min(confPct, 100);
     const barColor = ENGINE_COLORS[eng] || '#888';
-    return `<tr>
+    const dir = (p.direction||'—').toUpperCase();
+    const ts = toEST(p.timestamp);
+
+    // Entry price: use entry_price field, or try to derive
+    const entry = parseFloat(p.entry_price) || 0;
+    const entryStr = fmtPrice(entry, p.symbol);
+
+    // TP/SL: use absolute values or derive from percentages
+    let tp = parseFloat(p.take_profit) || 0;
+    let sl = parseFloat(p.stop_loss) || 0;
+    if (entry > 0 && tp === 0 && p.tp_pct) tp = dir === 'LONG' ? entry * (1 + p.tp_pct) : entry * (1 - p.tp_pct);
+    if (entry > 0 && sl === 0 && p.sl_pct) sl = dir === 'LONG' ? entry * (1 - p.sl_pct) : entry * (1 + p.sl_pct);
+    const tpStr = fmtPrice(tp, p.symbol);
+    const slStr = fmtPrice(sl, p.symbol);
+
+    html += `<tr class="pick-row" id="pick-row-${idx}" onclick="togglePickDetail(${idx})">
       <td style="font-weight:600;color:var(--text-bright)">${p.symbol || '—'}</td>
-      <td class="${(p.direction||'').toLowerCase()==='long'?'dir-long':'dir-short'}">${(p.direction||'—').toUpperCase()}</td>
+      <td class="${dir==='LONG'?'dir-long':'dir-short'}">${dir}</td>
+      <td class="ts-cell"><span class="ts-date">${ts.date}</span><br>${ts.time} EST</td>
+      <td class="price-cell${entryStr?'':' no-data'}">${entryStr || 'pending'}</td>
+      <td class="price-cell${tpStr?'':' no-data'}" style="${tpStr?'color:var(--positive)':''}">${tpStr || '—'}</td>
+      <td class="price-cell${slStr?'':' no-data'}" style="${slStr?'color:var(--negative)':''}">${slStr || '—'}</td>
       <td>${confPct}%<span class="confidence-bar" style="width:${barW}px;background:${barColor}"></span></td>
-      <td>${p.strategy || '—'}</td>
-      <td><span class="engine-tag ${eng}">${(p.engine||'—').toUpperCase()}</span></td>
-      <td>${pct(p.win_rate)}</td>
-      <td>${fmt(p.sharpe)}</td>
+      <td><span class="engine-tag ${eng}">${eng.toUpperCase()}</span></td>
+      <td><span class="pick-status active-pick">ACTIVE</span></td>
+    </tr>`;
+
+    // Expandable detail row
+    html += `<tr class="pick-detail-row" id="pick-detail-${idx}">
+      <td colspan="9">
+        <div class="pick-detail-grid">
+          <div class="pick-detail-item"><div class="dl">Strategy</div><div class="dv">${p.strategy || '—'}</div></div>
+          <div class="pick-detail-item"><div class="dl">Win Rate</div><div class="dv" style="color:${(parseFloat(p.win_rate)||0)>=0.5?'var(--positive)':'var(--negative)'}">${pct(p.win_rate)}</div></div>
+          <div class="pick-detail-item"><div class="dl">Sharpe Ratio</div><div class="dv">${fmt(p.sharpe_ratio || p.sharpe)}</div></div>
+          <div class="pick-detail-item"><div class="dl">Profit Factor</div><div class="dv">${fmt(p.profit_factor)}</div></div>
+          <div class="pick-detail-item"><div class="dl">Total Trades</div><div class="dv">${p.total_trades || p.trades || '—'}</div></div>
+          <div class="pick-detail-item"><div class="dl">Max Drawdown</div><div class="dv" style="color:var(--negative)">${p.max_drawdown_pct ? fmt(p.max_drawdown_pct) + '%' : '—'}</div></div>
+          <div class="pick-detail-item"><div class="dl">TP %</div><div class="dv" style="color:var(--positive)">${p.tp_pct ? (p.tp_pct * 100).toFixed(2) + '%' : '—'}</div></div>
+          <div class="pick-detail-item"><div class="dl">SL %</div><div class="dv" style="color:var(--negative)">${p.sl_pct ? (p.sl_pct * 100).toFixed(2) + '%' : '—'}</div></div>
+          <div class="pick-detail-item"><div class="dl">Generation</div><div class="dv">${p.generation || '—'}</div></div>
+          <div class="pick-detail-item"><div class="dl">DNA Hash</div><div class="dv" style="font-size:.75rem;font-family:monospace;color:var(--atlas)">${p.dna_hash || '—'}</div></div>
+          <div class="pick-detail-item"><div class="dl">Source System</div><div class="dv">${p.source_system || p.engine || '—'}</div></div>
+          <div class="pick-detail-item"><div class="dl">Signal Age</div><div class="dv">${timeAgo(p.timestamp)}</div></div>
+        </div>
+      </td>
+    </tr>`;
+  });
+  if (!html) html = '<tr><td colspan="9" style="text-align:center;color:var(--text-dim);padding:1.5rem">No active picks — all have been closed via TP/SL</td></tr>';
+  tbody.innerHTML = html;
+}
+
+function renderClosedPicks() {
+  const tbody = document.getElementById('closedBody');
+  const statsEl = document.getElementById('closedStats');
+  if (!closedPicks || closedPicks.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--text-dim);padding:1.5rem">No closed picks yet — picks close when live price hits TP or SL</td></tr>';
+    statsEl.innerHTML = '';
+    return;
+  }
+
+  const wins = closedPicks.filter(p => p.result === 'TP_HIT').length;
+  const losses = closedPicks.filter(p => p.result === 'SL_HIT').length;
+  const totalPnl = closedPicks.reduce((s, p) => s + (p.pnl_pct || 0), 0);
+  statsEl.innerHTML = `
+    <span class="stat-win">W: ${wins}</span>
+    <span class="stat-loss">L: ${losses}</span>
+    <span class="stat-total">Total: ${closedPicks.length}</span>
+    <span style="color:${totalPnl>=0?'var(--positive)':'var(--negative)'}">Net P/L: ${totalPnl>=0?'+':''}${totalPnl.toFixed(2)}%</span>
+  `;
+
+  // Sort by close time descending (most recent first)
+  const sorted = [...closedPicks].sort((a,b) => new Date(b.close_time||0) - new Date(a.close_time||0));
+  tbody.innerHTML = sorted.map(p => {
+    const eng = p.engine || 'unknown';
+    const openTs = toEST(p.opened);
+    const closeTs = toEST(p.close_time);
+    const isWin = p.result === 'TP_HIT';
+    const pnl = p.pnl_pct || 0;
+    const entryStr = fmtPrice(p.entry_price, p.symbol) || '—';
+    const exitStr = fmtPrice(p.close_price, p.symbol) || '—';
+    return `<tr>
+      <td style="font-weight:600;color:var(--text-bright)">${p.symbol}</td>
+      <td class="${p.direction==='LONG'?'dir-long':'dir-short'}">${p.direction}</td>
+      <td class="ts-cell"><span class="ts-date">${openTs.date}</span><br>${openTs.time} EST</td>
+      <td class="ts-cell"><span class="ts-date">${closeTs.date}</span><br>${closeTs.time} EST</td>
+      <td class="price-cell">${entryStr}</td>
+      <td class="price-cell">${exitStr}</td>
+      <td><span class="pick-status ${isWin?'tp-hit':'sl-hit'}">${isWin?'TP HIT':'SL HIT'}</span></td>
+      <td style="font-weight:700;color:${pnl>=0?'var(--positive)':'var(--negative)'}">${pnl>=0?'+':''}${pnl.toFixed(2)}%</td>
+      <td><span class="engine-tag ${eng}">${eng.toUpperCase()}</span></td>
     </tr>`;
   }).join('');
 }
@@ -449,7 +766,7 @@ function renderConsensus(picks) {
   html += '<table style="width:100%"><thead><tr><th>Symbol</th><th>Engines</th><th>Avg Confidence</th><th>Direction</th><th>Avg Win Rate</th></tr></thead><tbody>';
   consensus.sort((a,b) => b[1].length - a[1].length);
   consensus.forEach(([sym, arr]) => {
-    const engines = arr.map(p => `<span class="engine-tag ${(p.engine||'').toLowerCase()}">${(p.engine||'').toUpperCase()}</span>`).join(' ');
+    const engines = arr.map(p => `<span class="engine-tag ${resolveEngine(p)}">${resolveEngine(p).toUpperCase()}</span>`).join(' ');
     const avgConf = arr.reduce((s,p) => s + (parseFloat(p.confidence)||0), 0) / arr.length;
     const avgWR = arr.reduce((s,p) => s + (parseFloat(p.win_rate)||0), 0) / arr.length;
     const dirs = arr.map(p => (p.direction||'').toLowerCase());
@@ -475,7 +792,7 @@ function updateEvoStats(engineData, picks) {
     totalStrats += parseInt(d.strategies_count || d.strategies || 0);
     const f = parseFloat(d.best_fitness || 0);
     if (f > bestFit) bestFit = f;
-    totalPicks += d.picks_count || (d.picks ? d.picks.length : 0);
+    totalPicks += d.picks_count || d.total_picks || (d.picks ? d.picks.length : 0);
     if (e === 'atlas' && (d.archive_coverage || d.coverage)) coverage = pct(d.archive_coverage || d.coverage);
   });
   (picks||[]).forEach(p => {
@@ -490,6 +807,7 @@ function updateEvoStats(engineData, picks) {
 }
 
 async function loadData() {
+  loadPersistedState();
   const engineData = {};
   const files = {
     genesis: 'gp_active_picks.json',
@@ -509,23 +827,38 @@ async function loadData() {
     updateEngineCard(e, results[i]);
   });
 
+  // Collect all picks from all engines (prefer individual engine files for richer data)
   allPicks = [];
-  const universal = results[4];
-  if (universal && Array.isArray(universal.picks || universal)) {
-    allPicks = universal.picks || universal;
-  } else {
-    ENGINES.forEach(e => {
-      const d = engineData[e];
-      if (d && d.picks) {
-        d.picks.forEach(p => { p.engine = p.engine || e; allPicks.push(p); });
+  ENGINES.forEach(e => {
+    const d = engineData[e];
+    if (d && d.picks) {
+      d.picks.forEach(p => { p.engine = p.engine || e; allPicks.push(p); });
+    }
+  });
+
+  // If no per-engine picks, fall back to universal
+  if (allPicks.length === 0) {
+    const universal = results[5];
+    if (universal) {
+      const uPicks = universal.picks || universal.picks_by_engine;
+      if (Array.isArray(uPicks)) {
+        allPicks = uPicks;
+      } else if (uPicks && typeof uPicks === 'object') {
+        Object.entries(uPicks).forEach(([eng, picks]) => {
+          if (Array.isArray(picks)) picks.forEach(p => { p.engine = p.engine || eng; allPicks.push(p); });
+        });
       }
-    });
+    }
   }
 
+  // Check TP/SL against live prices
+  await checkTPSL(allPicks);
+
   renderPicks(allPicks);
+  renderClosedPicks();
   renderConsensus(allPicks);
   updateEvoStats(engineData, allPicks);
-  document.getElementById('lastUpdate').textContent = new Date().toLocaleTimeString();
+  document.getElementById('lastUpdate').textContent = new Date().toLocaleTimeString('en-US', {timeZone:'America/New_York'}) + ' EST';
 }
 
 function switchTab(id) {
