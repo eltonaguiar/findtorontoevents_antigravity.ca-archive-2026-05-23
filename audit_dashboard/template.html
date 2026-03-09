@@ -518,6 +518,9 @@ const sysLinks = {
   'genome': '/findcryptopairs/genome.html',
   'claude_gainer': '/updates/antigravity-ml-gainer.html',
   'claude_gainer_st': '/updates/antigravity-ml-gainer.html',
+  // Additional system links
+  'crypto_winners': '/findcryptopairs/crypto_winners.html',
+  'ml_crypto_predictor': '/findcryptopairs/ml_predictions.html',
   'claude_gainer_ml_perf': '/updates/antigravity-ml-gainer.html',
   'stocks_competition': '/findcryptopairs/competition.html',
   'crypto_signal_engine': '/findcryptopairs/signals.html',
@@ -2032,8 +2035,8 @@ function renderAgreementMatrix() {
 
   // System rows
   for (const sys of systems) {
-    const displayName = sys.replace(/_/g, ' ');
-    html += '<tr><td title="' + sys + '">' + displayName + '</td>';
+    // Use sysLink to provide hyperlink if available
+    html += '<tr><td title="' + sys + '">' + sysLink(sys) + '</td>';
     for (const sym of activeSyms) {
       const entries = sysMap[sys][sym] || [];
       if (!entries.length) {

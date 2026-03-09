@@ -518,6 +518,9 @@ const sysLinks = {
   'genome': '/findcryptopairs/genome.html',
   'claude_gainer': '/updates/antigravity-ml-gainer.html',
   'claude_gainer_st': '/updates/antigravity-ml-gainer.html',
+  // Additional system links
+  'crypto_winners': '/findcryptopairs/crypto_winners.html',
+  'ml_crypto_predictor': '/findcryptopairs/ml_predictions.html',
   'claude_gainer_ml_perf': '/updates/antigravity-ml-gainer.html',
   'stocks_competition': '/findcryptopairs/competition.html',
   'crypto_signal_engine': '/findcryptopairs/signals.html',
@@ -968,9 +971,13 @@ function picksTable(picks, cols) {
             ci.opposingSystems.map(os => `<br>&nbsp;&nbsp;• ${os.system.replace(/_/g,' ')} (${os.trades} trades, ${os.wr.toFixed(0)}% WR) → ${ci.oppDir}`).join('') +
             `</div>`;
         }
-        const tooltip = `<div style="min-width:200px">${bar('Strategy',b.strategy||0)}${bar('Signal',b.signal||0)}${bar('Fresh',b.freshness||0)}${bar('Consensus',b.consensus||0)}${bar('No-conflict',b.noConflict||0)}<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#9ca3af">Strategy: FWD WR ${p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1)+'%' : 'n/a'} | PF ${p.strat_fwd_pf != null ? p.strat_fwd_pf.toFixed(2) : 'n/a'} | ${p.strat_health || 'unknown'}<br>Consensus: ${(p.agreement_count||0)} other system${(p.agreement_count||0)!==1?'s':''} agree</div><div style="margin-top:4px;font-size:10px;color:#9ca3af">Recent PnL: ${p.recent_pnl != null ? fmtPct(p.recent_pnl) : '—'}<br>Recent Max DD: ${p.recent_max_dd != null ? fmt(p.recent_max_dd,1)+'%' : '—'}</div>${conflictHtml}</div>`;
+        // Trust tier info for tooltip
+        const trustColor = p.trust_tier === 'PROVEN' ? '#22c55e' : p.trust_tier === 'SANDBOX' ? '#eab308' : '#ef4444';
+        const trustHtml = `<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px"><span style="color:${trustColor};font-weight:600">${p.trust_tier || 'SANDBOX'}</span> <span style="color:#9ca3af">(${Math.round((p.trust_weight||0.25)*100)}% weight)</span><br><span style="color:#6b7280">${p.trust_reason || ''}</span></div>`;
+        const tooltip = `<div style="min-width:200px">${bar('Strategy',b.strategy||0)}${bar('Signal',b.signal||0)}${bar('Fresh',b.freshness||0)}${bar('Consensus',b.consensus||0)}${bar('No-conflict',b.noConflict||0)}${bar('Trust',b.trust||25)}<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#9ca3af">Strategy: FWD WR ${p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1)+'%' : 'n/a'} | PF ${p.strat_fwd_pf != null ? p.strat_fwd_pf.toFixed(2) : 'n/a'} | ${p.strat_health || 'unknown'}<br>Consensus: ${(p.agreement_count||0)} other system${(p.agreement_count||0)!==1?'s':''} agree</div><div style="margin-top:4px;font-size:10px;color:#9ca3af">Recent PnL: ${p.recent_pnl != null ? fmtPct(p.recent_pnl) : '—'}<br>Recent Max DD: ${p.recent_max_dd != null ? fmt(p.recent_max_dd,1)+'%' : '—'}</div>${trustHtml}${conflictHtml}</div>`;
         const warnIcon = ci && ci.provenOpposing > 0 ? '<span title="Proven system(s) oppose this pick!" style="cursor:help;margin-left:2px">\u26a0\ufe0f</span>' : '';
-        return `<td class="num" style="position:relative"><span class="score-badge" style="display:inline-flex;align-items:center;gap:3px;background:${color}22;border:1px solid ${color};border-radius:12px;padding:2px 8px;font-weight:700;color:${color};cursor:help;font-size:12px">${s}<span style="font-size:10px;opacity:0.8">${grade}</span>${warnIcon}</span><div class="score-tip" style="display:none;position:absolute;z-index:100;top:100%;left:0;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 12px;min-width:220px;box-shadow:0 4px 12px rgba(0,0,0,0.5)">${tooltip}</div></td>`;
+        const tierBadge = p.trust_tier === 'PROVEN' ? '<span style="font-size:8px;background:#22c55e33;color:#22c55e;border-radius:3px;padding:0 3px;margin-left:2px">P</span>' : p.trust_tier === 'PROBATION' ? '<span style="font-size:8px;background:#ef444433;color:#ef4444;border-radius:3px;padding:0 3px;margin-left:2px">!</span>' : '';
+        return `<td class="num" style="position:relative"><span class="score-badge" style="display:inline-flex;align-items:center;gap:3px;background:${color}22;border:1px solid ${color};border-radius:12px;padding:2px 8px;font-weight:700;color:${color};cursor:help;font-size:12px">${s}<span style="font-size:10px;opacity:0.8">${grade}</span>${tierBadge}${warnIcon}</span><div class="score-tip" style="display:none;position:absolute;z-index:100;top:100%;left:0;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 12px;min-width:220px;box-shadow:0 4px 12px rgba(0,0,0,0.5)">${tooltip}</div></td>`;
       }
       if (c.key === 'strategy') return `<td>${stratTooltipHtml(v, stratLookup)}</td>`;
       if (c.key === 'asset_class') return `<td>${acBadge(v)}</td>`;
@@ -1097,6 +1104,56 @@ function renderPicks() {
   });
   // ── Composite Pick Quality Score (0-100) ──
   // Breaks down into 5 components weighted by importance for trade entry quality
+  // ── Trust Tier System (mirrors battleground_quality_filter.py) ──
+  // PROBATION: actively losing money → 0.1x score multiplier
+  // SANDBOX: unproven, needs 50+ trades → 0.25x multiplier
+  // PROVEN: forward-verified profitable → 1.0x multiplier
+  const _TRUST_PROBATION = {
+    'keltner_compression_expansion': {w: 0.1, reason: '-86% avg SL hit, broken risk mgmt'},
+    'baby_strats_forward': {w: 0.1, reason: '2,707 trades at 41.9% WR = -13,248%'},
+    'ml_bg_system_c': {w: 0.1, reason: '0% WR across 5 trades, -147%'},
+    'mercury2_fast': {w: 0.1, reason: 'Garbage entry prices ($1M+), system broken'},
+    'ml_crypto_predictor': {w: 0.1, reason: 'ML predictions with no forward validation'},
+    'rapid_fire': {w: 0.15, reason: 'High-frequency noise, no proven edge'},
+  };
+  const _TRUST_PROVEN_SYSTEMS = {
+    'battleground': {w: 1.0, reason: 'Forward-verified: VWAP +332%, RSI ETH +291%'},
+    'alpha_engine': {w: 0.8, reason: 'Statistically proven strategies (RSI-2, VIX spike)'},
+  };
+  const _TRUST_PROVEN_STRATEGIES = {
+    'crypto_vwap_deviation_reversion': {w: 1.0, reason: '+332% total P&L'},
+    'drawdown_recovery_rsi_eth': {w: 1.0, reason: 'ETH: 72.7% WR, +291%'},
+    'multi_period_rsi_confluence_eth': {w: 0.9, reason: 'ETH: 64.3% WR, +200%'},
+    'multi_period_rsi_confluence_xrp': {w: 0.8, reason: 'XRP: 83.3% WR, +157%'},
+  };
+  const _TRUST_DEMOTED = {
+    'drawdown_recovery_rsi': {w: 0.25, reason: 'BTC: 16.7% WR, -778%. Only ETH variant proven.'},
+    'multi_period_rsi_confluence_sol': {w: 0.25, reason: 'SOL: 17.6% WR, -753%'},
+    'multi_period_rsi_confluence_doge': {w: 0.25, reason: 'DOGE: 0% WR'},
+  };
+  function getTrustTier(p) {
+    const sys = (p.source_system || '').toLowerCase();
+    const strat = (p.strategy || '').toLowerCase();
+    // 1. Check probation systems (substring match)
+    for (const [k, v] of Object.entries(_TRUST_PROBATION)) {
+      if (sys.includes(k) || strat.includes(k)) return {tier: 'PROBATION', ...v};
+    }
+    // 2. Check demoted strategies (before proven, to catch losing symbol variants)
+    for (const [k, v] of Object.entries(_TRUST_DEMOTED)) {
+      if (strat.includes(k)) return {tier: 'DEMOTED', ...v};
+    }
+    // 3. Check proven strategies (specific combos)
+    for (const [k, v] of Object.entries(_TRUST_PROVEN_STRATEGIES)) {
+      if (strat.includes(k)) return {tier: 'PROVEN', ...v};
+    }
+    // 4. Check proven systems
+    for (const [k, v] of Object.entries(_TRUST_PROVEN_SYSTEMS)) {
+      if (sys.includes(k)) return {tier: 'PROVEN', ...v};
+    }
+    // 5. Default: SANDBOX
+    return {tier: 'SANDBOX', w: 0.25, reason: 'Unproven — needs 50+ closed trades'};
+  }
+
   function computeScore(p) {
     const breakdown = {};
     // 1. Strategy Performance (35%) — does this strategy actually win forward?
@@ -1136,15 +1193,24 @@ function renderPicks() {
     const recentScoreRaw = recentPnl - recentDd;
     breakdown.recentScore = Math.round(Math.max(0, Math.min(100, recentScoreRaw)));
 
-    // Weighted composite
-    const total = Math.round(
+    // Weighted composite (raw, before trust tier)
+    const rawTotal = Math.round(
       breakdown.strategy * 0.35 +
       breakdown.signal * 0.25 +
       breakdown.freshness * 0.15 +
       breakdown.consensus * 0.15 +
       breakdown.noConflict * 0.10
     );
-    return { score: Math.max(0, Math.min(100, total)), breakdown };
+
+    // Apply trust tier multiplier — PROBATION picks get crushed, PROVEN get full score
+    const trust = getTrustTier(p);
+    p.trust_tier = trust.tier;
+    p.trust_weight = trust.w;
+    p.trust_reason = trust.reason;
+    const adjustedTotal = Math.round(rawTotal * trust.w);
+    breakdown.trust = Math.round(trust.w * 100);  // show as 0-100 in tooltip
+
+    return { score: Math.max(0, Math.min(100, adjustedTotal)), breakdown };
   }
   // Compute system-wide performance score (0-100) based on system win rate.
   function computeSystemScore(p) {
@@ -2032,8 +2098,8 @@ function renderAgreementMatrix() {
 
   // System rows
   for (const sys of systems) {
-    const displayName = sys.replace(/_/g, ' ');
-    html += '<tr><td title="' + sys + '">' + displayName + '</td>';
+    // Use sysLink to provide hyperlink if available
+    html += '<tr><td title="' + sys + '">' + sysLink(sys) + '</td>';
     for (const sym of activeSyms) {
       const entries = sysMap[sys][sym] || [];
       if (!entries.length) {

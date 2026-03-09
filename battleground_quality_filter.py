@@ -17,6 +17,102 @@ from pathlib import Path
 from typing import Dict, List, Optional, Any, Tuple
 from dataclasses import dataclass
 
+# Strategy trust tiers — sandboxed strategies still generate picks but get lower scores
+# PROVEN: Full weight in portfolio decisions (forward WR > 55%, 50+ trades)
+# SANDBOX: Generate & track picks, but 0.25x weight — needs more forward proof
+# PROBATION: Generate & track picks, but 0.1x weight — actively losing money
+STRATEGY_TRUST_TIERS = {
+    # PROBATION — historically high-loss, track only (audit showed these destroy P&L)
+    "keltner_compression_expansion": {"tier": "PROBATION", "weight": 0.1, "reason": "-86% avg SL hit, broken risk mgmt"},
+    "baby_strats_forward": {"tier": "PROBATION", "weight": 0.1, "reason": "2,707 trades at 41.9% WR = -13,248%"},
+    "ml_bg_system_c": {"tier": "PROBATION", "weight": 0.1, "reason": "0% WR across 5 trades, -147%"},
+    "mercury2_fast": {"tier": "PROBATION", "weight": 0.1, "reason": "Garbage entry prices ($1M+), system broken"},
+}
+
+# Default tier for unlisted strategies
+DEFAULT_TRUST_TIER = {"tier": "SANDBOX", "weight": 0.25, "reason": "Unproven — needs 50+ closed trades"}
+
+# Strategies that have earned PROVEN status — MUST be symbol-specific
+# because same strategy can win on ETH but lose on SOL
+PROVEN_STRATEGIES = {
+    # Verified profitable per-symbol combinations (from audit data)
+    "crypto_vwap_deviation_reversion": {"tier": "PROVEN", "weight": 1.0, "reason": "Battleground: 38.5% WR but huge +332% total (big TP hits)"},
+    "drawdown_recovery_rsi_eth": {"tier": "PROVEN", "weight": 1.0, "reason": "ETH: 72.7% WR, +291%"},
+    "multi_period_rsi_confluence_eth": {"tier": "PROVEN", "weight": 0.9, "reason": "ETH: 64.3% WR, +200%"},
+    "multi_period_rsi_confluence_xrp": {"tier": "PROVEN", "weight": 0.8, "reason": "XRP: 83.3% WR, +157%"},
+}
+
+# Strategies that LOOK proven but are actually losing on certain symbols
+DEMOTED_STRATEGIES = {
+    "drawdown_recovery_rsi": {"tier": "SANDBOX", "weight": 0.25, "reason": "BTC: 16.7% WR, -778%. Only ETH variant is proven."},
+    "multi_period_rsi_confluence_sol": {"tier": "SANDBOX", "weight": 0.25, "reason": "SOL: 17.6% WR, -753%. Only ETH/XRP proven."},
+    "multi_period_rsi_confluence_doge": {"tier": "SANDBOX", "weight": 0.25, "reason": "DOGE: 0% WR. Not proven on this symbol."},
+}
+
+def get_strategy_trust(strategy_name: str) -> dict:
+    """Get trust tier for a strategy. Checks probation → demoted → proven → sandbox."""
+    # Check if any probation key is a substring of the strategy name
+    for key, tier_info in STRATEGY_TRUST_TIERS.items():
+        if key in strategy_name:
+            return {**tier_info, "strategy": strategy_name}
+    # Check demoted BEFORE proven (e.g. drawdown_recovery_rsi must not match ETH-proven variant)
+    for key, tier_info in DEMOTED_STRATEGIES.items():
+        if key in strategy_name:
+            return {**tier_info, "strategy": strategy_name}
+    # Check proven strategies
+    for key, tier_info in PROVEN_STRATEGIES.items():
+        if key in strategy_name:
+            return {**tier_info, "strategy": strategy_name}
+    return {**DEFAULT_TRUST_TIER, "strategy": strategy_name}
+
+
+def get_evolution_candidates() -> list:
+    """
+    Get PROBATION and underperforming SANDBOX strategies as candidates
+    for DNA evolution. The GP engine can mutate their logic to find
+    winning variants — turning losers into potential winners.
+
+    Returns list of dicts with strategy name, current metrics, and
+    suggested mutation focus areas.
+    """
+    candidates = []
+
+    # All probation strategies are evolution candidates
+    for name, info in STRATEGY_TRUST_TIERS.items():
+        candidates.append({
+            "strategy": name,
+            "tier": info["tier"],
+            "current_weight": info["weight"],
+            "reason": info["reason"],
+            "evolution_goal": "mutate_to_fix",
+            "suggested_mutations": [
+                "invert_direction",        # If it's always wrong, flip it
+                "tighten_stops",           # Fix broken risk management
+                "add_regime_filter",       # Only trade in favorable regimes
+                "adjust_timeframe",        # Try different bar sizes
+                "combine_with_proven",     # Cross with proven strategy DNA
+            ]
+        })
+
+    return candidates
+
+
+def get_weighted_picks(picks: list) -> list:
+    """
+    Apply trust-tier weights to a list of picks. Each pick gets a
+    'trust_weight' field (0.1 to 1.0) based on its strategy's tier.
+
+    Picks are NOT removed — they're all kept but weighted so downstream
+    portfolio allocation can use the weight for position sizing.
+    """
+    for pick in picks:
+        strategy = pick.get("strategy", "")
+        trust = get_strategy_trust(strategy)
+        pick["trust_tier"] = trust["tier"]
+        pick["trust_weight"] = trust["weight"]
+        pick["trust_reason"] = trust["reason"]
+    return picks
+
 DB_PATH = Path("incubator/forward_test.db")
 DASHBOARD_FILE = Path("battleground/data/baby_strats_dashboard.json")
 QUALITY_LOG = Path("battleground/data/quality_rankings.json")
