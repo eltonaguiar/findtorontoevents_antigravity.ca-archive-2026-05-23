@@ -259,6 +259,28 @@ a:hover { text-decoration: underline; }
 .agree-moderate { color: var(--yellow); }
 .agree-weak { color: var(--text-dim); }
 
+/* Performance Analytics */
+.perf-section { margin-bottom: 32px; }
+.perf-section h3 { font-size: 16px; margin-bottom: 12px; color: var(--cyan); border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+.perf-bar-chart { display: flex; align-items: flex-end; gap: 4px; height: 180px; padding: 8px 0; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.perf-bar-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+.perf-bar { width: 100%; min-width: 20px; max-width: 60px; border-radius: 3px 3px 0 0; transition: opacity 0.2s; cursor: default; position: relative; }
+.perf-bar:hover { opacity: 0.8; }
+.perf-bar-label { font-size: 10px; color: var(--text-dim); margin-top: 4px; text-align: center; white-space: nowrap; }
+.perf-bar-val { font-size: 9px; color: var(--text); text-align: center; margin-bottom: 2px; font-family: 'Consolas', monospace; }
+.perf-daily-chart { display: flex; align-items: center; gap: 1px; height: 200px; overflow-x: auto; padding: 8px 0; }
+.perf-daily-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; min-width: 6px; }
+.perf-daily-bar { width: 100%; min-width: 4px; max-width: 12px; border-radius: 2px; }
+.perf-cumulative { position: relative; height: 200px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 8px; }
+.perf-cum-line { position: absolute; bottom: 0; left: 0; width: 100%; height: 100%; }
+.perf-cum-svg { width: 100%; height: 100%; }
+.perf-legend { display: flex; gap: 16px; font-size: 11px; color: var(--text-dim); margin-bottom: 8px; justify-content: center; }
+.perf-legend-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+.perf-stat-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 20px; }
+.perf-stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 12px; text-align: center; }
+.perf-stat-card .psc-label { font-size: 10px; color: var(--text-dim); text-transform: uppercase; }
+.perf-stat-card .psc-value { font-size: 22px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+
 /* Responsive */
 @media (max-width: 768px) {
   .summary-row { grid-template-columns: repeat(2, 1fr); }
@@ -337,6 +359,7 @@ a:hover { text-decoration: underline; }
   <button class="tab-btn" data-tab="leaderboard">Leaderboard</button>
   <button class="tab-btn" data-tab="bundles">Bundles</button>
   <button class="tab-btn" data-tab="permutations">Permutations</button>
+  <button class="tab-btn" data-tab="performance">Performance</button>
   <button class="tab-btn" data-tab="audit">Audit Log</button>
   <button class="tab-btn" data-tab="links">Links</button>
 </div>
@@ -364,6 +387,7 @@ a:hover { text-decoration: underline; }
 <div id="tab-leaderboard" class="tab-content"></div>
 <div id="tab-bundles" class="tab-content"></div>
 <div id="tab-permutations" class="tab-content"></div>
+<div id="tab-performance" class="tab-content"></div>
 <div id="tab-audit" class="tab-content"></div>
 <div id="tab-links" class="tab-content">
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px;padding:8px 0">
@@ -2419,6 +2443,375 @@ function renderAgreementMatrix() {
   el('agreement-matrix').style.display = 'block';
 }
 
+// ── Performance Analytics tab ──
+function renderPerformance() {
+  const closed = (D.picks?.recent_closed || []).slice();
+  if (!closed.length) {
+    el('tab-performance').innerHTML = '<div class="empty-state"><h2>No closed picks available</h2><p>Performance analytics require closed trade data.</p></div>';
+    return;
+  }
+
+  // Score each closed pick using computeScore (handle missing fields gracefully)
+  closed.forEach(p => {
+    if (p._perfScored) return;
+    // Defaults for fields that closed picks may lack
+    p.strat_fwd_wr = p.strat_fwd_wr ?? 0;
+    p.strat_fwd_pf = p.strat_fwd_pf ?? 0;
+    p.strat_health = p.strat_health ?? 'unknown';
+    p.confidence = p.confidence ?? 0;
+    p.take_profit = p.take_profit ?? 0;
+    p.stop_loss = p.stop_loss ?? 0;
+    p.age_hours = p.age_hours ?? 24;
+    p.agreement_count = p.agreement_count ?? 0;
+    p.has_conflict = p.has_conflict ?? false;
+    p.recent_pnl = p.recent_pnl ?? 0;
+    p.recent_max_dd = p.recent_max_dd ?? 0;
+    const result = computeScore(p);
+    p._perfScore = result.score;
+    p._perfScored = true;
+  });
+
+  // Helper: compute stats for a subset of picks
+  function calcStats(picks) {
+    if (!picks.length) return { count: 0, winRate: 0, avgPnl: 0, totalPnl: 0, profitFactor: 0, best: 0, worst: 0, avgHold: '-' };
+    const wins = picks.filter(p => (p.pnl_pct || 0) > 0);
+    const losses = picks.filter(p => (p.pnl_pct || 0) < 0);
+    const totalPnl = picks.reduce((s, p) => s + (p.pnl_pct || 0), 0);
+    const avgPnl = totalPnl / picks.length;
+    const grossWin = wins.reduce((s, p) => s + (p.pnl_pct || 0), 0);
+    const grossLoss = Math.abs(losses.reduce((s, p) => s + (p.pnl_pct || 0), 0));
+    const profitFactor = grossLoss > 0 ? grossWin / grossLoss : grossWin > 0 ? 999 : 0;
+    const best = Math.max(...picks.map(p => p.pnl_pct || 0));
+    const worst = Math.min(...picks.map(p => p.pnl_pct || 0));
+    // Avg hold time
+    let avgHold = '-';
+    const holdTimes = picks.filter(p => p.timestamp && p.close_time).map(p => {
+      const open = new Date(p.timestamp).getTime();
+      const close = new Date(p.close_time).getTime();
+      return (close - open) / 3600000; // hours
+    }).filter(h => h > 0 && isFinite(h));
+    if (holdTimes.length) {
+      const avgH = holdTimes.reduce((a, b) => a + b, 0) / holdTimes.length;
+      avgHold = avgH < 1 ? Math.round(avgH * 60) + 'm' : avgH < 24 ? avgH.toFixed(1) + 'h' : (avgH / 24).toFixed(1) + 'd';
+    }
+    return { count: picks.length, winRate: picks.length ? (wins.length / picks.length * 100) : 0, avgPnl, totalPnl, profitFactor, best, worst, avgHold };
+  }
+
+  const pnlClass = v => v > 0 ? 'pnl-pos' : v < 0 ? 'pnl-neg' : 'pnl-zero';
+  const fmt = (v, d=2) => v.toFixed(d);
+
+  // ── SECTION 1: Score Threshold Analysis ──
+  const thresholds = [80, 70, 60, 50, 40, 30, 20, 10, 0];
+  const thresholdLabels = ['> 80', '> 70', '> 60', '> 50', '> 40', '> 30', '> 20', '> 10', 'All'];
+  const tierData = thresholds.map((t, i) => {
+    const picks = t > 0 ? closed.filter(p => (p._perfScore || 0) > t) : closed;
+    return { label: thresholdLabels[i], threshold: t, ...calcStats(picks) };
+  });
+
+  let s1Html = '<div class="perf-section"><h3>Score Threshold Analysis</h3>';
+  s1Html += '<p style="font-size:12px;color:var(--text-dim);margin-bottom:12px">If you only traded picks above score X, what would your results look like?</p>';
+  s1Html += '<div style="overflow-x:auto"><table class="data-table" id="perf-threshold-table"><thead><tr>';
+  s1Html += '<th data-col="label">Score</th><th data-col="count"># Trades</th><th data-col="winRate">Win Rate</th>';
+  s1Html += '<th data-col="avgPnl">Avg PnL%</th><th data-col="totalPnl">Total PnL%</th><th data-col="profitFactor">Profit Factor</th>';
+  s1Html += '<th data-col="best">Best Trade</th><th data-col="worst">Worst Trade</th><th>Avg Hold</th>';
+  s1Html += '</tr></thead><tbody>';
+  tierData.forEach(t => {
+    const rowColor = t.totalPnl > 0 ? 'rgba(76,175,80,0.08)' : t.totalPnl < 0 ? 'rgba(244,67,54,0.08)' : '';
+    s1Html += `<tr style="background:${rowColor}">`;
+    s1Html += `<td><strong>${t.label}</strong></td>`;
+    s1Html += `<td class="num">${t.count}</td>`;
+    s1Html += `<td class="num ${t.winRate >= 50 ? 'pnl-pos' : 'pnl-neg'}">${fmt(t.winRate, 1)}%</td>`;
+    s1Html += `<td class="num ${pnlClass(t.avgPnl)}">${fmt(t.avgPnl)}%</td>`;
+    s1Html += `<td class="num ${pnlClass(t.totalPnl)}"><strong>${fmt(t.totalPnl)}%</strong></td>`;
+    s1Html += `<td class="num" style="color:${t.profitFactor >= 1.5 ? 'var(--green)' : t.profitFactor >= 1 ? 'var(--yellow)' : 'var(--red)'}">${t.profitFactor >= 999 ? '∞' : fmt(t.profitFactor)}</td>`;
+    s1Html += `<td class="num pnl-pos">${fmt(t.best)}%</td>`;
+    s1Html += `<td class="num pnl-neg">${fmt(t.worst)}%</td>`;
+    s1Html += `<td class="num">${t.avgHold}</td>`;
+    s1Html += '</tr>';
+  });
+  s1Html += '</tbody></table></div>';
+
+  // Bar chart for PnL by score tier
+  const tierBands = [
+    { label: '0-10', min: 0, max: 10 }, { label: '10-20', min: 10, max: 20 },
+    { label: '20-30', min: 20, max: 30 }, { label: '30-40', min: 30, max: 40 },
+    { label: '40-50', min: 40, max: 50 }, { label: '50-60', min: 50, max: 60 },
+    { label: '60-70', min: 60, max: 70 }, { label: '70-80', min: 70, max: 80 },
+    { label: '80-90', min: 80, max: 90 }, { label: '90-100', min: 90, max: 101 },
+  ];
+  const bandStats = tierBands.map(b => {
+    const picks = closed.filter(p => (p._perfScore || 0) >= b.min && (p._perfScore || 0) < b.max);
+    return { label: b.label, ...calcStats(picks) };
+  });
+  const maxAbsPnl = Math.max(1, ...bandStats.map(b => Math.abs(b.totalPnl)));
+  s1Html += '<div style="margin-top:16px"><h4 style="font-size:13px;color:var(--text-dim);margin-bottom:8px">Total PnL% by Score Band</h4>';
+  s1Html += '<div class="perf-bar-chart">';
+  bandStats.forEach(b => {
+    const h = Math.max(2, Math.abs(b.totalPnl) / maxAbsPnl * 160);
+    const color = b.totalPnl >= 0 ? 'var(--green)' : 'var(--red)';
+    s1Html += `<div class="perf-bar-wrap"><div class="perf-bar-val">${fmt(b.totalPnl, 1)}%</div><div class="perf-bar" style="height:${h}px;background:${color}" title="${b.label}: ${b.count} trades, ${fmt(b.totalPnl)}% PnL"></div><div class="perf-bar-label">${b.label}</div></div>`;
+  });
+  s1Html += '</div></div></div>';
+
+  // ── SECTION 2: System Performance Breakdown ──
+  const systemMap = {};
+  closed.forEach(p => {
+    const sys = p.source_system || 'unknown';
+    if (!systemMap[sys]) systemMap[sys] = [];
+    systemMap[sys].push(p);
+  });
+  let s2Html = '<div class="perf-section"><h3>System Performance Breakdown</h3>';
+  s2Html += '<div style="overflow-x:auto"><table class="data-table" id="perf-system-table"><thead><tr>';
+  s2Html += '<th data-col="name">System</th><th data-col="count"># Closed</th><th data-col="winRate">Win Rate</th>';
+  s2Html += '<th data-col="totalPnl">Total PnL%</th><th data-col="profitFactor">Profit Factor</th>';
+  s2Html += '<th data-col="expectancy">Expectancy</th><th>Best Strategy</th><th>Worst Strategy</th><th>Trust Tier</th>';
+  s2Html += '</tr></thead><tbody>';
+  const sysEntries = Object.entries(systemMap).map(([name, picks]) => {
+    const stats = calcStats(picks);
+    const expectancy = stats.count > 0 ? stats.totalPnl / stats.count : 0;
+    // Best/worst strategy
+    const stratMap = {};
+    picks.forEach(p => {
+      const s = p.strategy || 'unknown';
+      if (!stratMap[s]) stratMap[s] = [];
+      stratMap[s].push(p);
+    });
+    let bestStrat = '-', worstStrat = '-', bestPnl = -Infinity, worstPnl = Infinity;
+    Object.entries(stratMap).forEach(([s, sp]) => {
+      const tp = sp.reduce((a, p) => a + (p.pnl_pct || 0), 0);
+      if (tp > bestPnl) { bestPnl = tp; bestStrat = s; }
+      if (tp < worstPnl) { worstPnl = tp; worstStrat = s; }
+    });
+    // Trust tier from D.systems
+    const sysInfo = (D.systems || []).find(s => s.name === name);
+    const trustTier = sysInfo?.status === 'active' ? 'ACTIVE' : sysInfo?.status === 'retired' ? 'RETIRED' : sysInfo?.status || 'SANDBOX';
+    return { name, ...stats, expectancy, bestStrat, worstStrat, trustTier };
+  }).sort((a, b) => b.totalPnl - a.totalPnl);
+  sysEntries.forEach(s => {
+    const rowColor = s.totalPnl > 0 ? 'rgba(76,175,80,0.06)' : s.totalPnl < 0 ? 'rgba(244,67,54,0.06)' : '';
+    s2Html += `<tr style="background:${rowColor}">`;
+    s2Html += `<td><strong>${s.name.replace(/_/g, ' ')}</strong></td>`;
+    s2Html += `<td class="num">${s.count}</td>`;
+    s2Html += `<td class="num ${s.winRate >= 50 ? 'pnl-pos' : 'pnl-neg'}">${fmt(s.winRate, 1)}%</td>`;
+    s2Html += `<td class="num ${pnlClass(s.totalPnl)}"><strong>${fmt(s.totalPnl)}%</strong></td>`;
+    s2Html += `<td class="num" style="color:${s.profitFactor >= 1.5 ? 'var(--green)' : s.profitFactor >= 1 ? 'var(--yellow)' : 'var(--red)'}">${s.profitFactor >= 999 ? '∞' : fmt(s.profitFactor)}</td>`;
+    s2Html += `<td class="num ${pnlClass(s.expectancy)}">${fmt(s.expectancy)}%</td>`;
+    s2Html += `<td style="font-size:12px">${s.bestStrat.replace(/_/g, ' ')}</td>`;
+    s2Html += `<td style="font-size:12px">${s.worstStrat.replace(/_/g, ' ')}</td>`;
+    const tierBadge = s.trustTier === 'ACTIVE' ? 'badge-active' : s.trustTier === 'RETIRED' ? 'badge-retired' : 'badge-monitoring';
+    s2Html += `<td><span class="badge ${tierBadge}">${s.trustTier}</span></td>`;
+    s2Html += '</tr>';
+  });
+  s2Html += '</tbody></table></div></div>';
+
+  // ── SECTION 3: Strategy Performance Breakdown ──
+  const strategyMap = {};
+  closed.forEach(p => {
+    const strat = p.strategy || 'unknown';
+    if (!strategyMap[strat]) strategyMap[strat] = { picks: [], system: p.source_system || 'unknown' };
+    strategyMap[strat].picks.push(p);
+  });
+  let s3Html = '<div class="perf-section"><h3>Strategy Performance Breakdown</h3>';
+  s3Html += '<div style="overflow-x:auto"><table class="data-table" id="perf-strategy-table"><thead><tr>';
+  s3Html += '<th data-col="name">Strategy</th><th data-col="system">System</th><th data-col="count"># Trades</th>';
+  s3Html += '<th data-col="winRate">Win Rate</th><th data-col="avgPnl">Avg PnL%</th><th data-col="totalPnl">Total PnL%</th>';
+  s3Html += '<th data-col="sharpe">Sharpe (est)</th><th data-col="lastDate">Last Trade</th>';
+  s3Html += '</tr></thead><tbody>';
+  const stratEntries = Object.entries(strategyMap).map(([name, data]) => {
+    const stats = calcStats(data.picks);
+    // Estimated Sharpe: mean / stdev of individual pnl_pct
+    const pnls = data.picks.map(p => p.pnl_pct || 0);
+    const mean = pnls.reduce((a, b) => a + b, 0) / pnls.length;
+    const variance = pnls.reduce((a, v) => a + (v - mean) ** 2, 0) / pnls.length;
+    const stdev = Math.sqrt(variance) || 1;
+    const sharpe = mean / stdev;
+    // Last trade date
+    const dates = data.picks.map(p => p.close_time || p.timestamp || '').filter(Boolean).sort();
+    const lastDate = dates.length ? dates[dates.length - 1].split('T')[0] : '-';
+    return { name, system: data.system, ...stats, sharpe, lastDate };
+  }).sort((a, b) => b.totalPnl - a.totalPnl);
+  stratEntries.forEach(s => {
+    const rowColor = s.totalPnl > 0 ? 'rgba(76,175,80,0.06)' : s.totalPnl < 0 ? 'rgba(244,67,54,0.06)' : '';
+    s3Html += `<tr style="background:${rowColor}">`;
+    s3Html += `<td><strong>${s.name.replace(/_/g, ' ')}</strong></td>`;
+    s3Html += `<td style="font-size:12px">${s.system.replace(/_/g, ' ')}</td>`;
+    s3Html += `<td class="num">${s.count}</td>`;
+    s3Html += `<td class="num ${s.winRate >= 50 ? 'pnl-pos' : 'pnl-neg'}">${fmt(s.winRate, 1)}%</td>`;
+    s3Html += `<td class="num ${pnlClass(s.avgPnl)}">${fmt(s.avgPnl)}%</td>`;
+    s3Html += `<td class="num ${pnlClass(s.totalPnl)}"><strong>${fmt(s.totalPnl)}%</strong></td>`;
+    s3Html += `<td class="num" style="color:${s.sharpe >= 1 ? 'var(--green)' : s.sharpe >= 0 ? 'var(--yellow)' : 'var(--red)'}">${fmt(s.sharpe)}</td>`;
+    s3Html += `<td class="num" style="font-size:11px">${s.lastDate}</td>`;
+    s3Html += '</tr>';
+  });
+  s3Html += '</tbody></table></div></div>';
+
+  // ── SECTION 4: Performance Over Time ──
+  const dailyMap = {};
+  closed.forEach(p => {
+    const date = (p.close_time || p.timestamp || '').split('T')[0];
+    if (!date) return;
+    if (!dailyMap[date]) dailyMap[date] = { pnl: 0, count: 0 };
+    dailyMap[date].pnl += (p.pnl_pct || 0);
+    dailyMap[date].count++;
+  });
+  const dailyEntries = Object.entries(dailyMap).sort((a, b) => a[0].localeCompare(b[0]));
+  let s4Html = '<div class="perf-section"><h3>Performance Over Time</h3>';
+
+  if (dailyEntries.length > 1) {
+    // Summary stat cards
+    let cumPnl = 0;
+    let maxCum = -Infinity, minCum = Infinity;
+    const cumData = dailyEntries.map(([date, d]) => {
+      cumPnl += d.pnl;
+      maxCum = Math.max(maxCum, cumPnl);
+      minCum = Math.min(minCum, cumPnl);
+      return { date, pnl: d.pnl, count: d.count, cum: cumPnl };
+    });
+    const totalDays = cumData.length;
+    const profitDays = cumData.filter(d => d.pnl > 0).length;
+    const lossDays = cumData.filter(d => d.pnl < 0).length;
+    const maxDD = maxCum - minCum;
+
+    s4Html += '<div class="perf-stat-cards">';
+    s4Html += `<div class="perf-stat-card"><div class="psc-label">Trading Days</div><div class="psc-value">${totalDays}</div></div>`;
+    s4Html += `<div class="perf-stat-card"><div class="psc-label">Profitable Days</div><div class="psc-value" style="color:var(--green)">${profitDays}</div></div>`;
+    s4Html += `<div class="perf-stat-card"><div class="psc-label">Losing Days</div><div class="psc-value" style="color:var(--red)">${lossDays}</div></div>`;
+    s4Html += `<div class="perf-stat-card"><div class="psc-label">Cumulative PnL</div><div class="psc-value ${pnlClass(cumPnl)}">${fmt(cumPnl)}%</div></div>`;
+    s4Html += `<div class="perf-stat-card"><div class="psc-label">Max Drawdown</div><div class="psc-value" style="color:var(--red)">${fmt(maxDD)}%</div></div>`;
+    s4Html += '</div>';
+
+    // Cumulative PnL line chart (SVG)
+    s4Html += '<h4 style="font-size:13px;color:var(--text-dim);margin-bottom:4px">Cumulative PnL% Over Time</h4>';
+    const svgW = 900, svgH = 180, pad = 30;
+    const minY = Math.min(0, ...cumData.map(d => d.cum));
+    const maxY = Math.max(0, ...cumData.map(d => d.cum));
+    const rangeY = (maxY - minY) || 1;
+    const scaleX = (svgW - pad * 2) / (cumData.length - 1 || 1);
+    const scaleY = (svgH - pad * 2) / rangeY;
+    const toX = i => pad + i * scaleX;
+    const toY = v => svgH - pad - (v - minY) * scaleY;
+    let pathD = cumData.map((d, i) => `${i === 0 ? 'M' : 'L'}${toX(i).toFixed(1)},${toY(d.cum).toFixed(1)}`).join(' ');
+    // Fill area
+    const fillD = pathD + ` L${toX(cumData.length - 1).toFixed(1)},${toY(0).toFixed(1)} L${toX(0).toFixed(1)},${toY(0).toFixed(1)} Z`;
+    const zeroY = toY(0);
+    s4Html += `<div class="perf-cumulative"><svg class="perf-cum-svg" viewBox="0 0 ${svgW} ${svgH}" preserveAspectRatio="none">`;
+    s4Html += `<line x1="${pad}" y1="${zeroY}" x2="${svgW - pad}" y2="${zeroY}" stroke="var(--border)" stroke-width="1" stroke-dasharray="4"/>`;
+    s4Html += `<path d="${fillD}" fill="${cumPnl >= 0 ? 'rgba(76,175,80,0.1)' : 'rgba(244,67,54,0.1)'}" />`;
+    s4Html += `<path d="${pathD}" fill="none" stroke="${cumPnl >= 0 ? 'var(--green)' : 'var(--red)'}" stroke-width="2"/>`;
+    // Labels
+    const labelStep = Math.max(1, Math.floor(cumData.length / 8));
+    cumData.forEach((d, i) => {
+      if (i % labelStep === 0 || i === cumData.length - 1) {
+        s4Html += `<text x="${toX(i)}" y="${svgH - 4}" fill="var(--text-dim)" font-size="9" text-anchor="middle">${d.date.slice(5)}</text>`;
+      }
+    });
+    // Y axis labels
+    const ySteps = 5;
+    for (let i = 0; i <= ySteps; i++) {
+      const val = minY + (rangeY / ySteps) * i;
+      const y = toY(val);
+      s4Html += `<text x="${pad - 4}" y="${y + 3}" fill="var(--text-dim)" font-size="9" text-anchor="end">${fmt(val, 0)}</text>`;
+    }
+    s4Html += '</svg></div>';
+
+    // Daily P&L bars
+    s4Html += '<h4 style="font-size:13px;color:var(--text-dim);margin:12px 0 4px">Daily P&L%</h4>';
+    const maxAbsDaily = Math.max(1, ...cumData.map(d => Math.abs(d.pnl)));
+    s4Html += '<div class="perf-daily-chart">';
+    cumData.forEach(d => {
+      const h = Math.max(2, Math.abs(d.pnl) / maxAbsDaily * 90);
+      const color = d.pnl >= 0 ? 'var(--green)' : 'var(--red)';
+      s4Html += `<div class="perf-daily-wrap" title="${d.date}: ${fmt(d.pnl)}% (${d.count} trades)"><div class="perf-daily-bar" style="height:${h}px;background:${color}"></div></div>`;
+    });
+    s4Html += '</div>';
+    s4Html += '<div class="perf-legend"><span><span class="perf-legend-dot" style="background:var(--green)"></span>Profitable day</span><span><span class="perf-legend-dot" style="background:var(--red)"></span>Losing day</span></div>';
+  } else {
+    s4Html += '<p style="color:var(--text-dim);font-size:13px">Not enough daily data to chart performance over time.</p>';
+  }
+  s4Html += '</div>';
+
+  // ── SECTION 5: Score Accuracy Analysis ──
+  let s5Html = '<div class="perf-section"><h3>Score Accuracy Analysis</h3>';
+  s5Html += '<p style="font-size:12px;color:var(--text-dim);margin-bottom:12px">Does a higher score actually predict better trade outcomes? This validates whether our scoring formula is useful.</p>';
+
+  const scoreBands = tierBands; // reuse 0-10, 10-20, ..., 90-100
+  const accuracyData = scoreBands.map(b => {
+    const picks = closed.filter(p => (p._perfScore || 0) >= b.min && (p._perfScore || 0) < b.max);
+    const stats = calcStats(picks);
+    return { label: b.label, ...stats };
+  });
+
+  // Accuracy table
+  s5Html += '<div style="overflow-x:auto"><table class="data-table" id="perf-accuracy-table"><thead><tr>';
+  s5Html += '<th>Score Band</th><th># Trades</th><th>Win Rate</th><th>Avg PnL%</th><th>Total PnL%</th><th>Profit Factor</th>';
+  s5Html += '</tr></thead><tbody>';
+  accuracyData.forEach(a => {
+    const rowColor = a.totalPnl > 0 ? 'rgba(76,175,80,0.08)' : a.totalPnl < 0 ? 'rgba(244,67,54,0.08)' : '';
+    s5Html += `<tr style="background:${rowColor}">`;
+    s5Html += `<td><strong>${a.label}</strong></td>`;
+    s5Html += `<td class="num">${a.count}</td>`;
+    s5Html += `<td class="num ${a.winRate >= 50 ? 'pnl-pos' : 'pnl-neg'}">${a.count ? fmt(a.winRate, 1) + '%' : '-'}</td>`;
+    s5Html += `<td class="num ${pnlClass(a.avgPnl)}">${a.count ? fmt(a.avgPnl) + '%' : '-'}</td>`;
+    s5Html += `<td class="num ${pnlClass(a.totalPnl)}"><strong>${a.count ? fmt(a.totalPnl) + '%' : '-'}</strong></td>`;
+    s5Html += `<td class="num">${a.count ? (a.profitFactor >= 999 ? '∞' : fmt(a.profitFactor)) : '-'}</td>`;
+    s5Html += '</tr>';
+  });
+  s5Html += '</tbody></table></div>';
+
+  // Avg PnL% by score band bar chart
+  const maxAbsAccPnl = Math.max(1, ...accuracyData.map(a => Math.abs(a.avgPnl)));
+  s5Html += '<div style="margin-top:16px"><h4 style="font-size:13px;color:var(--text-dim);margin-bottom:8px">Avg PnL% by Score Band</h4>';
+  s5Html += '<div class="perf-bar-chart">';
+  accuracyData.forEach(a => {
+    const h = a.count ? Math.max(2, Math.abs(a.avgPnl) / maxAbsAccPnl * 160) : 2;
+    const color = a.avgPnl >= 0 ? 'var(--green)' : 'var(--red)';
+    s5Html += `<div class="perf-bar-wrap"><div class="perf-bar-val">${a.count ? fmt(a.avgPnl, 1) + '%' : '-'}</div><div class="perf-bar" style="height:${h}px;background:${color}" title="${a.label}: ${a.count} trades, avg ${fmt(a.avgPnl)}%"></div><div class="perf-bar-label">${a.label}</div></div>`;
+  });
+  s5Html += '</div>';
+
+  // Verdict
+  const highScorePicks = closed.filter(p => (p._perfScore || 0) >= 60);
+  const lowScorePicks = closed.filter(p => (p._perfScore || 0) < 40);
+  const highAvg = highScorePicks.length ? highScorePicks.reduce((s, p) => s + (p.pnl_pct || 0), 0) / highScorePicks.length : 0;
+  const lowAvg = lowScorePicks.length ? lowScorePicks.reduce((s, p) => s + (p.pnl_pct || 0), 0) / lowScorePicks.length : 0;
+  const scorePredictive = highAvg > lowAvg;
+  const verdictColor = scorePredictive ? 'var(--green)' : 'var(--red)';
+  const verdictIcon = scorePredictive ? '&#10003;' : '&#10007;';
+  const verdictText = scorePredictive
+    ? `Score IS predictive: High-score picks (>=60) avg ${fmt(highAvg)}% vs low-score (<40) avg ${fmt(lowAvg)}%`
+    : `Score NOT predictive: High-score picks (>=60) avg ${fmt(highAvg)}% vs low-score (<40) avg ${fmt(lowAvg)}%`;
+  s5Html += `<div style="margin-top:16px;padding:12px 16px;background:var(--card);border:1px solid ${verdictColor};border-radius:8px;font-size:13px"><span style="color:${verdictColor};font-weight:700;font-size:16px">${verdictIcon}</span> <span style="color:${verdictColor};font-weight:600">${verdictText}</span></div>`;
+  s5Html += '</div></div>';
+
+  el('tab-performance').innerHTML = s1Html + s2Html + s3Html + s4Html + s5Html;
+
+  // Wire up table sorting for performance tables
+  ['perf-threshold-table', 'perf-system-table', 'perf-strategy-table', 'perf-accuracy-table'].forEach(tableId => {
+    const table = document.getElementById(tableId);
+    if (!table) return;
+    table.querySelectorAll('th[data-col]').forEach(th => {
+      th.addEventListener('click', () => {
+        const col = th.dataset.col;
+        const tbody = table.querySelector('tbody');
+        const rows = Array.from(tbody.querySelectorAll('tr'));
+        const idx = Array.from(th.parentElement.children).indexOf(th);
+        const isAsc = th.dataset.sortDir !== 'asc';
+        th.parentElement.querySelectorAll('th').forEach(h => h.dataset.sortDir = '');
+        th.dataset.sortDir = isAsc ? 'asc' : 'desc';
+        rows.sort((a, b) => {
+          let aVal = a.children[idx]?.textContent?.trim() || '';
+          let bVal = b.children[idx]?.textContent?.trim() || '';
+          const aNum = parseFloat(aVal.replace(/[%∞,]/g, ''));
+          const bNum = parseFloat(bVal.replace(/[%∞,]/g, ''));
+          if (!isNaN(aNum) && !isNaN(bNum)) return isAsc ? aNum - bNum : bNum - aNum;
+          return isAsc ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal);
+        });
+        rows.forEach(r => tbody.appendChild(r));
+      });
+    });
+  });
+}
+
 // ── Initial render ──
 function init() {
   if (!D.generated_at) {
@@ -2439,6 +2832,7 @@ function init() {
   renderLeaderboard();
   renderBundles();
   renderPermutations();
+  renderPerformance();
   renderAuditLog();
 
   // Show data age and auto-refresh countdown

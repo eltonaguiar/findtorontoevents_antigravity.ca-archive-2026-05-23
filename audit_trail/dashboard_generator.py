@@ -417,6 +417,7 @@ JSON_PICK_SOURCES = [
     ("multitf_evolver",      "genome/data/multitf_active_picks.json",                               None),
     ("contrarian_evolver",   "genome/data/contrarian_active_picks.json",                            None),
     ("macd_dna_mutations",   "genome/data/macd_mutation_picks.json",                                None),
+    ("mutation_lab",         "genome/data/mutation_lab_picks.json",                                 None),
     ("predictions",          "predictions/data/active_predictions.json",                      None),
     ("super_signals",        "cross_aggregation/data/super_signals.json",                     None),
     ("regime_terminal",      "regime_terminal/data/active_signals.json",                      None),
