@@ -15,7 +15,7 @@ import logging
 import os
 import sys
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Dict, List, Optional
 
 import numpy as np
@@ -472,8 +472,21 @@ def run_market_analysis() -> dict:
     }
 
     # --- Build output ---
+    # Generate EST timestamp
+    from datetime import timezone
+    utc_now = datetime.now(timezone.utc)
+    est_offset = timezone(timedelta(hours=-5))
+    est_now = utc_now.astimezone(est_offset)
+    est_readable = est_now.strftime("%b %-d, %-I:%M %p EST")
+    # Windows strftime doesn't support %-d, fallback
+    try:
+        est_readable = est_now.strftime("%b %-d, %-I:%M %p EST")
+    except ValueError:
+        est_readable = est_now.strftime("%b %d, %I:%M %p EST").replace(" 0", " ")
+
     output = {
         "updated_at": datetime.utcnow().isoformat(),
+        "updated_at_est": est_readable,
         "engine": "QuanEngine v1.0 — Market Analysis",
         "market_summary": summary,
         "active_signals": active_picks,

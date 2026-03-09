@@ -2783,7 +2783,246 @@ function renderPerformance() {
   s5Html += `<div style="margin-top:16px;padding:12px 16px;background:var(--card);border:1px solid ${verdictColor};border-radius:8px;font-size:13px"><span style="color:${verdictColor};font-weight:700;font-size:16px">${verdictIcon}</span> <span style="color:${verdictColor};font-weight:600">${verdictText}</span></div>`;
   s5Html += '</div></div>';
 
-  el('tab-performance').innerHTML = s1Html + s2Html + s3Html + s4Html + s5Html;
+  // ── SECTION 6: Super Parameter Enhancement ──
+  let s6Html = '<div class="perf-section"><h3>Super Parameter Analysis</h3>';
+  s6Html += '<p style="font-size:12px;color:var(--text-dim);margin-bottom:16px">Deep breakdown of trade parameters to find the optimal filter combination for winning trades.</p>';
+
+  // Interactive Filters
+  s6Html += '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 14px;background:var(--card);border:1px solid var(--border);border-radius:8px;margin-bottom:16px" id="param-filter-bar">';
+  s6Html += '<label style="font-size:12px;color:var(--text-dim)">Score:</label><select id="pf-score" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option><option value="20">&gt; 20</option><option value="40">&gt; 40</option><option value="60">&gt; 60</option><option value="80">&gt; 80</option></select>';
+  s6Html += '<label style="font-size:12px;color:var(--text-dim)">Confidence:</label><select id="pf-conf" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option><option value="0.4">&gt; 0.4</option><option value="0.6">&gt; 0.6</option><option value="0.8">&gt; 0.8</option></select>';
+  s6Html += '<label style="font-size:12px;color:var(--text-dim)">Direction:</label><select id="pf-dir" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option><option value="LONG">LONG</option><option value="SHORT">SHORT</option></select>';
+  s6Html += '<label style="font-size:12px;color:var(--text-dim)">Asset:</label><select id="pf-asset" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option><option value="CRYPTO">CRYPTO</option><option value="EQUITY">EQUITY</option><option value="FOREX">FOREX</option></select>';
+  s6Html += '<label style="font-size:12px;color:var(--text-dim)">System:</label><select id="pf-sys" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option>';
+  const allSystems6 = [...new Set(closed.map(p => p.source_system || 'unknown'))].sort();
+  allSystems6.forEach(s => { s6Html += `<option value="${s}">${s.replace(/_/g,' ')}</option>`; });
+  s6Html += '</select>';
+  s6Html += '<button id="pf-apply" style="background:var(--purple);color:#000;border:none;border-radius:6px;padding:5px 14px;font-size:12px;font-weight:600;cursor:pointer;margin-left:8px">Apply Filters</button>';
+  s6Html += '<button id="pf-reset" style="background:var(--card);color:var(--text-dim);border:1px solid var(--border);border-radius:6px;padding:5px 12px;font-size:12px;cursor:pointer">Reset</button>';
+  s6Html += '</div>';
+
+  // Container for parameter analysis tables (will be populated by JS)
+  s6Html += '<div id="param-analysis-content"></div>';
+  s6Html += '</div>';
+
+  el('tab-performance').innerHTML = s1Html + s2Html + s3Html + s4Html + s5Html + s6Html;
+
+  // ── Wire up Super Parameter Analysis ──
+  function renderParamAnalysis(filteredClosed) {
+    const fc = filteredClosed || closed;
+    let html = '';
+
+    // Helper for building breakdown tables
+    function buildBreakdownTable(title, bands, keyFn) {
+      let t = `<div style="margin-bottom:24px"><h4 style="font-size:14px;color:var(--cyan);margin-bottom:8px">${title}</h4>`;
+      t += '<div style="overflow-x:auto"><table class="data-table"><thead><tr>';
+      t += '<th>Band</th><th># Trades</th><th>Win Rate</th><th>Avg PnL%</th><th>Total PnL%</th><th>Profit Factor</th>';
+      t += '</tr></thead><tbody>';
+      let bestBand = null, bestWR = -1;
+      bands.forEach(b => {
+        const picks = fc.filter(p => keyFn(p, b));
+        const stats = calcStats(picks);
+        if (stats.count >= 3 && stats.winRate > bestWR) { bestWR = stats.winRate; bestBand = b.label; }
+        const rowBg = stats.totalPnl > 0 ? 'rgba(76,175,80,0.08)' : stats.totalPnl < 0 ? 'rgba(244,67,54,0.08)' : '';
+        t += `<tr style="background:${rowBg}">`;
+        t += `<td><strong>${b.label}</strong></td>`;
+        t += `<td class="num">${stats.count}</td>`;
+        t += `<td class="num ${stats.winRate >= 50 ? 'pnl-pos' : stats.count ? 'pnl-neg' : ''}">${stats.count ? fmt(stats.winRate, 1) + '%' : '-'}</td>`;
+        t += `<td class="num ${pnlClass(stats.avgPnl)}">${stats.count ? fmt(stats.avgPnl) + '%' : '-'}</td>`;
+        t += `<td class="num ${pnlClass(stats.totalPnl)}"><strong>${stats.count ? fmt(stats.totalPnl) + '%' : '-'}</strong></td>`;
+        t += `<td class="num">${stats.count ? (stats.profitFactor >= 999 ? '&infin;' : fmt(stats.profitFactor)) : '-'}</td>`;
+        t += '</tr>';
+      });
+      t += '</tbody></table></div>';
+      if (bestBand) t += `<div style="font-size:11px;color:var(--green);margin-top:4px">Sweet spot: <strong>${bestBand}</strong> (${fmt(bestWR,1)}% WR, min 3 trades)</div>`;
+      t += '</div>';
+      return t;
+    }
+
+    // (a) Buy Score Distribution
+    const scoreBands6 = [
+      {label:'0-10',min:0,max:10},{label:'10-20',min:10,max:20},{label:'20-30',min:20,max:30},
+      {label:'30-40',min:30,max:40},{label:'40-50',min:40,max:50},{label:'50-60',min:50,max:60},
+      {label:'60-70',min:60,max:70},{label:'70-80',min:70,max:80},{label:'80-90',min:80,max:90},{label:'90-100',min:90,max:101}
+    ];
+    html += buildBreakdownTable('Buy Score Distribution', scoreBands6, (p, b) => {
+      const s = p._perfScore || 0;
+      return s >= b.min && s < b.max;
+    });
+
+    // (b) Confidence Distribution
+    const confBands = [
+      {label:'0 - 0.2',min:0,max:0.2},{label:'0.2 - 0.4',min:0.2,max:0.4},
+      {label:'0.4 - 0.6',min:0.4,max:0.6},{label:'0.6 - 0.8',min:0.6,max:0.8},{label:'0.8 - 1.0',min:0.8,max:1.01}
+    ];
+    html += buildBreakdownTable('Confidence Distribution', confBands, (p, b) => {
+      const c = p.confidence || 0;
+      return c >= b.min && c < b.max;
+    });
+
+    // (c) R:R Ratio Analysis
+    const rrBands = [
+      {label:'< 1.0',min:-999,max:1.0},{label:'1.0 - 1.5',min:1.0,max:1.5},
+      {label:'1.5 - 2.0',min:1.5,max:2.0},{label:'2.0 - 3.0',min:2.0,max:3.0},{label:'3.0+',min:3.0,max:9999}
+    ];
+    html += buildBreakdownTable('R:R Ratio Analysis', rrBands, (p, b) => {
+      let rr = 0;
+      if (p.entry_price && p.take_profit && p.stop_loss) {
+        const risk = Math.abs(p.entry_price - p.stop_loss);
+        const reward = Math.abs(p.take_profit - p.entry_price);
+        rr = risk > 0 ? reward / risk : 0;
+      }
+      return rr >= b.min && rr < b.max;
+    });
+
+    // (d) Direction Analysis
+    const dirBands = [{label:'LONG'},{label:'SHORT'}];
+    html += '<div style="margin-bottom:24px"><h4 style="font-size:14px;color:var(--cyan);margin-bottom:8px">Direction Analysis</h4>';
+    html += '<div style="overflow-x:auto"><table class="data-table"><thead><tr>';
+    html += '<th>Direction</th><th># Trades</th><th>Win Rate</th><th>Avg PnL%</th><th>Total PnL%</th><th>Profit Factor</th>';
+    html += '</tr></thead><tbody>';
+    dirBands.forEach(b => {
+      const picks = fc.filter(p => (p.direction || '').toUpperCase() === b.label);
+      const stats = calcStats(picks);
+      const rowBg = stats.totalPnl > 0 ? 'rgba(76,175,80,0.08)' : stats.totalPnl < 0 ? 'rgba(244,67,54,0.08)' : '';
+      html += `<tr style="background:${rowBg}">`;
+      html += `<td><span class="badge ${b.label === 'LONG' ? 'badge-long' : 'badge-short'}">${b.label}</span></td>`;
+      html += `<td class="num">${stats.count}</td>`;
+      html += `<td class="num ${stats.winRate >= 50 ? 'pnl-pos' : stats.count ? 'pnl-neg' : ''}">${stats.count ? fmt(stats.winRate, 1) + '%' : '-'}</td>`;
+      html += `<td class="num ${pnlClass(stats.avgPnl)}">${stats.count ? fmt(stats.avgPnl) + '%' : '-'}</td>`;
+      html += `<td class="num ${pnlClass(stats.totalPnl)}"><strong>${stats.count ? fmt(stats.totalPnl) + '%' : '-'}</strong></td>`;
+      html += `<td class="num">${stats.count ? (stats.profitFactor >= 999 ? '&infin;' : fmt(stats.profitFactor)) : '-'}</td>`;
+      html += '</tr>';
+    });
+    html += '</tbody></table></div></div>';
+
+    // (e) Asset Class Analysis
+    const assetBands = [{label:'CRYPTO'},{label:'EQUITY'},{label:'FOREX'}];
+    html += '<div style="margin-bottom:24px"><h4 style="font-size:14px;color:var(--cyan);margin-bottom:8px">Asset Class Analysis</h4>';
+    html += '<div style="overflow-x:auto"><table class="data-table"><thead><tr>';
+    html += '<th>Asset Class</th><th># Trades</th><th>Win Rate</th><th>Avg PnL%</th><th>Total PnL%</th><th>Profit Factor</th>';
+    html += '</tr></thead><tbody>';
+    assetBands.forEach(b => {
+      const picks = fc.filter(p => (p.asset_class || '').toUpperCase() === b.label);
+      const stats = calcStats(picks);
+      const rowBg = stats.totalPnl > 0 ? 'rgba(76,175,80,0.08)' : stats.totalPnl < 0 ? 'rgba(244,67,54,0.08)' : '';
+      const badgeCls = b.label === 'CRYPTO' ? 'badge-crypto' : b.label === 'FOREX' ? 'badge-forex' : 'badge-equity';
+      html += `<tr style="background:${rowBg}">`;
+      html += `<td><span class="badge ${badgeCls}">${b.label}</span></td>`;
+      html += `<td class="num">${stats.count}</td>`;
+      html += `<td class="num ${stats.winRate >= 50 ? 'pnl-pos' : stats.count ? 'pnl-neg' : ''}">${stats.count ? fmt(stats.winRate, 1) + '%' : '-'}</td>`;
+      html += `<td class="num ${pnlClass(stats.avgPnl)}">${stats.count ? fmt(stats.avgPnl) + '%' : '-'}</td>`;
+      html += `<td class="num ${pnlClass(stats.totalPnl)}"><strong>${stats.count ? fmt(stats.totalPnl) + '%' : '-'}</strong></td>`;
+      html += `<td class="num">${stats.count ? (stats.profitFactor >= 999 ? '&infin;' : fmt(stats.profitFactor)) : '-'}</td>`;
+      html += '</tr>';
+    });
+    html += '</tbody></table></div></div>';
+
+    // (f) Optimal Filter Finder
+    const overallStats = calcStats(fc);
+    // Find best score threshold (min 5 trades)
+    let bestScoreThresh = 0, bestScoreWR = 0, bestScoreAvg = 0;
+    [20,40,60,80].forEach(t => {
+      const p = fc.filter(x => (x._perfScore||0) > t);
+      if (p.length >= 5) {
+        const s = calcStats(p);
+        if (s.winRate > bestScoreWR) { bestScoreWR = s.winRate; bestScoreThresh = t; bestScoreAvg = s.avgPnl; }
+      }
+    });
+    // Best confidence threshold
+    let bestConfThresh = 0, bestConfWR = 0, bestConfAvg = 0;
+    [0.4,0.6,0.8].forEach(t => {
+      const p = fc.filter(x => (x.confidence||0) > t);
+      if (p.length >= 5) {
+        const s = calcStats(p);
+        if (s.winRate > bestConfWR) { bestConfWR = s.winRate; bestConfThresh = t; bestConfAvg = s.avgPnl; }
+      }
+    });
+    // Best R:R threshold
+    let bestRRThresh = 0, bestRRWR = 0;
+    [1.0,1.5,2.0,3.0].forEach(t => {
+      const p = fc.filter(x => {
+        if (!x.entry_price || !x.take_profit || !x.stop_loss) return false;
+        const risk = Math.abs(x.entry_price - x.stop_loss);
+        const reward = Math.abs(x.take_profit - x.entry_price);
+        return risk > 0 && (reward/risk) >= t;
+      });
+      if (p.length >= 5) {
+        const s = calcStats(p);
+        if (s.winRate > bestRRWR) { bestRRWR = s.winRate; bestRRThresh = t; }
+      }
+    });
+    // Best direction
+    const longPicks = fc.filter(p => (p.direction||'').toUpperCase() === 'LONG');
+    const shortPicks = fc.filter(p => (p.direction||'').toUpperCase() === 'SHORT');
+    const longStats = calcStats(longPicks);
+    const shortStats = calcStats(shortPicks);
+    const bestDir = longStats.winRate >= shortStats.winRate ? 'LONG' : 'SHORT';
+    const bestDirWR = Math.max(longStats.winRate, shortStats.winRate);
+    // Best system
+    let bestSysName = '-', bestSysWR = 0, bestSysPnl = -Infinity;
+    Object.entries(systemMap).forEach(([name, picks]) => {
+      if (picks.length >= 3) {
+        const s = calcStats(picks);
+        if (s.totalPnl > bestSysPnl) { bestSysPnl = s.totalPnl; bestSysName = name; bestSysWR = s.winRate; }
+      }
+    });
+    // Best strategy
+    let bestStratName = '-', bestStratWR = 0, bestStratPnl = -Infinity;
+    Object.entries(strategyMap).forEach(([name, data]) => {
+      if (data.picks.length >= 3) {
+        const s = calcStats(data.picks);
+        if (s.totalPnl > bestStratPnl) { bestStratPnl = s.totalPnl; bestStratName = name; bestStratWR = s.winRate; }
+      }
+    });
+
+    html += '<div style="margin-bottom:24px;padding:18px 20px;background:linear-gradient(135deg,rgba(167,139,250,0.08),rgba(34,211,238,0.08));border:1px solid var(--purple);border-radius:10px">';
+    html += '<h4 style="font-size:15px;color:var(--purple);margin-bottom:12px">Optimal Filter Finder</h4>';
+    html += `<p style="font-size:13px;color:var(--text);line-height:1.8;margin-bottom:8px">Based on <strong>${fc.length}</strong> closed trades, the optimal filters for winning trades are:</p>`;
+    html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;font-size:13px">';
+    html += `<div style="padding:8px 12px;background:var(--card);border-radius:6px;border:1px solid var(--border)"><span style="color:var(--text-dim)">Score:</span> <strong style="color:var(--green)">&gt; ${bestScoreThresh}</strong> <span style="color:var(--text-dim)">(${fmt(bestScoreWR,1)}% WR, ${fmt(bestScoreAvg)}% avg)</span></div>`;
+    html += `<div style="padding:8px 12px;background:var(--card);border-radius:6px;border:1px solid var(--border)"><span style="color:var(--text-dim)">Confidence:</span> <strong style="color:var(--green)">&gt; ${bestConfThresh}</strong> <span style="color:var(--text-dim)">(${fmt(bestConfWR,1)}% WR)</span></div>`;
+    html += `<div style="padding:8px 12px;background:var(--card);border-radius:6px;border:1px solid var(--border)"><span style="color:var(--text-dim)">R:R:</span> <strong style="color:var(--green)">&gt; ${bestRRThresh}</strong> <span style="color:var(--text-dim)">(${fmt(bestRRWR,1)}% WR)</span></div>`;
+    html += `<div style="padding:8px 12px;background:var(--card);border-radius:6px;border:1px solid var(--border)"><span style="color:var(--text-dim)">Direction:</span> <strong style="color:${bestDir==='LONG'?'var(--green)':'var(--red)'}">${bestDir}</strong> <span style="color:var(--text-dim)">(${fmt(bestDirWR,1)}% WR)</span></div>`;
+    html += `<div style="padding:8px 12px;background:var(--card);border-radius:6px;border:1px solid var(--border)"><span style="color:var(--text-dim)">Best System:</span> <strong style="color:var(--cyan)">${bestSysName.replace(/_/g,' ')}</strong> <span style="color:var(--text-dim)">(${fmt(bestSysWR,1)}% WR)</span></div>`;
+    html += `<div style="padding:8px 12px;background:var(--card);border-radius:6px;border:1px solid var(--border)"><span style="color:var(--text-dim)">Best Strategy:</span> <strong style="color:var(--cyan)">${bestStratName.replace(/_/g,' ')}</strong> <span style="color:var(--text-dim)">(${fmt(bestStratWR,1)}% WR)</span></div>`;
+    html += '</div></div>';
+
+    // Filtered summary
+    html += `<div style="padding:10px 14px;background:var(--card);border:1px solid var(--border);border-radius:8px;font-size:12px;color:var(--text-dim)">Showing <strong style="color:var(--text)">${fc.length}</strong> trades | WR: <strong class="${overallStats.winRate >= 50 ? 'pnl-pos' : 'pnl-neg'}">${fmt(overallStats.winRate,1)}%</strong> | Total PnL: <strong class="${pnlClass(overallStats.totalPnl)}">${fmt(overallStats.totalPnl)}%</strong> | PF: <strong>${overallStats.profitFactor >= 999 ? '&infin;' : fmt(overallStats.profitFactor)}</strong></div>`;
+
+    el('param-analysis-content').innerHTML = html;
+  }
+
+  // Initial render of param analysis
+  renderParamAnalysis(closed);
+
+  // Wire up filter buttons
+  setTimeout(() => {
+    const pfApply = document.getElementById('pf-apply');
+    const pfReset = document.getElementById('pf-reset');
+    if (pfApply) pfApply.addEventListener('click', () => {
+      let filtered = closed.slice();
+      const scoreMin = parseFloat(document.getElementById('pf-score')?.value || '');
+      const confMin = parseFloat(document.getElementById('pf-conf')?.value || '');
+      const dirVal = document.getElementById('pf-dir')?.value || '';
+      const assetVal = document.getElementById('pf-asset')?.value || '';
+      const sysVal = document.getElementById('pf-sys')?.value || '';
+      if (!isNaN(scoreMin) && scoreMin > 0) filtered = filtered.filter(p => (p._perfScore || 0) > scoreMin);
+      if (!isNaN(confMin) && confMin > 0) filtered = filtered.filter(p => (p.confidence || 0) > confMin);
+      if (dirVal) filtered = filtered.filter(p => (p.direction || '').toUpperCase() === dirVal);
+      if (assetVal) filtered = filtered.filter(p => (p.asset_class || '').toUpperCase() === assetVal);
+      if (sysVal) filtered = filtered.filter(p => (p.source_system || '') === sysVal);
+      renderParamAnalysis(filtered);
+    });
+    if (pfReset) pfReset.addEventListener('click', () => {
+      ['pf-score','pf-conf','pf-dir','pf-asset','pf-sys'].forEach(id => {
+        const sel = document.getElementById(id);
+        if (sel) sel.value = '';
+      });
+      renderParamAnalysis(closed);
+    });
+  }, 100);
 
   // Wire up table sorting for performance tables
   ['perf-threshold-table', 'perf-system-table', 'perf-strategy-table', 'perf-accuracy-table'].forEach(tableId => {

@@ -290,12 +290,38 @@ class ForwardTracker:
         os.makedirs(os.path.dirname(output_path), exist_ok=True)
 
         active = self.get_active_signals()
+        closed = self.get_closed_signals(limit=10000)
         perf = self.compute_performance()
+
+        # Generate EST timestamp
+        from datetime import timezone, timedelta as td
+        utc_now = datetime.now(timezone.utc)
+        est_offset = timezone(td(hours=-5))
+        est_now = utc_now.astimezone(est_offset)
+        try:
+            est_readable = est_now.strftime("%b %-d, %-I:%M %p EST")
+        except ValueError:
+            est_readable = est_now.strftime("%b %d, %I:%M %p EST").replace(" 0", " ")
+
+        # Add EST entry_time to each active pick
+        for pick in active:
+            if pick.get("entry_time"):
+                try:
+                    et = datetime.fromisoformat(pick["entry_time"]).replace(tzinfo=timezone.utc)
+                    et_est = et.astimezone(est_offset)
+                    try:
+                        pick["entry_time_est"] = et_est.strftime("%b %-d, %-I:%M %p EST")
+                    except ValueError:
+                        pick["entry_time_est"] = et_est.strftime("%b %d, %I:%M %p EST").replace(" 0", " ")
+                except Exception:
+                    pick["entry_time_est"] = ""
 
         data = {
             "updated_at": datetime.utcnow().isoformat(),
+            "updated_at_est": est_readable,
             "engine": "QuanEngine v1.0",
             "active_picks": active,
+            "closed_picks": closed,
             "performance": perf,
         }
 

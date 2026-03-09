@@ -68,7 +68,7 @@
   }
   /* --- Tables --- */
   .table-wrap{overflow-x:auto;border-radius:12px;border:1px solid var(--card-border)}
-  .data-table{width:100%;border-collapse:collapse;background:var(--card);min-width:900px}
+  .data-table{width:100%;border-collapse:collapse;background:var(--card);min-width:1100px}
   .data-table th{
     background:#16162a;text-align:left;padding:10px 12px;
     font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);
@@ -236,8 +236,8 @@
     <div class="table-wrap">
       <table class="data-table">
         <thead><tr>
-          <th>Symbol</th><th>Direction</th><th>Mode</th><th>Entry</th><th>TP</th><th>SL</th>
-          <th>R:R</th><th>Confidence</th><th>Consensus</th><th>Size</th><th>Time Active</th><th>Health</th>
+          <th>Symbol</th><th>Direction</th><th>Mode</th><th>Entry</th><th>Live Price</th><th>TP</th><th>SL</th>
+          <th>R:R</th><th>Unreal. P&amp;L</th><th>Confidence</th><th>Consensus</th><th>Size</th><th>Entry Time</th><th>Health</th>
         </tr></thead>
         <tbody id="activeBody"></tbody>
       </table>
@@ -507,14 +507,50 @@
     return 'green';
   }
 
+  // --- Fetch live Binance prices for unrealized P&L ---
+  async function fetchLivePrices(symbols){
+    const prices = {};
+    const bases = ['https://api.binance.com','https://api1.binance.com','https://data-api.binance.vision'];
+    for(const sym of symbols){
+      for(const base of bases){
+        try {
+          const resp = await fetch(base+'/api/v3/ticker/price?symbol='+sym);
+          if(resp.ok){
+            const d = await resp.json();
+            prices[sym] = parseFloat(d.price);
+            break;
+          }
+        } catch(e){ continue; }
+      }
+    }
+    return prices;
+  }
+
+  function calcUnrealizedPnl(pick, livePrice){
+    if(!livePrice || !pick.entry_price) return null;
+    const dir = (pick.direction||'').toUpperCase();
+    if(dir === 'BUY') return ((livePrice - pick.entry_price) / pick.entry_price) * 100;
+    if(dir === 'SELL') return ((pick.entry_price - livePrice) / pick.entry_price) * 100;
+    return null;
+  }
+
+  function toEST(isoStr){
+    if(!isoStr) return '--';
+    try {
+      const d = new Date(isoStr + (isoStr.endsWith('Z') ? '' : 'Z'));
+      return d.toLocaleString('en-US', { timeZone:'America/New_York', month:'short', day:'numeric', hour:'numeric', minute:'2-digit', hour12:true }) + ' EST';
+    } catch(e) { return '--'; }
+  }
+
   // --- Render ---
-  function render(signals, analysis){
+  async function render(signals, analysis){
     $('loadingOverlay').style.display = 'none';
 
-    const ts = analysis ? analysis.updated_at : (signals ? signals.updated_at : null);
-    if(ts){
-      const d = new Date(ts);
-      $('lastUpdate').textContent = 'Last updated: ' + d.toLocaleString() + ' (' + timeSince(ts) + ' ago)';
+    const ts = analysis ? (analysis.updated_at_est || analysis.updated_at) : (signals ? (signals.updated_at_est || signals.updated_at) : null);
+    const tsRaw = analysis ? analysis.updated_at : (signals ? signals.updated_at : null);
+    if(tsRaw){
+      const estStr = toEST(tsRaw);
+      $('lastUpdate').textContent = 'Last updated: ' + estStr + ' (' + timeSince(tsRaw) + ' ago)';
     }
 
     const picks = (signals ? signals.active_picks : []) || [];
@@ -536,7 +572,9 @@
     $('kpiBias').textContent = bias;
     $('kpiBias').className = 'kpi-value ' + (bias === 'BULLISH' ? 'green' : bias === 'BEARISH' ? 'red' : 'yellow');
 
-    $('kpiActive').textContent = picks.filter(p => (p.status||'ACTIVE').toUpperCase() === 'ACTIVE').length;
+    const activePicks = picks.filter(p => (p.status||'ACTIVE').toUpperCase() === 'ACTIVE')
+      .sort((a,b) => (b.confidence||0) - (a.confidence||0));
+    $('kpiActive').textContent = activePicks.length;
     $('kpiNextBuys').textContent = nextBuys.length;
     $('kpiScanned').textContent = summary.symbols_scanned || overviewData.length || '--';
 
@@ -550,9 +588,17 @@
       $('kpiAvg24h').className = 'kpi-value ' + (v >= 0 ? 'green' : 'red');
     }
 
+    // Closed picks from signals
+    const closedPicks = (signals ? signals.closed_picks : []) || [];
+
     const wr = perf.win_rate;
-    $('kpiWR').textContent = wr != null ? fmtPct(wr) : '--';
-    $('kpiWR').className = 'kpi-value ' + (wr != null ? wrColor(wr) : 'neutral');
+    if(wr != null && perf.total_trades > 0){
+      $('kpiWR').textContent = fmtPct(wr);
+      $('kpiWR').className = 'kpi-value ' + wrColor(wr);
+    } else {
+      $('kpiWR').textContent = activePicks.length > 0 ? 'Live' : '--';
+      $('kpiWR').className = 'kpi-value cyan';
+    }
 
     // --- Market Summary Banner ---
     if(summary.verdict_distribution){
@@ -569,9 +615,21 @@
       $('mbRand').textContent = rd.RANDOM || 0;
     }
 
+    // --- Fetch live prices for active picks ---
+    const activeSymbols = [...new Set(activePicks.map(p => p.symbol).filter(Boolean))];
+    let livePrices = {};
+    if(activeSymbols.length > 0){
+      livePrices = await fetchLivePrices(activeSymbols);
+    }
+
+    // Compute unrealized P&L for active picks
+    activePicks.forEach(p => {
+      const lp = livePrices[p.symbol];
+      p._livePrice = lp || null;
+      p._unrealizedPnl = calcUnrealizedPnl(p, lp);
+    });
+
     // --- Active Picks ---
-    const activePicks = picks.filter(p => (p.status||'ACTIVE').toUpperCase() === 'ACTIVE')
-      .sort((a,b) => (b.confidence||0) - (a.confidence||0));
     $('activeCount').textContent = activePicks.length;
 
     if(activePicks.length === 0){
@@ -587,18 +645,24 @@
         const confColor = conf >= 0.7 ? 'var(--green)' : conf >= 0.5 ? 'var(--yellow)' : 'var(--red)';
         const consPct = p.consensus_pct != null ? fmtPct(p.consensus_pct,0) : '--';
         const rr = calcRR(p.entry_price, p.take_profit, p.stop_loss);
+        const upnl = p._unrealizedPnl;
+        const upnlStr = upnl != null ? ((upnl>=0?'+':'')+upnl.toFixed(2)+'%') : '--';
+        const upnlCls = upnl != null ? (upnl >= 0 ? 'pnl-pos' : 'pnl-neg') : '';
+        const estTime = p.entry_time_est || toEST(p.entry_time);
         return `<tr>
           <td><strong>${p.symbol||'--'}</strong></td>
           <td class="${dir==='BUY'?'dir-buy':'dir-sell'}">${dir}</td>
           <td><span class="mode-badge mode-${mode}">${mode}</span></td>
           <td>${fmtPrice(p.entry_price)}</td>
+          <td>${p._livePrice ? fmtPrice(p._livePrice) : '--'}</td>
           <td>${fmtPrice(p.take_profit)}</td>
           <td>${fmtPrice(p.stop_loss)}</td>
           <td>${rr}</td>
+          <td class="${upnlCls}" style="font-weight:700">${upnlStr}</td>
           <td><div class="conf-bar"><div class="conf-track"><div class="conf-fill" style="width:${confPct}%;background:${confColor}"></div></div><span>${confPct}%</span></div></td>
           <td>${consPct}</td>
           <td>${p.position_size != null ? (p.position_size*100).toFixed(1)+'%' : '--'}</td>
-          <td>${timeSince(p.entry_time)}</td>
+          <td title="${estTime}">${timeSince(p.entry_time)}<br><span style="font-size:.65rem;color:var(--text-dim)">${estTime}</span></td>
           <td>${healthIcon(p.health_at_entry || p.health)}</td>
         </tr>`;
       }).join('');
@@ -638,39 +702,71 @@
     // --- Full Market Overview ---
     renderOverview();
 
-    // --- Targets ---
+    // --- Targets (use closed trades if available, otherwise show active trade metrics) ---
     const sh = perf.sharpe;
     const pf = perf.profit_factor;
     const dd = perf.max_drawdown;
-    const targets = [
-      { metric:'Win Rate', current: wr, fmt: v=>fmtPct(v), target:'65%', stretch:'70%', pass: wr != null && wr >= 0.65 },
-      { metric:'Sharpe Ratio', current: sh, fmt: v=>v!=null?v.toFixed(2):'--', target:'>2.0', stretch:'>3.0', pass: sh != null && sh >= 2.0 },
-      { metric:'Profit Factor', current: pf, fmt: v=>v!=null?v.toFixed(2):'--', target:'>2.0', stretch:'>2.5', pass: pf != null && pf >= 2.0 },
-      { metric:'Max Drawdown', current: dd, fmt: v=>v!=null?fmtPctRaw(v):'--', target:'<15%', stretch:'<10%', pass: dd != null && dd < 15 },
-    ];
+    const totalClosed = perf.total_trades || closedPicks.length || 0;
+
+    // Calculate unrealized portfolio metrics from active picks
+    const activeWithPnl = activePicks.filter(p => p._unrealizedPnl != null);
+    const avgUnrealized = activeWithPnl.length > 0 ? activeWithPnl.reduce((s,p) => s + p._unrealizedPnl, 0) / activeWithPnl.length : null;
+    const totalUnrealized = activeWithPnl.length > 0 ? activeWithPnl.reduce((s,p) => s + p._unrealizedPnl, 0) : null;
+    const avgConfidence = activePicks.length > 0 ? activePicks.reduce((s,p) => s + (p.confidence||0), 0) / activePicks.length : null;
+    const avgConsensus = activePicks.length > 0 ? activePicks.reduce((s,p) => s + (p.consensus_pct||0), 0) / activePicks.length : null;
+
+    let targets;
+    if(totalClosed > 0){
+      targets = [
+        { metric:'Win Rate', current: wr, fmt: v=>fmtPct(v), target:'65%', stretch:'70%', pass: wr != null && wr >= 0.65 },
+        { metric:'Sharpe Ratio', current: sh, fmt: v=>v!=null?v.toFixed(2):'--', target:'>2.0', stretch:'>3.0', pass: sh != null && sh >= 2.0 },
+        { metric:'Profit Factor', current: pf, fmt: v=>v!=null?v.toFixed(2):'--', target:'>2.0', stretch:'>2.5', pass: pf != null && pf >= 2.0 },
+        { metric:'Max Drawdown', current: dd, fmt: v=>v!=null?fmtPctRaw(v):'--', target:'<15%', stretch:'<10%', pass: dd != null && dd < 15 },
+      ];
+    } else {
+      // Show active portfolio metrics when no closed trades yet
+      targets = [
+        { metric:'Active Trades', current: activePicks.length, fmt: v=>v+'', target:'3-6', stretch:'6+', pass: activePicks.length >= 3 },
+        { metric:'Avg Unrealized P&L', current: avgUnrealized, fmt: v=>v!=null?(v>=0?'+':'')+v.toFixed(2)+'%':'Fetching...', target:'>0%', stretch:'>1%', pass: avgUnrealized != null && avgUnrealized > 0 },
+        { metric:'Total Unrealized P&L', current: totalUnrealized, fmt: v=>v!=null?(v>=0?'+':'')+v.toFixed(2)+'%':'Fetching...', target:'>0%', stretch:'>3%', pass: totalUnrealized != null && totalUnrealized > 0 },
+        { metric:'Avg Confidence', current: avgConfidence, fmt: v=>v!=null?(v*100).toFixed(0)+'%':'--', target:'>60%', stretch:'>70%', pass: avgConfidence != null && avgConfidence >= 0.6 },
+        { metric:'Avg Consensus', current: avgConsensus, fmt: v=>v!=null?(v*100).toFixed(0)+'%':'--', target:'>60%', stretch:'>75%', pass: avgConsensus != null && avgConsensus >= 0.6 },
+        { metric:'Closed Trades', current: 0, fmt: v=>v+'', target:'>0', stretch:'>10', pass: false },
+      ];
+    }
     $('targetsBody').innerHTML = targets.map(t => `<tr>
       <td>${t.metric}</td><td>${t.fmt(t.current)}</td><td>${t.target}</td><td>${t.stretch}</td>
       <td class="${t.current != null ? (t.pass ? 'status-pass' : 'status-fail') : ''}">${t.current != null ? (t.pass ? '&#10003;' : '&#10007;') : '--'}</td>
     </tr>`).join('');
 
-    // --- Mode Cards ---
+    // --- Mode Cards (include active trades per mode) ---
     const byMode = perf.by_mode || {};
     const modeNames = ['SCALP','SWING','POSITION'];
     $('modeGrid').innerHTML = modeNames.map(m => {
       const d = byMode[m] || {};
       const mwr = d.win_rate;
-      const pnl = d.total_pnl;
+      const closedPnl = d.total_pnl;
+      const closedCount = d.trades || 0;
+      // Count active picks in this mode
+      const activeInMode = activePicks.filter(p => (p.mode||'').toUpperCase() === m);
+      const activeCount = activeInMode.length;
+      // Unrealized P&L for this mode
+      const modeWithPnl = activeInMode.filter(p => p._unrealizedPnl != null);
+      const modeUnrealized = modeWithPnl.length > 0 ? modeWithPnl.reduce((s,p) => s + p._unrealizedPnl, 0) : null;
+      const modeAvgConf = activeInMode.length > 0 ? activeInMode.reduce((s,p) => s + (p.confidence||0), 0) / activeInMode.length : null;
       return `<div class="mode-card">
         <h3><span class="mode-badge mode-${m}">${m}</span></h3>
-        <div class="mode-stat"><span class="label">Trades</span><span class="val">${d.trades != null ? d.trades : 0}</span></div>
-        <div class="mode-stat"><span class="label">Win Rate</span><span class="val" style="color:${mwr!=null?(mwr>=0.6?'var(--green)':mwr>=0.5?'var(--yellow)':'var(--red)'):'var(--text-dim)'}">${mwr!=null?fmtPct(mwr):'--'}</span></div>
-        <div class="mode-stat"><span class="label">P&amp;L</span><span class="val ${pnl!=null?(pnl>=0?'pnl-pos':'pnl-neg'):''}">${pnl!=null?(pnl>=0?'+':'')+pnl.toFixed(2)+'%':'--'}</span></div>
+        <div class="mode-stat"><span class="label">Active</span><span class="val" style="color:${activeCount > 0 ? 'var(--cyan)' : 'var(--text-dim)'}">${activeCount}</span></div>
+        <div class="mode-stat"><span class="label">Closed</span><span class="val">${closedCount}</span></div>
+        <div class="mode-stat"><span class="label">Win Rate</span><span class="val" style="color:${mwr!=null?(mwr>=0.6?'var(--green)':mwr>=0.5?'var(--yellow)':'var(--red)'):'var(--text-dim)'}">${mwr!=null?fmtPct(mwr):(closedCount===0?'N/A':'--')}</span></div>
+        <div class="mode-stat"><span class="label">Closed P&amp;L</span><span class="val ${closedPnl!=null?(closedPnl>=0?'pnl-pos':'pnl-neg'):''}">${closedPnl!=null?(closedPnl>=0?'+':'')+closedPnl.toFixed(2)+'%':(closedCount===0?'N/A':'--')}</span></div>
+        <div class="mode-stat"><span class="label">Unrealized P&amp;L</span><span class="val ${modeUnrealized!=null?(modeUnrealized>=0?'pnl-pos':'pnl-neg'):''}">${modeUnrealized!=null?(modeUnrealized>=0?'+':'')+modeUnrealized.toFixed(2)+'%':(activeCount===0?'N/A':'Fetching...')}</span></div>
+        <div class="mode-stat"><span class="label">Avg Confidence</span><span class="val">${modeAvgConf!=null?(modeAvgConf*100).toFixed(0)+'%':(activeCount===0?'N/A':'--')}</span></div>
       </div>`;
     }).join('');
 
     // --- Closed Picks ---
-    const closed = (signals ? signals.closed_picks : []) || [];
-    const recentClosed = closed.slice(0, 20);
+    const recentClosed = closedPicks.slice(0, 20);
     if(recentClosed.length === 0){
       $('closedBody').innerHTML = '';
       $('closedEmpty').style.display = 'block';
@@ -761,7 +857,7 @@
       const signals = sigResp && sigResp.ok ? await sigResp.json() : null;
       const analysis = anaResp && anaResp.ok ? await anaResp.json() : null;
       if(!signals && !analysis) throw new Error('Both data sources failed');
-      render(signals, analysis);
+      await render(signals, analysis);
     } catch(e){
       console.error('Fetch error:', e);
       showError('Failed to load data: ' + e.message);

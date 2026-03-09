@@ -97,6 +97,20 @@ AGGRESSIVE_VARIANTS = {
     "signal_engine_wide_net_mut": {"tier": "SANDBOX", "weight": 0.3, "reason": "DNA mutation: 15 symbols (was 3), MIN_CONF 0.45 from 100% WR engine"},
     "signal_engine_no_premium_mut": {"tier": "SANDBOX", "weight": 0.3, "reason": "DNA mutation: flat 0.50 conf (no premium gate) from 100% WR engine"},
     "signal_engine_momentum_mut": {"tier": "SANDBOX", "weight": 0.3, "reason": "DNA mutation: momentum-only mode (no mean-rev) from 100% WR engine"},
+    # --- DNA Pumpwatch V2 Mutations (genome/dna_pumpwatch_v2_mutations.py) ---
+    # Parent: pumpwatch (1W/3L — losses from altcoins in downtrends, V2 = loss prevention)
+    "pump_trend_confirmed_v2": {"tier": "SANDBOX", "weight": 0.30, "reason": "DNA V2: vol spike + price > 50-EMA — prevents downtrend entries (DOT fix)"},
+    "pump_btc_correlated_v2": {"tier": "SANDBOX", "weight": 0.30, "reason": "DNA V2: alt pumps gated on BTC > 20-EMA — prevents BTC drawdown losses"},
+    "pump_large_cap_only_v2": {"tier": "SANDBOX", "weight": 0.30, "reason": "DNA V2: top-10 market cap only — prevents small cap traps (NVDAX fix)"},
+    "pump_momentum_continuation_v2": {"tier": "SANDBOX", "weight": 0.30, "reason": "DNA V2: vol spike + 3-bar momentum — catches continuation not dead cats"},
+    "pump_fear_greed_filter_v2": {"tier": "SANDBOX", "weight": 0.30, "reason": "DNA V2: vol spike at F&G < 30 — extreme fear accumulation signals"},
+    # --- DNA Rapid Fire Mutations (genome/dna_rapid_fire_mutations.py) ---
+    # Parent: rapid_fire (PROBATION tier, 0.15 weight — high-frequency noise, no proven edge)
+    "rapid_trend_only_mut": {"tier": "SANDBOX", "weight": 0.30, "reason": "DNA mutation: rapid fire + 200-EMA trend gate — no counter-trend trades"},
+    "rapid_momentum_filter_mut": {"tier": "SANDBOX", "weight": 0.30, "reason": "DNA mutation: rapid fire + MACD histogram confirmation — momentum match"},
+    "rapid_volume_gate_mut": {"tier": "SANDBOX", "weight": 0.30, "reason": "DNA mutation: rapid fire + vol > 1.3x avg — real participation gate"},
+    "rapid_top10_only_mut": {"tier": "SANDBOX", "weight": 0.30, "reason": "DNA mutation: rapid fire restricted to top-10 mktcap — liquid assets only"},
+    "rapid_rsi_filter_mut": {"tier": "SANDBOX", "weight": 0.30, "reason": "DNA mutation: rapid fire + RSI < 60 LONG / > 40 SHORT — no extreme chasing"},
 }
 
 # Strategies that LOOK proven but are actually losing on certain symbols

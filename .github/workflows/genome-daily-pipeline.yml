@@ -203,11 +203,19 @@ jobs:
         run: |
           python genome/dna_signal_engine_mutations.py --interval 1h --output genome/data/signal_engine_mutation_picks.json || echo "Signal engine mutations completed with warnings"
 
+      - name: Run DNA Pumpwatch V2 Mutations
+        run: |
+          python genome/dna_pumpwatch_v2_mutations.py --interval 1h --output genome/data/pumpwatch_v2_picks.json || echo "Pumpwatch V2 mutations completed with warnings"
+
+      - name: Run DNA Rapid Fire Mutations
+        run: |
+          python genome/dna_rapid_fire_mutations.py --interval 1h --output genome/data/rapid_fire_mutation_picks.json || echo "Rapid Fire mutations completed with warnings"
+
       - name: Commit picks
         run: |
           git config user.name "github-actions"
           git config user.email "actions@github.com"
-          git add genome/active_picks.json genome/data/ genome/data/dna_winner_picks.json genome/data/macd_mutation_picks.json genome/data/pumpwatch_mutation_picks.json genome/data/signal_engine_mutation_picks.json 2>/dev/null || true
+          git add genome/active_picks.json genome/data/ genome/data/dna_winner_picks.json genome/data/macd_mutation_picks.json genome/data/pumpwatch_mutation_picks.json genome/data/signal_engine_mutation_picks.json genome/data/pumpwatch_v2_picks.json genome/data/rapid_fire_mutation_picks.json 2>/dev/null || true
           if git diff --staged --quiet; then
             echo "No changes"
             exit 0
