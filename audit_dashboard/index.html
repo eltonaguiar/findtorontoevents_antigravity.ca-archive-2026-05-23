@@ -1088,6 +1088,13 @@ const closedCols = [
   {key:'exit_reason',label:'Exit Reason'},{key:'timestamp',label:'Time'},
 ];
 
+// ── Top-level helper: system name → hyperlink (used by overview + agreement matrix) ──
+function sysLink(name) {
+  const url = sysLinks[name];
+  const display = name.replace(/_/g, ' ');
+  return url ? `<a href="${url}" target="_blank" title="Open ${display} dashboard">${display}</a>` : display;
+}
+
 function renderPicks() {
   const f = getFilters();
   let activePicks = (D.picks?.active || []).filter(p => matchFilter(p, f));
@@ -1296,11 +1303,6 @@ function renderPicks() {
 // ── Overview tab ──
 function renderOverview() {
   const ac = D.performance?.by_asset_class || {};
-  function sysLink(name) {
-    const url = sysLinks[name];
-    const display = name.replace(/_/g, ' ');
-    return url ? `<a href="${url}" target="_blank" title="Open ${display} dashboard">${display}</a>` : display;
-  }
   function drillLink(count, filterKey, filterVal, tab) {
     return `<a href="#" class="drill-link" data-filter-key="${filterKey}" data-filter-val="${filterVal}" data-tab="${tab||'active'}" style="color:inherit;text-decoration:underline dotted;cursor:pointer">${count}</a>`;
   }
