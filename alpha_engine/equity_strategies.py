@@ -520,7 +520,8 @@ def support_resistance_bounce(data: dict[str, pd.DataFrame]) -> list[dict]:
 def connors_rsi2_scanner(data: dict[str, pd.DataFrame]) -> list[dict]:
     """RSI-2 < 5 + above 200 SMA → BUY. Published 73% WR, our backtest 75.7% SPY p=6e-6."""
     signals = []
-    targets = ["SPY", "QQQ", "AAPL", "MSFT", "NVDA", "AMD", "AMZN"]
+    targets = ["SPY", "QQQ", "IWM", "AAPL", "MSFT", "NVDA", "AMD", "AMZN",
+               "TSLA", "META", "GOOGL", "COIN", "MSTR"]
     for symbol in targets:
         df = data.get(symbol)
         if df is None or len(df) < 210:

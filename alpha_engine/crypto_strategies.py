@@ -1424,6 +1424,12 @@ def connors_rsi2_crypto(data: dict[str, pd.DataFrame]) -> list[dict]:
         ("ETH-USD", "crypto"),
         ("SOL-USD", "crypto"),
         ("BNB-USD", "crypto"),
+        ("AVAX-USD", "crypto"),
+        ("LINK-USD", "crypto"),
+        ("DOGE-USD", "crypto"),
+        ("XRP-USD", "crypto"),
+        ("ADA-USD", "crypto"),
+        ("NEAR-USD", "crypto"),
     ]
 
     for symbol, cat in targets:

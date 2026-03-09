@@ -9,6 +9,34 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+# Macro tickers for macro data loading
+MACRO_TICKERS = {
+    "VIX": "^VIX",
+    "TNX": "^TNX",
+    "DXY": "DX-Y.N",
+    "GOLD": "GC=F",
+    "OIL": "CL=F",
+    "SPY": "SPY",
+}
+
+# Macro tickers for macro data loading
+MACRO_TICKERS = {"SPY": "SPY"}
+
+# Backtest start date for data loading (YYYY-MM-DD)
+BACKTEST_START = "2020-01-01"
+
+# Default universe identifier used by UniverseManager
+DEFAULT_UNIVERSE = "default"
+
+# Sector ETFs for sector analysis (used by UniverseManager)
+SECTOR_ETFS = ["XLK", "XLV", "XLF", "XLY", "XLP", "XLI", "XLE", "XLB", "XLU", "XLRE", "XLC"]
+
+# Dividend aristocrat tickers for quality value strategy
+DIVIDEND_ARISTOCRATS = [
+    "AAPL", "MSFT", "JNJ", "KO", "PEP", "PG", "V", "WMT", "HD", "UNH",
+    "DIS", "VZ", "T", "MCD", "IBM", "CVX", "BA", "WFC", "GS", "JPM"
+]
+
 # ---------------------------------------------------------------------------
 # Paths
 # ---------------------------------------------------------------------------
@@ -31,9 +59,9 @@ MAX_ALLOCATION_PER_PICK = 0.15   # Max 15% of capital in any single pick ($1,500
 MAX_TOTAL_EXPOSURE = 0.80        # Max 80% of capital deployed at once
 MAX_CORRELATED_EXPOSURE = 0.40   # Max 40% in same asset class (was 30% — too restrictive for crypto-heavy portfolio)
 
-MAX_OPEN_PICKS = 30              # Restored from 20 — was blocking new pick generation with 29 active
+MAX_OPEN_PICKS = 45              # Raised from 30 — fast variants need room for more signals
 MAX_PICKS_PER_STRATEGY = 3       # Reduced from 4 — prevent single-strategy domination
-MAX_PICKS_PER_SYMBOL = 2         # Prevent correlated bet amplification (e.g. 7x BTC longs)
+MAX_PICKS_PER_SYMBOL = 3         # Raised from 2 — allow fast variant + base strategy on same symbol
 MAX_SAME_DIRECTION_CRYPTO = 6    # Max 6 concurrent crypto longs OR shorts (diversification gate)
 KELLY_CAP = 0.05  # Max 5% of capital per trade (Kelly capped)
 
@@ -597,6 +625,18 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "crowd_contrarian_timer":           "sentiment",
     "cluster_short_momentum":           "momentum",
     "news_sentiment_contrarian":        "sentiment",
+
+    # -----------------------------------------------------------------------
+    # Fast Variants — relaxed-threshold mutations of proven strategies
+    # (fast_variants.py)
+    # -----------------------------------------------------------------------
+    "fast_rsi2_relaxed":    "momentum",     # Connors RSI-2 < 10 (relaxed from < 5)
+    "fast_rsi2_extended":   "momentum",     # RSI-2 < 10 on expanded universe
+    "fast_vix_moderate":    "sentiment",    # VIX > 25 (relaxed from > 30) + F&G < 25
+    "fast_funding_wide":    "sentiment",    # Funding rate < -0.005% (relaxed)
+    "fast_rsi2_aggressive": "momentum",     # RSI-2 < 15, no SMA200, tight TP/SL
+    "fast_triple_confirm":  "momentum",     # RSI-2<10 + RSI-5<25 + volume confirm
+    "fast_rsi2_short":      "momentum",     # RSI-2 > 90 + below SMA200 = SHORT
 
     # -----------------------------------------------------------------------
     # FOREX_STRATEGIES — core (forex_strategies.py)

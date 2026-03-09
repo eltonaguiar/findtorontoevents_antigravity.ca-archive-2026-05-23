@@ -78,9 +78,15 @@ from transaction_costs import (
     get_cost_model,
 )
 
+# Fast variants: relaxed-threshold mutations of proven strategies for higher signal frequency
+try:
+    from fast_variants import FAST_VARIANT_STRATEGIES
+except ImportError:
+    FAST_VARIANT_STRATEGIES = {}
+
 
 VERSION = "1.2"
-STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES)
+STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES)
 
 
 # ---------------------------------------------------------------------------
@@ -299,6 +305,15 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     "spike_volume_explosion":   ["trending"],
     "spike_macd_divergence":    ["ranging", "transitional"],
     "spike_zscore_extreme":     ["ranging"],
+
+    # --- Fast Variants (relaxed proven strategies) ---
+    "fast_rsi2_relaxed":        ["ranging"],
+    "fast_rsi2_extended":       ["ranging"],
+    "fast_vix_moderate":        ["trending", "ranging", "transitional"],
+    "fast_funding_wide":        ["trending", "ranging", "transitional"],
+    "fast_rsi2_aggressive":     ["ranging", "transitional"],
+    "fast_triple_confirm":      ["ranging"],
+    "fast_rsi2_short":          ["ranging", "transitional"],
 
     # =====================================================================
     # ON-CHAIN STRATEGIES (10)
@@ -790,6 +805,9 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
         strategies.update(FOREX_STRATEGIES)
     if strategy_filter in ("all", "equity"):
         strategies.update(EQUITY_STRATEGIES)
+    # Fast variants: always loaded (they span crypto + equity + commodities)
+    if strategy_filter == "all" and FAST_VARIANT_STRATEGIES:
+        strategies.update(FAST_VARIANT_STRATEGIES)
 
     # Load disabled strategies and direction restrictions from auto-tuner
     disabled = set()

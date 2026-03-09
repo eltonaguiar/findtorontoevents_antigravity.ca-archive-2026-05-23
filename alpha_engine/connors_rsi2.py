@@ -145,14 +145,25 @@ SCAN_SYMBOLS = {
     "VDE":  {"name": "Vanguard Energy ETF",   "cat": "equity", "min_sma200": True},
     "COPX": {"name": "Copper Miners ETF",     "cat": "commodity", "min_sma200": False},
     "TLT":  {"name": "20yr Treasury ETF",     "cat": "bond", "min_sma200": False},
-    # Crypto (mean reversion documented in crypto academic papers)
-    "BTC-USD": {"name": "Bitcoin",  "cat": "crypto", "min_sma200": False},
-    "ETH-USD": {"name": "Ethereum", "cat": "crypto", "min_sma200": False},
-    "SOL-USD": {"name": "Solana",   "cat": "crypto", "min_sma200": False},
-    # Commodity plays (Feb 24 2026 - gold/silver/energy/copper supercycle)
-    "SLV":  {"name": "Silver ETF",            "cat": "commodity", "min_sma200": False},
-    "VDE":  {"name": "Vanguard Energy ETF",   "cat": "equity", "min_sma200": True},
-    "COPX": {"name": "Copper Miners ETF",     "cat": "commodity", "min_sma200": False},
+    # Crypto — expanded universe (mean reversion documented in crypto papers)
+    "BTC-USD":  {"name": "Bitcoin",      "cat": "crypto", "min_sma200": False},
+    "ETH-USD":  {"name": "Ethereum",     "cat": "crypto", "min_sma200": False},
+    "SOL-USD":  {"name": "Solana",       "cat": "crypto", "min_sma200": False},
+    "BNB-USD":  {"name": "BNB",          "cat": "crypto", "min_sma200": False},
+    "AVAX-USD": {"name": "Avalanche",    "cat": "crypto", "min_sma200": False},
+    "DOGE-USD": {"name": "Dogecoin",     "cat": "crypto", "min_sma200": False},
+    "LINK-USD": {"name": "Chainlink",    "cat": "crypto", "min_sma200": False},
+    "XRP-USD":  {"name": "XRP",          "cat": "crypto", "min_sma200": False},
+    "ADA-USD":  {"name": "Cardano",      "cat": "crypto", "min_sma200": False},
+    # Large-cap equities (RSI-2 documented edge)
+    "AAPL":  {"name": "Apple",      "cat": "equity", "min_sma200": True},
+    "MSFT":  {"name": "Microsoft",  "cat": "equity", "min_sma200": True},
+    "NVDA":  {"name": "Nvidia",     "cat": "equity", "min_sma200": True},
+    "AMD":   {"name": "AMD",        "cat": "equity", "min_sma200": True},
+    "TSLA":  {"name": "Tesla",      "cat": "equity", "min_sma200": True},
+    "META":  {"name": "Meta",       "cat": "equity", "min_sma200": True},
+    "AMZN":  {"name": "Amazon",     "cat": "equity", "min_sma200": True},
+    "GOOGL": {"name": "Alphabet",   "cat": "equity", "min_sma200": True},
 }
 
 # Thresholds — Connors' published optimal values
