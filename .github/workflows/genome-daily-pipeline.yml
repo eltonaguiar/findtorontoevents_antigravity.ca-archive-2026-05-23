@@ -186,11 +186,16 @@ jobs:
         run: |
           python picks_generator.py --min-quality 70 --output active_picks.json
 
+      - name: Run DNA Winner Mutations
+        run: |
+          pip install yfinance 2>/dev/null || true
+          python genome/dna_winner_mutations.py --interval 1h --output genome/data/dna_winner_picks.json || echo "DNA mutations completed with warnings"
+
       - name: Commit picks
         run: |
           git config user.name "github-actions"
           git config user.email "actions@github.com"
-          git add genome/active_picks.json genome/data/ 2>/dev/null || true
+          git add genome/active_picks.json genome/data/ genome/data/dna_winner_picks.json 2>/dev/null || true
           if git diff --staged --quiet; then
             echo "No changes"
             exit 0

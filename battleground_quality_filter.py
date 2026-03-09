@@ -56,6 +56,25 @@ AGGRESSIVE_VARIANTS = {
     "triple_rsi_fast": {"tier": "SANDBOX", "weight": 0.4, "reason": "Fast RSI triple confluence (7/14/21)"},
     "vwap_rsi_combo": {"tier": "SANDBOX", "weight": 0.5, "reason": "VWAP+RSI combo: confluence of two proven edges"},
     "drawdown_recovery_rsi_fast": {"tier": "SANDBOX", "weight": 0.4, "reason": "Fast DD recovery (20-bar, 5% threshold)"},
+    # --- DNA Winner Mutations (genome/dna_winner_mutations.py) ---
+    # System 1: Claude Gainer ML Perf (70% WR parent)
+    "claude_ml_conservative_mut": {"tier": "SANDBOX", "weight": 0.3, "reason": "DNA mutation: pump threshold 0.50 (was 0.65) from 70% WR parent"},
+    "claude_ml_moderate_mut": {"tier": "SANDBOX", "weight": 0.3, "reason": "DNA mutation: expanded universe + threshold 0.45 from 70% WR parent"},
+    "claude_ml_aggressive_mut": {"tier": "SANDBOX", "weight": 0.3, "reason": "DNA mutation: momentum chase mode from 70% WR parent"},
+    # System 2: KIMI Signal Tracking (64% WR parent)
+    "kimi_funding_arb_relaxed_mut": {"tier": "SANDBOX", "weight": 0.3, "reason": "DNA mutation: z-score < -1.5 (was -2.0) from 64% WR KIMI"},
+    "kimi_flash_crash_relaxed_mut": {"tier": "SANDBOX", "weight": 0.3, "reason": "DNA mutation: 3% DD + RSI<35 + vol>1.3x from 64% WR KIMI"},
+    "kimi_bollinger_aggressive_mut": {"tier": "SANDBOX", "weight": 0.3, "reason": "DNA mutation: BB mean-rev no pump filter from 64% WR KIMI"},
+    "kimi_drought_adaptive_mut": {"tier": "SANDBOX", "weight": 0.3, "reason": "DNA mutation: permanent drought=3 relaxation from 64% WR KIMI"},
+    # System 3: Claude Gainer (56.2% WR parent)
+    "gainer_compression_relaxed_mut": {"tier": "SANDBOX", "weight": 0.3, "reason": "DNA mutation: BB compression <3% from 56% WR gainer"},
+    "gainer_obv_divergence_mut": {"tier": "SANDBOX", "weight": 0.3, "reason": "DNA mutation: OBV divergence standalone from 56% WR gainer"},
+    "gainer_momentum_streak_mut": {"tier": "SANDBOX", "weight": 0.3, "reason": "DNA mutation: 3+ green bars + vol accel from 56% WR gainer"},
+    # System 4: Battleground (61.6% WR parent)
+    "battleground_ml_relaxed_mut": {"tier": "SANDBOX", "weight": 0.3, "reason": "DNA mutation: ML proxy >= 0.45 (was 0.65) from 61.6% WR bg"},
+    "battleground_rsi_no_regime_mut": {"tier": "SANDBOX", "weight": 0.3, "reason": "DNA mutation: dual RSI no regime gate from 61.6% WR bg"},
+    "battleground_vwap_1h_mut": {"tier": "SANDBOX", "weight": 0.3, "reason": "DNA mutation: VWAP 1.2-sigma on 1h from 61.6% WR bg"},
+    "battleground_contrarian_sell_mut": {"tier": "SANDBOX", "weight": 0.3, "reason": "DNA mutation: inverted BUY->SELL from 61.6% WR bg"},
 }
 
 # Strategies that LOOK proven but are actually losing on certain symbols

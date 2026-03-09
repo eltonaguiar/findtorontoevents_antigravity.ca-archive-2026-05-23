@@ -31,6 +31,14 @@ jobs:
             --system dna_genome \
             --db-path forward_tracking.db
         fi
+
+        # Import DNA Winner Mutation picks
+        if [ -f genome/data/dna_winner_picks.json ]; then
+          python forward_trade_executor_v2.py \
+            --import-json genome/data/dna_winner_picks.json \
+            --system dna_winner_mutations \
+            --db-path forward_tracking.db
+        fi
         
         # Import Alpha Engine picks
         if [ -f alpha_engine/data/active_picks.json ]; then
