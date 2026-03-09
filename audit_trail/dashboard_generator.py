@@ -38,18 +38,52 @@ log = logging.getLogger("audit_dashboard")
 
 
 def _normalize_symbol(sym: str) -> str:
-    """Normalize symbol strings so BTC-USD, BTCUSD, BTCUSDT all become BTCUSDT."""
+    """Normalize symbol strings so BTC-USD, BTCUSD, BTCUSDT all become BTCUSDT.
+
+    Handles:
+      - Crypto: BTC-USD → BTCUSDT, BTC/USD → BTCUSDT, BTC-USDT → BTCUSDT
+      - Equity: SPY, QQQ, AAPL stay as-is (no suffix mangling)
+      - Forex: EURUSD=X → EURUSD, GBPJPY=X → GBPJPY
+      - Stablecoins: BTCBUSD stays BTCBUSD, ETHUSDC stays ETHUSDC
+    """
     if not sym:
         return sym
-    s = sym.upper().replace("-", "").replace("_", "").replace("/", "")
+    s = sym.strip().upper()
     if not s:
         return s
-    # If ends with USD but not USDT, append T
-    if s.endswith("USD") and not s.endswith("USDT"):
+
+    # Strip Yahoo Finance suffix (=X for forex)
+    if s.endswith("=X"):
+        s = s[:-2]
+
+    # Remove separators
+    s = s.replace("-", "").replace("_", "").replace("/", "")
+
+    # Known equity/index symbols — don't append crypto suffixes
+    _EQUITY_SYMBOLS = {
+        "SPY", "QQQ", "AAPL", "MSFT", "GOOGL", "GOOG", "AMZN", "TSLA",
+        "META", "NVDA", "AMD", "NFLX", "DIS", "BA", "JPM", "GS", "V", "MA",
+        "PYPL", "SQ", "COIN", "MSTR", "RIOT", "MARA", "HUT", "BITF",
+        "IWM", "DIA", "VTI", "VOO", "ARKK", "XLF", "XLE", "XLK", "GLD",
+        "SLV", "USO", "TLT", "VIX", "UVXY", "SQQQ", "TQQQ",
+    }
+    if s in _EQUITY_SYMBOLS:
+        return s
+
+    # Known forex pairs (6 chars, no crypto suffix) — don't append USDT
+    _FOREX_BASES = {"EUR", "GBP", "JPY", "AUD", "NZD", "CAD", "CHF", "SGD", "HKD", "NOK", "SEK", "DKK", "ZAR", "MXN", "TRY", "CNY", "CNH", "INR"}
+    if len(s) == 6:
+        base, quote = s[:3], s[3:]
+        if base in _FOREX_BASES or quote in _FOREX_BASES:
+            # It's a forex pair like EURUSD, GBPJPY — keep as-is
+            if base == "USD" or quote == "USD" or (base in _FOREX_BASES and quote in _FOREX_BASES):
+                return s
+
+    # Crypto normalization: ensure consistent suffix
+    # If ends with USD but not USDT, append T (BTC-USD → BTCUSD → BTCUSDT)
+    if s.endswith("USD") and not s.endswith("USDT") and not s.endswith("BUSD"):
         s += "T"
-    # If no USD suffix at all, append USDT
-    if not s.endswith(("USDT", "BUSD", "USDC", "USD")):
-        s += "USDT"
+
     return s
 
 
@@ -890,6 +924,34 @@ def collect_all_picks():
     if expired_count:
         log.info("  Auto-expired %d stale picks (>72h old)", expired_count)
     active = fresh_active
+
+    # ── Filter out garbage picks with nonsensical entry prices ──
+    def _is_valid_pick(p):
+        entry = _float(p.get("entry_price", 0))
+        # entry_price=0 means no real entry; >1M is clearly garbage data
+        if entry == 0:
+            return True  # Allow picks without entry price (some systems don't set it)
+        if entry > 1_000_000:
+            return False  # ADA at $3.4M, etc.
+        return True
+
+    garbage_count = 0
+    clean_active = []
+    for p in active:
+        if _is_valid_pick(p):
+            clean_active.append(p)
+        else:
+            garbage_count += 1
+    clean_closed = []
+    for p in closed:
+        if _is_valid_pick(p):
+            clean_closed.append(p)
+        else:
+            garbage_count += 1
+    if garbage_count:
+        log.info("  Filtered %d garbage picks (entry_price > $1M)", garbage_count)
+    active = clean_active
+    closed = clean_closed
 
     return active, closed
 
@@ -1764,34 +1826,38 @@ def collect_consensus_analysis(active, closed):
     """
     # === Consensus picks (active): where multiple systems agree ===
     from collections import defaultdict
-    symbol_dir = defaultdict(list)  # (symbol, direction) -> [pick, ...]
+    symbol_dir = defaultdict(list)  # (normalized_symbol, direction) -> [pick, ...]
     for p in active:
-        key = (p.get("symbol", ""), p.get("direction", "BUY"))
+        norm_sym = _normalize_symbol(p.get("symbol", ""))
+        key = (norm_sym, p.get("direction", "BUY"))
         symbol_dir[key].append(p)
 
     consensus_picks = []
     for (sym, direction), picks in symbol_dir.items():
-        if len(picks) < 2 or not sym:
+        if not sym:
             continue
-        systems = list(set(p.get("source_system", "") for p in picks))
+        # Count unique SYSTEMS, not picks (one system with 10 picks = 1 agreement)
+        systems = list(set(p.get("source_system", "") for p in picks) - {""})
+        if len(systems) < 2:
+            continue
         strategies = list(set(p.get("strategy", "") for p in picks if p.get("strategy")))
         avg_conf = sum(_float(p.get("confidence", 0.5)) for p in picks) / len(picks)
         consensus_picks.append({
             "symbol": sym,
             "direction": direction,
-            "agreement_count": len(picks),
+            "agreement_count": len(systems),  # unique systems, not pick count
             "systems": systems,
             "strategies": strategies,
             "avg_confidence": round(avg_conf, 3),
-            "certainty": "VERY HIGH" if len(picks) >= 4 else "HIGH" if len(picks) >= 3 else "MODERATE",
+            "certainty": "VERY HIGH" if len(systems) >= 4 else "HIGH" if len(systems) >= 3 else "MODERATE",
         })
     consensus_picks.sort(key=lambda x: x["agreement_count"], reverse=True)
 
     # === Algorithm consensus stats (from closed trades): which combos win ===
-    # Group closed trades by symbol to find where multiple algos agreed
+    # Group closed trades by normalized symbol to find where multiple algos agreed
     sym_closed = defaultdict(list)
     for p in closed:
-        sym = p.get("symbol", "")
+        sym = _normalize_symbol(p.get("symbol", ""))
         if sym:
             sym_closed[sym].append(p)
 
@@ -1826,7 +1892,7 @@ def collect_consensus_analysis(active, closed):
     # === Per-symbol performance ===
     sym_perf = defaultdict(lambda: {"wins": 0, "losses": 0, "pnl": 0.0, "strategies": set()})
     for p in closed:
-        sym = p.get("symbol", "")
+        sym = _normalize_symbol(p.get("symbol", ""))
         if not sym:
             continue
         pnl = _float(p.get("pnl_pct", 0))
@@ -2506,13 +2572,19 @@ def generate():
             pick["recent_pnl"] = None
             pick["recent_max_dd"] = None
         pick["has_conflict"] = _normalize_symbol(pick.get("symbol", "")) in conflict_symbols
-        # Count how many systems have the same symbol+direction active
+        # Count how many unique SYSTEMS have the same symbol+direction active
+        # (not picks — if one system has 10 picks, that's still 1 system agreeing)
         pick_sym = _normalize_symbol(pick.get("symbol", ""))
-        same_dir = sum(1 for p in active
-                       if _normalize_symbol(p.get("symbol", "")) == pick_sym
-                       and p.get("direction") == pick.get("direction")
-                       and p.get("source_system") != pick.get("source_system"))
-        pick["agreement_count"] = same_dir
+        pick_dir = pick.get("direction")
+        pick_sys = pick.get("source_system")
+        agreeing_systems = set()
+        for p in active:
+            p_sys = p.get("source_system")
+            if (p_sys and p_sys != pick_sys
+                    and _normalize_symbol(p.get("symbol", "")) == pick_sym
+                    and p.get("direction") == pick_dir):
+                agreeing_systems.add(p_sys)
+        pick["agreement_count"] = len(agreeing_systems)
 
     payload = {
         "generated_at": now,
