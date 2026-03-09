@@ -78,11 +78,23 @@ def load_strategy_catalog(catalog_path: str = "genome/data/unified_strategy_cata
             catalog = json.load(f)
         
         strategies = []
-        for strat_data in catalog.get('strategies', []):
+        for idx, strat_data in enumerate(catalog.get('strategies', [])):
+            # Use 'id' if present, fall back to 'name', then generate one
+            strategy_id = strat_data.get('id') or strat_data.get('name') or f"strategy_{idx}"
+            strategy_name = strat_data.get('name', strategy_id)
+
+            # Use 'dna' if present, otherwise build genes from available fields
+            genes = strat_data.get('dna', {})
+            if not genes:
+                genes = {
+                    k: v for k, v in strat_data.items()
+                    if k not in ('id', 'name', 'symbol_specialization')
+                }
+
             dna = StrategyDNA(
-                strategy_id=strat_data['id'],
-                name=strat_data['name'],
-                genes=strat_data['dna'],
+                strategy_id=strategy_id,
+                name=strategy_name,
+                genes=genes,
                 symbol_specialization=strat_data.get('symbol_specialization'),
                 generation=0
             )
