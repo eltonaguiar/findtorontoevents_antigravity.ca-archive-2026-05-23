@@ -39,5 +39,8 @@ jobs:
           git config user.email "scanner@bot"
           git add incubator/forward_test.db incubator/backtest_results/forward_signals.json
           git diff --cached --quiet || git commit -m "Forward scan $(date -u '+%Y-%m-%d %H:%M UTC')"
-          git pull --rebase origin main
-          git push
+          for i in 1 2 3; do
+            git pull --rebase origin main 2>/dev/null && git push origin main && echo "Pushed successfully" && break
+            echo "Push attempt $i failed, retrying..."
+            sleep 5
+          done

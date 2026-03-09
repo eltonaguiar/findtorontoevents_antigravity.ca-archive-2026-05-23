@@ -49,7 +49,11 @@ jobs:
           git add audit_trail/data/dashboard_payload.json audit_dashboard/index.html
           git diff --cached --quiet && echo "No changes after pull" && exit 0
           git commit -m "chore(audit-dashboard): refresh payload [skip ci]"
-          git push
+          for i in 1 2 3; do
+            git pull --rebase origin main 2>/dev/null && git push origin main && echo "Pushed successfully" && break
+            echo "Push attempt $i failed, retrying..."
+            sleep 5
+          done
 
       - name: Deploy to findtorontoevents.ca via FTP
         continue-on-error: true

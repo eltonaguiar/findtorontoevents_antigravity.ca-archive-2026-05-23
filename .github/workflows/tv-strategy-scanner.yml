@@ -32,6 +32,9 @@ jobs:
             echo "No new scripts found"
           else
             git commit -m "chore(scanner): TV strategy scan $(date -u +'%Y-%m-%d %H:%M UTC') [skip ci]"
-            git pull --rebase origin main
-            git push
+            for i in 1 2 3; do
+              git pull --rebase origin main 2>/dev/null && git push origin main && echo "Pushed successfully" && break
+              echo "Push attempt $i failed, retrying..."
+              sleep 5
+            done
           fi
