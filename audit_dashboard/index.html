@@ -2401,8 +2401,8 @@ function renderPermutations() {
     }
 
     // ── 3. Per-Symbol Agreement Heatmap (from closed picks) ──
-    h += '<h4 style="font-size:15px;color:var(--yellow);margin:20px 0 8px;">Per-Symbol Agreement Heatmap</h4>';
-    h += '<p style="font-size:12px;color:var(--text-dim);margin-bottom:12px;">Performance at each agreement level per symbol. Only symbols with 3+ closed trades. Green = profitable, Red = unprofitable.</p>';
+    h += '<h4 style="font-size:15px;color:var(--yellow);margin:20px 0 8px;">Per-Symbol Agreement Heatmap <span style="font-size:11px;color:#888;font-weight:normal;">(HISTORICAL — backtested on closed picks)</span></h4>';
+    h += '<p style="font-size:12px;color:var(--text-dim);margin-bottom:12px;">Shows how past trades performed at each agreement level per symbol. Use this to decide whether to trade a NEW signal: e.g. if 3-system agreement on BTC historically wins 65% of the time, a new 3-system BTC signal is likely worth taking. <b>This is NOT live picks</b> — it\'s historical performance to guide your decisions. Only symbols with 3+ closed trades shown.</p>';
 
     const symAgreeMap = {};
     const agreeLvls = new Set();
