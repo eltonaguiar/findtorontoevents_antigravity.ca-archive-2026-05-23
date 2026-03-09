@@ -28,6 +28,7 @@ from shared.symbol_lock import filter_signals_by_lock
 from shared.revision_marker import check_revision
 from shared.meta_labeler import filter_signals_batch as meta_label_filter
 from system_a_filter.strategies import run_all_strategies
+from system_a_filter.proven_aggressive_variants import run_all_aggressive_variants
 from system_a_filter.ml_filter import compute_filter_features, predict
 
 SYSTEM_NAME = "system_a_filter"
@@ -224,8 +225,12 @@ def scan():
                 print(f"  [skip] {pair}: only {len(df)} bars (need 50)")
                 continue
 
-            # Run 12 strategies
+            # Run 12 strategies + 6 aggressive variants from proven winners
             signals = run_all_strategies(df, pair, interval=interval, funding_rate=funding_rates.get(pair, 0.0))
+            agg_signals = run_all_aggressive_variants(df, pair, interval=interval)
+            if agg_signals:
+                print(f"    [AGG] {pair} ({interval}): {len(agg_signals)} aggressive variant signal(s)")
+            signals.extend(agg_signals)
             if not signals:
                 continue
 

@@ -68,6 +68,20 @@ def main():
             "strategies": ["crypto_kalman_trend_residual_reversion_v1", "crypto_vwap_deviation_reversion_volfilter_v1", "crypto_vwap_volprofile_reversion_v1", "crypto_choppiness_regime_switch_v1"],
         },
         {
+            "bundle_id": "bundle_proven_aggressive_20260309",
+            "name": "Proven Winners Aggressive (More Signals)",
+            "classification": {"symbol_scope": "multi_symbol", "timeframe_scope": "multi_timeframe", "direction_bias": "both_directions"},
+            "strategies": [
+                "vwap_reversion_aggressive",
+                "drawdown_recovery_rsi_eth_agg",
+                "multi_rsi_confluence_eth_agg",
+                "multi_rsi_confluence_xrp_agg",
+                "triple_rsi_fast",
+                "vwap_rsi_combo",
+                "drawdown_recovery_rsi_fast",
+            ],
+        },
+        {
             "bundle_id": "bundle_orb_pivots_20260304",
             "name": "ORB Pivot Traders (Social-Inspired)",
             "classification": {"symbol_scope": "single_symbol", "timeframe_scope": "multi_timeframe", "direction_bias": "both_directions"},
