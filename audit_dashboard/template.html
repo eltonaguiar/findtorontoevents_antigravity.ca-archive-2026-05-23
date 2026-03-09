@@ -1145,7 +1145,7 @@ function picksTable(picks, cols) {
         const trustColor = p.trust_tier === 'PROVEN' ? '#22c55e' : p.trust_tier === 'SANDBOX' ? '#eab308' : '#ef4444';
         const trustHtml = `<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px"><span style="color:${trustColor};font-weight:600">${p.trust_tier || 'SANDBOX'}</span> <span style="color:#9ca3af">(${Math.round((p.trust_weight||0.25)*100)}% weight)</span><br><span style="color:#6b7280">${p.trust_reason || ''}</span></div>`;
         const memeHtml = isMeme(p.symbol) ? '<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#f59e0b"><b>MEME COIN</b> — High volatility asset. Wider price swings, thinner liquidity, vulnerable to social media sentiment. Consider: smaller position size, wider stops, faster take-profits.</div>' : '';
-        const tooltip = `<div style="min-width:200px">${bar('Strategy',b.strategy||0)}${bar('Signal',b.signal||0)}${bar('Fresh',b.freshness||0)}${bar('Fwd Perf',b.forward||0)}${bar('Consensus',b.consensus||0)}${bar('No-conflict',b.noConflict||0)}${bar('Trust',b.trust||25)}<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#9ca3af">Strategy: FWD WR ${p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1)+'%' : 'n/a'} | PF ${p.strat_fwd_pf != null ? p.strat_fwd_pf.toFixed(2) : 'n/a'} | ${p.strat_health || 'unknown'}<br>Consensus: ${(p.agreement_count||0)} other system${(p.agreement_count||0)!==1?'s':''} agree</div><div style="margin-top:4px;font-size:10px;color:#9ca3af">Recent PnL: ${p.recent_pnl != null ? fmtPct(p.recent_pnl) : '—'}<br>Recent Max DD: ${p.recent_max_dd != null ? fmt(p.recent_max_dd,1)+'%' : '—'}</div>${trustHtml}${conflictHtml}${memeHtml}</div>`;
+        const tooltip = `<div style="min-width:200px">${bar('Strategy',b.strategy||0)}${bar('Signal',b.signal||0)}${bar('Fresh',b.freshness||0)}${bar('Fwd Perf',b.forward||0)}${bar('Consensus',b.consensus||0)}${bar('No-conflict',b.noConflict||0)}${bar('Trust',b.trust||25)}${b.dirPenalty && b.dirPenalty !== 100 ? bar('Regime',b.dirPenalty) : ''}<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#9ca3af">Strategy: FWD WR ${p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1)+'%' : 'n/a'} | PF ${p.strat_fwd_pf != null ? p.strat_fwd_pf.toFixed(2) : 'n/a'} | ${p.strat_health || 'unknown'}<br>Consensus: ${(p.agreement_count||0)} other system${(p.agreement_count||0)!==1?'s':''} agree</div><div style="margin-top:4px;font-size:10px;color:#9ca3af">Recent PnL: ${p.recent_pnl != null ? fmtPct(p.recent_pnl) : '—'}<br>Recent Max DD: ${p.recent_max_dd != null ? fmt(p.recent_max_dd,1)+'%' : '—'}</div>${trustHtml}${conflictHtml}${memeHtml}</div>`;
         const warnIcon = ci && ci.provenOpposing > 0 ? '<span title="Proven system(s) oppose this pick!" style="cursor:help;margin-left:2px">\u26a0\ufe0f</span>' : '';
         const tierBadge = p.trust_tier === 'PROVEN' ? '<span style="font-size:8px;background:#22c55e33;color:#22c55e;border-radius:3px;padding:0 3px;margin-left:2px">P</span>' : p.trust_tier === 'PROBATION' ? '<span style="font-size:8px;background:#ef444433;color:#ef4444;border-radius:3px;padding:0 3px;margin-left:2px">!</span>' : '';
         return `<td class="num" style="position:relative"><span class="score-badge" style="display:inline-flex;align-items:center;gap:3px;background:${color}22;border:1px solid ${color};border-radius:12px;padding:2px 8px;font-weight:700;color:${color};cursor:help;font-size:12px">${s}<span style="font-size:10px;opacity:0.8">${grade}</span>${tierBadge}${warnIcon}</span><div class="score-tip" style="display:none;position:absolute;z-index:100;top:100%;left:0;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 12px;min-width:220px;box-shadow:0 4px 12px rgba(0,0,0,0.5)">${tooltip}</div></td>`;
@@ -1360,6 +1360,21 @@ function computeScore(p) {
 
   // 6. No-conflict bonus (10%)
   breakdown.noConflict = p.has_conflict ? 0 : 100;
+
+  // 7. Direction bias penalty — penalize LONG-only systems in bearish/choppy regimes
+  // Uses _marketRegime computed in renderPicks from aggregate PnL of active picks
+  let dirPenalty = 1.0;
+  if (typeof _marketRegime !== 'undefined') {
+    const dir = (p.direction || '').toUpperCase();
+    if (_marketRegime === 'BEARISH' && (dir === 'LONG' || dir === 'BUY')) {
+      dirPenalty = 0.70; // 30% penalty for longs in bearish regime
+    } else if (_marketRegime === 'CHOPPY' && (dir === 'LONG' || dir === 'BUY')) {
+      dirPenalty = 0.85; // 15% penalty for longs in choppy regime
+    } else if (_marketRegime === 'BEARISH' && (dir === 'SHORT' || dir === 'SELL')) {
+      dirPenalty = 1.15; // 15% bonus for shorts in bearish regime (capped later)
+    }
+  }
+  breakdown.dirPenalty = Math.round(dirPenalty * 100);
   const recentPnl = p.recent_pnl ?? 0;
   const recentDd = p.recent_max_dd ?? 0;
   const recentScoreRaw = recentPnl - recentDd;
@@ -1388,7 +1403,8 @@ function computeScore(p) {
   const decayAge = p.age_hours ?? 999;
   const timeDecay = decayAge <= 2 ? 1.0 : decayAge <= 6 ? 0.95 : decayAge <= 12 ? 0.85
     : decayAge <= 24 ? 0.70 : decayAge <= 36 ? 0.55 : decayAge <= 48 ? 0.40 : 0.25;
-  const adjustedTotal = Math.round(afterTrust * timeDecay);
+  const afterDecay = Math.round(afterTrust * timeDecay);
+  const adjustedTotal = Math.round(afterDecay * (dirPenalty || 1.0));
   breakdown.timeDecay = Math.round(timeDecay * 100);
 
   return { score: Math.max(0, Math.min(100, adjustedTotal)), breakdown };
@@ -1416,6 +1432,21 @@ function renderPicks() {
     if (age > 48 && Math.abs(pnl) < 1) return false;
     return true;
   });
+  // ── Market Regime Detection ──
+  // Detect regime from aggregate PnL of active crypto LONG picks.
+  // If most LONGs are losing, market is bearish. Score penalizes LONG-only systems accordingly.
+  const _cryptoLongs = activePicks.filter(p => {
+    const d = (p.direction||'').toUpperCase();
+    const ac = (p.asset_class||'').toUpperCase();
+    return (d === 'LONG' || d === 'BUY') && (ac === 'CRYPTO' || (p.symbol||'').includes('USD'));
+  });
+  const _longPnls = _cryptoLongs.map(p => p.pnl_pct ?? 0).filter(v => v !== 0);
+  const _avgLongPnl = _longPnls.length >= 5 ? _longPnls.reduce((a,b) => a+b, 0) / _longPnls.length : 0;
+  const _pctLongsLosing = _longPnls.length >= 5 ? _longPnls.filter(v => v < 0).length / _longPnls.length : 0;
+  // Regime: BEARISH if >65% of longs losing or avg PnL < -2%, CHOPPY if >50% losing, else BULLISH
+  window._marketRegime = _pctLongsLosing > 0.65 || _avgLongPnl < -2 ? 'BEARISH'
+    : _pctLongsLosing > 0.50 || _avgLongPnl < -0.5 ? 'CHOPPY' : 'BULLISH';
+
   // Filter out picks with garbage entry prices (broken systems)
   activePicks = activePicks.filter(p => {
     const entry = parseFloat(p.entry_price) || 0;
@@ -1544,7 +1575,17 @@ function renderPicks() {
     const warnCount = (corrAlerts.length || 0) + conflictEntries.length;
     warningSection = `<details style="margin-bottom:12px;"><summary style="cursor:pointer;color:#ef4444;font-weight:600;font-size:13px;">⚠️ ${warnCount} warning${warnCount!==1?'s':''} (conflicts & correlated exposure) — click to expand</summary><div style="margin-top:8px">${corrWarnings}</div></details>`;
   }
-  el('tab-active').innerHTML = warningSection + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}</h2>` + picksTable(activePicks, activeCols);
+  // Regime banner
+  const regimeColor = _marketRegime === 'BEARISH' ? '#ef4444' : _marketRegime === 'CHOPPY' ? '#f59e0b' : '#22c55e';
+  const regimeIcon = _marketRegime === 'BEARISH' ? '🔴' : _marketRegime === 'CHOPPY' ? '🟡' : '🟢';
+  const regimeTip = _marketRegime === 'BEARISH'
+    ? `${_pctLongsLosing > 0 ? Math.round(_pctLongsLosing*100) : 0}% of LONGs are losing (avg ${_avgLongPnl.toFixed(2)}%). LONG picks penalized -30%. Consider SHORT or cash.`
+    : _marketRegime === 'CHOPPY'
+    ? `${_pctLongsLosing > 0 ? Math.round(_pctLongsLosing*100) : 0}% of LONGs are losing (avg ${_avgLongPnl.toFixed(2)}%). LONG picks penalized -15%. Mixed signals.`
+    : `LONGs performing well (avg ${_avgLongPnl.toFixed(2)}%). Trending bullish.`;
+  const regimeBanner = `<div style="background:${regimeColor}15;border:1px solid ${regimeColor}55;border-radius:8px;padding:8px 14px;margin-bottom:12px;display:flex;align-items:center;gap:8px;font-size:13px"><span style="font-size:16px">${regimeIcon}</span><span style="color:${regimeColor};font-weight:600">Market Regime: ${_marketRegime}</span><span style="color:#9ca3af">— ${regimeTip}</span></div>`;
+
+  el('tab-active').innerHTML = regimeBanner + warningSection + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}</h2>` + picksTable(activePicks, activeCols);
   el('tab-closed').innerHTML = `<h2 style="margin-bottom:12px">Recent Closed Picks (${closedPicks.length})${filterNote}</h2>` + picksTable(closedPicks, closedCols);
 
   // Wire sorting
