@@ -105,11 +105,23 @@ def _save_state(state: dict):
 def _fetch_atr(symbol: str, period: int = 14) -> float:
     """Fetch ATR as fraction of price from Binance hourly klines."""
     binance_sym = _normalize_symbol(symbol)
-    url = f"https://api.binance.com/api/v3/klines?symbol={binance_sym}&interval=1h&limit={period + 1}"
+    _SPOT_BASES = [
+        "https://api.binance.com", "https://api1.binance.com",
+        "https://data-api.binance.vision", "https://api.binance.us",
+    ]
+    data = None
+    for _base in _SPOT_BASES:
+        try:
+            url = f"{_base}/api/v3/klines?symbol={binance_sym}&interval=1h&limit={period + 1}"
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                data = json.loads(resp.read().decode())
+            break  # success
+        except Exception:
+            continue
+    if not data:
+        return ATR_DEFAULT_PCT
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=5) as resp:
-            data = json.loads(resp.read().decode())
         if len(data) < period + 1:
             return ATR_DEFAULT_PCT
         trs = []

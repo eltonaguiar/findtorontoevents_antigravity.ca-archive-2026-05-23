@@ -46,6 +46,12 @@ import numpy as np
 import pandas as pd
 
 from config import CRYPTO_SYMBOLS, BINANCE_FUTURES_BASE, BINANCE_BASE
+try:
+    from config import BINANCE_FALLBACK_URLS, BINANCE_FUTURES_FALLBACK_URLS
+except ImportError:
+    BINANCE_FALLBACK_URLS, BINANCE_FUTURES_FALLBACK_URLS = [], []
+_SPOT_BASES = [BINANCE_BASE] + BINANCE_FALLBACK_URLS
+_FAPI_BASES = [BINANCE_FUTURES_BASE] + BINANCE_FUTURES_FALLBACK_URLS
 from indicators import rsi, atr, sma, ema, volume_ratio
 
 
@@ -113,14 +119,15 @@ def _fetch_funding_rates(binance_sym: str, limit: int = 10) -> list[float] | Non
     Binance → Bybit → OKX.
     Returns list of rate floats (oldest→newest), or None.
     """
-    # 1. Binance
-    try:
-        url = f"{BINANCE_FUTURES_BASE}/fapi/v1/fundingRate?symbol={binance_sym}&limit={limit}"
-        data = _fetch_json(url)
-        if data and isinstance(data, list) and len(data) >= 4:
-            return [float(r["fundingRate"]) for r in data]
-    except Exception:
-        pass
+    # 1. Binance (with endpoint failover)
+    for _base in _FAPI_BASES:
+        try:
+            url = f"{_base}/fapi/v1/fundingRate?symbol={binance_sym}&limit={limit}"
+            data = _fetch_json(url)
+            if data and isinstance(data, list) and len(data) >= 4:
+                return [float(r["fundingRate"]) for r in data]
+        except Exception:
+            continue
 
     # 2. Bybit (linear perp)
     try:
@@ -160,14 +167,18 @@ def _fetch_spot_and_mark(binance_sym: str) -> tuple[float | None, float | None]:
     """
     spot, mark = None, None
 
-    # 1. Binance
+    # 1. Binance (with endpoint failover)
     try:
-        s_data = _fetch_json(f"{BINANCE_BASE}/api/v3/ticker/price?symbol={binance_sym}")
-        if s_data and "price" in s_data:
-            spot = float(s_data["price"])
-        m_data = _fetch_json(f"{BINANCE_FUTURES_BASE}/fapi/v1/premiumIndex?symbol={binance_sym}")
-        if m_data and "markPrice" in m_data:
-            mark = float(m_data["markPrice"])
+        for _sbase in _SPOT_BASES:
+            s_data = _fetch_json(f"{_sbase}/api/v3/ticker/price?symbol={binance_sym}")
+            if s_data and "price" in s_data:
+                spot = float(s_data["price"])
+                break
+        for _fbase in _FAPI_BASES:
+            m_data = _fetch_json(f"{_fbase}/fapi/v1/premiumIndex?symbol={binance_sym}")
+            if m_data and "markPrice" in m_data:
+                mark = float(m_data["markPrice"])
+                break
         if spot and spot > 0 and mark and mark > 0:
             return spot, mark
     except Exception:

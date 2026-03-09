@@ -77,8 +77,28 @@ def _ci_blocked(source: str) -> bool:
 # API Base URLs
 # ---------------------------------------------------------------------------
 
-BINANCE_SPOT = "https://api.binance.com"
-BINANCE_FUTURES = "https://fapi.binance.com"
+BINANCE_SPOT_ENDPOINTS = [
+    "https://api.binance.com",
+    "https://api1.binance.com",
+    "https://api2.binance.com",
+    "https://data-api.binance.vision",
+    "https://api.binance.us",
+]
+BINANCE_FUTURES_ENDPOINTS = [
+    "https://fapi.binance.com",
+    "https://fapi1.binance.com",
+    "https://fapi2.binance.com",
+]
+# In CI, prefer non-geo-blocked endpoints
+if os.environ.get("GITHUB_ACTIONS"):
+    BINANCE_SPOT_ENDPOINTS = [
+        "https://data-api.binance.vision", "https://api.binance.us",
+        "https://api1.binance.com", "https://api2.binance.com",
+        "https://api.binance.com",
+    ]
+# Legacy single URL (backward compat)
+BINANCE_SPOT = BINANCE_SPOT_ENDPOINTS[0]
+BINANCE_FUTURES = BINANCE_FUTURES_ENDPOINTS[0]
 BYBIT = "https://api.bybit.com"
 OKX = "https://www.okx.com"
 KUCOIN = "https://api.kucoin.com"
@@ -177,68 +197,75 @@ def _yf_to_binance(yf_sym: str) -> Optional[str]:
 
 
 def fetch_binance_klines(symbol: str, interval: str = "1d", limit: int = 365) -> Optional[pd.DataFrame]:
-    """Binance spot klines. Weight: 2 per call."""
-    url = f"{BINANCE_SPOT}/api/v3/klines?symbol={symbol}&interval={interval}&limit={min(limit, 1000)}"
-    data = _http_json(url, timeout=20)
-    if not data or not isinstance(data, list) or len(data) < 5:
-        return None
-    rows = []
-    for k in data:
-        try:
-            rows.append({
-                "Date": pd.Timestamp(k[0], unit="ms", tz="UTC"),
-                "Open": float(k[1]), "High": float(k[2]),
-                "Low": float(k[3]), "Close": float(k[4]),
-                "Volume": float(k[5]),
-            })
-        except (IndexError, ValueError, TypeError):
-            continue
-    return _klines_to_df(rows)
+    """Binance spot klines with endpoint failover. Weight: 2 per call."""
+    for base in BINANCE_SPOT_ENDPOINTS:
+        url = f"{base}/api/v3/klines?symbol={symbol}&interval={interval}&limit={min(limit, 1000)}"
+        data = _http_json(url, timeout=20)
+        if data and isinstance(data, list) and len(data) >= 5:
+            rows = []
+            for k in data:
+                try:
+                    rows.append({
+                        "Date": pd.Timestamp(k[0], unit="ms", tz="UTC"),
+                        "Open": float(k[1]), "High": float(k[2]),
+                        "Low": float(k[3]), "Close": float(k[4]),
+                        "Volume": float(k[5]),
+                    })
+                except (IndexError, ValueError, TypeError):
+                    continue
+            return _klines_to_df(rows)
+    return None
 
 
 def fetch_binance_price(symbol: str) -> Optional[float]:
-    url = f"{BINANCE_SPOT}/api/v3/ticker/price?symbol={symbol}"
-    data = _http_json(url, timeout=10)
-    if data and "price" in data:
-        try:
-            return float(data["price"])
-        except (ValueError, TypeError):
-            pass
+    for base in BINANCE_SPOT_ENDPOINTS:
+        url = f"{base}/api/v3/ticker/price?symbol={symbol}"
+        data = _http_json(url, timeout=10)
+        if data and "price" in data:
+            try:
+                return float(data["price"])
+            except (ValueError, TypeError):
+                pass
     return None
 
 
 def fetch_binance_all_prices() -> dict[str, float]:
-    """All prices in one call. Weight: 4."""
-    url = f"{BINANCE_SPOT}/api/v3/ticker/price"
-    data = _http_json(url, timeout=15)
-    if not data or not isinstance(data, list):
-        return {}
-    return {item["symbol"]: float(item["price"]) for item in data
-            if "symbol" in item and "price" in item}
+    """All prices in one call with endpoint failover. Weight: 4."""
+    for base in BINANCE_SPOT_ENDPOINTS:
+        url = f"{base}/api/v3/ticker/price"
+        data = _http_json(url, timeout=15)
+        if data and isinstance(data, list):
+            return {item["symbol"]: float(item["price"]) for item in data
+                    if "symbol" in item and "price" in item}
+    return {}
 
 
 def fetch_binance_funding_rates() -> list[dict]:
-    url = f"{BINANCE_FUTURES}/fapi/v1/premiumIndex"
-    data = _http_json(url, timeout=15)
-    if not data or not isinstance(data, list):
-        return []
-    results = []
-    for item in data:
-        try:
-            results.append({
-                "symbol": item["symbol"],
-                "mark_price": float(item.get("markPrice", 0)),
-                "funding_rate": float(item.get("lastFundingRate", 0)),
-                "next_funding_time": item.get("nextFundingTime", 0),
-            })
-        except (KeyError, ValueError, TypeError):
-            continue
-    return results
+    for base in BINANCE_FUTURES_ENDPOINTS:
+        url = f"{base}/fapi/v1/premiumIndex"
+        data = _http_json(url, timeout=15)
+        if data and isinstance(data, list):
+            results = []
+            for item in data:
+                try:
+                    results.append({
+                        "symbol": item["symbol"],
+                        "mark_price": float(item.get("markPrice", 0)),
+                        "funding_rate": float(item.get("lastFundingRate", 0)),
+                        "next_funding_time": item.get("nextFundingTime", 0),
+                    })
+                except (KeyError, ValueError, TypeError):
+                    continue
+            return results
+    return []
 
 
 def fetch_binance_orderbook(symbol: str, limit: int = 20) -> Optional[dict]:
-    url = f"{BINANCE_SPOT}/api/v3/depth?symbol={symbol}&limit={limit}"
-    return _http_json(url, timeout=10)
+    for base in BINANCE_SPOT_ENDPOINTS:
+        data = _http_json(f"{base}/api/v3/depth?symbol={symbol}&limit={limit}", timeout=10)
+        if data:
+            return data
+    return None
 
 
 # ===================================================================

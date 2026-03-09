@@ -43,6 +43,22 @@ TIMEFRAMES = {
 # ─── Binance API ─────────────────────────────────────────────────────────────
 BINANCE_SPOT_BASE = "https://api.binance.com"
 BINANCE_FUTURES_BASE = "https://fapi.binance.com"
+# Fallbacks for geo-restricted environments (GitHub Actions US runners get HTTP 451)
+BINANCE_SPOT_FALLBACKS = [
+    "https://api1.binance.com",
+    "https://api2.binance.com",
+    "https://api3.binance.com",
+    "https://data-api.binance.vision",
+    "https://api.binance.us",
+]
+BINANCE_FUTURES_FALLBACKS = [
+    "https://fapi1.binance.com",
+    "https://fapi2.binance.com",
+]
+import os as _os
+if _os.environ.get("GITHUB_ACTIONS"):
+    BINANCE_SPOT_BASE = "https://data-api.binance.vision"
+    BINANCE_FUTURES_BASE = "https://fapi1.binance.com"
 FEAR_GREED_URL = "https://api.alternative.me/fng/"
 COINGECKO_BASE = "https://api.coingecko.com/api/v3"
 

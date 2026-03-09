@@ -34,6 +34,11 @@ import numpy as np
 import pandas as pd
 
 from config import CRYPTO_SYMBOLS, BINANCE_BASE
+try:
+    from config import BINANCE_FALLBACK_URLS
+except ImportError:
+    BINANCE_FALLBACK_URLS = []
+_SPOT_BASES = [BINANCE_BASE] + BINANCE_FALLBACK_URLS
 from indicators import sma, rsi, atr, volume_ratio
 
 
@@ -94,9 +99,13 @@ OBI_SMA_PERIOD = 20            # 20-period SMA for trend filter
 
 
 def _fetch_order_book(binance_symbol: str, limit: int = 20) -> Optional[dict]:
-    """Fetch top-of-book from Binance public depth API (no auth needed)."""
-    url = f"{BINANCE_BASE}/api/v3/depth?symbol={binance_symbol}&limit={limit}"
-    return _fetch_json(url, timeout=8)
+    """Fetch top-of-book from Binance public depth API (with failover)."""
+    for base in _SPOT_BASES:
+        url = f"{base}/api/v3/depth?symbol={binance_symbol}&limit={limit}"
+        data = _fetch_json(url, timeout=8)
+        if data:
+            return data
+    return None
 
 
 def _calculate_obi(depth_data: dict) -> Optional[float]:

@@ -139,40 +139,44 @@ class DataFetcher:
     def __init__(self):
         self.cache = {}
     
-    def fetch_range(self, symbol: str, start_time: datetime, end_time: datetime, 
+    _SPOT_BASES = [
+        "https://api.binance.com", "https://api1.binance.com",
+        "https://data-api.binance.vision", "https://api.binance.us",
+    ]
+
+    def fetch_range(self, symbol: str, start_time: datetime, end_time: datetime,
                     timeframe: str = '15m') -> List[Dict]:
-        """Fetch data for a specific time range."""
-        try:
-            url = "https://api.binance.com/api/v3/klines"
-            
-            # Convert to milliseconds
-            start_ms = int(start_time.timestamp() * 1000)
-            end_ms = int(end_time.timestamp() * 1000)
-            
-            params = {
-                'symbol': symbol,
-                'interval': timeframe,
-                'startTime': start_ms,
-                'endTime': end_ms,
-                'limit': 1000
-            }
-            
-            response = requests.get(url, params=params, timeout=15)
-            
-            if response.status_code == 200:
-                klines = response.json()
-                return [{
-                    'timestamp': int(k[0]),
-                    'open': float(k[1]),
-                    'high': float(k[2]),
-                    'low': float(k[3]),
-                    'close': float(k[4]),
-                    'volume': float(k[5])
-                } for k in klines]
-                
-        except Exception as e:
-            logger.warning(f"Failed to fetch {symbol}: {e}")
-        
+        """Fetch data for a specific time range (with endpoint failover)."""
+        # Convert to milliseconds
+        start_ms = int(start_time.timestamp() * 1000)
+        end_ms = int(end_time.timestamp() * 1000)
+
+        for _base in self._SPOT_BASES:
+            try:
+                url = f"{_base}/api/v3/klines"
+                params = {
+                    'symbol': symbol,
+                    'interval': timeframe,
+                    'startTime': start_ms,
+                    'endTime': end_ms,
+                    'limit': 1000
+                }
+                response = requests.get(url, params=params, timeout=15)
+                if response.status_code in (451, 403):
+                    continue
+                if response.status_code == 200:
+                    klines = response.json()
+                    return [{
+                        'timestamp': int(k[0]),
+                        'open': float(k[1]),
+                        'high': float(k[2]),
+                        'low': float(k[3]),
+                        'close': float(k[4]),
+                        'volume': float(k[5])
+                    } for k in klines]
+            except Exception as e:
+                logger.warning(f"Failed to fetch {symbol} from {_base}: {e}")
+
         return []
     
     def fetch_period(self, period: str) -> Dict[str, List]:

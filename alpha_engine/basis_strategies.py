@@ -361,9 +361,23 @@ def fetch_binance_funding_rates() -> Dict[str, float]:
     import requests
     
     try:
-        url = "https://fapi.binance.com/fapi/v1/premiumIndex"
-        response = requests.get(url, timeout=10)
-        data = response.json()
+        _fapi_bases = [
+            "https://fapi.binance.com", "https://fapi1.binance.com",
+            "https://fapi2.binance.com",
+        ]
+        data = None
+        for _base in _fapi_bases:
+            try:
+                url = f"{_base}/fapi/v1/premiumIndex"
+                response = requests.get(url, timeout=10)
+                if response.status_code in (451, 403):
+                    continue
+                data = response.json()
+                break
+            except Exception:
+                continue
+        if not data:
+            return {}
         
         funding_rates = {}
         for item in data:

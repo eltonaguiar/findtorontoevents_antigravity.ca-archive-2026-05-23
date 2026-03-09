@@ -73,8 +73,21 @@ def _fetch_json(url: str, timeout: int = 8) -> Optional[dict | list]:
         req = urllib.request.Request(url, headers={"User-Agent": "ALPHA_ENGINE/1.0"})
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             return json.loads(resp.read())
+    except urllib.error.HTTPError as e:
+        if e.code in (451, 403):
+            return None  # geo-blocked
+        return None
     except Exception:
         return None
+
+
+def _fetch_json_failover(urls: list[str], timeout: int = 8) -> Optional[dict | list]:
+    """Try multiple URLs in order until one succeeds."""
+    for url in urls:
+        result = _fetch_json(url, timeout)
+        if result is not None:
+            return result
+    return None
 
 
 # =====================================================================
@@ -482,8 +495,19 @@ def momentum_mean_rev_blend(data: dict[str, pd.DataFrame]) -> list[dict]:
 # Uses Binance Futures API (FREE).
 # =====================================================================
 
-_BINANCE_OI_URL = "https://fapi.binance.com/fapi/v1/openInterest"
-_BINANCE_LS_URL = "https://fapi.binance.com/futures/data/globalLongShortAccountRatio"
+_BINANCE_OI_URLS = [
+    "https://fapi.binance.com/fapi/v1/openInterest",
+    "https://fapi1.binance.com/fapi/v1/openInterest",
+    "https://fapi2.binance.com/fapi/v1/openInterest",
+]
+_BINANCE_LS_URLS = [
+    "https://fapi.binance.com/futures/data/globalLongShortAccountRatio",
+    "https://fapi1.binance.com/futures/data/globalLongShortAccountRatio",
+    "https://fapi2.binance.com/futures/data/globalLongShortAccountRatio",
+]
+# Legacy references
+_BINANCE_OI_URL = _BINANCE_OI_URLS[0]
+_BINANCE_LS_URL = _BINANCE_LS_URLS[0]
 
 
 def oi_price_divergence(data: dict[str, pd.DataFrame]) -> list[dict]:
@@ -514,15 +538,17 @@ def oi_price_divergence(data: dict[str, pd.DataFrame]) -> list[dict]:
             price_chg = (price_now - price_3d) / price_3d
 
             # Fetch current Open Interest
-            oi_data = _fetch_json(f"{_BINANCE_OI_URL}?symbol={binance_sym}", timeout=8)
+            oi_data = _fetch_json_failover(
+                [f"{u}?symbol={binance_sym}" for u in _BINANCE_OI_URLS], timeout=8
+            )
             if not oi_data or "openInterest" not in oi_data:
                 continue
 
             current_oi = float(oi_data["openInterest"])
 
             # Fetch long/short ratio (last 3 periods)
-            ls_data = _fetch_json(
-                f"{_BINANCE_LS_URL}?symbol={binance_sym}&period=4h&limit=3",
+            ls_data = _fetch_json_failover(
+                [f"{u}?symbol={binance_sym}&period=4h&limit=3" for u in _BINANCE_LS_URLS],
                 timeout=8,
             )
 

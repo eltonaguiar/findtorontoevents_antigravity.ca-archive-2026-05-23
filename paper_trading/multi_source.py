@@ -71,21 +71,40 @@ def _cache_key(symbol: str, interval: str, limit: int) -> str:
 
 # ── Source 1: Binance ────────────────────────────────────────────────
 
+_BINANCE_SPOT_BASES = [
+    "https://api.binance.com", "https://api1.binance.com",
+    "https://data-api.binance.vision", "https://api.binance.us",
+]
+
 @rate_limited("binance", 0.15)
 def _fetch_binance_klines(symbol: str, interval: str = "1h", limit: int = 250) -> list:
-    """Fetch klines from Binance. Returns native format."""
-    return fetch_json(
-        "https://api.binance.com/api/v3/klines",
-        params={"symbol": symbol, "interval": interval, "limit": limit},
-    )
+    """Fetch klines from Binance (with endpoint failover). Returns native format."""
+    for base in _BINANCE_SPOT_BASES:
+        try:
+            result = fetch_json(
+                f"{base}/api/v3/klines",
+                params={"symbol": symbol, "interval": interval, "limit": limit},
+            )
+            if result:
+                return result
+        except Exception:
+            continue
+    return []
 
 
 @rate_limited("binance", 0.1)
 def _fetch_binance_price(symbol: str) -> dict:
-    return fetch_json(
-        "https://api.binance.com/api/v3/ticker/price",
-        params={"symbol": symbol},
-    )
+    for base in _BINANCE_SPOT_BASES:
+        try:
+            result = fetch_json(
+                f"{base}/api/v3/ticker/price",
+                params={"symbol": symbol},
+            )
+            if result:
+                return result
+        except Exception:
+            continue
+    return {}
 
 
 # ── Source 2: CryptoCompare ─────────────────────────────────────────

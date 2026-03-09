@@ -64,11 +64,16 @@ jobs:
             python -m coinglass_strategies --summary
           fi
 
+      - name: Push picks to audit trail
+        run: python -m coinglass_strategies.audit_push
+        continue-on-error: true
+
       - name: Commit data changes
         run: |
           git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
           git add coinglass_strategies/data/* 2>/dev/null || true
+          git add data/audit_trail.db data/audit_trail.db-wal data/audit_trail.db-shm 2>/dev/null || true
           if git diff --staged --quiet; then
             echo "No data changes to commit"
             exit 0

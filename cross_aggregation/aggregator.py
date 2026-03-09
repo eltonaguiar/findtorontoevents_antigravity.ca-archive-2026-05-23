@@ -320,10 +320,23 @@ def _get_btc_regime() -> Optional[bool]:
     try:
         import urllib.request
         # Fetch 200 daily candles from Binance (no API key needed)
-        url = "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=200"
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            data = json.loads(resp.read().decode())
+        _SPOT_BASES = [
+            "https://api.binance.com", "https://api1.binance.com",
+            "https://api2.binance.com", "https://data-api.binance.vision",
+            "https://api.binance.us",
+        ]
+        data = None
+        for _base in _SPOT_BASES:
+            try:
+                url = f"{_base}/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=200"
+                req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+                with urllib.request.urlopen(req, timeout=10) as resp:
+                    data = json.loads(resp.read().decode())
+                break  # success
+            except Exception:
+                continue
+        if not data:
+            return None
 
         if len(data) < 200:
             return None

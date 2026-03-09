@@ -237,6 +237,9 @@ def _fetch_live_price(symbol: str) -> float:
     binance_sym = f"{symbol}USDT"
     urls = [
         f"https://api.binance.com/api/v3/ticker/price?symbol={binance_sym}",
+        f"https://api1.binance.com/api/v3/ticker/price?symbol={binance_sym}",
+        f"https://data-api.binance.vision/api/v3/ticker/price?symbol={binance_sym}",
+        f"https://api.binance.us/api/v3/ticker/price?symbol={binance_sym}",
         f"https://api.bybit.com/v5/market/tickers?category=spot&symbol={binance_sym}",
     ]
 

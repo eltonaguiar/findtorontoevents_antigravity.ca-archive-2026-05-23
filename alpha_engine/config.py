@@ -223,6 +223,22 @@ ALL_SYMBOLS: dict[str, dict] = {**CRYPTO_SYMBOLS, **FOREX_SYMBOLS, **EQUITY_SYMB
 # ---------------------------------------------------------------------------
 BINANCE_BASE = "https://api.binance.com"
 BINANCE_FUTURES_BASE = "https://fapi.binance.com"
+# Fallbacks for geo-restricted environments (GitHub Actions US runners get HTTP 451)
+BINANCE_FALLBACK_URLS = [
+    "https://api1.binance.com",
+    "https://api2.binance.com",
+    "https://api3.binance.com",
+    "https://data-api.binance.vision",   # Public data API (unrestricted)
+    "https://api.binance.us",            # US-legal endpoint
+]
+BINANCE_FUTURES_FALLBACK_URLS = [
+    "https://fapi1.binance.com",
+    "https://fapi2.binance.com",
+]
+# In CI, prefer non-geo-blocked endpoints first
+if os.environ.get("GITHUB_ACTIONS"):
+    _preferred = ["https://data-api.binance.vision", "https://api.binance.us"]
+    BINANCE_FALLBACK_URLS = _preferred + [u for u in BINANCE_FALLBACK_URLS if u not in _preferred]
 COINGECKO_BASE = "https://api.coingecko.com/api/v3"
 CRYPTOCOMPARE_BASE = "https://min-api.cryptocompare.com/data"
 FEAR_GREED_URL = "https://api.alternative.me/fng/"

@@ -1227,7 +1227,12 @@ def pentoshi_htf_structure(data: dict[str, pd.DataFrame]) -> list[dict]:
 # entry opportunity. Uses Binance Futures API (FREE).
 # =====================================================================
 
-_BINANCE_FUNDING_URL = "https://fapi.binance.com/fapi/v1/fundingRate"
+_BINANCE_FUNDING_URLS = [
+    "https://fapi.binance.com/fapi/v1/fundingRate",
+    "https://fapi1.binance.com/fapi/v1/fundingRate",
+    "https://fapi2.binance.com/fapi/v1/fundingRate",
+]
+_BINANCE_FUNDING_URL = _BINANCE_FUNDING_URLS[0]
 
 
 def funding_rate_arbitrage(data: dict[str, pd.DataFrame]) -> list[dict]:
@@ -1246,8 +1251,11 @@ def funding_rate_arbitrage(data: dict[str, pd.DataFrame]) -> list[dict]:
             continue
         try:
             # Fetch recent funding rates from Binance
-            url = f"{_BINANCE_FUNDING_URL}?symbol={binance_sym}&limit=10"
-            fr_data = _fetch_json(url, timeout=8)
+            fr_data = None
+            for _furl in _BINANCE_FUNDING_URLS:
+                fr_data = _fetch_json(f"{_furl}?symbol={binance_sym}&limit=10", timeout=8)
+                if fr_data is not None:
+                    break
 
             if not fr_data or len(fr_data) < 3:
                 continue

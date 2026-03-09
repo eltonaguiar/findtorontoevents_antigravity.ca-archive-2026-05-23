@@ -46,6 +46,14 @@ from config import (
     DATA_DIR, BINANCE_BASE, BINANCE_FUTURES_BASE,
     COINGECKO_BASE, FEAR_GREED_URL, CRYPTO_SYMBOLS,
 )
+# Failover endpoints for Binance (HTTP 451 geo-block on US GitHub Actions)
+try:
+    from config import BINANCE_FALLBACK_URLS, BINANCE_FUTURES_FALLBACK_URLS
+except ImportError:
+    BINANCE_FALLBACK_URLS = []
+    BINANCE_FUTURES_FALLBACK_URLS = []
+_SPOT_BASES = [BINANCE_BASE] + BINANCE_FALLBACK_URLS
+_FUTURES_BASES = [BINANCE_FUTURES_BASE] + BINANCE_FUTURES_FALLBACK_URLS
 from forward_validator import (
     run_generation, run_validation, run_tweaker,
     compute_all_strategy_stats,
@@ -132,22 +140,26 @@ def deduplicate_picks(picks: list[dict]) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 def _fetch_binance_ticker(symbol: str) -> dict | None:
-    """Fetch 24hr ticker for a single Binance symbol."""
-    try:
-        r = requests.get(
-            f"{BINANCE_BASE}/api/v3/ticker/24hr",
-            params={"symbol": symbol},
-            timeout=HTTP_TIMEOUT,
-        )
-        r.raise_for_status()
-        d = r.json()
-        return {
-            "price": float(d["lastPrice"]),
-            "change_pct": float(d["priceChangePercent"]),
-        }
-    except Exception as e:
-        print(f"  [WARN] Binance ticker {symbol}: {e}")
-        return None
+    """Fetch 24hr ticker for a single Binance symbol (with endpoint failover)."""
+    for base in _SPOT_BASES:
+        try:
+            r = requests.get(
+                f"{base}/api/v3/ticker/24hr",
+                params={"symbol": symbol},
+                timeout=HTTP_TIMEOUT,
+            )
+            if r.status_code in (451, 403):
+                continue  # geo-blocked, try next endpoint
+            r.raise_for_status()
+            d = r.json()
+            return {
+                "price": float(d["lastPrice"]),
+                "change_pct": float(d["priceChangePercent"]),
+            }
+        except Exception:
+            continue
+    print(f"  [WARN] Binance ticker {symbol}: all endpoints failed")
+    return None
 
 
 def _fetch_fear_greed() -> dict | None:
@@ -165,21 +177,25 @@ def _fetch_fear_greed() -> dict | None:
 
 
 def _fetch_top_funding(n: int = 10) -> list[dict] | None:
-    try:
-        r = requests.get(
-            f"{BINANCE_FUTURES_BASE}/fapi/v1/premiumIndex",
-            timeout=HTTP_TIMEOUT,
-        )
-        r.raise_for_status()
-        items = r.json()
-        items.sort(key=lambda x: float(x.get("lastFundingRate", 0)))
-        return [
-            {"symbol": it["symbol"], "rate": float(it["lastFundingRate"])}
-            for it in items[:n]
-        ]
-    except Exception as e:
-        print(f"  [WARN] Funding rates: {e}")
-        return None
+    for base in _FUTURES_BASES:
+        try:
+            r = requests.get(
+                f"{base}/fapi/v1/premiumIndex",
+                timeout=HTTP_TIMEOUT,
+            )
+            if r.status_code in (451, 403):
+                continue
+            r.raise_for_status()
+            items = r.json()
+            items.sort(key=lambda x: float(x.get("lastFundingRate", 0)))
+            return [
+                {"symbol": it["symbol"], "rate": float(it["lastFundingRate"])}
+                for it in items[:n]
+            ]
+        except Exception:
+            continue
+    print(f"  [WARN] Funding rates: all endpoints failed")
+    return None
 
 
 def _fetch_btc_dominance() -> float | None:
@@ -341,16 +357,20 @@ def run_full_cycle() -> dict:
 # ---------------------------------------------------------------------------
 
 def _fetch_all_binance_prices() -> dict[str, float]:
-    """Fetch all Binance spot prices in one call. Returns {symbol: price}."""
-    try:
-        r = requests.get(
-            f"{BINANCE_BASE}/api/v3/ticker/price", timeout=HTTP_TIMEOUT
-        )
-        r.raise_for_status()
-        return {item["symbol"]: float(item["price"]) for item in r.json()}
-    except Exception as e:
-        print(f"  [WARN] Binance batch prices: {e}")
-        return {}
+    """Fetch all Binance spot prices in one call (with endpoint failover)."""
+    for base in _SPOT_BASES:
+        try:
+            r = requests.get(
+                f"{base}/api/v3/ticker/price", timeout=HTTP_TIMEOUT
+            )
+            if r.status_code in (451, 403):
+                continue
+            r.raise_for_status()
+            return {item["symbol"]: float(item["price"]) for item in r.json()}
+        except Exception:
+            continue
+    print(f"  [WARN] Binance batch prices: all endpoints failed")
+    return {}
 
 
 def _yf_to_binance() -> dict[str, str]:

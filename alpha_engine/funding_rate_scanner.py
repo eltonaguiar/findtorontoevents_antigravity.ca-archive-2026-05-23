@@ -30,8 +30,17 @@ SYMBOLS = [
     "LINKUSDT", "DOGEUSDT", "XRPUSDT", "ADAUSDT", "MATICUSDT",
 ]
 
-FAPI_BASE = "https://fapi.binance.com"
-SPOT_BASE = "https://api.binance.com"
+FAPI_BASES = [
+    "https://fapi.binance.com", "https://fapi1.binance.com",
+    "https://fapi2.binance.com",
+]
+SPOT_BASES = [
+    "https://api.binance.com", "https://api1.binance.com",
+    "https://data-api.binance.vision", "https://api.binance.us",
+]
+# Legacy single-URL references (backward compat)
+FAPI_BASE = FAPI_BASES[0]
+SPOT_BASE = SPOT_BASES[0]
 
 # Thresholds (expressed as decimal, not percent)
 EXTREME_NEG_THRESHOLD = -0.0005   # -0.05%/8h
@@ -71,35 +80,42 @@ def _annualized_rate(funding_rate: float) -> float:
 
 
 def _get_spot_price(symbol: str, session: requests.Session) -> float | None:
-    """Fetch current spot price from Binance public API."""
-    try:
-        url = f"{SPOT_BASE}/api/v3/ticker/price"
-        resp = session.get(url, params={"symbol": symbol}, timeout=REQUEST_TIMEOUT)
-        resp.raise_for_status()
-        return float(resp.json()["price"])
-    except Exception as exc:
-        print(f"  [WARN] Could not fetch spot price for {symbol}: {exc}")
-        return None
+    """Fetch current spot price from Binance public API (with failover)."""
+    for base in SPOT_BASES:
+        try:
+            url = f"{base}/api/v3/ticker/price"
+            resp = session.get(url, params={"symbol": symbol}, timeout=REQUEST_TIMEOUT)
+            if resp.status_code in (451, 403):
+                continue
+            resp.raise_for_status()
+            return float(resp.json()["price"])
+        except Exception:
+            continue
+    print(f"  [WARN] Could not fetch spot price for {symbol}: all endpoints failed")
+    return None
 
 
 def _get_latest_funding_rate(symbol: str, session: requests.Session) -> dict | None:
-    """Fetch the most recent funding rate entry for a symbol."""
-    try:
-        url = f"{FAPI_BASE}/fapi/v1/fundingRate"
-        resp = session.get(
-            url,
-            params={"symbol": symbol, "limit": 10},
-            timeout=REQUEST_TIMEOUT,
-        )
-        resp.raise_for_status()
-        data = resp.json()
-        if not data:
-            return None
-        # Most recent entry is last in the list
-        return data[-1]
-    except Exception as exc:
-        print(f"  [WARN] Could not fetch funding rate for {symbol}: {exc}")
-        return None
+    """Fetch the most recent funding rate entry for a symbol (with failover)."""
+    for base in FAPI_BASES:
+        try:
+            url = f"{base}/fapi/v1/fundingRate"
+            resp = session.get(
+                url,
+                params={"symbol": symbol, "limit": 10},
+                timeout=REQUEST_TIMEOUT,
+            )
+            if resp.status_code in (451, 403):
+                continue
+            resp.raise_for_status()
+            data = resp.json()
+            if not data:
+                return None
+            return data[-1]
+        except Exception:
+            continue
+    print(f"  [WARN] Could not fetch funding rate for {symbol}: all endpoints failed")
+    return None
 
 
 def _classify_signal(funding_rate: float) -> tuple[str, float, str, float, float]:

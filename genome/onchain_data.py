@@ -51,18 +51,27 @@ class OnchainDataFetcher:
         if cached is not None:
             return cached
 
-        try:
-            resp = requests.get(
-                "https://fapi.binance.com/fapi/v1/fundingRate",
-                params={"symbol": symbol, "limit": 1},
-                timeout=10,
-            )
-            resp.raise_for_status()
-            data = resp.json()
-            value = float(data[0]["fundingRate"]) if data else DEFAULTS["funding_rate"]
-        except Exception as exc:
-            logger.warning("Funding rate API failed: %s", exc)
-            value = DEFAULTS["funding_rate"]
+        _fapi_bases = [
+            "https://fapi.binance.com", "https://fapi1.binance.com",
+            "https://fapi2.binance.com",
+        ]
+        value = DEFAULTS["funding_rate"]
+        for _base in _fapi_bases:
+            try:
+                resp = requests.get(
+                    f"{_base}/fapi/v1/fundingRate",
+                    params={"symbol": symbol, "limit": 1},
+                    timeout=10,
+                )
+                if resp.status_code in (451, 403):
+                    continue
+                resp.raise_for_status()
+                data = resp.json()
+                value = float(data[0]["fundingRate"]) if data else DEFAULTS["funding_rate"]
+                break  # success
+            except Exception as exc:
+                logger.warning("Funding rate API failed (%s): %s", _base, exc)
+                continue
 
         self._set_cached(cache_key, value)
         return value

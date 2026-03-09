@@ -81,72 +81,88 @@ class DataFetcher:
         self.cache = {}
         self.cache_time = None
     
+    _SPOT_BASES = [
+        "https://api.binance.com", "https://api1.binance.com",
+        "https://data-api.binance.vision", "https://api.binance.us",
+    ]
+    _FAPI_BASES = [
+        "https://fapi.binance.com", "https://fapi1.binance.com",
+        "https://fapi2.binance.com",
+    ]
+
     def fetch_all_symbols(self, timeframe: str = '1h', limit: int = 500) -> Dict[str, List]:
-        """Fetch OHLCV data for all symbols in universe."""
+        """Fetch OHLCV data for all symbols in universe (with endpoint failover)."""
         data = {}
-        
+
         for symbol in UNIVERSE:
-            try:
-                url = f"https://api.binance.com/api/v3/klines"
-                params = {
-                    'symbol': symbol,
-                    'interval': timeframe,
-                    'limit': limit
-                }
-                response = requests.get(url, params=params, timeout=10)
-                
-                if response.status_code == 200:
-                    klines = response.json()
-                    # Parse klines: [timestamp, open, high, low, close, volume, ...]
-                    parsed = [{
-                        'timestamp': int(k[0]),
-                        'open': float(k[1]),
-                        'high': float(k[2]),
-                        'low': float(k[3]),
-                        'close': float(k[4]),
-                        'volume': float(k[5])
-                    } for k in klines]
-                    data[symbol] = parsed
-                    
-            except Exception as e:
-                logger.warning(f"Failed to fetch {symbol}: {e}")
-        
+            for base in self._SPOT_BASES:
+                try:
+                    url = f"{base}/api/v3/klines"
+                    params = {
+                        'symbol': symbol,
+                        'interval': timeframe,
+                        'limit': limit
+                    }
+                    response = requests.get(url, params=params, timeout=10)
+                    if response.status_code in (451, 403):
+                        continue  # geo-blocked, try next
+                    if response.status_code == 200:
+                        klines = response.json()
+                        parsed = [{
+                            'timestamp': int(k[0]),
+                            'open': float(k[1]),
+                            'high': float(k[2]),
+                            'low': float(k[3]),
+                            'close': float(k[4]),
+                            'volume': float(k[5])
+                        } for k in klines]
+                        data[symbol] = parsed
+                        break  # success
+                except Exception as e:
+                    logger.warning(f"Failed to fetch {symbol} from {base}: {e}")
+
         self.cache = data
         self.cache_time = datetime.now()
         return data
-    
+
     def fetch_current_prices(self) -> Dict[str, float]:
-        """Fetch current prices for all symbols."""
+        """Fetch current prices for all symbols (with endpoint failover)."""
         prices = {}
-        
-        try:
-            url = "https://api.binance.com/api/v3/ticker/price"
-            response = requests.get(url, timeout=10)
-            
-            if response.status_code == 200:
-                for item in response.json():
-                    if item['symbol'] in UNIVERSE:
-                        prices[item['symbol']] = float(item['price'])
-        except Exception as e:
-            logger.error(f"Failed to fetch prices: {e}")
-        
+
+        for base in self._SPOT_BASES:
+            try:
+                url = f"{base}/api/v3/ticker/price"
+                response = requests.get(url, timeout=10)
+                if response.status_code in (451, 403):
+                    continue
+                if response.status_code == 200:
+                    for item in response.json():
+                        if item['symbol'] in UNIVERSE:
+                            prices[item['symbol']] = float(item['price'])
+                    return prices  # success
+            except Exception as e:
+                logger.error(f"Failed to fetch prices from {base}: {e}")
+
         return prices
-    
+
     def fetch_funding_rates(self) -> Dict[str, float]:
-        """Fetch funding rates for all symbols."""
+        """Fetch funding rates for all symbols (with endpoint failover)."""
         funding = {}
-        
-        try:
-            url = "https://fapi.binance.com/fapi/v1/premiumIndex"
-            response = requests.get(url, timeout=10)
-            
-            if response.status_code == 200:
-                for item in response.json():
-                    if item['symbol'] in UNIVERSE:
-                        funding[item['symbol']] = float(item['lastFundingRate'])
-        except Exception as e:
-            logger.error(f"Failed to fetch funding: {e}")
-        
+
+        for base in self._FAPI_BASES:
+            try:
+                url = f"{base}/fapi/v1/premiumIndex"
+                response = requests.get(url, timeout=10)
+                if response.status_code in (451, 403):
+                    continue
+                if response.status_code == 200:
+                    for item in response.json():
+                        if item['symbol'] in UNIVERSE:
+                            funding[item['symbol']] = float(item['lastFundingRate'])
+                    return funding  # success
+            except Exception as e:
+                logger.error(f"Failed to fetch funding from {base}: {e}")
+
         return funding
 
 

@@ -73,55 +73,62 @@ class PaperPortfolio:
 class LiveDataFeed:
     """Fetches live market data from Binance."""
     
+    _SPOT_BASES = [
+        "https://api.binance.com", "https://api1.binance.com",
+        "https://data-api.binance.vision", "https://api.binance.us",
+    ]
+
     def __init__(self):
         self.prices = {}
         self.klines = {}
-    
+
     def fetch_current_prices(self) -> Dict[str, float]:
-        """Fetch current prices for all symbols."""
-        try:
-            url = "https://api.binance.com/api/v3/ticker/price"
-            response = requests.get(url, timeout=10)
-            
-            if response.status_code == 200:
-                for item in response.json():
-                    if item['symbol'] in SYMBOLS:
-                        self.prices[item['symbol']] = float(item['price'])
-                
-                return self.prices
-                
-        except Exception as e:
-            logger.error(f"Failed to fetch prices: {e}")
-        
+        """Fetch current prices for all symbols (with endpoint failover)."""
+        for base in self._SPOT_BASES:
+            try:
+                url = f"{base}/api/v3/ticker/price"
+                response = requests.get(url, timeout=10)
+                if response.status_code in (451, 403):
+                    continue
+                if response.status_code == 200:
+                    for item in response.json():
+                        if item['symbol'] in SYMBOLS:
+                            self.prices[item['symbol']] = float(item['price'])
+                    return self.prices
+            except Exception as e:
+                logger.error(f"Failed to fetch prices from {base}: {e}")
         return {}
-    
+
     def fetch_klines(self, symbol: str, interval: str = '15m', limit: int = 100) -> List[Dict]:
-        """Fetch recent kline data."""
-        try:
-            url = "https://api.binance.com/api/v3/klines"
-            params = {
-                'symbol': symbol,
-                'interval': interval,
-                'limit': limit
-            }
-            response = requests.get(url, params=params, timeout=10)
-            
-            if response.status_code == 200:
-                klines = []
-                for k in response.json():
-                    klines.append({
-                        'timestamp': int(k[0]),
-                        'open': float(k[1]),
-                        'high': float(k[2]),
-                        'low': float(k[3]),
-                        'close': float(k[4]),
-                        'volume': float(k[5])
-                    })
-                return klines
-                
-        except Exception as e:
-            logger.error(f"Failed to fetch klines for {symbol}: {e}")
-        
+        """Fetch recent kline data (with endpoint failover)."""
+        for base in self._SPOT_BASES:
+            try:
+                url = f"{base}/api/v3/klines"
+                params = {
+                    'symbol': symbol,
+                    'interval': interval,
+                    'limit': limit
+                }
+                response = requests.get(url, params=params, timeout=10)
+                if response.status_code in (451, 403):
+                    continue
+
+                if response.status_code == 200:
+                    klines = []
+                    for k in response.json():
+                        klines.append({
+                            'timestamp': int(k[0]),
+                            'open': float(k[1]),
+                            'high': float(k[2]),
+                            'low': float(k[3]),
+                            'close': float(k[4]),
+                            'volume': float(k[5])
+                        })
+                    return klines
+
+            except Exception as e:
+                logger.error(f"Failed to fetch klines for {symbol} from {base}: {e}")
+
         return []
     
     def calculate_rsi(self, closes: List[float], period: int = 14) -> float:

@@ -243,6 +243,9 @@ class PicksGenerator:
         # Try Binance first
         for base_url in [
             f"https://api.binance.com/api/v3/ticker/price?symbol={symbol}",
+            f"https://api1.binance.com/api/v3/ticker/price?symbol={symbol}",
+            f"https://data-api.binance.vision/api/v3/ticker/price?symbol={symbol}",
+            f"https://api.binance.us/api/v3/ticker/price?symbol={symbol}",
             f"https://api.bybit.com/v5/market/tickers?category=spot&symbol={symbol}",
         ]:
             try:

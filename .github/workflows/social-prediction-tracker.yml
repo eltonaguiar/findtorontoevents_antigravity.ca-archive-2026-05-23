@@ -28,7 +28,7 @@ jobs:
           cache: 'pip'
 
       - name: Install dependencies
-        run: pip install -r predictions/requirements.txt
+        run: pip install -r predictions/requirements.txt pymysql
 
       - name: Install Playwright browsers
         run: |
@@ -124,11 +124,16 @@ jobs:
           print('Leaderboard exported')
           "
 
+      - name: Push predictions to audit trail
+        run: python predictions/audit_push.py
+        continue-on-error: true
+
       - name: Commit results
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add predictions/data/*.json predictions/data/*.csv 2>/dev/null || true
+          git add data/audit_trail.db data/audit_trail.db-wal data/audit_trail.db-shm 2>/dev/null || true
           git reset predictions/data/*.db predictions/data/*.db-journal 2>/dev/null || true
           # Restore .db files to clean state so pull --rebase works
           git checkout -- predictions/data/*.db 2>/dev/null || true

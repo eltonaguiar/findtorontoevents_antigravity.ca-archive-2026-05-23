@@ -95,52 +95,61 @@ class DataLoader:
     def __init__(self):
         self.data = {}
     
+    _SPOT_BASES = [
+        "https://api.binance.com", "https://api1.binance.com",
+        "https://data-api.binance.vision", "https://api.binance.us",
+    ]
+
     def fetch_today_data(self, timeframe: str = '15m') -> Dict[str, List]:
-        """Fetch today's OHLCV data for all symbols."""
+        """Fetch today's OHLCV data for all symbols (with endpoint failover)."""
         logger.info(f"Fetching today's {timeframe} data...")
-        
+
         for symbol in SYMBOLS:
-            try:
-                url = "https://api.binance.com/api/v3/klines"
-                params = {
-                    'symbol': symbol,
-                    'interval': timeframe,
-                    'limit': 100  # ~25 hours of 15m data
-                }
-                response = requests.get(url, params=params, timeout=10)
-                
-                if response.status_code == 200:
-                    klines = response.json()
-                    parsed = [{
-                        'timestamp': int(k[0]),
-                        'open': float(k[1]),
-                        'high': float(k[2]),
-                        'low': float(k[3]),
-                        'close': float(k[4]),
-                        'volume': float(k[5])
-                    } for k in klines]
-                    self.data[symbol] = parsed
-                    
-            except Exception as e:
-                logger.warning(f"Failed to fetch {symbol}: {e}")
-        
+            for _base in self._SPOT_BASES:
+                try:
+                    url = f"{_base}/api/v3/klines"
+                    params = {
+                        'symbol': symbol,
+                        'interval': timeframe,
+                        'limit': 100
+                    }
+                    response = requests.get(url, params=params, timeout=10)
+                    if response.status_code in (451, 403):
+                        continue
+                    if response.status_code == 200:
+                        klines = response.json()
+                        parsed = [{
+                            'timestamp': int(k[0]),
+                            'open': float(k[1]),
+                            'high': float(k[2]),
+                            'low': float(k[3]),
+                            'close': float(k[4]),
+                            'volume': float(k[5])
+                        } for k in klines]
+                        self.data[symbol] = parsed
+                        break  # success
+                except Exception as e:
+                    logger.warning(f"Failed to fetch {symbol} from {_base}: {e}")
+
         logger.info(f"Loaded data for {len(self.data)} symbols")
         return self.data
-    
+
     def fetch_current_prices(self) -> Dict[str, float]:
-        """Get current prices."""
+        """Get current prices (with endpoint failover)."""
         prices = {}
-        try:
-            url = "https://api.binance.com/api/v3/ticker/price"
-            response = requests.get(url, timeout=10)
-            
-            if response.status_code == 200:
-                for item in response.json():
-                    if item['symbol'] in SYMBOLS:
-                        prices[item['symbol']] = float(item['price'])
-        except Exception as e:
-            logger.error(f"Failed to fetch prices: {e}")
-        
+        for _base in self._SPOT_BASES:
+            try:
+                url = f"{_base}/api/v3/ticker/price"
+                response = requests.get(url, timeout=10)
+                if response.status_code in (451, 403):
+                    continue
+                if response.status_code == 200:
+                    for item in response.json():
+                        if item['symbol'] in SYMBOLS:
+                            prices[item['symbol']] = float(item['price'])
+                    return prices
+            except Exception as e:
+                logger.error(f"Failed to fetch prices from {_base}: {e}")
         return prices
 
 

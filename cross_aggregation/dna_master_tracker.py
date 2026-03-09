@@ -177,13 +177,20 @@ def register_factory_pick(pick: Dict, tier: str = "ELITE") -> Optional[int]:
 
 
 def _get_binance_price(symbol: str) -> Optional[float]:
-    """Fetch current price from Binance API."""
-    try:
-        url = f"https://api.binance.com/api/v3/ticker/price?symbol={symbol}"
-        data = json.loads(urllib.request.urlopen(url, timeout=10).read())
-        return float(data["price"])
-    except Exception:
-        return None
+    """Fetch current price from Binance API (with endpoint failover)."""
+    _SPOT_BASES = [
+        "https://api.binance.com", "https://api1.binance.com",
+        "https://data-api.binance.vision", "https://api.binance.us",
+    ]
+    for _base in _SPOT_BASES:
+        try:
+            url = f"{_base}/api/v3/ticker/price?symbol={symbol}"
+            req = urllib.request.Request(url, headers={"User-Agent": "DNATracker/1.0"})
+            data = json.loads(urllib.request.urlopen(req, timeout=10).read())
+            return float(data["price"])
+        except Exception:
+            continue
+    return None
 
 
 def check_exits():

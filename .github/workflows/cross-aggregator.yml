@@ -166,6 +166,10 @@ jobs:
             echo "No DISCORD_WEBHOOK_FRESHPICKS set, skipping"
           fi
 
+      - name: Push signal aggregator picks to audit trail
+        run: python signal_aggregator/audit_push.py
+        continue-on-error: true
+
       - name: DNA Master Picks — check exits
         env:
           DISCORD_WEBHOOK_DNA_MASTER: ${{ secrets.DISCORD_WEBHOOK_DNA_MASTER }}

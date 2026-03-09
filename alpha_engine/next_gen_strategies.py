@@ -245,13 +245,21 @@ def strat_btc_dominance_rotation(all_data, sym, meta, tf="1h"):
 def get_binance_funding_rate(symbol="BTCUSDT"):
     """Fetch funding rate from Binance public API (free, no key needed)."""
     try:
-        url = f"https://fapi.binance.com/fapi/v1/fundingRate?symbol={symbol}&limit=8"
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        resp = urllib.request.urlopen(req, timeout=10)
-        data = json.loads(resp.read().decode())
-        if data:
-            rates = [float(d["fundingRate"]) for d in data]
-            return rates[-1], np.mean(rates), rates
+        _fapi_bases = [
+            "https://fapi.binance.com", "https://fapi1.binance.com",
+            "https://fapi2.binance.com",
+        ]
+        for _base in _fapi_bases:
+            try:
+                url = f"{_base}/fapi/v1/fundingRate?symbol={symbol}&limit=8"
+                req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+                resp = urllib.request.urlopen(req, timeout=10)
+                data = json.loads(resp.read().decode())
+                if data:
+                    rates = [float(d["fundingRate"]) for d in data]
+                    return rates[-1], np.mean(rates), rates
+            except Exception:
+                continue
     except Exception:
         pass
     return None, None, None

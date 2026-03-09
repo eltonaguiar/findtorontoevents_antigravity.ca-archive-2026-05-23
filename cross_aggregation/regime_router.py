@@ -29,7 +29,14 @@ FNG_URL = "https://api.alternative.me/fng/?limit=1"
 
 # ── Binance public klines (no auth needed) ──────────────────────
 # 4h candles, last 60 bars = 10 days (enough for 50-period EMA)
-BINANCE_KLINES_URL = "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=4h&limit=60"
+BINANCE_KLINES_URLS = [
+    "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=4h&limit=60",
+    "https://api1.binance.com/api/v3/klines?symbol=BTCUSDT&interval=4h&limit=60",
+    "https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=4h&limit=60",
+    "https://api.binance.us/api/v3/klines?symbol=BTCUSDT&interval=4h&limit=60",
+]
+# Legacy single URL (kept for backward compat)
+BINANCE_KLINES_URL = BINANCE_KLINES_URLS[0]
 # Bybit fallback (Binance may be geo-blocked in CI)
 BYBIT_KLINES_URL = "https://api.bybit.com/v5/market/kline?category=spot&symbol=BTCUSDT&interval=240&limit=60"
 
@@ -117,20 +124,22 @@ def _fetch_btc_candles() -> list[dict] | None:
 
     Tries Binance first, falls back to Bybit if geo-blocked.
     """
-    # --- Binance ---
-    try:
-        req = urllib.request.Request(BINANCE_KLINES_URL,
-                                     headers={"User-Agent": "RegimeRouter/1.0"})
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            raw = json.loads(resp.read().decode())
-        if isinstance(raw, list) and len(raw) > 20:
-            return [
-                {"open": float(c[1]), "high": float(c[2]),
-                 "low": float(c[3]), "close": float(c[4])}
-                for c in raw
-            ]
-    except Exception as e:
-        print(f"  [WARN] Binance klines failed: {e}", file=sys.stderr)
+    # --- Binance (try all endpoints) ---
+    for _burl in BINANCE_KLINES_URLS:
+        try:
+            req = urllib.request.Request(_burl,
+                                         headers={"User-Agent": "RegimeRouter/1.0"})
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                raw = json.loads(resp.read().decode())
+            if isinstance(raw, list) and len(raw) > 20:
+                return [
+                    {"open": float(c[1]), "high": float(c[2]),
+                     "low": float(c[3]), "close": float(c[4])}
+                    for c in raw
+                ]
+        except Exception as e:
+            print(f"  [WARN] Binance klines failed ({_burl}): {e}", file=sys.stderr)
+            continue
 
     # --- Bybit fallback ---
     try:

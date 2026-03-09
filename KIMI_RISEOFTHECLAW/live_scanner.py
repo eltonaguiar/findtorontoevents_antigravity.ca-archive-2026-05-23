@@ -6202,10 +6202,22 @@ def get_binance_top_movers() -> dict:
       }
     """
     try:
-        url = "https://api.binance.com/api/v3/ticker/24hr"
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=8) as resp:
-            tickers = json.loads(resp.read().decode("utf-8"))
+        _spot_bases = [
+            "https://api.binance.com", "https://api1.binance.com",
+            "https://data-api.binance.vision", "https://api.binance.us",
+        ]
+        tickers = None
+        for _base in _spot_bases:
+            try:
+                url = f"{_base}/api/v3/ticker/24hr"
+                req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+                with urllib.request.urlopen(req, timeout=8) as resp:
+                    tickers = json.loads(resp.read().decode("utf-8"))
+                break
+            except Exception:
+                continue
+        if not tickers:
+            return {"gainers": [], "losers": [], "by_symbol": {}}
         by_sym: dict[str, dict] = {}
         for t in tickers:
             sym = t.get("symbol", "")

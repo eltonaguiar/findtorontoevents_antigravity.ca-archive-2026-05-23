@@ -601,20 +601,34 @@ def fetch_context_data() -> dict:
     except Exception:
         pass
 
-    # Binance funding rates (for top crypto)
+    # Binance funding rates (for top crypto) — with endpoint failover
     try:
         from config import BINANCE_FUTURES_BASE
+        try:
+            from config import BINANCE_FUTURES_FALLBACK_URLS
+        except ImportError:
+            BINANCE_FUTURES_FALLBACK_URLS = []
+        _fapi_bases = [BINANCE_FUTURES_BASE] + BINANCE_FUTURES_FALLBACK_URLS
         funding = {}
         for symbol, info in list(CRYPTO_SYMBOLS.items())[:10]:
             binance_sym = info.get("binance")
             if not binance_sym:
                 continue
-            url = f"{BINANCE_FUTURES_BASE}/fapi/v1/fundingRate?symbol={binance_sym}&limit=1"
-            req = urllib.request.Request(url, headers={"User-Agent": "ALPHA_ENGINE/1.0"})
-            with urllib.request.urlopen(req, timeout=5) as resp:
-                resp_data = json.loads(resp.read())
-                if resp_data:
-                    funding[symbol] = float(resp_data[0]["fundingRate"])
+            for _fbase in _fapi_bases:
+                try:
+                    url = f"{_fbase}/fapi/v1/fundingRate?symbol={binance_sym}&limit=1"
+                    req = urllib.request.Request(url, headers={"User-Agent": "ALPHA_ENGINE/1.0"})
+                    with urllib.request.urlopen(req, timeout=5) as resp:
+                        resp_data = json.loads(resp.read())
+                        if resp_data:
+                            funding[symbol] = float(resp_data[0]["fundingRate"])
+                    break  # success, stop trying endpoints
+                except urllib.error.HTTPError as e:
+                    if e.code in (451, 403):
+                        continue  # geo-blocked, try next
+                    break
+                except Exception:
+                    continue
         context["funding_rates"] = funding
     except Exception:
         pass

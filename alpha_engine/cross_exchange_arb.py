@@ -43,9 +43,17 @@ DEFAULT_SYMBOLS = [
     "DOGEUSDT", "XRPUSDT", "AVAXUSDT", "ADAUSDT",
 ]
 
-# Exchange API base URLs
-BINANCE_SPOT = "https://api.binance.com"
-BINANCE_FUTURES = "https://fapi.binance.com"
+# Exchange API base URLs (with fallbacks for geo-blocked CI)
+BINANCE_SPOT_BASES = [
+    "https://api.binance.com", "https://api1.binance.com",
+    "https://data-api.binance.vision", "https://api.binance.us",
+]
+BINANCE_FUTURES_BASES = [
+    "https://fapi.binance.com", "https://fapi1.binance.com",
+    "https://fapi2.binance.com",
+]
+BINANCE_SPOT = BINANCE_SPOT_BASES[0]
+BINANCE_FUTURES = BINANCE_FUTURES_BASES[0]
 OKX_BASE = "https://www.okx.com"
 KRAKEN_BASE = "https://api.kraken.com"
 

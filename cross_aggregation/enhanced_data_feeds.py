@@ -225,12 +225,27 @@ class EnhancedDataFeeds:
             logger.warning(f"Google Trends fetch failed: {e}")
         return result
 
+    # === Binance futures failover bases ===
+    _FAPI_BASES = [
+        "https://fapi.binance.com",
+        "https://fapi1.binance.com",
+        "https://fapi2.binance.com",
+    ]
+
+    def _cached_get_fapi(self, path: str, params: dict = None, ttl: int = None) -> Optional[Any]:
+        """Fetch from Binance futures API with endpoint failover."""
+        for base in self._FAPI_BASES:
+            data = self._cached_get(f"{base}{path}", params, ttl)
+            if data is not None:
+                return data
+        return None
+
     # === FUNDING RATES ===
     def fetch_funding_rates(self) -> Dict:
-        """Fetch perpetual funding rates from Binance."""
+        """Fetch perpetual funding rates from Binance (with failover)."""
         result = {}
         symbols = {"BTCUSDT", "ETHUSDT", "SOLUSDT", "DOGEUSDT", "AVAXUSDT"}
-        data = self._cached_get("https://fapi.binance.com/fapi/v1/premiumIndex")
+        data = self._cached_get_fapi("/fapi/v1/premiumIndex")
         if data and isinstance(data, list):
             for item in data:
                 sym = item.get("symbol", "")
@@ -245,11 +260,11 @@ class EnhancedDataFeeds:
 
     # === OPEN INTEREST ===
     def fetch_open_interest(self) -> Dict:
-        """Fetch open interest from Binance futures."""
+        """Fetch open interest from Binance futures (with failover)."""
         result = {}
         for sym in ["BTCUSDT", "ETHUSDT", "SOLUSDT"]:
-            data = self._cached_get(
-                "https://fapi.binance.com/fapi/v1/openInterest",
+            data = self._cached_get_fapi(
+                "/fapi/v1/openInterest",
                 {"symbol": sym}
             )
             if data and isinstance(data, dict):
@@ -261,11 +276,11 @@ class EnhancedDataFeeds:
 
     # === LONG/SHORT RATIO ===
     def fetch_long_short_ratio(self) -> Dict:
-        """Fetch top trader long/short ratio from Binance."""
+        """Fetch top trader long/short ratio from Binance (with failover)."""
         result = {}
         for sym in ["BTCUSDT", "ETHUSDT"]:
-            data = self._cached_get(
-                "https://fapi.binance.com/futures/data/topLongShortPositionRatio",
+            data = self._cached_get_fapi(
+                "/futures/data/topLongShortPositionRatio",
                 {"symbol": sym, "period": "1h", "limit": 1}
             )
             if data and isinstance(data, list) and len(data) > 0:

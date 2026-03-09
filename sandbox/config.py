@@ -37,5 +37,16 @@ DISCORD_RATE_LIMIT_RETRY = 3
 DISCORD_RETRY_DELAY = 2  # seconds
 
 # Price fetch
-BINANCE_TICKER_URL = "https://api.binance.com/api/v3/ticker/price"
+# Binance spot price — with fallbacks for geo-restricted CI
+import os as _os
+if _os.environ.get("GITHUB_ACTIONS"):
+    BINANCE_TICKER_URL = "https://data-api.binance.vision/api/v3/ticker/price"
+else:
+    BINANCE_TICKER_URL = "https://api.binance.com/api/v3/ticker/price"
+BINANCE_TICKER_FALLBACK_URLS = [
+    "https://api1.binance.com/api/v3/ticker/price",
+    "https://api2.binance.com/api/v3/ticker/price",
+    "https://data-api.binance.vision/api/v3/ticker/price",
+    "https://api.binance.us/api/v3/ticker/price",
+]
 COINGECKO_URL = "https://api.coingecko.com/api/v3/simple/price"
