@@ -254,6 +254,15 @@ a:hover { text-decoration: underline; }
 .matrix-tooltip::after { content: ''; position: absolute; top: 100%; left: 50%; transform: translateX(-50%); border: 6px solid transparent; border-top-color: var(--purple); }
 .matrix-cell-wrap { position: relative; display: inline-block; }
 .matrix-cell-wrap:hover .matrix-tooltip { display: block; }
+.sys-rank { display:inline-block;min-width:18px;text-align:center;font-size:10px;font-weight:700;color:var(--text-dim);background:#1a1a30;border-radius:3px;padding:1px 3px;margin-right:4px;vertical-align:middle; }
+.sys-rank-top3 { color:#fbbf24;background:#3d2f00; }
+.sys-desc-tip { position:relative;display:inline-block;cursor:help;color:var(--text-dim);font-size:10px;margin-left:3px;vertical-align:middle; }
+.sys-desc-tip .sys-desc-popup { display:none;position:absolute;z-index:9999;bottom:calc(100% + 4px);left:0;min-width:260px;max-width:360px;background:#12122a;border:1px solid var(--cyan);border-radius:8px;padding:10px 12px;box-shadow:0 8px 32px rgba(0,0,0,0.6);font-size:11px;line-height:1.5;color:var(--text);text-align:left;pointer-events:none;white-space:normal; }
+.sys-desc-tip:hover .sys-desc-popup { display:block; }
+.perf-bar { display:inline-block;height:6px;border-radius:3px;margin-right:1px;vertical-align:middle; }
+.perf-bar-win { background:var(--green); }
+.perf-bar-loss { background:var(--red); }
+.perf-bar-pending { background:#444; }
 .agree-strong-long { color: var(--green); text-shadow: 0 0 6px rgba(76,175,80,0.4); }
 .agree-strong-short { color: var(--red); text-shadow: 0 0 6px rgba(244,67,54,0.4); }
 .agree-moderate { color: var(--yellow); }
@@ -447,9 +456,12 @@ a:hover { text-decoration: underline; }
 
 <!-- Cross-System Agreement Matrix -->
 <div id="agreement-matrix" style="margin-bottom:16px;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:16px;display:none;">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-    <h2 style="font-size:16px;font-weight:700;letter-spacing:0.5px;">Cross-System Agreement Matrix</h2>
-    <span id="matrix-timestamp" style="font-size:11px;color:var(--text-dim);"></span>
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;cursor:pointer;" onclick="document.getElementById('matrix-body').style.display=document.getElementById('matrix-body').style.display==='none'?'block':'none';this.querySelector('.collapse-icon').textContent=document.getElementById('matrix-body').style.display==='none'?'\u25B6':'\u25BC';">
+    <h2 style="font-size:16px;font-weight:700;letter-spacing:0.5px;"><span class="collapse-icon" style="font-size:12px;margin-right:6px;">&#x25BC;</span>Cross-System Agreement Matrix</h2>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <span id="matrix-dedup-info" style="font-size:10px;color:var(--yellow);"></span>
+      <span id="matrix-timestamp" style="font-size:11px;color:var(--text-dim);"></span>
+    </div>
   </div>
   <div id="matrix-body" style="overflow-x:auto;"></div>
 </div>
@@ -466,6 +478,7 @@ a:hover { text-decoration: underline; }
   <button class="tab-btn" data-tab="bundles">Bundles</button>
   <button class="tab-btn" data-tab="permutations">Permutations</button>
   <button class="tab-btn" data-tab="performance">Performance</button>
+  <button class="tab-btn" data-tab="warnings" id="tab-btn-warnings" style="display:none">Warnings</button>
   <button class="tab-btn" data-tab="audit">Audit Log</button>
   <button class="tab-btn" data-tab="links">Links</button>
 </div>
@@ -494,6 +507,7 @@ a:hover { text-decoration: underline; }
 <div id="tab-bundles" class="tab-content"></div>
 <div id="tab-permutations" class="tab-content"></div>
 <div id="tab-performance" class="tab-content"></div>
+<div id="tab-warnings" class="tab-content"></div>
 <div id="tab-audit" class="tab-content"></div>
 <div id="tab-links" class="tab-content">
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px;padding:8px 0">
@@ -678,6 +692,133 @@ const sysLinks = {
   'incubator_fwd': null,
   'genome_hyperparam': '/findcryptopairs/genome.html',
   'genome_neat': '/findcryptopairs/genome.html',
+  // Revival systems
+  'revival_all': '/findcryptopairs/genome.html',
+  'revival_battleground': '/battleground/',
+  'revival_breakout_a': '/findcryptopairs/genome.html',
+  'revival_breakout_b': '/findcryptopairs/genome.html',
+  'revival_signal_engine': '/findcryptopairs/signals.html',
+  'revival_kimi': '/riseoftheclaw.html',
+  'revival_mercury2': '/findcryptopairs/mercury.html',
+  'revival_paper_trading': '/findcryptopairs/paper_trading.html',
+  'revival_ml_system_b': '/findcryptopairs/genome.html',
+  'revival_ml_system_c': '/findcryptopairs/genome.html',
+  'revival_breakout_spike': '/findcryptopairs/genome.html',
+  'revival_crypto_gainer_ml': '/findcryptopairs/genome.html',
+  // Other missing systems
+  'goldmine_unified': '/findcryptopairs/now.html',
+  'goldmine_stocks': '/findcryptopairs/now.html',
+  'goldmine_meme': '/findcryptopairs/now.html',
+  'abc_forward_a': '/battleground/',
+  'abc_forward_b': '/battleground/',
+  'abc_forward_c': '/battleground/',
+  'universal_picks': '/findcryptopairs/genome.html',
+  'macd_dna_mutations': '/findcryptopairs/genome.html',
+  'mutation_lab': '/findcryptopairs/genome.html',
+  'dna_winner_picks': '/findcryptopairs/genome.html',
+  'battleground_mutations': '/findcryptopairs/genome.html',
+  'pumpwatch_mutations': '/findcryptopairs/genome.html',
+  'signal_engine_mutations': '/findcryptopairs/signals.html',
+  'incubator_gainer': '/findcryptopairs/genome.html',
+  'fc_crypto_pro': '/findcryptopairs/now.html',
+  'stocks_crypto_comp': '/findcryptopairs/competition.html',
+  'stocks_forex_comp': '/findcryptopairs/competition.html',
+  'stocks_penny_comp': '/findcryptopairs/competition.html',
+  'stocks_meme_comp': '/findcryptopairs/competition.html',
+};
+
+// ── System Descriptions (for tooltips — what each system/strategy does) ──
+const sysDescriptions = {
+  'alpha_engine': 'Proven Underdog Portfolio. 100 statistically-validated strategies (Connors RSI-2 75% WR, VIX Spike 72% WR). Scans crypto, forex, equities every 30 min.',
+  'alpha_engine_fast': 'Alpha Engine with tighter TP/SL and shorter hold periods for more frequent signals. Same proven strategies, faster exits.',
+  'battleground': 'Forward-testing arena. Runs proven winners (VWAP Deviation +332%, RSI ETH +291%) against live market. Gold standard for validation.',
+  'kimi_riseoftheclaw': 'KIMI v11.0 — 81 algorithm scanner. Includes crypto acceleration, proven research-backed strategies, ML signal ranking, and elimination engine. Runs every 15 min.',
+  'kimi_live_signals': 'KIMI real-time signal feed. Raw live_signals_now.json output from the 81-algorithm scanner. May overlap with kimi_riseoftheclaw active picks.',
+  'kimi_signal_tracking': 'KIMI historical signal audit log. Tracks TP/SL validation against real Binance prices via signal_tracker.py.',
+  'mercury2': 'Mercury2 XGBoost ML ensemble. Gradient-boosted tree model trained on 100+ technical features. Targets crypto momentum with ML confidence scoring.',
+  'mercury2_fast': 'Mercury2 fast variant with shorter timeframes. WARNING: Has shown broken entry prices ($1M+) — on probation.',
+  'paper_trading': 'Paper trading portfolio manager. Simulates real trades with virtual capital, tracks equity curves and drawdowns.',
+  'crypto_signal_engine': 'Multi-model crypto signal engine. Combines XGBoost day-trade, LightGBM top-gainer, and ML ensemble models.',
+  'genetic_programmer': 'DARWIN GP Engine (GENESIS). Evolves trading strategies using genetic programming — buy/sell formulas are expression trees that mutate and crossover. Population of 40, 10+ generations.',
+  'audit_ensemble': 'DARWIN Audit Ensemble (NEXUS). Evolves meta-weights for combining audit scores across systems. Optimizes how much to trust each system based on forward performance.',
+  'mape_evolver': 'DARWIN MAP-Elites (ATLAS). Quality-Diversity evolution — fills a grid of (volatility x trend) niches with the best strategy for each market condition. Ensures diverse strategies, not just one dominant one.',
+  'ensemble_evolver': 'DARWIN Ensemble Coevolution (LEGION). Co-evolves teams of strategies that complement each other. Optimizes portfolio-level metrics (Sharpe, drawdown) not individual signals.',
+  'neat_neural': 'DARWIN NEAT Neural Evolution. NeuroEvolution of Augmenting Topologies — evolves neural network topology AND weights simultaneously. Grows network complexity as needed.',
+  'hyperparam_dna': 'DARWIN Hyperparameter DNA. Evolves optimal indicator parameters (RSI period, EMA length, ATR multiplier) using genetic algorithms instead of grid search.',
+  'failure_evolver': 'DARWIN Failure Evolver. Learns specifically from LOSING picks. Mutates failed strategies to find what went wrong and evolve corrections.',
+  'momentum_evolver': 'DARWIN Momentum Evolver. Specialized GP focused on momentum/trend signals. Evolves buy/sell rules optimized for trending markets.',
+  'multitf_evolver': 'DARWIN Multi-Timeframe Evolver. Evolves strategies that combine signals across 1h, 4h, 1d timeframes. Higher timeframe confirmation for lower timeframe entries.',
+  'contrarian_evolver': 'DARWIN Contrarian Evolver. GP evolved for mean-reversion/contrarian signals. Optimized for oversold bounces and overbought reversals.',
+  'ml_bg_system_a': 'ML Battleground System A — Filter-based ML. Applies layered filters (volume, volatility, trend) before ML prediction. Most conservative ML approach.',
+  'ml_bg_system_b': 'ML Battleground System B — Regime Detection. Uses Hidden Markov Model to detect market regimes (trending/ranging/volatile) and gates signals accordingly.',
+  'ml_bg_system_c': 'ML Battleground System C — Deep Learning. LSTM + attention-based neural network for sequence prediction. WARNING: 0% WR across 5 trades — on probation.',
+  'ml_bg_system_d': 'ML Battleground System D — Carry Trade. ML model for identifying carry trade opportunities (funding rate arbitrage). Currently disabled.',
+  'ml_bg_system_e': 'ML Battleground System E — Momentum ML. Gradient-boosted momentum classifier. Currently disabled.',
+  'ml_bg_system_f': 'ML Battleground System F — Claws of Doom. Proprietary multi-factor ML combining KIMI signals with battleground validation.',
+  'ml_bg_ensemble': 'ML Battleground Ensemble — combines predictions from Systems A-F using weighted voting. Only fires when multiple ML systems agree.',
+  'breakout_a_sr': 'Breakout Arena A — Pure Support/Resistance. Identifies key S/R levels from price structure and trades breakouts with ATR-based confirmation.',
+  'breakout_b_ml': 'Breakout Arena B — ML Breakout Detection. Uses machine learning to score breakout probability at S/R levels. Combines fractal analysis + volume profile.',
+  'breakout_c_spike': 'Breakout Arena C — Spike Reverse. Detects price spikes using cosine similarity to historical spike archetypes, then trades the reversal/continuation.',
+  'coinglass': 'CoinGlass data strategies. Uses open interest, liquidation, and funding rate data from CoinGlass API for trade signals.',
+  'crypto_ml_edge': 'Crypto ML Edge. Specialized ML model for identifying statistical edges in crypto price action using feature engineering.',
+  'rl_agent': 'Reinforcement Learning Agent. Uses deep Q-learning to learn optimal trade entry/exit timing from market state observations.',
+  'rapid_fire': 'Rapid Fire 1h Scanner (NOW.py). High-frequency crypto scanner on 1h timeframe. WARNING: High-frequency noise, limited proven edge — on probation.',
+  'regime_terminal': 'Regime Terminal. Market regime classifier that identifies bull/bear/sideways conditions and adjusts signal generation accordingly.',
+  'predictions': 'ML Crypto Predictor. Enhanced ML models for price direction prediction using technical + sentiment features.',
+  'ml_crypto_pred': 'ML Crypto Predictor (enhanced models). LSTM/XGBoost predictions with live picks output.',
+  'genome': 'DNA Permutation Engine. Core genetic algorithm system — represents strategies as DNA (genes for timeframe, indicators, TP/SL, risk). Combines via crossover + mutation.',
+  'super_signals': 'Cross-system consensus super signals. Only fires when multiple independent systems agree on direction + symbol. High-conviction picks.',
+  'aggregated_picks': 'Cross-system aggregated picks. Merges picks from all systems with symbol normalization and deduplication.',
+  'signal_aggregator': 'Signal Aggregator master tracker. Central registry tracking all picks across all systems with consensus scoring.',
+  'claude_gainer': 'Antigravity ML Gainer. Claude-powered ML model identifying top crypto gainers using momentum + volume + social signals.',
+  'claude_gainer_st': 'Claude Gainer Short-Term. 1h/4h variant of ML Gainer for faster trades. Tighter TP/SL for intraday holds.',
+  'claude_gainer_ml_perf': 'Claude Gainer ML Performance tracker. Monitors and scores ML gainer predictions against actual outcomes.',
+  'mutation_lab': 'DNA Mutation Lab. Takes proven winning strategies and creates controlled mutations to find improved variants.',
+  'macd_dna_mutations': 'MACD DNA Mutations. Specialized mutations of MACD-based strategies with evolved parameters (fast/slow/signal periods).',
+  'dna_winner_picks': 'DNA Winner Picks. Top-scoring strategies from the DNA evolution pipeline, filtered by fitness > 0.7.',
+  'battleground_mutations': 'Battleground Mutations. DNA mutations of proven battleground winners (VWAP, RSI) with parameter variations.',
+  'pumpwatch_mutations': 'PumpWatch Mutations. Mutations targeting pump/acceleration patterns with evolved detection parameters.',
+  'signal_engine_mutations': 'Signal Engine Mutations. DNA variants of crypto signal engine models with evolved hyperparameters.',
+  'universal_picks': 'Universal Picks. Cross-strategy consensus picks that appear across multiple DNA evolution systems.',
+  'quan_engine': 'QuanEngine Prop Firm. Quant strategies designed for prop firm challenges — strict risk management, max drawdown limits.',
+  'prop_firm_strategies': 'Prop Firm Strategies. Specialized for FTMO/MFF challenge rules — daily loss limits, profit targets, consistency.',
+  'stocks_competition': 'Stocks Competition. Multi-asset competition scanner for equities — scans SPY, QQQ, major stocks.',
+  'fast_stocks_competition': 'Fast Stocks Competition. Shorter-timeframe variant of stocks competition with tighter targets.',
+  'crypto_winners': 'Crypto Winners. Top momentum crypto picks based on 24h/7d performance rankings.',
+  'incubator_fwd': 'Incubator Forward Test. Experimental strategies in forward-testing incubator before promotion to production.',
+  'incubator_gainer': 'Incubator Gainer. Early-stage gainer detection model in testing phase.',
+  'crypto_gainer_ml': 'Crypto Gainer ML. Machine learning model for detecting top crypto gainers using volume spike + momentum features.',
+  // Revival systems
+  'revival_all': 'Revival Engine — ALL systems. Consolidated picks from the stale system reviver. Mutates dormant strategies using DNA engine + on-chain bias.',
+  'revival_battleground': 'Revival: Battleground. DNA mutations of battleground strategies for when the main system is stale (2+ days without picks).',
+  'revival_kimi': 'Revival: KIMI. Mutations of KIMI strategies generated when KIMI scanner is dormant.',
+  'revival_mercury2': 'Revival: Mercury2. Mutations of Mercury2 XGBoost strategies for dormant periods.',
+  'revival_paper_trading': 'Revival: Paper Trading. Mutations of paper trading strategies during stale periods.',
+  'revival_breakout_a': 'Revival: Breakout A. Mutations of S/R breakout strategies during dormancy.',
+  'revival_breakout_b': 'Revival: Breakout B. Mutations of ML breakout strategies during dormancy.',
+  'revival_signal_engine': 'Revival: Signal Engine. Mutations of crypto signal engine strategies during dormancy.',
+  // Stocks & other
+  'stocks_crypto_comp': 'Stocks Competition — Crypto division. Competition picks specifically for crypto assets.',
+  'stocks_forex_comp': 'Stocks Competition — Forex division. Competition picks for forex pairs (EUR/USD, GBP/USD, etc.).',
+  'stocks_penny_comp': 'Stocks Competition — Penny Stocks. High-risk penny stock picks from the competition scanner.',
+  'stocks_meme_comp': 'Stocks Competition — Meme Coins. Meme coin picks (DOGE, SHIB, PEPE) from the competition scanner.',
+  'goldmine_unified': 'Goldmine Unified. Aggregated picks from the Goldmine multi-source scanner.',
+  'goldmine_stocks': 'Goldmine Stocks. Stock picks from the Goldmine scanner.',
+  'goldmine_meme': 'Goldmine Meme. Meme coin picks from the Goldmine scanner.',
+  'abc_forward_a': 'ABC Forward Test A. ML Battleground forward-test approach A — filter-based validation.',
+  'abc_forward_b': 'ABC Forward Test B. ML Battleground forward-test approach B — regime-gated validation.',
+  'abc_forward_c': 'ABC Forward Test C. ML Battleground forward-test approach C — ensemble validation.',
+  'fc_crypto_pro': 'FC Crypto Pro. Professional crypto signal feed with curated picks.',
+  'riseoftheclaw': 'Rise of the Claw (mirror). Legacy KIMI mirror directory — may contain stale data. Primary source is kimi_riseoftheclaw.',
+};
+
+// ── Deduplication groups: systems that share underlying engines ──
+// Within each group, picks with same symbol+direction count as ONE signal in the agreement matrix
+const SYS_DEDUP_GROUPS = {
+  'genome_gp': ['genetic_programmer','audit_ensemble','mape_evolver','ensemble_evolver','neat_neural','hyperparam_dna','failure_evolver','momentum_evolver','multitf_evolver','contrarian_evolver','genome','macd_dna_mutations','mutation_lab','pumpwatch_mutations','signal_engine_mutations','dna_winner_picks','battleground_mutations','universal_picks','genome_hyperparam','genome_neat'],
+  'kimi': ['kimi_riseoftheclaw','kimi_live_signals','kimi_signal_tracking','riseoftheclaw'],
+  'revival': ['revival_all','revival_battleground','revival_breakout_a','revival_breakout_b','revival_signal_engine','revival_kimi','revival_mercury2','revival_paper_trading','revival_ml_system_b','revival_ml_system_c','revival_breakout_spike','revival_crypto_gainer_ml'],
+  'aggregators': ['aggregated_picks','signal_aggregator','super_signals'],
 };
 
 // ── Live Price Updater — fetches current prices and updates PnL ──
@@ -1186,7 +1327,27 @@ function picksTable(picks, cols) {
       if (c.key === 'entry_price') return `<td class="num">${v ? Number(v).toPrecision(6) : '—'}</td>`;
       if (c.key === 'take_profit') return `<td class="num" style="color:var(--green)">${v ? Number(v).toPrecision(6) : '—'}</td>`;
       if (c.key === 'stop_loss') return `<td class="num" style="color:var(--red)">${v ? Number(v).toPrecision(6) : '—'}</td>`;
-      if (c.key === 'source_system') { const sUrl = sysLinks[v]; const sDisp = (v||'').replace(/_/g, ' '); return sUrl ? `<td><a href="${sUrl}" target="_blank" style="color:var(--cyan)">${sDisp}</a></td>` : `<td>${sDisp}</td>`; }
+      if (c.key === 'source_system') {
+        const sUrl = sysLinks[v]; const sDisp = (v||'').replace(/_/g, ' ');
+        const sysData = (D.systems||[]).find(s => s.name === v);
+        const sysWr = sysData ? fmt(sysData.win_rate) + '% WR' : '';
+        const sysClosed = sysData ? sysData.closed_picks + ' closed' : '';
+        const sysPnl = sysData ? fmtPct(sysData.total_pnl_pct) + ' PnL' : '';
+        const sysPf = sysData && sysData.profit_factor != null ? 'PF ' + fmt(sysData.profit_factor,2) : '';
+        const tierInfo = getTrustTier(p);
+        const tierLabel = tierInfo.tier;
+        const tierReason = tierInfo.reason || '';
+        let sysTip = tierLabel + ' tier';
+        if (sysWr) sysTip += ' | ' + sysWr + ' (' + sysClosed + ') | ' + sysPnl + ' | ' + sysPf;
+        if (tierReason) sysTip += ' | ' + tierReason;
+        const tierBadge = tierLabel === 'PROVEN' ? '<span style="color:#22c55e;font-size:9px;margin-left:3px" title="'+tierReason+'">\u2605</span>'
+          : tierLabel === 'PROBATION' ? '<span style="color:#f59e0b;font-size:9px;margin-left:3px" title="'+tierReason+'">\u26a0</span>'
+          : tierLabel === 'DEMOTED' ? '<span style="color:#ef4444;font-size:9px;margin-left:3px" title="'+tierReason+'">\u2716</span>'
+          : '';
+        const wrBadge = sysData && sysData.closed_picks >= 5 ? `<span style="font-size:10px;margin-left:4px;color:${sysData.win_rate>=50?'var(--green)':'var(--red)'};">${fmt(sysData.win_rate)}%</span>` : '';
+        const link = sUrl ? `<a href="${sUrl}" target="_blank" style="color:var(--cyan)" title="${sysTip}">${sDisp}</a>` : `<span title="${sysTip}">${sDisp}</span>`;
+        return `<td style="cursor:help">${link}${tierBadge}${wrBadge}</td>`;
+      }
       if (c.key === 'timestamp') return `<td style="white-space:nowrap;font-size:11px">${toEST(v)}</td>`;
       if (c.key === 'price_position') return priceGauge(p);
       if (c.key === 'tp_remaining_pct' || c.key === 'sl_remaining_pct') {
@@ -1267,7 +1428,23 @@ const closedCols = [
 function sysLink(name) {
   const url = sysLinks[name];
   const display = name.replace(/_/g, ' ');
-  return url ? `<a href="${url}" target="_blank" title="Open ${display} dashboard">${display}</a>` : display;
+  // Check if system is proven for special badge
+  const nm = name.toLowerCase();
+  let provenBadge = '';
+  for (const [k, v] of Object.entries(_TRUST_PROVEN_SYSTEMS)) {
+    if (nm.includes(k)) { provenBadge = `<span style="color:#22c55e;font-size:9px;margin-left:3px" title="PROVEN: ${v.reason}">\u2605</span>`; break; }
+  }
+  if (!provenBadge) {
+    for (const [k, v] of Object.entries(_TRUST_PROBATION)) {
+      if (nm.includes(k)) { provenBadge = `<span style="color:#f59e0b;font-size:9px;margin-left:3px" title="PROBATION: ${v.reason}">\u26a0</span>`; break; }
+    }
+  }
+  if (!provenBadge) {
+    for (const [k, v] of Object.entries(_TRUST_DEMOTED)) {
+      if (nm.includes(k)) { provenBadge = `<span style="color:#ef4444;font-size:9px;margin-left:3px" title="DEMOTED: ${v.reason}">\u2716</span>`; break; }
+    }
+  }
+  return (url ? `<a href="${url}" target="_blank" title="Open ${display} dashboard">${display}</a>` : display) + provenBadge;
 }
 
 // ── Composite Pick Quality Score (0-100) ──
@@ -1569,11 +1746,22 @@ function renderPicks() {
     corrWarnings += cHtml;
   }
 
-  // Wrap conflict/correlation warnings in collapsible details (hidden by default)
+  // Populate Warnings tab (conflicts & correlated exposure)
+  const warnCount = (corrAlerts.length || 0) + conflictEntries.length;
+  const warnBtnEl = document.getElementById('tab-btn-warnings');
+  if (warnCount > 0) {
+    if (warnBtnEl) { warnBtnEl.style.display = ''; warnBtnEl.innerHTML = '\u26a0\ufe0f Warnings <span style="background:#ef4444;color:#fff;border-radius:10px;padding:1px 6px;font-size:10px;margin-left:4px">'+warnCount+'</span>'; }
+    el('tab-warnings').innerHTML = `<h2 style="margin-bottom:12px">\u26a0\ufe0f ${warnCount} Warning${warnCount!==1?'s':''}</h2>
+      <p style="color:var(--text-dim);font-size:12px;margin-bottom:12px">Direction conflicts (LONG vs SHORT on same symbol) and correlated exposure (same strategy on 3+ assets).</p>
+      ${corrWarnings}`;
+  } else {
+    if (warnBtnEl) warnBtnEl.style.display = 'none';
+    el('tab-warnings').innerHTML = '<div class="empty-state">No warnings detected.</div>';
+  }
+  // Small inline link to warnings tab from active picks (non-intrusive)
   let warningSection = '';
-  if (corrWarnings) {
-    const warnCount = (corrAlerts.length || 0) + conflictEntries.length;
-    warningSection = `<details style="margin-bottom:12px;"><summary style="cursor:pointer;color:#ef4444;font-weight:600;font-size:13px;">⚠️ ${warnCount} warning${warnCount!==1?'s':''} (conflicts & correlated exposure) — click to expand</summary><div style="margin-top:8px">${corrWarnings}</div></details>`;
+  if (warnCount > 0) {
+    warningSection = `<div style="margin-bottom:8px;font-size:12px;color:#ef4444;cursor:pointer" onclick="document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));document.getElementById('tab-btn-warnings').classList.add('active');document.getElementById('tab-warnings').classList.add('active');">\u26a0\ufe0f ${warnCount} warning${warnCount!==1?'s':''} (conflicts & correlated exposure) \u2014 <u>view Warnings tab</u></div>`;
   }
   // Regime banner
   const regimeColor = _marketRegime === 'BEARISH' ? '#ef4444' : _marketRegime === 'CHOPPY' ? '#f59e0b' : '#22c55e';
@@ -1647,7 +1835,82 @@ function renderOverview() {
     <td>${statusBadge(s.status)}</td>
   </tr>`).join('');
 
-  el('tab-overview').innerHTML = `
+  // ── Performance Breakdown by Category ──
+  // Group systems by tier and WR threshold to show "the good within the horrible"
+  const allSys = (D.systems || []).filter(s => (s.closed_picks || 0) >= 1);
+  function classifySysTier(s) {
+    const nm = (s.name || '').toLowerCase();
+    for (const k of Object.keys(_TRUST_PROBATION)) { if (nm.includes(k)) return 'PROBATION'; }
+    for (const k of Object.keys(_TRUST_PROVEN_SYSTEMS)) { if (nm.includes(k)) return 'PROVEN'; }
+    for (const k of Object.keys(_TRUST_DEMOTED)) { if (nm.includes(k)) return 'DEMOTED'; }
+    return 'SANDBOX';
+  }
+  const tierGroups = {PROVEN: [], SANDBOX: [], PROBATION: [], DEMOTED: []};
+  allSys.forEach(s => { const t = classifySysTier(s); tierGroups[t].push(s); });
+
+  function tierAgg(systems) {
+    const wins = systems.reduce((a,s) => a + (s.wins||0), 0);
+    const losses = systems.reduce((a,s) => a + (s.losses||0), 0);
+    const totalPnl = systems.reduce((a,s) => a + (s.total_pnl_pct||0), 0);
+    const wr = (wins+losses) > 0 ? (wins/(wins+losses)*100) : 0;
+    const closed = systems.reduce((a,s) => a + (s.closed_picks||0), 0);
+    const active = systems.reduce((a,s) => a + (s.active_picks||0), 0);
+    const grossWin = systems.reduce((a,s) => a + (s.gross_win||s.avg_win||0)*(s.wins||0), 0);
+    const grossLoss = systems.reduce((a,s) => a + Math.abs(s.gross_loss||s.avg_loss||0)*(s.losses||0), 0);
+    const pf = grossLoss > 0 ? grossWin / grossLoss : (grossWin > 0 ? 99 : 0);
+    return {count: systems.length, active, closed, wins, losses, wr, totalPnl, pf};
+  }
+
+  const wrGood = allSys.filter(s => s.win_rate >= 50 && (s.closed_picks||0) >= 5);
+  const wrBad = allSys.filter(s => s.win_rate < 50 && (s.closed_picks||0) >= 5);
+
+  const tierColors = {PROVEN:'#22c55e', SANDBOX:'#a78bfa', PROBATION:'#f59e0b', DEMOTED:'#ef4444'};
+  const tierIcons = {PROVEN:'\u2605', SANDBOX:'\u2610', PROBATION:'\u26a0', DEMOTED:'\u2716'};
+
+  function tierRow(label, color, icon, agg, sysNames) {
+    if (agg.closed === 0 && agg.active === 0) return '';
+    const tip = sysNames ? sysNames.map(n=>n.replace(/_/g,' ')).join(', ') : '';
+    return `<tr title="${tip}">
+      <td style="color:${color};font-weight:600">${icon} ${label}</td>
+      <td class="num">${agg.count}</td>
+      <td class="num">${agg.active}</td>
+      <td class="num">${agg.closed}</td>
+      <td class="num">${agg.wins}</td>
+      <td class="num">${agg.losses}</td>
+      <td class="num" style="color:${agg.wr>=50?'var(--green)':'var(--red)'}; font-weight:600">${fmt(agg.wr)}%</td>
+      <td class="num ${pnlClass(agg.totalPnl)}" style="font-weight:600">${fmtPct(agg.totalPnl)}</td>
+      <td class="num" style="color:${agg.pf>=1?'var(--green)':'var(--red)'}">${agg.pf < 90 ? fmt(agg.pf,2) : '\u221e'}</td>
+    </tr>`;
+  }
+
+  const provenAgg = tierAgg(tierGroups.PROVEN);
+  const sandboxAgg = tierAgg(tierGroups.SANDBOX);
+  const probationAgg = tierAgg(tierGroups.PROBATION);
+  const demotedAgg = tierAgg(tierGroups.DEMOTED);
+  const wrGoodAgg = tierAgg(wrGood);
+  const wrBadAgg = tierAgg(wrBad);
+
+  let breakdownRows = '';
+  breakdownRows += tierRow('Proven Systems', tierColors.PROVEN, tierIcons.PROVEN, provenAgg, tierGroups.PROVEN.map(s=>s.name));
+  breakdownRows += tierRow('Sandbox (Unproven)', tierColors.SANDBOX, tierIcons.SANDBOX, sandboxAgg, tierGroups.SANDBOX.map(s=>s.name));
+  breakdownRows += tierRow('Probation', tierColors.PROBATION, tierIcons.PROBATION, probationAgg, tierGroups.PROBATION.map(s=>s.name));
+  breakdownRows += tierRow('Demoted', tierColors.DEMOTED, tierIcons.DEMOTED, demotedAgg, tierGroups.DEMOTED.map(s=>s.name));
+  breakdownRows += `<tr style="border-top:2px solid var(--border)"><td colspan="9" style="height:4px"></td></tr>`;
+  breakdownRows += tierRow('Systems WR \u2265 50% (min 5)', '#22c55e', '\u2713', wrGoodAgg, wrGood.map(s=>s.name));
+  breakdownRows += tierRow('Systems WR < 50% (min 5)', '#ef4444', '\u2717', wrBadAgg, wrBad.map(s=>s.name));
+
+  const breakdownHTML = `
+    <h2 style="margin-bottom:4px">Performance Breakdown</h2>
+    <p style="color:var(--text-dim);font-size:12px;margin:0 0 10px">Why overall stats look bad: unproven sandbox systems drag down the average. Hover rows for system names.</p>
+    <table class="data-table"><thead><tr>
+      <th>Category</th><th class="num">Systems</th><th class="num">Active</th><th class="num">Closed</th><th class="num">Wins</th><th class="num">Losses</th>
+      <th class="num">Win Rate</th><th class="num">Total PnL</th><th class="num">PF</th>
+    </tr></thead><tbody>${breakdownRows}</tbody></table>
+    <div style="margin:10px 0 20px;padding:8px 14px;background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.3);border-radius:8px;font-size:12px;color:var(--text-dim)">
+      <strong style="color:var(--green)">Key insight:</strong> Trading only systems with WR \u2265 50% yields <strong style="color:var(--green)">${fmt(wrGoodAgg.wr)}% WR</strong> and <strong style="color:${wrGoodAgg.totalPnl>=0?'var(--green)':'var(--red)'}">${fmtPct(wrGoodAgg.totalPnl)} total PnL</strong> vs ${fmtPct(wrBadAgg.totalPnl)} for WR < 50% systems. The Score column already weights this.
+    </div>`;
+
+  el('tab-overview').innerHTML = breakdownHTML + `
     <h2 style="margin-bottom:12px">Asset Class Breakdown</h2>
     <table class="data-table"><thead><tr>
       <th>Asset Class</th><th class="num">Active</th><th class="num">Closed</th><th class="num">Wins</th><th class="num">Losses</th>
@@ -3049,13 +3312,13 @@ function renderPermutations() {
   });
 }
 
-// ── Cross-System Agreement Matrix ──
+// ── Cross-System Agreement Matrix (v2 — deduped, ranked, with performance) ──
 function renderAgreementMatrix() {
   const TRACKED_SYMBOLS = ['BTCUSDT','ETHUSDT','SOLUSDT','XRPUSDT','DOGEUSDT','BNBUSDT','ADAUSDT','AVAXUSDT','LINKUSDT','DOTUSDT','NEARUSDT','FILUSDT','RENDERUSDT','SUIUSDT','HBARUSDT'];
   const picks = D.picks?.active || [];
+  const closedPicks = D.picks?.recent_closed || [];
   if (!picks.length) { el('agreement-matrix').style.display = 'none'; return; }
 
-  // Normalize symbol to XXXUSDT format
   function normSym(s) {
     s = (s||'').toUpperCase().replace(/-/g,'').replace(/\/.*$/,'');
     if (s.endsWith('USD') && !s.endsWith('USDT')) s += 'T';
@@ -3064,8 +3327,84 @@ function renderAgreementMatrix() {
   }
   function shortSym(s) { return s.replace(/USDT$/,''); }
 
-  // Build map: system -> symbol -> [{direction, strategy, entry, tp, sl, confidence}]
+  // ── Build closed-pick performance cache: system -> {wins, losses, totalPnl, last5} ──
+  const perfCache = {};    // system-level
+  const stratPerf = {};    // strategy-level
+  for (const cp of closedPicks) {
+    const sys = cp.source_system || '';
+    const strat = cp.strategy || '';
+    const status = (cp.status || cp.outcome || '').toUpperCase();
+    const pnl = parseFloat(cp.pnl_pct || cp.realized_pnl_pct || 0) || 0;
+    const isWin = ['WON','WIN','TP_HIT','CLOSED_TP'].includes(status);
+    const isLoss = ['LOST','LOSS','SL_HIT','CLOSED_SL'].includes(status);
+
+    // System-level perf
+    if (sys) {
+      if (!perfCache[sys]) perfCache[sys] = {wins:0,losses:0,totalPnl:0,trades:0,last5:[]};
+      perfCache[sys].trades++;
+      if (isWin) perfCache[sys].wins++;
+      if (isLoss) perfCache[sys].losses++;
+      perfCache[sys].totalPnl += pnl;
+      perfCache[sys].last5.push({pnl, isWin, isLoss, sym: normSym(cp.symbol||''), strat});
+    }
+    // Strategy-level perf
+    if (strat) {
+      const sKey = sys + '::' + strat;
+      if (!stratPerf[sKey]) stratPerf[sKey] = {wins:0,losses:0,totalPnl:0,trades:0,last5:[]};
+      stratPerf[sKey].trades++;
+      if (isWin) stratPerf[sKey].wins++;
+      if (isLoss) stratPerf[sKey].losses++;
+      stratPerf[sKey].totalPnl += pnl;
+      stratPerf[sKey].last5.push({pnl, isWin, isLoss});
+    }
+  }
+  // Keep only last 5 for each
+  for (const k of Object.keys(perfCache)) perfCache[k].last5 = perfCache[k].last5.slice(-5);
+  for (const k of Object.keys(stratPerf)) stratPerf[k].last5 = stratPerf[k].last5.slice(-5);
+
+  // ── Helper: render mini performance bar ──
+  function perfMiniBar(perf) {
+    if (!perf || !perf.trades) return '';
+    const wr = perf.trades > 0 ? (perf.wins / perf.trades * 100).toFixed(0) : 0;
+    let html = '<div style="margin-top:4px;border-top:1px solid var(--border);padding-top:4px;">';
+    html += '<div style="font-size:10px;color:var(--text-dim);margin-bottom:2px;">Track Record: ' + perf.wins + 'W/' + perf.losses + 'L (' + wr + '% WR) | PnL: <span style="color:' + (perf.totalPnl >= 0 ? 'var(--green)' : 'var(--red)') + '">' + (perf.totalPnl >= 0 ? '+' : '') + perf.totalPnl.toFixed(1) + '%</span></div>';
+    if (perf.last5.length) {
+      html += '<div style="font-size:10px;color:var(--text-dim);">Last ' + perf.last5.length + ' ($100 each): ';
+      let cumPnl = 0;
+      for (const t of perf.last5) cumPnl += t.pnl;
+      const resultColor = cumPnl >= 0 ? 'var(--green)' : 'var(--red)';
+      html += '<b style="color:' + resultColor + '">' + (cumPnl >= 0 ? '+' : '') + '$' + (cumPnl).toFixed(1) + '</b> ';
+      for (const t of perf.last5) {
+        const c = t.isWin ? 'perf-bar-win' : (t.isLoss ? 'perf-bar-loss' : 'perf-bar-pending');
+        html += '<span class="perf-bar ' + c + '" style="width:' + Math.max(4, Math.min(16, Math.abs(t.pnl) * 2)) + 'px;" title="' + (t.pnl >= 0 ? '+' : '') + t.pnl.toFixed(1) + '%"></span>';
+      }
+      html += '</div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  // ── Weighted Composite Pick Score (per audit assessment) ──
+  // composite = 0.6*ml_score + 0.3*confidence + 0.1*confluence_score
+  // with risk-reward boost: *= (1 + min(rr/5, 0.2))
+  // with forward-validation penalty: *= 0.9 if forward_trades < 5
+  function computePickScore(p) {
+    const conf = parseFloat(p.confidence) || 0;
+    const ml = parseFloat(p.ml_score) || conf; // fallback to confidence if no ml_score
+    const confl = parseFloat(p.confluence_score) || 0;
+    let composite = 0.6 * ml + 0.3 * conf + 0.1 * confl;
+    // Risk-reward boost (capped at 20%)
+    const rr = parseFloat(p.risk_reward) || 0;
+    if (rr > 0) composite *= (1 + Math.min(rr / 5, 0.2));
+    // Forward-validation penalty
+    const fwdTrades = parseInt(p.forward_trades) || 0;
+    if (fwdTrades > 0 && fwdTrades < 5) composite *= 0.9;
+    return Math.min(composite, 1.0);
+  }
+
+  // ── Build map: system -> symbol -> [{direction, strategy, entry, tp, sl, confidence, pickScore, ...}] ──
   const sysMap = {};
+  let totalRawPicks = 0;
   for (const p of picks) {
     const sym = normSym(p.symbol);
     if (!TRACKED_SYMBOLS.includes(sym)) continue;
@@ -3080,46 +3419,98 @@ function renderAgreementMatrix() {
       entry: p.entry_price,
       tp: p.take_profit,
       sl: p.stop_loss,
-      confidence: p.confidence
+      confidence: p.confidence,
+      ml_score: p.ml_score,
+      confluence_score: p.confluence_score,
+      risk_reward: p.risk_reward,
+      forward_wr: p.forward_wr,
+      forward_trades: p.forward_trades,
+      ensemble_only: p.ensemble_only,
+      pickScore: computePickScore(p)
     });
+    totalRawPicks++;
   }
 
-  // Filter symbols to only those with 2+ systems signaling
-  const symSignalCount = {};
-  for (const sym of TRACKED_SYMBOLS) {
-    let count = 0;
-    for (const sys of Object.keys(sysMap)) {
-      if (sysMap[sys][sym] && sysMap[sys][sym].length > 0) count++;
+  // ── Deduplication: for agreement counting, group systems and count unique groups ──
+  function getGroupFor(sys) {
+    for (const [group, members] of Object.entries(SYS_DEDUP_GROUPS)) {
+      if (members.includes(sys)) return group;
     }
-    symSignalCount[sym] = count;
+    return sys; // ungrouped = its own group
   }
-  const activeSyms = TRACKED_SYMBOLS.filter(s => symSignalCount[s] >= 2);
+
+  // Filter symbols to those with 2+ UNIQUE groups signaling
+  const symGroupCount = {};
+  for (const sym of TRACKED_SYMBOLS) {
+    const groups = new Set();
+    for (const sys of Object.keys(sysMap)) {
+      if (sysMap[sys][sym] && sysMap[sys][sym].length > 0) groups.add(getGroupFor(sys));
+    }
+    symGroupCount[sym] = groups.size;
+  }
+  const activeSyms = TRACKED_SYMBOLS.filter(s => symGroupCount[s] >= 2);
 
   if (!activeSyms.length) { el('agreement-matrix').style.display = 'none'; return; }
 
-  // Sort systems by number of active signals (most first)
+  // ── Rank systems by closed-pick performance (win rate * sqrt(trades)) ──
+  const systemScores = {};
+  for (const sys of Object.keys(sysMap)) {
+    const perf = perfCache[sys];
+    if (perf && perf.trades >= 2) {
+      const wr = perf.wins / perf.trades;
+      systemScores[sys] = wr * Math.sqrt(perf.trades) + (perf.totalPnl > 0 ? 0.1 : 0);
+    } else {
+      systemScores[sys] = -1; // unranked
+    }
+  }
+
+  // Sort systems: ranked first (by score desc), unranked last (by signal count desc)
   const systems = Object.keys(sysMap).sort((a, b) => {
+    const sa = systemScores[a], sb = systemScores[b];
+    if (sa >= 0 && sb >= 0) return sb - sa;
+    if (sa >= 0) return -1;
+    if (sb >= 0) return 1;
     const cntA = activeSyms.reduce((n, s) => n + (sysMap[a][s] ? 1 : 0), 0);
     const cntB = activeSyms.reduce((n, s) => n + (sysMap[b][s] ? 1 : 0), 0);
     return cntB - cntA;
   });
 
-  // Compute agreement row
-  const agreeData = {};
-  for (const sym of activeSyms) {
-    let longs = 0, shorts = 0;
-    for (const sys of systems) {
-      const entries = sysMap[sys][sym] || [];
-      for (const e of entries) {
-        if (e.direction === 'LONG') longs++;
-        else if (e.direction === 'SHORT') shorts++;
-      }
-    }
-    agreeData[sym] = { longs, shorts };
+  // Assign rank numbers
+  let sysRank = 0;
+  const sysRankMap = {};
+  for (const sys of systems) {
+    sysRank++;
+    sysRankMap[sys] = systemScores[sys] >= 0 ? sysRank : null;
   }
 
-  // Build table header
-  let html = '<table class="matrix-table"><thead><tr><th>System</th>';
+  // ── Compute DEDUPLICATED agreement row ──
+  const agreeData = {};
+  let dedupedSignals = 0;
+  for (const sym of activeSyms) {
+    const groupDirections = {}; // group -> Set of directions
+    for (const sys of systems) {
+      const entries = sysMap[sys][sym] || [];
+      if (!entries.length) continue;
+      const grp = getGroupFor(sys);
+      if (!groupDirections[grp]) groupDirections[grp] = new Set();
+      for (const e of entries) groupDirections[grp].add(e.direction);
+    }
+    let longs = 0, shorts = 0;
+    for (const [grp, dirs] of Object.entries(groupDirections)) {
+      if (dirs.has('LONG')) { longs++; dedupedSignals++; }
+      if (dirs.has('SHORT')) { shorts++; dedupedSignals++; }
+    }
+    agreeData[sym] = { longs, shorts, groups: Object.keys(groupDirections).length };
+  }
+
+  // Show dedup info
+  const dedupEl = document.getElementById('matrix-dedup-info');
+  if (dedupEl && totalRawPicks !== dedupedSignals) {
+    dedupEl.textContent = totalRawPicks + ' raw signals \u2192 ' + dedupedSignals + ' unique (deduped)';
+  }
+
+  // ── Build table ──
+  let html = '<table class="matrix-table"><thead><tr><th style="min-width:200px;">#&nbsp;&nbsp;System</th>';
   for (const sym of activeSyms) {
     html += '<th>' + shortSym(sym) + '</th>';
   }
@@ -3127,21 +3518,30 @@ function renderAgreementMatrix() {
 
   // System rows
   for (const sys of systems) {
-    // Use sysLink to provide hyperlink if available
     const displayName = sys.replace(/_/g, ' ');
-    html += '<tr><td title="' + sys + '">' + sysLink(sys) + '</td>';
+    const rank = sysRankMap[sys];
+    const rankHtml = rank != null
+      ? '<span class="sys-rank' + (rank <= 3 ? ' sys-rank-top3' : '') + '">' + rank + '</span>'
+      : '<span class="sys-rank">-</span>';
+
+    // System description tooltip
+    const desc = sysDescriptions[sys] || '';
+    const descHtml = desc
+      ? '<span class="sys-desc-tip">\u24D8<span class="sys-desc-popup"><b>' + displayName + '</b><br>' + desc + perfMiniBar(perfCache[sys]) + '</span></span>'
+      : '';
+
+    html += '<tr><td title="' + sys + '">' + rankHtml + sysLink(sys) + descHtml + '</td>';
+
     for (const sym of activeSyms) {
       const entries = sysMap[sys][sym] || [];
       if (!entries.length) {
         html += '<td><span class="matrix-cell matrix-cell-dash">&mdash;</span></td>';
       } else {
-        // Determine dominant direction (if mixed, show both)
         const hasLong = entries.some(e => e.direction === 'LONG');
         const hasShort = entries.some(e => e.direction === 'SHORT');
         let arrow = '', cellClass = '';
         if (hasLong && hasShort) {
           arrow = '<span class="matrix-cell-long">&blacktriangle;</span><span class="matrix-cell-short">&blacktriangledown;</span>';
-          cellClass = '';
         } else if (hasLong) {
           arrow = '&blacktriangle;';
           cellClass = 'matrix-cell-long';
@@ -3149,12 +3549,22 @@ function renderAgreementMatrix() {
           arrow = '&blacktriangledown;';
           cellClass = 'matrix-cell-short';
         }
-        // Build tooltip content
-        let tipHtml = '<div style="font-weight:700;color:var(--cyan);margin-bottom:4px;">' + shortSym(sym) + ' — ' + displayName + '</div>';
+
+        // Build tooltip with strategy details + performance
+        let tipHtml = '<div style="font-weight:700;color:var(--cyan);margin-bottom:4px;">' + shortSym(sym) + ' \u2014 ' + displayName + '</div>';
         for (const e of entries) {
           const dirColor = e.direction === 'LONG' ? 'var(--green)' : 'var(--red)';
+          const sKey = sys + '::' + e.strategy;
+          const sp = stratPerf[sKey];
           tipHtml += '<div style="border-top:1px solid var(--border);padding-top:4px;margin-top:4px;">';
-          tipHtml += '<div><span style="color:' + dirColor + ';font-weight:600;">' + e.direction + '</span> — ' + (e.strategy || '?') + '</div>';
+          tipHtml += '<div><span style="color:' + dirColor + ';font-weight:600;">' + e.direction + '</span> \u2014 ' + (e.strategy || '?') + '</div>';
+
+          // Strategy description from sysDescriptions if the strategy name matches a known system
+          const stratDesc = sysDescriptions[e.strategy] || sysDescriptions[(e.strategy||'').toLowerCase().replace(/\s+/g,'_')] || '';
+          if (stratDesc) {
+            tipHtml += '<div style="font-size:10px;color:var(--text-dim);font-style:italic;margin:2px 0;">' + stratDesc + '</div>';
+          }
+
           tipHtml += '<div style="display:flex;gap:12px;margin-top:2px;">';
           tipHtml += '<span>Entry: <b>' + (e.entry != null ? Number(e.entry).toLocaleString(undefined,{maximumFractionDigits:6}) : '?') + '</b></span>';
           tipHtml += '</div><div style="display:flex;gap:12px;">';
@@ -3165,8 +3575,18 @@ function renderAgreementMatrix() {
             const confPct = (e.confidence * 100).toFixed(0);
             tipHtml += '<div>Confidence: <b style="color:var(--yellow)">' + confPct + '%</b></div>';
           }
+          // Strategy-level track record
+          if (sp && sp.trades >= 1) {
+            const swr = (sp.wins / sp.trades * 100).toFixed(0);
+            let last5sum = 0;
+            for (const t of sp.last5) last5sum += t.pnl;
+            tipHtml += '<div style="font-size:10px;margin-top:2px;color:var(--text-dim);">Strategy record: ' + sp.wins + 'W/' + sp.losses + 'L (' + swr + '%) | Last ' + sp.last5.length + ': <b style="color:' + (last5sum >= 0 ? 'var(--green)' : 'var(--red)') + '">' + (last5sum >= 0 ? '+' : '') + '$' + last5sum.toFixed(1) + '</b></div>';
+          }
           tipHtml += '</div>';
         }
+        // System-level track record at bottom of tooltip
+        tipHtml += perfMiniBar(perfCache[sys]);
+
         html += '<td><div class="matrix-cell-wrap"><span class="matrix-cell ' + cellClass + '">' + arrow + '</span>';
         html += '<div class="matrix-tooltip">' + tipHtml + '</div></div></td>';
       }
@@ -3174,8 +3594,8 @@ function renderAgreementMatrix() {
     html += '</tr>';
   }
 
-  // AGREE row
-  html += '<tr class="agree-row"><td style="font-weight:700;color:var(--cyan);text-transform:uppercase;font-size:11px;letter-spacing:0.5px;">Agree</td>';
+  // AGREE row (uses deduplicated group counts)
+  html += '<tr class="agree-row"><td style="font-weight:700;color:var(--cyan);text-transform:uppercase;font-size:11px;letter-spacing:0.5px;">Agree (deduped)</td>';
   for (const sym of activeSyms) {
     const a = agreeData[sym];
     const dominant = a.longs >= a.shorts ? a.longs : a.shorts;
@@ -3184,7 +3604,7 @@ function renderAgreementMatrix() {
     if (dominant >= 3) cls = dominantDir === 'LONG' ? 'agree-strong-long' : 'agree-strong-short';
     else if (dominant >= 2) cls = 'agree-moderate';
     const label = dominant + (dominantDir === 'LONG' ? ' L' : ' S');
-    const detail = a.longs + ' Long / ' + a.shorts + ' Short';
+    const detail = a.longs + ' unique groups Long / ' + a.shorts + ' unique groups Short (from ' + a.groups + ' groups)';
     html += '<td title="' + detail + '"><span class="' + cls + '">' + label + '</span></td>';
   }
   html += '</tr>';
