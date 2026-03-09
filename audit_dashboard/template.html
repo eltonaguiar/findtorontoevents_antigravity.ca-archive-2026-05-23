@@ -971,9 +971,12 @@ function picksTable(picks, cols) {
             ci.opposingSystems.map(os => `<br>&nbsp;&nbsp;• ${os.system.replace(/_/g,' ')} (${os.trades} trades, ${os.wr.toFixed(0)}% WR) → ${ci.oppDir}`).join('') +
             `</div>`;
         }
-        const tooltip = `<div style="min-width:200px">${bar('Strategy',b.strategy||0)}${bar('Signal',b.signal||0)}${bar('Fresh',b.freshness||0)}${bar('Consensus',b.consensus||0)}${bar('No-conflict',b.noConflict||0)}<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#9ca3af">Strategy: FWD WR ${p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1)+'%' : 'n/a'} | PF ${p.strat_fwd_pf != null ? p.strat_fwd_pf.toFixed(2) : 'n/a'} | ${p.strat_health || 'unknown'}<br>Consensus: ${(p.agreement_count||0)} other system${(p.agreement_count||0)!==1?'s':''} agree</div><div style="margin-top:4px;font-size:10px;color:#9ca3af">Recent PnL: ${p.recent_pnl != null ? fmtPct(p.recent_pnl) : '—'}<br>Recent Max DD: ${p.recent_max_dd != null ? fmt(p.recent_max_dd,1)+'%' : '—'}</div>${conflictHtml}</div>`;
+        const trustColor = p.trust_tier === 'PROVEN' ? '#22c55e' : p.trust_tier === 'SANDBOX' ? '#eab308' : '#ef4444';
+        const trustHtml = `<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px"><span style="color:${trustColor};font-weight:600">${p.trust_tier || 'SANDBOX'}</span> <span style="color:#9ca3af">(${Math.round((p.trust_weight||0.25)*100)}% weight)</span><br><span style="color:#6b7280">${p.trust_reason || ''}</span></div>`;
+        const tooltip = `<div style="min-width:200px">${bar('Strategy',b.strategy||0)}${bar('Signal',b.signal||0)}${bar('Fresh',b.freshness||0)}${bar('Consensus',b.consensus||0)}${bar('No-conflict',b.noConflict||0)}${bar('Trust',b.trust||25)}<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#9ca3af">Strategy: FWD WR ${p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1)+'%' : 'n/a'} | PF ${p.strat_fwd_pf != null ? p.strat_fwd_pf.toFixed(2) : 'n/a'} | ${p.strat_health || 'unknown'}<br>Consensus: ${(p.agreement_count||0)} other system${(p.agreement_count||0)!==1?'s':''} agree</div><div style="margin-top:4px;font-size:10px;color:#9ca3af">Recent PnL: ${p.recent_pnl != null ? fmtPct(p.recent_pnl) : '—'}<br>Recent Max DD: ${p.recent_max_dd != null ? fmt(p.recent_max_dd,1)+'%' : '—'}</div>${trustHtml}${conflictHtml}</div>`;
         const warnIcon = ci && ci.provenOpposing > 0 ? '<span title="Proven system(s) oppose this pick!" style="cursor:help;margin-left:2px">\u26a0\ufe0f</span>' : '';
-        return `<td class="num" style="position:relative"><span class="score-badge" style="display:inline-flex;align-items:center;gap:3px;background:${color}22;border:1px solid ${color};border-radius:12px;padding:2px 8px;font-weight:700;color:${color};cursor:help;font-size:12px">${s}<span style="font-size:10px;opacity:0.8">${grade}</span>${warnIcon}</span><div class="score-tip" style="display:none;position:absolute;z-index:100;top:100%;left:0;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 12px;min-width:220px;box-shadow:0 4px 12px rgba(0,0,0,0.5)">${tooltip}</div></td>`;
+        const tierBadge = p.trust_tier === 'PROVEN' ? '<span style="font-size:8px;background:#22c55e33;color:#22c55e;border-radius:3px;padding:0 3px;margin-left:2px">P</span>' : p.trust_tier === 'PROBATION' ? '<span style="font-size:8px;background:#ef444433;color:#ef4444;border-radius:3px;padding:0 3px;margin-left:2px">!</span>' : '';
+        return `<td class="num" style="position:relative"><span class="score-badge" style="display:inline-flex;align-items:center;gap:3px;background:${color}22;border:1px solid ${color};border-radius:12px;padding:2px 8px;font-weight:700;color:${color};cursor:help;font-size:12px">${s}<span style="font-size:10px;opacity:0.8">${grade}</span>${tierBadge}${warnIcon}</span><div class="score-tip" style="display:none;position:absolute;z-index:100;top:100%;left:0;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 12px;min-width:220px;box-shadow:0 4px 12px rgba(0,0,0,0.5)">${tooltip}</div></td>`;
       }
       if (c.key === 'strategy') return `<td>${stratTooltipHtml(v, stratLookup)}</td>`;
       if (c.key === 'asset_class') return `<td>${acBadge(v)}</td>`;
@@ -1088,6 +1091,13 @@ const closedCols = [
   {key:'exit_reason',label:'Exit Reason'},{key:'timestamp',label:'Time'},
 ];
 
+// ── Top-level helper: system name → hyperlink (used by overview + agreement matrix) ──
+function sysLink(name) {
+  const url = sysLinks[name];
+  const display = name.replace(/_/g, ' ');
+  return url ? `<a href="${url}" target="_blank" title="Open ${display} dashboard">${display}</a>` : display;
+}
+
 function renderPicks() {
   const f = getFilters();
   let activePicks = (D.picks?.active || []).filter(p => matchFilter(p, f));
@@ -1100,54 +1110,104 @@ function renderPicks() {
   });
   // ── Composite Pick Quality Score (0-100) ──
   // Breaks down into 5 components weighted by importance for trade entry quality
+
+  // ── Trust Tier System (mirrors battleground_quality_filter.py) ──
+  const _TRUST_PROBATION = {
+    'keltner_compression_expansion': {w: 0.1, reason: '-86% avg SL hit, broken risk mgmt'},
+    'baby_strats_forward': {w: 0.1, reason: '2,707 trades at 41.9% WR = -13,248%'},
+    'ml_bg_system_c': {w: 0.1, reason: '0% WR across 5 trades, -147%'},
+    'mercury2_fast': {w: 0.1, reason: 'Garbage entry prices ($1M+), system broken'},
+    'ml_crypto_predictor': {w: 0.1, reason: 'ML predictions with no forward validation'},
+    'rapid_fire': {w: 0.15, reason: 'High-frequency noise, no proven edge'},
+  };
+  const _TRUST_PROVEN_SYSTEMS = {
+    'battleground': {w: 1.0, reason: 'Forward-verified: VWAP +332%, RSI ETH +291%'},
+    'alpha_engine': {w: 0.8, reason: 'Statistically proven strategies (RSI-2, VIX spike)'},
+  };
+  const _TRUST_PROVEN_STRATEGIES = {
+    'crypto_vwap_deviation_reversion': {w: 1.0, reason: '+332% total P&L'},
+    'drawdown_recovery_rsi_eth': {w: 1.0, reason: 'ETH: 72.7% WR, +291%'},
+    'multi_period_rsi_confluence_eth': {w: 0.9, reason: 'ETH: 64.3% WR, +200%'},
+    'multi_period_rsi_confluence_xrp': {w: 0.8, reason: 'XRP: 83.3% WR, +157%'},
+  };
+  const _TRUST_DEMOTED = {
+    'drawdown_recovery_rsi': {w: 0.25, reason: 'BTC: 16.7% WR, -778%. Only ETH variant proven.'},
+    'multi_period_rsi_confluence_sol': {w: 0.25, reason: 'SOL: 17.6% WR, -753%'},
+    'multi_period_rsi_confluence_doge': {w: 0.25, reason: 'DOGE: 0% WR'},
+  };
+  function getTrustTier(p) {
+    const sys = (p.source_system || '').toLowerCase();
+    const strat = (p.strategy || '').toLowerCase();
+    for (const [k, v] of Object.entries(_TRUST_PROBATION)) {
+      if (sys.includes(k) || strat.includes(k)) return {tier: 'PROBATION', ...v};
+    }
+    for (const [k, v] of Object.entries(_TRUST_DEMOTED)) {
+      if (strat.includes(k)) return {tier: 'DEMOTED', ...v};
+    }
+    for (const [k, v] of Object.entries(_TRUST_PROVEN_STRATEGIES)) {
+      if (strat.includes(k)) return {tier: 'PROVEN', ...v};
+    }
+    for (const [k, v] of Object.entries(_TRUST_PROVEN_SYSTEMS)) {
+      if (sys.includes(k)) return {tier: 'PROVEN', ...v};
+    }
+    return {tier: 'SANDBOX', w: 0.25, reason: 'Unproven — needs 50+ closed trades'};
+  }
+
   function computeScore(p) {
     const breakdown = {};
-    // 1. Strategy Performance (35%) — does this strategy actually win forward?
-    const fwdWr = p.strat_fwd_wr ?? 0;  // 0-100
+    // 1. Strategy Performance (35%)
+    const fwdWr = p.strat_fwd_wr ?? 0;
     const fwdPf = p.strat_fwd_pf ?? 0;
     const health = p.strat_health;
     const perfBase = Math.min(100, (fwdWr * 0.6) + (Math.min(fwdPf, 3) / 3 * 100 * 0.4));
     const healthMult = health === 'healthy' ? 1.0 : health === 'watch' ? 0.75 : health === 'degraded' ? 0.4 : 0.5;
-    breakdown.strategy = Math.round(perfBase * healthMult);  // 0-100
+    breakdown.strategy = Math.round(perfBase * healthMult);
 
-    // 2. Signal Quality (25%) — confidence + risk:reward
-    const conf = (p.confidence ?? 0) * 100;  // 0-100
+    // 2. Signal Quality (25%)
+    const conf = (p.confidence ?? 0) * 100;
     const entry = parseFloat(p.entry_price) || 0;
     const tp = parseFloat(p.take_profit) || 0;
     const sl = parseFloat(p.stop_loss) || 0;
     let rrScore = 50;
     if (entry && tp && sl) {
       const rr = Math.abs(tp - entry) / (Math.abs(entry - sl) || 1);
-      rrScore = Math.min(100, rr * 40);  // 2.5:1 = 100
+      rrScore = Math.min(100, rr * 40);
     }
     breakdown.signal = Math.round(conf * 0.6 + rrScore * 0.4);
 
-    // 3. Freshness (15%) — newer picks are more actionable
+    // 3. Freshness (15%)
     const age = p.age_hours ?? 0;
     breakdown.freshness = Math.round(Math.max(0, Math.min(100, age <= 1 ? 100 : age <= 4 ? 85 : age <= 12 ? 65 : age <= 24 ? 45 : age <= 48 ? 25 : 10)));
 
-    // 4. Consensus (15%) — how many independent systems agree
+    // 4. Consensus (15%)
     const agree = (p.agreement_count ?? 0);
-    breakdown.consensus = Math.min(100, agree * 35);  // 0=0, 1=35, 2=70, 3+=100
+    breakdown.consensus = Math.min(100, agree * 35);
 
-    // 5. No-conflict bonus (10%) — picks on unconflicted symbols score higher
+    // 5. No-conflict bonus (10%)
     breakdown.noConflict = p.has_conflict ? 0 : 100;
-    // Recent picks performance score (0-100) based on recent PnL and max drawdown
-    const recentPnl = p.recent_pnl ?? 0; // percentage
-    const recentDd = p.recent_max_dd ?? 0; // percentage
-    // Simple heuristic: prioritize positive PnL and low drawdown
+    const recentPnl = p.recent_pnl ?? 0;
+    const recentDd = p.recent_max_dd ?? 0;
     const recentScoreRaw = recentPnl - recentDd;
     breakdown.recentScore = Math.round(Math.max(0, Math.min(100, recentScoreRaw)));
 
-    // Weighted composite
-    const total = Math.round(
+    // Weighted composite (raw, before trust tier)
+    const rawTotal = Math.round(
       breakdown.strategy * 0.35 +
       breakdown.signal * 0.25 +
       breakdown.freshness * 0.15 +
       breakdown.consensus * 0.15 +
       breakdown.noConflict * 0.10
     );
-    return { score: Math.max(0, Math.min(100, total)), breakdown };
+
+    // Apply trust tier multiplier
+    const trust = getTrustTier(p);
+    p.trust_tier = trust.tier;
+    p.trust_weight = trust.w;
+    p.trust_reason = trust.reason;
+    const adjustedTotal = Math.round(rawTotal * trust.w);
+    breakdown.trust = Math.round(trust.w * 100);
+
+    return { score: Math.max(0, Math.min(100, adjustedTotal)), breakdown };
   }
   // Compute system-wide performance score (0-100) based on system win rate.
   function computeSystemScore(p) {
@@ -1296,11 +1356,6 @@ function renderPicks() {
 // ── Overview tab ──
 function renderOverview() {
   const ac = D.performance?.by_asset_class || {};
-  function sysLink(name) {
-    const url = sysLinks[name];
-    const display = name.replace(/_/g, ' ');
-    return url ? `<a href="${url}" target="_blank" title="Open ${display} dashboard">${display}</a>` : display;
-  }
   function drillLink(count, filterKey, filterVal, tab) {
     return `<a href="#" class="drill-link" data-filter-key="${filterKey}" data-filter-val="${filterVal}" data-tab="${tab||'active'}" style="color:inherit;text-decoration:underline dotted;cursor:pointer">${count}</a>`;
   }
