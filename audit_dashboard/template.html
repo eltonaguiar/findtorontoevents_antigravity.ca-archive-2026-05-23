@@ -528,6 +528,23 @@ const sysLinks = {
   'crypto_signal_engine': '/findcryptopairs/signals.html',
   'regime_terminal': '/findcryptopairs/regime.html',
   'ml_bg_system_f': '/battleground/',
+  'alpha_engine_fast': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/',
+  'audit_ensemble': '/audit/',
+  'contrarian_evolver': '/findcryptopairs/genome.html',
+  'ensemble_evolver': '/findcryptopairs/genome.html',
+  'failure_evolver': '/findcryptopairs/genome.html',
+  'fast_stocks_competition': '/findcryptopairs/competition.html',
+  'genetic_programmer': '/findcryptopairs/genome.html',
+  'hyperparam_dna': '/findcryptopairs/genome.html',
+  'mape_evolver': '/findcryptopairs/genome.html',
+  'mercury2_fast': '/findcryptopairs/mercury.html',
+  'momentum_evolver': '/findcryptopairs/genome.html',
+  'multitf_evolver': '/findcryptopairs/genome.html',
+  'neat_neural': '/findcryptopairs/genome.html',
+  'prop_firm_strategies': '/battleground/',
+  'quan_engine': '/battleground/',
+  'rl_agent': '/findcryptopairs/genome.html',
+  'super_signals': '/findcryptopairs/signals.html',
 };
 
 // ── Live Price Updater — fetches current prices and updates PnL ──
@@ -1125,6 +1142,13 @@ function renderPicks() {
     if (age > 48 && Math.abs(pnl) < 1) return false;
     return true;
   });
+  // Filter out picks with garbage entry prices (broken systems)
+  activePicks = activePicks.filter(p => {
+    const entry = parseFloat(p.entry_price) || 0;
+    if (entry <= 0) return false;  // No entry price = useless for tracking
+    if (entry > 1000000) return false;  // $1M+ entry = broken system (mercury2_fast etc)
+    return true;
+  });
   // ── Composite Pick Quality Score (0-100) ──
   // Breaks down into 5 components weighted by importance for trade entry quality
 
@@ -1158,11 +1182,11 @@ function renderPicks() {
     for (const [k, v] of Object.entries(_TRUST_PROBATION)) {
       if (sys.includes(k) || strat.includes(k)) return {tier: 'PROBATION', ...v};
     }
-    for (const [k, v] of Object.entries(_TRUST_DEMOTED)) {
-      if (strat.includes(k)) return {tier: 'DEMOTED', ...v};
-    }
     for (const [k, v] of Object.entries(_TRUST_PROVEN_STRATEGIES)) {
       if (strat.includes(k)) return {tier: 'PROVEN', ...v};
+    }
+    for (const [k, v] of Object.entries(_TRUST_DEMOTED)) {
+      if (strat.includes(k)) return {tier: 'DEMOTED', ...v};
     }
     for (const [k, v] of Object.entries(_TRUST_PROVEN_SYSTEMS)) {
       if (sys.includes(k)) return {tier: 'PROVEN', ...v};

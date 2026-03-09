@@ -37,6 +37,22 @@ logging.basicConfig(
 log = logging.getLogger("audit_dashboard")
 
 
+def _normalize_symbol(sym: str) -> str:
+    """Normalize symbol strings so BTC-USD, BTCUSD, BTCUSDT all become BTCUSDT."""
+    if not sym:
+        return sym
+    s = sym.upper().replace("-", "").replace("_", "").replace("/", "")
+    if not s:
+        return s
+    # If ends with USD but not USDT, append T
+    if s.endswith("USD") and not s.endswith("USDT"):
+        s += "T"
+    # If no USD suffix at all, append USDT
+    if not s.endswith(("USDT", "BUSD", "USDC", "USD")):
+        s += "USDT"
+    return s
+
+
 # ── Live price enrichment for active picks ──
 def _enrich_live_pnl(picks: list) -> list:
     """Fetch current prices from Binance and compute unrealized PnL for active picks."""
@@ -227,7 +243,7 @@ def _detect_conflicts(active_picks: list) -> list:
     from collections import defaultdict
     by_symbol = defaultdict(lambda: {"LONG": 0, "SHORT": 0, "strategies": []})
     for p in active_picks:
-        sym = p.get("symbol", "")
+        sym = _normalize_symbol(p.get("symbol", ""))
         d = p.get("direction", "")
         if sym and d in ("LONG", "SHORT"):
             by_symbol[sym][d] += 1
@@ -2431,13 +2447,13 @@ def generate():
     # ── Build symbol+direction to systems map for cross-system analysis ──
     symdir_systems = defaultdict(set)
     for pick in active + closed:
-        key = (pick.get("symbol"), pick.get("direction"))
+        key = (_normalize_symbol(pick.get("symbol", "")), pick.get("direction"))
         sys_name = pick.get("source_system", "unknown")
         symdir_systems[key].add(sys_name)
-    
+
     # Add source_systems to each pick
     for pick in active + closed:
-        key = (pick.get("symbol"), pick.get("direction"))
+        key = (_normalize_symbol(pick.get("symbol", "")), pick.get("direction"))
         pick["source_systems"] = sorted(symdir_systems[key])
         pick["system_agreement_count"] = len(symdir_systems[key])
 
@@ -2445,7 +2461,7 @@ def generate():
     strat_lookup = {s["strategy"]: s for s in leaderboard}
     conflict_symbols = set()
     for c in _detect_conflicts(active):
-        conflict_symbols.add(c.get("symbol", ""))
+        conflict_symbols.add(c.get("symbol", ""))  # already normalized by _detect_conflicts
     # Build recent PnL metrics from closed picks per strategy
     _recent_strat = {}
     for pick in sorted(closed, key=lambda x: x.get("timestamp", ""), reverse=True):
@@ -2489,10 +2505,11 @@ def generate():
         else:
             pick["recent_pnl"] = None
             pick["recent_max_dd"] = None
-        pick["has_conflict"] = pick.get("symbol", "") in conflict_symbols
+        pick["has_conflict"] = _normalize_symbol(pick.get("symbol", "")) in conflict_symbols
         # Count how many systems have the same symbol+direction active
+        pick_sym = _normalize_symbol(pick.get("symbol", ""))
         same_dir = sum(1 for p in active
-                       if p.get("symbol") == pick.get("symbol")
+                       if _normalize_symbol(p.get("symbol", "")) == pick_sym
                        and p.get("direction") == pick.get("direction")
                        and p.get("source_system") != pick.get("source_system"))
         pick["agreement_count"] = same_dir
