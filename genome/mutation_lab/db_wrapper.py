@@ -148,12 +148,12 @@ def fetch_all_strategies() -> list[dict]:
 
 def compute_composite_score(s: dict) -> float:
     """Score a strategy 0-100 for ranking purposes."""
-    wr = s.get("win_rate", 0)
+    wr = s.get("win_rate") or 0
     if wr > 1:
         wr = wr / 100
-    pf = s.get("profit_factor", 0)
-    sharpe = s.get("sharpe_ratio", 0)
-    pnl = s.get("total_pnl_pct", 0)
+    pf = s.get("profit_factor") or 0
+    sharpe = s.get("sharpe_ratio") or 0
+    pnl = s.get("total_pnl_pct") or 0
 
     score = (
         min(45, wr * 45.0) +

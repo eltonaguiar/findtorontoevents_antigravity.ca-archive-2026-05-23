@@ -48,8 +48,8 @@ def identify_targets(strategies: list[dict]) -> dict:
     # Winners: WR>50% or PF>1.0, meaningful trade count
     winner_candidates = [
         s for s in scored
-        if s.get("total_trades", 0) >= MIN_TRADES_WINNER
-        and (_norm_wr(s.get("win_rate", 0)) > 0.50 or s.get("profit_factor", 0) > 1.0)
+        if (s.get("total_trades") or 0) >= MIN_TRADES_WINNER
+        and (_norm_wr(s.get("win_rate") or 0) > 0.50 or (s.get("profit_factor") or 0) > 1.0)
     ]
     winners = sorted(winner_candidates, key=lambda x: x["composite_score"], reverse=True)[:TOP_N]
 
@@ -60,8 +60,8 @@ def identify_targets(strategies: list[dict]) -> dict:
     # Losers: WR<40% or PF<0.8, at least some trades (not untested)
     loser_candidates = [
         s for s in scored
-        if s.get("total_trades", 0) >= MIN_TRADES_LOSER
-        and (_norm_wr(s.get("win_rate", 0)) < 0.40 or s.get("profit_factor", 0) < 0.8)
+        if (s.get("total_trades") or 0) >= MIN_TRADES_LOSER
+        and (_norm_wr(s.get("win_rate") or 0) < 0.40 or (s.get("profit_factor") or 0) < 0.8)
     ]
     losers = sorted(loser_candidates, key=lambda x: x["composite_score"])[:BOTTOM_N]
 
