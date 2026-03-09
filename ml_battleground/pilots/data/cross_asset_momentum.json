@@ -1,8 +1,8 @@
 {
   "pilot": "cross_asset_momentum",
-  "timestamp": "2026-03-09T04:07:46.810027+00:00",
-  "regime": "MIXED",
-  "regime_description": "No clear cross-asset signal",
+  "timestamp": "2026-03-09T05:02:14.954991+00:00",
+  "regime": "PANIC",
+  "regime_description": "All assets declining - stay out or hedge",
   "assets_loaded": 8,
   "model_type": "heuristic",
   "ml_result": null,
@@ -49,28 +49,28 @@
       "price": 250.889999
     },
     "DX-Y.NYB": {
-      "mom_5d": 0.005765,
-      "mom_10d": 0.017787,
-      "mom_20d": 0.02893,
-      "mom_60d": 0.008412,
-      "vol_20d": 0.063861,
-      "price": 99.621002
+      "mom_5d": 0.004735,
+      "mom_10d": 0.016745,
+      "mom_20d": 0.027876,
+      "mom_60d": 0.007379,
+      "vol_20d": 0.06281,
+      "price": 99.518997
     },
     "BTC-USD": {
-      "mom_5d": -0.074705,
-      "mom_10d": 0.021204,
-      "mom_20d": -0.003193,
-      "mom_60d": -0.260894,
-      "vol_20d": 0.469223,
-      "price": 67278.734375
+      "mom_5d": -0.076696,
+      "mom_10d": 0.019006,
+      "mom_20d": -0.005338,
+      "mom_60d": -0.262484,
+      "vol_20d": 0.469234,
+      "price": 67133.9375
     },
     "ETH-USD": {
-      "mom_5d": -0.069091,
-      "mom_10d": 0.025286,
-      "mom_20d": -0.00633,
-      "mom_60d": -0.362326,
-      "vol_20d": 0.615832,
-      "price": 1979.583618
+      "mom_5d": -0.070233,
+      "mom_10d": 0.024028,
+      "mom_20d": -0.007549,
+      "mom_60d": -0.363109,
+      "vol_20d": 0.615717,
+      "price": 1977.154297
     }
   },
   "correlations": {
@@ -83,10 +83,16 @@
   },
   "picks": [
     {
-      "asset": "NONE",
-      "direction": "WAIT",
-      "reason": "No clear cross-asset signal",
-      "confidence": 0.5
+      "asset": "TLT",
+      "direction": "BUY",
+      "reason": "Panic flight to bonds",
+      "confidence": 0.55
+    },
+    {
+      "asset": "ALL_RISK",
+      "direction": "REDUCE",
+      "reason": "Panic: reduce exposure",
+      "confidence": 0.7
     }
   ]
 }
