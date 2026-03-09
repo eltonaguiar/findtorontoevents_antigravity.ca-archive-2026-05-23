@@ -1129,6 +1129,9 @@ def vix_term_structure_signal(data: dict[str, pd.DataFrame],
         return signals
 
     vix_close = vix_df["Close"]
+    # Handle MultiIndex columns from yfinance (returns DataFrame instead of Series)
+    if isinstance(vix_close, pd.DataFrame):
+        vix_close = vix_close.iloc[:, 0]
     vix_current = float(vix_close.iloc[-1])
     vix_sma50 = sma(vix_close, 50)
     vix_sma50_val = float(vix_sma50.iloc[-1])

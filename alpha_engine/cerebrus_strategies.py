@@ -228,6 +228,13 @@ def funding_rate_carry_pro(data: dict[str, pd.DataFrame],
     fng = 50
     if context and "fear_greed" in context:
         fng = context["fear_greed"]
+    # Extract numeric value if API returned a dict (e.g., {"value": 25})
+    if isinstance(fng, dict):
+        fng = fng.get("value", fng.get("score", 50))
+    try:
+        fng = int(fng)
+    except (TypeError, ValueError):
+        fng = 50
     if fng < 20:
         return signals  # Carry trades fail in panic
 

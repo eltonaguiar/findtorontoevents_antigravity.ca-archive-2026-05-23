@@ -539,6 +539,14 @@ def sentiment_fear_z_reversal(data: dict[str, pd.DataFrame],
     if context:
         fg_value = context.get("fear_greed", 50)
 
+    # Extract numeric value if API returned a dict (e.g., {"value": 25})
+    if isinstance(fg_value, dict):
+        fg_value = fg_value.get("value", fg_value.get("score", 50))
+    try:
+        fg_value = int(fg_value)
+    except (TypeError, ValueError):
+        fg_value = 50
+
     # Only trade at extremes
     if 15 < fg_value < 85:
         return signals
