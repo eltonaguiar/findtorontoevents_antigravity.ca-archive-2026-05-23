@@ -1253,6 +1253,130 @@ function sysLink(name) {
   return url ? `<a href="${url}" target="_blank" title="Open ${display} dashboard">${display}</a>` : display;
 }
 
+// ── Composite Pick Quality Score (0-100) ──
+// Breaks down into 5 components weighted by importance for trade entry quality
+
+// ── Trust Tier System (mirrors battleground_quality_filter.py) ──
+const _TRUST_PROBATION = {
+  'keltner_compression_expansion': {w: 0.1, reason: '-86% avg SL hit, broken risk mgmt'},
+  'baby_strats_forward': {w: 0.1, reason: '2,707 trades at 41.9% WR = -13,248%'},
+  'ml_bg_system_c': {w: 0.1, reason: '0% WR across 5 trades, -147%'},
+  'mercury2_fast': {w: 0.1, reason: 'Garbage entry prices ($1M+), system broken'},
+  'ml_crypto_predictor': {w: 0.1, reason: 'ML predictions with no forward validation'},
+  'rapid_fire': {w: 0.15, reason: 'High-frequency noise, no proven edge'},
+};
+const _TRUST_PROVEN_SYSTEMS = {
+  'battleground': {w: 1.0, reason: 'Forward-verified: VWAP +332%, RSI ETH +291%'},
+  'alpha_engine': {w: 0.8, reason: 'Statistically proven strategies (RSI-2, VIX spike)'},
+};
+const _TRUST_PROVEN_STRATEGIES = {
+  'crypto_vwap_deviation_reversion': {w: 1.0, reason: '+332% total P&L'},
+  'drawdown_recovery_rsi_eth': {w: 1.0, reason: 'ETH: 72.7% WR, +291%'},
+  'multi_period_rsi_confluence_eth': {w: 0.9, reason: 'ETH: 64.3% WR, +200%'},
+  'multi_period_rsi_confluence_xrp': {w: 0.8, reason: 'XRP: 83.3% WR, +157%'},
+};
+const _TRUST_DEMOTED = {
+  'drawdown_recovery_rsi': {w: 0.25, reason: 'BTC: 16.7% WR, -778%. Only ETH variant proven.'},
+  'multi_period_rsi_confluence_sol': {w: 0.25, reason: 'SOL: 17.6% WR, -753%'},
+  'multi_period_rsi_confluence_doge': {w: 0.25, reason: 'DOGE: 0% WR'},
+};
+function getTrustTier(p) {
+  const sys = (p.source_system || '').toLowerCase();
+  const strat = (p.strategy || '').toLowerCase();
+  for (const [k, v] of Object.entries(_TRUST_PROBATION)) {
+    if (sys.includes(k) || strat.includes(k)) return {tier: 'PROBATION', ...v};
+  }
+  for (const [k, v] of Object.entries(_TRUST_PROVEN_STRATEGIES)) {
+    if (strat.includes(k)) return {tier: 'PROVEN', ...v};
+  }
+  for (const [k, v] of Object.entries(_TRUST_DEMOTED)) {
+    if (strat.includes(k)) return {tier: 'DEMOTED', ...v};
+  }
+  for (const [k, v] of Object.entries(_TRUST_PROVEN_SYSTEMS)) {
+    if (sys.includes(k)) return {tier: 'PROVEN', ...v};
+  }
+  return {tier: 'SANDBOX', w: 0.25, reason: 'Unproven — needs 50+ closed trades'};
+}
+
+function computeScore(p) {
+  const breakdown = {};
+  // 1. Strategy Performance (25%)
+  const fwdWr = p.strat_fwd_wr ?? 0;
+  const fwdPf = p.strat_fwd_pf ?? 0;
+  const health = p.strat_health;
+  const perfBase = Math.min(100, (fwdWr * 0.6) + (Math.min(fwdPf, 3) / 3 * 100 * 0.4));
+  const healthMult = health === 'healthy' ? 1.0 : health === 'watch' ? 0.75 : health === 'degraded' ? 0.4 : 0.5;
+  breakdown.strategy = Math.round(perfBase * healthMult);
+
+  // 2. Signal Quality (20%)
+  const conf = (p.confidence ?? 0) * 100;
+  const entry = parseFloat(p.entry_price) || 0;
+  const tp = parseFloat(p.take_profit) || 0;
+  const sl = parseFloat(p.stop_loss) || 0;
+  let rrScore = 50;
+  if (entry && tp && sl) {
+    const rr = Math.abs(tp - entry) / (Math.abs(entry - sl) || 1);
+    rrScore = Math.min(100, rr * 40);
+  }
+  breakdown.signal = Math.round(conf * 0.6 + rrScore * 0.4);
+
+  // 3. Freshness (20%) — age_hours computed client-side from timestamp above
+  const age = p.age_hours ?? 999;
+  breakdown.freshness = Math.round(Math.max(0, Math.min(100, age <= 1 ? 100 : age <= 4 ? 85 : age <= 12 ? 65 : age <= 24 ? 45 : age <= 48 ? 25 : 10)));
+
+  // 4. Forward Performance (15%) — actual system results from closed picks
+  let fwdScore = 50; // default neutral
+  if (D.systems) {
+    const sys = D.systems.find(s => s.name === p.source_system);
+    if (sys && sys.total_closed >= 5) {
+      const wrScore = Math.min(100, (sys.win_rate || 0) * 1.2); // WR scaled (60% WR = 72 score)
+      const pfScore = Math.min(100, ((sys.profit_factor || 0) - 0.5) * 100); // PF 1.5 = 100
+      const expScore = Math.min(100, Math.max(0, ((sys.expectancy || 0) + 5) * 10)); // exp 5% = 100
+      fwdScore = Math.round(wrScore * 0.5 + pfScore * 0.3 + expScore * 0.2);
+    }
+  }
+  breakdown.forward = Math.max(0, Math.min(100, fwdScore));
+
+  // 5. Consensus (10%)
+  const agree = (p.agreement_count ?? 0);
+  breakdown.consensus = Math.min(100, agree * 35);
+
+  // 6. No-conflict bonus (10%)
+  breakdown.noConflict = p.has_conflict ? 0 : 100;
+  const recentPnl = p.recent_pnl ?? 0;
+  const recentDd = p.recent_max_dd ?? 0;
+  const recentScoreRaw = recentPnl - recentDd;
+  breakdown.recentScore = Math.round(Math.max(0, Math.min(100, recentScoreRaw)));
+
+  // Weighted composite (raw, before trust tier)
+  const rawTotal = Math.round(
+    breakdown.strategy * 0.25 +
+    breakdown.signal * 0.20 +
+    breakdown.freshness * 0.20 +
+    breakdown.forward * 0.15 +
+    breakdown.consensus * 0.10 +
+    breakdown.noConflict * 0.10
+  );
+
+  // Apply trust tier multiplier
+  const trust = getTrustTier(p);
+  p.trust_tier = trust.tier;
+  p.trust_weight = trust.w;
+  p.trust_reason = trust.reason;
+  const afterTrust = Math.round(rawTotal * trust.w);
+  breakdown.trust = Math.round(trust.w * 100);
+
+  // Time-decay multiplier: aggressively penalize stale picks so today's picks rank above yesterday's
+  // 0-2h: 1.0x | 2-6h: 0.95x | 6-12h: 0.85x | 12-24h: 0.70x | 24-36h: 0.55x | 36-48h: 0.40x | 48h+: 0.25x
+  const decayAge = p.age_hours ?? 999;
+  const timeDecay = decayAge <= 2 ? 1.0 : decayAge <= 6 ? 0.95 : decayAge <= 12 ? 0.85
+    : decayAge <= 24 ? 0.70 : decayAge <= 36 ? 0.55 : decayAge <= 48 ? 0.40 : 0.25;
+  const adjustedTotal = Math.round(afterTrust * timeDecay);
+  breakdown.timeDecay = Math.round(timeDecay * 100);
+
+  return { score: Math.max(0, Math.min(100, adjustedTotal)), breakdown };
+}
+
 function renderPicks() {
   const f = getFilters();
   let activePicks = (D.picks?.active || []).filter(p => matchFilter(p, f));
@@ -1282,129 +1406,6 @@ function renderPicks() {
     if (entry > 1000000) return false;  // $1M+ entry = broken system (mercury2_fast etc)
     return true;
   });
-  // ── Composite Pick Quality Score (0-100) ──
-  // Breaks down into 5 components weighted by importance for trade entry quality
-
-  // ── Trust Tier System (mirrors battleground_quality_filter.py) ──
-  const _TRUST_PROBATION = {
-    'keltner_compression_expansion': {w: 0.1, reason: '-86% avg SL hit, broken risk mgmt'},
-    'baby_strats_forward': {w: 0.1, reason: '2,707 trades at 41.9% WR = -13,248%'},
-    'ml_bg_system_c': {w: 0.1, reason: '0% WR across 5 trades, -147%'},
-    'mercury2_fast': {w: 0.1, reason: 'Garbage entry prices ($1M+), system broken'},
-    'ml_crypto_predictor': {w: 0.1, reason: 'ML predictions with no forward validation'},
-    'rapid_fire': {w: 0.15, reason: 'High-frequency noise, no proven edge'},
-  };
-  const _TRUST_PROVEN_SYSTEMS = {
-    'battleground': {w: 1.0, reason: 'Forward-verified: VWAP +332%, RSI ETH +291%'},
-    'alpha_engine': {w: 0.8, reason: 'Statistically proven strategies (RSI-2, VIX spike)'},
-  };
-  const _TRUST_PROVEN_STRATEGIES = {
-    'crypto_vwap_deviation_reversion': {w: 1.0, reason: '+332% total P&L'},
-    'drawdown_recovery_rsi_eth': {w: 1.0, reason: 'ETH: 72.7% WR, +291%'},
-    'multi_period_rsi_confluence_eth': {w: 0.9, reason: 'ETH: 64.3% WR, +200%'},
-    'multi_period_rsi_confluence_xrp': {w: 0.8, reason: 'XRP: 83.3% WR, +157%'},
-  };
-  const _TRUST_DEMOTED = {
-    'drawdown_recovery_rsi': {w: 0.25, reason: 'BTC: 16.7% WR, -778%. Only ETH variant proven.'},
-    'multi_period_rsi_confluence_sol': {w: 0.25, reason: 'SOL: 17.6% WR, -753%'},
-    'multi_period_rsi_confluence_doge': {w: 0.25, reason: 'DOGE: 0% WR'},
-  };
-  function getTrustTier(p) {
-    const sys = (p.source_system || '').toLowerCase();
-    const strat = (p.strategy || '').toLowerCase();
-    for (const [k, v] of Object.entries(_TRUST_PROBATION)) {
-      if (sys.includes(k) || strat.includes(k)) return {tier: 'PROBATION', ...v};
-    }
-    for (const [k, v] of Object.entries(_TRUST_PROVEN_STRATEGIES)) {
-      if (strat.includes(k)) return {tier: 'PROVEN', ...v};
-    }
-    for (const [k, v] of Object.entries(_TRUST_DEMOTED)) {
-      if (strat.includes(k)) return {tier: 'DEMOTED', ...v};
-    }
-    for (const [k, v] of Object.entries(_TRUST_PROVEN_SYSTEMS)) {
-      if (sys.includes(k)) return {tier: 'PROVEN', ...v};
-    }
-    return {tier: 'SANDBOX', w: 0.25, reason: 'Unproven — needs 50+ closed trades'};
-  }
-
-  function computeScore(p) {
-    const breakdown = {};
-    // 1. Strategy Performance (25%)
-    const fwdWr = p.strat_fwd_wr ?? 0;
-    const fwdPf = p.strat_fwd_pf ?? 0;
-    const health = p.strat_health;
-    const perfBase = Math.min(100, (fwdWr * 0.6) + (Math.min(fwdPf, 3) / 3 * 100 * 0.4));
-    const healthMult = health === 'healthy' ? 1.0 : health === 'watch' ? 0.75 : health === 'degraded' ? 0.4 : 0.5;
-    breakdown.strategy = Math.round(perfBase * healthMult);
-
-    // 2. Signal Quality (20%)
-    const conf = (p.confidence ?? 0) * 100;
-    const entry = parseFloat(p.entry_price) || 0;
-    const tp = parseFloat(p.take_profit) || 0;
-    const sl = parseFloat(p.stop_loss) || 0;
-    let rrScore = 50;
-    if (entry && tp && sl) {
-      const rr = Math.abs(tp - entry) / (Math.abs(entry - sl) || 1);
-      rrScore = Math.min(100, rr * 40);
-    }
-    breakdown.signal = Math.round(conf * 0.6 + rrScore * 0.4);
-
-    // 3. Freshness (20%) — age_hours computed client-side from timestamp above
-    const age = p.age_hours ?? 999;
-    breakdown.freshness = Math.round(Math.max(0, Math.min(100, age <= 1 ? 100 : age <= 4 ? 85 : age <= 12 ? 65 : age <= 24 ? 45 : age <= 48 ? 25 : 10)));
-
-    // 4. Forward Performance (15%) — actual system results from closed picks
-    let fwdScore = 50; // default neutral
-    if (D.systems) {
-      const sys = D.systems.find(s => s.name === p.source_system);
-      if (sys && sys.total_closed >= 5) {
-        const wrScore = Math.min(100, (sys.win_rate || 0) * 1.2); // WR scaled (60% WR = 72 score)
-        const pfScore = Math.min(100, ((sys.profit_factor || 0) - 0.5) * 100); // PF 1.5 = 100
-        const expScore = Math.min(100, Math.max(0, ((sys.expectancy || 0) + 5) * 10)); // exp 5% = 100
-        fwdScore = Math.round(wrScore * 0.5 + pfScore * 0.3 + expScore * 0.2);
-      }
-    }
-    breakdown.forward = Math.max(0, Math.min(100, fwdScore));
-
-    // 5. Consensus (10%)
-    const agree = (p.agreement_count ?? 0);
-    breakdown.consensus = Math.min(100, agree * 35);
-
-    // 6. No-conflict bonus (10%)
-    breakdown.noConflict = p.has_conflict ? 0 : 100;
-    const recentPnl = p.recent_pnl ?? 0;
-    const recentDd = p.recent_max_dd ?? 0;
-    const recentScoreRaw = recentPnl - recentDd;
-    breakdown.recentScore = Math.round(Math.max(0, Math.min(100, recentScoreRaw)));
-
-    // Weighted composite (raw, before trust tier)
-    const rawTotal = Math.round(
-      breakdown.strategy * 0.25 +
-      breakdown.signal * 0.20 +
-      breakdown.freshness * 0.20 +
-      breakdown.forward * 0.15 +
-      breakdown.consensus * 0.10 +
-      breakdown.noConflict * 0.10
-    );
-
-    // Apply trust tier multiplier
-    const trust = getTrustTier(p);
-    p.trust_tier = trust.tier;
-    p.trust_weight = trust.w;
-    p.trust_reason = trust.reason;
-    const afterTrust = Math.round(rawTotal * trust.w);
-    breakdown.trust = Math.round(trust.w * 100);
-
-    // Time-decay multiplier: aggressively penalize stale picks so today's picks rank above yesterday's
-    // 0-2h: 1.0x | 2-6h: 0.95x | 6-12h: 0.85x | 12-24h: 0.70x | 24-36h: 0.55x | 36-48h: 0.40x | 48h+: 0.25x
-    const decayAge = p.age_hours ?? 999;
-    const timeDecay = decayAge <= 2 ? 1.0 : decayAge <= 6 ? 0.95 : decayAge <= 12 ? 0.85
-      : decayAge <= 24 ? 0.70 : decayAge <= 36 ? 0.55 : decayAge <= 48 ? 0.40 : 0.25;
-    const adjustedTotal = Math.round(afterTrust * timeDecay);
-    breakdown.timeDecay = Math.round(timeDecay * 100);
-
-    return { score: Math.max(0, Math.min(100, adjustedTotal)), breakdown };
-  }
   // Compute system-wide performance score (0-100) based on system win rate.
   function computeSystemScore(p) {
     if (!D.systems) return 0;
