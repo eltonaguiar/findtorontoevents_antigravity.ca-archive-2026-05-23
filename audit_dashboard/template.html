@@ -1221,8 +1221,16 @@ function renderPicks() {
     p.trust_tier = trust.tier;
     p.trust_weight = trust.w;
     p.trust_reason = trust.reason;
-    const adjustedTotal = Math.round(rawTotal * trust.w);
+    const afterTrust = Math.round(rawTotal * trust.w);
     breakdown.trust = Math.round(trust.w * 100);
+
+    // Time-decay multiplier: aggressively penalize stale picks so today's picks rank above yesterday's
+    // 0-2h: 1.0x | 2-6h: 0.95x | 6-12h: 0.85x | 12-24h: 0.70x | 24-36h: 0.55x | 36-48h: 0.40x | 48h+: 0.25x
+    const decayAge = p.age_hours ?? 999;
+    const timeDecay = decayAge <= 2 ? 1.0 : decayAge <= 6 ? 0.95 : decayAge <= 12 ? 0.85
+      : decayAge <= 24 ? 0.70 : decayAge <= 36 ? 0.55 : decayAge <= 48 ? 0.40 : 0.25;
+    const adjustedTotal = Math.round(afterTrust * timeDecay);
+    breakdown.timeDecay = Math.round(timeDecay * 100);
 
     return { score: Math.max(0, Math.min(100, adjustedTotal)), breakdown };
   }
