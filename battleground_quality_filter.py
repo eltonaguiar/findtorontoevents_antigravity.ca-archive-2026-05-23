@@ -23,6 +23,8 @@ from dataclasses import dataclass
 # PROBATION: Generate & track picks, but 0.1x weight — actively losing money
 STRATEGY_TRUST_TIERS = {
     # PROBATION — historically high-loss, track only (audit showed these destroy P&L)
+    # NOTE: Do NOT remove these — user explicitly said "don't kill, sandbox them"
+    # They stay at 0.1x weight so picks are tracked but heavily penalized
     "keltner_compression_expansion": {"tier": "PROBATION", "weight": 0.1, "reason": "-86% avg SL hit, broken risk mgmt"},
     "baby_strats_forward": {"tier": "PROBATION", "weight": 0.1, "reason": "2,707 trades at 41.9% WR = -13,248%"},
     "ml_bg_system_c": {"tier": "PROBATION", "weight": 0.1, "reason": "0% WR across 5 trades, -147%"},
@@ -42,6 +44,20 @@ PROVEN_STRATEGIES = {
     "multi_period_rsi_confluence_xrp": {"tier": "PROVEN", "weight": 0.8, "reason": "XRP: 83.3% WR, +157%"},
 }
 
+# Aggressive variants of proven strategies — SANDBOX until forward-tested
+# These are relaxed-threshold mutations that generate more signals from proven logic
+AGGRESSIVE_VARIANTS = {
+    "vwap_reversion_aggressive": {"tier": "SANDBOX", "weight": 0.5, "reason": "Aggressive variant of +332% VWAP reversion (1.5s, relaxed Hurst)"},
+    "drawdown_recovery_rsi_eth_agg": {"tier": "SANDBOX", "weight": 0.6, "reason": "Aggressive variant of +291% ETH drawdown RSI"},
+    "drawdown_recovery_rsi_sol_agg": {"tier": "SANDBOX", "weight": 0.3, "reason": "Aggressive DD RSI on SOL (unproven symbol)"},
+    "drawdown_recovery_rsi_bnb_agg": {"tier": "SANDBOX", "weight": 0.3, "reason": "Aggressive DD RSI on BNB (unproven symbol)"},
+    "multi_rsi_confluence_eth_agg": {"tier": "SANDBOX", "weight": 0.6, "reason": "Aggressive variant of +200% ETH multi-RSI"},
+    "multi_rsi_confluence_xrp_agg": {"tier": "SANDBOX", "weight": 0.6, "reason": "Aggressive variant of +157% XRP multi-RSI"},
+    "triple_rsi_fast": {"tier": "SANDBOX", "weight": 0.4, "reason": "Fast RSI triple confluence (7/14/21)"},
+    "vwap_rsi_combo": {"tier": "SANDBOX", "weight": 0.5, "reason": "VWAP+RSI combo: confluence of two proven edges"},
+    "drawdown_recovery_rsi_fast": {"tier": "SANDBOX", "weight": 0.4, "reason": "Fast DD recovery (20-bar, 5% threshold)"},
+}
+
 # Strategies that LOOK proven but are actually losing on certain symbols
 DEMOTED_STRATEGIES = {
     "drawdown_recovery_rsi": {"tier": "SANDBOX", "weight": 0.25, "reason": "BTC: 16.7% WR, -778%. Only ETH variant is proven."},
@@ -57,6 +73,10 @@ def get_strategy_trust(strategy_name: str) -> dict:
             return {**tier_info, "strategy": strategy_name}
     # Check demoted BEFORE proven (e.g. drawdown_recovery_rsi must not match ETH-proven variant)
     for key, tier_info in DEMOTED_STRATEGIES.items():
+        if key in strategy_name:
+            return {**tier_info, "strategy": strategy_name}
+    # Check aggressive variants (higher weight than default sandbox)
+    for key, tier_info in AGGRESSIVE_VARIANTS.items():
         if key in strategy_name:
             return {**tier_info, "strategy": strategy_name}
     # Check proven strategies

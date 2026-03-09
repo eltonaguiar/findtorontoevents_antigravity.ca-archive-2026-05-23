@@ -37,6 +37,61 @@ logging.basicConfig(
 log = logging.getLogger("audit_dashboard")
 
 
+# ── Live price enrichment for active picks ──
+def _enrich_live_pnl(picks: list) -> list:
+    """Fetch current prices from Binance and compute unrealized PnL for active picks."""
+    if not picks:
+        return picks
+
+    # Collect unique symbols that look like Binance pairs (end in USDT/BUSD)
+    crypto_symbols = set()
+    for p in picks:
+        sym = (p.get("symbol") or "").upper().replace("-", "").replace("_", "").replace("/", "")
+        if sym.endswith(("USDT", "BUSD")) and len(sym) > 4:
+            crypto_symbols.add(sym)
+
+    if not crypto_symbols:
+        return picks
+
+    # Batch fetch from Binance ticker API (single request for all symbols)
+    prices = {}
+    try:
+        url = "https://api.binance.com/api/v3/ticker/price"
+        req = urllib.request.Request(url, headers={"User-Agent": "AuditDashboard/1.0"})
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            data = json.loads(resp.read())
+        for item in data:
+            s = item.get("symbol", "")
+            if s in crypto_symbols:
+                prices[s] = float(item["price"])
+        log.info("Fetched %d/%d live prices from Binance", len(prices), len(crypto_symbols))
+    except Exception as e:
+        log.warning("Binance price fetch failed (PnL will be stale): %s", e)
+        return picks
+
+    # Enrich each pick with live PnL
+    updated = 0
+    for p in picks:
+        raw_sym = (p.get("symbol") or "").upper().replace("-", "").replace("_", "").replace("/", "")
+        price = prices.get(raw_sym)
+        if price is None:
+            continue
+        entry = _float(p.get("entry_price", 0))
+        if not entry or entry == 0:
+            continue
+        direction = (p.get("direction") or "").upper()
+        if direction == "SHORT":
+            pnl = ((entry - price) / entry) * 100
+        else:
+            pnl = ((price - entry) / entry) * 100
+        p["pnl_pct"] = round(pnl, 2)
+        p["current_price"] = price
+        updated += 1
+
+    log.info("Updated PnL for %d active picks with live prices", updated)
+    return picks
+
+
 # ── Lock file to prevent concurrent runs ──
 
 def _acquire_lock():
@@ -2291,6 +2346,10 @@ def generate():
     log.info("Generating unified audit dashboard payload...")
 
     active, closed = collect_all_picks()
+
+    # ── Enrich active picks with live prices from Binance ──
+    active = _enrich_live_pnl(active)
+
     systems = collect_system_stats(active, closed)
     portfolios = collect_portfolios()
     audit_events = collect_audit_events(50)

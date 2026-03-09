@@ -33,6 +33,24 @@ logging.basicConfig(
 )
 logger = logging.getLogger("alpha_engine")
 
+def sanity_check(pick: dict) -> bool:
+    """Reject trades with unrealistic risk-reward ratio.
+    Works for both LONG and SHORT trades using abs() values."""
+    try:
+        entry = pick.get("entry_price")
+        tp = pick.get("take_profit")
+        sl = pick.get("stop_loss")
+        if entry is None or tp is None or sl is None:
+            return True
+        reward = abs(tp - entry)
+        risk = abs(entry - sl)
+        if risk == 0:
+            return True
+        # Require R:R >= 1.5
+        return (reward / risk) >= 1.5
+    except Exception:
+        return True
+
 
 def run_picks(universe_size: str = "default", top_k: int = 20):
     """
@@ -160,6 +178,13 @@ def run_picks(universe_size: str = "default", top_k: int = 20):
         earnings_data=earnings_beats,
         top_k=top_k,
     )
+    # Filter picks by confidence > 0.8 to ensure high-quality signals
+    if "confidence" in picks.columns:
+        picks = picks[picks["confidence"] > 0.8]
+
+    # Apply sanity check on risk-reward ratio
+    if {"take_profit", "stop_loss", "entry_price"} <= set(picks.columns):
+        picks = picks[picks.apply(sanity_check, axis=1)]
 
     watchlist = meta.generate_watchlist(picks, top_k=10)
     upcoming_earnings = earn_loader.get_upcoming_earnings(liquid_tickers[:50])
