@@ -970,9 +970,44 @@ def update_portfolio(port, valid_picks, prices, regime):
 
 
 def reset_blown_portfolio(port, pdef):
-    """Reset a blown prop firm portfolio."""
+    """Reset a blown prop firm portfolio. Preserves lifetime stats for auditing."""
     port["resets"] += 1
     port["status"] = "ACTIVE"
+
+    # ── Accumulate lifetime stats before reset ──
+    if "lifetime_stats" not in port:
+        port["lifetime_stats"] = {
+            "total_resets": 0,
+            "total_wins": 0,
+            "total_losses": 0,
+            "total_trades": 0,
+            "total_commission": 0.0,
+            "total_pnl_usd": 0.0,
+            "best_equity": pdef["initial_capital"],
+            "worst_drawdown_pct": 0.0,
+            "reset_log": [],
+        }
+    ls = port["lifetime_stats"]
+    ls["total_resets"] = port["resets"]
+    ls["total_wins"] += port.get("wins", 0)
+    ls["total_losses"] += port.get("losses", 0)
+    ls["total_trades"] += port.get("wins", 0) + port.get("losses", 0)
+    ls["total_commission"] += port.get("total_commission", 0)
+    ls["total_pnl_usd"] += port["equity"] - pdef["initial_capital"]
+    ls["best_equity"] = max(ls["best_equity"], port.get("high_water_mark", pdef["initial_capital"]))
+    ls["worst_drawdown_pct"] = max(ls["worst_drawdown_pct"], port.get("max_drawdown_pct", 0))
+    ls["reset_log"].append({
+        "reset_num": port["resets"],
+        "time": now_est().isoformat(),
+        "equity_at_reset": port["equity"],
+        "wins": port.get("wins", 0),
+        "losses": port.get("losses", 0),
+        "pnl_usd": round(port["equity"] - pdef["initial_capital"], 2),
+        "max_dd": round(port.get("max_drawdown_pct", 0), 2),
+        "reason": port.get("reset_history", [{}])[-1].get("reason", "unknown") if port.get("reset_history") else "unknown",
+    })
+
+    # Reset active state
     port["equity"] = pdef["initial_capital"]
     port["cash"] = pdef["initial_capital"]
     port["high_water_mark"] = pdef["initial_capital"]
@@ -980,6 +1015,10 @@ def reset_blown_portfolio(port, pdef):
     port["daily_pnl"] = 0.0
     port["daily_pnl_reset_date"] = now_est().strftime("%Y-%m-%d")
     port["max_drawdown_pct"] = 0.0
+    port["wins"] = 0
+    port["losses"] = 0
+    port["total_commission"] = 0.0
+    port["total_slippage"] = 0.0
     # Keep closed history and reset_history for learning
 
 
@@ -1017,6 +1056,12 @@ def calc_portfolio_stats(port):
     avg_loss = sum(losses_pnl) / len(losses_pnl) if losses_pnl else 0
     pf = abs(sum(wins_pnl) / sum(losses_pnl)) if losses_pnl and sum(losses_pnl) != 0 else (99.0 if wins_pnl else 0.0)
 
+    # Lifetime stats (across resets)
+    ls = port.get("lifetime_stats", {})
+    lifetime_trades = ls.get("total_trades", 0) + total_trades
+    lifetime_wins = ls.get("total_wins", 0) + port.get("wins", 0)
+    lifetime_wr = (lifetime_wins / lifetime_trades * 100) if lifetime_trades > 0 else 0
+
     return {
         "win_rate": round(wr, 1),
         "total_trades": total_trades,
@@ -1029,6 +1074,13 @@ def calc_portfolio_stats(port):
         "avg_loss": round(avg_loss, 2),
         "open_positions": len(port["positions"]),
         "total_commission": round(port["total_commission"], 2),
+        # Lifetime stats (across all resets)
+        "resets": port.get("resets", 0),
+        "lifetime_trades": lifetime_trades,
+        "lifetime_win_rate": round(lifetime_wr, 1),
+        "lifetime_pnl_usd": round(ls.get("total_pnl_usd", 0) + (port["equity"] - port["initial_capital"]), 2),
+        "lifetime_commission": round(ls.get("total_commission", 0) + port.get("total_commission", 0), 2),
+        "worst_drawdown_pct": round(max(ls.get("worst_drawdown_pct", 0), port.get("max_drawdown_pct", 0)), 2),
     }
 
 
@@ -1085,6 +1137,7 @@ def generate_dashboard(all_ports, regime):
             "max_drawdown_limit_pct": port.get("max_drawdown_limit_pct", 0),
             "profit_target_pct": port.get("profit_target_pct", 0),
             "daily_pnl": port.get("daily_pnl", 0),
+            "lifetime_stats": port.get("lifetime_stats", {}),
         })
 
     return dashboard_data
@@ -1146,10 +1199,12 @@ def main():
         # Update
         update_portfolio(port, valid_picks, prices, regime)
         stats = calc_portfolio_stats(port)
+        resets_str = f" Resets={stats['resets']}" if stats['resets'] > 0 else ""
+        lifetime_str = f" | Lifetime: {stats['lifetime_trades']}t WR={stats['lifetime_win_rate']}% PnL=${stats['lifetime_pnl_usd']:+,.2f}" if stats['lifetime_trades'] > stats['total_trades'] else ""
         print(f"  {pdef['name']}: equity=${port['equity']:,.2f} ({stats['pnl_pct']:+.2f}%) | "
               f"{stats['open_positions']} open, {stats['total_trades']} trades, "
               f"WR={stats['win_rate']}%, DD={stats['max_drawdown_pct']}%, "
-              f"Sharpe={stats['sharpe']} | Status={port.get('status','ACTIVE')}")
+              f"Sharpe={stats['sharpe']} | Status={port.get('status','ACTIVE')}{resets_str}{lifetime_str}")
 
     # Save state
     save_state(state)
@@ -1408,9 +1463,40 @@ function render() {{
       html += '<div style="display:flex;justify-content:space-between;margin-top:4px;font-size:11px;color:var(--text-dim)"><span>Daily Loss Limit: ' + fmt(port.daily_loss_limit_pct) + '%</span><span>Max DD Limit: ' + fmt(port.max_drawdown_limit_pct) + '%</span></div>';
       html += '</div>';
 
-      // Reset log
+      // Reset log + lifetime stats
       if (port.resets > 0) {{
-        html += '<div class="reset-log"><strong style="color:var(--red)">' + port.resets + ' Reset(s)</strong>';
+        const ls = port.lifetime_stats || {{}};
+        html += '<div class="reset-log">';
+        html += '<strong style="color:var(--red)">' + port.resets + ' Reset(s)</strong>';
+        html += '<div style="margin:6px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px;font-size:11px">';
+        html += '<div><span style="color:var(--text-dim)">Lifetime Trades:</span> <strong>' + (ls.total_trades||0) + '</strong></div>';
+        html += '<div><span style="color:var(--text-dim)">Lifetime W/L:</span> <strong>' + (ls.total_wins||0) + '/' + (ls.total_losses||0) + '</strong></div>';
+        html += '<div><span style="color:var(--text-dim)">Lifetime PnL:</span> <strong class="' + ((ls.total_pnl_usd||0) >= 0 ? 'positive' : 'negative') + '">' + fmtUsd(ls.total_pnl_usd||0) + '</strong></div>';
+        html += '<div><span style="color:var(--text-dim)">Total Comm:</span> <strong>' + fmtUsd(ls.total_commission||0) + '</strong></div>';
+        html += '<div><span style="color:var(--text-dim)">Best Equity:</span> <strong>' + fmtUsd(ls.best_equity||0) + '</strong></div>';
+        html += '<div><span style="color:var(--text-dim)">Worst DD:</span> <strong class="negative">' + fmt(ls.worst_drawdown_pct||0,1) + '%</strong></div>';
+        html += '</div>';
+
+        // Detailed reset history table
+        const rl = ls.reset_log || [];
+        if (rl.length > 0) {{
+          html += '<table style="margin-top:6px;font-size:10px"><thead><tr><th>#</th><th>Time</th><th class="num">Equity</th><th class="num">PnL</th><th class="num">W/L</th><th class="num">Max DD</th><th>Reason</th></tr></thead><tbody>';
+          rl.forEach(r => {{
+            const pc = (r.pnl_usd||0) >= 0 ? 'pnl-pos' : 'pnl-neg';
+            html += '<tr>';
+            html += '<td>' + r.reset_num + '</td>';
+            html += '<td>' + toEST(r.time) + '</td>';
+            html += '<td class="num">' + fmtUsd(r.equity_at_reset||0) + '</td>';
+            html += '<td class="num ' + pc + '">' + fmtUsd(r.pnl_usd||0) + '</td>';
+            html += '<td class="num">' + (r.wins||0) + '/' + (r.losses||0) + '</td>';
+            html += '<td class="num" style="color:var(--red)">' + fmt(r.max_dd||0,1) + '%</td>';
+            html += '<td style="font-size:9px">' + (r.reason||'') + '</td>';
+            html += '</tr>';
+          }});
+          html += '</tbody></table>';
+        }}
+
+        // Also show blow reasons from reset_history
         (port.reset_history||[]).forEach(r => {{
           html += '<div style="margin-top:4px;font-size:11px;color:var(--text-dim)">' + toEST(r.time) + ': ' + r.reason + ' (Equity: ' + fmtUsd(r.equity_at_blow) + ')</div>';
         }});
