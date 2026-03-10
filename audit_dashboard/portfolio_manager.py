@@ -2250,12 +2250,15 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None, global_exposu
         pos["closed_at"] = now.isoformat()
         pos["commission_exit"] = exit_comm
         pos["status"] = reason + "_HIT"
+        exit_slip = pos["size_usd"] * SLIPPAGE_CRYPTO_PCT if pos.get("asset_class") == "CRYPTO" else 0
+        pos["slippage_exit"] = round(exit_slip, 2)
         # net_pnl for reporting: all costs (entry comm+slippage already deducted from cash at open)
-        net_pnl = pos["pnl_usd"] - pos.get("commission_entry", 0) - pos.get("slippage_entry", 0) - exit_comm
+        net_pnl = pos["pnl_usd"] - pos.get("commission_entry", 0) - pos.get("slippage_entry", 0) - exit_comm - exit_slip
         pos["net_pnl_usd"] = net_pnl
         port["total_commission"] += exit_comm
+        port["total_slippage"] += exit_slip
         # Return size + raw pnl - exit costs only (entry costs already deducted from cash at open)
-        port["cash"] += pos["size_usd"] + pos["pnl_usd"] - exit_comm
+        port["cash"] += pos["size_usd"] + pos["pnl_usd"] - exit_comm - exit_slip
         port["daily_pnl"] += net_pnl
 
         if net_pnl > 0:
@@ -2496,6 +2499,8 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None, global_exposu
         current_syms.add(sym)
         open_count += 1
         current_families[family_key] = current_families.get(family_key, 0) + 1
+        # Update global exposure so subsequent portfolios in this run see it
+        global_exposure[sym_dir_key] = global_exposure.get(sym_dir_key, 0) + 1
         if cand["direction"] == "LONG":
             current_longs += 1
         else:
