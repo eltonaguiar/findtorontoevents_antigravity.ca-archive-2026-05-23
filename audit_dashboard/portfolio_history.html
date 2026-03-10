@@ -183,6 +183,7 @@ tr:hover td{background:rgba(255,255,255,0.02)}
 
 <div class="tab-bar" id="tabBar">
   <button class="tab-btn active" data-tab="all">All (26)</button>
+  <button class="tab-btn" data-tab="crypto" style="background:#1a1a2e;border-color:#a78bfa;color:#a78bfa">Crypto Only (22)</button>
   <button class="tab-btn" data-tab="signal">Signal-Based (12)</button>
   <button class="tab-btn" data-tab="deep">Deep-Value (4)</button>
   <button class="tab-btn" data-tab="htf">HTF/Hoffman (3)</button>
@@ -639,7 +640,10 @@ function renderPortfolios() {
   const sortBy = document.getElementById('sortBy').value;
 
   let filtered = allPortfolios.filter(p => {
-    if (currentTab !== 'all' && getCategory(p.id) !== currentTab) return false;
+    const cat = getCategory(p.id);
+    if (currentTab === 'crypto') {
+      if (cat === 'noncrypto') return false;  // exclude non-crypto
+    } else if (currentTab !== 'all' && cat !== currentTab) return false;
     if (search && !p.name.toLowerCase().includes(search) && !p.id.toLowerCase().includes(search) && !(p.description||'').toLowerCase().includes(search)) return false;
     return true;
   });
