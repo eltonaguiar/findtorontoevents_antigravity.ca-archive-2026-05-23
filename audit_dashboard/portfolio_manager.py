@@ -123,6 +123,7 @@ MIN_RR = 1.2                  # Min risk:reward ratio (Grok: 1.5, relaxed)
 
 # Concentration limits (Gemini: 40% directional, Grok: 40% long / 30% short)
 MAX_POS_PER_ASSET = 1         # Codex: 1 position per symbol+direction
+MAX_GLOBAL_SYMBOL_PORTFOLIOS = 3  # max portfolios per symbol+direction
 MAX_LONG_PCT = 0.50           # Max 50% of positions can be LONG
 MAX_SHORT_PCT = 0.40          # Max 40% of positions can be SHORT
 
@@ -2831,7 +2832,6 @@ def main():
 
     # ── Global symbol exposure tracking (prevents concentration) ──
     # Count how many portfolios hold each symbol+direction combo
-    MAX_GLOBAL_SYMBOL_PORTFOLIOS = 3  # max portfolios per symbol+direction
     global_symbol_exposure = {}  # {symbol_direction: count}
     for pid_check, port_check in state.items():
         if not isinstance(port_check, dict):
