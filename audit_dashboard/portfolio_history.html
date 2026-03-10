@@ -721,13 +721,13 @@ const FOREX_SYMBOLS = new Set(['EURUSD=X','GBPUSD=X','USDJPY=X','AUDUSD=X','EURU
 
 function isCryptoSymbol(sym) {
   if (STOCK_SYMBOLS.has(sym) || FOREX_SYMBOLS.has(sym)) return false;
-  // Match: BTCUSDT, BTC-USD, BTC-USDT, ETHBUSD, etc.
+  // Match: BTCUSDT, BTC-USD, BTC-USDT, FET_USDT, ETHBUSD, etc.
   return sym.endsWith('USDT') || sym.endsWith('USD') || sym.endsWith('BUSD')
-    || /-USD$/i.test(sym) || /-USDT$/i.test(sym);
+    || /-USD$/i.test(sym) || /-USDT$/i.test(sym) || /_USDT$/i.test(sym);
 }
 
 function extractBase(sym) {
-  return sym.replace(/-/g,'').replace(/USDT$|USD$|BUSD$|=X$/,'');
+  return sym.replace(/[-_]/g,'').replace(/USDT$|USD$|BUSD$|=X$/,'');
 }
 
 function validatePrice(sym, price) {
@@ -755,7 +755,7 @@ function setLivePrice(sym, price) {
 async function fetchBinance(cryptoSyms) {
   var symMap = {};
   cryptoSyms.forEach(function(s) {
-    var norm = s.replace(/-/g, '');
+    var norm = s.replace(/[-_]/g, '');
     if (norm.endsWith('USDT')) symMap[norm] = s;
     else {
       var base = extractBase(s);
@@ -784,7 +784,7 @@ async function fetchBybit(cryptoSyms) {
   var toFetch = missing.slice(0, 25);
   var promises = toFetch.map(async function(sym) {
     try {
-      var bySym = sym.replace(/-/g, '');
+      var bySym = sym.replace(/[-_]/g, '');
       if (!bySym.endsWith('USDT')) bySym = extractBase(sym) + 'USDT';
       var url = 'https://api.bybit.com/v5/market/tickers?category=spot&symbol=' + bySym;
       var resp = await fetch(url, { signal: AbortSignal.timeout(4000) });
