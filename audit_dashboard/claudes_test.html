@@ -118,15 +118,15 @@ function render() {
   const allPorts = D.portfolios || [];
   const totalEquity = allPorts.reduce((a,p) => a + p.equity, 0);
   const totalInitial = allPorts.reduce((a,p) => a + p.initial_capital, 0);
-  const totalPnlPct = ((totalEquity - totalInitial) / totalInitial) * 100;
-  const totalTrades = allPorts.reduce((a,p) => a + p.stats.total_trades, 0);
-  const totalWins = allPorts.reduce((a,p) => a + (p.stats.total_trades > 0 ? Math.round(p.stats.win_rate/100*p.stats.total_trades) : 0), 0);
-  const avgSharpe = allPorts.length ? allPorts.reduce((a,p) => a + p.stats.sharpe, 0) / allPorts.length : 0;
-  const maxDD = Math.max(...allPorts.map(p => p.stats.max_drawdown_pct));
+  const totalPnlPct = totalInitial > 0 ? ((totalEquity - totalInitial) / totalInitial) * 100 : 0;
+  const totalTrades = allPorts.reduce((a,p) => a + (p.stats?.total_trades || 0), 0);
+  const totalWins = allPorts.reduce((a,p) => a + (p.stats?.total_trades > 0 ? Math.round((p.stats.win_rate||0)/100*p.stats.total_trades) : 0), 0);
+  const avgSharpe = allPorts.length ? allPorts.reduce((a,p) => a + (p.stats?.sharpe || 0), 0) / allPorts.length : 0;
+  const maxDD = allPorts.length ? Math.max(...allPorts.map(p => p.stats?.max_drawdown_pct || 0)) : 0;
   const propPassed = allPorts.filter(p => p.status === 'PASSED').length;
   const propBlown = allPorts.filter(p => p.status === 'BLOWN').length;
   const totalResets = allPorts.reduce((a,p) => a + (p.resets||0), 0);
-  const totalComm = allPorts.reduce((a,p) => a + p.stats.total_commission, 0);
+  const totalComm = allPorts.reduce((a,p) => a + (p.stats?.total_commission || 0), 0);
 
   let html = `
     <div class="stat-row">
