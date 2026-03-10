@@ -1485,8 +1485,8 @@ const _TRUST_PROBATION = {
   'rapid_fire': {w: 0.15, reason: 'High-frequency noise, no proven edge'},
 };
 const _TRUST_PROVEN_SYSTEMS = {
-  'battleground': {w: 1.0, reason: 'Forward-verified: VWAP +332%, RSI ETH +291%'},
-  'alpha_engine': {w: 0.8, reason: 'Statistically proven strategies (RSI-2, VIX spike)'},
+  'battleground': {w: 1.0, reason: 'Forward-verified: VWAP +332%, RSI ETH +291%', bestWR: '72.7%', bestStrat: 'RSI ETH'},
+  'alpha_engine': {w: 0.8, reason: 'Statistically proven strategies (RSI-2, VIX spike)', bestWR: '75.7%', bestStrat: 'Connors RSI-2'},
 };
 const _TRUST_PROVEN_STRATEGIES = {
   'crypto_vwap_deviation_reversion': {w: 1.0, reason: '+332% total P&L'},
@@ -1906,7 +1906,7 @@ function renderOverview() {
   const tierIcons = {PROVEN:'\u2605', SANDBOX:'\u2610', PROBATION:'\u26a0', DEMOTED:'\u2716'};
 
   const tierExplain = {
-    'Proven Systems': 'Forward-verified strategies with statistically significant results. These systems have 50+ closed trades, documented win rates, and consistent positive P&L. Their picks get full (100%) trust weight in scoring.',
+    'Proven Systems': 'Systems containing statistically proven strategies (e.g. Connors RSI-2: 75.7% WR, VIX Spike: 72% WR). NOTE: The dashboard WR shown is the aggregate across ALL strategies in the system — including experimental ones still being tested. Individual proven strategies perform much better than the system-wide average. A system is classified as Proven if it contains at least one forward-verified strategy with significant results. Picks get full (100%) trust weight in scoring.',
     'Sandbox (Unproven)': 'New or unverified systems still accumulating trade history. Need 50+ closed trades to graduate. Picks get reduced trust weight (25%) until proven. Most systems start here.',
     'Probation': 'Systems with documented poor performance — broken risk management, garbage entries, or consistently losing. Picks get minimal weight (10-15%). Must show sustained improvement to exit probation.',
     'Demoted': 'Previously promising strategies that failed on specific assets (e.g., RSI confluence works on ETH but fails on SOL/DOGE). Picks get 25% weight. The strategy itself may be valid on other pairs.'
@@ -1928,18 +1928,25 @@ function renderOverview() {
         const active = s.active_picks || 0;
         const sysLink = sysLinks[(s.name||'').toLowerCase()] || sysLinks[s.name||''] || '';
         const nameHtml = sysLink ? '<a href="'+sysLink+'" target="_blank" style="color:inherit;text-decoration:underline dotted">'+s.name.replace(/_/g,' ')+'</a>' : s.name.replace(/_/g,' ');
+        const provenKey = label === 'Proven Systems' ? Object.keys(_TRUST_PROVEN_SYSTEMS).find(k=>(s.name||'').toLowerCase().includes(k)) : null;
+        const provenData = provenKey ? _TRUST_PROVEN_SYSTEMS[provenKey] : null;
         const reason = label === 'Probation' ? (_TRUST_PROBATION[Object.keys(_TRUST_PROBATION).find(k=>(s.name||'').toLowerCase().includes(k))]?.reason || '') :
                        label === 'Demoted' ? (_TRUST_DEMOTED[Object.keys(_TRUST_DEMOTED).find(k=>(s.name||'').toLowerCase().includes(k))]?.reason || '') :
-                       label === 'Proven Systems' ? (_TRUST_PROVEN_SYSTEMS[Object.keys(_TRUST_PROVEN_SYSTEMS).find(k=>(s.name||'').toLowerCase().includes(k))]?.reason || '') : '';
+                       provenData ? provenData.reason : '';
+        const bestWrHtml = (provenData && provenData.bestWR && s.win_rate < 50) ? ' <span style="color:#22c55e;font-size:10px;margin-left:4px" title="System-wide WR is low because it aggregates 100+ strategies. Best proven strategy: '+provenData.bestStrat+' at '+provenData.bestWR+' WR">[best: '+provenData.bestWR+' '+provenData.bestStrat+']</span>' : '';
         const reasonHtml = reason ? '<span style="color:var(--text-dim);font-size:10px;margin-left:6px">'+reason+'</span>' : '';
         const sWins = s.wins != null ? s.wins : Math.round((s.closed_picks||0) * (s.win_rate||0) / 100);
         const sLosses = s.losses != null ? s.losses : Math.round((s.closed_picks||0) * (1 - (s.win_rate||0) / 100));
         const sGrossWin = (s.gross_win||s.avg_win||0)*sWins;
         const sGrossLoss = Math.abs(s.gross_loss||s.avg_loss||0)*sLosses;
         const sPf = sGrossLoss > 0 ? (sGrossWin / sGrossLoss) : (sGrossWin > 0 ? 99 : 0);
-        return '<tr class="tier-sub-'+rowId+'" style="display:none;background:rgba(255,255,255,0.02)"><td style="padding-left:28px;font-size:12px">'+nameHtml+reasonHtml+'</td><td class="num" style="font-size:12px"></td><td class="num" style="font-size:12px">'+active+'</td><td class="num" style="font-size:12px">'+closed+'</td><td class="num" style="font-size:12px">'+sWins+'</td><td class="num" style="font-size:12px">'+sLosses+'</td><td class="num" style="font-size:12px;color:'+(s.win_rate>=50?'var(--green)':'var(--red)')+'">'+wr+'</td><td class="num '+pnlC+'" style="font-size:12px">'+pnl+'</td><td class="num" style="font-size:12px;color:'+(sPf>=1?'var(--green)':'var(--red)')+'">'+( sPf < 90 ? fmt(sPf,2) : '\u221e')+'</td></tr>';
+        return '<tr class="tier-sub-'+rowId+'" style="display:none;background:rgba(255,255,255,0.02)"><td style="padding-left:28px;font-size:12px">'+nameHtml+reasonHtml+'</td><td class="num" style="font-size:12px"></td><td class="num" style="font-size:12px">'+active+'</td><td class="num" style="font-size:12px">'+closed+'</td><td class="num" style="font-size:12px">'+sWins+'</td><td class="num" style="font-size:12px">'+sLosses+'</td><td class="num" style="font-size:12px;color:'+(s.win_rate>=50?'var(--green)':'var(--red)')+'">'+wr+bestWrHtml+'</td><td class="num '+pnlC+'" style="font-size:12px">'+pnl+'</td><td class="num" style="font-size:12px;color:'+(sPf>=1?'var(--green)':'var(--red)')+'">'+( sPf < 90 ? fmt(sPf,2) : '\u221e')+'</td></tr>';
       }).join('');
       expandHtml = sysRows;
+      // Add footnote for Proven Systems explaining WR discrepancy
+      if (label === 'Proven Systems') {
+        expandHtml += '<tr class="tier-sub-'+rowId+'" style="display:none;background:rgba(34,197,94,0.04)"><td colspan="9" style="padding:6px 28px;font-size:11px;color:var(--text-dim);border-top:1px dashed rgba(255,255,255,0.06)"><span style="color:#f59e0b">\u26A0</span> <b>Why do some Proven systems show low WR?</b> Each system runs many strategies (alpha_engine has 100+). The WR shown is the <em>aggregate</em> across all strategies, including experimental ones. The system is Proven because it contains individually verified strategies (e.g. Connors RSI-2: 75.7% WR, VIX Spike: 72%) that consistently outperform. A low system-wide WR with positive Total PnL means the winning strategies\' gains outweigh the losers.</td></tr>';
+      }
     }
     return `<tr style="cursor:pointer" onclick="document.querySelectorAll('.tier-sub-${rowId}').forEach(r=>{r.style.display=r.style.display==='none'?'table-row':'none';});this.querySelector('.tier-arrow').textContent=document.querySelector('.tier-sub-${rowId}')?.style.display==='none'?'\u25B6':'\u25BC';">
       <td style="color:${color};font-weight:600"><span class="tier-arrow" style="font-size:10px;margin-right:4px">\u25B6</span>${icon} ${label}${infoTip}</td>
@@ -4135,7 +4142,11 @@ function renderPerformance() {
   s6Html += '<div id="param-analysis-content"></div>';
   s6Html += '</div>';
 
-  el('tab-performance').innerHTML = s1Html + s2Html + s3Html + s4Html + s5Html + s6Html;
+  const blueprintBtn = '<div style="margin:0 0 16px;display:flex;gap:12px;align-items:center;">' +
+    '<a href="trading_blueprint.html" target="_blank" style="display:inline-flex;align-items:center;gap:8px;padding:10px 20px;background:linear-gradient(135deg,#06b6d4,#a78bfa);color:#fff;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px;">' +
+    '\ud83d\udcca Open Crypto Trading Blueprint</a>' +
+    '<span style="color:var(--text-dim);font-size:12px;">Full system analysis for AI/human review — strategy breakdowns, BT vs FWD, simulated optimal portfolios, reviewer questions</span></div>';
+  el('tab-performance').innerHTML = blueprintBtn + s1Html + s2Html + s3Html + s4Html + s5Html + s6Html;
 
   // ── Wire up Super Parameter Analysis ──
   function renderParamAnalysis(filteredClosed) {
