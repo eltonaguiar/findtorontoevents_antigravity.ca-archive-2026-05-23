@@ -154,7 +154,8 @@ PORTFOLIOS = [
     {
         "id": "score_leaders",
         "name": "Score Leaders",
-        "description": "Top picks by composite quality score (system WR + R:R + confidence + freshness)",
+        "description": "Ranked by composite score = expectancy*3 + kelly*50 + R:R*15 + agreement*12 + freshness*8 + confidence*5. Picks from ALL active systems (KIMI, Alpha Engine, Rapid Fire, ML Battleground). Proven/forward-tested strategies get 2x multiplier.",
+        "selection_rules": "Sort all firewall-passing picks by score_pick() descending. No filters — pure meritocracy across all systems.",
         "initial_capital": 10000,
         "max_positions": 8,
         "position_pct": 0.12,
@@ -164,7 +165,8 @@ PORTFOLIOS = [
     {
         "id": "proven_only",
         "name": "Proven Only",
-        "description": "Only trade from systems with WR >= 50% and >= 10 closed picks",
+        "description": "Only picks from strategies with trust_tier=PROVEN (forward WR>=50%, 10+ closed) or FORWARD (forward-tested). Falls back to BACKTEST tier if none available. Sources: KIMI live_scanner, Alpha Engine, ML Battleground — only strategies that passed forward validation.",
+        "selection_rules": "Filter: trust_tier in (PROVEN, FORWARD). Fallback: BACKTEST. Sort by score_pick() descending.",
         "initial_capital": 10000,
         "max_positions": 6,
         "position_pct": 0.15,
@@ -174,7 +176,8 @@ PORTFOLIOS = [
     {
         "id": "momentum_riders",
         "name": "Momentum Riders",
-        "description": "Chase 24h momentum — highest unrealized PnL from active systems",
+        "description": "Chases picks already showing positive unrealized PnL (price moved in signal direction since signal was generated). Capped at 10% to filter stale entries. Sources: all active system picks where current_price > entry_price (LONG) or < entry_price (SHORT).",
+        "selection_rules": "Filter: pnl_pct > 0 AND pnl_pct <= 10. Sort by pnl_pct descending. Highest current momentum first.",
         "initial_capital": 10000,
         "max_positions": 10,
         "position_pct": 0.10,
@@ -184,7 +187,8 @@ PORTFOLIOS = [
     {
         "id": "contrarian",
         "name": "Contrarian",
-        "description": "Trade against the crowd — SHORT when consensus is LONG-heavy, and vice versa",
+        "description": "Goes against the crowd. In BEARISH/CHOPPY regime: takes SHORT picks with R:R>=1.3. In BULLISH regime: takes LONG picks with R:R>=1.3 and no system conflicts. Regime detected from BTC 24h change + Fear & Greed index.",
+        "selection_rules": "BEARISH/CHOPPY: filter SHORT + R:R>=1.3. BULLISH: filter LONG + R:R>=1.3 + no conflicts. Sort by score_pick().",
         "initial_capital": 10000,
         "max_positions": 6,
         "position_pct": 0.15,
@@ -194,7 +198,8 @@ PORTFOLIOS = [
     {
         "id": "regime_aligned",
         "name": "Regime Aligned",
-        "description": "Only enter trades that match the detected market regime (LONG in bull, SHORT in bear)",
+        "description": "Only enters trades matching detected market regime. BEARISH: only SHORT picks. BULLISH: only LONG picks. CHOPPY/NEUTRAL: highest R:R>=1.4 either direction. Regime = BTC 24h% + Fear&Greed composite.",
+        "selection_rules": "BEARISH: SHORT only. BULLISH: LONG only. CHOPPY: R:R>=1.4 any direction. Sort by score_pick().",
         "initial_capital": 10000,
         "max_positions": 8,
         "position_pct": 0.12,
@@ -204,7 +209,8 @@ PORTFOLIOS = [
     {
         "id": "high_conviction",
         "name": "High Conviction",
-        "description": "Confidence >= 0.80 AND from systems with WR >= 40% AND R:R >= 1.5",
+        "description": "Only picks where the source system reports confidence >= 0.60 AND R:R >= 1.3. Sorted by confidence * system_win_rate. Sources: any system — filtered by the signal's own confidence score.",
+        "selection_rules": "Filter: confidence >= 0.60 AND R:R >= 1.3. Sort by confidence * sys_wr descending.",
         "initial_capital": 10000,
         "max_positions": 5,
         "position_pct": 0.18,
@@ -214,7 +220,8 @@ PORTFOLIOS = [
     {
         "id": "rr_kings",
         "name": "R:R Kings",
-        "description": "Only enter trades with reward:risk >= 2.5 regardless of system",
+        "description": "Pure reward:risk selection — only picks where (TP distance / SL distance) >= 1.8. Falls back to >= 1.5 if none available. Ignores system performance, confidence, everything — only risk/reward math matters.",
+        "selection_rules": "Filter: R:R >= 1.8 (fallback: >= 1.5). Sort by R:R descending. System-agnostic.",
         "initial_capital": 10000,
         "max_positions": 10,
         "position_pct": 0.10,
@@ -224,7 +231,8 @@ PORTFOLIOS = [
     {
         "id": "consensus_plays",
         "name": "Consensus Plays",
-        "description": "Highest system agreement count — many systems agree on direction",
+        "description": "Picks where MULTIPLE independent systems agree on the same symbol+direction. Agreement count = how many of [KIMI live_scanner, Alpha Engine, Rapid Fire, ML Battleground, Deep Value Engine, HTF Engine] generated a signal for the same symbol in the same direction. Higher count = stronger consensus.",
+        "selection_rules": "Sort by system_agreement_count descending. Deduplicate by normalized symbol (keep highest agreement). Each position shows which systems agreed in source_systems field.",
         "initial_capital": 10000,
         "max_positions": 5,
         "position_pct": 0.18,
@@ -234,7 +242,8 @@ PORTFOLIOS = [
     {
         "id": "fresh_signals",
         "name": "Fresh Signals",
-        "description": "Only picks < 4 hours old from systems with WR >= 35%",
+        "description": "Only picks generated within the last N hours: crypto < 2h, forex < 8h, equity < 12h. Prioritizes recency — stale signals decay fast. Age calculated from pick timestamp vs current time.",
+        "selection_rules": "Filter: age_hours < FRESHNESS_HOURS[asset_class] (crypto=2h, forex=8h, equity=12h). Sort by score_pick().",
         "initial_capital": 10000,
         "max_positions": 8,
         "position_pct": 0.12,
@@ -244,7 +253,8 @@ PORTFOLIOS = [
     {
         "id": "sector_rotation",
         "name": "Sector Rotation",
-        "description": "Diversified: max 3 crypto, 2 equity, 1 forex — balanced exposure",
+        "description": "Forced diversification across asset classes: max 3 crypto + 2 equity + 1 forex = balanced exposure. Each slot filled by the top-scoring pick in that asset class.",
+        "selection_rules": "Top 3 crypto by score + top 2 equity by score + top 1 forex by score. Capped at max_positions total.",
         "initial_capital": 10000,
         "max_positions": 6,
         "position_pct": 0.15,
@@ -254,7 +264,8 @@ PORTFOLIOS = [
     {
         "id": "anti_meme",
         "name": "Anti-Meme",
-        "description": "Everything except meme coins — avoid DOGE, SHIB, PEPE, WIF, BONK etc.",
+        "description": "All picks from all systems EXCEPT meme coins (DOGE, SHIB, PEPE, WIF, BONK, FLOKI, MEME, BABYDOGE, ELON, SAMO, MYRO, BRETT, POPCAT, MOG, NEIRO, TURBO, COQ, PORK). Otherwise same scoring as Score Leaders.",
+        "selection_rules": "Filter: symbol NOT in meme_list. Sort by score_pick() descending.",
         "initial_capital": 10000,
         "max_positions": 8,
         "position_pct": 0.12,
@@ -264,7 +275,8 @@ PORTFOLIOS = [
     {
         "id": "claude_best",
         "name": "Claude's Best",
-        "description": "Hybrid: proven system + regime match + R:R >= 1.5 + no conflicts + no memes",
+        "description": "Hybrid strategy combining multiple filters: trust_tier in (PROVEN, FORWARD, BACKTEST) + R:R >= 1.2 + no meme coins. Regime-aware: LONG gets 1.2x bonus in BULLISH, SHORT gets 1.3x bonus in BEARISH. Falls back to R:R >= 1.3 + no memes if no proven picks.",
+        "selection_rules": "Filter: trust_tier proven/forward/backtest + R:R>=1.2 + not meme. Regime bonus applied. Sort by hybrid_score.",
         "initial_capital": 10000,
         "max_positions": 5,
         "position_pct": 0.18,
@@ -272,10 +284,13 @@ PORTFOLIOS = [
         "update_interval_min": 30,
     },
     # ── Deep-Value Mutation Portfolios (user's "buy the blood" style) ──
+    # These use INTERNALLY GENERATED picks from generate_deep_value_picks(),
+    # not from external systems. Prices computed from Binance/Bybit live data.
     {
         "id": "deep_drawdown_dca",
         "name": "Deep Drawdown DCA",
-        "description": "Buy assets down >25% from 90d high — DCA into deep pain, TP at 50% recovery",
+        "description": "INTERNAL ENGINE: Scans Binance/Bybit for assets down >25% from their 90-day high. Entry at current price, TP at 50% recovery toward the high, SL at 10% below current. Deeper drawdowns get higher confidence. Only top-cap crypto (BTC, ETH, XRP, SOL, ADA, etc).",
+        "selection_rules": "Filter: _dv_type=drawdown_dca. Sort by drawdown_pct * bounce_pct descending. Deeper pain + confirmed bounce = first pick.",
         "initial_capital": 10000,
         "max_positions": 6,
         "position_pct": 0.15,
@@ -286,7 +301,8 @@ PORTFOLIOS = [
     {
         "id": "rsi_capitulation",
         "name": "RSI Capitulation Sniper",
-        "description": "Buy RSI<35 oversold assets showing bounce confirmation — catch the reversal",
+        "description": "INTERNAL ENGINE: Scans for assets with daily RSI < 35 showing bounce confirmation (price recovering from lows). Entry at current price, TP at +15%, SL at -8%. Lower RSI = higher confidence. Crypto only.",
+        "selection_rules": "Filter: _dv_type=rsi_capitulation. Sort by RSI ascending (most oversold first).",
         "initial_capital": 10000,
         "max_positions": 5,
         "position_pct": 0.18,
@@ -297,7 +313,8 @@ PORTFOLIOS = [
     {
         "id": "fear_greed_contrarian",
         "name": "Fear & Greed Contrarian",
-        "description": "Accumulate top-10 crypto when F&G index <= 25 (extreme fear) — be greedy when others fearful",
+        "description": "INTERNAL ENGINE: Only activates when Crypto Fear & Greed Index <= 25 (extreme fear). Accumulates top-10 market cap crypto (BTC, ETH, XRP, SOL, ADA, DOGE, DOT, AVAX, LINK, LTC). TP at +10%, SL at -7%. Warren Buffett rule: be greedy when others are fearful.",
+        "selection_rules": "Filter: _dv_type=fear_greed_contrarian + F&G <= 25 + symbol in top-10 cap. Sort by F&G score (lower = stronger signal).",
         "initial_capital": 10000,
         "max_positions": 5,
         "position_pct": 0.18,
@@ -308,7 +325,8 @@ PORTFOLIOS = [
     {
         "id": "relative_strength_recovery",
         "name": "Relative Strength Recovery",
-        "description": "Buy the weakest 30d performers once they start bouncing — mean reversion on relative laggards",
+        "description": "INTERNAL ENGINE: Finds the weakest 30-day performers among top crypto that are starting to bounce (price > 5-day SMA). Mean reversion bet: laggards catch up. Entry at current, TP at +15%, SL at -10%.",
+        "selection_rules": "Filter: _dv_type=relative_strength. Sort by 30d weakness (most beaten-down with bounce confirmation first).",
         "initial_capital": 10000,
         "max_positions": 4,
         "position_pct": 0.20,
@@ -317,10 +335,12 @@ PORTFOLIOS = [
         "deep_value": True,
     },
     # ── Hoffman + Higher Timeframe Mutation Portfolios ──
+    # These use INTERNALLY GENERATED picks from generate_htf_picks().
     {
         "id": "hoffman_elite",
         "name": "Hoffman Elite Combo",
-        "description": "Rob Hoffman's IRB + Connors RSI(2) + Volume confirmation — 78.9% backtest WR, 3:1 R:R ATR stops",
+        "description": "INTERNAL ENGINE: Rob Hoffman's Inventory Retracement Bar (IRB) pattern + Connors RSI(2) mean reversion + Volume spike confirmation. Backtested at 78.9% WR. Uses ATR-based stops (3:1 R:R). Scans crypto 4H/1D timeframes.",
+        "selection_rules": "Filter: _htf_type=hoffman. Sort by Hoffman signal strength. ATR-based TP/SL with 3:1 minimum R:R.",
         "initial_capital": 10000,
         "max_positions": 5,
         "position_pct": 0.18,
@@ -331,7 +351,8 @@ PORTFOLIOS = [
     {
         "id": "htf_trend_follow",
         "name": "HTF Trend Follower",
-        "description": "Higher timeframes always win — only trade when weekly AND daily trend align",
+        "description": "INTERNAL ENGINE: Only trades when BOTH weekly and daily trends align (both bullish or both bearish). Weekly trend = price vs 50-week SMA. Daily trend = EMA 21 vs EMA 50. Avoids choppy markets entirely.",
+        "selection_rules": "Filter: _htf_type=trend_follow + weekly_trend == daily_trend. Sort by trend strength.",
         "initial_capital": 10000,
         "max_positions": 6,
         "position_pct": 0.15,
@@ -342,7 +363,8 @@ PORTFOLIOS = [
     {
         "id": "htf_weekly_momentum",
         "name": "HTF Weekly Momentum",
-        "description": "EMA 9>21>50 daily stack — buy pullbacks to EMA 9 in confirmed uptrend",
+        "description": "INTERNAL ENGINE: Requires daily EMA stack aligned (9 > 21 > 50 for longs, reverse for shorts). Buys pullbacks to the 9 EMA in confirmed uptrend. Based on Pentoshi/DonAlt higher-timeframe methodology (65-72% documented WR).",
+        "selection_rules": "Filter: _htf_type=ema_stack_pullback + EMA 9>21>50 aligned. Sort by distance to EMA 9 (closest pullback = best entry).",
         "initial_capital": 10000,
         "max_positions": 5,
         "position_pct": 0.18,
@@ -351,10 +373,12 @@ PORTFOLIOS = [
         "htf_value": True,
     },
     # ── Prop Firm Challenge Portfolios ──
+    # Simulate real prop firm rules with strict risk management.
     {
         "id": "prop_conservative",
         "name": "Prop: Conservative",
-        "description": "Prop firm challenge — $100K sim, 4% daily loss limit, 8% max drawdown, profit target 8%",
+        "description": "Prop firm sim ($100K). RULES: 4% max daily loss, 8% max total drawdown, 8% profit target to pass. Only PROVEN/FORWARD strategies + R:R>=1.3 + no memes. Auto-resets if blown. Simulates FTMO/MFF conservative challenge.",
+        "selection_rules": "Filter: trust_tier PROVEN/FORWARD + R:R>=1.3 + not meme. Fallback: R:R>=1.5. Sort by score_pick(). 4% position sizing.",
         "initial_capital": 100000,
         "max_positions": 5,
         "position_pct": 0.04,
@@ -368,7 +392,8 @@ PORTFOLIOS = [
     {
         "id": "prop_aggressive",
         "name": "Prop: Aggressive",
-        "description": "Prop firm challenge — $100K sim, 6% daily loss limit, 10% max DD, target 10%",
+        "description": "Prop firm sim ($100K). RULES: 6% max daily loss, 10% max total drawdown, 10% profit target. R:R>=1.3 + confidence>=0.6 + no memes. Larger positions, more trades, faster to pass or blow. Simulates aggressive FTMO challenge.",
+        "selection_rules": "Filter: R:R>=1.3 + confidence>=0.6 + not meme. Sort by score_pick(). 6% position sizing.",
         "initial_capital": 100000,
         "max_positions": 8,
         "position_pct": 0.06,
@@ -382,7 +407,8 @@ PORTFOLIOS = [
     {
         "id": "prop_swing",
         "name": "Prop: Swing Trader",
-        "description": "Prop firm challenge — $200K sim, 5% daily loss limit, 10% max DD, longer holds, target 8%",
+        "description": "Prop firm sim ($200K). RULES: 5% max daily loss, 10% max total drawdown, 8% target. R:R>=1.5 + no memes + no system conflicts. Fewer but higher-quality trades, longer holds. Simulates swing-trader prop challenge.",
+        "selection_rules": "Filter: R:R>=1.5 + not meme + no conflicts. Fallback: R:R>=1.3. Sort by R:R descending. 5% position sizing.",
         "initial_capital": 200000,
         "max_positions": 4,
         "position_pct": 0.05,
@@ -393,11 +419,13 @@ PORTFOLIOS = [
         "max_drawdown_pct": 10.0,
         "profit_target_pct": 8.0,
     },
-    # ── Non-Crypto Portfolios (parallel small set) ──
+    # ── Non-Crypto Portfolios ──
+    # These filter by asset_class before selection.
     {
         "id": "stocks_best",
         "name": "Stocks: Best Picks",
-        "description": "Stocks/ETFs only — top scored equity picks from ML Ranker + Bollinger MR",
+        "description": "EQUITY ONLY. Filters all picks to asset_class=EQUITY (AAPL, MSFT, SPY, QQQ, COIN, MSTR, etc). Top scored equity picks from any system. Prices via Yahoo Finance failover.",
+        "selection_rules": "Pre-filter: asset_class=EQUITY only. Then sort by score_pick() descending.",
         "initial_capital": 10000,
         "max_positions": 6,
         "position_pct": 0.15,
@@ -409,7 +437,8 @@ PORTFOLIOS = [
     {
         "id": "stocks_short_term",
         "name": "Stocks: Short-Term Reversal",
-        "description": "Stocks/ETFs only — mean reversion and short-term momentum plays",
+        "description": "EQUITY ONLY. Same equity filter as Stocks Best, but prioritizes freshest signals (< 12h old). Mean reversion and short-term momentum plays on stocks/ETFs.",
+        "selection_rules": "Pre-filter: asset_class=EQUITY. Then filter: age < 12h. Sort by score_pick().",
         "initial_capital": 10000,
         "max_positions": 6,
         "position_pct": 0.15,
@@ -421,7 +450,8 @@ PORTFOLIOS = [
     {
         "id": "forex_carry",
         "name": "Forex: Carry & Momentum",
-        "description": "Forex only — carry trade and momentum strategies (USD pairs)",
+        "description": "FOREX ONLY. Filters to asset_class=FOREX (EURUSD, GBPUSD, USDJPY, AUDUSD). Top scored forex picks. Prices via CurrencyLayer/Yahoo. Longer update interval (2h) since forex moves slower.",
+        "selection_rules": "Pre-filter: asset_class=FOREX only. Then sort by score_pick() descending.",
         "initial_capital": 10000,
         "max_positions": 4,
         "position_pct": 0.15,
@@ -433,7 +463,8 @@ PORTFOLIOS = [
     {
         "id": "multi_asset_diversified",
         "name": "Multi-Asset: Diversified",
-        "description": "Best picks across stocks + forex + ETFs — max diversification",
+        "description": "STOCKS + FOREX combined. Filters to asset_class in (EQUITY, FOREX). Sector rotation across non-crypto: max 3 equity + max 2 forex. Best diversification outside crypto.",
+        "selection_rules": "Pre-filter: asset_class in (EQUITY, FOREX). Sector rotation: top 3 equity + top 2 forex by score.",
         "initial_capital": 10000,
         "max_positions": 6,
         "position_pct": 0.12,
@@ -1751,13 +1782,16 @@ def select_rr(picks, max_pos):
 
 def select_consensus(picks, max_pos):
     cons = sorted(picks, key=lambda p: p["agreement"], reverse=True)
-    # Deduplicate by symbol
+    # Deduplicate by symbol, keeping highest agreement
     seen = set()
     unique = []
     for p in cons:
         base = normalize_symbol(p["symbol"])
         if base not in seen:
             seen.add(base)
+            # Log which systems agree for audit trail
+            p["_consensus_systems"] = p.get("_source_systems", [p.get("source_system", "unknown")])
+            p["_consensus_count"] = p["agreement"]
             unique.append(p)
     return unique[:max_pos]
 
