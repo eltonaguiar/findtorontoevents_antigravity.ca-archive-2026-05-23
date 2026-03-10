@@ -12,11 +12,25 @@ from datetime import datetime, timezone, timedelta
 
 logger = logging.getLogger("portfolio_db_sync")
 
-DB_HOST = os.getenv("AUDIT_DB_HOST", "mysql.50webs.com")
-DB_PORT = int(os.getenv("AUDIT_DB_PORT", "3306"))
-DB_USER = os.getenv("AUDIT_DB_USER", "ejaguiar1_stocks")
-DB_PASS = os.getenv("AUDIT_DB_PASS", "stocks")
-DB_NAME = os.getenv("AUDIT_DB_NAME", "ejaguiar1_stocks")
+DB_HOST = os.getenv("AUDIT_DB_HOST")
+DB_PORT = os.getenv("AUDIT_DB_PORT")
+DB_USER = os.getenv("AUDIT_DB_USER")
+DB_PASS = os.getenv("AUDIT_DB_PASS")
+DB_NAME = os.getenv("AUDIT_DB_NAME")
+
+# Validate required environment variables
+required_vars = {
+    "AUDIT_DB_HOST": DB_HOST,
+    "AUDIT_DB_USER": DB_USER,
+    "AUDIT_DB_PASS": DB_PASS,
+    "AUDIT_DB_NAME": DB_NAME,
+}
+
+missing_vars = [var for var, value in required_vars.items() if not value]
+if missing_vars:
+    raise ValueError(f"Missing required environment variables: {', '.join(missing_vars)}")
+
+DB_PORT = int(DB_PORT or "3306")
 EST = timezone(timedelta(hours=-5))
 
 

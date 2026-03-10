@@ -1094,6 +1094,28 @@ def _sanitize_portfolio(pname, pdata):
         pdata["positions"] = clean_pos
 
 
+def _migrate_entry_costs(state):
+    """One-time migration: deduct entry commission+slippage from cash for open positions.
+    Before this fix, cash was only reduced by size_usd; now it includes all entry costs.
+    Idempotent: checks for '_entry_costs_migrated' flag on each portfolio."""
+    for pname, pdata in state.items():
+        if not isinstance(pdata, dict) or pdata.get("_entry_costs_migrated"):
+            continue
+        total_adjustment = 0
+        for pos in pdata.get("positions", []):
+            comm = pos.get("commission_entry", 0) or 0
+            slip = pos.get("slippage_entry", 0) or 0
+            total_adjustment += comm + slip
+        if total_adjustment > 0:
+            pdata["cash"] -= total_adjustment
+            # Recalculate equity with corrected cash
+            unrealized = sum(p.get("pnl_usd", 0) for p in pdata.get("positions", []))
+            allocated = sum(p.get("size_usd", 0) for p in pdata.get("positions", []))
+            pdata["equity"] = pdata["cash"] + allocated + unrealized
+            print(f"  [MIGRATE] {pname}: deducted ${total_adjustment:.2f} entry costs from cash → equity=${pdata['equity']:.2f}")
+        pdata["_entry_costs_migrated"] = True
+
+
 def load_state():
     if STATE_FILE.exists():
         with open(STATE_FILE, "r") as f:
@@ -1102,14 +1124,28 @@ def load_state():
         print("Running state sanitizer...")
         for pname, pdata in state.items():
             _sanitize_portfolio(pname, pdata)
+        # One-time migration for entry cost accounting fix
+        _migrate_entry_costs(state)
         print("State sanitizer complete.")
         return state
     return {}
 
 
 def save_state(state):
-    with open(STATE_FILE, "w") as f:
-        json.dump(state, f, indent=2, default=str)
+    import tempfile
+    import os
+
+    # Atomic write using temporary file
+    temp_file = STATE_FILE + '.tmp'
+    try:
+        with open(temp_file, "w") as f:
+            json.dump(state, f, indent=2, default=str)
+        os.replace(temp_file, STATE_FILE)  # Atomic rename
+    except Exception:
+        # Clean up temp file on error
+        if os.path.exists(temp_file):
+            os.remove(temp_file)
+        raise
 
 
 def load_payload():
@@ -1121,18 +1157,20 @@ def load_payload():
 
 
 def fetch_prices():
-    """Fetch current prices from Binance + Bybit failover."""
+    """Fetch current prices from Binance + Bybit + CryptoCompare failover."""
     prices = {}
-    # Try Binance first
+    source = None
+    # Layer 1: Binance
     try:
         url = "https://api.binance.com/api/v3/ticker/price"
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
         data = json.loads(urllib.request.urlopen(req, timeout=15).read())
         for d in data:
             prices[d["symbol"]] = float(d["price"])
+        source = "Binance"
     except Exception as e:
         print(f"WARNING: Binance price fetch failed: {e}")
-        # Bybit fallback for top crypto
+        # Layer 2: Bybit
         try:
             url = "https://api.bybit.com/v5/market/tickers?category=spot"
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
@@ -1142,8 +1180,28 @@ def fetch_prices():
                 p = float(t.get("lastPrice", 0))
                 if p > 0:
                     prices[sym] = p
-        except Exception:
-            pass
+            if prices:
+                source = "Bybit"
+        except Exception as e2:
+            print(f"WARNING: Bybit price fetch also failed: {e2}")
+            # Layer 3: CryptoCompare bulk for major crypto
+            try:
+                major = "BTC,ETH,SOL,XRP,DOGE,ADA,AVAX,DOT,LINK,BNB,SHIB,PEPE,MATIC,UNI,AAVE,ARB,OP,TRX,NEAR,LTC,ATOM,SUI,APT,INJ,RENDER,NOT,FET,SEI"
+                cc_url = f"https://min-api.cryptocompare.com/data/pricemulti?fsyms={major}&tsyms=USD"
+                req = urllib.request.Request(cc_url, headers={"User-Agent": "Mozilla/5.0"})
+                data = json.loads(urllib.request.urlopen(req, timeout=10).read())
+                for base, vals in data.items():
+                    if "USD" in vals and vals["USD"] > 0:
+                        prices[base + "USDT"] = vals["USD"]
+                if prices:
+                    source = "CryptoCompare"
+            except Exception as e3:
+                print(f"CRITICAL: All bulk price sources failed! Binance: {e}, Bybit: {e2}, CryptoCompare: {e3}")
+
+    if not prices:
+        print("CRITICAL: fetch_prices() returned EMPTY — all price sources failed. TP/SL checks will be skipped.")
+    else:
+        print(f"Fetched {len(prices)} prices from {source}")
     return prices
 
 
@@ -2192,10 +2250,12 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None, global_exposu
         pos["closed_at"] = now.isoformat()
         pos["commission_exit"] = exit_comm
         pos["status"] = reason + "_HIT"
-        net_pnl = pos["pnl_usd"] - pos.get("commission_entry", 0) - exit_comm
+        # net_pnl for reporting: all costs (entry comm+slippage already deducted from cash at open)
+        net_pnl = pos["pnl_usd"] - pos.get("commission_entry", 0) - pos.get("slippage_entry", 0) - exit_comm
         pos["net_pnl_usd"] = net_pnl
         port["total_commission"] += exit_comm
-        port["cash"] += pos["size_usd"] + net_pnl
+        # Return size + raw pnl - exit costs only (entry costs already deducted from cash at open)
+        port["cash"] += pos["size_usd"] + pos["pnl_usd"] - exit_comm
         port["daily_pnl"] += net_pnl
 
         if net_pnl > 0:
@@ -2227,11 +2287,21 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None, global_exposu
                 "reason": f"Daily loss limit hit: -{daily_loss_pct:.2f}% (limit: {port['daily_loss_limit_pct']}%)",
                 "equity_at_blow": port["equity"],
             })
-            # Close all positions
+            # Close all positions with proper PnL accounting
             for pos in port["positions"]:
                 pos["status"] = "FORCE_CLOSED"
                 pos["closed_at"] = now.isoformat()
                 pos["exit_reason"] = "DAILY_LIMIT"
+                pos["exit_price"] = pos.get("current_price", pos["entry_price"])
+                exit_comm = calc_commission(pos.get("asset_class", "CRYPTO"), pos["size_usd"], pos.get("current_price", pos["entry_price"]))
+                pos["commission_exit"] = exit_comm
+                net_pnl = pos.get("pnl_usd", 0) - pos.get("commission_entry", 0) - pos.get("slippage_entry", 0) - exit_comm
+                pos["net_pnl_usd"] = net_pnl
+                port["total_commission"] += exit_comm
+                if net_pnl > 0:
+                    port["wins"] += 1
+                else:
+                    port["losses"] += 1
                 port["closed"].append(deepcopy(pos))
             port["positions"] = []
             return
@@ -2247,6 +2317,16 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None, global_exposu
                 pos["status"] = "FORCE_CLOSED"
                 pos["closed_at"] = now.isoformat()
                 pos["exit_reason"] = "MAX_DD"
+                pos["exit_price"] = pos.get("current_price", pos["entry_price"])
+                exit_comm = calc_commission(pos.get("asset_class", "CRYPTO"), pos["size_usd"], pos.get("current_price", pos["entry_price"]))
+                pos["commission_exit"] = exit_comm
+                net_pnl = pos.get("pnl_usd", 0) - pos.get("commission_entry", 0) - pos.get("slippage_entry", 0) - exit_comm
+                pos["net_pnl_usd"] = net_pnl
+                port["total_commission"] += exit_comm
+                if net_pnl > 0:
+                    port["wins"] += 1
+                else:
+                    port["losses"] += 1
                 port["closed"].append(deepcopy(pos))
             port["positions"] = []
             return
@@ -2410,7 +2490,7 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None, global_exposu
             "_price_source": validated["source"],
         }
         port["positions"].append(pos)
-        port["cash"] -= size_usd
+        port["cash"] -= size_usd + comm + slippage  # Deduct ALL costs from cash (matches real broker behavior)
         port["total_commission"] += comm
         port["total_slippage"] += slippage
         current_syms.add(sym)
@@ -2483,7 +2563,7 @@ def reset_blown_portfolio(port, pdef):
 
 def calc_sharpe(equity_history, initial):
     """Annualized Sharpe ratio from equity history."""
-    if len(equity_history) < 3:
+    if len(equity_history) < 20:  # Need meaningful sample (10+ hours of 30-min data)
         return 0.0
     returns = []
     for i in range(1, len(equity_history)):
@@ -2495,10 +2575,12 @@ def calc_sharpe(equity_history, initial):
         return 0.0
     avg = sum(returns) / len(returns)
     variance = sum((r - avg) ** 2 for r in returns) / (len(returns) - 1)
-    std = math.sqrt(variance) if variance > 0 else 0.001
+    if variance <= 0:
+        return 0.0  # Zero variance = flat returns = no meaningful Sharpe
+    std = math.sqrt(variance)
     # Annualize assuming 30-min intervals (~48 per day, ~17520 per year)
     sharpe = (avg / std) * math.sqrt(17520)
-    return round(sharpe, 2)
+    return round(max(min(sharpe, 10.0), -10.0), 2)  # Cap at ±10 (world-class is ~3-4)
 
 
 def recompute_stats(port):
@@ -2516,20 +2598,28 @@ def recompute_stats(port):
     port["high_water_mark"] = max(port.get("high_water_mark", port["equity"]), port["equity"])
 
 
+MIN_TRADES_FOR_METRICS = 5  # Don't display WR/Sharpe/PF until enough trades
+
+
 def calc_portfolio_stats(port):
     """Calculate derived stats for dashboard."""
     recompute_stats(port)  # Always recompute before calculating stats
     total_trades = port["wins"] + port["losses"]
+    enough_trades = total_trades >= MIN_TRADES_FOR_METRICS
     wr = (port["wins"] / total_trades * 100) if total_trades > 0 else 0
     pnl_pct = ((port["equity"] - port["initial_capital"]) / port["initial_capital"]) * 100
-    sharpe = calc_sharpe(port["equity_history"], port["initial_capital"])
+    sharpe = calc_sharpe(port["equity_history"], port["initial_capital"]) if enough_trades else 0.0
 
     # Avg win/loss
     wins_pnl = [c.get("net_pnl_usd", 0) for c in port["closed"] if c.get("net_pnl_usd", 0) > 0]
     losses_pnl = [c.get("net_pnl_usd", 0) for c in port["closed"] if c.get("net_pnl_usd", 0) <= 0]
     avg_win = sum(wins_pnl) / len(wins_pnl) if wins_pnl else 0
     avg_loss = sum(losses_pnl) / len(losses_pnl) if losses_pnl else 0
-    pf = abs(sum(wins_pnl) / sum(losses_pnl)) if losses_pnl and sum(losses_pnl) != 0 else (99.0 if wins_pnl else 0.0)
+    # Profit factor: only compute when both wins AND losses exist with enough trades
+    if losses_pnl and sum(losses_pnl) != 0 and total_trades >= 5:
+        pf = abs(sum(wins_pnl) / sum(losses_pnl))
+    else:
+        pf = 0.0  # Insufficient data — don't fabricate
 
     # Lifetime stats (across resets)
     ls = port.get("lifetime_stats", {})
@@ -2538,6 +2628,8 @@ def calc_portfolio_stats(port):
     lifetime_wr = (lifetime_wins / lifetime_trades * 100) if lifetime_trades > 0 else 0
 
     return {
+        "wins": port["wins"],
+        "losses": port["losses"],
         "win_rate": round(wr, 1),
         "total_trades": total_trades,
         "pnl_pct": round(pnl_pct, 2),
@@ -2547,6 +2639,7 @@ def calc_portfolio_stats(port):
         "profit_factor": round(pf, 2),
         "avg_win": round(avg_win, 2),
         "avg_loss": round(avg_loss, 2),
+        "realized_pnl": round(sum(c.get("net_pnl_usd", 0) for c in port["closed"]), 2),
         "open_positions": len(port["positions"]),
         "total_commission": round(port["total_commission"], 2),
         # Lifetime stats (across all resets)
@@ -2645,8 +2738,8 @@ def main():
     print("\n--- Deep-Value Engine: Scanning for beaten-down assets ---")
     dv_picks_raw, asset_analysis = generate_deep_value_picks(prices)
     # Convert deep-value picks to the same format as battleground picks
-    dv_system = {"name": "deep_value_engine", "win_rate": 55, "closed_picks": 30,
-                 "total_pnl_pct": 0, "profit_factor": 1.3}
+    dv_system = {"name": "deep_value_engine", "win_rate": 0, "closed_picks": 0,
+                 "total_pnl_pct": 0, "profit_factor": 0.0}  # No synthetic metrics — compute from real trades
     systems["deep_value_engine"] = dv_system
     dv_valid = filter_valid_picks(dv_picks_raw, systems)
     # Preserve deep-value metadata through filter
@@ -2665,8 +2758,8 @@ def main():
     # ── Generate HTF + Hoffman picks ──
     print("\n--- HTF Engine: Scanning higher timeframe trends ---")
     htf_picks_raw = generate_htf_picks(prices)
-    htf_system = {"name": "htf_engine", "win_rate": 60, "closed_picks": 25,
-                  "total_pnl_pct": 0, "profit_factor": 1.5}
+    htf_system = {"name": "htf_engine", "win_rate": 0, "closed_picks": 0,
+                  "total_pnl_pct": 0, "profit_factor": 0.0}  # No synthetic metrics — compute from real trades
     systems["htf_engine"] = htf_system
     htf_valid = filter_valid_picks(htf_picks_raw, systems)
     # Preserve HTF metadata through filter
@@ -2711,8 +2804,8 @@ def main():
                 "_mutation_type": dp.get("mutation_type", ""),
                 "_parent_system": dp.get("parent_system", ""),
             })
-        dna_system = {"name": "dna_mutation_engine", "win_rate": 55, "closed_picks": 20,
-                      "total_pnl_pct": 0, "profit_factor": 1.3}
+        dna_system = {"name": "dna_mutation_engine", "win_rate": 0, "closed_picks": 0,
+                      "total_pnl_pct": 0, "profit_factor": 0.0}  # No synthetic metrics — compute from real trades
         systems["dna_mutation_engine"] = dna_system
         dna_valid = filter_valid_picks(dna_picks_raw, systems)
         # Preserve mutation metadata through filter
@@ -2803,6 +2896,21 @@ def main():
     if updated_prices > 0:
         print(f"  Price refresh: updated {updated_prices} positions across all portfolios")
 
+    # Recalculate equity for ALL portfolios after price refresh
+    # (critical: skipped portfolios got fresh prices but stale equity)
+    for pdef in PORTFOLIOS:
+        port = state.get(pdef["id"], {})
+        if not isinstance(port, dict) or not port.get("positions"):
+            continue
+        unrealized = sum(p.get("pnl_usd", 0) for p in port["positions"])
+        allocated = sum(p.get("size_usd", 0) for p in port["positions"])
+        new_equity = port["cash"] + allocated + unrealized
+        if abs(new_equity - port.get("equity", 0)) > 0.01:
+            port["equity"] = new_equity
+            port["high_water_mark"] = max(port.get("high_water_mark", new_equity), new_equity)
+            # Recompute W/L from closed trades (single source of truth)
+            recompute_stats(port)
+
     # Save state
     save_state(state)
 
@@ -2860,7 +2968,7 @@ def build_dashboard_html(data):
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Claude's Test - 22 Portfolio Challenge | Audit Dashboard</title>
+<title>Claude's Test - {len(data.get('portfolios', []))} Portfolio Challenge | Audit Dashboard</title>
 <style>
 :root {{
   --bg: #0a0a12; --card: #12121e; --card-hover: #1a1a2e; --border: #2a2a3e;
@@ -2990,7 +3098,7 @@ function render() {{
       ${{[
         {{label:'Combined Equity', value:fmtUsd(totalEquity), cls:totalEquity>=totalInitial?'positive':'negative'}},
         {{label:'Combined P/L', value:fmtPct(totalPnlPct), cls:totalPnlPct>=0?'positive':'negative'}},
-        {{label:'Portfolios', value:'22 (4 DV + 3 HTF + 3 prop)'}},
+        {{label:'Portfolios', value:D.portfolios.length + ' (4 DV + 3 HTF + 3 prop)'}},
         {{label:'Total Trades', value:totalTrades}},
         {{label:'Avg Sharpe', value:fmt(avgSharpe,2)}},
         {{label:'Worst DD', value:fmt(maxDD,1)+'%', cls:'negative'}},
@@ -3068,7 +3176,7 @@ function render() {{
     html += '<div class="port-header">';
     html += '<div><span class="port-name">' + port.name + '</span> ' + statusBadge;
     if (port.prop_firm) html += ' <span class="badge badge-prop">PROP</span>';
-    if (port.methodology && ['drawdown_dca','rsi_capitulation','fear_greed','rel_strength'].includes(port.methodology)) html += ' <span class="badge dv-badge">DEEP VALUE</span>';
+    if (port.methodology && ['drawdown_dca','rsi_capitulation','fear_greed','rel_strength','deep_value'].includes(port.methodology)) html += ' <span class="badge dv-badge">DEEP VALUE</span>';
     if (port.resets > 0) html += ' <span class="reset-badge">' + port.resets + ' reset' + (port.resets>1?'s':'') + '</span>';
     html += '</div>';
     html += '<div class="port-stats">';
@@ -3082,7 +3190,7 @@ function render() {{
 
     // Detail section
     html += '<div class="port-detail">';
-    html += '<div style="font-size:12px;color:var(--text-dim);margin-bottom:8px">' + port.description + '</div>';
+    html += '<div style="font-size:12px;color:var(--text-dim);margin-bottom:8px">' + (port.description||'') + '</div>';
 
     // Strategy tags
     const strategies = new Set();
@@ -3097,12 +3205,12 @@ function render() {{
     // P&L Summary (realized + unrealized)
     const unrealizedPnl = (port.positions||[]).reduce((a,p) => a + (p.pnl_usd||0), 0);
     const realizedPnl = (port.recent_closed||[]).reduce((a,p) => a + (p.net_pnl_usd||0), 0);
-    const totalHoldings = (port.positions||[]).reduce((a,p) => a + p.size_usd, 0);
+    const totalHoldings = (port.positions||[]).reduce((a,p) => a + (p.size_usd||0), 0);
     html += '<div class="pnl-summary">';
     html += '<div class="pnl-box"><div class="label">Unrealized P&L</div><div class="val ' + (unrealizedPnl>=0?'positive':'negative') + '">' + fmtUsd(unrealizedPnl) + '</div></div>';
     html += '<div class="pnl-box"><div class="label">Realized P&L</div><div class="val ' + (realizedPnl>=0?'positive':'negative') + '">' + fmtUsd(realizedPnl) + '</div></div>';
     html += '<div class="pnl-box"><div class="label">Total Holdings</div><div class="val">' + fmtUsd(totalHoldings) + '</div></div>';
-    html += '<div class="pnl-box"><div class="label">Cash Available</div><div class="val">' + fmtUsd(port.equity - totalHoldings - unrealizedPnl) + '</div></div>';
+    html += '<div class="pnl-box"><div class="label">Cash Available</div><div class="val">' + fmtUsd(port.cash||0) + '</div></div>';
     html += '<div class="pnl-box"><div class="label">Win Rate</div><div class="val">' + fmt(s.win_rate) + '%</div></div>';
     html += '<div class="pnl-box"><div class="label">Profit Factor</div><div class="val">' + fmt(s.profit_factor,2) + '</div></div>';
     html += '<div class="pnl-box"><div class="label">Avg Win</div><div class="val positive">' + fmtUsd(s.avg_win) + '</div></div>';
@@ -3215,8 +3323,8 @@ function render() {{
         html += '<td class="num">' + (p.current_price ? fmt(p.current_price, p.current_price < 1 ? 6 : 2) : '\\u2014') + '</td>';
         html += '<td class="num ' + pc + '" style="font-weight:600">' + fmtPct(p.pnl_pct||0) + '</td>';
         html += '<td class="num ' + pc + '">' + fmtUsd(p.pnl_usd||0) + '</td>';
-        html += '<td class="num">' + fmt(p.rr,2) + '</td>';
-        html += '<td class="num">' + fmtUsd(p.size_usd) + '</td>';
+        html += '<td class="num">' + fmt(p.rr||0,2) + '</td>';
+        html += '<td class="num">' + fmtUsd(p.size_usd||0) + '</td>';
         html += '<td style="font-size:10px">' + (p.source_system||'').replace(/_/g,' ') + '</td>';
         html += '<td style="font-size:10px;color:var(--text-dim)">' + toEST(p.opened_at) + '</td>';
         html += '</tr>';

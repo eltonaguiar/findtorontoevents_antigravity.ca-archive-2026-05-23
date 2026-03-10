@@ -256,17 +256,18 @@ const METHOD_LABELS = {
 let allPortfolios = [];
 let currentTab = 'all';
 
-function fmt(n, d=2) { return n != null ? Number(n).toFixed(d) : '--'; }
+function fmt(n, d=2) { if (n == null) return '--'; var v = Number(n); return isFinite(v) ? v.toFixed(d) : '--'; }
 function fmtPrice(n) {
   if (n == null) return '--';
   n = Number(n);
-  if (n === 0) return '--';
-  if (n >= 1000) return n.toFixed(2);
-  if (n >= 1) return n.toFixed(4);
-  if (n >= 0.001) return n.toFixed(6);
+  if (!isFinite(n) || n === 0) return '--';
+  var abs = Math.abs(n);
+  if (abs >= 1000) return n.toFixed(2);
+  if (abs >= 1) return n.toFixed(4);
+  if (abs >= 0.001) return n.toFixed(6);
   return n.toFixed(8);
 }
-function fmtUsd(n) { return n != null ? '$' + Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) : '--'; }
+function fmtUsd(n) { if (n == null) return '--'; var v = Number(n); return isFinite(v) ? '$' + v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) : '--'; }
 function pnlClass(n) { return n > 0.005 ? 'pos' : n < -0.005 ? 'neg' : 'neut'; }
 function pnlSign(n) { return n > 0 ? '+' : ''; }
 
@@ -326,21 +327,23 @@ function tradeDuration(openedIso, closedIso) {
 }
 
 function calcSharpe(equityHistory) {
-  if (!equityHistory || equityHistory.length < 3) return null;
+  if (!equityHistory || equityHistory.length < 20) return null;  // Need meaningful sample
   const returns = [];
   for (let i = 1; i < equityHistory.length; i++) {
-    const r = (equityHistory[i].equity - equityHistory[i-1].equity) / equityHistory[i-1].equity;
+    const prev = equityHistory[i-1].equity;
+    if (!prev || prev <= 0) continue;
+    const r = (equityHistory[i].equity - prev) / prev;
     returns.push(r);
   }
-  if (returns.length < 2) return null;
+  if (returns.length < 10) return null;
   const mean = returns.reduce((a,b) => a+b, 0) / returns.length;
   const variance = returns.reduce((a,r) => a + (r - mean) ** 2, 0) / (returns.length - 1);
   const std = Math.sqrt(variance);
-  if (std === 0) return mean > 0 ? 99 : 0;
+  if (std === 0) return null;  // Zero volatility = no meaningful Sharpe
   // Annualize: assume ~48 observations per day (every 30 min), 365 days/year
-  // Annualized Sharpe = (mean/std) * sqrt(periods_per_year)
   const periodsPerYear = 48 * 365;
-  return (mean / std) * Math.sqrt(periodsPerYear);
+  const sharpe = (mean / std) * Math.sqrt(periodsPerYear);
+  return Math.max(-10, Math.min(10, sharpe));  // Cap at +/-10 (world-class is ~3-4)
 }
 
 function calcProfitFactor(closed) {
@@ -374,7 +377,7 @@ function buildSummary(portfolios) {
   const combinedPnlPct = portfolios.reduce((a,p) => {
     const eq = (typeof calcLiveEquity === 'function') ? calcLiveEquity(p) : p.equity;
     return a + ((eq - p.initial_capital) / p.initial_capital * 100);
-  }, 0) / total;
+  }, 0) / (total || 1);
   const oldestCreated = portfolios.reduce((oldest, p) => {
     const t = new Date(p.created_at).getTime();
     return t < oldest ? t : oldest;
@@ -407,7 +410,7 @@ function buildSummary(portfolios) {
   breakdownHtml += '</div>';
 
   const totalOpen = portfolios.reduce((a,p) => a + (p.positions||[]).length, 0);
-  const totalClosed = portfolios.reduce((a,p) => a + ((p.wins||0)+(p.losses||0)), 0);
+  const totalClosed = portfolios.reduce((a,p) => a + (p.closed ? p.closed.length : 0), 0);
 
   document.getElementById('summaryBanner').innerHTML = `
     <div class="stat-card"><div class="label">Total Portfolios</div><div class="value blue">${total}</div></div>
@@ -425,11 +428,17 @@ function buildSummary(portfolios) {
 }
 
 function buildEquityChart(equityHistory, containerId) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
   if (!equityHistory || equityHistory.length < 2) {
-    document.getElementById(containerId).innerHTML = '<div class="empty-state">Insufficient data for chart</div>';
+    container.innerHTML = '<div class="empty-state">Insufficient data for chart</div>';
     return;
   }
-  const values = equityHistory.map(e => e.equity);
+  const values = equityHistory.map(e => e.equity).filter(v => v != null && isFinite(v));
+  if (values.length < 2) {
+    container.innerHTML = '<div class="empty-state">Insufficient data for chart</div>';
+    return;
+  }
   const minV = Math.min(...values);
   const maxV = Math.max(...values);
   const range = maxV - minV || 1;
@@ -449,7 +458,7 @@ function buildEquityChart(equityHistory, containerId) {
 
   const areaD = pathD + ` L${(padX + (values.length-1)*stepX).toFixed(1)},${h} L${padX},${h} Z`;
 
-  document.getElementById(containerId).innerHTML = `
+  container.innerHTML = `
     <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
       <defs>
         <linearGradient id="grad_${containerId}" x1="0" y1="0" x2="0" y2="1">
@@ -574,9 +583,14 @@ function buildLifetimeStats(p) {
 
 function calcLiveEquity(p) {
   // Recalculate equity using live prices instead of stale snapshots
-  var realized = p.closed ? p.closed.reduce(function(a, t) { return a + (t.pnl_usd || 0); }, 0) : 0;
+  // Formula: cash + sum(open position size_usd) + sum(open unrealized PnL)
+  // This matches the backend's equity = cash + allocated + unrealized
+  // Cash already reflects all realized gains/losses and entry costs
+  var cash = p.cash || 0;
+  var allocated = 0;
   var unrealized = 0;
   (p.positions || []).forEach(function(pos) {
+    allocated += (pos.size_usd || 0);
     var livePrice = livePrices[pos.symbol] || pos.current_price || pos.entry_price;
     var entry = pos.entry_price || 0;
     var size = pos.size_usd || 0;
@@ -589,9 +603,7 @@ function calcLiveEquity(p) {
       unrealized += (pos.pnl_usd || 0);
     }
   });
-  var comm = p.total_commission || 0;
-  var slip = p.total_slippage || 0;
-  return p.initial_capital + realized + unrealized - comm - slip;
+  return cash + allocated + unrealized;
 }
 
 function buildPortfolioCard(p, idx) {
@@ -609,12 +621,13 @@ function buildPortfolioCard(p, idx) {
     }
     return a + (pos.pnl_usd || 0);
   }, 0);
-  const realizedPnl = p.closed ? p.closed.reduce((a, t) => a + (t.pnl_usd || 0), 0) : 0;
+  const realizedPnl = p.closed ? p.closed.reduce((a, t) => a + (t.net_pnl_usd != null ? t.net_pnl_usd : (t.pnl_usd || 0)), 0) : 0;
   const holdingsValue = p.positions.reduce((a, pos) => a + (pos.size_usd || 0), 0);
-  const closedCount = (p.wins || 0) + (p.losses || 0);
+  const closedCount = p.closed ? p.closed.length : 0;
   const openCount = (p.positions || []).length;
   const totalTrades = closedCount + openCount;
-  const wr = closedCount > 0 ? (p.wins / closedCount * 100) : (openCount > 0 ? '--' : '--');
+  const wins = p.closed ? p.closed.filter(t => (t.net_pnl_usd !== undefined ? t.net_pnl_usd : (t.pnl_usd || 0)) > 0).length : 0;
+  const wr = closedCount > 0 ? (wins / closedCount * 100) : (openCount > 0 ? '--' : '--');
   const sharpe = calcSharpe(p.equity_history);
   const pf = calcProfitFactor(p.closed);
   const cat = getCategory(p.id);
@@ -719,6 +732,7 @@ function buildPortfolioCard(p, idx) {
 
 function toggleCard(id) {
   const card = document.querySelector(`.port-card[data-id="${id}"]`);
+  if (!card) return;
   const wasOpen = card.classList.contains('open');
   card.classList.toggle('open');
   if (!wasOpen) {
@@ -742,8 +756,10 @@ function renderPortfolios() {
   });
 
   filtered.sort((a, b) => {
-    const aPnl = (a.equity - a.initial_capital) / a.initial_capital * 100;
-    const bPnl = (b.equity - b.initial_capital) / b.initial_capital * 100;
+    const aEq = calcLiveEquity(a);
+    const bEq = calcLiveEquity(b);
+    const aPnl = (aEq - a.initial_capital) / a.initial_capital * 100;
+    const bPnl = (bEq - b.initial_capital) / b.initial_capital * 100;
     const aTrades = (a.wins||0) + (a.losses||0);
     const bTrades = (b.wins||0) + (b.losses||0);
     switch(sortBy) {
@@ -859,15 +875,19 @@ async function fetchBinance(cryptoSyms) {
   });
   var binanceSyms = Object.keys(symMap);
   if (binanceSyms.length === 0) return { filled: 0, total: 0 };
-  var url = 'https://api.binance.com/api/v3/ticker/price?symbols=' + encodeURIComponent(JSON.stringify(binanceSyms));
-  var resp = await fetch(url, { signal: AbortSignal.timeout(5000) });
-  if (!resp.ok) throw new Error('Binance HTTP ' + resp.status);
-  var data = await resp.json();
   var filled = 0;
-  data.forEach(function(t) {
-    var origSym = symMap[t.symbol] || t.symbol;
-    if (setLivePrice(origSym, parseFloat(t.price))) filled++;
-  });
+  // Chunk to avoid URL length limits (Binance rejects >40 symbols in one call)
+  for (var chunk = 0; chunk < binanceSyms.length; chunk += 40) {
+    var batch = binanceSyms.slice(chunk, chunk + 40);
+    var url = 'https://api.binance.com/api/v3/ticker/price?symbols=' + encodeURIComponent(JSON.stringify(batch));
+    var resp = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    if (!resp.ok) throw new Error('Binance HTTP ' + resp.status);
+    var data = await resp.json();
+    data.forEach(function(t) {
+      var origSym = symMap[t.symbol] || t.symbol;
+      if (setLivePrice(origSym, parseFloat(t.price))) filled++;
+    });
+  }
   return { filled: filled, total: binanceSyms.length };
 }
 
@@ -956,7 +976,7 @@ async function fetchStockPrices(stockSyms) {
         if (livePrices[sym]) return;
         var spark = (data.spark && data.spark.result) ? data.spark.result.find(function(r) { return r.symbol === sym; }) : null;
         var close = spark && spark.response && spark.response[0] && spark.response[0].meta ? spark.response[0].meta.regularMarketPrice : null;
-        if (close && close > 0) { livePrices[sym] = close; count++; }
+        if (close && close > 0 && isFinite(close)) { livePrices[sym] = close; count++; }
       } catch(e) {}
     });
     return count;
@@ -996,7 +1016,7 @@ async function fetchStockPrices(stockSyms) {
       var resp3 = await fetch(ccUrl, { signal: AbortSignal.timeout(3000) });
       if (resp3.ok) {
         var d = await resp3.json();
-        if (d.USD && d.USD > 0) { livePrices[sym] = d.USD; filled++; }
+        if (d.USD && d.USD > 0 && isFinite(d.USD)) { livePrices[sym] = d.USD; filled++; }
       }
     } catch(e) {}
   }
@@ -1103,18 +1123,28 @@ function startCountdown() {
 
 async function manualRefreshPrices() {
   var btn = document.getElementById('priceRefreshBtn');
-  btn.disabled = true;
-  btn.classList.add('refreshing');
+  if (btn) { btn.disabled = true; btn.classList.add('refreshing'); }
   var allSymbols = new Set();
   allPortfolios.forEach(function(p) {
     (p.positions || []).forEach(function(pos) { allSymbols.add(pos.symbol); });
   });
-  livePrices = {};
-  await fetchLivePrices([...allSymbols]);
+  var previousPrices = Object.assign({}, livePrices);
+  try {
+    livePrices = {};
+    await fetchLivePrices([...allSymbols]);
+    if (Object.keys(livePrices).length === 0 && Object.keys(previousPrices).length > 0) {
+      livePrices = previousPrices;
+      updatePriceStatus('stale', 'Refresh got no data — showing last known prices', priceSource);
+    }
+  } catch(e) {
+    console.error('[Price] Manual refresh failed:', e.message);
+    livePrices = previousPrices;
+    updatePriceStatus('offline', 'Refresh failed: ' + e.message + ' — using last known prices', null);
+  }
+  buildSummary(allPortfolios);
   renderPortfolios();
   if (rollupVisible) buildRollup();
-  btn.disabled = false;
-  btn.classList.remove('refreshing');
+  if (btn) { btn.disabled = false; btn.classList.remove('refreshing'); }
   // Reset auto-refresh timer
   if (priceRefreshTimer) clearInterval(priceRefreshTimer);
   priceRefreshTimer = setInterval(autoRefreshPrices, PRICE_REFRESH_INTERVAL * 1000);
@@ -1126,8 +1156,20 @@ async function autoRefreshPrices() {
     (p.positions || []).forEach(function(pos) { allSymbols.add(pos.symbol); });
   });
   if (allSymbols.size === 0) return;
-  livePrices = {};
-  await fetchLivePrices([...allSymbols]);
+  var previousPrices = Object.assign({}, livePrices);
+  try {
+    livePrices = {};
+    await fetchLivePrices([...allSymbols]);
+    if (Object.keys(livePrices).length === 0 && Object.keys(previousPrices).length > 0) {
+      livePrices = previousPrices;
+      updatePriceStatus('stale', 'Refresh returned no data — showing last known prices', priceSource);
+    }
+  } catch(e) {
+    console.error('[Price] Auto-refresh failed:', e.message);
+    livePrices = previousPrices;
+    updatePriceStatus('offline', 'Auto-refresh failed: ' + e.message + ' — using last known prices', null);
+  }
+  buildSummary(allPortfolios);
   renderPortfolios();
   if (typeof rollupVisible !== 'undefined' && rollupVisible) buildRollup();
 }
@@ -1380,7 +1422,7 @@ async function init() {
   grid.innerHTML = '<div class="loading"><div class="spinner"></div><div>Loading portfolio data...</div></div>';
 
   try {
-    const resp = await fetch('data/claudes_test_state.json');
+    const resp = await fetch('data/claudes_test_state.json', { signal: AbortSignal.timeout(15000) });
     if (!resp.ok) throw new Error('HTTP ' + resp.status + ': ' + resp.statusText);
     const data = await resp.json();
 
@@ -1402,8 +1444,8 @@ async function init() {
         ...p,
         id: p.id || id,
         closed: closed,
-        wins: p.wins || wins,
-        losses: p.losses || losses,
+        wins: wins,
+        losses: losses,
         resets: p.resets || (p.reset_history || []).length || 0,
         status: status,
         positions: p.positions || [],
@@ -1437,14 +1479,18 @@ async function init() {
       });
     });
     const lastStr = latestTs > 0 ? new Date(latestTs).toLocaleString('en-US', {timeZone:'America/New_York'}) + ' EST' : 'N/A';
-    document.getElementById('genTime').textContent = 'Data as of: ' + lastStr + ' | Viewed: ' + new Date().toLocaleString('en-US', {timeZone:'America/New_York'}) + ' EST';
+    const dataAgeHrs = latestTs > 0 ? (Date.now() - latestTs) / 3600000 : 0;
+    const staleWarning = dataAgeHrs > 24 ? ' | <span style="color:var(--red);font-weight:600">WARNING: Backend data is ' + Math.round(dataAgeHrs) + 'h old!</span>' : (dataAgeHrs > 6 ? ' | <span style="color:var(--yellow)">Backend data is ' + Math.round(dataAgeHrs) + 'h old</span>' : '');
+    document.getElementById('genTime').innerHTML = 'Data as of: ' + lastStr + ' | Viewed: ' + new Date().toLocaleString('en-US', {timeZone:'America/New_York'}) + ' EST' + staleWarning;
 
     // Update tab counts
     const counts = {};
     allPortfolios.forEach(p => { const c = getCategory(p.id); counts[c] = (counts[c]||0) + 1; });
+    const cryptoCount = allPortfolios.length - (counts['noncrypto'] || 0);
     document.querySelectorAll('.tab-btn').forEach(b => {
       const tab = b.dataset.tab;
       if (tab === 'all') b.textContent = 'All (' + allPortfolios.length + ')';
+      else if (tab === 'crypto') b.textContent = 'Crypto Only (' + cryptoCount + ')';
       else if (counts[tab] != null) b.textContent = b.textContent.replace(/\(\d+\)/, '(' + counts[tab] + ')');
     });
 

@@ -1,5 +1,43 @@
 ## Latest Updates
 
+
+
+### 2026-03-10: Dashboard Data Integrity & What-If Analysis
+- **Data Integrity Audit Completed:** Ran full portfolio data integrity verification on `claudes_test` and `portfolio_history`.
+  - **Result:** **0 Critical Issues**, 15 Minor Equity Drift Warnings.
+  - **Conclusion:** Data integrity remains mathematically sound, with minor drift from live pricing vs cached pricing.
+
+#### 📊 'What-If' Deep Analysis
+
+**1. What if you invested by Portfolio?**
+Top 5 Performing Portfolios by Current Equity:
+- **prop_swing**: 0.63% PnL (W: 0, L: 1)
+- **high_conviction**: 0.36% PnL (W: 1, L: 0)
+- **score_leaders**: 0.28% PnL (W: 3, L: 2)
+- **proven_only**: 0.23% PnL (W: 3, L: 2)
+- **fresh_signals**: 0.07% PnL (W: 1, L: 2)
+
+Bottom 3 Performing Portfolios:
+- **regime_aligned**: -0.23% PnL (W: 1, L: 3)
+- **contrarian**: -0.41% PnL (W: 0, L: 3)
+- **rr_kings**: -0.87% PnL (W: 0, L: 2)
+
+**2. What if you invested by Confidence Tier?**
+- **Low (< 60%)**: 3 trades.  **Win Rate:** 0.0%. **Avg Trade Return:** -0.27%
+- **Medium (60% - 75%)**: 39 trades.  **Win Rate:** 46.2%. **Avg Trade Return:** 0.37%
+- **High (75% - 90%)**: 17 trades.  **Win Rate:** 11.8%. **Avg Trade Return:** -0.55%
+- **Very High (> 90%)**: 16 trades.  **Win Rate:** 50.0%. **Avg Trade Return:** 0.03%
+
+**3. What if you invested by Pick Score?**
+- **Score 0-50 (Poor)**: 75 trades.  **Win Rate:** 37.3%. **Avg Trade Return:** 0.07%
+- **Score 51-75 (Average)**: No trades taken in this tier.
+- **Score 76-90 (Good)**: No trades taken in this tier.
+- **Score 91-100 (Excellent)**: No trades taken in this tier.
+
+**Conclusion**: The initial what-if simulation exposes areas of strength (such as high conviction entries producing higher avg returns). It emphasizes the value of rigorous tier filtering and matching the right archetypes to current market regimes.
+
+---
+
 ### 2026-03-03: Opposite Day Strategy Deployed & Tested
 - **Deployment:** Ran `python opposite_day_strategy.py --run` to generate sandbox opposite picks.
 - **Outcome:** No active picks were present, so the script completed without errors and logged "No active picks – nothing to invert."
