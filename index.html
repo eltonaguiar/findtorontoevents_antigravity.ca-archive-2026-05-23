@@ -532,6 +532,21 @@
   .price-value.tp { color: var(--green); }
   .price-value.sl { color: var(--red); }
 
+  .live-dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    background: var(--green);
+    border-radius: 50%;
+    animation: livePulse 1.5s ease-in-out infinite;
+    margin-left: 2px;
+    vertical-align: middle;
+  }
+  @keyframes livePulse {
+    0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(34,197,94,0.4); }
+    50% { opacity: 0.6; box-shadow: 0 0 0 4px rgba(34,197,94,0); }
+  }
+
   .pick-footer {
     display: flex;
     align-items: center;
@@ -1515,6 +1530,7 @@ let closedPicks   = [];
 let strategyPerf  = {};
 let premiumData   = {};  // premium_signals.json — has generated_at scan timestamp
 let refreshTimer  = REFRESH_INTERVAL;
+let hoverTimeout  = null;  // tooltip hover delay timer
 
 // ── FETCH HELPERS ────────────────────────────────────────────────────────────
 async function fetchJSON(url) {
@@ -1547,9 +1563,103 @@ async function loadAllData() {
     renderAll();
     resetRefreshTimer();
 
+    // Fetch live prices for active picks (non-blocking)
+    fetchLivePrices().catch(() => {});
+
   } catch(e) {
     setLastUpdated('Error: ' + e.message);
     showErrorState(e.message);
+  }
+}
+
+// ── LIVE PRICE FETCHER ─────────────────────────────────────────────────────
+// Converts alpha engine symbols (XXX-USD) to Binance (XXXUSDT) and fetches live prices
+function symbolToBinance(sym) {
+  if (!sym) return null;
+  const s = sym.toUpperCase().replace(/-USD$/, '').replace(/USDT$/, '').replace(/USD$/, '');
+  if (!s || /^[A-Z]{1,5}$/.test(s) === false) return null;
+  // Skip stock tickers (no Binance pair)
+  const stocks = new Set(['SPY','QQQ','AAPL','TSLA','MSFT','GME','AMC','COIN','NVDA']);
+  if (stocks.has(s)) return null;
+  return s + 'USDT';
+}
+
+async function fetchLivePrices() {
+  if (activePicks.length === 0) return;
+
+  // Collect unique Binance symbols from active picks
+  const symMap = {};  // binanceSymbol -> [pickIndices]
+  activePicks.forEach((p, i) => {
+    const bSym = symbolToBinance(p.symbol);
+    if (bSym) {
+      if (!symMap[bSym]) symMap[bSym] = [];
+      symMap[bSym].push(i);
+    }
+  });
+
+  const symbols = Object.keys(symMap);
+  if (symbols.length === 0) return;
+
+  // Binance batch ticker API (up to 100 symbols)
+  try {
+    const url = 'https://api.binance.com/api/v3/ticker/price?symbols=' +
+      encodeURIComponent(JSON.stringify(symbols));
+    const resp = await fetch(url, { cache: 'no-store' });
+    if (!resp.ok) throw new Error(`Binance ${resp.status}`);
+    const data = await resp.json();
+
+    let updated = 0;
+    for (const item of data) {
+      const price = parseFloat(item.price);
+      const indices = symMap[item.symbol];
+      if (!indices || isNaN(price)) continue;
+      for (const idx of indices) {
+        const p = activePicks[idx];
+        p.current_price = price;
+        p._live_price = price;
+        p._live_ts = Date.now();
+        // Recalculate unrealized P&L
+        const entry = parseFloat(p.entry_price || p.verified_entry_price);
+        if (entry && entry > 0) {
+          const direction = (p.signal_type === 'SELL' || p.signal_type === 'SHORT') ? -1 : 1;
+          p.unrealized_pnl_pct = direction * (price - entry) / entry;
+        }
+        updated++;
+      }
+    }
+
+    if (updated > 0) {
+      renderPicks();  // Re-render with live prices
+      console.log(`[Live Prices] Updated ${updated} picks from Binance`);
+    }
+  } catch (e) {
+    // Fallback: try OKX for any missed symbols
+    try {
+      for (const bSym of symbols) {
+        const instId = bSym.replace('USDT', '-USDT');
+        const resp = await fetch(`https://www.okx.com/api/v5/market/ticker?instId=${instId}`, { cache: 'no-store' });
+        if (!resp.ok) continue;
+        const d = await resp.json();
+        const last = d?.data?.[0]?.last;
+        if (!last) continue;
+        const price = parseFloat(last);
+        const indices = symMap[bSym];
+        if (!indices || isNaN(price)) continue;
+        for (const idx of indices) {
+          const p = activePicks[idx];
+          p.current_price = price;
+          p._live_price = price;
+          p._live_ts = Date.now();
+          const entry = parseFloat(p.entry_price || p.verified_entry_price);
+          if (entry && entry > 0) {
+            const direction = (p.signal_type === 'SELL' || p.signal_type === 'SHORT') ? -1 : 1;
+            p.unrealized_pnl_pct = direction * (price - entry) / entry;
+          }
+        }
+      }
+      renderPicks();
+    } catch { /* silent fallback failure */ }
+    console.warn('[Live Prices] Binance failed, tried OKX fallback:', e.message);
   }
 }
 
@@ -3112,12 +3222,23 @@ function getFilteredPicks() {
   else if (filterState.status === 'closed') base = closedPicks.map(p => ({...p, _closed: true}));
   else base = [...activePicks, ...closedPicks.map(p => ({...p, _closed: true}))];
 
-  return base.filter(p => {
+  const filtered = base.filter(p => {
     if (filterState.category !== 'all' && p.category !== filterState.category) return false;
     if (filterState.direction !== 'all' && p.signal_type !== filterState.direction) return false;
     if (filterState.strategy !== 'all' && p.strategy !== filterState.strategy) return false;
     return true;
   });
+
+  // Sort newest first by entry timestamp
+  filtered.sort((a, b) => {
+    const tA = parseTsLoose(getEntryTs(a));
+    const tB = parseTsLoose(getEntryTs(b));
+    const msA = tA ? tA.getTime() : 0;
+    const msB = tB ? tB.getTime() : 0;
+    return msB - msA;
+  });
+
+  return filtered;
 }
 
 // ── GLOSSARY & TOOLTIPS ───────────────────────────────────────────────────────
@@ -3731,6 +3852,10 @@ function renderPicks() {
           <div class="price-label">Entry</div>
           <div class="price-value">${entry}</div>
         </div>
+        ${!p._closed && p._live_price ? `<div class="price-item">
+          <div class="price-label" style="color:var(--green);">Now <span class="live-dot"></span></div>
+          <div class="price-value" style="color:${p._live_price >= parseFloat(p.entry_price || p.verified_entry_price || 0) ? 'var(--green)' : 'var(--red)'};">${formatPrice(p._live_price)}</div>
+        </div>` : ''}
         <div class="price-item">
           <div class="price-label">TP</div>
           <div class="price-value tp">${tp}</div>
@@ -3760,8 +3885,45 @@ function renderPicks() {
 
   container.innerHTML = cards;
 
-  // Wire up tooltip click handlers via event delegation
-  container.addEventListener('click', (e) => {
+  // Wire up tooltip handlers via event delegation (click + hover)
+  // Remove old listeners by replacing container's event target
+  const freshContainer = container.cloneNode(true);
+  container.parentNode.replaceChild(freshContainer, container);
+  const picksContainer = freshContainer;
+
+  // Hover tooltips for tip-trigger and jargon elements
+  // (hoverTimeout is module-scoped so tooltip hover handlers can reference it across renders)
+  picksContainer.addEventListener('mouseover', (e) => {
+    const trigger = e.target.closest('.tip-trigger,.jargon');
+    if (!trigger) return;
+    clearTimeout(hoverTimeout);
+    hoverTimeout = setTimeout(() => {
+      const term = trigger.dataset.jargon;
+      if (term && JARGON[term]) {
+        showTooltip(trigger, term, JARGON[term], '');
+      }
+    }, 200);
+  });
+  picksContainer.addEventListener('mouseout', (e) => {
+    const trigger = e.target.closest('.tip-trigger,.jargon');
+    if (trigger) {
+      clearTimeout(hoverTimeout);
+      // Hide after a short delay (allows moving to tooltip)
+      hoverTimeout = setTimeout(() => {
+        if (!tooltipEl.matches(':hover')) hideTooltip();
+      }, 300);
+    }
+  });
+  // Keep tooltip visible when hovering over it (only wire once)
+  if (!tooltipEl._hoverWired) {
+    tooltipEl._hoverWired = true;
+    tooltipEl.addEventListener('mouseover', () => clearTimeout(hoverTimeout));
+    tooltipEl.addEventListener('mouseout', () => {
+      hoverTimeout = setTimeout(hideTooltip, 300);
+    });
+  }
+
+  picksContainer.addEventListener('click', (e) => {
     // Strategy name tooltip
     const stratEl = e.target.closest('.strategy-name-tip');
     if (stratEl) {
