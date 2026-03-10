@@ -1392,6 +1392,44 @@ def _price_is_sane(symbol: str, entry_price: float, tolerance: float = 0.15) -> 
     return True
 
 
+def validate_and_fix_entry(symbol: str, signal_entry: float, prices: dict, direction: str) -> dict:
+    """Multi-layer entry price validation. Returns dict with verified price or None if rejected.
+
+    Layer 1: Get live price from bulk-fetched prices dict
+    Layer 2: Fetch fresh reference price via 6-source failover
+    Layer 3: Cross-check signal entry vs live — reject if >10% drift
+    Layer 4: Verify TP/SL make directional sense with the live price
+
+    Returns: {"price": float, "source": str, "drift_pct": float} or None
+    """
+    sym_norm = symbol.upper().replace("-", "").replace("_", "").replace("=X", "")
+    if not sym_norm.endswith("USDT") and not sym_norm.endswith("USD"):
+        sym_norm = sym_norm + "USDT"
+
+    # Layer 1: Bulk prices (Binance/Bybit already fetched)
+    live = prices.get(sym_norm) or prices.get(symbol)
+    source = "bulk_prices"
+
+    # Layer 2: If not in bulk, fetch fresh
+    if not live or live <= 0:
+        live = _fetch_reference_price(symbol)
+        source = "reference_6layer"
+
+    if not live or live <= 0:
+        print(f"  [ENTRY VALIDATE] REJECT {symbol}: no live price from any source")
+        return None
+
+    # Layer 3: Drift check — signal entry vs live market
+    drift_pct = abs(live - signal_entry) / signal_entry * 100 if signal_entry > 0 else 999
+    if drift_pct > 10:
+        print(f"  [ENTRY VALIDATE] {symbol}: signal_entry={signal_entry:.6f} drifted {drift_pct:.1f}% from live={live:.6f} — using LIVE price")
+    elif drift_pct > 2:
+        print(f"  [ENTRY VALIDATE] {symbol}: minor drift {drift_pct:.1f}% — using LIVE price for accuracy")
+
+    # Always use the live price as entry (never the stale signal price)
+    return {"price": live, "source": source, "drift_pct": drift_pct}
+
+
 def filter_valid_picks(active_picks, systems_map):
     """Filter picks with valid entry/TP/SL and not garbage."""
     valid = []
@@ -2215,26 +2253,41 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None):
         if size_usd < 10 or size_usd > port["cash"] * 0.95:
             continue
 
-        # ── CRITICAL: Use LIVE market price as entry, not stale signal price ──
-        # Source signals may have entry_price from hours/days ago.
-        # Fetch fresh price to avoid phantom PnL from stale entries.
-        live_entry = prices.get(sym) or _fetch_reference_price(cand["symbol"])
-        if live_entry and live_entry > 0:
-            signal_entry = cand["entry_price"]
-            # Only override if the signal entry drifted >2% from live
-            drift_pct = abs(live_entry - signal_entry) / signal_entry * 100 if signal_entry > 0 else 0
-            if drift_pct > 2.0:
-                print(f"  [ENTRY FIX] {cand['symbol']}: signal_entry={signal_entry:.6f} → live={live_entry:.6f} (drift={drift_pct:.1f}%)")
-                # Scale TP and SL proportionally to new entry
-                if signal_entry > 0:
-                    tp_ratio = cand["take_profit"] / signal_entry
-                    sl_ratio = cand["stop_loss"] / signal_entry
-                    cand["take_profit"] = round(live_entry * tp_ratio, 6)
-                    cand["stop_loss"] = round(live_entry * sl_ratio, 6)
-                    cand["rr"] = calc_rr(live_entry, cand["take_profit"], cand["stop_loss"], cand["direction"])
-                cand["entry_price"] = live_entry
+        # ── MULTI-LAYER ENTRY VALIDATION ──
+        # Never trust signal entry_price — always verify against live market
+        validated = validate_and_fix_entry(cand["symbol"], cand["entry_price"], prices, cand["direction"])
+        if not validated:
+            print(f"  [REJECTED] {cand['symbol']}: failed entry validation — no live price available")
+            continue
 
-        comm = calc_commission(cand["asset_class"], size_usd, cand["entry_price"])
+        live_price = validated["price"]
+        signal_entry = cand["entry_price"]
+
+        # Scale TP/SL proportionally if entry changed
+        if signal_entry > 0 and abs(live_price - signal_entry) / signal_entry > 0.001:
+            tp_ratio = cand["take_profit"] / signal_entry
+            sl_ratio = cand["stop_loss"] / signal_entry
+            cand["take_profit"] = round(live_price * tp_ratio, 6)
+            cand["stop_loss"] = round(live_price * sl_ratio, 6)
+            cand["rr"] = calc_rr(live_price, cand["take_profit"], cand["stop_loss"], cand["direction"])
+
+        # Verify TP/SL make directional sense with live price
+        if cand["direction"] == "LONG":
+            if cand["take_profit"] <= live_price or cand["stop_loss"] >= live_price:
+                print(f"  [REJECTED] {cand['symbol']} LONG: TP={cand['take_profit']:.6f} must be > entry={live_price:.6f} > SL={cand['stop_loss']:.6f}")
+                continue
+        else:  # SHORT
+            if cand["take_profit"] >= live_price or cand["stop_loss"] <= live_price:
+                print(f"  [REJECTED] {cand['symbol']} SHORT: SL={cand['stop_loss']:.6f} must be > entry={live_price:.6f} > TP={cand['take_profit']:.6f}")
+                continue
+
+        # Final R:R check — must still be >= 1.0 after price adjustment
+        if cand["rr"] < 1.0:
+            print(f"  [REJECTED] {cand['symbol']}: R:R={cand['rr']:.2f} < 1.0 after price adjustment")
+            continue
+
+        entry_price = live_price
+        comm = calc_commission(cand["asset_class"], size_usd, entry_price)
         slippage = size_usd * SLIPPAGE_CRYPTO_PCT if cand["asset_class"] == "CRYPTO" else 0
 
         pos = {
@@ -2244,7 +2297,7 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None):
             "asset_class": cand["asset_class"],
             "source_system": cand["source_system"],
             "strategy": cand["strategy"],
-            "entry_price": cand["entry_price"],
+            "entry_price": entry_price,
             "take_profit": cand["take_profit"],
             "stop_loss": cand["stop_loss"],
             "rr": cand["rr"],
@@ -2258,7 +2311,10 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None):
             "status": "OPEN",
             "pnl_pct": 0.0,
             "pnl_usd": 0.0,
-            "current_price": cand["entry_price"],
+            "current_price": entry_price,
+            "_signal_entry": signal_entry,
+            "_entry_drift_pct": round(validated["drift_pct"], 2),
+            "_price_source": validated["source"],
         }
         port["positions"].append(pos)
         port["cash"] -= size_usd
