@@ -69,14 +69,14 @@ jobs:
           put STOCKS/algorithm-competition.html
 
           # Upload Portfolio Challenge files to /audit_dashboard/
-          mkdir audit_dashboard
+          mkdir -p $REMOTE_BASE/audit_dashboard
+          mkdir -p $REMOTE_BASE/audit_dashboard/data
           cd $REMOTE_BASE/audit_dashboard
           put audit_dashboard/claudes_test.html
           put audit_dashboard/portfolio_history.html
           put audit_dashboard/BLUEPRINT.md
           put audit_dashboard/LEARNINGS.md
           put audit_dashboard/trading_blueprint.html
-          mkdir data
           cd $REMOTE_BASE/audit_dashboard/data
           put audit_dashboard/data/claudes_test_state.json
           put audit_dashboard/data/claudes_test_dashboard.json
