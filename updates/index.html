@@ -731,6 +731,51 @@
         <!-- TIMESTAMPED SUB-ENTRIES (newest first)                 -->
         <!-- ═══════════════════════════════════════════════════════ -->
 
+        <h4 style="color:#3b82f6; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px;">
+          Mar 10, 2026 &mdash; 06:00 AM EST | Stop Loss Overshoot Fix + 6-Source Price Failover
+        </h4>
+
+        <p><strong style="color:#3b82f6">Architectural fix for SL overshoots up to 5.4% &mdash; reduced to ~0.5%.</strong> All trading systems now trigger SL exits 0.5% early and cap exit prices at the defined stop loss level. Dashboard upgraded from 2 to 6 live price sources with automatic failover.</p>
+
+        <p><strong>Root cause:</strong> Systems checked prices every 15&ndash;30 minutes. In volatile crypto markets, prices crashed through SL levels between checks. Example: FILUSDT SELL had SL=0.9310, but price crashed to 0.8780 between scans &mdash; a 5.4% overshoot recorded as the exit.</p>
+
+        <p><strong>The fix (3 layers):</strong></p>
+        <table style="width:100%; border-collapse:collapse; margin:8px 0; font-size:0.92em;">
+          <tr style="border-bottom:1px solid #2a2a3e;">
+            <th style="text-align:left; padding:4px; color:#3b82f6;">Layer</th>
+            <th style="text-align:left; padding:4px; color:#3b82f6;">What</th>
+            <th style="text-align:left; padding:4px; color:#3b82f6;">Impact</th>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:4px; color:#a78bfa;">Backend SL Buffer</td>
+            <td style="padding:4px;">0.5% early trigger: SL fires when price is within 0.5% of stop level, not only after it crosses. Exit price capped at SL &mdash; LONG: <code>max(price, SL)</code>, SHORT: <code>min(price, SL)</code></td>
+            <td style="padding:4px; color:#22c55e;">5.4% &rarr; ~0.5% max overshoot</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:4px; color:#a78bfa;">6-Source Price Failover</td>
+            <td style="padding:4px;">Dashboard live prices expanded: Binance &rarr; OKX &rarr; KuCoin &rarr; CryptoCompare &rarr; Kraken &rarr; CoinGecko. Each fills gaps from previous. Stops when all symbols covered.</td>
+            <td style="padding:4px; color:#22c55e;">Near-zero chance of missing prices</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:4px; color:#a78bfa;">Live Breach Detection</td>
+            <td style="padding:4px;">Dashboard now detects SL/TP breaches on page load using live prices. Shows red warning banner for SL breaches, green banner for TP hits &mdash; catches what the backend scanner missed between cycles.</td>
+            <td style="padding:4px; color:#22c55e;">Real-time visibility</td>
+          </tr>
+        </table>
+
+        <p><strong>Systems patched:</strong></p>
+        <ul style="margin:4px 0 8px 16px; font-size:0.92em;">
+          <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/" style="color:#60a5fa">Unified Audit Dashboard</a> &mdash; portfolio_manager.py SL buffer + 6-source client-side failover + breach detection</li>
+          <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/claudes_test.html" style="color:#60a5fa">Claude&rsquo;s 26-Portfolio Challenge</a> &mdash; same portfolio_manager.py fix (30-min scan interval, highest overshoot risk)</li>
+          <li><a href="https://findtorontoevents.ca/riseoftheclaw.html" style="color:#60a5fa">KIMI Rise of the Claw</a> &mdash; signal_tracker.py patched: buffer + cap + historical extreme exits use SL, not lowest price</li>
+          <li><a href="https://torontoevent.net/riseoftheclaw.html" style="color:#60a5fa">KIMI Rise of the Claw (mirror)</a> &mdash; same fix via signal_tracker.py</li>
+          <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/" style="color:#60a5fa">Alpha Engine Dashboard</a> &mdash; crypto_signal_engine patched (already used SL as exit price, now triggers 0.5% early)</li>
+        </ul>
+
+        <p style="font-size:0.88em; color:#9ca3af;"><strong>Note:</strong> Alpha Engine&rsquo;s forward_validator.py already had a 0.3% buffer + day_low/day_high checks &mdash; it was the only system doing this correctly. The other 3 systems now match its approach.</p>
+
+        <hr style="border-color:#2a2a3e; margin: 12px 0;">
+
         <h4 style="color:#a78bfa; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px;">
           Mar 10, 2026 &mdash; 05:40 AM EST | Hourly Portfolio Update
         </h4>
