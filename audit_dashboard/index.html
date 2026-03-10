@@ -822,41 +822,138 @@ const SYS_DEDUP_GROUPS = {
   'aggregators': ['aggregated_picks','signal_aggregator','super_signals'],
 };
 
-// ── Live Price Updater — fetches current prices and updates PnL ──
+// ── Live Price Updater — 6-source failover + SL/TP breach detection ──
+// Sources: Binance → OKX → KuCoin → CryptoCompare → Kraken → CoinGecko
+const SL_BUFFER_PCT = 0.005; // 0.5% early trigger to prevent overshoot
+
+async function _tryBinance(priceMap) {
+  const resp = await fetch('https://api.binance.com/api/v3/ticker/price');
+  if (!resp.ok) return 0;
+  const tickers = await resp.json();
+  let n = 0;
+  for (const t of tickers) { priceMap[t.symbol] = parseFloat(t.price); n++; }
+  return n;
+}
+async function _tryOKX(priceMap, syms) {
+  // OKX uses INST-ID format like BTC-USDT
+  const resp = await fetch('https://www.okx.com/api/v5/market/tickers?instType=SPOT');
+  if (!resp.ok) return 0;
+  const data = await resp.json();
+  let n = 0;
+  for (const t of (data.data || [])) {
+    const sym = t.instId.replace(/-/g, ''); // BTC-USDT -> BTCUSDT
+    if (!(sym in priceMap)) { priceMap[sym] = parseFloat(t.last); n++; }
+  }
+  return n;
+}
+async function _tryKuCoin(priceMap) {
+  const resp = await fetch('https://api.kucoin.com/api/v1/market/allTickers');
+  if (!resp.ok) return 0;
+  const data = await resp.json();
+  let n = 0;
+  for (const t of (data.data?.ticker || [])) {
+    const sym = t.symbol.replace(/-/g, ''); // BTC-USDT -> BTCUSDT
+    if (!(sym in priceMap)) { priceMap[sym] = parseFloat(t.last); n++; }
+  }
+  return n;
+}
+async function _tryCryptoCompare(priceMap, syms) {
+  const bases = [...new Set(syms.map(s => s.replace(/USDT$/, '').replace(/USD$/, '')))];
+  if (!bases.length) return 0;
+  const resp = await fetch(`https://min-api.cryptocompare.com/data/pricemulti?fsyms=${bases.join(',')}&tsyms=USD`);
+  if (!resp.ok) return 0;
+  const data = await resp.json();
+  let n = 0;
+  for (const [base, v] of Object.entries(data)) {
+    const sym = base + 'USDT';
+    if (!(sym in priceMap) && v.USD) { priceMap[sym] = v.USD; n++; }
+  }
+  return n;
+}
+async function _tryKraken(priceMap, syms) {
+  const krakenMap = {BTC:'XXBTZUSD',ETH:'XETHZUSD',SOL:'SOLUSD',DOGE:'XDGUSD',XRP:'XXRPZUSD',
+    ADA:'ADAUSD',DOT:'DOTUSD',LINK:'LINKUSD',AVAX:'AVAXUSD',MATIC:'MATICUSD',SHIB:'SHIBUSD'};
+  const pairs = [];
+  for (const s of syms) {
+    const base = s.replace(/USDT$/, '').replace(/USD$/, '');
+    if (krakenMap[base] && !(s in priceMap)) pairs.push(krakenMap[base]);
+  }
+  if (!pairs.length) return 0;
+  const resp = await fetch(`https://api.kraken.com/0/public/Ticker?pair=${pairs.join(',')}`);
+  if (!resp.ok) return 0;
+  const data = await resp.json();
+  let n = 0;
+  const reverseMap = Object.fromEntries(Object.entries(krakenMap).map(([k,v])=>[v,k]));
+  for (const [pair, v] of Object.entries(data.result || {})) {
+    const base = reverseMap[pair];
+    if (base && v.c) {
+      const sym = base + 'USDT';
+      if (!(sym in priceMap)) { priceMap[sym] = parseFloat(v.c[0]); n++; }
+    }
+  }
+  return n;
+}
+async function _tryCoinGecko(priceMap, syms) {
+  const cgMap = {BTC:'bitcoin',ETH:'ethereum',SOL:'solana',DOGE:'dogecoin',XRP:'ripple',
+    ADA:'cardano',DOT:'polkadot',LINK:'chainlink',AVAX:'avalanche-2',MATIC:'matic-network',
+    BNB:'binancecoin',SHIB:'shiba-inu',ATOM:'cosmos',UNI:'uniswap',AAVE:'aave',
+    FIL:'filecoin',INJ:'injective-protocol',NEAR:'near',OP:'optimism',ARB:'arbitrum'};
+  const needed = [];
+  for (const s of syms) {
+    const base = s.replace(/USDT$/, '').replace(/USD$/, '');
+    if (cgMap[base] && !(s in priceMap)) needed.push(cgMap[base]);
+  }
+  if (!needed.length) return 0;
+  const resp = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${needed.join(',')}&vs_currencies=usd`);
+  if (!resp.ok) return 0;
+  const data = await resp.json();
+  let n = 0;
+  const reverseMap = Object.fromEntries(Object.entries(cgMap).map(([k,v])=>[v,k]));
+  for (const [id, v] of Object.entries(data)) {
+    const base = reverseMap[id];
+    if (base && v.usd) {
+      const sym = base + 'USDT';
+      if (!(sym in priceMap)) { priceMap[sym] = v.usd; n++; }
+    }
+  }
+  return n;
+}
+
 async function fetchLivePrices() {
   const picks = D.picks?.active || [];
   if (!picks.length) return;
-  // Collect unique crypto symbols (XXXUSDT format)
   const cryptoSyms = [...new Set(picks
     .filter(p => (p.symbol||'').endsWith('USDT') || (p.symbol||'').endsWith('USD'))
     .map(p => p.symbol.replace(/-/g,''))
   )];
   if (!cryptoSyms.length) return;
   const priceMap = {};
-  // Try Binance first (all prices in one call)
-  try {
-    const resp = await fetch('https://api.binance.com/api/v3/ticker/price');
-    if (resp.ok) {
-      const tickers = await resp.json();
-      for (const t of tickers) priceMap[t.symbol] = parseFloat(t.price);
-    }
-  } catch(e) {}
-  // Fallback: CoinGecko for missing symbols
-  if (Object.keys(priceMap).length === 0) {
+  let source = '';
+
+  // 6-source failover chain — each fills gaps left by previous
+  const sources = [
+    ['Binance', () => _tryBinance(priceMap)],
+    ['OKX', () => _tryOKX(priceMap, cryptoSyms)],
+    ['KuCoin', () => _tryKuCoin(priceMap)],
+    ['CryptoCompare', () => _tryCryptoCompare(priceMap, cryptoSyms)],
+    ['Kraken', () => _tryKraken(priceMap, cryptoSyms)],
+    ['CoinGecko', () => _tryCoinGecko(priceMap, cryptoSyms)]
+  ];
+  const usedSources = [];
+  for (const [name, fn] of sources) {
     try {
-      const ids = cryptoSyms.map(s => s.replace(/USDT$/,'').replace(/USD$/,'').toLowerCase()).join(',');
-      const resp = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd`);
-      if (resp.ok) {
-        const data = await resp.json();
-        for (const [id, v] of Object.entries(data)) {
-          priceMap[id.toUpperCase() + 'USDT'] = v.usd;
-        }
-      }
-    } catch(e) {}
+      const n = await fn();
+      if (n > 0) usedSources.push(name);
+      // Check if we have prices for all needed symbols
+      const missing = cryptoSyms.filter(s => !(s in priceMap) && !(s.replace(/USD$/,'USDT') in priceMap));
+      if (missing.length === 0) break; // All symbols covered
+    } catch(e) { /* try next source */ }
   }
+  source = usedSources.join('+') || 'none';
   if (Object.keys(priceMap).length === 0) return;
-  // Update each pick with live price and recompute PnL
-  let updated = 0;
+
+  // Update each pick with live price, recompute PnL, and detect SL/TP breaches
+  let updated = 0, slBreaches = [], tpBreaches = [];
   for (const p of picks) {
     const sym = (p.symbol||'').replace(/-/g,'');
     const livePrice = priceMap[sym] || priceMap[sym.replace(/USD$/,'USDT')];
@@ -870,11 +967,33 @@ async function fetchLivePrices() {
     } else {
       p.pnl_pct = parseFloat(((livePrice - entry) / entry * 100).toFixed(4));
     }
-    // Recompute TP remaining and SL remaining with live price
+    // SL/TP breach detection with buffer
     const tp = parseFloat(p.take_profit), sl = parseFloat(p.stop_loss);
     if (tp && sl && entry) {
       const tpDist = Math.abs(tp - entry), slDist = Math.abs(sl - entry);
       const total = tpDist + slDist;
+      // Detect SL breaches (with 0.5% buffer for early warning)
+      if (p.direction === 'LONG') {
+        if (livePrice <= sl * (1 + SL_BUFFER_PCT)) {
+          p._slBreached = true;
+          p._breachExit = Math.max(livePrice, sl); // cap at SL
+          slBreaches.push({sym, entry, sl, live: livePrice, exit: p._breachExit, dir: 'LONG', strategy: p.strategy});
+        }
+        if (livePrice >= tp) {
+          p._tpBreached = true;
+          tpBreaches.push({sym, tp, live: livePrice, dir: 'LONG', strategy: p.strategy});
+        }
+      } else {
+        if (livePrice >= sl * (1 - SL_BUFFER_PCT)) {
+          p._slBreached = true;
+          p._breachExit = Math.min(livePrice, sl);
+          slBreaches.push({sym, entry, sl, live: livePrice, exit: p._breachExit, dir: 'SHORT', strategy: p.strategy});
+        }
+        if (livePrice <= tp) {
+          p._tpBreached = true;
+          tpBreaches.push({sym, tp, live: livePrice, dir: 'SHORT', strategy: p.strategy});
+        }
+      }
       if (total > 0) {
         if (p.direction === 'SHORT') {
           const progress = (entry - livePrice) / (entry - tp);
@@ -887,7 +1006,6 @@ async function fetchLivePrices() {
           const slProgress = (entry - livePrice) / (entry - sl);
           p.sl_remaining_pct = parseFloat(Math.max(0, Math.min(100, (1 - slProgress) * 100)).toFixed(1));
         }
-        // Price position for gauge (0=SL, 100=TP)
         if (p.direction === 'SHORT') {
           p.price_position = parseFloat(((entry - livePrice) / total * 100 + slDist/total*100).toFixed(1));
         } else {
@@ -895,6 +1013,9 @@ async function fetchLivePrices() {
         }
       }
     }
+    // Track high/low for historical extremes (Phase 2)
+    p._checkHigh = Math.max(p._checkHigh || entry, livePrice);
+    p._checkLow = Math.min(p._checkLow || entry, livePrice);
     updated++;
   }
   if (updated > 0) {
@@ -904,7 +1025,6 @@ async function fetchLivePrices() {
       const avgActivePnl = activePnls.reduce((a,b) => a+b, 0) / activePnls.length;
       const positiveCount = activePnls.filter(p => p > 0).length;
       const negativeCount = activePnls.filter(p => p <= 0).length;
-      // Add live active PnL card to summary
       const summaryEl = el('summary-cards');
       if (summaryEl) {
         const liveCard = document.createElement('div');
@@ -917,13 +1037,30 @@ async function fetchLivePrices() {
         summaryEl.appendChild(liveSplitCard);
       }
     }
-    // Show live indicator
+    // Show live indicator with source info
     const indicator = document.createElement('span');
     indicator.id = 'live-price-indicator';
     indicator.style.cssText = 'color:#22c55e;font-size:11px;margin-left:8px;';
-    indicator.textContent = `\u26a1 Live prices: ${updated}/${picks.length} picks updated via Binance`;
+    indicator.textContent = `\u26a1 Live prices: ${updated}/${picks.length} via ${source}`;
     const bar = document.querySelector('.filter-bar');
     if (bar) bar.appendChild(indicator);
+    // Show SL breach warnings
+    if (slBreaches.length > 0) {
+      const warnEl = document.createElement('div');
+      warnEl.style.cssText = 'background:#ef444420;border:1px solid #ef4444;border-radius:8px;padding:10px 14px;margin:10px 0;font-size:12px;';
+      warnEl.innerHTML = `<strong style="color:#ef4444">\u26a0 ${slBreaches.length} SL Breach${slBreaches.length>1?'es':''} Detected (Live)</strong><br>` +
+        slBreaches.map(b => `${b.sym} ${b.dir}: SL=${fmt(b.sl,4)}, Live=${fmt(b.live,4)}, Capped Exit=${fmt(b.exit,4)} [${b.strategy||'?'}]`).join('<br>');
+      const main = document.querySelector('.main-content') || document.body;
+      main.insertBefore(warnEl, main.firstChild);
+    }
+    if (tpBreaches.length > 0) {
+      const tpEl = document.createElement('div');
+      tpEl.style.cssText = 'background:#22c55e20;border:1px solid #22c55e;border-radius:8px;padding:10px 14px;margin:10px 0;font-size:12px;';
+      tpEl.innerHTML = `<strong style="color:#22c55e">\u2705 ${tpBreaches.length} TP Hit${tpBreaches.length>1?'s':''} Detected (Live)</strong><br>` +
+        tpBreaches.map(b => `${b.sym} ${b.dir}: TP=${fmt(b.tp,4)}, Live=${fmt(b.live,4)} [${b.strategy||'?'}]`).join('<br>');
+      const main = document.querySelector('.main-content') || document.body;
+      main.insertBefore(tpEl, main.firstChild);
+    }
     // Re-render all sections that show PnL data
     renderPicks();
     renderAgreementMatrix();

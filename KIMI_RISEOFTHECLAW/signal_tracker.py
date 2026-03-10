@@ -281,6 +281,7 @@ def validate_signals(conn, prices):
         exit_reason = None
         exit_price = None
 
+        SL_BUFFER = 0.005  # 0.5% early trigger to prevent overshoot
         if is_long:
             # LONG/BUY: price UP = TP, price DOWN = SL
             if current_price >= tp:
@@ -288,10 +289,10 @@ def validate_signals(conn, prices):
                 exit_reason = f"TP hit at ${current_price:,.6f} (target was ${tp:,.6f})"
                 exit_price = current_price
                 results["wins"] += 1
-            elif current_price <= sl:
+            elif current_price <= sl * (1 + SL_BUFFER):
                 status = "LOSS"
-                exit_reason = f"SL hit at ${current_price:,.6f} (stop was ${sl:,.6f})"
-                exit_price = current_price
+                exit_price = max(current_price, sl)  # cap at SL, never below
+                exit_reason = f"SL hit at ${exit_price:,.6f} (stop was ${sl:,.6f}, live=${current_price:,.6f})"
                 results["losses"] += 1
             elif highest >= tp:
                 status = "WIN"
@@ -301,7 +302,7 @@ def validate_signals(conn, prices):
             elif lowest <= sl:
                 status = "LOSS"
                 exit_reason = f"SL was touched (lowest=${lowest:,.6f}, stop=${sl:,.6f})"
-                exit_price = sl
+                exit_price = sl  # use SL price, not lowest
                 results["losses"] += 1
         else:
             # SHORT/SELL: price DOWN = TP (tp < entry), price UP = SL (sl > entry)
@@ -310,10 +311,10 @@ def validate_signals(conn, prices):
                 exit_reason = f"TP hit at ${current_price:,.6f} (target was ${tp:,.6f})"
                 exit_price = current_price
                 results["wins"] += 1
-            elif current_price >= sl:
+            elif current_price >= sl * (1 - SL_BUFFER):
                 status = "LOSS"
-                exit_reason = f"SL hit at ${current_price:,.6f} (stop was ${sl:,.6f})"
-                exit_price = current_price
+                exit_price = min(current_price, sl)  # cap at SL, never above
+                exit_reason = f"SL hit at ${exit_price:,.6f} (stop was ${sl:,.6f}, live=${current_price:,.6f})"
                 results["losses"] += 1
             elif lowest <= tp:
                 status = "WIN"
@@ -323,7 +324,7 @@ def validate_signals(conn, prices):
             elif highest >= sl:
                 status = "LOSS"
                 exit_reason = f"SL was touched (highest=${highest:,.6f}, stop=${sl:,.6f})"
-                exit_price = sl
+                exit_price = sl  # use SL price, not highest
                 results["losses"] += 1
 
         if status == "OPEN":

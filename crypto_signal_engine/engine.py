@@ -378,14 +378,15 @@ class SignalEngine:
             is_short = pick.get("direction") == "SHORT"
 
             # P&L calculation (inverted for SHORT)
+            SL_BUFFER = 0.005  # 0.5% early trigger to prevent overshoot
             if is_short:
                 pnl_pct = round((entry - current) / entry * 100, 2)
                 tp_hit = current <= tp
-                sl_hit = current >= sl
+                sl_hit = current >= sl * (1 - SL_BUFFER)
             else:
                 pnl_pct = round((current - entry) / entry * 100, 2)
                 tp_hit = current >= tp
-                sl_hit = current <= sl
+                sl_hit = current <= sl * (1 + SL_BUFFER)
 
             pick["current_price"] = current
             pick["pnl_pct"] = pnl_pct

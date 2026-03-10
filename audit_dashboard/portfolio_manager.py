@@ -2003,18 +2003,21 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None):
         pos["current_price"] = price
 
         direction = pos["direction"]
+        SL_BUFFER = 0.005  # 0.5% early trigger to prevent overshoot
         if direction == "LONG":
             pos["pnl_pct"] = ((price - pos["entry_price"]) / pos["entry_price"]) * 100
             if price >= pos["take_profit"]:
                 positions_to_close.append((pos, "TP", price))
-            elif price <= pos["stop_loss"]:
-                positions_to_close.append((pos, "SL", price))
+            elif price <= pos["stop_loss"] * (1 + SL_BUFFER):
+                exit_price = max(price, pos["stop_loss"])  # never below SL
+                positions_to_close.append((pos, "SL", exit_price))
         else:  # SHORT
             pos["pnl_pct"] = ((pos["entry_price"] - price) / pos["entry_price"]) * 100
             if price <= pos["take_profit"]:
                 positions_to_close.append((pos, "TP", price))
-            elif price >= pos["stop_loss"]:
-                positions_to_close.append((pos, "SL", price))
+            elif price >= pos["stop_loss"] * (1 - SL_BUFFER):
+                exit_price = min(price, pos["stop_loss"])  # never above SL
+                positions_to_close.append((pos, "SL", exit_price))
 
         pos["pnl_usd"] = pos["size_usd"] * (pos["pnl_pct"] / 100)
 
