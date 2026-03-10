@@ -1908,7 +1908,12 @@ function renderOverview() {
                        label === 'Demoted' ? (_TRUST_DEMOTED[Object.keys(_TRUST_DEMOTED).find(k=>(s.name||'').toLowerCase().includes(k))]?.reason || '') :
                        label === 'Proven Systems' ? (_TRUST_PROVEN_SYSTEMS[Object.keys(_TRUST_PROVEN_SYSTEMS).find(k=>(s.name||'').toLowerCase().includes(k))]?.reason || '') : '';
         const reasonHtml = reason ? '<span style="color:var(--text-dim);font-size:10px;margin-left:6px">'+reason+'</span>' : '';
-        return '<tr style="background:rgba(255,255,255,0.02)"><td style="padding-left:28px;font-size:12px">'+nameHtml+reasonHtml+'</td><td class="num" style="font-size:12px">'+active+'</td><td class="num" style="font-size:12px">'+closed+'</td><td class="num" style="font-size:12px;color:'+(s.win_rate>=50?'var(--green)':'var(--red)')+'">'+wr+'</td><td class="num '+pnlC+'" style="font-size:12px">'+pnl+'</td><td colspan="4"></td></tr>';
+        const sWins = s.wins != null ? s.wins : Math.round((s.closed_picks||0) * (s.win_rate||0) / 100);
+        const sLosses = s.losses != null ? s.losses : Math.round((s.closed_picks||0) * (1 - (s.win_rate||0) / 100));
+        const sGrossWin = (s.gross_win||s.avg_win||0)*sWins;
+        const sGrossLoss = Math.abs(s.gross_loss||s.avg_loss||0)*sLosses;
+        const sPf = sGrossLoss > 0 ? (sGrossWin / sGrossLoss) : (sGrossWin > 0 ? 99 : 0);
+        return '<tr style="background:rgba(255,255,255,0.02)"><td style="padding-left:28px;font-size:12px">'+nameHtml+reasonHtml+'</td><td class="num" style="font-size:12px"></td><td class="num" style="font-size:12px">'+active+'</td><td class="num" style="font-size:12px">'+closed+'</td><td class="num" style="font-size:12px">'+sWins+'</td><td class="num" style="font-size:12px">'+sLosses+'</td><td class="num" style="font-size:12px;color:'+(s.win_rate>=50?'var(--green)':'var(--red)')+'">'+wr+'</td><td class="num '+pnlC+'" style="font-size:12px">'+pnl+'</td><td class="num" style="font-size:12px;color:'+(sPf>=1?'var(--green)':'var(--red)')+'">'+( sPf < 90 ? fmt(sPf,2) : '\u221e')+'</td></tr>';
       }).join('');
       expandHtml = '<tr id="'+rowId+'" style="display:none"><td colspan="9" style="padding:0"><table style="width:100%;border-collapse:collapse"><tbody>'+sysRows+'</tbody></table></td></tr>';
     }
@@ -1952,7 +1957,36 @@ function renderOverview() {
       <strong style="color:var(--green)">Key insight:</strong> Trading only systems with WR \u2265 50% yields <strong style="color:var(--green)">${fmt(wrGoodAgg.wr)}% WR</strong> and <strong style="color:${wrGoodAgg.totalPnl>=0?'var(--green)':'var(--red)'}">${fmtPct(wrGoodAgg.totalPnl)} total PnL</strong> vs ${fmtPct(wrBadAgg.totalPnl)} for WR < 50% systems. The Score column already weights this.
     </div>`;
 
-  el('tab-overview').innerHTML = breakdownHTML + `
+  // ── Systems with Active Picks AND Positive History ──
+  const activePositiveSys = allSys.filter(s => (s.active_picks||0) > 0 && (s.total_pnl_pct||0) > 0 && (s.closed_picks||0) >= 3);
+  activePositiveSys.sort((a,b) => (b.total_pnl_pct||0) - (a.total_pnl_pct||0));
+  let activePositiveHTML = '';
+  if (activePositiveSys.length > 0) {
+    const apRows = activePositiveSys.map(s => {
+      const sUrl = sysLinks[(s.name||'').toLowerCase()] || sysLinks[s.name||''] || '';
+      const nameHtml = sUrl ? '<a href="'+sUrl+'" target="_blank" style="color:var(--cyan);text-decoration:underline dotted">'+s.name.replace(/_/g,' ')+'</a>' : s.name.replace(/_/g,' ');
+      const tier = classifySysTier(s);
+      const tierBadge = tier === 'PROVEN' ? '<span style="color:#22c55e;font-size:10px;margin-left:3px">\u2605</span>' : tier === 'PROBATION' ? '<span style="color:#f59e0b;font-size:10px;margin-left:3px">\u26a0</span>' : '';
+      const wr = s.win_rate != null ? fmt(s.win_rate,1) : 'n/a';
+      return `<tr>
+        <td>${nameHtml}${tierBadge}</td>
+        <td class="num" style="color:var(--cyan);font-weight:600">${s.active_picks}</td>
+        <td class="num">${s.closed_picks||0}</td>
+        <td class="num" style="color:${s.win_rate>=50?'var(--green)':'var(--red)'}; font-weight:600">${wr}%</td>
+        <td class="num pnl-pos" style="font-weight:600">${fmtPct(s.total_pnl_pct)}</td>
+      </tr>`;
+    }).join('');
+    activePositiveHTML = `
+    <div style="margin:0 0 20px;padding:12px 16px;background:rgba(34,197,94,0.06);border:1px solid rgba(34,197,94,0.25);border-radius:8px;">
+      <h3 style="font-size:14px;color:var(--green);margin:0 0 6px;">\u2705 Systems with Active Picks AND Positive History <span style="font-size:11px;color:var(--text-dim);font-weight:400">(${activePositiveSys.length} systems currently generating profitable signals)</span></h3>
+      <p style="font-size:11px;color:var(--text-dim);margin:0 0 8px;">These systems have open positions right now AND a positive historical track record (min 3 closed trades).</p>
+      <table class="data-table" style="margin:0"><thead><tr>
+        <th>System</th><th class="num">Active Picks</th><th class="num">Closed</th><th class="num">Win Rate</th><th class="num">Total PnL</th>
+      </tr></thead><tbody>${apRows}</tbody></table>
+    </div>`;
+  }
+
+  el('tab-overview').innerHTML = breakdownHTML + activePositiveHTML + `
     <h2 style="margin-bottom:12px">Asset Class Breakdown</h2>
     <table class="data-table"><thead><tr>
       <th>Asset Class</th><th class="num">Active</th><th class="num">Closed</th><th class="num">Wins</th><th class="num">Losses</th>
@@ -4289,8 +4323,44 @@ function renderPerformance() {
   });
 }
 
+// ── Try to fetch freshest data from GitHub before rendering ──
+async function tryFetchFreshData() {
+  const PAYLOAD_URL = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/audit_trail/data/dashboard_payload.json';
+  try {
+    const resp = await fetch(PAYLOAD_URL + '?t=' + Date.now(), {cache: 'no-store'});
+    if (!resp.ok) return false;
+    const fresh = await resp.json();
+    if (!fresh.generated_at) return false;
+    const freshTime = new Date(fresh.generated_at).getTime();
+    const embeddedTime = D.generated_at ? new Date(D.generated_at).getTime() : 0;
+    if (freshTime > embeddedTime) {
+      // Merge fresh data into D
+      Object.assign(D, fresh);
+      window.DASHBOARD_DATA = D;
+      console.log('[Audit] Loaded fresh data from GitHub (' + fresh.generated_at + ') replacing embedded (' + (D.generated_at||'none') + ')');
+      return true;
+    }
+    return false;
+  } catch(e) {
+    console.log('[Audit] Could not fetch fresh data:', e.message);
+    return false;
+  }
+}
+
 // ── Initial render ──
-function init() {
+async function init() {
+  // Try to get freshest data from GitHub (non-blocking for embedded data)
+  let freshLoaded = false;
+  if (D.generated_at) {
+    const embeddedAge = (Date.now() - new Date(D.generated_at).getTime()) / 60000;
+    if (embeddedAge > 5) {
+      // Embedded data is >5 min old, try to fetch fresh
+      freshLoaded = await tryFetchFreshData();
+    }
+  } else {
+    freshLoaded = await tryFetchFreshData();
+  }
+
   if (!D.generated_at) {
     document.body.innerHTML = '<div class="empty-state" style="margin-top:100px"><h2>No data loaded</h2><p>Run the generator: <code>python -m audit_trail.dashboard_generator</code></p></div>';
     return;
@@ -4319,7 +4389,8 @@ function init() {
     const ageText = mins < 1 ? 'just now' : mins < 60 ? mins + 'm ago' : Math.floor(mins/60) + 'h ' + (mins%60) + 'm ago';
     const ageColor = mins > 60 ? 'var(--red)' : mins > 15 ? 'var(--yellow)' : 'var(--green)';
     const staleWarn = mins > 60 ? ' \u2014 DATA STALE! Check workflow status.' : '';
-    el('last-updated').innerHTML = 'Data from ' + ageText + staleWarn + ' <span style="color:' + ageColor + '">\u25cf</span>';
+    const freshBadge = freshLoaded ? ' <span style="color:#22c55e;font-size:10px;" title="Fresh data fetched from GitHub on page load">\u26a1 LIVE</span>' : '';
+    el('last-updated').innerHTML = 'Data from ' + ageText + staleWarn + freshBadge + ' <span style="color:' + ageColor + '">\u25cf</span>';
     if (mins > 15) {
       el('last-updated').title = 'Data may be stale (>' + mins + 'm old). Auto-refreshes every 5 min via meta tag, or click Refresh button.';
     }
