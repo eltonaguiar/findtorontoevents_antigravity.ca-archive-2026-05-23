@@ -242,9 +242,14 @@ const PRICE_SANITY = {
   XRPUSDT: [0.3, 10], AVAXUSDT: [5, 100], TRXUSDT: [0.05, 0.50],
   ADAUSDT: [0.2, 5], DOTUSDT: [2, 50], LINKUSDT: [5, 100],
   BNBUSDT: [200, 1500], MATICUSDT: [0.2, 5],
+  NEARUSDT: [0.5, 20], FLOWUSDT: [0.01, 5], VIRTUALUSDT: [0.1, 50],
+  PENGUUSDT: [0.001, 0.5], WLFIUSDT: [0.01, 5], PENDLEUSDT: [0.5, 20],
+  FETUSDT: [0.05, 10], EURUSDT: [0.8, 1.5], RENDERUSDT: [0.5, 20],
+  SEIUSDT: [0.05, 5],
 };
 function priceWarning(sym, price) {
-  const range = PRICE_SANITY[sym];
+  const normSym = extractBase(sym) + 'USDT';
+  const range = PRICE_SANITY[sym] || PRICE_SANITY[normSym];
   if (!range || !price) return '';
   if (price < range[0] * 0.1 || price > range[1] * 10) {
     return ' <span style="color:var(--red)" title="Price outside expected range">!!!</span>';
@@ -733,7 +738,9 @@ function extractBase(sym) {
 
 function validatePrice(sym, price) {
   if (!price || price <= 0 || !isFinite(price)) return false;
-  const range = PRICE_SANITY[sym];
+  // Normalize symbol for sanity lookup: BNB-USD → BNBUSDT, FET_USDT → FETUSDT
+  const normSym = extractBase(sym) + 'USDT';
+  const range = PRICE_SANITY[sym] || PRICE_SANITY[normSym];
   if (range) {
     if (price < range[0] * 0.1 || price > range[1] * 10) {
       console.warn('[Price] Sanity FAIL: ' + sym + ' = ' + price + ' (expected ' + range[0] + '-' + range[1] + ')');
