@@ -3105,7 +3105,7 @@ function render() {{
   const totalInitial = allPorts.reduce((a,p) => a + p.initial_capital, 0);
   const totalPnlPct = totalInitial > 0 ? ((totalEquity - totalInitial) / totalInitial) * 100 : 0;
   const totalTrades = allPorts.reduce((a,p) => a + (p.stats?.total_trades || 0), 0);
-  const totalWins = allPorts.reduce((a,p) => a + (p.stats?.total_trades > 0 ? Math.round((p.stats.win_rate||0)/100*p.stats.total_trades) : 0), 0);
+  const totalWins = allPorts.reduce((a,p) => a + (p.stats?.wins || 0), 0);
   const avgSharpe = allPorts.length ? allPorts.reduce((a,p) => a + (p.stats?.sharpe || 0), 0) / allPorts.length : 0;
   const maxDD = allPorts.length ? Math.max(...allPorts.map(p => p.stats?.max_drawdown_pct || 0)) : 0;
   const propPassed = allPorts.filter(p => p.status === 'PASSED').length;
@@ -3224,7 +3224,7 @@ function render() {{
 
     // P&L Summary (realized + unrealized)
     const unrealizedPnl = (port.positions||[]).reduce((a,p) => a + (p.pnl_usd||0), 0);
-    const realizedPnl = (port.recent_closed||[]).reduce((a,p) => a + (p.net_pnl_usd||0), 0);
+    const realizedPnl = s.realized_pnl != null ? s.realized_pnl : (port.recent_closed||[]).reduce((a,p) => a + (p.net_pnl_usd||0), 0);
     const totalHoldings = (port.positions||[]).reduce((a,p) => a + (p.size_usd||0), 0);
     html += '<div class="pnl-summary">';
     html += '<div class="pnl-box"><div class="label">Unrealized P&L</div><div class="val ' + (unrealizedPnl>=0?'positive':'negative') + '">' + fmtUsd(unrealizedPnl) + '</div></div>';
