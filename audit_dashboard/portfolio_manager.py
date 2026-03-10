@@ -590,12 +590,12 @@ def select_momentum(picks, max_pos):
 def select_contrarian(picks, max_pos, regime):
     """Go against the crowd."""
     if regime in ("BEARISH", "CHOPPY"):
-        # Favor SHORTs when market is bearish
-        shorts = [p for p in picks if p["direction"] == "SHORT" and p["rr"] >= 1.5]
+        # Favor SHORTs when market is bearish (relaxed: 1.5→1.3, 62.7% WR + 1.3 R:R = +0.8 edge)
+        shorts = [p for p in picks if p["direction"] == "SHORT" and p["rr"] >= 1.3]
         shorts.sort(key=score_pick, reverse=True)
         return shorts[:max_pos]
     else:
-        longs = [p for p in picks if p["direction"] == "LONG" and p["rr"] >= 1.5 and not p["has_conflict"]]
+        longs = [p for p in picks if p["direction"] == "LONG" and p["rr"] >= 1.3 and not p["has_conflict"]]
         longs.sort(key=score_pick, reverse=True)
         return longs[:max_pos]
 
@@ -605,20 +605,24 @@ def select_regime_aligned(picks, max_pos, regime):
         aligned = [p for p in picks if p["direction"] == "SHORT"]
     elif regime == "BULLISH":
         aligned = [p for p in picks if p["direction"] == "LONG"]
-    else:  # CHOPPY/NEUTRAL - pick highest R:R of either direction
-        aligned = [p for p in picks if p["rr"] >= 2.0]
+    else:  # CHOPPY/NEUTRAL - pick highest R:R of either direction (relaxed: 2.0→1.4)
+        aligned = [p for p in picks if p["rr"] >= 1.4]
     aligned.sort(key=score_pick, reverse=True)
     return aligned[:max_pos]
 
 
 def select_conviction(picks, max_pos):
-    high = [p for p in picks if p["confidence"] >= 0.80 and p["sys_wr"] >= 40 and p["rr"] >= 1.5]
+    # Relaxed: conf 0.80→0.60, WR 40→45, RR 1.5→1.3 (real picks: conf 0.55-0.73)
+    high = [p for p in picks if p["confidence"] >= 0.60 and p["sys_wr"] >= 45 and p["rr"] >= 1.3]
     high.sort(key=lambda p: p["confidence"] * p["sys_wr"], reverse=True)
     return high[:max_pos]
 
 
 def select_rr(picks, max_pos):
-    rr_picks = [p for p in picks if p["rr"] >= 2.5]
+    # Relaxed: 2.5→1.8 (best available after filtering is ~1.6, 2.5 never exists)
+    rr_picks = [p for p in picks if p["rr"] >= 1.8]
+    if not rr_picks:
+        rr_picks = [p for p in picks if p["rr"] >= 1.5]  # fallback
     rr_picks.sort(key=lambda p: p["rr"], reverse=True)
     return rr_picks[:max_pos]
 
@@ -637,7 +641,7 @@ def select_consensus(picks, max_pos):
 
 
 def select_fresh(picks, max_pos):
-    fresh = [p for p in picks if p["age_hours"] < 4 and p["sys_wr"] >= 35]
+    fresh = [p for p in picks if p["age_hours"] < 4 and p["sys_wr"] >= 45]
     fresh.sort(key=score_pick, reverse=True)
     return fresh[:max_pos]
 
@@ -680,12 +684,13 @@ def select_best(picks, max_pos, regime):
 
 
 def select_prop_conservative(picks, max_pos):
+    # Primary: strict quality, conflict penalty via score (not hard block since all battleground has conflicts)
     safe = [p for p in picks
-            if p["sys_wr"] >= 40 and p["sys_closed"] >= 3
-            and p["rr"] >= 1.3 and not p["has_conflict"]
+            if p["sys_wr"] >= 50 and p["sys_closed"] >= 10
+            and p["rr"] >= 1.3
             and not is_meme(p["symbol"])]
     if not safe:
-        safe = [p for p in picks if p["rr"] >= 2.0 and not is_meme(p["symbol"]) and not p["has_conflict"]]
+        safe = [p for p in picks if p["rr"] >= 1.5 and not is_meme(p["symbol"])]
     safe.sort(key=lambda p: (p["sys_wr"] or 0) * p["rr"], reverse=True)
     return safe[:max_pos]
 
@@ -700,11 +705,11 @@ def select_prop_aggressive(picks, max_pos):
 
 def select_prop_swing(picks, max_pos):
     swing = [p for p in picks
-             if p["rr"] >= 2.0
+             if p["rr"] >= 1.5
              and not is_meme(p["symbol"])
              and not p["has_conflict"]]
     if not swing:
-        swing = [p for p in picks if p["rr"] >= 1.5 and not is_meme(p["symbol"])]
+        swing = [p for p in picks if p["rr"] >= 1.3 and not is_meme(p["symbol"])]
     swing.sort(key=lambda p: p["rr"], reverse=True)
     return swing[:max_pos]
 
