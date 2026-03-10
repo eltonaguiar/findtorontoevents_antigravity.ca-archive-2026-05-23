@@ -2112,10 +2112,12 @@ def init_portfolio(pdef):
     }
 
 
-def update_portfolio(port, valid_picks, prices, regime, pdef=None):
+def update_portfolio(port, valid_picks, prices, regime, pdef=None, global_exposure=None):
     """Core update logic for a single portfolio."""
     if pdef is None:
         pdef = {}
+    if global_exposure is None:
+        global_exposure = {}
     now = now_est()
     port["last_updated"] = now.isoformat()
 
@@ -2306,6 +2308,12 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None):
         if sym in current_syms:
             continue
 
+        # Global exposure cap: max N portfolios per symbol+direction
+        sym_dir_key = f"{sym}_{cand['direction']}"
+        if global_exposure.get(sym_dir_key, 0) >= MAX_GLOBAL_SYMBOL_PORTFOLIOS:
+            print(f"  [GLOBAL CAP] {cand['symbol']} {cand['direction']}: already in {global_exposure[sym_dir_key]} portfolios (max {MAX_GLOBAL_SYMBOL_PORTFOLIOS})")
+            continue
+
         # Concentration limits (Gemini: max directional exposure)
         if cand["direction"] == "LONG" and current_longs >= port["max_positions"] * MAX_LONG_PCT:
             continue
@@ -2493,8 +2501,24 @@ def calc_sharpe(equity_history, initial):
     return round(sharpe, 2)
 
 
+def recompute_stats(port):
+    """Recompute wins, losses, and equity from actual data to prevent drift."""
+    closed = port.get("closed", [])
+    wins = sum(1 for t in closed if t.get("net_pnl_usd", t.get("pnl_usd", 0)) > 0)
+    losses = len(closed) - wins
+    port["wins"] = wins
+    port["losses"] = losses
+
+    # Recompute equity from positions + cash
+    unrealized = sum(p.get("pnl_usd", 0) for p in port.get("positions", []))
+    allocated = sum(p.get("size_usd", 0) for p in port.get("positions", []))
+    port["equity"] = port["cash"] + allocated + unrealized
+    port["high_water_mark"] = max(port.get("high_water_mark", port["equity"]), port["equity"])
+
+
 def calc_portfolio_stats(port):
     """Calculate derived stats for dashboard."""
+    recompute_stats(port)  # Always recompute before calculating stats
     total_trades = port["wins"] + port["losses"]
     wr = (port["wins"] / total_trades * 100) if total_trades > 0 else 0
     pnl_pct = ((port["equity"] - port["initial_capital"]) / port["initial_capital"]) * 100
@@ -2707,6 +2731,17 @@ def main():
     # Load or init state
     state = load_state()
 
+    # ── Global symbol exposure tracking (prevents concentration) ──
+    # Count how many portfolios hold each symbol+direction combo
+    MAX_GLOBAL_SYMBOL_PORTFOLIOS = 3  # max portfolios per symbol+direction
+    global_symbol_exposure = {}  # {symbol_direction: count}
+    for pid_check, port_check in state.items():
+        if not isinstance(port_check, dict):
+            continue
+        for pos in port_check.get("positions", []):
+            sym_dir = f"{normalize_symbol(pos['symbol'])}_{pos['direction']}"
+            global_symbol_exposure[sym_dir] = global_symbol_exposure.get(sym_dir, 0) + 1
+
     # Init/update each portfolio
     for pdef in PORTFOLIOS:
         pid = pdef["id"]
@@ -2737,7 +2772,8 @@ def main():
         # Update — deep-value and HTF portfolios get combined picks
         # All portfolios get access to mutation + deep-value + HTF picks alongside battleground
         picks_for_port = all_picks_combined
-        update_portfolio(port, picks_for_port, prices, regime, pdef=pdef)
+        update_portfolio(port, picks_for_port, prices, regime, pdef=pdef,
+                        global_exposure=global_symbol_exposure)
         stats = calc_portfolio_stats(port)
         resets_str = f" Resets={stats['resets']}" if stats['resets'] > 0 else ""
         lifetime_str = f" | Lifetime: {stats['lifetime_trades']}t WR={stats['lifetime_win_rate']}% PnL=${stats['lifetime_pnl_usd']:+,.2f}" if stats['lifetime_trades'] > stats['total_trades'] else ""
