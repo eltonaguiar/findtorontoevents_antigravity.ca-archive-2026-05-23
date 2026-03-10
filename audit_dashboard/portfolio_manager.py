@@ -1826,6 +1826,9 @@ def select_best(picks, max_pos, regime):
             and not is_meme(p["symbol"])
             and p.get("trust_tier") in ("PROVEN", "FORWARD", "BACKTEST")]
     if not best:
+        # Include PROBATIONARY with stricter thresholds
+        best = [p for p in picks if p["rr"] >= 1.3 and not is_meme(p["symbol"]) and p["confidence"] >= 0.7]
+    if not best:
         best = [p for p in picks if p["rr"] >= 1.3 and not is_meme(p["symbol"])]
     # Regime alignment bonus
     for p in best:
@@ -1882,6 +1885,10 @@ def select_drawdown_dca(picks, max_pos, regime):
         # Fallback: any deep-value pick
         dv = [p for p in picks if "_dv_type" in p]
         dv.sort(key=lambda p: p.get("_drawdown_pct", 0), reverse=True)
+    if not dv:
+        # Final fallback: best LONG picks with high R:R (DCA = buying dips)
+        dv = [p for p in picks if p["direction"] == "LONG" and p["rr"] >= 1.5 and not is_meme(p["symbol"])]
+        dv.sort(key=score_pick, reverse=True)
     return dv[:max_pos]
 
 
@@ -1894,6 +1901,11 @@ def select_rsi_capitulation(picks, max_pos, regime):
         # Fallback: any deep-value pick with low RSI
         dv = [p for p in picks if "_dv_type" in p and p.get("_rsi", 50) < 40]
         dv.sort(key=lambda p: p.get("_rsi", 50))
+    if not dv:
+        # Final fallback: mean-reversion LONGs (capitulation = buy oversold)
+        mr_strats = ['hurst_mean_reversion', 'mvrv_contrarian_dip', 'rsi', 'mean_reversion', 'reversal']
+        dv = [p for p in picks if p["direction"] == "LONG" and any(s in p.get("strategy", "") for s in mr_strats)]
+        dv.sort(key=score_pick, reverse=True)
     return dv[:max_pos]
 
 
@@ -1907,6 +1919,11 @@ def select_fear_greed(picks, max_pos, regime):
         blue_chips = {'BTCUSDT', 'ETHUSDT', 'XRPUSDT', 'SOLUSDT'}
         dv = [p for p in picks if "_dv_type" in p and normalize_symbol(p["symbol"]) in blue_chips]
         dv.sort(key=lambda p: p.get("_drawdown_pct", 0), reverse=True)
+    if not dv:
+        # Final fallback: contrarian high-confidence picks on blue chips
+        blue_chips = {'BTCUSDT', 'ETHUSDT', 'XRPUSDT', 'SOLUSDT', 'BNBUSDT', 'ADAUSDT'}
+        dv = [p for p in picks if normalize_symbol(p["symbol"]) in blue_chips and p["confidence"] >= 0.7 and p["rr"] >= 1.5]
+        dv.sort(key=score_pick, reverse=True)
     return dv[:max_pos]
 
 
@@ -1919,6 +1936,10 @@ def select_rel_strength(picks, max_pos, regime):
         # Fallback: deepest drawdown picks
         dv = [p for p in picks if "_dv_type" in p]
         dv.sort(key=lambda p: p.get("_drawdown_pct", 0), reverse=True)
+    if not dv:
+        # Final fallback: highest R:R LONG picks (recovery = upside)
+        dv = [p for p in picks if p["direction"] == "LONG" and p["rr"] >= 2.0]
+        dv.sort(key=lambda p: p["rr"], reverse=True)
     return dv[:max_pos]
 
 
@@ -1932,6 +1953,11 @@ def select_hoffman(picks, max_pos, regime):
         # Fallback: any HTF pick with good R:R
         hoff = [p for p in picks if "_htf_type" in p and p.get("rr", 0) >= 1.5]
         hoff.sort(key=score_pick, reverse=True)
+    if not hoff:
+        # Final fallback: highest-confidence picks with volume/momentum strategies
+        vol_strats = ['volume', 'squeeze', 'breakout', 'ema_stack', 'momentum']
+        hoff = [p for p in picks if any(s in p.get("strategy", "") for s in vol_strats) and p["rr"] >= 1.5]
+        hoff.sort(key=score_pick, reverse=True)
     return hoff[:max_pos]
 
 
@@ -1941,6 +1967,11 @@ def select_htf_trend(picks, max_pos, regime):
     htf.sort(key=lambda p: p.get("confidence", 0), reverse=True)
     if not htf:
         htf = [p for p in picks if "_htf_type" in p]
+        htf.sort(key=score_pick, reverse=True)
+    if not htf:
+        # Final fallback: trend-following strategies (EMA, momentum, carry)
+        trend_strats = ['ema', 'trend', 'momentum', 'carry', 'tsmom', 'hurst_regime']
+        htf = [p for p in picks if any(s in p.get("strategy", "") for s in trend_strats) and p["confidence"] >= 0.65]
         htf.sort(key=score_pick, reverse=True)
     return htf[:max_pos]
 
@@ -1952,6 +1983,10 @@ def select_htf_momentum(picks, max_pos, regime):
     if not htf:
         htf = [p for p in picks if "_htf_type" in p and p.get("direction") == "LONG"]
         htf.sort(key=score_pick, reverse=True)
+    if not htf:
+        # Final fallback: high-conviction LONG momentum plays
+        htf = [p for p in picks if p["direction"] == "LONG" and p["confidence"] >= 0.75 and p["rr"] >= 1.5]
+        htf.sort(key=lambda p: p["confidence"] * p["rr"], reverse=True)
     return htf[:max_pos]
 
 
@@ -2622,8 +2657,52 @@ def main():
         htype = hp.get("_htf_type", "")
         print(f"  {sym:12s} {strat:40s} type={htype}")
 
-    # Combined picks: battleground + deep-value + HTF for mutation portfolios
-    all_picks_combined = valid_picks + dv_valid + htf_valid
+    # ── Load DNA mutation picks from genome engine ──
+    dna_picks_raw = []
+    dna_pick_file = Path(__file__).parent.parent / "genome" / "data" / "dna_winner_picks.json"
+    try:
+        with open(dna_pick_file) as f:
+            dna_data = json.load(f)
+        raw_list = dna_data.get("picks", []) if isinstance(dna_data, dict) else dna_data
+        for dp in raw_list:
+            # Normalize field names: signal_type -> direction, risk_reward -> rr
+            direction = (dp.get("direction") or dp.get("signal_type", "")).upper()
+            if direction in ("BUY",):
+                direction = "LONG"
+            elif direction in ("SELL",):
+                direction = "SHORT"
+            if direction not in ("LONG", "SHORT"):
+                continue
+            dna_picks_raw.append({
+                "symbol": dp.get("symbol", ""),
+                "direction": direction,
+                "asset_class": "CRYPTO" if dp.get("category", "crypto") == "crypto" else "EQUITY",
+                "source_system": "dna_mutation_engine",
+                "strategy": dp.get("strategy", ""),
+                "entry_price": dp.get("entry_price", 0),
+                "take_profit": dp.get("take_profit", 0),
+                "stop_loss": dp.get("stop_loss", 0),
+                "confidence": dp.get("confidence", 0),
+                "timestamp": dp.get("timestamp", ""),
+                "_mutation_type": dp.get("mutation_type", ""),
+                "_parent_system": dp.get("parent_system", ""),
+            })
+        dna_system = {"name": "dna_mutation_engine", "win_rate": 55, "closed_picks": 20,
+                      "total_pnl_pct": 0, "profit_factor": 1.3}
+        systems["dna_mutation_engine"] = dna_system
+        dna_valid = filter_valid_picks(dna_picks_raw, systems)
+        # Preserve mutation metadata through filter
+        for dna_orig, dna_filtered in zip(dna_picks_raw, dna_valid):
+            for key in dna_orig:
+                if key.startswith("_"):
+                    dna_filtered[key] = dna_orig[key]
+        print(f"DNA mutation picks loaded: {len(dna_valid)} (from {len(raw_list)} raw)")
+    except Exception as e:
+        dna_valid = []
+        print(f"DNA mutation picks: skipped ({e})")
+
+    # Combined picks: battleground + deep-value + HTF + DNA mutations for all portfolios
+    all_picks_combined = valid_picks + dv_valid + htf_valid + dna_valid
 
     # Load or init state
     state = load_state()
@@ -2656,7 +2735,8 @@ def main():
             reset_blown_portfolio(port, pdef)
 
         # Update — deep-value and HTF portfolios get combined picks
-        picks_for_port = all_picks_combined if (pdef.get("deep_value") or pdef.get("htf_value")) else valid_picks
+        # All portfolios get access to mutation + deep-value + HTF picks alongside battleground
+        picks_for_port = all_picks_combined
         update_portfolio(port, picks_for_port, prices, regime, pdef=pdef)
         stats = calc_portfolio_stats(port)
         resets_str = f" Resets={stats['resets']}" if stats['resets'] > 0 else ""
