@@ -363,8 +363,14 @@ function buildSummary(portfolios) {
   const total = portfolios.length;
   const running = portfolios.filter(p => p.resets === 0).length;
   const totalResets = portfolios.reduce((a,p) => a + (p.resets || 0), 0);
-  const combinedPnl = portfolios.reduce((a,p) => a + (p.equity - p.initial_capital), 0);
-  const combinedPnlPct = portfolios.reduce((a,p) => a + ((p.equity - p.initial_capital) / p.initial_capital * 100), 0) / total;
+  const combinedPnl = portfolios.reduce((a,p) => {
+    const eq = (typeof calcLiveEquity === 'function') ? calcLiveEquity(p) : p.equity;
+    return a + (eq - p.initial_capital);
+  }, 0);
+  const combinedPnlPct = portfolios.reduce((a,p) => {
+    const eq = (typeof calcLiveEquity === 'function') ? calcLiveEquity(p) : p.equity;
+    return a + ((eq - p.initial_capital) / p.initial_capital * 100);
+  }, 0) / total;
   const oldestCreated = portfolios.reduce((oldest, p) => {
     const t = new Date(p.created_at).getTime();
     return t < oldest ? t : oldest;
@@ -372,10 +378,10 @@ function buildSummary(portfolios) {
   const hoursActive = ((Date.now() - oldestCreated) / 3600000).toFixed(1);
 
   // Build P&L breakdown tooltip: top contributors
-  const pnlByPort = portfolios.map(p => ({
-    name: p.name, pnl: p.equity - p.initial_capital,
-    pct: ((p.equity - p.initial_capital) / p.initial_capital * 100)
-  })).sort((a,b) => b.pnl - a.pnl);
+  const pnlByPort = portfolios.map(p => {
+    const eq = (typeof calcLiveEquity === 'function') ? calcLiveEquity(p) : p.equity;
+    return { name: p.name, pnl: eq - p.initial_capital, pct: ((eq - p.initial_capital) / p.initial_capital * 100) };
+  }).sort((a,b) => b.pnl - a.pnl);
   const top5 = pnlByPort.filter(p => p.pnl !== 0).slice(0, 5);
   const bottom3 = pnlByPort.filter(p => p.pnl < 0).slice(-3).reverse();
   let breakdownHtml = '<div style="font-size:0.78em; color:#94a3b8; margin-top:4px; line-height:1.5">';
@@ -562,9 +568,43 @@ function buildLifetimeStats(p) {
   `;
 }
 
+function calcLiveEquity(p) {
+  // Recalculate equity using live prices instead of stale snapshots
+  var realized = p.closed ? p.closed.reduce(function(a, t) { return a + (t.pnl_usd || 0); }, 0) : 0;
+  var unrealized = 0;
+  (p.positions || []).forEach(function(pos) {
+    var livePrice = livePrices[pos.symbol] || pos.current_price || pos.entry_price;
+    var entry = pos.entry_price || 0;
+    var size = pos.size_usd || 0;
+    if (livePrice && entry > 0 && size > 0) {
+      var pct = pos.direction === 'LONG'
+        ? ((livePrice - entry) / entry) * 100
+        : ((entry - livePrice) / entry) * 100;
+      unrealized += (pct / 100) * size;
+    } else {
+      unrealized += (pos.pnl_usd || 0);
+    }
+  });
+  var comm = p.total_commission || 0;
+  var slip = p.total_slippage || 0;
+  return p.initial_capital + realized + unrealized - comm - slip;
+}
+
 function buildPortfolioCard(p, idx) {
-  const pnlPct = (p.equity - p.initial_capital) / p.initial_capital * 100;
-  const unrealizedPnl = p.positions.reduce((a, pos) => a + (pos.pnl_usd || 0), 0);
+  // Use live-recalculated equity instead of stale stored value
+  const liveEquity = calcLiveEquity(p);
+  const storedEquity = p.equity;
+  const equityDrift = Math.abs(storedEquity - liveEquity);
+  const useEquity = liveEquity; // Always prefer live calculation
+  const pnlPct = (useEquity - p.initial_capital) / p.initial_capital * 100;
+  const unrealizedPnl = p.positions.reduce((a, pos) => {
+    const lp = livePrices[pos.symbol] || pos.current_price || pos.entry_price;
+    if (lp && pos.entry_price > 0 && pos.size_usd > 0) {
+      const pct = pos.direction === 'LONG' ? ((lp - pos.entry_price) / pos.entry_price) : ((pos.entry_price - lp) / pos.entry_price);
+      return a + pct * pos.size_usd;
+    }
+    return a + (pos.pnl_usd || 0);
+  }, 0);
   const realizedPnl = p.closed ? p.closed.reduce((a, t) => a + (t.pnl_usd || 0), 0) : 0;
   const holdingsValue = p.positions.reduce((a, pos) => a + (pos.size_usd || 0), 0);
   const closedCount = (p.wins || 0) + (p.losses || 0);
@@ -608,19 +648,19 @@ function buildPortfolioCard(p, idx) {
         ${badges}
         <div class="header-stats">
           <div class="header-stat">
-            <div class="hs-label">Equity</div>
-            <div class="hs-val">${fmtUsd(p.equity)}</div>
+            <div class="hs-label" title="Current portfolio value (initial capital + realized + unrealized P&L - fees). Recalculated with live market prices.">Equity</div>
+            <div class="hs-val">${fmtUsd(useEquity)}${equityDrift > 50 ? ' <span style="color:var(--yellow);font-size:0.65rem" title="Live equity differs from stored by ' + fmtUsd(equityDrift) + '">&Delta;</span>' : ''}</div>
           </div>
           <div class="header-stat">
-            <div class="hs-label">P&L</div>
+            <div class="hs-label" title="Profit & Loss percentage: (equity - initial capital) / initial capital. Positive = profit, negative = loss.">P&L</div>
             <div class="hs-val ${pnlClass(pnlPct)}">${pnlSign(pnlPct)}${fmt(pnlPct)}%</div>
           </div>
           <div class="header-stat">
-            <div class="hs-label">Max DD</div>
+            <div class="hs-label" title="Maximum Drawdown: The largest peak-to-trough decline in equity. Lower is better. E.g., 5% means equity dropped 5% from its highest point.">Max DD</div>
             <div class="hs-val neg">${fmt(p.max_drawdown_pct || 0)}%</div>
           </div>
           <div class="header-stat">
-            <div class="hs-label">Avg PnL</div>
+            <div class="hs-label" title="Average P&L per closed trade. Positive means trades are profitable on average.">Avg PnL</div>
             <div class="hs-val ${pnlClass(closedCount > 0 ? (p.closed || []).reduce((a,t) => a + (t.pnl_pct || 0), 0) / closedCount : 0)}">${closedCount > 0 ? (pnlSign((p.closed || []).reduce((a,t) => a + (t.pnl_pct || 0), 0) / closedCount) + fmt(Math.abs((p.closed || []).reduce((a,t) => a + (t.pnl_pct || 0), 0) / closedCount)) + '%') : '--'}</div>
           </div>
           <div class="header-stat">
@@ -636,25 +676,25 @@ function buildPortfolioCard(p, idx) {
 
         <div class="section-title">Current Cycle Stats</div>
         <div class="stats-grid">
-          <div class="mini-stat"><div class="ms-label">Equity</div><div class="ms-val">${fmtUsd(p.equity)}</div></div>
-          <div class="mini-stat"><div class="ms-label">P&L %</div><div class="ms-val ${pnlClass(pnlPct)}">${pnlSign(pnlPct)}${fmt(pnlPct)}%</div></div>
-          <div class="mini-stat"><div class="ms-label">Win Rate</div><div class="ms-val">${typeof wr === 'number' ? fmt(wr) + '%' : wr}</div></div>
-          <div class="mini-stat"><div class="ms-label">Open</div><div class="ms-val">${openCount}</div></div>
-          <div class="mini-stat"><div class="ms-label">Closed</div><div class="ms-val">${closedCount}</div></div>
-          <div class="mini-stat"><div class="ms-label">Sharpe</div><div class="ms-val">${sharpe != null ? fmt(sharpe) : '--'}</div></div>
-          <div class="mini-stat"><div class="ms-label">Max Drawdown</div><div class="ms-val neg">${fmt(p.max_drawdown_pct)}%</div></div>
-          <div class="mini-stat"><div class="ms-label">Profit Factor</div><div class="ms-val">${pf != null ? fmt(pf) : '--'}</div></div>
-          <div class="mini-stat"><div class="ms-label">HWM</div><div class="ms-val">${fmtUsd(p.high_water_mark)}</div></div>
+          <div class="mini-stat"><div class="ms-label" title="Current portfolio value recalculated with live market prices">Equity</div><div class="ms-val">${fmtUsd(useEquity)}</div></div>
+          <div class="mini-stat"><div class="ms-label" title="Profit & Loss: (equity - initial capital) / initial capital. Shows total return since portfolio started.">P&L %</div><div class="ms-val ${pnlClass(pnlPct)}">${pnlSign(pnlPct)}${fmt(pnlPct)}%</div></div>
+          <div class="mini-stat"><div class="ms-label" title="Win Rate: percentage of closed trades that were profitable. Higher is better. 50%+ with good risk:reward is solid.">Win Rate</div><div class="ms-val">${typeof wr === 'number' ? fmt(wr) + '%' : wr}</div></div>
+          <div class="mini-stat"><div class="ms-label" title="Number of currently open (active) positions">Open</div><div class="ms-val">${openCount}</div></div>
+          <div class="mini-stat"><div class="ms-label" title="Number of trades that have been closed (hit TP, SL, or manual exit)">Closed</div><div class="ms-val">${closedCount}</div></div>
+          <div class="mini-stat"><div class="ms-label" title="Sharpe Ratio: risk-adjusted return. Measures return per unit of volatility. >1.0 is good, >2.0 is excellent. Negative means losing money.">Sharpe Ratio</div><div class="ms-val">${sharpe != null ? fmt(sharpe) : '--'}</div></div>
+          <div class="mini-stat"><div class="ms-label" title="Maximum Drawdown: the largest peak-to-trough equity decline. Shows worst-case loss from highest point. Lower is better.">Max Drawdown</div><div class="ms-val neg">${fmt(p.max_drawdown_pct)}%</div></div>
+          <div class="mini-stat"><div class="ms-label" title="Profit Factor: total gross profit / total gross loss. >1.0 means profitable overall. >1.5 is good, >2.0 is excellent.">Profit Factor</div><div class="ms-val">${pf != null ? fmt(pf) : '--'}</div></div>
+          <div class="mini-stat"><div class="ms-label" title="High Water Mark: the highest equity value ever reached by this portfolio. Used to calculate drawdown.">High Water Mark</div><div class="ms-val">${fmtUsd(p.high_water_mark)}</div></div>
         </div>
 
         <div class="section-title">P&L Breakdown</div>
         <div class="stats-grid">
-          <div class="mini-stat"><div class="ms-label">Unrealized P&L</div><div class="ms-val ${pnlClass(unrealizedPnl)}">${pnlSign(unrealizedPnl)}${fmtUsd(unrealizedPnl)}</div></div>
-          <div class="mini-stat"><div class="ms-label">Realized P&L</div><div class="ms-val ${pnlClass(realizedPnl)}">${pnlSign(realizedPnl)}${fmtUsd(realizedPnl)}</div></div>
-          <div class="mini-stat"><div class="ms-label">Holdings Value</div><div class="ms-val">${fmtUsd(holdingsValue)}</div></div>
-          <div class="mini-stat"><div class="ms-label">Cash</div><div class="ms-val">${fmtUsd(p.cash)}</div></div>
-          <div class="mini-stat"><div class="ms-label">Commission</div><div class="ms-val neg">${fmtUsd(p.total_commission)}</div></div>
-          <div class="mini-stat"><div class="ms-label">Slippage</div><div class="ms-val neg">${fmtUsd(p.total_slippage)}</div></div>
+          <div class="mini-stat"><div class="ms-label" title="Unrealized P&L: profit/loss on positions still open, calculated using live market prices. Changes as prices move.">Unrealized P&L</div><div class="ms-val ${pnlClass(unrealizedPnl)}">${pnlSign(unrealizedPnl)}${fmtUsd(unrealizedPnl)}</div></div>
+          <div class="mini-stat"><div class="ms-label" title="Realized P&L: profit/loss on trades that have been closed (exited). This is locked in and won't change.">Realized P&L</div><div class="ms-val ${pnlClass(realizedPnl)}">${pnlSign(realizedPnl)}${fmtUsd(realizedPnl)}</div></div>
+          <div class="mini-stat"><div class="ms-label" title="Total dollar value of all currently open positions (sum of all position sizes).">Holdings Value</div><div class="ms-val">${fmtUsd(holdingsValue)}</div></div>
+          <div class="mini-stat"><div class="ms-label" title="Available cash not currently invested in positions.">Cash</div><div class="ms-val">${fmtUsd(p.cash)}</div></div>
+          <div class="mini-stat"><div class="ms-label" title="Total trading commission fees paid. Deducted from equity.">Commission</div><div class="ms-val neg">${fmtUsd(p.total_commission)}</div></div>
+          <div class="mini-stat"><div class="ms-label" title="Total slippage cost: the difference between expected and actual execution prices. Deducted from equity.">Slippage</div><div class="ms-val neg">${fmtUsd(p.total_slippage)}</div></div>
         </div>
 
         <div class="section-title">Active Holdings (${p.positions.length})</div>
