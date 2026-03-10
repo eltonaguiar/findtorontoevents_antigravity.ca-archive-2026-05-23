@@ -425,10 +425,47 @@ def mysql_record_raw_pick(
     ))
 
 
+def _consensus_pick_exists(symbol: str, direction: str, entry_price: float) -> bool:
+    """Check if an OPEN consensus pick with same symbol+direction already exists within 24h.
+
+    Prevents duplicate rows when the aggregator runs every few minutes and
+    re-emits the same consensus pick each cycle.
+    """
+    sql = """
+        SELECT COUNT(*) FROM at_consensus_picks
+        WHERE symbol = %s
+          AND direction = %s
+          AND status = 'OPEN'
+          AND ABS(entry_price - %s) / GREATEST(entry_price, 0.0001) < 0.005
+          AND generated_at >= NOW() - INTERVAL 24 HOUR
+        LIMIT 1
+    """
+    conn = None
+    try:
+        conn = _get_conn()
+        cur = conn.cursor()
+        cur.execute(sql, (symbol, direction, entry_price))
+        row = cur.fetchone()
+        _return_conn(conn)
+        return row is not None and row[0] > 0
+    except Exception as e:
+        logger.warning("Dedup check failed (will allow INSERT): %s", e)
+        if conn:
+            try:
+                conn.close()
+            except Exception:
+                pass
+        return False
+
+
 def mysql_record_consensus_pick(
     pick_id: str, run_id: str, pick: dict,
 ) -> Optional[int]:
-    """Record a consensus pick in MySQL at_consensus_picks."""
+    """Record a consensus pick in MySQL at_consensus_picks.
+
+    Deduplication: skips INSERT if an OPEN pick with the same symbol+direction
+    and similar entry price (within 0.5%) already exists in the last 24 hours.
+    """
     now = datetime.now(tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
     symbol = pick.get("symbol", "")
     direction = pick.get("direction", "LONG")
@@ -436,6 +473,11 @@ def mysql_record_consensus_pick(
     tp = _safe_float(pick.get("tp", pick.get("take_profit", 0)))
     sl = _safe_float(pick.get("sl", pick.get("stop_loss", 0)))
     conf = _safe_float(pick.get("confidence", 0.5))
+
+    # ── Dedup gate: skip if same pick already exists within 24h ──
+    if symbol and entry and _consensus_pick_exists(symbol, direction, float(entry)):
+        logger.info("Dedup: skipping %s %s @ %s — already OPEN within 24h", symbol, direction, entry)
+        return 0
 
     # Compute R:R
     rr = None

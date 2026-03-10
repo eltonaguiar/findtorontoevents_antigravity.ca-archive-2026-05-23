@@ -1185,13 +1185,13 @@ function showStratHistory(strategy, system) {
   const losses = trades.length - wins;
   const totalPnl = trades.reduce((s, t) => s + (t.pnl_pct || 0), 0);
   const wr = trades.length > 0 ? (wins / trades.length * 100).toFixed(1) : '—';
-  const winPnl = trades.filter(t => (t.pnl_pct||0) > 0).reduce((s,t) => s + t.pnl_pct, 0);
-  const lossPnl = Math.abs(trades.filter(t => (t.pnl_pct||0) < 0).reduce((s,t) => s + t.pnl_pct, 0));
+  const winPnl = trades.filter(t => (t.pnl_pct||0) > 0).reduce((s,t) => s + (t.pnl_pct || 0), 0);
+  const lossPnl = Math.abs(trades.filter(t => (t.pnl_pct||0) < 0).reduce((s,t) => s + (t.pnl_pct || 0), 0));
   const pf = lossPnl > 0 ? (winPnl / lossPnl).toFixed(2) : '—';
 
   stats.innerHTML = `
     <span style="color:var(--text)"><b>${trades.length}</b> closed trades</span> &bull;
-    <span>WR: <b style="color:${parseFloat(wr)>=50?'var(--green)':'var(--red)'}">${wr}%</b></span> &bull;
+    <span>WR: <b style="color:${!isNaN(parseFloat(wr)) && parseFloat(wr)>=50?'var(--green)':!isNaN(parseFloat(wr))?'var(--red)':'var(--text-dim)'}">${wr}%</b></span> &bull;
     <span>W/L: <b style="color:var(--green)">${wins}</b>/<b style="color:var(--red)">${losses}</b></span> &bull;
     <span>PF: <b>${pf}</b></span> &bull;
     <span>Total PnL: <b class="${totalPnl>=0?'pnl-pos':'pnl-neg'}">${totalPnl>=0?'+':''}${totalPnl.toFixed(2)}%</b></span>
@@ -2298,7 +2298,8 @@ function renderClaudePortfolios() {
       const totalPnl = totalEquity - totalInitial;
       const totalPnlPct = totalInitial > 0 ? (totalPnl / totalInitial * 100) : 0;
       const totalTrades = ports.reduce((s,p) => s + (p.stats?.total_trades||0), 0);
-      const avgWR = ports.filter(p=>p.stats?.total_trades>0).reduce((s,p,_,a) => s + (p.stats.win_rate||0)/a.length, 0);
+      const portsWithTrades = ports.filter(p=>p.stats?.total_trades>0);
+      const avgWR = portsWithTrades.length > 0 ? portsWithTrades.reduce((s,p) => s + (p.stats.win_rate||0), 0) / portsWithTrades.length : 0;
       let html = `
         <div style="margin-top:40px;padding-top:20px;border-top:2px solid rgba(139,92,246,0.3)">
           <h2 style="color:var(--cyan);margin-bottom:5px">Claude's AI Portfolios <span style="font-size:12px;color:#888">(4-AI Consensus Firewall)</span></h2>
@@ -2339,10 +2340,10 @@ function renderClaudePortfolios() {
           html += `<tr style="border-bottom:1px solid rgba(255,255,255,0.04)">
             <td style="padding:6px 8px;font-size:12px;color:#888">${i+1}</td>
             <td style="padding:6px 8px;font-size:12px"><b>${r.name}</b></td>
-            <td style="padding:6px 8px;font-size:12px;text-align:right;color:${pnlColor};font-weight:600">${r.pnl_pct>=0?'+':''}${r.pnl_pct.toFixed(2)}%</td>
-            <td style="padding:6px 8px;font-size:12px;text-align:right">${r.win_rate.toFixed(1)}%</td>
-            <td style="padding:6px 8px;font-size:12px;text-align:right">${r.trades}</td>
-            <td style="padding:6px 8px;font-size:12px;text-align:right;color:var(--red)">${r.max_dd>0?'-'+r.max_dd.toFixed(2)+'%':'—'}</td>
+            <td style="padding:6px 8px;font-size:12px;text-align:right;color:${pnlColor};font-weight:600">${(r.pnl_pct||0)>=0?'+':''}${(r.pnl_pct||0).toFixed(2)}%</td>
+            <td style="padding:6px 8px;font-size:12px;text-align:right">${(r.win_rate||0).toFixed(1)}%</td>
+            <td style="padding:6px 8px;font-size:12px;text-align:right">${r.trades||0}</td>
+            <td style="padding:6px 8px;font-size:12px;text-align:right;color:var(--red)">${(r.max_dd||0)>0?'-'+(r.max_dd||0).toFixed(2)+'%':'—'}</td>
             <td style="padding:6px 8px;font-size:12px;text-align:right">${r.sharpe||'—'}</td>
             <td style="padding:6px 8px;font-size:12px;text-align:center"><span style="padding:2px 8px;border-radius:4px;background:${statusBg};font-size:10px">${r.status}</span></td>
           </tr>`;
@@ -3014,7 +3015,8 @@ function showTradeModal(title, trades) {
 }
 
 function closeTradeModal() {
-  document.getElementById('trade-modal-overlay').classList.remove('active');
+  const overlay = document.getElementById('trade-modal-overlay');
+  if (overlay) overlay.classList.remove('active');
   document.body.style.overflow = '';
 }
 
@@ -3190,7 +3192,7 @@ function renderPermutations() {
       return { count: picks.length, wins: wins.length, winRate: wins.length / picks.length * 100, avgPnl, totalPnl, profitFactor: pf, bestSym, worstSym, bestPnl: bestAvg === -Infinity ? 0 : bestAvg, worstPnl: worstAvg === Infinity ? 0 : worstAvg };
     }
 
-    const fmtP = (v, d) => (d === undefined ? 2 : d, v.toFixed(d === undefined ? 2 : d));
+    const fmtP = (v, d) => Number(v || 0).toFixed(d === undefined ? 2 : d);
     const pnlCls = v => v > 0 ? 'pnl-pos' : v < 0 ? 'pnl-neg' : 'pnl-zero';
 
     // ── 1. Agreement Level Performance Table ──

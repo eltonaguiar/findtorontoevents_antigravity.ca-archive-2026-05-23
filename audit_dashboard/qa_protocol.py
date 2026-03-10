@@ -245,7 +245,7 @@ def run_full_qa():
     with open(state_path) as f:
         state = json.load(f)
 
-    ts = datetime.now().strftime('%Y-%m-%d %H:%M')
+    ts = datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
     print(f"{'='*60}")
     print(f"  PORTFOLIO QA PROTOCOL — {ts}")
     print(f"{'='*60}")
