@@ -1090,8 +1090,9 @@ def load_payload():
 
 
 def fetch_prices():
-    """Fetch current prices from Binance."""
+    """Fetch current prices from Binance + Bybit failover."""
     prices = {}
+    # Try Binance first
     try:
         url = "https://api.binance.com/api/v3/ticker/price"
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
@@ -1100,13 +1101,16 @@ def fetch_prices():
             prices[d["symbol"]] = float(d["price"])
     except Exception as e:
         print(f"WARNING: Binance price fetch failed: {e}")
-        # Try fallback
+        # Bybit fallback for top crypto
         try:
-            url = "https://api.binance.us/api/v3/ticker/price"
+            url = "https://api.bybit.com/v5/market/tickers?category=spot"
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
             data = json.loads(urllib.request.urlopen(req, timeout=15).read())
-            for d in data:
-                prices[d["symbol"]] = float(d["price"])
+            for t in data.get("result", {}).get("list", []):
+                sym = t.get("symbol", "")
+                p = float(t.get("lastPrice", 0))
+                if p > 0:
+                    prices[sym] = p
         except Exception:
             pass
     return prices
@@ -2017,7 +2021,10 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None):
         sym = normalize_symbol(pos["symbol"])
         price = prices.get(sym)
         if not price:
-            continue
+            # Fallback: use 6-layer price fetcher for stocks/forex/missing crypto
+            price = _fetch_reference_price(pos["symbol"])
+            if not price or price <= 0:
+                continue
         pos["current_price"] = price
 
         direction = pos["direction"]
