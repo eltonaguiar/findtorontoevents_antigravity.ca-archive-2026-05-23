@@ -1160,8 +1160,11 @@ _KNOWN_STOCKS = {
     "UNH", "PFE", "MRK", "ABBV", "XOM", "CVX", "COP", "T", "VZ", "INTC",
     "PG", "COIN", "KO", "HD", "LOW", "CRM", "PYPL", "SQ", "SHOP", "UBER",
     "ABNB", "SNAP", "PLTR", "RIVN", "LCID", "NIO", "BABA", "TSM", "ASML",
+    "SOFI", "TLT", "IWM", "EEM", "GLD", "SLV", "XLF", "XLE", "XLK", "ARKK",
 }
 _KNOWN_FOREX = {"EUR", "GBP", "JPY", "AUD", "CAD", "CHF", "NZD", "SEK", "NOK", "MXN"}
+# Stablecoins: always ~$1, skip external price checks
+_STABLECOINS = {"USDC", "USDT", "DAI", "BUSD", "TUSD", "USDP", "FDUSD", "USD1", "XUSD", "PYUSD"}
 
 
 def _fetch_reference_price(symbol: str) -> float:
@@ -1170,6 +1173,10 @@ def _fetch_reference_price(symbol: str) -> float:
     Stocks/Forex: Yahoo -> CryptoCompare (skip crypto exchanges to avoid token name collisions).
     Returns 0.0 only if ALL sources fail (sanitizer then skips the check)."""
     base = symbol.upper().replace("USDT", "").replace("-USD", "").replace("USD", "").replace("/", "").replace("=X", "").rstrip("-")
+
+    # Stablecoins: always ~$1, no need for API calls
+    if base in _STABLECOINS:
+        return 1.0
 
     # Detect asset class from symbol to route correctly
     is_stock = base in _KNOWN_STOCKS
