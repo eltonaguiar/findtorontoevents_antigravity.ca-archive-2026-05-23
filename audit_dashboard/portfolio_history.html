@@ -420,10 +420,10 @@ function buildHoldingsTable(positions) {
     <thead><tr><th>Symbol</th><th>Dir</th><th>Size</th><th>Entry</th><th>TP</th><th>SL</th><th>Current</th><th>PnL%</th><th>PnL$</th><th>Strategy</th><th>Opened (EST)</th></tr></thead><tbody>`;
   positions.forEach(p => {
     const livePrice = livePrices[p.symbol] || p.current_price || p.entry_price;
-    let pnl_pct = p.pnl_pct;
-    let pnl_usd = p.pnl_usd;
-    // Recalculate PnL with live price if available
-    if (livePrices[p.symbol] && p.entry_price > 0) {
+    let pnl_pct = p.pnl_pct || 0;
+    let pnl_usd = p.pnl_usd || 0;
+    // Recalculate PnL with live or backend-stored current price
+    if ((livePrices[p.symbol] || p.current_price) && p.entry_price > 0 && livePrice !== p.entry_price) {
       if (p.direction === 'LONG') {
         pnl_pct = ((livePrice - p.entry_price) / p.entry_price) * 100;
       } else {
@@ -740,16 +740,28 @@ function setLivePrice(sym, price) {
   return true;
 }
 
-// Source 1: Binance REST API
+// Source 1: Binance REST API (normalize hyphens: SUI-USDT → SUIUSDT)
 async function fetchBinance(cryptoSyms) {
-  const binanceSyms = cryptoSyms.filter(function(s) { return s.endsWith('USDT'); });
+  var symMap = {};
+  cryptoSyms.forEach(function(s) {
+    var norm = s.replace(/-/g, '');
+    if (norm.endsWith('USDT')) symMap[norm] = s;
+    else {
+      var base = extractBase(s);
+      if (base) symMap[base + 'USDT'] = s;
+    }
+  });
+  var binanceSyms = Object.keys(symMap);
   if (binanceSyms.length === 0) return { filled: 0, total: 0 };
   var url = 'https://api.binance.com/api/v3/ticker/price?symbols=' + encodeURIComponent(JSON.stringify(binanceSyms));
   var resp = await fetch(url, { signal: AbortSignal.timeout(5000) });
   if (!resp.ok) throw new Error('Binance HTTP ' + resp.status);
   var data = await resp.json();
   var filled = 0;
-  data.forEach(function(t) { if (setLivePrice(t.symbol, parseFloat(t.price))) filled++; });
+  data.forEach(function(t) {
+    var origSym = symMap[t.symbol] || t.symbol;
+    if (setLivePrice(origSym, parseFloat(t.price))) filled++;
+  });
   return { filled: filled, total: binanceSyms.length };
 }
 
@@ -823,43 +835,65 @@ async function fetchCryptoCompare(cryptoSyms) {
   return { filled: filled, total: bases.length };
 }
 
-// Stock prices via Yahoo Finance
+// Stock prices via Yahoo Finance (with CORS proxy failover)
 async function fetchStockPrices(stockSyms) {
   if (stockSyms.length === 0) return { filled: 0, total: 0 };
   var filled = 0;
   var symsStr = stockSyms.join(',');
-  // Try Yahoo v8 directly
+  var yUrl = 'https://query1.finance.yahoo.com/v8/finance/spark?symbols=' + symsStr + '&range=1d&interval=1d';
+
+  function parseYahooData(data) {
+    var count = 0;
+    stockSyms.forEach(function(sym) {
+      try {
+        if (livePrices[sym]) return;
+        var spark = (data.spark && data.spark.result) ? data.spark.result.find(function(r) { return r.symbol === sym; }) : null;
+        var close = spark && spark.response && spark.response[0] && spark.response[0].meta ? spark.response[0].meta.regularMarketPrice : null;
+        if (close && close > 0) { livePrices[sym] = close; count++; }
+      } catch(e) {}
+    });
+    return count;
+  }
+
+  // Try Yahoo direct first
   try {
-    var url = 'https://query1.finance.yahoo.com/v8/finance/spark?symbols=' + symsStr + '&range=1d&interval=1d';
-    var resp = await fetch(url, { signal: AbortSignal.timeout(6000) });
+    var resp = await fetch(yUrl, { signal: AbortSignal.timeout(5000) });
     if (resp.ok) {
-      var data = await resp.json();
-      stockSyms.forEach(function(sym) {
-        try {
-          var spark = (data.spark && data.spark.result) ? data.spark.result.find(function(r) { return r.symbol === sym; }) : null;
-          var close = spark && spark.response && spark.response[0] && spark.response[0].meta ? spark.response[0].meta.regularMarketPrice : null;
-          if (close && close > 0) { livePrices[sym] = close; filled++; }
-        } catch(e) {}
-      });
-      if (filled > 0) return { filled: filled, total: stockSyms.length };
+      filled += parseYahooData(await resp.json());
+      if (filled >= stockSyms.length) return { filled: filled, total: stockSyms.length };
     }
   } catch(e) { console.warn('[Price] Yahoo direct failed:', e.message); }
-  // Fallback: AllOrigins CORS proxy
-  try {
-    var yUrl = 'https://query1.finance.yahoo.com/v8/finance/spark?symbols=' + symsStr + '&range=1d&interval=1d';
-    var proxyUrl = 'https://api.allorigins.win/raw?url=' + encodeURIComponent(yUrl);
-    var resp2 = await fetch(proxyUrl, { signal: AbortSignal.timeout(8000) });
-    if (resp2.ok) {
-      var data2 = await resp2.json();
-      stockSyms.forEach(function(sym) {
-        try {
-          var spark = (data2.spark && data2.spark.result) ? data2.spark.result.find(function(r) { return r.symbol === sym; }) : null;
-          var close = spark && spark.response && spark.response[0] && spark.response[0].meta ? spark.response[0].meta.regularMarketPrice : null;
-          if (close && close > 0 && !livePrices[sym]) { livePrices[sym] = close; filled++; }
-        } catch(e) {}
-      });
-    }
-  } catch(e) { console.warn('[Price] Yahoo proxy failed:', e.message); }
+
+  // CORS proxy chain for remaining symbols
+  var proxies = [
+    'https://corsproxy.io/?' + encodeURIComponent(yUrl),
+    'https://api.allorigins.win/raw?url=' + encodeURIComponent(yUrl),
+  ];
+  for (var i = 0; i < proxies.length; i++) {
+    if (stockSyms.every(function(s) { return !!livePrices[s]; })) break;
+    try {
+      var resp2 = await fetch(proxies[i], { signal: AbortSignal.timeout(6000) });
+      if (resp2.ok) {
+        filled += parseYahooData(await resp2.json());
+        if (filled > 0) break;
+      }
+    } catch(e) { console.warn('[Price] Yahoo proxy ' + (i+1) + ' failed:', e.message); }
+  }
+
+  // Last resort: try individual CryptoCompare for any stock that might also be a token
+  var remaining = stockSyms.filter(function(s) { return !livePrices[s]; });
+  for (var j = 0; j < remaining.length; j++) {
+    try {
+      var sym = remaining[j];
+      var ccUrl = 'https://min-api.cryptocompare.com/data/price?fsym=' + sym + '&tsyms=USD';
+      var resp3 = await fetch(ccUrl, { signal: AbortSignal.timeout(3000) });
+      if (resp3.ok) {
+        var d = await resp3.json();
+        if (d.USD && d.USD > 0) { livePrices[sym] = d.USD; filled++; }
+      }
+    } catch(e) {}
+  }
+
   return { filled: filled, total: stockSyms.length };
 }
 
