@@ -715,6 +715,57 @@
 
     <div class="section-year">March 2026</div>
 
+    <!-- Mar 10, 2026 — RESEARCH SYNTHESIS + HEDGE FUND UPGRADE -->
+    <div class="update-entry" style="--dot-color: #a78bfa;"
+      data-tags="research,kelly,symbol-lock,regime-filter,mutation,hedge-fund" data-category="trading"
+      data-types="feature,improvement,major">
+      <div class="update-date">Mar 10, 2026 — 8:30 PM EST</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        <span class="badge badge-improvement">Research</span>
+        Portfolio Manager v3.0 — Hedge Fund Research Synthesis
+      </div>
+      <div class="update-body">
+        <h4>2-Hour Deep Research Complete</h4>
+        <p>Deployed 5 parallel research agents to analyze every strategy, database record, research document, and live pick quality. Key findings synthesized into portfolio_manager.py:</p>
+
+        <h4>Research Findings (Critical)</h4>
+        <table>
+          <tr><th>Finding</th><th>Impact</th></tr>
+          <tr><td>86% of active picks come from Grade F systems</td><td>Massive noise — firewall blocks these</td></tr>
+          <tr><td>Only 6.7% of 942 strategies are profitable (63)</td><td>Proven whitelist expanded to 8</td></tr>
+          <tr><td>rapid_fire: 570 picks, 0 closed trades</td><td>Added to BLOCKED_PATTERNS</td></tr>
+          <tr><td>ml_crypto_predictor: 0% WR (guaranteed loss)</td><td>Added to BLOCKED_PATTERNS</td></tr>
+          <tr><td>Keltner BTC = 72% WR +490%; Keltner ETH = 33% WR -458%</td><td>Symbol-locking implemented</td></tr>
+        </table>
+
+        <h4>Upgrades Implemented</h4>
+        <ul>
+          <li><strong>8 Gold Standard Strategies</strong> — Expanded proven whitelist with <code>multi_period_rsi_confluence</code> (ETH/XRP), <code>drawdown_recovery_rsi</code> (ETH), <code>crypto_soc_orderflow_absorption</code> (BTC)</li>
+          <li><strong>Symbol-Locking</strong> — Keltner restricted to BTC only, RSI confluence to ETH/XRP only. Prevents -458% PnL disasters</li>
+          <li><strong>Regime Filter</strong> — Breakout strategies blocked in CHOPPY/BEARISH markets (current regime: CHOPPY). Mean reversion strategies pass through</li>
+          <li><strong>Kelly-Enhanced Scoring</strong> — Half-Kelly fraction added to score formula: <code>f = max(0, min(f_kelly * 0.5, 0.08))</code>. Rewards mathematical edge, not just win rate</li>
+          <li><strong>Strategy Family Limits</strong> — Max 2 positions per family (momentum, mean_reversion, breakout, carry, order_flow) per direction</li>
+          <li><strong>Tiered Proven Bonus</strong> — Tier 1 (4-AI validated) = 1.8x, Tier 2 (Gold Standard) = 1.4x, unproven = 1.0x</li>
+          <li><strong>Auto-Kill Criteria</strong> — Systems with 30+ trades and WR &lt; 40% or PF &lt; 0.8 are auto-blocked</li>
+          <li><strong>Profit Factor Bonus</strong> — Live PF data now factors into scoring (PF 2.0+ gets 1.0x bonus, PF &lt; 1.0 gets penalty)</li>
+        </ul>
+
+        <h4>Sources Integrated</h4>
+        <ul>
+          <li>Mercury AI: Revolutionary Comeback Plan (6 pillars) + Pragmatic Take</li>
+          <li>Grok: Portfolio Survival Improvements (5 changes for +45% expectancy)</li>
+          <li>Codex GPT-5.3: 2-Stage Scoring + Uncertainty Adjustment</li>
+          <li>Gemini: Strategy Mutation Engine + Component-Based Genome Crossover</li>
+          <li>Holy Grail Portfolio: Sharpe-weighted allocation, correlation filtering</li>
+          <li>Database analysis: 942 strategies, 1540 active picks, 81 systems</li>
+        </ul>
+
+        <h4>Portfolio Status (Fresh Reset — Hour 0)</h4>
+        <p>All 15 portfolios reset with v3.0 firewall. Market regime: <strong>CHOPPY</strong>. Positions per portfolio: 1-4 (down from 6-10 pre-firewall). Next update in 30 min.</p>
+      </div>
+    </div>
+
     <!-- Mar 10, 2026 — TRADING BLUEPRINT v2.0 + PORTFOLIO RESET -->
     <div class="update-entry" style="--dot-color: #f59e0b;"
       data-tags="blueprint,mercury,grok,portfolio,scoring,kill-criteria,genetic" data-category="trading"

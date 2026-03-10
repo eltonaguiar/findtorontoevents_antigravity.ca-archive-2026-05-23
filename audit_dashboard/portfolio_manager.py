@@ -41,16 +41,52 @@ MEME_COINS = {
 # ═══════════════════════════════════════════════════════════════
 
 # Whitelisted strategies with proven forward edge (all 4 AIs agree)
+# Tier 1: Original 5 (validated by Mercury + Grok + Codex + Gemini)
+# Tier 2: Gold Standard (50+ FWD trades, PF > 1.5, from database analysis)
 PROVEN_STRATEGIES = {
+    # Tier 1 — 4-AI Consensus
     'crypto_rsi_whaleconfirmed_v1',         # FWD WR 67.9%, 106 trades, PF 2.1+
     'funding_momentum',                      # FWD 53.8%, 329 trades, +2168.5%
     'crypto_keltner_compression_expansion',  # FWD 72.9%, 96 trades
     'crypto_vwap_deviation_reversion_vol',   # FWD 62.1%, 58 trades
     'crypto_kalman_trend_residual_reversion', # FWD 55.6%, 90 trades
+    # Tier 2 — Gold Standard (database-proven, 50+ forward trades)
+    'multi_period_rsi_confluence',           # ETH: 76t 60.5% WR PF 2.54, XRP: 50t 64% WR PF 3.27
+    'drawdown_recovery_rsi',                 # ETH: 52t, 61.5% WR, PF 1.69
+    'crypto_soc_orderflow_absorption',       # BTC: 58t, 60.3% WR, PF 1.82
+}
+
+# Symbol-locking: some strategies only work on specific assets
+# Keltner on BTC = 72.2% WR, +490% PnL; Keltner on ETH = 33.3% WR, -458% PnL
+SYMBOL_LOCK = {
+    'crypto_keltner_compression_expansion': {'BTCUSDT'},
+    'multi_period_rsi_confluence':           {'ETHUSDT', 'XRPUSDT'},
+    'drawdown_recovery_rsi':                 {'ETHUSDT'},
+    'crypto_soc_orderflow_absorption':       {'BTCUSDT'},
+}
+
+# Strategy families for concentration limits (max 2 per family per direction)
+STRATEGY_FAMILIES = {
+    'crypto_rsi_whaleconfirmed_v1': 'momentum',
+    'funding_momentum': 'carry',
+    'crypto_keltner_compression_expansion': 'breakout',
+    'crypto_vwap_deviation_reversion_vol': 'mean_reversion',
+    'crypto_kalman_trend_residual_reversion': 'mean_reversion',
+    'multi_period_rsi_confluence': 'momentum',
+    'drawdown_recovery_rsi': 'mean_reversion',
+    'crypto_soc_orderflow_absorption': 'order_flow',
+}
+MAX_PER_FAMILY = 2  # Max positions from same strategy family
+
+# Mean reversion strategies (allowed in choppy/ranging markets)
+MEAN_REVERSION_STRATS = {
+    'crypto_vwap_deviation_reversion_vol',
+    'crypto_kalman_trend_residual_reversion',
+    'drawdown_recovery_rsi',
 }
 
 # Blocked patterns (3/4 AIs: block from live capital)
-BLOCKED_PATTERNS = ['revival_mutated', 'Revival_Mutated']
+BLOCKED_PATTERNS = ['revival_mutated', 'Revival_Mutated', 'rapid_fire', 'ml_crypto_predictor']
 
 # Eligibility gates (Codex 2-stage: Stage 1 hard pass/fail)
 MIN_SYS_CLOSED = 5            # Min closed trades for system to be eligible
@@ -69,6 +105,11 @@ MAX_HOLD_HOURS = 336          # 14 days: force close regardless
 # Trailing stop activation (Grok: +5%, Gemini: +1 ATR)
 TRAIL_ACTIVATE_PCT = 5.0      # Activate trailing after +5% profit
 TRAIL_DISTANCE_MULT = 0.5     # Trail at 50% of peak (lock in half the gain)
+
+# Kill criteria (auto-remove dead strategies from consideration)
+KILL_WR_THRESHOLD = 40        # Kill if WR < 40% after 30+ trades
+KILL_PF_THRESHOLD = 0.80      # Kill if PF < 0.8
+KILL_MIN_TRADES = 30          # Need 30+ trades before killing
 
 
 # ── Portfolio Definitions ──
@@ -390,43 +431,83 @@ def filter_valid_picks(active_picks, systems_map):
     return valid
 
 
-def passes_firewall(p):
-    """Stage 1: Hard pass/fail eligibility gate (4-AI consensus)."""
-    # Block Revival_Mutated strategies
-    strat = (p.get("strategy", "") or "").lower()
-    if any(pat.lower() in strat for pat in BLOCKED_PATTERNS):
+def passes_firewall(p, regime="NEUTRAL"):
+    """Stage 1: Hard pass/fail eligibility gate (4-AI consensus + symbol lock + regime)."""
+    strat = (p.get("strategy", "") or "")
+    strat_lower = strat.lower()
+
+    # Block known-bad patterns (rapid_fire=570 picks 0 closed, ml_crypto_predictor=0% WR)
+    if any(pat.lower() in strat_lower for pat in BLOCKED_PATTERNS):
         return False
+
+    # Symbol-locking: if strategy has a lock, only allow specified symbols
+    sym = normalize_symbol(p.get("symbol", ""))
+    if strat in SYMBOL_LOCK:
+        if sym not in SYMBOL_LOCK[strat]:
+            return False
+
+    # Kill criteria: auto-block strategies with proven negative edge
+    if p["sys_closed"] >= KILL_MIN_TRADES:
+        if p["sys_wr"] < KILL_WR_THRESHOLD:
+            return False
+        if p.get("sys_pf", 0) > 0 and p["sys_pf"] < KILL_PF_THRESHOLD:
+            return False
+
     # Min system quality
     if p["sys_closed"] < MIN_SYS_CLOSED:
         return False
     if p["sys_wr"] < MIN_SYS_WR:
         return False
+
     # Min R:R
     if p["rr"] < MIN_RR:
         return False
-    # Must have valid entry/TP/SL (already filtered, but double-check)
+
+    # Regime filter (Grok: skip breakouts in choppy, favor mean reversion)
+    if regime in ("CHOPPY", "BEARISH"):
+        family = STRATEGY_FAMILIES.get(strat, "unknown")
+        if family == "breakout" and strat not in MEAN_REVERSION_STRATS:
+            return False  # Skip breakout strategies in choppy/bearish markets
+
+    # Must have valid entry/TP/SL
     if p["entry_price"] <= 0:
         return False
-    # Conflicts reduce score but don't block
+
     return True
 
 
 def score_pick(p):
-    """Stage 2: Uncertainty-adjusted expectancy score (Codex + Grok + Gemini)."""
-    # Expectancy-based scoring (not just WR)
-    wr = p["sys_wr"] / 100.0  # 0-1 scale
-    # Estimate avg win/loss from R:R if no historical data
-    avg_win_est = min(p["rr"] * 5, 20)  # capped at 20%
-    avg_loss_est = 5.0  # assume 5% avg loss
-    expectancy = (wr * avg_win_est) - ((1 - wr) * avg_loss_est) - 0.40  # minus round-trip cost
+    """Stage 2: Kelly-enhanced expectancy score (Codex + Grok + Gemini + Holy Grail)."""
+    # Expectancy-based scoring
+    wr = p["sys_wr"] / 100.0
+    avg_win_est = min(p["rr"] * 5, 20)
+    avg_loss_est = 5.0
+    expectancy = (wr * avg_win_est) - ((1 - wr) * avg_loss_est) - 0.40  # minus RT cost
+
+    # Kelly fraction (half-kelly, capped) — how much edge exists
+    b = avg_win_est / avg_loss_est if avg_loss_est > 0 else 1
+    f_kelly = wr - (1 - wr) / b
+    kelly_score = max(0, min(f_kelly * 0.5, 0.08))  # 0 to 0.08
 
     # Uncertainty penalty: penalize low sample size (Codex formula)
     trades = max(p["sys_closed"], 1)
-    uncertainty_adj = 1 - (1 / math.sqrt(trades))  # approaches 1 as trades grow
+    uncertainty_adj = 1 - (1 / math.sqrt(trades))
 
-    # Proven strategy bonus (4-AI validated top 5)
+    # Proven strategy bonus (Tier 1 = 1.8x, Tier 2 = 1.4x, unproven = 1.0x)
     strat = p.get("strategy", "")
-    proven_bonus = 1.5 if strat in PROVEN_STRATEGIES else 1.0
+    tier1 = {'crypto_rsi_whaleconfirmed_v1', 'funding_momentum',
+             'crypto_keltner_compression_expansion', 'crypto_vwap_deviation_reversion_vol',
+             'crypto_kalman_trend_residual_reversion'}
+    if strat in tier1:
+        proven_bonus = 1.8
+    elif strat in PROVEN_STRATEGIES:
+        proven_bonus = 1.4
+    else:
+        proven_bonus = 1.0
+
+    # Profit factor bonus (from live system data)
+    pf = p.get("sys_pf", 0) or 0
+    pf_bonus = min(1.5, max(1.0, pf / 2.0)) if pf > 1.0 else max(0.5, pf)
 
     # R:R component (capped)
     rr_score = min(1.0, p["rr"] / 5.0)
@@ -434,20 +515,21 @@ def score_pick(p):
     # Freshness (decay old picks)
     fresh_score = max(0, 1.0 - p["age_hours"] / 48.0)
 
-    # Agreement bonus (cross-system consensus is strong signal)
+    # Agreement bonus
     agree_score = min(1.0, p["agreement"] / 3.0)
 
     # Conflict penalty
     conflict_mult = 0.5 if p["has_conflict"] else 1.0
 
-    # Composite: expectancy-weighted with uncertainty adjustment
+    # Composite: expectancy + kelly edge weighted
     raw = (
         max(0, expectancy) * 3.0 +   # expectancy is king
-        rr_score * 20 +               # R:R matters
-        agree_score * 15 +            # consensus
-        fresh_score * 10 +            # freshness
-        p["confidence"] * 10          # confidence (reduced weight per Codex)
-    ) * uncertainty_adj * proven_bonus * conflict_mult
+        kelly_score * 50 +            # kelly edge (new — rewards real mathematical edge)
+        rr_score * 15 +               # R:R
+        agree_score * 12 +            # consensus
+        fresh_score * 8 +             # freshness
+        p["confidence"] * 5           # confidence (further reduced per Codex)
+    ) * uncertainty_adj * proven_bonus * pf_bonus * conflict_mult
 
     return max(0, raw)
 
@@ -796,8 +878,8 @@ def update_portfolio(port, valid_picks, prices, regime):
     # Get current symbols to avoid duplicates
     current_syms = {normalize_symbol(p["symbol"]) for p in port["positions"]}
 
-    # ── Apply Stage 1 firewall to valid picks ──
-    firewall_picks = [p for p in valid_picks if passes_firewall(p)]
+    # ── Apply Stage 1 firewall to valid picks (regime-aware) ──
+    firewall_picks = [p for p in valid_picks if passes_firewall(p, regime)]
 
     # Select picks using methodology
     selector = SELECTOR_MAP.get(port["methodology"])
@@ -811,6 +893,13 @@ def update_portfolio(port, valid_picks, prices, regime):
     current_longs = sum(1 for p in port["positions"] if p["direction"] == "LONG")
     current_shorts = sum(1 for p in port["positions"] if p["direction"] == "SHORT")
 
+    # Track strategy families for concentration limits
+    current_families = {}
+    for p in port["positions"]:
+        fam = STRATEGY_FAMILIES.get(p.get("strategy", ""), "other")
+        key = f"{fam}_{p['direction']}"
+        current_families[key] = current_families.get(key, 0) + 1
+
     for cand in candidates:
         if open_count >= port["max_positions"]:
             break
@@ -823,6 +912,12 @@ def update_portfolio(port, valid_picks, prices, regime):
         if cand["direction"] == "LONG" and current_longs >= port["max_positions"] * MAX_LONG_PCT:
             continue
         if cand["direction"] == "SHORT" and current_shorts >= port["max_positions"] * MAX_SHORT_PCT:
+            continue
+
+        # Family concentration: max 2 positions per strategy family per direction
+        cand_family = STRATEGY_FAMILIES.get(cand.get("strategy", ""), "other")
+        family_key = f"{cand_family}_{cand['direction']}"
+        if current_families.get(family_key, 0) >= MAX_PER_FAMILY:
             continue
 
         size_usd = port["cash"] * port["position_pct"]
@@ -861,6 +956,7 @@ def update_portfolio(port, valid_picks, prices, regime):
         port["total_slippage"] += slippage
         current_syms.add(sym)
         open_count += 1
+        current_families[family_key] = current_families.get(family_key, 0) + 1
         if cand["direction"] == "LONG":
             current_longs += 1
         else:
