@@ -839,13 +839,35 @@ Key changes:
         <br>12. Build a proper backtest of the scoring formula itself on historical picks
       </div>
 
-      <h3>Confirmed Red Flags (Mercury + Grok Consensus)</h3>
+      <h3>Confirmed Red Flags (3/3 AI Reviewers Agree)</h3>
       <div class="verdict-box bad">
+        <br>• <b>~86%% of active picks come from Grade F systems</b> (Codex finding) — the system is feeding mostly unvalidated noise into portfolios.
         <br>• <b>Over-reliance on unvetted ML/genetic systems</b> — high decay rates indicate overfitting. Most should be killed or sandboxed.
-        <br>• <b>Missing fees in PnL calculation</b> — all metrics should subtract -0.40% round-trip (0.10% taker × 2 sides + ~0.05% slippage × 2).
+        <br>• <b>Missing fees in PnL calculation</b> — all metrics should subtract -0.40%% round-trip (0.10%% taker × 2 sides + ~0.05%% slippage × 2).
         <br>• <b>No correlation checks</b> — multiple picks on the same asset/direction from different systems create concentrated risk.
-        <br>• <b>Revival system generates untested variants</b> — mutations should enter at reduced weight with mandatory validation period.
-        <br><br><b>Projected impact of implementing filters + scoring: +15-25% expectancy boost within 30 days.</b>
+        <br>• <b>Duplicate stacking</b> — multiple systems bet same symbol+direction, treated as independent alpha when it's concentrated risk.
+        <br>• <b>Revival_Mutated_* strategies</b> should be blocked from live capital entirely (paper-only until validated).
+        <br>• <b>Confidence is double-counted</b> with FWD WR (they correlate, weighting both inflates scores).
+        <br>• <b>Data integrity</b>: closed ≠ wins + losses in some systems — phantom/unresolved trades exist.
+        <br><br><b>Projected impact of implementing filters + scoring: +15-25%% expectancy boost within 30 days.</b>
+      </div>
+
+      <h3>Codex (GPT-5.3) Additional Recommendations</h3>
+      <div class="verdict-box neutral">
+        <b>2-Stage Scoring (replaces single formula):</b>
+        <br><b>Stage 1 — Hard Pass/Fail Gate:</b>
+        <br>• fwd_trades ≥ 50 (strictest threshold across all reviewers)
+        <br>• fwd_pf_net ≥ 1.15 (after fees)
+        <br>• net expectancy > 0
+        <br>• health = healthy
+        <br>• NOT Revival_Mutated_*
+        <br>• Grade A/B only (C on strict probation)
+        <br><br><b>Stage 2 — Rank by uncertainty-adjusted net expectancy</b> (not raw WR):
+        <br>• Use expectancy = (WR × avg_win) − ((1−WR) × avg_loss) − round_trip_cost
+        <br>• Penalize low sample size with uncertainty factor: expectancy × (1 − 1/sqrt(trades))
+        <br>• One position per symbol+direction (no duplicate stacking)
+        <br><br><b>Best portfolio method:</b> D (High Agreement) + deduplication + vetting gate
+        <br><b>Kill criteria:</b> Probation at rolling-20 PF &lt; 0.9; Kill at rolling-50 PF &lt; 0.95 or decay &gt; 15pp
       </div>
     </div>"""
 

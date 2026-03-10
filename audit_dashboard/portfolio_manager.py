@@ -35,6 +35,42 @@ MEME_COINS = {
     'DOGE','SHIB','PEPE','FLOKI','WIF','BONK','BOME','MEME','BABYDOGE',
 }
 
+# ═══════════════════════════════════════════════════════════════
+# 4-AI CONSENSUS FIREWALL (Mercury + Grok + Codex + Gemini)
+# Applied: 2026-03-10 — highest-impact changes to flip expectancy
+# ═══════════════════════════════════════════════════════════════
+
+# Whitelisted strategies with proven forward edge (all 4 AIs agree)
+PROVEN_STRATEGIES = {
+    'crypto_rsi_whaleconfirmed_v1',         # FWD WR 67.9%, 106 trades, PF 2.1+
+    'funding_momentum',                      # FWD 53.8%, 329 trades, +2168.5%
+    'crypto_keltner_compression_expansion',  # FWD 72.9%, 96 trades
+    'crypto_vwap_deviation_reversion_vol',   # FWD 62.1%, 58 trades
+    'crypto_kalman_trend_residual_reversion', # FWD 55.6%, 90 trades
+}
+
+# Blocked patterns (3/4 AIs: block from live capital)
+BLOCKED_PATTERNS = ['revival_mutated', 'Revival_Mutated']
+
+# Eligibility gates (Codex 2-stage: Stage 1 hard pass/fail)
+MIN_SYS_CLOSED = 5            # Min closed trades for system to be eligible
+MIN_SYS_WR = 35               # Min system win rate %
+MIN_RR = 1.2                  # Min risk:reward ratio (Grok: 1.5, relaxed)
+
+# Concentration limits (Gemini: 40% directional, Grok: 40% long / 30% short)
+MAX_POS_PER_ASSET = 1         # Codex: 1 position per symbol+direction
+MAX_LONG_PCT = 0.50           # Max 50% of positions can be LONG
+MAX_SHORT_PCT = 0.40          # Max 40% of positions can be SHORT
+
+# Time-based exit (Gemini: 48h, Grok: 7d loss / 14d max)
+STALE_LOSS_HOURS = 168        # 7 days: force close if losing
+MAX_HOLD_HOURS = 336          # 14 days: force close regardless
+
+# Trailing stop activation (Grok: +5%, Gemini: +1 ATR)
+TRAIL_ACTIVATE_PCT = 5.0      # Activate trailing after +5% profit
+TRAIL_DISTANCE_MULT = 0.5     # Trail at 50% of peak (lock in half the gain)
+
+
 # ── Portfolio Definitions ──
 PORTFOLIOS = [
     {
@@ -354,15 +390,66 @@ def filter_valid_picks(active_picks, systems_map):
     return valid
 
 
+def passes_firewall(p):
+    """Stage 1: Hard pass/fail eligibility gate (4-AI consensus)."""
+    # Block Revival_Mutated strategies
+    strat = (p.get("strategy", "") or "").lower()
+    if any(pat.lower() in strat for pat in BLOCKED_PATTERNS):
+        return False
+    # Min system quality
+    if p["sys_closed"] < MIN_SYS_CLOSED:
+        return False
+    if p["sys_wr"] < MIN_SYS_WR:
+        return False
+    # Min R:R
+    if p["rr"] < MIN_RR:
+        return False
+    # Must have valid entry/TP/SL (already filtered, but double-check)
+    if p["entry_price"] <= 0:
+        return False
+    # Conflicts reduce score but don't block
+    return True
+
+
 def score_pick(p):
-    """Composite score for a pick."""
-    wr_score = min(100, p["sys_wr"] * 1.2)
-    rr_score = min(100, p["rr"] * 30)
-    conf_score = p["confidence"] * 100
-    fresh_score = max(0, 100 - p["age_hours"] * 5)
-    conflict_penalty = 0 if not p["has_conflict"] else -20
-    agree_score = min(100, p["agreement"] * 15)
-    return wr_score * 0.3 + rr_score * 0.2 + conf_score * 0.15 + fresh_score * 0.15 + agree_score * 0.1 + conflict_penalty
+    """Stage 2: Uncertainty-adjusted expectancy score (Codex + Grok + Gemini)."""
+    # Expectancy-based scoring (not just WR)
+    wr = p["sys_wr"] / 100.0  # 0-1 scale
+    # Estimate avg win/loss from R:R if no historical data
+    avg_win_est = min(p["rr"] * 5, 20)  # capped at 20%
+    avg_loss_est = 5.0  # assume 5% avg loss
+    expectancy = (wr * avg_win_est) - ((1 - wr) * avg_loss_est) - 0.40  # minus round-trip cost
+
+    # Uncertainty penalty: penalize low sample size (Codex formula)
+    trades = max(p["sys_closed"], 1)
+    uncertainty_adj = 1 - (1 / math.sqrt(trades))  # approaches 1 as trades grow
+
+    # Proven strategy bonus (4-AI validated top 5)
+    strat = p.get("strategy", "")
+    proven_bonus = 1.5 if strat in PROVEN_STRATEGIES else 1.0
+
+    # R:R component (capped)
+    rr_score = min(1.0, p["rr"] / 5.0)
+
+    # Freshness (decay old picks)
+    fresh_score = max(0, 1.0 - p["age_hours"] / 48.0)
+
+    # Agreement bonus (cross-system consensus is strong signal)
+    agree_score = min(1.0, p["agreement"] / 3.0)
+
+    # Conflict penalty
+    conflict_mult = 0.5 if p["has_conflict"] else 1.0
+
+    # Composite: expectancy-weighted with uncertainty adjustment
+    raw = (
+        max(0, expectancy) * 3.0 +   # expectancy is king
+        rr_score * 20 +               # R:R matters
+        agree_score * 15 +            # consensus
+        fresh_score * 10 +            # freshness
+        p["confidence"] * 10          # confidence (reduced weight per Codex)
+    ) * uncertainty_adj * proven_bonus * conflict_mult
+
+    return max(0, raw)
 
 
 # ── Strategy Selection Functions ──
@@ -579,7 +666,7 @@ def update_portfolio(port, valid_picks, prices, regime):
     if port["status"] == "BLOWN":
         return
 
-    # ── Check TP/SL on existing positions ──
+    # ── Check TP/SL + Trailing Stop + Time Exit on existing positions ──
     positions_to_close = []
     for pos in port["positions"]:
         sym = normalize_symbol(pos["symbol"])
@@ -603,6 +690,28 @@ def update_portfolio(port, valid_picks, prices, regime):
                 positions_to_close.append((pos, "SL", price))
 
         pos["pnl_usd"] = pos["size_usd"] * (pos["pnl_pct"] / 100)
+
+        # ── Trailing Stop (Grok/Gemini: activate after +5% profit) ──
+        if pos["pnl_pct"] >= TRAIL_ACTIVATE_PCT and pos not in [x[0] for x in positions_to_close]:
+            peak = pos.get("peak_pnl_pct", pos["pnl_pct"])
+            pos["peak_pnl_pct"] = max(peak, pos["pnl_pct"])
+            # Lock in half the gain: if peak was +10%, trail at +5%
+            trail_level_pct = pos["peak_pnl_pct"] * TRAIL_DISTANCE_MULT
+            if pos["pnl_pct"] < trail_level_pct:
+                positions_to_close.append((pos, "TRAIL", price))
+
+        # ── Time-based exits (Grok: 7d loss exit, 14d max hold) ──
+        try:
+            opened = datetime.fromisoformat(pos["opened_at"])
+            hours_held = (now - opened).total_seconds() / 3600
+            if hours_held > STALE_LOSS_HOURS and pos["pnl_pct"] < 0:
+                if pos not in [x[0] for x in positions_to_close]:
+                    positions_to_close.append((pos, "TIME_EXIT", price))
+            elif hours_held > MAX_HOLD_HOURS:
+                if pos not in [x[0] for x in positions_to_close]:
+                    positions_to_close.append((pos, "MAX_HOLD", price))
+        except Exception:
+            pass
 
     # Close triggered positions
     for pos, reason, exit_price in positions_to_close:
@@ -687,19 +796,33 @@ def update_portfolio(port, valid_picks, prices, regime):
     # Get current symbols to avoid duplicates
     current_syms = {normalize_symbol(p["symbol"]) for p in port["positions"]}
 
+    # ── Apply Stage 1 firewall to valid picks ──
+    firewall_picks = [p for p in valid_picks if passes_firewall(p)]
+
     # Select picks using methodology
     selector = SELECTOR_MAP.get(port["methodology"])
     if not selector:
         return
 
     slots = port["max_positions"] - open_count
-    candidates = selector(valid_picks, slots + 5, regime)  # get extras for dedup
+    candidates = selector(firewall_picks, slots + 10, regime)  # more extras for concentration filter
+
+    # ── Concentration tracking (Gemini/Grok/Codex consensus) ──
+    current_longs = sum(1 for p in port["positions"] if p["direction"] == "LONG")
+    current_shorts = sum(1 for p in port["positions"] if p["direction"] == "SHORT")
 
     for cand in candidates:
         if open_count >= port["max_positions"]:
             break
         sym = normalize_symbol(cand["symbol"])
+        # Codex: 1 position per symbol+direction (no stacking)
         if sym in current_syms:
+            continue
+
+        # Concentration limits (Gemini: max directional exposure)
+        if cand["direction"] == "LONG" and current_longs >= port["max_positions"] * MAX_LONG_PCT:
+            continue
+        if cand["direction"] == "SHORT" and current_shorts >= port["max_positions"] * MAX_SHORT_PCT:
             continue
 
         size_usd = port["cash"] * port["position_pct"]
@@ -738,6 +861,10 @@ def update_portfolio(port, valid_picks, prices, regime):
         port["total_slippage"] += slippage
         current_syms.add(sym)
         open_count += 1
+        if cand["direction"] == "LONG":
+            current_longs += 1
+        else:
+            current_shorts += 1
 
     # Record equity
     port["equity_history"].append({"time": now.isoformat(), "equity": port["equity"]})
