@@ -389,6 +389,55 @@ PORTFOLIOS = [
         "max_drawdown_pct": 10.0,
         "profit_target_pct": 8.0,
     },
+    # ── Non-Crypto Portfolios (parallel small set) ──
+    {
+        "id": "stocks_best",
+        "name": "Stocks: Best Picks",
+        "description": "Stocks/ETFs only — top scored equity picks from ML Ranker + Bollinger MR",
+        "initial_capital": 10000,
+        "max_positions": 6,
+        "position_pct": 0.15,
+        "methodology": "noncrypto_best",
+        "update_interval_min": 120,
+        "noncrypto": True,
+        "asset_filter": ["EQUITY"],
+    },
+    {
+        "id": "stocks_short_term",
+        "name": "Stocks: Short-Term Reversal",
+        "description": "Stocks/ETFs only — mean reversion and short-term momentum plays",
+        "initial_capital": 10000,
+        "max_positions": 6,
+        "position_pct": 0.15,
+        "methodology": "noncrypto_reversal",
+        "update_interval_min": 120,
+        "noncrypto": True,
+        "asset_filter": ["EQUITY"],
+    },
+    {
+        "id": "forex_carry",
+        "name": "Forex: Carry & Momentum",
+        "description": "Forex only — carry trade and momentum strategies (USD pairs)",
+        "initial_capital": 10000,
+        "max_positions": 4,
+        "position_pct": 0.15,
+        "methodology": "noncrypto_best",
+        "update_interval_min": 120,
+        "noncrypto": True,
+        "asset_filter": ["FOREX"],
+    },
+    {
+        "id": "multi_asset_diversified",
+        "name": "Multi-Asset: Diversified",
+        "description": "Best picks across stocks + forex + ETFs — max diversification",
+        "initial_capital": 10000,
+        "max_positions": 6,
+        "position_pct": 0.12,
+        "methodology": "noncrypto_diversified",
+        "update_interval_min": 120,
+        "noncrypto": True,
+        "asset_filter": ["EQUITY", "FOREX"],
+    },
 ]
 
 
@@ -1026,6 +1075,18 @@ def passes_firewall(p, regime="NEUTRAL"):
     strat = (p.get("strategy", "") or "")
     strat_lower = strat.lower()
 
+    # Asset class filter — applied per-portfolio via _asset_filter
+    asset_class = (p.get("asset_class", "") or "").upper()
+    asset_filter = p.get("_asset_filter")
+    if asset_filter:
+        # Non-crypto portfolio: only allow specified asset classes
+        if asset_class not in asset_filter:
+            return False
+    else:
+        # Default (crypto-only): block stocks/forex
+        if asset_class in ("EQUITY", "FOREX", "STOCKS"):
+            return False
+
     # Block known-bad patterns (rapid_fire=570 picks 0 closed, ml_crypto_predictor=0% WR)
     if any(pat.lower() in strat_lower for pat in BLOCKED_PATTERNS):
         return False
@@ -1419,6 +1480,60 @@ def select_htf_momentum(picks, max_pos, regime):
     return htf[:max_pos]
 
 
+# ── Non-Crypto Selector Functions ──
+
+def select_noncrypto_best(picks, max_pos):
+    """Best scored non-crypto picks (stocks, forex, ETFs)."""
+    scored = sorted(picks, key=score_pick, reverse=True)
+    # Deduplicate by symbol
+    seen = set()
+    unique = []
+    for p in scored:
+        sym = p["symbol"]
+        if sym not in seen:
+            seen.add(sym)
+            unique.append(p)
+    return unique[:max_pos]
+
+
+def select_noncrypto_reversal(picks, max_pos):
+    """Mean reversion / short-term reversal plays for stocks."""
+    # Prefer picks with SHORT direction or high R:R (contrarian)
+    reversal = sorted(picks, key=lambda p: p["rr"] * (1.3 if p["direction"] == "SHORT" else 1.0), reverse=True)
+    seen = set()
+    unique = []
+    for p in reversal:
+        sym = p["symbol"]
+        if sym not in seen:
+            seen.add(sym)
+            unique.append(p)
+    return unique[:max_pos]
+
+
+def select_noncrypto_diversified(picks, max_pos):
+    """Max diversification across non-crypto asset classes."""
+    equity = sorted([p for p in picks if p["asset_class"] == "EQUITY"], key=score_pick, reverse=True)
+    forex = sorted([p for p in picks if p["asset_class"] == "FOREX"], key=score_pick, reverse=True)
+    # Interleave for max diversity
+    result = []
+    seen = set()
+    sources = [equity, forex]
+    idx = 0
+    while len(result) < max_pos and any(sources):
+        src = sources[idx % len(sources)]
+        if src:
+            p = src.pop(0)
+            if p["symbol"] not in seen:
+                seen.add(p["symbol"])
+                result.append(p)
+        else:
+            sources.pop(idx % len(sources))
+            if not sources:
+                break
+        idx += 1
+    return result[:max_pos]
+
+
 SELECTOR_MAP = {
     "score": lambda p, mp, r: select_score_leaders(p, mp),
     "proven": lambda p, mp, r: select_proven(p, mp),
@@ -1444,6 +1559,10 @@ SELECTOR_MAP = {
     "rsi_capitulation": select_rsi_capitulation,
     "fear_greed": select_fear_greed,
     "rel_strength": select_rel_strength,
+    # Non-crypto portfolios
+    "noncrypto_best": lambda p, mp, r: select_noncrypto_best(p, mp),
+    "noncrypto_reversal": lambda p, mp, r: select_noncrypto_reversal(p, mp),
+    "noncrypto_diversified": lambda p, mp, r: select_noncrypto_diversified(p, mp),
 }
 
 
@@ -1483,8 +1602,10 @@ def init_portfolio(pdef):
     }
 
 
-def update_portfolio(port, valid_picks, prices, regime):
+def update_portfolio(port, valid_picks, prices, regime, pdef=None):
     """Core update logic for a single portfolio."""
+    if pdef is None:
+        pdef = {}
     now = now_est()
     port["last_updated"] = now.isoformat()
 
@@ -1629,8 +1750,14 @@ def update_portfolio(port, valid_picks, prices, regime):
     current_syms = {normalize_symbol(p["symbol"]) for p in port["positions"]}
 
     # ── Apply Stage 1 firewall to valid picks (regime-aware) ──
+    # Inject asset filter from portfolio definition for non-crypto portfolios
+    asset_filter = pdef.get("asset_filter")
     firewall_picks = []
     for p in valid_picks:
+        if asset_filter:
+            p["_asset_filter"] = asset_filter
+        elif "_asset_filter" in p:
+            del p["_asset_filter"]
         tier = passes_firewall(p, regime)
         if tier:
             p["trust_tier"] = tier
@@ -1805,8 +1932,8 @@ def calc_portfolio_stats(port):
     sharpe = calc_sharpe(port["equity_history"], port["initial_capital"])
 
     # Avg win/loss
-    wins_pnl = [c["net_pnl_usd"] for c in port["closed"] if c.get("net_pnl_usd", 0) > 0]
-    losses_pnl = [c["net_pnl_usd"] for c in port["closed"] if c.get("net_pnl_usd", 0) <= 0]
+    wins_pnl = [c.get("net_pnl_usd", 0) for c in port["closed"] if c.get("net_pnl_usd", 0) > 0]
+    losses_pnl = [c.get("net_pnl_usd", 0) for c in port["closed"] if c.get("net_pnl_usd", 0) <= 0]
     avg_win = sum(wins_pnl) / len(wins_pnl) if wins_pnl else 0
     avg_loss = sum(losses_pnl) / len(losses_pnl) if losses_pnl else 0
     pf = abs(sum(wins_pnl) / sum(losses_pnl)) if losses_pnl and sum(losses_pnl) != 0 else (99.0 if wins_pnl else 0.0)
@@ -1996,7 +2123,7 @@ def main():
 
         # Update — deep-value and HTF portfolios get combined picks
         picks_for_port = all_picks_combined if (pdef.get("deep_value") or pdef.get("htf_value")) else valid_picks
-        update_portfolio(port, picks_for_port, prices, regime)
+        update_portfolio(port, picks_for_port, prices, regime, pdef=pdef)
         stats = calc_portfolio_stats(port)
         resets_str = f" Resets={stats['resets']}" if stats['resets'] > 0 else ""
         lifetime_str = f" | Lifetime: {stats['lifetime_trades']}t WR={stats['lifetime_win_rate']}% PnL=${stats['lifetime_pnl_usd']:+,.2f}" if stats['lifetime_trades'] > stats['total_trades'] else ""

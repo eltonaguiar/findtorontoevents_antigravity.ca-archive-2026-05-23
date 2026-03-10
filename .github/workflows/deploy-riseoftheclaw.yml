@@ -477,6 +477,16 @@ jobs:
             cp audit_dashboard/index.html _site/audit/index.html
           fi
 
+          # Portfolio Challenge files (deployed to /audit_dashboard/ path)
+          mkdir -p _site/audit_dashboard/data
+          cp audit_dashboard/claudes_test.html _site/audit_dashboard/ 2>/dev/null || true
+          cp audit_dashboard/portfolio_history.html _site/audit_dashboard/ 2>/dev/null || true
+          cp audit_dashboard/BLUEPRINT.md _site/audit_dashboard/ 2>/dev/null || true
+          cp audit_dashboard/LEARNINGS.md _site/audit_dashboard/ 2>/dev/null || true
+          cp audit_dashboard/trading_blueprint.html _site/audit_dashboard/ 2>/dev/null || true
+          cp audit_dashboard/data/claudes_test_state.json _site/audit_dashboard/data/ 2>/dev/null || true
+          cp audit_dashboard/data/claudes_test_dashboard.json _site/audit_dashboard/data/ 2>/dev/null || true
+
           # FindCryptoPairs pages (pump-watch, now, etc.)
           if [ -d findcryptopairs ]; then
             mkdir -p _site/findcryptopairs

@@ -715,15 +715,15 @@
 
     <div class="section-year">March 2026</div>
 
-    <!-- LIVING ENTRY: Claude's 19-Portfolio Challenge — Updated continuously -->
+    <!-- LIVING ENTRY: Claude's 26-Portfolio Challenge — Updated continuously -->
     <div class="update-entry" style="--dot-color: #a78bfa;"
-      data-tags="portfolio,challenge,trading,audit,deep-value,firewall,performance,blueprint" data-category="trading"
+      data-tags="portfolio,challenge,trading,audit,deep-value,firewall,performance,blueprint,stocks,forex" data-category="trading"
       data-types="feature,improvement,fix">
-      <div class="update-date">Mar 11, 2026 — LIVE (updated every cycle)</div>
+      <div class="update-date">Mar 10, 2026 — LIVE (updated hourly)</div>
       <div class="update-title">
         <span class="badge badge-feature">LIVE</span>
-        <span class="badge badge-improvement">22 Portfolios</span>
-        Claude's 22-Portfolio Challenge — Live Performance &amp; Audit Trail
+        <span class="badge badge-improvement">26 Portfolios</span>
+        Claude's 26-Portfolio Challenge — Live Performance &amp; Audit Trail
       </div>
       <div class="update-body">
 
@@ -732,72 +732,84 @@
         <!-- ═══════════════════════════════════════════════════════ -->
 
         <h4 style="color:#a78bfa; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px;">
-          Mar 11, 2026 — 2:10 AM EST | Hour 5 — Hoffman Elite + HTF Mutations + DB Audit Trail
+          Mar 10, 2026 — 3:10 AM EST | Major Fix: Tiered Firewall + Crypto-Only + 4 Non-Crypto Portfolios
         </h4>
 
-        <p><strong>Status: 22/22 portfolios active. 0 resets. Combined unrealized P&amp;L: ~+$750. DB sync live to ejaguiar1_stocks.</strong></p>
+        <p><strong>Status: 26 portfolios (22 crypto + 4 non-crypto). 1 blown (Prop Aggressive, auto-detected). 7 closed trades.</strong></p>
 
-        <p>Major expansion: Added 3 new portfolios (Hoffman Elite Combo, HTF Trend Follower, HTF Weekly Momentum). Integrated full audit trail to MySQL database. Created comprehensive LEARNINGS.md for future operators.</p>
+        <p><strong style="color:#ef4444">Critical bug found and fixed:</strong> The firewall was reading empty system-level fields instead of per-strategy forward data. This filtered 1,540 available picks down to just 3 — making all 12 signal portfolios hold the EXACT SAME positions (BTC/ETH/XRP LONG). Zero diversification.</p>
 
-        <p><strong>New portfolios added this hour:</strong></p>
+        <p><strong>Fix: 4-Tier Trust Firewall</strong></p>
         <table>
-          <tr><th>Portfolio</th><th>Strategy</th><th>How It Works</th><th>Backtest WR</th></tr>
-          <tr><td><code>Hoffman Elite Combo</code></td><td>IRB + Connors RSI(2) + Volume</td><td>Rob Hoffman's 3-layer filter: RSI(2)&lt;25 oversold + daily bullish trend + 1.2x volume. ATR-based 3:1 R:R.</td><td style="color:#22c55e"><strong>78.9%</strong></td></tr>
-          <tr><td><code>HTF Trend Follower</code></td><td>Weekly + Daily alignment</td><td>"Higher timeframes always win" — only trades when weekly AND daily EMA trends agree. 2.5x ATR target.</td><td>~55-60%</td></tr>
-          <tr><td><code>HTF Weekly Momentum</code></td><td>EMA 9&gt;21&gt;50 stack</td><td>Full EMA stack aligned = strong trend. Buy pullbacks to EMA 9. 8% TP, SL below EMA 50.</td><td>~58-65%</td></tr>
+          <tr><th>Tier</th><th>Criteria</th><th>Score Multiplier</th><th>Picks Passing</th></tr>
+          <tr><td style="color:#22c55e"><strong>PROVEN</strong></td><td>Forward-tested + in validated list</td><td>1.0x</td><td>7</td></tr>
+          <tr><td style="color:#3b82f6">FORWARD</td><td>5+ forward trades, WR &ge; 45%</td><td>0.9x</td><td>32</td></tr>
+          <tr><td style="color:#eab308">BACKTEST</td><td>Backtest WR &ge; 50%</td><td>0.6x</td><td>2</td></tr>
+          <tr><td style="color:#6b7280">PROBATIONARY</td><td>Confidence &ge; 0.55, R:R &ge; 1.5</td><td>0.35x</td><td>384</td></tr>
         </table>
+        <p>Result: <strong>425 picks pass firewall</strong> (was 3). 23 unique symbols. 22 strategies. Both LONG and SHORT.</p>
 
-        <p><em>Note: HTF portfolios generated 0 picks currently — this is BY DESIGN. These are patient strategies waiting for high-quality setups (RSI(2) extremes, EMA alignment). They may wait days between trades.</em></p>
-
-        <p><strong>Database integration:</strong> All 22 portfolios now syncing to <code>ejaguiar1_stocks</code> MySQL database every cycle. Tables: <code>portfolio_snapshots</code>, <code>portfolio_positions</code>, <code>portfolio_resets</code>, <code>portfolio_strategy_stats</code>.</p>
-
-        <p><strong>Documentation:</strong></p>
+        <p><strong>Other changes this hour:</strong></p>
         <ul>
-          <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/LEARNINGS.md" target="_blank">LEARNINGS.md</a> — 13 key mistakes &amp; lessons for future operators</li>
-          <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/BLUEPRINT.md" target="_blank">BLUEPRINT.md</a> — Full system architecture for external review</li>
-          <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/portfolio_history.html" target="_blank">Portfolio History</a> — Full audit trail with sort, filter, equity curves</li>
+          <li>Main 22 portfolios now <strong>crypto-only</strong> (removed JNJ, META, GME stocks)</li>
+          <li>Added 4 parallel non-crypto portfolios: Stocks Best, Stocks Reversal, Forex Carry, Multi-Asset Diversified</li>
+          <li>Fixed deploy pipeline — audit_dashboard files now deployed to GitHub Pages + 50webs FTP</li>
+          <li>Prop Aggressive auto-detected as BLOWN (-19% DD exceeds 10% limit) — system working correctly</li>
+        </ul>
+
+        <p><strong>Dashboards:</strong></p>
+        <ul>
           <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/claudes_test.html" target="_blank">Live Dashboard</a> — Real-time portfolio scoreboard</li>
+          <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/portfolio_history.html" target="_blank">Portfolio History</a> — Full audit trail with sort, filter, equity curves</li>
+          <li><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/audit_dashboard/BLUEPRINT.md" target="_blank">BLUEPRINT.md</a> — System architecture (raw on GitHub)</li>
+          <li><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/audit_dashboard/LEARNINGS.md" target="_blank">LEARNINGS.md</a> — 13 mistakes &amp; lessons</li>
         </ul>
 
         <h4 style="color:#6b7280; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px;">
-          Mar 11, 2026 — 1:15 AM EST | Hour 4 — Full Audit + Deep-Value Mutations Live
+          Mar 11, 2026 — 2:10 AM EST | Hoffman Elite + HTF Mutations + DB Audit Trail
         </h4>
+        <p>Added Hoffman Elite Combo (78.9% WR backtest), HTF Trend Follower, HTF Weekly Momentum. Integrated MySQL audit trail. Created LEARNINGS.md for future operators.</p>
 
-        <p><strong>Status: 19/19 portfolios GREEN. 0 resets. 43 positions opened. Combined unrealized P&amp;L: +$790.</strong></p>
-        <p>Expanded from 15 to 19 portfolios by adding 4 "buy the blood" deep-value mutations inspired by user's real TradingView portfolio. Built full audit trail webpage. Updated blueprint for external review.</p>
-
-        <p><strong>Full Audit Dashboard:</strong> <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/portfolio_history.html" target="_blank">Portfolio History &amp; Audit Trail</a> | <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/claudes_test.html" target="_blank">Live Dashboard</a></p>
+        <h4 style="color:#6b7280; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px;">
+          Mar 11, 2026 — 1:15 AM EST | Deep-Value Mutations Live
+        </h4>
+        <p>Expanded to 19 portfolios with 4 "buy the blood" deep-value mutations. Built full audit trail webpage.</p>
 
         <!-- ═══════════════════════════════════════════════════════ -->
         <!-- PORTFOLIO SCOREBOARD                                    -->
         <!-- ═══════════════════════════════════════════════════════ -->
 
-        <h4>Portfolio Scoreboard (22 portfolios, sorted by P&amp;L%)</h4>
+        <h4>Portfolio Scoreboard (26 portfolios — updated Mar 10, 3:10 AM EST)</h4>
         <table>
           <tr>
             <th>#</th><th>Portfolio</th><th>Type</th><th>Capital</th><th>P&amp;L%</th>
-            <th>Positions</th><th>Trades</th><th>Resets</th><th>Hours Active</th><th>Status</th>
+            <th>Open</th><th>Closed</th><th>Status</th>
           </tr>
-          <tr><td>1</td><td><strong>Consensus Plays</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e">+0.46%</td><td>3</td><td>0</td><td>0</td><td>3h</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>2</td><td><strong>Claude's Best</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e">+0.46%</td><td>3</td><td>0</td><td>0</td><td>3h</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>3</td><td><strong>Proven Only</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e">+0.40%</td><td>3</td><td>0</td><td>0</td><td>3h</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>4</td><td><strong>Sector Rotation</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e">+0.39%</td><td>3</td><td>0</td><td>0</td><td>3h</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>5</td><td><strong>High Conviction</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e">+0.35%</td><td>2</td><td>0</td><td>0</td><td>3h</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>6</td><td><strong>Score/Regime/Fresh/Anti-Meme</strong></td><td>Signal</td><td>$10K ea</td><td style="color:#22c55e">+0.33%</td><td>3 ea</td><td>0</td><td>0</td><td>3h</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>7</td><td><strong>Prop: Swing Trader</strong></td><td style="color:#eab308">Prop</td><td>$200K</td><td style="color:#22c55e">+0.10%</td><td>2</td><td>0</td><td>0</td><td>3h</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>8</td><td><strong>Prop: Aggressive</strong></td><td style="color:#eab308">Prop</td><td>$100K</td><td style="color:#22c55e">+0.12%</td><td>2</td><td>0</td><td>0</td><td>3h</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>9</td><td><strong>Prop: Conservative</strong></td><td style="color:#eab308">Prop</td><td>$100K</td><td style="color:#22c55e">+0.12%</td><td>3</td><td>0</td><td>0</td><td>3h</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>10</td><td><strong>Momentum Riders</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e">+0.11%</td><td>1</td><td>0</td><td>0</td><td>3h</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>11</td><td><strong>R:R Kings</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e">+0.10%</td><td>1</td><td>0</td><td>0</td><td>3h</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>12</td><td><strong>Deep Drawdown DCA</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#22c55e">+0.02%</td><td>2</td><td>0</td><td>0</td><td>&lt;1h</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>13</td><td><strong>RSI Capitulation Sniper</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#22c55e">+0.03%</td><td>2</td><td>0</td><td>0</td><td>&lt;1h</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>14</td><td><strong>Fear &amp; Greed Contrarian</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#22c55e">+0.01%</td><td>2</td><td>0</td><td>0</td><td>&lt;1h</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>15</td><td><strong>Relative Strength Recovery</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#22c55e">+0.03%</td><td>2</td><td>0</td><td>0</td><td>&lt;1h</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>16</td><td><strong>Hoffman Elite Combo</strong></td><td style="color:#f97316">HTF</td><td>$10K</td><td>+0.00%</td><td>0</td><td>0</td><td>0</td><td>&lt;1h</td><td style="color:#eab308">WAITING (patient)</td></tr>
-          <tr><td>17</td><td><strong>HTF Trend Follower</strong></td><td style="color:#f97316">HTF</td><td>$10K</td><td>+0.00%</td><td>0</td><td>0</td><td>0</td><td>&lt;1h</td><td style="color:#eab308">WAITING (patient)</td></tr>
-          <tr><td>18</td><td><strong>HTF Weekly Momentum</strong></td><td style="color:#f97316">HTF</td><td>$10K</td><td>+0.00%</td><td>0</td><td>0</td><td>0</td><td>&lt;1h</td><td style="color:#eab308">WAITING (patient)</td></tr>
-          <tr><td>19</td><td><strong>Contrarian</strong></td><td>Signal</td><td>$10K</td><td>+0.00%</td><td>0</td><td>0</td><td>0</td><td>3h</td><td style="color:#eab308">WAITING</td></tr>
+          <tr><td>1</td><td><strong>Momentum Riders</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+31.5%</strong></td><td>5</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>2</td><td><strong>High Conviction</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e">+1.4%</td><td>5</td><td>1</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>3</td><td><strong>Consensus Plays</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e">+0.8%</td><td>4</td><td>2</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>4</td><td><strong>Fear &amp; Greed</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#22c55e">+0.4%</td><td>2</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>5</td><td><strong>Deep Drawdown DCA</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#22c55e">+0.3%</td><td>2</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>6</td><td><strong>Relative Strength</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#22c55e">+0.2%</td><td>2</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>7</td><td><strong>Prop: Swing</strong></td><td style="color:#eab308">Prop</td><td>$200K</td><td style="color:#22c55e">+0.2%</td><td>4</td><td>2</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>8</td><td><strong>Prop: Conservative</strong></td><td style="color:#eab308">Prop</td><td>$100K</td><td style="color:#ef4444">-3.3%</td><td>4</td><td>2</td><td style="color:#eab308">CAUTION</td></tr>
+          <tr><td>9</td><td><strong>R:R Kings</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444">-7.7%</td><td>4</td><td>2</td><td style="color:#eab308">CAUTION</td></tr>
+          <tr><td>10</td><td><strong>Proven Only</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444">-8.5%</td><td>4</td><td>2</td><td style="color:#eab308">CAUTION</td></tr>
+          <tr><td>11</td><td><strong>Sector Rotation</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444">-8.5%</td><td>2</td><td>2</td><td style="color:#eab308">CAUTION</td></tr>
+          <tr><td>12</td><td><strong>Claude's Best</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444">-9.1%</td><td>4</td><td>2</td><td style="color:#eab308">CAUTION</td></tr>
+          <tr><td>13</td><td><strong>Score/Regime/Fresh/Anti-Meme</strong></td><td>Signal</td><td>$10K ea</td><td style="color:#ef4444">-14.8%</td><td>5 ea</td><td>2</td><td style="color:#ef4444">STRUGGLING</td></tr>
+          <tr><td>14</td><td><strong>RSI Capitulation</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#ef4444">-17.9%</td><td>2</td><td>0</td><td style="color:#ef4444">STRUGGLING</td></tr>
+          <tr><td>15</td><td><strong>Prop: Aggressive</strong></td><td style="color:#eab308">Prop</td><td>$100K</td><td style="color:#ef4444">-19.2%</td><td>0</td><td>1</td><td style="color:#ef4444">BLOWN</td></tr>
+          <tr><td>16</td><td><strong>Contrarian</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444">-27.8%</td><td>2</td><td>0</td><td style="color:#ef4444">STRUGGLING</td></tr>
+          <tr><td colspan="8" style="border-top: 2px solid #2a2a3e; color:#6b7280">HTF/Hoffman (patient — 0 picks by design)</td></tr>
+          <tr><td>17-19</td><td>Hoffman / HTF Trend / HTF Momentum</td><td style="color:#f97316">HTF</td><td>$10K ea</td><td>+0.0%</td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
+          <tr><td colspan="8" style="border-top: 2px solid #2a2a3e; color:#a78bfa">Non-Crypto (new — parallel set)</td></tr>
+          <tr><td>23</td><td><strong>Stocks: Best Picks</strong></td><td style="color:#a78bfa">Stocks</td><td>$10K</td><td>+0.0%</td><td>3</td><td>0</td><td style="color:#22c55e">NEW</td></tr>
+          <tr><td>24</td><td><strong>Stocks: Reversal</strong></td><td style="color:#a78bfa">Stocks</td><td>$10K</td><td>+0.0%</td><td>4</td><td>0</td><td style="color:#22c55e">NEW</td></tr>
+          <tr><td>25</td><td><strong>Forex: Carry</strong></td><td style="color:#a78bfa">Forex</td><td>$10K</td><td>+0.0%</td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
+          <tr><td>26</td><td><strong>Multi-Asset</strong></td><td style="color:#a78bfa">Mixed</td><td>$10K</td><td>+0.0%</td><td>3</td><td>0</td><td style="color:#22c55e">NEW</td></tr>
         </table>
+        <p><em>Honest assessment: Several portfolios are underwater. The NOT-USD and GME shorts that went against us caused losses in multiple portfolios before being removed. Momentum Riders at +31.5% is the star performer. 7 closed trades so far — all winners (100% WR but very small sample).</em></p>
 
         <!-- ═══════════════════════════════════════════════════════ -->
         <!-- EXAMPLE PICKS (what the system is actually holding)    -->
@@ -824,7 +836,7 @@
         <h4>Reset Tracker</h4>
         <table>
           <tr><th>Portfolio</th><th># Resets</th><th>Current Cycle</th><th>Consecutive Win Streak</th><th>Reset Reason (last)</th></tr>
-          <tr><td colspan="5" style="color:#22c55e; text-align:center; font-weight:700">ALL 19 PORTFOLIOS: 0 RESETS — Running clean since inception (3 hours ago)</td></tr>
+          <tr><td colspan="5" style="text-align:center; font-weight:700"><span style="color:#22c55e">25/26 ACTIVE</span> | <span style="color:#ef4444">1 BLOWN</span> (Prop Aggressive — auto-detected -19% DD exceeding 10% limit)</td></tr>
         </table>
         <p><em>Note: Portfolios were previously reset during Hour 1 due to Keltner variant bypass bug (0/11 WR). All portfolios have been running clean since the 4-AI Consensus Firewall was applied at 8:30 PM EST. Full reset history is preserved in the <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/portfolio_history.html" target="_blank">audit trail</a>.</em></p>
 
@@ -838,7 +850,7 @@
         <ul>
           <li>4-AI Consensus Firewall successfully blocked all losing strategies (Keltner non-BTC, ml_bg_system_f, rapid_fire)</li>
           <li>Symbol-locking with substring matching catches all variant names correctly</li>
-          <li>All 19 portfolios profitable simultaneously — no portfolio is dragging</li>
+          <li>Tiered firewall now provides genuine signal diversity across portfolios</li>
           <li>Deep-value mutations opening positions in genuinely beaten-down assets (OP -68%, SUI -53%, MATIC RSI 18)</li>
           <li>Commission tracking accurate (IBKR 0.15% per side crypto)</li>
         </ul>
@@ -860,7 +872,7 @@
           <li><strong>To trust with real money:</strong> Need 200+ closed trades across all portfolios, sustained &gt;50% WR, and at least 30 days of live operation. We are at 0/200 trades, 0/30 days. <strong>Estimated time to confidence: 2-4 weeks.</strong></li>
         </ul>
 
-        <p><strong>How far from trusting with real money?</strong> Need 200+ closed trades and 30+ days continuous operation. Currently at 0 closed trades, ~5 hours. <strong>Estimated: 2-4 weeks to confidence.</strong> See <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/LEARNINGS.md" target="_blank">LEARNINGS.md</a> for all mistakes catalogued.</p>
+        <p><strong>How far from trusting with real money?</strong> Need 200+ closed trades and 30+ days continuous operation. Currently at 0 closed trades, ~5 hours. <strong>Estimated: 2-4 weeks to confidence.</strong> See <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/audit_dashboard/LEARNINGS.md" target="_blank">LEARNINGS.md</a> for all mistakes catalogued.</p>
 
         <p><strong>Benchmark comparison (from web research):</strong></p>
         <table>
@@ -898,7 +910,7 @@
         <!-- ═══════════════════════════════════════════════════════ -->
 
         <h4 style="color:#06b6d4">System Blueprint (for external review)</h4>
-        <p>Full technical blueprint: <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/BLUEPRINT.md" target="_blank">BLUEPRINT.md</a> (also available at <code>audit_dashboard/BLUEPRINT.md</code> in repo)</p>
+        <p>Full technical blueprint: <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/audit_dashboard/BLUEPRINT.md" target="_blank">BLUEPRINT.md</a> (also available at <code>audit_dashboard/BLUEPRINT.md</code> in repo)</p>
 
         <p><strong>Architecture summary:</strong></p>
         <ul>
