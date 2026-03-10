@@ -1547,7 +1547,7 @@ function computeScore(p) {
   let fwdScore = 50; // default neutral
   if (D.systems) {
     const sys = D.systems.find(s => s.name === p.source_system);
-    if (sys && sys.total_closed >= 5) {
+    if (sys && sys.closed_picks >= 5) {
       const wrScore = Math.min(100, (sys.win_rate || 0) * 1.2); // WR scaled (60% WR = 72 score)
       const pfScore = Math.min(100, ((sys.profit_factor || 0) - 0.5) * 100); // PF 1.5 = 100
       const expScore = Math.min(100, Math.max(0, ((sys.expectancy || 0) + 5) * 10)); // exp 5% = 100

@@ -123,9 +123,37 @@ def record_signals(conn):
     new_count = 0
     cursor = conn.cursor()
 
-    for sig in crypto_signals:
+    def _record_signal(sig, asset_class):
+        """Record a signal, skipping if an OPEN signal with same (symbol, entry_price, signal_type) exists."""
+        nonlocal new_count
         signal_id = f"{sig['symbol']}_{generated_at[:19]}"
+        symbol = sig["symbol"]
+        signal_type = sig["signal"]
+        entry_price = sig["price"]
+
         try:
+            # Check for existing OPEN signal with same key fields to prevent duplicates
+            cursor.execute("""
+                SELECT id FROM tracked_signals
+                WHERE symbol = ? AND entry_price = ? AND signal_type = ? AND status = 'OPEN'
+                LIMIT 1
+            """, (symbol, entry_price, signal_type))
+            existing = cursor.fetchone()
+
+            if existing:
+                # Already tracking this signal — update confidence/reasons if needed
+                cursor.execute("""
+                    UPDATE tracked_signals
+                    SET confidence = ?, reasons = ?, last_checked = ?
+                    WHERE id = ?
+                """, (
+                    sig.get("confidence", 0),
+                    json.dumps(sig.get("reasons", [])),
+                    datetime.now(timezone.utc).isoformat(),
+                    existing[0],
+                ))
+                return
+
             cursor.execute("""
                 INSERT OR IGNORE INTO tracked_signals
                 (signal_id, symbol, asset_class, signal_type, confidence,
@@ -134,54 +162,30 @@ def record_signals(conn):
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPEN')
             """, (
                 signal_id,
-                sig["symbol"],
-                "crypto",
-                sig["signal"],
+                symbol,
+                asset_class,
+                signal_type,
                 sig.get("confidence", 0),
-                sig["price"],
+                entry_price,
                 sig["take_profit"],
                 sig["stop_loss"],
                 sig.get("risk_reward", 0),
                 json.dumps(sig.get("reasons", [])),
                 sig.get("timestamp", generated_at),
-                sig["price"],
-                sig["price"],
-                sig["price"],
+                entry_price,
+                entry_price,
+                entry_price,
             ))
             if cursor.rowcount > 0:
                 new_count += 1
         except Exception as e:
-            print(f"  Error recording {sig['symbol']}: {e}")
+            print(f"  Error recording {symbol}: {e}")
+
+    for sig in crypto_signals:
+        _record_signal(sig, "crypto")
 
     for sig in forex_signals:
-        signal_id = f"{sig['symbol']}_{generated_at[:19]}"
-        try:
-            cursor.execute("""
-                INSERT OR IGNORE INTO tracked_signals
-                (signal_id, symbol, asset_class, signal_type, confidence,
-                 entry_price, take_profit, stop_loss, risk_reward, reasons,
-                 entry_time, current_price, highest_price, lowest_price, status)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPEN')
-            """, (
-                signal_id,
-                sig["symbol"],
-                "forex",
-                sig["signal"],
-                sig.get("confidence", 0),
-                sig["price"],
-                sig["take_profit"],
-                sig["stop_loss"],
-                sig.get("risk_reward", 0),
-                json.dumps(sig.get("reasons", [])),
-                sig.get("timestamp", generated_at),
-                sig["price"],
-                sig["price"],
-                sig["price"],
-            ))
-            if cursor.rowcount > 0:
-                new_count += 1
-        except Exception as e:
-            print(f"  Error recording {sig['symbol']}: {e}")
+        _record_signal(sig, "forex")
 
     conn.commit()
     return new_count

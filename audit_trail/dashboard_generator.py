@@ -526,16 +526,22 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     entry_val = _float(entry)
     exit_price = _float(raw.get("exit_price", raw.get("current_price", 0)))
 
-    # If PnL looks like a fraction (between -1 and 1) but not zero, convert to percentage
-    if pnl_val != 0 and -1.0 < pnl_val < 1.0:
-        pnl_val = round(pnl_val * 100, 4)
-
-    # If PnL is ~0 but we have entry + exit/current prices, calculate it
-    if abs(pnl_val) < 0.01 and entry_val > 0 and exit_price > 0:
+    # PnL normalization: prefer calculating from prices (no ambiguity),
+    # fall back to reported value with careful fraction detection.
+    if entry_val > 0 and exit_price > 0:
+        # Always trust price-derived PnL over reported values
         if direction == "SHORT":
             pnl_val = round((entry_val - exit_price) / entry_val * 100, 4)
         else:
             pnl_val = round((exit_price - entry_val) / entry_val * 100, 4)
+    elif pnl_val != 0 and -1.0 < pnl_val < 1.0:
+        # No prices available — must decide if reported PnL is a fraction or percentage.
+        # Only convert if it looks unambiguously like a fraction (e.g. 0.05 = 5%).
+        # Values like -0.5 or +0.8 are ambiguous: could be -0.5% or -50%.
+        # Use a tight threshold: only auto-convert values whose magnitude < 0.10
+        # (i.e., < 10% when converted). Larger values stay as-is (treated as percentages).
+        if abs(pnl_val) < 0.10:
+            pnl_val = round(pnl_val * 100, 4)
 
     tp_val = _float(tp)
     sl_val = _float(sl)
@@ -1035,13 +1041,38 @@ def collect_all_picks():
     active = fresh_active
 
     # ── Filter out garbage picks with nonsensical entry prices ──
+    # Symbol-aware maximum price thresholds (generous upper bounds).
+    # Catches BTC-scale prices leaking onto altcoins (e.g. DOGE at $50K).
+    _PRICE_CEILINGS = {
+        # Meme / micro-cap tokens
+        "DOGE": 10, "SHIB": 1, "PEPE": 1, "FLOKI": 1, "BONK": 1,
+        "1000SHIB": 1000, "1000PEPE": 1000, "1000FLOKI": 1000,
+        # Mid-cap alts
+        "SOL": 5_000, "DOT": 5_000, "AVAX": 5_000, "LINK": 5_000,
+        "ADA": 5_000, "NEAR": 5_000, "UNI": 5_000, "AAVE": 5_000,
+        "XRP": 100, "MATIC": 100, "ALGO": 100, "ATOM": 5_000,
+        # Majors
+        "ETH": 50_000,
+        "BTC": 500_000,
+    }
+
     def _is_valid_pick(p):
         entry = _float(p.get("entry_price", 0))
-        # entry_price=0 means no real entry; >1M is clearly garbage data
+        # entry_price=0 means no real entry
         if entry == 0:
             return True  # Allow picks without entry price (some systems don't set it)
+        # Hard ceiling: anything > $1M is always garbage
         if entry > 1_000_000:
-            return False  # ADA at $3.4M, etc.
+            return False
+        # Symbol-aware ceiling: catch BTC-scale prices on altcoins
+        sym = str(p.get("symbol", "")).upper()
+        for token, ceiling in _PRICE_CEILINGS.items():
+            if token in sym and entry > ceiling:
+                log.warning(
+                    "  Corrupt price: %s entry=$%.2f exceeds %s ceiling $%s (strategy=%s)",
+                    sym, entry, token, ceiling, p.get("strategy", "?"),
+                )
+                return False
         return True
 
     garbage_count = 0
@@ -1058,9 +1089,35 @@ def collect_all_picks():
         else:
             garbage_count += 1
     if garbage_count:
-        log.info("  Filtered %d garbage picks (entry_price > $1M)", garbage_count)
+        log.info("  Filtered %d garbage picks (corrupt entry_price)", garbage_count)
     active = clean_active
     closed = clean_closed
+
+    # ── Deduplication: remove duplicate picks within the same system ──
+    def _dedup_picks(picks):
+        seen = set()
+        deduped = []
+        dup_count = 0
+        for p in picks:
+            key = (
+                p.get("source_system", ""),
+                _normalize_symbol(p.get("symbol", "")),
+                p.get("direction", ""),
+                str(p.get("entry_price", "")),
+            )
+            if key in seen:
+                dup_count += 1
+                continue
+            seen.add(key)
+            deduped.append(p)
+        return deduped, dup_count
+
+    active, active_dups = _dedup_picks(active)
+    closed, closed_dups = _dedup_picks(closed)
+    total_dups = active_dups + closed_dups
+    if total_dups:
+        log.info("  Deduplication: removed %d duplicates (%d active, %d closed)",
+                 total_dups, active_dups, closed_dups)
 
     return active, closed
 
@@ -1174,7 +1231,7 @@ def collect_system_stats(active, closed):
     for pick in active + closed:
         sys_name = pick["source_system"]
         if sys_name not in systems:
-            systems[sys_name] = {"active": 0, "closed": 0, "wins": 0, "losses": 0,
+            systems[sys_name] = {"active": 0, "closed": 0, "wins": 0, "losses": 0, "zero_pnl": 0,
                                   "total_pnl": 0.0, "unrealized_pnl": 0.0, "win_pnl": 0.0, "loss_pnl": 0.0,
                                   "asset_classes": set(), "last_ts": "",
                                   "pnl_series": []}
@@ -1199,11 +1256,13 @@ def collect_system_stats(active, closed):
             elif pnl < 0:
                 s["losses"] += 1
                 s["loss_pnl"] += pnl
+            else:
+                s["zero_pnl"] += 1
 
     # Ensure all registered JSON_PICK_SOURCES appear even with 0 picks
     for sys_name, _, _ in JSON_PICK_SOURCES:
         if sys_name not in systems:
-            systems[sys_name] = {"active": 0, "closed": 0, "wins": 0, "losses": 0,
+            systems[sys_name] = {"active": 0, "closed": 0, "wins": 0, "losses": 0, "zero_pnl": 0,
                                   "total_pnl": 0.0, "unrealized_pnl": 0.0, "win_pnl": 0.0, "loss_pnl": 0.0,
                                   "asset_classes": {"CRYPTO"}, "last_ts": "",
                                   "pnl_series": []}
@@ -1233,6 +1292,8 @@ def collect_system_stats(active, closed):
             "name": name,
             "active_picks": s["active"],
             "closed_picks": s["closed"],
+            "resolved_picks": total,
+            "zero_pnl": s["zero_pnl"],
             "wins": s["wins"],
             "losses": s["losses"],
             "win_rate": round(wr, 1),
@@ -2576,7 +2637,9 @@ def generate():
     total_closed = len(closed)
     wins = sum(1 for p in closed if p.get("pnl_pct", 0) > 0)
     losses = sum(1 for p in closed if p.get("pnl_pct", 0) < 0)
-    overall_wr = round(wins / (wins + losses) * 100, 1) if (wins + losses) > 0 else 0
+    zero_pnl_count = sum(1 for p in closed if p.get("pnl_pct", 0) == 0)
+    total_resolved = wins + losses  # Picks with actual outcomes (excludes zero-PnL unresolved)
+    overall_wr = round(wins / total_resolved * 100, 1) if total_resolved > 0 else 0
     total_pnl = round(sum(p.get("pnl_pct", 0) for p in closed), 2)
     total_win_pnl = sum(p.get("pnl_pct", 0) for p in closed if p.get("pnl_pct", 0) > 0)
     total_loss_pnl = sum(p.get("pnl_pct", 0) for p in closed if p.get("pnl_pct", 0) < 0)
@@ -2584,7 +2647,7 @@ def generate():
     overall_avg_win = round(total_win_pnl / wins, 2) if wins > 0 else 0
     overall_avg_loss = round(abs(total_loss_pnl) / losses, 2) if losses > 0 else 0
     wr_f = overall_wr / 100
-    overall_expectancy = round((wr_f * overall_avg_win) - ((1 - wr_f) * overall_avg_loss), 2) if (wins + losses) > 0 else 0
+    overall_expectancy = round((wr_f * overall_avg_win) - ((1 - wr_f) * overall_avg_loss), 2) if total_resolved > 0 else 0
 
     # Asset class breakdown
     ac_breakdown = {}
@@ -2767,6 +2830,8 @@ def generate():
             "total_systems": len(systems),
             "total_active_picks": total_active,
             "total_closed_picks": total_closed,
+            "total_resolved": total_resolved,
+            "zero_pnl_count": zero_pnl_count,
             "overall_win_rate": overall_wr,
             "total_pnl_pct": total_pnl,
             "profit_factor": overall_pf,

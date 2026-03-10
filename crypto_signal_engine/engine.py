@@ -399,15 +399,31 @@ class SignalEngine:
                 pick["closed_at"] = now_est()
                 pick["exit_price"] = tp
                 pick["result"] = "WIN"
+                # Recalculate PnL using actual exit price (tp), not current price
+                if is_short:
+                    pick["pnl_pct"] = round((entry - tp) / entry * 100, 2)
+                else:
+                    pick["pnl_pct"] = round((tp - entry) / entry * 100, 2)
+                pick["pnl_usd"] = round(
+                    pick.get("size", 0) * abs(tp - entry) * (1 if pick["pnl_pct"] > 0 else -1), 2
+                )
                 closed.append(pick)
-                logger.info(f"TP HIT: {symbol} {pick['direction']} → +{pnl_pct}%")
+                logger.info(f"TP HIT: {symbol} {pick['direction']} → +{pick['pnl_pct']}%")
             elif sl_hit:
                 pick["status"] = "SL_HIT"
                 pick["closed_at"] = now_est()
                 pick["exit_price"] = sl
                 pick["result"] = "LOSS"
+                # Recalculate PnL using actual exit price (sl), not current price
+                if is_short:
+                    pick["pnl_pct"] = round((entry - sl) / entry * 100, 2)
+                else:
+                    pick["pnl_pct"] = round((sl - entry) / entry * 100, 2)
+                pick["pnl_usd"] = round(
+                    pick.get("size", 0) * abs(sl - entry) * (1 if pick["pnl_pct"] > 0 else -1), 2
+                )
                 closed.append(pick)
-                logger.info(f"SL HIT: {symbol} {pick['direction']} → {pnl_pct}%")
+                logger.info(f"SL HIT: {symbol} {pick['direction']} → {pick['pnl_pct']}%")
             else:
                 still_active.append(pick)
 

@@ -1097,9 +1097,16 @@ document.querySelectorAll('.tab').forEach(tab => {{
     REPORT_PATH.write_text(html, encoding='utf-8')
     log.info(f"Report written to {REPORT_PATH}")
 
-    # Also save active picks JSON for cross-aggregator
+    # Also save active picks JSON for cross-aggregator (deduplicated)
     active_json = DATA_DIR / 'active_picks.json'
     picks_data = [s.to_dict() | {'scan_time': scan_time, 'source': SOURCE_SYSTEM} for s in signals]
+    # Dedup: keep highest-confidence pick per (symbol, direction, entry_price)
+    seen_keys = {}
+    for p in picks_data:
+        key = (p.get('symbol', ''), p.get('direction', ''), str(p.get('entry_price', '')))
+        if key not in seen_keys or p.get('confidence', 0) > seen_keys[key].get('confidence', 0):
+            seen_keys[key] = p
+    picks_data = sorted(seen_keys.values(), key=lambda x: x.get('confidence', 0), reverse=True)
     active_json.write_text(json.dumps(picks_data, indent=2, default=str), encoding='utf-8')
 
 
