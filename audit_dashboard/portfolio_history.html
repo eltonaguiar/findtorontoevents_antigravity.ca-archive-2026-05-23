@@ -575,6 +575,14 @@ function buildPortfolioCard(p, idx) {
             <div class="hs-val ${pnlClass(pnlPct)}">${pnlSign(pnlPct)}${fmt(pnlPct)}%</div>
           </div>
           <div class="header-stat">
+            <div class="hs-label">Max DD</div>
+            <div class="hs-val neg">${fmt(p.max_drawdown_pct || 0)}%</div>
+          </div>
+          <div class="header-stat">
+            <div class="hs-label">Avg PnL</div>
+            <div class="hs-val ${pnlClass(closedCount > 0 ? (p.closed || []).reduce((a,t) => a + (t.pnl_pct || 0), 0) / closedCount : 0)}">${closedCount > 0 ? (pnlSign((p.closed || []).reduce((a,t) => a + (t.pnl_pct || 0), 0) / closedCount) + fmt(Math.abs((p.closed || []).reduce((a,t) => a + (t.pnl_pct || 0), 0) / closedCount)) + '%') : '--'}</div>
+          </div>
+          <div class="header-stat">
             <div class="hs-label">Trades</div>
             <div class="hs-val" title="${openCount} open, ${closedCount} closed">${totalTrades}</div>
           </div>
@@ -950,9 +958,11 @@ async function fetchLivePrices(symbols) {
 
   var missingFinal = allSyms.filter(function(s) { return !livePrices[s]; });
   if (totalFilled === 0) {
-    updatePriceStatus('offline', 'All price sources failed \u2014 showing entry prices', null);
+    updatePriceStatus('offline', 'All price sources failed \u2014 using backend prices', null);
   } else if (missingFinal.length > 0) {
-    updatePriceStatus('stale', totalFilled + '/' + totalNeeded + ' prices live (' + missingFinal.length + ' missing)', sources.join(' + '));
+    var missingStr = missingFinal.slice(0, 5).join(', ') + (missingFinal.length > 5 ? '...' : '');
+    updatePriceStatus('stale', totalFilled + '/' + totalNeeded + ' live (missing: ' + missingStr + ') \u2014 using backend prices for rest', sources.join(' + '));
+    console.log('[Price] Missing symbols:', missingFinal.join(', '));
   } else {
     updatePriceStatus('live', totalFilled + ' prices live', sources.join(' + '));
   }
