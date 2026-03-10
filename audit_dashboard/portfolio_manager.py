@@ -2283,6 +2283,22 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None):
         if current_families.get(family_key, 0) >= MAX_PER_FAMILY:
             continue
 
+        # ── SIGNAL STALENESS GUARD ──
+        # Reject signals generated too long ago — prevents "last night" entries
+        sig_ts = cand.get("timestamp", "")
+        if sig_ts:
+            try:
+                sig_time = datetime.fromisoformat(sig_ts)
+                if sig_time.tzinfo is None:
+                    sig_time = sig_time.replace(tzinfo=timezone(timedelta(hours=-5)))
+                max_age_h = 4 if cand["asset_class"] == "CRYPTO" else 12
+                age_h = (now - sig_time).total_seconds() / 3600
+                if age_h > max_age_h:
+                    print(f"  [STALE SIGNAL] {cand['symbol']}: signal is {age_h:.1f}h old (max {max_age_h}h) — rejecting")
+                    continue
+            except (ValueError, TypeError):
+                pass  # unparseable timestamp — allow through, entry validation will catch bad prices
+
         size_usd = port["cash"] * port["position_pct"]
         if size_usd < 10 or size_usd > port["cash"] * 0.95:
             continue
