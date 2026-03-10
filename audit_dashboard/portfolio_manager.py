@@ -473,16 +473,34 @@ DV_SL_EXTENSION_PCT = 10       # SL 10% below current level (wide stop for swing
 
 
 def fetch_klines(symbol, interval='1d', limit=90):
-    """Fetch historical klines from Binance for drawdown/RSI analysis."""
+    """Fetch historical klines with Binance -> Bybit failover."""
+    # Layer 1: Binance
     try:
         url = f"https://api.binance.com/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}"
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
         data = json.loads(urllib.request.urlopen(req, timeout=10).read())
-        # Returns: [open_time, open, high, low, close, volume, ...]
         return [{"time": d[0], "open": float(d[1]), "high": float(d[2]),
                  "low": float(d[3]), "close": float(d[4]), "volume": float(d[5])} for d in data]
     except Exception:
-        return []
+        pass
+
+    # Layer 2: Bybit (handles HTTP 451 Binance geo-blocks in GitHub Actions)
+    _BYBIT_INTERVAL_MAP = {"1d": "D", "4h": "240", "1h": "60", "15m": "15", "5m": "5"}
+    bybit_interval = _BYBIT_INTERVAL_MAP.get(interval, "D")
+    try:
+        url = f"https://api.bybit.com/v5/market/kline?category=spot&symbol={symbol}&interval={bybit_interval}&limit={limit}"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        resp = json.loads(urllib.request.urlopen(req, timeout=10).read())
+        rows = resp.get("result", {}).get("list", [])
+        # Bybit returns [timestamp, open, high, low, close, volume, turnover] in REVERSE order
+        klines = [{"time": int(r[0]), "open": float(r[1]), "high": float(r[2]),
+                    "low": float(r[3]), "close": float(r[4]), "volume": float(r[5])} for r in reversed(rows)]
+        if klines:
+            return klines
+    except Exception:
+        pass
+
+    return []
 
 
 def calc_rsi_from_klines(klines, period=14):

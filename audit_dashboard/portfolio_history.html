@@ -459,8 +459,10 @@ function buildPortfolioCard(p, idx) {
   const unrealizedPnl = p.positions.reduce((a, pos) => a + (pos.pnl_usd || 0), 0);
   const realizedPnl = p.closed ? p.closed.reduce((a, t) => a + (t.pnl_usd || 0), 0) : 0;
   const holdingsValue = p.positions.reduce((a, pos) => a + (pos.size_usd || 0), 0);
-  const totalTrades = (p.wins || 0) + (p.losses || 0);
-  const wr = totalTrades > 0 ? (p.wins / totalTrades * 100) : (p.positions.length > 0 ? '--' : '--');
+  const closedCount = (p.wins || 0) + (p.losses || 0);
+  const openCount = (p.positions || []).length;
+  const totalTrades = closedCount + openCount;
+  const wr = closedCount > 0 ? (p.wins / closedCount * 100) : (openCount > 0 ? '--' : '--');
   const sharpe = calcSharpe(p.equity_history);
   const pf = calcProfitFactor(p.closed);
   const cat = getCategory(p.id);
@@ -507,7 +509,7 @@ function buildPortfolioCard(p, idx) {
           </div>
           <div class="header-stat">
             <div class="hs-label">Trades</div>
-            <div class="hs-val">${totalTrades}</div>
+            <div class="hs-val" title="${openCount} open, ${closedCount} closed">${totalTrades}</div>
           </div>
         </div>
         <span class="chevron">&#9660;</span>
@@ -521,7 +523,8 @@ function buildPortfolioCard(p, idx) {
           <div class="mini-stat"><div class="ms-label">Equity</div><div class="ms-val">${fmtUsd(p.equity)}</div></div>
           <div class="mini-stat"><div class="ms-label">P&L %</div><div class="ms-val ${pnlClass(pnlPct)}">${pnlSign(pnlPct)}${fmt(pnlPct)}%</div></div>
           <div class="mini-stat"><div class="ms-label">Win Rate</div><div class="ms-val">${typeof wr === 'number' ? fmt(wr) + '%' : wr}</div></div>
-          <div class="mini-stat"><div class="ms-label">Trades</div><div class="ms-val">${totalTrades}</div></div>
+          <div class="mini-stat"><div class="ms-label">Open</div><div class="ms-val">${openCount}</div></div>
+          <div class="mini-stat"><div class="ms-label">Closed</div><div class="ms-val">${closedCount}</div></div>
           <div class="mini-stat"><div class="ms-label">Sharpe</div><div class="ms-val">${sharpe != null ? fmt(sharpe) : '--'}</div></div>
           <div class="mini-stat"><div class="ms-label">Max Drawdown</div><div class="ms-val neg">${fmt(p.max_drawdown_pct)}%</div></div>
           <div class="mini-stat"><div class="ms-label">Profit Factor</div><div class="ms-val">${pf != null ? fmt(pf) : '--'}</div></div>
