@@ -125,6 +125,15 @@ def predict(symbol: str, agent: SimplePPOAgent) -> dict:
     if len(prices) < 25:
         return {}
 
+    # Sanity check: reject synthetic/corrupt prices
+    current = float(prices[-1])
+    expected = _SYMBOL_BASE_PRICES.get(symbol)
+    if expected and expected < 10000:
+        # Non-BTC symbol should not have BTC-like prices
+        if current > expected * 100:
+            logger.warning("Price sanity check FAILED for %s: %.2f >> expected ~%.2f (likely synthetic)", symbol, current, expected)
+            return {}
+
     env = CryptoTradingEnv(prices)
     obs = env.reset()
 
