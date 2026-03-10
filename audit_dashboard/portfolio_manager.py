@@ -903,10 +903,140 @@ def generate_htf_picks(prices):
     return htf_picks
 
 
+def _dedup_trades(trades):
+    """Remove duplicate trades by ID, keeping the first occurrence."""
+    seen = set()
+    result = []
+    for t in trades:
+        tid = t.get("id", "")
+        if tid and tid in seen:
+            continue
+        seen.add(tid)
+        result.append(t)
+    return result
+
+
+def _sanitize_portfolio(pname, pdata):
+    """Remove ALL corrupt trades/positions and recalculate metrics.
+    Uses reference prices to catch stale/synthetic data."""
+    if not isinstance(pdata, dict):
+        return
+    init_cap = pdata.get("initial_capital", 10000)
+    total_removed_pnl = 0
+    total_freed_size = 0
+
+    # Sanitize closed trades
+    closed = pdata.get("closed", [])
+    clean_closed = []
+    seen_ids = set()
+    for t in closed:
+        tid = t.get("id", "")
+        sym = t.get("symbol", "")
+        entry = t.get("entry_price", 0)
+        exit_p = t.get("exit_price", 0)
+        pnl_pct = abs(t.get("pnl_pct", 0) or 0)
+
+        # Skip dupes
+        if tid and tid in seen_ids:
+            total_removed_pnl += t.get("net_pnl_usd", 0) or t.get("pnl_usd", 0) or 0
+            continue
+        seen_ids.add(tid)
+
+        # Price sanity check using reference prices
+        corrupt = False
+        if entry > 0:
+            if not _price_is_sane(sym, entry, tolerance=0.50):
+                corrupt = True
+        if exit_p > 0 and not corrupt:
+            if not _price_is_sane(sym, exit_p, tolerance=0.50):
+                corrupt = True
+
+        # Extreme PnL filter (>80% in a single trade is almost always synthetic)
+        if pnl_pct > 80:
+            corrupt = True
+
+        if corrupt:
+            this_pnl = t.get("net_pnl_usd", 0) or t.get("pnl_usd", 0) or 0
+            total_removed_pnl += this_pnl
+            print(f"  [SANITIZE] {pname}: removed closed {sym} entry={entry} exit={exit_p} pnl={t.get('pnl_pct',0):.1f}%")
+        else:
+            clean_closed.append(t)
+
+    # Sanitize open positions
+    positions = pdata.get("positions", [])
+    clean_pos = []
+    seen_pos_ids = set()
+    for p in positions:
+        pid = p.get("id", "")
+        sym = p.get("symbol", "")
+        entry = p.get("entry_price", 0)
+
+        # Skip dupes
+        if pid and pid in seen_pos_ids:
+            total_freed_size += p.get("size_usd", 0) or 0
+            continue
+        seen_pos_ids.add(pid)
+
+        # Price sanity
+        if entry > 0 and not _price_is_sane(sym, entry, tolerance=0.50):
+            total_freed_size += p.get("size_usd", 0) or 0
+            print(f"  [SANITIZE] {pname}: removed position {sym} entry={entry}")
+        else:
+            clean_pos.append(p)
+
+    # Recalculate if anything was removed
+    if total_removed_pnl != 0 or total_freed_size > 0:
+        pdata["closed"] = clean_closed
+        pdata["positions"] = clean_pos
+
+        # Recalculate cash, equity, wins/losses
+        old_cash = pdata.get("cash", 0)
+        new_cash = old_cash + total_freed_size - total_removed_pnl
+        pdata["cash"] = max(new_cash, 0)
+
+        pos_value = sum(p.get("size_usd", 0) or 0 for p in clean_pos)
+        unrealized = sum(p.get("pnl_usd", 0) or 0 for p in clean_pos)
+        pdata["equity"] = pdata["cash"] + pos_value + unrealized
+
+        wins = len([t for t in clean_closed if (t.get("pnl_pct", 0) or 0) > 0])
+        losses = len([t for t in clean_closed if (t.get("pnl_pct", 0) or 0) <= 0])
+        pdata["wins"] = wins
+        pdata["losses"] = losses
+
+        if pdata.get("high_water_mark", 0) > pdata["equity"] * 1.5:
+            pdata["high_water_mark"] = pdata["equity"]
+
+        # Recalculate commissions
+        pdata["total_commission"] = sum(
+            (t.get("commission_entry", 0) or 0) + (t.get("commission_exit", 0) or 0)
+            for t in clean_closed
+        ) + sum(
+            (p.get("commission_entry", 0) or 0) for p in clean_pos
+        )
+
+        # Fix equity history
+        for eh in pdata.get("equity_history", []):
+            if eh.get("equity", 0) > pdata["equity"] * 2:
+                eh["equity"] = pdata["equity"]
+
+        pnl_pct = (pdata["equity"] - init_cap) / init_cap * 100
+        print(f"  [SANITIZE] {pname}: equity recalculated to ${pdata['equity']:,.2f} ({pnl_pct:+.2f}%) W/L={wins}/{losses}")
+    else:
+        # Still dedup even if no corrupt data
+        pdata["closed"] = clean_closed
+        pdata["positions"] = clean_pos
+
+
 def load_state():
     if STATE_FILE.exists():
         with open(STATE_FILE, "r") as f:
-            return json.load(f)
+            state = json.load(f)
+        # Run full sanitizer on every load
+        print("Running state sanitizer...")
+        for pname, pdata in state.items():
+            _sanitize_portfolio(pname, pdata)
+        print("State sanitizer complete.")
+        return state
     return {}
 
 
@@ -1006,8 +1136,26 @@ def pick_id(pick):
     return hashlib.md5(raw.encode()).hexdigest()[:12]
 
 
+# Hardcoded price floor/ceiling for when ALL APIs fail (updated 2026-03)
+# Format: symbol_base -> (min_reasonable, max_reasonable)
+_HARDCODED_PRICE_BOUNDS = {
+    "BTC": (30000, 200000), "ETH": (800, 15000), "SOL": (15, 500),
+    "DOGE": (0.03, 2.0), "XRP": (0.2, 15), "ADA": (0.1, 5),
+    "AVAX": (3, 200), "DOT": (1, 80), "LINK": (3, 100),
+    "BNB": (100, 2000), "SHIB": (0.000001, 0.001), "PEPE": (0.000001, 0.01),
+    "MATIC": (0.1, 10), "UNI": (2, 80), "AAVE": (30, 800),
+    "ARB": (0.3, 10), "OP": (0.5, 15), "TRX": (0.03, 1.0),
+    "NEAR": (1, 30), "FTM": (0.1, 5), "LTC": (30, 300),
+    "ATOM": (3, 50), "NOT": (0.001, 0.1), "CHZ": (0.01, 0.5),
+    "RENDER": (0.5, 20), "INJ": (5, 100), "SUI": (0.3, 10),
+    "APT": (3, 50), "JNJ": (100, 250), "META": (200, 800),
+    "GME": (5, 100), "AAPL": (100, 300), "MSFT": (200, 600),
+    "SPY": (300, 700), "QQQ": (250, 700),
+}
+
+
 def _fetch_reference_price(symbol: str) -> float:
-    """Fetch current price from Binance, with CoinGecko failover for crypto."""
+    """Fetch current price from Binance -> CoinGecko -> hardcoded bounds."""
     # Try Binance first
     try:
         sym = symbol.upper().replace("-", "").replace("/", "").replace("=X", "")
@@ -1018,13 +1166,16 @@ def _fetch_reference_price(symbol: str) -> float:
             return float(data["price"])
     except Exception:
         pass
-    # Failover: CoinGecko (for crypto)
+
+    # Failover 1: CoinGecko
     _CG_IDS = {
         "BTC": "bitcoin", "ETH": "ethereum", "SOL": "solana", "DOGE": "dogecoin",
         "XRP": "ripple", "ADA": "cardano", "AVAX": "avalanche-2", "DOT": "polkadot",
         "LINK": "chainlink", "BNB": "binancecoin", "SHIB": "shiba-inu", "PEPE": "pepe",
         "MATIC": "matic-network", "UNI": "uniswap", "AAVE": "aave", "ARB": "arbitrum",
         "OP": "optimism", "TRX": "tron", "NEAR": "near", "FTM": "fantom",
+        "LTC": "litecoin", "ATOM": "cosmos", "INJ": "injective-protocol",
+        "SUI": "sui", "APT": "aptos", "RENDER": "render-token", "NOT": "notcoin",
     }
     base = symbol.upper().replace("USDT", "").replace("-USD", "").replace("USD", "")
     cg_id = _CG_IDS.get(base)
@@ -1037,6 +1188,13 @@ def _fetch_reference_price(symbol: str) -> float:
                 return float(data[cg_id]["usd"])
         except Exception:
             pass
+
+    # Failover 2: Hardcoded bounds (returns midpoint — not exact but catches $50K DOGE)
+    bounds = _HARDCODED_PRICE_BOUNDS.get(base)
+    if bounds:
+        midpoint = (bounds[0] + bounds[1]) / 2
+        return midpoint
+
     return 0.0
 
 
