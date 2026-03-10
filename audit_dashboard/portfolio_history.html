@@ -329,12 +329,45 @@ function buildSummary(portfolios) {
   }, Date.now());
   const hoursActive = ((Date.now() - oldestCreated) / 3600000).toFixed(1);
 
+  // Build P&L breakdown tooltip: top contributors
+  const pnlByPort = portfolios.map(p => ({
+    name: p.name, pnl: p.equity - p.initial_capital,
+    pct: ((p.equity - p.initial_capital) / p.initial_capital * 100)
+  })).sort((a,b) => b.pnl - a.pnl);
+  const top5 = pnlByPort.filter(p => p.pnl !== 0).slice(0, 5);
+  const bottom3 = pnlByPort.filter(p => p.pnl < 0).slice(-3).reverse();
+  let breakdownHtml = '<div style="font-size:0.78em; color:#94a3b8; margin-top:4px; line-height:1.5">';
+  if (top5.length > 0) {
+    breakdownHtml += '<div style="color:#a78bfa; font-weight:600; margin-bottom:2px">Top contributors:</div>';
+    top5.forEach(p => {
+      const cls = p.pnl >= 0 ? 'green' : 'red';
+      breakdownHtml += `<div><span style="color:${p.pnl>=0?'#22c55e':'#ef4444'}">${pnlSign(p.pnl)}${fmtUsd(p.pnl)}</span> ${p.name} (${pnlSign(p.pct)}${fmt(p.pct)}%)</div>`;
+    });
+  }
+  if (bottom3.length > 0) {
+    breakdownHtml += '<div style="color:#ef4444; font-weight:600; margin-top:4px">Biggest losers:</div>';
+    bottom3.forEach(p => {
+      breakdownHtml += `<div><span style="color:#ef4444">${fmtUsd(p.pnl)}</span> ${p.name} (${fmt(p.pct)}%)</div>`;
+    });
+  }
+  const zeroCount = pnlByPort.filter(p => p.pnl === 0).length;
+  if (zeroCount > 0) breakdownHtml += `<div style="color:#6b7280">${zeroCount} portfolios at $0 (waiting/new)</div>`;
+  breakdownHtml += '</div>';
+
+  const totalOpen = portfolios.reduce((a,p) => a + (p.positions||[]).length, 0);
+  const totalClosed = portfolios.reduce((a,p) => a + ((p.wins||0)+(p.losses||0)), 0);
+
   document.getElementById('summaryBanner').innerHTML = `
     <div class="stat-card"><div class="label">Total Portfolios</div><div class="value blue">${total}</div></div>
     <div class="stat-card"><div class="label">Running Strong</div><div class="value green">${running}</div></div>
     <div class="stat-card"><div class="label">Total Resets</div><div class="value ${totalResets > 0 ? 'red' : 'green'}">${totalResets}</div></div>
-    <div class="stat-card"><div class="label">Combined P&L</div><div class="value ${combinedPnl >= 0 ? 'green' : 'red'}">${pnlSign(combinedPnl)}${fmtUsd(combinedPnl)}</div></div>
+    <div class="stat-card">
+      <div class="label">Combined P&L</div>
+      <div class="value ${combinedPnl >= 0 ? 'green' : 'red'}">${pnlSign(combinedPnl)}${fmtUsd(combinedPnl)}</div>
+      ${breakdownHtml}
+    </div>
     <div class="stat-card"><div class="label">Avg P&L %</div><div class="value ${combinedPnlPct >= 0 ? 'green' : 'red'}">${pnlSign(combinedPnlPct)}${fmt(combinedPnlPct)}%</div></div>
+    <div class="stat-card"><div class="label">Positions</div><div class="value yellow">${totalOpen} open / ${totalClosed} closed</div></div>
     <div class="stat-card"><div class="label">Hours Active</div><div class="value yellow">${hoursActive}h</div></div>
   `;
 }
@@ -673,7 +706,9 @@ const STOCK_SYMBOLS = new Set([
 ]);
 
 function isCryptoSymbol(sym) {
-  return sym.endsWith('USDT') || sym.endsWith('USD') || sym.endsWith('BUSD');
+  // Match: BTCUSDT, BTC-USD, BTC-USDT, ETHBUSD, etc.
+  return sym.endsWith('USDT') || sym.endsWith('USD') || sym.endsWith('BUSD')
+    || /-USD$/i.test(sym) || /-USDT$/i.test(sym);
 }
 
 function extractBase(sym) {
