@@ -988,10 +988,18 @@ def filter_valid_picks(active_picks, systems_map):
             "agreement": p.get("system_agreement_count", 0) or 0,
             "has_conflict": p.get("has_conflict", False),
             "rr": rr,
-            "sys_wr": sys_data.get("win_rate", 0) or 0,
-            "sys_closed": sys_data.get("closed_picks", 0) or 0,
-            "sys_pnl": sys_data.get("total_pnl_pct", 0) or 0,
-            "sys_pf": sys_data.get("profit_factor", 0) or 0,
+            # Prefer per-strategy forward data from pick, fall back to system-level
+            "sys_wr": (p.get("strat_fwd_wr") or sys_data.get("win_rate") or 0),
+            "sys_closed": (p.get("strat_fwd_trades") or sys_data.get("closed_picks") or 0),
+            "sys_pnl": (p.get("recent_pnl") or sys_data.get("total_pnl_pct") or 0),
+            "sys_pf": (p.get("strat_fwd_pf") or sys_data.get("profit_factor") or 0),
+            "strat_health": p.get("strat_health", ""),
+            "strat_expectancy": p.get("strat_fwd_expectancy", 0) or 0,
+            "strat_last10_wr": p.get("strat_last10_wr", 0) or 0,
+            "strat_sample_quality": p.get("strat_sample_quality", ""),
+            "bt_wr": p.get("bt_win_rate", 0) or 0,
+            "bt_pf": p.get("bt_profit_factor", 0) or 0,
+            "forward_validated": p.get("forward_validated", False),
             "timestamp": p.get("timestamp", ""),
         })
     return valid
@@ -1006,7 +1014,15 @@ def get_strategy_family(strat):
 
 
 def passes_firewall(p, regime="NEUTRAL"):
-    """Stage 1: Hard pass/fail eligibility gate (4-AI consensus + symbol lock + regime)."""
+    """Stage 1: Tiered pass/fail eligibility gate.
+
+    Returns a trust tier string or False:
+      "PROVEN"       — Forward-tested, 5+ trades, WR>=45%, in PROVEN_STRATEGIES
+      "FORWARD"      — Forward-tested, 5+ trades, WR>=45%
+      "BACKTEST"     — Has backtest WR>=50% but insufficient forward data
+      "PROBATIONARY" — High confidence + good R:R but unverified
+      False          — Hard-blocked
+    """
     strat = (p.get("strategy", "") or "")
     strat_lower = strat.lower()
 
@@ -1038,13 +1054,7 @@ def passes_firewall(p, regime="NEUTRAL"):
         if p.get("sys_pf", 0) > 0 and p["sys_pf"] < KILL_PF_THRESHOLD:
             return False
 
-    # Min system quality
-    if p["sys_closed"] < MIN_SYS_CLOSED:
-        return False
-    if p["sys_wr"] < MIN_SYS_WR:
-        return False
-
-    # Min R:R
+    # Min R:R (hard floor for all tiers)
     if p["rr"] < MIN_RR:
         return False
 
@@ -1055,6 +1065,32 @@ def passes_firewall(p, regime="NEUTRAL"):
         if family == "breakout" and not is_mean_rev:
             return False  # Skip breakout strategies in choppy/bearish markets
 
+    # --- Tiered trust assessment ---
+    fwd_trades = p.get("sys_closed", 0)
+    fwd_wr = p.get("sys_wr", 0)
+    bt_wr = p.get("bt_wr", 0)
+    confidence = p.get("confidence", 0)
+    health = p.get("strat_health", "")
+
+    # Tier 1: PROVEN — forward-tested + in our validated list
+    if fwd_trades >= 5 and fwd_wr >= 45:
+        is_proven = any(ps in strat for ps in PROVEN_STRATEGIES)
+        if is_proven:
+            return "PROVEN"
+        return "FORWARD"
+
+    # Tier 2: BACKTEST — has backtest data showing edge
+    if bt_wr >= 50:
+        return "BACKTEST"
+
+    # Tier 3: PROBATIONARY — promising but unverified
+    # Requires: decent confidence + good R:R + not a known loser
+    if confidence >= 0.55 and p["rr"] >= 1.5:
+        return "PROBATIONARY"
+
+    # Doesn't meet any tier threshold
+    return False
+
     # Must have valid entry/TP/SL
     if p["entry_price"] <= 0:
         return False
@@ -1063,9 +1099,32 @@ def passes_firewall(p, regime="NEUTRAL"):
 
 
 def score_pick(p):
-    """Stage 2: Kelly-enhanced expectancy score (Codex + Grok + Gemini + Holy Grail)."""
-    # Expectancy-based scoring
-    wr = p["sys_wr"] / 100.0
+    """Stage 2: Tier-aware Kelly-enhanced expectancy score.
+
+    Trust tiers from firewall determine scoring approach:
+      PROVEN/FORWARD — Full Kelly scoring with forward stats
+      BACKTEST       — Use backtest WR, heavier uncertainty penalty
+      PROBATIONARY   — Confidence + R:R based, capped score
+    """
+    tier = p.get("trust_tier", "PROBATIONARY")
+    strat = p.get("strategy", "")
+
+    # Use forward data when available, backtest as fallback
+    fwd_trades = p.get("sys_closed", 0)
+    fwd_wr = p.get("sys_wr", 0)
+    bt_wr = p.get("bt_wr", 0)
+
+    # Pick the best available WR source
+    if fwd_trades >= 5 and fwd_wr > 0:
+        wr = fwd_wr / 100.0
+        trades = fwd_trades
+    elif bt_wr > 0:
+        wr = bt_wr / 100.0
+        trades = 10  # assume modest sample for backtest
+    else:
+        wr = 0.52  # slight edge assumption for probationary
+        trades = 1
+
     avg_win_est = min(p["rr"] * 5, 20)
     avg_loss_est = 5.0
     expectancy = (wr * avg_win_est) - ((1 - wr) * avg_loss_est) - 0.40  # minus RT cost
@@ -1075,13 +1134,10 @@ def score_pick(p):
     f_kelly = wr - (1 - wr) / b
     kelly_score = max(0, min(f_kelly * 0.5, 0.08))  # 0 to 0.08
 
-    # Uncertainty penalty: penalize low sample size (Codex formula)
-    trades = max(p["sys_closed"], 1)
-    uncertainty_adj = 1 - (1 / math.sqrt(trades))
+    # Uncertainty penalty: penalize low sample size
+    uncertainty_adj = 1 - (1 / math.sqrt(max(trades, 1)))
 
     # Proven strategy bonus — use substring matching for variants
-    # e.g. 'drawdown_recovery_rsi_eth' matches proven key 'drawdown_recovery_rsi'
-    strat = p.get("strategy", "")
     tier1_keys = ['crypto_rsi_whaleconfirmed', 'funding_momentum',
                   'crypto_keltner_compression_expansion', 'crypto_vwap_deviation_reversion',
                   'crypto_kalman_trend_residual_reversion']
@@ -1094,9 +1150,12 @@ def score_pick(p):
     else:
         proven_bonus = 1.0
 
+    # Trust tier multiplier — penalize unproven picks
+    tier_mult = {"PROVEN": 1.0, "FORWARD": 0.9, "BACKTEST": 0.6, "PROBATIONARY": 0.35}.get(tier, 0.3)
+
     # Profit factor bonus (from live system data)
     pf = p.get("sys_pf", 0) or 0
-    pf_bonus = min(1.5, max(1.0, pf / 2.0)) if pf > 1.0 else max(0.5, pf)
+    pf_bonus = min(1.5, max(1.0, pf / 2.0)) if pf > 1.0 else max(0.7, min(1.0, pf)) if pf > 0 else 0.8
 
     # R:R component (capped)
     rr_score = min(1.0, p["rr"] / 5.0)
@@ -1113,12 +1172,12 @@ def score_pick(p):
     # Composite: expectancy + kelly edge weighted
     raw = (
         max(0, expectancy) * 3.0 +   # expectancy is king
-        kelly_score * 50 +            # kelly edge (new — rewards real mathematical edge)
+        kelly_score * 50 +            # kelly edge
         rr_score * 15 +               # R:R
         agree_score * 12 +            # consensus
         fresh_score * 8 +             # freshness
-        p["confidence"] * 5           # confidence (further reduced per Codex)
-    ) * uncertainty_adj * proven_bonus * pf_bonus * conflict_mult
+        p["confidence"] * 5           # confidence
+    ) * uncertainty_adj * proven_bonus * pf_bonus * conflict_mult * tier_mult
 
     return max(0, raw)
 
@@ -1131,11 +1190,15 @@ def select_score_leaders(picks, max_pos):
 
 
 def select_proven(picks, max_pos):
-    proven = [p for p in picks if p["sys_wr"] >= 45 and p["sys_closed"] >= 5]
+    """Only forward-tested or proven strategies — the conservative portfolio."""
+    proven = [p for p in picks if p.get("trust_tier") in ("PROVEN", "FORWARD")]
     if not proven:
-        # Fallback: any system with positive PnL
-        proven = [p for p in picks if p["sys_pnl"] > 0 and p["sys_closed"] >= 3]
-    proven.sort(key=lambda p: p["sys_wr"], reverse=True)
+        # Fallback: backtest-validated
+        proven = [p for p in picks if p.get("trust_tier") == "BACKTEST"]
+    if not proven:
+        # Last resort: best-scoring probationary
+        proven = sorted(picks, key=score_pick, reverse=True)[:max_pos]
+    proven.sort(key=score_pick, reverse=True)
     return proven[:max_pos]
 
 
@@ -1170,9 +1233,9 @@ def select_regime_aligned(picks, max_pos, regime):
 
 
 def select_conviction(picks, max_pos):
-    # Relaxed: conf 0.80→0.60, WR 40→45, RR 1.5→1.3 (real picks: conf 0.55-0.73)
-    high = [p for p in picks if p["confidence"] >= 0.60 and p["sys_wr"] >= 45 and p["rr"] >= 1.3]
-    high.sort(key=lambda p: p["confidence"] * p["sys_wr"], reverse=True)
+    """High confidence picks with good R:R — tier-aware."""
+    high = [p for p in picks if p["confidence"] >= 0.60 and p["rr"] >= 1.3]
+    high.sort(key=lambda p: p["confidence"] * (p["sys_wr"] if p["sys_wr"] > 0 else 50), reverse=True)
     return high[:max_pos]
 
 
@@ -1199,7 +1262,8 @@ def select_consensus(picks, max_pos):
 
 
 def select_fresh(picks, max_pos):
-    fresh = [p for p in picks if p["age_hours"] < 4 and p["sys_wr"] >= 45]
+    """Freshest signals — no WR gate since firewall already filtered."""
+    fresh = [p for p in picks if p["age_hours"] < 4]
     fresh.sort(key=score_pick, reverse=True)
     return fresh[:max_pos]
 
@@ -1219,15 +1283,14 @@ def select_anti_meme(picks, max_pos):
 
 
 def select_best(picks, max_pos, regime):
-    """Claude's best hybrid strategy."""
+    """Claude's best hybrid strategy — tier-aware."""
+    # Prefer proven/forward picks, fall back to all non-meme with good R:R
     best = [p for p in picks
-            if p["sys_wr"] >= 40
-            and p["sys_closed"] >= 3
-            and p["rr"] >= 1.2
-            and not is_meme(p["symbol"])]
+            if p["rr"] >= 1.2
+            and not is_meme(p["symbol"])
+            and p.get("trust_tier") in ("PROVEN", "FORWARD", "BACKTEST")]
     if not best:
-        # Fallback: relax to any non-meme with decent R:R
-        best = [p for p in picks if p["rr"] >= 1.5 and not is_meme(p["symbol"])]
+        best = [p for p in picks if p["rr"] >= 1.3 and not is_meme(p["symbol"])]
     # Regime alignment bonus
     for p in best:
         p["_hybrid_score"] = score_pick(p)
@@ -1242,14 +1305,14 @@ def select_best(picks, max_pos, regime):
 
 
 def select_prop_conservative(picks, max_pos):
-    # Primary: strict quality, conflict penalty via score (not hard block since all battleground has conflicts)
+    # Primary: proven/forward strategies with good R:R for prop safety
     safe = [p for p in picks
-            if p["sys_wr"] >= 50 and p["sys_closed"] >= 10
+            if p.get("trust_tier") in ("PROVEN", "FORWARD")
             and p["rr"] >= 1.3
             and not is_meme(p["symbol"])]
     if not safe:
         safe = [p for p in picks if p["rr"] >= 1.5 and not is_meme(p["symbol"])]
-    safe.sort(key=lambda p: (p["sys_wr"] or 0) * p["rr"], reverse=True)
+    safe.sort(key=score_pick, reverse=True)
     return safe[:max_pos]
 
 
@@ -1566,7 +1629,12 @@ def update_portfolio(port, valid_picks, prices, regime):
     current_syms = {normalize_symbol(p["symbol"]) for p in port["positions"]}
 
     # ── Apply Stage 1 firewall to valid picks (regime-aware) ──
-    firewall_picks = [p for p in valid_picks if passes_firewall(p, regime)]
+    firewall_picks = []
+    for p in valid_picks:
+        tier = passes_firewall(p, regime)
+        if tier:
+            p["trust_tier"] = tier
+            firewall_picks.append(p)
 
     # Select picks using methodology
     selector = SELECTOR_MAP.get(port["methodology"])
