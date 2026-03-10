@@ -2686,13 +2686,20 @@ tr:hover {{ background: var(--card-hover); }}
 </head>
 <body>
 <div class="container">
-  <div style="display:flex;justify-content:space-between;align-items:center">
-    <h1><span>Claude's Test</span> &mdash; 22 Portfolio Challenge</h1>
-    <a href="/audit/" class="nav-link">&larr; Audit Dashboard</a>
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+    <h1><span>Claude's Test</span> &mdash; 26 Portfolio Challenge</h1>
+    <div style="display:flex;gap:12px;align-items:center">
+      <a href="portfolio_history.html" class="nav-link">Full Audit Trail &rarr;</a>
+      <a href="/audit/" class="nav-link">&larr; Audit Dashboard</a>
+    </div>
   </div>
   <div class="subtitle">
-    22 simulated portfolios (12 signal + 4 deep-value + 3 HTF/Hoffman + 3 prop) | Canadian broker (IBKR) | Auto-updated every 30 min |
+    26 simulated portfolios (12 signal + 4 deep-value + 3 HTF/Hoffman + 3 prop + 4 non-crypto) | Canadian broker (IBKR) | Auto-updated every 30 min |
     Last updated: <strong id="last-updated"></strong>
+  </div>
+  <div style="background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.25);border-radius:6px;padding:6px 12px;margin-bottom:8px;font-size:11px;color:#f59e0b">
+    <strong>Note:</strong> Prices on this page are from the last backend scan (updated every 30-60 min). For live prices with real-time PnL, see the <a href="portfolio_history.html" style="color:#3b82f6">Full Audit Trail</a>.
+    Metrics that may show stale values: Current Price, Unrealized P&amp;L, PnL%.
   </div>
   <div id="app"></div>
   <div class="disclaimer">
