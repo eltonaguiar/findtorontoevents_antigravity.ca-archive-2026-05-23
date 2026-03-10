@@ -1154,20 +1154,80 @@ _HARDCODED_PRICE_BOUNDS = {
 }
 
 
+_KNOWN_STOCKS = {
+    "JNJ", "META", "GME", "AAPL", "MSFT", "SPY", "QQQ", "AMZN", "GOOGL", "TSLA",
+    "NVDA", "AMD", "NFLX", "DIS", "BA", "V", "MA", "JPM", "GS", "WMT", "COST",
+    "UNH", "PFE", "MRK", "ABBV", "XOM", "CVX", "COP", "T", "VZ", "INTC",
+    "PG", "COIN", "KO", "HD", "LOW", "CRM", "PYPL", "SQ", "SHOP", "UBER",
+    "ABNB", "SNAP", "PLTR", "RIVN", "LCID", "NIO", "BABA", "TSM", "ASML",
+}
+_KNOWN_FOREX = {"EUR", "GBP", "JPY", "AUD", "CAD", "CHF", "NZD", "SEK", "NOK", "MXN"}
+
+
 def _fetch_reference_price(symbol: str) -> float:
-    """Fetch current price from Binance -> CoinGecko -> hardcoded bounds."""
-    # Try Binance first
+    """Fetch current price with 6-layer failover chain.
+    Crypto: Binance -> Bybit -> KuCoin -> CoinGecko -> CryptoCompare -> Yahoo
+    Stocks/Forex: Yahoo -> CryptoCompare (skip crypto exchanges to avoid token name collisions).
+    Returns 0.0 only if ALL sources fail (sanitizer then skips the check)."""
+    base = symbol.upper().replace("USDT", "").replace("-USD", "").replace("USD", "").replace("/", "").replace("=X", "").rstrip("-")
+
+    # Detect asset class from symbol to route correctly
+    is_stock = base in _KNOWN_STOCKS
+    is_forex = base in _KNOWN_FOREX or "=X" in symbol.upper()
+
+    # For stocks/forex, try Yahoo FIRST (skip crypto exchanges to avoid META/SPY token collisions)
+    if is_stock or is_forex:
+        price = _fetch_yahoo_price(base, symbol)
+        if price and price > 0:
+            return price
+        price = _fetch_cryptocompare_price(base)
+        if price and price > 0:
+            return price
+        return 0.0
+
+    # === Layer 1: Binance (most reliable for crypto) ===
+    for suffix in ["USDT", "BUSD", ""]:
+        try:
+            sym = base + suffix
+            url = f"https://api.binance.com/api/v3/ticker/price?symbol={sym}"
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                data = json.loads(resp.read())
+                price = float(data["price"])
+                if price > 0:
+                    return price
+        except Exception:
+            pass
+
+    # === Layer 2: Bybit (good coverage, no auth needed) ===
     try:
-        sym = symbol.upper().replace("-", "").replace("/", "").replace("=X", "")
-        url = f"https://api.binance.com/api/v3/ticker/price?symbol={sym}"
+        sym = base + "USDT"
+        url = f"https://api.bybit.com/v5/market/tickers?category=spot&symbol={sym}"
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
         with urllib.request.urlopen(req, timeout=5) as resp:
             data = json.loads(resp.read())
-            return float(data["price"])
+            tickers = data.get("result", {}).get("list", [])
+            if tickers:
+                price = float(tickers[0].get("lastPrice", 0))
+                if price > 0:
+                    return price
     except Exception:
         pass
 
-    # Failover 1: CoinGecko
+    # === Layer 3: KuCoin (broad altcoin coverage) ===
+    try:
+        sym = f"{base}-USDT"
+        url = f"https://api.kucoin.com/api/v1/market/orderbook/level1?symbol={sym}"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            data = json.loads(resp.read())
+            price = float(data.get("data", {}).get("price", 0))
+            if price > 0:
+                return price
+    except Exception:
+        pass
+
+    # === Layer 4: CoinGecko (rate-limited but comprehensive) ===
     _CG_IDS = {
         "BTC": "bitcoin", "ETH": "ethereum", "SOL": "solana", "DOGE": "dogecoin",
         "XRP": "ripple", "ADA": "cardano", "AVAX": "avalanche-2", "DOT": "polkadot",
@@ -1176,8 +1236,10 @@ def _fetch_reference_price(symbol: str) -> float:
         "OP": "optimism", "TRX": "tron", "NEAR": "near", "FTM": "fantom",
         "LTC": "litecoin", "ATOM": "cosmos", "INJ": "injective-protocol",
         "SUI": "sui", "APT": "aptos", "RENDER": "render-token", "NOT": "notcoin",
+        "CHZ": "chiliz", "HBAR": "hedera-hashgraph", "FIL": "filecoin",
+        "ALGO": "algorand", "VET": "vechain", "SAND": "the-sandbox",
+        "MANA": "decentraland", "IMX": "immutable-x", "GRT": "the-graph",
     }
-    base = symbol.upper().replace("USDT", "").replace("-USD", "").replace("USD", "")
     cg_id = _CG_IDS.get(base)
     if cg_id:
         try:
@@ -1185,17 +1247,71 @@ def _fetch_reference_price(symbol: str) -> float:
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
             with urllib.request.urlopen(req, timeout=5) as resp:
                 data = json.loads(resp.read())
-                return float(data[cg_id]["usd"])
+                price = float(data.get(cg_id, {}).get("usd", 0))
+                if price > 0:
+                    return price
         except Exception:
             pass
 
-    # Failover 2: Hardcoded bounds (returns midpoint — not exact but catches $50K DOGE)
-    bounds = _HARDCODED_PRICE_BOUNDS.get(base)
-    if bounds:
-        midpoint = (bounds[0] + bounds[1]) / 2
-        return midpoint
+    # === Layer 5: CryptoCompare ===
+    price = _fetch_cryptocompare_price(base)
+    if price and price > 0:
+        return price
 
+    # === Layer 6: Yahoo Finance ===
+    price = _fetch_yahoo_price(base, symbol)
+    if price and price > 0:
+        return price
+
+    # All 6 layers failed — return 0 (sanitizer will skip price check)
+    print(f"  [PRICE WARN] All 6 APIs failed for {symbol} (base={base})")
     return 0.0
+
+
+def _fetch_cryptocompare_price(base: str) -> float:
+    """CryptoCompare free tier — good redundancy for crypto."""
+    try:
+        url = f"https://min-api.cryptocompare.com/data/price?fsym={base}&tsyms=USD"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            data = json.loads(resp.read())
+            return float(data.get("USD", 0))
+    except Exception:
+        return 0.0
+
+
+_YAHOO_MAP = {
+    "BTC": "BTC-USD", "ETH": "ETH-USD", "SOL": "SOL-USD", "DOGE": "DOGE-USD",
+    "XRP": "XRP-USD", "ADA": "ADA-USD", "BNB": "BNB-USD", "DOT": "DOT-USD",
+    "LINK": "LINK-USD", "AVAX": "AVAX-USD", "MATIC": "MATIC-USD", "UNI": "UNI-USD",
+    # Stocks (use ticker directly)
+    "JNJ": "JNJ", "META": "META", "GME": "GME", "AAPL": "AAPL", "MSFT": "MSFT",
+    "SPY": "SPY", "QQQ": "QQQ", "AMZN": "AMZN", "GOOGL": "GOOGL", "TSLA": "TSLA",
+    "NVDA": "NVDA", "AMD": "AMD", "NFLX": "NFLX", "DIS": "DIS", "V": "V",
+    "JPM": "JPM", "GS": "GS", "WMT": "WMT", "COST": "COST",
+    # Forex
+    "EUR": "EURUSD=X", "GBP": "GBPUSD=X", "JPY": "USDJPY=X", "AUD": "AUDUSD=X",
+    "CAD": "USDCAD=X", "CHF": "USDCHF=X", "NZD": "NZDUSD=X",
+}
+
+
+def _fetch_yahoo_price(base: str, symbol: str) -> float:
+    """Yahoo Finance — stocks, forex, and some crypto."""
+    yahoo_sym = _YAHOO_MAP.get(base)
+    # Fallback: if base is a stock ticker, try it directly
+    if not yahoo_sym and base in _KNOWN_STOCKS:
+        yahoo_sym = base
+    if not yahoo_sym:
+        return 0.0
+    try:
+        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{yahoo_sym}?range=1d&interval=1d"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            data = json.loads(resp.read())
+            meta = data.get("chart", {}).get("result", [{}])[0].get("meta", {})
+            return float(meta.get("regularMarketPrice", 0))
+    except Exception:
+        return 0.0
 
 
 # Cache reference prices per run to avoid repeated API calls
@@ -1214,7 +1330,14 @@ def _price_is_sane(symbol: str, entry_price: float, tolerance: float = 0.50) -> 
     Returns True if sane or if we can't verify (no reference price)."""
     ref = _get_reference_price(symbol)
     if ref <= 0:
-        return True  # can't verify, allow through
+        # No API price available — use hardcoded bounds as a loose sanity check
+        base = symbol.upper().replace("USDT", "").replace("-USD", "").replace("USD", "").replace("/", "").replace("=X", "").rstrip("-")
+        bounds = _HARDCODED_PRICE_BOUNDS.get(base)
+        if bounds:
+            if entry_price < bounds[0] * 0.1 or entry_price > bounds[1] * 10:
+                print(f"  [PRICE GUARD] REJECTED {symbol}: entry={entry_price}, outside bounds ({bounds[0]}, {bounds[1]})")
+                return False
+        return True  # can't verify precisely, allow through
     ratio = entry_price / ref
     if ratio > (1 + tolerance) or ratio < (1 - tolerance):
         print(f"  [PRICE GUARD] REJECTED {symbol}: entry={entry_price}, market={ref}, ratio={ratio:.2f}")
