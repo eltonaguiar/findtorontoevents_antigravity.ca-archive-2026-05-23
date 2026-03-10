@@ -57,6 +57,8 @@ a:hover{text-decoration:underline}
 .badge-prop{background:rgba(249,115,22,0.12);color:var(--orange);border:1px solid rgba(249,115,22,0.25)}
 .badge-reset{background:rgba(239,68,68,0.2);color:var(--red);border:1px solid rgba(239,68,68,0.4);font-weight:700}
 .badge-no-reset{background:rgba(34,197,94,0.08);color:var(--green);border:1px solid rgba(34,197,94,0.2)}
+.badge-htf{background:rgba(6,182,212,0.12);color:var(--cyan);border:1px solid rgba(6,182,212,0.25)}
+.badge-noncrypto{background:rgba(236,72,153,0.12);color:var(--pink);border:1px solid rgba(236,72,153,0.25)}
 .header-stats{margin-left:auto;display:flex;gap:1.2rem;align-items:center;flex-wrap:wrap}
 .header-stat{text-align:right}
 .header-stat .hs-label{font-size:0.65rem;color:var(--text-muted);text-transform:uppercase}
@@ -123,10 +125,10 @@ tr:hover td{background:rgba(255,255,255,0.02)}
 
 <div class="page-header">
   <h1>Portfolio Challenge — Full Audit Trail</h1>
-  <div class="subtitle">22 Simulated Portfolios (12 Signal + 4 Deep-Value + 3 HTF/Hoffman + 3 Prop) | Real-Time Performance Tracking</div>
+  <div class="subtitle">26 Simulated Portfolios (12 Signal + 4 Deep-Value + 3 HTF/Hoffman + 3 Prop + 4 Non-Crypto) | Real-Time Performance Tracking</div>
   <div style="margin-top:0.5rem;font-size:0.85rem">
-    <a href="BLUEPRINT.md" style="color:var(--cyan);margin-right:1rem">System Blueprint</a>
-    <a href="LEARNINGS.md" style="color:var(--orange);margin-right:1rem">Key Learnings &amp; Mistakes</a>
+    <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/audit_dashboard/BLUEPRINT.md" style="color:var(--cyan);margin-right:1rem">System Blueprint</a>
+    <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/audit_dashboard/LEARNINGS.md" style="color:var(--orange);margin-right:1rem">Key Learnings &amp; Mistakes</a>
     <a href="claudes_test.html" style="color:var(--purple);margin-right:1rem">Live Dashboard</a>
     <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/audit_dashboard" style="color:var(--text-dim)">Source Code</a>
   </div>
@@ -155,10 +157,12 @@ tr:hover td{background:rgba(255,255,255,0.02)}
 </div>
 
 <div class="tab-bar" id="tabBar">
-  <button class="tab-btn active" data-tab="all">All (19)</button>
+  <button class="tab-btn active" data-tab="all">All (26)</button>
   <button class="tab-btn" data-tab="signal">Signal-Based (12)</button>
   <button class="tab-btn" data-tab="deep">Deep-Value (4)</button>
+  <button class="tab-btn" data-tab="htf">HTF/Hoffman (3)</button>
   <button class="tab-btn" data-tab="prop">Prop Firm (3)</button>
+  <button class="tab-btn" data-tab="noncrypto">Non-Crypto (4)</button>
 </div>
 
 <div class="portfolio-grid" id="portfolioGrid"></div>
@@ -171,7 +175,9 @@ tr:hover td{background:rgba(255,255,255,0.02)}
 const CATEGORY_MAP = {
   signal: ['score_leaders','proven_only','momentum_riders','contrarian','regime_aligned','high_conviction','rr_kings','consensus_plays','fresh_signals','sector_rotation','anti_meme','claude_best'],
   deep: ['deep_drawdown_dca','rsi_capitulation','fear_greed_contrarian','relative_strength_recovery'],
-  prop: ['prop_conservative','prop_aggressive','prop_swing']
+  htf: ['hoffman_elite','htf_trend_follow','htf_weekly_momentum'],
+  prop: ['prop_conservative','prop_aggressive','prop_swing'],
+  noncrypto: ['stocks_best','stocks_short_term','forex_carry','multi_asset_diversified']
 };
 const DEEP_VALUE_IDS = new Set(CATEGORY_MAP.deep);
 const METHOD_LABELS = {
@@ -179,17 +185,55 @@ const METHOD_LABELS = {
   regime:'Regime',conviction:'Conviction',rr:'R:R',consensus:'Consensus',
   fresh:'Fresh',sector:'Sector',anti_meme:'Anti-Meme',best:'Best',
   prop_conservative:'Conservative',prop_aggressive:'Aggressive',prop_swing:'Swing',
-  drawdown_dca:'DCA',rsi_capitulation:'RSI Cap',fear_greed:'F&G',rel_strength:'Rel Str'
+  drawdown_dca:'DCA',rsi_capitulation:'RSI Cap',fear_greed:'F&G',rel_strength:'Rel Str',
+  hoffman:'Hoffman',htf:'HTF',htf_trend:'Trend Follow',htf_weekly:'Weekly Mom',
+  stocks:'Stocks',forex:'Forex',multi:'Multi-Asset',noncrypto_best:'Stocks Best',
+  noncrypto_reversal:'Short-Term',noncrypto_diversified:'Diversified'
 };
 
 let allPortfolios = [];
 let currentTab = 'all';
 
 function fmt(n, d=2) { return n != null ? Number(n).toFixed(d) : '--'; }
+function fmtPrice(n) {
+  if (n == null) return '--';
+  n = Number(n);
+  if (n === 0) return '--';
+  if (n >= 1000) return n.toFixed(2);
+  if (n >= 1) return n.toFixed(4);
+  if (n >= 0.001) return n.toFixed(6);
+  return n.toFixed(8);
+}
 function fmtUsd(n) { return n != null ? '$' + Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) : '--'; }
 function pnlClass(n) { return n > 0.005 ? 'pos' : n < -0.005 ? 'neg' : 'neut'; }
 function pnlSign(n) { return n > 0 ? '+' : ''; }
+
+// Known approximate price ranges for sanity check
+const PRICE_SANITY = {
+  DOGEUSDT: [0.05, 1.0], SHIBUSDT: [0.000001, 0.001], PEPEUSDT: [0.000001, 0.01],
+  BTCUSDT: [30000, 200000], ETHUSDT: [1000, 10000], SOLUSDT: [20, 500],
+  XRPUSDT: [0.3, 10], AVAXUSDT: [5, 100], TRXUSDT: [0.05, 0.50],
+  ADAUSDT: [0.2, 5], DOTUSDT: [2, 50], LINKUSDT: [5, 100],
+  BNBUSDT: [200, 1500], MATICUSDT: [0.2, 5],
+};
+function priceWarning(sym, price) {
+  const range = PRICE_SANITY[sym];
+  if (!range || !price) return '';
+  if (price < range[0] * 0.1 || price > range[1] * 10) {
+    return ' <span style="color:var(--red)" title="Price outside expected range">!!!</span>';
+  }
+  return '';
+}
+
+function fmtEST(iso) {
+  if (!iso) return '--';
+  try {
+    const d = new Date(iso);
+    return d.toLocaleString('en-US', {timeZone:'America/New_York', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:true}) + ' EST';
+  } catch(e) { return iso.slice(0,16).replace('T',' '); }
+}
 function statusBadge(s) {
+  if (!s) s = 'ACTIVE';
   const cls = s === 'ACTIVE' ? 'badge-active' : s === 'PASSED' ? 'badge-passed' : 'badge-blown';
   return `<span class="badge ${cls}">${s}</span>`;
 }
@@ -237,7 +281,7 @@ function getCategory(id) {
   for (const [cat, ids] of Object.entries(CATEGORY_MAP)) {
     if (ids.includes(id)) return cat;
   }
-  return 'signal';
+  return 'signal'; // default
 }
 
 function buildSummary(portfolios) {
@@ -306,21 +350,34 @@ function buildEquityChart(equityHistory, containerId) {
 function buildHoldingsTable(positions) {
   if (!positions || positions.length === 0) return '<div class="empty-state">No active holdings</div>';
   let html = `<div class="tbl-wrap"><table>
-    <thead><tr><th>Symbol</th><th>Dir</th><th>Size</th><th>Entry</th><th>TP</th><th>SL</th><th>Current</th><th>PnL%</th><th>PnL$</th><th>Strategy</th><th>Age</th></tr></thead><tbody>`;
+    <thead><tr><th>Symbol</th><th>Dir</th><th>Size</th><th>Entry</th><th>TP</th><th>SL</th><th>Current</th><th>PnL%</th><th>PnL$</th><th>Strategy</th><th>Opened (EST)</th></tr></thead><tbody>`;
   positions.forEach(p => {
-    const cls = pnlClass(p.pnl_pct);
+    const livePrice = livePrices[p.symbol] || p.current_price || p.entry_price;
+    let pnl_pct = p.pnl_pct;
+    let pnl_usd = p.pnl_usd;
+    // Recalculate PnL with live price if available
+    if (livePrices[p.symbol] && p.entry_price > 0) {
+      if (p.direction === 'LONG') {
+        pnl_pct = ((livePrice - p.entry_price) / p.entry_price) * 100;
+      } else {
+        pnl_pct = ((p.entry_price - livePrice) / p.entry_price) * 100;
+      }
+      pnl_usd = (pnl_pct / 100) * (p.size_usd || 0);
+    }
+    const cls = pnlClass(pnl_pct);
+    const warn = priceWarning(p.symbol, p.entry_price);
     html += `<tr>
-      <td><strong>${p.symbol}</strong></td>
+      <td><strong>${p.symbol}</strong>${warn}</td>
       <td>${p.direction === 'LONG' ? '<span class="pos">LONG</span>' : '<span class="neg">SHORT</span>'}</td>
       <td>${fmtUsd(p.size_usd)}</td>
-      <td>${fmt(p.entry_price, p.entry_price > 100 ? 2 : 4)}</td>
-      <td>${fmt(p.take_profit, p.take_profit > 100 ? 2 : 4)}</td>
-      <td>${fmt(p.stop_loss, p.stop_loss > 100 ? 2 : 4)}</td>
-      <td>${fmt(p.current_price, p.current_price > 100 ? 2 : 4)}</td>
-      <td class="${cls}">${pnlSign(p.pnl_pct)}${fmt(p.pnl_pct)}%</td>
-      <td class="${cls}">${pnlSign(p.pnl_usd)}${fmtUsd(p.pnl_usd)}</td>
+      <td>${fmtPrice(p.entry_price)}</td>
+      <td>${fmtPrice(p.take_profit)}</td>
+      <td>${fmtPrice(p.stop_loss)}</td>
+      <td>${fmtPrice(livePrice)}</td>
+      <td class="${cls}">${pnlSign(pnl_pct)}${fmt(pnl_pct)}%</td>
+      <td class="${cls}">${pnlSign(pnl_usd)}${fmtUsd(pnl_usd)}</td>
       <td style="font-size:0.72rem;max-width:150px;overflow:hidden;text-overflow:ellipsis">${p.strategy || '--'}</td>
-      <td>${timeSince(p.opened_at)}</td>
+      <td style="font-size:0.72rem">${fmtEST(p.opened_at)}</td>
     </tr>`;
   });
   html += '</tbody></table></div>';
@@ -330,19 +387,23 @@ function buildHoldingsTable(positions) {
 function buildClosedTable(closed) {
   if (!closed || closed.length === 0) return '<div class="empty-state">No closed trades yet</div>';
   let html = `<div class="tbl-wrap"><table>
-    <thead><tr><th>Symbol</th><th>Dir</th><th>Entry</th><th>Exit</th><th>PnL%</th><th>PnL$</th><th>Reason</th><th>Strategy</th><th>Duration</th></tr></thead><tbody>`;
+    <thead><tr><th>Symbol</th><th>Dir</th><th>Entry</th><th>Exit</th><th>PnL%</th><th>PnL$</th><th>Reason</th><th>Strategy</th><th>Opened (EST)</th><th>Closed (EST)</th><th>Duration</th></tr></thead><tbody>`;
   closed.forEach(t => {
     const cls = pnlClass(t.pnl_pct);
     const dur = t.opened_at && t.closed_at ? timeSince(t.opened_at) : '--';
+    const pnlUsd = t.net_pnl_usd != null ? t.net_pnl_usd : (t.pnl_usd || 0);
+    const warn = priceWarning(t.symbol, t.entry_price);
     html += `<tr>
-      <td><strong>${t.symbol}</strong></td>
+      <td><strong>${t.symbol}</strong>${warn}</td>
       <td>${t.direction === 'LONG' ? '<span class="pos">LONG</span>' : '<span class="neg">SHORT</span>'}</td>
-      <td>${fmt(t.entry_price, t.entry_price > 100 ? 2 : 4)}</td>
-      <td>${fmt(t.exit_price, (t.exit_price||0) > 100 ? 2 : 4)}</td>
+      <td>${fmtPrice(t.entry_price)}</td>
+      <td>${fmtPrice(t.exit_price)}</td>
       <td class="${cls}">${pnlSign(t.pnl_pct)}${fmt(t.pnl_pct)}%</td>
-      <td class="${cls}">${pnlSign(t.pnl_usd)}${fmtUsd(t.pnl_usd)}</td>
-      <td>${t.close_reason || t.reason || '--'}</td>
+      <td class="${cls}">${pnlSign(pnlUsd)}${fmtUsd(pnlUsd)}</td>
+      <td>${t.exit_reason || t.close_reason || t.reason || '--'}</td>
       <td style="font-size:0.72rem">${t.strategy || '--'}</td>
+      <td style="font-size:0.72rem">${fmtEST(t.opened_at)}</td>
+      <td style="font-size:0.72rem">${fmtEST(t.closed_at)}</td>
       <td>${dur}</td>
     </tr>`;
   });
@@ -411,6 +472,8 @@ function buildPortfolioCard(p, idx) {
   let badges = statusBadge(p.status);
   badges += ` <span class="badge badge-method">${methodLabel}</span>`;
   if (isDeep) badges += ' <span class="badge badge-deep">Deep-Value</span>';
+  if (cat === 'htf') badges += ' <span class="badge badge-htf">HTF</span>';
+  if (cat === 'noncrypto') badges += ' <span class="badge badge-noncrypto">Non-Crypto</span>';
   if (p.prop_firm) badges += ' <span class="badge badge-prop">Prop Firm</span>';
   if (p.resets > 0) {
     badges += ` <span class="badge badge-reset">${p.resets} Reset${p.resets > 1 ? 's' : ''}</span>`;
@@ -542,6 +605,27 @@ function setTab(tab) {
   renderPortfolios();
 }
 
+// Live prices from Binance
+let livePrices = {};
+
+async function fetchLivePrices(symbols) {
+  try {
+    // Batch via Binance ticker
+    const binanceSyms = [...new Set(symbols.filter(s => s.endsWith('USDT') || s.endsWith('USD')))];
+    if (binanceSyms.length === 0) return;
+    const url = 'https://api.binance.com/api/v3/ticker/price?symbols=' + encodeURIComponent(JSON.stringify(binanceSyms));
+    const resp = await fetch(url);
+    if (!resp.ok) return;
+    const data = await resp.json();
+    data.forEach(t => { livePrices[t.symbol] = parseFloat(t.price); });
+    // Also set normalized versions
+    data.forEach(t => {
+      const sym = t.symbol;
+      if (!livePrices[sym.replace('USDT','') + '-USD']) livePrices[sym.replace('USDT','') + '-USD'] = parseFloat(t.price);
+    });
+  } catch(e) { console.warn('Live price fetch failed:', e); }
+}
+
 async function init() {
   const grid = document.getElementById('portfolioGrid');
   grid.innerHTML = '<div class="loading"><div class="spinner"></div><div>Loading portfolio data...</div></div>';
@@ -551,24 +635,59 @@ async function init() {
     if (!resp.ok) throw new Error(`HTTP ${resp.status}: ${resp.statusText}`);
     const data = await resp.json();
 
-    allPortfolios = Object.values(data);
+    // Parse: JSON is flat (portfolio_id -> portfolio_data)
+    allPortfolios = Object.entries(data).map(([id, p]) => {
+      const closed = p.closed || p.recent_closed || [];
+      const wins = closed.filter(t => (t.pnl_pct || 0) > 0).length;
+      const losses = closed.filter(t => (t.pnl_pct || 0) <= 0).length;
+      // Detect blown status from prop firm drawdown
+      let status = p.status || 'ACTIVE';
+      if (p.max_drawdown_pct && Math.abs(p.max_drawdown_pct) > (p.max_drawdown_limit_pct || 99)) status = 'BLOWN';
+      return {
+        ...p,
+        id: p.id || id,
+        closed: closed,
+        wins: p.wins || wins,
+        losses: p.losses || losses,
+        resets: p.resets || (p.reset_history || []).length || 0,
+        status: status,
+        positions: p.positions || [],
+        equity: p.equity || p.initial_capital || 10000,
+        initial_capital: p.initial_capital || 10000,
+        cash: p.cash || 0,
+        equity_history: p.equity_history || [],
+        total_commission: p.total_commission || 0,
+        total_slippage: p.total_slippage || 0,
+        max_drawdown_pct: p.max_drawdown_pct || 0,
+        high_water_mark: p.high_water_mark || p.equity || 10000,
+      };
+    });
+
+    // Collect all symbols for live price fetch
+    const allSymbols = new Set();
+    allPortfolios.forEach(p => {
+      (p.positions || []).forEach(pos => allSymbols.add(pos.symbol));
+    });
+    await fetchLivePrices([...allSymbols]);
 
     // Set timestamp
-    const lastUpdated = allPortfolios.reduce((latest, p) => {
-      const t = new Date(p.last_updated).getTime();
-      return t > latest ? t : latest;
-    }, 0);
-    document.getElementById('genTime').textContent = `Last updated: ${new Date(lastUpdated).toLocaleString()} | Generated: ${new Date().toLocaleString()}`;
+    let latestTs = 0;
+    allPortfolios.forEach(p => {
+      (p.positions || []).forEach(pos => {
+        const t = new Date(pos.opened_at || 0).getTime();
+        if (t > latestTs) latestTs = t;
+      });
+    });
+    const lastStr = latestTs > 0 ? new Date(latestTs).toLocaleString('en-US', {timeZone:'America/New_York'}) + ' EST' : 'N/A';
+    document.getElementById('genTime').textContent = `Data as of: ${lastStr} | Viewed: ${new Date().toLocaleString('en-US', {timeZone:'America/New_York'})} EST`;
 
     // Update tab counts
-    const signalCount = allPortfolios.filter(p => getCategory(p.id) === 'signal').length;
-    const deepCount = allPortfolios.filter(p => getCategory(p.id) === 'deep').length;
-    const propCount = allPortfolios.filter(p => getCategory(p.id) === 'prop').length;
+    const counts = {};
+    allPortfolios.forEach(p => { const c = getCategory(p.id); counts[c] = (counts[c]||0) + 1; });
     document.querySelectorAll('.tab-btn').forEach(b => {
-      if (b.dataset.tab === 'all') b.textContent = `All (${allPortfolios.length})`;
-      if (b.dataset.tab === 'signal') b.textContent = `Signal-Based (${signalCount})`;
-      if (b.dataset.tab === 'deep') b.textContent = `Deep-Value (${deepCount})`;
-      if (b.dataset.tab === 'prop') b.textContent = `Prop Firm (${propCount})`;
+      const tab = b.dataset.tab;
+      if (tab === 'all') b.textContent = `All (${allPortfolios.length})`;
+      else if (counts[tab] != null) b.textContent = b.textContent.replace(/\(\d+\)/, `(${counts[tab]})`);
     });
 
     buildSummary(allPortfolios);
