@@ -887,14 +887,14 @@ class GeneticProgrammingEvolver:
         for w in winners[:10]:
             per_symbol = w.fitness.get("per_symbol", {})
             for symbol, metrics in per_symbol.items():
-                if metrics.get("overall_fitness", 0) < 0.3:
-                    continue
+                if metrics.get("overall_fitness", 0) < 0.5:
+                    continue  # Quality gate: min 50% fitness (produces >=60% confidence)
                 trades = metrics.get("trades", [])
                 direction = trades[-1].get("direction", "LONG") if trades else "LONG"
                 active_picks.append({
                     "symbol": symbol, "direction": direction,
                     "entry_price": 0, "take_profit": 0, "stop_loss": 0,
-                    "confidence": min(metrics.get("overall_fitness", 0.5) * 1.2, 1.0),
+                    "confidence": max(min(metrics.get("overall_fitness", 0.5) * 1.2, 0.95), 0.60),
                     "strategy": w.name, "source_system": "genetic_programmer",
                     "win_rate": metrics.get("win_rate", 0),
                     "sharpe_ratio": metrics.get("sharpe_ratio", 0),

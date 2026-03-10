@@ -56,13 +56,15 @@ def _fmt_price(val) -> str:
 # ═══════════════════════════════════════════════════════════════════════════
 
 def fetch_current_prices(coin_ids):
-    """Fetch current prices for a batch of coin IDs from CoinGecko.
+    """Fetch current prices with CoinGecko → Binance → OKX failover.
 
     CoinGecko /simple/price supports batching up to ~50 IDs per request.
+    Falls back to exchange APIs if CoinGecko fails or rate limits.
     """
     prices = {}
     batch_size = 50
 
+    # Source 1: CoinGecko (primary — supports coin IDs natively)
     for i in range(0, len(coin_ids), batch_size):
         batch = coin_ids[i:i + batch_size]
         ids_str = ",".join(batch)
@@ -74,13 +76,8 @@ def fetch_current_prices(coin_ids):
                 timeout=30,
             )
             if r.status_code == 429:
-                print("  [CG] Rate limited — waiting 60s...")
-                time.sleep(60)
-                r = requests.get(
-                    CG_SIMPLE_PRICE,
-                    params={"ids": ids_str, "vs_currencies": "usd"},
-                    timeout=30,
-                )
+                print("  [CG] Rate limited — trying fallback exchanges")
+                break  # Fall through to exchange APIs
             r.raise_for_status()
             data = r.json()
 
@@ -93,7 +90,60 @@ def fetch_current_prices(coin_ids):
             print(f"  [CG] Price fetch error: {e}")
             time.sleep(RATE_LIMIT_DELAY)
 
+    # Source 2+3: Binance/OKX fallback for any missing coin IDs
+    missing = [cid for cid in coin_ids if cid not in prices]
+    if missing:
+        print(f"  [Fallback] {len(missing)} coins missing from CoinGecko, trying exchanges...")
+        for coin_id in missing:
+            price = _fetch_exchange_price(coin_id)
+            if price:
+                prices[coin_id] = price
+
     return prices
+
+
+# Mapping from CoinGecko coin IDs to exchange symbols
+_CG_TO_EXCHANGE = {
+    "bitcoin": "BTCUSDT", "ethereum": "ETHUSDT", "solana": "SOLUSDT",
+    "binancecoin": "BNBUSDT", "ripple": "XRPUSDT", "dogecoin": "DOGEUSDT",
+    "cardano": "ADAUSDT", "avalanche-2": "AVAXUSDT", "polkadot": "DOTUSDT",
+    "chainlink": "LINKUSDT", "near": "NEARUSDT", "sui": "SUIUSDT",
+    "aptos": "APTUSDT", "injective-protocol": "INJUSDT", "fetch-ai": "FETUSDT",
+    "litecoin": "LTCUSDT", "uniswap": "UNIUSDT", "aave": "AAVEUSDT",
+    "arbitrum": "ARBUSDT", "optimism": "OPUSDT", "celestia": "TIAUSDT",
+    "sei-network": "SEIUSDT", "filecoin": "FILUSDT", "pepe": "PEPEUSDT",
+    "tao": "TAOUSDT",
+}
+
+
+def _fetch_exchange_price(coin_id: str) -> float | None:
+    """Fetch price from Binance → OKX for a single coin ID."""
+    symbol = _CG_TO_EXCHANGE.get(coin_id)
+    if not symbol:
+        return None
+
+    # Binance
+    try:
+        r = requests.get("https://api.binance.com/api/v3/ticker/price",
+                         params={"symbol": symbol}, timeout=5)
+        if r.ok:
+            return float(r.json()["price"])
+    except Exception:
+        pass
+
+    # OKX
+    try:
+        okx_sym = symbol.replace("USDT", "-USDT")
+        r = requests.get("https://www.okx.com/api/v5/market/ticker",
+                         params={"instId": okx_sym}, timeout=5)
+        if r.ok:
+            data = r.json().get("data", [])
+            if data:
+                return float(data[0]["last"])
+    except Exception:
+        pass
+
+    return None
 
 
 # ═══════════════════════════════════════════════════════════════════════════

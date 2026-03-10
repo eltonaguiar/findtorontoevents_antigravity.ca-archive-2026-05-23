@@ -80,24 +80,49 @@ def fetch_funding_history(pair: str, limit: int = 90) -> list[float]:
         if _time.time() - cached_ts < _FUNDING_CACHE_TTL:
             return cached_rates
 
-    # Try Binance Futures first, then OKX fallback (Binance fapi geo-blocked on GH Actions)
-    endpoints = [
-        ("https://fapi.binance.com/fapi/v1/fundingRate", "binance"),
-        ("https://www.okx.com/api/v5/public/funding-rate-history", "okx"),
+    # 5-source failover: OKX → Bybit → KuCoin → Binance → dYdX
+    # OKX first (no geo-block), Binance last (451 on GitHub Actions)
+    sources = [
+        ("okx", "https://www.okx.com/api/v5/public/funding-rate-history"),
+        ("bybit", "https://api.bybit.com/v5/market/funding/history"),
+        ("kucoin", "https://api-futures.kucoin.com/api/v1/contract/funding-rates"),
+        ("binance", "https://fapi.binance.com/fapi/v1/fundingRate"),
+        ("dydx", "https://indexer.dydx.trade/v4/historicalFunding"),
     ]
-    for url, source in endpoints:
+    for source, url in sources:
         try:
-            if source == "binance":
-                resp = requests.get(url, params={"symbol": pair, "limit": limit}, timeout=15)
-                resp.raise_for_status()
-                rates = [float(r["fundingRate"]) for r in resp.json()]
-            else:
+            if source == "okx":
                 inst_id = pair.replace("USDT", "-USDT-SWAP")
                 resp = requests.get(url, params={"instId": inst_id, "limit": str(limit)}, timeout=15)
                 resp.raise_for_status()
                 data = resp.json().get("data", [])
                 data.reverse()  # OKX returns newest first
                 rates = [float(r["fundingRate"]) for r in data]
+            elif source == "bybit":
+                resp = requests.get(url, params={"category": "linear", "symbol": pair, "limit": str(limit)}, timeout=15)
+                resp.raise_for_status()
+                items = resp.json().get("result", {}).get("list", [])
+                items.reverse()  # Bybit returns newest first
+                rates = [float(r["fundingRate"]) for r in items]
+            elif source == "kucoin":
+                kucoin_sym = pair.replace("USDT", "USDTM")  # BTCUSDT → BTCUSDTM
+                resp = requests.get(url + f"/{kucoin_sym}", params={"maxCount": str(limit)}, timeout=15)
+                resp.raise_for_status()
+                items = resp.json().get("data", {}).get("dataList", [])
+                rates = [float(r["fundingRate"]) for r in reversed(items)]
+            elif source == "binance":
+                resp = requests.get(url, params={"symbol": pair, "limit": limit}, timeout=15)
+                resp.raise_for_status()
+                rates = [float(r["fundingRate"]) for r in resp.json()]
+            elif source == "dydx":
+                # dYdX v4 uses different symbol format: BTC-USD
+                dydx_sym = pair.replace("USDT", "-USD")
+                resp = requests.get(url + f"/{dydx_sym}", params={"limit": str(limit)}, timeout=15)
+                resp.raise_for_status()
+                items = resp.json().get("historicalFunding", [])
+                rates = [float(r["rate"]) for r in reversed(items)]
+            else:
+                continue
             if rates:
                 _funding_cache[pair] = (_time.time(), rates)
                 return rates
@@ -361,23 +386,34 @@ def scan():
             current_rate = historical_rates[-1]
             print(f"  [fallback] {pair}: using last historical rate {current_rate:.6f}")
         elif current_rate is None:
-            # Last resort: try fetching current rate directly from premiumIndex
-            try:
-                resp = requests.get(
-                    "https://fapi.binance.com/fapi/v1/premiumIndex",
-                    params={"symbol": pair},
-                    timeout=10,
-                )
-                resp.raise_for_status()
-                data = resp.json()
-                if isinstance(data, list) and data:
-                    current_rate = float(data[0].get("lastFundingRate", 0))
-                elif isinstance(data, dict):
-                    current_rate = float(data.get("lastFundingRate", 0))
-                if current_rate is not None:
-                    print(f"  [direct-fetch] {pair}: got rate {current_rate:.6f}")
-            except Exception as e:
-                print(f"  [skip] {pair}: no funding rate data (shared={funding_rates.get(pair)}, history={len(historical_rates)}, err={e})")
+            # Last resort: try fetching current rate from OKX → Bybit → Binance
+            for _src, _url, _parser in [
+                ("OKX", "https://www.okx.com/api/v5/public/funding-rate",
+                 lambda r, p: float(r.json()["data"][0]["fundingRate"]) if r.json().get("data") else None),
+                ("Bybit", "https://api.bybit.com/v5/market/tickers",
+                 lambda r, p: float(r.json()["result"]["list"][0]["fundingRate"])
+                 if r.json().get("result", {}).get("list") else None),
+                ("Binance", "https://fapi.binance.com/fapi/v1/premiumIndex",
+                 lambda r, p: float(r.json()["lastFundingRate"]) if isinstance(r.json(), dict)
+                 else float(r.json()[0]["lastFundingRate"]) if r.json() else None),
+            ]:
+                try:
+                    if _src == "OKX":
+                        inst_id = pair.replace("USDT", "-USDT-SWAP")
+                        resp = requests.get(_url, params={"instId": inst_id}, timeout=10)
+                    elif _src == "Bybit":
+                        resp = requests.get(_url, params={"category": "linear", "symbol": pair}, timeout=10)
+                    else:
+                        resp = requests.get(_url, params={"symbol": pair}, timeout=10)
+                    if resp.ok:
+                        current_rate = _parser(resp, pair)
+                        if current_rate is not None:
+                            print(f"  [direct-fetch/{_src}] {pair}: got rate {current_rate:.6f}")
+                            break
+                except Exception:
+                    continue
+            if current_rate is None:
+                print(f"  [skip] {pair}: no funding rate data after all fallbacks")
                 funding_heatmap[pair] = {"rate": None, "percentile": None, "signal": None}
                 continue
 

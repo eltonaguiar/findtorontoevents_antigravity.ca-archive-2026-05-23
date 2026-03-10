@@ -191,9 +191,11 @@ def fetch_funding_rate(symbol):
 _fg_cache = {"value": None, "values_7d": None, "ts": 0}
 
 def fetch_fear_greed():
-    """Fetch Fear & Greed index with caching."""
+    """Fetch Fear & Greed index with caching + CoinGecko BTC proxy fallback."""
     if time.time() - _fg_cache["ts"] < 300 and _fg_cache["value"] is not None:
         return _fg_cache["value"], _fg_cache["values_7d"]
+
+    # Source 1: alternative.me (primary)
     url = "https://api.alternative.me/fng/?limit=7&format=json"
     data = _fetch_json(url)
     if data and "data" in data:
@@ -202,6 +204,26 @@ def fetch_fear_greed():
         _fg_cache["values_7d"] = values
         _fg_cache["ts"] = time.time()
         return values[0], values
+
+    # Source 2: CoinGecko BTC 24h change proxy (heuristic: -10%≈F&G 10, +10%≈F&G 90)
+    try:
+        import requests as _req
+        resp = _req.get(
+            "https://api.coingecko.com/api/v3/simple/price",
+            params={"ids": "bitcoin", "vs_currencies": "usd", "include_24hr_change": "true"},
+            timeout=8,
+        )
+        if resp.ok:
+            change = float(resp.json()["bitcoin"]["usd_24h_change"])
+            proxy = int(max(5, min(95, 50 + change * 4)))
+            print(f"  [F&G fallback] CoinGecko BTC proxy: {proxy} (BTC 24h={change:+.1f}%)")
+            _fg_cache["value"] = proxy
+            _fg_cache["values_7d"] = [proxy] * 7
+            _fg_cache["ts"] = time.time()
+            return proxy, [proxy] * 7
+    except Exception:
+        pass
+
     return 50, [50] * 7  # neutral default
 
 

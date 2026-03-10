@@ -308,12 +308,23 @@ class Backfiller:
     # ── Processors ──
 
     def _process_closed_json(self, path, source):
-        """Process a closed_picks.json file."""
+        """Process a closed_picks.json file (supports both list and {picks:[...]} format)."""
         try:
-            picks = json.load(open(path))
+            raw = json.load(open(path))
         except Exception:
             return
-        if not isinstance(picks, list) or not picks:
+
+        # Handle both formats: plain list or dict with "picks"/"closed_picks" key
+        if isinstance(raw, dict):
+            picks = raw.get("closed_picks", raw.get("picks", []))
+            if not isinstance(picks, list):
+                return
+        elif isinstance(raw, list):
+            picks = raw
+        else:
+            return
+
+        if not picks:
             return
 
         count = 0
@@ -357,12 +368,23 @@ class Backfiller:
         print(f"  {path}: {count}/{len(picks)} closed picks")
 
     def _process_active_json(self, path, source):
-        """Process an active_picks.json file."""
+        """Process an active_picks.json file (supports both list and {picks:[...]} format)."""
         try:
-            picks = json.load(open(path))
+            raw = json.load(open(path))
         except Exception:
             return
-        if not isinstance(picks, list) or not picks:
+
+        # Handle both formats: plain list or dict with "picks" key
+        if isinstance(raw, dict):
+            picks = raw.get("picks", raw.get("closed_picks", []))
+            if not isinstance(picks, list):
+                return
+        elif isinstance(raw, list):
+            picks = raw
+        else:
+            return
+
+        if not picks:
             return
 
         count = 0
@@ -724,6 +746,19 @@ class Backfiller:
             ("genome/data/neat_active_picks.json", "genome_neat"),
             ("genome/data/failure_evolved_picks.json", "genome_failure_evolved"),
             ("genome/active_picks.json", "genome_root"),
+            # ── Revival picks (from stale system mutation engine) ──
+            ("genome/data/revival_all_picks.json", "genome_revival_all"),
+            ("genome/data/revival_kimi_riseoftheclaw_picks.json", "genome_revival_kimi"),
+            ("genome/data/revival_mercury2_picks.json", "genome_revival_mercury2"),
+            ("genome/data/revival_crypto_signal_engine_picks.json", "genome_revival_crypto_signal"),
+            ("genome/data/revival_breakout_b_ml_picks.json", "genome_revival_breakout_b"),
+            ("genome/data/revival_breakout_a_pure_sr_picks.json", "genome_revival_breakout_a"),
+            ("genome/data/revival_paper_trading_picks.json", "genome_revival_paper"),
+            ("genome/data/revival_battleground_picks.json", "genome_revival_battleground"),
+            ("genome/data/revival_ml_system_b_regime_picks.json", "genome_revival_ml_b"),
+            ("genome/data/revival_ml_system_c_deeplearn_picks.json", "genome_revival_ml_c"),
+            ("genome/data/revival_breakout_spike_picks.json", "genome_revival_breakout_c"),
+            ("genome/data/revival_crypto_gainer_ml_picks.json", "genome_revival_crypto_gainer"),
         ]
         for rel, src in active_sources:
             fp = REPO_ROOT / rel

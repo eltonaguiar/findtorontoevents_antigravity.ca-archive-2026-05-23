@@ -250,14 +250,14 @@ a:hover { text-decoration: underline; }
 .matrix-cell-long { color: var(--green); }
 .matrix-cell-short { color: var(--red); }
 .matrix-cell-dash { color: #333; font-size: 12px; }
-.matrix-tooltip { display: none; position: absolute; z-index: 9999; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); min-width: 220px; max-width: 300px; background: #12122a; border: 1px solid var(--purple); border-radius: 8px; padding: 10px 12px; box-shadow: 0 8px 32px rgba(0,0,0,0.6); font-size: 11px; line-height: 1.5; color: var(--text); text-align: left; pointer-events: none; white-space: normal; }
-.matrix-tooltip::after { content: ''; position: absolute; top: 100%; left: 50%; transform: translateX(-50%); border: 6px solid transparent; border-top-color: var(--purple); }
+.matrix-tooltip { display: none; position: absolute; z-index: 9999; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); min-width: 220px; max-width: 300px; background: #12122a; border: 1px solid var(--purple); border-radius: 8px; padding: 10px 12px; box-shadow: 0 8px 32px rgba(0,0,0,0.6); font-size: 11px; line-height: 1.5; color: var(--text); text-align: left; pointer-events: none; white-space: normal; }
+.matrix-tooltip::after { content: ''; position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); border: 6px solid transparent; border-bottom-color: var(--purple); }
 .matrix-cell-wrap { position: relative; display: inline-block; }
 .matrix-cell-wrap:hover .matrix-tooltip { display: block; }
 .sys-rank { display:inline-block;min-width:18px;text-align:center;font-size:10px;font-weight:700;color:var(--text-dim);background:#1a1a30;border-radius:3px;padding:1px 3px;margin-right:4px;vertical-align:middle; }
 .sys-rank-top3 { color:#fbbf24;background:#3d2f00; }
 .sys-desc-tip { position:relative;display:inline-block;cursor:help;color:var(--text-dim);font-size:10px;margin-left:3px;vertical-align:middle; }
-.sys-desc-tip .sys-desc-popup { display:none;position:absolute;z-index:9999;bottom:calc(100% + 4px);left:0;min-width:260px;max-width:360px;background:#12122a;border:1px solid var(--cyan);border-radius:8px;padding:10px 12px;box-shadow:0 8px 32px rgba(0,0,0,0.6);font-size:11px;line-height:1.5;color:var(--text);text-align:left;pointer-events:none;white-space:normal; }
+.sys-desc-tip .sys-desc-popup { display:none;position:absolute;z-index:9999;top:calc(100% + 4px);left:0;min-width:260px;max-width:360px;background:#12122a;border:1px solid var(--cyan);border-radius:8px;padding:10px 12px;box-shadow:0 8px 32px rgba(0,0,0,0.6);font-size:11px;line-height:1.5;color:var(--text);text-align:left;pointer-events:none;white-space:normal; }
 .sys-desc-tip:hover .sys-desc-popup { display:block; }
 .perf-bar { display:inline-block;height:6px;border-radius:3px;margin-right:1px;vertical-align:middle; }
 .perf-bar-win { background:var(--green); }
@@ -463,7 +463,7 @@ a:hover { text-decoration: underline; }
       <span id="matrix-timestamp" style="font-size:11px;color:var(--text-dim);"></span>
     </div>
   </div>
-  <div id="matrix-body" style="overflow-x:auto;"></div>
+  <div id="matrix-body" style="overflow-x:auto;overflow-y:visible;position:relative;"></div>
 </div>
 
 <div class="tab-bar" id="tab-bar">
@@ -1850,14 +1850,27 @@ function renderOverview() {
   allSys.forEach(s => { const t = classifySysTier(s); tierGroups[t].push(s); });
 
   function tierAgg(systems) {
-    const wins = systems.reduce((a,s) => a + (s.wins||0), 0);
-    const losses = systems.reduce((a,s) => a + (s.losses||0), 0);
+    // Derive wins/losses from win_rate + closed_picks since backend doesn't send them directly
+    const wins = systems.reduce((a,s) => {
+      if (s.wins != null) return a + s.wins;
+      const c = s.closed_picks || 0;
+      const wr = (s.win_rate || 0) / 100;
+      return a + Math.round(c * wr);
+    }, 0);
+    const losses = systems.reduce((a,s) => {
+      if (s.losses != null) return a + s.losses;
+      const c = s.closed_picks || 0;
+      const wr = (s.win_rate || 0) / 100;
+      return a + Math.round(c * (1 - wr));
+    }, 0);
     const totalPnl = systems.reduce((a,s) => a + (s.total_pnl_pct||0), 0);
     const wr = (wins+losses) > 0 ? (wins/(wins+losses)*100) : 0;
     const closed = systems.reduce((a,s) => a + (s.closed_picks||0), 0);
     const active = systems.reduce((a,s) => a + (s.active_picks||0), 0);
-    const grossWin = systems.reduce((a,s) => a + (s.gross_win||s.avg_win||0)*(s.wins||0), 0);
-    const grossLoss = systems.reduce((a,s) => a + Math.abs(s.gross_loss||s.avg_loss||0)*(s.losses||0), 0);
+    const sysWins = (s) => s.wins != null ? s.wins : Math.round((s.closed_picks||0) * (s.win_rate||0) / 100);
+    const sysLosses = (s) => s.losses != null ? s.losses : Math.round((s.closed_picks||0) * (1 - (s.win_rate||0) / 100));
+    const grossWin = systems.reduce((a,s) => a + (s.gross_win||s.avg_win||0)*sysWins(s), 0);
+    const grossLoss = systems.reduce((a,s) => a + Math.abs(s.gross_loss||s.avg_loss||0)*sysLosses(s), 0);
     const pf = grossLoss > 0 ? grossWin / grossLoss : (grossWin > 0 ? 99 : 0);
     return {count: systems.length, active, closed, wins, losses, wr, totalPnl, pf};
   }
@@ -1868,11 +1881,39 @@ function renderOverview() {
   const tierColors = {PROVEN:'#22c55e', SANDBOX:'#a78bfa', PROBATION:'#f59e0b', DEMOTED:'#ef4444'};
   const tierIcons = {PROVEN:'\u2605', SANDBOX:'\u2610', PROBATION:'\u26a0', DEMOTED:'\u2716'};
 
-  function tierRow(label, color, icon, agg, sysNames) {
+  const tierExplain = {
+    'Proven Systems': 'Forward-verified strategies with statistically significant results. These systems have 50+ closed trades, documented win rates, and consistent positive P&L. Their picks get full (100%) trust weight in scoring.',
+    'Sandbox (Unproven)': 'New or unverified systems still accumulating trade history. Need 50+ closed trades to graduate. Picks get reduced trust weight (25%) until proven. Most systems start here.',
+    'Probation': 'Systems with documented poor performance — broken risk management, garbage entries, or consistently losing. Picks get minimal weight (10-15%). Must show sustained improvement to exit probation.',
+    'Demoted': 'Previously promising strategies that failed on specific assets (e.g., RSI confluence works on ETH but fails on SOL/DOGE). Picks get 25% weight. The strategy itself may be valid on other pairs.'
+  };
+
+  function tierRow(label, color, icon, agg, sysNames, systems) {
     if (agg.closed === 0 && agg.active === 0) return '';
-    const tip = sysNames ? sysNames.map(n=>n.replace(/_/g,' ')).join(', ') : '';
-    return `<tr title="${tip}">
-      <td style="color:${color};font-weight:600">${icon} ${label}</td>
+    const rowId = 'tier-expand-' + label.replace(/[^a-zA-Z]/g, '');
+    const explain = tierExplain[label] || '';
+    const infoTip = explain ? ` <span class="sys-desc-tip" style="font-size:11px">\u24D8<span class="sys-desc-popup" style="min-width:280px"><b>${label}</b><br>${explain}</span></span>` : '';
+    // Build expandable system list
+    let expandHtml = '';
+    if (systems && systems.length > 0) {
+      const sysRows = systems.map(s => {
+        const wr = s.win_rate != null ? fmt(s.win_rate,1) + '%' : 'n/a';
+        const pnl = s.total_pnl_pct != null ? fmtPct(s.total_pnl_pct) : 'n/a';
+        const pnlC = (s.total_pnl_pct||0) >= 0 ? 'pnl-pos' : 'pnl-neg';
+        const closed = s.closed_picks || 0;
+        const active = s.active_picks || 0;
+        const sysLink = sysLinks[(s.name||'').toLowerCase()] || sysLinks[s.name||''] || '';
+        const nameHtml = sysLink ? '<a href="'+sysLink+'" target="_blank" style="color:inherit;text-decoration:underline dotted">'+s.name.replace(/_/g,' ')+'</a>' : s.name.replace(/_/g,' ');
+        const reason = label === 'Probation' ? (_TRUST_PROBATION[Object.keys(_TRUST_PROBATION).find(k=>(s.name||'').toLowerCase().includes(k))]?.reason || '') :
+                       label === 'Demoted' ? (_TRUST_DEMOTED[Object.keys(_TRUST_DEMOTED).find(k=>(s.name||'').toLowerCase().includes(k))]?.reason || '') :
+                       label === 'Proven Systems' ? (_TRUST_PROVEN_SYSTEMS[Object.keys(_TRUST_PROVEN_SYSTEMS).find(k=>(s.name||'').toLowerCase().includes(k))]?.reason || '') : '';
+        const reasonHtml = reason ? '<span style="color:var(--text-dim);font-size:10px;margin-left:6px">'+reason+'</span>' : '';
+        return '<tr style="background:rgba(255,255,255,0.02)"><td style="padding-left:28px;font-size:12px">'+nameHtml+reasonHtml+'</td><td class="num" style="font-size:12px">'+active+'</td><td class="num" style="font-size:12px">'+closed+'</td><td class="num" style="font-size:12px;color:'+(s.win_rate>=50?'var(--green)':'var(--red)')+'">'+wr+'</td><td class="num '+pnlC+'" style="font-size:12px">'+pnl+'</td><td colspan="4"></td></tr>';
+      }).join('');
+      expandHtml = '<tr id="'+rowId+'" style="display:none"><td colspan="9" style="padding:0"><table style="width:100%;border-collapse:collapse"><tbody>'+sysRows+'</tbody></table></td></tr>';
+    }
+    return `<tr style="cursor:pointer" onclick="var el=document.getElementById('${rowId}');if(el){el.style.display=el.style.display==='none'?'table-row':'none';this.querySelector('.tier-arrow').textContent=el.style.display==='none'?'\u25B6':'\u25BC';}">
+      <td style="color:${color};font-weight:600"><span class="tier-arrow" style="font-size:10px;margin-right:4px">\u25B6</span>${icon} ${label}${infoTip}</td>
       <td class="num">${agg.count}</td>
       <td class="num">${agg.active}</td>
       <td class="num">${agg.closed}</td>
@@ -1881,7 +1922,7 @@ function renderOverview() {
       <td class="num" style="color:${agg.wr>=50?'var(--green)':'var(--red)'}; font-weight:600">${fmt(agg.wr)}%</td>
       <td class="num ${pnlClass(agg.totalPnl)}" style="font-weight:600">${fmtPct(agg.totalPnl)}</td>
       <td class="num" style="color:${agg.pf>=1?'var(--green)':'var(--red)'}">${agg.pf < 90 ? fmt(agg.pf,2) : '\u221e'}</td>
-    </tr>`;
+    </tr>${expandHtml}`;
   }
 
   const provenAgg = tierAgg(tierGroups.PROVEN);
@@ -1892,20 +1933,20 @@ function renderOverview() {
   const wrBadAgg = tierAgg(wrBad);
 
   let breakdownRows = '';
-  breakdownRows += tierRow('Proven Systems', tierColors.PROVEN, tierIcons.PROVEN, provenAgg, tierGroups.PROVEN.map(s=>s.name));
-  breakdownRows += tierRow('Sandbox (Unproven)', tierColors.SANDBOX, tierIcons.SANDBOX, sandboxAgg, tierGroups.SANDBOX.map(s=>s.name));
-  breakdownRows += tierRow('Probation', tierColors.PROBATION, tierIcons.PROBATION, probationAgg, tierGroups.PROBATION.map(s=>s.name));
-  breakdownRows += tierRow('Demoted', tierColors.DEMOTED, tierIcons.DEMOTED, demotedAgg, tierGroups.DEMOTED.map(s=>s.name));
+  breakdownRows += tierRow('Proven Systems', tierColors.PROVEN, tierIcons.PROVEN, provenAgg, tierGroups.PROVEN.map(s=>s.name), tierGroups.PROVEN);
+  breakdownRows += tierRow('Sandbox (Unproven)', tierColors.SANDBOX, tierIcons.SANDBOX, sandboxAgg, tierGroups.SANDBOX.map(s=>s.name), tierGroups.SANDBOX);
+  breakdownRows += tierRow('Probation', tierColors.PROBATION, tierIcons.PROBATION, probationAgg, tierGroups.PROBATION.map(s=>s.name), tierGroups.PROBATION);
+  breakdownRows += tierRow('Demoted', tierColors.DEMOTED, tierIcons.DEMOTED, demotedAgg, tierGroups.DEMOTED.map(s=>s.name), tierGroups.DEMOTED);
   breakdownRows += `<tr style="border-top:2px solid var(--border)"><td colspan="9" style="height:4px"></td></tr>`;
-  breakdownRows += tierRow('Systems WR \u2265 50% (min 5)', '#22c55e', '\u2713', wrGoodAgg, wrGood.map(s=>s.name));
-  breakdownRows += tierRow('Systems WR < 50% (min 5)', '#ef4444', '\u2717', wrBadAgg, wrBad.map(s=>s.name));
+  breakdownRows += tierRow('Systems WR \u2265 50% (min 5)', '#22c55e', '\u2713', wrGoodAgg, wrGood.map(s=>s.name), wrGood);
+  breakdownRows += tierRow('Systems WR < 50% (min 5)', '#ef4444', '\u2717', wrBadAgg, wrBad.map(s=>s.name), wrBad);
 
   const breakdownHTML = `
     <h2 style="margin-bottom:4px">Performance Breakdown</h2>
-    <p style="color:var(--text-dim);font-size:12px;margin:0 0 10px">Why overall stats look bad: unproven sandbox systems drag down the average. Hover rows for system names.</p>
+    <p style="color:var(--text-dim);font-size:12px;margin:0 0 10px">Why overall stats look bad: unproven sandbox systems drag down the average. Click any tier row to expand and see individual systems.</p>
     <table class="data-table"><thead><tr>
-      <th>Category</th><th class="num">Systems</th><th class="num">Active</th><th class="num">Closed</th><th class="num">Wins</th><th class="num">Losses</th>
-      <th class="num">Win Rate</th><th class="num">Total PnL</th><th class="num">PF</th>
+      <th>Category</th><th class="num">Systems</th><th class="num col-tip" data-tip="Active = currently open positions (trades not yet closed). These are live, in-progress trades.">Active</th><th class="num col-tip" data-tip="Closed = completed trades with a final P&L result. Only closed trades count for win rate and performance.">Closed</th><th class="num">Wins</th><th class="num">Losses</th>
+      <th class="num">Win Rate</th><th class="num">Total PnL</th><th class="num col-tip" data-tip="Profit Factor = gross wins / gross losses. Above 1.0 = profitable. Above 1.5 = strong.">PF</th>
     </tr></thead><tbody>${breakdownRows}</tbody></table>
     <div style="margin:10px 0 20px;padding:8px 14px;background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.3);border-radius:8px;font-size:12px;color:var(--text-dim)">
       <strong style="color:var(--green)">Key insight:</strong> Trading only systems with WR \u2265 50% yields <strong style="color:var(--green)">${fmt(wrGoodAgg.wr)}% WR</strong> and <strong style="color:${wrGoodAgg.totalPnl>=0?'var(--green)':'var(--red)'}">${fmtPct(wrGoodAgg.totalPnl)} total PnL</strong> vs ${fmtPct(wrBadAgg.totalPnl)} for WR < 50% systems. The Score column already weights this.
@@ -3760,7 +3801,7 @@ function renderPerformance() {
   s2Html += '<div style="overflow-x:auto"><table class="data-table" id="perf-system-table"><thead><tr>';
   s2Html += '<th data-col="name">System</th><th data-col="count"># Closed</th><th data-col="winRate">Win Rate</th>';
   s2Html += '<th data-col="totalPnl">Total PnL%</th><th data-col="profitFactor">Profit Factor</th>';
-  s2Html += '<th data-col="expectancy">Expectancy</th><th>Best Strategy</th><th>Worst Strategy</th><th>Trust Tier</th>';
+  s2Html += '<th data-col="expectancy">Expectancy</th><th>Best Strategy</th><th>Worst Strategy</th><th class="col-tip" data-tip="Trust Tier: ACTIVE = system is running and generating picks. MONITORING = system exists but not actively trading (sandbox/watching). PROVEN = forward-verified with 50+ trades. SANDBOX = unproven, needs more data. PROBATION = documented poor performance. DEMOTED = failed on specific assets.">Trust Tier</th>';
   s2Html += '</tr></thead><tbody>';
   const sysEntries = Object.entries(systemMap).map(([name, picks]) => {
     const stats = calcStats(picks);
@@ -3795,7 +3836,8 @@ function renderPerformance() {
     s2Html += `<td style="font-size:12px">${s.bestStrat.replace(/_/g, ' ')}</td>`;
     s2Html += `<td style="font-size:12px">${s.worstStrat.replace(/_/g, ' ')}</td>`;
     const tierBadge = s.trustTier === 'ACTIVE' ? 'badge-active' : s.trustTier === 'RETIRED' ? 'badge-retired' : 'badge-monitoring';
-    s2Html += `<td><span class="badge ${tierBadge}">${s.trustTier}</span></td>`;
+    const tierTip = s.trustTier === 'ACTIVE' ? 'System is live and generating picks with full weight' : s.trustTier === 'RETIRED' ? 'System has been shut down, no longer generating picks' : 'System exists but is not actively generating picks (needs more data or under evaluation)';
+    s2Html += `<td><span class="badge ${tierBadge}" title="${tierTip}" style="cursor:help">${s.trustTier}</span></td>`;
     s2Html += '</tr>';
   });
   s2Html += '</tbody></table></div></div>';

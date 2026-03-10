@@ -68,8 +68,10 @@ class PicksGenerator:
     7. Export to JSON
     """
     
-    # Quality thresholds
+    # Quality thresholds (per audit assessment Mar 2026)
     MIN_QUALITY_SCORE = 70.0  # Grade B- minimum
+    MIN_CONFIDENCE = 0.60     # 60% minimum confidence
+    MIN_RISK_REWARD = 0.7     # Minimum profit-to-risk ratio
     MAX_PICKS_PER_SYMBOL = 2
     MAX_TOTAL_PICKS = 10
     
@@ -143,11 +145,21 @@ class PicksGenerator:
         picks = self._diversify_picks(validated)
         print(f"  [INFO] Selected {len(picks)} final picks after diversification")
         
-        # 5. Add TP/SL and create final pick objects
+        # 5. Add TP/SL and create final pick objects (with quality gates)
         final_picks = []
+        skipped_quality = 0
         for i, pick_data in enumerate(picks):
             pick = self._create_trading_pick(pick_data, i + 1)
+            # Quality gates per audit assessment
+            if pick.confidence < self.MIN_CONFIDENCE:
+                skipped_quality += 1
+                continue
+            if pick.risk_reward < self.MIN_RISK_REWARD:
+                skipped_quality += 1
+                continue
             final_picks.append(pick)
+        if skipped_quality:
+            print(f"  [INFO] {skipped_quality} picks filtered (conf<{self.MIN_CONFIDENCE} or R:R<{self.MIN_RISK_REWARD})")
         
         # 6. Generate output
         output = {

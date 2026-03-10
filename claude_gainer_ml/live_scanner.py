@@ -846,21 +846,42 @@ def run_scan(top_n=200, threshold=None, max_picks=10, send_alerts=True, kline_ba
 
     # Regime detection
     regime_info = None
+    fg_val = None
+    # F&G failover: alternative.me → CoinGecko BTC proxy
     try:
         fg_resp = requests.get("https://api.alternative.me/fng/?limit=1", timeout=10)
         if fg_resp.ok:
             fg_val = int(fg_resp.json().get("data", [{}])[0].get("value", 50))
-            regime_key = get_regime_from_fg(fg_val)
-            regime_data = REGIME_SIZING[regime_key]
-            regime_info = {
-                "regime": regime_key, "fear_greed": fg_val,
-                "kelly_mult": regime_data["kelly_mult"],
-                "max_picks": regime_data["max_picks"],
-                "label": regime_data["label"],
-            }
-            print(f"[REGIME] F&G={fg_val} -> {regime_data['label']}")
+    except Exception:
+        pass
+    if fg_val is None:
+        try:
+            cg_resp = requests.get(
+                "https://api.coingecko.com/api/v3/simple/price",
+                params={"ids": "bitcoin", "vs_currencies": "usd", "include_24hr_change": "true"},
+                timeout=8,
+            )
+            if cg_resp.ok:
+                change = float(cg_resp.json()["bitcoin"]["usd_24h_change"])
+                fg_val = int(max(5, min(95, 50 + change * 4)))
+                print(f"[REGIME] F&G fallback via CoinGecko BTC proxy: {fg_val}")
+        except Exception:
+            pass
+    if fg_val is None:
+        fg_val = 50
+        print("[REGIME] F&G all sources failed, using neutral default 50")
+    try:
+        regime_key = get_regime_from_fg(fg_val)
+        regime_data = REGIME_SIZING[regime_key]
+        regime_info = {
+            "regime": regime_key, "fear_greed": fg_val,
+            "kelly_mult": regime_data["kelly_mult"],
+            "max_picks": regime_data["max_picks"],
+            "label": regime_data["label"],
+        }
+        print(f"[REGIME] F&G={fg_val} -> {regime_data['label']}")
     except Exception as e:
-        print(f"[REGIME] F&G fetch failed ({e})")
+        print(f"[REGIME] Regime setup failed ({e})")
 
     # Fetch data (v3: multi-source)
     data_source = "unknown"

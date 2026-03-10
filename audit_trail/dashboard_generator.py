@@ -1224,12 +1224,16 @@ def collect_system_stats(active, closed):
             "name": name,
             "active_picks": s["active"],
             "closed_picks": s["closed"],
+            "wins": s["wins"],
+            "losses": s["losses"],
             "win_rate": round(wr, 1),
             "avg_pnl_pct": round(avg_pnl, 2),
             "total_pnl_pct": round(s["total_pnl"], 2),
             "unrealized_pnl_pct": round(s["unrealized_pnl"], 2),
             "avg_win": avg_win,
             "avg_loss": avg_loss,
+            "gross_win": round(s["win_pnl"], 2),
+            "gross_loss": round(s["loss_pnl"], 2),
             "profit_factor": pf,
             "expectancy": expectancy,
             "max_drawdown": round(max_dd, 2),
@@ -2623,6 +2627,46 @@ def generate():
         pick["source_systems"] = sorted(symdir_systems[key])
         pick["system_agreement_count"] = len(symdir_systems[key])
 
+    # ── Universal Forward Stats: compute forward_wr/forward_trades for ALL systems ──
+    # Build lookup: (source_system, strategy) -> {wins, losses, total, pnl_sum}
+    _fwd_by_sys_strat = {}   # key: "sys::strategy"
+    _fwd_by_sys = {}         # key: "sys"
+    _fwd_by_strat = {}       # key: "strategy"
+    for cp in closed:
+        sys_name = cp.get("source_system", "")
+        strat = cp.get("strategy", "")
+        status = (cp.get("status") or cp.get("outcome") or "").upper()
+        pnl = float(cp.get("pnl_pct", 0) or 0)
+        is_win = status in ("WON", "WIN", "TP_HIT", "CLOSED_TP")
+        is_loss = status in ("LOST", "LOSS", "SL_HIT", "CLOSED_SL")
+
+        for key_name, key_val in [("sys_strat", f"{sys_name}::{strat}"),
+                                   ("sys", sys_name),
+                                   ("strat", strat)]:
+            store = {"sys_strat": _fwd_by_sys_strat,
+                     "sys": _fwd_by_sys,
+                     "strat": _fwd_by_strat}[key_name]
+            if key_val and key_val != "::":
+                if key_val not in store:
+                    store[key_val] = {"wins": 0, "losses": 0, "total": 0, "pnl": 0.0}
+                store[key_val]["total"] += 1
+                store[key_val]["pnl"] += pnl
+                if is_win:
+                    store[key_val]["wins"] += 1
+                if is_loss:
+                    store[key_val]["losses"] += 1
+
+    def _get_fwd_stats(sys_name, strat):
+        """Get best available forward stats: sys+strat > strat > sys."""
+        key = f"{sys_name}::{strat}"
+        if key in _fwd_by_sys_strat and _fwd_by_sys_strat[key]["total"] >= 1:
+            return _fwd_by_sys_strat[key]
+        if strat and strat in _fwd_by_strat and _fwd_by_strat[strat]["total"] >= 1:
+            return _fwd_by_strat[strat]
+        if sys_name and sys_name in _fwd_by_sys and _fwd_by_sys[sys_name]["total"] >= 1:
+            return _fwd_by_sys[sys_name]
+        return None
+
     # ── Enrich active picks with strategy leaderboard stats ──
     strat_lookup = {s["strategy"]: s for s in leaderboard}
     conflict_symbols = set()
@@ -2685,6 +2729,28 @@ def generate():
                     and p.get("direction") == pick_dir):
                 agreeing_systems.add(p_sys)
         pick["agreement_count"] = len(agreeing_systems)
+
+        # ── Universal forward stats: ensure ALL picks have forward_wr/forward_trades ──
+        # Only fill if not already set by a system-specific validator (e.g., alpha_engine)
+        if pick.get("forward_trades") is None or pick.get("forward_trades") == 0:
+            fwd = _get_fwd_stats(pick.get("source_system", ""), strat_name)
+            if fwd:
+                total_fwd = fwd["total"]
+                wr_fwd = round(fwd["wins"] / total_fwd * 100, 1) if total_fwd > 0 else 0
+                pick["forward_trades"] = total_fwd
+                pick["forward_wr"] = wr_fwd
+                pick["forward_validated"] = total_fwd >= 5 and wr_fwd >= 45
+                pick["forward_status"] = (
+                    f"{'PASS' if pick['forward_validated'] else 'WATCH'}: "
+                    f"{fwd['wins']}W/{fwd['losses']}L from closed picks"
+                )
+                pick["forward_pnl"] = round(fwd["pnl"], 2)
+            else:
+                pick["forward_trades"] = 0
+                pick["forward_wr"] = 0
+                pick["forward_validated"] = False
+                pick["forward_status"] = "NO_DATA: no closed picks found for this system/strategy"
+                pick["forward_pnl"] = 0
 
     payload = {
         "generated_at": now,

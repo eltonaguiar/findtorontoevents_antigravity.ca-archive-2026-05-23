@@ -715,6 +715,244 @@
 
     <div class="section-year">March 2026</div>
 
+    <!-- Mar 10, 2026 — API FAILOVER + CLAWS OF DOOM MUTATIONS -->
+    <div class="update-entry" style="--dot-color: #f59e0b;"
+      data-tags="failover,api,mutations,claws,battleground,funding,system-d" data-category="trading"
+      data-types="feature,improvement,major">
+      <div class="update-date">Mar 10, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        <span class="badge badge-improvement">Reliability</span>
+        Multi-Source API Failovers &amp; Claws of Doom Strategy Mutations
+      </div>
+      <div class="update-body">
+        <h4>API Failover Enhancement (6 Files Fixed)</h4>
+        <p>Comprehensive audit found <strong>18+ single-source API dependencies</strong> across live scanners that could silently fail. All critical paths now have 3-5 source failover chains:</p>
+        <table style="width:100%;font-size:13px;border-collapse:collapse;margin:8px 0">
+          <tr style="border-bottom:1px solid #334155"><th style="text-align:left;padding:4px 8px">System</th><th style="text-align:left;padding:4px 8px">Before</th><th style="text-align:left;padding:4px 8px">After</th></tr>
+          <tr><td style="padding:4px 8px">System D Funding History</td><td style="padding:4px 8px;color:#ef4444">Binance (451!) + OKX</td><td style="padding:4px 8px;color:#22c55e">OKX &rarr; Bybit &rarr; KuCoin &rarr; Binance &rarr; dYdX</td></tr>
+          <tr><td style="padding:4px 8px">Fear &amp; Greed Index (all systems)</td><td style="padding:4px 8px;color:#ef4444">alternative.me only</td><td style="padding:4px 8px;color:#22c55e">alternative.me &rarr; CoinGecko BTC proxy &rarr; cache</td></tr>
+          <tr><td style="padding:4px 8px">BTC Price (Battleground)</td><td style="padding:4px 8px;color:#ef4444">Binance only</td><td style="padding:4px 8px;color:#22c55e">Binance &rarr; OKX &rarr; Bybit &rarr; CoinGecko</td></tr>
+          <tr><td style="padding:4px 8px">TP/SL Tracker Prices</td><td style="padding:4px 8px;color:#ef4444">CoinGecko only</td><td style="padding:4px 8px;color:#22c55e">CoinGecko &rarr; Binance &rarr; OKX</td></tr>
+          <tr><td style="padding:4px 8px">ML Gainer F&amp;G</td><td style="padding:4px 8px;color:#ef4444">alternative.me only</td><td style="padding:4px 8px;color:#22c55e">alternative.me &rarr; CoinGecko BTC proxy</td></tr>
+        </table>
+        <p>F&amp;G proxy heuristic: <code>F&amp;G &asymp; 50 + (BTC_24h% &times; 4)</code>, clamped [5, 95]. System D carry trade now has <strong>5-exchange funding rate failover</strong> (was Binance-only, returning 451 on GitHub Actions for 13 days).</p>
+
+        <h4>Claws of Doom Mutations (10 New Strategies)</h4>
+        <p>Claws had 10 active picks but <strong>ALL from same strategy</strong> (Extreme Fear Contrarian). 5 of 6 strategies dormant. Added 10 new mutations:</p>
+        <table style="width:100%;font-size:13px;border-collapse:collapse;margin:8px 0">
+          <tr style="border-bottom:1px solid #334155"><th style="text-align:left;padding:4px 8px">Mutation</th><th style="text-align:left;padding:4px 8px">Target</th></tr>
+          <tr><td style="padding:4px 8px"><code>M_claw_crash_reversal_*</code> (x2)</td><td style="padding:4px 8px">5%/3% drop threshold (was 10%)</td></tr>
+          <tr><td style="padding:4px 8px"><code>M_claw_rsi_short_*</code> (x2)</td><td style="padding:4px 8px">RSI 65/60+ shorts (was 70+)</td></tr>
+          <tr><td style="padding:4px 8px"><code>M_claw_ema_bearish_*</code> (x2)</td><td style="padding:4px 8px">Fast 9/21 &amp; 5/13 EMA bearish crosses</td></tr>
+          <tr><td style="padding:4px 8px"><code>M_claw_fear_deep</code></td><td style="padding:4px 8px">F&amp;G&le;10, tight 3% TP scalps</td></tr>
+          <tr><td style="padding:4px 8px"><code>M_claw_fear_momentum_hybrid</code></td><td style="padding:4px 8px">F&amp;G&le;25 + RSI&lt;35 + green candle</td></tr>
+          <tr><td style="padding:4px 8px"><code>M_claw_funding_carry</code> (fixed)</td><td style="padding:4px 8px">Was no-op, now OKX/Binance/Bybit 3-source</td></tr>
+          <tr><td style="padding:4px 8px"><code>M_claw_funding_carry_sensitive</code></td><td style="padding:4px 8px">Ultra-sensitive 0.01% threshold</td></tr>
+        </table>
+        <p><strong>25 total mutations</strong> (was 15). First run: 63 picks. Scheduled every 3h, auto-scored by audit dashboard every 15 min.</p>
+      </div>
+    </div>
+
+    <!-- Mar 10, 2026 — AGREEMENT MATRIX V2, QUALITY FILTERS, FORWARD VALIDATION -->
+    <div class="update-entry" style="--dot-color: #8b5cf6;"
+      data-tags="audit,dashboard,quality,scoring,dedup,forward,validation,genome,revival" data-category="trading"
+      data-types="feature,improvement,major">
+      <div class="update-date">Mar 10, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        <span class="badge badge-improvement">Quality Gate</span>
+        Agreement Matrix v2, Composite Scoring &amp; Universal Forward Validation
+      </div>
+      <div class="update-body">
+        <h4>Cross-System Agreement Matrix v2</h4>
+        <ul>
+          <li><strong>Deduplication:</strong> 20+ genome DNA evolvers (GP, MAP-Elites, NEAT, etc.) previously inflated agreement counts. Now grouped into 4 dedup groups: <code>genome_gp</code> (20 systems), <code>kimi</code> (4 sources), <code>revival</code> (12 systems), <code>aggregators</code> (3). Agreement row shows unique group count, not raw duplicates.</li>
+          <li><strong>System Rankings:</strong> Each system ranked by <code>win_rate * sqrt(trades)</code>. Top 3 get gold badge. Unranked systems (no closed trades) show "-".</li>
+          <li><strong>System Description Tooltips:</strong> 70+ system descriptions added. Hover the info icon to see what each system does, what engine it uses, and what strategies it combines.</li>
+          <li><strong>Expand/Collapse:</strong> Click the header to collapse/expand the matrix.</li>
+        </ul>
+
+        <h4>Weighted Composite Pick Score</h4>
+        <p>Replaced simple confidence with a weighted composite per audit assessment:</p>
+        <pre style="background:#1e293b;padding:8px;border-radius:4px;font-size:12px;overflow-x:auto;">composite = 0.6 * ml_score + 0.3 * confidence + 0.1 * confluence_score
+composite *= (1 + min(risk_reward / 5, 0.2))   // R:R boost, capped 20%
+if (forward_trades &lt; 5) composite *= 0.9     // insufficient data penalty</pre>
+        <p>Tooltips now show: <strong>Score</strong> (composite), <strong>Conf</strong>, <strong>ML</strong>, <strong>Confluence</strong> flag, <strong>R:R</strong>, and <strong>forward validation</strong> stats.</p>
+
+        <h4>Universal Forward Validation</h4>
+        <p>Previously only Alpha Engine picks had <code>forward_wr</code> / <code>forward_trades</code>. Now ALL picks across all 50+ systems get forward stats computed from actual closed-pick outcomes:</p>
+        <ul>
+          <li><code>forward_trades</code> &mdash; total closed trades for this system/strategy</li>
+          <li><code>forward_wr</code> &mdash; actual win rate from real outcomes (not backtests)</li>
+          <li><code>forward_validated</code> &mdash; true if &ge;5 trades AND &ge;45% WR</li>
+          <li><code>forward_pnl</code> &mdash; cumulative P&amp;L from closed trades</li>
+        </ul>
+        <p>Picks with no forward data now explicitly show "No forward data yet" instead of being silently blank.</p>
+
+        <h4>Recent Performance in Tooltips</h4>
+        <ul>
+          <li><strong>System-level:</strong> Track record (W/L, WR%, total PnL) + last 5 picks with color-coded mini bar chart</li>
+          <li><strong>Strategy-level:</strong> Per-strategy W/L record + "$100 each" P&amp;L on last 5 picks</li>
+          <li>Addresses: "if the system's past 5 picks lost $500 at $100 each, proceed with caution"</li>
+        </ul>
+
+        <h4>Quality Filters (Revival Engine)</h4>
+        <table style="width:100%;font-size:13px;border-collapse:collapse;margin:8px 0">
+          <tr style="border-bottom:1px solid #334155"><th style="text-align:left;padding:4px 8px">Filter</th><th style="text-align:right;padding:4px 8px">Threshold</th><th style="text-align:right;padding:4px 8px">Result</th></tr>
+          <tr><td style="padding:4px 8px">Minimum Confidence</td><td style="text-align:right;padding:4px 8px">&ge; 60%</td><td style="text-align:right;padding:4px 8px">Raised from 30%</td></tr>
+          <tr><td style="padding:4px 8px">Profit-to-Risk Ratio</td><td style="text-align:right;padding:4px 8px">&ge; 0.7</td><td style="text-align:right;padding:4px 8px">New filter</td></tr>
+          <tr><td style="padding:4px 8px">GP Fitness Floor</td><td style="text-align:right;padding:4px 8px">&ge; 0.5</td><td style="text-align:right;padding:4px 8px">Raised from 0.3</td></tr>
+          <tr><td style="padding:4px 8px">Revival picks (latest run)</td><td style="text-align:right;padding:4px 8px">185 picks</td><td style="text-align:right;padding:4px 8px">Avg conf: 0.61, avg P/R: 2.01</td></tr>
+        </table>
+
+        <h4>Missing System Links Fixed</h4>
+        <p>Added hyperlinks for 30+ previously unlinked systems: all revival systems, goldmine variants, ABC forward tests, stocks competition divisions, mutation systems, incubator, and more.</p>
+
+        <h4>Files Modified</h4>
+        <ul>
+          <li><code>audit_dashboard/template.html</code> &mdash; Agreement matrix v2, scoring, descriptions, forward stats display</li>
+          <li><code>audit_trail/dashboard_generator.py</code> &mdash; Universal forward stats injection for all active picks</li>
+          <li><code>genome/revive_stale_systems.py</code> &mdash; Quality filters, composite score, confidence floor</li>
+          <li><code>genome/picks_generator.py</code> &mdash; MIN_CONFIDENCE=0.60, MIN_RISK_REWARD=0.7</li>
+          <li><code>genome/genetic_programmer.py</code> &mdash; Fitness floor raised to 0.5, confidence floor 0.60</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Mar 9, 2026 — REGIME DETECTION, PIPELINE FIXES, GENOME DASHBOARD -->
+    <div class="update-entry" style="--dot-color: #ef4444;"
+      data-tags="regime,scoring,mutations,kimi,genome,dashboard,meme,confidence,pipeline" data-category="trading"
+      data-types="feature,bugfix,major">
+      <div class="update-date">Mar 9, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        <span class="badge badge-improvement">Regime Detection</span>
+        Market Regime Detection, Pipeline Fixes &amp; Genome Dashboard Overhaul
+      </div>
+      <div class="update-body">
+        <h4>Market Regime Detection (Audit Dashboard)</h4>
+        <p>New regime banner at top of Active Picks detects <strong>BEARISH / CHOPPY / BULLISH</strong> market state from aggregate LONG P&amp;L distribution. LONG picks are penalized -30% in bearish regimes, -15% in choppy. SHORT picks get +15% boost in bearish regimes. This addresses the critical finding that <strong>74% of 1,140 active picks were LONG</strong> in a choppy market, while all 4 proven profitable systems had zero active picks.</p>
+
+        <h4>Score vs Confidence Analysis</h4>
+        <table style="width:100%;font-size:13px;border-collapse:collapse;margin:8px 0">
+          <tr style="border-bottom:1px solid #334155"><th style="text-align:left;padding:4px 8px">Filter</th><th style="text-align:right;padding:4px 8px">Picks</th><th style="text-align:right;padding:4px 8px">WR%</th><th style="text-align:right;padding:4px 8px">Total PnL</th></tr>
+          <tr><td style="padding:4px 8px">All picks (no filter)</td><td style="text-align:right;padding:4px 8px">2,000</td><td style="text-align:right;padding:4px 8px;color:#ef4444">32.4%</td><td style="text-align:right;padding:4px 8px;color:#ef4444">-10,547%</td></tr>
+          <tr><td style="padding:4px 8px">Systems WR &gt;= 50%</td><td style="text-align:right;padding:4px 8px">211</td><td style="text-align:right;padding:4px 8px;color:#22c55e">55.5%</td><td style="text-align:right;padding:4px 8px;color:#22c55e">+296%</td></tr>
+          <tr><td style="padding:4px 8px">Confidence &gt;= 0.9</td><td style="text-align:right;padding:4px 8px">40</td><td style="text-align:right;padding:4px 8px;color:#ef4444">40.0%</td><td style="text-align:right;padding:4px 8px;color:#ef4444">-6.84% avg</td></tr>
+        </table>
+        <p><strong>Key finding:</strong> Confidence is NOT predictive of outcomes. System WR is the best filter. Score/Confidence tooltips updated with these findings.</p>
+
+        <h4>Pipeline Fixes</h4>
+        <ul>
+          <li><strong>Mutation Lab push 403 FIXED</strong> &mdash; Removed manual token URL, use <code>git push origin main</code> with retry loop. Verified: promote job now succeeds.</li>
+          <li><strong>KIMI pipeline unblocked</strong> &mdash; Stale since Mar 1 due to unstaged <code>.db</code> file blocking <code>git pull --rebase</code>. Fixed with <code>git stash</code> before rebase. Verified working.</li>
+          <li><strong>Consensus outcome tracker (NEW)</strong> &mdash; Tracks TP/SL hits for cross-system consensus + super signal picks. Runs every 5 min via cross-aggregator workflow.</li>
+        </ul>
+
+        <h4>JS Error Fixes (Audit Dashboard)</h4>
+        <ul>
+          <li><code>computeScore</code> ReferenceError &mdash; Moved trust tier constants + scoring functions to top-level scope</li>
+          <li><code>buildAgreeLevelTooltip</code> ReferenceError &mdash; Moved tooltip helpers from late script block to before <code>renderPermutations</code></li>
+        </ul>
+
+        <h4>Empty Systems Wired Up</h4>
+        <p>5 systems that had active workflows but showed "empty" due to format mismatches are now connected: <code>incubator_gainer</code> (reads "top" array), <code>goldmine_stocks</code> (reads "consensus_picks"), <code>goldmine_meme</code> (unified picks), <code>kimi_live_signals</code> (reads "crypto_signals" + "forex_signals").</p>
+
+        <h4>Meme Coin Volatility Warning</h4>
+        <p>Meme coins (DOGE, SHIB, PEPE, WIF, BONK, FLOKI, etc.) now display an orange <strong>MEME</strong> badge next to the symbol with a tooltip warning about high volatility, thinner liquidity, and social media risk. Score tooltip also shows a meme coin caution.</p>
+
+        <h4>Genome Dashboard Overhaul</h4>
+        <p>The <a href="https://findtorontoevents.ca/genome/dashboard/">Genome Dashboard</a> received a major upgrade:</p>
+        <ul>
+          <li>Active picks now show <strong>Date/Time EST</strong>, Direction, Entry Price, TP, SL columns</li>
+          <li>Clickable rows expand to show 12 detail fields (Win Rate, Sharpe, PF, DNA Hash, etc.)</li>
+          <li>Auto TP/SL closing via Binance prices every 60 seconds</li>
+          <li>New Closed Picks table with opened/closed timestamps, exit price, result, P/L %</li>
+        </ul>
+
+        <h4>Profitable Systems Identified</h4>
+        <table style="width:100%;font-size:13px;border-collapse:collapse;margin:8px 0">
+          <tr style="border-bottom:1px solid #334155"><th style="text-align:left;padding:4px 8px">System</th><th style="text-align:right;padding:4px 8px">Closed</th><th style="text-align:right;padding:4px 8px">WR%</th><th style="text-align:right;padding:4px 8px">PF</th></tr>
+          <tr><td style="padding:4px 8px">claude_gainer_ml_perf</td><td style="text-align:right;padding:4px 8px">10</td><td style="text-align:right;padding:4px 8px;color:#22c55e">70.0%</td><td style="text-align:right;padding:4px 8px">2.80</td></tr>
+          <tr><td style="padding:4px 8px">kimi_signal_tracking</td><td style="text-align:right;padding:4px 8px">1,028</td><td style="text-align:right;padding:4px 8px;color:#22c55e">64.0%</td><td style="text-align:right;padding:4px 8px">2.11</td></tr>
+          <tr><td style="padding:4px 8px">battleground</td><td style="text-align:right;padding:4px 8px">425</td><td style="text-align:right;padding:4px 8px;color:#22c55e">61.2%</td><td style="text-align:right;padding:4px 8px">1.46</td></tr>
+          <tr><td style="padding:4px 8px">claude_gainer</td><td style="text-align:right;padding:4px 8px">32</td><td style="text-align:right;padding:4px 8px;color:#22c55e">56.2%</td><td style="text-align:right;padding:4px 8px">2.37</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <!-- Mar 9, 2026 — DATABASE AUDIT + STALE SYSTEM REVIVAL ENGINE -->
+    <div class="update-entry" style="--dot-color: #22c55e;"
+      data-tags="database,mysql,audit,backfill,mutations,genome,revival,automation" data-category="trading"
+      data-types="feature,major">
+      <div class="update-date">Mar 9, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        <span class="badge badge-improvement">Database + Revival</span>
+        Full Database Audit + Stale System Revival Engine
+      </div>
+      <div class="update-body">
+        <h4>Problem: Data Gaps + 7 Stale Systems</h4>
+        <p>Comprehensive audit revealed two critical issues: (1) dozens of data sources were not being synced to MySQL,
+        making backtesting/forward testing incomplete, and (2) seven trading systems had no fresh picks for 2-11 days.</p>
+
+        <h4>Database Gap Filler &mdash; 40+ Missing Sources Added</h4>
+        <p>Updated <code>audit_trail/backfill.py</code> to capture ALL data across the ecosystem:</p>
+        <table>
+          <tr><th>Category</th><th>New Sources</th><th>Details</th></tr>
+          <tr><td><strong>Closed Picks</strong></td><td>+12 sources</td><td>paper_trading, breakout A/B, ml_system D/E, KIMI, rapid_fire, rl_agent, crypto_ml_edge, etc.</td></tr>
+          <tr><td><strong>Active Picks</strong></td><td>+27 sources</td><td>All 9 genome DNA systems (GP, MAPE, ensemble, momentum, contrarian, multitf, hyperparam, NEAT, failure_evolved) + rapid_fire, claude_gainer_ml, etc.</td></tr>
+          <tr><td><strong>SQLite DBs</strong></td><td>+4 databases</td><td>genetic_programmer.db, ensemble_evolver.db, mape_evolver.db, incubator.db</td></tr>
+          <tr><td><strong>Genome Mutations</strong></td><td>New processor</td><td>Imports mutation results from <code>genome/results/top_performer_mutations_*.json</code></td></tr>
+          <tr><td><strong>Revival Picks</strong></td><td>+8 sources</td><td>All stale system revival outputs auto-feed into MySQL</td></tr>
+        </table>
+        <p>Also fixed format handling: JSON processors now support both <code>[...]</code> list and <code>{picks:[...]}</code> dict formats
+        (genome, crypto_ml_edge, claude_gainer_ml). Added direct MySQL push via <code>pymysql</code>.</p>
+
+        <h4>Stale System Revival Engine &mdash; 130 Fresh Picks</h4>
+        <p>New automated system <code>genome/revive_stale_systems.py</code> detects dormant systems and creates DNA mutations
+        from their best historical strategies using real market data:</p>
+        <table>
+          <tr><th>System</th><th>Days Stale</th><th>MySQL History</th><th>Picks</th><th>Best Strategy</th></tr>
+          <tr><td><strong>KIMI Rise of the Claw</strong></td><td>8+ days</td><td>System defaults</td><td>20</td><td>funding_rate_carry mutations</td></tr>
+          <tr><td><strong>Mercury2 XGBoost</strong></td><td>11.2 days</td><td>System defaults</td><td>20</td><td>xgboost_ensemble mutations</td></tr>
+          <tr><td><strong>Crypto Signal Engine</strong></td><td>9+ days</td><td>System defaults</td><td>10</td><td>ml_ensemble mutations</td></tr>
+          <tr><td><strong>Breakout Arena B (ML)</strong></td><td>7.0 days</td><td>System defaults</td><td>20</td><td>sr_breakout_ml mutations</td></tr>
+          <tr><td><strong>Breakout Arena A (S/R)</strong></td><td>9+ days</td><td>System defaults</td><td>20</td><td>pure_sr_breakout mutations</td></tr>
+          <tr><td><strong>Paper Trading</strong></td><td>3.1 days</td><td>3 strategies (irb_hoffman)</td><td>20</td><td>irb_hoffman mutations</td></tr>
+          <tr><td><strong>Battleground</strong></td><td>Empty</td><td>8 strategies (72% WR keltner)</td><td>20</td><td>keltner_compression mutations</td></tr>
+        </table>
+        <p>All picks use <strong>real Binance prices</strong> + on-chain bias (funding rate, fear/greed, BTC dominance).
+        Confidence floor set at 0.30 minimum, average across all picks: 0.54.</p>
+
+        <h4>Automated via GitHub Actions</h4>
+        <p>Revival step added to <code>darwin-evolution.yml</code> &mdash; runs <strong>every hour</strong> as part of the
+        DARWIN ENGINE pipeline. Automatically detects systems with no picks in 2+ days, creates mutations from their best
+        historical strategies, and commits revival picks alongside regular evolution output.</p>
+
+        <h4>Cross-System Audit Results</h4>
+        <p>Secondary audit identified 16 empty/broken systems across the ecosystem:</p>
+        <table>
+          <tr><th>Category</th><th>Systems</th><th>Action</th></tr>
+          <tr><td><strong>Dead/Disabled</strong></td><td>ml_bg D (carry), ml_bg E (momentum)</td><td>Explicitly disabled in code, workflows still running</td></tr>
+          <tr><td><strong>Broken Pipeline</strong></td><td>ml_bg B (regime), ml_bg C (deeplearn), breakout A/C</td><td>No signals for 9+ days despite active workflows</td></tr>
+          <tr><td><strong>Format Mismatch</strong></td><td>crypto_gainer_ml</td><td>Infrastructure intact but no live signals</td></tr>
+          <tr><td><strong>Legacy</strong></td><td>abc_forward_test (A/B/C pilots)</td><td>Archive to git history</td></tr>
+          <tr><td><strong>Healthy</strong></td><td>ml_bg A, breakout B, goldmine, genome, mutation_lab</td><td>Keep running</td></tr>
+        </table>
+
+        <h4>Files Modified</h4>
+        <ul>
+          <li><code>audit_trail/backfill.py</code> &mdash; 40+ new sources, format fix, direct MySQL push, genome mutations</li>
+          <li><code>genome/revive_stale_systems.py</code> &mdash; New: stale system detection + DNA mutation revival</li>
+          <li><code>.github/workflows/darwin-evolution.yml</code> &mdash; Added hourly revival step</li>
+          <li><code>genome/__init__.py</code> &mdash; Graceful pandas import fallback</li>
+          <li><code>genome/data/revival_*.json</code> &mdash; 130 fresh picks across 7 systems</li>
+        </ul>
+      </div>
+    </div>
+
     <!-- Mar 9, 2026 — BATTLEGROUND SYSTEMS A-E UNBLOCKED -->
     <div class="update-entry" style="--dot-color: #f59e0b;"
       data-tags="battleground,circuit-breaker,drawdown,fix,systems" data-category="trading"

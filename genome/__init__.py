@@ -38,13 +38,21 @@ from .dna_engine import (
     create_strategy_dna
 )
 
-from .dna_backtester import (
-    DNABacktester,
-    BacktestResult,
-    Trade,
-    PhoenixRevivalTracker,
-    WalkForwardTester
-)
+try:
+    from .dna_backtester import (
+        DNABacktester,
+        BacktestResult,
+        Trade,
+        PhoenixRevivalTracker,
+        WalkForwardTester
+    )
+except ImportError:
+    # dna_backtester requires pandas — skip if not available
+    DNABacktester = None
+    BacktestResult = None
+    Trade = None
+    PhoenixRevivalTracker = None
+    WalkForwardTester = None
 
 from .strategy_registry import (
     StrategyRegistry,

@@ -131,12 +131,43 @@ def _fetch_bybit_klines(pair: str, interval: str, limit: int) -> Optional[pd.Dat
 
 
 def fetch_fear_greed() -> int:
-    """Fetch current Fear & Greed Index (0-100)."""
+    """Fetch current Fear & Greed Index (0-100).
+
+    Failover chain: alternative.me → CoinGecko BTC 24h proxy → cached value.
+    """
+    # Source 1: alternative.me (primary, free, no key)
     try:
         resp = requests.get("https://api.alternative.me/fng/?limit=1", timeout=5)
-        return int(resp.json()["data"][0]["value"])
+        val = int(resp.json()["data"][0]["value"])
+        _fg_cache["last"] = val
+        return val
     except Exception:
-        return 50
+        pass
+
+    # Source 2: Derive F&G proxy from BTC 24h change via CoinGecko
+    # Heuristic: BTC -10% ≈ F&G 10, BTC +10% ≈ F&G 80
+    try:
+        resp = requests.get(
+            "https://api.coingecko.com/api/v3/simple/price",
+            params={"ids": "bitcoin", "vs_currencies": "usd", "include_24hr_change": "true"},
+            timeout=8,
+        )
+        change = float(resp.json()["bitcoin"]["usd_24h_change"])
+        # Linear map: -10% → 10, 0% → 50, +10% → 90, clamped [5, 95]
+        proxy = int(max(5, min(95, 50 + change * 4)))
+        print(f"  [F&G fallback] CoinGecko BTC proxy: {proxy} (BTC 24h={change:+.1f}%)")
+        return proxy
+    except Exception:
+        pass
+
+    # Source 3: Stale cache
+    if "last" in _fg_cache:
+        print(f"  [F&G fallback] Using cached value: {_fg_cache['last']}")
+        return _fg_cache["last"]
+
+    return 50  # neutral default
+
+_fg_cache: dict = {}
 
 
 def fetch_fear_greed_history(days: int = 7) -> list[int]:
@@ -249,9 +280,39 @@ def fetch_funding_rates(pairs: Optional[list[str]] = None) -> dict[str, float]:
 
 
 def fetch_btc_price() -> float:
-    """Quick BTC price fetch."""
+    """Quick BTC price fetch with Binance → OKX → Bybit → CoinGecko failover."""
+    # 1. Binance
     try:
         resp = requests.get(f"{BINANCE_BASE}/api/v3/ticker/price", params={"symbol": "BTCUSDT"}, timeout=5)
-        return float(resp.json()["price"])
+        if resp.ok:
+            return float(resp.json()["price"])
     except Exception:
-        return 0.0
+        pass
+    # 2. OKX
+    try:
+        resp = requests.get(f"{OKX_BASE}/api/v5/market/ticker", params={"instId": "BTC-USDT"}, timeout=5)
+        if resp.ok:
+            data = resp.json().get("data", [])
+            if data:
+                return float(data[0]["last"])
+    except Exception:
+        pass
+    # 3. Bybit
+    try:
+        resp = requests.get(f"{BYBIT_BASE}/v5/market/tickers",
+                            params={"category": "spot", "symbol": "BTCUSDT"}, timeout=5)
+        if resp.ok:
+            items = resp.json().get("result", {}).get("list", [])
+            if items:
+                return float(items[0]["lastPrice"])
+    except Exception:
+        pass
+    # 4. CoinGecko
+    try:
+        resp = requests.get("https://api.coingecko.com/api/v3/simple/price",
+                            params={"ids": "bitcoin", "vs_currencies": "usd"}, timeout=8)
+        if resp.ok:
+            return float(resp.json()["bitcoin"]["usd"])
+    except Exception:
+        pass
+    return 0.0

@@ -215,11 +215,15 @@ jobs:
         run: |
           python genome/dna_confluence_mutations.py --interval 1h --output genome/data/confluence_mutation_picks.json || echo "Confluence mutations completed with warnings"
 
+      - name: Run Battleground Strategy Mutations
+        run: |
+          python ml_battleground/battleground_mutations.py || echo "Battleground mutations completed with warnings"
+
       - name: Commit picks
         run: |
           git config user.name "github-actions"
           git config user.email "actions@github.com"
-          git add genome/active_picks.json genome/data/ genome/data/dna_winner_picks.json genome/data/macd_mutation_picks.json genome/data/pumpwatch_mutation_picks.json genome/data/signal_engine_mutation_picks.json genome/data/pumpwatch_v2_picks.json genome/data/rapid_fire_mutation_picks.json genome/data/confluence_mutation_picks.json 2>/dev/null || true
+          git add genome/active_picks.json genome/data/ genome/data/dna_winner_picks.json genome/data/macd_mutation_picks.json genome/data/pumpwatch_mutation_picks.json genome/data/signal_engine_mutation_picks.json genome/data/pumpwatch_v2_picks.json genome/data/rapid_fire_mutation_picks.json genome/data/confluence_mutation_picks.json genome/data/battleground_mutation_picks.json 2>/dev/null || true
           if git diff --staged --quiet; then
             echo "No changes"
             exit 0

@@ -218,6 +218,103 @@ STRATEGY_MUTATIONS = [
         "sl_pct": 0.015,
         "min_confidence": 0.42,
     },
+    # ── NEW: Claws of Doom — Crash Reversal Bounce Mutations ──
+    {
+        "name": "M_claw_crash_reversal_relaxed",
+        "base": "claws_crash_reversal",
+        "desc": "Crash reversal with lower drop threshold (5% vs 10%)",
+        "drop_threshold": -5.0,       # Claws needs -10% — too strict, rarely triggers
+        "rsi_max": 40,                # RSI below 40 = oversold enough
+        "tp_pct": 0.05,              # +5% TP
+        "sl_pct": 0.04,              # -4% SL
+        "min_confidence": 0.45,
+    },
+    {
+        "name": "M_claw_crash_reversal_sensitive",
+        "base": "claws_crash_reversal",
+        "desc": "Very sensitive crash reversal (3% drop + volume spike)",
+        "drop_threshold": -3.0,       # Even more relaxed
+        "rsi_max": 45,
+        "vol_mult": 1.3,             # Require some volume spike
+        "tp_pct": 0.04,
+        "sl_pct": 0.03,
+        "min_confidence": 0.42,
+    },
+    # ── NEW: Claws of Doom — RSI Overbought Short Mutations ──
+    {
+        "name": "M_claw_rsi_short_relaxed",
+        "base": "claws_rsi_short",
+        "desc": "RSI overbought short with relaxed RSI (65 vs 70+)",
+        "rsi_min": 65,                # Claws needs RSI>70 — relaxed to 65
+        "sma_period": 50,             # Price below 50-SMA (faster than 200)
+        "tp_pct": 0.05,
+        "sl_pct": 0.03,
+        "min_confidence": 0.45,
+    },
+    {
+        "name": "M_claw_rsi_short_aggressive",
+        "base": "claws_rsi_short",
+        "desc": "Very aggressive RSI short (60+ with MACD divergence)",
+        "rsi_min": 60,
+        "sma_period": 20,             # Faster trend
+        "require_macd_div": True,     # MACD histogram declining = confirmation
+        "tp_pct": 0.04,
+        "sl_pct": 0.025,
+        "min_confidence": 0.42,
+    },
+    # ── NEW: Claws of Doom — EMA Bearish Cross Mutations ──
+    {
+        "name": "M_claw_ema_bearish",
+        "base": "claws_ema_bearish",
+        "desc": "EMA bearish cross with faster EMAs (9/21 vs 12/26)",
+        "ema_fast": 9,
+        "ema_slow": 21,
+        "rsi_confirm_max": 50,        # RSI below 50 = bearish bias
+        "tp_pct": 0.06,
+        "sl_pct": 0.04,
+        "min_confidence": 0.45,
+    },
+    {
+        "name": "M_claw_ema_bearish_sensitive",
+        "base": "claws_ema_bearish",
+        "desc": "Ultra-sensitive EMA bearish (5/13, no RSI filter)",
+        "ema_fast": 5,
+        "ema_slow": 13,
+        "rsi_confirm_max": 55,        # Very relaxed RSI gate
+        "tp_pct": 0.05,
+        "sl_pct": 0.035,
+        "min_confidence": 0.42,
+    },
+    # ── NEW: Claws of Doom — Deep Fear / Hybrid Mutations ──
+    {
+        "name": "M_claw_fear_deep",
+        "base": "claws_fear",
+        "desc": "Deep fear only (F&G<=10) with tight TP for quick scalps",
+        "fg_threshold": 10,
+        "tp_pct": 0.03,              # Tight 3% TP — quick scalp in deep fear
+        "sl_pct": 0.02,
+        "min_confidence": 0.50,       # Higher confidence for tighter trade
+    },
+    {
+        "name": "M_claw_fear_momentum_hybrid",
+        "base": "claws_fear_momentum",
+        "desc": "Fear + momentum bounce: F&G<=25 AND RSI<35 AND positive 4h candle",
+        "fg_threshold": 25,
+        "rsi_max": 35,
+        "require_green_candle": True,  # Close > Open = buyers stepping in
+        "tp_pct": 0.06,
+        "sl_pct": 0.04,
+        "min_confidence": 0.48,
+    },
+    {
+        "name": "M_claw_funding_carry_sensitive",
+        "base": "claws_funding",
+        "desc": "Ultra-sensitive funding carry (0.0001 threshold)",
+        "funding_threshold": 0.0001,   # Much lower than 0.0003
+        "tp_pct": 0.02,
+        "sl_pct": 0.012,
+        "min_confidence": 0.42,
+    },
 ]
 
 # ── Binance data fetch ──
@@ -544,32 +641,178 @@ def run_mutation(mutation: dict, data: dict, symbol: str, current_price: float,
                 if vol_ratio >= mutation.get("vol_mult", 1.5):
                     tp_pct = mutation.get("tp_pct", 0.06)
                     sl_pct = mutation.get("sl_pct", 0.04)
-                    picks.append({
-                        "symbol": symbol, "direction": "BUY",
-                        "entry_price": round(current_price, 8),
-                        "take_profit": round(current_price * (1 + tp_pct), 8),
-                        "stop_loss": round(current_price * (1 - sl_pct), 8),
-                        "confidence": min(0.78, min_conf + vol_ratio * 0.05),
-                        "strategy": name, "source_system": "battleground_mutations",
-                        "trust_tier": "SANDBOX", "timestamp": now.isoformat(),
-                    })
+                    picks.append(_make_claw_pick(symbol, "BUY", current_price, tp_pct, sl_pct,
+                                                 min(0.78, min_conf + vol_ratio * 0.05), name, now))
+
         elif base == "claws_fear":
-            if fear_greed <= mutation.get("fg_threshold", 20):
+            fg_thresh = mutation.get("fg_threshold", 20)
+            if fear_greed <= fg_thresh:
                 tp_pct = mutation.get("tp_pct", 0.05)
                 sl_pct = mutation.get("sl_pct", 0.04)
-                picks.append({
-                    "symbol": symbol, "direction": "BUY",
-                    "entry_price": round(current_price, 8),
-                    "take_profit": round(current_price * (1 + tp_pct), 8),
-                    "stop_loss": round(current_price * (1 - sl_pct), 8),
-                    "confidence": min(0.75, 0.50 + (20 - fear_greed) * 0.01),
-                    "strategy": name, "source_system": "battleground_mutations",
-                    "trust_tier": "SANDBOX", "timestamp": now.isoformat(),
-                })
+                conf = min(0.75, 0.50 + (fg_thresh - fear_greed) * 0.01)
+                picks.append(_make_claw_pick(symbol, "BUY", current_price, tp_pct, sl_pct,
+                                             conf, name, now))
+
+        elif base == "claws_fear_momentum":
+            # Hybrid: fear + RSI oversold + green candle = bounce signal
+            fg_thresh = mutation.get("fg_threshold", 25)
+            rsi_max = mutation.get("rsi_max", 35)
+            if fear_greed <= fg_thresh and rsi14 < rsi_max:
+                # Check for green candle (close > open)
+                if mutation.get("require_green_candle") and data["close"][-1] <= data["open"][-1]:
+                    pass  # Red candle — no signal
+                else:
+                    tp_pct = mutation.get("tp_pct", 0.06)
+                    sl_pct = mutation.get("sl_pct", 0.04)
+                    conf = min(0.80, 0.50 + (fg_thresh - fear_greed) * 0.008 + (rsi_max - rsi14) * 0.005)
+                    picks.append(_make_claw_pick(symbol, "BUY", current_price, tp_pct, sl_pct,
+                                                 conf, name, now))
+
+        elif base == "claws_crash_reversal":
+            # Crash Reversal Bounce: big drop + oversold RSI = bounce
+            drop_thresh = mutation.get("drop_threshold", -5.0)
+            rsi_max = mutation.get("rsi_max", 40)
+            # Estimate 24h change from last 6 bars (4h candles)
+            if len(closes) >= 7:
+                change_24h = (closes[-1] - closes[-7]) / closes[-7] * 100
+            else:
+                change_24h = 0
+            if change_24h <= drop_thresh and rsi14 < rsi_max:
+                vol_min = mutation.get("vol_mult", 1.0)
+                vol_ratio = data["volume"][-1] / np.mean(data["volume"][-20:]) if np.mean(data["volume"][-20:]) > 0 else 1.0
+                if vol_ratio >= vol_min:
+                    tp_pct = mutation.get("tp_pct", 0.05)
+                    sl_pct = mutation.get("sl_pct", 0.04)
+                    conf = min(0.82, 0.50 + abs(change_24h) * 0.01 + (rsi_max - rsi14) * 0.005)
+                    picks.append(_make_claw_pick(symbol, "BUY", current_price, tp_pct, sl_pct,
+                                                 conf, name, now))
+
+        elif base == "claws_rsi_short":
+            # RSI Overbought + SMA Breakdown: short when exhaustion rally
+            rsi_min = mutation.get("rsi_min", 65)
+            sma_period = mutation.get("sma_period", 50)
+            sma_val = np.mean(closes[-min(sma_period, len(closes)):])
+            if rsi14 >= rsi_min and current_price < sma_val:
+                # Optional MACD divergence confirmation
+                if mutation.get("require_macd_div") and not (macd_hist[-1] < macd_hist[-2]):
+                    pass  # MACD not confirming — skip
+                else:
+                    tp_pct = mutation.get("tp_pct", 0.05)
+                    sl_pct = mutation.get("sl_pct", 0.03)
+                    conf = min(0.80, 0.50 + (rsi14 - rsi_min) * 0.008)
+                    picks.append(_make_claw_pick(symbol, "SELL", current_price, tp_pct, sl_pct,
+                                                 conf, name, now))
+
+        elif base == "claws_ema_bearish":
+            # EMA Bearish Cross: fast EMA crosses below slow EMA
+            fast_p = mutation.get("ema_fast", 9)
+            slow_p = mutation.get("ema_slow", 21)
+            ema_f = compute_ema(closes, fast_p)
+            ema_s = compute_ema(closes, slow_p)
+            rsi_max = mutation.get("rsi_confirm_max", 50)
+            # Cross: fast was above slow 2 bars ago, now below
+            if (len(ema_f) >= 3 and ema_f[-1] < ema_s[-1]
+                    and ema_f[-3] >= ema_s[-3] and rsi14 < rsi_max):
+                tp_pct = mutation.get("tp_pct", 0.06)
+                sl_pct = mutation.get("sl_pct", 0.04)
+                cross_strength = abs(ema_s[-1] - ema_f[-1]) / ema_s[-1] * 100
+                conf = min(0.80, 0.50 + cross_strength * 0.05)
+                picks.append(_make_claw_pick(symbol, "SELL", current_price, tp_pct, sl_pct,
+                                             conf, name, now))
+
         elif base == "claws_funding":
-            pass  # Needs funding rate data — skip in basic scan
+            # Funding Rate Carry: fetch current funding and trade against crowd
+            _fetch_funding_for_mutation(symbol, mutation, current_price, name, now, min_conf, picks)
 
     return picks
+
+
+def _make_claw_pick(symbol, direction, price, tp_pct, sl_pct, conf, strategy, now):
+    """Create a standardized Claws-style pick using percentage TP/SL."""
+    if direction == "BUY":
+        tp = round(price * (1 + tp_pct), 8)
+        sl = round(price * (1 - sl_pct), 8)
+    else:
+        tp = round(price * (1 - tp_pct), 8)
+        sl = round(price * (1 + sl_pct), 8)
+    return {
+        "symbol": symbol,
+        "direction": direction,
+        "entry_price": round(price, 8),
+        "take_profit": tp,
+        "stop_loss": sl,
+        "confidence": round(conf, 4),
+        "strategy": strategy,
+        "source_system": "battleground_mutations",
+        "trust_tier": "SANDBOX",
+        "mutation_type": "claws_variant",
+        "timestamp": now.isoformat(),
+    }
+
+
+def _fetch_funding_for_mutation(symbol, mutation, current_price, name, now, min_conf, picks):
+    """Fetch funding rate and generate carry signal for Claws funding mutation."""
+    import requests as _req
+    funding_thresh = mutation.get("funding_threshold", 0.0002)
+    tp_pct = mutation.get("tp_pct", 0.025)
+    sl_pct = mutation.get("sl_pct", 0.015)
+
+    # Multi-source funding rate fetch: OKX → Binance → Bybit
+    current_rate = None
+    pair = symbol  # e.g. BTCUSDT
+
+    # 1. OKX (no geo-block)
+    try:
+        inst_id = pair.replace("USDT", "-USDT-SWAP")
+        resp = _req.get("https://www.okx.com/api/v5/public/funding-rate",
+                        params={"instId": inst_id}, timeout=10)
+        if resp.ok:
+            data = resp.json().get("data", [])
+            if data:
+                current_rate = float(data[0].get("fundingRate", 0))
+    except Exception:
+        pass
+
+    # 2. Binance (may be geo-blocked)
+    if current_rate is None:
+        try:
+            resp = _req.get("https://fapi.binance.com/fapi/v1/premiumIndex",
+                            params={"symbol": pair}, timeout=10)
+            if resp.ok:
+                d = resp.json()
+                if isinstance(d, dict):
+                    current_rate = float(d.get("lastFundingRate", 0))
+                elif isinstance(d, list) and d:
+                    current_rate = float(d[0].get("lastFundingRate", 0))
+        except Exception:
+            pass
+
+    # 3. Bybit
+    if current_rate is None:
+        try:
+            resp = _req.get("https://api.bybit.com/v5/market/tickers",
+                            params={"category": "linear", "symbol": pair}, timeout=10)
+            if resp.ok:
+                items = resp.json().get("result", {}).get("list", [])
+                if items:
+                    current_rate = float(items[0].get("fundingRate", 0))
+        except Exception:
+            pass
+
+    if current_rate is None:
+        return
+
+    # Generate signal: SHORT when funding very positive, LONG when very negative
+    if current_rate > funding_thresh:
+        conf = min(0.78, 0.50 + abs(current_rate) * 500)
+        if conf >= min_conf:
+            picks.append(_make_claw_pick(symbol, "SELL", current_price, tp_pct, sl_pct,
+                                         conf, name, now))
+    elif current_rate < -funding_thresh:
+        conf = min(0.78, 0.50 + abs(current_rate) * 500)
+        if conf >= min_conf:
+            picks.append(_make_claw_pick(symbol, "BUY", current_price, tp_pct, sl_pct,
+                                         conf, name, now))
 
 
 def _make_pick(symbol, direction, price, atr, tp_mult, sl_mult, conf, strategy, now):
