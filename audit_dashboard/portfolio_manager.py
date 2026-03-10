@@ -1212,7 +1212,7 @@ def _fetch_reference_price(symbol: str) -> float:
     Crypto: Binance -> Bybit -> KuCoin -> CoinGecko -> CryptoCompare -> Yahoo
     Stocks/Forex: Yahoo -> CryptoCompare (skip crypto exchanges to avoid token name collisions).
     Returns 0.0 only if ALL sources fail (sanitizer then skips the check)."""
-    base = symbol.upper().replace("USDT", "").replace("-USD", "").replace("USD", "").replace("/", "").replace("=X", "").rstrip("-")
+    base = symbol.upper().replace("_USDT", "").replace("USDT", "").replace("-USD", "").replace("USD", "").replace("/", "").replace("=X", "").replace("_", "").rstrip("-")
 
     # Stablecoins: always ~$1, no need for API calls
     if base in _STABLECOINS:
@@ -2533,6 +2533,27 @@ def main():
               f"{stats['open_positions']} open, {stats['total_trades']} trades, "
               f"WR={stats['win_rate']}%, DD={stats['max_drawdown_pct']}%, "
               f"Sharpe={stats['sharpe']} | Status={port.get('status','ACTIVE')}{resets_str}{lifetime_str}")
+
+    # Final pass: update current_price for ALL positions (including skipped portfolios)
+    updated_prices = 0
+    for pdef in PORTFOLIOS:
+        port = state.get(pdef["id"], {})
+        for pos in port.get("positions", []):
+            sym = normalize_symbol(pos["symbol"])
+            price = prices.get(sym)
+            if not price or price <= 0:
+                price = _fetch_reference_price(pos["symbol"])
+            if price and price > 0 and price != pos.get("current_price"):
+                pos["current_price"] = price
+                direction = pos.get("direction", "LONG")
+                if direction == "LONG":
+                    pos["pnl_pct"] = ((price - pos["entry_price"]) / pos["entry_price"]) * 100
+                else:
+                    pos["pnl_pct"] = ((pos["entry_price"] - price) / pos["entry_price"]) * 100
+                pos["pnl_usd"] = pos.get("size_usd", 0) * (pos["pnl_pct"] / 100)
+                updated_prices += 1
+    if updated_prices > 0:
+        print(f"  Price refresh: updated {updated_prices} positions across all portfolios")
 
     # Save state
     save_state(state)
