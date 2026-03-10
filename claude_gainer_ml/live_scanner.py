@@ -1180,13 +1180,16 @@ def _fetch_coingecko_legacy(num_coins=200):
         if sym in ("USDT", "USDC", "DAI", "BUSD", "TUSD", "USDP", "FDUSD", "PYUSD"):
             continue
 
-        # Fetch 1h klines from Binance/OKX
+        # Fetch 1h klines from Binance/OKX/shared failover
         ohlcv_1h = []
         if not binance_blocked:
             ohlcv_1h = _fetch_binance_klines(pair, "1h", 168)
         else:
             # Go straight to OKX when Binance is blocked
             ohlcv_1h = _fetch_okx_klines_raw(pair, "1h", 168)
+            # OKX failed — try shared multi-source failover (includes Kraken, CryptoCompare, etc.)
+            if (not ohlcv_1h or len(ohlcv_1h) < 24) and _HAS_SHARED_FETCHER:
+                ohlcv_1h = _shared_fetch_klines(pair, "1h", 168)
 
         if ohlcv_1h and len(ohlcv_1h) >= 24:
             fetched_klines += 1
@@ -1203,8 +1206,10 @@ def _fetch_coingecko_legacy(num_coins=200):
                     sparkline_used += 1
                 else:
                     failed_klines += 1
+                    print(f"  [WARN] ALL data sources failed for {pair} (exchange + sparkline insufficient)")
             else:
                 failed_klines += 1
+                print(f"  [WARN] ALL data sources failed for {pair} (no klines, no sparkline)")
 
         results[pair] = {
             "pair": pair, "symbol": sym,

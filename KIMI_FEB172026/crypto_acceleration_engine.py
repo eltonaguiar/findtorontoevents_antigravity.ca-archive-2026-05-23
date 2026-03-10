@@ -7,6 +7,7 @@ Research-backed strategies from Jump Trading, Jane Street, Wintermute methodolog
 import requests
 import json
 import asyncio
+import time
 import aiohttp
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Tuple
@@ -413,7 +414,7 @@ class CryptoAccelerationEngine:
                     volume_change = market_data.get('price_change_percentage_24h_in_currency', {}).get('usd', 0)
                     
                     # Trending + volume spike criteria
-                    if volume_change and volume_change > 50:
+                    if volume_change and volume_change > 20:
                         signals.append(SignalResult(
                             symbol=f"{symbol}-USD",
                             signal_type="coingecko-trending-spike-scout",
@@ -834,27 +835,62 @@ class CryptoAccelerationEngine:
         return None
     
     async def _fetch_klines(self, symbol: str, interval: str = "1h", limit: int = 100) -> pd.DataFrame:
-        """Fetch OHLCV data from Binance"""
+        """Fetch OHLCV data from Binance with retry + OKX fallback"""
+        kline_columns = [
+            'timestamp', 'open', 'high', 'low', 'close', 'volume',
+            'close_time', 'quote_volume', 'trades', 'taker_buy_base',
+            'taker_buy_quote', 'ignore'
+        ]
+
+        # Try Binance with retries
+        for attempt in range(3):
+            try:
+                url = f"{self.binance_base}/api/v3/klines"
+                params = {"symbol": symbol, "interval": interval, "limit": limit}
+
+                async with aiohttp.ClientSession() as session:
+                    async with session.get(url, params=params, timeout=aiohttp.ClientTimeout(total=10)) as resp:
+                        if resp.status == 200:
+                            data = await resp.json()
+                            df = pd.DataFrame(data, columns=kline_columns)
+                            df['timestamp'] = pd.to_datetime(df['timestamp'], unit='ms')
+                            for col in ['open', 'high', 'low', 'close', 'volume']:
+                                df[col] = df[col].astype(float)
+                            return df
+                        else:
+                            logger.warning(f"Binance klines {symbol} attempt {attempt+1}: HTTP {resp.status}")
+            except Exception as e:
+                logger.warning(f"Binance klines {symbol} attempt {attempt+1}: {e}")
+            if attempt < 2:
+                time.sleep(1)
+
+        # Fallback to OKX
         try:
-            url = f"{self.binance_base}/api/v3/klines"
-            params = {"symbol": symbol, "interval": interval, "limit": limit}
-            
+            okx_symbol = symbol.replace("USDT", "-USDT")
+            url = f"https://www.okx.com/api/v5/market/candles"
+            params = {"instId": okx_symbol, "bar": interval, "limit": str(limit)}
+
             async with aiohttp.ClientSession() as session:
-                async with session.get(url, params=params) as resp:
+                async with session.get(url, params=params, timeout=aiohttp.ClientTimeout(total=10)) as resp:
                     if resp.status == 200:
-                        data = await resp.json()
-                        df = pd.DataFrame(data, columns=[
-                            'timestamp', 'open', 'high', 'low', 'close', 'volume',
-                            'close_time', 'quote_volume', 'trades', 'taker_buy_base',
-                            'taker_buy_quote', 'ignore'
-                        ])
-                        df['timestamp'] = pd.to_datetime(df['timestamp'], unit='ms')
-                        for col in ['open', 'high', 'low', 'close', 'volume']:
-                            df[col] = df[col].astype(float)
-                        return df
+                        result = await resp.json()
+                        candles = result.get('data', [])
+                        if candles:
+                            # OKX returns [ts, o, h, l, c, vol, volCcy, volCcyQuote, confirm]
+                            rows = []
+                            for c in candles:
+                                rows.append([int(c[0]), c[1], c[2], c[3], c[4], c[5],
+                                             0, 0, 0, 0, 0, 0])
+                            df = pd.DataFrame(rows, columns=kline_columns)
+                            df['timestamp'] = pd.to_datetime(df['timestamp'], unit='ms')
+                            for col in ['open', 'high', 'low', 'close', 'volume']:
+                                df[col] = df[col].astype(float)
+                            df = df.sort_values('timestamp').reset_index(drop=True)
+                            logger.info(f"OKX fallback success for {symbol}")
+                            return df
         except Exception as e:
-            logger.error(f"Klines error for {symbol}: {e}")
-        
+            logger.error(f"OKX fallback error for {symbol}: {e}")
+
         return pd.DataFrame()
     
     # =============================================================================
@@ -881,40 +917,40 @@ class CryptoAccelerationEngine:
                 
                 # Run synchronous signals
                 signal = self.detect_pump_acceleration(symbol, df)
-                if signal and signal.confidence >= 0.65:
+                if signal and signal.confidence >= 0.50:
                     all_signals.append(signal)
-                
+
                 signal = self.detect_acceleration_burst(symbol, df)
-                if signal and signal.confidence >= 0.65:
+                if signal and signal.confidence >= 0.50:
                     all_signals.append(signal)
-                
+
                 signal = self.detect_order_block_smc(symbol, df)
-                if signal and signal.confidence >= 0.65:
+                if signal and signal.confidence >= 0.50:
                     all_signals.append(signal)
-                
+
                 signal = self.detect_fair_value_gap(symbol, df)
-                if signal and signal.confidence >= 0.65:
+                if signal and signal.confidence >= 0.50:
                     all_signals.append(signal)
-                
+
                 # Run async signals
                 signal = await self.detect_order_book_imbalance(symbol)
-                if signal and signal.confidence >= 0.65:
+                if signal and signal.confidence >= 0.50:
                     all_signals.append(signal)
-                
+
                 signal = await self.detect_liquidation_cascade(symbol)
-                if signal and signal.confidence >= 0.65:
+                if signal and signal.confidence >= 0.50:
                     all_signals.append(signal)
-                
+
                 signal = await self.detect_whale_trades(symbol)
-                if signal and signal.confidence >= 0.65:
+                if signal and signal.confidence >= 0.50:
                     all_signals.append(signal)
-                
+
                 signal = await self.detect_funding_reversal(symbol)
-                if signal and signal.confidence >= 0.65:
+                if signal and signal.confidence >= 0.50:
                     all_signals.append(signal)
-                
+
                 signal = await self.detect_exchange_divergence(symbol)
-                if signal and signal.confidence >= 0.65:
+                if signal and signal.confidence >= 0.50:
                     all_signals.append(signal)
                 
             except Exception as e:

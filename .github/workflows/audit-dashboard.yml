@@ -34,13 +34,15 @@ jobs:
           python-version: '3.11'
 
       - name: Generate dashboard payload and build HTML
-        run: python -m audit_trail.dashboard_generator
+        run: |
+          python -m audit_trail.dashboard_generator
+          python -m audit_dashboard.blueprint_generator
 
       - name: Commit updated data
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add audit_trail/data/dashboard_payload.json audit_dashboard/index.html
+          git add audit_trail/data/dashboard_payload.json audit_dashboard/index.html audit_dashboard/trading_blueprint.html
           git diff --cached --quiet && echo "No changes to commit" && exit 0
           # Soft-reset to avoid rebase conflicts on auto-generated files
           git stash
@@ -98,6 +100,13 @@ jobs:
                   with open(ct, "rb") as f:
                       ftp.storbinary("STOR claudes_test.html", f)
                   print(f"Uploaded {ct.stat().st_size} bytes to findtorontoevents.ca/audit/claudes_test.html")
+
+              # Deploy Trading Blueprint
+              bp = Path("audit_dashboard/trading_blueprint.html")
+              if bp.exists():
+                  with open(bp, "rb") as f:
+                      ftp.storbinary("STOR trading_blueprint.html", f)
+                  print(f"Uploaded {bp.stat().st_size} bytes to findtorontoevents.ca/audit/trading_blueprint.html")
 
               # Also deploy all-dashboards.html to investments/
               dash = Path("investments/all-dashboards.html")
@@ -159,6 +168,13 @@ jobs:
                   with open(ct, "rb") as f:
                       ftp.storbinary("STOR claudes_test.html", f)
                   print(f"Uploaded {ct.stat().st_size} bytes to torontoevent.net/audit/claudes_test.html")
+
+              # Deploy Trading Blueprint
+              bp = Path("audit_dashboard/trading_blueprint.html")
+              if bp.exists():
+                  with open(bp, "rb") as f:
+                      ftp.storbinary("STOR trading_blueprint.html", f)
+                  print(f"Uploaded {bp.stat().st_size} bytes to torontoevent.net/audit/trading_blueprint.html")
 
               # Also deploy all-dashboards.html to investments/
               dash = Path("investments/all-dashboards.html")

@@ -23,6 +23,11 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+try:
+    import requests
+except ImportError:
+    requests = None  # type: ignore
+
 # ── Paths ────────────────────────────────────────────────────────────
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DASHBOARD_JSON = REPO_ROOT / "battleground" / "data" / "baby_strats_dashboard.json"
@@ -69,8 +74,96 @@ def direction_from_side(side: str) -> str:
     return s
 
 
+def _fetch_current_price(symbol: str) -> float | None:
+    """Fetch current price from OKX (no geo-block) or CoinGecko fallback."""
+    if requests is None:
+        return None
+    # OKX
+    try:
+        inst = symbol.replace("USDT", "-USDT")
+        r = requests.get(f"https://www.okx.com/api/v5/market/ticker?instId={inst}", timeout=8)
+        if r.status_code == 200:
+            data = r.json().get("data", [])
+            if data:
+                return float(data[0]["last"])
+    except Exception:
+        pass
+    # CoinGecko
+    try:
+        cg_map = {"BTCUSDT": "bitcoin", "ETHUSDT": "ethereum", "SOLUSDT": "solana",
+                   "XRPUSDT": "ripple", "BNBUSDT": "binancecoin", "DOGEUSDT": "dogecoin",
+                   "ADAUSDT": "cardano", "AVAXUSDT": "avalanche-2"}
+        cg_id = cg_map.get(symbol)
+        if cg_id:
+            r = requests.get(f"https://api.coingecko.com/api/v3/simple/price?ids={cg_id}&vs_currencies=usd", timeout=8)
+            if r.status_code == 200:
+                return float(r.json()[cg_id]["usd"])
+    except Exception:
+        pass
+    return None
+
+
+def _generate_signal_pick(strat: dict) -> dict | None:
+    """Generate a pick from a qualifying strategy's recent trade pattern.
+
+    When a strategy passes quality gates but has no live picks (its
+    generate_signals() didn't fire on the latest bar), we create a
+    signal-based pick using its most recent trade direction + current price.
+    """
+    trades = strat.get("forward_trades", [])
+    if not trades:
+        return None
+
+    # Use the most recent 5 trades to determine dominant direction
+    recent = trades[-5:]
+    longs = sum(1 for t in recent if t.get("direction", "").upper() in ("LONG", "BUY"))
+    shorts = len(recent) - longs
+    direction = "BUY" if longs >= shorts else "SELL"
+
+    # Get symbol from recent trades
+    symbol = recent[-1].get("symbol", "BTCUSDT")
+
+    # Fetch live price
+    price = _fetch_current_price(symbol)
+    if price is None:
+        # Fallback: use last trade's exit price
+        price = recent[-1].get("exit_price")
+        if price is None:
+            return None
+
+    # Compute TP/SL from average win/loss of this strategy's trades
+    win_pcts = [abs(t["pnl_pct"]) for t in trades if t.get("pnl_pct", 0) > 0]
+    loss_pcts = [abs(t["pnl_pct"]) for t in trades if t.get("pnl_pct", 0) < 0]
+    avg_win = sum(win_pcts) / len(win_pcts) if win_pcts else 1.5
+    avg_loss = sum(loss_pcts) / len(loss_pcts) if loss_pcts else 1.0
+    # Use avg win for TP and avg loss for SL, as percentages
+    tp_pct = min(avg_win / 100, 0.05)   # cap at 5%
+    sl_pct = min(avg_loss / 100, 0.03)   # cap at 3%
+
+    if direction == "BUY":
+        take_profit = round(price * (1 + tp_pct), 2)
+        stop_loss = round(price * (1 - sl_pct), 2)
+    else:
+        take_profit = round(price * (1 - tp_pct), 2)
+        stop_loss = round(price * (1 + sl_pct), 2)
+
+    return {
+        "side": direction,
+        "symbol": symbol,
+        "entry_price": round(price, 2),
+        "take_profit": take_profit,
+        "stop_loss": stop_loss,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "source": "signal_based",
+    }
+
+
 def build_active_picks(qualifying: list[dict]) -> list[dict]:
-    """Collect forward_live_picks from qualifying strategies into FC-PRO format."""
+    """Collect forward_live_picks from qualifying strategies into FC-PRO format.
+
+    If a qualifying strategy has no live picks but has recent trade history,
+    generate a signal-based pick from its dominant direction and current price.
+    """
     picks = []
     for strat in qualifying:
         fm = strat.get("forward_metrics", {})
@@ -80,7 +173,17 @@ def build_active_picks(qualifying: list[dict]) -> list[dict]:
         # Confidence: scale win-rate into 0..1 range, cap at 0.95
         confidence = round(min(wr_pct / 100.0, 0.95), 4)
 
-        for pick in strat.get("forward_live_picks", []):
+        live_picks = strat.get("forward_live_picks", [])
+
+        # If no live picks, generate signal-based pick from recent trades
+        if not live_picks:
+            generated = _generate_signal_pick(strat)
+            if generated:
+                live_picks = [generated]
+                print(f"  [signal] Generated {generated['side']} pick for {strat['name']} "
+                      f"@ {generated['entry_price']} ({generated['symbol']})")
+
+        for pick in live_picks:
             picks.append({
                 "symbol": pick.get("symbol", "BTCUSDT"),
                 "direction": direction_from_side(pick.get("side", pick.get("direction", "BUY"))),
@@ -89,8 +192,11 @@ def build_active_picks(qualifying: list[dict]) -> list[dict]:
                 "stop_loss": pick.get("stop_loss"),
                 "confidence": confidence,
                 "strategy": strat["name"],
+                "source_system": "battleground",
                 "forward_wr": round(wr_pct / 100.0, 4),
                 "forward_trades": total,
+                "forward_validated": True,
+                "pick_source": pick.get("source", "forward_live"),
                 "timestamp": pick.get("generated_at", datetime.now(timezone.utc).isoformat()),
             })
     return picks

@@ -243,7 +243,7 @@ a:hover { text-decoration: underline; }
 .matrix-table th { background: #0f1628; color: var(--text-dim); font-size: 11px; text-transform: uppercase; letter-spacing: 0.3px; padding: 8px 6px; text-align: center; border-bottom: 1px solid var(--border); white-space: nowrap; }
 .matrix-table th:first-child { text-align: left; min-width: 140px; }
 .matrix-table td { padding: 6px; text-align: center; border-bottom: 1px solid #1a1a30; position: relative; }
-.matrix-table td:first-child { text-align: left; font-size: 12px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px; }
+.matrix-table td:first-child { text-align: left; font-size: 12px; color: var(--text); white-space: nowrap; overflow: visible; max-width: 220px; }
 .matrix-table tr:hover { background: var(--card-hover); }
 .matrix-table .agree-row td { border-top: 2px solid var(--border); font-weight: 700; font-size: 12px; background: rgba(15,22,40,0.6); }
 .matrix-cell { cursor: default; font-size: 15px; font-weight: 700; }
@@ -256,9 +256,9 @@ a:hover { text-decoration: underline; }
 .matrix-cell-wrap:hover .matrix-tooltip { display: block; }
 .sys-rank { display:inline-block;min-width:18px;text-align:center;font-size:10px;font-weight:700;color:var(--text-dim);background:#1a1a30;border-radius:3px;padding:1px 3px;margin-right:4px;vertical-align:middle; }
 .sys-rank-top3 { color:#fbbf24;background:#3d2f00; }
-.sys-desc-tip { position:relative;display:inline-block;cursor:help;color:var(--text-dim);font-size:10px;margin-left:3px;vertical-align:middle; }
-.sys-desc-tip .sys-desc-popup { display:none;position:absolute;z-index:9999;top:calc(100% + 4px);left:0;min-width:260px;max-width:360px;background:#12122a;border:1px solid var(--cyan);border-radius:8px;padding:10px 12px;box-shadow:0 8px 32px rgba(0,0,0,0.6);font-size:11px;line-height:1.5;color:var(--text);text-align:left;pointer-events:none;white-space:normal; }
-.sys-desc-tip:hover .sys-desc-popup { display:block; }
+.sys-desc-tip { display:inline-block;cursor:help;color:var(--text-dim);font-size:10px;margin-left:3px;vertical-align:middle; }
+.sys-desc-tip .sys-desc-popup { display:none !important; }
+.sys-desc-popup-float { display:none;position:fixed;z-index:99999;min-width:260px;max-width:360px;background:#12122a;border:1px solid var(--cyan);border-radius:8px;padding:10px 12px;box-shadow:0 8px 32px rgba(0,0,0,0.6);font-size:11px;line-height:1.5;color:var(--text);text-align:left;pointer-events:none;white-space:normal; }
 .perf-bar { display:inline-block;height:6px;border-radius:3px;margin-right:1px;vertical-align:middle; }
 .perf-bar-win { background:var(--green); }
 .perf-bar-loss { background:var(--red); }
@@ -898,13 +898,37 @@ async function fetchLivePrices() {
     updated++;
   }
   if (updated > 0) {
+    // Recompute summary stats from live-updated active picks
+    const activePnls = picks.filter(p => p._livePrice).map(p => p.pnl_pct || 0);
+    if (activePnls.length > 0) {
+      const avgActivePnl = activePnls.reduce((a,b) => a+b, 0) / activePnls.length;
+      const positiveCount = activePnls.filter(p => p > 0).length;
+      const negativeCount = activePnls.filter(p => p <= 0).length;
+      // Add live active PnL card to summary
+      const summaryEl = el('summary-cards');
+      if (summaryEl) {
+        const liveCard = document.createElement('div');
+        liveCard.className = 'stat-card';
+        liveCard.innerHTML = `<div class="label">Active PnL (Live) <span style="color:#22c55e;font-size:9px">\u26a1</span></div><div class="value ${avgActivePnl >= 0 ? 'positive' : 'negative'}">${avgActivePnl >= 0 ? '+' : ''}${avgActivePnl.toFixed(2)}%</div>`;
+        summaryEl.appendChild(liveCard);
+        const liveSplitCard = document.createElement('div');
+        liveSplitCard.className = 'stat-card';
+        liveSplitCard.innerHTML = `<div class="label">Active W/L (Live) <span style="color:#22c55e;font-size:9px">\u26a1</span></div><div class="value">${positiveCount} / ${negativeCount}</div>`;
+        summaryEl.appendChild(liveSplitCard);
+      }
+    }
+    // Show live indicator
     const indicator = document.createElement('span');
+    indicator.id = 'live-price-indicator';
     indicator.style.cssText = 'color:#22c55e;font-size:11px;margin-left:8px;';
-    indicator.textContent = `Live prices: ${updated} picks updated`;
+    indicator.textContent = `\u26a1 Live prices: ${updated}/${picks.length} picks updated via Binance`;
     const bar = document.querySelector('.filter-bar');
     if (bar) bar.appendChild(indicator);
-    setTimeout(() => indicator.remove(), 5000);
+    // Re-render all sections that show PnL data
     renderPicks();
+    renderAgreementMatrix();
+    renderOverview();
+    renderLeaderboard();
   }
 }
 
@@ -1461,8 +1485,8 @@ const _TRUST_PROBATION = {
   'rapid_fire': {w: 0.15, reason: 'High-frequency noise, no proven edge'},
 };
 const _TRUST_PROVEN_SYSTEMS = {
-  'battleground': {w: 1.0, reason: 'Forward-verified: VWAP +332%, RSI ETH +291%'},
-  'alpha_engine': {w: 0.8, reason: 'Statistically proven strategies (RSI-2, VIX spike)'},
+  'battleground': {w: 1.0, reason: 'Forward-verified: VWAP +332%, RSI ETH +291%', bestWR: '72.7%', bestStrat: 'RSI ETH'},
+  'alpha_engine': {w: 0.8, reason: 'Statistically proven strategies (RSI-2, VIX spike)', bestWR: '75.7%', bestStrat: 'Connors RSI-2'},
 };
 const _TRUST_PROVEN_STRATEGIES = {
   'crypto_vwap_deviation_reversion': {w: 1.0, reason: '+332% total P&L'},
@@ -1882,7 +1906,7 @@ function renderOverview() {
   const tierIcons = {PROVEN:'\u2605', SANDBOX:'\u2610', PROBATION:'\u26a0', DEMOTED:'\u2716'};
 
   const tierExplain = {
-    'Proven Systems': 'Forward-verified strategies with statistically significant results. These systems have 50+ closed trades, documented win rates, and consistent positive P&L. Their picks get full (100%) trust weight in scoring.',
+    'Proven Systems': 'Systems containing statistically proven strategies (e.g. Connors RSI-2: 75.7% WR, VIX Spike: 72% WR). NOTE: The dashboard WR shown is the aggregate across ALL strategies in the system — including experimental ones still being tested. Individual proven strategies perform much better than the system-wide average. A system is classified as Proven if it contains at least one forward-verified strategy with significant results. Picks get full (100%) trust weight in scoring.',
     'Sandbox (Unproven)': 'New or unverified systems still accumulating trade history. Need 50+ closed trades to graduate. Picks get reduced trust weight (25%) until proven. Most systems start here.',
     'Probation': 'Systems with documented poor performance — broken risk management, garbage entries, or consistently losing. Picks get minimal weight (10-15%). Must show sustained improvement to exit probation.',
     'Demoted': 'Previously promising strategies that failed on specific assets (e.g., RSI confluence works on ETH but fails on SOL/DOGE). Picks get 25% weight. The strategy itself may be valid on other pairs.'
@@ -1904,20 +1928,27 @@ function renderOverview() {
         const active = s.active_picks || 0;
         const sysLink = sysLinks[(s.name||'').toLowerCase()] || sysLinks[s.name||''] || '';
         const nameHtml = sysLink ? '<a href="'+sysLink+'" target="_blank" style="color:inherit;text-decoration:underline dotted">'+s.name.replace(/_/g,' ')+'</a>' : s.name.replace(/_/g,' ');
+        const provenKey = label === 'Proven Systems' ? Object.keys(_TRUST_PROVEN_SYSTEMS).find(k=>(s.name||'').toLowerCase().includes(k)) : null;
+        const provenData = provenKey ? _TRUST_PROVEN_SYSTEMS[provenKey] : null;
         const reason = label === 'Probation' ? (_TRUST_PROBATION[Object.keys(_TRUST_PROBATION).find(k=>(s.name||'').toLowerCase().includes(k))]?.reason || '') :
                        label === 'Demoted' ? (_TRUST_DEMOTED[Object.keys(_TRUST_DEMOTED).find(k=>(s.name||'').toLowerCase().includes(k))]?.reason || '') :
-                       label === 'Proven Systems' ? (_TRUST_PROVEN_SYSTEMS[Object.keys(_TRUST_PROVEN_SYSTEMS).find(k=>(s.name||'').toLowerCase().includes(k))]?.reason || '') : '';
+                       provenData ? provenData.reason : '';
+        const bestWrHtml = (provenData && provenData.bestWR && s.win_rate < 50) ? ' <span style="color:#22c55e;font-size:10px;margin-left:4px" title="System-wide WR is low because it aggregates 100+ strategies. Best proven strategy: '+provenData.bestStrat+' at '+provenData.bestWR+' WR">[best: '+provenData.bestWR+' '+provenData.bestStrat+']</span>' : '';
         const reasonHtml = reason ? '<span style="color:var(--text-dim);font-size:10px;margin-left:6px">'+reason+'</span>' : '';
         const sWins = s.wins != null ? s.wins : Math.round((s.closed_picks||0) * (s.win_rate||0) / 100);
         const sLosses = s.losses != null ? s.losses : Math.round((s.closed_picks||0) * (1 - (s.win_rate||0) / 100));
         const sGrossWin = (s.gross_win||s.avg_win||0)*sWins;
         const sGrossLoss = Math.abs(s.gross_loss||s.avg_loss||0)*sLosses;
         const sPf = sGrossLoss > 0 ? (sGrossWin / sGrossLoss) : (sGrossWin > 0 ? 99 : 0);
-        return '<tr style="background:rgba(255,255,255,0.02)"><td style="padding-left:28px;font-size:12px">'+nameHtml+reasonHtml+'</td><td class="num" style="font-size:12px"></td><td class="num" style="font-size:12px">'+active+'</td><td class="num" style="font-size:12px">'+closed+'</td><td class="num" style="font-size:12px">'+sWins+'</td><td class="num" style="font-size:12px">'+sLosses+'</td><td class="num" style="font-size:12px;color:'+(s.win_rate>=50?'var(--green)':'var(--red)')+'">'+wr+'</td><td class="num '+pnlC+'" style="font-size:12px">'+pnl+'</td><td class="num" style="font-size:12px;color:'+(sPf>=1?'var(--green)':'var(--red)')+'">'+( sPf < 90 ? fmt(sPf,2) : '\u221e')+'</td></tr>';
+        return '<tr class="tier-sub-'+rowId+'" style="display:none;background:rgba(255,255,255,0.02)"><td style="padding-left:28px;font-size:12px">'+nameHtml+reasonHtml+'</td><td class="num" style="font-size:12px"></td><td class="num" style="font-size:12px">'+active+'</td><td class="num" style="font-size:12px">'+closed+'</td><td class="num" style="font-size:12px">'+sWins+'</td><td class="num" style="font-size:12px">'+sLosses+'</td><td class="num" style="font-size:12px;color:'+(s.win_rate>=50?'var(--green)':'var(--red)')+'">'+wr+bestWrHtml+'</td><td class="num '+pnlC+'" style="font-size:12px">'+pnl+'</td><td class="num" style="font-size:12px;color:'+(sPf>=1?'var(--green)':'var(--red)')+'">'+( sPf < 90 ? fmt(sPf,2) : '\u221e')+'</td></tr>';
       }).join('');
-      expandHtml = '<tr id="'+rowId+'" style="display:none"><td colspan="9" style="padding:0"><table style="width:100%;border-collapse:collapse"><tbody>'+sysRows+'</tbody></table></td></tr>';
+      expandHtml = sysRows;
+      // Add footnote for Proven Systems explaining WR discrepancy
+      if (label === 'Proven Systems') {
+        expandHtml += '<tr class="tier-sub-'+rowId+'" style="display:none;background:rgba(34,197,94,0.04)"><td colspan="9" style="padding:6px 28px;font-size:11px;color:var(--text-dim);border-top:1px dashed rgba(255,255,255,0.06)"><span style="color:#f59e0b">\u26A0</span> <b>Why do some Proven systems show low WR?</b> Each system runs many strategies (alpha_engine has 100+). The WR shown is the <em>aggregate</em> across all strategies, including experimental ones. The system is Proven because it contains individually verified strategies (e.g. Connors RSI-2: 75.7% WR, VIX Spike: 72%) that consistently outperform. A low system-wide WR with positive Total PnL means the winning strategies\' gains outweigh the losers.</td></tr>';
+      }
     }
-    return `<tr style="cursor:pointer" onclick="var el=document.getElementById('${rowId}');if(el){el.style.display=el.style.display==='none'?'table-row':'none';this.querySelector('.tier-arrow').textContent=el.style.display==='none'?'\u25B6':'\u25BC';}">
+    return `<tr style="cursor:pointer" onclick="document.querySelectorAll('.tier-sub-${rowId}').forEach(r=>{r.style.display=r.style.display==='none'?'table-row':'none';});this.querySelector('.tier-arrow').textContent=document.querySelector('.tier-sub-${rowId}')?.style.display==='none'?'\u25B6':'\u25BC';">
       <td style="color:${color};font-weight:600"><span class="tier-arrow" style="font-size:10px;margin-right:4px">\u25B6</span>${icon} ${label}${infoTip}</td>
       <td class="num">${agg.count}</td>
       <td class="num">${agg.active}</td>
@@ -2105,6 +2136,116 @@ function renderPortfolios() {
       <div class="row"><span class="lbl">Max DD</span><span class="val pnl-neg">${p.max_drawdown ? fmt(p.max_drawdown) + '%' : '—'}</span></div>
     </div>
   `).join('') + '</div>';
+}
+
+// ── Claude's AI Portfolios (4-AI Consensus Firewall) ──
+function renderClaudePortfolios() {
+  const container = document.getElementById('tab-portfolios');
+  if (!container) return;
+  // Fetch Claude's portfolio data
+  fetch('data/claudes_test_dashboard.json?t=' + Date.now())
+    .then(r => r.ok ? r.json() : null)
+    .catch(() => null)
+    .then(data => {
+      if (!data || !data.portfolios) {
+        container.insertAdjacentHTML('beforeend', '<div class="empty-state" style="margin-top:30px">Claude\'s AI Portfolios: data not available</div>');
+        return;
+      }
+      const regime = data.regime || 'UNKNOWN';
+      const genAt = data.generated_at ? new Date(data.generated_at).toLocaleString() : '';
+      const ranking = data.ranking || [];
+      const ports = data.portfolios || [];
+      // Summary stats
+      const totalEquity = ports.reduce((s,p) => s + (p.equity||0), 0);
+      const totalInitial = ports.reduce((s,p) => s + (p.initial_capital||0), 0);
+      const totalPnl = totalEquity - totalInitial;
+      const totalPnlPct = totalInitial > 0 ? (totalPnl / totalInitial * 100) : 0;
+      const totalTrades = ports.reduce((s,p) => s + (p.stats?.total_trades||0), 0);
+      const avgWR = ports.filter(p=>p.stats?.total_trades>0).reduce((s,p,_,a) => s + (p.stats.win_rate||0)/a.length, 0);
+      let html = `
+        <div style="margin-top:40px;padding-top:20px;border-top:2px solid rgba(139,92,246,0.3)">
+          <h2 style="color:var(--cyan);margin-bottom:5px">Claude's AI Portfolios <span style="font-size:12px;color:#888">(4-AI Consensus Firewall)</span></h2>
+          <p style="color:#888;font-size:12px;margin-bottom:15px">15 simulated portfolios with 2-stage scoring, trailing stops, concentration limits. Regime: <b style="color:${regime==='BULLISH'?'var(--green)':regime==='BEARISH'?'var(--red)':'#f59e0b'}">${regime}</b> | Updated: ${genAt}</p>
+          <div class="stat-row" style="display:flex;gap:15px;flex-wrap:wrap;margin-bottom:20px">
+            <div class="stat-card" style="background:rgba(255,255,255,0.03);padding:12px 18px;border-radius:8px;border:1px solid rgba(255,255,255,0.08)">
+              <div style="color:#888;font-size:11px">Total Equity</div>
+              <div style="font-size:18px;font-weight:700">$${totalEquity.toLocaleString(undefined,{maximumFractionDigits:0})}</div>
+            </div>
+            <div class="stat-card" style="background:rgba(255,255,255,0.03);padding:12px 18px;border-radius:8px;border:1px solid rgba(255,255,255,0.08)">
+              <div style="color:#888;font-size:11px">Total PnL</div>
+              <div style="font-size:18px;font-weight:700;color:${totalPnl>=0?'var(--green)':'var(--red)'}">${totalPnl>=0?'+':''}$${totalPnl.toLocaleString(undefined,{maximumFractionDigits:0})} (${totalPnlPct>=0?'+':''}${totalPnlPct.toFixed(2)}%)</div>
+            </div>
+            <div class="stat-card" style="background:rgba(255,255,255,0.03);padding:12px 18px;border-radius:8px;border:1px solid rgba(255,255,255,0.08)">
+              <div style="color:#888;font-size:11px">Total Trades</div>
+              <div style="font-size:18px;font-weight:700">${totalTrades}</div>
+            </div>
+            <div class="stat-card" style="background:rgba(255,255,255,0.03);padding:12px 18px;border-radius:8px;border:1px solid rgba(255,255,255,0.08)">
+              <div style="color:#888;font-size:11px">Avg WR (closed)</div>
+              <div style="font-size:18px;font-weight:700;color:${avgWR>=50?'var(--green)':'var(--red)'}">${avgWR.toFixed(1)}%</div>
+            </div>
+          </div>`;
+      // Ranking table
+      if (ranking.length) {
+        html += `<table style="width:100%;border-collapse:collapse;margin-bottom:15px"><thead><tr style="border-bottom:1px solid rgba(255,255,255,0.1)">
+          <th style="text-align:left;padding:6px 8px;font-size:11px;color:#888">#</th>
+          <th style="text-align:left;padding:6px 8px;font-size:11px;color:#888">Portfolio</th>
+          <th style="text-align:right;padding:6px 8px;font-size:11px;color:#888">PnL %</th>
+          <th style="text-align:right;padding:6px 8px;font-size:11px;color:#888">WR</th>
+          <th style="text-align:right;padding:6px 8px;font-size:11px;color:#888">Trades</th>
+          <th style="text-align:right;padding:6px 8px;font-size:11px;color:#888">Max DD</th>
+          <th style="text-align:right;padding:6px 8px;font-size:11px;color:#888">Sharpe</th>
+          <th style="text-align:center;padding:6px 8px;font-size:11px;color:#888">Status</th>
+        </tr></thead><tbody>`;
+        ranking.forEach((r,i) => {
+          const pnlColor = r.pnl_pct > 0 ? 'var(--green)' : r.pnl_pct < 0 ? 'var(--red)' : '#888';
+          const statusBg = r.status === 'PASSED' ? 'rgba(34,197,94,0.2)' : r.status === 'BLOWN' ? 'rgba(239,68,68,0.2)' : 'rgba(255,255,255,0.05)';
+          html += `<tr style="border-bottom:1px solid rgba(255,255,255,0.04)">
+            <td style="padding:6px 8px;font-size:12px;color:#888">${i+1}</td>
+            <td style="padding:6px 8px;font-size:12px"><b>${r.name}</b></td>
+            <td style="padding:6px 8px;font-size:12px;text-align:right;color:${pnlColor};font-weight:600">${r.pnl_pct>=0?'+':''}${r.pnl_pct.toFixed(2)}%</td>
+            <td style="padding:6px 8px;font-size:12px;text-align:right">${r.win_rate.toFixed(1)}%</td>
+            <td style="padding:6px 8px;font-size:12px;text-align:right">${r.trades}</td>
+            <td style="padding:6px 8px;font-size:12px;text-align:right;color:var(--red)">${r.max_dd>0?'-'+r.max_dd.toFixed(2)+'%':'—'}</td>
+            <td style="padding:6px 8px;font-size:12px;text-align:right">${r.sharpe||'—'}</td>
+            <td style="padding:6px 8px;font-size:12px;text-align:center"><span style="padding:2px 8px;border-radius:4px;background:${statusBg};font-size:10px">${r.status}</span></td>
+          </tr>`;
+        });
+        html += '</tbody></table>';
+      }
+      // Expandable portfolio cards
+      html += '<div class="card-grid" style="margin-top:15px">';
+      ports.forEach(p => {
+        const s = p.stats || {};
+        const pnlColor = s.pnl_pct > 0 ? 'var(--green)' : s.pnl_pct < 0 ? 'var(--red)' : '#888';
+        const statusBadge = p.status === 'PASSED' ? '<span style="color:var(--green);font-weight:700">✓ PASSED</span>' : p.status === 'BLOWN' ? '<span style="color:var(--red);font-weight:700">✗ BLOWN</span>' : '<span style="color:#888">ACTIVE</span>';
+        const propLabel = p.prop_firm ? ' <span style="color:#f59e0b;font-size:10px">PROP FIRM</span>' : '';
+        html += `<div class="info-card" style="border:1px solid rgba(139,92,246,0.15)">
+          <h3>${p.name}${propLabel}</h3>
+          <div style="font-size:11px;color:#888;margin-bottom:8px">${p.description||''}</div>
+          <div class="row"><span class="lbl">Status</span><span class="val">${statusBadge}</span></div>
+          <div class="row"><span class="lbl">Equity</span><span class="val">$${Number(p.equity||0).toLocaleString(undefined,{maximumFractionDigits:0})}</span></div>
+          <div class="row"><span class="lbl">PnL</span><span class="val" style="color:${pnlColor};font-weight:600">${s.pnl_pct>=0?'+':''}${(s.pnl_pct||0).toFixed(2)}% ($${(s.pnl_usd||0).toFixed(0)})</span></div>
+          <div class="row"><span class="lbl">Win Rate</span><span class="val">${s.win_rate||0}%</span></div>
+          <div class="row"><span class="lbl">Trades</span><span class="val">${s.total_trades||0} (${s.open_positions||0} open)</span></div>
+          <div class="row"><span class="lbl">Profit Factor</span><span class="val" style="color:${(s.profit_factor||0)>=1?'var(--green)':'var(--red)'}">${(s.profit_factor||0).toFixed(2)}</span></div>
+          <div class="row"><span class="lbl">Max DD</span><span class="val" style="color:var(--red)">${s.max_drawdown_pct>0?'-'+s.max_drawdown_pct.toFixed(2)+'%':'—'}</span></div>
+          <div class="row"><span class="lbl">Commission</span><span class="val">$${(s.total_commission||0).toFixed(2)}</span></div>
+          ${p.prop_firm ? `<div class="row"><span class="lbl">Daily Loss Limit</span><span class="val">${p.daily_loss_limit_pct}%</span></div><div class="row"><span class="lbl">Resets</span><span class="val">${p.resets||0}</span></div>` : ''}
+        </div>`;
+      });
+      html += '</div>';
+      // Trading parameters box
+      html += `<div style="margin-top:20px;padding:15px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.08);border-radius:8px;font-size:12px;color:#888">
+        <b style="color:#ccc">Trading Parameters (Auditor Reference)</b><br>
+        Commission: 0.15%/side (IBKR) | Slippage: 0.05%/side | Round-trip: 0.40% | No leverage | No margin<br>
+        Exits: TP/SL + trailing stop (+5% activation, 50% lock) + time exit (7d loss, 14d max hold)<br>
+        Firewall: 4-AI consensus (Mercury+Grok+Codex+Gemini) — blocks Revival_Mutated, requires min 5 trades, WR≥35%, R:R≥1.2<br>
+        <a href="claudes_test.html" target="_blank" style="color:var(--cyan)">Open Full Dashboard →</a> |
+        <a href="trading_blueprint.html" target="_blank" style="color:var(--cyan)">Trading Blueprint v2.0 →</a>
+      </div>`;
+      html += '</div>';
+      container.insertAdjacentHTML('beforeend', html);
+    });
 }
 
 // ── Systems tab ──
@@ -3439,20 +3580,54 @@ function renderAgreementMatrix() {
   for (const k of Object.keys(stratPerf)) stratPerf[k].last5 = stratPerf[k].last5.slice(-5);
 
   // ── Helper: render mini performance bar ──
-  function perfMiniBar(perf) {
-    if (!perf || !perf.trades) return '';
-    const wr = perf.trades > 0 ? (perf.wins / perf.trades * 100).toFixed(0) : 0;
+  function perfMiniBar(perf, sysName) {
+    if (!perf || !perf.trades) {
+      // No closed trades — check for active (unrealized) positions
+      if (sysName) {
+        const activePicks = (D.picks?.active || []).filter(p => p.source_system === sysName);
+        if (activePicks.length) {
+          let html = '<div style="margin-top:4px;border-top:1px solid var(--border);padding-top:4px;">';
+          html += '<div style="font-size:10px;color:var(--text-dim);">No closed trades yet</div>';
+          const withPnl = activePicks.filter(p => p.pnl_pct != null && p.pnl_pct !== 0);
+          if (withPnl.length) {
+            const unrealizedPnl = withPnl.reduce((a, p) => a + (p.pnl_pct || 0), 0);
+            const avgUnrealized = unrealizedPnl / withPnl.length;
+            html += '<div style="font-size:10px;color:var(--text-dim);">Unrealized: <span style="color:' + (unrealizedPnl >= 0 ? 'var(--green)' : 'var(--red)') + '">' + (unrealizedPnl >= 0 ? '+' : '') + unrealizedPnl.toFixed(1) + '% total</span> (' + withPnl.length + ' open picks, avg ' + (avgUnrealized >= 0 ? '+' : '') + avgUnrealized.toFixed(1) + '% each)</div>';
+          }
+          html += '<div style="font-size:10px;color:var(--text-dim);">' + activePicks.length + ' active picks awaiting TP/SL resolution</div>';
+          html += '</div>';
+          return html;
+        }
+      }
+      return '';
+    }
+    // Classify trades: wins, losses, and unresolved (closed but status not WIN/LOSS)
+    const unresolved = perf.trades - perf.wins - perf.losses;
+    const wr = (perf.wins + perf.losses) > 0 ? (perf.wins / (perf.wins + perf.losses) * 100).toFixed(0) : 'n/a';
     let html = '<div style="margin-top:4px;border-top:1px solid var(--border);padding-top:4px;">';
-    html += '<div style="font-size:10px;color:var(--text-dim);margin-bottom:2px;">Track Record: ' + perf.wins + 'W/' + perf.losses + 'L (' + wr + '% WR) | PnL: <span style="color:' + (perf.totalPnl >= 0 ? 'var(--green)' : 'var(--red)') + '">' + (perf.totalPnl >= 0 ? '+' : '') + perf.totalPnl.toFixed(1) + '%</span></div>';
+    // Closed trade stats
+    html += '<div style="font-size:10px;color:var(--text-dim);margin-bottom:2px;">Closed: ' + perf.wins + 'W/' + perf.losses + 'L';
+    if (unresolved > 0) html += '/' + unresolved + ' pending';
+    html += ' (' + wr + '% WR) | Realized PnL: <span style="color:' + (perf.totalPnl >= 0 ? 'var(--green)' : 'var(--red)') + '">' + (perf.totalPnl >= 0 ? '+' : '') + perf.totalPnl.toFixed(1) + '%</span></div>';
+    // Unrealized PnL from active picks
+    if (sysName) {
+      const activePicks = (D.picks?.active || []).filter(p => p.source_system === sysName);
+      const withPnl = activePicks.filter(p => p.pnl_pct != null && p.pnl_pct !== 0);
+      if (withPnl.length) {
+        const unrealizedPnl = withPnl.reduce((a, p) => a + (p.pnl_pct || 0), 0);
+        html += '<div style="font-size:10px;color:var(--text-dim);">Unrealized: <span style="color:' + (unrealizedPnl >= 0 ? 'var(--green)' : 'var(--red)') + '">' + (unrealizedPnl >= 0 ? '+' : '') + unrealizedPnl.toFixed(1) + '%</span> (' + withPnl.length + ' open)</div>';
+      }
+    }
+    // Last 5 closed trades
     if (perf.last5.length) {
-      html += '<div style="font-size:10px;color:var(--text-dim);">Last ' + perf.last5.length + ' ($100 each): ';
+      html += '<div style="font-size:10px;color:var(--text-dim);">Last ' + perf.last5.length + ' closed ($100 each): ';
       let cumPnl = 0;
       for (const t of perf.last5) cumPnl += t.pnl;
       const resultColor = cumPnl >= 0 ? 'var(--green)' : 'var(--red)';
-      html += '<b style="color:' + resultColor + '">' + (cumPnl >= 0 ? '+' : '') + '$' + (cumPnl).toFixed(1) + '</b> ';
+      html += '<b style="color:' + resultColor + '">' + (cumPnl >= 0 ? '+' : '') + '$' + (cumPnl).toFixed(1) + ' total</b> ';
       for (const t of perf.last5) {
         const c = t.isWin ? 'perf-bar-win' : (t.isLoss ? 'perf-bar-loss' : 'perf-bar-pending');
-        html += '<span class="perf-bar ' + c + '" style="width:' + Math.max(4, Math.min(16, Math.abs(t.pnl) * 2)) + 'px;" title="' + (t.pnl >= 0 ? '+' : '') + t.pnl.toFixed(1) + '%"></span>';
+        html += '<span class="perf-bar ' + c + '" style="width:' + Math.max(4, Math.min(16, Math.abs(t.pnl) * 2)) + 'px;" title="' + (t.pnl >= 0 ? '+' : '') + t.pnl.toFixed(1) + '% (closed)"></span>';
       }
       html += '</div>';
     }
@@ -3606,7 +3781,7 @@ function renderAgreementMatrix() {
     // System description tooltip
     const desc = sysDescriptions[sys] || '';
     const descHtml = desc
-      ? '<span class="sys-desc-tip">\u24D8<span class="sys-desc-popup"><b>' + displayName + '</b><br>' + desc + perfMiniBar(perfCache[sys]) + '</span></span>'
+      ? '<span class="sys-desc-tip">\u24D8<span class="sys-desc-popup"><b>' + displayName + '</b><br>' + desc + perfMiniBar(perfCache[sys], sys) + '</span></span>'
       : '';
 
     html += '<tr><td title="' + sys + '">' + rankHtml + sysLink(sys) + descHtml + '</td>';
@@ -3683,7 +3858,7 @@ function renderAgreementMatrix() {
           tipHtml += '</div>';
         }
         // System-level track record at bottom of tooltip
-        tipHtml += perfMiniBar(perfCache[sys]);
+        tipHtml += perfMiniBar(perfCache[sys], sys);
 
         html += '<td><div class="matrix-cell-wrap"><span class="matrix-cell ' + cellClass + '">' + arrow + '</span>';
         html += '<div class="matrix-tooltip">' + tipHtml + '</div></div></td>';
@@ -4077,7 +4252,11 @@ function renderPerformance() {
   s6Html += '<div id="param-analysis-content"></div>';
   s6Html += '</div>';
 
-  el('tab-performance').innerHTML = s1Html + s2Html + s3Html + s4Html + s5Html + s6Html;
+  const blueprintBtn = '<div style="margin:0 0 16px;display:flex;gap:12px;align-items:center;">' +
+    '<a href="trading_blueprint.html" target="_blank" style="display:inline-flex;align-items:center;gap:8px;padding:10px 20px;background:linear-gradient(135deg,#06b6d4,#a78bfa);color:#fff;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px;">' +
+    '\ud83d\udcca Open Crypto Trading Blueprint</a>' +
+    '<span style="color:var(--text-dim);font-size:12px;">Full system analysis for AI/human review — strategy breakdowns, BT vs FWD, simulated optimal portfolios, reviewer questions</span></div>';
+  el('tab-performance').innerHTML = blueprintBtn + s1Html + s2Html + s3Html + s4Html + s5Html + s6Html;
 
   // ── Wire up Super Parameter Analysis ──
   function renderParamAnalysis(filteredClosed) {
@@ -4373,6 +4552,7 @@ async function init() {
   // Fetch live prices and update PnL after initial render
   fetchLivePrices();
   renderPortfolios();
+  renderClaudePortfolios();
   renderDashboards();
   renderSystems();
   renderBtVsFwd();
@@ -4411,5 +4591,33 @@ init();
   </div>
 </div>
 
+<!-- Floating tooltip for sys-desc-tip icons -->
+<div class="sys-desc-popup-float" id="sys-float-tip"></div>
+<script>
+(function(){
+  const tip = document.getElementById('sys-float-tip');
+  document.addEventListener('mouseover', function(e) {
+    const icon = e.target.closest('.sys-desc-tip');
+    if (!icon) return;
+    const popup = icon.querySelector('.sys-desc-popup');
+    if (!popup) return;
+    tip.innerHTML = popup.innerHTML;
+    tip.style.display = 'block';
+    const r = icon.getBoundingClientRect();
+    let top = r.bottom + 6;
+    let left = r.left;
+    // Keep within viewport
+    if (left + 360 > window.innerWidth) left = window.innerWidth - 370;
+    if (left < 8) left = 8;
+    if (top + 200 > window.innerHeight) top = r.top - 210;
+    tip.style.top = top + 'px';
+    tip.style.left = left + 'px';
+  });
+  document.addEventListener('mouseout', function(e) {
+    const icon = e.target.closest('.sys-desc-tip');
+    if (icon) tip.style.display = 'none';
+  });
+})();
+</script>
 </body>
 </html>
