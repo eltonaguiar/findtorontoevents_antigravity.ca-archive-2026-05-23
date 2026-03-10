@@ -2138,6 +2138,116 @@ function renderPortfolios() {
   `).join('') + '</div>';
 }
 
+// ── Claude's AI Portfolios (4-AI Consensus Firewall) ──
+function renderClaudePortfolios() {
+  const container = document.getElementById('tab-portfolios');
+  if (!container) return;
+  // Fetch Claude's portfolio data
+  fetch('data/claudes_test_dashboard.json?t=' + Date.now())
+    .then(r => r.ok ? r.json() : null)
+    .catch(() => null)
+    .then(data => {
+      if (!data || !data.portfolios) {
+        container.insertAdjacentHTML('beforeend', '<div class="empty-state" style="margin-top:30px">Claude\'s AI Portfolios: data not available</div>');
+        return;
+      }
+      const regime = data.regime || 'UNKNOWN';
+      const genAt = data.generated_at ? new Date(data.generated_at).toLocaleString() : '';
+      const ranking = data.ranking || [];
+      const ports = data.portfolios || [];
+      // Summary stats
+      const totalEquity = ports.reduce((s,p) => s + (p.equity||0), 0);
+      const totalInitial = ports.reduce((s,p) => s + (p.initial_capital||0), 0);
+      const totalPnl = totalEquity - totalInitial;
+      const totalPnlPct = totalInitial > 0 ? (totalPnl / totalInitial * 100) : 0;
+      const totalTrades = ports.reduce((s,p) => s + (p.stats?.total_trades||0), 0);
+      const avgWR = ports.filter(p=>p.stats?.total_trades>0).reduce((s,p,_,a) => s + (p.stats.win_rate||0)/a.length, 0);
+      let html = `
+        <div style="margin-top:40px;padding-top:20px;border-top:2px solid rgba(139,92,246,0.3)">
+          <h2 style="color:var(--cyan);margin-bottom:5px">Claude's AI Portfolios <span style="font-size:12px;color:#888">(4-AI Consensus Firewall)</span></h2>
+          <p style="color:#888;font-size:12px;margin-bottom:15px">15 simulated portfolios with 2-stage scoring, trailing stops, concentration limits. Regime: <b style="color:${regime==='BULLISH'?'var(--green)':regime==='BEARISH'?'var(--red)':'#f59e0b'}">${regime}</b> | Updated: ${genAt}</p>
+          <div class="stat-row" style="display:flex;gap:15px;flex-wrap:wrap;margin-bottom:20px">
+            <div class="stat-card" style="background:rgba(255,255,255,0.03);padding:12px 18px;border-radius:8px;border:1px solid rgba(255,255,255,0.08)">
+              <div style="color:#888;font-size:11px">Total Equity</div>
+              <div style="font-size:18px;font-weight:700">$${totalEquity.toLocaleString(undefined,{maximumFractionDigits:0})}</div>
+            </div>
+            <div class="stat-card" style="background:rgba(255,255,255,0.03);padding:12px 18px;border-radius:8px;border:1px solid rgba(255,255,255,0.08)">
+              <div style="color:#888;font-size:11px">Total PnL</div>
+              <div style="font-size:18px;font-weight:700;color:${totalPnl>=0?'var(--green)':'var(--red)'}">${totalPnl>=0?'+':''}$${totalPnl.toLocaleString(undefined,{maximumFractionDigits:0})} (${totalPnlPct>=0?'+':''}${totalPnlPct.toFixed(2)}%)</div>
+            </div>
+            <div class="stat-card" style="background:rgba(255,255,255,0.03);padding:12px 18px;border-radius:8px;border:1px solid rgba(255,255,255,0.08)">
+              <div style="color:#888;font-size:11px">Total Trades</div>
+              <div style="font-size:18px;font-weight:700">${totalTrades}</div>
+            </div>
+            <div class="stat-card" style="background:rgba(255,255,255,0.03);padding:12px 18px;border-radius:8px;border:1px solid rgba(255,255,255,0.08)">
+              <div style="color:#888;font-size:11px">Avg WR (closed)</div>
+              <div style="font-size:18px;font-weight:700;color:${avgWR>=50?'var(--green)':'var(--red)'}">${avgWR.toFixed(1)}%</div>
+            </div>
+          </div>`;
+      // Ranking table
+      if (ranking.length) {
+        html += `<table style="width:100%;border-collapse:collapse;margin-bottom:15px"><thead><tr style="border-bottom:1px solid rgba(255,255,255,0.1)">
+          <th style="text-align:left;padding:6px 8px;font-size:11px;color:#888">#</th>
+          <th style="text-align:left;padding:6px 8px;font-size:11px;color:#888">Portfolio</th>
+          <th style="text-align:right;padding:6px 8px;font-size:11px;color:#888">PnL %</th>
+          <th style="text-align:right;padding:6px 8px;font-size:11px;color:#888">WR</th>
+          <th style="text-align:right;padding:6px 8px;font-size:11px;color:#888">Trades</th>
+          <th style="text-align:right;padding:6px 8px;font-size:11px;color:#888">Max DD</th>
+          <th style="text-align:right;padding:6px 8px;font-size:11px;color:#888">Sharpe</th>
+          <th style="text-align:center;padding:6px 8px;font-size:11px;color:#888">Status</th>
+        </tr></thead><tbody>`;
+        ranking.forEach((r,i) => {
+          const pnlColor = r.pnl_pct > 0 ? 'var(--green)' : r.pnl_pct < 0 ? 'var(--red)' : '#888';
+          const statusBg = r.status === 'PASSED' ? 'rgba(34,197,94,0.2)' : r.status === 'BLOWN' ? 'rgba(239,68,68,0.2)' : 'rgba(255,255,255,0.05)';
+          html += `<tr style="border-bottom:1px solid rgba(255,255,255,0.04)">
+            <td style="padding:6px 8px;font-size:12px;color:#888">${i+1}</td>
+            <td style="padding:6px 8px;font-size:12px"><b>${r.name}</b></td>
+            <td style="padding:6px 8px;font-size:12px;text-align:right;color:${pnlColor};font-weight:600">${r.pnl_pct>=0?'+':''}${r.pnl_pct.toFixed(2)}%</td>
+            <td style="padding:6px 8px;font-size:12px;text-align:right">${r.win_rate.toFixed(1)}%</td>
+            <td style="padding:6px 8px;font-size:12px;text-align:right">${r.trades}</td>
+            <td style="padding:6px 8px;font-size:12px;text-align:right;color:var(--red)">${r.max_dd>0?'-'+r.max_dd.toFixed(2)+'%':'—'}</td>
+            <td style="padding:6px 8px;font-size:12px;text-align:right">${r.sharpe||'—'}</td>
+            <td style="padding:6px 8px;font-size:12px;text-align:center"><span style="padding:2px 8px;border-radius:4px;background:${statusBg};font-size:10px">${r.status}</span></td>
+          </tr>`;
+        });
+        html += '</tbody></table>';
+      }
+      // Expandable portfolio cards
+      html += '<div class="card-grid" style="margin-top:15px">';
+      ports.forEach(p => {
+        const s = p.stats || {};
+        const pnlColor = s.pnl_pct > 0 ? 'var(--green)' : s.pnl_pct < 0 ? 'var(--red)' : '#888';
+        const statusBadge = p.status === 'PASSED' ? '<span style="color:var(--green);font-weight:700">✓ PASSED</span>' : p.status === 'BLOWN' ? '<span style="color:var(--red);font-weight:700">✗ BLOWN</span>' : '<span style="color:#888">ACTIVE</span>';
+        const propLabel = p.prop_firm ? ' <span style="color:#f59e0b;font-size:10px">PROP FIRM</span>' : '';
+        html += `<div class="info-card" style="border:1px solid rgba(139,92,246,0.15)">
+          <h3>${p.name}${propLabel}</h3>
+          <div style="font-size:11px;color:#888;margin-bottom:8px">${p.description||''}</div>
+          <div class="row"><span class="lbl">Status</span><span class="val">${statusBadge}</span></div>
+          <div class="row"><span class="lbl">Equity</span><span class="val">$${Number(p.equity||0).toLocaleString(undefined,{maximumFractionDigits:0})}</span></div>
+          <div class="row"><span class="lbl">PnL</span><span class="val" style="color:${pnlColor};font-weight:600">${s.pnl_pct>=0?'+':''}${(s.pnl_pct||0).toFixed(2)}% ($${(s.pnl_usd||0).toFixed(0)})</span></div>
+          <div class="row"><span class="lbl">Win Rate</span><span class="val">${s.win_rate||0}%</span></div>
+          <div class="row"><span class="lbl">Trades</span><span class="val">${s.total_trades||0} (${s.open_positions||0} open)</span></div>
+          <div class="row"><span class="lbl">Profit Factor</span><span class="val" style="color:${(s.profit_factor||0)>=1?'var(--green)':'var(--red)'}">${(s.profit_factor||0).toFixed(2)}</span></div>
+          <div class="row"><span class="lbl">Max DD</span><span class="val" style="color:var(--red)">${s.max_drawdown_pct>0?'-'+s.max_drawdown_pct.toFixed(2)+'%':'—'}</span></div>
+          <div class="row"><span class="lbl">Commission</span><span class="val">$${(s.total_commission||0).toFixed(2)}</span></div>
+          ${p.prop_firm ? `<div class="row"><span class="lbl">Daily Loss Limit</span><span class="val">${p.daily_loss_limit_pct}%</span></div><div class="row"><span class="lbl">Resets</span><span class="val">${p.resets||0}</span></div>` : ''}
+        </div>`;
+      });
+      html += '</div>';
+      // Trading parameters box
+      html += `<div style="margin-top:20px;padding:15px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.08);border-radius:8px;font-size:12px;color:#888">
+        <b style="color:#ccc">Trading Parameters (Auditor Reference)</b><br>
+        Commission: 0.15%/side (IBKR) | Slippage: 0.05%/side | Round-trip: 0.40% | No leverage | No margin<br>
+        Exits: TP/SL + trailing stop (+5% activation, 50% lock) + time exit (7d loss, 14d max hold)<br>
+        Firewall: 4-AI consensus (Mercury+Grok+Codex+Gemini) — blocks Revival_Mutated, requires min 5 trades, WR≥35%, R:R≥1.2<br>
+        <a href="claudes_test.html" target="_blank" style="color:var(--cyan)">Open Full Dashboard →</a> |
+        <a href="trading_blueprint.html" target="_blank" style="color:var(--cyan)">Trading Blueprint v2.0 →</a>
+      </div>`;
+      html += '</div>';
+      container.insertAdjacentHTML('beforeend', html);
+    });
+}
+
 // ── Systems tab ──
 function renderSystems() {
   const sys = D.systems || [];
@@ -4442,6 +4552,7 @@ async function init() {
   // Fetch live prices and update PnL after initial render
   fetchLivePrices();
   renderPortfolios();
+  renderClaudePortfolios();
   renderDashboards();
   renderSystems();
   renderBtVsFwd();
