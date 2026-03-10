@@ -92,6 +92,13 @@ jobs:
                   ftp.storbinary("STOR index.html", f)
               print(f"Uploaded {src.stat().st_size} bytes to findtorontoevents.ca/audit/")
 
+              # Deploy Claude's Test portfolio page
+              ct = Path("audit_dashboard/claudes_test.html")
+              if ct.exists():
+                  with open(ct, "rb") as f:
+                      ftp.storbinary("STOR claudes_test.html", f)
+                  print(f"Uploaded {ct.stat().st_size} bytes to findtorontoevents.ca/audit/claudes_test.html")
+
               # Also deploy all-dashboards.html to investments/
               dash = Path("investments/all-dashboards.html")
               if dash.exists():
@@ -145,6 +152,13 @@ jobs:
               with open(src, "rb") as f:
                   ftp.storbinary("STOR index.html", f)
               print(f"Uploaded {src.stat().st_size} bytes to torontoevent.net/audit/")
+
+              # Deploy Claude's Test portfolio page
+              ct = Path("audit_dashboard/claudes_test.html")
+              if ct.exists():
+                  with open(ct, "rb") as f:
+                      ftp.storbinary("STOR claudes_test.html", f)
+                  print(f"Uploaded {ct.stat().st_size} bytes to torontoevent.net/audit/claudes_test.html")
 
               # Also deploy all-dashboards.html to investments/
               dash = Path("investments/all-dashboards.html")

@@ -674,6 +674,7 @@ const sysLinks = {
   'ml_bg_system_f': '/battleground/',
   'alpha_engine_fast': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/',
   'audit_ensemble': '/audit/',
+  'claudes_test': '/audit/claudes_test.html',
   'contrarian_evolver': '/findcryptopairs/genome.html',
   'ensemble_evolver': '/findcryptopairs/genome.html',
   'failure_evolver': '/findcryptopairs/genome.html',
@@ -3425,6 +3426,9 @@ function renderAgreementMatrix() {
       risk_reward: p.risk_reward,
       forward_wr: p.forward_wr,
       forward_trades: p.forward_trades,
+      forward_validated: p.forward_validated,
+      forward_pnl: p.forward_pnl,
+      forward_status: p.forward_status,
       ensemble_only: p.ensemble_only,
       pickScore: computePickScore(p)
     });
@@ -3571,10 +3575,29 @@ function renderAgreementMatrix() {
           tipHtml += '<span style="color:var(--green)">TP: ' + (e.tp != null ? Number(e.tp).toLocaleString(undefined,{maximumFractionDigits:6}) : '?') + '</span>';
           tipHtml += '<span style="color:var(--red)">SL: ' + (e.sl != null ? Number(e.sl).toLocaleString(undefined,{maximumFractionDigits:6}) : '?') + '</span>';
           tipHtml += '</div>';
-          if (e.confidence != null) {
-            const confPct = (e.confidence * 100).toFixed(0);
-            tipHtml += '<div>Confidence: <b style="color:var(--yellow)">' + confPct + '%</b></div>';
+          // Composite pick score + breakdown
+          const scoreColor = e.pickScore >= 0.75 ? 'var(--green)' : (e.pickScore >= 0.5 ? 'var(--yellow)' : 'var(--red)');
+          tipHtml += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:3px;">';
+          tipHtml += '<span>Score: <b style="color:' + scoreColor + '">' + (e.pickScore * 100).toFixed(0) + '%</b></span>';
+          if (e.confidence != null) tipHtml += '<span>Conf: <b style="color:var(--yellow)">' + (e.confidence * 100).toFixed(0) + '%</b></span>';
+          if (e.ml_score != null) tipHtml += '<span>ML: <b style="color:var(--purple)">' + (e.ml_score * 100).toFixed(0) + '%</b></span>';
+          if (e.confluence_score != null && e.confluence_score > 0) tipHtml += '<span style="color:var(--cyan)">Confluence</span>';
+          tipHtml += '</div>';
+          // Risk-reward
+          if (e.risk_reward != null && e.risk_reward > 0) {
+            tipHtml += '<div style="font-size:10px;color:var(--text-dim);">R:R ' + Number(e.risk_reward).toFixed(1) + 'x</div>';
           }
+          // Forward validation (universal — all picks now have this)
+          if (e.forward_trades != null && e.forward_trades > 0) {
+            const fwrColor = (e.forward_wr || 0) >= 50 ? 'var(--green)' : 'var(--red)';
+            const fwdIcon = e.forward_validated ? '\u2705' : '\u26A0\uFE0F';
+            tipHtml += '<div style="font-size:10px;color:var(--text-dim);">' + fwdIcon + ' Forward: ' + e.forward_trades + ' trades, <span style="color:' + fwrColor + '">' + (e.forward_wr || 0).toFixed(0) + '% WR</span>';
+            if (e.forward_pnl != null) tipHtml += ' | PnL: <span style="color:' + (e.forward_pnl >= 0 ? 'var(--green)' : 'var(--red)') + '">' + (e.forward_pnl >= 0 ? '+' : '') + Number(e.forward_pnl).toFixed(1) + '%</span>';
+            tipHtml += '</div>';
+          } else {
+            tipHtml += '<div style="font-size:10px;color:#666;">No forward data yet</div>';
+          }
+          if (e.ensemble_only) tipHtml += '<div style="font-size:10px;color:var(--purple);">Ensemble-only pick</div>';
           // Strategy-level track record
           if (sp && sp.trades >= 1) {
             const swr = (sp.wins / sp.trades * 100).toFixed(0);

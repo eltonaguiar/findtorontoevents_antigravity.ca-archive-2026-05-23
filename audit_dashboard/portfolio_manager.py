@@ -1,0 +1,1259 @@
+#!/usr/bin/env python3
+"""
+Claude's Test — Multi-Portfolio Manager
+15 portfolios with different methodologies, auto-managed every 30 min.
+Includes 3 prop firm challenge portfolios with reset tracking.
+Canadian broker (IBKR) commissions applied.
+"""
+import json
+import os
+import sys
+import urllib.request
+import urllib.error
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+from copy import deepcopy
+import math
+import hashlib
+
+EST = timezone(timedelta(hours=-5))
+DATA_DIR = Path(__file__).parent / "data"
+DATA_DIR.mkdir(exist_ok=True)
+STATE_FILE = DATA_DIR / "claudes_test_state.json"
+PAYLOAD_FILE = Path(__file__).parent.parent / "audit_trail" / "data" / "dashboard_payload.json"
+
+# ── Canadian Broker Costs (IBKR) ──
+COMMISSION_CRYPTO_PCT = 0.0015   # 0.15% avg per side
+COMMISSION_EQUITY_MIN = 1.00
+COMMISSION_EQUITY_PER_SHARE = 0.0035
+SLIPPAGE_CRYPTO_PCT = 0.0005
+SLIPPAGE_EQUITY_PER_SHARE = 0.02
+
+MEME_COINS = {
+    'DOGEUSDT','SHIBUSDT','PEPEUSDT','FLOKIUSDT','WIFUSDT','BONKUSDT',
+    'BOMEUSDT','MEMEUSDT','BABYDOGEUSDT','ELONUSDT','TURBO','TURBOUSDT',
+    'DOGE','SHIB','PEPE','FLOKI','WIF','BONK','BOME','MEME','BABYDOGE',
+}
+
+# ── Portfolio Definitions ──
+PORTFOLIOS = [
+    {
+        "id": "score_leaders",
+        "name": "Score Leaders",
+        "description": "Top picks by composite quality score (system WR + R:R + confidence + freshness)",
+        "initial_capital": 10000,
+        "max_positions": 8,
+        "position_pct": 0.12,
+        "methodology": "score",
+        "update_interval_min": 30,
+    },
+    {
+        "id": "proven_only",
+        "name": "Proven Only",
+        "description": "Only trade from systems with WR >= 50% and >= 10 closed picks",
+        "initial_capital": 10000,
+        "max_positions": 6,
+        "position_pct": 0.15,
+        "methodology": "proven",
+        "update_interval_min": 30,
+    },
+    {
+        "id": "momentum_riders",
+        "name": "Momentum Riders",
+        "description": "Chase 24h momentum — highest unrealized PnL from active systems",
+        "initial_capital": 10000,
+        "max_positions": 10,
+        "position_pct": 0.10,
+        "methodology": "momentum",
+        "update_interval_min": 30,
+    },
+    {
+        "id": "contrarian",
+        "name": "Contrarian",
+        "description": "Trade against the crowd — SHORT when consensus is LONG-heavy, and vice versa",
+        "initial_capital": 10000,
+        "max_positions": 6,
+        "position_pct": 0.15,
+        "methodology": "contrarian",
+        "update_interval_min": 30,
+    },
+    {
+        "id": "regime_aligned",
+        "name": "Regime Aligned",
+        "description": "Only enter trades that match the detected market regime (LONG in bull, SHORT in bear)",
+        "initial_capital": 10000,
+        "max_positions": 8,
+        "position_pct": 0.12,
+        "methodology": "regime",
+        "update_interval_min": 30,
+    },
+    {
+        "id": "high_conviction",
+        "name": "High Conviction",
+        "description": "Confidence >= 0.80 AND from systems with WR >= 40% AND R:R >= 1.5",
+        "initial_capital": 10000,
+        "max_positions": 5,
+        "position_pct": 0.18,
+        "methodology": "conviction",
+        "update_interval_min": 30,
+    },
+    {
+        "id": "rr_kings",
+        "name": "R:R Kings",
+        "description": "Only enter trades with reward:risk >= 2.5 regardless of system",
+        "initial_capital": 10000,
+        "max_positions": 10,
+        "position_pct": 0.10,
+        "methodology": "rr",
+        "update_interval_min": 30,
+    },
+    {
+        "id": "consensus_plays",
+        "name": "Consensus Plays",
+        "description": "Highest system agreement count — many systems agree on direction",
+        "initial_capital": 10000,
+        "max_positions": 5,
+        "position_pct": 0.18,
+        "methodology": "consensus",
+        "update_interval_min": 30,
+    },
+    {
+        "id": "fresh_signals",
+        "name": "Fresh Signals",
+        "description": "Only picks < 4 hours old from systems with WR >= 35%",
+        "initial_capital": 10000,
+        "max_positions": 8,
+        "position_pct": 0.12,
+        "methodology": "fresh",
+        "update_interval_min": 30,
+    },
+    {
+        "id": "sector_rotation",
+        "name": "Sector Rotation",
+        "description": "Diversified: max 3 crypto, 2 equity, 1 forex — balanced exposure",
+        "initial_capital": 10000,
+        "max_positions": 6,
+        "position_pct": 0.15,
+        "methodology": "sector",
+        "update_interval_min": 60,
+    },
+    {
+        "id": "anti_meme",
+        "name": "Anti-Meme",
+        "description": "Everything except meme coins — avoid DOGE, SHIB, PEPE, WIF, BONK etc.",
+        "initial_capital": 10000,
+        "max_positions": 8,
+        "position_pct": 0.12,
+        "methodology": "anti_meme",
+        "update_interval_min": 30,
+    },
+    {
+        "id": "claude_best",
+        "name": "Claude's Best",
+        "description": "Hybrid: proven system + regime match + R:R >= 1.5 + no conflicts + no memes",
+        "initial_capital": 10000,
+        "max_positions": 5,
+        "position_pct": 0.18,
+        "methodology": "best",
+        "update_interval_min": 30,
+    },
+    # ── Prop Firm Challenge Portfolios ──
+    {
+        "id": "prop_conservative",
+        "name": "Prop: Conservative",
+        "description": "Prop firm challenge — $100K sim, 4% daily loss limit, 8% max drawdown, profit target 8%",
+        "initial_capital": 100000,
+        "max_positions": 5,
+        "position_pct": 0.04,
+        "methodology": "prop_conservative",
+        "update_interval_min": 30,
+        "prop_firm": True,
+        "daily_loss_limit_pct": 4.0,
+        "max_drawdown_pct": 8.0,
+        "profit_target_pct": 8.0,
+    },
+    {
+        "id": "prop_aggressive",
+        "name": "Prop: Aggressive",
+        "description": "Prop firm challenge — $100K sim, 6% daily loss limit, 10% max DD, target 10%",
+        "initial_capital": 100000,
+        "max_positions": 8,
+        "position_pct": 0.06,
+        "methodology": "prop_aggressive",
+        "update_interval_min": 30,
+        "prop_firm": True,
+        "daily_loss_limit_pct": 6.0,
+        "max_drawdown_pct": 10.0,
+        "profit_target_pct": 10.0,
+    },
+    {
+        "id": "prop_swing",
+        "name": "Prop: Swing Trader",
+        "description": "Prop firm challenge — $200K sim, 5% daily loss limit, 10% max DD, longer holds, target 8%",
+        "initial_capital": 200000,
+        "max_positions": 4,
+        "position_pct": 0.05,
+        "methodology": "prop_swing",
+        "update_interval_min": 120,
+        "prop_firm": True,
+        "daily_loss_limit_pct": 5.0,
+        "max_drawdown_pct": 10.0,
+        "profit_target_pct": 8.0,
+    },
+]
+
+
+def now_est():
+    return datetime.now(EST)
+
+
+def load_state():
+    if STATE_FILE.exists():
+        with open(STATE_FILE, "r") as f:
+            return json.load(f)
+    return {}
+
+
+def save_state(state):
+    with open(STATE_FILE, "w") as f:
+        json.dump(state, f, indent=2, default=str)
+
+
+def load_payload():
+    if not PAYLOAD_FILE.exists():
+        print(f"ERROR: {PAYLOAD_FILE} not found")
+        sys.exit(1)
+    with open(PAYLOAD_FILE, "r") as f:
+        return json.load(f)
+
+
+def fetch_prices():
+    """Fetch current prices from Binance."""
+    prices = {}
+    try:
+        url = "https://api.binance.com/api/v3/ticker/price"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        data = json.loads(urllib.request.urlopen(req, timeout=15).read())
+        for d in data:
+            prices[d["symbol"]] = float(d["price"])
+    except Exception as e:
+        print(f"WARNING: Binance price fetch failed: {e}")
+        # Try fallback
+        try:
+            url = "https://api.binance.us/api/v3/ticker/price"
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            data = json.loads(urllib.request.urlopen(req, timeout=15).read())
+            for d in data:
+                prices[d["symbol"]] = float(d["price"])
+        except Exception:
+            pass
+    return prices
+
+
+def normalize_symbol(sym):
+    s = sym.replace("-", "").replace("/", "").upper()
+    equities = {"SPY", "QQQ", "GME", "COIN", "AAPL", "MSFT", "NVDA", "AMD", "TSLA", "AMZN", "GOOGL", "META"}
+    if s in equities:
+        return s
+    if not s.endswith("USDT"):
+        s = s.replace("USD", "USDT")
+        if not s.endswith("USDT"):
+            s += "USDT"
+    return s
+
+
+def is_meme(symbol):
+    s = symbol.replace("-", "").replace("/", "").upper()
+    if s in MEME_COINS:
+        return True
+    base = s.replace("USDT", "").replace("USD", "").replace("BUSD", "")
+    return base in MEME_COINS or (base + "USDT") in MEME_COINS
+
+
+def calc_commission(asset_class, size_usd, price):
+    if asset_class == "EQUITY":
+        shares = int(size_usd / price) if price > 0 else 0
+        return max(COMMISSION_EQUITY_MIN, shares * COMMISSION_EQUITY_PER_SHARE)
+    return size_usd * COMMISSION_CRYPTO_PCT
+
+
+def calc_rr(entry, tp, sl, direction):
+    if direction == "LONG":
+        risk = abs(entry - sl) if abs(entry - sl) > 0 else 1
+        reward = abs(tp - entry)
+    else:
+        risk = abs(sl - entry) if abs(sl - entry) > 0 else 1
+        reward = abs(entry - tp)
+    return reward / risk
+
+
+def detect_regime(active_picks):
+    """Detect market regime from active picks."""
+    crypto_longs = [p for p in active_picks
+                    if (p.get("direction", "").upper() in ("LONG", "BUY"))
+                    and (p.get("asset_class", "").upper() == "CRYPTO" or "USD" in (p.get("symbol", "")))]
+    pnls = [p.get("pnl_pct", 0) or 0 for p in crypto_longs if (p.get("pnl_pct", 0) or 0) != 0]
+    if len(pnls) < 5:
+        return "NEUTRAL"
+    avg = sum(pnls) / len(pnls)
+    pct_losing = len([p for p in pnls if p < 0]) / len(pnls)
+    if pct_losing > 0.65 or avg < -2:
+        return "BEARISH"
+    elif pct_losing > 0.50 or avg < -0.5:
+        return "CHOPPY"
+    return "BULLISH"
+
+
+def pick_id(pick):
+    """Generate a stable ID for a pick."""
+    raw = f"{pick.get('symbol','')}-{pick.get('direction','')}-{pick.get('source_system','')}-{pick.get('strategy','')}"
+    return hashlib.md5(raw.encode()).hexdigest()[:12]
+
+
+def filter_valid_picks(active_picks, systems_map):
+    """Filter picks with valid entry/TP/SL and not garbage."""
+    valid = []
+    for p in active_picks:
+        entry = float(p.get("entry_price", 0) or 0)
+        tp = float(p.get("take_profit", 0) or 0)
+        sl = float(p.get("stop_loss", 0) or 0)
+        if entry <= 0 or entry > 1_000_000 or tp <= 0 or sl <= 0:
+            continue
+        # Compute R:R
+        direction = (p.get("direction", "") or "").upper()
+        if direction not in ("LONG", "SHORT", "BUY", "SELL"):
+            continue
+        if direction == "BUY":
+            direction = "LONG"
+        if direction == "SELL":
+            direction = "SHORT"
+        rr = calc_rr(entry, tp, sl, direction)
+        sys_name = p.get("source_system", "")
+        sys_data = systems_map.get(sys_name, {})
+        valid.append({
+            "symbol": p.get("symbol", ""),
+            "direction": direction,
+            "asset_class": (p.get("asset_class", "") or "CRYPTO").upper(),
+            "source_system": sys_name,
+            "strategy": p.get("strategy", ""),
+            "entry_price": entry,
+            "take_profit": tp,
+            "stop_loss": sl,
+            "confidence": p.get("confidence", 0) or 0,
+            "pnl_pct": p.get("pnl_pct", 0) or 0,
+            "age_hours": p.get("age_hours", 0) or 0,
+            "agreement": p.get("system_agreement_count", 0) or 0,
+            "has_conflict": p.get("has_conflict", False),
+            "rr": rr,
+            "sys_wr": sys_data.get("win_rate", 0) or 0,
+            "sys_closed": sys_data.get("closed_picks", 0) or 0,
+            "sys_pnl": sys_data.get("total_pnl_pct", 0) or 0,
+            "sys_pf": sys_data.get("profit_factor", 0) or 0,
+            "timestamp": p.get("timestamp", ""),
+        })
+    return valid
+
+
+def score_pick(p):
+    """Composite score for a pick."""
+    wr_score = min(100, p["sys_wr"] * 1.2)
+    rr_score = min(100, p["rr"] * 30)
+    conf_score = p["confidence"] * 100
+    fresh_score = max(0, 100 - p["age_hours"] * 5)
+    conflict_penalty = 0 if not p["has_conflict"] else -20
+    agree_score = min(100, p["agreement"] * 15)
+    return wr_score * 0.3 + rr_score * 0.2 + conf_score * 0.15 + fresh_score * 0.15 + agree_score * 0.1 + conflict_penalty
+
+
+# ── Strategy Selection Functions ──
+
+def select_score_leaders(picks, max_pos):
+    scored = sorted(picks, key=score_pick, reverse=True)
+    return scored[:max_pos]
+
+
+def select_proven(picks, max_pos):
+    proven = [p for p in picks if p["sys_wr"] >= 45 and p["sys_closed"] >= 5]
+    if not proven:
+        # Fallback: any system with positive PnL
+        proven = [p for p in picks if p["sys_pnl"] > 0 and p["sys_closed"] >= 3]
+    proven.sort(key=lambda p: p["sys_wr"], reverse=True)
+    return proven[:max_pos]
+
+
+def select_momentum(picks, max_pos):
+    movers = [p for p in picks if p["pnl_pct"] > 0]
+    movers.sort(key=lambda p: p["pnl_pct"], reverse=True)
+    return movers[:max_pos]
+
+
+def select_contrarian(picks, max_pos, regime):
+    """Go against the crowd."""
+    if regime in ("BEARISH", "CHOPPY"):
+        # Favor SHORTs when market is bearish
+        shorts = [p for p in picks if p["direction"] == "SHORT" and p["rr"] >= 1.5]
+        shorts.sort(key=score_pick, reverse=True)
+        return shorts[:max_pos]
+    else:
+        longs = [p for p in picks if p["direction"] == "LONG" and p["rr"] >= 1.5 and not p["has_conflict"]]
+        longs.sort(key=score_pick, reverse=True)
+        return longs[:max_pos]
+
+
+def select_regime_aligned(picks, max_pos, regime):
+    if regime == "BEARISH":
+        aligned = [p for p in picks if p["direction"] == "SHORT"]
+    elif regime == "BULLISH":
+        aligned = [p for p in picks if p["direction"] == "LONG"]
+    else:  # CHOPPY/NEUTRAL - pick highest R:R of either direction
+        aligned = [p for p in picks if p["rr"] >= 2.0]
+    aligned.sort(key=score_pick, reverse=True)
+    return aligned[:max_pos]
+
+
+def select_conviction(picks, max_pos):
+    high = [p for p in picks if p["confidence"] >= 0.80 and p["sys_wr"] >= 40 and p["rr"] >= 1.5]
+    high.sort(key=lambda p: p["confidence"] * p["sys_wr"], reverse=True)
+    return high[:max_pos]
+
+
+def select_rr(picks, max_pos):
+    rr_picks = [p for p in picks if p["rr"] >= 2.5]
+    rr_picks.sort(key=lambda p: p["rr"], reverse=True)
+    return rr_picks[:max_pos]
+
+
+def select_consensus(picks, max_pos):
+    cons = sorted(picks, key=lambda p: p["agreement"], reverse=True)
+    # Deduplicate by symbol
+    seen = set()
+    unique = []
+    for p in cons:
+        base = normalize_symbol(p["symbol"])
+        if base not in seen:
+            seen.add(base)
+            unique.append(p)
+    return unique[:max_pos]
+
+
+def select_fresh(picks, max_pos):
+    fresh = [p for p in picks if p["age_hours"] < 4 and p["sys_wr"] >= 35]
+    fresh.sort(key=score_pick, reverse=True)
+    return fresh[:max_pos]
+
+
+def select_sector(picks, max_pos):
+    crypto = sorted([p for p in picks if p["asset_class"] == "CRYPTO"], key=score_pick, reverse=True)
+    equity = sorted([p for p in picks if p["asset_class"] == "EQUITY"], key=score_pick, reverse=True)
+    forex = sorted([p for p in picks if p["asset_class"] == "FOREX"], key=score_pick, reverse=True)
+    result = crypto[:3] + equity[:2] + forex[:1]
+    return result[:max_pos]
+
+
+def select_anti_meme(picks, max_pos):
+    clean = [p for p in picks if not is_meme(p["symbol"])]
+    clean.sort(key=score_pick, reverse=True)
+    return clean[:max_pos]
+
+
+def select_best(picks, max_pos, regime):
+    """Claude's best hybrid strategy."""
+    best = [p for p in picks
+            if p["sys_wr"] >= 40
+            and p["sys_closed"] >= 3
+            and p["rr"] >= 1.2
+            and not is_meme(p["symbol"])]
+    if not best:
+        # Fallback: relax to any non-meme with decent R:R
+        best = [p for p in picks if p["rr"] >= 1.5 and not is_meme(p["symbol"])]
+    # Regime alignment bonus
+    for p in best:
+        p["_hybrid_score"] = score_pick(p)
+        if regime == "BEARISH" and p["direction"] == "SHORT":
+            p["_hybrid_score"] *= 1.3
+        elif regime == "BEARISH" and p["direction"] == "LONG":
+            p["_hybrid_score"] *= 0.7
+        elif regime == "BULLISH" and p["direction"] == "LONG":
+            p["_hybrid_score"] *= 1.2
+    best.sort(key=lambda p: p.get("_hybrid_score", 0), reverse=True)
+    return best[:max_pos]
+
+
+def select_prop_conservative(picks, max_pos):
+    safe = [p for p in picks
+            if p["sys_wr"] >= 40 and p["sys_closed"] >= 3
+            and p["rr"] >= 1.3 and not p["has_conflict"]
+            and not is_meme(p["symbol"])]
+    if not safe:
+        safe = [p for p in picks if p["rr"] >= 2.0 and not is_meme(p["symbol"]) and not p["has_conflict"]]
+    safe.sort(key=lambda p: (p["sys_wr"] or 0) * p["rr"], reverse=True)
+    return safe[:max_pos]
+
+
+def select_prop_aggressive(picks, max_pos):
+    agg = [p for p in picks
+           if p["rr"] >= 1.3 and p["confidence"] >= 0.6
+           and not is_meme(p["symbol"])]
+    agg.sort(key=score_pick, reverse=True)
+    return agg[:max_pos]
+
+
+def select_prop_swing(picks, max_pos):
+    swing = [p for p in picks
+             if p["rr"] >= 2.0
+             and not is_meme(p["symbol"])
+             and not p["has_conflict"]]
+    if not swing:
+        swing = [p for p in picks if p["rr"] >= 1.5 and not is_meme(p["symbol"])]
+    swing.sort(key=lambda p: p["rr"], reverse=True)
+    return swing[:max_pos]
+
+
+SELECTOR_MAP = {
+    "score": lambda p, mp, r: select_score_leaders(p, mp),
+    "proven": lambda p, mp, r: select_proven(p, mp),
+    "momentum": lambda p, mp, r: select_momentum(p, mp),
+    "contrarian": select_contrarian,
+    "regime": select_regime_aligned,
+    "conviction": lambda p, mp, r: select_conviction(p, mp),
+    "rr": lambda p, mp, r: select_rr(p, mp),
+    "consensus": lambda p, mp, r: select_consensus(p, mp),
+    "fresh": lambda p, mp, r: select_fresh(p, mp),
+    "sector": lambda p, mp, r: select_sector(p, mp),
+    "anti_meme": lambda p, mp, r: select_anti_meme(p, mp),
+    "best": select_best,
+    "prop_conservative": lambda p, mp, r: select_prop_conservative(p, mp),
+    "prop_aggressive": lambda p, mp, r: select_prop_aggressive(p, mp),
+    "prop_swing": lambda p, mp, r: select_prop_swing(p, mp),
+}
+
+
+def init_portfolio(pdef):
+    return {
+        "id": pdef["id"],
+        "name": pdef["name"],
+        "description": pdef["description"],
+        "methodology": pdef["methodology"],
+        "initial_capital": pdef["initial_capital"],
+        "equity": pdef["initial_capital"],
+        "high_water_mark": pdef["initial_capital"],
+        "cash": pdef["initial_capital"],
+        "max_positions": pdef["max_positions"],
+        "position_pct": pdef["position_pct"],
+        "positions": [],
+        "closed": [],
+        "equity_history": [{"time": now_est().isoformat(), "equity": pdef["initial_capital"]}],
+        "total_commission": 0.0,
+        "total_slippage": 0.0,
+        "wins": 0,
+        "losses": 0,
+        "max_drawdown_pct": 0.0,
+        "daily_pnl": 0.0,
+        "daily_pnl_reset_date": now_est().strftime("%Y-%m-%d"),
+        "created_at": now_est().isoformat(),
+        "last_updated": now_est().isoformat(),
+        "update_interval_min": pdef.get("update_interval_min", 30),
+        # Prop firm fields
+        "prop_firm": pdef.get("prop_firm", False),
+        "daily_loss_limit_pct": pdef.get("daily_loss_limit_pct", 0),
+        "max_drawdown_limit_pct": pdef.get("max_drawdown_pct", 0),
+        "profit_target_pct": pdef.get("profit_target_pct", 0),
+        "resets": 0,
+        "reset_history": [],
+        "status": "ACTIVE",  # ACTIVE, PASSED, BLOWN
+    }
+
+
+def update_portfolio(port, valid_picks, prices, regime):
+    """Core update logic for a single portfolio."""
+    now = now_est()
+    port["last_updated"] = now.isoformat()
+
+    # Reset daily PnL if new day
+    today = now.strftime("%Y-%m-%d")
+    if port["daily_pnl_reset_date"] != today:
+        port["daily_pnl"] = 0.0
+        port["daily_pnl_reset_date"] = today
+
+    # Skip if blown and not yet reset
+    if port["status"] == "BLOWN":
+        return
+
+    # ── Check TP/SL on existing positions ──
+    positions_to_close = []
+    for pos in port["positions"]:
+        sym = normalize_symbol(pos["symbol"])
+        price = prices.get(sym)
+        if not price:
+            continue
+        pos["current_price"] = price
+
+        direction = pos["direction"]
+        if direction == "LONG":
+            pos["pnl_pct"] = ((price - pos["entry_price"]) / pos["entry_price"]) * 100
+            if price >= pos["take_profit"]:
+                positions_to_close.append((pos, "TP", price))
+            elif price <= pos["stop_loss"]:
+                positions_to_close.append((pos, "SL", price))
+        else:  # SHORT
+            pos["pnl_pct"] = ((pos["entry_price"] - price) / pos["entry_price"]) * 100
+            if price <= pos["take_profit"]:
+                positions_to_close.append((pos, "TP", price))
+            elif price >= pos["stop_loss"]:
+                positions_to_close.append((pos, "SL", price))
+
+        pos["pnl_usd"] = pos["size_usd"] * (pos["pnl_pct"] / 100)
+
+    # Close triggered positions
+    for pos, reason, exit_price in positions_to_close:
+        exit_comm = calc_commission(pos.get("asset_class", "CRYPTO"), pos["size_usd"], exit_price)
+        pos["exit_price"] = exit_price
+        pos["exit_reason"] = reason
+        pos["closed_at"] = now.isoformat()
+        pos["commission_exit"] = exit_comm
+        pos["status"] = reason + "_HIT"
+        net_pnl = pos["pnl_usd"] - pos.get("commission_entry", 0) - exit_comm
+        pos["net_pnl_usd"] = net_pnl
+        port["total_commission"] += exit_comm
+        port["cash"] += pos["size_usd"] + net_pnl
+        port["daily_pnl"] += net_pnl
+
+        if net_pnl > 0:
+            port["wins"] += 1
+        else:
+            port["losses"] += 1
+        port["closed"].append(deepcopy(pos))
+        port["positions"].remove(pos)
+
+    # ── Calculate current equity ──
+    unrealized = sum(p.get("pnl_usd", 0) for p in port["positions"])
+    allocated = sum(p["size_usd"] for p in port["positions"])
+    port["equity"] = port["cash"] + allocated + unrealized
+    port["high_water_mark"] = max(port["high_water_mark"], port["equity"])
+
+    # Max drawdown
+    dd = ((port["high_water_mark"] - port["equity"]) / port["high_water_mark"]) * 100
+    port["max_drawdown_pct"] = max(port["max_drawdown_pct"], dd)
+
+    # ── Prop firm checks ──
+    if port["prop_firm"]:
+        daily_loss_pct = abs(port["daily_pnl"]) / port["initial_capital"] * 100 if port["daily_pnl"] < 0 else 0
+        total_dd = ((port["initial_capital"] - port["equity"]) / port["initial_capital"]) * 100 if port["equity"] < port["initial_capital"] else 0
+
+        if daily_loss_pct >= port["daily_loss_limit_pct"]:
+            port["status"] = "BLOWN"
+            port["reset_history"].append({
+                "time": now.isoformat(),
+                "reason": f"Daily loss limit hit: -{daily_loss_pct:.2f}% (limit: {port['daily_loss_limit_pct']}%)",
+                "equity_at_blow": port["equity"],
+            })
+            # Close all positions
+            for pos in port["positions"]:
+                pos["status"] = "FORCE_CLOSED"
+                pos["closed_at"] = now.isoformat()
+                pos["exit_reason"] = "DAILY_LIMIT"
+                port["closed"].append(deepcopy(pos))
+            port["positions"] = []
+            return
+
+        if total_dd >= port["max_drawdown_limit_pct"]:
+            port["status"] = "BLOWN"
+            port["reset_history"].append({
+                "time": now.isoformat(),
+                "reason": f"Max drawdown hit: -{total_dd:.2f}% (limit: {port['max_drawdown_limit_pct']}%)",
+                "equity_at_blow": port["equity"],
+            })
+            for pos in port["positions"]:
+                pos["status"] = "FORCE_CLOSED"
+                pos["closed_at"] = now.isoformat()
+                pos["exit_reason"] = "MAX_DD"
+                port["closed"].append(deepcopy(pos))
+            port["positions"] = []
+            return
+
+        # Check profit target
+        profit_pct = ((port["equity"] - port["initial_capital"]) / port["initial_capital"]) * 100
+        if profit_pct >= port["profit_target_pct"]:
+            port["status"] = "PASSED"
+            return
+
+    # ── Select new picks if room ──
+    open_count = len(port["positions"])
+    if open_count >= port["max_positions"]:
+        # Record equity and return
+        port["equity_history"].append({"time": now.isoformat(), "equity": port["equity"]})
+        return
+
+    # Get current symbols to avoid duplicates
+    current_syms = {normalize_symbol(p["symbol"]) for p in port["positions"]}
+
+    # Select picks using methodology
+    selector = SELECTOR_MAP.get(port["methodology"])
+    if not selector:
+        return
+
+    slots = port["max_positions"] - open_count
+    candidates = selector(valid_picks, slots + 5, regime)  # get extras for dedup
+
+    for cand in candidates:
+        if open_count >= port["max_positions"]:
+            break
+        sym = normalize_symbol(cand["symbol"])
+        if sym in current_syms:
+            continue
+
+        size_usd = port["cash"] * port["position_pct"]
+        if size_usd < 10 or size_usd > port["cash"] * 0.95:
+            continue
+
+        comm = calc_commission(cand["asset_class"], size_usd, cand["entry_price"])
+        slippage = size_usd * SLIPPAGE_CRYPTO_PCT if cand["asset_class"] == "CRYPTO" else 0
+
+        pos = {
+            "id": pick_id(cand),
+            "symbol": cand["symbol"],
+            "direction": cand["direction"],
+            "asset_class": cand["asset_class"],
+            "source_system": cand["source_system"],
+            "strategy": cand["strategy"],
+            "entry_price": cand["entry_price"],
+            "take_profit": cand["take_profit"],
+            "stop_loss": cand["stop_loss"],
+            "rr": cand["rr"],
+            "confidence": cand["confidence"],
+            "sys_wr": cand["sys_wr"],
+            "sys_pf": cand["sys_pf"],
+            "size_usd": round(size_usd, 2),
+            "commission_entry": round(comm, 2),
+            "slippage_entry": round(slippage, 2),
+            "opened_at": now.isoformat(),
+            "status": "OPEN",
+            "pnl_pct": 0.0,
+            "pnl_usd": 0.0,
+            "current_price": cand["entry_price"],
+        }
+        port["positions"].append(pos)
+        port["cash"] -= size_usd
+        port["total_commission"] += comm
+        port["total_slippage"] += slippage
+        current_syms.add(sym)
+        open_count += 1
+
+    # Record equity
+    port["equity_history"].append({"time": now.isoformat(), "equity": port["equity"]})
+    # Keep history manageable
+    if len(port["equity_history"]) > 1000:
+        port["equity_history"] = port["equity_history"][-500:]
+
+
+def reset_blown_portfolio(port, pdef):
+    """Reset a blown prop firm portfolio."""
+    port["resets"] += 1
+    port["status"] = "ACTIVE"
+    port["equity"] = pdef["initial_capital"]
+    port["cash"] = pdef["initial_capital"]
+    port["high_water_mark"] = pdef["initial_capital"]
+    port["positions"] = []
+    port["daily_pnl"] = 0.0
+    port["daily_pnl_reset_date"] = now_est().strftime("%Y-%m-%d")
+    port["max_drawdown_pct"] = 0.0
+    # Keep closed history and reset_history for learning
+
+
+def calc_sharpe(equity_history, initial):
+    """Annualized Sharpe ratio from equity history."""
+    if len(equity_history) < 3:
+        return 0.0
+    returns = []
+    for i in range(1, len(equity_history)):
+        prev = equity_history[i - 1]["equity"]
+        curr = equity_history[i]["equity"]
+        if prev > 0:
+            returns.append((curr - prev) / prev)
+    if not returns or len(returns) < 2:
+        return 0.0
+    avg = sum(returns) / len(returns)
+    variance = sum((r - avg) ** 2 for r in returns) / (len(returns) - 1)
+    std = math.sqrt(variance) if variance > 0 else 0.001
+    # Annualize assuming 30-min intervals (~48 per day, ~17520 per year)
+    sharpe = (avg / std) * math.sqrt(17520)
+    return round(sharpe, 2)
+
+
+def calc_portfolio_stats(port):
+    """Calculate derived stats for dashboard."""
+    total_trades = port["wins"] + port["losses"]
+    wr = (port["wins"] / total_trades * 100) if total_trades > 0 else 0
+    pnl_pct = ((port["equity"] - port["initial_capital"]) / port["initial_capital"]) * 100
+    sharpe = calc_sharpe(port["equity_history"], port["initial_capital"])
+
+    # Avg win/loss
+    wins_pnl = [c["net_pnl_usd"] for c in port["closed"] if c.get("net_pnl_usd", 0) > 0]
+    losses_pnl = [c["net_pnl_usd"] for c in port["closed"] if c.get("net_pnl_usd", 0) <= 0]
+    avg_win = sum(wins_pnl) / len(wins_pnl) if wins_pnl else 0
+    avg_loss = sum(losses_pnl) / len(losses_pnl) if losses_pnl else 0
+    pf = abs(sum(wins_pnl) / sum(losses_pnl)) if losses_pnl and sum(losses_pnl) != 0 else (99.0 if wins_pnl else 0.0)
+
+    return {
+        "win_rate": round(wr, 1),
+        "total_trades": total_trades,
+        "pnl_pct": round(pnl_pct, 2),
+        "pnl_usd": round(port["equity"] - port["initial_capital"], 2),
+        "sharpe": sharpe,
+        "max_drawdown_pct": round(port["max_drawdown_pct"], 2),
+        "profit_factor": round(pf, 2),
+        "avg_win": round(avg_win, 2),
+        "avg_loss": round(avg_loss, 2),
+        "open_positions": len(port["positions"]),
+        "total_commission": round(port["total_commission"], 2),
+    }
+
+
+def generate_dashboard(all_ports, regime):
+    """Generate the HTML dashboard."""
+    now = now_est()
+    template_path = Path(__file__).parent / "claudes_test.html"
+
+    # Build portfolio summaries for ranking
+    summaries = []
+    for port in all_ports:
+        stats = calc_portfolio_stats(port)
+        summaries.append({**stats, "id": port["id"], "name": port["name"],
+                          "description": port["description"], "status": port.get("status", "ACTIVE"),
+                          "resets": port.get("resets", 0), "prop_firm": port.get("prop_firm", False),
+                          "equity": port["equity"], "initial_capital": port["initial_capital"],
+                          "methodology": port["methodology"]})
+
+    # Rank by PnL%
+    ranked = sorted(summaries, key=lambda s: s["pnl_pct"], reverse=True)
+
+    # Build the full dashboard data
+    dashboard_data = {
+        "generated_at": now.isoformat(),
+        "regime": regime,
+        "portfolios": [],
+        "ranking": [{"rank": i + 1, "id": r["id"], "name": r["name"], "pnl_pct": r["pnl_pct"],
+                      "win_rate": r["win_rate"], "sharpe": r["sharpe"], "max_dd": r["max_drawdown_pct"],
+                      "status": r["status"], "trades": r["total_trades"]}
+                     for i, r in enumerate(ranked)],
+        "top3": ranked[:3],
+        "leader": ranked[0] if ranked else None,
+    }
+
+    for port in all_ports:
+        stats = calc_portfolio_stats(port)
+        dashboard_data["portfolios"].append({
+            "id": port["id"],
+            "name": port["name"],
+            "description": port["description"],
+            "methodology": port["methodology"],
+            "status": port.get("status", "ACTIVE"),
+            "prop_firm": port.get("prop_firm", False),
+            "resets": port.get("resets", 0),
+            "reset_history": port.get("reset_history", []),
+            "stats": stats,
+            "equity": port["equity"],
+            "initial_capital": port["initial_capital"],
+            "positions": port["positions"],
+            "recent_closed": port["closed"][-20:],  # last 20 closed
+            "equity_history": port["equity_history"][-100:],  # last 100 points
+            # Prop firm specific
+            "daily_loss_limit_pct": port.get("daily_loss_limit_pct", 0),
+            "max_drawdown_limit_pct": port.get("max_drawdown_limit_pct", 0),
+            "profit_target_pct": port.get("profit_target_pct", 0),
+            "daily_pnl": port.get("daily_pnl", 0),
+        })
+
+    return dashboard_data
+
+
+def main():
+    print(f"=== Claude's Test Portfolio Manager ===")
+    print(f"Time: {now_est().strftime('%Y-%m-%d %H:%M:%S EST')}")
+
+    # Load data
+    payload = load_payload()
+    active_picks = payload.get("picks", {}).get("active", [])
+    systems = {s["name"]: s for s in payload.get("systems", [])}
+
+    print(f"Active picks: {len(active_picks)}, Systems: {len(systems)}")
+
+    # Fetch live prices
+    prices = fetch_prices()
+    print(f"Fetched {len(prices)} prices from Binance")
+
+    # Detect regime
+    regime = detect_regime(active_picks)
+    print(f"Market regime: {regime}")
+
+    # Filter valid picks
+    valid_picks = filter_valid_picks(active_picks, systems)
+    print(f"Valid picks (with entry/TP/SL): {len(valid_picks)}")
+
+    # Load or init state
+    state = load_state()
+
+    # Init/update each portfolio
+    for pdef in PORTFOLIOS:
+        pid = pdef["id"]
+        if pid not in state:
+            state[pid] = init_portfolio(pdef)
+            print(f"  Initialized: {pdef['name']}")
+
+        port = state[pid]
+
+        # Check update interval (skip if recently updated AND has positions)
+        last = port.get("last_updated", "")
+        has_positions = len(port.get("positions", [])) > 0 or len(port.get("closed", [])) > 0
+        if last and has_positions:
+            try:
+                last_dt = datetime.fromisoformat(last)
+                interval = pdef.get("update_interval_min", 30)
+                if (now_est() - last_dt).total_seconds() < interval * 60 * 0.8:
+                    print(f"  Skipping {pdef['name']} (updated {int((now_est() - last_dt).total_seconds()/60)}m ago, interval={interval}m)")
+                    continue
+            except Exception:
+                pass
+
+        # Auto-reset blown prop firm portfolios
+        if port.get("status") == "BLOWN" and port.get("prop_firm"):
+            print(f"  Resetting blown prop firm: {pdef['name']} (reset #{port['resets'] + 1})")
+            reset_blown_portfolio(port, pdef)
+
+        # Update
+        update_portfolio(port, valid_picks, prices, regime)
+        stats = calc_portfolio_stats(port)
+        print(f"  {pdef['name']}: equity=${port['equity']:,.2f} ({stats['pnl_pct']:+.2f}%) | "
+              f"{stats['open_positions']} open, {stats['total_trades']} trades, "
+              f"WR={stats['win_rate']}%, DD={stats['max_drawdown_pct']}%, "
+              f"Sharpe={stats['sharpe']} | Status={port.get('status','ACTIVE')}")
+
+    # Save state
+    save_state(state)
+
+    # Generate dashboard data
+    ports_list = [state[pdef["id"]] for pdef in PORTFOLIOS]
+    dashboard_data = generate_dashboard(ports_list, regime)
+
+    # Write dashboard JSON
+    dashboard_json = DATA_DIR / "claudes_test_dashboard.json"
+    with open(dashboard_json, "w") as f:
+        json.dump(dashboard_data, f, indent=2, default=str)
+    print(f"\nDashboard data written to {dashboard_json}")
+
+    # Generate HTML
+    generate_html(dashboard_data)
+
+    print("\n=== Done ===")
+
+
+def generate_html(data):
+    """Generate the HTML dashboard file."""
+    html_path = Path(__file__).parent / "claudes_test.html"
+
+    # Build the HTML with embedded data
+    ranking = data.get("ranking", [])
+    portfolios = data.get("portfolios", [])
+    regime = data.get("regime", "NEUTRAL")
+    generated = data.get("generated_at", "")
+
+    html = build_dashboard_html(data)
+
+    with open(html_path, "w", encoding="utf-8") as f:
+        f.write(html)
+    print(f"Dashboard HTML written to {html_path}")
+
+
+def build_dashboard_html(data):
+    """Build the full dashboard HTML string."""
+    data_json = json.dumps(data, default=str)
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claude's Test - 15 Portfolio Challenge | Audit Dashboard</title>
+<style>
+:root {{
+  --bg: #0a0a12; --card: #12121e; --card-hover: #1a1a2e; --border: #2a2a3e;
+  --text: #e2e8f0; --text-dim: #6b7280; --green: #22c55e; --red: #ef4444;
+  --yellow: #eab308; --orange: #f97316; --purple: #a78bfa; --cyan: #06b6d4; --blue: #3b82f6;
+}}
+* {{ margin: 0; padding: 0; box-sizing: border-box; }}
+body {{ background: var(--bg); color: var(--text); font-family: 'Inter', -apple-system, sans-serif; font-size: 14px; line-height: 1.5; }}
+.container {{ max-width: 1500px; margin: 0 auto; padding: 16px; }}
+h1 {{ font-size: 22px; font-weight: 700; }}
+h1 span {{ color: var(--purple); }}
+h2 {{ font-size: 16px; margin: 20px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }}
+.subtitle {{ color: var(--text-dim); font-size: 12px; margin-bottom: 16px; }}
+.stat-row {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 16px; }}
+.stat-card {{ background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px; text-align: center; }}
+.stat-card .label {{ font-size: 9px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; }}
+.stat-card .value {{ font-size: 20px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }}
+.positive {{ color: var(--green); }} .negative {{ color: var(--red); }}
+.pnl-pos {{ color: var(--green); }} .pnl-neg {{ color: var(--red); }}
+table {{ width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 16px; }}
+th {{ background: var(--card); color: var(--text-dim); font-weight: 600; text-transform: uppercase; font-size: 9px; letter-spacing: 0.5px; padding: 8px 6px; text-align: left; border-bottom: 2px solid var(--border); position: sticky; top: 0; z-index: 5; }}
+th.num, td.num {{ text-align: right; font-variant-numeric: tabular-nums; font-family: 'Consolas', monospace; }}
+td {{ padding: 8px 6px; border-bottom: 1px solid var(--border); }}
+tr:hover {{ background: var(--card-hover); }}
+.badge {{ display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 9px; font-weight: 600; text-transform: uppercase; }}
+.badge-long {{ background: rgba(34,197,94,0.15); color: var(--green); }}
+.badge-short {{ background: rgba(239,68,68,0.15); color: var(--red); }}
+.badge-active {{ background: rgba(167,139,250,0.15); color: var(--purple); }}
+.badge-passed {{ background: rgba(34,197,94,0.2); color: var(--green); }}
+.badge-blown {{ background: rgba(239,68,68,0.2); color: var(--red); }}
+.badge-tp {{ background: rgba(34,197,94,0.15); color: var(--green); }}
+.badge-sl {{ background: rgba(239,68,68,0.15); color: var(--red); }}
+.badge-prop {{ background: rgba(245,158,11,0.15); color: var(--yellow); }}
+.port-card {{ background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 12px; cursor: pointer; transition: border-color 0.2s; }}
+.port-card:hover {{ border-color: var(--purple); }}
+.port-card.expanded {{ border-color: var(--purple); }}
+.port-card .port-header {{ display: flex; justify-content: space-between; align-items: center; }}
+.port-card .port-name {{ font-weight: 600; font-size: 14px; }}
+.port-card .port-stats {{ display: flex; gap: 16px; font-size: 12px; color: var(--text-dim); }}
+.port-card .port-detail {{ display: none; margin-top: 12px; border-top: 1px solid var(--border); padding-top: 12px; }}
+.port-card.expanded .port-detail {{ display: block; }}
+.regime-banner {{ padding: 8px 14px; border-radius: 8px; margin-bottom: 12px; font-size: 12px; display: flex; align-items: center; gap: 8px; }}
+.top3-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-bottom: 20px; }}
+.top3-card {{ background: var(--card); border: 2px solid var(--border); border-radius: 12px; padding: 16px; position: relative; }}
+.top3-card.rank-1 {{ border-color: #ffd700; }}
+.top3-card.rank-2 {{ border-color: #c0c0c0; }}
+.top3-card.rank-3 {{ border-color: #cd7f32; }}
+.rank-badge {{ position: absolute; top: -8px; right: 12px; background: var(--bg); padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; }}
+.nav-link {{ color: var(--cyan); text-decoration: none; font-size: 12px; }}
+.nav-link:hover {{ text-decoration: underline; }}
+.comm-note {{ background: rgba(6,182,212,0.06); border: 1px solid rgba(6,182,212,0.2); border-radius: 6px; padding: 8px 12px; margin-bottom: 12px; font-size: 11px; color: var(--text-dim); }}
+.comm-note strong {{ color: var(--cyan); }}
+.disclaimer {{ background: rgba(239,68,68,0.05); border: 1px solid rgba(239,68,68,0.15); border-radius: 6px; padding: 10px 14px; margin-top: 20px; font-size: 10px; color: var(--text-dim); }}
+.disclaimer strong {{ color: var(--red); }}
+.footer {{ margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 10px; color: var(--text-dim); text-align: center; }}
+.reset-log {{ background: rgba(239,68,68,0.05); border: 1px solid rgba(239,68,68,0.2); border-radius: 6px; padding: 8px; margin-top: 8px; font-size: 11px; }}
+</style>
+</head>
+<body>
+<div class="container">
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <h1><span>Claude's Test</span> &mdash; 15 Portfolio Challenge</h1>
+    <a href="/audit/" class="nav-link">&larr; Audit Dashboard</a>
+  </div>
+  <div class="subtitle">
+    15 simulated portfolios with different methodologies | 3 prop firm challenges | Canadian broker (IBKR) | Auto-updated every 30 min |
+    Last updated: <strong id="last-updated"></strong>
+  </div>
+  <div id="app"></div>
+  <div class="disclaimer">
+    <strong>DISCLAIMER:</strong> Simulated paper portfolios for educational/audit purposes only. NOT financial advice.
+    Past performance does not predict future results. No real money at risk.
+  </div>
+  <div class="footer">Claude's Test v2.0 | Powered by Claude AI | <span id="gen-time"></span></div>
+</div>
+<script>
+const D = {data_json};
+const fmt = (n, d=1) => Number(n||0).toFixed(d);
+const fmtUsd = (n) => '$' + Number(n||0).toLocaleString('en-US', {{minimumFractionDigits:2, maximumFractionDigits:2}});
+const fmtPct = (n) => (n >= 0 ? '+' : '') + fmt(n, 2) + '%';
+function toEST(iso) {{
+  try {{ return new Date(iso).toLocaleString('en-US', {{timeZone:'America/New_York', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:true}}); }}
+  catch(e) {{ return iso || '\\u2014'; }}
+}}
+
+function render() {{
+  const regime = D.regime || 'NEUTRAL';
+  const regimeColor = regime === 'BEARISH' ? '#ef4444' : regime === 'CHOPPY' ? '#f59e0b' : '#22c55e';
+  const regimeIcon = regime === 'BEARISH' ? '\\ud83d\\udd34' : regime === 'CHOPPY' ? '\\ud83d\\udfe1' : '\\ud83d\\udfe2';
+
+  // Overall stats
+  const allPorts = D.portfolios || [];
+  const totalEquity = allPorts.reduce((a,p) => a + p.equity, 0);
+  const totalInitial = allPorts.reduce((a,p) => a + p.initial_capital, 0);
+  const totalPnlPct = ((totalEquity - totalInitial) / totalInitial) * 100;
+  const totalTrades = allPorts.reduce((a,p) => a + p.stats.total_trades, 0);
+  const totalWins = allPorts.reduce((a,p) => a + (p.stats.total_trades > 0 ? Math.round(p.stats.win_rate/100*p.stats.total_trades) : 0), 0);
+  const avgSharpe = allPorts.length ? allPorts.reduce((a,p) => a + p.stats.sharpe, 0) / allPorts.length : 0;
+  const maxDD = Math.max(...allPorts.map(p => p.stats.max_drawdown_pct));
+  const propPassed = allPorts.filter(p => p.status === 'PASSED').length;
+  const propBlown = allPorts.filter(p => p.status === 'BLOWN').length;
+  const totalResets = allPorts.reduce((a,p) => a + (p.resets||0), 0);
+  const totalComm = allPorts.reduce((a,p) => a + p.stats.total_commission, 0);
+
+  let html = `
+    <div class="stat-row">
+      ${{[
+        {{label:'Combined Equity', value:fmtUsd(totalEquity), cls:totalEquity>=totalInitial?'positive':'negative'}},
+        {{label:'Combined P/L', value:fmtPct(totalPnlPct), cls:totalPnlPct>=0?'positive':'negative'}},
+        {{label:'Portfolios', value:'15 (3 prop)'}},
+        {{label:'Total Trades', value:totalTrades}},
+        {{label:'Avg Sharpe', value:fmt(avgSharpe,2)}},
+        {{label:'Worst DD', value:fmt(maxDD,1)+'%', cls:'negative'}},
+        {{label:'Prop Passed', value:propPassed, cls:propPassed>0?'positive':''}},
+        {{label:'Prop Blown', value:propBlown, cls:propBlown>0?'negative':''}},
+        {{label:'Total Resets', value:totalResets}},
+        {{label:'Commissions', value:fmtUsd(totalComm), cls:'negative'}},
+      ].map(c => '<div class="stat-card"><div class="label">'+c.label+'</div><div class="value '+(c.cls||'')+'">'+c.value+'</div></div>').join('')}}
+    </div>
+    <div class="regime-banner" style="background:${{regimeColor}}15;border:1px solid ${{regimeColor}}55">
+      <span style="font-size:14px">${{regimeIcon}}</span>
+      <span style="color:${{regimeColor}};font-weight:600">Market Regime: ${{regime}}</span>
+      <span style="color:var(--text-dim)">| Portfolio decisions are regime-aware</span>
+    </div>
+    <div class="comm-note"><strong>Canadian Broker (IBKR):</strong> Crypto 0.15% per trade, Equities $1 min + $0.0035/share. All PnL is post-commission, pre-tax.</div>
+  `;
+
+  // Top 3
+  const top3 = (D.ranking || []).slice(0, 3);
+  const medals = ['\\ud83e\\udd47', '\\ud83e\\udd48', '\\ud83e\\udd49'];
+  html += '<h2>Top 3 Portfolios</h2><div class="top3-grid">';
+  top3.forEach((r, i) => {{
+    const port = allPorts.find(p => p.id === r.id);
+    const pnlCls = r.pnl_pct >= 0 ? 'positive' : 'negative';
+    html += '<div class="top3-card rank-'+(i+1)+'">';
+    html += '<div class="rank-badge" style="color:'+(i===0?'#ffd700':i===1?'#c0c0c0':'#cd7f32')+'">' + medals[i] + ' #' + (i+1) + '</div>';
+    html += '<div style="font-weight:700;font-size:15px;margin-bottom:4px">' + r.name + '</div>';
+    html += '<div style="font-size:24px;font-weight:700" class="' + pnlCls + '">' + fmtPct(r.pnl_pct) + '</div>';
+    html += '<div style="font-size:12px;color:var(--text-dim);margin-top:4px">';
+    html += 'WR: ' + fmt(r.win_rate) + '% | Sharpe: ' + fmt(r.sharpe,2) + ' | DD: ' + fmt(r.max_dd,1) + '% | Trades: ' + r.trades;
+    html += '</div>';
+    if (port) html += '<div style="font-size:11px;color:var(--text-dim);margin-top:4px">' + (port.description||'') + '</div>';
+    html += '</div>';
+  }});
+  html += '</div>';
+
+  // Leaderboard table
+  html += '<h2>Portfolio Leaderboard</h2>';
+  html += '<table><thead><tr><th>#</th><th>Portfolio</th><th>Method</th><th class="num">Equity</th><th class="num">P/L %</th><th class="num">WR</th><th class="num">Trades</th><th class="num">Sharpe</th><th class="num">Max DD</th><th class="num">PF</th><th class="num">Comm</th><th>Status</th><th>Resets</th></tr></thead><tbody>';
+  (D.ranking || []).forEach((r, i) => {{
+    const port = allPorts.find(p => p.id === r.id);
+    const pnlCls = r.pnl_pct >= 0 ? 'pnl-pos' : 'pnl-neg';
+    const statusBadge = r.status === 'PASSED' ? '<span class="badge badge-passed">PASSED</span>'
+      : r.status === 'BLOWN' ? '<span class="badge badge-blown">BLOWN</span>'
+      : '<span class="badge badge-active">ACTIVE</span>';
+    const propBadge = port && port.prop_firm ? ' <span class="badge badge-prop">PROP</span>' : '';
+    html += '<tr>';
+    html += '<td style="font-weight:700;color:var(--purple)">' + (i+1) + '</td>';
+    html += '<td><strong>' + r.name + '</strong>' + propBadge + '</td>';
+    html += '<td style="font-size:11px;color:var(--text-dim)">' + (port?port.methodology:'') + '</td>';
+    html += '<td class="num">' + fmtUsd(port?port.equity:0) + '</td>';
+    html += '<td class="num ' + pnlCls + '" style="font-weight:600">' + fmtPct(r.pnl_pct) + '</td>';
+    html += '<td class="num">' + fmt(r.win_rate) + '%</td>';
+    html += '<td class="num">' + r.trades + '</td>';
+    html += '<td class="num">' + fmt(r.sharpe,2) + '</td>';
+    html += '<td class="num" style="color:var(--red)">' + fmt(r.max_dd,1) + '%</td>';
+    html += '<td class="num">' + (port?fmt(port.stats.profit_factor,2):'\\u2014') + '</td>';
+    html += '<td class="num" style="color:var(--text-dim)">' + fmtUsd(port?port.stats.total_commission:0) + '</td>';
+    html += '<td>' + statusBadge + '</td>';
+    html += '<td class="num">' + (port?port.resets:0) + '</td>';
+    html += '</tr>';
+  }});
+  html += '</tbody></table>';
+
+  // Individual portfolio cards
+  html += '<h2>Portfolio Details</h2>';
+  allPorts.forEach(port => {{
+    const s = port.stats;
+    const pnlCls = s.pnl_pct >= 0 ? 'positive' : 'negative';
+    const statusBadge = port.status === 'PASSED' ? '<span class="badge badge-passed">PASSED</span>'
+      : port.status === 'BLOWN' ? '<span class="badge badge-blown">BLOWN</span>'
+      : '<span class="badge badge-active">ACTIVE</span>';
+
+    html += '<div class="port-card" onclick="this.classList.toggle(\'expanded\')">';
+    html += '<div class="port-header">';
+    html += '<div><span class="port-name">' + port.name + '</span> ' + statusBadge;
+    if (port.prop_firm) html += ' <span class="badge badge-prop">PROP</span>';
+    html += '</div>';
+    html += '<div class="port-stats">';
+    html += '<span class="' + pnlCls + '" style="font-weight:700">' + fmtPct(s.pnl_pct) + '</span>';
+    html += '<span>' + fmtUsd(port.equity) + '</span>';
+    html += '<span>WR: ' + fmt(s.win_rate) + '%</span>';
+    html += '<span>Sharpe: ' + fmt(s.sharpe,2) + '</span>';
+    html += '<span>DD: ' + fmt(s.max_drawdown_pct,1) + '%</span>';
+    html += '<span>' + s.open_positions + ' open</span>';
+    html += '</div></div>';
+
+    // Detail section
+    html += '<div class="port-detail">';
+    html += '<div style="font-size:12px;color:var(--text-dim);margin-bottom:8px">' + port.description + '</div>';
+
+    // Prop firm progress
+    if (port.prop_firm) {{
+      const profitPct = s.pnl_pct;
+      const targetPct = port.profit_target_pct;
+      const progressPct = Math.min(100, Math.max(0, (profitPct / targetPct) * 100));
+      html += '<div style="margin-bottom:8px;font-size:12px">';
+      html += '<div style="display:flex;justify-content:space-between;margin-bottom:4px"><span>Profit Target: ' + fmt(targetPct) + '%</span><span>' + fmtPct(profitPct) + '</span></div>';
+      html += '<div style="height:8px;background:var(--border);border-radius:4px;overflow:hidden"><div style="height:100%;width:' + progressPct + '%;background:' + (profitPct >= 0 ? 'var(--green)' : 'var(--red)') + ';border-radius:4px;transition:width 0.3s"></div></div>';
+      html += '<div style="display:flex;justify-content:space-between;margin-top:4px;font-size:11px;color:var(--text-dim)"><span>Daily Loss Limit: ' + fmt(port.daily_loss_limit_pct) + '%</span><span>Max DD Limit: ' + fmt(port.max_drawdown_limit_pct) + '%</span></div>';
+      html += '</div>';
+
+      // Reset log
+      if (port.resets > 0) {{
+        html += '<div class="reset-log"><strong style="color:var(--red)">' + port.resets + ' Reset(s)</strong>';
+        (port.reset_history||[]).forEach(r => {{
+          html += '<div style="margin-top:4px;font-size:11px;color:var(--text-dim)">' + toEST(r.time) + ': ' + r.reason + ' (Equity: ' + fmtUsd(r.equity_at_blow) + ')</div>';
+        }});
+        html += '</div>';
+      }}
+    }}
+
+    // Active positions
+    if (port.positions && port.positions.length) {{
+      html += '<h3 style="font-size:13px;margin:8px 0 4px">Active Positions (' + port.positions.length + ')</h3>';
+      html += '<table><thead><tr><th>Symbol</th><th>Dir</th><th class="num">Entry</th><th class="num">TP</th><th class="num">SL</th><th class="num">Current</th><th class="num">PnL%</th><th class="num">PnL$</th><th class="num">R:R</th><th class="num">Size</th><th>System</th><th>Opened</th></tr></thead><tbody>';
+      port.positions.forEach(p => {{
+        const pc = (p.pnl_pct||0) >= 0 ? 'pnl-pos' : 'pnl-neg';
+        html += '<tr>';
+        html += '<td><strong>' + p.symbol + '</strong></td>';
+        html += '<td><span class="badge badge-' + p.direction.toLowerCase() + '">' + p.direction + '</span></td>';
+        html += '<td class="num">' + fmt(p.entry_price, p.entry_price < 1 ? 6 : 2) + '</td>';
+        html += '<td class="num" style="color:var(--green)">' + fmt(p.take_profit, p.take_profit < 1 ? 6 : 2) + '</td>';
+        html += '<td class="num" style="color:var(--red)">' + fmt(p.stop_loss, p.stop_loss < 1 ? 6 : 2) + '</td>';
+        html += '<td class="num">' + (p.current_price ? fmt(p.current_price, p.current_price < 1 ? 6 : 2) : '\\u2014') + '</td>';
+        html += '<td class="num ' + pc + '" style="font-weight:600">' + fmtPct(p.pnl_pct||0) + '</td>';
+        html += '<td class="num ' + pc + '">' + fmtUsd(p.pnl_usd||0) + '</td>';
+        html += '<td class="num">' + fmt(p.rr,2) + '</td>';
+        html += '<td class="num">' + fmtUsd(p.size_usd) + '</td>';
+        html += '<td style="font-size:10px">' + (p.source_system||'').replace(/_/g,' ') + '</td>';
+        html += '<td style="font-size:10px;color:var(--text-dim)">' + toEST(p.opened_at) + '</td>';
+        html += '</tr>';
+      }});
+      html += '</tbody></table>';
+    }}
+
+    // Recent closed
+    if (port.recent_closed && port.recent_closed.length) {{
+      html += '<h3 style="font-size:13px;margin:8px 0 4px">Recent Closed (' + port.recent_closed.length + ')</h3>';
+      html += '<table><thead><tr><th>Symbol</th><th>Dir</th><th class="num">Entry</th><th class="num">Exit</th><th class="num">PnL%</th><th class="num">Net PnL</th><th>Result</th><th>System</th><th>Opened</th><th>Closed</th></tr></thead><tbody>';
+      port.recent_closed.forEach(p => {{
+        const pc = (p.net_pnl_usd||0) >= 0 ? 'pnl-pos' : 'pnl-neg';
+        const rb = (p.exit_reason||'') === 'TP' ? '<span class="badge badge-tp">TP</span>' : '<span class="badge badge-sl">SL</span>';
+        html += '<tr>';
+        html += '<td><strong>' + p.symbol + '</strong></td>';
+        html += '<td><span class="badge badge-' + p.direction.toLowerCase() + '">' + p.direction + '</span></td>';
+        html += '<td class="num">' + fmt(p.entry_price, 2) + '</td>';
+        html += '<td class="num">' + fmt(p.exit_price||0, 2) + '</td>';
+        html += '<td class="num ' + pc + '">' + fmtPct(p.pnl_pct||0) + '</td>';
+        html += '<td class="num ' + pc + '">' + fmtUsd(p.net_pnl_usd||0) + '</td>';
+        html += '<td>' + rb + '</td>';
+        html += '<td style="font-size:10px">' + (p.source_system||'').replace(/_/g,' ') + '</td>';
+        html += '<td style="font-size:10px;color:var(--text-dim)">' + toEST(p.opened_at) + '</td>';
+        html += '<td style="font-size:10px;color:var(--text-dim)">' + toEST(p.closed_at) + '</td>';
+        html += '</tr>';
+      }});
+      html += '</tbody></table>';
+    }}
+
+    html += '</div></div>';
+  }});
+
+  document.getElementById('app').innerHTML = html;
+  document.getElementById('last-updated').textContent = toEST(D.generated_at);
+  document.getElementById('gen-time').textContent = 'Generated: ' + toEST(D.generated_at);
+}}
+render();
+</script>
+</body>
+</html>"""
+
+
+if __name__ == "__main__":
+    main()

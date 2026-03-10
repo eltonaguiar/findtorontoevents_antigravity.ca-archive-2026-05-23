@@ -1,0 +1,95 @@
+name: Claude's Test - Portfolio Manager
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'  # Every 30 minutes
+  push:
+    branches: [main]
+    paths:
+      - 'audit_dashboard/portfolio_manager.py'
+      - '.github/workflows/claudes-test-portfolios.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: claudes-test
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  manage-portfolios:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run portfolio manager
+        run: python -m audit_dashboard.portfolio_manager
+
+      - name: Commit updated state and dashboard
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add audit_dashboard/data/claudes_test_state.json audit_dashboard/data/claudes_test_dashboard.json audit_dashboard/claudes_test.html
+          git diff --cached --quiet && echo "No changes" && exit 0
+          git stash
+          git pull --rebase origin main || (git rebase --abort && git pull --no-rebase origin main)
+          git stash pop || true
+          git add audit_dashboard/data/claudes_test_state.json audit_dashboard/data/claudes_test_dashboard.json audit_dashboard/claudes_test.html
+          git diff --cached --quiet && echo "No changes after pull" && exit 0
+          git commit -m "chore(claudes-test): update portfolio state [skip ci]"
+          for i in 1 2 3; do
+            git pull --rebase origin main 2>/dev/null && git push origin main && echo "Pushed" && break
+            echo "Retry $i..."
+            sleep 3
+          done
+
+      - name: Deploy to findtorontoevents.ca via FTP
+        continue-on-error: true
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASS: ${{ secrets.FTP_PASS }}
+        run: |
+          python3 - <<'PYEOF'
+          import ftplib, os, sys
+          from pathlib import Path
+
+          host = os.environ.get("FTP_HOST", "")
+          user = os.environ.get("FTP_USER", "")
+          pwd  = os.environ.get("FTP_PASS", "")
+          if not all([host, user, pwd]):
+              print("FTP credentials not set, skipping")
+              sys.exit(0)
+
+          src = Path("audit_dashboard/claudes_test.html")
+          if not src.exists():
+              print("claudes_test.html not found")
+              sys.exit(0)
+
+          SITE_ROOT = "findtorontoevents.ca"
+          try:
+              ftp = ftplib.FTP(host, timeout=30)
+              ftp.login(user, pwd)
+              ftp.cwd(SITE_ROOT)
+              try:
+                  ftp.mkd("audit")
+              except Exception:
+                  pass
+              ftp.cwd("audit")
+              with open(src, "rb") as f:
+                  ftp.storbinary("STOR claudes_test.html", f)
+              print(f"Uploaded to findtorontoevents.ca/audit/claudes_test.html")
+              ftp.quit()
+          except Exception as e:
+              print(f"FTP failed: {e}")
+              sys.exit(1)
+          PYEOF
