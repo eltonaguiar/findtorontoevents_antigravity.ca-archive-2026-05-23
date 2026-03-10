@@ -1137,7 +1137,7 @@ def save_state(state):
     import os
 
     # Atomic write using temporary file
-    temp_file = STATE_FILE + '.tmp'
+    temp_file = STATE_FILE.with_suffix('.tmp')
     try:
         with open(temp_file, "w") as f:
             json.dump(state, f, indent=2, default=str)
@@ -2917,7 +2917,6 @@ def main():
             recompute_stats(port)
 
     # Append equity_history for all active portfolios (feeds Sharpe calculation)
-    from datetime import datetime, timezone
     now_ts = datetime.now(timezone.utc).astimezone().isoformat()
     for pdef in PORTFOLIOS:
         port = state.get(pdef["id"], {})
