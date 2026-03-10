@@ -1724,7 +1724,12 @@ function parseTsLoose(raw) {
     const [y, m, d] = s.split('-').map(Number);
     return new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
   }
-  const d = new Date(s);
+  // If ISO-like but no timezone offset, assume UTC (scanner writes UTC)
+  let normalized = s;
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s) && !/[Z+-]\d{0,4}$/.test(s)) {
+    normalized = s + 'Z';
+  }
+  const d = new Date(normalized);
   return isNaN(d.getTime()) ? null : d;
 }
 
