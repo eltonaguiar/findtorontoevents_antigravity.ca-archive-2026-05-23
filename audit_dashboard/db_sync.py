@@ -100,7 +100,7 @@ def sync_positions(conn, port):
         # Sync open positions
         for pos in port.get("positions", []):
             cursor.execute("""
-                INSERT INTO portfolio_positions
+                INSERT INTO pf_challenge_positions
                 (portfolio_id, position_id, symbol, direction, strategy, source_system,
                  entry_price, take_profit, stop_loss, size_usd, pnl_pct, pnl_usd,
                  commission_entry, status, opened_at, rr_ratio, sys_wr, sys_pf, confidence)
@@ -121,7 +121,7 @@ def sync_positions(conn, port):
         # Sync recently closed
         for pos in port.get("closed", [])[-20:]:
             cursor.execute("""
-                INSERT INTO portfolio_positions
+                INSERT INTO pf_challenge_positions
                 (portfolio_id, position_id, symbol, direction, strategy, source_system,
                  entry_price, take_profit, stop_loss, exit_price, size_usd,
                  pnl_pct, pnl_usd, net_pnl_usd, commission_entry, commission_exit,

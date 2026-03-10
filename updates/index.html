@@ -715,6 +715,242 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #f59e0b;"
+      data-tags="audit,data-integrity,mysql,what-if,analysis,portfolio" data-category="trading"
+      data-types="feature,improvement,fix">
+      <div class="update-date">Mar 10, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-fix">Audit</span>
+        <span class="badge badge-feature">What-If</span>
+        Deep Data Integrity Audit + What-If Investment Analysis
+      </div>
+      <div class="update-body">
+        <h4 style="color:#f59e0b; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px;">
+          Data Integrity Fixes (Mar 10 2026)
+        </h4>
+        <p>Comprehensive audit of all 26 portfolios, 33 open positions, and 42 closed trades against live Bybit prices.</p>
+        <table style="width:100%; border-collapse:collapse; margin:8px 0; font-size:0.88em;">
+          <tr style="border-bottom:1px solid #2a2a3e; background:#1a1a2e;">
+            <th style="text-align:left; padding:4px;">Issue</th>
+            <th style="text-align:left; padding:4px;">Details</th>
+            <th style="text-align:left; padding:4px;">Status</th>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:4px;">PnL Math Error</td>
+            <td style="padding:4px;"><code>rr_kings/FLOWUSDT</code> stored -4.86% but computed -4.09% (0.77% off)</td>
+            <td style="padding:4px; color:#22c55e;">FIXED</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:4px;">W/L Count Drift</td>
+            <td style="padding:4px;">5 portfolios had wrong W/L: anti_meme, contrarian, forex_carry, multi_asset, prop_aggressive</td>
+            <td style="padding:4px; color:#22c55e;">FIXED</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:4px;">Phantom Equity</td>
+            <td style="padding:4px;">$1,798 total phantom P&amp;L across 5 portfolios (stale snapshots). Frontend now recalculates with live prices.</td>
+            <td style="padding:4px; color:#22c55e;">FIXED</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:4px;">Sharpe Inflation</td>
+            <td style="padding:4px;">Frontend used sqrt(N) instead of annualized sqrt(48*365). Prop Swing showed 52.95 instead of real value.</td>
+            <td style="padding:4px; color:#22c55e;">FIXED</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:4px;">Profit Factor (Gross)</td>
+            <td style="padding:4px;">Used gross pnl_usd instead of net (after commission). Now uses net_pnl_usd.</td>
+            <td style="padding:4px; color:#22c55e;">FIXED</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:4px;">Symbol Concentration</td>
+            <td style="padding:4px;">ETHUSDT in 8 portfolios, XRPUSDT in 8, BNB-USD in 6. Added MAX_GLOBAL_SYMBOL_PORTFOLIOS=3 cap.</td>
+            <td style="padding:4px; color:#22c55e;">FIXED</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:4px;">Stats Drift Prevention</td>
+            <td style="padding:4px;">Added <code>recompute_stats()</code> function that recomputes W/L and equity from actual closed trades every cycle.</td>
+            <td style="padding:4px; color:#22c55e;">DEPLOYED</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:4px;">MySQL Sync Gap</td>
+            <td style="padding:4px;">Portfolio tables didn't exist in <code>ejaguiar1_stocks</code>. Created <code>portfolio_snapshots</code>, <code>pf_challenge_positions</code>, <code>portfolio_resets</code>. Initial sync: 26 snapshots + 75 positions.</td>
+            <td style="padding:4px; color:#22c55e;">FIXED</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:4px;">Consensus Outcome Tracking</td>
+            <td style="padding:4px;">1,498 consensus picks in MySQL with NO outcome tracking (all pnl_pct=NULL). Only 121 signal outcomes exist.</td>
+            <td style="padding:4px; color:#ef4444;">UNRESOLVED</td>
+          </tr>
+        </table>
+
+        <h4 style="color:#3b82f6; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px; margin-top: 16px;">
+          What-If Investment Analysis
+        </h4>
+        <p>If you invested $10,000 — what would your returns look like across different strategies?</p>
+
+        <h4 style="color:#a78bfa; margin-top:12px;">By Portfolio (ranked best to worst)</h4>
+        <table style="width:100%; border-collapse:collapse; margin:8px 0; font-size:0.85em;">
+          <tr style="border-bottom:1px solid #2a2a3e; background:#1a1a2e;">
+            <th style="text-align:left; padding:4px;">Portfolio</th>
+            <th style="text-align:right; padding:4px;">ROI %</th>
+            <th style="text-align:right; padding:4px;">$10K Return</th>
+            <th style="text-align:center; padding:4px;">Trades</th>
+            <th style="text-align:center; padding:4px;">Win Rate</th>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e; color:#22c55e;">
+            <td style="padding:3px;">high_conviction</td>
+            <td style="text-align:right; padding:3px;">+0.360%</td>
+            <td style="text-align:right; padding:3px;">$+36.04</td>
+            <td style="text-align:center; padding:3px;">1</td>
+            <td style="text-align:center; padding:3px;">100%</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e; color:#22c55e;">
+            <td style="padding:3px;">score_leaders</td>
+            <td style="text-align:right; padding:3px;">+0.280%</td>
+            <td style="text-align:right; padding:3px;">$+27.99</td>
+            <td style="text-align:center; padding:3px;">5</td>
+            <td style="text-align:center; padding:3px;">60%</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e; color:#22c55e;">
+            <td style="padding:3px;">proven_only</td>
+            <td style="text-align:right; padding:3px;">+0.233%</td>
+            <td style="text-align:right; padding:3px;">$+23.28</td>
+            <td style="text-align:center; padding:3px;">5</td>
+            <td style="text-align:center; padding:3px;">60%</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e; color:#ef4444;">
+            <td style="padding:3px;">contrarian</td>
+            <td style="text-align:right; padding:3px;">-0.411%</td>
+            <td style="text-align:right; padding:3px;">$-41.07</td>
+            <td style="text-align:center; padding:3px;">3</td>
+            <td style="text-align:center; padding:3px;">0%</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e; color:#ef4444;">
+            <td style="padding:3px;">rr_kings</td>
+            <td style="text-align:right; padding:3px;">-0.865%</td>
+            <td style="text-align:right; padding:3px;">$-86.52</td>
+            <td style="text-align:center; padding:3px;">2</td>
+            <td style="text-align:center; padding:3px;">0%</td>
+          </tr>
+        </table>
+        <p style="font-size:0.85em; color:#888;">9 portfolios still idle (no activity). 8 more have marginal activity.</p>
+
+        <h4 style="color:#a78bfa; margin-top:12px;">By Confidence Score</h4>
+        <table style="width:100%; border-collapse:collapse; margin:8px 0; font-size:0.85em;">
+          <tr style="border-bottom:1px solid #2a2a3e; background:#1a1a2e;">
+            <th style="text-align:left; padding:4px;">Confidence</th>
+            <th style="text-align:center; padding:4px;">Trades</th>
+            <th style="text-align:center; padding:4px;">Win Rate</th>
+            <th style="text-align:right; padding:4px;">Net PnL</th>
+            <th style="text-align:left; padding:4px;">Verdict</th>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e; color:#ef4444;">
+            <td style="padding:3px;">0.98 &ndash; 1.00</td>
+            <td style="text-align:center; padding:3px;">7</td>
+            <td style="text-align:center; padding:3px;">0%</td>
+            <td style="text-align:right; padding:3px;">$-360.13</td>
+            <td style="padding:3px;">ALL LOSERS &mdash; overconfident picks fail</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e; color:#f59e0b;">
+            <td style="padding:3px;">&lt; 0.90</td>
+            <td style="text-align:center; padding:3px;">35</td>
+            <td style="text-align:center; padding:3px;">34.3%</td>
+            <td style="text-align:right; padding:3px;">$+1.56</td>
+            <td style="padding:3px;">Breakeven &mdash; modest but at least not losing</td>
+          </tr>
+        </table>
+        <p style="color:#ef4444;"><strong>Key insight:</strong> The highest-confidence picks (0.98+) had a 0% win rate and lost $360. Confidence scores need recalibration &mdash; the model is overconfident on its worst picks.</p>
+
+        <h4 style="color:#a78bfa; margin-top:12px;">By Strategy (ranked by P&amp;L)</h4>
+        <table style="width:100%; border-collapse:collapse; margin:8px 0; font-size:0.85em;">
+          <tr style="border-bottom:1px solid #2a2a3e; background:#1a1a2e;">
+            <th style="text-align:left; padding:4px;">Strategy</th>
+            <th style="text-align:center; padding:4px;">Trades</th>
+            <th style="text-align:center; padding:4px;">WR</th>
+            <th style="text-align:right; padding:4px;">Net PnL</th>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e; color:#22c55e;">
+            <td style="padding:3px;">multi_period_rsi_confluence_xrp</td>
+            <td style="text-align:center; padding:3px;">10</td>
+            <td style="text-align:center; padding:3px;">70%</td>
+            <td style="text-align:right; padding:3px;">$+300.60</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e; color:#22c55e;">
+            <td style="padding:3px;">crypto_winners</td>
+            <td style="text-align:center; padding:3px;">5</td>
+            <td style="text-align:center; padding:3px;">60%</td>
+            <td style="text-align:right; padding:3px;">$+30.40</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e; color:#22c55e;">
+            <td style="padding:3px;">crypto_keltner_compression_expansion_v1</td>
+            <td style="text-align:center; padding:3px;">2</td>
+            <td style="text-align:center; padding:3px;">100%</td>
+            <td style="text-align:right; padding:3px;">$+16.54</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e; color:#ef4444;">
+            <td style="padding:3px;">incubator_gainer_composite</td>
+            <td style="text-align:center; padding:3px;">15</td>
+            <td style="text-align:center; padding:3px;">0%</td>
+            <td style="text-align:right; padding:3px;">$-575.80</td>
+          </tr>
+        </table>
+        <p style="color:#22c55e;"><strong>Winner:</strong> <code>multi_period_rsi_confluence_xrp</code> &mdash; 70% WR, $300.60 profit, 10 trades. This is the only strategy with statistical significance.</p>
+        <p style="color:#ef4444;"><strong>Avoid:</strong> <code>incubator_gainer_composite</code> &mdash; 0% WR, 15 straight losses, -$575.80. Needs urgent review or disabling.</p>
+
+        <h4 style="color:#a78bfa; margin-top:12px;">By Symbol</h4>
+        <table style="width:100%; border-collapse:collapse; margin:8px 0; font-size:0.85em;">
+          <tr style="border-bottom:1px solid #2a2a3e; background:#1a1a2e;">
+            <th style="text-align:left; padding:4px;">Symbol</th>
+            <th style="text-align:center; padding:4px;">Trades</th>
+            <th style="text-align:center; padding:4px;">Win Rate</th>
+            <th style="text-align:right; padding:4px;">Total PnL</th>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e; color:#22c55e;">
+            <td style="padding:3px;">XRPUSDT</td>
+            <td style="text-align:center; padding:3px;">10</td>
+            <td style="text-align:center; padding:3px;">70%</td>
+            <td style="text-align:right; padding:3px;">$+300.60</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e; color:#22c55e;">
+            <td style="padding:3px;">FET_USDT</td>
+            <td style="text-align:center; padding:3px;">3</td>
+            <td style="text-align:center; padding:3px;">67%</td>
+            <td style="text-align:right; padding:3px;">$+24.68</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e; color:#ef4444;">
+            <td style="padding:3px;">ADAUSDT</td>
+            <td style="text-align:center; padding:3px;">4</td>
+            <td style="text-align:center; padding:3px;">0%</td>
+            <td style="text-align:right; padding:3px;">$-253.59</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e; color:#ef4444;">
+            <td style="padding:3px;">SOLUSDT</td>
+            <td style="text-align:center; padding:3px;">6</td>
+            <td style="text-align:center; padding:3px;">0%</td>
+            <td style="text-align:right; padding:3px;">$-209.22</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e; color:#ef4444;">
+            <td style="padding:3px;">ETHUSDT</td>
+            <td style="text-align:center; padding:3px;">7</td>
+            <td style="text-align:center; padding:3px;">0%</td>
+            <td style="text-align:right; padding:3px;">$-82.45</td>
+          </tr>
+        </table>
+        <p><strong>Only XRPUSDT and FET_USDT are net profitable.</strong> ADAUSDT, SOLUSDT, and ETHUSDT are consistent losers across all portfolios.</p>
+
+        <h4 style="color:#f59e0b; margin-top:12px;">MySQL Database Audit</h4>
+        <p>Investigated <code>ejaguiar1_stocks</code> at mysql.50webs.com:</p>
+        <ul style="font-size:0.88em;">
+          <li><strong>at_consensus_picks:</strong> 1,498 rows &mdash; all with pnl_pct=NULL (no outcome tracking)</li>
+          <li><strong>at_raw_picks:</strong> 6,087 raw signals recorded</li>
+          <li><strong>at_discord_notifications:</strong> 2,248 Discord events logged</li>
+          <li><strong>pf_challenge_positions:</strong> Created and synced &mdash; 33 open + 42 closed</li>
+          <li><strong>portfolio_snapshots:</strong> Created and synced &mdash; 26 portfolio snapshots</li>
+          <li><strong>portfolio_positions (old):</strong> Different schema (stocks competition), 0 crypto data</li>
+        </ul>
+        <p style="color:#ef4444;"><strong>Critical gap:</strong> 1,498 consensus picks have never been tracked to resolution. No process closes them against actual prices.</p>
+      </div>
+    </div>
+
     <!-- LIVING ENTRY: Claude's 26-Portfolio Challenge — Updated continuously -->
     <div class="update-entry" style="--dot-color: #a78bfa;"
       data-tags="portfolio,challenge,trading,audit,deep-value,firewall,performance,blueprint,stocks,forex" data-category="trading"
@@ -730,6 +966,52 @@
         <!-- ═══════════════════════════════════════════════════════ -->
         <!-- TIMESTAMPED SUB-ENTRIES (newest first)                 -->
         <!-- ═══════════════════════════════════════════════════════ -->
+
+        <h4 style="color:#a78bfa; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px;">
+          Mar 10, 2026 &mdash; 02:59 PM EST | Hourly Portfolio Update
+        </h4>
+        <p><strong>17 active, 9 waiting</strong> | 33 open positions | 42 closed trades | W/L: 12/30 (29% WR) | <span style="color:#ef4444">INTEGRITY: 5 CRITICAL issues found</span></p>
+        <p><strong>Top 3:</strong> Prop: Swing Trader (+0.63%), High Conviction (+0.36%), Score Leaders (+0.28%)</p>
+        <table style="width:100%; border-collapse:collapse; margin:8px 0; font-size:0.88em;">
+          <tr style="border-bottom:1px solid #2a2a3e;">
+            <th style="text-align:left; padding:3px;">#</th>
+            <th style="text-align:left; padding:3px;">Portfolio</th>
+            <th style="text-align:left; padding:3px;">Type</th>
+            <th style="text-align:left; padding:3px;">Capital</th>
+            <th style="text-align:left; padding:3px;">P&amp;L%</th>
+            <th style="text-align:left; padding:3px;">Open</th>
+            <th style="text-align:left; padding:3px;">Closed</th>
+            <th style="text-align:left; padding:3px;">Status</th>
+          </tr>
+          <tr><td>1</td><td><strong>Prop: Swing Trader</strong></td><td style="color:#eab308">Prop</td><td>$200K</td><td style="color:#22c55e"><strong>+0.63%</strong></td><td>1</td><td>1</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>2</td><td><strong>High Conviction</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.36%</strong></td><td>2</td><td>1</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>3</td><td><strong>Score Leaders</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.28%</strong></td><td>3</td><td>5</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>4</td><td><strong>Proven Only</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.23%</strong></td><td>3</td><td>5</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>5</td><td><strong>Fresh Signals</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.07%</strong></td><td>4</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>6</td><td><strong>Momentum Riders</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.03%</strong></td><td>2</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>7</td><td><strong>Claude's Best</strong></td><td>Signal</td><td>$10K</td><td style="color:"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
+          <tr><td>8</td><td><strong>Deep Drawdown DCA</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
+          <tr><td>9</td><td><strong>RSI Capitulation Sniper</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
+          <tr><td>10</td><td><strong>Fear & Greed Contrarian</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
+          <tr><td>11</td><td><strong>Relative Strength Recovery</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
+          <tr><td>12</td><td><strong>Hoffman Elite</strong></td><td style="color:#f97316">HTF</td><td>$10K</td><td style="color:"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
+          <tr><td>13</td><td><strong>HTF Trend Follow</strong></td><td style="color:#f97316">HTF</td><td>$10K</td><td style="color:"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
+          <tr><td>14</td><td><strong>HTF Weekly Momentum</strong></td><td style="color:#f97316">HTF</td><td>$10K</td><td style="color:"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
+          <tr><td>15</td><td><strong>Stocks: Short-Term Reversal</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
+          <tr><td>16</td><td><strong>Prop: Aggressive</strong></td><td style="color:#eab308">Prop</td><td>$100K</td><td style="color:#ef4444"><strong>-0.03%</strong></td><td>3</td><td>4</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>17</td><td><strong>Multi-Asset: Diversified</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-0.03%</strong></td><td>1</td><td>1</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>18</td><td><strong>Forex: Carry & Momentum</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-0.03%</strong></td><td>1</td><td>1</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>19</td><td><strong>Anti-Meme</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-0.05%</strong></td><td>3</td><td>4</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>20</td><td><strong>Consensus Plays</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-0.06%</strong></td><td>1</td><td>2</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>21</td><td><strong>Stocks: Best Picks</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-0.06%</strong></td><td>2</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>22</td><td><strong>Prop: Conservative</strong></td><td style="color:#eab308">Prop</td><td>$100K</td><td style="color:#ef4444"><strong>-0.08%</strong></td><td>3</td><td>5</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>23</td><td><strong>Sector Rotation</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-0.09%</strong></td><td>0</td><td>1</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>24</td><td><strong>Regime Aligned</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-0.23%</strong></td><td>2</td><td>4</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>25</td><td><strong>Contrarian</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-0.41%</strong></td><td>1</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>26</td><td><strong>R:R Kings</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-0.87%</strong></td><td>1</td><td>2</td><td style="color:#22c55e">ACTIVE</td></tr>
+        </table>
+        <p style="font-size:0.85em; color:#6b7280"><em>Total portfolio equity: $631,056.84. See <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/portfolio_history.html" target="_blank">full audit trail</a> for individual trade details.</em></p>
+        <hr style="border-color:#2a2a3e; margin: 12px 0;">
 
         <h4 style="color:#ef4444; border-bottom: 1px solid #ef4444; padding-bottom: 4px;">
           Mar 10, 2026 &mdash; 02:43 PM EST | CRITICAL: Phantom P&amp;L Bug Found &amp; Fixed
@@ -1110,7 +1392,7 @@
         <!-- PORTFOLIO SCOREBOARD                                    -->
         <!-- ═══════════════════════════════════════════════════════ -->
 
-        <h4>Portfolio Scoreboard (26 portfolios &mdash; Updated Mar 10, 02:43 PM EST)</h4>
+        <h4>Portfolio Scoreboard (26 portfolios &mdash; Updated Mar 10, 02:59 PM EST)</h4>
         <p style="color:#ef4444; font-size: 0.85em"><em>Previous scoreboard had inflated returns due to synthetic price bug. These are the REAL numbers after full data cleanup.</em></p>
         <table>
           <tr>
