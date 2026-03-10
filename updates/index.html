@@ -715,6 +715,44 @@
 
     <div class="section-year">March 2026</div>
 
+    <!-- Mar 10, 2026 10PM — PERFORMANCE EVALUATION + LIVE FIXES -->
+    <div class="update-entry" style="--dot-color: #ef4444;"
+      data-tags="performance,evaluation,keltner,firewall,fix" data-category="trading"
+      data-types="fix,improvement">
+      <div class="update-date">Mar 10, 2026 — 10:00 PM EST</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Fix</span>
+        <span class="badge badge-improvement">Performance</span>
+        Hour 1 Performance Evaluation — Critical Fixes Applied
+      </div>
+      <div class="update-body">
+        <h4>Live Trading Results (1st Hour)</h4>
+        <table>
+          <tr><th>Metric</th><th>Before Fix</th><th>After Fix</th></tr>
+          <tr><td>Win Rate</td><td style="color:#ef4444">22.2% (4/18)</td><td>Reset — tracking</td></tr>
+          <tr><td>Profit Factor</td><td style="color:#ef4444">0.80</td><td>Reset — tracking</td></tr>
+          <tr><td>Systems Used</td><td>3 (1 proven, 2 garbage)</td><td style="color:#22c55e">1 (battleground, 62.7% WR)</td></tr>
+          <tr><td>Keltner ETH/SOL</td><td style="color:#ef4444">0/11 (all SL hits)</td><td style="color:#22c55e">Blocked</td></tr>
+          <tr><td>Active Portfolios</td><td>10/15</td><td style="color:#22c55e">15/15</td></tr>
+        </table>
+
+        <h4>Critical Bugs Found &amp; Fixed</h4>
+        <ul>
+          <li><strong>Keltner variant bypass:</strong> Strategy names like <code>keltner_compression_expansion_eth_v1</code> didn't match the symbol-lock key <code>crypto_keltner_compression_expansion</code>. Added pattern-based blocking for all non-BTC variants. These had 0/11 WR — every single one hit SL.</li>
+          <li><strong>ml_bg_system_f allowed through:</strong> PF 0.95 with 56 trades = mathematically guaranteed loss. Added to BLOCKED_SYSTEMS.</li>
+          <li><strong>40% WR systems passing:</strong> ml_bg_system_a (40% WR, 5 trades) was in 13 positions. Raised MIN_SYS_WR from 35% to 45%.</li>
+          <li><strong>5 empty portfolios:</strong> Selector thresholds (R:R≥2.5, confidence≥0.80) were calibrated for theoretical picks, not real battleground data. Recalibrated all selectors.</li>
+          <li><strong>All battleground picks have conflicts:</strong> Prop Conservative hard-blocked conflicts, getting 0 picks. Changed to score penalty instead of hard block.</li>
+        </ul>
+
+        <h4>Lesson Learned</h4>
+        <p>Symbol-locking by exact strategy name is fragile — variant names (with asset suffixes like <code>_eth_v1</code>, <code>_sol_v1</code>) bypass the lock. Always use <strong>pattern matching</strong> (substring contains) instead of exact match for strategy blocking. Also: a 40% WR system loses money after 0.40% round-trip costs — the break-even WR is ~45% for typical R:R 1.5 setups.</p>
+
+        <h4>Bright Spot</h4>
+        <p><code>extreme_fear</code> strategy: 4/4 TP hits, +6.64% average gain. Added to PROVEN_STRATEGIES. This is a BTC contrarian signal that buys during extreme fear sentiment — exactly the type of structural alpha that works.</p>
+      </div>
+    </div>
+
     <!-- Mar 10, 2026 — RESEARCH SYNTHESIS + HEDGE FUND UPGRADE -->
     <div class="update-entry" style="--dot-color: #a78bfa;"
       data-tags="research,kelly,symbol-lock,regime-filter,mutation,hedge-fund" data-category="trading"
