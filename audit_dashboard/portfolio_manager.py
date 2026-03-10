@@ -2916,6 +2916,21 @@ def main():
             # Recompute W/L from closed trades (single source of truth)
             recompute_stats(port)
 
+    # Append equity_history for all active portfolios (feeds Sharpe calculation)
+    from datetime import datetime, timezone
+    now_ts = datetime.now(timezone.utc).astimezone().isoformat()
+    for pdef in PORTFOLIOS:
+        port = state.get(pdef["id"], {})
+        if not isinstance(port, dict):
+            continue
+        eh = port.get("equity_history", [])
+        current_eq = port.get("equity", port.get("initial_capital", 10000))
+        # Only append if equity changed from last recorded point
+        if not eh or abs(eh[-1].get("equity", 0) - current_eq) > 0.01:
+            eh.append({"time": now_ts, "equity": current_eq})
+            if len(eh) > 1000:
+                port["equity_history"] = eh[-500:]
+
     # Save state
     save_state(state)
 
