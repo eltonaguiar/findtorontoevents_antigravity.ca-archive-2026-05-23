@@ -335,6 +335,18 @@ PORTFOLIOS = [
         "update_interval_min": 60,
         "deep_value": True,
     },
+    {
+        "id": "beaten_majors",
+        "name": "Beaten Majors Long-Only",
+        "description": "INTERNAL ENGINE: Inspired by chrspecifics_upwardpotentLONGT TradingView approach. Buy top-10 majors when RSI(14)<40 AND price >10% below 30d high. Long-only, wide stops (-12%), conservative TP (+8%). Simple thesis: buy oversold blue-chips, hold for recovery.",
+        "selection_rules": "Filter: _dv_type=beaten_majors. Sort by combined oversold score (RSI distance from 40 + drawdown depth). Most beaten = first pick.",
+        "initial_capital": 10000,
+        "max_positions": 6,
+        "position_pct": 0.10,
+        "methodology": "beaten_majors",
+        "update_interval_min": 30,
+        "deep_value": True,
+    },
     # ── Hoffman + Higher Timeframe Mutation Portfolios ──
     # These use INTERNALLY GENERATED picks from generate_htf_picks().
     {
@@ -495,10 +507,10 @@ DEEP_VALUE_UNIVERSE = [
 ]
 
 # Deep value thresholds
-DV_MIN_DRAWDOWN_PCT = 25       # Min drawdown from 90d high to consider "beaten down"
+DV_MIN_DRAWDOWN_PCT = 15       # Min drawdown from 90d high to consider "beaten down" (lowered from 25)
 DV_DCA_LEVELS = [30, 40, 50]   # DCA entry at -30%, -40%, -50% from 90d high
 DV_RSI_CAPITULATION = 35       # Weekly RSI below this = capitulation zone
-DV_FEAR_THRESHOLD = 25         # Fear & Greed index <= this = extreme fear
+DV_FEAR_THRESHOLD = 35         # Fear & Greed index <= this = extreme fear (raised from 25 for more signals)
 DV_RECOVERY_CONFIRM_PCT = 3.0  # Price must bounce 3% from local low to confirm recovery
 DV_TP_RECOVERY_PCT = 50        # TP at 50% of drawdown recovery (conservative)
 DV_SL_EXTENSION_PCT = 10       # SL 10% below current level (wide stop for swing)
@@ -634,7 +646,7 @@ def generate_deep_value_picks(prices):
             rr = (recovery_target - current_price) / (current_price - sl) if (current_price - sl) > 0 else 0
 
             # Confidence scales with drawdown depth (deeper = more upside)
-            conf = min(0.90, 0.50 + (drawdown_pct - 25) * 0.01)
+            conf = min(0.90, 0.50 + (drawdown_pct - DV_MIN_DRAWDOWN_PCT) * 0.01)
 
             if rr >= 1.2:
                 deep_value_picks.append({
@@ -694,7 +706,7 @@ def generate_deep_value_picks(prices):
             sl = current_price * 0.93
             rr = (recovery_target - current_price) / (current_price - sl)
             # Higher confidence when F&G is extremely low
-            conf = min(0.88, 0.60 + (25 - fear_greed) * 0.02)
+            conf = min(0.88, 0.60 + (DV_FEAR_THRESHOLD - fear_greed) * 0.02)
 
             deep_value_picks.append({
                 "symbol": symbol.replace("USDT", "-USDT"),
@@ -752,6 +764,58 @@ def generate_deep_value_picks(prices):
                         "_perf_30d": round(analysis["perf_30d"], 2),
                         "_bounce_pct": round(analysis["bounce_pct"], 2),
                     })
+
+    # ── Mutation 5: Beaten Majors Long-Only ──
+    # Inspired by chrspecifics_upwardpotentLONGT TradingView approach
+    # Simple: RSI(14) < 40 AND >10% below 30d high → buy with wide stops
+    BEATEN_MAJORS_UNIVERSE = [
+        'BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'ADAUSDT', 'XRPUSDT',
+        'DOGEUSDT', 'AVAXUSDT', 'LINKUSDT', 'DOTUSDT', 'BNBUSDT',
+    ]
+    for symbol in BEATEN_MAJORS_UNIVERSE:
+        analysis = asset_analysis.get(symbol)
+        if not analysis:
+            continue
+        current_price = analysis["price"]
+        rsi = analysis["rsi_daily"]
+        # 30d high (use klines data)
+        klines = fetch_klines(symbol, '1d', 30)
+        if len(klines) < 10:
+            continue
+        high_30d = max(k["high"] for k in klines)
+        dd_from_30d = ((high_30d - current_price) / high_30d) * 100
+
+        # Entry: RSI < 40 AND price >10% below 30d high
+        if rsi < 40 and dd_from_30d >= 10:
+            tp = current_price * 1.08   # +8% TP (conservative, let winners run)
+            sl = current_price * 0.88   # -12% SL (wide, avoid volatility stops)
+            rr = (tp - current_price) / (current_price - sl) if (current_price - sl) > 0 else 0
+
+            # Confidence: lower RSI + deeper drawdown = higher conviction
+            rsi_score = (40 - rsi) / 40  # 0 to 1 scale
+            dd_score = min(dd_from_30d / 30, 1.0)  # cap at 30% drawdown
+            conf = min(0.85, 0.55 + rsi_score * 0.15 + dd_score * 0.10)
+
+            if rr >= 0.6:  # Accept lower R:R since win rate is higher for majors
+                deep_value_picks.append({
+                    "symbol": symbol.replace("USDT", "-USDT"),
+                    "direction": "LONG",
+                    "asset_class": "CRYPTO",
+                    "source_system": "deep_value_engine",
+                    "strategy": f"beaten_majors_{symbol.replace('USDT','').lower()}",
+                    "entry_price": current_price,
+                    "take_profit": round(tp, 6),
+                    "stop_loss": round(sl, 6),
+                    "confidence": round(conf, 2),
+                    "pnl_pct": 0,
+                    "age_hours": 0,
+                    "system_agreement_count": 2,
+                    "has_conflict": False,
+                    "_dv_type": "beaten_majors",
+                    "_rsi": round(rsi, 1),
+                    "_dd_from_30d": round(dd_from_30d, 1),
+                    "_bounce_pct": round(analysis["bounce_pct"], 2),
+                })
 
     return deep_value_picks, asset_analysis
 
@@ -1208,7 +1272,7 @@ def fetch_prices():
 
 def normalize_symbol(sym):
     s = sym.replace("-", "").replace("/", "").upper()
-    equities = {"SPY", "QQQ", "GME", "COIN", "AAPL", "MSFT", "NVDA", "AMD", "TSLA", "AMZN", "GOOGL", "META"}
+    equities = {"SPY", "QQQ", "GME", "COIN", "AAPL", "MSFT", "NVDA", "AMD", "TSLA", "AMZN", "GOOGL", "META", "MA", "V", "JPM", "BAC", "WMT", "DIS", "NFLX", "PLTR", "SOFI", "RIVN", "AMC", "MSTR"}
     if s in equities:
         return s
     if not s.endswith("USDT"):
@@ -2002,6 +2066,18 @@ def select_rel_strength(picks, max_pos, regime):
     return dv[:max_pos]
 
 
+def select_beaten_majors(picks, max_pos, regime):
+    """Select beaten majors picks — oversold blue-chip crypto, long-only."""
+    dv = [p for p in picks if p.get("_dv_type") == "beaten_majors"]
+    # Sort by combined oversold score: lower RSI + deeper drawdown = better
+    dv.sort(key=lambda p: (40 - p.get("_rsi", 40)) + p.get("_dd_from_30d", 0), reverse=True)
+    if not dv:
+        # Fallback: any deep value LONG with RSI < 45
+        dv = [p for p in picks if p.get("_dv_type") and p["direction"] == "LONG" and p.get("_rsi", 50) < 45]
+        dv.sort(key=lambda p: p.get("_rsi", 50))
+    return dv[:max_pos]
+
+
 # ── Hoffman + HTF Selector Functions ──
 
 def select_hoffman(picks, max_pos, regime):
@@ -2128,6 +2204,7 @@ SELECTOR_MAP = {
     "rsi_capitulation": select_rsi_capitulation,
     "fear_greed": select_fear_greed,
     "rel_strength": select_rel_strength,
+    "beaten_majors": select_beaten_majors,
     # Non-crypto portfolios
     "noncrypto_best": lambda p, mp, r: select_noncrypto_best(p, mp),
     "noncrypto_reversal": lambda p, mp, r: select_noncrypto_reversal(p, mp),
@@ -3195,7 +3272,7 @@ function render() {{
     html += '<div class="port-header">';
     html += '<div><span class="port-name">' + port.name + '</span> ' + statusBadge;
     if (port.prop_firm) html += ' <span class="badge badge-prop">PROP</span>';
-    if (port.methodology && ['drawdown_dca','rsi_capitulation','fear_greed','rel_strength','deep_value'].includes(port.methodology)) html += ' <span class="badge dv-badge">DEEP VALUE</span>';
+    if (port.methodology && ['drawdown_dca','rsi_capitulation','fear_greed','rel_strength','deep_value','beaten_majors'].includes(port.methodology)) html += ' <span class="badge dv-badge">DEEP VALUE</span>';
     if (port.resets > 0) html += ' <span class="reset-badge">' + port.resets + ' reset' + (port.resets>1?'s':'') + '</span>';
     html += '</div>';
     html += '<div class="port-stats">';
