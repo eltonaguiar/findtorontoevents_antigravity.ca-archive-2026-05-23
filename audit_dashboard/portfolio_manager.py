@@ -1372,8 +1372,8 @@ def _get_reference_price(symbol: str) -> float:
     return _price_cache[symbol]
 
 
-def _price_is_sane(symbol: str, entry_price: float, tolerance: float = 0.50) -> bool:
-    """Check if entry_price is within tolerance (50%) of real market price.
+def _price_is_sane(symbol: str, entry_price: float, tolerance: float = 0.15) -> bool:
+    """Check if entry_price is within tolerance (15%) of real market price.
     Returns True if sane or if we can't verify (no reference price)."""
     ref = _get_reference_price(symbol)
     if ref <= 0:
@@ -1660,8 +1660,15 @@ def select_proven(picks, max_pos):
 
 def select_momentum(picks, max_pos):
     movers = [p for p in picks if p["pnl_pct"] > 0]
-    movers.sort(key=lambda p: p["pnl_pct"], reverse=True)
-    return movers[:max_pos]
+    # Filter out picks with suspiciously high PnL (>10%) — likely stale entry prices
+    sane_movers = []
+    for p in movers:
+        if p["pnl_pct"] > 10:
+            print(f"  [MOMENTUM GUARD] Skipping {p['symbol']} with {p['pnl_pct']:.1f}% PnL — likely stale entry")
+            continue
+        sane_movers.append(p)
+    sane_movers.sort(key=lambda p: p["pnl_pct"], reverse=True)
+    return sane_movers[:max_pos]
 
 
 def select_contrarian(picks, max_pos, regime):
@@ -2207,6 +2214,25 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None):
         size_usd = port["cash"] * port["position_pct"]
         if size_usd < 10 or size_usd > port["cash"] * 0.95:
             continue
+
+        # ── CRITICAL: Use LIVE market price as entry, not stale signal price ──
+        # Source signals may have entry_price from hours/days ago.
+        # Fetch fresh price to avoid phantom PnL from stale entries.
+        live_entry = prices.get(sym) or _fetch_reference_price(cand["symbol"])
+        if live_entry and live_entry > 0:
+            signal_entry = cand["entry_price"]
+            # Only override if the signal entry drifted >2% from live
+            drift_pct = abs(live_entry - signal_entry) / signal_entry * 100 if signal_entry > 0 else 0
+            if drift_pct > 2.0:
+                print(f"  [ENTRY FIX] {cand['symbol']}: signal_entry={signal_entry:.6f} → live={live_entry:.6f} (drift={drift_pct:.1f}%)")
+                # Scale TP and SL proportionally to new entry
+                if signal_entry > 0:
+                    tp_ratio = cand["take_profit"] / signal_entry
+                    sl_ratio = cand["stop_loss"] / signal_entry
+                    cand["take_profit"] = round(live_entry * tp_ratio, 6)
+                    cand["stop_loss"] = round(live_entry * sl_ratio, 6)
+                    cand["rr"] = calc_rr(live_entry, cand["take_profit"], cand["stop_loss"], cand["direction"])
+                cand["entry_price"] = live_entry
 
         comm = calc_commission(cand["asset_class"], size_usd, cand["entry_price"])
         slippage = size_usd * SLIPPAGE_CRYPTO_PCT if cand["asset_class"] == "CRYPTO" else 0
