@@ -108,6 +108,21 @@ tr:hover td{background:rgba(255,255,255,0.02)}
 @keyframes spin{to{transform:rotate(360deg)}}
 .error-msg{background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);color:var(--red);padding:1rem;border-radius:8px;max-width:600px;margin:2rem auto;text-align:center}
 
+/* Price Status Bar */
+.price-status-bar{display:flex;align-items:center;gap:0.75rem;padding:0.5rem 1.5rem;max-width:1400px;margin:0 auto;flex-wrap:wrap;font-size:0.8rem}
+.price-status-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:0.3rem}
+.price-status-dot.live{background:var(--green);box-shadow:0 0 6px var(--green)}
+.price-status-dot.stale{background:var(--yellow);box-shadow:0 0 6px var(--yellow)}
+.price-status-dot.offline{background:var(--red);box-shadow:0 0 6px var(--red)}
+.price-status-text{color:var(--text-dim)}
+.price-source-badge{display:inline-block;padding:0.1rem 0.4rem;border-radius:3px;font-size:0.7rem;font-weight:600;background:rgba(59,130,246,0.15);color:var(--blue);border:1px solid rgba(59,130,246,0.3)}
+.price-refresh-btn{background:var(--card);color:var(--text-dim);border:1px solid var(--border);border-radius:6px;padding:0.3rem 0.8rem;cursor:pointer;font-size:0.78rem;transition:all 0.2s;margin-left:auto}
+.price-refresh-btn:hover{border-color:var(--blue);color:var(--text)}
+.price-refresh-btn:disabled{opacity:0.5;cursor:not-allowed}
+.price-refresh-btn .spin-icon{display:inline-block;transition:transform 0.3s}
+.price-refresh-btn.refreshing .spin-icon{animation:spin 0.8s linear infinite}
+.price-countdown{color:var(--text-muted);font-size:0.72rem;min-width:80px;text-align:right}
+
 /* Responsive */
 @media(max-width:768px){
   .summary-banner{grid-template-columns:repeat(2,1fr)}
@@ -154,6 +169,16 @@ tr:hover td{background:rgba(255,255,255,0.02)}
     <label for="searchBox">Search:</label>
     <input type="text" id="searchBox" placeholder="Filter portfolios...">
   </div>
+</div>
+
+<div class="price-status-bar" id="priceStatusBar">
+  <span class="price-status-dot offline" id="priceStatusDot"></span>
+  <span class="price-status-text" id="priceStatusText">Prices: loading...</span>
+  <span class="price-source-badge" id="priceSourceBadge" style="display:none"></span>
+  <span class="price-countdown" id="priceCountdown"></span>
+  <button class="price-refresh-btn" id="priceRefreshBtn" onclick="manualRefreshPrices()" title="Refresh live prices">
+    <span class="spin-icon">&#8635;</span> Refresh Prices
+  </button>
 </div>
 
 <div class="tab-bar" id="tabBar">
@@ -245,6 +270,14 @@ function hoursAgo(iso) {
 function timeSince(iso) {
   if (!iso) return '--';
   const h = (Date.now() - new Date(iso).getTime()) / 3600000;
+  if (h < 1) return Math.round(h * 60) + 'm';
+  if (h < 48) return h.toFixed(1) + 'h';
+  return (h / 24).toFixed(1) + 'd';
+}
+function tradeDuration(openedIso, closedIso) {
+  if (!openedIso || !closedIso) return '--';
+  const h = (new Date(closedIso).getTime() - new Date(openedIso).getTime()) / 3600000;
+  if (h < 0) return '--';
   if (h < 1) return Math.round(h * 60) + 'm';
   if (h < 48) return h.toFixed(1) + 'h';
   return (h / 24).toFixed(1) + 'd';
@@ -390,7 +423,7 @@ function buildClosedTable(closed) {
     <thead><tr><th>Symbol</th><th>Dir</th><th>Entry</th><th>Exit</th><th>PnL%</th><th>PnL$</th><th>Reason</th><th>Strategy</th><th>Opened (EST)</th><th>Closed (EST)</th><th>Duration</th></tr></thead><tbody>`;
   closed.forEach(t => {
     const cls = pnlClass(t.pnl_pct);
-    const dur = t.opened_at && t.closed_at ? timeSince(t.opened_at) : '--';
+    const dur = t.opened_at && t.closed_at ? tradeDuration(t.opened_at, t.closed_at) : '--';
     const pnlUsd = t.net_pnl_usd != null ? t.net_pnl_usd : (t.pnl_usd || 0);
     const warn = priceWarning(t.symbol, t.entry_price);
     html += `<tr>
@@ -608,25 +641,311 @@ function setTab(tab) {
   renderPortfolios();
 }
 
-// Live prices from Binance
+// ── Live Price Engine: Multi-Source Failover ──
 let livePrices = {};
+let priceSource = null;
+let lastPriceFetch = null;
+let priceFetchCount = 0;
+let priceRefreshTimer = null;
+let countdownTimer = null;
+const PRICE_REFRESH_INTERVAL = 60; // seconds
 
-async function fetchLivePrices(symbols) {
+// CoinGecko ID mapping for common symbols
+const COINGECKO_IDS = {
+  BTC:'bitcoin', ETH:'ethereum', SOL:'solana', XRP:'ripple', ADA:'cardano',
+  DOGE:'dogecoin', SHIB:'shiba-inu', PEPE:'pepe', AVAX:'avalanche-2',
+  DOT:'polkadot', LINK:'chainlink', BNB:'binancecoin', MATIC:'matic-network',
+  TRX:'tron', LTC:'litecoin', UNI:'uniswap', NEAR:'near', ATOM:'cosmos',
+  ARB:'arbitrum', OP:'optimism', FTM:'fantom', ALGO:'algorand',
+  APT:'aptos', SUI:'sui', SEI:'sei-network', INJ:'injective-protocol',
+  TIA:'celestia', RENDER:'render-token', FET:'fetch-ai', WIF:'dogwifcoin',
+  BONK:'bonk', FLOKI:'floki', NOT:'notcoin', TON:'the-open-network',
+  HBAR:'hedera-hashgraph', VET:'vechain', FIL:'filecoin', ICP:'internet-computer',
+  IMX:'immutable-x', AAVE:'aave', MKR:'maker', CRV:'curve-dao-token',
+  RUNE:'thorchain', STX:'blockstack', GRT:'the-graph',
+};
+
+// Stock symbols (for Yahoo Finance fallback)
+const STOCK_SYMBOLS = new Set([
+  'AAPL','COIN','SPY','MSFT','GOOGL','AMZN','TSLA','META','NVDA','QQQ',
+  'IWM','DIA','GLD','SLV','TLT','XLF','XLE','XLK','MSTR','RIOT','MARA',
+  'BITF','CLSK','HUT'
+]);
+
+function isCryptoSymbol(sym) {
+  return sym.endsWith('USDT') || sym.endsWith('USD') || sym.endsWith('BUSD');
+}
+
+function extractBase(sym) {
+  return sym.replace(/USDT$|USD$|BUSD$|-USD$/,'');
+}
+
+function validatePrice(sym, price) {
+  if (!price || price <= 0 || !isFinite(price)) return false;
+  const range = PRICE_SANITY[sym];
+  if (range) {
+    if (price < range[0] * 0.1 || price > range[1] * 10) {
+      console.warn('[Price] Sanity FAIL: ' + sym + ' = ' + price + ' (expected ' + range[0] + '-' + range[1] + ')');
+      return false;
+    }
+  }
+  return true;
+}
+
+function setLivePrice(sym, price) {
+  if (!validatePrice(sym, price)) return false;
+  livePrices[sym] = price;
+  const base = extractBase(sym);
+  if (base && !livePrices[base + '-USD']) livePrices[base + '-USD'] = price;
+  if (base && !livePrices[base + 'USDT'] && sym !== base + 'USDT') livePrices[base + 'USDT'] = price;
+  return true;
+}
+
+// Source 1: Binance REST API
+async function fetchBinance(cryptoSyms) {
+  const binanceSyms = cryptoSyms.filter(function(s) { return s.endsWith('USDT'); });
+  if (binanceSyms.length === 0) return { filled: 0, total: 0 };
+  var url = 'https://api.binance.com/api/v3/ticker/price?symbols=' + encodeURIComponent(JSON.stringify(binanceSyms));
+  var resp = await fetch(url, { signal: AbortSignal.timeout(5000) });
+  if (!resp.ok) throw new Error('Binance HTTP ' + resp.status);
+  var data = await resp.json();
+  var filled = 0;
+  data.forEach(function(t) { if (setLivePrice(t.symbol, parseFloat(t.price))) filled++; });
+  return { filled: filled, total: binanceSyms.length };
+}
+
+// Source 2: Bybit v5 public API
+async function fetchBybit(cryptoSyms) {
+  var missing = cryptoSyms.filter(function(s) { return !livePrices[s]; });
+  if (missing.length === 0) return { filled: 0, total: 0 };
+  var filled = 0;
+  var toFetch = missing.slice(0, 15);
+  var promises = toFetch.map(async function(sym) {
+    try {
+      var bySym = sym.endsWith('USDT') ? sym : extractBase(sym) + 'USDT';
+      var url = 'https://api.bybit.com/v5/market/tickers?category=spot&symbol=' + bySym;
+      var resp = await fetch(url, { signal: AbortSignal.timeout(4000) });
+      if (!resp.ok) return;
+      var data = await resp.json();
+      if (data.result && data.result.list && data.result.list.length > 0) {
+        var price = parseFloat(data.result.list[0].lastPrice);
+        if (setLivePrice(sym, price)) filled++;
+      }
+    } catch(e) { /* skip */ }
+  });
+  await Promise.allSettled(promises);
+  return { filled: filled, total: toFetch.length };
+}
+
+// Source 3: CoinGecko
+async function fetchCoinGecko(cryptoSyms) {
+  var missing = cryptoSyms.filter(function(s) { return !livePrices[s]; });
+  if (missing.length === 0) return { filled: 0, total: 0 };
+  var idMap = {};
+  missing.forEach(function(sym) {
+    var base = extractBase(sym);
+    var cgId = COINGECKO_IDS[base];
+    if (cgId) idMap[cgId] = sym;
+  });
+  var ids = Object.keys(idMap);
+  if (ids.length === 0) return { filled: 0, total: 0 };
+  var url = 'https://api.coingecko.com/api/v3/simple/price?ids=' + ids.join(',') + '&vs_currencies=usd';
+  var resp = await fetch(url, { signal: AbortSignal.timeout(6000) });
+  if (!resp.ok) throw new Error('CoinGecko HTTP ' + resp.status);
+  var data = await resp.json();
+  var filled = 0;
+  for (var cgId in idMap) {
+    if (data[cgId] && data[cgId].usd) {
+      if (setLivePrice(idMap[cgId], data[cgId].usd)) filled++;
+    }
+  }
+  return { filled: filled, total: ids.length };
+}
+
+// Source 4: CryptoCompare
+async function fetchCryptoCompare(cryptoSyms) {
+  var missing = cryptoSyms.filter(function(s) { return !livePrices[s]; });
+  if (missing.length === 0) return { filled: 0, total: 0 };
+  var baseSet = {};
+  missing.forEach(function(s) { var b = extractBase(s); if (b) baseSet[b] = true; });
+  var bases = Object.keys(baseSet);
+  if (bases.length === 0) return { filled: 0, total: 0 };
+  var url = 'https://min-api.cryptocompare.com/data/pricemulti?fsyms=' + bases.join(',') + '&tsyms=USD';
+  var resp = await fetch(url, { signal: AbortSignal.timeout(5000) });
+  if (!resp.ok) throw new Error('CryptoCompare HTTP ' + resp.status);
+  var data = await resp.json();
+  var filled = 0;
+  missing.forEach(function(sym) {
+    var base = extractBase(sym);
+    if (data[base] && data[base].USD) {
+      if (setLivePrice(sym, data[base].USD)) filled++;
+    }
+  });
+  return { filled: filled, total: bases.length };
+}
+
+// Stock prices via Yahoo Finance
+async function fetchStockPrices(stockSyms) {
+  if (stockSyms.length === 0) return { filled: 0, total: 0 };
+  var filled = 0;
+  var symsStr = stockSyms.join(',');
+  // Try Yahoo v8 directly
   try {
-    // Batch via Binance ticker
-    const binanceSyms = [...new Set(symbols.filter(s => s.endsWith('USDT') || s.endsWith('USD')))];
-    if (binanceSyms.length === 0) return;
-    const url = 'https://api.binance.com/api/v3/ticker/price?symbols=' + encodeURIComponent(JSON.stringify(binanceSyms));
-    const resp = await fetch(url);
-    if (!resp.ok) return;
-    const data = await resp.json();
-    data.forEach(t => { livePrices[t.symbol] = parseFloat(t.price); });
-    // Also set normalized versions
-    data.forEach(t => {
-      const sym = t.symbol;
-      if (!livePrices[sym.replace('USDT','') + '-USD']) livePrices[sym.replace('USDT','') + '-USD'] = parseFloat(t.price);
-    });
-  } catch(e) { console.warn('Live price fetch failed:', e); }
+    var url = 'https://query1.finance.yahoo.com/v8/finance/spark?symbols=' + symsStr + '&range=1d&interval=1d';
+    var resp = await fetch(url, { signal: AbortSignal.timeout(6000) });
+    if (resp.ok) {
+      var data = await resp.json();
+      stockSyms.forEach(function(sym) {
+        try {
+          var spark = (data.spark && data.spark.result) ? data.spark.result.find(function(r) { return r.symbol === sym; }) : null;
+          var close = spark && spark.response && spark.response[0] && spark.response[0].meta ? spark.response[0].meta.regularMarketPrice : null;
+          if (close && close > 0) { livePrices[sym] = close; filled++; }
+        } catch(e) {}
+      });
+      if (filled > 0) return { filled: filled, total: stockSyms.length };
+    }
+  } catch(e) { console.warn('[Price] Yahoo direct failed:', e.message); }
+  // Fallback: AllOrigins CORS proxy
+  try {
+    var yUrl = 'https://query1.finance.yahoo.com/v8/finance/spark?symbols=' + symsStr + '&range=1d&interval=1d';
+    var proxyUrl = 'https://api.allorigins.win/raw?url=' + encodeURIComponent(yUrl);
+    var resp2 = await fetch(proxyUrl, { signal: AbortSignal.timeout(8000) });
+    if (resp2.ok) {
+      var data2 = await resp2.json();
+      stockSyms.forEach(function(sym) {
+        try {
+          var spark = (data2.spark && data2.spark.result) ? data2.spark.result.find(function(r) { return r.symbol === sym; }) : null;
+          var close = spark && spark.response && spark.response[0] && spark.response[0].meta ? spark.response[0].meta.regularMarketPrice : null;
+          if (close && close > 0 && !livePrices[sym]) { livePrices[sym] = close; filled++; }
+        } catch(e) {}
+      });
+    }
+  } catch(e) { console.warn('[Price] Yahoo proxy failed:', e.message); }
+  return { filled: filled, total: stockSyms.length };
+}
+
+// ── Main failover orchestrator ──
+async function fetchLivePrices(symbols) {
+  var allSyms = [...new Set(symbols)];
+  var cryptoSyms = allSyms.filter(isCryptoSymbol);
+  var stockSyms = allSyms.filter(function(s) { return STOCK_SYMBOLS.has(s); });
+  var sources = [];
+  var totalFilled = 0;
+  var totalNeeded = cryptoSyms.length + stockSyms.length;
+
+  updatePriceStatus('loading', 'Fetching prices...', null);
+
+  // Try each crypto source in failover order
+  var cryptoSources = [
+    { name: 'Binance', fn: function() { return fetchBinance(cryptoSyms); } },
+    { name: 'Bybit', fn: function() { return fetchBybit(cryptoSyms); } },
+    { name: 'CoinGecko', fn: function() { return fetchCoinGecko(cryptoSyms); } },
+    { name: 'CryptoCompare', fn: function() { return fetchCryptoCompare(cryptoSyms); } },
+  ];
+
+  for (var i = 0; i < cryptoSources.length; i++) {
+    var src = cryptoSources[i];
+    var missingCount = cryptoSyms.filter(function(s) { return !livePrices[s]; }).length;
+    if (missingCount === 0) break;
+    try {
+      var result = await src.fn();
+      if (result.filled > 0) {
+        sources.push(src.name);
+        totalFilled += result.filled;
+        console.log('[Price] ' + src.name + ': ' + result.filled + '/' + result.total + ' filled');
+      }
+    } catch(e) {
+      console.warn('[Price] ' + src.name + ' failed:', e.message);
+    }
+  }
+
+  // Fetch stock prices
+  if (stockSyms.length > 0) {
+    try {
+      var stockResult = await fetchStockPrices(stockSyms);
+      if (stockResult.filled > 0) {
+        sources.push('Yahoo');
+        totalFilled += stockResult.filled;
+      }
+    } catch(e) { console.warn('[Price] Yahoo failed:', e.message); }
+  }
+
+  // Update status
+  lastPriceFetch = new Date();
+  priceFetchCount++;
+  priceSource = sources.length > 0 ? sources.join(' + ') : null;
+
+  var missingFinal = allSyms.filter(function(s) { return !livePrices[s]; });
+  if (totalFilled === 0) {
+    updatePriceStatus('offline', 'All price sources failed \u2014 showing entry prices', null);
+  } else if (missingFinal.length > 0) {
+    updatePriceStatus('stale', totalFilled + '/' + totalNeeded + ' prices live (' + missingFinal.length + ' missing)', sources.join(' + '));
+  } else {
+    updatePriceStatus('live', totalFilled + ' prices live', sources.join(' + '));
+  }
+
+  startCountdown();
+}
+
+function updatePriceStatus(status, text, source) {
+  var dot = document.getElementById('priceStatusDot');
+  var txt = document.getElementById('priceStatusText');
+  var badge = document.getElementById('priceSourceBadge');
+  if (!dot) return;
+  dot.className = 'price-status-dot ' + status;
+  txt.textContent = text;
+  if (source) {
+    badge.textContent = source;
+    badge.style.display = 'inline-block';
+  } else {
+    badge.style.display = 'none';
+  }
+}
+
+function startCountdown() {
+  if (countdownTimer) clearInterval(countdownTimer);
+  var el = document.getElementById('priceCountdown');
+  if (!el) return;
+  var remaining = PRICE_REFRESH_INTERVAL;
+  el.textContent = 'next: ' + remaining + 's';
+  countdownTimer = setInterval(function() {
+    remaining--;
+    if (remaining <= 0) {
+      el.textContent = 'refreshing...';
+      clearInterval(countdownTimer);
+    } else {
+      el.textContent = 'next: ' + remaining + 's';
+    }
+  }, 1000);
+}
+
+async function manualRefreshPrices() {
+  var btn = document.getElementById('priceRefreshBtn');
+  btn.disabled = true;
+  btn.classList.add('refreshing');
+  var allSymbols = new Set();
+  allPortfolios.forEach(function(p) {
+    (p.positions || []).forEach(function(pos) { allSymbols.add(pos.symbol); });
+  });
+  livePrices = {};
+  await fetchLivePrices([...allSymbols]);
+  renderPortfolios();
+  btn.disabled = false;
+  btn.classList.remove('refreshing');
+  // Reset auto-refresh timer
+  if (priceRefreshTimer) clearInterval(priceRefreshTimer);
+  priceRefreshTimer = setInterval(autoRefreshPrices, PRICE_REFRESH_INTERVAL * 1000);
+}
+
+async function autoRefreshPrices() {
+  var allSymbols = new Set();
+  allPortfolios.forEach(function(p) {
+    (p.positions || []).forEach(function(pos) { allSymbols.add(pos.symbol); });
+  });
+  if (allSymbols.size === 0) return;
+  livePrices = {};
+  await fetchLivePrices([...allSymbols]);
+  renderPortfolios();
 }
 
 async function init() {
@@ -635,7 +954,7 @@ async function init() {
 
   try {
     const resp = await fetch('data/claudes_test_state.json');
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}: ${resp.statusText}`);
+    if (!resp.ok) throw new Error('HTTP ' + resp.status + ': ' + resp.statusText);
     const data = await resp.json();
 
     // Parse: JSON is flat (portfolio_id -> portfolio_data)
@@ -643,7 +962,6 @@ async function init() {
       const closed = p.closed || p.recent_closed || [];
       const wins = closed.filter(t => (t.pnl_pct || 0) > 0).length;
       const losses = closed.filter(t => (t.pnl_pct || 0) <= 0).length;
-      // Detect blown status from prop firm drawdown
       let status = p.status || 'ACTIVE';
       if (p.max_drawdown_pct && Math.abs(p.max_drawdown_pct) > (p.max_drawdown_limit_pct || 99)) status = 'BLOWN';
       return {
@@ -673,6 +991,9 @@ async function init() {
     });
     await fetchLivePrices([...allSymbols]);
 
+    // Start auto-refresh every 60 seconds
+    priceRefreshTimer = setInterval(autoRefreshPrices, PRICE_REFRESH_INTERVAL * 1000);
+
     // Set timestamp
     let latestTs = 0;
     allPortfolios.forEach(p => {
@@ -682,22 +1003,22 @@ async function init() {
       });
     });
     const lastStr = latestTs > 0 ? new Date(latestTs).toLocaleString('en-US', {timeZone:'America/New_York'}) + ' EST' : 'N/A';
-    document.getElementById('genTime').textContent = `Data as of: ${lastStr} | Viewed: ${new Date().toLocaleString('en-US', {timeZone:'America/New_York'})} EST`;
+    document.getElementById('genTime').textContent = 'Data as of: ' + lastStr + ' | Viewed: ' + new Date().toLocaleString('en-US', {timeZone:'America/New_York'}) + ' EST';
 
     // Update tab counts
     const counts = {};
     allPortfolios.forEach(p => { const c = getCategory(p.id); counts[c] = (counts[c]||0) + 1; });
     document.querySelectorAll('.tab-btn').forEach(b => {
       const tab = b.dataset.tab;
-      if (tab === 'all') b.textContent = `All (${allPortfolios.length})`;
-      else if (counts[tab] != null) b.textContent = b.textContent.replace(/\(\d+\)/, `(${counts[tab]})`);
+      if (tab === 'all') b.textContent = 'All (' + allPortfolios.length + ')';
+      else if (counts[tab] != null) b.textContent = b.textContent.replace(/\(\d+\)/, '(' + counts[tab] + ')');
     });
 
     buildSummary(allPortfolios);
     renderPortfolios();
 
   } catch (err) {
-    grid.innerHTML = `<div class="error-msg">Failed to load portfolio data: ${err.message}<br><br>Make sure <code>data/claudes_test_state.json</code> is accessible.</div>`;
+    grid.innerHTML = '<div class="error-msg">Failed to load portfolio data: ' + err.message + '<br><br>Make sure <code>data/claudes_test_state.json</code> is accessible.</div>';
   }
 }
 
