@@ -61,10 +61,11 @@ PROVEN_STRATEGIES = {
 # Symbol-locking: some strategies only work on specific assets
 # Keltner on BTC = 72.2% WR, +490% PnL; Keltner on ETH = 33.3% WR, -458% PnL
 SYMBOL_LOCK = {
-    'crypto_keltner_compression_expansion': {'BTCUSDT'},
-    'multi_period_rsi_confluence':           {'ETHUSDT', 'XRPUSDT'},
-    'drawdown_recovery_rsi':                 {'ETHUSDT'},
+    'crypto_keltner_compression_expansion': {'BTCUSDT'},  # Only BTC Keltner is profitable
+    'multi_period_rsi_confluence':           {'ETHUSDT', 'XRPUSDT'},  # XRP=83.3% WR, ETH=64.3% WR
+    'drawdown_recovery_rsi':                 {'ETHUSDT', 'BTCUSDT'},  # ETH=72.7% WR, BTC variant added
     'crypto_soc_orderflow_absorption':       {'BTCUSDT'},
+    'crypto_vwap_deviation_reversion':       {'BTCUSDT'},  # +332% P&L on BTC only
 }
 
 # Keltner VARIANT blocklist — asset-specific variants with proven negative edge
@@ -453,6 +454,14 @@ def filter_valid_picks(active_picks, systems_map):
     return valid
 
 
+def get_strategy_family(strat):
+    """Get strategy family using substring matching for variants."""
+    for key, family in STRATEGY_FAMILIES.items():
+        if key in strat:
+            return family
+    return "other"
+
+
 def passes_firewall(p, regime="NEUTRAL"):
     """Stage 1: Hard pass/fail eligibility gate (4-AI consensus + symbol lock + regime)."""
     strat = (p.get("strategy", "") or "")
@@ -471,11 +480,13 @@ def passes_firewall(p, regime="NEUTRAL"):
     if any(pat in strat_lower for pat in KELTNER_BLOCK_PATTERNS):
         return False
 
-    # Symbol-locking: if strategy has a lock, only allow specified symbols
+    # Symbol-locking: if strategy matches a lock key, only allow specified symbols
     sym = normalize_symbol(p.get("symbol", ""))
-    if strat in SYMBOL_LOCK:
-        if sym not in SYMBOL_LOCK[strat]:
-            return False
+    for lock_key, allowed_syms in SYMBOL_LOCK.items():
+        if lock_key in strat:
+            if sym not in allowed_syms:
+                return False
+            break  # matched a lock rule
 
     # Kill criteria: auto-block strategies with proven negative edge
     if p["sys_closed"] >= KILL_MIN_TRADES:
@@ -496,8 +507,9 @@ def passes_firewall(p, regime="NEUTRAL"):
 
     # Regime filter (Grok: skip breakouts in choppy, favor mean reversion)
     if regime in ("CHOPPY", "BEARISH"):
-        family = STRATEGY_FAMILIES.get(strat, "unknown")
-        if family == "breakout" and strat not in MEAN_REVERSION_STRATS:
+        family = get_strategy_family(strat)
+        is_mean_rev = any(mr in strat for mr in MEAN_REVERSION_STRATS)
+        if family == "breakout" and not is_mean_rev:
             return False  # Skip breakout strategies in choppy/bearish markets
 
     # Must have valid entry/TP/SL
@@ -524,14 +536,17 @@ def score_pick(p):
     trades = max(p["sys_closed"], 1)
     uncertainty_adj = 1 - (1 / math.sqrt(trades))
 
-    # Proven strategy bonus (Tier 1 = 1.8x, Tier 2 = 1.4x, unproven = 1.0x)
+    # Proven strategy bonus — use substring matching for variants
+    # e.g. 'drawdown_recovery_rsi_eth' matches proven key 'drawdown_recovery_rsi'
     strat = p.get("strategy", "")
-    tier1 = {'crypto_rsi_whaleconfirmed_v1', 'funding_momentum',
-             'crypto_keltner_compression_expansion', 'crypto_vwap_deviation_reversion_vol',
-             'crypto_kalman_trend_residual_reversion'}
-    if strat in tier1:
+    tier1_keys = ['crypto_rsi_whaleconfirmed', 'funding_momentum',
+                  'crypto_keltner_compression_expansion', 'crypto_vwap_deviation_reversion',
+                  'crypto_kalman_trend_residual_reversion']
+    tier2_keys = ['multi_period_rsi_confluence', 'drawdown_recovery_rsi',
+                  'crypto_soc_orderflow_absorption', 'extreme_fear']
+    if any(k in strat for k in tier1_keys):
         proven_bonus = 1.8
-    elif strat in PROVEN_STRATEGIES:
+    elif any(k in strat for k in tier2_keys):
         proven_bonus = 1.4
     else:
         proven_bonus = 1.0
@@ -932,7 +947,7 @@ def update_portfolio(port, valid_picks, prices, regime):
     # Track strategy families for concentration limits
     current_families = {}
     for p in port["positions"]:
-        fam = STRATEGY_FAMILIES.get(p.get("strategy", ""), "other")
+        fam = get_strategy_family(p.get("strategy", ""))
         key = f"{fam}_{p['direction']}"
         current_families[key] = current_families.get(key, 0) + 1
 
@@ -951,7 +966,7 @@ def update_portfolio(port, valid_picks, prices, regime):
             continue
 
         # Family concentration: max 2 positions per strategy family per direction
-        cand_family = STRATEGY_FAMILIES.get(cand.get("strategy", ""), "other")
+        cand_family = get_strategy_family(cand.get("strategy", ""))
         family_key = f"{cand_family}_{cand['direction']}"
         if current_families.get(family_key, 0) >= MAX_PER_FAMILY:
             continue
