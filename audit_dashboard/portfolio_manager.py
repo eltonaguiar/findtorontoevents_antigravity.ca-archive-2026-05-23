@@ -1002,6 +1002,64 @@ def pick_id(pick):
     return hashlib.md5(raw.encode()).hexdigest()[:12]
 
 
+def _fetch_reference_price(symbol: str) -> float:
+    """Fetch current price from Binance, with CoinGecko failover for crypto."""
+    # Try Binance first
+    try:
+        sym = symbol.upper().replace("-", "").replace("/", "").replace("=X", "")
+        url = f"https://api.binance.com/api/v3/ticker/price?symbol={sym}"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            data = json.loads(resp.read())
+            return float(data["price"])
+    except Exception:
+        pass
+    # Failover: CoinGecko (for crypto)
+    _CG_IDS = {
+        "BTC": "bitcoin", "ETH": "ethereum", "SOL": "solana", "DOGE": "dogecoin",
+        "XRP": "ripple", "ADA": "cardano", "AVAX": "avalanche-2", "DOT": "polkadot",
+        "LINK": "chainlink", "BNB": "binancecoin", "SHIB": "shiba-inu", "PEPE": "pepe",
+        "MATIC": "matic-network", "UNI": "uniswap", "AAVE": "aave", "ARB": "arbitrum",
+        "OP": "optimism", "TRX": "tron", "NEAR": "near", "FTM": "fantom",
+    }
+    base = symbol.upper().replace("USDT", "").replace("-USD", "").replace("USD", "")
+    cg_id = _CG_IDS.get(base)
+    if cg_id:
+        try:
+            url = f"https://api.coingecko.com/api/v3/simple/price?ids={cg_id}&vs_currencies=usd"
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                data = json.loads(resp.read())
+                return float(data[cg_id]["usd"])
+        except Exception:
+            pass
+    return 0.0
+
+
+# Cache reference prices per run to avoid repeated API calls
+_price_cache: dict = {}
+
+
+def _get_reference_price(symbol: str) -> float:
+    """Get reference price (cached per run)."""
+    if symbol not in _price_cache:
+        _price_cache[symbol] = _fetch_reference_price(symbol)
+    return _price_cache[symbol]
+
+
+def _price_is_sane(symbol: str, entry_price: float, tolerance: float = 0.50) -> bool:
+    """Check if entry_price is within tolerance (50%) of real market price.
+    Returns True if sane or if we can't verify (no reference price)."""
+    ref = _get_reference_price(symbol)
+    if ref <= 0:
+        return True  # can't verify, allow through
+    ratio = entry_price / ref
+    if ratio > (1 + tolerance) or ratio < (1 - tolerance):
+        print(f"  [PRICE GUARD] REJECTED {symbol}: entry={entry_price}, market={ref}, ratio={ratio:.2f}")
+        return False
+    return True
+
+
 def filter_valid_picks(active_picks, systems_map):
     """Filter picks with valid entry/TP/SL and not garbage."""
     valid = []
@@ -1010,6 +1068,10 @@ def filter_valid_picks(active_picks, systems_map):
         tp = float(p.get("take_profit", 0) or 0)
         sl = float(p.get("stop_loss", 0) or 0)
         if entry <= 0 or entry > 1_000_000 or tp <= 0 or sl <= 0:
+            continue
+        # Price sanity check: reject if entry is wildly off from market
+        sym = p.get("symbol", "")
+        if not _price_is_sane(sym, entry):
             continue
         # Compute R:R
         direction = (p.get("direction", "") or "").upper()

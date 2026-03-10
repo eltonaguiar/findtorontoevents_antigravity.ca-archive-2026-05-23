@@ -371,14 +371,23 @@ _KNOWN_CRYPTO = {"BTC", "ETH", "SOL", "DOGE", "XRP", "ADA", "AVAX", "DOT",
 
 def _derive_asset_class(symbol: str) -> str:
     s = str(symbol).upper().replace("-", "").replace("/", "").replace("_", "")
+    # Strip Yahoo Finance suffixes like =X, .TO, etc.
+    for suffix in ("=X", ".TO", ".L", ".AX"):
+        if s.endswith(suffix):
+            s = s[:-len(suffix)]
+            break
+    # Forex FIRST: 6-char pair where both halves are currency codes (avoids EURUSD matching "USD" crypto suffix)
+    if s in ("DXY", "XAUUSD", "XAGUSD"):
+        return "FOREX"
+    if len(s) >= 6:
+        base, quote = s[:3], s[3:6]
+        if base in _FOREX_PREFIXES and quote in _FOREX_PREFIXES:
+            return "FOREX"
+    # Then crypto
     if any(s.endswith(sfx) for sfx in _CRYPTO_SUFFIXES):
         return "CRYPTO"
     if s in _KNOWN_CRYPTO:
         return "CRYPTO"
-    if len(s) == 6 and any(s.startswith(p) for p in _FOREX_PREFIXES):
-        return "FOREX"
-    if s in ("DXY", "XAUUSD", "XAGUSD"):
-        return "FOREX"
     return "EQUITY"
 
 

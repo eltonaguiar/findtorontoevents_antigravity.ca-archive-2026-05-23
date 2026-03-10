@@ -42,13 +42,23 @@ def fetch_real_prices(symbol: str, limit: int = 500) -> np.ndarray:
         return prices
     except Exception as exc:
         logger.warning("Failed to fetch real prices for %s: %s", symbol, exc)
-        return generate_synthetic_prices(limit)
+        return generate_synthetic_prices(limit, symbol=symbol)
 
 
-def generate_synthetic_prices(n: int = 5000, mu: float = 0.0001, sigma: float = 0.02) -> np.ndarray:
-    """Generate synthetic GBM price series for testing."""
+# Approximate base prices for synthetic fallback (prevents all symbols using BTC price)
+_SYMBOL_BASE_PRICES = {
+    "BTCUSDT": 60000, "ETHUSDT": 2000, "SOLUSDT": 90, "BNBUSDT": 300,
+    "DOGEUSDT": 0.10, "XRPUSDT": 0.55, "ADAUSDT": 0.35, "AVAXUSDT": 20,
+    "DOTUSDT": 5, "LINKUSDT": 12, "MATICUSDT": 0.50, "SHIBUSDT": 0.000008,
+}
+
+
+def generate_synthetic_prices(n: int = 5000, mu: float = 0.0001, sigma: float = 0.02,
+                              symbol: str = "BTCUSDT") -> np.ndarray:
+    """Generate synthetic GBM price series using symbol-appropriate base price."""
+    base_price = _SYMBOL_BASE_PRICES.get(symbol, 100)
     returns = np.random.normal(mu, sigma, n)
-    prices = 60000 * np.exp(np.cumsum(returns))
+    prices = base_price * np.exp(np.cumsum(returns))
     return prices
 
 
