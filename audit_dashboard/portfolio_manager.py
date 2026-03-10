@@ -54,6 +54,8 @@ PROVEN_STRATEGIES = {
     'multi_period_rsi_confluence',           # ETH: 76t 60.5% WR PF 2.54, XRP: 50t 64% WR PF 3.27
     'drawdown_recovery_rsi',                 # ETH: 52t, 61.5% WR, PF 1.69
     'crypto_soc_orderflow_absorption',       # BTC: 58t, 60.3% WR, PF 1.82
+    # Tier 3 — Live-validated (observed winning in our own portfolios)
+    'extreme_fear',                          # 4/4 TP hits in live, +6.64% avg, BTC contrarian
 }
 
 # Symbol-locking: some strategies only work on specific assets
@@ -65,6 +67,20 @@ SYMBOL_LOCK = {
     'crypto_soc_orderflow_absorption':       {'BTCUSDT'},
 }
 
+# Keltner VARIANT blocklist — asset-specific variants with proven negative edge
+# Live results: keltner_eth 0/8 (all SL), keltner_sol 0/3 (all SL)
+# Only BTC Keltner is profitable (72.2% WR, +490% PnL)
+KELTNER_BLOCK_PATTERNS = [
+    'keltner_compression_expansion_eth',
+    'keltner_compression_expansion_sol',
+    'keltner_compression_expansion_doge',
+    'keltner_compression_expansion_xrp',
+    'keltner_compression_expansion_bnb',
+    'keltner_compression_expansion_ada',
+    'keltner_compression_expansion_ltc',
+    'bollinger_keltner_squeeze',  # Related Keltner variant, unproven
+]
+
 # Strategy families for concentration limits (max 2 per family per direction)
 STRATEGY_FAMILIES = {
     'crypto_rsi_whaleconfirmed_v1': 'momentum',
@@ -75,6 +91,7 @@ STRATEGY_FAMILIES = {
     'multi_period_rsi_confluence': 'momentum',
     'drawdown_recovery_rsi': 'mean_reversion',
     'crypto_soc_orderflow_absorption': 'order_flow',
+    'extreme_fear': 'contrarian',  # 4/4 wins in live, +6.64% avg
 }
 MAX_PER_FAMILY = 2  # Max positions from same strategy family
 
@@ -90,7 +107,7 @@ BLOCKED_PATTERNS = ['revival_mutated', 'Revival_Mutated', 'rapid_fire', 'ml_cryp
 
 # Eligibility gates (Codex 2-stage: Stage 1 hard pass/fail)
 MIN_SYS_CLOSED = 5            # Min closed trades for system to be eligible
-MIN_SYS_WR = 35               # Min system win rate %
+MIN_SYS_WR = 45               # Min system win rate % (tightened: 35→45, marginal 40% systems losing after costs)
 MIN_RR = 1.2                  # Min risk:reward ratio (Grok: 1.5, relaxed)
 
 # Concentration limits (Gemini: 40% directional, Grok: 40% long / 30% short)
@@ -107,9 +124,14 @@ TRAIL_ACTIVATE_PCT = 5.0      # Activate trailing after +5% profit
 TRAIL_DISTANCE_MULT = 0.5     # Trail at 50% of peak (lock in half the gain)
 
 # Kill criteria (auto-remove dead strategies from consideration)
-KILL_WR_THRESHOLD = 40        # Kill if WR < 40% after 30+ trades
-KILL_PF_THRESHOLD = 0.80      # Kill if PF < 0.8
-KILL_MIN_TRADES = 30          # Need 30+ trades before killing
+KILL_WR_THRESHOLD = 45        # Kill if WR < 45% after 20+ trades (tightened from 40/30)
+KILL_PF_THRESHOLD = 1.0       # Kill if PF < 1.0 (break-even is losing after costs)
+KILL_MIN_TRADES = 20          # Need 20+ trades before killing (tightened from 30)
+
+# Systems with proven negative edge (PF < 1.0 with 50+ trades = guaranteed loss)
+BLOCKED_SYSTEMS = {
+    'ml_bg_system_f',  # 46.3% WR, PF 0.95, 56 trades, PnL -9.0% — mathematically losing
+}
 
 
 # ── Portfolio Definitions ──
@@ -438,6 +460,15 @@ def passes_firewall(p, regime="NEUTRAL"):
 
     # Block known-bad patterns (rapid_fire=570 picks 0 closed, ml_crypto_predictor=0% WR)
     if any(pat.lower() in strat_lower for pat in BLOCKED_PATTERNS):
+        return False
+
+    # Block entire systems with proven negative edge
+    source_sys = p.get("source_system", "")
+    if source_sys in BLOCKED_SYSTEMS:
+        return False
+
+    # Block Keltner variants on non-BTC assets (0/11 WR in live, all SL hits)
+    if any(pat in strat_lower for pat in KELTNER_BLOCK_PATTERNS):
         return False
 
     # Symbol-locking: if strategy has a lock, only allow specified symbols
