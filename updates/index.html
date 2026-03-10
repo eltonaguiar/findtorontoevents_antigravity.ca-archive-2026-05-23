@@ -732,6 +732,27 @@
         <!-- ═══════════════════════════════════════════════════════ -->
 
         <h4 style="color:#a78bfa; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px;">
+          Mar 10, 2026 — Data Integrity Overhaul
+        </h4>
+
+        <p><strong>Status: 25/26 active (1 blown). Cleaned all corrupt data from portfolios.</strong></p>
+
+        <p><strong style="color:#ef4444">Synthetic Price Bug Fixed:</strong> The RL agent was using BTC's $60K base price for ALL symbols when generating synthetic prices. Result: DOGEUSDT showed a $50,510 entry price instead of ~$0.17. Fixed with symbol-appropriate base prices across all assets.</p>
+
+        <p><strong style="color:#22c55e">Price Guard Added:</strong> New validation layer compares entry prices against live Binance/CoinGecko prices before accepting picks. Any pick with an entry price &gt;50% off the current market price is now rejected automatically.</p>
+
+        <p><strong>Forex Classification Fixed:</strong> <code>_derive_asset_class()</code> now correctly identifies <code>EURUSD=X</code>, <code>USDJPY=X</code>, etc. as FOREX. Previously these were misclassified as CRYPTO or EQUITY due to the <code>=X</code> suffix and <code>USD</code> substring matching hitting the wrong rules.</p>
+
+        <p><strong>Corrupt Data Cleaned:</strong></p>
+        <ul>
+          <li>Removed fake ~$50K DOGE trades (synthetic price bug artifacts)</li>
+          <li>Removed stale AVAX@$23.50 and stale TRX@$0.29 picks from Momentum Riders and High Conviction</li>
+          <li>Recalculated portfolio equity to reflect real performance only</li>
+        </ul>
+
+        <p><strong>Portfolio Health:</strong> 25/26 active, 1 blown (Prop Aggressive). Cleaned equity now reflects actual market-verified positions only.</p>
+
+        <h4 style="color:#a78bfa; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px;">
           Mar 10, 2026 — 3:10 AM EST | Major Fix: Tiered Firewall + Crypto-Only + 4 Non-Crypto Portfolios
         </h4>
 

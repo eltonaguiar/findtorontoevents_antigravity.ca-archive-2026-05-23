@@ -130,6 +130,10 @@ MAX_SHORT_PCT = 0.40          # Max 40% of positions can be SHORT
 STALE_LOSS_HOURS = 168        # 7 days: force close if losing
 MAX_HOLD_HOURS = 336          # 14 days: force close regardless
 
+# Asset-class-aware freshness thresholds (crypto=fast TFs, forex/equity=daily TFs)
+FRESHNESS_HOURS = {"CRYPTO": 2, "FOREX": 8, "EQUITY": 12}  # max age for "fresh" filter
+FRESHNESS_DECAY = {"CRYPTO": 48, "FOREX": 96, "EQUITY": 168}  # hours until freshness score → 0
+
 # Trailing stop activation (Grok: +5%, Gemini: +1 ATR)
 TRAIL_ACTIVATE_PCT = 5.0      # Activate trailing after +5% profit
 TRAIL_DISTANCE_MULT = 0.5     # Trail at 50% of peak (lock in half the gain)
@@ -1283,8 +1287,9 @@ def score_pick(p):
     # R:R component (capped)
     rr_score = min(1.0, p["rr"] / 5.0)
 
-    # Freshness (decay old picks)
-    fresh_score = max(0, 1.0 - p["age_hours"] / 48.0)
+    # Freshness (decay old picks — asset-class-aware)
+    decay_hours = FRESHNESS_DECAY.get(p.get("asset_class", "CRYPTO"), 48)
+    fresh_score = max(0, 1.0 - p["age_hours"] / decay_hours)
 
     # Agreement bonus
     agree_score = min(1.0, p["agreement"] / 3.0)
@@ -1385,8 +1390,9 @@ def select_consensus(picks, max_pos):
 
 
 def select_fresh(picks, max_pos):
-    """Freshest signals — no WR gate since firewall already filtered."""
-    fresh = [p for p in picks if p["age_hours"] < 4]
+    """Freshest signals — asset-class-aware age threshold."""
+    fresh = [p for p in picks
+             if p["age_hours"] < FRESHNESS_HOURS.get(p.get("asset_class", "CRYPTO"), 2)]
     fresh.sort(key=score_pick, reverse=True)
     return fresh[:max_pos]
 
