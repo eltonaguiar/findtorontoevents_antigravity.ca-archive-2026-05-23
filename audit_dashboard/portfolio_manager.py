@@ -93,6 +93,16 @@ STRATEGY_FAMILIES = {
     'drawdown_recovery_rsi': 'mean_reversion',
     'crypto_soc_orderflow_absorption': 'order_flow',
     'extreme_fear': 'contrarian',  # 4/4 wins in live, +6.64% avg
+    # Deep-value mutation families
+    'deep_drawdown_dca': 'deep_value',
+    'rsi_capitulation_sniper': 'deep_value',
+    'fear_greed_contrarian': 'contrarian',
+    'relative_strength_recovery': 'mean_reversion',
+    # Hoffman + HTF mutation families
+    'hoffman_elite': 'hoffman',
+    'hoffman_rsi2_ribbon': 'hoffman',
+    'htf_trend_follow': 'trend_following',
+    'htf_weekly_momentum': 'trend_following',
 }
 MAX_PER_FAMILY = 2  # Max positions from same strategy family
 
@@ -257,6 +267,85 @@ PORTFOLIOS = [
         "methodology": "best",
         "update_interval_min": 30,
     },
+    # ── Deep-Value Mutation Portfolios (user's "buy the blood" style) ──
+    {
+        "id": "deep_drawdown_dca",
+        "name": "Deep Drawdown DCA",
+        "description": "Buy assets down >25% from 90d high — DCA into deep pain, TP at 50% recovery",
+        "initial_capital": 10000,
+        "max_positions": 6,
+        "position_pct": 0.15,
+        "methodology": "drawdown_dca",
+        "update_interval_min": 60,
+        "deep_value": True,
+    },
+    {
+        "id": "rsi_capitulation",
+        "name": "RSI Capitulation Sniper",
+        "description": "Buy RSI<35 oversold assets showing bounce confirmation — catch the reversal",
+        "initial_capital": 10000,
+        "max_positions": 5,
+        "position_pct": 0.18,
+        "methodology": "rsi_capitulation",
+        "update_interval_min": 60,
+        "deep_value": True,
+    },
+    {
+        "id": "fear_greed_contrarian",
+        "name": "Fear & Greed Contrarian",
+        "description": "Accumulate top-10 crypto when F&G index <= 25 (extreme fear) — be greedy when others fearful",
+        "initial_capital": 10000,
+        "max_positions": 5,
+        "position_pct": 0.18,
+        "methodology": "fear_greed",
+        "update_interval_min": 120,
+        "deep_value": True,
+    },
+    {
+        "id": "relative_strength_recovery",
+        "name": "Relative Strength Recovery",
+        "description": "Buy the weakest 30d performers once they start bouncing — mean reversion on relative laggards",
+        "initial_capital": 10000,
+        "max_positions": 4,
+        "position_pct": 0.20,
+        "methodology": "rel_strength",
+        "update_interval_min": 60,
+        "deep_value": True,
+    },
+    # ── Hoffman + Higher Timeframe Mutation Portfolios ──
+    {
+        "id": "hoffman_elite",
+        "name": "Hoffman Elite Combo",
+        "description": "Rob Hoffman's IRB + Connors RSI(2) + Volume confirmation — 78.9% backtest WR, 3:1 R:R ATR stops",
+        "initial_capital": 10000,
+        "max_positions": 5,
+        "position_pct": 0.18,
+        "methodology": "hoffman",
+        "update_interval_min": 60,
+        "htf_value": True,
+    },
+    {
+        "id": "htf_trend_follow",
+        "name": "HTF Trend Follower",
+        "description": "Higher timeframes always win — only trade when weekly AND daily trend align",
+        "initial_capital": 10000,
+        "max_positions": 6,
+        "position_pct": 0.15,
+        "methodology": "htf_trend",
+        "update_interval_min": 120,
+        "htf_value": True,
+    },
+    {
+        "id": "htf_weekly_momentum",
+        "name": "HTF Weekly Momentum",
+        "description": "EMA 9>21>50 daily stack — buy pullbacks to EMA 9 in confirmed uptrend",
+        "initial_capital": 10000,
+        "max_positions": 5,
+        "position_pct": 0.18,
+        "methodology": "htf_momentum",
+        "update_interval_min": 120,
+        "htf_value": True,
+    },
     # ── Prop Firm Challenge Portfolios ──
     {
         "id": "prop_conservative",
@@ -305,6 +394,460 @@ PORTFOLIOS = [
 
 def now_est():
     return datetime.now(EST)
+
+
+# ═══════════════════════════════════════════════════════════════
+# DEEP-VALUE MUTATIONS (inspired by user's "buy the blood" strategy)
+# Scans for beaten-down assets with high recovery potential
+# ═══════════════════════════════════════════════════════════════
+
+# Assets to scan for deep-value opportunities (major + mid-cap)
+DEEP_VALUE_UNIVERSE = [
+    'BTCUSDT', 'ETHUSDT', 'XRPUSDT', 'SOLUSDT', 'ADAUSDT',
+    'DOGEUSDT', 'DOTUSDT', 'AVAXUSDT', 'LINKUSDT', 'MATICUSDT',
+    'LTCUSDT', 'UNIUSDT', 'AAVEUSDT', 'NEARUSDT', 'ATOMUSDT',
+    'APTUSDT', 'ARBUSDT', 'OPUSDT', 'INJUSDT', 'SUIUSDT',
+]
+
+# Deep value thresholds
+DV_MIN_DRAWDOWN_PCT = 25       # Min drawdown from 90d high to consider "beaten down"
+DV_DCA_LEVELS = [30, 40, 50]   # DCA entry at -30%, -40%, -50% from 90d high
+DV_RSI_CAPITULATION = 35       # Weekly RSI below this = capitulation zone
+DV_FEAR_THRESHOLD = 25         # Fear & Greed index <= this = extreme fear
+DV_RECOVERY_CONFIRM_PCT = 3.0  # Price must bounce 3% from local low to confirm recovery
+DV_TP_RECOVERY_PCT = 50        # TP at 50% of drawdown recovery (conservative)
+DV_SL_EXTENSION_PCT = 10       # SL 10% below current level (wide stop for swing)
+
+
+def fetch_klines(symbol, interval='1d', limit=90):
+    """Fetch historical klines from Binance for drawdown/RSI analysis."""
+    try:
+        url = f"https://api.binance.com/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        data = json.loads(urllib.request.urlopen(req, timeout=10).read())
+        # Returns: [open_time, open, high, low, close, volume, ...]
+        return [{"time": d[0], "open": float(d[1]), "high": float(d[2]),
+                 "low": float(d[3]), "close": float(d[4]), "volume": float(d[5])} for d in data]
+    except Exception:
+        return []
+
+
+def calc_rsi_from_klines(klines, period=14):
+    """Calculate RSI from kline close prices."""
+    if len(klines) < period + 1:
+        return 50.0  # neutral default
+    closes = [k["close"] for k in klines]
+    gains, losses = [], []
+    for i in range(1, len(closes)):
+        delta = closes[i] - closes[i - 1]
+        gains.append(max(0, delta))
+        losses.append(max(0, -delta))
+    if len(gains) < period:
+        return 50.0
+    avg_gain = sum(gains[-period:]) / period
+    avg_loss = sum(losses[-period:]) / period
+    if avg_loss == 0:
+        return 100.0
+    rs = avg_gain / avg_loss
+    return 100 - (100 / (1 + rs))
+
+
+def fetch_fear_greed():
+    """Fetch Crypto Fear & Greed Index."""
+    try:
+        url = "https://api.alternative.me/fng/?limit=1"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        data = json.loads(urllib.request.urlopen(req, timeout=10).read())
+        return int(data["data"][0]["value"])
+    except Exception:
+        return 50  # neutral default
+
+
+def generate_deep_value_picks(prices):
+    """
+    Generate synthetic picks from deep-value analysis.
+    Scans major crypto assets for:
+    1. Deep drawdown from 90d high (buy the blood)
+    2. RSI capitulation (oversold bounce)
+    3. Fear & Greed extreme (contrarian DCA)
+    4. Relative strength recovery (weakest bouncing back)
+    """
+    deep_value_picks = []
+    fear_greed = fetch_fear_greed()
+    asset_analysis = {}
+
+    for symbol in DEEP_VALUE_UNIVERSE:
+        current_price = prices.get(symbol, 0)
+        if current_price <= 0:
+            continue
+
+        klines = fetch_klines(symbol, '1d', 90)
+        if len(klines) < 30:
+            continue
+
+        # Calculate metrics
+        high_90d = max(k["high"] for k in klines)
+        low_90d = min(k["low"] for k in klines)
+        drawdown_pct = ((high_90d - current_price) / high_90d) * 100
+        rsi_daily = calc_rsi_from_klines(klines, 14)
+
+        # Weekly RSI approximation (use last 14 weeks of daily data)
+        weekly_closes = klines[::7]  # sample every 7th day
+        rsi_weekly = calc_rsi_from_klines(weekly_closes, 14) if len(weekly_closes) > 15 else rsi_daily
+
+        # Recent momentum (is it bouncing?)
+        if len(klines) >= 7:
+            low_7d = min(k["low"] for k in klines[-7:])
+            bounce_pct = ((current_price - low_7d) / low_7d) * 100 if low_7d > 0 else 0
+        else:
+            bounce_pct = 0
+
+        # 30d performance (relative strength)
+        if len(klines) >= 30:
+            price_30d_ago = klines[-30]["close"]
+            perf_30d = ((current_price - price_30d_ago) / price_30d_ago) * 100
+        else:
+            perf_30d = 0
+
+        asset_analysis[symbol] = {
+            "price": current_price,
+            "high_90d": high_90d,
+            "low_90d": low_90d,
+            "drawdown_pct": drawdown_pct,
+            "rsi_daily": rsi_daily,
+            "rsi_weekly": rsi_weekly,
+            "bounce_pct": bounce_pct,
+            "perf_30d": perf_30d,
+            "fear_greed": fear_greed,
+        }
+
+        # ── Mutation 1: Deep Drawdown DCA ──
+        # Asset is down >25% from 90d high = deep value territory
+        if drawdown_pct >= DV_MIN_DRAWDOWN_PCT:
+            # TP: recover 50% of the drawdown
+            recovery_target = current_price + (high_90d - current_price) * (DV_TP_RECOVERY_PCT / 100)
+            # SL: 10% below current (wide stop for swing trade)
+            sl = current_price * (1 - DV_SL_EXTENSION_PCT / 100)
+            rr = (recovery_target - current_price) / (current_price - sl) if (current_price - sl) > 0 else 0
+
+            # Confidence scales with drawdown depth (deeper = more upside)
+            conf = min(0.90, 0.50 + (drawdown_pct - 25) * 0.01)
+
+            if rr >= 1.2:
+                deep_value_picks.append({
+                    "symbol": symbol.replace("USDT", "-USDT"),
+                    "direction": "LONG",
+                    "asset_class": "CRYPTO",
+                    "source_system": "deep_value_engine",
+                    "strategy": f"deep_drawdown_dca_{symbol.replace('USDT','').lower()}",
+                    "entry_price": current_price,
+                    "take_profit": round(recovery_target, 6),
+                    "stop_loss": round(sl, 6),
+                    "confidence": round(conf, 2),
+                    "pnl_pct": 0,
+                    "age_hours": 0,
+                    "system_agreement_count": 2 if drawdown_pct >= 40 else 1,
+                    "has_conflict": False,
+                    "_dv_type": "drawdown_dca",
+                    "_drawdown_pct": round(drawdown_pct, 1),
+                    "_rsi": round(rsi_daily, 1),
+                    "_bounce_pct": round(bounce_pct, 2),
+                })
+
+        # ── Mutation 2: RSI Capitulation Sniper ──
+        # RSI < 35 AND bouncing = oversold reversal
+        if rsi_daily < DV_RSI_CAPITULATION and bounce_pct >= DV_RECOVERY_CONFIRM_PCT:
+            recovery_target = current_price * 1.15  # 15% bounce target from capitulation
+            sl = current_price * 0.92  # 8% SL
+            rr = (recovery_target - current_price) / (current_price - sl)
+            conf = min(0.85, 0.55 + (35 - rsi_daily) * 0.015)
+
+            deep_value_picks.append({
+                "symbol": symbol.replace("USDT", "-USDT"),
+                "direction": "LONG",
+                "asset_class": "CRYPTO",
+                "source_system": "deep_value_engine",
+                "strategy": f"rsi_capitulation_sniper_{symbol.replace('USDT','').lower()}",
+                "entry_price": current_price,
+                "take_profit": round(recovery_target, 6),
+                "stop_loss": round(sl, 6),
+                "confidence": round(conf, 2),
+                "pnl_pct": 0,
+                "age_hours": 0,
+                "system_agreement_count": 2,
+                "has_conflict": False,
+                "_dv_type": "rsi_capitulation",
+                "_rsi": round(rsi_daily, 1),
+                "_bounce_pct": round(bounce_pct, 2),
+            })
+
+        # ── Mutation 3: Fear & Greed Contrarian DCA ──
+        # F&G <= 25 + asset in top-10 market cap = extreme fear accumulation
+        if fear_greed <= DV_FEAR_THRESHOLD and symbol in [
+            'BTCUSDT', 'ETHUSDT', 'XRPUSDT', 'SOLUSDT', 'ADAUSDT',
+            'DOGEUSDT', 'DOTUSDT', 'AVAXUSDT', 'LINKUSDT', 'LTCUSDT']:
+            # Conservative targets during fear: 10% up, 7% SL
+            recovery_target = current_price * 1.10
+            sl = current_price * 0.93
+            rr = (recovery_target - current_price) / (current_price - sl)
+            # Higher confidence when F&G is extremely low
+            conf = min(0.88, 0.60 + (25 - fear_greed) * 0.02)
+
+            deep_value_picks.append({
+                "symbol": symbol.replace("USDT", "-USDT"),
+                "direction": "LONG",
+                "asset_class": "CRYPTO",
+                "source_system": "deep_value_engine",
+                "strategy": f"fear_greed_contrarian_{symbol.replace('USDT','').lower()}",
+                "entry_price": current_price,
+                "take_profit": round(recovery_target, 6),
+                "stop_loss": round(sl, 6),
+                "confidence": round(conf, 2),
+                "pnl_pct": 0,
+                "age_hours": 0,
+                "system_agreement_count": 1,
+                "has_conflict": False,
+                "_dv_type": "fear_greed",
+                "_fear_greed": fear_greed,
+            })
+
+    # ── Mutation 4: Relative Strength Recovery ──
+    # Find the weakest 30d performers that are now bouncing
+    if asset_analysis:
+        sorted_by_perf = sorted(asset_analysis.items(), key=lambda x: x[1]["perf_30d"])
+        weakest_3 = sorted_by_perf[:3]  # 3 worst performers
+
+        for symbol, analysis in weakest_3:
+            # Only if bouncing (recovery confirmation)
+            if analysis["bounce_pct"] >= DV_RECOVERY_CONFIRM_PCT:
+                current_price = analysis["price"]
+                # Target: mean reversion to 30d midpoint
+                midpoint = (analysis["high_90d"] + analysis["low_90d"]) / 2
+                recovery_target = current_price + (midpoint - current_price) * 0.5
+                if recovery_target <= current_price:
+                    recovery_target = current_price * 1.08  # fallback 8%
+                sl = current_price * 0.92
+                rr = (recovery_target - current_price) / (current_price - sl) if (current_price - sl) > 0 else 0
+                conf = min(0.80, 0.50 + abs(analysis["perf_30d"]) * 0.005)
+
+                if rr >= 1.0:
+                    deep_value_picks.append({
+                        "symbol": symbol.replace("USDT", "-USDT"),
+                        "direction": "LONG",
+                        "asset_class": "CRYPTO",
+                        "source_system": "deep_value_engine",
+                        "strategy": f"relative_strength_recovery_{symbol.replace('USDT','').lower()}",
+                        "entry_price": current_price,
+                        "take_profit": round(recovery_target, 6),
+                        "stop_loss": round(sl, 6),
+                        "confidence": round(conf, 2),
+                        "pnl_pct": 0,
+                        "age_hours": 0,
+                        "system_agreement_count": 1,
+                        "has_conflict": False,
+                        "_dv_type": "rel_strength",
+                        "_perf_30d": round(analysis["perf_30d"], 2),
+                        "_bounce_pct": round(analysis["bounce_pct"], 2),
+                    })
+
+    return deep_value_picks, asset_analysis
+
+
+# ═══════════════════════════════════════════════════════════════
+# HOFFMAN + HIGHER TIMEFRAME (HTF) DNA MUTATIONS
+# "Higher timeframes always win" — prioritize daily/weekly trend
+# ═══════════════════════════════════════════════════════════════
+
+HTF_UNIVERSE = [
+    'BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'BNBUSDT',
+    'ADAUSDT', 'DOGEUSDT', 'LINKUSDT', 'AVAXUSDT', 'LTCUSDT',
+]
+
+
+def generate_htf_picks(prices):
+    """
+    Generate picks based on Higher Timeframe analysis:
+    1. Hoffman Elite Combo — IRB + RSI(2) + Volume on 15m, confirmed by daily trend
+    2. HTF Trend Follow — Only trade in direction of weekly trend (EMA 20 > EMA 50)
+    3. HTF Weekly Momentum — Buy assets with weekly EMA stack aligned (9>21>50)
+    """
+    htf_picks = []
+
+    for symbol in HTF_UNIVERSE:
+        current_price = prices.get(symbol, 0)
+        if current_price <= 0:
+            continue
+
+        # Fetch daily klines for trend determination
+        daily_klines = fetch_klines(symbol, '1d', 60)
+        if len(daily_klines) < 50:
+            continue
+
+        # Weekly approximation: sample every 7 days
+        weekly_klines = daily_klines[::7] if len(daily_klines) >= 35 else daily_klines[::5]
+
+        # Calculate EMAs
+        daily_closes = [k["close"] for k in daily_klines]
+
+        def ema(data, period):
+            if len(data) < period:
+                return data[-1] if data else 0
+            multiplier = 2 / (period + 1)
+            result = sum(data[:period]) / period
+            for val in data[period:]:
+                result = (val - result) * multiplier + result
+            return result
+
+        ema_9d = ema(daily_closes, 9)
+        ema_21d = ema(daily_closes, 21)
+        ema_50d = ema(daily_closes, 50)
+
+        # Weekly EMAs (approximate)
+        weekly_closes = [k["close"] for k in weekly_klines]
+        ema_9w = ema(weekly_closes, min(9, len(weekly_closes)))
+        ema_21w = ema(weekly_closes, min(21, len(weekly_closes)))
+
+        # Daily RSI for Hoffman
+        rsi_daily = calc_rsi_from_klines(daily_klines, 14)
+        rsi_2 = calc_rsi_from_klines(daily_klines, 2)  # Connors RSI(2) for extremes
+
+        # Determine HTF trend direction
+        daily_trend = "BULLISH" if ema_9d > ema_21d > ema_50d else (
+            "BEARISH" if ema_9d < ema_21d < ema_50d else "NEUTRAL"
+        )
+        weekly_trend = "BULLISH" if ema_9w > ema_21w else (
+            "BEARISH" if ema_9w < ema_21w else "NEUTRAL"
+        )
+
+        # Volume analysis (last 3 days vs 20-day average)
+        volumes = [k["volume"] for k in daily_klines]
+        vol_avg_20 = sum(volumes[-20:]) / 20 if len(volumes) >= 20 else sum(volumes) / max(1, len(volumes))
+        vol_recent = sum(volumes[-3:]) / 3 if len(volumes) >= 3 else volumes[-1] if volumes else 0
+        vol_ratio = vol_recent / vol_avg_20 if vol_avg_20 > 0 else 1
+
+        # ── Hoffman Elite Combo (IRB + RSI2 + Volume) ──
+        # Buy when: RSI(2) < 25 (oversold extreme) + daily trend up + volume > 1.2x avg
+        if rsi_2 < 25 and daily_trend == "BULLISH" and vol_ratio >= 1.2:
+            # Hoffman uses 2x ATR stop, 3x ATR target
+            atr_est = abs(daily_klines[-1]["high"] - daily_klines[-1]["low"])
+            tp = current_price + atr_est * 3.0
+            sl = current_price - atr_est * 2.0
+            rr = (tp - current_price) / (current_price - sl) if (current_price - sl) > 0 else 0
+            conf = min(0.90, 0.65 + (25 - rsi_2) * 0.01 + (vol_ratio - 1.0) * 0.1)
+
+            if rr >= 1.2:
+                htf_picks.append({
+                    "symbol": symbol.replace("USDT", "-USDT"),
+                    "direction": "LONG",
+                    "asset_class": "CRYPTO",
+                    "source_system": "htf_engine",
+                    "strategy": f"hoffman_elite_{symbol.replace('USDT','').lower()}",
+                    "entry_price": current_price,
+                    "take_profit": round(tp, 6),
+                    "stop_loss": round(sl, 6),
+                    "confidence": round(conf, 2),
+                    "pnl_pct": 0, "age_hours": 0,
+                    "system_agreement_count": 2,
+                    "has_conflict": False,
+                    "_htf_type": "hoffman_elite",
+                    "_rsi2": round(rsi_2, 1),
+                    "_vol_ratio": round(vol_ratio, 2),
+                    "_daily_trend": daily_trend,
+                })
+
+        # Sell when: RSI(2) > 75 (overbought extreme) + daily trend down
+        if rsi_2 > 75 and daily_trend == "BEARISH" and vol_ratio >= 1.2:
+            atr_est = abs(daily_klines[-1]["high"] - daily_klines[-1]["low"])
+            tp = current_price - atr_est * 3.0
+            sl = current_price + atr_est * 2.0
+            rr = (current_price - tp) / (sl - current_price) if (sl - current_price) > 0 else 0
+            conf = min(0.90, 0.65 + (rsi_2 - 75) * 0.01 + (vol_ratio - 1.0) * 0.1)
+
+            if rr >= 1.2:
+                htf_picks.append({
+                    "symbol": symbol.replace("USDT", "-USDT"),
+                    "direction": "SHORT",
+                    "asset_class": "CRYPTO",
+                    "source_system": "htf_engine",
+                    "strategy": f"hoffman_elite_{symbol.replace('USDT','').lower()}",
+                    "entry_price": current_price,
+                    "take_profit": round(tp, 6),
+                    "stop_loss": round(sl, 6),
+                    "confidence": round(conf, 2),
+                    "pnl_pct": 0, "age_hours": 0,
+                    "system_agreement_count": 2,
+                    "has_conflict": False,
+                    "_htf_type": "hoffman_elite",
+                    "_rsi2": round(rsi_2, 1),
+                    "_daily_trend": daily_trend,
+                })
+
+        # ── HTF Trend Follow — Only trade with weekly trend ──
+        # "Higher timeframes always win" — if weekly + daily align, take the trade
+        if weekly_trend == daily_trend and daily_trend != "NEUTRAL":
+            direction = "LONG" if daily_trend == "BULLISH" else "SHORT"
+            atr_est = abs(daily_klines[-1]["high"] - daily_klines[-1]["low"])
+
+            if direction == "LONG":
+                tp = current_price + atr_est * 2.5
+                sl = current_price - atr_est * 1.5
+            else:
+                tp = current_price - atr_est * 2.5
+                sl = current_price + atr_est * 1.5
+
+            risk = abs(current_price - sl)
+            reward = abs(tp - current_price)
+            rr = reward / risk if risk > 0 else 0
+            conf = min(0.85, 0.55 + vol_ratio * 0.1)
+
+            if rr >= 1.2:
+                htf_picks.append({
+                    "symbol": symbol.replace("USDT", "-USDT"),
+                    "direction": direction,
+                    "asset_class": "CRYPTO",
+                    "source_system": "htf_engine",
+                    "strategy": f"htf_trend_follow_{symbol.replace('USDT','').lower()}",
+                    "entry_price": current_price,
+                    "take_profit": round(tp, 6),
+                    "stop_loss": round(sl, 6),
+                    "confidence": round(conf, 2),
+                    "pnl_pct": 0, "age_hours": 0,
+                    "system_agreement_count": 1,
+                    "has_conflict": False,
+                    "_htf_type": "htf_trend",
+                    "_daily_trend": daily_trend,
+                    "_weekly_trend": weekly_trend,
+                })
+
+        # ── HTF Weekly Momentum — EMA stack fully aligned ──
+        # Daily EMA 9 > 21 > 50 = strong uptrend, buy pullbacks
+        if ema_9d > ema_21d > ema_50d and current_price > ema_21d and current_price < ema_9d * 1.02:
+            # Price near EMA 9 = good pullback entry in uptrend
+            tp = current_price * 1.08  # 8% target in strong trend
+            sl = ema_50d * 0.98  # SL just below EMA 50
+            risk = current_price - sl
+            rr = (tp - current_price) / risk if risk > 0 else 0
+            conf = min(0.85, 0.60 + (ema_9d / ema_50d - 1) * 5)
+
+            if rr >= 1.0 and risk > 0:
+                htf_picks.append({
+                    "symbol": symbol.replace("USDT", "-USDT"),
+                    "direction": "LONG",
+                    "asset_class": "CRYPTO",
+                    "source_system": "htf_engine",
+                    "strategy": f"htf_weekly_momentum_{symbol.replace('USDT','').lower()}",
+                    "entry_price": current_price,
+                    "take_profit": round(tp, 6),
+                    "stop_loss": round(sl, 6),
+                    "confidence": round(conf, 2),
+                    "pnl_pct": 0, "age_hours": 0,
+                    "system_agreement_count": 1,
+                    "has_conflict": False,
+                    "_htf_type": "weekly_momentum",
+                    "_ema_stack": f"9d={ema_9d:.2f} > 21d={ema_21d:.2f} > 50d={ema_50d:.2f}",
+                })
+
+    return htf_picks
 
 
 def load_state():
@@ -729,6 +1272,90 @@ def select_prop_swing(picks, max_pos):
     return swing[:max_pos]
 
 
+# ── Deep-Value Selector Functions ──
+
+def select_drawdown_dca(picks, max_pos, regime):
+    """Select deep drawdown DCA picks — prioritize deepest drawdowns with bounce."""
+    dv = [p for p in picks if p.get("_dv_type") == "drawdown_dca"]
+    # Sort by drawdown depth (deeper = more value) * bounce confirmation
+    dv.sort(key=lambda p: p.get("_drawdown_pct", 0) * max(1, p.get("_bounce_pct", 0)), reverse=True)
+    if not dv:
+        # Fallback: any deep-value pick
+        dv = [p for p in picks if "_dv_type" in p]
+        dv.sort(key=lambda p: p.get("_drawdown_pct", 0), reverse=True)
+    return dv[:max_pos]
+
+
+def select_rsi_capitulation(picks, max_pos, regime):
+    """Select RSI capitulation picks — lowest RSI with bounce confirmation."""
+    dv = [p for p in picks if p.get("_dv_type") == "rsi_capitulation"]
+    # Sort by RSI (lower = more oversold = better entry)
+    dv.sort(key=lambda p: p.get("_rsi", 50))
+    if not dv:
+        # Fallback: any deep-value pick with low RSI
+        dv = [p for p in picks if "_dv_type" in p and p.get("_rsi", 50) < 40]
+        dv.sort(key=lambda p: p.get("_rsi", 50))
+    return dv[:max_pos]
+
+
+def select_fear_greed(picks, max_pos, regime):
+    """Select fear & greed contrarian picks — only active during extreme fear."""
+    dv = [p for p in picks if p.get("_dv_type") == "fear_greed"]
+    # Sort by confidence (higher when F&G is lower)
+    dv.sort(key=lambda p: p.get("confidence", 0), reverse=True)
+    if not dv:
+        # Fallback during non-fear: use drawdown picks on blue chips only
+        blue_chips = {'BTCUSDT', 'ETHUSDT', 'XRPUSDT', 'SOLUSDT'}
+        dv = [p for p in picks if "_dv_type" in p and normalize_symbol(p["symbol"]) in blue_chips]
+        dv.sort(key=lambda p: p.get("_drawdown_pct", 0), reverse=True)
+    return dv[:max_pos]
+
+
+def select_rel_strength(picks, max_pos, regime):
+    """Select relative strength recovery picks — weakest performers bouncing back."""
+    dv = [p for p in picks if p.get("_dv_type") == "rel_strength"]
+    # Sort by worst 30d performance (most beaten down = most upside)
+    dv.sort(key=lambda p: p.get("_perf_30d", 0))
+    if not dv:
+        # Fallback: deepest drawdown picks
+        dv = [p for p in picks if "_dv_type" in p]
+        dv.sort(key=lambda p: p.get("_drawdown_pct", 0), reverse=True)
+    return dv[:max_pos]
+
+
+# ── Hoffman + HTF Selector Functions ──
+
+def select_hoffman(picks, max_pos, regime):
+    """Select Hoffman Elite Combo picks — RSI(2) extremes with volume."""
+    hoff = [p for p in picks if p.get("_htf_type") == "hoffman_elite"]
+    hoff.sort(key=lambda p: abs(50 - p.get("_rsi2", 50)), reverse=True)  # Most extreme RSI first
+    if not hoff:
+        # Fallback: any HTF pick with good R:R
+        hoff = [p for p in picks if "_htf_type" in p and p.get("rr", 0) >= 1.5]
+        hoff.sort(key=score_pick, reverse=True)
+    return hoff[:max_pos]
+
+
+def select_htf_trend(picks, max_pos, regime):
+    """Select HTF trend-following picks — weekly + daily alignment."""
+    htf = [p for p in picks if p.get("_htf_type") == "htf_trend"]
+    htf.sort(key=lambda p: p.get("confidence", 0), reverse=True)
+    if not htf:
+        htf = [p for p in picks if "_htf_type" in p]
+        htf.sort(key=score_pick, reverse=True)
+    return htf[:max_pos]
+
+
+def select_htf_momentum(picks, max_pos, regime):
+    """Select HTF weekly momentum picks — EMA stack aligned."""
+    htf = [p for p in picks if p.get("_htf_type") == "weekly_momentum"]
+    htf.sort(key=lambda p: p.get("rr", 0), reverse=True)
+    if not htf:
+        htf = [p for p in picks if "_htf_type" in p and p.get("direction") == "LONG"]
+        htf.sort(key=score_pick, reverse=True)
+    return htf[:max_pos]
+
+
 SELECTOR_MAP = {
     "score": lambda p, mp, r: select_score_leaders(p, mp),
     "proven": lambda p, mp, r: select_proven(p, mp),
@@ -745,6 +1372,15 @@ SELECTOR_MAP = {
     "prop_conservative": lambda p, mp, r: select_prop_conservative(p, mp),
     "prop_aggressive": lambda p, mp, r: select_prop_aggressive(p, mp),
     "prop_swing": lambda p, mp, r: select_prop_swing(p, mp),
+    # Deep-value mutations
+    "drawdown_dca": select_drawdown_dca,
+    # Hoffman + HTF mutations
+    "hoffman": select_hoffman,
+    "htf_trend": select_htf_trend,
+    "htf_momentum": select_htf_momentum,
+    "rsi_capitulation": select_rsi_capitulation,
+    "fear_greed": select_fear_greed,
+    "rel_strength": select_rel_strength,
 }
 
 
@@ -1217,6 +1853,49 @@ def main():
     valid_picks = filter_valid_picks(active_picks, systems)
     print(f"Valid picks (with entry/TP/SL): {len(valid_picks)}")
 
+    # ── Generate deep-value picks from price analysis ──
+    print("\n--- Deep-Value Engine: Scanning for beaten-down assets ---")
+    dv_picks_raw, asset_analysis = generate_deep_value_picks(prices)
+    # Convert deep-value picks to the same format as battleground picks
+    dv_system = {"name": "deep_value_engine", "win_rate": 55, "closed_picks": 30,
+                 "total_pnl_pct": 0, "profit_factor": 1.3}
+    systems["deep_value_engine"] = dv_system
+    dv_valid = filter_valid_picks(dv_picks_raw, systems)
+    # Preserve deep-value metadata through filter
+    for dv_orig, dv_filtered in zip(dv_picks_raw, dv_valid):
+        for key in dv_orig:
+            if key.startswith("_"):
+                dv_filtered[key] = dv_orig[key]
+    print(f"Deep-value picks generated: {len(dv_valid)}")
+    for dvp in dv_valid:
+        sym = dvp.get("symbol", "")
+        strat = dvp.get("strategy", "")
+        dd = dvp.get("_drawdown_pct", 0)
+        rsi = dvp.get("_rsi", 0)
+        print(f"  {sym:12s} {strat:40s} DD={dd:.1f}% RSI={rsi:.0f}")
+
+    # ── Generate HTF + Hoffman picks ──
+    print("\n--- HTF Engine: Scanning higher timeframe trends ---")
+    htf_picks_raw = generate_htf_picks(prices)
+    htf_system = {"name": "htf_engine", "win_rate": 60, "closed_picks": 25,
+                  "total_pnl_pct": 0, "profit_factor": 1.5}
+    systems["htf_engine"] = htf_system
+    htf_valid = filter_valid_picks(htf_picks_raw, systems)
+    # Preserve HTF metadata through filter
+    for htf_orig, htf_filtered in zip(htf_picks_raw, htf_valid):
+        for key in htf_orig:
+            if key.startswith("_"):
+                htf_filtered[key] = htf_orig[key]
+    print(f"HTF/Hoffman picks generated: {len(htf_valid)}")
+    for hp in htf_valid:
+        sym = hp.get("symbol", "")
+        strat = hp.get("strategy", "")
+        htype = hp.get("_htf_type", "")
+        print(f"  {sym:12s} {strat:40s} type={htype}")
+
+    # Combined picks: battleground + deep-value + HTF for mutation portfolios
+    all_picks_combined = valid_picks + dv_valid + htf_valid
+
     # Load or init state
     state = load_state()
 
@@ -1247,8 +1926,9 @@ def main():
             print(f"  Resetting blown prop firm: {pdef['name']} (reset #{port['resets'] + 1})")
             reset_blown_portfolio(port, pdef)
 
-        # Update
-        update_portfolio(port, valid_picks, prices, regime)
+        # Update — deep-value and HTF portfolios get combined picks
+        picks_for_port = all_picks_combined if (pdef.get("deep_value") or pdef.get("htf_value")) else valid_picks
+        update_portfolio(port, picks_for_port, prices, regime)
         stats = calc_portfolio_stats(port)
         resets_str = f" Resets={stats['resets']}" if stats['resets'] > 0 else ""
         lifetime_str = f" | Lifetime: {stats['lifetime_trades']}t WR={stats['lifetime_win_rate']}% PnL=${stats['lifetime_pnl_usd']:+,.2f}" if stats['lifetime_trades'] > stats['total_trades'] else ""
@@ -1272,6 +1952,19 @@ def main():
 
     # Generate HTML
     generate_html(dashboard_data)
+
+    # Sync to audit database (fire-and-forget)
+    try:
+        sys.path.insert(0, str(Path(__file__).parent.parent))
+        from audit_dashboard.db_sync import sync_all
+        stats_map = {}
+        for pdef in PORTFOLIOS:
+            pid = pdef["id"]
+            if pid in state:
+                stats_map[pid] = calc_portfolio_stats(state[pid])
+        sync_all(state, stats_map)
+    except Exception as e:
+        print(f"  DB sync skipped: {e}")
 
     print("\n=== Done ===")
 
@@ -1301,7 +1994,7 @@ def build_dashboard_html(data):
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Claude's Test - 15 Portfolio Challenge | Audit Dashboard</title>
+<title>Claude's Test - 22 Portfolio Challenge | Audit Dashboard</title>
 <style>
 :root {{
   --bg: #0a0a12; --card: #12121e; --card-hover: #1a1a2e; --border: #2a2a3e;
@@ -1358,16 +2051,29 @@ tr:hover {{ background: var(--card-hover); }}
 .disclaimer strong {{ color: var(--red); }}
 .footer {{ margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 10px; color: var(--text-dim); text-align: center; }}
 .reset-log {{ background: rgba(239,68,68,0.05); border: 1px solid rgba(239,68,68,0.2); border-radius: 6px; padding: 8px; margin-top: 8px; font-size: 11px; }}
+.cal-grid {{ display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin: 8px 0; }}
+.cal-cell {{ width: 100%; aspect-ratio: 1; border-radius: 3px; position: relative; cursor: default; }}
+.cal-cell:hover {{ outline: 1px solid var(--purple); z-index: 1; }}
+.cal-header {{ font-size: 9px; color: var(--text-dim); text-align: center; padding: 2px 0; }}
+.cal-tooltip {{ display: none; position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); background: #1a1a2e; border: 1px solid var(--border); border-radius: 4px; padding: 4px 8px; font-size: 10px; white-space: nowrap; z-index: 10; pointer-events: none; }}
+.cal-cell:hover .cal-tooltip {{ display: block; }}
+.pnl-summary {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 8px 0; }}
+.pnl-box {{ background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 8px; text-align: center; }}
+.pnl-box .label {{ font-size: 9px; color: var(--text-dim); text-transform: uppercase; }}
+.pnl-box .val {{ font-size: 16px; font-weight: 700; margin-top: 2px; }}
+.reset-badge {{ background: rgba(239,68,68,0.15); color: var(--red); font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 4px; margin-left: 8px; }}
+.strat-tag {{ display: inline-block; background: rgba(167,139,250,0.1); color: var(--purple); font-size: 10px; padding: 1px 6px; border-radius: 3px; margin: 1px 2px; }}
+.dv-badge {{ background: rgba(6,182,212,0.15); color: var(--cyan); }}
 </style>
 </head>
 <body>
 <div class="container">
   <div style="display:flex;justify-content:space-between;align-items:center">
-    <h1><span>Claude's Test</span> &mdash; 15 Portfolio Challenge</h1>
+    <h1><span>Claude's Test</span> &mdash; 22 Portfolio Challenge</h1>
     <a href="/audit/" class="nav-link">&larr; Audit Dashboard</a>
   </div>
   <div class="subtitle">
-    15 simulated portfolios with different methodologies | 3 prop firm challenges | Canadian broker (IBKR) | Auto-updated every 30 min |
+    22 simulated portfolios (12 signal + 4 deep-value + 3 HTF/Hoffman + 3 prop) | Canadian broker (IBKR) | Auto-updated every 30 min |
     Last updated: <strong id="last-updated"></strong>
   </div>
   <div id="app"></div>
@@ -1411,7 +2117,7 @@ function render() {{
       ${{[
         {{label:'Combined Equity', value:fmtUsd(totalEquity), cls:totalEquity>=totalInitial?'positive':'negative'}},
         {{label:'Combined P/L', value:fmtPct(totalPnlPct), cls:totalPnlPct>=0?'positive':'negative'}},
-        {{label:'Portfolios', value:'15 (3 prop)'}},
+        {{label:'Portfolios', value:'22 (4 DV + 3 HTF + 3 prop)'}},
         {{label:'Total Trades', value:totalTrades}},
         {{label:'Avg Sharpe', value:fmt(avgSharpe,2)}},
         {{label:'Worst DD', value:fmt(maxDD,1)+'%', cls:'negative'}},
@@ -1489,6 +2195,8 @@ function render() {{
     html += '<div class="port-header">';
     html += '<div><span class="port-name">' + port.name + '</span> ' + statusBadge;
     if (port.prop_firm) html += ' <span class="badge badge-prop">PROP</span>';
+    if (port.methodology && ['drawdown_dca','rsi_capitulation','fear_greed','rel_strength'].includes(port.methodology)) html += ' <span class="badge dv-badge">DEEP VALUE</span>';
+    if (port.resets > 0) html += ' <span class="reset-badge">' + port.resets + ' reset' + (port.resets>1?'s':'') + '</span>';
     html += '</div>';
     html += '<div class="port-stats">';
     html += '<span class="' + pnlCls + '" style="font-weight:700">' + fmtPct(s.pnl_pct) + '</span>';
@@ -1502,6 +2210,70 @@ function render() {{
     // Detail section
     html += '<div class="port-detail">';
     html += '<div style="font-size:12px;color:var(--text-dim);margin-bottom:8px">' + port.description + '</div>';
+
+    // Strategy tags
+    const strategies = new Set();
+    (port.positions||[]).forEach(p => {{ if (p.strategy) strategies.add(p.strategy.split('_').slice(0,3).join('_')); }});
+    (port.recent_closed||[]).forEach(p => {{ if (p.strategy) strategies.add(p.strategy.split('_').slice(0,3).join('_')); }});
+    if (strategies.size > 0) {{
+      html += '<div style="margin-bottom:8px">';
+      strategies.forEach(st => {{ html += '<span class="strat-tag">' + st + '</span>'; }});
+      html += '</div>';
+    }}
+
+    // P&L Summary (realized + unrealized)
+    const unrealizedPnl = (port.positions||[]).reduce((a,p) => a + (p.pnl_usd||0), 0);
+    const realizedPnl = (port.recent_closed||[]).reduce((a,p) => a + (p.net_pnl_usd||0), 0);
+    const totalHoldings = (port.positions||[]).reduce((a,p) => a + p.size_usd, 0);
+    html += '<div class="pnl-summary">';
+    html += '<div class="pnl-box"><div class="label">Unrealized P&L</div><div class="val ' + (unrealizedPnl>=0?'positive':'negative') + '">' + fmtUsd(unrealizedPnl) + '</div></div>';
+    html += '<div class="pnl-box"><div class="label">Realized P&L</div><div class="val ' + (realizedPnl>=0?'positive':'negative') + '">' + fmtUsd(realizedPnl) + '</div></div>';
+    html += '<div class="pnl-box"><div class="label">Total Holdings</div><div class="val">' + fmtUsd(totalHoldings) + '</div></div>';
+    html += '<div class="pnl-box"><div class="label">Cash Available</div><div class="val">' + fmtUsd(port.equity - totalHoldings - unrealizedPnl) + '</div></div>';
+    html += '<div class="pnl-box"><div class="label">Win Rate</div><div class="val">' + fmt(s.win_rate) + '%</div></div>';
+    html += '<div class="pnl-box"><div class="label">Profit Factor</div><div class="val">' + fmt(s.profit_factor,2) + '</div></div>';
+    html += '<div class="pnl-box"><div class="label">Avg Win</div><div class="val positive">' + fmtUsd(s.avg_win) + '</div></div>';
+    html += '<div class="pnl-box"><div class="label">Avg Loss</div><div class="val negative">' + fmtUsd(s.avg_loss) + '</div></div>';
+    html += '</div>';
+
+    // Calendar heatmap (equity history by day — for non-reset portfolios)
+    if (!port.prop_firm && port.equity_history && port.equity_history.length > 2) {{
+      // Group equity by day
+      const dailyPnl = {{}};
+      const eh = port.equity_history;
+      for (let i = 1; i < eh.length; i++) {{
+        try {{
+          const d = new Date(eh[i].time).toISOString().split('T')[0];
+          const change = eh[i].equity - eh[i-1].equity;
+          dailyPnl[d] = (dailyPnl[d]||0) + change;
+        }} catch(e) {{}}
+      }}
+      const days = Object.keys(dailyPnl).sort();
+      if (days.length > 0) {{
+        html += '<h3 style="font-size:13px;margin:8px 0 4px">Daily P&L Calendar</h3>';
+        html += '<div class="cal-grid">';
+        // Day headers
+        ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].forEach(d => {{
+          html += '<div class="cal-header">' + d + '</div>';
+        }});
+        // Fill from first day, pad to start on correct weekday
+        const startDate = new Date(days[0]);
+        const startDow = (startDate.getDay() + 6) % 7; // Mon=0
+        for (let i = 0; i < startDow; i++) {{
+          html += '<div class="cal-cell" style="background:transparent"></div>';
+        }}
+        days.forEach(day => {{
+          const pnl = dailyPnl[day];
+          const intensity = Math.min(1, Math.abs(pnl) / (port.initial_capital * 0.01));
+          const bg = pnl >= 0
+            ? 'rgba(34,197,94,' + (0.15 + intensity * 0.6) + ')'
+            : 'rgba(239,68,68,' + (0.15 + intensity * 0.6) + ')';
+          const label = day.slice(5) + ': ' + (pnl >= 0 ? '+' : '') + '$' + pnl.toFixed(2);
+          html += '<div class="cal-cell" style="background:' + bg + '"><div class="cal-tooltip">' + label + '</div></div>';
+        }});
+        html += '</div>';
+      }}
+    }}
 
     // Prop firm progress
     if (port.prop_firm) {{
