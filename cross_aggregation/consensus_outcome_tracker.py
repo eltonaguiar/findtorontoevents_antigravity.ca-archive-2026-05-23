@@ -445,5 +445,68 @@ def run() -> Dict:
     return outcomes
 
 
+def sync_outcomes_to_mysql(outcomes: Dict) -> int:
+    """Sync closed outcomes back to at_consensus_picks in MySQL."""
+    try:
+        import pymysql
+    except ImportError:
+        print("  pymysql not installed, skipping MySQL sync")
+        return 0
+
+    import os
+    try:
+        conn = pymysql.connect(
+            host=os.getenv("AUDIT_DB_HOST", "mysql.50webs.com"),
+            port=int(os.getenv("AUDIT_DB_PORT", "3306")),
+            user=os.getenv("AUDIT_DB_USER", "ejaguiar1_stocks"),
+            password=os.getenv("AUDIT_DB_PASS", "stocks"),
+            database=os.getenv("AUDIT_DB_NAME", "ejaguiar1_stocks"),
+            connect_timeout=10, charset="utf8mb4", autocommit=True,
+        )
+    except Exception as e:
+        print(f"  MySQL connection failed: {e}")
+        return 0
+
+    cur = conn.cursor()
+    updated = 0
+    for pick in outcomes.get("closed", []):
+        status = pick.get("status", "")
+        if status not in ("WON", "LOST", "EXPIRED"):
+            continue
+        symbol = pick.get("symbol", "")
+        direction = pick.get("direction", "")
+        entry = pick.get("entry_price", 0)
+        exit_p = pick.get("exit_price", entry)
+        pnl = pick.get("pnl_pct", 0)
+        closed_at = pick.get("closed_at", "")
+        if "T" in str(closed_at):
+            try:
+                closed_at = datetime.fromisoformat(closed_at.replace("Z", "+00:00")).strftime("%Y-%m-%d %H:%M:%S")
+            except Exception:
+                closed_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+
+        reason = "TP_HIT" if status == "WON" else "SL_HIT" if status == "LOST" else "EXPIRED"
+        try:
+            cur.execute(
+                """UPDATE at_consensus_picks
+                   SET status=%s, exit_price=%s, exit_reason=%s, pnl_pct=%s, closed_at=%s
+                   WHERE symbol=%s AND direction=%s
+                     AND ABS(entry_price - %s) / entry_price < 0.005
+                     AND status='OPEN'
+                   LIMIT 1""",
+                (status, exit_p, reason, pnl, closed_at, symbol, direction, entry),
+            )
+            if cur.rowcount > 0:
+                updated += 1
+        except Exception as e:
+            print(f"  MySQL update error for {symbol}: {e}")
+
+    conn.close()
+    return updated
+
+
 if __name__ == "__main__":
-    run()
+    outcomes = run()
+    updated = sync_outcomes_to_mysql(outcomes)
+    if updated:
+        print(f"  MySQL: Updated {updated} consensus picks with outcomes")
