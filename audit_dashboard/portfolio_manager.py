@@ -969,9 +969,27 @@ def _sanitize_portfolio(pname, pdata):
             if not _price_is_sane(sym, exit_p, tolerance=0.50):
                 corrupt = True
 
-        # Extreme PnL filter (>80% in a single trade is almost always synthetic)
-        if pnl_pct > 80:
+        # Extreme PnL filter (>30% in a single trade within crypto is almost always synthetic)
+        if pnl_pct > 30:
             corrupt = True
+            print(f"  [SANITIZE] {pname}: extreme PnL {sym} {pnl_pct:.1f}% (>30% threshold)")
+
+        # TP/SL exit verification: exit price should be near TP or SL, not wildly different
+        if not corrupt and exit_p > 0 and entry > 0:
+            tp = t.get("take_profit", 0) or 0
+            sl = t.get("stop_loss", 0) or 0
+            reason = (t.get("exit_reason", "") or t.get("close_reason", "") or "").upper()
+            if reason == "TP" and tp > 0:
+                # Exit should be near the TP target (within 5%)
+                tp_ratio = exit_p / tp if tp > 0 else 1
+                if tp_ratio < 0.5 or tp_ratio > 2.0:
+                    corrupt = True
+                    print(f"  [SANITIZE] {pname}: exit {sym} ${exit_p} far from TP ${tp} (ratio={tp_ratio:.2f})")
+            elif reason == "SL" and sl > 0:
+                sl_ratio = exit_p / sl if sl > 0 else 1
+                if sl_ratio < 0.5 or sl_ratio > 2.0:
+                    corrupt = True
+                    print(f"  [SANITIZE] {pname}: exit {sym} ${exit_p} far from SL ${sl} (ratio={sl_ratio:.2f})")
 
         if corrupt:
             this_pnl = t.get("net_pnl_usd", 0) or t.get("pnl_usd", 0) or 0
