@@ -731,8 +731,28 @@
         <!-- TIMESTAMPED SUB-ENTRIES (newest first)                 -->
         <!-- ═══════════════════════════════════════════════════════ -->
 
+        <h4 style="color:#ef4444; border-bottom: 1px solid #ef4444; padding-bottom: 4px;">
+          Mar 10, 2026 &mdash; 02:43 PM EST | CRITICAL: Phantom P&amp;L Bug Found &amp; Fixed
+        </h4>
+        <p style="color:#ef4444;"><strong>BUG FOUND:</strong> Equity values were stale snapshots, NOT recalculated with live prices. Dashboard was showing phantom profits.</p>
+        <table style="width:100%; border-collapse:collapse; margin:8px 0; font-size:0.88em;">
+          <tr style="border-bottom:1px solid #2a2a3e;">
+            <th style="text-align:left; padding:3px;">Portfolio</th>
+            <th style="text-align:left; padding:3px;">Stored Equity</th>
+            <th style="text-align:left; padding:3px;">TRUE Equity (live)</th>
+            <th style="text-align:left; padding:3px;">Phantom $</th>
+          </tr>
+          <tr><td style="padding:3px;">Prop Swing</td><td style="padding:3px; color:#22c55e;">$201,255 (+0.63%)</td><td style="padding:3px; color:#ef4444;">$199,876 (-0.06%)</td><td style="padding:3px; color:#ef4444;">$1,379 FAKE</td></tr>
+          <tr><td style="padding:3px;">Prop Aggressive</td><td style="padding:3px;">$99,973</td><td style="padding:3px;">$99,757</td><td style="padding:3px; color:#ef4444;">$216 FAKE</td></tr>
+          <tr><td style="padding:3px;">Prop Conservative</td><td style="padding:3px;">$99,915</td><td style="padding:3px;">$99,775</td><td style="padding:3px; color:#ef4444;">$140 FAKE</td></tr>
+          <tr style="border-top:1px solid #2a2a3e; font-weight:bold;"><td style="padding:3px;">TOTAL (all 26)</td><td style="padding:3px;">$631,057</td><td style="padding:3px;">$628,971</td><td style="padding:3px; color:#ef4444;">$2,086 PHANTOM</td></tr>
+        </table>
+        <p><strong>Root cause:</strong> Portfolio manager stored equity as a snapshot during CI runs. Dashboard displayed stored values without recalculating with current market prices. When FLOWUSDT was at $0.069 the equity looked great; by the time you viewed it, FLOW dropped to $0.067 but equity still showed the old number.</p>
+        <p><strong>Fix deployed:</strong> Added <code>calcLiveEquity()</code> function that recalculates equity = initial + realized + unrealized(live) - commission - slippage. Summary banner and all portfolio cards now use live-recalculated values. Also added tooltips to all abbreviations (HWM = High Water Mark, PF = Profit Factor, etc.)</p>
+        <p><strong>TRUE performance (live prices):</strong> Total equity $628,971 on $630,000 initial = <span style="color:#ef4444;">-0.16% net loss</span>. We are NOT profitable yet.</p>
+
         <h4 style="color:#a78bfa; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px;">
-          Mar 10, 2026 &mdash; 02:32 PM EST | Hourly Portfolio Update
+          Mar 10, 2026 &mdash; 02:43 PM EST | Hourly Portfolio Update
         </h4>
         <p><strong>17 active, 9 waiting</strong> | 33 open positions | 42 closed trades | W/L: 17/25 (40% WR) | <span style="color:#ef4444">INTEGRITY: 5 CRITICAL issues found</span></p>
         <p><strong>Top 3:</strong> Prop: Swing Trader (+0.63%), High Conviction (+0.36%), Score Leaders (+0.28%)</p>
@@ -776,6 +796,7 @@
         </table>
         <p style="font-size:0.85em; color:#6b7280"><em>Total portfolio equity: $631,056.84. See <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/portfolio_history.html" target="_blank">full audit trail</a> for individual trade details.</em></p>
         <hr style="border-color:#2a2a3e; margin: 12px 0;">
+
 
         <h4 style="color:#a78bfa; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px;">
           Mar 10, 2026 &mdash; 02:15 PM EST | Detailed Performance Report (Live Bybit Verified)
@@ -1089,7 +1110,7 @@
         <!-- PORTFOLIO SCOREBOARD                                    -->
         <!-- ═══════════════════════════════════════════════════════ -->
 
-        <h4>Portfolio Scoreboard (26 portfolios &mdash; Updated Mar 10, 02:32 PM EST)</h4>
+        <h4>Portfolio Scoreboard (26 portfolios &mdash; Updated Mar 10, 02:43 PM EST)</h4>
         <p style="color:#ef4444; font-size: 0.85em"><em>Previous scoreboard had inflated returns due to synthetic price bug. These are the REAL numbers after full data cleanup.</em></p>
         <table>
           <tr>
