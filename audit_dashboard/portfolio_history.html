@@ -123,6 +123,29 @@ tr:hover td{background:rgba(255,255,255,0.02)}
 .price-refresh-btn.refreshing .spin-icon{animation:spin 0.8s linear infinite}
 .price-countdown{color:var(--text-muted);font-size:0.72rem;min-width:80px;text-align:right}
 
+/* Active Picks Rollup */
+.rollup-container{padding:1rem 1.5rem;max-width:1400px;margin:0 auto;display:none}
+.rollup-container.visible{display:block}
+.rollup-toggle-bar{display:flex;gap:0.5rem;margin-bottom:1rem}
+.rollup-toggle{background:var(--card);color:var(--text-dim);border:1px solid var(--border);border-radius:6px;padding:0.4rem 0.9rem;cursor:pointer;font-size:0.8rem;transition:all 0.2s}
+.rollup-toggle:hover{border-color:var(--cyan);color:var(--text)}
+.rollup-toggle.active{background:var(--cyan);color:#fff;border-color:var(--cyan)}
+.rollup-section{margin-bottom:1.5rem}
+.rollup-section-header{display:flex;align-items:center;justify-content:space-between;padding:0.6rem 0.8rem;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:8px 8px 0 0;cursor:pointer}
+.rollup-section-header:hover{background:rgba(255,255,255,0.05)}
+.rollup-section-title{font-weight:600;font-size:0.95rem}
+.rollup-section-stats{display:flex;gap:1rem;font-size:0.8rem}
+.rollup-section-stats span{color:var(--text-dim)}
+.rollup-section-body{border:1px solid var(--border);border-top:none;border-radius:0 0 8px 8px;overflow:hidden}
+.concentration-warn{background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);border-radius:8px;padding:0.8rem 1rem;margin-bottom:1rem}
+.concentration-warn .warn-title{color:var(--red);font-weight:600;font-size:0.85rem;margin-bottom:0.4rem}
+.concentration-warn .warn-item{font-size:0.8rem;color:var(--text-dim);line-height:1.6}
+.concentration-warn .warn-item .sym{color:var(--yellow);font-weight:600}
+.rollup-summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0.6rem;margin-bottom:1rem}
+.rollup-stat{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:0.7rem 0.9rem;text-align:center}
+.rollup-stat .rs-label{font-size:0.7rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em}
+.rollup-stat .rs-val{font-size:1.3rem;font-weight:700;margin-top:0.2rem}
+
 /* Responsive */
 @media(max-width:768px){
   .summary-banner{grid-template-columns:repeat(2,1fr)}
@@ -190,6 +213,18 @@ tr:hover td{background:rgba(255,255,255,0.02)}
   <button class="tab-btn" data-tab="htf">HTF/Hoffman (3)</button>
   <button class="tab-btn" data-tab="prop">Prop Firm (3)</button>
   <button class="tab-btn" data-tab="noncrypto">Non-Crypto (4)</button>
+  <button class="tab-btn" data-tab="rollup" style="background:#1a2e1a;border-color:#22c55e;color:#22c55e" onclick="toggleRollup()">Active Picks Rollup</button>
+</div>
+
+<div class="rollup-container" id="rollupContainer">
+  <div class="rollup-summary-grid" id="rollupSummary"></div>
+  <div id="rollupConcentration"></div>
+  <div class="rollup-toggle-bar">
+    <button class="rollup-toggle active" onclick="setRollupView('portfolio')">By Portfolio</button>
+    <button class="rollup-toggle" onclick="setRollupView('symbol')">By Symbol</button>
+    <button class="rollup-toggle" onclick="setRollupView('all')">All Picks (Flat)</button>
+  </div>
+  <div id="rollupContent"></div>
 </div>
 
 <div class="portfolio-grid" id="portfolioGrid"></div>
@@ -689,6 +724,14 @@ function renderPortfolios() {
 function setTab(tab) {
   currentTab = tab;
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  // Hide rollup when switching to a portfolio tab
+  if (typeof rollupVisible !== 'undefined' && rollupVisible) {
+    rollupVisible = false;
+    document.getElementById('rollupContainer').classList.remove('visible');
+    document.getElementById('portfolioGrid').style.display = 'flex';
+    var rollupBtn = document.querySelector('[data-tab="rollup"]');
+    if (rollupBtn) rollupBtn.classList.remove('active');
+  }
   renderPortfolios();
 }
 
@@ -1025,6 +1068,7 @@ async function manualRefreshPrices() {
   livePrices = {};
   await fetchLivePrices([...allSymbols]);
   renderPortfolios();
+  if (rollupVisible) buildRollup();
   btn.disabled = false;
   btn.classList.remove('refreshing');
   // Reset auto-refresh timer
@@ -1041,6 +1085,250 @@ async function autoRefreshPrices() {
   livePrices = {};
   await fetchLivePrices([...allSymbols]);
   renderPortfolios();
+  if (typeof rollupVisible !== 'undefined' && rollupVisible) buildRollup();
+}
+
+// ── Active Picks Rollup ──
+let rollupView = 'portfolio';
+let rollupVisible = false;
+
+function toggleRollup() {
+  rollupVisible = !rollupVisible;
+  var container = document.getElementById('rollupContainer');
+  var grid = document.getElementById('portfolioGrid');
+  var btn = document.querySelector('[data-tab="rollup"]');
+  if (rollupVisible) {
+    container.classList.add('visible');
+    grid.style.display = 'none';
+    btn.classList.add('active');
+    buildRollup();
+  } else {
+    container.classList.remove('visible');
+    grid.style.display = 'flex';
+    btn.classList.remove('active');
+  }
+}
+
+function setRollupView(view) {
+  rollupView = view;
+  document.querySelectorAll('.rollup-toggle').forEach(function(b) {
+    b.classList.toggle('active', b.textContent.toLowerCase().includes(
+      view === 'portfolio' ? 'portfolio' : view === 'symbol' ? 'symbol' : 'flat'
+    ));
+  });
+  buildRollup();
+}
+
+function getAllActivePicks() {
+  var picks = [];
+  allPortfolios.forEach(function(p) {
+    (p.positions || []).forEach(function(pos) {
+      var livePrice = livePrices[pos.symbol] || pos.current_price || pos.entry_price;
+      var pnl_pct = 0, pnl_usd = 0;
+      if (livePrice && pos.entry_price > 0 && livePrice !== pos.entry_price) {
+        if (pos.direction === 'LONG') pnl_pct = ((livePrice - pos.entry_price) / pos.entry_price) * 100;
+        else pnl_pct = ((pos.entry_price - livePrice) / pos.entry_price) * 100;
+        pnl_usd = (pnl_pct / 100) * (pos.size_usd || 0);
+      } else {
+        pnl_pct = pos.pnl_pct || 0;
+        pnl_usd = pos.pnl_usd || 0;
+      }
+      picks.push({
+        portfolio: p.name || p.id,
+        portfolioId: p.id,
+        symbol: pos.symbol,
+        direction: pos.direction,
+        size_usd: pos.size_usd || 0,
+        entry_price: pos.entry_price,
+        live_price: livePrice,
+        pnl_pct: pnl_pct,
+        pnl_usd: pnl_usd,
+        strategy: pos.strategy || '--',
+        opened_at: pos.opened_at,
+        take_profit: pos.take_profit,
+        stop_loss: pos.stop_loss
+      });
+    });
+  });
+  return picks;
+}
+
+function buildRollup() {
+  var picks = getAllActivePicks();
+
+  // Summary stats
+  var totalPicks = picks.length;
+  var totalSize = picks.reduce(function(a, p) { return a + p.size_usd; }, 0);
+  var totalPnlUsd = picks.reduce(function(a, p) { return a + p.pnl_usd; }, 0);
+  var totalPnlPct = totalSize > 0 ? (totalPnlUsd / totalSize) * 100 : 0;
+  var uniqueSymbols = new Set(picks.map(function(p) { return p.symbol; }));
+  var activePortfolios = new Set(picks.map(function(p) { return p.portfolioId; }));
+  var longs = picks.filter(function(p) { return p.direction === 'LONG'; }).length;
+  var shorts = picks.length - longs;
+  var winners = picks.filter(function(p) { return p.pnl_pct > 0; }).length;
+
+  document.getElementById('rollupSummary').innerHTML =
+    '<div class="rollup-stat"><div class="rs-label">Active Picks</div><div class="rs-val" style="color:var(--cyan)">' + totalPicks + '</div></div>' +
+    '<div class="rollup-stat"><div class="rs-label">Portfolios Active</div><div class="rs-val" style="color:var(--blue)">' + activePortfolios.size + ' / ' + allPortfolios.length + '</div></div>' +
+    '<div class="rollup-stat"><div class="rs-label">Unique Symbols</div><div class="rs-val" style="color:var(--purple)">' + uniqueSymbols.size + '</div></div>' +
+    '<div class="rollup-stat"><div class="rs-label">Total Exposure</div><div class="rs-val">' + fmtUsd(totalSize) + '</div></div>' +
+    '<div class="rollup-stat"><div class="rs-label">Unrealized P&L</div><div class="rs-val ' + pnlClass(totalPnlUsd) + '">' + pnlSign(totalPnlUsd) + fmtUsd(totalPnlUsd) + '</div></div>' +
+    '<div class="rollup-stat"><div class="rs-label">Avg P&L %</div><div class="rs-val ' + pnlClass(totalPnlPct) + '">' + pnlSign(totalPnlPct) + fmt(totalPnlPct) + '%</div></div>' +
+    '<div class="rollup-stat"><div class="rs-label">Long / Short</div><div class="rs-val"><span class="pos">' + longs + 'L</span> / <span class="neg">' + shorts + 'S</span></div></div>' +
+    '<div class="rollup-stat"><div class="rs-label">Winners</div><div class="rs-val ' + (winners > picks.length/2 ? 'pos' : 'neg') + '">' + winners + ' / ' + totalPicks + '</div></div>';
+
+  // Concentration warnings
+  var symCount = {};
+  var symExposure = {};
+  picks.forEach(function(p) {
+    symCount[p.symbol] = (symCount[p.symbol] || 0) + 1;
+    symExposure[p.symbol] = (symExposure[p.symbol] || 0) + p.size_usd;
+  });
+  var concentrated = Object.keys(symCount).filter(function(s) { return symCount[s] >= 2; }).sort(function(a, b) { return symCount[b] - symCount[a]; });
+  var warnHtml = '';
+  if (concentrated.length > 0 && totalPicks > 2) {
+    warnHtml = '<div class="concentration-warn"><div class="warn-title">Symbol Concentration Warning</div>';
+    concentrated.forEach(function(sym) {
+      var pct = totalSize > 0 ? (symExposure[sym] / totalSize * 100).toFixed(1) : 0;
+      warnHtml += '<div class="warn-item"><span class="sym">' + sym + '</span> appears in <strong>' + symCount[sym] + '</strong> portfolios (' + pct + '% of total exposure, ' + fmtUsd(symExposure[sym]) + ')</div>';
+    });
+    warnHtml += '</div>';
+  }
+  document.getElementById('rollupConcentration').innerHTML = warnHtml;
+
+  // Build view
+  if (rollupView === 'portfolio') buildRollupByPortfolio(picks);
+  else if (rollupView === 'symbol') buildRollupBySymbol(picks);
+  else buildRollupFlat(picks);
+}
+
+function buildRollupByPortfolio(picks) {
+  var groups = {};
+  picks.forEach(function(p) {
+    if (!groups[p.portfolioId]) groups[p.portfolioId] = { name: p.portfolio, picks: [] };
+    groups[p.portfolioId].picks.push(p);
+  });
+
+  // Also add idle portfolios
+  allPortfolios.forEach(function(pf) {
+    if (!groups[pf.id]) groups[pf.id] = { name: pf.name || pf.id, picks: [] };
+  });
+
+  var html = '';
+  var sortedKeys = Object.keys(groups).sort(function(a, b) {
+    var aPnl = groups[a].picks.reduce(function(s, p) { return s + p.pnl_usd; }, 0);
+    var bPnl = groups[b].picks.reduce(function(s, p) { return s + p.pnl_usd; }, 0);
+    return bPnl - aPnl;
+  });
+
+  sortedKeys.forEach(function(id) {
+    var g = groups[id];
+    var totalPnl = g.picks.reduce(function(s, p) { return s + p.pnl_usd; }, 0);
+    var totalSize = g.picks.reduce(function(s, p) { return s + p.size_usd; }, 0);
+    var pnlPctAvg = totalSize > 0 ? (totalPnl / totalSize * 100) : 0;
+    var count = g.picks.length;
+
+    html += '<div class="rollup-section">';
+    html += '<div class="rollup-section-header">';
+    html += '<span class="rollup-section-title">' + g.name + '</span>';
+    html += '<div class="rollup-section-stats">';
+    html += '<span>' + count + ' position' + (count !== 1 ? 's' : '') + '</span>';
+    if (count > 0) {
+      html += '<span>Exposure: ' + fmtUsd(totalSize) + '</span>';
+      html += '<span class="' + pnlClass(totalPnl) + '">P&L: ' + pnlSign(totalPnl) + fmtUsd(totalPnl) + ' (' + pnlSign(pnlPctAvg) + fmt(pnlPctAvg) + '%)</span>';
+    } else {
+      html += '<span style="color:var(--yellow)">IDLE — no positions</span>';
+    }
+    html += '</div></div>';
+
+    if (count > 0) {
+      html += '<div class="rollup-section-body">' + buildPicksTable(g.picks) + '</div>';
+    }
+    html += '</div>';
+  });
+
+  document.getElementById('rollupContent').innerHTML = html || '<div class="empty-state">No active positions across any portfolio</div>';
+}
+
+function buildRollupBySymbol(picks) {
+  var groups = {};
+  picks.forEach(function(p) {
+    if (!groups[p.symbol]) groups[p.symbol] = [];
+    groups[p.symbol].push(p);
+  });
+
+  var html = '';
+  var sortedSyms = Object.keys(groups).sort(function(a, b) {
+    return groups[b].length - groups[a].length;
+  });
+
+  sortedSyms.forEach(function(sym) {
+    var g = groups[sym];
+    var totalPnl = g.reduce(function(s, p) { return s + p.pnl_usd; }, 0);
+    var totalSize = g.reduce(function(s, p) { return s + p.size_usd; }, 0);
+    var pnlPctAvg = totalSize > 0 ? (totalPnl / totalSize * 100) : 0;
+    var dirs = g.map(function(p) { return p.direction; });
+    var hasConflict = dirs.includes('LONG') && dirs.includes('SHORT');
+
+    html += '<div class="rollup-section">';
+    html += '<div class="rollup-section-header">';
+    html += '<span class="rollup-section-title">' + sym + (hasConflict ? ' <span style="color:var(--red);font-size:0.75rem">CONFLICTING DIRECTIONS</span>' : '') + '</span>';
+    html += '<div class="rollup-section-stats">';
+    html += '<span>' + g.length + ' portfolio' + (g.length !== 1 ? 's' : '') + '</span>';
+    html += '<span>Total Exposure: ' + fmtUsd(totalSize) + '</span>';
+    html += '<span class="' + pnlClass(totalPnl) + '">P&L: ' + pnlSign(totalPnl) + fmtUsd(totalPnl) + ' (' + pnlSign(pnlPctAvg) + fmt(pnlPctAvg) + '%)</span>';
+    html += '</div></div>';
+    html += '<div class="rollup-section-body">' + buildPicksTableWithPortfolio(g) + '</div>';
+    html += '</div>';
+  });
+
+  document.getElementById('rollupContent').innerHTML = html || '<div class="empty-state">No active positions</div>';
+}
+
+function buildRollupFlat(picks) {
+  var sorted = picks.slice().sort(function(a, b) { return b.pnl_usd - a.pnl_usd; });
+  document.getElementById('rollupContent').innerHTML = sorted.length > 0
+    ? '<div class="tbl-wrap">' + buildPicksTableWithPortfolio(sorted) + '</div>'
+    : '<div class="empty-state">No active positions</div>';
+}
+
+function buildPicksTable(picks) {
+  var html = '<table><thead><tr><th>Symbol</th><th>Dir</th><th>Size</th><th>Entry</th><th>Current</th><th>TP</th><th>SL</th><th>PnL%</th><th>PnL$</th><th>Strategy</th><th>Opened</th></tr></thead><tbody>';
+  picks.forEach(function(p) {
+    var cls = pnlClass(p.pnl_pct);
+    html += '<tr><td><strong>' + p.symbol + '</strong></td>';
+    html += '<td>' + (p.direction === 'LONG' ? '<span class="pos">LONG</span>' : '<span class="neg">SHORT</span>') + '</td>';
+    html += '<td>' + fmtUsd(p.size_usd) + '</td>';
+    html += '<td>' + fmtPrice(p.entry_price) + '</td>';
+    html += '<td>' + fmtPrice(p.live_price) + '</td>';
+    html += '<td>' + fmtPrice(p.take_profit) + '</td>';
+    html += '<td>' + fmtPrice(p.stop_loss) + '</td>';
+    html += '<td class="' + cls + '">' + pnlSign(p.pnl_pct) + fmt(p.pnl_pct) + '%</td>';
+    html += '<td class="' + cls + '">' + pnlSign(p.pnl_usd) + fmtUsd(p.pnl_usd) + '</td>';
+    html += '<td style="font-size:0.72rem;max-width:150px;overflow:hidden;text-overflow:ellipsis">' + p.strategy + '</td>';
+    html += '<td style="font-size:0.72rem">' + fmtEST(p.opened_at) + '</td></tr>';
+  });
+  html += '</tbody></table>';
+  return html;
+}
+
+function buildPicksTableWithPortfolio(picks) {
+  var html = '<table><thead><tr><th>Portfolio</th><th>Symbol</th><th>Dir</th><th>Size</th><th>Entry</th><th>Current</th><th>PnL%</th><th>PnL$</th><th>Strategy</th><th>Opened</th></tr></thead><tbody>';
+  picks.forEach(function(p) {
+    var cls = pnlClass(p.pnl_pct);
+    html += '<tr><td style="font-size:0.75rem">' + p.portfolio + '</td>';
+    html += '<td><strong>' + p.symbol + '</strong></td>';
+    html += '<td>' + (p.direction === 'LONG' ? '<span class="pos">LONG</span>' : '<span class="neg">SHORT</span>') + '</td>';
+    html += '<td>' + fmtUsd(p.size_usd) + '</td>';
+    html += '<td>' + fmtPrice(p.entry_price) + '</td>';
+    html += '<td>' + fmtPrice(p.live_price) + '</td>';
+    html += '<td class="' + cls + '">' + pnlSign(p.pnl_pct) + fmt(p.pnl_pct) + '%</td>';
+    html += '<td class="' + cls + '">' + pnlSign(p.pnl_usd) + fmtUsd(p.pnl_usd) + '</td>';
+    html += '<td style="font-size:0.72rem;max-width:150px;overflow:hidden;text-overflow:ellipsis">' + p.strategy + '</td>';
+    html += '<td style="font-size:0.72rem">' + fmtEST(p.opened_at) + '</td></tr>';
+  });
+  html += '</tbody></table>';
+  return html;
 }
 
 async function init() {
@@ -1120,7 +1408,9 @@ async function init() {
 // Event listeners
 document.getElementById('sortBy').addEventListener('change', renderPortfolios);
 document.getElementById('searchBox').addEventListener('input', renderPortfolios);
-document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+document.querySelectorAll('.tab-btn').forEach(b => {
+  if (b.dataset.tab !== 'rollup') b.addEventListener('click', () => setTab(b.dataset.tab));
+});
 
 init();
 </script>
