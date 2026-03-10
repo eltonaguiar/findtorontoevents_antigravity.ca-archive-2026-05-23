@@ -7,9 +7,10 @@ claude_gainer_ml, crypto_ml_edge).
 Failover order (non-geo-blocked first for GitHub Actions):
   1. OKX          (no geo-block, 20 req/2s)
   2. CoinGecko    (no geo-block, 30 req/min free tier)
-  3. CryptoCompare(no geo-block, 100K calls/month free)
-  4. Binance      (geo-blocked from US GitHub Actions runners — 451)
-  5. yfinance     (scraper fallback, unreliable but wide coverage)
+  3. Kraken       (no geo-block, public API, good liquidity)
+  4. CryptoCompare(no geo-block, 100K calls/month free)
+  5. Binance      (geo-blocked from US GitHub Actions runners — 451)
+  6. yfinance     (scraper fallback, unreliable but wide coverage)
 
 Interface:
   fetch_klines(symbol, interval, limit) -> list[list]   # raw OHLCV arrays
@@ -184,6 +185,18 @@ def _binance_to_yfinance(symbol: str) -> Optional[str]:
     return None
 
 
+def _binance_to_kraken(symbol: str) -> Optional[str]:
+    """BTCUSDT -> XBTUSD, ETHUSDT -> XETHZUSD, others -> {base}USD"""
+    _KRAKEN_MAP = {
+        "BTC": "XBTUSD",
+        "ETH": "XETHZUSD",
+    }
+    if symbol.endswith("USDT") or symbol.endswith("BUSD"):
+        base = symbol.replace("USDT", "").replace("BUSD", "")
+        return _KRAKEN_MAP.get(base, f"{base}USD")
+    return None
+
+
 # ---------------------------------------------------------------------------
 # OKX interval mapping (Binance -> OKX)
 # ---------------------------------------------------------------------------
@@ -200,6 +213,12 @@ _CC_INTERVAL_MAP = {
     "15m": ("histominute", 15), "30m": ("histominute", 30),
     "1h": ("histohour", 1), "2h": ("histohour", 2),
     "4h": ("histohour", 4), "1d": ("histoday", 1), "1w": ("histoday", 7),
+}
+
+# Kraken interval mapping (Binance interval -> Kraken minutes)
+_KRAKEN_INTERVAL_MAP = {
+    "1m": 1, "5m": 5, "15m": 15, "30m": 30,
+    "1h": 60, "4h": 240, "1d": 1440, "1w": 10080,
 }
 
 
@@ -314,7 +333,71 @@ def _fetch_coingecko_price(symbol: str) -> Optional[float]:
 
 
 # ===================================================================
-# Source 3: CryptoCompare — No geo-block, 100K calls/month free
+# Source 3: Kraken — No geo-block, public API, good liquidity
+# ===================================================================
+
+def _fetch_kraken_klines(symbol: str, interval: str, limit: int) -> list[list]:
+    """Fetch OHLC from Kraken. Returns list of [ts_ms, o, h, l, c, vol]."""
+    kraken_pair = _binance_to_kraken(symbol)
+    if not kraken_pair:
+        return []
+    kraken_interval = _KRAKEN_INTERVAL_MAP.get(interval)
+    if kraken_interval is None:
+        kraken_interval = 60  # default to 1h
+    url = f"https://api.kraken.com/0/public/OHLC?pair={kraken_pair}&interval={kraken_interval}"
+    data = _http_json(url, timeout=15)
+    if not data or data.get("error"):
+        # Kraken returns {"error": [...]} on failure
+        errors = data.get("error", []) if data else []
+        if errors:
+            return []
+        return []
+    result_data = data.get("result", {})
+    if not result_data:
+        return []
+    # Result keys vary (e.g. "XXBTZUSD" or "XETHZUSD") — pick first non-"last" key
+    candles = None
+    for key, val in result_data.items():
+        if key != "last" and isinstance(val, list):
+            candles = val
+            break
+    if not candles:
+        return []
+    # Kraken OHLC: [timestamp, open, high, low, close, vwap, volume, count]
+    result = []
+    for c in candles:
+        try:
+            result.append([
+                int(c[0]) * 1000,  # convert unix seconds to ms
+                float(c[1]), float(c[2]),
+                float(c[3]), float(c[4]), float(c[6]),
+            ])
+        except (IndexError, ValueError, TypeError):
+            continue
+    return result[-limit:]  # trim to requested limit
+
+
+def _fetch_kraken_price(symbol: str) -> Optional[float]:
+    """Get current price from Kraken."""
+    kraken_pair = _binance_to_kraken(symbol)
+    if not kraken_pair:
+        return None
+    url = f"https://api.kraken.com/0/public/Ticker?pair={kraken_pair}"
+    data = _http_json(url, timeout=10)
+    if not data or data.get("error"):
+        return None
+    result_data = data.get("result", {})
+    for key, val in result_data.items():
+        try:
+            # Kraken ticker: "c" = [price, lot_volume]
+            return float(val["c"][0])
+        except (KeyError, ValueError, TypeError, IndexError):
+            continue
+    return None
+
+
+# ===================================================================
+# Source 4: CryptoCompare — No geo-block, 100K calls/month free
 # ===================================================================
 
 def _fetch_cryptocompare_klines(symbol: str, interval: str, limit: int) -> list[list]:
@@ -375,7 +458,7 @@ def _fetch_cryptocompare_price(symbol: str) -> Optional[float]:
 
 
 # ===================================================================
-# Source 4: Binance — Primary but geo-blocked from US (451)
+# Source 5: Binance — Primary but geo-blocked from US (451)
 # ===================================================================
 
 _BINANCE_BASE = "https://api.binance.com"
@@ -412,7 +495,7 @@ def _fetch_binance_price(symbol: str) -> Optional[float]:
 
 
 # ===================================================================
-# Source 5: yfinance — Scraper fallback
+# Source 6: yfinance — Scraper fallback
 # ===================================================================
 
 def _fetch_yfinance_klines(symbol: str, interval: str, limit: int) -> list[list]:
@@ -486,6 +569,7 @@ def _fetch_yfinance_price(symbol: str) -> Optional[float]:
 _SOURCES = [
     ("okx",           _fetch_okx_klines,           _fetch_okx_price),
     ("coingecko",     _fetch_coingecko_klines,      _fetch_coingecko_price),
+    ("kraken",        _fetch_kraken_klines,          _fetch_kraken_price),
     ("cryptocompare", _fetch_cryptocompare_klines,   _fetch_cryptocompare_price),
     ("binance",       _fetch_binance_klines,         _fetch_binance_price),
     ("yfinance",      _fetch_yfinance_klines,        _fetch_yfinance_price),
@@ -591,7 +675,7 @@ def print_fetch_summary():
     total_ok = sum(v for k, v in _fetch_stats.items() if k.endswith("_ok"))
     total_fail = sum(v for k, v in _fetch_stats.items() if k.endswith("_fail"))
     sources = []
-    for name in ["okx", "coingecko", "cryptocompare", "binance", "yfinance"]:
+    for name in ["okx", "coingecko", "kraken", "cryptocompare", "binance", "yfinance"]:
         ok = _fetch_stats.get(f"{name}_ok", 0)
         fail = _fetch_stats.get(f"{name}_fail", 0)
         if ok + fail > 0:

@@ -715,6 +715,45 @@
 
     <div class="section-year">March 2026</div>
 
+    <!-- Mar 10, 2026 — INACTIVE SYSTEMS FIX + TOOLTIP FIX + TRUST TIERS -->
+    <div class="update-entry" style="--dot-color: #22c55e;"
+      data-tags="battleground,kimi,claude-gainer,tooltips,trust-tier,watchdog,monitoring" data-category="trading"
+      data-types="feature,bugfix,improvement,major">
+      <div class="update-date">Mar 10, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        <span class="badge badge-improvement">Fix</span>
+        Revive Inactive Systems + Trust Tier UX + Tooltip Fix
+      </div>
+      <div class="update-body">
+        <h4>Inactive Systems Revived</h4>
+        <p>Fixed 3 high-value systems that had 0 active picks despite proven track records:</p>
+        <table>
+          <tr><th>System</th><th>WR</th><th>Issue</th><th>Fix</th></tr>
+          <tr><td><a href="https://findtorontoevents.ca/audit/">Battleground</a></td><td>62.7%</td><td>10 strategies qualified but none generated live picks</td><td>Signal-based pick generation from recent trade patterns + live OKX prices</td></tr>
+          <tr><td>KIMI Scanner</td><td>64%</td><td>API calls failing silently, confidence threshold too high</td><td>OKX fallback for klines, lower thresholds (0.65 to 0.50), fix RSI division-by-zero</td></tr>
+          <tr><td>Claude Gainer ML</td><td>56.2%</td><td>Binance geo-blocked (HTTP 451) from GitHub Actions</td><td>Added Kraken API as fallback data source in multi-source fetcher</td></tr>
+        </table>
+
+        <h4>Tooltip Positioning Bug Fixed</h4>
+        <p>Agreement matrix tooltips were rendering <strong>above</strong> cells, going off-screen for rows near the top. Fixed to render <strong>below</strong> cells. Both <code>.matrix-tooltip</code> and <code>.sys-desc-popup</code> repositioned. <a href="https://findtorontoevents.ca/audit/">Verify on audit page</a>.</p>
+
+        <h4>Trust Tier Explainer + Expandable Performance Breakdown</h4>
+        <ul>
+          <li><strong>Expandable tiers:</strong> Click any tier row (Proven, Sandbox, Probation, Demoted) to see individual systems with WR, PnL, and tier reasons</li>
+          <li><strong>Trust tier tooltips:</strong> Info icons on each tier explain criteria and weight (Proven=100%, Sandbox=25%, Probation=10-15%)</li>
+          <li><strong>Active vs Monitoring:</strong> Column headers and tier badges explain what Active and Monitoring mean</li>
+          <li><strong>Wins/Losses fixed:</strong> Performance breakdown now correctly shows wins and losses (was showing 0 due to missing backend fields)</li>
+        </ul>
+
+        <h4>System Health Watchdog</h4>
+        <p>New <code>shared/active_pick_watchdog.py</code> monitors all 20+ pick sources, flags systems with 0 picks or stale data files. Tracks file ages, pick counts, and generates alerts for CI integration. Run: <code>python shared/active_pick_watchdog.py</code></p>
+
+        <h4>Verification</h4>
+        <p>38 Playwright tests passing (29 dashboard quality + 9 new inactive-systems tests). Database audit: 5,882 raw picks across 15+ source systems. <a href="https://findtorontoevents.ca/audit/">Live audit dashboard</a>.</p>
+      </div>
+    </div>
+
     <!-- Mar 10, 2026 — API FAILOVER + CLAWS OF DOOM MUTATIONS -->
     <div class="update-entry" style="--dot-color: #f59e0b;"
       data-tags="failover,api,mutations,claws,battleground,funding,system-d" data-category="trading"

@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 from dataclasses import dataclass, asdict
 import aiohttp
+import numpy as np
 import yfinance as yf
 
 # Configure logging
@@ -385,7 +386,9 @@ class UnifiedForwardTest:
                 delta = hist['Close'].diff()
                 gain = (delta.where(delta > 0, 0)).rolling(window=2).mean()
                 loss = (-delta.where(delta < 0, 0)).rolling(window=2).mean()
+                loss = loss.replace(0, np.nan)
                 rs = gain / loss
+                rs = rs.fillna(0)
                 rsi2 = 100 - (100 / (1 + rs))
                 
                 current_price = hist['Close'].iloc[-1]

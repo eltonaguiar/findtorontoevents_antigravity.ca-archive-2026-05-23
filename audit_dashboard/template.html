@@ -243,7 +243,7 @@ a:hover { text-decoration: underline; }
 .matrix-table th { background: #0f1628; color: var(--text-dim); font-size: 11px; text-transform: uppercase; letter-spacing: 0.3px; padding: 8px 6px; text-align: center; border-bottom: 1px solid var(--border); white-space: nowrap; }
 .matrix-table th:first-child { text-align: left; min-width: 140px; }
 .matrix-table td { padding: 6px; text-align: center; border-bottom: 1px solid #1a1a30; position: relative; }
-.matrix-table td:first-child { text-align: left; font-size: 12px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px; }
+.matrix-table td:first-child { text-align: left; font-size: 12px; color: var(--text); white-space: nowrap; overflow: visible; max-width: 220px; }
 .matrix-table tr:hover { background: var(--card-hover); }
 .matrix-table .agree-row td { border-top: 2px solid var(--border); font-weight: 700; font-size: 12px; background: rgba(15,22,40,0.6); }
 .matrix-cell { cursor: default; font-size: 15px; font-weight: 700; }
@@ -256,9 +256,9 @@ a:hover { text-decoration: underline; }
 .matrix-cell-wrap:hover .matrix-tooltip { display: block; }
 .sys-rank { display:inline-block;min-width:18px;text-align:center;font-size:10px;font-weight:700;color:var(--text-dim);background:#1a1a30;border-radius:3px;padding:1px 3px;margin-right:4px;vertical-align:middle; }
 .sys-rank-top3 { color:#fbbf24;background:#3d2f00; }
-.sys-desc-tip { position:relative;display:inline-block;cursor:help;color:var(--text-dim);font-size:10px;margin-left:3px;vertical-align:middle; }
-.sys-desc-tip .sys-desc-popup { display:none;position:absolute;z-index:9999;top:calc(100% + 4px);left:0;min-width:260px;max-width:360px;background:#12122a;border:1px solid var(--cyan);border-radius:8px;padding:10px 12px;box-shadow:0 8px 32px rgba(0,0,0,0.6);font-size:11px;line-height:1.5;color:var(--text);text-align:left;pointer-events:none;white-space:normal; }
-.sys-desc-tip:hover .sys-desc-popup { display:block; }
+.sys-desc-tip { display:inline-block;cursor:help;color:var(--text-dim);font-size:10px;margin-left:3px;vertical-align:middle; }
+.sys-desc-tip .sys-desc-popup { display:none !important; }
+.sys-desc-popup-float { display:none;position:fixed;z-index:99999;min-width:260px;max-width:360px;background:#12122a;border:1px solid var(--cyan);border-radius:8px;padding:10px 12px;box-shadow:0 8px 32px rgba(0,0,0,0.6);font-size:11px;line-height:1.5;color:var(--text);text-align:left;pointer-events:none;white-space:normal; }
 .perf-bar { display:inline-block;height:6px;border-radius:3px;margin-right:1px;vertical-align:middle; }
 .perf-bar-win { background:var(--green); }
 .perf-bar-loss { background:var(--red); }
@@ -898,13 +898,37 @@ async function fetchLivePrices() {
     updated++;
   }
   if (updated > 0) {
+    // Recompute summary stats from live-updated active picks
+    const activePnls = picks.filter(p => p._livePrice).map(p => p.pnl_pct || 0);
+    if (activePnls.length > 0) {
+      const avgActivePnl = activePnls.reduce((a,b) => a+b, 0) / activePnls.length;
+      const positiveCount = activePnls.filter(p => p > 0).length;
+      const negativeCount = activePnls.filter(p => p <= 0).length;
+      // Add live active PnL card to summary
+      const summaryEl = el('summary-cards');
+      if (summaryEl) {
+        const liveCard = document.createElement('div');
+        liveCard.className = 'stat-card';
+        liveCard.innerHTML = `<div class="label">Active PnL (Live) <span style="color:#22c55e;font-size:9px">\u26a1</span></div><div class="value ${avgActivePnl >= 0 ? 'positive' : 'negative'}">${avgActivePnl >= 0 ? '+' : ''}${avgActivePnl.toFixed(2)}%</div>`;
+        summaryEl.appendChild(liveCard);
+        const liveSplitCard = document.createElement('div');
+        liveSplitCard.className = 'stat-card';
+        liveSplitCard.innerHTML = `<div class="label">Active W/L (Live) <span style="color:#22c55e;font-size:9px">\u26a1</span></div><div class="value">${positiveCount} / ${negativeCount}</div>`;
+        summaryEl.appendChild(liveSplitCard);
+      }
+    }
+    // Show live indicator
     const indicator = document.createElement('span');
+    indicator.id = 'live-price-indicator';
     indicator.style.cssText = 'color:#22c55e;font-size:11px;margin-left:8px;';
-    indicator.textContent = `Live prices: ${updated} picks updated`;
+    indicator.textContent = `\u26a1 Live prices: ${updated}/${picks.length} picks updated via Binance`;
     const bar = document.querySelector('.filter-bar');
     if (bar) bar.appendChild(indicator);
-    setTimeout(() => indicator.remove(), 5000);
+    // Re-render all sections that show PnL data
     renderPicks();
+    renderAgreementMatrix();
+    renderOverview();
+    renderLeaderboard();
   }
 }
 
@@ -1913,11 +1937,11 @@ function renderOverview() {
         const sGrossWin = (s.gross_win||s.avg_win||0)*sWins;
         const sGrossLoss = Math.abs(s.gross_loss||s.avg_loss||0)*sLosses;
         const sPf = sGrossLoss > 0 ? (sGrossWin / sGrossLoss) : (sGrossWin > 0 ? 99 : 0);
-        return '<tr style="background:rgba(255,255,255,0.02)"><td style="padding-left:28px;font-size:12px">'+nameHtml+reasonHtml+'</td><td class="num" style="font-size:12px"></td><td class="num" style="font-size:12px">'+active+'</td><td class="num" style="font-size:12px">'+closed+'</td><td class="num" style="font-size:12px">'+sWins+'</td><td class="num" style="font-size:12px">'+sLosses+'</td><td class="num" style="font-size:12px;color:'+(s.win_rate>=50?'var(--green)':'var(--red)')+'">'+wr+'</td><td class="num '+pnlC+'" style="font-size:12px">'+pnl+'</td><td class="num" style="font-size:12px;color:'+(sPf>=1?'var(--green)':'var(--red)')+'">'+( sPf < 90 ? fmt(sPf,2) : '\u221e')+'</td></tr>';
+        return '<tr class="tier-sub-'+rowId+'" style="display:none;background:rgba(255,255,255,0.02)"><td style="padding-left:28px;font-size:12px">'+nameHtml+reasonHtml+'</td><td class="num" style="font-size:12px"></td><td class="num" style="font-size:12px">'+active+'</td><td class="num" style="font-size:12px">'+closed+'</td><td class="num" style="font-size:12px">'+sWins+'</td><td class="num" style="font-size:12px">'+sLosses+'</td><td class="num" style="font-size:12px;color:'+(s.win_rate>=50?'var(--green)':'var(--red)')+'">'+wr+'</td><td class="num '+pnlC+'" style="font-size:12px">'+pnl+'</td><td class="num" style="font-size:12px;color:'+(sPf>=1?'var(--green)':'var(--red)')+'">'+( sPf < 90 ? fmt(sPf,2) : '\u221e')+'</td></tr>';
       }).join('');
-      expandHtml = '<tr id="'+rowId+'" style="display:none"><td colspan="9" style="padding:0"><table style="width:100%;border-collapse:collapse"><tbody>'+sysRows+'</tbody></table></td></tr>';
+      expandHtml = sysRows;
     }
-    return `<tr style="cursor:pointer" onclick="var el=document.getElementById('${rowId}');if(el){el.style.display=el.style.display==='none'?'table-row':'none';this.querySelector('.tier-arrow').textContent=el.style.display==='none'?'\u25B6':'\u25BC';}">
+    return `<tr style="cursor:pointer" onclick="document.querySelectorAll('.tier-sub-${rowId}').forEach(r=>{r.style.display=r.style.display==='none'?'table-row':'none';});this.querySelector('.tier-arrow').textContent=document.querySelector('.tier-sub-${rowId}')?.style.display==='none'?'\u25B6':'\u25BC';">
       <td style="color:${color};font-weight:600"><span class="tier-arrow" style="font-size:10px;margin-right:4px">\u25B6</span>${icon} ${label}${infoTip}</td>
       <td class="num">${agg.count}</td>
       <td class="num">${agg.active}</td>
@@ -3439,20 +3463,54 @@ function renderAgreementMatrix() {
   for (const k of Object.keys(stratPerf)) stratPerf[k].last5 = stratPerf[k].last5.slice(-5);
 
   // ── Helper: render mini performance bar ──
-  function perfMiniBar(perf) {
-    if (!perf || !perf.trades) return '';
-    const wr = perf.trades > 0 ? (perf.wins / perf.trades * 100).toFixed(0) : 0;
+  function perfMiniBar(perf, sysName) {
+    if (!perf || !perf.trades) {
+      // No closed trades — check for active (unrealized) positions
+      if (sysName) {
+        const activePicks = (D.picks?.active || []).filter(p => p.source_system === sysName);
+        if (activePicks.length) {
+          let html = '<div style="margin-top:4px;border-top:1px solid var(--border);padding-top:4px;">';
+          html += '<div style="font-size:10px;color:var(--text-dim);">No closed trades yet</div>';
+          const withPnl = activePicks.filter(p => p.pnl_pct != null && p.pnl_pct !== 0);
+          if (withPnl.length) {
+            const unrealizedPnl = withPnl.reduce((a, p) => a + (p.pnl_pct || 0), 0);
+            const avgUnrealized = unrealizedPnl / withPnl.length;
+            html += '<div style="font-size:10px;color:var(--text-dim);">Unrealized: <span style="color:' + (unrealizedPnl >= 0 ? 'var(--green)' : 'var(--red)') + '">' + (unrealizedPnl >= 0 ? '+' : '') + unrealizedPnl.toFixed(1) + '% total</span> (' + withPnl.length + ' open picks, avg ' + (avgUnrealized >= 0 ? '+' : '') + avgUnrealized.toFixed(1) + '% each)</div>';
+          }
+          html += '<div style="font-size:10px;color:var(--text-dim);">' + activePicks.length + ' active picks awaiting TP/SL resolution</div>';
+          html += '</div>';
+          return html;
+        }
+      }
+      return '';
+    }
+    // Classify trades: wins, losses, and unresolved (closed but status not WIN/LOSS)
+    const unresolved = perf.trades - perf.wins - perf.losses;
+    const wr = (perf.wins + perf.losses) > 0 ? (perf.wins / (perf.wins + perf.losses) * 100).toFixed(0) : 'n/a';
     let html = '<div style="margin-top:4px;border-top:1px solid var(--border);padding-top:4px;">';
-    html += '<div style="font-size:10px;color:var(--text-dim);margin-bottom:2px;">Track Record: ' + perf.wins + 'W/' + perf.losses + 'L (' + wr + '% WR) | PnL: <span style="color:' + (perf.totalPnl >= 0 ? 'var(--green)' : 'var(--red)') + '">' + (perf.totalPnl >= 0 ? '+' : '') + perf.totalPnl.toFixed(1) + '%</span></div>';
+    // Closed trade stats
+    html += '<div style="font-size:10px;color:var(--text-dim);margin-bottom:2px;">Closed: ' + perf.wins + 'W/' + perf.losses + 'L';
+    if (unresolved > 0) html += '/' + unresolved + ' pending';
+    html += ' (' + wr + '% WR) | Realized PnL: <span style="color:' + (perf.totalPnl >= 0 ? 'var(--green)' : 'var(--red)') + '">' + (perf.totalPnl >= 0 ? '+' : '') + perf.totalPnl.toFixed(1) + '%</span></div>';
+    // Unrealized PnL from active picks
+    if (sysName) {
+      const activePicks = (D.picks?.active || []).filter(p => p.source_system === sysName);
+      const withPnl = activePicks.filter(p => p.pnl_pct != null && p.pnl_pct !== 0);
+      if (withPnl.length) {
+        const unrealizedPnl = withPnl.reduce((a, p) => a + (p.pnl_pct || 0), 0);
+        html += '<div style="font-size:10px;color:var(--text-dim);">Unrealized: <span style="color:' + (unrealizedPnl >= 0 ? 'var(--green)' : 'var(--red)') + '">' + (unrealizedPnl >= 0 ? '+' : '') + unrealizedPnl.toFixed(1) + '%</span> (' + withPnl.length + ' open)</div>';
+      }
+    }
+    // Last 5 closed trades
     if (perf.last5.length) {
-      html += '<div style="font-size:10px;color:var(--text-dim);">Last ' + perf.last5.length + ' ($100 each): ';
+      html += '<div style="font-size:10px;color:var(--text-dim);">Last ' + perf.last5.length + ' closed ($100 each): ';
       let cumPnl = 0;
       for (const t of perf.last5) cumPnl += t.pnl;
       const resultColor = cumPnl >= 0 ? 'var(--green)' : 'var(--red)';
-      html += '<b style="color:' + resultColor + '">' + (cumPnl >= 0 ? '+' : '') + '$' + (cumPnl).toFixed(1) + '</b> ';
+      html += '<b style="color:' + resultColor + '">' + (cumPnl >= 0 ? '+' : '') + '$' + (cumPnl).toFixed(1) + ' total</b> ';
       for (const t of perf.last5) {
         const c = t.isWin ? 'perf-bar-win' : (t.isLoss ? 'perf-bar-loss' : 'perf-bar-pending');
-        html += '<span class="perf-bar ' + c + '" style="width:' + Math.max(4, Math.min(16, Math.abs(t.pnl) * 2)) + 'px;" title="' + (t.pnl >= 0 ? '+' : '') + t.pnl.toFixed(1) + '%"></span>';
+        html += '<span class="perf-bar ' + c + '" style="width:' + Math.max(4, Math.min(16, Math.abs(t.pnl) * 2)) + 'px;" title="' + (t.pnl >= 0 ? '+' : '') + t.pnl.toFixed(1) + '% (closed)"></span>';
       }
       html += '</div>';
     }
@@ -3606,7 +3664,7 @@ function renderAgreementMatrix() {
     // System description tooltip
     const desc = sysDescriptions[sys] || '';
     const descHtml = desc
-      ? '<span class="sys-desc-tip">\u24D8<span class="sys-desc-popup"><b>' + displayName + '</b><br>' + desc + perfMiniBar(perfCache[sys]) + '</span></span>'
+      ? '<span class="sys-desc-tip">\u24D8<span class="sys-desc-popup"><b>' + displayName + '</b><br>' + desc + perfMiniBar(perfCache[sys], sys) + '</span></span>'
       : '';
 
     html += '<tr><td title="' + sys + '">' + rankHtml + sysLink(sys) + descHtml + '</td>';
@@ -3683,7 +3741,7 @@ function renderAgreementMatrix() {
           tipHtml += '</div>';
         }
         // System-level track record at bottom of tooltip
-        tipHtml += perfMiniBar(perfCache[sys]);
+        tipHtml += perfMiniBar(perfCache[sys], sys);
 
         html += '<td><div class="matrix-cell-wrap"><span class="matrix-cell ' + cellClass + '">' + arrow + '</span>';
         html += '<div class="matrix-tooltip">' + tipHtml + '</div></div></td>';
@@ -4411,5 +4469,33 @@ init();
   </div>
 </div>
 
+<!-- Floating tooltip for sys-desc-tip icons -->
+<div class="sys-desc-popup-float" id="sys-float-tip"></div>
+<script>
+(function(){
+  const tip = document.getElementById('sys-float-tip');
+  document.addEventListener('mouseover', function(e) {
+    const icon = e.target.closest('.sys-desc-tip');
+    if (!icon) return;
+    const popup = icon.querySelector('.sys-desc-popup');
+    if (!popup) return;
+    tip.innerHTML = popup.innerHTML;
+    tip.style.display = 'block';
+    const r = icon.getBoundingClientRect();
+    let top = r.bottom + 6;
+    let left = r.left;
+    // Keep within viewport
+    if (left + 360 > window.innerWidth) left = window.innerWidth - 370;
+    if (left < 8) left = 8;
+    if (top + 200 > window.innerHeight) top = r.top - 210;
+    tip.style.top = top + 'px';
+    tip.style.left = left + 'px';
+  });
+  document.addEventListener('mouseout', function(e) {
+    const icon = e.target.closest('.sys-desc-tip');
+    if (icon) tip.style.display = 'none';
+  });
+})();
+</script>
 </body>
 </html>

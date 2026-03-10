@@ -68,6 +68,7 @@ export default defineConfig({
     /(?:^|\/)tests\/alpha_audit_validation\.spec\.ts$/,
     /(?:^|\/)tests\/test_dashboards\.spec\.ts$/,
     /(?:^|\/)tests\/test_agreement_matrix\.spec\.ts$/,
+    /(?:^|\/)tests\/test_inactive_systems_fix\.spec\.ts$/,
   ],
   timeout: isRemoteVerify ? 90000 : 30000,
   retries: isRemoteVerify ? 1 : 0,
