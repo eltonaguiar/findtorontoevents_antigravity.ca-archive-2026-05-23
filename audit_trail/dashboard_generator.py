@@ -492,6 +492,13 @@ PORTFOLIO_SOURCES = [
 
 # ── Pick normalization ──
 
+_CLOSED_STATUSES = {"closed", "resolved", "time_exit", "expired", "tp_hit", "sl_hit",
+                     "trail", "max_hold", "force_closed", "won", "lost"}
+
+def _is_closed_status(raw_status: str) -> bool:
+    """Check if a status string represents a closed/resolved pick."""
+    return str(raw_status).lower().strip() in _CLOSED_STATUSES
+
 def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     """Normalize a pick from any source into a common schema."""
     symbol = raw.get("symbol", raw.get("pair", raw.get("ticker", "")))
@@ -697,7 +704,7 @@ def collect_all_picks():
     stocks = _safe_json(ROOT / "STOCKS/competition/forward_picks.json")
     if stocks and stocks.get("picks"):
         for p in stocks["picks"]:
-            status = "CLOSED" if str(p.get("status", "")).upper() == "CLOSED" else "OPEN"
+            status = "CLOSED" if _is_closed_status(p.get("status", "")) else "OPEN"
             bucket = closed if status == "CLOSED" else active
             bucket.append(_normalize_pick(p, "stocks_competition", status))
         sources_loaded += 1
@@ -706,7 +713,7 @@ def collect_all_picks():
     fast_stocks = _safe_json(ROOT / "STOCKS/competition/fast_forward_picks.json")
     if fast_stocks and fast_stocks.get("picks"):
         for p in fast_stocks["picks"]:
-            status = "CLOSED" if str(p.get("status", "")).upper() == "CLOSED" else "OPEN"
+            status = "CLOSED" if _is_closed_status(p.get("status", "")) else "OPEN"
             bucket = closed if status == "CLOSED" else active
             bucket.append(_normalize_pick(p, "fast_stocks_competition", status))
         sources_loaded += 1
@@ -715,7 +722,12 @@ def collect_all_picks():
     mercury2_fast = _safe_json(ROOT / "mercury2/mercury2_fast_picks.json")
     if mercury2_fast and mercury2_fast.get("picks"):
         for p in mercury2_fast["picks"]:
-            status = "CLOSED" if str(p.get("status", "")).upper() == "CLOSED" else "OPEN"
+            # Skip picks with broken entry prices (mercury2_fast bug: 10x-1000x too high)
+            entry = p.get("entry_price", 0)
+            if isinstance(entry, (int, float)) and entry > 500000:
+                continue
+            s = str(p.get("status", "")).upper()
+            status = "CLOSED" if s in ("CLOSED", "TIME_EXIT", "EXPIRED", "TP_HIT", "SL_HIT") else "OPEN"
             bucket = closed if status == "CLOSED" else active
             bucket.append(_normalize_pick(p, "mercury2_fast", status))
         sources_loaded += 1
@@ -732,7 +744,7 @@ def collect_all_picks():
                 p["take_profit"] = p["tp1_price"]
             if not p.get("stop_loss") and p.get("sl_price"):
                 p["stop_loss"] = p["sl_price"]
-            status = "CLOSED" if str(p.get("status", "")).lower() in ("resolved", "closed") else "OPEN"
+            status = "CLOSED" if _is_closed_status(p.get("status", "")) else "OPEN"
             bucket = closed if status == "CLOSED" else active
             bucket.append(_normalize_pick(p, "claude_gainer", status))
         sources_loaded += 1
@@ -741,7 +753,7 @@ def collect_all_picks():
     mlcp = _safe_json(ROOT / "ml_crypto_predictor/enhanced_models/live_picks/all_picks_log.json")
     if mlcp and isinstance(mlcp, list):
         for p in mlcp:
-            status = "CLOSED" if str(p.get("status", "")).upper() == "CLOSED" else "OPEN"
+            status = "CLOSED" if _is_closed_status(p.get("status", "")) else "OPEN"
             bucket = closed if status == "CLOSED" else active
             bucket.append(_normalize_pick(p, "ml_crypto_predictor", status))
         sources_loaded += 1
@@ -870,7 +882,7 @@ def collect_all_picks():
                 continue
             p_type = p.get("type", "unknown")
             sys_name = "goldmine_meme" if "meme" in p_type else "goldmine_stocks"
-            status = "CLOSED" if str(p.get("status", "")).lower() in ("closed", "resolved") else "OPEN"
+            status = "CLOSED" if _is_closed_status(p.get("status", "")) else "OPEN"
             bucket = closed if status == "CLOSED" else active
             bucket.append(_normalize_pick(p, sys_name, status))
             gm_count += 1
