@@ -337,14 +337,18 @@ function calcSharpe(equityHistory) {
   const variance = returns.reduce((a,r) => a + (r - mean) ** 2, 0) / (returns.length - 1);
   const std = Math.sqrt(variance);
   if (std === 0) return mean > 0 ? 99 : 0;
-  return (mean / std) * Math.sqrt(returns.length);
+  // Annualize: assume ~48 observations per day (every 30 min), 365 days/year
+  // Annualized Sharpe = (mean/std) * sqrt(periods_per_year)
+  const periodsPerYear = 48 * 365;
+  return (mean / std) * Math.sqrt(periodsPerYear);
 }
 
 function calcProfitFactor(closed) {
   if (!closed || closed.length === 0) return null;
   let gross_profit = 0, gross_loss = 0;
   closed.forEach(t => {
-    const pnl = t.pnl_usd || 0;
+    // Use net_pnl_usd (after commission) for accurate profit factor
+    const pnl = t.net_pnl_usd != null ? t.net_pnl_usd : (t.pnl_usd || 0);
     if (pnl > 0) gross_profit += pnl;
     else gross_loss += Math.abs(pnl);
   });
@@ -1383,8 +1387,15 @@ async function init() {
     // Parse: JSON is flat (portfolio_id -> portfolio_data)
     allPortfolios = Object.entries(data).map(([id, p]) => {
       const closed = p.closed || p.recent_closed || [];
-      const wins = closed.filter(t => (t.pnl_pct || 0) > 0).length;
-      const losses = closed.filter(t => (t.pnl_pct || 0) <= 0).length;
+      // Use net_pnl_usd (after commission) if available, otherwise fall back to pnl_pct
+      const wins = closed.filter(t => {
+        const net = t.net_pnl_usd != null ? t.net_pnl_usd : (t.pnl_usd || 0);
+        return net > 0;
+      }).length;
+      const losses = closed.filter(t => {
+        const net = t.net_pnl_usd != null ? t.net_pnl_usd : (t.pnl_usd || 0);
+        return net <= 0;
+      }).length;
       let status = p.status || 'ACTIVE';
       if (p.max_drawdown_pct && Math.abs(p.max_drawdown_pct) > (p.max_drawdown_limit_pct || 99)) status = 'BLOWN';
       return {
