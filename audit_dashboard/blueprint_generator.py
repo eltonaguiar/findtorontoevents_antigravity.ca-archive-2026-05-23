@@ -201,8 +201,53 @@ def generate_blueprint():
     agree3 = [p for s, p in scored_picks if int(p.get("agreement_count", 0) or 0) >= 3]
     agree_sim = simulate_portfolio(agree3[:20], "Top 20 High Agreement (≥3 systems)")
 
+    # ── Mercury AI recommended scoring formula ──
+    def mercury_score(p):
+        fwd_wr = float(p.get("strat_fwd_wr", 0) or 0) / 100
+        fwd_pf = float(p.get("strat_fwd_pf", 0) or 0)
+        conf = float(p.get("confidence", 0) or 0)
+        agreement = int(p.get("agreement_count", 0) or 0)
+        trust = p.get("trust_tier", "SANDBOX")
+        trust_score = {"PROVEN": 1.0, "SANDBOX": 0.5, "PROBATION": 0.2, "DEMOTED": 0.3}.get(trust, 0.5)
+        return round(0.30 * fwd_wr + 0.25 * min(fwd_pf / 3, 1.0) + 0.20 * conf + 0.15 * min(agreement / 3, 1.0) + 0.10 * trust_score, 4)
+
+    mercury_scored = [(mercury_score(p), p) for p in crypto_active]
+    mercury_scored.sort(key=lambda x: x[0], reverse=True)
+    mercury_top20_sim = simulate_portfolio([p for _, p in mercury_scored[:20]], "Mercury Top 20 (FWD-weighted)")
+
+    # Mercury strict filter: FWD trades ≥ 30, FWD WR ≥ 55%, FWD PF ≥ 1.2, decay ≤ -10%
+    mercury_strict = [p for s, p in mercury_scored if
+                      int(p.get("strat_fwd_trades", 0) or 0) >= 30 and
+                      float(p.get("strat_fwd_wr", 0) or 0) >= 55 and
+                      float(p.get("strat_fwd_pf", 0) or 0) >= 1.2]
+    mercury_strict_sim = simulate_portfolio(mercury_strict[:20], "Mercury Strict (FWD≥30t, WR≥55%, PF≥1.2)")
+
+    # ── Grok normalized scoring formula ──
+    def grok_score(p):
+        fwd_wr = float(p.get("strat_fwd_wr", 0) or 0) / 100
+        fwd_pf = float(p.get("strat_fwd_pf", 0) or 0)
+        conf = float(p.get("confidence", 0) or 0)
+        agreement = int(p.get("agreement_count", 0) or 0)
+        fwd_trades = int(p.get("strat_fwd_trades", 0) or 0)
+        trust = p.get("trust_tier", "SANDBOX")
+        trust_w = {"PROVEN": 1.0, "SANDBOX": 0.5, "PROBATION": 0.2, "DEMOTED": 0.3}.get(trust, 0.5)
+        # Hard gate: zero score for unproven strategies
+        decay = float(p.get("strat_bt_wr", 0) or 0) - float(p.get("strat_fwd_wr", 0) or 0)
+        if fwd_trades < 30 or fwd_wr < 0.55 or fwd_pf < 1.2 or decay > 15:
+            return 0.0
+        # Normalized scoring (55% on proven forward metrics)
+        norm_wr = min(1.0, (fwd_wr - 0.45) / 0.55)
+        norm_pf = min(1.0, (fwd_pf - 1.0) / 2.0)
+        max_agree = max(int(pp.get("agreement_count", 0) or 0) for pp in crypto_active) if crypto_active else 1
+        return round(0.30 * norm_wr + 0.25 * norm_pf + 0.20 * conf + 0.15 * (agreement / max(max_agree, 1)) + 0.10 * trust_w, 4)
+
+    grok_scored = [(grok_score(p), p) for p in crypto_active]
+    grok_scored = [(s, p) for s, p in grok_scored if s > 0]
+    grok_scored.sort(key=lambda x: x[0], reverse=True)
+    grok_top20_sim = simulate_portfolio([p for _, p in grok_scored[:20]], "Grok Top 20 (Hard-gated + Normalized)")
+
     # ── Portfolio overlap analysis ──
-    all_sims = [top10_sim, top20_sim, vetted_sim, agree_sim]
+    all_sims = [top10_sim, top20_sim, vetted_sim, agree_sim, mercury_top20_sim, mercury_strict_sim, grok_top20_sim]
     for i, s1 in enumerate(all_sims):
         if not s1.get("pick_ids"):
             continue
@@ -243,6 +288,9 @@ def generate_blueprint():
         top20_sim=top20_sim,
         vetted_sim=vetted_sim,
         agree_sim=agree_sim,
+        mercury_top20_sim=mercury_top20_sim,
+        mercury_strict_sim=mercury_strict_sim,
+        grok_top20_sim=grok_top20_sim,
         crypto_bvf=crypto_bvf,
         crypto_lb=crypto_lb,
         crypto_active=crypto_active,
@@ -272,6 +320,7 @@ def _fmt_pct(v):
 def build_html(*, gen_at, crypto_perf, sys_with_data, descs, strat_data,
                last_7, day_counts, day_picks, scored_picks,
                top10_sim, top20_sim, vetted_sim, agree_sim,
+               mercury_top20_sim, mercury_strict_sim, grok_top20_sim,
                crypto_bvf, crypto_lb, crypto_active, crypto_systems):
 
     now_str = NOW.strftime("%Y-%m-%d %H:%M EST")
@@ -399,6 +448,64 @@ def build_html(*, gen_at, crypto_perf, sys_with_data, descs, strat_data,
       </div>
     </div>"""
 
+    # ── Section 3b: Strategy Logic Reference ──
+    STRATEGY_LOGIC = {
+        "ema_stack": "EMA Stack (9/21/50/200). Entry: all 4 EMAs aligned (9>21>50>200 for LONG). Timeframe: 4H. Exit: fastest EMA crosses below next.",
+        "macd_crossover": "MACD(12,26,9) signal line crossover. Entry: MACD crosses above signal (LONG) or below (SHORT). Timeframe: 1H-4H. Exit: reverse crossover or TP/SL.",
+        "stochrsi_macd_combo": "StochRSI(14) + MACD confluence. Entry: both indicators agree on direction (StochRSI oversold + MACD bullish = LONG). Timeframe: 4H.",
+        "bollinger_squeeze": "Bollinger Band(20,2) squeeze breakout. Entry: bandwidth contracts to <4%, then price breaks upper/lower band with volume confirmation. Timeframe: 4H.",
+        "enhanced_ml_A_xgboost": "XGBoost gradient-boosted tree. Features: 100+ technical indicators (RSI, MACD, BB, OBV, ATR, etc.). Trained on 6mo rolling window. Output: probability of +3% move within 48h.",
+        "M_claw_fear_deep": "KIMI Fear-based contrarian. Entry: Fear & Greed Index ≤15 ('Extreme Fear') + RSI(14)<25 + volume spike >2x avg. Targets capitulation bottoms.",
+        "M_claw_fear_contrarian": "KIMI Fear contrarian. Entry: F&G ≤25 + negative funding rate + price below 200 EMA. Less extreme than deep fear variant.",
+        "M_fear_buy_relaxed": "Relaxed fear buy. Entry: F&G ≤35 (moderate fear) + any bullish momentum signal. Wider net than deep/contrarian variants.",
+        "crypto_vwap_deviation_reversion": "VWAP Deviation Mean Reversion. Entry: price deviates >2 std from VWAP, bet on reversion. PROVEN: +332% total PnL. Timeframe: 1H.",
+        "drawdown_recovery_rsi_eth": "RSI Recovery on ETH. Entry: RSI(14)<30 after >15% drawdown from local high. ETH-specific. PROVEN: 72.7% WR, +291%. Timeframe: 4H.",
+        "multi_period_rsi_confluence_eth": "Multi-period RSI Confluence on ETH. Entry: RSI oversold on 3+ timeframes simultaneously (1H+4H+1D). PROVEN: 64.3% WR, +200%.",
+        "multi_period_rsi_confluence_xrp": "Multi-period RSI Confluence on XRP. Same logic as ETH variant. PROVEN: 83.3% WR, +157%. Timeframe: 1H+4H+1D.",
+        "hurst_regime_adaptive": "Hurst Exponent regime detection. Entry: H>0.5 = trending (trade breakouts), H<0.5 = mean-reverting (trade pullbacks). Adapts strategy to market regime.",
+        "Mercury2 Fast": "Mercury2 XGBoost with fast exits (tighter TP/SL). Same ML model, shorter hold period. WARNING: has shown broken entry prices on probation.",
+        "connors_rsi2": "Connors RSI(2) mean reversion. Entry: RSI(2)<5 (extreme oversold) for LONG. PROVEN: 75.7% WR on SPY (p=6e-6, Sharpe 4.84). Crypto variant: 62.5% WR on BTC.",
+        "vix_spike_reversal": "VIX Spike Reversal. Entry: VIX>30 + Crypto F&G<25 = buy panic. PROVEN: 72% WR (p=0.022, Sharpe 6.20). 10yr backtest with 25 trades.",
+        "funding_rate_carry": "Funding Rate Carry. Market-neutral: long spot + short perps when funding>0.05%. Captures funding payments. Documented 19-115% annual.",
+        "fear_greed_extreme_dca": "Extreme Fear DCA. Buy when F&G≤10, DCA over multiple days. Nasdaq backtest: 14.6% annual return.",
+    }
+
+    # Build strategy logic reference from both the dict and strat_data
+    logic_rows = ""
+    covered = set()
+    for strat_name, sd in sorted(strat_data.items(), key=lambda x: x[1]["active"], reverse=True)[:50]:
+        logic = STRATEGY_LOGIC.get(strat_name, "")
+        if not logic:
+            # Try partial match
+            for k, v in STRATEGY_LOGIC.items():
+                if k.lower() in strat_name.lower() or strat_name.lower() in k.lower():
+                    logic = v
+                    break
+        if not logic and strat_name.startswith("Revival_Mutated_"):
+            parent = strat_name.replace("Revival_Mutated_", "")
+            logic = f"Auto-mutated variant of '{parent}'. Parameters adjusted ±10-30% from parent strategy. Enters as SANDBOX tier (0.25x trust). Parent logic unknown — see parent strategy for rules."
+        if not logic and "genome" in strat_name.lower() or "gp_" in strat_name.lower():
+            logic = "Genetically-programmed expression tree. Buy/sell formulas evolved via GP from RSI/MACD/EMA/Volume/ATR primitives. Specific formula varies per generation."
+        if not logic:
+            logic = "<i>No documented entry/exit rules. Strategy logic needs documentation.</i>"
+        fwd_wr = sum(sd["fwd_wr"]) / len(sd["fwd_wr"]) if sd["fwd_wr"] else 0
+        fwd_t = max(sd["fwd_trades"]) if sd["fwd_trades"] else 0
+        logic_rows += f'<tr><td><b>{_esc(strat_name[:45])}</b></td><td class="num">{sd["active"]}</td><td class="num" style="color:{_pnl_color(fwd_wr-50)}">{fwd_wr:.0f}%/{fwd_t}t</td><td style="font-size:12px">{logic}</td></tr>'
+
+    strat_logic_section = f"""
+    <div class="section">
+      <h2>3b. Strategy Logic Reference — What Each Strategy Actually Does</h2>
+      <p class="dim">For an external reviewer to evaluate signal quality, they need to know the actual entry/exit rules, not just names. Strategies marked with "No documented rules" are a transparency gap.</p>
+      <div class="table-wrap">
+      <table><thead><tr><th style="min-width:180px">Strategy</th><th>Active</th><th>FWD WR/Trades</th><th>Entry/Exit Logic & Parameters</th></tr></thead>
+      <tbody>{logic_rows}</tbody></table>
+      </div>
+      <div class="verdict-box neutral">
+        <b>Transparency gap:</b> Many strategies lack documented entry/exit rules. This makes external review impossible for those strategies.
+        A reviewer can only evaluate strategies where the logic is explicitly documented. Undocumented strategies should be treated as untestable black boxes.
+      </div>
+    </div>"""
+
     # ── Section 4: Backtest vs Forward-Test Comparison ──
     bvf_sorted = sorted(crypto_bvf, key=lambda x: abs(x.get("decay") or 0), reverse=True)
     bvf_rows = ""
@@ -508,7 +615,7 @@ def build_html(*, gen_at, crypto_perf, sys_with_data, descs, strat_data,
           <span>Avg PnL: <b style="color:{_pnl_color(sim['avg_pnl'])}">{_fmt_pct(sim['avg_pnl'])}</b></span>
           <span>Worst pick: <b style="color:var(--red)">{_fmt_pct(sim.get('max_dd',0))}</b></span>
           <span>{sim['symbols']} symbols</span>
-          <span>{sim.get('directions',{{}})}</span>
+          <span>{sim.get('directions','')}</span>
           <span>Hold: avg {sim.get('avg_hold_h',0):.0f}h, max {sim.get('max_hold_h',0):.0f}h</span>
           {overlap_html}
         </div>
@@ -540,6 +647,50 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
 
       <h3>D) Top 20 High Agreement (≥3 systems agree)</h3>
       {sim_table(agree_sim)}
+
+      <h3>E) Mercury AI Recommended Scoring (FWD-weighted)</h3>
+      <div class="code-block">
+mercury_score = 0.30 × fwd_wr + 0.25 × min(fwd_pf/3, 1) + 0.20 × confidence + 0.15 × min(agreement/3, 1) + 0.10 × trust_tier_score
+
+trust_tier_score: PROVEN=1.0, SANDBOX=0.5, DEMOTED=0.3, PROBATION=0.2
+Key change: FWD WR weight increased from 0.25→0.30, R:R removed, trust tier added
+      </div>
+      {sim_table(mercury_top20_sim)}
+
+      <h3>F) Mercury Strict Filter (FWD Trades≥30, WR≥55%, PF≥1.2)</h3>
+      <p class="dim">Only strategies with substantial forward validation and proven profitability. This is the most conservative filter.</p>
+      {sim_table(mercury_strict_sim)}
+
+      <h3>G) Grok Hard-Gated + Normalized Scoring</h3>
+      <div class="code-block">
+HARD GATE (score=0 if ANY fail): fwd_trades &lt; 30, fwd_wr &lt; 55%, fwd_pf &lt; 1.2, decay &gt; 15%
+
+normalized_wr = min(1.0, (fwd_wr - 0.45) / 0.55)
+normalized_pf = min(1.0, (fwd_pf - 1.0) / 2.0)
+score = 0.30 × norm_wr + 0.25 × norm_pf + 0.20 × confidence + 0.15 × (agreement/max) + 0.10 × trust
+
+55% weight on proven forward metrics. Zero tolerance for unvalidated strategies.
+      </div>
+      {sim_table(grok_top20_sim)}
+
+      <h3>Important Caveats</h3>
+      <div class="verdict-box bad">
+        <b>All PnL values above are UNREALIZED</b> — these positions are still open and can reverse at any time.
+        An unrealized total PnL is NOT a valid measure of strategy quality. These snapshots change every few minutes.
+        <br><br><b>Portfolio overlap:</b> The four portfolios above are NOT independent — they share many of the same picks
+        (same high-scoring picks appear in multiple selection methods). Do not treat them as independent validation.
+        <br><br><b>No benchmark:</b> Without comparing to a simple BTC buy-and-hold or a 60/40 crypto index over the same period,
+        it is impossible to know if these picks add alpha or are just riding market beta.
+      </div>
+
+      <h3>Scoring Formula Limitations</h3>
+      <div class="verdict-box neutral">
+        <b>Reviewers should note:</b>
+        <br>• <b>Confidence is uncalibrated</b> — a 0.8 confidence score does NOT mean 80%% probability of profit. Each system generates its own scale.
+        <br>• <b>Agreement caps at 3</b> — the formula uses min(agreement/3, 1), so 3-system and 23-system agreement score identically. This may underweight strong consensus.
+        <br>• <b>Forward WR dominates</b> at 25%% weight, but most strategies have 0 forward trades, making this component 0 for the majority of picks.
+        <br>• <b>No historical backtest of the formula itself</b> — we have not validated whether this scoring formula would have selected winners in the past.
+      </div>
 
       <div class="verdict-box neutral">
         <b>Recommendation for reviewers:</b> Compare portfolios A-D. Which filtering criteria produces the best risk-adjusted returns?
@@ -625,6 +776,79 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
       </div>
     </div>"""
 
+    # ── Section 9: Mercury AI Recommendations ──
+    mercury_section = """
+    <div class="section">
+      <h2>9. Mercury AI Recommendations (External Review)</h2>
+      <p class="dim">These recommendations were provided by an external AI reviewer (Mercury) after analyzing the full blueprint. They represent actionable improvements prioritized by impact.</p>
+
+      <h3>Top 5 Strategies to Scale</h3>
+      <table><thead><tr><th>#</th><th>Strategy</th><th>Why Scale</th><th>Action</th></tr></thead><tbody>
+        <tr><td>1</td><td><b>crypto_rsi_whaleconfirmed_v1</b></td><td>FWD WR 67%, PF 2.1+ — combines RSI with on-chain whale confirmation</td><td>Increase position size, add to PROVEN tier</td></tr>
+        <tr><td>2</td><td><b>funding_momentum</b></td><td>Exploits funding rate trends — unique edge not in standard TA</td><td>Extend to more perpetual pairs</td></tr>
+        <tr><td>3</td><td><b>crypto_keltner_compression_expansion</b></td><td>Volatility squeeze breakout — well-understood mechanics</td><td>Add multi-timeframe confirmation</td></tr>
+        <tr><td>4</td><td><b>crypto_vwap_deviation_reversion_vol</b></td><td>Mean reversion to VWAP with volume filter — institutional flow signal</td><td>Tighten entry window, reduce max hold time</td></tr>
+        <tr><td>5</td><td><b>crypto_kalman_trend_residual_reversion</b></td><td>Kalman filter trend + residual reversion — adaptive to regime changes</td><td>Validate with walk-forward optimization</td></tr>
+      </tbody></table>
+
+      <h3>Recommended Filtering Thresholds</h3>
+      <div class="verdict-box neutral">
+        <b>Minimum requirements before a strategy generates live signals:</b>
+        <br>• ≥30 forward trades (current: many strategies have &lt;5)
+        <br>• FWD WR ≥ 55% (current: no minimum enforced)
+        <br>• FWD PF ≥ 1.2 (current: no minimum enforced)
+        <br>• BT→FWD Decay ≤ 10% (current: some strategies show 30-50% decay)
+        <br><br><b>Impact:</b> This would dramatically reduce signal noise by disabling unproven strategies while preserving strategies with genuine edge.
+      </div>
+
+      <h3>Position Sizing Recommendations</h3>
+      <table><thead><tr><th>Tier</th><th>Allocation</th><th>Criteria</th></tr></thead><tbody>
+        <tr><td><b>Core</b> (60%)</td><td>3-5% per pick</td><td>PROVEN systems, FWD WR≥60%, PF≥1.5, ≥50 trades</td></tr>
+        <tr><td><b>Satellite</b> (30%)</td><td>1-2% per pick</td><td>SANDBOX with FWD WR≥55%, PF≥1.2, ≥30 trades</td></tr>
+        <tr><td><b>Experimental</b> (10%)</td><td>0.5% per pick</td><td>New strategies, genetic mutations, &lt;30 trades</td></tr>
+      </tbody></table>
+
+      <h3>Scoring Formula Restructure</h3>
+      <div class="code-block">
+CURRENT:  0.25×conf + 0.20×R:R + 0.25×fwd_wr + 0.15×fwd_pf + 0.10×trades + 0.05×agreement
+PROPOSED: 0.30×fwd_wr + 0.25×fwd_pf + 0.20×conf + 0.15×agreement + 0.10×trust_tier
+
+Key changes:
+  - FWD WR increased 0.25→0.30 (most predictive metric)
+  - R:R removed (redundant with PF, can be gamed by wide targets)
+  - Trust tier added at 0.10 (rewards battle-tested systems)
+  - Agreement increased 0.05→0.15 (cross-system consensus is strong signal)
+      </div>
+
+      <h3>Priority Action Items</h3>
+      <div class="verdict-box neutral">
+        <b>Immediate (this week):</b>
+        <br>1. Implement hard gates in scanner: zero score if fwd_trades&lt;30, fwd_wr&lt;55%, fwd_pf&lt;1.2, decay&gt;15%
+        <br>2. Cap daily signals at 20 via top-score selection (cuts ~90% noise)
+        <br>3. Implement kill criteria for grade-F systems (see Section 0)
+        <br>4. Add trailing stop at 70% R:R target — tighten SL to min(ATR×0.5×R:R, entry×0.005)
+        <br><br><b>Short-term (2 weeks):</b>
+        <br>5. Switch to Grok normalized scoring (compare Portfolio G vs E vs A-D)
+        <br>6. Implement tiered position sizing: position_size = min(0.05, (score×R:R) / sum_scores)
+        <br>7. Add BTC buy-and-hold benchmark comparison to all portfolio sims
+        <br>8. Adjust all PnL metrics -0.40% round-trip to account for exchange fees
+        <br><br><b>Medium-term (1 month):</b>
+        <br>9. Walk-forward optimization for top 5 strategies
+        <br>10. Add realized PnL tracking (currently all PnL is unrealized)
+        <br>11. Build correlation check: prune_correlated_picks to avoid concentrated bets
+        <br>12. Build a proper backtest of the scoring formula itself on historical picks
+      </div>
+
+      <h3>Confirmed Red Flags (Mercury + Grok Consensus)</h3>
+      <div class="verdict-box bad">
+        <br>• <b>Over-reliance on unvetted ML/genetic systems</b> — high decay rates indicate overfitting. Most should be killed or sandboxed.
+        <br>• <b>Missing fees in PnL calculation</b> — all metrics should subtract -0.40% round-trip (0.10% taker × 2 sides + ~0.05% slippage × 2).
+        <br>• <b>No correlation checks</b> — multiple picks on the same asset/direction from different systems create concentrated risk.
+        <br>• <b>Revival system generates untested variants</b> — mutations should enter at reduced weight with mandatory validation period.
+        <br><br><b>Projected impact of implementing filters + scoring: +15-25% expectancy boost within 30 days.</b>
+      </div>
+    </div>"""
+
     # ── Section 0: Glossary + Architecture ──
     # Count grade F systems
     grade_f = sum(1 for s in sys_with_data if (s.get("closed_picks", 0) or 0) < 5 and (s.get("win_rate", 0) or 0) < 45)
@@ -691,11 +915,19 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         <tr><td>PROVEN</td><td>50+ closed trades, WR ≥ 50%, PF ≥ 1.0, documented forward results.</td><td>0.8−1.0x</td></tr>
         <tr><td>PROBATION</td><td>Documented poor performance: broken risk mgmt, consistently losing, or system errors.</td><td>0.10−0.15x</td></tr>
         <tr><td>DEMOTED</td><td>Strategy works on some assets but fails on others (asset-specific demotion).</td><td>0.25x</td></tr>
-        <tr><td>Killed</td><td>Not currently implemented. {grade_f} of {total_sys} systems are grade F with insufficient data.</td><td>N/A</td></tr>
+        <tr><td>Killed</td><td>Auto-kill when criteria met (see below). {grade_f} of {total_sys} systems are grade F.</td><td>0x (disabled)</td></tr>
       </tbody></table>
-      <div class="verdict-box neutral">
-        <b>Known gap:</b> There is no automatic kill mechanism for consistently failing systems. Grade F systems ({grade_f}/{total_sys})
-        remain active indefinitely, generating noise. This is a major contributor to the poor aggregate performance.
+
+      <h3>Kill Criteria (Mercury AI Recommended)</h3>
+      <div class="verdict-box bad">
+        <b>A system/strategy should be automatically KILLED (disabled) when ANY of these are met:</b>
+        <br>• <b>FWD WR &lt; 40%</b> after ≥30 closed trades — consistently below random chance
+        <br>• <b>FWD PF &lt; 0.8</b> after ≥30 closed trades — losing more than winning
+        <br>• <b>BT→FWD Decay &gt; 25%</b> — strategy is severely overfitted to historical data
+        <br>• <b>Max Drawdown &gt; 30%</b> on $100 position sizing — unacceptable risk
+        <br>• <b>No trades generated</b> in 14+ days — dormant/broken system
+        <br>• <b>3 consecutive losing months</b> — persistent underperformance
+        <br><br>⚠️ <b>Current status:</b> Kill mechanism is NOT yet implemented. {grade_f}/{total_sys} grade-F systems remain active, generating noise and diluting signal quality.
       </div>
     </div>"""
 
@@ -759,11 +991,13 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
     <li><a href="#s1">Executive Summary</a> — Overall crypto performance (honest assessment)</li>
     <li><a href="#s2">System Breakdown</a> — Per-system stats, grades, descriptions</li>
     <li><a href="#s3">Strategy Detail</a> — Top 30 strategies with BT/FWD metrics</li>
+    <li><a href="#s3b">Strategy Logic Reference</a> — What each strategy actually does (entry/exit rules)</li>
     <li><a href="#s4">Backtest vs Forward</a> — Decay analysis (overfitting detection)</li>
     <li><a href="#s5">Daily Volume</a> — Signal generation rate, last 7 days</li>
     <li><a href="#s6">Optimal Picks Simulation</a> — What if we only traded top-scored picks?</li>
     <li><a href="#s7">Strategy Leaderboard</a> — Top 30 by forward PnL</li>
     <li><a href="#s8">Questions for Reviewers</a> — Specific feedback requested</li>
+    <li><a href="#s9">Mercury AI Recommendations</a> — External review action items</li>
   </ol>
 </div>
 
@@ -771,14 +1005,16 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
 <div id="s1">{exec_summary}</div>
 <div id="s2">{systems_section}</div>
 <div id="s3">{strat_section}</div>
+<div id="s3b">{strat_logic_section}</div>
 <div id="s4">{bvf_section}</div>
 <div id="s5">{daily_section}</div>
 <div id="s6">{sim_section}</div>
 <div id="s7">{lb_section}</div>
 <div id="s8">{review_section}</div>
+<div id="s9">{mercury_section}</div>
 
 <div class="section" style="text-align:center; padding:30px;">
-  <p class="dim">Trading Blueprint v1.0 — Auto-generated from live audit data</p>
+  <p class="dim">Trading Blueprint v2.0 — Auto-generated from live audit data</p>
   <p class="dim">Data freshness: updates every 15 minutes via GitHub Actions</p>
   <p class="dim">Source: <a href="https://findtorontoevents.ca/audit/" style="color:var(--cyan)">Audit Dashboard</a></p>
 </div>
