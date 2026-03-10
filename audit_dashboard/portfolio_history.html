@@ -710,21 +710,24 @@ const COINGECKO_IDS = {
   RUNE:'thorchain', STX:'blockstack', GRT:'the-graph',
 };
 
-// Stock symbols (for Yahoo Finance fallback)
+// Stock/forex symbols (for Yahoo Finance fallback)
 const STOCK_SYMBOLS = new Set([
   'AAPL','COIN','SPY','MSFT','GOOGL','AMZN','TSLA','META','NVDA','QQQ',
   'IWM','DIA','GLD','SLV','TLT','XLF','XLE','XLK','MSTR','RIOT','MARA',
-  'BITF','CLSK','HUT'
+  'BITF','CLSK','HUT','MA','JNJ','PG','BA','V','JPM',
+  'EURUSD=X','GBPUSD=X','USDJPY=X','AUDUSD=X',
 ]);
+const FOREX_SYMBOLS = new Set(['EURUSD=X','GBPUSD=X','USDJPY=X','AUDUSD=X','EURUSDT']);
 
 function isCryptoSymbol(sym) {
+  if (STOCK_SYMBOLS.has(sym) || FOREX_SYMBOLS.has(sym)) return false;
   // Match: BTCUSDT, BTC-USD, BTC-USDT, ETHBUSD, etc.
   return sym.endsWith('USDT') || sym.endsWith('USD') || sym.endsWith('BUSD')
     || /-USD$/i.test(sym) || /-USDT$/i.test(sym);
 }
 
 function extractBase(sym) {
-  return sym.replace(/USDT$|USD$|BUSD$|-USD$/,'');
+  return sym.replace(/-/g,'').replace(/USDT$|USD$|BUSD$|=X$/,'');
 }
 
 function validatePrice(sym, price) {
@@ -773,15 +776,16 @@ async function fetchBinance(cryptoSyms) {
   return { filled: filled, total: binanceSyms.length };
 }
 
-// Source 2: Bybit v5 public API
+// Source 2: Bybit v5 public API (normalize hyphens: SUI-USDT → SUIUSDT)
 async function fetchBybit(cryptoSyms) {
   var missing = cryptoSyms.filter(function(s) { return !livePrices[s]; });
   if (missing.length === 0) return { filled: 0, total: 0 };
   var filled = 0;
-  var toFetch = missing.slice(0, 15);
+  var toFetch = missing.slice(0, 25);
   var promises = toFetch.map(async function(sym) {
     try {
-      var bySym = sym.endsWith('USDT') ? sym : extractBase(sym) + 'USDT';
+      var bySym = sym.replace(/-/g, '');
+      if (!bySym.endsWith('USDT')) bySym = extractBase(sym) + 'USDT';
       var url = 'https://api.bybit.com/v5/market/tickers?category=spot&symbol=' + bySym;
       var resp = await fetch(url, { signal: AbortSignal.timeout(4000) });
       if (!resp.ok) return;
@@ -909,10 +913,10 @@ async function fetchStockPrices(stockSyms) {
 async function fetchLivePrices(symbols) {
   var allSyms = [...new Set(symbols)];
   var cryptoSyms = allSyms.filter(isCryptoSymbol);
-  var stockSyms = allSyms.filter(function(s) { return STOCK_SYMBOLS.has(s); });
+  var stockSyms = allSyms.filter(function(s) { return STOCK_SYMBOLS.has(s) || FOREX_SYMBOLS.has(s); });
   var sources = [];
   var totalFilled = 0;
-  var totalNeeded = cryptoSyms.length + stockSyms.length;
+  var totalNeeded = allSyms.length;
 
   updatePriceStatus('loading', 'Fetching prices...', null);
 
