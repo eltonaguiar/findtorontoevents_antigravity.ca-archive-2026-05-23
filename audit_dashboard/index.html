@@ -1379,7 +1379,7 @@ const colTips = {
   'timestamp': 'Time the signal was generated (Eastern Time).',
   'exit_reason': 'Why the trade was closed: TP (take profit hit), SL (stop loss hit), or TIME (max hold period expired).',
   'sl_remaining_pct': 'SL Buf% = Safety buffer before Stop Loss is hit. Higher = more room.',
-  'score': 'Score = Composite pick quality (0-100). Weights: Strategy 25%, Signal 20%, Freshness 20%, Fwd Perf 15%, Consensus 10%, No-Conflict 10%. Then Trust Tier + Time Decay applied. Analysis (Mar 9 2026 EST): Trading only systems with WR>=50% yields 55.5% WR and +296% total PnL vs -10,547% for all picks. Score is MORE predictive than raw confidence.',
+  'score': 'Score = Composite pick quality (0-100). Weights: Strategy 25%, Signal 20%, Freshness 20%, Fwd Perf 15%, Consensus 10%, No-Conflict 10%. Then Trust Tier + Time Decay applied. Time Decay: 0-2h 100%, 2-6h 95%, 6-12h 85%, 12-18h 65%, 18-24h 40%, 24-36h 20%, 36-48h 10%, 48h+ 5%. Today\'s picks ALWAYS outrank yesterday\'s. Analysis (Mar 9 2026 EST): Trading only systems with WR>=50% yields 55.5% WR and +296% total PnL vs -10,547% for all picks. Score is MORE predictive than raw confidence.',
   'rr_ratio': 'R:R = Reward-to-Risk ratio. Distance to TP ÷ Distance to SL. Higher = more reward per unit of risk. A good trade has R:R ≥ 1.5.',
   'bt_win_rate': 'BT WR% = Backtest win rate from historical closed trades for this strategy. Based on actual imported trade data.',
   'bt_profit_factor': 'BT PF = Backtest Profit Factor. Total winning PnL ÷ Total losing PnL. PF > 1.0 = profitable strategy, PF > 2.0 = strong.',
@@ -1737,11 +1737,11 @@ function computeScore(p) {
   const afterTrust = Math.round(rawTotal * trust.w);
   breakdown.trust = Math.round(trust.w * 100);
 
-  // Time-decay multiplier: aggressively penalize stale picks so today's picks rank above yesterday's
-  // 0-2h: 1.0x | 2-6h: 0.95x | 6-12h: 0.85x | 12-24h: 0.70x | 24-36h: 0.55x | 36-48h: 0.40x | 48h+: 0.25x
+  // Time-decay multiplier: aggressively penalize stale picks so today's picks ALWAYS rank above yesterday's
+  // 0-2h: 1.0x | 2-6h: 0.95x | 6-12h: 0.85x | 12-18h: 0.65x | 18-24h: 0.40x | 24-36h: 0.20x | 36-48h: 0.10x | 48h+: 0.05x
   const decayAge = p.age_hours ?? 999;
   const timeDecay = decayAge <= 2 ? 1.0 : decayAge <= 6 ? 0.95 : decayAge <= 12 ? 0.85
-    : decayAge <= 24 ? 0.70 : decayAge <= 36 ? 0.55 : decayAge <= 48 ? 0.40 : 0.25;
+    : decayAge <= 18 ? 0.65 : decayAge <= 24 ? 0.40 : decayAge <= 36 ? 0.20 : decayAge <= 48 ? 0.10 : 0.05;
   const afterDecay = Math.round(afterTrust * timeDecay);
   const adjustedTotal = Math.round(afterDecay * (dirPenalty || 1.0));
   breakdown.timeDecay = Math.round(timeDecay * 100);

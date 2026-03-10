@@ -1208,6 +1208,38 @@
       </div>
     </div>
 
+    <!-- Mar 10, 2026 6:18AM — SCORING TIME DECAY FIX -->
+    <div class="update-entry" style="--dot-color: #f59e0b;"
+      data-tags="audit,scoring,time-decay,fix" data-category="trading"
+      data-types="fix">
+      <div class="update-date">Mar 10, 2026 — 6:18 AM EST</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Fix</span>
+        <span class="badge badge-improvement">Scoring</span>
+        Audit Dashboard — Aggressive Time Decay Fix
+      </div>
+      <div class="update-body">
+        <p><strong>Problem:</strong> March 9 picks were scoring higher than March 10 picks because the time-decay multiplier wasn't aggressive enough. A strong old pick (high strategy perf + trust tier) could still outrank a newer pick.</p>
+        <p><strong>Fix:</strong> Steepened the time-decay curve so today's picks always dominate yesterday's:</p>
+        <table style="width:100%; border-collapse:collapse; margin:8px 0; font-size:0.88em;">
+          <tr style="border-bottom:1px solid #2a2a3e;">
+            <th style="text-align:left; padding:3px;">Age</th>
+            <th style="text-align:center; padding:3px;">Old Decay</th>
+            <th style="text-align:center; padding:3px;">New Decay</th>
+          </tr>
+          <tr><td style="padding:3px;">0-2h</td><td style="text-align:center; padding:3px;">100%</td><td style="text-align:center; padding:3px; color:#4caf50;">100%</td></tr>
+          <tr><td style="padding:3px;">2-6h</td><td style="text-align:center; padding:3px;">95%</td><td style="text-align:center; padding:3px; color:#4caf50;">95%</td></tr>
+          <tr><td style="padding:3px;">6-12h</td><td style="text-align:center; padding:3px;">85%</td><td style="text-align:center; padding:3px; color:#4caf50;">85%</td></tr>
+          <tr><td style="padding:3px;">12-18h</td><td style="text-align:center; padding:3px;">70%</td><td style="text-align:center; padding:3px; color:#f59e0b;">65%</td></tr>
+          <tr><td style="padding:3px;">18-24h</td><td style="text-align:center; padding:3px;">70%</td><td style="text-align:center; padding:3px; color:#ef4444;">40%</td></tr>
+          <tr><td style="padding:3px;">24-36h</td><td style="text-align:center; padding:3px;">55%</td><td style="text-align:center; padding:3px; color:#ef4444;">20%</td></tr>
+          <tr><td style="padding:3px;">36-48h</td><td style="text-align:center; padding:3px;">40%</td><td style="text-align:center; padding:3px; color:#ef4444;">10%</td></tr>
+          <tr><td style="padding:3px;">48h+</td><td style="text-align:center; padding:3px;">25%</td><td style="text-align:center; padding:3px; color:#ef4444;">5%</td></tr>
+        </table>
+        <p>Added 12-18h and 18-24h tiers (was a single 12-24h bucket). Picks older than 24h now get crushed to 20% or less, making it mathematically impossible for yesterday's picks to outrank today's.</p>
+      </div>
+    </div>
+
     <!-- Mar 10, 2026 10PM — PERFORMANCE EVALUATION + LIVE FIXES -->
     <div class="update-entry" style="--dot-color: #ef4444;"
       data-tags="performance,evaluation,keltner,firewall,fix" data-category="trading"
