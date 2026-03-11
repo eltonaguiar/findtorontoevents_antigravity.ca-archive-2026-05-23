@@ -83,6 +83,10 @@ jobs:
 
           # Upload updated updates page and subpages
           cd $REMOTE_BASE/updates
+          mkdir styles
+          cd $REMOTE_BASE/updates/styles
+          put updates/styles/updates.css
+          cd $REMOTE_BASE/updates
           put updates/index.html
           put updates/simpleton-grok-v0-01-quickstart.html
           put updates/simpleton-cursor-quickstart.html

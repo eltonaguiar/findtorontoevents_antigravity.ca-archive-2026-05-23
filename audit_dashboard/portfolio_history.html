@@ -781,6 +781,16 @@ function renderPortfolios() {
   grid.innerHTML = filtered.map((p, i) => buildPortfolioCard(p, i)).join('');
 }
 
+function getFilteredPortfolios() {
+  return allPortfolios.filter(p => {
+    const cat = getCategory(p.id);
+    if (currentTab === 'crypto') {
+      if (cat === 'noncrypto') return false;
+    } else if (currentTab !== 'all' && cat !== currentTab) return false;
+    return true;
+  });
+}
+
 function setTab(tab) {
   currentTab = tab;
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
@@ -792,6 +802,7 @@ function setTab(tab) {
     var rollupBtn = document.querySelector('[data-tab="rollup"]');
     if (rollupBtn) rollupBtn.classList.remove('active');
   }
+  buildSummary(getFilteredPortfolios());
   renderPortfolios();
 }
 
@@ -990,6 +1001,21 @@ async function fetchStockPrices(stockSyms) {
       if (filled >= stockSyms.length) return { filled: filled, total: stockSyms.length };
     }
   } catch(e) { console.warn('[Price] Yahoo direct failed:', e.message); }
+
+  // Try Yahoo v8 chart API (sometimes has better CORS)
+  var remaining0 = stockSyms.filter(function(s) { return !livePrices[s]; });
+  for (var k = 0; k < remaining0.length; k++) {
+    try {
+      var chartUrl = 'https://query1.finance.yahoo.com/v8/finance/chart/' + remaining0[k] + '?interval=1d&range=1d';
+      var chartResp = await fetch(chartUrl, { signal: AbortSignal.timeout(4000) });
+      if (chartResp.ok) {
+        var chartData = await chartResp.json();
+        var meta = chartData.chart && chartData.chart.result && chartData.chart.result[0] ? chartData.chart.result[0].meta : null;
+        if (meta && meta.regularMarketPrice > 0) { livePrices[remaining0[k]] = meta.regularMarketPrice; filled++; }
+      }
+    } catch(e) {}
+  }
+  if (stockSyms.every(function(s) { return !!livePrices[s]; })) return { filled: filled, total: stockSyms.length };
 
   // CORS proxy chain for remaining symbols
   var proxies = [

@@ -73,6 +73,10 @@ tr:hover { background: var(--card-hover); }
 .reset-badge { background: rgba(239,68,68,0.15); color: var(--red); font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 4px; margin-left: 8px; }
 .strat-tag { display: inline-block; background: rgba(167,139,250,0.1); color: var(--purple); font-size: 10px; padding: 1px 6px; border-radius: 3px; margin: 1px 2px; }
 .dv-badge { background: rgba(6,182,212,0.15); color: var(--cyan); }
+.filter-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.filter-btn { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 4px 14px; font-size: 11px; color: var(--text-dim); cursor: pointer; transition: all 0.2s; }
+.filter-btn:hover { border-color: var(--purple); color: var(--text); }
+.filter-btn.active { background: var(--purple); color: #fff; border-color: var(--purple); }
 </style>
 </head>
 <body>
@@ -92,6 +96,15 @@ tr:hover { background: var(--card-hover); }
     <strong>Note:</strong> Prices on this page are from the last backend scan (updated every 30-60 min). For live prices with real-time PnL, see the <a href="portfolio_history.html" style="color:#3b82f6">Full Audit Trail</a>.
     Metrics that may show stale values: Current Price, Unrealized P&amp;L, PnL%.
   </div>
+  <div class="filter-bar">
+    <button class="filter-btn active" data-filter="all" onclick="setFilter('all')">All (27)</button>
+    <button class="filter-btn" data-filter="crypto" onclick="setFilter('crypto')" style="border-color:#a78bfa">Crypto Only</button>
+    <button class="filter-btn" data-filter="signal" onclick="setFilter('signal')">Signal-Based (12)</button>
+    <button class="filter-btn" data-filter="deep" onclick="setFilter('deep')">Deep-Value (4)</button>
+    <button class="filter-btn" data-filter="htf" onclick="setFilter('htf')">HTF/Hoffman (3)</button>
+    <button class="filter-btn" data-filter="prop" onclick="setFilter('prop')">Prop Firm (3)</button>
+    <button class="filter-btn" data-filter="noncrypto" onclick="setFilter('noncrypto')">Non-Crypto (4)</button>
+  </div>
   <div id="app"></div>
   <div class="disclaimer">
     <strong>DISCLAIMER:</strong> Simulated paper portfolios for educational/audit purposes only. NOT financial advice.
@@ -109,13 +122,34 @@ function toEST(iso) {
   catch(e) { return iso || '\u2014'; }
 }
 
+const CATEGORY_MAP = {
+  signal: ['score_leaders','proven_only','momentum_riders','contrarian','regime_aligned','high_conviction','rr_kings','consensus_plays','fresh_signals','sector_rotation','anti_meme','claude_best'],
+  deep: ['deep_drawdown_dca','rsi_capitulation','fear_greed_contrarian','relative_strength_recovery'],
+  htf: ['hoffman_elite','htf_trend_follow','htf_weekly_momentum'],
+  prop: ['prop_conservative','prop_aggressive','prop_swing'],
+  noncrypto: ['stocks_best','stocks_short_term','forex_carry','multi_asset_diversified']
+};
+function getCategory(id) { for (const [cat, ids] of Object.entries(CATEGORY_MAP)) { if (ids.includes(id)) return cat; } return 'signal'; }
+let currentFilter = 'all';
+function setFilter(f) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.toggle('active', b.dataset.filter === f));
+  render();
+}
+
 function render() {
   const regime = D.regime || 'NEUTRAL';
   const regimeColor = regime === 'BEARISH' ? '#ef4444' : regime === 'CHOPPY' ? '#f59e0b' : '#22c55e';
   const regimeIcon = regime === 'BEARISH' ? '\ud83d\udd34' : regime === 'CHOPPY' ? '\ud83d\udfe1' : '\ud83d\udfe2';
 
-  // Overall stats
-  const allPorts = D.portfolios || [];
+  // Filter portfolios based on current filter
+  const allPortsRaw = D.portfolios || [];
+  const allPorts = allPortsRaw.filter(p => {
+    if (currentFilter === 'all') return true;
+    const cat = getCategory(p.id);
+    if (currentFilter === 'crypto') return cat !== 'noncrypto';
+    return cat === currentFilter;
+  });
   const totalEquity = allPorts.reduce((a,p) => a + p.equity, 0);
   const totalInitial = allPorts.reduce((a,p) => a + p.initial_capital, 0);
   const totalPnlPct = totalInitial > 0 ? ((totalEquity - totalInitial) / totalInitial) * 100 : 0;
@@ -152,7 +186,9 @@ function render() {
   `;
 
   // Top 3
-  const top3 = (D.ranking || []).slice(0, 3);
+  const filteredIds = new Set(allPorts.map(p => p.id));
+  const filteredRanking = (D.ranking || []).filter(r => filteredIds.has(r.id));
+  const top3 = filteredRanking.slice(0, 3);
   const medals = ['\ud83e\udd47', '\ud83e\udd48', '\ud83e\udd49'];
   html += '<h2>Top 3 Portfolios</h2><div class="top3-grid">';
   top3.forEach((r, i) => {
@@ -173,7 +209,7 @@ function render() {
   // Leaderboard table
   html += '<h2>Portfolio Leaderboard</h2>';
   html += '<table><thead><tr><th>#</th><th>Portfolio</th><th>Method</th><th class="num">Equity</th><th class="num">P/L %</th><th class="num">WR</th><th class="num">Trades</th><th class="num">Sharpe</th><th class="num">Max DD</th><th class="num">PF</th><th class="num">Comm</th><th>Status</th><th>Resets</th></tr></thead><tbody>';
-  (D.ranking || []).forEach((r, i) => {
+  filteredRanking.forEach((r, i) => {
     const port = allPorts.find(p => p.id === r.id);
     const pnlCls = r.pnl_pct >= 0 ? 'pnl-pos' : 'pnl-neg';
     const statusBadge = r.status === 'PASSED' ? '<span class="badge badge-passed">PASSED</span>'

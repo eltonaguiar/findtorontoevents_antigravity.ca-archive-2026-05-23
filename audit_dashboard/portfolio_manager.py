@@ -1705,6 +1705,14 @@ def passes_firewall(p, regime="NEUTRAL"):
     if p["rr"] < MIN_RR:
         return False
 
+    # Min system agreement: require 2+ systems for external picks
+    # SUPER tier (3+) is 100% WR in forward testing; MODERATE (1-2) is ~38% WR
+    # Deep-value engine picks are exempt (internally generated, no cross-system agreement)
+    agreement = p.get("system_agreement_count", 0) or p.get("agreement", 0) or 0
+    is_deep_value = "_dv_type" in p or "_htf_type" in p
+    if not is_deep_value and agreement < 2:
+        return False
+
     # Regime filter (Grok: skip breakouts in choppy, favor mean reversion)
     if regime in ("CHOPPY", "BEARISH"):
         family = get_strategy_family(strat)
@@ -1811,8 +1819,9 @@ def score_pick(p):
     decay_hours = FRESHNESS_DECAY.get(p.get("asset_class", "CRYPTO"), 48)
     fresh_score = max(0, 1.0 - p["age_hours"] / decay_hours)
 
-    # Agreement bonus
+    # Agreement bonus — SUPER tier (3+ systems) gets massive weight boost
     agree_score = min(1.0, p["agreement"] / 3.0)
+    super_bonus = 2.0 if p["agreement"] >= 3 else 1.0  # 2x multiplier for SUPER tier picks
 
     # Conflict penalty
     conflict_mult = 0.5 if p["has_conflict"] else 1.0
@@ -1822,10 +1831,10 @@ def score_pick(p):
         max(0, expectancy) * 3.0 +   # expectancy is king
         kelly_score * 50 +            # kelly edge
         rr_score * 15 +               # R:R
-        agree_score * 12 +            # consensus
+        agree_score * 25 +            # consensus (raised from 12 — agreement is strongest alpha signal)
         fresh_score * 8 +             # freshness
         p["confidence"] * 5           # confidence
-    ) * uncertainty_adj * proven_bonus * pf_bonus * conflict_mult * tier_mult
+    ) * uncertainty_adj * proven_bonus * pf_bonus * conflict_mult * tier_mult * super_bonus
 
     return max(0, raw)
 
@@ -2428,6 +2437,27 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None, global_exposu
     # Get current symbols to avoid duplicates
     current_syms = {normalize_symbol(p["symbol"]) for p in port["positions"]}
 
+    # ── Post-TP cooldown: don't re-enter same symbol within 4 hours of a TP hit ──
+    # Prevents the XRP re-entry pattern where system keeps buying at higher prices after a win
+    TP_COOLDOWN_HOURS = 4
+    cooldown_syms = set()
+    for t in port.get("closed", []):
+        reason = (t.get("exit_reason", "") or "").upper()
+        if "TP" in reason:
+            closed_at = t.get("closed_at", "")
+            if closed_at:
+                try:
+                    closed_time = datetime.fromisoformat(closed_at)
+                    if closed_time.tzinfo is None:
+                        closed_time = closed_time.replace(tzinfo=now.tzinfo)
+                    hours_since = (now - closed_time).total_seconds() / 3600
+                    if hours_since < TP_COOLDOWN_HOURS:
+                        cooldown_syms.add(normalize_symbol(t["symbol"]))
+                except (ValueError, TypeError):
+                    pass
+    if cooldown_syms:
+        print(f"    [COOLDOWN] {port['id']}: {', '.join(cooldown_syms)} on {TP_COOLDOWN_HOURS}h post-TP cooldown")
+
     # ── Apply Stage 1 firewall to valid picks (regime-aware) ──
     # Inject asset filter from portfolio definition for non-crypto portfolios
     asset_filter = pdef.get("asset_filter")
@@ -2467,6 +2497,10 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None, global_exposu
         sym = normalize_symbol(cand["symbol"])
         # Codex: 1 position per symbol+direction (no stacking)
         if sym in current_syms:
+            continue
+
+        # Post-TP cooldown: don't re-enter same symbol too soon after taking profit
+        if sym in cooldown_syms:
             continue
 
         # Global exposure cap: max N portfolios per symbol+direction
@@ -3134,6 +3168,10 @@ tr:hover {{ background: var(--card-hover); }}
 .reset-badge {{ background: rgba(239,68,68,0.15); color: var(--red); font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 4px; margin-left: 8px; }}
 .strat-tag {{ display: inline-block; background: rgba(167,139,250,0.1); color: var(--purple); font-size: 10px; padding: 1px 6px; border-radius: 3px; margin: 1px 2px; }}
 .dv-badge {{ background: rgba(6,182,212,0.15); color: var(--cyan); }}
+.filter-bar {{ display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }}
+.filter-btn {{ background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 4px 14px; font-size: 11px; color: var(--text-dim); cursor: pointer; transition: all 0.2s; }}
+.filter-btn:hover {{ border-color: var(--purple); color: var(--text); }}
+.filter-btn.active {{ background: var(--purple); color: #fff; border-color: var(--purple); }}
 </style>
 </head>
 <body>
@@ -3153,6 +3191,15 @@ tr:hover {{ background: var(--card-hover); }}
     <strong>Note:</strong> Prices on this page are from the last backend scan (updated every 30-60 min). For live prices with real-time PnL, see the <a href="portfolio_history.html" style="color:#3b82f6">Full Audit Trail</a>.
     Metrics that may show stale values: Current Price, Unrealized P&amp;L, PnL%.
   </div>
+  <div class="filter-bar">
+    <button class="filter-btn active" data-filter="all" onclick="setFilter('all')">All ({len(data.get('portfolios', []))})</button>
+    <button class="filter-btn" data-filter="crypto" onclick="setFilter('crypto')" style="border-color:#a78bfa">Crypto Only</button>
+    <button class="filter-btn" data-filter="signal" onclick="setFilter('signal')">Signal-Based (12)</button>
+    <button class="filter-btn" data-filter="deep" onclick="setFilter('deep')">Deep-Value (4)</button>
+    <button class="filter-btn" data-filter="htf" onclick="setFilter('htf')">HTF/Hoffman (3)</button>
+    <button class="filter-btn" data-filter="prop" onclick="setFilter('prop')">Prop Firm (3)</button>
+    <button class="filter-btn" data-filter="noncrypto" onclick="setFilter('noncrypto')">Non-Crypto (4)</button>
+  </div>
   <div id="app"></div>
   <div class="disclaimer">
     <strong>DISCLAIMER:</strong> Simulated paper portfolios for educational/audit purposes only. NOT financial advice.
@@ -3170,13 +3217,34 @@ function toEST(iso) {{
   catch(e) {{ return iso || '\\u2014'; }}
 }}
 
+const CATEGORY_MAP = {{
+  signal: ['score_leaders','proven_only','momentum_riders','contrarian','regime_aligned','high_conviction','rr_kings','consensus_plays','fresh_signals','sector_rotation','anti_meme','claude_best'],
+  deep: ['deep_drawdown_dca','rsi_capitulation','fear_greed_contrarian','relative_strength_recovery'],
+  htf: ['hoffman_elite','htf_trend_follow','htf_weekly_momentum'],
+  prop: ['prop_conservative','prop_aggressive','prop_swing'],
+  noncrypto: ['stocks_best','stocks_short_term','forex_carry','multi_asset_diversified']
+}};
+function getCategory(id) {{ for (const [cat, ids] of Object.entries(CATEGORY_MAP)) {{ if (ids.includes(id)) return cat; }} return 'signal'; }}
+let currentFilter = 'all';
+function setFilter(f) {{
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.toggle('active', b.dataset.filter === f));
+  render();
+}}
+
 function render() {{
   const regime = D.regime || 'NEUTRAL';
   const regimeColor = regime === 'BEARISH' ? '#ef4444' : regime === 'CHOPPY' ? '#f59e0b' : '#22c55e';
   const regimeIcon = regime === 'BEARISH' ? '\\ud83d\\udd34' : regime === 'CHOPPY' ? '\\ud83d\\udfe1' : '\\ud83d\\udfe2';
 
-  // Overall stats
-  const allPorts = D.portfolios || [];
+  // Filter portfolios based on current filter
+  const allPortsRaw = D.portfolios || [];
+  const allPorts = allPortsRaw.filter(p => {{
+    if (currentFilter === 'all') return true;
+    const cat = getCategory(p.id);
+    if (currentFilter === 'crypto') return cat !== 'noncrypto';
+    return cat === currentFilter;
+  }});
   const totalEquity = allPorts.reduce((a,p) => a + p.equity, 0);
   const totalInitial = allPorts.reduce((a,p) => a + p.initial_capital, 0);
   const totalPnlPct = totalInitial > 0 ? ((totalEquity - totalInitial) / totalInitial) * 100 : 0;
@@ -3213,7 +3281,9 @@ function render() {{
   `;
 
   // Top 3
-  const top3 = (D.ranking || []).slice(0, 3);
+  const filteredIds = new Set(allPorts.map(p => p.id));
+  const filteredRanking = (D.ranking || []).filter(r => filteredIds.has(r.id));
+  const top3 = filteredRanking.slice(0, 3);
   const medals = ['\\ud83e\\udd47', '\\ud83e\\udd48', '\\ud83e\\udd49'];
   html += '<h2>Top 3 Portfolios</h2><div class="top3-grid">';
   top3.forEach((r, i) => {{
@@ -3234,7 +3304,7 @@ function render() {{
   // Leaderboard table
   html += '<h2>Portfolio Leaderboard</h2>';
   html += '<table><thead><tr><th>#</th><th>Portfolio</th><th>Method</th><th class="num">Equity</th><th class="num">P/L %</th><th class="num">WR</th><th class="num">Trades</th><th class="num">Sharpe</th><th class="num">Max DD</th><th class="num">PF</th><th class="num">Comm</th><th>Status</th><th>Resets</th></tr></thead><tbody>';
-  (D.ranking || []).forEach((r, i) => {{
+  filteredRanking.forEach((r, i) => {{
     const port = allPorts.find(p => p.id === r.id);
     const pnlCls = r.pnl_pct >= 0 ? 'pnl-pos' : 'pnl-neg';
     const statusBadge = r.status === 'PASSED' ? '<span class="badge badge-passed">PASSED</span>'
