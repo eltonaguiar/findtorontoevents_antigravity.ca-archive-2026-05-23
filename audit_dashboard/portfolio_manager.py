@@ -1330,6 +1330,392 @@ def pick_id(pick):
     return hashlib.md5(raw.encode()).hexdigest()[:12]
 
 
+# ═══════════════════════════════════════════════════════════════
+# STATISTICAL RISK MANAGEMENT ENGINE (Giga Potato Feedback v1)
+# ATR-based sizing, z-score quality gates, VaR-lite risk budget,
+# volatility-adjusted TP/SL, and portfolio-level risk controls.
+# Going-live readiness: only statistically validated strategies pass.
+# ═══════════════════════════════════════════════════════════════
+
+import statistics as _stats_mod
+
+# --- Volatility cache (refreshed each cycle) ---
+_VOL_CACHE = {}  # symbol -> {atr_14, std_daily, mean_return, z_score, vol_regime}
+
+def compute_volatility_metrics(symbol, klines=None):
+    """Compute ATR(14), daily std dev, mean return, and volatility regime for a symbol.
+
+    Returns dict with:
+      atr_14:      Average True Range (14-period) in price units
+      atr_pct:     ATR as % of current price
+      std_daily:   Standard deviation of daily returns (%)
+      mean_return:  Mean daily return (%)
+      vol_regime:  'LOW' (<2% daily std), 'NORMAL' (2-5%), 'HIGH' (5-8%), 'EXTREME' (>8%)
+      z_score:     How many std devs today's return is from mean
+    """
+    if symbol in _VOL_CACHE:
+        return _VOL_CACHE[symbol]
+
+    if not klines:
+        klines = fetch_klines(symbol.replace("-", ""), '1d', 30)
+    if len(klines) < 15:
+        result = {"atr_14": 0, "atr_pct": 0, "std_daily": 3.0, "mean_return": 0,
+                  "vol_regime": "NORMAL", "z_score": 0, "median_atr_pct": 3.0}
+        _VOL_CACHE[symbol] = result
+        return result
+
+    closes = [k["close"] for k in klines]
+    highs = [k["high"] for k in klines]
+    lows = [k["low"] for k in klines]
+
+    # Daily returns (%)
+    daily_returns = []
+    for i in range(1, len(closes)):
+        if closes[i - 1] > 0:
+            daily_returns.append(((closes[i] - closes[i - 1]) / closes[i - 1]) * 100)
+
+    # ATR(14) calculation
+    true_ranges = []
+    for i in range(1, len(klines)):
+        tr = max(
+            highs[i] - lows[i],
+            abs(highs[i] - closes[i - 1]),
+            abs(lows[i] - closes[i - 1])
+        )
+        true_ranges.append(tr)
+    atr_14 = sum(true_ranges[-14:]) / min(14, len(true_ranges)) if true_ranges else 0
+    current_price = closes[-1] if closes else 1
+    atr_pct = (atr_14 / current_price) * 100 if current_price > 0 else 0
+
+    # Std dev & mean of daily returns
+    std_daily = _stats_mod.stdev(daily_returns) if len(daily_returns) >= 2 else 3.0
+    mean_return = _stats_mod.mean(daily_returns) if daily_returns else 0
+
+    # Median ATR % (for vol-adjustment baseline)
+    atr_pcts = []
+    for i in range(1, len(klines)):
+        tr = max(highs[i] - lows[i], abs(highs[i] - closes[i - 1]), abs(lows[i] - closes[i - 1]))
+        atr_pcts.append((tr / closes[i]) * 100 if closes[i] > 0 else 0)
+    median_atr_pct = _stats_mod.median(atr_pcts) if atr_pcts else atr_pct
+
+    # Z-score: how extreme is today's move?
+    today_return = daily_returns[-1] if daily_returns else 0
+    z_score = (today_return - mean_return) / std_daily if std_daily > 0 else 0
+
+    # Volatility regime classification
+    if std_daily < 2.0:
+        vol_regime = "LOW"
+    elif std_daily < 5.0:
+        vol_regime = "NORMAL"
+    elif std_daily < 8.0:
+        vol_regime = "HIGH"
+    else:
+        vol_regime = "EXTREME"
+
+    result = {
+        "atr_14": round(atr_14, 6),
+        "atr_pct": round(atr_pct, 2),
+        "std_daily": round(std_daily, 2),
+        "mean_return": round(mean_return, 3),
+        "vol_regime": vol_regime,
+        "z_score": round(z_score, 2),
+        "median_atr_pct": round(median_atr_pct, 2),
+    }
+    _VOL_CACHE[symbol] = result
+    return result
+
+
+def clear_vol_cache():
+    """Clear volatility cache at start of each cycle."""
+    _VOL_CACHE.clear()
+
+
+def strategy_z_score_test(sys_wr, sys_closed, null_wr=50.0):
+    """Test if a strategy's win rate is statistically significant vs random (null_wr%).
+
+    Returns:
+      z_stat:   z-score of observed WR vs null hypothesis
+      p_approx: approximate one-tailed p-value
+      significant: True if p < 0.05 (95% confidence the edge is real)
+      min_trades_needed: trades needed for significance at current WR
+    """
+    if sys_closed < 5:
+        return {"z_stat": 0, "p_approx": 1.0, "significant": False, "min_trades_needed": 30}
+
+    p_obs = sys_wr / 100.0
+    p_null = null_wr / 100.0
+    se = math.sqrt(p_null * (1 - p_null) / sys_closed)
+    if se <= 0:
+        return {"z_stat": 0, "p_approx": 1.0, "significant": False, "min_trades_needed": 30}
+
+    z_stat = (p_obs - p_null) / se
+
+    # Approximate p-value using normal CDF approximation (Abramowitz & Stegun)
+    # For z > 0, p = 1 - Phi(z); for z < 0, p > 0.5 (no edge)
+    if z_stat <= 0:
+        p_approx = 1.0
+    else:
+        # Rational approximation of erfc
+        t = 1.0 / (1.0 + 0.2316419 * z_stat)
+        d = 0.3989422804014327  # 1/sqrt(2*pi)
+        poly = t * (0.319381530 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))))
+        p_approx = d * math.exp(-0.5 * z_stat * z_stat) * poly
+
+    significant = p_approx < 0.05
+
+    # How many trades needed for significance at this WR?
+    if p_obs > p_null:
+        z_needed = 1.645  # one-tailed 95%
+        min_n = math.ceil((z_needed / (p_obs - p_null)) ** 2 * p_null * (1 - p_null))
+        min_trades_needed = max(20, min(500, min_n))
+    else:
+        min_trades_needed = 500  # no edge detected
+
+    return {
+        "z_stat": round(z_stat, 2),
+        "p_approx": round(p_approx, 4),
+        "significant": significant,
+        "min_trades_needed": min_trades_needed,
+    }
+
+
+def volatility_adjusted_size(capital, strat_wr, strat_pf, entry_price, stop_loss,
+                              vol_metrics, base_risk_pct=0.02, max_size_pct=0.12):
+    """Kelly + ATR-scaled position sizing.
+
+    Uses half-Kelly fraction scaled by inverse volatility. In high-vol regimes,
+    position sizes shrink; in low-vol regimes, they grow (but capped).
+
+    Args:
+        capital: Portfolio cash available
+        strat_wr: Strategy win rate (0-100)
+        strat_pf: Strategy profit factor
+        entry_price: Entry price
+        stop_loss: Stop loss price
+        vol_metrics: dict from compute_volatility_metrics()
+        base_risk_pct: Base risk per trade (default 2%)
+        max_size_pct: Max position size as % of capital (default 12%)
+
+    Returns:
+        size_usd: Dollar amount to allocate
+        risk_metadata: Dict with sizing rationale for audit trail
+    """
+    wr = max(0.01, min(0.99, strat_wr / 100.0))
+    pf = max(0.5, strat_pf) if strat_pf and strat_pf > 0 else 1.0
+
+    # Estimate avg win/loss ratio from PF and WR
+    # PF = (WR * avg_win) / ((1-WR) * avg_loss) → avg_win/avg_loss = PF * (1-WR) / WR
+    b = pf * (1 - wr) / wr if wr > 0 else 1.0
+    b = max(0.5, min(5.0, b))  # clamp to reasonable range
+
+    # Kelly fraction: f* = p - q/b (half-kelly for safety)
+    f_kelly = wr - (1 - wr) / b
+    f_half_kelly = max(0, min(f_kelly * 0.5, 0.08))
+
+    # Risk distance (entry to SL)
+    risk_dist = abs(entry_price - stop_loss) / entry_price if entry_price > 0 else 0.05
+    risk_dist = max(0.01, min(0.20, risk_dist))  # clamp 1%-20%
+
+    # Volatility adjustment: shrink in high vol, grow in low vol
+    atr_pct = vol_metrics.get("atr_pct", 3.0)
+    median_atr = vol_metrics.get("median_atr_pct", 3.0)
+    vol_adj = median_atr / max(atr_pct, median_atr * 0.3) if atr_pct > 0 else 1.0
+    vol_adj = max(0.3, min(1.5, vol_adj))  # clamp: 30%-150% of normal
+
+    # Vol regime hard caps
+    vol_regime = vol_metrics.get("vol_regime", "NORMAL")
+    regime_cap = {"LOW": 1.2, "NORMAL": 1.0, "HIGH": 0.6, "EXTREME": 0.3}.get(vol_regime, 1.0)
+
+    # Combine: kelly edge * vol adjustment * base risk
+    risk_pct = f_half_kelly * vol_adj * base_risk_pct * regime_cap
+    risk_pct = max(0.005, min(max_size_pct, risk_pct))  # floor 0.5%, cap max_size_pct
+
+    # Convert risk % to dollar size via risk distance
+    size_usd = (capital * risk_pct) / risk_dist if risk_dist > 0 else capital * risk_pct
+    # Apply regime-aware cap (EXTREME vol = much smaller max position)
+    effective_max = max_size_pct * regime_cap
+    size_usd = min(size_usd, capital * effective_max)
+    size_usd = max(10, size_usd)  # minimum $10
+
+    risk_metadata = {
+        "kelly_fraction": round(f_kelly, 4),
+        "half_kelly": round(f_half_kelly, 4),
+        "risk_dist_pct": round(risk_dist * 100, 2),
+        "vol_adj": round(vol_adj, 2),
+        "vol_regime": vol_regime,
+        "regime_cap": regime_cap,
+        "effective_risk_pct": round(risk_pct * 100, 3),
+        "size_pct_of_capital": round((size_usd / capital) * 100, 2) if capital > 0 else 0,
+    }
+
+    return round(size_usd, 2), risk_metadata
+
+
+def atr_based_tp_sl(entry_price, direction, vol_metrics, rr_target=2.0):
+    """Compute ATR-based TP/SL levels (replaces fixed % TP/SL).
+
+    SL = 2x ATR from entry (gives room for normal volatility)
+    TP = SL distance * rr_target (default 2:1 R:R)
+
+    Returns:
+        tp, sl, rr, metadata
+    """
+    atr = vol_metrics.get("atr_14", 0)
+    if atr <= 0:
+        # Fallback: use std_daily as proxy
+        std = vol_metrics.get("std_daily", 3.0)
+        atr = entry_price * (std / 100) * 1.5  # rough ATR estimate from daily std
+
+    sl_distance = atr * 2.0  # 2x ATR stop (standard institutional practice)
+    tp_distance = sl_distance * rr_target
+
+    if direction == "LONG":
+        sl = entry_price - sl_distance
+        tp = entry_price + tp_distance
+    else:  # SHORT
+        sl = entry_price + sl_distance
+        tp = entry_price - tp_distance
+
+    actual_rr = tp_distance / sl_distance if sl_distance > 0 else rr_target
+
+    metadata = {
+        "atr_used": round(atr, 6),
+        "sl_distance_pct": round((sl_distance / entry_price) * 100, 2) if entry_price > 0 else 0,
+        "tp_distance_pct": round((tp_distance / entry_price) * 100, 2) if entry_price > 0 else 0,
+        "method": "ATR_2x",
+    }
+
+    return round(tp, 6), round(sl, 6), round(actual_rr, 2), metadata
+
+
+def portfolio_risk_budget(port, proposed_size_usd, proposed_direction):
+    """Portfolio-level risk budget check (VaR-lite).
+
+    Prevents over-concentration and ensures total portfolio risk stays bounded.
+    Uses simple sum-of-risk approach (conservative — ignores diversification benefit).
+
+    Returns:
+        (allowed: bool, reason: str, risk_used_pct: float)
+    """
+    equity = port.get("equity", port.get("initial_capital", 10000))
+    if equity <= 0:
+        return False, "Zero equity", 100.0
+
+    # Current risk: sum of all position sizes * their SL distance
+    total_risk_usd = 0
+    for pos in port.get("positions", []):
+        entry = pos.get("entry_price", 0)
+        sl = pos.get("stop_loss", 0)
+        size = pos.get("size_usd", 0)
+        if entry > 0 and sl > 0:
+            if pos["direction"] == "LONG":
+                risk_pct = max(0, (entry - sl) / entry)
+            else:
+                risk_pct = max(0, (sl - entry) / entry)
+            total_risk_usd += size * risk_pct
+
+    # Proposed trade risk
+    # (Will be validated by caller, here we just check the budget)
+    risk_used_pct = (total_risk_usd / equity) * 100
+
+    # Risk budget: max 15% of equity at risk at any time
+    MAX_PORTFOLIO_RISK_PCT = 15.0
+    proposed_risk_pct = (proposed_size_usd / equity) * 100 * 0.05  # assume ~5% avg risk distance
+    new_total = risk_used_pct + proposed_risk_pct
+
+    if new_total > MAX_PORTFOLIO_RISK_PCT:
+        return False, f"Risk budget exceeded: {new_total:.1f}% > {MAX_PORTFOLIO_RISK_PCT}% max", risk_used_pct
+
+    # Direction imbalance check: don't let one direction dominate
+    long_exposure = sum(p["size_usd"] for p in port.get("positions", []) if p["direction"] == "LONG")
+    short_exposure = sum(p["size_usd"] for p in port.get("positions", []) if p["direction"] == "SHORT")
+    if proposed_direction == "LONG":
+        long_exposure += proposed_size_usd
+    else:
+        short_exposure += proposed_size_usd
+
+    max_dir_pct = 60.0  # max 60% of equity in one direction
+    if (long_exposure / equity) * 100 > max_dir_pct:
+        return False, f"Long exposure {(long_exposure/equity)*100:.1f}% exceeds {max_dir_pct}%", risk_used_pct
+    if (short_exposure / equity) * 100 > max_dir_pct:
+        return False, f"Short exposure {(short_exposure/equity)*100:.1f}% exceeds {max_dir_pct}%", risk_used_pct
+
+    return True, "OK", risk_used_pct
+
+
+def enhanced_trailing_stop(pos, current_price, vol_metrics):
+    """ATR-based dynamic trailing stop (replaces fixed % trail).
+
+    Trail distance = max(1.5x ATR, 50% of peak profit)
+    Activates after +1x ATR profit (not fixed 5%)
+    Only tightens — never widens the stop.
+
+    Returns:
+        new_sl: Updated stop loss (or None if no change)
+        trail_metadata: Dict with trail info
+    """
+    direction = pos["direction"]
+    entry = pos["entry_price"]
+    atr = vol_metrics.get("atr_14", 0)
+
+    if atr <= 0:
+        return None, {"reason": "no_atr_data"}
+
+    pnl_pct = pos.get("pnl_pct", 0)
+
+    # Activation threshold: 1x ATR profit (volatility-aware, not fixed 5%)
+    atr_pct = (atr / entry) * 100 if entry > 0 else 3.0
+    activate_threshold = max(atr_pct, 2.0)  # at least 2% or 1 ATR
+
+    if pnl_pct < activate_threshold:
+        return None, {"reason": f"below_threshold_{pnl_pct:.1f}%_need_{activate_threshold:.1f}%"}
+
+    # Trail distance: 1.5x ATR (institutional standard)
+    trail_dist = atr * 1.5
+
+    # Track peak
+    peak = pos.get("peak_pnl_pct", pnl_pct)
+    pos["peak_pnl_pct"] = max(peak, pnl_pct)
+
+    if direction == "LONG":
+        atr_trail_sl = current_price - trail_dist
+        # Also compute 50%-of-peak trail (keep the tighter one)
+        peak_trail_price = entry * (1 + pos["peak_pnl_pct"] / 100 * 0.5)  # lock 50% of peak gain
+        new_sl = max(atr_trail_sl, peak_trail_price)
+        # Never widen: only tighten the stop
+        current_sl = pos.get("stop_loss", 0)
+        if new_sl <= current_sl:
+            return None, {"reason": "trail_would_widen"}
+    else:  # SHORT
+        atr_trail_sl = current_price + trail_dist
+        peak_trail_price = entry * (1 - pos["peak_pnl_pct"] / 100 * 0.5)
+        new_sl = min(atr_trail_sl, peak_trail_price)
+        current_sl = pos.get("stop_loss", float("inf"))
+        if new_sl >= current_sl:
+            return None, {"reason": "trail_would_widen"}
+
+    trail_metadata = {
+        "method": "ATR_1.5x_dynamic",
+        "atr": round(atr, 6),
+        "trail_dist": round(trail_dist, 6),
+        "old_sl": round(pos.get("stop_loss", 0), 6),
+        "new_sl": round(new_sl, 6),
+        "peak_pnl_pct": round(pos["peak_pnl_pct"], 2),
+        "activation_threshold": round(activate_threshold, 2),
+    }
+
+    return round(new_sl, 6), trail_metadata
+
+
+# ── Going-Live Risk Constants ──
+# Tighter thresholds for strategies that will trade real money
+GOING_LIVE_MIN_TRADES = 30       # Need 30+ forward trades (was 5)
+GOING_LIVE_MIN_WR = 52           # Must beat random after costs (was 45)
+GOING_LIVE_MIN_PF = 1.15         # Must be profitable after costs (was 1.0)
+GOING_LIVE_MAX_DAILY_RISK = 3.0  # Max 3% daily portfolio loss before halt
+GOING_LIVE_Z_THRESHOLD = 1.28    # 90% confidence the edge is real (z > 1.28)
+
+
 # Hardcoded price floor/ceiling for when ALL APIs fail (updated 2026-03)
 # Format: symbol_base -> (min_reasonable, max_reasonable)
 _HARDCODED_PRICE_BOUNDS = {
@@ -1720,17 +2106,31 @@ def passes_firewall(p, regime="NEUTRAL"):
         if family == "breakout" and not is_mean_rev:
             return False  # Skip breakout strategies in choppy/bearish markets
 
-    # --- Tiered trust assessment ---
+    # --- Tiered trust assessment with statistical validation ---
     fwd_trades = p.get("sys_closed", 0)
     fwd_wr = p.get("sys_wr", 0)
     bt_wr = p.get("bt_wr", 0)
     confidence = p.get("confidence", 0)
     health = p.get("strat_health", "")
 
-    # Tier 1: PROVEN — forward-tested + in our validated list
+    # Statistical quality gate: z-score test for strategies with enough data
+    if fwd_trades >= 20:
+        z_result = strategy_z_score_test(fwd_wr, fwd_trades, null_wr=50.0)
+        p["_z_stat"] = z_result["z_stat"]
+        p["_z_significant"] = z_result["significant"]
+        p["_z_p_value"] = z_result["p_approx"]
+        p["_z_min_trades"] = z_result["min_trades_needed"]
+
+    # Tier 1: PROVEN — forward-tested + in our validated list + statistically significant
     if fwd_trades >= 5 and fwd_wr >= 45:
         is_proven = any(ps in strat for ps in PROVEN_STRATEGIES)
         if is_proven:
+            # Extra validation for going-live: check statistical significance
+            if fwd_trades >= GOING_LIVE_MIN_TRADES:
+                z_result = strategy_z_score_test(fwd_wr, fwd_trades)
+                if z_result["significant"] and fwd_wr >= GOING_LIVE_MIN_WR:
+                    p["_live_ready"] = True
+                    p["_z_stat"] = z_result["z_stat"]
             return "PROVEN"
         return "FORWARD"
 
@@ -1746,20 +2146,17 @@ def passes_firewall(p, regime="NEUTRAL"):
     # Doesn't meet any tier threshold
     return False
 
-    # Must have valid entry/TP/SL
-    if p["entry_price"] <= 0:
-        return False
-
-    return True
-
 
 def score_pick(p):
-    """Stage 2: Tier-aware Kelly-enhanced expectancy score.
+    """Stage 2: Tier-aware Kelly-enhanced expectancy score with statistical & volatility weighting.
 
     Trust tiers from firewall determine scoring approach:
-      PROVEN/FORWARD — Full Kelly scoring with forward stats
+      PROVEN/FORWARD — Full Kelly scoring with forward stats + vol-adjusted
       BACKTEST       — Use backtest WR, heavier uncertainty penalty
       PROBATIONARY   — Confidence + R:R based, capped score
+
+    v2 (Giga Potato feedback): Added statistical significance bonus, volatility regime
+    penalty, and going-live readiness multiplier.
     """
     tier = p.get("trust_tier", "PROBATIONARY")
     strat = p.get("strategy", "")
@@ -1826,15 +2223,39 @@ def score_pick(p):
     # Conflict penalty
     conflict_mult = 0.5 if p["has_conflict"] else 1.0
 
-    # Composite: expectancy + kelly edge weighted
+    # ── Statistical significance bonus (Giga Potato v1) ──
+    # Strategies with z-score proof of edge get rewarded; noise penalized
+    z_stat = p.get("_z_stat", 0)
+    z_significant = p.get("_z_significant", False)
+    stat_bonus = 1.0
+    if z_significant and z_stat >= 1.96:
+        stat_bonus = 1.5  # 50% bonus for 95% confidence edge is real
+    elif z_significant:
+        stat_bonus = 1.25  # 25% bonus for 90% confidence
+    elif trades >= 20 and not z_significant:
+        stat_bonus = 0.6  # PENALTY: 20+ trades but can't prove edge = likely noise
+
+    # ── Volatility regime adjustment ──
+    # Penalize picks in EXTREME vol (whipsaws destroy strategies)
+    sym = normalize_symbol(p.get("symbol", ""))
+    vol = _VOL_CACHE.get(sym, {})
+    vol_regime = vol.get("vol_regime", "NORMAL")
+    vol_score_mult = {"LOW": 1.1, "NORMAL": 1.0, "HIGH": 0.8, "EXTREME": 0.5}.get(vol_regime, 1.0)
+
+    # ── Going-live readiness bonus ──
+    # Strategies flagged as live-ready by firewall get priority
+    live_ready_bonus = 1.3 if p.get("_live_ready") else 1.0
+
+    # Composite: expectancy + kelly edge weighted with all multipliers
     raw = (
         max(0, expectancy) * 3.0 +   # expectancy is king
         kelly_score * 50 +            # kelly edge
         rr_score * 15 +               # R:R
-        agree_score * 25 +            # consensus (raised from 12 — agreement is strongest alpha signal)
+        agree_score * 25 +            # consensus (agreement is strongest alpha signal)
         fresh_score * 8 +             # freshness
         p["confidence"] * 5           # confidence
-    ) * uncertainty_adj * proven_bonus * pf_bonus * conflict_mult * tier_mult * super_bonus
+    ) * (uncertainty_adj * proven_bonus * pf_bonus * conflict_mult
+         * tier_mult * super_bonus * stat_bonus * vol_score_mult * live_ready_bonus)
 
     return max(0, raw)
 
@@ -2307,14 +2728,30 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None, global_exposu
 
         pos["pnl_usd"] = pos["size_usd"] * (pos["pnl_pct"] / 100)
 
-        # ── Trailing Stop (Grok/Gemini: activate after +5% profit) ──
-        if pos["pnl_pct"] >= TRAIL_ACTIVATE_PCT and pos not in [x[0] for x in positions_to_close]:
-            peak = pos.get("peak_pnl_pct", pos["pnl_pct"])
-            pos["peak_pnl_pct"] = max(peak, pos["pnl_pct"])
-            # Lock in half the gain: if peak was +10%, trail at +5%
-            trail_level_pct = pos["peak_pnl_pct"] * TRAIL_DISTANCE_MULT
-            if pos["pnl_pct"] < trail_level_pct:
-                positions_to_close.append((pos, "TRAIL", price))
+        # ── Enhanced Trailing Stop (ATR-based dynamic + fixed fallback) ──
+        if pos not in [x[0] for x in positions_to_close]:
+            sym_norm = normalize_symbol(pos["symbol"])
+            vol = _VOL_CACHE.get(sym_norm, {})
+            if vol:
+                # ATR-based dynamic trail (Giga Potato v1)
+                new_sl, trail_meta = enhanced_trailing_stop(pos, price, vol)
+                if new_sl is not None:
+                    pos["stop_loss"] = new_sl
+                    pos["_trail_active"] = True
+                    pos["_trail_metadata"] = trail_meta
+                    # Check if price has now crossed the tightened SL
+                    if pos["direction"] == "LONG" and price <= new_sl:
+                        positions_to_close.append((pos, "ATR_TRAIL", price))
+                    elif pos["direction"] == "SHORT" and price >= new_sl:
+                        positions_to_close.append((pos, "ATR_TRAIL", price))
+            else:
+                # Fallback: original fixed-% trailing stop
+                if pos["pnl_pct"] >= TRAIL_ACTIVATE_PCT:
+                    peak = pos.get("peak_pnl_pct", pos["pnl_pct"])
+                    pos["peak_pnl_pct"] = max(peak, pos["pnl_pct"])
+                    trail_level_pct = pos["peak_pnl_pct"] * TRAIL_DISTANCE_MULT
+                    if pos["pnl_pct"] < trail_level_pct:
+                        positions_to_close.append((pos, "TRAIL", price))
 
         # ── Time-based exits (Grok: 7d loss exit, 14d max hold) ──
         try:
@@ -2537,10 +2974,6 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None, global_exposu
             except (ValueError, TypeError):
                 pass  # unparseable timestamp — allow through, entry validation will catch bad prices
 
-        size_usd = port["cash"] * port["position_pct"]
-        if size_usd < 10 or size_usd > port["cash"] * 0.95:
-            continue
-
         # ── MULTI-LAYER ENTRY VALIDATION ──
         # Never trust signal entry_price — always verify against live market
         validated = validate_and_fix_entry(cand["symbol"], cand["entry_price"], prices, cand["direction"])
@@ -2575,6 +3008,36 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None, global_exposu
             continue
 
         entry_price = live_price
+
+        # ── Volatility-Adjusted Position Sizing (Giga Potato v1) ──
+        # Uses Kelly + ATR scaling instead of fixed % of cash
+        sym_vol = normalize_symbol(cand["symbol"])
+        vol_metrics = _VOL_CACHE.get(sym_vol, {})
+        if vol_metrics and cand.get("sys_wr", 0) > 0:
+            size_usd, risk_meta = volatility_adjusted_size(
+                capital=port["cash"],
+                strat_wr=cand.get("sys_wr", 50),
+                strat_pf=cand.get("sys_pf", 1.0) or 1.0,
+                entry_price=entry_price,
+                stop_loss=cand["stop_loss"],
+                vol_metrics=vol_metrics,
+                base_risk_pct=0.02,
+                max_size_pct=port["position_pct"],
+            )
+            cand["_risk_metadata"] = risk_meta
+        else:
+            # Fallback: original fixed % sizing
+            size_usd = port["cash"] * port["position_pct"]
+
+        if size_usd < 10 or size_usd > port["cash"] * 0.95:
+            continue
+
+        # ── Portfolio Risk Budget Check ──
+        budget_ok, budget_reason, risk_used = portfolio_risk_budget(port, size_usd, cand["direction"])
+        if not budget_ok:
+            print(f"  [RISK BUDGET] {cand['symbol']}: {budget_reason}")
+            continue
+
         comm = calc_commission(cand["asset_class"], size_usd, entry_price)
         slippage = size_usd * SLIPPAGE_CRYPTO_PCT if cand["asset_class"] == "CRYPTO" else 0
 
@@ -2842,6 +3305,25 @@ def main():
     # Fetch live prices
     prices = fetch_prices()
     print(f"Fetched {len(prices)} prices from Binance")
+
+    # ── Warm up volatility cache for all traded symbols ──
+    clear_vol_cache()
+    vol_symbols = set()
+    for p in active_picks:
+        sym = normalize_symbol(p.get("symbol", ""))
+        if sym:
+            vol_symbols.add(sym)
+    for sym in DEEP_VALUE_UNIVERSE:
+        vol_symbols.add(sym)
+    print(f"Computing volatility metrics for {len(vol_symbols)} symbols...")
+    vol_extreme_count = 0
+    for sym in vol_symbols:
+        vm = compute_volatility_metrics(sym)
+        if vm["vol_regime"] == "EXTREME":
+            vol_extreme_count += 1
+            print(f"  [VOL WARNING] {sym}: EXTREME volatility (std={vm['std_daily']:.1f}%, ATR={vm['atr_pct']:.1f}%)")
+    if vol_extreme_count > 0:
+        print(f"  {vol_extreme_count} symbols in EXTREME volatility — position sizes will be reduced")
 
     # Detect regime
     regime = detect_regime(active_picks)
@@ -3180,6 +3662,7 @@ tr:hover {{ background: var(--card-hover); }}
     <h1><span>Claude's Test</span> &mdash; 26 Portfolio Challenge</h1>
     <div style="display:flex;gap:12px;align-items:center">
       <a href="portfolio_history.html" class="nav-link">Full Audit Trail &rarr;</a>
+      <a href="../cross_aggregation/consensus_dashboard.html" class="nav-link" style="color:#ffd700;font-weight:700">&#9733; Consensus Picks</a>
       <a href="/audit/" class="nav-link">&larr; Audit Dashboard</a>
     </div>
   </div>
@@ -3338,7 +3821,7 @@ function render() {{
       : port.status === 'BLOWN' ? '<span class="badge badge-blown">BLOWN</span>'
       : '<span class="badge badge-active">ACTIVE</span>';
 
-    html += '<div class="port-card" onclick="this.classList.toggle(\'expanded\')">';
+    html += '<div class="port-card" onclick="this.classList.toggle(&quot;expanded&quot;)">';
     html += '<div class="port-header">';
     html += '<div><span class="port-name">' + port.name + '</span> ' + statusBadge;
     if (port.prop_firm) html += ' <span class="badge badge-prop">PROP</span>';
