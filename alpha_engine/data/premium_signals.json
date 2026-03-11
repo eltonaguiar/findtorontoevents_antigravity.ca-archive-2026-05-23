@@ -1,18 +1,18 @@
 {
-  "generated_at": "2026-03-11T13:29:40.120903+00:00",
+  "generated_at": "2026-03-11T13:56:29.545841+00:00",
   "version": "2.0",
   "market_context": {
-    "btc_price": 70176.66,
-    "btc_24h_change": -0.976,
-    "eth_price": 2044.06,
-    "eth_24h_change": -0.634,
+    "btc_price": 70118.45,
+    "btc_24h_change": -0.177,
+    "eth_price": 2049.99,
+    "eth_24h_change": 0.377,
     "fear_greed": {
       "value": 15,
       "label": "Extreme Fear"
     },
     "market_regime": "consolidation",
     "top_funding": null,
-    "btc_dominance": 56.929713794466544,
+    "btc_dominance": 56.94609225841843,
     "cyclical": {
       "halving_phase": "Decline",
       "halving_bias": "BEARISH",
@@ -36,13 +36,55 @@
     "tier1_count": 6,
     "tier2_count": 2,
     "tier3_count": 0,
-    "closed_total": 18,
-    "win_rate": 0.5,
-    "total_pnl_pct": 0.5715,
+    "closed_total": 19,
+    "win_rate": 0.4737,
+    "total_pnl_pct": 0.4888,
     "best_strategy": null,
     "best_strategy_wr": null
   },
   "signals": [
+    {
+      "id": "widened_tp_momentum_carry::AUDJPY=X::2026-03-11",
+      "strategy": "widened_tp_momentum_carry",
+      "symbol": "AUDJPY=X",
+      "category": "crypto",
+      "signal_type": "SELL",
+      "direction": "SHORT",
+      "entry_price": 113.53,
+      "entry_date": "2026-03-11",
+      "timestamp": "2026-03-11T13:56:26.490056+00:00",
+      "take_profit": 109.89,
+      "stop_loss": 114.31,
+      "confidence": 0.95,
+      "ml_score": 0.945,
+      "risk_reward": 4.64,
+      "reason": "Widened TP Carry: wrapping adaptive_vr_confluence (conf=0.94). TP widened to 2.5x ATR to avoid cutting winners early.",
+      "rsi_at_entry": null,
+      "volume_ratio": null,
+      "atr_at_entry": null,
+      "status": "OPEN",
+      "mfe": 0.009478,
+      "mae": -0.00089,
+      "high_water_mark": 112.4540023803711,
+      "current_price": 113.53500366210938,
+      "unrealized_pnl_pct": -4.4e-05,
+      "hold_days": 0,
+      "created_at": "2026-03-11T13:56:26.490066+00:00",
+      "confluence_score": 1.0,
+      "confluence_reason": "",
+      "confluence_strategies": [],
+      "ensemble_only": false,
+      "forward_validated": false,
+      "forward_status": "insufficient_data (3/15 trades)",
+      "forward_trades": 3,
+      "forward_wr": 1.0,
+      "last_checked": "2026-03-11T13:56:26.939068+00:00",
+      "tier": "HIGH",
+      "safety_score": 100,
+      "safety_flags": [],
+      "is_safe": true,
+      "safety_source": "non_crypto"
+    },
     {
       "id": "widened_tp_momentum_carry::NEAR-USD::2026-03-11",
       "strategy": "widened_tp_momentum_carry",
@@ -63,11 +105,11 @@
       "volume_ratio": null,
       "atr_at_entry": null,
       "status": "OPEN",
-      "mfe": 0.020654,
+      "mfe": 0.028653,
       "mae": -0.008547,
-      "high_water_mark": 1.3085808753967285,
-      "current_price": 1.309,
-      "unrealized_pnl_pct": 0.020981,
+      "high_water_mark": 1.3188354969024658,
+      "current_price": 1.299,
+      "unrealized_pnl_pct": 0.013181,
       "hold_days": 0,
       "created_at": "2026-03-11T05:23:20.784476+00:00",
       "confluence_score": 1.0,
@@ -78,9 +120,9 @@
       "forward_status": "insufficient_data (3/15 trades)",
       "forward_trades": 3,
       "forward_wr": 1.0,
-      "last_checked": "2026-03-11T13:29:36.237121+00:00",
+      "last_checked": "2026-03-11T13:56:26.938848+00:00",
       "turbo_adjusted": true,
-      "tp_progress_pct": 34.97,
+      "tp_progress_pct": 21.97,
       "sl_progress_pct": 0,
       "tier": "HIGH",
       "safety_score": 100,
@@ -123,49 +165,6 @@
       }
     },
     {
-      "id": "adaptive_vr_confluence::AUDJPY=X::2026-03-11",
-      "strategy": "adaptive_vr_confluence",
-      "symbol": "AUDJPY=X",
-      "category": "forex",
-      "signal_type": "SELL",
-      "direction": "SHORT",
-      "entry_price": 113.59,
-      "entry_date": "2026-03-11",
-      "timestamp": "2026-03-11T04:17:58.212393+00:00",
-      "take_profit": 110.1823,
-      "stop_loss": 114.315,
-      "confidence": 0.935,
-      "ml_score": 0.861,
-      "risk_reward": 2.5,
-      "reason": "VR confluence: VR(5)=0.53, VR(10)=0.33 (mean-reversion), 2/3 confirms (vol=0.0x, RSI6=79, fib=1.00)",
-      "rsi_at_entry": 70.2,
-      "volume_ratio": 0.0,
-      "atr_at_entry": 1.451676,
-      "status": "OPEN",
-      "mfe": 0.010001,
-      "mae": -0.000361,
-      "high_water_mark": 112.4540023803711,
-      "current_price": 113.43499755859375,
-      "unrealized_pnl_pct": 0.001365,
-      "hold_days": 0,
-      "created_at": "2026-03-11T04:17:58.212404+00:00",
-      "confluence_score": 1.0,
-      "confluence_reason": "",
-      "confluence_strategies": [],
-      "ensemble_only": false,
-      "forward_validated": false,
-      "forward_status": "insufficient_data (0/15 trades)",
-      "forward_trades": 0,
-      "forward_wr": 0.0,
-      "last_checked": "2026-03-11T13:29:36.237049+00:00",
-      "turbo_adjusted": true,
-      "tier": "HIGH",
-      "safety_score": 100,
-      "safety_flags": [],
-      "is_safe": true,
-      "safety_source": "non_crypto"
-    },
-    {
       "id": "hurst_mean_reversion::ADA-USD::2026-03-08",
       "strategy": "hurst_mean_reversion",
       "symbol": "ADA-USD",
@@ -188,8 +187,8 @@
       "mfe": 0.082081,
       "mae": -0.020155,
       "high_water_mark": 0.2727687954902649,
-      "current_price": 0.2641,
-      "unrealized_pnl_pct": 0.047692,
+      "current_price": 0.2618,
+      "unrealized_pnl_pct": 0.038567,
       "hold_days": 3,
       "created_at": "2026-03-08T05:25:00.543630+00:00",
       "confluence_score": 1.0,
@@ -200,9 +199,9 @@
       "forward_status": "insufficient_data (0/15 trades)",
       "forward_trades": 0,
       "forward_wr": 0.0,
-      "last_checked": "2026-03-11T13:29:36.236682+00:00",
+      "last_checked": "2026-03-11T13:56:26.938484+00:00",
       "turbo_adjusted": true,
-      "tp_progress_pct": 79.49,
+      "tp_progress_pct": 64.28,
       "sl_progress_pct": 0,
       "tier": "HIGH",
       "safety_score": 100,
@@ -267,8 +266,8 @@
       "mfe": 0.029619,
       "mae": -0.044678,
       "high_water_mark": 2085.337890625,
-      "current_price": 2046.25,
-      "unrealized_pnl_pct": 0.010319,
+      "current_price": 2042.16,
+      "unrealized_pnl_pct": 0.0083,
       "hold_days": 2,
       "created_at": "2026-03-09T21:01:44.813123+00:00",
       "confluence_score": 1.0,
@@ -279,9 +278,9 @@
       "forward_status": "insufficient_data (0/15 trades)",
       "forward_trades": 0,
       "forward_wr": 0.0,
-      "last_checked": "2026-03-11T13:29:36.236732+00:00",
+      "last_checked": "2026-03-11T13:56:26.938520+00:00",
       "turbo_adjusted": true,
-      "tp_progress_pct": 17.2,
+      "tp_progress_pct": 13.83,
       "sl_progress_pct": 0,
       "tier": "HIGH",
       "safety_score": 100,
@@ -346,8 +345,8 @@
       "mfe": 0.061941,
       "mae": -0.02821,
       "high_water_mark": 71751.71875,
-      "current_price": 70206.05,
-      "unrealized_pnl_pct": 0.039065,
+      "current_price": 69956.7,
+      "unrealized_pnl_pct": 0.035375,
       "hold_days": 4,
       "created_at": "2026-03-07T18:45:25.028623+00:00",
       "confluence_score": 1.0,
@@ -358,9 +357,9 @@
       "forward_status": "insufficient_data (0/15 trades)",
       "forward_trades": 0,
       "forward_wr": 0.0,
-      "last_checked": "2026-03-11T13:29:36.236662+00:00",
+      "last_checked": "2026-03-11T13:56:26.938462+00:00",
       "turbo_adjusted": true,
-      "tp_progress_pct": 65.11,
+      "tp_progress_pct": 58.96,
       "sl_progress_pct": 0,
       "tier": "HIGH",
       "safety_score": 100,
@@ -425,8 +424,8 @@
       "mfe": 0.053387,
       "mae": -0.025203,
       "high_water_mark": 1.4376626014709473,
-      "current_price": 1.395,
-      "unrealized_pnl_pct": 0.022128,
+      "current_price": 1.3877,
+      "unrealized_pnl_pct": 0.016779,
       "hold_days": 4,
       "created_at": "2026-03-07T05:27:36.914932+00:00",
       "confluence_score": 1.0,
@@ -437,9 +436,9 @@
       "forward_status": "insufficient_data (1/15 trades)",
       "forward_trades": 1,
       "forward_wr": 0.0,
-      "last_checked": "2026-03-11T13:29:36.236572+00:00",
+      "last_checked": "2026-03-11T13:56:26.938380+00:00",
       "turbo_adjusted": true,
-      "tp_progress_pct": 36.88,
+      "tp_progress_pct": 27.97,
       "sl_progress_pct": 0,
       "tier": "HIGH",
       "safety_score": 100,
@@ -504,8 +503,8 @@
       "mfe": 0.029917,
       "mae": -0.001688,
       "high_water_mark": 683.3599853515625,
-      "current_price": 677.1799926757812,
-      "unrealized_pnl_pct": 0.020603,
+      "current_price": 676.6799926757812,
+      "unrealized_pnl_pct": 0.019849,
       "hold_days": 2,
       "created_at": "2026-03-09T13:57:24.946252+00:00",
       "confluence_score": 1.0,
@@ -516,7 +515,7 @@
       "forward_status": "insufficient_data (1/15 trades)",
       "forward_trades": 1,
       "forward_wr": 0.0,
-      "last_checked": "2026-03-11T13:29:36.236700+00:00",
+      "last_checked": "2026-03-11T13:56:26.938503+00:00",
       "tier": "MEDIUM",
       "safety_score": 100,
       "safety_flags": [],
@@ -546,8 +545,8 @@
       "mfe": 0.040307,
       "mae": -0.021197,
       "high_water_mark": 612.0059204101562,
-      "current_price": 646.31,
-      "unrealized_pnl_pct": -0.013486,
+      "current_price": 645.38,
+      "unrealized_pnl_pct": -0.012027,
       "hold_days": 2,
       "created_at": "2026-03-09T21:01:44.813996+00:00",
       "confluence_score": 1.0,
@@ -558,10 +557,10 @@
       "forward_status": "insufficient_data (0/15 trades)",
       "forward_trades": 0,
       "forward_wr": 0.0,
-      "last_checked": "2026-03-11T13:29:36.236803+00:00",
+      "last_checked": "2026-03-11T13:56:26.938586+00:00",
       "turbo_adjusted": true,
       "tp_progress_pct": 0,
-      "sl_progress_pct": 43.7,
+      "sl_progress_pct": 38.97,
       "tier": "MEDIUM",
       "safety_score": 100,
       "safety_flags": [],
@@ -605,13 +604,13 @@
   ],
   "track_record": {
     "status": "accumulating",
-    "total_closed": 18,
+    "total_closed": 19,
     "wins": 9,
-    "losses": 9,
-    "win_rate": 0.5,
-    "total_pnl_dollar": 205.73,
+    "losses": 10,
+    "win_rate": 0.4737,
+    "total_pnl_dollar": 185.73,
     "monthly_pnl": {
-      "2026-03": 205.73
+      "2026-03": 185.73
     },
     "by_strategy": {
       "hurst_regime_adaptive": {
@@ -642,7 +641,7 @@
             "total_pnl": -0.009268
           }
         },
-        "last_updated": "2026-03-11T13:29:36.243871+00:00"
+        "last_updated": "2026-03-11T13:56:26.945338+00:00"
       },
       "multi_sigma_reversal": {
         "closed_picks": 1,
@@ -672,7 +671,7 @@
             "total_pnl": 0.07
           }
         },
-        "last_updated": "2026-03-11T13:29:36.243960+00:00"
+        "last_updated": "2026-03-11T13:56:26.945413+00:00"
       },
       "volume_profile_poc_reversion": {
         "closed_picks": 2,
@@ -708,7 +707,7 @@
             "total_pnl": -0.08
           }
         },
-        "last_updated": "2026-03-11T13:29:36.244085+00:00"
+        "last_updated": "2026-03-11T13:56:26.945533+00:00"
       },
       "hayes_liquidity_index": {
         "closed_picks": 1,
@@ -738,7 +737,7 @@
             "total_pnl": -0.04
           }
         },
-        "last_updated": "2026-03-11T13:29:36.244160+00:00"
+        "last_updated": "2026-03-11T13:56:26.945606+00:00"
       },
       "multi_timeframe_ema_stack": {
         "closed_picks": 2,
@@ -773,7 +772,7 @@
             "total_pnl": 0.06
           }
         },
-        "last_updated": "2026-03-11T13:29:36.244225+00:00"
+        "last_updated": "2026-03-11T13:56:26.945688+00:00"
       },
       "profit_taking_reentry": {
         "closed_picks": 1,
@@ -803,7 +802,7 @@
             "total_pnl": -0.040162
           }
         },
-        "last_updated": "2026-03-11T13:29:36.244294+00:00"
+        "last_updated": "2026-03-11T13:56:26.945759+00:00"
       },
       "widened_tp_momentum_carry": {
         "closed_picks": 3,
@@ -843,7 +842,7 @@
             "total_pnl": 0.06
           }
         },
-        "last_updated": "2026-03-11T13:29:36.244358+00:00"
+        "last_updated": "2026-03-11T13:56:26.945824+00:00"
       },
       "proven_vwap_mean_reversion": {
         "closed_picks": 1,
@@ -873,7 +872,7 @@
             "total_pnl": -0.08
           }
         },
-        "last_updated": "2026-03-11T13:29:36.244428+00:00"
+        "last_updated": "2026-03-11T13:56:26.945892+00:00"
       },
       "spot_perp_basis_arb": {
         "closed_picks": 1,
@@ -903,7 +902,7 @@
             "total_pnl": -0.08
           }
         },
-        "last_updated": "2026-03-11T13:29:36.244494+00:00"
+        "last_updated": "2026-03-11T13:56:26.945975+00:00"
       },
       "order_book_imbalance": {
         "closed_picks": 2,
@@ -938,7 +937,7 @@
             "total_pnl": -0.015
           }
         },
-        "last_updated": "2026-03-11T13:29:36.244594+00:00"
+        "last_updated": "2026-03-11T13:56:26.946077+00:00"
       },
       "fractal_sr_bounce": {
         "closed_picks": 1,
@@ -968,7 +967,7 @@
             "total_pnl": 0.002297
           }
         },
-        "last_updated": "2026-03-11T13:29:36.244652+00:00"
+        "last_updated": "2026-03-11T13:56:26.946135+00:00"
       },
       "markov_zone_transition": {
         "closed_picks": 1,
@@ -998,7 +997,7 @@
             "total_pnl": -0.04
           }
         },
-        "last_updated": "2026-03-11T13:29:36.244728+00:00"
+        "last_updated": "2026-03-11T13:56:26.946203+00:00"
       },
       "tsmom_28d": {
         "closed_picks": 1,
@@ -1028,7 +1027,37 @@
             "total_pnl": 0.06
           }
         },
-        "last_updated": "2026-03-11T13:29:36.244788+00:00"
+        "last_updated": "2026-03-11T13:56:26.946259+00:00"
+      },
+      "seasonal_factor_rotation": {
+        "closed_picks": 1,
+        "wins": 0,
+        "losses": 1,
+        "win_rate": 0.0,
+        "avg_pnl_pct": -0.01,
+        "total_pnl_pct": -0.01,
+        "total_pnl_dollar": -20.0,
+        "sharpe": 0,
+        "sortino": 0,
+        "max_drawdown": 0.0,
+        "profit_factor": 0.0,
+        "kelly_fraction": 0,
+        "p_value": 1.0,
+        "statistically_significant": false,
+        "avg_hold_days": 0.0,
+        "avg_mfe": 0.01384,
+        "avg_mae": -0.014942,
+        "exit_reasons": {
+          "SL_HIT": 1
+        },
+        "by_symbol": {
+          "BTC-USD": {
+            "wins": 0,
+            "losses": 1,
+            "total_pnl": -0.01
+          }
+        },
+        "last_updated": "2026-03-11T13:56:26.946324+00:00"
       }
     },
     "best_strategy": null,
