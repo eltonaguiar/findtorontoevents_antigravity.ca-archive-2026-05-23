@@ -1161,8 +1161,24 @@ def main():
 
     # Deduplicate against existing picks
     existing_ids = {p["id"] for p in active}
+    existing_symbols = {p["symbol"] for p in active}
     new_signals = [s for s in new_signals if s["id"] not in existing_ids]
-    print(f"  New signals (after dedup): {len(new_signals)}")
+    # Skip symbols we already have an active pick for
+    new_signals = [s for s in new_signals if s["symbol"] not in existing_symbols]
+    # Cap strategy concentration: max 10 picks per strategy
+    MAX_PER_STRATEGY = 10
+    strat_counts = {}
+    for p in active:
+        st = p.get("strategy", "")
+        strat_counts[st] = strat_counts.get(st, 0) + 1
+    capped = []
+    for s in new_signals:
+        st = s.get("strategy", "")
+        if strat_counts.get(st, 0) < MAX_PER_STRATEGY:
+            capped.append(s)
+            strat_counts[st] = strat_counts.get(st, 0) + 1
+    new_signals = capped
+    print(f"  New signals (after dedup + caps): {len(new_signals)}")
 
     # Add new picks
     if not args.dry_run and new_signals:
