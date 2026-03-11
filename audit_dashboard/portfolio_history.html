@@ -177,6 +177,9 @@ tr:hover td{background:rgba(255,255,255,0.02)}
 
 <div class="summary-banner" id="summaryBanner"></div>
 
+<!-- Global Strategy + Asset Class Analytics -->
+<div id="globalAnalytics" style="max-width:1400px;margin:0 auto;padding:0 1.5rem"></div>
+
 <div class="controls">
   <div>
     <label for="sortBy">Sort by:</label>
@@ -240,7 +243,7 @@ const CATEGORY_MAP = {
   deep: ['deep_drawdown_dca','rsi_capitulation','fear_greed_contrarian','relative_strength_recovery'],
   htf: ['hoffman_elite','htf_trend_follow','htf_weekly_momentum'],
   prop: ['prop_conservative','prop_aggressive','prop_swing'],
-  noncrypto: ['stocks_best','stocks_short_term','forex_carry','multi_asset_diversified']
+  noncrypto: ['stocks_best','stocks_short_term','forex_carry','multi_asset_diversified','futures_index','etf_rotation','all_asset_tournament']
 };
 const DEEP_VALUE_IDS = new Set(CATEGORY_MAP.deep);
 const METHOD_LABELS = {
@@ -475,15 +478,47 @@ function buildEquityChart(equityHistory, containerId) {
   `;
 }
 
+const AC_BADGES = {
+  CRYPTO:'background:#1e2a3a;color:#60a5fa', EQUITY:'background:#1e3a1e;color:#22c55e',
+  FOREX:'background:#3a2a1e;color:#eab308', FUTURES:'background:#1e3a5f;color:#06b6d4',
+  ETF:'background:#2a1e3a;color:#a855f7', PENNY_STOCK:'background:#3a1e1e;color:#ef4444',
+  MEMECOIN:'background:#1e2a3a;color:#60a5fa', UNKNOWN:'background:#2a2a2a;color:#888'
+};
+function acBadge(ac) {
+  const s = AC_BADGES[ac] || AC_BADGES.UNKNOWN;
+  return `<span style="display:inline-block;padding:1px 6px;border-radius:8px;font-size:0.65rem;font-weight:600;${s}">${ac || 'N/A'}</span>`;
+}
+
+function buildAssetClassFilter(portId, positions, closed) {
+  const all = [...(positions||[]), ...(closed||[])];
+  const classes = [...new Set(all.map(p => p.asset_class).filter(Boolean))].sort();
+  if (classes.length <= 1) return '';
+  return `<div style="display:flex;gap:4px;flex-wrap:wrap;margin:6px 0 8px;">
+    <button class="tab-btn active" style="font-size:0.7rem;padding:2px 8px" onclick="filterAssetClass('${portId}','all',this)">All</button>
+    ${classes.map(ac => `<button class="tab-btn" style="font-size:0.7rem;padding:2px 8px" onclick="filterAssetClass('${portId}','${ac}',this)">${ac}</button>`).join('')}
+  </div>`;
+}
+
+function filterAssetClass(portId, ac, btn) {
+  const card = document.querySelector(`.port-card[data-id="${portId}"]`);
+  if (!card) return;
+  card.querySelectorAll('.ac-filterable').forEach(row => {
+    if (ac === 'all') { row.style.display = ''; return; }
+    const rowAc = row.dataset.ac || '';
+    row.style.display = rowAc === ac ? '' : 'none';
+  });
+  btn.parentElement.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
 function buildHoldingsTable(positions) {
   if (!positions || positions.length === 0) return '<div class="empty-state">No active holdings</div>';
   let html = `<div class="tbl-wrap"><table>
-    <thead><tr><th>Symbol</th><th>Dir</th><th>Size</th><th>Entry</th><th>TP</th><th>SL</th><th>Current</th><th>PnL%</th><th>PnL$</th><th>Strategy</th><th>Opened (EST)</th></tr></thead><tbody>`;
+    <thead><tr><th>Symbol</th><th>Class</th><th>Dir</th><th>Size</th><th>Entry</th><th>TP</th><th>SL</th><th>Current</th><th>PnL%</th><th>PnL$</th><th>Strategy</th><th>Opened (EST)</th></tr></thead><tbody>`;
   positions.forEach(p => {
     const livePrice = livePrices[p.symbol] || p.current_price || p.entry_price;
     let pnl_pct = p.pnl_pct || 0;
     let pnl_usd = p.pnl_usd || 0;
-    // Recalculate PnL with live or backend-stored current price
     if ((livePrices[p.symbol] || p.current_price) && p.entry_price > 0 && livePrice !== p.entry_price) {
       if (p.direction === 'LONG') {
         pnl_pct = ((livePrice - p.entry_price) / p.entry_price) * 100;
@@ -494,8 +529,10 @@ function buildHoldingsTable(positions) {
     }
     const cls = pnlClass(pnl_pct);
     const warn = priceWarning(p.symbol, p.entry_price);
-    html += `<tr>
+    const ac = p.asset_class || 'UNKNOWN';
+    html += `<tr class="ac-filterable" data-ac="${ac}">
       <td><strong>${p.symbol}</strong>${warn}</td>
+      <td>${acBadge(ac)}</td>
       <td>${p.direction === 'LONG' ? '<span class="pos">LONG</span>' : '<span class="neg">SHORT</span>'}</td>
       <td>${fmtUsd(p.size_usd)}</td>
       <td>${fmtPrice(p.entry_price)}</td>
@@ -515,14 +552,16 @@ function buildHoldingsTable(positions) {
 function buildClosedTable(closed) {
   if (!closed || closed.length === 0) return '<div class="empty-state">No closed trades yet</div>';
   let html = `<div class="tbl-wrap"><table>
-    <thead><tr><th>Symbol</th><th>Dir</th><th>Entry</th><th>Exit</th><th>PnL%</th><th>PnL$</th><th>Reason</th><th>Strategy</th><th>Opened (EST)</th><th>Closed (EST)</th><th>Duration</th></tr></thead><tbody>`;
+    <thead><tr><th>Symbol</th><th>Class</th><th>Dir</th><th>Entry</th><th>Exit</th><th>PnL%</th><th>PnL$</th><th>Reason</th><th>Strategy</th><th>Opened (EST)</th><th>Closed (EST)</th><th>Duration</th></tr></thead><tbody>`;
   closed.forEach(t => {
     const cls = pnlClass(t.pnl_pct);
     const dur = t.opened_at && t.closed_at ? tradeDuration(t.opened_at, t.closed_at) : '--';
     const pnlUsd = t.net_pnl_usd != null ? t.net_pnl_usd : (t.pnl_usd || 0);
     const warn = priceWarning(t.symbol, t.entry_price);
-    html += `<tr>
+    const ac = t.asset_class || 'UNKNOWN';
+    html += `<tr class="ac-filterable" data-ac="${ac}">
       <td><strong>${t.symbol}</strong>${warn}</td>
+      <td>${acBadge(ac)}</td>
       <td>${t.direction === 'LONG' ? '<span class="pos">LONG</span>' : '<span class="neg">SHORT</span>'}</td>
       <td>${fmtPrice(t.entry_price)}</td>
       <td>${fmtPrice(t.exit_price)}</td>
@@ -536,6 +575,94 @@ function buildClosedTable(closed) {
     </tr>`;
   });
   html += '</tbody></table></div>';
+  return html;
+}
+
+function buildStrategyBreakdown(closed, positions) {
+  const allTrades = [...(closed || [])];
+  if (allTrades.length === 0) return '';
+  // Group by strategy
+  const byStrat = {};
+  allTrades.forEach(t => {
+    const s = t.strategy || 'unknown';
+    if (!byStrat[s]) byStrat[s] = { trades: 0, wins: 0, pnl_sum: 0, pnl_list: [] };
+    byStrat[s].trades++;
+    const pnl = t.pnl_pct || 0;
+    if (pnl > 0) byStrat[s].wins++;
+    byStrat[s].pnl_sum += pnl;
+    byStrat[s].pnl_list.push(pnl);
+  });
+
+  const strats = Object.entries(byStrat).map(([name, d]) => {
+    const wr = d.trades > 0 ? d.wins / d.trades : 0;
+    const avgPnl = d.pnl_sum / d.trades;
+    const pnls = d.pnl_list;
+    const std = pnls.length > 1 ? Math.sqrt(pnls.reduce((s, p) => s + Math.pow(p - avgPnl, 2), 0) / pnls.length) : 1;
+    const sharpe = std > 0 ? (avgPnl / std) * Math.sqrt(50) : 0;
+    const downside = pnls.filter(p => p < 0);
+    const dStd = downside.length > 1 ? Math.sqrt(downside.reduce((s, p) => s + p * p, 0) / downside.length) : 1;
+    const sortino = dStd > 0 ? (avgPnl / dStd) * Math.sqrt(50) : 0;
+    const grossW = pnls.filter(p => p > 0).reduce((a, b) => a + b, 0);
+    const grossL = Math.abs(pnls.filter(p => p < 0).reduce((a, b) => a + b, 0));
+    const pf = grossL > 0 ? grossW / grossL : 0;
+    return { name, ...d, wr, avgPnl, sharpe, sortino, pf };
+  }).sort((a, b) => b.wr - a.wr);
+
+  let html = `<div class="section-title">Strategy Performance (Top Strategies by Win Rate)</div>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>Strategy</th><th>Trades</th><th>Wins</th><th>Win Rate</th><th>Avg PnL</th><th>Sharpe</th><th>Sortino</th><th>Profit Factor</th><th>Total PnL</th></tr></thead><tbody>`;
+  strats.forEach(s => {
+    const wrCls = s.wr >= 0.6 ? 'pos' : s.wr >= 0.45 ? '' : 'neg';
+    html += `<tr>
+      <td style="font-size:0.75rem"><strong>${s.name}</strong></td>
+      <td>${s.trades}</td>
+      <td class="pos">${s.wins}</td>
+      <td class="${wrCls}" style="font-weight:700">${(s.wr * 100).toFixed(1)}%</td>
+      <td class="${pnlClass(s.avgPnl)}">${s.avgPnl >= 0 ? '+' : ''}${s.avgPnl.toFixed(2)}%</td>
+      <td>${s.sharpe.toFixed(2)}</td>
+      <td>${s.sortino.toFixed(2)}</td>
+      <td>${s.pf.toFixed(2)}</td>
+      <td class="${pnlClass(s.pnl_sum)}">${s.pnl_sum >= 0 ? '+' : ''}${s.pnl_sum.toFixed(2)}%</td>
+    </tr>`;
+  });
+  html += '</tbody></table></div>';
+  return html;
+}
+
+function buildAssetClassBreakdown(closed, positions) {
+  const allTrades = [...(closed || [])];
+  const allPositions = [...(positions || [])];
+  const classes = [...new Set([...allTrades.map(t => t.asset_class), ...allPositions.map(p => p.asset_class)].filter(Boolean))];
+  if (classes.length <= 1 && allTrades.length < 2) return '';
+
+  let html = `<div class="section-title">Performance by Asset Class</div><div class="stats-grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">`;
+  classes.sort().forEach(ac => {
+    const trades = allTrades.filter(t => t.asset_class === ac);
+    const open = allPositions.filter(p => p.asset_class === ac);
+    const wins = trades.filter(t => (t.pnl_pct || 0) > 0).length;
+    const wr = trades.length > 0 ? (wins / trades.length * 100) : null;
+    const totalPnl = trades.reduce((s, t) => s + (t.pnl_pct || 0), 0);
+    const avgPnl = trades.length > 0 ? totalPnl / trades.length : 0;
+    const badge = AC_BADGES[ac] || AC_BADGES.UNKNOWN;
+
+    // Certainty score
+    let certainty = 'LOW', certColor = 'var(--red)';
+    if (trades.length >= 10 && wr >= 55) { certainty = 'HIGH'; certColor = 'var(--green)'; }
+    else if (trades.length >= 5 && wr >= 50) { certainty = 'MEDIUM'; certColor = 'var(--yellow)'; }
+
+    html += `<div class="mini-stat" style="border-left:3px solid ${badge.split('color:')[1]?.split(';')[0]?.split("'")[0] || '#888'}">
+      <div class="ms-label">${acBadge(ac)}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:4px;font-size:0.75rem">
+        <div>Closed: <strong>${trades.length}</strong></div>
+        <div>Open: <strong>${open.length}</strong></div>
+        <div>Win Rate: <strong class="${wr !== null ? (wr >= 55 ? 'pos' : wr >= 45 ? '' : 'neg') : ''}">${wr !== null ? wr.toFixed(1) + '%' : '--'}</strong></div>
+        <div>Avg PnL: <strong class="${pnlClass(avgPnl)}">${avgPnl >= 0 ? '+' : ''}${avgPnl.toFixed(2)}%</strong></div>
+        <div>Total PnL: <strong class="${pnlClass(totalPnl)}">${totalPnl >= 0 ? '+' : ''}${totalPnl.toFixed(2)}%</strong></div>
+        <div>Certainty: <strong style="color:${certColor}">${certainty}</strong></div>
+      </div>
+    </div>`;
+  });
+  html += '</div>';
   return html;
 }
 
@@ -715,6 +842,12 @@ function buildPortfolioCard(p, idx) {
           <div class="mini-stat"><div class="ms-label" title="Total slippage cost: the difference between expected and actual execution prices. Deducted from equity.">Slippage</div><div class="ms-val neg">${fmtUsd(p.total_slippage)}</div></div>
         </div>
 
+        ${buildStrategyBreakdown(p.closed, p.positions)}
+        ${buildAssetClassBreakdown(p.closed, p.positions)}
+
+        <div class="section-title">Filter by Asset Class</div>
+        ${buildAssetClassFilter(p.id, p.positions, p.closed)}
+
         <div class="section-title">Active Holdings (${p.positions.length})</div>
         ${buildHoldingsTable(p.positions)}
 
@@ -740,6 +873,95 @@ function toggleCard(id) {
     const p = allPortfolios.find(x => x.id === id);
     if (p) buildEquityChart(p.equity_history, `chart_${id}`);
   }
+}
+
+function renderGlobalAnalytics() {
+  const container = document.getElementById('globalAnalytics');
+  // Aggregate all closed trades across all portfolios
+  const allClosed = [];
+  const allOpen = [];
+  allPortfolios.forEach(p => {
+    (p.closed || []).forEach(t => allClosed.push(t));
+    (p.positions || []).forEach(pos => allOpen.push(pos));
+  });
+  if (allClosed.length === 0 && allOpen.length === 0) { container.innerHTML = ''; return; }
+
+  // --- Per Asset Class Summary ---
+  const acList = ['CRYPTO','EQUITY','FOREX','FUTURES','ETF','PENNY_STOCK','MEMECOIN'];
+  const acStats = {};
+  acList.forEach(ac => {
+    const trades = allClosed.filter(t => t.asset_class === ac);
+    const open = allOpen.filter(p => p.asset_class === ac);
+    const wins = trades.filter(t => (t.pnl_pct || 0) > 0).length;
+    const wr = trades.length > 0 ? wins / trades.length : null;
+    const totalPnl = trades.reduce((s, t) => s + (t.pnl_pct || 0), 0);
+    const avgPnl = trades.length > 0 ? totalPnl / trades.length : 0;
+    // Certainty
+    let cert = 'NONE', certColor = '#555';
+    if (trades.length >= 20 && wr >= 0.58) { cert = 'HIGH'; certColor = 'var(--green)'; }
+    else if (trades.length >= 10 && wr >= 0.52) { cert = 'MEDIUM'; certColor = 'var(--yellow)'; }
+    else if (trades.length >= 3) { cert = 'LOW'; certColor = 'var(--red)'; }
+    acStats[ac] = { trades: trades.length, open: open.length, wins, wr, totalPnl, avgPnl, cert, certColor };
+  });
+
+  // --- Per Strategy Top 10 ---
+  const byStrat = {};
+  allClosed.forEach(t => {
+    const s = t.strategy || 'unknown';
+    if (!byStrat[s]) byStrat[s] = { trades: 0, wins: 0, pnlSum: 0, byAC: {} };
+    byStrat[s].trades++;
+    if ((t.pnl_pct || 0) > 0) byStrat[s].wins++;
+    byStrat[s].pnlSum += (t.pnl_pct || 0);
+    const ac = t.asset_class || 'UNKNOWN';
+    if (!byStrat[s].byAC[ac]) byStrat[s].byAC[ac] = 0;
+    byStrat[s].byAC[ac]++;
+  });
+  const topStrats = Object.entries(byStrat)
+    .filter(([, d]) => d.trades >= 2)
+    .map(([name, d]) => ({ name, ...d, wr: d.wins / d.trades, avgPnl: d.pnlSum / d.trades }))
+    .sort((a, b) => b.wr - a.wr)
+    .slice(0, 15);
+
+  const hasData = acList.some(ac => acStats[ac].trades > 0 || acStats[ac].open > 0);
+  if (!hasData) { container.innerHTML = ''; return; }
+
+  container.innerHTML = `
+    <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:1.2rem;margin-bottom:1rem">
+      <h3 style="font-size:1.1rem;margin-bottom:12px;background:linear-gradient(135deg,var(--cyan),var(--purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent">
+        Asset Class Predictability Overview (All Portfolios)
+      </h3>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px">
+        ${acList.filter(ac => acStats[ac].trades > 0 || acStats[ac].open > 0).map(ac => {
+          const s = acStats[ac];
+          return `<div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px">
+            <div style="margin-bottom:4px">${acBadge(ac)}</div>
+            <div style="font-size:1.4rem;font-weight:800;${s.wr !== null ? (s.wr >= 0.55 ? 'color:var(--green)' : s.wr >= 0.45 ? 'color:var(--yellow)' : 'color:var(--red)') : ''}">${s.wr !== null ? (s.wr * 100).toFixed(1) + '%' : '--'}</div>
+            <div style="font-size:0.7rem;color:var(--text-muted)">Win Rate (${s.trades} trades)</div>
+            <div style="font-size:0.72rem;margin-top:4px">Open: ${s.open} · Avg PnL: <span class="${pnlClass(s.avgPnl)}">${s.avgPnl >= 0 ? '+' : ''}${s.avgPnl.toFixed(2)}%</span></div>
+            <div style="font-size:0.72rem">Certainty: <strong style="color:${s.certColor}">${s.cert}</strong></div>
+          </div>`;
+        }).join('')}
+      </div>
+
+      ${topStrats.length > 0 ? `
+      <h3 style="font-size:1rem;margin:16px 0 8px;color:var(--text-dim)">Top Strategies (All Portfolios, 2+ trades)</h3>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Rank</th><th>Strategy</th><th>Trades</th><th>Win Rate</th><th>Avg PnL</th><th>Asset Classes</th></tr></thead>
+        <tbody>${topStrats.map((s, i) => {
+          const wrCls = s.wr >= 0.6 ? 'pos' : s.wr >= 0.45 ? '' : 'neg';
+          const acTags = Object.entries(s.byAC).map(([ac, ct]) => acBadge(ac) + `<span style="font-size:0.6rem;margin-left:2px">(${ct})</span>`).join(' ');
+          return `<tr>
+            <td style="font-weight:700">#${i + 1}</td>
+            <td style="font-size:0.75rem"><strong>${s.name}</strong></td>
+            <td>${s.trades}</td>
+            <td class="${wrCls}" style="font-weight:700">${(s.wr * 100).toFixed(1)}%</td>
+            <td class="${pnlClass(s.avgPnl)}">${s.avgPnl >= 0 ? '+' : ''}${s.avgPnl.toFixed(2)}%</td>
+            <td style="font-size:0.7rem">${acTags}</td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table></div>` : ''}
+    </div>
+  `;
 }
 
 function renderPortfolios() {
@@ -1522,6 +1744,7 @@ async function init() {
     });
 
     buildSummary(allPortfolios);
+    renderGlobalAnalytics();
     renderPortfolios();
 
   } catch (err) {
