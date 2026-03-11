@@ -3977,7 +3977,7 @@ function render() {{
 
   // Leaderboard table
   html += '<h2>Portfolio Leaderboard & Risk Matrix</h2>';
-  html += '<table><thead><tr><th>#</th><th>Portfolio</th><th>Method</th><th class="num">Equity</th><th class="num">P/L %</th><th class="num">WR</th><th class="num">Trades</th><th class="num">Sharpe(7d)</th><th class="num">Sortino(7d)</th><th class="num">VaR(99%)</th><th class="num">Max DD</th><th class="num">PF</th><th class="num">Comm</th><th>Status</th><th>Resets</th></tr></thead><tbody>';
+  html += '<table><thead><tr><th>#</th><th>Portfolio</th><th>Method</th><th class="num">Equity</th><th class="num">P/L %</th><th class="num">WR</th><th class="num">Trades</th><th class="num" title="Sharpe Ratio (7-day rolling): Measures risk-adjusted return.">Sharpe(7d)</th><th class="num" title="Sortino Ratio (7-day rolling): (Return - Target) / Downside Deviation.">Sortino(7d)</th><th class="num" title="Value at Risk (99%): Maximum expected loss over a set period with 99% confidence.">VaR(99%)</th><th class="num">Max DD</th><th class="num">PF</th><th class="num">Comm</th><th>Status</th><th>Resets</th></tr></thead><tbody>';
   filteredRanking.forEach((r, i) => {{
     const port = allPorts.find(p => p.id === r.id);
     const pnlCls = r.pnl_pct >= 0 ? 'pnl-pos' : 'pnl-neg';
