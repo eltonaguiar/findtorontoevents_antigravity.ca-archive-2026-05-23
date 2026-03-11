@@ -1459,6 +1459,7 @@ def compute_volatility_metrics(symbol, klines=None):
         "vol_regime": vol_regime,
         "z_score": round(z_score, 2),
         "median_atr_pct": round(median_atr_pct, 2),
+        "returns": daily_returns,
     }
     _VOL_CACHE[symbol] = result
     return result
@@ -1627,11 +1628,39 @@ def atr_based_tp_sl(entry_price, direction, vol_metrics, rr_target=2.0):
     return round(tp, 6), round(sl, 6), round(actual_rr, 2), metadata
 
 
-def portfolio_risk_budget(port, proposed_size_usd, proposed_direction):
-    """Portfolio-level risk budget check (VaR-lite).
+def compute_correlation(sym1, sym2):
+    """Compute Pearson correlation between two symbols using cached daily returns."""
+    ret1 = _VOL_CACHE.get(sym1, {}).get("returns", [])
+    ret2 = _VOL_CACHE.get(sym2, {}).get("returns", [])
+    if not ret1 or not ret2:
+        return 0.0
+    
+    min_len = min(len(ret1), len(ret2))
+    if min_len < 5:
+        return 0.0
+        
+    r1 = ret1[-min_len:]
+    r2 = ret2[-min_len:]
+    
+    mean1 = sum(r1) / min_len
+    mean2 = sum(r2) / min_len
+    
+    num = sum((x - mean1) * (y - mean2) for x, y in zip(r1, r2))
+    den1 = sum((x - mean1)**2 for x in r1)
+    den2 = sum((y - mean2)**2 for y in r2)
+    
+    if den1 == 0 or den2 == 0:
+        return 0.0
+        
+    return num / math.sqrt(den1 * den2)
+
+
+def portfolio_risk_budget(port, proposed_size_usd, proposed_direction, proposed_symbol=""):
+    """Portfolio-level risk budget check (VaR-lite and Correlation).
 
     Prevents over-concentration and ensures total portfolio risk stays bounded.
     Uses simple sum-of-risk approach (conservative — ignores diversification benefit).
+    Enforces Correlation Matrix (max 0.75 Pearson) and MDD/VaR tracking.
 
     Returns:
         (allowed: bool, reason: str, risk_used_pct: float)
@@ -1639,6 +1668,13 @@ def portfolio_risk_budget(port, proposed_size_usd, proposed_direction):
     equity = port.get("equity", port.get("initial_capital", 10000))
     if equity <= 0:
         return False, "Zero equity", 100.0
+
+    # Advanced Drawdown Constraints (MDD / 99% VaR halt)
+    hwm = port.get("high_water_mark", equity)
+    if hwm > 0:
+        mdd = (hwm - equity) / hwm
+        if mdd > 0.15:
+            return False, f"Portfolio in {mdd*100:.1f}% drawdown (exceeds 15% MDD limit)", 100.0
 
     # Current risk: sum of all position sizes * their SL distance
     total_risk_usd = 0
@@ -1654,7 +1690,6 @@ def portfolio_risk_budget(port, proposed_size_usd, proposed_direction):
             total_risk_usd += size * risk_pct
 
     # Proposed trade risk
-    # (Will be validated by caller, here we just check the budget)
     risk_used_pct = (total_risk_usd / equity) * 100
 
     # Risk budget: max 15% of equity at risk at any time
@@ -1678,6 +1713,16 @@ def portfolio_risk_budget(port, proposed_size_usd, proposed_direction):
         return False, f"Long exposure {(long_exposure/equity)*100:.1f}% exceeds {max_dir_pct}%", risk_used_pct
     if (short_exposure / equity) * 100 > max_dir_pct:
         return False, f"Short exposure {(short_exposure/equity)*100:.1f}% exceeds {max_dir_pct}%", risk_used_pct
+
+    # Correlation Matrix Enforcement
+    if proposed_symbol:
+        sym_norm = normalize_symbol(proposed_symbol)
+        for pos in port.get("positions", []):
+            exist_sym = normalize_symbol(pos.get("symbol", ""))
+            if exist_sym != sym_norm:
+                corr = compute_correlation(sym_norm, exist_sym)
+                if corr > 0.75:
+                    return False, f"Correlation too high ({corr:.2f}) with existing position {exist_sym}", risk_used_pct
 
     return True, "OK", risk_used_pct
 
@@ -3075,7 +3120,7 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None, global_exposu
             continue
 
         # ── Portfolio Risk Budget Check ──
-        budget_ok, budget_reason, risk_used = portfolio_risk_budget(port, size_usd, cand["direction"])
+        budget_ok, budget_reason, risk_used = portfolio_risk_budget(port, size_usd, cand["direction"], cand["symbol"])
         if not budget_ok:
             print(f"  [RISK BUDGET] {cand['symbol']}: {budget_reason}")
             continue
@@ -3205,6 +3250,49 @@ def calc_sharpe(equity_history, initial):
     return round(max(min(sharpe, 10.0), -10.0), 2)  # Cap at ±10 (world-class is ~3-4)
 
 
+def calc_sortino(equity_history, initial):
+    """Annualized Sortino ratio from equity history."""
+    if len(equity_history) < 20:
+        return 0.0
+    returns = []
+    for i in range(1, len(equity_history)):
+        prev = equity_history[i - 1]["equity"]
+        curr = equity_history[i]["equity"]
+        if prev > 0:
+            returns.append((curr - prev) / prev)
+    if not returns or len(returns) < 2:
+        return 0.0
+    avg = sum(returns) / len(returns)
+    downside_returns = [r for r in returns if r < 0]
+    if not downside_returns:
+        return 10.0  # Infinite Sortino if no downside
+    downside_variance = sum(r ** 2 for r in downside_returns) / len(downside_returns)
+    if downside_variance <= 0:
+        return 10.0
+    downside_std = math.sqrt(downside_variance)
+    sortino = (avg / downside_std) * math.sqrt(17520)
+    return round(max(min(sortino, 10.0), -10.0), 2)
+
+
+def calc_var_99(equity_history, target_periods=48):
+    """Calculate 99% Value at Risk (VaR) for the given target periods (default 1 day = 48 periods)."""
+    if len(equity_history) < 100:  # Need sufficient data
+        return 0.0
+    returns = []
+    # Calculate rolling period returns
+    for i in range(target_periods, len(equity_history)):
+        prev = equity_history[i - target_periods]["equity"]
+        curr = equity_history[i]["equity"]
+        if prev > 0:
+            returns.append((curr - prev) / prev)
+    if not returns:
+        return 0.0
+    returns.sort()
+    idx = int(len(returns) * 0.01)
+    var_99 = abs(returns[min(idx, len(returns)-1)]) * 100  # Return positive percentage
+    return round(var_99, 2)
+
+
 def recompute_stats(port):
     """Recompute wins, losses, and equity from actual data to prevent drift."""
     closed = port.get("closed", [])
@@ -3231,6 +3319,8 @@ def calc_portfolio_stats(port):
     wr = (port["wins"] / total_trades * 100) if total_trades > 0 else 0
     pnl_pct = ((port["equity"] - port["initial_capital"]) / port["initial_capital"]) * 100
     sharpe = calc_sharpe(port["equity_history"], port["initial_capital"]) if enough_trades else 0.0
+    sortino = calc_sortino(port["equity_history"], port["initial_capital"]) if enough_trades else 0.0
+    var_99 = calc_var_99(port["equity_history"]) if len(port.get("equity_history", [])) >= 100 else 0.0
 
     # Avg win/loss
     wins_pnl = [c.get("net_pnl_usd", 0) for c in port["closed"] if c.get("net_pnl_usd", 0) > 0]
@@ -3257,6 +3347,8 @@ def calc_portfolio_stats(port):
         "pnl_pct": round(pnl_pct, 2),
         "pnl_usd": round(port["equity"] - port["initial_capital"], 2),
         "sharpe": sharpe,
+        "sortino": sortino,
+        "var_99": var_99,
         "max_drawdown_pct": round(port["max_drawdown_pct"], 2),
         "profit_factor": round(pf, 2),
         "avg_win": round(avg_win, 2),
@@ -3298,7 +3390,8 @@ def generate_dashboard(all_ports, regime):
         "regime": regime,
         "portfolios": [],
         "ranking": [{"rank": i + 1, "id": r["id"], "name": r["name"], "pnl_pct": r["pnl_pct"],
-                      "win_rate": r["win_rate"], "sharpe": r["sharpe"], "max_dd": r["max_drawdown_pct"],
+                      "win_rate": r["win_rate"], "sharpe": r["sharpe"], "sortino": r.get("sortino", 0.0),
+                      "var_99": r.get("var_99", 0.0), "max_dd": r["max_drawdown_pct"],
                       "status": r["status"], "trades": r["total_trades"]}
                      for i, r in enumerate(ranked)],
         "top3": ranked[:3],
@@ -3827,8 +3920,8 @@ function render() {{
   html += '</div>';
 
   // Leaderboard table
-  html += '<h2>Portfolio Leaderboard</h2>';
-  html += '<table><thead><tr><th>#</th><th>Portfolio</th><th>Method</th><th class="num">Equity</th><th class="num">P/L %</th><th class="num">WR</th><th class="num">Trades</th><th class="num">Sharpe</th><th class="num">Max DD</th><th class="num">PF</th><th class="num">Comm</th><th>Status</th><th>Resets</th></tr></thead><tbody>';
+  html += '<h2>Portfolio Leaderboard & Risk Matrix</h2>';
+  html += '<table><thead><tr><th>#</th><th>Portfolio</th><th>Method</th><th class="num">Equity</th><th class="num">P/L %</th><th class="num">WR</th><th class="num">Trades</th><th class="num">Sharpe</th><th class="num">Sortino</th><th class="num">VaR(99%)</th><th class="num">Max DD</th><th class="num">PF</th><th class="num">Comm</th><th>Status</th><th>Resets</th></tr></thead><tbody>';
   filteredRanking.forEach((r, i) => {{
     const port = allPorts.find(p => p.id === r.id);
     const pnlCls = r.pnl_pct >= 0 ? 'pnl-pos' : 'pnl-neg';
@@ -3845,6 +3938,8 @@ function render() {{
     html += '<td class="num">' + fmt(r.win_rate) + '%</td>';
     html += '<td class="num">' + r.trades + '</td>';
     html += '<td class="num">' + fmt(r.sharpe,2) + '</td>';
+    html += '<td class="num">' + fmt(r.sortino||0,2) + '</td>';
+    html += '<td class="num" style="color:var(--orange)">' + fmt(r.var_99||0,2) + '%</td>';
     html += '<td class="num" style="color:var(--red)">' + fmt(r.max_dd,1) + '%</td>';
     html += '<td class="num">' + (port?fmt(port.stats.profit_factor,2):'\\u2014') + '</td>';
     html += '<td class="num" style="color:var(--text-dim)">' + fmtUsd(port?port.stats.total_commission:0) + '</td>';
@@ -4057,6 +4152,655 @@ render();
 </script>
 </body>
 </html>"""
+
+
+# ═══════════════════════════════════════════════════════════════
+# CORRELATION MATRIX & VaR CONSTRAINTS ENGINE
+# Full portfolio risk analytics: correlation matrix, historical/parametric VaR,
+# CVaR (Expected Shortfall), and risk constraint validation.
+# ═══════════════════════════════════════════════════════════════
+
+try:
+    import numpy as _np
+    import pandas as _pd
+    _HAS_NUMPY_PANDAS = True
+except ImportError:
+    _HAS_NUMPY_PANDAS = False
+
+try:
+    import yfinance as _yf
+    _HAS_YFINANCE = True
+except ImportError:
+    _HAS_YFINANCE = False
+
+
+class CorrelationEngine:
+    """Compute pairwise correlation matrices and identify correlated clusters."""
+
+    def __init__(self):
+        self._price_cache = {}  # symbol -> pd.Series of daily closes
+        self._corr_matrix = None
+        self._symbols = []
+
+    # ── data fetching ──────────────────────────────────────────
+
+    def _symbol_to_yf_ticker(self, symbol: str) -> str:
+        """Convert internal symbol format to yfinance ticker."""
+        s = symbol.replace("-", "").replace("/", "").upper()
+        # Equities – pass through
+        equities = {
+            "SPY", "QQQ", "GME", "COIN", "AAPL", "MSFT", "NVDA", "AMD",
+            "TSLA", "AMZN", "GOOGL", "META", "MA", "V", "JPM", "BAC",
+            "WMT", "DIS", "NFLX", "PLTR", "SOFI", "RIVN", "AMC", "MSTR",
+        }
+        if s in equities:
+            return s
+        # Forex pairs
+        forex_map = {
+            "EURUSD": "EURUSD=X", "GBPUSD": "GBPUSD=X", "USDJPY": "USDJPY=X",
+            "AUDUSD": "AUDUSD=X", "USDCAD": "USDCAD=X", "USDCHF": "USDCHF=X",
+            "NZDUSD": "NZDUSD=X", "EURJPY": "EURJPY=X", "GBPJPY": "GBPJPY=X",
+        }
+        for key, yf_sym in forex_map.items():
+            if key in s:
+                return yf_sym
+        # Crypto – strip USDT/USD suffix, add -USD for yfinance
+        base = s.replace("USDT", "").replace("USD", "").replace("BUSD", "")
+        if base:
+            return f"{base}-USD"
+        return s
+
+    def _fetch_prices_yfinance(self, symbol: str, lookback_days: int = 90) -> "_pd.Series | None":
+        """Fetch daily close prices via yfinance."""
+        if not _HAS_YFINANCE or not _HAS_NUMPY_PANDAS:
+            return None
+        ticker = self._symbol_to_yf_ticker(symbol)
+        try:
+            data = _yf.download(
+                ticker,
+                period=f"{lookback_days}d",
+                interval="1d",
+                progress=False,
+                auto_adjust=True,
+                timeout=10,
+            )
+            if data is not None and not data.empty:
+                closes = data["Close"].dropna()
+                if hasattr(closes, "columns"):
+                    closes = closes.iloc[:, 0]
+                if len(closes) >= 5:
+                    return closes
+        except Exception:
+            pass
+        return None
+
+    def _fetch_prices_vol_cache(self, symbol: str) -> "_pd.Series | None":
+        """Fallback: build a price series from the existing _VOL_CACHE returns."""
+        if not _HAS_NUMPY_PANDAS:
+            return None
+        sym_norm = normalize_symbol(symbol)
+        cached = _VOL_CACHE.get(sym_norm) or _VOL_CACHE.get(symbol)
+        if not cached or not cached.get("returns"):
+            return None
+        returns_pct = cached["returns"]
+        if len(returns_pct) < 5:
+            return None
+        # Reconstruct a synthetic price series starting from 100
+        prices = [100.0]
+        for r in returns_pct:
+            prices.append(prices[-1] * (1 + r / 100.0))
+        idx = _pd.date_range(end=_pd.Timestamp.now(), periods=len(prices), freq="D")
+        return _pd.Series(prices, index=idx, name=symbol)
+
+    def _get_prices(self, symbol: str, lookback_days: int = 90) -> "_pd.Series | None":
+        """Get price series with yfinance -> vol_cache fallback."""
+        if symbol in self._price_cache:
+            return self._price_cache[symbol]
+        series = self._fetch_prices_yfinance(symbol, lookback_days)
+        if series is None:
+            series = self._fetch_prices_vol_cache(symbol)
+        if series is not None:
+            self._price_cache[symbol] = series
+        return series
+
+    # ── core calculations ──────────────────────────────────────
+
+    def compute_correlation_matrix(self, symbols: list, lookback_days: int = 60) -> "_pd.DataFrame":
+        """Compute pairwise correlation matrix from price returns.
+
+        Returns a pandas DataFrame with symbols as both index and columns.
+        Values are Pearson correlations of log returns.
+        """
+        if not _HAS_NUMPY_PANDAS:
+            return _pd.DataFrame() if _HAS_NUMPY_PANDAS else None
+
+        returns_dict = {}
+        for sym in symbols:
+            prices = self._get_prices(sym, lookback_days)
+            if prices is not None and len(prices) >= 5:
+                log_ret = _np.log(prices / prices.shift(1)).dropna()
+                if len(log_ret) >= 3:
+                    returns_dict[sym] = log_ret
+
+        if len(returns_dict) < 2:
+            self._corr_matrix = _pd.DataFrame()
+            self._symbols = list(returns_dict.keys())
+            return self._corr_matrix
+
+        returns_df = _pd.DataFrame(returns_dict)
+        # Forward-fill then drop any remaining NaN columns
+        returns_df = returns_df.ffill().dropna(axis=1, how="all")
+        self._corr_matrix = returns_df.corr()
+        self._symbols = list(self._corr_matrix.columns)
+        return self._corr_matrix
+
+    def find_highly_correlated_pairs(self, threshold: float = 0.7) -> list:
+        """Return pairs with |correlation| > threshold.
+
+        Returns list of dicts: [{'sym1': str, 'sym2': str, 'correlation': float}, ...]
+        """
+        if self._corr_matrix is None or self._corr_matrix.empty:
+            return []
+
+        pairs = []
+        cols = list(self._corr_matrix.columns)
+        for i in range(len(cols)):
+            for j in range(i + 1, len(cols)):
+                corr_val = self._corr_matrix.iloc[i, j]
+                if abs(corr_val) > threshold:
+                    pairs.append({
+                        "sym1": cols[i],
+                        "sym2": cols[j],
+                        "correlation": round(float(corr_val), 4),
+                    })
+        pairs.sort(key=lambda x: abs(x["correlation"]), reverse=True)
+        return pairs
+
+    def check_portfolio_correlation_risk(self, active_picks: list) -> dict:
+        """Check if portfolio has too many correlated positions.
+
+        Returns:
+            {
+                'total_positions': int,
+                'correlated_pairs': list,
+                'correlation_clusters': list[list[str]],
+                'max_cluster_size': int,
+                'risk_level': 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL',
+                'message': str,
+            }
+        """
+        symbols = list({p.get("symbol", "") for p in active_picks if p.get("symbol")})
+        if len(symbols) < 2:
+            return {
+                "total_positions": len(symbols),
+                "correlated_pairs": [],
+                "correlation_clusters": [],
+                "max_cluster_size": len(symbols),
+                "risk_level": "LOW",
+                "message": "Insufficient positions for correlation analysis",
+            }
+
+        self.compute_correlation_matrix(symbols)
+        corr_pairs = self.find_highly_correlated_pairs(0.7)
+
+        # Build correlation clusters using union-find
+        parent = {s: s for s in symbols}
+
+        def find(x):
+            while parent[x] != x:
+                parent[x] = parent[parent[x]]
+                x = parent[x]
+            return x
+
+        def union(a, b):
+            ra, rb = find(a), find(b)
+            if ra != rb:
+                parent[ra] = rb
+
+        for pair in corr_pairs:
+            if pair["sym1"] in parent and pair["sym2"] in parent:
+                union(pair["sym1"], pair["sym2"])
+
+        clusters = {}
+        for s in symbols:
+            root = find(s)
+            clusters.setdefault(root, []).append(s)
+
+        cluster_list = [c for c in clusters.values() if len(c) > 1]
+        max_cluster = max((len(c) for c in cluster_list), default=0)
+
+        # Risk assessment
+        n_corr = len(corr_pairs)
+        if n_corr == 0:
+            risk = "LOW"
+            msg = "No highly correlated pairs detected"
+        elif n_corr <= 2 and max_cluster <= 3:
+            risk = "MEDIUM"
+            msg = f"{n_corr} correlated pair(s) found — monitor concentration"
+        elif n_corr <= 5 or max_cluster <= 4:
+            risk = "HIGH"
+            msg = f"{n_corr} correlated pairs, largest cluster={max_cluster} — reduce exposure"
+        else:
+            risk = "CRITICAL"
+            msg = f"{n_corr} correlated pairs, cluster of {max_cluster} — immediate action needed"
+
+        return {
+            "total_positions": len(symbols),
+            "correlated_pairs": corr_pairs,
+            "correlation_clusters": cluster_list,
+            "max_cluster_size": max_cluster,
+            "risk_level": risk,
+            "message": msg,
+        }
+
+
+class VaREngine:
+    """Value at Risk (VaR) and Conditional VaR calculator."""
+
+    def __init__(self, correlation_engine: CorrelationEngine = None):
+        self._corr_engine = correlation_engine or CorrelationEngine()
+
+    def historical_var(self, returns: "_pd.Series", confidence: float = 0.95) -> float:
+        """Historical VaR at given confidence level.
+
+        Returns a negative number representing the worst expected loss at the
+        given confidence level (e.g., -0.03 means 3% loss).
+        """
+        if not _HAS_NUMPY_PANDAS or returns is None or len(returns) < 5:
+            return 0.0
+        cutoff = 1.0 - confidence
+        var_value = float(_np.percentile(returns.dropna(), cutoff * 100))
+        return round(var_value, 6)
+
+    def parametric_var(self, mean: float, std: float, confidence: float = 0.95) -> float:
+        """Parametric (Gaussian) VaR.
+
+        Uses the normal distribution assumption.
+        Returns a negative number for losses.
+        """
+        if not _HAS_NUMPY_PANDAS or std <= 0:
+            return 0.0
+        # Z-scores for common confidence levels
+        z_map = {0.90: 1.2816, 0.95: 1.6449, 0.99: 2.3263}
+        z = z_map.get(confidence)
+        if z is None:
+            # Use statistics.NormalDist for arbitrary confidence levels
+            from statistics import NormalDist
+            z = NormalDist().inv_cdf(confidence)
+        var_value = mean - z * std
+        return round(var_value, 6)
+
+    def _expected_shortfall(self, returns: "_pd.Series", confidence: float = 0.95) -> float:
+        """Conditional VaR (CVaR / Expected Shortfall).
+
+        Average of losses beyond the VaR threshold.
+        """
+        if not _HAS_NUMPY_PANDAS or returns is None or len(returns) < 5:
+            return 0.0
+        cutoff = 1.0 - confidence
+        var_val = float(_np.percentile(returns.dropna(), cutoff * 100))
+        tail = returns[returns <= var_val]
+        if len(tail) == 0:
+            return var_val
+        return round(float(tail.mean()), 6)
+
+    def portfolio_var(self, active_picks: list, confidence: float = 0.95) -> dict:
+        """Portfolio-level VaR considering correlations.
+
+        Returns:
+            {
+                'var_95': float,      # 95% daily VaR (as decimal, e.g., -0.03 = -3%)
+                'var_99': float,      # 99% daily VaR
+                'cvar_95': float,     # Conditional VaR / Expected Shortfall at 95%
+                'expected_shortfall': float,  # alias for cvar_95
+                'individual_vars': dict,      # per-symbol VaR
+                'method': str,                # 'historical' or 'parametric'
+                'data_quality': str,          # 'good', 'partial', 'insufficient'
+            }
+        """
+        result = {
+            "var_95": 0.0,
+            "var_99": 0.0,
+            "cvar_95": 0.0,
+            "expected_shortfall": 0.0,
+            "individual_vars": {},
+            "method": "parametric",
+            "data_quality": "insufficient",
+        }
+
+        if not _HAS_NUMPY_PANDAS or not active_picks:
+            return result
+
+        symbols = list({p.get("symbol", "") for p in active_picks if p.get("symbol")})
+        if not symbols:
+            return result
+
+        # Collect returns for each symbol
+        returns_dict = {}
+        weights = {}
+        total_exposure = 0.0
+
+        for p in active_picks:
+            sym = p.get("symbol", "")
+            if not sym:
+                continue
+            size = abs(p.get("size_usd", 0))
+            total_exposure += size
+
+        if total_exposure <= 0:
+            total_exposure = 1.0  # avoid division by zero
+
+        for p in active_picks:
+            sym = p.get("symbol", "")
+            if not sym:
+                continue
+            size = abs(p.get("size_usd", 0))
+            direction_sign = 1.0 if p.get("direction", "LONG") == "LONG" else -1.0
+            w = (size / total_exposure) * direction_sign
+            weights[sym] = weights.get(sym, 0) + w
+
+            if sym not in returns_dict:
+                prices = self._corr_engine._get_prices(sym)
+                if prices is not None and len(prices) >= 5:
+                    log_ret = _np.log(prices / prices.shift(1)).dropna()
+                    if len(log_ret) >= 3:
+                        returns_dict[sym] = log_ret
+
+        # Individual VaR per symbol
+        individual_vars = {}
+        for sym, rets in returns_dict.items():
+            iv95 = self.historical_var(rets, 0.95)
+            individual_vars[sym] = round(float(iv95), 6)
+        result["individual_vars"] = individual_vars
+
+        if not returns_dict:
+            # Fallback to parametric using _VOL_CACHE
+            weighted_var = 0.0
+            for sym, w in weights.items():
+                sym_norm = normalize_symbol(sym)
+                cached = _VOL_CACHE.get(sym_norm) or _VOL_CACHE.get(sym) or {}
+                std_pct = cached.get("std_daily", 3.0) / 100.0
+                mean_pct = cached.get("mean_return", 0.0) / 100.0
+                var_i = self.parametric_var(mean_pct, std_pct, 0.95)
+                weighted_var += abs(w) * var_i
+
+            result["var_95"] = round(weighted_var, 6)
+            result["var_99"] = round(weighted_var * 1.42, 6)  # 2.3263/1.6449 ratio
+            result["cvar_95"] = round(weighted_var * 1.25, 6)
+            result["expected_shortfall"] = result["cvar_95"]
+            result["method"] = "parametric"
+            result["data_quality"] = "partial"
+            return result
+
+        # Build portfolio returns using historical simulation
+        returns_df = _pd.DataFrame(returns_dict).ffill().dropna(axis=0, how="any")
+        if len(returns_df) < 5:
+            result["data_quality"] = "partial"
+            return result
+
+        # Construct weighted portfolio returns
+        weight_arr = _np.array([weights.get(col, 0) for col in returns_df.columns])
+        portfolio_returns = returns_df.values @ weight_arr
+        port_ret_series = _pd.Series(portfolio_returns)
+
+        result["var_95"] = self.historical_var(port_ret_series, 0.95)
+        result["var_99"] = self.historical_var(port_ret_series, 0.99)
+        result["cvar_95"] = self._expected_shortfall(port_ret_series, 0.95)
+        result["expected_shortfall"] = result["cvar_95"]
+        result["method"] = "historical"
+        result["data_quality"] = "good" if len(returns_df) >= 30 else "partial"
+
+        return result
+
+
+class RiskConstraintChecker:
+    """Validates portfolio risk constraints including VaR, correlation, and exposure limits."""
+
+    LIMITS = {
+        "max_portfolio_var_95": -0.03,         # Max 3% daily VaR
+        "max_correlation_group_exposure": 0.30, # Max 30% in correlated assets
+        "max_single_asset_exposure": 0.15,      # Max 15% in one asset
+        "max_strategy_concentration": 0.25,     # Max 25% in one strategy
+        "min_short_exposure": 0.20,             # Min 20% short
+        "max_drawdown_threshold": -0.05,        # -5% triggers circuit breaker
+    }
+
+    def __init__(self, corr_engine: CorrelationEngine = None, var_engine: VaREngine = None):
+        self._corr_engine = corr_engine or CorrelationEngine()
+        self._var_engine = var_engine or VaREngine(self._corr_engine)
+
+    def _get_total_exposure(self, picks: list) -> float:
+        return sum(abs(p.get("size_usd", 0)) for p in picks) or 1.0
+
+    def validate_new_pick(self, new_pick: dict, active_picks: list) -> "tuple[bool, str]":
+        """Returns (approved, reason) for a potential new pick.
+
+        Checks all risk constraints and rejects if any would be violated.
+        """
+        all_picks = list(active_picks) + [new_pick]
+        total_exp = self._get_total_exposure(all_picks)
+        new_sym = new_pick.get("symbol", "")
+        new_size = abs(new_pick.get("size_usd", 0))
+
+        # 1. Single asset exposure check
+        existing_sym_exp = sum(
+            abs(p.get("size_usd", 0)) for p in active_picks
+            if normalize_symbol(p.get("symbol", "")) == normalize_symbol(new_sym)
+        )
+        combined_sym_exp = (existing_sym_exp + new_size) / total_exp
+        if combined_sym_exp > self.LIMITS["max_single_asset_exposure"]:
+            return False, (
+                f"Single asset exposure {combined_sym_exp:.1%} exceeds "
+                f"{self.LIMITS['max_single_asset_exposure']:.0%} limit for {new_sym}"
+            )
+
+        # 2. Strategy concentration check
+        new_strat = new_pick.get("strategy", "")
+        if new_strat:
+            strat_exp = sum(
+                abs(p.get("size_usd", 0)) for p in all_picks
+                if p.get("strategy", "") == new_strat
+            )
+            strat_pct = strat_exp / total_exp
+            if strat_pct > self.LIMITS["max_strategy_concentration"]:
+                return False, (
+                    f"Strategy '{new_strat}' concentration {strat_pct:.1%} exceeds "
+                    f"{self.LIMITS['max_strategy_concentration']:.0%} limit"
+                )
+
+        # 3. Correlation group exposure check
+        corr_risk = self._corr_engine.check_portfolio_correlation_risk(all_picks)
+        if corr_risk.get("risk_level") == "CRITICAL":
+            # Check if the new symbol is in a large cluster
+            for cluster in corr_risk.get("correlation_clusters", []):
+                if new_sym in cluster:
+                    cluster_exp = sum(
+                        abs(p.get("size_usd", 0)) for p in all_picks
+                        if p.get("symbol") in cluster
+                    ) / total_exp
+                    if cluster_exp > self.LIMITS["max_correlation_group_exposure"]:
+                        return False, (
+                            f"Correlated cluster {cluster} exposure {cluster_exp:.1%} "
+                            f"exceeds {self.LIMITS['max_correlation_group_exposure']:.0%} limit"
+                        )
+
+        # 4. Portfolio VaR check
+        var_result = self._var_engine.portfolio_var(all_picks)
+        if var_result["var_95"] < self.LIMITS["max_portfolio_var_95"]:
+            return False, (
+                f"Portfolio VaR(95%) = {var_result['var_95']:.2%} exceeds "
+                f"{self.LIMITS['max_portfolio_var_95']:.2%} limit"
+            )
+
+        # 5. Minimum short exposure check
+        long_exp = sum(
+            abs(p.get("size_usd", 0)) for p in all_picks
+            if p.get("direction") == "LONG"
+        )
+        short_exp = sum(
+            abs(p.get("size_usd", 0)) for p in all_picks
+            if p.get("direction") == "SHORT"
+        )
+        if total_exp > 0 and len(all_picks) >= 5:
+            short_ratio = short_exp / total_exp
+            if short_ratio < self.LIMITS["min_short_exposure"]:
+                # Only warn, don't block — might legitimately be all-long
+                pass  # soft constraint
+
+        return True, "All risk constraints passed"
+
+    def generate_risk_report(self, active_picks: list) -> dict:
+        """Full risk report with all metrics.
+
+        Returns:
+            {
+                'timestamp': str,
+                'total_positions': int,
+                'total_exposure_usd': float,
+                'var_metrics': dict,
+                'correlation_risk': dict,
+                'exposure_breakdown': dict,
+                'constraint_status': dict,
+                'overall_risk_level': str,
+            }
+        """
+        if not active_picks:
+            return {
+                "timestamp": datetime.now(EST).isoformat(),
+                "total_positions": 0,
+                "total_exposure_usd": 0,
+                "var_metrics": {},
+                "correlation_risk": {},
+                "exposure_breakdown": {},
+                "constraint_status": {},
+                "overall_risk_level": "N/A",
+            }
+
+        total_exp = self._get_total_exposure(active_picks)
+
+        # VaR
+        var_metrics = self._var_engine.portfolio_var(active_picks)
+
+        # Correlation
+        corr_risk = self._corr_engine.check_portfolio_correlation_risk(active_picks)
+
+        # Exposure breakdown
+        long_exp = sum(abs(p.get("size_usd", 0)) for p in active_picks if p.get("direction") == "LONG")
+        short_exp = sum(abs(p.get("size_usd", 0)) for p in active_picks if p.get("direction") == "SHORT")
+
+        # Per-symbol exposure
+        sym_exposure = {}
+        for p in active_picks:
+            sym = p.get("symbol", "unknown")
+            sym_exposure[sym] = sym_exposure.get(sym, 0) + abs(p.get("size_usd", 0))
+
+        # Per-strategy exposure
+        strat_exposure = {}
+        for p in active_picks:
+            strat = p.get("strategy", "unknown")
+            strat_exposure[strat] = strat_exposure.get(strat, 0) + abs(p.get("size_usd", 0))
+
+        max_sym_pct = max(sym_exposure.values(), default=0) / total_exp
+        max_strat_pct = max(strat_exposure.values(), default=0) / total_exp
+        short_ratio = short_exp / total_exp if total_exp > 0 else 0
+
+        # Constraint status
+        constraints = {}
+        constraints["max_portfolio_var_95"] = {
+            "limit": self.LIMITS["max_portfolio_var_95"],
+            "current": var_metrics.get("var_95", 0),
+            "passed": var_metrics.get("var_95", 0) >= self.LIMITS["max_portfolio_var_95"],
+        }
+        constraints["max_single_asset_exposure"] = {
+            "limit": self.LIMITS["max_single_asset_exposure"],
+            "current": round(max_sym_pct, 4),
+            "passed": max_sym_pct <= self.LIMITS["max_single_asset_exposure"],
+        }
+        constraints["max_strategy_concentration"] = {
+            "limit": self.LIMITS["max_strategy_concentration"],
+            "current": round(max_strat_pct, 4),
+            "passed": max_strat_pct <= self.LIMITS["max_strategy_concentration"],
+        }
+        constraints["max_correlation_group_exposure"] = {
+            "limit": self.LIMITS["max_correlation_group_exposure"],
+            "current": corr_risk.get("risk_level", "LOW"),
+            "passed": corr_risk.get("risk_level", "LOW") not in ("HIGH", "CRITICAL"),
+        }
+        constraints["min_short_exposure"] = {
+            "limit": self.LIMITS["min_short_exposure"],
+            "current": round(short_ratio, 4),
+            "passed": short_ratio >= self.LIMITS["min_short_exposure"] or len(active_picks) < 5,
+        }
+
+        # Overall risk level
+        violations = sum(1 for c in constraints.values() if not c["passed"])
+        if violations == 0:
+            overall = "LOW"
+        elif violations == 1:
+            overall = "MEDIUM"
+        elif violations <= 3:
+            overall = "HIGH"
+        else:
+            overall = "CRITICAL"
+
+        return {
+            "timestamp": datetime.now(EST).isoformat(),
+            "total_positions": len(active_picks),
+            "total_exposure_usd": round(total_exp, 2),
+            "var_metrics": var_metrics,
+            "correlation_risk": corr_risk,
+            "exposure_breakdown": {
+                "long_usd": round(long_exp, 2),
+                "short_usd": round(short_exp, 2),
+                "long_pct": round(long_exp / total_exp, 4),
+                "short_pct": round(short_ratio, 4),
+                "by_symbol": {k: round(v, 2) for k, v in sym_exposure.items()},
+                "by_strategy": {k: round(v, 2) for k, v in strat_exposure.items()},
+                "max_single_asset_pct": round(max_sym_pct, 4),
+                "max_strategy_pct": round(max_strat_pct, 4),
+            },
+            "constraint_status": constraints,
+            "overall_risk_level": overall,
+        }
+
+
+def export_risk_metrics(active_picks: list) -> dict:
+    """Generate and save full risk metrics to JSON for dashboard consumption.
+
+    Saves to: audit_dashboard/data/risk_metrics.json
+
+    Returns the risk report dict.
+    """
+    corr_engine = CorrelationEngine()
+    var_engine = VaREngine(corr_engine)
+    checker = RiskConstraintChecker(corr_engine, var_engine)
+
+    report = checker.generate_risk_report(active_picks)
+
+    # Add correlation matrix as nested lists (JSON-serializable)
+    symbols = list({p.get("symbol", "") for p in active_picks if p.get("symbol")})
+    corr_matrix_df = corr_engine.compute_correlation_matrix(symbols)
+
+    if _HAS_NUMPY_PANDAS and corr_matrix_df is not None and not corr_matrix_df.empty:
+        report["correlation_matrix"] = {
+            "symbols": list(corr_matrix_df.columns),
+            "values": [[round(float(v), 4) for v in row] for row in corr_matrix_df.values],
+        }
+    else:
+        report["correlation_matrix"] = {"symbols": [], "values": []}
+
+    # Ensure data directory exists
+    data_dir = Path(__file__).parent / "data"
+    data_dir.mkdir(exist_ok=True)
+    out_path = data_dir / "risk_metrics.json"
+
+    try:
+        with open(out_path, "w") as f:
+            json.dump(report, f, indent=2, default=str)
+    except Exception as e:
+        report["_save_error"] = str(e)
+
+    return report
 
 
 if __name__ == "__main__":

@@ -146,6 +146,24 @@ tr:hover td{background:rgba(255,255,255,0.02)}
 .rollup-stat .rs-label{font-size:0.7rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em}
 .rollup-stat .rs-val{font-size:1.3rem;font-weight:700;margin-top:0.2rem}
 
+/* Risk Management Panel */
+.risk-panel{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:1.2rem;margin-bottom:1rem}
+.risk-panel-title{font-size:1.1rem;font-weight:700;margin-bottom:12px;background:linear-gradient(135deg,var(--orange),var(--red));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;display:flex;align-items:center;gap:8px}
+.risk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.risk-card{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px}
+.risk-card .rc-label{font-size:0.7rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:4px}
+.risk-card .rc-val{font-size:1.4rem;font-weight:800}
+.risk-card .rc-sub{font-size:0.7rem;color:var(--text-dim);margin-top:2px}
+.regime-badge-lg{display:inline-block;padding:4px 12px;border-radius:6px;font-size:0.85rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em}
+.regime-bull{background:rgba(34,197,94,0.15);color:var(--green);border:1px solid rgba(34,197,94,0.3)}
+.regime-bear{background:rgba(239,68,68,0.15);color:var(--red);border:1px solid rgba(239,68,68,0.3)}
+.regime-chop{background:rgba(234,179,8,0.15);color:var(--yellow);border:1px solid rgba(234,179,8,0.3)}
+.exposure-bar{height:20px;border-radius:10px;overflow:hidden;display:flex;margin-top:6px}
+.exposure-long{background:var(--green);height:100%}
+.exposure-short{background:var(--red);height:100%}
+.exposure-cash{background:var(--border);height:100%}
+.corr-alert{background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);border-radius:6px;padding:8px 10px;margin-top:10px;font-size:0.8rem;color:var(--red)}
+
 /* Responsive */
 @media(max-width:768px){
   .summary-banner{grid-template-columns:repeat(2,1fr)}
@@ -180,6 +198,9 @@ tr:hover td{background:rgba(255,255,255,0.02)}
 
 <!-- Global Strategy + Asset Class Analytics -->
 <div id="globalAnalytics" style="max-width:1400px;margin:0 auto;padding:0 1.5rem"></div>
+
+<!-- Risk Management Panel -->
+<div id="riskPanel" style="max-width:1400px;margin:0 auto;padding:0 1.5rem"></div>
 
 <div class="controls">
   <div>
@@ -1879,6 +1900,118 @@ function buildPicksTableWithPortfolio(picks) {
   return html;
 }
 
+async function loadRiskMetrics() {
+  try {
+    const resp = await fetch('data/risk_metrics.json', { signal: AbortSignal.timeout(5000) });
+    if (!resp.ok) return null;
+    return await resp.json();
+  } catch(e) { return null; }
+}
+
+function renderRiskPanel(metrics) {
+  const container = document.getElementById('riskPanel');
+  if (!metrics || !container) return;
+
+  const regime = (metrics.regime || 'CHOP').toUpperCase();
+  const regimeClass = regime === 'BULL' || regime === 'BULLISH' ? 'regime-bull' : regime === 'BEAR' || regime === 'BEARISH' ? 'regime-bear' : 'regime-chop';
+  const regimeLabel = regime === 'BULLISH' ? 'BULL' : regime === 'BEARISH' ? 'BEAR' : regime;
+  const vix = metrics.vix != null ? metrics.vix.toFixed(1) : '--';
+
+  const var95 = metrics.var_95 != null ? metrics.var_95 : null;
+  const var99 = metrics.var_99 != null ? metrics.var_99 : null;
+  const cvar = metrics.cvar != null ? metrics.cvar : null;
+
+  const sharpe = metrics.sharpe != null ? metrics.sharpe : null;
+  const sortino = metrics.sortino != null ? metrics.sortino : null;
+  const calmar = metrics.calmar != null ? metrics.calmar : null;
+
+  const longPct = metrics.long_exposure_pct != null ? metrics.long_exposure_pct : 50;
+  const shortPct = metrics.short_exposure_pct != null ? metrics.short_exposure_pct : 0;
+  const cashPct = Math.max(0, 100 - longPct - shortPct);
+
+  function varColor(v) {
+    if (v == null) return 'var(--text-dim)';
+    const abs = Math.abs(v);
+    if (abs < 2) return 'var(--green)';
+    if (abs < 5) return 'var(--yellow)';
+    return 'var(--red)';
+  }
+  function ratioColor(v) {
+    if (v == null) return 'var(--text-dim)';
+    if (v > 1.0) return 'var(--green)';
+    if (v >= 0) return 'var(--yellow)';
+    return 'var(--red)';
+  }
+  function fmtVal(v, decimals) {
+    if (v == null) return '--';
+    return v.toFixed(decimals || 2);
+  }
+
+  const corrPairs = metrics.correlated_pairs || [];
+  const corrHtml = corrPairs.length > 0
+    ? `<div class="corr-alert">
+        <strong>Correlation Alert:</strong> ${corrPairs.length} pair${corrPairs.length > 1 ? 's' : ''} with &gt;70% correlation:
+        ${corrPairs.map(p => `<span style="color:var(--yellow);font-weight:600">${p.pair || p}</span>`).join(', ')}
+      </div>`
+    : '';
+
+  container.innerHTML = `
+    <div class="risk-panel">
+      <div class="risk-panel-title">
+        Risk Management
+        <span class="regime-badge-lg ${regimeClass}">${regimeLabel}</span>
+        <span style="font-size:0.75rem;color:var(--text-dim);font-weight:400;-webkit-text-fill-color:var(--text-dim)">VIX: ${vix}</span>
+      </div>
+      <div class="risk-grid">
+        <div class="risk-card">
+          <div class="rc-label">95% VaR (Daily)</div>
+          <div class="rc-val" style="color:${varColor(var95)}">${fmtVal(var95)}%</div>
+          <div class="rc-sub">Max expected daily loss (95% confidence)</div>
+        </div>
+        <div class="risk-card">
+          <div class="rc-label">99% VaR (Daily)</div>
+          <div class="rc-val" style="color:${varColor(var99)}">${fmtVal(var99)}%</div>
+          <div class="rc-sub">Extreme tail risk threshold</div>
+        </div>
+        <div class="risk-card">
+          <div class="rc-label">CVaR / Expected Shortfall</div>
+          <div class="rc-val" style="color:${varColor(cvar)}">${fmtVal(cvar)}%</div>
+          <div class="rc-sub">Average loss beyond VaR</div>
+        </div>
+        <div class="risk-card">
+          <div class="rc-label">Sharpe Ratio</div>
+          <div class="rc-val" style="color:${ratioColor(sharpe)}">${fmtVal(sharpe)}</div>
+          <div class="rc-sub">Risk-adjusted return (annualized)</div>
+        </div>
+        <div class="risk-card">
+          <div class="rc-label">Sortino Ratio</div>
+          <div class="rc-val" style="color:${ratioColor(sortino)}">${fmtVal(sortino)}</div>
+          <div class="rc-sub">Downside risk-adjusted return</div>
+        </div>
+        <div class="risk-card">
+          <div class="rc-label">Calmar Ratio</div>
+          <div class="rc-val" style="color:${ratioColor(calmar)}">${fmtVal(calmar)}</div>
+          <div class="rc-sub">Return / Max drawdown</div>
+        </div>
+        <div class="risk-card" style="grid-column:span 2">
+          <div class="rc-label">Long / Short / Cash Exposure</div>
+          <div class="exposure-bar">
+            <div class="exposure-long" style="width:${longPct}%" title="Long ${longPct.toFixed(1)}%"></div>
+            <div class="exposure-short" style="width:${shortPct}%" title="Short ${shortPct.toFixed(1)}%"></div>
+            <div class="exposure-cash" style="width:${cashPct.toFixed(1)}%" title="Cash ${cashPct.toFixed(1)}%"></div>
+          </div>
+          <div class="rc-sub" style="display:flex;gap:12px;margin-top:4px">
+            <span style="color:var(--green)">Long ${longPct.toFixed(1)}%</span>
+            <span style="color:var(--red)">Short ${shortPct.toFixed(1)}%</span>
+            <span style="color:var(--text-dim)">Cash ${cashPct.toFixed(1)}%</span>
+          </div>
+        </div>
+      </div>
+      ${corrHtml}
+    </div>
+  `;
+}
+
 async function init() {
   const grid = document.getElementById('portfolioGrid');
   grid.innerHTML = '<div class="loading"><div class="spinner"></div><div>Loading portfolio data...</div></div>';
@@ -1972,6 +2105,9 @@ async function init() {
     buildSummary(allPortfolios);
     renderGlobalAnalytics();
     renderPortfolios();
+
+    // Load risk metrics (non-blocking)
+    loadRiskMetrics().then(renderRiskPanel);
 
   } catch (err) {
     grid.innerHTML = '<div class="error-msg">Failed to load portfolio data: ' + err.message + '<br><br>Make sure <code>data/claudes_test_state.json</code> is accessible.</div>';
