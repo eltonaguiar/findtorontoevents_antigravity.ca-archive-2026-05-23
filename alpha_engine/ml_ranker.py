@@ -342,10 +342,10 @@ class MLSignalRanker:
 
         # Risk/reward bonus
         rr = signal.get("risk_reward", 1.5) or 1.5
-        if rr > 2.0:
-            score += 0.05
-        elif rr > 3.0:
+        if rr > 3.0:
             score += 0.10
+        elif rr > 2.0:
+            score += 0.05
 
         # RSI sweet spot (30-60 for buys = not overbought, not in freefall)
         rsi_val = signal.get("rsi_at_entry", 50) or 50
