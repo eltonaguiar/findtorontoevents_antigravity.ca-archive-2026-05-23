@@ -536,6 +536,19 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "cascade_volume_detector":          "volume",
     "dvol_extreme_buy":                 "volatility",
     "sector_momentum_7d":               "momentum",
+    # KIRA-inspired strategies (advanced_strategies.py)
+    "fractal_decay":                    "structure",
+    "swing_structure":                  "structure",
+    "kalman_filter_trend":              "trend",
+    "candle_momentum":                  "momentum",
+    "cusum_regime":                     "trend",
+    # DNA scalp variants (kira_dna_scalp_variants.py)
+    "cusum_regime_scalp_alt":           "trend",
+    "kalman_scalp_btc":                 "trend",
+    "candle_momentum_high_conviction":  "momentum",
+    "fractal_decay_penny":              "structure",
+    "red_bar_continuation_meme":        "momentum",
+    "cusum_regime_scalp_equity":        "trend",
 
     # -----------------------------------------------------------------------
     # Statistical strategies (statistical_strategies.py)

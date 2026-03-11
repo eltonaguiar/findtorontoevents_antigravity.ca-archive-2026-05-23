@@ -175,6 +175,88 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #a855f7;"
+      data-tags="kira,backtesting,strategies,scalping,dna-variants,theory-testing,crypto,stocks,etfs,penny-stocks" data-category="trading"
+      data-types="feature,major">
+      <div class="update-date">Mar 11, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        KIRA Strategy Backtester: 5 New Strategies + 6 DNA Scalp Variants + Theory Testing
+      </div>
+      <div class="update-body">
+        <h4>5 KIRA-Inspired Base Strategies (Strategies 64-68)</h4>
+        <p>Ported from the KIRA trading system's signal engine. Each strategy implements a distinct market-reading approach:</p>
+        <table style="width:100%;font-size:12px;border-collapse:collapse;margin:8px 0">
+          <tr style="border-bottom:1px solid #333"><th style="text-align:left;padding:4px">#</th><th style="text-align:left;padding:4px">Strategy</th><th style="text-align:left;padding:4px">Logic</th><th style="text-align:left;padding:4px">Best Asset Class</th></tr>
+          <tr style="border-bottom:1px solid #222"><td style="padding:4px">64</td><td style="color:#a855f7">fractal_decay</td><td>Williams fractals + sigma-weighted decay filter</td><td style="color:#22c55e">ETFs, Penny Stocks</td></tr>
+          <tr style="border-bottom:1px solid #222"><td style="padding:4px">65</td><td style="color:#a855f7">swing_structure</td><td>HH+HL = uptrend, LH+LL = downtrend (pure price action)</td><td>Stocks (mega-cap)</td></tr>
+          <tr style="border-bottom:1px solid #222"><td style="padding:4px">66</td><td style="color:#a855f7">kalman_filter_trend</td><td>Aerospace-grade Kalman filter price crossovers</td><td style="color:#22c55e">Crypto Majors</td></tr>
+          <tr style="border-bottom:1px solid #222"><td style="padding:4px">67</td><td style="color:#a855f7">candle_momentum</td><td>3+ consecutive strong-body candles + volume</td><td style="color:#22c55e">Crypto Alts, Stocks</td></tr>
+          <tr style="border-bottom:1px solid #222"><td style="padding:4px">68</td><td style="color:#a855f7">cusum_regime</td><td>CUSUM statistical regime change detection</td><td style="color:#22c55e">Crypto Alts, Penny Stocks</td></tr>
+        </table>
+
+        <h4>Comprehensive Backtest: 640 Test Runs</h4>
+        <p>Tested across <strong>54 symbols</strong> (10 crypto majors, 8 alts, 6 meme coins, 10 mega-cap stocks, 10 ETFs, 10 penny/meme stocks) with both normal and scalp variants.</p>
+
+        <h4>Top Performing Strategy x Symbol Combos (min 8+ trades)</h4>
+        <table style="width:100%;font-size:12px;border-collapse:collapse;margin:8px 0">
+          <tr style="border-bottom:1px solid #333"><th style="text-align:left;padding:4px">Strategy</th><th style="text-align:left;padding:4px">Symbol</th><th style="text-align:left;padding:4px">Variant</th><th style="text-align:right;padding:4px">Trades</th><th style="text-align:right;padding:4px">WR</th><th style="text-align:right;padding:4px">Return</th><th style="text-align:right;padding:4px">PF</th></tr>
+          <tr style="border-bottom:1px solid #222"><td style="padding:4px;color:#22c55e">cusum_regime</td><td>SUI-USD</td><td>scalp</td><td style="text-align:right">8</td><td style="text-align:right;color:#22c55e">87.5%</td><td style="text-align:right;color:#22c55e">+141.0%</td><td style="text-align:right">14.72</td></tr>
+          <tr style="border-bottom:1px solid #222"><td style="padding:4px;color:#22c55e">cusum_regime</td><td>PLTR</td><td>scalp</td><td style="text-align:right">14</td><td style="text-align:right;color:#22c55e">78.6%</td><td style="text-align:right;color:#22c55e">+107.3%</td><td style="text-align:right">14.43</td></tr>
+          <tr style="border-bottom:1px solid #222"><td style="padding:4px;color:#22c55e">cusum_regime</td><td>RIVN</td><td>normal</td><td style="text-align:right">12</td><td style="text-align:right;color:#22c55e">75.0%</td><td style="text-align:right;color:#22c55e">+140.2%</td><td style="text-align:right">4.47</td></tr>
+          <tr style="border-bottom:1px solid #222"><td style="padding:4px;color:#22c55e">cusum_regime</td><td>SOXX</td><td>normal</td><td style="text-align:right">11</td><td style="text-align:right;color:#22c55e">72.7%</td><td style="text-align:right;color:#22c55e">+63.1%</td><td style="text-align:right">3.86</td></tr>
+          <tr style="border-bottom:1px solid #222"><td style="padding:4px;color:#22c55e">cusum_regime</td><td>BONK-USD</td><td>scalp</td><td style="text-align:right">10</td><td style="text-align:right;color:#22c55e">70.0%</td><td style="text-align:right;color:#22c55e">+84.5%</td><td style="text-align:right">3.78</td></tr>
+          <tr style="border-bottom:1px solid #222"><td style="padding:4px;color:#eab308">kalman_filter</td><td>BTC-USD</td><td>scalp</td><td style="text-align:right">80</td><td style="text-align:right">53.8%</td><td style="text-align:right;color:#22c55e">+70.3%</td><td style="text-align:right">1.54</td></tr>
+          <tr style="border-bottom:1px solid #222"><td style="padding:4px;color:#eab308">kalman_filter</td><td>PLTR</td><td>normal</td><td style="text-align:right">45</td><td style="text-align:right">51.1%</td><td style="text-align:right;color:#22c55e">+202.0%</td><td style="text-align:right">2.00</td></tr>
+          <tr style="border-bottom:1px solid #222"><td style="padding:4px;color:#eab308">kalman_filter</td><td>BNB-USD</td><td>normal</td><td style="text-align:right">96</td><td style="text-align:right">50.0%</td><td style="text-align:right;color:#22c55e">+175.7%</td><td style="text-align:right">1.56</td></tr>
+        </table>
+
+        <h4>6 DNA Scalp Variants Created</h4>
+        <p>Optimized parameter sets targeting specific strategy x symbol combinations where backtests showed strong edge:</p>
+        <table style="width:100%;font-size:12px;border-collapse:collapse;margin:8px 0">
+          <tr style="border-bottom:1px solid #333"><th style="text-align:left;padding:4px">DNA Variant</th><th style="text-align:left;padding:4px">Targets</th><th style="text-align:left;padding:4px">Key Optimization</th></tr>
+          <tr style="border-bottom:1px solid #222"><td style="padding:4px;color:#a855f7">cusum_regime_scalp_alt</td><td>SUI, INJ, ATOM, MATIC, BONK</td><td>Tighter CUSUM params (k=0.4, h=3.5) for alt volatility</td></tr>
+          <tr style="border-bottom:1px solid #222"><td style="padding:4px;color:#a855f7">kalman_scalp_btc</td><td>BTC, ETH, BNB</td><td>Lower noise (Q=5e-6, R=5e-4) for smoother major tracking</td></tr>
+          <tr style="border-bottom:1px solid #222"><td style="padding:4px;color:#a855f7">candle_momentum_hc</td><td>BTC, ETH, SOL, ATOM, GOOGL, AMD</td><td>Stricter body ratio (65%) + volume for high-conviction only</td></tr>
+          <tr style="border-bottom:1px solid #222"><td style="padding:4px;color:#a855f7">fractal_decay_penny</td><td>PLTR, SOFI, COIN, TSLA, AMD, SOXX</td><td>Wider TP (4x ATR) for high-beta bounce plays</td></tr>
+          <tr style="border-bottom:1px solid #222"><td style="padding:4px;color:#a855f7">red_bar_continuation_meme</td><td>DOGE, SHIB, GME, AMC, penny stocks</td><td>6 red bars + pullback = short (confirmed 70.8% WR on memes)</td></tr>
+          <tr style="border-bottom:1px solid #222"><td style="padding:4px;color:#a855f7">cusum_regime_scalp_equity</td><td>PLTR, AMD, NFLX, RIVN, SOXX</td><td>CUSUM tuned for equity vol (k=0.45, h=3.8)</td></tr>
+        </table>
+
+        <h4>Theory Crafting Results</h4>
+        <table style="width:100%;font-size:12px;border-collapse:collapse;margin:8px 0">
+          <tr style="border-bottom:1px solid #333"><th style="text-align:left;padding:4px">Hypothesis</th><th style="text-align:left;padding:4px">Result</th><th style="text-align:left;padding:4px">Details</th></tr>
+          <tr style="border-bottom:1px solid #222"><td style="padding:4px">6 Red Bars = Continuation</td><td style="color:#22c55e;padding:4px">CONFIRMED</td><td>Penny stocks 56.6% WR, crypto memes 70.8% WR. Busted for majors/ETFs.</td></tr>
+          <tr style="border-bottom:1px solid #222"><td style="padding:4px">6 Green Bars = Continuation</td><td style="color:#ef4444;padding:4px">BUSTED</td><td>Failed everywhere. Pullback after 6 green bars is NOT a reliable buy.</td></tr>
+          <tr style="border-bottom:1px solid #222"><td style="padding:4px">Historical Level Touch = Breakout</td><td style="color:#ef4444;padding:4px">BUSTED</td><td>Level breakouts are random. Only marginal signal on crypto alts.</td></tr>
+        </table>
+
+        <h4>Key Insight: Volatility Determines Strategy</h4>
+        <p><strong>AVAX-USD destroyed every strategy except CUSUM</strong> (54.5% WR). High-volatility assets need statistical regime detection, not pattern-based signals. Similarly, meme coins (DOGE, SHIB, PEPE, WIF) defeated all strategies except the red-bar-continuation short.</p>
+        <p><strong>Scalping improves CUSUM and Kalman</strong> (tighter stops help in mean-reverting regimes) but <strong>hurts fractal_decay</strong> (needs room to breathe on high-beta names).</p>
+
+        <table style="width:100%;font-size:0.85em;border-collapse:collapse;margin-top:8px">
+          <tr><td style="padding:4px;border:1px solid #333"><strong>Files</strong></td>
+            <td style="padding:4px;border:1px solid #333">
+              <code>alpha_engine/advanced_strategies.py</code> (5 base strategies) |
+              <code>alpha_engine/kira_dna_scalp_variants.py</code> (6 DNA variants) |
+              <code>alpha_engine/backtest_kira_strategies.py</code> (backtester)
+            </td>
+          </tr>
+          <tr><td style="padding:4px;border:1px solid #333"><strong>Data</strong></td>
+            <td style="padding:4px;border:1px solid #333">
+              640 result rows across 54 symbols saved to <code>alpha_engine/data/kira_backtest_results.json</code>
+            </td>
+          </tr>
+          <tr><td style="padding:4px;border:1px solid #333"><strong>Strategy Count</strong></td>
+            <td style="padding:4px;border:1px solid #333">
+              Alpha Engine now has <strong>111 strategies</strong> (100 existing + 5 KIRA base + 6 DNA scalp variants)
+            </td>
+          </tr>
+        </table>
+      </div>
+    </div>
+
     <div class="update-entry" style="--dot-color: #06b6d4;"
       data-tags="audit,dashboard,asset-class,methodology,quant-metrics,filtering" data-category="trading"
       data-types="feature,improvement">

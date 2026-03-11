@@ -90,6 +90,13 @@ try:
 except ImportError:
     ADVANCED_STRATEGIES = {}
 
+# DNA scalp variants: optimized strategy x symbol combos from backtesting
+try:
+    from kira_dna_scalp_variants import DNA_SCALP_STRATEGIES
+    ADVANCED_STRATEGIES.update(DNA_SCALP_STRATEGIES)
+except ImportError:
+    pass
+
 
 VERSION = "1.2"
 STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES)

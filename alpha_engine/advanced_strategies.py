@@ -1127,6 +1127,781 @@ def sector_momentum_7d(data: dict[str, pd.DataFrame],
 
 
 # =====================================================================
+# STRATEGY 64: Fractal Decay
+# =====================================================================
+# Scans for fractal price structures at varying depth levels, then
+# applies a sigma-weighted decay filter to confirm the move is real
+# before entering. The decay period controls how fast old patterns
+# lose relevance, filtering out stale setups.
+#
+# Inspired by KIRA Fractal Decay (port 8050):
+#   Net Profit 263.16, 281 trades, 44.13% WR, Sharpe 0.57, Sortino 1.43
+#
+# Fractal = a candle whose high/low is the extreme of N surrounding
+# candles (Williams fractal). Decay weighting ensures recent fractals
+# matter more than old ones.
+# =====================================================================
+
+def fractal_decay(data: dict[str, pd.DataFrame],
+                  context: Optional[dict] = None) -> list[dict]:
+    """Buy/sell on fractal breakouts weighted by sigma-decay relevance."""
+    signals = []
+    FRACTAL_DEPTH = 5
+    DECAY_PERIOD = 24
+    SIGMA_COEFF = 0.18
+    MOMENTUM_DECAY = 0.41
+
+    for symbol, df in data.items():
+        if symbol not in CRYPTO_SYMBOLS or df is None or len(df) < max(DECAY_PERIOD + FRACTAL_DEPTH * 2, 50):
+            continue
+
+        try:
+            close = df["Close"]
+            high = df["High"]
+            low = df["Low"]
+
+            # --- Detect Williams fractals at given depth ---
+            fractal_highs = []
+            fractal_lows = []
+            for i in range(FRACTAL_DEPTH, len(df) - FRACTAL_DEPTH):
+                h = float(high.iloc[i])
+                l = float(low.iloc[i])
+                is_high = all(h >= float(high.iloc[i - j]) and h >= float(high.iloc[i + j])
+                              for j in range(1, FRACTAL_DEPTH + 1))
+                is_low = all(l <= float(low.iloc[i - j]) and l <= float(low.iloc[i + j])
+                             for j in range(1, FRACTAL_DEPTH + 1))
+                if is_high:
+                    fractal_highs.append((i, h))
+                if is_low:
+                    fractal_lows.append((i, l))
+
+            if not fractal_highs or not fractal_lows:
+                continue
+
+            price = float(close.iloc[-1])
+            last_idx = len(df) - 1
+
+            # --- Apply sigma-weighted decay to fractals ---
+            def decay_weight(fractal_idx: int) -> float:
+                age = last_idx - fractal_idx
+                return np.exp(-SIGMA_COEFF * (age / DECAY_PERIOD) ** 2)
+
+            # Weighted recent fractal high/low
+            weighted_high = sum(h * decay_weight(i) for i, h in fractal_highs[-8:])
+            weight_sum_h = sum(decay_weight(i) for i, _ in fractal_highs[-8:])
+            weighted_low = sum(l * decay_weight(i) for i, l in fractal_lows[-8:])
+            weight_sum_l = sum(decay_weight(i) for i, _ in fractal_lows[-8:])
+
+            if weight_sum_h == 0 or weight_sum_l == 0:
+                continue
+
+            decay_resistance = weighted_high / weight_sum_h
+            decay_support = weighted_low / weight_sum_l
+
+            # --- Momentum decay factor ---
+            returns_recent = close.pct_change().tail(DECAY_PERIOD).dropna()
+            if len(returns_recent) < 5:
+                continue
+            momentum = float(returns_recent.mean()) * DECAY_PERIOD
+            momentum_factor = 1.0 + MOMENTUM_DECAY * momentum
+
+            # --- Signal logic ---
+            rsi14 = rsi(close, 14)
+            current_rsi = float(rsi14.iloc[-1])
+
+            # BUY: price bounces off decayed support + momentum positive
+            if price <= decay_support * 1.01 and momentum_factor > 1.0 and current_rsi < 45:
+                entry, tp, sl = _atr_tp_sl(close, high, low, tp_mult=3.0, sl_mult=1.5)
+
+                confidence = 0.55
+                proximity = abs(price - decay_support) / decay_support
+                if proximity < 0.005:
+                    confidence += 0.1
+                if current_rsi < 30:
+                    confidence += 0.08
+                # Freshness bonus: recent fractals weigh more
+                newest_low_age = last_idx - fractal_lows[-1][0]
+                if newest_low_age < 10:
+                    confidence += 0.05
+
+                rr = abs(tp - entry) / abs(entry - sl) if abs(entry - sl) > 0 else 0
+
+                signals.append({
+                    "strategy": "fractal_decay",
+                    "symbol": symbol,
+                    "category": _get_category(symbol),
+                    "signal_type": "BUY",
+                    "entry_price": entry,
+                    "take_profit": tp,
+                    "stop_loss": sl,
+                    "confidence": round(min(confidence, 0.80), 3),
+                    "risk_reward": round(rr, 2),
+                    "reason": (f"Fractal decay: price at decayed support "
+                               f"${decay_support:.2f}, RSI={current_rsi:.0f}, "
+                               f"momentum_factor={momentum_factor:.2f}"),
+                    "timeframe": "2-5d",
+                    "rsi_at_entry": round(current_rsi, 2),
+                    "extra": {
+                        "decay_support": round(decay_support, 4),
+                        "decay_resistance": round(decay_resistance, 4),
+                        "momentum_factor": round(momentum_factor, 4),
+                        "fractal_depth": FRACTAL_DEPTH,
+                        "newest_fractal_age": newest_low_age,
+                    },
+                    "timestamp": _now_iso(),
+                })
+
+            # SELL: price rejected at decayed resistance + momentum negative
+            elif price >= decay_resistance * 0.99 and momentum_factor < 1.0 and current_rsi > 65:
+                entry, tp, sl = _atr_tp_sl(close, high, low, tp_mult=3.0, sl_mult=1.5)
+                tp_sell = entry - (tp - entry)  # Mirror for short
+                sl_sell = entry + (entry - sl)
+                rr = abs(entry - tp_sell) / abs(sl_sell - entry) if abs(sl_sell - entry) > 0 else 0
+
+                confidence = 0.55
+                if current_rsi > 75:
+                    confidence += 0.08
+                newest_high_age = last_idx - fractal_highs[-1][0]
+                if newest_high_age < 10:
+                    confidence += 0.05
+
+                signals.append({
+                    "strategy": "fractal_decay",
+                    "symbol": symbol,
+                    "category": _get_category(symbol),
+                    "signal_type": "SELL",
+                    "entry_price": _smart_round(entry),
+                    "take_profit": _smart_round(tp_sell),
+                    "stop_loss": _smart_round(sl_sell),
+                    "confidence": round(min(confidence, 0.78), 3),
+                    "risk_reward": round(rr, 2),
+                    "reason": (f"Fractal decay: price at decayed resistance "
+                               f"${decay_resistance:.2f}, RSI={current_rsi:.0f}, "
+                               f"momentum_factor={momentum_factor:.2f}"),
+                    "timeframe": "2-5d",
+                    "rsi_at_entry": round(current_rsi, 2),
+                    "extra": {
+                        "decay_support": round(decay_support, 4),
+                        "decay_resistance": round(decay_resistance, 4),
+                        "momentum_factor": round(momentum_factor, 4),
+                        "fractal_depth": FRACTAL_DEPTH,
+                        "newest_fractal_age": newest_high_age,
+                    },
+                    "timestamp": _now_iso(),
+                })
+
+        except Exception:
+            continue
+
+    return signals
+
+
+# =====================================================================
+# STRATEGY 65: Swing Structure
+# =====================================================================
+# Tracks swing highs and swing lows to classify market structure.
+# Higher-high + higher-low = uptrend → go long.
+# Lower-high + lower-low = downtrend → go short.
+# Pure price action, no indicators.
+#
+# Inspired by KIRA swing_struct (port 8051).
+# =====================================================================
+
+def swing_structure(data: dict[str, pd.DataFrame],
+                    context: Optional[dict] = None) -> list[dict]:
+    """Trade market structure shifts via swing high/low sequences."""
+    signals = []
+    SWING_LOOKBACK = 5  # Bars each side to confirm swing point
+
+    for symbol, df in data.items():
+        if symbol not in CRYPTO_SYMBOLS or df is None or len(df) < 40:
+            continue
+
+        try:
+            close = df["Close"]
+            high = df["High"]
+            low = df["Low"]
+
+            # --- Detect swing highs and swing lows ---
+            swing_highs = []
+            swing_lows = []
+            for i in range(SWING_LOOKBACK, len(df) - SWING_LOOKBACK):
+                h = float(high.iloc[i])
+                l = float(low.iloc[i])
+                is_sh = all(h >= float(high.iloc[i - j]) and h >= float(high.iloc[i + j])
+                            for j in range(1, SWING_LOOKBACK + 1))
+                is_sl = all(l <= float(low.iloc[i - j]) and l <= float(low.iloc[i + j])
+                            for j in range(1, SWING_LOOKBACK + 1))
+                if is_sh:
+                    swing_highs.append((i, h))
+                if is_sl:
+                    swing_lows.append((i, l))
+
+            if len(swing_highs) < 2 or len(swing_lows) < 2:
+                continue
+
+            # Latest two swing highs and lows
+            sh1_val = swing_highs[-2][1]
+            sh2_val = swing_highs[-1][1]
+            sl1_val = swing_lows[-2][1]
+            sl2_val = swing_lows[-1][1]
+
+            price = float(close.iloc[-1])
+
+            # Classify structure
+            higher_high = sh2_val > sh1_val
+            higher_low = sl2_val > sl1_val
+            lower_high = sh2_val < sh1_val
+            lower_low = sl2_val < sl1_val
+
+            uptrend = higher_high and higher_low
+            downtrend = lower_high and lower_low
+
+            # Volume confirmation
+            vol_r = volume_ratio(df["Volume"], 20)
+            current_vr = float(vol_r.iloc[-1]) if not np.isnan(float(vol_r.iloc[-1])) else 1.0
+
+            entry, tp, sl_price = _atr_tp_sl(close, high, low, tp_mult=3.0, sl_mult=1.5)
+
+            if uptrend and price > sl2_val:
+                # Buy on pullback toward higher low in uptrend
+                rsi14 = rsi(close, 14)
+                current_rsi = float(rsi14.iloc[-1])
+                if current_rsi > 75:
+                    continue  # Already overbought
+
+                confidence = 0.58
+                if higher_high and (sh2_val - sh1_val) / sh1_val > 0.02:
+                    confidence += 0.07  # Strong HH
+                if higher_low and (sl2_val - sl1_val) / sl1_val > 0.01:
+                    confidence += 0.05  # Strong HL
+                if current_vr > 1.3:
+                    confidence += 0.05  # Volume supports
+
+                rr = abs(tp - entry) / abs(entry - sl_price) if abs(entry - sl_price) > 0 else 0
+
+                signals.append({
+                    "strategy": "swing_structure",
+                    "symbol": symbol,
+                    "category": _get_category(symbol),
+                    "signal_type": "BUY",
+                    "entry_price": entry,
+                    "take_profit": tp,
+                    "stop_loss": sl_price,
+                    "confidence": round(min(confidence, 0.80), 3),
+                    "risk_reward": round(rr, 2),
+                    "reason": (f"Swing structure: HH={higher_high} HL={higher_low} — "
+                               f"uptrend confirmed. SH ${sh2_val:.2f} > ${sh1_val:.2f}, "
+                               f"SL ${sl2_val:.2f} > ${sl1_val:.2f}"),
+                    "timeframe": "3-7d",
+                    "extra": {
+                        "swing_high_prev": round(sh1_val, 4),
+                        "swing_high_curr": round(sh2_val, 4),
+                        "swing_low_prev": round(sl1_val, 4),
+                        "swing_low_curr": round(sl2_val, 4),
+                        "volume_ratio": round(current_vr, 2),
+                        "structure": "uptrend",
+                    },
+                    "timestamp": _now_iso(),
+                })
+
+            elif downtrend and price < sh2_val:
+                # Sell on rally toward lower high in downtrend
+                rsi14 = rsi(close, 14)
+                current_rsi = float(rsi14.iloc[-1])
+                if current_rsi < 25:
+                    continue  # Already oversold
+
+                tp_sell = entry - (tp - entry)
+                sl_sell = entry + (entry - sl_price)
+                rr = abs(entry - tp_sell) / abs(sl_sell - entry) if abs(sl_sell - entry) > 0 else 0
+
+                confidence = 0.55
+                if lower_high and (sh1_val - sh2_val) / sh1_val > 0.02:
+                    confidence += 0.07
+                if lower_low and (sl1_val - sl2_val) / sl1_val > 0.01:
+                    confidence += 0.05
+                if current_vr > 1.3:
+                    confidence += 0.05
+
+                signals.append({
+                    "strategy": "swing_structure",
+                    "symbol": symbol,
+                    "category": _get_category(symbol),
+                    "signal_type": "SELL",
+                    "entry_price": _smart_round(entry),
+                    "take_profit": _smart_round(tp_sell),
+                    "stop_loss": _smart_round(sl_sell),
+                    "confidence": round(min(confidence, 0.78), 3),
+                    "risk_reward": round(rr, 2),
+                    "reason": (f"Swing structure: LH={lower_high} LL={lower_low} — "
+                               f"downtrend confirmed. SH ${sh2_val:.2f} < ${sh1_val:.2f}, "
+                               f"SL ${sl2_val:.2f} < ${sl1_val:.2f}"),
+                    "timeframe": "3-7d",
+                    "extra": {
+                        "swing_high_prev": round(sh1_val, 4),
+                        "swing_high_curr": round(sh2_val, 4),
+                        "swing_low_prev": round(sl1_val, 4),
+                        "swing_low_curr": round(sl2_val, 4),
+                        "volume_ratio": round(current_vr, 2),
+                        "structure": "downtrend",
+                    },
+                    "timestamp": _now_iso(),
+                })
+
+        except Exception:
+            continue
+
+    return signals
+
+
+# =====================================================================
+# STRATEGY 66: Kalman Filter Trend
+# =====================================================================
+# Runs a Kalman filter on price — an adaptive smoother from aerospace
+# engineering that estimates "true" price by dynamically balancing new
+# data vs its existing estimate. Long above the line, short below.
+# Very responsive, generates tons of trades.
+#
+# Inspired by KIRA kalman (port 8052).
+#
+# Simple scalar Kalman filter:
+#   prediction = prev_estimate
+#   kalman_gain = pred_error / (pred_error + measurement_noise)
+#   estimate = prediction + kalman_gain * (observation - prediction)
+#   pred_error = (1 - kalman_gain) * pred_error + process_noise
+# =====================================================================
+
+def kalman_filter_trend(data: dict[str, pd.DataFrame],
+                        context: Optional[dict] = None) -> list[dict]:
+    """Trade Kalman-filtered price crossovers with RSI confirmation."""
+    signals = []
+    # Kalman parameters
+    Q = 1e-5   # Process noise (low = smoother)
+    R = 0.001  # Measurement noise
+    MIN_BARS = 30
+
+    for symbol, df in data.items():
+        if symbol not in CRYPTO_SYMBOLS or df is None or len(df) < MIN_BARS:
+            continue
+
+        try:
+            close = df["Close"]
+            high = df["High"]
+            low = df["Low"]
+
+            prices = close.values.astype(float)
+
+            # --- Run Kalman filter ---
+            n = len(prices)
+            estimates = np.zeros(n)
+            estimates[0] = prices[0]
+            p = 1.0  # Initial error covariance
+
+            for i in range(1, n):
+                # Predict
+                pred = estimates[i - 1]
+                p_pred = p + Q
+                # Update
+                k = p_pred / (p_pred + R)
+                estimates[i] = pred + k * (prices[i] - pred)
+                p = (1 - k) * p_pred
+
+            price = prices[-1]
+            kalman_price = estimates[-1]
+            kalman_prev = estimates[-2]
+
+            # Direction of Kalman line
+            kalman_slope = (kalman_price - kalman_prev) / kalman_prev
+
+            # Price crossing above/below Kalman
+            prev_above = prices[-2] > estimates[-2]
+            curr_above = price > kalman_price
+
+            rsi14 = rsi(close, 14)
+            current_rsi = float(rsi14.iloc[-1])
+
+            entry, tp, sl_price = _atr_tp_sl(close, high, low, tp_mult=2.5, sl_mult=1.2)
+
+            # BUY: price crosses above rising Kalman line
+            if curr_above and not prev_above and kalman_slope > 0 and current_rsi < 65:
+                confidence = 0.55
+                if kalman_slope > 0.005:
+                    confidence += 0.08  # Strong upward Kalman
+                if current_rsi < 40:
+                    confidence += 0.07  # Oversold cross
+                deviation = (price - kalman_price) / kalman_price
+                if deviation < 0.01:
+                    confidence += 0.05  # Tight cross (not extended)
+
+                rr = abs(tp - entry) / abs(entry - sl_price) if abs(entry - sl_price) > 0 else 0
+
+                signals.append({
+                    "strategy": "kalman_filter_trend",
+                    "symbol": symbol,
+                    "category": _get_category(symbol),
+                    "signal_type": "BUY",
+                    "entry_price": entry,
+                    "take_profit": tp,
+                    "stop_loss": sl_price,
+                    "confidence": round(min(confidence, 0.78), 3),
+                    "risk_reward": round(rr, 2),
+                    "reason": (f"Kalman crossover UP: price ${price:.2f} crossed above "
+                               f"Kalman ${kalman_price:.2f} (slope={kalman_slope:+.4f}), "
+                               f"RSI={current_rsi:.0f}"),
+                    "timeframe": "1-3d",
+                    "rsi_at_entry": round(current_rsi, 2),
+                    "extra": {
+                        "kalman_price": round(kalman_price, 6),
+                        "kalman_slope": round(kalman_slope, 6),
+                        "deviation_pct": round((price - kalman_price) / kalman_price * 100, 4),
+                        "process_noise": Q,
+                        "measurement_noise": R,
+                    },
+                    "timestamp": _now_iso(),
+                })
+
+            # SELL: price crosses below falling Kalman line
+            elif not curr_above and prev_above and kalman_slope < 0 and current_rsi > 40:
+                tp_sell = entry - (tp - entry)
+                sl_sell = entry + (entry - sl_price)
+                rr = abs(entry - tp_sell) / abs(sl_sell - entry) if abs(sl_sell - entry) > 0 else 0
+
+                confidence = 0.53
+                if kalman_slope < -0.005:
+                    confidence += 0.08
+                if current_rsi > 65:
+                    confidence += 0.07
+
+                signals.append({
+                    "strategy": "kalman_filter_trend",
+                    "symbol": symbol,
+                    "category": _get_category(symbol),
+                    "signal_type": "SELL",
+                    "entry_price": _smart_round(entry),
+                    "take_profit": _smart_round(tp_sell),
+                    "stop_loss": _smart_round(sl_sell),
+                    "confidence": round(min(confidence, 0.75), 3),
+                    "risk_reward": round(rr, 2),
+                    "reason": (f"Kalman crossover DOWN: price ${price:.2f} crossed below "
+                               f"Kalman ${kalman_price:.2f} (slope={kalman_slope:+.4f}), "
+                               f"RSI={current_rsi:.0f}"),
+                    "timeframe": "1-3d",
+                    "rsi_at_entry": round(current_rsi, 2),
+                    "extra": {
+                        "kalman_price": round(kalman_price, 6),
+                        "kalman_slope": round(kalman_slope, 6),
+                        "deviation_pct": round((price - kalman_price) / kalman_price * 100, 4),
+                    },
+                    "timestamp": _now_iso(),
+                })
+
+        except Exception:
+            continue
+
+    return signals
+
+
+# =====================================================================
+# STRATEGY 67: Candle Momentum
+# =====================================================================
+# Looks at consecutive candle bodies. When several candles in a row
+# show strong directional bodies (e.g., 3 big green candles), it
+# enters in that direction — riding short-term bursts of buying/
+# selling pressure before it fades.
+#
+# Inspired by KIRA candle_mom (port 8053).
+# =====================================================================
+
+def candle_momentum(data: dict[str, pd.DataFrame],
+                    context: Optional[dict] = None) -> list[dict]:
+    """Enter on consecutive strong-body candles indicating momentum bursts."""
+    signals = []
+    MIN_CONSEC = 3       # Minimum consecutive strong candles
+    BODY_THRESHOLD = 0.6  # Body must be >= 60% of candle range
+
+    for symbol, df in data.items():
+        if symbol not in CRYPTO_SYMBOLS or df is None or len(df) < 20:
+            continue
+
+        try:
+            close = df["Close"]
+            opn = df["Open"]
+            high = df["High"]
+            low = df["Low"]
+
+            # Analyze last 5 candles for consecutive strong bodies
+            bull_streak = 0
+            bear_streak = 0
+
+            for i in range(-5, 0):
+                c = float(close.iloc[i])
+                o = float(opn.iloc[i])
+                h = float(high.iloc[i])
+                l = float(low.iloc[i])
+                candle_range = h - l
+                if candle_range == 0:
+                    bull_streak = 0
+                    bear_streak = 0
+                    continue
+
+                body = abs(c - o)
+                body_ratio = body / candle_range
+
+                if body_ratio >= BODY_THRESHOLD and c > o:
+                    bull_streak += 1
+                    bear_streak = 0
+                elif body_ratio >= BODY_THRESHOLD and c < o:
+                    bear_streak += 1
+                    bull_streak = 0
+                else:
+                    bull_streak = 0
+                    bear_streak = 0
+
+            price = float(close.iloc[-1])
+            rsi14 = rsi(close, 14)
+            current_rsi = float(rsi14.iloc[-1])
+
+            # Volume must support the move
+            vol_r = volume_ratio(df["Volume"], 20)
+            current_vr = float(vol_r.iloc[-1]) if not np.isnan(float(vol_r.iloc[-1])) else 1.0
+
+            if current_vr < 1.1:
+                continue  # Need above-average volume
+
+            entry, tp, sl_price = _atr_tp_sl(close, high, low, tp_mult=2.5, sl_mult=1.2)
+
+            if bull_streak >= MIN_CONSEC and current_rsi < 75:
+                confidence = 0.55
+                if bull_streak >= 4:
+                    confidence += 0.08
+                if current_vr > 1.5:
+                    confidence += 0.07
+                if current_rsi < 60:
+                    confidence += 0.05  # Not yet overbought
+
+                rr = abs(tp - entry) / abs(entry - sl_price) if abs(entry - sl_price) > 0 else 0
+
+                signals.append({
+                    "strategy": "candle_momentum",
+                    "symbol": symbol,
+                    "category": _get_category(symbol),
+                    "signal_type": "BUY",
+                    "entry_price": entry,
+                    "take_profit": tp,
+                    "stop_loss": sl_price,
+                    "confidence": round(min(confidence, 0.78), 3),
+                    "risk_reward": round(rr, 2),
+                    "reason": (f"Candle momentum: {bull_streak} consecutive bullish candles "
+                               f"(body>60% range), vol_ratio={current_vr:.2f}, RSI={current_rsi:.0f}"),
+                    "timeframe": "1-3d",
+                    "rsi_at_entry": round(current_rsi, 2),
+                    "extra": {
+                        "bull_streak": bull_streak,
+                        "volume_ratio": round(current_vr, 2),
+                        "body_threshold": BODY_THRESHOLD,
+                    },
+                    "timestamp": _now_iso(),
+                })
+
+            elif bear_streak >= MIN_CONSEC and current_rsi > 30:
+                tp_sell = entry - (tp - entry)
+                sl_sell = entry + (entry - sl_price)
+                rr = abs(entry - tp_sell) / abs(sl_sell - entry) if abs(sl_sell - entry) > 0 else 0
+
+                confidence = 0.53
+                if bear_streak >= 4:
+                    confidence += 0.08
+                if current_vr > 1.5:
+                    confidence += 0.07
+                if current_rsi > 45:
+                    confidence += 0.05
+
+                signals.append({
+                    "strategy": "candle_momentum",
+                    "symbol": symbol,
+                    "category": _get_category(symbol),
+                    "signal_type": "SELL",
+                    "entry_price": _smart_round(entry),
+                    "take_profit": _smart_round(tp_sell),
+                    "stop_loss": _smart_round(sl_sell),
+                    "confidence": round(min(confidence, 0.75), 3),
+                    "risk_reward": round(rr, 2),
+                    "reason": (f"Candle momentum: {bear_streak} consecutive bearish candles "
+                               f"(body>60% range), vol_ratio={current_vr:.2f}, RSI={current_rsi:.0f}"),
+                    "timeframe": "1-3d",
+                    "rsi_at_entry": round(current_rsi, 2),
+                    "extra": {
+                        "bear_streak": bear_streak,
+                        "volume_ratio": round(current_vr, 2),
+                        "body_threshold": BODY_THRESHOLD,
+                    },
+                    "timestamp": _now_iso(),
+                })
+
+        except Exception:
+            continue
+
+    return signals
+
+
+# =====================================================================
+# STRATEGY 68: CUSUM Regime Detector
+# =====================================================================
+# CUSUM (Cumulative Sum) is a statistical algorithm that accumulates
+# deviations of returns from their mean. When the sum exceeds a
+# threshold, it signals a regime change — the market has shifted from
+# noise to trend. Originally from manufacturing quality control,
+# repurposed for trend detection.
+#
+# Inspired by KIRA cusum (port 8054).
+#
+# S_t = max(0, S_{t-1} + x_t - mu - k)   (upper CUSUM)
+# T_t = max(0, T_{t-1} - x_t + mu - k)   (lower CUSUM)
+# Signal when S_t > h (bullish regime) or T_t > h (bearish regime)
+# =====================================================================
+
+def cusum_regime(data: dict[str, pd.DataFrame],
+                 context: Optional[dict] = None) -> list[dict]:
+    """Detect regime changes via CUSUM on returns."""
+    signals = []
+    K_SENSITIVITY = 0.5  # Slack parameter (in std devs)
+    H_THRESHOLD = 4.0    # Detection threshold (in std devs)
+    LOOKBACK = 60        # Period for mean/std estimation
+
+    for symbol, df in data.items():
+        if symbol not in CRYPTO_SYMBOLS or df is None or len(df) < LOOKBACK + 10:
+            continue
+
+        try:
+            close = df["Close"]
+            high = df["High"]
+            low = df["Low"]
+
+            returns = close.pct_change().dropna()
+            if len(returns) < LOOKBACK:
+                continue
+
+            # Estimate mean and std from lookback window
+            mu = float(returns.tail(LOOKBACK).mean())
+            sigma = float(returns.tail(LOOKBACK).std())
+            if sigma == 0:
+                continue
+
+            k = K_SENSITIVITY * sigma
+            h = H_THRESHOLD * sigma
+
+            # Run CUSUM on recent returns
+            s_pos = 0.0  # Upper CUSUM (detects upward shift)
+            s_neg = 0.0  # Lower CUSUM (detects downward shift)
+            recent_returns = returns.tail(LOOKBACK).values
+
+            pos_signal_idx = None
+            neg_signal_idx = None
+
+            for i, r in enumerate(recent_returns):
+                s_pos = max(0, s_pos + r - mu - k)
+                s_neg = max(0, s_neg - r + mu - k)
+
+                if s_pos > h:
+                    pos_signal_idx = i
+                    s_pos = 0  # Reset after detection
+                if s_neg > h:
+                    neg_signal_idx = i
+                    s_neg = 0
+
+            price = float(close.iloc[-1])
+            rsi14 = rsi(close, 14)
+            current_rsi = float(rsi14.iloc[-1])
+
+            entry, tp, sl_price = _atr_tp_sl(close, high, low, tp_mult=3.0, sl_mult=1.5)
+
+            # Only act on recent regime changes (within last 5 bars)
+            if pos_signal_idx is not None and pos_signal_idx >= LOOKBACK - 5 and current_rsi < 70:
+                confidence = 0.58
+                # How recent was the detection?
+                recency = LOOKBACK - pos_signal_idx
+                if recency <= 2:
+                    confidence += 0.10  # Very fresh
+                elif recency <= 4:
+                    confidence += 0.05
+
+                vol_r = volume_ratio(df["Volume"], 20)
+                current_vr = float(vol_r.iloc[-1]) if not np.isnan(float(vol_r.iloc[-1])) else 1.0
+                if current_vr > 1.3:
+                    confidence += 0.05
+
+                rr = abs(tp - entry) / abs(entry - sl_price) if abs(entry - sl_price) > 0 else 0
+
+                signals.append({
+                    "strategy": "cusum_regime",
+                    "symbol": symbol,
+                    "category": _get_category(symbol),
+                    "signal_type": "BUY",
+                    "entry_price": entry,
+                    "take_profit": tp,
+                    "stop_loss": sl_price,
+                    "confidence": round(min(confidence, 0.80), 3),
+                    "risk_reward": round(rr, 2),
+                    "reason": (f"CUSUM regime shift UP detected {recency} bars ago. "
+                               f"Returns shifted above mean+{K_SENSITIVITY}σ, "
+                               f"RSI={current_rsi:.0f}"),
+                    "timeframe": "3-7d",
+                    "rsi_at_entry": round(current_rsi, 2),
+                    "extra": {
+                        "cusum_k": K_SENSITIVITY,
+                        "cusum_h": H_THRESHOLD,
+                        "return_mean": round(mu * 100, 4),
+                        "return_std": round(sigma * 100, 4),
+                        "detection_recency": recency,
+                    },
+                    "timestamp": _now_iso(),
+                })
+
+            elif neg_signal_idx is not None and neg_signal_idx >= LOOKBACK - 5 and current_rsi > 35:
+                tp_sell = entry - (tp - entry)
+                sl_sell = entry + (entry - sl_price)
+                rr = abs(entry - tp_sell) / abs(sl_sell - entry) if abs(sl_sell - entry) > 0 else 0
+
+                recency = LOOKBACK - neg_signal_idx
+                confidence = 0.55
+                if recency <= 2:
+                    confidence += 0.10
+                elif recency <= 4:
+                    confidence += 0.05
+
+                signals.append({
+                    "strategy": "cusum_regime",
+                    "symbol": symbol,
+                    "category": _get_category(symbol),
+                    "signal_type": "SELL",
+                    "entry_price": _smart_round(entry),
+                    "take_profit": _smart_round(tp_sell),
+                    "stop_loss": _smart_round(sl_sell),
+                    "confidence": round(min(confidence, 0.78), 3),
+                    "risk_reward": round(rr, 2),
+                    "reason": (f"CUSUM regime shift DOWN detected {recency} bars ago. "
+                               f"Returns shifted below mean-{K_SENSITIVITY}σ, "
+                               f"RSI={current_rsi:.0f}"),
+                    "timeframe": "3-7d",
+                    "rsi_at_entry": round(current_rsi, 2),
+                    "extra": {
+                        "cusum_k": K_SENSITIVITY,
+                        "cusum_h": H_THRESHOLD,
+                        "return_mean": round(mu * 100, 4),
+                        "return_std": round(sigma * 100, 4),
+                        "detection_recency": recency,
+                    },
+                    "timestamp": _now_iso(),
+                })
+
+        except Exception:
+            continue
+
+    return signals
+
+
+# =====================================================================
 # Registry
 # =====================================================================
 
@@ -1139,4 +1914,9 @@ ADVANCED_STRATEGIES: dict[str, callable] = {
     "cascade_volume_detector": cascade_volume_detector,
     "dvol_extreme_buy": dvol_extreme_buy,
     "sector_momentum_7d": sector_momentum_7d,
+    "fractal_decay": fractal_decay,
+    "swing_structure": swing_structure,
+    "kalman_filter_trend": kalman_filter_trend,
+    "candle_momentum": candle_momentum,
+    "cusum_regime": cusum_regime,
 }
