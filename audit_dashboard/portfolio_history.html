@@ -1912,21 +1912,23 @@ function renderRiskPanel(metrics) {
   const container = document.getElementById('riskPanel');
   if (!metrics || !container) return;
 
-  const regime = (metrics.regime || 'CHOP').toUpperCase();
-  const regimeClass = regime === 'BULL' || regime === 'BULLISH' ? 'regime-bull' : regime === 'BEAR' || regime === 'BEARISH' ? 'regime-bear' : 'regime-chop';
+  const regime = (metrics.regime || metrics.overall_risk_level || 'CHOP').toUpperCase();
+  const regimeClass = regime === 'BULL' || regime === 'BULLISH' || regime === 'LOW' ? 'regime-bull' : regime === 'BEAR' || regime === 'BEARISH' || regime === 'HIGH' ? 'regime-bear' : 'regime-chop';
   const regimeLabel = regime === 'BULLISH' ? 'BULL' : regime === 'BEARISH' ? 'BEAR' : regime;
   const vix = metrics.vix != null ? metrics.vix.toFixed(1) : '--';
 
-  const var95 = metrics.var_95 != null ? metrics.var_95 : null;
-  const var99 = metrics.var_99 != null ? metrics.var_99 : null;
-  const cvar = metrics.cvar != null ? metrics.cvar : null;
+  const vm = metrics.var_metrics || {};
+  const var95 = vm.var_95 != null ? vm.var_95 * 100 : (metrics.var_95 != null ? metrics.var_95 : null);
+  const var99 = vm.var_99 != null ? vm.var_99 * 100 : (metrics.var_99 != null ? metrics.var_99 : null);
+  const cvar = vm.cvar_95 != null ? vm.cvar_95 * 100 : (metrics.cvar != null ? metrics.cvar : null);
 
   const sharpe = metrics.sharpe != null ? metrics.sharpe : null;
   const sortino = metrics.sortino != null ? metrics.sortino : null;
   const calmar = metrics.calmar != null ? metrics.calmar : null;
 
-  const longPct = metrics.long_exposure_pct != null ? metrics.long_exposure_pct : 50;
-  const shortPct = metrics.short_exposure_pct != null ? metrics.short_exposure_pct : 0;
+  const eb = metrics.exposure_breakdown || {};
+  const longPct = eb.long_pct != null ? eb.long_pct * 100 : (metrics.long_exposure_pct != null ? metrics.long_exposure_pct : 50);
+  const shortPct = eb.short_pct != null ? eb.short_pct * 100 : (metrics.short_exposure_pct != null ? metrics.short_exposure_pct : 0);
   const cashPct = Math.max(0, 100 - longPct - shortPct);
 
   function varColor(v) {
@@ -1947,7 +1949,8 @@ function renderRiskPanel(metrics) {
     return v.toFixed(decimals || 2);
   }
 
-  const corrPairs = metrics.correlated_pairs || [];
+  const cr = metrics.correlation_risk || {};
+  const corrPairs = cr.correlated_pairs || metrics.correlated_pairs || [];
   const corrHtml = corrPairs.length > 0
     ? `<div class="corr-alert">
         <strong>Correlation Alert:</strong> ${corrPairs.length} pair${corrPairs.length > 1 ? 's' : ''} with &gt;70% correlation:

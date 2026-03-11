@@ -2547,6 +2547,8 @@ function renderLeaderboard() {
         <td class="num">${r.bt_wr != null ? fmt(r.bt_wr) + '%' : '\u2014'}</td>
         <td class="num">${r.bt_trades || '\u2014'}</td>
         <td class="num">${r.bt_sharpe != null ? fmt(r.bt_sharpe, 2) : '\u2014'}</td>
+        <td class="num">${r.bt_sortino != null ? fmt(r.bt_sortino, 2) : '\u2014'}</td>
+        <td class="num">${r.bt_var_99 != null ? '-' + fmt(r.bt_var_99, 1) + '%' : '\u2014'}</td>
         <td class="num" style="font-weight:600">${r.fwd_wr != null ? fmt(r.fwd_wr) + '%' : '\u2014'}</td>
         <td class="num">${r.fwd_trades || '\u2014'}${sqBadge}</td>
         <td class="num ${fwdPnlCls}">${r.fwd_total_pnl ? fmtPct(r.fwd_total_pnl) : '\u2014'}</td>
@@ -2591,6 +2593,8 @@ function renderLeaderboard() {
           <option value="fwd_wr:desc">FWD WR ↓</option>
           <option value="bt_wr:desc">BT WR ↓</option>
           <option value="bt_sharpe:desc">BT Sharpe ↓</option>
+          <option value="bt_sortino:desc">BT Sortino ↓</option>
+          <option value="bt_var_99:asc">BT VaR(99%) ↓ (lowest risk)</option>
           <option value="fwd_trades:desc">FWD Trades ↓</option>
           <option value="fwd_total_pnl:desc">FWD PnL ↓</option>
           <option value="fwd_pf:desc">Profit Factor ↓</option>
@@ -2609,6 +2613,8 @@ function renderLeaderboard() {
         <th class="num col-tip" data-tip="BT WR = Backtest Win Rate. Percentage of winning trades in historical backtesting. Higher is better but watch for overfitting (compare with FWD WR).">BT WR</th>
         <th class="num col-tip" data-tip="BT Trades = Total number of trades in backtesting. More trades = more statistical significance.">BT Trades</th>
         <th class="num col-tip" data-tip="Sharpe = Risk-adjusted return ratio from backtesting. >1.0 = good, >2.0 = excellent, >3.0 = exceptional. Measures return per unit of risk.">Sharpe</th>
+        <th class="num col-tip" data-tip="Sortino = Downside risk-adjusted return ratio. Penalizes only downside volatility. >1.0 = good, >2.0 = excellent.">Sortino</th>
+        <th class="num col-tip" data-tip="VaR(99%) = Value at Risk. The maximum expected loss over a specific period with 99% confidence.">VaR(99%)</th>
         <th class="num col-tip" data-tip="FWD WR = Forward (live paper) Win Rate. Performance on unseen real market data. This is the TRUE measure of strategy quality.">FWD WR</th>
         <th class="num col-tip" data-tip="FWD Trades = Number of trades in forward/paper testing on real market data.">FWD Trades</th>
         <th class="num col-tip" data-tip="FWD PnL = Cumulative profit/loss from forward testing. Green = profitable, red = losing.">FWD PnL</th>

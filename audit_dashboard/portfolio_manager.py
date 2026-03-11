@@ -1261,9 +1261,10 @@ def load_payload():
 
 
 def fetch_prices():
-    """Fetch current prices from Binance + Bybit + CryptoCompare failover."""
+    """Fetch current prices from Binance + Bybit + CryptoCompare + CoinGecko + Yahoo Finance failover."""
     prices = {}
     source = None
+
     # Layer 1: Binance
     try:
         url = "https://api.binance.com/api/v3/ticker/price"
@@ -1300,7 +1301,43 @@ def fetch_prices():
                 if prices:
                     source = "CryptoCompare"
             except Exception as e3:
-                print(f"CRITICAL: All bulk price sources failed! Binance: {e}, Bybit: {e2}, CryptoCompare: {e3}")
+                print(f"WARNING: CryptoCompare also failed: {e3}")
+                # Layer 4: CoinGecko fallback
+                try:
+                    cg_url = "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana,ripple,dogecoin,cardano,avalanche-2,polkadot,chainlink,binancecoin&vs_currencies=usd"
+                    req = urllib.request.Request(cg_url, headers={"User-Agent": "Mozilla/5.0"})
+                    data = json.loads(urllib.request.urlopen(req, timeout=10).read())
+                    cg_map = {
+                        "bitcoin": "BTCUSDT", "ethereum": "ETHUSDT", "solana": "SOLUSDT", 
+                        "ripple": "XRPUSDT", "dogecoin": "DOGEUSDT", "cardano": "ADAUSDT", 
+                        "avalanche-2": "AVAXUSDT", "polkadot": "DOTUSDT", "chainlink": "LINKUSDT", 
+                        "binancecoin": "BNBUSDT"
+                    }
+                    for cg_id, sym in cg_map.items():
+                        if cg_id in data and "usd" in data[cg_id]:
+                            prices[sym] = data[cg_id]["usd"]
+                    if prices:
+                        source = "CoinGecko"
+                except Exception as e4:
+                    print(f"CRITICAL: All crypto bulk price sources failed! Binance: {e}, Bybit: {e2}, CC: {e3}, CG: {e4}")
+
+    # Layer 5: Yahoo Finance (yfinance) for Equities/ETFs
+    try:
+        import yfinance as yf
+        equities = ["SPY", "QQQ", "GME", "COIN", "AAPL", "MSFT", "NVDA", "AMD", "TSLA", "AMZN", "GOOGL", "META", "MA", "V", "JPM", "BAC", "WMT", "DIS", "NFLX", "PLTR", "SOFI", "RIVN", "AMC", "MSTR"]
+        tickers = yf.Tickers(" ".join(equities))
+        for sym in equities:
+            try:
+                hist = tickers.tickers[sym].history(period="1d")
+                if not hist.empty:
+                    prices[sym] = float(hist['Close'].iloc[-1])
+            except Exception:
+                continue
+        source = (source + " + yfinance") if source else "yfinance"
+    except ImportError:
+        print("WARNING: yfinance not installed, skipping Equity/ETF price fetch.")
+    except Exception as ey:
+        print(f"WARNING: yfinance fetch failed: {ey}")
 
     if not prices:
         print("CRITICAL: fetch_prices() returned EMPTY — all price sources failed. TP/SL checks will be skipped.")
@@ -3274,6 +3311,20 @@ def calc_sortino(equity_history, initial):
     return round(max(min(sortino, 10.0), -10.0), 2)
 
 
+def calc_rolling_sharpe(equity_history, target_periods=336):
+    """Calculate Sharpe ratio over the recent rolling window limit."""
+    if len(equity_history) < target_periods:
+        return calc_sharpe(equity_history, 0)
+    return calc_sharpe(equity_history[-target_periods:], 0)
+
+
+def calc_rolling_sortino(equity_history, target_periods=336):
+    """Calculate Sortino ratio over the recent rolling window limit."""
+    if len(equity_history) < target_periods:
+        return calc_sortino(equity_history, 0)
+    return calc_sortino(equity_history[-target_periods:], 0)
+
+
 def calc_var_99(equity_history, target_periods=48):
     """Calculate 99% Value at Risk (VaR) for the given target periods (default 1 day = 48 periods)."""
     if len(equity_history) < 100:  # Need sufficient data
@@ -3320,7 +3371,9 @@ def calc_portfolio_stats(port):
     pnl_pct = ((port["equity"] - port["initial_capital"]) / port["initial_capital"]) * 100
     sharpe = calc_sharpe(port["equity_history"], port["initial_capital"]) if enough_trades else 0.0
     sortino = calc_sortino(port["equity_history"], port["initial_capital"]) if enough_trades else 0.0
-    var_99 = calc_var_99(port["equity_history"]) if len(port.get("equity_history", [])) >= 100 else 0.0
+    rolling_sharpe = calc_rolling_sharpe(port.get("equity_history", [])) if enough_trades else 0.0
+    rolling_sortino = calc_rolling_sortino(port.get("equity_history", [])) if enough_trades else 0.0
+    var_99 = calc_var_99(port.get("equity_history", [])) if len(port.get("equity_history", [])) >= 100 else 0.0
 
     # Avg win/loss
     wins_pnl = [c.get("net_pnl_usd", 0) for c in port["closed"] if c.get("net_pnl_usd", 0) > 0]
@@ -3348,6 +3401,8 @@ def calc_portfolio_stats(port):
         "pnl_usd": round(port["equity"] - port["initial_capital"], 2),
         "sharpe": sharpe,
         "sortino": sortino,
+        "rolling_sharpe": rolling_sharpe,
+        "rolling_sortino": rolling_sortino,
         "var_99": var_99,
         "max_drawdown_pct": round(port["max_drawdown_pct"], 2),
         "profit_factor": round(pf, 2),
@@ -3391,6 +3446,7 @@ def generate_dashboard(all_ports, regime):
         "portfolios": [],
         "ranking": [{"rank": i + 1, "id": r["id"], "name": r["name"], "pnl_pct": r["pnl_pct"],
                       "win_rate": r["win_rate"], "sharpe": r["sharpe"], "sortino": r.get("sortino", 0.0),
+                      "rolling_sharpe": r.get("rolling_sharpe", 0.0), "rolling_sortino": r.get("rolling_sortino", 0.0),
                       "var_99": r.get("var_99", 0.0), "max_dd": r["max_drawdown_pct"],
                       "status": r["status"], "trades": r["total_trades"]}
                      for i, r in enumerate(ranked)],
@@ -3921,7 +3977,7 @@ function render() {{
 
   // Leaderboard table
   html += '<h2>Portfolio Leaderboard & Risk Matrix</h2>';
-  html += '<table><thead><tr><th>#</th><th>Portfolio</th><th>Method</th><th class="num">Equity</th><th class="num">P/L %</th><th class="num">WR</th><th class="num">Trades</th><th class="num">Sharpe</th><th class="num">Sortino</th><th class="num">VaR(99%)</th><th class="num">Max DD</th><th class="num">PF</th><th class="num">Comm</th><th>Status</th><th>Resets</th></tr></thead><tbody>';
+  html += '<table><thead><tr><th>#</th><th>Portfolio</th><th>Method</th><th class="num">Equity</th><th class="num">P/L %</th><th class="num">WR</th><th class="num">Trades</th><th class="num">Sharpe(7d)</th><th class="num">Sortino(7d)</th><th class="num">VaR(99%)</th><th class="num">Max DD</th><th class="num">PF</th><th class="num">Comm</th><th>Status</th><th>Resets</th></tr></thead><tbody>';
   filteredRanking.forEach((r, i) => {{
     const port = allPorts.find(p => p.id === r.id);
     const pnlCls = r.pnl_pct >= 0 ? 'pnl-pos' : 'pnl-neg';
@@ -3937,8 +3993,8 @@ function render() {{
     html += '<td class="num ' + pnlCls + '" style="font-weight:600">' + fmtPct(r.pnl_pct) + '</td>';
     html += '<td class="num">' + fmt(r.win_rate) + '%</td>';
     html += '<td class="num">' + r.trades + '</td>';
-    html += '<td class="num">' + fmt(r.sharpe,2) + '</td>';
-    html += '<td class="num">' + fmt(r.sortino||0,2) + '</td>';
+    html += '<td class="num">' + fmt(r.rolling_sharpe||r.sharpe,2) + '</td>';
+    html += '<td class="num">' + fmt(r.rolling_sortino||r.sortino||0,2) + '</td>';
     html += '<td class="num" style="color:var(--orange)">' + fmt(r.var_99||0,2) + '%</td>';
     html += '<td class="num" style="color:var(--red)">' + fmt(r.max_dd,1) + '%</td>';
     html += '<td class="num">' + (port?fmt(port.stats.profit_factor,2):'\\u2014') + '</td>';
