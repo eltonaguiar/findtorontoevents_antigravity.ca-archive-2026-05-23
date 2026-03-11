@@ -1,8 +1,8 @@
 # Trading System Blueprint — Full Architecture & Status
 
-> **Last Updated:** Mar 11, 2026 (Giga Potato Feedback Integrated)
-> **Status:** GOING-LIVE PREP — Statistical risk management engine deployed, quality gates tightened
-> **Related Docs:** [LEARNINGS.md](LEARNINGS.md) | [Portfolio History](portfolio_history.html) | [Live Dashboard](claudes_test.html) | [Giga Potato Feedback](../BLUEPRINT_FEEDBACK_20260311_GIGAPOTATO.MD)
+> **Last Updated:** Mar 11, 2026 (v3: Consensus findings + Scalping strategies + Genome integration)
+> **Status:** GOING-LIVE PREP — Risk engine deployed, confidence calibrated, genome wired, KIMI restarted
+> **Related Docs:** [LEARNINGS.md](LEARNINGS.md) | [Live Dashboard](claudes_test.html) | [Cross-Aggregation](../cross_aggregation/SYSTEM_ARCHITECTURE.md) | [Giga Potato Feedback](../BLUEPRINT_FEEDBACK_20260311_GIGAPOTATO.MD)
 
 ---
 
@@ -71,12 +71,12 @@ Multi-portfolio, multi-system trading architecture **preparing for live deployme
 |--------|------|--------|-----|--------|-------|
 | **Alpha Engine** | `alpha_engine/scanner.py` | Active (30min) | 35.9% | 156 | 100 strategies, negative expectancy |
 | **Battleground** | `audit_trail/` | Active | 64.1% | 334 | **Best performer**, +1357% cum PnL |
-| **KIMI v11.2** | `KIMI_RISEOFTHECLAW/live_scanner.py` | DEAD | 23.1% | 39 | Stopped Mar 1, 94 zombie picks |
+| **KIMI v11.2** | `KIMI_RISEOFTHECLAW/live_scanner.py` | RESTARTED | 40% (consensus) | 67 algos | Workflow fixed Mar 11 (.db blocking git push) |
 | **Mercury2** | `mercury2/` | DEGRADED | ~0% | 46 losses | Model validation failed |
 | **ML Battleground** | `ml_battleground/` | Mixed | Varies | — | Systems A/B/C at 0% WR |
 | **Coinglass** | `coinglass/` | Active | — | — | OI/funding data feed |
-| **Genome DNA** | `genome/` | Backtest only | 68% avg | — | No forward integration |
-| **Cross-Aggregator** | `cross_aggregation/` | Active (5min) | 51.9% | 46 | Best consensus: 3+ systems |
+| **Genome DNA** | `genome/` | INTEGRATED | 68% avg backtest | 102 picks | 3 engines wired to aggregator (Mar 11) |
+| **Cross-Aggregator** | `cross_aggregation/` | Active (5min) | 51.9% | 46 | Confidence calibrated, genome added |
 
 ---
 
@@ -337,16 +337,164 @@ GOING_LIVE_Z_THRESHOLD = 1.28    # 90% confidence the edge is real
 | 5 | **Volatility regime scoring** (penalize EXTREME vol picks) | Avoid whipsaws | DEPLOYED |
 | 6 | **Going-live readiness flag** (1.3x bonus for qualified strategies) | Prioritize quality | DEPLOYED |
 
+### DONE (Implemented Mar 11, 2026 — Round 2)
+
+| # | Change | Expected Impact | Status |
+|---|--------|----------------|--------|
+| 7 | **Restart KIMI system** — fixed .db blocking git push in deploy workflow | Recover system diversity | DEPLOYED |
+| 8 | **Wire genome DNA evolution** — 3 engines (GENESIS/LEGION/ATLAS) into aggregator | 102 new picks in consensus | DEPLOYED |
+| 9 | **Confidence calibration** — WR-anchored, 95% cap, uncertainty discount | Honest signals | DEPLOYED |
+| 10 | **Per-system leaderboard** — dashboard shows W/L, WR%, PnL per system | Transparency for audit | DEPLOYED |
+| 11 | **System architecture docs** — full AI-audit reference for cross-aggregation | Auditability | DEPLOYED |
+
 ### STILL NEEDED (Next 1-3 Days)
 
 | # | Change | Expected Impact | Priority |
 |---|--------|----------------|----------|
-| 7 | **Restart KIMI system** — investigate GH Actions failure, clear 94 zombies | Recover system diversity | CRITICAL |
-| 8 | **Wire genome DNA evolution** into Alpha Engine pipeline | Deploy 68% WR backtested combos | HIGH |
-| 9 | **Full regime filter** (ADX<20 → mean-reversion only) | +10% WR | HIGH |
-| 10 | **Database consolidation** (35 SQLite → unified store) | Traceability | MEDIUM |
+| 12 | **Demote weak consensus systems** (kimi 40%, battleground 38%, crypto_ml_edge 36%) | +15-20% consensus WR | CRITICAL |
+| 13 | **Integrate scalping strategies** — wire KIMI scalping bundle + baby scalpers into live scanner | Backup system for swing failures | HIGH |
+| 14 | **Full regime filter** (ADX<20 → mean-reversion only) | +10% WR | HIGH |
+| 15 | **Database consolidation** (35 SQLite → unified store) | Traceability | MEDIUM |
 
 **Target outcome:** WR ~55-60%, PF ~1.3+, Expectancy > +1.0% per trade
+
+---
+
+## Cross-Aggregation Consensus — Deep Findings (Mar 11)
+
+> **Dashboard:** https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/cross_aggregation/
+> **Architecture docs:** [`cross_aggregation/SYSTEM_ARCHITECTURE.md`](../cross_aggregation/SYSTEM_ARCHITECTURE.md)
+
+### Per-System Performance in Consensus Picks
+
+| System | W | L | WR | Cum PnL | Status | Action |
+|--------|---|---|-----|---------|--------|--------|
+| predictions | 5 | 0 | **100%** | +25.0% | Strong | Keep |
+| breakout_b | 3 | 0 | **100%** | +15.0% | Strong | Keep |
+| rl_agent_ppo | 1 | 0 | 100% | +5.0% | Strong (low n) | Keep, need more data |
+| alpha_engine | 1 | 0 | 100% | +5.0% | Strong (low n) | Keep, need more data |
+| ml_crypto_pred | 6 | 2 | **75%** | +24.7% | Strong | Keep — best overall |
+| coinglass_strategies | 6 | 7 | 46% | +13.3% | Neutral | Monitor |
+| kimi | 8 | 12 | **40%** | +3.6% | REVIEW | Dragging consensus down |
+| battleground | 5 | 8 | **38%** | -0.5% | REVIEW | Dragging consensus down |
+| crypto_ml_edge | 4 | 7 | **36%** | +3.3% | REVIEW | Consider demotion |
+| mercury2 | 0 | 1 | 0% | -1.3% | REVIEW | Already nearly demoted |
+
+**Key insight:** kimi (40% WR), battleground (38% WR), and crypto_ml_edge (36% WR) are ACTIVELY HURTING consensus quality. When these systems vote, they pull the consensus toward losing trades. If we excluded them, the remaining systems would have ~70%+ WR in consensus. This is the single highest-impact change available.
+
+### Confidence Calibration Fix (Mar 11)
+
+**Problem:** Everything showed 99% confidence — meaningless.
+- Old: `raw_conf (80%) + playbook (+5%) + consensus (+8%) = 99% always`
+- **New:** `0.6 × raw_conf + 0.4 × actual_system_WR + scaled_consensus_boost`, capped at 95%
+- Unknown WR systems get 30% uncertainty discount
+- Example: ml_crypto_pred (75% WR, 0.80 raw) → **84%** confidence (was 99%)
+
+### SUPER Tier (≥3 systems + ≥60% cross-pair alignment)
+- Historical: 4W/0L = 100% WR (extremely small sample, NOT statistically significant)
+- Now dynamically computed from closed trades instead of hardcoded
+- Dashboard shows per-system leaderboard with color-coded W/L stats
+
+### Genome DNA Integration (Mar 11)
+
+3 new voting sources wired into aggregator:
+- **GENESIS** (genetic_programmer.py): 50 evolved formula strategies
+- **LEGION** (ensemble_evolver.py): 25 coevolved voting teams
+- **ATLAS** (mape_evolver.py): 27 MAP-Elites quality-diversity strategies
+
+Each counts as 1 independent vote. Normalization layer converts genome-specific fields (tp_pct/sl_pct → absolute prices).
+
+---
+
+## Scalping Strategy Module (NEW — Backup Systems)
+
+The system currently runs swing/position trades (4h-14d hold). We need SHORT-TIMEFRAME backup systems for:
+1. Quick capital recovery when swing positions are underwater
+2. Market conditions where swing trades fail (choppy, no trend)
+3. Funding rate exploitation on perpetuals (8h cycle)
+
+### Existing Scalping Code (Already in Codebase, Not Yet Integrated)
+
+| Strategy | File | TF | Method | Status |
+|----------|------|----|--------|--------|
+| VWAP Deviation Scalp | `KIMI_RISEOFTHECLAW/scalping_strategies.py` | 5m | VWAP z-score < -1.0 reversion | Ready |
+| EMA Ribbon Scalp | `KIMI_RISEOFTHECLAW/scalping_strategies.py` | 1m/5m | EMA 9/21 cross + volume | Ready |
+| BB Squeeze Breakout | `KIMI_RISEOFTHECLAW/scalping_strategies.py` | 5m | TTM squeeze + Keltner break | Ready |
+| Funding Rate Reversal | `KIMI_RISEOFTHECLAW/scalping_strategies.py` | 8h | Extreme funding → counter-trade | Ready |
+| RSI Divergence Scalp | `KIMI_RISEOFTHECLAW/scalping_strategies.py` | 5m | RSI div + confirmation candle | Ready |
+| VWAP Reversion | `baby_strategies/prop_scalper_vwap_reversion.py` | 15m | Z-score mean reversion | Ready |
+| BB Squeeze | `baby_strategies/prop_scalper_bb_squeeze.py` | 15m | John Carter TTM method | Ready |
+| Order Flow Wick | `baby_strategies/prop_scalper_orderflow.py` | 15m | Wick imbalance + CLV | Ready |
+| RSI Divergence | `baby_strategies/rsi_div_scalper.py` | 15m | RSI div with ATR stops | Ready |
+| ROC Quick Scalp | `baby_strategies/price_roc_quick_scalp_strategy.py` | 15m | Rate of change, 3-bar hold | Ready |
+| Momentum Scalp | `momentum_scalping.py` | 1m/5m | EMA cross + RSI slope | Ready |
+
+### 7 Scalping Strategies for Live Deployment
+
+#### 1. VWAP Bounce Scalp (Highest conviction for current market)
+- **Entry:** VWAP z-score < -1.0 (oversold below VWAP) + RSI(14) < 30 + volume > 1.5x avg
+- **Exit:** TP at VWAP (0.3-0.8%), SL at 0.4 ATR below entry
+- **Expected WR:** 55-65% | **Best in:** Ranging markets (ADX < 25)
+- **At 20x leverage:** Risk 0.5% account per trade, SL ~0.4% = 8% account risk
+
+#### 2. Funding Rate Scalp (Structural edge — exploit perp market mechanics)
+- **Entry:** Funding rate < -0.03%/8h (shorts overleveraged) + OI declining → LONG 30-60min before settlement
+- **Exit:** TP 0.5-1.0%, SL 0.5% below entry, time stop 2h after settlement
+- **Expected WR:** 55-65% | **Best in:** Extreme funding divergence
+- **At 20x leverage:** Risk 1% account per trade (higher conviction structural setup)
+
+#### 3. Bollinger Band Squeeze Scalp (Volatility expansion capture)
+- **Entry:** BB width < threshold for 4+ bars (squeeze) + breakout above upper BB + RSI > 50 + volume spike
+- **Exit:** TP 1.5x BB width, SL at BB midline
+- **Expected WR:** 48-55% with 1.5:1 R:R | **Best in:** After consolidation periods
+- **At 20x leverage:** Risk 0.5% account per trade
+
+#### 4. EMA 9/21 Cross Scalp (Trend-following scalp)
+- **Entry:** EMA(9) crosses EMA(21) + EMA(21) > EMA(50) trend filter + volume > 1.5x + RSI 40-70
+- **Exit:** TP 0.3-0.5%, SL below EMA(21) or 0.2%, trail to breakeven at +0.15%
+- **Expected WR:** 50-58% | **Best in:** Trending (ADX > 25)
+- **WARNING:** If market is bearish (all longs losing), only take SELL crosses
+
+#### 5. Liquidation Cascade Fade (Counter-trend after exhaustion)
+- **Entry:** Volume > 3x avg + long wick/hammer after cascade + wait for confirmation close
+- **Exit:** TP 50% retracement of cascade (0.5-1%), SL beyond cascade extreme
+- **Expected WR:** 55-62% | **Best in:** High OI, high leverage environments
+- **At 20x leverage:** Risk 0.5% account (high risk, wide SL potential)
+
+#### 6. RSI Divergence Scalp (Mean reversion confirmation)
+- **Entry:** Price lower low + RSI higher low (bullish div) over 10 bars + RSI < 42 + green confirm candle
+- **Exit:** TP 0.7 ATR, SL 0.3% below swing low, time stop 10 bars
+- **Expected WR:** 50-60% | **Best in:** Pullbacks in uptrend or corrective wave end
+- **At 20x leverage:** Risk 0.75% account per trade
+
+#### 7. Order Flow Imbalance Scalp (Microstructure edge)
+- **Entry:** CLV > 0.7 (buying pressure) or < 0.3 (selling) + volume > 2x avg + wick rejection > 2x body
+- **Exit:** TP 0.3-0.5%, SL 0.2-0.3%, time stop 5 bars on 5m
+- **Expected WR:** 52-58% | **Best in:** High-volume US/EU overlap sessions
+- **At 20x leverage:** Risk 1% account per trade
+
+### Risk Rules for 20x Leverage Scalping
+
+```
+MAX_RISK_PER_SCALP = 0.5-1.0%     # of total account
+MAX_CONCURRENT_SCALPS = 2-3        # correlated crypto = amplified risk
+MAX_DAILY_LOSS = 3%                # hard stop, walk away for 24h
+DRAWDOWN_HALVING = 10%             # halve position size after 10% DD
+LEVERAGE_CAP = 20x                 # reduce to 10x until confirmed regime change
+```
+
+| SL Distance | Account Risk at 20x | Max Position Size (1% risk) |
+|-------------|---------------------|----------------------------|
+| 0.15% | 3.0% | 33% of account |
+| 0.25% | 5.0% | 20% of account |
+| 0.50% | 10.0% | 10% of account |
+| 1.00% | 20.0% | 5% of account |
+
+### Integration Priority
+1. **KIMI scalping bundle** — most production-ready, 5 strategies with Binance API
+2. **Baby strategy scalpers** — correct signal format, need 5m data feed
+3. **Funding Rate** — highest structural edge in bearish regime
+4. **Momentum Scalping** — full EMA cross system already built for 1m
 
 ---
 
@@ -457,12 +605,21 @@ These are open questions where we need deeper analysis or external insight. Any 
 - **Trail dynamically** using ATR instead of fixed percentages (adapts to each asset's volatility)
 
 **Remaining blockers for going live:**
-1. KIMI system restart (CRITICAL — dead 10+ days, 94 zombie positions)
-2. 48-72h observation of new risk engine in simulation (validate the math works in practice)
-3. Genome DNA integration (deploy those 68% WR backtested combos to forward testing)
-4. Human review of first 50 trades under new risk engine before committing real capital
+1. ~~KIMI system restart~~ DONE — workflow fixed, data refreshed
+2. ~~Genome DNA integration~~ DONE — 3 engines wired into aggregator
+3. ~~Confidence calibration~~ DONE — WR-anchored, no more fake 99%
+4. 48-72h observation of new risk engine in simulation (validate the math works in practice)
+5. Demote weak consensus systems (kimi/battleground/crypto_ml_edge dragging WR down)
+6. Deploy scalping strategies as backup systems for quick capital recovery
+7. Human review of first 50 trades under new system before committing additional capital
 
-**Estimated time to real-money deployment:** 3-5 days if KIMI restart + 48h observation pass.
+**Estimated time to real-money deployment:** 1-3 days — major blockers cleared, need observation period.
+
+**LIVE TRADE WARNING (Mar 11):** User has 6 live positions on BTCC at 20x leverage, all LONG, most losing (LINK -9.59%, BTC -5.42%). This is EXACTLY the scenario our risk engine is designed to prevent:
+- 100% directional exposure (all LONG) — our system caps at 60%
+- No stop losses set — our system would enforce ATR-based trailing stops
+- 20x fixed leverage — our system would use Kelly-sized positions (typically 3-8% of capital)
+- All correlated crypto — our system caps at 3 high-beta-crypto longs
 
 ---
 
@@ -476,7 +633,10 @@ These are open questions where we need deeper analysis or external insight. Any 
 | No volatility awareness | Full vol engine: ATR, std dev, z-score, vol regime per symbol | `compute_volatility_metrics()` |
 | Fixed position sizing | Kelly + ATR-scaled sizing with regime caps | `volatility_adjusted_size()` |
 | No portfolio risk cap | 15% VaR-lite budget, 60% directional cap | `portfolio_risk_budget()` |
-| Restart KIMI | Flagged as CRITICAL next action | Needs manual investigation |
-| Genome DNA integration | Flagged as HIGH priority | Needs pipeline wiring |
+| Restart KIMI | **FIXED** — .db files were blocking git push in workflow | `deploy-riseoftheclaw.yml` patched |
+| Genome DNA integration | **DONE** — 3 engines (GENESIS/LEGION/ATLAS) wired as voting sources | `aggregator.py` DATA_SOURCES + normalizer |
+| Confidence inflation (99% on everything) | **FIXED** — WR-anchored calculation, 95% cap | `aggregator.py` confidence logic rewrite |
+| Per-system accountability | **DONE** — leaderboard in dashboard with W/L per system | `index.html` + consensus_outcomes.json |
 | Walk-forward optimization | Added to research questions | Future work |
 | Binary risk-on/off switch | Partially addressed by vol regime caps | EXTREME vol → 0.3x size |
+| Scalping backup systems | 11 existing strategies identified, 7 documented for deployment | Blueprint updated, needs integration |
