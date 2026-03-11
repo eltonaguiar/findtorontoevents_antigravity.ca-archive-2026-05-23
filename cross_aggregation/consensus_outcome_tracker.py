@@ -228,12 +228,38 @@ def ingest_new_picks(outcomes: Dict) -> int:
     for p in outcomes["closed"]:
         active_keys.add(_pick_key(p["symbol"], p["direction"], p["entry_price"]))
 
+    # Post-TP cooldown: don't re-enter same symbol within 4 hours of a TP hit
+    TP_COOLDOWN_HOURS = 4
+    cooldown_symbols = set()
+    now = datetime.now(timezone.utc)
+    for p in outcomes.get("closed", []):
+        if p.get("status") == "WON":
+            closed_at = p.get("closed_at", "")
+            if closed_at:
+                try:
+                    ct = datetime.fromisoformat(closed_at)
+                    if ct.tzinfo is None:
+                        ct = ct.replace(tzinfo=timezone.utc)
+                    if (now - ct).total_seconds() < TP_COOLDOWN_HOURS * 3600:
+                        cooldown_symbols.add(p["symbol"])
+                except (ValueError, TypeError):
+                    pass
+    if cooldown_symbols:
+        print(f"  [COOLDOWN] Post-TP cooldown active for: {', '.join(cooldown_symbols)}")
+
     new_count = 0
 
     # Ingest from aggregated_picks.json
     for pick in _load_consensus_picks():
         norm = _normalize_pick(pick, "consensus")
         if norm is None:
+            continue
+        # Post-TP cooldown: skip symbols that recently hit TP
+        if norm["symbol"] in cooldown_symbols:
+            print(f"  [COOLDOWN] Skipping {norm['symbol']} — post-TP cooldown")
+            continue
+        # Minimum 2 system agreement for consensus picks
+        if norm.get("agreement_count", 0) < 2:
             continue
         key = _pick_key(norm["symbol"], norm["direction"], norm["entry_price"])
         if key in active_keys:
@@ -256,6 +282,10 @@ def ingest_new_picks(outcomes: Dict) -> int:
     for pick in _load_super_signals():
         norm = _normalize_pick(pick, "super_signal")
         if norm is None:
+            continue
+        # Post-TP cooldown: skip symbols that recently hit TP
+        if norm["symbol"] in cooldown_symbols:
+            print(f"  [COOLDOWN] Skipping {norm['symbol']} — post-TP cooldown")
             continue
         key = _pick_key(norm["symbol"], norm["direction"], norm["entry_price"])
         if key in active_keys:

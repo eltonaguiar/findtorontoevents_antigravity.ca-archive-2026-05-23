@@ -84,9 +84,15 @@ try:
 except ImportError:
     FAST_VARIANT_STRATEGIES = {}
 
+# Advanced strategies: dip amplifiers, on-chain, quant overlays
+try:
+    from advanced_strategies import ADVANCED_STRATEGIES
+except ImportError:
+    ADVANCED_STRATEGIES = {}
+
 
 VERSION = "1.2"
-STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES)
+STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES)
 
 
 # ---------------------------------------------------------------------------
@@ -808,6 +814,9 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     # Fast variants: always loaded (they span crypto + equity + commodities)
     if strategy_filter == "all" and FAST_VARIANT_STRATEGIES:
         strategies.update(FAST_VARIANT_STRATEGIES)
+    # Advanced strategies (dip amplifiers, quant overlays)
+    if strategy_filter in ("all", "crypto") and ADVANCED_STRATEGIES:
+        strategies.update(ADVANCED_STRATEGIES)
 
     # Load disabled strategies and direction restrictions from auto-tuner
     disabled = set()
@@ -1503,7 +1512,7 @@ def main():
         print(f"  Saved {len(all_closed)} closed picks to {closed_picks_path}")
 
         # Update strategy_performance.json with forward_trades, forward_wr, and net_wr
-        all_strategies = set(CRYPTO_STRATEGIES.keys()) | set(FOREX_STRATEGIES.keys()) | set(EQUITY_STRATEGIES.keys())
+        all_strategies = set(CRYPTO_STRATEGIES.keys()) | set(FOREX_STRATEGIES.keys()) | set(EQUITY_STRATEGIES.keys()) | set(ADVANCED_STRATEGIES.keys())
         strat_perf = {}
         for strat_name in all_strategies:
             stats = db.compute_strategy_stats(strat_name)

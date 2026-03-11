@@ -396,8 +396,9 @@ jobs:
           cp hub/js/*.js _site/hub/js/ 2>/dev/null || true
           cp hub/data/*.json _site/hub/data/ 2>/dev/null || true
 
-          # Cross-aggregation data (super signals, etc.)
+          # Cross-aggregation data + consensus dashboard
           mkdir -p _site/cross_aggregation/data
+          cp cross_aggregation/consensus_dashboard.html _site/cross_aggregation/index.html 2>/dev/null || true
           cp cross_aggregation/data/*.json _site/cross_aggregation/data/ 2>/dev/null || true
 
           # Signal aggregator data
