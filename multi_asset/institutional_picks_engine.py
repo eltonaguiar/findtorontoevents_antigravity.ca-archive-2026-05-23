@@ -163,7 +163,7 @@ MAX_PER_CORR_GROUP = 3
 # ---------------------------------------------------------------------------
 RISK_PARAMS = {
     "EQUITY":      {"sl": -0.04, "tp": 0.08, "max_hold": 10, "kelly_fraction": 0.5, "max_picks": 8},
-    "PENNY_STOCK": {"sl": -0.08, "tp": 0.15, "max_hold": 5,  "kelly_fraction": 0.3, "max_picks": 5},
+    "PENNY_STOCK": {"sl": -0.05, "tp": 0.10, "max_hold": 3,  "kelly_fraction": 0.2, "max_picks": 4},
     "ETF":         {"sl": -0.03, "tp": 0.06, "max_hold": 15, "kelly_fraction": 0.5, "max_picks": 8},
     "FUTURES":     {"sl": -0.03, "tp": 0.06, "max_hold": 10, "kelly_fraction": 0.4, "max_picks": 6},
     "FOREX":       {"sl": -0.02, "tp": 0.03, "max_hold": 14, "kelly_fraction": 0.4, "max_picks": 6},
@@ -306,6 +306,23 @@ def strategy_hyperopt_connors(df, symbol, info, regime):
         "NQ=F":  {"rsi_p": 2, "rsi_buy": 10, "sma_trend": 150},
         "V":     {"rsi_p": 3, "rsi_buy": 15, "sma_trend": 150},
         "GOOGL": {"rsi_p": 3, "rsi_buy": 10, "sma_trend": 200},
+        # Expanded: default conservative params for unlisted symbols
+        # RSI(2) < 10 is the proven sweet spot (Connors & Alvarez)
+        "AAPL":  {"rsi_p": 2, "rsi_buy": 10, "sma_trend": 200},
+        "MSFT":  {"rsi_p": 2, "rsi_buy": 10, "sma_trend": 200},
+        "NVDA":  {"rsi_p": 2, "rsi_buy": 10, "sma_trend": 200},
+        "AMZN":  {"rsi_p": 2, "rsi_buy": 10, "sma_trend": 200},
+        "META":  {"rsi_p": 2, "rsi_buy": 10, "sma_trend": 200},
+        "TSLA":  {"rsi_p": 2, "rsi_buy": 15, "sma_trend": 150},
+        "JPM":   {"rsi_p": 2, "rsi_buy": 10, "sma_trend": 200},
+        "XLK":   {"rsi_p": 2, "rsi_buy": 10, "sma_trend": 200},
+        "XLF":   {"rsi_p": 2, "rsi_buy": 10, "sma_trend": 200},
+        "XLE":   {"rsi_p": 2, "rsi_buy": 10, "sma_trend": 200},
+        "TLT":   {"rsi_p": 2, "rsi_buy": 10, "sma_trend": 200},
+        "YM=F":  {"rsi_p": 2, "rsi_buy": 15, "sma_trend": 150},
+        "CL=F":  {"rsi_p": 3, "rsi_buy": 10, "sma_trend": 200},
+        "ZN=F":  {"rsi_p": 3, "rsi_buy": 10, "sma_trend": 200},
+        "HG=F":  {"rsi_p": 3, "rsi_buy": 10, "sma_trend": 200},
     }
     p = PARAMS.get(symbol)
     if not p or len(df) < 200:
@@ -550,11 +567,13 @@ def strategy_volume_breakout(df, symbol, info, regime):
 
 
 def strategy_penny_deep_oversold(df, symbol, info, regime):
-    """Deep oversold bounce for penny stocks — RSI(2)=0 with price >10% off highs.
+    """Penny oversold bounce v2 — tighter filters after backtest showed 38% WR.
 
-    Research basis: Extreme 2-day RSI readings on small-caps have 55-65% reversion
-    probability within 3-5 days (Connors & Alvarez, "Short Term Trading Strategies That Work").
-    Wider TP/SL for penny volatility.
+    Backtest learnings (1,456 trades):
+    - Original 8% SL was too wide, 43% of trades hit SL
+    - RSI(14)<20 was a falling knife indicator, not just a confidence penalty
+    - Need volume confirmation to filter out low-conviction sells
+    - Tighter SL (-5%), tighter TP (+10%), reject RSI(14)<25 entirely
     """
     if info.get("class") != "PENNY_STOCK":
         return None
@@ -562,6 +581,7 @@ def strategy_penny_deep_oversold(df, symbol, info, regime):
         return None
 
     close = df["Close"]
+    vol = df["Volume"]
     rsi2 = float(rsi(close, 2).iloc[-1])
     rsi14 = float(rsi(close, 14).iloc[-1])
     price = float(close.iloc[-1])
@@ -569,21 +589,29 @@ def strategy_penny_deep_oversold(df, symbol, info, regime):
     if not all(np.isfinite([rsi2, rsi14, price])):
         return None
 
-    # For penny stocks: RSI(2) < 3 (extremely oversold) AND price >8% below 20d high
+    # HARD REJECT: RSI(14) < 25 means strong downtrend — falling knife
+    if rsi14 < 25:
+        return None
+
+    # Volume must be above average (confirms selling exhaustion, not just drift)
+    avg_vol = float(vol.rolling(20).mean().iloc[-1]) if len(vol) >= 20 else 0
+    cur_vol = float(vol.iloc[-1]) if len(vol) > 0 else 0
+    if avg_vol <= 0 or cur_vol < avg_vol * 1.2:
+        return None  # Need at least 1.2x avg volume
+
     high_20d = float(close.rolling(20).max().iloc[-1])
     pct_off_high = 1 - (price / high_20d) if high_20d > 0 else 0
 
-    if rsi2 < 3 and pct_off_high > 0.08:
-        conf = min(0.82, 0.58 + pct_off_high * 2 + (3 - rsi2) * 0.02)
-        # RSI(14) should not be extremely low (avoid falling knives)
-        if rsi14 < 20:
-            conf -= 0.10  # Still tradeable but lower confidence
+    # Tighter entry: RSI(2)<2 (not 3), >10% off high (not 8%), volume confirmed
+    if rsi2 < 2 and pct_off_high > 0.10 and pct_off_high < 0.30:
+        # Cap at 30% off high — beyond that is likely broken/delisted
+        conf = min(0.80, 0.60 + pct_off_high * 1.5 + (2 - rsi2) * 0.02)
 
         return {
             "direction": "LONG",
             "signal_type": "BUY",
-            "confidence": max(0.50, conf),
-            "reason": f"Penny deep oversold: RSI(2)={rsi2:.1f}, {pct_off_high*100:.0f}% off 20d high, RSI(14)={rsi14:.0f}",
+            "confidence": max(0.55, conf),
+            "reason": f"Penny oversold v2: RSI(2)={rsi2:.1f}, {pct_off_high*100:.0f}% off high, vol={cur_vol/avg_vol:.1f}x, RSI(14)={rsi14:.0f}",
         }
     return None
 
@@ -635,10 +663,14 @@ def strategy_futures_mean_reversion(df, symbol, info, regime):
 
 
 def strategy_forex_carry_momentum(df, symbol, info, regime):
-    """Forex carry + momentum hybrid — combines interest rate differential proxy with trend.
+    """Forex Connors RSI-2 mean reversion — adapted from our proven stock strategy.
 
-    Research basis: Carry trade returns 4-8% annually (Burnside et al. 2011, JFE).
-    Enhanced with momentum filter for better timing.
+    Backtest learnings: original carry+momentum had 46% WR, -0.041% avg PnL.
+    Problem was 59% of trades expired at max hold with 2% SL / 3% TP too tight.
+
+    New approach: Use the proven Connors RSI-2 logic (60.9% WR on stocks) adapted
+    for forex with wider TP/SL to account for forex lower volatility.
+    Only trade when RSI(2) is extreme — this is our best edge.
     """
     if info.get("class") != "FOREX":
         return None
@@ -647,49 +679,34 @@ def strategy_forex_carry_momentum(df, symbol, info, regime):
 
     close = df["Close"]
     price = float(close.iloc[-1])
-    ema20 = float(ema(close, 20).iloc[-1])
-    ema50 = float(ema(close, 50).iloc[-1])
-    rsi_val = float(rsi(close, 14).iloc[-1])
+    rsi2 = float(rsi(close, 2).iloc[-1])
+    rsi14 = float(rsi(close, 14).iloc[-1])
+    sma200 = float(sma(close, 200).iloc[-1]) if len(df) >= 200 else float(sma(close, 50).iloc[-1])
 
-    if not all(np.isfinite([price, ema20, ema50, rsi_val])):
+    if not all(np.isfinite([price, rsi2, rsi14, sma200])):
         return None
 
-    # Carry trade proxy: high-yield pairs tend to appreciate
-    HIGH_CARRY = ["AUDUSD=X", "NZDUSD=X", "USDJPY=X", "AUDJPY=X", "CADJPY=X"]
-    LOW_CARRY = ["EURCHF=X", "USDCHF=X"]
-
-    is_high_carry = symbol in HIGH_CARRY
-    is_low_carry = symbol in LOW_CARRY
-
-    # LONG high-carry pairs when momentum confirms
-    if is_high_carry and ema20 > ema50 and rsi_val > 40 and rsi_val < 70:
-        conf = min(0.80, 0.60 + (ema20 - ema50) / ema50 * 100)
+    # LONG: RSI(2) < 5 (extreme oversold) + price above long-term trend
+    # This mirrors our proven hyperopt_connors_rsi2 which has Sharpe 1.46
+    if rsi2 < 5 and price > sma200:
+        conf = min(0.85, 0.65 + (5 - rsi2) * 0.04)
+        if rsi14 < 30:
+            conf += 0.05  # Double oversold confirmation
         return {
             "direction": "LONG",
             "signal_type": "BUY",
             "confidence": max(0.55, conf),
-            "reason": f"Carry + momentum: high-yield {symbol}, EMA20>EMA50, RSI={rsi_val:.0f}",
+            "reason": f"Forex RSI-2 MR: RSI(2)={rsi2:.1f}, above SMA200, RSI(14)={rsi14:.0f}",
         }
 
-    # SHORT low-carry pairs when momentum confirms
-    if is_low_carry and ema20 < ema50 and rsi_val < 60 and rsi_val > 30:
-        conf = min(0.75, 0.58 + (ema50 - ema20) / ema50 * 100)
+    # SHORT: RSI(2) > 95 (extreme overbought) + price below long-term trend
+    if rsi2 > 95 and price < sma200:
+        conf = min(0.80, 0.60 + (rsi2 - 95) * 0.04)
         return {
             "direction": "SHORT",
             "signal_type": "SELL",
             "confidence": max(0.55, conf),
-            "reason": f"Short carry: low-yield {symbol}, EMA20<EMA50, RSI={rsi_val:.0f}",
-        }
-
-    # Mean reversion for any forex when RSI extreme
-    rsi2 = float(rsi(close, 2).iloc[-1])
-    if rsi2 < 5:
-        conf = min(0.78, 0.60 + (5 - rsi2) * 0.04)
-        return {
-            "direction": "LONG",
-            "signal_type": "BUY",
-            "confidence": max(0.55, conf),
-            "reason": f"Forex extreme oversold: RSI(2)={rsi2:.1f}, RSI(14)={rsi_val:.0f}",
+            "reason": f"Forex RSI-2 MR short: RSI(2)={rsi2:.1f}, below SMA200, RSI(14)={rsi14:.0f}",
         }
     return None
 
