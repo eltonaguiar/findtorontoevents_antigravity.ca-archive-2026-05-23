@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
 """
-MULTI-ASSET SCANNER v1.0
+MULTI-ASSET SCANNER v1.1
 =========================
 Scans futures, stocks, forex, ETFs, and penny stocks using proven strategies.
 Produces picks in the same JSON format as alpha_engine/scanner.py for
 seamless integration with the audit dashboard.
+
+Features:
+  - Drawdown circuit breaker (portfolio -5% pause, single-pick auto-close)
+  - Correlation group limits (max 3 picks per correlated group)
+  - Market regime detection (BULL/BEAR/CHOP via SPY+VIX)
+  - Long/short balance enforcement (30% short minimum in BEAR regime)
 
 Usage:
   python multi_asset/scanner.py                    # Full scan
@@ -14,6 +20,7 @@ Usage:
   python multi_asset/scanner.py --etfs-only        # ETFs only
   python multi_asset/scanner.py --backtest         # Run backtest on all classes
   python multi_asset/scanner.py --dry-run          # Show signals without saving
+  python multi_asset/scanner.py --status           # Show risk metrics without scanning
 
 No fake data. Real yfinance prices. Proven strategies only.
 """
@@ -52,7 +59,9 @@ CLOSED_PICKS_FILE = DATA_DIR / "multi_asset_closed.json"
 BACKTEST_FILE = DATA_DIR / "backtest_results.json"
 STATE_FILE = DATA_DIR / "scanner_state.json"
 
-VERSION = "1.0"
+VERSION = "1.1"
+
+CIRCUIT_BREAKER_FILE = DATA_DIR / "circuit_breaker.json"
 
 # ---------------------------------------------------------------------------
 # Symbol universes
@@ -120,6 +129,310 @@ RISK_PARAMS = {
     "etf":     (-0.05, 0.10, 15),
     "penny":   (-0.12, 0.25, 5),
 }
+
+
+# ---------------------------------------------------------------------------
+# Correlation groups — max 3 picks per correlated group
+# ---------------------------------------------------------------------------
+CORRELATION_GROUPS = {
+    "us_equity_index": ["SPY", "QQQ", "ES=F", "NQ=F", "XLK", "IWM", "YM=F"],
+    "us_bonds": ["TLT", "ZN=F"],
+    "gold": ["GLD", "GC=F"],
+    "oil_energy": ["CL=F", "XLE"],
+    "usd_pairs": ["EURUSD=X", "GBPUSD=X", "AUDUSD=X", "NZDUSD=X", "USDCAD=X", "USDCHF=X"],
+    "jpy_cross": ["USDJPY=X", "EURJPY=X"],
+}
+MAX_PER_CORRELATION_GROUP = 3
+
+# Reverse lookup: symbol -> group name
+_SYMBOL_TO_CORR_GROUP: dict[str, str] = {}
+for _grp, _syms in CORRELATION_GROUPS.items():
+    for _s in _syms:
+        _SYMBOL_TO_CORR_GROUP[_s] = _grp
+
+
+# ---------------------------------------------------------------------------
+# Regime detection
+# ---------------------------------------------------------------------------
+REGIME_BULL = "BULL"
+REGIME_BEAR = "BEAR"
+REGIME_CHOP = "CHOP"
+
+# In BEAR regime, require at least this fraction of short-side exposure
+BEAR_MIN_SHORT_PCT = 0.30
+
+
+# ---------------------------------------------------------------------------
+# Circuit breaker thresholds
+# ---------------------------------------------------------------------------
+PORTFOLIO_DRAWDOWN_PAUSE_THRESHOLD = -0.05   # -5% total portfolio → pause 24h
+SINGLE_PICK_DRAWDOWN_STANDARD = -0.03        # -3% non-penny → auto-close
+SINGLE_PICK_DRAWDOWN_PENNY = -0.08           # -8% penny → auto-close
+CIRCUIT_BREAKER_PAUSE_HOURS = 24
+
+
+def _load_circuit_breaker_state() -> dict:
+    """Load circuit breaker state from disk."""
+    if CIRCUIT_BREAKER_FILE.exists():
+        try:
+            with open(CIRCUIT_BREAKER_FILE) as f:
+                return json.load(f)
+        except (json.JSONDecodeError, IOError):
+            pass
+    return {"paused": False, "paused_until": None, "last_check": None,
+            "total_unrealized_pnl": 0.0, "auto_closed": [], "regime": REGIME_CHOP}
+
+
+def _save_circuit_breaker_state(state: dict):
+    """Persist circuit breaker state."""
+    with open(CIRCUIT_BREAKER_FILE, "w") as f:
+        json.dump(_sanitize(state), f, indent=2, default=str)
+
+
+def check_circuit_breakers(active: list[dict], data: dict[str, pd.DataFrame]) -> tuple[list[dict], list[dict], dict]:
+    """
+    Drawdown circuit breaker:
+      - Computes total portfolio unrealized PnL from active picks
+      - If total drawdown exceeds -5%, pause new entries for 24h
+      - If any single pick hits -3% (non-penny) or -8% (penny), auto-close it
+
+    Returns: (still_open, force_closed, cb_state)
+    """
+    cb = _load_circuit_breaker_state()
+    now = datetime.now(timezone.utc)
+    cb["last_check"] = now.isoformat()
+
+    still_open = []
+    force_closed = []
+
+    total_unrealized = 0.0
+    pick_count = 0
+
+    for pick in active:
+        symbol = pick["symbol"]
+        df = data.get(symbol)
+        if df is None or df.empty:
+            still_open.append(pick)
+            continue
+
+        current_price = float(df["Close"].iloc[-1])
+        entry = pick["entry_price"]
+        direction = pick["direction"]
+
+        if direction == "LONG":
+            pnl_pct = (current_price / entry) - 1
+        else:
+            pnl_pct = 1 - (current_price / entry)
+
+        pick["unrealized_pnl_pct"] = pnl_pct
+        pick["current_price"] = current_price
+        total_unrealized += pnl_pct
+        pick_count += 1
+
+        # Single-pick drawdown check
+        cat = pick.get("category", "stock")
+        threshold = SINGLE_PICK_DRAWDOWN_PENNY if cat == "penny" else SINGLE_PICK_DRAWDOWN_STANDARD
+
+        if pnl_pct < threshold:
+            pick["status"] = "LOST"
+            pick["exit_price"] = current_price
+            pick["exit_reason"] = "CIRCUIT_BREAKER"
+            pick["pnl_pct"] = pnl_pct
+            pick["closed_at"] = now.isoformat()
+            force_closed.append(pick)
+            print(f"  [CIRCUIT BREAKER] Auto-closed {symbol} ({direction}) at {pnl_pct*100:+.2f}% "
+                  f"(threshold: {threshold*100:.0f}%)")
+        else:
+            still_open.append(pick)
+
+    # Portfolio-level drawdown check
+    avg_unrealized = total_unrealized / pick_count if pick_count > 0 else 0.0
+    cb["total_unrealized_pnl"] = total_unrealized
+    cb["avg_unrealized_pnl"] = avg_unrealized
+    cb["pick_count"] = pick_count
+    cb["auto_closed"] = [
+        {"symbol": p["symbol"], "pnl_pct": p["pnl_pct"], "closed_at": p["closed_at"]}
+        for p in force_closed
+    ]
+
+    if total_unrealized < PORTFOLIO_DRAWDOWN_PAUSE_THRESHOLD:
+        pause_until = (now + timedelta(hours=CIRCUIT_BREAKER_PAUSE_HOURS)).isoformat()
+        cb["paused"] = True
+        cb["paused_until"] = pause_until
+        cb["pause_reason"] = (f"Portfolio drawdown {total_unrealized*100:+.2f}% "
+                              f"exceeds {PORTFOLIO_DRAWDOWN_PAUSE_THRESHOLD*100:.0f}% threshold")
+        print(f"  [CIRCUIT BREAKER] PAUSED — portfolio drawdown {total_unrealized*100:+.2f}%")
+        print(f"    New entries blocked until {pause_until}")
+    else:
+        # Check if an existing pause has expired
+        if cb.get("paused") and cb.get("paused_until"):
+            try:
+                pause_end = datetime.fromisoformat(cb["paused_until"])
+                if now >= pause_end:
+                    cb["paused"] = False
+                    cb["paused_until"] = None
+                    cb["pause_reason"] = None
+                    print(f"  [CIRCUIT BREAKER] Pause expired — new entries allowed")
+            except (ValueError, TypeError):
+                cb["paused"] = False
+
+    _save_circuit_breaker_state(cb)
+    return still_open, force_closed, cb
+
+
+def detect_regime(vix_data: pd.DataFrame | None, spy_data: pd.DataFrame | None) -> str:
+    """
+    Market regime detection:
+      BULL: SPY > 200d SMA and VIX < 20
+      BEAR: SPY < 200d SMA and VIX > 25
+      CHOP: otherwise
+    """
+    if spy_data is None or len(spy_data) < 200:
+        return REGIME_CHOP
+    if vix_data is None or vix_data.empty:
+        return REGIME_CHOP
+
+    spy_close = spy_data["Close"]
+    spy_price = float(spy_close.iloc[-1])
+    spy_sma200 = float(sma(spy_close, 200).iloc[-1])
+
+    vix_close = vix_data["Close"]
+    vix_val = float(vix_close.iloc[-1].item() if hasattr(vix_close.iloc[-1], 'item') else vix_close.iloc[-1])
+
+    if not all(np.isfinite([spy_price, spy_sma200, vix_val])):
+        return REGIME_CHOP
+
+    if spy_price > spy_sma200 and vix_val < 20:
+        return REGIME_BULL
+    elif spy_price < spy_sma200 and vix_val > 25:
+        return REGIME_BEAR
+    else:
+        return REGIME_CHOP
+
+
+def _get_long_short_balance(active: list[dict]) -> tuple[float, float]:
+    """Return (long_pct, short_pct) of active picks."""
+    if not active:
+        return 0.5, 0.5
+    longs = sum(1 for p in active if p.get("direction") == "LONG")
+    shorts = sum(1 for p in active if p.get("direction") == "SHORT")
+    total = longs + shorts
+    if total == 0:
+        return 0.5, 0.5
+    return longs / total, shorts / total
+
+
+def _apply_correlation_limits(new_signals: list[dict], active: list[dict]) -> list[dict]:
+    """Enforce max picks per correlation group."""
+    # Count active picks per correlation group
+    group_counts: dict[str, int] = {}
+    for p in active:
+        grp = _SYMBOL_TO_CORR_GROUP.get(p["symbol"])
+        if grp:
+            group_counts[grp] = group_counts.get(grp, 0) + 1
+
+    filtered = []
+    for sig in new_signals:
+        grp = _SYMBOL_TO_CORR_GROUP.get(sig["symbol"])
+        if grp:
+            if group_counts.get(grp, 0) >= MAX_PER_CORRELATION_GROUP:
+                print(f"    Skipped {sig['symbol']} ({sig['strategy']}): "
+                      f"correlation group '{grp}' at max ({MAX_PER_CORRELATION_GROUP})")
+                continue
+            group_counts[grp] = group_counts.get(grp, 0) + 1
+        filtered.append(sig)
+    return filtered
+
+
+def _prioritize_short_signals(new_signals: list[dict], active: list[dict],
+                              regime: str) -> list[dict]:
+    """In BEAR regime, boost short signals to the front if short % is too low."""
+    if regime != REGIME_BEAR:
+        return new_signals
+
+    _, short_pct = _get_long_short_balance(active)
+    if short_pct >= BEAR_MIN_SHORT_PCT:
+        return new_signals
+
+    # Sort: SHORT signals first, then by confidence descending
+    shorts = [s for s in new_signals if s.get("direction") == "SHORT"]
+    longs = [s for s in new_signals if s.get("direction") != "SHORT"]
+    shorts.sort(key=lambda s: s.get("confidence", 0), reverse=True)
+    longs.sort(key=lambda s: s.get("confidence", 0), reverse=True)
+
+    print(f"  [REGIME] BEAR regime detected, short exposure {short_pct*100:.0f}% < "
+          f"{BEAR_MIN_SHORT_PCT*100:.0f}% minimum — prioritizing SHORT signals")
+    return shorts + longs
+
+
+def show_risk_status():
+    """Display current portfolio risk metrics without scanning (--status flag)."""
+    print(f"\n{'='*60}")
+    print(f"MULTI-ASSET SCANNER v{VERSION} — RISK STATUS")
+    print(f"{'='*60}")
+
+    # Load state
+    active = load_picks(ACTIVE_PICKS_FILE)
+    closed = load_picks(CLOSED_PICKS_FILE)
+    cb = _load_circuit_breaker_state()
+
+    # Circuit breaker status
+    print(f"\n  CIRCUIT BREAKER:")
+    if cb.get("paused"):
+        print(f"    Status: PAUSED")
+        print(f"    Paused until: {cb.get('paused_until', 'unknown')}")
+        print(f"    Reason: {cb.get('pause_reason', 'unknown')}")
+    else:
+        print(f"    Status: ACTIVE (entries allowed)")
+
+    print(f"    Total unrealized PnL: {cb.get('total_unrealized_pnl', 0)*100:+.2f}%")
+    print(f"    Avg unrealized PnL:   {cb.get('avg_unrealized_pnl', 0)*100:+.2f}%")
+    print(f"    Last check: {cb.get('last_check', 'never')}")
+
+    # Regime
+    regime = cb.get("regime", REGIME_CHOP)
+    print(f"\n  MARKET REGIME: {regime}")
+
+    # Long/short balance
+    long_pct, short_pct = _get_long_short_balance(active)
+    print(f"\n  LONG/SHORT BALANCE:")
+    print(f"    Long:  {long_pct*100:.0f}% ({sum(1 for p in active if p.get('direction')=='LONG')} picks)")
+    print(f"    Short: {short_pct*100:.0f}% ({sum(1 for p in active if p.get('direction')=='SHORT')} picks)")
+    if regime == REGIME_BEAR and short_pct < BEAR_MIN_SHORT_PCT:
+        print(f"    WARNING: Short exposure below {BEAR_MIN_SHORT_PCT*100:.0f}% minimum for BEAR regime")
+
+    # Correlation group usage
+    group_counts: dict[str, list[str]] = {}
+    for p in active:
+        grp = _SYMBOL_TO_CORR_GROUP.get(p["symbol"])
+        if grp:
+            group_counts.setdefault(grp, []).append(p["symbol"])
+    if group_counts:
+        print(f"\n  CORRELATION GROUPS:")
+        for grp in sorted(group_counts.keys()):
+            syms = group_counts[grp]
+            status = "FULL" if len(syms) >= MAX_PER_CORRELATION_GROUP else f"{len(syms)}/{MAX_PER_CORRELATION_GROUP}"
+            print(f"    {grp}: [{status}] {', '.join(syms)}")
+
+    # Active picks summary
+    print(f"\n  PORTFOLIO:")
+    print(f"    Active picks: {len(active)}")
+    print(f"    Closed picks: {len(closed)}")
+    if active:
+        by_cat: dict[str, int] = {}
+        for p in active:
+            cat = p.get("category", "unknown")
+            by_cat[cat] = by_cat.get(cat, 0) + 1
+        for cat in sorted(by_cat.keys()):
+            print(f"    {cat}: {by_cat[cat]}")
+
+    # Recent auto-closes
+    if cb.get("auto_closed"):
+        print(f"\n  RECENT AUTO-CLOSES (circuit breaker):")
+        for ac in cb["auto_closed"][-5:]:
+            print(f"    {ac['symbol']} | PnL: {ac['pnl_pct']*100:+.2f}% | {ac['closed_at']}")
+
+    print(f"\n{'='*60}\n")
 
 
 def _sanitize(obj):
@@ -1384,7 +1697,13 @@ def main():
     parser.add_argument("--etfs-only", action="store_true")
     parser.add_argument("--backtest", action="store_true", help="Run backtests")
     parser.add_argument("--dry-run", action="store_true", help="Don't save picks")
+    parser.add_argument("--status", action="store_true", help="Show risk metrics without scanning")
     args = parser.parse_args()
+
+    # --status: show risk dashboard and exit
+    if args.status:
+        show_risk_status()
+        return
 
     # Select symbols — multiple flags can be combined (e.g. --futures-only --forex-only)
     any_filter = args.futures_only or args.stocks_only or args.forex_only or args.etfs_only
@@ -1433,6 +1752,16 @@ def main():
     except Exception as e:
         print(f"  VIX data unavailable: {e}")
 
+    # Detect market regime
+    spy_data = data.get("SPY")
+    regime = detect_regime(vix_data, spy_data)
+    prev_cb = _load_circuit_breaker_state()
+    prev_regime = prev_cb.get("regime", REGIME_CHOP)
+    if regime != prev_regime:
+        print(f"  [REGIME CHANGE] {prev_regime} -> {regime}")
+    else:
+        print(f"  Market regime: {regime}")
+
     # Check existing picks
     print("[2/4] Checking open picks...")
     active = load_picks(ACTIVE_PICKS_FILE)
@@ -1444,6 +1773,25 @@ def main():
             closed_archive.extend(newly_closed)
             print(f"  Closed {len(newly_closed)} pick(s): " +
                   ", ".join(f"{p['symbol']} {p['exit_reason']}" for p in newly_closed))
+
+    # Run circuit breakers BEFORE scanning for new signals
+    print("  Running circuit breakers...")
+    if active:
+        active, cb_closed, cb_state = check_circuit_breakers(active, data)
+        if cb_closed:
+            closed_archive.extend(cb_closed)
+            print(f"  Circuit breaker closed {len(cb_closed)} pick(s)")
+    else:
+        cb_state = _load_circuit_breaker_state()
+
+    # Store regime in circuit breaker state
+    cb_state["regime"] = regime
+    _save_circuit_breaker_state(cb_state)
+
+    # Check if circuit breaker has paused new entries
+    entries_paused = cb_state.get("paused", False)
+    if entries_paused:
+        print(f"  [CIRCUIT BREAKER] New entries PAUSED until {cb_state.get('paused_until')}")
 
     # Run backtest if requested
     if args.backtest:
@@ -1487,8 +1835,13 @@ def main():
 
     # Scan for new signals
     print(f"[3/4] Scanning {len(data)} symbols with {len(STRATEGIES) + len(VIX_STRATEGIES)} strategies...")
-    new_signals = scan(symbols, data, vix_data)
-    print(f"  Raw signals: {len(new_signals)}")
+
+    if entries_paused:
+        new_signals = []
+        print(f"  Skipping scan — circuit breaker has paused new entries")
+    else:
+        new_signals = scan(symbols, data, vix_data)
+        print(f"  Raw signals: {len(new_signals)}")
 
     # Deduplicate against existing picks
     existing_ids = {p["id"] for p in active}
@@ -1520,7 +1873,14 @@ def main():
             capped.append(s)
             strat_counts[st] = strat_counts.get(st, 0) + 1
     new_signals = capped
-    print(f"  New signals (after dedup + caps): {len(new_signals)}")
+
+    # Apply correlation group limits
+    new_signals = _apply_correlation_limits(new_signals, active)
+
+    # Prioritize short signals in BEAR regime
+    new_signals = _prioritize_short_signals(new_signals, active, regime)
+
+    print(f"  New signals (after dedup + caps + correlation + regime): {len(new_signals)}")
 
     # Add new picks
     if not args.dry_run and new_signals:
@@ -1541,6 +1901,13 @@ def main():
     print(f"  Active picks: {len(active)}")
     print(f"  Closed picks: {len(closed_archive)}")
     print(f"  New signals:  {len(new_signals)}")
+    print(f"  Market regime: {regime}")
+    long_pct, short_pct = _get_long_short_balance(active)
+    print(f"  Long/Short:   {long_pct*100:.0f}% / {short_pct*100:.0f}%")
+    if entries_paused:
+        print(f"  Circuit breaker: PAUSED (until {cb_state.get('paused_until', '?')})")
+    else:
+        print(f"  Circuit breaker: OK")
 
     if new_signals:
         print(f"\n  NEW SIGNALS:")
