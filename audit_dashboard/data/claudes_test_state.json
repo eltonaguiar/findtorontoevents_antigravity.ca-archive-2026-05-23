@@ -5,9 +5,9 @@
     "description": "Ranked by composite score = expectancy*3 + kelly*50 + R:R*15 + agreement*12 + freshness*8 + confidence*5. Picks from ALL active systems (KIMI, Alpha Engine, Rapid Fire, ML Battleground). Proven/forward-tested strategies get 2x multiplier.",
     "methodology": "score",
     "initial_capital": 10000,
-    "equity": 9998.8,
+    "equity": 9998.755456565823,
     "high_water_mark": 10000,
-    "cash": 8798.8,
+    "cash": 8797.599999999999,
     "max_positions": 8,
     "position_pct": 0.12,
     "positions": [
@@ -30,9 +30,9 @@
         "slippage_entry": 0.6,
         "opened_at": "2026-03-11T18:38:08.324183-05:00",
         "status": "OPEN",
-        "pnl_pct": 0.0,
-        "pnl_usd": 0.0,
-        "current_price": 2056.33,
+        "pnl_pct": 0.0962880471519658,
+        "pnl_usd": 1.1554565658235896,
+        "current_price": 2058.31,
         "_signal_entry": 2066.76,
         "_entry_drift_pct": 0.5,
         "_price_source": "bulk_prices"
@@ -51,6 +51,10 @@
       {
         "time": "2026-03-11T23:38:09.300767+00:00",
         "equity": 9998.8
+      },
+      {
+        "time": "2026-03-11T23:44:13.053043+00:00",
+        "equity": 9998.755456565823
       }
     ],
     "total_commission": 0.6,
@@ -69,7 +73,8 @@
     "profit_target_pct": 0,
     "resets": 0,
     "reset_history": [],
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "_entry_costs_migrated": true
   },
   "proven_only": {
     "id": "proven_only",
@@ -77,12 +82,39 @@
     "description": "Only picks from strategies with trust_tier=PROVEN (forward WR>=50%, 10+ closed) or FORWARD (forward-tested). Falls back to BACKTEST tier if none available. Sources: KIMI live_scanner, Alpha Engine, ML Battleground \u2014 only strategies that passed forward validation.",
     "methodology": "proven",
     "initial_capital": 10000,
-    "equity": 10000,
+    "equity": 9998.5,
     "high_water_mark": 10000,
-    "cash": 10000,
+    "cash": 8498.5,
     "max_positions": 6,
     "position_pct": 0.15,
-    "positions": [],
+    "positions": [
+      {
+        "id": "c557dbf77e89",
+        "symbol": "ETHUSDT",
+        "direction": "LONG",
+        "asset_class": "CRYPTO",
+        "source_system": "fc_crypto_pro",
+        "strategy": "drawdown_recovery_rsi_eth",
+        "entry_price": 2058.31,
+        "take_profit": 2086.135767,
+        "stop_loss": 2040.682367,
+        "rr": 1.5785311051121007,
+        "confidence": 0.615,
+        "sys_wr": 60.8,
+        "sys_pf": 2.34,
+        "size_usd": 1500.0,
+        "commission_entry": 0.75,
+        "slippage_entry": 0.75,
+        "opened_at": "2026-03-11T18:44:12.432415-05:00",
+        "status": "OPEN",
+        "pnl_pct": 0.0,
+        "pnl_usd": 0.0,
+        "current_price": 2058.31,
+        "_signal_entry": 2066.76,
+        "_entry_drift_pct": 0.41,
+        "_price_source": "bulk_prices"
+      }
+    ],
     "closed": [],
     "equity_history": [
       {
@@ -92,17 +124,25 @@
       {
         "time": "2026-03-11T18:38:08.327646-05:00",
         "equity": 10000
+      },
+      {
+        "time": "2026-03-11T18:44:12.432415-05:00",
+        "equity": 10000
+      },
+      {
+        "time": "2026-03-11T23:44:13.053043+00:00",
+        "equity": 9998.5
       }
     ],
-    "total_commission": 0.0,
-    "total_slippage": 0.0,
+    "total_commission": 0.75,
+    "total_slippage": 0.75,
     "wins": 0,
     "losses": 0,
     "max_drawdown_pct": 0.0,
     "daily_pnl": 0.0,
     "daily_pnl_reset_date": "2026-03-11",
     "created_at": "2026-03-11T18:38:08.327638-05:00",
-    "last_updated": "2026-03-11T18:38:08.327646-05:00",
+    "last_updated": "2026-03-11T18:44:12.432415-05:00",
     "update_interval_min": 30,
     "prop_firm": false,
     "daily_loss_limit_pct": 0,
@@ -110,7 +150,8 @@
     "profit_target_pct": 0,
     "resets": 0,
     "reset_history": [],
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "_entry_costs_migrated": true
   },
   "momentum_riders": {
     "id": "momentum_riders",
@@ -133,6 +174,10 @@
       {
         "time": "2026-03-11T18:38:08.329886-05:00",
         "equity": 10000
+      },
+      {
+        "time": "2026-03-11T18:44:12.434916-05:00",
+        "equity": 10000
       }
     ],
     "total_commission": 0.0,
@@ -143,7 +188,7 @@
     "daily_pnl": 0.0,
     "daily_pnl_reset_date": "2026-03-11",
     "created_at": "2026-03-11T18:38:08.329879-05:00",
-    "last_updated": "2026-03-11T18:38:08.329886-05:00",
+    "last_updated": "2026-03-11T18:44:12.434916-05:00",
     "update_interval_min": 30,
     "prop_firm": false,
     "daily_loss_limit_pct": 0,
@@ -151,7 +196,8 @@
     "profit_target_pct": 0,
     "resets": 0,
     "reset_history": [],
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "_entry_costs_migrated": true
   },
   "contrarian": {
     "id": "contrarian",
@@ -174,6 +220,10 @@
       {
         "time": "2026-03-11T18:38:08.332018-05:00",
         "equity": 10000
+      },
+      {
+        "time": "2026-03-11T18:44:12.436985-05:00",
+        "equity": 10000
       }
     ],
     "total_commission": 0.0,
@@ -184,7 +234,7 @@
     "daily_pnl": 0.0,
     "daily_pnl_reset_date": "2026-03-11",
     "created_at": "2026-03-11T18:38:08.332011-05:00",
-    "last_updated": "2026-03-11T18:38:08.332018-05:00",
+    "last_updated": "2026-03-11T18:44:12.436985-05:00",
     "update_interval_min": 30,
     "prop_firm": false,
     "daily_loss_limit_pct": 0,
@@ -192,7 +242,8 @@
     "profit_target_pct": 0,
     "resets": 0,
     "reset_history": [],
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "_entry_costs_migrated": true
   },
   "regime_aligned": {
     "id": "regime_aligned",
@@ -215,6 +266,10 @@
       {
         "time": "2026-03-11T18:38:08.334369-05:00",
         "equity": 10000
+      },
+      {
+        "time": "2026-03-11T18:44:12.439119-05:00",
+        "equity": 10000
       }
     ],
     "total_commission": 0.0,
@@ -225,7 +280,7 @@
     "daily_pnl": 0.0,
     "daily_pnl_reset_date": "2026-03-11",
     "created_at": "2026-03-11T18:38:08.334354-05:00",
-    "last_updated": "2026-03-11T18:38:08.334369-05:00",
+    "last_updated": "2026-03-11T18:44:12.439119-05:00",
     "update_interval_min": 30,
     "prop_firm": false,
     "daily_loss_limit_pct": 0,
@@ -233,7 +288,8 @@
     "profit_target_pct": 0,
     "resets": 0,
     "reset_history": [],
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "_entry_costs_migrated": true
   },
   "high_conviction": {
     "id": "high_conviction",
@@ -256,6 +312,10 @@
       {
         "time": "2026-03-11T18:38:08.339239-05:00",
         "equity": 10000
+      },
+      {
+        "time": "2026-03-11T18:44:12.441808-05:00",
+        "equity": 10000
       }
     ],
     "total_commission": 0.0,
@@ -266,7 +326,7 @@
     "daily_pnl": 0.0,
     "daily_pnl_reset_date": "2026-03-11",
     "created_at": "2026-03-11T18:38:08.339226-05:00",
-    "last_updated": "2026-03-11T18:38:08.339239-05:00",
+    "last_updated": "2026-03-11T18:44:12.441808-05:00",
     "update_interval_min": 30,
     "prop_firm": false,
     "daily_loss_limit_pct": 0,
@@ -274,7 +334,8 @@
     "profit_target_pct": 0,
     "resets": 0,
     "reset_history": [],
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "_entry_costs_migrated": true
   },
   "rr_kings": {
     "id": "rr_kings",
@@ -282,9 +343,9 @@
     "description": "Pure reward:risk selection \u2014 only picks where (TP distance / SL distance) >= 1.8. Falls back to >= 1.5 if none available. Ignores system performance, confidence, everything \u2014 only risk/reward math matters.",
     "methodology": "rr",
     "initial_capital": 10000,
-    "equity": 9998.1001,
+    "equity": 9996.2001,
     "high_water_mark": 10000,
-    "cash": 8098.2001,
+    "cash": 8096.3001,
     "max_positions": 10,
     "position_pct": 0.1,
     "positions": [
@@ -354,6 +415,10 @@
       {
         "time": "2026-03-11T23:38:09.300767+00:00",
         "equity": 9998.1001
+      },
+      {
+        "time": "2026-03-11T23:44:13.053043+00:00",
+        "equity": 9996.2001
       }
     ],
     "total_commission": 0.9499500000000001,
@@ -372,7 +437,8 @@
     "profit_target_pct": 0,
     "resets": 0,
     "reset_history": [],
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "_entry_costs_migrated": true
   },
   "consensus_plays": {
     "id": "consensus_plays",
@@ -395,6 +461,10 @@
       {
         "time": "2026-03-11T18:38:08.345490-05:00",
         "equity": 10000
+      },
+      {
+        "time": "2026-03-11T18:44:12.445621-05:00",
+        "equity": 10000
       }
     ],
     "total_commission": 0.0,
@@ -405,7 +475,7 @@
     "daily_pnl": 0.0,
     "daily_pnl_reset_date": "2026-03-11",
     "created_at": "2026-03-11T18:38:08.345483-05:00",
-    "last_updated": "2026-03-11T18:38:08.345490-05:00",
+    "last_updated": "2026-03-11T18:44:12.445621-05:00",
     "update_interval_min": 30,
     "prop_firm": false,
     "daily_loss_limit_pct": 0,
@@ -413,7 +483,8 @@
     "profit_target_pct": 0,
     "resets": 0,
     "reset_history": [],
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "_entry_costs_migrated": true
   },
   "fresh_signals": {
     "id": "fresh_signals",
@@ -436,6 +507,10 @@
       {
         "time": "2026-03-11T18:38:08.347658-05:00",
         "equity": 10000
+      },
+      {
+        "time": "2026-03-11T18:44:12.449609-05:00",
+        "equity": 10000
       }
     ],
     "total_commission": 0.0,
@@ -446,7 +521,7 @@
     "daily_pnl": 0.0,
     "daily_pnl_reset_date": "2026-03-11",
     "created_at": "2026-03-11T18:38:08.347652-05:00",
-    "last_updated": "2026-03-11T18:38:08.347658-05:00",
+    "last_updated": "2026-03-11T18:44:12.449609-05:00",
     "update_interval_min": 30,
     "prop_firm": false,
     "daily_loss_limit_pct": 0,
@@ -454,7 +529,8 @@
     "profit_target_pct": 0,
     "resets": 0,
     "reset_history": [],
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "_entry_costs_migrated": true
   },
   "sector_rotation": {
     "id": "sector_rotation",
@@ -477,6 +553,10 @@
       {
         "time": "2026-03-11T18:38:08.350135-05:00",
         "equity": 10000
+      },
+      {
+        "time": "2026-03-11T18:44:12.453072-05:00",
+        "equity": 10000
       }
     ],
     "total_commission": 0.0,
@@ -487,7 +567,7 @@
     "daily_pnl": 0.0,
     "daily_pnl_reset_date": "2026-03-11",
     "created_at": "2026-03-11T18:38:08.350128-05:00",
-    "last_updated": "2026-03-11T18:38:08.350135-05:00",
+    "last_updated": "2026-03-11T18:44:12.453072-05:00",
     "update_interval_min": 60,
     "prop_firm": false,
     "daily_loss_limit_pct": 0,
@@ -495,7 +575,8 @@
     "profit_target_pct": 0,
     "resets": 0,
     "reset_history": [],
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "_entry_costs_migrated": true
   },
   "anti_meme": {
     "id": "anti_meme",
@@ -518,6 +599,10 @@
       {
         "time": "2026-03-11T18:38:08.352935-05:00",
         "equity": 10000
+      },
+      {
+        "time": "2026-03-11T18:44:12.455780-05:00",
+        "equity": 10000
       }
     ],
     "total_commission": 0.0,
@@ -528,7 +613,7 @@
     "daily_pnl": 0.0,
     "daily_pnl_reset_date": "2026-03-11",
     "created_at": "2026-03-11T18:38:08.352929-05:00",
-    "last_updated": "2026-03-11T18:38:08.352935-05:00",
+    "last_updated": "2026-03-11T18:44:12.455780-05:00",
     "update_interval_min": 30,
     "prop_firm": false,
     "daily_loss_limit_pct": 0,
@@ -536,7 +621,8 @@
     "profit_target_pct": 0,
     "resets": 0,
     "reset_history": [],
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "_entry_costs_migrated": true
   },
   "claude_best": {
     "id": "claude_best",
@@ -559,6 +645,10 @@
       {
         "time": "2026-03-11T18:38:08.355862-05:00",
         "equity": 10000
+      },
+      {
+        "time": "2026-03-11T18:44:12.458516-05:00",
+        "equity": 10000
       }
     ],
     "total_commission": 0.0,
@@ -569,7 +659,7 @@
     "daily_pnl": 0.0,
     "daily_pnl_reset_date": "2026-03-11",
     "created_at": "2026-03-11T18:38:08.355856-05:00",
-    "last_updated": "2026-03-11T18:38:08.355862-05:00",
+    "last_updated": "2026-03-11T18:44:12.458516-05:00",
     "update_interval_min": 30,
     "prop_firm": false,
     "daily_loss_limit_pct": 0,
@@ -577,7 +667,8 @@
     "profit_target_pct": 0,
     "resets": 0,
     "reset_history": [],
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "_entry_costs_migrated": true
   },
   "deep_drawdown_dca": {
     "id": "deep_drawdown_dca",
@@ -585,9 +676,9 @@
     "description": "INTERNAL ENGINE: Scans Binance/Bybit for assets down >25% from their 90-day high. Entry at current price, TP at 50% recovery toward the high, SL at 10% below current. Deeper drawdowns get higher confidence. Only top-cap crypto (BTC, ETH, XRP, SOL, ADA, etc).",
     "methodology": "drawdown_dca",
     "initial_capital": 10000,
-    "equity": 9997.220225000001,
+    "equity": 9994.440225,
     "high_water_mark": 10000,
-    "cash": 7222.4502250000005,
+    "cash": 7219.670225000001,
     "max_positions": 6,
     "position_pct": 0.15,
     "positions": [
@@ -657,6 +748,10 @@
       {
         "time": "2026-03-11T23:38:09.300767+00:00",
         "equity": 9997.220225000001
+      },
+      {
+        "time": "2026-03-11T23:44:13.053043+00:00",
+        "equity": 9994.440225
       }
     ],
     "total_commission": 1.3873875,
@@ -675,7 +770,8 @@
     "profit_target_pct": 0,
     "resets": 0,
     "reset_history": [],
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "_entry_costs_migrated": true
   },
   "rsi_capitulation": {
     "id": "rsi_capitulation",
@@ -683,9 +779,9 @@
     "description": "INTERNAL ENGINE: Scans for assets with daily RSI < 35 showing bounce confirmation (price recovering from lows). Entry at current price, TP at +15%, SL at -8%. Lower RSI = higher confidence. Crypto only.",
     "methodology": "rsi_capitulation",
     "initial_capital": 10000,
-    "equity": 9998.2,
+    "equity": 9996.400000000001,
     "high_water_mark": 10000,
-    "cash": 8198.2,
+    "cash": 8196.400000000001,
     "max_positions": 5,
     "position_pct": 0.18,
     "positions": [
@@ -729,6 +825,10 @@
       {
         "time": "2026-03-11T23:38:09.300767+00:00",
         "equity": 9998.2
+      },
+      {
+        "time": "2026-03-11T23:44:13.053043+00:00",
+        "equity": 9996.400000000001
       }
     ],
     "total_commission": 0.9,
@@ -747,7 +847,8 @@
     "profit_target_pct": 0,
     "resets": 0,
     "reset_history": [],
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "_entry_costs_migrated": true
   },
   "fear_greed_contrarian": {
     "id": "fear_greed_contrarian",
@@ -755,9 +856,9 @@
     "description": "INTERNAL ENGINE: Only activates when Crypto Fear & Greed Index <= 25 (extreme fear). Accumulates top-10 market cap crypto (BTC, ETH, XRP, SOL, ADA, DOGE, DOT, AVAX, LINK, LTC). TP at +10%, SL at -7%. Warren Buffett rule: be greedy when others are fearful.",
     "methodology": "fear_greed",
     "initial_capital": 10000,
-    "equity": 9998.2,
+    "equity": 9996.400000000001,
     "high_water_mark": 10000,
-    "cash": 8198.2,
+    "cash": 8196.400000000001,
     "max_positions": 5,
     "position_pct": 0.18,
     "positions": [
@@ -801,6 +902,10 @@
       {
         "time": "2026-03-11T23:38:09.300767+00:00",
         "equity": 9998.2
+      },
+      {
+        "time": "2026-03-11T23:44:13.053043+00:00",
+        "equity": 9996.400000000001
       }
     ],
     "total_commission": 0.9,
@@ -819,7 +924,8 @@
     "profit_target_pct": 0,
     "resets": 0,
     "reset_history": [],
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "_entry_costs_migrated": true
   },
   "relative_strength_recovery": {
     "id": "relative_strength_recovery",
@@ -827,9 +933,9 @@
     "description": "INTERNAL ENGINE: Finds the weakest 30-day performers among top crypto that are starting to bounce (price > 5-day SMA). Mean reversion bet: laggards catch up. Entry at current, TP at +15%, SL at -10%.",
     "methodology": "rel_strength",
     "initial_capital": 10000,
-    "equity": 9998.0,
+    "equity": 9996.0,
     "high_water_mark": 10000,
-    "cash": 7998.0,
+    "cash": 7996.0,
     "max_positions": 4,
     "position_pct": 0.2,
     "positions": [
@@ -873,6 +979,10 @@
       {
         "time": "2026-03-11T23:38:09.300767+00:00",
         "equity": 9998.0
+      },
+      {
+        "time": "2026-03-11T23:44:13.053043+00:00",
+        "equity": 9996.0
       }
     ],
     "total_commission": 1.0,
@@ -891,7 +1001,8 @@
     "profit_target_pct": 0,
     "resets": 0,
     "reset_history": [],
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "_entry_costs_migrated": true
   },
   "beaten_majors": {
     "id": "beaten_majors",
@@ -899,9 +1010,9 @@
     "description": "INTERNAL ENGINE: Inspired by chrspecifics_upwardpotentLONGT TradingView approach. Buy top-10 majors when RSI(14)<40 AND price >10% below 30d high. Long-only, wide stops (-12%), conservative TP (+8%). Simple thesis: buy oversold blue-chips, hold for recovery.",
     "methodology": "beaten_majors",
     "initial_capital": 10000,
-    "equity": 9998.1001,
+    "equity": 9996.2001,
     "high_water_mark": 10000,
-    "cash": 8098.2001,
+    "cash": 8096.3001,
     "max_positions": 6,
     "position_pct": 0.1,
     "positions": [
@@ -971,6 +1082,10 @@
       {
         "time": "2026-03-11T23:38:09.300767+00:00",
         "equity": 9998.1001
+      },
+      {
+        "time": "2026-03-11T23:44:13.053043+00:00",
+        "equity": 9996.2001
       }
     ],
     "total_commission": 0.9499500000000001,
@@ -989,7 +1104,8 @@
     "profit_target_pct": 0,
     "resets": 0,
     "reset_history": [],
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "_entry_costs_migrated": true
   },
   "hoffman_elite": {
     "id": "hoffman_elite",
@@ -1012,6 +1128,10 @@
       {
         "time": "2026-03-11T18:38:08.372543-05:00",
         "equity": 10000
+      },
+      {
+        "time": "2026-03-11T18:44:12.460566-05:00",
+        "equity": 10000
       }
     ],
     "total_commission": 0.0,
@@ -1022,7 +1142,7 @@
     "daily_pnl": 0.0,
     "daily_pnl_reset_date": "2026-03-11",
     "created_at": "2026-03-11T18:38:08.372536-05:00",
-    "last_updated": "2026-03-11T18:38:08.372543-05:00",
+    "last_updated": "2026-03-11T18:44:12.460566-05:00",
     "update_interval_min": 60,
     "prop_firm": false,
     "daily_loss_limit_pct": 0,
@@ -1030,7 +1150,8 @@
     "profit_target_pct": 0,
     "resets": 0,
     "reset_history": [],
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "_entry_costs_migrated": true
   },
   "htf_trend_follow": {
     "id": "htf_trend_follow",
@@ -1053,6 +1174,10 @@
       {
         "time": "2026-03-11T18:38:08.374682-05:00",
         "equity": 10000
+      },
+      {
+        "time": "2026-03-11T18:44:12.462557-05:00",
+        "equity": 10000
       }
     ],
     "total_commission": 0.0,
@@ -1063,7 +1188,7 @@
     "daily_pnl": 0.0,
     "daily_pnl_reset_date": "2026-03-11",
     "created_at": "2026-03-11T18:38:08.374675-05:00",
-    "last_updated": "2026-03-11T18:38:08.374682-05:00",
+    "last_updated": "2026-03-11T18:44:12.462557-05:00",
     "update_interval_min": 120,
     "prop_firm": false,
     "daily_loss_limit_pct": 0,
@@ -1071,7 +1196,8 @@
     "profit_target_pct": 0,
     "resets": 0,
     "reset_history": [],
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "_entry_costs_migrated": true
   },
   "htf_weekly_momentum": {
     "id": "htf_weekly_momentum",
@@ -1079,9 +1205,9 @@
     "description": "INTERNAL ENGINE: Requires daily EMA stack aligned (9 > 21 > 50 for longs, reverse for shorts). Buys pullbacks to the 9 EMA in confirmed uptrend. Based on Pentoshi/DonAlt higher-timeframe methodology (65-72% documented WR).",
     "methodology": "htf_momentum",
     "initial_capital": 10000,
-    "equity": 9998.2,
+    "equity": 9996.400000000001,
     "high_water_mark": 10000,
-    "cash": 8198.2,
+    "cash": 8196.400000000001,
     "max_positions": 5,
     "position_pct": 0.18,
     "positions": [
@@ -1125,6 +1251,10 @@
       {
         "time": "2026-03-11T23:38:09.300767+00:00",
         "equity": 9998.2
+      },
+      {
+        "time": "2026-03-11T23:44:13.053043+00:00",
+        "equity": 9996.400000000001
       }
     ],
     "total_commission": 0.9,
@@ -1143,7 +1273,8 @@
     "profit_target_pct": 0,
     "resets": 0,
     "reset_history": [],
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "_entry_costs_migrated": true
   },
   "prop_conservative": {
     "id": "prop_conservative",
@@ -1166,6 +1297,10 @@
       {
         "time": "2026-03-11T18:38:08.378868-05:00",
         "equity": 100000
+      },
+      {
+        "time": "2026-03-11T18:44:12.464494-05:00",
+        "equity": 100000
       }
     ],
     "total_commission": 0.0,
@@ -1176,7 +1311,7 @@
     "daily_pnl": 0.0,
     "daily_pnl_reset_date": "2026-03-11",
     "created_at": "2026-03-11T18:38:08.378862-05:00",
-    "last_updated": "2026-03-11T18:38:08.378868-05:00",
+    "last_updated": "2026-03-11T18:44:12.464494-05:00",
     "update_interval_min": 30,
     "prop_firm": true,
     "daily_loss_limit_pct": 4.0,
@@ -1184,7 +1319,8 @@
     "profit_target_pct": 8.0,
     "resets": 0,
     "reset_history": [],
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "_entry_costs_migrated": true
   },
   "prop_aggressive": {
     "id": "prop_aggressive",
@@ -1207,6 +1343,10 @@
       {
         "time": "2026-03-11T18:38:08.380948-05:00",
         "equity": 100000
+      },
+      {
+        "time": "2026-03-11T18:44:12.466446-05:00",
+        "equity": 100000
       }
     ],
     "total_commission": 0.0,
@@ -1217,7 +1357,7 @@
     "daily_pnl": 0.0,
     "daily_pnl_reset_date": "2026-03-11",
     "created_at": "2026-03-11T18:38:08.380941-05:00",
-    "last_updated": "2026-03-11T18:38:08.380948-05:00",
+    "last_updated": "2026-03-11T18:44:12.466446-05:00",
     "update_interval_min": 30,
     "prop_firm": true,
     "daily_loss_limit_pct": 6.0,
@@ -1225,7 +1365,8 @@
     "profit_target_pct": 10.0,
     "resets": 0,
     "reset_history": [],
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "_entry_costs_migrated": true
   },
   "prop_swing": {
     "id": "prop_swing",
@@ -1233,9 +1374,9 @@
     "description": "Prop firm sim ($200K). RULES: 5% max daily loss, 10% max total drawdown, 8% target. R:R>=1.5 + no memes + no system conflicts. Fewer but higher-quality trades, longer holds. Simulates swing-trader prop challenge.",
     "methodology": "prop_swing",
     "initial_capital": 200000,
-    "equity": 199980.5005,
+    "equity": 199961.0005,
     "high_water_mark": 200000,
-    "cash": 180481.0005,
+    "cash": 180461.5005,
     "max_positions": 4,
     "position_pct": 0.05,
     "positions": [
@@ -1305,6 +1446,10 @@
       {
         "time": "2026-03-11T23:38:09.300767+00:00",
         "equity": 199980.5005
+      },
+      {
+        "time": "2026-03-11T23:44:13.053043+00:00",
+        "equity": 199961.0005
       }
     ],
     "total_commission": 9.749749999999999,
@@ -1323,7 +1468,8 @@
     "profit_target_pct": 8.0,
     "resets": 0,
     "reset_history": [],
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "_entry_costs_migrated": true
   },
   "stocks_best": {
     "id": "stocks_best",
@@ -1331,9 +1477,9 @@
     "description": "EQUITY ONLY. Filters all picks to asset_class=EQUITY (AAPL, MSFT, SPY, QQQ, COIN, MSTR, etc). Top scored equity picks from any system. Prices via Yahoo Finance failover.",
     "methodology": "noncrypto_best",
     "initial_capital": 10000,
-    "equity": 9996.61513125,
+    "equity": 9993.22513125,
     "high_water_mark": 10000,
-    "cash": 7221.87513125,
+    "cash": 7218.4851312499995,
     "max_positions": 6,
     "position_pct": 0.15,
     "positions": [
@@ -1403,6 +1549,10 @@
       {
         "time": "2026-03-11T23:38:09.300767+00:00",
         "equity": 9996.61513125
+      },
+      {
+        "time": "2026-03-11T23:44:13.053043+00:00",
+        "equity": 9993.22513125
       }
     ],
     "total_commission": 2.0,
@@ -1421,7 +1571,8 @@
     "profit_target_pct": 0,
     "resets": 0,
     "reset_history": [],
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "_entry_costs_migrated": true
   },
   "stocks_short_term": {
     "id": "stocks_short_term",
@@ -1429,9 +1580,9 @@
     "description": "EQUITY ONLY. Same equity filter as Stocks Best, but prioritizes freshest signals (< 12h old). Mean reversion and short-term momentum plays on stocks/ETFs.",
     "methodology": "noncrypto_reversal",
     "initial_capital": 10000,
-    "equity": 9998.25,
+    "equity": 9996.5,
     "high_water_mark": 10000,
-    "cash": 8498.25,
+    "cash": 8496.5,
     "max_positions": 6,
     "position_pct": 0.15,
     "positions": [
@@ -1475,6 +1626,10 @@
       {
         "time": "2026-03-11T23:38:09.300767+00:00",
         "equity": 9998.25
+      },
+      {
+        "time": "2026-03-11T23:44:13.053043+00:00",
+        "equity": 9996.5
       }
     ],
     "total_commission": 1.0,
@@ -1493,7 +1648,8 @@
     "profit_target_pct": 0,
     "resets": 0,
     "reset_history": [],
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "_entry_costs_migrated": true
   },
   "forex_carry": {
     "id": "forex_carry",
@@ -1516,6 +1672,10 @@
       {
         "time": "2026-03-11T18:38:08.823554-05:00",
         "equity": 10000
+      },
+      {
+        "time": "2026-03-11T18:44:12.471526-05:00",
+        "equity": 10000
       }
     ],
     "total_commission": 0.0,
@@ -1526,7 +1686,7 @@
     "daily_pnl": 0.0,
     "daily_pnl_reset_date": "2026-03-11",
     "created_at": "2026-03-11T18:38:08.823544-05:00",
-    "last_updated": "2026-03-11T18:38:08.823554-05:00",
+    "last_updated": "2026-03-11T18:44:12.471526-05:00",
     "update_interval_min": 120,
     "prop_firm": false,
     "daily_loss_limit_pct": 0,
@@ -1534,7 +1694,8 @@
     "profit_target_pct": 0,
     "resets": 0,
     "reset_history": [],
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "_entry_costs_migrated": true
   },
   "multi_asset_diversified": {
     "id": "multi_asset_diversified",
@@ -1542,12 +1703,65 @@
     "description": "STOCKS + FOREX combined. Filters to asset_class in (EQUITY, FOREX). Sector rotation across non-crypto: max 3 equity + max 2 forex. Best diversification outside crypto.",
     "methodology": "noncrypto_diversified",
     "initial_capital": 10000,
-    "equity": 10000,
+    "equity": 9996.874096,
     "high_water_mark": 10000,
-    "cash": 10000,
+    "cash": 7741.064096,
     "max_positions": 6,
     "position_pct": 0.12,
-    "positions": [],
+    "positions": [
+      {
+        "id": "77951810805a",
+        "symbol": "MA",
+        "direction": "LONG",
+        "asset_class": "EQUITY",
+        "source_system": "fast_stocks_competition",
+        "strategy": "Short-Term Reversal",
+        "entry_price": 504.0,
+        "take_profit": 524.16,
+        "stop_loss": 493.92,
+        "rr": 2.0,
+        "confidence": 0.55,
+        "sys_wr": 40.0,
+        "sys_pf": 0.42,
+        "size_usd": 1200.0,
+        "commission_entry": 1.0,
+        "slippage_entry": 0.6,
+        "opened_at": "2026-03-11T18:44:12.472232-05:00",
+        "status": "OPEN",
+        "pnl_pct": 0.0,
+        "pnl_usd": 0.0,
+        "current_price": 504.0,
+        "_signal_entry": 544.12,
+        "_entry_drift_pct": 7.37,
+        "_price_source": "reference_6layer"
+      },
+      {
+        "id": "3b1211fb4668",
+        "symbol": "MSFT",
+        "direction": "LONG",
+        "asset_class": "EQUITY",
+        "source_system": "fast_stocks_competition",
+        "strategy": "Breakout Momentum",
+        "entry_price": 404.88,
+        "take_profit": 433.2216,
+        "stop_loss": 388.6848,
+        "rr": 1.7500000000000018,
+        "confidence": 0.75,
+        "sys_wr": 0,
+        "sys_pf": 0,
+        "size_usd": 1055.81,
+        "commission_entry": 1.0,
+        "slippage_entry": 0.53,
+        "opened_at": "2026-03-11T18:44:12.472232-05:00",
+        "status": "OPEN",
+        "pnl_pct": 0.0,
+        "pnl_usd": 0.0,
+        "current_price": 404.88,
+        "_signal_entry": 395.22,
+        "_entry_drift_pct": 2.44,
+        "_price_source": "reference_6layer"
+      }
+    ],
     "closed": [],
     "equity_history": [
       {
@@ -1557,17 +1771,25 @@
       {
         "time": "2026-03-11T18:38:08.824016-05:00",
         "equity": 10000
+      },
+      {
+        "time": "2026-03-11T18:44:12.472232-05:00",
+        "equity": 10000
+      },
+      {
+        "time": "2026-03-11T23:44:13.053043+00:00",
+        "equity": 9996.874096
       }
     ],
-    "total_commission": 0.0,
-    "total_slippage": 0.0,
+    "total_commission": 2.0,
+    "total_slippage": 1.127904,
     "wins": 0,
     "losses": 0,
     "max_drawdown_pct": 0.0,
     "daily_pnl": 0.0,
     "daily_pnl_reset_date": "2026-03-11",
     "created_at": "2026-03-11T18:38:08.824009-05:00",
-    "last_updated": "2026-03-11T18:38:08.824016-05:00",
+    "last_updated": "2026-03-11T18:44:12.472232-05:00",
     "update_interval_min": 120,
     "prop_firm": false,
     "daily_loss_limit_pct": 0,
@@ -1575,7 +1797,8 @@
     "profit_target_pct": 0,
     "resets": 0,
     "reset_history": [],
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "_entry_costs_migrated": true
   },
   "futures_index": {
     "id": "futures_index",
@@ -1598,6 +1821,10 @@
       {
         "time": "2026-03-11T18:38:08.912312-05:00",
         "equity": 10000
+      },
+      {
+        "time": "2026-03-11T18:44:12.596904-05:00",
+        "equity": 10000
       }
     ],
     "total_commission": 0.0,
@@ -1608,7 +1835,7 @@
     "daily_pnl": 0.0,
     "daily_pnl_reset_date": "2026-03-11",
     "created_at": "2026-03-11T18:38:08.912305-05:00",
-    "last_updated": "2026-03-11T18:38:08.912312-05:00",
+    "last_updated": "2026-03-11T18:44:12.596904-05:00",
     "update_interval_min": 60,
     "prop_firm": false,
     "daily_loss_limit_pct": 0,
@@ -1616,7 +1843,8 @@
     "profit_target_pct": 0,
     "resets": 0,
     "reset_history": [],
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "_entry_costs_migrated": true
   },
   "etf_rotation": {
     "id": "etf_rotation",
@@ -1639,6 +1867,10 @@
       {
         "time": "2026-03-11T18:38:08.912618-05:00",
         "equity": 10000
+      },
+      {
+        "time": "2026-03-11T18:44:12.597340-05:00",
+        "equity": 10000
       }
     ],
     "total_commission": 0.0,
@@ -1649,7 +1881,7 @@
     "daily_pnl": 0.0,
     "daily_pnl_reset_date": "2026-03-11",
     "created_at": "2026-03-11T18:38:08.912612-05:00",
-    "last_updated": "2026-03-11T18:38:08.912618-05:00",
+    "last_updated": "2026-03-11T18:44:12.597340-05:00",
     "update_interval_min": 120,
     "prop_firm": false,
     "daily_loss_limit_pct": 0,
@@ -1657,7 +1889,8 @@
     "profit_target_pct": 0,
     "resets": 0,
     "reset_history": [],
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "_entry_costs_migrated": true
   },
   "all_asset_tournament": {
     "id": "all_asset_tournament",
@@ -1680,6 +1913,10 @@
       {
         "time": "2026-03-11T18:38:08.912934-05:00",
         "equity": 10000
+      },
+      {
+        "time": "2026-03-11T18:44:12.597609-05:00",
+        "equity": 10000
       }
     ],
     "total_commission": 0.0,
@@ -1690,7 +1927,7 @@
     "daily_pnl": 0.0,
     "daily_pnl_reset_date": "2026-03-11",
     "created_at": "2026-03-11T18:38:08.912910-05:00",
-    "last_updated": "2026-03-11T18:38:08.912934-05:00",
+    "last_updated": "2026-03-11T18:44:12.597609-05:00",
     "update_interval_min": 60,
     "prop_firm": false,
     "daily_loss_limit_pct": 0,
@@ -1698,6 +1935,7 @@
     "profit_target_pct": 0,
     "resets": 0,
     "reset_history": [],
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "_entry_costs_migrated": true
   }
 }
