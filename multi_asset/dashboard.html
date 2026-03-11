@@ -24,7 +24,13 @@ body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', syste
 .filter-btn:hover { background: var(--card-hover); }
 .filter-btn.active { background: var(--blue); border-color: var(--blue); color: white; }
 .section { margin: 30px 0; }
-.section h2 { font-size: 20px; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.section h2 { font-size: 20px; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 1px solid var(--border); cursor: pointer; user-select: none; }
+.section h2::after { content: ' ▾'; font-size: 14px; color: var(--dim); }
+.section.collapsed h2::after { content: ' ▸'; }
+.section.collapsed > *:not(h2) { display: none !important; }
+.toc { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px 24px; margin-bottom: 20px; }
+.toc a { color: var(--blue); text-decoration: none; font-size: 14px; display: block; padding: 4px 0; }
+.toc a:hover { color: var(--cyan); text-decoration: underline; }
 table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 10px; overflow: hidden; }
 th { background: #1a1a2e; padding: 12px 10px; text-align: left; font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.5px; cursor: pointer; }
 th:hover { color: var(--text); }
@@ -76,8 +82,43 @@ tr:hover { background: var(--card-hover); }
   <button class="filter-btn" data-filter="PENNY_STOCK" onclick="setFilter('PENNY_STOCK')">Penny</button>
 </div>
 
-<div class="section">
-  <h2>Backtest Leaderboard (Strategy :: Symbol)</h2>
+<!-- Table of Contents -->
+<div class="toc" id="toc">
+  <strong style="font-size:15px;">Table of Contents</strong>
+  <a href="#sec-active">1. Active Picks (Forward Testing)</a>
+  <a href="#sec-closed">2. Closed Picks (Realized P&L)</a>
+  <a href="#sec-hyperopt">3. Hyperparameter Optimization Results</a>
+  <a href="#sec-bt">4. Backtest Leaderboard (Strategy :: Symbol)</a>
+  <a href="#sec-summary">5. Asset Class Summary</a>
+  <a href="#sec-analytics">6. Strategy Performance Analytics</a>
+  <a href="#sec-risk">7. Asset Class Risk / Predictability Matrix</a>
+  <a href="#sec-log">8. Session Progress Log</a>
+</div>
+
+<div class="section" id="sec-active">
+  <h2 onclick="toggleSection('sec-active')">1. Active Picks (Forward Testing)</h2>
+  <div class="filters" style="margin-bottom:12px;">
+    <button class="filter-btn fp-filter active" onclick="setFPSort('default')">Default</button>
+    <button class="filter-btn fp-filter" onclick="setFPSort('pnl_desc')">PnL ↓</button>
+    <button class="filter-btn fp-filter" onclick="setFPSort('pnl_asc')">PnL ↑</button>
+    <button class="filter-btn fp-filter" onclick="setFPSort('confidence')">Confidence ↓</button>
+  </div>
+  <div id="activePicks"></div>
+</div>
+
+<div class="section" id="sec-closed">
+  <h2 onclick="toggleSection('sec-closed')">2. Closed Picks (Realized P&L)</h2>
+  <div id="closedPicks"></div>
+</div>
+
+<div class="section" id="sec-hyperopt">
+  <h2 onclick="toggleSection('sec-hyperopt')">3. Hyperparameter Optimization Results</h2>
+  <p style="color:var(--dim);font-size:13px;margin-bottom:16px;">Exhaustive parameter sweep across 4 strategies × 5 asset classes. Shows optimal TP/SL and indicator settings per symbol.</p>
+  <div id="hyperoptResults"></div>
+</div>
+
+<div class="section" id="sec-bt">
+  <h2 onclick="toggleSection('sec-bt')">4. Backtest Leaderboard (Strategy :: Symbol)</h2>
   <table id="btTable">
     <thead>
       <tr>
@@ -97,26 +138,16 @@ tr:hover { background: var(--card-hover); }
   </table>
 </div>
 
-<div class="section">
-  <h2>Active Picks (Forward Testing)</h2>
-  <div id="activePicks"></div>
-</div>
-
-<div class="section">
-  <h2>Closed Picks (Realized P&L)</h2>
-  <div id="closedPicks"></div>
-</div>
-
-<div class="section">
-  <h2>Asset Class Summary</h2>
+<div class="section" id="sec-summary">
+  <h2 onclick="toggleSection('sec-summary')">5. Asset Class Summary</h2>
   <table id="summaryTable">
     <thead><tr><th>Asset Class</th><th>Active</th><th>Closed</th><th>BT Avg WR</th><th>BT Avg Sharpe</th><th>BT Avg Sortino</th><th>Avg PF</th><th>FT Win Rate</th><th>Status</th></tr></thead>
     <tbody id="summaryBody"></tbody>
   </table>
 </div>
 
-<div class="section">
-  <h2>Strategy Performance Analytics</h2>
+<div class="section" id="sec-analytics">
+  <h2 onclick="toggleSection('sec-analytics')">6. Strategy Performance Analytics</h2>
   <p style="color:var(--dim);font-size:13px;margin-bottom:16px;">Top strategies ranked by composite score. Filter by asset class to see predictability per market.</p>
   <div class="filters" style="margin-bottom:12px;">
     <button class="filter-btn sa-filter active" data-safilter="all" onclick="setSAFilter('all')">All Classes</button>
@@ -155,14 +186,14 @@ tr:hover { background: var(--card-hover); }
   </table>
 </div>
 
-<div class="section">
-  <h2>Asset Class Risk / Predictability Matrix</h2>
+<div class="section" id="sec-risk">
+  <h2 onclick="toggleSection('sec-risk')">7. Asset Class Risk / Predictability Matrix</h2>
   <p style="color:var(--dim);font-size:13px;margin-bottom:16px;">How predictable is each asset class based on our backtests? Uses # of trades, win rate consistency, Sortino, and drawdown to score.</p>
   <div id="riskMatrix"></div>
 </div>
 
-<div class="section">
-  <h2>Session Progress Log</h2>
+<div class="section" id="sec-log">
+  <h2 onclick="toggleSection('sec-log')">8. Session Progress Log</h2>
   <div class="progress-log" id="progressLog">
     <div class="log-entry"><span class="log-time">Loading...</span></div>
   </div>
@@ -174,14 +205,30 @@ tr:hover { background: var(--card-hover); }
     <strong>Metrics:</strong> Sharpe (risk-adj return) | Sortino (downside-only risk) | PF (gross wins/losses, >1.5 strong) | Expectancy (avg per-trade edge)<br>
     Data: <a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/multi_asset/data/backtest_results.json" style="color:var(--blue);">backtest</a> |
     <a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/multi_asset/data/multi_asset_picks.json" style="color:var(--blue);">active picks</a> |
-    <a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/multi_asset/data/multi_asset_closed.json" style="color:var(--blue);">closed picks</a>
+    <a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/multi_asset/data/multi_asset_closed.json" style="color:var(--blue);">closed picks</a> |
+    <a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/multi_asset/data/hyperopt_results.json" style="color:var(--cyan);">hyperopt results</a> |
+    <a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/multi_asset/data/optimal_params.json" style="color:var(--cyan);">optimal params</a><br>
+    Related: <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/portfolio_history.html" style="color:var(--purple);">Audit Dashboard</a> |
+    <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/" style="color:var(--green);">Cross-System Monitor</a>
   </p>
 </div>
 
 <script>
 const BASE = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/multi_asset/data/';
-let btData = {}, activePicks = [], closedPicks = [], currentFilter = 'all';
+let btData = {}, activePicks = [], closedPicks = [], hyperoptData = null, currentFilter = 'all';
 let btSortKey = 'win_rate', btSortAsc = false;
+let fpSortMode = 'default';
+
+function toggleSection(id) {
+  document.getElementById(id).classList.toggle('collapsed');
+}
+
+function setFPSort(mode) {
+  fpSortMode = mode;
+  document.querySelectorAll('.fp-filter').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  renderPicks(activePicks, 'activePicks', false);
+}
 
 const CLASS_BADGE = {
   FUTURES: 'badge-futures', EQUITY: 'badge-equity', FOREX: 'badge-forex',
@@ -270,8 +317,20 @@ function renderBT() {
 }
 
 function renderPicks(picks, containerId, showPnl) {
-  let filtered = picks;
-  if (currentFilter !== 'all') filtered = picks.filter(p => (p.asset_class || CAT_MAP[p.category] || 'EQUITY') === currentFilter);
+  let filtered = [...picks];
+  if (currentFilter !== 'all') filtered = filtered.filter(p => (p.asset_class || CAT_MAP[p.category] || 'EQUITY') === currentFilter);
+
+  // Sort active picks
+  if (containerId === 'activePicks' && fpSortMode !== 'default') {
+    filtered.sort((a, b) => {
+      const aPnl = a.unrealized_pnl_pct || a.pnl_pct || 0;
+      const bPnl = b.unrealized_pnl_pct || b.pnl_pct || 0;
+      if (fpSortMode === 'pnl_desc') return bPnl - aPnl;
+      if (fpSortMode === 'pnl_asc') return aPnl - bPnl;
+      if (fpSortMode === 'confidence') return (b.confidence || 0) - (a.confidence || 0);
+      return 0;
+    });
+  }
 
   const container = document.getElementById(containerId);
   if (!filtered.length) { container.innerHTML = '<p style="color:var(--dim);padding:20px;">No picks in this category yet.</p>'; return; }
@@ -564,11 +623,81 @@ function renderRiskMatrix() {
   `).join('')}</tbody></table>`;
 }
 
+function renderHyperopt() {
+  const container = document.getElementById('hyperoptResults');
+  if (!hyperoptData || !hyperoptData.patterns) {
+    container.innerHTML = '<p style="color:var(--dim)">Loading hyperopt data...</p>';
+    return;
+  }
+
+  const patterns = hyperoptData.patterns;
+  const entries = Object.entries(patterns).sort((a, b) => (b[1].best?.fitness || 0) - (a[1].best?.fitness || 0));
+
+  // Filter by current asset class
+  let filtered = entries;
+  if (currentFilter !== 'all') {
+    filtered = entries.filter(([key]) => key.toUpperCase().includes(currentFilter.toLowerCase()));
+  }
+
+  let html = `<div style="margin-bottom:12px;font-size:13px;color:var(--dim)">
+    ${hyperoptData.total_configs_tested} viable configs tested | Mode: ${hyperoptData.mode} | Period: ${hyperoptData.period}
+  </div>`;
+
+  html += `<table><thead><tr>
+    <th>Strategy :: Class</th><th>Best Symbol</th><th>Win Rate</th><th>Trades</th>
+    <th>Sharpe</th><th>Sortino</th><th>PF</th><th>Fitness</th>
+    <th>Optimal SL</th><th>Optimal TP</th><th>Configs Tested</th>
+  </tr></thead><tbody>`;
+
+  filtered.forEach(([key, p]) => {
+    const b = p.best || {};
+    const wrCls = (b.win_rate || 0) >= 0.6 ? 'wr-good' : (b.win_rate || 0) >= 0.45 ? 'wr-mid' : 'wr-bad';
+    const slRange = (p.optimal_sl_range || [0, 0]).map(v => (v * 100).toFixed(1) + '%').join(' to ');
+    const tpRange = (p.optimal_tp_range || [0, 0]).map(v => (v * 100).toFixed(1) + '%').join(' to ');
+
+    html += `<tr>
+      <td><strong>${key}</strong></td>
+      <td>${b.symbol || '—'}</td>
+      <td class="wr-cell ${wrCls}">${b.win_rate ? (b.win_rate * 100).toFixed(1) + '%' : '—'}</td>
+      <td>${b.trades || 0}</td>
+      <td style="${pnlColor(b.sharpe || 0)}">${(b.sharpe || 0).toFixed(2)}</td>
+      <td style="${pnlColor(b.sortino || 0)}">${(b.sortino || 0).toFixed(2)}</td>
+      <td style="${pnlColor((b.profit_factor || 0) - 1)}">${(b.profit_factor || 0).toFixed(2)}</td>
+      <td style="font-weight:700">${(b.fitness || 0).toFixed(1)}</td>
+      <td style="color:var(--red)">${slRange}</td>
+      <td style="color:var(--green)">${tpRange}</td>
+      <td>${p.total_configs_tested || 0}</td>
+    </tr>`;
+  });
+
+  html += '</tbody></table>';
+
+  // Add parameter insights for top 3
+  const top3 = filtered.slice(0, 3);
+  if (top3.length > 0) {
+    html += `<div style="margin-top:16px"><h3 style="font-size:16px;color:var(--cyan);margin-bottom:8px">Parameter Insights (Top 3)</h3>`;
+    top3.forEach(([key, p]) => {
+      if (!p.param_insights || Object.keys(p.param_insights).length === 0) return;
+      html += `<div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:8px">`;
+      html += `<div style="font-weight:700;margin-bottom:6px">${key} — Best: ${p.best?.symbol} (${(p.best?.win_rate*100||0).toFixed(1)}% WR)</div>`;
+      html += `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px;font-size:12px;color:var(--dim)">`;
+      Object.entries(p.param_insights).forEach(([param, data]) => {
+        html += `<div>${param}: <strong style="color:var(--green)">top avg ${data.top_avg?.toFixed?.(1) || data.top_avg}</strong> vs <span style="color:var(--red)">bottom ${data.bottom_avg?.toFixed?.(1) || data.bottom_avg}</span></div>`;
+      });
+      html += '</div></div>';
+    });
+    html += '</div>';
+  }
+
+  container.innerHTML = html;
+}
+
 function renderAll() {
   renderStats();
   renderBT();
   renderPicks(activePicks, 'activePicks', false);
   renderPicks(closedPicks, 'closedPicks', true);
+  renderHyperopt();
   renderSummary();
   renderStrategyAnalytics();
   renderRiskMatrix();
@@ -577,26 +706,29 @@ function renderAll() {
 
 async function loadAll() {
   try {
-    const [btRes, activeRes, closedRes] = await Promise.all([
+    const [btRes, activeRes, closedRes, hoRes] = await Promise.all([
       fetch(BASE + 'backtest_results.json?' + Date.now()),
       fetch(BASE + 'multi_asset_picks.json?' + Date.now()),
       fetch(BASE + 'multi_asset_closed.json?' + Date.now()),
+      fetch(BASE + 'hyperopt_results.json?' + Date.now()),
     ]);
     if (btRes.ok) btData = await btRes.json();
     if (activeRes.ok) activePicks = await activeRes.json();
     if (closedRes.ok) closedPicks = await closedRes.json();
+    if (hoRes.ok) hyperoptData = await hoRes.json();
   } catch(e) {
     console.error('Failed to load data:', e);
-    // Try loading from local paths as fallback
     try {
-      const [btRes, activeRes, closedRes] = await Promise.all([
+      const [btRes, activeRes, closedRes, hoRes] = await Promise.all([
         fetch('data/backtest_results.json?' + Date.now()),
         fetch('data/multi_asset_picks.json?' + Date.now()),
         fetch('data/multi_asset_closed.json?' + Date.now()),
+        fetch('data/hyperopt_results.json?' + Date.now()),
       ]);
       if (btRes.ok) btData = await btRes.json();
       if (activeRes.ok) activePicks = await activeRes.json();
       if (closedRes.ok) closedPicks = await closedRes.json();
+      if (hoRes.ok) hyperoptData = await hoRes.json();
     } catch(e2) { console.error('Local fallback also failed:', e2); }
   }
 
