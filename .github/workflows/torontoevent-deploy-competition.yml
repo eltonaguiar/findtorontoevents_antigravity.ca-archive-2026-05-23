@@ -68,6 +68,15 @@ jobs:
           cd /STOCKS
           put STOCKS/algorithm-competition.html
 
+          # Upload consensus dashboard
+          mkdir /cross_aggregation
+          mkdir /cross_aggregation/data
+          cd /cross_aggregation
+          put cross_aggregation/consensus_dashboard.html
+          cd /cross_aggregation/data
+          put cross_aggregation/data/consensus_outcomes.json
+          put cross_aggregation/data/super_signals.json
+
           # Upload updated updates page and subpages
           cd /updates
           mkdir styles

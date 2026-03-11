@@ -81,6 +81,15 @@ jobs:
           put audit_dashboard/data/claudes_test_state.json
           put audit_dashboard/data/claudes_test_dashboard.json
 
+          # Upload consensus dashboard
+          mkdir $REMOTE_BASE/cross_aggregation
+          mkdir $REMOTE_BASE/cross_aggregation/data
+          cd $REMOTE_BASE/cross_aggregation
+          put cross_aggregation/consensus_dashboard.html
+          cd $REMOTE_BASE/cross_aggregation/data
+          put cross_aggregation/data/consensus_outcomes.json
+          put cross_aggregation/data/super_signals.json
+
           # Upload updated updates page and subpages
           cd $REMOTE_BASE/updates
           mkdir styles
