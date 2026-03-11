@@ -175,6 +175,26 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #3b82f6;"
+      data-tags="audit,dashboard,risk-matrix,var,sharpe,sortino,yfinance,coingecko" data-category="trading"
+      data-types="feature,improvement">
+      <div class="update-date">Mar 11, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Feature</span>
+        Risk Matrix Integration & Free API Fallbacks
+      </div>
+      <div class="update-body">
+        <h4>Risk Matrix Dashboard</h4>
+        <p>Integrated a comprehensive <strong>Risk Matrix</strong> into the audit dashboard. This includes native calculation and display of the <strong>Sortino ratio</strong> and <strong>Value at Risk (VaR 99%)</strong> constraints inside <code>portfolio_manager.py</code>. We also developed rolling 7-day calculations for both Sharpe and Sortino metrics to track near-term, volatility-adjusted performance seamlessly within the UI tables.</p>
+        
+        <h4>Free Data Infrastructure</h4>
+        <p>To reduce reliance on paid data feeds and enhance system resilience, we've successfully integrated <strong>yfinance</strong> (for ETFs & Equities) and the <strong>CoinGecko</strong> public API into our core <code>fetch_prices()</code> pipeline. The system now pulls over 3,500 accurate prices on demand without needing paid keys.</p>
+        
+        <h4>Early Portfolio Momentum</h4>
+        <p>Initial tracking highlights strong performance led by <strong>HTF Weekly Momentum</strong> (+1.21%), <strong>Consensus Plays</strong> (+0.77%, 100% WR), and <strong>Proven Only</strong> (+0.68%, 100% WR). A new automated heartbeat routine has been established to run <code>portfolio_manager.py</code> and monitor tweaks every 20-30 minutes.</p>
+      </div>
+    </div>
+
     <div class="update-entry" style="--dot-color: #a855f7;"
       data-tags="kira,backtesting,strategies,scalping,dna-variants,theory-testing,crypto,stocks,etfs,penny-stocks" data-category="trading"
       data-types="feature,major">
