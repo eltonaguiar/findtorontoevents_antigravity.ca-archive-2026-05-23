@@ -4,8 +4,11 @@ on:
   schedule:
     # Every hour during US market hours (Mon-Fri, 13:00-21:00 UTC = 9am-5pm ET)
     - cron: '0 13-21 * * 1-5'
-    # Once at 6am UTC for overnight futures/forex check
-    - cron: '0 6 * * 1-5'
+    # Futures/Forex extended hours: every 2 hours outside US market hours (Mon-Fri)
+    # Futures trade ~23h/day (Sun 6pm ET - Fri 5pm ET), Forex 24/5
+    - cron: '0 0,2,4,6,8,10,22 * * 1-5'
+    # Sunday evening futures open (6pm ET = 23:00 UTC)
+    - cron: '0 23 * * 0'
   workflow_dispatch:
 
 permissions:
@@ -28,14 +31,27 @@ jobs:
       - name: Install dependencies
         run: pip install pandas numpy yfinance
 
+      - name: Determine scan scope
+        id: scope
+        run: |
+          HOUR=$(date -u +%H)
+          DOW=$(date -u +%u)  # 1=Mon, 7=Sun
+          # During US market hours (13-21 UTC, Mon-Fri): scan all asset classes
+          if [ "$HOUR" -ge 13 ] && [ "$HOUR" -le 21 ] && [ "$DOW" -le 5 ]; then
+            echo "args=" >> $GITHUB_OUTPUT
+          else
+            # Outside market hours: only futures and forex (they trade 24/5)
+            echo "args=--futures-only --forex-only" >> $GITHUB_OUTPUT
+          fi
+
       - name: Run multi-asset scan
-        run: python multi_asset/scanner.py
+        run: python multi_asset/scanner.py ${{ steps.scope.outputs.args }}
 
       - name: Commit updated picks
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add multi_asset/data/multi_asset_picks.json multi_asset/data/multi_asset_closed.json multi_asset/data/active_picks.json
+          git add multi_asset/data/multi_asset_picks.json multi_asset/data/multi_asset_closed.json multi_asset/data/active_picks.json multi_asset/data/backtest_results.json
           if git diff --staged --quiet; then
             echo "No changes to commit"
           else

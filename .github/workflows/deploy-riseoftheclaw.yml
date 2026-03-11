@@ -27,6 +27,8 @@ on:
       - 'asterdex_paper/**'
       - 'trading/dashboard.html'
       - 'trading/data/dashboard_data.json'
+      - 'multi_asset/dashboard.html'
+      - 'multi_asset/data/**'
       - 'ml_battleground/**'
       - 'battleground/**'
       - 'next/**'
@@ -408,6 +410,11 @@ jobs:
           # Signal aggregator data
           mkdir -p _site/signal_aggregator/data
           cp signal_aggregator/data/*.json _site/signal_aggregator/data/ 2>/dev/null || true
+
+          # Multi-Asset Tournament Leaderboard
+          mkdir -p _site/tournament/data
+          cp multi_asset/dashboard.html _site/tournament/index.html 2>/dev/null || true
+          cp multi_asset/data/*.json _site/tournament/data/ 2>/dev/null || true
 
           # Investment Tools page (with Multi-Asset ML section)
           mkdir -p _site/investments

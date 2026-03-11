@@ -738,7 +738,8 @@ def backtest_strategy(strategy_fn, df: pd.DataFrame, symbol: str, info: dict,
                       lookback_days: int = 252) -> dict:
     """
     Walk-forward backtest: simulate the strategy on historical data.
-    Returns stats: trades, wins, losses, win_rate, sharpe, max_dd.
+    Returns stats: trades, wins, losses, win_rate, sharpe, sortino, calmar,
+    profit_factor, max_dd, max_dd_duration, avg_win, avg_loss, expectancy.
     """
     cat = info.get("cat", "stock")
     sl_pct, tp_pct, max_hold = RISK_PARAMS.get(cat, RISK_PARAMS["stock"])
@@ -812,23 +813,59 @@ def backtest_strategy(strategy_fn, df: pd.DataFrame, symbol: str, info: dict,
             })
 
     if not trades:
-        return {"trades": 0, "win_rate": 0, "sharpe": 0, "max_dd": 0}
+        return {"trades": 0, "win_rate": 0, "sharpe": 0, "sortino": 0,
+                "calmar": 0, "profit_factor": 0, "max_dd": 0,
+                "max_dd_duration": 0, "expectancy": 0}
 
     wins = sum(1 for t in trades if t["pnl_pct"] > 0)
     losses = sum(1 for t in trades if t["pnl_pct"] <= 0)
-    pnls = [t["pnl_pct"] for t in trades]
+    pnls = np.array([t["pnl_pct"] for t in trades])
     win_rate = wins / len(trades) if trades else 0
 
-    # Sharpe (annualized, assuming ~50 trades/year)
-    mean_pnl = np.mean(pnls)
-    std_pnl = np.std(pnls) if len(pnls) > 1 else 1
-    sharpe = (mean_pnl / std_pnl) * np.sqrt(50) if std_pnl > 0 else 0
+    mean_pnl = float(np.mean(pnls))
+    std_pnl = float(np.std(pnls)) if len(pnls) > 1 else 1.0
+    ann = np.sqrt(50)  # annualize assuming ~50 trades/year
 
-    # Max drawdown
+    # Sharpe ratio (annualized)
+    sharpe = (mean_pnl / std_pnl) * ann if std_pnl > 0 else 0
+
+    # Sortino ratio — only penalizes downside deviation (hedge fund standard)
+    downside = pnls[pnls < 0]
+    downside_std = float(np.std(downside)) if len(downside) > 1 else 1.0
+    sortino = (mean_pnl / downside_std) * ann if downside_std > 0 else 0
+
+    # Profit factor — gross wins / gross losses (>1.5 is strong)
+    gross_wins = float(np.sum(pnls[pnls > 0])) if np.any(pnls > 0) else 0
+    gross_losses = float(np.abs(np.sum(pnls[pnls < 0]))) if np.any(pnls < 0) else 1.0
+    profit_factor = gross_wins / gross_losses if gross_losses > 0 else 0
+
+    # Avg win / avg loss
+    avg_win = float(np.mean(pnls[pnls > 0])) if np.any(pnls > 0) else 0
+    avg_loss = float(np.mean(pnls[pnls < 0])) if np.any(pnls < 0) else 0
+
+    # Expectancy per trade (Kelly-adjacent)
+    expectancy = (win_rate * avg_win) + ((1 - win_rate) * avg_loss)
+
+    # Max drawdown + duration
     equity = np.cumsum(pnls)
     peak = np.maximum.accumulate(equity)
     dd = peak - equity
     max_dd = float(np.max(dd)) if len(dd) > 0 else 0
+
+    # Max drawdown duration (trades in drawdown)
+    in_dd = dd > 0
+    max_dd_dur = 0
+    cur_dur = 0
+    for d in in_dd:
+        if d:
+            cur_dur += 1
+            max_dd_dur = max(max_dd_dur, cur_dur)
+        else:
+            cur_dur = 0
+
+    # Calmar ratio — annualized return / max drawdown
+    total_ret = float(np.sum(pnls))
+    calmar = (total_ret / max_dd) if max_dd > 0 else 0
 
     return {
         "trades": len(trades),
@@ -836,9 +873,16 @@ def backtest_strategy(strategy_fn, df: pd.DataFrame, symbol: str, info: dict,
         "losses": losses,
         "win_rate": round(win_rate, 4),
         "sharpe": round(float(sharpe), 2),
+        "sortino": round(float(sortino), 2),
+        "calmar": round(float(calmar), 2),
+        "profit_factor": round(float(profit_factor), 2),
         "max_dd": round(max_dd, 4),
+        "max_dd_duration": max_dd_dur,
+        "avg_win": round(avg_win, 4),
+        "avg_loss": round(avg_loss, 4),
+        "expectancy": round(float(expectancy), 4),
         "mean_pnl": round(float(mean_pnl), 4),
-        "total_return": round(float(np.sum(pnls)), 4),
+        "total_return": round(float(total_ret), 4),
         "trade_details": trades[-5:],  # Last 5 trades for inspection
     }
 
@@ -1008,19 +1052,24 @@ def main():
     parser.add_argument("--dry-run", action="store_true", help="Don't save picks")
     args = parser.parse_args()
 
-    # Select symbols
-    if args.futures_only:
-        symbols = FUTURES
-        label = "futures"
-    elif args.stocks_only:
-        symbols = STOCKS
-        label = "stocks"
-    elif args.forex_only:
-        symbols = FOREX
-        label = "forex"
-    elif args.etfs_only:
-        symbols = ETFS
-        label = "etfs"
+    # Select symbols — multiple flags can be combined (e.g. --futures-only --forex-only)
+    any_filter = args.futures_only or args.stocks_only or args.forex_only or args.etfs_only
+    if any_filter:
+        symbols = {}
+        parts = []
+        if args.futures_only:
+            symbols.update(FUTURES)
+            parts.append("futures")
+        if args.stocks_only:
+            symbols.update(STOCKS)
+            parts.append("stocks")
+        if args.forex_only:
+            symbols.update(FOREX)
+            parts.append("forex")
+        if args.etfs_only:
+            symbols.update(ETFS)
+            parts.append("etfs")
+        label = "+".join(parts)
     else:
         symbols = ALL_SYMBOLS
         label = "all"
@@ -1077,7 +1126,8 @@ def main():
                     results[key] = bt
                     wr_str = f"{bt['win_rate']*100:.1f}%"
                     print(f"  {key}: {bt['trades']} trades, WR={wr_str}, "
-                          f"Sharpe={bt['sharpe']}, MaxDD={bt['max_dd']*100:.1f}%")
+                          f"Sharpe={bt['sharpe']}, Sortino={bt.get('sortino',0)}, "
+                          f"PF={bt.get('profit_factor',0)}, MaxDD={bt['max_dd']*100:.1f}%")
 
         save_picks(results, BACKTEST_FILE)
         print(f"\n  Backtest results saved to {BACKTEST_FILE}")
@@ -1086,11 +1136,11 @@ def main():
         print(f"\n{'='*70}")
         print(f"  BACKTEST SUMMARY")
         print(f"{'='*70}")
-        print(f"  {'Strategy::Symbol':<40} {'Trades':>6} {'WR':>8} {'Sharpe':>8} {'Return':>10}")
-        print(f"  {'-'*40} {'-'*6} {'-'*8} {'-'*8} {'-'*10}")
+        print(f"  {'Strategy::Symbol':<40} {'Trades':>6} {'WR':>8} {'Sharpe':>8} {'Sortino':>8} {'PF':>6} {'Return':>10}")
+        print(f"  {'-'*40} {'-'*6} {'-'*8} {'-'*8} {'-'*8} {'-'*6} {'-'*10}")
         for key in sorted(results.keys()):
             r = results[key]
-            print(f"  {key:<40} {r['trades']:>6} {r['win_rate']*100:>7.1f}% {r['sharpe']:>8.2f} {r['total_return']*100:>9.1f}%")
+            print(f"  {key:<40} {r['trades']:>6} {r['win_rate']*100:>7.1f}% {r['sharpe']:>8.2f} {r.get('sortino',0):>8.2f} {r.get('profit_factor',0):>6.2f} {r['total_return']*100:>9.1f}%")
 
         elapsed = time.time() - start
         print(f"\n  Backtest completed in {elapsed:.1f}s")
