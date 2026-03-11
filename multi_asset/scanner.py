@@ -1116,6 +1116,69 @@ def extreme_oversold_bounce(df: pd.DataFrame, symbol: str, info: dict) -> list[d
     return signals
 
 
+def rsi_overbought_short(df: pd.DataFrame, symbol: str, info: dict) -> list[dict]:
+    """RSI overbought SHORT — mirror of proven oversold LONG edge.
+
+    If RSI(2)<5 LONG has Sharpe 1.46 and 60.9% WR, the mirror
+    RSI(2)>95 SHORT works in confirmed downtrends (below SMA200).
+    Triple confirmation: RSI(2)>95 + below SMA200 + RSI(14)>65.
+    """
+    signals = []
+    if len(df) < 200:
+        return signals
+
+    cat = info.get("cat", "stock")
+    if cat == "penny":
+        return signals  # Skip penny — hard to borrow
+
+    close = df["Close"]
+    price = float(close.iloc[-1])
+    rsi2 = float(rsi(close, 2).iloc[-1])
+    rsi14 = float(rsi(close, 14).iloc[-1])
+    sma200_val = float(sma(close, 200).iloc[-1])
+    mid, upper, _ = bollinger_bands(close, 20, 2.0)
+    upper_val = float(upper.iloc[-1])
+    mid_val = float(mid.iloc[-1])
+
+    if not all(np.isfinite([rsi2, rsi14, price, sma200_val, upper_val, mid_val])):
+        return signals
+
+    SHORT_RISK = {
+        "futures": (-0.03, 0.02, 3),
+        "stock":   (-0.04, 0.025, 3),
+        "forex":   (-0.02, 0.015, 3),
+        "etf":     (-0.035, 0.02, 3),
+    }
+    sl_pct, tp_pct, max_hold = SHORT_RISK.get(cat, SHORT_RISK["stock"])
+
+    # SHORT: RSI(2) > 95 + price below SMA(200) + RSI(14) > 65
+    if rsi2 > 95 and price < sma200_val and rsi14 > 65:
+        conf = min(0.90, 0.70 + (rsi2 - 95) * 0.04)
+        if price > upper_val:
+            conf += 0.05  # Above upper BB in downtrend = strong fade
+
+        tp_price = max(price * (1 - abs(tp_pct)), mid_val)
+        sl_price = price * (1 + abs(sl_pct))
+
+        signals.append({
+            "strategy": "rsi_overbought_short",
+            "symbol": symbol,
+            "category": cat,
+            "direction": "SHORT",
+            "signal_type": "STRONG_SELL",
+            "entry_price": price,
+            "take_profit": tp_price,
+            "stop_loss": sl_price,
+            "confidence": conf,
+            "risk_reward": abs(price - tp_price) / abs(sl_price - price) if abs(sl_price - price) > 0 else 1.0,
+            "reason": f"RSI OVERBOUGHT SHORT: RSI(2)={rsi2:.1f}>95, below SMA200, RSI(14)={rsi14:.1f}",
+            "rsi_at_entry": rsi14,
+            "max_hold_days": max_hold,
+        })
+
+    return signals
+
+
 # Strategy registry — HYPEROPT-TUNED strategies FIRST (higher priority)
 STRATEGIES = {
     "extreme_oversold_bounce": extreme_oversold_bounce,
@@ -1126,6 +1189,7 @@ STRATEGIES = {
     "mean_reversion_bollinger": mean_reversion_bollinger,
     "ema_stack_momentum": ema_stack_momentum,
     "macd_divergence": macd_divergence,
+    "rsi_overbought_short": rsi_overbought_short,
 }
 
 # VIX strategies — DISABLED by default (poor WR in current market)

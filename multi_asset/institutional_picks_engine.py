@@ -406,6 +406,57 @@ def strategy_extreme_oversold(df, symbol, info, regime):
     return None
 
 
+def strategy_rsi_overbought_short(df, symbol, info, regime):
+    """RSI overbought SHORT — mirror of proven oversold LONG edge.
+
+    Research basis: If RSI(2)<5 LONG has Sharpe 1.46 and 60.9% WR,
+    the mirror RSI(2)>95 SHORT should work in downtrends.
+    Only fires when price is BELOW SMA(200) — confirmed downtrend.
+    Extra confirmation: RSI(14)>70 (intermediate overbought).
+
+    This addresses the 97% LONG portfolio imbalance.
+    """
+    if len(df) < 200:
+        return None
+
+    # Skip penny stocks for shorting — hard to borrow, high squeeze risk
+    if info.get("class") == "PENNY_STOCK":
+        return None
+
+    close = df["Close"]
+    price = float(close.iloc[-1])
+    rsi2 = float(rsi(close, 2).iloc[-1])
+    rsi14 = float(rsi(close, 14).iloc[-1])
+    sma200_val = float(sma(close, 200).iloc[-1])
+    mid, upper, _ = bollinger_bands(close, 20, 2.0)
+    upper_v = float(upper.iloc[-1])
+    mid_v = float(mid.iloc[-1])
+
+    if not all(np.isfinite([rsi2, rsi14, price, sma200_val, upper_v, mid_v])):
+        return None
+
+    # SHORT: RSI(2) > 95 + price below SMA(200) + RSI(14) > 65
+    # The triple confirmation prevents shorting into uptrends
+    if rsi2 > 95 and price < sma200_val and rsi14 > 65:
+        conf = min(0.90, 0.70 + (rsi2 - 95) * 0.04)
+        if price > upper_v:
+            conf += 0.05  # Extra confirmation: above upper BB in downtrend = fade
+
+        # In BEAR regime, boost confidence (shorting with the trend)
+        if regime in ("BEAR", "BEAR_MILD"):
+            conf += 0.05
+
+        tp = max(price * 0.97, mid_v)  # Target BB mid or 3% drop
+        return {
+            "direction": "SHORT",
+            "signal_type": "STRONG_SELL",
+            "confidence": min(0.95, max(0.55, conf)),
+            "take_profit": tp,
+            "reason": f"RSI overbought short: RSI(2)={rsi2:.1f}>95, below SMA200, RSI(14)={rsi14:.0f}",
+        }
+    return None
+
+
 def strategy_sector_rotation(df, symbol, info, regime):
     """Sector Rotation: buy top-momentum sectors, short worst."""
     # Only for sector ETFs
@@ -716,6 +767,7 @@ STRATEGIES = [
     ("hyperopt_bollinger_mr", strategy_hyperopt_bollinger),
     ("hyperopt_connors_rsi2", strategy_hyperopt_connors),
     ("extreme_oversold_bounce", strategy_extreme_oversold),
+    ("rsi_overbought_short", strategy_rsi_overbought_short),
     ("sector_rotation", strategy_sector_rotation),
     ("pairs_divergence", strategy_pairs_divergence),
     ("macd_divergence_tuned", strategy_macd_divergence_tuned),
