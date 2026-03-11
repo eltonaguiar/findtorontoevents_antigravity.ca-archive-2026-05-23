@@ -79,7 +79,7 @@ def generate_scoreboard_html(state):
     portfolios.sort(key=lambda x: x["pnl_pct"], reverse=True)
 
     for i, p in enumerate(portfolios, 1):
-        pnl_color = "#22c55e" if p["pnl_pct"] > 0 else ("#ef4444" if p["pnl_pct"] < 0 else "")
+        pnl_color = "#22c55e" if p["pnl_pct"] > 0 else ("#ef4444" if p["pnl_pct"] < 0 else "inherit")
         pnl_str = f"+{p['pnl_pct']:.2f}%" if p["pnl_pct"] >= 0 else f"{p['pnl_pct']:.2f}%"
         type_td = f'<td style="{p["type_color"]}">{p["type"]}</td>' if p["type_color"] else f'<td>{p["type"]}</td>'
         rows.append(

@@ -115,7 +115,7 @@ class PicksRouter:
     # Confidence thresholds
     MASTER_PICKS_THRESHOLD = 0.80  # Buy-now level
     FRESHPICKS_THRESHOLD = 0.62    # Regular picks (raised per Mercury AI review)
-    MAX_OPEN_POSITIONS = 15  # Mercury AI: cap concurrent exposure
+    MAX_OPEN_POSITIONS = 30  # Mercury AI: cap concurrent exposure (increased to 30 for forward testing)
     
     def __init__(self):
         """Initialize router with webhook URLs from environment."""

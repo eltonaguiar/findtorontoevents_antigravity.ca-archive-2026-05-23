@@ -22,12 +22,11 @@ DATA_DIR.mkdir(exist_ok=True)
 STATE_FILE = DATA_DIR / "claudes_test_state.json"
 PAYLOAD_FILE = Path(__file__).parent.parent / "audit_trail" / "data" / "dashboard_payload.json"
 
-# ── Canadian Broker Costs (IBKR) ──
-COMMISSION_CRYPTO_PCT = 0.0015   # 0.15% avg per side
+# ── Broker Costs (Simulated) ──
+COMMISSION_CRYPTO_PCT = 0.0005   # 0.05% per side (0.1% RT)
 COMMISSION_EQUITY_MIN = 1.00
-COMMISSION_EQUITY_PER_SHARE = 0.0035
-SLIPPAGE_CRYPTO_PCT = 0.0005
-SLIPPAGE_EQUITY_PER_SHARE = 0.02
+COMMISSION_EQUITY_PER_SHARE = 0.01 # $0.01/share
+SLIPPAGE_PCT = 0.0005            # 0.05% slippage per side
 
 MEME_COINS = {
     'DOGEUSDT','SHIBUSDT','PEPEUSDT','FLOKIUSDT','WIFUSDT','BONKUSDT',
@@ -140,9 +139,9 @@ TRAIL_ACTIVATE_PCT = 5.0      # Activate trailing after +5% profit
 TRAIL_DISTANCE_MULT = 0.5     # Trail at 50% of peak (lock in half the gain)
 
 # Kill criteria (auto-remove dead strategies from consideration)
-KILL_WR_THRESHOLD = 45        # Kill if WR < 45% after 20+ trades (tightened from 40/30)
+KILL_WR_THRESHOLD = 40        # Kill if WR < 40% after 10+ trades
 KILL_PF_THRESHOLD = 1.0       # Kill if PF < 1.0 (break-even is losing after costs)
-KILL_MIN_TRADES = 20          # Need 20+ trades before killing (tightened from 30)
+KILL_MIN_TRADES = 10          # Need 10+ trades before killing
 
 # Systems with proven negative edge (PF < 1.0 with 50+ trades = guaranteed loss)
 BLOCKED_SYSTEMS = {
@@ -1692,7 +1691,7 @@ def compute_correlation(sym1, sym2):
     return num / math.sqrt(den1 * den2)
 
 
-def portfolio_risk_budget(port, proposed_size_usd, proposed_direction, proposed_symbol=""):
+def portfolio_risk_budget(port, proposed_size_usd, proposed_direction, proposed_symbol="", proposed_asset_class="CRYPTO"):
     """Portfolio-level risk budget check (VaR-lite and Correlation).
 
     Prevents over-concentration and ensures total portfolio risk stays bounded.
@@ -1750,6 +1749,12 @@ def portfolio_risk_budget(port, proposed_size_usd, proposed_direction, proposed_
         return False, f"Long exposure {(long_exposure/equity)*100:.1f}% exceeds {max_dir_pct}%", risk_used_pct
     if (short_exposure / equity) * 100 > max_dir_pct:
         return False, f"Short exposure {(short_exposure/equity)*100:.1f}% exceeds {max_dir_pct}%", risk_used_pct
+
+    # Asset class exposure check: max 30% of equity per asset class
+    MAX_ASSET_CLASS_PCT = 30.0
+    asset_class_exposure = sum(p["size_usd"] for p in port.get("positions", []) if p.get("asset_class", "CRYPTO") == proposed_asset_class)
+    if ((asset_class_exposure + proposed_size_usd) / equity) * 100 > MAX_ASSET_CLASS_PCT:
+        return False, f"{proposed_asset_class} exposure {((asset_class_exposure + proposed_size_usd)/equity)*100:.1f}% exceeds {MAX_ASSET_CLASS_PCT}% max", risk_used_pct
 
     # Correlation Matrix Enforcement
     if proposed_symbol:
@@ -2898,7 +2903,7 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None, global_exposu
         pos["closed_at"] = now.isoformat()
         pos["commission_exit"] = exit_comm
         pos["status"] = reason + "_HIT"
-        exit_slip = pos["size_usd"] * SLIPPAGE_CRYPTO_PCT if pos.get("asset_class") == "CRYPTO" else 0
+        exit_slip = pos["size_usd"] * SLIPPAGE_PCT
         pos["slippage_exit"] = round(exit_slip, 2)
         # net_pnl for reporting: all costs (entry comm+slippage already deducted from cash at open)
         net_pnl = pos["pnl_usd"] - pos.get("commission_entry", 0) - pos.get("slippage_entry", 0) - exit_comm - exit_slip
@@ -3157,13 +3162,13 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None, global_exposu
             continue
 
         # ── Portfolio Risk Budget Check ──
-        budget_ok, budget_reason, risk_used = portfolio_risk_budget(port, size_usd, cand["direction"], cand["symbol"])
+        budget_ok, budget_reason, risk_used = portfolio_risk_budget(port, size_usd, cand["direction"], cand["symbol"], cand.get("asset_class", "CRYPTO"))
         if not budget_ok:
             print(f"  [RISK BUDGET] {cand['symbol']}: {budget_reason}")
             continue
 
         comm = calc_commission(cand["asset_class"], size_usd, entry_price)
-        slippage = size_usd * SLIPPAGE_CRYPTO_PCT if cand["asset_class"] == "CRYPTO" else 0
+        slippage = size_usd * SLIPPAGE_PCT
 
         pos = {
             "id": pick_id(cand),
@@ -3482,6 +3487,105 @@ def generate_dashboard(all_ports, regime):
     return dashboard_data
 
 
+def resolve_alpha_engine_stuck_picks(prices):
+    """
+    Check active_picks.json from alpha_engine and trigger TP/SL closures
+    against live prices to clear stuck picks.
+    """
+    import subprocess
+    alpha_data_dir = Path(__file__).parent.parent / "alpha_engine" / "data"
+    active_picks_file = alpha_data_dir / "active_picks.json"
+    
+    if not active_picks_file.exists():
+        return
+        
+    try:
+        with open(active_picks_file, "r") as f:
+            picks = json.load(f)
+    except Exception as e:
+        print(f"  [ALPHA RESOLUTION ERROR] Could not read active_picks.json: {e}")
+        return
+        
+    if not picks:
+        return
+        
+    db_path = alpha_data_dir / "alpha_engine_v2.db"
+    if not db_path.exists():
+        return
+        
+    import sys
+    alpha_engine_path = str(Path(__file__).parent.parent / "alpha_engine")
+    if alpha_engine_path not in sys.path:
+        sys.path.append(alpha_engine_path)
+        
+    try:
+        from database import SQLiteStore
+    except ImportError:
+        print("  [ALPHA RESOLUTION ERROR] Could not import SQLiteStore from alpha_engine")
+        return
+        
+    try:
+        db = SQLiteStore(str(db_path))
+        
+        resolved_count = 0
+        
+        for pick in picks:
+            if pick.get("status") != "OPEN":
+                continue
+                
+            sym = pick.get("symbol", "")
+            lookup_sym = sym.replace("-USD", "USDT")
+            price = prices.get(lookup_sym)
+            if not price:
+                continue
+                
+            entry = pick.get("entry_price", 0)
+            if entry <= 0: continue
+            
+            tp = pick.get("take_profit")
+            sl = pick.get("stop_loss")
+            direction = pick.get("signal_type", "BUY")
+            
+            SL_BUFFER = 0.005 
+            
+            exit_reason = None
+            exit_price = price
+            pnl_pct = 0.0
+            
+            if direction == "BUY" or direction == "LONG":
+                if tp and price >= tp:
+                    exit_reason = "TP_HIT"
+                    exit_price = tp
+                    pnl_pct = (tp - entry) / entry * 100
+                elif sl and price <= sl * (1 + SL_BUFFER):
+                    exit_reason = "SL_HIT"
+                    exit_price = max(price, sl)
+                    pnl_pct = (exit_price - entry) / entry * 100
+            else: # SELL / SHORT
+                if tp and price <= tp:
+                    exit_reason = "TP_HIT"
+                    exit_price = tp
+                    pnl_pct = (entry - tp) / entry * 100
+                elif sl and price >= sl * (1 - SL_BUFFER):
+                    exit_reason = "SL_HIT"
+                    exit_price = min(price, sl)
+                    pnl_pct = (entry - exit_price) / entry * 100
+                    
+            if exit_reason:
+                print(f"  [ALPHA RESOLUTION] Resolved stuck pick: {sym} ({direction}) -> {exit_reason} at {exit_price}")
+                db.close_pick(sym, exit_price, pnl_pct, exit_reason)
+                resolved_count += 1
+                
+        db.close()
+        
+        if resolved_count > 0:
+            print(f"  [ALPHA RESOLUTION] Triggered dump_picks.py to update active_picks.json")
+            subprocess.run([sys.executable, "alpha_engine/dump_picks.py"], cwd=str(Path(__file__).parent.parent))
+            
+    except Exception as e:
+        print(f"  [ALPHA RESOLUTION ERROR] {e}")
+
+
 def main():
     print(f"=== Claude's Test Portfolio Manager ===")
     print(f"Time: {now_est().strftime('%Y-%m-%d %H:%M:%S EST')}")
@@ -3496,6 +3600,9 @@ def main():
     # Fetch live prices
     prices = fetch_prices()
     print(f"Fetched {len(prices)} prices from Binance")
+
+    # ── Resolve Stuck Alpha Engine Picks ──
+    resolve_alpha_engine_stuck_picks(prices)
 
     # ── Warm up volatility cache for all traded symbols ──
     clear_vol_cache()

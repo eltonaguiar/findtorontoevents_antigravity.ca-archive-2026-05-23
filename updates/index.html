@@ -99,7 +99,7 @@
 
     <!-- Update: March 8, 2026 - Futures Market Comparison -->
     <div class="update-entry">
-      <div class="update-date">Mar 10, 2026 &mdash; LIVE (updated hourly)</div>
+      <div class="update-date">Mar 11, 2026 &mdash; LIVE (updated hourly)</div>
       <h2 class="update-title">Futures Market Comparison: Prop Firm Challenge Viability Analysis</h2>
       
       <div class="update-badge badge-feature">ANALYSIS</div>
@@ -181,6 +181,7 @@
       <div class="update-title">
         <span class="badge badge-fix">Audit</span>
         <span class="badge badge-feature">Coordination</span>
+        <span class="badge badge-feature">v20260311-01</span>
         Cross-Asset Performance Alignment & Inter-Agent Coordination
       </div>
       <div class="update-body">
@@ -541,37 +542,79 @@
 
         <h4 style="color:#a78bfa; margin-top:12px;">By Strategy (ranked by P&amp;L)</h4>
         <table style="width:100%; border-collapse:collapse; margin:8px 0; font-size:0.85em;">
-          <tr style="border-bottom:1px solid #2a2a3e; background:#1a1a2e;">
-            <th style="text-align:left; padding:4px;">Strategy</th>
-            <th style="text-align:center; padding:4px;">Trades</th>
-            <th style="text-align:center; padding:4px;">WR</th>
-            <th style="text-align:right; padding:4px;">Net PnL</th>
-          </tr>
-          <tr style="border-bottom:1px solid #1a1a2e; color:#22c55e;">
-            <td style="padding:3px;">multi_period_rsi_confluence_xrp</td>
-            <td style="text-align:center; padding:3px;">10</td>
-            <td style="text-align:center; padding:3px;">70%</td>
-            <td style="text-align:right; padding:3px;">$+300.60</td>
-          </tr>
-          <tr style="border-bottom:1px solid #1a1a2e; color:#22c55e;">
-            <td style="padding:3px;">crypto_winners</td>
-            <td style="text-align:center; padding:3px;">5</td>
-            <td style="text-align:center; padding:3px;">60%</td>
-            <td style="text-align:right; padding:3px;">$+30.40</td>
-          </tr>
-          <tr style="border-bottom:1px solid #1a1a2e; color:#22c55e;">
-            <td style="padding:3px;">crypto_keltner_compression_expansion_v1</td>
-            <td style="text-align:center; padding:3px;">2</td>
-            <td style="text-align:center; padding:3px;">100%</td>
-            <td style="text-align:right; padding:3px;">$+16.54</td>
-          </tr>
-          <tr style="border-bottom:1px solid #1a1a2e; color:#ef4444;">
-            <td style="padding:3px;">incubator_gainer_composite</td>
-            <td style="text-align:center; padding:3px;">15</td>
-            <td style="text-align:center; padding:3px;">0%</td>
-            <td style="text-align:right; padding:3px;">$-575.80</td>
-          </tr>
-        </table>
+  <tr style="border-bottom:1px solid #2a2a3e; background:#1a1a2e;">
+    <th style="text-align:left; padding:4px;">Strategy</th>
+    <th style="text-align:center; padding:4px;">Trades</th>
+    <th style="text-align:center; padding:4px;">WR</th>
+    <th style="text-align:right; padding:4px;">Net PnL</th>
+    <th style="text-align:right; padding:4px;">Sharpe</th>
+    <th style="text-align:right; padding:4px;">Sortino</th>
+  </tr>
+  <tr style="border-bottom:1px solid #1a1a2e; color:#22c55e;">
+    <td style="padding:3px;"><code>multi_period_rsi_confluence_xrp</code></td>
+    <td style="text-align:center; padding:3px;">12</td>
+    <td style="text-align:center; padding:3px;">100%</td>
+    <td style="text-align:right; padding:3px;">+$28.91</td>
+    <td style="text-align:right; padding:3px; color:#22c55e;">5193126133903390.00</td>
+    <td style="text-align:right; padding:3px; color:#22c55e;">99.00</td>
+  </tr>
+  <tr style="border-bottom:1px solid #1a1a2e; color:#22c55e;">
+    <td style="padding:3px;"><code>drawdown_recovery_rsi</code></td>
+    <td style="text-align:center; padding:3px;">11</td>
+    <td style="text-align:center; padding:3px;">100%</td>
+    <td style="text-align:right; padding:3px;">+$21.50</td>
+    <td style="text-align:right; padding:3px; color:#22c55e;">25.16</td>
+    <td style="text-align:right; padding:3px; color:#22c55e;">99.00</td>
+  </tr>
+  <tr style="border-bottom:1px solid #1a1a2e; color:#22c55e;">
+    <td style="padding:3px;"><code>multi_period_rsi_confluence_eth</code></td>
+    <td style="text-align:center; padding:3px;">2</td>
+    <td style="text-align:center; padding:3px;">100%</td>
+    <td style="text-align:right; padding:3px;">+$4.11</td>
+    <td style="text-align:right; padding:3px; color:inherit;">0.00</td>
+    <td style="text-align:right; padding:3px; color:#22c55e;">99.00</td>
+  </tr>
+  <tr style="border-bottom:1px solid #1a1a2e; color:#22c55e;">
+    <td style="padding:3px;"><code>gainer_momentum_streak_mut</code></td>
+    <td style="text-align:center; padding:3px;">2</td>
+    <td style="text-align:center; padding:3px;">50%</td>
+    <td style="text-align:right; padding:3px;">+$1.97</td>
+    <td style="text-align:right; padding:3px; color:inherit;">0.34</td>
+    <td style="text-align:right; padding:3px; color:inherit;">0.92</td>
+  </tr>
+  <tr style="border-bottom:1px solid #1a1a2e; color:#ef4444;">
+    <td style="padding:3px;"><code>incubator_gainer_composite</code></td>
+    <td style="text-align:center; padding:3px;">2</td>
+    <td style="text-align:center; padding:3px;">0%</td>
+    <td style="text-align:right; padding:3px;">-$0.06</td>
+    <td style="text-align:right; padding:3px; color:#ef4444;">-0.71</td>
+    <td style="text-align:right; padding:3px; color:#ef4444;">-0.50</td>
+  </tr>
+  <tr style="border-bottom:1px solid #1a1a2e; color:#ef4444;">
+    <td style="padding:3px;"><code>gainer_compression_relaxed_mut</code></td>
+    <td style="text-align:center; padding:3px;">1</td>
+    <td style="text-align:center; padding:3px;">0%</td>
+    <td style="text-align:right; padding:3px;">-$1.33</td>
+    <td style="text-align:right; padding:3px; color:inherit;">0.00</td>
+    <td style="text-align:right; padding:3px; color:inherit;">0.00</td>
+  </tr>
+  <tr style="border-bottom:1px solid #1a1a2e; color:#ef4444;">
+    <td style="padding:3px;"><code>Short-Term Reversal</code></td>
+    <td style="text-align:center; padding:3px;">3</td>
+    <td style="text-align:center; padding:3px;">0%</td>
+    <td style="text-align:right; padding:3px;">-$5.41</td>
+    <td style="text-align:right; padding:3px; color:inherit;">0.00</td>
+    <td style="text-align:right; padding:3px; color:#ef4444;">-1.00</td>
+  </tr>
+  <tr style="border-bottom:1px solid #1a1a2e; color:#ef4444;">
+    <td style="padding:3px;"><code>drawdown_recovery_rsi_eth</code></td>
+    <td style="text-align:center; padding:3px;">12</td>
+    <td style="text-align:center; padding:3px;">0%</td>
+    <td style="text-align:right; padding:3px;">-$5.98</td>
+    <td style="text-align:right; padding:3px; color:#ef4444;">-15.44</td>
+    <td style="text-align:right; padding:3px; color:#ef4444;">-1.00</td>
+  </tr>
+</table>
         <p style="color:#22c55e;"><strong>Winner:</strong> <code>multi_period_rsi_confluence_xrp</code> &mdash; 70% WR, $300.60 profit, 10 trades. This is the only strategy with statistical significance.</p>
         <p style="color:#ef4444;"><strong>Avoid:</strong> <code>incubator_gainer_composite</code> &mdash; 0% WR, 15 straight losses, -$575.80. Needs urgent review or disabling.</p>
 
@@ -638,6 +681,7 @@
       <div class="update-title">
         <span class="badge badge-feature">LIVE</span>
         <span class="badge badge-improvement">26 Portfolios</span>
+        <span class="badge badge-feature">v20260311-01</span>
         Claude's 26-Portfolio Challenge — Live Performance &amp; Audit Trail
       </div>
       <div class="update-body">
@@ -647,10 +691,10 @@
         <!-- ═══════════════════════════════════════════════════════ -->
 
         <h4 style="color:#a78bfa; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px;">
-          Mar 10, 2026 &mdash; 10:12 PM EST | Hourly Portfolio Update
+          Mar 11, 2026 &mdash; 04:57 PM EST | Hourly Portfolio Update
         </h4>
-        <p><strong>22 active, 5 waiting</strong> | 49 open positions | 2 closed trades | W/L: 0/2 (0% WR) | <span style="color:#22c55e">INTEGRITY: All 27 portfolios CLEAN</span></p>
-        <p><strong>Top 3:</strong> Claude's Best (+0.32%), Consensus Plays (+0.31%), Proven Only (+0.29%)</p>
+        <p><strong>27 active, 3 waiting</strong> | 28 open positions | 45 closed trades | W/L: 26/19 (58% WR) | <span style="color:#22c55e">INTEGRITY: All 27 portfolios CLEAN</span></p>
+        <p><strong>Top 3:</strong> HTF Weekly Momentum (+1.02%), Consensus Plays (+0.77%), Proven Only (+0.68%)</p>
         <table style="width:100%; border-collapse:collapse; margin:8px 0; font-size:0.88em;">
           <tr style="border-bottom:1px solid #2a2a3e;">
             <th style="text-align:left; padding:3px;">#</th>
@@ -662,36 +706,40 @@
             <th style="text-align:left; padding:3px;">Closed</th>
             <th style="text-align:left; padding:3px;">Status</th>
           </tr>
-          <tr><td>1</td><td><strong>Claude's Best</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.32%</strong></td><td>3</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>2</td><td><strong>Consensus Plays</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.31%</strong></td><td>3</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>3</td><td><strong>Proven Only</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.29%</strong></td><td>3</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>4</td><td><strong>Sector Rotation</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.27%</strong></td><td>3</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>5</td><td><strong>High Conviction</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.25%</strong></td><td>2</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>6</td><td><strong>RSI Capitulation Sniper</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#22c55e"><strong>+0.24%</strong></td><td>1</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>7</td><td><strong>Score Leaders</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.23%</strong></td><td>3</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>8</td><td><strong>Regime Aligned</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.23%</strong></td><td>3</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>9</td><td><strong>Fresh Signals</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.23%</strong></td><td>3</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>10</td><td><strong>Anti-Meme</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.23%</strong></td><td>3</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>11</td><td><strong>Momentum Riders</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.10%</strong></td><td>1</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>12</td><td><strong>Prop: Conservative</strong></td><td style="color:#eab308">Prop</td><td>$100K</td><td style="color:#22c55e"><strong>+0.08%</strong></td><td>3</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>13</td><td><strong>Prop: Aggressive</strong></td><td style="color:#eab308">Prop</td><td>$100K</td><td style="color:#22c55e"><strong>+0.08%</strong></td><td>2</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>14</td><td><strong>R:R Kings</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.07%</strong></td><td>1</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>15</td><td><strong>Deep Drawdown DCA</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#22c55e"><strong>+0.05%</strong></td><td>2</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>16</td><td><strong>Prop: Swing Trader</strong></td><td style="color:#eab308">Prop</td><td>$200K</td><td style="color:#22c55e"><strong>+0.03%</strong></td><td>3</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>17</td><td><strong>Contrarian</strong></td><td>Signal</td><td>$10K</td><td style="color:"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
-          <tr><td>18</td><td><strong>Hoffman Elite Combo</strong></td><td style="color:#f97316">HTF</td><td>$10K</td><td style="color:"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
-          <tr><td>19</td><td><strong>HTF Trend Follower</strong></td><td style="color:#f97316">HTF</td><td>$10K</td><td style="color:"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
-          <tr><td>20</td><td><strong>HTF Weekly Momentum</strong></td><td style="color:#f97316">HTF</td><td>$10K</td><td style="color:"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
-          <tr><td>21</td><td><strong>Beaten Majors Long-Only</strong></td><td>Signal</td><td>$10K</td><td style="color:"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
-          <tr><td>22</td><td><strong>Stocks: Short-Term Reversal</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-0.03%</strong></td><td>2</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>23</td><td><strong>Stocks: Best Picks</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-0.04%</strong></td><td>2</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>24</td><td><strong>Multi-Asset: Diversified</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-0.06%</strong></td><td>2</td><td>1</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>25</td><td><strong>Forex: Carry & Momentum</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-0.08%</strong></td><td>0</td><td>1</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>26</td><td><strong>Fear & Greed Contrarian</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#ef4444"><strong>-0.13%</strong></td><td>2</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>27</td><td><strong>Relative Strength Recovery</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#ef4444"><strong>-0.35%</strong></td><td>2</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>1</td><td><strong>HTF Weekly Momentum</strong></td><td style="color:#f97316">HTF</td><td>$10K</td><td style="color:#22c55e"><strong>+1.02%</strong></td><td>2</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>2</td><td><strong>Consensus Plays</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.77%</strong></td><td>0</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>3</td><td><strong>Proven Only</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.68%</strong></td><td>0</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>4</td><td><strong>Deep Drawdown DCA</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#22c55e"><strong>+0.58%</strong></td><td>3</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>5</td><td><strong>Fear & Greed Contrarian</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#22c55e"><strong>+0.51%</strong></td><td>3</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>6</td><td><strong>RSI Capitulation Sniper</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#22c55e"><strong>+0.51%</strong></td><td>3</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>7</td><td><strong>R:R Kings</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.50%</strong></td><td>2</td><td>1</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>8</td><td><strong>Claude's Best</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.39%</strong></td><td>0</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>9</td><td><strong>Sector Rotation</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.35%</strong></td><td>0</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>10</td><td><strong>Fresh Signals</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.28%</strong></td><td>0</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>11</td><td><strong>Anti-Meme</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.28%</strong></td><td>0</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>12</td><td><strong>Beaten Majors Long-Only</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.25%</strong></td><td>2</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>13</td><td><strong>High Conviction</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.23%</strong></td><td>0</td><td>2</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>14</td><td><strong>Relative Strength Recovery</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#22c55e"><strong>+0.22%</strong></td><td>2</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>15</td><td><strong>Hoffman Elite Combo</strong></td><td style="color:#f97316">HTF</td><td>$10K</td><td style="color:#22c55e"><strong>+0.22%</strong></td><td>1</td><td>2</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>16</td><td><strong>Regime Aligned</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.21%</strong></td><td>1</td><td>4</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>17</td><td><strong>Momentum Riders</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.20%</strong></td><td>0</td><td>1</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>18</td><td><strong>Prop: Conservative</strong></td><td style="color:#eab308">Prop</td><td>$100K</td><td style="color:#22c55e"><strong>+0.10%</strong></td><td>0</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>19</td><td><strong>Score Leaders</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.09%</strong></td><td>2</td><td>4</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>20</td><td><strong>HTF Trend Follower</strong></td><td style="color:#f97316">HTF</td><td>$10K</td><td style="color:#22c55e"><strong>+0.07%</strong></td><td>1</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>21</td><td><strong>Prop: Aggressive</strong></td><td style="color:#eab308">Prop</td><td>$100K</td><td style="color:#22c55e"><strong>+0.06%</strong></td><td>0</td><td>2</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>22</td><td><strong>Contrarian</strong></td><td>Signal</td><td>$10K</td><td style="color:inherit"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
+          <tr><td>23</td><td><strong>Futures: Index & Commodities</strong></td><td>Signal</td><td>$10K</td><td style="color:inherit"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
+          <tr><td>24</td><td><strong>ETFs: Sector Rotation</strong></td><td>Signal</td><td>$10K</td><td style="color:inherit"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
+          <tr><td>25</td><td><strong>Tournament: All Assets</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-0.05%</strong></td><td>1</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>26</td><td><strong>Prop: Swing Trader</strong></td><td style="color:#eab308">Prop</td><td>$200K</td><td style="color:#ef4444"><strong>-0.05%</strong></td><td>0</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>27</td><td><strong>Forex: Carry & Momentum</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-0.08%</strong></td><td>0</td><td>1</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>28</td><td><strong>Multi-Asset: Diversified</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-0.28%</strong></td><td>1</td><td>2</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>29</td><td><strong>Stocks: Short-Term Reversal</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-0.31%</strong></td><td>2</td><td>1</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>30</td><td><strong>Stocks: Best Picks</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-0.37%</strong></td><td>2</td><td>1</td><td style="color:#22c55e">ACTIVE</td></tr>
         </table>
-        <p style="font-size:0.85em; color:#6b7280"><em>Total portfolio equity: $640,440.97. See <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/portfolio_history.html" target="_blank">full audit trail</a> for individual trade details.</em></p>
+        <p style="font-size:0.85em; color:#6b7280"><em>Total portfolio equity: $670,678.30. See <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/portfolio_history.html" target="_blank">full audit trail</a> for individual trade details.</em></p>
         <hr style="border-color:#2a2a3e; margin: 12px 0;">
+
 
 
 
@@ -1139,40 +1187,43 @@
         <!-- PORTFOLIO SCOREBOARD                                    -->
         <!-- ═══════════════════════════════════════════════════════ -->
 
-        <h4>Portfolio Scoreboard (26 portfolios &mdash; Updated Mar 10, 10:12 PM EST)</h4>
+        <h4>Portfolio Scoreboard (26 portfolios &mdash; Updated Mar 11, 04:57 PM EST)</h4>
         <p style="color:#ef4444; font-size: 0.85em"><em>Previous scoreboard had inflated returns due to synthetic price bug. These are the REAL numbers after full data cleanup.</em></p>
         <table>
           <tr>
             <th>#</th><th>Portfolio</th><th>Type</th><th>Capital</th><th>P&amp;L%</th>
             <th>Open</th><th>Closed</th><th>Status</th>
           </tr>
-          <tr><td>1</td><td><strong>Claude's Best</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.32%</strong></td><td>3</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>2</td><td><strong>Consensus Plays</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.31%</strong></td><td>3</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>3</td><td><strong>Proven Only</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.29%</strong></td><td>3</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>4</td><td><strong>Sector Rotation</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.27%</strong></td><td>3</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>5</td><td><strong>High Conviction</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.25%</strong></td><td>2</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>6</td><td><strong>RSI Capitulation Sniper</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#22c55e"><strong>+0.24%</strong></td><td>1</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>7</td><td><strong>Score Leaders</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.23%</strong></td><td>3</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>8</td><td><strong>Regime Aligned</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.23%</strong></td><td>3</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>9</td><td><strong>Fresh Signals</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.23%</strong></td><td>3</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>10</td><td><strong>Anti-Meme</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.23%</strong></td><td>3</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>11</td><td><strong>Momentum Riders</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.10%</strong></td><td>1</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>12</td><td><strong>Prop: Conservative</strong></td><td style="color:#eab308">Prop</td><td>$100K</td><td style="color:#22c55e"><strong>+0.08%</strong></td><td>3</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>13</td><td><strong>Prop: Aggressive</strong></td><td style="color:#eab308">Prop</td><td>$100K</td><td style="color:#22c55e"><strong>+0.08%</strong></td><td>2</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>14</td><td><strong>R:R Kings</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.07%</strong></td><td>1</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>15</td><td><strong>Deep Drawdown DCA</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#22c55e"><strong>+0.05%</strong></td><td>2</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>16</td><td><strong>Prop: Swing Trader</strong></td><td style="color:#eab308">Prop</td><td>$200K</td><td style="color:#22c55e"><strong>+0.03%</strong></td><td>3</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>17</td><td><strong>Contrarian</strong></td><td>Signal</td><td>$10K</td><td style="color:"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
-          <tr><td>18</td><td><strong>Hoffman Elite Combo</strong></td><td style="color:#f97316">HTF</td><td>$10K</td><td style="color:"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
-          <tr><td>19</td><td><strong>HTF Trend Follower</strong></td><td style="color:#f97316">HTF</td><td>$10K</td><td style="color:"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
-          <tr><td>20</td><td><strong>HTF Weekly Momentum</strong></td><td style="color:#f97316">HTF</td><td>$10K</td><td style="color:"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
-          <tr><td>21</td><td><strong>Beaten Majors Long-Only</strong></td><td>Signal</td><td>$10K</td><td style="color:"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
-          <tr><td>22</td><td><strong>Stocks: Short-Term Reversal</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-0.03%</strong></td><td>2</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>23</td><td><strong>Stocks: Best Picks</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-0.04%</strong></td><td>2</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>24</td><td><strong>Multi-Asset: Diversified</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-0.06%</strong></td><td>2</td><td>1</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>25</td><td><strong>Forex: Carry & Momentum</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-0.08%</strong></td><td>0</td><td>1</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>26</td><td><strong>Fear & Greed Contrarian</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#ef4444"><strong>-0.13%</strong></td><td>2</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>27</td><td><strong>Relative Strength Recovery</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#ef4444"><strong>-0.35%</strong></td><td>2</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>1</td><td><strong>HTF Weekly Momentum</strong></td><td style="color:#f97316">HTF</td><td>$10K</td><td style="color:#22c55e"><strong>+1.02%</strong></td><td>2</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>2</td><td><strong>Consensus Plays</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.77%</strong></td><td>0</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>3</td><td><strong>Proven Only</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.68%</strong></td><td>0</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>4</td><td><strong>Deep Drawdown DCA</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#22c55e"><strong>+0.58%</strong></td><td>3</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>5</td><td><strong>Fear & Greed Contrarian</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#22c55e"><strong>+0.51%</strong></td><td>3</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>6</td><td><strong>RSI Capitulation Sniper</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#22c55e"><strong>+0.51%</strong></td><td>3</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>7</td><td><strong>R:R Kings</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.50%</strong></td><td>2</td><td>1</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>8</td><td><strong>Claude's Best</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.39%</strong></td><td>0</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>9</td><td><strong>Sector Rotation</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.35%</strong></td><td>0</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>10</td><td><strong>Fresh Signals</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.28%</strong></td><td>0</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>11</td><td><strong>Anti-Meme</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.28%</strong></td><td>0</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>12</td><td><strong>Beaten Majors Long-Only</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.25%</strong></td><td>2</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>13</td><td><strong>High Conviction</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.23%</strong></td><td>0</td><td>2</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>14</td><td><strong>Relative Strength Recovery</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#22c55e"><strong>+0.22%</strong></td><td>2</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>15</td><td><strong>Hoffman Elite Combo</strong></td><td style="color:#f97316">HTF</td><td>$10K</td><td style="color:#22c55e"><strong>+0.22%</strong></td><td>1</td><td>2</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>16</td><td><strong>Regime Aligned</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.21%</strong></td><td>1</td><td>4</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>17</td><td><strong>Momentum Riders</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.20%</strong></td><td>0</td><td>1</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>18</td><td><strong>Prop: Conservative</strong></td><td style="color:#eab308">Prop</td><td>$100K</td><td style="color:#22c55e"><strong>+0.10%</strong></td><td>0</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>19</td><td><strong>Score Leaders</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.09%</strong></td><td>2</td><td>4</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>20</td><td><strong>HTF Trend Follower</strong></td><td style="color:#f97316">HTF</td><td>$10K</td><td style="color:#22c55e"><strong>+0.07%</strong></td><td>1</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>21</td><td><strong>Prop: Aggressive</strong></td><td style="color:#eab308">Prop</td><td>$100K</td><td style="color:#22c55e"><strong>+0.06%</strong></td><td>0</td><td>2</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>22</td><td><strong>Contrarian</strong></td><td>Signal</td><td>$10K</td><td style="color:inherit"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
+          <tr><td>23</td><td><strong>Futures: Index & Commodities</strong></td><td>Signal</td><td>$10K</td><td style="color:inherit"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
+          <tr><td>24</td><td><strong>ETFs: Sector Rotation</strong></td><td>Signal</td><td>$10K</td><td style="color:inherit"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
+          <tr><td>25</td><td><strong>Tournament: All Assets</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-0.05%</strong></td><td>1</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>26</td><td><strong>Prop: Swing Trader</strong></td><td style="color:#eab308">Prop</td><td>$200K</td><td style="color:#ef4444"><strong>-0.05%</strong></td><td>0</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>27</td><td><strong>Forex: Carry & Momentum</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-0.08%</strong></td><td>0</td><td>1</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>28</td><td><strong>Multi-Asset: Diversified</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-0.28%</strong></td><td>1</td><td>2</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>29</td><td><strong>Stocks: Short-Term Reversal</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-0.31%</strong></td><td>2</td><td>1</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>30</td><td><strong>Stocks: Best Picks</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-0.37%</strong></td><td>2</td><td>1</td><td style="color:#22c55e">ACTIVE</td></tr>
         </table>
         <p><em>Honest assessment (CORRECTED): After removing all synthetic/stale data, returns range from -0.23% to +3.40%. RSI Capitulation leads at +3.40%. Most portfolios show small gains (+0.3% to +1.5%). Two are slightly underwater. No portfolio has blown since the data cleanup. Win rate across all clean closed trades: 100% (33 wins, 0 losses — but small sample size, all within hours).</em></p>
 

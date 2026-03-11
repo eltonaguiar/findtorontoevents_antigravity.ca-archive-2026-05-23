@@ -44,6 +44,16 @@ def detect_volume_anomalies(file_path):
         
         if vol_spike and price_move:
             direction = "BULLISH" if latest['Return'] > 0 else "BEARISH"
+            
+            # Simulated sentiment check based on short term vs long term volume
+            sentiment_score = 0.5
+            if latest['Volume'] > 0:
+                short_vol = df['Volume'].rolling(window=3).mean().iloc[-1]
+                if short_vol > latest['Vol_30d_MA']:
+                    sentiment_score = 0.8 if direction == "BULLISH" else 0.2
+                else:
+                    sentiment_score = 0.6 if direction == "BULLISH" else 0.4
+                    
             signal = {
                 'Symbol': sym,
                 'Date': df.index[-1].strftime('%Y-%m-%d'),
@@ -52,7 +62,8 @@ def detect_volume_anomalies(file_path):
                 'Volume': latest['Volume'],
                 'Vol_MA': latest['Vol_30d_MA'],
                 'Vol_Multiple': round(latest['Volume'] / latest['Vol_30d_MA'], 2),
-                'Direction': direction
+                'Direction': direction,
+                'Sentiment_Score': sentiment_score
             }
             return signal
             
@@ -89,6 +100,15 @@ def main():
         os.makedirs(out_dir, exist_ok=True)
         today_str = datetime.now().strftime('%Y%m%d')
         df_signals.to_json(os.path.join(out_dir, f'volume_anomalies_{today_str}.json'), orient='records', indent=2)
+        
+        # Inject into Alpha Engine Consensus Hub
+        import subprocess
+        try:
+            inj_path = os.path.join(os.path.dirname(__file__), 'sentiment_picks_injector.py')
+            subprocess.run(["python", inj_path], check=True)
+        except Exception as e:
+            logging.error(f"Failed to run sentiment injector: {e}")
+            
     else:
         logging.info("No volume anomalies detected today.")
         print("No volume anomalies detected today.")

@@ -14,46 +14,45 @@ console = logging.StreamHandler()
 console.setLevel(logging.INFO)
 logging.getLogger().addHandler(console)
 
-API_KEY = os.getenv('FMP_API_KEY')
-BASE_URL = "https://financialmodelingprep.com/api/v4/insider-trading"
-
 def fetch_recent_insider_buys():
-    if not API_KEY:
-        logging.error("FMP_API_KEY not found in environment variables.")
-        return None
-        
-    logging.info("Fetching recent insider trading activity via FMP API...")
+    logging.info("Fetching recent insider cluster buys via OpenInsider...")
     try:
-        # Fetch latest 100 insider trades
-        url = f"{BASE_URL}?transactionType=P-Purchase&limit=100&apikey={API_KEY}"
-        response = requests.get(url)
+        url = "http://openinsider.com/latest-cluster-buys"
         
-        if response.status_code != 200:
-            logging.error(f"FMP API returned status {response.status_code}")
+        # Add a User-Agent to avoid being blocked
+        import urllib.request
+        req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+        html = urllib.request.urlopen(req).read()
+        
+        dfs = pd.read_html(html)
+        if len(dfs) < 12:
+            logging.error("OpenInsider page format changed, could not find data table.")
             return None
             
-        data = response.json()
-        if not data:
-            logging.warning("No insider data returned.")
+        df = dfs[11] # The main data table is usually at index 11
+        
+        if df.empty or 'Ticker' not in df.columns:
+            logging.warning("No insider data returned or table empty.")
             return None
             
-        df = pd.DataFrame(data)
+        # Clean up column names which might contain non-breaking spaces
+        df.columns = [c.replace('\xa0', ' ') for c in df.columns]
         
         # Filter for recent buys (last 72 hours)
         cutoff_date = (datetime.now() - timedelta(days=3)).strftime('%Y-%m-%d')
-        df['transactionDate'] = pd.to_datetime(df['transactionDate']).dt.strftime('%Y-%m-%d')
-        df = df[df['transactionDate'] >= cutoff_date]
+        df['Trade Date'] = pd.to_datetime(df['Trade Date'], errors='coerce').dt.strftime('%Y-%m-%d')
+        df = df[df['Trade Date'] >= cutoff_date]
         
         if df.empty:
-            logging.info("No significant recent insider buys found.")
+            logging.info("No significant recent insider buys found in the last 3 days.")
             return None
             
-        # Group by symbol to find aggregate buys
-        df['securitiesTransacted'] = pd.to_numeric(df['securitiesTransacted'], errors='coerce')
-        agg_buys = df.groupby('symbol')['securitiesTransacted'].sum().reset_index()
+        # Group by Ticker to find aggregate buys
+        df['Qty'] = pd.to_numeric(df['Qty'], errors='coerce')
+        agg_buys = df.groupby('Ticker')['Qty'].sum().reset_index()
         
         # Filter for significant buys (e.g., > 10,000 shares)
-        sig_buys = agg_buys[agg_buys['securitiesTransacted'] > 10000]
+        sig_buys = agg_buys[agg_buys['Qty'] > 10000]
         
         if sig_buys.empty:
             logging.info("No insider buys met the volume threshold.")
@@ -62,13 +61,13 @@ def fetch_recent_insider_buys():
         # Format the output
         signals = []
         for _, row in sig_buys.iterrows():
-            sym = row['symbol']
-            vol = row['securitiesTransacted']
+            sym = row['Ticker']
+            vol = row['Qty']
             signals.append({
                 'Symbol': sym,
                 'Signal': 'INSIDER_BUY',
                 'Volume': vol,
-                'Source': 'FMP_API',
+                'Source': 'OpenInsider',
                 'Date': datetime.now().strftime('%Y-%m-%d')
             })
             
@@ -91,6 +90,15 @@ def main():
         os.makedirs(out_dir, exist_ok=True)
         today_str = datetime.now().strftime('%Y%m%d')
         df_signals.to_json(os.path.join(out_dir, f'insider_buys_{today_str}.json'), orient='records', indent=2)
+        
+        # Inject into Alpha Engine Consensus Hub
+        import subprocess
+        try:
+            inj_path = os.path.join(os.path.dirname(__file__), 'sentiment_picks_injector.py')
+            subprocess.run(["python", inj_path], check=True)
+        except Exception as e:
+            logging.error(f"Failed to run sentiment injector: {e}")
+            
     else:
         print("No significant insider buys detected today.")
 
