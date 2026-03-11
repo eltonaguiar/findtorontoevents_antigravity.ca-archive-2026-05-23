@@ -345,6 +345,8 @@ def ema_stack_momentum(df: pd.DataFrame, symbol: str, info: dict) -> list[dict]:
 
     # LONG: full bullish stack + ADX confirms trend
     if ema9 > ema21 > ema50 > ema200 and adx_val > 25:
+        # Use EMA50 as stop only if it provides real downside protection (below entry)
+        dynamic_sl = ema50 if ema50 < price * 0.99 else price * (1 + sl_pct)
         signals.append({
             "strategy": "ema_stack_momentum",
             "symbol": symbol,
@@ -353,15 +355,16 @@ def ema_stack_momentum(df: pd.DataFrame, symbol: str, info: dict) -> list[dict]:
             "signal_type": "BUY",
             "entry_price": price,
             "take_profit": price * (1 + abs(tp_pct)),
-            "stop_loss": ema50,  # Use EMA50 as dynamic stop
+            "stop_loss": dynamic_sl,
             "confidence": min(0.85, 0.55 + adx_val * 0.005),
-            "risk_reward": abs(price * tp_pct) / abs(price - ema50) if abs(price - ema50) > 0 else 1.0,
+            "risk_reward": abs(price * tp_pct) / abs(price - dynamic_sl) if abs(price - dynamic_sl) > 0 else 1.0,
             "reason": f"EMA stack aligned bullish, ADX={adx_val:.1f}",
             "rsi_at_entry": float(rsi(close, 14).iloc[-1]),
         })
 
     # SHORT: full bearish stack + ADX confirms
     if ema9 < ema21 < ema50 < ema200 and adx_val > 25:
+        dynamic_sl_short = ema50 if ema50 > price * 1.01 else price * (1 - sl_pct)
         signals.append({
             "strategy": "ema_stack_momentum",
             "symbol": symbol,
@@ -370,9 +373,9 @@ def ema_stack_momentum(df: pd.DataFrame, symbol: str, info: dict) -> list[dict]:
             "signal_type": "SELL",
             "entry_price": price,
             "take_profit": price * (1 - abs(tp_pct)),
-            "stop_loss": ema50,
+            "stop_loss": dynamic_sl_short,
             "confidence": min(0.85, 0.55 + adx_val * 0.005),
-            "risk_reward": abs(price * tp_pct) / abs(ema50 - price) if abs(ema50 - price) > 0 else 1.0,
+            "risk_reward": abs(price * tp_pct) / abs(dynamic_sl_short - price) if abs(dynamic_sl_short - price) > 0 else 1.0,
             "reason": f"EMA stack aligned bearish, ADX={adx_val:.1f}",
             "rsi_at_entry": float(rsi(close, 14).iloc[-1]),
         })
@@ -750,7 +753,7 @@ def backtest_strategy(strategy_fn, df: pd.DataFrame, symbol: str, info: dict,
     if len(df) < min_window + 20:
         return {"trades": 0, "win_rate": 0, "sharpe": 0, "max_dd": 0}
 
-    step = 5  # Check every 5 bars to avoid overlapping signals
+    step = 2  # Check every 2 bars for more trade samples
     for i in range(min_window, len(df) - max_hold, step):
         window = df.iloc[:i]
         signals = strategy_fn(window, symbol, info)
@@ -1113,11 +1116,16 @@ def main():
 
     # Run backtest if requested
     if args.backtest:
+        print("[BACKTEST] Fetching 2-year data for extended backtests...")
+        bt_data = fetch_data(symbols, period="2y")
+        if not bt_data:
+            bt_data = data  # fallback to 1y
+        print(f"  Backtest data: {len(bt_data)} symbols, avg {int(np.mean([len(d) for d in bt_data.values()]))} bars")
         print("[BACKTEST] Running walk-forward backtests...")
         results = {}
         for strat_name, strat_fn in STRATEGIES.items():
             for symbol, info in symbols.items():
-                df = data.get(symbol)
+                df = bt_data.get(symbol)
                 if df is None:
                     continue
                 key = f"{strat_name}::{symbol}"
