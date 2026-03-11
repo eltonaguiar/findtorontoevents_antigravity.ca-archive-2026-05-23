@@ -46,8 +46,8 @@ h2 { font-size: 16px; margin: 20px 0 10px; padding-bottom: 6px; border-bottom: 1
 .badge-short { background: rgba(239,68,68,0.1); color: var(--red); }
 
 /* Pick cards */
-.pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
-.pick-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; transition: border-color 0.2s; }
+.pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 10px; }
+.pick-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; transition: border-color 0.2s; cursor: pointer; }
 .pick-card:hover { border-color: var(--purple); }
 .pick-card.super-card { border-color: rgba(255,215,0,0.3); }
 .pick-card.super-card:hover { border-color: var(--gold); }
@@ -58,7 +58,47 @@ h2 { font-size: 16px; margin: 20px 0 10px; padding-bottom: 6px; border-bottom: 1
 .pick-meta .meta-label { font-size: 9px; text-transform: uppercase; color: var(--text-dim); }
 .pick-meta .meta-value { font-weight: 600; color: var(--text); }
 .system-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
-.sys-tag { font-size: 9px; padding: 1px 6px; border-radius: 3px; background: rgba(167,139,250,0.1); color: var(--purple); }
+.sys-tag { font-size: 9px; padding: 1px 6px; border-radius: 3px; background: rgba(167,139,250,0.1); color: var(--purple); position: relative; cursor: help; }
+.sys-tag[title]:hover { background: rgba(167,139,250,0.25); }
+
+/* Expand hint */
+.expand-hint { font-size: 9px; color: var(--text-dim); margin-top: 6px; text-align: right; opacity: 0.6; }
+.pick-card:hover .expand-hint { opacity: 1; color: var(--cyan); }
+
+/* Strategy detail panel (expandable) */
+.strat-detail { display: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+.pick-card.expanded .strat-detail { display: block; }
+.strat-section { margin-bottom: 8px; }
+.strat-section-title { font-size: 9px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--cyan); font-weight: 700; margin-bottom: 4px; }
+.strat-row { display: flex; align-items: center; gap: 6px; font-size: 11px; padding: 3px 0; border-bottom: 1px solid rgba(42,42,62,0.5); }
+.strat-row:last-child { border-bottom: none; }
+.strat-system { color: var(--purple); font-weight: 600; min-width: 100px; }
+.strat-name { color: var(--text); flex: 1; }
+.strat-dir-badge { font-size: 9px; padding: 1px 5px; border-radius: 3px; font-weight: 700; }
+.strat-dir-long { background: rgba(34,197,94,0.15); color: var(--green); }
+.strat-dir-short { background: rgba(239,68,68,0.15); color: var(--red); }
+
+/* Conflict bar */
+.conflict-bar { margin-top: 8px; }
+.conflict-label { font-size: 9px; text-transform: uppercase; color: var(--text-dim); margin-bottom: 3px; }
+.conflict-meter { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: var(--border); }
+.conflict-long { background: var(--green); }
+.conflict-short { background: var(--red); }
+.conflict-counts { display: flex; justify-content: space-between; font-size: 10px; margin-top: 2px; }
+.conflict-counts .long-ct { color: var(--green); font-weight: 600; }
+.conflict-counts .short-ct { color: var(--red); font-weight: 600; }
+.conflict-warning { font-size: 10px; color: var(--orange); margin-top: 3px; }
+
+/* Tooltips */
+[data-tooltip] { position: relative; }
+[data-tooltip]:hover::after {
+  content: attr(data-tooltip);
+  position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%);
+  background: #1a1a2e; border: 1px solid var(--border); color: var(--text);
+  padding: 6px 10px; border-radius: 6px; font-size: 10px; white-space: pre-line;
+  max-width: 280px; z-index: 100; pointer-events: none; line-height: 1.4;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+}
 
 /* Tables */
 table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 16px; }
@@ -137,6 +177,152 @@ function dirBadge(dir) {
   return '<span class="tier-badge badge-' + dir.toLowerCase() + '">' + dir + '</span>';
 }
 
+// System description map — explains what each base system does
+const SYSTEM_INFO = {
+  alpha_engine: {desc: '100-strategy scanner (Connors RSI-2, funding rate, on-chain, quant)', type: 'Scanner'},
+  kimi: {desc: 'KIMI Rise of the Claw — 81 algorithms including crypto acceleration, proven strategies, ML ranker', type: 'Scanner'},
+  breakout_b: {desc: 'ML Breakout System B — ML-driven S/R breakout detection with regime filter', type: 'ML Model'},
+  breakout_c: {desc: 'Spike Reverse System C — counter-trend reversal after sharp moves', type: 'ML Model'},
+  ml_crypto_pred: {desc: 'ML Crypto Predictor — XGBoost/Random Forest trained on historical patterns', type: 'ML Model'},
+  predictions: {desc: 'Social Prediction Tracker — aggregates analyst predictions from crypto influencers', type: 'Social'},
+  paper_trading: {desc: 'Paper Trading Portfolio — live-simulated positions tracking real P&L', type: 'Portfolio'},
+  crypto_ml_edge: {desc: 'Crypto ML Edge — gradient-boosted model for short-term crypto momentum', type: 'ML Model'},
+  battleground: {desc: 'ML Battleground Arena — 3 competing ML systems (filter/regime/deeplearn)', type: 'ML Model'},
+  coinglass_strategies: {desc: 'CoinGlass data — funding rates, open interest, liquidation analysis', type: 'On-Chain'},
+  rl_agent_ppo: {desc: 'Reinforcement Learning PPO Agent — trained on reward-shaped trading environment', type: 'RL Agent'},
+  mercury2: {desc: 'Mercury2 — multi-timeframe trend follower with volatility regime detection', type: 'Scanner'},
+  incubator_gainer: {desc: 'Baby Strat Incubator — testing ground for new strategy ideas', type: 'Incubator'},
+  signal_engine: {desc: 'Signal Engine — PineScript-derived crypto signals with mutation engine', type: 'Scanner'},
+};
+
+// Store loaded super_signals data globally
+let superSignalsData = null;
+
+function getSystemTooltip(sysName) {
+  const info = SYSTEM_INFO[sysName];
+  if (!info) return sysName;
+  return info.type + ': ' + info.desc;
+}
+
+function buildConflictBar(symbol) {
+  if (!superSignalsData || !superSignalsData.symbol_breakdown) return '';
+  const bd = superSignalsData.symbol_breakdown[symbol];
+  if (!bd) return '';
+
+  const longCt = bd.long || 0;
+  const shortCt = bd.short || 0;
+  const total = longCt + shortCt;
+  if (total === 0) return '';
+
+  const longPct = (longCt / total * 100).toFixed(0);
+  const shortPct = (shortCt / total * 100).toFixed(0);
+  const hasConflict = shortCt > 0 && longCt > 0;
+  const conflictSeverity = Math.min(longCt, shortCt) / total;
+
+  let warning = '';
+  if (conflictSeverity > 0.35) {
+    warning = '<div class="conflict-warning">&#9888; High conflict — ' + shortCt + ' systems disagree (near split)</div>';
+  } else if (conflictSeverity > 0.15) {
+    warning = '<div class="conflict-warning">&#9888; Some conflict — ' + Math.min(longCt,shortCt) + ' systems disagree</div>';
+  }
+
+  return '<div class="conflict-bar">' +
+    '<div class="conflict-label">Signal Consensus: ' + total + ' total signals across all systems</div>' +
+    '<div class="conflict-meter">' +
+      '<div class="conflict-long" style="width:' + longPct + '%"></div>' +
+      '<div class="conflict-short" style="width:' + shortPct + '%"></div>' +
+    '</div>' +
+    '<div class="conflict-counts">' +
+      '<span class="long-ct">' + longCt + ' LONG (' + longPct + '%)</span>' +
+      '<span class="short-ct">' + shortCt + ' SHORT (' + shortPct + '%)</span>' +
+    '</div>' +
+    warning +
+    '</div>';
+}
+
+function buildStrategyDetail(pick) {
+  const systems = pick.source_systems || [];
+  const symbol = pick.symbol;
+
+  // Get detailed system info from super_signals breakdown
+  const bd = (superSignalsData && superSignalsData.symbol_breakdown) ? superSignalsData.symbol_breakdown[symbol] : null;
+  const sysDetails = (bd && bd.system_details) ? bd.system_details : [];
+
+  // Build agreeing systems section with strategies
+  let html = '<div class="strat-detail">';
+  html += '<div class="strat-section">';
+  html += '<div class="strat-section-title">&#9654; Agreeing Systems (' + systems.length + ' confirm ' + pick.direction + ')</div>';
+  systems.forEach(sys => {
+    const info = SYSTEM_INFO[sys] || {desc: 'Unknown system', type: '?'};
+    // Find strategy name from system_details
+    const detail = sysDetails.find(d => d.system === sys);
+    const stratName = (detail && detail.strategy) ? detail.strategy : '';
+    html += '<div class="strat-row">';
+    html += '<span class="strat-system">' + sys + '</span>';
+    html += '<span class="strat-name">' + info.desc + (stratName ? '<br><span style="color:var(--cyan);font-size:10px">Strategy: ' + stratName + '</span>' : '') + '</span>';
+    html += '<span class="strat-dir-badge strat-dir-' + pick.direction.toLowerCase() + '">' + pick.direction + '</span>';
+    html += '</div>';
+  });
+  html += '</div>';
+
+  // Build conflicting systems section using system_details
+  if (bd) {
+    const oppositeDir = pick.direction === 'LONG' ? 'SHORT' : 'LONG';
+    const oppCount = pick.direction === 'LONG' ? (bd.short || 0) : (bd.long || 0);
+
+    if (oppCount > 0) {
+      // Get opposing system details
+      const opposing = sysDetails.filter(d => d.direction === oppositeDir);
+      // Also check for systems in breakdown but not in agreeing list
+      const disagreeingSystems = (bd.systems || []).filter(s => !systems.includes(s));
+
+      html += '<div class="strat-section">';
+      html += '<div class="strat-section-title" style="color:var(--red)">&#9888; Conflicting Signals (' + oppCount + ' say ' + oppositeDir + ')</div>';
+
+      if (opposing.length > 0) {
+        opposing.forEach(d => {
+          const info = SYSTEM_INFO[d.system] || {desc: 'Unknown system', type: '?'};
+          html += '<div class="strat-row">';
+          html += '<span class="strat-system">' + d.system + '</span>';
+          html += '<span class="strat-name">' + info.desc + (d.strategy ? '<br><span style="color:var(--orange);font-size:10px">Strategy: ' + d.strategy + '</span>' : '') + '</span>';
+          html += '<span class="strat-dir-badge strat-dir-' + oppositeDir.toLowerCase() + '">' + oppositeDir + '</span>';
+          html += '</div>';
+        });
+      } else if (disagreeingSystems.length > 0) {
+        disagreeingSystems.forEach(sys => {
+          const info = SYSTEM_INFO[sys] || {desc: 'Unknown system', type: '?'};
+          html += '<div class="strat-row">';
+          html += '<span class="strat-system">' + sys + '</span>';
+          html += '<span class="strat-name">' + info.desc + '</span>';
+          html += '<span class="strat-dir-badge strat-dir-' + oppositeDir.toLowerCase() + '">' + oppositeDir + '</span>';
+          html += '</div>';
+        });
+      } else {
+        html += '<div class="strat-row"><span class="strat-name" style="color:var(--text-dim)">' + oppCount + ' opposing signal(s) from other timeframes/strategies within same systems</span></div>';
+      }
+      html += '</div>';
+    }
+  }
+
+  // List all unique strategies active on this symbol
+  if (sysDetails.length > 0) {
+    const uniqueStrats = [...new Set(sysDetails.map(d => d.strategy).filter(s => s && s.length > 0))];
+    if (uniqueStrats.length > 0) {
+      html += '<div class="strat-section">';
+      html += '<div class="strat-section-title">&#128202; All Active Strategies for ' + symbol + ' (' + uniqueStrats.length + ')</div>';
+      html += '<div style="display:flex;flex-wrap:wrap;gap:4px">';
+      uniqueStrats.slice(0, 20).forEach(st => {
+        html += '<span class="sys-tag" style="background:rgba(6,182,212,0.1);color:var(--cyan)">' + st + '</span>';
+      });
+      if (uniqueStrats.length > 20) html += '<span class="sys-tag">+' + (uniqueStrats.length-20) + ' more</span>';
+      html += '</div></div>';
+    }
+  }
+
+  html += '</div>';
+  return html;
+}
+
 function buildPickCard(pick, isSuper) {
   const pnl = pick.unrealized_pnl_pct || pick.pnl_pct || 0;
   const pnlCls = pnl >= 0 ? 'green' : 'red';
@@ -144,7 +330,7 @@ function buildPickCard(pick, isSuper) {
   const systems = pick.source_systems || [];
 
   return `
-    <div class="pick-card ${isSuper ? 'super-card' : ''}">
+    <div class="pick-card ${isSuper ? 'super-card' : ''}" onclick="this.classList.toggle('expanded')">
       <div class="pick-top">
         <div>
           <span class="pick-symbol">${pick.symbol}</span>
@@ -157,13 +343,16 @@ function buildPickCard(pick, isSuper) {
         <div><div class="meta-label">Entry</div><div class="meta-value">${fmtPrice(pick.entry_price)}</div></div>
         <div><div class="meta-label">TP</div><div class="meta-value" style="color:var(--green)">${fmtPrice(pick.tp_price)}</div></div>
         <div><div class="meta-label">SL</div><div class="meta-value" style="color:var(--red)">${fmtPrice(pick.sl_price)}</div></div>
-        <div><div class="meta-label">Confidence</div><div class="meta-value">${(pick.confidence*100).toFixed(0)}%</div></div>
-        <div><div class="meta-label">Agreement</div><div class="meta-value">${agreeDots(pick.agreement_count)}</div></div>
+        <div><div class="meta-label" data-tooltip="How confident the consensus engine is in this pick (higher = more systems agree strongly)">Confidence</div><div class="meta-value">${(pick.confidence*100).toFixed(0)}%</div></div>
+        <div><div class="meta-label" data-tooltip="Number of independent systems that generated the same signal. Higher agreement = stronger conviction.">Agreement</div><div class="meta-value">${agreeDots(pick.agreement_count)}</div></div>
         <div><div class="meta-label">Live Price</div><div class="meta-value">${fmtPrice(pick.last_price)}</div></div>
       </div>
+      ${buildConflictBar(pick.symbol)}
       <div class="system-tags">
-        ${systems.map(s => '<span class="sys-tag">' + s + '</span>').join('')}
+        ${systems.map(s => '<span class="sys-tag" title="' + getSystemTooltip(s) + '">' + s + '</span>').join('')}
       </div>
+      <div class="expand-hint">&#9660; Click to expand strategy details</div>
+      ${buildStrategyDetail(pick)}
     </div>`;
 }
 
@@ -172,9 +361,17 @@ async function loadData() {
   const statsRow = document.getElementById('statsRow');
 
   try {
-    const resp = await fetch('data/consensus_outcomes.json', { signal: AbortSignal.timeout(10000) });
+    const [resp, ssResp] = await Promise.all([
+      fetch('data/consensus_outcomes.json', { signal: AbortSignal.timeout(10000) }),
+      fetch('data/super_signals.json', { signal: AbortSignal.timeout(10000) }).catch(() => null)
+    ]);
     if (!resp.ok) throw new Error('HTTP ' + resp.status);
     const data = await resp.json();
+
+    // Load super_signals for conflict/strategy data
+    if (ssResp && ssResp.ok) {
+      superSignalsData = await ssResp.json();
+    }
 
     const active = data.active || [];
     const closed = data.closed || [];

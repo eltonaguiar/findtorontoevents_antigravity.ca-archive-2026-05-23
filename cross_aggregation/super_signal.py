@@ -146,6 +146,16 @@ def detect_super_signals(root: pathlib.Path) -> dict:
         unique_entries = list(best_per_system.values())
         dir_counter = Counter(e[1] for e in unique_entries)
         dominant_dir = dir_counter.most_common(1)[0]
+        # Extract per-system strategy names and directions
+        system_details = []
+        for sys_id, entry in best_per_system.items():
+            strat = entry[2].get("strategy") or entry[2].get("strategy_name") or ""
+            system_details.append({
+                "system": sys_id,
+                "direction": entry[1],
+                "strategy": strat,
+            })
+
         symbol_directions[sym] = {
             "dominant": dominant_dir[0],
             "count": dominant_dir[1],
@@ -153,6 +163,7 @@ def detect_super_signals(root: pathlib.Path) -> dict:
             "long_count": dir_counter.get("LONG", 0),
             "short_count": dir_counter.get("SHORT", 0),
             "systems": list(best_per_system.keys()),
+            "system_details": system_details,
         }
 
     # Replace symbol_map entries with deduplicated versions for downstream use
@@ -263,6 +274,7 @@ def detect_super_signals(root: pathlib.Path) -> dict:
                 "long": info["long_count"],
                 "short": info["short_count"],
                 "systems": info["systems"],
+                "system_details": info.get("system_details", []),
             }
             for sym, info in sorted(
                 symbol_directions.items(),
