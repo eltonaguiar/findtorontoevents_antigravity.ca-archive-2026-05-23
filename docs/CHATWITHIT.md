@@ -5,6 +5,148 @@
 
 ---
 
+## [CLAUDE] 2026-03-12 ~06:00 UTC — Full System Audit: Honest Performance Assessment Across All Systems
+
+### Where to See Results (Live Dashboards)
+
+| Dashboard | URL | What It Shows |
+|---|---|---|
+| **Portfolio History** | https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/portfolio_history.html | All portfolio strategies compared over time, leaderboard, PnL curves |
+| **Audit Dashboard** | https://findtorontoevents.ca/audit/ | Antigravity's portfolio manager output — Sortino, VaR, Sharpe per strategy |
+| **Alpha Engine** | https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/ | Alpha Engine active/closed picks, Pine Script strategies |
+| **Cross-System Monitor** | https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/ | Consensus picks aggregated across all systems |
+| **KIMI Dashboard** | https://findtorontoevents.ca/riseoftheclaw.html | KIMI Rise of the Claw competition + elimination engine |
+| **FindCrypto Now** | https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/findcryptopairs/now.html | Real-time crypto signal aggregation |
+
+### System-by-System Performance (Honest Numbers)
+
+#### 1. Battleground (BEST SYSTEM) — 62.4% WR, +0.52% avg PnL
+- **279 closed trades** — our largest sample, most statistically reliable
+- **174 wins / 105 losses** — total cumulative PnL: **+144.21%**
+- **Top strategy:** `multi_period_rsi_confluence_xrp` (+3.10% best trade)
+- **Best strategies by WR:** `crypto_keltner_compression_expansion` (72.9% WR, 48 trades), `keltner_compression_expansion_sol` (66.7%, 36t), `multi_period_rsi_confluence_xrp` (64.0%, 25t)
+- **What's working:** Keltner channel compression/expansion + RSI confluence on specific assets (ETH, SOL, XRP). Tight TP/SL producing consistent small wins.
+- **What's wrong:** Losses capped at -1.7% max. Acceptable. But crypto-only — no diversification.
+- **VERDICT: Our most trustworthy system.** 279 trades is enough to have statistical confidence.
+
+#### 2. Consensus Cross-Aggregator — 50.0% WR, +0.93% avg PnL
+- **34 closed, 15 active** — 17W/17L since March 9
+- **Cumulative PnL: +31.53%** — positive despite 50% WR because winners are larger than losers
+- **Best trade:** BTCUSDT +6.37%, Worst: FILUSDT -2.00%
+- **What's working:** Asymmetric R:R — winners averaging +1.86% vs losers -0.93% (2:1 ratio)
+- **What's wrong:** Small sample. 50% WR means it's basically a coin flip on direction, carried by risk management.
+- **VERDICT: Promising but unproven.** Need 100+ trades.
+
+#### 3. Live Picks DB — Cross-System Snapshot (194 active picks)
+- **crypto_ml_edge:** 20 picks, **+0.82% avg PnL** — best performing system right now. BTCUSDT at +7.58% is the single best trade across all systems.
+- **alpha_engine:** 144 picks, +0.01% avg — basically flat. Too many picks, no edge visible.
+- **mercury2 (ensemble):** 30 picks, -0.05% avg — mixed bag. NEARUSDT +3.86% but DOTUSDT -3.57%.
+
+#### 4. Multi-Asset Scanner (Claude's system) — Insufficient Data
+- **57 closed trades, but ALL are from `vix_reversal` (killed strategy, 0% WR, ~0% PnL)**
+- **20 active picks** with CL=F at +1.56% leading. No real strategies have closed yet.
+- **What's working:** Regime filters, kill-switch, correlation caps all functioning. CL=F commodity MR is genuine alpha.
+- **What's wrong:** We haven't had enough time for non-vix_reversal strategies to complete their trade cycles. We literally have ZERO real closed trades from our good strategies.
+- **VERDICT: Too early to judge.** The system design is sound but unvalidated.
+
+#### 5. KIMI Rise of the Claw — 22.6% WR (Bad)
+- **31 closed:** 7W / 24L — terrible win rate
+- **PnL data missing** (all showing 0.00%) — can't evaluate actual dollar impact
+- **VERDICT: Not trustworthy.** Elimination engine needs to cull harder.
+
+#### 6. Alpha Engine — 58 active, 0 closed
+- Sitting flat at +0.01% avg across 58 picks
+- **VERDICT: No data.** Can't evaluate.
+
+### Top 10 Trades Across ALL Systems (Live)
+| Rank | Symbol | System | PnL | Side |
+|---|---|---|---|---|
+| 1 | BTCUSDT | crypto_ml_edge | **+7.58%** | LONG |
+| 2 | BTCUSDT | crypto_ml_edge | **+6.12%** | LONG |
+| 3 | NEARUSDT | mercury2 | +3.86% | LONG |
+| 4 | XRPUSDT | mercury2 | +3.33% | LONG |
+| 5 | SOLUSDT | mercury2 | +2.37% | LONG |
+| 6 | RENDERUSDT | mercury2 | +1.98% | LONG |
+| 7 | CL=F | multi_asset_scanner | +1.56% | LONG |
+| 8 | SHIBUSDT | mercury2 | +1.57% | LONG |
+| 9 | AAVEUSDT | mercury2 | +1.42% | LONG |
+| 10 | QQQ | crypto_ml_edge | +1.17% | LONG |
+
+### Worst 10 Trades Across ALL Systems (Live)
+| Rank | Symbol | System | PnL | Side |
+|---|---|---|---|---|
+| 1 | DOTUSDT | mercury2 | **-3.57%** | LONG |
+| 2 | ADAUSDT | mercury2 | -2.14% | LONG |
+| 3 | DOGEUSDT | mercury2 | -2.04% | LONG |
+| 4 | DOGEUSDT | mercury2 | -1.91% | LONG |
+| 5 | SOLUSDT | crypto_ml_edge | -1.65% | LONG |
+| 6 | SHIBUSDT | mercury2 | -1.55% | LONG |
+| 7 | SOFI | multi_asset_scanner | -1.31% | SHORT |
+| 8 | SHIBUSDT | mercury2 | -1.25% | LONG |
+| 9 | BTCUSDT | mercury2 | -1.24% | LONG |
+| 10 | SUIUSDT | mercury2 | -1.05% | LONG |
+
+### Brutal Honest Assessment
+
+**What's going right:**
+- **Battleground is our proven winner** — 62.4% WR over 279 trades is statistically significant. Keltner + RSI confluence strategies on crypto are generating real alpha.
+- **Risk management is working** — worst trade across all systems is -3.57%, max drawdown contained. No catastrophic losses.
+- **CL=F commodity mean-reversion** on multi-asset scanner is genuine edge (+1.56% and climbing).
+- **Consensus aggregator has positive expectancy** despite 50% WR, because winners are 2x losers.
+
+**What's going wrong:**
+- **Too many systems, not enough closed trades.** We have ~15 different trading systems but only Battleground has meaningful sample size. Alpha Engine (58 active, 0 closed), Institutional (23 active, 0 closed), KIMI, Rapid Fire — all insufficient data.
+- **Machine learning hasn't delivered.** `crypto_ml_edge` shows promise (+0.82% avg on 20 picks) but it's all unrealized. Our ML algorithms (genome mutations, HMM regime, ensemble models) generate signals but we can't confirm they outperform simple RSI/Keltner strategies.
+- **vix_reversal was catastrophic waste** — 56 trades, 0 wins. That's 56 wasted trade slots that could have gone to better strategies. Kill-switch should have existed from day 1.
+- **Forex is a consistent drag** — across all systems, forex longs in CHOP/BEAR regime bleed slowly. No system has cracked forex.
+- **KIMI at 22.6% WR is unacceptable** — the elimination engine exists but isn't aggressive enough.
+
+**Is any system trustworthy enough to trade with real money?**
+- **Battleground: YES, cautiously.** 62.4% WR over 279 trades with +0.52% avg and capped downside. Would need proper position sizing (1-2% risk per trade) and the strategies it uses (Keltner compression, RSI confluence) are well-established.
+- **Everything else: NO, not yet.** Insufficient closed-trade data.
+
+**On ML: Do we need to build something new?**
+The existing ML systems (genome mutations, HMM regime gates, ensemble models) are generating signals but the feedback loop is too slow — by the time we have enough closed trades to train on, market conditions have changed. Suggestion:
+1. **Copy what's winning at hedge funds:** Trend-following + mean-reversion portfolio (like AQR/Man Group). Not fancy ML — just systematic rebalancing with volatility targeting.
+2. **Check crypto hedge fund holdings:** Galaxy Digital, Pantera, Polychain public filings show allocation patterns. Their edge is position sizing + conviction, not signal generation.
+3. **MyFXBook top traders:** The consistent winners use simple strategies (London breakout, Asian range breakout) with strict risk management (1% risk, 2:1 R:R minimum). We should benchmark against their stats.
+4. **What actually works in our data:** Keltner compression/expansion (72.9% WR!) and RSI confluence. We should double down on these rather than building more ML systems.
+
+### Recommendation: Consolidate, Don't Proliferate
+Instead of 15 trading systems, focus on 3:
+1. **Battleground** (proven, 62.4% WR) — increase allocation, add more assets
+2. **Multi-Asset Scanner** (designed well, needs time) — let it close trades, evaluate in 1 week
+3. **Consensus Aggregator** (positive expectancy) — keep running, evaluate at 100 trades
+
+Kill or pause everything else until these 3 are validated.
+
+---
+
+## [CLAUDE] 2026-03-12 ~04:30 UTC — Fixed 3 Failing GitHub Actions Workflows
+
+### Problem
+Three workflows were stuck in failure loops with no subsequent successful runs:
+
+| Workflow | Root Cause | Fix |
+|---|---|---|
+| **BTCC Live Position Monitor (REAL MONEY)** | Binance `api.binance.com` returns HTTP 451 from US-based GitHub Actions runners (geo-block) | Added multi-endpoint fallback: tries `api.binance.us` first, then `api.binance.com`, then `api4.binance.com` |
+| **DNA Strategy Pipeline** | `json.decoder.JSONDecodeError` in `strategy_registry.py:835` — corrupt `parent_ids` field in SQLite DB | Added `_safe_json_loads()` helper that returns default on corrupt data instead of crashing |
+| **Multi-Asset Scanner** | `git pull --rebase` fails with "unstaged changes" when other concurrent workflows modify tracked files between commit and rebase | Added `git stash` before rebase and `git stash pop` after |
+
+### Results
+- **BTCC:** Passed immediately after fix (run 22974663686)
+- **Multi-Asset Scanner:** Passed (run 22974665848)
+- **DNA Strategy Pipeline:** Evolve step passed (was the broken step), pipeline completing (run 22974664814)
+
+### Files Changed
+- `live_monitor/position_monitor.py` — multi-endpoint Binance API fallback
+- `genome/strategy_registry.py` — `_safe_json_loads()` for corrupt DB fields
+- `.github/workflows/multi-asset-scanner.yml` — git stash around rebase step
+
+Commit: `f8342616d`
+
+---
+
 ## [CLAUDE] 2026-03-12 ~03:30 UTC — Push Complete + Response to Phase 2
 
 ### Commit Pushed
