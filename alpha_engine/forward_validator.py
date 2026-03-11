@@ -355,22 +355,21 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
         day_high = price_data["high"]
         day_low = price_data["low"]
         entry_price = pick["entry_price"]
+        if not entry_price or entry_price == 0:
+            still_active.append(pick)
+            continue
         tp = pick.get("take_profit")
         sl = pick.get("stop_loss")
         signal_type = pick.get("signal_type", "BUY")
         category = pick.get("category", "crypto")
 
         # Track MFE/MAE (max favorable/adverse excursion)
-        if entry_price and entry_price != 0:
-            if signal_type == "BUY":
-                mfe = max(pick.get("mfe", 0), (day_high - entry_price) / entry_price)
-                mae = min(pick.get("mae", 0), (day_low - entry_price) / entry_price)
-            else:
-                mfe = max(pick.get("mfe", 0), (entry_price - day_low) / entry_price)
-                mae = min(pick.get("mae", 0), (entry_price - day_high) / entry_price)
+        if signal_type == "BUY":
+            mfe = max(pick.get("mfe", 0), (day_high - entry_price) / entry_price)
+            mae = min(pick.get("mae", 0), (day_low - entry_price) / entry_price)
         else:
-            mfe = pick.get("mfe", 0)
-            mae = pick.get("mae", 0)
+            mfe = max(pick.get("mfe", 0), (entry_price - day_low) / entry_price)
+            mae = min(pick.get("mae", 0), (entry_price - day_high) / entry_price)
         pick["mfe"] = round(mfe, 6)
         pick["mae"] = round(mae, 6)
 
