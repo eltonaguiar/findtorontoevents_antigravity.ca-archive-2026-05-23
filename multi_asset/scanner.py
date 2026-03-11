@@ -74,6 +74,7 @@ FUTURES = {
     "GC=F":  {"name": "Gold",              "cat": "futures"},
     "SI=F":  {"name": "Silver",            "cat": "futures"},
     "ZN=F":  {"name": "10-Year T-Note",    "cat": "futures"},
+    "HG=F":  {"name": "Copper",             "cat": "futures"},
 }
 
 STOCKS = {
@@ -1179,6 +1180,93 @@ def rsi_overbought_short(df: pd.DataFrame, symbol: str, info: dict) -> list[dict
     return signals
 
 
+def bb_mean_reversion_forex(df: pd.DataFrame, symbol: str, info: dict) -> list[dict]:
+    """
+    Bollinger Band mean-reversion for forex in CHOP regimes.
+    Replaces macd_divergence for forex — ranging markets suit BB MR.
+    Entry: price at lower/upper BB + RSI(14) confirmation.
+    Exit: BB middle band (mean reversion target).
+    """
+    signals = []
+    cat = info.get("cat", "stock")
+    if cat != "forex":
+        return signals  # Only for forex pairs
+
+    if len(df) < 30:
+        return signals
+
+    close = df["Close"]
+    price = float(close.iloc[-1])
+    if not np.isfinite(price) or price <= 0:
+        return signals
+
+    # BB(20, 2.0)
+    bb_mid = close.rolling(20).mean()
+    bb_std = close.rolling(20).std()
+    bb_upper = bb_mid + 2.0 * bb_std
+    bb_lower = bb_mid - 2.0 * bb_std
+
+    mid_val = float(bb_mid.iloc[-1])
+    upper_val = float(bb_upper.iloc[-1])
+    lower_val = float(bb_lower.iloc[-1])
+    band_width = upper_val - lower_val
+
+    if not all(np.isfinite([mid_val, upper_val, lower_val])) or band_width <= 0:
+        return signals
+
+    rsi14 = float(rsi(close, 14).iloc[-1])
+    if not np.isfinite(rsi14):
+        return signals
+
+    sl_pct, tp_pct, max_hold = RISK_PARAMS.get(cat, RISK_PARAMS["stock"])
+
+    # LONG: price at/below lower BB + RSI(14) < 35
+    if price <= lower_val and rsi14 < 35:
+        conf = min(0.85, 0.60 + (35 - rsi14) * 0.01)
+        tp_price = mid_val  # Target: mean reversion to middle band
+        sl_price = price - 1.5 * band_width  # 1.5x band width below entry
+
+        signals.append({
+            "strategy": "bb_mean_reversion_forex",
+            "symbol": symbol,
+            "category": cat,
+            "direction": "LONG",
+            "signal_type": "BUY",
+            "entry_price": price,
+            "take_profit": tp_price,
+            "stop_loss": sl_price,
+            "confidence": conf,
+            "risk_reward": abs(tp_price - price) / abs(price - sl_price) if abs(price - sl_price) > 0 else 1.0,
+            "reason": f"BB MR Forex LONG: price at lower BB, RSI(14)={rsi14:.1f}<35",
+            "rsi_at_entry": rsi14,
+            "max_hold_days": max_hold,
+        })
+
+    # SHORT: price at/above upper BB + RSI(14) > 65
+    if price >= upper_val and rsi14 > 65:
+        conf = min(0.85, 0.60 + (rsi14 - 65) * 0.01)
+        tp_price = mid_val  # Target: mean reversion to middle band
+        sl_price = price + 1.5 * band_width  # 1.5x band width above entry
+
+        signals.append({
+            "strategy": "bb_mean_reversion_forex",
+            "symbol": symbol,
+            "category": cat,
+            "direction": "SHORT",
+            "signal_type": "SELL",
+            "entry_price": price,
+            "take_profit": tp_price,
+            "stop_loss": sl_price,
+            "confidence": conf,
+            "risk_reward": abs(price - tp_price) / abs(sl_price - price) if abs(sl_price - price) > 0 else 1.0,
+            "reason": f"BB MR Forex SHORT: price at upper BB, RSI(14)={rsi14:.1f}>65",
+            "rsi_at_entry": rsi14,
+            "max_hold_days": max_hold,
+        })
+
+    return signals
+
+
 # Strategy registry — HYPEROPT-TUNED strategies FIRST (higher priority)
 STRATEGIES = {
     "extreme_oversold_bounce": extreme_oversold_bounce,
@@ -1188,8 +1276,9 @@ STRATEGIES = {
     "connors_rsi2": connors_rsi2,
     "mean_reversion_bollinger": mean_reversion_bollinger,
     "ema_stack_momentum": ema_stack_momentum,
-    "macd_divergence": macd_divergence,
+    "macd_divergence": macd_divergence,  # Disabled for forex via regime filter in scan()
     "rsi_overbought_short": rsi_overbought_short,
+    "bb_mean_reversion_forex": bb_mean_reversion_forex,
 }
 
 # VIX strategies — DISABLED by default (poor WR in current market)
@@ -1632,6 +1721,7 @@ def check_open_picks(active: list[dict], data: dict[str, pd.DataFrame]) -> tuple
         direction = pick["direction"]
         tp = pick.get("take_profit", 0)
         sl = pick.get("stop_loss", 0)
+        cat = pick.get("category", "stock")
 
         # Calculate unrealized P&L
         entry = pick["entry_price"]
@@ -1639,6 +1729,24 @@ def check_open_picks(active: list[dict], data: dict[str, pd.DataFrame]) -> tuple
             pick["unrealized_pnl_pct"] = (current_price / entry) - 1
         else:
             pick["unrealized_pnl_pct"] = 1 - (current_price / entry)
+
+        # Half-ATR trailing stop for penny picks (and futures/forex)
+        if cat in ("penny", "futures", "forex") and df is not None and len(df) >= 14:
+            atr_series = df["High"] - df["Low"]
+            atr14 = float(atr_series.rolling(14).mean().iloc[-1])
+            if np.isfinite(atr14) and atr14 > 0:
+                trail_dist = 0.5 * atr14
+                if direction == "LONG" and current_price > entry:
+                    # Ratchet SL upward: max of original SL and (highest price - trail)
+                    new_sl = current_price - trail_dist
+                    if new_sl > sl:
+                        pick["stop_loss"] = new_sl
+                        sl = new_sl
+                elif direction == "SHORT" and current_price < entry:
+                    new_sl = current_price + trail_dist
+                    if sl == 0 or new_sl < sl:
+                        pick["stop_loss"] = new_sl
+                        sl = new_sl
 
         # Check TP/SL
         hit_tp = False
@@ -1651,7 +1759,6 @@ def check_open_picks(active: list[dict], data: dict[str, pd.DataFrame]) -> tuple
             hit_sl = current_price >= sl if sl else False
 
         # Check time expiry
-        cat = pick.get("category", "stock")
         _, _, max_hold = RISK_PARAMS.get(cat, RISK_PARAMS["stock"])
         created = datetime.fromisoformat(pick["timestamp"])
         hold_days = (datetime.now(timezone.utc) - created).days
@@ -1697,12 +1804,37 @@ _CAT_TO_ASSET_CLASS = {
 }
 
 
+def _build_kill_list(closed_archive: list[dict], min_trades: int = 10, min_wr: float = 0.40) -> set[str]:
+    """WR kill-switch: auto-disable strategies with WR < min_wr after min_trades closed trades."""
+    from collections import defaultdict
+    stats: dict[str, dict] = defaultdict(lambda: {"wins": 0, "total": 0})
+    for pick in closed_archive:
+        strat = pick.get("strategy", "")
+        if not strat:
+            continue
+        stats[strat]["total"] += 1
+        if pick.get("status") == "WON":
+            stats[strat]["wins"] += 1
+
+    killed = set()
+    for strat, s in stats.items():
+        if s["total"] >= min_trades:
+            wr = s["wins"] / s["total"]
+            if wr < min_wr:
+                killed.add(strat)
+                print(f"  [KILL-SWITCH] {strat}: WR={wr*100:.1f}% ({s['wins']}/{s['total']}) < {min_wr*100:.0f}% — DISABLED")
+    return killed
+
+
 def scan(symbols: dict, data: dict[str, pd.DataFrame],
-         vix_data: pd.DataFrame | None = None) -> list[dict]:
+         vix_data: pd.DataFrame | None = None,
+         regime: str = REGIME_CHOP,
+         killed_strategies: set[str] | None = None) -> list[dict]:
     """Run all strategies on the given data."""
     all_signals = []
     now_iso = datetime.now(timezone.utc).isoformat()
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    killed = killed_strategies or set()
 
     for symbol, info in symbols.items():
         df = data.get(symbol)
@@ -1713,8 +1845,23 @@ def scan(symbols: dict, data: dict[str, pd.DataFrame],
         asset_class = _CAT_TO_ASSET_CLASS.get(cat, "EQUITY")
 
         for strat_name, strat_fn in STRATEGIES.items():
+            # --- WR kill-switch ---
+            if strat_name in killed:
+                continue
+            # --- Regime / asset-class filters ---
+            # macd_divergence: disable for forex (0/3 winning, no edge)
+            if strat_name == "macd_divergence" and cat == "forex":
+                continue
+            # connors_rsi2: disable for index futures in CHOP (avg -0.38%)
+            # Commodity futures (CL, GC, HG) are exempt
+            if strat_name == "connors_rsi2" and cat == "futures" and regime == REGIME_CHOP:
+                if symbol not in ("CL=F", "GC=F", "HG=F", "SI=F"):
+                    continue
             try:
                 signals = strat_fn(df, symbol, info)
+                # ema_stack SHORTs on penny stocks don't work (SOFI -1.31% confirmed)
+                if strat_name == "ema_stack_momentum" and cat == "penny":
+                    signals = [s for s in signals if s.get("direction") != "SHORT"]
                 for sig in signals:
                     sig["id"] = _pick_id(sig["strategy"], symbol, today)
                     sig["timestamp"] = now_iso
@@ -1897,6 +2044,9 @@ def main():
         print(f"\n  Backtest completed in {elapsed:.1f}s")
         return
 
+    # WR kill-switch: auto-disable strategies with poor forward-test WR
+    killed_strategies = _build_kill_list(closed_archive)
+
     # Scan for new signals
     print(f"[3/4] Scanning {len(data)} symbols with {len(STRATEGIES) + len(VIX_STRATEGIES)} strategies...")
 
@@ -1904,7 +2054,8 @@ def main():
         new_signals = []
         print(f"  Skipping scan — circuit breaker has paused new entries")
     else:
-        new_signals = scan(symbols, data, vix_data)
+        new_signals = scan(symbols, data, vix_data, regime=regime,
+                           killed_strategies=killed_strategies)
         print(f"  Raw signals: {len(new_signals)}")
 
     # Deduplicate against existing picks

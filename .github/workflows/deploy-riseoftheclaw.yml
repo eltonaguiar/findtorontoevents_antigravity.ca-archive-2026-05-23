@@ -107,6 +107,14 @@ jobs:
           python KIMI_RISEOFTHECLAW/signal_tracker.py || echo "⚠️ Signal tracker had errors (non-fatal)"
           echo "✅ Signal tracker complete"
 
+      - name: Run Health Checks (run_check alias)
+        run: |
+          echo "🔍 Running quality analysis and heartbeat log..."
+          python audit_dashboard/analyze_quality.py || echo "⚠️ analyze_quality.py had errors (non-fatal)"
+          echo "🏥 Heartbeat Log:"
+          cat audit_dashboard/data/heartbeat_log.txt || true
+          echo "✅ Health checks complete"
+
       - name: Send FreshPicks for KIMI RISEOFTHECLAW picks
         env:
           DISCORD_WEBHOOK_FRESHPICKS: ${{ secrets.DISCORD_WEBHOOK_FRESHPICKS }}
