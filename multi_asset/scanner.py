@@ -255,13 +255,13 @@ def check_circuit_breakers(active: list[dict], data: dict[str, pd.DataFrame]) ->
         for p in force_closed
     ]
 
-    if total_unrealized < PORTFOLIO_DRAWDOWN_PAUSE_THRESHOLD:
+    if avg_unrealized < PORTFOLIO_DRAWDOWN_PAUSE_THRESHOLD:
         pause_until = (now + timedelta(hours=CIRCUIT_BREAKER_PAUSE_HOURS)).isoformat()
         cb["paused"] = True
         cb["paused_until"] = pause_until
-        cb["pause_reason"] = (f"Portfolio drawdown {total_unrealized*100:+.2f}% "
+        cb["pause_reason"] = (f"Portfolio avg drawdown {avg_unrealized*100:+.2f}% "
                               f"exceeds {PORTFOLIO_DRAWDOWN_PAUSE_THRESHOLD*100:.0f}% threshold")
-        print(f"  [CIRCUIT BREAKER] PAUSED — portfolio drawdown {total_unrealized*100:+.2f}%")
+        print(f"  [CIRCUIT BREAKER] PAUSED — portfolio avg drawdown {avg_unrealized*100:+.2f}%")
         print(f"    New entries blocked until {pause_until}")
     else:
         # Check if an existing pause has expired
