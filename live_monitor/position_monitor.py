@@ -25,8 +25,13 @@ from typing import Optional
 # ---------------------------------------------------------------------------
 
 LEVERAGE = 20
-BINANCE_TICKER_URL = "https://api.binance.com/api/v3/ticker/price"
-BINANCE_24HR_URL = "https://api.binance.com/api/v3/ticker/24hr"
+BINANCE_TICKER_URLS = [
+    "https://api.binance.us/api/v3/ticker/price",       # Binance US (no geo-block)
+    "https://api.binance.com/api/v3/ticker/price",       # Binance global (451 from US IPs)
+    "https://api4.binance.com/api/v3/ticker/price",      # Binance mirror
+]
+BINANCE_TICKER_URL = BINANCE_TICKER_URLS[0]  # default for individual fetches
+BINANCE_24HR_URL = "https://api.binance.us/api/v3/ticker/24hr"
 
 # Alert thresholds
 SL_WARNING_PCT = 2.0       # Warn when price within 2% of SL
@@ -108,58 +113,62 @@ POSITIONS = [
 # ---------------------------------------------------------------------------
 
 def fetch_binance_prices(symbols: list[str], max_retries: int = 3) -> dict[str, float]:
-    """Fetch live prices from Binance public API with retries and validation."""
+    """Fetch live prices from Binance public API with retries and multi-endpoint fallback."""
     import urllib.request
     import ssl
 
     prices = {}
     ctx = ssl.create_default_context()
 
-    for attempt in range(1, max_retries + 1):
-        try:
-            # Fetch all tickers at once
-            req = urllib.request.Request(
-                BINANCE_TICKER_URL,
-                headers={"User-Agent": "BTCC-Position-Monitor/1.0"},
-            )
-            with urllib.request.urlopen(req, timeout=15, context=ctx) as resp:
-                data = json.loads(resp.read().decode())
+    for base_url in BINANCE_TICKER_URLS:
+        print(f"  Trying endpoint: {base_url}")
+        for attempt in range(1, max_retries + 1):
+            try:
+                req = urllib.request.Request(
+                    base_url,
+                    headers={"User-Agent": "BTCC-Position-Monitor/1.0"},
+                )
+                with urllib.request.urlopen(req, timeout=15, context=ctx) as resp:
+                    data = json.loads(resp.read().decode())
 
-            ticker_map = {t["symbol"]: float(t["price"]) for t in data}
+                ticker_map = {t["symbol"]: float(t["price"]) for t in data}
 
-            for sym in symbols:
-                price = ticker_map.get(sym)
-                if price is None:
-                    print(f"  WARNING: {sym} not found on Binance")
-                    continue
-                if price <= 0:
-                    print(f"  WARNING: {sym} returned zero/negative price: {price}")
-                    continue
-                prices[sym] = price
+                for sym in symbols:
+                    price = ticker_map.get(sym)
+                    if price is None:
+                        continue
+                    if price <= 0:
+                        print(f"  WARNING: {sym} returned zero/negative price: {price}")
+                        continue
+                    prices[sym] = price
 
-            if len(prices) == len(symbols):
-                return prices
+                if len(prices) == len(symbols):
+                    return prices
 
-            # If some symbols missing, try individual requests
-            missing = [s for s in symbols if s not in prices]
-            for sym in missing:
-                try:
-                    url = f"{BINANCE_TICKER_URL}?symbol={sym}"
-                    req2 = urllib.request.Request(url, headers={"User-Agent": "BTCC-Position-Monitor/1.0"})
-                    with urllib.request.urlopen(req2, timeout=10, context=ctx) as resp2:
-                        d = json.loads(resp2.read().decode())
-                        p = float(d["price"])
-                        if p > 0:
-                            prices[sym] = p
-                except Exception as e:
-                    print(f"  WARNING: Individual fetch for {sym} failed: {e}")
+                # Try individual requests for missing symbols
+                missing = [s for s in symbols if s not in prices]
+                for sym in missing:
+                    try:
+                        url = f"{base_url}?symbol={sym}"
+                        req2 = urllib.request.Request(url, headers={"User-Agent": "BTCC-Position-Monitor/1.0"})
+                        with urllib.request.urlopen(req2, timeout=10, context=ctx) as resp2:
+                            d = json.loads(resp2.read().decode())
+                            p = float(d["price"])
+                            if p > 0:
+                                prices[sym] = p
+                    except Exception:
+                        pass
 
+                if prices:
+                    return prices
+
+            except Exception as e:
+                print(f"  Attempt {attempt}/{max_retries} on {base_url} failed: {e}")
+                if attempt < max_retries:
+                    time.sleep(1)
+
+        if prices:
             return prices
-
-        except Exception as e:
-            print(f"  Attempt {attempt}/{max_retries} failed: {e}")
-            if attempt < max_retries:
-                time.sleep(2 * attempt)
 
     return prices
 

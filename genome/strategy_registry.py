@@ -20,6 +20,16 @@ try:
 except ImportError:
     from dna_engine import StrategyDNA, FitnessScore
 
+
+def _safe_json_loads(value, default=None):
+    """Parse JSON string, returning default on any error (corrupt data in DB)."""
+    if not value:
+        return default if default is not None else {}
+    try:
+        return json.loads(value)
+    except (json.JSONDecodeError, TypeError):
+        return default if default is not None else {}
+
 # Configure logging
 import os as _os
 _log_dir = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'logs')
@@ -831,8 +841,8 @@ class StrategyRegistry:
         return StrategyDNA(
             strategy_id=row['id'],
             name=row['name'],
-            genes=json.loads(row['genes']) if row['genes'] else {},
-            parent_strategies=json.loads(row['parent_ids']) if row['parent_ids'] else [],
+            genes=_safe_json_loads(row['genes'], {}),
+            parent_strategies=_safe_json_loads(row['parent_ids'], []),
             created_at=row['created_at'],
             generation=row['generation'],
             dna_hash=row['dna_hash'],

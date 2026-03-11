@@ -56,6 +56,8 @@ jobs:
             echo "No changes to commit"
           else
             git commit -m "Multi-asset scan $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]"
+            git stash --include-untracked || true
             git pull --rebase origin main
+            git stash pop || true
             git push origin main
           fi
