@@ -486,6 +486,45 @@ PORTFOLIOS = [
         "noncrypto": True,
         "asset_filter": ["EQUITY", "FOREX"],
     },
+    {
+        "id": "futures_index",
+        "name": "Futures: Index & Commodities",
+        "description": "FUTURES ONLY. ES, NQ, YM, CL, GC, SI, ZN. Connors RSI-2 (proven 75.7% WR) + EMA stack + Bollinger mean reversion. Trades index futures with tight risk management.",
+        "selection_rules": "Pre-filter: asset_class=FUTURES. Sort by score_pick() descending.",
+        "initial_capital": 10000,
+        "max_positions": 5,
+        "position_pct": 0.15,
+        "methodology": "noncrypto_best",
+        "update_interval_min": 60,
+        "noncrypto": True,
+        "asset_filter": ["FUTURES"],
+    },
+    {
+        "id": "etf_rotation",
+        "name": "ETFs: Sector Rotation",
+        "description": "ETF ONLY. SPY, QQQ, XLK, XLF, XLE, GLD, TLT, IWM. Sector rotation via EMA stack + VIX reversal. Moderate hold periods (5-15 days).",
+        "selection_rules": "Pre-filter: asset_class=ETF. Sort by score_pick() descending.",
+        "initial_capital": 10000,
+        "max_positions": 5,
+        "position_pct": 0.15,
+        "methodology": "noncrypto_best",
+        "update_interval_min": 120,
+        "noncrypto": True,
+        "asset_filter": ["ETF"],
+    },
+    {
+        "id": "all_asset_tournament",
+        "name": "Tournament: All Assets",
+        "description": "ALL non-crypto asset classes combined. Futures + Stocks + Forex + ETFs. Best picks across the board, tournament-ranked by score. This is the prediction tournament portfolio.",
+        "selection_rules": "Pre-filter: asset_class in (FUTURES, EQUITY, FOREX, ETF, PENNY_STOCK). Top picks by score.",
+        "initial_capital": 10000,
+        "max_positions": 10,
+        "position_pct": 0.10,
+        "methodology": "noncrypto_diversified",
+        "update_interval_min": 60,
+        "noncrypto": True,
+        "asset_filter": ["FUTURES", "EQUITY", "FOREX", "ETF", "PENNY_STOCK"],
+    },
 ]
 
 
@@ -2589,10 +2628,13 @@ def select_noncrypto_diversified(picks, max_pos):
     """Max diversification across non-crypto asset classes."""
     equity = sorted([p for p in picks if p["asset_class"] == "EQUITY"], key=score_pick, reverse=True)
     forex = sorted([p for p in picks if p["asset_class"] == "FOREX"], key=score_pick, reverse=True)
-    # Interleave for max diversity
+    futures = sorted([p for p in picks if p["asset_class"] == "FUTURES"], key=score_pick, reverse=True)
+    etfs = sorted([p for p in picks if p["asset_class"] == "ETF"], key=score_pick, reverse=True)
+    penny = sorted([p for p in picks if p["asset_class"] == "PENNY_STOCK"], key=score_pick, reverse=True)
+    # Interleave for max diversity across all non-crypto classes
     result = []
     seen = set()
-    sources = [equity, forex]
+    sources = [s for s in [futures, equity, forex, etfs, penny] if s]
     idx = 0
     while len(result) < max_pos and any(sources):
         src = sources[idx % len(sources)]
@@ -3705,7 +3747,7 @@ const CATEGORY_MAP = {{
   deep: ['deep_drawdown_dca','rsi_capitulation','fear_greed_contrarian','relative_strength_recovery'],
   htf: ['hoffman_elite','htf_trend_follow','htf_weekly_momentum'],
   prop: ['prop_conservative','prop_aggressive','prop_swing'],
-  noncrypto: ['stocks_best','stocks_short_term','forex_carry','multi_asset_diversified']
+  noncrypto: ['stocks_best','stocks_short_term','forex_carry','multi_asset_diversified','futures_index','etf_rotation','all_asset_tournament']
 }};
 function getCategory(id) {{ for (const [cat, ids] of Object.entries(CATEGORY_MAP)) {{ if (ids.includes(id)) return cat; }} return 'signal'; }}
 let currentFilter = 'all';

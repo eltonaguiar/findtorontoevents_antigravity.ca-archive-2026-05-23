@@ -56,11 +56,45 @@ _EQUITY_SYMS = {
     "SPY", "QQQ", "IWM", "TLT", "GLD", "SLV", "COPX", "VIX", "DIA",
     "AAPL", "MSFT", "TSLA", "NVDA", "AMZN", "META", "GOOG", "NFLX",
     "AMD", "INTC", "COST", "LLY", "JPM", "BAC", "WFC", "GS",
+    "GOOGL", "V",
+}
+_FUTURES_SYMS = {
+    "ES=F", "NQ=F", "YM=F", "CL=F", "GC=F", "SI=F", "ZN=F",
+    "ES", "NQ", "YM", "CL", "GC", "SI", "ZN",
+    "ESF", "NQF", "YMF", "CLF", "GCF", "SIF", "ZNF",
+    "RTY=F", "HG=F", "NG=F", "ZB=F", "ZC=F", "ZS=F", "ZW=F",
+}
+_ETF_SYMS = {
+    "XLK", "XLF", "XLE", "XLV", "XLY", "XLP", "XLI", "XLB", "XLU",
+    "XLRE", "XLC", "GLD", "SLV", "TLT", "HYG", "LQD", "IWM",
+    "EEM", "VWO", "AGG", "BND", "ARKK", "ARKG",
+}
+_PENNY_SYMS = {
+    "SOFI", "NIO", "PLTR", "MARA", "RIOT", "IONQ", "RIVN", "LCID",
+    "SNDL", "GME", "AMC",
+}
+# Map category field values from multi_asset/scanner.py to DB enum
+_CATEGORY_TO_ASSET_CLASS = {
+    "futures": "FUTURES", "stock": "EQUITY", "forex": "FOREX",
+    "etf": "ETF", "penny": "PENNY_STOCK", "crypto": "CRYPTO",
+    "meme": "MEMECOIN",
 }
 
 
-def derive_asset_class(symbol, source="", entry_price=0):
-    s = str(symbol or "").upper().replace("-", "").replace("/", "").replace("_", "").replace("=X", "")
+def derive_asset_class(symbol, source="", entry_price=0, category=""):
+    """Derive DB-compatible asset_class from symbol, source, price, or category hint."""
+    # If caller provides a category hint (e.g. from multi_asset scanner), honor it
+    if category:
+        mapped = _CATEGORY_TO_ASSET_CLASS.get(category.lower())
+        if mapped:
+            return mapped
+
+    raw = str(symbol or "").upper().strip()
+    # Check futures first (before stripping =F)
+    if raw in _FUTURES_SYMS or raw.endswith("=F"):
+        return "FUTURES"
+
+    s = raw.replace("-", "").replace("/", "").replace("_", "").replace("=X", "")
     base = s
     for sfx in _CRYPTO_SUFFIXES:
         if s.endswith(sfx):
@@ -72,13 +106,17 @@ def derive_asset_class(symbol, source="", entry_price=0):
         return "FOREX"
     if len(s) == 6 and s[:3] in _FOREX_PREFIXES and s[3:] in _FOREX_PREFIXES:
         return "FOREX"
+    if raw in _ETF_SYMS or s in _ETF_SYMS:
+        return "ETF"
+    if raw in _PENNY_SYMS or s in _PENNY_SYMS:
+        return "PENNY_STOCK"
     if s in _EQUITY_SYMS or base in _EQUITY_SYMS:
         return "EQUITY"
     if any(s.endswith(sfx) for sfx in _CRYPTO_SUFFIXES):
         return "CRYPTO"
     if base in _CRYPTO_BASES:
         return "CRYPTO"
-    if source in ("penny_picks", "penny_stocks"):
+    if source in ("penny_picks", "penny_stocks", "multi_asset_scanner") and entry_price and 0 < entry_price < 5:
         return "PENNY_STOCK"
     if entry_price and 0 < entry_price < 5:
         return "PENNY_STOCK"
@@ -507,7 +545,8 @@ class PickSyncer:
                 f = self._parse_pick_fields(p)
                 if not f["symbol"] or not f["entry"] or f["entry"] <= 0:
                     continue
-                ac = derive_asset_class(f["symbol"], source_system, f["entry"])
+                cat_hint = p.get("category", p.get("asset_class", ""))
+                ac = derive_asset_class(f["symbol"], source_system, f["entry"], cat_hint)
                 status = f["status"] if is_closed else "OPEN"
                 if self._insert_raw_pick(
                     source_system, f["symbol"], ac, f["direction"] or "LONG",

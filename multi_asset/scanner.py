@@ -489,24 +489,29 @@ VIX_STRATEGIES = {
 
 
 # ---------------------------------------------------------------------------
-# Data fetching
+# Data fetching — with failover sources
 # ---------------------------------------------------------------------------
 
-def fetch_data(symbols: dict, period: str = "1y", interval: str = "1d") -> dict[str, pd.DataFrame]:
-    """Fetch OHLCV data from yfinance."""
+# Failover API keys (from environment or defaults)
+ALPHA_VANTAGE_KEY = os.environ.get("ALPHA_VANTAGE_KEY", "")
+TWELVE_DATA_KEY = os.environ.get("TWELVE_DATA_KEY", "")
+POLYGON_KEY = os.environ.get("POLYGON_API_KEY", "")
+
+
+def _fetch_yfinance(symbols: dict, period: str = "1y", interval: str = "1d") -> dict[str, pd.DataFrame]:
+    """Primary data source: yfinance (Yahoo Finance)."""
     tickers = " ".join(symbols.keys())
-    print(f"  Fetching {len(symbols)} symbols from yfinance...")
+    print(f"    [yfinance] Fetching {len(symbols)} symbols...")
 
     try:
         raw = yf.download(tickers, period=period, interval=interval,
                           group_by="ticker" if len(symbols) > 1 else None,
                           auto_adjust=True, threads=True, progress=False)
     except Exception as e:
-        print(f"  ERROR: yfinance download failed: {e}")
+        print(f"    [yfinance] FAILED: {e}")
         return {}
 
     if raw is None or raw.empty:
-        print("  WARNING: No data returned from yfinance")
         return {}
 
     data = {}
@@ -524,7 +529,204 @@ def fetch_data(symbols: dict, period: str = "1y", interval: str = "1d") -> dict[
             except (KeyError, TypeError):
                 pass
 
-    print(f"  Got data for {len(data)}/{len(symbols)} symbols")
+    return data
+
+
+def _yf_ticker_to_av(symbol: str) -> str:
+    """Convert yfinance ticker to Alpha Vantage format."""
+    if symbol.endswith("=F"):
+        return symbol  # AV doesn't support futures well
+    if symbol.endswith("=X"):
+        # EURUSD=X -> from_currency=EUR, to_currency=USD
+        return symbol  # Special handling in _fetch_alpha_vantage_single
+    return symbol
+
+
+def _fetch_alpha_vantage_single(symbol: str, info: dict) -> pd.DataFrame | None:
+    """Fallback 1: Alpha Vantage free API (5 calls/min, 500/day)."""
+    if not ALPHA_VANTAGE_KEY:
+        return None
+
+    import urllib.request
+    cat = info.get("cat", "stock")
+
+    try:
+        if cat == "forex":
+            # Forex uses FX_DAILY
+            pair = symbol.replace("=X", "")
+            from_c, to_c = pair[:3], pair[3:]
+            url = (f"https://www.alphavantage.co/query?function=FX_DAILY"
+                   f"&from_symbol={from_c}&to_symbol={to_c}"
+                   f"&outputsize=full&apikey={ALPHA_VANTAGE_KEY}")
+            data_key = "Time Series FX (Daily)"
+        elif cat == "futures":
+            return None  # AV doesn't support futures
+        else:
+            url = (f"https://www.alphavantage.co/query?function=TIME_SERIES_DAILY"
+                   f"&symbol={symbol}&outputsize=full&apikey={ALPHA_VANTAGE_KEY}")
+            data_key = "Time Series (Daily)"
+
+        req = urllib.request.Request(url, headers={"User-Agent": "MultiAssetScanner/1.0"})
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            raw = json.loads(resp.read())
+
+        if data_key not in raw:
+            return None
+
+        ts = raw[data_key]
+        rows = []
+        for date_str, vals in ts.items():
+            rows.append({
+                "Date": pd.Timestamp(date_str),
+                "Open": float(vals.get("1. open", 0)),
+                "High": float(vals.get("2. high", 0)),
+                "Low": float(vals.get("3. low", 0)),
+                "Close": float(vals.get("4. close", 0)),
+                "Volume": float(vals.get("5. volume", 0)) if "5. volume" in vals else 0,
+            })
+
+        if len(rows) < 20:
+            return None
+
+        df = pd.DataFrame(rows).set_index("Date").sort_index()
+        # Limit to last 252 trading days
+        return df.tail(252)
+
+    except Exception as e:
+        print(f"    [alpha_vantage] {symbol} failed: {e}")
+        return None
+
+
+def _fetch_twelve_data_single(symbol: str, info: dict) -> pd.DataFrame | None:
+    """Fallback 2: Twelve Data API (800 calls/day free)."""
+    if not TWELVE_DATA_KEY:
+        return None
+
+    import urllib.request
+    cat = info.get("cat", "stock")
+
+    try:
+        clean_sym = symbol.replace("=F", "").replace("=X", "")
+        if cat == "forex":
+            clean_sym = f"{clean_sym[:3]}/{clean_sym[3:]}"
+
+        url = (f"https://api.twelvedata.com/time_series?"
+               f"symbol={clean_sym}&interval=1day&outputsize=252"
+               f"&apikey={TWELVE_DATA_KEY}")
+
+        req = urllib.request.Request(url, headers={"User-Agent": "MultiAssetScanner/1.0"})
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            raw = json.loads(resp.read())
+
+        if raw.get("status") != "ok" or "values" not in raw:
+            return None
+
+        rows = []
+        for v in raw["values"]:
+            rows.append({
+                "Date": pd.Timestamp(v["datetime"]),
+                "Open": float(v["open"]),
+                "High": float(v["high"]),
+                "Low": float(v["low"]),
+                "Close": float(v["close"]),
+                "Volume": float(v.get("volume", 0)),
+            })
+
+        if len(rows) < 20:
+            return None
+
+        return pd.DataFrame(rows).set_index("Date").sort_index()
+
+    except Exception as e:
+        print(f"    [twelve_data] {symbol} failed: {e}")
+        return None
+
+
+def _fetch_polygon_single(symbol: str, info: dict) -> pd.DataFrame | None:
+    """Fallback 3: Polygon.io API (5 calls/min free)."""
+    if not POLYGON_KEY:
+        return None
+
+    import urllib.request
+    cat = info.get("cat", "stock")
+
+    try:
+        clean_sym = symbol.replace("=F", "").replace("=X", "")
+        if cat == "forex":
+            clean_sym = f"C:{clean_sym}"
+
+        end = datetime.now().strftime("%Y-%m-%d")
+        start = (datetime.now() - timedelta(days=365)).strftime("%Y-%m-%d")
+
+        url = (f"https://api.polygon.io/v2/aggs/ticker/{clean_sym}/range/1/day"
+               f"/{start}/{end}?adjusted=true&sort=asc&apiKey={POLYGON_KEY}")
+
+        req = urllib.request.Request(url, headers={"User-Agent": "MultiAssetScanner/1.0"})
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            raw = json.loads(resp.read())
+
+        if raw.get("resultsCount", 0) < 20:
+            return None
+
+        rows = []
+        for bar in raw["results"]:
+            rows.append({
+                "Date": pd.Timestamp(bar["t"], unit="ms"),
+                "Open": float(bar["o"]),
+                "High": float(bar["h"]),
+                "Low": float(bar["l"]),
+                "Close": float(bar["c"]),
+                "Volume": float(bar.get("v", 0)),
+            })
+
+        return pd.DataFrame(rows).set_index("Date").sort_index()
+
+    except Exception as e:
+        print(f"    [polygon] {symbol} failed: {e}")
+        return None
+
+
+def fetch_data(symbols: dict, period: str = "1y", interval: str = "1d") -> dict[str, pd.DataFrame]:
+    """
+    Fetch OHLCV data with failover:
+      1. yfinance (batch, no API key needed)
+      2. Alpha Vantage (individual, free tier)
+      3. Twelve Data (individual, free tier)
+      4. Polygon.io (individual, free tier)
+    """
+    print(f"  Fetching {len(symbols)} symbols...")
+
+    # Primary: yfinance batch download
+    data = _fetch_yfinance(symbols, period, interval)
+    print(f"    [yfinance] Got {len(data)}/{len(symbols)} symbols")
+
+    # Identify missing symbols
+    missing = {s: info for s, info in symbols.items() if s not in data}
+    if not missing:
+        return data
+
+    print(f"    {len(missing)} symbols missing, trying failover APIs...")
+
+    # Failover: try each missing symbol individually
+    failover_sources = [
+        ("alpha_vantage", _fetch_alpha_vantage_single),
+        ("twelve_data", _fetch_twelve_data_single),
+        ("polygon", _fetch_polygon_single),
+    ]
+
+    for sym, info in missing.items():
+        for source_name, fetch_fn in failover_sources:
+            df = fetch_fn(sym, info)
+            if df is not None and len(df) > 20:
+                data[sym] = df
+                print(f"    [{source_name}] Got {sym}")
+                break
+
+    still_missing = [s for s in symbols if s not in data]
+    if still_missing:
+        print(f"    WARNING: {len(still_missing)} symbols have no data: {', '.join(still_missing[:5])}")
+
+    print(f"  Total: {len(data)}/{len(symbols)} symbols with data")
     return data
 
 
@@ -732,6 +934,14 @@ def check_open_picks(active: list[dict], data: dict[str, pd.DataFrame]) -> tuple
 # Main scan
 # ---------------------------------------------------------------------------
 
+# Map category to DB-compatible asset_class
+_CAT_TO_ASSET_CLASS = {
+    "futures": "FUTURES", "stock": "EQUITY", "forex": "FOREX",
+    "etf": "ETF", "penny": "PENNY_STOCK", "crypto": "CRYPTO",
+    "meme": "MEMECOIN",
+}
+
+
 def scan(symbols: dict, data: dict[str, pd.DataFrame],
          vix_data: pd.DataFrame | None = None) -> list[dict]:
     """Run all strategies on the given data."""
@@ -744,14 +954,24 @@ def scan(symbols: dict, data: dict[str, pd.DataFrame],
         if df is None:
             continue
 
+        cat = info.get("cat", "stock")
+        asset_class = _CAT_TO_ASSET_CLASS.get(cat, "EQUITY")
+
         for strat_name, strat_fn in STRATEGIES.items():
             try:
                 signals = strat_fn(df, symbol, info)
                 for sig in signals:
                     sig["id"] = _pick_id(sig["strategy"], symbol, today)
                     sig["timestamp"] = now_iso
+                    sig["created_at"] = now_iso
                     sig["status"] = "OPEN"
                     sig["source_system"] = "multi_asset_scanner"
+                    sig["asset_class"] = asset_class
+                    # Compute risk_reward if not set
+                    if "risk_reward" not in sig and sig.get("take_profit") and sig.get("stop_loss"):
+                        tp_dist = abs(sig["take_profit"] - sig["entry_price"])
+                        sl_dist = abs(sig["stop_loss"] - sig["entry_price"])
+                        sig["risk_reward"] = round(tp_dist / sl_dist, 2) if sl_dist > 0 else 1.0
                     all_signals.append(sig)
             except Exception as e:
                 print(f"  ERROR: {strat_name} on {symbol}: {e}")
@@ -763,8 +983,14 @@ def scan(symbols: dict, data: dict[str, pd.DataFrame],
                 for sig in signals:
                     sig["id"] = _pick_id(sig["strategy"], symbol, today)
                     sig["timestamp"] = now_iso
+                    sig["created_at"] = now_iso
                     sig["status"] = "OPEN"
                     sig["source_system"] = "multi_asset_scanner"
+                    sig["asset_class"] = asset_class
+                    if "risk_reward" not in sig and sig.get("take_profit") and sig.get("stop_loss"):
+                        tp_dist = abs(sig["take_profit"] - sig["entry_price"])
+                        sl_dist = abs(sig["stop_loss"] - sig["entry_price"])
+                        sig["risk_reward"] = round(tp_dist / sl_dist, 2) if sl_dist > 0 else 1.0
                     all_signals.append(sig)
             except Exception as e:
                 print(f"  ERROR: {strat_name} on {symbol}: {e}")
