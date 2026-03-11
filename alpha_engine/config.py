@@ -243,8 +243,42 @@ EQUITY_SYMBOLS: dict[str, dict] = {
     "MSTR": {"name": "MicroStrategy","cat": "stock"},
 }
 
+# -- Futures (yfinance tickers) --
+FUTURES_SYMBOLS: dict[str, dict] = {
+    "ES=F":  {"name": "S&P 500 E-mini",   "cat": "futures", "exchange": "CME"},
+    "NQ=F":  {"name": "Nasdaq 100 E-mini", "cat": "futures", "exchange": "CME"},
+    "YM=F":  {"name": "Dow E-mini",        "cat": "futures", "exchange": "CBOT"},
+    "CL=F":  {"name": "Crude Oil WTI",     "cat": "futures", "exchange": "NYMEX"},
+    "GC=F":  {"name": "Gold",              "cat": "futures", "exchange": "COMEX"},
+    "SI=F":  {"name": "Silver",            "cat": "futures", "exchange": "COMEX"},
+    "ZN=F":  {"name": "10-Year T-Note",    "cat": "futures", "exchange": "CBOT"},
+}
+
+# -- ETF symbols (distinct from EQUITY_SYMBOLS for clarity) --
+ETF_SYMBOLS: dict[str, dict] = {
+    "XLK":  {"name": "Technology Select", "cat": "etf"},
+    "XLF":  {"name": "Financial Select",  "cat": "etf"},
+    "XLE":  {"name": "Energy Select",     "cat": "etf"},
+    "XLV":  {"name": "Healthcare Select", "cat": "etf"},
+    "GLD":  {"name": "Gold ETF",          "cat": "etf"},
+    "SLV":  {"name": "Silver ETF",        "cat": "etf"},
+    "TLT":  {"name": "20+ Year Treasury", "cat": "etf"},
+    "IWM":  {"name": "Russell 2000",      "cat": "etf"},
+    "HYG":  {"name": "High-Yield Bond",   "cat": "etf"},
+}
+
+# Per-category risk parameters for futures & ETFs
+CATEGORY_RISK["futures"] = (-0.04, 0.08, 10)   # Moderate SL, decent TP, 10-day hold
+CATEGORY_RISK["etf"]     = (-0.05, 0.10, 15)   # Similar to stocks but longer hold
+
+TRAILING_STOP["futures"] = 0.06
+TRAILING_STOP["etf"]     = 0.06
+
 # Convenience: all symbols flat list
-ALL_SYMBOLS: dict[str, dict] = {**CRYPTO_SYMBOLS, **FOREX_SYMBOLS, **EQUITY_SYMBOLS}
+ALL_SYMBOLS: dict[str, dict] = {
+    **CRYPTO_SYMBOLS, **FOREX_SYMBOLS, **EQUITY_SYMBOLS,
+    **FUTURES_SYMBOLS, **ETF_SYMBOLS,
+}
 
 # ---------------------------------------------------------------------------
 # External API endpoints (public, no auth)
