@@ -233,6 +233,10 @@ jobs:
           # Note: kimi_trading.db excluded (100MB+ exceeds GitHub file size limit)
           git reset HEAD KIMI_RISEOFTHECLAW/data/*.db 2>/dev/null || true
 
+          # Discard unstaged .db changes so git pull --rebase won't fail
+          # (these are CI-only artifacts that shouldn't be committed)
+          git checkout -- KIMI_RISEOFTHECLAW/data/*.db 2>/dev/null || true
+
           if git diff --cached --quiet; then
             echo "No scanner data changes to commit"
           else

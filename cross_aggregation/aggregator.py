@@ -82,7 +82,10 @@ SYSTEMS: Dict[str, str] = {
     "regime_terminal":  "regime_terminal/data/active_signals.json",
     "ml_crypto_pred":   "ml_crypto_predictor/enhanced_models/live_picks/active_picks.json",
     "incubator_fwd":    "incubator/backtest_results/forward_signals.json",
-    "genome":           "genome/active_picks.json",
+    "genome":           "genome/data/universal_picks.json",
+    "genome_genesis":   "genome/data/gp_active_picks.json",
+    "genome_legion":    "genome/data/ensemble_active_picks.json",
+    "genome_atlas":     "genome/data/mape_active_picks.json",
     "paper_trading":    "paper_trading/data/active_picks.json",
     "coinglass_strategies": "coinglass_strategies/data/active_picks.json",
     "rl_agent_ppo":     "rl_agent/data/active_picks.json",
@@ -91,7 +94,7 @@ SYSTEMS: Dict[str, str] = {
 }
 
 CONSENSUS_THRESHOLD: int = 2       # Minimum agreeing systems to emit a pick (was 3 — produced zero picks)
-CONFIDENCE_BOOST: float = 0.08     # Boost applied to consensus picks (capped at 0.99)
+CONFIDENCE_BOOST: float = 0.03     # Reduced from 0.08: consensus adds modest certainty, not blind 99%
 OUTPUT_PATH = pathlib.Path("data/aggregated_picks.json")
 ROLLING_WR_SUSPEND: float = 0.45   # Suppress system when rolling WR < 45%
 
@@ -201,9 +204,9 @@ PLAYBOOK_PREFERRED_SYMBOLS = {
     "APTUSDT", "DOTUSDT", "BTCUSDT", "ETHUSDT", "SOLUSDT", "AVAXUSDT",
     "LTCUSDT",
 }
-PLAYBOOK_SYMBOL_BOOST: float = 0.03   # Small confidence bump for preferred symbols
+PLAYBOOK_SYMBOL_BOOST: float = 0.01   # Reduced from 0.03: survivorship-biased playbook should NOT inflate confidence
 PLAYBOOK_RSI_PATTERNS = {"rsi", "connors", "mean_reversion"}
-PLAYBOOK_RSI_BOOST: float = 0.02      # RSI/mean-reversion patterns had highest Sharpe even with bias
+PLAYBOOK_RSI_BOOST: float = 0.01      # Reduced from 0.02: pattern-type preference is weak signal
 PLAYBOOK_MAX_POSITIONS: int = 5        # Playbook says max 5 concurrent positions
 
 # Crypto symbols that are highly BTC-correlated (move together in crashes)
@@ -379,6 +382,67 @@ def _load_json(path: pathlib.Path) -> List[Dict]:
         return []
 
 
+# ── Genome DNA pick normalizer ──
+# Genome evolution engines produce picks with slightly different field names
+# and sometimes missing entry/tp/sl. This ensures they match the aggregator's
+# expected format before entering the consensus pipeline.
+_GENOME_SYSTEMS = {"genome", "genome_genesis", "genome_legion", "genome_atlas"}
+
+def _normalize_genome_picks(sys_name: str, picks: List[Dict]) -> List[Dict]:
+    """Normalize genome engine picks to standard aggregator format.
+
+    Handles:
+    - Missing 'strategy' field → fallback to source_system or engine name
+    - tp_pct / sl_pct → compute take_profit / stop_loss from entry_price
+    - Missing direction → skip pick
+    - Nested picks_by_engine (universal_picks) already flattened by _load_json
+    """
+    if sys_name not in _GENOME_SYSTEMS:
+        return picks
+
+    normalized = []
+    for pick in picks:
+        p = dict(pick)  # shallow copy to avoid mutating original
+
+        # Ensure 'strategy' field exists
+        if not p.get("strategy"):
+            p["strategy"] = p.get("source_system", p.get("engine", sys_name))
+
+        # Ensure 'direction' exists (required for consensus)
+        if not p.get("direction") and not p.get("signal_type") and not p.get("signal"):
+            continue  # skip picks without any direction indicator
+
+        # Compute TP/SL from percentage fields when absolute prices are zero/missing
+        entry = float(p.get("entry_price", p.get("entry", 0)) or 0)
+        tp = float(p.get("take_profit", p.get("tp", 0)) or 0)
+        sl = float(p.get("stop_loss", p.get("sl", 0)) or 0)
+
+        if entry > 0 and tp == 0 and p.get("tp_pct"):
+            tp_pct = float(p["tp_pct"])
+            direction = str(p.get("direction", "")).upper()
+            if direction in ("LONG", "BUY"):
+                p["take_profit"] = round(entry * (1 + tp_pct), 8)
+            elif direction in ("SHORT", "SELL"):
+                p["take_profit"] = round(entry * (1 - tp_pct), 8)
+
+        if entry > 0 and sl == 0 and p.get("sl_pct"):
+            sl_pct = float(p["sl_pct"])
+            direction = str(p.get("direction", "")).upper()
+            if direction in ("LONG", "BUY"):
+                p["stop_loss"] = round(entry * (1 - sl_pct), 8)
+            elif direction in ("SHORT", "SELL"):
+                p["stop_loss"] = round(entry * (1 + sl_pct), 8)
+
+        # Ensure confidence is present and capped at 1.0
+        if "confidence" not in p:
+            p["confidence"] = 0.5  # neutral default
+        p["confidence"] = min(float(p["confidence"]), 1.0)
+
+        normalized.append(p)
+
+    return normalized
+
+
 def _normalize_symbol(raw: str) -> str:
     """Normalize symbol names so BTC-USD, BTCUSD, BTCUSDT all map to BTCUSDT."""
     s = raw.strip().upper()
@@ -488,6 +552,7 @@ def aggregate() -> List[Dict]:
     for sys_name, rel_path in SYSTEMS.items():
         full_path = REPO_ROOT / rel_path
         picks = _load_json(full_path)
+        picks = _normalize_genome_picks(sys_name, picks)
         system_stats[sys_name] = len(picks)
 
         # Skip demoted systems from consensus (they still get loaded for stats)
@@ -681,13 +746,32 @@ def aggregate() -> List[Dict]:
         best = scored[0][2]
         best_breakdown = scored[0][3] if len(scored[0]) > 3 else {}
 
-        # Boost confidence (capped at 0.99)
+        # ── Confidence = WR-anchored, not inflated (Fixed 2026-03-11) ──
+        # Old: raw_conf + BOOST → always 99%. New: anchor to real system WR.
         raw_conf = float(best.get("confidence", best.get("ml_score", 0.50)))
-        boosted_conf = min(raw_conf + CONFIDENCE_BOOST, 0.99)
+        best_sys_name = scored[0][1]
+        best_sys_wr = system_wrs.get(best_sys_name)  # real rolling WR (0-100 or None)
+
+        # WR-anchored confidence: blend raw model confidence with actual system performance
+        if best_sys_wr is not None and best_sys_wr > 0:
+            wr_frac = best_sys_wr / 100.0  # e.g., 75% → 0.75
+            # 60% weight on raw model confidence, 40% weight on real WR
+            blended_conf = 0.6 * raw_conf + 0.4 * wr_frac
+        else:
+            # Unknown WR → penalize with uncertainty discount
+            blended_conf = raw_conf * 0.7  # 30% discount for unproven system
+
+        # Consensus boost: small, scaled by agreement count
+        agree_count = long_cnt if chosen_dir == "LONG" else short_cnt
+        consensus_boost = CONFIDENCE_BOOST * min(agree_count - 1, 3)  # +3% per extra system, max +9%
+        boosted_conf = min(blended_conf + consensus_boost, 0.95)  # Hard cap at 95%, never 99%
 
         # Finalize confidence breakdown for the winning system
+        wr_adjustment = round((blended_conf - raw_conf) * 100, 1) if best_sys_wr else round(-raw_conf * 0.3 * 100, 1)
         if best_breakdown:
-            best_breakdown["consensus"] = round(CONFIDENCE_BOOST * 100, 1)
+            best_breakdown["wr_anchor"] = round((best_sys_wr or 0), 1)
+            best_breakdown["wr_adjustment"] = wr_adjustment
+            best_breakdown["consensus"] = round(consensus_boost * 100, 1)
             best_breakdown["final"] = round(boosted_conf * 100, 1)
 
         unified = {

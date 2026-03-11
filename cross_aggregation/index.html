@@ -162,6 +162,27 @@
   </table>
 </div>
 
+<!-- SYSTEM PERFORMANCE LEADERBOARD -->
+<div class="section" id="leaderboard-section" style="display:none;">
+  <div class="section-title">System Performance Leaderboard <span id="leaderboard-subtitle" style="font-size:11px;color:var(--muted);font-weight:normal;text-transform:none;letter-spacing:0"></span></div>
+  <div style="font-size:11px;color:var(--muted);margin-bottom:12px;line-height:1.5;">
+    Performance of each system when participating in consensus picks. Systems with WR &lt; 45% are flagged for review.
+  </div>
+  <table>
+    <thead><tr>
+      <th>#</th><th>System</th><th>Trades</th><th>W/L</th><th>Win Rate</th>
+      <th>Cum. PnL %</th><th>Avg PnL %</th><th>Best</th><th>Worst</th><th>Status</th>
+    </tr></thead>
+    <tbody id="leaderboard-body"><tr><td colspan="10" class="loading">Loading system performance...</td></tr></tbody>
+  </table>
+</div>
+
+<!-- SUPER TIER LIVE STATS -->
+<div class="section" id="super-stats-section" style="display:none;">
+  <div class="section-title" id="super-stats-header">SUPER Tier Performance</div>
+  <div id="super-stats-content" style="display:flex;gap:12px;flex-wrap:wrap;"></div>
+</div>
+
 <div class="section">
   <div class="section-title">All Active Picks by System <span id="all-filter-count" style="font-size:12px;color:var(--muted);font-weight:normal"></span></div>
   <table>
@@ -716,6 +737,94 @@ function renderSystemStatus(stats) {
   }).join('');
 }
 
+async function loadLeaderboard() {
+  try {
+    const data = await fetchJSON(`${RAW}/cross_aggregation/data/consensus_outcomes.json`);
+    if (!data) return;
+    const closed = data.closed || [];
+    const active = data.active || [];
+    if (!closed.length) return;
+
+    // Compute per-system stats from closed trades
+    const systemMap = {};
+    closed.forEach(trade => {
+      const systems = trade.source_systems || [];
+      const isWin = trade.status === 'WON';
+      const pnl = trade.pnl_pct || 0;
+      systems.forEach(sys => {
+        if (!systemMap[sys]) systemMap[sys] = { wins: 0, losses: 0, pnlList: [] };
+        if (isWin) systemMap[sys].wins++; else systemMap[sys].losses++;
+        systemMap[sys].pnlList.push(pnl);
+      });
+    });
+
+    // Sort by win rate descending, then by cumulative PnL
+    const sorted = Object.entries(systemMap).map(([name, s]) => {
+      const total = s.wins + s.losses;
+      const wr = total > 0 ? (s.wins / total * 100) : 0;
+      const cumPnl = s.pnlList.reduce((a, b) => a + b, 0);
+      const avgPnl = s.pnlList.length ? cumPnl / s.pnlList.length : 0;
+      const best = s.pnlList.length ? Math.max(...s.pnlList) : 0;
+      const worst = s.pnlList.length ? Math.min(...s.pnlList) : 0;
+      return { name, wins: s.wins, losses: s.losses, total, wr, cumPnl, avgPnl, best, worst };
+    }).sort((a, b) => b.wr - a.wr || b.cumPnl - a.cumPnl);
+
+    const tbody = document.getElementById('leaderboard-body');
+    tbody.innerHTML = sorted.map((s, i) => {
+      const wrColor = s.wr > 55 ? 'var(--green)' : s.wr >= 45 ? 'var(--yellow)' : 'var(--red)';
+      const wrBg = s.wr > 55 ? 'rgba(34,197,94,0.08)' : s.wr >= 45 ? 'rgba(234,179,8,0.08)' : 'rgba(239,68,68,0.08)';
+      const statusLabel = s.wr > 55 ? '<span style="color:var(--green);font-weight:600">&#10003; Strong</span>'
+        : s.wr >= 45 ? '<span style="color:var(--yellow);font-weight:600">&#9679; Neutral</span>'
+        : '<span style="color:var(--red);font-weight:600">&#9888; Review</span>';
+      const pnlCls = s.cumPnl >= 0 ? 'pnl-pos' : 'pnl-neg';
+      const avgCls = s.avgPnl >= 0 ? 'pnl-pos' : 'pnl-neg';
+      return `<tr style="background:${wrBg}">
+        <td style="color:var(--muted);font-weight:700">${i + 1}</td>
+        <td><strong>${s.name}</strong></td>
+        <td>${s.total}</td>
+        <td><span style="color:var(--green)">${s.wins}W</span> / <span style="color:var(--red)">${s.losses}L</span></td>
+        <td style="font-weight:700;color:${wrColor}">${s.wr.toFixed(1)}%</td>
+        <td class="${pnlCls}" style="font-weight:600">${s.cumPnl >= 0 ? '+' : ''}${s.cumPnl.toFixed(1)}%</td>
+        <td class="${avgCls}">${s.avgPnl >= 0 ? '+' : ''}${s.avgPnl.toFixed(2)}%</td>
+        <td style="color:var(--green)">${s.best >= 0 ? '+' : ''}${s.best.toFixed(2)}%</td>
+        <td style="color:var(--red)">${s.worst >= 0 ? '+' : ''}${s.worst.toFixed(2)}%</td>
+        <td>${statusLabel}</td>
+      </tr>`;
+    }).join('');
+
+    document.getElementById('leaderboard-section').style.display = '';
+    document.getElementById('leaderboard-subtitle').textContent = `(${sorted.length} systems, ${closed.length} closed trades)`;
+
+    // SUPER tier dynamic stats
+    const superClosed = closed.filter(t => t.consensus_tier === 'SUPER');
+    const superActive = active.filter(t => t.consensus_tier === 'SUPER');
+    if (superClosed.length > 0 || superActive.length > 0) {
+      const superWins = superClosed.filter(t => t.status === 'WON').length;
+      const superLosses = superClosed.filter(t => t.status === 'LOST').length;
+      const superTotal = superWins + superLosses;
+      const superWR = superTotal > 0 ? (superWins / superTotal * 100) : 0;
+      const superPnl = superClosed.reduce((s, t) => s + (t.pnl_pct || 0), 0);
+      const superAvg = superClosed.length > 0 ? superPnl / superClosed.length : 0;
+      const wrColor = superWR >= 60 ? 'var(--green)' : superWR >= 50 ? 'var(--yellow)' : 'var(--red)';
+
+      document.getElementById('super-stats-header').innerHTML = `SUPER Tier Performance <span style="font-size:12px;color:var(--muted);font-weight:normal;text-transform:none;letter-spacing:0;margin-left:8px">${superWins}W/${superLosses}L = ${superWR.toFixed(0)}% WR</span>`;
+
+      document.getElementById('super-stats-content').innerHTML = [
+        { label: 'SUPER Active', value: superActive.length, color: 'var(--accent)' },
+        { label: 'SUPER Closed', value: superTotal, color: 'var(--blue)' },
+        { label: 'SUPER Win Rate', value: superWR.toFixed(0) + '%', color: wrColor },
+        { label: 'SUPER Cum. PnL', value: (superPnl >= 0 ? '+' : '') + superPnl.toFixed(1) + '%', color: superPnl >= 0 ? 'var(--green)' : 'var(--red)' },
+        { label: 'SUPER Avg PnL', value: (superAvg >= 0 ? '+' : '') + superAvg.toFixed(2) + '%', color: superAvg >= 0 ? 'var(--green)' : 'var(--red)' },
+      ].map(s => `<div class="metric" style="min-width:110px;flex:1">
+        <div class="label">${s.label}</div>
+        <div class="value" style="color:${s.color};font-size:20px">${s.value}</div>
+      </div>`).join('');
+
+      document.getElementById('super-stats-section').style.display = '';
+    }
+  } catch(e) { console.warn('Leaderboard load failed:', e); }
+}
+
 async function refreshAll() {
   countdown = 60;
   document.getElementById('last-update').textContent = new Date().toLocaleTimeString();
@@ -760,6 +869,7 @@ async function refreshAll() {
   try { renderAllPicks(allPicks); } catch(e) { console.error('renderAllPicks error:', e); }
   try { renderSystemStatus(systemStats); } catch(e) { console.error('renderSystemStatus error:', e); }
   try { renderDirStatsBar(allPicks); } catch(e) { console.error('renderDirStatsBar error:', e); }
+  try { await loadLeaderboard(); } catch(e) { console.error('loadLeaderboard error:', e); }
 }
 
 // Auto-refresh countdown
