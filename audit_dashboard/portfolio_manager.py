@@ -556,15 +556,16 @@ DV_SL_EXTENSION_PCT = 10       # SL 10% below current level (wide stop for swing
 
 def fetch_klines(symbol, interval='1d', limit=90):
     """Fetch historical klines with Binance -> Bybit failover."""
-    # Layer 1: Binance
-    try:
-        url = f"https://api.binance.com/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}"
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        data = json.loads(urllib.request.urlopen(req, timeout=10).read())
-        return [{"time": d[0], "open": float(d[1]), "high": float(d[2]),
-                 "low": float(d[3]), "close": float(d[4]), "volume": float(d[5])} for d in data]
-    except Exception:
-        pass
+    # Layer 1: Binance (try US endpoint first to avoid geo-block)
+    for binance_base in ["https://api.binance.us", "https://api.binance.com"]:
+        try:
+            url = f"{binance_base}/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}"
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            data = json.loads(urllib.request.urlopen(req, timeout=10).read())
+            return [{"time": d[0], "open": float(d[1]), "high": float(d[2]),
+                     "low": float(d[3]), "close": float(d[4]), "volume": float(d[5])} for d in data]
+        except Exception:
+            pass
 
     # Layer 2: Bybit (handles HTTP 451 Binance geo-blocks in GitHub Actions)
     _BYBIT_INTERVAL_MAP = {"1d": "D", "4h": "240", "1h": "60", "15m": "15", "5m": "5"}
@@ -1221,8 +1222,19 @@ def _migrate_entry_costs(state):
 
 def load_state():
     if STATE_FILE.exists():
-        with open(STATE_FILE, "r") as f:
-            state = json.load(f)
+        try:
+            with open(STATE_FILE, "r") as f:
+                state = json.load(f)
+        except json.JSONDecodeError as e:
+            print(f"WARNING: State file corrupt ({e}), trying backup...")
+            backup = Path(str(STATE_FILE) + ".bak")
+            if backup.exists():
+                with open(backup, "r") as f:
+                    state = json.load(f)
+                print("Loaded from backup successfully.")
+            else:
+                print("No backup found. Starting fresh.")
+                return {}
         # Run full sanitizer on every load
         print("Running state sanitizer...")
         for pname, pdata in state.items():
@@ -1243,6 +1255,10 @@ def save_state(state):
     try:
         with open(temp_file, "w") as f:
             json.dump(state, f, indent=2, default=str)
+        # Keep a backup before replacing
+        if STATE_FILE.exists():
+            import shutil
+            shutil.copy2(STATE_FILE, str(STATE_FILE) + ".bak")
         os.replace(temp_file, STATE_FILE)  # Atomic rename
     except Exception:
         # Clean up temp file on error
@@ -1264,16 +1280,18 @@ def fetch_prices():
     prices = {}
     source = None
 
-    # Layer 1: Binance
-    try:
-        url = "https://api.binance.com/api/v3/ticker/price"
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        data = json.loads(urllib.request.urlopen(req, timeout=15).read())
-        for d in data:
-            prices[d["symbol"]] = float(d["price"])
-        source = "Binance"
-    except Exception as e:
-        print(f"WARNING: Binance price fetch failed: {e}")
+    # Layer 1: Binance (try US endpoint first to avoid geo-block HTTP 451)
+    for binance_url in ["https://api.binance.us/api/v3/ticker/price", "https://api.binance.com/api/v3/ticker/price"]:
+        try:
+            req = urllib.request.Request(binance_url, headers={"User-Agent": "Mozilla/5.0"})
+            data = json.loads(urllib.request.urlopen(req, timeout=15).read())
+            for d in data:
+                prices[d["symbol"]] = float(d["price"])
+            source = "Binance"
+            break
+        except Exception as e:
+            print(f"WARNING: Binance price fetch failed ({binance_url}): {e}")
+    if not source:
         # Layer 2: Bybit
         try:
             url = "https://api.bybit.com/v5/market/tickers?category=spot"
@@ -1898,19 +1916,20 @@ def _fetch_reference_price(symbol: str) -> float:
             return price
         return 0.0
 
-    # === Layer 1: Binance (most reliable for crypto) ===
-    for suffix in ["USDT", "BUSD", ""]:
-        try:
-            sym = base + suffix
-            url = f"https://api.binance.com/api/v3/ticker/price?symbol={sym}"
-            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-            with urllib.request.urlopen(req, timeout=5) as resp:
-                data = json.loads(resp.read())
-                price = float(data["price"])
-                if price > 0:
-                    return price
-        except Exception:
-            pass
+    # === Layer 1: Binance (try US endpoint first to avoid geo-block) ===
+    for binance_base in ["https://api.binance.us", "https://api.binance.com"]:
+        for suffix in ["USDT", "BUSD", ""]:
+            try:
+                sym = base + suffix
+                url = f"{binance_base}/api/v3/ticker/price?symbol={sym}"
+                req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+                with urllib.request.urlopen(req, timeout=5) as resp:
+                    data = json.loads(resp.read())
+                    price = float(data["price"])
+                    if price > 0:
+                        return price
+            except Exception:
+                pass
 
     # === Layer 2: Bybit (good coverage, no auth needed) ===
     try:
