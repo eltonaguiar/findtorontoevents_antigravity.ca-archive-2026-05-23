@@ -88,7 +88,7 @@ UNIVERSE = {
     "CLOV":  {"name": "Clover Health", "class": "PENNY_STOCK", "sector": "Healthcare"},
     "BB":    {"name": "BlackBerry",    "class": "PENNY_STOCK", "sector": "Technology"},
     "NOK":   {"name": "Nokia",         "class": "PENNY_STOCK", "sector": "Technology"},
-    "TELL":  {"name": "Tellurian",     "class": "PENNY_STOCK", "sector": "Energy"},
+    # "TELL": REMOVED — delisted as of 2026-03 (Yahoo: "No data found, symbol may be delisted")
     "SNDL":  {"name": "SNDL",          "class": "PENNY_STOCK", "sector": "Cannabis"},
     "AMC":   {"name": "AMC",           "class": "PENNY_STOCK", "sector": "Entertainment"},
 
@@ -912,7 +912,8 @@ def main():
                 pnl = (cur - entry) / entry * 100 if d == "LONG" else (entry - cur) / entry * 100
                 pick["unrealized_pnl_pct"] = round(pnl, 4)
 
-    # Auto-close: SL hits, max hold exceeded
+    # Auto-close: SL hits, max hold exceeded, hard circuit breaker
+    HARD_CIRCUIT_BREAKER_PCT = -15  # absolute max loss per pick — no exceptions
     now = datetime.now(timezone.utc)
     still_active = []
     for pick in active:
@@ -921,7 +922,10 @@ def main():
         params = RISK_PARAMS.get(ac, RISK_PARAMS["EQUITY"])
 
         close_reason = None
-        if pnl is not None and pnl < params["sl"] * 100:
+        # Hard circuit breaker: -15% max loss per pick (catches IONQ -96.65% scenarios)
+        if pnl is not None and pnl < HARD_CIRCUIT_BREAKER_PCT:
+            close_reason = f"CIRCUIT BREAKER: catastrophic loss ({pnl:.2f}%)"
+        elif pnl is not None and pnl < params["sl"] * 100:
             close_reason = f"Stop loss hit ({pnl:.2f}%)"
 
         ts = pick.get("timestamp", "")

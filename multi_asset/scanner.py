@@ -120,7 +120,12 @@ PENNY = {
     "IONQ": {"name": "IonQ",      "cat": "penny"},
 }
 
-ALL_SYMBOLS = {**FUTURES, **STOCKS, **FOREX, **ETFS, **PENNY}
+# THE GREAT PURGE (2026-03-11): Forex and penny removed from default scanning.
+# Forex: macd_divergence 0W/3L, bb_mean_reversion 0W/3L — no edge found.
+# Penny: SOFI -1.31%, IONQ -96.65% (institutional) — too volatile, no proven strategy.
+# All AIs (Claude, Grok, Antigravity, Mercury, Kilo-Code) unanimously agreed.
+# Keeping dicts + --forex-only flag for historical reference / future resurrection.
+ALL_SYMBOLS = {**FUTURES, **STOCKS, **ETFS}  # Concentrated: ETFs + stocks + commodities
 
 # Risk parameters per category: (stop_loss_pct, take_profit_pct, max_hold_days)
 RISK_PARAMS = {
@@ -1994,6 +1999,25 @@ def main():
             print(f"  Circuit breaker closed {len(cb_closed)} pick(s)")
     else:
         cb_state = _load_circuit_breaker_state()
+
+    # THE GREAT PURGE: force-close any remaining forex/penny picks
+    purge_cats = {"forex", "penny"}
+    purged = [p for p in active if p.get("category") in purge_cats]
+    if purged:
+        for p in purged:
+            current_price = None
+            df = data.get(p["symbol"])
+            if df is not None and len(df) > 0:
+                current_price = float(df["Close"].iloc[-1])
+            p["status"] = "CLOSED"
+            p["exit_price"] = current_price or p.get("entry_price", 0)
+            p["exit_reason"] = "PURGE_FOREX_PENNY"
+            p["pnl_pct"] = p.get("unrealized_pnl_pct", 0)
+            p["closed_at"] = datetime.now(timezone.utc).isoformat()
+            closed_archive.append(p)
+        active = [p for p in active if p.get("category") not in purge_cats]
+        print(f"  [PURGE] Closed {len(purged)} forex/penny pick(s): " +
+              ", ".join(f"{p['symbol']} ({p['pnl_pct']:+.2f}%)" for p in purged))
 
     # Store regime in circuit breaker state
     cb_state["regime"] = regime

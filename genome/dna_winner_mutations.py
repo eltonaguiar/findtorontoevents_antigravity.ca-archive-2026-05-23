@@ -1367,6 +1367,138 @@ def battleground_contrarian_sell(data: dict) -> list[dict]:
 
 
 # ═══════════════════════════════════════════════════════════════════════════
+# System 5: Justin Breakout Volume v2 — THE GREAT PURGE RESURRECTION
+# ═══════════════════════════════════════════════════════════════════════════
+#
+# Parent: justin_breakout_volume_v2 (alpha_engine/justin_bravo_strategies_v2.py)
+# Core logic: 20-bar range breakout + 1.3x volume + RSI filter + ATR TP/SL
+# NOT in any mutation pipeline until now — unanimous AI consensus to add it.
+
+JUSTIN_SYMBOLS = [
+    "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
+    "ADAUSDT", "AVAXUSDT", "DOGEUSDT", "NEARUSDT", "MATICUSDT",
+]
+
+
+def _justin_core(data: dict, lookback: int, vol_thresh: float,
+                 range_max: float, rsi_cap: int, rsi_floor: int,
+                 atr_mult: float, mutation_label: str) -> list[dict]:
+    """Shared core for justin breakout mutations."""
+    signals = []
+
+    for symbol in JUSTIN_SYMBOLS:
+        df = data.get(symbol)
+        if df is None or len(df) < lookback + 5:
+            continue
+
+        close = df["Close"]
+        high = df["High"]
+        low = df["Low"]
+        volume = df["Volume"]
+
+        current = float(close.iloc[-1])
+        prev_close = float(close.iloc[-2])
+        curr_high = float(high.iloc[-1])
+        curr_low = float(low.iloc[-1])
+        if current <= 0:
+            continue
+
+        recent_high = float(high.iloc[-lookback-1:-1].max())
+        recent_low = float(low.iloc[-lookback-1:-1].min())
+
+        # Consolidation check
+        if recent_low <= 0:
+            continue
+        range_pct = (recent_high - recent_low) / recent_low
+        if range_pct >= range_max:
+            continue
+
+        # Volume confirmation
+        vol_ma = float(volume.iloc[-lookback:].mean())
+        curr_vol = float(volume.iloc[-1])
+        if vol_ma <= 0:
+            continue
+        vol_ratio = curr_vol / vol_ma
+
+        if vol_ratio < vol_thresh:
+            continue
+
+        rsi_val = float(rsi(close, 14).iloc[-1])
+        if pd.isna(rsi_val):
+            continue
+
+        atr_val = float(atr(high, low, close).iloc[-1])
+        if atr_val <= 0:
+            continue
+
+        direction = None
+        tp = sl = 0
+
+        # LONG breakout
+        if curr_high > recent_high * 0.998 and current > prev_close and rsi_val < rsi_cap:
+            direction = "BUY"
+            tp = current + atr_mult * atr_val
+            sl = recent_low * 0.995
+
+        # SHORT breakdown
+        elif curr_low < recent_low * 1.002 and current < prev_close and rsi_val > rsi_floor:
+            direction = "SELL"
+            tp = current - atr_mult * atr_val
+            sl = recent_high * 1.005
+
+        if direction is None:
+            continue
+
+        conf = min(0.72, 0.55 + (vol_ratio - vol_thresh) * 0.1)
+
+        signals.append(_base_signal(
+            f"justin_{mutation_label}_mut", symbol, direction, current, tp, sl, conf,
+            f"Justin {mutation_label}: {lookback}-bar breakout, vol={vol_ratio:.2f}x, "
+            f"RSI={rsi_val:.1f}, range={range_pct:.2%}, ATR_mult={atr_mult}",
+            parent_system="justin_breakout_volume_v2",
+            mutation_type=mutation_label,
+            volume_ratio=round(vol_ratio, 2),
+            rsi_14=round(rsi_val, 1),
+            range_pct=round(range_pct, 4),
+            timeframe="4h",
+        ))
+
+    return signals
+
+
+# --- Mutation 5A: Conservative — tighter range, same volume ---
+def justin_conservative(data: dict) -> list[dict]:
+    """Conservative: 15-bar lookback, tighter consolidation (10%), 1.5x volume."""
+    return _justin_core(data, lookback=15, vol_thresh=1.5, range_max=0.10,
+                        rsi_cap=70, rsi_floor=30, atr_mult=2.0,
+                        mutation_label="conservative")
+
+
+# --- Mutation 5B: Moderate — relaxed volume, wider range ---
+def justin_moderate(data: dict) -> list[dict]:
+    """Moderate: 20-bar (original), lower volume bar (1.1x), wider range (18%)."""
+    return _justin_core(data, lookback=20, vol_thresh=1.1, range_max=0.18,
+                        rsi_cap=78, rsi_floor=22, atr_mult=2.5,
+                        mutation_label="moderate")
+
+
+# --- Mutation 5C: Aggressive — short lookback, minimal filters ---
+def justin_aggressive(data: dict) -> list[dict]:
+    """Aggressive: 10-bar micro breakout, low volume bar (1.0x), wide range (20%), 3x ATR TP."""
+    return _justin_core(data, lookback=10, vol_thresh=1.0, range_max=0.20,
+                        rsi_cap=80, rsi_floor=20, atr_mult=3.0,
+                        mutation_label="aggressive")
+
+
+# --- Mutation 5D: Scalper — very short lookback, tight TP ---
+def justin_scalper(data: dict) -> list[dict]:
+    """Scalper: 8-bar micro breakout, 1.2x volume, tight 1.2x ATR TP for quick captures."""
+    return _justin_core(data, lookback=8, vol_thresh=1.2, range_max=0.08,
+                        rsi_cap=72, rsi_floor=28, atr_mult=1.2,
+                        mutation_label="scalper")
+
+
+# ═══════════════════════════════════════════════════════════════════════════
 # REGISTRY — All DNA Winner Mutations
 # ═══════════════════════════════════════════════════════════════════════════
 
@@ -1476,9 +1608,40 @@ DNA_WINNER_MUTATIONS = {
         "trust_weight": 0.3,
         "description": "Inverted BUY logic for SELL signals",
     },
+
+    # System 5: Justin Breakout Volume v2 (alpha engine) — 4 mutations
+    # THE GREAT PURGE RESURRECTION: all AIs agreed to add this to mutation pipeline
+    "justin_conservative_mut": {
+        "fn": justin_conservative,
+        "parent": "justin_breakout_volume_v2",
+        "mutation": "conservative",
+        "trust_weight": 0.3,
+        "description": "15-bar lookback, tighter consolidation (10%), 1.5x volume",
+    },
+    "justin_moderate_mut": {
+        "fn": justin_moderate,
+        "parent": "justin_breakout_volume_v2",
+        "mutation": "moderate",
+        "trust_weight": 0.3,
+        "description": "Original 20-bar, lower volume bar (1.1x), wider range (18%)",
+    },
+    "justin_aggressive_mut": {
+        "fn": justin_aggressive,
+        "parent": "justin_breakout_volume_v2",
+        "mutation": "aggressive",
+        "trust_weight": 0.3,
+        "description": "10-bar micro breakout, minimal filters, 3x ATR TP",
+    },
+    "justin_scalper_mut": {
+        "fn": justin_scalper,
+        "parent": "justin_breakout_volume_v2",
+        "mutation": "scalper",
+        "trust_weight": 0.3,
+        "description": "8-bar micro breakout for quick captures (1.2x ATR TP)",
+    },
 }
 
-# Total: 14 mutations across 4 winning systems
+# Total: 18 mutations across 5 winning systems
 
 
 # ═══════════════════════════════════════════════════════════════════════════
