@@ -65,8 +65,9 @@ _FUTURES_SYMS = {
     "RTY=F", "HG=F", "NG=F", "ZB=F", "ZC=F", "ZS=F", "ZW=F",
 }
 _ETF_SYMS = {
+    "SPY", "QQQ", "DIA", "IWM",
     "XLK", "XLF", "XLE", "XLV", "XLY", "XLP", "XLI", "XLB", "XLU",
-    "XLRE", "XLC", "GLD", "SLV", "TLT", "HYG", "LQD", "IWM",
+    "XLRE", "XLC", "GLD", "SLV", "TLT", "HYG", "LQD",
     "EEM", "VWO", "AGG", "BND", "ARKK", "ARKG",
 }
 _PENNY_SYMS = {
@@ -96,10 +97,14 @@ def derive_asset_class(symbol, source="", entry_price=0, category=""):
 
     s = raw.replace("-", "").replace("/", "").replace("_", "").replace("=X", "")
     base = s
-    for sfx in _CRYPTO_SUFFIXES:
+    # Strip crypto suffixes to get base symbol (check longer suffixes first)
+    for sfx in sorted(_CRYPTO_SUFFIXES, key=len, reverse=True):
         if s.endswith(sfx):
             base = s[:-len(sfx)]
             break
+    # Also check plain USD suffix for yfinance format (e.g. PEPE-USD -> PEPEUSD -> base=PEPE)
+    if base == s and s.endswith("USD") and len(s) > 3:
+        base = s[:-3]
     if base in _MEMECOIN_BASES:
         return "MEMECOIN"
     if s in _FOREX_PAIRS:
