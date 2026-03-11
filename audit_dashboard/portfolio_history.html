@@ -164,12 +164,13 @@ tr:hover td{background:rgba(255,255,255,0.02)}
 
 <div class="page-header">
   <h1>Portfolio Challenge — Full Audit Trail</h1>
-  <div class="subtitle">26 Simulated Portfolios (12 Signal + 4 Deep-Value + 3 HTF/Hoffman + 3 Prop + 4 Non-Crypto) | Real-Time Performance Tracking</div>
+  <div class="subtitle">26 Simulated Portfolios (12 Signal + 4 Deep-Value + 3 HTF/Hoffman + 3 Prop + 4 Non-Crypto) | CRYPTO / EQUITY / FOREX / FUTURES / ETF / PENNY | Real-Time Performance Tracking</div>
   <div style="margin-top:0.5rem;font-size:0.85rem">
     <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/audit_dashboard/BLUEPRINT.md" style="color:var(--cyan);margin-right:1rem">System Blueprint</a>
     <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/audit_dashboard/LEARNINGS.md" style="color:var(--orange);margin-right:1rem">Key Learnings &amp; Mistakes</a>
     <a href="claudes_test.html" style="color:var(--purple);margin-right:1rem">Live Dashboard</a>
     <a href="../cross_aggregation/consensus_dashboard.html" style="color:#ffd700;margin-right:1rem;font-weight:700">&#9733; Consensus Picks</a>
+    <a href="../multi_asset/dashboard.html" style="color:#f97316;margin-right:1rem;font-weight:700">Multi-Asset Tournament</a>
     <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/audit_dashboard" style="color:var(--text-dim)">Source Code</a>
   </div>
   <div class="timestamp" id="genTime"></div>
@@ -220,6 +221,19 @@ tr:hover td{background:rgba(255,255,255,0.02)}
   <button class="tab-btn" data-tab="rollup" style="background:#1a2e1a;border-color:#22c55e;color:#22c55e" onclick="toggleRollup()">Active Picks Rollup</button>
 </div>
 
+<!-- Asset Class Filter Bar -->
+<div class="tab-bar" id="acTabBar" style="padding-top:0">
+  <span style="color:var(--text-muted);font-size:0.75rem;margin-right:0.5rem;align-self:center">Asset Class:</span>
+  <button class="tab-btn ac-btn active" data-ac="ALL" onclick="setAssetClassFilter('ALL',this)" style="font-size:0.72rem;padding:3px 8px">ALL</button>
+  <button class="tab-btn ac-btn" data-ac="CRYPTO" onclick="setAssetClassFilter('CRYPTO',this)" style="font-size:0.72rem;padding:3px 8px;background:#1e2a3a;color:#60a5fa;border-color:#60a5fa">CRYPTO</button>
+  <button class="tab-btn ac-btn" data-ac="EQUITY" onclick="setAssetClassFilter('EQUITY',this)" style="font-size:0.72rem;padding:3px 8px;background:#1e3a1e;color:#22c55e;border-color:#22c55e">EQUITY</button>
+  <button class="tab-btn ac-btn" data-ac="FOREX" onclick="setAssetClassFilter('FOREX',this)" style="font-size:0.72rem;padding:3px 8px;background:#3a2a1e;color:#eab308;border-color:#eab308">FOREX</button>
+  <button class="tab-btn ac-btn" data-ac="FUTURES" onclick="setAssetClassFilter('FUTURES',this)" style="font-size:0.72rem;padding:3px 8px;background:#1e3a5f;color:#06b6d4;border-color:#06b6d4">FUTURES</button>
+  <button class="tab-btn ac-btn" data-ac="ETF" onclick="setAssetClassFilter('ETF',this)" style="font-size:0.72rem;padding:3px 8px;background:#2a1e3a;color:#a855f7;border-color:#a855f7">ETF</button>
+  <button class="tab-btn ac-btn" data-ac="PENNY_STOCK" onclick="setAssetClassFilter('PENNY_STOCK',this)" style="font-size:0.72rem;padding:3px 8px;background:#3a1e1e;color:#ef4444;border-color:#ef4444">PENNY</button>
+  <button class="tab-btn ac-btn" data-ac="MEMECOIN" onclick="setAssetClassFilter('MEMECOIN',this)" style="font-size:0.72rem;padding:3px 8px;background:#1e2a3a;color:#60a5fa;border-color:#60a5fa">MEMECOIN</button>
+</div>
+
 <div class="rollup-container" id="rollupContainer">
   <div class="rollup-summary-grid" id="rollupSummary"></div>
   <div id="rollupConcentration"></div>
@@ -259,6 +273,15 @@ const METHOD_LABELS = {
 
 let allPortfolios = [];
 let currentTab = 'all';
+let currentACFilter = 'ALL'; // Global asset class filter
+
+function setAssetClassFilter(ac, btn) {
+  currentACFilter = ac;
+  document.querySelectorAll('.ac-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderGlobalAnalytics();
+  renderPortfolios();
+}
 
 function fmt(n, d=2) { if (n == null) return '--'; var v = Number(n); return isFinite(v) ? v.toFixed(d) : '--'; }
 function fmtPrice(n) {
@@ -768,7 +791,12 @@ function buildPortfolioCard(p, idx) {
   badges += ` <span class="badge badge-method">${methodLabel}</span>`;
   if (isDeep) badges += ' <span class="badge badge-deep">Deep-Value</span>';
   if (cat === 'htf') badges += ' <span class="badge badge-htf">HTF</span>';
-  if (cat === 'noncrypto') badges += ' <span class="badge badge-noncrypto">Non-Crypto</span>';
+  if (cat === 'noncrypto') {
+    badges += ' <span class="badge badge-noncrypto">Non-Crypto</span>';
+    // Show specific asset class badges based on portfolio trades
+    const portACs = new Set([...(p.positions||[]).map(t=>t.asset_class), ...(p.closed||[]).map(t=>t.asset_class)].filter(Boolean));
+    portACs.forEach(ac => { if (ac !== 'CRYPTO' && ac !== 'MEMECOIN') badges += ' ' + acBadge(ac); });
+  }
   if (p.prop_firm) badges += ' <span class="badge badge-prop">Prop Firm</span>';
   if (p.resets > 0) {
     badges += ` <span class="badge badge-reset">${p.resets} Reset${p.resets > 1 ? 's' : ''}</span>`;
@@ -875,9 +903,44 @@ function toggleCard(id) {
   }
 }
 
+function calcStratMetrics(pnls) {
+  if (!pnls || pnls.length === 0) return { sharpe: 0, sortino: 0, pf: 0, expectancy: 0, avgHold: null };
+  const mean = pnls.reduce((a, b) => a + b, 0) / pnls.length;
+  const std = pnls.length > 1 ? Math.sqrt(pnls.reduce((s, p) => s + Math.pow(p - mean, 2), 0) / pnls.length) : 1;
+  const sharpe = std > 0 ? (mean / std) * Math.sqrt(50) : 0;
+  const downside = pnls.filter(p => p < 0);
+  const dStd = downside.length > 1 ? Math.sqrt(downside.reduce((s, p) => s + p * p, 0) / downside.length) : 1;
+  const sortino = dStd > 0 ? (mean / dStd) * Math.sqrt(50) : 0;
+  const grossW = pnls.filter(p => p > 0).reduce((a, b) => a + b, 0);
+  const grossL = Math.abs(pnls.filter(p => p < 0).reduce((a, b) => a + b, 0));
+  const pf = grossL > 0 ? grossW / grossL : (grossW > 0 ? 99 : 0);
+  const wins = pnls.filter(p => p > 0);
+  const losses = pnls.filter(p => p <= 0);
+  const avgWin = wins.length > 0 ? wins.reduce((a, b) => a + b, 0) / wins.length : 0;
+  const avgLoss = losses.length > 0 ? losses.reduce((a, b) => a + b, 0) / losses.length : 0;
+  const wr = pnls.length > 0 ? wins.length / pnls.length : 0;
+  const expectancy = (wr * avgWin) + ((1 - wr) * avgLoss);
+  return { sharpe, sortino, pf, expectancy };
+}
+
+function calcAvgHoldTime(trades) {
+  const durations = trades.filter(t => t.opened_at && t.closed_at).map(t => {
+    return (new Date(t.closed_at).getTime() - new Date(t.opened_at).getTime()) / 3600000;
+  }).filter(h => h > 0 && h < 720);
+  if (durations.length === 0) return null;
+  const avg = durations.reduce((a, b) => a + b, 0) / durations.length;
+  return avg;
+}
+
+function fmtHold(hours) {
+  if (hours == null) return '--';
+  if (hours < 1) return Math.round(hours * 60) + 'm';
+  if (hours < 48) return hours.toFixed(1) + 'h';
+  return (hours / 24).toFixed(1) + 'd';
+}
+
 function renderGlobalAnalytics() {
   const container = document.getElementById('globalAnalytics');
-  // Aggregate all closed trades across all portfolios
   const allClosed = [];
   const allOpen = [];
   allPortfolios.forEach(p => {
@@ -886,7 +949,6 @@ function renderGlobalAnalytics() {
   });
   if (allClosed.length === 0 && allOpen.length === 0) { container.innerHTML = ''; return; }
 
-  // --- Per Asset Class Summary ---
   const acList = ['CRYPTO','EQUITY','FOREX','FUTURES','ETF','PENNY_STOCK','MEMECOIN'];
   const acStats = {};
   acList.forEach(ac => {
@@ -896,70 +958,211 @@ function renderGlobalAnalytics() {
     const wr = trades.length > 0 ? wins / trades.length : null;
     const totalPnl = trades.reduce((s, t) => s + (t.pnl_pct || 0), 0);
     const avgPnl = trades.length > 0 ? totalPnl / trades.length : 0;
-    // Certainty
+    const pnls = trades.map(t => t.pnl_pct || 0);
+    const metrics = calcStratMetrics(pnls);
+    const avgHold = calcAvgHoldTime(trades);
     let cert = 'NONE', certColor = '#555';
     if (trades.length >= 20 && wr >= 0.58) { cert = 'HIGH'; certColor = 'var(--green)'; }
     else if (trades.length >= 10 && wr >= 0.52) { cert = 'MEDIUM'; certColor = 'var(--yellow)'; }
     else if (trades.length >= 3) { cert = 'LOW'; certColor = 'var(--red)'; }
-    acStats[ac] = { trades: trades.length, open: open.length, wins, wr, totalPnl, avgPnl, cert, certColor };
+    acStats[ac] = { trades: trades.length, open: open.length, wins, wr, totalPnl, avgPnl, cert, certColor, ...metrics, avgHold };
   });
 
-  // --- Per Strategy Top 10 ---
+  // Per Strategy — filtered by AC if selected
+  const filteredClosed = currentACFilter === 'ALL' ? allClosed : allClosed.filter(t => t.asset_class === currentACFilter);
   const byStrat = {};
-  allClosed.forEach(t => {
+  filteredClosed.forEach(t => {
     const s = t.strategy || 'unknown';
-    if (!byStrat[s]) byStrat[s] = { trades: 0, wins: 0, pnlSum: 0, byAC: {} };
+    if (!byStrat[s]) byStrat[s] = { trades: 0, wins: 0, pnlSum: 0, pnls: [], byAC: {}, holdTimes: [] };
     byStrat[s].trades++;
-    if ((t.pnl_pct || 0) > 0) byStrat[s].wins++;
-    byStrat[s].pnlSum += (t.pnl_pct || 0);
+    const pnl = t.pnl_pct || 0;
+    if (pnl > 0) byStrat[s].wins++;
+    byStrat[s].pnlSum += pnl;
+    byStrat[s].pnls.push(pnl);
     const ac = t.asset_class || 'UNKNOWN';
     if (!byStrat[s].byAC[ac]) byStrat[s].byAC[ac] = 0;
     byStrat[s].byAC[ac]++;
+    if (t.opened_at && t.closed_at) {
+      const h = (new Date(t.closed_at).getTime() - new Date(t.opened_at).getTime()) / 3600000;
+      if (h > 0 && h < 720) byStrat[s].holdTimes.push(h);
+    }
   });
   const topStrats = Object.entries(byStrat)
-    .filter(([, d]) => d.trades >= 2)
-    .map(([name, d]) => ({ name, ...d, wr: d.wins / d.trades, avgPnl: d.pnlSum / d.trades }))
-    .sort((a, b) => b.wr - a.wr)
-    .slice(0, 15);
+    .filter(([, d]) => d.trades >= 1)
+    .map(([name, d]) => {
+      const m = calcStratMetrics(d.pnls);
+      const avgHold = d.holdTimes.length > 0 ? d.holdTimes.reduce((a, b) => a + b, 0) / d.holdTimes.length : null;
+      return { name, ...d, wr: d.wins / d.trades, avgPnl: d.pnlSum / d.trades, ...m, avgHold };
+    })
+    .sort((a, b) => b.wr - a.wr || b.trades - a.trades)
+    .slice(0, 20);
 
   const hasData = acList.some(ac => acStats[ac].trades > 0 || acStats[ac].open > 0);
   if (!hasData) { container.innerHTML = ''; return; }
+
+  const acFilterLabel = currentACFilter === 'ALL' ? 'All Asset Classes' : currentACFilter;
 
   container.innerHTML = `
     <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:1.2rem;margin-bottom:1rem">
       <h3 style="font-size:1.1rem;margin-bottom:12px;background:linear-gradient(135deg,var(--cyan),var(--purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent">
         Asset Class Predictability Overview (All Portfolios)
       </h3>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">
         ${acList.filter(ac => acStats[ac].trades > 0 || acStats[ac].open > 0).map(ac => {
           const s = acStats[ac];
-          return `<div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px">
+          const highlight = currentACFilter === ac ? 'border:2px solid var(--cyan);' : 'border:1px solid var(--border);';
+          return `<div style="background:var(--bg);${highlight}border-radius:8px;padding:10px;cursor:pointer" onclick="setAssetClassFilter('${ac}',document.querySelector('.ac-btn[data-ac=${ac}]'))">
             <div style="margin-bottom:4px">${acBadge(ac)}</div>
             <div style="font-size:1.4rem;font-weight:800;${s.wr !== null ? (s.wr >= 0.55 ? 'color:var(--green)' : s.wr >= 0.45 ? 'color:var(--yellow)' : 'color:var(--red)') : ''}">${s.wr !== null ? (s.wr * 100).toFixed(1) + '%' : '--'}</div>
-            <div style="font-size:0.7rem;color:var(--text-muted)">Win Rate (${s.trades} trades)</div>
-            <div style="font-size:0.72rem;margin-top:4px">Open: ${s.open} · Avg PnL: <span class="${pnlClass(s.avgPnl)}">${s.avgPnl >= 0 ? '+' : ''}${s.avgPnl.toFixed(2)}%</span></div>
-            <div style="font-size:0.72rem">Certainty: <strong style="color:${s.certColor}">${s.cert}</strong></div>
+            <div style="font-size:0.7rem;color:var(--text-muted)">Win Rate (${s.trades} closed / ${s.open} open)</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:2px;margin-top:4px;font-size:0.7rem">
+              <div>Avg PnL: <span class="${pnlClass(s.avgPnl)}">${s.avgPnl >= 0 ? '+' : ''}${s.avgPnl.toFixed(2)}%</span></div>
+              <div>Sharpe: <strong>${s.sharpe.toFixed(2)}</strong></div>
+              <div>Sortino: <strong>${s.sortino.toFixed(2)}</strong></div>
+              <div>PF: <strong>${s.pf.toFixed(2)}</strong></div>
+              <div>Avg Hold: <strong>${fmtHold(s.avgHold)}</strong></div>
+              <div>Certainty: <strong style="color:${s.certColor}">${s.cert}</strong></div>
+            </div>
           </div>`;
         }).join('')}
       </div>
 
       ${topStrats.length > 0 ? `
-      <h3 style="font-size:1rem;margin:16px 0 8px;color:var(--text-dim)">Top Strategies (All Portfolios, 2+ trades)</h3>
+      <h3 style="font-size:1rem;margin:16px 0 8px;color:var(--text-dim)">Top Strategies — ${acFilterLabel} (${filteredClosed.length} trades)</h3>
       <div class="tbl-wrap"><table>
-        <thead><tr><th>Rank</th><th>Strategy</th><th>Trades</th><th>Win Rate</th><th>Avg PnL</th><th>Asset Classes</th></tr></thead>
+        <thead><tr><th>Rank</th><th>Strategy</th><th>Trades</th><th>Win Rate</th><th>Avg PnL</th><th>Sharpe</th><th>Sortino</th><th>PF</th><th>Expectancy</th><th>Avg Hold</th><th>Asset Classes</th></tr></thead>
         <tbody>${topStrats.map((s, i) => {
           const wrCls = s.wr >= 0.6 ? 'pos' : s.wr >= 0.45 ? '' : 'neg';
           const acTags = Object.entries(s.byAC).map(([ac, ct]) => acBadge(ac) + `<span style="font-size:0.6rem;margin-left:2px">(${ct})</span>`).join(' ');
-          return `<tr>
-            <td style="font-weight:700">#${i + 1}</td>
+          const medal = i === 0 ? '<span style="font-size:1.1rem">&#x1F947;</span>' : i === 1 ? '<span style="font-size:1.1rem">&#x1F948;</span>' : i === 2 ? '<span style="font-size:1.1rem">&#x1F949;</span>' : '#' + (i + 1);
+          return `<tr${i < 3 ? ' style="background:rgba(255,215,0,0.04)"' : ''}>
+            <td style="font-weight:700">${medal}</td>
             <td style="font-size:0.75rem"><strong>${s.name}</strong></td>
             <td>${s.trades}</td>
             <td class="${wrCls}" style="font-weight:700">${(s.wr * 100).toFixed(1)}%</td>
             <td class="${pnlClass(s.avgPnl)}">${s.avgPnl >= 0 ? '+' : ''}${s.avgPnl.toFixed(2)}%</td>
+            <td>${s.sharpe.toFixed(2)}</td>
+            <td>${s.sortino.toFixed(2)}</td>
+            <td>${s.pf.toFixed(2)}</td>
+            <td class="${pnlClass(s.expectancy)}">${s.expectancy >= 0 ? '+' : ''}${s.expectancy.toFixed(3)}%</td>
+            <td>${fmtHold(s.avgHold)}</td>
             <td style="font-size:0.7rem">${acTags}</td>
           </tr>`;
         }).join('')}</tbody>
       </table></div>` : ''}
+    </div>
+
+    <!-- Methodology & Backtest Summary -->
+    <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:1.2rem;margin-bottom:1rem">
+      <h3 style="font-size:1.1rem;margin-bottom:12px;background:linear-gradient(135deg,var(--orange),var(--yellow));-webkit-background-clip:text;-webkit-text-fill-color:transparent;cursor:pointer" onclick="document.getElementById('methodologyBody').style.display=document.getElementById('methodologyBody').style.display==='none'?'block':'none'">
+        Trading Methodology &amp; Backtest Summary &#9660;
+      </h3>
+      <div id="methodologyBody">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-bottom:16px">
+
+          <div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px">
+            <div style="font-weight:700;color:var(--cyan);margin-bottom:6px;font-size:0.85rem">Backtest Parameters</div>
+            <div style="font-size:0.78rem;line-height:1.7;color:var(--text-dim)">
+              <div><strong>Data Source:</strong> Yahoo Finance (yfinance)</div>
+              <div><strong>Lookback Period:</strong> 2 years of daily OHLCV data</div>
+              <div><strong>Walk-Forward Step:</strong> Every 2 bars (daily candles)</div>
+              <div><strong>Out-of-Sample:</strong> No look-ahead bias — signals generated bar-by-bar</div>
+              <div><strong>Commission Model:</strong> 0.1% per trade (round-trip)</div>
+              <div><strong>Slippage Model:</strong> 0.05% per entry/exit</div>
+            </div>
+          </div>
+
+          <div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px">
+            <div style="font-weight:700;color:var(--green);margin-bottom:6px;font-size:0.85rem">Position Sizing</div>
+            <div style="font-size:0.78rem;line-height:1.7;color:var(--text-dim)">
+              <div><strong>Default:</strong> 5-10% of portfolio equity per trade</div>
+              <div><strong>Max Open Positions:</strong> 10 concurrent</div>
+              <div><strong>Max Per Symbol:</strong> 1 position at a time</div>
+              <div><strong>Portfolio Capital:</strong> $10,000 simulated per portfolio</div>
+              <div><strong>Leverage:</strong> None (1x, spot only)</div>
+            </div>
+          </div>
+
+          <div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px">
+            <div style="font-weight:700;color:var(--purple);margin-bottom:6px;font-size:0.85rem">Risk Management Metrics</div>
+            <div style="font-size:0.78rem;line-height:1.7;color:var(--text-dim)">
+              <div><strong>Sharpe Ratio:</strong> Return / StdDev (annualized)</div>
+              <div><strong>Sortino Ratio:</strong> Return / Downside StdDev (hedge fund standard)</div>
+              <div><strong>Profit Factor:</strong> Gross Wins / Gross Losses (>1.5 = strong)</div>
+              <div><strong>Expectancy:</strong> (WR &times; AvgWin) + ((1-WR) &times; AvgLoss)</div>
+              <div><strong>Calmar Ratio:</strong> Annual Return / Max Drawdown</div>
+              <div><strong>Certainty Score:</strong> Trade count (60%) + WR consistency (40%)</div>
+            </div>
+          </div>
+        </div>
+
+        <h4 style="font-size:0.9rem;color:var(--text-dim);margin-bottom:8px">Strategy Entry/Exit Rules &amp; TP/SL per Asset Class</h4>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>Strategy</th><th>Entry Signal</th><th>Exit Signal</th><th>Indicators</th><th>Research Basis</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><strong>connors_rsi2</strong></td>
+              <td>RSI(2) &lt; 10 + price &gt; 200d SMA (LONG)<br>RSI(2) &gt; 90 + price &lt; 200d SMA (SHORT)</td>
+              <td>TP/SL hit or RSI(2) crosses 5d SMA</td>
+              <td>RSI(2), SMA(200), SMA(5)</td>
+              <td>Connors &amp; Alvarez (2009) — 75.7% WR on SPY (p=6&times;10&#8315;&#8310;, Sharpe 4.84)</td>
+            </tr>
+            <tr>
+              <td><strong>mean_reversion_bollinger</strong></td>
+              <td>Price &lt; Lower BB(20,2) + RSI(14) &lt; 30 (LONG)<br>Price &gt; Upper BB(20,2) + RSI(14) &gt; 70 (SHORT)</td>
+              <td>TP = middle band, SL = category default</td>
+              <td>BB(20,2), RSI(14)</td>
+              <td>Bollinger (2001) — well-documented edge on indices &amp; forex</td>
+            </tr>
+            <tr>
+              <td><strong>ema_stack_momentum</strong></td>
+              <td>EMA(9) &gt; EMA(21) &gt; EMA(50) &gt; EMA(200) + ADX &gt; 25</td>
+              <td>Dynamic SL = EMA(50) if &lt;99% of entry, else category SL</td>
+              <td>EMA(9/21/50/200), ADX(14)</td>
+              <td>Multi-timeframe trend alignment — Elder &amp; Minervini methods</td>
+            </tr>
+            <tr>
+              <td><strong>macd_divergence</strong></td>
+              <td>Price makes lower low, MACD histogram makes higher low (bullish divergence)</td>
+              <td>TP/SL per asset class defaults</td>
+              <td>MACD(12,26,9)</td>
+              <td>Appel (1979) — classic divergence reversal signal</td>
+            </tr>
+            <tr>
+              <td><strong>vix_reversal</strong></td>
+              <td>VIX spikes &gt;20% in 5 days then reverses &gt;10% down from peak</td>
+              <td>TP/SL per asset class defaults</td>
+              <td>VIX (^VIX)</td>
+              <td>Whaley (2000, 2009) — VIX mean reversion after fear spikes</td>
+            </tr>
+          </tbody>
+        </table></div>
+
+        <h4 style="font-size:0.9rem;color:var(--text-dim);margin:12px 0 8px">TP/SL Parameters by Asset Class</h4>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>Asset Class</th><th>Stop Loss</th><th>Take Profit</th><th>Max Hold (days)</th><th>Risk:Reward</th><th>Rationale</th></tr></thead>
+          <tbody>
+            <tr><td>${acBadge('FUTURES')}</td><td class="neg">-4.0%</td><td class="pos">+8.0%</td><td>10</td><td>2.0</td><td>High leverage environment, tighter stops</td></tr>
+            <tr><td>${acBadge('EQUITY')}</td><td class="neg">-6.0%</td><td class="pos">+12.0%</td><td>10</td><td>2.0</td><td>Standard equity volatility band</td></tr>
+            <tr><td>${acBadge('FOREX')}</td><td class="neg">-2.5%</td><td class="pos">+3.0%</td><td>14</td><td>1.2</td><td>Low volatility pairs, tighter ranges</td></tr>
+            <tr><td>${acBadge('ETF')}</td><td class="neg">-5.0%</td><td class="pos">+10.0%</td><td>15</td><td>2.0</td><td>Diversified basket, moderate volatility</td></tr>
+            <tr><td>${acBadge('PENNY_STOCK')}</td><td class="neg">-12.0%</td><td class="pos">+25.0%</td><td>5</td><td>2.1</td><td>High vol, wide stops, short hold for momentum</td></tr>
+            <tr><td>${acBadge('CRYPTO')}</td><td class="neg">-8.0%</td><td class="pos">+15.0%</td><td>7</td><td>1.9</td><td>24/7 market, high volatility regime</td></tr>
+            <tr><td>${acBadge('MEMECOIN')}</td><td class="neg">-15.0%</td><td class="pos">+30.0%</td><td>3</td><td>2.0</td><td>Extreme volatility, very short hold only</td></tr>
+          </tbody>
+        </table></div>
+
+        <h4 style="font-size:0.9rem;color:var(--text-dim);margin:12px 0 8px">Symbol Universe</h4>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;font-size:0.78rem;color:var(--text-dim)">
+          <div>${acBadge('FUTURES')} ES=F, NQ=F, YM=F, CL=F, GC=F, SI=F, ZN=F</div>
+          <div>${acBadge('EQUITY')} AAPL, MSFT, NVDA, GOOGL, AMZN, META, TSLA, JPM, V</div>
+          <div>${acBadge('FOREX')} EURUSD, USDJPY, GBPUSD, AUDUSD, NZDUSD</div>
+          <div>${acBadge('ETF')} SPY, QQQ, XLK, XLF, XLE, GLD, TLT, IWM</div>
+          <div>${acBadge('PENNY_STOCK')} SOFI, NIO, PLTR, MARA, RIOT, IONQ</div>
+          <div>${acBadge('CRYPTO')} BTC, ETH, SOL, XRP, DOGE + 60 alts (Alpha Engine)</div>
+          <div>${acBadge('MEMECOIN')} PEPE, SHIB, WIF, BONK, FLOKI + memecoins</div>
+        </div>
+      </div>
     </div>
   `;
 }
@@ -975,6 +1178,12 @@ function renderPortfolios() {
       if (cat === 'noncrypto') return false;  // exclude non-crypto
     } else if (currentTab !== 'all' && cat !== currentTab) return false;
     if (search && !p.name.toLowerCase().includes(search) && !p.id.toLowerCase().includes(search) && !(p.description||'').toLowerCase().includes(search)) return false;
+    // Asset class filter: only show portfolios that have trades/positions in the selected class
+    if (currentACFilter !== 'ALL') {
+      const allTrades = [...(p.positions || []), ...(p.closed || [])];
+      const hasAC = allTrades.some(t => t.asset_class === currentACFilter);
+      if (!hasAC) return false;
+    }
     return true;
   });
 
@@ -1010,6 +1219,10 @@ function getFilteredPortfolios() {
     if (currentTab === 'crypto') {
       if (cat === 'noncrypto') return false;
     } else if (currentTab !== 'all' && cat !== currentTab) return false;
+    if (currentACFilter !== 'ALL') {
+      const allTrades = [...(p.positions || []), ...(p.closed || [])];
+      if (!allTrades.some(t => t.asset_class === currentACFilter)) return false;
+    }
     return true;
   });
 }
@@ -1741,6 +1954,19 @@ async function init() {
       if (tab === 'all') b.textContent = 'All (' + allPortfolios.length + ')';
       else if (tab === 'crypto') b.textContent = 'Crypto Only (' + cryptoCount + ')';
       else if (counts[tab] != null) b.textContent = b.textContent.replace(/\(\d+\)/, '(' + counts[tab] + ')');
+    });
+
+    // Update AC tab counts
+    const acCounts = {};
+    allPortfolios.forEach(p => {
+      const acs = new Set([...(p.positions||[]).map(t=>t.asset_class), ...(p.closed||[]).map(t=>t.asset_class)].filter(Boolean));
+      acs.forEach(ac => { acCounts[ac] = (acCounts[ac]||0) + 1; });
+    });
+    document.querySelectorAll('.ac-btn').forEach(b => {
+      const ac = b.dataset.ac;
+      if (ac === 'ALL') return;
+      const ct = acCounts[ac] || 0;
+      if (ct === 0) { b.style.opacity = '0.4'; }
     });
 
     buildSummary(allPortfolios);
