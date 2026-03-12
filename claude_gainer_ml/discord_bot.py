@@ -13,6 +13,10 @@ Commands:
   !fc-baby    — Show forward-testing baby strategies (usage: !fc-baby 2 for page 2, !fc-baby all)
   !fc-fresh   — Show active picks with live prices + Room to TP (usage: !fc-fresh 2, !fc-fresh all)
 
+  Smart Entry Commands (NEW in v3.1):
+  !bestpicks  — Top scored picks ready to buy with live prices + entry window (usage: !bestpicks 5)
+  !check      — Live price check + entry window analysis (usage: !check BTC ETH SOL)
+
   Quant Lab Commands (NEW in v3.0):
   !edge       — Strategy edge report (expectancy, Sharpe, Kelly, verdict per strategy)
   !regime     — Market regime analysis (vol buckets, correlation, diversification score)
@@ -1944,6 +1948,570 @@ async def spam_extend(ctx):
 
 
 # ─────────────────────────────────────────────────────────────────
+# Best Picks + Live Price Check Commands (v3.1)
+# ─────────────────────────────────────────────────────────────────
+
+def _fetch_live_price(symbol: str) -> dict | None:
+    """Fetch live price from Binance. Returns {price, change_24h} or None."""
+    sym = symbol.upper().replace("-", "").replace("/", "")
+    if not sym.endswith("USDT") and not sym.endswith("USD"):
+        sym += "USDT"
+    sym = sym.replace("USD", "USDT") if not sym.endswith("USDT") else sym
+    try:
+        resp = requests.get(
+            "https://api.binance.com/api/v3/ticker/24hr",
+            params={"symbol": sym}, timeout=8,
+        )
+        if resp.status_code == 200:
+            d = resp.json()
+            return {
+                "price": float(d.get("lastPrice", 0)),
+                "change_24h": float(d.get("priceChangePercent", 0)),
+                "symbol": sym,
+            }
+    except Exception:
+        pass
+    # Fallback: try without trailing T (e.g. XRPUSDT -> XRPUSD won't work, but covers edge cases)
+    return None
+
+
+def _fetch_forex_price(symbol: str) -> dict | None:
+    """Fetch forex/commodity price from Yahoo Finance API (free)."""
+    # Map common symbols
+    yahoo_map = {
+        "EURUSD": "EURUSD=X", "GBPUSD": "GBPUSD=X", "USDJPY": "USDJPY=X",
+        "AUDUSD": "AUDUSD=X", "USDCAD": "USDCAD=X", "NZDUSD": "NZDUSD=X",
+        "CL=F": "CL=F", "GC=F": "GC=F", "SI=F": "SI=F", "NG=F": "NG=F",
+        "SPY": "SPY", "QQQ": "QQQ", "IWM": "IWM", "DIA": "DIA",
+        "ES=F": "ES=F", "NQ=F": "NQ=F",
+    }
+    sym_upper = symbol.upper().replace("-", "").replace("/", "")
+    yahoo_sym = yahoo_map.get(sym_upper, sym_upper)
+    try:
+        resp = requests.get(
+            f"https://query1.finance.yahoo.com/v8/finance/chart/{yahoo_sym}",
+            params={"interval": "1d", "range": "2d"},
+            headers={"User-Agent": "Mozilla/5.0"}, timeout=8,
+        )
+        if resp.status_code == 200:
+            data = resp.json()
+            result = data.get("chart", {}).get("result", [])
+            if result:
+                meta = result[0].get("meta", {})
+                price = meta.get("regularMarketPrice", 0)
+                prev = meta.get("previousClose", price)
+                change = ((price - prev) / prev * 100) if prev else 0
+                return {"price": price, "change_24h": round(change, 2), "symbol": yahoo_sym}
+    except Exception:
+        pass
+    return None
+
+
+def _get_live_price(symbol: str) -> dict | None:
+    """Try Binance first, then Yahoo for forex/equities."""
+    result = _fetch_live_price(symbol)
+    if result and result["price"] > 0:
+        return result
+    return _fetch_forex_price(symbol)
+
+
+def _compute_pick_score(pick: dict, system_stats: dict = None) -> dict:
+    """
+    Python port of computeScore() from audit_dashboard/template.html.
+    Returns {score, breakdown, entry_status, entry_drift}.
+    """
+    breakdown = {}
+
+    # 1. Strategy Performance (20%)
+    fwd_wr = pick.get("strat_wr", pick.get("strat_fwd_wr", 0)) or 0
+    if isinstance(fwd_wr, (int, float)) and fwd_wr <= 1:
+        fwd_wr *= 100  # normalize to percentage
+    fwd_pf = pick.get("strat_fwd_pf", pick.get("profit_factor", 0)) or 0
+    health = pick.get("strat_health", "unknown")
+    perf_base = min(100, fwd_wr * 0.6 + min(fwd_pf, 3) / 3 * 100 * 0.4)
+    health_mult = {"healthy": 1.0, "watch": 0.75, "degraded": 0.4}.get(health, 0.5)
+    breakdown["strategy"] = round(perf_base * health_mult)
+
+    # 2. Signal Quality (20%)
+    conf = (pick.get("confidence", 0) or 0)
+    if conf <= 1:
+        conf *= 100
+    entry = float(pick.get("entry_price", 0) or 0)
+    tp = float(pick.get("take_profit", pick.get("tp_price", 0)) or 0)
+    sl = float(pick.get("stop_loss", pick.get("sl_price", 0)) or 0)
+    rr_score = 50
+    rr_val = 0
+    if entry and tp and sl:
+        rr_val = abs(tp - entry) / (abs(entry - sl) or 1)
+        rr_score = min(100, rr_val * 40)
+    breakdown["signal"] = round(conf * 0.6 + rr_score * 0.4)
+
+    # 3. Freshness (20%)
+    age_hours = pick.get("age_hours", 999)
+    if age_hours == 999 and pick.get("timestamp"):
+        try:
+            ts = pick["timestamp"]
+            if isinstance(ts, str):
+                dt = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+            else:
+                dt = datetime.fromtimestamp(ts, tz=timezone.utc)
+            age_hours = (datetime.now(timezone.utc) - dt).total_seconds() / 3600
+        except Exception:
+            age_hours = 999
+    freshness = max(0, min(100,
+        100 if age_hours <= 1 else
+        85 if age_hours <= 4 else
+        65 if age_hours <= 12 else
+        45 if age_hours <= 24 else
+        25 if age_hours <= 48 else 10
+    ))
+    breakdown["freshness"] = round(freshness)
+
+    # 4. Forward Performance (10%)
+    fwd_score = 50
+    sys_id = pick.get("system_id", pick.get("system", pick.get("source_system", "")))
+    if system_stats and sys_id in system_stats:
+        ss = system_stats[sys_id]
+        if ss.get("closed", 0) >= 5:
+            wr_s = min(100, (ss.get("wr", 0)) * 1.2)
+            pf_s = min(100, (ss.get("pf", 1) - 0.5) * 100)
+            exp_s = min(100, max(0, (ss.get("exp", 0) + 5) * 10))
+            fwd_score = round(wr_s * 0.5 + pf_s * 0.3 + exp_s * 0.2)
+    breakdown["forward"] = max(0, min(100, fwd_score))
+
+    # 5. Consensus (10%)
+    agree = pick.get("agreeing_systems", pick.get("agreement_count", 0)) or 0
+    breakdown["consensus"] = min(100, agree * 35)
+
+    # 6. No-conflict (20%)
+    has_conflict = pick.get("conflict", pick.get("has_conflict", False))
+    breakdown["noConflict"] = 0 if has_conflict else 100
+
+    # Weighted raw score
+    raw = round(
+        breakdown["strategy"] * 0.20 +
+        breakdown["signal"] * 0.20 +
+        breakdown["freshness"] * 0.20 +
+        breakdown["forward"] * 0.10 +
+        breakdown["consensus"] * 0.10 +
+        breakdown["noConflict"] * 0.20
+    )
+
+    # Entry drift penalty (based on current PnL vs entry)
+    pnl_pct = pick.get("pnl_pct", pick.get("unrealized_pnl_pct", 0)) or 0
+    if abs(pnl_pct) > 1 and abs(pnl_pct) < 100:
+        pass  # already percentage
+    elif abs(pnl_pct) <= 1:
+        pnl_pct *= 100  # was decimal
+
+    entry_drift = 1.0
+    entry_status = "IDEAL"
+    if pnl_pct < -3:
+        entry_drift = 0.3
+        entry_status = "UNDERWATER"
+    elif pnl_pct < -2:
+        entry_drift = 0.5
+        entry_status = "LOSING"
+    elif pnl_pct < -1:
+        entry_drift = 0.7
+        entry_status = "SLIPPING"
+    elif pnl_pct > 8:
+        entry_drift = 0.4
+        entry_status = "WAY_PAST"
+    elif pnl_pct > 5:
+        entry_drift = 0.6
+        entry_status = "LATE"
+    elif pnl_pct > 3:
+        entry_drift = 0.85
+        entry_status = "RUNNING"
+
+    # Time decay
+    time_decay = (
+        1.0 if age_hours <= 2 else
+        0.95 if age_hours <= 6 else
+        0.85 if age_hours <= 12 else
+        0.70 if age_hours <= 24 else
+        0.55 if age_hours <= 36 else
+        0.40 if age_hours <= 48 else 0.25
+    )
+
+    # Conflict penalty
+    conflict_penalty = 0.7 if has_conflict else 1.0
+
+    final = round(raw * entry_drift * time_decay * conflict_penalty)
+    final = max(0, min(100, final))
+
+    return {
+        "score": final,
+        "breakdown": breakdown,
+        "entry_status": entry_status,
+        "entry_drift": round(entry_drift * 100),
+        "time_decay": round(time_decay * 100),
+        "rr": round(rr_val, 2),
+        "age_hours": round(age_hours, 1),
+        "pnl_pct": round(pnl_pct, 2),
+    }
+
+
+def _load_all_active_picks() -> list[dict]:
+    """Load active picks from all major systems."""
+    picks = []
+    systems = {
+        "alpha_engine": "alpha_engine/data/active_picks.json",
+        "baby_battleground": "battleground/data/active_picks.json",
+        "kimi_claw": "KIMI_RISEOFTHECLAW/data/active_picks.json",
+        "crypto_signal": "crypto_signal_engine/data/active_picks.json",
+        "paper_trading": "paper_trading/data/active_picks.json",
+        "multi_asset": "multi_asset/data/active_picks.json",
+        "institutional": "multi_asset/data/institutional_picks.json",
+        "mercury2": "mercury2/data/active_picks.json",
+        "ml_system_b": "ml_battleground/system_b_regime/data/active_picks.json",
+        "ml_system_c": "ml_battleground/system_c_deeplearn/data/active_picks.json",
+        "ml_system_d": "ml_battleground/system_d_carry/data/active_picks.json",
+        "ml_system_e": "ml_battleground/system_e_momentum/data/active_picks.json",
+        "breakout_a": "breakout_arena/approach_a_sr_breakout/data/active_picks.json",
+        "breakout_b": "breakout_arena/approach_b_ml_breakout/data/active_picks.json",
+        "coinglass": "coinglass_strategies/data/active_picks.json",
+        "crypto_ml_edge": "crypto_ml_edge/data/active_picks.json",
+    }
+
+    for sys_id, rel_path in systems.items():
+        fpath = PROJECT_ROOT / rel_path
+        if not fpath.exists():
+            continue
+        try:
+            with open(fpath) as f:
+                data = json.load(f)
+            # Handle both list and {picks: [...]} formats
+            if isinstance(data, list):
+                sys_picks = data
+            elif isinstance(data, dict):
+                sys_picks = data.get("picks", data.get("active", []))
+            else:
+                continue
+            for p in sys_picks:
+                if p.get("status", "OPEN").upper() not in ("OPEN", "ACTIVE", "PENDING"):
+                    continue
+                p.setdefault("system_id", sys_id)
+                p.setdefault("source_system", sys_id)
+                picks.append(p)
+        except Exception as e:
+            print(f"[BESTPICKS] Error loading {sys_id}: {e}")
+    return picks
+
+
+def _fmt_price_bot(val):
+    """Format price for Discord display."""
+    if val is None or val == 0:
+        return "$0"
+    val = float(val)
+    if val >= 1000:
+        return f"${val:,.2f}"
+    elif val >= 1:
+        return f"${val:.4f}"
+    elif val >= 0.001:
+        return f"${val:.6f}"
+    else:
+        return f"${val:.10f}"
+
+
+def _entry_window_analysis(pick: dict, live_price: float) -> dict:
+    """Analyze if a pick is still in a good entry window."""
+    entry = float(pick.get("entry_price", 0) or 0)
+    tp = float(pick.get("take_profit", pick.get("tp_price", 0)) or 0)
+    sl = float(pick.get("stop_loss", pick.get("sl_price", 0)) or 0)
+    direction = (pick.get("direction", "") or "").upper()
+
+    if not entry or not live_price:
+        return {"verdict": "NO_DATA", "room_pct": 0, "pnl_pct": 0, "emoji": "❓"}
+
+    # PnL from entry
+    if direction in ("LONG", "BUY"):
+        pnl_pct = (live_price - entry) / entry * 100
+    else:
+        pnl_pct = (entry - live_price) / entry * 100
+
+    # Room to TP
+    room_pct = 0
+    if tp and entry:
+        if direction in ("LONG", "BUY"):
+            total_range = tp - entry
+            used = live_price - entry
+        else:
+            total_range = entry - tp
+            used = entry - live_price
+        if total_range > 0:
+            room_pct = max(0, (1 - used / total_range)) * 100
+
+    # Verdict
+    if pnl_pct < -3:
+        verdict, emoji = "UNDERWATER", "🔴"
+    elif pnl_pct < -1:
+        verdict, emoji = "DIPPED (better entry!)", "🟡"
+    elif pnl_pct < 1:
+        verdict, emoji = "AT ENTRY (ideal!)", "🟢"
+    elif pnl_pct < 3:
+        verdict, emoji = "CONFIRMED (still OK)", "🟢"
+    elif pnl_pct < 5:
+        verdict, emoji = "RUNNING (late entry)", "🟡"
+    else:
+        verdict, emoji = "MISSED (chasing)", "🔴"
+
+    return {
+        "verdict": verdict,
+        "room_pct": round(room_pct, 1),
+        "pnl_pct": round(pnl_pct, 2),
+        "emoji": emoji,
+    }
+
+
+@bot.command(name='bestpicks', aliases=['best', 'top', 'topbuys', 'readytobuy'])
+async def bestpicks(ctx, count: str = "10"):
+    """Top scored picks ready to buy — live prices + entry window analysis."""
+    loading = await ctx.send("🔍 Scanning all systems for best entry opportunities...")
+
+    try:
+        num = min(20, max(3, int(count)))
+    except ValueError:
+        num = 10
+
+    # 1. Load picks from all systems
+    all_picks = _load_all_active_picks()
+
+    # Also try fc_crypto_pro_picks.json for pre-scored data
+    fc_pro_file = PROJECT_ROOT / "data" / "fc_crypto_pro_picks.json"
+    fc_pro_url = "https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/data/fc_crypto_pro_picks.json"
+    fc_pro_data = None
+    try:
+        resp = requests.get(fc_pro_url, timeout=8)
+        if resp.status_code == 200:
+            fc_pro_data = resp.json()
+    except Exception:
+        pass
+    if fc_pro_data is None and fc_pro_file.exists():
+        try:
+            with open(fc_pro_file) as f:
+                fc_pro_data = json.load(f)
+        except Exception:
+            pass
+
+    # Merge fc-pro picks (they have richer data like system WR, strat WR)
+    seen_keys = set()
+    merged = []
+    if fc_pro_data and fc_pro_data.get("picks"):
+        for p in fc_pro_data["picks"]:
+            key = f"{p.get('symbol')}_{p.get('direction')}_{p.get('system_id', p.get('system', ''))}"
+            if key not in seen_keys:
+                seen_keys.add(key)
+                merged.append(p)
+    for p in all_picks:
+        key = f"{p.get('symbol')}_{p.get('direction')}_{p.get('system_id', p.get('source_system', ''))}"
+        if key not in seen_keys:
+            seen_keys.add(key)
+            merged.append(p)
+
+    if not merged:
+        await loading.edit(content="❌ No active picks found across any system.")
+        return
+
+    # 2. Fetch live prices (batch unique symbols)
+    unique_symbols = list({p.get("symbol", ""): True for p in merged if p.get("symbol")}.keys())
+    live_prices = {}
+    for sym in unique_symbols[:30]:  # cap to avoid rate limits
+        price_data = _get_live_price(sym)
+        if price_data:
+            live_prices[sym] = price_data
+
+    # 3. Score each pick with live price + entry window
+    scored = []
+    for p in merged:
+        sym = p.get("symbol", "")
+        lp = live_prices.get(sym)
+        live = lp["price"] if lp else float(p.get("current_price", 0) or 0)
+
+        # Update PnL with live price
+        entry = float(p.get("entry_price", 0) or 0)
+        direction = (p.get("direction", "") or "").upper()
+        if live and entry:
+            if direction in ("LONG", "BUY"):
+                p["pnl_pct"] = (live - entry) / entry * 100
+            else:
+                p["pnl_pct"] = (entry - live) / entry * 100
+
+        score_data = _compute_pick_score(p)
+        window = _entry_window_analysis(p, live) if live else {"verdict": "NO_DATA", "emoji": "❓", "room_pct": 0, "pnl_pct": 0}
+
+        scored.append({
+            **p,
+            "_score": score_data["score"],
+            "_breakdown": score_data["breakdown"],
+            "_entry_status": score_data["entry_status"],
+            "_window": window,
+            "_live_price": live,
+            "_rr": score_data["rr"],
+            "_age": score_data["age_hours"],
+        })
+
+    # 4. Sort by score, take top N
+    scored.sort(key=lambda x: x["_score"], reverse=True)
+    top = scored[:num]
+
+    await loading.delete()
+
+    # 5. Build Discord embeds
+    now_est = datetime.now(timezone(timedelta(hours=-5))).strftime("%b %d %I:%M%p EST")
+
+    # Summary embed
+    buyable = sum(1 for p in top if p["_window"]["emoji"] == "🟢")
+    embed = discord.Embed(
+        title=f"🏆 Best {len(top)} Picks — Ready to Buy",
+        description=(
+            f"**{buyable}/{len(top)} in ideal entry window** | "
+            f"Scanned {len(merged)} picks across {len(set(p.get('system_id', p.get('source_system', '')) for p in merged))} systems\n"
+            f"Score = Strategy(20%) + Signal(20%) + Fresh(20%) + Forward(10%) + Consensus(10%) + NoConflict(20%)\n"
+            f"Penalties: entry drift, time decay, conflict"
+        ),
+        color=0x22c55e,
+    )
+    embed.set_footer(text=f"Live prices from Binance | {now_est}")
+
+    picks_text = []
+    for i, p in enumerate(top, 1):
+        sym = p.get("symbol", "???")
+        direction = (p.get("direction", "") or "").upper()
+        dir_emoji = "📈" if direction in ("LONG", "BUY") else "📉"
+        score = p["_score"]
+        w = p["_window"]
+        live = p["_live_price"]
+        entry = float(p.get("entry_price", 0) or 0)
+        tp = float(p.get("take_profit", p.get("tp_price", 0)) or 0)
+        sl = float(p.get("stop_loss", p.get("sl_price", 0)) or 0)
+        sys_name = p.get("system_id", p.get("source_system", p.get("system", "?")))
+        strat = p.get("strategy", "?")
+
+        # Score bar (filled blocks out of 10)
+        score_blocks = "█" * (score // 10) + "░" * (10 - score // 10)
+
+        line = (
+            f"**{i}. {dir_emoji} {sym} {direction}** — Score: **{score}**/100 `{score_blocks}`\n"
+            f"   {w['emoji']} Entry: {w['verdict']} | PnL: {w['pnl_pct']:+.2f}% | Room to TP: {w['room_pct']:.0f}%\n"
+            f"   💰 Live: {_fmt_price_bot(live)} | Entry: {_fmt_price_bot(entry)}"
+        )
+        if tp:
+            line += f" | TP: {_fmt_price_bot(tp)}"
+        if sl:
+            line += f" | SL: {_fmt_price_bot(sl)}"
+        if p["_rr"] > 0:
+            line += f" | R:R {p['_rr']}:1"
+        line += f"\n   🏷️ {sys_name} / {strat}"
+        if p["_age"] < 999:
+            line += f" | ⏱️ {p['_age']:.0f}h ago"
+
+        picks_text.append(line)
+
+    # Split into pages if needed (Discord 4096 char limit)
+    pages = []
+    current = []
+    current_len = 0
+    for line in picks_text:
+        if current_len + len(line) + 2 > 3500:
+            pages.append("\n\n".join(current))
+            current = [line]
+            current_len = len(line)
+        else:
+            current.append(line)
+            current_len += len(line) + 2
+    if current:
+        pages.append("\n\n".join(current))
+
+    if pages:
+        embed.description += "\n\n" + pages[0]
+    await ctx.send(embed=embed)
+
+    for extra_page in pages[1:]:
+        page_embed = discord.Embed(description=extra_page, color=0x22c55e)
+        await ctx.send(embed=page_embed)
+
+
+@bot.command(name='check', aliases=['price', 'lookup', 'entry'])
+async def check_symbol(ctx, *, symbols: str = ""):
+    """Check live price + entry window for any symbol. Usage: !check BTC ETH SOL"""
+    if not symbols.strip():
+        await ctx.reply(
+            "**Usage:** `!check BTC ETH SOL` — check live prices\n"
+            "Also compares against any open picks for those symbols."
+        )
+        return
+
+    symbol_list = [s.strip().upper() for s in symbols.replace(",", " ").split() if s.strip()][:10]
+    loading = await ctx.send(f"🔍 Checking {', '.join(symbol_list)}...")
+
+    # Load active picks to cross-reference
+    all_picks = _load_all_active_picks()
+    picks_by_sym = {}
+    for p in all_picks:
+        sym = (p.get("symbol", "") or "").upper().replace("-", "").replace("/", "")
+        picks_by_sym.setdefault(sym, []).append(p)
+
+    lines = []
+    for sym_input in symbol_list:
+        # Normalize symbol for lookup
+        sym_norm = sym_input.replace("-", "").replace("/", "")
+        if not sym_norm.endswith("USDT") and not sym_norm.endswith("USD"):
+            sym_lookup = sym_norm + "USDT"
+        else:
+            sym_lookup = sym_norm
+
+        price_data = _get_live_price(sym_input)
+        if not price_data or price_data["price"] <= 0:
+            lines.append(f"❌ **{sym_input}** — price not found")
+            continue
+
+        live = price_data["price"]
+        change = price_data["change_24h"]
+        change_emoji = "📈" if change >= 0 else "📉"
+
+        line = f"{change_emoji} **{sym_input}** — {_fmt_price_bot(live)} ({change:+.2f}% 24h)"
+
+        # Check if we have active picks for this symbol
+        matching_picks = picks_by_sym.get(sym_lookup, []) + picks_by_sym.get(sym_norm, [])
+        if matching_picks:
+            for p in matching_picks[:3]:  # max 3 picks per symbol
+                direction = (p.get("direction", "") or "").upper()
+                entry = float(p.get("entry_price", 0) or 0)
+                tp = float(p.get("take_profit", p.get("tp_price", 0)) or 0)
+                sl = float(p.get("stop_loss", p.get("sl_price", 0)) or 0)
+                sys_name = p.get("system_id", p.get("source_system", p.get("system", "?")))
+                window = _entry_window_analysis(p, live)
+
+                pick_line = (
+                    f"   └ {window['emoji']} **{direction}** by {sys_name}: "
+                    f"Entry {_fmt_price_bot(entry)}"
+                )
+                if tp:
+                    pick_line += f" → TP {_fmt_price_bot(tp)}"
+                if sl:
+                    pick_line += f" / SL {_fmt_price_bot(sl)}"
+                pick_line += f" | {window['verdict']} ({window['pnl_pct']:+.2f}%)"
+                line += "\n" + pick_line
+        else:
+            line += "\n   └ No active picks for this symbol"
+
+        lines.append(line)
+
+    await loading.delete()
+
+    embed = discord.Embed(
+        title=f"💰 Live Price Check — {len(symbol_list)} Symbol(s)",
+        description="\n\n".join(lines),
+        color=0x06b6d4,
+    )
+    now_est = datetime.now(timezone(timedelta(hours=-5))).strftime("%b %d %I:%M%p EST")
+    embed.set_footer(text=f"Binance + Yahoo Finance | {now_est}")
+    await ctx.send(embed=embed)
+
+
+# ─────────────────────────────────────────────────────────────────
 # Hourly Auto-Announce — New Quant Lab Commands
 # ─────────────────────────────────────────────────────────────────
 
@@ -2075,7 +2643,7 @@ async def hourly_quant_announce():
 @bot.event
 async def on_ready():
     print(f'{bot.user} logged in | ML Channel: {ML_CHANNEL_ID}')
-    print(f'Commands: !refresh, !dashboard, !status, !update, !fc-pro, !fc-bundle, !fc-baby, !fc-fresh')
+    print(f'Commands: !refresh, !dashboard, !status, !update, !fc-pro, !fc-bundle, !fc-baby, !fc-fresh, !bestpicks, !check')
     print(f'Quant Lab: !edge, !regime, !stress, !ruin, !gems, !compliance, !alerts, !walkforward, !quant-help')
     bot.loop.create_task(hourly_quant_announce())
 

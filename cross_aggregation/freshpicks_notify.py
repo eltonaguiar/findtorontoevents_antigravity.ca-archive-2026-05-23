@@ -267,6 +267,33 @@ def send_fresh_pick(
         except Exception:
             pass
 
+    # Entry window analysis — show if current price is still near entry
+    cur_price = pick.get("current_price", 0)
+    if cur_price and entry and tp:
+        dir_up = direction in ("LONG", "BUY")
+        if dir_up:
+            pnl_from_entry = (cur_price - entry) / entry * 100
+            room_to_tp = max(0, (tp - cur_price) / (tp - entry) * 100) if tp != entry else 0
+        else:
+            pnl_from_entry = (entry - cur_price) / entry * 100
+            room_to_tp = max(0, (cur_price - tp) / (entry - tp) * 100) if tp != entry else 0
+
+        if pnl_from_entry < -1:
+            window_emoji, window_text = "\U0001f7e1", f"Dipped {pnl_from_entry:+.1f}% (better entry!)"
+        elif abs(pnl_from_entry) <= 1:
+            window_emoji, window_text = "\U0001f7e2", f"At entry ({pnl_from_entry:+.1f}%) — ideal!"
+        elif pnl_from_entry <= 3:
+            window_emoji, window_text = "\U0001f7e2", f"Confirmed {pnl_from_entry:+.1f}% — still OK"
+        elif pnl_from_entry <= 5:
+            window_emoji, window_text = "\U0001f7e1", f"Running {pnl_from_entry:+.1f}% — late entry"
+        else:
+            window_emoji, window_text = "\U0001f534", f"Moved {pnl_from_entry:+.1f}% — consider waiting"
+        fields.append({
+            "name": f"{window_emoji} Entry Window",
+            "value": f"{window_text} | Room to TP: **{room_to_tp:.0f}%**",
+            "inline": False,
+        })
+
     # Gate-enriched fields: regime context + agreement
     if pick.get("fear_greed") is not None:
         fng = pick["fear_greed"]

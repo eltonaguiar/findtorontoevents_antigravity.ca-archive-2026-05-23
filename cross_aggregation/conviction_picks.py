@@ -456,10 +456,25 @@ def _build_conviction_embed(pick: dict) -> dict:
             "inline": True,
         })
     if pick.get("room_used") is not None:
+        room_left = 100 - pick["room_used"]
         fields.append({
             "name": "Entry Room Left",
-            "value": f"`{100 - pick['room_used']:.0f}%`",
+            "value": f"`{room_left:.0f}%`",
             "inline": True,
+        })
+        # Entry window verdict
+        if room_left >= 80:
+            window_line = "\U0001f7e2 **Ideal entry** — price near original level"
+        elif room_left >= 60:
+            window_line = "\U0001f7e2 **Good entry** — confirmed direction, plenty of room"
+        elif room_left >= 40:
+            window_line = "\U0001f7e1 **OK entry** — halfway to target"
+        else:
+            window_line = "\U0001f534 **Late entry** — most of the move already happened"
+        fields.append({
+            "name": "Entry Window",
+            "value": window_line,
+            "inline": False,
         })
 
     fields.append({
