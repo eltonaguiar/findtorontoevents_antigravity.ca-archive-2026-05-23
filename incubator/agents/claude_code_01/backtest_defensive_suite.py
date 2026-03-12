@@ -355,6 +355,7 @@ def _compute_stats(trades: list) -> dict:
         avg_bars = sum(t["bars_held"] for t in trades) / total
         trades_per_year = max(250 / max(avg_bars, 1), 1)
         sharpe = sharpe_per_trade * math.sqrt(trades_per_year)
+        sharpe = max(-99.99, min(99.99, sharpe))
     else:
         sharpe = 0.0
 

@@ -160,9 +160,13 @@ def backtest_signals(signals_with_idx, prices, max_hold=30):
         mean_p = sum(pnls) / len(pnls)
         var_p = sum((p - mean_p) ** 2 for p in pnls) / (len(pnls) - 1)
         std_p = math.sqrt(var_p) if var_p > 0 else 0.001
-        sharpe_per_trade = mean_p / std_p
-        trades_per_year = max(len(pnls) * (365 / 500), 1)
-        sharpe = sharpe_per_trade * math.sqrt(trades_per_year)
+        if std_p < 0.001:
+            sharpe = 0.0
+        else:
+            sharpe_per_trade = mean_p / std_p
+            trades_per_year = max(len(pnls) * (365 / 500), 1)
+            sharpe = sharpe_per_trade * math.sqrt(trades_per_year)
+            sharpe = max(-99.99, min(99.99, sharpe))
     else:
         sharpe = 0
 

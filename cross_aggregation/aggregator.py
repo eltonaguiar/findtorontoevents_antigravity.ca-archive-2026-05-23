@@ -18,6 +18,7 @@ import pathlib
 import sys
 import time
 import datetime as dt
+import urllib.request
 from collections import defaultdict, Counter
 from typing import List, Dict, Tuple, Optional
 
@@ -520,6 +521,123 @@ def _extract_strategy(pick: dict) -> str:
     if isinstance(dna, str) and dna:
         return dna
     return ""
+
+
+# ---------------------------------------------------------------------------
+# Conflict Winner Tracking — logs which systems were right when they disagree
+# ---------------------------------------------------------------------------
+CONFLICT_LOG = REPO_ROOT / "cross_aggregation" / "data" / "conflict_history.json"
+
+
+def _log_conflicts(conflicts: List[Dict]) -> None:
+    """Append new conflicts to the conflict history log for winner tracking."""
+    now_iso = dt.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
+    history = []
+    if CONFLICT_LOG.exists():
+        try:
+            history = json.loads(CONFLICT_LOG.read_text())
+        except Exception:
+            history = []
+
+    for c in conflicts:
+        # Deduplicate: skip if same symbol conflict was logged in last 4 hours
+        recent = [h for h in history if h["symbol"] == c["symbol"]
+                  and h.get("status") == "OPEN"]
+        if recent:
+            last_ts = recent[-1].get("logged_at", "")
+            if last_ts:
+                try:
+                    last_dt = dt.datetime.fromisoformat(last_ts.replace("Z", "+00:00"))
+                    if (dt.datetime.now(dt.timezone.utc) - last_dt).total_seconds() < 4 * 3600:
+                        continue
+                except Exception:
+                    pass
+
+        # Fetch current price for later comparison
+        price = None
+        sym = c["symbol"]
+        for base in ["https://api.binance.com", "https://api.binance.us"]:
+            try:
+                url = f"{base}/api/v3/ticker/price?symbol={sym}"
+                req = urllib.request.Request(url, headers={"User-Agent": "ConflictTracker/1.0"})
+                data = json.loads(urllib.request.urlopen(req, timeout=5).read())
+                price = float(data.get("price", 0))
+                break
+            except Exception:
+                continue
+
+        history.append({
+            "symbol": sym,
+            "logged_at": now_iso,
+            "entry_price": price,
+            "long_systems": c["long_systems"],
+            "short_systems": c["short_systems"],
+            "status": "OPEN",
+            "winner_dir": None,
+            "winner_systems": None,
+            "resolved_at": None,
+            "resolution_price": None,
+            "pnl_pct": None,
+        })
+
+    # Resolve open conflicts: check if price moved >1.5% in either direction
+    for entry in history:
+        if entry.get("status") != "OPEN" or not entry.get("entry_price"):
+            continue
+        sym = entry["symbol"]
+        current_price = None
+        for base in ["https://api.binance.com", "https://api.binance.us"]:
+            try:
+                url = f"{base}/api/v3/ticker/price?symbol={sym}"
+                req = urllib.request.Request(url, headers={"User-Agent": "ConflictTracker/1.0"})
+                data = json.loads(urllib.request.urlopen(req, timeout=5).read())
+                current_price = float(data.get("price", 0))
+                break
+            except Exception:
+                continue
+        if not current_price:
+            continue
+
+        pnl_pct = ((current_price - entry["entry_price"]) / entry["entry_price"]) * 100
+        # Resolve if >1.5% move or >48h elapsed
+        age_hours = 0
+        try:
+            logged = dt.datetime.fromisoformat(entry["logged_at"].replace("Z", "+00:00"))
+            age_hours = (dt.datetime.now(dt.timezone.utc) - logged).total_seconds() / 3600
+        except Exception:
+            pass
+
+        if abs(pnl_pct) > 1.5 or age_hours > 48:
+            entry["status"] = "RESOLVED"
+            entry["resolved_at"] = now_iso
+            entry["resolution_price"] = current_price
+            entry["pnl_pct"] = round(pnl_pct, 4)
+            if pnl_pct > 0.5:
+                entry["winner_dir"] = "LONG"
+                entry["winner_systems"] = entry["long_systems"]
+            elif pnl_pct < -0.5:
+                entry["winner_dir"] = "SHORT"
+                entry["winner_systems"] = entry["short_systems"]
+            else:
+                entry["winner_dir"] = "DRAW"
+                entry["winner_systems"] = []
+
+    # Keep last 500 entries max
+    history = history[-500:]
+    CONFLICT_LOG.parent.mkdir(parents=True, exist_ok=True)
+    CONFLICT_LOG.write_text(json.dumps(history, indent=2))
+
+    # Print summary
+    resolved = [h for h in history if h["status"] == "RESOLVED"]
+    if resolved:
+        system_wins = {}
+        for r in resolved:
+            for s in (r.get("winner_systems") or []):
+                system_wins[s] = system_wins.get(s, 0) + 1
+        if system_wins:
+            top = sorted(system_wins.items(), key=lambda x: -x[1])[:5]
+            print(f"  [CONFLICT TRACKER] {len(resolved)} resolved conflicts. Top winners: "
+                  + ", ".join(f"{s}({w})" for s, w in top))
 
 
 def aggregate() -> List[Dict]:
@@ -1051,6 +1169,8 @@ def aggregate() -> List[Dict]:
         print(f"Conflicts blocked: {len(conflicts)}")
         for c in conflicts[:5]:
             print(f"  {c['symbol']}: LONG={c['long_systems']} vs SHORT={c['short_systems']}")
+        # ── Log conflicts for winner tracking ──
+        _log_conflicts(conflicts)
     print(f"Output: {output_path}")
     print(f"{'='*60}\n")
 

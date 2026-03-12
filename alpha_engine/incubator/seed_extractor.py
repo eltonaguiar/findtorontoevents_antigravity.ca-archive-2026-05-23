@@ -106,13 +106,15 @@ def _compute_from_picks(conn: sqlite3.Connection, min_closed: int) -> list[dict]
         ).fetchall()
         pnl_arr = np.array([p[0] for p in pnls if p[0] is not None])
 
-        if len(pnl_arr) > 1 and pnl_arr.std() > 0:
-            d["sharpe"] = round(float(pnl_arr.mean() / pnl_arr.std() * np.sqrt(252)), 3)
+        if len(pnl_arr) > 1 and pnl_arr.std() > 0.001:
+            raw_sharpe = float(pnl_arr.mean() / pnl_arr.std() * np.sqrt(252))
+            d["sharpe"] = round(max(-99.99, min(99.99, raw_sharpe)), 3)
             downside = pnl_arr[pnl_arr < 0]
-            d["sortino"] = round(float(
+            raw_sortino = float(
                 pnl_arr.mean() / downside.std() * np.sqrt(252)
-                if len(downside) > 0 and downside.std() > 0 else d["sharpe"]
-            ), 3)
+                if len(downside) > 0 and downside.std() > 0.001 else d["sharpe"]
+            )
+            d["sortino"] = round(max(-99.99, min(99.99, raw_sortino)), 3)
         else:
             d["sharpe"] = 0.0
             d["sortino"] = 0.0

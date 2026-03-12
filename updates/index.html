@@ -97,6 +97,67 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: March 12, 2026 - Massive Fix Sweep: 6 Bugs + Conflict Tracker -->
+    <div class="update-entry" style="--dot-color: #22c55e;"
+      data-tags="bug-fix,ml-pnl,sharpe,timestamps,conflict-tracking,scoring,dashboard" data-category="trading"
+      data-types="fix,feature,improvement">
+      <div class="update-date">Mar 12, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-fix">6 Fixes</span>
+        <span class="badge badge-feature">New Feature</span>
+        Massive Fix Sweep: ML PnL Bug, Sharpe Overflow, Conflict Winner Tracking, Scoring Rebalance
+      </div>
+      <div class="update-body">
+
+        <h4 style="color:#22c55e; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px;">
+          Bugs Fixed (6 total, deployed by 4 parallel agents)
+        </h4>
+        <table style="width:100%; border-collapse:collapse; margin:8px 0; font-size:0.88em;">
+          <tr style="border-bottom:1px solid #2a2a3e; background:#1a1a2e;">
+            <th style="text-align:left; padding:4px;">Bug</th>
+            <th style="text-align:left; padding:4px;">Impact</th>
+            <th style="text-align:center; padding:4px;">Status</th>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:4px;"><strong>ML PnL = 0% (82+ trades)</strong></td>
+            <td style="padding:4px;">5 ML systems never computed pnl_pct. Fixed in validator.py + signal_tracker.py + backfill for existing trades.</td>
+            <td style="text-align:center; padding:4px; color:#22c55e;">FIXED</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:4px;"><strong>Sharpe = 5.19 quadrillion</strong></td>
+            <td style="padding:4px;">Division by near-zero std dev. Added guards + cap to [-99.99, +99.99] across 9 files.</td>
+            <td style="text-align:center; padding:4px; color:#22c55e;">FIXED</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:4px;"><strong>116+ closed picks missing timestamps</strong></td>
+            <td style="padding:4px;">Expanded exit timestamp fallback chain. Added closed_at to Alpha Engine, Claws of Doom, Paper Trading close handlers.</td>
+            <td style="text-align:center; padding:4px; color:#22c55e;">FIXED</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:4px;"><strong>getTrustTier substring bug</strong></td>
+            <td style="padding:4px;">keltner_doge got PROVEN (w=0.9) instead of DEMOTED (w=0.15). Fixed with merged longest-match lookup. QA verified.</td>
+            <td style="text-align:center; padding:4px; color:#22c55e;">FIXED</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:4px;"><strong>Conflict scoring too weak</strong></td>
+            <td style="padding:4px;">Increased no-conflict weight 10% to 20% + added 0.7x multiplicative penalty. Conflicted picks now lose ~50% score.</td>
+            <td style="text-align:center; padding:4px; color:#22c55e;">FIXED</td>
+          </tr>
+          <tr>
+            <td style="padding:4px;"><strong>No conflict winner tracking</strong></td>
+            <td style="padding:4px;">NEW: Logs which systems are right when they disagree. Resolves after >1.5% move or 48h. Tracks system-level win counts.</td>
+            <td style="text-align:center; padding:4px; color:#60a5fa;">NEW</td>
+          </tr>
+        </table>
+
+        <h4 style="color:#f59e0b; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px;">
+          Conflict Winner Tracking (New Feature)
+        </h4>
+        <p>When trading systems disagree on direction (e.g., Battleground says LONG BTC, Rapid Fire says SHORT), we now track who was right. The aggregator logs each conflict with entry price, then resolves it when the market moves >1.5%. Over time, this builds a "trust scoreboard" showing which systems to follow in disagreements.</p>
+        <p>Data: <code>cross_aggregation/data/conflict_history.json</code> | Runs automatically every aggregation cycle.</p>
+      </div>
+    </div>
+
     <!-- Update: March 11, 2026 - getTrustTier Bug Fix -->
     <div class="update-entry" style="--dot-color: #ef4444;"
       data-tags="audit,dashboard,trust-tier,keltner,scoring,bug-fix" data-category="trading"
