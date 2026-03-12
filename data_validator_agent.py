@@ -157,8 +157,8 @@ class DataValidatorConfig:
     quality_check_window_hours: int = 24  # 24 hours for quality analysis
 
     # API Keys
-    coingecko_api_key: str = "CG-gYjRbGZZoUcGe8LwAxsXxjeT"
-    cryptocompare_api_key: str = "25ed315527a9858bdbeefa30084e4e22ec4e619c2d617059cfef2f8be8ecc67c"
+    coingecko_api_key: str = os.getenv('COINGECKO_API_KEY', '')
+    cryptocompare_api_key: str = os.getenv('CRYPTOCOMPARE_API_KEY', '')
 
     # Alerting
     alert_cooldown_minutes: int = 5  # Prevent alert spam

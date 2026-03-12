@@ -6,8 +6,8 @@ import sys
 
 # Set environment variables for testing
 os.environ['PRIMARY_EXCHANGE'] = 'FREE_DATA'
-os.environ['COINGECKO_API_KEY'] = 'CG-gYjRbGZZoUcGe8LwAxsXxjeT'
-os.environ['CRYPTOCOMPARE_API_KEY'] = '25ed315527a9858bdbeefa30084e4e22ec4e619c2d617059cfef2f8be8ecc67c'
+os.environ.setdefault('COINGECKO_API_KEY', '')
+os.environ.setdefault('CRYPTOCOMPARE_API_KEY', '')
 
 # Add the bot to path
 sys.path.insert(0, '/root/.openclaw/workspace')

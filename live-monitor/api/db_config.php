@@ -14,7 +14,7 @@ $dbname     = 'ejaguiar1_stocks';
 
 // API Keys for real-time data sources
 $FREECRYPTO_API_KEY    = 'qb8ddikglknpseumlz4w';
-$CURRENCYLAYER_API_KEY = 'd7ea1ac2fe1deb49ed6f8e07c882b341';
+$CURRENCYLAYER_API_KEY = getenv('CURRENCY_LAYER_API_KEY') ?: '';
 $FINNHUB_API_KEY       = 'cvstlkhr01qhup0t0j7gcvstlkhr01qhup0t0j80';
 
 // Sports Betting — separate database (same admin user on torontoevent.net)

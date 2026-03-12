@@ -25,11 +25,11 @@ from pathlib import Path
 # ---------------------------------------------------------------------------
 # API KEYS
 # ---------------------------------------------------------------------------
-COINGECKO_KEY = "CG-gYjRbGZZoUcGe8LwAxsXxjeT"
-CRYPTOCOMPARE_KEY = "qb8ddikglknpseumlz4w"
-COINDESK_KEY = "25ed315527a9858bdbeefa30084e4e22ec4e619c2d617059cfef2f8be8ecc67c"
-CRYPTOSCAN_KEY = "cryptoscan2026"
-CURRENCYLAYER_KEY = "d7ea1ac2fe1deb49ed6f8e07c882b341"
+COINGECKO_KEY = os.getenv('COINGECKO_API_KEY', '')
+CRYPTOCOMPARE_KEY = os.getenv('CRYPTOCOMPARE_API_KEY', '')
+COINDESK_KEY = os.getenv('COINDESK_API_KEY', '')
+CRYPTOSCAN_KEY = os.getenv('CRYPTOSCAN_API_KEY', '')
+CURRENCYLAYER_KEY = os.getenv('CURRENCY_LAYER_API_KEY', '')
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 DATA_DIR = SCRIPT_DIR / "data"

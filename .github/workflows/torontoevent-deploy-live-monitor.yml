@@ -25,11 +25,13 @@ jobs:
         env:
           TORONTOEVENT_DB_PASS: ${{ secrets.TORONTOEVENT_DB_PASS }}
           TORONTOEVENT_DB_USER: ${{ secrets.TORONTOEVENT_DB_USER }}
+          CURRENCY_LAYER_API_KEY: ${{ secrets.CURRENCY_LAYER_API_KEY }}
         run: |
           python3 - <<'PYEOF'
           import os
           db_user = os.environ.get('TORONTOEVENT_DB_USER', 'admin')
           db_pass = os.environ.get('TORONTOEVENT_DB_PASS', '')
+          cl_key  = os.environ.get('CURRENCY_LAYER_API_KEY', '')
 
           config = f"""<?php
           /**
@@ -46,7 +48,7 @@ jobs:
 
           // API Keys for real-time data sources
           $FREECRYPTO_API_KEY    = 'qb8ddikglknpseumlz4w';
-          $CURRENCYLAYER_API_KEY = 'd7ea1ac2fe1deb49ed6f8e07c882b341';
+          $CURRENCYLAYER_API_KEY = '{cl_key}';
           $FINNHUB_API_KEY       = 'cvstlkhr01qhup0t0j7gcvstlkhr01qhup0t0j80';
 
           // Sports Betting — separate database (same admin user on torontoevent.net)

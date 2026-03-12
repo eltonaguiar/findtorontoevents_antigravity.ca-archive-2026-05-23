@@ -50,9 +50,9 @@ class Config:
     PRIMARY_EXCHANGE: str = os.getenv('PRIMARY_EXCHANGE', 'FREE_DATA')  # FREE_DATA, COINBASE, KRAKEN, KUCOIN
     
     # FREE Data Source API Keys (provided - no exchange account needed!)
-    COINGECKO_API_KEY: str = os.getenv('COINGECKO_API_KEY', 'CG-gYjRbGZZoUcGe8LwAxsXxjeT')
-    CRYPTOCOMPARE_API_KEY: str = os.getenv('CRYPTOCOMPARE_API_KEY', '25ed315527a9858bdbeefa30084e4e22ec4e619c2d617059cfef2f8be8ecc67c')
-    CURRENCY_LAYER_API_KEY: str = os.getenv('CURRENCY_LAYER_API_KEY', 'd7ea1ac2fe1deb49ed6f8e07c882b341')
+    COINGECKO_API_KEY: str = os.getenv('COINGECKO_API_KEY', '')
+    CRYPTOCOMPARE_API_KEY: str = os.getenv('CRYPTOCOMPARE_API_KEY', '')
+    CURRENCY_LAYER_API_KEY: str = os.getenv('CURRENCY_LAYER_API_KEY', '')
     
     # Exchange API Keys (optional - use if you have them)
     COINBASE_API_KEY: str = os.getenv('COINBASE_API_KEY', '')
@@ -410,7 +410,7 @@ class FreeDataFetcher:
             }
             
             # Add API key if available (increases rate limits)
-            if self.coingecko_key and self.coingecko_key != 'CG-gYjRbGZZoUcGe8LwAxsXxjeT':
+            if self.coingecko_key:
                 params['x_cg_demo_api_key'] = self.coingecko_key
             
             response = requests.get(url, params=params, timeout=10)
@@ -494,7 +494,7 @@ class FreeDataFetcher:
                 'interval': 'daily'
             }
             
-            if self.coingecko_key and self.coingecko_key != 'CG-gYjRbGZZoUcGe8LwAxsXxjeT':
+            if self.coingecko_key:
                 params['x_cg_demo_api_key'] = self.coingecko_key
             
             response = requests.get(url, params=params, timeout=15)

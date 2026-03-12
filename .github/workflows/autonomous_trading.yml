@@ -57,10 +57,10 @@ jobs:
         # FREE DATA MODE - No exchange account needed!
         PRIMARY_EXCHANGE: 'FREE_DATA'
         
-        # Pre-configured FREE API Keys (hardcoded for autonomous operation)
-        COINGECKO_API_KEY: 'CG-gYjRbGZZoUcGe8LwAxsXxjeT'
-        CRYPTOCOMPARE_API_KEY: '25ed315527a9858bdbeefa30084e4e22ec4e619c2d617059cfef2f8be8ecc67c'
-        CURRENCY_LAYER_API_KEY: 'd7ea1ac2fe1deb49ed6f8e07c882b341'
+        # API Keys from GitHub Secrets
+        COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
+        CRYPTOCOMPARE_API_KEY: ${{ secrets.CRYPTOCOMPARE_API_KEY }}
+        CURRENCY_LAYER_API_KEY: ${{ secrets.CURRENCY_LAYER_API_KEY }}
         
         # Paper trading mode (simulated - no real money)
         DRY_RUN: 'true'

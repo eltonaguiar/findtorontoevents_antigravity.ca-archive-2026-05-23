@@ -61,10 +61,10 @@ jobs:
         # Set primary data source (FREE_DATA requires NO API keys!)
         PRIMARY_EXCHANGE: ${{ github.event.inputs.data_source || 'FREE_DATA' }}
         
-        # FREE Data Source API Keys (pre-configured - no action needed!)
-        COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY || 'CG-gYjRbGZZoUcGe8LwAxsXxjeT' }}
-        CRYPTOCOMPARE_API_KEY: ${{ secrets.CRYPTOCOMPARE_API_KEY || '25ed315527a9858bdbeefa30084e4e22ec4e619c2d617059cfef2f8be8ecc67c' }}
-        CURRENCY_LAYER_API_KEY: ${{ secrets.CURRENCY_LAYER_API_KEY || 'd7ea1ac2fe1deb49ed6f8e07c882b341' }}
+        # FREE Data Source API Keys (set these in repo secrets)
+        COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
+        CRYPTOCOMPARE_API_KEY: ${{ secrets.CRYPTOCOMPARE_API_KEY }}
+        CURRENCY_LAYER_API_KEY: ${{ secrets.CURRENCY_LAYER_API_KEY }}
         
         # Exchange API Keys (optional - only if you want to trade)
         COINBASE_API_KEY: ${{ secrets.COINBASE_API_KEY }}
@@ -97,4 +97,4 @@ jobs:
         git add trading_results.json || true
         git commit -m "Update trading results - ${{ github.event.inputs.data_source || 'FREE_DATA' }} - $(date -u +%Y-%m-%d_%H:%M)" || true
         git pull --rebase origin main || true
-        for i in 1 2 3; do git push && break || sleep 5; done
+        for _ in 1 2 3; do git push && break || sleep 5; done

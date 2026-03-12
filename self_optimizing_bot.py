@@ -44,8 +44,8 @@ class Config:
     PRIMARY_EXCHANGE: str = os.getenv('PRIMARY_EXCHANGE', 'FREE_DATA')
     
     # FREE Data Source API Keys
-    COINGECKO_API_KEY: str = os.getenv('COINGECKO_API_KEY', 'CG-gYjRbGZZoUcGe8LwAxsXxjeT')
-    CRYPTOCOMPARE_API_KEY: str = os.getenv('CRYPTOCOMPARE_API_KEY', '25ed315527a9858bdbeefa30084e4e22ec4e619c2d617059cfef2f8be8ecc67c')
+    COINGECKO_API_KEY: str = os.getenv('COINGECKO_API_KEY', '')
+    CRYPTOCOMPARE_API_KEY: str = os.getenv('CRYPTOCOMPARE_API_KEY', '')
     
     # Adaptive parameters (auto-tuned)
     INITIAL_CAPITAL: float = float(os.getenv('INITIAL_CAPITAL', '10000'))

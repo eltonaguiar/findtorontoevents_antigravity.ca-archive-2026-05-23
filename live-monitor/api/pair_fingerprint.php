@@ -1304,7 +1304,8 @@ function _pf_get_current_price($pair, $class, $meme_conn) {
         $base = substr($pair, 0, 3);
         $quote = substr($pair, 3, 3);
         if ($quote === '') { $quote = 'USD'; }
-        $url = 'http://api.currencylayer.com/live?access_key=d7ea1ac2fe1deb49ed6f8e07c882b341&currencies=' . $quote . '&source=' . $base;
+        global $CURRENCYLAYER_API_KEY;
+        $url = 'http://api.currencylayer.com/live?access_key=' . $CURRENCYLAYER_API_KEY . '&currencies=' . $quote . '&source=' . $base;
         $ctx = stream_context_create(array('http' => array('timeout' => 5)));
         $raw = @file_get_contents($url, false, $ctx);
         if ($raw) {

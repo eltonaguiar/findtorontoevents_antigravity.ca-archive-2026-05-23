@@ -26,8 +26,8 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 # API Keys (free tiers)
-COINGECKO_KEY = 'CG-gYjRbGZZoUcGe8LwAxsXxjeT'
-CRYPTOCOMPARE_KEY = '25ed315527a9858bdbeefa30084e4e22ec4e619c2d617059cfef2f8be8ecc67c'
+COINGECKO_KEY = os.getenv('COINGECKO_API_KEY', '')
+CRYPTOCOMPARE_KEY = os.getenv('CRYPTOCOMPARE_API_KEY', '')
 
 class RealTimeBattleTester:
     """

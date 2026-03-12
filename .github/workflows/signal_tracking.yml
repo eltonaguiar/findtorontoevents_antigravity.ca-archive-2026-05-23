@@ -51,8 +51,8 @@ jobs:
     - name: 🎯 Run Signal Tracking & Validation
       env:
         PRIMARY_EXCHANGE: 'FREE_DATA'
-        COINGECKO_API_KEY: 'CG-gYjRbGZZoUcGe8LwAxsXxjeT'
-        CRYPTOCOMPARE_API_KEY: '25ed315527a9858bdbeefa30084e4e22ec4e619c2d617059cfef2f8be8ecc67c'
+        COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
+        CRYPTOCOMPARE_API_KEY: ${{ secrets.CRYPTOCOMPARE_API_KEY }}
         
       run: |
         echo "🎯 Signal Tracking & Validation System"
