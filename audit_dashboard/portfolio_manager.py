@@ -2303,6 +2303,8 @@ def passes_firewall(p, regime="NEUTRAL"):
         binom_result = binomial_exact_test(wins, fwd_trades, null_wr=0.50)
         p["_binom_p"] = binom_result["p_value"]
         p["_binom_significant"] = binom_result["significant"]
+        if fwd_trades < 20:
+            z_result = strategy_z_score_test(fwd_wr, fwd_trades, null_wr=50.0)
         p["_z_min_trades"] = z_result["min_trades_needed"]
 
     # Tier 1: PROVEN — forward-tested + in our validated list + statistically significant
