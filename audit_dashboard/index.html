@@ -480,6 +480,7 @@ a:hover { text-decoration: underline; }
   <button class="tab-btn" data-tab="performance">Performance</button>
   <button class="tab-btn" data-tab="warnings" id="tab-btn-warnings" style="display:none">Warnings</button>
   <button class="tab-btn" data-tab="audit">Audit Log</button>
+  <button class="tab-btn" data-tab="scoretracker" style="color:var(--yellow)">Score Tracker</button>
   <button class="tab-btn" data-tab="links">Links</button>
 </div>
 
@@ -509,6 +510,21 @@ a:hover { text-decoration: underline; }
 <div id="tab-performance" class="tab-content"></div>
 <div id="tab-warnings" class="tab-content"></div>
 <div id="tab-audit" class="tab-content"></div>
+<div id="tab-scoretracker" class="tab-content">
+  <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:20px;margin-bottom:16px">
+    <h3 style="margin-bottom:8px;color:var(--yellow)">Score Tracker — What-If Performance</h3>
+    <p style="font-size:13px;color:var(--text-dim);margin-bottom:12px">Every 15 minutes, the dashboard snapshots the top-scored picks. This tracker shows how those picks performed over time — answering "what if you traded the top picks by score?"</p>
+    <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap">
+      <button id="st-clear" style="background:var(--card);color:var(--red);border:1px solid var(--red);border-radius:6px;padding:5px 12px;font-size:12px;cursor:pointer">Clear History</button>
+      <button id="st-export" style="background:var(--card);color:var(--cyan);border:1px solid var(--cyan);border-radius:6px;padding:5px 12px;font-size:12px;cursor:pointer">Export CSV</button>
+      <span id="st-count" style="font-size:12px;color:var(--text-dim);align-self:center;margin-left:auto"></span>
+    </div>
+    <div id="st-summary" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:20px"></div>
+    <div id="st-equity-chart" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:16px;margin-bottom:16px;min-height:180px"></div>
+    <h4 style="color:var(--text);margin-bottom:8px;font-size:14px">Snapshot History (newest first)</h4>
+    <div id="st-timeline" style="max-height:600px;overflow-y:auto"></div>
+  </div>
+</div>
 <div id="tab-links" class="tab-content">
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px;padding:8px 0">
     <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:18px">
@@ -4670,6 +4686,176 @@ init();
   document.addEventListener('mouseout', function(e) {
     const icon = e.target.closest('.sys-desc-tip');
     if (icon) tip.style.display = 'none';
+  });
+})();
+</script>
+
+<!-- Score Tracker: snapshot top picks & track what-if performance -->
+<script>
+(function(){
+  const ST_KEY = 'antigravity_score_snapshots';
+  const MAX_SNAPSHOTS = 500;
+  const TOP_N = 10;
+
+  function getSnapshots() {
+    try { return JSON.parse(localStorage.getItem(ST_KEY) || '[]'); } catch { return []; }
+  }
+  function saveSnapshots(snaps) {
+    while (snaps.length > MAX_SNAPSHOTS) snaps.shift();
+    localStorage.setItem(ST_KEY, JSON.stringify(snaps));
+  }
+
+  function takeSnapshot() {
+    const active = (D.picks?.active || []).slice();
+    if (!active.length) return;
+    const now = new Date();
+    const nowISO = now.toISOString();
+    const snaps = getSnapshots();
+    if (snaps.length > 0) {
+      const last = new Date(snaps[snaps.length - 1].ts);
+      if ((now - last) < 10 * 60 * 1000) return;
+    }
+    active.forEach(p => {
+      const _now = Date.now();
+      if (p.timestamp) {
+        const t = new Date(p.timestamp).getTime();
+        if (!isNaN(t)) p.age_hours = Math.max(0, (_now - t) / 3600000);
+      }
+      const result = computeScore(p);
+      p._score = result.score;
+    });
+    active.sort((a, b) => (b._score || 0) - (a._score || 0));
+    const topPicks = active.slice(0, TOP_N).map(p => ({
+      sym: p.symbol, dir: p.direction, score: p._score || 0,
+      entry: parseFloat(p.entry_price) || 0, tp: parseFloat(p.take_profit) || 0,
+      sl: parseFloat(p.stop_loss) || 0, pnl: p.pnl_pct ?? 0, conf: p.confidence ?? 0,
+      strat: p.strategy || '?', sys: p.source_system || '?', tier: p.trust_tier || '?'
+    }));
+    snaps.push({ ts: nowISO, picks: topPicks });
+    saveSnapshots(snaps);
+  }
+
+  function calcWhatIf(snaps) {
+    if (snaps.length < 2) return { totalPnl: 0, wins: 0, losses: 0, trades: 0, wr: '0.0', bestPick: null, worstPick: null };
+    let totalPnl = 0, wins = 0, losses = 0, trades = 0;
+    let bestPick = null, worstPick = null;
+    snaps.forEach((snap, idx) => {
+      if (idx === snaps.length - 1) return;
+      const laterSnap = snaps[Math.min(idx + 4, snaps.length - 1)];
+      snap.picks.forEach(pick => {
+        const laterPick = laterSnap.picks.find(p => p.sym === pick.sym);
+        if (laterPick && pick.entry > 0) {
+          const pnlDelta = laterPick.pnl - pick.pnl;
+          totalPnl += pnlDelta; trades++;
+          if (pnlDelta > 0) wins++;
+          else if (pnlDelta < 0) losses++;
+          if (!bestPick || pnlDelta > bestPick.pnl) bestPick = { sym: pick.sym, pnl: pnlDelta, ts: snap.ts };
+          if (!worstPick || pnlDelta < worstPick.pnl) worstPick = { sym: pick.sym, pnl: pnlDelta, ts: snap.ts };
+        }
+      });
+    });
+    return { totalPnl: totalPnl.toFixed(3), wins, losses, trades, wr: trades > 0 ? (wins / trades * 100).toFixed(1) : '0.0', bestPick, worstPick };
+  }
+
+  function renderScoreTracker() {
+    const snaps = getSnapshots();
+    el('st-count').textContent = snaps.length + ' snapshots stored (' + (snaps.length > 0 ? new Date(snaps[0].ts).toLocaleDateString() + ' - ' + new Date(snaps[snaps.length-1].ts).toLocaleDateString() : 'none') + ')';
+    const wif = calcWhatIf(snaps);
+    const pnlColor = parseFloat(wif.totalPnl) >= 0 ? 'var(--green)' : 'var(--red)';
+    el('st-summary').innerHTML = `
+      <div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:14px;text-align:center">
+        <div style="font-size:11px;color:var(--text-dim);text-transform:uppercase">Cumulative PnL</div>
+        <div style="font-size:24px;font-weight:700;color:${pnlColor};margin-top:4px">${wif.totalPnl}%</div>
+      </div>
+      <div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:14px;text-align:center">
+        <div style="font-size:11px;color:var(--text-dim);text-transform:uppercase">Win Rate</div>
+        <div style="font-size:24px;font-weight:700;color:var(--cyan);margin-top:4px">${wif.wr}%</div>
+        <div style="font-size:11px;color:var(--text-dim)">${wif.wins}W / ${wif.losses}L / ${wif.trades} total</div>
+      </div>
+      <div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:14px;text-align:center">
+        <div style="font-size:11px;color:var(--text-dim);text-transform:uppercase">Best Pick</div>
+        <div style="font-size:16px;font-weight:700;color:var(--green);margin-top:4px">${wif.bestPick ? wif.bestPick.sym + ' +' + wif.bestPick.pnl.toFixed(2) + '%' : 'N/A'}</div>
+      </div>
+      <div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:14px;text-align:center">
+        <div style="font-size:11px;color:var(--text-dim);text-transform:uppercase">Worst Pick</div>
+        <div style="font-size:16px;font-weight:700;color:var(--red);margin-top:4px">${wif.worstPick ? wif.worstPick.sym + ' ' + wif.worstPick.pnl.toFixed(2) + '%' : 'N/A'}</div>
+      </div>`;
+    if (snaps.length >= 2) {
+      let cumPnl = 0; const curve = [];
+      snaps.forEach((snap, idx) => {
+        if (idx === 0) { curve.push(0); return; }
+        const prev = snaps[idx - 1]; let delta = 0;
+        snap.picks.forEach(p => { const pp = prev.picks.find(pp => pp.sym === p.sym); if (pp) delta += (p.pnl - pp.pnl); });
+        cumPnl += delta; curve.push(cumPnl);
+      });
+      const maxV = Math.max(...curve.map(Math.abs), 0.01);
+      const barWidth = Math.max(2, Math.floor(600 / curve.length));
+      const chartH = 120, mid = chartH / 2;
+      let svg = `<svg width="100%" height="${chartH}" viewBox="0 0 ${curve.length * barWidth} ${chartH}" preserveAspectRatio="none">`;
+      svg += `<line x1="0" y1="${mid}" x2="${curve.length * barWidth}" y2="${mid}" stroke="#444" stroke-width="1"/>`;
+      curve.forEach((v, i) => {
+        const h = Math.abs(v) / maxV * (chartH / 2 - 4);
+        const y = v >= 0 ? mid - h : mid;
+        svg += `<rect x="${i * barWidth}" y="${y}" width="${Math.max(1, barWidth - 1)}" height="${Math.max(1, h)}" fill="${v >= 0 ? '#4caf50' : '#f44336'}" opacity="0.8"/>`;
+      });
+      svg += '</svg>';
+      el('st-equity-chart').innerHTML = `<div style="font-size:12px;color:var(--text-dim);margin-bottom:8px">Cumulative PnL curve (each bar = one snapshot interval)</div>${svg}`;
+    } else {
+      el('st-equity-chart').innerHTML = '<div style="text-align:center;color:var(--text-dim);padding:40px">Need at least 2 snapshots to show equity curve. Check back in ~30 min.</div>';
+    }
+    const reversed = [...snaps].reverse();
+    let html = '<div style="display:flex;flex-direction:column;gap:12px">';
+    reversed.slice(0, 50).forEach(snap => {
+      const dt = new Date(snap.ts);
+      const timeStr = dt.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true });
+      const avgScore = snap.picks.length ? (snap.picks.reduce((s, p) => s + p.score, 0) / snap.picks.length).toFixed(0) : 0;
+      const avgPnl = snap.picks.length ? (snap.picks.reduce((s, p) => s + p.pnl, 0) / snap.picks.length).toFixed(2) : '0.00';
+      const pnlC = parseFloat(avgPnl) >= 0 ? 'var(--green)' : 'var(--red)';
+      html += `<div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px">`;
+      html += `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">`;
+      html += `<span style="font-weight:600;font-size:13px;color:var(--text)">${timeStr}</span>`;
+      html += `<span style="font-size:12px">Avg Score: <span style="color:var(--yellow);font-weight:600">${avgScore}</span> | Avg PnL: <span style="color:${pnlC};font-weight:600">${avgPnl}%</span></span>`;
+      html += '</div><div style="display:flex;flex-wrap:wrap;gap:6px">';
+      snap.picks.forEach(p => {
+        const pc = p.pnl >= 0 ? 'var(--green)' : 'var(--red)';
+        const dirBg = (p.dir || '').toUpperCase().includes('SHORT') ? '#7c3aed33' : '#22c55e22';
+        html += `<div style="background:${dirBg};border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-size:11px;display:inline-flex;align-items:center;gap:4px" title="Strategy: ${p.strat}\nSystem: ${p.sys}\nTier: ${p.tier}\nEntry: ${p.entry}\nTP: ${p.tp} | SL: ${p.sl}">`;
+        html += `<span style="font-weight:600">${p.sym}</span>`;
+        html += `<span style="color:var(--text-dim)">${(p.dir || '?').substring(0, 1)}</span>`;
+        html += `<span style="background:var(--bg);border-radius:3px;padding:0 4px;color:var(--yellow);font-weight:600">${p.score}</span>`;
+        html += `<span style="color:${pc};font-weight:600">${p.pnl >= 0 ? '+' : ''}${p.pnl.toFixed(2)}%</span></div>`;
+      });
+      html += '</div></div>';
+    });
+    if (reversed.length > 50) html += `<div style="text-align:center;color:var(--text-dim);font-size:12px">... and ${reversed.length - 50} more snapshots</div>`;
+    html += '</div>';
+    el('st-timeline').innerHTML = html;
+  }
+
+  el('st-clear').addEventListener('click', () => {
+    if (confirm('Clear all score tracking history? This cannot be undone.')) {
+      localStorage.removeItem(ST_KEY);
+      renderScoreTracker();
+    }
+  });
+  el('st-export').addEventListener('click', () => {
+    const snaps = getSnapshots();
+    let csv = 'snapshot_time,rank,symbol,direction,score,entry,tp,sl,pnl_pct,confidence,strategy,system,trust_tier\n';
+    snaps.forEach(snap => {
+      snap.picks.forEach((p, i) => {
+        csv += `${snap.ts},${i+1},${p.sym},${p.dir},${p.score},${p.entry},${p.tp},${p.sl},${p.pnl},${p.conf},${p.strat},${p.sys},${p.tier}\n`;
+      });
+    });
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url;
+    a.download = 'score_tracker_' + new Date().toISOString().slice(0,10) + '.csv';
+    a.click(); URL.revokeObjectURL(url);
+  });
+
+  setTimeout(() => { takeSnapshot(); renderScoreTracker(); }, 3000);
+  document.querySelectorAll('[data-tab="scoretracker"]').forEach(btn => {
+    btn.addEventListener('click', renderScoreTracker);
   });
 })();
 </script>
