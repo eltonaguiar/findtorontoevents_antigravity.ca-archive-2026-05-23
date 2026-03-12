@@ -32,7 +32,9 @@ jobs:
           restore-keys: ml-bootstrap-
 
       - name: Install dependencies
-        run: pip install -r ml_battleground/requirements.txt
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r ml_battleground/requirements.txt
 
       - name: Run SUPERPOWERS Quick Bootstrap
         run: |
@@ -89,7 +91,9 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: pip install -r ml_battleground/requirements.txt
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r ml_battleground/requirements.txt
 
       - name: System A first ML scan
         run: |
@@ -123,7 +127,9 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: pip install -r ml_battleground/requirements.txt
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r ml_battleground/requirements.txt
 
       - name: System B first ML scan
         run: |
@@ -157,7 +163,9 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: pip install -r ml_battleground/requirements.txt
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r ml_battleground/requirements.txt
 
       - name: System C first ML scan
         run: |
