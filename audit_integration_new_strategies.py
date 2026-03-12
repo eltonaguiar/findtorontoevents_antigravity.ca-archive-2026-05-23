@@ -182,8 +182,64 @@ NEW_STRATEGIES = [
         'status': 'APPROVED_FOR_FORWARD',
         'forward_test_allocation': 0.06
     },
+    {
+        'strategy_name': 'keltner_hma_filter_enhanced',
+        'strategy_type': 'ALPHA_ENGINE',
+        'category': 'BREAKOUT',
+        'description': 'Enhanced Keltner squeeze breakout + dynamic HMA slope with validation & volatility adjustment',
+        'target_win_rate': 0.70,
+        'target_profit_factor': 1.9,
+        'max_drawdown_target': 0.05,
+        'timeframe': '1h',
+        'hold_time_hours': 8,
+        'position_size': 0.10,
+        'risk_reward': 1.67,
+        'asset_class': 'CRYPTO',
+        'symbols': ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'AVAXUSDT', 'LINKUSDT'],
+        'entry_logic': 'Keltner squeeze + HMA slope alignment (dynamic threshold)',
+        'exit_logic': 'Volatility-adjusted ATR TP/SL',
+        'status': 'APPROVED_FOR_FORWARD',
+        'forward_test_allocation': 0.12
+    },
+    {
+        'strategy_name': 'multi_sigma_volume_enhanced',
+        'strategy_type': 'ALPHA_ENGINE',
+        'category': 'MEAN_REVERSION',
+        'description': 'Multi-sigma reversion + volume expansion with dynamic sigma threshold',
+        'target_win_rate': 0.72,
+        'target_profit_factor': 2.0,
+        'max_drawdown_target': 0.06,
+        'timeframe': '1h',
+        'hold_time_hours': 6,
+        'position_size': 0.09,
+        'risk_reward': 1.33,
+        'asset_class': 'CRYPTO',
+        'symbols': ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT'],
+        'entry_logic': 'Dynamic sigma extreme + volume expansion',
+        'exit_logic': 'ATR-based reversion TP/SL',
+        'status': 'APPROVED_FOR_FORWARD',
+        'forward_test_allocation': 0.11
+    },
+    {
+        'strategy_name': 'hurst_rsi_extreme_enhanced',
+        'strategy_type': 'ALPHA_ENGINE',
+        'category': 'MEAN_REVERSION',
+        'description': 'Hurst mean-reversion regime + dynamic RSI extremes with validation',
+        'target_win_rate': 0.75,
+        'target_profit_factor': 2.1,
+        'max_drawdown_target': 0.04,
+        'timeframe': '1h',
+        'hold_time_hours': 12,
+        'position_size': 0.11,
+        'risk_reward': 2.0,
+        'asset_class': 'CRYPTO',
+        'symbols': ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'ADAUSDT', 'DOTUSDT'],
+        'entry_logic': 'Hurst < dynamic threshold + RSI extreme',
+        'exit_logic': 'Mean reversion TP/SL',
+        'status': 'APPROVED_FOR_FORWARD',
+        'forward_test_allocation': 0.13
+    }
 ]
-
 
 # =============================================================================
 # SQL GENERATION

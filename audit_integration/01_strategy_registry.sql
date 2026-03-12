@@ -1,5 +1,5 @@
 -- Strategy Registry Insert/Update Statements
--- Generated: 2026-03-08T01:07:28.122664
+-- Generated: 2026-03-11T20:27:13.192884
 
 
 INSERT INTO strategy_registry (
@@ -271,4 +271,106 @@ INSERT INTO strategy_registry (
     target_profit_factor = 1.7,
     status = 'APPROVED_FOR_FORWARD',
     forward_test_allocation = 0.06,
+    updated_at = NOW();
+
+
+INSERT INTO strategy_registry (
+    strategy_name, strategy_type, category, description,
+    target_win_rate, target_profit_factor, max_drawdown_target,
+    timeframe, hold_time_hours, position_size, risk_reward,
+    asset_class, symbols, entry_logic, exit_logic, status,
+    forward_test_allocation, created_at, updated_at
+) VALUES (
+    'keltner_hma_filter_enhanced',
+    'ALPHA_ENGINE',
+    'BREAKOUT',
+    'Enhanced Keltner squeeze breakout + dynamic HMA slope with validation & volatility adjustment',
+    0.7,
+    1.9,
+    0.05,
+    '1h',
+    8,
+    0.1,
+    1.67,
+    'CRYPTO',
+    '["BTCUSDT", "ETHUSDT", "SOLUSDT", "AVAXUSDT", "LINKUSDT"]',
+    'Keltner squeeze + HMA slope alignment (dynamic threshold)',
+    'Volatility-adjusted ATR TP/SL',
+    'APPROVED_FOR_FORWARD',
+    0.12,
+    NOW(),
+    NOW()
+) ON DUPLICATE KEY UPDATE
+    target_win_rate = 0.7,
+    target_profit_factor = 1.9,
+    status = 'APPROVED_FOR_FORWARD',
+    forward_test_allocation = 0.12,
+    updated_at = NOW();
+
+
+INSERT INTO strategy_registry (
+    strategy_name, strategy_type, category, description,
+    target_win_rate, target_profit_factor, max_drawdown_target,
+    timeframe, hold_time_hours, position_size, risk_reward,
+    asset_class, symbols, entry_logic, exit_logic, status,
+    forward_test_allocation, created_at, updated_at
+) VALUES (
+    'multi_sigma_volume_enhanced',
+    'ALPHA_ENGINE',
+    'MEAN_REVERSION',
+    'Multi-sigma reversion + volume expansion with dynamic sigma threshold',
+    0.72,
+    2.0,
+    0.06,
+    '1h',
+    6,
+    0.09,
+    1.33,
+    'CRYPTO',
+    '["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]',
+    'Dynamic sigma extreme + volume expansion',
+    'ATR-based reversion TP/SL',
+    'APPROVED_FOR_FORWARD',
+    0.11,
+    NOW(),
+    NOW()
+) ON DUPLICATE KEY UPDATE
+    target_win_rate = 0.72,
+    target_profit_factor = 2.0,
+    status = 'APPROVED_FOR_FORWARD',
+    forward_test_allocation = 0.11,
+    updated_at = NOW();
+
+
+INSERT INTO strategy_registry (
+    strategy_name, strategy_type, category, description,
+    target_win_rate, target_profit_factor, max_drawdown_target,
+    timeframe, hold_time_hours, position_size, risk_reward,
+    asset_class, symbols, entry_logic, exit_logic, status,
+    forward_test_allocation, created_at, updated_at
+) VALUES (
+    'hurst_rsi_extreme_enhanced',
+    'ALPHA_ENGINE',
+    'MEAN_REVERSION',
+    'Hurst mean-reversion regime + dynamic RSI extremes with validation',
+    0.75,
+    2.1,
+    0.04,
+    '1h',
+    12,
+    0.11,
+    2.0,
+    'CRYPTO',
+    '["BTCUSDT", "ETHUSDT", "SOLUSDT", "ADAUSDT", "DOTUSDT"]',
+    'Hurst < dynamic threshold + RSI extreme',
+    'Mean reversion TP/SL',
+    'APPROVED_FOR_FORWARD',
+    0.13,
+    NOW(),
+    NOW()
+) ON DUPLICATE KEY UPDATE
+    target_win_rate = 0.75,
+    target_profit_factor = 2.1,
+    status = 'APPROVED_FOR_FORWARD',
+    forward_test_allocation = 0.13,
     updated_at = NOW();
