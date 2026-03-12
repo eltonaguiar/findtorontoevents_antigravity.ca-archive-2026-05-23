@@ -43,36 +43,39 @@ MEME_COINS = {
 # Tier 1: Original 5 (validated by Mercury + Grok + Codex + Gemini)
 # Tier 2: Gold Standard (50+ FWD trades, PF > 1.5, from database analysis)
 PROVEN_STRATEGIES = {
-    # Tier 1 — 4-AI Consensus
-    'crypto_rsi_whaleconfirmed_v1',         # FWD WR 67.9%, 106 trades, PF 2.1+
+    # Tier 1 — 4-AI Consensus + Battleground-verified (388 closed trades)
+    'crypto_rsi_whaleconfirmed_v1',         # FWD 56.0% WR, 109 trades, PF 1.63
     'funding_momentum',                      # FWD 53.8%, 329 trades, +2168.5%
-    'crypto_keltner_compression_expansion',  # FWD 72.9%, 96 trades
+    'crypto_keltner_compression_expansion',  # FWD 72.9% WR, 48 trades, PF 3.74 (BTC)
+    'keltner_compression_expansion',         # FWD 56-67% WR: ETH 39t PF 4.02, SOL 36t PF 2.81
     'crypto_vwap_deviation_reversion_vol',   # FWD 62.1%, 58 trades
     'crypto_kalman_trend_residual_reversion', # FWD 55.6%, 90 trades
     # Tier 2 — Gold Standard (database-proven, 50+ forward trades)
-    'multi_period_rsi_confluence',           # ETH: 76t 60.5% WR PF 2.54, XRP: 50t 64% WR PF 3.27
-    'drawdown_recovery_rsi',                 # ETH: 52t, 61.5% WR, PF 1.69
+    'multi_period_rsi_confluence',           # ETH: 38t 60.5% WR PF 2.30, XRP: 25t 64% WR PF 2.50
+    'drawdown_recovery_rsi',                 # BTC: 34t 55.9% WR PF 4.31, ETH: 26t 61.5% WR PF 2.53
     'crypto_soc_orderflow_absorption',       # BTC: 58t, 60.3% WR, PF 1.82
     # Tier 3 — Live-validated (observed winning in our own portfolios)
     'extreme_fear',                          # 4/4 TP hits in live, +6.64% avg, BTC contrarian
+    'crypto_drawdown_convexity_recovery',    # BTC: 13t, 61.5% WR, PF 1.67
+    'crypto_choppiness_regime_switch',       # 20t, 55.0% WR, PF 1.59
 }
 
 # Symbol-locking: some strategies only work on specific assets
-# Keltner on BTC = 72.2% WR, +490% PnL; Keltner on ETH = 33.3% WR, -458% PnL
+# Updated from Battleground 388-trade audit (2026-03-12):
+# Keltner BTC = 72.9% WR PF 3.74, ETH = 56.4% WR PF 4.02, SOL = 66.7% WR PF 2.81
 SYMBOL_LOCK = {
-    'crypto_keltner_compression_expansion': {'BTCUSDT'},  # Only BTC Keltner is profitable
-    'multi_period_rsi_confluence':           {'ETHUSDT', 'XRPUSDT'},  # XRP=83.3% WR, ETH=64.3% WR
-    'drawdown_recovery_rsi':                 {'ETHUSDT', 'BTCUSDT'},  # ETH=72.7% WR, BTC variant added
+    'crypto_keltner_compression_expansion': {'BTCUSDT', 'ETHUSDT', 'SOLUSDT'},  # All 3 profitable
+    'multi_period_rsi_confluence':           {'ETHUSDT', 'XRPUSDT'},  # XRP=64% WR PF 2.50, ETH=60.5% WR PF 2.30
+    'drawdown_recovery_rsi':                 {'ETHUSDT', 'BTCUSDT'},  # BTC=55.9% WR PF 4.31, ETH=61.5% WR PF 2.53
     'crypto_soc_orderflow_absorption':       {'BTCUSDT'},
     'crypto_vwap_deviation_reversion':       {'BTCUSDT'},  # +332% P&L on BTC only
 }
 
 # Keltner VARIANT blocklist — asset-specific variants with proven negative edge
-# Live results: keltner_eth 0/8 (all SL), keltner_sol 0/3 (all SL)
-# Only BTC Keltner is profitable (72.2% WR, +490% PnL)
+# Updated 2026-03-12: ETH (56.4% WR, PF 4.02) and SOL (66.7% WR, PF 2.81)
+# are PROFITABLE in Battleground (39 and 36 trades respectively) — UNBLOCKED.
+# The earlier "0/8 all SL" data was from KIMI/ClawsOfDoom, not Battleground.
 KELTNER_BLOCK_PATTERNS = [
-    'keltner_compression_expansion_eth',
-    'keltner_compression_expansion_sol',
     'keltner_compression_expansion_doge',
     'keltner_compression_expansion_xrp',
     'keltner_compression_expansion_bnb',
@@ -92,6 +95,9 @@ STRATEGY_FAMILIES = {
     'drawdown_recovery_rsi': 'mean_reversion',
     'crypto_soc_orderflow_absorption': 'order_flow',
     'extreme_fear': 'contrarian',  # 4/4 wins in live, +6.64% avg
+    'keltner_compression_expansion': 'breakout',  # ETH/SOL variants
+    'crypto_drawdown_convexity_recovery': 'mean_reversion',  # 13t 61.5% WR PF 1.67
+    'crypto_choppiness_regime_switch': 'regime',  # 20t 55% WR PF 1.59
     # Deep-value mutation families
     'deep_drawdown_dca': 'deep_value',
     'rsi_capitulation_sniper': 'deep_value',
@@ -2336,10 +2342,12 @@ def score_pick(p):
 
     # Proven strategy bonus — use substring matching for variants
     tier1_keys = ['crypto_rsi_whaleconfirmed', 'funding_momentum',
-                  'crypto_keltner_compression_expansion', 'crypto_vwap_deviation_reversion',
+                  'crypto_keltner_compression_expansion', 'keltner_compression_expansion',
+                  'crypto_vwap_deviation_reversion',
                   'crypto_kalman_trend_residual_reversion']
     tier2_keys = ['multi_period_rsi_confluence', 'drawdown_recovery_rsi',
-                  'crypto_soc_orderflow_absorption', 'extreme_fear']
+                  'crypto_soc_orderflow_absorption', 'extreme_fear',
+                  'crypto_drawdown_convexity_recovery', 'crypto_choppiness_regime_switch']
     if any(k in strat for k in tier1_keys):
         proven_bonus = 1.8
     elif any(k in strat for k in tier2_keys):
