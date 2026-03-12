@@ -1419,10 +1419,25 @@ function picksTable(picks, cols) {
     const tds = cols.map(c => {
       const v = p[c.key];
       if (c.key === 'symbol') {
-        // Use absolute URL and lower‑case symbol for navigation
         const url = `https://findtorontoevents.ca/symbol/${encodeURIComponent(v.toLowerCase())}`;
         const memeWarn = isMeme(v) ? ' <span title="Meme coin — high volatility, wider swings, less predictable. Use tighter position sizing." style="cursor:help;font-size:10px;background:#f59e0b22;color:#f59e0b;border:1px solid #f59e0b55;border-radius:3px;padding:0 3px;margin-left:2px;white-space:nowrap">MEME</span>' : '';
-        return `<td><a href="${url}" target="_blank">${v}</a>${memeWarn}</td>`;
+        
+        const assetTip = `Asset Class: ${p.asset_class || 'UNKNOWN'}`;
+        
+        let liqWarn = '';
+        const reason = (p.exit_reason || '').toUpperCase();
+        const stat = (p.status || '').toUpperCase();
+        const isLiquidated = reason.includes('LIQUID') || reason.includes('PURGE') || reason.includes('SCRAP') || reason.includes('MANUAL') || reason.includes('EMERGENCY') || stat === 'LIQUIDATED' || stat === 'SCRAPPED';
+        
+        if (isLiquidated) {
+            let msg = `Liquidated: ${p.exit_reason || stat || 'System Purge'}.`;
+            if ((p.asset_class || '').toUpperCase() === 'CRYPTO') {
+                msg += ` Note: The vast majority of the Crypto asset class strategies have been scrapped due to failing to beat the benchmark. We are pivoting to more predictable assets.`;
+            }
+            liqWarn = ` <span title="${msg}" style="cursor:help;font-size:10px;background:#dc262644;color:#fca5a5;border:1px solid #dc2626;border-radius:3px;padding:0 3px;margin-left:2px;white-space:nowrap">LIQUIDATED</span>`;
+        }
+
+        return `<td><a href="${url}" target="_blank" title="${assetTip}" style="text-decoration: underline dotted;">${v}</a>${memeWarn}${liqWarn}</td>`;
       }
       if (c.key === 'score') {
         const s = p.score ?? 0;

@@ -1,5 +1,5 @@
 # New Strategy Audit Integration
-Generated: 2026-03-08T01:07:28.129429
+Generated: 2026-03-11T20:27:13.195687
 
 ## Files
 
@@ -26,6 +26,9 @@ Generated: 2026-03-08T01:07:28.129429
 | HMA_TREND_v1 | GENERAL | 65% | 8% |
 | BB_SQUEEZE_v1 | GENERAL | 68% | 8% |
 | MULTI_FACTOR_v1 | GENERAL | 65% | 6% |
+| keltner_hma_filter_enhanced | ALPHA_ENGINE | 70% | 12% |
+| multi_sigma_volume_enhanced | ALPHA_ENGINE | 72% | 11% |
+| hurst_rsi_extreme_enhanced | ALPHA_ENGINE | 75% | 13% |
 
 ## Integration Steps
 
