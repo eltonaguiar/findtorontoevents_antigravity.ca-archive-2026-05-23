@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-03-12T07:52:59.245913-05:00",
+  "generated_at": "2026-03-12T08:36:06.319512-05:00",
   "regime": "CHOPPY",
   "portfolios": [
     {
@@ -13,59 +13,33 @@
       "reset_history": [],
       "stats": {
         "wins": 2,
-        "losses": 2,
-        "win_rate": 50.0,
-        "total_trades": 4,
-        "pnl_pct": 0.08,
-        "pnl_usd": 8.37,
+        "losses": 3,
+        "win_rate": 40.0,
+        "total_trades": 5,
+        "pnl_pct": 0.03,
+        "pnl_usd": 2.63,
         "sharpe": 0.0,
-        "sortino": 0.0,
+        "sortino": 0.73,
         "rolling_sharpe": 0.0,
-        "rolling_sortino": 0.0,
+        "rolling_sortino": 0.73,
         "var_99": 0.0,
         "max_drawdown_pct": 0.43,
-        "profit_factor": 0.0,
+        "profit_factor": 1.13,
         "avg_win": 18.8,
-        "avg_loss": -9.84,
-        "realized_pnl": 17.94,
+        "avg_loss": -11.1,
+        "realized_pnl": 4.32,
         "open_positions": 2,
-        "total_commission": 15.03,
+        "total_commission": 16.13,
         "resets": 0,
-        "lifetime_trades": 4,
-        "lifetime_win_rate": 50.0,
-        "lifetime_pnl_usd": 8.37,
-        "lifetime_commission": 15.03,
+        "lifetime_trades": 5,
+        "lifetime_win_rate": 40.0,
+        "lifetime_pnl_usd": 2.63,
+        "lifetime_commission": 16.13,
         "worst_drawdown_pct": 0.43
       },
-      "equity": 10008.373785191985,
+      "equity": 10002.627087867233,
       "initial_capital": 10000,
       "positions": [
-        {
-          "id": "fc5766c18023",
-          "symbol": "XRPUSDT",
-          "direction": "LONG",
-          "asset_class": "CRYPTO",
-          "source_system": "fc_crypto_pro",
-          "strategy": "multi_period_rsi_confluence_xrp",
-          "entry_price": 1.398,
-          "take_profit": 1.427745,
-          "stop_loss": 1.37817,
-          "rr": 1.5000000000000056,
-          "confidence": 0.64,
-          "sys_wr": 64.0,
-          "sys_pf": 1.94,
-          "size_usd": 1057.61,
-          "commission_entry": 1.59,
-          "slippage_entry": 0.53,
-          "opened_at": "2026-03-11T12:52:13.771432-05:00",
-          "status": "OPEN",
-          "pnl_pct": -0.6509298998569304,
-          "pnl_usd": -6.884299713876881,
-          "current_price": 1.3889,
-          "_signal_entry": 1.41,
-          "_entry_drift_pct": 0.85,
-          "_price_source": "bulk_prices"
-        },
         {
           "id": "2269680f5112",
           "symbol": "WIF-USD",
@@ -91,6 +65,32 @@
           "_signal_entry": 0.1697,
           "_entry_drift_pct": 2.77,
           "_price_source": "reference_6layer"
+        },
+        {
+          "id": "c557dbf77e89",
+          "symbol": "ETHUSDT",
+          "direction": "LONG",
+          "asset_class": "CRYPTO",
+          "source_system": "fc_crypto_pro",
+          "strategy": "drawdown_recovery_rsi_eth",
+          "entry_price": 2067.35,
+          "take_profit": 2095.306229,
+          "stop_loss": 2049.653123,
+          "rr": 1.5797266941506187,
+          "confidence": 0.615,
+          "sys_wr": 60.8,
+          "sys_pf": 2.34,
+          "size_usd": 1133.46,
+          "commission_entry": 0.57,
+          "slippage_entry": 0.57,
+          "opened_at": "2026-03-12T08:36:04.236499-05:00",
+          "status": "OPEN",
+          "pnl_pct": 0.0,
+          "pnl_usd": 0.0,
+          "current_price": 2067.35,
+          "_signal_entry": 2051.36,
+          "_entry_drift_pct": 0.78,
+          "_price_source": "bulk_prices"
         }
       ],
       "recent_closed": [
@@ -212,6 +212,38 @@
           "commission_exit": 1.8050549999999999,
           "slippage_exit": 0.6,
           "net_pnl_usd": -10.116847047018984
+        },
+        {
+          "id": "fc5766c18023",
+          "symbol": "XRPUSDT",
+          "direction": "LONG",
+          "asset_class": "CRYPTO",
+          "source_system": "fc_crypto_pro",
+          "strategy": "multi_period_rsi_confluence_xrp",
+          "entry_price": 1.398,
+          "take_profit": 1.427745,
+          "stop_loss": 1.37817,
+          "rr": 1.5000000000000056,
+          "confidence": 0.64,
+          "sys_wr": 64.0,
+          "sys_pf": 1.94,
+          "size_usd": 1057.61,
+          "commission_entry": 1.59,
+          "slippage_entry": 0.53,
+          "opened_at": "2026-03-11T12:52:13.771432-05:00",
+          "status": "SL_HIT",
+          "pnl_pct": -0.9871244635193,
+          "pnl_usd": -10.439927038626468,
+          "current_price": 1.3842,
+          "_signal_entry": 1.41,
+          "_entry_drift_pct": 0.85,
+          "_price_source": "bulk_prices",
+          "exit_price": 1.3842,
+          "exit_reason": "SL",
+          "closed_at": "2026-03-12T08:36:04.236499-05:00",
+          "commission_exit": 0.528805,
+          "slippage_exit": 0.53,
+          "net_pnl_usd": -13.617537038626468
         }
       ],
       "equity_history": [
@@ -458,12 +490,20 @@
         {
           "time": "2026-03-12T07:52:57.859043-05:00",
           "equity": 10008.373785191985
+        },
+        {
+          "time": "2026-03-12T08:36:04.236499-05:00",
+          "equity": 10003.760547867234
+        },
+        {
+          "time": "2026-03-12T13:36:06.309319+00:00",
+          "equity": 10002.627087867233
         }
       ],
       "daily_loss_limit_pct": 0,
       "max_drawdown_limit_pct": 0,
       "profit_target_pct": 0,
-      "daily_pnl": -8.277652104078298,
+      "daily_pnl": -21.895189142704766,
       "lifetime_stats": {}
     },
     {
@@ -828,6 +868,10 @@
         {
           "time": "2026-03-12T07:52:57.865057-05:00",
           "equity": 10067.44315765496
+        },
+        {
+          "time": "2026-03-12T08:36:04.242502-05:00",
+          "equity": 10067.44315765496
         }
       ],
       "daily_loss_limit_pct": 0,
@@ -1108,6 +1152,10 @@
         },
         {
           "time": "2026-03-12T07:52:57.870016-05:00",
+          "equity": 10020.087591240876
+        },
+        {
+          "time": "2026-03-12T08:36:04.247248-05:00",
           "equity": 10020.087591240876
         }
       ],
@@ -1400,6 +1448,10 @@
         {
           "time": "2026-03-12T07:52:57.874815-05:00",
           "equity": 10000
+        },
+        {
+          "time": "2026-03-12T08:36:04.251817-05:00",
+          "equity": 10000
         }
       ],
       "daily_loss_limit_pct": 0,
@@ -1422,8 +1474,8 @@
         "losses": 2,
         "win_rate": 50.0,
         "total_trades": 4,
-        "pnl_pct": 0.21,
-        "pnl_usd": 20.74,
+        "pnl_pct": 0.19,
+        "pnl_usd": 19.19,
         "sharpe": 0.0,
         "sortino": 0.0,
         "rolling_sharpe": 0.0,
@@ -1439,11 +1491,11 @@
         "resets": 0,
         "lifetime_trades": 4,
         "lifetime_win_rate": 50.0,
-        "lifetime_pnl_usd": 20.74,
+        "lifetime_pnl_usd": 19.19,
         "lifetime_commission": 15.29,
         "worst_drawdown_pct": 0.43
       },
-      "equity": 10020.740475909864,
+      "equity": 10019.19242843685,
       "initial_capital": 10000,
       "positions": [
         {
@@ -1465,9 +1517,9 @@
           "slippage_entry": 0.6,
           "opened_at": "2026-03-11T11:27:36.786801-05:00",
           "status": "OPEN",
-          "pnl_pct": 0.6031327912752227,
-          "pnl_usd": 7.249535524569922,
-          "current_price": 2070.0,
+          "pnl_pct": 0.4743413410834891,
+          "pnl_usd": 5.701488051555322,
+          "current_price": 2067.35,
           "_signal_entry": 2066.76,
           "_entry_drift_pct": 0.44,
           "_price_source": "bulk_prices"
@@ -1860,6 +1912,10 @@
         {
           "time": "2026-03-12T07:52:57.879721-05:00",
           "equity": 10020.740475909864
+        },
+        {
+          "time": "2026-03-12T08:36:04.256496-05:00",
+          "equity": 10019.19242843685
         }
       ],
       "daily_loss_limit_pct": 0,
@@ -2170,6 +2226,10 @@
         {
           "time": "2026-03-12T07:52:57.885033-05:00",
           "equity": 10022.803404318633
+        },
+        {
+          "time": "2026-03-12T08:36:04.261696-05:00",
+          "equity": 10022.803404318633
         }
       ],
       "daily_loss_limit_pct": 0,
@@ -2192,8 +2252,8 @@
         "losses": 0,
         "win_rate": 100.0,
         "total_trades": 1,
-        "pnl_pct": 0.09,
-        "pnl_usd": 9.18,
+        "pnl_pct": 0.17,
+        "pnl_usd": 16.78,
         "sharpe": 0.0,
         "sortino": 0.0,
         "rolling_sharpe": 0.0,
@@ -2209,11 +2269,11 @@
         "resets": 0,
         "lifetime_trades": 1,
         "lifetime_win_rate": 100.0,
-        "lifetime_pnl_usd": 9.18,
+        "lifetime_pnl_usd": 16.78,
         "lifetime_commission": 5.56,
         "worst_drawdown_pct": 0.69
       },
-      "equity": 10009.176431576734,
+      "equity": 10016.776093738898,
       "initial_capital": 10000,
       "positions": [
         {
@@ -2235,9 +2295,9 @@
           "slippage_entry": 0.45,
           "opened_at": "2026-03-10T21:40:18.609953-05:00",
           "status": "OPEN",
-          "pnl_pct": -1.1824324324324311,
-          "pnl_usd": -10.639527027027015,
-          "current_price": 0.117,
+          "pnl_pct": -0.3378378378378475,
+          "pnl_usd": -3.0398648648649513,
+          "current_price": 0.118,
           "_signal_entry": 0.1184,
           "_entry_drift_pct": 0.0,
           "_price_source": "bulk_prices"
@@ -2524,6 +2584,10 @@
         {
           "time": "2026-03-12T07:52:57.889627-05:00",
           "equity": 10009.176431576734
+        },
+        {
+          "time": "2026-03-12T08:36:04.266134-05:00",
+          "equity": 10016.776093738898
         }
       ],
       "daily_loss_limit_pct": 0,
@@ -2862,6 +2926,10 @@
         },
         {
           "time": "2026-03-12T07:52:57.894301-05:00",
+          "equity": 10077.41135935192
+        },
+        {
+          "time": "2026-03-12T08:36:04.270669-05:00",
           "equity": 10077.41135935192
         }
       ],
@@ -3202,6 +3270,10 @@
         {
           "time": "2026-03-12T07:52:57.902759-05:00",
           "equity": 10028.053751952879
+        },
+        {
+          "time": "2026-03-12T08:36:04.276007-05:00",
+          "equity": 10028.053751952879
         }
       ],
       "daily_loss_limit_pct": 0,
@@ -3508,6 +3580,10 @@
         },
         {
           "time": "2026-03-12T07:23:37.894447-05:00",
+          "equity": 10034.802796074262
+        },
+        {
+          "time": "2026-03-12T08:36:04.280829-05:00",
           "equity": 10034.802796074262
         }
       ],
@@ -3848,6 +3924,10 @@
         {
           "time": "2026-03-12T07:52:57.908632-05:00",
           "equity": 10028.053751952879
+        },
+        {
+          "time": "2026-03-12T08:36:04.285923-05:00",
+          "equity": 10028.053751952879
         }
       ],
       "daily_loss_limit_pct": 0,
@@ -4187,6 +4267,10 @@
         {
           "time": "2026-03-12T07:52:57.914399-05:00",
           "equity": 10039.346633488345
+        },
+        {
+          "time": "2026-03-12T08:36:04.291047-05:00",
+          "equity": 10039.346633488345
         }
       ],
       "daily_loss_limit_pct": 0,
@@ -4209,8 +4293,8 @@
         "losses": 0,
         "win_rate": 0,
         "total_trades": 0,
-        "pnl_pct": 0.31,
-        "pnl_usd": 31.4,
+        "pnl_pct": 0.22,
+        "pnl_usd": 21.77,
         "sharpe": 0.0,
         "sortino": 0.0,
         "rolling_sharpe": 0.0,
@@ -4226,11 +4310,11 @@
         "resets": 0,
         "lifetime_trades": 0,
         "lifetime_win_rate": 0,
-        "lifetime_pnl_usd": 31.4,
+        "lifetime_pnl_usd": 21.77,
         "lifetime_commission": 5.79,
         "worst_drawdown_pct": 0.74
       },
-      "equity": 10031.397376719098,
+      "equity": 10021.77090155763,
       "initial_capital": 10000,
       "positions": [
         {
@@ -4252,9 +4336,9 @@
           "slippage_entry": 0.75,
           "opened_at": "2026-03-10T00:41:43.823522-05:00",
           "status": "OPEN",
-          "pnl_pct": 4.667863554757632,
-          "pnl_usd": 70.01795332136449,
-          "current_price": 0.9911
+          "pnl_pct": 3.55898194107087,
+          "pnl_usd": 53.38472911606305,
+          "current_price": 0.9806
         },
         {
           "id": "663e8fd3d908",
@@ -4275,9 +4359,9 @@
           "slippage_entry": 0.64,
           "opened_at": "2026-03-10T00:41:43.823522-05:00",
           "status": "OPEN",
-          "pnl_pct": -2.1739130434782536,
-          "pnl_usd": -27.717391304347732,
-          "current_price": 0.117
+          "pnl_pct": -1.3377926421404718,
+          "pnl_usd": -17.056856187291014,
+          "current_price": 0.118
         },
         {
           "id": "fc5766c18023",
@@ -4298,9 +4382,9 @@
           "slippage_entry": 0.54,
           "opened_at": "2026-03-11T09:30:13.466166-05:00",
           "status": "OPEN",
-          "pnl_pct": -0.2943287867910978,
-          "pnl_usd": -3.1873452979181565,
-          "current_price": 1.3889,
+          "pnl_pct": -0.6317300789662541,
+          "pnl_usd": -6.841131371141359,
+          "current_price": 1.3842,
           "_signal_entry": 1.41,
           "_entry_drift_pct": 1.21,
           "_price_source": "bulk_prices"
@@ -4531,6 +4615,10 @@
         {
           "time": "2026-03-12T12:52:59.235794+00:00",
           "equity": 10031.397376719098
+        },
+        {
+          "time": "2026-03-12T08:36:04.295606-05:00",
+          "equity": 10021.77090155763
         }
       ],
       "daily_loss_limit_pct": 0,
@@ -4553,8 +4641,8 @@
         "losses": 0,
         "win_rate": 100.0,
         "total_trades": 1,
-        "pnl_pct": 2.61,
-        "pnl_usd": 261.03,
+        "pnl_pct": 2.85,
+        "pnl_usd": 285.21,
         "sharpe": 0.0,
         "sortino": 0.0,
         "rolling_sharpe": 0.0,
@@ -4570,11 +4658,11 @@
         "resets": 0,
         "lifetime_trades": 1,
         "lifetime_win_rate": 100.0,
-        "lifetime_pnl_usd": 261.03,
+        "lifetime_pnl_usd": 285.21,
         "lifetime_commission": 7.02,
         "worst_drawdown_pct": 0.29
       },
-      "equity": 10261.030375628621,
+      "equity": 10285.211266150309,
       "initial_capital": 10000,
       "positions": [
         {
@@ -4596,9 +4684,9 @@
           "slippage_entry": 0.74,
           "opened_at": "2026-03-10T00:41:43.826067-05:00",
           "status": "OPEN",
-          "pnl_pct": 2.899374644684489,
-          "pnl_usd": 42.79476975554306,
-          "current_price": 1.81
+          "pnl_pct": 4.889141557703245,
+          "pnl_usd": 72.1637293916999,
+          "current_price": 1.845
         },
         {
           "id": "fc5766c18023",
@@ -4619,9 +4707,9 @@
           "slippage_entry": 0.77,
           "opened_at": "2026-03-11T10:25:17.255912-05:00",
           "status": "OPEN",
-          "pnl_pct": -0.00719942404607552,
-          "pnl_usd": -0.1103844492440483,
-          "current_price": 1.3889,
+          "pnl_pct": -0.345572354211657,
+          "pnl_usd": -5.298453563714809,
+          "current_price": 1.3842,
           "_signal_entry": 1.41,
           "_entry_drift_pct": 1.49,
           "_price_source": "bulk_prices"
@@ -4885,6 +4973,10 @@
         {
           "time": "2026-03-12T12:52:59.235794+00:00",
           "equity": 10261.030375628621
+        },
+        {
+          "time": "2026-03-12T08:36:04.300020-05:00",
+          "equity": 10285.211266150309
         }
       ],
       "daily_loss_limit_pct": 0,
@@ -4907,8 +4999,8 @@
         "losses": 0,
         "win_rate": 0,
         "total_trades": 0,
-        "pnl_pct": 0.5,
-        "pnl_usd": 50.48,
+        "pnl_pct": 0.43,
+        "pnl_usd": 43.29,
         "sharpe": 0.0,
         "sortino": 0.0,
         "rolling_sharpe": 0.0,
@@ -4924,11 +5016,11 @@
         "resets": 0,
         "lifetime_trades": 0,
         "lifetime_win_rate": 0,
-        "lifetime_pnl_usd": 50.48,
+        "lifetime_pnl_usd": 43.29,
         "lifetime_commission": 6.73,
         "worst_drawdown_pct": 0.6
       },
-      "equity": 10050.484136419236,
+      "equity": 10043.294284109217,
       "initial_capital": 10000,
       "positions": [
         {
@@ -4950,9 +5042,9 @@
           "slippage_entry": 0.9,
           "opened_at": "2026-03-10T00:41:43.828447-05:00",
           "status": "OPEN",
-          "pnl_pct": 0.7546235417268854,
-          "pnl_usd": 13.583223751083937,
-          "current_price": 70475.3
+          "pnl_pct": 0.5478397643030885,
+          "pnl_usd": 9.861115757455593,
+          "current_price": 70330.66
         },
         {
           "id": "11546e3051ea",
@@ -4973,9 +5065,9 @@
           "slippage_entry": 0.74,
           "opened_at": "2026-03-10T00:41:43.828447-05:00",
           "status": "OPEN",
-          "pnl_pct": 1.3285296104481024,
-          "pnl_usd": 19.60909705021399,
-          "current_price": 2070.0
+          "pnl_pct": 1.198809512154529,
+          "pnl_usd": 17.69442839940085,
+          "current_price": 2067.35
         },
         {
           "id": "7681083a851f",
@@ -4996,9 +5088,9 @@
           "slippage_entry": 0.6,
           "opened_at": "2026-03-10T21:40:18.644309-05:00",
           "status": "OPEN",
-          "pnl_pct": 2.171882297991592,
-          "pnl_usd": 26.261097617935537,
-          "current_price": 87.5,
+          "pnl_pct": 2.043437645959832,
+          "pnl_usd": 24.708021952358713,
+          "current_price": 87.39,
           "_signal_entry": 85.64,
           "_entry_drift_pct": 0.0,
           "_price_source": "bulk_prices"
@@ -5229,6 +5321,10 @@
         {
           "time": "2026-03-12T12:52:59.235794+00:00",
           "equity": 10050.484136419236
+        },
+        {
+          "time": "2026-03-12T08:36:04.304427-05:00",
+          "equity": 10043.294284109217
         }
       ],
       "daily_loss_limit_pct": 0,
@@ -5251,8 +5347,8 @@
         "losses": 0,
         "win_rate": 0,
         "total_trades": 0,
-        "pnl_pct": -0.64,
-        "pnl_usd": -63.56,
+        "pnl_pct": -0.47,
+        "pnl_usd": -46.83,
         "sharpe": 0.0,
         "sortino": 0.0,
         "rolling_sharpe": 0.0,
@@ -5268,11 +5364,11 @@
         "resets": 0,
         "lifetime_trades": 0,
         "lifetime_win_rate": 0,
-        "lifetime_pnl_usd": -63.56,
+        "lifetime_pnl_usd": -46.83,
         "lifetime_commission": 5.4,
         "worst_drawdown_pct": 1.44
       },
-      "equity": 9936.444475548946,
+      "equity": 9953.166883575701,
       "initial_capital": 10000,
       "positions": [
         {
@@ -5294,9 +5390,9 @@
           "slippage_entry": 1.0,
           "opened_at": "2026-03-10T00:41:43.830764-05:00",
           "status": "OPEN",
-          "pnl_pct": -2.1739130434782536,
-          "pnl_usd": -43.47826086956507,
-          "current_price": 0.117
+          "pnl_pct": -1.3377926421404718,
+          "pnl_usd": -26.755852842809436,
+          "current_price": 0.118
         },
         {
           "id": "90186b68b5a8",
@@ -5531,6 +5627,10 @@
         {
           "time": "2026-03-12T07:23:37.918197-05:00",
           "equity": 9936.444475548946
+        },
+        {
+          "time": "2026-03-12T08:36:04.308796-05:00",
+          "equity": 9953.166883575701
         }
       ],
       "daily_loss_limit_pct": 0,
@@ -5553,14 +5653,14 @@
         "losses": 0,
         "win_rate": 0,
         "total_trades": 0,
-        "pnl_pct": 1.74,
-        "pnl_usd": 174.5,
+        "pnl_pct": 1.71,
+        "pnl_usd": 170.85,
         "sharpe": 0.0,
         "sortino": 0.0,
         "rolling_sharpe": 0.0,
         "rolling_sortino": 0.0,
         "var_99": 0.0,
-        "max_drawdown_pct": 0.17,
+        "max_drawdown_pct": 0.21,
         "profit_factor": 0.0,
         "avg_win": 0,
         "avg_loss": 0,
@@ -5570,11 +5670,11 @@
         "resets": 0,
         "lifetime_trades": 0,
         "lifetime_win_rate": 0,
-        "lifetime_pnl_usd": 174.5,
+        "lifetime_pnl_usd": 170.85,
         "lifetime_commission": 2.71,
-        "worst_drawdown_pct": 0.17
+        "worst_drawdown_pct": 0.21
       },
-      "equity": 10174.499255631294,
+      "equity": 10170.851417793456,
       "initial_capital": 10000,
       "positions": [
         {
@@ -5596,9 +5696,9 @@
           "slippage_entry": 0.45,
           "opened_at": "2026-03-10T21:40:18.649133-05:00",
           "status": "OPEN",
-          "pnl_pct": 1.4189189189189126,
-          "pnl_usd": 12.767432432432376,
-          "current_price": 1.501,
+          "pnl_pct": 1.0135135135135218,
+          "pnl_usd": 9.11959459459467,
+          "current_price": 1.495,
           "_signal_entry": 1.48,
           "_entry_drift_pct": 0.0,
           "_price_source": "bulk_prices"
@@ -5842,6 +5942,10 @@
         {
           "time": "2026-03-12T07:52:57.919386-05:00",
           "equity": 10174.499255631294
+        },
+        {
+          "time": "2026-03-12T08:36:04.313168-05:00",
+          "equity": 10170.851417793456
         }
       ],
       "daily_loss_limit_pct": 0,
@@ -6169,6 +6273,10 @@
         {
           "time": "2026-03-12T12:52:59.235794+00:00",
           "equity": 9996.919925289467
+        },
+        {
+          "time": "2026-03-12T08:36:04.317586-05:00",
+          "equity": 9996.919925289467
         }
       ],
       "daily_loss_limit_pct": 0,
@@ -6191,14 +6299,14 @@
         "losses": 0,
         "win_rate": 0,
         "total_trades": 0,
-        "pnl_pct": -0.24,
-        "pnl_usd": -24.07,
+        "pnl_pct": -0.17,
+        "pnl_usd": -16.64,
         "sharpe": 0.0,
         "sortino": 0.0,
         "rolling_sharpe": 0.0,
         "rolling_sortino": 0.0,
         "var_99": 0.0,
-        "max_drawdown_pct": 0.14,
+        "max_drawdown_pct": 0.23,
         "profit_factor": 0.0,
         "avg_win": 0,
         "avg_loss": 0,
@@ -6208,11 +6316,11 @@
         "resets": 0,
         "lifetime_trades": 0,
         "lifetime_win_rate": 0,
-        "lifetime_pnl_usd": -24.07,
+        "lifetime_pnl_usd": -16.64,
         "lifetime_commission": 2.89,
-        "worst_drawdown_pct": 0.14
+        "worst_drawdown_pct": 0.23
       },
-      "equity": 9975.933565254036,
+      "equity": 9983.364887560476,
       "initial_capital": 10000,
       "positions": [
         {
@@ -6260,9 +6368,9 @@
           "slippage_entry": 0.64,
           "opened_at": "2026-03-12T06:29:53.386314-05:00",
           "status": "OPEN",
-          "pnl_pct": -0.6659097185994464,
-          "pnl_usd": -8.487352318409243,
-          "current_price": 656.08,
+          "pnl_pct": -0.08285512627734429,
+          "pnl_usd": -1.0560300119678916,
+          "current_price": 652.28,
           "_signal_entry": 651.74,
           "_entry_drift_pct": 0.0,
           "_price_source": "bulk_prices"
@@ -6505,6 +6613,10 @@
         {
           "time": "2026-03-12T12:52:59.235794+00:00",
           "equity": 9975.933565254036
+        },
+        {
+          "time": "2026-03-12T08:36:04.322097-05:00",
+          "equity": 9983.364887560476
         }
       ],
       "daily_loss_limit_pct": 0,
@@ -6527,8 +6639,8 @@
         "losses": 0,
         "win_rate": 0,
         "total_trades": 0,
-        "pnl_pct": 0.78,
-        "pnl_usd": 77.59,
+        "pnl_pct": 0.61,
+        "pnl_usd": 61.25,
         "sharpe": 0.0,
         "sortino": 0.0,
         "rolling_sharpe": 0.0,
@@ -6544,11 +6656,11 @@
         "resets": 0,
         "lifetime_trades": 0,
         "lifetime_win_rate": 0,
-        "lifetime_pnl_usd": 77.59,
+        "lifetime_pnl_usd": 61.25,
         "lifetime_commission": 4.91,
         "worst_drawdown_pct": 0.8
       },
-      "equity": 10077.592443001917,
+      "equity": 10061.246368294731,
       "initial_capital": 10000,
       "positions": [
         {
@@ -6596,9 +6708,9 @@
           "slippage_entry": 0.74,
           "opened_at": "2026-03-10T21:40:18.657592-05:00",
           "status": "OPEN",
-          "pnl_pct": 4.579508283211987,
-          "pnl_usd": 67.56377545636803,
-          "current_price": 0.9911,
+          "pnl_pct": 3.471562730821994,
+          "pnl_usd": 51.217700749182285,
+          "current_price": 0.9806,
           "_signal_entry": 0.9477,
           "_entry_drift_pct": 0.0,
           "_price_source": "bulk_prices"
@@ -6833,6 +6945,10 @@
         {
           "time": "2026-03-12T12:52:59.235794+00:00",
           "equity": 10077.592443001917
+        },
+        {
+          "time": "2026-03-12T08:36:04.326638-05:00",
+          "equity": 10061.246368294731
         }
       ],
       "daily_loss_limit_pct": 0,
@@ -7172,6 +7288,10 @@
         {
           "time": "2026-03-12T07:52:57.924096-05:00",
           "equity": 100102.41201412599
+        },
+        {
+          "time": "2026-03-12T08:36:04.331174-05:00",
+          "equity": 100102.41201412599
         }
       ],
       "daily_loss_limit_pct": 4.0,
@@ -7482,6 +7602,10 @@
         {
           "time": "2026-03-12T07:52:57.928787-05:00",
           "equity": 100059.0002751069
+        },
+        {
+          "time": "2026-03-12T08:36:04.339358-05:00",
+          "equity": 100059.0002751069
         }
       ],
       "daily_loss_limit_pct": 6.0,
@@ -7504,14 +7628,14 @@
         "losses": 2,
         "win_rate": 33.3,
         "total_trades": 3,
-        "pnl_pct": 0.18,
-        "pnl_usd": 366.35,
+        "pnl_pct": 0.0,
+        "pnl_usd": 1.97,
         "sharpe": 0.0,
         "sortino": 0.0,
         "rolling_sharpe": 0.0,
         "rolling_sortino": 0.0,
         "var_99": 0.0,
-        "max_drawdown_pct": 0.16,
+        "max_drawdown_pct": 0.18,
         "profit_factor": 0.0,
         "avg_win": 132.01,
         "avg_loss": -120.95,
@@ -7521,11 +7645,11 @@
         "resets": 0,
         "lifetime_trades": 3,
         "lifetime_win_rate": 33.3,
-        "lifetime_pnl_usd": 366.35,
+        "lifetime_pnl_usd": 1.97,
         "lifetime_commission": 95.31,
-        "worst_drawdown_pct": 0.16
+        "worst_drawdown_pct": 0.18
       },
-      "equity": 200366.35359994767,
+      "equity": 200001.96633138444,
       "initial_capital": 200000,
       "positions": [
         {
@@ -7547,9 +7671,9 @@
           "slippage_entry": 5.0,
           "opened_at": "2026-03-12T06:29:53.408283-05:00",
           "status": "OPEN",
-          "pnl_pct": 3.9430449069003197,
-          "pnl_usd": 394.08762322015247,
-          "current_price": 0.949,
+          "pnl_pct": 1.3143483023001108,
+          "pnl_usd": 131.36254107338456,
+          "current_price": 0.925,
           "_signal_entry": 0.913,
           "_entry_drift_pct": 0.0,
           "_price_source": "bulk_prices"
@@ -7573,9 +7697,9 @@
           "slippage_entry": 4.75,
           "opened_at": "2026-03-12T06:29:53.408283-05:00",
           "status": "OPEN",
-          "pnl_pct": 1.070772996124817,
-          "pnl_usd": 101.66218641647927,
-          "current_price": 0.9911,
+          "pnl_pct": 0.0,
+          "pnl_usd": 0.0,
+          "current_price": 0.9806,
           "_signal_entry": 0.9806,
           "_entry_drift_pct": 0.0,
           "_price_source": "bulk_prices"
@@ -7845,6 +7969,10 @@
         {
           "time": "2026-03-12T12:52:59.235794+00:00",
           "equity": 200366.35359994767
+        },
+        {
+          "time": "2026-03-12T08:36:04.345414-05:00",
+          "equity": 200001.96633138444
         }
       ],
       "daily_loss_limit_pct": 5.0,
@@ -7867,14 +7995,14 @@
         "losses": 1,
         "win_rate": 0.0,
         "total_trades": 1,
-        "pnl_pct": -0.37,
-        "pnl_usd": -37.2,
+        "pnl_pct": -0.42,
+        "pnl_usd": -42.02,
         "sharpe": 0.0,
         "sortino": 0.0,
         "rolling_sharpe": 0.0,
         "rolling_sortino": 0.0,
         "var_99": 0.0,
-        "max_drawdown_pct": 0.4,
+        "max_drawdown_pct": 0.42,
         "profit_factor": 0.0,
         "avg_win": 0,
         "avg_loss": -29.04,
@@ -7884,11 +8012,11 @@
         "resets": 0,
         "lifetime_trades": 1,
         "lifetime_win_rate": 0.0,
-        "lifetime_pnl_usd": -37.2,
+        "lifetime_pnl_usd": -42.02,
         "lifetime_commission": 4.0,
-        "worst_drawdown_pct": 0.4
+        "worst_drawdown_pct": 0.42
       },
-      "equity": 9962.795698860427,
+      "equity": 9957.982613357006,
       "initial_capital": 10000,
       "positions": [
         {
@@ -7910,9 +8038,9 @@
           "slippage_entry": 0,
           "opened_at": "2026-03-10T15:50:25.333341-05:00",
           "status": "OPEN",
-          "pnl_pct": -0.21687697160883168,
-          "pnl_usd": -2.7648560725551903,
-          "current_price": 404.88,
+          "pnl_pct": -0.34749605678232653,
+          "pnl_usd": -4.43005347988949,
+          "current_price": 404.35,
           "_signal_entry": 395.22,
           "_entry_drift_pct": 2.67,
           "_price_source": "reference_6layer"
@@ -7936,9 +8064,9 @@
           "slippage_entry": 0,
           "opened_at": "2026-03-11T13:28:40.791643-05:00",
           "status": "OPEN",
-          "pnl_pct": -0.10702818408848068,
-          "pnl_usd": -1.3956154120585615,
-          "current_price": 504.0,
+          "pnl_pct": -0.34843619931027037,
+          "pnl_usd": -4.543503508146133,
+          "current_price": 502.782,
           "_signal_entry": 544.12,
           "_entry_drift_pct": 7.27,
           "_price_source": "reference_6layer"
@@ -8106,6 +8234,14 @@
         {
           "time": "2026-03-12T06:29:53.413300-05:00",
           "equity": 9962.795698860427
+        },
+        {
+          "time": "2026-03-12T08:36:04.349896-05:00",
+          "equity": 9958.411230729382
+        },
+        {
+          "time": "2026-03-12T13:36:06.309319+00:00",
+          "equity": 9957.982613357006
         }
       ],
       "daily_loss_limit_pct": 0,
@@ -8128,8 +8264,8 @@
         "losses": 1,
         "win_rate": 0.0,
         "total_trades": 1,
-        "pnl_pct": -0.31,
-        "pnl_usd": -31.24,
+        "pnl_pct": -0.36,
+        "pnl_usd": -36.04,
         "sharpe": 0.0,
         "sortino": 0.0,
         "rolling_sharpe": 0.0,
@@ -8145,11 +8281,11 @@
         "resets": 0,
         "lifetime_trades": 1,
         "lifetime_win_rate": 0.0,
-        "lifetime_pnl_usd": -31.24,
+        "lifetime_pnl_usd": -36.04,
         "lifetime_commission": 4.0,
         "worst_drawdown_pct": 0.38
       },
-      "equity": 9968.764998985083,
+      "equity": 9963.956056201172,
       "initial_capital": 10000,
       "positions": [
         {
@@ -8171,9 +8307,9 @@
           "slippage_entry": 0,
           "opened_at": "2026-03-10T15:50:25.533824-05:00",
           "status": "OPEN",
-          "pnl_pct": -0.21687697160883168,
-          "pnl_usd": -3.253154574132475,
-          "current_price": 404.88,
+          "pnl_pct": -0.3327089905362692,
+          "pnl_usd": -4.990634858044038,
+          "current_price": 404.41,
           "_signal_entry": 395.22,
           "_entry_drift_pct": 2.67,
           "_price_source": "reference_6layer"
@@ -8197,9 +8333,9 @@
           "slippage_entry": 0,
           "opened_at": "2026-03-11T15:21:34.219637-05:00",
           "status": "OPEN",
-          "pnl_pct": 0.0,
-          "pnl_usd": 0.0,
-          "current_price": 504.0,
+          "pnl_pct": -0.2416666666666702,
+          "pnl_usd": -3.071462500000045,
+          "current_price": 502.782,
           "_signal_entry": 544.12,
           "_entry_drift_pct": 7.37,
           "_price_source": "reference_6layer"
@@ -8371,6 +8507,14 @@
         {
           "time": "2026-03-12T06:29:53.587185-05:00",
           "equity": 9968.764998985083
+        },
+        {
+          "time": "2026-03-12T08:36:04.514793-05:00",
+          "equity": 9964.183117469387
+        },
+        {
+          "time": "2026-03-12T13:36:06.309319+00:00",
+          "equity": 9963.956056201172
         }
       ],
       "daily_loss_limit_pct": 0,
@@ -8394,13 +8538,13 @@
         "win_rate": 0.0,
         "total_trades": 1,
         "pnl_pct": -0.12,
-        "pnl_usd": -11.88,
+        "pnl_usd": -12.4,
         "sharpe": 0.0,
         "sortino": 0.0,
         "rolling_sharpe": 0.0,
         "rolling_sortino": 0.0,
         "var_99": 0.0,
-        "max_drawdown_pct": 0.08,
+        "max_drawdown_pct": 0.12,
         "profit_factor": 0.0,
         "avg_win": 0,
         "avg_loss": -5.4,
@@ -8410,11 +8554,11 @@
         "resets": 0,
         "lifetime_trades": 1,
         "lifetime_win_rate": 0.0,
-        "lifetime_pnl_usd": -11.88,
+        "lifetime_pnl_usd": -12.4,
         "lifetime_commission": 5.25,
-        "worst_drawdown_pct": 0.08
+        "worst_drawdown_pct": 0.12
       },
-      "equity": 9988.122759462598,
+      "equity": 9987.604215958014,
       "initial_capital": 10000,
       "positions": [
         {
@@ -8436,9 +8580,9 @@
           "slippage_entry": 0.75,
           "opened_at": "2026-03-12T06:29:53.702983-05:00",
           "status": "OPEN",
-          "pnl_pct": -0.181629475869226,
-          "pnl_usd": -2.7223533990658937,
-          "current_price": 1.1541,
+          "pnl_pct": -0.21622556651097968,
+          "pnl_usd": -3.2408969036498187,
+          "current_price": 1.1537,
           "_signal_entry": 1.1548,
           "_entry_drift_pct": 0.12,
           "_price_source": "reference_6layer"
@@ -8562,6 +8706,10 @@
         {
           "time": "2026-03-12T12:52:59.235794+00:00",
           "equity": 9988.122759462598
+        },
+        {
+          "time": "2026-03-12T08:36:04.683893-05:00",
+          "equity": 9987.604215958014
         }
       ],
       "daily_loss_limit_pct": 0,
@@ -8584,14 +8732,14 @@
         "losses": 2,
         "win_rate": 0.0,
         "total_trades": 2,
-        "pnl_pct": -0.3,
-        "pnl_usd": -29.5,
+        "pnl_pct": -0.46,
+        "pnl_usd": -45.57,
         "sharpe": 0.0,
         "sortino": 0.0,
         "rolling_sharpe": 0.0,
         "rolling_sortino": 0.0,
         "var_99": 0.0,
-        "max_drawdown_pct": 0.32,
+        "max_drawdown_pct": 0.46,
         "profit_factor": 0.0,
         "avg_win": 0,
         "avg_loss": -12.32,
@@ -8601,11 +8749,11 @@
         "resets": 0,
         "lifetime_trades": 2,
         "lifetime_win_rate": 0.0,
-        "lifetime_pnl_usd": -29.5,
+        "lifetime_pnl_usd": -45.57,
         "lifetime_commission": 7.6,
-        "worst_drawdown_pct": 0.32
+        "worst_drawdown_pct": 0.46
       },
-      "equity": 9970.496547638328,
+      "equity": 9954.426444833713,
       "initial_capital": 10000,
       "positions": [
         {
@@ -8627,9 +8775,9 @@
           "slippage_entry": 0,
           "opened_at": "2026-03-10T18:14:18.018515-05:00",
           "status": "OPEN",
-          "pnl_pct": -0.21687697160883168,
-          "pnl_usd": -2.326547712933742,
-          "current_price": 404.88,
+          "pnl_pct": -0.3327089905362692,
+          "pnl_usd": -3.5691356959778275,
+          "current_price": 404.41,
           "_signal_entry": 395.22,
           "_entry_drift_pct": 2.67,
           "_price_source": "reference_6layer"
@@ -8653,9 +8801,9 @@
           "slippage_entry": 0.53,
           "opened_at": "2026-03-12T06:29:53.765976-05:00",
           "status": "OPEN",
-          "pnl_pct": 0.0,
-          "pnl_usd": 0.0,
-          "current_price": 350.84,
+          "pnl_pct": -1.3880971382966445,
+          "pnl_usd": -14.827514821570928,
+          "current_price": 345.97,
           "_signal_entry": 353.19,
           "_entry_drift_pct": 0.67,
           "_price_source": "reference_6layer"
@@ -8871,6 +9019,14 @@
         {
           "time": "2026-03-12T11:29:54.935694+00:00",
           "equity": 9970.496547638328
+        },
+        {
+          "time": "2026-03-12T08:36:04.810859-05:00",
+          "equity": 9954.267816580557
+        },
+        {
+          "time": "2026-03-12T13:36:06.309319+00:00",
+          "equity": 9954.426444833713
         }
       ],
       "daily_loss_limit_pct": 0,
@@ -9077,6 +9233,10 @@
         },
         {
           "time": "2026-03-12T07:52:57.934012-05:00",
+          "equity": 10000
+        },
+        {
+          "time": "2026-03-12T08:36:05.053797-05:00",
           "equity": 10000
         }
       ],
@@ -9285,6 +9445,10 @@
         {
           "time": "2026-03-12T07:52:57.934544-05:00",
           "equity": 10000
+        },
+        {
+          "time": "2026-03-12T08:36:05.054146-05:00",
+          "equity": 10000
         }
       ],
       "daily_loss_limit_pct": 0,
@@ -9307,14 +9471,14 @@
         "losses": 0,
         "win_rate": 0,
         "total_trades": 0,
-        "pnl_pct": -0.07,
-        "pnl_usd": -6.87,
+        "pnl_pct": -0.22,
+        "pnl_usd": -21.67,
         "sharpe": 0.0,
         "sortino": 0.0,
         "rolling_sharpe": 0.0,
         "rolling_sortino": 0.0,
         "var_99": 0.0,
-        "max_drawdown_pct": 0.07,
+        "max_drawdown_pct": 0.22,
         "profit_factor": 0.0,
         "avg_win": 0,
         "avg_loss": 0,
@@ -9324,11 +9488,11 @@
         "resets": 0,
         "lifetime_trades": 0,
         "lifetime_win_rate": 0,
-        "lifetime_pnl_usd": -6.87,
+        "lifetime_pnl_usd": -21.67,
         "lifetime_commission": 2.0,
-        "worst_drawdown_pct": 0.07
+        "worst_drawdown_pct": 0.22
       },
-      "equity": 9993.125271238938,
+      "equity": 9978.330411115623,
       "initial_capital": 10000,
       "positions": [
         {
@@ -9350,9 +9514,9 @@
           "slippage_entry": 0,
           "opened_at": "2026-03-11T11:53:21.399791-05:00",
           "status": "OPEN",
-          "pnl_pct": -0.4424778761061965,
-          "pnl_usd": -4.424778761061965,
-          "current_price": 504.0,
+          "pnl_pct": -0.6830752212389433,
+          "pnl_usd": -6.830752212389433,
+          "current_price": 502.782,
           "_signal_entry": 544.12,
           "_entry_drift_pct": 6.96,
           "_price_source": "reference_6layer"
@@ -9376,9 +9540,9 @@
           "slippage_entry": 0.45,
           "opened_at": "2026-03-12T06:29:53.964676-05:00",
           "status": "OPEN",
-          "pnl_pct": 0.0,
-          "pnl_usd": 0.0,
-          "current_price": 350.84,
+          "pnl_pct": -1.376695929768551,
+          "pnl_usd": -12.38888667198719,
+          "current_price": 346.01,
           "_signal_entry": 353.19,
           "_entry_drift_pct": 0.67,
           "_price_source": "reference_6layer"
@@ -9549,6 +9713,14 @@
         {
           "time": "2026-03-12T07:23:37.941963-05:00",
           "equity": 9993.125271238938
+        },
+        {
+          "time": "2026-03-12T08:36:05.054456-05:00",
+          "equity": 9978.22781164008
+        },
+        {
+          "time": "2026-03-12T13:36:06.309319+00:00",
+          "equity": 9978.330411115623
         }
       ],
       "daily_loss_limit_pct": 0,
@@ -9563,7 +9735,7 @@
       "rank": 1,
       "id": "rsi_capitulation",
       "name": "RSI Capitulation Sniper",
-      "pnl_pct": 2.61,
+      "pnl_pct": 2.85,
       "win_rate": 100.0,
       "sharpe": 0.0,
       "sortino": 0.0,
@@ -9578,34 +9750,19 @@
       "rank": 2,
       "id": "beaten_majors",
       "name": "Beaten Majors Long-Only",
-      "pnl_pct": 1.74,
+      "pnl_pct": 1.71,
       "win_rate": 0,
       "sharpe": 0.0,
       "sortino": 0.0,
       "rolling_sharpe": 0.0,
       "rolling_sortino": 0.0,
       "var_99": 0.0,
-      "max_dd": 0.17,
+      "max_dd": 0.21,
       "status": "ACTIVE",
       "trades": 0
     },
     {
       "rank": 3,
-      "id": "htf_weekly_momentum",
-      "name": "HTF Weekly Momentum",
-      "pnl_pct": 0.78,
-      "win_rate": 0,
-      "sharpe": 0.0,
-      "sortino": 0.0,
-      "rolling_sharpe": 0.0,
-      "rolling_sortino": 0.0,
-      "var_99": 0.0,
-      "max_dd": 0.8,
-      "status": "ACTIVE",
-      "trades": 0
-    },
-    {
-      "rank": 4,
       "id": "consensus_plays",
       "name": "Consensus Plays",
       "pnl_pct": 0.77,
@@ -9620,7 +9777,7 @@
       "trades": 3
     },
     {
-      "rank": 5,
+      "rank": 4,
       "id": "proven_only",
       "name": "Proven Only",
       "pnl_pct": 0.67,
@@ -9635,10 +9792,25 @@
       "trades": 3
     },
     {
+      "rank": 5,
+      "id": "htf_weekly_momentum",
+      "name": "HTF Weekly Momentum",
+      "pnl_pct": 0.61,
+      "win_rate": 0,
+      "sharpe": 0.0,
+      "sortino": 0.0,
+      "rolling_sharpe": 0.0,
+      "rolling_sortino": 0.0,
+      "var_99": 0.0,
+      "max_dd": 0.8,
+      "status": "ACTIVE",
+      "trades": 0
+    },
+    {
       "rank": 6,
       "id": "fear_greed_contrarian",
       "name": "Fear & Greed Contrarian",
-      "pnl_pct": 0.5,
+      "pnl_pct": 0.43,
       "win_rate": 0,
       "sharpe": 0.0,
       "sortino": 0.0,
@@ -9681,21 +9853,6 @@
     },
     {
       "rank": 9,
-      "id": "deep_drawdown_dca",
-      "name": "Deep Drawdown DCA",
-      "pnl_pct": 0.31,
-      "win_rate": 0,
-      "sharpe": 0.0,
-      "sortino": 0.0,
-      "rolling_sharpe": 0.0,
-      "rolling_sortino": 0.0,
-      "var_99": 0.0,
-      "max_dd": 0.74,
-      "status": "ACTIVE",
-      "trades": 0
-    },
-    {
-      "rank": 10,
       "id": "fresh_signals",
       "name": "Fresh Signals",
       "pnl_pct": 0.28,
@@ -9710,7 +9867,7 @@
       "trades": 3
     },
     {
-      "rank": 11,
+      "rank": 10,
       "id": "anti_meme",
       "name": "Anti-Meme",
       "pnl_pct": 0.28,
@@ -9725,7 +9882,7 @@
       "trades": 3
     },
     {
-      "rank": 12,
+      "rank": 11,
       "id": "high_conviction",
       "name": "High Conviction",
       "pnl_pct": 0.23,
@@ -9740,22 +9897,22 @@
       "trades": 2
     },
     {
-      "rank": 13,
-      "id": "regime_aligned",
-      "name": "Regime Aligned",
-      "pnl_pct": 0.21,
-      "win_rate": 50.0,
+      "rank": 12,
+      "id": "deep_drawdown_dca",
+      "name": "Deep Drawdown DCA",
+      "pnl_pct": 0.22,
+      "win_rate": 0,
       "sharpe": 0.0,
       "sortino": 0.0,
       "rolling_sharpe": 0.0,
       "rolling_sortino": 0.0,
       "var_99": 0.0,
-      "max_dd": 0.43,
+      "max_dd": 0.74,
       "status": "ACTIVE",
-      "trades": 4
+      "trades": 0
     },
     {
-      "rank": 14,
+      "rank": 13,
       "id": "momentum_riders",
       "name": "Momentum Riders",
       "pnl_pct": 0.2,
@@ -9770,19 +9927,34 @@
       "trades": 1
     },
     {
-      "rank": 15,
-      "id": "prop_swing",
-      "name": "Prop: Swing Trader",
-      "pnl_pct": 0.18,
-      "win_rate": 33.3,
+      "rank": 14,
+      "id": "regime_aligned",
+      "name": "Regime Aligned",
+      "pnl_pct": 0.19,
+      "win_rate": 50.0,
       "sharpe": 0.0,
       "sortino": 0.0,
       "rolling_sharpe": 0.0,
       "rolling_sortino": 0.0,
       "var_99": 0.0,
-      "max_dd": 0.16,
+      "max_dd": 0.43,
       "status": "ACTIVE",
-      "trades": 3
+      "trades": 4
+    },
+    {
+      "rank": 15,
+      "id": "rr_kings",
+      "name": "R:R Kings",
+      "pnl_pct": 0.17,
+      "win_rate": 100.0,
+      "sharpe": 0.0,
+      "sortino": 0.0,
+      "rolling_sharpe": 0.0,
+      "rolling_sortino": 0.0,
+      "var_99": 0.0,
+      "max_dd": 0.69,
+      "status": "ACTIVE",
+      "trades": 1
     },
     {
       "rank": 16,
@@ -9801,36 +9973,6 @@
     },
     {
       "rank": 17,
-      "id": "rr_kings",
-      "name": "R:R Kings",
-      "pnl_pct": 0.09,
-      "win_rate": 100.0,
-      "sharpe": 0.0,
-      "sortino": 0.0,
-      "rolling_sharpe": 0.0,
-      "rolling_sortino": 0.0,
-      "var_99": 0.0,
-      "max_dd": 0.69,
-      "status": "ACTIVE",
-      "trades": 1
-    },
-    {
-      "rank": 18,
-      "id": "score_leaders",
-      "name": "Score Leaders",
-      "pnl_pct": 0.08,
-      "win_rate": 50.0,
-      "sharpe": 0.0,
-      "sortino": 0.0,
-      "rolling_sharpe": 0.0,
-      "rolling_sortino": 0.0,
-      "var_99": 0.0,
-      "max_dd": 0.43,
-      "status": "ACTIVE",
-      "trades": 4
-    },
-    {
-      "rank": 19,
       "id": "prop_aggressive",
       "name": "Prop: Aggressive",
       "pnl_pct": 0.06,
@@ -9845,7 +9987,22 @@
       "trades": 2
     },
     {
-      "rank": 20,
+      "rank": 18,
+      "id": "score_leaders",
+      "name": "Score Leaders",
+      "pnl_pct": 0.03,
+      "win_rate": 40.0,
+      "sharpe": 0.0,
+      "sortino": 0.73,
+      "rolling_sharpe": 0.0,
+      "rolling_sortino": 0.73,
+      "var_99": 0.0,
+      "max_dd": 0.43,
+      "status": "ACTIVE",
+      "trades": 5
+    },
+    {
+      "rank": 19,
       "id": "contrarian",
       "name": "Contrarian",
       "pnl_pct": 0.0,
@@ -9858,6 +10015,21 @@
       "max_dd": 0.0,
       "status": "ACTIVE",
       "trades": 0
+    },
+    {
+      "rank": 20,
+      "id": "prop_swing",
+      "name": "Prop: Swing Trader",
+      "pnl_pct": 0.0,
+      "win_rate": 33.3,
+      "sharpe": 0.0,
+      "sortino": 0.0,
+      "rolling_sharpe": 0.0,
+      "rolling_sortino": 0.0,
+      "var_99": 0.0,
+      "max_dd": 0.18,
+      "status": "ACTIVE",
+      "trades": 3
     },
     {
       "rank": 21,
@@ -9906,21 +10078,6 @@
     },
     {
       "rank": 24,
-      "id": "all_asset_tournament",
-      "name": "Tournament: All Assets",
-      "pnl_pct": -0.07,
-      "win_rate": 0,
-      "sharpe": 0.0,
-      "sortino": 0.0,
-      "rolling_sharpe": 0.0,
-      "rolling_sortino": 0.0,
-      "var_99": 0.0,
-      "max_dd": 0.07,
-      "status": "ACTIVE",
-      "trades": 0
-    },
-    {
-      "rank": 25,
       "id": "forex_carry",
       "name": "Forex: Carry & Momentum",
       "pnl_pct": -0.12,
@@ -9930,45 +10087,45 @@
       "rolling_sharpe": 0.0,
       "rolling_sortino": 0.0,
       "var_99": 0.0,
-      "max_dd": 0.08,
+      "max_dd": 0.12,
       "status": "ACTIVE",
       "trades": 1
     },
     {
-      "rank": 26,
+      "rank": 25,
       "id": "htf_trend_follow",
       "name": "HTF Trend Follower",
-      "pnl_pct": -0.24,
+      "pnl_pct": -0.17,
       "win_rate": 0,
       "sharpe": 0.0,
       "sortino": 0.0,
       "rolling_sharpe": 0.0,
       "rolling_sortino": 0.0,
       "var_99": 0.0,
-      "max_dd": 0.14,
+      "max_dd": 0.23,
       "status": "ACTIVE",
       "trades": 0
     },
     {
-      "rank": 27,
-      "id": "multi_asset_diversified",
-      "name": "Multi-Asset: Diversified",
-      "pnl_pct": -0.3,
-      "win_rate": 0.0,
+      "rank": 26,
+      "id": "all_asset_tournament",
+      "name": "Tournament: All Assets",
+      "pnl_pct": -0.22,
+      "win_rate": 0,
       "sharpe": 0.0,
       "sortino": 0.0,
       "rolling_sharpe": 0.0,
       "rolling_sortino": 0.0,
       "var_99": 0.0,
-      "max_dd": 0.32,
+      "max_dd": 0.22,
       "status": "ACTIVE",
-      "trades": 2
+      "trades": 0
     },
     {
-      "rank": 28,
+      "rank": 27,
       "id": "stocks_short_term",
       "name": "Stocks: Short-Term Reversal",
-      "pnl_pct": -0.31,
+      "pnl_pct": -0.36,
       "win_rate": 0.0,
       "sharpe": 0.0,
       "sortino": 0.0,
@@ -9980,25 +10137,40 @@
       "trades": 1
     },
     {
-      "rank": 29,
+      "rank": 28,
       "id": "stocks_best",
       "name": "Stocks: Best Picks",
-      "pnl_pct": -0.37,
+      "pnl_pct": -0.42,
       "win_rate": 0.0,
       "sharpe": 0.0,
       "sortino": 0.0,
       "rolling_sharpe": 0.0,
       "rolling_sortino": 0.0,
       "var_99": 0.0,
-      "max_dd": 0.4,
+      "max_dd": 0.42,
       "status": "ACTIVE",
       "trades": 1
+    },
+    {
+      "rank": 29,
+      "id": "multi_asset_diversified",
+      "name": "Multi-Asset: Diversified",
+      "pnl_pct": -0.46,
+      "win_rate": 0.0,
+      "sharpe": 0.0,
+      "sortino": 0.0,
+      "rolling_sharpe": 0.0,
+      "rolling_sortino": 0.0,
+      "var_99": 0.0,
+      "max_dd": 0.46,
+      "status": "ACTIVE",
+      "trades": 2
     },
     {
       "rank": 30,
       "id": "relative_strength_recovery",
       "name": "Relative Strength Recovery",
-      "pnl_pct": -0.64,
+      "pnl_pct": -0.47,
       "win_rate": 0,
       "sharpe": 0.0,
       "sortino": 0.0,
@@ -10016,8 +10188,8 @@
       "losses": 0,
       "win_rate": 100.0,
       "total_trades": 1,
-      "pnl_pct": 2.61,
-      "pnl_usd": 261.03,
+      "pnl_pct": 2.85,
+      "pnl_usd": 285.21,
       "sharpe": 0.0,
       "sortino": 0.0,
       "rolling_sharpe": 0.0,
@@ -10033,7 +10205,7 @@
       "resets": 0,
       "lifetime_trades": 1,
       "lifetime_win_rate": 100.0,
-      "lifetime_pnl_usd": 261.03,
+      "lifetime_pnl_usd": 285.21,
       "lifetime_commission": 7.02,
       "worst_drawdown_pct": 0.29,
       "id": "rsi_capitulation",
@@ -10041,7 +10213,7 @@
       "description": "Buy RSI<35 oversold assets showing bounce confirmation \u2014 catch the reversal",
       "status": "ACTIVE",
       "prop_firm": false,
-      "equity": 10261.030375628621,
+      "equity": 10285.211266150309,
       "initial_capital": 10000,
       "methodology": "rsi_capitulation"
     },
@@ -10050,14 +10222,14 @@
       "losses": 0,
       "win_rate": 0,
       "total_trades": 0,
-      "pnl_pct": 1.74,
-      "pnl_usd": 174.5,
+      "pnl_pct": 1.71,
+      "pnl_usd": 170.85,
       "sharpe": 0.0,
       "sortino": 0.0,
       "rolling_sharpe": 0.0,
       "rolling_sortino": 0.0,
       "var_99": 0.0,
-      "max_drawdown_pct": 0.17,
+      "max_drawdown_pct": 0.21,
       "profit_factor": 0.0,
       "avg_win": 0,
       "avg_loss": 0,
@@ -10067,51 +10239,51 @@
       "resets": 0,
       "lifetime_trades": 0,
       "lifetime_win_rate": 0,
-      "lifetime_pnl_usd": 174.5,
+      "lifetime_pnl_usd": 170.85,
       "lifetime_commission": 2.71,
-      "worst_drawdown_pct": 0.17,
+      "worst_drawdown_pct": 0.21,
       "id": "beaten_majors",
       "name": "Beaten Majors Long-Only",
       "description": "INTERNAL ENGINE: Inspired by chrspecifics_upwardpotentLONGT TradingView approach. Buy top-10 majors when RSI(14)<40 AND price >10% below 30d high. Long-only, wide stops (-12%), conservative TP (+8%). Simple thesis: buy oversold blue-chips, hold for recovery.",
       "status": "ACTIVE",
       "prop_firm": false,
-      "equity": 10174.499255631294,
+      "equity": 10170.851417793456,
       "initial_capital": 10000,
       "methodology": "beaten_majors"
     },
     {
-      "wins": 0,
+      "wins": 3,
       "losses": 0,
-      "win_rate": 0,
-      "total_trades": 0,
-      "pnl_pct": 0.78,
-      "pnl_usd": 77.59,
+      "win_rate": 100.0,
+      "total_trades": 3,
+      "pnl_pct": 0.77,
+      "pnl_usd": 77.41,
       "sharpe": 0.0,
       "sortino": 0.0,
       "rolling_sharpe": 0.0,
       "rolling_sortino": 0.0,
       "var_99": 0.0,
-      "max_drawdown_pct": 0.8,
+      "max_drawdown_pct": 0.54,
       "profit_factor": 0.0,
-      "avg_win": 0,
+      "avg_win": 25.8,
       "avg_loss": 0,
-      "realized_pnl": 0,
-      "open_positions": 2,
-      "total_commission": 4.91,
+      "realized_pnl": 77.41,
+      "open_positions": 0,
+      "total_commission": 13.46,
       "resets": 0,
-      "lifetime_trades": 0,
-      "lifetime_win_rate": 0,
-      "lifetime_pnl_usd": 77.59,
-      "lifetime_commission": 4.91,
-      "worst_drawdown_pct": 0.8,
-      "id": "htf_weekly_momentum",
-      "name": "HTF Weekly Momentum",
-      "description": "EMA 9>21>50 daily stack \u2014 buy pullbacks to EMA 9 in confirmed uptrend",
+      "lifetime_trades": 3,
+      "lifetime_win_rate": 100.0,
+      "lifetime_pnl_usd": 77.41,
+      "lifetime_commission": 13.46,
+      "worst_drawdown_pct": 0.54,
+      "id": "consensus_plays",
+      "name": "Consensus Plays",
+      "description": "Highest system agreement count \u2014 many systems agree on direction",
       "status": "ACTIVE",
       "prop_firm": false,
-      "equity": 10077.592443001917,
+      "equity": 10077.41135935192,
       "initial_capital": 10000,
-      "methodology": "htf_momentum"
+      "methodology": "consensus"
     }
   ],
   "leader": {
@@ -10119,8 +10291,8 @@
     "losses": 0,
     "win_rate": 100.0,
     "total_trades": 1,
-    "pnl_pct": 2.61,
-    "pnl_usd": 261.03,
+    "pnl_pct": 2.85,
+    "pnl_usd": 285.21,
     "sharpe": 0.0,
     "sortino": 0.0,
     "rolling_sharpe": 0.0,
@@ -10136,7 +10308,7 @@
     "resets": 0,
     "lifetime_trades": 1,
     "lifetime_win_rate": 100.0,
-    "lifetime_pnl_usd": 261.03,
+    "lifetime_pnl_usd": 285.21,
     "lifetime_commission": 7.02,
     "worst_drawdown_pct": 0.29,
     "id": "rsi_capitulation",
@@ -10144,7 +10316,7 @@
     "description": "Buy RSI<35 oversold assets showing bounce confirmation \u2014 catch the reversal",
     "status": "ACTIVE",
     "prop_firm": false,
-    "equity": 10261.030375628621,
+    "equity": 10285.211266150309,
     "initial_capital": 10000,
     "methodology": "rsi_capitulation"
   }
