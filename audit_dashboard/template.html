@@ -1493,27 +1493,45 @@ function sysLink(name) {
 
 // ── Trust Tier System (mirrors battleground_quality_filter.py) ──
 const _TRUST_PROBATION = {
-  'keltner_compression_expansion': {w: 0.1, reason: '-86% avg SL hit, broken risk mgmt'},
   'baby_strats_forward': {w: 0.1, reason: '2,707 trades at 41.9% WR = -13,248%'},
   'ml_bg_system_c': {w: 0.1, reason: '0% WR across 5 trades, -147%'},
   'mercury2_fast': {w: 0.1, reason: 'Garbage entry prices ($1M+), system broken'},
   'ml_crypto_predictor': {w: 0.1, reason: 'ML predictions with no forward validation'},
+  'ml_filter_a': {w: 0.1, reason: '-100% PnL, zero edge'},
+  'paper_trading': {w: 0.1, reason: '-99% PnL, no risk management'},
+  'multi_asset_institutional': {w: 0.1, reason: '-98% PnL, catastrophic losses'},
   'rapid_fire': {w: 0.15, reason: 'High-frequency noise, no proven edge'},
 };
 const _TRUST_PROVEN_SYSTEMS = {
-  'battleground': {w: 1.0, reason: 'Forward-verified: VWAP +332%, RSI ETH +291%', bestWR: '72.7%', bestStrat: 'RSI ETH'},
-  'alpha_engine': {w: 0.8, reason: 'Statistically proven strategies (RSI-2, VIX spike)', bestWR: '75.7%', bestStrat: 'Connors RSI-2'},
+  'battleground': {w: 1.0, reason: '$1K→$5,655 (388 trades, 60.6% WR)', bestWR: '72.9%', bestStrat: 'Keltner BTC'},
+  'alpha_engine': {w: 0.8, reason: '$1K→$1,289 (43 trades, 67.4% WR)', bestWR: '75.7%', bestStrat: 'Connors RSI-2'},
+  'ml_claws_of_doom': {w: 0.7, reason: '$1K→$1,101 (56 trades, 50% WR)', bestWR: '50%', bestStrat: 'ML Claws'},
 };
 const _TRUST_PROVEN_STRATEGIES = {
   'crypto_vwap_deviation_reversion': {w: 1.0, reason: '+332% total P&L'},
   'drawdown_recovery_rsi_eth': {w: 1.0, reason: 'ETH: 72.7% WR, +291%'},
   'multi_period_rsi_confluence_eth': {w: 0.9, reason: 'ETH: 64.3% WR, +200%'},
   'multi_period_rsi_confluence_xrp': {w: 0.8, reason: 'XRP: 83.3% WR, +157%'},
+  'crypto_keltner_compression_expansion': {w: 1.0, reason: 'BTC: 72.9% WR PF 3.74, ETH: 56.4% PF 4.02, SOL: 66.7% PF 2.81'},
+  'keltner_compression_expansion': {w: 0.9, reason: 'ETH 56.4% WR PF 4.02, SOL 66.7% WR PF 2.81'},
+  'crypto_rsi_whaleconfirmed': {w: 0.85, reason: '56.0% WR, 109 trades, PF 1.63'},
+  'funding_momentum': {w: 0.8, reason: '53.8% WR, 329 trades — high volume proven'},
+  'crypto_kalman_trend_residual_reversion': {w: 0.8, reason: 'Kalman filter mean-reversion, forward-validated'},
+  'crypto_soc_orderflow_absorption': {w: 0.75, reason: 'Order flow absorption signal'},
+  'extreme_fear': {w: 0.75, reason: 'F&G extreme fear DCA — contrarian proven'},
+  'crypto_drawdown_convexity_recovery': {w: 0.75, reason: 'BTC: 13 trades, 61.5% WR, PF 1.67'},
+  'crypto_choppiness_regime_switch': {w: 0.7, reason: '20 trades, 55.0% WR, PF 1.59'},
 };
 const _TRUST_DEMOTED = {
   'drawdown_recovery_rsi': {w: 0.25, reason: 'BTC: 16.7% WR, -778%. Only ETH variant proven.'},
   'multi_period_rsi_confluence_sol': {w: 0.25, reason: 'SOL: 17.6% WR, -753%'},
   'multi_period_rsi_confluence_doge': {w: 0.25, reason: 'DOGE: 0% WR'},
+  'keltner_compression_expansion_doge': {w: 0.15, reason: 'DOGE Keltner: all SL hits'},
+  'keltner_compression_expansion_xrp': {w: 0.15, reason: 'XRP Keltner: all SL hits'},
+  'keltner_compression_expansion_bnb': {w: 0.15, reason: 'BNB Keltner: all SL hits'},
+  'keltner_compression_expansion_ada': {w: 0.15, reason: 'ADA Keltner: all SL hits'},
+  'keltner_compression_expansion_ltc': {w: 0.15, reason: 'LTC Keltner: all SL hits'},
+  'bollinger_keltner_squeeze': {w: 0.2, reason: 'Squeeze variant: no proven edge'},
 };
 function getTrustTier(p) {
   const sys = (p.source_system || '').toLowerCase();
