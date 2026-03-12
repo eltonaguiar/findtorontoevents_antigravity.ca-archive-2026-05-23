@@ -1616,6 +1616,20 @@ function computeScore(p) {
   const recentScoreRaw = recentPnl - recentDd;
   breakdown.recentScore = Math.round(Math.max(0, Math.min(100, recentScoreRaw)));
 
+  // 8. Entry zone drift penalty — penalize picks that have moved far from entry
+  // If PnL is deeply negative, the trade is failing. If PnL is very positive, TP is near/hit.
+  // Best picks should be near entry (actionable) or modestly profitable (confirmation).
+  const pnl = p.pnl_pct ?? 0;
+  let entryDrift = 1.0;
+  if (pnl < -3) entryDrift = 0.3;       // Deeply underwater — terrible entry now
+  else if (pnl < -2) entryDrift = 0.5;   // Significantly losing
+  else if (pnl < -1) entryDrift = 0.7;   // Mildly losing
+  else if (pnl > 8) entryDrift = 0.4;    // Way past TP zone — chase risk
+  else if (pnl > 5) entryDrift = 0.6;    // Far from entry — late to the party
+  else if (pnl > 3) entryDrift = 0.85;   // Good runners but entry is gone
+  // 0 to +3% = ideal zone (entry confirmed, TP ahead) = 1.0
+  breakdown.entryDrift = Math.round(entryDrift * 100);
+
   // Weighted composite (raw, before trust tier)
   const rawTotal = Math.round(
     breakdown.strategy * 0.25 +
@@ -1640,7 +1654,7 @@ function computeScore(p) {
   const timeDecay = decayAge <= 2 ? 1.0 : decayAge <= 6 ? 0.95 : decayAge <= 12 ? 0.85
     : decayAge <= 24 ? 0.70 : decayAge <= 36 ? 0.55 : decayAge <= 48 ? 0.40 : 0.25;
   const afterDecay = Math.round(afterTrust * timeDecay);
-  const adjustedTotal = Math.round(afterDecay * (dirPenalty || 1.0));
+  const adjustedTotal = Math.round(afterDecay * (dirPenalty || 1.0) * (entryDrift || 1.0));
   breakdown.timeDecay = Math.round(timeDecay * 100);
 
   return { score: Math.max(0, Math.min(100, adjustedTotal)), breakdown };

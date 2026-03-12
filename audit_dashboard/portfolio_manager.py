@@ -1530,6 +1530,33 @@ def clear_vol_cache():
     _VOL_CACHE.clear()
 
 
+def binomial_exact_test(wins, total, null_wr=0.50):
+    """Exact binomial test for strategy win rate significance.
+
+    More accurate than z-score for small samples (n < 50).
+    Uses the CDF of the binomial distribution.
+    Inspired by Kimi Swarm research (strategy_validation.py).
+
+    Returns:
+      p_value: exact one-tailed p-value
+      significant: True if p < 0.05
+    """
+    if total < 5 or wins < 0:
+        return {"p_value": 1.0, "significant": False}
+
+    # Compute P(X >= wins) under null hypothesis using binomial CDF complement
+    # P(X >= k) = sum_{i=k}^{n} C(n,i) * p^i * (1-p)^(n-i)
+    p_value = 0.0
+    for i in range(wins, total + 1):
+        # log-space to avoid overflow: log(C(n,k)) + k*log(p) + (n-k)*log(1-p)
+        log_comb = sum(math.log(total - j) - math.log(j + 1) for j in range(i))
+        log_prob = log_comb + i * math.log(null_wr) + (total - i) * math.log(1 - null_wr)
+        p_value += math.exp(log_prob)
+
+    p_value = min(1.0, max(0.0, p_value))
+    return {"p_value": round(p_value, 6), "significant": p_value < 0.05}
+
+
 def strategy_z_score_test(sys_wr, sys_closed, null_wr=50.0):
     """Test if a strategy's win rate is statistically significant vs random (null_wr%).
 
@@ -2265,11 +2292,17 @@ def passes_firewall(p, regime="NEUTRAL"):
     health = p.get("strat_health", "")
 
     # Statistical quality gate: z-score test for strategies with enough data
+    # Also run exact binomial test for small samples (more accurate when n < 50)
     if fwd_trades >= 20:
         z_result = strategy_z_score_test(fwd_wr, fwd_trades, null_wr=50.0)
         p["_z_stat"] = z_result["z_stat"]
         p["_z_significant"] = z_result["significant"]
         p["_z_p_value"] = z_result["p_approx"]
+    if 5 <= fwd_trades < 50:
+        wins = round(fwd_wr / 100.0 * fwd_trades)
+        binom_result = binomial_exact_test(wins, fwd_trades, null_wr=0.50)
+        p["_binom_p"] = binom_result["p_value"]
+        p["_binom_significant"] = binom_result["significant"]
         p["_z_min_trades"] = z_result["min_trades_needed"]
 
     # Tier 1: PROVEN — forward-tested + in our validated list + statistically significant
