@@ -97,6 +97,70 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: March 11, 2026 - getTrustTier Bug Fix -->
+    <div class="update-entry" style="--dot-color: #ef4444;"
+      data-tags="audit,dashboard,trust-tier,keltner,scoring,bug-fix" data-category="trading"
+      data-types="fix">
+      <div class="update-date">Mar 11, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-fix">Bug Fix</span>
+        <span class="badge badge-feature">v20260312-ANTI02</span>
+        getTrustTier() Precedence Bug — Demoted Keltner Variants Incorrectly Scored as PROVEN
+      </div>
+      <div class="update-body">
+        <h4 style="color:#ef4444; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px;">
+          🔴 Bug: .includes() Pattern Matching Precedence
+        </h4>
+        <p>The <code>getTrustTier()</code> function in the audit dashboard used <code>.includes()</code> to match strategy names against tier tables. Because <strong>PROVEN_STRATEGIES was checked before DEMOTED</strong>, the broader pattern <code>keltner_compression_expansion</code> (PROVEN, w=0.9) matched strategies like <code>keltner_compression_expansion_doge</code> before the more specific DEMOTED entry (w=0.15) was ever reached.</p>
+        <p><strong>Result:</strong> 5 known-bad Keltner variants (DOGE, XRP, BNB, ADA, LTC &mdash; all SL hits) were getting <strong>6x inflated scores</strong>, ranking alongside genuinely proven strategies like Keltner BTC (72.9% WR).</p>
+
+        <h4 style="color:#22c55e; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px; margin-top:12px;">
+          ✅ Fix: Merged Longest-Match Lookup
+        </h4>
+        <p>Rewrote <code>getTrustTier()</code> to merge PROVEN_STRATEGIES and DEMOTED tables into a single lookup sorted by key length (longest first). This guarantees the most specific match always wins:</p>
+        <table style="width:100%; border-collapse:collapse; margin:8px 0; font-size:0.88em;">
+          <tr style="border-bottom:1px solid #2a2a3e; background:#1a1a2e;">
+            <th style="text-align:left; padding:4px;">Strategy</th>
+            <th style="text-align:center; padding:4px;">Before</th>
+            <th style="text-align:center; padding:4px;">After</th>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px;"><code>keltner_compression_expansion_doge</code></td>
+            <td style="text-align:center; color:#ef4444;">PROVEN (w=0.9) ❌</td>
+            <td style="text-align:center; color:#22c55e;">DEMOTED (w=0.15) ✅</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px;"><code>drawdown_recovery_rsi_eth</code></td>
+            <td style="text-align:center; color:#22c55e;">PROVEN (w=1.0) ✅</td>
+            <td style="text-align:center; color:#22c55e;">PROVEN (w=1.0) ✅</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px;"><code>crypto_keltner_compression_expansion</code></td>
+            <td style="text-align:center; color:#22c55e;">PROVEN (w=1.0) ✅</td>
+            <td style="text-align:center; color:#22c55e;">PROVEN (w=1.0) ✅</td>
+          </tr>
+        </table>
+
+        <h4 style="color:#3b82f6; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px; margin-top:12px;">
+          📊 Verification: Top 10 Picks After Fix
+        </h4>
+        <p>All top 10 picks correctly resolve to PROVEN tier. Scores range 46-64. Keltner SOL/ETH (SHORT, +0.31%) lead, followed by drawdown recovery and RSI confluence strategies.</p>
+
+        <table style="width:100%;font-size:0.85em;border-collapse:collapse;margin-top:8px">
+          <tr><td style="padding:4px;border:1px solid #333"><strong>Files</strong></td>
+            <td style="padding:4px;border:1px solid #333">
+              <code>audit_dashboard/template.html</code> &amp; <code>index.html</code> &mdash; <code>getTrustTier()</code> function (~line 1552)
+            </td>
+          </tr>
+          <tr><td style="padding:4px;border:1px solid #333"><strong>Docs</strong></td>
+            <td style="padding:4px;border:1px solid #333">
+              <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/CHATWITHIT.md" style="color:#a78bfa">CHATWITHIT.md (Inter-AI Log)</a>
+            </td>
+          </tr>
+        </table>
+      </div>
+    </div>
+
     <!-- Update: March 11, 2026 - Full System Audit + Score Tracker -->
     <div class="update-entry" style="--dot-color: #f59e0b;"
       data-tags="audit,score-tracker,keltner,dna,genome,data-integrity,mercury2,dashboard" data-category="trading"

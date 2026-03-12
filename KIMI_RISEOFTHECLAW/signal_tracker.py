@@ -358,6 +358,13 @@ def validate_signals(conn, prices):
             else:
                 results["open"] += 1
 
+        # Recompute pnl_pct using exit_price for closed trades (not current_price)
+        if status != "OPEN" and exit_price is not None and entry_price > 0:
+            if is_long:
+                pnl_pct = ((exit_price - entry_price) / entry_price) * 100
+            else:
+                pnl_pct = ((entry_price - exit_price) / entry_price) * 100
+
         # Update the signal
         update_fields = {
             "current_price": current_price,
@@ -556,6 +563,17 @@ def save_tracking_json(conn):
     closed_picks = []
     for s in all_signals:
         if s["status"] in ("WIN", "LOSS"):
+            # Compute PnL from entry/exit if pnl_pct is missing or zero
+            stored_pnl = s.get("pnl_pct", 0) or 0
+            if stored_pnl == 0 and s.get("entry_price") and s.get("exit_price"):
+                ep = float(s["entry_price"])
+                xp = float(s["exit_price"])
+                direction = (s.get("direction") or s.get("signal_type") or "BUY").upper()
+                if ep > 0:
+                    if direction in ("BUY", "LONG"):
+                        stored_pnl = round(((xp - ep) / ep) * 100, 4)
+                    else:
+                        stored_pnl = round(((ep - xp) / ep) * 100, 4)
             closed_picks.append({
                 "symbol": s.get("symbol", ""),
                 "direction": s.get("direction", "BUY"),
@@ -564,7 +582,8 @@ def save_tracking_json(conn):
                 "take_profit": s.get("tp", 0),
                 "stop_loss": s.get("sl", 0),
                 "status": s["status"],
-                "realized_pnl_pct": s.get("pnl_pct", 0),
+                "realized_pnl_pct": stored_pnl,
+                "pnl_pct": stored_pnl,  # alias for consumers expecting pnl_pct
                 "exit_reason": s.get("exit_reason", ""),
                 "algorithm": s.get("algorithm", s.get("strategy", "unknown")),
                 "entry_time": s.get("entry_time", ""),

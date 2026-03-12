@@ -565,7 +565,7 @@ class PermutationPortfolioManager:
         # Update position
         now = datetime.now(timezone.utc).isoformat()
         self.conn.execute("""
-            UPDATE permutation_positions 
+            UPDATE permutation_positions
             SET status='CLOSED', exit_price=?, exit_date=?, pnl_pct=?, pnl_usd=?
             WHERE id=?
         """, (exit_price, now, round(pnl_pct, 4), round(pnl_usd, 2), pos["id"]))

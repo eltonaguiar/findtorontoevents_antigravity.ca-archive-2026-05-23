@@ -152,7 +152,7 @@ def compute_institutional_metrics(closed_picks: list) -> dict:
     # Extract P&L from closed picks
     pnls = []
     for p in closed_picks:
-        pnl = p.get("pnl_pct", p.get("unrealized_pnl_pct", 0))
+        pnl = p.get("net_pnl_pct", p.get("pnl_pct", p.get("gross_pnl_pct", p.get("unrealized_pnl_pct", 0))))
         if pnl is not None:
             pnls.append(float(pnl))
 

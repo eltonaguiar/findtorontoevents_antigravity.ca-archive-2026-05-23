@@ -180,8 +180,9 @@ def _compute_forward_metrics(trades: List[Trade]) -> Dict[str, Any]:
     win_rate = float(wins / n)
 
     sharpe = None
-    if len(pnl_pct) > 1 and np.std(pnl_pct) > 0:
+    if len(pnl_pct) > 1 and np.std(pnl_pct) > 0.001:
         sharpe = float(np.mean(pnl_pct) / np.std(pnl_pct) * np.sqrt(252))
+        sharpe = max(-99.99, min(99.99, sharpe))  # Cap to prevent near-zero std overflow
 
     equity = [1.0]
     for r in pnl_pct:

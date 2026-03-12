@@ -261,12 +261,17 @@ def backtest_signals(signals_with_idx, prices, tp_mult=None, sl_mult=None, max_h
     mean_p = sum(pnls) / len(pnls)
     var_p = sum((p - mean_p) ** 2 for p in pnls) / (len(pnls) - 1)
     std_p = math.sqrt(var_p) if var_p > 0 else 0.001
-    sharpe = (mean_p / std_p) * math.sqrt(max(len(pnls) * 365 / 500, 1))
+    if std_p < 0.001:
+        sharpe = 0.0
+    else:
+        sharpe = (mean_p / std_p) * math.sqrt(max(len(pnls) * 365 / 500, 1))
+        sharpe = max(-99.99, min(99.99, sharpe))
 
     neg_pnls = [p for p in pnls if p < 0]
     if neg_pnls:
         down_dev = math.sqrt(sum(p**2 for p in neg_pnls) / len(neg_pnls))
         sortino = mean_p / (down_dev if down_dev > 0 else 0.001) * math.sqrt(max(len(pnls) * 365 / 500, 1))
+        sortino = max(-99.99, min(99.99, sortino))
     else:
         sortino = sharpe * 2
 

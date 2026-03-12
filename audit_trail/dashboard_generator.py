@@ -205,6 +205,17 @@ def _float(v):
         return 0.0
 
 
+def _cap_sharpe(v, cap=99.99):
+    """Cap Sharpe ratio to a reasonable range to prevent near-zero std overflow."""
+    try:
+        f = float(v) if v else 0.0
+    except (ValueError, TypeError):
+        return 0.0
+    if abs(f) > cap:
+        return 0.0  # Treat absurd Sharpe as invalid (division by near-zero std)
+    return f
+
+
 def _rolling_wr(trades: list, n: int = 10) -> float:
     """Win rate over the last N trades. Returns 0.0 if insufficient data."""
     if not trades:
@@ -1449,7 +1460,7 @@ def collect_backtest_vs_forward():
                 "decay": None,
                 "bt_trades": bt_trades,
                 "fwd_trades": 0,
-                "bt_sharpe": r.get("sharpe"),
+                "bt_sharpe": _cap_sharpe(r.get("sharpe")),
                 "bt_verdict": r.get("verdict", ""),
             })
             seen.add(name)
@@ -1625,7 +1636,7 @@ def collect_backtest_vs_forward():
                 continue
             bt_wr = r.get("win_rate") or r.get("win_rate_pct")
             bt_trades = r.get("total_trades", 0) or r.get("trades", 0)
-            bt_sharpe = r.get("sharpe")
+            bt_sharpe = _cap_sharpe(r.get("sharpe"))
             tier = r.get("tier", r.get("status", ""))
             results.append({
                 "strategy": name,
@@ -1801,7 +1812,7 @@ def collect_strategy_leaderboard(active, closed):
             bt_wr_raw = bm.get("win_rate", 0) or 0
             if bt_wr_raw > 0 and bt_wr_raw <= 1:
                 bt_wr_raw = bt_wr_raw * 100
-            bt_sharpe = bm.get("sharpe", 0) or 0
+            bt_sharpe = _cap_sharpe(bm.get("sharpe", 0))
             bt_pf = bm.get("profit_factor", 0) or 0
             bt_return = bm.get("total_return", 0) or 0
 
@@ -1927,7 +1938,7 @@ def collect_strategy_leaderboard(active, closed):
             if s["bt_wr"] is None and bt_wr is not None:
                 s["bt_wr"] = round(bt_wr, 1)
                 s["bt_trades"] = bt_trades
-                s["bt_sharpe"] = r.get("sharpe")
+                s["bt_sharpe"] = _cap_sharpe(r.get("sharpe"))
                 s["bt_pf"] = r.get("profit_factor")
             s["bt_tier"] = r.get("tier", r.get("status", ""))
             s["bt_eliminated"] = str(s.get("bt_tier", "")).upper() == "ELIMINATED"
@@ -2109,7 +2120,7 @@ def collect_consensus_analysis(active, closed):
     holding_stats = defaultdict(lambda: {"wins": 0, "losses": 0, "pnl": 0.0})
     for p in closed:
         ts_str = p.get("timestamp", "")
-        exit_str = p.get("exit_timestamp", p.get("closed_at", ""))
+        exit_str = p.get("exit_timestamp", p.get("closed_at", p.get("exit_time_est", p.get("exit_date", ""))))
         if not ts_str or not exit_str:
             continue
         try:
@@ -2575,7 +2586,7 @@ def collect_predictions_leaderboard():
                     if _float(entry.get("win_rate", 0)) <= 1.0
                     else round(_float(entry.get("win_rate", 0)), 1),
                 "avg_pnl_pct": round(_float(entry.get("avg_pnl_pct", 0)), 2),
-                "sharpe": round(_float(entry.get("sharpe", 0)), 2),
+                "sharpe": round(_cap_sharpe(entry.get("sharpe", 0)), 2),
                 "tier": entry.get("tier", ""),
                 "first_seen": entry.get("first_seen", ""),
                 "last_active": entry.get("last_active", ""),
@@ -2594,7 +2605,7 @@ def collect_predictions_leaderboard():
             "losses": cg_perf.get("total_losses", 0),
             "win_rate": round(_float(cg_perf.get("win_rate", 0)), 1),
             "avg_pnl_pct": round(_float(cg_perf.get("avg_pnl_pct", 0)), 2),
-            "sharpe": round(_float(cg_perf.get("sharpe_ratio", 0)), 2),
+            "sharpe": round(_cap_sharpe(cg_perf.get("sharpe_ratio", 0)), 2),
             "profit_factor": cg_perf.get("profit_factor"),
             "max_drawdown": cg_perf.get("max_drawdown_pct"),
             "tier": "ML_MODEL",

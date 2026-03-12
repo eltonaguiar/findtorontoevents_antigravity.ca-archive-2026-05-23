@@ -123,8 +123,9 @@ class ESTPriceTracker:
             'exit_reason': exit_reason,
             'entry_time_est': signal['timestamp_est'],
             'exit_time_est': self.format_est_timestamp(est_time),
+            'closed_at': datetime.now(timezone.utc).isoformat(),
             'duration_minutes': self.calculate_duration(
-                signal['timestamp_est'], 
+                signal['timestamp_est'],
                 self.format_est_timestamp(est_time)
             )
         }

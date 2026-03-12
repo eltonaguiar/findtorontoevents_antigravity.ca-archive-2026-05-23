@@ -154,10 +154,14 @@ def simple_backtest(signals_history, prices):
         mean_pnl = sum(pnls) / len(pnls)
         var_pnl = sum((p - mean_pnl) ** 2 for p in pnls) / (len(pnls) - 1)
         std_pnl = math.sqrt(var_pnl) if var_pnl > 0 else 0.001
-        sharpe_per_trade = mean_pnl / std_pnl
-        # Annualize assuming ~1 trade per week on average
-        trades_per_year = max(len(trades) * (365 / 200), 1)
-        sharpe_annual = sharpe_per_trade * math.sqrt(trades_per_year)
+        if std_pnl < 0.001:
+            sharpe_annual = 0
+        else:
+            sharpe_per_trade = mean_pnl / std_pnl
+            # Annualize assuming ~1 trade per week on average
+            trades_per_year = max(len(trades) * (365 / 200), 1)
+            sharpe_annual = sharpe_per_trade * math.sqrt(trades_per_year)
+            sharpe_annual = max(-99.99, min(99.99, sharpe_annual))
     else:
         sharpe_annual = 0
 

@@ -444,6 +444,7 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
 
             pick["exit_price"] = exit_price
             pick["exit_date"] = _now_date()
+            pick["closed_at"] = _now_iso()
             pick["exit_reason"] = exit_reason
             pick["pnl_pct"] = round(pnl_pct, 6)
             pick["pnl_dollar"] = round(pnl_pct * 2000, 2)  # $2000 allocation

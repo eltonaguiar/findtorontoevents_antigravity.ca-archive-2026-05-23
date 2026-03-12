@@ -181,6 +181,22 @@ def save_picks(active: list[dict], closed: list[dict], data_dir: str):
         with open(closed_path) as f:
             existing_closed = json.load(f)
 
+    # Backfill pnl_pct for legacy closed picks that only have net_pnl_pct/gross_pnl_pct
+    for pick in existing_closed:
+        if "pnl_pct" not in pick:
+            if "net_pnl_pct" in pick:
+                pick["pnl_pct"] = pick["net_pnl_pct"]
+            elif "gross_pnl_pct" in pick:
+                pick["pnl_pct"] = pick["gross_pnl_pct"]
+            elif pick.get("entry_price") and pick.get("exit_price"):
+                entry = pick["entry_price"]
+                exit_p = pick["exit_price"]
+                sig = pick.get("signal_type", "BUY")
+                if sig == "BUY":
+                    pick["pnl_pct"] = round((exit_p - entry) / entry * 100, 4)
+                else:
+                    pick["pnl_pct"] = round((entry - exit_p) / entry * 100, 4)
+
     existing_closed.extend(closed)
     with open(closed_path, "w") as f:
         json.dump(existing_closed, f, indent=2, default=str)
@@ -219,6 +235,7 @@ def _record_pnl(pick: dict):
     cost = cost_model.round_trip_cost(pair) * 100
     pick["gross_pnl_pct"] = round(gross_pnl, 4)
     pick["net_pnl_pct"] = round(gross_pnl - cost, 4)
+    pick["pnl_pct"] = round(gross_pnl - cost, 4)  # alias for consumers that read pnl_pct
     pick["cost_pct"] = round(cost, 4)
 
 

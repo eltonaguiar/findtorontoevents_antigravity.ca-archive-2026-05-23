@@ -3347,6 +3347,8 @@ def calc_sharpe(equity_history, initial):
     if variance <= 0:
         return 0.0  # Zero variance = flat returns = no meaningful Sharpe
     std = math.sqrt(variance)
+    if std < 0.001:
+        return 0.0  # Near-zero std = no meaningful Sharpe (prevents overflow)
     # Annualize assuming 30-min intervals (~48 per day, ~17520 per year)
     sharpe = (avg / std) * math.sqrt(17520)
     return round(max(min(sharpe, 10.0), -10.0), 2)  # Cap at ±10 (world-class is ~3-4)

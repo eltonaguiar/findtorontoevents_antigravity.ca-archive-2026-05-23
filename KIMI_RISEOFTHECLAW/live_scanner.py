@@ -8389,13 +8389,21 @@ def run_scanner() -> int:
                     continue
                 entry_price = float(cp.get("entryPrice") or 0)
                 exit_price  = float(cp.get("currentPrice") or 0)
-                pnl_pct = (exit_price - entry_price) / entry_price if entry_price > 0 else 0
+                # Use pre-computed returnPct (net of costs) when available
+                return_pct = cp.get("returnPct")
+                if return_pct is not None:
+                    pnl_pct = float(return_pct) / 100.0
+                elif entry_price > 0:
+                    pnl_pct = (exit_price - entry_price) / entry_price
+                else:
+                    pnl_pct = 0
                 just_closed.append({
                     "algorithm":   algo["id"],
                     "symbol":      cp.get("symbol", ""),
                     "entry_price": entry_price,
                     "exit_price":  exit_price,
                     "pnl":         round(pnl_pct, 6),
+                    "pnl_pct":     round(pnl_pct * 100, 4),  # percent form for consumers
                     "outcome":     "win" if pnl_pct >= 0 else "loss",
                     "entry_date":  cp.get("entryDate", ""),
                     "exit_date":   cp.get("exitDate", ""),

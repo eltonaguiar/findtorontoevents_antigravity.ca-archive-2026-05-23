@@ -232,6 +232,7 @@ class SQLiteStore:
         extra["net_pnl_pct"] = round(net_pnl_pct, 6)
         extra["transaction_cost_pct"] = round(transaction_cost_pct, 6)
         extra["cost_model"] = cost_model
+        extra["closed_at"] = datetime.now(timezone.utc).isoformat()
 
         self._conn.execute("""
             UPDATE picks SET

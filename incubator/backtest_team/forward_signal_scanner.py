@@ -2340,8 +2340,9 @@ def compute_strategy_summary(strategy_name: str) -> Dict:
     sharpe = 0.0
     if len(pnls) >= 5:
         arr = np.array(pnls)
-        if arr.std() > 0:
+        if arr.std() > 0.001:
             sharpe = (arr.mean() / arr.std()) * math.sqrt(len(pnls))
+            sharpe = max(-99.99, min(99.99, sharpe))  # Cap to prevent near-zero std overflow
 
     # Max drawdown from cumulative P&L
     max_dd = 0.0
