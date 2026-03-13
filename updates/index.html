@@ -118,6 +118,38 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: March 13, 2026 - Mega Mutation Audit Fix -->
+    <div class="update-entry" style="--dot-color: #ef4444;" data-tags="audit,fix,mega-mutation,genome,tournament,dashboard" data-category="trading" data-types="fix">
+      <div class="update-date">Mar 13, 2026 (09:50 EST)</div>
+      <div class="update-title">
+        <span class="badge badge-fix">Bug Fix</span>
+        Mega Mutation Picks Invisible in Audit Dashboard — Fixed
+      </div>
+      <div class="update-body">
+        <h4>Problem</h4>
+        <p>User reported 0 mega mutation active picks in the audit dashboard despite 7 open picks existing in <code>genome/data/mega_mutation_picks.json</code>. All "predictable" symbols (ENA, JUP, WIF, STX) were invisible to the audit system.</p>
+        <h4>Root Cause (2 Bugs)</h4>
+        <table>
+          <tr><th>Bug</th><th>Detail</th><th>Fix</th></tr>
+          <tr><td>Source path mismatch</td><td><code>mega_mutation</code> pointed to empty mirror file + duplicate <code>mega_mutation_master</code> entry</td><td>Consolidated to single source: <code>mega_mutation_picks.json</code></td></tr>
+          <tr><td>Empty-list short-circuit</td><td><code>_extract_picks()</code> matched <code>closed_picks: []</code> (empty) before <code>open_picks</code>, returning 0 picks</td><td>Reordered keys + added empty-list guard</td></tr>
+        </table>
+        <h4>Mega Mutation Active Picks (All LONG, avg WR 83.3%)</h4>
+        <table>
+          <tr><th>Symbol</th><th>Entry</th><th>R:R</th><th>Tournament WR</th><th>Sharpe</th></tr>
+          <tr><td>ENAUSDT</td><td>0.1139</td><td>1.51</td><td>83.3%</td><td>8.38</td></tr>
+          <tr><td>JUPUSDT</td><td>0.1694</td><td>1.83</td><td>85.7%</td><td>7.52</td></tr>
+          <tr><td>STXUSDT</td><td>0.2651</td><td>1.83</td><td>83.3%</td><td>6.13</td></tr>
+          <tr><td>AVAXUSDT</td><td>10.11</td><td>0.95</td><td>87.5%</td><td>5.77</td></tr>
+          <tr><td>WIFUSDT</td><td>0.1770</td><td>1.83</td><td>80.0%</td><td>5.00</td></tr>
+          <tr><td>ADAUSDT</td><td>0.2787</td><td>1.83</td><td>77.8%</td><td>4.94</td></tr>
+          <tr><td>DOTUSDT</td><td>1.5330</td><td>0.95</td><td>85.7%</td><td>4.79</td></tr>
+        </table>
+        <h4>RENDER Status</h4>
+        <p>RENDERUSDT not in mega mutation (no mutation strong enough for tournament entry). Tracked in Mercury2 (2 active), LuxAlgo filters, and Cross-Aggregation. Max fitness: 0.8449 with 172 robust mutations.</p>
+      </div>
+    </div>
+
     <!-- Update: March 13, 2026 - LuxAlgo Signal Generator goes LIVE -->
     <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="luxalgo,signals,automation,audit,tradingview,strategies" data-category="trading" data-types="feature,milestone">
       <div class="update-date">Mar 13, 2026 (09:45 EST)</div>
