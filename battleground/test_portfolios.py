@@ -15,6 +15,14 @@ import os
 from datetime import datetime, timezone
 from collections import defaultdict
 
+try:
+    from battleground.hrp_allocation import compute_hrp_weights
+except ImportError:
+    try:
+        from hrp_allocation import compute_hrp_weights
+    except ImportError:
+        compute_hrp_weights = None
+
 BASE = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE, "data")
 PORTFOLIO_FILE = os.path.join(DATA_DIR, "test_portfolios.json")
@@ -65,6 +73,21 @@ PORTFOLIOS = {
         ],
         "description": "DD Recovery BTC (best R:R) + Keltner BTC (best WR)",
     },
+    "E_hrp_weighted": {
+        "name": "Portfolio E: HRP-Weighted",
+        "strategies": [
+            "crypto_keltner_compression_expansion_v1",
+            "keltner_compression_expansion_eth_v1",
+            "keltner_compression_expansion_sol_v1",
+            "keltner_compression_expansion_xrp_v1",
+            "drawdown_recovery_rsi",
+            "drawdown_recovery_rsi_eth",
+            "multi_period_rsi_confluence_eth",
+            "multi_period_rsi_confluence_xrp",
+            "crypto_drawdown_convexity_recovery_v1",
+        ],
+        "description": "Hierarchical Risk Parity allocation — auto-reduces correlated exposure",
+    },
 }
 
 INITIAL_CAPITAL = 1000.0
@@ -104,6 +127,29 @@ def load_portfolios():
     return state
 
 
+def ensure_new_portfolios(state):
+    """Add any newly defined portfolios that don't exist in saved state."""
+    for pid, config in PORTFOLIOS.items():
+        if pid not in state["portfolios"]:
+            state["portfolios"][pid] = {
+                "name": config["name"],
+                "description": config["description"],
+                "strategies": config["strategies"],
+                "capital": INITIAL_CAPITAL,
+                "peak_capital": INITIAL_CAPITAL,
+                "trades_taken": 0,
+                "wins": 0,
+                "losses": 0,
+                "total_pnl_pct": 0.0,
+                "max_drawdown_pct": 0.0,
+                "active_positions": [],
+                "closed_trades": [],
+                "daily_pnl": [],
+                "hourly_snapshots": [],
+            }
+    return state
+
+
 def load_battleground_data():
     """Load current active and closed picks from Battleground."""
     active_file = os.path.join(BASE, "data", "active_picks.json")
@@ -126,6 +172,7 @@ def load_battleground_data():
 def update_portfolios():
     """Main update loop — run this hourly."""
     state = load_portfolios()
+    state = ensure_new_portfolios(state)
     active_picks, closed_picks = load_battleground_data()
     now = datetime.now(timezone.utc)
     now_str = now.isoformat()
@@ -160,9 +207,21 @@ def update_portfolios():
                 if closed_match:
                     pnl_pct = float(closed_match.get("pnl_pct", 0) or 0)
                     exit_reason = closed_match.get("exit_reason", "UNKNOWN")
-                
+
+                # Determine position size — HRP for Portfolio E, flat for others
+                if pid == "E_hrp_weighted" and compute_hrp_weights is not None:
+                    hrp_weights = compute_hrp_weights(
+                        config.get("strategies", []),
+                        total_risk_budget=POSITION_SIZE_PCT * len(config.get("strategies", []))
+                    )
+                    pos_size_pct = hrp_weights.get(pos["strategy"], POSITION_SIZE_PCT)
+                    # Cap at 3x equal-weight
+                    pos_size_pct = min(pos_size_pct, POSITION_SIZE_PCT * 3)
+                else:
+                    pos_size_pct = POSITION_SIZE_PCT
+
                 # Update portfolio capital
-                trade_pnl = portfolio["capital"] * POSITION_SIZE_PCT * (pnl_pct / 100)
+                trade_pnl = portfolio["capital"] * pos_size_pct * (pnl_pct / 100)
                 portfolio["capital"] += trade_pnl
                 portfolio["total_pnl_pct"] += pnl_pct
                 portfolio["trades_taken"] += 1
