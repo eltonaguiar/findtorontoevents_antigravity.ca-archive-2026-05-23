@@ -204,7 +204,26 @@
         async function loadData() {
             try {
                 const res = await fetch('api/algo_competition.php?action=current&_cb=' + Date.now(), {cache: 'no-store'});
-                const data = await res.json();
+                const text = await res.text();
+                
+                // Check if response is actually JSON (PHP errors return HTML)
+                let data;
+                try {
+                    data = JSON.parse(text);
+                } catch (parseErr) {
+                    console.warn('API returned non-JSON (likely PHP error). Showing fallback.');
+                    document.getElementById('audit-body').innerHTML = `<tr><td colspan="12" style="text-align: center; padding: 40px;">
+                        <div style="color: #f59e0b; font-size: 1.2rem; margin-bottom: 15px;">⚠️ Audit data temporarily unavailable</div>
+                        <div style="color: #888; margin-bottom: 20px;">The database API is not responding. This is a server-side issue — not a broken page.</div>
+                        <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+                            <a href="/audit/" style="color:#3b82f6;text-decoration:underline;">← Audit Dashboard</a>
+                            <a href="/findcryptopairs/genome.html" style="color:#22c55e;text-decoration:underline;">Genome Dashboard</a>
+                            <a href="/findcryptopairs/now.html" style="color:#f59e0b;text-decoration:underline;">Live Picks</a>
+                            <a href="/findcryptopairs/algo-competition-enhanced.html" style="color:#8b5cf6;text-decoration:underline;">Algo Competition</a>
+                        </div>
+                    </td></tr>`;
+                    return;
+                }
                 
                 // Flatten all picks
                 allPicks = [];
@@ -225,7 +244,11 @@
                 
             } catch (err) {
                 console.error('Error:', err);
-                document.getElementById('audit-body').innerHTML = '<tr><td colspan="12" style="color: #ef4444; text-align: center;">Error loading data</td></tr>';
+                document.getElementById('audit-body').innerHTML = `<tr><td colspan="12" style="text-align: center; padding: 40px;">
+                    <div style="color: #ef4444; font-size: 1.1rem; margin-bottom: 10px;">Error loading data</div>
+                    <div style="color: #888;">${err.message || 'Network error'}</div>
+                    <div style="margin-top:15px;"><a href="/audit/" style="color:#3b82f6;text-decoration:underline;">← Back to Audit Dashboard</a></div>
+                </td></tr>`;
             }
         }
         
