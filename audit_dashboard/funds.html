@@ -409,21 +409,57 @@ function renderFactSheets() {
   }).join('');
 }
 
-// Load data
-fetch('https://findtorontoevents.ca/audit_dashboard/data/claudes_test_dashboard.json')
-  .then(r => r.json()).then(data => {
-    D = data;
-    renderFundList();
-    renderFactSheets();
-  }).catch(() => {
-    fetch('/audit_dashboard/data/claudes_test_dashboard.json')
-      .then(r => r.json()).then(data => { D = data; renderFundList(); renderFactSheets(); })
-      .catch(() => {
-        // Try local file
-        fetch('../audit_trail/data/dashboard_payload.json')
-          .then(r => r.json()).then(data => { D = data; renderFundList(); renderFactSheets(); });
-      });
-  });
+// Normalize data: some JSON files use 'portfolios' instead of 'systems'
+function normalizeData(data) {
+  if (!data.systems && data.portfolios) {
+    data.systems = data.portfolios;
+  }
+  // If systems is an object (keyed by name), convert to array
+  if (data.systems && !Array.isArray(data.systems)) {
+    data.systems = Object.entries(data.systems).map(([name, obj]) => ({name, ...obj}));
+  }
+  // Ensure each system has a name field
+  if (Array.isArray(data.systems)) {
+    data.systems.forEach(s => {
+      if (!s.name && s.system_name) s.name = s.system_name;
+      if (!s.name && s.id) s.name = s.id;
+      // Normalize field names
+      if (s.total_trades != null && s.closed_picks == null) s.closed_picks = s.total_trades;
+      if (s.wr != null && s.win_rate == null) s.win_rate = s.wr;
+      if (s.pf != null && s.profit_factor == null) s.profit_factor = s.pf;
+    });
+  }
+  return data;
+}
+
+// Load data — try dashboard_payload first (has 'systems' key), then claudes_test, then GitHub Pages
+const DATA_URLS = [
+  '/audit_dashboard/data/dashboard_payload.json',
+  'https://findtorontoevents.ca/audit_dashboard/data/dashboard_payload.json',
+  '/audit_dashboard/data/claudes_test_dashboard.json',
+  'https://findtorontoevents.ca/audit_dashboard/data/claudes_test_dashboard.json',
+  'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/data/dashboard_payload.json',
+];
+
+async function loadData() {
+  for (const url of DATA_URLS) {
+    try {
+      const r = await fetch(url);
+      if (!r.ok) continue;
+      const data = await r.json();
+      D = normalizeData(data);
+      if (D.systems && D.systems.length > 0) {
+        console.log('[Funds] Loaded', D.systems.length, 'systems from', url);
+        renderFundList();
+        renderFactSheets();
+        return;
+      }
+    } catch(e) { continue; }
+  }
+  console.error('[Funds] Could not load data from any source');
+  document.getElementById('fund-tbody').innerHTML = '<tr><td colspan="11" style="text-align:center;color:var(--red);padding:32px;">Failed to load fund data. Check console for details.</td></tr>';
+}
+loadData();
 
 // Tab switching
 document.querySelectorAll('.tab-btn').forEach(btn => {
