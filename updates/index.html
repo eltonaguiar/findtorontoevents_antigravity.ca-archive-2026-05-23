@@ -1820,6 +1820,78 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #22c55e;"
+      data-tags="chronos-bolt,purged-cv,drift-monitor,audit,action-items" data-category="trading"
+      data-types="feature,improvement,fix">
+      <div class="update-date">Mar 14, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Infrastructure</span>
+        Chronos-Bolt CI Activation + Purged Cross-Validation + Full Action Item Sweep
+      </div>
+      <div class="update-body">
+        <h4>Chronos-Bolt Foundation Model Now Live</h4>
+        <p><strong><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/">Incubator</a></strong>: Amazon Chronos-Bolt (8M param foundation model) now runs hourly in the <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/">Battleground Incubator</a>. Added <code>torch</code> CPU-only + <code>chronos-forecasting</code> to CI. Was blocked since Feb due to missing dependencies.</p>
+
+        <h4>Purged Cross-Validation (Lopez de Prado)</h4>
+        <p><strong><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/">ML Battleground</a></strong> Systems A &amp; B: Replaced <code>TimeSeriesSplit</code> with purged walk-forward CV (50-bar purge gap + 25-bar embargo). Prevents train/test data leakage that inflated backtest metrics. System C already had purged splits.</p>
+
+        <h4>Mercury2 Drift Detection</h4>
+        <p><strong>Mercury2</strong>: ADWIN drift monitor now checks each closed pick for model degradation. Logs warning when prediction accuracy diverges from historical baseline. Non-blocking.</p>
+
+        <h4>Action Item Sweep Results</h4>
+        <table>
+          <tr><th>Item</th><th>Status</th></tr>
+          <tr><td>Chronos-Bolt in CI</td><td style="color:#22c55e;">DONE</td></tr>
+          <tr><td>Purged CV (Systems A, B, C)</td><td style="color:#22c55e;">DONE</td></tr>
+          <tr><td>Mercury2 drift monitor</td><td style="color:#22c55e;">DONE</td></tr>
+          <tr><td>Multi_asset audit gap (138 picks)</td><td style="color:#22c55e;">DONE</td></tr>
+          <tr><td>Signal Engine unblocked</td><td style="color:#22c55e;">DONE</td></tr>
+          <tr><td>Alpha R:R gate + short-only</td><td style="color:#22c55e;">DONE</td></tr>
+          <tr><td>3 random splits fixed</td><td style="color:#22c55e;">DONE</td></tr>
+          <tr><td>Agreement Alpha</td><td style="color:#f59e0b;">Blocked (System C disabled)</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <div class="update-entry" style="--dot-color: #a855f7;"
+      data-tags="luxalgo,tradingview,strategy-research,nadaraya-watson,trama,smc,supertrend" data-category="trading"
+      data-types="feature,improvement">
+      <div class="update-date">Mar 14, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Research</span>
+        LuxAlgo TradingView Indicator Audit — 4 New Strategy Candidates Identified
+      </div>
+      <div class="update-body">
+        <p>Full review of LuxAlgo's TradingView indicator suite against our existing codebase. Of 9+ indicators analyzed, 3 are already implemented and 4 are strong candidates for new strategies.</p>
+
+        <h4>Already In Our Codebase</h4>
+        <table>
+          <tr><th>LuxAlgo Indicator</th><th>Our Implementation</th><th>File</th></tr>
+          <tr><td>Smart Money Concepts (124.9K favs)</td><td>SMC Fair Value Gap v1</td><td><code>battleground/incubator/strategies/smc_fair_value_gap_v1.py</code></td></tr>
+          <tr><td>SMC BOS/CHoCH detection</td><td>Break of Structure</td><td><code>alpha_engine/scanner.py</code> (break_of_structure)</td></tr>
+          <tr><td>SuperTrend AI Clustering</td><td>Verified SuperTrend AI</td><td><code>baby_strategies/verified_supertrend_ai.py</code></td></tr>
+        </table>
+
+        <h4>Recommended for Implementation (Priority Order)</h4>
+        <table>
+          <tr><th>#</th><th>Indicator</th><th>Popularity</th><th>Signal Type</th><th>Why It Complements Us</th><th>Effort</th></tr>
+          <tr><td>1</td><td><strong>Nadaraya-Watson Envelope</strong></td><td>30.3K likes</td><td>Kernel regression contrarian</td><td>Non-parametric smoothing — completely different math from our EMA/RSI/Keltner stack. Fires at envelope extremes for mean-reversion entries. Historically strong in ranging markets where our trend-followers struggle.</td><td>Medium (2-3 days)</td></tr>
+          <tr><td>2</td><td><strong>TRAMA (Trend-Adaptive MA)</strong></td><td>6.4K likes</td><td>Adaptive moving average</td><td>Squared efficiency ratio weighting reduces whipsaws in consolidation. Better trend-following filter than static EMAs. Can replace EMA crosses in choppy regimes.</td><td>Low (1-2 days)</td></tr>
+          <tr><td>3</td><td><strong>Internal Pivot Pattern</strong></td><td>New concept</td><td>Lower-TF reversal within candle</td><td>Analyzes sub-candle structure (open→high→low→close ordering) to detect reversals invisible on the primary timeframe. Unique signal uncorrelated with everything we run.</td><td>Low (1 day)</td></tr>
+          <tr><td>4</td><td><strong>Smart Money Pressure</strong></td><td>Volume analysis</td><td>Institutional accumulation/distribution</td><td>Enhanced volume delta showing buying vs selling pressure. Complements our order-book imbalance POC with a simpler, candle-based alternative that works on all exchanges.</td><td>Low (1 day)</td></tr>
+        </table>
+
+        <h4>Not Recommended (For Now)</h4>
+        <ul>
+          <li><strong>Signals &amp; Overlays</strong> (39.3K likes) — Premium/invite-only. ML classification logic is proprietary. Would need reverse-engineering.</li>
+          <li><strong>Evasive SuperTrend</strong> — We already have SuperTrend AI. Marginal improvement over existing.</li>
+        </ul>
+
+        <h4>Implementation Priority</h4>
+        <p><strong>Nadaraya-Watson Envelope</strong> is the #1 pick — it's the most popular indicator we don't have, uses completely different math (kernel regression vs parametric indicators), and provides mean-reversion signals that complement our trend-following Keltner/EMA strategies. In the current Fear &amp; Greed = 15 (Extreme Fear) ranging environment, mean-reversion strategies historically outperform.</p>
+      </div>
+    </div>
+
     <div class="update-entry" style="--dot-color: #f59e0b;"
       data-tags="signal-engine,alpha-engine,ml-battleground,quality,rr-gate,confidence" data-category="trading"
       data-types="improvement,fix">
