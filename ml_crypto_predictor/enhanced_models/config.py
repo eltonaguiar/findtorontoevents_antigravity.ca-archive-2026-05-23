@@ -305,7 +305,7 @@ V4_CONFIG = {
     # Position sizing (fractional Kelly)
     "kelly_fraction": 0.25,
     "max_position_pct": 0.10,
-    "max_concurrent": 3,
+    "max_concurrent": 999,  # TESTING SPRINT: was 3, uncapped
     # Validation gates (ALL must pass for tradeable model)
     # Sharpe 0.80 for individual strategy (portfolio Sharpe will be higher via diversification)
     # WR is adaptive in prove_edge.py based on actual R:R ratio

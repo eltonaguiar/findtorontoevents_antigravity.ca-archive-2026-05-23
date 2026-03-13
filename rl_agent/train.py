@@ -202,13 +202,117 @@ def run_train_all():
     logger.info("Training complete for all pairs")
 
 
+def _track_existing_picks():
+    """Check existing active picks for TP/SL hits and move to closed."""
+    active_path = DATA_DIR / "active_picks.json"
+    closed_path = DATA_DIR / "closed_picks.json"
+
+    if not active_path.exists():
+        return []
+
+    try:
+        active = json.loads(active_path.read_text())
+    except Exception:
+        return []
+
+    try:
+        closed = json.loads(closed_path.read_text()) if closed_path.exists() else []
+    except Exception:
+        closed = []
+
+    still_active = []
+    newly_closed = []
+
+    for pick in active:
+        symbol = pick.get("symbol", "")
+        tp = pick.get("take_profit")
+        sl = pick.get("stop_loss")
+        direction = pick.get("direction", "LONG")
+        entry = pick.get("entry_price", 0)
+
+        # Fetch current price
+        try:
+            import requests
+            url = "https://api.binance.com/api/v3/ticker/price"
+            resp = requests.get(url, params={"symbol": symbol}, timeout=10)
+            current = float(resp.json()["price"]) if resp.ok else None
+        except Exception:
+            # Fallback: try Bybit
+            try:
+                resp = requests.get(
+                    f"https://api.bybit.com/v5/market/tickers?symbol={symbol}&category=spot",
+                    timeout=10)
+                data = resp.json()
+                current = float(data["result"]["list"][0]["lastPrice"]) if resp.ok else None
+            except Exception:
+                current = None
+
+        if current is None:
+            still_active.append(pick)
+            continue
+
+        # Check TP/SL
+        tp_hit = sl_hit = False
+        if direction == "LONG":
+            if tp and current >= tp:
+                tp_hit = True
+            if sl and current <= sl:
+                sl_hit = True
+        else:  # SHORT
+            if tp and current <= tp:
+                tp_hit = True
+            if sl and current >= sl:
+                sl_hit = True
+
+        # Check time expiry (48h max hold)
+        generated = pick.get("generated_at", "")
+        expired = False
+        if generated:
+            try:
+                gen_dt = datetime.fromisoformat(generated.replace("Z", "+00:00"))
+                age_hours = (datetime.now(timezone.utc) - gen_dt).total_seconds() / 3600
+                if age_hours > 48:
+                    expired = True
+            except Exception:
+                pass
+
+        if tp_hit or sl_hit or expired:
+            pnl = ((current - entry) / entry * 100) if entry > 0 else 0
+            if direction == "SHORT":
+                pnl = -pnl
+            pick["close_price"] = current
+            pick["closed_at"] = datetime.now(timezone.utc).isoformat()
+            pick["pnl_pct"] = round(pnl, 2)
+            pick["outcome"] = "TP_HIT" if tp_hit else ("SL_HIT" if sl_hit else "EXPIRED")
+            newly_closed.append(pick)
+            logger.info("CLOSED %s %s: %s (PnL=%.2f%%)", direction, symbol, pick["outcome"], pnl)
+        else:
+            still_active.append(pick)
+
+    if newly_closed:
+        closed.extend(newly_closed)
+        closed_path.write_text(json.dumps(closed, indent=2, default=str))
+        logger.info("Moved %d picks to closed_picks.json (total: %d)", len(newly_closed), len(closed))
+
+    return still_active
+
+
 def run_predict_all():
-    """Load trained models and generate picks."""
+    """Track existing picks for TP/SL, then generate new predictions."""
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
     DATA_DIR.mkdir(parents=True, exist_ok=True)
 
-    picks = []
+    # First: track existing picks for TP/SL hits
+    still_active = _track_existing_picks()
+
+    # Collect symbols already active to avoid duplicates
+    active_symbols = {p["symbol"] for p in still_active}
+
+    picks = list(still_active)  # Keep surviving picks
     for symbol in PAIRS:
+        if symbol in active_symbols:
+            continue  # Don't open duplicate
+
         model_path = MODELS_DIR / f"{symbol}_ppo.npz"
         if not model_path.exists():
             logger.warning("No model for %s, skipping", symbol)
@@ -224,7 +328,8 @@ def run_predict_all():
 
     picks_path = DATA_DIR / "active_picks.json"
     picks_path.write_text(json.dumps(picks, indent=2, default=str))
-    logger.info("Wrote %d picks to %s", len(picks), picks_path)
+    logger.info("Wrote %d picks to %s (%d carried, %d new)",
+                len(picks), picks_path, len(still_active), len(picks) - len(still_active))
     return picks
 
 

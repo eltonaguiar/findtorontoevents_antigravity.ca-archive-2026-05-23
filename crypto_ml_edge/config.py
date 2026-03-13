@@ -115,7 +115,7 @@ SCANNER_VERSION = "1.0.0"    # Scanner output version tag
 # ─── Position Sizing ────────────────────────────────────────────────────────
 KELLY_FRACTION = 0.15        # 15% of full Kelly (conservative)
 MAX_POSITION_PCT = 0.05      # Max 5% of capital per pick
-MAX_CONCURRENT_PICKS = 5     # Max simultaneous open positions
+MAX_CONCURRENT_PICKS = 999   # TESTING SPRINT: was 5, uncapped
 
 # ─── TP/SL Config ───────────────────────────────────────────────────────────
 TPSL_CONFIG = {

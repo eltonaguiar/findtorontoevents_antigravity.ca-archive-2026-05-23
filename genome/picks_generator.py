@@ -72,8 +72,8 @@ class PicksGenerator:
     MIN_QUALITY_SCORE = 70.0  # Grade B- minimum
     MIN_CONFIDENCE = 0.60     # 60% minimum confidence
     MIN_RISK_REWARD = 0.7     # Minimum profit-to-risk ratio
-    MAX_PICKS_PER_SYMBOL = 2
-    MAX_TOTAL_PICKS = 10
+    MAX_PICKS_PER_SYMBOL = 999  # TESTING SPRINT: was 2, uncapped
+    MAX_TOTAL_PICKS = 999       # TESTING SPRINT: was 10, uncapped
     
     def __init__(self, config: Optional[Dict] = None):
         """

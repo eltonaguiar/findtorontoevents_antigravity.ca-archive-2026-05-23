@@ -13,7 +13,7 @@ import numpy as np
 
 MAX_RISK_PER_TRADE = 0.02
 MAX_DRAWDOWN = 0.50        # widened from 20% to 50% — learning phase systems were permanently blocked at 33-37% DD
-MAX_CONCURRENT = 8         # raised from 5 to 8 — more concurrent picks = faster data collection
+MAX_CONCURRENT = 999       # TESTING SPRINT: was 8, uncapped
 KELLY_FRACTION = 0.25
 MIN_POSITION_SIZE = 0.003  # 0.3% minimum (was 0.5% — tighter floor for Sharpe)
 DRAWDOWN_HALT_PCT = 0.40   # raised from 15% to 40% — was blocking Systems A+B from ever recovering

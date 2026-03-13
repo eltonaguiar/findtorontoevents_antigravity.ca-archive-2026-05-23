@@ -59,7 +59,12 @@ MAX_ALLOCATION_PER_PICK = 0.15   # Max 15% of capital in any single pick ($1,500
 MAX_TOTAL_EXPOSURE = 0.80        # Max 80% of capital deployed at once
 MAX_CORRELATED_EXPOSURE = 0.40   # Max 40% in same asset class (was 30% — too restrictive for crypto-heavy portfolio)
 
-MAX_OPEN_PICKS = 45              # Raised from 30 — fast variants need room for more signals
+# Pick cap system:
+# - Overall cap DISABLED — we need all strategies generating picks so we can
+#   evaluate quality. The overall cap was starving new/rare strategies of data.
+# - Per-strategy and per-symbol caps remain to prevent domination.
+# - Directional cap remains for risk management.
+MAX_OPEN_PICKS = 999             # Effectively disabled — let all strategies generate picks
 MAX_PICKS_PER_STRATEGY = 3       # Reduced from 4 — prevent single-strategy domination
 MAX_PICKS_PER_SYMBOL = 3         # Raised from 2 — allow fast variant + base strategy on same symbol
 MAX_SAME_DIRECTION_CRYPTO = 6    # Max 6 concurrent crypto longs OR shorts (diversification gate)

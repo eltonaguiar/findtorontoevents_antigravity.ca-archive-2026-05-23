@@ -75,7 +75,7 @@ ASSETS = {
 
 MIN_CONFIDENCE = 65
 MIN_RR = 2.0
-MAX_PICKS = 8
+MAX_PICKS = 999  # TESTING SPRINT: was 8, uncapped to evaluate all 81 algos
 POSITION_SIZE = 2000  # $2,000 per position
 
 # ═══════════════════════════════════════════════════════════════════

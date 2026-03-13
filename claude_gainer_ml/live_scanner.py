@@ -133,11 +133,12 @@ FEATURE_COLS = [
 
 # ── Regime-Aware Position Sizing ─────────────────────────────────────────
 REGIME_SIZING = {
-    "extreme_fear":  {"label": "Extreme Fear (F&G < 20)",  "kelly_mult": 1.5, "max_picks": 8},
-    "fear":          {"label": "Fear (F&G 20-40)",         "kelly_mult": 1.2, "max_picks": 6},
-    "neutral":       {"label": "Neutral (F&G 40-60)",      "kelly_mult": 1.0, "max_picks": 5},
-    "greed":         {"label": "Greed (F&G 60-80)",        "kelly_mult": 0.6, "max_picks": 3},
-    "extreme_greed": {"label": "Extreme Greed (F&G > 80)", "kelly_mult": 0.3, "max_picks": 2},
+    # TESTING SPRINT: all max_picks set to 999 (were 2-8 per regime)
+    "extreme_fear":  {"label": "Extreme Fear (F&G < 20)",  "kelly_mult": 1.5, "max_picks": 999},
+    "fear":          {"label": "Fear (F&G 20-40)",         "kelly_mult": 1.2, "max_picks": 999},
+    "neutral":       {"label": "Neutral (F&G 40-60)",      "kelly_mult": 1.0, "max_picks": 999},
+    "greed":         {"label": "Greed (F&G 60-80)",        "kelly_mult": 0.6, "max_picks": 999},
+    "extreme_greed": {"label": "Extreme Greed (F&G > 80)", "kelly_mult": 0.3, "max_picks": 999},
 }
 
 

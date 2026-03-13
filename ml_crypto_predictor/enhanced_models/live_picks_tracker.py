@@ -128,9 +128,9 @@ MIN_DIRECTIONAL_CONFIDENCE_1H = 0.70  # v1.3: 1h needs higher bar (was 8.3% WR)
 # Fix #2: Minimum SL distance as % of entry price (prevents noise exits)
 MIN_SL_DISTANCE_PCT = 0.008  # v1.3: raised 0.5%→0.8% (ZROUSDT gapped through 0.5%)
 # Fix #4: Max concurrent picks per direction to avoid correlated risk
-MAX_PER_DIRECTION = 3  # v1.3: reduced 5→3 (too much correlated risk at 5)
+MAX_PER_DIRECTION = 999  # TESTING SPRINT: was 3, uncapped
 # Fix #6: Daily loss circuit breaker — stop after N consecutive losses
-MAX_CONSECUTIVE_LOSSES = 4  # v1.3: reduced 5→4 (faster circuit breaker)
+MAX_CONSECUTIVE_LOSSES = 999  # TESTING SPRINT: was 4, disabled circuit breaker for evaluation
 # Fix #7: Pair blacklist — pairs with consistently bad results
 PAIR_BLACKLIST_THRESHOLD = -2.0  # v1.3: tightened -3%→-2% (faster blacklist)
 # Fix #8: Prefer A/B test winner model

@@ -49,8 +49,8 @@ POSITION_CAPS = {
     "SWING": 0.05,            # 5% max per trade
     "POSITION": 0.08,         # 8% max per trade
 }
-MAX_CONCURRENT_PER_MODE = 3
-MAX_CONCURRENT_TOTAL = 6
+MAX_CONCURRENT_PER_MODE = 999  # TESTING SPRINT: was 3, uncapped
+MAX_CONCURRENT_TOTAL = 999     # TESTING SPRINT: was 6, uncapped
 CORRELATION_THRESHOLD = 0.70  # Skip if > 0.7 correlated with existing
 
 # --- Symbols ---

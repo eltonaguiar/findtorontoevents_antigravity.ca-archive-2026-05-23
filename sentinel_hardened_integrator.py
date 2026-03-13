@@ -50,7 +50,7 @@ class HardenedConfig:
     min_confidence_score: float = 0.85
     min_rr: float = 2.0
     min_consensus_systems: int = 2
-    max_signals_per_day: int = 2
+    max_signals_per_day: int = 999  # TESTING SPRINT: was 2, uncapped to evaluate signal quality
     
     # Consistency requirements
     min_sharpe_30d: float = 1.0

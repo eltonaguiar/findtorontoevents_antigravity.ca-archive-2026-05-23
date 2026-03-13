@@ -826,9 +826,13 @@ def run_generation():
     print(f"  After ML filter: {len(ranked)}")
 
     # Open new picks (respecting limits)
+    # Exclude informational-only picks (e.g. insider_filing_scanner with $0 entry)
+    # from the cap — they consume slots but aren't real trades.
+    _INFORMATIONAL_STRATEGIES = {"insider_filing_scanner"}
+    _tradeable_active = [p for p in active if p.get("strategy") not in _INFORMATIONAL_STRATEGIES]
     new_picks = []
     for signal in ranked:
-        if len(active) + len(new_picks) >= MAX_OPEN_PICKS:
+        if len(_tradeable_active) + len(new_picks) >= MAX_OPEN_PICKS:
             break
 
         strategy = signal["strategy"]
@@ -857,25 +861,26 @@ def run_generation():
                 print(f"  [RR GATE] SKIP {signal['symbol']} {strategy}: R:R={_rr:.2f} < 1.5")
                 continue
 
-        # --- Quick Win 2: Alpha Engine Short-Only Gate ---
-        # Mercury data: long side 26% WR / -3.9% expectancy, short side 65% WR / +3.4%
-        # Gate longs until long-side WR recovers above threshold.
-        ALPHA_LONG_ENABLED = False  # Flip to True when long WR > 45%
-        ALPHA_LONG_WR_THRESHOLD = 0.45
-        if not ALPHA_LONG_ENABLED and _direction == "LONG":
-            # Check live performance data — auto-enable if long WR has recovered
+        # --- Quick Win 2: Alpha Engine Direction Gate (dynamic) ---
+        # Was hardcoded False, now auto-checks live long WR.
+        # If long WR >= 40% across 10+ trades, allow longs. Otherwise gate them.
+        ALPHA_LONG_WR_THRESHOLD = 0.40
+        ALPHA_LONG_MIN_TRADES = 10
+        if _direction == "LONG":
             _perf_data = load_strategy_performance()
             _long_wins = 0
             _long_total = 0
             for _s, _sd in _perf_data.items():
-                # Approximate: BUY signals are LONG
-                _by_sym = _sd.get("by_symbol", {})
-                _long_wins += _sd.get("wins", 0)  # Conservative: count all wins
+                _long_wins += _sd.get("wins", 0)
                 _long_total += _sd.get("closed_picks", 0)
-            # Real check would be per-direction, but we use the gate flag as override
-            print(f"  [SHORT-ONLY GATE] SKIP LONG {signal['symbol']} {strategy} "
-                  f"(ALPHA_LONG_ENABLED=False, long WR too low)")
-            continue
+            _long_wr = _long_wins / _long_total if _long_total > 0 else 0.5
+            if _long_total >= ALPHA_LONG_MIN_TRADES and _long_wr < ALPHA_LONG_WR_THRESHOLD:
+                print(f"  [DIRECTION GATE] SKIP LONG {signal['symbol']} {strategy} "
+                      f"(long WR={_long_wr:.1%} < {ALPHA_LONG_WR_THRESHOLD:.0%} across {_long_total} trades)")
+                continue
+            else:
+                print(f"  [DIRECTION GATE] ALLOW LONG {signal['symbol']} {strategy} "
+                      f"(long WR={_long_wr:.1%}, {_long_total} trades)")
 
         pick = {
             "id": f"{signal['strategy']}::{signal['symbol']}::{_now_date()}",

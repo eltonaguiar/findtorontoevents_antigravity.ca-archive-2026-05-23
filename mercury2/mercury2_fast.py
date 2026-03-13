@@ -40,7 +40,7 @@ KLINE_LIMIT = 100  # 100 hours of data
 
 # Signal thresholds
 MIN_SCORE = 55       # Minimum combined score to generate a signal
-MAX_ACTIVE = 10      # Max concurrent picks
+MAX_ACTIVE = 999     # TESTING SPRINT: was 10, uncapped
 HOLD_HOURS = [4, 6, 8, 12]  # Possible hold durations
 
 

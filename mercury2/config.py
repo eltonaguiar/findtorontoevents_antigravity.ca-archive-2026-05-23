@@ -31,7 +31,7 @@ CAPITAL = 10_000
 RISK_PER_TRADE = 0.01        # 1% per trade
 MIN_CONFIDENCE = 0.60        # ensemble prob floor (raised from 0.55 — 31% WR at 0.55 was worse than random)
 MIN_EDGE_MULT = 2.0          # prob must exceed 2× total cost
-MAX_CONCURRENT_PICKS = 5     # reduced from 10 — concentrate on highest-conviction picks
+MAX_CONCURRENT_PICKS = 999   # TESTING SPRINT: was 5, uncapped to evaluate pick quality
 TOP_K = 3                    # top-gainer bucket size (reduced from 5 — less dilution)
 MIN_RR = 2.0                 # minimum risk:reward ratio (raised from 1.5 — need better R:R to survive 31% WR)
 

@@ -20,11 +20,11 @@ from typing import Dict, List, Optional
 DB_PATH = Path(__file__).parent / "data" / "positions.db"
 
 # ── Risk Limits ──
-MAX_CONCURRENT_POSITIONS = 5
+MAX_CONCURRENT_POSITIONS = 999    # TESTING SPRINT: was 5, uncapped
 MAX_POSITION_SIZE_PCT = 2.0       # Max 2% of portfolio per trade
 DAILY_LOSS_LIMIT_PCT = 3.0        # Stop trading if -3% daily
 DRAWDOWN_CIRCUIT_PCT = 6.0        # Hard halt if -6% from peak
-MAX_CORRELATED_POSITIONS = 2      # Max 2 positions in same sector
+MAX_CORRELATED_POSITIONS = 999    # TESTING SPRINT: was 2, uncapped
 
 
 @dataclass

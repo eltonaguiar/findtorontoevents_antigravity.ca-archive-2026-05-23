@@ -36,7 +36,7 @@ EST = timezone(timedelta(hours=-5))
 
 # ─── Config ─────────────────────────────────────────────────────────────────
 CAPITAL_BASE = 10_000
-MAX_CONCURRENT_PICKS = 10
+MAX_CONCURRENT_PICKS = 999  # TESTING SPRINT: was 10, uncapped
 # Import from central config to stay in sync with ML scanner
 try:
     from crypto_ml_edge.config import CONFIDENCE_THRESHOLD

@@ -189,13 +189,13 @@ def passes_quality_gate(
         return True
 
 # ── Max daily picks guard (prevents 88-pick days) ──
-MAX_DAILY_PICKS: int = 10
+MAX_DAILY_PICKS: int = 999  # TESTING SPRINT: was 10, uncapped
 
 # ── Correlation / Concentration Gate (Sharpe upgrade Feb 26 2026) ──
 # Prevents correlated drawdowns by capping same-sector concurrent positions
-MAX_CRYPTO_LONGS: int = 4          # Max concurrent crypto LONG consensus picks
-MAX_CRYPTO_SHORTS: int = 2         # Max concurrent crypto SHORT consensus picks
-MAX_FOREX_PICKS: int = 3           # Max concurrent forex picks
+MAX_CRYPTO_LONGS: int = 999        # TESTING SPRINT: was 4, uncapped
+MAX_CRYPTO_SHORTS: int = 999       # TESTING SPRINT: was 2, uncapped
+MAX_FOREX_PICKS: int = 999         # TESTING SPRINT: was 3, uncapped
 MAX_PER_SYMBOL: int = 1            # Max 1 consensus pick per symbol (dedup)
 
 # ---------------------------------------------------------------------------
@@ -215,7 +215,7 @@ PLAYBOOK_PREFERRED_SYMBOLS = {
 PLAYBOOK_SYMBOL_BOOST: float = 0.01   # Reduced from 0.03: survivorship-biased playbook should NOT inflate confidence
 PLAYBOOK_RSI_PATTERNS = {"rsi", "connors", "mean_reversion"}
 PLAYBOOK_RSI_BOOST: float = 0.01      # Reduced from 0.02: pattern-type preference is weak signal
-PLAYBOOK_MAX_POSITIONS: int = 5        # Playbook says max 5 concurrent positions
+PLAYBOOK_MAX_POSITIONS: int = 999      # TESTING SPRINT: was 5, uncapped
 
 # Crypto symbols that are highly BTC-correlated (move together in crashes)
 HIGH_BETA_CRYPTO = {
@@ -224,7 +224,7 @@ HIGH_BETA_CRYPTO = {
     "SUIUSDT", "RENDERUSDT", "TAOUSDT", "FETUSDT", "AAVEUSDT",
 }
 # Max high-beta-crypto longs (subset of MAX_CRYPTO_LONGS)
-MAX_HIGH_BETA_LONGS: int = 3
+MAX_HIGH_BETA_LONGS: int = 999  # TESTING SPRINT: was 3, uncapped
 
 # Root of the repository (for resolving relative paths)
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent

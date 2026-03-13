@@ -281,7 +281,7 @@ class PaperTradingEngine:
         self.trade_history = []
         
         # Risk parameters
-        self.max_positions = 5
+        self.max_positions = 999  # TESTING SPRINT: was 5, uncapped
         self.position_size_pct = 0.10  # 10% per trade
         self.max_daily_loss = 0.03  # 3% daily loss limit
         

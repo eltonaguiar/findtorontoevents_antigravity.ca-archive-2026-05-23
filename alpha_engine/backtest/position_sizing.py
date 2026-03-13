@@ -3,9 +3,17 @@ Position Sizing
 
 Kelly Criterion, risk-based sizing, and maximum exposure controls.
 "Never risk more than 2% on momentum, up to 5% on Safe Bets."
+
+ML-aware Kelly implementation based on:
+- Baker & McHale (2013), parameter uncertainty shrinkage
+- Osorio (2008), fat-tail adjustments for Student-t returns
+- Calibrated probabilities via Platt scaling / isotonic regression
+- Fractional Kelly: half-Kelly = 75% of growth with 25% of variance
+
+See RESEARCH_KELLY_AND_SLIPPAGE.md for full literature review.
 """
-from dataclasses import dataclass
-from typing import Dict, Optional
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional, Tuple
 import numpy as np
 
 
@@ -236,3 +244,210 @@ class PositionSizer:
             risk_amount=target_value * stop_loss_pct,
             max_loss_pct=target_weight * stop_loss_pct,
         )
+
+
+# ============================================================================
+# ML-Aware Kelly Criterion
+# ============================================================================
+
+@dataclass
+class TradeRecord:
+    """A single completed trade for Kelly estimation."""
+    return_pct: float       # Percentage return (e.g. 0.05 = 5%)
+    signal_type: str = ""   # Which signal generated this trade
+
+
+class MLKellySizer:
+    """
+    Convert ML model probability output to Kelly-optimal position size.
+
+    Pipeline:
+    1. Calibrate ML probabilities (Platt scaling or isotonic regression)
+    2. Estimate win/loss ratio from rolling trade history
+    3. Apply fat-tail kurtosis penalty (crypto returns have kurtosis 5-20x normal)
+    4. Apply Baker-McHale parameter uncertainty shrinkage
+    5. Apply fractional Kelly (quarter-Kelly default for crypto)
+
+    References:
+        Baker & McHale (2013), Decision Analysis 10(3):189-199
+        Osorio (2008), SSRN 1271373 (fat-tail Kelly)
+        Half-Kelly: 75% of growth, 25% of variance
+        Quarter-Kelly: 56% of growth, 6% of variance
+    """
+
+    def __init__(
+        self,
+        kelly_fraction: float = 0.25,
+        min_edge: float = 0.02,
+        min_trades: int = 30,
+        kurtosis_adjust: bool = True,
+        uncertainty_shrink: bool = True,
+        max_position_pct: float = 0.25,
+        rolling_window: int = 200,
+    ):
+        self.kelly_fraction = kelly_fraction
+        self.min_edge = min_edge
+        self.min_trades = min_trades
+        self.kurtosis_adjust = kurtosis_adjust
+        self.uncertainty_shrink = uncertainty_shrink
+        self.max_position_pct = max_position_pct
+        self.rolling_window = rolling_window
+        self.trade_history: List[TradeRecord] = []
+
+    def add_trade(self, return_pct: float, signal_type: str = "") -> None:
+        """Record a completed trade for Kelly parameter estimation."""
+        self.trade_history.append(TradeRecord(return_pct, signal_type))
+
+    def _get_returns(self, signal_type: str = "") -> np.ndarray:
+        """Get recent returns, optionally filtered by signal type."""
+        if signal_type:
+            trades = [t for t in self.trade_history if t.signal_type == signal_type]
+        else:
+            trades = list(self.trade_history)
+        trades = trades[-self.rolling_window:]
+        return np.array([t.return_pct for t in trades])
+
+    def compute_kelly(
+        self,
+        p_win: float,
+        signal_type: str = "",
+    ) -> float:
+        """
+        Compute adjusted Kelly fraction from a calibrated win probability.
+
+        Parameters
+        ----------
+        p_win : float
+            Calibrated probability of a winning trade (0-1).
+            MUST be calibrated (Platt/isotonic), not raw model output.
+        signal_type : str
+            Filter trade history by signal type for win/loss ratio estimation.
+
+        Returns
+        -------
+        float
+            Optimal position weight [0, max_position_pct].
+        """
+        returns = self._get_returns(signal_type)
+
+        if len(returns) < self.min_trades:
+            return 0.0  # Not enough history to estimate parameters
+
+        wins = returns[returns > 0]
+        losses = returns[returns < 0]
+
+        if len(wins) < 5 or len(losses) < 5:
+            return 0.0  # Need sufficient wins AND losses
+
+        # ---- Step 1: Win/loss ratio ----
+        avg_win = float(np.mean(wins))
+        avg_loss = float(abs(np.mean(losses)))
+        b = avg_win / avg_loss  # Payoff ratio
+
+        # ---- Step 2: Base Kelly ----
+        p = min(max(p_win, 0.01), 0.99)
+        q = 1.0 - p
+        f_kelly = (p * b - q) / b
+
+        if f_kelly <= self.min_edge:
+            return 0.0  # No meaningful edge
+
+        # ---- Step 3: Kurtosis penalty for fat tails ----
+        # Crypto kurtosis is typically 5-20x normal (excess kurtosis 2-17).
+        # For BTC with kurtosis ~8: penalty = 1/(1 + 8/6) = 0.43
+        if self.kurtosis_adjust and len(returns) >= 30:
+            excess_kurt = float(self._kurtosis(returns))
+            excess_kurt = max(excess_kurt, 0)  # Only penalize fat tails
+            kurtosis_penalty = 1.0 / (1.0 + excess_kurt / 6.0)
+            f_kelly *= kurtosis_penalty
+
+        # ---- Step 4: Baker-McHale uncertainty shrinkage ----
+        # Shrinkage = 1 - sigma_p^2 / (p * q)
+        # With N samples, sigma_p = sqrt(p*q/N)
+        if self.uncertainty_shrink:
+            n = len(returns)
+            sigma_p = np.sqrt(p * q / n)
+            shrinkage = max(0, 1.0 - sigma_p ** 2 / (p * q))
+            f_kelly *= shrinkage
+
+        # ---- Step 5: Fractional Kelly ----
+        f_final = f_kelly * self.kelly_fraction
+
+        return float(max(0, min(f_final, self.max_position_pct)))
+
+    def compute_kelly_continuous(
+        self,
+        expected_return: float,
+        return_volatility: float,
+    ) -> float:
+        """
+        Continuous Kelly for Gaussian returns: f* = mu / sigma^2.
+
+        Use this when you have a return forecast (not binary classification).
+
+        Parameters
+        ----------
+        expected_return : float
+            Expected return per period (e.g. 0.002 = 0.2% per trade).
+        return_volatility : float
+            Std dev of returns per period.
+
+        Returns
+        -------
+        float
+            Optimal position weight [0, max_position_pct].
+        """
+        if return_volatility <= 0:
+            return 0.0
+
+        f_kelly = expected_return / (return_volatility ** 2)
+
+        if f_kelly <= 0:
+            return 0.0
+
+        # Apply fractional Kelly
+        f_final = f_kelly * self.kelly_fraction
+
+        return float(max(0, min(f_final, self.max_position_pct)))
+
+    def diagnostics(self, signal_type: str = "") -> Dict:
+        """Return diagnostic info about Kelly estimation quality."""
+        returns = self._get_returns(signal_type)
+        if len(returns) < self.min_trades:
+            return {"status": "insufficient_data", "n_trades": len(returns)}
+
+        wins = returns[returns > 0]
+        losses = returns[returns < 0]
+        win_rate = len(wins) / len(returns)
+        avg_win = float(np.mean(wins)) if len(wins) > 0 else 0
+        avg_loss = float(abs(np.mean(losses))) if len(losses) > 0 else 0
+        b = avg_win / avg_loss if avg_loss > 0 else 0
+        excess_kurt = float(self._kurtosis(returns)) if len(returns) >= 30 else 0
+
+        return {
+            "status": "ready",
+            "n_trades": len(returns),
+            "win_rate": round(win_rate, 4),
+            "avg_win_pct": round(avg_win * 100, 2),
+            "avg_loss_pct": round(avg_loss * 100, 2),
+            "payoff_ratio_b": round(b, 3),
+            "excess_kurtosis": round(excess_kurt, 2),
+            "kurtosis_penalty": round(1.0 / (1.0 + max(excess_kurt, 0) / 6.0), 3),
+            "kelly_fraction_used": self.kelly_fraction,
+            "uncertainty_shrinkage": round(
+                max(0, 1 - (win_rate * (1 - win_rate) / len(returns))
+                    / (win_rate * (1 - win_rate) + 1e-9)), 4),
+        }
+
+    @staticmethod
+    def _kurtosis(data: np.ndarray) -> float:
+        """Compute excess kurtosis (Fisher's definition, normal = 0)."""
+        n = len(data)
+        if n < 4:
+            return 0.0
+        mean = np.mean(data)
+        std = np.std(data, ddof=1)
+        if std < 1e-12:
+            return 0.0
+        m4 = np.mean((data - mean) ** 4)
+        return m4 / (std ** 4) - 3.0

@@ -38,8 +38,8 @@ STATE_PATH = REPO_ROOT / "data" / "freshpicks_gate_state.json"
 
 # --- Configuration ---
 DEDUP_COOLDOWN_MIN = 30        # G1: minutes before same symbol+direction can re-send
-CONFIDENCE_FLOOR = 0.65        # G2: minimum confidence (0-1 scale)
-STRATEGY_WR_FLOOR = 0.48       # G3: minimum rolling win rate
+CONFIDENCE_FLOOR = 0.30        # TESTING SPRINT: was 0.65, lowered to let most signals through
+STRATEGY_WR_FLOOR = 0.01       # TESTING SPRINT: was 0.48, effectively disabled
 STRATEGY_MIN_TRADES = 5        # G3: minimum trades before WR filter applies
 RR_FLOOR = 1.0                 # G4: minimum risk:reward ratio
 ATR_DEFAULT_PCT = 0.02         # G5: fallback ATR as fraction of price (2%)
@@ -47,7 +47,7 @@ ATR_SL_MULT = 1.5              # G5: SL = entry ± ATR * this
 ATR_TP_MULT = 2.5              # G5: TP = entry ± ATR * this
 KELLY_CAP = 0.02               # G6: max Kelly fraction (2% of portfolio)
 EXPIRY_MINUTES = 15            # G6: signal expiry
-RATE_CAP = 8                   # G7: max picks per rolling window
+RATE_CAP = 999                 # TESTING SPRINT: was 8, uncapped
 RATE_WINDOW_MIN = 60           # G7: rolling window in minutes
 REGIME_FNG_EXTREME_FEAR = 20   # G8: F&G threshold for extreme fear
 REGIME_LONG_PENALTY = 0.15     # G8: confidence penalty for LONG in extreme fear

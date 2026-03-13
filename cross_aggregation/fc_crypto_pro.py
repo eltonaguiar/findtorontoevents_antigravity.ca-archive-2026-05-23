@@ -40,7 +40,7 @@ MAX_ENTRY_ROOM_USED = 0.60  # Skip picks where price already >60% to TP
 MIN_CLOSED_TRADES = 3       # Need at least 3 closed trades to trust WR
 MIN_SCORE_THRESHOLD = 0.20  # Cost-aware: picks below this score are noise
 MIN_RISK_REWARD = 1.5       # RR gate: only picks with R:R >= 1.5 qualify
-MAX_CRYPTO_SAME_DIR = 2     # Correlation cap: max N crypto picks in same direction (tightened from 3)
+MAX_CRYPTO_SAME_DIR = 999   # TESTING SPRINT: was 2, uncapped
 ROLLING_WR_SUSPEND = 0.45   # Suppress system picks when rolling WR < 45%
 ROLLING_WR_WINDOW = 20      # Rolling WR computed over last N closed picks
 MIN_CONSENSUS_SYSTEMS = 2   # Consensus: top picks require >= 2 agreeing systems

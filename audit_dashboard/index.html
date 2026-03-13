@@ -1016,6 +1016,7 @@ function el(id) { return document.getElementById(id); }
 // ── Summary cards (filter-aware) ──
 function renderSummary() {
   const s = D.summary || {};
+<<<<<<< Updated upstream
   const f = typeof getFilters === 'function' ? getFilters() : {};
   const hasFilters = f.asset || f.system || f.status || f.dir || f.search || f.pnl || f.conf || f.age || f.tpRem || f.conflicts;
 
@@ -1135,6 +1136,42 @@ function renderSummary() {
       ${c.sub ? '<div class="sub-detail">' + c.sub + '</div>' : ''}
       ${c.tip ? '<div class="card-tip">' + c.tip + '</div>' : ''}
     </div>`
+=======
+  // Count proven-only active picks for the tooltip
+  const allActive = D.picks?.active || [];
+  const provenActive = allActive.filter(p => {
+    const sys = (p.source_system || '').toLowerCase();
+    const strat = (p.strategy || '').toLowerCase();
+    for (const k of Object.keys(_TRUST_PROBATION)) { if (sys.includes(k) || strat.includes(k)) return false; }
+    return true;
+  }).length;
+  const probationActive = (s.total_active_picks || 0) - provenActive;
+  const cards = [
+    { label: 'Active Picks', value: s.total_active_picks || 0,
+      tip: `Total open positions across all ${s.total_systems || 0} systems. ${probationActive} of these are from PROBATION systems (rapid_fire, ml_crypto_predictor, etc.) that have poor track records. Only ${provenActive} are from non-probation systems. Use the System filter to focus on proven systems.` },
+    { label: 'Closed Picks', value: s.total_closed_picks || 0,
+      tip: 'Completed trades with a final P&L result. Only closed trades count toward Win Rate, Profit Factor, and other performance metrics.' },
+    { label: 'Win Rate', value: fmt(s.overall_win_rate) + '%', cls: s.overall_win_rate >= 50 ? 'positive' : 'negative',
+      tip: 'Percentage of closed trades that hit Take Profit (TP). Calculated as: Wins / (Wins + Losses) × 100. Note: This is the AGGREGATE across ALL systems including unproven ones. Proven systems alone have ~60% WR.' },
+    { label: 'Total PnL', value: fmtPct(s.total_pnl_pct), cls: (s.total_pnl_pct || 0) >= 0 ? 'positive' : 'negative',
+      tip: 'Sum of all percentage gains and losses from closed trades. Negative because many experimental/sandbox systems are included. Proven systems (battleground, alpha_engine) are profitable — see Performance Breakdown.' },
+    { label: 'Profit Factor', value: s.profit_factor != null ? fmt(s.profit_factor, 2) : '\u2014', cls: (s.profit_factor || 0) >= 1.0 ? 'positive' : 'negative',
+      tip: 'Gross Profits ÷ Gross Losses. Above 1.0 = profitable overall. Above 1.5 = strong. Below 1.0 = losing money. This is aggregate; proven systems have PF > 1.5.' },
+    { label: 'Expectancy', value: s.expectancy != null ? (s.expectancy >= 0 ? '+' : '') + fmt(s.expectancy, 2) + '%' : '\u2014', cls: (s.expectancy || 0) >= 0 ? 'positive' : 'negative',
+      tip: 'Average percentage you can expect to make (or lose) per trade. Calculated as: (Win Rate × Avg Win) - (Loss Rate × Avg Loss). Positive = edge exists.' },
+    { label: 'Avg Win / Loss', value: `+${fmt(s.avg_win, 2)}% / -${fmt(s.avg_loss, 2)}%`,
+      tip: 'Average percentage gained on winning trades vs average percentage lost on losing trades. Ideally Avg Win > Avg Loss for positive expectancy.' },
+    { label: 'W / L', value: `${s.wins || 0} / ${s.losses || 0}`,
+      tip: `Total wins vs total losses across all closed trades. ${s.wins || 0} trades hit TP, ${s.losses || 0} trades hit SL or were closed at a loss.` },
+    { label: 'Systems', value: s.total_systems || 0,
+      tip: 'Total number of independent trading systems generating signals. Each system has its own strategy, parameters, and track record. See the Systems tab and Performance Breakdown for per-system details.' },
+  ];
+  el('summary-cards').innerHTML = cards.map(c =>
+    `<div class="stat-card" ${c.tip ? 'title="'+c.tip.replace(/"/g,'&quot;')+'" style="cursor:help"' : ''}>` +
+    `<div class="label">${c.label}</div>` +
+    `<div class="value ${c.cls||''}">${c.value}</div>` +
+    `</div>`
+>>>>>>> Stashed changes
   ).join('');
   el('last-updated').textContent = D.generated_at ? new Date(D.generated_at).toLocaleString('en-US', { timeZone: 'America/New_York' }) + ' EST' : 'unknown';
 

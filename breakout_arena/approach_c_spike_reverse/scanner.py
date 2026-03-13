@@ -47,7 +47,7 @@ ROUND_TRIP_COST_PCT = 0.25  # percent
 # ---------------------------------------------------------------------------
 # Risk management constants
 # ---------------------------------------------------------------------------
-MAX_CONCURRENT = 2          # reduced from 3 to avoid correlated losses
+MAX_CONCURRENT = 999        # TESTING SPRINT: was 2, uncapped to evaluate spike picks
 MAX_DRAWDOWN = 0.20         # 20% circuit breaker (was 10% — too tight, 3 correlated losses locked system)
 STARTING_EQUITY = 10_000.0
 MIN_RR = 2.0                # higher bar -- we wait for big moves

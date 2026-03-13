@@ -460,7 +460,7 @@ JSON_PICK_SOURCES = [
     ("crypto_signal_engine", "crypto_signal_engine/data/active_picks.json",                  "crypto_signal_engine/data/closed_picks.json"),
     ("coinglass",            "coinglass_strategies/data/active_picks.json",                   None),
     ("crypto_ml_edge",       "crypto_ml_edge/data/active_picks.json",                        None),
-    ("rl_agent",             "rl_agent/data/active_picks.json",                              None),
+    ("rl_agent",             "rl_agent/data/active_picks.json",                              "rl_agent/data/closed_picks.json"),
     ("genome",               "genome/active_picks.json",                                      None),
     # ── DARWIN ENGINE DNA Evolution Systems ──
     ("genetic_programmer",   "genome/data/gp_active_picks.json",                                     None),
@@ -491,6 +491,8 @@ JSON_PICK_SOURCES = [
     ("universal_picks",      "genome/data/universal_picks.json",                                     None),
     ("predictions",          "predictions/data/active_predictions.json",                      None),
     ("super_signals",        "cross_aggregation/data/super_signals.json",                     None),
+    # regime_terminal is a regime CLASSIFIER, not a pick system — no TP/SL/entry.
+    # Kept for visibility but tagged as informational (no win/loss tracking).
     ("regime_terminal",      "regime_terminal/data/active_signals.json",                      None),
     # kimi handled separately below (special activePicks key + kimi_riseoftheclaw system name)
     # incubator_fwd handled separately below (open_trades key)
@@ -516,12 +518,12 @@ JSON_PICK_SOURCES = [
     ("stocks_forex_comp",    "STOCKS/competition/competition-forex.json",                         None),
     ("stocks_penny_comp",    "STOCKS/competition/competition-penny_stocks.json",                  None),
     ("stocks_meme_comp",     "STOCKS/competition/competition-meme_coins.json",                    None),
-    ("goldmine_stocks",      "data/goldmine/stock_picks.json",                                    None),
+    ("goldmine_stocks",      "data/goldmine/stock_picks.json",                                    "data/goldmine/closed_trades.json"),
     ("goldmine_meme",        "data/goldmine/meme_winners.json",                                   None),
     # ── Rapid Fire (NOW.py) — real-time 1h crypto scanner ──
     ("rapid_fire",           "rapid_fire_data/active_picks.json",                                 "rapid_fire_data/now_picks.json"),
     # ── Claude Gainer Short-Term — 1h/4h ML predictor ──
-    ("claude_gainer_st",     "claude_gainer_ml/tracker/short_term_active.json",                   "claude_gainer_ml/tracker/short_term_picks.json"),
+    ("claude_gainer_st",     "claude_gainer_ml/tracker/short_term_active.json",                   "claude_gainer_ml/tracker/claude_pick_history.json"),
     # ── QuanEngine — quant prop-strategy scanner ──
     ("quan_engine",          "quan_engine/data/active_signals.json",                                 None),
     # ── Prop Firm Strategies — specialized prop firm strategies ──

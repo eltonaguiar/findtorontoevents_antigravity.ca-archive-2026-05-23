@@ -792,12 +792,42 @@ _OBI_SHORT_THRESHOLD = -0.3     # imbalance < -0.3 → SHORT
 
 
 def _fetch_order_book(binance_symbol: str, limit: int = 20) -> Optional[dict]:
-    """Fetch L2 order book from Binance public API (with failover)."""
+    """Fetch L2 order book with multi-exchange failover: Binance → Bybit → OKX."""
+    # 1. Binance (with endpoint failover)
     for base in _SPOT_BASES:
         url = f"{base}/api/v3/depth?symbol={binance_symbol}&limit={limit}"
         data = _fetch_json(url, timeout=10)
-        if data:
+        if data and "bids" in data:
             return data
+
+    # 2. Bybit (spot orderbook)
+    try:
+        url = f"https://api.bybit.com/v5/market/orderbook?symbol={binance_symbol}&category=spot&limit={limit}"
+        data = _fetch_json(url, timeout=10)
+        if data and data.get("retCode") == 0:
+            result = data.get("result", {})
+            bids = result.get("b", [])
+            asks = result.get("a", [])
+            if bids and asks:
+                return {"bids": bids, "asks": asks}
+    except Exception:
+        pass
+
+    # 3. OKX (spot orderbook)
+    try:
+        base = binance_symbol.replace("USDT", "")
+        url = f"https://www.okx.com/api/v5/market/books?instId={base}-USDT&sz={limit}"
+        data = _fetch_json(url, timeout=10)
+        if data and data.get("code") == "0":
+            books = data.get("data", [])
+            if books:
+                bids = [[b[0], b[1]] for b in books[0].get("bids", [])]
+                asks = [[a[0], a[1]] for a in books[0].get("asks", [])]
+                if bids and asks:
+                    return {"bids": bids, "asks": asks}
+    except Exception:
+        pass
+
     return None
 
 

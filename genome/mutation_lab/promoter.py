@@ -29,8 +29,8 @@ logger = logging.getLogger(__name__)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 DEFAULT_OUTPUT = PROJECT_ROOT / "genome" / "data" / "mutation_lab_picks.json"
-MAX_LIVE_PICKS = 20
-MAX_PER_SYMBOL = 4
+MAX_LIVE_PICKS = 999   # TESTING SPRINT: was 20, uncapped
+MAX_PER_SYMBOL = 999   # TESTING SPRINT: was 4, uncapped
 
 
 def load_all_results(results_dir: str = ".") -> list[dict]:

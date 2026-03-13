@@ -172,7 +172,7 @@ def run_scan():
     degraded_mode = False
 
     # Degraded mode parameters (tighter than normal when validation fails)
-    degraded_max_picks = 3        # vs normal MAX_CONCURRENT_PICKS (5)
+    degraded_max_picks = 999      # TESTING SPRINT: was 3, uncapped
     degraded_min_conf = 0.55      # lowered from 0.65 — was blocking ALL picks in degraded mode
 
     if not validation_passed:

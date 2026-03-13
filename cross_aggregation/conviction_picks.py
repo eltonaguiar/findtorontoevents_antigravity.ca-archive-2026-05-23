@@ -42,9 +42,9 @@ MIN_RISK_REWARD = 2.0         # R:R must be >= 2.0 (asymmetric payoff)
 MIN_ENTRY_ROOM = 0.50         # At least 50% room to TP remaining
 MAX_SIGNAL_AGE_MIN = 30       # Max 30 min signal age
 MIN_CONSENSUS_SYSTEMS = 2     # >= 2 systems must agree
-MAX_PICKS_PER_RUN = 3         # Max 3 conviction picks per run
+MAX_PICKS_PER_RUN = 999       # TESTING SPRINT: was 3, uncapped
 MIN_CONFIDENCE = 0.60         # Minimum raw confidence
-MAX_CRYPTO_SAME_DIR = 2       # Max 2 same-direction crypto picks
+MAX_CRYPTO_SAME_DIR = 999     # TESTING SPRINT: was 2, uncapped
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 

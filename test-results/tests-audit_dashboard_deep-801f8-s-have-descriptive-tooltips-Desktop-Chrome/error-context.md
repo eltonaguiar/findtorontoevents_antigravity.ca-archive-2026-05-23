@@ -1,0 +1,1360 @@
+# Page snapshot
+
+```yaml
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - heading "Unified Audit Dashboard" [level=1] [ref=e3]
+    - generic [ref=e4]:
+      - text: Birds-eye view of ALL picks, portfolios, and system performance —
+      - generic [ref=e5]: Data from 11m ago ⚡ LIVE ●
+  - generic [ref=e6]:
+    - generic "Total open positions across all 93 systems. 491 of these are from PROBATION systems (rapid_fire, ml_crypto_predictor, etc.) that have poor track records. Only 484 are from non-probation systems. Use the System filter to focus on proven systems." [ref=e7]:
+      - generic [ref=e8]: Active Picks
+      - generic [ref=e9]: "975"
+    - generic "Completed trades with a final P&L result. Only closed trades count toward Win Rate, Profit Factor, and other performance metrics." [ref=e10]:
+      - generic [ref=e11]: Closed Picks
+      - generic [ref=e12]: "3229"
+    - 'generic "Percentage of closed trades that hit Take Profit (TP). Calculated as: Wins / (Wins + Losses) × 100. Note: This is the AGGREGATE across ALL systems including unproven ones. Proven systems alone have ~60% WR." [ref=e13]':
+      - generic [ref=e14]: Win Rate
+      - generic [ref=e15]: 44.4%
+    - generic "Sum of all percentage gains and losses from closed trades. Negative because many experimental/sandbox systems are included. Proven systems (battleground, alpha_engine) are profitable — see Performance Breakdown." [ref=e16]:
+      - generic [ref=e17]: Total PnL
+      - generic [ref=e18]: "-1033.15%"
+    - generic "Gross Profits ÷ Gross Losses. Above 1.0 = profitable overall. Above 1.5 = strong. Below 1.0 = losing money. This is aggregate; proven systems have PF > 1.5." [ref=e19]:
+      - generic [ref=e20]: Profit Factor
+      - generic [ref=e21]: "0.68"
+    - 'generic "Average percentage you can expect to make (or lose) per trade. Calculated as: (Win Rate × Avg Win) - (Loss Rate × Avg Loss). Positive = edge exists." [ref=e22]':
+      - generic [ref=e23]: Expectancy
+      - generic [ref=e24]: "-0.49%"
+    - generic "Average percentage gained on winning trades vs average percentage lost on losing trades. Ideally Avg Win > Avg Loss for positive expectancy." [ref=e25]:
+      - generic [ref=e26]: Avg Win / Loss
+      - generic [ref=e27]: +2.40% / -2.80%
+    - generic "Total wins vs total losses across all closed trades. 932 trades hit TP, 1166 trades hit SL or were closed at a loss." [ref=e28]:
+      - generic [ref=e29]: W / L
+      - generic [ref=e30]: 932 / 1166
+    - generic "Total number of independent trading systems generating signals. Each system has its own strategy, parameters, and track record. See the Systems tab and Performance Breakdown for per-system details." [ref=e31]:
+      - generic [ref=e32]: Systems
+      - generic [ref=e33]: "93"
+    - generic [ref=e34]:
+      - generic [ref=e35]: Active PnL (Live) ⚡
+      - generic [ref=e36]: +0.57%
+    - generic [ref=e37]:
+      - generic [ref=e38]: Active W/L (Live) ⚡
+      - generic [ref=e39]: 295 / 384
+  - generic [ref=e40]:
+    - generic [ref=e41]: "Asset:"
+    - combobox [ref=e42]:
+      - option "All"
+      - option "Crypto" [selected]
+      - option "Forex"
+      - option "Equity"
+    - generic [ref=e43]: "System:"
+    - combobox [ref=e44]:
+      - option "All" [selected]
+      - option "abc forward a"
+      - option "abc forward b"
+      - option "abc forward c"
+      - option "aggregated picks"
+      - option "agreement alpha"
+      - option "alpha engine"
+      - option "alpha engine fast"
+      - option "audit ensemble"
+      - option "baby strats forward"
+      - option "battleground"
+      - option "battleground mutations"
+      - option "breakout a sr"
+      - option "breakout b ml"
+      - option "breakout c spike"
+      - option "chatgpt combined"
+      - option "claude gainer"
+      - option "claude gainer ml perf"
+      - option "claude gainer st"
+      - option "coinglass"
+      - option "contrarian evolver"
+      - option "crypto gainer ml"
+      - option "crypto ml edge"
+      - option "crypto signal engine"
+      - option "crypto winners"
+      - option "deploy riseoftheclaw"
+      - option "dna winner picks"
+      - option "ensemble evolver"
+      - option "failure evolver"
+      - option "fast stocks competition"
+      - option "fc crypto pro"
+      - option "forward signals"
+      - option "genetic programmer"
+      - option "genome"
+      - option "goldmine meme"
+      - option "goldmine stocks"
+      - option "goldmine unified"
+      - option "hyperparam dna"
+      - option "incubator battleground"
+      - option "incubator forward"
+      - option "incubator gainer"
+      - option "kimi claw research"
+      - option "kimi live signals"
+      - option "kimi riseoftheclaw"
+      - option "kimi signal tracking"
+      - option "luxalgo filters"
+      - option "macd dna mutations"
+      - option "mape evolver"
+      - option "mega mutation"
+      - option "mercury2"
+      - option "mercury2 fast"
+      - option "ml bg ensemble"
+      - option "ml bg system a"
+      - option "ml bg system b"
+      - option "ml bg system c"
+      - option "ml bg system d"
+      - option "ml bg system e"
+      - option "ml bg system f"
+      - option "ml crypto pred"
+      - option "ml crypto pred v12"
+      - option "ml crypto predictor"
+      - option "momentum evolver"
+      - option "multi asset"
+      - option "multi asset institutional"
+      - option "multitf evolver"
+      - option "mutation lab"
+      - option "neat neural"
+      - option "paper trading"
+      - option "predictions"
+      - option "prop firm strategies"
+      - option "pumpwatch mutations"
+      - option "quan engine"
+      - option "rapid fire"
+      - option "regime terminal"
+      - option "revival all"
+      - option "revival battleground"
+      - option "revival breakout a"
+      - option "revival breakout b"
+      - option "revival kimi"
+      - option "revival mercury2"
+      - option "revival paper trading"
+      - option "revival signal engine"
+      - option "riseoftheclaw"
+      - option "rl agent"
+      - option "signal aggregator"
+      - option "signal engine mutations"
+      - option "signal validation"
+      - option "stocks competition"
+      - option "stocks crypto comp"
+      - option "stocks forex comp"
+      - option "stocks meme comp"
+      - option "stocks penny comp"
+      - option "super signals"
+      - option "universal picks"
+    - generic [ref=e45]: "Status:"
+    - combobox [ref=e46]:
+      - option "All" [selected]
+      - option "Active"
+      - option "Closed"
+    - generic [ref=e47]: "Direction:"
+    - combobox [ref=e48]:
+      - option "All" [selected]
+      - option "Long"
+      - option "Short"
+    - generic [ref=e49]: "Search:"
+    - textbox "Symbol or strategy..." [ref=e50]
+    - generic [ref=e51]: "⚡ Live prices: 679/975 picks updated via Binance"
+  - generic [ref=e52]:
+    - generic [ref=e53]: "PnL:"
+    - combobox [ref=e54]:
+      - option "All" [selected]
+      - option "Profitable (>0%)"
+      - option "Losing (<0%)"
+      - option "PnL > 5%"
+      - option "PnL > 10%"
+    - generic [ref=e55]: "Conf:"
+    - combobox [ref=e56]:
+      - option "All" [selected]
+      - option "≥ 0.50"
+      - option "≥ 0.65"
+      - option "≥ 0.75"
+      - option "≥ 0.85"
+    - generic [ref=e57]: "Age:"
+    - combobox [ref=e58]:
+      - option "All" [selected]
+      - option "≤ 1h"
+      - option "≤ 4h"
+      - option "≤ 12h"
+      - option "≤ 24h"
+      - option "≤ 48h"
+    - generic [ref=e59]: "TP Rem:"
+    - combobox [ref=e60]:
+      - option "All" [selected]
+      - option "≤ 30%"
+      - option "≤ 50%"
+      - option "≤ 70%"
+    - generic [ref=e61]: "Conflicts:"
+    - combobox [ref=e62]:
+      - option "Show All" [selected]
+      - option "No Conflicts Only"
+      - option "Conflicts Only"
+    - generic [ref=e63]: "Sort:"
+    - combobox [ref=e64]:
+      - option "Default (Time)" [selected]
+      - option "Score ↓ (Best first)"
+      - option "PnL % ↓"
+      - option "PnL % ↑"
+      - option "Confidence ↓"
+      - option "TP Remaining ↑ (closest first)"
+      - option "Newest first"
+      - option "Oldest first"
+    - button "🔥 Best Picks" [ref=e65] [cursor=pointer]
+    - button "⚡ In Profit" [ref=e66] [cursor=pointer]
+    - button "Clear All" [ref=e67] [cursor=pointer]
+    - button "⚙" [ref=e68] [cursor=pointer]
+    - button "↻ Refresh" [ref=e69] [cursor=pointer]
+    - button "🔄 Full Refresh" [ref=e70] [cursor=pointer]
+  - generic [ref=e71]:
+    - generic [ref=e72] [cursor=pointer]:
+      - heading "▼Cross-System Agreement Matrix" [level=2] [ref=e73]
+      - generic [ref=e74]:
+        - generic [ref=e75]: 375 raw signals → 136 unique (deduped)
+        - generic [ref=e76]: "Data: 3/13/2026, 6:54:26 PM EST"
+    - table [ref=e78]:
+      - rowgroup [ref=e79]:
+        - row "# System BTC ETH SOL XRP DOGE BNB ADA AVAX LINK DOT NEAR FIL RENDER SUI" [ref=e80]:
+          - columnheader "# System" [ref=e81]
+          - columnheader "BTC" [ref=e82]
+          - columnheader "ETH" [ref=e83]
+          - columnheader "SOL" [ref=e84]
+          - columnheader "XRP" [ref=e85]
+          - columnheader "DOGE" [ref=e86]
+          - columnheader "BNB" [ref=e87]
+          - columnheader "ADA" [ref=e88]
+          - columnheader "AVAX" [ref=e89]
+          - columnheader "LINK" [ref=e90]
+          - columnheader "DOT" [ref=e91]
+          - columnheader "NEAR" [ref=e92]
+          - columnheader "FIL" [ref=e93]
+          - columnheader "RENDER" [ref=e94]
+          - columnheader "SUI" [ref=e95]
+      - rowgroup [ref=e96]:
+        - row "1 battleground★ ⓘ ▴▾ ▴▾ ▾ ▴▾ — — — — — — — — — —" [ref=e97]:
+          - cell "1 battleground★ ⓘ" [ref=e98]:
+            - generic [ref=e99]: "1"
+            - link "battleground" [ref=e100] [cursor=pointer]:
+              - /url: /battleground/
+            - text: ★
+            - generic [ref=e101]: ⓘ
+          - cell "▴▾" [ref=e102]:
+            - generic [ref=e104]: ▴▾
+          - cell "▴▾" [ref=e105]:
+            - generic [ref=e107]: ▴▾
+          - cell "▾" [ref=e108]:
+            - generic [ref=e109]: ▾
+          - cell "▴▾" [ref=e110]:
+            - generic [ref=e112]: ▴▾
+          - cell "—" [ref=e113]
+          - cell "—" [ref=e114]
+          - cell "—" [ref=e115]
+          - cell "—" [ref=e116]
+          - cell "—" [ref=e117]
+          - cell "—" [ref=e118]
+          - cell "—" [ref=e119]
+          - cell "—" [ref=e120]
+          - cell "—" [ref=e121]
+          - cell "—" [ref=e122]
+        - row "2 luxalgo filters ▴ ▴ ▾ ▴ — — ▴ ▾ ▴ ▴ ▴ — ▴ ▴" [ref=e123]:
+          - cell "2 luxalgo filters" [ref=e124]:
+            - generic [ref=e125]: "2"
+            - text: luxalgo filters
+          - cell "▴" [ref=e126]:
+            - generic [ref=e127]: ▴
+          - cell "▴" [ref=e128]:
+            - generic [ref=e129]: ▴
+          - cell "▾" [ref=e130]:
+            - generic [ref=e131]: ▾
+          - cell "▴" [ref=e132]:
+            - generic [ref=e133]: ▴
+          - cell "—" [ref=e134]
+          - cell "—" [ref=e135]
+          - cell "▴" [ref=e136]:
+            - generic [ref=e137]: ▴
+          - cell "▾" [ref=e138]:
+            - generic [ref=e139]: ▾
+          - cell "▴" [ref=e140]:
+            - generic [ref=e141]: ▴
+          - cell "▴" [ref=e142]:
+            - generic [ref=e143]: ▴
+          - cell "▴" [ref=e144]:
+            - generic [ref=e145]: ▴
+          - cell "—" [ref=e146]
+          - cell "▴" [ref=e147]:
+            - generic [ref=e148]: ▴
+          - cell "▴" [ref=e149]:
+            - generic [ref=e150]: ▴
+        - row "3 alpha engine★ ⓘ ▴ ▾ ▾ ▴ — ▾ — ▾ — — ▾ — — —" [ref=e151]:
+          - cell "3 alpha engine★ ⓘ" [ref=e152]:
+            - generic [ref=e153]: "3"
+            - link "alpha engine" [ref=e154] [cursor=pointer]:
+              - /url: https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/
+            - text: ★
+            - generic [ref=e155]: ⓘ
+          - cell "▴" [ref=e156]:
+            - generic [ref=e157]: ▴
+          - cell "▾" [ref=e158]:
+            - generic [ref=e159]: ▾
+          - cell "▾" [ref=e160]:
+            - generic [ref=e161]: ▾
+          - cell "▴" [ref=e162]:
+            - generic [ref=e163]: ▴
+          - cell "—" [ref=e164]
+          - cell "▾" [ref=e165]:
+            - generic [ref=e166]: ▾
+          - cell "—" [ref=e167]
+          - cell "▾" [ref=e168]:
+            - generic [ref=e169]: ▾
+          - cell "—" [ref=e170]
+          - cell "—" [ref=e171]
+          - cell "▾" [ref=e172]:
+            - generic [ref=e173]: ▾
+          - cell "—" [ref=e174]
+          - cell "—" [ref=e175]
+          - cell "—" [ref=e176]
+        - row "4 claude gainer ⓘ — — — — — — — — — — — — ▴ —" [ref=e177]:
+          - cell "4 claude gainer ⓘ" [ref=e178]:
+            - generic [ref=e179]: "4"
+            - link "claude gainer" [ref=e180] [cursor=pointer]:
+              - /url: /updates/antigravity-ml-gainer.html
+            - generic [ref=e181]: ⓘ
+          - cell "—" [ref=e182]
+          - cell "—" [ref=e183]
+          - cell "—" [ref=e184]
+          - cell "—" [ref=e185]
+          - cell "—" [ref=e186]
+          - cell "—" [ref=e187]
+          - cell "—" [ref=e188]
+          - cell "—" [ref=e189]
+          - cell "—" [ref=e190]
+          - cell "—" [ref=e191]
+          - cell "—" [ref=e192]
+          - cell "—" [ref=e193]
+          - cell "▴" [ref=e194]:
+            - generic [ref=e195]: ▴
+          - cell "—" [ref=e196]
+        - row "5 kimi signal tracking ⓘ ▴ — ▴ — — ▴ ▴ ▴ — ▴ — ▴ — —" [ref=e197]:
+          - cell "5 kimi signal tracking ⓘ" [ref=e198]:
+            - generic [ref=e199]: "5"
+            - link "kimi signal tracking" [ref=e200] [cursor=pointer]:
+              - /url: /riseoftheclaw.html
+            - generic [ref=e201]: ⓘ
+          - cell "▴" [ref=e202]:
+            - generic [ref=e203]: ▴
+          - cell "—" [ref=e204]
+          - cell "▴" [ref=e205]:
+            - generic [ref=e206]: ▴
+          - cell "—" [ref=e207]
+          - cell "—" [ref=e208]
+          - cell "▴" [ref=e209]:
+            - generic [ref=e210]: ▴
+          - cell "▴" [ref=e211]:
+            - generic [ref=e212]: ▴
+          - cell "▴" [ref=e213]:
+            - generic [ref=e214]: ▴
+          - cell "—" [ref=e215]
+          - cell "▴" [ref=e216]:
+            - generic [ref=e217]: ▴
+          - cell "—" [ref=e218]
+          - cell "▴" [ref=e219]:
+            - generic [ref=e220]: ▴
+          - cell "—" [ref=e221]
+          - cell "—" [ref=e222]
+        - row "6 ml crypto predictor⚠ ▾ — — — — ▴ ▾ — — — — — ▴ —" [ref=e223]:
+          - cell "6 ml crypto predictor⚠" [ref=e224]:
+            - generic [ref=e225]: "6"
+            - link "ml crypto predictor" [ref=e226] [cursor=pointer]:
+              - /url: /findcryptopairs/ml_predictions.html
+            - text: ⚠
+          - cell "▾" [ref=e227]:
+            - generic [ref=e228]: ▾
+          - cell "—" [ref=e229]
+          - cell "—" [ref=e230]
+          - cell "—" [ref=e231]
+          - cell "—" [ref=e232]
+          - cell "▴" [ref=e233]:
+            - generic [ref=e234]: ▴
+          - cell "▾" [ref=e235]:
+            - generic [ref=e236]: ▾
+          - cell "—" [ref=e237]
+          - cell "—" [ref=e238]
+          - cell "—" [ref=e239]
+          - cell "—" [ref=e240]
+          - cell "—" [ref=e241]
+          - cell "▴" [ref=e242]:
+            - generic [ref=e243]: ▴
+          - cell "—" [ref=e244]
+        - row "7 alpha engine fast★ ⓘ ▴ ▴ ▾ ▴▾ — ▾ — — — — ▾ — — —" [ref=e245]:
+          - cell "7 alpha engine fast★ ⓘ" [ref=e246]:
+            - generic [ref=e247]: "7"
+            - link "alpha engine fast" [ref=e248] [cursor=pointer]:
+              - /url: https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/
+            - text: ★
+            - generic [ref=e249]: ⓘ
+          - cell "▴" [ref=e250]:
+            - generic [ref=e251]: ▴
+          - cell "▴" [ref=e252]:
+            - generic [ref=e253]: ▴
+          - cell "▾" [ref=e254]:
+            - generic [ref=e255]: ▾
+          - cell "▴▾" [ref=e256]:
+            - generic [ref=e258]: ▴▾
+          - cell "—" [ref=e259]
+          - cell "▾" [ref=e260]:
+            - generic [ref=e261]: ▾
+          - cell "—" [ref=e262]
+          - cell "—" [ref=e263]
+          - cell "—" [ref=e264]
+          - cell "—" [ref=e265]
+          - cell "▾" [ref=e266]:
+            - generic [ref=e267]: ▾
+          - cell "—" [ref=e268]
+          - cell "—" [ref=e269]
+          - cell "—" [ref=e270]
+        - row "8 riseoftheclaw ⓘ — — — — — ▴ ▴ ▴ — ▴ — ▴ — —" [ref=e271]:
+          - cell "8 riseoftheclaw ⓘ" [ref=e272]:
+            - generic [ref=e273]: "8"
+            - link "riseoftheclaw" [ref=e274] [cursor=pointer]:
+              - /url: /riseoftheclaw.html
+            - generic [ref=e275]: ⓘ
+          - cell "—" [ref=e276]
+          - cell "—" [ref=e277]
+          - cell "—" [ref=e278]
+          - cell "—" [ref=e279]
+          - cell "—" [ref=e280]
+          - cell "▴" [ref=e281]:
+            - generic [ref=e282]: ▴
+          - cell "▴" [ref=e283]:
+            - generic [ref=e284]: ▴
+          - cell "▴" [ref=e285]:
+            - generic [ref=e286]: ▴
+          - cell "—" [ref=e287]
+          - cell "▴" [ref=e288]:
+            - generic [ref=e289]: ▴
+          - cell "—" [ref=e290]
+          - cell "▴" [ref=e291]:
+            - generic [ref=e292]: ▴
+          - cell "—" [ref=e293]
+          - cell "—" [ref=e294]
+        - row "9 kimi riseoftheclaw ⓘ — — — ▴ ▴ ▴ ▴ ▴ — ▴ — ▴ — —" [ref=e295]:
+          - cell "9 kimi riseoftheclaw ⓘ" [ref=e296]:
+            - generic [ref=e297]: "9"
+            - link "kimi riseoftheclaw" [ref=e298] [cursor=pointer]:
+              - /url: /riseoftheclaw.html
+            - generic [ref=e299]: ⓘ
+          - cell "—" [ref=e300]
+          - cell "—" [ref=e301]
+          - cell "—" [ref=e302]
+          - cell "▴" [ref=e303]:
+            - generic [ref=e304]: ▴
+          - cell "▴" [ref=e305]:
+            - generic [ref=e306]: ▴
+          - cell "▴" [ref=e307]:
+            - generic [ref=e308]: ▴
+          - cell "▴" [ref=e309]:
+            - generic [ref=e310]: ▴
+          - cell "▴" [ref=e311]:
+            - generic [ref=e312]: ▴
+          - cell "—" [ref=e313]
+          - cell "▴" [ref=e314]:
+            - generic [ref=e315]: ▴
+          - cell "—" [ref=e316]
+          - cell "▴" [ref=e317]:
+            - generic [ref=e318]: ▴
+          - cell "—" [ref=e319]
+          - cell "—" [ref=e320]
+        - row "10 ml bg system f ⓘ — ▴ ▴ — — ▴ ▴ — ▴ — — — — —" [ref=e321]:
+          - cell "10 ml bg system f ⓘ" [ref=e322]:
+            - generic [ref=e323]: "10"
+            - link "ml bg system f" [ref=e324] [cursor=pointer]:
+              - /url: /battleground/
+            - generic [ref=e325]: ⓘ
+          - cell "—" [ref=e326]
+          - cell "▴" [ref=e327]:
+            - generic [ref=e328]: ▴
+          - cell "▴" [ref=e329]:
+            - generic [ref=e330]: ▴
+          - cell "—" [ref=e331]
+          - cell "—" [ref=e332]
+          - cell "▴" [ref=e333]:
+            - generic [ref=e334]: ▴
+          - cell "▴" [ref=e335]:
+            - generic [ref=e336]: ▴
+          - cell "—" [ref=e337]
+          - cell "▴" [ref=e338]:
+            - generic [ref=e339]: ▴
+          - cell "—" [ref=e340]
+          - cell "—" [ref=e341]
+          - cell "—" [ref=e342]
+          - cell "—" [ref=e343]
+          - cell "—" [ref=e344]
+        - row "11 claude gainer st ⓘ — — — — — — — — — ▴ ▴ — — ▴" [ref=e345]:
+          - cell "11 claude gainer st ⓘ" [ref=e346]:
+            - generic [ref=e347]: "11"
+            - link "claude gainer st" [ref=e348] [cursor=pointer]:
+              - /url: /updates/antigravity-ml-gainer.html
+            - generic [ref=e349]: ⓘ
+          - cell "—" [ref=e350]
+          - cell "—" [ref=e351]
+          - cell "—" [ref=e352]
+          - cell "—" [ref=e353]
+          - cell "—" [ref=e354]
+          - cell "—" [ref=e355]
+          - cell "—" [ref=e356]
+          - cell "—" [ref=e357]
+          - cell "—" [ref=e358]
+          - cell "▴" [ref=e359]:
+            - generic [ref=e360]: ▴
+          - cell "▴" [ref=e361]:
+            - generic [ref=e362]: ▴
+          - cell "—" [ref=e363]
+          - cell "—" [ref=e364]
+          - cell "▴" [ref=e365]:
+            - generic [ref=e366]: ▴
+        - row "12 stocks competition ⓘ ▴ ▴ — — — ▴ — ▴ — ▴ — — — —" [ref=e367]:
+          - cell "12 stocks competition ⓘ" [ref=e368]:
+            - generic [ref=e369]: "12"
+            - link "stocks competition" [ref=e370] [cursor=pointer]:
+              - /url: /findcryptopairs/competition.html
+            - generic [ref=e371]: ⓘ
+          - cell "▴" [ref=e372]:
+            - generic [ref=e373]: ▴
+          - cell "▴" [ref=e374]:
+            - generic [ref=e375]: ▴
+          - cell "—" [ref=e376]
+          - cell "—" [ref=e377]
+          - cell "—" [ref=e378]
+          - cell "▴" [ref=e379]:
+            - generic [ref=e380]: ▴
+          - cell "—" [ref=e381]
+          - cell "▴" [ref=e382]:
+            - generic [ref=e383]: ▴
+          - cell "—" [ref=e384]
+          - cell "▴" [ref=e385]:
+            - generic [ref=e386]: ▴
+          - cell "—" [ref=e387]
+          - cell "—" [ref=e388]
+          - cell "—" [ref=e389]
+          - cell "—" [ref=e390]
+        - row "- rapid fire⚠ ⓘ ▴▾ ▴ ▴▾ ▴▾ ▴ ▴ ▴ ▴ ▴▾ ▴▾ ▴▾ ▴▾ ▴▾ ▴" [ref=e391]:
+          - cell "- rapid fire⚠ ⓘ" [ref=e392]:
+            - generic [ref=e393]: "-"
+            - link "rapid fire" [ref=e394] [cursor=pointer]:
+              - /url: /findcryptopairs/now.html
+            - text: ⚠
+            - generic [ref=e395]: ⓘ
+          - cell "▴▾" [ref=e396]:
+            - generic [ref=e398]: ▴▾
+          - cell "▴" [ref=e399]:
+            - generic [ref=e400]: ▴
+          - cell "▴▾" [ref=e401]:
+            - generic [ref=e403]: ▴▾
+          - cell "▴▾" [ref=e404]:
+            - generic [ref=e406]: ▴▾
+          - cell "▴" [ref=e407]:
+            - generic [ref=e408]: ▴
+          - cell "▴" [ref=e409]:
+            - generic [ref=e410]: ▴
+          - cell "▴" [ref=e411]:
+            - generic [ref=e412]: ▴
+          - cell "▴" [ref=e413]:
+            - generic [ref=e414]: ▴
+          - cell "▴▾" [ref=e415]:
+            - generic [ref=e417]: ▴▾
+          - cell "▴▾" [ref=e418]:
+            - generic [ref=e420]: ▴▾
+          - cell "▴▾" [ref=e421]:
+            - generic [ref=e423]: ▴▾
+          - cell "▴▾" [ref=e424]:
+            - generic [ref=e426]: ▴▾
+          - cell "▴▾" [ref=e427]:
+            - generic [ref=e429]: ▴▾
+          - cell "▴" [ref=e430]:
+            - generic [ref=e431]: ▴
+        - row "- kimi live signals ⓘ ▴ ▴ ▴ ▴ ▴ ▴ ▴ ▴ ▴ ▴ ▴ ▴ — —" [ref=e432]:
+          - cell "- kimi live signals ⓘ" [ref=e433]:
+            - generic [ref=e434]: "-"
+            - link "kimi live signals" [ref=e435] [cursor=pointer]:
+              - /url: /riseoftheclaw.html
+            - generic [ref=e436]: ⓘ
+          - cell "▴" [ref=e437]:
+            - generic [ref=e438]: ▴
+          - cell "▴" [ref=e439]:
+            - generic [ref=e440]: ▴
+          - cell "▴" [ref=e441]:
+            - generic [ref=e442]: ▴
+          - cell "▴" [ref=e443]:
+            - generic [ref=e444]: ▴
+          - cell "▴" [ref=e445]:
+            - generic [ref=e446]: ▴
+          - cell "▴" [ref=e447]:
+            - generic [ref=e448]: ▴
+          - cell "▴" [ref=e449]:
+            - generic [ref=e450]: ▴
+          - cell "▴" [ref=e451]:
+            - generic [ref=e452]: ▴
+          - cell "▴" [ref=e453]:
+            - generic [ref=e454]: ▴
+          - cell "▴" [ref=e455]:
+            - generic [ref=e456]: ▴
+          - cell "▴" [ref=e457]:
+            - generic [ref=e458]: ▴
+          - cell "▴" [ref=e459]:
+            - generic [ref=e460]: ▴
+          - cell "—" [ref=e461]
+          - cell "—" [ref=e462]
+        - row "- super signals ⓘ ▴ ▴ — ▴ ▴ ▴ ▴ ▴ ▴ ▴ ▴ ▴ ▴ —" [ref=e463]:
+          - cell "- super signals ⓘ" [ref=e464]:
+            - generic [ref=e465]: "-"
+            - link "super signals" [ref=e466] [cursor=pointer]:
+              - /url: /findcryptopairs/signals.html
+            - generic [ref=e467]: ⓘ
+          - cell "▴" [ref=e468]:
+            - generic [ref=e469]: ▴
+          - cell "▴" [ref=e470]:
+            - generic [ref=e471]: ▴
+          - cell "—" [ref=e472]
+          - cell "▴" [ref=e473]:
+            - generic [ref=e474]: ▴
+          - cell "▴" [ref=e475]:
+            - generic [ref=e476]: ▴
+          - cell "▴" [ref=e477]:
+            - generic [ref=e478]: ▴
+          - cell "▴" [ref=e479]:
+            - generic [ref=e480]: ▴
+          - cell "▴" [ref=e481]:
+            - generic [ref=e482]: ▴
+          - cell "▴" [ref=e483]:
+            - generic [ref=e484]: ▴
+          - cell "▴" [ref=e485]:
+            - generic [ref=e486]: ▴
+          - cell "▴" [ref=e487]:
+            - generic [ref=e488]: ▴
+          - cell "▴" [ref=e489]:
+            - generic [ref=e490]: ▴
+          - cell "▴" [ref=e491]:
+            - generic [ref=e492]: ▴
+          - cell "—" [ref=e493]
+        - row "- chatgpt combined ▴ ▴ ▴ — ▴ ▴ ▾ ▴ ▴ ▴ ▴ — — —" [ref=e494]:
+          - cell "- chatgpt combined" [ref=e495]:
+            - generic [ref=e496]: "-"
+            - text: chatgpt combined
+          - cell "▴" [ref=e497]:
+            - generic [ref=e498]: ▴
+          - cell "▴" [ref=e499]:
+            - generic [ref=e500]: ▴
+          - cell "▴" [ref=e501]:
+            - generic [ref=e502]: ▴
+          - cell "—" [ref=e503]
+          - cell "▴" [ref=e504]:
+            - generic [ref=e505]: ▴
+          - cell "▴" [ref=e506]:
+            - generic [ref=e507]: ▴
+          - cell "▾" [ref=e508]:
+            - generic [ref=e509]: ▾
+          - cell "▴" [ref=e510]:
+            - generic [ref=e511]: ▴
+          - cell "▴" [ref=e512]:
+            - generic [ref=e513]: ▴
+          - cell "▴" [ref=e514]:
+            - generic [ref=e515]: ▴
+          - cell "▴" [ref=e516]:
+            - generic [ref=e517]: ▴
+          - cell "—" [ref=e518]
+          - cell "—" [ref=e519]
+          - cell "—" [ref=e520]
+        - row "- dna winner picks ⓘ — ▴ ▴ ▴ — ▴ ▴ ▴ ▴ ▴ — — — —" [ref=e521]:
+          - cell "- dna winner picks ⓘ" [ref=e522]:
+            - generic [ref=e523]: "-"
+            - link "dna winner picks" [ref=e524] [cursor=pointer]:
+              - /url: /findcryptopairs/genome.html
+            - generic [ref=e525]: ⓘ
+          - cell "—" [ref=e526]
+          - cell "▴" [ref=e527]:
+            - generic [ref=e528]: ▴
+          - cell "▴" [ref=e529]:
+            - generic [ref=e530]: ▴
+          - cell "▴" [ref=e531]:
+            - generic [ref=e532]: ▴
+          - cell "—" [ref=e533]
+          - cell "▴" [ref=e534]:
+            - generic [ref=e535]: ▴
+          - cell "▴" [ref=e536]:
+            - generic [ref=e537]: ▴
+          - cell "▴" [ref=e538]:
+            - generic [ref=e539]: ▴
+          - cell "▴" [ref=e540]:
+            - generic [ref=e541]: ▴
+          - cell "▴" [ref=e542]:
+            - generic [ref=e543]: ▴
+          - cell "—" [ref=e544]
+          - cell "—" [ref=e545]
+          - cell "—" [ref=e546]
+          - cell "—" [ref=e547]
+        - row "- macd dna mutations ⓘ ▾ — — ▾ — ▾ — — ▾ — ▴ ▾ — —" [ref=e548]:
+          - cell "- macd dna mutations ⓘ" [ref=e549]:
+            - generic [ref=e550]: "-"
+            - link "macd dna mutations" [ref=e551] [cursor=pointer]:
+              - /url: /findcryptopairs/genome.html
+            - generic [ref=e552]: ⓘ
+          - cell "▾" [ref=e553]:
+            - generic [ref=e554]: ▾
+          - cell "—" [ref=e555]
+          - cell "—" [ref=e556]
+          - cell "▾" [ref=e557]:
+            - generic [ref=e558]: ▾
+          - cell "—" [ref=e559]
+          - cell "▾" [ref=e560]:
+            - generic [ref=e561]: ▾
+          - cell "—" [ref=e562]
+          - cell "—" [ref=e563]
+          - cell "▾" [ref=e564]:
+            - generic [ref=e565]: ▾
+          - cell "—" [ref=e566]
+          - cell "▴" [ref=e567]:
+            - generic [ref=e568]: ▴
+          - cell "▾" [ref=e569]:
+            - generic [ref=e570]: ▾
+          - cell "—" [ref=e571]
+          - cell "—" [ref=e572]
+        - row "- coinglass ⓘ ▴ ▴▾ ▴ — — ▾ — — — — — — — —" [ref=e573]:
+          - cell "- coinglass ⓘ" [ref=e574]:
+            - generic [ref=e575]: "-"
+            - link "coinglass" [ref=e576] [cursor=pointer]:
+              - /url: /coinglass/
+            - generic [ref=e577]: ⓘ
+          - cell "▴" [ref=e578]:
+            - generic [ref=e579]: ▴
+          - cell "▴▾" [ref=e580]:
+            - generic [ref=e582]: ▴▾
+          - cell "▴" [ref=e583]:
+            - generic [ref=e584]: ▴
+          - cell "—" [ref=e585]
+          - cell "—" [ref=e586]
+          - cell "▾" [ref=e587]:
+            - generic [ref=e588]: ▾
+          - cell "—" [ref=e589]
+          - cell "—" [ref=e590]
+          - cell "—" [ref=e591]
+          - cell "—" [ref=e592]
+          - cell "—" [ref=e593]
+          - cell "—" [ref=e594]
+          - cell "—" [ref=e595]
+          - cell "—" [ref=e596]
+        - row "- mega mutation ⓘ — — — — — — ▴ ▴ — ▴ — — — —" [ref=e597]:
+          - cell "- mega mutation ⓘ" [ref=e598]:
+            - generic [ref=e599]: "-"
+            - link "mega mutation" [ref=e600] [cursor=pointer]:
+              - /url: /findcryptopairs/genome.html
+            - generic [ref=e601]: ⓘ
+          - cell "—" [ref=e602]
+          - cell "—" [ref=e603]
+          - cell "—" [ref=e604]
+          - cell "—" [ref=e605]
+          - cell "—" [ref=e606]
+          - cell "—" [ref=e607]
+          - cell "▴" [ref=e608]:
+            - generic [ref=e609]: ▴
+          - cell "▴" [ref=e610]:
+            - generic [ref=e611]: ▴
+          - cell "—" [ref=e612]
+          - cell "▴" [ref=e613]:
+            - generic [ref=e614]: ▴
+          - cell "—" [ref=e615]
+          - cell "—" [ref=e616]
+          - cell "—" [ref=e617]
+          - cell "—" [ref=e618]
+        - row "- aggregated picks ⓘ ▴ ▴ — — — — — — — — — — — —" [ref=e619]:
+          - cell "- aggregated picks ⓘ" [ref=e620]:
+            - generic [ref=e621]: "-"
+            - link "aggregated picks" [ref=e622] [cursor=pointer]:
+              - /url: https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/
+            - generic [ref=e623]: ⓘ
+          - cell "▴" [ref=e624]:
+            - generic [ref=e625]: ▴
+          - cell "▴" [ref=e626]:
+            - generic [ref=e627]: ▴
+          - cell "—" [ref=e628]
+          - cell "—" [ref=e629]
+          - cell "—" [ref=e630]
+          - cell "—" [ref=e631]
+          - cell "—" [ref=e632]
+          - cell "—" [ref=e633]
+          - cell "—" [ref=e634]
+          - cell "—" [ref=e635]
+          - cell "—" [ref=e636]
+          - cell "—" [ref=e637]
+          - cell "—" [ref=e638]
+          - cell "—" [ref=e639]
+        - row "- rl agent ⓘ — ▾ ▾ — — — — — — — — — — —" [ref=e640]:
+          - cell "- rl agent ⓘ" [ref=e641]:
+            - generic [ref=e642]: "-"
+            - link "rl agent" [ref=e643] [cursor=pointer]:
+              - /url: /findcryptopairs/genome.html
+            - generic [ref=e644]: ⓘ
+          - cell "—" [ref=e645]
+          - cell "▾" [ref=e646]:
+            - generic [ref=e647]: ▾
+          - cell "▾" [ref=e648]:
+            - generic [ref=e649]: ▾
+          - cell "—" [ref=e650]
+          - cell "—" [ref=e651]
+          - cell "—" [ref=e652]
+          - cell "—" [ref=e653]
+          - cell "—" [ref=e654]
+          - cell "—" [ref=e655]
+          - cell "—" [ref=e656]
+          - cell "—" [ref=e657]
+          - cell "—" [ref=e658]
+          - cell "—" [ref=e659]
+          - cell "—" [ref=e660]
+        - row "- regime terminal ⓘ — — — — — — — ▴ ▾ — — — — —" [ref=e661]:
+          - cell "- regime terminal ⓘ" [ref=e662]:
+            - generic [ref=e663]: "-"
+            - link "regime terminal" [ref=e664] [cursor=pointer]:
+              - /url: /findcryptopairs/regime.html
+            - generic [ref=e665]: ⓘ
+          - cell "—" [ref=e666]
+          - cell "—" [ref=e667]
+          - cell "—" [ref=e668]
+          - cell "—" [ref=e669]
+          - cell "—" [ref=e670]
+          - cell "—" [ref=e671]
+          - cell "—" [ref=e672]
+          - cell "▴" [ref=e673]:
+            - generic [ref=e674]: ▴
+          - cell "▾" [ref=e675]:
+            - generic [ref=e676]: ▾
+          - cell "—" [ref=e677]
+          - cell "—" [ref=e678]
+          - cell "—" [ref=e679]
+          - cell "—" [ref=e680]
+          - cell "—" [ref=e681]
+        - row "- fc crypto pro ⓘ — ▴ — ▴ — — — — — — — — — —" [ref=e682]:
+          - cell "- fc crypto pro ⓘ" [ref=e683]:
+            - generic [ref=e684]: "-"
+            - link "fc crypto pro" [ref=e685] [cursor=pointer]:
+              - /url: /findcryptopairs/now.html
+            - generic [ref=e686]: ⓘ
+          - cell "—" [ref=e687]
+          - cell "▴" [ref=e688]:
+            - generic [ref=e689]: ▴
+          - cell "—" [ref=e690]
+          - cell "▴" [ref=e691]:
+            - generic [ref=e692]: ▴
+          - cell "—" [ref=e693]
+          - cell "—" [ref=e694]
+          - cell "—" [ref=e695]
+          - cell "—" [ref=e696]
+          - cell "—" [ref=e697]
+          - cell "—" [ref=e698]
+          - cell "—" [ref=e699]
+          - cell "—" [ref=e700]
+          - cell "—" [ref=e701]
+          - cell "—" [ref=e702]
+        - row "- breakout c spike ⓘ ▴ — — — — — — — — — — — — —" [ref=e703]:
+          - cell "- breakout c spike ⓘ" [ref=e704]:
+            - generic [ref=e705]: "-"
+            - link "breakout c spike" [ref=e706] [cursor=pointer]:
+              - /url: https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/
+            - generic [ref=e707]: ⓘ
+          - cell "▴" [ref=e708]:
+            - generic [ref=e709]: ▴
+          - cell "—" [ref=e710]
+          - cell "—" [ref=e711]
+          - cell "—" [ref=e712]
+          - cell "—" [ref=e713]
+          - cell "—" [ref=e714]
+          - cell "—" [ref=e715]
+          - cell "—" [ref=e716]
+          - cell "—" [ref=e717]
+          - cell "—" [ref=e718]
+          - cell "—" [ref=e719]
+          - cell "—" [ref=e720]
+          - cell "—" [ref=e721]
+          - cell "—" [ref=e722]
+        - row "- breakout b ml ⓘ — — — — — — — — ▴ — — — — —" [ref=e723]:
+          - cell "- breakout b ml ⓘ" [ref=e724]:
+            - generic [ref=e725]: "-"
+            - link "breakout b ml" [ref=e726] [cursor=pointer]:
+              - /url: https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/
+            - generic [ref=e727]: ⓘ
+          - cell "—" [ref=e728]
+          - cell "—" [ref=e729]
+          - cell "—" [ref=e730]
+          - cell "—" [ref=e731]
+          - cell "—" [ref=e732]
+          - cell "—" [ref=e733]
+          - cell "—" [ref=e734]
+          - cell "—" [ref=e735]
+          - cell "▴" [ref=e736]:
+            - generic [ref=e737]: ▴
+          - cell "—" [ref=e738]
+          - cell "—" [ref=e739]
+          - cell "—" [ref=e740]
+          - cell "—" [ref=e741]
+          - cell "—" [ref=e742]
+        - row "Agree (deduped) 11 L 12 L 6 L 9 L 4 L 8 L 7 L 8 L 8 L 9 L 7 L 3 L 5 L 3 L" [ref=e743]:
+          - cell "Agree (deduped)" [ref=e744]
+          - cell "11 L" [ref=e745]
+          - cell "12 L" [ref=e746]
+          - cell "6 L" [ref=e747]
+          - cell "9 L" [ref=e748]
+          - cell "4 L" [ref=e749]
+          - cell "8 L" [ref=e750]
+          - cell "7 L" [ref=e751]
+          - cell "8 L" [ref=e752]
+          - cell "8 L" [ref=e753]
+          - cell "9 L" [ref=e754]
+          - cell "7 L" [ref=e755]
+          - cell "3 L" [ref=e756]
+          - cell "5 L" [ref=e757]
+          - cell "3 L" [ref=e758]
+  - generic [ref=e759]:
+    - button "Overview" [ref=e760] [cursor=pointer]
+    - button "Active Picks" [ref=e761] [cursor=pointer]
+    - button "Closed Picks" [ref=e762] [cursor=pointer]
+    - button "Portfolios" [ref=e763] [cursor=pointer]
+    - button "Dashboards" [ref=e764] [cursor=pointer]
+    - button "Systems" [ref=e765] [cursor=pointer]
+    - button "BT vs Forward" [ref=e766] [cursor=pointer]
+    - button "Leaderboard" [ref=e767] [cursor=pointer]
+    - button "Bundles" [ref=e768] [cursor=pointer]
+    - button "Permutations" [ref=e769] [cursor=pointer]
+    - button "Performance" [ref=e770] [cursor=pointer]
+    - button "⚠️ Warnings 108" [ref=e771] [cursor=pointer]
+    - button "Audit Log" [ref=e772] [cursor=pointer]
+    - button "Score Tracker" [ref=e773] [cursor=pointer]
+    - button "Links" [ref=e774] [cursor=pointer]
+  - generic [ref=e775]:
+    - heading "Performance Breakdown" [level=2] [ref=e776]
+    - paragraph [ref=e777]: "Why overall stats look bad: unproven sandbox systems drag down the average. Click any tier row to expand and see individual systems."
+    - table [ref=e778]:
+      - rowgroup [ref=e779]:
+        - row "Category Systems Active Closed Wins Losses Win Rate Total PnL PF" [ref=e780]:
+          - columnheader "Category" [ref=e781] [cursor=pointer]
+          - columnheader "Systems" [ref=e782] [cursor=pointer]
+          - columnheader "Active" [ref=e783] [cursor=pointer]
+          - columnheader "Closed" [ref=e784] [cursor=pointer]
+          - columnheader "Wins" [ref=e785] [cursor=pointer]
+          - columnheader "Losses" [ref=e786] [cursor=pointer]
+          - columnheader "Win Rate" [ref=e787] [cursor=pointer]
+          - columnheader "Total PnL" [ref=e788] [cursor=pointer]
+          - columnheader "PF" [ref=e789] [cursor=pointer]
+      - rowgroup [ref=e790]:
+        - row "▶★ Proven Systems ⓘ 4 78 373 200 167 54.5% +138.06% 2.47" [ref=e791] [cursor=pointer]:
+          - cell "▶★ Proven Systems ⓘ" [ref=e792]:
+            - text: ▶★ Proven Systems
+            - generic [ref=e793]: ⓘ
+          - cell "4" [ref=e794]
+          - cell "78" [ref=e795]
+          - cell "373" [ref=e796]
+          - cell "200" [ref=e797]
+          - cell "167" [ref=e798]
+          - cell "54.5%" [ref=e799]
+          - cell "+138.06%" [ref=e800]
+          - cell "2.47" [ref=e801]
+        - row "▶☐ Sandbox (Unproven) ⓘ 48 250 1481 258 473 35.3% -529.54% 0.35" [ref=e802] [cursor=pointer]:
+          - cell "▶☐ Sandbox (Unproven) ⓘ" [ref=e803]:
+            - text: ▶☐ Sandbox (Unproven)
+            - generic [ref=e804]: ⓘ
+          - cell "48" [ref=e805]
+          - cell "250" [ref=e806]
+          - cell "1481" [ref=e807]
+          - cell "258" [ref=e808]
+          - cell "473" [ref=e809]
+          - cell "35.3%" [ref=e810]
+          - cell "-529.54%" [ref=e811]
+          - cell "0.35" [ref=e812]
+        - row "▶⚠ Probation ⓘ 6 159 1375 474 526 47.4% -641.67% 0.99" [ref=e813] [cursor=pointer]:
+          - cell "▶⚠ Probation ⓘ" [ref=e814]:
+            - text: ▶⚠ Probation
+            - generic [ref=e815]: ⓘ
+          - cell "6" [ref=e816]
+          - cell "159" [ref=e817]
+          - cell "1375" [ref=e818]
+          - cell "474" [ref=e819]
+          - cell "526" [ref=e820]
+          - cell "47.4%" [ref=e821]
+          - cell "-641.67%" [ref=e822]
+          - cell "0.99" [ref=e823]
+        - row [ref=e824]:
+          - cell [ref=e825]
+        - row "▶✓ Systems WR ≥ 50% (min 5) 6 33 370 221 139 61.4% +322.96% 3.12" [ref=e826] [cursor=pointer]:
+          - cell "▶✓ Systems WR ≥ 50% (min 5)" [ref=e827]
+          - cell "6" [ref=e828]
+          - cell "33" [ref=e829]
+          - cell "370" [ref=e830]
+          - cell "221" [ref=e831]
+          - cell "139" [ref=e832]
+          - cell "61.4%" [ref=e833]
+          - cell "+322.96%" [ref=e834]
+          - cell "3.12" [ref=e835]
+        - row "▶✗ Systems WR < 50% (min 5) 39 452 2823 710 1023 41.0% -1346.88% 0.85" [ref=e836] [cursor=pointer]:
+          - cell "▶✗ Systems WR < 50% (min 5)" [ref=e837]
+          - cell "39" [ref=e838]
+          - cell "452" [ref=e839]
+          - cell "2823" [ref=e840]
+          - cell "710" [ref=e841]
+          - cell "1023" [ref=e842]
+          - cell "41.0%" [ref=e843]
+          - cell "-1346.88%" [ref=e844]
+          - cell "0.85" [ref=e845]
+    - generic [ref=e846]:
+      - strong [ref=e847]: "Key insight:"
+      - text: Trading only systems with WR ≥ 50% yields
+      - strong [ref=e848]: 61.4% WR
+      - text: and
+      - strong [ref=e849]: +322.96% total PnL
+      - text: vs -1346.88% for WR < 50% systems. The Score column already weights this.
+    - generic [ref=e850]:
+      - heading "✅ Systems with Active Picks AND Positive History (6 systems currently generating profitable signals)" [level=3] [ref=e851]
+      - paragraph [ref=e852]: These systems have open positions right now AND a positive historical track record (min 3 closed trades).
+      - table [ref=e853]:
+        - rowgroup [ref=e854]:
+          - row "System Active Picks Closed Win Rate Total PnL" [ref=e855]:
+            - columnheader "System" [ref=e856] [cursor=pointer]
+            - columnheader "Active Picks" [ref=e857] [cursor=pointer]
+            - columnheader "Closed" [ref=e858] [cursor=pointer]
+            - columnheader "Win Rate" [ref=e859] [cursor=pointer]
+            - columnheader "Total PnL" [ref=e860] [cursor=pointer]
+        - rowgroup [ref=e861]:
+          - row "battleground★ 7 238 61.7% +117.24%" [ref=e862]:
+            - cell "battleground★" [ref=e863]:
+              - link "battleground" [ref=e864] [cursor=pointer]:
+                - /url: /battleground/
+              - text: ★
+            - cell "7" [ref=e865]
+            - cell "238" [ref=e866]
+            - cell "61.7%" [ref=e867]
+            - cell "+117.24%" [ref=e868]
+          - row "claude gainer 4 35 56.2% +80.21%" [ref=e869]:
+            - cell "claude gainer" [ref=e870]:
+              - link "claude gainer" [ref=e871] [cursor=pointer]:
+                - /url: /updates/antigravity-ml-gainer.html
+            - cell "4" [ref=e872]
+            - cell "35" [ref=e873]
+            - cell "56.2%" [ref=e874]
+            - cell "+80.21%" [ref=e875]
+          - row "luxalgo filters 16 17 88.2% +53.07%" [ref=e876]:
+            - cell "luxalgo filters" [ref=e877]
+            - cell "16" [ref=e878]
+            - cell "17" [ref=e879]
+            - cell "88.2%" [ref=e880]
+            - cell "+53.07%" [ref=e881]
+          - row "ml bg system f 5 63 51.6% +39.34%" [ref=e882]:
+            - cell "ml bg system f" [ref=e883]:
+              - link "ml bg system f" [ref=e884] [cursor=pointer]:
+                - /url: /battleground/
+            - cell "5" [ref=e885]
+            - cell "63" [ref=e886]
+            - cell "51.6%" [ref=e887]
+            - cell "+39.34%" [ref=e888]
+          - row "alpha engine★ 40 54 44.4% +34.80%" [ref=e889]:
+            - cell "alpha engine★" [ref=e890]:
+              - link "alpha engine" [ref=e891] [cursor=pointer]:
+                - /url: https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/
+              - text: ★
+            - cell "40" [ref=e892]
+            - cell "54" [ref=e893]
+            - cell "44.4%" [ref=e894]
+            - cell "+34.80%" [ref=e895]
+          - row "crypto ml edge 1 7 100.0% +7.70%" [ref=e896]:
+            - cell "crypto ml edge" [ref=e897]:
+              - link "crypto ml edge" [ref=e898] [cursor=pointer]:
+                - /url: /findcryptopairs/ml_edge.html
+            - cell "1" [ref=e899]
+            - cell "7" [ref=e900]
+            - cell "100.0%" [ref=e901]
+            - cell "+7.70%" [ref=e902]
+    - heading "Asset Class Breakdown" [level=2] [ref=e903]
+    - table [ref=e904]:
+      - rowgroup [ref=e905]:
+        - row "Asset Class Active Closed Wins Losses Win Rate PnL PF Avg Win Avg Loss Expect." [ref=e906]:
+          - columnheader "Asset Class" [ref=e907] [cursor=pointer]
+          - columnheader "Active" [ref=e908] [cursor=pointer]
+          - columnheader "Closed" [ref=e909] [cursor=pointer]
+          - columnheader "Wins" [ref=e910] [cursor=pointer]
+          - columnheader "Losses" [ref=e911] [cursor=pointer]
+          - columnheader "Win Rate" [ref=e912] [cursor=pointer]
+          - columnheader "PnL" [ref=e913] [cursor=pointer]
+          - columnheader "PF" [ref=e914] [cursor=pointer]
+          - columnheader "Avg Win" [ref=e915] [cursor=pointer]
+          - columnheader "Avg Loss" [ref=e916] [cursor=pointer]
+          - columnheader "Expect." [ref=e917] [cursor=pointer]
+      - rowgroup [ref=e918]:
+        - row "CRYPTO 686 2855 842 964 46.6% -854.26% 0.69 +2.23% -2.83% -0.47%" [ref=e919]:
+          - cell "CRYPTO" [ref=e920]:
+            - generic [ref=e921]: CRYPTO
+          - cell "686" [ref=e922]:
+            - link "686" [ref=e923] [cursor=pointer]:
+              - /url: "#"
+          - cell "2855" [ref=e924]:
+            - link "2855" [ref=e925] [cursor=pointer]:
+              - /url: "#"
+          - cell "842" [ref=e926]
+          - cell "964" [ref=e927]
+          - cell "46.6%" [ref=e928]
+          - cell "-854.26%" [ref=e929]
+          - cell "0.69" [ref=e930]
+          - cell "+2.23%" [ref=e931]
+          - cell "-2.83%" [ref=e932]
+          - cell "-0.47%" [ref=e933]
+        - row "EQUITY 248 297 79 168 32.0% -170.65% 0.67 +4.43% -3.10% -0.69%" [ref=e934]:
+          - cell "EQUITY" [ref=e935]:
+            - generic [ref=e936]: EQUITY
+          - cell "248" [ref=e937]:
+            - link "248" [ref=e938] [cursor=pointer]:
+              - /url: "#"
+          - cell "297" [ref=e939]:
+            - link "297" [ref=e940] [cursor=pointer]:
+              - /url: "#"
+          - cell "79" [ref=e941]
+          - cell "168" [ref=e942]
+          - cell "32.0%" [ref=e943]
+          - cell "-170.65%" [ref=e944]
+          - cell "0.67" [ref=e945]
+          - cell "+4.43%" [ref=e946]
+          - cell "-3.10%" [ref=e947]
+          - cell "-0.69%" [ref=e948]
+        - row "FOREX 41 77 11 34 24.4% -8.24% 0.42 +0.54% -0.42% -0.19%" [ref=e949]:
+          - cell "FOREX" [ref=e950]:
+            - generic [ref=e951]: FOREX
+          - cell "41" [ref=e952]:
+            - link "41" [ref=e953] [cursor=pointer]:
+              - /url: "#"
+          - cell "77" [ref=e954]:
+            - link "77" [ref=e955] [cursor=pointer]:
+              - /url: "#"
+          - cell "11" [ref=e956]
+          - cell "34" [ref=e957]
+          - cell "24.4%" [ref=e958]
+          - cell "-8.24%" [ref=e959]
+          - cell "0.42" [ref=e960]
+          - cell "+0.54%" [ref=e961]
+          - cell "-0.42%" [ref=e962]
+          - cell "-0.19%" [ref=e963]
+    - heading "Top Systems by Win Rate (min 5 closed)" [level=2] [ref=e964]
+    - table [ref=e965]:
+      - rowgroup [ref=e966]:
+        - row "System Active Closed Win Rate Total PnL PF Expect. Last Pick Status" [ref=e967]:
+          - columnheader "System" [ref=e968] [cursor=pointer]
+          - columnheader "Active" [ref=e969] [cursor=pointer]
+          - columnheader "Closed" [ref=e970] [cursor=pointer]
+          - columnheader "Win Rate" [ref=e971] [cursor=pointer]
+          - columnheader "Total PnL" [ref=e972] [cursor=pointer]
+          - columnheader "PF" [ref=e973] [cursor=pointer]
+          - columnheader "Expect." [ref=e974] [cursor=pointer]
+          - columnheader "Last Pick" [ref=e975] [cursor=pointer]
+          - columnheader "Status" [ref=e976] [cursor=pointer]
+      - rowgroup [ref=e977]:
+        - row "crypto ml edge 1 7 100.0% +7.70% — +1.92% Mar 12, 3:24 AM active" [ref=e978]:
+          - cell "crypto ml edge" [ref=e979]:
+            - link "crypto ml edge" [ref=e980] [cursor=pointer]:
+              - /url: /findcryptopairs/ml_edge.html
+          - cell "1" [ref=e981]:
+            - link "1" [ref=e982] [cursor=pointer]:
+              - /url: "#"
+          - cell "7" [ref=e983]:
+            - link "7" [ref=e984] [cursor=pointer]:
+              - /url: "#"
+          - cell "100.0%" [ref=e985]
+          - cell "+7.70%" [ref=e986]
+          - cell "—" [ref=e987]
+          - cell "+1.92%" [ref=e988]
+          - cell "Mar 12, 3:24 AM" [ref=e989]
+          - cell "active" [ref=e990]:
+            - generic [ref=e991]: active
+        - row "luxalgo filters 16 17 88.2% +53.07% 17.38 +3.12% Mar 13, 6:37 PM active" [ref=e992]:
+          - cell "luxalgo filters" [ref=e993]
+          - cell "16" [ref=e994]:
+            - link "16" [ref=e995] [cursor=pointer]:
+              - /url: "#"
+          - cell "17" [ref=e996]:
+            - link "17" [ref=e997] [cursor=pointer]:
+              - /url: "#"
+          - cell "88.2%" [ref=e998]
+          - cell "+53.07%" [ref=e999]
+          - cell "17.38" [ref=e1000]
+          - cell "+3.12%" [ref=e1001]
+          - cell "Mar 13, 6:37 PM" [ref=e1002]
+          - cell "active" [ref=e1003]:
+            - generic [ref=e1004]: active
+        - row "claude gainer ml perf 0 10 70.0% +25.40% 3.23 +2.54% Mar 6, 12:17 AM monitoring" [ref=e1005]:
+          - cell "claude gainer ml perf" [ref=e1006]:
+            - link "claude gainer ml perf" [ref=e1007] [cursor=pointer]:
+              - /url: /updates/antigravity-ml-gainer.html
+          - cell "0" [ref=e1008]:
+            - link "0" [ref=e1009] [cursor=pointer]:
+              - /url: "#"
+          - cell "10" [ref=e1010]:
+            - link "10" [ref=e1011] [cursor=pointer]:
+              - /url: "#"
+          - cell "70.0%" [ref=e1012]
+          - cell "+25.40%" [ref=e1013]
+          - cell "3.23" [ref=e1014]
+          - cell "+2.54%" [ref=e1015]
+          - cell "Mar 6, 12:17 AM" [ref=e1016]
+          - cell "monitoring" [ref=e1017]:
+            - generic [ref=e1018]: monitoring
+        - row "battleground★ 7 238 61.7% +117.24% 2.79 +0.50% Mar 13, 6:48 PM active" [ref=e1019]:
+          - cell "battleground★" [ref=e1020]:
+            - link "battleground" [ref=e1021] [cursor=pointer]:
+              - /url: /battleground/
+            - text: ★
+          - cell "7" [ref=e1022]:
+            - link "7" [ref=e1023] [cursor=pointer]:
+              - /url: "#"
+          - cell "238" [ref=e1024]:
+            - link "238" [ref=e1025] [cursor=pointer]:
+              - /url: "#"
+          - cell "61.7%" [ref=e1026]
+          - cell "+117.24%" [ref=e1027]
+          - cell "2.79" [ref=e1028]
+          - cell "+0.50%" [ref=e1029]
+          - cell "Mar 13, 6:48 PM" [ref=e1030]
+          - cell "active" [ref=e1031]:
+            - generic [ref=e1032]: active
+        - row "claude gainer 4 35 56.2% +80.21% 2.23 +2.51% Mar 13, 7:27 AM active" [ref=e1033]:
+          - cell "claude gainer" [ref=e1034]:
+            - link "claude gainer" [ref=e1035] [cursor=pointer]:
+              - /url: /updates/antigravity-ml-gainer.html
+          - cell "4" [ref=e1036]:
+            - link "4" [ref=e1037] [cursor=pointer]:
+              - /url: "#"
+          - cell "35" [ref=e1038]:
+            - link "35" [ref=e1039] [cursor=pointer]:
+              - /url: "#"
+          - cell "56.2%" [ref=e1040]
+          - cell "+80.21%" [ref=e1041]
+          - cell "2.23" [ref=e1042]
+          - cell "+2.51%" [ref=e1043]
+          - cell "Mar 13, 7:27 AM" [ref=e1044]
+          - cell "active" [ref=e1045]:
+            - generic [ref=e1046]: active
+        - row "ml bg system f 5 63 51.6% +39.34% 1.24 +0.63% Mar 13, 9:39 AM active" [ref=e1047]:
+          - cell "ml bg system f" [ref=e1048]:
+            - link "ml bg system f" [ref=e1049] [cursor=pointer]:
+              - /url: /battleground/
+          - cell "5" [ref=e1050]:
+            - link "5" [ref=e1051] [cursor=pointer]:
+              - /url: "#"
+          - cell "63" [ref=e1052]:
+            - link "63" [ref=e1053] [cursor=pointer]:
+              - /url: "#"
+          - cell "51.6%" [ref=e1054]
+          - cell "+39.34%" [ref=e1055]
+          - cell "1.24" [ref=e1056]
+          - cell "+0.63%" [ref=e1057]
+          - cell "Mar 13, 9:39 AM" [ref=e1058]
+          - cell "active" [ref=e1059]:
+            - generic [ref=e1060]: active
+        - row "mercury2 0 49 49.0% +17.21% 1.36 +0.35% Mar 9, 9:43 PM monitoring" [ref=e1061]:
+          - cell "mercury2" [ref=e1062]:
+            - link "mercury2" [ref=e1063] [cursor=pointer]:
+              - /url: /findcryptopairs/mercury.html
+          - cell "0" [ref=e1064]:
+            - link "0" [ref=e1065] [cursor=pointer]:
+              - /url: "#"
+          - cell "49" [ref=e1066]:
+            - link "49" [ref=e1067] [cursor=pointer]:
+              - /url: "#"
+          - cell "49.0%" [ref=e1068]
+          - cell "+17.21%" [ref=e1069]
+          - cell "1.36" [ref=e1070]
+          - cell "+0.35%" [ref=e1071]
+          - cell "Mar 9, 9:43 PM" [ref=e1072]
+          - cell "monitoring" [ref=e1073]:
+            - generic [ref=e1074]: monitoring
+        - row "baby strats forward⚠ 0 922 47.9% +70.59% 1.10 +0.08% Mar 13, 6:00 PM monitoring" [ref=e1075]:
+          - cell "baby strats forward⚠" [ref=e1076]:
+            - link "baby strats forward" [ref=e1077] [cursor=pointer]:
+              - /url: /battleground/
+            - text: ⚠
+          - cell "0" [ref=e1078]:
+            - link "0" [ref=e1079] [cursor=pointer]:
+              - /url: "#"
+          - cell "922" [ref=e1080]:
+            - link "922" [ref=e1081] [cursor=pointer]:
+              - /url: "#"
+          - cell "47.9%" [ref=e1082]
+          - cell "+70.59%" [ref=e1083]
+          - cell "1.10" [ref=e1084]
+          - cell "+0.08%" [ref=e1085]
+          - cell "Mar 13, 6:00 PM" [ref=e1086]
+          - cell "monitoring" [ref=e1087]:
+            - generic [ref=e1088]: monitoring
+        - row "paper trading⚠ 0 63 47.6% -69.49% 0.65 -1.10% Mar 6, 2:44 PM monitoring" [ref=e1089]:
+          - cell "paper trading⚠" [ref=e1090]:
+            - link "paper trading" [ref=e1091] [cursor=pointer]:
+              - /url: /findcryptopairs/paper_trading.html
+            - text: ⚠
+          - cell "0" [ref=e1092]:
+            - link "0" [ref=e1093] [cursor=pointer]:
+              - /url: "#"
+          - cell "63" [ref=e1094]:
+            - link "63" [ref=e1095] [cursor=pointer]:
+              - /url: "#"
+          - cell "47.6%" [ref=e1096]
+          - cell "-69.49%" [ref=e1097]
+          - cell "0.65" [ref=e1098]
+          - cell "-1.10%" [ref=e1099]
+          - cell "Mar 6, 2:44 PM" [ref=e1100]
+          - cell "monitoring" [ref=e1101]:
+            - generic [ref=e1102]: monitoring
+        - row "crypto winners 5 44 45.5% -23.28% 0.43 -0.53% Mar 13, 5:46 PM active" [ref=e1103]:
+          - cell "crypto winners" [ref=e1104]:
+            - link "crypto winners" [ref=e1105] [cursor=pointer]:
+              - /url: /findcryptopairs/crypto_winners.html
+          - cell "5" [ref=e1106]:
+            - link "5" [ref=e1107] [cursor=pointer]:
+              - /url: "#"
+          - cell "44" [ref=e1108]:
+            - link "44" [ref=e1109] [cursor=pointer]:
+              - /url: "#"
+          - cell "45.5%" [ref=e1110]
+          - cell "-23.28%" [ref=e1111]
+          - cell "0.43" [ref=e1112]
+          - cell "-0.53%" [ref=e1113]
+          - cell "Mar 13, 5:46 PM" [ref=e1114]
+          - cell "active" [ref=e1115]:
+            - generic [ref=e1116]: active
+        - row "alpha engine★ 40 54 44.4% +34.80% 1.42 +0.65% Mar 13, 6:45 PM active" [ref=e1117]:
+          - cell "alpha engine★" [ref=e1118]:
+            - link "alpha engine" [ref=e1119] [cursor=pointer]:
+              - /url: https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/
+            - text: ★
+          - cell "40" [ref=e1120]:
+            - link "40" [ref=e1121] [cursor=pointer]:
+              - /url: "#"
+          - cell "54" [ref=e1122]:
+            - link "54" [ref=e1123] [cursor=pointer]:
+              - /url: "#"
+          - cell "44.4%" [ref=e1124]
+          - cell "+34.80%" [ref=e1125]
+          - cell "1.42" [ref=e1126]
+          - cell "+0.65%" [ref=e1127]
+          - cell "Mar 13, 6:45 PM" [ref=e1128]
+          - cell "active" [ref=e1129]:
+            - generic [ref=e1130]: active
+        - row "alpha engine fast★ 31 78 39.7% -13.98% 0.86 -0.18% Mar 13, 6:37 PM active" [ref=e1131]:
+          - cell "alpha engine fast★" [ref=e1132]:
+            - link "alpha engine fast" [ref=e1133] [cursor=pointer]:
+              - /url: https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/
+            - text: ★
+          - cell "31" [ref=e1134]:
+            - link "31" [ref=e1135] [cursor=pointer]:
+              - /url: "#"
+          - cell "78" [ref=e1136]:
+            - link "78" [ref=e1137] [cursor=pointer]:
+              - /url: "#"
+          - cell "39.7%" [ref=e1138]
+          - cell "-13.98%" [ref=e1139]
+          - cell "0.86" [ref=e1140]
+          - cell "-0.18%" [ref=e1141]
+          - cell "Mar 13, 6:37 PM" [ref=e1142]
+          - cell "active" [ref=e1143]:
+            - generic [ref=e1144]: active
+```
