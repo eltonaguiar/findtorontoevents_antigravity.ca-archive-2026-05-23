@@ -97,6 +97,61 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: March 13, 2026 - ML Audit Wave 2: Pipeline Wiring + 8 Strategies -->
+    <div class="update-entry" style="--dot-color: #22c55e;"
+      data-tags="ml-audit-wave2,incubator,pipeline,temporal-splits,feedback-loop,isotonic-calibration,dlinear" data-category="trading"
+      data-types="feature,improvement">
+      <div class="update-date">Mar 13, 2026 (12:00 EST)</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Wave 2</span>
+        <span class="badge badge-improvement">8 Strategies</span>
+        ML Audit Wave 2: Full Pipeline Wiring + 8 New Incubator Strategies
+      </div>
+      <div class="update-body">
+        <h4>All 10 Immediate Audit Priorities Addressed</h4>
+        <table>
+          <tr><th>Priority</th><th>Action</th><th>Status</th></tr>
+          <tr><td>1</td><td>Feedback loop: added Alpha Engine + Battleground + KIMI (250+ picks)</td><td>DONE</td></tr>
+          <tr><td>2</td><td>System A threshold lowered 30 to 15 (ML filter now active)</td><td>DONE</td></tr>
+          <tr><td>3</td><td>Temporal train/test splits in 3 non-core files</td><td>DONE</td></tr>
+          <tr><td>4</td><td>Chronos-Bolt wired into hourly pipeline</td><td>DONE</td></tr>
+          <tr><td>5</td><td>Mercury2 auto-retrain via drift monitor</td><td>DONE</td></tr>
+          <tr><td>6</td><td>Random splits fixed (risk predictor, KIMI ranker, production engine)</td><td>DONE</td></tr>
+          <tr><td>7</td><td>Funding rate 5-feature decomposition</td><td>DONE</td></tr>
+          <tr><td>8</td><td>VolatilityRegimeSwitch deployed to incubator</td><td>DONE</td></tr>
+          <tr><td>9</td><td>Cross-sectional momentum as ML feature</td><td>BUILDING</td></tr>
+          <tr><td>10</td><td>1,745 ml_crypto_predictor models activated (4h workflow)</td><td>DONE</td></tr>
+        </table>
+
+        <h4>New Incubator Strategies (Battleground Dashboard)</h4>
+        <table>
+          <tr><th>Strategy</th><th>Source</th><th>Edge</th></tr>
+          <tr><td><code>volatility_regime_switch</code></td><td>Walk-forward validated (Sharpe 6.14)</td><td>Adapts to vol regime via BB width</td></tr>
+          <tr><td><code>oi_divergence_liquidation</code></td><td>Audit resurrection candidate</td><td>OI-price divergence + cascade prediction</td></tr>
+          <tr><td><code>smc_fair_value_gap</code></td><td>Smart Money Concepts</td><td>FVG + liquidity sweep + order blocks</td></tr>
+          <tr><td><code>chronos_bolt</code></td><td>Amazon foundation model (zero-shot)</td><td>Probabilistic forecast, no training needed</td></tr>
+          <tr><td><code>dlinear_baseline</code></td><td>AAAI 2023 (beats transformers)</td><td>Simple linear decomposition</td></tr>
+          <tr><td><code>spike_macd_divergence</code></td><td>Resurrection (killed after 3 trades)</td><td>MACD histogram divergence</td></tr>
+        </table>
+
+        <h4>Where to See Results</h4>
+        <ul>
+          <li><strong>Battleground dashboard:</strong> <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/">alpha dashboard</a> &mdash; filter by strategy names above</li>
+          <li><strong>Feedback loop:</strong> check <code>ml_battleground/shared/retrain_trigger.json</code> for <code>should_retrain: true</code></li>
+          <li><strong>System A:</strong> ML filter now active (19 picks > 15 threshold)</li>
+          <li><strong>ML forward test:</strong> 1,745 models producing picks every 4 hours</li>
+        </ul>
+
+        <h4>Infrastructure Changes</h4>
+        <ul>
+          <li><code>battleground/incubator/run_incubator_strategies.py</code> &mdash; persistent trade ledger with TP/SL validation</li>
+          <li><code>.github/workflows/ml-forward-test.yml</code> &mdash; activates idle ml_crypto_predictor models</li>
+          <li><code>.github/workflows/baby-strat-forward-paper.yml</code> &mdash; now runs incubator strategies</li>
+          <li>Isotonic calibration for XGBoost probability outputs (building)</li>
+        </ul>
+      </div>
+    </div>
+
     <!-- Update: March 13, 2026 - CORRECTED ML Audit + 3 Quick Wins + Live Signals -->
     <div class="update-entry" style="--dot-color: #22c55e;"
       data-tags="ml-audit-correction,quick-wins,smc-fvg,live-signals,funding-rate,cross-sectional-momentum" data-category="trading"

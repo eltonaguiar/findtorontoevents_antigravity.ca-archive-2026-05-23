@@ -16,6 +16,30 @@ from shared.sr_engine import nearest_support, nearest_resistance
 
 MODEL_PATH = os.path.join(os.path.dirname(__file__), "models", "filter_xgb.joblib")
 SCALER_PATH = os.path.join(os.path.dirname(__file__), "models", "filter_scaler.joblib")
+CALIBRATION_PATH = os.path.join(os.path.dirname(__file__), "models", "filter_xgb_calibration.joblib")
+
+# ── Integration: Cross-Sectional Momentum (Liu et al. 2022 JFE) ─────
+# Expected improvement: +0.3–0.5 Sharpe when added as LightGBM/XGBoost features.
+#
+# To integrate (separate step — requires model retraining):
+#   1. Add these 4 names to FEATURE_NAMES below:
+#        "momentum_7d_rank",
+#        "momentum_30d_rank",
+#        "momentum_7d_zscore",
+#        "relative_strength_vs_btc",
+#
+#   2. In compute_filter_features(), import and compute:
+#        from battleground.features.cross_sectional_momentum import (
+#            compute_cross_sectional_momentum,
+#        )
+#        cs_mom = compute_cross_sectional_momentum(signal.get("symbol", "BTCUSDT"))
+#        cs_features = cs_mom.to_list()
+#
+#   3. Append cs_features to the feature vector:
+#        features = [...existing...] + strat_features + [close_ffd_val] + cs_features
+#
+#   4. Retrain filter_xgb.joblib with the expanded 42-feature set.
+# ─────────────────────────────────────────────────────────────────────
 
 FEATURE_NAMES = [
     "dist_to_support_pct",
@@ -249,11 +273,13 @@ def predict(features: np.ndarray) -> tuple[float, str]:
     # Production phase: use trained ML model if available
     if os.path.exists(MODEL_PATH) and os.path.exists(SCALER_PATH):
         try:
-            model = joblib.load(MODEL_PATH)
+            from shared.model_calibration import CalibratedModelWrapper
             scaler = joblib.load(SCALER_PATH)
             X = scaler.transform(features.reshape(1, -1))
-            prob = float(model.predict_proba(X)[0][1])
-            return prob, "ml"
+            wrapper = CalibratedModelWrapper.load(MODEL_PATH, CALIBRATION_PATH)
+            prob = float(wrapper.predict_proba(X)[0][1])
+            method = "ml_calibrated" if wrapper.is_calibrated else "ml"
+            return prob, method
         except Exception:
             pass
 
