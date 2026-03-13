@@ -265,6 +265,21 @@ def run_scan():
         log.info(msg)
     closed.extend(newly_closed)
 
+    # ── 5b. Drift detection — feed closed picks to ADWIN monitor ──
+    try:
+        from ml_battleground.shared.drift_monitor import DriftMonitor
+        _drift = DriftMonitor("mercury2", window_size=50)
+        for cp in newly_closed:
+            pred_prob = cp.get("confidence", 0.5)
+            actual = 1.0 if cp.get("status") == "WIN" else 0.0
+            if _drift.update(pred_prob, actual):
+                log.warning("DRIFT DETECTED: Mercury2 model may be degrading — consider retrain")
+        drift_status = _drift.get_status()
+        if drift_status.get("drift_detected"):
+            log.warning(f"  Drift state: {drift_status}")
+    except Exception as e:
+        log.debug(f"  Drift monitor skipped: {e}")
+
     # ── 6. Generate new signals (degraded mode if validation failed) ──
     new_picks = []
     effective_max_picks = degraded_max_picks if degraded_mode else MAX_CONCURRENT_PICKS

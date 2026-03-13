@@ -270,7 +270,17 @@ def save_active_picks(picks: list[dict]):
 def load_closed_picks() -> list[dict]:
     if CLOSED_PICKS_PATH.exists():
         with open(CLOSED_PICKS_PATH) as f:
-            return json.load(f)
+            picks = json.load(f)
+        # Backfill missing closed_at from last_checked or exit_date
+        dirty = False
+        for p in picks:
+            if not p.get("closed_at") and p.get("last_checked"):
+                p["closed_at"] = p["last_checked"]
+                dirty = True
+        if dirty:
+            with open(CLOSED_PICKS_PATH, "w") as f:
+                json.dump(picks, f, indent=2)
+        return picks
     return []
 
 
