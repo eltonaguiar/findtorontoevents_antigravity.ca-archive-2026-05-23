@@ -499,9 +499,8 @@ JSON_PICK_SOURCES = [
     # Agreement Alpha (System A+C consensus filter)
     ("agreement_alpha",        "ml_battleground/ensemble_data/agreement_alpha_picks.json",       None),
     # Mega Mutation Tournament — walk-forward validated DNA mutations (live tracker)
-    ("mega_mutation",           "genome/data/active_picks.json",                              "genome/data/closed_picks.json"),
-    # Also ingest the master picks file for tournament-only data
-    ("mega_mutation_master",    "genome/data/mega_mutation_picks.json",                        None),
+    # Uses mega_mutation_picks.json (open_picks key) as primary source; active_picks.json is a flat mirror
+    ("mega_mutation",           "genome/data/mega_mutation_picks.json",                        "genome/data/closed_picks.json"),
     # ── Added 2026-03-13: Missing sources found in comprehensive audit ──
     ("signal_validation",       "signals_database.json",                                       None),
     ("ml_crypto_pred_v12",      "ml_crypto_predictor/enhanced_models/live_picks/archive_v1.2/active_picks.json",
@@ -509,6 +508,8 @@ JSON_PICK_SOURCES = [
     ("kimi_claw_research",      "KIMI_CLAW_RESEARCH_FEB162026/data/active_picks.json",         None),
     ("deploy_riseoftheclaw",    "deploy_riseoftheclaw/riseoftheclaw/data/active_picks.json",    None),
     ("forward_signals",         "incubator/backtest_results/forward_signals.json",              None),
+    # ── LuxAlgo-Inspired Confluence Filters (RSI Prediction + Breakout + Streak + Vol + SVM) ──
+    ("luxalgo_filters",         "battleground/data/luxalgo_active_picks.json",                  "battleground/data/luxalgo_closed_picks.json"),
 ]
 
 PORTFOLIO_SOURCES = [
@@ -669,7 +670,7 @@ def _extract_picks(data):
         return data
     if isinstance(data, dict):
         for key in ("activePicks", "active_picks", "picks", "closedPicks",
-                     "closed_picks", "forward_picks", "open_trades",
+                     "closed_picks", "forward_picks", "open_picks", "open_trades",
                      "super_signals", "signals", "predictions"):
             if key in data and isinstance(data[key], list):
                 picks = data[key]
