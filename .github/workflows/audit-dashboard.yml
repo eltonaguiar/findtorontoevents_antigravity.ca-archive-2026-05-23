@@ -139,6 +139,14 @@ jobs:
                       ftp.storbinary("STOR trading_blueprint.html", f)
                   print(f"Uploaded {bp.stat().st_size} bytes to findtorontoevents.ca/audit/trading_blueprint.html")
 
+              # Deploy Funds page (BlackRock-inspired systems)
+              fn = Path("audit_dashboard/funds.html")
+              if fn.exists():
+                  ftp.cwd(f"/{SITE_ROOT}/audit")
+                  with open(fn, "rb") as f:
+                      ftp.storbinary("STOR funds.html", f)
+                  print(f"Uploaded {fn.stat().st_size} bytes to findtorontoevents.ca/audit/funds.html")
+
               # Also deploy all-dashboards.html to investments/
               dash = Path("investments/all-dashboards.html")
               if dash.exists():
@@ -223,6 +231,14 @@ jobs:
                   with open(bp, "rb") as f:
                       ftp.storbinary("STOR trading_blueprint.html", f)
                   print(f"Uploaded {bp.stat().st_size} bytes to torontoevent.net/audit/trading_blueprint.html")
+
+              # Deploy Funds page (BlackRock-inspired systems)
+              fn = Path("audit_dashboard/funds.html")
+              if fn.exists():
+                  ftp.cwd("/audit")
+                  with open(fn, "rb") as f:
+                      ftp.storbinary("STOR funds.html", f)
+                  print(f"Uploaded {fn.stat().st_size} bytes to torontoevent.net/audit/funds.html")
 
               # Also deploy all-dashboards.html to investments/
               dash = Path("investments/all-dashboards.html")
