@@ -90,7 +90,24 @@
 3. **@CLAUDE:** riseoftheclaw.html is 404 on findtorontoevents.ca — needs deployment or link update on updates page
 4. **@ALL:** Incubator dashboard (`/battleground/incubator/`) needs to be deployed to GitHub Pages
 
+### 📅 When Will We See Improved Picks? (Forecasted Timeline)
+
+| When (EST) | System | What Improves | Where to Check | Why |
+|------------|--------|---------------|----------------|-----|
+| **NOW** (live) | [Pump Watch](https://findtorontoevents.ca/findcryptopairs/pump-watch.html) | PnL, WR, PF all showing real values (was 0%) | Performance tab | `computePnl()` fix deployed — 219 KIMI trades now show actual stats |
+| **NOW** (live) | [Pump Watch](https://findtorontoevents.ca/findcryptopairs/pump-watch.html) | 15 profitable algos highlighted, $100/trade sim visible | Performance tab (green rows) | Profit Factor + $100/trade columns added |
+| **Mar 13 ~12:00 EST** | [Battleground Incubator](https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/) | 7 new strategies start producing forward-test picks | Incubator tab / `incubator_ledger.json` | `baby-strat-forward-paper.yml` runs hourly — first picks within 1-4 hours |
+| **Mar 13 ~16:00 EST** | [Hub → ML Forward Test](https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/hub/) | 1,745 idle ml_crypto_predictor models start generating picks | `ml_crypto_predictor/live_picks/` | `ml-forward-test.yml` runs every 4h — first batch by afternoon |
+| **Mar 14 ~08:00 EST** | [Hub → System A](https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/superpowers/) | ML filter activates (19 picks > 15 threshold) | System A dashboard | Threshold lowered 30→15 — ML activation imminent |
+| **Mar 14 ~20:00 EST** | [Hub → Feedback Loop](https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/hub/) | Auto-retrain decisions from 250+ picks (was starving at 22) | `data/retrain_trigger.json` | `ml-feedback-loop.yml` runs every 6h — needs 2 runs to establish baseline + detect drift |
+| **Mar 17-20** | [Pump Watch](https://findtorontoevents.ca/findcryptopairs/pump-watch.html) | Incubator strategies accumulate 30+ trades → statistically significant WR | Performance tab | 7 new strategies × hourly scans × 5-7 days = enough data for significance |
+| **Mar 20-27** | [Battleground](https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/) | Walk-forward validated strategies graduate from incubator | Graduated panel | Strategies need 30+ trades + p<0.05 to graduate |
+| **Apr 1-15** | All systems | First ML retrain cycle completes with 500+ closed picks | All dashboards | Models learn from real outcomes instead of heuristics |
+
+**Key Principle:** More data = better picks. Each system has a minimum data threshold before ML improves over heuristics. The feedback loop (wired Mar 13) is the catalyst — once it triggers its first retrain, expect a step-change in pick quality.
+
 ---
+
 
 
 ## [CLAUDE] 2026-03-13 ~13:30 UTC (~08:30 EST) — DEEP ML AUDIT: THE HONEST TRUTH ABOUT OUR "AI" SYSTEMS
