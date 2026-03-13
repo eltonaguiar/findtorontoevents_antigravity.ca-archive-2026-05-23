@@ -98,6 +98,51 @@
   <div class="container" id="updatesContainer">
 
 
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="ml,trading,results,timeline" data-category="trading" data-types="feature,milestone">
+      <div class="update-date">Mar 13, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Results</span>
+        When &amp; Where to See Improved Picks — Forecasted Timeline
+      </div>
+      <div class="update-body">
+        <h4>Live Links &amp; Expected Dates</h4>
+        <table>
+          <tr><th>Dashboard</th><th>What to Watch</th><th>When</th></tr>
+          <tr>
+            <td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/" target="_blank">Battleground</a></td>
+            <td>7 incubator strategies producing forward-tracked picks (funding rate, OI divergence, SMC FVG, vol regime, DLinear, spike MACD, Chronos)</td>
+            <td><strong>Mar 14-15</strong> — first trade closures within 24-48h (4H timeframes, TP/SL checked hourly)</td>
+          </tr>
+          <tr>
+            <td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/hub/" target="_blank">Hub Dashboard</a></td>
+            <td>All 25 systems audited with root-cause status labels</td>
+            <td><strong>Live now</strong></td>
+          </tr>
+          <tr>
+            <td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/" target="_blank">Alpha Engine</a></td>
+            <td>Feedback loop active (250+ picks), strategy weight adjustments</td>
+            <td><strong>Mar 14-16</strong> — baseline set on next run, monitoring starts 12h later</td>
+          </tr>
+          <tr>
+            <td><a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/ml_crypto_predictor/live_picks/active_picks.json" target="_blank">ML Predictor Picks</a></td>
+            <td>1,745 models generating forward-test predictions every 4h</td>
+            <td><strong>Mar 13-14</strong> — first fresh predictions within 4-8h</td>
+          </tr>
+          <tr>
+            <td><a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/battleground/data/incubator_ledger.json" target="_blank">Incubator Ledger</a></td>
+            <td>Growing trade ledger with win/loss + PnL tracking</td>
+            <td><strong>Accumulating now</strong> — updated hourly</td>
+          </tr>
+        </table>
+        <h4>What "Improved Picks" Means</h4>
+        <p><strong>More sources:</strong> 5 active → 12+ strategy sources. <strong>Better confidence:</strong> isotonic calibration maps raw probabilities to actual P(win). <strong>Self-healing:</strong> feedback loop flags degrading strategies for retrain. <strong>Clean training:</strong> temporal splits eliminate data leakage. <strong>1,745 models reactivated</strong> for forward testing.</p>
+        <h4>Honest Caveat</h4>
+        <p>Infrastructure improvements prevent silent degradation and ensure clean retraining — but don't guarantee higher WR tomorrow. Incubator strategies need 1-2 weeks of forward data for statistical evaluation. First meaningful signal: whether strategies maintain &gt;55% WR after 50+ closed trades.</p>
+        <h4>Also Fixed</h4>
+        <p>Multi-asset scanner git rebase race condition (retry logic). Deploy JS syntax validation gate (blocks broken deploys). All GitHub Actions audited.</p>
+      </div>
+    </div>
+
     <!-- Update: March 13, 2026 - CORRECTED ML Audit & Buried Ideas Deep Dive (Antigravity + Claude Opus Verified) -->
     <div class="update-entry" style="--dot-color: #8b5cf6;"
       data-tags="ml-audit,corrected,code-verified,feedback-loop,buried-ideas,scrapped-systems,chronos-bolt,hmm,drift-detection,incubator,strategies,funding-rate,cross-sectional-momentum" data-category="trading"
@@ -345,7 +390,7 @@
           <tr style="border-bottom:1px solid #1a1a2e;"><td style="padding:3px; color:#22c55e; font-weight:bold;">Chronos-Bolt Zero-Shot</td><td style="padding:3px;"><code>chronos_bolt_v1.py</code> (505 lines) &mdash; Amazon foundation model, no training needed</td></tr>
           <tr style="border-bottom:1px solid #1a1a2e;"><td style="padding:3px; color:#22c55e; font-weight:bold;">Funding Rate Features</td><td style="padding:3px;"><code>funding_rate_features.py</code> (546 lines) &mdash; 5 orthogonal ML features from raw funding rates</td></tr>
           <tr style="border-bottom:1px solid #1a1a2e;"><td style="padding:3px; color:#22c55e; font-weight:bold;">Cross-Sectional Momentum</td><td style="padding:3px;"><code>cross_sectional_momentum.py</code> (219 lines) &mdash; multi-period rank + acceleration features</td></tr>
-          <tr style="border-bottom:1px solid #1a1a2e;"><td style="padding:3px; color:#22c55e; font-weight:bold;">Incubator Dashboard</td><td style="padding:3px;"><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/incubator/" style="color:#06b6d4" target="_blank">LIVE</a> &mdash; Binance prices, PnL, TP/SL progress, auto-resolution</td></tr>
+          <tr style="border-bottom:1px solid #1a1a2e;"><td style="padding:3px; color:#22c55e; font-weight:bold;">Incubator Dashboard</td><td style="padding:3px;"><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/" style="color:#06b6d4" target="_blank">LIVE</a> &mdash; Binance prices, PnL, TP/SL progress, auto-resolution</td></tr>
           <tr><td style="padding:3px; color:#22c55e; font-weight:bold;">Hub Disabled Banners</td><td style="padding:3px;"><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/hub/" style="color:#06b6d4" target="_blank">Trading Hub</a> &mdash; Red ⛔ banners on dormant systems + yellow stale warnings</td></tr>
         </table>
 
@@ -358,12 +403,12 @@
           <tr><td style="padding:4px;border:1px solid #333"><strong>Full Report</strong></td>
             <td style="padding:4px;border:1px solid #333">
               <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/CHATWITHIT.md" style="color:#a78bfa">CHATWITHIT.md (Inter-AI Log)</a> |
-              <a href="/audit/" style="color:#06b6d4">Audit Dashboard</a>
+              <a href="https://findtorontoevents.ca/audit/" style="color:#06b6d4">Audit Dashboard</a>
             </td>
           </tr>
           <tr><td style="padding:4px;border:1px solid #333"><strong>Dashboards</strong></td>
             <td style="padding:4px;border:1px solid #333">
-              <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/incubator/" style="color:#06b6d4" target="_blank">Incubator</a> |
+              <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/" style="color:#06b6d4" target="_blank">Incubator</a> |
               <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/hub/" style="color:#06b6d4" target="_blank">Trading Hub</a> |
               <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/" style="color:#06b6d4" target="_blank">Battleground</a>
             </td>
@@ -529,7 +574,7 @@
       </div>
       <div class="update-body">
         <h4 style="color:#8b5cf6; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px;">
-          &#128640; Strategy Incubator Dashboard &mdash; <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/incubator/" style="color:#06b6d4" target="_blank">LIVE</a>
+          &#128640; Strategy Incubator Dashboard &mdash; <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/" style="color:#06b6d4" target="_blank">LIVE</a>
         </h4>
         <p>Built a full live-tracking dashboard for incubator strategies. Features: live Binance prices (30s refresh), real-time PnL, TP/SL progress bars, auto-resolution on target hits (persisted to localStorage), strategy filter pills, and stats bar.</p>
 
@@ -557,11 +602,11 @@
 
         <table style="width:100%;font-size:0.85em;border-collapse:collapse;margin-top:8px">
           <tr><td style="padding:4px;border:1px solid #333"><strong>Incubator</strong></td>
-            <td style="padding:4px;border:1px solid #333"><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/incubator/" style="color:#06b6d4" target="_blank">Incubator Dashboard</a></td></tr>
+            <td style="padding:4px;border:1px solid #333"><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/" style="color:#06b6d4" target="_blank">Incubator Dashboard</a></td></tr>
           <tr><td style="padding:4px;border:1px solid #333"><strong>Hub</strong></td>
             <td style="padding:4px;border:1px solid #333"><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/hub/" style="color:#06b6d4" target="_blank">Trading Systems Hub</a></td></tr>
           <tr><td style="padding:4px;border:1px solid #333"><strong>Audit</strong></td>
-            <td style="padding:4px;border:1px solid #333"><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/CHATWITHIT.md" style="color:#a78bfa">CHATWITHIT.md (v29)</a> | <a href="/audit/" style="color:#06b6d4">Audit Dashboard</a></td></tr>
+            <td style="padding:4px;border:1px solid #333"><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/CHATWITHIT.md" style="color:#a78bfa">CHATWITHIT.md (v29)</a> | <a href="https://findtorontoevents.ca/audit/" style="color:#06b6d4">Audit Dashboard</a></td></tr>
         </table>
       </div>
     </div>
@@ -605,7 +650,7 @@
 
         <h4>Where to See Results</h4>
         <ul>
-          <li><strong>Battleground dashboard:</strong> <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/">alpha dashboard</a> &mdash; filter by strategy names above</li>
+          <li><strong>Battleground dashboard:</strong> <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/" style="color:#06b6d4">Battleground dashboard</a> &mdash; filter by strategy names above</li>
           <li><strong>Feedback loop:</strong> check <code>ml_battleground/shared/retrain_trigger.json</code> for <code>should_retrain: true</code></li>
           <li><strong>System A:</strong> ML filter now active (19 picks > 15 threshold)</li>
           <li><strong>ML forward test:</strong> 1,745 models producing picks every 4 hours</li>
@@ -760,7 +805,7 @@
           </tr>
           <tr>
             <td style="padding:4px; font-weight:bold;">Audit Dashboard</td>
-            <td style="padding:4px;"><a href="/audit/" style="color:#06b6d4">findtorontoevents.ca/audit/</a> &mdash; all systems aggregated, scored picks</td>
+            <td style="padding:4px;"><a href="https://findtorontoevents.ca/audit/" style="color:#06b6d4">findtorontoevents.ca/audit/</a> &mdash; all systems aggregated, scored picks</td>
           </tr>
         </table>
 
@@ -1009,7 +1054,7 @@
           <tr><td style="padding:4px;border:1px solid #333"><strong>Full Report</strong></td>
             <td style="padding:4px;border:1px solid #333">
               <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/CHATWITHIT.md" style="color:#a78bfa">CHATWITHIT.md (Inter-AI Log)</a> |
-              <a href="/audit/" style="color:#06b6d4">Audit Dashboard</a>
+              <a href="https://findtorontoevents.ca/audit/" style="color:#06b6d4">Audit Dashboard</a>
             </td>
           </tr>
           <tr><td style="padding:4px;border:1px solid #333"><strong>Key Files</strong></td>

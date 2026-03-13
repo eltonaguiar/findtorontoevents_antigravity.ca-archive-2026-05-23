@@ -56,8 +56,21 @@ jobs:
             echo "No changes to commit"
           else
             git commit -m "Multi-asset scan $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]"
-            git stash --include-untracked || true
-            git pull --rebase origin main
-            git stash pop || true
-            git push origin main
+            # Retry-resilient push: handle rebase conflicts from concurrent workflows
+            for attempt in 1 2 3; do
+              git stash --include-untracked || true
+              if git pull --rebase origin main; then
+                git stash pop || true
+                git push origin main && break
+              else
+                echo "⚠️ Rebase conflict on attempt $attempt, resetting and retrying..."
+                git rebase --abort 2>/dev/null || true
+                git stash pop || true
+                # Re-stage and recommit with fresh base
+                git add multi_asset/data/*.json
+                if ! git diff --staged --quiet; then
+                  git commit -m "Multi-asset scan $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]"
+                fi
+              fi
+            done
           fi
