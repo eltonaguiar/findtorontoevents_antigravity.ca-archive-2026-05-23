@@ -539,7 +539,7 @@ def main():
         print("requests not available")
         return
 
-    symbols = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "ADAUSDT", "ENAUSDT"]
+    symbols = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "ADAUSDT", "ENAUSDT", "NEARUSDT"]
 
     print("=" * 70)
     print("  LUXALGO-INSPIRED FILTER PIPELINE TEST")
