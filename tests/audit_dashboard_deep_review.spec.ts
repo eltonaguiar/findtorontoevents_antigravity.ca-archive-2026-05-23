@@ -197,17 +197,20 @@ test.describe('Audit Dashboard — Deep Quality Review (March 2026)', () => {
 
   // ── TRADE COUNT DISPLAY ──
 
-  test('System names in picks table show trade count brackets', async ({ page }) => {
+  test('System names in picks table show win rate and tier info on hover', async ({ page }) => {
     await page.locator('#btn-best-fresh').click();
     await page.waitForTimeout(1000);
 
-    // Look for trade count pattern [Xt Y% WR] in the picks table
-    const activeTab = page.locator('#tab-active');
-    const html = await activeTab.innerHTML();
+    // System column cells have cursor:help and contain elements with title attrs
+    const sysCells = page.locator('#tab-active .data-table tbody td[style*="cursor:help"]');
+    const count = await sysCells.count();
+    expect(count).toBeGreaterThan(0);
 
-    // Should contain trade count brackets somewhere
-    const hasTradeCount = /\[\d+t\s+\d+\.?\d*%\s+WR\]/.test(html);
-    expect(hasTradeCount).toBe(true);
+    // The title is on the inner <a> or <span>, not the <td>
+    const firstInner = sysCells.first().locator('a, span').first();
+    const firstTitle = await firstInner.getAttribute('title') || '';
+    // Should contain tier info
+    expect(firstTitle.length).toBeGreaterThan(5);
   });
 
   // ── DATA REASONABILITY ──

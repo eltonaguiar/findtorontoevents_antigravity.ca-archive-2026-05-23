@@ -1605,12 +1605,17 @@ function picksTable(picks, cols) {
         let sysTip = tierLabel + ' tier';
         if (sysWr) sysTip += ' | ' + sysWr + ' (' + sysClosed + ') | ' + sysPnl + ' | ' + sysPf;
         if (tierReason) sysTip += ' | ' + tierReason;
+        // Detect killed/dead systems from probation reason
+        const isKilled = tierReason.includes('KILLED') || tierReason.includes('BROKEN');
         const tierBadge = tierLabel === 'PROVEN' ? '<span style="color:#22c55e;font-size:9px;margin-left:3px" title="'+tierReason+'">\u2605</span>'
+          : tierLabel === 'PROBATION' && isKilled ? '<span style="color:#ef4444;font-size:9px;margin-left:3px;background:rgba(239,68,54,0.15);padding:0 4px;border-radius:2px" title="'+tierReason+'">DEAD</span>'
           : tierLabel === 'PROBATION' ? '<span style="color:#f59e0b;font-size:9px;margin-left:3px" title="'+tierReason+'">\u26a0</span>'
           : tierLabel === 'DEMOTED' ? '<span style="color:#ef4444;font-size:9px;margin-left:3px" title="'+tierReason+'">\u2716</span>'
           : '';
         const wrBadge = sysData && sysData.closed_picks >= 5 ? `<span style="font-size:10px;margin-left:4px;color:${sysData.win_rate>=50?'var(--green)':'var(--red)'};">${fmt(sysData.win_rate)}%</span>` : '';
-        const link = sUrl ? `<a href="${sUrl}" target="_blank" style="color:var(--cyan)" title="${sysTip}">${sDisp}</a>` : `<span title="${sysTip}">${sDisp}</span>`;
+        // Style killed systems with dimmed/strikethrough text
+        const nameStyle = isKilled ? 'opacity:0.5;text-decoration:line-through' : '';
+        const link = sUrl ? `<a href="${sUrl}" target="_blank" style="color:var(--cyan);${nameStyle}" title="${sysTip}">${sDisp}</a>` : `<span style="${nameStyle}" title="${sysTip}">${sDisp}</span>`;
         return `<td style="cursor:help">${link}${tierBadge}${wrBadge}</td>`;
       }
       if (c.key === 'timestamp') return `<td style="white-space:nowrap;font-size:11px">${toEST(v)}</td>`;
@@ -1740,13 +1745,20 @@ function sysLink(name) {
 // ── Trust Tier System (mirrors battleground_quality_filter.py) ──
 const _TRUST_PROBATION = {
   'baby_strats_forward': {w: 0.1, reason: '2,707 trades at 41.9% WR = -13,248%'},
-  'ml_bg_system_c': {w: 0.1, reason: '0% WR across 5 trades, -147%'},
-  'mercury2_fast': {w: 0.1, reason: 'Garbage entry prices ($1M+), system broken'},
-  'ml_crypto_predictor': {w: 0.1, reason: 'ML predictions with no forward validation'},
+  'ml_bg_system_c': {w: 0.1, reason: '0% WR across 5 trades, -147% — KILLED Mar 12'},
+  'ml_bg_system_b': {w: 0.1, reason: '5.6% WR across 18 trades — worst system, KILLED Mar 12'},
+  'ml_bg_system_a': {w: 0.1, reason: '10.5% WR across 19 trades — KILLED Mar 12'},
+  'ml_bg_system_d': {w: 0.1, reason: 'KILLED Mar 12 — part of ML battleground mass disable'},
+  'ml_bg_system_e': {w: 0.1, reason: 'KILLED Mar 12 — part of ML battleground mass disable'},
+  'mercury2_fast': {w: 0.05, reason: 'BROKEN: Entry prices 32x actual market ($2.3M BTC vs $73K). All PnL is garbage. KILLED Mar 12'},
+  'ml_crypto_predictor': {w: 0.1, reason: 'ML predictions with no forward validation — 368 closed, 0 resolved'},
   'ml_filter_a': {w: 0.1, reason: '-100% PnL, zero edge'},
-  'paper_trading': {w: 0.1, reason: '-99% PnL, no risk management'},
+  'paper_trading': {w: 0.1, reason: '-99% PnL, no risk management — KILLED Mar 12'},
   'multi_asset_institutional': {w: 0.1, reason: '-98% PnL, catastrophic losses'},
   'rapid_fire': {w: 0.15, reason: 'High-frequency noise, no proven edge'},
+  'fast_stocks_competition': {w: 0.05, reason: '7.9% WR across 38 trades — worse than random'},
+  'stocks_competition': {w: 0.15, reason: '20.8% WR across 53 resolved trades, -123% PnL. Still running 97 active picks.'},
+  'opposite_day': {w: 0.05, reason: '2.2% WR, 76 SL hits vs 2 TP hits — KILLED Mar 4'},
 };
 const _TRUST_PROVEN_SYSTEMS = {
   'battleground': {w: 1.0, reason: '$1K→$5,655 (388 trades, 60.6% WR)', bestWR: '72.9%', bestStrat: 'Keltner BTC'},
@@ -1755,7 +1767,7 @@ const _TRUST_PROVEN_SYSTEMS = {
   // 92.9% WR is statistically meaningless — all wins were same-direction crypto sells in one market drop.
   // Will be handled by auto-trust logic (getTrustTier fallback). Needs 50+ trades across multiple days.
   'claude_gainer': {w: 0.75, reason: '56.2% WR across 35 trades, PF 2.23'},
-  'claude_gainer_ml_perf': {w: 0.75, reason: '70% WR across 10 trades, PF 3.23'},
+  'claude_gainer_ml_perf': {w: 0.60, reason: 'Actual: 56.25% WR across 32 trades (PF 2.15). Dashboard only ingests 10/32 — displayed stats inflated. Promising but data pipeline incomplete.'},
   'crypto_ml_edge': {w: 0.70, reason: '100% WR across 7 trades — small sample, promising'},
   'ml_bg_system_f': {w: 0.70, reason: '54% WR across 63 trades, PF 1.26 — ML Claws of Doom'},
   'ml_claws_of_doom': {w: 0.70, reason: '$1K→$1,101 (56 trades, 50% WR)', bestWR: '50%', bestStrat: 'ML Claws'},
@@ -2751,11 +2763,24 @@ function renderSystems() {
   const sysLinksMap = Object.assign({}, sysLinks);
   el('tab-systems').innerHTML = '<div class="card-grid">' + sys.map(s => {
     const link = sysLinksMap[s.name];
-    const nameHtml = link ? `<a href="${link}" target="_blank" style="color:var(--cyan);text-decoration:none">${s.name.replace(/_/g,' ')}</a>` : s.name.replace(/_/g,' ');
+    const nm = (s.name || '').toLowerCase();
+    // Detect probation/killed systems
+    let sysTier = 'SANDBOX';
+    let sysTierReason = '';
+    for (const [k, v] of Object.entries(_TRUST_PROBATION)) { if (nm.includes(k)) { sysTier = 'PROBATION'; sysTierReason = v.reason; break; } }
+    if (sysTier === 'SANDBOX') { for (const [k, v] of Object.entries(_TRUST_PROVEN_SYSTEMS)) { if (nm.includes(k)) { sysTier = 'PROVEN'; sysTierReason = v.reason; break; } } }
+    const isKilled = sysTierReason.includes('KILLED') || sysTierReason.includes('BROKEN');
+    const cardBorder = isKilled ? 'border-color:#ef4444;opacity:0.6' : sysTier === 'PROVEN' ? 'border-color:#22c55e' : sysTier === 'PROBATION' ? 'border-color:#f59e0b' : '';
+    const tierBadge = sysTier === 'PROVEN' ? '<span style="color:#22c55e;font-size:10px" title="'+sysTierReason+'">\u2605 PROVEN</span>'
+      : isKilled ? '<span style="color:#ef4444;font-size:10px;background:rgba(239,68,54,0.15);padding:1px 6px;border-radius:3px" title="'+sysTierReason+'">DEAD</span>'
+      : sysTier === 'PROBATION' ? '<span style="color:#f59e0b;font-size:10px" title="'+sysTierReason+'">\u26a0 PROBATION</span>'
+      : '<span style="color:var(--text-dim);font-size:10px">\u2610 SANDBOX</span>';
+    const nameStyle = isKilled ? 'text-decoration:line-through;opacity:0.6' : '';
+    const nameHtml = link ? `<a href="${link}" target="_blank" style="color:var(--cyan);text-decoration:none;${nameStyle}">${s.name.replace(/_/g,' ')}</a>` : `<span style="${nameStyle}">${s.name.replace(/_/g,' ')}</span>`;
     const pfColor = (s.profit_factor||0) >= 1 ? 'var(--green)' : 'var(--red)';
     const expColor = (s.expectancy||0) >= 0 ? 'var(--green)' : 'var(--red)';
-    return `<div class="info-card">
-      <h3>${nameHtml} ${statusBadge(s.status)}</h3>
+    return `<div class="info-card" style="${cardBorder}">
+      <h3>${nameHtml} ${statusBadge(s.status)} ${tierBadge}</h3>
       <div class="row"><span class="lbl">Active</span><span class="val">${s.active_picks}</span></div>
       <div class="row"><span class="lbl">Closed</span><span class="val">${s.closed_picks}</span></div>
       <div class="row"><span class="lbl">Win Rate</span><span class="val">${fmt(s.win_rate)}%</span></div>
