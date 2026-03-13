@@ -2206,8 +2206,8 @@
         extra: [{ label: 'Scanner Log', url: PAGES + 'riseoftheclaw/scanner-log.html' }]
       },
       {
-        id: 'crypto_ml_edge', name: 'ML: Crypto ML Edge', badge: 'new', scanInterval: 60,
-        methodology: 'LightGBM binary classifier. 10 models (5 pairs x 2 TF). DSR-gated validation. Isotonic calibration.',
+        id: 'crypto_ml_edge', name: 'ML: Crypto ML Edge', badge: 'solid', scanInterval: 60,
+        methodology: 'LightGBM binary classifier. 10 models (5 pairs x 2 TF). DSR-gated validation. Isotonic calibration. Purged cross-validation.',
         activePath: BASE + 'crypto_ml_edge/data/active_picks.json', closedPath: null,
         dashboard: PAGES + 'edge/',
         extra: []
@@ -2267,32 +2267,35 @@
       },
       {
         id: 'breakout_a', name: 'ML: Breakout Arena A', badge: 'dormant', scanInterval: 60,
-        methodology: 'Support/Resistance breakout detection.',
+        methodology: 'Support/Resistance breakout detection. Volume ratio 1.3x + ATR expansion + min 1.5 R:R.',
+        statusNote: { type: 'info', text: '<b>0 PICKS since Feb 24</b> — Rules-based scanner (no ML). Requires S/R level breakout + volume spike on 4H BTC/ETH. Not a bug — Approach B (ML, last pick Mar 13) and Approach C (spike, Mar 12) work fine. Approach A just needs clean breakout conditions.' },
         activePath: BASE + 'breakout_arena/approach_a_sr_breakout/data/active_picks.json', closedPath: BASE + 'breakout_arena/approach_a_sr_breakout/data/closed_picks.json',
         dashboard: PAGES + 'arena/', extra: []
       },
       {
-        id: 'breakout_b', name: 'ML: Breakout Arena B', badge: 'dormant', scanInterval: 60,
+        id: 'breakout_b', name: 'ML: Breakout Arena B', badge: 'solid', scanInterval: 60,
         methodology: 'ML-based breakout detection.',
         activePath: BASE + 'breakout_arena/approach_b_ml_breakout/data/active_picks.json', closedPath: BASE + 'breakout_arena/approach_b_ml_breakout/data/closed_picks.json',
         dashboard: PAGES + 'arena/', extra: []
       },
       {
-        id: 'breakout_c', name: 'ML: Breakout Arena C', badge: 'dormant', scanInterval: 60,
+        id: 'breakout_c', name: 'ML: Breakout Arena C', badge: 'solid', scanInterval: 60,
         methodology: 'Spike reversal detection. Momentum continuation archetype scoring.',
         activePath: BASE + 'breakout_arena/approach_c_spike_reverse/data/active_picks.json', closedPath: BASE + 'breakout_arena/approach_c_spike_reverse/data/closed_picks.json',
         dashboard: PAGES + 'arena/', extra: []
       },
       {
-        id: 'ml_bg_ensemble', name: 'ML: Battleground Ensemble', badge: 'new', scanInterval: 30,
-        methodology: 'Meta-system aggregating Battleground A-E signals via majority vote + confidence weighting. Emits picks only when 2+ sub-systems agree on direction.',
+        id: 'ml_bg_ensemble', name: 'ML: Battleground Ensemble', badge: 'dormant', scanInterval: 30, dormant: true,
+        methodology: 'Meta-system aggregating Battleground A-E signals via majority vote + confidence weighting.',
+        statusNote: { type: 'warning', text: '<b>DISABLED since Feb 25</b> — Depends on Battleground A-E which were all disabled Mar 12 due to 1.9% WR across 107 trades. Ensemble cannot produce picks when all sub-systems are paused.' },
         activePath: BASE + 'ml_battleground/ensemble_data/active_picks.json', closedPath: BASE + 'ml_battleground/ensemble_data/closed_picks.json',
         dashboard: PAGES + 'battleground/',
         extra: [{ label: 'Arena', url: PAGES + 'battleground/' }]
       },
       {
-        id: 'predictions', name: 'Predictions Engine', badge: 'new', scanInterval: 60,
-        methodology: 'Multi-analyst prediction aggregator. Scrapes StockTwits, Twitter, known analysts. Sentiment scoring + track record weighting.',
+        id: 'predictions', name: 'Predictions Engine', badge: 'dormant', scanInterval: 60, dormant: true,
+        methodology: 'Multi-analyst prediction aggregator. 12 scrapers: Twitter, Reddit, TradingView, Analyst, Kalshi, Limitless, Polymarket, StockTwits, CoinCodex, etc.',
+        statusNote: { type: 'warning', text: '<b>STALE since Mar 2</b> — Workflow runs every 2h but all 12 scrapers use <code>continue-on-error: true</code>, so API failures are silent. Likely cause: Twitter RSS feeds expired or prediction market APIs changed endpoints.<br><br><b>Fix needed:</b> Audit each scraper for API health. Add error notification when ALL scrapers return 0 results.' },
         activePath: BASE + 'predictions/data/active_predictions.json', closedPath: null,
         dashboard: PAGES + 'predictions/dashboard/',
         extra: [{ label: 'Leaderboard', url: PAGES + 'predictions/dashboard/' }]
@@ -2306,8 +2309,9 @@
         extra: [{ label: 'Monitor', url: PAGES + 'monitor/' }]
       },
       {
-        id: 'ensemble', name: 'ML: BG Ensemble', badge: 'new', scanInterval: 30,
-        methodology: 'Consensus of Battleground Systems A+B+C. System B weighted 2x. Produces ensemble picks from multi-model agreement.',
+        id: 'ensemble', name: 'ML: BG Ensemble', badge: 'dormant', scanInterval: 30, dormant: true,
+        methodology: 'Consensus of Battleground Systems A+B+C. System B weighted 2x.',
+        statusNote: { type: 'warning', text: '<b>DISABLED</b> — Duplicate of ML: Battleground Ensemble entry. Depends on A-E which are all paused.' },
         activePath: BASE + 'ml_battleground/ensemble_data/active_picks.json',
         closedPath: BASE + 'ml_battleground/ensemble_data/closed_picks.json',
         dashboard: null, extra: []
@@ -2319,8 +2323,9 @@
         dashboard: PAGES + 'regime_terminal/', extra: []
       },
       {
-        id: 'ml_crypto_pred', name: 'ML: Claude Opus Predictor', badge: 'new', scanInterval: 60,
-        methodology: 'Enhanced ML models with Claude Opus integration for crypto price prediction.',
+        id: 'ml_crypto_pred', name: 'ML: Claude Opus Predictor', badge: 'retrain', scanInterval: 240,
+        methodology: '1,745 trained RF/LightGBM models. Forward-test workflow added Mar 13 (every 4h). Feeds feedback loop.',
+        statusNote: { type: 'warning', text: '<b>STALE since Mar 8</b> — Models run but confidence/risk filters reject all picks in current market (same root cause as Signal Engine). <b style="color:#3b82f6">NEW (Mar 13):</b> ml-forward-test.yml workflow created to activate these 1,745 idle models every 4h. Fixed features_df NameError + schema incompatibility bugs in live_picks_tracker.py. Should start producing forward-test data on next run.' },
         activePath: BASE + 'ml_crypto_predictor/enhanced_models/live_picks/active_picks.json',
         closedPath: BASE + 'ml_crypto_predictor/enhanced_models/live_picks/closed_picks.json',
         dashboard: null, extra: []
@@ -2344,10 +2349,11 @@
         dashboard: null, extra: []
       },
       {
-        id: 'incubator_fwd', name: 'Incubator Forward Test', badge: 'new', scanInterval: 30,
-        methodology: 'Forward-testing promising baby strategies from the incubator pipeline.',
-        activePath: BASE + 'incubator/backtest_results/forward_signals.json', closedPath: null,
-        dashboard: PAGES + 'battleground/', extra: []
+        id: 'incubator_fwd', name: 'Incubator Forward Test', badge: 'new', scanInterval: 60,
+        methodology: '7 incubator strategies: Chronos-Bolt, DLinear, FundingRateCarry, OI-Divergence, SMC-FVG, Spike-MACD, VolatilityRegimeSwitch. Hourly forward-testing with persistent ledger.',
+        statusNote: { type: 'info', text: '<b>NEW (Mar 13)</b> — 7 strategies wired into hourly baby-strat-forward-paper.yml pipeline. Persistent trade ledger tracks TP/SL against live Binance prices. Once a strategy hits 10+ closed trades with 55-95% WR, it graduates to the Battleground dashboard.<br><br><b>Strategies:</b> volatility_regime_switch (Sharpe 6.14 in backtest), dlinear_baseline (AAAI 2023), oi_divergence_liquidation, smc_fair_value_gap, spike_macd_divergence (resurrected), chronos_bolt (zero-shot), funding_rate_carry' },
+        activePath: BASE + 'battleground/data/incubator_signals.json', closedPath: null,
+        dashboard: PAGES + 'battleground/', extra: [{ label: 'Arena', url: PAGES + 'battleground/' }]
       },
     ];
 
