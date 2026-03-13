@@ -161,6 +161,61 @@
       border: 1px solid #66666644
     }
 
+    .disabled-banner {
+      background: linear-gradient(135deg, rgba(239,68,68,0.12), rgba(239,68,68,0.06));
+      border: 1px solid rgba(239,68,68,0.35);
+      border-left: 4px solid #ef4444;
+      padding: 10px 14px;
+      font-size: .78rem;
+      color: #fca5a5;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      line-height: 1.5
+    }
+    .disabled-banner .db-icon {
+      font-size: 1.1rem;
+      flex-shrink: 0;
+      margin-top: 1px
+    }
+    .disabled-banner .db-title {
+      font-weight: 700;
+      color: #ef4444;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      font-size: .72rem
+    }
+    .disabled-banner .db-reason {
+      color: #d4a0a0;
+      font-size: .72rem;
+      margin-top: 2px
+    }
+
+    .stale-banner {
+      background: linear-gradient(135deg, rgba(234,179,8,0.10), rgba(234,179,8,0.04));
+      border: 1px solid rgba(234,179,8,0.30);
+      border-left: 4px solid #eab308;
+      padding: 8px 14px;
+      font-size: .72rem;
+      color: #fde68a;
+      display: flex;
+      align-items: center;
+      gap: 8px
+    }
+    .stale-banner .sb-icon { font-size: 1rem; flex-shrink: 0 }
+
+    .sys-card.is-dormant {
+      opacity: 0.7;
+      border-color: #ef444444
+    }
+    .sys-card.is-dormant:hover {
+      opacity: 0.85;
+      border-color: #ef4444
+    }
+    .sys-card.is-stale {
+      border-color: #eab30844
+    }
+
     .badge-solid {
       background: #8b5cf622;
       color: #8b5cf6;
@@ -2166,40 +2221,40 @@
       },
       {
         id: 'ml_bg_a', name: 'ML: Battleground A', badge: 'fail', scanInterval: 30, dormant: true,
-        methodology: 'EMA stack + Connors RSI-2 + Volume climax. Bootstrap confidence scoring.',
-        statusNote: { type: 'warning', text: '<b>PAUSED</b> — 0% WR across 15 closed trades. PANIC_SELL logic triggers exits too early in fear regimes. Short bias in extreme fear (F&G=11) causes repeated losses as market bounces. Needs fundamental redesign of exit logic before reactivation.' },
+        methodology: 'XGBoost ML filter + EMA stack + Connors RSI-2 + Volume climax. Isotonic-calibrated probabilities.',
+        statusNote: { type: 'warning', text: '<b>DISABLED since Mar 10</b> — 0% WR across 15 closed trades. PANIC_SELL logic triggered exits too early in fear regimes.<br><br><b style="color:#3b82f6">ML AUDIT FIX (Mar 13):</b> Threshold lowered 30→15 picks, isotonic calibration added, feedback loop now sees 250+ picks from Alpha/Battleground/KIMI. ML filter is technically active but scanner workflow paused pending exit logic redesign.' },
         activePath: BASE + 'ml_battleground/system_a_filter/data/active_picks.json', closedPath: BASE + 'ml_battleground/system_a_filter/data/closed_picks.json',
         dashboard: PAGES + 'battleground/a/',
         extra: [{ label: 'Arena', url: PAGES + 'battleground/' }]
       },
       {
-        id: 'ml_bg_b', name: 'ML: Battleground B', badge: 'fix', scanInterval: 30,
-        methodology: 'Regime-aware adaptive. HMM regime detection + ATR stops. Sell-the-rally pattern.',
-        statusNote: { type: 'info', text: '<b>Extreme Fear Mode fix (Feb 26)</b>: Regime classifier was forcing trending_down at 90% confidence when F&G<15, blocking ALL BUYs. Now returns 55% confidence — below the 70% directional filter threshold — so BUYs can pass through to the health gate. F&G=11 currently. Zero picks so far — waiting for next scan cycle to verify fix.' },
+        id: 'ml_bg_b', name: 'ML: Battleground B', badge: 'dormant', scanInterval: 30, dormant: true,
+        methodology: 'Regime-aware adaptive. 3-layer HMM regime detection (HMM + adaptive + ADX@15) + ATR stops.',
+        statusNote: { type: 'warning', text: '<b>DISABLED since Feb 25</b> — No picks generated in 16+ days despite Feb 26 fear-mode fix. Regime classifier fix lowered confidence from 90% to 55%, but scanner workflow was disabled along with Systems A/C/D/E on Mar 12.<br><br><b>Why no updates:</b> The Battleground A-E scanner workflow was paused to stop losses from accumulating. Fix: re-enable after ML audit improvements (threshold, calibration, feedback loop) are validated.' },
         activePath: BASE + 'ml_battleground/system_b_regime/data/active_picks.json', closedPath: BASE + 'ml_battleground/system_b_regime/data/closed_picks.json',
         dashboard: PAGES + 'battleground/b/',
         extra: []
       },
       {
         id: 'ml_bg_c', name: 'ML: Battleground C', badge: 'fail', scanInterval: 30, dormant: true,
-        methodology: 'GRU-Attention neural net. High ML confidence (0.84-0.93) but 0% forward WR. Overfitting confirmed.',
-        statusNote: { type: 'warning', text: '<b>PAUSED</b> — 0% WR. Highest ML confidence scores in fleet yet worst performance — classic overfitting. Model memorized training data patterns that don\'t generalize. Disabled from Discord notifications.' },
+        methodology: 'Dual-timeframe GRU-Attention neural net. Multi-head attention on 120-token sequence (60 bars x 2 TF).',
+        statusNote: { type: 'warning', text: '<b>DISABLED since Feb 24</b> — 0% WR. Highest ML confidence (0.84-0.93) yet worst performance — classic overfitting. Model memorized training patterns that don\'t generalize.<br><br><b style="color:#3b82f6">ML AUDIT NOTE (Mar 13):</b> Architecture is actually correct (attention ordering verified). Problem is insufficient training data, not architecture. Needs 500+ labeled examples before retraining. Waiting for feedback loop to accumulate data.' },
         activePath: BASE + 'ml_battleground/system_c_deeplearn/data/active_picks.json', closedPath: BASE + 'ml_battleground/system_c_deeplearn/data/closed_picks.json',
         dashboard: PAGES + 'battleground/c/',
         extra: []
       },
       {
-        id: 'ml_bg_d', name: 'ML: Battleground D (Carry)', badge: 'fix', scanInterval: 30,
+        id: 'ml_bg_d', name: 'ML: Battleground D (Carry)', badge: 'dormant', scanInterval: 30, dormant: true,
         methodology: 'Funding rate carry trade. Short overleveraged longs when funding > 0.03%. Binance Futures API with 3-retry cache.',
-        statusNote: { type: 'info', text: '<b>Fixed (Feb 26)</b>: Funding rate API was returning NULL for all pairs (single attempt, 10s timeout). Now has 3 retries + 1h TTL cache + stale fallback. F&G=11 triggers contrarian BUY mode. Zero picks so far — monitoring.' },
+        statusNote: { type: 'warning', text: '<b>DISABLED since Feb 25</b> — Scanner workflow paused on Mar 12. API fix (Feb 26) added 3 retries + 1h TTL cache, but system never generated picks before pause.<br><br><b>Why no updates:</b> Heuristic-only system (no ML). Funding rate carry logic works but entry signals are too rare — funding rarely exceeds 0.03% threshold outside extreme leverage events. New funding_rate_features.py (5 decomposed features) may improve detection if integrated.' },
         activePath: BASE + 'ml_battleground/system_d_carry/data/active_picks.json', closedPath: BASE + 'ml_battleground/system_d_carry/data/closed_picks.json',
         dashboard: PAGES + 'battleground/',
         extra: []
       },
       {
-        id: 'ml_bg_e', name: 'ML: Battleground E (Momentum)', badge: 'fix', scanInterval: 30,
-        methodology: 'Cross-sectional momentum ranking. Top/bottom 3 pairs by 7d return. F&G contrarian bias + PANIC mode fix.',
-        statusNote: { type: 'info', text: '<b>Fixed (Feb 26)</b>: Had contradictory logic — PANIC gate blocked BUYs but F&G contrarian said BUY in extreme fear. Resolved: BUYs now allowed in PANIC when F&G<15. 30d filter relaxed, RSI bands widened for bear market.' },
+        id: 'ml_bg_e', name: 'ML: Battleground E (Momentum)', badge: 'dormant', scanInterval: 30, dormant: true,
+        methodology: 'Cross-sectional momentum ranking. Top/bottom 3 pairs by 7d return. F&G contrarian bias.',
+        statusNote: { type: 'warning', text: '<b>DISABLED since Feb 25</b> — Scanner workflow paused on Mar 12. Feb 26 fix resolved contradictory PANIC gate vs F&G contrarian logic, but system never generated picks before pause.<br><br><b>Why no updates:</b> Heuristic-only system (no ML). Cross-sectional momentum now being converted to ML features (cross_sectional_momentum.py) for System A/B instead of standalone picks.' },
         activePath: BASE + 'ml_battleground/system_e_momentum/data/active_picks.json', closedPath: BASE + 'ml_battleground/system_e_momentum/data/closed_picks.json',
         dashboard: PAGES + 'battleground/',
         extra: []
@@ -2760,11 +2815,46 @@
         : health === 'degraded' ? '<span class="health-badge api-degraded">API SLOW</span>'
           : health === 'ok' ? '<span class="health-badge api-ok">API OK</span>' : '';
 
-      let html = `<div class="sys-card" id="card-${sys.id}" ${health === 'down' ? 'style="border-color:#ef4444"' : ''}>
+      // Detect staleness: if newest pick is 48h+ old
+      const allPickDates = [...trueActive, ...allClosed].map(p => parseDateLoose(pickFirstDateField(p, ENTRY_DATE_KEYS))).filter(Boolean);
+      const newestPick = allPickDates.length > 0 ? new Date(Math.max(...allPickDates.map(d => d.getTime()))) : null;
+      const hoursStale = newestPick ? (Date.now() - newestPick.getTime()) / 3600000 : 999;
+      const isStale = !sys.dormant && hoursStale > 48 && trueActive.length === 0;
+      const daysStale = Math.floor(hoursStale / 24);
+
+      const cardClasses = ['sys-card'];
+      if (sys.dormant) cardClasses.push('is-dormant');
+      else if (isStale) cardClasses.push('is-stale');
+
+      const dormantReasons = {
+        'ml_bg_a': 'System A hit 48.2% drawdown (safety halt at 40%). ML filter is now active (threshold lowered 30→15) but scanner paused until drawdown recovers.',
+        'ml_bg_b': 'Scanner workflow disabled on Mar 12 to stop losses. Regime classifier works correctly (3-layer HMM verified) but needs ML audit fixes validated before re-enabling.',
+        'ml_bg_c': 'GRU-Attention model overfitted — 0% WR despite high confidence (0.84-0.93). Architecture correct but needs 500+ labeled examples to retrain. Waiting for feedback loop data.',
+        'ml_bg_d': 'Funding rate carry signals too rare — funding rarely exceeds 0.03% threshold. New funding_rate_features.py (5 decomposed features) created for better detection.',
+      };
+
+      let html = `<div class="${cardClasses.join(' ')}" id="card-${sys.id}" ${health === 'down' ? 'style="border-color:#ef4444"' : ''}>
     <div class="sys-header">
       <div class="sys-name">${sys.name} <span class="sys-badge ${badgeClass}">${badgeText}</span>${healthBadgeHtml}</div>
       <span class="sys-next-scan">${nextScan}</span>
-    </div>
+    </div>`;
+
+      // Prominent DISABLED banner for dormant systems
+      if (sys.dormant) {
+        const reason = dormantReasons[sys.id] || 'This system\'s scanner workflow has been paused to prevent further losses. Awaiting ML audit fixes and validation before re-enabling.';
+        html += `<div class="disabled-banner">
+          <span class="db-icon">⛔</span>
+          <div>
+            <div class="db-title">System Disabled — Not Generating Picks</div>
+            <div class="db-reason">${reason}</div>
+          </div>
+        </div>`;
+      } else if (isStale) {
+        html += `<div class="stale-banner">
+          <span class="sb-icon">⚠️</span>
+          <span>No new picks in <strong>${daysStale} days</strong>. Last activity: ${newestPick ? newestPick.toLocaleDateString() : 'unknown'}. System may need investigation.</span>
+        </div>`;
+      }
     <div class="sys-stats">
       <div class="sys-stat tooltip-wrap"><div class="sl">Win Rate</div><div class="sv ${wr !== null ? (wr >= 60 ? 'green' : wr >= 40 ? 'yellow' : 'red') : ''}">${wr !== null ? wr.toFixed(0) + '%' : '--'}</div>${wrTip}</div>
       <div class="sys-stat tooltip-wrap"><div class="sl">Active Picks</div><div class="sv green">${trueActive.length}</div>${activeTip}</div>
