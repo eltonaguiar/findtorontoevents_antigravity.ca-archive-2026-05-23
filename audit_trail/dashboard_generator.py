@@ -498,6 +498,8 @@ JSON_PICK_SOURCES = [
     ("incubator_battleground", "battleground/data/incubator_signals.json",                      None),
     # Agreement Alpha (System A+C consensus filter)
     ("agreement_alpha",        "ml_battleground/ensemble_data/agreement_alpha_picks.json",       None),
+    # Mega Mutation Tournament — walk-forward validated DNA mutations
+    ("mega_mutation",           "genome/data/mega_mutation_picks.json",                          None),
 ]
 
 PORTFOLIO_SOURCES = [
@@ -828,13 +830,24 @@ def collect_all_picks():
             for t in algo.get("closedPicks", algo.get("closedTrades", [])):
                 if not isinstance(t, dict):
                     continue
+                # Compute PnL from prices when pnlPct is empty (same fix as Pump Watch)
+                raw_pnl = t.get("pnlPct", t.get("pnl_pct", 0))
+                entry_price = _float(t.get("entryPrice", t.get("entry_price", 0)))
+                exit_price = _float(t.get("exitPrice", t.get("exit_price", t.get("currentPrice", 0))))
+                if (not raw_pnl or _float(raw_pnl) == 0) and entry_price > 0 and exit_price > 0:
+                    sig = t.get("signal", "BUY")
+                    if str(sig).upper() in ("SELL", "SHORT"):
+                        raw_pnl = round((entry_price - exit_price) / entry_price * 100, 4)
+                    else:
+                        raw_pnl = round((exit_price - entry_price) / entry_price * 100, 4)
                 pick = {
                     "symbol": t.get("symbol", t.get("pair", "")),
                     "direction": "BUY" if str(t.get("signal", "BUY")).upper() in ("BUY", "LONG") else "SELL",
-                    "entry_price": t.get("entryPrice", t.get("entry_price", 0)),
+                    "entry_price": entry_price,
+                    "exit_price": exit_price,
                     "take_profit": t.get("tp", 0),
                     "stop_loss": t.get("sl", 0),
-                    "pnl_pct": t.get("pnlPct", t.get("pnl_pct", 0)),
+                    "pnl_pct": raw_pnl,
                     "strategy": algo_name,
                     "timestamp": t.get("exitDate", t.get("entryDate", "")),
                     "exit_reason": t.get("outcome", t.get("exitReason", "")),
