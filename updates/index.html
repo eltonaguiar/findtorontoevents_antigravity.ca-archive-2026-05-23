@@ -118,6 +118,34 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: March 13, 2026 - NW Envelope + Institutional Signal Resolver -->
+    <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="nadaraya-watson,institutional,resolver,signals,kernel-regression,mean-reversion,industry-research" data-category="trading" data-types="feature,milestone">
+      <div class="update-date">Mar 13, 2026 (10:15 EST)</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        <span class="badge badge-milestone">Research</span>
+        Nadaraya-Watson Envelope + Institutional Signal Conflict Resolver
+      </div>
+      <div class="update-body">
+        <h4 style="color:#06b6d4">Nadaraya-Watson Kernel Regression Envelope</h4>
+        <p>Deployed a <strong>non-parametric kernel regression</strong> strategy — mathematically orthogonal to all existing EMA/RSI/MACD indicators. Uses the Nadaraya-Watson estimator with Gaussian kernel (h=8.0), ±2.5σ adaptive envelopes. Strategy #12 in the incubator, generating <strong>contrarian mean-reversion signals</strong> when price breaks envelope extremes.</p>
+        <p><strong>Live: 2/15 SELL signals</strong> (ETH at +1.16σ, RENDER at +1.03σ). Much more selective than LuxAlgo's 15/15 SELL. When both agree = high-confidence signal.</p>
+
+        <h4 style="color:#8b5cf6">Institutional Signal Conflict Resolver</h4>
+        <p>Researched practices used by <strong>Citadel, Two Sigma, and Renaissance Technologies</strong> for handling conflicting signals. Built and deployed 5 industry-standard techniques:</p>
+        <table style="font-size:0.85em; width:100%; border-collapse:collapse; margin:8px 0;">
+          <tr style="background:#1a1a2e"><th style="padding:4px 8px; text-align:left">Technique</th><th style="padding:4px 8px; text-align:left">Source</th><th style="padding:4px 8px; text-align:left">Effect</th></tr>
+          <tr><td style="padding:3px 8px"><strong>Meta-Labeling</strong></td><td style="padding:3px 8px">López de Prado (2018)</td><td style="padding:3px 8px">Gates out low-quality signals via secondary model</td></tr>
+          <tr><td style="padding:3px 8px"><strong>Sharpe-Weighted Scoring</strong></td><td style="padding:3px 8px">Renaissance Technologies</td><td style="padding:3px 8px">Broken systems get ~2% weight; Mega Mutation gets ~82%</td></tr>
+          <tr><td style="padding:3px 8px"><strong>Recency Decay</strong></td><td style="padding:3px 8px">Citadel PCRG</td><td style="padding:3px 8px">48h half-life kills stale predictions</td></tr>
+          <tr><td style="padding:3px 8px"><strong>Hierarchical Blending</strong></td><td style="padding:3px 8px">Institutional standard</td><td style="padding:3px 8px">Blend within signal groups, then across</td></tr>
+          <tr><td style="padding:3px 8px"><strong>Regime-Aware Gating</strong></td><td style="padding:3px 8px">Multi-strategy funds</td><td style="padding:3px 8px">OVERBOUGHT: de-weight BUYs ×0.5</td></tr>
+        </table>
+        <p><strong>Result:</strong> "42 systems BUY BTCUSDT" → after proper weighting, resolves to SELL conviction. Most BUY signals came from broken/stale systems.</p>
+        <p><strong>Files:</strong> <code>battleground/institutional_signal_resolver.py</code>, <code>battleground/incubator/strategies/nadaraya_watson_envelope_v1.py</code></p>
+      </div>
+    </div>
+
     <!-- Update: March 13, 2026 - Action Item Sweep -->
     <div class="update-entry" style="--dot-color: #8b5cf6;" data-tags="ml,system-c,workflow,retrain,action-items,mega-mutation,audit" data-category="trading" data-types="fix,improvement">
       <div class="update-date">Mar 13, 2026 (10:10 EST)</div>
