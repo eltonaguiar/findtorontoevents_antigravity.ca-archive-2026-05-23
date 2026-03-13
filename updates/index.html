@@ -45512,13 +45512,18 @@ py quant_lab/stress_tester.py --walkforward         # Walk-forward validation</p
 
           // Parse all entries to build date pill options
           var entries = document.querySelectorAll('.update-entry');
-          var dateMap = {}; // "Feb 2026" -> count
+          var dateMap = {}; // "Mar 2026" -> count
           for (var i = 0; i < entries.length; i++) {
             var dateEl = entries[i].querySelector('.update-date');
             if (!dateEl) continue;
-            var raw = dateEl.textContent.trim(); // "Feb 9, 2026" or "Dec 2025"
-            var parts = raw.split(/[\s,]+/);
-            var monthYear = parts[0] + ' ' + parts[parts.length - 1]; // "Feb 2026"
+            var raw = dateEl.textContent.trim();
+            // Extract "Mon YYYY" robustly — handle "Mar 11, 2026 — LIVE (updated hourly)" etc.
+            var match = raw.match(/^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{1,2},?\s+(20\d{2})/);
+            if (!match) {
+              // Fallback for "Dec 2025" format (no day)
+              match = raw.match(/^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(20\d{2})/);
+            }
+            var monthYear = match ? match[1] + ' ' + match[2] : 'Other';
             entries[i].setAttribute('data-month', monthYear);
             dateMap[monthYear] = (dateMap[monthYear] || 0) + 1;
 

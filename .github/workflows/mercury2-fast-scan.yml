@@ -38,6 +38,7 @@ jobs:
       - name: Run Mercury2 Fast Scanner
         env:
           FORCE_REFRESH: ${{ github.event.inputs.force_refresh || false }}
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "=== Mercury2 Fast Crypto Scanner ==="
           if [ "$FORCE_REFRESH" = "true" ]; then
@@ -63,6 +64,8 @@ jobs:
           else
             echo "Committing Mercury2 Fast results..."
             git add mercury2/mercury2_fast_picks.json
+            git add mercury2/data/closed_picks.json 2>/dev/null || true
+            git add ml_battleground/retrain_trigger.json ml_battleground/baseline_metrics.json 2>/dev/null || true
             git add audit_trail/data/dashboard_payload.json
             git add audit_dashboard/index.html
             git commit -m "🚀 Mercury2 Fast: $(date +'%Y-%m-%d %H:%M') [AUTO]"

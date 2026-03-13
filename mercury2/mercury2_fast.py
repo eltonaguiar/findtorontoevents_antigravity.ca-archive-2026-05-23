@@ -284,6 +284,77 @@ def resolve_existing_picks(picks: list[dict], prices: dict[str, float], now: dat
     return active
 
 
+# ── Feedback Loop Integration ──
+
+def _sync_closed_to_feedback_loop(closed_picks: list[dict], now: datetime):
+    """Merge mercury2_fast closed picks into data/closed_picks.json for the shared feedback loop.
+
+    The feedback loop at ml_battleground/shared/feedback_loop.py reads from
+    mercury2/data/closed_picks.json. This function merges fast-scanner closed
+    picks into that file (deduped by pick ID) so the feedback loop can evaluate
+    Mercury2's aggregate performance.
+    """
+    data_dir = Path(__file__).parent / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    shared_path = data_dir / "closed_picks.json"
+
+    # Load existing shared closed picks
+    existing = []
+    if shared_path.exists():
+        try:
+            with open(shared_path) as f:
+                existing = json.load(f)
+        except (json.JSONDecodeError, OSError):
+            existing = []
+
+    # Build set of existing IDs for dedup
+    existing_ids = set()
+    for p in existing:
+        pid = p.get("id") or p.get("pick_id") or f"{p.get('symbol')}_{p.get('timestamp')}"
+        existing_ids.add(pid)
+
+    # Normalize and append new closed picks
+    added = 0
+    for pick in closed_picks:
+        pid = pick.get("id", f"{pick.get('ticker', '')}_{pick.get('timestamp', '')}")
+        if pid in existing_ids:
+            continue
+        # Normalize fields for feedback loop compatibility
+        normalized = {
+            "symbol": pick.get("ticker") or pick.get("symbol"),
+            "direction": pick.get("direction", "LONG"),
+            "entry_price": pick.get("entry_price"),
+            "exit_price": pick.get("resolved_price"),
+            "timestamp": pick.get("timestamp"),
+            "exit_time": pick.get("resolved_at"),
+            "status": pick.get("status"),
+            "pnl_pct": pick.get("pnl_pct", 0) or 0,
+            "realized_pnl_pct": pick.get("pnl_pct", 0) or 0,
+            "system": "mercury2_fast",
+            "strategy": pick.get("strategy", ""),
+            "confidence": pick.get("confidence", 0),
+            "id": pid,
+        }
+        existing.append(normalized)
+        existing_ids.add(pid)
+        added += 1
+
+    if added > 0:
+        with open(shared_path, "w") as f:
+            json.dump(existing, f, indent=2, default=str)
+        print(f"  Synced {added} closed picks to data/closed_picks.json for feedback loop")
+
+    # Run feedback loop check
+    try:
+        import sys
+        sys.path.insert(0, str(Path(__file__).parent.parent))
+        from ml_battleground.shared.feedback_loop import check_and_trigger
+        check_and_trigger()
+        print("  Feedback loop check completed")
+    except Exception as e:
+        print(f"  Feedback loop check failed (non-fatal): {e}")
+
+
 # ── Main Scanner ──
 
 def run_mercury2_fast():
@@ -476,6 +547,9 @@ def run_mercury2_fast():
     picks_file.parent.mkdir(parents=True, exist_ok=True)
     with open(picks_file, "w") as f:
         json.dump(output, f, indent=2)
+
+    # ── Sync closed picks to data/closed_picks.json for feedback loop ──
+    _sync_closed_to_feedback_loop(closed, now)
 
     print(f"\nSummary: {len(active)} active | {len(closed)} closed | WR={wr:.0f}% | PnL={total_pnl:+.2f}%")
     print(f"Saved to: {picks_file}")

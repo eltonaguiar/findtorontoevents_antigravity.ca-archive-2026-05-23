@@ -118,6 +118,7 @@ def resolve_picks(active: list[dict], latest_prices: dict[str, float],
             pick["exit_price"] = tp
             pick["exit_time"] = now.isoformat()
             pick["realized_pnl_pct"] = round(abs(tp - entry) / entry * 100, 4)
+            pick["pnl_pct"] = pick["realized_pnl_pct"]  # feedback loop compatible field
             pick["exit_reason"] = "Take Profit (TP) hit: price reached target"
             newly_closed.append(pick)
             messages.append(f"  WIN: {sym} {direction} TP hit at {tp:.4f} (+{pick['realized_pnl_pct']:.2f}%)")
@@ -126,6 +127,7 @@ def resolve_picks(active: list[dict], latest_prices: dict[str, float],
             pick["exit_price"] = sl
             pick["exit_time"] = now.isoformat()
             pick["realized_pnl_pct"] = round(-abs(sl - entry) / entry * 100, 4)
+            pick["pnl_pct"] = pick["realized_pnl_pct"]  # feedback loop compatible field
             pick["exit_reason"] = "Stop Loss (SL) hit: price breached protective level"
             newly_closed.append(pick)
             messages.append(f"  LOSS: {sym} {direction} SL hit at {sl:.4f} ({pick['realized_pnl_pct']:.2f}%)")
@@ -215,6 +217,14 @@ def run_scan():
         closed.extend(newly_closed)
         save_json(still_active, "active_picks.json")
         save_json(closed, "closed_picks.json")
+        # Feedback loop — check even when no new candle (picks may have resolved)
+        if newly_closed:
+            try:
+                from ml_battleground.shared.feedback_loop import check_and_trigger
+                check_and_trigger()
+                log.info("  Feedback loop check completed")
+            except Exception as e:
+                log.warning(f"  Feedback loop check failed (non-fatal): {e}")
         log.info("=== Scan complete (no new candle) ===")
         return
 
@@ -443,6 +453,14 @@ def run_scan():
             requests.post(DISCORD_WEBHOOK, json={"embeds": [embed]}, timeout=5)
         except Exception as e:
             log.warning(f"  Discord notification failed: {e}")
+
+    # ── 11. Feedback loop — check for performance degradation ──
+    try:
+        from ml_battleground.shared.feedback_loop import check_and_trigger
+        check_and_trigger()
+        log.info("  Feedback loop check completed")
+    except Exception as e:
+        log.warning(f"  Feedback loop check failed (non-fatal): {e}")
 
     log.info("=== Scan complete ===")
 

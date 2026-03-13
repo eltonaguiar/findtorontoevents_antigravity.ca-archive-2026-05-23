@@ -236,6 +236,16 @@ def run_training():
     with open(DATA_DIR / "training_summary.json", "w") as f:
         json.dump(summary, f, indent=2)
     log.info(f"  Training summary saved to data/training_summary.json")
+
+    # ── 7. Reset feedback loop baseline after successful retrain ──
+    if ensemble_valid:
+        try:
+            from ml_battleground.shared.feedback_loop import reset_baseline
+            reset_baseline()
+            log.info("  Feedback loop baseline reset after successful retrain")
+        except Exception as e:
+            log.warning(f"  Feedback loop baseline reset failed (non-fatal): {e}")
+
     log.info("=== Training complete ===")
 
 

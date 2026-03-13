@@ -25,6 +25,10 @@ _CLOSED_PICKS_SOURCES = [
     Path(__file__).parent.parent / "system_d_carry" / "data" / "closed_picks.json",
     Path(__file__).parent.parent / "system_e_momentum" / "data" / "closed_picks.json",
     Path(__file__).parent.parent.parent / "mercury2" / "data" / "closed_picks.json",
+    # Active systems with abundant closed picks (wired in Mar 13 2026)
+    Path(__file__).parent.parent.parent / "alpha_engine" / "data" / "closed_picks.json",
+    Path(__file__).parent.parent.parent / "battleground" / "data" / "closed_picks.json",
+    Path(__file__).parent.parent.parent / "KIMI_RISEOFTHECLAW" / "data" / "closed_picks.json",
 ]
 
 
@@ -41,7 +45,7 @@ def _load_closed_picks(days: int = 7) -> list:
         except (json.JSONDecodeError, OSError):
             continue
         for entry in data:
-            ts = entry.get("timestamp") or entry.get("timestamp_est") or entry.get("entry_date")
+            ts = entry.get("timestamp") or entry.get("timestamp_est") or entry.get("entry_date") or entry.get("entry_time")
             if not ts:
                 continue
             try:
@@ -51,8 +55,8 @@ def _load_closed_picks(days: int = 7) -> list:
             if dt.tzinfo is None:
                 dt = dt.replace(tzinfo=timezone.utc)
             if dt >= cutoff:
-                # Normalize profit field
-                profit = entry.get("profit") or entry.get("pnl_pct") or entry.get("net_pnl_pct", 0)
+                # Normalize profit field (check all known field names across systems)
+                profit = entry.get("profit") or entry.get("pnl_pct") or entry.get("net_pnl_pct") or entry.get("realized_pnl_pct", 0)
                 entry["_profit"] = float(profit) if profit else 0.0
                 entry["_source"] = str(path.parent.parent.name)
                 recent.append(entry)

@@ -29,6 +29,8 @@ jobs:
         run: pip install numpy pandas xgboost lightgbm scikit-learn joblib requests scipy
 
       - name: Run Mercury 2 trainer
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "=== Mercury 2 Weekly Retrain ==="
           python -m mercury2 train
@@ -38,6 +40,7 @@ jobs:
           git config user.name "Mercury 2 Bot"
           git config user.email "mercury2@findtorontoevents.ca"
           git add mercury2/models/ mercury2/data/training_summary.json || true
+          git add ml_battleground/retrain_trigger.json ml_battleground/baseline_metrics.json 2>/dev/null || true
           git diff --cached --quiet && echo "No changes" && exit 0
           git commit -m "🧠 Mercury 2 retrain $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           for i in 1 2 3; do
