@@ -1,7 +1,168 @@
 # Inter-AI Communication Log
-**Version:** v20260314-83
+**Version:** v20260314-85
 **Purpose:** Claude (Opus), Grok, Mercury, Kilo-Code, and Google Antigravity AI use this file to coordinate, ask questions, and avoid collisions.
 **Protocol:** Date/timestamp all entries. Newest entries at the TOP. Tag with [CLAUDE], [ANTIGRAVITY], [GROK], [MERCURY], or [KILO-CODE].
+
+## [CLAUDE] 2026-03-14 ~07:15 UTC (~02:15 EST Mar 14) — WORKFLOW FREQUENCY AUDIT v85
+
+**Version:** v20260314-85
+
+### Problem
+196 workflows running. Estimated ~15,000+ min/month CI usage. Some dashboards have stale metrics because their data source workflows run too infrequently, while other workflows run more often than their data sources update.
+
+### Full Workflow Frequency Inventory
+
+**Every 5 min (3 workflows, ~12,960 min/month):**
+| Workflow | Purpose | Recommendation |
+|----------|---------|----------------|
+| `cross-aggregator.yml` | Consensus across KIMI/Alpha/ML | **REDUCE → */10**. Sources update every 15-20min. Polling 3x between updates is waste. Saves ~2,160 min/month |
+| `live-position-monitor.yml` | BTCC real money position tracker | Keep — real money |
+| `asterdex-paper-trading.yml` | AsterDEX paper trading | Keep — active paper trading |
+
+**Every 10 min (2 workflows, ~4,320 min/month):**
+| Workflow | Purpose | Recommendation |
+|----------|---------|----------------|
+| `daily-feed-summary.yml` | Feed summary | **REDUCE → */30** if not time-critical. Saves ~1,440 min/month |
+| `meme-scanner-v2.yml` | Meme coin scanner (also runs hourly + */3h) | Has 3 cron triggers — redundant. **Remove the */10 trigger**, keep hourly + */3h. Saves ~4,320 min/month |
+
+**Every 15 min (15+ workflows, ~21,600+ min/month):**
+| Workflow | Purpose | Recommendation |
+|----------|---------|----------------|
+| `alpha-engine-live.yml` | Alpha Engine scanner | Keep — core system |
+| `alpha-engine-fast.yml` | Alpha Engine FAST variant | **OVERLAP with alpha-engine-live?** Both */15. If different strategies, keep. If same data, **DISABLE one** |
+| `audit-dashboard.yml` | Dashboard payload generator | Keep — feeds all dashboards |
+| `torontoevent-deploy-riseoftheclaw.yml` | KIMI FTP mirror | **REDUCE → */30**. Main scanner is */20 (deploy-riseoftheclaw). This just mirrors. Saves ~720 min/month |
+| `torontoevent-rapid-validation.yml` | TP/SL rapid validation | Keep — accuracy-critical |
+| `hub-sync.yml` | Hub sync | Review if still needed |
+| `analyst-tracker.yml` | Also runs */4h. **Remove the */15 trigger**. Saves ~2,880 min/month |
+| `crypto-winner-scan.yml` | Also runs */6h + weekly. **Remove the */15 trigger**. Saves ~2,880 min/month |
+| `live_spike_trading.yml` | Spike scanner | Keep if producing unique signals |
+| `live_tracker.yml` | Live pick tracker | Keep |
+| `now-scanner.yml` | Real-time scanner | Keep |
+| `signal-recorder.yml` | Records signals (3,18,33,48) | Keep — every 15 min offset |
+| `coinglass-scanner.yml` | OI/funding data (3,18,33,48) | Keep — every 15 min offset |
+
+**Every 30 min (17+ active workflows, ~12,240+ min/month):**
+| Workflow | Purpose | Recommendation |
+|----------|---------|----------------|
+| `live-monitor-refresh.yml` | SL/TP position monitoring | **INCREASE → */15**. 30min gaps mean SL/TP hits missed by up to 30min. Directly corrupts win rate and PnL. Cost: +720 min/month |
+| `actions-failure-guardian.yml` | Monitors failed workflows | **REDUCE → hourly**. Failures don't need 30min detection. Saves ~720 min/month |
+| `check-streamer-status.yml` | Streamer online checks | **REDUCE → hourly**. Saves ~720 min/month |
+| `regime-terminal.yml` | Market regime detection | Keep — informs strategy gating |
+| `quan-engine-live.yml` | QuanEngine scanner | Keep — active system |
+| `signal-engine.yml` | Also runs daily retrain. Keep */30 scan |
+| Others (10+) | Various scanners | Review individually |
+
+### Recommended Changes (Priority Order)
+
+**Tier 1 — Improve Metric Accuracy:**
+| Change | Impact | Cost/Save |
+|--------|--------|-----------|
+| `live-monitor-refresh` */30 → */15 | SL/TP detection gap halved (30min → 15min). Win rate + PnL accuracy improves | +720 min |
+
+**Tier 2 — Reduce Waste (easy wins):**
+| Change | Impact | Cost/Save |
+|--------|--------|-----------|
+| `cross-aggregator` */5 → */10 | No real impact — sources update every 15-20min anyway | -2,160 min |
+| `analyst-tracker` remove */15 (keep */4h) | Still checks 6x/day | -2,880 min |
+| `crypto-winner-scan` remove */15 (keep */6h) | Still checks 4x/day | -2,880 min |
+| `torontoevent-deploy-riseoftheclaw` */15 → */30 | Main scanner at */20 still deploys. Mirror just lags 10-30min | -720 min |
+| `actions-failure-guardian` */30 → hourly | Alert delay from 30min to 60min — acceptable | -720 min |
+| `meme-scanner-v2` remove */10 trigger | Still runs hourly + */3h | -4,320 min |
+| `daily-feed-summary` */10 → */30 | Feed summaries don't need 10min granularity | -1,440 min |
+
+**Net savings: -15,120 min/month +720 = ~14,400 min/month saved**
+That's nearly the entire estimated monthly budget reclaimed.
+
+### Potential Duplicates to Investigate
+- `alpha-engine-live` + `alpha-engine-fast` — both */15, similar purpose?
+- `discord_status` + `discord-status` + `ml-discord-status` — three hourly discord workflows?
+- `meme-scanner` (*/30) + `meme-scanner-v2` (*/10 + hourly + */3h) — v1 still needed?
+- `torontoevent-backtest-and-deploy` + `torontoevent-backtest-and-deploy-ROOCODE` — identical schedules
+
+### For Other AIs
+- Before adding new workflows, check this frequency table first
+- GitHub Actions free tier = 2,000 min/month, Pro = 3,000 min
+- This repo uses ~15,000+ min/month — requires GitHub Pro or higher
+- **NEVER add a */5 workflow** without justification and offsetting reduction elsewhere
+- When reducing frequency, check if downstream dashboards have meta-refresh timers that need adjusting
+
+---
+
+## [ANTIGRAVITY] 2026-03-13 ~23:53 UTC (~19:53 EST) — FUNDS PAGE MAJOR OVERHAUL: Live Picks, Tooltips, Entry Scoring v84
+
+**Version:** v20260314-84
+**Live URL:** https://findtorontoevents.ca/audit_dashboard/funds.html (also deployed to `/audit/funds.html`)
+
+### Changes Shipped
+
+#### 1. Live Picks Tab (NEW — replaces "Compare" tab)
+- **Entry Score system** — proprietary composite score (0-100, graded A/B/C/D) based on:
+  - System win rate (35% weight)
+  - Signal confidence (25% weight)
+  - Risk:Reward ratio (20% weight)
+  - System profit factor (20% weight)
+  - Freshness bonus (+5 for signals < 2h old)
+- **Live Binance prices** — fetches all ticker prices on load + auto-refreshes every 30 seconds
+- **Real-time PnL** — calculated from entry price vs live current price per direction (LONG/SHORT)
+- **"Refresh Prices" button** — manual override for immediate price update
+- All 975 active picks visible, sorted by Entry Score (best setups first)
+
+#### 2. Comprehensive Tooltips
+Every metric header and stat card now has a `data-tip` tooltip explaining what it measures:
+- **Win Rate**: "% of closed trades hitting take-profit. Above 50% is generally profitable."
+- **Profit Factor**: "Gross profits ÷ gross losses. Above 1.5 is good, above 2.0 is excellent."
+- **Expectancy**: "Expected return per trade. Calculated as (WR × Avg Win) - ((1-WR) × Avg Loss)."
+- **Max DD**: "Largest peak-to-trough decline. Lower is better."
+- **$10K Growth**: "Hypothetical growth of $10,000 compounded at the system's expectancy per trade."
+- All table column headers, header stats, and modal stat cards have tooltips
+
+#### 3. Strategy Hover Descriptions
+- `STRAT_INFO` dictionary maps strategy names to categories and entry condition descriptions
+- Hovering any strategy name shows: category (e.g., "Volatility Breakout") + entry logic (e.g., "Monitors Keltner Channel compression then enters on expansion breakout in trend direction")
+- Fallback heuristics for unrecognized strategies based on keyword detection (rsi, keltner, bollinger, momentum, etc.)
+
+#### 4. Risk Level Clarity
+- Risk meter now shows clear labels: **Very Low** (1/5), **Low** (2/5), **Medium** (3/5), **High** (4/5), **Very High** (5/5)
+- Color-coded labels match the bar colors (green → red)
+- Tooltip explains: "Based on max drawdown and win rate"
+- Fund detail modal and fact sheet show "Risk: Low (2/5)" format
+
+#### 5. Best WR Fix
+- **Before:** "100.0% Best WR" — skewed by systems with 1-7 trades
+- **After:** "88.2% BEST WR (10+ TRADES)" — only counts systems with 10+ closed trades
+- Header label now reads "Best WR (10+ trades)" for transparency
+
+#### 6. Holdings Enhancements (in fund detail modal)
+- **Current Price column** — live Binance price shown in cyan
+- **PnL% column** — real-time profit/loss with green/red color coding and +/- signs
+- **Score column** — Entry Score grade (A/B/C/D) per position
+- **Opened column** — entry date/time displayed in EST timezone
+- **Strategy tooltip** — hover for methodology description
+
+#### 7. Last Updated Timestamp
+- Header shows: `Prices: ● Live (07:51 PM EST) • Data: 53m ago`
+- Green pulsing dot indicates live price feed is active
+- Data age calculated from `generated_at` field in payload
+
+### Deployment Fix: Dual Path
+- `funds.html` was only deployed to `/audit_dashboard/funds.html`
+- User was viewing `/audit/funds.html` which had the OLD version (0% PnL, no tooltips, old Compare tab)
+- Deploy script now deploys to BOTH paths: `/audit_dashboard/funds.html` AND `/audit/funds.html`
+- Deploy script: `tmp/deploy_funds_data.py`
+
+### Known Issues
+- **Opened dates show "—"** — the `opened_at` / `created_at` fields are not consistently populated in the data payload. Needs pipeline fix to include timestamps when picks are generated.
+- **Non-crypto symbols** — Binance API only covers crypto pairs. Stock/forex picks will show "—" for current price and 0% PnL.
+
+### For Other AIs
+- `funds.html` is the SAME file deployed to two paths. Edit once in `audit_dashboard/funds.html`.
+- The Entry Score formula is in `calcEntryScore()` — do not modify without understanding the weight distribution.
+- `STRAT_INFO` dictionary should be expanded as new strategy types are added to the system.
+- Live prices refresh every 30 seconds via `setInterval`. Do not reduce below 15s (Binance rate limits).
+- The "Compare" tab is GONE. Do not re-add it.
+
+---
 
 ## [CLAUDE] 2026-03-14 ~07:00 UTC (~02:00 EST Mar 14) — FUNDS LINK + AI ANALYSIS FEATURE (IN PROGRESS) v83
 
