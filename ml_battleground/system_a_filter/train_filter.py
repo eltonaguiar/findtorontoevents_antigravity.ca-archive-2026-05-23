@@ -27,6 +27,7 @@ from shared.indicators import atr, rsi
 from shared.sr_engine import detect_sr_levels
 from system_a_filter.strategies import run_all_strategies
 from system_a_filter.ml_filter import compute_filter_features, FEATURE_NAMES, MODEL_PATH, SCALER_PATH
+from shared.model_calibration import CalibratedModelWrapper
 
 
 def build_training_data(
@@ -168,17 +169,24 @@ def train():
 
     print(f"Mean CV ROC-AUC: {np.mean(scores):.3f}")
 
-    # Train final model on all data
-    # Fit scaler on train only — for final model, use all data as "train"
-    scaler = StandardScaler()
-    X_scaled = scaler.fit_transform(X)
+    # Split: first 80% for training, last 20% for isotonic calibration
+    # Temporal split preserves time ordering — no future leakage
+    cal_split = int(len(X) * 0.8)
+    X_train_part, X_cal_part = X[:cal_split], X[cal_split:]
+    y_train_part, y_cal_part = y[:cal_split], y[cal_split:]
+    print(f"Temporal split: {len(X_train_part)} train / {len(X_cal_part)} calibration")
 
-    # SMOTE on full training data
-    X_train_final, y_train_final = X_scaled, y
-    if SMOTE_AVAILABLE and (y == 1).sum() >= 6:
+    # Train final model on the 80% training portion
+    scaler = StandardScaler()
+    X_scaled = scaler.fit_transform(X_train_part)
+    X_cal_scaled = scaler.transform(X_cal_part)
+
+    # SMOTE on training portion only (never on calibration)
+    X_train_final, y_train_final = X_scaled, y_train_part
+    if SMOTE_AVAILABLE and (y_train_part == 1).sum() >= 6:
         try:
-            sm = SMOTE(random_state=42, k_neighbors=min(5, (y == 1).sum() - 1))
-            X_train_final, y_train_final = sm.fit_resample(X_scaled, y)
+            sm = SMOTE(random_state=42, k_neighbors=min(5, (y_train_part == 1).sum() - 1))
+            X_train_final, y_train_final = sm.fit_resample(X_scaled, y_train_part)
             print(f"  SMOTE applied to final model: {len(X_train_final)} samples")
         except Exception as e:
             print(f"  SMOTE failed for final model: {e}, using original data")
@@ -192,17 +200,26 @@ def train():
     )
     final_model.fit(X_train_final, y_train_final, verbose=False)
 
+    # Fit isotonic calibration on the held-out 20% temporal chunk
+    cal_wrapper = CalibratedModelWrapper(final_model)
+    cal_fitted = cal_wrapper.fit_calibration(X_cal_scaled, y_cal_part)
+
     # DSR/PSR hard validation gate
     import json
+    from shared.model_calibration import _default_cal_path
     model_dir = os.path.dirname(MODEL_PATH)
     os.makedirs(model_dir, exist_ok=True)
     candidate_path = os.path.join(model_dir, "filter_xgb_candidate.joblib")
     candidate_scaler_path = os.path.join(model_dir, "filter_scaler_candidate.joblib")
+    candidate_cal_path = os.path.join(model_dir, "filter_xgb_candidate_calibration.joblib")
+    CALIBRATION_PATH = _default_cal_path(MODEL_PATH)
 
     # Save as candidate first
-    joblib.dump(final_model, candidate_path)
+    cal_wrapper.save(candidate_path, candidate_cal_path)
     joblib.dump(scaler, candidate_scaler_path)
     print(f"Candidate model saved to {candidate_path}")
+    if cal_fitted:
+        print(f"Calibration model saved to {candidate_cal_path}")
 
     dsr_passed = False
     try:
@@ -226,19 +243,29 @@ def train():
         dsr_passed = True
 
     # Hard gate: promote candidate to production only if validation passes
-    if dsr_passed:
+    def _promote_candidate():
         os.replace(candidate_path, MODEL_PATH)
         os.replace(candidate_scaler_path, SCALER_PATH)
+        if os.path.exists(candidate_cal_path):
+            os.replace(candidate_cal_path, CALIBRATION_PATH)
+            print(f"  Calibration model promoted to {CALIBRATION_PATH}")
+        elif os.path.exists(CALIBRATION_PATH):
+            os.remove(CALIBRATION_PATH)  # remove stale calibration
+
+    def _discard_candidate():
+        for p in [candidate_path, candidate_scaler_path, candidate_cal_path]:
+            if os.path.exists(p):
+                os.remove(p)
+
+    if dsr_passed:
+        _promote_candidate()
         print(f"Validation PASSED -- model promoted to {MODEL_PATH}")
     elif os.path.exists(MODEL_PATH):
-        # Keep previous model, discard candidate
-        os.remove(candidate_path)
-        os.remove(candidate_scaler_path)
+        _discard_candidate()
         print(f"Validation FAILED -- keeping previous model at {MODEL_PATH}")
     else:
         # No previous model exists (bootstrap) — deploy candidate anyway
-        os.replace(candidate_path, MODEL_PATH)
-        os.replace(candidate_scaler_path, SCALER_PATH)
+        _promote_candidate()
         print(f"Validation FAILED but no previous model -- deploying candidate (bootstrap)")
 
 
