@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Strategy Funds | Antigravity Capital</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0a0f; --card: #12121a; --card-hover: #1a1a2e; --border: #1e1e30;
+  --text: #e8e8f0; --text-dim: #8888aa; --text-muted: #555570;
+  --green: #22c55e; --red: #ef4444; --cyan: #06b6d4; --purple: #a78bfa;
+  --gold: #f59e0b; --blue: #3b82f6; --orange: #f97316;
+  --gradient-proven: linear-gradient(135deg, #22c55e, #059669);
+  --gradient-reliable: linear-gradient(135deg, #3b82f6, #6366f1);
+  --gradient-watch: linear-gradient(135deg, #f59e0b, #f97316);
+  --gradient-sandbox: linear-gradient(135deg, #6b7280, #4b5563);
+  --gradient-probation: linear-gradient(135deg, #ef4444, #dc2626);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+a { color:var(--cyan); text-decoration:none; }
+a:hover { text-decoration:underline; }
+
+/* Header */
+.header { background:linear-gradient(180deg, #0f0f1a 0%, var(--bg) 100%); border-bottom:1px solid var(--border); padding:20px 32px; }
+.header-inner { max-width:1400px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+.header h1 { font-size:22px; font-weight:800; background:linear-gradient(135deg,var(--cyan),var(--purple)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+.header .subtitle { color:var(--text-dim); font-size:13px; }
+.header-stats { display:flex; gap:24px; }
+.header-stat { text-align:center; }
+.header-stat .val { font-size:20px; font-weight:700; }
+.header-stat .lbl { font-size:11px; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.5px; }
+
+/* Tabs */
+.tabs { max-width:1400px; margin:0 auto; padding:16px 32px 0; display:flex; gap:8px; }
+.tab-btn { padding:8px 20px; border:1px solid var(--border); border-bottom:none; border-radius:8px 8px 0 0; background:var(--card); color:var(--text-dim); cursor:pointer; font-size:13px; font-weight:600; transition:all 0.2s; }
+.tab-btn.active { background:var(--card-hover); color:var(--text); border-color:var(--cyan); }
+.tab-btn:hover { color:var(--text); }
+
+/* Main content */
+.main { max-width:1400px; margin:0 auto; padding:0 32px 32px; }
+.tab-content { display:none; }
+.tab-content.active { display:block; }
+
+/* Product list table */
+.fund-table { width:100%; border-collapse:collapse; margin-top:16px; }
+.fund-table th { position:sticky; top:0; background:var(--card); color:var(--text-dim); font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.5px; padding:10px 12px; text-align:left; border-bottom:2px solid var(--border); cursor:pointer; white-space:nowrap; user-select:none; }
+.fund-table th:hover { color:var(--cyan); }
+.fund-table th.sorted-asc::after { content:' \u25B2'; color:var(--cyan); }
+.fund-table th.sorted-desc::after { content:' \u25BC'; color:var(--cyan); }
+.fund-table td { padding:10px 12px; border-bottom:1px solid var(--border); font-size:13px; white-space:nowrap; }
+.fund-table tr { transition:background 0.15s; cursor:pointer; }
+.fund-table tr:hover { background:var(--card-hover); }
+.fund-table tr.tier-proven { border-left:3px solid var(--green); }
+.fund-table tr.tier-reliable { border-left:3px solid var(--blue); }
+.fund-table tr.tier-watch { border-left:3px solid var(--gold); }
+.fund-table tr.tier-sandbox { border-left:3px solid var(--text-muted); }
+.fund-table tr.tier-probation { border-left:3px solid var(--red); }
+
+/* Risk meter */
+.risk-meter { display:flex; gap:2px; align-items:center; }
+.risk-bar { width:8px; height:16px; border-radius:2px; background:var(--border); }
+.risk-bar.active { background:var(--green); }
+.risk-level-2 .risk-bar.active { background:#84cc16; }
+.risk-level-3 .risk-bar.active { background:var(--gold); }
+.risk-level-4 .risk-bar.active { background:var(--orange); }
+.risk-level-5 .risk-bar.active { background:var(--red); }
+
+/* Badges */
+.badge { display:inline-block; padding:2px 8px; border-radius:4px; font-size:10px; font-weight:700; letter-spacing:0.5px; }
+.badge-proven { background:rgba(34,197,94,0.15); color:var(--green); }
+.badge-reliable { background:rgba(59,130,246,0.15); color:var(--blue); }
+.badge-watch { background:rgba(245,158,11,0.15); color:var(--gold); }
+.badge-sandbox { background:rgba(107,114,128,0.15); color:var(--text-muted); }
+.badge-probation { background:rgba(239,68,68,0.15); color:var(--red); }
+
+/* PnL colors */
+.pnl-pos { color:var(--green); font-weight:600; }
+.pnl-neg { color:var(--red); font-weight:600; }
+.pnl-zero { color:var(--text-dim); }
+
+/* Fund detail modal */
+.modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:1000; overflow-y:auto; }
+.modal-overlay.active { display:flex; align-items:flex-start; justify-content:center; padding:40px 20px; }
+.modal { background:var(--bg); border:1px solid var(--border); border-radius:16px; max-width:900px; width:100%; padding:32px; position:relative; }
+.modal-close { position:absolute; top:16px; right:16px; background:none; border:none; color:var(--text-dim); font-size:24px; cursor:pointer; }
+.modal-close:hover { color:var(--text); }
+.modal h2 { font-size:20px; font-weight:700; margin-bottom:4px; }
+.modal .sub { color:var(--text-dim); font-size:13px; margin-bottom:20px; }
+
+/* Stat grid */
+.stat-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); gap:12px; margin-bottom:24px; }
+.stat-card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:12px; text-align:center; }
+.stat-card .val { font-size:18px; font-weight:700; }
+.stat-card .lbl { font-size:10px; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.5px; margin-top:2px; }
+
+/* Holdings table */
+.holdings-table { width:100%; border-collapse:collapse; margin-top:8px; }
+.holdings-table th { font-size:11px; color:var(--text-dim); text-transform:uppercase; padding:6px 10px; text-align:left; border-bottom:1px solid var(--border); }
+.holdings-table td { padding:6px 10px; font-size:12px; border-bottom:1px solid rgba(30,30,48,0.5); }
+
+/* Fact sheet */
+.fact-sheet { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:20px; margin-top:16px; }
+.fact-sheet h3 { font-size:14px; font-weight:700; margin-bottom:12px; color:var(--cyan); }
+.fact-row { display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid rgba(30,30,48,0.3); font-size:12px; }
+.fact-row .label { color:var(--text-dim); }
+
+/* Filters */
+.filter-bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:16px 0; }
+.filter-bar select, .filter-bar input { background:var(--card); border:1px solid var(--border); color:var(--text); padding:6px 10px; border-radius:6px; font-size:12px; }
+.filter-bar label { font-size:12px; color:var(--text-dim); }
+
+/* Responsive */
+@media (max-width:768px) {
+  .header { padding:12px 16px; }
+  .main { padding:0 16px 16px; }
+  .tabs { padding:12px 16px 0; }
+  .fund-table { display:block; overflow-x:auto; }
+  .stat-grid { grid-template-columns:repeat(2,1fr); }
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-inner">
+    <div>
+      <h1>Antigravity Capital &mdash; Strategy Funds</h1>
+      <div class="subtitle">Each trading system tracked as a fund portfolio &bull; <a href="/audit_dashboard/">Back to Audit Dashboard</a></div>
+    </div>
+    <div class="header-stats">
+      <div class="header-stat"><div class="val" id="h-total-funds">-</div><div class="lbl">Active Funds</div></div>
+      <div class="header-stat"><div class="val" id="h-total-trades">-</div><div class="lbl">Total Trades</div></div>
+      <div class="header-stat"><div class="val pnl-pos" id="h-best-wr">-</div><div class="lbl">Best WR</div></div>
+      <div class="header-stat"><div class="val" id="h-total-active">-</div><div class="lbl">Active Holdings</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" data-tab="list">Fund List</button>
+  <button class="tab-btn" data-tab="compare">Compare</button>
+  <button class="tab-btn" data-tab="factsheets">Fact Sheets</button>
+</div>
+
+<div class="main">
+  <!-- TAB: Fund List -->
+  <div class="tab-content active" id="tab-list">
+    <div class="filter-bar">
+      <label>Tier:</label>
+      <select id="f-tier"><option value="">All</option><option value="PROVEN">Proven</option><option value="RELIABLE">Reliable</option><option value="WATCH">Watch</option><option value="SANDBOX">Sandbox</option><option value="PROBATION">Probation</option></select>
+      <label>Min Trades:</label>
+      <select id="f-min-trades"><option value="0">Any</option><option value="5">5+</option><option value="10">10+</option><option value="25">25+</option><option value="50">50+</option></select>
+      <label>Search:</label>
+      <input type="text" id="f-search" placeholder="Fund name..." style="width:140px;">
+      <label>Sort:</label>
+      <select id="f-sort"><option value="total_return_desc">Total Return &darr;</option><option value="win_rate_desc">Win Rate &darr;</option><option value="sharpe_desc">Sharpe &darr;</option><option value="trades_desc">Trades &darr;</option><option value="risk_asc">Risk &uarr; (safest)</option><option value="name_asc">Name A-Z</option></select>
+    </div>
+    <div style="overflow-x:auto;">
+      <table class="fund-table" id="fund-table">
+        <thead>
+          <tr>
+            <th>Fund Name</th><th>Tier</th><th>Risk</th>
+            <th>Total Trades</th><th>Active</th><th>Win Rate</th>
+            <th>Profit Factor</th><th>Expectancy</th><th>Max DD</th>
+            <th>$10K Growth</th><th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="fund-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TAB: Compare -->
+  <div class="tab-content" id="tab-compare">
+    <p style="color:var(--text-dim);margin:20px 0;">Select funds from the Fund List to compare side-by-side. Click any fund row to view its detail sheet.</p>
+    <div id="compare-grid" class="stat-grid" style="grid-template-columns:repeat(auto-fill,minmax(280px,1fr));"></div>
+  </div>
+
+  <!-- TAB: Fact Sheets -->
+  <div class="tab-content" id="tab-factsheets">
+    <p style="color:var(--text-dim);margin:20px 0 12px;">Auto-generated fact sheets for systems with 10+ closed trades.</p>
+    <div id="factsheets-container"></div>
+  </div>
+</div>
+
+<!-- Fund Detail Modal -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal" id="modal">
+    <button class="modal-close" id="modal-close">&times;</button>
+    <div id="modal-content"></div>
+  </div>
+</div>
+
+<script>
+let D = null;
+const TRUST = {
+  'battleground': {tier:'PROVEN',w:1.0}, 'alpha_engine': {tier:'PROVEN',w:0.85},
+  'luxalgo_filters': {tier:'PROVEN',w:0.95}, 'claude_gainer': {tier:'PROVEN',w:0.75},
+  'claude_gainer_ml_perf': {tier:'PROVEN',w:0.75}, 'crypto_ml_edge': {tier:'PROVEN',w:0.70},
+  'ml_bg_system_f': {tier:'PROVEN',w:0.70}, 'ml_claws_of_doom': {tier:'PROVEN',w:0.70},
+  'baby_strats_forward': {tier:'PROBATION'}, 'ml_bg_system_c': {tier:'PROBATION'},
+  'mercury2_fast': {tier:'PROBATION'}, 'ml_crypto_predictor': {tier:'PROBATION'},
+  'paper_trading': {tier:'PROBATION'}, 'multi_asset_institutional': {tier:'PROBATION'},
+  'rapid_fire': {tier:'PROBATION'}, 'ml_filter_a': {tier:'PROBATION'},
+};
+function getTier(name) {
+  const n = (name||'').toLowerCase();
+  for (const [k,v] of Object.entries(TRUST)) { if (n.includes(k)) return v.tier; }
+  // Auto-detect from data
+  const sys = D?.systems?.find(s => s.name === name);
+  if (sys && (sys.closed_picks||0) >= 5) {
+    const wr = sys.win_rate||0, pf = sys.profit_factor||0;
+    if (wr >= 60 && pf >= 2) return 'RELIABLE';
+    if (wr >= 50) return 'WATCH';
+    if (wr >= 45) return 'WATCH';
+    return 'SANDBOX';
+  }
+  return 'SANDBOX';
+}
+
+function riskLevel(sys) {
+  const dd = sys.max_drawdown || 0;
+  const wr = sys.win_rate || 0;
+  const vol = dd; // Use max drawdown as volatility proxy
+  if (vol <= 5 && wr >= 60) return 1;
+  if (vol <= 15 && wr >= 50) return 2;
+  if (vol <= 30) return 3;
+  if (vol <= 60) return 4;
+  return 5;
+}
+
+function riskMeterHTML(level) {
+  let h = `<div class="risk-meter risk-level-${level}">`;
+  for (let i = 1; i <= 5; i++) h += `<div class="risk-bar${i <= level ? ' active' : ''}"></div>`;
+  return h + `<span style="margin-left:4px;font-size:11px;color:var(--text-dim)">${level}/5</span></div>`;
+}
+
+function pnlClass(v) { return v > 0.01 ? 'pnl-pos' : v < -0.01 ? 'pnl-neg' : 'pnl-zero'; }
+function fmt(v, d=1) { return v != null && !isNaN(v) ? Number(v).toFixed(d) : '-'; }
+
+function growth10k(sys) {
+  // Simulate $10K growth using expectancy * trades
+  const exp = sys.expectancy || 0;
+  const trades = sys.closed_picks || 0;
+  if (trades === 0 || exp === 0) return 10000;
+  return Math.round(10000 * Math.pow(1 + exp/100, trades));
+}
+
+function renderFundList() {
+  if (!D || !D.systems) return;
+  const tier = document.getElementById('f-tier').value;
+  const minTrades = parseInt(document.getElementById('f-min-trades').value) || 0;
+  const search = document.getElementById('f-search').value.toLowerCase();
+  const sort = document.getElementById('f-sort').value;
+
+  let funds = D.systems.filter(s => {
+    if (tier && getTier(s.name) !== tier) return false;
+    if ((s.closed_picks||0) < minTrades) return false;
+    if (search && !(s.name||'').toLowerCase().includes(search)) return false;
+    // Hide systems with 0 closed and 0 active
+    if ((s.closed_picks||0) === 0 && (s.active_picks||0) === 0) return false;
+    return true;
+  });
+
+  // Sort
+  const [col, dir] = sort.split('_');
+  funds.sort((a, b) => {
+    let va, vb;
+    switch(col) {
+      case 'total': va = growth10k(a); vb = growth10k(b); break;
+      case 'win': va = a.win_rate||0; vb = b.win_rate||0; break;
+      case 'sharpe': va = (a.expectancy||0) / (Math.abs(a.max_drawdown||1)||1); vb = (b.expectancy||0) / (Math.abs(b.max_drawdown||1)||1); break;
+      case 'trades': va = a.closed_picks||0; vb = b.closed_picks||0; break;
+      case 'risk': va = riskLevel(a); vb = riskLevel(b); break;
+      case 'name': va = a.name||''; vb = b.name||''; return dir === 'asc' ? va.localeCompare(vb) : vb.localeCompare(va);
+      default: va = growth10k(a); vb = growth10k(b);
+    }
+    return dir === 'asc' ? va - vb : vb - va;
+  });
+
+  const tbody = document.getElementById('fund-tbody');
+  tbody.innerHTML = funds.map(s => {
+    const t = getTier(s.name);
+    const risk = riskLevel(s);
+    const g = growth10k(s);
+    const gPnl = ((g - 10000) / 100);
+    return `<tr class="tier-${t.toLowerCase()}" onclick="showFundDetail('${s.name}')">
+      <td style="font-weight:600">${s.name.replace(/_/g,' ')}</td>
+      <td><span class="badge badge-${t.toLowerCase()}">${t}</span></td>
+      <td>${riskMeterHTML(risk)}</td>
+      <td>${s.closed_picks||0}</td>
+      <td>${s.active_picks||0}</td>
+      <td class="${pnlClass((s.win_rate||0)-50)}">${fmt(s.win_rate)}%</td>
+      <td class="${pnlClass((s.profit_factor||0)-1)}">${fmt(s.profit_factor, 2)}</td>
+      <td class="${pnlClass(s.expectancy||0)}">${fmt(s.expectancy, 2)}%</td>
+      <td class="pnl-neg">${fmt(s.max_drawdown)}%</td>
+      <td class="${pnlClass(gPnl)}">$${g.toLocaleString()}</td>
+      <td style="color:${(s.active_picks||0)>0?'var(--green)':'var(--text-muted)'}">${(s.active_picks||0)>0?'Active':'Idle'}</td>
+    </tr>`;
+  }).join('');
+  
+  // Header stats
+  document.getElementById('h-total-funds').textContent = funds.length;
+  document.getElementById('h-total-trades').textContent = funds.reduce((a,s) => a + (s.closed_picks||0), 0).toLocaleString();
+  const bestWR = Math.max(...funds.map(s => s.win_rate||0));
+  document.getElementById('h-best-wr').textContent = fmt(bestWR) + '%';
+  document.getElementById('h-total-active').textContent = funds.reduce((a,s) => a + (s.active_picks||0), 0).toLocaleString();
+}
+
+function showFundDetail(name) {
+  const sys = D.systems.find(s => s.name === name);
+  if (!sys) return;
+  const t = getTier(name);
+  const risk = riskLevel(sys);
+  const g = growth10k(sys);
+  const holdings = (D.picks?.active||[]).filter(p => p.source_system === name);
+
+  let h = `<h2>${name.replace(/_/g,' ')}</h2>
+    <div class="sub"><span class="badge badge-${t.toLowerCase()}">${t}</span> &bull; Risk Level: ${risk}/5 &bull; ${sys.closed_picks||0} closed trades &bull; ${sys.active_picks||0} active holdings</div>`;
+
+  // Key stats
+  h += `<div class="stat-grid">
+    <div class="stat-card"><div class="val ${pnlClass((sys.win_rate||0)-50)}">${fmt(sys.win_rate)}%</div><div class="lbl">Win Rate</div></div>
+    <div class="stat-card"><div class="val ${pnlClass((sys.profit_factor||0)-1)}">${fmt(sys.profit_factor,2)}</div><div class="lbl">Profit Factor</div></div>
+    <div class="stat-card"><div class="val ${pnlClass(sys.expectancy||0)}">${fmt(sys.expectancy,2)}%</div><div class="lbl">Expectancy</div></div>
+    <div class="stat-card"><div class="val pnl-neg">${fmt(sys.max_drawdown)}%</div><div class="lbl">Max Drawdown</div></div>
+    <div class="stat-card"><div class="val ${pnlClass(g-10000)}">$${g.toLocaleString()}</div><div class="lbl">$10K Growth</div></div>
+    <div class="stat-card"><div class="val">${sys.wins||0}W / ${sys.losses||0}L</div><div class="lbl">Record</div></div>
+    <div class="stat-card"><div class="val pnl-pos">${fmt(sys.avg_win,2)}%</div><div class="lbl">Avg Win</div></div>
+    <div class="stat-card"><div class="val pnl-neg">${fmt(sys.avg_loss,2)}%</div><div class="lbl">Avg Loss</div></div>
+  </div>`;
+
+  // Risk meter
+  h += `<div style="margin-bottom:20px">${riskMeterHTML(risk)}</div>`;
+
+  // Holdings (active picks)
+  if (holdings.length > 0) {
+    h += `<h3 style="font-size:14px;font-weight:700;margin-bottom:8px;">Current Holdings (${holdings.length})</h3>
+    <div style="overflow-x:auto;"><table class="holdings-table"><thead><tr>
+      <th>Symbol</th><th>Direction</th><th>Entry</th><th>TP</th><th>SL</th><th>PnL%</th><th>Conf</th><th>Strategy</th>
+    </tr></thead><tbody>`;
+    const sorted = [...holdings].sort((a,b) => (b.pnl_pct||0) - (a.pnl_pct||0));
+    for (const p of sorted.slice(0, 20)) {
+      const pnl = p.pnl_pct||0;
+      h += `<tr>
+        <td style="font-weight:600">${p.symbol||'?'}</td>
+        <td style="color:${(p.direction||'').toUpperCase()==='LONG'?'var(--green)':'var(--red)'}">${(p.direction||'?').toUpperCase()}</td>
+        <td>${fmt(parseFloat(p.entry_price||0),p.entry_price<1?6:2)}</td>
+        <td>${fmt(parseFloat(p.take_profit||0),p.take_profit<1?6:2)}</td>
+        <td>${fmt(parseFloat(p.stop_loss||0),p.stop_loss<1?6:2)}</td>
+        <td class="${pnlClass(pnl)}">${fmt(pnl,2)}%</td>
+        <td>${fmt((p.confidence||0)*100,0)}%</td>
+        <td style="color:var(--text-dim);max-width:200px;overflow:hidden;text-overflow:ellipsis">${p.strategy||''}</td>
+      </tr>`;
+    }
+    if (holdings.length > 20) h += `<tr><td colspan="8" style="color:var(--text-dim);text-align:center">...and ${holdings.length-20} more</td></tr>`;
+    h += '</tbody></table></div>';
+  }
+
+  // Fact sheet
+  h += `<div class="fact-sheet"><h3>Fund Fact Sheet (Forward Testing)</h3>
+    <div class="fact-row"><span class="label">Fund Name</span><span>${name.replace(/_/g,' ')}</span></div>
+    <div class="fact-row"><span class="label">Trust Tier</span><span class="badge badge-${t.toLowerCase()}">${t}</span></div>
+    <div class="fact-row"><span class="label">Risk Level</span><span>${risk}/5</span></div>
+    <div class="fact-row"><span class="label">Total Closed Trades</span><span>${sys.closed_picks||0}</span></div>
+    <div class="fact-row"><span class="label">Active Holdings</span><span>${sys.active_picks||0}</span></div>
+    <div class="fact-row"><span class="label">Win Rate</span><span>${fmt(sys.win_rate)}%</span></div>
+    <div class="fact-row"><span class="label">Profit Factor</span><span>${fmt(sys.profit_factor,2)}</span></div>
+    <div class="fact-row"><span class="label">Expectancy per Trade</span><span>${fmt(sys.expectancy,2)}%</span></div>
+    <div class="fact-row"><span class="label">Average Win</span><span class="pnl-pos">${fmt(sys.avg_win,2)}%</span></div>
+    <div class="fact-row"><span class="label">Average Loss</span><span class="pnl-neg">${fmt(sys.avg_loss,2)}%</span></div>
+    <div class="fact-row"><span class="label">Gross Wins / Gross Losses</span><span>${fmt(sys.gross_win,1)}% / ${fmt(sys.gross_loss,1)}%</span></div>
+    <div class="fact-row"><span class="label">Max Drawdown</span><span class="pnl-neg">${fmt(sys.max_drawdown)}%</span></div>
+    <div class="fact-row"><span class="label">$10,000 Hypothetical Growth</span><span class="${pnlClass(g-10000)}">$${g.toLocaleString()}</span></div>
+    <div class="fact-row"><span class="label">Asset Classes</span><span>${(sys.asset_classes||[]).join(', ')||'N/A'}</span></div>
+    <div class="fact-row"><span class="label">Last Signal</span><span>${sys.last_signal_at||'N/A'}</span></div>
+    <div class="fact-row"><span class="label">Status</span><span>${sys.status||'active'}</span></div>
+  </div>`;
+
+  document.getElementById('modal-content').innerHTML = h;
+  document.getElementById('modal-overlay').classList.add('active');
+}
+
+function renderFactSheets() {
+  if (!D || !D.systems) return;
+  const container = document.getElementById('factsheets-container');
+  const eligible = D.systems.filter(s => (s.closed_picks||0) >= 10).sort((a,b) => (b.win_rate||0) - (a.win_rate||0));
+
+  container.innerHTML = eligible.map(sys => {
+    const t = getTier(sys.name);
+    const risk = riskLevel(sys);
+    const g = growth10k(sys);
+    return `<div class="fact-sheet" style="margin-bottom:16px;">
+      <h3>${sys.name.replace(/_/g,' ')} <span class="badge badge-${t.toLowerCase()}" style="margin-left:8px">${t}</span></h3>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0;">
+        <div class="fact-row"><span class="label">Win Rate</span><span class="${pnlClass((sys.win_rate||0)-50)}">${fmt(sys.win_rate)}%</span></div>
+        <div class="fact-row"><span class="label">Profit Factor</span><span>${fmt(sys.profit_factor,2)}</span></div>
+        <div class="fact-row"><span class="label">Total Trades</span><span>${sys.closed_picks||0}</span></div>
+        <div class="fact-row"><span class="label">Expectancy</span><span class="${pnlClass(sys.expectancy||0)}">${fmt(sys.expectancy,2)}%</span></div>
+        <div class="fact-row"><span class="label">Max Drawdown</span><span class="pnl-neg">${fmt(sys.max_drawdown)}%</span></div>
+        <div class="fact-row"><span class="label">$10K Growth</span><span class="${pnlClass(g-10000)}">$${g.toLocaleString()}</span></div>
+        <div class="fact-row"><span class="label">Risk Level</span><span>${riskMeterHTML(risk)}</span></div>
+        <div class="fact-row"><span class="label">Record</span><span>${sys.wins||0}W / ${sys.losses||0}L</span></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// Load data
+fetch('https://findtorontoevents.ca/audit_dashboard/data/claudes_test_dashboard.json')
+  .then(r => r.json()).then(data => {
+    D = data;
+    renderFundList();
+    renderFactSheets();
+  }).catch(() => {
+    fetch('/audit_dashboard/data/claudes_test_dashboard.json')
+      .then(r => r.json()).then(data => { D = data; renderFundList(); renderFactSheets(); })
+      .catch(() => {
+        // Try local file
+        fetch('../audit_trail/data/dashboard_payload.json')
+          .then(r => r.json()).then(data => { D = data; renderFundList(); renderFactSheets(); });
+      });
+  });
+
+// Tab switching
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+// Filter listeners
+['f-tier','f-min-trades','f-sort'].forEach(id => {
+  document.getElementById(id).addEventListener('change', renderFundList);
+});
+document.getElementById('f-search').addEventListener('input', renderFundList);
+
+// Modal close
+document.getElementById('modal-close').addEventListener('click', () => {
+  document.getElementById('modal-overlay').classList.remove('active');
+});
+document.getElementById('modal-overlay').addEventListener('click', (e) => {
+  if (e.target === document.getElementById('modal-overlay')) {
+    document.getElementById('modal-overlay').classList.remove('active');
+  }
+});
+</script>
+</body>
+</html>
