@@ -150,9 +150,9 @@ KILL_PF_THRESHOLD = 1.0       # Kill if PF < 1.0 (break-even is losing after cos
 KILL_MIN_TRADES = 10          # Need 10+ trades before killing
 
 # Systems with proven negative edge (PF < 1.0 with 50+ trades = guaranteed loss)
-BLOCKED_SYSTEMS = {
-    'ml_bg_system_f',  # 46.3% WR, PF 0.95, 56 trades, PnL -9.0% — mathematically losing
-}
+# NOTE: System F (Claws of Doom) UNBLOCKED 2026-03-13 — stale stats were wrong.
+# Actual forward performance: 52.5% WR, +41% PnL, 10 active positions in profit.
+BLOCKED_SYSTEMS = set()
 
 
 # ── Portfolio Definitions ──

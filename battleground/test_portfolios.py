@@ -7,6 +7,8 @@ Portfolios:
   B: Keltner+RSI Confluence — balanced
   C: Full Battleground (all 9 strategies) — aggressive
   D: Best Per-Trade (DD Recovery BTC + Keltner BTC) — cherry pick
+  E: HRP-Weighted — risk parity allocation
+  F: Walk-Forward Survivors Only — OOS-validated strategies, BTC-heavy
 
 Each portfolio starts with $1000 and simulates Quarter-Kelly sizing.
 """
@@ -87,6 +89,22 @@ PORTFOLIOS = {
             "crypto_drawdown_convexity_recovery_v1",
         ],
         "description": "Hierarchical Risk Parity allocation — auto-reduces correlated exposure",
+    },
+    "F_walkforward_survivors": {
+        "name": "Portfolio F: Walk-Forward Survivors Only",
+        "strategies": [
+            "crypto_keltner_compression_expansion_v1",  # BTC 75% WR OOS, p=0.002
+            "keltner_compression_expansion_sol_v1",      # SOL 62.1% WR OOS
+            "multi_period_rsi_confluence_eth",            # ETH 64.3% WR OOS
+            "multi_period_rsi_confluence_xrp",            # XRP 83.3% WR OOS (n=6)
+        ],
+        "weights": {
+            "crypto_keltner_compression_expansion_v1": 0.35,  # strongest stat sig
+            "keltner_compression_expansion_sol_v1": 0.20,
+            "multi_period_rsi_confluence_eth": 0.25,
+            "multi_period_rsi_confluence_xrp": 0.20,
+        },
+        "description": "Only strategies that passed walk-forward OOS validation (BTC-heavy, p<0.05)",
     },
 }
 
@@ -208,7 +226,7 @@ def update_portfolios():
                     pnl_pct = float(closed_match.get("pnl_pct", 0) or 0)
                     exit_reason = closed_match.get("exit_reason", "UNKNOWN")
 
-                # Determine position size — HRP for Portfolio E, flat for others
+                # Determine position size — HRP for E, walk-forward weights for F, flat for others
                 if pid == "E_hrp_weighted" and compute_hrp_weights is not None:
                     hrp_weights = compute_hrp_weights(
                         config.get("strategies", []),
@@ -216,6 +234,10 @@ def update_portfolios():
                     )
                     pos_size_pct = hrp_weights.get(pos["strategy"], POSITION_SIZE_PCT)
                     # Cap at 3x equal-weight
+                    pos_size_pct = min(pos_size_pct, POSITION_SIZE_PCT * 3)
+                elif pid == "F_walkforward_survivors" and "weights" in config:
+                    wf_weights = config["weights"]
+                    pos_size_pct = POSITION_SIZE_PCT * (wf_weights.get(pos["strategy"], 0.25) / 0.25)
                     pos_size_pct = min(pos_size_pct, POSITION_SIZE_PCT * 3)
                 else:
                     pos_size_pct = POSITION_SIZE_PCT

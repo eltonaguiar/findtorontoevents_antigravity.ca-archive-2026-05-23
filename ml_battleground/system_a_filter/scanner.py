@@ -640,6 +640,12 @@ def scan():
                 for sym, data in binance.items()
             }
         ext_summary["ext_errors"] = ext_signals.get("errors", [])
+        regime = ext_signals.get("regime")
+        if regime:
+            ext_summary["regime_signals"] = {
+                name: sig.get("signal", "?")
+                for name, sig in regime.items()
+            }
 
     scan_summary = {
         "timestamp": now.isoformat(),

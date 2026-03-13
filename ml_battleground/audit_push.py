@@ -15,6 +15,12 @@ SYSTEMS = [
      "data": os.path.join(os.path.dirname(__file__), "system_b_regime", "data", "active_picks.json")},
     {"id": "Battleground_C", "name": "System C: DeepLearn",
      "data": os.path.join(os.path.dirname(__file__), "system_c_deeplearn", "data", "active_picks.json")},
+    {"id": "Battleground_D", "name": "System D: Carry",
+     "data": os.path.join(os.path.dirname(__file__), "system_d_carry", "data", "active_picks.json")},
+    {"id": "Battleground_E", "name": "System E: Momentum",
+     "data": os.path.join(os.path.dirname(__file__), "system_e_momentum", "data", "active_picks.json")},
+    {"id": "Battleground_F", "name": "System F: Claws of Doom",
+     "data": os.path.join(os.path.dirname(__file__), "system_f_clawsofdoom", "data", "active_picks.json")},
 ]
 
 # Also check the main battleground active_picks
