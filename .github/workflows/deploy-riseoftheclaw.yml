@@ -498,6 +498,10 @@ jobs:
             cp audit_dashboard/index.html _site/audit/index.html
           fi
 
+          # Genome predictability data (for audit Predictability tab)
+          cp genome/data/symbol_predictability.json _site/audit/symbol_predictability.json 2>/dev/null || true
+          cp genome/data/tournament_results.json _site/audit/tournament_results.json 2>/dev/null || true
+
           # Portfolio Challenge files (deployed to /audit_dashboard/ path)
           mkdir -p _site/audit_dashboard/data
           cp audit_dashboard/claudes_test.html _site/audit_dashboard/ 2>/dev/null || true

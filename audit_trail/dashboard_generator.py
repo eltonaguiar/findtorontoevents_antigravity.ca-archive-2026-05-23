@@ -458,7 +458,7 @@ JSON_PICK_SOURCES = [
     # kimi handled separately below (special activePicks key + kimi_riseoftheclaw system name)
     # incubator_fwd handled separately below (open_trades key)
     # claude_gainer handled separately below (needs direction=BUY default + tp1_price remap)
-    ("ml_crypto_pred",       "ml_crypto_predictor/enhanced_models/live_picks/active_picks.json", None),
+    ("ml_crypto_pred",       "ml_crypto_predictor/enhanced_models/live_picks/active_picks.json", "ml_crypto_predictor/enhanced_models/live_picks/closed_picks.json"),
     # ── Additional systems wired 2026-03-06 ──
     ("riseoftheclaw",        "riseoftheclaw/data/active_picks.json",                             None),
     ("crypto_gainer_ml",     "crypto_gainer_ml/tracker/live_picks.json",                         None),
@@ -491,6 +491,10 @@ JSON_PICK_SOURCES = [
     ("prop_firm_strategies", "audit_trail/data/prop_firm_picks.json",                                None),
     # ── Alpha Engine FAST — tighter TP/SL, shorter holds for more frequent signals ──
     ("alpha_engine_fast",    "alpha_engine/data/active_picks_fast.json",                              "alpha_engine/data/closed_picks_fast.json"),
+    # Battleground Incubator (9 strategies: tournament winners, DLinear, spike MACD, etc.)
+    ("incubator_battleground", "battleground/data/incubator_signals.json",                      None),
+    # Agreement Alpha (System A+C consensus filter)
+    ("agreement_alpha",        "ml_battleground/ensemble_data/agreement_alpha_picks.json",       None),
 ]
 
 PORTFOLIO_SOURCES = [
@@ -860,6 +864,14 @@ def collect_all_picks():
         for t in inc.get("open_trades", []):
             active.append(_normalize_pick(t, "incubator_forward", "OPEN"))
         sources_loaded += 1
+
+    # Battleground incubator ledger (9 new strategies with TP/SL tracking)
+    inc_ledger = _safe_json(ROOT / "battleground/data/incubator_ledger.json")
+    if inc_ledger:
+        for t in inc_ledger.get("open_picks", []):
+            active.append(_normalize_pick(t, "incubator_battleground", "OPEN"))
+        for t in inc_ledger.get("closed_trades", []):
+            closed.append(_normalize_pick(t, "incubator_battleground", t.get("outcome", "CLOSED")))
 
     # Incubator Gainer (non-standard: picks in "top" array with composite scores)
     inc_gainer = _safe_json(ROOT / "incubator/agents/claude_code_01/data/gainer_scores_latest.json")

@@ -482,6 +482,7 @@ a:hover { text-decoration: underline; }
   <button class="tab-btn" data-tab="audit">Audit Log</button>
   <button class="tab-btn" data-tab="scoretracker" style="color:var(--yellow)">Score Tracker</button>
   <button class="tab-btn" data-tab="links">Links</button>
+  <button class="tab-btn" data-tab="predictability" style="color:var(--cyan)">Predictability</button>
 </div>
 
 <!-- Strategy History Modal -->
@@ -611,6 +612,14 @@ a:hover { text-decoration: underline; }
         </a>
       </div>
     </div>
+  </div>
+</div>
+<div id="tab-predictability" class="tab-content">
+  <div id="pred-summary" style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px"></div>
+  <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:20px">
+    <h3 style="margin-bottom:4px;color:var(--cyan)">Symbol Predictability Rankings</h3>
+    <p style="font-size:12px;color:var(--text-dim);margin-bottom:16px">Based on 33,000 backtests (1,000 DNA mutations x 33 symbols) — Genetic Programming tournament fitness scores</p>
+    <div id="pred-table-wrap" style="overflow-x:auto"></div>
   </div>
 </div>
 
@@ -4921,6 +4930,107 @@ init();
   // Re-render when switching to the tab
   document.querySelectorAll('[data-tab="scoretracker"]').forEach(btn => {
     btn.addEventListener('click', renderScoreTracker);
+  });
+})();
+</script>
+<script>
+// ── Predictability Tab ──
+(function() {
+  let predDataLoaded = false;
+
+  function loadPredictability() {
+    if (predDataLoaded) return;
+    predDataLoaded = true;
+
+    const urls = [
+      'symbol_predictability.json',
+      'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/genome/data/symbol_predictability.json'
+    ];
+
+    function tryFetch(i) {
+      if (i >= urls.length) {
+        document.getElementById('pred-table-wrap').innerHTML = '<div style="color:var(--red);padding:20px">Failed to load predictability data from all sources.</div>';
+        return;
+      }
+      fetch(urls[i])
+        .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(renderPredictability)
+        .catch(() => tryFetch(i + 1));
+    }
+    tryFetch(0);
+  }
+
+  function renderPredictability(data) {
+    const symbols = Object.entries(data).map(([sym, d]) => ({
+      symbol: sym.replace('USDT', ''),
+      raw: sym,
+      fitness: d.top_10_avg,
+      robust: d.robust_count,
+      consistency: d.consistency,
+      avgFitness: d.avg_fitness,
+      maxFitness: d.max_fitness
+    }));
+    symbols.sort((a, b) => b.fitness - a.fitness);
+
+    // Tier assignment
+    symbols.forEach((s, i) => {
+      s.rank = i + 1;
+      if (s.fitness >= 0.7) { s.tier = 'High'; s.tierColor = 'var(--green)'; }
+      else if (s.fitness >= 0.5) { s.tier = 'Medium'; s.tierColor = 'var(--yellow)'; }
+      else { s.tier = 'Low'; s.tierColor = 'var(--red)'; }
+    });
+
+    // Summary bar
+    const top3 = symbols.slice(0, 3).map(s => s.symbol).join(', ');
+    const bot3 = symbols.slice(-3).map(s => s.symbol).join(', ');
+    const summaryEl = document.getElementById('pred-summary');
+    summaryEl.innerHTML = `
+      <div style="flex:1;min-width:220px;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:14px 16px">
+        <div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">Most Predictable</div>
+        <div style="font-size:20px;font-weight:700;color:var(--green)">${top3}</div>
+      </div>
+      <div style="flex:1;min-width:220px;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:14px 16px">
+        <div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">Least Predictable</div>
+        <div style="font-size:20px;font-weight:700;color:var(--red)">${bot3}</div>
+      </div>
+      <div style="flex:1;min-width:280px;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:14px 16px">
+        <div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">Dataset</div>
+        <div style="font-size:15px;font-weight:600;color:var(--text)">33,000 backtests <span style="color:var(--text-dim);font-weight:400;font-size:12px">(1,000 DNA mutations x ${symbols.length} symbols)</span></div>
+      </div>
+    `;
+
+    // Table
+    let html = '<table class="data-table"><thead><tr>';
+    html += '<th>Rank</th><th>Symbol</th><th>Top-10 Fitness</th><th>Robust Strategies</th><th>Consistency</th><th>Avg Fitness</th><th>Max Fitness</th><th>Tier</th>';
+    html += '</tr></thead><tbody>';
+    symbols.forEach(s => {
+      const fitnessColor = s.fitness >= 0.7 ? 'var(--green)' : s.fitness >= 0.5 ? 'var(--yellow)' : 'var(--red)';
+      const barWidth = Math.round(s.fitness * 100);
+      html += `<tr>
+        <td class="num">${s.rank}</td>
+        <td style="font-weight:600">${s.symbol}</td>
+        <td class="num">
+          <div style="display:flex;align-items:center;gap:8px;justify-content:flex-end">
+            <div style="width:60px;height:6px;background:#1a1a30;border-radius:3px;overflow:hidden">
+              <div style="width:${barWidth}%;height:100%;background:${fitnessColor};border-radius:3px"></div>
+            </div>
+            <span style="color:${fitnessColor};font-weight:600">${s.fitness.toFixed(4)}</span>
+          </div>
+        </td>
+        <td class="num">${s.robust} <span style="color:var(--text-dim);font-size:11px">/ 1000</span></td>
+        <td class="num" style="color:${s.consistency <= 4 ? 'var(--green)' : s.consistency <= 5.5 ? 'var(--yellow)' : 'var(--red)'}">${s.consistency.toFixed(3)}</td>
+        <td class="num">${s.avgFitness.toFixed(4)}</td>
+        <td class="num">${s.maxFitness.toFixed(4)}</td>
+        <td><span style="color:${s.tierColor};font-weight:600;padding:2px 8px;background:${s.tierColor}22;border-radius:4px;font-size:12px">${s.tier}</span></td>
+      </tr>`;
+    });
+    html += '</tbody></table>';
+    document.getElementById('pred-table-wrap').innerHTML = html;
+  }
+
+  // Load when switching to the tab
+  document.querySelectorAll('[data-tab="predictability"]').forEach(btn => {
+    btn.addEventListener('click', loadPredictability);
   });
 })();
 </script>
