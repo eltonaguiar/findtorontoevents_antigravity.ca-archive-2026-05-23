@@ -44,6 +44,19 @@ except ImportError:
     def get_tier(s): return "WATCH"
     TIER_BANNED = "BANNED"
 
+# Conflict lessons engine — applies historical resolution rules
+try:
+    from cross_aggregation.conflict_lessons_engine import (
+        apply_conflict_rules,
+        annotate_pick,
+        should_suppress_signal as lessons_should_suppress,
+        get_trust_weight as lessons_trust_weight,
+        check_stale_signals,
+    )
+    _LESSONS_AVAILABLE = True
+except ImportError:
+    _LESSONS_AVAILABLE = False
+
 
 def _normalize_symbol(s: str) -> str:
     """Normalize symbol to XXXUSDT format."""
@@ -296,6 +309,55 @@ def detect_super_signals(root: pathlib.Path) -> dict:
         src = sig.get("source_system", "")
         sig["strategy"] = f"super signal ({tier})" + (f" via {src}" if src else "")
 
+    # -----------------------------------------------------------------------
+    # Conflict Lessons Engine: annotate each super signal with resolution data
+    # -----------------------------------------------------------------------
+    conflict_summary = {}
+    if _LESSONS_AVAILABLE:
+        for sig in super_signals:
+            sym = sig["symbol"]
+            # Build signals_dict from the per-symbol breakdown
+            sym_info = symbol_directions.get(sym, {})
+            sys_details = sym_info.get("system_details", [])
+            if not sys_details:
+                continue
+
+            signals_for_rules = {
+                d["system"]: d["direction"] for d in sys_details
+            }
+
+            # Apply conflict resolution rules
+            conflict_result = apply_conflict_rules(sym, signals_for_rules)
+
+            # Attach conflict resolution data to the signal
+            sig["conflict_resolution"] = {
+                "recommended_direction": conflict_result["recommended_direction"],
+                "conflict_confidence": conflict_result["confidence"],
+                "rules_applied": conflict_result["rules_applied"],
+                "overrides": conflict_result["overrides"],
+                "warnings": conflict_result["warnings"],
+                "suppressed_systems": conflict_result["suppressed_systems"],
+            }
+
+            # If conflict resolution disagrees with the consensus, flag it
+            if conflict_result["recommended_direction"] != sig["direction"]:
+                sig["conflict_resolution"]["direction_conflict"] = True
+                sig["conflict_resolution"]["conflict_note"] = (
+                    f"Consensus says {sig['direction']} but conflict rules "
+                    f"recommend {conflict_result['recommended_direction']}"
+                )
+
+            # Also annotate the pick itself
+            annotate_pick(sig)
+
+            conflict_summary[sym] = {
+                "consensus_dir": sig["direction"],
+                "lessons_dir": conflict_result["recommended_direction"],
+                "aligned": conflict_result["recommended_direction"] == sig["direction"],
+                "rules_count": len(conflict_result["rules_applied"]),
+                "warnings_count": len(conflict_result["warnings"]),
+            }
+
     result = {
         "generated_at": now_iso,
         "market_direction": market_direction if cross_pair_ratio >= CROSS_PAIR_THRESHOLD else "NEUTRAL",
@@ -322,6 +384,12 @@ def detect_super_signals(root: pathlib.Path) -> dict:
             "cross_pair_threshold": CROSS_PAIR_THRESHOLD,
             "min_system_agreement": MIN_SYSTEM_AGREEMENT,
             "min_symbols": MIN_SYMBOLS_FOR_SIGNAL,
+        },
+        "conflict_lessons": {
+            "engine_available": _LESSONS_AVAILABLE,
+            "symbols_analyzed": len(conflict_summary),
+            "all_aligned": all(v["aligned"] for v in conflict_summary.values()) if conflict_summary else True,
+            "summary": conflict_summary,
         },
     }
 
