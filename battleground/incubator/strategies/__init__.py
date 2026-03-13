@@ -9,6 +9,7 @@ from .spike_macd_divergence_v1 import SpikeMacdDivergenceStrategy
 from .tournament_ema_momentum_v1 import TournamentEmaMomentumStrategy
 from .tournament_macd_rsi_v1 import TournamentMacdRsiStrategy
 from .volatility_regime_switch_v1 import VolatilityRegimeSwitchStrategy
+from .nadaraya_watson_envelope_v1 import NadarayaWatsonEnvelopeStrategy
 
 # Registry: name -> class. The runner iterates this dict.
 STRATEGY_REGISTRY = {
@@ -23,6 +24,7 @@ STRATEGY_REGISTRY = {
     "tournament_ema_momentum_v1": TournamentEmaMomentumStrategy,
     "tournament_macd_rsi_v1": TournamentMacdRsiStrategy,
     "volatility_regime_switch_v1": VolatilityRegimeSwitchStrategy,
+    "nadaraya_watson_envelope_v1": NadarayaWatsonEnvelopeStrategy,
 }
 
 __all__ = [
@@ -37,5 +39,6 @@ __all__ = [
     "TournamentEmaMomentumStrategy",
     "TournamentMacdRsiStrategy",
     "VolatilityRegimeSwitchStrategy",
+    "NadarayaWatsonEnvelopeStrategy",
     "STRATEGY_REGISTRY",
 ]
