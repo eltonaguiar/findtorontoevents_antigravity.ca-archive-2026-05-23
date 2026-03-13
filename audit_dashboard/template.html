@@ -1750,10 +1750,11 @@ function renderPicks() {
     return (d === 'LONG' || d === 'BUY') && (ac === 'CRYPTO' || (p.symbol||'').includes('USD'));
   });
   const _longPnls = _cryptoLongs.map(p => p.pnl_pct ?? 0).filter(v => v !== 0);
-  const _avgLongPnl = _longPnls.length >= 5 ? _longPnls.reduce((a,b) => a+b, 0) / _longPnls.length : 0;
+  const _avgLongPnl = _longPnls.length >= 5 ? _longPnls.reduce((a,b) => a+b, 0) / _longPnls.length : null;
   const _pctLongsLosing = _longPnls.length >= 5 ? _longPnls.filter(v => v < 0).length / _longPnls.length : 0;
-  // Regime: BEARISH if >65% of longs losing or avg PnL < -2%, CHOPPY if >50% losing, else BULLISH
-  window._marketRegime = _pctLongsLosing > 0.65 || _avgLongPnl < -2 ? 'BEARISH'
+  // Regime: BEARISH if >65% of longs losing or avg PnL < -2%, CHOPPY if >50% losing, UNKNOWN if insufficient data, else BULLISH
+  window._marketRegime = _avgLongPnl === null ? 'UNKNOWN'
+    : _pctLongsLosing > 0.65 || _avgLongPnl < -2 ? 'BEARISH'
     : _pctLongsLosing > 0.50 || _avgLongPnl < -0.5 ? 'CHOPPY' : 'BULLISH';
 
   // Filter out picks with garbage entry prices (broken systems)
@@ -1896,13 +1897,15 @@ function renderPicks() {
     warningSection = `<div style="margin-bottom:8px;font-size:12px;color:#ef4444;cursor:pointer" onclick="document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));document.getElementById('tab-btn-warnings').classList.add('active');document.getElementById('tab-warnings').classList.add('active');">\u26a0\ufe0f ${warnCount} warning${warnCount!==1?'s':''} (conflicts & correlated exposure) \u2014 <u>view Warnings tab</u></div>`;
   }
   // Regime banner
-  const regimeColor = _marketRegime === 'BEARISH' ? '#ef4444' : _marketRegime === 'CHOPPY' ? '#f59e0b' : '#22c55e';
-  const regimeIcon = _marketRegime === 'BEARISH' ? '🔴' : _marketRegime === 'CHOPPY' ? '🟡' : '🟢';
+  const regimeColor = _marketRegime === 'BEARISH' ? '#ef4444' : _marketRegime === 'CHOPPY' ? '#f59e0b' : _marketRegime === 'UNKNOWN' ? '#6b7280' : '#22c55e';
+  const regimeIcon = _marketRegime === 'BEARISH' ? '🔴' : _marketRegime === 'CHOPPY' ? '🟡' : _marketRegime === 'UNKNOWN' ? '⚪' : '🟢';
   const regimeTip = _marketRegime === 'BEARISH'
-    ? `${_pctLongsLosing > 0 ? Math.round(_pctLongsLosing*100) : 0}% of LONGs are losing (avg ${_avgLongPnl.toFixed(2)}%). LONG picks penalized -30%. Consider SHORT or cash.`
+    ? `${_pctLongsLosing > 0 ? Math.round(_pctLongsLosing*100) : 0}% of LONGs are losing (avg ${(_avgLongPnl??0).toFixed(2)}%). LONG picks penalized -30%. Consider SHORT or cash.`
     : _marketRegime === 'CHOPPY'
-    ? `${_pctLongsLosing > 0 ? Math.round(_pctLongsLosing*100) : 0}% of LONGs are losing (avg ${_avgLongPnl.toFixed(2)}%). LONG picks penalized -15%. Mixed signals.`
-    : `LONGs performing well (avg ${_avgLongPnl.toFixed(2)}%). Trending bullish.`;
+    ? `${_pctLongsLosing > 0 ? Math.round(_pctLongsLosing*100) : 0}% of LONGs are losing (avg ${(_avgLongPnl??0).toFixed(2)}%). LONG picks penalized -15%. Mixed signals.`
+    : _marketRegime === 'UNKNOWN'
+    ? `Insufficient data — need ≥5 active LONG picks with non-zero PnL to detect regime. No scoring penalty applied.`
+    : `LONGs performing well (avg ${(_avgLongPnl??0).toFixed(2)}%). Trending bullish.`;
   const regimeBanner = `<div style="background:${regimeColor}15;border:1px solid ${regimeColor}55;border-radius:8px;padding:8px 14px;margin-bottom:12px;display:flex;align-items:center;gap:8px;font-size:13px"><span style="font-size:16px">${regimeIcon}</span><span style="color:${regimeColor};font-weight:600">Market Regime: ${_marketRegime}</span><span style="color:#9ca3af">— ${regimeTip}</span></div>`;
 
   el('tab-active').innerHTML = regimeBanner + warningSection + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}</h2>` + picksTable(activePicks, activeCols);

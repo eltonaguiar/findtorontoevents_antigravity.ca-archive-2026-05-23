@@ -94,6 +94,23 @@ jobs:
                   ftp.storbinary("STOR index.html", f)
               print(f"Uploaded {src.stat().st_size} bytes to findtorontoevents.ca/audit/")
 
+              # Deploy data/ folder (claudes_test_dashboard.json, predictability, etc.)
+              try:
+                  ftp.mkd("data")
+              except Exception:
+                  pass
+              data_dir = Path("audit_dashboard/data")
+              if data_dir.exists():
+                  for df in data_dir.glob("*.json"):
+                      try:
+                          ftp.cwd(f"/{SITE_ROOT}/audit/data")
+                          with open(df, "rb") as f:
+                              ftp.storbinary(f"STOR {df.name}", f)
+                          print(f"Uploaded {df.stat().st_size} bytes to audit/data/{df.name}")
+                      except Exception as e:
+                          print(f"Failed to upload {df.name}: {e}")
+              ftp.cwd(f"/{SITE_ROOT}/audit")
+
               # Deploy Claude's Test portfolio page
               ct = Path("audit_dashboard/claudes_test.html")
               if ct.exists():
@@ -161,6 +178,23 @@ jobs:
               with open(src, "rb") as f:
                   ftp.storbinary("STOR index.html", f)
               print(f"Uploaded {src.stat().st_size} bytes to torontoevent.net/audit/")
+
+              # Deploy data/ folder
+              try:
+                  ftp.mkd("data")
+              except Exception:
+                  pass
+              data_dir = Path("audit_dashboard/data")
+              if data_dir.exists():
+                  for df in data_dir.glob("*.json"):
+                      try:
+                          ftp.cwd("/audit/data")
+                          with open(df, "rb") as f:
+                              ftp.storbinary(f"STOR {df.name}", f)
+                          print(f"Uploaded {df.stat().st_size} bytes to audit/data/{df.name}")
+                      except Exception as e:
+                          print(f"Failed to upload {df.name}: {e}")
+              ftp.cwd("/audit")
 
               # Deploy Claude's Test portfolio page
               ct = Path("audit_dashboard/claudes_test.html")
