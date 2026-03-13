@@ -53,12 +53,17 @@ jobs:
 
       - name: Commit results
         run: |
+          # Stagger start: hash workflow name to get a unique delay (0-30s) to avoid concurrent push storms
+          STAGGER_DELAY=$(( $(echo -n "quan-engine-live" | cksum | cut -d' ' -f1) % 30 ))
+          echo "Stagger delay: ${STAGGER_DELAY}s (to avoid concurrent push collisions)"
+          sleep "$STAGGER_DELAY"
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add quan_engine/data/active_signals.json quan_engine/data/market_analysis.json 2>/dev/null || true
-          git add quan_engine/data/*.json 2>/dev/null || true
-          git add data/audit_trail.db data/audit_trail.db-wal data/audit_trail.db-shm 2>/dev/null || true
+          git add quan_engine/data/active_signals.json quan_engine/data/market_analysis.json || true
+          git add quan_engine/data/*.json || true
+          git add data/audit_trail.db data/audit_trail.db-wal data/audit_trail.db-shm || true
 
           if git diff --cached --quiet; then
             echo "No changes to commit"
@@ -75,15 +80,51 @@ jobs:
               print(f'{len(picks)} active, {nb} next-best, {scanned} scanned, bias={bias}')
           except Exception:
               print('cycle complete')
-          " 2>/dev/null || echo "cycle complete")
+          " || echo "cycle complete")
 
             git commit -m "QuanEngine [$(date -u '+%Y-%m-%d %H:%M UTC')] - $MSG"
 
-            for i in 1 2 3; do
-              git pull --rebase origin main 2>/dev/null && git push origin main && echo "Committed and pushed" && break
-              echo "Push attempt $i failed, retrying..."
-              sleep 5
+            PUSH_SUCCESS=false
+            for i in 1 2 3 4 5 6 7; do
+              echo "--- Push attempt $i/7 ---"
+              if git pull --rebase origin main; then
+                if git push origin main; then
+                  echo "Push succeeded on attempt $i"
+                  PUSH_SUCCESS=true
+                  break
+                else
+                  echo "git push failed on attempt $i"
+                fi
+              else
+                echo "git pull --rebase failed on attempt $i"
+                # If rebase conflicts on JSON data files, accept theirs and continue
+                CONFLICTED=$(git diff --name-only --diff-filter=U 2>/dev/null || true)
+                if [ -n "$CONFLICTED" ]; then
+                  echo "Conflicted files: $CONFLICTED"
+                  echo "$CONFLICTED" | grep -E '\.(json|db|db-wal|db-shm)$' | while read -r f; do
+                    echo "  Resolving conflict with --theirs: $f"
+                    git checkout --theirs "$f"
+                    git add "$f"
+                  done
+                  # If all conflicts resolved, continue the rebase
+                  if git diff --name-only --diff-filter=U 2>/dev/null | grep -q .; then
+                    echo "Non-data file conflicts remain, aborting rebase"
+                    git rebase --abort
+                  else
+                    echo "All data conflicts resolved, continuing rebase"
+                    GIT_EDITOR=true git rebase --continue || git rebase --abort
+                  fi
+                fi
+              fi
+              JITTER=$((RANDOM % 10 + 1))
+              echo "Waiting ${JITTER}s before retry (random jitter)..."
+              sleep "$JITTER"
             done
+
+            if [ "$PUSH_SUCCESS" != "true" ]; then
+              echo "ERROR: All 7 push attempts failed. QuanEngine results were NOT pushed."
+              exit 1
+            fi
           fi
 
       - name: Print summary

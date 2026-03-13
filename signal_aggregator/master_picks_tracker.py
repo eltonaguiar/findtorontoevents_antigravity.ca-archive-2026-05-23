@@ -24,7 +24,7 @@ except ImportError:
     HAS_ZONEINFO = False
     logger.warning("zoneinfo not available, using manual EST offset")
 
-DATA_DIR = Path("signal_aggregator/data")
+DATA_DIR = Path(__file__).resolve().parent / "data"
 TRACKER_FILE = DATA_DIR / "master_picks_tracker.json"
 HISTORY_FILE = DATA_DIR / "master_picks_history.json"
 

@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 
 # Maximum age (in seconds) for a signal to be considered fresh.
 # Signals older than this are dropped before aggregation.
-SIGNAL_FRESHNESS_MAX_SECONDS = 900  # 15 minutes
+SIGNAL_FRESHNESS_MAX_SECONDS = 86400  # 24 hours — was 900 (15min), which killed signals from systems running every 15-30min
 
 
 class SignalDirection(Enum):
@@ -190,7 +190,7 @@ class FixedSignalAggregator:
 
         Returns True when no parseable timestamp is present (backwards-compatible).
         """
-        ts_raw = pick.get("timestamp") or pick.get("generated_at")
+        ts_raw = pick.get("timestamp") or pick.get("signal_time") or pick.get("generated_at")
         if ts_raw is None:
             return True
 
@@ -219,6 +219,33 @@ class FixedSignalAggregator:
             pass  # unparseable -> treat as fresh
         return True
 
+    @staticmethod
+    def _normalize_pick(pick: dict) -> dict:
+        """
+        Normalize field names from various systems (KIMI, Alpha, Mercury, etc.)
+        so _parse_signals sees a consistent schema.
+
+        Mappings (alt -> canonical, only written when canonical is absent):
+          signal_time  -> timestamp
+          pair         -> symbol
+          signal       -> direction
+          targetPrice  -> tp_price
+          stopPrice    -> sl_price
+          entryPrice   -> entry_price
+        """
+        FIELD_MAP = {
+            "signal_time": "timestamp",
+            "pair": "symbol",
+            "signal": "direction",
+            "targetPrice": "tp_price",
+            "stopPrice": "sl_price",
+            "entryPrice": "entry_price",
+        }
+        for alt, canonical in FIELD_MAP.items():
+            if alt in pick and canonical not in pick:
+                pick[canonical] = pick[alt]
+        return pick
+
     def _parse_signals(self, data, system_name: str) -> List[Signal]:
         """Parse signals from various formats."""
         signals = []
@@ -226,7 +253,7 @@ class FixedSignalAggregator:
         # Handle different response formats
         picks = data
         if isinstance(data, dict):
-            picks = data.get('picks', data.get('signals', data.get('active_picks', [])))
+            picks = data.get('picks', data.get('signals', data.get('active_picks', data.get('activePicks', []))))
 
         if not isinstance(picks, list):
             logger.warning(f"{system_name}: Unexpected data format")
@@ -234,8 +261,11 @@ class FixedSignalAggregator:
 
         for pick in picks:
             try:
+                # Normalize field names from different systems before parsing
+                pick = self._normalize_pick(pick)
+
                 # Handle direction
-                direction_str = pick.get('direction', pick.get('signal', 'NEUTRAL')).upper()
+                direction_str = pick.get('direction', pick.get('signal_type', pick.get('signal', 'NEUTRAL'))).upper()
                 if direction_str in ['BUY']:
                     direction = SignalDirection.LONG
                 elif direction_str in ['SELL']:
@@ -244,7 +274,7 @@ class FixedSignalAggregator:
                     direction = SignalDirection(direction_str)
                 else:
                     continue
-                
+
                 # Freshness SLA: drop stale signals before aggregation
                 if not self._is_signal_fresh(pick, system_name):
                     continue
@@ -262,9 +292,9 @@ class FixedSignalAggregator:
                     confidence=confidence,
                     system=system_name,
                     timestamp=datetime.now(),
-                    entry_price=self._parse_price(pick.get('entry_price')),
-                    tp_price=self._parse_price(pick.get('take_profit', pick.get('tp_price'))),
-                    sl_price=self._parse_price(pick.get('stop_loss', pick.get('sl_price'))),
+                    entry_price=self._parse_price(pick.get('entry_price', pick.get('entryPrice'))),
+                    tp_price=self._parse_price(pick.get('take_profit', pick.get('tp_price', pick.get('targetPrice')))),
+                    sl_price=self._parse_price(pick.get('stop_loss', pick.get('sl_price', pick.get('stopPrice')))),
                     timeframe=pick.get('timeframe', '1h'),
                     strategy_dna=pick.get('strategy_dna'),
                     quality_score=pick.get('quality_score', 0.0),

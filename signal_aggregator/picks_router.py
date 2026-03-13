@@ -20,20 +20,28 @@ import numpy as np
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# Import master-picks tracker
+# Import master-picks tracker (try absolute then relative for CI compatibility)
 try:
     from signal_aggregator.master_picks_tracker import get_tracker
     TRACKER_AVAILABLE = True
 except ImportError:
-    TRACKER_AVAILABLE = False
-    logger.warning("Master-picks tracker not available")
+    try:
+        from master_picks_tracker import get_tracker
+        TRACKER_AVAILABLE = True
+    except ImportError:
+        TRACKER_AVAILABLE = False
+        logger.warning("Master-picks tracker not available")
 
-# Import price fetcher for validation
+# Import price fetcher for validation (try absolute then relative for CI compatibility)
 try:
     from signal_aggregator.price_fetcher import validate_entry_price, get_current_price
     PRICE_FETCHER_AVAILABLE = True
 except ImportError:
-    PRICE_FETCHER_AVAILABLE = False
+    try:
+        from price_fetcher import validate_entry_price, get_current_price
+        PRICE_FETCHER_AVAILABLE = True
+    except ImportError:
+        PRICE_FETCHER_AVAILABLE = False
     logger.warning("Price fetcher not available")
 
 # Portfolio circuit breaker — MANDATORY for production safety
@@ -104,7 +112,7 @@ def _load_strategy_stats(strategy_name: str) -> Optional[dict]:
 
 # Maximum age (in seconds) for a signal to be considered fresh.
 # Signals older than this are skipped to prevent acting on stale data.
-SIGNAL_FRESHNESS_MAX_SECONDS = 900  # 15 minutes
+SIGNAL_FRESHNESS_MAX_SECONDS = 86400  # 24 hours — was 900 (15min), which killed all signals from systems running every 15-30min
 
 
 class PicksRouter:
