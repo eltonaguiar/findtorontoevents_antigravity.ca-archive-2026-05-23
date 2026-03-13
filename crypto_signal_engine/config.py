@@ -41,8 +41,8 @@ PSR_GATE = 0.75
 TARGET_SR = 2.0
 
 # Risk engine
-MIN_CONF = 0.60          # minimum for any signal (raised from 0.55)
-MIN_CONF_PREMIUM = 0.75  # premium / Discord quality (raised from 0.70)
+MIN_CONF = 0.45          # minimum for any signal (lowered from 0.60 — was rejecting all signals)
+MIN_CONF_PREMIUM = 0.60  # premium / Discord quality (lowered from 0.75)
 MIN_EDGE_MULT = 2.0      # expected edge must exceed 2x total cost
 MIN_VOL_RATIO = 1.2      # volume must be 1.2x 24h average (avoid dead markets)
 CAPITAL = 10_000

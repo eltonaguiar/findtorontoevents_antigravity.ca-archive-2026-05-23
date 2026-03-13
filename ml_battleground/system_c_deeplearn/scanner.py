@@ -47,6 +47,7 @@ from shared.strategy_health import filter_signals_by_health
 from shared.symbol_lock import filter_signals_by_lock
 from shared.revision_marker import check_revision
 from shared.meta_labeler import filter_signals_batch as meta_label_filter
+from shared.external_signals import fetch_external_signals, apply_external_confluence_batch, log_external_signals_summary
 from shared.feature_snapshot import snapshot_from_array
 
 VERSION = "1.0.0"
@@ -564,6 +565,10 @@ def scan():
     else:
         print(f"  F&G: {fear_greed} (no directional filter)")
 
+    # --- External Signal Confluence (Deribit + Binance Contrarian) ---
+    ext_signals = fetch_external_signals()
+    log_external_signals_summary(ext_signals)
+
     # Scan all pairs
     print(f"\n  Scanning {len(PAIRS)} pairs (threshold={ENTRY_THRESHOLD}, R:R>={MIN_RR})...")
     new_signals = []
@@ -835,6 +840,10 @@ def scan():
     all_closed = closed + newly_closed
     if new_signals:
         new_signals = meta_label_filter(new_signals, all_closed, SYSTEM_NAME)
+
+    # --- External Signal Confluence (Deribit + Binance Contrarian) ---
+    if new_signals:
+        new_signals = apply_external_confluence_batch(new_signals, ext_signals)
 
     # Apply market health gate to filter/adjust signals
     raw_count = len(new_signals)

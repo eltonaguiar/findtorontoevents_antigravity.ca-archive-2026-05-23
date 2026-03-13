@@ -53,12 +53,19 @@ def evaluate_pick(row, prob, premium=False):
         return None
     guards_log.append(f"edge={expected_edge:.4%} >= {min_edge:.4%} (2x cost={total_cost:.4%})")
 
-    # Guard 3: Trend / fear-greed
+    # Guard 3: Trend / fear-greed (relaxed: also allow near-200 SMA or moderate fear)
     above_200 = int(row.get("above_200", 0))
     fng = int(row.get("fng", 50))
-    if not (above_200 == 1 or fng < 20):
+    sma_200_val = float(row.get("sma_200", 0))
+    near_200 = (sma_200_val > 0 and price > 0 and price >= sma_200_val * 0.95)  # within 5% of 200 SMA
+    if not (above_200 == 1 or fng < 35 or near_200):
         return None
-    trend_reason = "price > 200 SMA" if above_200 else f"F&G={fng} (extreme fear)"
+    if above_200:
+        trend_reason = "price > 200 SMA"
+    elif near_200:
+        trend_reason = f"price within 5% of 200 SMA (${price:.2f} vs ${sma_200_val:.2f})"
+    else:
+        trend_reason = f"F&G={fng} (fear zone, < 35)"
     guards_log.append(f"trend: {trend_reason}")
 
     # Guard 4: Funding-rate extreme
