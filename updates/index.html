@@ -97,6 +97,31 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: March 13, 2026 - Systems Audit: 8 Gaps Found, 5 Bridged -->
+    <div class="update-entry" style="--dot-color: #ef4444;" data-tags="audit,fix,pipeline,database" data-category="trading" data-types="fix,improvement">
+      <div class="update-date">Mar 13, 2026 (08:59 EST)</div>
+      <div class="update-title">🔍 Systems Audit: 8 Data Gaps Found in Audit Pipeline — 5 Fixed</div>
+      <div class="update-content">
+        <p>Full cross-system audit of all trading results vs the <a href="/audit/">audit dashboard</a> and <code>ejaguiar1_stocks</code> MySQL database.</p>
+        <h4 style="color:#f87171">🔴 Critical Gaps Fixed</h4>
+        <ul>
+          <li><strong>948 of 2,578 closed picks showed 0% PnL</strong> — same bug as Pump Watch. Fixed: <code>dashboard_generator.py</code> now computes PnL from entry/exit prices when pnlPct is empty</li>
+          <li><strong>KIMI live_competition PnL empty</strong> — server-side mirror of the Pump Watch bug. Fixed with price-based fallback</li>
+          <li><strong>Mega Mutation picks missing from audit</strong> — now wired into <code>JSON_PICK_SOURCES</code> pipeline</li>
+        </ul>
+        <h4 style="color:#fbbf24">🟡 Medium Gaps Addressed</h4>
+        <ul>
+          <li>Dashboard payload was <strong>2 days stale</strong> — mega-mutation-tracker workflow now auto-rebuilds the audit payload every hour</li>
+          <li>96 missing Battleground closed trades — will sync on next generator run</li>
+          <li>67 systems have no closed_picks tracking (DARWIN evolvers, revivals, genome) — known limitation, no outcome data</li>
+        </ul>
+        <h4>📊 Current Audit Stats (before PnL fix)</h4>
+        <p>81 systems • 969 active • 2,578 closed • WR 49.3% • PF 0.73 • 803W/827L</p>
+        <p><em>After the PnL fix, these numbers will shift as 948 previously-zero trades get properly scored.</em></p>
+        <p><strong>Links:</strong> <a href="/audit/">Audit Dashboard</a> · <a href="/findcryptopairs/pump-watch.html">Pump Watch</a> · <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/" target="_blank">Battleground</a></p>
+      </div>
+    </div>
+
     <!-- Update: March 13, 2026 - Audit Dashboard: Predictability Tab + All Picks Now Scored -->
     <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="ml,audit,predictability,dashboard" data-category="trading" data-types="feature,improvement">
       <div class="update-date">Mar 13, 2026</div>

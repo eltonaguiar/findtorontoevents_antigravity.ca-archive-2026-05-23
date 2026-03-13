@@ -498,8 +498,17 @@ JSON_PICK_SOURCES = [
     ("incubator_battleground", "battleground/data/incubator_signals.json",                      None),
     # Agreement Alpha (System A+C consensus filter)
     ("agreement_alpha",        "ml_battleground/ensemble_data/agreement_alpha_picks.json",       None),
-    # Mega Mutation Tournament — walk-forward validated DNA mutations
-    ("mega_mutation",           "genome/data/mega_mutation_picks.json",                          None),
+    # Mega Mutation Tournament — walk-forward validated DNA mutations (live tracker)
+    ("mega_mutation",           "genome/data/active_picks.json",                              "genome/data/closed_picks.json"),
+    # Also ingest the master picks file for tournament-only data
+    ("mega_mutation_master",    "genome/data/mega_mutation_picks.json",                        None),
+    # ── Added 2026-03-13: Missing sources found in comprehensive audit ──
+    ("signal_validation",       "signals_database.json",                                       None),
+    ("ml_crypto_pred_v12",      "ml_crypto_predictor/enhanced_models/live_picks/archive_v1.2/active_picks.json",
+                                "ml_crypto_predictor/enhanced_models/live_picks/archive_v1.2/closed_picks.json"),
+    ("kimi_claw_research",      "KIMI_CLAW_RESEARCH_FEB162026/data/active_picks.json",         None),
+    ("deploy_riseoftheclaw",    "deploy_riseoftheclaw/riseoftheclaw/data/active_picks.json",    None),
+    ("forward_signals",         "incubator/backtest_results/forward_signals.json",              None),
 ]
 
 PORTFOLIO_SOURCES = [

@@ -51,10 +51,10 @@ jobs:
       - name: Sync to MySQL (audit page)
         continue-on-error: true
         env:
-          AUDIT_DB_HOST: ${{ secrets.AUDIT_DB_HOST || 'mysql.50webs.com' }}
-          AUDIT_DB_USER: ${{ secrets.AUDIT_DB_USER || 'ejaguiar1_stocks' }}
-          AUDIT_DB_PASS: ${{ secrets.AUDIT_DB_PASS || 'stocks' }}
-          AUDIT_DB_NAME: ${{ secrets.AUDIT_DB_NAME || 'ejaguiar1_stocks' }}
+          AUDIT_DB_HOST: mysql.50webs.com
+          AUDIT_DB_USER: ejaguiar1_stocks
+          AUDIT_DB_PASS: stocks
+          AUDIT_DB_NAME: ejaguiar1_stocks
         run: |
           pip install pymysql 2>/dev/null || true
           python -c "
@@ -79,7 +79,7 @@ jobs:
           echo "" >> $GITHUB_STEP_SUMMARY
 
           python - <<'PYEOF'
-          import json
+          import json, os
           from pathlib import Path
 
           picks_file = Path("genome/data/mega_mutation_picks.json")
@@ -92,19 +92,24 @@ jobs:
           open_picks = data.get("open_picks", [])
           closed_picks = data.get("closed_picks", [])
 
-          with open(os.environ.get("GITHUB_STEP_SUMMARY", "/dev/null"), "a") as f:
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY", "/dev/null")
+          with open(summary_path, "a") as f:
               f.write(f"- **Open picks:** {len(open_picks)}\n")
               f.write(f"- **Closed picks:** {len(closed_picks)}\n")
               if stats:
                   f.write(f"- **Win Rate:** {stats.get('win_rate', 0)}%\n")
                   f.write(f"- **Total PnL:** {stats.get('total_pnl_pct', 0):+.2f}%\n")
                   f.write(f"- **Profit Factor:** {stats.get('profit_factor', 0)}\n")
-              f.write(f"\n**Symbols tracked:** " + ", ".join(sorted(set(
-                  p['symbol'] for p in open_picks + closed_picks
-              ))) + "\n")
+              symbols = sorted(set(p['symbol'] for p in open_picks + closed_picks))
+              if symbols:
+                  f.write(f"\n**Symbols tracked:** " + ", ".join(symbols) + "\n")
           PYEOF
-        env:
-          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
+
+      - name: Rebuild audit dashboard payload
+        continue-on-error: true
+        run: |
+          pip install requests 2>/dev/null || true
+          python -m audit_trail.dashboard_generator || echo "Dashboard generator skipped"
 
       - name: Auto-commit results
         run: |
@@ -114,9 +119,11 @@ jobs:
             genome/data/mega_mutation_picks.json \
             genome/data/active_picks.json \
             genome/data/closed_picks.json \
-            battleground/data/incubator_ledger.json || true
+            battleground/data/incubator_ledger.json \
+            audit_trail/data/dashboard_payload.json \
+            audit_dashboard/index.html || true
           git diff --cached --quiet && echo "No changes to commit" && exit 0
-          git commit -m "chore: mega mutation tracker hourly update"
+          git commit -m "chore: mega mutation tracker hourly update + audit refresh"
           for i in 1 2 3; do
             git stash --include-untracked 2>/dev/null || true
             git pull --rebase origin main && git push origin main && { git stash pop 2>/dev/null || true; break; }
