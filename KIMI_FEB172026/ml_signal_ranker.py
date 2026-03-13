@@ -17,7 +17,7 @@ import logging
 # ML imports
 from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
 from sklearn.preprocessing import LabelEncoder, StandardScaler
-from sklearn.model_selection import train_test_split, cross_val_score
+from sklearn.model_selection import cross_val_score
 from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, roc_auc_score
 import warnings
 warnings.filterwarnings('ignore')
@@ -289,10 +289,10 @@ class MLSignalRanker:
             X = np.array(X)
             y = np.array(y)
             
-            # Split data
-            X_train, X_test, y_train, y_test = train_test_split(
-                X, y, test_size=0.2, random_state=42, stratify=y
-            )
+            # Temporal split: train on earlier data, test on later (no data leakage)
+            split_idx = int(len(X) * 0.8)
+            X_train, X_test = X[:split_idx], X[split_idx:]
+            y_train, y_test = y[:split_idx], y[split_idx:]
             
             # Scale features
             X_train_scaled = self.scaler.fit_transform(X_train)

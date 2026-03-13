@@ -310,7 +310,7 @@ def generate_predictions() -> list:
             try:
                 should_trade, meta_conf = apply_meta_filter(
                     pair, tf_name, latest_features.values[0] if hasattr(latest_features, 'values') else latest_features.flatten(),
-                    best_prob, list(features_df.columns) if hasattr(features_df, 'columns') else [],
+                    best_prob, list(features.columns) if hasattr(features, 'columns') else [],
                     threshold=0.55,
                 )
                 if not should_trade:
@@ -506,8 +506,18 @@ def update_active_picks() -> dict:
     newly_closed = []
 
     for pick in active:
-        symbol = pick["symbol"]
-        direction = pick["direction"]
+        symbol = pick.get("symbol")
+        # Normalize direction: LONG→BUY, SHORT→SELL (compat with live_predictor picks)
+        direction = pick.get("direction", "BUY")
+        if direction == "LONG":
+            direction = "BUY"
+        elif direction == "SHORT":
+            direction = "SELL"
+
+        # Skip picks missing required fields (stale schema from other systems)
+        if not all(k in pick for k in ("entry_price", "take_profit", "stop_loss")):
+            print(f"  [SKIP] {symbol} — missing TP/SL fields, dropping stale pick")
+            continue
 
         # Get current price
         current = get_current_price(symbol)
@@ -536,8 +546,34 @@ def update_active_picks() -> dict:
             tp_hit = current <= pick["take_profit"]
             sl_hit = current >= pick["stop_loss"]
 
-        expire_time = datetime.fromisoformat(pick["expires_at"].replace("Z", "+00:00"))
-        expired = now >= expire_time
+        # Handle missing or invalid expires_at gracefully
+        expires_at = pick.get("expires_at")
+        if expires_at:
+            try:
+                expire_time = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
+                expired = now >= expire_time
+            except (ValueError, AttributeError):
+                # Default: expire after 48h if no valid timestamp
+                gen_at = pick.get("generated_at", pick.get("timestamp", ""))
+                if gen_at:
+                    try:
+                        gen_time = datetime.fromisoformat(gen_at.replace("Z", "+00:00"))
+                        expired = now >= gen_time + timedelta(hours=48)
+                    except (ValueError, AttributeError):
+                        expired = True  # Can't parse, expire it
+                else:
+                    expired = True
+        else:
+            # No expires_at: expire after 48h from generation time
+            gen_at = pick.get("generated_at", pick.get("timestamp", ""))
+            if gen_at:
+                try:
+                    gen_time = datetime.fromisoformat(gen_at.replace("Z", "+00:00"))
+                    expired = now >= gen_time + timedelta(hours=48)
+                except (ValueError, AttributeError):
+                    expired = True
+            else:
+                expired = True
 
         if tp_hit or sl_hit or expired:
             pick["status"] = "CLOSED"

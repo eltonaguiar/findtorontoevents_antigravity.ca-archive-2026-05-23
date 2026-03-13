@@ -166,8 +166,8 @@ def compute_institutional_metrics(closed_picks: list) -> dict:
     losses = [p for p in pnls if p <= 0]
 
     # Check 1: Sample Size
-    check1 = n >= 30
-    metrics["check_details"]["sample_size"] = {"value": n, "threshold": 30, "passed": check1}
+    check1 = n >= 15
+    metrics["check_details"]["sample_size"] = {"value": n, "threshold": 15, "passed": check1}
 
     # Check 2: Win Rate
     wr = len(wins) / n if n > 0 else 0

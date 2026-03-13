@@ -11,6 +11,7 @@ on:
       - "incubator/backtest_team/**/*.py"
       - "incubator/validation/**/*.py"
       - "ml_crypto_predictor/fetch_and_populate_db.py"
+      - "battleground/incubator/**/*.py"
       - ".github/workflows/baby-strat-forward-paper.yml"
   schedule:
     # Continuous refresh every hour
@@ -64,6 +65,11 @@ jobs:
       - name: Regenerate baby dashboard
         run: python incubator/backtest_team/generate_baby_strats_dashboard.py
 
+      - name: Run incubator strategies (Chronos-Bolt, FundingRate, OI-Divergence, SMC-FVG)
+        timeout-minutes: 5
+        continue-on-error: true
+        run: python battleground/incubator/run_incubator_strategies.py
+
       - name: Rebuild baby bundles with current strategy names
         run: python battleground/rebuild_bundles.py
 
@@ -112,6 +118,8 @@ jobs:
             battleground/data/baby_strats_dashboard.json \
             battleground/data/active_picks.json \
             battleground/data/closed_picks.json \
+            battleground/data/incubator_signals.json \
+            battleground/data/incubator_ledger.json \
             incubator/config/baby_strats_dashboard.json \
             incubator/agents/**/*.py.meta.json \
             incubator/backtest_results/forward_matches_*.json || true

@@ -728,7 +728,6 @@ def train_production_model(pair, df, save=True):
     from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
     from sklearn.preprocessing import StandardScaler
     from sklearn.calibration import CalibratedClassifierCV
-    from sklearn.model_selection import train_test_split
 
     features = build_production_features(df)
     target, _ = build_target_tpsl(
@@ -762,16 +761,10 @@ def train_production_model(pair, df, save=True):
     # FIXED: Scaler fit on train only to prevent data leakage (Lopez de Prado 2018)
     X_filled = X.fillna(0)
 
-    # v3.1: Split for calibration (use 80/20 to calibrate on held-out data)
-    try:
-        X_train, X_cal, y_train, y_cal = train_test_split(
-            X_filled, y, test_size=0.2, random_state=42, stratify=y if y.nunique() > 1 else None
-        )
-    except ValueError:
-        # Fallback without stratification if class distribution doesn't support it
-        X_train, X_cal, y_train, y_cal = train_test_split(
-            X_filled, y, test_size=0.2, random_state=42
-        )
+    # v3.1: Temporal split for calibration (no data leakage — train on past, calibrate on future)
+    split_idx = int(len(X_filled) * 0.8)
+    X_train, X_cal = X_filled.iloc[:split_idx], X_filled.iloc[split_idx:]
+    y_train, y_cal = y.iloc[:split_idx], y.iloc[split_idx:]
 
     scaler = StandardScaler()
     X_train_s = scaler.fit_transform(X_train)

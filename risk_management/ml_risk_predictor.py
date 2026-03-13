@@ -137,25 +137,24 @@ class MLRiskPredictor:
         """
         try:
             from sklearn.ensemble import GradientBoostingClassifier
-            from sklearn.model_selection import train_test_split
-            
             # Prepare features
             df = self.prepare_training_data(portfolio_history, market_data)
-            
+
             if len(df) < 100:
                 logger.warning(f"Insufficient data: {len(df)} samples")
                 return False
-            
+
             X = df[self.feature_columns]
-            
+
             # Train drawdown prediction model
             # Target: Will drawdown exceed -5% in next 5 days?
             df['future_drawdown'] = df['drawdown_5d'].shift(-5)
             y_drawdown = (df['future_drawdown'] < -0.05).astype(int).fillna(0)
-            
-            X_train, X_test, y_train, y_test = train_test_split(
-                X, y_drawdown, test_size=0.2, shuffle=False
-            )
+
+            # Temporal split: train on earlier data, test on later (no data leakage)
+            split_idx = int(len(X) * 0.8)
+            X_train, X_test = X.iloc[:split_idx], X.iloc[split_idx:]
+            y_train, y_test = y_drawdown.iloc[:split_idx], y_drawdown.iloc[split_idx:]
             
             self.drawdown_model = GradientBoostingClassifier(
                 n_estimators=100, max_depth=4, random_state=42

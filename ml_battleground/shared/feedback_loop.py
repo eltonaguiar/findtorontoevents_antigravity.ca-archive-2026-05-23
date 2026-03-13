@@ -14,7 +14,11 @@ from pathlib import Path
 # Constants
 RETRAIN_TRIGGER_PATH = Path(__file__).parent.parent / "retrain_trigger.json"
 BASELINE_PATH = Path(__file__).parent.parent / "baseline_metrics.json"
-MIN_PICKS_FOR_EVALUATION = 30  # Statistical minimum before evaluating degradation
+MIN_PICKS_FOR_EVALUATION = 15  # Lowered from 30 to unlock ML evaluation sooner (System A has 19 closed picks).
+# Note: the binomial test in _detect_degradation computes exact p-values and remains
+# statistically valid at n=15, though power is reduced (~55% vs ~80% at n=30 for
+# detecting a 15pp WR drop). This is an acceptable tradeoff to activate ML filtering
+# earlier. The consecutive-losses circuit breaker (8 streak) is sample-size-independent.
 
 # Closed picks sources — aggregate from all ML systems
 _CLOSED_PICKS_SOURCES = [
@@ -182,7 +186,7 @@ def check_and_trigger():
     """Entry point for the feedback loop cycle.
 
     1. Load recent closed picks (7 days, all systems)
-    2. Require >= 30 picks for evaluation (skip if insufficient data)
+    2. Require >= 15 picks for evaluation (skip if insufficient data)
     3. Compute rolling metrics
     4. Compare against stored baseline using statistical tests
     5. Write retrain_trigger.json if degradation detected

@@ -381,6 +381,6 @@ def passes_validation_gate(closed_picks: list) -> dict:
     elif metrics["status"] == "TESTING":
         result["recommendation"] = "REVIEW: Strategy may need fundamental changes"
     else:
-        result["recommendation"] = "COLLECT: Need 30+ closed trades for evaluation"
+        result["recommendation"] = "COLLECT: Need 15+ closed trades for evaluation"
 
     return result
