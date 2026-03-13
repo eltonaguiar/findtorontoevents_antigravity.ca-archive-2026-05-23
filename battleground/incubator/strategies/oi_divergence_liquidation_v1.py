@@ -50,7 +50,7 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 # ── Configuration ────────────────────────────────────────────────────
-SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT"]
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "ENAUSDT", "JUPUSDT", "WIFUSDT", "STXUSDT", "RENDERUSDT"]
 
 from api_helpers import (
     fetch_current_price as _fetch_price_fallback,

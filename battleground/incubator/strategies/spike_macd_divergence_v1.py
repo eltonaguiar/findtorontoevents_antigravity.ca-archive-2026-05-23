@@ -47,7 +47,7 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 # ── Configuration ────────────────────────────────────────────────────
-SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT"]
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "ENAUSDT", "JUPUSDT", "WIFUSDT", "STXUSDT", "RENDERUSDT"]
 
 from api_helpers import fetch_klines as _fetch_klines_fallback
 

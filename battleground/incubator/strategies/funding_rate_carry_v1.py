@@ -40,7 +40,7 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 # ── Configuration ────────────────────────────────────────────────────
-SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT"]
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "ENAUSDT", "JUPUSDT", "WIFUSDT", "STXUSDT", "RENDERUSDT"]
 
 # Funding rate thresholds (in decimal, e.g. 0.0003 = 0.03%)
 FUNDING_ENTRY_THRESHOLD = 0.0003   # |rate| must exceed this to signal
