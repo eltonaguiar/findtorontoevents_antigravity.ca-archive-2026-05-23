@@ -195,6 +195,27 @@ def btc_ichimoku_cloud(data: dict[str, pd.DataFrame]) -> list[dict]:
             if rsi_val > 80:
                 continue
 
+            # --- Filter: Chikou span confirmation (5th Ichimoku condition) ---
+            # Chikou = current close plotted displacement periods back;
+            # confirm current close > close from displacement periods ago
+            disp = params.get("displacement", 26)
+            chikou_ok = False
+            if len(df) > disp:
+                chikou_ok = float(close) > float(df["Close"].iloc[-1 - disp])
+
+            if not chikou_ok:
+                continue
+
+            # --- Filter: Volume confirmation (1.5x 20-period avg) ---
+            vol_r = float(volume_ratio(df["Volume"]).iloc[-1])
+            if vol_r < 1.5:
+                continue
+
+            # --- Filter: Cloud thickness (min 0.5% of price) ---
+            cloud_thickness = abs(span_a - span_b)
+            if cloud_thickness < 0.005 * close:
+                continue
+
             price, tp, sl = _atr_tp_sl(df["Close"], df["High"], df["Low"],
                                        tp_mult=3.5, sl_mult=1.5)
             # SL at kijun-sen if it's higher than ATR-based SL
@@ -213,10 +234,15 @@ def btc_ichimoku_cloud(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "entry_price": _smart_round(price),
                 "take_profit": _smart_round(tp),
                 "stop_loss": _smart_round(sl),
-                "confidence": round(min(0.85, 0.55 + (close - cloud_top) / cloud_top * 5), 2),
+                "confidence": round(min(0.70, 0.45 + (close - cloud_top) / cloud_top * 3
+                                       + (0.05 if chikou_ok else 0)
+                                       + (0.05 if vol_r >= 2.0 else 0)
+                                       + (0.05 if cloud_thickness > 0.01 * close else 0)), 2),
                 "risk_reward": round(rr, 2),
                 "reason": (f"Above Ichimoku cloud (top={cloud_top:.0f}), "
-                           f"TK bullish (T={tenkan:.0f}>K={kijun:.0f}), RSI={rsi_val:.0f}"),
+                           f"TK bullish (T={tenkan:.0f}>K={kijun:.0f}), "
+                           f"Chikou confirmed, Vol={vol_r:.1f}x, "
+                           f"Cloud={cloud_thickness/close*100:.2f}%, RSI={rsi_val:.0f}"),
                 "timeframe": "1d",
                 "rsi_at_entry": round(rsi_val, 1),
                 "atr_at_entry": round(float(atr(df["High"], df["Low"], df["Close"]).iloc[-1]), 4),
