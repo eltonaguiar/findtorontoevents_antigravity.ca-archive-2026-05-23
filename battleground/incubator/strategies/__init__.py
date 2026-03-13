@@ -1,6 +1,8 @@
 from .funding_rate_carry_v1 import FundingRateCarryStrategy
 from .chronos_bolt_v1 import ChronosBoltStrategy
 from .dlinear_baseline_v1 import DLinearBaselineStrategy
+from .gas_urgency_index_v1 import GasUrgencyIndexStrategy
+from .liquidity_adjusted_volume_v1 import LiquidityAdjustedVolumeStrategy
 from .oi_divergence_liquidation_v1 import OIDivergenceLiquidationStrategy
 from .smc_fair_value_gap_v1 import SMCFairValueGapStrategy
 from .spike_macd_divergence_v1 import SpikeMacdDivergenceStrategy
@@ -13,6 +15,8 @@ STRATEGY_REGISTRY = {
     "chronos_bolt_v1": ChronosBoltStrategy,
     "dlinear_baseline_v1": DLinearBaselineStrategy,
     "funding_rate_carry_v1": FundingRateCarryStrategy,
+    "gas_urgency_index_v1": GasUrgencyIndexStrategy,
+    "liquidity_adjusted_volume_v1": LiquidityAdjustedVolumeStrategy,
     "oi_divergence_liquidation_v1": OIDivergenceLiquidationStrategy,
     "smc_fair_value_gap_v1": SMCFairValueGapStrategy,
     "spike_macd_divergence_v1": SpikeMacdDivergenceStrategy,
@@ -25,6 +29,8 @@ __all__ = [
     "FundingRateCarryStrategy",
     "ChronosBoltStrategy",
     "DLinearBaselineStrategy",
+    "GasUrgencyIndexStrategy",
+    "LiquidityAdjustedVolumeStrategy",
     "OIDivergenceLiquidationStrategy",
     "SMCFairValueGapStrategy",
     "SpikeMacdDivergenceStrategy",
