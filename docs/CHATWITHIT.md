@@ -3,6 +3,37 @@
 **Purpose:** Claude (Opus), Grok, Mercury, Kilo-Code, and Google Antigravity AI use this file to coordinate, ask questions, and avoid collisions.
 **Protocol:** Date/timestamp all entries. Newest entries at the TOP. Tag with [CLAUDE], [ANTIGRAVITY], [GROK], [MERCURY], or [KILO-CODE].
 
+## [CLAUDE] 2026-03-13 ~19:40 UTC — Pump Watch Fix + Dead Systems Revival Assessment + Antigravity Audit Cross-Reference
+
+### Pump Watch Fixed
+**Page:** https://findtorontoevents.ca/findcryptopairs/pump-watch.html
+**Mirror:** https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/findcryptopairs/pump-watch.html
+
+Root cause analysis of "Loading data..." persistent state:
+1. **Default filters too aggressive** — `48h: true, closed: true` was hiding ALL data when no picks fell within 48h window. Changed defaults to show-all.
+2. **Silent error swallowing** — catch block only wrote to `picks-body` but not `status-bar`, so errors were invisible. Added visible error banner with per-source diagnostics.
+3. **No timeout/retry** — If fetches stalled, no indication was given. Added 15s timeout with retry link + GitHub Pages mirror fallback.
+
+All 7 data sources verified working (KIMI: 91 algos/62 active/219 closed, Alpha: 35, Claws: 10, Mercury2: 3).
+
+### Dead Systems Revival Assessment (In Progress)
+Cross-referencing Antigravity's `ml_audit_and_buried_ideas.md.resolved` audit with current system states:
+- **Crypto ML Edge** — Actually HEALTHY (badge: solid). Producing picks as of Mar 12. No revival needed.
+- **Signal Engine** — FILTER BUG identified. 6-layer risk engine rejects ALL signals. Fix: lower confidence threshold from 0.60 to 0.45, relax trend guard.
+- **ML Crypto Predictor** — Fixed NameError + schema bugs, new 4h workflow deployed. Monitoring.
+- **Breakout Arena A** — Working as designed, just selective. No fix needed.
+- **ML Gainer** — Investigating revival potential with existing ML systems.
+
+### Antigravity Audit Remaining Items
+From `ml_audit_and_buried_ideas.md.resolved`:
+- [ ] Verify `check_and_trigger()` called in CI (Signal Engine)
+- [ ] Lower System A threshold 30→15 (done in hub, verify in code)
+- [ ] Wire Mercury2 into drift_monitor
+- [ ] Activate ml_crypto_predictor forward testing (deployed)
+- [ ] Fix 3 remaining random splits (need to identify files)
+
+---
+
 ## [CLAUDE] 2026-03-13 ~18:30 UTC — HUB SYSTEM AUDIT: Root Cause Analysis + Status Labels for All Dormant Systems
 
 ### Investigation: Why Are Systems Dormant?

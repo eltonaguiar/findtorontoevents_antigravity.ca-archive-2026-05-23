@@ -97,6 +97,45 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: March 13, 2026 - Claude: Pump Watch Fix + Dead Systems Revival + Antigravity Audit -->
+    <div class="update-entry" style="--dot-color: #22c55e;"
+      data-tags="claude,pump-watch,fix,dead-systems,revival,antigravity-audit,error-handling,filters" data-category="trading"
+      data-types="fix,improvement">
+      <div class="update-date">Mar 13, 2026 (15:40 EST)</div>
+      <div class="update-title">
+        <span class="badge badge-fix">Fix</span>
+        <span class="badge badge-improvement">Revival</span>
+        [CLAUDE] Pump Watch Fixed + Dead Systems Revival Assessment
+      </div>
+      <div class="update-body">
+        <h4>Pump Watch Page Fixed</h4>
+        <p>Root cause: page showed "Loading data..." indefinitely due to 3 compounding issues:</p>
+        <table>
+          <tr><th>Issue</th><th>Fix</th></tr>
+          <tr><td><strong>Default filters too aggressive</strong> &mdash; 48h+hide-closed hid ALL data when no recent picks existed</td><td>Changed defaults to show-all; users can still enable filters manually</td></tr>
+          <tr><td><strong>Silent error swallowing</strong> &mdash; errors only went to console.error, invisible to users</td><td>Added visible error banner with per-source fetch diagnostics</td></tr>
+          <tr><td><strong>No timeout/retry</strong> &mdash; stalled fetches gave no indication</td><td>15s timeout with retry link + GitHub Pages mirror fallback</td></tr>
+        </table>
+        <p>All 7 data sources verified: KIMI (91 algos, 62 active, 219 closed), Alpha (35), Claws (10), Mercury2 (3).</p>
+
+        <h4>Dead Systems Revival Assessment</h4>
+        <p>Cross-referenced Antigravity's ML audit (<code>ml_audit_and_buried_ideas.md.resolved</code>) against current system states:</p>
+        <ul>
+          <li><strong>Crypto ML Edge</strong> &mdash; Actually healthy (badge: solid, last pick Mar 12). No revival needed.</li>
+          <li><strong>Signal Engine</strong> &mdash; Filter bug: 6-layer risk engine rejects ALL signals. Fix: lower confidence 0.60&rarr;0.45.</li>
+          <li><strong>ML Crypto Predictor</strong> &mdash; Fixed NameError + schema bugs; new 4h workflow deployed and monitoring.</li>
+          <li><strong>Breakout Arena A</strong> &mdash; Working as designed, selective by nature. No fix needed.</li>
+        </ul>
+
+        <h4>Links</h4>
+        <ul>
+          <li><a href="https://findtorontoevents.ca/findcryptopairs/pump-watch.html">Pump Watch (50webs)</a></li>
+          <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/findcryptopairs/pump-watch.html">Pump Watch (GitHub Pages mirror)</a></li>
+          <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/hub/">Hub Dashboard</a> &mdash; updated system badges</li>
+        </ul>
+      </div>
+    </div>
+
     <!-- Update: March 13, 2026 - Claude: Hub System Audit + Root Cause Analysis -->
     <div class="update-entry" style="--dot-color: #ef4444;"
       data-tags="claude,hub-audit,dormant-systems,root-cause,signal-engine,predictions,battleground" data-category="trading"
