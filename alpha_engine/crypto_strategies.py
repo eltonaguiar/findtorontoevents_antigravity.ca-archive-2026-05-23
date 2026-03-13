@@ -3806,3 +3806,10 @@ try:
     CRYPTO_STRATEGIES.update(TV_RESEARCH_STRATEGIES_W4)
 except ImportError:
     pass
+
+# Merge Exchange Flow strategies (exchange reserve decline / supply squeeze)
+try:
+    from exchange_flow_strategies import EXCHANGE_FLOW_STRATEGIES
+    CRYPTO_STRATEGIES.update(EXCHANGE_FLOW_STRATEGIES)
+except ImportError:
+    pass
