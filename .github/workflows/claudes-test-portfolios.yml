@@ -88,6 +88,24 @@ jobs:
               with open(src, "rb") as f:
                   ftp.storbinary("STOR claudes_test.html", f)
               print(f"Uploaded to findtorontoevents.ca/audit/claudes_test.html")
+
+              # Also deploy to tdotevent.ca (same host, different root)
+              try:
+                  ftp2 = ftplib.FTP(host, timeout=30)
+                  ftp2.login(user, pwd)
+                  ftp2.cwd("tdotevent.ca")
+                  try:
+                      ftp2.mkd("audit")
+                  except Exception:
+                      pass
+                  ftp2.cwd("audit")
+                  with open(src, "rb") as f:
+                      ftp2.storbinary("STOR claudes_test.html", f)
+                  print(f"Uploaded to tdotevent.ca/audit/claudes_test.html")
+                  ftp2.quit()
+              except Exception as e:
+                  print(f"FTP to tdotevent.ca failed (non-fatal): {e}")
+
               ftp.quit()
           except Exception as e:
               print(f"FTP failed: {e}")

@@ -259,6 +259,85 @@ jobs:
               sys.exit(1)
           PYEOF
 
+      - name: Deploy to tdotevent.ca via FTP
+        continue-on-error: true
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASS: ${{ secrets.FTP_PASS }}
+        run: |
+          python3 << 'PYEOF'
+          import ftplib, os, sys
+          from pathlib import Path
+
+          host = os.environ.get("FTP_HOST", "")
+          user = os.environ.get("FTP_USER", "")
+          pwd  = os.environ.get("FTP_PASS", "")
+          if not all([host, user, pwd]):
+              print("FTP credentials not set, skipping")
+              sys.exit(0)
+
+          SITE_ROOT = "tdotevent.ca"
+          try:
+              ftp = ftplib.FTP(host, timeout=30)
+              ftp.login(user, pwd)
+              ftp.cwd(SITE_ROOT)
+              try:
+                  ftp.mkd("audit")
+              except Exception:
+                  pass
+              ftp.cwd("audit")
+
+              # Deploy main audit dashboard
+              src = Path("audit_dashboard/index.html")
+              if src.exists():
+                  with open(src, "rb") as f:
+                      ftp.storbinary("STOR index.html", f)
+                  print(f"Uploaded {src.stat().st_size} bytes to tdotevent.ca/audit/index.html")
+
+              # Deploy funds page
+              fn = Path("audit_dashboard/funds.html")
+              if fn.exists():
+                  with open(fn, "rb") as f:
+                      ftp.storbinary("STOR funds.html", f)
+                  print(f"Uploaded {fn.stat().st_size} bytes to tdotevent.ca/audit/funds.html")
+
+              # Deploy Claude's Test portfolio page
+              ct = Path("audit_dashboard/claudes_test.html")
+              if ct.exists():
+                  with open(ct, "rb") as f:
+                      ftp.storbinary("STOR claudes_test.html", f)
+                  print(f"Uploaded {ct.stat().st_size} bytes to tdotevent.ca/audit/claudes_test.html")
+
+              # Deploy Trading Blueprint
+              bp = Path("audit_dashboard/trading_blueprint.html")
+              if bp.exists():
+                  with open(bp, "rb") as f:
+                      ftp.storbinary("STOR trading_blueprint.html", f)
+                  print(f"Uploaded {bp.stat().st_size} bytes to tdotevent.ca/audit/trading_blueprint.html")
+
+              # Deploy data files
+              try:
+                  ftp.mkd("data")
+              except Exception:
+                  pass
+              data_dir = Path("audit_dashboard/data")
+              if data_dir.exists():
+                  for df in data_dir.glob("*.json"):
+                      try:
+                          ftp.cwd(f"/{SITE_ROOT}/audit/data")
+                          with open(df, "rb") as f:
+                              ftp.storbinary(f"STOR {df.name}", f)
+                          print(f"Uploaded {df.stat().st_size} bytes to audit/data/{df.name}")
+                      except Exception as e:
+                          print(f"Failed to upload {df.name}: {e}")
+
+              ftp.quit()
+          except Exception as e:
+              print(f"FTP to tdotevent.ca failed: {e}")
+              sys.exit(1)
+          PYEOF
+
       - name: Verify URLs
         if: always()
         run: |
