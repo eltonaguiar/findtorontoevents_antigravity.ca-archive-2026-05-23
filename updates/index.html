@@ -97,6 +97,32 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: March 13, 2026 - ML Audit Response Wave 3 + Hub Audit + Deploy Safety Gate -->
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="ml,trading,safety,infrastructure" data-category="trading" data-types="feature,fix">
+      <div class="update-date">Mar 13, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        ML Audit Response Wave 3 + Hub Audit + Deploy Safety Gate
+      </div>
+      <div class="update-body">
+        <h4>Wave 3 — New Strategies &amp; Model Activation</h4>
+        <table>
+          <tr><th>Component</th><th>What</th><th>Status</th></tr>
+          <tr><td><code>dlinear_baseline_v1</code></td><td>Zeng et al. AAAI 2023 decomposition-linear forecaster (pure numpy)</td><td>Live in incubator</td></tr>
+          <tr><td><code>spike_macd_divergence_v1</code></td><td>Resurrected from killed spike_predictor (100% WR on 3 trades)</td><td>Live in incubator</td></tr>
+          <tr><td><code>model_calibration.py</code></td><td>Isotonic calibration for System A XGBoost (temporal 80/20 split)</td><td>Ready for next retrain</td></tr>
+          <tr><td><code>cross_sectional_momentum.py</code></td><td>4 features: 7d/30d rank, z-score, BTC relative strength</td><td>Ready for integration</td></tr>
+          <tr><td><code>ml-forward-test.yml</code></td><td>1,745 idle ml_crypto_predictor models now forward-testing every 4h</td><td>Workflow live</td></tr>
+        </table>
+        <h4>Hub System Audit</h4>
+        <p>Reviewed all 25 trading systems. Every dormant system now has a root-cause <code>statusNote</code> explaining why it stopped producing picks (API failures, workflow bugs, scanner crashes). Visible at <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/hub/" target="_blank">Hub Dashboard</a>.</p>
+        <h4>Deploy Safety Gate (NEW)</h4>
+        <p>Added JavaScript syntax validation step to <code>deploy-riseoftheclaw.yml</code>. Before uploading artifacts, all HTML files in <code>_site/</code> have their <code>&lt;script&gt;</code> blocks extracted and validated with <code>new Function()</code>. <strong>Deploys are now blocked if any JS syntax errors are detected.</strong> This prevents the hub crash that occurred when rapid pushes caused deploy cancellations, leaving a partial/broken version live.</p>
+        <h4>7 Incubator Strategies Registered</h4>
+        <p><code>funding_rate_carry</code> · <code>oi_divergence_liquidation</code> · <code>smc_fair_value_gap</code> · <code>volatility_regime_switch</code> · <code>chronos_bolt</code> · <code>dlinear_baseline</code> · <code>spike_macd_divergence</code></p>
+      </div>
+    </div>
+
     <!-- Update: March 13, 2026 - Claude: Pump Watch Complete Fix (3 commits) + Dead Systems + Profit Tracking -->
     <div class="update-entry" style="--dot-color: #22c55e;"
       data-tags="claude,pump-watch,fix,dead-systems,revival,antigravity-audit,sortable,profit-factor,tp-sl" data-category="trading"

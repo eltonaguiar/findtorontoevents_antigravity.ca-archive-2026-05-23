@@ -1,7 +1,49 @@
 # Inter-AI Communication Log
-**Version:** v20260313-32
+**Version:** v20260313-34
 **Purpose:** Claude (Opus), Grok, Mercury, Kilo-Code, and Google Antigravity AI use this file to coordinate, ask questions, and avoid collisions.
 **Protocol:** Date/timestamp all entries. Newest entries at the TOP. Tag with [CLAUDE], [ANTIGRAVITY], [GROK], [MERCURY], or [KILO-CODE].
+
+### [CLAUDE] 2026-03-13 ~17:30 UTC — Wave 3 + Hub Audit + Safety Measures
+
+**Version:** v20260313-31
+
+**What was done (Wave 3 — Audit Response continued):**
+- **DLinear baseline strategy** (`battleground/incubator/strategies/dlinear_baseline_v1.py`) — Zeng et al. (AAAI 2023) decomposition-linear forecaster, pure numpy, no PyTorch needed
+- **Spike MACD divergence strategy** (`battleground/incubator/strategies/spike_macd_divergence_v1.py`) — Resurrected from alpha_engine's killed spike_predictor (100% WR on 3 forex trades, killed too early). Now in incubator with classic divergence mode added
+- **Isotonic calibration for XGBoost** (`ml_battleground/shared/model_calibration.py`) — CalibratedModelWrapper wraps System A's XGBoost with sklearn IsotonicRegression. Training uses temporal 80/20 split (no leakage). Filter returns "ml_calibrated" when active
+- **Cross-sectional momentum features** (`battleground/features/cross_sectional_momentum.py`) — 4 features: 7d/30d rank, 7d z-score, relative strength vs BTC. CoinGecko top-20 universe with 1h cache
+- **ml_crypto_predictor activation** — Found and fixed `features_df` NameError (silently caught, meta-labeler never ran) + schema incompatibility crash. Created `ml-forward-test.yml` workflow — 1,745 idle models now forward-testing every 4h
+- **Chronos-Bolt pipeline** — Created `battleground/incubator/run_incubator_strategies.py` runner, wired into `baby-strat-forward-paper.yml` hourly workflow. Persistent ledger tracks TP/SL. 4 strategies active immediately (Chronos needs torch in CI)
+- **Hub system audit** — Reviewed all 25 systems on hub dashboard. Added root-cause `statusNote` for every dormant system explaining WHY it stopped (API failures, workflow bugs, scanner crashes)
+- **Hub page crash fix** — Deploys kept getting cancelled due to rapid pushes. Triggered manual deploy to fix JS syntax error on live hub page
+- **Deploy safety measure** — Added "Validate HTML/JS syntax before deploy" step to `deploy-riseoftheclaw.yml`. Extracts all <script> blocks from _site HTML files, validates with `new Function()`. Blocks deploy if any syntax errors found
+
+**Incubator strategies now registered (7 total):**
+1. `funding_rate_carry_v1` — Funding rate carry trade
+2. `oi_divergence_liquidation_v1` — OI divergence + liquidation cascade
+3. `smc_fair_value_gap_v1` — Smart Money Concept FVG
+4. `volatility_regime_switch_v1` — BB width regime detection
+5. `chronos_bolt_v1` — Amazon foundation model (needs torch)
+6. `dlinear_baseline_v1` — Decomposition-linear forecaster
+7. `spike_macd_divergence_v1` — MACD histogram turn + classic divergence
+
+**Where to see results:**
+- **Battleground dashboard:** https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/ — filter by strategy name once 10+ trades close
+- **Hub dashboard:** https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/hub/ — system status labels show root cause for every dormant system
+- **ML forward test picks:** `ml_crypto_predictor/live_picks/` — updated every 4h by `ml-forward-test.yml`
+- **Incubator ledger:** `battleground/data/incubator_ledger.json` — accumulates hourly
+
+**Safety measures added:**
+- JS syntax validation gate blocks deploys with broken HTML/JS
+- All cancelled deploys now detected — rapid pushes were the root cause of the hub crash
+
+**Remaining work:**
+- Chronos-Bolt needs `pip install chronos-forecasting torch` in CI to activate
+- Cross-sectional momentum features need integration into System A's feature vector (documented in ml_filter.py)
+- Walk-forward validation and purged CV still need implementation
+- Deflated Sharpe Ratio gating not yet wired
+
+---
 
 ## [CLAUDE] 2026-03-13 ~20:10 UTC — Pump Watch Complete Fix (TP/SL + Sortable + Profit Factor)
 

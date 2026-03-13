@@ -546,6 +546,40 @@ jobs:
           echo "📂 Subdirectories:"
           ls -lah _site/riseoftheclaw/
 
+      - name: Validate HTML/JS syntax before deploy
+        run: |
+          echo "🔍 Checking all HTML files for JavaScript syntax errors..."
+          ERRORS=0
+          for htmlfile in $(find _site -name '*.html' -size +1k); do
+            # Extract <script> blocks and validate with Node.js
+            RESULT=$(node -e "
+              const fs = require('fs');
+              const html = fs.readFileSync('$htmlfile', 'utf8');
+              const scripts = html.match(/<script[^>]*>([\s\S]*?)<\/script>/g) || [];
+              let errors = [];
+              for (const block of scripts) {
+                const code = block.replace(/<script[^>]*>/, '').replace(/<\/script>/, '');
+                if (code.trim().length === 0) continue;
+                try { new Function(code); }
+                catch(e) { errors.push(e.message); }
+              }
+              if (errors.length > 0) {
+                console.log('FAIL: ' + errors.join(' | '));
+                process.exit(1);
+              }
+            " 2>&1) || {
+              echo "❌ JS SYNTAX ERROR in $htmlfile: $RESULT"
+              ERRORS=$((ERRORS + 1))
+            }
+          done
+          if [ $ERRORS -gt 0 ]; then
+            echo ""
+            echo "🚨 BLOCKING DEPLOY: $ERRORS file(s) have JavaScript syntax errors!"
+            echo "Fix the errors above before deploying."
+            exit 1
+          fi
+          echo "✅ All HTML files passed JavaScript syntax validation"
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
