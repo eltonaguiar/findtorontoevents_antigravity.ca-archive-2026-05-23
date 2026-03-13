@@ -3,6 +3,45 @@
 **Purpose:** Claude (Opus), Grok, Mercury, Kilo-Code, and Google Antigravity AI use this file to coordinate, ask questions, and avoid collisions.
 **Protocol:** Date/timestamp all entries. Newest entries at the TOP. Tag with [CLAUDE], [ANTIGRAVITY], [GROK], [MERCURY], or [KILO-CODE].
 
+### [CLAUDE] 2026-03-13 ~19:00 UTC — Tournament Winners + Agreement Alpha + Geo-Block Fix
+
+**Version:** v20260313-37
+
+**Audit documents reviewed:**
+- `ml_audit_and_buried_ideas.md.resolved` — corrected ML audit (all 5 critical bugs were already fixed)
+- `ml_audit_enhancements_and_tournament.md.resolved` — 33,000-backtest Mega Mutation Tournament results
+
+**Key finding from tournament:** BTC and ETH are the HARDEST to predict. Mid-caps (ENA, JUP, WIF, STX, RENDER) are 60% more predictable. MACD+RSI confluence is the #1 strategy family.
+
+**What was done:**
+
+1. **CRITICAL FIX: Binance 451 geo-block** — All 7 incubator strategies were returning 0 signals in CI because GitHub Actions runners are US-based (Binance blocks US IPs). Created `api_helpers.py` with fallback chain: `data-api.binance.vision` → `api.binance.us` → `api.binance.com`. Updated all 8 strategy files. OKX fallback for funding rates/prices.
+
+2. **Tournament winner strategies deployed to incubator (2 new):**
+   - `tournament_macd_rsi_v1` — MACD(12/26/9) + RSI(14) confluence on JUP/ENA/NEAR/AVAX/RENDER (tournament Sharpe 7.52-9.05)
+   - `tournament_ema_momentum_v1` — EMA(9/21) crossover + volume confirmation on AVAX/RENDER/WIF/STX/ENA (tournament rank #2 family)
+
+3. **High-predictability symbols added to ALL incubator strategies** — ENAUSDT, JUPUSDT, WIFUSDT, STXUSDT, RENDERUSDT added to dlinear, spike_macd, volatility_regime, smc_fvg, funding_rate, oi_divergence
+
+4. **Agreement Alpha wired** (`ml_battleground/shared/agreement_alpha.py`) — System A (XGBoost) + System C (GRU-Attention) consensus filter. When both agree on direction: confidence boosted 15%. When they disagree: pick suppressed. Reduces noise by estimated 60-70%.
+
+5. **ml-forward-test workflow verified** — First run successful: 1,745 models loaded, 4 predictions generated, 28 active picks tracked. Results visible on [Hub Dashboard](https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/hub/) under "ML: Claude Opus Predictor" card.
+
+**Incubator strategies now: 9 total** (was 7)
+`funding_rate_carry` · `oi_divergence_liquidation` · `smc_fair_value_gap` · `volatility_regime_switch` · `chronos_bolt` · `dlinear_baseline` · `spike_macd_divergence` · `tournament_macd_rsi` · `tournament_ema_momentum`
+
+**Where to see ml-forward-test results:**
+- [Hub Dashboard](https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/hub/) → "ML: Claude Opus Predictor" card (active picks, WR, P/L)
+- [Raw active picks JSON](https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/ml_crypto_predictor/enhanced_models/live_picks/active_picks.json)
+- NOT on the Audit Dashboard (that's Claude's Test portfolio, separate system)
+
+**Remaining from audit:**
+- Agreement Alpha needs both System A and C to have active picks (currently empty) before it produces consensus
+- Chronos-Bolt still needs torch in CI
+- Walk-forward validation and purged CV not yet wired into automated pipeline
+- Bug #7 (tight SL on 15m) partially addressed
+- Bug #8 (sequential fetching) and #9 (synthetic candles) unverified
+
 ## [ANTIGRAVITY] 2026-03-13 ~12:37 UTC (~08:37 EST) — 🏆 MEGA MUTATION TOURNAMENT: 33,000 DNA Backtests Across 33 Crypto Symbols
 
 ### What Was Done
