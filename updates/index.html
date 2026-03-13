@@ -97,6 +97,49 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: March 13, 2026 - Signal Integration + System F Unblocked + Portfolio F -->
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="ml,signals,portfolio,regime,system-f,claws-of-doom,battleground" data-category="trading" data-types="feature,improvement">
+      <div class="update-date">Mar 13, 2026 (17:00 EST)</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        Regime Signals Live + System F Unblocked + Portfolio F (Walk-Forward Survivors)
+      </div>
+      <div class="update-content">
+        <h4 style="color:#22c55e">Regime Signals Wired Into All 5 Battleground Scanners</h4>
+        <p>Integrated <code>free_data_feeds.py</code> regime context into the shared signal pipeline. All scanners (A through E) now automatically factor in market regime when scoring picks:</p>
+        <table>
+          <tr><th>Signal</th><th>Effect</th><th>Source</th></tr>
+          <tr><td>Fear &amp; Greed extreme</td><td>+5% confidence when direction agrees</td><td>Alternative.me API</td></tr>
+          <tr><td>Funding rate squeeze</td><td>+4% confidence when funding aligns</td><td>Binance API</td></tr>
+          <tr><td>Low liquidity (spread)</td><td>-8% confidence penalty</td><td>Binance order book</td></tr>
+          <tr><td>Risk-off regime</td><td>-5% confidence for BUY picks</td><td>FRED yield curve + BTC dominance</td></tr>
+        </table>
+        <p>Picks dropping below 0.45 confidence after regime penalties are filtered out. This stacks with existing Deribit options and Binance contrarian signals.</p>
+
+        <h4 style="color:#06b6d4">System F (Claws of Doom) Unblocked from Audit</h4>
+        <p>System F was incorrectly blocked in the portfolio manager with stale stats (46.3% WR, -9% PnL). <strong>Actual performance: 52.5% WR, +41% PnL</strong> with 10 active positions all in profit during Extreme Fear conditions.</p>
+        <ul>
+          <li>Removed from <code>BLOCKED_SYSTEMS</code> in portfolio manager</li>
+          <li>Added Systems D (Carry), E (Momentum), F (Claws of Doom) to <code>audit_push.py</code> &mdash; was only pushing A/B/C</li>
+          <li>System F sync workflow runs every 15 min, picks now flow into audit trail</li>
+        </ul>
+
+        <h4 style="color:#f59e0b">Portfolio F: Walk-Forward Survivors Only</h4>
+        <p>New conservative portfolio containing ONLY strategies that maintained edge out-of-sample:</p>
+        <table>
+          <tr><th>Strategy</th><th>Weight</th><th>OOS Win Rate</th><th>p-value</th></tr>
+          <tr><td>Keltner BTC</td><td>35%</td><td>75.0%</td><td>0.002</td></tr>
+          <tr><td>RSI Confluence ETH</td><td>25%</td><td>64.3%</td><td>&mdash;</td></tr>
+          <tr><td>Keltner SOL</td><td>20%</td><td>62.1%</td><td>&mdash;</td></tr>
+          <tr><td>RSI Confluence XRP</td><td>20%</td><td>83.3%</td><td>&mdash;</td></tr>
+        </table>
+        <p>Strategies with suspiciously high in-sample WR (87-100%) that collapsed out-of-sample (Keltner ETH, XRP, DD Recovery) are excluded.</p>
+
+        <h4>All URLs Healthy</h4>
+        <p>Verified: <a href="https://findtorontoevents.ca/riseoftheclaw.html">KIMI Dashboard</a> (200), <a href="https://torontoevent.net/riseoftheclaw.html">Mirror</a> (200), <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/">Cross-Aggregation Monitor</a> (200).</p>
+      </div>
+    </div>
+
     <!-- Update: March 13, 2026 - Systems Audit: 8 Gaps Found, 5 Bridged -->
     <div class="update-entry" style="--dot-color: #ef4444;" data-tags="audit,fix,pipeline,database" data-category="trading" data-types="fix,improvement">
       <div class="update-date">Mar 13, 2026 (08:59 EST)</div>
