@@ -467,7 +467,7 @@ class MetaLabelFilter:
         n_folds = min(3, n_pos, n_neg)
         if n_folds < 2:
             n_folds = 2
-        skf = StratifiedKFold(n_splits=n_folds, shuffle=True, random_state=42)
+        skf = StratifiedKFold(n_splits=n_folds, shuffle=False)
         cv_scores = cross_val_score(clf, X, y, cv=skf, scoring="accuracy")
         mean_cv = float(np.mean(cv_scores))
 

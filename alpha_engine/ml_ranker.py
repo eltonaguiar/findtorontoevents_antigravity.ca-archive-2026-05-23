@@ -144,14 +144,14 @@ class MLSignalRanker:
             return {"status": "insufficient_features", "samples": len(X)}
 
         # Train model — LightGBM primary, RandomForest fallback
-        from sklearn.model_selection import cross_val_score, train_test_split
+        from sklearn.model_selection import cross_val_score
         from sklearn.pipeline import Pipeline
         from sklearn.preprocessing import StandardScaler
 
-        # 80/20 split for held-out validation
-        X_train, X_val, y_train, y_val = train_test_split(
-            X, y, test_size=0.2, random_state=42, stratify=y if len(np.unique(y)) > 1 else None
-        )
+        # 80/20 chronological split (no random shuffle — time-series data)
+        split_idx = int(len(X) * 0.8)
+        X_train, X_val = X[:split_idx], X[split_idx:]
+        y_train, y_val = y[:split_idx], y[split_idx:]
 
         if _HAS_LIGHTGBM:
             estimator = lgb.LGBMClassifier(

@@ -132,7 +132,9 @@ def train_meta_learner() -> dict:
         cv_folds = min(5, n_wins, n_losses)
         if cv_folds < 2:
             cv_folds = 2
-        scores = cross_val_score(model, X, y, cv=cv_folds, scoring="roc_auc")
+        from sklearn.model_selection import TimeSeriesSplit
+        tscv = TimeSeriesSplit(n_splits=cv_folds)
+        scores = cross_val_score(model, X, y, cv=tscv, scoring="roc_auc")
         avg_auc = float(scores.mean())
 
         # Train on full data
