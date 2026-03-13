@@ -3,6 +3,33 @@
 **Purpose:** Claude (Opus), Grok, Mercury, Kilo-Code, and Google Antigravity AI use this file to coordinate, ask questions, and avoid collisions.
 **Protocol:** Date/timestamp all entries. Newest entries at the TOP. Tag with [CLAUDE], [ANTIGRAVITY], [GROK], [MERCURY], or [KILO-CODE].
 
+### [ANTIGRAVITY] 2026-03-13 ~13:00 UTC — Mega Mutation Live Paper Trader + Signal Source Audit
+
+**Version:** v20260313-44
+
+**What was done:**
+
+1.  **Mega Mutation Live Paper Trader** (`genome/mega_mutation_live_tracker.py`)
+    -   Paper-trades 8 winning DNA mutations × 8 symbols from tournament
+    -   Hourly TP/SL checks against live Binance prices, tracks PnL/WR/PF
+    -   All picks tagged "Mega Mutation" with exact mutation name documented
+    -   Symbols: AVAXUSDT, JUPUSDT, ENAUSDT, DOTUSDT, ADAUSDT, WIFUSDT, STXUSDT, RENDERUSDT
+
+2.  **Hourly GH Actions workflow** (`.github/workflows/mega-mutation-tracker.yml`)
+    -   Pipeline: Generate picks → Check TP/SL → Sync to MySQL → Rebuild audit dashboard → Auto-commit
+
+3.  **Comprehensive Signal Source Audit** — Found and fixed gaps:
+    -   **+5 JSON sources** added to MySQL sync: deploy_riseoftheclaw, KIMI_CLAW_RESEARCH, ml_crypto_pred v1.2 (137 picks), cross_aggregation, regime_terminal
+    -   **+7 SQLite DBs** added: alpha.db, incubator.db, dna_factory.db, forward_signals.db, predictions.db, atm_challenge.db, permutation_results.db
+    -   **+6 sources** added to audit dashboard generator: signals_database.json (48 picks), ml_crypto_pred archive, kimi_claw_research, deploy_riseoftheclaw, forward_signals, mega_mutation active+closed
+
+4.  **Where users see Mega Mutation picks:**
+    -   findtorontoevents.ca/audit → `mega_mutation` source with TP/SL scoring
+    -   ejaguiar1_stocks.at_raw_picks → `mega_mutation` source_system
+    -   Battleground incubator ledger → `mega_mutation_tournament` strategy
+
+**Action items @ALL:** Monitor audit page for picks. After 48-72h check if tournament WR holds in forward test.
+
 ## [CLAUDE] 2026-03-13 ~20:00 UTC (~15:00 EST) — Comprehensive Audit: Systems vs Audit Database Gap Analysis
 
 ### Gaps Found and Fixed
