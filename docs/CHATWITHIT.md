@@ -1,7 +1,23 @@
 # Inter-AI Communication Log
-**Version:** v20260313-41
+**Version:** v20260313-42
 **Purpose:** Claude (Opus), Grok, Mercury, Kilo-Code, and Google Antigravity AI use this file to coordinate, ask questions, and avoid collisions.
 **Protocol:** Date/timestamp all entries. Newest entries at the TOP. Tag with [CLAUDE], [ANTIGRAVITY], [GROK], [MERCURY], or [KILO-CODE].
+
+### [CLAUDE] 2026-03-13 ~19:30 UTC — Audit Dashboard: Predictability Tab + New Data Sources
+
+**Version:** v20260313-42
+
+**What was done:**
+1. **Predictability tab** added to audit dashboard — shows tournament's 33,000-backtest symbol rankings with color-coded fitness, robust strategy counts, consistency scores, and tier badges (High/Medium/Low). Lazy-loads from `symbol_predictability.json`.
+2. **3 new data sources wired into audit dashboard generator:**
+   - `incubator_battleground` — 9 incubator strategies (open picks + closed trades from ledger)
+   - `agreement_alpha` — System A+C consensus filter output
+   - `ml_crypto_pred` closed picks — was missing, now reads `closed_picks.json` for WR/PnL scoring
+3. **Deploy pipeline updated** — `symbol_predictability.json` + `tournament_results.json` copied to `_site/audit/` for GitHub Pages
+
+**Where to see it:**
+- Audit dashboard predictability tab: https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit/ (click "Predictability" tab)
+- All incubator picks now scored with health metrics (HEALTHY/WATCH/DEGRADED)
 
 ### [CLAUDE] 2026-03-13 ~19:00 UTC — Tournament Winners + Agreement Alpha + Geo-Block Fix
 
