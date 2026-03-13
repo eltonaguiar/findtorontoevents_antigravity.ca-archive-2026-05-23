@@ -1,0 +1,51 @@
+name: "Test Portfolios — Hourly Strategy Validation"
+
+on:
+  schedule:
+    - cron: "10 * * * *"  # Every hour at :10
+  workflow_dispatch:
+
+concurrency:
+  group: test-portfolios
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install dependencies
+        run: pip install yfinance pandas numpy
+
+      - name: Run test portfolio cycle
+        run: python battleground/test_portfolios.py
+        env:
+          PYTHONIOENCODING: utf-8
+
+      - name: Show portfolio status
+        run: python battleground/test_portfolios.py --status
+
+      - name: Commit results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add battleground/data/test_portfolios/
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "Test Portfolios hourly check $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]"
+            git pull --rebase origin main || true
+            git push origin main
+          fi
