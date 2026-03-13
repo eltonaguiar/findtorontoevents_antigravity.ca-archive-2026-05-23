@@ -27,6 +27,7 @@ from shared.strategy_health import filter_signals_by_health
 from shared.symbol_lock import filter_signals_by_lock
 from shared.revision_marker import check_revision
 from shared.meta_labeler import filter_signals_batch as meta_label_filter
+from shared.external_signals import fetch_external_signals, apply_external_confluence_batch, log_external_signals_summary
 from system_a_filter.strategies import run_all_strategies
 from system_a_filter.proven_aggressive_variants import run_all_aggressive_variants
 from system_a_filter.ml_filter import compute_filter_features, predict
@@ -284,6 +285,11 @@ def scan():
     except Exception as e:
         print(f"  [WARN] Could not load System B regime: {e}")
 
+    # --- External Signal Confluence (Deribit + Binance Contrarian) ---
+    # Fetch once per scan cycle; used later to boost/penalize pick confidence
+    ext_signals = fetch_external_signals()
+    log_external_signals_summary(ext_signals)
+
     # Fetch OHLCV — Primary: 4h (best signal-to-noise), Secondary: 1h
     # 15m removed — too noisy for crypto, destroys profitability via transaction costs
     new_signals = []
@@ -482,6 +488,12 @@ def scan():
                     rr = round(tp_dist_new / new_sl_dist, 2) if new_sl_dist > 0 else 0
                     print(f"  [SL floor] {pair}: SL widened to {min_sl_pct*100:.1f}% minimum")
 
+                # --- RR Gate: Mercury data shows RR>=1.5 lifts WR 39%->68% ---
+                MIN_RR_GATE = 1.5
+                if rr < MIN_RR_GATE:
+                    print(f"    [RR GATE] {pair} {strat_name}: R:R={rr:.2f} < {MIN_RR_GATE} -- skipped")
+                    continue
+
                 # --- Expected return pre-filter (Kimi/Lopez de Prado) ---
                 # E[R] = prob × TP_dist - (1-prob) × SL_dist - costs
                 # Only trade when E[R] > cost × 2 (minimum edge requirement)
@@ -508,6 +520,9 @@ def scan():
                     print(f"    [filtered] {pair}: ML score {ml_score:.3f} < threshold {effective_threshold:.3f}")
                     continue
 
+                # Store ML filter features for future retraining
+                filter_features_list = features.tolist() if hasattr(features, 'tolist') else list(features) if features is not None else None
+
                 sig.update({
                     "take_profit": round(tp, 8),
                     "stop_loss": round(sl, 8),
@@ -522,6 +537,7 @@ def scan():
                     "version": VERSION,
                     "fear_greed": fear_greed,
                     "funding_rate": funding_rates.get(pair, 0.0),
+                    "filter_features": filter_features_list,
                     "timestamp_est": now.astimezone(EST).strftime("%Y-%m-%d %I:%M %p EST"),
                     "pick_reason": (
                         f"{sig.get('strategy', '?')} signal on {sig.get('timeframe', '1h')} "
@@ -549,6 +565,12 @@ def scan():
     # trained RandomForest (>=50 trades) based on closed pick outcomes.
     if new_signals:
         new_signals = meta_label_filter(new_signals, closed, SYSTEM_NAME)
+
+    # --- External Signal Confluence (Deribit + Binance Contrarian) ---
+    # Boost confidence when external signals agree, penalize when they disagree.
+    # Picks whose confidence drops below 0.45 after penalty are removed.
+    if new_signals:
+        new_signals = apply_external_confluence_batch(new_signals, ext_signals)
 
     # Apply market health gate to filter/adjust signals
     raw_count = len(new_signals)
@@ -605,6 +627,20 @@ def scan():
         pass
 
     # Write scan summary for debugging
+    ext_summary = {}
+    if ext_signals:
+        deribit = ext_signals.get("deribit")
+        if deribit:
+            ext_summary["deribit_composite"] = deribit.get("signals", {}).get("composite_signal", "NEUTRAL")
+            ext_summary["deribit_strength"] = deribit.get("signals", {}).get("composite_strength", 0)
+        binance = ext_signals.get("binance")
+        if binance:
+            ext_summary["binance_composites"] = {
+                sym: data.get("signals", {}).get("composite", {}).get("signal", "?")
+                for sym, data in binance.items()
+            }
+        ext_summary["ext_errors"] = ext_signals.get("errors", [])
+
     scan_summary = {
         "timestamp": now.isoformat(),
         "market_health": health.value,
@@ -617,6 +653,7 @@ def scan():
         "sharpe": stats.get("sharpe", 0),
         "drawdown": round(dd, 4),
         "dsr_validated": _dsr_validated,
+        "external_signals": ext_summary,
     }
     with open(os.path.join(DATA_DIR, "scan_summary.json"), "w") as f:
         json.dump(scan_summary, f, indent=2)

@@ -2255,6 +2255,14 @@ def main():
                            killed_strategies=killed_strategies)
         print(f"  Raw signals: {len(new_signals)}")
 
+    # --- RR Gate: Mercury data shows RR>=1.5 lifts WR 39%->68% ---
+    MIN_RR_GATE = 1.5
+    pre_rr = len(new_signals)
+    new_signals = [s for s in new_signals if s.get("risk_reward", 0) >= MIN_RR_GATE]
+    rr_removed = pre_rr - len(new_signals)
+    if rr_removed > 0:
+        print(f"  [RR GATE] Filtered {rr_removed} signals with R:R < {MIN_RR_GATE}")
+
     # Deduplicate against existing picks
     existing_ids = {p["id"] for p in active}
     # Track strategy::symbol pairs to allow different strategies on same symbol

@@ -967,7 +967,7 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
     # ── Risk:Reward gate ─────────────────────────────────────────────────
     # Reject signals with RR < 1.0 (risk exceeds reward — negative expectancy).
     # Boost confidence +10% for signals with RR >= 2.0 (strong reward profile).
-    MIN_RR_GATE = 1.0
+    MIN_RR_GATE = 1.5  # Mercury data: RR>=1.5 lifts WR 39%->68%
     HIGH_RR_BOOST_THRESHOLD = 2.0
     HIGH_RR_BOOST_PCT = 0.10  # 10% confidence boost
     pre_rr = len(signals)

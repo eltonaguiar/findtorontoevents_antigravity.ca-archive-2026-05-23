@@ -66,6 +66,19 @@ MAX_SAME_DIRECTION_CRYPTO = 6    # Max 6 concurrent crypto longs OR shorts (dive
 KELLY_CAP = 0.05  # Max 5% of capital per trade (Kelly capped)
 
 # ---------------------------------------------------------------------------
+# Quick Win 3: Strategy weight overrides for position sizing
+# Maps strategy name -> allocation multiplier (1.0 = default)
+# funding_carry has 8.19 Sharpe but gets flat allocation — scale to 2.5x
+# ---------------------------------------------------------------------------
+STRATEGY_WEIGHT_OVERRIDES: dict[str, float] = {
+    "funding_rate_carry": 2.5,        # 8.19 Sharpe, deserves bigger allocation
+    "funding_carry": 2.5,             # Alias
+    "funding_rate_carry_pro": 2.5,    # Cerebrus enhanced variant
+    "funding_rate_arbitrage": 2.0,    # Related carry strategy, 19-115% annual
+}
+DEFAULT_ALLOCATION = 2000.0  # Base per-pick allocation in dollars
+
+# ---------------------------------------------------------------------------
 # Per-category risk parameters  (stop_loss_pct, take_profit_pct, max_hold_days)
 # These are DEFAULTS — strategies can override with ATR-based TP/SL
 # Tuned from forward-test MFE analysis (Feb 2026):
