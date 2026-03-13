@@ -1647,7 +1647,7 @@ function computeScore(p) {
   const agree = (p.agreement_count ?? 0);
   breakdown.consensus = Math.min(100, agree * 35);
 
-  // 6. No-conflict bonus (20%)
+  // 6. No-conflict bonus (20%) — conflicted picks (opposing LONG/SHORT from different systems) get 0
   breakdown.noConflict = p.has_conflict ? 0 : 100;
 
   // 7. Direction bias penalty — penalize LONG-only systems in bearish/choppy regimes

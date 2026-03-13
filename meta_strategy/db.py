@@ -167,6 +167,17 @@ def _create_tables(conn: sqlite3.Connection) -> None:
         CREATE INDEX IF NOT EXISTS idx_wf_robust ON walkforward_results(is_robust);
         CREATE INDEX IF NOT EXISTS idx_adv_combo ON adversarial_compat(combo_id);
     """)
+
+    # Migrations: add columns that may be missing from older DBs
+    for col, col_type in [
+        ("failure_signature", "TEXT"),
+        ("metrics_at_action", "TEXT"),
+    ]:
+        try:
+            conn.execute(f"ALTER TABLE elimination_log ADD COLUMN {col} {col_type}")
+        except sqlite3.OperationalError:
+            pass  # column already exists
+
     conn.commit()
 
 
