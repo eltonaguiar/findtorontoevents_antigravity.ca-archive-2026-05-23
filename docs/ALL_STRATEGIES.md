@@ -1,8 +1,9 @@
 # ALL STRATEGIES — Central Repository
 
-> **Last updated:** 2026-03-09
-> **Total:** 500+ individual strategies + thousands of meta-permutations across 15+ systems
+> **Last updated:** 2026-03-13
+> **Total:** 500+ individual strategies + thousands of meta-permutations across 15+ systems + 12 mutation variants
 > **Repo:** 5,758 Python files, 29 Pine scripts
+> **Mutation Engine:** `battleground/data/mutation_analysis.json` — tested 12 variants across 12 symbols
 
 This document is the **single source of truth** for every trading strategy in the ecosystem, organized by asset class.
 
@@ -1020,9 +1021,87 @@ Signal Sources ──→  ├─ Crypto ML Edge ──────────�
 
 ---
 
+# PART IX — MUTATION ANALYSIS & PER-SYMBOL RANKINGS (2026-03-13)
+
+---
+
+## 32. ChatGPT Combined V1
+
+**Location:** `battleground/incubator/strategies/chatgpt_combined_v1.py`
+**Trust Tier:** WATCH
+**Source:** YouTube "I gave ChatGPT 4.5 every free TradingView indicator" — MavilimW + Range Filter + Cyberpunk Analyzer + Volume Confirmation
+
+| Component | Indicator | Signal |
+|-----------|-----------|--------|
+| Trend | MavilimW (EMA-of-WMA cascade) | Slope direction |
+| Range | Range Filter (ATR-based) | Breakout confirmation |
+| Momentum | Cyberpunk Analyzer (triple oscillator) | Overbought/oversold |
+| Volume | Volume vs. 20-bar SMA threshold | Conviction filter |
+
+**Signal levels:** SUPER (all 4 agree), STRONG (3/4), WEAK (2/4), NEUTRAL (<2)
+**TP/SL:** ATR-based (1.5-3.0× multiplier)
+
+---
+
+## 33. LuxAlgo Filters
+
+**Location:** `battleground/data/luxalgo_picks.json`
+**Trust Tier:** WATCH → RELIABLE (pending 20+ trades)
+**Performance:** 11 trades, **100% WR**, Sharpe 72.19, +38.30% total PnL
+**Top sub-strategy:** `luxalgo_confluence`
+
+---
+
+## 34. Per-Symbol Best/Worst Strategies (from 758 closed trades)
+
+| Symbol | BEST Strategy | Trades | WR | Avg PnL | WORST Strategy | Trades | WR | Avg PnL |
+|--------|--------------|--------|-----|---------|---------------|--------|-----|---------|
+| BTCUSDT | drawdown_recovery_rsi | 34 | 55.9% | +0.66% | seasonal_factor_rotation | 3 | 0.0% | -1.07% |
+| ETHUSDT | drawdown_recovery_rsi_eth | 26 | 61.5% | +1.11% | order_book_imbalance | 5 | 40.0% | -0.10% |
+| SOLUSDT | mercury2:ensemble | 3 | 66.7% | +2.95% | keltner_sol_v1 | 37 | 67.6% | +0.38% |
+| XRPUSDT | keltner_xrp_v1 | 29 | 55.2% | +0.88% | multi_period_rsi_xrp | 25 | 64.0% | +0.73% |
+| DOGEUSDT | mercury2:ensemble | 3 | 66.7% | +1.67% | — | — | — | — |
+| AVAXUSDT | mercury2:ensemble | 3 | 66.7% | +1.76% | — | — | — | — |
+| LINKUSDT | mercury2:ensemble | 3 | 66.7% | +2.83% | — | — | — | — |
+
+---
+
+## 35. Strategy Mutation Analysis (Mar 13, 2026)
+
+**Methodology:** 12 mutations of top-performing strategies tested against 200 × 4h candles across 12 symbols via Binance API.
+**Data:** `battleground/data/mutation_analysis.json`
+
+### Mutation Leaderboard
+
+| Rank | Mutation | Trades | WR | Avg PnL | Total PnL | Active Symbols | Verdict |
+|------|----------|--------|-----|---------|-----------|----------------|------|
+| 🥇 1 | **RSI Whale Aggressive** (65/35 + vol 1.2x) | 93 | **50.5%** | +1.02% | **+94.57%** | 12 | ✅ **PROMOTE** |
+| 🥈 2 | **Keltner Tight** (EMA15/ATR10/1.0x) | 106 | 49.1% | +0.82% | **+86.91%** | 12 | ✅ **PROMOTE** |
+| 🥉 3 | **Hybrid Keltner+RSI+Vol** | 38 | 47.4% | +1.45% | **+55.23%** | 12 | ✅ Strong |
+| 4 | RSI Whale Base | 39 | 48.7% | +1.14% | +44.25% | 12 | ✅ Good |
+| 5 | Keltner Base (current production) | 48 | 41.7% | +0.68% | +32.43% | 12 | ✅ Baseline |
+| 6 | LuxAlgo MR Base (BB + RSI) | 39 | 51.3% | +0.67% | +26.02% | 12 | ✅ Good |
+| 7 | LuxAlgo MR Tight | 163 | 36.8% | +0.13% | +21.72% | 12 | ⚠️ Low WR |
+| 8 | RSI Whale Conservative | 14 | 50.0% | +1.54% | +21.59% | 7 | ⚠️ Few trades |
+| 9 | Keltner Wide | 18 | 44.4% | +0.79% | +14.29% | 7 | ⚠️ Few trades |
+| 10 | EMA Stack Slow | 105 | 26.7% | -0.99% | **-103.92%** | 12 | ❌ REJECT |
+| 11 | EMA Stack Fast | 248 | 28.6% | -0.46% | **-113.55%** | 12 | ❌ REJECT |
+| 12 | EMA Stack Momentum | 233 | 21.9% | -0.90% | **-210.46%** | 12 | ❌ REJECT |
+
+### Key Mutation Findings
+
+1. **RSI Whale Aggressive (+94.57%) beats Keltner Base (+32.43%) by 3×** — tighter RSI thresholds (65/35 vs 70/30) + lower volume multiplier (1.2x vs 1.5x) generates more trades with better edge
+2. **Keltner Tight outperforms Keltner Base by 2.7×** — EMA 15 + ATR 10 + channel mult 1.0 is more responsive than the current EMA 20 + ATR 14 + mult 1.5
+3. **EMA momentum strategies are universally terrible** — all 3 EMA variants destroyed capital (-103% to -210%). Pure momentum is wrong for current market regime.
+4. **MATICUSDT is toxic** — every strategy loses money on MATIC (worst: -32.72%). Consider excluding from all signal generation.
+5. **NEARUSDT is the hidden gem** — +16-20% on most strategies. Underexplored by current systems.
+
+---
+
 > **Maintenance:** When adding new strategies to any system, update this file.
 >
 > **Related plans:**
 > - [Bundle-Baby Quality Gate](plans/2026-03-04-bundle-baby-quality-gate-discord.md)
 > - [Coinglass DNA Bundle Design](plans/2026-03-03-coinglass-dna-bundle-design.md)
 > - [Baby Strat #2: BTC-SPX Correlation](plans/2026-02-26-baby-strat-2-btcspx-correlation-design.md)
+> - [4-Month Backtest Analysis](BACKTEST_4MONTH_ANALYSIS.md)
