@@ -405,7 +405,7 @@ class InstitutionalResolver:
 
         print(f"  {'#':>2}  {'Dir':5s}  {'Symbol':14s}  {'Conv':>7s}  {'Conf':>5s}  "
               f"{'For':>3s}  {'Vs':>3s}  {'Size':>5s}  {'Groups'}")
-        print(f"  {'─'*2}  {'─'*5}  {'─'*14}  {'─'*7}  {'─'*5}  {'─'*3}  {'─'*3}  {'─'*5}  {'─'*30}")
+        print(f"  {'-'*2}  {'-'*5}  {'-'*14}  {'-'*7}  {'-'*5}  {'-'*3}  {'-'*3}  {'-'*5}  {'-'*30}")
 
         for i, v in enumerate(top, 1):
             groups = ", ".join(f"{k}:{v2:+.2f}" for k, v2 in v["signal_type_breakdown"].items())

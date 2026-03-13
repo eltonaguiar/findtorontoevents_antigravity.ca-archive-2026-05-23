@@ -36,6 +36,19 @@ logging.basicConfig(
 )
 log = logging.getLogger("audit_dashboard")
 
+# ── Trust registry for conflict resolution ──
+try:
+    from cross_aggregation.system_trust_registry import (
+        get_tier, get_vote_weight, resolve_conflict, normalize_system_name
+    )
+    _TRUST_AVAILABLE = True
+except ImportError:
+    _TRUST_AVAILABLE = False
+    def get_tier(s): return "WATCH"
+    def get_vote_weight(s): return 1.0
+    def resolve_conflict(l, s): return ("CONTESTED", "Trust registry unavailable", 0.0)
+    def normalize_system_name(s): return s
+
 
 def _normalize_symbol(sym: str) -> str:
     """Normalize symbol strings so BTC-USD, BTCUSD, BTCUSDT all become BTCUSDT.
@@ -284,25 +297,49 @@ def _health_score(entry: dict) -> str:
 
 
 def _detect_conflicts(active_picks: list) -> list:
-    """Detect symbols with conflicting LONG+SHORT active picks."""
+    """Detect symbols with conflicting LONG+SHORT active picks.
+
+    Enhanced with trust-weighted resolution: each conflict now includes
+    a recommended direction based on the system trust registry.
+    """
     from collections import defaultdict
-    by_symbol = defaultdict(lambda: {"LONG": 0, "SHORT": 0, "strategies": []})
+    by_symbol = defaultdict(lambda: {"LONG": [], "SHORT": [], "strategies": []})
     for p in active_picks:
         sym = _normalize_symbol(p.get("symbol", ""))
         d = p.get("direction", "")
+        sys_name = p.get("source_system", "unknown")
         if sym and d in ("LONG", "SHORT"):
-            by_symbol[sym][d] += 1
+            by_symbol[sym][d].append(sys_name)
             by_symbol[sym]["strategies"].append(p.get("strategy", "unknown"))
 
     conflicts = []
     for sym, info in by_symbol.items():
-        if info["LONG"] > 0 and info["SHORT"] > 0:
+        if info["LONG"] and info["SHORT"]:
+            # Trust-weighted conflict resolution
+            direction, reason, confidence = resolve_conflict(
+                info["LONG"], info["SHORT"]
+            )
+            long_tiers = [get_tier(s) for s in info["LONG"]]
+            short_tiers = [get_tier(s) for s in info["SHORT"]]
+            long_weight = sum(get_vote_weight(s) for s in info["LONG"])
+            short_weight = sum(get_vote_weight(s) for s in info["SHORT"])
+
             conflicts.append({
                 "symbol": sym,
-                "long_count": info["LONG"],
-                "short_count": info["SHORT"],
-                "total": info["LONG"] + info["SHORT"],
+                "long_count": len(info["LONG"]),
+                "short_count": len(info["SHORT"]),
+                "total": len(info["LONG"]) + len(info["SHORT"]),
                 "strategies": info["strategies"][:10],
+                # Trust-enriched fields
+                "recommended_direction": direction,
+                "resolution_reason": reason,
+                "confidence_delta": round(confidence, 3),
+                "long_systems": info["LONG"][:5],
+                "short_systems": info["SHORT"][:5],
+                "long_tiers": long_tiers[:5],
+                "short_tiers": short_tiers[:5],
+                "long_weight": round(long_weight, 1),
+                "short_weight": round(short_weight, 1),
             })
     return conflicts
 
@@ -2850,6 +2887,7 @@ def generate():
             pick["recent_pnl"] = None
             pick["recent_max_dd"] = None
         pick["has_conflict"] = _normalize_symbol(pick.get("symbol", "")) in conflict_symbols
+        pick["trust_tier"] = get_tier(pick.get("source_system", ""))
         # Count how many unique SYSTEMS have the same symbol+direction active
         # (not picks — if one system has 10 picks, that's still 1 system agreeing)
         pick_sym = _normalize_symbol(pick.get("symbol", ""))

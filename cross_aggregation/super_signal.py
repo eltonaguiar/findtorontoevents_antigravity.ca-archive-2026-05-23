@@ -37,6 +37,13 @@ except ImportError:
     AGG_SYSTEMS = {}
     DEMOTED_SYSTEMS = set()
 
+try:
+    from cross_aggregation.system_trust_registry import get_vote_weight, get_tier, TIER_BANNED
+except ImportError:
+    def get_vote_weight(s): return 1.0
+    def get_tier(s): return "WATCH"
+    TIER_BANNED = "BANNED"
+
 
 def _normalize_symbol(s: str) -> str:
     """Normalize symbol to XXXUSDT format."""
@@ -134,6 +141,9 @@ def detect_super_signals(root: pathlib.Path) -> dict:
         best_per_system: Dict[str, Tuple[str, str, dict]] = {}
         for e in entries:
             sys_id = e[0]
+            # Skip BANNED systems entirely (predictions, system A/B/C, ensemble)
+            if get_tier(sys_id) == TIER_BANNED:
+                continue
             if sys_id not in best_per_system:
                 best_per_system[sys_id] = e
             else:
@@ -144,9 +154,31 @@ def detect_super_signals(root: pathlib.Path) -> dict:
                     best_per_system[sys_id] = e
 
         unique_entries = list(best_per_system.values())
-        dir_counter = Counter(e[1] for e in unique_entries)
-        dominant_dir = dir_counter.most_common(1)[0]
-        # Extract per-system strategy names and directions
+        if not unique_entries:
+            continue  # All systems were BANNED
+
+        # Trust-weighted vote counting (replaces raw Counter)
+        # PROVEN systems get 2.0 votes, RELIABLE 1.5, WATCH 1.0, UNTRUSTED 0.3
+        weighted_long = 0.0
+        weighted_short = 0.0
+        raw_long = 0
+        raw_short = 0
+        for e in unique_entries:
+            sys_id, direction = e[0], e[1]
+            weight = get_vote_weight(sys_id)
+            if direction == "LONG":
+                weighted_long += weight
+                raw_long += 1
+            else:
+                weighted_short += weight
+                raw_short += 1
+
+        if weighted_long >= weighted_short:
+            dominant_dir = ("LONG", raw_long)
+        else:
+            dominant_dir = ("SHORT", raw_short)
+
+        # Extract per-system strategy names, directions, and trust tiers
         system_details = []
         for sys_id, entry in best_per_system.items():
             strat = entry[2].get("strategy") or entry[2].get("strategy_name") or ""
@@ -154,14 +186,18 @@ def detect_super_signals(root: pathlib.Path) -> dict:
                 "system": sys_id,
                 "direction": entry[1],
                 "strategy": strat,
+                "trust_tier": get_tier(sys_id),
+                "vote_weight": get_vote_weight(sys_id),
             })
 
         symbol_directions[sym] = {
             "dominant": dominant_dir[0],
             "count": dominant_dir[1],
             "total_systems": len(unique_entries),
-            "long_count": dir_counter.get("LONG", 0),
-            "short_count": dir_counter.get("SHORT", 0),
+            "long_count": raw_long,
+            "short_count": raw_short,
+            "weighted_long": round(weighted_long, 1),
+            "weighted_short": round(weighted_short, 1),
             "systems": list(best_per_system.keys()),
             "system_details": system_details,
         }
