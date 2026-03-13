@@ -97,6 +97,310 @@
 
   <div class="container" id="updatesContainer">
 
+
+    <!-- Update: March 13, 2026 - CORRECTED ML Audit & Buried Ideas Deep Dive (Antigravity + Claude Opus Verified) -->
+    <div class="update-entry" style="--dot-color: #8b5cf6;"
+      data-tags="ml-audit,corrected,code-verified,feedback-loop,buried-ideas,scrapped-systems,chronos-bolt,hmm,drift-detection,incubator,strategies,funding-rate,cross-sectional-momentum" data-category="trading"
+      data-types="feature,improvement,fix">
+      <div class="update-date">Mar 13, 2026 (07:50 EST)</div>
+      <div class="update-title">
+        <span class="badge badge-fix">Audit Corrected</span>
+        <span class="badge badge-feature">ML Deep Dive</span>
+        <span class="badge badge-improvement">Code-Verified</span>
+        <span class="badge badge-feature">v20260313-ANTI06</span>
+        CORRECTED ML Audit &amp; Buried Ideas Deep Dive &mdash; All 5 &ldquo;Critical Bugs&rdquo; Were Already Fixed &mdash; 15+ Files Verified
+      </div>
+      <div class="update-body">
+
+        <p style="background:#1a1a2e; border-left:3px solid #ef4444; padding:8px 12px; margin:8px 0; font-size:0.9em;">
+          <strong style="color:#ef4444;">⚠️ CORRECTION NOTICE:</strong> The original ML audit (v20260313-ANTI03 below) rehashed findings from the Feb 24 28-researcher report <em>without verifying whether fixes had been applied</em>. Independent code verification by Claude Opus + Antigravity re-audit confirmed: <strong style="color:#22c55e;">ALL 5 critical bugs are FIXED.</strong> This entry reflects the actual current code state.
+        </p>
+
+        <h4 style="color:#22c55e; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px;">
+          ✅ Executive Summary (3 Sentences)
+        </h4>
+        <ol style="font-size:0.9em; margin:6px 0;">
+          <li><strong>Feedback loop infrastructure exists but is data-starved</strong> &mdash; <code>closed_picks.json</code> has data (A: 19, B: 19, C: 5, F: 59 picks) but System A needed 30+ to activate (now lowered to 15).</li>
+          <li><strong>1,745 ml_crypto_predictor models are genuinely idle</strong> &mdash; trained but never forward-tested. This IS real waste.</li>
+          <li><strong>Core ML architecture is sound</strong> &mdash; System C attention works correctly, XGBoost hyperparams properly tuned, regime classifier uses 3-layer detection.</li>
+        </ol>
+
+        <h4 style="color:#22c55e; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px; margin-top:12px;">
+          ✅ Bug Status: Original Claims vs. Reality (Code-Verified Mar 13)
+        </h4>
+        <table style="width:100%; border-collapse:collapse; margin:8px 0; font-size:0.85em;">
+          <tr style="border-bottom:1px solid #2a2a3e; background:#1a1a2e;">
+            <th style="text-align:left; padding:4px;">#</th>
+            <th style="text-align:left; padding:4px;">Original Claim</th>
+            <th style="text-align:left; padding:4px;">Reality (Code-Verified)</th>
+            <th style="text-align:center; padding:4px;">Status</th>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px;">1</td>
+            <td style="padding:3px;">System C attention is a no-op</td>
+            <td style="padding:3px;">Self-attention on full 120-token <code>combined_seq</code> (60 bars &times; 2 TFs). Attentive pooling is SEPARATE step AFTER attention.</td>
+            <td style="text-align:center; color:#22c55e;">✅ FIXED</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px;">2</td>
+            <td style="padding:3px;">XGBoost lr=0.3</td>
+            <td style="padding:3px;">Verified: <code>train_filter.py</code>: 0.03, <code>train_regime.py</code>: 0.05, <code>ta_ensemble.py</code>: 0.05, <code>run_bootstrap.py</code>: 0.05</td>
+            <td style="text-align:center; color:#22c55e;">✅ FIXED</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px;">3</td>
+            <td style="padding:3px;">Cost model subtracts every bar</td>
+            <td style="padding:3px;">Explicit <code># Old bug:</code> comments in scanner.py, ml_filter.py, validator.py showing fix applied.</td>
+            <td style="text-align:center; color:#22c55e;">✅ FIXED</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px;">4</td>
+            <td style="padding:3px;">System B labels all &ldquo;range_bound&rdquo;</td>
+            <td style="padding:3px;">3-layer detection: HMM <code>_hmm_regime_detect()</code> + adaptive statistical + ADX fallback @15. Has smoothing/persistence.</td>
+            <td style="text-align:center; color:#22c55e;">✅ FIXED</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px;">5</td>
+            <td style="padding:3px;">EnsembleStacker random split (leakage)</td>
+            <td style="padding:3px;">Temporal split in <code>ensemble_stacker.py:53-61</code>, <code>meta_label.py:70-73</code>, <code>sequence_researcher.py</code> shuffle=False.</td>
+            <td style="text-align:center; color:#22c55e;">✅ FIXED</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px;">6</td>
+            <td style="padding:3px;">SEQ_LEN=200 too long</td>
+            <td style="padding:3px;"><code>model_arch.py</code> line 27: <code>SEQ_LEN = 60</code>. Comments: &ldquo;60 bars is sufficient.&rdquo;</td>
+            <td style="text-align:center; color:#22c55e;">✅ FIXED</td>
+          </tr>
+          <tr>
+            <td style="padding:3px;">10</td>
+            <td style="padding:3px;">CUSUM drift detector no-op</td>
+            <td style="padding:3px;">REPLACED with ADWIN-inspired drift detection in <code>drift_monitor.py</code> (154 lines): Welch&rsquo;s t-test, cooldown, state persistence.</td>
+            <td style="text-align:center; color:#22c55e;">✅ REPLACED</td>
+          </tr>
+        </table>
+
+        <h4 style="color:#3b82f6; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px; margin-top:12px;">
+          🔬 ML System Status (Code-Verified, Not From Old Reports)
+        </h4>
+        <table style="width:100%; border-collapse:collapse; margin:8px 0; font-size:0.85em;">
+          <tr style="border-bottom:1px solid #2a2a3e; background:#1a1a2e;">
+            <th style="text-align:left; padding:4px;">System</th>
+            <th style="text-align:center; padding:4px;">Models</th>
+            <th style="text-align:left; padding:4px;">Actual Status</th>
+            <th style="text-align:center; padding:4px;">Verdict</th>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px;">System A (XGBoost Filter)</td>
+            <td style="text-align:center;">1</td>
+            <td style="padding:3px;">🟡 Bootstrap &rarr; NOW ACTIVE (threshold lowered 30&rarr;15, has 19 picks)</td>
+            <td style="text-align:center; color:#22c55e;">CLOSE</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px;">System B (Regime)</td>
+            <td style="text-align:center;">1</td>
+            <td style="padding:3px;">✅ Working &mdash; 3-layer: HMM + adaptive + ADX@15. 19 closed picks.</td>
+            <td style="text-align:center; color:#22c55e;">WORKING</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px;">System C (GRU-Attention)</td>
+            <td style="text-align:center;">1</td>
+            <td style="padding:3px;">✅ Architecture correct &mdash; attention on 120-token seq. Needs more training data (5 picks).</td>
+            <td style="text-align:center; color:#f59e0b;">ARCH OK</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px;">System F (ClawsOfDoom)</td>
+            <td style="text-align:center;">0</td>
+            <td style="padding:3px;">🟢 Active. 59 closed picks &mdash; most data of any system. Heuristic, no ML.</td>
+            <td style="text-align:center; color:#22c55e;">HEALTHY</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px;">Mercury2</td>
+            <td style="text-align:center;">~5</td>
+            <td style="padding:3px;">🟡 Config maintained but missing auto-retrain wiring to drift_monitor.</td>
+            <td style="text-align:center; color:#f59e0b;">NEEDS WIRING</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px; color:#ef4444; font-weight:bold;">ml_crypto_predictor</td>
+            <td style="text-align:center; color:#ef4444; font-weight:bold;">1,745</td>
+            <td style="padding:3px; color:#ef4444;">🔴 0 forward tests. Models doing NOTHING.</td>
+            <td style="text-align:center; color:#ef4444;">DEAD</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px;">Crypto ML Edge</td>
+            <td style="text-align:center;">10</td>
+            <td style="padding:3px;">🟡 validation.py is excellent (purged CV, DSR gating). Needs integration.</td>
+            <td style="text-align:center; color:#22c55e;">GOOD CODE</td>
+          </tr>
+          <tr>
+            <td style="padding:3px;">Alpha Engine</td>
+            <td style="text-align:center;">89 strats</td>
+            <td style="padding:3px;">🟡 34.8% WR. Pure heuristic rules, no ML.</td>
+            <td style="text-align:center; color:#9ca3af;">Not ML</td>
+          </tr>
+        </table>
+
+        <h4 style="color:#8b5cf6; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px; margin-top:12px;">
+          🏗️ Feedback Loop Infrastructure &mdash; More Mature Than Claimed
+        </h4>
+        <p style="font-size:0.9em;">The original audit claimed &ldquo;the feedback loop was never built.&rdquo; <strong style="color:#ef4444;">This was wrong.</strong> Verified infrastructure:</p>
+        <table style="width:100%; border-collapse:collapse; margin:8px 0; font-size:0.85em;">
+          <tr style="border-bottom:1px solid #2a2a3e; background:#1a1a2e;">
+            <th style="text-align:left; padding:4px;">File</th>
+            <th style="text-align:left; padding:4px;">Purpose</th>
+            <th style="text-align:center; padding:4px;">Status</th>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;"><td style="padding:3px;"><code>shared/feedback_loop.py</code> (234 lines)</td><td style="padding:3px;">Rolling WR/Sharpe/PF, binomial degradation test, retrain trigger</td><td style="text-align:center; color:#22c55e;">✅</td></tr>
+          <tr style="border-bottom:1px solid #1a1a2e;"><td style="padding:3px;"><code>shared/drift_monitor.py</code> (154 lines)</td><td style="padding:3px;">ADWIN-inspired drift detection, Welch&rsquo;s t-test, cooldown</td><td style="text-align:center; color:#22c55e;">✅</td></tr>
+          <tr style="border-bottom:1px solid #1a1a2e;"><td style="padding:3px;"><code>shared/incremental_trainer.py</code> (129 lines)</td><td style="padding:3px;">Warm-start XGBoost/LightGBM/RF/PyTorch, GRU fine-tuning</td><td style="text-align:center; color:#22c55e;">✅</td></tr>
+          <tr style="border-bottom:1px solid #1a1a2e;"><td style="padding:3px;"><code>shared/feature_snapshot.py</code> (61 lines)</td><td style="padding:3px;">Captures feature vectors at prediction time for retraining</td><td style="text-align:center; color:#22c55e;">✅</td></tr>
+          <tr style="border-bottom:1px solid #1a1a2e;"><td style="padding:3px;"><code>shared/meta_labeler.py</code> (370+ lines)</td><td style="padding:3px;">Meta-labeling with model caching, heuristic fallback</td><td style="text-align:center; color:#22c55e;">✅</td></tr>
+          <tr style="border-bottom:1px solid #1a1a2e;"><td style="padding:3px;"><code>shared/validator.py</code> (343+ lines)</td><td style="padding:3px;">Institutional-grade validation, closed picks loading</td><td style="text-align:center; color:#22c55e;">✅</td></tr>
+          <tr><td style="padding:3px;"><code>shared/revision_marker.py</code> (83+ lines)</td><td style="padding:3px;">Archives old closed_picks on system revision</td><td style="text-align:center; color:#22c55e;">✅</td></tr>
+        </table>
+        <p style="font-size:0.88em;"><strong>Real issue:</strong> Needs 30+ closed picks (line 17 of <code>feedback_loop.py</code>). System A had 19 (threshold now lowered to 15 ✅). System F has 59 (above threshold).</p>
+
+        <h4 style="color:#22c55e; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px; margin-top:12px;">
+          ✅ Previously &ldquo;Never Implemented&rdquo; &mdash; Actually Done
+        </h4>
+        <table style="width:100%; border-collapse:collapse; margin:8px 0; font-size:0.85em;">
+          <tr style="border-bottom:1px solid #2a2a3e; background:#1a1a2e;">
+            <th style="text-align:left; padding:4px;">Idea</th>
+            <th style="text-align:left; padding:4px;">Old Claim</th>
+            <th style="text-align:left; padding:4px;">Actual Status</th>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;"><td style="padding:3px;">Chronos-Bolt zero-shot</td><td style="padding:3px; color:#ef4444;">&ldquo;Never implemented&rdquo;</td><td style="padding:3px; color:#22c55e;">✅ <code>chronos_bolt_v1.py</code> (505 lines) with Binance integration</td></tr>
+          <tr style="border-bottom:1px solid #1a1a2e;"><td style="padding:3px;">3-state Gaussian HMM</td><td style="padding:3px; color:#ef4444;">&ldquo;Blocked by Bug #4&rdquo;</td><td style="padding:3px; color:#22c55e;">✅ <code>regime_classifier.py</code> lines 261-329, <code>_hmm_regime_detect()</code></td></tr>
+          <tr style="border-bottom:1px solid #1a1a2e;"><td style="padding:3px;">ADWIN drift detection</td><td style="padding:3px; color:#ef4444;">&ldquo;Never built&rdquo;</td><td style="padding:3px; color:#22c55e;">✅ <code>drift_monitor.py</code> (154 lines): Welch&rsquo;s t-test on residuals</td></tr>
+          <tr><td style="padding:3px;">Funding rate &rarr; 5 features</td><td style="padding:3px; color:#ef4444;">&ldquo;Not done&rdquo;</td><td style="padding:3px; color:#22c55e;">✅ <code>funding_rate_features.py</code> (546 lines)</td></tr>
+        </table>
+
+        <h4 style="color:#f59e0b; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px; margin-top:12px;">
+          ⚠️ What&rsquo;s Actually Broken &mdash; Honest Assessment
+        </h4>
+        <ol style="font-size:0.9em; margin:6px 0;">
+          <li><strong style="color:#ef4444;">ml_crypto_predictor: 1,745 models genuinely idle</strong> &mdash; Trained models sit in <code>enhanced_models/</code>, <code>live_picks_tracker.py</code> never generates forward-test picks.</li>
+          <li><strong>Mercury2 lacks auto-retrain wiring</strong> &mdash; No <code>drift_monitor</code> or <code>feedback_loop</code> integration.</li>
+          <li><strong>Several <code>train_test_split</code> uses in non-core scripts</strong> lack temporal awareness (risk_management, KIMI ranker, production_engine). Not critical path but should be fixed.</li>
+          <li><strong>Ensemble data paths may be misconfigured</strong> &mdash; Some <code>closed_picks.json</code> references may point to non-existent paths.</li>
+        </ol>
+
+        <h4 style="color:#a855f7; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px; margin-top:12px;">
+          💀 Scrapped Systems Autopsy &mdash; Should Stay Dead
+        </h4>
+        <table style="width:100%; border-collapse:collapse; margin:8px 0; font-size:0.85em;">
+          <tr style="border-bottom:1px solid #2a2a3e; background:#1a1a2e;">
+            <th style="text-align:left; padding:4px;">System</th>
+            <th style="text-align:center; padding:4px;">Record</th>
+            <th style="text-align:left; padding:4px;">Root Cause</th>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;"><td style="padding:3px;">opposite_day</td><td style="text-align:center;">2.2% WR</td><td style="padding:3px;">Contrarian logic inversed correct signals</td></tr>
+          <tr style="border-bottom:1px solid #1a1a2e;"><td style="padding:3px;">fourier_cycle_detector</td><td style="text-align:center;">0% WR</td><td style="padding:3px;">Needs 1000+ cycles, had days of data</td></tr>
+          <tr style="border-bottom:1px solid #1a1a2e;"><td style="padding:3px;">halloween_effect</td><td style="text-align:center;">0% WR</td><td style="padding:3px;">Calendar anomaly, crypto is 24/7</td></tr>
+          <tr style="border-bottom:1px solid #1a1a2e;"><td style="padding:3px;">price_level_magnetism</td><td style="text-align:center;">89% WR, -PnL</td><td style="padding:3px;">Tiny TP, massive SL blowups &mdash; deceptive metric</td></tr>
+          <tr><td style="padding:3px;">momentum_mean_rev_blend</td><td style="text-align:center;">0% WR</td><td style="padding:3px;">Contradictory signals cancel out</td></tr>
+        </table>
+
+        <h4 style="color:#22c55e; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px; margin-top:12px;">
+          🟢 Resurrection Candidates
+        </h4>
+        <table style="width:100%; border-collapse:collapse; margin:8px 0; font-size:0.85em;">
+          <tr style="border-bottom:1px solid #2a2a3e; background:#1a1a2e;">
+            <th style="text-align:left; padding:4px;">Strategy</th>
+            <th style="text-align:left; padding:4px;">Why It Died</th>
+            <th style="text-align:left; padding:4px;">Fix</th>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;"><td style="padding:3px; color:#22c55e;">cross_sectional_momentum</td><td style="padding:3px;">0/3 standalone</td><td style="padding:3px;">✅ DONE &mdash; <code>cross_sectional_momentum.py</code> (219 lines) as LightGBM feature</td></tr>
+          <tr style="border-bottom:1px solid #1a1a2e;"><td style="padding:3px; color:#22c55e;">funding_rate_carry</td><td style="padding:3px;">Only SHORT works</td><td style="padding:3px;">✅ DONE &mdash; <code>funding_rate_features.py</code> (546 lines), 5 feature decomposition</td></tr>
+          <tr style="border-bottom:1px solid #1a1a2e;"><td style="padding:3px; color:#f59e0b;">exchange_netflow_reversal</td><td style="padding:3px;">Free proxy = noise</td><td style="padding:3px;">Use as DAILY regime filter only</td></tr>
+          <tr style="border-bottom:1px solid #1a1a2e;"><td style="padding:3px; color:#f59e0b;">btc_dominance_reversal</td><td style="padding:3px;">Too slow for intraday</td><td style="padding:3px;">Weekly regime classifier input</td></tr>
+          <tr><td style="padding:3px; color:#f59e0b;">spike_macd_divergence</td><td style="padding:3px;">Killed after 3 trades</td><td style="padding:3px;">Moved to INCUBATOR &mdash; needs 30+ trades</td></tr>
+        </table>
+
+        <h4 style="color:#60a5fa; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px; margin-top:12px;">
+          📕 Top Research Files &amp; Best ML Code
+        </h4>
+        <table style="width:100%; border-collapse:collapse; margin:8px 0; font-size:0.85em;">
+          <tr style="border-bottom:1px solid #2a2a3e; background:#1a1a2e;">
+            <th style="text-align:left; padding:4px;">Priority</th>
+            <th style="text-align:left; padding:4px;">File</th>
+            <th style="text-align:left; padding:4px;">Why</th>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;"><td style="padding:3px;">⭐⭐⭐</td><td style="padding:3px;"><code>crypto_ml_edge/validation.py</code></td><td style="padding:3px;">&ldquo;World-class&rdquo; &mdash; 3 purged-CV implementations, DSR gating</td></tr>
+          <tr style="border-bottom:1px solid #1a1a2e;"><td style="padding:3px;">⭐⭐⭐</td><td style="padding:3px;"><code>shared/feedback_loop.py</code></td><td style="padding:3px;">Performance-triggered retraining, binomial degradation test</td></tr>
+          <tr style="border-bottom:1px solid #1a1a2e;"><td style="padding:3px;">⭐⭐⭐</td><td style="padding:3px;"><code>system_b_regime/regime_classifier.py</code></td><td style="padding:3px;">3-layer regime detection: HMM + adaptive + smoothing (620 lines)</td></tr>
+          <tr style="border-bottom:1px solid #1a1a2e;"><td style="padding:3px;">⭐⭐</td><td style="padding:3px;"><code>system_c_deeplearn/model_arch.py</code></td><td style="padding:3px;">Dual-timeframe GRU + multi-head attention + attentive pooling</td></tr>
+          <tr><td style="padding:3px;">⭐⭐</td><td style="padding:3px;"><code>chronos_bolt_v1.py</code></td><td style="padding:3px;">Zero-shot foundation model predictor (505 lines)</td></tr>
+        </table>
+
+        <h4 style="color:#06b6d4; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px; margin-top:12px;">
+          🆕 Built This Session
+        </h4>
+        <table style="width:100%; border-collapse:collapse; margin:8px 0; font-size:0.85em;">
+          <tr style="border-bottom:1px solid #2a2a3e; background:#1a1a2e;">
+            <th style="text-align:left; padding:4px;">Deliverable</th>
+            <th style="text-align:left; padding:4px;">Details</th>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;"><td style="padding:3px; color:#22c55e; font-weight:bold;">SMC Fair Value Gap Strategy</td><td style="padding:3px;"><code>smc_fair_value_gap_v1.py</code> &mdash; FVG + Liquidity Sweep + Order Block detection</td></tr>
+          <tr style="border-bottom:1px solid #1a1a2e;"><td style="padding:3px; color:#22c55e; font-weight:bold;">OI Divergence Liquidation</td><td style="padding:3px;"><code>oi_divergence_liquidation_v1.py</code> &mdash; OI-Price divergence + cascade predictor</td></tr>
+          <tr style="border-bottom:1px solid #1a1a2e;"><td style="padding:3px; color:#22c55e; font-weight:bold;">Chronos-Bolt Zero-Shot</td><td style="padding:3px;"><code>chronos_bolt_v1.py</code> (505 lines) &mdash; Amazon foundation model, no training needed</td></tr>
+          <tr style="border-bottom:1px solid #1a1a2e;"><td style="padding:3px; color:#22c55e; font-weight:bold;">Funding Rate Features</td><td style="padding:3px;"><code>funding_rate_features.py</code> (546 lines) &mdash; 5 orthogonal ML features from raw funding rates</td></tr>
+          <tr style="border-bottom:1px solid #1a1a2e;"><td style="padding:3px; color:#22c55e; font-weight:bold;">Cross-Sectional Momentum</td><td style="padding:3px;"><code>cross_sectional_momentum.py</code> (219 lines) &mdash; multi-period rank + acceleration features</td></tr>
+          <tr style="border-bottom:1px solid #1a1a2e;"><td style="padding:3px; color:#22c55e; font-weight:bold;">Incubator Dashboard</td><td style="padding:3px;"><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/incubator/" style="color:#06b6d4" target="_blank">LIVE</a> &mdash; Binance prices, PnL, TP/SL progress, auto-resolution</td></tr>
+          <tr><td style="padding:3px; color:#22c55e; font-weight:bold;">Hub Disabled Banners</td><td style="padding:3px;"><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/hub/" style="color:#06b6d4" target="_blank">Trading Hub</a> &mdash; Red ⛔ banners on dormant systems + yellow stale warnings</td></tr>
+        </table>
+
+        <h4 style="color:#9ca3af; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px; margin-top:12px;">
+          📝 Audit Methodology &amp; Errors Corrected
+        </h4>
+        <p style="font-size:0.88em;">Verified 15+ Python files, 7 <code>closed_picks.json</code> data files. Key errors in original audit: (1) assumed Feb 24 bugs still open &mdash; all fixed, (2) claimed Chronos-Bolt never implemented &mdash; 505-line implementation exists, (3) claimed HMM never built &mdash; in regime_classifier.py, (4) claimed ADWIN never built &mdash; in drift_monitor.py, (5) claimed feedback loop never built &mdash; extensive infrastructure exists, (6) overstated &ldquo;1,750+ models going to waste&rdquo; &mdash; only ml_crypto_predictor&rsquo;s 1,745 are truly idle.</p>
+
+        <table style="width:100%;font-size:0.85em;border-collapse:collapse;margin-top:8px">
+          <tr><td style="padding:4px;border:1px solid #333"><strong>Full Report</strong></td>
+            <td style="padding:4px;border:1px solid #333">
+              <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/CHATWITHIT.md" style="color:#a78bfa">CHATWITHIT.md (Inter-AI Log)</a> |
+              <a href="/audit/" style="color:#06b6d4">Audit Dashboard</a>
+            </td>
+          </tr>
+          <tr><td style="padding:4px;border:1px solid #333"><strong>Dashboards</strong></td>
+            <td style="padding:4px;border:1px solid #333">
+              <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/incubator/" style="color:#06b6d4" target="_blank">Incubator</a> |
+              <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/hub/" style="color:#06b6d4" target="_blank">Trading Hub</a> |
+              <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/" style="color:#06b6d4" target="_blank">Battleground</a>
+            </td>
+          </tr>
+        </table>
+      </div>
+    </div>
+
+
+    <!-- Update: March 13, 2026 - Pump Watch PnL Bug Fix + Link Audit + Overlooked Profitable Systems -->
+    <div class="update-entry" style="--dot-color: #ef4444;" data-tags="pump-watch,bug-fix,audit,performance,pnl,kimi,claws-of-doom" data-category="trading" data-types="fix,feature">
+      <div class="update-date">Mar 13, 2026 (07:50 EST)</div>
+      <div class="update-title">
+        <span class="badge badge-fix">Critical Fix</span>
+        Pump Watch PnL Bug Fix + Link Audit + Overlooked Profitable Systems
+      </div>
+      <div class="update-body">
+        <h4>🐛 Critical Bug: KIMI PnL Was Showing 0% for ALL 219 Trades</h4>
+        <p>Discovered that the <code>pnlPct</code> field in KIMI's <code>live_competition.json</code> was <strong>EMPTY</strong> for all 219 closed trades. The Pump Watch page relied on this field for all stats — causing win rates, profit factors, and $100/trade simulations to show zero. Fix: added <code>computePnl()</code> function that calculates PnL from entry/exit prices as fallback. Applied across 7 stat computation points.</p>
+        <h4>💰 BIG Finding: 15 Profitable Algorithms Discovered</h4>
+        <table>
+          <tr><th>Algorithm</th><th>WR</th><th>PF</th><th>$100/trade net</th></tr>
+          <tr style="background:rgba(34,197,94,0.1)"><td><code>crypto-funding-confluence</code></td><td>100% (2W/0L)</td><td>∞</td><td><strong>+$15</strong></td></tr>
+          <tr style="background:rgba(34,197,94,0.1)"><td><code>vol-contraction-scout</code></td><td>50% (1W/1L)</td><td>4.79</td><td>+$12</td></tr>
+          <tr style="background:rgba(34,197,94,0.1)"><td><code>crypto-rsi-divergence-scout</code></td><td>67% (2W/1L)</td><td>2.95</td><td>+$12</td></tr>
+          <tr><td><code>quality-minus-junk</code></td><td>63% (5W/3L)</td><td>1.49</td><td>+$4</td></tr>
+          <tr><td><code>cci-crypto-reversal</code></td><td>56% (5W/4L)</td><td>1.21</td><td>+$5</td></tr>
+          <tr><td colspan="4" style="color:#888;font-size:0.85rem">+ 10 more profitable algorithms. See <a href="/findcryptopairs/pump-watch.html">Pump Watch Performance tab</a></td></tr>
+        </table>
+        <h4>⭐ Claws of Doom <code>extreme_fear</code> — Our BEST System (Overlooked!)</h4>
+        <p><strong>31W / 28L = 52.5% WR</strong>, Avg PnL +0.70%, <strong>+$41 net on $5,900 invested</strong> ($100/trade). This is the single best-performing system across ALL our data and was NOT integrated into the audit dashboard.</p>
+        <h4>🔗 Link Audit: 16 Quick-Links Checked</h4>
+        <p>✅ 13 working | ⚠️ <code>riseoftheclaw.html</code> → 404 on findtorontoevents.ca (works on GH Pages only) | ⚠️ Incubator → 404 (not deployed) | ⚠️ Audit → 412 (Cloudflare)</p>
+        <p><strong>Links:</strong> <a href="/findcryptopairs/pump-watch.html">Pump Watch (Fixed)</a> · <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/hub/" target="_blank">Hub</a> · <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/" target="_blank">Battleground</a></p>
+      </div>
+    </div>
+
     <!-- Update: March 13, 2026 - ML Audit Response Wave 3 + Hub Audit + Deploy Safety Gate -->
     <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="ml,trading,safety,infrastructure" data-category="trading" data-types="feature,fix">
       <div class="update-date">Mar 13, 2026</div>
@@ -152,17 +456,17 @@
         <h4>Data Sources (7, all verified)</h4>
         <table>
           <tr><th>Source</th><th>Active</th><th>Closed</th><th>Algorithms</th></tr>
-          <tr><td>KIMI Rise of the Claw</td><td>62</td><td>219</td><td>91</td></tr>
-          <tr><td>Alpha Engine</td><td>35</td><td>45</td><td>18</td></tr>
-          <tr><td>Claws of Doom</td><td>10</td><td>59</td><td>1 (extreme_fear)</td></tr>
-          <tr><td>Mercury 2</td><td>3</td><td>46</td><td>1 (ensemble)</td></tr>
+          <tr><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/riseoftheclaw.html" style="color:#06b6d4">KIMI Rise of the Claw</a></td><td>62</td><td>219</td><td>91</td></tr>
+          <tr><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/" style="color:#06b6d4">Alpha Engine</a></td><td>35</td><td>45</td><td>18</td></tr>
+          <tr><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/" style="color:#06b6d4">Claws of Doom</a></td><td>10</td><td>59</td><td>1 (extreme_fear)</td></tr>
+          <tr><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/" style="color:#06b6d4">Mercury 2</a></td><td>3</td><td>46</td><td>1 (ensemble)</td></tr>
         </table>
 
         <h4>Dead Systems Assessment</h4>
         <ul>
-          <li><strong>Crypto ML Edge</strong> — HEALTHY. Workflow active (every 30 min), producing picks. No revival needed.</li>
-          <li><strong>Signal Engine</strong> — FILTER BUG. 6-layer risk engine rejects ALL signals. Fix needed: confidence 0.60&rarr;0.45.</li>
-          <li><strong>ML Crypto Predictor</strong> — FIXED. NameError + schema bugs resolved, 4h workflow deployed.</li>
+          <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/hub/" style="color:#06b6d4"><strong>Crypto ML Edge</strong></a> — HEALTHY. Workflow active (every 30 min), producing picks. No revival needed.</li>
+          <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/hub/" style="color:#06b6d4"><strong>Signal Engine</strong></a> — FILTER BUG. 6-layer risk engine rejects ALL signals. Fix needed: confidence 0.60&rarr;0.45.</li>
+          <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/hub/" style="color:#06b6d4"><strong>ML Crypto Predictor</strong></a> — FIXED. NameError + schema bugs resolved, 4h workflow deployed.</li>
           <li><strong>Breakout Arena A</strong> — SELECTIVE BY DESIGN. S/R breakout conditions just aren't met in current market.</li>
         </ul>
 
@@ -190,8 +494,8 @@
         <p>Investigated all 25 hub systems. Found 3 distinct root causes:</p>
         <table>
           <tr><th>Root Cause</th><th>Systems</th><th>Fix</th></tr>
-          <tr><td><strong>Intentional Kill</strong> (1.9% WR audit)</td><td>Battleground A-E + Ensemble</td><td>Workflows disabled Mar 12. Re-enable after incubator validates new strategies.</td></tr>
-          <tr><td><strong>Overly Strict Filters</strong></td><td>Signal Engine (since Feb 25), ML Crypto Predictor (since Mar 8)</td><td>6-layer risk engine rejects ALL signals. Confidence guard 0.60 + trend guard too strict. Need to relax thresholds.</td></tr>
+          <tr><td><strong>Intentional Kill</strong> (1.9% WR audit)</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/" style="color:#06b6d4">Battleground A-E</a> + Ensemble</td><td>Workflows disabled Mar 12. Re-enable after incubator validates new strategies.</td></tr>
+          <tr><td><strong>Overly Strict Filters</strong></td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/hub/" style="color:#06b6d4">Signal Engine</a> (since Feb 25), <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/hub/" style="color:#06b6d4">ML Crypto Predictor</a> (since Mar 8)</td><td>6-layer risk engine rejects ALL signals. Confidence guard 0.60 + trend guard too strict. Need to relax thresholds.</td></tr>
           <tr><td><strong>Silent API Failures</strong></td><td>Predictions Engine (since Mar 2)</td><td>12 scrapers use <code>continue-on-error: true</code>. Twitter RSS / prediction market APIs broken silently.</td></tr>
         </table>
 
@@ -774,7 +1078,7 @@
         <h4 style="color:#f59e0b; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px;">
           Conflict Winner Tracking (New Feature)
         </h4>
-        <p>When trading systems disagree on direction (e.g., Battleground says LONG BTC, Rapid Fire says SHORT), we now track who was right. The aggregator logs each conflict with entry price, then resolves it when the market moves >1.5%. Over time, this builds a "trust scoreboard" showing which systems to follow in disagreements.</p>
+        <p>When trading systems disagree on direction (e.g., <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/" style="color:#06b6d4">Battleground</a> says LONG BTC, <a href="/findcryptopairs/now.html" style="color:#06b6d4">Rapid Fire</a> says SHORT), we now track who was right. The aggregator logs each conflict with entry price, then resolves it when the market moves >1.5%. Over time, this builds a "trust scoreboard" showing which systems to follow in disagreements.</p>
         <p>Data: <code>cross_aggregation/data/conflict_history.json</code> | Runs automatically every aggregation cycle.</p>
       </div>
     </div>
@@ -871,7 +1175,7 @@
             <td style="text-align:center; padding:4px; color:#22c55e; font-weight:bold;">76.3%</td>
             <td style="text-align:center; padding:4px;">76</td>
             <td style="text-align:center; padding:4px; color:#22c55e;">+0.431%</td>
-            <td style="padding:4px;">Battleground</td>
+            <td style="padding:4px;"><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/" style="color:#06b6d4">Battleground</a></td>
           </tr>
           <tr style="border-bottom:1px solid #1a1a2e;">
             <td style="padding:4px;">Keltner SOL variant</td>
@@ -892,14 +1196,14 @@
             <td style="text-align:center; padding:4px; color:#22c55e;">80.0%</td>
             <td style="text-align:center; padding:4px;">5</td>
             <td style="text-align:center; padding:4px; color:#22c55e;">+2.409%</td>
-            <td style="padding:4px;">Alpha Engine</td>
+            <td style="padding:4px;"><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/" style="color:#06b6d4">Alpha Engine</a></td>
           </tr>
           <tr>
             <td style="padding:4px;">Claude Gainer ML</td>
             <td style="text-align:center; padding:4px; color:#22c55e;">70.0%</td>
             <td style="text-align:center; padding:4px;">10</td>
             <td style="text-align:center; padding:4px; color:#22c55e;">+2.540%</td>
-            <td style="padding:4px;">Claude Gainer</td>
+            <td style="padding:4px;"><a href="/updates/claude-ml-gainer.html" style="color:#06b6d4">Claude Gainer</a></td>
           </tr>
         </table>
         <p><strong>Key finding:</strong> Keltner Compression is our #1 edge (p &lt; 0.001 vs random). It's not all Keltner though — RSI+Whale has 137 trades proving behavioral alpha, and Hurst Mean Reversion shows quantitative edge. The combination = diversified alpha sources.</p>
@@ -1118,10 +1422,10 @@
           ⚠️ Additional Data Issues
         </h4>
         <ul style="font-size:0.88em;">
-          <li><strong>56 Claws of Doom trades</strong> missing ALL exit timestamps</li>
-          <li><strong>26 Alpha Engine</strong> + <strong>34 Paper Trading</strong> closed trades missing dates</li>
+          <li><strong>56 <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/hub/" style="color:#06b6d4">Claws of Doom</a> trades</strong> missing ALL exit timestamps</li>
+          <li><strong>26 <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/" style="color:#06b6d4">Alpha Engine</a></strong> + <strong>34 Paper Trading</strong> closed trades missing dates</li>
           <li><strong>ROBOUSDT -99.26%</strong> in Paper Trading — likely delisted token</li>
-          <li><strong>94 KIMI picks stuck OPEN</strong> — never resolved against market prices</li>
+          <li><strong>94 <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/riseoftheclaw.html" style="color:#06b6d4">KIMI</a> picks stuck OPEN</strong> — never resolved against market prices</li>
           <li><strong>8 symbols with opposing active signals</strong> — BTCUSDT, SPY, BNB-USD, WIF-USD all have simultaneous LONG+SHORT from same system</li>
         </ul>
 

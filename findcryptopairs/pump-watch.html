@@ -272,6 +272,18 @@
         return 'crypto';
     }
 
+    // Compute PnL from entry/exit when pnlPct field is empty
+    function computePnl(p) {
+        const stored = parseFloat(p.pnlPct || p.pnl_pct || p.realized_pnl_pct || 0);
+        if (stored !== 0) return stored;
+        const entry = parseFloat(p.entryPrice || p.entry_price || 0);
+        const exit_ = parseFloat(p.exitPrice || p.exit_price || p.currentPrice || p.current_price || 0);
+        if (entry <= 0 || exit_ <= 0) return 0;
+        const dir = (p.signal || p.direction || p.signal_type || 'BUY').toUpperCase();
+        if (dir === 'SELL' || dir === 'SHORT') return ((entry - exit_) / entry) * 100;
+        return ((exit_ - entry) / entry) * 100;
+    }
+
     function fmtPrice(p) {
         p = parseFloat(p) || 0;
         if (p === 0) return '--';
@@ -451,13 +463,14 @@
                 const drought = algo.droughtScans || 0;
                 const cat = classifyAlgo(id);
 
-                // Stats per algorithm
+                // Stats per algorithm — compute PnL from entry/exit when pnlPct is empty
                 let wins = 0, losses = 0, totalPnl = 0, bestTrade = -999, worstTrade = 999;
+                let grossWin = 0, grossLoss = 0;
                 let lastPickTime = '';
                 for (const t of cp) {
-                    const pnl = parseFloat(t.pnlPct || t.pnl_pct || 0);
-                    if (pnl > 0) wins++;
-                    else if (pnl < 0) losses++;
+                    const pnl = computePnl(t);
+                    if (pnl > 0) { wins++; grossWin += pnl; }
+                    else if (pnl < 0) { losses++; grossLoss += Math.abs(pnl); }
                     totalPnl += pnl;
                     if (pnl > bestTrade) bestTrade = pnl;
                     if (pnl < worstTrade) worstTrade = pnl;
@@ -470,10 +483,16 @@
                 }
                 const wr = (wins + losses) > 0 ? (wins / (wins + losses) * 100) : 0;
                 const avgPnl = cp.length > 0 ? totalPnl / cp.length : 0;
+                const profitFactor = grossLoss > 0 ? grossWin / grossLoss : (grossWin > 0 ? Infinity : 0);
+                // $100-per-trade simulation
+                const dollarResult = cp.reduce((sum, t) => sum + 100 * (1 + computePnl(t)/100), 0);
+                const dollarInvested = cp.length * 100;
+                const dollarNet = dollarResult - dollarInvested;
 
                 algoStats.push({
                     id, cat, active: ap.length, closed: cp.length,
                     wins, losses, wr, avgPnl, totalPnl, bestTrade, worstTrade,
+                    grossWin, grossLoss, profitFactor, dollarNet, dollarInvested, dollarResult,
                     drought, isPump: PUMP_ALGOS.includes(id), lastPickTime,
                 });
 
@@ -573,11 +592,11 @@
             withTrades.sort((a,b) => b.wr - a.wr || b.totalPnl - a.totalPnl);
 
             const bestTradeAll = allClosed.reduce((best, t) => {
-                const pnl = parseFloat(t.pnlPct || t.pnl_pct || 0);
+                const pnl = computePnl(t);
                 return pnl > best.pnl ? {sym: t.symbol || t.pair, pnl, algo: t.algo} : best;
             }, {sym: '--', pnl: -999, algo: ''});
             const worstTradeAll = allClosed.reduce((worst, t) => {
-                const pnl = parseFloat(t.pnlPct || t.pnl_pct || 0);
+                const pnl = computePnl(t);
                 return pnl < worst.pnl ? {sym: t.symbol || t.pair, pnl, algo: t.algo} : worst;
             }, {sym: '--', pnl: 999, algo: ''});
 
@@ -589,9 +608,9 @@
                         <div class="perf-item"><div class="label">Win Rate</div><div class="value ${overallWR >= 50 ? 'green' : 'red'}">${overallWR.toFixed(1)}%</div></div>
                         <div class="perf-item"><div class="label">Wins</div><div class="value green">${overallWins}</div></div>
                         <div class="perf-item"><div class="label">Losses</div><div class="value red">${overallLosses}</div></div>
-                        <div class="perf-item"><div class="label">Profit Factor</div><div class="value ${(() => { const gp = allClosed.reduce((s,t) => { const p = parseFloat(t.pnlPct||t.pnl_pct||0); return p > 0 ? s + p : s; }, 0); const gl = Math.abs(allClosed.reduce((s,t) => { const p = parseFloat(t.pnlPct||t.pnl_pct||0); return p < 0 ? s + p : s; }, 0)); return gp / Math.max(gl, 0.01) >= 1 ? 'green' : 'red'; })()}">${(() => { const gp = allClosed.reduce((s,t) => { const p = parseFloat(t.pnlPct||t.pnl_pct||0); return p > 0 ? s + p : s; }, 0); const gl = Math.abs(allClosed.reduce((s,t) => { const p = parseFloat(t.pnlPct||t.pnl_pct||0); return p < 0 ? s + p : s; }, 0)); return (gp / Math.max(gl, 0.01)).toFixed(2); })()}</div></div>
+                        <div class="perf-item"><div class="label">Profit Factor</div><div class="value ${(() => { const gp = allClosed.reduce((s,t) => { const p = computePnl(t); return p > 0 ? s + p : s; }, 0); const gl = Math.abs(allClosed.reduce((s,t) => { const p = computePnl(t); return p < 0 ? s + p : s; }, 0)); return gp / Math.max(gl, 0.01) >= 1 ? 'green' : 'red'; })()}">${(() => { const gp = allClosed.reduce((s,t) => { const p = computePnl(t); return p > 0 ? s + p : s; }, 0); const gl = Math.abs(allClosed.reduce((s,t) => { const p = computePnl(t); return p < 0 ? s + p : s; }, 0)); return (gp / Math.max(gl, 0.01)).toFixed(2); })()}</div></div>
                         <div class="perf-item"><div class="label">Avg PnL</div><div class="value ${overallPnl >= 0 ? 'green' : 'red'}">${overallPnl >= 0 ? '+' : ''}${(overallPnl / Math.max(totalClosed,1)).toFixed(2)}%</div></div>
-                        <div class="perf-item"><div class="label">$100/Pick P&L</div><div class="value ${overallPnl >= 0 ? 'green' : 'red'}">$${overallPnl.toFixed(2)}</div></div>
+                        <div class="perf-item"><div class="label">$100/trade</div><div class="value ${(() => { const d = algoStats.reduce((s,a) => s + a.dollarNet, 0); return d >= 0 ? 'green' : 'red'; })()}">${(() => { const d = algoStats.reduce((s,a) => s + a.dollarNet, 0); return (d >= 0 ? '+' : '') + '$' + d.toFixed(0); })()}</div></div>
                         <div class="perf-item"><div class="label">Active Picks</div><div class="value blue">${totalActive}</div></div>
                     </div>
                     <div style="margin-top:12px;font-size:0.8rem;color:#888;">
@@ -602,28 +621,19 @@
 
             document.getElementById('perf-body').innerHTML = withTrades.map((a, i) => {
                 const avgPnl = a.totalPnl / a.closed;
-                const grossProfit = a.totalPnl > 0 ? a.wins * Math.abs(avgPnl) : 0;
-                const grossLoss = a.losses > 0 ? Math.abs(a.totalPnl - grossProfit) : 0.01;
-                // Better PF: sum of winning pnl / abs(sum of losing pnl)
-                const pf = (() => {
-                    const picks = (window._allPicks || []).filter(p => p.algo === a.id && p.closed);
-                    const gp = picks.reduce((s,p) => { const v = parseFloat(p.pnlPct||p.pnl_pct||0); return v > 0 ? s+v : s; }, 0);
-                    const gl = Math.abs(picks.reduce((s,p) => { const v = parseFloat(p.pnlPct||p.pnl_pct||0); return v < 0 ? s+v : s; }, 0));
-                    return gl > 0 ? (gp/gl).toFixed(2) : gp > 0 ? '∞' : '--';
-                })();
-                const dollarPnl = a.totalPnl; // $100/pick means each % = $1
-                return `<tr style="cursor:pointer" data-algo="${a.id}" onclick="showPickDetail(this)">
+                const pfStr = a.profitFactor === Infinity ? '∞' : a.profitFactor.toFixed(2);
+                return `<tr style="cursor:pointer;${a.dollarNet > 0 ? 'background:rgba(34,197,94,0.05);' : ''}" data-algo="${a.id}" onclick="showPickDetail(this)">
                     <td>${i+1}</td>
                     <td>${a.id}</td>
                     <td class="pnl-pos">${a.wins}</td>
                     <td class="pnl-neg">${a.losses}</td>
                     <td class="${a.wr >= 50 ? 'pnl-pos' : 'pnl-neg'}">${a.wr.toFixed(1)}%</td>
                     <td class="${avgPnl >= 0 ? 'pnl-pos' : 'pnl-neg'}">${avgPnl >= 0 ? '+' : ''}${avgPnl.toFixed(2)}%</td>
-                    <td class="${parseFloat(pf) >= 1 ? 'pnl-pos' : 'pnl-neg'}" title="Profit Factor: gross wins / gross losses">${pf}</td>
+                    <td class="${a.profitFactor >= 1 ? 'pnl-pos' : 'pnl-neg'}" style="font-weight:600" title="Profit Factor">${pfStr}</td>
                     <td class="pnl-pos">${a.bestTrade !== -999 ? '+' + a.bestTrade.toFixed(2) + '%' : '--'}</td>
                     <td class="pnl-neg">${a.worstTrade !== 999 ? a.worstTrade.toFixed(2) + '%' : '--'}</td>
                     <td class="${a.totalPnl >= 0 ? 'pnl-pos' : 'pnl-neg'}">${a.totalPnl >= 0 ? '+' : ''}${a.totalPnl.toFixed(2)}%</td>
-                    <td class="${dollarPnl >= 0 ? 'pnl-pos' : 'pnl-neg'}">${dollarPnl >= 0 ? '+' : ''}$${dollarPnl.toFixed(2)}</td>
+                    <td class="${a.dollarNet >= 0 ? 'pnl-pos' : 'pnl-neg'}" style="font-weight:600">${a.dollarNet >= 0 ? '+' : ''}$${a.dollarNet.toFixed(0)}</td>
                 </tr>`;
             }).join('') || '<tr><td colspan="11" style="text-align:center;color:#888">No closed trades yet</td></tr>';
 
@@ -889,10 +899,14 @@
         const picks = (window._allPicks || []).filter(p => p.algo === algo);
         const active = picks.filter(p => !p.closed);
         const closed = picks.filter(p => p.closed);
-        const wins = closed.filter(p => (parseFloat(p.pnlPct || p.pnl_pct || 0)) > 0).length;
-        const losses = closed.length - wins;
+        const wins = closed.filter(p => computePnl(p) > 0).length;
+        const losses = closed.filter(p => computePnl(p) < 0).length;
         const wr = closed.length > 0 ? (wins / closed.length * 100).toFixed(1) : '--';
-        const totalPnl = closed.reduce((s, p) => s + parseFloat(p.pnlPct || p.pnl_pct || 0), 0);
+        const totalPnl = closed.reduce((s, p) => s + computePnl(p), 0);
+        const grossW = closed.reduce((s, p) => { const x = computePnl(p); return s + (x > 0 ? x : 0); }, 0);
+        const grossL = closed.reduce((s, p) => { const x = computePnl(p); return s + (x < 0 ? Math.abs(x) : 0); }, 0);
+        const pf = grossL > 0 ? (grossW / grossL).toFixed(2) : (grossW > 0 ? '∞' : '--');
+        const dolNet = closed.reduce((s, p) => s + 100 * (1 + computePnl(p)/100), 0) - closed.length * 100;
 
         const modal = document.createElement('div');
         modal.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.8);z-index:1000;display:flex;align-items:center;justify-content:center;';
@@ -900,7 +914,7 @@
 
         let picksHtml = picks.slice(0, 20).map(p => {
             const sym = p.symbol || p.pair || '';
-            const pnl = parseFloat(p.pnlPct || p.pnl_pct || 0);
+            const pnl = computePnl(p);
             const dir = detectDirection(p);
             let dt = '';
             try { dt = new Date(p.timestamp || p.entryDate || p.created_at || '').toLocaleString('en-US', {timeZone:'America/New_York', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'}); } catch(e) {}
@@ -923,7 +937,9 @@
                 <div class="perf-item"><div class="label">Win Rate</div><div class="value ${parseFloat(wr)>=50?'green':'red'}">${wr}%</div></div>
                 <div class="perf-item"><div class="label">Wins</div><div class="value green">${wins}</div></div>
                 <div class="perf-item"><div class="label">Losses</div><div class="value red">${losses}</div></div>
+                <div class="perf-item"><div class="label">Profit Factor</div><div class="value ${parseFloat(pf)>=1?'green':'red'}">${pf}</div></div>
                 <div class="perf-item"><div class="label">Total PnL</div><div class="value ${totalPnl>=0?'green':'red'}">${totalPnl>=0?'+':''}${totalPnl.toFixed(2)}%</div></div>
+                <div class="perf-item"><div class="label">$100/trade</div><div class="value ${dolNet>=0?'green':'red'}">${dolNet>=0?'+':''}$${dolNet.toFixed(0)}</div></div>
                 <div class="perf-item"><div class="label">Active</div><div class="value blue">${active.length}</div></div>
                 <div class="perf-item"><div class="label">Closed</div><div class="value">${closed.length}</div></div>
             </div>
