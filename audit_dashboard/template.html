@@ -1442,7 +1442,7 @@ const colTips = {
   'timestamp': 'Time the signal was generated (Eastern Time).',
   'exit_reason': 'Why the trade was closed: TP (take profit hit), SL (stop loss hit), or TIME (max hold period expired).',
   'sl_remaining_pct': 'SL Buf% = Safety buffer before Stop Loss is hit. Higher = more room.',
-  'score': 'Score = Composite pick quality (0-100). Weights: Strategy 25%, Signal 20%, Freshness 20%, Fwd Perf 15%, Consensus 10%, No-Conflict 10%. Then Trust Tier + Time Decay applied. Analysis (Mar 9 2026 EST): Trading only systems with WR>=50% yields 55.5% WR and +296% total PnL vs -10,547% for all picks. Score is MORE predictive than raw confidence.',
+  'score': 'Score = Composite pick quality (0-100). Weights: Strategy 25%, Signal 20%, Freshness 15%, Fwd Perf 15%, Consensus 15%, No-Conflict 10%. Then Trust Tier (auto-computed from system WR) + Time Decay applied. Systems with 60%+ WR and PF>2 get RELIABLE (0.9x), 50%+ WR gets WATCH (0.7x). Score is MORE predictive than raw confidence.',
   'rr_ratio': 'R:R = Reward-to-Risk ratio. Distance to TP ÷ Distance to SL. Higher = more reward per unit of risk. A good trade has R:R ≥ 1.5.',
   'bt_win_rate': 'BT WR% = Backtest win rate from historical closed trades for this strategy. Based on actual imported trade data.',
   'bt_profit_factor': 'BT PF = Backtest Profit Factor. Total winning PnL ÷ Total losing PnL. PF > 1.0 = profitable strategy, PF > 2.0 = strong.',
@@ -1726,8 +1726,13 @@ const _TRUST_PROBATION = {
 };
 const _TRUST_PROVEN_SYSTEMS = {
   'battleground': {w: 1.0, reason: '$1K→$5,655 (388 trades, 60.6% WR)', bestWR: '72.9%', bestStrat: 'Keltner BTC'},
-  'alpha_engine': {w: 0.8, reason: '$1K→$1,289 (43 trades, 67.4% WR)', bestWR: '75.7%', bestStrat: 'Connors RSI-2'},
-  'ml_claws_of_doom': {w: 0.7, reason: '$1K→$1,101 (56 trades, 50% WR)', bestWR: '50%', bestStrat: 'ML Claws'},
+  'alpha_engine': {w: 0.85, reason: '$1K→$1,289 (43 trades, 67.4% WR)', bestWR: '75.7%', bestStrat: 'Connors RSI-2'},
+  'luxalgo_filters': {w: 0.95, reason: '92.9% WR across 14 trades, PF 29.84 — 5-filter confluence engine'},
+  'claude_gainer': {w: 0.75, reason: '56.2% WR across 35 trades, PF 2.23'},
+  'claude_gainer_ml_perf': {w: 0.75, reason: '70% WR across 10 trades, PF 3.23'},
+  'crypto_ml_edge': {w: 0.70, reason: '100% WR across 7 trades — small sample, promising'},
+  'ml_bg_system_f': {w: 0.70, reason: '54% WR across 63 trades, PF 1.26 — ML Claws of Doom'},
+  'ml_claws_of_doom': {w: 0.70, reason: '$1K→$1,101 (56 trades, 50% WR)', bestWR: '50%', bestStrat: 'ML Claws'},
 };
 const _TRUST_PROVEN_STRATEGIES = {
   'crypto_vwap_deviation_reversion': {w: 1.0, reason: '+332% total P&L'},
@@ -1785,7 +1790,21 @@ function getTrustTier(p) {
   for (const [k, v] of Object.entries(_TRUST_PROVEN_SYSTEMS)) {
     if (sys.includes(k)) return {tier: 'PROVEN', ...v};
   }
-  return {tier: 'SANDBOX', w: 0.25, reason: 'Unproven — needs 50+ closed trades'};
+  // 4. Auto-trust: compute trust from live system data instead of hard-coding 0.25
+  //    Systems with enough data and decent WR shouldn't be crushed to 25%
+  if (D && D.systems) {
+    const sysData = D.systems.find(s => s.name === p.source_system);
+    if (sysData && (sysData.closed_picks || 0) >= 5) {
+      const wr = sysData.win_rate || 0;
+      const pf = sysData.profit_factor || 0;
+      if (wr >= 60 && pf >= 2.0) return {tier: 'RELIABLE', w: 0.90, reason: `Auto: ${wr.toFixed(0)}% WR, PF ${pf.toFixed(1)} (${sysData.closed_picks} trades)`};
+      if (wr >= 55 && pf >= 1.5) return {tier: 'RELIABLE', w: 0.80, reason: `Auto: ${wr.toFixed(0)}% WR, PF ${pf.toFixed(1)} (${sysData.closed_picks} trades)`};
+      if (wr >= 50) return {tier: 'WATCH', w: 0.70, reason: `Auto: ${wr.toFixed(0)}% WR (${sysData.closed_picks} trades) — edge detected`};
+      if (wr >= 45) return {tier: 'WATCH', w: 0.55, reason: `Auto: ${wr.toFixed(0)}% WR (${sysData.closed_picks} trades) — marginal edge`};
+      return {tier: 'SANDBOX', w: 0.40, reason: `Auto: ${wr.toFixed(0)}% WR (${sysData.closed_picks} trades) — below threshold`};
+    }
+  }
+  return {tier: 'SANDBOX', w: 0.35, reason: 'Unproven — insufficient closed trades for auto-trust'};
 }
 
 function computeScore(p) {
@@ -1831,8 +1850,12 @@ function computeScore(p) {
   const agree = (p.agreement_count ?? 0);
   breakdown.consensus = Math.min(100, agree * 35);
 
-  // 6. No-conflict bonus (20%) — conflicted picks (opposing LONG/SHORT from different systems) get 0
-  breakdown.noConflict = p.has_conflict ? 0 : 100;
+  // 6. No-conflict bonus (10%) — conflicted picks (opposing LONG/SHORT from different systems) get reduced score
+  //    NOTE: Reduced from 20% weight to 10% and softened penalty. Previously this was 20% weight
+  //    AND a separate 0.7x multiplier at the end = ~44% total reduction. That's too harsh.
+  //    Many top picks (BTC, ETH, SOL) naturally have conflicting signals from different systems.
+  //    Now: conflicted picks get 30 (not 0), and no separate multiplier.
+  breakdown.noConflict = p.has_conflict ? 30 : 100;
 
   // 7. Direction bias penalty — penalize LONG-only systems in bearish/choppy regimes
   // Uses _marketRegime computed in renderPicks from aggregate PnL of active picks
@@ -1868,14 +1891,17 @@ function computeScore(p) {
   breakdown.entryDrift = Math.round(entryDrift * 100);
 
   // Weighted composite (raw, before trust tier)
-  // Weights: strategy 20%, signal 20%, freshness 20%, forward 10%, consensus 10%, noConflict 20%
+  // Weights: strategy 25%, signal 20%, freshness 15%, forward 15%, consensus 15%, noConflict 10%
+  // Changed from: strategy 20%, signal 20%, freshness 20%, forward 10%, consensus 10%, noConflict 20%
+  // Rationale: forward perf and consensus are the most predictive of outcomes.
+  //            noConflict reduced because conflicts are common with multi-system setups.
   const rawTotal = Math.round(
-    breakdown.strategy * 0.20 +
+    breakdown.strategy * 0.25 +
     breakdown.signal * 0.20 +
-    breakdown.freshness * 0.20 +
-    breakdown.forward * 0.10 +
-    breakdown.consensus * 0.10 +
-    breakdown.noConflict * 0.20
+    breakdown.freshness * 0.15 +
+    breakdown.forward * 0.15 +
+    breakdown.consensus * 0.15 +
+    breakdown.noConflict * 0.10
   );
 
   // Apply trust tier multiplier
@@ -1893,11 +1919,13 @@ function computeScore(p) {
     : decayAge <= 24 ? 0.70 : decayAge <= 36 ? 0.55 : decayAge <= 48 ? 0.40 : 0.25;
   const afterDecay = Math.round(afterTrust * timeDecay);
 
-  // 9. Conflict penalty — 30% score reduction for picks with opposing LONG/SHORT signals
-  const conflictPenalty = p.has_conflict ? 0.7 : 1.0;
-  breakdown.conflictPenalty = Math.round(conflictPenalty * 100);
+  // 9. Conflict penalty — REMOVED separate 0.7x multiplier
+  //    Was double-dipping: noConflict component (10% weight) already handles this.
+  //    Previous 0.7x multiplier + noConflict=0 was a ~44% total reduction,
+  //    crushing even PROVEN picks from 67 → 47. Now handled solely via noConflict component.
+  breakdown.conflictPenalty = 100; // No separate multiplier
 
-  const adjustedTotal = Math.round(afterDecay * (dirPenalty || 1.0) * (entryDrift || 1.0) * conflictPenalty);
+  const adjustedTotal = Math.round(afterDecay * (dirPenalty || 1.0) * (entryDrift || 1.0));
   breakdown.timeDecay = Math.round(timeDecay * 100);
 
   return { score: Math.max(0, Math.min(100, adjustedTotal)), breakdown };
