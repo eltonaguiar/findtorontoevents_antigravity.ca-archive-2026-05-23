@@ -29,9 +29,9 @@
 | 2 | Predictability tab: forward test tracking/proof | User request + Antigravity | Done |
 | 3 | Fix KIMI `predict_win_probability()` bug | ML Audit Phase 2 | Already fixed (method at ml_signal_ranker.py:357) |
 | 4 | Fix ML Battleground C architecture mismatch (hidden 64 vs 128) | ML Audit Phase 2 | Already fixed (all files use 128 consistently) |
-| 5 | Wire Deribit DVOL + put/call into regime detection | ML Audit Phase 1 | Pending |
-| 6 | Wire Binance long/short ratio as contrarian signal | ML Audit Phase 1 | Pending |
-| 7 | Scale funding_carry allocation to 30-40% | ML Audit Phase 1 | Pending |
+| 5 | Wire Deribit DVOL + put/call into regime detection | ML Audit Phase 1 | Already done (external_signals.py v47) |
+| 6 | Wire Binance long/short ratio as contrarian signal | ML Audit Phase 1 | Already done (external_signals.py v47) |
+| 7 | Scale funding_carry allocation to 30-40% | ML Audit Phase 1 | Partially done (2.5x weight in alpha_engine/config.py) |
 | 8 | Chronos-Bolt needs torch in CI | Remaining from audit | Blocked (CI dependency) |
 | 9 | Walk-forward validation not automated in pipeline | Remaining from audit | Pending |
 
