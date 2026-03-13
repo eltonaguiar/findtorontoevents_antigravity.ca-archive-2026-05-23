@@ -284,6 +284,12 @@ JSON_SOURCES = [
     ("genome/data", "mega_mutation"),
     ("riseoftheclaw/data", "riseoftheclaw_deploy"),
     ("multi_asset/data", "multi_asset_scanner"),
+    # ── Added 2026-03-13: Sources found missing in comprehensive audit ──
+    ("deploy_riseoftheclaw/riseoftheclaw/data", "riseoftheclaw_deployed"),
+    ("KIMI_CLAW_RESEARCH_FEB162026/data", "KIMI_ClawResearch"),
+    ("ml_crypto_predictor/enhanced_models/live_picks/archive_v1.2", "ml_crypto_pred_v1.2"),
+    ("cross_aggregation/data", "cross_aggregation"),
+    ("regime_terminal/data", "regime_terminal"),
 ]
 
 # SQLite databases to sync
@@ -307,6 +313,14 @@ SQLITE_SOURCES = [
     ("trading/data/positions.db", "trading_positions"),
     ("battleground/data/bundle_babies.db", "battleground_bundles"),
     ("KIMI_FEB172026/data/kimi_trading.db", "kimi_feb17"),
+    # ── Added 2026-03-13: Missing DBs found in comprehensive audit ──
+    ("alpha_engine/data/alpha.db", "alpha_engine_db"),
+    ("alpha_engine/data/incubator.db", "alpha_incubator"),
+    ("battleground/data/dna_factory.db", "dna_factory"),
+    ("forward_testing/forward_signals.db", "forward_testing"),
+    ("predictions/data/predictions.db", "predictions"),
+    ("trading/data/atm_challenge.db", "atm_challenge"),
+    ("quant_lab/permutation_results.db", "quant_lab"),
 ]
 
 
