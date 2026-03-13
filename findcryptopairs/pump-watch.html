@@ -35,7 +35,10 @@
         .buttons-row { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; align-items: center; }
         .info-text { font-size: 0.8rem; color: #666; }
         table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-        th { text-align: left; padding: 10px 12px; background: #1a1a25; color: #888; font-weight: 600; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; position: sticky; top: 0; }
+        th { text-align: left; padding: 10px 12px; background: #1a1a25; color: #888; font-weight: 600; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; position: sticky; top: 0; cursor: pointer; user-select: none; }
+        th:hover { color: #e0e0f0; }
+        th.sort-asc::after { content: ' ▲'; color: #22c55e; }
+        th.sort-desc::after { content: ' ▼'; color: #ef4444; }
         td { padding: 10px 12px; border-bottom: 1px solid #1a1a2a; }
         tr:hover { background: rgba(255,255,255,0.03); cursor: pointer; }
         .symbol { font-weight: bold; color: #22c55e; }
@@ -205,9 +208,11 @@
                         <th>Losses</th>
                         <th>Win %</th>
                         <th>Avg PnL</th>
+                        <th>PF</th>
                         <th>Best</th>
                         <th>Worst</th>
                         <th>Total PnL</th>
+                        <th>$100/Pick</th>
                     </tr>
                 </thead>
                 <tbody id="perf-body">
@@ -358,11 +363,14 @@
                         entryPrice: p.entry_price || p.entryPrice || p.price || 0,
                         currentPrice: p.current_price || p.currentPrice || p.exit_price || p.exitPrice || 0,
                         peakPrice: p.peak_price || p.peakPrice || 0,
-                        entryDate: p.timestamp || p.entry_date || p.created_at || now,
+                        entryDate: p.timestamp || p.timestamp_est || p.entry_date || p.created_at || now,
                         direction: (p.direction || p.signal_type || 'LONG').toUpperCase(),
-                        takeProfit: p.take_profit || p.targetPrice || 0,
-                        stopLoss: p.stop_loss || p.stopPrice || 0,
+                        takeProfit: p.take_profit || p.tp_price || p.targetPrice || 0,
+                        stopLoss: p.stop_loss || p.sl_price || p.stopPrice || 0,
+                        takeProfitPct: p.takeProfitPct || p.tp_pct || 0,
+                        stopLossPct: p.stopLossPct || p.sl_pct || 0,
                         pnlPct: p.realized_pnl_pct || p.pnl_pct || p.unrealized_pnl_pct || 0,
+                        confidence: p.confidence || p.signal_strength || 0,
                         status: p.status || (isClosedSource ? 'CLOSED' : 'ACTIVE'),
                     };
                     if (isClosedSource || (p.status || '').toLowerCase().includes('closed')) {
@@ -581,8 +589,9 @@
                         <div class="perf-item"><div class="label">Win Rate</div><div class="value ${overallWR >= 50 ? 'green' : 'red'}">${overallWR.toFixed(1)}%</div></div>
                         <div class="perf-item"><div class="label">Wins</div><div class="value green">${overallWins}</div></div>
                         <div class="perf-item"><div class="label">Losses</div><div class="value red">${overallLosses}</div></div>
-                        <div class="perf-item"><div class="label">Expired</div><div class="value" style="color:#888">0</div></div>
-                        <div class="perf-item"><div class="label">Avg PnL</div><div class="value ${overallPnl >= 0 ? 'green' : 'red'}">${overallPnl >= 0 ? '+' : ''}${(overallPnl / Math.max(totalClosed,1)).toFixed(4)}%</div></div>
+                        <div class="perf-item"><div class="label">Profit Factor</div><div class="value ${(() => { const gp = allClosed.reduce((s,t) => { const p = parseFloat(t.pnlPct||t.pnl_pct||0); return p > 0 ? s + p : s; }, 0); const gl = Math.abs(allClosed.reduce((s,t) => { const p = parseFloat(t.pnlPct||t.pnl_pct||0); return p < 0 ? s + p : s; }, 0)); return gp / Math.max(gl, 0.01) >= 1 ? 'green' : 'red'; })()}">${(() => { const gp = allClosed.reduce((s,t) => { const p = parseFloat(t.pnlPct||t.pnl_pct||0); return p > 0 ? s + p : s; }, 0); const gl = Math.abs(allClosed.reduce((s,t) => { const p = parseFloat(t.pnlPct||t.pnl_pct||0); return p < 0 ? s + p : s; }, 0)); return (gp / Math.max(gl, 0.01)).toFixed(2); })()}</div></div>
+                        <div class="perf-item"><div class="label">Avg PnL</div><div class="value ${overallPnl >= 0 ? 'green' : 'red'}">${overallPnl >= 0 ? '+' : ''}${(overallPnl / Math.max(totalClosed,1)).toFixed(2)}%</div></div>
+                        <div class="perf-item"><div class="label">$100/Pick P&L</div><div class="value ${overallPnl >= 0 ? 'green' : 'red'}">$${overallPnl.toFixed(2)}</div></div>
                         <div class="perf-item"><div class="label">Active Picks</div><div class="value blue">${totalActive}</div></div>
                     </div>
                     <div style="margin-top:12px;font-size:0.8rem;color:#888;">
@@ -593,6 +602,16 @@
 
             document.getElementById('perf-body').innerHTML = withTrades.map((a, i) => {
                 const avgPnl = a.totalPnl / a.closed;
+                const grossProfit = a.totalPnl > 0 ? a.wins * Math.abs(avgPnl) : 0;
+                const grossLoss = a.losses > 0 ? Math.abs(a.totalPnl - grossProfit) : 0.01;
+                // Better PF: sum of winning pnl / abs(sum of losing pnl)
+                const pf = (() => {
+                    const picks = (window._allPicks || []).filter(p => p.algo === a.id && p.closed);
+                    const gp = picks.reduce((s,p) => { const v = parseFloat(p.pnlPct||p.pnl_pct||0); return v > 0 ? s+v : s; }, 0);
+                    const gl = Math.abs(picks.reduce((s,p) => { const v = parseFloat(p.pnlPct||p.pnl_pct||0); return v < 0 ? s+v : s; }, 0));
+                    return gl > 0 ? (gp/gl).toFixed(2) : gp > 0 ? '∞' : '--';
+                })();
+                const dollarPnl = a.totalPnl; // $100/pick means each % = $1
                 return `<tr style="cursor:pointer" data-algo="${a.id}" onclick="showPickDetail(this)">
                     <td>${i+1}</td>
                     <td>${a.id}</td>
@@ -600,11 +619,13 @@
                     <td class="pnl-neg">${a.losses}</td>
                     <td class="${a.wr >= 50 ? 'pnl-pos' : 'pnl-neg'}">${a.wr.toFixed(1)}%</td>
                     <td class="${avgPnl >= 0 ? 'pnl-pos' : 'pnl-neg'}">${avgPnl >= 0 ? '+' : ''}${avgPnl.toFixed(2)}%</td>
+                    <td class="${parseFloat(pf) >= 1 ? 'pnl-pos' : 'pnl-neg'}" title="Profit Factor: gross wins / gross losses">${pf}</td>
                     <td class="pnl-pos">${a.bestTrade !== -999 ? '+' + a.bestTrade.toFixed(2) + '%' : '--'}</td>
                     <td class="pnl-neg">${a.worstTrade !== 999 ? a.worstTrade.toFixed(2) + '%' : '--'}</td>
                     <td class="${a.totalPnl >= 0 ? 'pnl-pos' : 'pnl-neg'}">${a.totalPnl >= 0 ? '+' : ''}${a.totalPnl.toFixed(2)}%</td>
+                    <td class="${dollarPnl >= 0 ? 'pnl-pos' : 'pnl-neg'}">${dollarPnl >= 0 ? '+' : ''}$${dollarPnl.toFixed(2)}</td>
                 </tr>`;
-            }).join('') || '<tr><td colspan="9" style="text-align:center;color:#888">No closed trades yet</td></tr>';
+            }).join('') || '<tr><td colspan="11" style="text-align:center;color:#888">No closed trades yet</td></tr>';
 
             // === VOLATILITY / RUG PULL TAB ===
             // Detect potential rug pulls: huge pump (>30%) then reversal, or meme coins with extreme moves
@@ -819,10 +840,10 @@
             const isClosed = !!p.closed;
 
             // TP/SL with direction awareness
-            const tpPrice = parseFloat(p.takeProfit || p.take_profit || p.targetPrice || p.target_price || 0);
-            const slPrice = parseFloat(p.stopLoss || p.stop_loss || p.stopPrice || p.stop_price || 0);
-            let tpPct = parseFloat(p.tpPct || p.tp_pct || p.tp || 0);
-            let slPct = parseFloat(p.slPct || p.sl_pct || p.sl || 0);
+            const tpPrice = parseFloat(p.takeProfit || p.take_profit || p.tp_price || p.targetPrice || p.target_price || 0);
+            const slPrice = parseFloat(p.stopLoss || p.stop_loss || p.sl_price || p.stopPrice || p.stop_price || 0);
+            let tpPct = parseFloat(p.takeProfitPct || p.tpPct || p.tp_pct || p.tp || 0);
+            let slPct = parseFloat(p.stopLossPct || p.slPct || p.sl_pct || p.sl || 0);
             if (!tpPct && tpPrice && entry) tpPct = ((tpPrice - entry) / entry * 100);
             if (!slPct && slPrice && entry) slPct = ((slPrice - entry) / entry * 100);
             // For display: show absolute distance for clarity
@@ -913,6 +934,42 @@
         </div>`;
         document.body.appendChild(modal);
     }
+
+    // === SORTABLE TABLES ===
+    function makeSortable(table) {
+        const headers = table.querySelectorAll('th');
+        headers.forEach((th, colIdx) => {
+            th.addEventListener('click', () => {
+                const tbody = table.querySelector('tbody');
+                if (!tbody) return;
+                const rows = Array.from(tbody.querySelectorAll('tr'));
+                const isAsc = th.classList.contains('sort-asc');
+                // Clear all sort indicators
+                headers.forEach(h => h.classList.remove('sort-asc', 'sort-desc'));
+                th.classList.add(isAsc ? 'sort-desc' : 'sort-asc');
+                const dir = isAsc ? -1 : 1;
+                rows.sort((a, b) => {
+                    const aCell = a.cells[colIdx];
+                    const bCell = b.cells[colIdx];
+                    if (!aCell || !bCell) return 0;
+                    const aText = aCell.textContent.trim();
+                    const bText = bCell.textContent.trim();
+                    // Try numeric sort (strip $, %, +, commas)
+                    const aNum = parseFloat(aText.replace(/[$,%+,]/g, ''));
+                    const bNum = parseFloat(bText.replace(/[$,%+,]/g, ''));
+                    if (!isNaN(aNum) && !isNaN(bNum)) return (aNum - bNum) * dir;
+                    return aText.localeCompare(bText) * dir;
+                });
+                rows.forEach(r => tbody.appendChild(r));
+            });
+        });
+    }
+    // Apply sortable to all tables after data loads
+    const _origLoadData = loadData;
+    loadData = async function() {
+        await _origLoadData();
+        document.querySelectorAll('table').forEach(makeSortable);
+    };
 
     // Loading timeout - if loadData hasn't updated status-bar in 15s, show diagnostic
     const _loadTimeout = setTimeout(() => {
