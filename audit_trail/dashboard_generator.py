@@ -669,10 +669,11 @@ def _extract_picks(data):
     if isinstance(data, list):
         return data
     if isinstance(data, dict):
-        for key in ("activePicks", "active_picks", "picks", "closedPicks",
-                     "closed_picks", "forward_picks", "open_picks", "open_trades",
-                     "super_signals", "signals", "predictions"):
-            if key in data and isinstance(data[key], list):
+        for key in ("activePicks", "active_picks", "open_picks", "picks",
+                     "forward_picks", "open_trades",
+                     "super_signals", "signals", "predictions",
+                     "closedPicks", "closed_picks"):
+            if key in data and isinstance(data[key], list) and data[key]:
                 picks = data[key]
                 # Propagate parent-level generated_at into each pick that lacks a timestamp
                 parent_ts = data.get("generated_at", "")
