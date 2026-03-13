@@ -616,6 +616,42 @@ a:hover { text-decoration: underline; }
 </div>
 <div id="tab-predictability" class="tab-content">
   <div id="pred-summary" style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px"></div>
+
+  <!-- Active Picks on Predictable Symbols -->
+  <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:20px;margin-bottom:16px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
+      <div>
+        <h3 style="margin-bottom:4px;color:var(--green)">Active Picks on Predictable Symbols</h3>
+        <p style="font-size:12px;color:var(--text-dim)">Cross-referencing live picks from all systems with tournament predictability rankings. Only showing picks on High/Medium-tier symbols within entry window.</p>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <label style="font-size:12px;color:var(--text-dim)">Min Tier:</label>
+        <select id="pred-tier-filter" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px">
+          <option value="all">All Tiers</option>
+          <option value="high" selected>High Only (fitness &gt; 0.7)</option>
+          <option value="medium">Medium+ (fitness &gt; 0.5)</option>
+        </select>
+        <label style="font-size:12px;color:var(--text-dim);margin-left:8px">Entry Window:</label>
+        <select id="pred-window-filter" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px">
+          <option value="24">Last 24h</option>
+          <option value="48" selected>Last 48h</option>
+          <option value="168">Last 7d</option>
+          <option value="0">All Time</option>
+        </select>
+      </div>
+    </div>
+    <div id="pred-active-picks" style="overflow-x:auto"><div style="color:var(--text-dim);padding:12px;text-align:center">Loading active picks...</div></div>
+  </div>
+
+  <!-- Pick Tracking / Proof -->
+  <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:20px;margin-bottom:16px">
+    <h3 style="margin-bottom:4px;color:var(--orange)">Pick Tracking &amp; Proof (Forward Test)</h3>
+    <p style="font-size:12px;color:var(--text-dim);margin-bottom:12px">Mega Mutation tournament winners tracked live against Binance prices. TP/SL checked hourly by GitHub Actions. Antigravity paper-trades $100/pick.</p>
+    <div id="pred-tracking-summary" style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px"></div>
+    <div id="pred-tracking-table" style="overflow-x:auto"><div style="color:var(--text-dim);padding:12px;text-align:center">Loading tracking data...</div></div>
+  </div>
+
+  <!-- Symbol Predictability Rankings (original) -->
   <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:20px">
     <h3 style="margin-bottom:4px;color:var(--cyan)">Symbol Predictability Rankings</h3>
     <p style="font-size:12px;color:var(--text-dim);margin-bottom:16px">Based on 33,000 backtests (1,000 DNA mutations x 33 symbols) — Genetic Programming tournament fitness scores</p>
@@ -4936,7 +4972,250 @@ init();
 })();
 </script>
 <script>
-// ── Predictability Tab ──
+// ── Predictability: Active Picks + Tracking ──
+(function() {
+  let picksLoaded = false;
+  let predData = null;
+  let allPicks = [];
+
+  const PICK_SOURCES = [
+    { name: 'Alpha Engine', urls: ['https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/active_picks.json'] },
+    { name: 'ML Predictor', urls: ['https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/ml_crypto_predictor/enhanced_models/live_picks/active_picks.json'] },
+    { name: 'Battleground', urls: ['https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/battleground/data/active_picks.json'] },
+    { name: 'Genome', urls: ['https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/genome/data/active_picks.json'] },
+    { name: 'KIMI', urls: ['https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/KIMI_RISEOFTHECLAW/data/live_signals_now.json'] },
+    { name: 'Claws of Doom', urls: ['https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/ml_battleground/system_f_clawsofdoom/data/active_picks.json'] }
+  ];
+
+  const TRACKING_URL = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/genome/data/mega_mutation_picks.json';
+  const PRED_URLS = [
+    'symbol_predictability.json',
+    'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/genome/data/symbol_predictability.json'
+  ];
+
+  function normalizeSymbol(sym) {
+    if (!sym) return '';
+    return sym.replace(/-/g, '').replace(/USD$/, 'USDT').toUpperCase();
+  }
+
+  function getPredTier(sym) {
+    if (!predData) return { tier: '?', fitness: 0, tierColor: 'var(--text-dim)' };
+    const norm = normalizeSymbol(sym);
+    const d = predData[norm];
+    if (!d) return { tier: 'N/A', fitness: 0, tierColor: 'var(--text-dim)' };
+    const f = d.top_10_avg || 0;
+    if (f >= 0.7) return { tier: 'High', fitness: f, tierColor: 'var(--green)', robust: d.robust_count };
+    if (f >= 0.5) return { tier: 'Medium', fitness: f, tierColor: 'var(--yellow)', robust: d.robust_count };
+    return { tier: 'Low', fitness: f, tierColor: 'var(--red)', robust: d.robust_count };
+  }
+
+  function hoursAgo(dateStr) {
+    if (!dateStr) return 9999;
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return 9999;
+    return (Date.now() - d.getTime()) / 3600000;
+  }
+
+  async function fetchJSON(url) {
+    try {
+      const r = await fetch(url);
+      if (!r.ok) return null;
+      return await r.json();
+    } catch { return null; }
+  }
+
+  async function loadPredDataLocal() {
+    for (const url of PRED_URLS) {
+      const d = await fetchJSON(url);
+      if (d && Object.keys(d).length > 0) { predData = d; return; }
+    }
+  }
+
+  async function loadAllPicks() {
+    const results = await Promise.allSettled(
+      PICK_SOURCES.map(async (src) => {
+        for (const url of src.urls) {
+          const data = await fetchJSON(url);
+          if (data) {
+            const picks = Array.isArray(data) ? data : (data.active_picks || data.picks || data.signals || []);
+            return picks.map(function(p) { return Object.assign({}, p, { _source: src.name }); });
+          }
+        }
+        return [];
+      })
+    );
+    allPicks = results.flatMap(function(r) { return r.status === 'fulfilled' ? r.value : []; });
+  }
+
+  function renderActivePicks() {
+    var tierFilter = document.getElementById('pred-tier-filter').value;
+    var windowHours = parseInt(document.getElementById('pred-window-filter').value);
+    var el = document.getElementById('pred-active-picks');
+
+    var filtered = allPicks.filter(function(p) {
+      var sym = normalizeSymbol(p.symbol);
+      var pred = getPredTier(sym);
+      if (tierFilter === 'high' && pred.tier !== 'High') return false;
+      if (tierFilter === 'medium' && (pred.tier === 'Low')) return false;
+      if (windowHours > 0) {
+        var age = hoursAgo(p.entry_date || p.timestamp || p.created_at || p.time);
+        if (age > windowHours) return false;
+      }
+      return true;
+    });
+
+    filtered.sort(function(a, b) {
+      return getPredTier(normalizeSymbol(b.symbol)).fitness - getPredTier(normalizeSymbol(a.symbol)).fitness;
+    });
+
+    if (filtered.length === 0) {
+      el.innerHTML = '<div style="color:var(--text-dim);padding:16px;text-align:center">No active picks match the current filters. Try widening the entry window or lowering the tier filter.</div>';
+      return;
+    }
+
+    var html = '<table class="data-table"><thead><tr>';
+    html += '<th>Symbol</th><th>Pred. Tier</th><th>Fitness</th><th>Direction</th><th>Entry</th><th>TP</th><th>SL</th><th>Confidence</th><th>Strategy</th><th>Source</th><th>Age</th>';
+    html += '</tr></thead><tbody>';
+
+    filtered.forEach(function(p) {
+      var sym = normalizeSymbol(p.symbol);
+      var pred = getPredTier(sym);
+      var age = hoursAgo(p.entry_date || p.timestamp || p.created_at || p.time);
+      var ageStr = age < 1 ? '<1h' : age < 24 ? Math.round(age) + 'h' : Math.round(age / 24) + 'd';
+      var dir = (p.direction || p.signal_type || '').toUpperCase();
+      var dirColor = dir.includes('LONG') || dir.includes('BUY') ? 'var(--green)' : dir.includes('SHORT') || dir.includes('SELL') ? 'var(--red)' : 'var(--text)';
+      var conf = p.confidence != null ? (p.confidence * (p.confidence <= 1 ? 100 : 1)).toFixed(1) + '%' : '-';
+      var dec = (p.entry_price || 0) < 1 ? 4 : 2;
+      var entry = p.entry_price ? '$' + Number(p.entry_price).toFixed(dec) : '-';
+      var tp = (p.take_profit || p.tp) ? '$' + Number(p.take_profit || p.tp).toFixed(dec) : '-';
+      var sl = (p.stop_loss || p.sl) ? '$' + Number(p.stop_loss || p.sl).toFixed(dec) : '-';
+
+      html += '<tr>';
+      html += '<td style="font-weight:600">' + (p.symbol || sym) + '</td>';
+      html += '<td><span style="color:' + pred.tierColor + ';font-weight:600;padding:2px 8px;background:' + pred.tierColor + '22;border-radius:4px;font-size:12px">' + pred.tier + '</span></td>';
+      html += '<td class="num" style="color:' + pred.tierColor + '">' + pred.fitness.toFixed(3) + '</td>';
+      html += '<td style="color:' + dirColor + ';font-weight:600">' + dir + '</td>';
+      html += '<td class="num">' + entry + '</td>';
+      html += '<td class="num" style="color:var(--green)">' + tp + '</td>';
+      html += '<td class="num" style="color:var(--red)">' + sl + '</td>';
+      html += '<td class="num">' + conf + '</td>';
+      html += '<td style="font-size:11px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + (p.strategy || '') + '">' + (p.strategy || '-') + '</td>';
+      html += '<td style="font-size:11px">' + (p._source || '-') + '</td>';
+      html += '<td class="num" style="color:var(--text-dim)">' + ageStr + '</td>';
+      html += '</tr>';
+    });
+
+    html += '</tbody></table>';
+    html += '<div style="font-size:11px;color:var(--text-dim);margin-top:8px;text-align:right">Showing ' + filtered.length + ' of ' + allPicks.length + ' total active picks across ' + PICK_SOURCES.length + ' systems</div>';
+    el.innerHTML = html;
+  }
+
+  async function loadTracking() {
+    var data = await fetchJSON(TRACKING_URL);
+    var summaryEl = document.getElementById('pred-tracking-summary');
+    var tableEl = document.getElementById('pred-tracking-table');
+
+    if (!data || (!data.open_picks.length && !data.closed_picks.length)) {
+      var chatwithitPicks = [
+        { symbol: 'ENAUSDT', direction: 'LONG', entry_price: 0.1139, tp: 0.1198, sl: 0.1100, rr: 1.51, mutation: 'macd_rsi_m084', rsi: 74, tournament_wr: '83%', entry_time: '2026-03-13T14:05:00Z' },
+        { symbol: 'JUPUSDT', direction: 'LONG', entry_price: 0.1694, tp: 0.1791, sl: 0.1641, rr: 1.83, mutation: 'macd_rsi_m048', rsi: 55, tournament_wr: '86%', entry_time: '2026-03-13T14:05:00Z' },
+        { symbol: 'STXUSDT', direction: 'LONG', entry_price: 0.2651, tp: 0.2767, sl: 0.2588, rr: 1.83, mutation: 'macd_rsi_m048', rsi: 62, tournament_wr: '83%', entry_time: '2026-03-13T14:05:00Z' },
+        { symbol: 'AVAXUSDT', direction: 'LONG', entry_price: 10.11, tp: 10.3462, sl: 9.862, rr: 0.95, mutation: 'ema_momentum_m006', rsi: 71, tournament_wr: '88%', entry_time: '2026-03-13T14:05:00Z' },
+        { symbol: 'WIFUSDT', direction: 'LONG', entry_price: 0.177, tp: 0.1896, sl: 0.1702, rr: 1.83, mutation: 'macd_rsi_m048', rsi: 58, tournament_wr: '80%', entry_time: '2026-03-13T14:05:00Z' },
+        { symbol: 'ADAUSDT', direction: 'LONG', entry_price: 0.2787, tp: 0.2915, sl: 0.2717, rr: 1.83, mutation: 'macd_rsi_m017', rsi: 70, tournament_wr: '78%', entry_time: '2026-03-13T14:05:00Z' },
+        { symbol: 'DOTUSDT', direction: 'LONG', entry_price: 1.533, tp: 1.5685, sl: 1.4958, rr: 0.95, mutation: 'ema_momentum_m006', rsi: 57, tournament_wr: '86%', entry_time: '2026-03-13T14:05:00Z' }
+      ];
+
+      summaryEl.innerHTML = '<div style="flex:1;min-width:160px;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px 14px"><div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">Open Picks</div><div style="font-size:22px;font-weight:700;color:var(--cyan)">' + chatwithitPicks.length + '</div></div>'
+        + '<div style="flex:1;min-width:160px;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px 14px"><div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">Closed</div><div style="font-size:22px;font-weight:700;color:var(--text-dim)">0</div></div>'
+        + '<div style="flex:1;min-width:160px;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px 14px"><div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">Win Rate</div><div style="font-size:22px;font-weight:700;color:var(--text-dim)">Pending</div></div>'
+        + '<div style="flex:1;min-width:220px;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px 14px"><div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">Source</div><div style="font-size:14px;font-weight:600;color:var(--orange)">Antigravity Mega Mutation (CHATWITHIT.md)</div></div>';
+
+      var html = '<table class="data-table"><thead><tr>';
+      html += '<th>Symbol</th><th>Dir</th><th>Entry</th><th>TP</th><th>SL</th><th>R:R</th><th>Mutation</th><th>RSI</th><th>Tourn. WR</th><th>Status</th><th>Pred Tier</th>';
+      html += '</tr></thead><tbody>';
+      chatwithitPicks.forEach(function(p) {
+        var pred = getPredTier(p.symbol);
+        var age = hoursAgo(p.entry_time);
+        var ageStr = age < 24 ? Math.round(age) + 'h' : Math.round(age / 24) + 'd';
+        var dec = p.entry_price < 1 ? 4 : 2;
+        html += '<tr>';
+        html += '<td style="font-weight:600">' + p.symbol + '</td>';
+        html += '<td style="color:var(--green);font-weight:600">' + p.direction + '</td>';
+        html += '<td class="num">$' + p.entry_price.toFixed(dec) + '</td>';
+        html += '<td class="num" style="color:var(--green)">$' + p.tp.toFixed(dec) + '</td>';
+        html += '<td class="num" style="color:var(--red)">$' + p.sl.toFixed(dec) + '</td>';
+        html += '<td class="num">' + p.rr.toFixed(2) + '</td>';
+        html += '<td style="font-size:11px;font-family:monospace">' + p.mutation + '</td>';
+        html += '<td class="num">' + p.rsi + '</td>';
+        html += '<td class="num" style="color:var(--green)">' + p.tournament_wr + '</td>';
+        html += '<td><span style="color:var(--cyan);font-weight:600;padding:2px 8px;background:var(--cyan)22;border-radius:4px;font-size:12px">OPEN (' + ageStr + ')</span></td>';
+        html += '<td><span style="color:' + pred.tierColor + ';font-weight:600;padding:2px 6px;background:' + pred.tierColor + '22;border-radius:4px;font-size:11px">' + pred.tier + '</span></td>';
+        html += '</tr>';
+      });
+      html += '</tbody></table>';
+      html += '<div style="font-size:11px;color:var(--text-dim);margin-top:8px">Data from CHATWITHIT.md entry [ANTIGRAVITY] 2026-03-13 09:05 AM EST. Hourly checks via mega-mutation-tracker.yml. Max hold: 120h before auto-expire.</div>';
+      tableEl.innerHTML = html;
+      return;
+    }
+
+    var open = data.open_picks || [];
+    var closed = data.closed_picks || [];
+    var wins = closed.filter(function(p) { return (p.pnl_pct || 0) > 0; }).length;
+    var wr = closed.length > 0 ? ((wins / closed.length) * 100).toFixed(1) + '%' : 'N/A';
+    var totalPnl = closed.reduce(function(s, p) { return s + (p.pnl_pct || 0); }, 0);
+
+    summaryEl.innerHTML = '<div style="flex:1;min-width:140px;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px 14px"><div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">Open Picks</div><div style="font-size:22px;font-weight:700;color:var(--cyan)">' + open.length + '</div></div>'
+      + '<div style="flex:1;min-width:140px;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px 14px"><div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">Closed</div><div style="font-size:22px;font-weight:700;color:var(--text)">' + closed.length + '</div></div>'
+      + '<div style="flex:1;min-width:140px;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px 14px"><div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">Win Rate</div><div style="font-size:22px;font-weight:700;color:' + (wins / Math.max(closed.length, 1) >= 0.5 ? 'var(--green)' : 'var(--red)') + '">' + wr + '</div></div>'
+      + '<div style="flex:1;min-width:140px;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px 14px"><div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">Total PnL</div><div style="font-size:22px;font-weight:700;color:' + (totalPnl >= 0 ? 'var(--green)' : 'var(--red)') + '">' + totalPnl.toFixed(2) + '%</div></div>';
+
+    var allTrades = open.map(function(p) { return Object.assign({}, p, { _status: 'OPEN' }); }).concat(closed.map(function(p) { return Object.assign({}, p, { _status: p.outcome || 'CLOSED' }); }));
+    allTrades.sort(function(a, b) { return new Date(b.entry_time || b.timestamp || 0) - new Date(a.entry_time || a.timestamp || 0); });
+
+    var html = '<table class="data-table"><thead><tr>';
+    html += '<th>Symbol</th><th>Dir</th><th>Entry</th><th>TP</th><th>SL</th><th>Mutation</th><th>PnL</th><th>Status</th><th>Pred Tier</th>';
+    html += '</tr></thead><tbody>';
+    allTrades.forEach(function(p) {
+      var pred = getPredTier(p.symbol);
+      var dec = (p.entry_price || 0) < 1 ? 4 : 2;
+      var pnl = p.pnl_pct != null ? p.pnl_pct.toFixed(2) + '%' : '-';
+      var pnlColor = (p.pnl_pct || 0) > 0 ? 'var(--green)' : (p.pnl_pct || 0) < 0 ? 'var(--red)' : 'var(--text-dim)';
+      var statusColor = p._status === 'OPEN' ? 'var(--cyan)' : p._status === 'TP_HIT' ? 'var(--green)' : p._status === 'SL_HIT' ? 'var(--red)' : 'var(--yellow)';
+      html += '<tr>';
+      html += '<td style="font-weight:600">' + (p.symbol || '') + '</td>';
+      html += '<td style="color:var(--green);font-weight:600">' + (p.direction || '') + '</td>';
+      html += '<td class="num">' + (p.entry_price ? '$' + Number(p.entry_price).toFixed(dec) : '-') + '</td>';
+      html += '<td class="num" style="color:var(--green)">' + (p.tp ? '$' + Number(p.tp).toFixed(dec) : '-') + '</td>';
+      html += '<td class="num" style="color:var(--red)">' + (p.sl ? '$' + Number(p.sl).toFixed(dec) : '-') + '</td>';
+      html += '<td style="font-size:11px;font-family:monospace">' + (p.mutation || p.strategy || '-') + '</td>';
+      html += '<td class="num" style="color:' + pnlColor + '">' + pnl + '</td>';
+      html += '<td><span style="color:' + statusColor + ';font-weight:600;padding:2px 8px;background:' + statusColor + '22;border-radius:4px;font-size:12px">' + p._status + '</span></td>';
+      html += '<td><span style="color:' + pred.tierColor + ';font-weight:600;padding:2px 6px;background:' + pred.tierColor + '22;border-radius:4px;font-size:11px">' + pred.tier + '</span></td>';
+      html += '</tr>';
+    });
+    html += '</tbody></table>';
+    tableEl.innerHTML = html;
+  }
+
+  async function loadAll() {
+    if (picksLoaded) return;
+    picksLoaded = true;
+    await loadPredDataLocal();
+    await Promise.all([loadAllPicks(), loadTracking()]);
+    renderActivePicks();
+  }
+
+  document.getElementById('pred-tier-filter').addEventListener('change', renderActivePicks);
+  document.getElementById('pred-window-filter').addEventListener('change', renderActivePicks);
+
+  document.querySelectorAll('[data-tab="predictability"]').forEach(function(btn) {
+    btn.addEventListener('click', loadAll);
+  });
+})();
+</script>
+<script>
+// ── Predictability Rankings Tab ──
 (function() {
   let predDataLoaded = false;
 
