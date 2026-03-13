@@ -47,10 +47,8 @@ FUNDING_ENTRY_THRESHOLD = 0.0003   # |rate| must exceed this to signal
 DRIFT_THRESHOLD = 0.0001           # |drift| must exceed this (0.01%)
 FUNDING_HISTORY_LIMIT = 30         # periods for SMA
 
-# Binance public API endpoints (no authentication required)
-BINANCE_FUNDING_RATE_URL = "https://fapi.binance.com/fapi/v1/fundingRate"
-BINANCE_MARK_PRICE_URL = "https://fapi.binance.com/fapi/v1/premiumIndex"
-BINANCE_TICKER_URL = "https://fapi.binance.com/fapi/v1/ticker/price"
+from api_helpers import fetch_funding_rate as _fetch_funding_fallback
+from api_helpers import fetch_current_price as _fetch_price_fallback
 
 # Risk parameters for the hedged position
 # Since this is market-neutral, TP/SL are based on yield thresholds
@@ -260,84 +258,47 @@ class FundingRateCarryStrategy:
 
     def _fetch_funding_history(self, symbol: str) -> Optional[List[dict]]:
         """
-        Fetch funding rate history from Binance.
-        GET /fapi/v1/fundingRate?symbol=BTCUSDT&limit=30
+        Fetch funding rate history with geo-restriction fallback.
         Returns list of {"rate": float, "time": int} sorted oldest->newest.
         """
-        try:
-            resp = requests.get(
-                BINANCE_FUNDING_RATE_URL,
-                params={"symbol": symbol, "limit": self.history_limit},
-                timeout=self._request_timeout,
-            )
-            resp.raise_for_status()
-            data = resp.json()
-            if not isinstance(data, list):
-                logger.warning("%s: unexpected funding history format", symbol)
-                return None
-            return [
-                {
-                    "rate": float(item["fundingRate"]),
-                    "time": int(item["fundingTime"]),
-                }
-                for item in data
-            ]
-        except requests.exceptions.RequestException as e:
-            logger.error("Binance funding history API error for %s: %s", symbol, e)
-            return None
-        except (KeyError, ValueError, TypeError) as e:
-            logger.error("Binance funding history parse error for %s: %s", symbol, e)
-            return None
+        return _fetch_funding_fallback(symbol, self.history_limit, self._request_timeout)
 
     def _fetch_current_funding(self, symbol: str) -> tuple:
         """
-        Fetch current/latest funding rate and next funding time from Binance.
-        GET /fapi/v1/premiumIndex?symbol=BTCUSDT
+        Fetch current/latest funding rate with geo-restriction fallback.
         Returns (funding_rate: float, next_funding_time: str) or (None, None).
         """
+        # Try Binance premiumIndex first (has nextFundingTime)
         try:
             resp = requests.get(
-                BINANCE_MARK_PRICE_URL,
+                "https://fapi.binance.com/fapi/v1/premiumIndex",
                 params={"symbol": symbol},
                 timeout=self._request_timeout,
             )
-            resp.raise_for_status()
-            data = resp.json()
-            rate = float(data["lastFundingRate"])
-            next_ts = int(data.get("nextFundingTime", 0))
-            next_time = (
-                datetime.fromtimestamp(next_ts / 1000, tz=timezone.utc).isoformat()
-                if next_ts > 0
-                else "unknown"
-            )
-            return rate, next_time
-        except requests.exceptions.RequestException as e:
-            logger.error("Binance premiumIndex API error for %s: %s", symbol, e)
-            return None, None
-        except (KeyError, ValueError, TypeError) as e:
-            logger.error("Binance premiumIndex parse error for %s: %s", symbol, e)
-            return None, None
+            if resp.status_code != 451:
+                resp.raise_for_status()
+                data = resp.json()
+                rate = float(data["lastFundingRate"])
+                next_ts = int(data.get("nextFundingTime", 0))
+                next_time = (
+                    datetime.fromtimestamp(next_ts / 1000, tz=timezone.utc).isoformat()
+                    if next_ts > 0
+                    else "unknown"
+                )
+                return rate, next_time
+        except Exception as e:
+            logger.debug("Binance premiumIndex failed for %s: %s", symbol, e)
+
+        # Fallback: use funding rate history (last entry)
+        history = _fetch_funding_fallback(symbol, limit=1, timeout=self._request_timeout)
+        if history and len(history) > 0:
+            return history[-1]["rate"], "unknown"
+
+        return None, None
 
     def _fetch_price(self, symbol: str) -> Optional[float]:
-        """
-        Fetch current price from Binance futures ticker.
-        GET /fapi/v1/ticker/price?symbol=BTCUSDT
-        """
-        try:
-            resp = requests.get(
-                BINANCE_TICKER_URL,
-                params={"symbol": symbol},
-                timeout=self._request_timeout,
-            )
-            resp.raise_for_status()
-            data = resp.json()
-            return float(data["price"])
-        except requests.exceptions.RequestException as e:
-            logger.error("Binance ticker API error for %s: %s", symbol, e)
-            return None
-        except (KeyError, ValueError, TypeError) as e:
-            logger.error("Binance ticker parse error for %s: %s", symbol, e)
-            return None
+        """Fetch current price with geo-restriction fallback."""
+        return _fetch_price_fallback(symbol, self._request_timeout)
 
 
 # ── Standalone runner ────────────────────────────────────────────────

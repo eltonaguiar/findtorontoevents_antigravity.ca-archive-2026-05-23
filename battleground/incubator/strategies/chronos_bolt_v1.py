@@ -80,9 +80,7 @@ logger = logging.getLogger(__name__)
 # ── Configuration ────────────────────────────────────────────────────
 SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT"]
 
-# Binance public klines endpoint (no API key needed)
-BINANCE_KLINES_URL = "https://api.binance.com/api/v3/klines"
-BINANCE_TICKER_URL = "https://api.binance.com/api/v3/ticker/price"
+from api_helpers import fetch_klines as _fetch_klines_fallback
 
 # Analysis parameters
 KLINE_INTERVAL = "4h"           # 4-hour candles — good signal-to-noise for foundation model
@@ -408,34 +406,21 @@ class ChronosBoltStrategy:
     # ── Binance API ──────────────────────────────────────────────────
 
     def _fetch_klines(self, symbol: str) -> Optional[List[Candle]]:
-        """Fetch OHLCV klines from Binance public API."""
-        try:
-            resp = requests.get(
-                BINANCE_KLINES_URL,
-                params={
-                    "symbol": symbol,
-                    "interval": self.interval,
-                    "limit": self.limit,
-                },
-                timeout=self._timeout,
-            )
-            resp.raise_for_status()
-            data = resp.json()
-
-            return [
-                Candle(
-                    timestamp=int(k[0]),
-                    open=float(k[1]),
-                    high=float(k[2]),
-                    low=float(k[3]),
-                    close=float(k[4]),
-                    volume=float(k[5]),
-                )
-                for k in data
-            ]
-        except Exception as e:
-            logger.error("Binance klines API error for %s: %s", symbol, e)
+        """Fetch OHLCV klines with geo-restriction fallback."""
+        data = _fetch_klines_fallback(symbol, self.interval, self.limit, self._timeout)
+        if not data:
             return None
+        return [
+            Candle(
+                timestamp=int(k[0]),
+                open=float(k[1]),
+                high=float(k[2]),
+                low=float(k[3]),
+                close=float(k[4]),
+                volume=float(k[5]),
+            )
+            for k in data
+        ]
 
 
 # ── Standalone Runner ────────────────────────────────────────────────

@@ -52,13 +52,15 @@ logger = logging.getLogger(__name__)
 # ── Configuration ────────────────────────────────────────────────────
 SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT"]
 
-# Binance public API endpoints (NO api key required)
-BINANCE_OI_URL = "https://fapi.binance.com/fapi/v1/openInterest"
+from api_helpers import (
+    fetch_current_price as _fetch_price_fallback,
+    fetch_futures_klines as _fetch_futures_klines_fallback,
+    fetch_funding_rate_single as _fetch_funding_single_fallback,
+)
+
+# Binance futures-specific endpoints (OI hist & L/S ratio have no alternative)
 BINANCE_OI_HIST_URL = "https://fapi.binance.com/futures/data/openInterestHist"
 BINANCE_LS_RATIO_URL = "https://fapi.binance.com/futures/data/globalLongShortAccountRatio"
-BINANCE_FUNDING_URL = "https://fapi.binance.com/fapi/v1/fundingRate"
-BINANCE_KLINES_URL = "https://fapi.binance.com/fapi/v1/klines"
-BINANCE_TICKER_URL = "https://fapi.binance.com/fapi/v1/ticker/price"
 
 # Divergence thresholds
 OI_CHANGE_THRESHOLD = 0.03    # 3% OI change needed
@@ -416,14 +418,8 @@ class OIDivergenceLiquidationStrategy:
     # ── Binance API Helpers ──────────────────────────────────────────
 
     def _fetch_price(self, symbol: str) -> Optional[float]:
-        try:
-            resp = requests.get(BINANCE_TICKER_URL, params={"symbol": symbol},
-                              timeout=self._timeout)
-            resp.raise_for_status()
-            return float(resp.json()["price"])
-        except Exception as e:
-            logger.error("Price fetch error %s: %s", symbol, e)
-            return None
+        """Fetch current price with geo-restriction fallback."""
+        return _fetch_price_fallback(symbol, self._timeout)
 
     def _fetch_oi_history(self, symbol: str) -> Optional[list]:
         """Fetch OI history (5-min intervals)."""
@@ -440,18 +436,9 @@ class OIDivergenceLiquidationStrategy:
             return None
 
     def _fetch_klines(self, symbol: str) -> Optional[list]:
-        """Fetch 5m klines for price history."""
-        try:
-            resp = requests.get(
-                BINANCE_KLINES_URL,
-                params={"symbol": symbol, "interval": "5m", "limit": 30},
-                timeout=self._timeout,
-            )
-            resp.raise_for_status()
-            return resp.json()
-        except Exception as e:
-            logger.warning("Klines fetch error %s: %s", symbol, e)
-            return None
+        """Fetch 5m klines for price history with geo-restriction fallback."""
+        data = _fetch_futures_klines_fallback(symbol, interval="5m", limit=30, timeout=self._timeout)
+        return data if data else None
 
     def _fetch_long_short_ratio(self, symbol: str) -> Optional[float]:
         """Fetch global long/short account ratio."""
@@ -471,21 +458,8 @@ class OIDivergenceLiquidationStrategy:
             return None
 
     def _fetch_funding_rate(self, symbol: str) -> Optional[float]:
-        """Fetch current funding rate."""
-        try:
-            resp = requests.get(
-                BINANCE_FUNDING_URL,
-                params={"symbol": symbol, "limit": 1},
-                timeout=self._timeout,
-            )
-            resp.raise_for_status()
-            data = resp.json()
-            if data and len(data) > 0:
-                return float(data[0].get("fundingRate", 0))
-            return None
-        except Exception as e:
-            logger.warning("Funding rate fetch error %s: %s", symbol, e)
-            return None
+        """Fetch current funding rate with geo-restriction fallback."""
+        return _fetch_funding_single_fallback(symbol, self._timeout)
 
 
 # ── Standalone Runner ────────────────────────────────────────────────
