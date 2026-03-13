@@ -97,6 +97,29 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: March 13, 2026 - Audit Dashboard: 404 Fix + Regime Detection + Monthly Tournament -->
+    <div class="update-entry" style="--dot-color: #ef4444;" data-tags="audit,fix,regime,deploy,tournament" data-category="trading" data-types="fix,improvement">
+      <div class="update-date">Mar 13, 2026 (09:35 EST)</div>
+      <div class="update-title">
+        <span class="badge badge-fix">Bug Fix</span>
+        Audit Dashboard: 404 Fix + Market Regime Correction + Monthly Tournament
+      </div>
+      <div class="update-content">
+        <h4 style="color:#ef4444">🔴 Fixed: <code>claudes_test_dashboard.json</code> 404</h4>
+        <p>The <a href="/audit/">audit dashboard</a> was throwing a 404 error loading <code>data/claudes_test_dashboard.json</code>. Root cause: the FTP deploy workflow uploaded HTML files but <strong>never created or uploaded the <code>data/</code> subfolder</strong> containing JSON data files. Fixed for both <a href="https://findtorontoevents.ca/audit/">findtorontoevents.ca</a> and <a href="https://torontoevent.net/audit/">torontoevent.net</a>.</p>
+
+        <h4 style="color:#f59e0b">⚪ Fixed: False "BULLISH" Market Regime</h4>
+        <p>The regime banner was showing <strong>"Market Regime: BULLISH — LONGs performing well (avg 0.00%). Trending bullish."</strong> — this was incorrect. The regime detector requires ≥5 active LONG picks with non-zero PnL to compute regime. When data is insufficient, it now correctly shows:</p>
+        <p style="background:#1a1a2e;border:1px solid #6b7280;border-radius:6px;padding:6px 10px;font-size:0.9em">⚪ <strong>Market Regime: UNKNOWN</strong> — Insufficient data — need ≥5 active LONG picks with non-zero PnL to detect regime. No scoring penalty applied.</p>
+        <p>No scoring penalties are applied when regime is UNKNOWN, preventing false penalization of LONG picks.</p>
+
+        <h4 style="color:#22c55e">🔄 Monthly Tournament Workflow</h4>
+        <p>New <code>.github/workflows/monthly-tournament.yml</code> runs 1,000 DNA mutations × 33 symbols on the 1st of every month at 06:00 UTC. Tracks symbol predictability drift over time. Can also be triggered manually with custom mutation count.</p>
+
+        <p><strong>Links:</strong> <a href="/audit/">Audit Dashboard</a> · <a href="https://torontoevent.net/audit/">Mirror</a> · <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/.github/workflows/monthly-tournament.yml" target="_blank">Monthly Tournament Workflow</a></p>
+      </div>
+    </div>
+
     <!-- Update: March 13, 2026 - Signal Integration + System F Unblocked + Portfolio F -->
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="ml,signals,portfolio,regime,system-f,claws-of-doom,battleground" data-category="trading" data-types="feature,improvement">
       <div class="update-date">Mar 13, 2026 (17:00 EST)</div>
@@ -1819,6 +1842,42 @@
     </div>
 
     <div class="section-year">March 2026</div>
+
+    <div class="update-entry" style="--dot-color: #22c55e;"
+      data-tags="lav,gas-urgency,kilo-code,incubator,volume,ethereum,breakout" data-category="trading"
+      data-types="feature">
+      <div class="update-date">Mar 14, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">New</span>
+        2 New Incubator Strategies: Liquidity-Adjusted Volume Breakout + Gas Urgency Index
+      </div>
+      <div class="update-body">
+        <p>Built 2 novel strategies from Kilo-Code's TradingView indicator research. Both are now live in the incubator registry (11 total strategies).</p>
+
+        <h4>Liquidity-Adjusted Volume (LAV) Breakout</h4>
+        <p>Normalizes raw volume by order-book spread to filter wash trading and bot noise. Combines with Bollinger Band squeeze detection — fires only when a genuine breakout is confirmed by a LAV spike &gt; 2x its 20-period average. Kilo-Code's research claims ~30% fewer false breakouts vs raw volume confirmation.</p>
+        <ul>
+          <li>Live order-book depth from Binance (data-api.binance.vision fallback)</li>
+          <li>Directional confirmation via bid/ask depth ratio</li>
+          <li>TP: 2.0x ATR(14), SL: 1.2x ATR(14)</li>
+        </ul>
+
+        <h4>Gas Urgency Index</h4>
+        <p>Ethereum gas price spikes are a leading indicator for short-term crypto volatility (5-30 min lead time). High gas = network congestion = traders urgently positioning. Signals apply to ALL crypto symbols, not just ETH.</p>
+        <ul>
+          <li>3-tier API fallback: Etherscan &rarr; Blocknative &rarr; ETH volume proxy</li>
+          <li>Gas urgency ratio &gt; 2.0 + ETH RSI extreme + volume spike = signal</li>
+          <li>TP: 1.8x ATR(14), SL: 1.3x ATR(14)</li>
+        </ul>
+
+        <h4>Files</h4>
+        <ul>
+          <li><code>battleground/incubator/strategies/liquidity_adjusted_volume_v1.py</code></li>
+          <li><code>battleground/incubator/strategies/gas_urgency_index_v1.py</code></li>
+          <li><code>battleground/incubator/strategies/__init__.py</code> — registry updated</li>
+        </ul>
+      </div>
+    </div>
 
     <div class="update-entry" style="--dot-color: #22c55e;"
       data-tags="chronos-bolt,purged-cv,drift-monitor,audit,action-items" data-category="trading"
