@@ -1,8 +1,9 @@
 name: Mercury 2 — Signal Scanner
 
 on:
-  schedule:
-    - cron: "5,35 * * * *"    # Every 30 min at :05 and :35 (avoid git conflicts)
+  # DISABLED 2026-03-12: Mercury2 has 0% WR, 0 real exits across 41 trades. Kill per Antigravity audit.
+  # schedule:
+  #   - cron: "5,35 * * * *"
   workflow_dispatch:
     inputs:
       force_mode:

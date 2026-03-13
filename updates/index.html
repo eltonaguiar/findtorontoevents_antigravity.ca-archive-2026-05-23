@@ -616,6 +616,46 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #ef4444;"
+      data-tags="trailing-stops,keltner,kill-switch,conflict-resolution,performance-audit,circuit-breaker" data-category="trading"
+      data-types="fix,improvement,feature">
+      <div class="update-date">Mar 13, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        CODE RED: 5 Critical Trading Fixes &mdash; Trailing Stops, Keltner Port, System Kill
+      </div>
+      <div class="update-body">
+        <h4>Why: Overnight Reversal Disaster</h4>
+        <p>An independent audit of 603 closed trades across 8 systems revealed only <strong>1 system (Battleground)</strong> was profitable. Meanwhile, overnight metals picks reversed catastrophically: <code>SI=F</code> went from +2.98% peak to -0.61%, <code>CL=F</code> from +3.96% to +0.45%, and <code>GC=F</code> from +0.84% to -0.81%. The root cause: ETFs and stocks had <strong>zero trailing stop protection</strong>.</p>
+
+        <h4>Fix 1: ATR Trailing Stops for All Asset Classes</h4>
+        <p>Previously only penny stocks, futures, and forex had trailing stops. Now <strong>all 5 asset classes</strong> track a high-water mark and trail using <code>ATR(14)</code>. Trail distances: penny 0.5x, forex 0.5x, futures 0.75x, ETF 0.75x, stock 1.0x ATR. Exits are tagged as <code>TRAILING_STOP</code> vs <code>STOP_LOSS</code> for analytics.</p>
+
+        <h4>Fix 2: Keltner Compression Expansion Ported</h4>
+        <p>Our statistically <strong>proven #1 strategy</strong> (72.9% WR on BTC, p=0.0015; 66.7% on SOL, p=0.0455) has been ported to the multi-asset scanner. Parameters: EMA(20), ATR(14)x1.5, BB SMA(20)/StdDev(2.0), volume &gt;1.3x median, HMA(21) trend filter. TP: 1.5x ATR, SL: 1.0x ATR.</p>
+
+        <h4>Fix 3: Time-of-Day Gate</h4>
+        <p>Keltner entries during the UTC 05:00&ndash;13:00 window (highest win-rate period per audit) receive a confidence boost. Signals still fire outside the window but at base confidence.</p>
+
+        <h4>Fix 4: 14 Losing System Workflows Killed</h4>
+        <p>Disabled automated schedules for systems with proven negative PnL:</p>
+        <table>
+          <tr><th>System</th><th>Win Rate</th><th>PnL</th><th>Workflows Stopped</th></tr>
+          <tr><td>KIMI</td><td>23.5%</td><td>-61.19%</td><td>1 (every 5 min)</td></tr>
+          <tr><td>Mercury2 + Fast</td><td>0%</td><td>+0.00%</td><td>2 (every 30 min + 4h)</td></tr>
+          <tr><td>Paper Trading</td><td>0%</td><td>-29.91%</td><td>1 (hourly)</td></tr>
+          <tr><td>ML Battleground</td><td>1.9%</td><td>-169.5%</td><td>10 (most every 15 min)</td></tr>
+        </table>
+        <p>~300 workflow runs/day eliminated. All can still be triggered manually.</p>
+
+        <h4>Fix 5: Alpha Engine Conflict Resolution</h4>
+        <p>Added per-symbol caps (max 2 picks) and conflict resolution (majority direction wins). Cleaned <strong>45 &rarr; 31 active picks</strong>. NIO went from 6 redundant shorts to 2, AUDJPY from 6 to 2, WIF-USD conflicts resolved.</p>
+
+        <h4>Proven Systems Still Running</h4>
+        <p><strong>Battleground</strong> (62.9% WR, PF 2.79, 280 trades), <strong>Alpha Engine</strong> (cleaned up), <strong>Multi-Asset Scanner</strong> (now 11 strategies with trailing stops + Keltner), <strong>Cross-Aggregator</strong> (consensus picks + Discord alerts).</p>
+      </div>
+    </div>
+
     <div class="update-entry" style="--dot-color: #3b82f6;"
       data-tags="audit,dashboard,risk-matrix,var,sharpe,sortino,yfinance,coingecko" data-category="trading"
       data-types="feature,improvement">

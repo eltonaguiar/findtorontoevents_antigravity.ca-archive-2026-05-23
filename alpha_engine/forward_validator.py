@@ -224,6 +224,45 @@ def save_active_picks(picks: list[dict]):
         if killed:
             print(f"  [WHITELIST] Filtered {killed} picks from killed strategies before save")
 
+    # ── Per-symbol caps & conflict resolution ──
+    # Max 2 picks per symbol. If LONG+SHORT conflict, keep the majority direction.
+    # Added 2026-03-12: NIO had 6 picks, WIF had 7 (4 LONG + 1 SHORT), AUDJPY had 6.
+    MAX_PER_SYMBOL = 2
+    from collections import defaultdict
+    sym_groups = defaultdict(list)
+    for p in picks:
+        sym_groups[p.get("symbol", "")].append(p)
+
+    capped = []
+    for sym, group in sym_groups.items():
+        if len(group) <= MAX_PER_SYMBOL:
+            capped.extend(group)
+            continue
+
+        # Resolve conflicts: count directions
+        longs = [p for p in group if p.get("direction", "").upper() in ("LONG", "BUY")]
+        shorts = [p for p in group if p.get("direction", "").upper() in ("SHORT", "SELL")]
+
+        # Keep majority direction only
+        if longs and shorts:
+            majority = longs if len(longs) >= len(shorts) else shorts
+            minority_count = len(group) - len(majority)
+            print(f"  [CONFLICT] {sym}: {len(longs)}L/{len(shorts)}S — dropping {minority_count} minority picks")
+            group = majority
+
+        # Cap to MAX_PER_SYMBOL (keep highest confidence)
+        if len(group) > MAX_PER_SYMBOL:
+            group.sort(key=lambda p: float(p.get("confidence", 0)), reverse=True)
+            dropped = len(group) - MAX_PER_SYMBOL
+            group = group[:MAX_PER_SYMBOL]
+            print(f"  [CAP] {sym}: capped from {dropped + MAX_PER_SYMBOL} to {MAX_PER_SYMBOL} picks")
+
+        capped.extend(group)
+
+    if len(capped) < len(picks):
+        print(f"  [DEDUP] Reduced active picks from {len(picks)} to {len(capped)} (caps + conflict resolution)")
+    picks = capped
+
     with open(ACTIVE_PICKS_PATH, "w") as f:
         json.dump(_sanitize_for_json(picks), f, indent=2)
 

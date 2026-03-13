@@ -1272,8 +1272,162 @@ def bb_mean_reversion_forex(df: pd.DataFrame, symbol: str, info: dict) -> list[d
     return signals
 
 
+# ---------------------------------------------------------------------------
+# Keltner Compression Expansion — PROVEN 72.9% WR (p=0.0015)
+# Ported from battleground/incubator. Parameters from Antigravity's audit:
+# EMA(20), ATR(14)x1.5, BB SMA(20)/StdDev(2.0), volume>1.3x, HMA trend filter
+# TP: 1.5x ATR, SL: 1.0x ATR, max hold 8 bars (32h on 4h)
+# ---------------------------------------------------------------------------
+
+def _hma(series: pd.Series, period: int = 21) -> pd.Series:
+    """Hull Moving Average — lag-reduced trend filter."""
+    half = max(1, period // 2)
+    sqrt_n = max(1, int(period ** 0.5))
+    wma_half = series.ewm(span=half, adjust=False).mean()
+    wma_full = series.ewm(span=period, adjust=False).mean()
+    raw = 2 * wma_half - wma_full
+    return raw.ewm(span=sqrt_n, adjust=False).mean()
+
+
+def keltner_compression_expansion(df: pd.DataFrame, symbol: str, info: dict) -> list[dict]:
+    """
+    Keltner Compression Expansion: BB squeezes inside KC, then breakout with volume.
+    PROVEN: 72.9% WR on BTC (48 trades, p=0.0015), 66.7% on SOL (36 trades, p=0.0455).
+    Ported from battleground's statistically proven implementation.
+
+    Entry conditions:
+    1. Bollinger Bands inside Keltner Channel (compression/squeeze)
+    2. Price breaks out of KC in direction of HMA trend
+    3. Volume > 1.3x 20-period median
+
+    Parameters (Antigravity-verified):
+    - KC: EMA(20), ATR(14) x 1.5
+    - BB: SMA(20), StdDev(2.0)
+    - TP: 1.5x ATR(14) from entry
+    - SL: 1.0x ATR(14) from entry
+    """
+    signals = []
+    if len(df) < 80:
+        return signals
+
+    close = df["Close"]
+    high = df["High"]
+    low = df["Low"]
+    vol = df["Volume"] if "Volume" in df.columns else None
+
+    price = float(close.iloc[-1])
+
+    # Keltner Channel: EMA(20) ± 1.5 * ATR(14)
+    kc_ema = ema(close, 20)
+    atr14 = atr(high, low, close, 14)
+    kc_upper = kc_ema + 1.5 * atr14
+    kc_lower = kc_ema - 1.5 * atr14
+
+    # Bollinger Bands: SMA(20), StdDev(2.0)
+    bb_mid, bb_upper, bb_lower = bollinger_bands(close, 20, 2.0)
+
+    # Check squeeze: BB inside KC (previous bar — squeeze must exist before breakout)
+    bb_up_prev = float(bb_upper.iloc[-2])
+    bb_lo_prev = float(bb_lower.iloc[-2])
+    kc_up_prev = float(kc_upper.iloc[-2])
+    kc_lo_prev = float(kc_lower.iloc[-2])
+
+    squeeze = bb_up_prev < kc_up_prev and bb_lo_prev > kc_lo_prev
+
+    if not squeeze:
+        return signals
+
+    kc_up_now = float(kc_upper.iloc[-1])
+    kc_lo_now = float(kc_lower.iloc[-1])
+    atr_now = float(atr14.iloc[-1])
+
+    if not all(np.isfinite([price, kc_up_now, kc_lo_now, atr_now])) or atr_now <= 0:
+        return signals
+
+    # Volume confirmation: > 1.3x 20-period median
+    vol_ok = True
+    if vol is not None and len(vol) >= 20:
+        vol_now = float(vol.iloc[-1])
+        vol_median = float(vol.rolling(20).median().iloc[-1])
+        if np.isfinite(vol_now) and np.isfinite(vol_median) and vol_median > 0:
+            vol_ok = vol_now > 1.3 * vol_median
+        else:
+            vol_ok = True  # pass if no volume data
+
+    if not vol_ok:
+        return signals
+
+    # HMA trend filter
+    hma_val = _hma(close, 21)
+    hma_rising = float(hma_val.iloc[-1]) > float(hma_val.iloc[-2])
+
+    cat = info.get("cat", "stock")
+
+    # Time-of-day gate: UTC 05:00-13:00 (highest WR window per Antigravity audit)
+    from datetime import datetime as dt_cls, timezone as tz_cls
+    now_utc = dt_cls.now(tz_cls.utc)
+    in_optimal_window = 5 <= now_utc.hour <= 13
+
+    # LONG: price breaks above KC upper + HMA rising
+    if price > kc_up_now and hma_rising:
+        conf = min(0.95, 0.65 + (price - kc_up_now) / (atr_now + 1e-12) * 0.15)
+        if in_optimal_window:
+            conf = min(0.95, conf + 0.05)  # boost confidence in optimal window
+        tp_price = price + 1.5 * atr_now
+        sl_price = price - 1.0 * atr_now
+        rr = 1.5  # fixed 1.5:1 R:R
+
+        signals.append({
+            "strategy": "keltner_compression_expansion",
+            "symbol": symbol,
+            "category": cat,
+            "direction": "LONG",
+            "signal_type": "BUY",
+            "entry_price": price,
+            "take_profit": round(tp_price, 6),
+            "stop_loss": round(sl_price, 6),
+            "confidence": round(conf, 3),
+            "risk_reward": rr,
+            "reason": f"Keltner squeeze breakout UP: price ${price:.2f} > KC upper ${kc_up_now:.2f}, "
+                       f"HMA rising, vol OK, ATR={atr_now:.2f}",
+            "atr_at_entry": round(atr_now, 6),
+            "squeeze_detected": True,
+            "optimal_window": in_optimal_window,
+        })
+
+    # SHORT: price breaks below KC lower + HMA falling
+    elif price < kc_lo_now and not hma_rising:
+        conf = min(0.95, 0.65 + (kc_lo_now - price) / (atr_now + 1e-12) * 0.15)
+        if in_optimal_window:
+            conf = min(0.95, conf + 0.05)
+        tp_price = price - 1.5 * atr_now
+        sl_price = price + 1.0 * atr_now
+        rr = 1.5
+
+        signals.append({
+            "strategy": "keltner_compression_expansion",
+            "symbol": symbol,
+            "category": cat,
+            "direction": "SHORT",
+            "signal_type": "SELL",
+            "entry_price": price,
+            "take_profit": round(tp_price, 6),
+            "stop_loss": round(sl_price, 6),
+            "confidence": round(conf, 3),
+            "risk_reward": rr,
+            "reason": f"Keltner squeeze breakdown: price ${price:.2f} < KC lower ${kc_lo_now:.2f}, "
+                       f"HMA falling, vol OK, ATR={atr_now:.2f}",
+            "atr_at_entry": round(atr_now, 6),
+            "squeeze_detected": True,
+            "optimal_window": in_optimal_window,
+        })
+
+    return signals
+
+
 # Strategy registry — HYPEROPT-TUNED strategies FIRST (higher priority)
 STRATEGIES = {
+    "keltner_compression_expansion": keltner_compression_expansion,  # PROVEN: 72.9% WR, p=0.0015
     "extreme_oversold_bounce": extreme_oversold_bounce,
     "hyperopt_bollinger_mr": hyperopt_bollinger_mr,
     "hyperopt_connors_rsi2": hyperopt_connors_rsi2,
@@ -1735,23 +1889,41 @@ def check_open_picks(active: list[dict], data: dict[str, pd.DataFrame]) -> tuple
         else:
             pick["unrealized_pnl_pct"] = 1 - (current_price / entry)
 
-        # Half-ATR trailing stop for penny picks (and futures/forex)
-        if cat in ("penny", "futures", "forex") and df is not None and len(df) >= 14:
-            atr_series = df["High"] - df["Low"]
-            atr14 = float(atr_series.rolling(14).mean().iloc[-1])
+        # ATR-based trailing stop for ALL asset classes
+        # Activate after pick is in profit; trail distance varies by asset class
+        # This prevents the overnight reversal problem (e.g., SI=F +2.98% → -0.61%)
+        TRAIL_ATR_MULT = {
+            "penny": 0.5,    # tight trail for volatile pennies
+            "futures": 0.75, # moderate trail for futures
+            "forex": 0.5,    # tight trail for forex
+            "stock": 1.0,    # wider trail for stocks (more noise)
+            "etf": 0.75,     # moderate trail for ETFs
+        }
+        trail_mult = TRAIL_ATR_MULT.get(cat, 0.75)
+        if df is not None and len(df) >= 14:
+            atr_series = atr(df["High"], df["Low"], df["Close"], 14)
+            atr14 = float(atr_series.iloc[-1])
             if np.isfinite(atr14) and atr14 > 0:
-                trail_dist = 0.5 * atr14
-                if direction == "LONG" and current_price > entry:
-                    # Ratchet SL upward: max of original SL and (highest price - trail)
-                    new_sl = current_price - trail_dist
-                    if new_sl > sl:
-                        pick["stop_loss"] = new_sl
-                        sl = new_sl
-                elif direction == "SHORT" and current_price < entry:
-                    new_sl = current_price + trail_dist
-                    if sl == 0 or new_sl < sl:
-                        pick["stop_loss"] = new_sl
-                        sl = new_sl
+                trail_dist = trail_mult * atr14
+                # Track high-water mark for better trailing
+                if direction == "LONG":
+                    hwm = max(current_price, pick.get("hwm", current_price))
+                    pick["hwm"] = hwm
+                    if hwm > entry:  # only trail when in profit
+                        new_sl = hwm - trail_dist
+                        if new_sl > sl:
+                            pick["stop_loss"] = new_sl
+                            pick["trailing_active"] = True
+                            sl = new_sl
+                elif direction == "SHORT":
+                    lwm = min(current_price, pick.get("hwm", current_price))
+                    pick["hwm"] = lwm  # low-water mark stored in hwm field
+                    if lwm < entry:  # only trail when in profit
+                        new_sl = lwm + trail_dist
+                        if sl == 0 or new_sl < sl:
+                            pick["stop_loss"] = new_sl
+                            pick["trailing_active"] = True
+                            sl = new_sl
 
         # Check TP/SL
         hit_tp = False
@@ -1777,9 +1949,10 @@ def check_open_picks(active: list[dict], data: dict[str, pd.DataFrame]) -> tuple
             pick["closed_at"] = datetime.now(timezone.utc).isoformat()
             closed.append(pick)
         elif hit_sl:
-            pick["status"] = "LOST"
+            is_trailing = pick.get("trailing_active", False)
+            pick["status"] = "WON" if pick["unrealized_pnl_pct"] > 0 else "LOST"
             pick["exit_price"] = sl
-            pick["exit_reason"] = "STOP_LOSS"
+            pick["exit_reason"] = "TRAILING_STOP" if is_trailing else "STOP_LOSS"
             pick["pnl_pct"] = pick["unrealized_pnl_pct"]
             pick["closed_at"] = datetime.now(timezone.utc).isoformat()
             closed.append(pick)

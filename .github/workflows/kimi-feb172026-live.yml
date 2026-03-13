@@ -1,13 +1,11 @@
 name: KIMI_FEB172026 - Live Trading System
 
 on:
-  schedule:
-    # Scan every 5 minutes
-    - cron: '*/5 * * * *'
-    # Validation cycle every 4 hours
-    - cron: '0 */4 * * *'
-    # Optimization daily at midnight UTC
-    - cron: '0 0 * * *'
+  # DISABLED 2026-03-12: KIMI has 23.5% WR, -61.19% crypto PnL. Kill per Antigravity audit.
+  # schedule:
+  #   - cron: '*/5 * * * *'
+  #   - cron: '0 */4 * * *'
+  #   - cron: '0 0 * * *'
   workflow_dispatch:
     inputs:
       mode:
