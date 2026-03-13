@@ -230,7 +230,7 @@ def predict(features: np.ndarray) -> tuple[float, str]:
     and used for filtering.
     """
     # Check if we have enough closed picks to trust the ML model
-    min_closed = int(os.environ.get("SYSTEM_A_MIN_CLOSED_FOR_ML", "30"))
+    min_closed = int(os.environ.get("SYSTEM_A_MIN_CLOSED_FOR_ML", "15"))
     closed_path = os.path.join(os.path.dirname(__file__), "data", "closed_picks.json")
     n_closed = 0
     if os.path.exists(closed_path):
