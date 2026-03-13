@@ -2855,7 +2855,7 @@
           <span>No new picks in <strong>${daysStale} days</strong>. Last activity: ${newestPick ? newestPick.toLocaleDateString() : 'unknown'}. System may need investigation.</span>
         </div>`;
       }
-    <div class="sys-stats">
+    html += `<div class="sys-stats">
       <div class="sys-stat tooltip-wrap"><div class="sl">Win Rate</div><div class="sv ${wr !== null ? (wr >= 60 ? 'green' : wr >= 40 ? 'yellow' : 'red') : ''}">${wr !== null ? wr.toFixed(0) + '%' : '--'}</div>${wrTip}</div>
       <div class="sys-stat tooltip-wrap"><div class="sl">Active Picks</div><div class="sv green">${trueActive.length}</div>${activeTip}</div>
       <div class="sys-stat tooltip-wrap"><div class="sl">Closed Trades</div><div class="sv">${totalClosed || '--'}</div>${closedTip}</div>
