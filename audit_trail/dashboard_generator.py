@@ -491,6 +491,9 @@ JSON_PICK_SOURCES = [
     ("prop_firm_strategies", "audit_trail/data/prop_firm_picks.json",                                None),
     # ── Alpha Engine FAST — tighter TP/SL, shorter holds for more frequent signals ──
     ("alpha_engine_fast",    "alpha_engine/data/active_picks_fast.json",                              "alpha_engine/data/closed_picks_fast.json"),
+    # ── Multi-Asset (forex + equity + crypto institutional scanner) ──
+    ("multi_asset",              "multi_asset/data/active_picks.json",                               "multi_asset/data/multi_asset_closed.json"),
+    ("multi_asset_institutional","multi_asset/data/institutional_picks.json",                         "multi_asset/data/institutional_closed.json"),
     # Battleground Incubator (9 strategies: tournament winners, DLinear, spike MACD, etc.)
     ("incubator_battleground", "battleground/data/incubator_signals.json",                      None),
     # Agreement Alpha (System A+C consensus filter)
