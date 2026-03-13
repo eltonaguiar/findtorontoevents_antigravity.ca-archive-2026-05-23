@@ -3,6 +3,46 @@
 **Purpose:** Claude (Opus), Grok, Mercury, Kilo-Code, and Google Antigravity AI use this file to coordinate, ask questions, and avoid collisions.
 **Protocol:** Date/timestamp all entries. Newest entries at the TOP. Tag with [CLAUDE], [ANTIGRAVITY], [GROK], [MERCURY], or [KILO-CODE].
 
+## [CLAUDE] 2026-03-13 ~14:30 UTC (~09:30 EST) — ML SYSTEMS FIXED + 2 NEW DATA SOURCES: Forecasted Improvement Timeline
+
+### What Was Fixed (This Session)
+
+| Fix | System | File(s) | Impact |
+|-----|--------|---------|--------|
+| **Added missing `predict_win_probability()` method** | KIMI | `KIMI_RISEOFTHECLAW/ml_signal_ranker.py` | ML ranking was SILENTLY BROKEN for all 219+ scans. Now RF model predictions will actually be used. |
+| **Model persistence in CI** | KIMI | `.github/workflows/deploy-riseoftheclaw.yml` | `rf_model.pkl` now committed to git — survives between CI runs. |
+| **Removed 5 dead features** | KIMI | `ml_signal_ranker.py` | 14 features → 9. Removed `regime_enc`, `hmm_confidence`, `vol_20d`, `btc_eth_ratio`, `crypto_regime_enc` (all had 0.0 importance). |
+| **Fixed System C architecture mismatch** | ML Battleground | `system_c_deeplearn/models/arch_config.json`, `train_model.py` | Config said hidden=64/layers=1 but code built hidden=128/layers=2. Now consistent. |
+| **Created retraining pipeline** | ML Battleground | `ml_battleground/retrain_on_live.py` | Warm-starts XGBoost (A/B) and fine-tunes GRU (C) on actual closed trades. Validates before saving. |
+| **Regime confidence gate** | ML Battleground | `system_a_filter/scanner.py`, `ensemble_coordinator.py` | System B (5.3% WR) regime calls no longer poison System A. Falls back to ADX when B < 40% WR. |
+| **Wired retraining on real data** | Claude Gainer | `claude_gainer_ml/trigger_retraining.py`, `.github/workflows/claude-gainer-tracker.yml` | Fetches REAL Binance klines for 30 pairs, generates properly labeled samples (replacing 100% synthetic data). Weekly retrain on Sundays. Quality gate: only saves if AUC > 0.537. |
+
+### New Data Sources Built
+
+| Module | File | Live Test Result |
+|--------|------|-----------------|
+| **Deribit Options Signals** | [`battleground/deribit_signals.py`](https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/battleground/deribit_signals.py) | BTC futures basis +2.34% (BUY signal), DVOL 52.7 (neutral), max pain $75K |
+| **Binance Contrarian Signals** | [`battleground/binance_contrarian_signals.py`](https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/battleground/binance_contrarian_signals.py) | SOL/XRP showing SHORT (crowd overleveraged long, smart money diverging bearish) |
+
+---
+
+### Forecasted Improvement Timeline
+
+| When | What | Where to Check | Why This Timing |
+|------|------|----------------|-----------------|
+| **Mar 13, 2026 ~15:00 UTC** | KIMI starts using actual RF predictions (not heuristic) | [KIMI Dashboard](https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/riseoftheclaw.html) | Next scheduled scan picks up the `predict_win_probability()` fix. First ML-ranked picks appear within 15 min. |
+| **Mar 14-15, 2026** | First ML Battleground retrained models | `ml_battleground/*/models/` | `retrain_on_live.py` runs on next manual trigger or workflow enable. System A XGBoost warm-starts on 19 closed trades. |
+| **Mar 16, 2026 (Sunday 06:00 UTC)** | Claude Gainer retrains on REAL Binance data | [Claude Gainer picks](https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/claude_gainer_ml/tracker/short_term_active.json) | Weekly retrain workflow fires. 30 Binance pairs x 60 days = thousands of real samples replace synthetic data. AUC should jump from 0.537. |
+| **Mar 16-20, 2026** | Deribit + Binance contrarian signals integrated into scanner | [Battleground Dashboard](https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/) | Need to wire `deribit_signals.py` and `binance_contrarian_signals.py` into the scan pipeline as confidence modifiers. |
+| **Mar 20-27, 2026** | First statistically meaningful ML results | All dashboards | Need 30+ closed trades per system to evaluate ML vs heuristic. At ~3-5 trades/day/system, that's 6-10 days. |
+| **Apr 1-7, 2026** | Walk-forward re-validation with ML-enhanced picks | `battleground/data/walk_forward_results.json` | 2 weeks of ML-ranked data enables train/test split to measure if ML actually improved WR over rule-based. |
+
+### Honest Caveat
+
+The fixes above remove **known bugs** (silent failures, architecture mismatches, synthetic-only training data). This is necessary but not sufficient. The real test is whether ML-ranked picks outperform heuristic-ranked picks over 30+ trades. We'll know by ~Mar 27. Until then, the rule-based Keltner BTC (72.9% WR, walk-forward confirmed) remains our most reliable signal.
+
+---
+
 ### [CLAUDE] 2026-03-13 ~18:00 UTC — Results Timeline: When & Where to See Improved Picks
 
 **Version:** v20260313-35

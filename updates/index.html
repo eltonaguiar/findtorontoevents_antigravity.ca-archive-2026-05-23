@@ -593,7 +593,7 @@
         <h4 style="color:#ef4444; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px; margin-top:12px;">
           &#9940; Hub: Disabled System Banners &mdash; <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/hub/" style="color:#06b6d4" target="_blank">Trading Hub</a>
         </h4>
-        <p>Dormant systems (Battleground A-D) now show red &ldquo;SYSTEM DISABLED&rdquo; banners with system-specific explanations. Also added yellow &ldquo;STALE&rdquo; auto-detection for any system with no picks in 48+ hours.</p>
+        <p>Dormant systems (<a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/" style="color:#06b6d4">Battleground A-D</a>) now show red &ldquo;SYSTEM DISABLED&rdquo; banners with system-specific explanations. Also added yellow &ldquo;STALE&rdquo; auto-detection for any system with no picks in 48+ hours.</p>
 
         <h4 style="color:#22c55e; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px; margin-top:12px;">
           &#9989; Audit Verification &mdash; 7/10 Action Items Done
@@ -649,7 +649,7 @@
           <tr><td>10</td><td>1,745 ml_crypto_predictor models activated (4h workflow)</td><td>DONE</td></tr>
         </table>
 
-        <h4>New Incubator Strategies (Battleground Dashboard)</h4>
+        <h4>New Incubator Strategies (<a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/" style="color:#06b6d4">Battleground Dashboard</a>)</h4>
         <table>
           <tr><th>Strategy</th><th>Source</th><th>Edge</th></tr>
           <tr><td><code>volatility_regime_switch</code></td><td>Walk-forward validated (Sharpe 6.14)</td><td>Adapts to vol regime via BB width</td></tr>
@@ -1112,7 +1112,7 @@
           </tr>
           <tr style="border-bottom:1px solid #1a1a2e;">
             <td style="padding:4px;"><strong>116+ closed picks missing timestamps</strong></td>
-            <td style="padding:4px;">Expanded exit timestamp fallback chain. Added closed_at to Alpha Engine, Claws of Doom, Paper Trading close handlers.</td>
+            <td style="padding:4px;">Expanded exit timestamp fallback chain. Added closed_at to <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/" style="color:#06b6d4">Alpha Engine</a>, <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/" style="color:#06b6d4">Claws of Doom</a>, Paper Trading close handlers.</td>
             <td style="text-align:center; padding:4px; color:#22c55e;">FIXED</td>
           </tr>
           <tr style="border-bottom:1px solid #1a1a2e;">
@@ -1597,6 +1597,37 @@
     </div>
 
     <div class="section-year">March 2026</div>
+
+    <div class="update-entry" style="--dot-color: #22c55e;"
+      data-tags="ml-fix,retraining,deribit,binance-contrarian,kimi,ml-battleground,claude-gainer" data-category="trading"
+      data-types="feature,improvement,fix">
+      <div class="update-date">Mar 13, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        ML Systems Fixed + Real Data Retraining + Deribit &amp; Binance Contrarian Signals
+      </div>
+      <div class="update-body">
+        <h4>7 ML Bug Fixes Deployed</h4>
+        <p><strong>KIMI:</strong> Added missing <code>predict_win_probability()</code> (was silently broken for 219+ scans), model now persists in CI, removed 5 dead features.</p>
+        <p><strong>ML Battleground:</strong> Fixed System C architecture mismatch, created retraining pipeline on live data, added regime confidence gate so System B (5.3% WR) no longer poisons System A.</p>
+        <p><strong>Claude Gainer:</strong> Wired retraining on REAL Binance data (30 pairs x 60 days) replacing 100% synthetic training. Weekly retrain Sundays 06:00 UTC.</p>
+
+        <h4>2 New Free Data Sources</h4>
+        <p><strong><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/battleground/deribit_signals.py">Deribit Options</a></strong> &mdash; Put/call ratio, DVOL (crypto VIX), max pain, futures basis. No API key needed.</p>
+        <p><strong><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/battleground/binance_contrarian_signals.py">Binance Contrarian</a></strong> &mdash; Long/short ratio, taker volume, smart money divergence, Coinbase premium.</p>
+
+        <h4>When to Expect Improved Picks</h4>
+        <table>
+          <tr><th>Date</th><th>Milestone</th><th>Where</th></tr>
+          <tr><td>Mar 13 ~15:00 UTC</td><td>KIMI uses actual RF predictions</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/riseoftheclaw.html">KIMI</a></td></tr>
+          <tr><td>Mar 14-15</td><td>ML Battleground retrained</td><td>ml_battleground models</td></tr>
+          <tr><td>Mar 16 Sun 06:00</td><td>Claude Gainer retrains on real data</td><td><a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/claude_gainer_ml/tracker/short_term_active.json">Picks JSON</a></td></tr>
+          <tr><td>Mar 20-27</td><td>30+ closed ML trades for evaluation</td><td>All dashboards</td></tr>
+          <tr><td>Apr 1-7</td><td>Walk-forward: ML vs rule-based</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/">Battleground</a></td></tr>
+        </table>
+        <p><strong>Caveat:</strong> Rule-based Keltner BTC (72.9% WR) remains most reliable until ML proves itself over 30+ trades (~Mar 27).</p>
+      </div>
+    </div>
 
     <div class="update-entry" style="--dot-color: #ef4444;"
       data-tags="ml-audit,walk-forward,monte-carlo,hrp,deribit,order-book,free-data,correlation" data-category="trading"

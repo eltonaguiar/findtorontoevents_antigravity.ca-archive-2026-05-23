@@ -188,9 +188,15 @@ class MLSignalRanker:
         return {"regime": "neutral", "crypto_regime": "neutral",
                 "hmm_confidence": 0.5, "vol_20d": 0.01}
 
+    # Canonical feature order — dead features removed (regime_enc, crypto_regime_enc,
+    # hmm_confidence, vol_20d, btc_eth_ratio all had 0.0 importance in RF)
+    FEATURE_COLS = [
+        "algo_id_enc", "category_enc", "symbol_enc", "tier_enc",
+        "algo_wr", "algo_sharpe", "algo_drought", "algo_closed", "algo_kelly",
+    ]
+
     def _build_features(self, df: pd.DataFrame, tournament_stats: dict) -> pd.DataFrame:
         """Build feature matrix from closed picks."""
-        regime = self._load_regime_cache()
         features = []
         for _, row in df.iterrows():
             algo_stats = tournament_stats.get(row["algo_id"], {})
@@ -204,14 +210,9 @@ class MLSignalRanker:
                 "algo_drought": row.get("algo_drought", 0),
                 "algo_closed": algo_stats.get("closed_picks", 0),
                 "algo_kelly": algo_stats.get("kelly", 0.0),
-                "regime_enc": REGIME_MAP.get(regime.get("regime", "neutral"), 0),
-                "crypto_regime_enc": CRYPTO_REGIME_MAP.get(regime.get("crypto_regime", "neutral"), 0),
-                "hmm_confidence": regime.get("hmm_confidence", 0.5),
-                "vol_20d": regime.get("vol_20d", 0.01),
-                "btc_eth_ratio": regime.get("btc_eth_ratio", 1.0),
             }
             features.append(feat)
-        return pd.DataFrame(features)
+        return pd.DataFrame(features)[self.FEATURE_COLS]
 
     def train_if_ready(self) -> bool:
         """Train RF model if enough closed picks available."""
@@ -292,29 +293,28 @@ class MLSignalRanker:
         self.weights = weights
         self._save_weights(weights)
 
+    def _build_single_feature_row(self, algo_id: str, algo_stats: dict,
+                                   symbol: str = "") -> pd.DataFrame:
+        """Build a single feature row for prediction (shared by _compute_ml_weights and predict_win_probability)."""
+        feat_row = {
+            "algo_id_enc": hash(algo_id) % 1000,
+            "category_enc": CAT_MAP.get(algo_stats.get("category", "stock"), 0),
+            "symbol_enc": _encode_symbol(symbol) if symbol else 99,
+            "tier_enc": TIER_MAP.get(algo_stats.get("tier", "SCOUT"), 0),
+            "algo_wr": algo_stats.get("win_rate", 0.5),
+            "algo_sharpe": min(algo_stats.get("sharpe", 0.0), 5.0),
+            "algo_drought": algo_stats.get("drought", 0),
+            "algo_closed": algo_stats.get("closed_picks", 0),
+            "algo_kelly": algo_stats.get("kelly", 0.0),
+        }
+        return pd.DataFrame([feat_row])[self.FEATURE_COLS]
+
     def _compute_ml_weights(self, df: pd.DataFrame, t_stats: dict):
         """Compute per-algo ML win probabilities."""
         weights = {}
         for algo_id in t_stats:
-            regime = self._load_regime_cache()
             algo_stats = t_stats.get(algo_id, {})
-            feat_row = {
-                "algo_id_enc": hash(algo_id) % 1000,
-                "category_enc": CAT_MAP.get(algo_stats.get("category", "stock"), 0),
-                "symbol_enc": 99,
-                "tier_enc": TIER_MAP.get(algo_stats.get("tier", "SCOUT"), 0),
-                "algo_wr": algo_stats.get("win_rate", 0.5),
-                "algo_sharpe": min(algo_stats.get("sharpe", 0.0), 5.0),
-                "algo_drought": algo_stats.get("drought", 0),
-                "algo_closed": algo_stats.get("closed_picks", 0),
-                "algo_kelly": algo_stats.get("kelly", 0.0),
-                "regime_enc": REGIME_MAP.get(regime.get("regime", "neutral"), 0),
-                "crypto_regime_enc": CRYPTO_REGIME_MAP.get(regime.get("crypto_regime", "neutral"), 0),
-                "hmm_confidence": regime.get("hmm_confidence", 0.5),
-                "vol_20d": regime.get("vol_20d", 0.01),
-                "btc_eth_ratio": regime.get("btc_eth_ratio", 1.0),
-            }
-            X = pd.DataFrame([feat_row])
+            X = self._build_single_feature_row(algo_id, algo_stats)
             try:
                 prob = float(self.model.predict_proba(X)[0][1])
                 weights[algo_id] = {"overall": round(prob, 3), "mode": "random_forest"}
@@ -353,6 +353,43 @@ class MLSignalRanker:
         prob = weights.get(algo_id, {}).get("overall", 0.5)
         multiplier = 0.5 + prob  # prob=0.5 -> 1.0x, prob=0.8 -> 1.3x, prob=0.3 -> 0.8x
         return round(min(max(multiplier, 0.5), 1.5), 2)
+
+    def predict_win_probability(self, features: dict) -> float:
+        """Predict win probability for a single pick.
+
+        Args:
+            features: dict with keys 'algorithm', 'symbol', 'confidence', 'regime'
+                      (as passed from live_scanner.py)
+
+        Returns:
+            float 0.0-1.0 win probability
+        """
+        algo_id = features.get("algorithm", "")
+        symbol = features.get("symbol", "")
+        confidence = float(features.get("confidence", 50))
+
+        # If RF model is trained, use it
+        if self.is_trained and self.model is not None:
+            t_stats = self._load_tournament_stats()
+            algo_stats = t_stats.get(algo_id, {})
+            X = self._build_single_feature_row(algo_id, algo_stats, symbol=symbol)
+            try:
+                prob = float(self.model.predict_proba(X)[0][1])
+                return min(max(prob, 0.0), 1.0)
+            except Exception as e:
+                logger.debug(f"RF predict failed for {algo_id}: {e}, using heuristic")
+
+        # Heuristic fallback: combine confidence + tournament stats
+        t_stats = self._load_tournament_stats()
+        algo_stats = t_stats.get(algo_id, {})
+        wr = algo_stats.get("win_rate", 0.5)
+        sharpe = min(algo_stats.get("sharpe", 0.0), 3.0) / 3.0
+        tier = algo_stats.get("tier", "SCOUT")
+        tier_bonus = 0.1 if tier == "TIER_1" else 0.0
+        conf_norm = confidence / 100.0
+        # Weighted blend: 30% confidence, 40% win rate, 20% sharpe, 10% tier
+        score = 0.3 * conf_norm + 0.4 * wr + 0.2 * sharpe + tier_bonus
+        return min(max(round(score, 4), 0.0), 1.0)
 
 
 if __name__ == "__main__":

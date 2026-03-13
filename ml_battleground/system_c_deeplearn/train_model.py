@@ -802,12 +802,13 @@ def train():
     print(f"{'=' * 60}")
 
     # Save arch_config.json so scanner can load with correct dimensions
+    # MUST match the actual model architecture built above (hidden_size=128, etc.)
     arch_config = {
         "input_size": NUM_FEATURES,
-        "hidden_size": 64,
-        "num_layers": 1,
-        "n_heads": 2,
-        "dropout": 0.2,
+        "hidden_size": 128,
+        "num_layers": 2,
+        "n_heads": 4,
+        "dropout": 0.3,
         "seq_len": SEQ_LEN,
         "trained_at": datetime.now(timezone.utc).isoformat(),
     }

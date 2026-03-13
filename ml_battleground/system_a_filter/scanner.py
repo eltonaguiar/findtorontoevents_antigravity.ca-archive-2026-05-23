@@ -40,6 +40,63 @@ SCAN_FREQUENCY = "Every 30 minutes"
 SCAN_STATE_PATH = os.path.join(DATA_DIR, "last_scan_state.json")
 
 
+def _adx_regime_fallback() -> str:
+    """Simple ADX-based regime detection as fallback when System B is untrusted.
+
+    Uses BTC 4h data with ADX(14):
+      - ADX > 25 + DI+ > DI-  -> trending_up
+      - ADX > 25 + DI- > DI+  -> trending_down
+      - ADX <= 25              -> range_bound
+
+    Returns regime string compatible with System B's format.
+    """
+    try:
+        from shared.data_fetcher import fetch_single
+        df = fetch_single("BTCUSDT", "4h", 100)
+        if df is None or len(df) < 30:
+            return "range_bound"
+
+        high = df["High"].values
+        low = df["Low"].values
+        close = df["Close"].values
+        n = len(df)
+
+        # Calculate ADX(14) manually
+        period = 14
+        tr_arr = np.zeros(n)
+        plus_dm = np.zeros(n)
+        minus_dm = np.zeros(n)
+
+        for i in range(1, n):
+            h_diff = high[i] - high[i - 1]
+            l_diff = low[i - 1] - low[i]
+            tr_arr[i] = max(high[i] - low[i], abs(high[i] - close[i - 1]), abs(low[i] - close[i - 1]))
+            plus_dm[i] = h_diff if h_diff > l_diff and h_diff > 0 else 0
+            minus_dm[i] = l_diff if l_diff > h_diff and l_diff > 0 else 0
+
+        # Smoothed averages (Wilder's smoothing)
+        atr_val = np.mean(tr_arr[1:period + 1])
+        plus_di_sum = np.mean(plus_dm[1:period + 1])
+        minus_di_sum = np.mean(minus_dm[1:period + 1])
+
+        for i in range(period + 1, n):
+            atr_val = (atr_val * (period - 1) + tr_arr[i]) / period
+            plus_di_sum = (plus_di_sum * (period - 1) + plus_dm[i]) / period
+            minus_di_sum = (minus_di_sum * (period - 1) + minus_dm[i]) / period
+
+        plus_di = 100 * plus_di_sum / atr_val if atr_val > 0 else 0
+        minus_di = 100 * minus_di_sum / atr_val if atr_val > 0 else 0
+        dx = abs(plus_di - minus_di) / (plus_di + minus_di) * 100 if (plus_di + minus_di) > 0 else 0
+        # Use dx as proxy for ADX (single-pass approximation)
+        adx = dx
+
+        if adx > 25:
+            return "trending_up" if plus_di > minus_di else "trending_down"
+        return "range_bound"
+    except Exception:
+        return "range_bound"
+
+
 def _check_candle_gate(reference_df) -> bool:
     """Returns True if a new 1h candle has closed since last scan.
 
@@ -187,20 +244,43 @@ def scan():
     else:
         print(f"  F&G: {fear_greed} (no directional filter)")
 
-    # --- Regime Filter from System B (backtest-proven: 56.6% WR, Sharpe 9.91) ---
+    # --- Regime Filter from System B (with confidence gate) ---
     # Only take BUY signals when regime != trending_down
     # Only take SELL signals when regime != trending_up
+    # BUT: if System B WR < 40% on last 20 trades, ignore its regime calls
+    # and fall back to ADX-based regime detection instead.
     system_b_regime = None
     system_b_summary_path = os.path.join(
         os.path.dirname(os.path.dirname(__file__)),
         "system_b_regime", "data", "scan_summary.json"
     )
+    system_b_closed_path = os.path.join(
+        os.path.dirname(os.path.dirname(__file__)),
+        "system_b_regime", "data", "closed_picks.json"
+    )
+    system_b_trusted = True  # assume trusted until proven otherwise
     try:
-        if os.path.exists(system_b_summary_path):
+        # Check System B's recent WR to decide if we trust its regime calls
+        if os.path.exists(system_b_closed_path):
+            with open(system_b_closed_path) as f:
+                b_closed = json.load(f)
+            if len(b_closed) >= 10:
+                recent_b = b_closed[-20:] if len(b_closed) >= 20 else b_closed
+                b_wins = sum(1 for t in recent_b if t.get("net_pnl_pct", 0) > 0)
+                b_wr = b_wins / len(recent_b)
+                if b_wr < 0.40:
+                    system_b_trusted = False
+                    print(f"  System B regime IGNORED: WR={b_wr:.1%} on last {len(recent_b)} trades (<40% gate)")
+
+        if system_b_trusted and os.path.exists(system_b_summary_path):
             with open(system_b_summary_path) as f:
                 b_summary = json.load(f)
             system_b_regime = b_summary.get("dominant_regime")
             print(f"  System B regime filter: {system_b_regime}")
+        elif not system_b_trusted:
+            # Fallback: simple ADX-based regime detection from BTC data
+            system_b_regime = _adx_regime_fallback()
+            print(f"  ADX fallback regime: {system_b_regime}")
     except Exception as e:
         print(f"  [WARN] Could not load System B regime: {e}")
 
