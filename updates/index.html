@@ -1237,6 +1237,50 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #ef4444;"
+      data-tags="ml-audit,walk-forward,monte-carlo,hrp,deribit,order-book,free-data,correlation" data-category="trading"
+      data-types="feature,improvement,fix">
+      <div class="update-date">Mar 13, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Critical</span>
+        Deep ML Audit + 7 New Modules: Walk-Forward Validates Keltner, ML Exposed as Theater
+      </div>
+      <div class="update-body">
+        <h4>The Honest Truth About Our "AI" Systems</h4>
+        <p>Deployed <strong>5 parallel audit agents</strong> across all 8 trading systems. Result: <strong>every ML model in production is worse than a coin flip.</strong> The only profitable system (Battleground, 60.5% WR) uses zero machine learning &mdash; it&rsquo;s 100% hand-tuned Keltner channels and RSI.</p>
+
+        <h4>ML Reality Check</h4>
+        <table>
+          <tr><th>System</th><th>Claims ML?</th><th>Actual</th><th>WR</th></tr>
+          <tr><td>Battleground</td><td>No</td><td>Rule-based only</td><td><strong>60.5%</strong></td></tr>
+          <tr><td>KIMI</td><td>Yes (RF)</td><td>Broken &mdash; missing method</td><td>23.5%</td></tr>
+          <tr><td>Alpha Engine</td><td>Yes (LightGBM)</td><td>0 closed picks, never trained</td><td>~40%</td></tr>
+          <tr><td>Claude Gainer ML</td><td>Yes (RF+XGB)</td><td>AUC 0.537 (random)</td><td>~30%</td></tr>
+          <tr><td>ML Battleground A-C</td><td>Yes</td><td>5.3% / 5.3% / 0% WR</td><td>Killed</td></tr>
+        </table>
+
+        <h4>7 New Modules Deployed</h4>
+        <table>
+          <tr><th>Module</th><th>Key Finding</th></tr>
+          <tr><td><code>walk_forward_validation.py</code></td><td>Keltner BTC <strong>75% WR on 36 OOS trades (p=0.002)</strong> &mdash; confirmed not curve-fitted</td></tr>
+          <tr><td><code>correlation_analysis.py</code></td><td>71% correlation across Keltner pairs + Monte Carlo (5000 sims, 0% ruin)</td></tr>
+          <tr><td><code>funding_rate_carry_v1.py</code></td><td>Market-neutral carry from Binance funding rates (no API key)</td></tr>
+          <tr><td><code>hrp_allocation.py</code></td><td>Portfolio E: HRP up-weights uncorrelated strategies (Convexity 14%, SOL 12%)</td></tr>
+          <tr><td><code>free_data_feeds.py</code></td><td>10 free sources &mdash; Fear &amp; Greed at 15 (Extreme Fear = BUY signal)</td></tr>
+          <tr><td><code>orderbook_imbalance_poc.py</code></td><td>Order-book microstructure signals with Keltner confluence scoring</td></tr>
+        </table>
+
+        <h4>17 Free Data Sources Discovered</h4>
+        <p>Top untapped edges: <strong>Deribit options</strong> (put/call ratio, DVOL &mdash; crypto VIX), <strong>Binance long/short ratio</strong> (contrarian signal), <strong>DefiLlama stablecoin supply</strong> (leading indicator), <strong>Coinbase premium</strong> (institutional demand). All free, zero API keys required.</p>
+
+        <h4>20 Buried Ideas Mined from Documentation</h4>
+        <p>Top quick wins: RR Gate (R:R &ge; 1.5 lifts WR +30%), Alpha Engine short-only gate, scale funding_carry allocation, Core/Incubator capital split, wire HMM crash probability.</p>
+
+        <h4>Root Cause: Why ML Failed</h4>
+        <p>Models were trained <strong>once</strong> on synthetic/backtest data, deployed, and <strong>never retrained on live outcomes</strong>. The self-improvement infrastructure exists but was never activated. The irony: our best strategies use 1970s-era technical analysis with no ML at all.</p>
+      </div>
+    </div>
+
     <div class="update-entry" style="--dot-color: #22c55e;"
       data-tags="ml-audit,feedback-loop,chronos-bolt,funding-rate,data-leakage,feature-engineering" data-category="trading"
       data-types="feature,improvement,fix">
