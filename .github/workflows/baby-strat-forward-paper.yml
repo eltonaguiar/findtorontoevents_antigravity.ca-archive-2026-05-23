@@ -48,7 +48,8 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install pandas numpy requests "ccxt>=4.3.80,<4.4"
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install pandas numpy requests "ccxt>=4.3.80,<4.4" chronos-forecasting
 
       - name: Optional fast-track pool expansion
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.boost_pool }}

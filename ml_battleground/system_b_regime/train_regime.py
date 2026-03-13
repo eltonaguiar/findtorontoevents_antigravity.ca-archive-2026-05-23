@@ -121,10 +121,24 @@ def train():
 
     print(f"\nTraining on {len(X)} samples across {len(REGIMES)} classes")
 
-    # Walk-forward cross-validation
-    # Fit scaler on train only to prevent data leakage
-    tscv = TimeSeriesSplit(n_splits=5)
+    # Purged walk-forward CV (Lopez de Prado: purge + embargo prevents leakage)
+    PURGE_BARS = 50   # ~2 days on 1h data
+    EMBARGO_BARS = 25  # ~1 day on 1h data
+    n_folds = 5
+    fold_size = len(X) // n_folds
     fold_scores = []
+    _cv_splits = []
+    for _i in range(n_folds):
+        _test_start = _i * fold_size
+        _test_end = min((_i + 1) * fold_size, len(X))
+        _purge_start = max(0, _test_start - PURGE_BARS)
+        _embargo_end = min(len(X), _test_end + EMBARGO_BARS)
+        _train_mask = np.ones(len(X), dtype=bool)
+        _train_mask[_purge_start:_embargo_end] = False
+        _train_idx = np.where(_train_mask)[0]
+        _val_idx = np.arange(_test_start, _test_end)
+        if len(_train_idx) > 0 and len(_val_idx) > 0:
+            _cv_splits.append((_train_idx, _val_idx))
 
     try:
         from xgboost import XGBClassifier
@@ -139,8 +153,8 @@ def train():
         weight_map = {c: total / (len(classes) * cnt) for c, cnt in zip(classes, counts)}
         return np.array([weight_map[yi] for yi in y_arr])
 
-    print("\nWalk-forward cross-validation:")
-    for fold, (train_idx, val_idx) in enumerate(tscv.split(X)):
+    print(f"\nPurged walk-forward CV: {len(_cv_splits)} folds (purge={PURGE_BARS}, embargo={EMBARGO_BARS})")
+    for fold, (train_idx, val_idx) in enumerate(_cv_splits):
         # Fit scaler on train only to prevent data leakage
         fold_scaler = StandardScaler()
         X_train = fold_scaler.fit_transform(X[train_idx])

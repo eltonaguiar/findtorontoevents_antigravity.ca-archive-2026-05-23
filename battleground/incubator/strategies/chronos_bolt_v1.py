@@ -97,8 +97,8 @@ QUANTILE_HIGH = 0.9             # 90th percentile (optimistic bound)
 TP_ATR_MULT = 2.0   # TP = 2x ATR from entry
 SL_ATR_MULT = 1.0   # SL = 1x ATR from entry
 
-# Model selection — small is the best accuracy/speed tradeoff
-DEFAULT_MODEL = "amazon/chronos-bolt-small"
+# Model selection — tiny for CI speed (8M params, 250x faster than base)
+DEFAULT_MODEL = "amazon/chronos-bolt-tiny"
 
 
 @dataclass
