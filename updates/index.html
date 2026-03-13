@@ -97,6 +97,37 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: March 13, 2026 - Tournament Winners Deployed + Agreement Alpha + Binance Geo-Block Fix -->
+    <div class="update-entry" style="--dot-color: #8b5cf6;" data-tags="ml,trading,tournament,strategies" data-category="trading" data-types="feature,improvement">
+      <div class="update-date">Mar 13, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        Tournament Winners Deployed + Agreement Alpha + Binance Geo-Block Fix
+      </div>
+      <div class="update-body">
+        <h4>Critical Fix: Binance 451 Geo-Block</h4>
+        <p>All 7 incubator strategies were returning <strong>0 signals</strong> because GitHub Actions runners are US-based and Binance blocks US IPs (HTTP 451). Created shared <code>api_helpers.py</code> with fallback chain: <code>data-api.binance.vision</code> &rarr; <code>api.binance.us</code> &rarr; <code>api.binance.com</code>, plus OKX for funding rates. All strategies now produce signals in CI.</p>
+        <h4>33,000-Backtest Tournament Findings</h4>
+        <table>
+          <tr><th>Finding</th><th>Detail</th></tr>
+          <tr><td>Most predictable symbols</td><td><strong>ENA, JUP, WIF, STX, RENDER</strong> — 60% more predictable than BTC/ETH</td></tr>
+          <tr><td>#1 strategy family</td><td>MACD+RSI confluence (Sharpe 7.52-9.05 on top symbols)</td></tr>
+          <tr><td>Worst for ML</td><td>BTC (0.514 fitness), ETH (0.510) — most efficient/arbed</td></tr>
+        </table>
+        <h4>New Incubator Strategies (9 total)</h4>
+        <table>
+          <tr><th>Strategy</th><th>Symbols</th><th>Status</th></tr>
+          <tr><td><code>tournament_macd_rsi_v1</code></td><td>JUP, ENA, NEAR, AVAX, RENDER</td><td>Live — from tournament #1 family</td></tr>
+          <tr><td><code>tournament_ema_momentum_v1</code></td><td>AVAX, RENDER, WIF, STX, ENA</td><td>Live — from tournament #2 family</td></tr>
+          <tr><td colspan="3"><em>+ all 7 existing strategies now include ENA/JUP/WIF/STX/RENDER symbols</em></td></tr>
+        </table>
+        <h4>Agreement Alpha (System A+C Consensus)</h4>
+        <p>New filter at <code>ml_battleground/shared/agreement_alpha.py</code>. When System A (XGBoost) and System C (GRU-Attention) agree on direction, confidence boosted 15%. Disagreements suppressed. Expected to filter 60-70% noise per audit recommendation.</p>
+        <h4>ml-forward-test Results</h4>
+        <p>First run successful: 1,745 models loaded, 4 predictions generated, 28 active picks tracked. Visible on <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/hub/" target="_blank">Hub Dashboard</a> &rarr; "ML: Claude Opus Predictor" card.</p>
+      </div>
+    </div>
+
     <!-- Update: March 13, 2026 - Mega Mutation Tournament: 33,000 DNA Backtests -->
     <div class="update-entry" style="--dot-color: #10b981;" data-tags="dna,tournament,mutations,backtesting,symbol-predictability,genome,walk-forward" data-category="trading" data-types="feature,milestone">
       <div class="update-date">Mar 13, 2026 (08:37 EST)</div>
