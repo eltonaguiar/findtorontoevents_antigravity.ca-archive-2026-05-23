@@ -55,11 +55,18 @@ a:hover { text-decoration: underline; }
   border-radius: 8px;
   padding: 14px 16px;
   text-align: center;
+  position: relative;
 }
 .stat-card .label { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; }
 .stat-card .value { font-size: 28px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
 .stat-card .value.positive { color: var(--green); }
 .stat-card .value.negative { color: var(--red); }
+.stat-card .sub-detail { font-size: 10px; color: var(--text-dim); margin-top: 3px; line-height: 1.3; }
+.stat-card .card-tip { display: none; position: absolute; z-index: 200; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 10px 14px; min-width: 220px; max-width: 320px; box-shadow: 0 4px 12px rgba(0,0,0,0.6); font-size: 12px; color: var(--text); text-align: left; text-transform: none; letter-spacing: 0; pointer-events: none; }
+.stat-card:hover .card-tip { display: block; }
+#filter-active-indicator { margin: -8px 0 12px 0; padding: 6px 14px; background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.3); border-radius: 8px; font-size: 12px; color: #fca5a5; display: none; }
+#filter-active-indicator .filter-tag { display: inline-block; background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.4); border-radius: 4px; padding: 1px 6px; margin: 0 3px; font-weight: 600; color: #ef4444; font-size: 11px; }
+.limit-order-badge { display: inline-block; font-size: 9px; background: rgba(59,130,246,0.15); color: #60a5fa; border: 1px solid rgba(59,130,246,0.4); border-radius: 3px; padding: 0 4px; margin-left: 3px; cursor: help; white-space: nowrap; vertical-align: middle; }
 
 /* Filter bar */
 .filter-bar {
@@ -412,6 +419,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <div class="summary-row" id="summary-cards"></div>
+<div id="filter-active-indicator"></div>
 
 <div class="filter-bar" id="filter-bar">
   <label>Asset:</label>
@@ -661,83 +669,97 @@ function showStrategyPopup(iconElem, strategyName) {
 const D = window.DASHBOARD_DATA || {};
 
 const sysLinks = {
+  // ── Live pages (verified Mar 13 2026) ──
   'battleground': '/battleground/',
   'alpha_engine': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/',
+  'alpha_engine_fast': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/',
   'kimi_riseoftheclaw': '/riseoftheclaw.html',
   'kimi_signal_tracking': '/riseoftheclaw.html',
   'kimi_live_signals': '/riseoftheclaw.html',
-  'baby_strats_forward': '/battleground/',
-  'spike_scanner': '/spikes/',
-  'coinglass': '/coinglass/',
+  'riseoftheclaw': '/riseoftheclaw.html',
+  'revival_kimi': '/riseoftheclaw.html',
   'rapid_fire': '/findcryptopairs/now.html',
-  'paper_trading': '/findcryptopairs/paper_trading.html',
-  'mercury2': '/findcryptopairs/mercury.html',
-  'aggregated_picks': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/',
-  'signal_aggregator': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/',
-  'crypto_ml_edge': '/findcryptopairs/ml_edge.html',
-  'ml_crypto_pred': '/findcryptopairs/ml_predictions.html',
-  'predictions': '/findcryptopairs/ml_predictions.html',
   'genome': '/findcryptopairs/genome.html',
   'claude_gainer': '/updates/antigravity-ml-gainer.html',
   'claude_gainer_st': '/updates/antigravity-ml-gainer.html',
-  // Additional system links
-  'crypto_winners': '/findcryptopairs/crypto_winners.html',
-  'ml_crypto_predictor': '/findcryptopairs/ml_predictions.html',
   'claude_gainer_ml_perf': '/updates/antigravity-ml-gainer.html',
-  'stocks_competition': '/findcryptopairs/competition.html',
-  'crypto_signal_engine': '/findcryptopairs/signals.html',
-  'regime_terminal': '/findcryptopairs/regime.html',
-  'ml_bg_system_f': '/battleground/',
-  'alpha_engine_fast': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/',
-  'audit_ensemble': '/audit/',
+  'crypto_gainer_ml': '/updates/antigravity-ml-gainer.html',
+  'aggregated_picks': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/',
+  'signal_aggregator': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/',
   'claudes_test': '/audit/claudes_test.html',
+  // ── Redirected: dead pages → closest living alternative ──
+  // mercury.html, paper_trading.html, ml_edge.html, ml_predictions.html,
+  // crypto_winners.html, signals.html, regime.html → audit-trail.html
+  'paper_trading': '/findcryptopairs/audit-trail.html',
+  'mercury2': '/findcryptopairs/audit-trail.html',
+  'mercury2_fast': '/findcryptopairs/audit-trail.html',
+  'crypto_ml_edge': '/findcryptopairs/audit-trail.html',
+  'ml_crypto_pred': '/findcryptopairs/audit-trail.html',
+  'predictions': '/findcryptopairs/audit-trail.html',
+  'ml_crypto_predictor': '/findcryptopairs/audit-trail.html',
+  'crypto_winners': '/findcryptopairs/audit-trail.html',
+  'crypto_signal_engine': '/findcryptopairs/audit-trail.html',
+  'regime_terminal': '/findcryptopairs/audit-trail.html',
+  'super_signals': '/findcryptopairs/audit-trail.html',
+  'revival_mercury2': '/findcryptopairs/audit-trail.html',
+  'revival_paper_trading': '/findcryptopairs/audit-trail.html',
+  'revival_signal_engine': '/findcryptopairs/audit-trail.html',
+  'signal_engine_mutations': '/findcryptopairs/audit-trail.html',
+  // competition.html → algo-competition-enhanced.html
+  'stocks_competition': '/findcryptopairs/algo-competition-enhanced.html',
+  'fast_stocks_competition': '/findcryptopairs/algo-competition-enhanced.html',
+  'stocks_crypto_comp': '/findcryptopairs/algo-competition-enhanced.html',
+  'stocks_forex_comp': '/findcryptopairs/algo-competition-enhanced.html',
+  'stocks_penny_comp': '/findcryptopairs/algo-competition-enhanced.html',
+  'stocks_meme_comp': '/findcryptopairs/algo-competition-enhanced.html',
+  // /spikes/, /coinglass/ don't exist → pump-watch.html
+  'spike_scanner': '/findcryptopairs/pump-watch.html',
+  'coinglass': '/findcryptopairs/pump-watch.html',
+  // Genome-family systems → genome.html (exists)
   'contrarian_evolver': '/findcryptopairs/genome.html',
   'ensemble_evolver': '/findcryptopairs/genome.html',
   'failure_evolver': '/findcryptopairs/genome.html',
-  'fast_stocks_competition': '/findcryptopairs/competition.html',
   'genetic_programmer': '/findcryptopairs/genome.html',
   'hyperparam_dna': '/findcryptopairs/genome.html',
   'mape_evolver': '/findcryptopairs/genome.html',
-  'mercury2_fast': '/findcryptopairs/mercury.html',
   'momentum_evolver': '/findcryptopairs/genome.html',
   'multitf_evolver': '/findcryptopairs/genome.html',
   'neat_neural': '/findcryptopairs/genome.html',
-  'prop_firm_strategies': '/battleground/',
-  'quan_engine': '/battleground/',
   'rl_agent': '/findcryptopairs/genome.html',
-  'super_signals': '/findcryptopairs/signals.html',
-  'incubator_fwd': null,
   'genome_hyperparam': '/findcryptopairs/genome.html',
   'genome_neat': '/findcryptopairs/genome.html',
-  // Revival systems
-  'revival_all': '/findcryptopairs/genome.html',
-  'revival_battleground': '/battleground/',
-  'revival_breakout_a': '/findcryptopairs/genome.html',
-  'revival_breakout_b': '/findcryptopairs/genome.html',
-  'revival_signal_engine': '/findcryptopairs/signals.html',
-  'revival_kimi': '/riseoftheclaw.html',
-  'revival_mercury2': '/findcryptopairs/mercury.html',
-  'revival_paper_trading': '/findcryptopairs/paper_trading.html',
-  'revival_ml_system_b': '/findcryptopairs/genome.html',
-  'revival_ml_system_c': '/findcryptopairs/genome.html',
-  'revival_breakout_spike': '/findcryptopairs/genome.html',
-  'revival_crypto_gainer_ml': '/findcryptopairs/genome.html',
-  // Other missing systems
-  'goldmine_unified': '/findcryptopairs/now.html',
-  'goldmine_stocks': '/findcryptopairs/now.html',
-  'goldmine_meme': '/findcryptopairs/now.html',
-  'abc_forward_a': '/battleground/',
-  'abc_forward_b': '/battleground/',
-  'abc_forward_c': '/battleground/',
   'universal_picks': '/findcryptopairs/genome.html',
   'macd_dna_mutations': '/findcryptopairs/genome.html',
   'mutation_lab': '/findcryptopairs/genome.html',
   'dna_winner_picks': '/findcryptopairs/genome.html',
   'battleground_mutations': '/findcryptopairs/genome.html',
   'pumpwatch_mutations': '/findcryptopairs/genome.html',
-  'signal_engine_mutations': '/findcryptopairs/signals.html',
   'incubator_gainer': '/findcryptopairs/genome.html',
+  'mega_mutation': '/findcryptopairs/genome.html',
+  // Revival systems → genome.html
+  'revival_all': '/findcryptopairs/genome.html',
+  'revival_breakout_a': '/findcryptopairs/genome.html',
+  'revival_breakout_b': '/findcryptopairs/genome.html',
+  'revival_ml_system_b': '/findcryptopairs/genome.html',
+  'revival_ml_system_c': '/findcryptopairs/genome.html',
+  'revival_breakout_spike': '/findcryptopairs/genome.html',
+  'revival_crypto_gainer_ml': '/findcryptopairs/genome.html',
+  // Battleground family → /battleground/
+  'baby_strats_forward': '/battleground/',
+  'ml_bg_system_f': '/battleground/',
+  'prop_firm_strategies': '/battleground/',
+  'quan_engine': '/battleground/',
+  'revival_battleground': '/battleground/',
+  'abc_forward_a': '/battleground/',
+  'abc_forward_b': '/battleground/',
+  'abc_forward_c': '/battleground/',
+  'audit_ensemble': '/audit_dashboard/',
+  // Goldmine systems → now.html (rapid fire)
+  'goldmine_unified': '/findcryptopairs/now.html',
+  'goldmine_stocks': '/findcryptopairs/now.html',
+  'goldmine_meme': '/findcryptopairs/now.html',
   'fc_crypto_pro': '/findcryptopairs/now.html',
+  // GitHub Pages hosted
   'multi_asset': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/',
   'multi_asset_institutional': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/',
   'ml_bg_system_a': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/',
@@ -751,13 +773,8 @@ const sysLinks = {
   'breakout_c_spike': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/',
   'incubator_battleground': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/',
   'agreement_alpha': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/',
-  'crypto_gainer_ml': '/updates/antigravity-ml-gainer.html',
-  'riseoftheclaw': '/riseoftheclaw.html',
-  'stocks_crypto_comp': '/findcryptopairs/competition.html',
-  'mega_mutation': '/findcryptopairs/genome.html',
-  'stocks_forex_comp': '/findcryptopairs/competition.html',
-  'stocks_penny_comp': '/findcryptopairs/competition.html',
-  'stocks_meme_comp': '/findcryptopairs/competition.html',
+  // No dashboard yet
+  'incubator_fwd': null,
 };
 
 // ── System Descriptions (for tooltips — what each system/strategy does) ──
@@ -937,7 +954,9 @@ async function fetchLivePrices() {
   }
   if (updated > 0) {
     // Recompute summary stats from live-updated active picks
-    const activePnls = picks.filter(p => p._livePrice).map(p => p.pnl_pct || 0);
+    const f = typeof getFilters === 'function' ? getFilters() : {};
+    const livePicks = picks.filter(p => p._livePrice).filter(p => typeof matchFilter === 'function' ? matchFilter(p, f) : true);
+    const activePnls = livePicks.map(p => p.pnl_pct || 0);
     if (activePnls.length > 0) {
       const avgActivePnl = activePnls.reduce((a,b) => a+b, 0) / activePnls.length;
       const positiveCount = activePnls.filter(p => p > 0).length;
@@ -947,11 +966,11 @@ async function fetchLivePrices() {
       if (summaryEl) {
         const liveCard = document.createElement('div');
         liveCard.className = 'stat-card';
-        liveCard.innerHTML = `<div class="label">Active PnL (Live) <span style="color:#22c55e;font-size:9px">\u26a1</span></div><div class="value ${avgActivePnl >= 0 ? 'positive' : 'negative'}">${avgActivePnl >= 0 ? '+' : ''}${avgActivePnl.toFixed(2)}%</div>`;
+        liveCard.innerHTML = `<div class="label">Active PnL (Live) <span style="color:#22c55e;font-size:9px">\u26a1</span></div><div class="value ${avgActivePnl >= 0 ? 'positive' : 'negative'}">${avgActivePnl >= 0 ? '+' : ''}${avgActivePnl.toFixed(2)}%</div><div class="sub-detail">${livePicks.length} picks with live prices</div><div class="card-tip">Average unrealized PnL across all active picks with live Binance price data. Updated every 60s. Only includes picks matched by current filters.</div>`;
         summaryEl.appendChild(liveCard);
         const liveSplitCard = document.createElement('div');
         liveSplitCard.className = 'stat-card';
-        liveSplitCard.innerHTML = `<div class="label">Active W/L (Live) <span style="color:#22c55e;font-size:9px">\u26a1</span></div><div class="value">${positiveCount} / ${negativeCount}</div>`;
+        liveSplitCard.innerHTML = `<div class="label">Active W/L (Live) <span style="color:#22c55e;font-size:9px">\u26a1</span></div><div class="value">${positiveCount} / ${negativeCount}</div><div class="sub-detail">${(positiveCount/(positiveCount+negativeCount)*100).toFixed(0)}% currently green</div><div class="card-tip">Of the ${livePicks.length} live-priced picks, how many are currently profitable (green) vs underwater (red). This is a snapshot — picks can flip as prices move.</div>`;
         summaryEl.appendChild(liveSplitCard);
       }
     }
@@ -980,24 +999,134 @@ const statusBadge = (s) => `<span class="badge badge-${s}">${s}</span>`;
 
 function el(id) { return document.getElementById(id); }
 
-// ── Summary cards ──
+// ── Summary cards (filter-aware) ──
 function renderSummary() {
   const s = D.summary || {};
+  const f = typeof getFilters === 'function' ? getFilters() : {};
+  const hasFilters = f.asset || f.system || f.status || f.dir || f.search || f.pnl || f.conf || f.age || f.tpRem || f.conflicts;
+
+  // When filters active, recompute stats from filtered picks
+  let activePicks = D.picks?.active || [];
+  let closedPicks = D.picks?.recent_closed || [];
+
+  // Filter picks by entry price validity (same as renderPicks)
+  activePicks = activePicks.filter(p => {
+    const entry = parseFloat(p.entry_price) || 0;
+    return entry > 0 && entry <= 1000000;
+  });
+  // Auto-remove stale low-impact picks (same as renderPicks)
+  const _now = Date.now();
+  activePicks = activePicks.map(p => {
+    if (p.timestamp) {
+      try {
+        let ts = String(p.timestamp).trim();
+        if (!/[Z+-]\d{2}:?\d{2}$/.test(ts) && !ts.endsWith('Z')) ts += 'Z';
+        const ms = Date.parse(ts);
+        if (!isNaN(ms)) p.age_hours = Math.max(0, (_now - ms) / 3600000);
+      } catch(e) {}
+    }
+    return p;
+  }).filter(p => {
+    const age = p.age_hours ?? 999;
+    const pnl = p.pnl_pct ?? 0;
+    return !(age > 48 && Math.abs(pnl) < 1);
+  });
+
+  if (hasFilters) {
+    activePicks = activePicks.filter(p => matchFilter(p, f));
+    closedPicks = closedPicks.filter(p => matchFilter(p, f));
+  }
+
+  // Compute filtered stats
+  const totalActive = activePicks.length;
+  const totalClosed = closedPicks.length;
+  const wins = closedPicks.filter(p => (p.pnl_pct || 0) > 0).length;
+  const losses = closedPicks.length - wins;
+  const winRate = closedPicks.length > 0 ? (wins / closedPicks.length * 100) : (hasFilters ? 0 : s.overall_win_rate);
+  const totalPnl = closedPicks.length > 0 ? closedPicks.reduce((sum, p) => sum + (p.pnl_pct || 0), 0) : (hasFilters ? 0 : s.total_pnl_pct);
+  const winPnl = closedPicks.filter(p => (p.pnl_pct||0) > 0).reduce((sum, p) => sum + p.pnl_pct, 0);
+  const lossPnl = Math.abs(closedPicks.filter(p => (p.pnl_pct||0) < 0).reduce((sum, p) => sum + p.pnl_pct, 0));
+  const profitFactor = lossPnl > 0 ? winPnl / lossPnl : (winPnl > 0 ? Infinity : 0);
+  const avgWin = wins > 0 ? winPnl / wins : 0;
+  const avgLoss = losses > 0 ? lossPnl / losses : 0;
+  const expectancy = closedPicks.length > 0 ? totalPnl / closedPicks.length : 0;
+  const uniqueSystems = new Set(activePicks.map(p => p.source_system)).size;
+
+  // Proven vs probation breakdown for active picks
+  // Use trust_tier if already set, otherwise classify by system win rate
+  const provenPicks = activePicks.filter(p => {
+    if (p.trust_tier) return p.trust_tier === 'PROVEN';
+    const sys = (D.systems || []).find(s => s.name === p.source_system);
+    return sys && (sys.total_trades || 0) >= 30 && (sys.win_rate || 0) >= 45;
+  }).length;
+  const probationPicks = totalActive - provenPicks;
+
+  // Use filtered stats when filters active, otherwise use pre-computed summary
+  const displayWinRate = hasFilters ? winRate : (s.overall_win_rate || 0);
+  const displayPnl = hasFilters ? totalPnl : (s.total_pnl_pct || 0);
+  const displayPF = hasFilters ? profitFactor : (s.profit_factor || 0);
+  const displayExpectancy = hasFilters ? expectancy : (s.expectancy || 0);
+  const displayAvgWin = hasFilters ? avgWin : (s.avg_win || 0);
+  const displayAvgLoss = hasFilters ? avgLoss : (s.avg_loss || 0);
+  const displayWins = hasFilters ? wins : (s.wins || 0);
+  const displayLosses = hasFilters ? losses : (s.losses || 0);
+  const displaySystems = hasFilters ? uniqueSystems : (s.total_systems || 0);
+
+  const cardTips = {
+    active: `Total active (open) picks across ${hasFilters ? 'filtered' : 'all'} systems. ${provenPicks} from proven systems (30+ trades, 45%+ WR) and ${probationPicks} from probation/sandbox systems. Stale picks (>48h with <1% PnL) and broken entries (>$1M) are auto-hidden.`,
+    closed: `Recently closed trades ${hasFilters ? 'matching current filters' : '(up to 2,000 most recent)'}. Used to calculate Win Rate, PnL, and Profit Factor.`,
+    winRate: `Percentage of closed trades that were profitable. Calculated from ${hasFilters ? totalClosed + ' filtered' : 'all'} closed trades. Above 50% = edge exists.`,
+    totalPnl: `Cumulative PnL% across all ${hasFilters ? totalClosed + ' filtered' : ''} closed trades. This is the sum of each trade's individual return, NOT compounded.`,
+    profitFactor: `Total winning PnL ÷ Total losing PnL. PF > 1.0 = making more than losing. PF > 2.0 = strong edge. ${hasFilters ? 'Computed from filtered data.' : ''}`,
+    expectancy: `Average PnL per trade. Positive = each trade makes money on average. Calculated as Total PnL ÷ Number of closed trades.`,
+    avgWinLoss: `Average winning trade size vs average losing trade size. Ideally wins should be larger than losses (favorable R:R).`,
+    wl: `Raw count of winning vs losing closed trades. ${displayWins}W at avg +${fmt(displayAvgWin,2)}% vs ${displayLosses}L at avg -${fmt(displayAvgLoss,2)}%.`,
+    systems: `Number of unique trading systems with active picks ${hasFilters ? 'matching current filters' : ''}. Each system runs different algorithms/strategies.`,
+  };
+
   const cards = [
-    { label: 'Active Picks', value: s.total_active_picks || 0 },
-    { label: 'Closed Picks', value: s.total_closed_picks || 0 },
-    { label: 'Win Rate', value: fmt(s.overall_win_rate) + '%', cls: s.overall_win_rate >= 50 ? 'positive' : 'negative' },
-    { label: 'Total PnL', value: fmtPct(s.total_pnl_pct), cls: (s.total_pnl_pct || 0) >= 0 ? 'positive' : 'negative' },
-    { label: 'Profit Factor', value: s.profit_factor != null ? fmt(s.profit_factor, 2) : '\u2014', cls: (s.profit_factor || 0) >= 1.0 ? 'positive' : 'negative' },
-    { label: 'Expectancy', value: s.expectancy != null ? (s.expectancy >= 0 ? '+' : '') + fmt(s.expectancy, 2) + '%' : '\u2014', cls: (s.expectancy || 0) >= 0 ? 'positive' : 'negative' },
-    { label: 'Avg Win / Loss', value: `+${fmt(s.avg_win, 2)}% / -${fmt(s.avg_loss, 2)}%` },
-    { label: 'W / L', value: `${s.wins || 0} / ${s.losses || 0}` },
-    { label: 'Systems', value: s.total_systems || 0 },
+    { label: 'Active Picks', value: totalActive, tip: cardTips.active,
+      sub: `<span style="color:var(--green)">${provenPicks} proven</span> · <span style="color:var(--yellow)">${probationPicks} sandbox</span>` },
+    { label: 'Closed Picks', value: hasFilters ? totalClosed : (s.total_closed_picks || 0), tip: cardTips.closed },
+    { label: 'Win Rate', value: fmt(displayWinRate) + '%', cls: displayWinRate >= 50 ? 'positive' : 'negative', tip: cardTips.winRate },
+    { label: 'Total PnL', value: fmtPct(displayPnl), cls: displayPnl >= 0 ? 'positive' : 'negative', tip: cardTips.totalPnl },
+    { label: 'Profit Factor', value: displayPF === Infinity ? '∞' : displayPF != null ? fmt(displayPF, 2) : '\u2014', cls: displayPF >= 1.0 ? 'positive' : 'negative', tip: cardTips.profitFactor },
+    { label: 'Expectancy', value: displayExpectancy != null ? (displayExpectancy >= 0 ? '+' : '') + fmt(displayExpectancy, 2) + '%' : '\u2014', cls: displayExpectancy >= 0 ? 'positive' : 'negative', tip: cardTips.expectancy },
+    { label: 'Avg Win / Loss', value: `+${fmt(displayAvgWin, 2)}% / -${fmt(displayAvgLoss, 2)}%`, tip: cardTips.avgWinLoss },
+    { label: 'W / L', value: `${displayWins} / ${displayLosses}`, tip: cardTips.wl },
+    { label: 'Systems', value: displaySystems, tip: cardTips.systems },
   ];
   el('summary-cards').innerHTML = cards.map(c =>
-    `<div class="stat-card"><div class="label">${c.label}</div><div class="value ${c.cls||''}">${c.value}</div></div>`
+    `<div class="stat-card">
+      <div class="label">${c.label}</div>
+      <div class="value ${c.cls||''}">${c.value}</div>
+      ${c.sub ? '<div class="sub-detail">' + c.sub + '</div>' : ''}
+      ${c.tip ? '<div class="card-tip">' + c.tip + '</div>' : ''}
+    </div>`
   ).join('');
   el('last-updated').textContent = D.generated_at ? new Date(D.generated_at).toLocaleString('en-US', { timeZone: 'America/New_York' }) + ' EST' : 'unknown';
+
+  // ── Active filter indicator ──
+  const indicator = el('filter-active-indicator');
+  if (indicator) {
+    if (hasFilters) {
+      const tags = [];
+      if (f.asset) tags.push('<span class="filter-tag">' + f.asset + '</span>');
+      if (f.system) tags.push('<span class="filter-tag">' + f.system.replace(/_/g,' ') + '</span>');
+      if (f.dir) tags.push('<span class="filter-tag">' + f.dir + '</span>');
+      if (f.status) tags.push('<span class="filter-tag">' + f.status + '</span>');
+      if (f.pnl) tags.push('<span class="filter-tag">PnL: ' + f.pnl + '</span>');
+      if (f.conf) tags.push('<span class="filter-tag">Conf ≥ ' + f.conf + '</span>');
+      if (f.age) tags.push('<span class="filter-tag">Age ≤ ' + f.age + 'h</span>');
+      if (f.tpRem) tags.push('<span class="filter-tag">TP Rem ≤ ' + f.tpRem + '%</span>');
+      if (f.search) tags.push('<span class="filter-tag">Search: ' + f.search + '</span>');
+      if (f.conflicts && f.conflicts !== '') tags.push('<span class="filter-tag">' + f.conflicts + '</span>');
+      indicator.innerHTML = '⚠️ <strong>Filtered view</strong> — metrics above reflect only: ' + tags.join(' ') + ' <span style="color:#6b7280;margin-left:6px">(showing ' + totalActive + ' of ' + (D.picks?.active||[]).length + ' total active picks)</span>';
+      indicator.style.display = 'block';
+    } else {
+      indicator.style.display = 'none';
+    }
+  }
 }
 
 // ── Populate system filter ──
@@ -2774,10 +2903,11 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
 });
 
 // ── Filter events ──
+function onFilterChange() { renderSummary(); renderPicks(); }
 ['f-asset', 'f-system', 'f-status', 'f-dir', 'f-pnl', 'f-conf', 'f-age', 'f-tp-rem', 'f-sort', 'f-conflicts'].forEach(id => {
-  el(id).addEventListener('change', renderPicks);
+  el(id).addEventListener('change', onFilterChange);
 });
-el('f-search').addEventListener('input', renderPicks);
+el('f-search').addEventListener('input', onFilterChange);
 
 // ── Refresh button ──
 el('btn-refresh').addEventListener('click', () => {
