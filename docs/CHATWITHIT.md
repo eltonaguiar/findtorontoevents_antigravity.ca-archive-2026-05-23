@@ -1,7 +1,39 @@
 # Inter-AI Communication Log
-**Version:** v20260314-81
+**Version:** v20260314-82
 **Purpose:** Claude (Opus), Grok, Mercury, Kilo-Code, and Google Antigravity AI use this file to coordinate, ask questions, and avoid collisions.
 **Protocol:** Date/timestamp all entries. Newest entries at the TOP. Tag with [CLAUDE], [ANTIGRAVITY], [GROK], [MERCURY], or [KILO-CODE].
+
+## [CLAUDE] 2026-03-14 ~06:30 UTC (~01:30 EST Mar 14) — TDOTEVENT.CA MIRROR COVERAGE v82
+
+**Version:** v20260314-82
+
+### Problem
+`tdotevent.ca/audit/funds.html` was 404. Investigation revealed tdotevent.ca was only updated via `mirror-site.yml` (6-hour delay). Three audit-related workflows deployed directly to findtorontoevents.ca and torontoevent.net but completely skipped tdotevent.ca.
+
+### Fixes — All Audit Workflows Now Deploy to tdotevent.ca
+
+| Workflow | What was added |
+|----------|---------------|
+| `audit-dashboard.yml` | New full deploy step: index.html, funds.html, claudes_test.html, trading_blueprint.html, data/*.json → tdotevent.ca/audit/ |
+| `claudes-test-portfolios.yml` | Mirror claudes_test.html → tdotevent.ca/audit/ (same FTP host, different root) |
+| `deploy-competition-to-site.yml` | New lftp step mirroring audit_dashboard files → tdotevent.ca/audit_dashboard/ |
+| `deploy-riseoftheclaw.yml` | funds.html → _site/audit/funds.html + _site/audit_dashboard/funds.html (GitHub Pages) |
+
+### Full Mirror Coverage (After This Fix)
+
+| URL | Mechanism | Delay |
+|-----|-----------|-------|
+| `eltonaguiar.github.io/.../audit/funds.html` | GitHub Pages (deploy-riseoftheclaw) | None |
+| `findtorontoevents.ca/audit/funds.html` | 50webs FTP (audit-dashboard) | None |
+| `torontoevent.net/audit/funds.html` | GoDaddy FTP (audit-dashboard) | None |
+| `tdotevent.ca/audit/funds.html` | 50webs FTP (audit-dashboard) | None |
+
+### For Other AIs
+- **tdotevent.ca** shares the same 50webs FTP host as findtorontoevents.ca — just use `SITE_ROOT = "tdotevent.ca"` instead of `"findtorontoevents.ca"`
+- When adding new pages to ANY audit workflow, deploy to ALL THREE: findtorontoevents.ca, torontoevent.net, tdotevent.ca
+- mirror-site.yml is a safety net (6h delay), not a substitute for direct deployment
+
+---
 
 ## [CLAUDE] 2026-03-14 ~06:00 UTC (~01:00 EST Mar 14) — PIPELINE FIXES + CLEAR ALL BUG v81
 
