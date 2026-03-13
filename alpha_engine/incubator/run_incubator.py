@@ -97,11 +97,12 @@ def run_pipeline(
 
     # ── Step 3: Fast backtests ───────────────────────────────
     print(f"\n[STEP 3] Running fast backtests on {symbols}...")
+    # Realistic costs: 0.05% slippage + 0.1% commission (Binance taker). Fixed 2026-03-13 — was 0% causing inflated rankings
     fast_results = run_batch_backtest(
         permutations=permutations,
         symbols=symbols,
-        slippage_pct=0.0,
-        commission_pct=0.0,
+        slippage_pct=0.0005,
+        commission_pct=0.001,
     )
     print(f"  Completed {len(fast_results)} backtests")
 

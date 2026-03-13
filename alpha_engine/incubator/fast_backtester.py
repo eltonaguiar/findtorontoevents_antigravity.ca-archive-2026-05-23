@@ -420,8 +420,9 @@ def backtest_permutation(
     perm: Permutation,
     df: pd.DataFrame,
     symbol: str,
-    slippage_pct: float = 0.0,
-    commission_pct: float = 0.0,
+    # Realistic costs: 0.05% slippage + 0.1% commission (Binance taker). Fixed 2026-03-13 — was 0% causing inflated rankings
+    slippage_pct: float = 0.0005,
+    commission_pct: float = 0.001,
 ) -> BacktestResult:
     """Run a single permutation against OHLCV data.
 
@@ -584,8 +585,9 @@ def backtest_permutation(
 def run_batch_backtest(
     permutations: list[Permutation],
     symbols: list[str] = None,
-    slippage_pct: float = 0.0,
-    commission_pct: float = 0.0,
+    # Realistic costs: 0.05% slippage + 0.1% commission (Binance taker). Fixed 2026-03-13 — was 0% causing inflated rankings
+    slippage_pct: float = 0.0005,
+    commission_pct: float = 0.001,
     period: str = "1y",
 ) -> list[BacktestResult]:
     """Run backtests for all permutations across all symbols."""

@@ -5,7 +5,7 @@ Tournament Elimination & Challenger Injection Engine
 Rules (tightened post-audit — Feb 20 2026):
 - Score < 40 (Danger Zone) for 3+ consecutive days → PROBATION
 - Score < 30 during probation for 2+ days → ELIMINATED
-- Min 5 closed picks before eligible for elimination
+- Min 20 closed picks before eligible for elimination
 - Eliminated algorithms replaced by challenger pool
 - Promotions: Challenger→Premier (≥55 for 5 days), Premier→Champions (≥75 for 3 days)
 - Demotions: Champions→Premier (<55 for 3 days), Premier→Challenger (<40 for 3 days)
@@ -31,7 +31,8 @@ ELIMINATION_RULES = {
     "probation_threshold": 30,      # Score below this during probation = eliminated (was 20)
     "danger_zone_days": 3,          # Days in danger zone before probation (was 7)
     "probation_days": 2,            # Days in probation before elimination (was 3)
-    "min_picks_for_elimination": 5, # Min closed picks before eligible
+    # Raised from 5 to 20: need sufficient sample for statistical significance. Fixed 2026-03-13
+    "min_picks_for_elimination": 20, # Min closed picks before eligible
     "promotion_challenger_score": 55,  # Score to move Challenger → Premier
     "promotion_challenger_days": 5,
     "promotion_premier_score": 75,  # Score to move Premier → Champions

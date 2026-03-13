@@ -29,6 +29,13 @@ try:
 except ImportError:
     _HAS_REGIME_ROUTER = False
 
+# Hierarchical regime detector (3-level HMM: macro/sector/micro)
+try:
+    from regime_terminal.hierarchical_regime import get_regime_weights
+    _HAS_HIERARCHICAL_REGIME = True
+except ImportError:
+    _HAS_HIERARCHICAL_REGIME = False
+
 # Portfolio Sharpe allocator (Sharpe-weighted consensus scoring)
 try:
     from portfolio_tracker.sharpe_allocator import get_system_weight
@@ -524,6 +531,56 @@ def _extract_strategy(pick: dict) -> str:
 
 
 # ---------------------------------------------------------------------------
+# Strategy type classifier for hierarchical regime weighting
+# ---------------------------------------------------------------------------
+
+# Keywords used to classify a strategy name into one of the four signal types
+# recognized by the hierarchical regime detector.
+_STRATEGY_TYPE_KEYWORDS = {
+    "trend_following": [
+        "trend", "ema_stack", "breakout", "keltner", "donchian", "channel",
+        "bos", "break_of_structure", "htf_structure", "hash_ribbon",
+        "moving_average", "ma_cross", "sma", "ema", "supertrend",
+    ],
+    "mean_reversion": [
+        "mean_reversion", "rsi_2", "rsi2", "connors", "bollinger_bounce",
+        "fair_value_gap", "fvg", "ranging", "grid", "dca", "sopr",
+        "mvrv", "nvt", "overvaluation",
+    ],
+    "momentum": [
+        "momentum", "macd", "rsi_macd", "acceleration", "pump", "squeeze",
+        "cross_sectional", "funding_rate", "carry", "oi_", "liquidation",
+        "stablecoin", "whale", "volume_spike", "elder",
+    ],
+    "contrarian": [
+        "contrarian", "reversal", "fear_greed", "sfp", "swing_failure",
+        "capitulation", "cascade_bottom", "extreme", "pentoshi",
+        "divergence", "sentiment",
+    ],
+}
+
+
+def _classify_strategy_type(strategy_name: str) -> str:
+    """
+    Classify a strategy name into a signal type for hierarchical regime weighting.
+
+    Returns one of: trend_following, mean_reversion, momentum, contrarian.
+    Falls back to 'momentum' (most common in crypto) if no keywords match.
+    """
+    if not strategy_name:
+        return "momentum"  # default for unknown strategies
+    name_lower = strategy_name.lower()
+    best_type = "momentum"
+    best_score = 0
+    for sig_type, keywords in _STRATEGY_TYPE_KEYWORDS.items():
+        score = sum(1 for kw in keywords if kw in name_lower)
+        if score > best_score:
+            best_score = score
+            best_type = sig_type
+    return best_type
+
+
+# ---------------------------------------------------------------------------
 # Conflict Winner Tracking — logs which systems were right when they disagree
 # ---------------------------------------------------------------------------
 CONFLICT_LOG = REPO_ROOT / "cross_aggregation" / "data" / "conflict_history.json"
@@ -892,6 +949,32 @@ def aggregate() -> List[Dict]:
             best_breakdown["consensus"] = round(consensus_boost * 100, 1)
             best_breakdown["final"] = round(boosted_conf * 100, 1)
 
+        # Hierarchical regime weights (3-level HMM) for strategy-type-aware scoring. Added 2026-03-13
+        # Applies macro/sector/micro regime multipliers based on strategy classification.
+        # This runs AFTER the existing regime_router — it's an additional refinement layer.
+        _hier_regime_mult = 1.0
+        _hier_regime_info = None
+        if _HAS_HIERARCHICAL_REGIME:
+            try:
+                _hier_result = get_regime_weights(symbol)
+                _hier_weights = _hier_result.get("weights", {})
+                _best_strategy = _extract_strategy(best)
+                _strategy_type = _classify_strategy_type(_best_strategy)
+                _hier_regime_mult = _hier_weights.get(_strategy_type, 1.0)
+                boosted_conf = max(0.10, min(boosted_conf * _hier_regime_mult, 0.95))
+                _hier_regime_info = {
+                    "strategy_type": _strategy_type,
+                    "multiplier": round(_hier_regime_mult, 4),
+                    "regime_states": _hier_result.get("regime_states", {}),
+                    "all_weights": _hier_weights,
+                }
+                if best_breakdown:
+                    best_breakdown["hierarchical_regime"] = round((_hier_regime_mult - 1.0) * 100, 1)
+                    best_breakdown["final"] = round(boosted_conf * 100, 1)
+            except Exception as _hier_err:
+                print(f"  [WARN] Hierarchical regime failed for {symbol}, using 1.0x: {_hier_err}",
+                      file=sys.stderr)
+
         unified = {
             "symbol": symbol,
             "direction": chosen_dir,
@@ -909,6 +992,8 @@ def aggregate() -> List[Dict]:
             "source_strategies": source_strategies,
             "confidence_breakdown": best_breakdown,
         }
+        if _hier_regime_info:
+            unified["hierarchical_regime"] = _hier_regime_info
         aggregated.append(unified)
 
         # ── Audit: record consensus pick ──

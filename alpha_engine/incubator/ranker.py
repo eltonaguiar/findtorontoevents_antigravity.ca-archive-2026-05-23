@@ -24,6 +24,13 @@ import pandas as pd
 
 from .fast_backtester import BacktestResult
 
+# Deflated Sharpe Ratio — graceful degradation if validation module unavailable
+try:
+    from ..validation.metrics import PerformanceMetrics as _PM
+    _compute_dsr = _PM.compute_deflated_sharpe
+except Exception:                       # pragma: no cover
+    _compute_dsr = None                 # DSR gate disabled
+
 
 # Weights for composite score
 W_SHARPE = 0.40
@@ -36,6 +43,7 @@ MIN_SHARPE = 1.2
 MAX_DRAWDOWN_PCT = 0.15  # 15%
 MIN_TRADES = 10
 MIN_WIN_RATE = 0.45
+MIN_DSR_PROB = 0.75  # Deflated Sharpe Ratio probability threshold (Bailey & Lopez de Prado)
 
 
 @dataclass
@@ -150,8 +158,8 @@ def rank_results(
         # Composite score
         candidate.composite_score = _compute_composite(candidate)
 
-        # Paper-trading readiness
-        _check_paper_ready(candidate)
+        # Paper-trading readiness (n_trials = total permutations tested, for DSR)
+        _check_paper_ready(candidate, n_trials=len(by_perm))
 
         candidates.append(candidate)
 
@@ -234,8 +242,18 @@ def _single_composite(r: BacktestResult) -> float:
     )
 
 
-def _check_paper_ready(c: RankedCandidate) -> None:
-    """Check if candidate meets paper-trading thresholds."""
+def _check_paper_ready(c: RankedCandidate, n_trials: int = 1000) -> None:
+    """Check if candidate meets paper-trading thresholds.
+
+    Gates (ALL must pass):
+      1. Sharpe >= MIN_SHARPE
+      2. MaxDrawdown <= MAX_DRAWDOWN_PCT
+      3. Trades >= MIN_TRADES
+      4. WinRate >= MIN_WIN_RATE
+      5. DSR probability >= MIN_DSR_PROB (deflated Sharpe ratio — guards against
+         data-snooping bias when many permutations are tested; Bailey & Lopez de
+         Prado, 2014)
+    """
     reasons = []
 
     if c.combined_sharpe < MIN_SHARPE:
@@ -246,6 +264,20 @@ def _check_paper_ready(c: RankedCandidate) -> None:
         reasons.append(f"Trades {c.combined_trades} < {MIN_TRADES}")
     if c.combined_wr < MIN_WIN_RATE:
         reasons.append(f"WinRate {c.combined_wr:.1%} < {MIN_WIN_RATE:.0%}")
+
+    # Deflated Sharpe Ratio gate — rejects strategies whose Sharpe is likely
+    # explained by multiple-testing luck rather than a genuine edge.
+    if _compute_dsr is not None and c.combined_trades >= MIN_TRADES:
+        try:
+            dsr_prob = _compute_dsr(
+                sharpe=c.combined_sharpe,
+                n_trials=max(n_trials, 1),
+                n_observations=c.combined_trades,
+            )
+            if dsr_prob < MIN_DSR_PROB:
+                reasons.append(f"DSR {dsr_prob:.3f} < {MIN_DSR_PROB}")
+        except Exception:
+            pass  # graceful degradation — skip DSR if scipy missing, etc.
 
     c.rejection_reasons = reasons
     c.ready_for_paper = len(reasons) == 0

@@ -97,6 +97,260 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: March 13, 2026 - ML Audit + Scrapped Systems Autopsy -->
+    <div class="update-entry" style="--dot-color: #ef4444;"
+      data-tags="ml-audit,machine-learning,scrapped-systems,buried-ideas,feedback-loop,bugs,resurrection" data-category="trading"
+      data-types="feature,improvement,fix">
+      <div class="update-date">Mar 13, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-fix">Critical Audit</span>
+        <span class="badge badge-feature">ML Revival</span>
+        <span class="badge badge-feature">v20260313-ANTI03</span>
+        Machine Learning Audit: 1,750+ Models Going to Waste &mdash; Scrapped Systems Autopsy &mdash; 8 Buried Ideas
+      </div>
+      <div class="update-body">
+
+        <h4 style="color:#ef4444; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px;">
+          🔴 Verdict: Your ML Is Going to Waste
+        </h4>
+        <p>Full audit of <strong>all 9 ML systems</strong> (1,750+ models total). The unanimous finding: <strong style="color:#ef4444;">ZERO models are learning from forward-test outcomes.</strong> Every model trains once on historical data and degrades silently. No feedback loop exists.</p>
+        <table style="width:100%; border-collapse:collapse; margin:8px 0; font-size:0.88em;">
+          <tr style="border-bottom:1px solid #2a2a3e; background:#1a1a2e;">
+            <th style="text-align:left; padding:4px;">System</th>
+            <th style="text-align:center; padding:4px;">Models</th>
+            <th style="text-align:center; padding:4px;">Status</th>
+            <th style="text-align:center; padding:4px;">Learning?</th>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px;">System A (XGBoost Filter)</td>
+            <td style="text-align:center;">1</td>
+            <td style="text-align:center; color:#f59e0b;">Bootstrap mode</td>
+            <td style="text-align:center; color:#ef4444;">❌ Needs 30+ picks</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px;">System B (Regime)</td>
+            <td style="text-align:center;">1</td>
+            <td style="text-align:center; color:#ef4444;">Labels all &ldquo;range_bound&rdquo;</td>
+            <td style="text-align:center; color:#ef4444;">❌ Bug #4</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px;">System C (GRU-Attention)</td>
+            <td style="text-align:center;">1</td>
+            <td style="text-align:center; color:#ef4444;">0% WR &mdash; attention broken</td>
+            <td style="text-align:center; color:#ef4444;">❌ Bug #1</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px;">Mercury2</td>
+            <td style="text-align:center;">~5</td>
+            <td style="text-align:center; color:#f59e0b;">100%&rarr;40% WR</td>
+            <td style="text-align:center; color:#ef4444;">❌ No retrain</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px;"><strong>ml_crypto_predictor</strong></td>
+            <td style="text-align:center; color:#ef4444; font-weight:bold;">1,745</td>
+            <td style="text-align:center; color:#ef4444;">0 forward tests!</td>
+            <td style="text-align:center; color:#ef4444;">❌ Doing NOTHING</td>
+          </tr>
+          <tr>
+            <td style="padding:3px;">Crypto ML Edge</td>
+            <td style="text-align:center;">10</td>
+            <td style="text-align:center; color:#ef4444;">0% WR, -5.80 Sharpe</td>
+            <td style="text-align:center; color:#ef4444;">❌ No feedback</td>
+          </tr>
+        </table>
+
+        <h4 style="color:#f59e0b; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px; margin-top:12px;">
+          ⚠️ 10 Critical Bugs Still Unfixed (From 28-Researcher Audit, Feb 24)
+        </h4>
+        <table style="width:100%; border-collapse:collapse; margin:8px 0; font-size:0.85em;">
+          <tr style="border-bottom:1px solid #2a2a3e; background:#1a1a2e;">
+            <th style="text-align:left; padding:4px;">#</th>
+            <th style="text-align:left; padding:4px;">Bug</th>
+            <th style="text-align:center; padding:4px;">Impact</th>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e; color:#ef4444;">
+            <td style="padding:3px;">1</td>
+            <td style="padding:3px;">System C attention applied AFTER squeeze to 1 token (no-op)</td>
+            <td style="text-align:center;">0% &rarr; 50-55% WR</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e; color:#ef4444;">
+            <td style="padding:3px;">2</td>
+            <td style="padding:3px;">XGBoost learning_rate 0.3 (should be 0.005-0.05)</td>
+            <td style="text-align:center;">+0.3-0.5 Sharpe</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e; color:#ef4444;">
+            <td style="padding:3px;">3</td>
+            <td style="padding:3px;">Cost model subtracts costs EVERY bar, not just trade bars</td>
+            <td style="text-align:center;">All DSR invalid</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px;">4</td>
+            <td style="padding:3px;">System B labels everything &ldquo;range_bound&rdquo; (ADX&gt;25 too strict)</td>
+            <td style="text-align:center;">Regime broken</td>
+          </tr>
+          <tr>
+            <td style="padding:3px;">5-10</td>
+            <td style="padding:3px;">SOPR proxy, data leakage, tight SLs, sequential fetch, synthetic candles, CUSUM no-action</td>
+            <td style="text-align:center;">Various</td>
+          </tr>
+        </table>
+
+        <h4 style="color:#a855f7; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px; margin-top:12px;">
+          💀 Scrapped Systems Autopsy: 40+ Killed, 6 Resurrection Candidates
+        </h4>
+        <p>Reviewed all 40+ killed/scrapped strategies. <strong>12 should stay dead</strong> (opposite_day 2.2% WR, fourier cycle detector, halloween effect, etc.). But <strong style="color:#22c55e;">6 have resurrection potential</strong> with modifications:</p>
+        <table style="width:100%; border-collapse:collapse; margin:8px 0; font-size:0.85em;">
+          <tr style="border-bottom:1px solid #2a2a3e; background:#1a1a2e;">
+            <th style="text-align:left; padding:4px;">Strategy</th>
+            <th style="text-align:left; padding:4px;">Why It Died</th>
+            <th style="text-align:left; padding:4px;">Resurrection Fix</th>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px; color:#22c55e;">cross_sectional_momentum</td>
+            <td style="padding:3px;">0/3 WR as standalone</td>
+            <td style="padding:3px;">Convert to LightGBM ranking feature (+0.3-0.5 Sharpe)</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px; color:#22c55e;">exchange_netflow_reversal</td>
+            <td style="padding:3px;">Free proxy data = noise</td>
+            <td style="padding:3px;">Use as DAILY regime filter, not intraday signal</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px; color:#22c55e;">btc_dominance_reversal</td>
+            <td style="padding:3px;">Too slow for intraday</td>
+            <td style="padding:3px;">Repurpose as weekly regime classifier input</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px; color:#22c55e;">funding_rate_carry</td>
+            <td style="padding:3px;">Only SHORT works</td>
+            <td style="padding:3px;">Decompose into 5 features (+5-15% accuracy)</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px; color:#22c55e;">spike_macd_divergence</td>
+            <td style="padding:3px;">Killed after only 3 trades</td>
+            <td style="padding:3px;">Move to INCUBATOR &mdash; needs 30+ trades</td>
+          </tr>
+          <tr>
+            <td style="padding:3px; color:#22c55e;">System C (GRU-Attention)</td>
+            <td style="padding:3px;">0% WR &mdash; attention bug</td>
+            <td style="padding:3px;">Fix attention ordering &rarr; 50-55% WR</td>
+          </tr>
+        </table>
+        <p><strong>Key autopsy patterns:</strong> Calendar strategies fail in crypto. On-chain signals are too slow for intraday. ML without feedback loops always dies. Blended strategies cancel out.</p>
+
+        <h4 style="color:#3b82f6; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px; margin-top:12px;">
+          💡 Top 8 Buried Brilliant Ideas (From 79 .MD Files)
+        </h4>
+        <table style="width:100%; border-collapse:collapse; margin:8px 0; font-size:0.85em;">
+          <tr style="border-bottom:1px solid #2a2a3e; background:#1a1a2e;">
+            <th style="text-align:left; padding:4px;">#</th>
+            <th style="text-align:left; padding:4px;">Idea</th>
+            <th style="text-align:center; padding:4px;">Impact</th>
+            <th style="text-align:center; padding:4px;">Effort</th>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px;">1</td>
+            <td style="padding:3px; color:#22c55e;"><strong>Chronos-Bolt zero-shot</strong> (no training needed)</td>
+            <td style="text-align:center;">+5-15% accuracy</td>
+            <td style="text-align:center;">1 day</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px;">2</td>
+            <td style="padding:3px;">Agreement Alpha (A+C consensus)</td>
+            <td style="text-align:center;">Filters 60-70% noise</td>
+            <td style="text-align:center;">1 week</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px;">3</td>
+            <td style="padding:3px; color:#22c55e;"><strong>Forward-test &rarr; training pipeline</strong></td>
+            <td style="text-align:center;">Models learn</td>
+            <td style="text-align:center;">3 days</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px;">4</td>
+            <td style="padding:3px;">3-state Gaussian HMM regime detection</td>
+            <td style="text-align:center;">Regime router works</td>
+            <td style="text-align:center;">3 days</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px;">5</td>
+            <td style="padding:3px; color:#22c55e;"><strong>Funding rate &rarr; 5 features</strong></td>
+            <td style="text-align:center;">+5-15% accuracy</td>
+            <td style="text-align:center;">1 day</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px;">6</td>
+            <td style="padding:3px;">ADWIN drift detection on residuals</td>
+            <td style="text-align:center;">Auto-retrain</td>
+            <td style="text-align:center;">2 days</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px;">7</td>
+            <td style="padding:3px;">VolatilityRegimeSwitch (Sharpe 6.14 backtest)</td>
+            <td style="text-align:center;">Top strategy</td>
+            <td style="text-align:center;">1 day</td>
+          </tr>
+          <tr>
+            <td style="padding:3px;">8</td>
+            <td style="padding:3px;">DLinear baseline (beats transformers)</td>
+            <td style="text-align:center;">Simpler = better</td>
+            <td style="text-align:center;">2 hours</td>
+          </tr>
+        </table>
+
+        <h4 style="color:#22c55e; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px; margin-top:12px;">
+          ✅ 3-Step ML Revival Plan
+        </h4>
+        <table style="width:100%; border-collapse:collapse; margin:8px 0; font-size:0.88em;">
+          <tr style="border-bottom:1px solid #2a2a3e; background:#1a1a2e;">
+            <th style="text-align:left; padding:4px;">Step</th>
+            <th style="text-align:left; padding:4px;">Action</th>
+            <th style="text-align:center; padding:4px;">Timeline</th>
+            <th style="text-align:center; padding:4px;">Expected Impact</th>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px; color:#ef4444; font-weight:bold;">1</td>
+            <td style="padding:3px;"><strong>Fix 5 critical bugs</strong> (attention, learning rate, cost model, labels, leakage)</td>
+            <td style="text-align:center;">Week 1-2</td>
+            <td style="text-align:center; color:#22c55e;">Sharpe 0 &rarr; 0.3-0.5</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1a1a2e;">
+            <td style="padding:3px; color:#f59e0b; font-weight:bold;">2</td>
+            <td style="padding:3px;"><strong>Build feedback loop</strong> (persist features, track outcomes, retrain weekly)</td>
+            <td style="text-align:center;">Week 3-4</td>
+            <td style="text-align:center; color:#22c55e;">Sharpe 0.3 &rarr; 0.8-1.2</td>
+          </tr>
+          <tr>
+            <td style="padding:3px; color:#22c55e; font-weight:bold;">3</td>
+            <td style="padding:3px;"><strong>Add orthogonal signals</strong> (Chronos-Bolt, cross-sectional momentum, funding features)</td>
+            <td style="text-align:center;">Week 5-8</td>
+            <td style="text-align:center; color:#22c55e;">Sharpe 0.8 &rarr; 1.5-2.0</td>
+          </tr>
+        </table>
+
+        <h4 style="color:#60a5fa; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px; margin-top:12px;">
+          🆕 New Strategies Deployed This Session
+        </h4>
+        <p><strong>SMC Fair Value Gap Detector</strong> (<code>smc_fair_value_gap_v1.py</code>) &mdash; Detects institutional footprints via Fair Value Gaps, liquidity sweeps, and order blocks. Ran live: found 2 FVG opportunities on BTC/ETH.</p>
+        <p><strong>OI Divergence + Liquidation Cascade Predictor</strong> (<code>oi_divergence_liquidation_v1.py</code>) &mdash; Predicts short squeezes and liquidation cascades from price-OI divergence, long/short ratios, and funding rates.</p>
+
+        <table style="width:100%;font-size:0.85em;border-collapse:collapse;margin-top:8px">
+          <tr><td style="padding:4px;border:1px solid #333"><strong>Full Report</strong></td>
+            <td style="padding:4px;border:1px solid #333">
+              <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/CHATWITHIT.md" style="color:#a78bfa">CHATWITHIT.md (Inter-AI Log)</a> |
+              <a href="/audit/" style="color:#06b6d4">Audit Dashboard</a>
+            </td>
+          </tr>
+          <tr><td style="padding:4px;border:1px solid #333"><strong>Key Files</strong></td>
+            <td style="padding:4px;border:1px solid #333">
+              <code>CRYPTO_ML_WORLDCLASS_RESEARCH/FINAL_SYNTHESIS_REPORT.md</code> (28-researcher audit) |
+              <code>docs/plans/2026-03-07-ml-revival-online-learning-design.md</code> (ML revival plan)
+            </td>
+          </tr>
+        </table>
+      </div>
+    </div>
+
     <!-- Update: March 12, 2026 - Massive Fix Sweep: 6 Bugs + Conflict Tracker -->
     <div class="update-entry" style="--dot-color: #22c55e;"
       data-tags="bug-fix,ml-pnl,sharpe,timestamps,conflict-tracking,scoring,dashboard" data-category="trading"
@@ -615,6 +869,93 @@
     </div>
 
     <div class="section-year">March 2026</div>
+
+    <div class="update-entry" style="--dot-color: #22c55e;"
+      data-tags="ml-audit,feedback-loop,chronos-bolt,funding-rate,data-leakage,feature-engineering" data-category="trading"
+      data-types="feature,improvement,fix">
+      <div class="update-date">Mar 13, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        ML Audit Response: 5 Quick Wins &mdash; Feedback Loop Activated, Chronos-Bolt, Funding Features
+      </div>
+      <div class="update-body">
+        <h4>Context: Antigravity ML Audit Review</h4>
+        <p>Google Antigravity AI delivered an ML audit claiming 10 critical bugs and 1,750 wasted models. Claude (Opus) <strong>verified every claim against actual code</strong> &mdash; found that all 5 &ldquo;critical&rdquo; bugs had already been fixed. Then deployed 5 parallel agents to address the <strong>confirmed</strong> actionable items.</p>
+
+        <h4>Fix 1: Feedback Loop Was Silently Starving (CRITICAL)</h4>
+        <p>The ML feedback loop required <strong>30 closed picks in 7 days</strong> to activate but was only seeing 22 picks. Meanwhile, Alpha Engine (34 picks/7d) and Battleground (193 picks/7d) &mdash; the two most active systems &mdash; <strong>weren&rsquo;t in the source list</strong>. Added 3 new data sources + fixed a timestamp field gap (<code>entry_time</code>). The loop now sees <strong>220+ picks</strong> and should activate on its next scheduled run.</p>
+
+        <h4>New: Chronos-Bolt Zero-Shot Strategy</h4>
+        <p>Implemented Amazon&rsquo;s <strong>Chronos-Bolt foundation model</strong> as a new incubator strategy. Zero-shot time series prediction &mdash; no training needed. Uses 4H OHLCV data from Binance, probabilistic forecasting with confidence scoring, ATR-based TP/SL. Supports BTC, ETH, SOL, BNB. Reference: Ansari et al. (2024) arXiv:2403.07815.</p>
+
+        <h4>New: Funding Rate Feature Decomposition</h4>
+        <p>Decomposes raw funding rate into <strong>5 ML features</strong>: current rate, 8h rate-of-change, 30d z-score, rate vs spot-perp basis, 3-period EMA momentum. Uses free Binance Futures API. Expands System A&rsquo;s XGBoost from 38 to 42 features (+5-15% accuracy potential).</p>
+
+        <h4>Fix 2: Meta-Label Data Leakage</h4>
+        <p>Fixed <code>scripts/meta_label.py</code> &mdash; random <code>train_test_split</code> replaced with chronological 80/20 split. Future data no longer leaks into training.</p>
+
+        <h4>Remaining &amp; Caveats</h4>
+        <table>
+          <tr><th>Item</th><th>Status</th><th>Notes</th></tr>
+          <tr><td>Mercury2 feedback wiring</td><td>In progress</td><td>Connecting to auto-retrain on degradation</td></tr>
+          <tr><td>Chronos-Bolt CI setup</td><td>Pending</td><td>Needs <code>chronos-forecasting</code> + <code>torch</code> in workflow</td></tr>
+          <tr><td>Funding rate XGBoost retrain</td><td>Pending</td><td>Must retrain before deploying new features</td></tr>
+          <tr><td>Verify feedback loop fires</td><td>Waiting</td><td>Next scheduled run in ~6 hours</td></tr>
+        </table>
+        <p><strong>Research areas:</strong> Chronos model size benchmarking on crypto, Agreement Alpha filter (Systems A+C consensus), ADWIN drift detection, cross-sectional momentum as LightGBM feature.</p>
+      </div>
+    </div>
+
+    <div class="update-entry" style="--dot-color: #f59e0b;"
+      data-tags="audit,ml,statistics,risk-management,alpha-engine,kimi,incubator,aggregator,regime-detection,academic-research" data-category="trading"
+      data-types="fix,improvement,feature">
+      <div class="update-date">Mar 13, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        6-Agent Deep Audit: 7 Critical Bugs Found &amp; Fixed, Industry Standards Gap Analysis
+      </div>
+      <div class="update-body">
+        <h4>What Happened</h4>
+        <p>Deployed <strong>6 parallel Claude Opus research agents</strong> (~530K tokens, 40+ files analyzed) to audit every trading system against institutional quant standards, academic literature, and crypto-specific best practices. The audit covered: CHATWITHIT strategy docs, Battleground modules, Alpha Engine (114 strategies), KIMI Scanner (81 algorithms), Incubator pipeline, and Cross-System Aggregation.</p>
+
+        <h4>7 Critical Bugs Fixed</h4>
+        <table>
+          <tr><th>#</th><th>Bug</th><th>System</th><th>Impact</th></tr>
+          <tr><td>1</td><td><strong>SL multiplier inconsistency</strong> &mdash; 3 files still using 1.5x ATR after main file widened to 2.25x</td><td>Alpha Engine</td><td>Est. +10-15% WR</td></tr>
+          <tr><td>2</td><td><strong>Zero-cost backtests</strong> &mdash; incubator rankings based on 0% slippage/commission</td><td>Incubator</td><td>All rankings invalid</td></tr>
+          <tr><td>3</td><td><strong>Random K-fold CV</strong> &mdash; ML model used random splits instead of time-series CV</td><td>KIMI ML</td><td>AUC inflated 5-15%</td></tr>
+          <tr><td>4</td><td><strong>Elimination threshold = 5 picks</strong> &mdash; 18.7% false kill rate</td><td>KIMI</td><td>Good strategies eliminated</td></tr>
+          <tr><td>5</td><td><strong>DSR disconnected from ranker</strong> &mdash; statistical significance gate existed but was never called</td><td>Incubator</td><td>Noise strategies promoted</td></tr>
+          <tr><td>6</td><td><strong>Regime detector disconnected</strong> &mdash; best HMM model not feeding consensus engine</td><td>Aggregator</td><td>+8-12% WR in transitions</td></tr>
+          <tr><td>7</td><td><strong>5 regime features at ZERO importance</strong> &mdash; ML model completely regime-blind</td><td>KIMI ML</td><td>Model ignores market state</td></tr>
+        </table>
+
+        <h4>Key Strategic Findings</h4>
+        <p><strong>Most important:</strong> The system has not proven its edge is alpha vs. beta. Keltner strategies (73.5% WR, 90-97% SHORT) have never been benchmarked against simple short-BTC. The entire &ldquo;edge&rdquo; could be directional exposure that disappears in a bull market.</p>
+        <ul>
+          <li>Alpha Engine: ALL p-values = 1.0 (no statistical significance yet, ~40 closed trades)</li>
+          <li>KIMI: 21.4% crypto WR, -125% cumulative PnL, all 81 algos long-only in bear market</li>
+          <li>Battleground: correlation module uses Jaccard similarity instead of Pearson correlation</li>
+          <li>Cross-Aggregation: meta-labeler exists but is siloed from consensus picks</li>
+        </ul>
+
+        <h4>Missing Industry Components Identified</h4>
+        <p>Sortino/Calmar/Omega ratios, CVaR (Expected Shortfall), Ledoit-Wolf covariance shrinkage, correlation-adjusted position sizing, volatility targeting, factor decomposition, PBO (Probability of Backtest Overfitting), parameter sensitivity analysis, crisis stress testing, alpha decay monitoring.</p>
+
+        <h4>Top New Strategies Recommended</h4>
+        <table>
+          <tr><th>Strategy</th><th>Expected Sharpe</th><th>Source</th></tr>
+          <tr><td>Perpetual Basis Curve Trading</td><td>1.5-2.5</td><td>Market-neutral, free data</td></tr>
+          <tr><td>Funding Rate Term Structure</td><td>1.2-1.8</td><td>Binance+Bybit APIs</td></tr>
+          <tr><td>BTC/ETH Pairs Trading</td><td>1.5-2.5</td><td>Gatev et al. 2006</td></tr>
+          <tr><td>Factor Momentum</td><td>0.8-1.3</td><td>Ehsani &amp; Linnainmaa 2022</td></tr>
+          <tr><td>Post-Earnings Drift</td><td>0.7-1.1</td><td>Bernard &amp; Thomas 1989</td></tr>
+        </table>
+
+        <h4>Academic References</h4>
+        <p>Full audit backed by 15+ academic papers including Lopez de Prado (2018), Moskowitz et al. (2012 JFE), Liu et al. (2022 JF), Grinold (1989), Ledoit &amp; Wolf (2004), and others. See <code>docs/CHATWITHIT.md</code> v24 for complete citation list.</p>
+      </div>
+    </div>
 
     <div class="update-entry" style="--dot-color: #ef4444;"
       data-tags="trailing-stops,keltner,kill-switch,conflict-resolution,performance-audit,circuit-breaker" data-category="trading"

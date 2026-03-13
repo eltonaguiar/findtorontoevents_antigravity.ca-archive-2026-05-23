@@ -233,7 +233,7 @@ class MLSignalRanker:
         """Train RandomForest on closed picks."""
         try:
             from sklearn.ensemble import RandomForestClassifier
-            from sklearn.model_selection import cross_val_score
+            from sklearn.model_selection import cross_val_score, TimeSeriesSplit
             import joblib
             t_stats = self._load_tournament_stats()
             X = self._build_features(df, t_stats)
@@ -247,7 +247,8 @@ class MLSignalRanker:
                 random_state=42,
                 n_jobs=-1,
             )
-            cv_scores = cross_val_score(model, X, y, cv=min(5, wins), scoring="roc_auc")
+            # TimeSeriesSplit prevents look-ahead bias in trading data. Fixed 2026-03-13
+            cv_scores = cross_val_score(model, X, y, cv=TimeSeriesSplit(n_splits=5), scoring="roc_auc")
             avg_auc = cv_scores.mean()
             model.fit(X, y)
             self.model = model

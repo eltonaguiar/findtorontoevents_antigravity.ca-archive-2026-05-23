@@ -79,7 +79,7 @@ def _smart_round(value: float) -> float:
 
 
 def _atr_tp_sl(close: pd.Series, high: pd.Series, low: pd.Series,
-               tp_mult: float = 3.0, sl_mult: float = 1.5,
+               tp_mult: float = 3.0, sl_mult: float = 2.25,  # sl_mult aligned with crypto_strategies.py 2026-03-13
                atr_period: int = 14) -> tuple[float, float, float]:
     atr_val = atr(high, low, close, atr_period)
     current_atr = float(atr_val.iloc[-1])
