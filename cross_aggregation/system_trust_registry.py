@@ -162,6 +162,13 @@ SYSTEM_TRUST = {
         "closed_trades": 0,
         "notes": "3 picks only. Near-dead.",
     },
+    "chatgpt_combined": {
+        "tier": TIER_WATCH,
+        "forward_wr": None,
+        "total_pnl": None,
+        "closed_trades": 0,
+        "notes": "MavilimW + Range Filter + Cyberpunk + Volume. New, no closed trades. Watching.",
+    },
 
     # --- UNTRUSTED (losing money) ---
     "crypto_ml_edge": {
@@ -248,6 +255,8 @@ SYSTEM_ALIASES = {
     "rise_of_the_claw": "kimi",
     "alpha_engine_fast": "alpha_engine",
     "signal_engine": "crypto_signal_engine",
+    "chatgpt_combined_v1": "chatgpt_combined",
+    "mavilimw_range_filter": "chatgpt_combined",
 }
 
 

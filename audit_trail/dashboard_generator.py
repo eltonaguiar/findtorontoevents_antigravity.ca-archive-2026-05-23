@@ -547,6 +547,8 @@ JSON_PICK_SOURCES = [
     ("forward_signals",         "incubator/backtest_results/forward_signals.json",              None),
     # ── LuxAlgo-Inspired Confluence Filters (RSI Prediction + Breakout + Streak + Vol + SVM) ──
     ("luxalgo_filters",         "battleground/data/luxalgo_active_picks.json",                  "battleground/data/luxalgo_closed_picks.json"),
+    # ── ChatGPT Combined v1 (MavilimW + Range Filter + Cyberpunk Analyzer + Volume) ──
+    ("chatgpt_combined",        "battleground/data/chatgpt_combined_signals.json",               None),
 ]
 
 PORTFOLIO_SOURCES = [
