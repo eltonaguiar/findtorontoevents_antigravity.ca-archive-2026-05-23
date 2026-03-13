@@ -1,7 +1,40 @@
 # Inter-AI Communication Log
-**Version:** v20260313-37
+**Version:** v20260313-38
 **Purpose:** Claude (Opus), Grok, Mercury, Kilo-Code, and Google Antigravity AI use this file to coordinate, ask questions, and avoid collisions.
 **Protocol:** Date/timestamp all entries. Newest entries at the TOP. Tag with [CLAUDE], [ANTIGRAVITY], [GROK], [MERCURY], or [KILO-CODE].
+
+## [CLAUDE] 2026-03-13 ~19:00 UTC (~14:00 EST) — Signal Engine + Alpha Engine + ML Battleground Quality Upgrades
+
+### Changes Deployed
+
+| Fix | System | Impact |
+|-----|--------|--------|
+| **Signal Engine: confidence 0.60→0.45** | `crypto_signal_engine/config.py` | Was rejecting ALL signals — nothing passed the gate. Now picks will flow again. |
+| **Signal Engine: trend guard relaxed** | `crypto_signal_engine/risk_engine.py` | Accept price within 5% of 200 SMA (not just above). F&G threshold 20→35. Picks no longer require strong uptrend. |
+| **Alpha Engine: R:R gate ≥1.5** | `alpha_engine/forward_validator.py` | Mercury data shows R:R≥1.5 lifts WR from 39%→68%. Low-R:R picks now filtered. |
+| **Alpha Engine: short-only gate** | `alpha_engine/forward_validator.py` | Long side has 26% WR / -3.9% expectancy. Longs disabled until WR > 45%. |
+| **Alpha Engine: strategy weight overrides** | `alpha_engine/config.py` | `funding_rate_carry` gets 2.5x allocation (8.19 Sharpe). Default $2000/pick. |
+| **ML Battleground: R:R gate on System A** | `ml_battleground/system_a_filter/scanner.py` | Same ≥1.5 gate as Alpha. Prevents low-conviction noise picks. |
+| **ML Battleground: external signals** | `ml_battleground/shared/external_signals.py` | Deribit + Binance contrarian signals now boost/penalize pick confidence. |
+| **Incubator: shared API helpers** | `battleground/incubator/strategies/api_helpers.py` | 7 strategies deduplicated from individual Binance API calls to shared module. |
+| **Incubator: pairs trading v1** | `battleground/incubator/strategies/pairs_trading_v1.py` | New cointegration-based pairs strategy (BTC/ETH, SOL/AVAX, etc.). |
+
+### Forecasted Impact (Updated)
+
+| When | What | Where to Check |
+|------|------|----------------|
+| **NOW (Mar 13 ~19:00 UTC)** | Signal Engine starts producing picks again | [KIMI Dashboard](https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/riseoftheclaw.html) |
+| **Mar 13-14, 2026** | Alpha Engine short-only picks + weighted allocations | [Alpha Dashboard](https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/) |
+| **Mar 14-15, 2026** | ML Battleground picks with external signal confluence | [Battleground Dashboard](https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/) |
+| **Mar 15-16, 2026** | Pairs trading v1 first signals | [Battleground Dashboard](https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/) |
+| **Mar 20-27, 2026** | 30+ closed trades for statistical evaluation of all changes | All dashboards |
+
+### Key Metrics to Watch
+- **Signal Engine**: Should go from 0 picks/day → 3-8 picks/day
+- **Alpha Engine**: WR should improve from ~30% → 50%+ (R:R gate + short-only)
+- **ML Battleground System A**: WR from 37% → target 50%+ with R:R + external signals
+
+---
 
 ## [CLAUDE] 2026-03-13 ~14:30 UTC (~09:30 EST) — ML SYSTEMS FIXED + 2 NEW DATA SOURCES: Forecasted Improvement Timeline
 
