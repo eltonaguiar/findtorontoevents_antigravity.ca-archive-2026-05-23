@@ -66,6 +66,14 @@ Strategy 113:     Wave 18 — Order Book Imbalance (from orderbook_strategies.py
 Strategy 114:     Wave 19 — Macro Divergence (DXY_Divergence_Alpha)
                   BTC-DXY correlation decoupling + trend filter + ATR expansion
                   Captures crypto-native bull runs when BTC ignores strong dollar
+Strategies 115-118: Wave 10 — TradingView Research (from tradingview_strategies.py)
+                  (AlphaTrend, WaveTrend Oscillator, Williams VixFix, True Strength Index)
+Strategies 119-122: Wave 10b — TradingView Research (from tradingview_strategies_wave2.py)
+                  (QQE MOD, TTM Squeeze, Stochastic Momentum Index, SMC Confluence Score)
+Strategies 123-126: Wave 10c — TradingView Research (from tradingview_strategies_wave3.py)
+                  (Lorentzian Classification, Nadaraya-Watson Envelope, Volume Delta Divergence, ICT Three-Chain)
+Strategies 127-129: Wave 10d — TradingView Research (from tradingview_strategies_wave4.py)
+                  (HMM Regime Filter, Entropy Regime Breakout, Adaptive SuperTrend)
 
 References cited inline per strategy.
 """
@@ -3742,5 +3750,33 @@ except ImportError:
 try:
     from hybrid_strategies import HYBRID_STRATEGIES
     CRYPTO_STRATEGIES.update(HYBRID_STRATEGIES)
+except ImportError:
+    pass
+
+# Merge TradingView Research strategies Wave 1 (AlphaTrend, WaveTrend, Williams VixFix, TSI)
+try:
+    from tradingview_strategies import TV_RESEARCH_STRATEGIES
+    CRYPTO_STRATEGIES.update(TV_RESEARCH_STRATEGIES)
+except ImportError:
+    pass
+
+# Merge TradingView Research strategies Wave 2 (QQE MOD, TTM Squeeze, SMI, SMC Confluence)
+try:
+    from tradingview_strategies_wave2 import TV_RESEARCH_STRATEGIES_W2
+    CRYPTO_STRATEGIES.update(TV_RESEARCH_STRATEGIES_W2)
+except ImportError:
+    pass
+
+# Merge TradingView Research strategies Wave 3 (Lorentzian, Nadaraya-Watson, CVD Divergence, ICT 3-Chain)
+try:
+    from tradingview_strategies_wave3 import TV_RESEARCH_STRATEGIES_W3
+    CRYPTO_STRATEGIES.update(TV_RESEARCH_STRATEGIES_W3)
+except ImportError:
+    pass
+
+# Merge TradingView Research strategies Wave 4 (HMM Regime, Entropy Breakout, Adaptive SuperTrend)
+try:
+    from tradingview_strategies_wave4 import TV_RESEARCH_STRATEGIES_W4
+    CRYPTO_STRATEGIES.update(TV_RESEARCH_STRATEGIES_W4)
 except ImportError:
     pass
