@@ -119,7 +119,8 @@
                 </div>
             </details>
         </div>
-        <div id="status-bar" class="status-bar">Loading data...</div>
+        <div id="status-bar" class="status-bar">Loading data... (fetching from 7 sources)</div>
+        <div id="error-banner" style="display:none;background:rgba(239,68,68,0.15);border:1px solid #ef4444;border-radius:8px;padding:12px 16px;margin-bottom:12px;color:#f87171;font-size:0.85rem;"></div>
         <div class="stats-bar" id="stats-bar"></div>
 
         <div class="tabs">
@@ -141,8 +142,8 @@
         <div class="tab-content active" id="tab-candidates">
             <div class="filter-bar" id="filter-bar">
                 <span class="filter-label">Show:</span>
-                <button class="filter-btn active" id="filter-48h" onclick="toggleFilter('48h')">Last 48h Only</button>
-                <button class="filter-btn active" id="filter-hide-closed" onclick="toggleFilter('closed')">Hide Closed</button>
+                <button class="filter-btn" id="filter-48h" onclick="toggleFilter('48h')">Last 48h Only</button>
+                <button class="filter-btn" id="filter-hide-closed" onclick="toggleFilter('closed')">Hide Closed</button>
                 <button class="filter-btn" id="filter-long" onclick="toggleFilter('long')">LONG Only</button>
                 <button class="filter-btn" id="filter-short" onclick="toggleFilter('short')">SHORT Only</button>
                 <span style="margin-left:auto;font-size:0.75rem;color:#666;" id="filter-count"></span>
@@ -288,15 +289,40 @@
                 { url: 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/closed_picks.json', id: 'alpha_closed' },
             ];
 
-            // Fetch all sources in parallel
+            // Fetch all sources in parallel with per-source error tracking
+            const fetchErrors = [];
             const fetchResults = await Promise.allSettled(
-                liveSourceUrls.map(s => fetch(s.url, {cache: 'no-store'}).then(r => r.ok ? r.json() : null).catch(() => null))
+                liveSourceUrls.map(s => fetch(s.url, {cache: 'no-store'})
+                    .then(r => {
+                        if (!r.ok) { fetchErrors.push(s.id + ': HTTP ' + r.status); return null; }
+                        return r.json();
+                    })
+                    .catch(e => { fetchErrors.push(s.id + ': ' + e.message); return null; })
+                )
             );
 
             const sourceData = {};
+            let loadedCount = 0;
             fetchResults.forEach((r, i) => {
-                if (r.status === 'fulfilled' && r.value) sourceData[liveSourceUrls[i].id] = r.value;
+                if (r.status === 'fulfilled' && r.value) {
+                    sourceData[liveSourceUrls[i].id] = r.value;
+                    loadedCount++;
+                } else if (r.status === 'rejected') {
+                    fetchErrors.push(liveSourceUrls[i].id + ': ' + (r.reason || 'rejected'));
+                }
             });
+
+            // Show fetch diagnostics
+            console.log('Pump Watch: loaded ' + loadedCount + '/' + liveSourceUrls.length + ' sources', Object.keys(sourceData));
+            if (fetchErrors.length > 0) {
+                console.warn('Pump Watch fetch errors:', fetchErrors);
+                const errBanner = document.getElementById('error-banner');
+                if (errBanner && loadedCount === 0) {
+                    errBanner.style.display = 'block';
+                    errBanner.innerHTML = '<strong>All data sources failed to load.</strong> This may be a network/CORS issue.<br>' +
+                        '<span style="font-size:0.75rem;color:#888">Errors: ' + fetchErrors.join(', ') + '<br>Try the <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/findcryptopairs/pump-watch.html" style="color:#60a5fa">GitHub Pages mirror</a></span>';
+                }
+            }
 
             // Build composite compData from whatever sources loaded
             let compData = null;
@@ -654,13 +680,20 @@
                 `Data as of: ${updatedDate ? updatedDate.toLocaleString('en-US', {timeZone: 'America/New_York'}) : 'Unknown'} EST — auto-refreshes every 5 min`;
 
         } catch (e) {
-            console.error(e);
+            console.error('Pump Watch loadData error:', e);
+            const errBanner = document.getElementById('error-banner');
+            if (errBanner) {
+                errBanner.style.display = 'block';
+                errBanner.innerHTML = '<strong>Error loading data:</strong> ' + e.message + '<br><span style="font-size:0.75rem;color:#888">Check browser console (F12) for details. If this persists, try the <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/findcryptopairs/pump-watch.html" style="color:#60a5fa">GitHub Pages mirror</a>.</span>';
+            }
+            document.getElementById('status-bar').textContent = 'Error: ' + e.message;
+            document.getElementById('status-bar').className = 'status-bar';
             document.getElementById('picks-body').innerHTML = '<tr><td colspan="10" style="text-align:center;color:#ef4444;">Error loading data: ' + e.message + '</td></tr>';
         }
     }
 
     // === FILTERS ===
-    const filters = { '48h': true, closed: true, long: false, short: false };
+    const filters = { '48h': false, closed: false, long: false, short: false };
     function toggleFilter(key) {
         if (key === 'long' && !filters.long) { filters.long = true; filters.short = false; }
         else if (key === 'short' && !filters.short) { filters.short = true; filters.long = false; }
@@ -881,7 +914,16 @@
         document.body.appendChild(modal);
     }
 
-    loadData();
+    // Loading timeout - if loadData hasn't updated status-bar in 15s, show diagnostic
+    const _loadTimeout = setTimeout(() => {
+        const sb = document.getElementById('status-bar');
+        if (sb && sb.textContent.includes('Loading data')) {
+            sb.innerHTML = 'Data sources timed out. <a href="javascript:loadData()" style="color:#60a5fa">Retry</a> or try the <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/findcryptopairs/pump-watch.html" style="color:#60a5fa">GitHub Pages mirror</a>.';
+            sb.className = 'status-bar';
+        }
+    }, 15000);
+
+    loadData().finally(() => clearTimeout(_loadTimeout));
     setInterval(loadData, 300000); // 5 min refresh
     </script>
 </body>
