@@ -1,10 +1,10 @@
 {
   "metadata": {
-    "timestamp": "2026-03-12T21:46:15.016435+00:00",
+    "timestamp": "2026-03-13T01:02:10.200044+00:00",
     "total_mutations": 5,
-    "total_picks": 4,
-    "mutations_triggered": 4,
-    "mutations_silent": 1,
+    "total_picks": 2,
+    "mutations_triggered": 2,
+    "mutations_silent": 3,
     "symbols_scanned": 26,
     "interval": "1h",
     "system": "dna_rapid_fire_mutations"
@@ -12,109 +12,53 @@
   "picks": [
     {
       "strategy": "rapid_momentum_filter_mut",
-      "symbol": "DOTUSDT",
+      "symbol": "APTUSDT",
       "signal_type": "BUY",
       "direction": "BUY",
-      "entry_price": 1.509,
-      "take_profit": 1.5367,
-      "stop_loss": 1.4882,
-      "confidence": 0.6054,
+      "entry_price": 0.924,
+      "take_profit": 0.94484,
+      "stop_loss": 0.90837,
+      "confidence": 0.8,
       "risk_reward": 1.33,
-      "reason": "RapidFire MACD-confirmed: BUY, histogram=0.000348 (accelerating) \u2014 momentum confirmed",
-      "timestamp": "2026-03-12T21:46:14.995386+00:00",
+      "reason": "RapidFire MACD-confirmed: BUY, histogram=0.002020 (accelerating) \u2014 momentum confirmed",
+      "timestamp": "2026-03-13T01:02:10.187114+00:00",
       "category": "crypto",
       "source_system": "genome",
       "trust_tier": "SANDBOX",
       "trust_weight": 0.3,
       "parent_system": "rapid_fire",
       "mutation_type": "momentum_filter",
-      "macd_histogram": 0.00034813,
+      "macd_histogram": 0.00201959,
       "histogram_accelerating": true,
       "timeframe": "1h"
     },
     {
       "strategy": "rapid_rsi_filter_mut",
-      "symbol": "DOTUSDT",
+      "symbol": "APTUSDT",
       "signal_type": "BUY",
       "direction": "BUY",
-      "entry_price": 1.509,
-      "take_profit": 1.5367,
-      "stop_loss": 1.4882,
-      "confidence": 0.4988,
+      "entry_price": 0.924,
+      "take_profit": 0.94484,
+      "stop_loss": 0.90837,
+      "confidence": 0.503,
       "risk_reward": 1.33,
-      "reason": "RapidFire RSI-filtered: BUY, RSI=51.2 (<60 room to run) \u2014 not chasing extremes",
-      "timestamp": "2026-03-12T21:46:15.013271+00:00",
+      "reason": "RapidFire RSI-filtered: BUY, RSI=50.6 (<60 room to run) \u2014 not chasing extremes",
+      "timestamp": "2026-03-13T01:02:10.198238+00:00",
       "category": "crypto",
       "source_system": "genome",
       "trust_tier": "SANDBOX",
       "trust_weight": 0.3,
       "parent_system": "rapid_fire",
       "mutation_type": "rsi_filter",
-      "rsi_14": 51.2,
-      "timeframe": "1h"
-    },
-    {
-      "strategy": "rapid_top10_only_mut",
-      "symbol": "DOTUSDT",
-      "signal_type": "BUY",
-      "direction": "BUY",
-      "entry_price": 1.509,
-      "take_profit": 1.5367,
-      "stop_loss": 1.4882,
-      "confidence": 0.4659,
-      "risk_reward": 1.33,
-      "reason": "RapidFire top-10: BUY on DOTUSDT (top-10 mktcap), RSI=51.2 \u2014 liquid large-cap only",
-      "timestamp": "2026-03-12T21:46:15.008582+00:00",
-      "category": "crypto",
-      "source_system": "genome",
-      "trust_tier": "SANDBOX",
-      "trust_weight": 0.3,
-      "parent_system": "rapid_fire",
-      "mutation_type": "top10_filter",
-      "rsi_14": 51.2,
-      "is_top10": true,
-      "timeframe": "1h"
-    },
-    {
-      "strategy": "rapid_trend_only_mut",
-      "symbol": "DOTUSDT",
-      "signal_type": "BUY",
-      "direction": "BUY",
-      "entry_price": 1.509,
-      "take_profit": 1.5367,
-      "stop_loss": 1.4882,
-      "confidence": 0.4297,
-      "risk_reward": 1.33,
-      "reason": "RapidFire trend-only: BUY with 200-EMA trend, price above EMA200=$1.5017 (0.49% distance) \u2014 no counter-trend trades",
-      "timestamp": "2026-03-12T21:46:14.988084+00:00",
-      "category": "crypto",
-      "source_system": "genome",
-      "trust_tier": "SANDBOX",
-      "trust_weight": 0.3,
-      "parent_system": "rapid_fire",
-      "mutation_type": "trend_filter",
-      "ema_200": 1.5017,
-      "trend_distance": 0.0049,
+      "rsi_14": 50.6,
       "timeframe": "1h"
     }
   ],
   "mutations_triggered": [
     {
-      "strategy": "rapid_trend_only_mut",
-      "parent": "rapid_fire",
-      "mutation": "trend_filter",
-      "picks": 1
-    },
-    {
       "strategy": "rapid_momentum_filter_mut",
       "parent": "rapid_fire",
       "mutation": "momentum_filter",
-      "picks": 1
-    },
-    {
-      "strategy": "rapid_top10_only_mut",
-      "parent": "rapid_fire",
-      "mutation": "top10_filter",
       "picks": 1
     },
     {
@@ -125,6 +69,8 @@
     }
   ],
   "mutations_silent": [
-    "rapid_volume_gate_mut"
+    "rapid_trend_only_mut",
+    "rapid_volume_gate_mut",
+    "rapid_top10_only_mut"
   ]
 }
