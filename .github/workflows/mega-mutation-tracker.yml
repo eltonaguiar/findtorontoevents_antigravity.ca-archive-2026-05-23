@@ -1,0 +1,127 @@
+name: Mega Mutation Live Tracker
+
+on:
+  schedule:
+    # Run hourly at :45 past (offset from other workflows)
+    - cron: "45 * * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "full = generate + check, check = only check open, generate = only generate"
+        required: false
+        default: "full"
+        type: choice
+        options:
+          - full
+          - generate
+          - check
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mega-mutation-tracker
+  cancel-in-progress: true
+
+jobs:
+  track:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install numpy requests
+
+      - name: Run Mega Mutation Tracker
+        run: |
+          MODE="${{ github.event.inputs.mode || 'full' }}"
+          echo "Running in mode: $MODE"
+          python genome/mega_mutation_live_tracker.py "$MODE"
+
+      - name: Sync to MySQL (audit page)
+        continue-on-error: true
+        env:
+          AUDIT_DB_HOST: ${{ secrets.AUDIT_DB_HOST || 'mysql.50webs.com' }}
+          AUDIT_DB_USER: ${{ secrets.AUDIT_DB_USER || 'ejaguiar1_stocks' }}
+          AUDIT_DB_PASS: ${{ secrets.AUDIT_DB_PASS || 'stocks' }}
+          AUDIT_DB_NAME: ${{ secrets.AUDIT_DB_NAME || 'ejaguiar1_stocks' }}
+        run: |
+          pip install pymysql 2>/dev/null || true
+          python -c "
+          import sys, json, os
+          sys.path.insert(0, '.')
+          try:
+              from sync_all_picks_to_mysql import PickSyncer
+              syncer = PickSyncer()
+              syncer.connect()
+              syncer._register_run()
+              syncer.process_json_source('genome/data', 'mega_mutation')
+              syncer._finish_run()
+              print(f'MySQL sync complete: {syncer.stats}')
+          except Exception as e:
+              print(f'MySQL sync skipped: {e}')
+          "
+
+      - name: Build summary
+        run: |
+          python genome/mega_mutation_live_tracker.py report || true
+          echo "## 🏆 Mega Mutation Tracker" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+
+          python - <<'PYEOF'
+          import json
+          from pathlib import Path
+
+          picks_file = Path("genome/data/mega_mutation_picks.json")
+          if not picks_file.exists():
+              print("No picks file yet")
+              exit(0)
+
+          data = json.loads(picks_file.read_text())
+          stats = data.get("stats", {})
+          open_picks = data.get("open_picks", [])
+          closed_picks = data.get("closed_picks", [])
+
+          with open(os.environ.get("GITHUB_STEP_SUMMARY", "/dev/null"), "a") as f:
+              f.write(f"- **Open picks:** {len(open_picks)}\n")
+              f.write(f"- **Closed picks:** {len(closed_picks)}\n")
+              if stats:
+                  f.write(f"- **Win Rate:** {stats.get('win_rate', 0)}%\n")
+                  f.write(f"- **Total PnL:** {stats.get('total_pnl_pct', 0):+.2f}%\n")
+                  f.write(f"- **Profit Factor:** {stats.get('profit_factor', 0)}\n")
+              f.write(f"\n**Symbols tracked:** " + ", ".join(sorted(set(
+                  p['symbol'] for p in open_picks + closed_picks
+              ))) + "\n")
+          PYEOF
+        env:
+          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
+
+      - name: Auto-commit results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add \
+            genome/data/mega_mutation_picks.json \
+            genome/data/active_picks.json \
+            genome/data/closed_picks.json \
+            battleground/data/incubator_ledger.json || true
+          git diff --cached --quiet && echo "No changes to commit" && exit 0
+          git commit -m "chore: mega mutation tracker hourly update"
+          for i in 1 2 3; do
+            git stash --include-untracked 2>/dev/null || true
+            git pull --rebase origin main && git push origin main && { git stash pop 2>/dev/null || true; break; }
+            echo "Push attempt $i failed, retrying in ${i}0s..."
+            git rebase --abort 2>/dev/null || true
+            git stash pop 2>/dev/null || true
+            sleep ${i}0
+          done

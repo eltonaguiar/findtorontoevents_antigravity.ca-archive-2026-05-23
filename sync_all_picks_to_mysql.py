@@ -281,6 +281,7 @@ JSON_SOURCES = [
     ("ml_battleground/ensemble_data", "ml_bg_ensemble"),
     ("ml_crypto_predictor/enhanced_models/live_picks", "ml_crypto_pred"),
     ("genome", "genome"),
+    ("genome/data", "mega_mutation"),
     ("riseoftheclaw/data", "riseoftheclaw_deploy"),
     ("multi_asset/data", "multi_asset_scanner"),
 ]
