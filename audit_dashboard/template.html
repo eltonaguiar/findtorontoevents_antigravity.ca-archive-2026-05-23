@@ -866,6 +866,20 @@ const sysDescriptions = {
   'incubator_battleground': 'Battleground Incubator. 9 strategies in forward-testing: tournament winners, DLinear, spike MACD, funding carry, SMC FVG, etc.',
   'agreement_alpha': 'Agreement Alpha. System A+C consensus filter — only fires when both ML filter and deep learning agree.',
   'crypto_gainer_ml': 'Crypto Gainer ML. Machine learning model for identifying top crypto gainers using real Binance training data.',
+  // LuxAlgo and additional systems
+  'luxalgo_filters': 'LuxAlgo 5-Filter Confluence Engine. Automated signal generator inspired by LuxAlgo TradingView indicators. Runs 5 Python filters hourly via GitHub Actions: (1) Nadaraya-Watson Envelope — kernel regression for dynamic support/resistance, (2) TRAMA — Trend-Adjusted Moving Average for trend direction, (3) Smart Money Concepts — BOS/CHoCH/FVG institutional pattern detection, (4) AI Supertrend — ATR-based trend following with ML confidence, (5) Volume Anomaly — Z-score based volume spike detection. A pick requires 3+ filters to agree (confluence gate). Estimated 30-50% false signal reduction vs single-indicator approaches.',
+  'ml_claws_of_doom': 'ML Claws of Doom. Proprietary multi-factor ML model combining KIMI scanner signals with battleground forward-test validation. Uses XGBoost + feature engineering on 50+ technical indicators. 50% WR across 56 trades — $1K→$1,101.',
+  'claudes_test': 'Claude\'s Test Dashboard. Experimental sandbox for testing new scoring algorithms, UI features, and data pipeline changes before deploying to the main audit dashboard.',
+  'spike_scanner': 'Spike Scanner. Detects sudden price spikes using rate-of-change + volume surge detection. Identifies pump events and trades the continuation/reversal pattern.',
+  'ml_crypto_predictor': 'ML Crypto Predictor. Enhanced LSTM + XGBoost ensemble for price direction prediction. Uses technical + on-chain + sentiment features. Currently in forward-test validation.',
+  'baby_strats_forward': 'Baby Strategies Forward Test. Large collection (~2,700 trades) of simple strategy variants being forward-tested. WARNING: 41.9% WR with -13,248% cumulative PnL — on probation. Used as a negative benchmark.',
+  'ml_filter_a': 'ML Filter A. Machine learning signal filter that gates picks based on market condition classification. WARNING: -100% PnL — zero edge demonstrated. On probation.',
+  'genome_hyperparam': 'Genome Hyperparameter. DNA evolution focused on optimizing indicator hyperparameters (RSI periods, EMA lengths, ATR multipliers) using genetic search instead of grid/random search.',
+  'genome_neat': 'Genome NEAT. NeuroEvolution of Augmenting Topologies applied to trading — evolves both neural network architecture and weights to find optimal signal processing networks.',
+  'revival_ml_system_b': 'Revival: ML System B. DNA mutations of HMM regime-detection strategies generated when ML Battleground System B is dormant.',
+  'revival_ml_system_c': 'Revival: ML System C. DNA mutations of deep learning strategies generated during System C dormancy periods.',
+  'revival_breakout_spike': 'Revival: Breakout Spike. DNA mutations of spike-based breakout strategies using cosine similarity to historical spike patterns.',
+  'revival_crypto_gainer_ml': 'Revival: Crypto Gainer ML. DNA mutations of the ML gainer detection model for periods when the primary gainer scanner is stale.',
 };
 
 // ── Deduplication groups: systems that share underlying engines ──
@@ -1054,12 +1068,30 @@ function renderSummary() {
 
   // Proven vs probation breakdown for active picks
   // Use trust_tier if already set, otherwise classify by system win rate
-  const provenPicks = activePicks.filter(p => {
+  const provenPicksList = activePicks.filter(p => {
     if (p.trust_tier) return p.trust_tier === 'PROVEN';
     const sys = (D.systems || []).find(s => s.name === p.source_system);
     return sys && (sys.total_trades || 0) >= 30 && (sys.win_rate || 0) >= 45;
-  }).length;
+  });
+  const provenPicks = provenPicksList.length;
   const probationPicks = totalActive - provenPicks;
+
+  // Build proven breakdown by system for tooltip
+  const provenBySystem = {};
+  provenPicksList.forEach(p => {
+    const sys = p.source_system || 'unknown';
+    if (!provenBySystem[sys]) provenBySystem[sys] = { count: 0, symbols: [] };
+    provenBySystem[sys].count++;
+    if (provenBySystem[sys].symbols.length < 5) provenBySystem[sys].symbols.push(p.symbol);
+  });
+  const provenBreakdownHtml = Object.entries(provenBySystem)
+    .sort((a,b) => b[1].count - a[1].count)
+    .map(([sys, info]) => {
+      const displaySys = sys.replace(/_/g, ' ');
+      const sysData = (D.systems||[]).find(s => s.name === sys);
+      const wrInfo = sysData ? ` (${fmt(sysData.win_rate)}% WR)` : '';
+      return `${displaySys}${wrInfo}: ${info.count} picks — ${info.symbols.join(', ')}${info.count > 5 ? '…' : ''}`;
+    }).join('\n');
 
   // Use filtered stats when filters active, otherwise use pre-computed summary
   const displayWinRate = hasFilters ? winRate : (s.overall_win_rate || 0);
@@ -1073,7 +1105,7 @@ function renderSummary() {
   const displaySystems = hasFilters ? uniqueSystems : (s.total_systems || 0);
 
   const cardTips = {
-    active: `Total active (open) picks across ${hasFilters ? 'filtered' : 'all'} systems. ${provenPicks} from proven systems (30+ trades, 45%+ WR) and ${probationPicks} from probation/sandbox systems. Stale picks (>48h with <1% PnL) and broken entries (>$1M) are auto-hidden.`,
+    active: `Total active (open) picks across ${hasFilters ? 'filtered' : 'all'} systems. ${provenPicks} from proven systems (30+ trades, 45%+ WR) and ${probationPicks} from probation/sandbox systems. Stale picks (>48h with <1% PnL) and broken entries (>$1M) are auto-hidden.\n\n───── PROVEN BREAKDOWN ─────\n${provenBreakdownHtml}`,
     closed: `Recently closed trades ${hasFilters ? 'matching current filters' : '(up to 2,000 most recent)'}. Used to calculate Win Rate, PnL, and Profit Factor.`,
     winRate: `Percentage of closed trades that were profitable. Calculated from ${hasFilters ? totalClosed + ' filtered' : 'all'} closed trades. Above 50% = edge exists.`,
     totalPnl: `Cumulative PnL% across all ${hasFilters ? totalClosed + ' filtered' : ''} closed trades. This is the sum of each trade's individual return, NOT compounded.`,
@@ -1086,7 +1118,7 @@ function renderSummary() {
 
   const cards = [
     { label: 'Active Picks', value: totalActive, tip: cardTips.active,
-      sub: `<span style="color:var(--green)">${provenPicks} proven</span> · <span style="color:var(--yellow)">${probationPicks} sandbox</span>` },
+      sub: `<span style="color:var(--green);cursor:help" title="${provenBreakdownHtml.replace(/"/g,'&quot;')}">${provenPicks} proven</span> · <span style="color:var(--yellow)">${probationPicks} sandbox</span>` },
     { label: 'Closed Picks', value: hasFilters ? totalClosed : (s.total_closed_picks || 0), tip: cardTips.closed },
     { label: 'Win Rate', value: fmt(displayWinRate) + '%', cls: displayWinRate >= 50 ? 'positive' : 'negative', tip: cardTips.winRate },
     { label: 'Total PnL', value: fmtPct(displayPnl), cls: displayPnl >= 0 ? 'positive' : 'negative', tip: cardTips.totalPnl },
@@ -1400,6 +1432,7 @@ const colTips = {
   'entry_price': 'Entry = Price at which the position was opened.',
   'take_profit': 'TP = Target price for profit. Trade closes automatically when hit.',
   'stop_loss': 'SL = Maximum loss price. Trade closes automatically when hit to limit downside.',
+  'entry_type': 'Entry Type = How the order was placed. LIMIT = waiting at a specific price (better fills, may not fill). MARKET = immediate execution at current price.',
   'tp_remaining_pct': 'TP Rem% = How far price must still travel to reach Take Profit. Lower = closer to TP (good for longs in profit).',
   'sl_remaining_pct': 'SL Buf% = Safety buffer before Stop Loss is hit. Higher = more room before being stopped out (safer).',
   'pnl_pct': 'PnL% = Unrealized profit/loss since entry. Green = profitable, red = losing.',
@@ -1502,7 +1535,28 @@ function picksTable(picks, cols) {
       if (c.key === 'strategy') return `<td>${stratTooltipHtml(v, stratLookup)}</td>`;
       if (c.key === 'asset_class') return `<td>${acBadge(v)}</td>`;
       if (c.key === 'direction') return `<td>${dirBadge(v)}</td>`;
-      if (c.key === 'pnl_pct') return `<td class="num ${pnlClass(v)}">${fmtPct(v)}</td>`;
+      if (c.key === 'entry_type') {
+        const et = (v || p.order_type || '').toUpperCase();
+        if (!et) return '<td style="color:var(--text-dim)">—</td>';
+        const etColor = et === 'LIMIT' ? '#60a5fa' : et === 'MARKET' ? '#f59e0b' : 'var(--text-dim)';
+        const etTip = et === 'LIMIT' ? 'Limit order — waits at specified price for better fill' : et === 'MARKET' ? 'Market order — immediate execution at current price' : et;
+        return `<td><span style="display:inline-block;font-size:10px;background:${etColor}15;color:${etColor};border:1px solid ${etColor}40;border-radius:3px;padding:0 4px;cursor:help;white-space:nowrap" title="${etTip}">${et}</span></td>`;
+      }
+      if (c.key === 'pnl_pct') {
+        // Client-side PnL computation if server didn't provide it and we have live price
+        let pnl = v;
+        if (pnl == null && p._livePrice && p.entry_price) {
+          const entry = parseFloat(p.entry_price);
+          const dir = (p.direction || '').toUpperCase();
+          if (entry > 0) {
+            pnl = dir === 'SHORT'
+              ? ((entry - p._livePrice) / entry * 100)
+              : ((p._livePrice - entry) / entry * 100);
+            pnl = parseFloat(pnl.toFixed(2));
+          }
+        }
+        return `<td class="num ${pnlClass(pnl)}">${fmtPct(pnl)}</td>`;
+      }
       if (c.key === 'confidence') {
         const pct = v != null ? (v * 100).toFixed(0) : null;
         const confColor = pct != null ? (pct >= 70 ? 'var(--green)' : pct >= 50 ? 'var(--yellow)' : 'var(--red)') : 'var(--text-dim)';
@@ -1594,6 +1648,7 @@ const allActiveCols = [
   {key:'source_system',label:'System', default:true},
   {key:'strategy',label:'Strategy', default:true},
   {key:'entry_price',label:'Entry', default:true},
+  {key:'entry_type',label:'Order', default:false},
   {key:'take_profit',label:'TP', default:true},
   {key:'stop_loss',label:'SL', default:true},
   {key:'confidence',label:'Conf', default:true},
@@ -4024,8 +4079,22 @@ function renderAgreementMatrix() {
       ? '<span class="sys-rank' + (rank <= 3 ? ' sys-rank-top3' : '') + '">' + rank + '</span>'
       : '<span class="sys-rank">-</span>';
 
-    // System description tooltip
-    const desc = sysDescriptions[sys] || '';
+    // System description tooltip — auto-generate for unknown systems
+    let desc = sysDescriptions[sys] || '';
+    if (!desc) {
+      // Auto-generate a basic description from system name + available data
+      const sysData = (D.systems||[]).find(s => s.name === sys);
+      const parts = [displayName + '.'];
+      if (sysData) {
+        if (sysData.win_rate != null) parts.push(fmt(sysData.win_rate) + '% WR');
+        if (sysData.closed_picks != null) parts.push(sysData.closed_picks + ' closed trades');
+        if (sysData.total_pnl_pct != null) parts.push(fmtPct(sysData.total_pnl_pct) + ' total PnL');
+        if (sysData.profit_factor != null) parts.push('PF ' + fmt(sysData.profit_factor, 2));
+      }
+      const tierInfo = getTrustTier({source_system: sys, strategy: ''});
+      parts.push('Tier: ' + tierInfo.tier + (tierInfo.reason ? ' — ' + tierInfo.reason : ''));
+      desc = parts.join(' | ');
+    }
     const descHtml = desc
       ? '<span class="sys-desc-tip">\u24D8<span class="sys-desc-popup"><b>' + displayName + '</b><br>' + desc + perfMiniBar(perfCache[sys], sys) + '</span></span>'
       : '';
