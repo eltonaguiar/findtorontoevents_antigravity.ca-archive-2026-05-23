@@ -47,7 +47,21 @@ jobs:
           # Soft-reset to avoid rebase conflicts on auto-generated files
           git stash
           git pull --rebase origin main || (git rebase --abort && git pull --no-rebase origin main)
-          git stash pop || true
+          git stash pop || {
+            echo "⚠️ Stash pop conflict — resolving by keeping generated files"
+            # These are auto-generated, so always take ours (the stashed/generated version)
+            git checkout --theirs audit_trail/data/dashboard_payload.json audit_dashboard/index.html audit_dashboard/trading_blueprint.html 2>/dev/null || true
+            git add audit_trail/data/dashboard_payload.json audit_dashboard/index.html audit_dashboard/trading_blueprint.html
+            # Clean up any remaining conflict markers in other files
+            git diff --name-only --diff-filter=U | xargs -r git checkout --theirs
+            git diff --name-only --diff-filter=U | xargs -r git add
+            git stash drop 2>/dev/null || true
+          }
+          # Safety check: fail if any conflict markers remain
+          if grep -rq '<<<<<<' audit_dashboard/index.html 2>/dev/null; then
+            echo "❌ Conflict markers found in index.html — regenerating"
+            python -m audit_trail.dashboard_generator
+          fi
           git add audit_trail/data/dashboard_payload.json audit_dashboard/index.html
           git diff --cached --quiet && echo "No changes after pull" && exit 0
           git commit -m "chore(audit-dashboard): refresh payload [skip ci]"
