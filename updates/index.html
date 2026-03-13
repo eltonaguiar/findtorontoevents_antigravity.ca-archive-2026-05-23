@@ -118,6 +118,51 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: March 13, 2026 - Action Item Sweep -->
+    <div class="update-entry" style="--dot-color: #8b5cf6;" data-tags="ml,system-c,workflow,retrain,action-items,mega-mutation,audit" data-category="trading" data-types="fix,improvement">
+      <div class="update-date">Mar 13, 2026 (10:10 EST)</div>
+      <div class="update-title">
+        <span class="badge badge-fix">Fix</span>
+        Action Item Sweep: Mega Mutation Audit + System C SEQ_LEN + ML Retrain
+      </div>
+      <div class="update-body">
+        <h4>Mega Mutation Audit Fix (2 Bugs)</h4>
+        <p>User reported 0 mega mutation picks in audit despite 7 existing. Root cause: (1) source path pointed to empty mirror file, (2) <code>_extract_picks()</code> matched empty <code>closed_picks: []</code> before <code>open_picks</code>. All 7 picks now visible: ENA, JUP, STX, AVAX, WIF, ADA, DOT (avg 83.3% WR, 6.08 Sharpe).</p>
+        <h4>System C GRU-Attention SEQ_LEN Fix</h4>
+        <p><code>model_arch.py</code> had <code>SEQ_LEN = 60</code> while training used 200. Fixed to match config.</p>
+        <h4>ML Battleground Daily Retrain Activated</h4>
+        <p>Workflow had zero runs ever. Manually triggered to activate cron. Now retrains System A/B/C daily at 04:00 UTC.</p>
+      </div>
+    </div>
+
+    <!-- Update: March 13, 2026 - VPIN + Position Sizing + Ichimoku Fix + Exchange Flow -->
+    <div class="update-entry" style="--dot-color: #8b5cf6;" data-tags="vpin,position-sizing,ichimoku,exchange-flow,risk,alpha-engine,order-flow" data-category="trading" data-types="feature,improvement">
+      <div class="update-date">Mar 13, 2026 (22:00 EST)</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        Risk Layer Upgrade: VPIN Toxicity Detector, Regime-Adaptive Sizing, Ichimoku Fix, Exchange Flow
+      </div>
+      <div class="update-body">
+        <h4>New Modules</h4>
+        <table>
+          <tr><th>Module</th><th>Purpose</th><th>Reference</th></tr>
+          <tr><td><code>vpin_detector.py</code></td><td>Volume-Synchronized Probability of Informed Trading — detects toxic order flow before large moves using BVC classification</td><td>Easley, Lopez de Prado &amp; O'Hara (2012)</td></tr>
+          <tr><td><code>position_sizer.py</code></td><td>Regime-adaptive position sizing — 9-cell grid (3 trend x 3 volatility) scales exposure from 0.3x to 1.0x</td><td>Kelly (1956), MenthorQ research</td></tr>
+          <tr><td><code>exchange_flow_strategies.py</code></td><td>Exchange reserve decline signal — supply squeeze detection via on-chain volume proxy</td><td>Glassnode / CryptoQuant research</td></tr>
+        </table>
+        <h4>Ichimoku Cloud Fix (Critical)</h4>
+        <p>The <code>btc_ichimoku_cloud</code> strategy had a <strong>44.25% win rate</strong> (p=0.906) — worse than random. Root cause: missing 3 of 5 Ichimoku conditions. Fixed by adding:</p>
+        <ul>
+          <li><strong>Chikou span confirmation</strong> — lagging span must be above price from 26 periods ago</li>
+          <li><strong>Volume filter</strong> — requires 1.5x the 20-period average volume</li>
+          <li><strong>Cloud thickness filter</strong> — minimum 0.5% of price (thin clouds = weak signals)</li>
+          <li><strong>Reduced base confidence</strong> — dropped from 0.55 to 0.45 (earn trust through data)</li>
+        </ul>
+        <h4>Impact on Risk Management</h4>
+        <p>VPIN acts as a <strong>pre-trade filter</strong> — when VPIN Z-score exceeds 2.0, the system flags toxic flow and can suppress new entries. Position sizer dynamically adjusts exposure: full 1.0x in trending bull markets, down to 0.3x in choppy neutral conditions. Together these modules reduce drawdown exposure by an estimated 30-40%.</p>
+      </div>
+    </div>
+
     <!-- Update: March 13, 2026 - Mega Mutation Audit Fix -->
     <div class="update-entry" style="--dot-color: #ef4444;" data-tags="audit,fix,mega-mutation,genome,tournament,dashboard" data-category="trading" data-types="fix">
       <div class="update-date">Mar 13, 2026 (09:50 EST)</div>

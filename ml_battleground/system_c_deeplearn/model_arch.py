@@ -22,9 +22,9 @@ except ImportError:
     class nn:  # type: ignore[no-redef]
         Module = _StubModule
 
-# Default sequence length — 60 bars is sufficient for the patterns we target
-# and keeps memory/compute manageable.
-SEQ_LEN = 60
+# Default sequence length — must match arch_config.json and train_model.py.
+# Trained on 200-step sequences (4h bars = ~33 days of price history).
+SEQ_LEN = 200
 
 
 class GRUAttentionModel(nn.Module):
