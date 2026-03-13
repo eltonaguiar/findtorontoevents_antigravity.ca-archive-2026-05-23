@@ -52,7 +52,7 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 # ── Configuration ────────────────────────────────────────────────────
-SUPPORTED_SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
+SUPPORTED_SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "NEARUSDT"]
 
 BINANCE_FUNDING_URL = "https://fapi.binance.com/fapi/v1/fundingRate"
 BINANCE_SPOT_TICKER = "https://api.binance.com/api/v3/ticker/price"

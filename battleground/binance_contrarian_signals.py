@@ -31,7 +31,7 @@ SNAPSHOT_FILE = os.path.join(DATA_DIR, "binance_contrarian_snapshot.json")
 TIMEOUT = 10
 USER_AGENT = "Battleground-Contrarian/1.0"
 
-SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT"]
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "NEARUSDT"]
 
 # Coinbase mapping: Binance symbol -> Coinbase product ID
 COINBASE_MAP = {

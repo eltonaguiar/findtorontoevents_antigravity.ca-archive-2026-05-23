@@ -33,7 +33,7 @@ except ImportError:
 # Configuration
 # ---------------------------------------------------------------------------
 
-SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT"]
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "NEARUSDT"]
 BINANCE_DEPTH_URL = "https://api.binance.com/api/v3/depth"
 DEPTH_LIMIT = 20
 WALL_MULTIPLIER = 5.0  # a level > 5x median = wall

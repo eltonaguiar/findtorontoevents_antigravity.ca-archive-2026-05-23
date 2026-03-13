@@ -26,7 +26,7 @@ TIMEOUT = 10  # seconds per request
 USER_AGENT = "Battleground-DataFeed/1.0"
 
 # Symbols we track
-BINANCE_SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT"]
+BINANCE_SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "NEARUSDT"]
 COINGECKO_IDS = "bitcoin,ethereum,solana,ripple,binancecoin"
 
 
