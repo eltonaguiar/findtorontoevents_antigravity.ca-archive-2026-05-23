@@ -1,110 +1,20 @@
 {
   "metadata": {
-    "timestamp": "2026-03-13T15:43:13.411713+00:00",
+    "timestamp": "2026-03-13T18:47:25.225633+00:00",
     "total_mutations": 4,
-    "total_picks": 3,
-    "mutations_triggered": 3,
-    "mutations_silent": 1,
+    "total_picks": 0,
+    "mutations_triggered": 0,
+    "mutations_silent": 4,
     "symbols_scanned": 15,
     "interval": "1h",
     "system": "dna_signal_engine_mutations"
   },
-  "picks": [
-    {
-      "strategy": "signal_engine_momentum_mut",
-      "symbol": "APTUSDT",
-      "signal_type": "BUY",
-      "entry_price": 0.951,
-      "take_profit": 0.976259,
-      "stop_loss": 0.932758,
-      "confidence": 0.7408,
-      "risk_reward": 1.38,
-      "reason": "Signal engine momentum-only: MACD>0, EMA9>21, RSI=60.3, mom3d=+0.7%, mom7d=+3.5% \u2014 pure trend follow",
-      "timestamp": "2026-03-13T15:43:13.396944+00:00",
-      "category": "crypto",
-      "source_system": "genome",
-      "trust_tier": "SANDBOX",
-      "trust_weight": 0.3,
-      "parent_system": "crypto_signal_engine",
-      "mutation_type": "aggressive",
-      "momentum_score": 0.41,
-      "rsi_14": 60.3,
-      "macd_hist": 0.00329667,
-      "ema_cross": 1,
-      "momentum_3d": 0.0074,
-      "momentum_7d": 0.0348,
-      "timeframe": "1h"
-    },
-    {
-      "strategy": "signal_engine_wide_net_mut",
-      "symbol": "ATOMUSDT",
-      "signal_type": "BUY",
-      "entry_price": 1.886,
-      "take_profit": 1.9149,
-      "stop_loss": 1.8643,
-      "confidence": 0.675,
-      "risk_reward": 1.33,
-      "reason": "Signal engine wide net: conf_score=0.51 (>= 0.45), RSI=72.3, vol=2.2x (>= 0.8), 15-symbol scan",
-      "timestamp": "2026-03-13T15:43:13.310411+00:00",
-      "category": "crypto",
-      "source_system": "genome",
-      "trust_tier": "SANDBOX",
-      "trust_weight": 0.3,
-      "parent_system": "crypto_signal_engine",
-      "mutation_type": "moderate",
-      "conf_score": 0.51,
-      "rsi_14": 72.3,
-      "volume_ratio": 2.22,
-      "bb_position": 1.069,
-      "momentum_3d": 0.0123,
-      "timeframe": "1h"
-    },
-    {
-      "strategy": "signal_engine_relaxed_mut",
-      "symbol": "ETHUSDT",
-      "signal_type": "BUY",
-      "entry_price": 2136.99,
-      "take_profit": 2192.33,
-      "stop_loss": 2095.48,
-      "confidence": 0.655,
-      "risk_reward": 1.33,
-      "reason": "Signal engine relaxed: conf_score=0.41 (>= 0.40), RSI=58.2, MACD=3.267728, BB_pos=0.70 \u2014 no trend filter",
-      "timestamp": "2026-03-13T15:43:13.232190+00:00",
-      "category": "crypto",
-      "source_system": "genome",
-      "trust_tier": "SANDBOX",
-      "trust_weight": 0.3,
-      "parent_system": "crypto_signal_engine",
-      "mutation_type": "conservative",
-      "conf_score": 0.41,
-      "rsi_14": 58.2,
-      "bb_position": 0.704,
-      "volume_ratio": 1.36,
-      "above_200": 1,
-      "timeframe": "1h"
-    }
-  ],
-  "mutations_triggered": [
-    {
-      "strategy": "signal_engine_relaxed_mut",
-      "parent": "crypto_signal_engine",
-      "mutation": "conservative",
-      "picks": 1
-    },
-    {
-      "strategy": "signal_engine_wide_net_mut",
-      "parent": "crypto_signal_engine",
-      "mutation": "moderate",
-      "picks": 1
-    },
-    {
-      "strategy": "signal_engine_momentum_mut",
-      "parent": "crypto_signal_engine",
-      "mutation": "aggressive",
-      "picks": 1
-    }
-  ],
+  "picks": [],
+  "mutations_triggered": [],
   "mutations_silent": [
-    "signal_engine_no_premium_mut"
+    "signal_engine_relaxed_mut",
+    "signal_engine_wide_net_mut",
+    "signal_engine_no_premium_mut",
+    "signal_engine_momentum_mut"
   ]
 }
