@@ -1020,7 +1020,7 @@ function el(id) { return document.getElementById(id); }
 function renderSummary() {
   const s = D.summary || {};
   const f = typeof getFilters === 'function' ? getFilters() : {};
-  const hasFilters = f.asset || f.system || f.status || f.dir || f.search || f.pnl || f.conf || f.age || f.tpRem || f.conflicts;
+  const hasFilters = f.asset || f.system || f.status || f.dir || f.search || f.pnl || f.conf || f.age || f.tpRem || f.conflicts || window._provenOnlyFilter;
 
   // When filters active, recompute stats from filtered picks
   let activePicks = D.picks?.active || [];
@@ -1052,6 +1052,17 @@ function renderSummary() {
   if (hasFilters) {
     activePicks = activePicks.filter(p => matchFilter(p, f));
     closedPicks = closedPicks.filter(p => matchFilter(p, f));
+  }
+  // Apply proven-only filter to summary stats (same as renderPicks)
+  if (window._provenOnlyFilter) {
+    activePicks = activePicks.filter(p => {
+      const t = getTrustTier(p);
+      return t.tier === 'PROVEN' || t.tier === 'RELIABLE';
+    });
+    closedPicks = closedPicks.filter(p => {
+      const t = getTrustTier(p);
+      return t.tier === 'PROVEN' || t.tier === 'RELIABLE';
+    });
   }
 
   // Compute filtered stats
@@ -1146,6 +1157,7 @@ function renderSummary() {
   if (indicator) {
     if (hasFilters) {
       const tags = [];
+      if (window._provenOnlyFilter) tags.push('<span class="filter-tag" style="background:#22c55e;color:#000">★ Proven Only</span>');
       if (f.asset) tags.push('<span class="filter-tag">' + f.asset + '</span>');
       if (f.system) tags.push('<span class="filter-tag">' + f.system.replace(/_/g,' ') + '</span>');
       if (f.dir) tags.push('<span class="filter-tag">' + f.dir + '</span>');
@@ -3202,6 +3214,7 @@ el('btn-refresh').addEventListener('click', () => {
 // ── Best Picks preset — show highest trust-tier-weighted scores ──
 el('btn-best-fresh').addEventListener('click', () => {
   // Clear all filters — let trust tier scoring do the heavy lifting
+  window._provenOnlyFilter = false;
   ['f-pnl','f-conf','f-age','f-tp-rem','f-dir','f-asset','f-system','f-status','f-conflicts'].forEach(id => el(id).value = '');
   el('f-search').value = '';
   el('f-sort').value = 'score_desc';
@@ -3219,6 +3232,7 @@ el('btn-best-fresh').addEventListener('click', () => {
 el('btn-strong-picks').addEventListener('click', () => {
   const allPicks = D.picks?.active || [];
   // Clear all filters first
+  window._provenOnlyFilter = false;
   ['f-conf','f-age','f-tp-rem','f-dir','f-asset','f-system','f-status','f-conflicts'].forEach(id => el(id).value = '');
   el('f-search').value = '';
   el('f-pnl').value = 'pos';
