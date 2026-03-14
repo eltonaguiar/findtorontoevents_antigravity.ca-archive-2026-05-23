@@ -468,6 +468,19 @@ def run_promoter(results_dir: str = ".", output_path: str = None) -> dict:
             logger.info("PROMOTE: KIMI supplemental mutations ran but no picks generated (filters working)")
     except Exception as e:
         logger.warning(f"PROMOTE: KIMI supplemental mutations failed (non-fatal): {e}")
+
+    # Run trusted genome mutations (regime/vol-adaptive strategies)
+    try:
+        from genome.mutation_lab.trusted_genome_mutations import run_all as run_trusted_genome
+        trusted_result = run_trusted_genome(interval="1h", limit=300)
+        trusted_picks = trusted_result.get("picks", [])
+        if trusted_picks:
+            live_picks.extend(trusted_picks)
+            logger.info(f"PROMOTE: Added {len(trusted_picks)} trusted genome mutation picks")
+        else:
+            logger.info("PROMOTE: Trusted genome mutations ran but no picks generated (filters working)")
+    except Exception as e:
+        logger.warning(f"PROMOTE: Trusted genome mutations failed (non-fatal): {e}")
     logger.info(f"PROMOTE: Total live picks: {len(live_picks)}")
 
     # Validate picks

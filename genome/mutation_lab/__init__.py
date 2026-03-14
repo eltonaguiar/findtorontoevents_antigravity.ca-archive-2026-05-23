@@ -27,6 +27,14 @@ KIMI Supplemental Mutations (v3.1):
   - drawdown_volatility_expansion — Capitulation bottom + ATR expansion
   - ema_ribbon_macd_divergence   — EMA 9/21/50 ribbon + MACD histogram
   - vwap_bollinger_squeeze       — VWAP mean reversion during BB squeeze
+
+Trusted Genome Mutations (v3.2):
+  5 regime/vol-adaptive strategies from cross-AI backtest tournament:
+  - regime_switch_mut          — Trend-follow in high-vol, mean-revert in low-vol
+  - basket_corr_gate_mut       — BTC correlation gate (only trade corr > 0.4 alts)
+  - vol_scaler_size_mut        — Inverse vol sizing (lower confidence in chaos)
+  - mtf_align_mut              — 3-timeframe confluence (1h + 4h + daily must agree)
+  - vol_adaptive_thresh_mut    — ATR-scaled RSI thresholds (widen in high-vol)
 """
 
-__version__ = "3.1.0"
+__version__ = "3.2.0"
