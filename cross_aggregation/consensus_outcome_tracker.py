@@ -165,12 +165,22 @@ def save_outcomes(outcomes: Dict) -> None:
 
 
 def _load_consensus_picks() -> List[Dict]:
-    """Load current consensus picks from aggregated_picks.json."""
+    """Load current consensus picks from aggregated_picks.json.
+
+    Handles two formats:
+      - List of picks (simple mode)
+      - Dict with 'consensus_picks' key (when regime data is present)
+    """
     if not AGGREGATED_PICKS.exists():
         return []
     try:
         data = json.loads(AGGREGATED_PICKS.read_text(encoding="utf-8"))
-        return data if isinstance(data, list) else []
+        if isinstance(data, list):
+            return data
+        if isinstance(data, dict):
+            # When regime_data is present, aggregator wraps picks in a dict
+            return data.get("consensus_picks", data.get("picks", []))
+        return []
     except (json.JSONDecodeError, OSError):
         return []
 

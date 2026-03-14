@@ -516,6 +516,9 @@ def cross_system_regime_arbitrage(data: dict[str, pd.DataFrame],
     try:
         with open(aggregated_path, "r") as f:
             aggregated = json.load(f)
+        # Handle both formats: plain list or dict with regime wrapper
+        if isinstance(aggregated, dict):
+            aggregated = aggregated.get("consensus_picks", [])
         if isinstance(aggregated, list):
             for pick in aggregated:
                 sym = pick.get("symbol", "")

@@ -77,7 +77,7 @@ def load_current_system_signals() -> dict:
         try:
             data = json.loads(path.read_text())
             if isinstance(data, dict):
-                picks = data.get("picks", data.get("predictions", data.get("signals", [])))
+                picks = data.get("consensus_picks", data.get("picks", data.get("predictions", data.get("signals", []))))
                 if not isinstance(picks, list):
                     picks = []
             elif isinstance(data, list):

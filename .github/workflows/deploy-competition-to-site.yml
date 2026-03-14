@@ -10,9 +10,12 @@ on:
       - 'STOCKS/algorithm-competition.html'
       - 'updates/index.html'
       - 'updates/antigravity-ml-gainer.html'
+      - 'cross_aggregation/data/**'
+      - 'cross_aggregation/consensus_dashboard.html'
+      - 'audit_dashboard/**'
   workflow_dispatch:
   workflow_run:
-    workflows: ["Algorithm Competition Refresh", "Forward Test Daily"]
+    workflows: ["Algorithm Competition Refresh", "Forward Test Daily", "Cross-System Signal Aggregator"]
     types: [completed]
 
 permissions:
@@ -82,14 +85,16 @@ jobs:
           put audit_dashboard/data/claudes_test_state.json
           put audit_dashboard/data/claudes_test_dashboard.json
 
-          # Upload consensus dashboard
-          mkdir $REMOTE_BASE/cross_aggregation
-          mkdir $REMOTE_BASE/cross_aggregation/data
+          # Upload consensus dashboard + data
+          mkdir -p $REMOTE_BASE/cross_aggregation
+          mkdir -p $REMOTE_BASE/cross_aggregation/data
           cd $REMOTE_BASE/cross_aggregation
           put cross_aggregation/consensus_dashboard.html
           cd $REMOTE_BASE/cross_aggregation/data
           put cross_aggregation/data/consensus_outcomes.json
           put cross_aggregation/data/super_signals.json
+          put cross_aggregation/data/contested_picks_tracker.json
+          put cross_aggregation/data/conflict_lessons_learned.json
 
           # Upload updated updates page and subpages
           cd $REMOTE_BASE/updates

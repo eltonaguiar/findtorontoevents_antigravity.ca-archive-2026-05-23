@@ -741,7 +741,7 @@ def _extract_picks(data):
     if isinstance(data, list):
         return data
     if isinstance(data, dict):
-        for key in ("activePicks", "active_picks", "open_picks", "picks",
+        for key in ("consensus_picks", "activePicks", "active_picks", "open_picks", "picks",
                      "forward_picks", "open_trades", "top", "winners",
                      "super_signals", "signals", "predictions",
                      "forward_signals",

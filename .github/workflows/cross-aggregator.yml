@@ -75,7 +75,14 @@ jobs:
               print('No aggregated_picks.json found')
               exit(0)
 
-          picks = json.load(open(agg_path))
+          raw = json.load(open(agg_path))
+          # Handle both formats: plain list or dict with regime wrapper
+          if isinstance(raw, dict):
+              picks = raw.get('consensus_picks', [])
+          elif isinstance(raw, list):
+              picks = raw
+          else:
+              picks = []
           if not picks:
               print('No consensus picks to send')
               send_no_picks_status('no_signals', total_scanned=0)
