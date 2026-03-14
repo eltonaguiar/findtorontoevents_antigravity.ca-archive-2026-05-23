@@ -106,7 +106,7 @@ SEED_STRATEGIES = [
             "vol_threshold": 1.5,
             "rsi_period": 14, "rsi_confirm": 50,
             "tp_atr": 3.0, "sl_atr": 1.5,
-            "direction_bias": "long",
+            "direction_bias": "both",  # Was "long" — Phase 1 proved SHORTs win in downtrends
         },
     },
     {
@@ -138,7 +138,7 @@ SEED_STRATEGIES = [
             "ema_fast": 9, "ema_slow": 21,
             "rsi_period": 14, "rsi_confirm": 50,
             "tp_atr": 2.5, "sl_atr": 1.3,
-            "direction_bias": "long",
+            "direction_bias": "both",  # Was "long" — allow SHORT signals in bear regimes
         },
     },
     {
@@ -149,6 +149,27 @@ SEED_STRATEGIES = [
             "rsi_period": 14, "rsi_buy": 35, "rsi_sell": 65,
             "tp_atr": 2.0, "sl_atr": 1.0,
             "direction_bias": "both",
+        },
+    },
+    # Phase 2 additions: SHORT-biased seeds to balance LONG dominance
+    {
+        "name": "trend_reversal_short",
+        "genes": {
+            "primary": "EMA_CROSS",
+            "ema_fast": 9, "ema_slow": 21,
+            "rsi_period": 14, "rsi_filter_low": 55, "rsi_filter_high": 80,
+            "tp_atr": 1.5, "sl_atr": 1.0,
+            "direction_bias": "short",  # Explicit SHORT seed — Phase 1 lesson
+        },
+    },
+    {
+        "name": "bb_overbought_short",
+        "genes": {
+            "primary": "BB",
+            "bb_period": 20, "bb_std": 2.0,
+            "rsi_period": 14, "rsi_buy": 30, "rsi_sell": 65,
+            "tp_atr": 1.5, "sl_atr": 1.2,
+            "direction_bias": "short",  # Mean-reversion SHORT when overbought
         },
     },
 ]
@@ -178,6 +199,7 @@ GENE_RANGES = {
     "macd_signal":      (5, 12, "int"),
     "tp_atr":           (1.0, 6.0, "float"),
     "sl_atr":           (0.5, 3.0, "float"),
+    # direction_bias is handled specially in mutate_genes() — not a numeric range
 }
 
 
@@ -317,9 +339,13 @@ def mutate_genes(genes: dict, mutation_rate: float = 0.3, strength: float = 0.2)
     """Create a mutated copy of strategy genes."""
     child = copy.deepcopy(genes)
 
+    # Phase 2 fix: allow direction_bias to mutate (was locked, causing 100% LONG bias)
+    if "direction_bias" in child and random.random() < 0.15:  # 15% chance per mutation
+        child["direction_bias"] = random.choice(["long", "short", "both"])
+
     for key, val in list(child.items()):
-        if key in ("primary", "direction_bias", "name"):
-            continue
+        if key in ("primary", "name"):
+            continue  # Only lock primary indicator type and name — direction_bias is now mutable
         if random.random() > mutation_rate:
             continue
         if key not in GENE_RANGES:

@@ -71,9 +71,15 @@ def detect_regime(btc_prices: list, fear_greed: int = 50) -> dict:
     elif vol_ratio < 0.5:
         sub_regimes.append("LOW_VOLATILITY")
 
-    if roc_20d > 0.05 and adx_proxy > 25:
+    # Phase 2 fix: check BOTH 20d and 7d ROC to avoid misclassifying reversals.
+    # If 20d is up but 7d is sharply down, the trend has reversed — call it TRENDING_DOWN.
+    # This prevents the Phase 1 bug where market was called TRENDING_UP during a selloff.
+    if roc_20d > 0.05 and roc_7d > 0.0 and adx_proxy > 25:
         sub_regimes.append("TRENDING_UP")
     elif roc_20d < -0.05 and adx_proxy > 25:
+        sub_regimes.append("TRENDING_DOWN")
+    elif roc_20d > 0.05 and roc_7d < -0.02 and adx_proxy > 25:
+        # 20d up but 7d reversing — trend reversal, not continuation
         sub_regimes.append("TRENDING_DOWN")
     elif adx_proxy < 20:
         sub_regimes.append("MEAN_REVERTING")
@@ -98,11 +104,24 @@ def detect_regime(btc_prices: list, fear_greed: int = 50) -> dict:
     elif regime == "MEAN_REVERTING" and hurst < 0.4:
         confidence = min(confidence + 0.15, 1.0)
 
+    # Direction suggestion based on regime + short-term momentum
+    if regime == "TRENDING_DOWN" or regime == "CRISIS":
+        direction_suggested = "SHORT"
+    elif regime == "TRENDING_UP":
+        direction_suggested = "LONG"
+    elif roc_7d < -0.01:
+        direction_suggested = "SHORT"  # Short-term bearish even if regime is neutral
+    elif roc_7d > 0.01:
+        direction_suggested = "LONG"
+    else:
+        direction_suggested = "BOTH"
+
     return {
         "regime": regime,
         "confidence": round(confidence, 2),
         "sub_regimes": sub_regimes,
         "metrics": metrics,
+        "direction_suggested": direction_suggested,
         "timestamp": datetime.utcnow().isoformat(),
     }
 
