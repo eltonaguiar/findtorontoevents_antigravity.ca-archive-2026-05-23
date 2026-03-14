@@ -566,6 +566,34 @@ PORTFOLIO_SOURCES = [
 _CLOSED_STATUSES = {"closed", "resolved", "time_exit", "expired", "tp_hit", "sl_hit",
                      "trail", "max_hold", "force_closed", "won", "lost"}
 
+# Exit reasons / statuses that indicate a pick auto-expired without any real outcome.
+# These should NOT count toward win rate or trade count metrics.
+_AUTO_EXPIRED_PATTERNS = {"stale", "expired", "auto", "time_exit", "max_hold", "timed_out", "timeout"}
+
+def _is_auto_expired_pick(pick: dict) -> bool:
+    """Check if a closed pick is an auto-expired stale pick with no real outcome.
+
+    Auto-expired picks have pnl_pct=0 and an exit_reason/status indicating
+    staleness rather than a genuine TP/SL hit. Counting them inflates trade
+    counts and deflates system-wide win rates.
+    """
+    pnl = float(pick.get("pnl_pct", 0) or 0)
+    if pnl != 0:
+        return False  # Has real PnL — not a no-outcome expiry
+
+    # Check exit_reason field
+    exit_reason = str(pick.get("exit_reason", "") or "").lower()
+    for pattern in _AUTO_EXPIRED_PATTERNS:
+        if pattern in exit_reason:
+            return True
+
+    # Check status field
+    status = str(pick.get("status", "") or "").lower()
+    if status in ("expired", "time_exit", "max_hold", "timed_out"):
+        return True
+
+    return False
+
 def _is_closed_status(raw_status: str) -> bool:
     """Check if a status string represents a closed/resolved pick."""
     return str(raw_status).lower().strip() in _CLOSED_STATUSES
@@ -597,12 +625,12 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
                   raw.get("sl", raw.get("sl_price", raw.get("sl_pct", 0)))))
     conf = _extract_confidence(raw)
     strategy = raw.get("strategy", raw.get("strategy_name", raw.get("algorithm", "")))
-    pnl = raw.get("pnl_pct", raw.get("unrealized_pnl_pct", raw.get("pnl_dollar", 0)))
+    pnl = raw.get("pnl_pct", raw.get("plPercent", raw.get("unrealized_pnl_pct", raw.get("pnl_dollar", 0))))
     exit_reason = raw.get("exit_reason", raw.get("close_reason", raw.get("resolved_reason", "")))
 
     pnl_val = _float(pnl)
     entry_val = _float(entry)
-    exit_price = _float(raw.get("exit_price", raw.get("current_price", 0)))
+    exit_price = _float(raw.get("exit_price", raw.get("current_price", raw.get("currentPrice", 0))))
 
     # PnL normalization: prefer calculating from prices (no ambiguity),
     # fall back to reported value with careful fraction detection.
@@ -1133,6 +1161,11 @@ def collect_all_picks():
                 if now - dt > max_age:
                     p["status"] = "EXPIRED"
                     p["exit_reason"] = "STALE (auto-expired >72h)"
+                    # Mark expired picks with no PnL data so stats excludes them
+                    # from win/loss calculations (they aren't real resolved trades)
+                    pnl_val = _float(p.get("pnl_pct", 0))
+                    if pnl_val == 0:
+                        p["expired_no_pnl"] = True
                     closed.append(p)
                     expired_count += 1
                     continue
@@ -1142,6 +1175,34 @@ def collect_all_picks():
     if expired_count:
         log.info("  Auto-expired %d stale picks (>72h old)", expired_count)
     active = fresh_active
+
+    # ── Separate auto-expired picks from real closed picks ──
+    # Auto-expired picks (pnl=0 + stale/expired exit_reason) inflate trade counts
+    # and deflate win rates. We keep them in the payload for transparency but
+    # exclude them from all performance metrics.
+    real_closed = []
+    auto_expired = []
+    for p in closed:
+        if _is_auto_expired_pick(p):
+            p["_auto_expired"] = True
+            auto_expired.append(p)
+        else:
+            p["_auto_expired"] = False
+            real_closed.append(p)
+
+    if auto_expired:
+        log.info("  Excluded %d auto-expired picks (0%% PnL, stale/expired) from metrics", len(auto_expired))
+        # Log per-system breakdown for visibility
+        _exp_by_sys = {}
+        for ep in auto_expired:
+            sys_name = ep.get("source_system", "unknown")
+            _exp_by_sys[sys_name] = _exp_by_sys.get(sys_name, 0) + 1
+        for sys_name, count in sorted(_exp_by_sys.items(), key=lambda x: -x[1]):
+            log.info("    %s: %d auto-expired", sys_name, count)
+
+    # Use real_closed for all metric computations; keep full closed list for display
+    all_closed_including_expired = closed  # full list for the payload's recent_closed
+    closed = real_closed  # metrics use only real outcomes
 
     # ── Filter out garbage picks with nonsensical entry prices ──
     # Symbol-aware maximum price thresholds (generous upper bounds).
@@ -1222,7 +1283,7 @@ def collect_all_picks():
         log.info("  Deduplication: removed %d duplicates (%d active, %d closed)",
                  total_dups, active_dups, closed_dups)
 
-    return active, closed
+    return active, closed, all_closed_including_expired
 
 
 def collect_portfolios():
@@ -1351,6 +1412,11 @@ def collect_system_stats(active, closed):
         else:
             s["closed"] += 1
             pnl = pick.get("pnl_pct", 0)
+            # Skip expired picks with no PnL data from win/loss stats —
+            # they aren't real resolved trades, just stale auto-expires
+            if pick.get("expired_no_pnl"):
+                s["zero_pnl"] += 1
+                continue
             s["total_pnl"] += pnl
             s["pnl_series"].append(pnl)
             if pnl > 0:
@@ -1766,6 +1832,8 @@ def collect_strategy_leaderboard(active, closed):
     _strat_picks = {}  # collect per-strategy PnL series for max drawdown
     _strat_trades = {}  # collect per-strategy trade dicts for rolling WR
     for pick in closed:
+        if pick.get("expired_no_pnl"):
+            continue  # Skip expired picks with no PnL — not real resolved trades
         name = pick.get("strategy", "")
         if not name:
             continue
@@ -2132,8 +2200,10 @@ def collect_consensus_analysis(active, closed):
 
     # === Algorithm consensus stats (from closed trades): which combos win ===
     # Group closed trades by normalized symbol to find where multiple algos agreed
+    # Filter out expired picks with no PnL data (not real resolved trades)
+    resolved_closed = [p for p in closed if not p.get("expired_no_pnl")]
     sym_closed = defaultdict(list)
-    for p in closed:
+    for p in resolved_closed:
         sym = _normalize_symbol(p.get("symbol", ""))
         if sym:
             sym_closed[sym].append(p)
@@ -2168,7 +2238,7 @@ def collect_consensus_analysis(active, closed):
 
     # === Per-symbol performance ===
     sym_perf = defaultdict(lambda: {"wins": 0, "losses": 0, "pnl": 0.0, "strategies": set()})
-    for p in closed:
+    for p in resolved_closed:
         sym = _normalize_symbol(p.get("symbol", ""))
         if not sym:
             continue
@@ -2705,7 +2775,7 @@ def generate():
     now = datetime.now(timezone.utc).isoformat()
     log.info("Generating unified audit dashboard payload...")
 
-    active, closed = collect_all_picks()
+    active, closed, all_closed_including_expired = collect_all_picks()
 
     # ── Enrich active picks with live prices from Binance ──
     active = _enrich_live_pnl(active)
@@ -2735,17 +2805,18 @@ def generate():
     except Exception as e:
         log.warning("Permutation MySQL sync skipped: %s", e)
 
-    # Summary stats
+    # Summary stats — exclude auto-expired picks with no PnL from resolved counts
     total_active = len(active)
     total_closed = len(closed)
-    wins = sum(1 for p in closed if p.get("pnl_pct", 0) > 0)
-    losses = sum(1 for p in closed if p.get("pnl_pct", 0) < 0)
+    resolved_closed = [p for p in closed if not p.get("expired_no_pnl")]
+    wins = sum(1 for p in resolved_closed if p.get("pnl_pct", 0) > 0)
+    losses = sum(1 for p in resolved_closed if p.get("pnl_pct", 0) < 0)
     zero_pnl_count = sum(1 for p in closed if p.get("pnl_pct", 0) == 0)
     total_resolved = wins + losses  # Picks with actual outcomes (excludes zero-PnL unresolved)
     overall_wr = round(wins / total_resolved * 100, 1) if total_resolved > 0 else 0
-    total_pnl = round(sum(p.get("pnl_pct", 0) for p in closed), 2)
-    total_win_pnl = sum(p.get("pnl_pct", 0) for p in closed if p.get("pnl_pct", 0) > 0)
-    total_loss_pnl = sum(p.get("pnl_pct", 0) for p in closed if p.get("pnl_pct", 0) < 0)
+    total_pnl = round(sum(p.get("pnl_pct", 0) for p in resolved_closed), 2)
+    total_win_pnl = sum(p.get("pnl_pct", 0) for p in resolved_closed if p.get("pnl_pct", 0) > 0)
+    total_loss_pnl = sum(p.get("pnl_pct", 0) for p in resolved_closed if p.get("pnl_pct", 0) < 0)
     overall_pf = round(total_win_pnl / abs(total_loss_pnl), 2) if total_loss_pnl < 0 else None
     overall_avg_win = round(total_win_pnl / wins, 2) if wins > 0 else 0
     overall_avg_loss = round(abs(total_loss_pnl) / losses, 2) if losses > 0 else 0
@@ -2764,6 +2835,8 @@ def generate():
             b["active"] += 1
         else:
             b["closed"] += 1
+            if p.get("expired_no_pnl"):
+                continue  # Skip expired picks with no PnL from asset class stats
             pnl = p.get("pnl_pct", 0)
             b["pnl"] += pnl
             if pnl > 0:
@@ -2786,8 +2859,9 @@ def generate():
         del b["win_pnl"]
         del b["loss_pnl"]
 
-    # Cap closed picks for payload size
-    recent_closed = sorted(closed, key=lambda x: x.get("timestamp", ""), reverse=True)[:MAX_CLOSED_PICKS]
+    # Cap closed picks for payload size — include auto-expired picks in display
+    # (they have _auto_expired=True flag) but metrics above are computed from real_closed only
+    recent_closed = sorted(all_closed_including_expired, key=lambda x: x.get("timestamp", ""), reverse=True)[:MAX_CLOSED_PICKS]
 
     # ── Build symbol+direction to systems map for cross-system analysis ──
     symdir_systems = defaultdict(set)
@@ -2936,6 +3010,7 @@ def generate():
             "total_closed_picks": total_closed,
             "total_resolved": total_resolved,
             "zero_pnl_count": zero_pnl_count,
+            "auto_expired_excluded": len(all_closed_including_expired) - total_closed,
             "overall_win_rate": overall_wr,
             "total_pnl_pct": total_pnl,
             "profit_factor": overall_pf,
@@ -2980,7 +3055,9 @@ def generate():
         log.warning("Payload size %.1f KB exceeds %d KB threshold!", size_kb, PAYLOAD_SIZE_WARN_KB)
 
     log.info("  Active picks:  %d", total_active)
-    log.info("  Closed picks:  %d (showing %d most recent)", total_closed, len(recent_closed))
+    auto_expired_count = len(all_closed_including_expired) - total_closed
+    log.info("  Closed picks:  %d real + %d auto-expired excluded (showing %d most recent)",
+             total_closed, auto_expired_count, len(recent_closed))
     log.info("  Systems:       %d", len(systems))
     log.info("  Portfolios:    %d", len(portfolios))
     log.info("  Leaderboard:   %d strategies", len(leaderboard))

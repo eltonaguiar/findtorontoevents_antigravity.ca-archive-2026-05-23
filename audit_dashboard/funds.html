@@ -611,14 +611,32 @@ function calcEntryScore(pick, _conflictSymbols) {
   breakdown.freshness = Math.round(Math.max(0, Math.min(100, age <= 1 ? 100 : age <= 4 ? 85 : age <= 12 ? 65 : age <= 24 ? 45 : age <= 48 ? 25 : 10)));
 
   // 4. Forward Performance (15%)
-  let fwdScore = 50;
+  //    v91: HARDENED — sub-50% WR = negative score. Zero trades = 0. Real paper trade losses proved these rules.
+  let fwdScore = 0; // no data = no credit
+  let _sysWR = 0, _sysTrades = 0;
   if (D?.systems) {
     const sys = D.systems.find(s => s.name === pick.source_system);
-    if (sys && sys.closed_picks >= 5) {
+    if (sys) { _sysWR = sys.win_rate || 0; _sysTrades = sys.closed_picks || 0; }
+    if (sys && sys.closed_picks >= 10) {
       const wrScore = Math.min(100, (sys.win_rate || 0) * 1.2);
       const pfScore = Math.min(100, ((sys.profit_factor || 0) - 0.5) * 100);
       const expScore = Math.min(100, Math.max(0, ((sys.expectancy || 0) + 5) * 10));
       fwdScore = Math.round(wrScore * 0.5 + pfScore * 0.3 + expScore * 0.2);
+      if (sys.closed_picks >= 50) fwdScore = Math.min(100, Math.round(fwdScore * 1.1));
+      // v91: Sub-50% WR penalty — following a losing system is capital destruction
+      if ((sys.win_rate || 0) < 50) {
+        fwdScore = Math.round(fwdScore * 0.3); // brutal 70% slash
+        pick._losingSystem = true;
+      }
+    } else if (sys && sys.closed_picks >= 5) {
+      fwdScore = Math.round(Math.min(25, (sys.win_rate || 0) * 0.4));
+    } else if (sys && sys.closed_picks >= 1) {
+      fwdScore = Math.round(Math.min(15, (sys.win_rate || 0) * 0.2)); // barely any credit
+    }
+    // v91: Zero closed trades = zero credit, period
+    if (!sys || (sys.closed_picks || 0) === 0) {
+      fwdScore = 0;
+      pick._zeroTrackRecord = true;
     }
   }
   breakdown.forward = Math.max(0, Math.min(100, fwdScore));
@@ -627,9 +645,25 @@ function calcEntryScore(pick, _conflictSymbols) {
   const agree = (pick.agreement_count ?? 0);
   breakdown.consensus = Math.min(100, agree * 35);
 
-  // 6. No-conflict (10%)
+  // 6. No-conflict (10%) — ratio-based penalty (v91: HARDENED — near coin-flip = near zero)
   const hasConflict = _conflictSymbols && _conflictSymbols.has && _conflictSymbols.has(pick.symbol);
-  breakdown.noConflict = hasConflict ? 30 : 100;
+  let conflictScore = 100;
+  if (hasConflict && pick._conflictInfo) {
+    const myCount = pick._conflictInfo.myDirCount || 1;
+    const oppCount = pick._conflictInfo.opposing || 0;
+    const total = myCount + oppCount;
+    const agreementRatio = total > 0 ? myCount / total : 0.5;
+    // v91: BTC had 29 SHORT vs 28 LONG = 0.508 ratio. That's a coin flip, not a signal.
+    if (agreementRatio >= 0.85) conflictScore = 80;
+    else if (agreementRatio >= 0.75) conflictScore = 55;
+    else if (agreementRatio >= 0.65) conflictScore = 30;
+    else if (agreementRatio >= 0.55) conflictScore = 10; // barely better than coin flip
+    else conflictScore = 5; // literal coin flip — essentially no signal
+    if (pick._conflictInfo.provenOpposing > 0) conflictScore = Math.round(conflictScore * 0.5);
+  } else if (hasConflict) {
+    conflictScore = 20; // unknown conflict info = assume contested
+  }
+  breakdown.noConflict = conflictScore;
   pick._hasConflict = hasConflict;
 
   // Weighted composite (raw)
@@ -665,18 +699,38 @@ function calcEntryScore(pick, _conflictSymbols) {
   else if (_marketRegime === 'BEARISH' && (dir === 'SHORT' || dir === 'SELL')) dirPenalty = 1.15;
   breakdown.dirPenalty = Math.round(dirPenalty * 100);
 
-  // Entry drift penalty
+  // Entry drift penalty — v91: HARDENED based on WIF disaster (entered 7.7% above entry, lost entire edge)
   const pnl = pick._livePnl ?? pick.pnl_pct ?? 0;
   let entryDrift = 1.0;
-  if (pnl < -3) entryDrift = 0.3;
-  else if (pnl < -2) entryDrift = 0.5;
-  else if (pnl < -1) entryDrift = 0.7;
-  else if (pnl > 8) entryDrift = 0.4;
-  else if (pnl > 5) entryDrift = 0.6;
-  else if (pnl > 3) entryDrift = 0.85;
+  if (pnl < -5) entryDrift = 0.15;       // way past stop-loss territory
+  else if (pnl < -3) entryDrift = 0.25;
+  else if (pnl < -2) entryDrift = 0.4;
+  else if (pnl < -1) entryDrift = 0.65;
+  else if (pnl > 8) entryDrift = 0.3;    // chasing a move that already happened
+  else if (pnl > 5) entryDrift = 0.45;   // v91: 5%+ drift = edge is gone
+  else if (pnl > 3) entryDrift = 0.7;
+  else if (pnl > 2) entryDrift = 0.85;
   breakdown.entryDrift = Math.round(entryDrift * 100);
 
-  const adjustedTotal = Math.round(afterDecay * dirPenalty * entryDrift);
+  let adjustedTotal = Math.round(afterDecay * dirPenalty * entryDrift);
+
+  // v91: HARD CAPS — these override everything to prevent paper-trading disasters
+  // Systems with zero track record should NEVER show as actionable
+  if (pick._zeroTrackRecord) {
+    adjustedTotal = Math.min(adjustedTotal, 15);
+    pick._scoreWarning = '⚠️ Zero track record — unverified system';
+  }
+  // Systems with <50% WR should never show as good entries
+  if (pick._losingSystem) {
+    adjustedTotal = Math.min(adjustedTotal, 30);
+    pick._scoreWarning = '⚠️ Losing system (WR < 50%) — negative expected value';
+  }
+  // Sandbox systems with <10 trades: cap at 35 regardless of other factors
+  if ((_sysTrades < 10) && (pick._trustTier === 'SANDBOX' || pick._trustTier === 'PROBATION')) {
+    adjustedTotal = Math.min(adjustedTotal, 35);
+    if (!pick._scoreWarning) pick._scoreWarning = '⚠️ Insufficient data — fewer than 10 verified trades';
+  }
+
   pick._scoreBreakdown = breakdown;
   return Math.max(0, Math.min(100, adjustedTotal));
 }
@@ -922,6 +976,29 @@ function renderLivePicks() {
   for (const [sym, dirs] of Object.entries(symbolDirs)) {
     if (dirs.has('LONG') && dirs.has('SHORT')) _conflictSymbols.add(sym);
   }
+
+  // Build conflict details per symbol (v90: ratio-based scoring)
+  const _conflictCounts = {};
+  allPicks.forEach(p => {
+    const sym = p.symbol || '';
+    const dir = (p.direction || '').toUpperCase();
+    if (!_conflictCounts[sym]) _conflictCounts[sym] = {LONG:0, SHORT:0};
+    if (dir === 'LONG' || dir === 'BUY') _conflictCounts[sym].LONG++;
+    if (dir === 'SHORT' || dir === 'SELL') _conflictCounts[sym].SHORT++;
+  });
+  allPicks.forEach(p => {
+    const sym = p.symbol || '';
+    const myDir = (p.direction || '').toUpperCase();
+    const isLong = myDir === 'LONG' || myDir === 'BUY';
+    const counts = _conflictCounts[sym] || {LONG:0, SHORT:0};
+    if (_conflictSymbols.has(sym)) {
+      p._conflictInfo = {
+        myDirCount: isLong ? counts.LONG : counts.SHORT,
+        opposing: isLong ? counts.SHORT : counts.LONG,
+        provenOpposing: 0, // simplified for funds page
+      };
+    }
+  });
 
   // Score all picks
   allPicks = allPicks.map(p => {
@@ -1549,6 +1626,29 @@ function renderTop10() {
   for (const [sym, dirs] of Object.entries(symbolDirs)) {
     if (dirs.has('LONG') && dirs.has('SHORT')) _conflictSymbols.add(sym);
   }
+
+  // Build conflict details (v90: ratio-based)
+  const _conflictCounts2 = {};
+  allPicks.forEach(p => {
+    const sym = p.symbol || '';
+    const dir = (p.direction || '').toUpperCase();
+    if (!_conflictCounts2[sym]) _conflictCounts2[sym] = {LONG:0, SHORT:0};
+    if (dir === 'LONG' || dir === 'BUY') _conflictCounts2[sym].LONG++;
+    if (dir === 'SHORT' || dir === 'SELL') _conflictCounts2[sym].SHORT++;
+  });
+  allPicks.forEach(p => {
+    const sym = p.symbol || '';
+    const myDir = (p.direction || '').toUpperCase();
+    const isLong = myDir === 'LONG' || myDir === 'BUY';
+    const counts = _conflictCounts2[sym] || {LONG:0, SHORT:0};
+    if (_conflictSymbols.has(sym)) {
+      p._conflictInfo = {
+        myDirCount: isLong ? counts.LONG : counts.SHORT,
+        opposing: isLong ? counts.SHORT : counts.LONG,
+        provenOpposing: 0,
+      };
+    }
+  });
 
   // Score all
   allPicks = allPicks.map(p => {
