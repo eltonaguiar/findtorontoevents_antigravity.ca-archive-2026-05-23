@@ -2455,14 +2455,16 @@ def collect_cross_system_permutations(active, closed):
                     "pnl_pct": pick.get("pnl_pct"),
                 })
         
-        # Analyze closed picks
+        # Analyze closed picks (skip auto-expired with no real PnL)
         for pick in closed:
+            if pick.get("expired_no_pnl") or pick.get("_auto_expired"):
+                continue
             pick_systems = set(pick.get("source_systems", []))
             if not pick_systems:
                 pick_systems = {pick.get("source_system", "unknown")}
-            
+
             agreement = len(pick_systems.intersection(target_systems))
-            
+
             if agreement >= min_agree:
                 pnl = pick.get("pnl_pct", 0)
                 stats["closed_picks"].append({
@@ -2616,8 +2618,10 @@ def collect_cross_strategy_permutations(active, closed):
                         "pnl_pct": pick.get("pnl_pct"),
                     })
         
-        # Analyze closed picks
+        # Analyze closed picks (skip auto-expired with no real PnL)
         for pick in closed:
+            if pick.get("expired_no_pnl") or pick.get("_auto_expired"):
+                continue
             pick_strategy = pick.get("strategy", "")
             pick_strategies = pick.get("source_strategies", [pick_strategy])
             if not isinstance(pick_strategies, list):
