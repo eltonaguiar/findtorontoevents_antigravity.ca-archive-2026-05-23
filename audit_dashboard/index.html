@@ -502,6 +502,7 @@ a:hover { text-decoration: underline; }
   <button class="tab-btn" data-tab="links">Links</button>
   <button class="tab-btn" data-tab="claudetoppicks" style="color:#22d3ee;background:linear-gradient(135deg,rgba(34,211,238,0.15),rgba(34,211,238,0.05));border:1px solid rgba(34,211,238,0.3);border-radius:6px;font-weight:700">Claude Top Picks</button>
   <a href="kimi_top_picks.html" class="tab-btn" style="text-decoration:none;color:#ff6b9d;display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(255,107,157,0.15),rgba(167,139,250,0.08));border:1px solid rgba(255,107,157,0.3);border-radius:6px;font-weight:700" title="KIMI Top 3 Picks — Automated top mutation strategies with real-time P/L tracking">◆ KIMI Top Picks</a>
+  <button class="tab-btn" data-tab="aibattle" style="color:#f59e0b;background:linear-gradient(135deg,rgba(245,158,11,0.18),rgba(239,68,68,0.08));border:1px solid rgba(245,158,11,0.4);border-radius:6px;font-weight:700">4-AI Battle</button>
 </div>
 
 
@@ -537,6 +538,13 @@ a:hover { text-decoration: underline; }
     <p style="font-size:13px;color:var(--text-dim);margin-bottom:4px">3 highest-conviction picks selected via multi-factor analysis: RSI positioning, volume liquidity, momentum quality, Genesis score, and sector narrative. Updated each scan cycle.</p>
     <p style="font-size:11px;color:var(--text-dim);margin-bottom:16px">Entry/TP/SL levels auto-tracked against live Binance prices. Historical performance builds over time as rounds complete.</p>
     <div id="claude-top-picks-content">Loading...</div>
+  </div>
+</div>
+<div id="tab-aibattle" class="tab-content">
+  <div id="ai-battle-content" style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:20px;margin-bottom:16px">
+    <h3 style="margin-bottom:8px;color:var(--yellow)">4-AI Top Picks Battle <span style="font-size:12px;color:var(--text-dim);font-weight:400">Claude vs Antigravity vs Grok vs KIMI</span></h3>
+    <p style="font-size:13px;color:var(--text-dim);margin-bottom:16px">Live paper trading competition. Each AI selected their top 3 picks independently. Prices auto-refresh from Binance. Who will win?</p>
+    <div id="ai-battle-body">Loading...</div>
   </div>
 </div>
 <div id="tab-scoretracker" class="tab-content">
@@ -5257,6 +5265,169 @@ function renderPerformance() {
   });
 }
 
+// ── 4-AI Battle Tab ──
+function renderAIBattle() {
+  const container = document.getElementById('ai-battle-body');
+  if (!container) return;
+
+  const agents = [
+    {name: 'Claude', color: '#22d3ee', icon: 'C', url: 'data/claude_top_picks.json', parser: 'claude'},
+    {name: 'Antigravity', color: '#a78bfa', icon: 'AG', url: 'antigravity_picks_data.json', parser: 'ag'},
+    {name: 'Grok', color: '#fb923c', icon: 'G', url: '../data/grok_top_picks.json', parser: 'grok'},
+    {name: 'KIMI', color: '#ff6b9d', icon: 'K', url: '../genome/data/kimi_top_3_live_picks.json', parser: 'kimi'}
+  ];
+
+  // Normalize picks from different formats
+  function normalizePicks(data, parser) {
+    if (!data) return [];
+    if (parser === 'claude') return (data.picks || []).map(p => ({
+      symbol: p.symbol, dir: p.direction, entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss,
+      rr: p.risk_reward, conf: p.confidence, strategy: p.strategy, reason: p.reasoning || p.reason || '',
+      status: p.status, outcome: p.outcome, pnl_pct: p.pnl_pct || 0, realized_usd: p.realized_pnl_usd || null
+    }));
+    if (parser === 'ag') return (data.top_picks || []).map(p => ({
+      symbol: p.symbol, dir: p.direction, entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss,
+      rr: p.risk_reward, conf: p.confidence / 100, strategy: p.signal_type, reason: p.rationale || '',
+      status: p.outcome === 'PENDING' ? 'ACTIVE' : 'CLOSED', outcome: p.outcome, pnl_pct: p.outcome_pnl_pct || 0
+    }));
+    if (parser === 'grok') return (data.grok_top_picks || []).map(p => ({
+      symbol: p.symbol, dir: p.signal_type, entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss,
+      rr: p.take_profit && p.stop_loss && p.entry_price ? Math.abs((p.entry_price - p.take_profit) / (p.stop_loss - p.entry_price)).toFixed(1) : '?',
+      conf: p.confidence, strategy: p.strategy, reason: '', status: p.status === 'OPEN' ? 'ACTIVE' : p.status, outcome: 'PENDING'
+    }));
+    if (parser === 'kimi') return (data.picks || []).map(p => ({
+      symbol: p.symbol, dir: p.direction, entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss,
+      rr: p.risk_reward, conf: p.confidence, strategy: p.strategy || p.strategy_id, reason: p.rationale || '',
+      status: p.status === 'ACTIVE_ENTRY' ? 'ACTIVE' : p.status, outcome: 'PENDING'
+    }));
+    return [];
+  }
+
+  // Fetch all data + live prices
+  Promise.all([
+    ...agents.map(a => fetch(a.url + '?t=' + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null)),
+    fetch('https://api.binance.com/api/v3/ticker/price').then(r => r.ok ? r.json() : []).catch(() => [])
+  ]).then(results => {
+    const priceData = results[agents.length] || [];
+    const livePrices = {};
+    priceData.forEach(t => { livePrices[t.symbol] = parseFloat(t.price); });
+
+    let html = '';
+
+    // Leaderboard
+    const agentStats = agents.map((a, i) => {
+      const picks = normalizePicks(results[i], a.parser);
+      let totalPnl = 0, realizedPnl = 0, wins = 0, losses = 0, active = 0;
+      picks.forEach(p => {
+        const live = livePrices[p.symbol];
+        if (live && p.entry) {
+          const isShort = (p.dir || '').toUpperCase().includes('SHORT');
+          const pnl = isShort ? ((p.entry - live) / p.entry * 100) : ((live - p.entry) / p.entry * 100);
+          p._livePnl = pnl;
+          if (p.outcome === 'TP_HIT') { wins++; realizedPnl += (p.realized_usd || 0); }
+          else if (p.outcome === 'SL_HIT') { losses++; }
+          else { active++; totalPnl += pnl; }
+        }
+      });
+      return {agent: a, picks, totalPnl, realizedPnl, wins, losses, active};
+    });
+
+    // Sort by total performance (realized + unrealized concept)
+    agentStats.sort((a, b) => (b.realizedPnl + b.totalPnl) - (a.realizedPnl + a.totalPnl));
+
+    // Leaderboard cards
+    html += '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px">';
+    agentStats.forEach((s, i) => {
+      const medal = i === 0 ? '1st' : i === 1 ? '2nd' : i === 2 ? '3rd' : '4th';
+      const netUnreal = s.totalPnl;
+      html += '<div style="background:rgba(255,255,255,0.03);border:2px solid ' + s.agent.color + (i === 0 ? '' : '44') + ';border-radius:10px;padding:14px;text-align:center' + (i === 0 ? ';box-shadow:0 0 15px ' + s.agent.color + '33' : '') + '">';
+      html += '<div style="font-size:11px;color:' + s.agent.color + ';font-weight:700;text-transform:uppercase;letter-spacing:1px">' + medal + '</div>';
+      html += '<div style="font-size:18px;font-weight:700;color:' + s.agent.color + ';margin:4px 0">' + s.agent.name + '</div>';
+      if (s.realizedPnl) html += '<div style="font-size:13px;color:var(--green)">Realized: +$' + s.realizedPnl.toFixed(2) + '</div>';
+      html += '<div style="font-size:13px;color:' + (netUnreal >= 0 ? 'var(--green)' : 'var(--red)') + '">Unrealized: ' + (netUnreal >= 0 ? '+' : '') + netUnreal.toFixed(2) + '%</div>';
+      html += '<div style="font-size:11px;color:var(--text-dim);margin-top:4px">W:' + s.wins + ' L:' + s.losses + ' A:' + s.active + '</div>';
+      html += '</div>';
+    });
+    html += '</div>';
+
+    // Each agent's picks detail
+    agentStats.forEach(s => {
+      const a = s.agent;
+      html += '<div style="margin-bottom:16px;border:1px solid ' + a.color + '33;border-radius:8px;overflow:hidden">';
+      html += '<div style="background:' + a.color + '15;padding:10px 16px;display:flex;align-items:center;gap:8px;border-bottom:1px solid ' + a.color + '33">';
+      html += '<span style="background:' + a.color + ';color:#000;font-weight:700;padding:2px 8px;border-radius:4px;font-size:11px">' + a.icon + '</span>';
+      html += '<span style="font-weight:600;color:' + a.color + '">' + a.name + ' Top Picks</span>';
+      html += '<span style="font-size:11px;color:var(--text-dim);margin-left:auto">W:' + s.wins + ' L:' + s.losses + ' Active:' + s.active + '</span>';
+      html += '</div>';
+      html += '<table class="data-table" style="margin:0"><thead><tr>';
+      html += '<th>#</th><th>Symbol</th><th>Dir</th><th>Entry</th><th>Live</th><th>TP</th><th>SL</th><th>P/L</th><th>R:R</th><th>Conf</th><th>Strategy</th><th>Status</th>';
+      html += '</tr></thead><tbody>';
+      s.picks.forEach((p, i) => {
+        const live = livePrices[p.symbol];
+        const isShort = (p.dir || '').toUpperCase().includes('SHORT');
+        const pnl = live && p.entry ? (isShort ? ((p.entry - live) / p.entry * 100) : ((live - p.entry) / p.entry * 100)) : null;
+        const fmt = v => !v ? '\u2014' : v < 0.01 ? v.toFixed(6) : v < 1 ? v.toFixed(4) : v < 100 ? v.toFixed(2) : v < 10000 ? v.toFixed(1) : v.toLocaleString(undefined, {maximumFractionDigits: 0});
+
+        let statusText = p.outcome === 'TP_HIT' ? 'TP HIT' : p.outcome === 'SL_HIT' ? 'SL HIT' : p.status || 'ACTIVE';
+        let statusColor = p.outcome === 'TP_HIT' ? 'var(--green)' : p.outcome === 'SL_HIT' ? 'var(--red)' : pnl > 0 ? 'var(--green)' : pnl < 0 ? 'var(--orange)' : 'var(--text-dim)';
+        if (statusText === 'ACTIVE' && pnl !== null) statusText = pnl > 0 ? 'IN PROFIT' : 'DRAWDOWN';
+        if (statusText === 'WATCHLIST_NEAR_TRIGGER' || statusText === 'WATCHLIST') { statusText = 'WATCH'; statusColor = 'var(--yellow)'; }
+        if (statusText === 'WAITING_PULLBACK') { statusText = 'WAIT'; statusColor = 'var(--yellow)'; }
+
+        const dirColor = isShort ? 'var(--red)' : 'var(--green)';
+        const pnlStr = pnl !== null ? (pnl >= 0 ? '+' : '') + pnl.toFixed(2) + '%' : '\u2014';
+        const pnlColor = pnl > 0 ? 'var(--green)' : pnl < 0 ? 'var(--red)' : 'var(--text-dim)';
+
+        html += '<tr>';
+        html += '<td style="color:' + a.color + ';font-weight:700">' + (i + 1) + '</td>';
+        html += '<td style="font-weight:600">' + (p.symbol || '').replace('USDT', '') + '</td>';
+        html += '<td style="color:' + dirColor + ';font-weight:600">' + (p.dir || '?') + '</td>';
+        html += '<td class="num">' + fmt(p.entry) + '</td>';
+        html += '<td class="num" style="color:' + pnlColor + ';font-weight:600">' + (live ? fmt(live) : '\u2014') + '</td>';
+        html += '<td class="num" style="color:var(--green)">' + fmt(p.tp) + '</td>';
+        html += '<td class="num" style="color:var(--red)">' + fmt(p.sl) + '</td>';
+        html += '<td class="num" style="color:' + pnlColor + ';font-weight:700">' + pnlStr + '</td>';
+        html += '<td class="num">' + (p.rr || '?') + '</td>';
+        html += '<td class="num" style="color:' + a.color + '">' + (typeof p.conf === 'number' ? (p.conf > 1 ? p.conf : Math.round(p.conf * 100)) + '%' : p.conf || '?') + '</td>';
+        html += '<td style="font-size:11px;color:var(--text-dim)">' + (p.strategy || '?') + '</td>';
+        html += '<td style="color:' + statusColor + ';font-weight:600;font-size:12px">' + statusText + '</td>';
+        html += '</tr>';
+      });
+      html += '</tbody></table></div>';
+    });
+
+    // Conflict zone
+    html += '<div style="margin-top:16px;padding:14px 18px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.25);border-radius:8px">';
+    html += '<h4 style="color:var(--yellow);margin-bottom:8px">Conflict Zone: Grok SHORT vs KIMI LONG</h4>';
+    const conflicts = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT'];
+    conflicts.forEach(sym => {
+      const live = livePrices[sym];
+      const grokPick = agentStats.find(s => s.agent.name === 'Grok')?.picks.find(p => p.symbol === sym);
+      const kimiPick = agentStats.find(s => s.agent.name === 'KIMI')?.picks.find(p => p.symbol === sym);
+      if (grokPick && live) {
+        const gPnl = ((grokPick.entry - live) / grokPick.entry * 100);
+        const kPnl = kimiPick && kimiPick.entry ? ((live - kimiPick.entry) / kimiPick.entry * 100) : null;
+        const winner = gPnl > (kPnl || 0) ? 'Grok' : 'KIMI';
+        const wColor = winner === 'Grok' ? '#fb923c' : '#ff6b9d';
+        html += '<div style="display:flex;align-items:center;gap:12px;margin-bottom:6px">';
+        html += '<span style="font-weight:600;min-width:80px">' + sym.replace('USDT', '') + '</span>';
+        html += '<span style="color:var(--text-dim);font-size:12px">$' + (live < 100 ? live.toFixed(2) : live.toLocaleString()) + '</span>';
+        html += '<span style="color:#fb923c;font-size:12px">Grok SHORT: ' + (gPnl >= 0 ? '+' : '') + gPnl.toFixed(2) + '%</span>';
+        if (kPnl !== null) html += '<span style="color:#ff6b9d;font-size:12px">KIMI LONG: ' + (kPnl >= 0 ? '+' : '') + kPnl.toFixed(2) + '%</span>';
+        else html += '<span style="color:var(--text-dim);font-size:12px">KIMI: watchlist</span>';
+        html += '<span style="color:' + wColor + ';font-weight:700;font-size:12px;margin-left:auto">' + winner + ' winning</span>';
+        html += '</div>';
+      }
+    });
+    html += '</div>';
+
+    // Auto-refresh note
+    html += '<div style="margin-top:12px;font-size:11px;color:var(--text-dim);text-align:center">Prices refresh on page load from Binance API. Outcomes auto-checked every 4h by CI pipeline. <a href="#" onclick="renderAIBattle();return false" style="color:var(--yellow)">Refresh now</a></div>';
+
+    container.innerHTML = html;
+  });
+}
+
 // ── Claude Top Picks Tab ──
 function renderClaudeTopPicks() {
   const container = document.getElementById('claude-top-picks-content');
@@ -5468,6 +5639,7 @@ async function init() {
   renderPortfolios();
   renderClaudePortfolios();
   renderClaudeTopPicks();
+  renderAIBattle();
   renderDashboards();
   renderSystems();
   renderBtVsFwd();
