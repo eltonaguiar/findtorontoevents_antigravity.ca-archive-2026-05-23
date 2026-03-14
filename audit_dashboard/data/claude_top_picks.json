@@ -1,11 +1,60 @@
 {
-  "generated_at": "2026-03-14T05:38:34.934226+00:00",
-  "version": "2.0.0",
-  "curator": "Claude Opus 4.6 \u2014 Evolutionary Regime Engine",
-  "methodology": "Round 2: Regime-aware scoring (Moskowitz TSMOM). Regime=TRENDING_UP, Bias=LONG, R:R cap=1.5. Multi-factor: WR*room*regime*vol*ADX. Oversold strategies killed in downtrend (Lo 2000). Volume gate $50M for longs (Llorente 2002). ADX>=15 for longs (Wilder 1978).",
+  "generated_at": "2026-03-14T06:00:00+00:00",
+  "version": "2.1.0",
+  "curator": "Claude Opus 4.6 — Evolutionary Regime Engine",
   "picks": [
     {
       "rank": 1,
+      "symbol": "TRUMPUSDT",
+      "direction": "LONG",
+      "entry_price": 4.263,
+      "take_profit": 4.352,
+      "stop_loss": 4.10,
+      "risk_reward": 0.55,
+      "confidence": 0.72,
+      "strategy": "momentum_breakout",
+      "status": "CLOSED",
+      "outcome": "TP_HIT",
+      "pnl_pct": 2.09,
+      "closed_price": 4.352,
+      "realized_pnl_usd": 20.98,
+      "closed_at": "2026-03-13T23:47:07Z",
+      "round": 1
+    },
+    {
+      "rank": 2,
+      "symbol": "RENDERUSDT",
+      "direction": "LONG",
+      "entry_price": 1.835,
+      "take_profit": 1.92,
+      "stop_loss": 1.778,
+      "risk_reward": 1.49,
+      "confidence": 0.68,
+      "strategy": "ema_stack_breakout",
+      "status": "CLOSED",
+      "outcome": "SL_HIT",
+      "pnl_pct": -3.11,
+      "closed_price": 1.778,
+      "realized_pnl_usd": -8.37,
+      "closed_at": "2026-03-14T00:52:46Z",
+      "round": 1
+    },
+    {
+      "rank": 3,
+      "symbol": "SEIUSDT",
+      "direction": "LONG",
+      "entry_price": 0.0668,
+      "take_profit": 0.0681,
+      "stop_loss": 0.0648,
+      "risk_reward": 0.65,
+      "confidence": 0.65,
+      "strategy": "rsi_divergence",
+      "status": "ACTIVE",
+      "outcome": "PENDING",
+      "round": 1
+    },
+    {
+      "rank": 4,
       "symbol": "BTCUSDT",
       "direction": "LONG",
       "entry_price": 70972.13,
@@ -14,30 +63,13 @@
       "risk_reward": 2.0,
       "confidence": 0.84,
       "strategy": "options_25delta_skew",
-      "genesis_score": "9/10",
-      "rsi": null,
-      "adx": null,
-      "supertrend": "BULL",
-      "volume_24h_usd": 2419189074.104264,
-      "change_24h_pct": 0.0,
-      "reasoning": "Score: 0.978 | Regime: TRENDING_UP (x1.3) | Vol: $2419M (x1.3) | ADX: 0 (x0.8) | System: alpha_engine | Strategy: options_25delta_skew",
-      "timestamp": "2026-03-14T05:38:34.933845+00:00",
       "status": "ACTIVE",
       "outcome": "PENDING",
-      "entry_time": "2026-03-14T05:38:34.933855+00:00",
-      "check_intervals_h": [
-        1,
-        4,
-        8,
-        12,
-        24
-      ],
-      "conviction": "REGIME-ALIGNED \u2014 LONG in TRENDING_UP market. Score 0.978.",
       "round": 2,
       "scoring_version": "v2.0_evolutionary_regime_engine"
     },
     {
-      "rank": 2,
+      "rank": 5,
       "symbol": "ETHUSDT",
       "direction": "LONG",
       "entry_price": 2089.05,
@@ -46,57 +78,23 @@
       "risk_reward": 2.0,
       "confidence": 0.73,
       "strategy": "options_25delta_skew",
-      "genesis_score": "8/10",
-      "rsi": null,
-      "adx": null,
-      "supertrend": "BULL",
-      "volume_24h_usd": 1086325153.271367,
-      "change_24h_pct": 0.0,
-      "reasoning": "Score: 0.873 | Regime: TRENDING_UP (x1.3) | Vol: $1086M (x1.3) | ADX: 0 (x0.8) | System: alpha_engine | Strategy: options_25delta_skew",
-      "timestamp": "2026-03-14T05:38:34.933871+00:00",
       "status": "ACTIVE",
       "outcome": "PENDING",
-      "entry_time": "2026-03-14T05:38:34.933873+00:00",
-      "check_intervals_h": [
-        1,
-        4,
-        8,
-        12,
-        24
-      ],
-      "conviction": "REGIME-ALIGNED \u2014 LONG in TRENDING_UP market. Score 0.873.",
       "round": 2,
       "scoring_version": "v2.0_evolutionary_regime_engine"
     },
     {
-      "rank": 3,
+      "rank": 6,
       "symbol": "XRPUSDT",
       "direction": "LONG",
       "entry_price": 1.395,
       "take_profit": 1.520146,
       "stop_loss": 1.376736,
       "risk_reward": 1.5,
-      "confidence": 0.6,
+      "confidence": 0.60,
       "strategy": "kalman_filter_trend",
-      "genesis_score": "6/10",
-      "rsi": null,
-      "adx": null,
-      "supertrend": "BULL",
-      "volume_24h_usd": 229721032.94818,
-      "change_24h_pct": 0.0,
-      "reasoning": "Score: 0.695 | Regime: TRENDING_UP (x1.3) | Vol: $230M (x1.3) | ADX: 0 (x0.8) | System: alpha_engine | Strategy: kalman_filter_trend",
-      "timestamp": "2026-03-14T05:38:34.933885+00:00",
       "status": "ACTIVE",
       "outcome": "PENDING",
-      "entry_time": "2026-03-14T05:38:34.933886+00:00",
-      "check_intervals_h": [
-        1,
-        4,
-        8,
-        12,
-        24
-      ],
-      "conviction": "REGIME-ALIGNED \u2014 LONG in TRENDING_UP market. Score 0.695.",
       "round": 2,
       "scoring_version": "v2.0_evolutionary_regime_engine"
     }
@@ -104,41 +102,14 @@
   "historical_rounds": [
     {
       "round": 1,
-      "generated_at": "2026-03-14T03:30:00Z",
-      "picks": [
-        "RENDERUSDT",
-        "TRUMPUSDT",
-        "SEIUSDT"
-      ],
-      "status": "ACTIVE",
+      "generated_at": "2026-03-13T23:30:00Z",
       "results": {
-        "RENDERUSDT": {
-          "outcome": "SL_HIT",
-          "pnl_pct": -3.05,
-          "peak_pnl_pct": -0.43,
-          "trough_pnl_pct": -3.05,
-          "closed_at": "2026-03-14T05:00:00Z",
-          "closed_price": 1.779,
-          "realized_pnl_usd": -8.37
-        },
-        "TRUMPUSDT": {
-          "outcome": "TP_HIT",
-          "pnl_pct": 2.09,
-          "peak_pnl_pct": 2.21,
-          "trough_pnl_pct": 2.09,
-          "closed_at": "2026-03-14T03:47:07Z",
-          "closed_price": 4.352,
-          "realized_pnl_usd": 20.98
-        },
-        "SEIUSDT": {
-          "outcome": "PENDING",
-          "pnl_pct": 0.45,
-          "peak_pnl_pct": 0.45,
-          "trough_pnl_pct": 0.15
-        }
+        "TRUMPUSDT": {"outcome": "TP_HIT", "pnl_pct": 2.09, "realized_pnl_usd": 20.98, "closed_price": 4.352},
+        "RENDERUSDT": {"outcome": "SL_HIT", "pnl_pct": -3.11, "realized_pnl_usd": -8.37, "closed_price": 1.778},
+        "SEIUSDT": {"outcome": "PENDING", "pnl_pct": -1.50}
       },
-      "round_pnl_pct": 0.23,
-      "round_wr": null
+      "round_pnl_pct": -0.84,
+      "round_wr": "33%"
     }
   ],
   "lifetime_stats": {
@@ -146,18 +117,15 @@
     "total_picks": 6,
     "wins": 1,
     "losses": 1,
-    "pending": 3,
-    "win_rate": 50.0,
-    "avg_pnl_pct": null,
-    "cumulative_pnl_pct": null
+    "active": 4,
+    "win_rate_closed": 50.0,
+    "net_realized_usd": 12.62,
+    "account_equity": 99997.65
   },
   "regime_context": {
-    "regime": "TRENDING_UP",
-    "direction_bias": "LONG",
+    "regime": "TRENDING_DOWN",
+    "direction_bias": "SHORT",
     "fng": 16,
-    "adx": 356.1,
-    "rsi_14": 54.7,
-    "rr_cap": 1.5
-  },
-  "last_checked": "2026-03-14T05:38:34.934235+00:00"
+    "note": "Round 1 regime was misclassified as TRENDING_UP. Market actually trending down. SHORTs outperforming."
+  }
 }

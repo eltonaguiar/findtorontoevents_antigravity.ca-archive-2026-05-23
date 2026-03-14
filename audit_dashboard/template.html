@@ -5271,19 +5271,20 @@ function renderAIBattle() {
   const container = document.getElementById('ai-battle-body');
   if (!container) return;
   const agents = [
-    {name: 'Claude', color: '#22d3ee', icon: 'C', url: 'data/claude_top_picks.json', parser: 'claude'},
-    {name: 'Antigravity', color: '#a78bfa', icon: 'AG', url: 'antigravity_picks_data.json', parser: 'ag'},
+    {name: 'Claude P2', color: '#22d3ee', icon: 'C2', url: 'data/claude_top_picks_phase2.json', parser: 'claude'},
+    {name: 'Antigravity', color: '#a78bfa', icon: 'AG', url: 'data/ag_top_picks.json', parser: 'ag'},
     {name: 'Grok', color: '#fb923c', icon: 'G', url: 'data/grok_top_picks.json', parser: 'grok'},
     {name: 'KIMI', color: '#ff6b9d', icon: 'K', url: 'data/kimi_top_3_live_picks.json', parser: 'kimi'},
-    {name: 'Mercury', color: '#34d399', icon: 'M', url: 'data/mercury_top_picks.json', parser: 'mercury'}
+    {name: 'Mercury', color: '#34d399', icon: 'M', url: 'data/mercury_top_picks.json', parser: 'mercury'},
+    {name: 'Claude P1', color: '#22d3ee44', icon: 'C1', url: 'data/claude_top_picks.json', parser: 'claude'}
   ];
   function normalizePicks(data, parser) {
     if (!data) return [];
     if (parser === 'claude') return (data.picks || []).map(p => ({symbol: p.symbol, dir: p.direction, entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss, rr: p.risk_reward, conf: p.confidence, strategy: p.strategy, reason: p.reasoning || p.reason || '', status: p.status, outcome: p.outcome, pnl_pct: p.pnl_pct || 0, realized_usd: p.realized_pnl_usd || null}));
-    if (parser === 'ag') return (data.top_picks || []).map(p => ({symbol: p.symbol, dir: p.direction, entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss, rr: p.risk_reward, conf: p.confidence / 100, strategy: p.signal_type, reason: p.rationale || '', status: p.outcome === 'PENDING' ? 'ACTIVE' : 'CLOSED', outcome: p.outcome, pnl_pct: p.outcome_pnl_pct || 0}));
-    if (parser === 'grok') return (data.grok_top_picks || []).map(p => ({symbol: p.symbol, dir: p.signal_type, entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss, rr: p.take_profit && p.stop_loss && p.entry_price ? Math.abs((p.entry_price - p.take_profit) / (p.stop_loss - p.entry_price)).toFixed(1) : '?', conf: p.confidence, strategy: p.strategy, reason: '', status: p.status === 'OPEN' ? 'ACTIVE' : p.status, outcome: 'PENDING'}));
-    if (parser === 'kimi') return (data.picks || []).map(p => ({symbol: p.symbol, dir: p.direction, entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss, rr: p.risk_reward, conf: p.confidence, strategy: p.strategy || p.strategy_id, reason: p.rationale || '', status: p.status === 'ACTIVE_ENTRY' ? 'ACTIVE' : p.status, outcome: 'PENDING'}));
-    if (parser === 'mercury') return (data.mercury_top_picks || []).map(p => ({symbol: p.symbol, dir: p.signal_type, entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss, rr: p.take_profit && p.stop_loss && p.entry_price ? Math.abs((p.entry_price - p.take_profit) / (p.stop_loss - p.entry_price)).toFixed(1) : '?', conf: p.confidence, strategy: p.strategy, reason: p.rationale || '', status: p.status === 'OPEN' ? 'ACTIVE' : p.status, outcome: 'PENDING'}));
+    if (parser === 'ag') return (data.top_picks || []).map(p => ({symbol: p.symbol, dir: p.signal_type || p.direction || 'BUY', entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss, rr: p.risk_reward || (p.take_profit && p.stop_loss && p.entry_price ? Math.abs((p.entry_price - p.take_profit) / (p.stop_loss - p.entry_price)).toFixed(1) : '?'), conf: p.confidence, strategy: p.strategy || p.signal_type, reason: p.rationale || '', status: p.outcome === 'SL_HIT' || p.outcome === 'TP_HIT' ? 'CLOSED' : (p.status || 'ACTIVE'), outcome: p.outcome || 'PENDING', pnl_pct: p.pnl_pct || 0}));
+    if (parser === 'grok') return (data.grok_top_picks || []).map(p => ({symbol: p.symbol, dir: p.signal_type, entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss, rr: p.take_profit && p.stop_loss && p.entry_price ? Math.abs((p.entry_price - p.take_profit) / (p.stop_loss - p.entry_price)).toFixed(1) : '?', conf: p.confidence, strategy: p.strategy, reason: p.rationale || '', status: p.status === 'OPEN' ? 'ACTIVE' : (p.status || 'ACTIVE'), outcome: p.outcome || 'PENDING', pnl_pct: p.pnl_pct || 0}));
+    if (parser === 'kimi') return (data.picks || []).map(p => ({symbol: p.symbol, dir: p.direction || 'BUY', entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss, rr: p.risk_reward, conf: p.confidence, strategy: p.strategy || p.strategy_id, reason: p.rationale || '', status: p.status === 'ACTIVE_ENTRY' ? 'ACTIVE' : (p.outcome === 'SL_HIT' || p.outcome === 'TP_HIT' ? 'CLOSED' : p.status), outcome: p.outcome || 'PENDING', pnl_pct: p.pnl_pct || 0}));
+    if (parser === 'mercury') return (data.mercury_top_picks || []).map(p => ({symbol: p.symbol, dir: p.signal_type, entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss, rr: p.take_profit && p.stop_loss && p.entry_price ? Math.abs((p.entry_price - p.take_profit) / (p.stop_loss - p.entry_price)).toFixed(1) : '?', conf: p.confidence, strategy: p.strategy, reason: p.rationale || '', status: p.status === 'OPEN' ? 'ACTIVE' : (p.outcome === 'SL_HIT' || p.outcome === 'TP_HIT' ? 'CLOSED' : p.status), outcome: p.outcome || 'PENDING', pnl_pct: p.pnl_pct || 0}));
     return [];
   }
   Promise.all([

@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-03-14T04:30:00+00:00",
+  "timestamp": "2026-03-14T06:00:00+00:00",
   "agent": "Mercury",
   "mercury_top_picks": [
     {
@@ -11,8 +11,13 @@
       "take_profit": 70438.32,
       "stop_loss": 71853.32,
       "confidence": 0.90,
-      "status": "OPEN",
-      "rationale": "Short bias — similar to Grok thesis. BTC overbought on shorter timeframes."
+      "status": "CLOSED",
+      "outcome": "TP_HIT",
+      "pnl_pct": 1.11,
+      "closed_price": 70336.51,
+      "realized_pnl_usd": 11.09,
+      "closed_at": "2026-03-14T02:40:38Z",
+      "rationale": "Short bias — BTC overbought on shorter timeframes. TP HIT."
     },
     {
       "strategy": "mean_reversion_short",
@@ -23,8 +28,13 @@
       "take_profit": 2082.81,
       "stop_loss": 2122.81,
       "confidence": 0.88,
-      "status": "OPEN",
-      "rationale": "ETH mean reversion short. Tight TP/SL bands."
+      "status": "CLOSED",
+      "outcome": "TP_HIT",
+      "pnl_pct": 0.94,
+      "closed_price": 2082.61,
+      "realized_pnl_usd": 9.37,
+      "closed_at": "2026-03-14T02:26:15Z",
+      "rationale": "ETH mean reversion short. TP HIT."
     },
     {
       "strategy": "trend_reverse_short",
@@ -36,10 +46,20 @@
       "stop_loss": 663.07,
       "confidence": 0.85,
       "status": "OPEN",
-      "rationale": "BNB trend reversal short. WARNING: $30K position size on TradingView (30x oversized vs BTC/ETH)."
+      "outcome": "PENDING",
+      "rationale": "BNB trend reversal short. Active position, +0.48% unrealized."
     }
   ],
-  "historical_realized": [],
-  "historical_unrealized": 3,
-  "total_historical": 0
+  "historical_realized": [
+    {"symbol": "BTCUSDT", "pnl_usd": 11.09, "pnl_pct": 1.11, "outcome": "TP_HIT"},
+    {"symbol": "ETHUSDT", "pnl_usd": 9.37, "pnl_pct": 0.94, "outcome": "TP_HIT"}
+  ],
+  "lifetime_stats": {
+    "wins": 2,
+    "losses": 0,
+    "active": 1,
+    "win_rate_closed": 100.0,
+    "net_realized_usd": 20.46,
+    "account_equity": 100163.07
+  }
 }
