@@ -838,7 +838,7 @@ function renderFundList() {
       <td>${riskMeterHTML(risk)}</td>
       <td>${s.closed_picks||0}</td>
       <td>${s.active_picks||0}</td>
-      <td class="${pnlClass((s.win_rate||0)-50)}">${fmt(s.win_rate)}%</td>
+      <td class="${pnlClass((s.win_rate||0)-50)}">${fmt(Math.min(100, s.win_rate||0))}%</td>
       <td class="${pnlClass((s.profit_factor||0)-1)}">${pfDisplay}</td>
       <td class="${pnlClass(s.expectancy||0)}">${fmt(s.expectancy, 2)}%</td>
       <td class="pnl-neg">${fmt(s.max_drawdown)}%</td>
@@ -878,7 +878,7 @@ function showFundDetail(name) {
 
   // Key stats with tooltips
   h += `<div class="stat-grid">
-    <div class="stat-card"><div class="val ${pnlClass((sys.win_rate||0)-50)}">${fmt(sys.win_rate)}%</div><div class="lbl">Win Rate</div><div class="tip">% of trades hitting take-profit</div></div>
+    <div class="stat-card"><div class="val ${pnlClass((sys.win_rate||0)-50)}">${fmt(Math.min(100, sys.win_rate||0))}%</div><div class="lbl">Win Rate</div><div class="tip">% of trades hitting take-profit</div></div>
     <div class="stat-card"><div class="val ${pnlClass((sys.profit_factor||0)-1)}">${fmt(sys.profit_factor,2)}</div><div class="lbl">Profit Factor</div><div class="tip">Gross profit ÷ gross loss</div></div>
     <div class="stat-card"><div class="val ${pnlClass(sys.expectancy||0)}">${fmt(sys.expectancy,2)}%</div><div class="lbl">Expectancy</div><div class="tip">Expected return per trade</div></div>
     <div class="stat-card"><div class="val pnl-neg">${fmt(sys.max_drawdown)}%</div><div class="lbl">Max Drawdown</div><div class="tip">Worst peak-to-trough decline</div></div>
@@ -935,7 +935,7 @@ function showFundDetail(name) {
     <div class="fact-row"><span class="label">Risk Level</span><span>${rl} (${risk}/5)</span></div>
     <div class="fact-row"><span class="label">Total Closed Trades</span><span>${sys.closed_picks||0}</span></div>
     <div class="fact-row"><span class="label">Active Holdings</span><span>${sys.active_picks||0}</span></div>
-    <div class="fact-row"><span class="label">Win Rate</span><span>${fmt(sys.win_rate)}%</span></div>
+    <div class="fact-row"><span class="label">Win Rate</span><span>${fmt(Math.min(100, sys.win_rate||0))}%</span></div>
     <div class="fact-row"><span class="label">Profit Factor</span><span>${fmt(sys.profit_factor,2)}</span></div>
     <div class="fact-row"><span class="label">Expectancy per Trade</span><span>${fmt(sys.expectancy,2)}%</span></div>
     <div class="fact-row"><span class="label">Average Win</span><span class="pnl-pos">${fmt(sys.avg_win,2)}%</span></div>

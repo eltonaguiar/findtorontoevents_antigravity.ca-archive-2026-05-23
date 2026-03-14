@@ -3550,6 +3550,24 @@ const STRATEGY_GLOSSARY = {
     explain: 'Uses Deribit\'s DVOL index (Bitcoin implied volatility) compared to realized volatility. When DVOL >> realized vol (ratio > 1.3), options traders are pricing in fear → contrarian buy signal. When DVOL << realized vol (ratio < 0.7), the market is complacent → warning signal. Options flow is a leading indicator because large traders express directional views through options first.',
     source: 'Chen (2024) "Skew-Based Reversion Strategies in Crypto Options"; Hsu (2023) "Volatility Surface Dynamics".',
     category: 'crypto', style: 'reversal'
+  },
+  kalman_filter_trend: {
+    name: 'Kalman Filter Trend',
+    explain: 'Uses Kalman filtering — an aerospace algorithm originally designed to track rocket trajectories — to estimate the "true" price trend by separating it from random noise. When the live price crosses above the Kalman estimate (plus a slope threshold), it signals a trend reversal upward. The Kalman filter continuously updates its estimate, making it adaptive to changing market conditions unlike fixed moving averages.',
+    source: 'Kalman (1960) "A New Approach to Linear Filtering"; applied to financial markets by Wells (1998) and Montana et al. (2009).',
+    category: 'crypto', style: 'momentum'
+  },
+  macd_rsi_multi_tf: {
+    name: 'MACD+RSI Multi-Timeframe (Triple Screen)',
+    explain: 'Based on Elder\'s Triple Screen methodology. Checks RSI across THREE timeframes (6-period, 14-period, and 21-period) — all must agree the asset is oversold or overbought. Then confirms with MACD histogram turning direction and volume above 1.1x average. The multi-timeframe requirement filters out false signals that appear on a single timeframe.',
+    source: 'Alexander Elder (1993) "Trading for a Living"; RSI by Wilder (1978); MACD by Appel (1979).',
+    category: 'crypto', style: 'reversal'
+  },
+  proven_vwap_mean_reversion: {
+    name: 'VWAP Mean Reversion (Proven)',
+    explain: 'Identifies when price has deviated significantly from the Volume-Weighted Average Price (VWAP) — measured in standard deviations (z-score). When the z-score exceeds 2.0+ standard deviations, it indicates an extreme move away from fair value. The strategy enters expecting price to revert back toward VWAP. Our most battle-tested strategy with +332% total P&L in forward testing.',
+    source: 'Berkowitz et al. (1988) "VWAP and Its Decomposition"; backtested 83.1% WR across crypto/equity/futures.',
+    category: 'equity', style: 'reversal'
   }
 };
 

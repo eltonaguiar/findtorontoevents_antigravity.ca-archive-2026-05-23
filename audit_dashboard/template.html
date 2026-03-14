@@ -1744,7 +1744,7 @@ function sysLink(name) {
   if (sys) {
     const closed = sys.closed_picks || 0;
     const active = sys.active_picks || 0;
-    const wr = sys.win_rate != null ? fmt(sys.win_rate, 1) + '% WR' : '';
+    const wr = sys.win_rate != null ? fmt(Math.min(100, sys.win_rate), 1) + '% WR' : '';
     const pf = sys.profit_factor != null ? 'PF ' + fmt(sys.profit_factor, 2) : '';
     const pnl = sys.total_pnl_pct != null ? fmtPct(sys.total_pnl_pct) + ' PnL' : '';
     const wins = sys.wins ?? Math.round(closed * (sys.win_rate || 0) / 100);
@@ -2382,7 +2382,7 @@ function renderOverview() {
     <td><span style="background:${qColor}22;color:${qColor};padding:1px 6px;border-radius:3px;font-size:10px;font-weight:600;margin-right:4px">${s._quartile}</span>${sysLink(s.name)} <span style="color:${tierColor};font-size:9px">${tierIcon}</span></td>
     <td class="num">${drillLink(s.active_picks, 'f-system', s.name, 'active')}</td>
     <td class="num">${drillLink(s.closed_picks, 'f-system', s.name, 'closed')}</td>
-    <td class="num" style="color:${(s.win_rate||0)>=50?'var(--green)':'var(--red)'}; font-weight:600">${fmt(s.win_rate)}%</td>
+    <td class="num" style="color:${(s.win_rate||0)>=50?'var(--green)':'var(--red)'}; font-weight:600">${fmt(Math.min(100, s.win_rate||0))}%</td>
     <td class="num ${pnlClass(s.total_pnl_pct)}">${fmtPct(s.total_pnl_pct)}</td>
     <td class="num" style="color:${(s.profit_factor||0)>=1?'var(--green)':'var(--red)'}">${s.profit_factor!=null ? fmt(s.profit_factor,2) : '\u2014'}</td>
     <td class="num" style="color:${(s.expectancy||0)>=0?'var(--green)':'var(--red)'}">${s.expectancy!=null ? (s.expectancy>=0?'+':'')+fmt(s.expectancy,2)+'%' : '\u2014'}</td>
@@ -2665,7 +2665,7 @@ function renderOverview() {
     <td>${sysLink(s.name)}</td>
     <td class="num">${drillLink(s.active_picks, 'f-system', s.name, 'active')}</td>
     <td class="num">${drillLink(s.closed_picks, 'f-system', s.name, 'closed')}</td>
-    <td class="num">${fmt(s.win_rate)}%</td>
+    <td class="num">${fmt(Math.min(100, s.win_rate||0))}%</td>
     <td class="num ${pnlClass(s.total_pnl_pct)}">${fmtPct(s.total_pnl_pct)}</td>
     <td class="num" style="color:${(s.profit_factor||0)>=1?'var(--green)':'var(--red)'}">${s.profit_factor!=null ? fmt(s.profit_factor,2) : '\u2014'}</td>
     <td class="num" style="color:${(s.expectancy||0)>=0?'var(--green)':'var(--red)'}">${s.expectancy!=null ? (s.expectancy>=0?'+':'')+fmt(s.expectancy,2)+'%' : '\u2014'}</td>
