@@ -787,6 +787,29 @@ function scoreGrade(score) {
   return {grade:'F', cls:'score-d', label:'Poor Entry'};
 }
 
+// Position-aware grade for current holdings — factors in live PnL performance
+// A profitable position IS performing well regardless of entry signal quality
+function calcHoldingScore(pick) {
+  const entryScore = pick._score || 0;
+  const pnl = pick._livePnl || 0;
+
+  // PnL performance component (0-100):
+  // +2% or better = 100, +1% = 85, +0.5% = 75, 0% = 50, -0.5% = 35, -1% = 20, -2%+ = 5
+  let pnlScore;
+  if (pnl >= 2) pnlScore = 100;
+  else if (pnl >= 1) pnlScore = 85 + (pnl - 1) * 15;
+  else if (pnl >= 0.5) pnlScore = 75 + (pnl - 0.5) * 20;
+  else if (pnl >= 0) pnlScore = 50 + pnl * 50;
+  else if (pnl >= -0.5) pnlScore = 35 + (pnl + 0.5) * 30;
+  else if (pnl >= -1) pnlScore = 20 + (pnl + 1) * 30;
+  else if (pnl >= -2) pnlScore = 5 + (pnl + 2) * 15;
+  else pnlScore = Math.max(0, 5 + pnl * 2);
+
+  // Blend: 40% entry quality + 60% current PnL performance
+  // (PnL weighted more because it's the ACTUAL result of the position)
+  return Math.round(Math.max(0, Math.min(100, entryScore * 0.4 + pnlScore * 0.6)));
+}
+
 // ===== LIVE PRICE =====
 function getLivePrice(symbol) {
   const sym = (symbol||'').replace(/-USD$/i,'').toUpperCase();
@@ -915,13 +938,14 @@ function showFundDetail(name) {
   if (holdings.length > 0) {
     h += `<h3 style="font-size:14px;font-weight:700;margin-bottom:8px;">Current Holdings (${holdings.length})</h3>
     <div style="overflow-x:auto;"><table class="holdings-table"><thead><tr>
-      <th>Symbol</th><th>Dir</th><th>Entry</th><th>Current</th><th>TP</th><th>SL</th><th>PnL%</th><th>Score</th><th>Opened</th><th>Strategy</th>
+      <th>Symbol</th><th>Dir</th><th>Entry</th><th>Current</th><th>TP</th><th>SL</th><th>PnL%</th><th title="Position health: 60% live PnL performance + 40% entry signal quality">Score</th><th>Opened</th><th>Strategy</th>
     </tr></thead><tbody>`;
 
     holdings.forEach(p => {
       const {pnl, price} = calcLivePnl(p);
       p._livePnl = pnl; p._livePrice = price;
       p._score = calcEntryScore(p);
+      p._holdingScore = calcHoldingScore(p);
     });
 
     const sorted = [...holdings].sort((a,b) => (b._livePnl||0) - (a._livePnl||0));
@@ -929,7 +953,7 @@ function showFundDetail(name) {
       const pnl = p._livePnl||0;
       const ep = parseFloat(p.entry_price||0);
       const dec = ep < 1 ? 6 : ep < 100 ? 4 : 2;
-      const sg = scoreGrade(p._score);
+      const sg = scoreGrade(p._holdingScore);
       const si = getStratInfo(p.strategy);
       const stratTip = si ? ` data-tip="${si.cat}: ${si.desc}"` : '';
       h += `<tr>

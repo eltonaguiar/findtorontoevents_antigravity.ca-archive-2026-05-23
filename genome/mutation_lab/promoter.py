@@ -468,7 +468,6 @@ def run_promoter(results_dir: str = ".", output_path: str = None) -> dict:
             logger.info("PROMOTE: KIMI supplemental mutations ran but no picks generated (filters working)")
     except Exception as e:
         logger.warning(f"PROMOTE: KIMI supplemental mutations failed (non-fatal): {e}")
-
     logger.info(f"PROMOTE: Total live picks: {len(live_picks)}")
 
     # Validate picks
