@@ -70,6 +70,7 @@ export default defineConfig({
     /(?:^|\/)tests\/test_agreement_matrix\.spec\.ts$/,
     /(?:^|\/)tests\/test_inactive_systems_fix\.spec\.ts$/,
     /(?:^|\/)tests\/audit_dashboard_deep_review\.spec\.ts$/,
+    /(?:^|\/)tests\/verify_4ai_battle\.spec\.ts$/,
   ],
   timeout: isRemoteVerify ? 90000 : 30000,
   retries: isRemoteVerify ? 1 : 0,
