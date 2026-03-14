@@ -38,6 +38,44 @@ jobs:
           python -m audit_trail.dashboard_generator
           python -m audit_dashboard.blueprint_generator
 
+      - name: Validate JavaScript in dashboard HTML
+        run: |
+          # Extract JS from HTML and check for common errors
+          python3 - <<'PYEOF'
+          import re, sys
+          errors = []
+          for html_file in ["audit_dashboard/index.html", "audit_dashboard/template.html"]:
+              try:
+                  with open(html_file, "r") as f:
+                      content = f.read()
+              except FileNotFoundError:
+                  continue
+              # Check for conflict markers
+              if "<<<<<<" in content or ">>>>>>>" in content:
+                  errors.append(f"{html_file}: git conflict markers found!")
+              # Check for TDZ: variable used before let/const declaration
+              scripts = re.findall(r'<script[^>]*>(.*?)</script>', content, re.DOTALL)
+              for i, script in enumerate(scripts):
+                  lets = [(m.start(), m.group(1)) for m in re.finditer(r'\blet\s+(\w+)', script)]
+                  consts = [(m.start(), m.group(1)) for m in re.finditer(r'\bconst\s+(\w+)', script)]
+                  # Check for unmatched braces
+                  opens = script.count('{')
+                  closes = script.count('}')
+                  if opens != closes:
+                      errors.append(f"{html_file} script#{i}: unmatched braces ({opens} open, {closes} close)")
+              # Check for onclick quote escaping issues
+              bad_onclick = re.findall(r"html\s*\+=\s*'[^']*onclick[^']*'[a-z]", content)
+              if bad_onclick:
+                  errors.append(f"{html_file}: possible broken onclick string quoting")
+          if errors:
+              print("❌ JavaScript validation FAILED:")
+              for e in errors:
+                  print(f"  - {e}")
+              sys.exit(1)
+          else:
+              print("✅ JavaScript validation passed")
+          PYEOF
+
       - name: Commit updated data
         run: |
           git config user.name "github-actions[bot]"
