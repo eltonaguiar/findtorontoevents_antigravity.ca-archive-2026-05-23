@@ -526,6 +526,9 @@ JSON_PICK_SOURCES = [
     ("claude_gainer_st",     "claude_gainer_ml/tracker/short_term_active.json",                   "claude_gainer_ml/tracker/claude_pick_history.json"),
     # ── QuanEngine — quant prop-strategy scanner ──
     ("quan_engine",          "quan_engine/data/active_signals.json",                                 None),
+    # ── Meme Scanner & Live Spike Trader (wired 2026-03-14, JSON exports from workflows) ──
+    ("meme_scanner",         "data/meme_scanner_active.json",                                        None),
+    ("live_spike_trader",    "data/spike_trader_active.json",                                         None),
     # ── Prop Firm Strategies — specialized prop firm strategies ──
     ("prop_firm_strategies", "audit_trail/data/prop_firm_picks.json",                                None),
     # ── Alpha Engine FAST — tighter TP/SL, shorter holds for more frequent signals ──
@@ -739,8 +742,9 @@ def _extract_picks(data):
         return data
     if isinstance(data, dict):
         for key in ("activePicks", "active_picks", "open_picks", "picks",
-                     "forward_picks", "open_trades",
+                     "forward_picks", "open_trades", "top", "winners",
                      "super_signals", "signals", "predictions",
+                     "forward_signals",
                      "closedPicks", "closed_picks"):
             if key in data and isinstance(data[key], list) and data[key]:
                 picks = data[key]
