@@ -1,13 +1,22 @@
 """
-ALPHA_ENGINE — ML Signal Ranker
-================================
-LightGBM ensemble (with RandomForest fallback) that learns from closed
-picks to predict win probability for new signals. Self-improving over time.
+ALPHA_ENGINE — ML Signal Ranker (Phase 3 Enhanced)
+====================================================
+LightGBM / XGBoost ensemble (with RandomForest fallback) that learns from
+closed picks to predict win probability for new signals.
 
-Features: 25 engineered features per signal.
-Model: LGBMClassifier primary, RandomForestClassifier fallback.
+Features: 30 engineered features per signal (Phase 3: +5 new).
+Model: XGBoost primary, LightGBM secondary, RandomForest fallback.
 Meta-labeling: probability gate at 0.65 suppresses low-confidence signals.
 Fallback: Heuristic scoring when < 50 closed picks (cold start).
+
+Phase 3 additions (2026-03-14):
+  - hour_of_day_cos: cyclic encoding of hour (captures funding settlement windows)
+  - hour_of_day_sin: complement cyclic encoding for full 24h representation
+  - ema_position: normalized distance from EMA-200 (-1 to 1)
+  - XGBoost model option (preferred over LightGBM per AG/Kilo consensus)
+  - Regime-aware heuristic scoring (SHORT bias bonus in bear markets)
+  - orderbook_imbalance: live OBI from Binance L2 depth [-1, +1]
+  - cvd_divergence: stub for Phase 3b CVD divergence detection (Grok P0)
 
 Training is automatic: triggers when enough data accumulates.
 """
@@ -15,6 +24,7 @@ Training is automatic: triggers when enough data accumulates.
 from __future__ import annotations
 
 import json
+import math
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
@@ -25,8 +35,14 @@ import pandas as pd
 from config import DATA_DIR, ML_MODEL_PATH, ML_WEIGHTS_PATH
 
 # ---------------------------------------------------------------------------
-# LightGBM availability check (fall back to sklearn RF if not installed)
+# Model availability checks (XGBoost > LightGBM > sklearn RF)
 # ---------------------------------------------------------------------------
+try:
+    import xgboost as xgb
+    _HAS_XGBOOST = True
+except ImportError:
+    _HAS_XGBOOST = False
+
 try:
     import lightgbm as lgb
     _HAS_LIGHTGBM = True
@@ -98,6 +114,12 @@ class MLSignalRanker:
         "market_fear_greed",    # Fear & Greed index normalized 0-1
         "funding_rate",         # Binance perp funding rate
         "entry_distance_vwap",  # distance from VWAP normalized
+        # --- Phase 3 additions (2026-03-14) ---
+        "hour_of_day_cos",      # cos(2*pi*hour/24) — cyclic hour encoding
+        "hour_of_day_sin",      # sin(2*pi*hour/24) — complement for full cycle
+        "ema_position",         # normalized distance from EMA-200 (-1 to 1)
+        "orderbook_imbalance",  # OBI from Binance L2 depth [-1, +1] (Phase 3)
+        "cvd_divergence",       # CVD divergence stub [-1, +1] (Phase 3b — Grok P0)
     ]
 
     CATEGORY_MAP = {"crypto": 0, "forex": 1, "stock": 2, "penny": 3, "meme": 4}
@@ -153,7 +175,24 @@ class MLSignalRanker:
         X_train, X_val = X[:split_idx], X[split_idx:]
         y_train, y_val = y[:split_idx], y[split_idx:]
 
-        if _HAS_LIGHTGBM:
+        if _HAS_XGBOOST:
+            # XGBoost preferred: better categorical handling, GPU support
+            # Per AG v121 + Kilo ML audit consensus
+            estimator = xgb.XGBClassifier(
+                n_estimators=300,
+                max_depth=6,
+                learning_rate=0.05,
+                subsample=0.8,
+                colsample_bytree=0.8,
+                scale_pos_weight=max(1, sum(y == 0) / max(1, sum(y == 1))),
+                random_state=42,
+                n_jobs=-1,
+                verbosity=0,
+                eval_metric="logloss",
+            )
+            model_type = "xgboost"
+            step_name = "xgb"
+        elif _HAS_LIGHTGBM:
             estimator = lgb.LGBMClassifier(
                 n_estimators=300,
                 max_depth=6,
@@ -299,6 +338,12 @@ class MLSignalRanker:
                 max(0, min(signal.get("market_fear_greed", 0.5) or 0.5, 1.0)),
                 max(-0.01, min(signal.get("funding_rate", 0) or 0, 0.01)) / 0.01,
                 max(-1, min(signal.get("entry_distance_vwap", 0) or 0, 1)),
+                # --- Phase 3 features ---
+                math.cos(2 * math.pi * _ts_hour(signal) / 24.0),  # hour_of_day_cos
+                math.sin(2 * math.pi * _ts_hour(signal) / 24.0),  # hour_of_day_sin
+                max(-1, min(signal.get("ema_position", 0) or 0, 1)),  # ema_position
+                max(-1, min(signal.get("orderbook_imbalance", 0) or 0, 1)),  # OBI
+                max(-1, min(signal.get("cvd_divergence", 0) or 0, 1)),  # CVD stub (Phase 3b)
             ]
             return np.array(feat, dtype=np.float64)
         except Exception:
@@ -332,7 +377,7 @@ class MLSignalRanker:
                          convergence: int = 0) -> float:
         """
         Heuristic scoring when ML model is not yet trained.
-        Weighted combination of available features.
+        Phase 3: regime-aware + funding rate + time-of-day adjustments.
         """
         score = 0.50  # Base
 
@@ -372,6 +417,32 @@ class MLSignalRanker:
 
         # Signal convergence (multiple strategies agree)
         score += convergence * 0.03
+
+        # --- Phase 3 heuristic enhancements ---
+
+        # Regime alignment bonus: SHORT signals in bear regime get +0.08
+        regime = (signal.get("regime_at_entry") or "neutral").lower()
+        direction = (signal.get("signal_type") or signal.get("direction") or "").upper()
+        if regime in ("bear", "risk_off") and direction == "SHORT":
+            score += 0.08
+        elif regime in ("bull", "risk_on") and direction in ("BUY", "LONG"):
+            score += 0.08
+        elif regime in ("bear", "risk_off") and direction in ("BUY", "LONG"):
+            score -= 0.12  # Penalize counter-regime LONGs (Phase 1 lesson)
+
+        # Funding rate signal: positive funding + SHORT = bonus (crowded longs)
+        funding = signal.get("funding_rate", 0) or 0
+        if funding > 0.0001 and direction == "SHORT":
+            score += 0.06  # Fade crowded longs
+        elif funding < -0.0001 and direction in ("BUY", "LONG"):
+            score += 0.06  # Fade crowded shorts
+
+        # Time-of-day: funding settlement hours (00, 08, 16 UTC) = predictable vol
+        hour = _ts_hour(signal)
+        if hour in (0, 8, 16):
+            score += 0.03  # Settlement windows = more predictable moves
+        elif 6 <= hour <= 8:
+            score -= 0.03  # Low liquidity Asian gap = noise
 
         return max(0.0, min(1.0, round(score, 3)))
 
@@ -428,21 +499,52 @@ class MLSignalRanker:
 # Module self-test
 # ---------------------------------------------------------------------------
 if __name__ == "__main__":
+    print(f"XGBoost available: {_HAS_XGBOOST}")
     print(f"LightGBM available: {_HAS_LIGHTGBM}")
     print(f"Probability gate: {META_LABEL_PROBABILITY_GATE}")
     print(f"Feature count: {len(MLSignalRanker.FEATURES)}")
+    print(f"Phase 3 features: hour_cos, hour_sin, ema_pos, obi, cvd_stub")
     ranker = MLSignalRanker()
-    test_signal = {
-        "strategy": "btc_ichimoku_cloud",
+
+    # Test 1: SHORT in bear regime with positive funding (should score HIGH)
+    test_short = {
+        "strategy": "regime_momentum_short_v2",
         "category": "crypto",
-        "confidence": 0.72,
-        "rsi_at_entry": 45,
+        "confidence": 0.86,
+        "rsi_at_entry": 55,
         "volume_ratio": 2.3,
         "risk_reward": 2.1,
-        "funding_rate": 0.0003,
-        "market_fear_greed": 0.35,
+        "funding_rate": 0.0005,
+        "market_fear_greed": 0.16,
+        "regime_at_entry": "bear",
+        "signal_type": "SHORT",
+        "ema_position": -0.15,
+        "orderbook_imbalance": -0.45,  # ask pressure confirms SHORT
+        "cvd_divergence": 0,           # stub — no data yet
     }
-    score = ranker.score_signal(test_signal)
-    print(f"ML Ranker initialized (trained={ranker.is_trained})")
-    print(f"Test signal score: {score:.3f}")
+    score_short = ranker.score_signal(test_short)
+
+    # Test 2: LONG in bear regime (should score LOW — Phase 1 lesson)
+    test_long_bear = {
+        "strategy": "rsi_bounce_long",
+        "category": "crypto",
+        "confidence": 0.70,
+        "rsi_at_entry": 25,
+        "volume_ratio": 1.2,
+        "risk_reward": 1.5,
+        "funding_rate": 0.0003,
+        "market_fear_greed": 0.16,
+        "regime_at_entry": "bear",
+        "signal_type": "BUY",
+        "ema_position": -0.30,
+        "orderbook_imbalance": 0.20,   # mild bid pressure
+        "cvd_divergence": 0,           # stub — no data yet
+    }
+    score_long_bear = ranker.score_signal(test_long_bear)
+
+    print(f"\nML Ranker initialized (trained={ranker.is_trained})")
+    print(f"Model priority: {'XGBoost' if _HAS_XGBOOST else 'LightGBM' if _HAS_LIGHTGBM else 'RandomForest'}")
+    print(f"\nTest SHORT in bear + positive funding: {score_short:.3f} (should be HIGH)")
+    print(f"Test LONG in bear regime:              {score_long_bear:.3f} (should be LOW)")
+    print(f"Regime awareness working: {score_short > score_long_bear}")
 

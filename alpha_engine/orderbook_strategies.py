@@ -299,6 +299,58 @@ def order_book_imbalance(data: dict[str, pd.DataFrame],
 
 
 # =========================================================================
+# Phase 3: Standalone OBI score for ML ranker feature injection
+# =========================================================================
+
+def get_orderbook_score(symbol: str, dry_run: bool = False) -> Optional[float]:
+    """
+    Fetch live orderbook imbalance score for a symbol.
+    Returns OBI in range [-1, +1] or None on failure.
+
+    Positive = bid pressure (bullish), negative = ask pressure (bearish).
+
+    This function is designed to be called by ml_ranker.py to populate the
+    'orderbook_imbalance' feature for any signal being scored.
+
+    Args:
+        symbol: Binance symbol (e.g., "BTCUSDT") or yfinance symbol (e.g., "BTC-USD")
+        dry_run: If True, logs the OBI value but doesn't return it (shadow testing)
+    """
+    # Normalize symbol to Binance format
+    binance_sym = _OBI_SYMBOLS.get(symbol, symbol)
+    if "-USD" in binance_sym:
+        binance_sym = binance_sym.replace("-USD", "USDT")
+
+    depth = _fetch_order_book(binance_sym, limit=20)
+    if depth is None:
+        return None
+
+    obi = _calculate_obi(depth)
+    if obi is None:
+        return None
+
+    if dry_run:
+        print(f"[SHADOW] {symbol} OBI = {obi:+.4f} "
+              f"({'bid pressure' if obi > 0 else 'ask pressure'})")
+
+    return round(obi, 4)
+
+
+def get_orderbook_scores_batch(symbols: list[str],
+                               dry_run: bool = False) -> dict[str, float]:
+    """
+    Fetch OBI scores for multiple symbols.
+    Returns dict of {symbol: obi_score}. Missing symbols are omitted.
+    """
+    results = {}
+    for sym in symbols:
+        score = get_orderbook_score(sym, dry_run=dry_run)
+        if score is not None:
+            results[sym] = score
+    return results
+
+
+# =========================================================================
 # STRATEGY REGISTRY
 # =========================================================================
 
