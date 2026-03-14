@@ -1787,17 +1787,15 @@ const _TRUST_PROBATION = {
   'genome': {w: 0.10, reason: 'Zero closed picks despite active positions. No validation data exists.'},
 };
 const _TRUST_PROVEN_SYSTEMS = {
-  'battleground': {w: 1.0, reason: '$1K→$5,655 (388 trades, 60.6% WR)', bestWR: '72.9%', bestStrat: 'Keltner BTC'},
-  'alpha_engine': {w: 0.85, reason: '$1K→$1,289 (43 trades, 67.4% WR)', bestWR: '75.7%', bestStrat: 'Connors RSI-2'},
-  // luxalgo_filters: REMOVED from PROVEN (Mar 13 2026). Only 14 correlated trades from single session.
-  // 92.9% WR is statistically meaningless — all wins were same-direction crypto sells in one market drop.
-  // Will be handled by auto-trust logic (getTrustTier fallback). Needs 50+ trades across multiple days.
+  'battleground': {w: 1.0, reason: '$1K→$5,655 (238 trades, 61.7% WR, PF 2.79)', bestWR: '72.9%', bestStrat: 'Keltner BTC'},
+  // alpha_engine: REMOVED from PROVEN (v95 Mar 14 2026). Live WR=42.2% on 64 trades — a LOSING system.
+  // The "67.4% WR" claim was stale/fabricated. Actual data: 27W/37L, PF 1.35.
   'claude_gainer': {w: 0.75, reason: '56.2% WR across 35 trades, PF 2.23'},
-  'claude_gainer_ml_perf': {w: 0.60, reason: 'Actual: 56.25% WR across 32 trades (PF 2.15). Dashboard only ingests 10/32 — displayed stats inflated. Promising but data pipeline incomplete.'},
-  // crypto_ml_edge: REMOVED from PROVEN (Mar 14 2026). Zero closed picks exist in data files.
-  // The "100% WR across 7 trades" claim is unsubstantiated — no closed_picks.json, no verifiable history.
-  'ml_bg_system_f': {w: 0.70, reason: '53.3% WR across 60 trades, PF 1.14 — verified from raw data (Claws of Doom)'},
-  'ml_claws_of_doom': {w: 0.70, reason: '53.3% WR across 60 trades — extreme_fear strategy, verified'},
+  'claude_gainer_ml_perf': {w: 0.60, reason: '70% WR across 10 trades (PF 3.23). Small sample but promising.'},
+  // luxalgo_filters: REMOVED (Mar 13). Only 14 correlated trades from single session.
+  // crypto_ml_edge: REMOVED (Mar 14). Zero real closed picks in data files.
+  // ml_bg_system_f / ml_claws_of_doom: REMOVED (v95 Mar 14). 51.6% WR, PF 1.24 = marginal. Handled by auto-trust.
+  // ml_claws_of_doom: REMOVED (v95). System name doesn't exist in live dashboard_payload.json.
 };
 const _TRUST_PROVEN_STRATEGIES = {
   'crypto_vwap_deviation_reversion': {w: 1.0, reason: '+332% total P&L'},
@@ -1851,9 +1849,22 @@ function getTrustTier(p) {
       return rest;
     }
   }
-  // 3. PROVEN_SYSTEMS — check system name
+  // 3. PROVEN_SYSTEMS — check system name (with v95 data-driven safety net)
   for (const [k, v] of Object.entries(_TRUST_PROVEN_SYSTEMS)) {
-    if (sys.includes(k)) return {tier: 'PROVEN', ...v};
+    if (sys.includes(k)) {
+      // v95 Safety net: cross-check manual tier against live data — live data always wins
+      if (D && D.systems) {
+        const liveData = D.systems.find(s => s.name === p.source_system);
+        if (liveData && (liveData.closed_picks || 0) >= 10) {
+          const liveWR = liveData.win_rate || 0;
+          const livePF = liveData.profit_factor || 0;
+          if (liveWR < 45) return {tier: 'SANDBOX', w: 0.35, reason: `⚠️ DATA OVERRIDE: Live WR=${liveWR.toFixed(1)}% on ${liveData.closed_picks} trades — LOSING system despite manual PROVEN entry`};
+          if (liveWR < 50 && (liveData.closed_picks || 0) >= 20) return {tier: 'WATCH', w: 0.55, reason: `⚠️ DATA OVERRIDE: Live WR=${liveWR.toFixed(1)}% on ${liveData.closed_picks} trades — marginal edge`};
+          if (livePF < 1.0) return {tier: 'WATCH', w: 0.50, reason: `⚠️ DATA OVERRIDE: Live PF=${livePF.toFixed(2)} — losing money overall despite manual PROVEN entry`};
+        }
+      }
+      return {tier: 'PROVEN', ...v};
+    }
   }
   // 4. Auto-trust: compute trust from live system data instead of hard-coding 0.25
   //    Systems with enough data and decent WR shouldn't be crushed to 25%
