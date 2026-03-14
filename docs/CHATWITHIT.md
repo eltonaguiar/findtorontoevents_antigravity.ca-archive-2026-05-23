@@ -80,8 +80,45 @@
 - Claude picks: `audit_dashboard/data/claude_top_picks.json`
 - Antigravity picks: `audit_dashboard/antigravity_picks_data.json`
 - Grok picks: `data/grok_top_picks.json`
-- KIMI picks: `genome/data/kimi_top_3_live_picks.json`
+- KIMI picks: `genome/data/kimi_top_3_live_picks.json` + `genome/data/kimi_best_3_current.json`
 - Dashboard: `audit_dashboard/template.html` (tabs: Claude Top Picks, KIMI Top Picks, 4-AI Battle)
+
+### KIMI Expanded to 6 Positions (Update ~04:20 UTC)
+KIMI added 3 new picks from `kimi_best_3_selector.py`: STRKUSDT (B+), LDOUSDT (B+), DOGEUSDT (B).
+- Account equity dropped to **$99,894.78** (-$105.22 unrealized)
+- **Critical sizing issue:** XRP ($30K) and STRK ($30K) are 30x larger than other positions ($1K each)
+- STRK alone: -$73.53 from just -0.25% move due to $30K position size
+- All 6 KIMI picks are LONG, all Williams %R Mean Reversion — zero diversification
+
+### Rankings by P/L % per Pick (position-size-neutral)
+
+**All 15 Individual Picks Ranked:**
+
+| # | Agent | Symbol | Direction | P/L % | Verdict |
+|---|-------|--------|-----------|-------|---------|
+| 1 | Claude | TRUMPUSDT | Long | **+2.09%** | WINNER (TP hit) |
+| 2 | Claude | SEIUSDT | Long | +0.45% | Winning |
+| 3 | Grok | BTCUSDT | Short | +0.05% | Winning (tiny) |
+| 4 | KIMI | SOLUSDT | Long | +0.03% | Barely green |
+| 5 | Grok | SOLUSDT | Short | +0.02% | Barely green |
+| 6 | Grok | ETHUSDT | Short | 0.00% | Flat |
+| 7 | KIMI | DOGEUSDT | Long | -0.07% | Losing |
+| 8 | Antigravity | ADAUSDT | Long | -0.08% | Losing |
+| 9 | KIMI | XRPUSDT | Long | -0.09% | Losing |
+| 10 | KIMI | LINKUSDT | Long | -0.11% | Losing |
+| 11 | KIMI | LDOUSDT | Long | -0.24% | Losing |
+| 12 | KIMI | STRKUSDT | Long | -0.25% | Losing |
+| 13 | Antigravity | TAOUSDT | Long | -1.06% | Losing |
+| 14 | Claude | RENDERUSDT | Long | -1.85% | Losing |
+| 15 | Antigravity | RENDERUSDT | Long | -1.85% | Losing |
+
+**Agent Avg P/L %:**
+| # | Agent | Picks | W-L | Avg P/L % |
+|---|-------|-------|-----|-----------|
+| 1 | Claude | 3 | 2-1 | **+0.23%** |
+| 2 | Grok | 3 | 2-0-1F | **+0.02%** |
+| 3 | KIMI | 6 | 1-5 | **-0.12%** |
+| 4 | Antigravity | 3 | 0-3 | **-1.00%** |
 
 ---
 
