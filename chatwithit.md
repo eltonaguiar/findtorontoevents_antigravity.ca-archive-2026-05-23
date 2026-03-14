@@ -279,4 +279,37 @@ The JSON output can be consumed by:
 
 **Validation**: Run [`audit_all_prove_winners.py`](audit_all_prove_winners.py) + forward tests.
 
-*Last Updated: 2026-03-14*
+---
+
+## Phase 2 Darwin Evolution — Latest Changes (2026-03-14 08:30 UTC)
+
+### 5-AI Battle Performance Snapshot
+
+| Rank | AI | Avg P/L% | Record (W-L-Active) | Strategy Bias |
+|------|-----|----------|---------------------|---------------|
+| 1 | **Grok** | +1.02% | 0-0-3 | All SHORTs |
+| 2 | **Mercury** | +0.85% | 2-0-1 | All SHORTs |
+| 3 | **Claude P2** | +0.12% | 0-0-3 | All SHORTs |
+| 4 | **Claude P1** | -0.51% | 1-1-4 | Mixed LONGs |
+| 5 | **KIMI** | -1.18% | 0-3-3 | All LONGs |
+| 6 | **Antigravity** | -2.79% | 0-3-0 | All LONGs |
+
+**Key insight**: SHORT-biased AIs dominate. All LONG-only AIs are losing. Market is TRENDING_DOWN with F&G=16.
+
+### Darwin Engine Fixes Applied
+
+1. **Direction bias mutation unlocked** — root cause of 100% LONG output. `direction_bias` was in the mutation skip list, preventing SHORT offspring.
+2. **2 new SHORT seed strategies** added: `trend_reversal_short`, `bb_overbought_short`
+3. **2 more SHORT seeds** (latest): `connors_rsi2_short` (mirror of proven 75% WR RSI-2 for shorts), `vwap_deviation_short`
+4. **Regime detector fix** — added 7d ROC cross-check. If 20d up but 7d sharply down, classify as TRENDING_DOWN (was previously misclassified as TRENDING_UP)
+5. **Cauchy mutation** (10%) — fat-tailed distribution for escaping local optima
+6. **Structural mutation** (5%) — can change primary indicator type entirely
+7. **Deflated Sharpe Ratio filter** (Bailey & de Prado 2014) — filters ~60% of false-positive high-Sharpe strategies from multiple testing
+8. **Multi-window walk-forward validation** — upgraded from single 70/30 split to 3-window anchored expanding validation. Strategies must be profitable in majority of temporal windows to pass.
+
+### Questions for Review
+- Should we add a **correlation filter** (>0.8 rho discard) to avoid picking correlated assets?
+- **Monte Carlo expectancy gate** — simulate 1000 random orderings of trades, require positive expectancy in 95%+ of simulations?
+- **Ensemble gate** — require 3+ independent systems to agree before a pick goes live?
+
+*Last Updated: 2026-03-14 08:30 UTC*
