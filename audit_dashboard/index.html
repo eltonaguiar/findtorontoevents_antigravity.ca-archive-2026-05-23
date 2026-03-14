@@ -5587,6 +5587,118 @@ function renderClaudeTopPicks() {
     });
 }
 
+// ── KIMI Best 3 Picks Tab ──
+function renderKimiBest3() {
+  const container = document.getElementById('kimi-best3-content');
+  if (!container) return;
+  
+  fetch('../genome/data/kimi_best_3_current.json?t=' + Date.now())
+    .then(r => r.ok ? r.json() : null)
+    .catch(() => null)
+    .then(async data => {
+      if (!data || !data.top_3 || !data.top_3.length) {
+        container.innerHTML = '<div class="empty-state"><div style="font-size:32px;margin-bottom:8px">📡</div>No Best 3 Picks data available.<br><small>Run: python genome/kimi_best_3_selector.py</small></div>';
+        return;
+      }
+      
+      const picks = data.top_3;
+      const summary = data.summary || {};
+      
+      // Fetch live prices from Binance
+      let livePrices = {};
+      try {
+        const symbols = picks.map(p => p.symbol);
+        const priceResp = await fetch('https://api.binance.com/api/v3/ticker/price');
+        if (priceResp.ok) {
+          const allPrices = await priceResp.json();
+          allPrices.forEach(t => { if (symbols.includes(t.symbol)) livePrices[t.symbol] = parseFloat(t.price); });
+        }
+      } catch(e) { console.log('[KimiBest3] Price fetch failed:', e.message); }
+      
+      let html = '';
+      
+      // Summary stats
+      html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:20px">';
+      html += '<div class="stat-card" style="padding:10px 14px"><div class="label">Symbols Scanned</div><div class="value" style="font-size:22px">' + (data.symbols_scanned || 30) + '</div></div>';
+      html += '<div class="stat-card" style="padding:10px 14px"><div class="label">Avg Conviction</div><div class="value" style="font-size:22px;color:' + (summary.avg_conviction >= 70 ? 'var(--green)' : 'var(--yellow)') + '">' + (summary.avg_conviction || 0).toFixed(0) + '%</div></div>';
+      html += '<div class="stat-card" style="padding:10px 14px"><div class="label">Avg R:R</div><div class="value" style="font-size:22px">' + (summary.avg_risk_reward || 0).toFixed(2) + ':1</div></div>';
+      html += '<div class="stat-card" style="padding:10px 14px"><div class="label">Grades</div><div class="value" style="font-size:18px">' + (summary.grades || []).join(', ') + '</div></div>';
+      html += '</div>';
+      
+      // Signals cards
+      html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:20px">';
+      
+      picks.forEach((pick, i) => {
+        const livePrice = livePrices[pick.symbol] || null;
+        const entry = parseFloat(pick.entry_price);
+        const tp = parseFloat(pick.take_profit);
+        const sl = parseFloat(pick.stop_loss);
+        
+        // Calculate grade color
+        const gradeColor = pick.entry_grade.startsWith('A') ? 'var(--green)' : 
+                          pick.entry_grade.startsWith('B') ? '#8bc34a' :
+                          pick.entry_grade.startsWith('C') ? 'var(--yellow)' :
+                          pick.entry_grade.startsWith('D') ? 'var(--orange)' : 'var(--red)';
+        
+        // Calculate live P&L if available
+        let livePnl = null, livePnlStr = '';
+        if (livePrice) {
+          livePnl = ((livePrice - entry) / entry) * 100 * (pick.direction === 'LONG' ? 1 : -1);
+          livePnlStr = (livePnl >= 0 ? '+' : '') + livePnl.toFixed(2) + '%';
+        }
+        
+        html += '<div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;border-left:4px solid ' + gradeColor + '">';
+        
+        // Header
+        html += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">';
+        html += '<div><span style="font-size:20px;font-weight:700">#' + (i+1) + ' ' + pick.symbol.replace('USDT','') + '</span>';
+        html += '<span style="display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;text-transform:uppercase;margin-left:8px;background:' + (pick.direction === 'LONG' ? 'rgba(76,175,80,0.2)' : 'rgba(244,67,54,0.2)') + ';color:' + (pick.direction === 'LONG' ? 'var(--green)' : 'var(--red)') + '">' + pick.direction + '</span></div>';
+        html += '<span style="font-size:14px;font-weight:700;padding:4px 10px;border-radius:4px;background:' + gradeColor + '20;color:' + gradeColor + '">' + pick.entry_grade + '</span>';
+        html += '</div>';
+        
+        // Entry/TP/SL levels
+        html += '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0;padding:12px;background:rgba(0,0,0,0.2);border-radius:8px">';
+        html += '<div style="text-align:center"><div style="font-size:10px;color:var(--text-dim);text-transform:uppercase">ENTRY</div><div style="font-size:18px;font-weight:700;font-family:Consolas,monospace;color:var(--cyan)">$' + pick.entry_price + '</div></div>';
+        html += '<div style="text-align:center"><div style="font-size:10px;color:var(--text-dim);text-transform:uppercase">TAKE PROFIT</div><div style="font-size:18px;font-weight:700;font-family:Consolas,monospace;color:var(--green)">$' + pick.take_profit + '</div></div>';
+        html += '<div style="text-align:center"><div style="font-size:10px;color:var(--text-dim);text-transform:uppercase">STOP LOSS</div><div style="font-size:18px;font-weight:700;font-family:Consolas,monospace;color:var(--red)">$' + pick.stop_loss + '</div></div>';
+        html += '</div>';
+        
+        // Live price bar
+        if (livePrice) {
+          const range = tp - sl;
+          const entryPct = ((entry - sl) / range * 100).toFixed(1);
+          const livePct = Math.min(100, Math.max(0, ((livePrice - sl) / range * 100))).toFixed(1);
+          html += '<div style="position:relative;height:24px;background:linear-gradient(90deg,rgba(244,67,54,0.3),rgba(255,255,255,0.05) 40%,rgba(76,175,80,0.3));border-radius:4px;overflow:hidden;margin-bottom:12px">';
+          html += '<div style="position:absolute;left:' + entryPct + '%;top:0;bottom:0;width:2px;background:var(--yellow);z-index:2" title="Entry"></div>';
+          html += '<div style="position:absolute;left:' + livePct + '%;top:0;bottom:0;width:3px;background:var(--cyan);z-index:3;box-shadow:0 0 6px var(--cyan)" title="Live: ' + livePrice + '"></div>';
+          html += '<div style="position:absolute;left:calc(' + livePct + '% - 15px);bottom:-2px;font-size:9px;color:var(--cyan);font-weight:700">LIVE</div>';
+          html += '</div>';
+        }
+        
+        // Metrics
+        html += '<div style="display:flex;gap:16px;font-size:12px;color:var(--text-dim);margin-top:12px;padding-top:12px;border-top:1px solid var(--border)">';
+        html += '<div><span style="color:var(--text-dim)">R:R:</span> <span style="font-weight:600;color:var(--text)">' + pick.risk_reward + ':1</span></div>';
+        html += '<div><span style="color:var(--text-dim)">Conviction:</span> <span style="font-weight:600;color:var(--text)">' + pick.conviction_score + '%</span></div>';
+        if (livePnl !== null) {
+          html += '<div><span style="color:var(--text-dim)">Live P/L:</span> <span style="font-weight:600;color:' + (livePnl >= 0 ? 'var(--green)' : 'var(--red)') + '">' + livePnlStr + '</span></div>';
+        }
+        html += '</div>';
+        
+        // Analysis note
+        html += '<div style="font-size:12px;color:var(--text-dim);margin-top:8px;font-style:italic;line-height:1.4">' + pick.entry_quality_notes + '</div>';
+        
+        html += '</div>';
+      });
+      
+      html += '</div>';
+      
+      // Timestamp
+      html += '<div style="text-align:center;font-size:11px;color:var(--text-dim);margin-top:8px">Last scan: ' + new Date(data.timestamp).toLocaleString() + '</div>';
+      
+      container.innerHTML = html;
+    });
+}
+
 // ── Try to fetch freshest data from GitHub before rendering ──
 async function tryFetchFreshData() {
   const PAYLOAD_URL = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/audit_trail/data/dashboard_payload.json';
@@ -5639,6 +5751,7 @@ async function init() {
   renderPortfolios();
   renderClaudePortfolios();
   renderClaudeTopPicks();
+  renderKimiBest3();
   renderAIBattle();
   renderDashboards();
   renderSystems();
