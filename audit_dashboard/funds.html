@@ -437,14 +437,15 @@ const _TRUST_PROBATION = {
   'stocks_competition': {w: 0.15, reason: '20.8% WR, -123% PnL'},
   'opposite_day': {w: 0.05, reason: '2.2% WR — KILLED Mar 4'},
 };
+// v95: Trust tiers HARDENED against live data — 2026-03-13 audit
+// REMOVED: alpha_engine (listed 67.4% WR, ACTUAL 44.4% = losing system)
+// REMOVED: crypto_ml_edge (claimed 100% WR but ZERO real closed picks — phantom data)
+// REMOVED: ml_claws_of_doom (system does not exist in live data)
+// DEMOTED: ml_bg_system_f → auto-trust (51.6% WR, PF 1.24 = marginal, not PROVEN tier)
 const _TRUST_PROVEN_SYSTEMS = {
-  'battleground': {w: 1.0, reason: '$1K→$5,655 (388 trades, 60.6% WR)'},
-  'alpha_engine': {w: 0.85, reason: '$1K→$1,289 (43 trades, 67.4% WR)'},
+  'battleground': {w: 1.0, reason: '238 trades, 61.7% WR, PF 2.79 — our most battle-tested system'},
   'claude_gainer': {w: 0.75, reason: '56.2% WR across 35 trades, PF 2.23'},
-  'claude_gainer_ml_perf': {w: 0.60, reason: '56.25% WR across 32 trades (PF 2.15)'},
-  'crypto_ml_edge': {w: 0.70, reason: '100% WR across 7 trades — small sample'},
-  'ml_bg_system_f': {w: 0.70, reason: '54% WR across 63 trades, PF 1.26'},
-  'ml_claws_of_doom': {w: 0.70, reason: '$1K→$1,101 (56 trades, 50% WR)'},
+  'claude_gainer_ml_perf': {w: 0.60, reason: '70% WR across 10 trades — promising but small sample'},
 };
 const _TRUST_PROVEN_STRATEGIES = {
   'crypto_vwap_deviation_reversion': {w: 1.0, reason: '+332% total P&L'},
@@ -494,9 +495,32 @@ function getTrustTier(p) {
       return rest;
     }
   }
-  // 3. PROVEN_SYSTEMS — check system name
+  // 3. PROVEN_SYSTEMS — check system name, BUT validate against live data
   for (const [k, v] of Object.entries(_TRUST_PROVEN_SYSTEMS)) {
-    if (sys.includes(k)) return {tier: 'PROVEN', ...v};
+    if (sys.includes(k)) {
+      // v95: DATA OVERRIDE SAFETY NET — live data trumps stale manual tiers
+      // If live data shows the system is actually losing, demote regardless of manual entry
+      if (D && D.systems) {
+        const liveData = D.systems.find(s => s.name === p.source_system);
+        if (liveData && (liveData.closed_picks || 0) >= 10) {
+          const liveWR = liveData.win_rate || 0;
+          const livePF = liveData.profit_factor || 0;
+          // If live WR < 45% on 10+ trades, the system is LOSING — override to SANDBOX
+          if (liveWR < 45) {
+            return {tier: 'SANDBOX', w: 0.35, reason: `⚠️ DEMOTED: Manual tier said PROVEN but live data shows ${liveWR.toFixed(1)}% WR on ${liveData.closed_picks} trades — losing system`};
+          }
+          // If live WR < 50% on 20+ trades, downgrade to WATCH
+          if (liveWR < 50 && (liveData.closed_picks || 0) >= 20) {
+            return {tier: 'WATCH', w: 0.55, reason: `⚠️ Manual tier was PROVEN but live ${liveWR.toFixed(1)}% WR on ${liveData.closed_picks} trades — marginal edge`};
+          }
+          // If live PF < 1.0, the system loses money overall — downgrade
+          if (livePF > 0 && livePF < 1.0) {
+            return {tier: 'WATCH', w: 0.50, reason: `⚠️ Manual tier was PROVEN but live PF=${livePF.toFixed(2)} (losing money overall)`};
+          }
+        }
+      }
+      return {tier: 'PROVEN', ...v};
+    }
   }
   // 4. Auto-trust from live system data
   if (D && D.systems) {
