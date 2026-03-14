@@ -494,16 +494,29 @@ jobs:
 
           # Audit Dashboard (deployed to /audit/ path to match FTP layout)
           if [ -f audit_dashboard/index.html ]; then
-            mkdir -p _site/audit
+            mkdir -p _site/audit/data
             cp audit_dashboard/index.html _site/audit/index.html
             cp audit_dashboard/funds.html _site/audit/funds.html 2>/dev/null || true
+            cp audit_dashboard/portfolio_history.html _site/audit/portfolio_history.html 2>/dev/null || true
+            cp audit_dashboard/antigravity_picks.html _site/audit/antigravity_picks.html 2>/dev/null || true
+            cp audit_dashboard/antigravity_picks_data.json _site/audit/antigravity_picks_data.json 2>/dev/null || true
+            cp audit_dashboard/kimi_top_picks.html _site/audit/kimi_top_picks.html 2>/dev/null || true
+            # Data files needed by dashboard tabs
+            cp audit_dashboard/data/claude_top_picks.json _site/audit/data/ 2>/dev/null || true
+            cp audit_dashboard/data/claudes_test_dashboard.json _site/audit/data/ 2>/dev/null || true
+            cp audit_dashboard/data/claudes_test_state.json _site/audit/data/ 2>/dev/null || true
           fi
+
+          # Genome data needed by audit dashboard (4-AI Battle tab)
+          cp genome/data/kimi_top_3_live_picks.json _site/genome/data/kimi_top_3_live_picks.json 2>/dev/null || true
+          mkdir -p _site/data
+          cp data/grok_top_picks.json _site/data/grok_top_picks.json 2>/dev/null || true
 
           # Genome predictability data (for audit Predictability tab)
           cp genome/data/symbol_predictability.json _site/audit/symbol_predictability.json 2>/dev/null || true
           cp genome/data/tournament_results.json _site/audit/tournament_results.json 2>/dev/null || true
 
-          # Portfolio Challenge files (deployed to /audit_dashboard/ path)
+          # Portfolio Challenge files (deployed to /audit_dashboard/ path too)
           mkdir -p _site/audit_dashboard/data
           cp audit_dashboard/claudes_test.html _site/audit_dashboard/ 2>/dev/null || true
           cp audit_dashboard/portfolio_history.html _site/audit_dashboard/ 2>/dev/null || true
