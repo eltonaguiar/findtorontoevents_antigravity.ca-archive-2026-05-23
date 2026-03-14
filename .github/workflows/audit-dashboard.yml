@@ -38,43 +38,36 @@ jobs:
           python -m audit_trail.dashboard_generator
           python -m audit_dashboard.blueprint_generator
 
-      - name: Validate JavaScript in dashboard HTML
+      - name: Validate JavaScript in dashboard HTML (Node.js)
         run: |
-          # Extract JS from HTML and check for common errors
-          python3 - <<'PYEOF'
-          import re, sys
-          errors = []
-          for html_file in ["audit_dashboard/index.html", "audit_dashboard/template.html"]:
-              try:
-                  with open(html_file, "r") as f:
-                      content = f.read()
-              except FileNotFoundError:
-                  continue
-              # Check for conflict markers
-              if "<<<<<<" in content or ">>>>>>>" in content:
-                  errors.append(f"{html_file}: git conflict markers found!")
-              # Check for TDZ: variable used before let/const declaration
-              scripts = re.findall(r'<script[^>]*>(.*?)</script>', content, re.DOTALL)
-              for i, script in enumerate(scripts):
-                  lets = [(m.start(), m.group(1)) for m in re.finditer(r'\blet\s+(\w+)', script)]
-                  consts = [(m.start(), m.group(1)) for m in re.finditer(r'\bconst\s+(\w+)', script)]
-                  # Check for unmatched braces
-                  opens = script.count('{')
-                  closes = script.count('}')
-                  if opens != closes:
-                      errors.append(f"{html_file} script#{i}: unmatched braces ({opens} open, {closes} close)")
-              # Check for onclick quote escaping issues
-              bad_onclick = re.findall(r"html\s*\+=\s*'[^']*onclick[^']*'[a-z]", content)
-              if bad_onclick:
-                  errors.append(f"{html_file}: possible broken onclick string quoting")
-          if errors:
-              print("❌ JavaScript validation FAILED:")
-              for e in errors:
-                  print(f"  - {e}")
-              sys.exit(1)
-          else:
-              print("✅ JavaScript validation passed")
-          PYEOF
+          node -e "
+          const fs = require('fs');
+          const files = ['audit_dashboard/index.html', 'audit_dashboard/template.html'];
+          let errors = 0;
+          for (const file of files) {
+            if (!fs.existsSync(file)) continue;
+            const html = fs.readFileSync(file, 'utf8');
+            // Check for git conflict markers
+            if (html.includes('<<<<<<<') || html.includes('>>>>>>>')) {
+              console.error(file + ': git conflict markers found!');
+              errors++;
+            }
+            // Extract and syntax-check all script blocks
+            const regex = /<script[^>]*>([\s\S]*?)<\/script>/g;
+            let m, i = 0;
+            while ((m = regex.exec(html)) !== null) {
+              try {
+                new Function(m[1]);
+              } catch (e) {
+                console.error(file + ' script#' + i + ': ' + e.message);
+                errors++;
+              }
+              i++;
+            }
+          }
+          if (errors > 0) { console.error(errors + ' error(s) found'); process.exit(1); }
+          console.log('JS validation passed for all dashboard files');
+          "
 
       - name: Commit updated data
         run: |
