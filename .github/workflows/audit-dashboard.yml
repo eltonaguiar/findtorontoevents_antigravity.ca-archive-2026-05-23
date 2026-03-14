@@ -187,6 +187,24 @@ jobs:
                           ftp.storbinary(f"STOR {page}", f)
                       print(f"Uploaded {p.stat().st_size} bytes to findtorontoevents.ca/audit/{page}")
 
+              # Deploy KIMI genome data files (referenced by kimi_top_picks.html)
+              try:
+                  ftp.cwd(f"/{SITE_ROOT}")
+                  for d in ["genome", "genome/data"]:
+                      try:
+                          ftp.mkd(d)
+                      except Exception:
+                          pass
+                  ftp.cwd(f"/{SITE_ROOT}/genome/data")
+                  for kf in ["kimi_best_3_current.json", "kimi_top_picks_dashboard.json"]:
+                      kp = Path(f"genome/data/{kf}")
+                      if kp.exists():
+                          with open(kp, "rb") as f:
+                              ftp.storbinary(f"STOR {kf}", f)
+                          print(f"Uploaded {kp.stat().st_size} bytes to genome/data/{kf}")
+              except Exception as e:
+                  print(f"KIMI genome data deploy failed (non-fatal): {e}")
+
               # Also deploy all-dashboards.html to investments/
               dash = Path("investments/all-dashboards.html")
               if dash.exists():
