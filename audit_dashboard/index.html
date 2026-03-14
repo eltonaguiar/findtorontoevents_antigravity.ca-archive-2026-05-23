@@ -2121,7 +2121,14 @@ function renderPicks() {
     if (age > 48 && Math.abs(pnl) < 1) return false;
     return true;
   });
-  // ── Market Regime Detection ──
+  // Filter out picks with garbage entry prices BEFORE regime detection (prevents outlier skew)
+  activePicks = activePicks.filter(p => {
+    const entry = parseFloat(p.entry_price) || 0;
+    if (entry <= 0) return false;  // No entry price = useless for tracking
+    if (entry > 1000000) return false;  // $1M+ entry = broken system (mercury2_fast etc)
+    return true;
+  });
+  // ── Market Regime Detection (fixed: uses cleaned data + capped PnL + median) ──
   // Detect regime from aggregate PnL of active crypto LONG picks.
   // If most LONGs are losing, market is bearish. Score penalizes LONG-only systems accordingly.
   const _cryptoLongs = activePicks.filter(p => {
@@ -2129,21 +2136,18 @@ function renderPicks() {
     const ac = (p.asset_class||'').toUpperCase();
     return (d === 'LONG' || d === 'BUY') && (ac === 'CRYPTO' || (p.symbol||'').includes('USD'));
   });
-  const _longPnls = _cryptoLongs.map(p => p.pnl_pct ?? 0).filter(v => v !== 0);
+  // Cap individual PnL at ±50% to prevent outlier skew (stale picks with 1000%+ PnL)
+  const _longPnls = _cryptoLongs.map(p => Math.max(-50, Math.min(50, p.pnl_pct ?? 0))).filter(v => v !== 0);
+  // Use MEDIAN instead of mean — resistant to outliers
+  const _sortedPnls = [..._longPnls].sort((a,b) => a - b);
+  const _medianLongPnl = _sortedPnls.length >= 5 ? _sortedPnls[Math.floor(_sortedPnls.length / 2)] : null;
   const _avgLongPnl = _longPnls.length >= 5 ? _longPnls.reduce((a,b) => a+b, 0) / _longPnls.length : null;
   const _pctLongsLosing = _longPnls.length >= 5 ? _longPnls.filter(v => v < 0).length / _longPnls.length : 0;
-  // Regime: BEARISH if >65% of longs losing or avg PnL < -2%, CHOPPY if >50% losing, UNKNOWN if insufficient data, else BULLISH
-  window._marketRegime = _avgLongPnl === null ? 'UNKNOWN'
-    : _pctLongsLosing > 0.65 || _avgLongPnl < -2 ? 'BEARISH'
-    : _pctLongsLosing > 0.50 || _avgLongPnl < -0.5 ? 'CHOPPY' : 'BULLISH';
-
-  // Filter out picks with garbage entry prices (broken systems)
-  activePicks = activePicks.filter(p => {
-    const entry = parseFloat(p.entry_price) || 0;
-    if (entry <= 0) return false;  // No entry price = useless for tracking
-    if (entry > 1000000) return false;  // $1M+ entry = broken system (mercury2_fast etc)
-    return true;
-  });
+  // Regime uses median (outlier-resistant): BEARISH if >65% losing OR median < -2%, CHOPPY if >50% losing, else BULLISH
+  const _regimePnl = _medianLongPnl ?? _avgLongPnl;
+  window._marketRegime = _regimePnl === null ? 'UNKNOWN'
+    : _pctLongsLosing > 0.65 || _regimePnl < -2 ? 'BEARISH'
+    : _pctLongsLosing > 0.50 || _regimePnl < -0.5 ? 'CHOPPY' : 'BULLISH';
   // Filter out BLOCKED systems — proven losers that should never appear as recommendations
   activePicks = activePicks.filter(p => !isBlockedSystem(p.source_system));
   // Proven-only filter: if the user clicked "★ Proven Only", only show picks from proven/reliable systems
@@ -2306,13 +2310,14 @@ function renderPicks() {
   // Regime banner
   const regimeColor = _marketRegime === 'BEARISH' ? '#ef4444' : _marketRegime === 'CHOPPY' ? '#f59e0b' : _marketRegime === 'UNKNOWN' ? '#6b7280' : '#22c55e';
   const regimeIcon = _marketRegime === 'BEARISH' ? '🔴' : _marketRegime === 'CHOPPY' ? '🟡' : _marketRegime === 'UNKNOWN' ? '⚪' : '🟢';
+  const _displayPnl = (_regimePnl??0).toFixed(2);
   const regimeTip = _marketRegime === 'BEARISH'
-    ? `${_pctLongsLosing > 0 ? Math.round(_pctLongsLosing*100) : 0}% of LONGs are losing (avg ${(_avgLongPnl??0).toFixed(2)}%). LONG picks penalized -30%. Consider SHORT or cash.`
+    ? `${_pctLongsLosing > 0 ? Math.round(_pctLongsLosing*100) : 0}% of LONGs are losing (median ${_displayPnl}%). LONG picks penalized -30%. Consider SHORT or cash.`
     : _marketRegime === 'CHOPPY'
-    ? `${_pctLongsLosing > 0 ? Math.round(_pctLongsLosing*100) : 0}% of LONGs are losing (avg ${(_avgLongPnl??0).toFixed(2)}%). LONG picks penalized -15%. Mixed signals.`
+    ? `${_pctLongsLosing > 0 ? Math.round(_pctLongsLosing*100) : 0}% of LONGs are losing (median ${_displayPnl}%). LONG picks penalized -15%. Mixed signals.`
     : _marketRegime === 'UNKNOWN'
     ? `Insufficient data — need ≥5 active LONG picks with non-zero PnL to detect regime. No scoring penalty applied.`
-    : `LONGs performing well (avg ${(_avgLongPnl??0).toFixed(2)}%). Trending bullish.`;
+    : `LONGs performing well (median ${_displayPnl}%). Trending bullish.`;
   const regimeBanner = `<div style="background:${regimeColor}15;border:1px solid ${regimeColor}55;border-radius:8px;padding:8px 14px;margin-bottom:12px;display:flex;align-items:center;gap:8px;font-size:13px"><span style="font-size:16px">${regimeIcon}</span><span style="color:${regimeColor};font-weight:600">Market Regime: ${_marketRegime}</span><span style="color:#9ca3af">— ${regimeTip}</span></div>`;
 
   el('tab-active').innerHTML = regimeBanner + warningSection + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}</h2>` + picksTable(activePicks, activeCols);

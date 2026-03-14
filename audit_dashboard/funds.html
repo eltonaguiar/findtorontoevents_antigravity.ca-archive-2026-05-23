@@ -1024,18 +1024,24 @@ function renderLivePicks() {
     return true;
   });
 
-  // Market Regime Detection (same as audit dashboard)
+  // Market Regime Detection (fixed: uses cleaned data + capped PnL + median)
   const _cryptoLongs = allPicks.filter(p => {
     const d = (p.direction||'').toUpperCase();
     const ac = (p.asset_class||'').toUpperCase();
     return (d === 'LONG' || d === 'BUY') && (ac === 'CRYPTO' || (p.symbol||'').includes('USD'));
   });
-  const _longPnls = _cryptoLongs.map(p => p._livePnl ?? p.pnl_pct ?? 0).filter(v => v !== 0);
+  // Cap individual PnL at ±50% to prevent outlier skew (stale picks with 1000%+ PnL)
+  const _longPnls = _cryptoLongs.map(p => Math.max(-50, Math.min(50, p._livePnl ?? p.pnl_pct ?? 0))).filter(v => v !== 0);
+  // Use MEDIAN instead of mean — resistant to outliers
+  const _sortedPnls = [..._longPnls].sort((a,b) => a - b);
+  const _medianLongPnl = _sortedPnls.length >= 5 ? _sortedPnls[Math.floor(_sortedPnls.length / 2)] : null;
   const _avgLongPnl = _longPnls.length >= 5 ? _longPnls.reduce((a,b) => a+b, 0) / _longPnls.length : null;
   const _pctLongsLosing = _longPnls.length >= 5 ? _longPnls.filter(v => v < 0).length / _longPnls.length : 0;
-  _marketRegime = _avgLongPnl === null ? 'UNKNOWN'
-    : _pctLongsLosing > 0.65 || _avgLongPnl < -2 ? 'BEARISH'
-    : _pctLongsLosing > 0.50 || _avgLongPnl < -0.5 ? 'CHOPPY' : 'BULLISH';
+  // Regime uses median (outlier-resistant): BEARISH if >65% losing OR median < -2%, CHOPPY if >50% losing, else BULLISH
+  const _regimePnl = _medianLongPnl ?? _avgLongPnl;
+  _marketRegime = _regimePnl === null ? 'UNKNOWN'
+    : _pctLongsLosing > 0.65 || _regimePnl < -2 ? 'BEARISH'
+    : _pctLongsLosing > 0.50 || _regimePnl < -0.5 ? 'CHOPPY' : 'BULLISH';
 
   // Detect conflicts (same symbol, opposing direction)
   const _conflictSymbols = new Set();
@@ -1140,13 +1146,14 @@ function renderLivePicks() {
   if (regimeBanner) {
     const regimeColor = _marketRegime === 'BEARISH' ? '#ef4444' : _marketRegime === 'CHOPPY' ? '#f59e0b' : _marketRegime === 'UNKNOWN' ? '#6b7280' : '#22c55e';
     const regimeIcon = _marketRegime === 'BEARISH' ? '🔴' : _marketRegime === 'CHOPPY' ? '🟡' : _marketRegime === 'UNKNOWN' ? '⚪' : '🟢';
+    const _displayPnl = (_regimePnl??0).toFixed(2);
     const regimeTip = _marketRegime === 'BEARISH'
-      ? `${Math.round(_pctLongsLosing*100)}% of LONGs losing (avg ${(_avgLongPnl??0).toFixed(2)}%). LONG picks penalized -30%.`
+      ? `${Math.round(_pctLongsLosing*100)}% of LONGs losing (median ${_displayPnl}%). LONG picks penalized -30%.`
       : _marketRegime === 'CHOPPY'
-      ? `${Math.round(_pctLongsLosing*100)}% of LONGs losing (avg ${(_avgLongPnl??0).toFixed(2)}%). LONG picks penalized -15%.`
+      ? `${Math.round(_pctLongsLosing*100)}% of LONGs losing (median ${_displayPnl}%). LONG picks penalized -15%.`
       : _marketRegime === 'UNKNOWN'
       ? `Insufficient data — need ≥5 active LONG picks with non-zero PnL. No penalty applied.`
-      : `LONGs performing well (avg ${(_avgLongPnl??0).toFixed(2)}%). Trending bullish.`;
+      : `LONGs performing well (median ${_displayPnl}%). Trending bullish.`;
     regimeBanner.style.display = 'block';
     regimeBanner.innerHTML = `<div style="background:${regimeColor}15;border:1px solid ${regimeColor}55;border-radius:8px;padding:8px 14px;margin-bottom:12px;display:flex;align-items:center;gap:8px;font-size:13px"><span style="font-size:16px">${regimeIcon}</span><span style="color:${regimeColor};font-weight:600">Market Regime: ${_marketRegime}</span><span style="color:#9ca3af">— ${regimeTip}</span></div>`;
   }
