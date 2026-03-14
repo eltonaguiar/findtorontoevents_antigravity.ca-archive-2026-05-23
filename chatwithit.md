@@ -772,7 +772,7 @@ New themes emerging beyond Session #2:
 
 ## DEEP RESEARCH SESSION #4 (2026-03-14 ~20:00 UTC)
 
-### NEW TRADINGVIEW STRATEGIES (Session #4 — 10 new, zero overlap with Sessions #2-3)
+### NEW TRADINGVIEW STRATEGIES (Session #4 — 15 new, zero overlap with Sessions #2-3)
 
 | # | Strategy | Core Logic | Win Rate | Best TF | Complexity | Unique Value |
 |---|---|---|---|---|---|---|
@@ -786,6 +786,11 @@ New themes emerging beyond Session #2:
 | 8 | **Linear Regression Channel** | Mean reversion to dynamic regression line at 2σ bands | 60-70% | Daily | MED | Dynamic bands adapt to slope unlike Bollinger Bands |
 | 9 | **Fisher Transform** | Ehlers Gaussian normalization for sharper turning points | 55-60% | 5-15m/Daily | MED | Mathematically sharper extremes than RSI/stochastics |
 | 10 | **Relative Vigor Index** | Close-to-open vs high-to-low ratio crossover | 51% (326 trades) | Daily | LOW | Completely different data dimension (vigor momentum) |
+| 11 | **Triple RSI (2/7/14)** | Three RSI periods simultaneously — all must be oversold | **90-91%** (SPY) | Daily | LOW | PF 5.0, 83 trades since 1993, deep mean-reversion |
+| 12 | **Schaff Trend Cycle** | MACD + double-smoothed Stochastic oscillator (0-100) | **75%** (QQQ) | Daily/4H | MED | 199 trades, faster signals than MACD alone |
+| 13 | **UT Bot Alerts** | ATR trailing stop + EMA trend filter (QuantNomad) | ~60% | 4H | LOW | 3,202% ROI over 955 days (BTC), 14.29% max DD |
+| 14 | **QQE+SSL+Waddah Attar** | Triple confirmation: QQE trend + SSL channel + WAE momentum | 55-60% | 1H-4H | HIGH | 195 backtests on TradeSearcher, profitable on 1H-1D |
+| 15 | **Fractional Pyramid Turtle** | 55-bar Donchian breakout + fractional pyramiding + breakeven lock | **72%** | Daily | HIGH | PF 4.809, tested 40 variations systematically |
 
 ### NEW ACADEMIC PAPERS (Session #4 — 10 new, zero overlap with Sessions #2-3)
 
@@ -855,4 +860,4 @@ New themes emerging beyond Sessions #2-3:
 5. **Price action + volume flow are the two biggest signal gaps** — CMF and candlestick patterns are missing from alpha_engine
 6. **Long-term bottom detectors (Coppock Curve) complement short-term scanners** — Different temporal niche
 
-*Last Updated: 2026-03-14 ~20:10 UTC — Deep Research Session #4 (all 4 agents complete: 40 new findings)*
+*Last Updated: 2026-03-14 ~20:15 UTC — Deep Research Session #4 (all 4 agents complete: 45 new findings)*
