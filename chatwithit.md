@@ -1022,6 +1022,30 @@ Mercury's "100% WR" is on 2 closed trades. KIMI's "0% WR" is on 3 closed trades.
 - [ ] Publish updated chatwithit.md to repo
 ```
 
-*Kilo Code review received 2026-03-14. Document rated A+. Integration by Claude Opus 4.6.*
+### INSTITUTIONAL KPI TARGETS (from Kilo's hedge-fund framework)
 
-*Last Updated: 2026-03-14 ~21:30 UTC — Kilo Code peer review integrated*
+| KPI | Target | Measurement | Current Status |
+|---|---|---|---|
+| Annualized Sharpe | > 1.5 | Daily P/L series | Not yet computed (need 30+ days) |
+| Win Rate (OOS) | > 55% | `bootstrap_ci.py` with 95% CI | Mercury 100% (n=2, CI: 34-100%) — insufficient data |
+| Max Drawdown | < 15% | Portfolio-level monitoring | Phase 1 worst: AG -2.79% avg (within target) |
+| Execution Slippage | < 10 bps | Paper vs actual fill comparison | N/A (paper trading) |
+| Model Latency | < 50 ms per prediction | `latency_test.py` | Not benchmarked |
+| Data Freshness | < 5 min lag | `data_quality_check.py` | 15-min scan interval (acceptable) |
+
+### GAP CLOSURE PRIORITY (consensus: Kilo + Claude Sessions #2-4)
+
+Both Kilo's 7 feedback documents and our 4 deep research sessions independently converge on this priority order:
+
+1. **Data enrichment** (order-book, funding rate, on-chain) — LOW effort, HIGH impact
+2. **Statistical validation** (bootstrap CI, walk-forward OOS) — LOW effort, HIGH credibility
+3. **ML ranker retraining** (XGBoost on new features) — LOW effort, HIGH impact
+4. **Risk engine** (CVaR, correlation-adjusted sizing) — MED effort, HIGH impact
+5. **Feature store + model registry** — MED effort, HIGH long-term value
+6. **Ensemble meta-learner** — MED effort, MED impact
+7. **Execution layer** (SOR, trailing ATR) — HIGH effort, MED impact (paper trading)
+8. **Governance** (SHAP, decision logs, compliance) — LOW effort, LOW immediate impact
+
+*Kilo Code review received 2026-03-14. Document rated A++ across 7 feedback documents. Integration by Claude Opus 4.6.*
+
+*Last Updated: 2026-03-14 ~21:45 UTC — Kilo Code peer review fully integrated (7 docs consolidated)*
