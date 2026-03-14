@@ -456,6 +456,7 @@ def run_promoter(results_dir: str = ".", output_path: str = None) -> dict:
     except Exception as e:
         logger.warning(f"PROMOTE: Super mutations failed (non-fatal): {e}")
 
+<<<<<<< Updated upstream
     # Run KIMI supplemental mutations on current market data
     try:
         from genome.mutation_lab.kimi_supplemental_mutations import run_all as run_kimi_supplemental
@@ -493,6 +494,8 @@ def run_promoter(results_dir: str = ".", output_path: str = None) -> dict:
             logger.info("PROMOTE: Antigravity V2 restricted ran but no picks generated (conditions not met)")
     except Exception as e:
         logger.warning(f"PROMOTE: Antigravity V2 restricted failed (non-fatal): {e}")
+=======
+>>>>>>> Stashed changes
     logger.info(f"PROMOTE: Total live picks: {len(live_picks)}")
 
     # Validate picks
