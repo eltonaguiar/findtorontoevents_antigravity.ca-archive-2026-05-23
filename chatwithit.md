@@ -827,7 +827,7 @@ New themes emerging beyond Session #2:
 | 14 | **SparseEA-AGDS** | Dynamic variable scoring — focuses evolution on parameters that matter | Outperforms 5 MOEAs | MED | Most indicator params are noise; this finds the signal (Sci Reports 2025) |
 | 15 | **Vectorial GP** | Process entire price series as vectors, not point-by-point | Beats standard GP 7yr+ | MED | Native OHLCV window processing (GECCO 2025, arXiv:2504.05418) |
 
-### NEW DATA SOURCES (Session #4 — 10 new, zero overlap with Sessions #2-3)
+### NEW DATA SOURCES (Session #4 — 15 new, zero overlap with Sessions #2-3)
 
 | # | Source | Data Provided | Free Tier | Signal Value | Complexity |
 |---|---|---|---|---|---|
@@ -841,6 +841,11 @@ New themes emerging beyond Session #2:
 | 8 | **[FCS API](https://fcsapi.com/)** | Forex/crypto/stock unified API, pivot points, technicals | 500 calls/month | MEDIUM | LOW |
 | 9 | **[AWS Public Blockchain](https://registry.opendata.aws/aws-public-blockchain/)** | Raw on-chain data (BTC/ETH/ARB/XRP) as Parquet in S3 | Free S3, pay Athena ~$5/TB | MED-HIGH | HIGH |
 | 10 | **[Blocknative](https://www.blocknative.com/explorer)** | ETH mempool pre-chain data, pending TX, gas predictions | Free explorer + API tier | MED-HIGH | HIGH |
+| 11 | **[CoinMetrics Community](https://community-api.coinmetrics.io/v4)** | 33 free metrics: MVRV, exchange flows, hash rate, active addrs | NO KEY needed, 1.6 RPS | **VERY HIGH** | LOW |
+| 12 | **[Flipside Crypto SQL](https://flipsidecrypto.xyz)** | SQL queries on 40+ blockchains — build ANY on-chain metric | Free key, generous limits | **VERY HIGH** | MED |
+| 13 | **[TheGraph/Uniswap](https://thegraph.com/studio)** | DEX liquidity, volume, swap data via GraphQL | 100K queries/month free | HIGH | MED |
+| 14 | **[BitInfoCharts](https://bitinfocharts.com)** | Rich list, NVT, active addrs, mining profitability (scrape) | No auth, ~1 req/sec | HIGH | LOW |
+| 15 | **[Kraken Public API](https://docs.kraken.com)** | Order book (500 levels), trades, OHLC — cross-exchange signals | No auth, ~1 RPS | HIGH | LOW |
 
 ### SESSION #4 TOP IMPLEMENTATION PRIORITIES
 
@@ -865,4 +870,4 @@ New themes emerging beyond Sessions #2-3:
 5. **Price action + volume flow are the two biggest signal gaps** — CMF and candlestick patterns are missing from alpha_engine
 6. **Long-term bottom detectors (Coppock Curve) complement short-term scanners** — Different temporal niche
 
-*Last Updated: 2026-03-14 ~20:20 UTC — Deep Research Session #4 FINAL (50 new findings: 15 strategies, 10 papers, 10 data sources, 15 evolution techniques)*
+*Last Updated: 2026-03-14 ~20:25 UTC — Deep Research Session #4 FINAL (55 new findings: 15 strategies, 10 papers, 15 data sources, 15 evolution techniques)*
