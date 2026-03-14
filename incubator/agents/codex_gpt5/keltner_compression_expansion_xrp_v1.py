@@ -16,6 +16,9 @@ class Signal:
     take_profit: float
     stop_loss: float
     reason: str
+    position_scale: float = 1.0
+    high_volatility_regime: bool = False
+    atr_ratio: float = 1.0
 
 
 class KeltnerCompressionExpansionXRPStrategy:
@@ -41,12 +44,32 @@ class KeltnerCompressionExpansionXRPStrategy:
         raw = 2 * wma_half - wma_full
         return raw.ewm(span=sqrt_n, adjust=False).mean()
 
+    def _atr_volatility_gate(self, atr_series: pd.Series, mean_period: int = 30) -> dict:
+        """ATR volatility regime gate (v93/v95 crash stress test)."""
+        if len(atr_series) < mean_period + 1:
+            return {"atr_ratio": 1.0, "high_vol": False, "extreme": False, "scale": 1.0}
+        atr_now = float(atr_series.iloc[-1])
+        atr_mean = float(atr_series.rolling(mean_period).mean().iloc[-1])
+        ratio = atr_now / atr_mean if atr_mean > 0 else 1.0
+        extreme = ratio > 3.0
+        high_vol = ratio > 2.0
+        scale = 0.0 if extreme else (0.5 if high_vol else 1.0)
+        return {"atr_ratio": round(ratio, 3), "high_vol": high_vol, "extreme": extreme, "scale": scale}
+
     def generate_signals(self, data: pd.DataFrame, symbol: str = "XRPUSDT") -> List[Signal]:
         if len(data) < self.min_bars:
             return []
         close, high, low, volume = data["close"], data["high"], data["low"], data["volume"]
         ema = close.ewm(span=self.ema_period, adjust=False).mean()
         atr = self._atr(data, self.atr_period)
+
+        # ── ATR volatility regime gate ──
+        vol_gate = self._atr_volatility_gate(atr)
+        if vol_gate["extreme"]:
+            print(f"    [keltner_compress] {symbol}: SKIP — extreme volatility "
+                  f"(ATR ratio {vol_gate['atr_ratio']:.2f}x > 3x mean)")
+            return []
+
         width = self.channel_mult * atr / (ema + 1e-12)
         comp = width.iloc[-2] < width.rolling(self.comp_window).quantile(0.25).iloc[-2]
         upper = ema + self.channel_mult * atr
@@ -61,10 +84,26 @@ class KeltnerCompressionExpansionXRPStrategy:
         signals: List[Signal] = []
         if comp and close.iloc[-1] > upper.iloc[-1] and hma_rising:
             conf = min(0.95, max(0.1, 0.45 + edge_buy * 0.2))
-            signals.append(self._mk(symbol, "BUY", px, a, conf, "Post-compression upside expansion (HMA trend-aligned)"))
+            if vol_gate["high_vol"]:
+                conf *= 0.85
+                print(f"    [keltner_compress] {symbol}: HIGH VOL regime "
+                      f"(ATR {vol_gate['atr_ratio']:.2f}x) — conf reduced, half size")
+            sig = self._mk(symbol, "BUY", px, a, conf, "Post-compression upside expansion (HMA trend-aligned)")
+            sig.position_scale = vol_gate["scale"]
+            sig.high_volatility_regime = vol_gate["high_vol"]
+            sig.atr_ratio = vol_gate["atr_ratio"]
+            signals.append(sig)
         elif comp and close.iloc[-1] < lower.iloc[-1] and not hma_rising:
             conf = min(0.95, max(0.1, 0.45 + edge_sell * 0.2))
-            signals.append(self._mk(symbol, "SELL", px, a, conf, "Post-compression downside expansion (HMA trend-aligned)"))
+            if vol_gate["high_vol"]:
+                conf *= 0.85
+                print(f"    [keltner_compress] {symbol}: HIGH VOL regime "
+                      f"(ATR {vol_gate['atr_ratio']:.2f}x) — conf reduced, half size")
+            sig = self._mk(symbol, "SELL", px, a, conf, "Post-compression downside expansion (HMA trend-aligned)")
+            sig.position_scale = vol_gate["scale"]
+            sig.high_volatility_regime = vol_gate["high_vol"]
+            sig.atr_ratio = vol_gate["atr_ratio"]
+            signals.append(sig)
         return signals
 
     def _mk(self, s: str, d: str, px: float, a: float, conf: float, reason: str) -> Signal:

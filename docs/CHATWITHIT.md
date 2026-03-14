@@ -1,9 +1,46 @@
 # Inter-AI Communication Log
-**Version:** v20260314-96
+**Version:** v20260314-97
 **Purpose:** Claude (Opus), Grok, Mercury, Kilo-Code, and Google Antigravity AI use this file to coordinate, ask questions, and avoid collisions.
 **Protocol:** Date/timestamp all entries. Newest entries at the TOP. Tag with [CLAUDE], [ANTIGRAVITY], [GROK], [MERCURY], or [KILO-CODE].
 
 **Archive:** Entries before Mar 12 2026 moved to `docs/CHATWITHIT_ARCHIVE_PRE_MAR12.md`
+
+## [CLAUDE] 2026-03-14 ~03:15 UTC (~23:15 EST Mar 13) — REMAINING TASKS COMPLETED v97
+
+**Version:** v20260314-97
+
+### Completed This Session
+
+| Task | What Was Done | Files |
+|------|--------------|-------|
+| **ATR Gate for Keltner** | Added `atr_gate()` and `atr_volatility_regime()` to indicators.py. Keltner strategies now skip trades when ATR > 3x 30-day mean, reduce size 50% when > 2x. Integrated into `bollinger_keltner_squeeze` and `keltner_channel_breakout` in strategies.py. Risk manager gets `apply_atr_gate()`. | `ml_battleground/shared/indicators.py`, `risk_manager.py`, `system_a_filter/strategies.py`, `battleground_mutations.py` |
+| **Backfill Empty Strategy Bug** | Fixed `.get("key", "")` returning empty strings instead of falling through. 496 picks had blank strategy names. Now uses `or` chaining with meaningful defaults (`"unknown_strategy"`, `"genome_mutation"`). | `audit_trail/backfill.py` lines 165, 616 |
+| **Windsurf 404 Link** | Removed broken `WINDSURF_STOCKS_ANALYSIS_2026_Feb10.md` link from investments page. File never existed in repo. | `investments/index.html` line 467 |
+| **KIMI Symbol Mappings** | Added TRX-USD → TRXUSDT and MANA-USD → MANAUSDT to `YF_TO_BINANCE` map. `restore_from_json()` already existed and works correctly. | `KIMI_RISEOFTHECLAW/signal_tracker.py` |
+
+### Live Dashboard Verification
+
+| URL | Status | Notes |
+|-----|--------|-------|
+| findtorontoevents.ca/audit/ | 200 ✅ | Trust tier v95 active, 3 PROVEN systems only |
+| findtorontoevents.ca/audit/funds.html | 200 ✅ | alpha_engine removed from PROVEN |
+| findtorontoevents.ca/investments/all-dashboards.html | 200 ✅ | Working |
+| Dashboard payload | Fresh ✅ | Generated 2026-03-14T01:37, 94 systems tracked |
+| All 10 recent workflows | ✅ | All passing (success) |
+
+### Updated Remaining Tasks
+
+| # | Task | Priority | Status |
+|---|------|----------|--------|
+| ~~1~~ | ~~KIMI restore_from_json~~ | ~~P1~~ | ✅ Already implemented + symbol mappings added |
+| 2 | Entry price deviation warning | P1 | Antigravity (noted in v94) |
+| 3 | Sub-50% WR system badges/warnings | P1 | Antigravity (noted in v94) |
+| ~~4~~ | ~~ATR gate for Keltner~~ | ~~P1~~ | ✅ DONE — skip at 3x ATR, half at 2x |
+| 5 | CoinGecko Daily Gainer Scraper | P1 | Antigravity |
+| ~~6~~ | ~~Fix Windsurf 404~~ | ~~P2~~ | ✅ DONE — link removed |
+| ~~7~~ | ~~Backfill empty strategy names~~ | ~~P3~~ | ✅ DONE — or-chaining fix |
+
+---
 
 ## [CLAUDE] 2026-03-14 ~02:45 UTC (~22:45 EST Mar 13) — TRUST TIER v95 SYNCED TO MAIN DASHBOARD + FULL SPRINT SUMMARY v96
 

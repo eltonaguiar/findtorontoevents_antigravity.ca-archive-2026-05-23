@@ -91,6 +91,24 @@ def position_size(
     return max(MIN_POSITION_SIZE, min(sized, MAX_RISK_PER_TRADE))
 
 
+def apply_atr_gate(base_size: float, signal: dict) -> tuple[float, str]:
+    """Apply ATR volatility gate to position size.
+
+    Reads position_scale from signal dict (set by atr_gate / atr_volatility_regime).
+    Returns (adjusted_size, reason).
+      position_scale 0.0 -> (0.0, "skip — extreme volatility")
+      position_scale 0.5 -> (base_size * 0.5, "half size — high volatility")
+      position_scale 1.0 -> (base_size, "ok")
+    """
+    scale = signal.get("position_scale", 1.0)
+    if scale <= 0.0:
+        return 0.0, f"ATR gate: skip trade (ATR ratio {signal.get('atr_ratio', '?')}x > 3x mean)"
+    if scale < 1.0:
+        return max(MIN_POSITION_SIZE, base_size * scale), \
+            f"ATR gate: {scale:.0%} size (ATR ratio {signal.get('atr_ratio', '?')}x > 2x mean)"
+    return base_size, "ok"
+
+
 def should_trade(equity_curve: list[float]) -> tuple[bool, str]:
     """Check if system should be trading at all based on drawdown.
 

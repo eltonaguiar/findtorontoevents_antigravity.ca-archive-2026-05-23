@@ -236,6 +236,15 @@ def bollinger_keltner_squeeze(df: pd.DataFrame, pair: str) -> list[dict]:
     if len(bb_upper) < 5:
         return []
 
+    # ── ATR volatility regime gate (v93/v95 crash stress test) ──
+    # Keltner WR drops 72.9% -> 42.1% during crashes.
+    # ATR > 2x mean -> half size; ATR > 3x -> skip entirely.
+    vol_regime = ind.atr_volatility_regime(high, low, close)
+    if vol_regime["extreme_volatility"]:
+        print(f"    [bb_keltner_squeeze] {pair}: SKIP — extreme volatility "
+              f"(ATR ratio {vol_regime['atr_ratio']:.2f}x > 3x mean)")
+        return []
+
     # Check squeeze: BB inside Keltner
     squeeze = (bb_upper < kc_upper) & (bb_lower > kc_lower)
 
@@ -258,12 +267,20 @@ def bollinger_keltner_squeeze(df: pd.DataFrame, pair: str) -> list[dict]:
     atr_val = ind.atr(high, low, close)
     confidence = min(0.80, 0.55 + squeeze_count * 0.02)
 
+    if vol_regime["high_volatility_regime"]:
+        confidence *= 0.85
+        print(f"    [bb_keltner_squeeze] {pair}: HIGH VOL regime "
+              f"(ATR {vol_regime['atr_ratio']:.2f}x) — conf reduced, half size")
+
     if curr_price > prev_price:
         return [_base_signal(
             "bollinger_keltner_squeeze", pair, "BUY", curr_price, confidence,
             f"Squeeze release after {squeeze_count} bars, bullish breakout",
             atr_value=float(atr_val.iloc[-1]),
             squeeze_bars=squeeze_count,
+            position_scale=vol_regime["position_scale"],
+            high_volatility_regime=vol_regime["high_volatility_regime"],
+            atr_ratio=vol_regime["atr_ratio"],
         )]
     else:
         return [_base_signal(
@@ -271,6 +288,9 @@ def bollinger_keltner_squeeze(df: pd.DataFrame, pair: str) -> list[dict]:
             f"Squeeze release after {squeeze_count} bars, bearish breakout",
             atr_value=float(atr_val.iloc[-1]),
             squeeze_bars=squeeze_count,
+            position_scale=vol_regime["position_scale"],
+            high_volatility_regime=vol_regime["high_volatility_regime"],
+            atr_ratio=vol_regime["atr_ratio"],
         )]
 
 
@@ -903,6 +923,15 @@ def keltner_channel_breakout(df: pd.DataFrame, pair: str) -> list[dict]:
     atr_val = ind.atr(df["High"], df["Low"], df["Close"], 14)
     atr_now = float(atr_val.iloc[-1]) if len(atr_val) > 0 else c * 0.02
 
+    # ── ATR volatility regime gate (v93/v95 crash stress test) ──
+    # Keltner WR drops 72.9% -> 42.1% during crashes.
+    # ATR > 2x mean -> half size; ATR > 3x -> skip entirely.
+    vol_regime = ind.atr_volatility_regime(df["High"], df["Low"], df["Close"])
+    if vol_regime["extreme_volatility"]:
+        print(f"    [keltner_breakout] {pair}: SKIP — extreme volatility "
+              f"(ATR ratio {vol_regime['atr_ratio']:.2f}x > 3x mean)")
+        return []
+
     upper_kc = ema20 + 2.0 * atr_now
     lower_kc = ema20 - 2.0 * atr_now
 
@@ -919,19 +948,33 @@ def keltner_channel_breakout(df: pd.DataFrame, pair: str) -> list[dict]:
     # Bullish breakout: price closes above upper Keltner
     if c > upper_kc and rsi_val > 50:
         confidence = min(0.75, 0.55 + (c - upper_kc) / atr_now * 0.05 + (vol_ratio - 1.5) * 0.03)
+        if vol_regime["high_volatility_regime"]:
+            confidence *= 0.85
+            print(f"    [keltner_breakout] {pair}: HIGH VOL regime "
+                  f"(ATR {vol_regime['atr_ratio']:.2f}x) — conf reduced, half size")
         signals.append(_base_signal(
             "keltner_channel_breakout", pair, "BUY", c, confidence,
             f"Keltner breakout UP ({c:.4g} > {upper_kc:.4g}), vol={vol_ratio:.1f}x, RSI={rsi_val:.0f}",
             atr_value=atr_now, volume_ratio=vol_ratio, rsi_value=rsi_val,
+            position_scale=vol_regime["position_scale"],
+            high_volatility_regime=vol_regime["high_volatility_regime"],
+            atr_ratio=vol_regime["atr_ratio"],
         ))
 
     # Bearish breakdown: price closes below lower Keltner
     elif c < lower_kc and rsi_val < 50:
         confidence = min(0.75, 0.55 + (lower_kc - c) / atr_now * 0.05 + (vol_ratio - 1.5) * 0.03)
+        if vol_regime["high_volatility_regime"]:
+            confidence *= 0.85
+            print(f"    [keltner_breakout] {pair}: HIGH VOL regime "
+                  f"(ATR {vol_regime['atr_ratio']:.2f}x) — conf reduced, half size")
         signals.append(_base_signal(
             "keltner_channel_breakout", pair, "SELL", c, confidence,
             f"Keltner breakout DOWN ({c:.4g} < {lower_kc:.4g}), vol={vol_ratio:.1f}x, RSI={rsi_val:.0f}",
             atr_value=atr_now, volume_ratio=vol_ratio, rsi_value=rsi_val,
+            position_scale=vol_regime["position_scale"],
+            high_volatility_regime=vol_regime["high_volatility_regime"],
+            atr_ratio=vol_regime["atr_ratio"],
         ))
 
     return signals

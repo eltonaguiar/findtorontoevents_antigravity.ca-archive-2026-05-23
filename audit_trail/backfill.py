@@ -162,8 +162,8 @@ def _extract_strategy(pick):
             return str(v)
     dna = pick.get("strategy_dna")
     if isinstance(dna, dict):
-        return dna.get("strategy_id", dna.get("name", ""))
-    return ""
+        return dna.get("strategy_id") or dna.get("name") or "unknown_strategy"
+    return "unknown_strategy"
 
 
 # ── Main Backfiller ──
@@ -613,7 +613,7 @@ class Backfiller:
                 tp = _safe_float(m.get("take_profit"))
                 sl = _safe_float(m.get("stop_loss"))
                 conf = _safe_float(m.get("confidence", 0.5))
-                strategy = m.get("strategy", m.get("mutation_name", m.get("name", "")))
+                strategy = m.get("strategy") or m.get("mutation_name") or m.get("name") or "genome_mutation"
                 ts = m.get("timestamp", m.get("generated_at", m.get("created_at", "")))
                 ac = derive_asset_class_ext(sym, "genome_mutations", entry or 0)
 

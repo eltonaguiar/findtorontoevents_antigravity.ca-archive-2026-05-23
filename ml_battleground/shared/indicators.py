@@ -239,3 +239,79 @@ def linear_regression_slope(series: pd.Series, period: int = 20) -> pd.Series:
 def btc_correlation(close: pd.Series, btc_close: pd.Series, period: int = 30) -> pd.Series:
     """Rolling correlation with BTC. High correlation = move with market, low = independent alpha."""
     return close.pct_change().rolling(period).corr(btc_close.pct_change())
+
+
+def atr_gate(current_atr: float, atr_series: pd.Series, lookback: int = 30) -> float:
+    """ATR crash-protection gate for Keltner strategies.
+
+    Returns position multiplier:
+      1.0 — normal conditions
+      0.5 — high volatility (ATR > 2x 30-day mean) — reduce size 50%
+      0.0 — extreme volatility (ATR > 3x 30-day mean) — skip trade
+
+    Rationale: Keltner WR drops 72.9% -> 42.1% during crashes (v93/v95 stress test).
+    """
+    if len(atr_series) < lookback + 1 or current_atr <= 0:
+        return 1.0
+
+    mean_atr = float(atr_series.iloc[-lookback:].mean())
+    if mean_atr <= 0:
+        return 1.0
+
+    ratio = current_atr / mean_atr
+    if ratio > 3.0:
+        return 0.0
+    elif ratio > 2.0:
+        return 0.5
+    return 1.0
+
+
+def atr_volatility_regime(high: pd.Series, low: pd.Series, close: pd.Series,
+                          atr_period: int = 14, mean_period: int = 30) -> dict:
+    """
+    ATR-based volatility regime detector for crash-stress resilience.
+
+    Computes current ATR(14) and its 30-bar simple moving average.
+    Returns a dict with regime flags and position scaling.
+
+    Rationale: Keltner WR drops 72.9% -> 42.1% during crashes (v93/v95 stress test).
+    Reduce size 50% when ATR > 2x mean; skip entirely when > 3x.
+    """
+    atr_series = atr(high, low, close, atr_period)
+
+    if len(atr_series) < mean_period + 1:
+        return {
+            "atr_current": float(atr_series.iloc[-1]) if len(atr_series) > 0 else 0.0,
+            "atr_mean": 0.0,
+            "atr_ratio": 1.0,
+            "high_volatility_regime": False,
+            "extreme_volatility": False,
+            "position_scale": 1.0,
+        }
+
+    atr_current = float(atr_series.iloc[-1])
+    atr_mean = float(atr_series.rolling(mean_period).mean().iloc[-1])
+
+    if atr_mean <= 0:
+        atr_ratio = 1.0
+    else:
+        atr_ratio = atr_current / atr_mean
+
+    extreme = atr_ratio > 3.0
+    high_vol = atr_ratio > 2.0
+
+    if extreme:
+        position_scale = 0.0
+    elif high_vol:
+        position_scale = 0.5
+    else:
+        position_scale = 1.0
+
+    return {
+        "atr_current": round(atr_current, 8),
+        "atr_mean": round(atr_mean, 8),
+        "atr_ratio": round(atr_ratio, 3),
+        "high_volatility_regime": high_vol,
+        "extreme_volatility": extreme,
+        "position_scale": position_scale,
+    }

@@ -585,19 +585,39 @@ def run_mutation(mutation: dict, data: dict, symbol: str, current_price: float,
 
     # ── Keltner Channel mutations ──
     elif base == "keltner_channel_breakout":
-        kc_mult = mutation.get("kc_mult", 2.0)
-        vol_thresh = mutation.get("vol_threshold", 1.5)
-        ema20 = compute_ema(closes, 20)
-        kc_upper = ema20[-1] + kc_mult * atr_val
-        kc_lower = ema20[-1] - kc_mult * atr_val
-        vol_ratio = data["volume"][-1] / np.mean(data["volume"][-20:]) if np.mean(data["volume"][-20:]) > 0 else 1.0
-        if current_price > kc_upper and vol_ratio > vol_thresh and rsi14 > 50:
-            conf = min(0.75, 0.55 + (current_price - kc_upper) / atr_val * 0.05)
-            if conf >= min_conf:
-                picks.append(_make_pick(symbol, "BUY", current_price, atr_val,
-                                       mutation.get("tp_atr_mult", 2.5),
-                                       mutation.get("sl_atr_mult", 1.3),
-                                       conf, name, now))
+        # ATR volatility regime gate (v93/v95 crash stress test)
+        # Keltner WR drops 72.9% -> 42.1% during crashes.
+        # ATR > 2x 30-bar mean -> half size; ATR > 3x -> skip.
+        atr_series = compute_atr(data["high"], data["low"], closes)
+        atr_mean_30 = float(np.mean(atr_series[max(0, len(atr_series)-30):])) if len(atr_series) > 30 else atr_val
+        atr_ratio = atr_val / atr_mean_30 if atr_mean_30 > 0 else 1.0
+        if atr_ratio > 3.0:
+            print(f"    [mutation/{name}] {symbol}: SKIP — extreme volatility "
+                  f"(ATR ratio {atr_ratio:.2f}x > 3x mean)")
+        else:
+            kc_mult = mutation.get("kc_mult", 2.0)
+            vol_thresh = mutation.get("vol_threshold", 1.5)
+            ema20 = compute_ema(closes, 20)
+            kc_upper = ema20[-1] + kc_mult * atr_val
+            kc_lower = ema20[-1] - kc_mult * atr_val
+            vol_ratio = data["volume"][-1] / np.mean(data["volume"][-20:]) if np.mean(data["volume"][-20:]) > 0 else 1.0
+            high_vol = atr_ratio > 2.0
+            pos_scale = 0.5 if high_vol else 1.0
+            if current_price > kc_upper and vol_ratio > vol_thresh and rsi14 > 50:
+                conf = min(0.75, 0.55 + (current_price - kc_upper) / atr_val * 0.05)
+                if high_vol:
+                    conf *= 0.85
+                    print(f"    [mutation/{name}] {symbol}: HIGH VOL regime "
+                          f"(ATR {atr_ratio:.2f}x) — conf reduced, half size")
+                if conf >= min_conf:
+                    pick = _make_pick(symbol, "BUY", current_price, atr_val,
+                                     mutation.get("tp_atr_mult", 2.5),
+                                     mutation.get("sl_atr_mult", 1.3),
+                                     conf, name, now)
+                    pick["position_scale"] = pos_scale
+                    pick["high_volatility_regime"] = high_vol
+                    pick["atr_ratio"] = round(atr_ratio, 3)
+                    picks.append(pick)
 
     # ── RSI Divergence mutations ──
     elif base == "rsi_divergence":

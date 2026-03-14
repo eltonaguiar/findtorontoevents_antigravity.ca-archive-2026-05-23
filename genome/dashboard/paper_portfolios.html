@@ -136,6 +136,14 @@ function fmt(v,d=2){if(v==null||v==='')return'—';const n=parseFloat(v);return 
 function pct(v){if(v==null)return'—';const n=parseFloat(v);return isNaN(n)?v:(n<=1?n*100:n).toFixed(1)+'%'}
 function pnlClass(v){const n=parseFloat(v);return isNaN(n)?'':(n>=0?'pnl-pos':'pnl-neg')}
 function pnlSign(v){const n=parseFloat(v);if(isNaN(n))return'—';return(n>=0?'+':'')+n.toFixed(2)+'%'}
+function fmtDate(ts){
+  if(!ts||ts==='—')return'—';
+  try{
+    const d=new Date(ts);
+    if(isNaN(d.getTime()))return ts;
+    return d.toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:true})+' EST';
+  }catch{return ts;}
+}
 
 async function fetchJSON(url){
   try{const r=await fetch(url+'?t='+Date.now());if(!r.ok)return null;return await r.json();}catch{return null;}
@@ -218,7 +226,7 @@ function renderPortfolio(engine, data) {
         <td>$${fmt(h.current_price || h.current)}</td>
         <td class="${pnlClass(pnl)}">${pnlSign(pnl)}</td>
         <td>${h.strategy||'—'}</td>
-        <td style="color:var(--text-dim)">${h.opened || h.timestamp || '—'}</td>
+        <td style="color:var(--text-dim)">${fmtDate(h.opened || h.timestamp)}</td>
       </tr>`;
     }).join('');
   }
@@ -238,8 +246,8 @@ function renderPortfolio(engine, data) {
         <td>$${fmt(t.exit_price || t.exit)}</td>
         <td class="${pnlClass(pnl)}">${pnlSign(pnl)}</td>
         <td>${t.strategy||'—'}</td>
-        <td style="color:var(--text-dim)">${t.opened || '—'}</td>
-        <td style="color:var(--text-dim)">${t.closed || t.exit_date || '—'}</td>
+        <td style="color:var(--text-dim)">${fmtDate(t.opened)}</td>
+        <td style="color:var(--text-dim)">${fmtDate(t.closed || t.exit_date)}</td>
       </tr>`;
     }).join('');
   }
