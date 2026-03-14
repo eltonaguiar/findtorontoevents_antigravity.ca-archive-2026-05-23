@@ -1,336 +1,5 @@
 [
   {
-    "timestamp": "2026-03-13T13:31:46Z",
-    "status": "COMPLETE",
-    "runtime_sec": 104.5,
-    "symbols_scanned": 141,
-    "signals_found": 38,
-    "new_picks": 15,
-    "total_active_picks": 78,
-    "signal_details": [
-      {
-        "algorithm": "pairs-trading",
-        "algorithmName": "Pairs Trading (Cointegration)",
-        "tier": "TIER_1",
-        "symbol": "XLF",
-        "reason": "Spread z-score -2.04 vs XLE (cointegration reversion)",
-        "new": false
-      },
-      {
-        "algorithm": "betting-against-beta",
-        "algorithmName": "Betting Against Beta",
-        "tier": "TIER_1",
-        "symbol": "XLV",
-        "reason": "Low beta 0.44 + above 200d SMA (BAB premium)",
-        "new": false
-      },
-      {
-        "algorithm": "stoch-rsi-crypto",
-        "algorithmName": "StochRSI Scout",
-        "tier": "SCOUT",
-        "symbol": "DOT-USD",
-        "reason": "StochRSI oversold bounce: K=27.7\u2191 (threshold\u226435)",
-        "new": false
-      },
-      {
-        "algorithm": "cci-crypto-reversal",
-        "algorithmName": "CCI Reversal Scout",
-        "tier": "SCOUT",
-        "symbol": "HBAR-USD",
-        "reason": "CCI reversal: -104\u21925 (threshold=-70)",
-        "new": false
-      },
-      {
-        "algorithm": "cci-crypto-reversal",
-        "algorithmName": "CCI Reversal Scout",
-        "tier": "SCOUT",
-        "symbol": "MANA-USD",
-        "reason": "CCI reversal: -80\u2192-11 (threshold=-70)",
-        "new": false
-      },
-      {
-        "algorithm": "cci-crypto-reversal",
-        "algorithmName": "CCI Reversal Scout",
-        "tier": "SCOUT",
-        "symbol": "ENJ-USD",
-        "reason": "CCI reversal: -72\u2192-38 (threshold=-70)",
-        "new": false
-      },
-      {
-        "algorithm": "williams-r-scout",
-        "algorithmName": "Williams %R Scout",
-        "tier": "SCOUT",
-        "symbol": "MANA-USD",
-        "reason": "Williams %R reversal: -73\u2192-53 (threshold=-70)",
-        "new": false
-      },
-      {
-        "algorithm": "williams-r-scout",
-        "algorithmName": "Williams %R Scout",
-        "tier": "SCOUT",
-        "symbol": "RIOT",
-        "reason": "Williams %R reversal: -76\u2192-54 (threshold=-70)",
-        "new": true
-      },
-      {
-        "algorithm": "carry-trade-momentum",
-        "algorithmName": "Carry Trade Momentum",
-        "tier": "TIER_1",
-        "symbol": "NZDJPY=X",
-        "reason": "Carry momentum: above SMA50, 10d=0.34%, RSI 64 [strong $]",
-        "new": true
-      },
-      {
-        "algorithm": "carry-trade-momentum",
-        "algorithmName": "Carry Trade Momentum",
-        "tier": "TIER_1",
-        "symbol": "GBPJPY=X",
-        "reason": "Carry momentum: above SMA50, 10d=1.22%, RSI 68 [strong $]",
-        "new": true
-      },
-      {
-        "algorithm": "carry-trade-momentum",
-        "algorithmName": "Carry Trade Momentum",
-        "tier": "TIER_1",
-        "symbol": "AUDUSD=X",
-        "reason": "Carry momentum: above SMA50, 10d=0.36%, RSI 59 [strong $]",
-        "new": true
-      },
-      {
-        "algorithm": "options-flow-scout",
-        "algorithmName": "Options Flow Fear Contrarian",
-        "tier": "SCOUT",
-        "symbol": "SPY",
-        "reason": "Options fear spike: market PCR=0.99 (>0.9) + RSI=40.2 oversold",
-        "new": true
-      },
-      {
-        "algorithm": "stoch-rsi-scout",
-        "algorithmName": "Stochastic RSI Oversold Cross",
-        "tier": "SCOUT",
-        "symbol": "JPM",
-        "reason": "StochRSI cross: %K=7.5 crossed %D=2.9 from oversold \u00b7 RSI=35.2 \u00b7 SMA20=-4.2%",
-        "new": true
-      },
-      {
-        "algorithm": "stocktwits-bull-scout",
-        "algorithmName": "StockTwits Bull Surge",
-        "tier": "SCOUT",
-        "symbol": "BONK-USD",
-        "reason": "STSentiment: bull=100.0% \u00b7 RSI=62.3 \u00b7 vol=0.9\u00d7 \u00b7 5d=17.3%",
-        "new": true
-      },
-      {
-        "algorithm": "vol-contraction-scout",
-        "algorithmName": "Volatility Contraction Breakout (BB Squeeze + NR7)",
-        "tier": "SCOUT",
-        "symbol": "MSFT",
-        "reason": "VolContraction: BB-squeeze=3.3% \u00b7 NR5 \u00b7 price vs SMA20=-0.0% \u00b7 RSI=41.9",
-        "new": false
-      },
-      {
-        "algorithm": "vol-contraction-scout",
-        "algorithmName": "Volatility Contraction Breakout (BB Squeeze + NR7)",
-        "tier": "SCOUT",
-        "symbol": "TSLA",
-        "reason": "VolContraction: BB-squeeze=3.6% \u00b7 NR5 \u00b7 price vs SMA20=-1.9% \u00b7 RSI=43.1",
-        "new": false
-      },
-      {
-        "algorithm": "vol-contraction-scout",
-        "algorithmName": "Volatility Contraction Breakout (BB Squeeze + NR7)",
-        "tier": "SCOUT",
-        "symbol": "UBER",
-        "reason": "VolContraction: BB-squeeze=5.4% \u00b7 NR5 \u00b7 price vs SMA20=-0.4% \u00b7 RSI=44.5",
-        "new": false
-      },
-      {
-        "algorithm": "hh-hl-scout",
-        "algorithmName": "Higher-High Higher-Low Structure",
-        "tier": "SCOUT",
-        "symbol": "NFLX",
-        "reason": "HH+HL structure: HH +27.1% \u00b7 HL +-0.3% \u00b7 price -5.3% from swing high \u00b7 RSI=83.0",
-        "new": false
-      },
-      {
-        "algorithm": "call-surge-scout",
-        "algorithmName": "Options Call Volume Surge",
-        "tier": "SCOUT",
-        "symbol": "META",
-        "reason": "STOP_LOSS -4.5% (ATR stop=632.1314)",
-        "new": false
-      },
-      {
-        "algorithm": "call-surge-scout",
-        "algorithmName": "Options Call Volume Surge",
-        "tier": "SCOUT",
-        "symbol": "MSFT",
-        "reason": "Call surge: vol/OI=168.1% \u00b7 PCR=0.52 \u00b7 RSI=64.3 \u00b7 above SMA20",
-        "new": false
-      },
-      {
-        "algorithm": "call-surge-scout",
-        "algorithmName": "Options Call Volume Surge",
-        "tier": "SCOUT",
-        "symbol": "AMZN",
-        "reason": "Call surge: vol/OI=83.3% \u00b7 PCR=0.80 \u00b7 RSI=55.6 \u00b7 above SMA20",
-        "new": true
-      },
-      {
-        "algorithm": "call-surge-scout",
-        "algorithmName": "Options Call Volume Surge",
-        "tier": "SCOUT",
-        "symbol": "GOOGL",
-        "reason": "Call surge: vol/OI=112.4% \u00b7 PCR=0.54 \u00b7 RSI=45.1 \u00b7 above SMA20",
-        "new": false
-      },
-      {
-        "algorithm": "call-surge-scout",
-        "algorithmName": "Options Call Volume Surge",
-        "tier": "SCOUT",
-        "symbol": "COIN",
-        "reason": "Call surge: vol/OI=43.9% \u00b7 PCR=0.43 \u00b7 RSI=70.6 \u00b7 above SMA20",
-        "new": false
-      },
-      {
-        "algorithm": "call-surge-scout",
-        "algorithmName": "Options Call Volume Surge",
-        "tier": "SCOUT",
-        "symbol": "MSTR",
-        "reason": "Call surge: vol/OI=103.3% \u00b7 PCR=0.41 \u00b7 RSI=64.7 \u00b7 above SMA20",
-        "new": false
-      },
-      {
-        "algorithm": "call-surge-scout",
-        "algorithmName": "Options Call Volume Surge",
-        "tier": "SCOUT",
-        "symbol": "NFLX",
-        "reason": "Call surge: vol/OI=46.4% \u00b7 PCR=0.53 \u00b7 RSI=83.0 \u00b7 above SMA20",
-        "new": false
-      },
-      {
-        "algorithm": "call-surge-scout",
-        "algorithmName": "Options Call Volume Surge",
-        "tier": "SCOUT",
-        "symbol": "UBER",
-        "reason": "Call surge: vol/OI=54.6% \u00b7 PCR=0.47 \u00b7 RSI=58.6 \u00b7 above SMA20",
-        "new": false
-      },
-      {
-        "algorithm": "price-accel-scout",
-        "algorithmName": "Price Acceleration Detector",
-        "tier": "SCOUT",
-        "symbol": "SOXX",
-        "reason": "Price acceleration: vel=3.6% (5d), accel1=+2.39%, accel2=+6.54%, RSI=39.6 \u2014 momentum jerk signal",
-        "new": true
-      },
-      {
-        "algorithm": "rsi-divergence-scout",
-        "algorithmName": "RSI Bullish Divergence Reversal",
-        "tier": "SCOUT",
-        "symbol": "META",
-        "reason": "STOP_LOSS -4.5% (ATR stop=632.1314)",
-        "new": false
-      },
-      {
-        "algorithm": "rsi-divergence-scout",
-        "algorithmName": "RSI Bullish Divergence Reversal",
-        "tier": "SCOUT",
-        "symbol": "SLV",
-        "reason": "RSI bullish divergence: price 74.27 < 74.68 (lower low), RSI 58.0 > 48.7 (higher low +9.3), RSI oversold at 58.0 \u2014 momentum reversal signal",
-        "new": true
-      },
-      {
-        "algorithm": "post-earnings-rev-scout",
-        "algorithmName": "Post-Earnings Mean Reversion",
-        "tier": "SCOUT",
-        "symbol": "TSLA",
-        "reason": "Post-earnings mean rev: -3.1% drop 2d ago, RSI=48.6, vol_subsiding=True, VIX term=flat \u2014 oversold bounce setup",
-        "new": false
-      },
-      {
-        "algorithm": "post-earnings-rev-scout",
-        "algorithmName": "Post-Earnings Mean Reversion",
-        "tier": "SCOUT",
-        "symbol": "COIN",
-        "reason": "Post-earnings mean rev: -2.7% drop 2d ago, RSI=70.6, vol_subsiding=True, VIX term=flat \u2014 oversold bounce setup",
-        "new": false
-      },
-      {
-        "algorithm": "post-earnings-rev-scout",
-        "algorithmName": "Post-Earnings Mean Reversion",
-        "tier": "SCOUT",
-        "symbol": "ARKK",
-        "reason": "Post-earnings mean rev: -3.3% drop 2d ago, RSI=54.0, vol_subsiding=True, VIX term=flat \u2014 oversold bounce setup",
-        "new": false
-      },
-      {
-        "algorithm": "post-earnings-rev-scout",
-        "algorithmName": "Post-Earnings Mean Reversion",
-        "tier": "SCOUT",
-        "symbol": "SOXX",
-        "reason": "Post-earnings mean rev: -3.5% drop 2d ago, RSI=39.6, vol_subsiding=True, VIX term=flat \u2014 oversold bounce setup",
-        "new": false
-      },
-      {
-        "algorithm": "rs-breakout-scout",
-        "algorithmName": "Relative Strength Breakout",
-        "tier": "TIER_1",
-        "symbol": "COIN",
-        "reason": "RS breakout: 20d RS high=0.3049, RS 5d chg=+3.90% vs SPY, above SMA50",
-        "new": true
-      },
-      {
-        "algorithm": "crypto-fear-reversal-scout",
-        "algorithmName": "Extreme Fear Contrarian Buy",
-        "tier": "TIER_1",
-        "symbol": "ADA-USD",
-        "reason": "Extreme Fear Buy: F&G=15, RSI=51, price recovering",
-        "new": false
-      },
-      {
-        "algorithm": "london-breakout-scout",
-        "algorithmName": "London Session Breakout (Forex)",
-        "tier": "TIER_1",
-        "symbol": "GBPJPY=X",
-        "reason": "London breakout (relaxed): midpoint break, range=0.49497, ATR=0.82924",
-        "new": true
-      },
-      {
-        "algorithm": "dxy-reversal-scout",
-        "algorithmName": "DXY RSI Reversal (Forex)",
-        "tier": "TIER_1",
-        "symbol": "EURUSD=X",
-        "reason": "DXY RSI 86 overbought \u2192 EURUSD=X bounce (DXY reverting = non-USD pair rising)",
-        "new": true
-      },
-      {
-        "algorithm": "dxy-reversal-scout",
-        "algorithmName": "DXY RSI Reversal (Forex)",
-        "tier": "TIER_1",
-        "symbol": "GBPUSD=X",
-        "reason": "DXY RSI 86 overbought \u2192 GBPUSD=X bounce (DXY reverting = non-USD pair rising)",
-        "new": true
-      },
-      {
-        "algorithm": "dxy-reversal-scout",
-        "algorithmName": "DXY RSI Reversal (Forex)",
-        "tier": "TIER_1",
-        "symbol": "AUDUSD=X",
-        "reason": "DXY RSI 86 overbought \u2192 AUDUSD=X bounce (DXY reverting = non-USD pair rising)",
-        "new": true
-      },
-      {
-        "algorithm": "dxy-reversal-scout",
-        "algorithmName": "DXY RSI Reversal (Forex)",
-        "tier": "TIER_1",
-        "symbol": "NZDUSD=X",
-        "reason": "DXY RSI 86 overbought \u2192 NZDUSD=X bounce (DXY reverting = non-USD pair rising)",
-        "new": false
-      }
-    ]
-  },
-  {
     "timestamp": "2026-03-13T13:37:48Z",
     "status": "COMPLETE",
     "runtime_sec": 76.8,
@@ -10607,6 +10276,257 @@
         "tier": "TIER_1",
         "symbol": "ADA-USD",
         "reason": "BB Squeeze Breakout: bbw=0.1786 (compressed), price broke upper BB $0.2917, vol 0.5x",
+        "new": false
+      }
+    ]
+  },
+  {
+    "timestamp": "2026-03-14T23:31:54Z",
+    "status": "COMPLETE",
+    "runtime_sec": 83.9,
+    "symbols_scanned": 141,
+    "signals_found": 18,
+    "new_picks": 9,
+    "total_active_picks": 69,
+    "signal_details": [
+      {
+        "algorithm": "crypto-momentum-scout",
+        "algorithmName": "Crypto RSI Scout",
+        "tier": "SCOUT",
+        "symbol": "ATOM-USD",
+        "reason": "TIME_EXIT (5d)",
+        "new": false
+      },
+      {
+        "algorithm": "crypto-momentum-scout",
+        "algorithmName": "Crypto RSI Scout",
+        "tier": "SCOUT",
+        "symbol": "DOT-USD",
+        "reason": "[Scout] RSI oversold (23.6)",
+        "new": true
+      },
+      {
+        "algorithm": "crypto-momentum-scout",
+        "algorithmName": "Crypto RSI Scout",
+        "tier": "SCOUT",
+        "symbol": "FIL-USD",
+        "reason": "[Scout] RSI oversold (29.5)",
+        "new": false
+      },
+      {
+        "algorithm": "macd-momentum",
+        "algorithmName": "MACD Momentum",
+        "tier": "TIER_1",
+        "symbol": "TRX-USD",
+        "reason": "MACD momentum building [drought=15] (hist=0.0014)",
+        "new": false
+      },
+      {
+        "algorithm": "stoch-rsi-crypto",
+        "algorithmName": "StochRSI Scout",
+        "tier": "SCOUT",
+        "symbol": "ATOM-USD",
+        "reason": "TIME_EXIT (5d)",
+        "new": false
+      },
+      {
+        "algorithm": "cci-crypto-reversal",
+        "algorithmName": "CCI Reversal Scout",
+        "tier": "SCOUT",
+        "symbol": "XRP-USD",
+        "reason": "TIME_EXIT (5d)",
+        "new": false
+      },
+      {
+        "algorithm": "cci-crypto-reversal",
+        "algorithmName": "CCI Reversal Scout",
+        "tier": "SCOUT",
+        "symbol": "LINK-USD",
+        "reason": "TIME_EXIT (5d)",
+        "new": false
+      },
+      {
+        "algorithm": "bollinger-squeeze",
+        "algorithmName": "Bollinger Squeeze Breakout",
+        "tier": "TIER_1",
+        "symbol": "BTC-USD",
+        "reason": "TIME_EXIT (5d)",
+        "new": false
+      },
+      {
+        "algorithm": "bollinger-squeeze",
+        "algorithmName": "Bollinger Squeeze Breakout",
+        "tier": "TIER_1",
+        "symbol": "ETH-USD",
+        "reason": "TIME_EXIT (5d)",
+        "new": true
+      },
+      {
+        "algorithm": "bollinger-squeeze",
+        "algorithmName": "Bollinger Squeeze Breakout",
+        "tier": "TIER_1",
+        "symbol": "SOL-USD",
+        "reason": "TIME_EXIT (5d)",
+        "new": true
+      },
+      {
+        "algorithm": "bollinger-squeeze",
+        "algorithmName": "Bollinger Squeeze Breakout",
+        "tier": "TIER_1",
+        "symbol": "ETH-USD",
+        "reason": "BB Squeeze breakout: bands expanding, width=15.3%, above SMA20",
+        "new": true
+      },
+      {
+        "algorithm": "bollinger-squeeze",
+        "algorithmName": "Bollinger Squeeze Breakout",
+        "tier": "TIER_1",
+        "symbol": "SOL-USD",
+        "reason": "BB Squeeze breakout: bands expanding, width=15.4%, above SMA20",
+        "new": true
+      },
+      {
+        "algorithm": "bollinger-squeeze",
+        "algorithmName": "Bollinger Squeeze Breakout",
+        "tier": "TIER_1",
+        "symbol": "XRP-USD",
+        "reason": "BB Squeeze breakout: bands expanding, width=7.8%, above SMA20",
+        "new": true
+      },
+      {
+        "algorithm": "crypto-fear-reversal-scout",
+        "algorithmName": "Extreme Fear Contrarian Buy",
+        "tier": "TIER_1",
+        "symbol": "BTC-USD",
+        "reason": "TIME_EXIT (5d)",
+        "new": true
+      },
+      {
+        "algorithm": "crypto-fear-reversal-scout",
+        "algorithmName": "Extreme Fear Contrarian Buy",
+        "tier": "TIER_1",
+        "symbol": "ETH-USD",
+        "reason": "TIME_EXIT (5d)",
+        "new": true
+      },
+      {
+        "algorithm": "crypto-fear-reversal-scout",
+        "algorithmName": "Extreme Fear Contrarian Buy",
+        "tier": "TIER_1",
+        "symbol": "SOL-USD",
+        "reason": "TIME_EXIT (5d)",
+        "new": true
+      },
+      {
+        "algorithm": "crypto-fear-reversal-scout",
+        "algorithmName": "Extreme Fear Contrarian Buy",
+        "tier": "TIER_1",
+        "symbol": "BTC-USD",
+        "reason": "Extreme Fear Buy: F&G=16, RSI=60, price recovering",
+        "new": true
+      },
+      {
+        "algorithm": "crypto-fear-reversal-scout",
+        "algorithmName": "Extreme Fear Contrarian Buy",
+        "tier": "TIER_1",
+        "symbol": "ETH-USD",
+        "reason": "Extreme Fear Buy: F&G=16, RSI=60, price recovering",
+        "new": true
+      },
+      {
+        "algorithm": "crypto-fear-reversal-scout",
+        "algorithmName": "Extreme Fear Contrarian Buy",
+        "tier": "TIER_1",
+        "symbol": "SOL-USD",
+        "reason": "Extreme Fear Buy: F&G=16, RSI=57",
+        "new": true
+      },
+      {
+        "algorithm": "crypto-fear-reversal-scout",
+        "algorithmName": "Extreme Fear Contrarian Buy",
+        "tier": "TIER_1",
+        "symbol": "AVAX-USD",
+        "reason": "Extreme Fear Buy: F&G=16, RSI=62",
+        "new": false
+      },
+      {
+        "algorithm": "crypto-fear-reversal-scout",
+        "algorithmName": "Extreme Fear Contrarian Buy",
+        "tier": "TIER_1",
+        "symbol": "BNB-USD",
+        "reason": "Extreme Fear Buy: F&G=16, RSI=64, price recovering",
+        "new": false
+      },
+      {
+        "algorithm": "crypto-fear-reversal-scout",
+        "algorithmName": "Extreme Fear Contrarian Buy",
+        "tier": "TIER_1",
+        "symbol": "LINK-USD",
+        "reason": "Extreme Fear Buy: F&G=16, RSI=56, price recovering",
+        "new": false
+      },
+      {
+        "algorithm": "crypto-fear-reversal-scout",
+        "algorithmName": "Extreme Fear Contrarian Buy",
+        "tier": "TIER_1",
+        "symbol": "ADA-USD",
+        "reason": "Extreme Fear Buy: F&G=16, RSI=39",
+        "new": false
+      },
+      {
+        "algorithm": "crypto-bb-squeeze-scout",
+        "algorithmName": "Bollinger Squeeze Breakout",
+        "tier": "TIER_1",
+        "symbol": "BNB-USD",
+        "reason": "TIME_EXIT (5d)",
+        "new": false
+      },
+      {
+        "algorithm": "crypto-bb-squeeze-scout",
+        "algorithmName": "Bollinger Squeeze Breakout",
+        "tier": "TIER_1",
+        "symbol": "LINK-USD",
+        "reason": "TIME_EXIT (5d)",
+        "new": false
+      },
+      {
+        "algorithm": "crypto-bb-squeeze-scout",
+        "algorithmName": "Bollinger Squeeze Breakout",
+        "tier": "TIER_1",
+        "symbol": "BTC-USD",
+        "reason": "BB Squeeze Breakout: bbw=0.1373 (compressed), price broke upper BB $72985.1465, vol 0.3x",
+        "new": true
+      },
+      {
+        "algorithm": "crypto-bb-squeeze-scout",
+        "algorithmName": "Bollinger Squeeze Breakout",
+        "tier": "TIER_1",
+        "symbol": "AVAX-USD",
+        "reason": "BB Squeeze Breakout: bbw=0.1756 (compressed), price broke upper BB $10.0093, vol 0.7x",
+        "new": true
+      },
+      {
+        "algorithm": "crypto-bb-squeeze-scout",
+        "algorithmName": "Bollinger Squeeze Breakout",
+        "tier": "TIER_1",
+        "symbol": "BNB-USD",
+        "reason": "BB Squeeze Breakout: bbw=0.1301 (compressed), price broke upper BB $671.6661, vol 0.8x",
+        "new": false
+      },
+      {
+        "algorithm": "crypto-bb-squeeze-scout",
+        "algorithmName": "Bollinger Squeeze Breakout",
+        "tier": "TIER_1",
+        "symbol": "LINK-USD",
+        "reason": "BB Squeeze Breakout: bbw=0.1380 (compressed), price broke upper BB $9.4883, vol 0.5x",
+        "new": false
+      },
+      {
+        "algorithm": "crypto-bb-squeeze-scout",
+        "algorithmName": "Bollinger Squeeze Breakout",
+        "tier": "TIER_1",
+        "symbol": "ADA-USD",
+        "reason": "BB Squeeze Breakout: bbw=0.1787 (compressed), price broke upper BB $0.2917, vol 0.5x",
         "new": false
       }
     ]
