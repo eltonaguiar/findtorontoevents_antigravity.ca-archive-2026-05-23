@@ -450,4 +450,68 @@ This is the biggest bang-for-buck. Free access to TradingView's fundamental data
 - Impact of regime-weighted Kelly (0.5x when ADX < 20) on long-term CAGR?
 - Bootstrap CI: does Battleground stay >60% WR across all regimes?
 
-*Last Updated: 2026-03-14 10:00 UTC*
+---
+
+## Deep Research Synthesis — 4 Parallel Agents, ~100 Sources (2026-03-14 11:00 UTC)
+
+### Top 10 Implementations by Impact/Effort
+
+| # | Enhancement | Effort | Expected Lift | Sources |
+|---|------------|--------|--------------|---------|
+| 1 | Multi-exchange funding aggregation (Binance+Bybit+OKX+Hyperliquid+dYdX) | Low | +15% WR | 3 agents |
+| 2 | TTM Squeeze Breakout mutation (BB inside Keltner) | Low | 60-75% WR | TradingView research |
+| 3 | Vol-scaled momentum (size inversely to realized vol) | Low | Sharpe +0.30 | arXiv, ScienceDirect |
+| 4 | SBX crossover replacing uniform crossover | Low | Better gene preservation | IEEE, EA literature |
+| 5 | Chandelier Exit / trailing ATR stop | Low | -32% drawdown | LuxAlgo, QuantifiedStrategies |
+| 6 | DefiLlama stablecoin mint/burn data | Low | Supply shock signal | DefiLlama API (free) |
+| 7 | Hurst-based strategy router (H<0.4=MR, H>0.6=trend) | Med | Right strategy per regime | MDPI 2024 |
+| 8 | Coevolution anti-correlation bonus | Med | Better ensemble diversity | arXiv:2510.07943 |
+| 9 | VPIN toxicity filter (Easley et al. 2024) | Med | Avoid informed flow | SSRN:4814346 |
+| 10 | COT reports for forex/futures (`pip install cot-reports`) | Low | Institutional positioning | CFTC |
+
+### New DNA Mutations Discovered
+
+**TradingView Strategies (proven backtests):**
+- `ttm_squeeze_breakout` — BB(20,2) inside KC(20,1.5*ATR). 60-75% WR, Sharpe >1.0
+- `wavetrend_divergence` — smoothed stochastic, 58-70% WR, "divergence beast"
+- `alphatrend_crossover` — CCI+ATR dynamic trend, 62% WR on BTC 1H
+- `ornstein_uhlenbeck_reversion` — z-score mean reversion, Sharpe 2.3 on BTC
+
+**Academic Papers (2024-2026):**
+- `vpin_gate` — VPIN toxicity filter, skip entries during informed flow (Easley 2024)
+- `vol_scaled_momentum` — Sharpe 1.12→1.42 (ScienceDirect 2024)
+- `cross_sectional_trend` — 2.62% weekly alpha, t-stat 4.22 (JFQA 2024)
+- `liquidation_cascade_detector` — OI drop >5%/1h = crash warning (SSRN 2025)
+- `crsi_crash_guard` — RSI(2)<5 + declining SMA + 2x vol = skip buy
+
+**Quant Fund Techniques:**
+- `coevolution_fitness` — strategies that profit when others fail get bonus
+- `novelty_search` — archive behavioral diversity, prevent convergence
+- `regime_weighted_kelly` — 10% Kelly in downtrends, 30% in low-vol
+- `cross_asset_divergence` — BTC vs NASDAQ/DXY/Gold z-score spread
+
+### Free API Endpoints (no auth, ready to integrate)
+
+```
+Bybit funding:     GET https://api.bybit.com/v5/market/funding/history?category=linear&symbol=BTCUSDT
+OKX funding:       GET https://www.okx.com/api/v5/public/funding-rate?instId=BTC-USDT-SWAP
+OKX liquidations:  GET https://www.okx.com/api/v5/public/liquidation-orders?instType=SWAP&uly=BTC-USDT
+Hyperliquid all:   POST https://api.hyperliquid.xyz/info  {"type":"metaAndAssetCtxs"}
+dYdX funding:      GET https://indexer.dydx.trade/v4/historicalFunding/BTC-USD
+DefiLlama USDT:    GET https://stablecoins.llama.fi/stablecoin/1
+DefiLlama TVL:     GET https://api.llama.fi/v2/historicalChainTvl
+TradingView:       pip install tradingview-screener (3000+ fields, no auth)
+COT reports:       pip install cot-reports (institutional futures positioning)
+```
+
+### Key Academic Findings
+
+| Paper | Finding | Sharpe/WR | How to Use |
+|-------|---------|-----------|-----------|
+| Easley et al. 2024 (SSRN:4814346) | VPIN predicts crypto price jumps | Toxicity filter | `vpin_gate` gene |
+| JFQA 2024 (Cambridge) | Cross-sectional trend factor | 2.62%/wk alpha | `cross_sectional_trend` |
+| arXiv:2510.07943 | CGA-Agent GA trading | Sharpe +354% | Agent-based fitness eval |
+| arXiv:2509.10542 | Adaptive TFT on 10min ETH | +6% profit/2wk | `ml_model_type` gene |
+| Bailey & de Prado (SSRN) | Deflated Sharpe Ratio | Reject overfitting | Already implemented |
+
+*Last Updated: 2026-03-14 11:00 UTC*
