@@ -75,7 +75,9 @@ from config import (
     DATA_DIR, ALL_SYMBOLS, CATEGORY_RISK, TRAILING_STOP,
     TRAIL_ACTIVATE_PCT, CRYPTO_SYMBOLS, FOREX_SYMBOLS,
     FAST_MODE, STRATEGY_WEIGHT_OVERRIDES, DEFAULT_ALLOCATION,
+    STARTING_CAPITAL,
 )
+from position_sizing import annotate_signal_with_kelly, get_position_size
 
 # ---------------------------------------------------------------------------
 # File paths (JSON -- persisted in git)
@@ -605,12 +607,18 @@ def compute_all_strategy_stats(closed_picks: list[dict]) -> dict:
                 by_symbol[sym]["losses"] += 1
             by_symbol[sym]["total_pnl"] += p.get("pnl_pct", 0)
 
-        # Kelly fraction
+        # Kelly fraction and avg win/loss for position sizing
         if wins > 0 and losses > 0:
             avg_win = np.mean([p for p in pnls if p > 0])
             avg_loss_val = abs(np.mean([p for p in pnls if p < 0]))
             kelly = win_rate - (1 - win_rate) / (avg_win / avg_loss_val) if avg_loss_val > 0 else 0
+        elif wins > 0:
+            avg_win = np.mean([p for p in pnls if p > 0])
+            avg_loss_val = 0.0
+            kelly = 0
         else:
+            avg_win = 0.0
+            avg_loss_val = 0.0
             kelly = 0
 
         p_value = binomial_p_value(wins, n)
@@ -628,6 +636,8 @@ def compute_all_strategy_stats(closed_picks: list[dict]) -> dict:
             "max_drawdown": round(max_dd, 6),
             "profit_factor": round(min(profit_factor, 99.99), 3),
             "kelly_fraction": round(kelly, 4),
+            "avg_win_pct": round(float(avg_win), 6),
+            "avg_loss_pct": round(float(avg_loss_val), 6),
             "p_value": round(p_value, 6),
             "statistically_significant": p_value < 0.05 and n >= 20,
             "avg_hold_days": round(avg_hold, 1),
@@ -957,6 +967,44 @@ def run_generation():
     # carry forward-gate metadata
     if active and perf:
         annotate_picks_with_forward_gate(active, perf)
+
+    # --- Kelly Criterion position sizing ---
+    # Annotate each new pick with kelly_fraction, position_size_usd, etc.
+    if new_picks:
+        # Compute current crypto allocation from existing active picks
+        _crypto_alloc = sum(
+            float(p.get("position_size_usd", 0) or 0)
+            for p in active
+            if p.get("category") in ("crypto", "meme")
+        )
+        _account_equity = STARTING_CAPITAL
+        _kelly_tier = "quarter"  # Conservative for live trading
+
+        for pick in new_picks:
+            strat_name = pick.get("strategy", "")
+            strat_perf = perf.get(strat_name, {})
+            # Map strategy_performance fields to what position_sizing expects
+            _stats = {
+                "win_rate": strat_perf.get("win_rate", 0.5),
+                "avg_win_pct": strat_perf.get("avg_win_pct", 2.0),
+                "avg_loss_pct": strat_perf.get("avg_loss_pct", 2.0),
+                "closed_picks": strat_perf.get("closed_picks", 0),
+            }
+            annotate_signal_with_kelly(
+                pick,
+                strategy_stats=_stats,
+                account_equity=_account_equity,
+                kelly_tier=_kelly_tier,
+                open_positions=active,
+                current_crypto_allocation=_crypto_alloc,
+            )
+            # Track running crypto allocation for subsequent picks
+            if pick.get("category") in ("crypto", "meme"):
+                _crypto_alloc += pick.get("position_size_usd", 0)
+
+        _sized = [p for p in new_picks if p.get("position_size_usd", 0) > 0]
+        print(f"  [KELLY] Sized {len(_sized)}/{len(new_picks)} picks "
+              f"(tier={_kelly_tier}, equity=${_account_equity:,.0f})")
 
     # Save all active picks
     active.extend(new_picks)

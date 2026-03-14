@@ -417,6 +417,13 @@ REGIME_PARAMS = {
     "high_vol_threshold": 0.25,  # 25% annualized vol = high volatility
 }
 
+# ---------------------------------------------------------------------------
+# Order Book Imbalance (OBI) injection into ML pipeline
+# ---------------------------------------------------------------------------
+# When True, OBI scores are fetched and logged but NOT injected into signals
+# (shadow mode for 24h validation per Grok's request). Set to False to go live.
+OBI_SHADOW_MODE = True
+
 
 # ===========================================================================
 # Confluence Engine — Indicator Family Classification

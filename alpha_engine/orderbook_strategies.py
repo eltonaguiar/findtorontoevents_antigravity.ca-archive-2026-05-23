@@ -351,6 +351,172 @@ def get_orderbook_scores_batch(symbols: list[str],
 
 
 # =========================================================================
+# Phase 3b: CVD (Cumulative Volume Delta) Divergence for ML ranker
+# =========================================================================
+# CVD = cumulative sum of (buy_volume - sell_volume) from aggTrades.
+# Divergence: price makes new high but CVD doesn't (bearish), or
+#             price makes new low but CVD doesn't (bullish).
+#
+# Data source (FREE, no auth):
+#   Binance aggTrades: GET /api/v3/aggTrades?symbol=X&limit=500
+#   Each trade: {"p": price, "q": qty, "m": true/false}
+#     m=true  -> buyer is maker (seller aggressed) -> SELL volume
+#     m=false -> seller is maker (buyer aggressed) -> BUY volume
+#
+# References:
+#   - Prado, M.L. de (2018) "Advances in Financial Machine Learning" —
+#     CVD as microstructure feature for ML models.
+#   - Footprint Charts literature — CVD divergence used by institutional
+#     order flow traders to detect exhaustion before reversals.
+# =========================================================================
+
+def _fetch_agg_trades(binance_symbol: str, limit: int = 500) -> Optional[list]:
+    """Fetch recent aggregate trades from Binance (with failover)."""
+    for base in _SPOT_BASES:
+        url = f"{base}/api/v3/aggTrades?symbol={binance_symbol}&limit={limit}"
+        data = _fetch_json(url, timeout=10)
+        if data and isinstance(data, list) and len(data) > 0:
+            return data
+    return None
+
+
+def _compute_cvd(trades: list) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Compute cumulative volume delta from Binance aggTrades.
+
+    Returns:
+        (prices, cvd_values) — both as numpy arrays aligned by trade index.
+
+    Convention: m=true means buyer is maker → seller aggressed → SELL volume.
+                m=false means seller is maker → buyer aggressed → BUY volume.
+    So: delta_i = +qty if m=False (buy), -qty if m=True (sell).
+    """
+    prices = np.array([float(t["p"]) for t in trades])
+    deltas = np.array([
+        float(t["q"]) if not t["m"] else -float(t["q"])
+        for t in trades
+    ])
+    cvd = np.cumsum(deltas)
+    return prices, cvd
+
+
+def get_cvd_score(symbol: str, dry_run: bool = False) -> Optional[float]:
+    """
+    Compute CVD divergence score for a symbol.
+
+    Returns a score in [-1, +1]:
+      +1 = strong bullish divergence (price falling but CVD rising → hidden buying)
+      -1 = strong bearish divergence (price rising but CVD falling → hidden selling)
+       0 = no divergence (price and CVD moving together)
+      None = data unavailable
+
+    Algorithm:
+      1. Fetch 500 aggTrades from Binance
+      2. Split into two halves (first 250, last 250)
+      3. Compute CVD for each half (mean of cumulative delta)
+      4. Compare price change direction vs CVD change direction
+      5. If they diverge, score by magnitude; if they agree, score ≈ 0
+
+    Args:
+        symbol: Binance symbol (e.g., "BTCUSDT") or yfinance symbol (e.g., "BTC-USD")
+        dry_run: If True, logs the score but still returns it (shadow testing)
+    """
+    # Normalize symbol to Binance format
+    binance_sym = _OBI_SYMBOLS.get(symbol, symbol)
+    if "-USD" in binance_sym:
+        binance_sym = binance_sym.replace("-USD", "USDT")
+
+    trades = _fetch_agg_trades(binance_sym, limit=500)
+    if trades is None or len(trades) < 100:
+        return None
+
+    prices, cvd = _compute_cvd(trades)
+
+    # Split into two halves
+    mid = len(trades) // 2
+    first_half_prices = prices[:mid]
+    second_half_prices = prices[mid:]
+    first_half_cvd = cvd[:mid]
+    second_half_cvd = cvd[mid:]
+
+    # Price change: compare mean of second half to mean of first half
+    # Using means instead of endpoints for noise reduction
+    price_first = float(np.mean(first_half_prices))
+    price_second = float(np.mean(second_half_prices))
+    cvd_first = float(np.mean(first_half_cvd))
+    cvd_second = float(np.mean(second_half_cvd))
+
+    # Avoid division by zero
+    if price_first == 0:
+        return None
+
+    # Normalized changes
+    price_change = (price_second - price_first) / price_first  # relative change
+    cvd_change = cvd_second - cvd_first  # absolute delta change
+
+    # Normalize CVD change by total volume to get a comparable scale
+    total_volume = sum(float(t["q"]) for t in trades)
+    if total_volume == 0:
+        return None
+    cvd_change_norm = cvd_change / total_volume  # range roughly [-1, +1]
+
+    # Detect divergence: price and CVD moving in opposite directions
+    # price_change > 0 but cvd_change_norm < 0 → bearish divergence (negative score)
+    # price_change < 0 but cvd_change_norm > 0 → bullish divergence (positive score)
+
+    price_up = price_change > 0.0001   # small threshold to avoid noise
+    price_down = price_change < -0.0001
+    cvd_up = cvd_change_norm > 0.01    # CVD threshold
+    cvd_down = cvd_change_norm < -0.01
+
+    score = 0.0
+
+    if price_up and cvd_down:
+        # Bearish divergence: price rising but sellers dominating
+        magnitude = min(1.0, abs(cvd_change_norm) * 2.0)
+        score = -magnitude
+    elif price_down and cvd_up:
+        # Bullish divergence: price falling but buyers accumulating
+        magnitude = min(1.0, abs(cvd_change_norm) * 2.0)
+        score = magnitude
+    else:
+        # No divergence — price and CVD agree (or both flat)
+        # Return small confirmation signal instead of 0
+        if price_up and cvd_up:
+            score = min(0.3, abs(cvd_change_norm))   # mild bullish confirmation
+        elif price_down and cvd_down:
+            score = -min(0.3, abs(cvd_change_norm))  # mild bearish confirmation
+        # else: both flat → 0.0
+
+    score = round(max(-1.0, min(1.0, score)), 4)
+
+    if dry_run:
+        direction = ("BULLISH DIV" if score > 0.1
+                     else "BEARISH DIV" if score < -0.1
+                     else "CONFIRM" if score != 0
+                     else "NEUTRAL")
+        print(f"[SHADOW-CVD] {symbol} score={score:+.4f} ({direction}) | "
+              f"price_chg={price_change:+.4%} cvd_norm={cvd_change_norm:+.4f} "
+              f"trades={len(trades)}")
+
+    return score
+
+
+def get_cvd_scores_batch(symbols: list[str],
+                         dry_run: bool = False) -> dict[str, float]:
+    """
+    Fetch CVD divergence scores for multiple symbols.
+    Returns dict of {symbol: cvd_score}. Missing symbols are omitted.
+    """
+    results = {}
+    for sym in symbols:
+        score = get_cvd_score(sym, dry_run=dry_run)
+        if score is not None:
+            results[sym] = score
+    return results
+
+
+# =========================================================================
 # STRATEGY REGISTRY
 # =========================================================================
 

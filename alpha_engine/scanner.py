@@ -65,9 +65,15 @@ from config import (
     MAX_CORRELATED_EXPOSURE, STARTING_CAPITAL, MAX_SAME_DIRECTION_CRYPTO,
     YF_PERIOD_DAILY, YF_INTERVAL_DAILY,
     FEAR_GREED_URL, COINGECKO_BASE,
+    OBI_SHADOW_MODE,
 )
 from database import SQLiteStore
 from ml_ranker import MLSignalRanker
+from position_sizing import get_position_size, get_kelly_fraction
+try:
+    from orderbook_strategies import get_orderbook_scores_batch
+except ImportError:
+    get_orderbook_scores_batch = None
 from crypto_strategies import CRYPTO_STRATEGIES
 from forex_strategies import FOREX_STRATEGIES
 from equity_strategies import EQUITY_STRATEGIES
@@ -1008,6 +1014,35 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
         sym = s["symbol"]
         symbol_counts[sym] = symbol_counts.get(sym, 0) + 1
 
+    # ── OBI injection: populate orderbook_imbalance before ML scoring ─────
+    # Fetches live Binance L2 depth for all unique symbols in one batch call.
+    # In shadow mode (OBI_SHADOW_MODE=True), scores are logged but NOT injected
+    # into signals — the ML ranker sees default 0 until shadow validation passes.
+    if get_orderbook_scores_batch is not None:
+        try:
+            unique_symbols = list(symbol_counts.keys())
+            obi_scores = get_orderbook_scores_batch(unique_symbols, dry_run=OBI_SHADOW_MODE)
+            obi_count = len(obi_scores)
+            if obi_count > 0:
+                print(f"  OBI fetched for {obi_count}/{len(unique_symbols)} symbols"
+                      f" (shadow={OBI_SHADOW_MODE})")
+                if not OBI_SHADOW_MODE:
+                    # Live mode: inject OBI into each signal for ML scoring
+                    for s in signals:
+                        sym = s["symbol"]
+                        if sym in obi_scores:
+                            s["orderbook_imbalance"] = obi_scores[sym]
+                else:
+                    # Shadow mode: log OBI values but don't inject (ML sees default 0)
+                    for s in signals:
+                        sym = s["symbol"]
+                        if sym in obi_scores:
+                            s["_obi_shadow"] = obi_scores[sym]
+            else:
+                print("  OBI: no scores returned (API may be unavailable)")
+        except Exception as e:
+            print(f"  OBI injection failed (non-fatal): {e}")
+
     # Score each signal
     for signal in signals:
         strategy_stats = db.compute_strategy_stats(signal["strategy"])
@@ -1156,12 +1191,27 @@ def open_new_picks(signals: list[dict], db: SQLiteStore) -> list[str]:
         # Record signal
         db.record_signal(signal)
 
-        # Compute risk-based position size
+        # Compute risk-based position size (legacy)
         entry_price = signal["entry_price"]
         stop_loss = signal.get("stop_loss", 0)
         allocation = compute_position_size(
             entry_price, stop_loss, category,
             STARTING_CAPITAL, current_exposure,
+        )
+
+        # Kelly Criterion position sizing (Gemini consensus)
+        _strategy_stats = db.compute_strategy_stats(strategy) if hasattr(db, 'compute_strategy_stats') else {}
+        _crypto_alloc = sum(
+            v for cat, v in sector_exposure.items()
+            if cat in ("crypto", "meme")
+        )
+        kelly_sizing = get_position_size(
+            signal=signal,
+            account_equity=STARTING_CAPITAL,
+            strategy_stats=_strategy_stats,
+            kelly_tier="quarter",
+            open_positions=open_picks_all,
+            current_crypto_allocation=_crypto_alloc,
         )
 
         # Adjust TP for transaction costs (widen target)
@@ -1204,8 +1254,16 @@ def open_new_picks(signals: list[dict], db: SQLiteStore) -> list[str]:
                 "net_tp": adjusted_tp,
                 "transaction_cost_pct": round_trip_cost,
                 "cost_model": cost_model.get("total_per_trade", 0),
-                "position_sizing": "risk_based",
+                "position_sizing": "kelly_criterion",
                 "risk_per_trade_pct": MAX_RISK_PER_TRADE,
+                "kelly_fraction": kelly_sizing["kelly_fraction"],
+                "kelly_tier_fraction": kelly_sizing["kelly_tier_fraction"],
+                "kelly_tier": kelly_sizing["kelly_tier"],
+                "kelly_position_size_usd": kelly_sizing["position_size_usd"],
+                "atr_adjustment": kelly_sizing["atr_adjustment"],
+                "correlation_group": kelly_sizing["correlation_group"],
+                "trailing_stop_atr": kelly_sizing["trailing_stop_atr"],
+                "sizing_capped_by": kelly_sizing["capped_by"],
                 "regime_compatible": signal.get("regime_compatible", True),
                 "regime_adx": regime_info.get("adx"),
                 "regime_volatility": regime_info.get("volatility"),
