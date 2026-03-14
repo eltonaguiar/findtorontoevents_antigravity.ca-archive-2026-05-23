@@ -543,8 +543,8 @@ a:hover { text-decoration: underline; }
 </div>
 <div id="tab-aibattle" class="tab-content">
   <div id="ai-battle-content" style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:20px;margin-bottom:16px">
-    <h3 style="margin-bottom:8px;color:var(--yellow)">4-AI Top Picks Battle <span style="font-size:12px;color:var(--text-dim);font-weight:400">Claude vs Antigravity vs Grok vs KIMI</span></h3>
-    <p style="font-size:13px;color:var(--text-dim);margin-bottom:16px">Live paper trading competition. Each AI selected their top 3 picks independently. Prices auto-refresh from Binance. Who will win?</p>
+    <h3 style="margin-bottom:8px;color:var(--yellow)">5-AI Top Picks Battle <span style="font-size:12px;color:var(--text-dim);font-weight:400">Claude vs Antigravity vs Grok vs KIMI vs Mercury</span></h3>
+    <p style="font-size:13px;color:var(--text-dim);margin-bottom:16px">Live paper trading competition. 5 AI agents selected their top picks independently. Prices auto-refresh from Binance. Who will win?</p>
     <div id="ai-battle-body">Loading...</div>
   </div>
 </div>
@@ -5274,7 +5274,8 @@ function renderAIBattle() {
     {name: 'Claude', color: '#22d3ee', icon: 'C', url: 'data/claude_top_picks.json', parser: 'claude'},
     {name: 'Antigravity', color: '#a78bfa', icon: 'AG', url: 'antigravity_picks_data.json', parser: 'ag'},
     {name: 'Grok', color: '#fb923c', icon: 'G', url: 'data/grok_top_picks.json', parser: 'grok'},
-    {name: 'KIMI', color: '#ff6b9d', icon: 'K', url: 'data/kimi_top_3_live_picks.json', parser: 'kimi'}
+    {name: 'KIMI', color: '#ff6b9d', icon: 'K', url: 'data/kimi_top_3_live_picks.json', parser: 'kimi'},
+    {name: 'Mercury', color: '#34d399', icon: 'M', url: 'data/mercury_top_picks.json', parser: 'mercury'}
   ];
   function normalizePicks(data, parser) {
     if (!data) return [];
@@ -5282,6 +5283,7 @@ function renderAIBattle() {
     if (parser === 'ag') return (data.top_picks || []).map(p => ({symbol: p.symbol, dir: p.direction, entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss, rr: p.risk_reward, conf: p.confidence / 100, strategy: p.signal_type, reason: p.rationale || '', status: p.outcome === 'PENDING' ? 'ACTIVE' : 'CLOSED', outcome: p.outcome, pnl_pct: p.outcome_pnl_pct || 0}));
     if (parser === 'grok') return (data.grok_top_picks || []).map(p => ({symbol: p.symbol, dir: p.signal_type, entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss, rr: p.take_profit && p.stop_loss && p.entry_price ? Math.abs((p.entry_price - p.take_profit) / (p.stop_loss - p.entry_price)).toFixed(1) : '?', conf: p.confidence, strategy: p.strategy, reason: '', status: p.status === 'OPEN' ? 'ACTIVE' : p.status, outcome: 'PENDING'}));
     if (parser === 'kimi') return (data.picks || []).map(p => ({symbol: p.symbol, dir: p.direction, entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss, rr: p.risk_reward, conf: p.confidence, strategy: p.strategy || p.strategy_id, reason: p.rationale || '', status: p.status === 'ACTIVE_ENTRY' ? 'ACTIVE' : p.status, outcome: 'PENDING'}));
+    if (parser === 'mercury') return (data.mercury_top_picks || []).map(p => ({symbol: p.symbol, dir: p.signal_type, entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss, rr: p.take_profit && p.stop_loss && p.entry_price ? Math.abs((p.entry_price - p.take_profit) / (p.stop_loss - p.entry_price)).toFixed(1) : '?', conf: p.confidence, strategy: p.strategy, reason: p.rationale || '', status: p.status === 'OPEN' ? 'ACTIVE' : p.status, outcome: 'PENDING'}));
     return [];
   }
   Promise.all([
@@ -5311,7 +5313,7 @@ function renderAIBattle() {
     agentStats.sort((a, b) => (b.realizedPnl + b.totalPnl) - (a.realizedPnl + a.totalPnl));
     html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:20px">';
     agentStats.forEach((s, i) => {
-      const medal = i === 0 ? '1st' : i === 1 ? '2nd' : i === 2 ? '3rd' : '4th';
+      const medal = i === 0 ? '1st' : i === 1 ? '2nd' : i === 2 ? '3rd' : i === 3 ? '4th' : '5th';
       html += '<div style="background:rgba(255,255,255,0.03);border:2px solid ' + s.agent.color + (i === 0 ? '' : '44') + ';border-radius:10px;padding:14px;text-align:center' + (i === 0 ? ';box-shadow:0 0 15px ' + s.agent.color + '33' : '') + '">';
       html += '<div style="font-size:11px;color:' + s.agent.color + ';font-weight:700;text-transform:uppercase;letter-spacing:1px">' + medal + '</div>';
       html += '<div style="font-size:18px;font-weight:700;color:' + s.agent.color + ';margin:4px 0">' + s.agent.name + '</div>';
