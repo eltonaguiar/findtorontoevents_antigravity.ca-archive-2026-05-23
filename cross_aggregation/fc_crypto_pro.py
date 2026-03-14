@@ -267,6 +267,26 @@ ICT_SMC_STRATEGIES = {
     "order_block", "liquidity_sweep",
 }
 
+# ── Round 2: Oversold strategies killed in downtrend (Lo 2000, 62% fail rate) ──
+OVERSOLD_STANDALONE_STRATEGIES = {
+    "williams_pct_r", "williams_r", "williams_%r",
+    "rsi_bounce", "rsi_oversold", "rsi_divergence",
+    "mean_reversion_oversold", "stoch_rsi_oversold",
+    "oversold_reversal", "oversold_bounce",
+}
+
+# ── Round 2: Volume and ADX thresholds (Llorente 2002, Wilder 1978) ──
+MIN_VOLUME_24H_LONG = 50_000_000  # $50M min for LONGs (TRUMP survived at $185M)
+MIN_ADX_LONG = 15                  # ADX >= 15 for LONGs (RENDER ADX=3 → SL hit)
+
+# ── Round 2: Dynamic R:R caps by regime (Vince 2000) ──
+REGIME_RR_CAPS = {
+    "RANGE_BOUND": 1.2,      # Tight TP in ranging market
+    "TRENDING_UP": 1.5,      # Normal for trend-following
+    "TRENDING_DOWN": 2.0,    # Wider for shorts in downtrend
+    "UNKNOWN": 1.5,
+}
+
 
 def _compute_strategy_stats() -> dict[str, dict]:
     """Compute per-strategy win/loss counts across ALL closed picks from ALL systems.
@@ -684,6 +704,13 @@ def collect_actionable_picks(system_wrs: dict, current_prices: dict,
             if strategy.lower() in ICT_SMC_STRATEGIES and fear_greed is not None and fear_greed < 20:
                 continue
 
+            # ── Round 2: Oversold strategy kill in downtrend (Lo 2000) ──
+            current_regime_str = regime.get("regime", "UNKNOWN") if regime else "UNKNOWN"
+            if (strategy.lower() in OVERSOLD_STANDALONE_STRATEGIES
+                    and current_regime_str == "TRENDING_DOWN"
+                    and direction == "LONG"):
+                continue  # Oversold bounce longs fail 62% in downtrends
+
             # ── Regime-direction gate: suppress direction misaligned with market ──
             if _is_crypto_symbol(sym):
                 # Prefer EMA-based regime router (v2.0: includes RSI-14); fall back to 24h momentum gate
@@ -740,12 +767,51 @@ def collect_actionable_picks(system_wrs: dict, current_prices: dict,
             # Score: WR * remaining room * confidence boost
             score = effective_wr * (1 - entry_room_used)
 
+            # ── Round 2: Regime multiplier (Moskowitz 2012 TSMOM) ──
+            regime_mult = 1.0
+            if regime:
+                r_str = regime.get("regime", "UNKNOWN")
+                if r_str == "TRENDING_DOWN":
+                    regime_mult = 1.2 if direction == "SHORT" else 0.7
+                elif r_str == "TRENDING_UP":
+                    regime_mult = 1.2 if direction == "LONG" else 0.7
+                elif r_str == "RANGE_BOUND":
+                    regime_mult = 1.0  # Neutral in ranging
+            score *= regime_mult
+
+            # ── Round 2: Volume multiplier (Llorente 2002) ──
+            vol_24h = p.get("volume_24h") or p.get("volume_24h_usd") or p.get("vol_24h") or 0
+            try:
+                vol_24h = float(vol_24h)
+            except (ValueError, TypeError):
+                vol_24h = 0
+            if vol_24h >= 50_000_000:
+                vol_mult = 1.2
+            elif vol_24h >= 10_000_000:
+                vol_mult = 1.0
+            else:
+                vol_mult = 0.7 if direction == "LONG" else 0.9  # Shorts less vol-sensitive
+            score *= vol_mult
+
+            # ── Round 2: ADX gate for LONGs (Wilder 1978) ──
+            pick_adx = p.get("adx") or p.get("adx_14") or 0
+            try:
+                pick_adx = float(pick_adx)
+            except (ValueError, TypeError):
+                pick_adx = 0
+            if direction == "LONG" and pick_adx > 0 and pick_adx < MIN_ADX_LONG:
+                score *= 0.7  # Penalize low-ADX longs (chop trap)
+
             # ── Cost-aware threshold: filter low-score noise ──
             if score < MIN_SCORE_THRESHOLD:
                 continue
 
+            # ── Round 2: Dynamic R:R by regime (Vince 2000) ──
+            rr_cap = REGIME_RR_CAPS.get(current_regime_str, 1.5)
+            min_rr = min(MIN_RISK_REWARD, rr_cap)  # Use lower of static and dynamic cap
+
             # ── RR gate: require minimum risk/reward ratio ──
-            if rr < MIN_RISK_REWARD:
+            if rr < min_rr:
                 continue
 
             # ── Core whitelist check: suppress killed strategies, penalize non-core ──
@@ -789,6 +855,11 @@ def collect_actionable_picks(system_wrs: dict, current_prices: dict,
                 "tp_pct": round(abs(tp - entry) / entry * 100, 2),
                 "sl_pct": round(abs(sl - entry) / entry * 100, 2),
                 "tier": tier,
+                "regime": current_regime_str,
+                "regime_mult": round(regime_mult, 2),
+                "vol_24h": vol_24h,
+                "vol_mult": round(vol_mult, 2),
+                "adx": round(pick_adx, 1) if pick_adx else None,
             })
 
     # Sort by score descending

@@ -407,6 +407,40 @@ def should_generate_signal(direction: str, fng: int | None = None,
     return False
 
 
+def get_regime_rr_cap(regime: str = "UNKNOWN") -> float:
+    """Get maximum R:R ratio for current regime (Vince 2000).
+
+    Ranging markets need tight TP (1.2x), trending allows wider.
+    """
+    caps = {
+        "RANGE_BOUND": 1.2,
+        "TRENDING_UP": 1.5,
+        "TRENDING_DOWN": 2.0,  # Shorts in downtrend can run further
+        "UNKNOWN": 1.5,
+    }
+    return caps.get(regime, 1.5)
+
+
+def get_market_context() -> dict:
+    """Get unified market context for all scoring systems.
+
+    Returns a dict with regime info plus scoring multipliers that
+    any system can consume directly.
+    """
+    regime = get_current_regime()
+    r_str = regime.get("regime", "UNKNOWN")
+    adx = regime.get("adx")
+
+    regime["rr_cap"] = get_regime_rr_cap(r_str)
+    regime["direction_bias"] = (
+        "SHORT" if r_str == "TRENDING_DOWN"
+        else "LONG" if r_str == "TRENDING_UP"
+        else "NEUTRAL"
+    )
+    regime["adx_strong"] = adx is not None and adx >= 15
+    return regime
+
+
 def filter_picks(picks: list[dict], regime: dict | None = None) -> tuple[list[dict], list[dict]]:
     """Filter a list of picks through the regime router.
 

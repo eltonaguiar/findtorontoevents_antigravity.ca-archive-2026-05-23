@@ -342,6 +342,24 @@ def collect_conviction_picks(
             if bayesian_prob and bayesian_prob > 0.5:
                 score *= (0.5 + 0.5 * bayesian_prob)  # Bayesian boost
 
+            # ── Round 2: Regime multiplier (Moskowitz 2012) ──
+            if regime:
+                r_str = regime.get("regime", "UNKNOWN")
+                if r_str == "TRENDING_DOWN":
+                    score *= 1.2 if direction == "SHORT" else 0.7
+                elif r_str == "TRENDING_UP":
+                    score *= 1.2 if direction == "LONG" else 0.7
+
+            # ── Round 2: Volume gate for LONGs (Llorente 2002) ──
+            vol_24h = float(p.get("volume_24h") or p.get("volume_24h_usd") or 0)
+            if direction == "LONG" and vol_24h > 0 and vol_24h < 50_000_000:
+                score *= 0.7  # Low-vol longs penalized
+
+            # ── Round 2: ADX gate for LONGs (Wilder 1978) ──
+            pick_adx = float(p.get("adx") or p.get("adx_14") or 0)
+            if direction == "LONG" and pick_adx > 0 and pick_adx < 15:
+                score *= 0.7  # Low-ADX longs penalized
+
             candidates.append({
                 "symbol": sym,
                 "direction": direction,
