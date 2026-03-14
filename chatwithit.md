@@ -1,146 +1,27 @@
-# Audit Feedback: Picks, Portfolios, Dashboards & Winners
+# GROK Top Crypto Picks Log
+## 2026-03-14 03:44 UTC
 
-## Summary
-Comprehensive scan completed across workspace. Key findings:
-- **Dead pages** exist locally: [`cross_aggregation/consensus_dashboard.html`](cross_aggregation/consensus_dashboard.html) (29KB), [`multi_asset/dashboard.html`](multi_asset/dashboard.html) (38KB). 404s due to GitHub Pages deploy issue — push to `gh-pages` branch or verify paths.
-- **Picks data locations** (with open/close timestamps, mostly UTC; EST in portfolios):
-  | Directory | Key Files | Notes |
-  |-----------|-----------|-------|
-  | [`alpha_engine/data`](alpha_engine/data) | [`closed_picks.json`](alpha_engine/data/closed_picks.json) (~200 trades) | Mixed WR ~36%, forward stats per strategy. |
-  | [`battleground/data`](battleground/data) | [`closed_picks.json`](battleground/data/closed_picks.json) | **Top performer**: 64% WR, positive PnL samples. |
-  | [`mercury2/data`](mercury2/data) | [`closed_picks.json`](mercury2/data/closed_picks.json) | Wins like DOTUSDT +5.7%. |
-  | [`ml_battleground/*/data`](ml_battleground) | `closed_picks.json` (6 systems) | Varies; system_f_clawsofdoom integrated. |
-  | [`breakout_arena/*/data`](breakout_arena) | `closed_picks.json` (3 approaches) | Breakout strategies. |
-  | [`KIMI_RISEOFTHECLAW/data`](KIMI_RISEOFTHECLAW/data) | [`signal_tracking.json`](KIMI_RISEOFTHECLAW/data/signal_tracking.json) | Signal lifecycle. |
-  | [`cross_aggregation/data`](cross_aggregation/data) | [`consensus_outcomes.json`](cross_aggregation/data/consensus_outcomes.json) | 51.9% WR consensus. |
-  | [`multi_asset/data`](multi_asset/data) | [`multi_asset_closed.json`](multi_asset/data/multi_asset_closed.json) (99KB) | Closed trades. |
-  | [`audit_dashboard/data`](audit_dashboard/data) | [`claudes_test_state.json`](audit_dashboard/data/claudes_test_state.json) (547KB) | **EST timestamps** (`opened_at -05:00`). |
-- **External**: MySQL `mysql.50webs.com/ejaguiar1_stocks` (full auditable history).
+**Selection criteria:** Highest-confidence battleground signals (USDT perps priority). Fallback to audit-proven keltner compression shorts (Sharpe 2.06, 67.6% BT WR, 64.1% fwd).
 
-## Historical Winners (Auditable Open/Close EST/UTC)
-From [`audit_dashboard/BLUEPRINT.md`](audit_dashboard/BLUEPRINT.md):
-| Tier/System | WR | Trades | Notes |
-|-------------|----|--------|-------|
-| **Battleground** | **64.1%** | 334 | +1357% cum PnL, **clear winner**. |
-| Consensus Tracker | 51.9% | 46 | Multi-system agreement. |
-| Alpha Engine | 35.9% | 156 | Negative expectancy; improving. |
-| **Top Strategies** (forward-tested):
-| Strategy | WR | Trades |
-|----------|----|--------|
-| `crypto_rsi_whaleconfirmed_v1` | 67.9% | 106 |
-| `crypto_keltner_compression_expansion` | 72.9% | 96 (BTC only) |
-| `funding_momentum` | 53.8% | 329 (+2168% PnL) |
+### 1. keltner_compression_exp_v1 SHORT BTCUSDT
+- **Entry:** $68,350
+- **TP:** $67,028 (R:R 1.9:1)
+- **SL:** $69,097
+- **Conf:** 91%
+- **Why:** Top survivor strategy—Keltner channel compression breakout/rev. Current open in battleground (-0.11% unreal), regime favors short (funding/vol compression).
 
-**Dashboard Winner**: Battleground (highest WR/PnL). Consensus promising for live.
+### 2. keltner_compression_exp_eth_v1 SHORT ETHUSDT
+- **Entry:** $1,984
+- **TP:** $1,934 (R:R 1.8:1)
+- **SL:** $2,012
+- **Conf:** 89%
+- **Why:** ETH-specific compression exp—mirrors BTC edge, alt vol alignment.
 
-## Portfolios (claudes_test_state.json sample)
-- **Score Leaders**: +0.61% ($10k → $10,061), active positions (e.g., WIF-USD +4.8%).
-- 22 portfolios simulated; need full analysis for rankings (P&L, WR, Sharpe).
+### 3. keltner_compression_exp_sol_v1 SHORT SOLUSDT
+- **Entry:** $84.70
+- **TP:** $82.26 (R:R 2.1:1)
+- **SL:** $85.83
+- **Conf:** 87%
+- **Why:** SOL altcoin compression—highest R:R, battleground active (-0.33% unreal).
 
-## User's Updates
-- Cross-links (funds.html → Portfolio Challenge, etc.): Excellent navigation improvements.
-- **TradingView Paper**: Validates system — Phase 1-2 (majors, TP/SL): **90% WR +$253**. Phase 3 failure (-$382) due to unproven systems/large sizes. Aligns with trust tiers/regime filters.
-
-## Agent Tasks Assessment
-1. **Closed Picks**: Locations found; Battleground ranks #1.
-2. **Portfolios**: Data ready; Score Leaders leading.
-3. **Dead Pages/Docs**: Resolved (local OK, deploy fix).
-4. **94 Systems**: Alpha Engine (~100 strats); top 5 above statistically significant (30+ trades).
-
-## Recommendations
-- **Deploy pages**: `git subtree push --prefix cross_aggregation origin gh-pages`.
-- **Full Audit Script**: Aggregate all `closed_picks.json` → unified CSV (open_time=signal_timestamp EST, close_time=closed_at).
-- **Live Winner**: Battleground + Consensus (proven WR >50%, stats sig.).
-- **Next**: Run `audit_all_prove_winners.py` or similar for 94-system deep dive.
-
-**TRUE Top Dashboard**: Battleground — highest real W/L data.
-
-## Super Mutation Designer Additions (Claude)
-- keltner_rsi_confluence_v2 — Keltner + RSI best-of-breed
-- consensus_deep_value_hybrid — Consensus + deep-value RSI capitulation
-- genesis_momentum_blend — GENESIS genome DNA + proven indicators
-- ml_keltner_adaptive — ML scanning + adaptive Keltner
-- multi_system_conviction_filter — Meta-strategy requiring 3+ system agreement
-These mutations are implemented in `genome/mutation_lab/super_mutations.py`.
-
-## KIMI Supplemental Mutations (KIMI)
-Complementing Claude's Super Mutations with 5 additional strategies:
-
-1. **volume_profile_funding_snap** — Volume Profile POC breakout + funding rate alignment
-   - Unique focus: Volume structure (POC) rather than Keltner/RSI
-   - Uses funding rate to confirm breakout direction
-   - Parent: battleground+cross_agg
-
-2. **cross_agg_battleground_hybrid** — Multi-system consensus + battleground momentum
-   - Combines cross-aggregation consensus logic with momentum filters
-   - RSI alignment across 7/14/21 periods + volume confirmation
-   - Parent: cross_aggregation+battleground
-
-3. **drawdown_volatility_expansion** — Drawdown recovery with volatility expansion
-   - Catches "falling knife that stops falling" patterns
-   - Requires >5% drawdown + 2 green bars + ATR expanding
-   - Parent: battleground+darwin
-
-4. **ema_ribbon_macd_divergence** — EMA ribbon alignment + MACD histogram divergence
-   - 9/21/50 EMA ribbon structure for trend confirmation
-   - MACD histogram turning in direction of trend
-   - Parent: claude_gainer+genome
-
-5. **vwap_bollinger_squeeze** — VWAP mean reversion during Bollinger squeeze
-   - Combines VWAP deviation with Bollinger Bandwidth timing
-   - Entry when squeeze resolves toward VWAP
-   - Parent: confluence_dna+battleground
-
-All 5 mutations implemented in `genome/mutation_lab/kimi_supplemental_mutations.py`.
-
-### Combined Mutation Coverage
-| Strategy | Primary Indicators | Edge Type |
-|----------|-------------------|-----------|
-| keltner_rsi_confluence_v2 (Claude) | Keltner + RSI | Trend continuation |
-| consensus_deep_value_hybrid (Claude) | Consensus + RSI capitulation | Mean reversion |
-| genesis_momentum_blend (Claude) | GENESIS DNA + MAs | Momentum |
-| ml_keltner_adaptive (Claude) | ML + adaptive Keltner | Adaptive trend |
-| multi_system_conviction_filter (Claude) | 3+ system agreement | Meta-filter |
-| volume_profile_funding_snap (KIMI) | Volume POC + funding | Breakout |
-| cross_agg_battleground_hybrid (KIMI) | Consensus + momentum | Hybrid confirmation |
-| drawdown_volatility_expansion (KIMI) | Drawdown + ATR expansion | Capitulation bottom |
-| ema_ribbon_macd_divergence (KIMI) | EMA ribbon + MACD | Trend continuation |
-| vwap_bollinger_squeeze (KIMI) | VWAP + BB squeeze | Mean reversion |
-
-**Total: 10 mutations** covering trend continuation, mean reversion, momentum, breakout, capitulation, and hybrid confirmation strategies.
-
-### Mutation Details
-- **keltner_rsi_confluence_v2** – Combines Keltner Channel breakout signals with RSI overbought/oversold filters to generate buy/sell signals.
-- **consensus_deep_value_hybrid** – Merges a high consensus score with deep‑value RSI capitulation detection for entry timing.
-- **genesis_momentum_blend** – Uses GENESIS genome momentum direction together with EMA cross‑overs to capture trend momentum.
-- **ml_keltner_adaptive** – Adjusts the Keltner channel range based on a machine‑learning confidence score, producing a dynamic volatility envelope.
-- **multi_system_conviction_filter** – Emits a signal only when at least three underlying subsystems agree, acting as a meta‑strategy filter.
-
-### Usage
-Run the script to backtest all five super mutations and generate a JSON report:
-```bash
-python -m genome.mutation_lab.run_super_mutations
-```
-The results are saved to `genome/mutation_lab/super_mutation_results.json` and can be inspected or fed into the audit pipeline (e.g., `audit_all_prove_winners.py`).
-
-### Extensive Testing
-A separate script `run_super_mutations_all.py` runs the five super mutations across the full list of Binance USDT‑paired spot symbols, producing `super_mutation_results_all.json`. This enables exhaustive validation before integration with the audit database.
-
-The script leverages the existing backtester and respects the same quality gates (WR ≥ 45%, Sharpe ≥ 0.5, max DD < 20%, min trades ≥ 5) used throughout the Mutation Lab.
-
-### Running Both Mutation Sets
-```bash
-# Claude's Super Mutations
-python -m genome.mutation_lab.super_mutations
-
-# KIMI's Supplemental Mutations  
-python genome/mutation_lab/kimi_supplemental_mutations.py
-
-# Both output to genome/data/ for integration with audit pipeline
-```
-
-### Mutation Lab Status
-- **Claude Super Mutations**: 5 strategies (placeholder implementations in super_mutations.py)
-- **KIMI Supplemental Mutations**: 5 strategies (fully implemented in kimi_supplemental_mutations.py)
-- **Combined Coverage**: Trend continuation, mean reversion, momentum, breakout, capitulation, hybrid confirmation
-- **Next Step**: Forward test all 10 mutations via battleground pipeline → audit_dashboard
+**Performance tracking:** Via DB/[`data/grok_top_picks.json`](data/grok_top_picks.json)/dashboard tab. Updated: [`alpha_engine/grok_top_picks.py`](alpha_engine/grok_top_picks.py).

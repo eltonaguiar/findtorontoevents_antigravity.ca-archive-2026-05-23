@@ -258,5 +258,91 @@ a:hover { text-decoration: underline; }
 <body>
 <div class="header"><h1>Unified Audit Dashboard</h1><div class="subtitle">Generated at 2026-03-13T20:53:44.610Z</div></div>
 <div class="summary-row"><div class="stat-card"><div class="label">Total Picks</div><div class="value">1234</div></div></div>
+
+<!-- GROK Top Picks Tab -->
+<div class="tab-bar">
+  <button class="tab-btn active" onclick="switchTab('overview')">Overview</button>
+  <button class="tab-btn" onclick="switchTab('grok')">🧠 GROK Top Picks</button>
+</div>
+
+<div id="overview" class="tab-content active">
+  <!-- Existing overview/summary here -->
+</div>
+
+<div id="grok" class="tab-content">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+    <h3>GROK Top 3 Picks <span class="badge" style="background: linear-gradient(135deg, #a78bfa, #22d3ee); color: white; font-size: 12px;">AI Selected</span></h3>
+    <div id="grok-ts" style="font-size: 12px; color: var(--text-dim);"></div>
+  </div>
+  <div id="grok-loading" style="text-align: center; padding: 40px; color: var(--text-dim);">Loading...</div>
+  <table class="data-table" id="grok-table" style="display: none;">
+    <thead>
+      <tr>
+        <th class="col-tip" data-tip="Strategy generating the signal">Strategy</th>
+        <th class="col-tip" data-tip="Asset symbol & category">Symbol</th>
+        <th>Dir</th>
+        <th class="col-tip" data-tip="Entry price">Entry</th>
+        <th>TP</th>
+        <th>SL</th>
+        <th class="col-tip" data-tip="AI confidence score">Conf</th>
+        <th>Unrealized</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+  <div id="grok-historical" style="margin-top: 24px;">
+    <h4 style="color: var(--text-dim);">Realized P/L History <span class="badge" style="opacity: 0.6;">0 trades</span></h4>
+    <p style="color: var(--text-dim); font-style: italic;">No closed trades yet. Tracking starts now.</p>
+  </div>
+</div>
+
+<script>
+let grokData = null;
+
+function switchTab(tabName) {
+  document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById(tabName).classList.add('active');
+}
+
+async function loadGrokPicks() {
+  try {
+    const res = await fetch('data/grok_top_picks.json?' + Date.now());
+    grokData = await res.json();
+    document.getElementById('grok-ts').textContent = 'Updated: ' + new Date(grokData.timestamp).toLocaleString();
+    
+    const tbody = document.querySelector('#grok-table tbody');
+    tbody.innerHTML = '';
+    grokData.grok_top_picks.forEach(pick => {
+      const row = tbody.insertRow();
+      const dirClass = pick.signal_type.toLowerCase();
+      const tpClass = pick.take_profit > pick.entry_price ? 'pnl-pos' : 'pnl-neg';
+      const slClass = pick.stop_loss < pick.entry_price ? 'pnl-pos' : 'pnl-neg';
+      row.innerHTML = `
+        <td title="${pick.extra_json ? JSON.parse(pick.extra_json).signal_basis || pick.strategy : pick.strategy}">${pick.strategy}</td>
+        <td>${pick.symbol} <span class="badge-${pick.category}">${pick.category.toUpperCase()}</span></td>
+        <td><span class="badge-${dirClass}">${pick.signal_type}</span></td>
+        <td class="num">${pick.entry_price.toFixed(4)}</td>
+        <td class="num ${tpClass}">${pick.take_profit.toFixed(4)}</td>
+        <td class="num ${slClass}">${pick.stop_loss.toFixed(4)}</td>
+        <td class="num">${Math.round(pick.confidence * 100)}%</td>
+        <td class="num pnl-zero" data-pick-id="${pick.id}">⏳</td>
+      `;
+    });
+    
+    document.getElementById('grok-loading').style.display = 'none';
+    document.getElementById('grok-table').style.display = 'table';
+  } catch (err) {
+    console.error('GROK picks load error:', err);
+    document.getElementById('grok-loading').textContent = 'Failed to load picks';
+  }
+}
+
+// Auto-refresh
+loadGrokPicks();
+setInterval(loadGrokPicks, 5 * 60 * 1000); // 5 min
+</script>
+
 </body>
 </html>
