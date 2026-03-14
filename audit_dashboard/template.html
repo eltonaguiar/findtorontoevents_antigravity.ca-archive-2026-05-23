@@ -5266,6 +5266,167 @@ function renderPerformance() {
   });
 }
 
+// ── 4-AI Battle Tab ──
+function renderAIBattle() {
+  const container = document.getElementById('ai-battle-body');
+  if (!container) return;
+  const agents = [
+    {name: 'Claude', color: '#22d3ee', icon: 'C', url: 'data/claude_top_picks.json', parser: 'claude'},
+    {name: 'Antigravity', color: '#a78bfa', icon: 'AG', url: 'antigravity_picks_data.json', parser: 'ag'},
+    {name: 'Grok', color: '#fb923c', icon: 'G', url: '../data/grok_top_picks.json', parser: 'grok'},
+    {name: 'KIMI', color: '#ff6b9d', icon: 'K', url: '../genome/data/kimi_top_3_live_picks.json', parser: 'kimi'}
+  ];
+  function normalizePicks(data, parser) {
+    if (!data) return [];
+    if (parser === 'claude') return (data.picks || []).map(p => ({symbol: p.symbol, dir: p.direction, entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss, rr: p.risk_reward, conf: p.confidence, strategy: p.strategy, reason: p.reasoning || p.reason || '', status: p.status, outcome: p.outcome, pnl_pct: p.pnl_pct || 0, realized_usd: p.realized_pnl_usd || null}));
+    if (parser === 'ag') return (data.top_picks || []).map(p => ({symbol: p.symbol, dir: p.direction, entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss, rr: p.risk_reward, conf: p.confidence / 100, strategy: p.signal_type, reason: p.rationale || '', status: p.outcome === 'PENDING' ? 'ACTIVE' : 'CLOSED', outcome: p.outcome, pnl_pct: p.outcome_pnl_pct || 0}));
+    if (parser === 'grok') return (data.grok_top_picks || []).map(p => ({symbol: p.symbol, dir: p.signal_type, entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss, rr: p.take_profit && p.stop_loss && p.entry_price ? Math.abs((p.entry_price - p.take_profit) / (p.stop_loss - p.entry_price)).toFixed(1) : '?', conf: p.confidence, strategy: p.strategy, reason: '', status: p.status === 'OPEN' ? 'ACTIVE' : p.status, outcome: 'PENDING'}));
+    if (parser === 'kimi') return (data.picks || []).map(p => ({symbol: p.symbol, dir: p.direction, entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss, rr: p.risk_reward, conf: p.confidence, strategy: p.strategy || p.strategy_id, reason: p.rationale || '', status: p.status === 'ACTIVE_ENTRY' ? 'ACTIVE' : p.status, outcome: 'PENDING'}));
+    return [];
+  }
+  Promise.all([
+    ...agents.map(a => fetch(a.url + '?t=' + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null)),
+    fetch('https://api.binance.com/api/v3/ticker/price').then(r => r.ok ? r.json() : []).catch(() => [])
+  ]).then(results => {
+    const priceData = results[agents.length] || [];
+    const livePrices = {};
+    priceData.forEach(t => { livePrices[t.symbol] = parseFloat(t.price); });
+    let html = '';
+    const agentStats = agents.map((a, i) => {
+      const picks = normalizePicks(results[i], a.parser);
+      let totalPnl = 0, realizedPnl = 0, wins = 0, losses = 0, active = 0;
+      picks.forEach(p => {
+        const live = livePrices[p.symbol];
+        if (live && p.entry) {
+          const isShort = (p.dir || '').toUpperCase().includes('SHORT');
+          const pnl = isShort ? ((p.entry - live) / p.entry * 100) : ((live - p.entry) / p.entry * 100);
+          p._livePnl = pnl;
+          if (p.outcome === 'TP_HIT') { wins++; realizedPnl += (p.realized_usd || 0); }
+          else if (p.outcome === 'SL_HIT') { losses++; }
+          else { active++; totalPnl += pnl; }
+        }
+      });
+      return {agent: a, picks, totalPnl, realizedPnl, wins, losses, active};
+    });
+    agentStats.sort((a, b) => (b.realizedPnl + b.totalPnl) - (a.realizedPnl + a.totalPnl));
+    html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:20px">';
+    agentStats.forEach((s, i) => {
+      const medal = i === 0 ? '1st' : i === 1 ? '2nd' : i === 2 ? '3rd' : '4th';
+      html += '<div style="background:rgba(255,255,255,0.03);border:2px solid ' + s.agent.color + (i === 0 ? '' : '44') + ';border-radius:10px;padding:14px;text-align:center' + (i === 0 ? ';box-shadow:0 0 15px ' + s.agent.color + '33' : '') + '">';
+      html += '<div style="font-size:11px;color:' + s.agent.color + ';font-weight:700;text-transform:uppercase;letter-spacing:1px">' + medal + '</div>';
+      html += '<div style="font-size:18px;font-weight:700;color:' + s.agent.color + ';margin:4px 0">' + s.agent.name + '</div>';
+      if (s.realizedPnl) html += '<div style="font-size:13px;color:var(--green)">Realized: +$' + s.realizedPnl.toFixed(2) + '</div>';
+      html += '<div style="font-size:13px;color:' + (s.totalPnl >= 0 ? 'var(--green)' : 'var(--red)') + '">Unrealized: ' + (s.totalPnl >= 0 ? '+' : '') + s.totalPnl.toFixed(2) + '%</div>';
+      html += '<div style="font-size:11px;color:var(--text-dim);margin-top:4px">W:' + s.wins + ' L:' + s.losses + ' A:' + s.active + '</div>';
+      html += '</div>';
+    });
+    html += '</div>';
+    agentStats.forEach(s => {
+      const a = s.agent;
+      html += '<div style="margin-bottom:16px;border:1px solid ' + a.color + '33;border-radius:8px;overflow:hidden">';
+      html += '<div style="background:' + a.color + '15;padding:10px 16px;display:flex;align-items:center;gap:8px;border-bottom:1px solid ' + a.color + '33">';
+      html += '<span style="background:' + a.color + ';color:#000;font-weight:700;padding:2px 8px;border-radius:4px;font-size:11px">' + a.icon + '</span>';
+      html += '<span style="font-weight:600;color:' + a.color + '">' + a.name + ' Top Picks</span>';
+      html += '<span style="font-size:11px;color:var(--text-dim);margin-left:auto">W:' + s.wins + ' L:' + s.losses + ' Active:' + s.active + '</span>';
+      html += '</div>';
+      html += '<table class="data-table" style="margin:0"><thead><tr><th>#</th><th>Symbol</th><th>Dir</th><th>Entry</th><th>Live</th><th>TP</th><th>SL</th><th>P/L</th><th>R:R</th><th>Conf</th><th>Strategy</th><th>Status</th></tr></thead><tbody>';
+      s.picks.forEach((p, i) => {
+        const live = livePrices[p.symbol];
+        const isShort = (p.dir || '').toUpperCase().includes('SHORT');
+        const pnl = live && p.entry ? (isShort ? ((p.entry - live) / p.entry * 100) : ((live - p.entry) / p.entry * 100)) : null;
+        const fmt = v => !v ? '\u2014' : v < 0.01 ? v.toFixed(6) : v < 1 ? v.toFixed(4) : v < 100 ? v.toFixed(2) : v < 10000 ? v.toFixed(1) : v.toLocaleString(undefined, {maximumFractionDigits: 0});
+        let statusText = p.outcome === 'TP_HIT' ? 'TP HIT' : p.outcome === 'SL_HIT' ? 'SL HIT' : p.status || 'ACTIVE';
+        let statusColor = p.outcome === 'TP_HIT' ? 'var(--green)' : p.outcome === 'SL_HIT' ? 'var(--red)' : pnl > 0 ? 'var(--green)' : pnl < 0 ? 'var(--orange)' : 'var(--text-dim)';
+        if (statusText === 'ACTIVE' && pnl !== null) statusText = pnl > 0 ? 'IN PROFIT' : 'DRAWDOWN';
+        if (statusText === 'WATCHLIST_NEAR_TRIGGER' || statusText === 'WATCHLIST') { statusText = 'WATCH'; statusColor = 'var(--yellow)'; }
+        if (statusText === 'WAITING_PULLBACK') { statusText = 'WAIT'; statusColor = 'var(--yellow)'; }
+        const dirColor = isShort ? 'var(--red)' : 'var(--green)';
+        const pnlStr = pnl !== null ? (pnl >= 0 ? '+' : '') + pnl.toFixed(2) + '%' : '\u2014';
+        const pnlColor = pnl > 0 ? 'var(--green)' : pnl < 0 ? 'var(--red)' : 'var(--text-dim)';
+        html += '<tr><td style="color:' + a.color + ';font-weight:700">' + (i + 1) + '</td>';
+        html += '<td style="font-weight:600">' + (p.symbol || '').replace('USDT', '') + '</td>';
+        html += '<td style="color:' + dirColor + ';font-weight:600">' + (p.dir || '?') + '</td>';
+        html += '<td class="num">' + fmt(p.entry) + '</td>';
+        html += '<td class="num" style="color:' + pnlColor + ';font-weight:600">' + (live ? fmt(live) : '\u2014') + '</td>';
+        html += '<td class="num" style="color:var(--green)">' + fmt(p.tp) + '</td>';
+        html += '<td class="num" style="color:var(--red)">' + fmt(p.sl) + '</td>';
+        html += '<td class="num" style="color:' + pnlColor + ';font-weight:700">' + pnlStr + '</td>';
+        html += '<td class="num">' + (p.rr || '?') + '</td>';
+        html += '<td class="num" style="color:' + a.color + '">' + (typeof p.conf === 'number' ? (p.conf > 1 ? p.conf : Math.round(p.conf * 100)) + '%' : p.conf || '?') + '</td>';
+        html += '<td style="font-size:11px;color:var(--text-dim)">' + (p.strategy || '?') + '</td>';
+        html += '<td style="color:' + statusColor + ';font-weight:600;font-size:12px">' + statusText + '</td></tr>';
+      });
+      html += '</tbody></table></div>';
+    });
+    html += '<div style="margin-top:12px;font-size:11px;color:var(--text-dim);text-align:center">Prices refresh on page load from Binance API. Outcomes auto-checked every 4h by CI pipeline. <a href="#" onclick="renderAIBattle();return false" style="color:var(--yellow)">Refresh now</a></div>';
+    container.innerHTML = html;
+  });
+}
+
+// ── Claude Top Picks Tab ──
+function renderClaudeTopPicks() {
+  const container = document.getElementById('claude-top-picks-content');
+  if (!container) return;
+  fetch('data/claude_top_picks.json?t=' + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null).then(async data => {
+    if (!data || !data.picks || !data.picks.length) { container.innerHTML = '<div class="empty-state">No Claude Top Picks data. Run scanner first.</div>'; return; }
+    const picks = data.picks;
+    const stats = data.lifetime_stats || {};
+    const history = data.historical_rounds || [];
+    let livePrices = {};
+    try {
+      const symbols = picks.map(p => p.symbol);
+      const priceResp = await fetch('https://api.binance.com/api/v3/ticker/price');
+      if (priceResp.ok) { const allPrices = await priceResp.json(); allPrices.forEach(t => { if (symbols.includes(t.symbol)) livePrices[t.symbol] = parseFloat(t.price); }); }
+    } catch(e) {}
+    let html = '';
+    const wr = stats.win_rate !== null && stats.win_rate !== undefined ? stats.win_rate.toFixed(1) + '%' : 'N/A';
+    const cumPnl = stats.cumulative_pnl_pct || 0;
+    html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:20px">';
+    html += '<div class="stat-card" style="padding:10px 14px"><div class="label">Total Picks</div><div class="value" style="font-size:22px">' + (stats.total_picks || picks.length) + '</div></div>';
+    html += '<div class="stat-card" style="padding:10px 14px"><div class="label">Win Rate</div><div class="value" style="font-size:22px;color:' + (stats.win_rate >= 50 ? 'var(--green)' : stats.win_rate === null ? 'var(--text-dim)' : 'var(--red)') + '">' + wr + '</div></div>';
+    html += '<div class="stat-card" style="padding:10px 14px"><div class="label">Cumulative PnL</div><div class="value" style="font-size:22px;color:' + (cumPnl >= 0 ? 'var(--green)' : 'var(--red)') + '">' + (cumPnl >= 0 ? '+' : '') + cumPnl.toFixed(2) + '%</div></div>';
+    html += '<div class="stat-card" style="padding:10px 14px"><div class="label">Rounds</div><div class="value" style="font-size:22px">' + (stats.total_rounds || 1) + '</div></div>';
+    html += '</div>';
+    html += '<h4 style="color:var(--cyan);margin-bottom:10px;font-size:14px">Current Round \u2014 Active Picks</h4>';
+    html += '<div style="overflow-x:auto"><table class="data-table"><thead><tr><th>#</th><th>Symbol</th><th>Dir</th><th>Entry</th><th>Current</th><th>TP</th><th>SL</th><th>Unrealized P/L</th><th>R:R</th><th>Conf</th><th>Status</th></tr></thead><tbody>';
+    picks.forEach(p => {
+      const livePrice = livePrices[p.symbol] || null;
+      const entry = p.entry_price, tp = p.take_profit, sl = p.stop_loss;
+      let unrealPnl = 0, unrealPnlStr = '\u2014', statusColor = 'var(--yellow)', statusText = p.outcome || 'PENDING';
+      let priceStr = livePrice ? (livePrice < 1 ? livePrice.toFixed(6) : livePrice < 100 ? livePrice.toFixed(4) : livePrice.toFixed(2)) : '\u2014';
+      if (livePrice && entry) {
+        unrealPnl = ((livePrice - entry) / entry) * 100 * (p.direction === 'LONG' ? 1 : -1);
+        unrealPnlStr = (unrealPnl >= 0 ? '+' : '') + unrealPnl.toFixed(2) + '%';
+        if (p.outcome === 'TP_HIT') { statusText = 'TP HIT'; statusColor = 'var(--green)'; }
+        else if (livePrice >= tp) { statusText = 'TP HIT'; statusColor = 'var(--green)'; }
+        else if (livePrice <= sl) { statusText = 'SL HIT'; statusColor = 'var(--red)'; }
+        else if (unrealPnl > 0) { statusText = 'IN PROFIT'; statusColor = 'var(--green)'; }
+        else if (unrealPnl < 0) { statusText = 'DRAWDOWN'; statusColor = 'var(--orange)'; }
+      }
+      if (p.outcome === 'TP_HIT') { statusText = 'TP HIT'; statusColor = 'var(--green)'; unrealPnlStr = '+' + (p.pnl_pct || 0).toFixed(2) + '% ($' + (p.realized_pnl_usd || 0).toFixed(2) + ')'; }
+      const fmt = v => v < 1 ? v.toFixed(6) : v < 100 ? v.toFixed(4) : v.toFixed(2);
+      html += '<tr><td style="color:var(--cyan);font-weight:700">' + p.rank + '</td>';
+      html += '<td style="font-weight:700">' + p.symbol.replace('USDT', '') + '</td>';
+      html += '<td style="color:var(--green)">' + p.direction + '</td>';
+      html += '<td class="num">' + fmt(entry) + '</td>';
+      html += '<td class="num" style="color:' + (livePrice && livePrice >= entry ? 'var(--green)' : 'var(--red)') + ';font-weight:600">' + priceStr + '</td>';
+      html += '<td class="num" style="color:var(--green)">' + fmt(tp) + '</td>';
+      html += '<td class="num" style="color:var(--red)">' + fmt(sl) + '</td>';
+      html += '<td class="num" style="color:' + (unrealPnl >= 0 ? 'var(--green)' : 'var(--red)') + ';font-weight:700">' + unrealPnlStr + '</td>';
+      html += '<td class="num">' + (p.risk_reward || 1.33).toFixed(2) + '</td>';
+      html += '<td class="num" style="color:var(--cyan)">' + Math.round((p.confidence || 0) * 100) + '%</td>';
+      html += '<td style="color:' + statusColor + ';font-weight:600">' + statusText + '</td></tr>';
+      html += '<tr style="background:rgba(34,211,238,0.03)"><td></td><td colspan="10" style="padding:4px 8px;font-size:11px;color:var(--text-dim);border-bottom:1px solid rgba(255,255,255,0.05)"><span style="color:var(--cyan)">Why:</span> ' + (p.reasoning || p.reason || '') + '</td></tr>';
+    });
+    html += '</tbody></table></div>';
+    html += '<div style="margin-top:20px;padding:12px 16px;background:rgba(34,211,238,0.05);border:1px solid rgba(34,211,238,0.15);border-radius:8px;font-size:12px;color:var(--text-dim)">';
+    html += '<strong style="color:var(--cyan)">Methodology:</strong> ' + (data.methodology || 'Multi-factor analysis');
+    html += '<br><strong style="color:var(--cyan)">Auto-check:</strong> Prices checked against TP/SL every scan cycle. Picks expire after 24h if neither TP nor SL hit.';
+    html += '</div>';
+    container.innerHTML = html;
+  });
+}
+
 // ── Try to fetch freshest data from GitHub before rendering ──
 async function tryFetchFreshData() {
   const PAYLOAD_URL = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/audit_trail/data/dashboard_payload.json';
@@ -5317,6 +5478,8 @@ async function init() {
   fetchLivePrices();
   renderPortfolios();
   renderClaudePortfolios();
+  renderClaudeTopPicks();
+  renderAIBattle();
   renderDashboards();
   renderSystems();
   renderBtVsFwd();
