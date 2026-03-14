@@ -139,6 +139,9 @@ a:hover { text-decoration: underline; }
   border-bottom: 1px solid var(--border);
 }
 .data-table th:hover { color: var(--text); }
+.data-table th .sort-arrow { font-size: 9px; margin-left: 2px; opacity: 0.25; }
+.data-table th.sort-active .sort-arrow { opacity: 1; color: var(--cyan); }
+.data-table th.sort-active { color: var(--cyan); }
 /* Sticky header for tables */
 .data-table thead { position: sticky; top: 0; background: var(--bg); z-index: 5; }
 .data-table td {
@@ -147,7 +150,8 @@ a:hover { text-decoration: underline; }
   vertical-align: middle;
 }
 .data-table tr:hover { background: var(--card-hover); }
-.data-table .num { text-align: right; font-variant-numeric: tabular-nums; font-family: 'Consolas', 'Fira Code', monospace; }
+.data-table tr:nth-child(even) { background: rgba(255,255,255,.015); }
+.data-table .num { text-align: right; font-variant-numeric: tabular-nums; font-family: 'Consolas', 'Fira Code', monospace; min-width: 60px; }
 .strat-tip-wrap { position: relative; display: inline-block; cursor: pointer; border-bottom: 1px dashed var(--text-dim); }
 .strat-tip-wrap:hover .strat-tip { display: block; }
 .strat-tip { display: none; position: absolute; z-index: 9999; top: calc(100% + 8px); left: 0; min-width: 300px; max-width: 340px; background: #12122a; border: 1px solid var(--purple); border-radius: 8px; padding: 12px 14px; box-shadow: 0 8px 32px rgba(0,0,0,0.6); pointer-events: none; font-size: 12px; line-height: 1.5; color: var(--text); }
@@ -483,6 +487,7 @@ a:hover { text-decoration: underline; }
   <button class="tab-btn" data-tab="closed">Closed Picks</button>
   <button class="tab-btn" data-tab="portfolios">Portfolios</button>
   <a href="funds.html" class="tab-btn" style="text-decoration:none;color:#fbbf24;display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(251,191,36,0.15),rgba(245,158,11,0.08));border:1px solid rgba(251,191,36,0.3);border-radius:6px;" title="Strategy Funds — BlackRock-inspired system allocation & AUM">🏦 Funds</a>
+  <a href="portfolio_history.html" class="tab-btn" style="text-decoration:none;color:#a78bfa;display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(167,139,250,0.15),rgba(167,139,250,0.08));border:1px solid rgba(167,139,250,0.3);border-radius:6px;" title="30 Simulated Portfolios — Score Leaders, Proven Only, Contrarian, Prop Firm challenges">📊 Portfolios</a>
   <button class="tab-btn" data-tab="dashboards">Dashboards</button>
   <button class="tab-btn" data-tab="systems">Systems</button>
   <button class="tab-btn" data-tab="btvsfwd">BT vs Forward</button>
@@ -1037,6 +1042,9 @@ function renderSummary() {
     const entry = parseFloat(p.entry_price) || 0;
     return entry > 0 && entry <= 1000000;
   });
+  // Filter out BLOCKED systems (same as renderPicks)
+  activePicks = activePicks.filter(p => !isBlockedSystem(p.source_system));
+  closedPicks = closedPicks.filter(p => !isBlockedSystem(p.source_system));
   // Auto-remove stale low-impact picks (same as renderPicks)
   const _now = Date.now();
   activePicks = activePicks.map(p => {
@@ -1764,22 +1772,44 @@ function sysLink(name) {
 // ── Composite Pick Quality Score (0-100) ──
 // Breaks down into 5 components weighted by importance for trade entry quality
 
+// ── BLOCKED_SYSTEMS: Statistically proven losers (10+ trades, negative PnL, PF < 1.0) ──
+// These systems are HARD-BLOCKED — their picks are completely hidden from all views.
+// Added Mar 13 2026 based on full system audit.
+const BLOCKED_SYSTEMS = new Set([
+  'mercury2_fast',          // 14 trades, 25% WR, -639% PnL, PF 0.02
+  'stocks_competition',     // 58 trades, 19.6% WR, -132% PnL, PF 0.31
+  'fast_stocks_competition',// 38 trades, 7.9% WR, -91% PnL, PF 0.17
+  'kimi_signal_tracking',   // 22 trades, 18.2% WR, -126% PnL, PF 0.20
+  'ml_bg_system_a',         // 19 trades, 10.5% WR, -50% PnL, PF 0.14
+  'ml_bg_system_b',         // 19 trades, 5.6% WR, -55% PnL, PF 0.02
+  'ml_crypto_pred_v12',     // 117 trades, 36.8% WR, -32% PnL, PF 0.55
+]);
+function isBlockedSystem(name) {
+  const nm = (name || '').toLowerCase();
+  for (const blocked of BLOCKED_SYSTEMS) {
+    if (nm === blocked || nm.includes(blocked)) return true;
+  }
+  return false;
+}
+
 // ── Trust Tier System (mirrors battleground_quality_filter.py) ──
 const _TRUST_PROBATION = {
   'baby_strats_forward': {w: 0.1, reason: '2,707 trades at 41.9% WR = -13,248%'},
   'ml_bg_system_c': {w: 0.1, reason: '0% WR across 5 trades, -147% — KILLED Mar 12'},
-  'ml_bg_system_b': {w: 0.1, reason: '5.6% WR across 18 trades — worst system, KILLED Mar 12'},
-  'ml_bg_system_a': {w: 0.1, reason: '10.5% WR across 19 trades — KILLED Mar 12'},
+  'ml_bg_system_b': {w: 0.1, reason: '5.6% WR across 19 trades, PF 0.02 — KILLED Mar 13'},
+  'ml_bg_system_a': {w: 0.1, reason: '10.5% WR across 19 trades, PF 0.14 — KILLED Mar 13'},
   'ml_bg_system_d': {w: 0.1, reason: 'KILLED Mar 12 — part of ML battleground mass disable'},
   'ml_bg_system_e': {w: 0.1, reason: 'KILLED Mar 12 — part of ML battleground mass disable'},
-  'mercury2_fast': {w: 0.05, reason: 'BROKEN: Entry prices 32x actual market ($2.3M BTC vs $73K). All PnL is garbage. KILLED Mar 12'},
+  'mercury2_fast': {w: 0.05, reason: 'BROKEN: 14 trades, 25% WR, -639% PnL, PF 0.02. Entry prices 32x actual market. KILLED Mar 13'},
   'ml_crypto_predictor': {w: 0.1, reason: 'ML predictions with no forward validation — 368 closed, 0 resolved'},
+  'ml_crypto_pred_v12': {w: 0.05, reason: '117 trades, 36.8% WR, -32% PnL, PF 0.55 — KILLED Mar 13'},
   'ml_filter_a': {w: 0.1, reason: '-100% PnL, zero edge'},
   'paper_trading': {w: 0.1, reason: '-99% PnL, no risk management — KILLED Mar 12'},
   'multi_asset_institutional': {w: 0.1, reason: '-98% PnL, catastrophic losses'},
   'rapid_fire': {w: 0.15, reason: 'High-frequency noise, no proven edge'},
-  'fast_stocks_competition': {w: 0.05, reason: '7.9% WR across 38 trades — worse than random'},
-  'stocks_competition': {w: 0.15, reason: '20.8% WR across 53 resolved trades, -123% PnL. Still running 97 active picks.'},
+  'fast_stocks_competition': {w: 0.05, reason: '38 trades, 7.9% WR, -91% PnL, PF 0.17 — KILLED Mar 13'},
+  'stocks_competition': {w: 0.15, reason: '58 trades, 19.6% WR, -132% PnL, PF 0.31 — KILLED Mar 13'},
+  'kimi_signal_tracking': {w: 0.05, reason: '22 trades, 18.2% WR, -126% PnL, PF 0.20 — KILLED Mar 13'},
   'opposite_day': {w: 0.05, reason: '2.2% WR, 76 SL hits vs 2 TP hits — KILLED Mar 4'},
   'alpha_engine_fast': {w: 0.15, reason: 'Losing system: 40.6% WR, -10% PnL across 101 trades. 68 picks overlap with main alpha_engine.'},
   'crypto_ml_edge': {w: 0.10, reason: 'DEMOTED Mar 14: Zero closed picks in data files. "100% WR" claim unsubstantiated. No closed_picks.json exists.'},
@@ -2094,6 +2124,9 @@ function renderPicks() {
     if (entry > 1000000) return false;  // $1M+ entry = broken system (mercury2_fast etc)
     return true;
   });
+  // Filter out BLOCKED systems — proven losers that should never appear as recommendations
+  activePicks = activePicks.filter(p => !isBlockedSystem(p.source_system));
+  closedPicks = closedPicks.filter(p => !isBlockedSystem(p.source_system));
   // Proven-only filter: if the user clicked "★ Proven Only", only show picks from proven/reliable systems
   if (window._provenOnlyFilter) {
     activePicks = activePicks.filter(p => {
@@ -2313,7 +2346,7 @@ function renderOverview() {
   // ── Quant-Style System Ranking (industry standard composite score) ──
   // Methodology: Composite score from multiple risk-adjusted metrics, each converted to a percentile
   // rank within the universe. Modeled after CTA Challenge, BarclayHedge, and fund-of-funds due diligence.
-  const rankedSys = [...(D.systems || [])].filter(s => s.closed_picks >= 5);
+  const rankedSys = [...(D.systems || [])].filter(s => s.closed_picks >= 5 && !isBlockedSystem(s.name));
 
   // Compute composite score for each system
   rankedSys.forEach(s => {
@@ -2393,7 +2426,7 @@ function renderOverview() {
 
   // ── Performance Breakdown by Category ──
   // Group systems by tier and WR threshold to show "the good within the horrible"
-  const allSys = (D.systems || []).filter(s => (s.closed_picks || 0) >= 1);
+  const allSys = (D.systems || []).filter(s => (s.closed_picks || 0) >= 1 && !isBlockedSystem(s.name));
   function classifySysTier(s) {
     const nm = (s.name || '').toLowerCase();
     for (const k of Object.keys(_TRUST_PROBATION)) { if (nm.includes(k)) return 'PROBATION'; }
@@ -2575,7 +2608,7 @@ function renderOverview() {
   `;
 
   // ── Open Forward-Trade Stats: Live P/L by System ──
-  const activeSystems = (D.systems || []).filter(s => (s.active_picks || 0) > 0);
+  const activeSystems = (D.systems || []).filter(s => (s.active_picks || 0) > 0 && !isBlockedSystem(s.name));
   if (activeSystems.length > 0) {
     const allActive = D.picks?.active || [];
     const openStatsRows = activeSystems.map(s => {
@@ -2843,7 +2876,7 @@ function renderClaudePortfolios() {
 
 // ── Systems tab ──
 function renderSystems() {
-  const sys = D.systems || [];
+  const sys = (D.systems || []).filter(s => !isBlockedSystem(s.name));
   if (!sys.length) { el('tab-systems').innerHTML = '<div class="empty-state">No systems found.</div>'; return; }
   const sysLinksMap = Object.assign({}, sysLinks);
   el('tab-systems').innerHTML = '<div class="card-grid">' + sys.map(s => {
@@ -3105,7 +3138,7 @@ function renderLeaderboard() {
   // Filter controls
   let filterVerdict = '';
   let filterType = '';
-  let sortKey = 'fwd_wr';
+  let sortKey = 'fwd_trades';
   let sortDir = 'desc';
 
   function verdictBadge(v) {
@@ -3122,6 +3155,13 @@ function renderLeaderboard() {
   let filterMinWr = '';
   let filterActiveOnly = false;
 
+  // Sort arrow helper
+  function sa(key) {
+    const active = sortKey === key;
+    const arrow = active ? (sortDir === 'desc' ? '\u25BC' : '\u25B2') : '\u25BC';
+    return `<span class="sort-arrow">${arrow}</span>`;
+  }
+
   function render() {
     let filtered = data;
     if (filterVerdict) filtered = filtered.filter(r => r.bt_verdict === filterVerdict);
@@ -3129,9 +3169,16 @@ function renderLeaderboard() {
     if (filterMinWr) { const min = parseFloat(filterMinWr); filtered = filtered.filter(r => (r.fwd_wr || r.bt_wr || 0) >= min); }
     if (filterActiveOnly) filtered = filtered.filter(r => (r.active_picks || 0) > 0);
 
-    // Sort
+    // Sort — supports both numeric and string columns
+    const strKeys = new Set(['strategy','bt_verdict','portfolio_type','health']);
     filtered = [...filtered].sort((a, b) => {
       let va = a[sortKey], vb = b[sortKey];
+      if (strKeys.has(sortKey)) {
+        va = (va || '').toString().toLowerCase();
+        vb = (vb || '').toString().toLowerCase();
+        const cmp = va.localeCompare(vb);
+        return sortDir === 'desc' ? -cmp : cmp;
+      }
       if (va == null) va = sortDir === 'desc' ? -Infinity : Infinity;
       if (vb == null) vb = sortDir === 'desc' ? -Infinity : Infinity;
       return sortDir === 'desc' ? vb - va : va - vb;
@@ -3196,41 +3243,42 @@ function renderLeaderboard() {
         <label style="margin-left:8px"><input type="checkbox" id="lb-active-only" style="margin-right:4px;vertical-align:middle">Active Picks Only</label>
         <label>Sort:</label>
         <select id="lb-sort">
+          <option value="fwd_trades:desc">FWD Trades ↓ (most proven)</option>
+          <option value="fwd_last10_wr:desc">Last 10 WR ↓ (hot streak)</option>
           <option value="fwd_wr:desc">FWD WR ↓</option>
+          <option value="fwd_total_pnl:desc">FWD PnL ↓</option>
+          <option value="fwd_pf:desc">Profit Factor ↓</option>
+          <option value="fwd_expectancy:desc">Expectancy ↓</option>
           <option value="bt_wr:desc">BT WR ↓</option>
           <option value="bt_sharpe:desc">BT Sharpe ↓</option>
           <option value="bt_sortino:desc">BT Sortino ↓</option>
           <option value="bt_var_99:asc">BT VaR(99%) ↓ (lowest risk)</option>
-          <option value="fwd_trades:desc">FWD Trades ↓</option>
-          <option value="fwd_total_pnl:desc">FWD PnL ↓</option>
-          <option value="fwd_pf:desc">Profit Factor ↓</option>
-          <option value="fwd_expectancy:desc">Expectancy ↓</option>
           <option value="decay:desc">Decay ↓ (best)</option>
           <option value="decay:asc">Decay ↑ (worst)</option>
           <option value="active_picks:desc">Active Picks ↓</option>
         </select>
       </div>
 
-      <table class="data-table"><thead><tr>
+      <table class="data-table" id="lb-table"><thead><tr>
         <th class="num">#</th>
-        <th>Strategy</th>
-        <th class="col-tip" data-tip="Verdict = Backtest survival classification. SURVIVOR: passed rigorous multi-symbol testing. PROMISING: shows potential. MARGINAL: weak edge. ELIMINATED: failed testing. Blank = not yet backtested.">Verdict</th>
-        <th class="col-tip" data-tip="Type = Portfolio category. proven: statistically validated. core: standard strategies. incubator: experimental/new.">Type</th>
-        <th class="num col-tip" data-tip="BT WR = Backtest Win Rate. Percentage of winning trades in historical backtesting. Higher is better but watch for overfitting (compare with FWD WR).">BT WR</th>
-        <th class="num col-tip" data-tip="BT Trades = Total number of trades in backtesting. More trades = more statistical significance.">BT Trades</th>
-        <th class="num col-tip" data-tip="Sharpe = Risk-adjusted return ratio from backtesting. >1.0 = good, >2.0 = excellent, >3.0 = exceptional. Measures return per unit of risk.">Sharpe</th>
-        <th class="num col-tip" data-tip="Sortino = Downside risk-adjusted return ratio. Penalizes only downside volatility. >1.0 = good, >2.0 = excellent.">Sortino</th>
-        <th class="num col-tip" data-tip="VaR(99%) = Value at Risk. The maximum expected loss over a specific period with 99% confidence.">VaR(99%)</th>
-        <th class="num col-tip" data-tip="FWD WR = Forward (live paper) Win Rate. Performance on unseen real market data. This is the TRUE measure of strategy quality.">FWD WR</th>
-        <th class="num col-tip" data-tip="FWD Trades = Number of trades in forward/paper testing on real market data.">FWD Trades</th>
-        <th class="num col-tip" data-tip="FWD PnL = Cumulative profit/loss from forward testing. Green = profitable, red = losing.">FWD PnL</th>
-        <th class="num col-tip" data-tip="Profit Factor = gross winning PnL / gross losing PnL. >1.0 = profitable. This is the KEY metric — explains why a 44% WR system can lose money (avg loss >> avg win).">PF</th>
-        <th class="num col-tip" data-tip="Expectancy = expected PnL per trade = (WR × AvgWin) − (LR × AvgLoss). Positive = profitable over time. THE most important single metric.">Expect.</th>
-        <th class="num col-tip" data-tip="FWD Max DD = Maximum peak-to-trough drawdown from cumulative forward PnL. Lower = smoother equity curve.">Max DD</th>
-        <th class="num col-tip" data-tip="Decay = FWD WR minus BT WR. Positive (green) = strategy performs BETTER live than in backtesting. Negative (red) = overfitting detected, strategy degrades in live conditions.">Decay</th>
-        <th class="num col-tip" data-tip="Active = Number of currently open positions from this strategy.">Active</th>
-        <th class="col-tip" data-tip="Health = Overall strategy health status based on recent performance metrics. HEALTHY = performing well. WATCH = some degradation. DEGRADED = significant underperformance.">Health</th>
-        <th class="num col-tip" data-tip="Last 10 = Win rate of the last 10 forward trades. Color coded: green = at or above lifetime WR, yellow = within 10% of lifetime, red = more than 10% below lifetime.">Last 10</th>
+        <th data-sort="strategy" data-sort-type="str">Strategy${sa('strategy')}</th>
+        <th data-sort="bt_verdict" data-sort-type="str" class="col-tip" data-tip="Verdict = Backtest survival classification. SURVIVOR: passed rigorous multi-symbol testing. PROMISING: shows potential. MARGINAL: weak edge. ELIMINATED: failed testing.">Verdict${sa('bt_verdict')}</th>
+        <th data-sort="portfolio_type" data-sort-type="str" class="col-tip" data-tip="Type = Portfolio category. proven: statistically validated. core: standard strategies. incubator: experimental/new.">Type${sa('portfolio_type')}</th>
+        <th data-sort="bt_wr" class="num col-tip" data-tip="BT WR = Backtest Win Rate.">BT WR${sa('bt_wr')}</th>
+        <th data-sort="bt_trades" class="num col-tip" data-tip="BT Trades = Total trades in backtesting.">BT Trades${sa('bt_trades')}</th>
+        <th data-sort="bt_sharpe" class="num col-tip" data-tip="Sharpe = Risk-adjusted return. >1.0 good, >2.0 excellent.">Sharpe${sa('bt_sharpe')}</th>
+        <th data-sort="bt_sortino" class="num col-tip" data-tip="Sortino = Downside risk-adjusted return. >1.0 good, >2.0 excellent.">Sortino${sa('bt_sortino')}</th>
+        <th data-sort="bt_var_99" class="num col-tip" data-tip="VaR(99%) = Max expected loss with 99% confidence.">VaR(99%)${sa('bt_var_99')}</th>
+        <th data-sort="fwd_wr" class="num col-tip" data-tip="FWD WR = Forward (live paper) Win Rate. TRUE measure of strategy quality.">FWD WR${sa('fwd_wr')}</th>
+        <th data-sort="fwd_trades" class="num col-tip" data-tip="FWD Trades = Number of forward/paper trades on real market data.">FWD Trades${sa('fwd_trades')}</th>
+        <th data-sort="fwd_total_pnl" class="num col-tip" data-tip="FWD PnL = Cumulative profit/loss from forward testing.">FWD PnL${sa('fwd_total_pnl')}</th>
+        <th data-sort="fwd_pf" class="num col-tip" data-tip="Profit Factor = gross win PnL / gross loss PnL. >1.0 = profitable.">PF${sa('fwd_pf')}</th>
+        <th data-sort="fwd_expectancy" class="num col-tip" data-tip="Expectancy = expected PnL per trade. THE most important single metric.">Expect.${sa('fwd_expectancy')}</th>
+        <th data-sort="fwd_max_dd" class="num col-tip" data-tip="FWD Max DD = Max peak-to-trough drawdown.">Max DD${sa('fwd_max_dd')}</th>
+        <th data-sort="decay" class="num col-tip" data-tip="Decay = FWD WR minus BT WR. Positive = better live than backtest.">Decay${sa('decay')}</th>
+        <th data-sort="active_picks" class="num col-tip" data-tip="Active = Currently open positions from this strategy.">Active${sa('active_picks')}</th>
+        <th data-sort="health" data-sort-type="str" class="col-tip" data-tip="Health = Overall strategy health status.">Health${sa('health')}</th>
+        <th data-sort="fwd_last10_wr" class="num col-tip" data-tip="Last 10 = Win rate of last 10 forward trades. Green = at/above lifetime, red = below.">Last 10${sa('fwd_last10_wr')}</th>
         <th>Systems</th>
       </tr></thead><tbody>${rows}</tbody></table>
     `;
@@ -3254,6 +3302,23 @@ function renderLeaderboard() {
     const lbActiveOnly = document.getElementById('lb-active-only');
     lbMinWr?.addEventListener('change', () => { filterMinWr = lbMinWr.value; render(); });
     lbActiveOnly?.addEventListener('change', () => { filterActiveOnly = lbActiveOnly.checked; render(); });
+
+    // Clickable column headers for sorting
+    document.querySelectorAll('#lb-table th[data-sort]').forEach(th => {
+      th.classList.toggle('sort-active', th.dataset.sort === sortKey);
+      th.addEventListener('click', () => {
+        const key = th.dataset.sort;
+        const isStr = th.dataset.sortType === 'str';
+        if (sortKey === key) {
+          sortDir = sortDir === 'desc' ? 'asc' : 'desc';
+        } else {
+          sortKey = key;
+          sortDir = isStr ? 'asc' : 'desc'; // strings default A-Z, numbers default high-to-low
+        }
+        if (lbSort) lbSort.value = sortKey + ':' + sortDir;
+        render();
+      });
+    });
   }
 
   render();

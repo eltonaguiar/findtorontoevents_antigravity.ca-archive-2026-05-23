@@ -209,7 +209,7 @@ a:hover { text-decoration:underline; }
   <div class="header-inner">
     <div>
       <h1>Antigravity Capital &mdash; Strategy Funds</h1>
-      <div class="subtitle">Each trading system tracked as a fund portfolio &bull; <a href="/audit/">Back to Audit Dashboard</a></div>
+      <div class="subtitle">Each trading system tracked as a fund portfolio &bull; <a href="/audit/">Audit Dashboard</a> &bull; <a href="portfolio_history.html">Portfolio Challenge</a></div>
       <div class="last-updated"><span class="live-dot"></span>Prices: <span id="price-status">Loading...</span> &bull; Data: <span id="data-age">Loading...</span></div>
     </div>
     <div class="header-stats">
@@ -419,22 +419,42 @@ function getStratInfo(stratName) {
   return null;
 }
 
+// ===== BLOCKED_SYSTEMS: Proven losers — picks completely hidden (synced with template.html) =====
+const BLOCKED_SYSTEMS = new Set([
+  'mercury2_fast',          // 14 trades, 25% WR, -639% PnL, PF 0.02
+  'stocks_competition',     // 58 trades, 19.6% WR, -132% PnL, PF 0.31
+  'fast_stocks_competition',// 38 trades, 7.9% WR, -91% PnL, PF 0.17
+  'kimi_signal_tracking',   // 22 trades, 18.2% WR, -126% PnL, PF 0.20
+  'ml_bg_system_a',         // 19 trades, 10.5% WR, -50% PnL, PF 0.14
+  'ml_bg_system_b',         // 19 trades, 5.6% WR, -55% PnL, PF 0.02
+  'ml_crypto_pred_v12',     // 117 trades, 36.8% WR, -32% PnL, PF 0.55
+]);
+function isBlockedSystem(name) {
+  const nm = (name || '').toLowerCase();
+  for (const blocked of BLOCKED_SYSTEMS) {
+    if (nm === blocked || nm.includes(blocked)) return true;
+  }
+  return false;
+}
+
 // ===== TRUST & TIER (synced with audit dashboard template.html) =====
 const _TRUST_PROBATION = {
   'baby_strats_forward': {w: 0.1, reason: '2,707 trades at 41.9% WR = -13,248%'},
   'ml_bg_system_c': {w: 0.1, reason: '0% WR across 5 trades, -147% — KILLED Mar 12'},
-  'ml_bg_system_b': {w: 0.1, reason: '5.6% WR across 18 trades — worst system'},
-  'ml_bg_system_a': {w: 0.1, reason: '10.5% WR across 19 trades'},
+  'ml_bg_system_b': {w: 0.1, reason: '5.6% WR across 19 trades, PF 0.02 — KILLED Mar 13'},
+  'ml_bg_system_a': {w: 0.1, reason: '10.5% WR across 19 trades, PF 0.14 — KILLED Mar 13'},
   'ml_bg_system_d': {w: 0.1, reason: 'KILLED Mar 12'},
   'ml_bg_system_e': {w: 0.1, reason: 'KILLED Mar 12'},
-  'mercury2_fast': {w: 0.05, reason: 'BROKEN: Entry prices 32x actual market. All PnL is garbage.'},
+  'mercury2_fast': {w: 0.05, reason: 'BROKEN: 14 trades, 25% WR, -639% PnL, PF 0.02. KILLED Mar 13'},
   'ml_crypto_predictor': {w: 0.1, reason: 'ML predictions with no forward validation — 368 closed, 0 resolved'},
+  'ml_crypto_pred_v12': {w: 0.05, reason: '117 trades, 36.8% WR, -32% PnL, PF 0.55 — KILLED Mar 13'},
   'ml_filter_a': {w: 0.1, reason: '-100% PnL, zero edge'},
-  'paper_trading': {w: 0.1, reason: '-99% PnL, no risk management'},
+  'paper_trading': {w: 0.1, reason: '-99% PnL, no risk management — KILLED Mar 12'},
   'multi_asset_institutional': {w: 0.1, reason: '-98% PnL, catastrophic losses'},
   'rapid_fire': {w: 0.15, reason: 'High-frequency noise, no proven edge'},
-  'fast_stocks_competition': {w: 0.05, reason: '7.9% WR — worse than random'},
-  'stocks_competition': {w: 0.15, reason: '20.8% WR, -123% PnL'},
+  'fast_stocks_competition': {w: 0.05, reason: '38 trades, 7.9% WR, -91% PnL, PF 0.17 — KILLED Mar 13'},
+  'stocks_competition': {w: 0.15, reason: '58 trades, 19.6% WR, -132% PnL, PF 0.31 — KILLED Mar 13'},
+  'kimi_signal_tracking': {w: 0.05, reason: '22 trades, 18.2% WR, -126% PnL, PF 0.20 — KILLED Mar 13'},
   'opposite_day': {w: 0.05, reason: '2.2% WR — KILLED Mar 4'},
 };
 // v95: Trust tiers HARDENED against live data — 2026-03-13 audit
@@ -811,6 +831,7 @@ function renderFundList() {
   const search = document.getElementById('f-search').value.toLowerCase();
 
   let funds = D.systems.filter(s => {
+    if (isBlockedSystem(s.name)) return false;  // Hide proven losers entirely
     if (tier && getTier(s.name) !== tier) return false;
     if ((s.closed_picks||0) < minTrades) return false;
     if (search && !(s.name||'').toLowerCase().includes(search)) return false;
@@ -969,6 +990,9 @@ function renderLivePicks() {
     const entry = parseFloat(p.entry_price) || 0;
     return entry > 0 && entry < 1000000;
   });
+
+  // Filter out BLOCKED systems — proven losers that should never appear as recommendations
+  allPicks = allPicks.filter(p => !isBlockedSystem(p.source_system));
 
   // Auto-remove stale low-impact picks (>48h, <1% PnL)
   allPicks = allPicks.filter(p => {

@@ -49,7 +49,6 @@ YF_TO_BINANCE = {
     "SUI20947-USD": "SUIUSDT", "SEI-USD": "SEIUSDT", "FIL-USD": "FILUSDT",
     "APT21794-USD": "APTUSDT", "BONK-USD": "BONKUSDT", "FLOKI-USD": "FLOKIUSDT",
     "WIF-USD": "WIFUSDT",  "VET-USD": "VETUSDT",
-    "TRX-USD": "TRXUSDT",  "MANA-USD": "MANAUSDT",
 }
 
 # Forex symbols use yfinance format
