@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Strategy Funds | Antigravity Capital</title>
+<meta name="description" content="Live trading strategy performance dashboard. Track fund-style analytics, live PnL, and entry signals across 90+ systems.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -12,16 +13,23 @@
   --text: #e8e8f0; --text-dim: #8888aa; --text-muted: #555570;
   --green: #22c55e; --red: #ef4444; --cyan: #06b6d4; --purple: #a78bfa;
   --gold: #f59e0b; --blue: #3b82f6; --orange: #f97316;
-  --gradient-proven: linear-gradient(135deg, #22c55e, #059669);
-  --gradient-reliable: linear-gradient(135deg, #3b82f6, #6366f1);
-  --gradient-watch: linear-gradient(135deg, #f59e0b, #f97316);
-  --gradient-sandbox: linear-gradient(135deg, #6b7280, #4b5563);
-  --gradient-probation: linear-gradient(135deg, #ef4444, #dc2626);
 }
 * { margin:0; padding:0; box-sizing:border-box; }
 body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
 a { color:var(--cyan); text-decoration:none; }
 a:hover { text-decoration:underline; }
+
+/* Tooltips */
+[data-tip] { position:relative; }
+[data-tip]::before {
+  content:attr(data-tip); position:absolute; bottom:calc(100% + 6px); left:50%; transform:translateX(-50%);
+  background:#1a1a2e; color:var(--text); border:1px solid var(--border); border-radius:6px;
+  padding:6px 10px; font-size:11px; font-weight:400; white-space:normal; width:max-content; max-width:260px;
+  z-index:100; pointer-events:none; opacity:0; transition:opacity 0.15s; text-transform:none; letter-spacing:0;
+  line-height:1.4; box-shadow:0 4px 12px rgba(0,0,0,0.4);
+}
+[data-tip]:hover::before { opacity:1; }
+[data-tip].tip-below::before { bottom:auto; top:calc(100% + 6px); }
 
 /* Header */
 .header { background:linear-gradient(180deg, #0f0f1a 0%, var(--bg) 100%); border-bottom:1px solid var(--border); padding:20px 32px; }
@@ -32,12 +40,16 @@ a:hover { text-decoration:underline; }
 .header-stat { text-align:center; }
 .header-stat .val { font-size:20px; font-weight:700; }
 .header-stat .lbl { font-size:11px; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.5px; }
+.last-updated { font-size:11px; color:var(--text-muted); margin-top:4px; text-align:right; }
+.live-dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--green); margin-right:4px; animation:pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.4;} }
 
 /* Tabs */
 .tabs { max-width:1400px; margin:0 auto; padding:16px 32px 0; display:flex; gap:8px; }
 .tab-btn { padding:8px 20px; border:1px solid var(--border); border-bottom:none; border-radius:8px 8px 0 0; background:var(--card); color:var(--text-dim); cursor:pointer; font-size:13px; font-weight:600; transition:all 0.2s; }
 .tab-btn.active { background:var(--card-hover); color:var(--text); border-color:var(--cyan); }
 .tab-btn:hover { color:var(--text); }
+.tab-btn .tab-badge { background:var(--cyan); color:#000; font-size:10px; font-weight:700; padding:1px 6px; border-radius:8px; margin-left:6px; }
 
 /* Main content */
 .main { max-width:1400px; margin:0 auto; padding:0 32px 32px; }
@@ -46,10 +58,12 @@ a:hover { text-decoration:underline; }
 
 /* Product list table */
 .fund-table { width:100%; border-collapse:collapse; margin-top:16px; }
-.fund-table th { position:sticky; top:0; background:var(--card); color:var(--text-dim); font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.5px; padding:10px 12px; text-align:left; border-bottom:2px solid var(--border); cursor:pointer; white-space:nowrap; user-select:none; }
+.fund-table th { position:sticky; top:0; background:var(--card); color:var(--text-dim); font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.5px; padding:10px 12px; text-align:left; border-bottom:2px solid var(--border); cursor:pointer; white-space:nowrap; user-select:none; transition:color 0.15s; z-index:10; }
 .fund-table th:hover { color:var(--cyan); }
-.fund-table th.sorted-asc::after { content:' \u25B2'; color:var(--cyan); }
-.fund-table th.sorted-desc::after { content:' \u25BC'; color:var(--cyan); }
+.fund-table th.sorted-asc { color:var(--cyan); }
+.fund-table th.sorted-desc { color:var(--cyan); }
+.fund-table th.sorted-asc::after { content:' \u25B2'; }
+.fund-table th.sorted-desc::after { content:' \u25BC'; }
 .fund-table td { padding:10px 12px; border-bottom:1px solid var(--border); font-size:13px; white-space:nowrap; }
 .fund-table tr { transition:background 0.15s; cursor:pointer; }
 .fund-table tr:hover { background:var(--card-hover); }
@@ -67,6 +81,10 @@ a:hover { text-decoration:underline; }
 .risk-level-3 .risk-bar.active { background:var(--gold); }
 .risk-level-4 .risk-bar.active { background:var(--orange); }
 .risk-level-5 .risk-bar.active { background:var(--red); }
+.risk-label { font-size:10px; margin-left:4px; font-weight:600; }
+.risk-label.rl-1 { color:var(--green); } .risk-label.rl-2 { color:#84cc16; }
+.risk-label.rl-3 { color:var(--gold); } .risk-label.rl-4 { color:var(--orange); }
+.risk-label.rl-5 { color:var(--red); }
 
 /* Badges */
 .badge { display:inline-block; padding:2px 8px; border-radius:4px; font-size:10px; font-weight:700; letter-spacing:0.5px; }
@@ -81,10 +99,17 @@ a:hover { text-decoration:underline; }
 .pnl-neg { color:var(--red); font-weight:600; }
 .pnl-zero { color:var(--text-dim); }
 
+/* Entry Score */
+.entry-score { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:12px; font-size:11px; font-weight:700; }
+.score-a { background:rgba(34,197,94,0.2); color:var(--green); }
+.score-b { background:rgba(59,130,246,0.2); color:var(--blue); }
+.score-c { background:rgba(245,158,11,0.2); color:var(--gold); }
+.score-d { background:rgba(239,68,68,0.2); color:var(--red); }
+
 /* Fund detail modal */
 .modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:1000; overflow-y:auto; }
 .modal-overlay.active { display:flex; align-items:flex-start; justify-content:center; padding:40px 20px; }
-.modal { background:var(--bg); border:1px solid var(--border); border-radius:16px; max-width:900px; width:100%; padding:32px; position:relative; }
+.modal { background:var(--bg); border:1px solid var(--border); border-radius:16px; max-width:960px; width:100%; padding:32px; position:relative; }
 .modal-close { position:absolute; top:16px; right:16px; background:none; border:none; color:var(--text-dim); font-size:24px; cursor:pointer; }
 .modal-close:hover { color:var(--text); }
 .modal h2 { font-size:20px; font-weight:700; margin-bottom:4px; }
@@ -95,6 +120,7 @@ a:hover { text-decoration:underline; }
 .stat-card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:12px; text-align:center; }
 .stat-card .val { font-size:18px; font-weight:700; }
 .stat-card .lbl { font-size:10px; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.5px; margin-top:2px; }
+.stat-card .tip { font-size:9px; color:var(--text-muted); margin-top:4px; line-height:1.3; }
 
 /* Holdings table */
 .holdings-table { width:100%; border-collapse:collapse; margin-top:8px; }
@@ -112,13 +138,68 @@ a:hover { text-decoration:underline; }
 .filter-bar select, .filter-bar input { background:var(--card); border:1px solid var(--border); color:var(--text); padding:6px 10px; border-radius:6px; font-size:12px; }
 .filter-bar label { font-size:12px; color:var(--text-dim); }
 
+/* Live Picks cards */
+.live-pick-card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:12px; display:grid; grid-template-columns:1fr auto; gap:12px; align-items:center; transition:border-color 0.2s; }
+.live-pick-card:hover { border-color:var(--cyan); }
+.live-pick-card .symbol { font-size:16px; font-weight:700; }
+.live-pick-card .meta { font-size:11px; color:var(--text-dim); }
+.live-pick-card .price-row { display:flex; gap:16px; align-items:center; margin-top:6px; font-size:13px; }
+
+/* Strategy tooltip */
+.strat-tip { cursor:help; border-bottom:1px dotted var(--text-muted); }
+
+/* Confidence Gauge */
+.gauge-wrap { display:flex; flex-direction:column; align-items:center; min-width:100px; }
+.gauge-svg { width:100px; height:56px; }
+.gauge-label { font-size:24px; font-weight:800; margin-top:-6px; }
+.gauge-grade { font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.5px; margin-top:2px; }
+
+/* Top 10 Analysis Cards */
+.t10-card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:0; margin-bottom:20px; overflow:hidden; transition:border-color 0.2s, box-shadow 0.2s; }
+.t10-card:hover { border-color:var(--cyan); box-shadow:0 4px 20px rgba(6,182,212,0.1); }
+.t10-header { display:grid; grid-template-columns:auto 1fr auto; gap:20px; align-items:center; padding:20px 24px; border-bottom:1px solid var(--border); }
+.t10-rank { font-size:28px; font-weight:800; color:var(--text-muted); width:36px; text-align:center; }
+.t10-rank.gold { background:linear-gradient(135deg,#fbbf24,#f59e0b); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+.t10-rank.silver { background:linear-gradient(135deg,#d1d5db,#9ca3af); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+.t10-rank.bronze { background:linear-gradient(135deg,#d97706,#b45309); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+.t10-symbol { font-size:20px; font-weight:800; }
+.t10-meta { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:4px; }
+.t10-body { display:grid; grid-template-columns:1fr 1fr; gap:0; }
+.t10-body > div { padding:16px 24px; }
+.t10-body > div:first-child { border-right:1px solid var(--border); }
+
+/* Verdict Badges */
+.verdict { display:inline-flex; align-items:center; gap:6px; padding:6px 14px; border-radius:8px; font-size:13px; font-weight:700; letter-spacing:0.3px; }
+.verdict-enter { background:rgba(34,197,94,0.15); color:var(--green); border:1px solid rgba(34,197,94,0.3); }
+.verdict-limit { background:rgba(59,130,246,0.15); color:var(--blue); border:1px solid rgba(59,130,246,0.3); }
+.verdict-wait { background:rgba(245,158,11,0.15); color:var(--gold); border:1px solid rgba(245,158,11,0.3); }
+.verdict-avoid { background:rgba(239,68,68,0.15); color:var(--red); border:1px solid rgba(239,68,68,0.3); }
+
+/* FAQ Accordion */
+.faq-item { border-top:1px solid var(--border); padding:10px 24px; }
+.faq-q { font-size:12px; font-weight:600; color:var(--cyan); cursor:pointer; }
+.faq-a { font-size:11px; color:var(--text-dim); margin-top:4px; line-height:1.5; }
+
+/* Symbol History Bar */
+.sym-hist-bar { display:flex; height:6px; border-radius:3px; overflow:hidden; background:var(--border); margin-top:4px; }
+.sym-hist-win { background:var(--green); }
+.sym-hist-loss { background:var(--red); }
+
+/* Price Levels Visual */
+.price-levels { display:flex; align-items:center; gap:4px; font-size:11px; margin-top:6px; }
+.price-bar { flex:1; height:8px; border-radius:4px; position:relative; }
+.price-marker { position:absolute; top:-3px; width:3px; height:14px; border-radius:2px; }
+
 /* Responsive */
 @media (max-width:768px) {
   .header { padding:12px 16px; }
   .main { padding:0 16px 16px; }
-  .tabs { padding:12px 16px 0; }
+  .tabs { padding:12px 16px 0; flex-wrap:wrap; }
   .fund-table { display:block; overflow-x:auto; }
   .stat-grid { grid-template-columns:repeat(2,1fr); }
+  .t10-header { grid-template-columns:auto 1fr; }
+  .t10-body { grid-template-columns:1fr; }
+  .t10-body > div:first-child { border-right:none; border-bottom:1px solid var(--border); }
 }
 </style>
 </head>
@@ -128,20 +209,30 @@ a:hover { text-decoration:underline; }
   <div class="header-inner">
     <div>
       <h1>Antigravity Capital &mdash; Strategy Funds</h1>
-      <div class="subtitle">Each trading system tracked as a fund portfolio &bull; <a href="/audit_dashboard/">Back to Audit Dashboard</a></div>
+      <div class="subtitle">Each trading system tracked as a fund portfolio &bull; <a href="/audit/">Back to Audit Dashboard</a></div>
+      <div class="last-updated"><span class="live-dot"></span>Prices: <span id="price-status">Loading...</span> &bull; Data: <span id="data-age">Loading...</span></div>
     </div>
     <div class="header-stats">
-      <div class="header-stat"><div class="val" id="h-total-funds">-</div><div class="lbl">Active Funds</div></div>
-      <div class="header-stat"><div class="val" id="h-total-trades">-</div><div class="lbl">Total Trades</div></div>
-      <div class="header-stat"><div class="val pnl-pos" id="h-best-wr">-</div><div class="lbl">Best WR</div></div>
-      <div class="header-stat"><div class="val" id="h-total-active">-</div><div class="lbl">Active Holdings</div></div>
+      <div class="header-stat" data-tip="Number of systems with at least 1 trade or active holding">
+        <div class="val" id="h-total-funds">-</div><div class="lbl">Active Funds</div>
+      </div>
+      <div class="header-stat" data-tip="Sum of all closed (resolved) trades across all systems">
+        <div class="val" id="h-total-trades">-</div><div class="lbl">Total Trades</div>
+      </div>
+      <div class="header-stat" data-tip="Highest win rate among systems with 10+ closed trades (avoids small sample bias)">
+        <div class="val pnl-pos" id="h-best-wr">-</div><div class="lbl">Best WR (10+ trades)</div>
+      </div>
+      <div class="header-stat" data-tip="Total open positions currently being tracked across all systems">
+        <div class="val" id="h-total-active">-</div><div class="lbl">Active Holdings</div>
+      </div>
     </div>
   </div>
 </div>
 
 <div class="tabs">
   <button class="tab-btn active" data-tab="list">Fund List</button>
-  <button class="tab-btn" data-tab="compare">Compare</button>
+  <button class="tab-btn" data-tab="top10" style="background:linear-gradient(135deg,rgba(6,182,212,0.15),rgba(167,139,250,0.15));border-color:var(--purple);">🏆 Top 10 Analysis</button>
+  <button class="tab-btn" data-tab="livepicks">Live Picks <span class="tab-badge" id="live-pick-count">0</span></button>
   <button class="tab-btn" data-tab="factsheets">Fact Sheets</button>
 </div>
 
@@ -162,10 +253,17 @@ a:hover { text-decoration:underline; }
       <table class="fund-table" id="fund-table">
         <thead>
           <tr>
-            <th>Fund Name</th><th>Tier</th><th>Risk</th>
-            <th>Total Trades</th><th>Active</th><th>Win Rate</th>
-            <th>Profit Factor</th><th>Expectancy</th><th>Max DD</th>
-            <th>$10K Growth</th><th>Status</th>
+            <th data-sort="name" data-tip="Strategy system name. Click to sort alphabetically.">Fund Name</th>
+            <th data-sort="tier" data-tip="Trust tier: PROVEN (high confidence), RELIABLE, WATCH, SANDBOX (new/untested), PROBATION (underperforming)">Tier</th>
+            <th data-sort="risk" data-tip="Risk level 1-5 based on max drawdown and win rate. 1=Very Low, 5=Very High.">Risk</th>
+            <th data-sort="trades" data-tip="Number of closed (resolved) trades with a definitive win/loss outcome">Total Trades</th>
+            <th data-sort="active" data-tip="Currently open positions being tracked for this system">Active</th>
+            <th data-sort="wr" data-tip="Win Rate: percentage of closed trades that hit take-profit. Above 50% is generally profitable.">Win Rate</th>
+            <th data-sort="pf" data-tip="Profit Factor: gross profits ÷ gross losses. Above 1.5 is good, above 2.0 is excellent.">Profit Factor</th>
+            <th data-sort="expectancy" data-tip="Expected return per trade. Calculated as (WR × Avg Win) - ((1-WR) × Avg Loss). Positive = edge exists.">Expectancy</th>
+            <th data-sort="dd" data-tip="Maximum Drawdown: largest peak-to-trough decline. Lower is better. Above 50% is extremely risky.">Max DD</th>
+            <th data-sort="growth" data-tip="Hypothetical growth of $10,000 compounded at the system's expectancy per trade. Not actual returns.">$10K Growth</th>
+            <th data-sort="status" data-tip="Active = has open positions. Idle = no current trades.">Status</th>
           </tr>
         </thead>
         <tbody id="fund-tbody"></tbody>
@@ -173,10 +271,46 @@ a:hover { text-decoration:underline; }
     </div>
   </div>
 
-  <!-- TAB: Compare -->
-  <div class="tab-content" id="tab-compare">
-    <p style="color:var(--text-dim);margin:20px 0;">Select funds from the Fund List to compare side-by-side. Click any fund row to view its detail sheet.</p>
-    <div id="compare-grid" class="stat-grid" style="grid-template-columns:repeat(auto-fill,minmax(280px,1fr));"></div>
+  <!-- TAB: Top 10 Analysis -->
+  <div class="tab-content" id="tab-top10">
+    <div style="margin:20px 0 16px;">
+      <h3 style="font-size:18px;font-weight:800;background:linear-gradient(135deg,var(--cyan),var(--purple));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;display:inline;">🏆 Top 10 Picks — Quantitative Analysis</h3>
+      <p style="font-size:12px;color:var(--text-dim);margin-top:6px;max-width:800px;">Institutional-grade analysis of our highest-conviction picks. Each card includes a confidence gauge, honest verdict (ENTER / WAIT / AVOID), symbol track record across all systems, and FAQ-style insights. Only picks from <strong>PROVEN or RELIABLE</strong> systems with fresh signals qualify.</p>
+    </div>
+    <div id="top10-container"><div style="text-align:center;padding:40px;color:var(--text-dim);">Loading analysis...</div></div>
+  </div>
+
+  <!-- TAB: Live Picks -->
+  <div class="tab-content" id="tab-livepicks">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin:16px 0;">
+      <div>
+        <h3 style="font-size:16px;font-weight:700;">Live Entry Signals</h3>
+        <p style="font-size:12px;color:var(--text-dim);margin-top:4px;">Scored using the <strong>same algorithm as the Audit Dashboard</strong> — trust tier, time decay, market regime, conflicts, and entry drift. Scores are consistent across both pages.</p>
+      </div>
+      <button id="btn-refresh" style="background:var(--card);border:1px solid var(--cyan);color:var(--cyan);padding:8px 16px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;" data-tip="Fetches latest prices from Binance and recalculates all PnL values">⟳ Refresh Prices</button>
+    </div>
+    <!-- Filter Bar -->
+    <div class="filter-bar" id="lp-filter-bar" style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px 16px;margin-bottom:16px;">
+      <button id="lp-best-crypto" style="background:linear-gradient(135deg,var(--green),var(--cyan));color:#000;border:none;padding:6px 14px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:700;" data-tip="Show only crypto picks from PROVEN/RELIABLE systems, age <12h, near entry price">⭐ Best Crypto Picks</button>
+      <button id="lp-proven-only" style="background:var(--card);border:1px solid var(--green);color:var(--green);padding:6px 14px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:600;">★ Proven Only</button>
+      <button id="lp-show-all" style="background:var(--card);border:1px solid var(--border);color:var(--text-dim);padding:6px 14px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:600;">All Picks</button>
+      <label style="margin-left:12px;">Min Score:</label>
+      <select id="lp-min-score" style="background:var(--bg);border:1px solid var(--border);color:var(--text);padding:4px 8px;border-radius:4px;font-size:12px;">
+        <option value="0">Any</option><option value="40">40+</option><option value="55">55+ (C)</option><option value="70">70+ (B)</option><option value="80">80+ (A)</option>
+      </select>
+      <label>Asset:</label>
+      <select id="lp-asset" style="background:var(--bg);border:1px solid var(--border);color:var(--text);padding:4px 8px;border-radius:4px;font-size:12px;">
+        <option value="">All</option><option value="crypto">Crypto</option><option value="equity">Equity</option><option value="forex">Forex</option>
+      </select>
+      <label>Dir:</label>
+      <select id="lp-dir" style="background:var(--bg);border:1px solid var(--border);color:var(--text);padding:4px 8px;border-radius:4px;font-size:12px;">
+        <option value="">Both</option><option value="LONG">Long</option><option value="SHORT">Short</option>
+      </select>
+      <span id="lp-filter-status" style="font-size:11px;color:var(--purple);margin-left:8px;"></span>
+    </div>
+    <!-- Market Regime Banner -->
+    <div id="lp-regime-banner" style="display:none;"></div>
+    <div id="live-picks-container"></div>
   </div>
 
   <!-- TAB: Fact Sheets -->
@@ -196,89 +330,421 @@ a:hover { text-decoration:underline; }
 
 <script>
 let D = null;
-const TRUST = {
-  'battleground': {tier:'PROVEN',w:1.0}, 'alpha_engine': {tier:'PROVEN',w:0.85},
-  'luxalgo_filters': {tier:'PROVEN',w:0.95}, 'claude_gainer': {tier:'PROVEN',w:0.75},
-  'claude_gainer_ml_perf': {tier:'PROVEN',w:0.75}, 'crypto_ml_edge': {tier:'PROVEN',w:0.70},
-  'ml_bg_system_f': {tier:'PROVEN',w:0.70}, 'ml_claws_of_doom': {tier:'PROVEN',w:0.70},
-  'baby_strats_forward': {tier:'PROBATION'}, 'ml_bg_system_c': {tier:'PROBATION'},
-  'mercury2_fast': {tier:'PROBATION'}, 'ml_crypto_predictor': {tier:'PROBATION'},
-  'paper_trading': {tier:'PROBATION'}, 'multi_asset_institutional': {tier:'PROBATION'},
-  'rapid_fire': {tier:'PROBATION'}, 'ml_filter_a': {tier:'PROBATION'},
+let colSortKey = 'growth';
+let colSortAsc = false;
+let _livePrices = {};
+let _priceLoadedAt = null;
+
+// ===== STRATEGY DESCRIPTIONS (with ELI5) =====
+const STRAT_INFO = {
+  'multi_period_rsi_confluence': {cat:'Mean Reversion', desc:'Multi-timeframe RSI oversold/overbought confluence. Enters when 3+ timeframes agree on extreme levels.', eli5:'Imagine a rubber band stretched too far — this strategy waits until multiple clocks all say "this coin is stretched to the max" then bets it\'ll snap back to normal.'},
+  'drawdown_recovery_rsi': {cat:'Mean Reversion', desc:'Enters after significant drawdown when RSI shows recovery momentum. Targets mean reversion bounce.', eli5:'After a big crash, this strategy watches for the first signs the price is bouncing back — like buying something on clearance sale when other shoppers start grabbing it too.'},
+  'keltner_compression_expansion': {cat:'Volatility Breakout', desc:'Monitors Keltner Channel compression (low volatility) then enters on expansion breakout in trend direction.', eli5:'When the market goes quiet (like a coiled spring), this strategy waits for it to "pop" and rides the explosive move that follows the calm.'},
+  'crypto_keltner_compression': {cat:'Volatility Breakout', desc:'Crypto-optimized Keltner compression strategy. Uses wider bands for crypto volatility.', eli5:'Same coiled-spring idea, but tuned for crypto\'s wilder swings — bigger bands so it doesn\'t get faked out by normal crypto craziness.'},
+  'crypto_drawdown_convexity_recover': {cat:'Recovery', desc:'Detects crypto convexity patterns post-drawdown. Enters when recovery acceleration exceeds threshold.', eli5:'After a crypto crash, this watches if the recovery is speeding up (not just drifting). Like noticing a ball bouncing higher each time — it bets the bounce will continue.'},
+  'bollinger_mr': {cat:'Mean Reversion', desc:'Bollinger Band mean reversion. Enters at band extremes with RSI confirmation, targets middle band.', eli5:'The price usually stays inside a "normal range" — when it wanders too far outside, this strategy bets it\'ll come back home to the middle.'},
+  'cci_crypto_reversal': {cat:'Reversal', desc:'CCI (Commodity Channel Index) based reversal detector. Enters on extreme CCI readings with volume confirmation.', eli5:'Measures how "weird" the current price is compared to its average. When things get really weird AND trading volume confirms it, this bets on a reversal.'},
+  'widened_tp_momentum_carry': {cat:'Momentum', desc:'Momentum carry strategy with widened take-profit. Rides strong trends with trailing stops.', eli5:'When something is going up fast, this hops on for the ride and lets its profits run farther than normal — like staying on a roller coaster for an extra loop.'},
+  'momentum_surge': {cat:'Momentum', desc:'Detects sudden momentum surges using volume-weighted price action. Quick entry on breakout confirmation.', eli5:'Catches sudden bursts of buying/selling energy — like spotting a crowd rushing toward a store and quickly getting there first.'},
+  'trend_follow': {cat:'Trend', desc:'Classic trend following using moving average crossovers with ADX filter for trend strength.', eli5:'The simplest idea: if it\'s going up, buy; if it\'s going down, sell. But it only acts when the trend is strong enough to be real, not just noise.'},
+  'rsi_divergence': {cat:'Divergence', desc:'Detects RSI-price divergence patterns. Enters when price makes new high/low but RSI does not confirm.', eli5:'When the price hits a new high but the "engine" (RSI) is weakening, the price is running on fumes. This bets on the coming reversal.'},
+  'crypto_vwap_deviation': {cat:'Mean Reversion', desc:'Detects when crypto price deviates significantly from volume-weighted average price, bets on return to VWAP.', eli5:'VWAP is the "fair price" based on actual trading volume. When the price wanders too far from fair, this bets it\'ll come back — like a dog on a leash.'},
+  'funding_momentum': {cat:'Carry/Funding', desc:'Trades based on crypto perpetual funding rate momentum. Positive funding = longs pay shorts.', eli5:'In crypto markets, traders pay each other fees to hold their bets. When those fees get extreme, it signals the crowd is too one-sided — this strategy bets against the crowd.'},
+  'crypto_rsi_whaleconfirmed': {cat:'Smart Money', desc:'RSI signal confirmed by whale (large holder) activity on-chain.', eli5:'Watches for regular buy/sell signals BUT only acts when the big-money "whales" are doing the same thing. If the smartest money agrees, the trade is more likely to work.'},
+  'extreme_fear': {cat:'Contrarian', desc:'Buys during Fear & Greed Index extreme fear events. Classic contrarian DCA approach.', eli5:'"Be greedy when others are fearful." When everyone is panicking and selling, this strategy quietly buys — historically, extreme fear is one of the best times to buy.'},
+  'crypto_kalman_trend': {cat:'Trend/Filter', desc:'Uses Kalman filter (space-age math) to extract true trend from noisy price data.', eli5:'Crypto prices are super noisy. This uses NASA-grade math to filter out the noise and find the real trend hiding underneath — like noise-canceling headphones for price charts.'},
+  'crypto_choppiness_regime': {cat:'Regime', desc:'Detects when market switches between trending and choppy regimes, adapts strategy accordingly.', eli5:'Markets alternate between smooth trends and random chop. This strategy figures out which mode the market is in right now and only trades during the smooth-trend windows.'},
 };
-function getTier(name) {
-  const n = (name||'').toLowerCase();
-  for (const [k,v] of Object.entries(TRUST)) { if (n.includes(k)) return v.tier; }
-  // Auto-detect from data
-  const sys = D?.systems?.find(s => s.name === name);
-  if (sys && (sys.closed_picks||0) >= 5) {
-    const wr = sys.win_rate||0, pf = sys.profit_factor||0;
-    if (wr >= 60 && pf >= 2) return 'RELIABLE';
-    if (wr >= 50) return 'WATCH';
-    if (wr >= 45) return 'WATCH';
-    return 'SANDBOX';
+
+// ===== SYSTEM DASHBOARD LINKS =====
+const SYS_LINKS = {
+  'battleground': '/battleground/',
+  'alpha_engine': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/',
+  'alpha_engine_fast': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/',
+  'kimi_riseoftheclaw': '/riseoftheclaw.html',
+  'kimi_signal_tracking': '/riseoftheclaw.html',
+  'kimi_live_signals': '/riseoftheclaw.html',
+  'riseoftheclaw': '/riseoftheclaw.html',
+  'rapid_fire': '/findcryptopairs/now.html',
+  'genome': '/findcryptopairs/genome.html',
+  'claude_gainer': '/updates/antigravity-ml-gainer.html',
+  'claude_gainer_st': '/updates/antigravity-ml-gainer.html',
+  'claude_gainer_ml_perf': '/updates/antigravity-ml-gainer.html',
+  'crypto_gainer_ml': '/updates/antigravity-ml-gainer.html',
+  'aggregated_picks': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/',
+  'signal_aggregator': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/',
+  'claudes_test': '/audit/claudes_test.html',
+  'ml_bg_system_f': '/battleground/',
+  'ml_claws_of_doom': '/battleground/',
+  'crypto_ml_edge': '/findcryptopairs/audit-trail.html',
+  'coinglass': '/findcryptopairs/pump-watch.html',
+  'quan_engine': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/quan_engine/dashboard/',
+  'spike_scanner': '/findcryptopairs/pump-watch.html',
+};
+
+function getSysLink(sysName) {
+  if (!sysName) return null;
+  const key = sysName.toLowerCase();
+  for (const [k, v] of Object.entries(SYS_LINKS)) {
+    if (key.includes(k) || k.includes(key)) return v;
   }
-  return 'SANDBOX';
+  // Fallback families
+  if (key.includes('genome') || key.includes('evolver') || key.includes('mutation') || key.includes('dna')) return '/findcryptopairs/genome.html';
+  if (key.includes('battleground') || key.includes('ml_bg') || key.includes('breakout')) return '/battleground/';
+  if (key.includes('revival')) return '/findcryptopairs/genome.html';
+  if (key.includes('kimi')) return '/riseoftheclaw.html';
+  return '/audit/';
 }
+
+function getStratInfo(stratName) {
+  if (!stratName) return null;
+  const key = stratName.toLowerCase().replace(/_[a-z]{2,5}$/,'').replace(/_(v\d+|eth|btc|xrp|sol)$/i,'');
+  for (const [k,v] of Object.entries(STRAT_INFO)) {
+    if (key.includes(k) || stratName.toLowerCase().includes(k)) return v;
+  }
+  // Fallback heuristics
+  const s = stratName.toLowerCase();
+  if (s.includes('rsi')) return {cat:'RSI-Based', desc:'Uses Relative Strength Index to identify overbought/oversold conditions.', eli5:'RSI measures if something is "overbought" (too expensive) or "oversold" (on sale). This buys when it\'s on sale and sells when it\'s overpriced.'};
+  if (s.includes('keltner')) return {cat:'Volatility', desc:'Keltner Channel based strategy detecting volatility compression and expansion.', eli5:'Watches for quiet periods then trades the explosive breakout — like a coiled spring releasing.'};
+  if (s.includes('bollinger')) return {cat:'Mean Reversion', desc:'Bollinger Band mean reversion targeting price extremes.', eli5:'Price usually stays in a lane. When it wanders too far out, this bets it\'ll come back.'};
+  if (s.includes('momentum')) return {cat:'Momentum', desc:'Momentum-based entry detecting strong directional price movement.', eli5:'If something is moving fast in one direction, hop on and ride the wave.'};
+  if (s.includes('breakout')) return {cat:'Breakout', desc:'Breakout strategy entering on price escaping consolidation range.', eli5:'Waits for price to break through a wall of resistance, then trades in the breakout direction.'};
+  if (s.includes('trend')) return {cat:'Trend', desc:'Trend-following strategy using directional indicators.', eli5:'"The trend is your friend" — this follows the direction things are already moving.'};
+  if (s.includes('cci')) return {cat:'CCI', desc:'Commodity Channel Index based reversal strategy.', eli5:'Measures how bizarre the price is right now. When it gets really extreme, bets on a snap-back.'};
+  if (s.includes('drawdown') || s.includes('recovery')) return {cat:'Recovery', desc:'Post-drawdown recovery entry strategy.', eli5:'Buys after a big crash when recovery signs appear — like buying on clearance sale.'};
+  if (s.includes('vwap')) return {cat:'VWAP', desc:'Volume-weighted average price reversion.', eli5:'VWAP is the "fair price" — when price wanders away, this bets it\'ll come back to fair.'};
+  if (s.includes('funding')) return {cat:'Funding Rate', desc:'Trades crypto perpetual funding rate imbalances.', eli5:'When too many people are betting one way (paying fees to hold), this bets against the crowd.'};
+  if (s.includes('fear') || s.includes('greed')) return {cat:'Sentiment', desc:'Trades based on Fear & Greed Index extremes.', eli5:'"Be greedy when others are fearful" — buys during panic, sells during euphoria.'};
+  if (s.includes('whale')) return {cat:'Smart Money', desc:'Follows whale (large holder) activity.', eli5:'Follows what the "big money" players are doing — if whales are buying, it buys too.'};
+  return null;
+}
+
+// ===== TRUST & TIER (synced with audit dashboard template.html) =====
+const _TRUST_PROBATION = {
+  'baby_strats_forward': {w: 0.1, reason: '2,707 trades at 41.9% WR = -13,248%'},
+  'ml_bg_system_c': {w: 0.1, reason: '0% WR across 5 trades, -147% — KILLED Mar 12'},
+  'ml_bg_system_b': {w: 0.1, reason: '5.6% WR across 18 trades — worst system'},
+  'ml_bg_system_a': {w: 0.1, reason: '10.5% WR across 19 trades'},
+  'ml_bg_system_d': {w: 0.1, reason: 'KILLED Mar 12'},
+  'ml_bg_system_e': {w: 0.1, reason: 'KILLED Mar 12'},
+  'mercury2_fast': {w: 0.05, reason: 'BROKEN: Entry prices 32x actual market. All PnL is garbage.'},
+  'ml_crypto_predictor': {w: 0.1, reason: 'ML predictions with no forward validation — 368 closed, 0 resolved'},
+  'ml_filter_a': {w: 0.1, reason: '-100% PnL, zero edge'},
+  'paper_trading': {w: 0.1, reason: '-99% PnL, no risk management'},
+  'multi_asset_institutional': {w: 0.1, reason: '-98% PnL, catastrophic losses'},
+  'rapid_fire': {w: 0.15, reason: 'High-frequency noise, no proven edge'},
+  'fast_stocks_competition': {w: 0.05, reason: '7.9% WR — worse than random'},
+  'stocks_competition': {w: 0.15, reason: '20.8% WR, -123% PnL'},
+  'opposite_day': {w: 0.05, reason: '2.2% WR — KILLED Mar 4'},
+};
+const _TRUST_PROVEN_SYSTEMS = {
+  'battleground': {w: 1.0, reason: '$1K→$5,655 (388 trades, 60.6% WR)'},
+  'alpha_engine': {w: 0.85, reason: '$1K→$1,289 (43 trades, 67.4% WR)'},
+  'claude_gainer': {w: 0.75, reason: '56.2% WR across 35 trades, PF 2.23'},
+  'claude_gainer_ml_perf': {w: 0.60, reason: '56.25% WR across 32 trades (PF 2.15)'},
+  'crypto_ml_edge': {w: 0.70, reason: '100% WR across 7 trades — small sample'},
+  'ml_bg_system_f': {w: 0.70, reason: '54% WR across 63 trades, PF 1.26'},
+  'ml_claws_of_doom': {w: 0.70, reason: '$1K→$1,101 (56 trades, 50% WR)'},
+};
+const _TRUST_PROVEN_STRATEGIES = {
+  'crypto_vwap_deviation_reversion': {w: 1.0, reason: '+332% total P&L'},
+  'drawdown_recovery_rsi_eth': {w: 1.0, reason: 'ETH: 72.7% WR, +291%'},
+  'multi_period_rsi_confluence_eth': {w: 0.9, reason: 'ETH: 64.3% WR, +200%'},
+  'multi_period_rsi_confluence_xrp': {w: 0.8, reason: 'XRP: 83.3% WR, +157%'},
+  'crypto_keltner_compression_expansion': {w: 1.0, reason: 'BTC: 72.9% WR PF 3.74, ETH: 56.4% PF 4.02'},
+  'keltner_compression_expansion': {w: 0.9, reason: 'ETH 56.4% WR PF 4.02, SOL 66.7% WR PF 2.81'},
+  'crypto_rsi_whaleconfirmed': {w: 0.85, reason: '56.0% WR, 109 trades, PF 1.63'},
+  'funding_momentum': {w: 0.8, reason: '53.8% WR, 329 trades — high volume proven'},
+  'crypto_kalman_trend_residual_reversion': {w: 0.8, reason: 'Kalman filter mean-reversion'},
+  'extreme_fear': {w: 0.75, reason: 'F&G extreme fear DCA — contrarian proven'},
+  'crypto_drawdown_convexity_recovery': {w: 0.75, reason: 'BTC: 13 trades, 61.5% WR, PF 1.67'},
+  'crypto_choppiness_regime_switch': {w: 0.7, reason: '20 trades, 55.0% WR, PF 1.59'},
+};
+const _TRUST_DEMOTED = {
+  'drawdown_recovery_rsi': {w: 0.25, reason: 'BTC: 16.7% WR, -778%. Only ETH variant proven.'},
+  'multi_period_rsi_confluence_sol': {w: 0.25, reason: 'SOL: 17.6% WR, -753%'},
+  'multi_period_rsi_confluence_doge': {w: 0.25, reason: 'DOGE: 0% WR'},
+  'keltner_compression_expansion_doge': {w: 0.15, reason: 'DOGE Keltner: all SL hits'},
+  'keltner_compression_expansion_xrp': {w: 0.15, reason: 'XRP Keltner: all SL hits'},
+  'keltner_compression_expansion_bnb': {w: 0.15, reason: 'BNB Keltner: all SL hits'},
+  'keltner_compression_expansion_ada': {w: 0.15, reason: 'ADA Keltner: all SL hits'},
+  'keltner_compression_expansion_ltc': {w: 0.15, reason: 'LTC Keltner: all SL hits'},
+  'bollinger_keltner_squeeze': {w: 0.2, reason: 'Squeeze variant: no proven edge'},
+};
+
+function getTrustTier(p) {
+  const sys = (p.source_system || '').toLowerCase();
+  const strat = (p.strategy || '').toLowerCase();
+  // 1. PROBATION — system-level blocks
+  for (const [k, v] of Object.entries(_TRUST_PROBATION)) {
+    if (sys.includes(k) || strat.includes(k)) return {tier: 'PROBATION', ...v};
+  }
+  // 2. PROVEN_STRATEGIES + DEMOTED — merged longest-match
+  const mergedEntries = [];
+  for (const [k, v] of Object.entries(_TRUST_PROVEN_STRATEGIES)) {
+    mergedEntries.push({key: k, tier: 'PROVEN', ...v});
+  }
+  for (const [k, v] of Object.entries(_TRUST_DEMOTED)) {
+    mergedEntries.push({key: k, tier: 'DEMOTED', ...v});
+  }
+  mergedEntries.sort((a, b) => b.key.length - a.key.length);
+  for (const entry of mergedEntries) {
+    if (strat.includes(entry.key)) {
+      const {key, ...rest} = entry;
+      return rest;
+    }
+  }
+  // 3. PROVEN_SYSTEMS — check system name
+  for (const [k, v] of Object.entries(_TRUST_PROVEN_SYSTEMS)) {
+    if (sys.includes(k)) return {tier: 'PROVEN', ...v};
+  }
+  // 4. Auto-trust from live system data
+  if (D && D.systems) {
+    const sysData = D.systems.find(s => s.name === p.source_system);
+    if (sysData && (sysData.closed_picks || 0) >= 5) {
+      const wr = sysData.win_rate || 0;
+      const pf = sysData.profit_factor || 0;
+      if (wr >= 60 && pf >= 2.0) return {tier: 'RELIABLE', w: 0.90, reason: `Auto: ${wr.toFixed(0)}% WR, PF ${pf.toFixed(1)} (${sysData.closed_picks} trades)`};
+      if (wr >= 55 && pf >= 1.5) return {tier: 'RELIABLE', w: 0.80, reason: `Auto: ${wr.toFixed(0)}% WR, PF ${pf.toFixed(1)}`};
+      if (wr >= 50) return {tier: 'WATCH', w: 0.70, reason: `Auto: ${wr.toFixed(0)}% WR (${sysData.closed_picks} trades)`};
+      if (wr >= 45) return {tier: 'WATCH', w: 0.55, reason: `Auto: ${wr.toFixed(0)}% WR — marginal edge`};
+      return {tier: 'SANDBOX', w: 0.40, reason: `Auto: ${wr.toFixed(0)}% WR — below threshold`};
+    }
+  }
+  return {tier: 'SANDBOX', w: 0.35, reason: 'Unproven — insufficient closed trades'};
+}
+
+function getTier(name) {
+  const t = getTrustTier({source_system: name, strategy: ''});
+  return t.tier;
+}
+
+// ===== RISK =====
+const RISK_LABELS = {1:'Very Low', 2:'Low', 3:'Medium', 4:'High', 5:'Very High'};
 
 function riskLevel(sys) {
   const dd = sys.max_drawdown || 0;
   const wr = sys.win_rate || 0;
-  const vol = dd; // Use max drawdown as volatility proxy
-  if (vol <= 5 && wr >= 60) return 1;
-  if (vol <= 15 && wr >= 50) return 2;
-  if (vol <= 30) return 3;
-  if (vol <= 60) return 4;
+  if (dd <= 5 && wr >= 60) return 1;
+  if (dd <= 15 && wr >= 50) return 2;
+  if (dd <= 30) return 3;
+  if (dd <= 60) return 4;
   return 5;
 }
 
 function riskMeterHTML(level) {
-  let h = `<div class="risk-meter risk-level-${level}">`;
+  const label = RISK_LABELS[level] || '?';
+  let h = `<div class="risk-meter risk-level-${level}" data-tip="${label} risk (${level}/5). Based on max drawdown and win rate.">`;
   for (let i = 1; i <= 5; i++) h += `<div class="risk-bar${i <= level ? ' active' : ''}"></div>`;
-  return h + `<span style="margin-left:4px;font-size:11px;color:var(--text-dim)">${level}/5</span></div>`;
+  return h + `<span class="risk-label rl-${level}">${label}</span></div>`;
 }
 
+// ===== UTILITIES =====
 function pnlClass(v) { return v > 0.01 ? 'pnl-pos' : v < -0.01 ? 'pnl-neg' : 'pnl-zero'; }
 function fmt(v, d=1) { return v != null && !isNaN(v) ? Number(v).toFixed(d) : '-'; }
+function fmtDate(dateStr) {
+  if (!dateStr) return '—';
+  try {
+    const d = new Date(dateStr);
+    return d.toLocaleString('en-US', {timeZone:'America/New_York', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:true}) + ' EST';
+  } catch { return dateStr; }
+}
 
 function growth10k(sys) {
-  // Simulate $10K growth using expectancy * trades
   const exp = sys.expectancy || 0;
   const trades = sys.closed_picks || 0;
   if (trades === 0 || exp === 0) return 10000;
   return Math.round(10000 * Math.pow(1 + exp/100, trades));
 }
 
+// ===== COMPUTE SCORE — synced with audit dashboard computeScore =====
+// Market regime detection state
+let _marketRegime = 'UNKNOWN';
+let _lpFilter = 'all'; // 'all', 'best_crypto', 'proven'
+
+function computePickAge(pick) {
+  const ts = pick.timestamp || pick.opened_at || pick.created_at;
+  if (!ts) return 999;
+  try {
+    let tsStr = String(ts).trim();
+    if (!/[Z+-]\d{2}:?\d{2}$/.test(tsStr) && !tsStr.endsWith('Z')) tsStr += 'Z';
+    const ms = Date.parse(tsStr);
+    if (!isNaN(ms)) return Math.max(0, (Date.now() - ms) / 3600000);
+  } catch(e) {}
+  return 999;
+}
+
+function calcEntryScore(pick, _conflictSymbols) {
+  const breakdown = {};
+
+  // 1. Strategy Performance (25%)
+  const fwdWr = pick.strat_fwd_wr ?? 0;
+  const fwdPf = pick.strat_fwd_pf ?? 0;
+  const health = pick.strat_health;
+  const perfBase = Math.min(100, (fwdWr * 0.6) + (Math.min(fwdPf, 3) / 3 * 100 * 0.4));
+  const healthMult = health === 'healthy' ? 1.0 : health === 'watch' ? 0.75 : health === 'degraded' ? 0.4 : 0.5;
+  breakdown.strategy = Math.round(perfBase * healthMult);
+
+  // If no strat_fwd_wr data, use system-level WR as fallback
+  if (fwdWr === 0 && D?.systems) {
+    const sys = D.systems.find(s => s.name === pick.source_system);
+    if (sys && sys.closed_picks >= 5) {
+      breakdown.strategy = Math.round(Math.min(100, (sys.win_rate || 0) * 0.6 + Math.min(sys.profit_factor || 0, 3) / 3 * 100 * 0.4) * 0.5);
+    }
+  }
+
+  // 2. Signal Quality (20%)
+  const conf = (pick.confidence ?? 0) * 100;
+  const entry = parseFloat(pick.entry_price) || 0;
+  const tp = parseFloat(pick.take_profit) || 0;
+  const sl = parseFloat(pick.stop_loss) || 0;
+  let rrScore = 50;
+  if (entry && tp && sl) {
+    const rr = Math.abs(tp - entry) / (Math.abs(entry - sl) || 1);
+    pick._rr = rr;
+    rrScore = Math.min(100, rr * 40);
+  }
+  breakdown.signal = Math.round(conf * 0.6 + rrScore * 0.4);
+
+  // 3. Freshness (15%)
+  const age = pick._age ?? 999;
+  breakdown.freshness = Math.round(Math.max(0, Math.min(100, age <= 1 ? 100 : age <= 4 ? 85 : age <= 12 ? 65 : age <= 24 ? 45 : age <= 48 ? 25 : 10)));
+
+  // 4. Forward Performance (15%)
+  let fwdScore = 50;
+  if (D?.systems) {
+    const sys = D.systems.find(s => s.name === pick.source_system);
+    if (sys && sys.closed_picks >= 5) {
+      const wrScore = Math.min(100, (sys.win_rate || 0) * 1.2);
+      const pfScore = Math.min(100, ((sys.profit_factor || 0) - 0.5) * 100);
+      const expScore = Math.min(100, Math.max(0, ((sys.expectancy || 0) + 5) * 10));
+      fwdScore = Math.round(wrScore * 0.5 + pfScore * 0.3 + expScore * 0.2);
+    }
+  }
+  breakdown.forward = Math.max(0, Math.min(100, fwdScore));
+
+  // 5. Consensus (15%)
+  const agree = (pick.agreement_count ?? 0);
+  breakdown.consensus = Math.min(100, agree * 35);
+
+  // 6. No-conflict (10%)
+  const hasConflict = _conflictSymbols && _conflictSymbols.has && _conflictSymbols.has(pick.symbol);
+  breakdown.noConflict = hasConflict ? 30 : 100;
+  pick._hasConflict = hasConflict;
+
+  // Weighted composite (raw)
+  const rawTotal = Math.round(
+    breakdown.strategy * 0.25 +
+    breakdown.signal * 0.20 +
+    breakdown.freshness * 0.15 +
+    breakdown.forward * 0.15 +
+    breakdown.consensus * 0.15 +
+    breakdown.noConflict * 0.10
+  );
+
+  // Apply trust tier multiplier
+  const trust = getTrustTier(pick);
+  pick._trustTier = trust.tier;
+  pick._trustWeight = trust.w;
+  pick._trustReason = trust.reason;
+  const afterTrust = Math.round(rawTotal * trust.w);
+  breakdown.trust = Math.round(trust.w * 100);
+
+  // Time decay
+  const decayAge = age;
+  const timeDecay = decayAge <= 2 ? 1.0 : decayAge <= 6 ? 0.95 : decayAge <= 12 ? 0.85
+    : decayAge <= 24 ? 0.70 : decayAge <= 36 ? 0.55 : decayAge <= 48 ? 0.40 : 0.25;
+  const afterDecay = Math.round(afterTrust * timeDecay);
+  breakdown.timeDecay = Math.round(timeDecay * 100);
+
+  // Direction bias penalty
+  let dirPenalty = 1.0;
+  const dir = (pick.direction || '').toUpperCase();
+  if (_marketRegime === 'BEARISH' && (dir === 'LONG' || dir === 'BUY')) dirPenalty = 0.70;
+  else if (_marketRegime === 'CHOPPY' && (dir === 'LONG' || dir === 'BUY')) dirPenalty = 0.85;
+  else if (_marketRegime === 'BEARISH' && (dir === 'SHORT' || dir === 'SELL')) dirPenalty = 1.15;
+  breakdown.dirPenalty = Math.round(dirPenalty * 100);
+
+  // Entry drift penalty
+  const pnl = pick._livePnl ?? pick.pnl_pct ?? 0;
+  let entryDrift = 1.0;
+  if (pnl < -3) entryDrift = 0.3;
+  else if (pnl < -2) entryDrift = 0.5;
+  else if (pnl < -1) entryDrift = 0.7;
+  else if (pnl > 8) entryDrift = 0.4;
+  else if (pnl > 5) entryDrift = 0.6;
+  else if (pnl > 3) entryDrift = 0.85;
+  breakdown.entryDrift = Math.round(entryDrift * 100);
+
+  const adjustedTotal = Math.round(afterDecay * dirPenalty * entryDrift);
+  pick._scoreBreakdown = breakdown;
+  return Math.max(0, Math.min(100, adjustedTotal));
+}
+
+function scoreGrade(score) {
+  if (score >= 80) return {grade:'A', cls:'score-a', label:'Strong Entry'};
+  if (score >= 70) return {grade:'B', cls:'score-b', label:'Good Entry'};
+  if (score >= 55) return {grade:'C', cls:'score-c', label:'Fair Entry'};
+  if (score >= 40) return {grade:'D', cls:'score-d', label:'Weak Entry'};
+  return {grade:'F', cls:'score-d', label:'Poor Entry'};
+}
+
+// ===== LIVE PRICE =====
+function getLivePrice(symbol) {
+  const sym = (symbol||'').replace(/-USD$/i,'').toUpperCase();
+  return _livePrices[sym+'USDT'] || _livePrices[sym] || 0;
+}
+
+function calcLivePnl(pick) {
+  const lp = getLivePrice(pick.symbol);
+  if (lp <= 0 || !pick.entry_price) return {pnl:pick.pnl_pct||0, price:0};
+  const dir = (pick.direction||'LONG').toUpperCase();
+  const pnl = dir === 'LONG'
+    ? ((lp - pick.entry_price) / pick.entry_price) * 100
+    : ((pick.entry_price - lp) / pick.entry_price) * 100;
+  return {pnl, price:lp};
+}
+
+// ===== SORT =====
+const TIER_ORDER = {PROVEN:1,RELIABLE:2,WATCH:3,SANDBOX:4,PROBATION:5};
+
+function getSortValue(s, key) {
+  switch(key) {
+    case 'name': return (s.name||'').toLowerCase();
+    case 'tier': return TIER_ORDER[getTier(s.name)] || 99;
+    case 'risk': return riskLevel(s);
+    case 'trades': return s.closed_picks||0;
+    case 'active': return s.active_picks||0;
+    case 'wr': return s.win_rate||0;
+    case 'pf': return s.profit_factor||0;
+    case 'expectancy': return s.expectancy||0;
+    case 'dd': return s.max_drawdown||0;
+    case 'growth': return growth10k(s);
+    case 'status': return (s.active_picks||0) > 0 ? 1 : 0;
+    default: return growth10k(s);
+  }
+}
+
+// ===== RENDER: FUND LIST =====
 function renderFundList() {
   if (!D || !D.systems) return;
   const tier = document.getElementById('f-tier').value;
   const minTrades = parseInt(document.getElementById('f-min-trades').value) || 0;
   const search = document.getElementById('f-search').value.toLowerCase();
-  const sort = document.getElementById('f-sort').value;
 
   let funds = D.systems.filter(s => {
     if (tier && getTier(s.name) !== tier) return false;
     if ((s.closed_picks||0) < minTrades) return false;
     if (search && !(s.name||'').toLowerCase().includes(search)) return false;
-    // Hide systems with 0 closed and 0 active
     if ((s.closed_picks||0) === 0 && (s.active_picks||0) === 0) return false;
     return true;
   });
 
-  // Sort
-  const [col, dir] = sort.split('_');
   funds.sort((a, b) => {
-    let va, vb;
-    switch(col) {
-      case 'total': va = growth10k(a); vb = growth10k(b); break;
-      case 'win': va = a.win_rate||0; vb = b.win_rate||0; break;
-      case 'sharpe': va = (a.expectancy||0) / (Math.abs(a.max_drawdown||1)||1); vb = (b.expectancy||0) / (Math.abs(b.max_drawdown||1)||1); break;
-      case 'trades': va = a.closed_picks||0; vb = b.closed_picks||0; break;
-      case 'risk': va = riskLevel(a); vb = riskLevel(b); break;
-      case 'name': va = a.name||''; vb = b.name||''; return dir === 'asc' ? va.localeCompare(vb) : vb.localeCompare(va);
-      default: va = growth10k(a); vb = growth10k(b);
-    }
-    return dir === 'asc' ? va - vb : vb - va;
+    const va = getSortValue(a, colSortKey);
+    const vb = getSortValue(b, colSortKey);
+    if (typeof va === 'string') return colSortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+    return colSortAsc ? va - vb : vb - va;
   });
 
   const tbody = document.getElementById('fund-tbody');
@@ -287,6 +753,7 @@ function renderFundList() {
     const risk = riskLevel(s);
     const g = growth10k(s);
     const gPnl = ((g - 10000) / 100);
+    const pfDisplay = (s.profit_factor||0) > 99 ? '99+' : fmt(s.profit_factor, 2);
     return `<tr class="tier-${t.toLowerCase()}" onclick="showFundDetail('${s.name}')">
       <td style="font-weight:600">${s.name.replace(/_/g,' ')}</td>
       <td><span class="badge badge-${t.toLowerCase()}">${t}</span></td>
@@ -294,69 +761,92 @@ function renderFundList() {
       <td>${s.closed_picks||0}</td>
       <td>${s.active_picks||0}</td>
       <td class="${pnlClass((s.win_rate||0)-50)}">${fmt(s.win_rate)}%</td>
-      <td class="${pnlClass((s.profit_factor||0)-1)}">${fmt(s.profit_factor, 2)}</td>
+      <td class="${pnlClass((s.profit_factor||0)-1)}">${pfDisplay}</td>
       <td class="${pnlClass(s.expectancy||0)}">${fmt(s.expectancy, 2)}%</td>
       <td class="pnl-neg">${fmt(s.max_drawdown)}%</td>
       <td class="${pnlClass(gPnl)}">$${g.toLocaleString()}</td>
       <td style="color:${(s.active_picks||0)>0?'var(--green)':'var(--text-muted)'}">${(s.active_picks||0)>0?'Active':'Idle'}</td>
     </tr>`;
   }).join('');
-  
+
   // Header stats
   document.getElementById('h-total-funds').textContent = funds.length;
   document.getElementById('h-total-trades').textContent = funds.reduce((a,s) => a + (s.closed_picks||0), 0).toLocaleString();
-  const bestWR = Math.max(...funds.map(s => s.win_rate||0));
+  // Best WR: only systems with 10+ trades to avoid small sample bias
+  const qualifiedFunds = funds.filter(s => (s.closed_picks||0) >= 10);
+  const bestWR = qualifiedFunds.length > 0 ? Math.max(...qualifiedFunds.map(s => s.win_rate||0)) : 0;
   document.getElementById('h-best-wr').textContent = fmt(bestWR) + '%';
   document.getElementById('h-total-active').textContent = funds.reduce((a,s) => a + (s.active_picks||0), 0).toLocaleString();
+
+  // Sort indicators
+  document.querySelectorAll('.fund-table th[data-sort]').forEach(th => {
+    th.classList.remove('sorted-asc', 'sorted-desc');
+    if (th.dataset.sort === colSortKey) th.classList.add(colSortAsc ? 'sorted-asc' : 'sorted-desc');
+  });
 }
 
+// ===== RENDER: FUND DETAIL MODAL =====
 function showFundDetail(name) {
   const sys = D.systems.find(s => s.name === name);
   if (!sys) return;
   const t = getTier(name);
   const risk = riskLevel(sys);
   const g = growth10k(sys);
+  const rl = RISK_LABELS[risk];
   const holdings = (D.picks?.active||[]).filter(p => p.source_system === name);
 
   let h = `<h2>${name.replace(/_/g,' ')}</h2>
-    <div class="sub"><span class="badge badge-${t.toLowerCase()}">${t}</span> &bull; Risk Level: ${risk}/5 &bull; ${sys.closed_picks||0} closed trades &bull; ${sys.active_picks||0} active holdings</div>`;
+    <div class="sub"><span class="badge badge-${t.toLowerCase()}">${t}</span> &bull; Risk: ${rl} (${risk}/5) &bull; ${sys.closed_picks||0} closed trades &bull; ${sys.active_picks||0} active holdings</div>`;
 
-  // Key stats
+  // Key stats with tooltips
   h += `<div class="stat-grid">
-    <div class="stat-card"><div class="val ${pnlClass((sys.win_rate||0)-50)}">${fmt(sys.win_rate)}%</div><div class="lbl">Win Rate</div></div>
-    <div class="stat-card"><div class="val ${pnlClass((sys.profit_factor||0)-1)}">${fmt(sys.profit_factor,2)}</div><div class="lbl">Profit Factor</div></div>
-    <div class="stat-card"><div class="val ${pnlClass(sys.expectancy||0)}">${fmt(sys.expectancy,2)}%</div><div class="lbl">Expectancy</div></div>
-    <div class="stat-card"><div class="val pnl-neg">${fmt(sys.max_drawdown)}%</div><div class="lbl">Max Drawdown</div></div>
-    <div class="stat-card"><div class="val ${pnlClass(g-10000)}">$${g.toLocaleString()}</div><div class="lbl">$10K Growth</div></div>
-    <div class="stat-card"><div class="val">${sys.wins||0}W / ${sys.losses||0}L</div><div class="lbl">Record</div></div>
-    <div class="stat-card"><div class="val pnl-pos">${fmt(sys.avg_win,2)}%</div><div class="lbl">Avg Win</div></div>
-    <div class="stat-card"><div class="val pnl-neg">${fmt(sys.avg_loss,2)}%</div><div class="lbl">Avg Loss</div></div>
+    <div class="stat-card"><div class="val ${pnlClass((sys.win_rate||0)-50)}">${fmt(sys.win_rate)}%</div><div class="lbl">Win Rate</div><div class="tip">% of trades hitting take-profit</div></div>
+    <div class="stat-card"><div class="val ${pnlClass((sys.profit_factor||0)-1)}">${fmt(sys.profit_factor,2)}</div><div class="lbl">Profit Factor</div><div class="tip">Gross profit ÷ gross loss</div></div>
+    <div class="stat-card"><div class="val ${pnlClass(sys.expectancy||0)}">${fmt(sys.expectancy,2)}%</div><div class="lbl">Expectancy</div><div class="tip">Expected return per trade</div></div>
+    <div class="stat-card"><div class="val pnl-neg">${fmt(sys.max_drawdown)}%</div><div class="lbl">Max Drawdown</div><div class="tip">Worst peak-to-trough decline</div></div>
+    <div class="stat-card"><div class="val ${pnlClass(g-10000)}">$${g.toLocaleString()}</div><div class="lbl">$10K Growth</div><div class="tip">Hypothetical compounded growth</div></div>
+    <div class="stat-card"><div class="val">${sys.wins||0}W / ${sys.losses||0}L</div><div class="lbl">Record</div><div class="tip">Total wins vs losses</div></div>
+    <div class="stat-card"><div class="val pnl-pos">${fmt(sys.avg_win,2)}%</div><div class="lbl">Avg Win</div><div class="tip">Average profit on winning trades</div></div>
+    <div class="stat-card"><div class="val pnl-neg">${fmt(sys.avg_loss,2)}%</div><div class="lbl">Avg Loss</div><div class="tip">Average loss on losing trades</div></div>
   </div>`;
 
-  // Risk meter
   h += `<div style="margin-bottom:20px">${riskMeterHTML(risk)}</div>`;
 
-  // Holdings (active picks)
+  // Holdings with live prices and entry dates
   if (holdings.length > 0) {
     h += `<h3 style="font-size:14px;font-weight:700;margin-bottom:8px;">Current Holdings (${holdings.length})</h3>
     <div style="overflow-x:auto;"><table class="holdings-table"><thead><tr>
-      <th>Symbol</th><th>Direction</th><th>Entry</th><th>TP</th><th>SL</th><th>PnL%</th><th>Conf</th><th>Strategy</th>
+      <th>Symbol</th><th>Dir</th><th>Entry</th><th>Current</th><th>TP</th><th>SL</th><th>PnL%</th><th>Score</th><th>Opened</th><th>Strategy</th>
     </tr></thead><tbody>`;
-    const sorted = [...holdings].sort((a,b) => (b.pnl_pct||0) - (a.pnl_pct||0));
-    for (const p of sorted.slice(0, 20)) {
-      const pnl = p.pnl_pct||0;
+
+    holdings.forEach(p => {
+      const {pnl, price} = calcLivePnl(p);
+      p._livePnl = pnl; p._livePrice = price;
+      p._score = calcEntryScore(p);
+    });
+
+    const sorted = [...holdings].sort((a,b) => (b._livePnl||0) - (a._livePnl||0));
+    for (const p of sorted.slice(0, 30)) {
+      const pnl = p._livePnl||0;
+      const ep = parseFloat(p.entry_price||0);
+      const dec = ep < 1 ? 6 : ep < 100 ? 4 : 2;
+      const sg = scoreGrade(p._score);
+      const si = getStratInfo(p.strategy);
+      const stratTip = si ? ` data-tip="${si.cat}: ${si.desc}"` : '';
       h += `<tr>
         <td style="font-weight:600">${p.symbol||'?'}</td>
         <td style="color:${(p.direction||'').toUpperCase()==='LONG'?'var(--green)':'var(--red)'}">${(p.direction||'?').toUpperCase()}</td>
-        <td>${fmt(parseFloat(p.entry_price||0),p.entry_price<1?6:2)}</td>
-        <td>${fmt(parseFloat(p.take_profit||0),p.take_profit<1?6:2)}</td>
-        <td>${fmt(parseFloat(p.stop_loss||0),p.stop_loss<1?6:2)}</td>
-        <td class="${pnlClass(pnl)}">${fmt(pnl,2)}%</td>
-        <td>${fmt((p.confidence||0)*100,0)}%</td>
-        <td style="color:var(--text-dim);max-width:200px;overflow:hidden;text-overflow:ellipsis">${p.strategy||''}</td>
+        <td>${fmt(ep, dec)}</td>
+        <td style="color:var(--cyan)">${p._livePrice > 0 ? fmt(p._livePrice, dec) : '—'}</td>
+        <td>${fmt(parseFloat(p.take_profit||0), dec)}</td>
+        <td>${fmt(parseFloat(p.stop_loss||0), dec)}</td>
+        <td class="${pnlClass(pnl)}" style="font-weight:700">${pnl >= 0 ? '+' : ''}${fmt(pnl,2)}%</td>
+        <td><span class="entry-score ${sg.cls}">${sg.grade}</span></td>
+        <td style="font-size:11px;color:var(--text-dim)">${fmtDate(p.opened_at || p.created_at)}</td>
+        <td style="color:var(--text-dim);max-width:180px;overflow:hidden;text-overflow:ellipsis"${stratTip} class="${si?'strat-tip':''}">${p.strategy||''}</td>
       </tr>`;
     }
-    if (holdings.length > 20) h += `<tr><td colspan="8" style="color:var(--text-dim);text-align:center">...and ${holdings.length-20} more</td></tr>`;
+    if (holdings.length > 30) h += `<tr><td colspan="10" style="color:var(--text-dim);text-align:center">...and ${holdings.length-30} more</td></tr>`;
     h += '</tbody></table></div>';
   }
 
@@ -364,7 +854,7 @@ function showFundDetail(name) {
   h += `<div class="fact-sheet"><h3>Fund Fact Sheet (Forward Testing)</h3>
     <div class="fact-row"><span class="label">Fund Name</span><span>${name.replace(/_/g,' ')}</span></div>
     <div class="fact-row"><span class="label">Trust Tier</span><span class="badge badge-${t.toLowerCase()}">${t}</span></div>
-    <div class="fact-row"><span class="label">Risk Level</span><span>${risk}/5</span></div>
+    <div class="fact-row"><span class="label">Risk Level</span><span>${rl} (${risk}/5)</span></div>
     <div class="fact-row"><span class="label">Total Closed Trades</span><span>${sys.closed_picks||0}</span></div>
     <div class="fact-row"><span class="label">Active Holdings</span><span>${sys.active_picks||0}</span></div>
     <div class="fact-row"><span class="label">Win Rate</span><span>${fmt(sys.win_rate)}%</span></div>
@@ -372,7 +862,6 @@ function showFundDetail(name) {
     <div class="fact-row"><span class="label">Expectancy per Trade</span><span>${fmt(sys.expectancy,2)}%</span></div>
     <div class="fact-row"><span class="label">Average Win</span><span class="pnl-pos">${fmt(sys.avg_win,2)}%</span></div>
     <div class="fact-row"><span class="label">Average Loss</span><span class="pnl-neg">${fmt(sys.avg_loss,2)}%</span></div>
-    <div class="fact-row"><span class="label">Gross Wins / Gross Losses</span><span>${fmt(sys.gross_win,1)}% / ${fmt(sys.gross_loss,1)}%</span></div>
     <div class="fact-row"><span class="label">Max Drawdown</span><span class="pnl-neg">${fmt(sys.max_drawdown)}%</span></div>
     <div class="fact-row"><span class="label">$10,000 Hypothetical Growth</span><span class="${pnlClass(g-10000)}">$${g.toLocaleString()}</span></div>
     <div class="fact-row"><span class="label">Asset Classes</span><span>${(sys.asset_classes||[]).join(', ')||'N/A'}</span></div>
@@ -384,6 +873,180 @@ function showFundDetail(name) {
   document.getElementById('modal-overlay').classList.add('active');
 }
 
+// ===== RENDER: LIVE PICKS =====
+function renderLivePicks() {
+  if (!D || !D.picks?.active) return;
+  const _now = Date.now();
+
+  // Compute age for all picks first
+  let allPicks = D.picks.active.map(p => {
+    p._age = computePickAge(p);
+    const {pnl, price} = calcLivePnl(p);
+    p._livePnl = pnl; p._livePrice = price;
+    return p;
+  });
+
+  // Filter out garbage entry prices
+  allPicks = allPicks.filter(p => {
+    const entry = parseFloat(p.entry_price) || 0;
+    return entry > 0 && entry < 1000000;
+  });
+
+  // Auto-remove stale low-impact picks (>48h, <1% PnL)
+  allPicks = allPicks.filter(p => {
+    if (p._age > 48 && Math.abs(p._livePnl ?? p.pnl_pct ?? 0) < 1) return false;
+    return true;
+  });
+
+  // Market Regime Detection (same as audit dashboard)
+  const _cryptoLongs = allPicks.filter(p => {
+    const d = (p.direction||'').toUpperCase();
+    const ac = (p.asset_class||'').toUpperCase();
+    return (d === 'LONG' || d === 'BUY') && (ac === 'CRYPTO' || (p.symbol||'').includes('USD'));
+  });
+  const _longPnls = _cryptoLongs.map(p => p._livePnl ?? p.pnl_pct ?? 0).filter(v => v !== 0);
+  const _avgLongPnl = _longPnls.length >= 5 ? _longPnls.reduce((a,b) => a+b, 0) / _longPnls.length : null;
+  const _pctLongsLosing = _longPnls.length >= 5 ? _longPnls.filter(v => v < 0).length / _longPnls.length : 0;
+  _marketRegime = _avgLongPnl === null ? 'UNKNOWN'
+    : _pctLongsLosing > 0.65 || _avgLongPnl < -2 ? 'BEARISH'
+    : _pctLongsLosing > 0.50 || _avgLongPnl < -0.5 ? 'CHOPPY' : 'BULLISH';
+
+  // Detect conflicts (same symbol, opposing direction)
+  const _conflictSymbols = new Set();
+  const symbolDirs = {};
+  allPicks.forEach(p => {
+    const sym = p.symbol || '';
+    if (!symbolDirs[sym]) symbolDirs[sym] = new Set();
+    symbolDirs[sym].add((p.direction || '').toUpperCase());
+  });
+  for (const [sym, dirs] of Object.entries(symbolDirs)) {
+    if (dirs.has('LONG') && dirs.has('SHORT')) _conflictSymbols.add(sym);
+  }
+
+  // Score all picks
+  allPicks = allPicks.map(p => {
+    p._score = calcEntryScore(p, _conflictSymbols);
+    return p;
+  }).sort((a,b) => b._score - a._score);
+
+  // Apply filters
+  const minScore = parseInt(document.getElementById('lp-min-score')?.value || '0');
+  const assetFilter = document.getElementById('lp-asset')?.value || '';
+  const dirFilter = document.getElementById('lp-dir')?.value || '';
+
+  let filtered = [...allPicks];
+  if (minScore > 0) filtered = filtered.filter(p => p._score >= minScore);
+  if (assetFilter) {
+    filtered = filtered.filter(p => {
+      const ac = (p.asset_class || '').toLowerCase();
+      const sym = (p.symbol || '').toLowerCase();
+      if (assetFilter === 'crypto') return ac === 'crypto' || sym.includes('usd') || sym.includes('btc') || sym.includes('eth');
+      if (assetFilter === 'equity') return ac === 'equity' || ac === 'stock';
+      if (assetFilter === 'forex') return ac === 'forex' || ac === 'fx';
+      return true;
+    });
+  }
+  if (dirFilter) filtered = filtered.filter(p => (p.direction || '').toUpperCase() === dirFilter);
+
+  // "Best Crypto Picks" preset
+  if (_lpFilter === 'best_crypto') {
+    filtered = filtered.filter(p => {
+      const ac = (p.asset_class || '').toLowerCase();
+      const sym = (p.symbol || '').toLowerCase();
+      const isCrypto = ac === 'crypto' || sym.includes('usd') || sym.includes('btc') || sym.includes('eth');
+      if (!isCrypto) return false;
+      const tier = p._trustTier;
+      if (tier !== 'PROVEN' && tier !== 'RELIABLE') return false;
+      if (p._age > 12) return false;
+      const pnl = p._livePnl ?? p.pnl_pct ?? 0;
+      if (pnl < -2 || pnl > 8) return false;
+      return true;
+    });
+  } else if (_lpFilter === 'proven') {
+    filtered = filtered.filter(p => p._trustTier === 'PROVEN' || p._trustTier === 'RELIABLE');
+  }
+
+  // Update count and filter status
+  document.getElementById('live-pick-count').textContent = filtered.length;
+  const statusEl = document.getElementById('lp-filter-status');
+  if (statusEl) {
+    if (_lpFilter === 'best_crypto') statusEl.textContent = `⭐ Best Crypto (${filtered.length} of ${allPicks.length})`;
+    else if (_lpFilter === 'proven') statusEl.textContent = `★ Proven Only (${filtered.length} of ${allPicks.length})`;
+    else if (minScore > 0 || assetFilter || dirFilter) statusEl.textContent = `Filtered: ${filtered.length} of ${allPicks.length}`;
+    else statusEl.textContent = '';
+  }
+
+  // Regime banner
+  const regimeBanner = document.getElementById('lp-regime-banner');
+  if (regimeBanner) {
+    const regimeColor = _marketRegime === 'BEARISH' ? '#ef4444' : _marketRegime === 'CHOPPY' ? '#f59e0b' : _marketRegime === 'UNKNOWN' ? '#6b7280' : '#22c55e';
+    const regimeIcon = _marketRegime === 'BEARISH' ? '🔴' : _marketRegime === 'CHOPPY' ? '🟡' : _marketRegime === 'UNKNOWN' ? '⚪' : '🟢';
+    const regimeTip = _marketRegime === 'BEARISH'
+      ? `${Math.round(_pctLongsLosing*100)}% of LONGs losing (avg ${(_avgLongPnl??0).toFixed(2)}%). LONG picks penalized -30%.`
+      : _marketRegime === 'CHOPPY'
+      ? `${Math.round(_pctLongsLosing*100)}% of LONGs losing (avg ${(_avgLongPnl??0).toFixed(2)}%). LONG picks penalized -15%.`
+      : _marketRegime === 'UNKNOWN'
+      ? `Insufficient data — need ≥5 active LONG picks with non-zero PnL. No penalty applied.`
+      : `LONGs performing well (avg ${(_avgLongPnl??0).toFixed(2)}%). Trending bullish.`;
+    regimeBanner.style.display = 'block';
+    regimeBanner.innerHTML = `<div style="background:${regimeColor}15;border:1px solid ${regimeColor}55;border-radius:8px;padding:8px 14px;margin-bottom:12px;display:flex;align-items:center;gap:8px;font-size:13px"><span style="font-size:16px">${regimeIcon}</span><span style="color:${regimeColor};font-weight:600">Market Regime: ${_marketRegime}</span><span style="color:#9ca3af">— ${regimeTip}</span></div>`;
+  }
+
+  const top = filtered.slice(0, 50);
+  const container = document.getElementById('live-picks-container');
+
+  if (top.length === 0) {
+    container.innerHTML = `<div style="text-align:center;padding:48px 20px;color:var(--text-dim);"><div style="font-size:32px;margin-bottom:12px;">🔍</div><div style="font-size:14px;">No picks match your filters.</div><div style="font-size:12px;margin-top:8px;">Try relaxing the Min Score or switching to "All Picks".</div></div>`;
+    return;
+  }
+
+  container.innerHTML = top.map(p => {
+    const sg = scoreGrade(p._score);
+    const si = getStratInfo(p.strategy);
+    const ep = parseFloat(p.entry_price||0);
+    const dec = ep < 1 ? 6 : ep < 100 ? 4 : 2;
+    const pnl = p._livePnl||0;
+    const dir = (p.direction||'LONG').toUpperCase();
+    const dirColor = dir === 'LONG' ? 'var(--green)' : 'var(--red)';
+    const sys = D.systems?.find(s => s.name === p.source_system);
+    const bd = p._scoreBreakdown || {};
+    const tierColor = p._trustTier === 'PROVEN' ? 'var(--green)' : p._trustTier === 'RELIABLE' ? 'var(--blue)' : p._trustTier === 'WATCH' ? 'var(--gold)' : p._trustTier === 'PROBATION' ? 'var(--red)' : 'var(--text-muted)';
+    const ageLabel = p._age < 1 ? Math.round(p._age*60)+'m' : p._age < 24 ? fmt(p._age,1)+'h' : fmt(p._age/24,1)+'d';
+    const ageColor = p._age <= 4 ? 'var(--green)' : p._age <= 12 ? 'var(--gold)' : 'var(--red)';
+    const conflictWarn = p._hasConflict ? '<span style="color:var(--red);font-size:10px;margin-left:4px;" data-tip="⚠️ Opposing LONG/SHORT signals exist for this symbol from different systems">⚠️ CONFLICT</span>' : '';
+    const breakdownTip = `Strategy: ${bd.strategy||0} | Signal: ${bd.signal||0} | Fresh: ${bd.freshness||0} | Forward: ${bd.forward||0} | Consensus: ${bd.consensus||0} | Trust: ${bd.trust||25}% | Decay: ${bd.timeDecay||100}% | Regime: ${bd.dirPenalty||100}% | Drift: ${bd.entryDrift||100}%`;
+
+    return `<div class="live-pick-card" style="border-left:3px solid ${tierColor};">
+      <div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="symbol">${p.symbol||'?'}</span>
+          <span style="color:${dirColor};font-weight:700;font-size:12px;">${dir}</span>
+          <span class="entry-score ${sg.cls}" data-tip="${breakdownTip}">${sg.grade} ${p._score}</span>
+          <span class="badge badge-${(p._trustTier||'sandbox').toLowerCase()}" style="font-size:9px">${p._trustTier||'SANDBOX'}</span>
+          <span style="color:var(--text-dim);font-size:10px">${p.source_system?.replace(/_/g,' ')||'?'}</span>
+          ${conflictWarn}
+          <span style="color:${ageColor};font-size:10px;">${ageLabel} ago</span>
+        </div>
+        <div class="meta">${si ? `<strong>${si.cat}</strong>: ${p.strategy}` : p.strategy||'—'} ${si ? `<br><em>${si.desc}</em>` : ''}</div>
+        <div class="price-row">
+          <span>Entry: <strong>${fmt(ep,dec)}</strong></span>
+          <span>Current: <strong style="color:var(--cyan)">${p._livePrice > 0 ? fmt(p._livePrice,dec) : '—'}</strong></span>
+          <span>TP: <strong style="color:var(--green)">${fmt(parseFloat(p.take_profit||0),dec)}</strong></span>
+          <span>SL: <strong style="color:var(--red)">${fmt(parseFloat(p.stop_loss||0),dec)}</strong></span>
+          <span>Conf: <strong>${fmt((p.confidence||0)*100,0)}%</strong></span>
+          <span>R:R: <strong>${p._rr ? fmt(p._rr,2) : '—'}</strong></span>
+        </div>
+        <div style="font-size:11px;color:var(--text-dim);margin-top:4px;">Opened: ${fmtDate(p.timestamp || p.opened_at || p.created_at)} | WR: ${fmt(sys?.win_rate)}% (${sys?.closed_picks||0} trades) | Trust: <span style="color:${tierColor}">${p._trustReason||''}</span></div>
+      </div>
+      <div style="text-align:right;min-width:80px;">
+        <div class="${pnlClass(pnl)}" style="font-size:20px;font-weight:800;">${pnl >= 0 ? '+' : ''}${fmt(pnl,2)}%</div>
+        <div style="font-size:10px;color:var(--text-dim);">LIVE PnL</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ===== RENDER: FACT SHEETS =====
 function renderFactSheets() {
   if (!D || !D.systems) return;
   const container = document.getElementById('factsheets-container');
@@ -393,6 +1056,7 @@ function renderFactSheets() {
     const t = getTier(sys.name);
     const risk = riskLevel(sys);
     const g = growth10k(sys);
+    const rl = RISK_LABELS[risk];
     return `<div class="fact-sheet" style="margin-bottom:16px;">
       <h3>${sys.name.replace(/_/g,' ')} <span class="badge badge-${t.toLowerCase()}" style="margin-left:8px">${t}</span></h3>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:0;">
@@ -409,21 +1073,16 @@ function renderFactSheets() {
   }).join('');
 }
 
-// Normalize data: some JSON files use 'portfolios' instead of 'systems'
+// ===== DATA LOADING =====
 function normalizeData(data) {
-  if (!data.systems && data.portfolios) {
-    data.systems = data.portfolios;
-  }
-  // If systems is an object (keyed by name), convert to array
+  if (!data.systems && data.portfolios) data.systems = data.portfolios;
   if (data.systems && !Array.isArray(data.systems)) {
     data.systems = Object.entries(data.systems).map(([name, obj]) => ({name, ...obj}));
   }
-  // Ensure each system has a name field
   if (Array.isArray(data.systems)) {
     data.systems.forEach(s => {
       if (!s.name && s.system_name) s.name = s.system_name;
       if (!s.name && s.id) s.name = s.id;
-      // Normalize field names
       if (s.total_trades != null && s.closed_picks == null) s.closed_picks = s.total_trades;
       if (s.wr != null && s.win_rate == null) s.win_rate = s.wr;
       if (s.pf != null && s.profit_factor == null) s.profit_factor = s.pf;
@@ -432,13 +1091,11 @@ function normalizeData(data) {
   return data;
 }
 
-// Load data — try dashboard_payload first (has 'systems' key), then claudes_test, then GitHub Pages
 const DATA_URLS = [
   '/audit_dashboard/data/dashboard_payload.json',
   'https://findtorontoevents.ca/audit_dashboard/data/dashboard_payload.json',
   '/audit_dashboard/data/claudes_test_dashboard.json',
   'https://findtorontoevents.ca/audit_dashboard/data/claudes_test_dashboard.json',
-  'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/data/dashboard_payload.json',
 ];
 
 async function loadData() {
@@ -450,17 +1107,583 @@ async function loadData() {
       D = normalizeData(data);
       if (D.systems && D.systems.length > 0) {
         console.log('[Funds] Loaded', D.systems.length, 'systems from', url);
+        // Show data age
+        if (D.generated_at) {
+          const age = Date.now() - new Date(D.generated_at).getTime();
+          const mins = Math.round(age / 60000);
+          document.getElementById('data-age').textContent = mins < 60 ? `${mins}m ago` : `${Math.round(mins/60)}h ago`;
+        }
         renderFundList();
         renderFactSheets();
+        renderLivePicks();
         return;
       }
     } catch(e) { continue; }
   }
-  console.error('[Funds] Could not load data from any source');
-  document.getElementById('fund-tbody').innerHTML = '<tr><td colspan="11" style="text-align:center;color:var(--red);padding:32px;">Failed to load fund data. Check console for details.</td></tr>';
+  document.getElementById('fund-tbody').innerHTML = '<tr><td colspan="11" style="text-align:center;color:var(--red);padding:32px;">Failed to load fund data.</td></tr>';
 }
-loadData();
 
+async function fetchLivePrices() {
+  try {
+    const r = await fetch('https://api.binance.com/api/v3/ticker/price');
+    if (!r.ok) return;
+    const tickers = await r.json();
+    _livePrices = {};
+    tickers.forEach(t => {
+      _livePrices[t.symbol] = parseFloat(t.price);
+      if (t.symbol.endsWith('USDT')) _livePrices[t.symbol.replace('USDT','')] = parseFloat(t.price);
+    });
+    _priceLoadedAt = new Date();
+    document.getElementById('price-status').innerHTML = `<span class="live-dot"></span>Live (${_priceLoadedAt.toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit'})} EST)`;
+    console.log('[Funds] Loaded', Object.keys(_livePrices).length, 'live prices');
+  } catch(e) {
+    document.getElementById('price-status').textContent = 'Offline';
+    console.warn('[Funds] Price fetch failed:', e);
+  }
+}
+
+async function refreshAll() {
+  document.getElementById('btn-refresh').textContent = '⟳ Refreshing...';
+  await fetchLivePrices();
+  renderLivePicks();
+  document.getElementById('btn-refresh').textContent = '⟳ Refresh Prices';
+}
+
+// ===== CONFLICT ANALYSIS =====
+function analyzeConflict(pick) {
+  const sym = (pick.symbol || '').toUpperCase();
+  const allActive = D?.picks?.active || [];
+  const closedPicks = D?.picks?.closed || [];
+
+  // Find all active picks for this symbol
+  const conflictingPicks = allActive.filter(p => (p.symbol || '').toUpperCase() === sym);
+  
+  // Group by direction
+  const longs = conflictingPicks.filter(p => {
+    const d = (p.direction || '').toUpperCase();
+    return d === 'LONG' || d === 'BUY';
+  });
+  const shorts = conflictingPicks.filter(p => {
+    const d = (p.direction || '').toUpperCase();
+    return d === 'SHORT' || d === 'SELL';
+  });
+
+  // Enrich each pick with system data
+  function enrichPick(p) {
+    const sys = D?.systems?.find(s => s.name === p.source_system);
+    const trust = getTrustTier(p);
+    return {
+      ...p,
+      _sys: sys,
+      _sysWR: sys?.win_rate || 0,
+      _sysPF: sys?.profit_factor || 0,
+      _sysTrades: sys?.closed_picks || 0,
+      _sysExp: sys?.expectancy || 0,
+      _tier: trust.tier,
+      _trustW: trust.w,
+      _link: getSysLink(p.source_system),
+      _sysName: (p.source_system || '').replace(/_/g, ' '),
+    };
+  }
+
+  const enrichedLongs = longs.map(enrichPick).sort((a, b) => b._trustW - a._trustW);
+  const enrichedShorts = shorts.map(enrichPick).sort((a, b) => b._trustW - a._trustW);
+
+  // Determine master direction: which side has the best-performing system?
+  const bestLong = enrichedLongs[0];
+  const bestShort = enrichedShorts[0];
+  let masterDir = null;
+  let masterSystem = null;
+  let masterReason = '';
+
+  if (bestLong && bestShort) {
+    // Score each side: trust weight * WR * sqrt(trades)
+    const longScore = (bestLong._trustW || 0) * (bestLong._sysWR || 0) * Math.sqrt(bestLong._sysTrades || 1);
+    const shortScore = (bestShort._trustW || 0) * (bestShort._sysWR || 0) * Math.sqrt(bestShort._sysTrades || 1);
+
+    // Also factor in total LONG vs SHORT performance from closed trades for this symbol
+    const closedForSym = closedPicks.filter(p => (p.symbol || '').toUpperCase() === sym);
+    const histLongs = closedForSym.filter(p => (p.direction || '').toUpperCase() === 'LONG' || (p.direction || '').toUpperCase() === 'BUY');
+    const histShorts = closedForSym.filter(p => (p.direction || '').toUpperCase() === 'SHORT' || (p.direction || '').toUpperCase() === 'SELL');
+    const histLongWR = histLongs.length > 0 ? histLongs.filter(p => (p.pnl_pct || 0) > 0).length / histLongs.length * 100 : 50;
+    const histShortWR = histShorts.length > 0 ? histShorts.filter(p => (p.pnl_pct || 0) > 0).length / histShorts.length * 100 : 50;
+
+    // Blend: 70% system score + 30% historical direction performance
+    const finalLong = longScore * 0.7 + histLongWR * 0.3;
+    const finalShort = shortScore * 0.7 + histShortWR * 0.3;
+
+    if (finalLong > finalShort * 1.1) {
+      masterDir = 'LONG';
+      masterSystem = bestLong;
+      masterReason = `${bestLong._sysName} (${fmt(bestLong._sysWR)}% WR, ${bestLong._sysTrades} trades, ${bestLong._tier}) outperforms the SHORT side.`;
+    } else if (finalShort > finalLong * 1.1) {
+      masterDir = 'SHORT';
+      masterSystem = bestShort;
+      masterReason = `${bestShort._sysName} (${fmt(bestShort._sysWR)}% WR, ${bestShort._sysTrades} trades, ${bestShort._tier}) outperforms the LONG side.`;
+    } else {
+      masterDir = null;
+      masterReason = 'Both sides are evenly matched — no clear edge. Wait for resolution.';
+    }
+  }
+
+  // Conflict history from closed trades
+  const closedConflicts = closedPicks.filter(p => (p.symbol || '').toUpperCase() === sym);
+  const conflictHistory = {
+    total: closedConflicts.length,
+    longWins: closedConflicts.filter(p => ((p.direction||'').toUpperCase() === 'LONG' || (p.direction||'').toUpperCase() === 'BUY') && (p.pnl_pct||0) > 0).length,
+    shortWins: closedConflicts.filter(p => ((p.direction||'').toUpperCase() === 'SHORT' || (p.direction||'').toUpperCase() === 'SELL') && (p.pnl_pct||0) > 0).length,
+    longTotal: closedConflicts.filter(p => (p.direction||'').toUpperCase() === 'LONG' || (p.direction||'').toUpperCase() === 'BUY').length,
+    shortTotal: closedConflicts.filter(p => (p.direction||'').toUpperCase() === 'SHORT' || (p.direction||'').toUpperCase() === 'SELL').length,
+  };
+
+  // Build summary
+  const longSystems = enrichedLongs.map(p => p._sysName).join(', ') || 'None';
+  const shortSystems = enrichedShorts.map(p => p._sysName).join(', ') || 'None';
+  const summary = `⚔️ System conflict on ${sym}: ${enrichedLongs.length} system(s) say LONG (${longSystems}) vs ${enrichedShorts.length} system(s) say SHORT (${shortSystems}).${masterDir ? ` Our best-performing system recommends ${masterDir}.` : ' No clear winner — stay out.'}`;
+
+  const action = masterDir
+    ? `Our strongest system (${masterSystem._sysName}) favors ${masterDir}. If entering, lean ${masterDir} with reduced position size (50% max). Still risky — systems disagree.`
+    : 'Do not enter. Both sides are equally strong. Wait for consensus or one side to expire.';
+
+  // FAQ HTML
+  let faqHtml = `<strong>⚔️ Conflict breakdown:</strong><br>`;
+  faqHtml += `<span style="color:var(--green)">LONG side:</span> ${enrichedLongs.map(p => `${p._sysName} (${fmt(p._sysWR)}% WR, PF ${fmt(p._sysPF,2)}, ${p._sysTrades} trades, ${p._tier})`).join('; ') || 'None'}<br>`;
+  faqHtml += `<span style="color:var(--red)">SHORT side:</span> ${enrichedShorts.map(p => `${p._sysName} (${fmt(p._sysWR)}% WR, PF ${fmt(p._sysPF,2)}, ${p._sysTrades} trades, ${p._tier})`).join('; ') || 'None'}<br>`;
+  if (conflictHistory.total > 0) {
+    faqHtml += `<br><strong>📜 Historical ${sym} trades:</strong> ${conflictHistory.total} total. LONGs: ${conflictHistory.longWins}/${conflictHistory.longTotal} wins (${conflictHistory.longTotal > 0 ? fmt(conflictHistory.longWins/conflictHistory.longTotal*100) : 0}%). SHORTs: ${conflictHistory.shortWins}/${conflictHistory.shortTotal} wins (${conflictHistory.shortTotal > 0 ? fmt(conflictHistory.shortWins/conflictHistory.shortTotal*100) : 0}%).<br>`;
+  }
+  faqHtml += `<br><strong>🧭 Master recommendation:</strong> ${masterDir ? `<span style="color:${masterDir === 'LONG' ? 'var(--green)' : 'var(--red)'};font-weight:700">${masterDir}</span> — ${masterReason}` : masterReason}`;
+
+  return {
+    symbol: sym,
+    longs: enrichedLongs,
+    shorts: enrichedShorts,
+    masterDir,
+    masterSystem,
+    masterReason,
+    conflictHistory,
+    summary,
+    action,
+    faqHtml,
+  };
+}
+
+function renderConflictPanel(ci) {
+  if (!ci) return '';
+
+  // Render each side's systems as cards
+  function sysCard(p, dir) {
+    const dirColor = dir === 'LONG' ? 'var(--green)' : 'var(--red)';
+    const isMaster = ci.masterDir === dir && ci.masterSystem && ci.masterSystem.source_system === p.source_system;
+    const link = p._link ? `<a href="${p._link}" target="_blank" style="color:var(--cyan);font-size:10px;text-decoration:underline;">View Dashboard →</a>` : '';
+    return `<div style="background:${isMaster ? 'rgba(6,182,212,0.1)' : 'rgba(30,30,48,0.5)'};border:1px solid ${isMaster ? 'var(--cyan)' : 'var(--border)'};border-radius:8px;padding:10px 12px;${isMaster ? 'box-shadow:0 0 12px rgba(6,182,212,0.15);' : ''}">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span style="color:${dirColor};font-weight:700;font-size:11px;padding:1px 6px;border:1px solid ${dirColor};border-radius:3px;">${dir}</span>
+          <span style="font-weight:600;font-size:12px;">${p._sysName}</span>
+          <span class="badge badge-${(p._tier||'sandbox').toLowerCase()}" style="font-size:9px">${p._tier}</span>
+          ${isMaster ? '<span style="font-size:9px;background:var(--cyan);color:#000;padding:1px 6px;border-radius:3px;font-weight:700;">★ RECOMMENDED</span>' : ''}
+        </div>
+        ${link}
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:4px;font-size:10px;">
+        <div><span style="color:var(--text-muted)">WR:</span> <strong class="${pnlClass((p._sysWR||0)-50)}">${fmt(p._sysWR)}%</strong></div>
+        <div><span style="color:var(--text-muted)">PF:</span> <strong>${fmt(p._sysPF,2)}</strong></div>
+        <div><span style="color:var(--text-muted)">Trades:</span> <strong>${p._sysTrades}</strong></div>
+        <div><span style="color:var(--text-muted)">Exp:</span> <strong class="${pnlClass(p._sysExp)}">${fmt(p._sysExp,2)}%</strong></div>
+      </div>
+      <div style="font-size:10px;color:var(--text-dim);margin-top:4px;">${p.strategy || '—'}</div>
+    </div>`;
+  }
+
+  let html = `<div style="margin-top:12px;background:rgba(239,68,68,0.05);border:1px solid rgba(239,68,68,0.2);border-radius:10px;padding:14px;">
+    <div style="font-size:12px;font-weight:700;margin-bottom:10px;display:flex;align-items:center;gap:6px;">
+      <span style="font-size:16px;">⚔️</span> Conflict Analysis — ${ci.symbol}
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+      <div>
+        <div style="font-size:10px;color:var(--green);text-transform:uppercase;font-weight:700;letter-spacing:0.5px;margin-bottom:4px;">📈 LONG Side (${ci.longs.length} system${ci.longs.length !== 1 ? 's' : ''})</div>
+        ${ci.longs.map(p => sysCard(p, 'LONG')).join('')}
+      </div>
+      <div>
+        <div style="font-size:10px;color:var(--red);text-transform:uppercase;font-weight:700;letter-spacing:0.5px;margin-bottom:4px;">📉 SHORT Side (${ci.shorts.length} system${ci.shorts.length !== 1 ? 's' : ''})</div>
+        ${ci.shorts.map(p => sysCard(p, 'SHORT')).join('')}
+      </div>
+    </div>`;
+
+  // Conflict history
+  if (ci.conflictHistory.total > 0) {
+    const ch = ci.conflictHistory;
+    const longHistWR = ch.longTotal > 0 ? ch.longWins / ch.longTotal * 100 : 0;
+    const shortHistWR = ch.shortTotal > 0 ? ch.shortWins / ch.shortTotal * 100 : 0;
+    html += `<div style="background:rgba(30,30,48,0.5);border:1px solid var(--border);border-radius:6px;padding:8px 12px;margin-bottom:10px;">
+      <div style="font-size:10px;font-weight:600;color:var(--text-dim);margin-bottom:4px;">📜 Conflict History for ${ci.symbol} (${ch.total} closed trades)</div>
+      <div style="display:flex;gap:20px;font-size:11px;">
+        <div>LONG: <strong style="color:${longHistWR >= 50 ? 'var(--green)' : 'var(--red)'}">${ch.longWins}/${ch.longTotal} wins (${fmt(longHistWR)}%)</strong></div>
+        <div>SHORT: <strong style="color:${shortHistWR >= 50 ? 'var(--green)' : 'var(--red)'}">${ch.shortWins}/${ch.shortTotal} wins (${fmt(shortHistWR)}%)</strong></div>
+      </div>
+    </div>`;
+  }
+
+  // Master recommendation
+  html += `<div style="background:${ci.masterDir ? 'rgba(6,182,212,0.1)' : 'rgba(107,114,128,0.1)'};border:1px solid ${ci.masterDir ? 'var(--cyan)' : 'var(--border)'};border-radius:6px;padding:8px 12px;">
+    <div style="font-size:10px;font-weight:700;color:${ci.masterDir ? 'var(--cyan)' : 'var(--text-dim)'};text-transform:uppercase;letter-spacing:0.5px;">🧭 Master Recommended Direction</div>
+    <div style="font-size:13px;font-weight:700;margin-top:4px;color:${ci.masterDir === 'LONG' ? 'var(--green)' : ci.masterDir === 'SHORT' ? 'var(--red)' : 'var(--text-dim)'};">
+      ${ci.masterDir || 'NO RECOMMENDATION'} ${ci.masterDir ? '→ ' + ci.masterReason : '— ' + ci.masterReason}
+    </div>
+  </div>
+  </div>`;
+
+  return html;
+}
+
+// ===== SVG GAUGE =====
+function gaugeHTML(score, size=100) {
+  const sg = scoreGrade(score);
+  const color = score >= 80 ? '#22c55e' : score >= 70 ? '#3b82f6' : score >= 55 ? '#f59e0b' : score >= 40 ? '#f97316' : '#ef4444';
+  const bgColor = '#1e1e30';
+  const r = 38; const cx = 50; const cy = 48;
+  const circ = Math.PI * r; // half circle
+  const dashOffset = circ - (circ * Math.min(score, 100) / 100);
+  return `<div class="gauge-wrap">
+    <svg class="gauge-svg" viewBox="0 0 100 56">
+      <path d="M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}" fill="none" stroke="${bgColor}" stroke-width="8" stroke-linecap="round"/>
+      <path d="M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}" fill="none" stroke="${color}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${dashOffset}" style="transition:stroke-dashoffset 0.8s ease;"/>
+    </svg>
+    <div class="gauge-label" style="color:${color};">${score}</div>
+    <div class="gauge-grade" style="color:${color};">${sg.label}</div>
+  </div>`;
+}
+
+// ===== SYMBOL HISTORY =====
+function getSymbolHistory(symbol) {
+  const sym = (symbol || '').toUpperCase();
+  const closedPicks = D?.picks?.closed || [];
+  const allForSym = closedPicks.filter(p => (p.symbol || '').toUpperCase() === sym);
+  const wins = allForSym.filter(p => (p.pnl_pct || 0) > 0).length;
+  const losses = allForSym.filter(p => (p.pnl_pct || 0) <= 0).length;
+  const total = allForSym.length;
+  const wr = total > 0 ? (wins / total * 100) : 0;
+  const avgPnl = total > 0 ? allForSym.reduce((a, p) => a + (p.pnl_pct || 0), 0) / total : 0;
+  const systems = [...new Set(allForSym.map(p => p.source_system))].filter(Boolean);
+  return { symbol: sym, total, wins, losses, wr, avgPnl, systems };
+}
+
+// ===== VERDICT LOGIC =====
+function getVerdict(pick) {
+  const score = pick._score || 0;
+  const age = pick._age || 999;
+  const pnl = pick._livePnl ?? pick.pnl_pct ?? 0;
+  const tier = pick._trustTier || 'SANDBOX';
+  const entry = parseFloat(pick.entry_price) || 0;
+  const tp = parseFloat(pick.take_profit) || 0;
+  const sl = parseFloat(pick.stop_loss) || 0;
+  const livePrice = pick._livePrice || 0;
+  const conflict = pick._hasConflict;
+  const dir = (pick.direction || 'LONG').toUpperCase();
+
+  // AVOID conditions
+  if (tier === 'PROBATION' || tier === 'DEMOTED') return {
+    verdict: 'AVOID', cls: 'verdict-avoid', icon: '🚫',
+    reason: `System is on ${tier}. Track record does not support entries.`,
+    action: 'Do not enter. This system has negative expected value.'
+  };
+  if (score < 35) return {
+    verdict: 'AVOID', cls: 'verdict-avoid', icon: '🚫',
+    reason: `Composite score ${score}/100 is below minimum threshold (35). Multiple risk factors present.`,
+    action: 'Do not enter. Wait for a higher-quality setup.'
+  };
+  if (age > 24) return {
+    verdict: 'AVOID', cls: 'verdict-avoid', icon: '⏰',
+    reason: `Signal is ${age > 48 ? Math.round(age/24) + ' days' : Math.round(age) + 'h'} old — stale. Entry conditions likely no longer valid.`,
+    action: 'Do not enter. The market has moved. Wait for a fresh signal.'
+  };
+  if (conflict) {
+    // Enhanced conflict analysis
+    const conflictInfo = analyzeConflict(pick);
+    return {
+      verdict: conflictInfo.masterDir ? 'WAIT' : 'AVOID',
+      cls: conflictInfo.masterDir ? 'verdict-wait' : 'verdict-avoid',
+      icon: '⚠️',
+      reason: conflictInfo.summary,
+      action: conflictInfo.action,
+      _conflictDetail: conflictInfo
+    };
+  }
+
+  // Calculate limit order price suggestion
+  let limitPrice = 0;
+  if (entry > 0 && livePrice > 0) {
+    if (dir === 'LONG' && pnl > 1.5) {
+      limitPrice = entry * 1.005; // 0.5% above entry
+    } else if (dir === 'SHORT' && pnl < -1.5) {
+      limitPrice = entry * 0.995; // 0.5% below entry
+    }
+  }
+  const dec = entry < 1 ? 6 : entry < 100 ? 4 : 2;
+
+  // ENTER NOW: High score, fresh, near entry
+  if (score >= 65 && age <= 6 && pnl > -1.0 && pnl < 2.0 && (tier === 'PROVEN' || tier === 'RELIABLE')) {
+    return {
+      verdict: 'ENTER NOW', cls: 'verdict-enter', icon: '✅',
+      reason: `Score ${score}/100 from ${tier} system. Signal is ${age < 1 ? Math.round(age*60) + 'm' : fmt(age,1) + 'h'} old. Price is ${Math.abs(pnl) < 0.5 ? 'right at' : 'near'} entry level (${pnl >= 0 ? '+' : ''}${fmt(pnl,2)}% drift).`,
+      action: `Market order at current price ($${livePrice > 0 ? fmt(livePrice, dec) : 'N/A'}). Set SL at $${fmt(sl, dec)}, TP at $${fmt(tp, dec)}.`
+    };
+  }
+
+  // SET LIMIT: Good score but price has drifted
+  if (score >= 55 && age <= 12 && (pnl > 2.0 || pnl < -0.5) && limitPrice > 0) {
+    return {
+      verdict: 'SET LIMIT', cls: 'verdict-limit', icon: '📋',
+      reason: `Good setup (${score}/100) but price has drifted ${pnl >= 0 ? '+' : ''}${fmt(pnl,2)}% from entry. ${pnl > 0 ? 'Don\'t chase the move — wait for a pullback.' : 'Approaching stop-loss territory — wait for confirmation.'}`,
+      action: `Set a limit ${dir === 'LONG' ? 'buy' : 'sell'} order at $${fmt(limitPrice, dec)} (near original entry). This gives a better R:R ratio.`
+    };
+  }
+
+  // WAIT: Decent but not actionable right now
+  if (score >= 40) {
+    const reasons = [];
+    if (age > 6) reasons.push(`Signal is ${fmt(age,1)}h old`);
+    if (tier !== 'PROVEN' && tier !== 'RELIABLE') reasons.push(`System is ${tier} tier (not fully proven)`);
+    if (Math.abs(pnl) > 2) reasons.push(`Price has moved ${fmt(Math.abs(pnl),1)}% from entry`);
+    if (score < 55) reasons.push(`Score ${score}/100 is below our confidence threshold (55)`);
+    return {
+      verdict: 'WAIT', cls: 'verdict-wait', icon: '⏳',
+      reason: reasons.join('. ') + '.',
+      action: 'Monitor for a re-entry signal or improved conditions before committing capital.'
+    };
+  }
+
+  return {
+    verdict: 'AVOID', cls: 'verdict-avoid', icon: '🚫',
+    reason: `Score ${score}/100 is too low for an entry. Multiple risk factors detected.`,
+    action: 'Do not enter. Preserve capital for higher-quality setups.'
+  };
+}
+
+// ===== FAQ GENERATOR =====
+function generateFAQ(pick, symHist) {
+  const tier = pick._trustTier || 'SANDBOX';
+  const sys = D?.systems?.find(s => s.name === pick.source_system);
+  const sysWR = sys?.win_rate || 0;
+  const sysTrades = sys?.closed_picks || 0;
+  const sysPF = sys?.profit_factor || 0;
+  const sysExp = sys?.expectancy || 0;
+  const age = pick._age || 999;
+  const strat = getStratInfo(pick.strategy);
+  const faqs = [];
+
+  // 1. Is this experimental?
+  if (tier === 'PROVEN') {
+    faqs.push({q: 'Is this an experimental pick?', a: `<strong>No — this is from a PROVEN system.</strong> ${pick.source_system?.replace(/_/g,' ')} has ${sysTrades} closed trades with a ${fmt(sysWR)}% win rate and profit factor of ${fmt(sysPF,2)}. ${pick._trustReason || ''}`});
+  } else if (tier === 'RELIABLE') {
+    faqs.push({q: 'Is this an experimental pick?', a: `<strong>Low risk.</strong> This system is classified as RELIABLE with ${sysTrades} trades at ${fmt(sysWR)}% WR. It has demonstrated consistent edge but needs more data for full PROVEN status.`});
+  } else {
+    faqs.push({q: 'Is this an experimental pick?', a: `<strong>Yes — this is ${tier} tier.</strong> The system has limited forward-tested data (${sysTrades} trades). Treat this as an exploratory position with reduced size.`});
+  }
+
+  // 2. How effective is the strategy?
+  if (strat) {
+    faqs.push({q: `How effective is the ${strat.cat} strategy?`, a: `<strong>${strat.cat}:</strong> ${strat.desc}<br>System-level performance: ${fmt(sysWR)}% WR across ${sysTrades} trades. ${sysExp > 0 ? `Expected return per trade: <span style="color:var(--green)">+${fmt(sysExp,2)}%</span>.` : `Expected return per trade: <span style="color:var(--red)">${fmt(sysExp,2)}%</span>. Exercise caution.`}`});
+  } else {
+    faqs.push({q: 'How effective is the strategy?', a: `System ${pick.source_system?.replace(/_/g,' ')} has ${sysTrades} closed trades at ${fmt(sysWR)}% WR. ${sysExp > 0 ? 'Positive edge detected.' : 'Edge uncertain — trade with reduced size.'}`});
+  }
+
+  // 3. Symbol history
+  if (symHist.total > 0) {
+    faqs.push({q: `How has ${pick.symbol} performed in our systems?`, a: `We have traded <strong>${pick.symbol} ${symHist.total} times</strong> across ${symHist.systems.length} system(s). Win rate: <strong>${fmt(symHist.wr)}%</strong> (${symHist.wins}W/${symHist.losses}L). Average PnL: ${symHist.avgPnl >= 0 ? '+' : ''}${fmt(symHist.avgPnl,2)}%.`});
+  } else {
+    faqs.push({q: `How has ${pick.symbol} performed in our systems?`, a: `<strong>No closed trades</strong> for ${pick.symbol} yet. This is the first time or an active position. No historical performance data available for this specific asset.`});
+  }
+
+  // 4. Risk assessment
+  const entry = parseFloat(pick.entry_price) || 0;
+  const sl = parseFloat(pick.stop_loss) || 0;
+  const tp = parseFloat(pick.take_profit) || 0;
+  if (entry && sl && tp) {
+    const riskPct = Math.abs(entry - sl) / entry * 100;
+    const rewardPct = Math.abs(tp - entry) / entry * 100;
+    const rr = rewardPct / (riskPct || 1);
+    faqs.push({q: 'What\'s the risk on this trade?', a: `Risk: <span style="color:var(--red)">${fmt(riskPct,2)}%</span> to stop-loss ($${fmt(sl, entry < 1 ? 6 : entry < 100 ? 4 : 2)}). Reward: <span style="color:var(--green)">${fmt(rewardPct,2)}%</span> to take-profit ($${fmt(tp, entry < 1 ? 6 : entry < 100 ? 4 : 2)}). Risk:Reward ratio: <strong>${fmt(rr,2)}:1</strong>. ${rr >= 2 ? 'Excellent R:R — worth the risk.' : rr >= 1.5 ? 'Acceptable R:R.' : 'Below ideal R:R (< 1.5:1). Consider tighter stop or wider TP.'}`});
+  }
+
+  // 5. Why confident (or not)?
+  const score = pick._score || 0;
+  const bd = pick._scoreBreakdown || {};
+  faqs.push({q: 'Why should I trust this score?', a: `Score breakdown: Strategy Performance ${bd.strategy||0}/100, Signal Quality ${bd.signal||0}/100, Freshness ${bd.freshness||0}/100, Forward Perf ${bd.forward||0}/100, Consensus ${bd.consensus||0}/100, No-Conflict ${bd.noConflict||0}/100. Trust weight: ${bd.trust||'?'}%, Time decay: ${bd.timeDecay||'?'}%, Market regime adj: ${bd.dirPenalty||'?'}%, Entry drift: ${bd.entryDrift||'?'}%. ${score >= 70 ? 'Multiple factors align — high conviction.' : score >= 55 ? 'Moderate conviction. Key factors are positive but not all aligned.' : 'Low conviction. Several risk factors are dragging the score down.'}`});
+
+  // 6. Conflict-specific FAQ
+  if (pick._hasConflict) {
+    const ci = analyzeConflict(pick);
+    faqs.push({q: `Why do systems disagree on ${pick.symbol}?`, a: ci.faqHtml});
+  }
+
+  return faqs;
+}
+
+// ===== RENDER: TOP 10 ANALYSIS =====
+function renderTop10() {
+  if (!D || !D.picks?.active) return;
+  const container = document.getElementById('top10-container');
+  if (!container) return;
+
+  // Get all scored picks (reuse from renderLivePicks logic)
+  let allPicks = D.picks.active.map(p => {
+    p._age = computePickAge(p);
+    const {pnl, price} = calcLivePnl(p);
+    p._livePnl = pnl; p._livePrice = price;
+    return p;
+  }).filter(p => {
+    const entry = parseFloat(p.entry_price) || 0;
+    return entry > 0 && entry < 1000000;
+  });
+
+  // Conflict detection
+  const _conflictSymbols = new Set();
+  const symbolDirs = {};
+  allPicks.forEach(p => {
+    const sym = p.symbol || '';
+    if (!symbolDirs[sym]) symbolDirs[sym] = new Set();
+    symbolDirs[sym].add((p.direction || '').toUpperCase());
+  });
+  for (const [sym, dirs] of Object.entries(symbolDirs)) {
+    if (dirs.has('LONG') && dirs.has('SHORT')) _conflictSymbols.add(sym);
+  }
+
+  // Score all
+  allPicks = allPicks.map(p => {
+    p._score = calcEntryScore(p, _conflictSymbols);
+    return p;
+  });
+
+  // Filter to top 10: PROVEN/RELIABLE only, age < 24h, score > 0
+  const eligible = allPicks
+    .filter(p => (p._trustTier === 'PROVEN' || p._trustTier === 'RELIABLE') && p._age < 24 && p._score > 25)
+    .sort((a, b) => b._score - a._score)
+    .slice(0, 10);
+
+  if (eligible.length === 0) {
+    container.innerHTML = `<div style="text-align:center;padding:48px 20px;color:var(--text-dim);"><div style="font-size:40px;margin-bottom:12px;">📊</div><div style="font-size:15px;">No qualified picks right now.</div><div style="font-size:12px;margin-top:8px;">We only show picks from PROVEN/RELIABLE systems with signals < 24h old.<br>Check back when new signals fire.</div></div>`;
+    return;
+  }
+
+  container.innerHTML = eligible.map((p, i) => {
+    const rankClass = i === 0 ? 'gold' : i === 1 ? 'silver' : i === 2 ? 'bronze' : '';
+    const dir = (p.direction || 'LONG').toUpperCase();
+    const dirColor = dir === 'LONG' ? 'var(--green)' : 'var(--red)';
+    const entry = parseFloat(p.entry_price) || 0;
+    const tp = parseFloat(p.take_profit) || 0;
+    const sl = parseFloat(p.stop_loss) || 0;
+    const dec = entry < 1 ? 6 : entry < 100 ? 4 : 2;
+    const pnl = p._livePnl || 0;
+    const sys = D.systems?.find(s => s.name === p.source_system);
+    const symHist = getSymbolHistory(p.symbol);
+    const verdict = getVerdict(p);
+    const faqs = generateFAQ(p, symHist);
+    const tierColor = p._trustTier === 'PROVEN' ? 'var(--green)' : 'var(--blue)';
+    const ageLabel = p._age < 1 ? Math.round(p._age*60)+'m ago' : p._age < 24 ? fmt(p._age,1)+'h ago' : fmt(p._age/24,1)+'d ago';
+
+    // Symbol history bar
+    const histBarW = symHist.total > 0 ? symHist.wins / symHist.total * 100 : 50;
+    const histBarHTML = symHist.total > 0
+      ? `<div class="sym-hist-bar" style="width:120px;"><div class="sym-hist-win" style="width:${histBarW}%"></div><div class="sym-hist-loss" style="width:${100-histBarW}%"></div></div>`
+      : '<span style="font-size:10px;color:var(--text-muted);">No history</span>';
+
+    // Price position visual (where current price is between SL and TP)
+    let pricePosition = 50;
+    if (sl && tp && p._livePrice > 0) {
+      const range = Math.abs(tp - sl);
+      if (range > 0) {
+        pricePosition = Math.max(0, Math.min(100, (Math.abs(p._livePrice - sl) / range) * 100));
+      }
+    }
+
+    return `<div class="t10-card">
+      <div class="t10-header">
+        <div class="t10-rank ${rankClass}">#${i+1}</div>
+        <div>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="t10-symbol">${p.symbol || '?'}</span>
+            <span style="color:${dirColor};font-weight:700;font-size:14px;padding:2px 8px;border:1px solid ${dirColor};border-radius:4px;">${dir}</span>
+            <span class="badge badge-${(p._trustTier||'sandbox').toLowerCase()}">${p._trustTier}</span>
+            <span style="color:${p._age <= 4 ? 'var(--green)' : p._age <= 12 ? 'var(--gold)' : 'var(--red)'};font-size:11px;">⏱ ${ageLabel}</span>
+          </div>
+          <div class="t10-meta">
+            <span style="font-size:11px;color:var(--text-dim);">${p.source_system?.replace(/_/g,' ') || '?'}</span>
+            <span style="font-size:11px;color:var(--text-muted);">•</span>
+            <span style="font-size:11px;color:var(--text-dim);">${p.strategy || '—'}</span>
+            <span style="font-size:11px;color:var(--text-muted);">•</span>
+            <span style="font-size:11px;color:var(--text-dim);">WR: ${fmt(sys?.win_rate)}% (${sys?.closed_picks||0} trades)</span>
+          </div>
+        </div>
+        ${gaugeHTML(p._score)}
+      </div>
+      <div class="t10-body">
+        <div>
+          <div class="verdict ${verdict.cls}" style="margin-bottom:12px;">${verdict.icon} ${verdict.verdict}</div>
+          <div style="font-size:12px;color:var(--text);line-height:1.6;margin-bottom:8px;">${verdict.reason}</div>
+          <div style="font-size:11px;color:var(--cyan);background:rgba(6,182,212,0.08);padding:8px 12px;border-radius:6px;line-height:1.5;">💡 <strong>Action:</strong> ${verdict.action}</div>
+          ${verdict._conflictDetail ? renderConflictPanel(verdict._conflictDetail) : ''}
+          ${(() => { const si = getStratInfo(p.strategy); return si && si.eli5 ? '<div style="margin-top:10px;background:rgba(167,139,250,0.08);border:1px solid rgba(167,139,250,0.2);border-radius:8px;padding:10px 14px;"><div style="font-size:11px;font-weight:700;color:var(--purple);margin-bottom:4px;">📖 ELI5 — What does this strategy do?</div><div style="font-size:12px;color:var(--text);line-height:1.6;">' + si.eli5 + '</div></div>' : ''; })()}
+
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:14px;">
+            <div style="text-align:center;"><div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;">Entry</div><div style="font-size:13px;font-weight:600;">$${fmt(entry,dec)}</div></div>
+            <div style="text-align:center;"><div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;">Current</div><div style="font-size:13px;font-weight:600;color:var(--cyan);">$${p._livePrice > 0 ? fmt(p._livePrice,dec) : '—'}</div></div>
+            <div style="text-align:center;"><div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;">Live PnL</div><div style="font-size:13px;font-weight:700;" class="${pnlClass(pnl)}">${pnl >= 0 ? '+' : ''}${fmt(pnl,2)}%</div></div>
+          </div>
+
+          <div style="margin-top:10px;">
+            <div style="font-size:10px;color:var(--text-muted);margin-bottom:4px;">SL ← Price Position → TP</div>
+            <div style="position:relative;height:10px;background:linear-gradient(90deg,var(--red) 0%,var(--gold) 40%,var(--green) 100%);border-radius:5px;">
+              <div style="position:absolute;top:-2px;left:${pricePosition}%;width:4px;height:14px;background:white;border-radius:2px;transform:translateX(-50%);box-shadow:0 0 4px rgba(255,255,255,0.5);"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--text-muted);margin-top:2px;">
+              <span>SL: $${fmt(sl,dec)}</span>
+              <span>TP: $${fmt(tp,dec)}</span>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:12px;font-weight:600;margin-bottom:8px;">📊 Symbol Track Record: ${p.symbol}</div>
+          <div style="display:flex;align-items:center;gap:12px;">
+            <div style="font-size:24px;font-weight:800;color:${symHist.wr >= 50 ? 'var(--green)' : symHist.total > 0 ? 'var(--red)' : 'var(--text-muted)'};">${symHist.total > 0 ? fmt(symHist.wr,0)+'%' : 'N/A'}</div>
+            <div>
+              <div style="font-size:11px;color:var(--text-dim);">${symHist.total} closed trades across ${symHist.systems.length || 0} system(s)</div>
+              <div style="font-size:11px;color:var(--text-dim);">${symHist.wins}W / ${symHist.losses}L ${symHist.total > 0 ? '• Avg PnL: ' + (symHist.avgPnl >= 0 ? '+' : '') + fmt(symHist.avgPnl,2) + '%' : ''}</div>
+              ${histBarHTML}
+            </div>
+          </div>
+
+          <div style="font-size:12px;font-weight:600;margin:14px 0 6px;">🎯 Strategy Profile</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:11px;">
+            <div style="color:var(--text-dim);">Confidence:</div><div style="font-weight:600;">${fmt((p.confidence||0)*100,0)}%</div>
+            <div style="color:var(--text-dim);">R:R Ratio:</div><div style="font-weight:600;">${p._rr ? fmt(p._rr,2)+':1' : '—'}</div>
+            <div style="color:var(--text-dim);">Profit Factor:</div><div style="font-weight:600;">${fmt(sys?.profit_factor,2)}</div>
+            <div style="color:var(--text-dim);">Expectancy:</div><div style="font-weight:600;" class="${pnlClass(sys?.expectancy||0)}">${fmt(sys?.expectancy,2)}%</div>
+            <div style="color:var(--text-dim);">Trust Weight:</div><div style="font-weight:600;color:${tierColor};">${Math.round((p._trustWeight||0)*100)}%</div>
+            <div style="color:var(--text-dim);">Consensus:</div><div style="font-weight:600;">${p.agreement_count || 0} systems agree</div>
+          </div>
+        </div>
+      </div>
+      <div style="border-top:1px solid var(--border);">
+        ${faqs.map(f => `<div class="faq-item"><div class="faq-q">❓ ${f.q}</div><div class="faq-a">${f.a}</div></div>`).join('')}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function init() {
+  await Promise.all([loadData(), fetchLivePrices()]);
+  renderTop10();
+  // Auto-refresh prices every 30 seconds
+  setInterval(async () => {
+    await fetchLivePrices();
+    renderLivePicks();
+  }, 30000);
+}
+init();
+
+// ===== EVENT LISTENERS =====
 // Tab switching
 document.querySelectorAll('.tab-btn').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -468,14 +1691,65 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
     document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
     btn.classList.add('active');
     document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+    if (btn.dataset.tab === 'livepicks') renderLivePicks();
+    if (btn.dataset.tab === 'top10') renderTop10();
+  });
+});
+
+// Live picks filter buttons
+document.getElementById('lp-best-crypto')?.addEventListener('click', () => {
+  _lpFilter = 'best_crypto';
+  document.getElementById('lp-asset').value = '';
+  document.getElementById('lp-min-score').value = '0';
+  document.getElementById('lp-dir').value = '';
+  renderLivePicks();
+});
+document.getElementById('lp-proven-only')?.addEventListener('click', () => {
+  _lpFilter = 'proven';
+  renderLivePicks();
+});
+document.getElementById('lp-show-all')?.addEventListener('click', () => {
+  _lpFilter = 'all';
+  document.getElementById('lp-min-score').value = '0';
+  document.getElementById('lp-asset').value = '';
+  document.getElementById('lp-dir').value = '';
+  renderLivePicks();
+});
+['lp-min-score', 'lp-asset', 'lp-dir'].forEach(id => {
+  document.getElementById(id)?.addEventListener('change', () => {
+    _lpFilter = 'all'; // Reset preset when manual filters change
+    renderLivePicks();
+  });
+});
+
+// Column header click-to-sort
+document.querySelectorAll('.fund-table th[data-sort]').forEach(th => {
+  th.addEventListener('click', () => {
+    const key = th.dataset.sort;
+    if (colSortKey === key) { colSortAsc = !colSortAsc; }
+    else { colSortKey = key; colSortAsc = (key === 'name'); }
+    renderFundList();
   });
 });
 
 // Filter listeners
-['f-tier','f-min-trades','f-sort'].forEach(id => {
+['f-tier','f-min-trades'].forEach(id => {
   document.getElementById(id).addEventListener('change', renderFundList);
 });
+document.getElementById('f-sort').addEventListener('change', () => {
+  const val = document.getElementById('f-sort').value;
+  const map = {
+    'total_return_desc': ['growth', false], 'win_rate_desc': ['wr', false],
+    'sharpe_desc': ['expectancy', false], 'trades_desc': ['trades', false],
+    'risk_asc': ['risk', true], 'name_asc': ['name', true]
+  };
+  if (map[val]) { [colSortKey, colSortAsc] = map[val]; }
+  renderFundList();
+});
 document.getElementById('f-search').addEventListener('input', renderFundList);
+
+// Live refresh button
+document.getElementById('btn-refresh').addEventListener('click', refreshAll);
 
 // Modal close
 document.getElementById('modal-close').addEventListener('click', () => {
