@@ -144,3 +144,114 @@ python genome/mutation_lab/kimi_supplemental_mutations.py
 - **KIMI Supplemental Mutations**: 5 strategies (fully implemented in kimi_supplemental_mutations.py)
 - **Combined Coverage**: Trend continuation, mean reversion, momentum, breakout, capitulation, hybrid confirmation
 - **Next Step**: Forward test all 10 mutations via battleground pipeline → audit_dashboard
+
+---
+
+## KIMI BEST 3 PICKS — Intelligent Entry Quality Ranker (NEW)
+
+### Overview
+An automated system that continuously scans 30 crypto symbols and selects the **absolute best 3 entry opportunities** at any given moment. Each pick receives an **honest entry quality grade** (A+ through F) based on multi-factor scoring.
+
+### Files
+- **`genome/kimi_best_3_selector.py`** — Main selector engine
+- **`genome/monitor_best_3.py`** — Continuous monitoring script
+- **`genome/data/kimi_best_3_current.json`** — Current best 3 picks
+
+### Quality Scoring System
+
+| Factor | Weight | Description |
+|--------|--------|-------------|
+| Technical Score | 30% | Trend alignment, momentum quality, volume confirmation |
+| Risk:Reward Score | 30% | Higher R:R = higher score (2:1+ preferred) |
+| Timing Score | 25% | How close to ideal entry trigger |
+| Volatility Score | 15% | Optimal ATR regime (1.5%-3.5%) |
+
+### Entry Grade Definitions
+
+| Grade | Score Range | Meaning | Action |
+|-------|-------------|---------|--------|
+| A+ | 90-100 | Exceptional setup. Strong technical alignment, excellent R:R, near-perfect timing. | High confidence entry |
+| A | 85-89 | Very strong setup. Good confluence of factors. | Confident entry |
+| A- | 80-84 | Strong setup with minor imperfections. | Solid entry |
+| B+ | 75-79 | Good setup. One or two factors not ideal but positive expectancy. | Acceptable entry |
+| B | 70-74 | Decent setup. Moderate confidence. | Consider sizing down |
+| B- | 65-69 | Acceptable setup. Some concerns present. | Smaller position |
+| C | 60-64 | Marginal setup. Multiple factors suboptimal. | Low conviction, trade carefully |
+| D | 50-59 | Weak setup. Poor risk:reward or bad timing. | Consider skipping |
+| F | <50 | Poor setup. High risk, low reward, or against trend. | Avoid |
+
+### Position Size Suggestions
+
+| Conviction | Kelly % | Description |
+|------------|---------|-------------|
+| >= 80% | 16% (FULL) | High confidence — full position |
+| >= 70% | 12% (MEDIUM) | Moderate confidence — standard position |
+| >= 60% | 8% (SMALL) | Low confidence — reduce size |
+| < 60% | 4% (TINY) | Very low — skip or minimal exposure |
+
+### Current Best 3 Picks (Auto-Updated)
+
+Run `python genome/kimi_best_3_selector.py` to get current picks with full analysis.
+
+**Example Output:**
+```
+PICK #1: STRKUSDT - GRADE: B+
+Direction: LONG | Strategy: Williams %R Mean Reversion
+Entry: $0.0407 | TP: $0.0418 (+2.7%) | SL: $0.0401 (-1.5%)
+R:R: 1.67:1 | Max Loss: 1.58% | Size: MEDIUM (12% Kelly)
+Conviction: 77.5% | Technical: 70 | R:R: 65 | Timing: 100 | Vol: 80
+Analysis: Good setup. One or two factors not ideal but still positive expectancy.
+
+PICK #2: ADAUSDT - GRADE: B
+Direction: LONG | Strategy: Williams %R Mean Reversion
+Entry: $0.2655 | TP: $0.2717 (+2.3%) | SL: $0.2618 (-1.4%)
+R:R: 1.67:1 | Max Loss: 1.4% | Size: MEDIUM (12% Kelly)
+Conviction: 73.3% | Technical: 71.2 | R:R: 65 | Timing: 93.8 | Vol: 60
+Analysis: Decent setup. Moderate confidence. Consider position sizing down.
+```
+
+### Strategies Detected
+
+1. **Williams %R Mean Reversion**
+   - LONG: WR < -75 + above 200 SMA
+   - SHORT: WR > -25 + below 200 SMA
+   - Best timing: WR at -80 (long) or -20 (short)
+
+2. **SMA Compression Breakout**
+   - Price within 3% of 200 SMA (compressed)
+   - Direction based on trend (above = long, below = short)
+   - Breakout imminent when ATR < 1.5%
+
+### Symbol Universe (30 pairs)
+
+**Tier 1 - Majors (5):** BTC, ETH, SOL, BNB, XRP  
+**Tier 2 - Large Caps (10):** ADA, AVAX, DOT, LINK, DOGE, NEAR, SUI, APT, ATOM, TON  
+**Tier 3 - Mid Caps (15):** SEI, TIA, FET, OP, ARB, STX, IMX, GRT, LDO, RNDR, INJ, WLD, STRK, PYTH, JUP
+
+### Usage
+
+```bash
+# Run once - get current best 3
+python genome/kimi_best_3_selector.py
+
+# Monitor continuously (every 5 minutes)
+python genome/monitor_best_3.py
+
+# Watch mode with change alerts
+python genome/monitor_best_3.py --watch --interval 300
+
+# Run once with change detection
+python genome/monitor_best_3.py --once --alert
+```
+
+### Integration
+
+The JSON output can be consumed by:
+- Trading bots (`live_trading_bot.py`)
+- Discord alerts (`discord_freshpicks_baby.py`)
+- Dashboard displays (`audit_dashboard/`)
+- Portfolio trackers
+
+---
+
+*Last Updated: 2026-03-14*
