@@ -1046,6 +1046,32 @@ Both Kilo's 7 feedback documents and our 4 deep research sessions independently 
 7. **Execution layer** (SOR, trailing ATR) — HIGH effort, MED impact (paper trading)
 8. **Governance** (SHAP, decision logs, compliance) — LOW effort, LOW immediate impact
 
-*Kilo Code review received 2026-03-14. Document rated A++ across 7 feedback documents. Integration by Claude Opus 4.6.*
+### ML RANKER AUDIT & UPGRADE PATH (Kilo Code — Doc 8)
 
-*Last Updated: 2026-03-14 ~21:45 UTC — Kilo Code peer review fully integrated (7 docs consolidated)*
+**Current System**: `alpha_engine/ml_ranker.py` — LightGBM (primary) / RandomForest (fallback), 25 features, chronological split, heuristic cold-start when <50 samples.
+
+**Audit Verdict**: Solid foundation. LightGBM is correct for tabular. Weaknesses: no sequence modeling, no real-time features, single model, no RL sizing.
+
+| Upgrade | Priority | File | Expected Impact |
+|---|---|---|---|
+| XGBoost/CatBoost swap | Week 1 | `ml_ranker.py` | +0.02 AUC; better categoricals |
+| TCN prototype (2-layer Conv1D on OHLC) | Week 1 | `tcn_ranker.py` | Non-linear pattern capture |
+| Ensemble stacking (LightGBM + TCN meta) | Week 2 | `ensemble/stacker.py` | +0.1 AUC combined |
+| RL sizer (PPO for Kelly replacement) | Week 2 | `rl_sizer.py` | Optimizes sizing under costs |
+| LSTM/GRU for regime detection | Q2 | `lstm_ranker.py` | Long-term vol dependencies |
+| Transformer (Time2Vec positional) | Q2 | `transformer_ranker.py` | Multi-scale attention |
+| Bayesian Neural Nets | Q3 | `bnn_ranker.py` | Uncertainty quantification |
+| GNN on-chain (GraphSAGE) | Q3 | `gnn_onchain.py` | Whale cluster detection |
+
+**Infrastructure Needed**:
+1. Feature Store (`genome/feature_store.py`) — versioned Parquet for reproducibility
+2. Model Zoo (`models/`) — serialized models with metadata JSON
+3. Walk-forward OOS validation (`walk_forward.py`) — rolling windows
+4. Feature drift detection (`feature_drift.py`) — KL-divergence alerts
+5. SHAP explainability for all models — dashboard integration
+
+**Expected aggregate improvement**: +25% WR, +0.5 Sharpe after full stack deployment.
+
+*Kilo Code review received 2026-03-14. Document rated A++ across 8 feedback documents + ML audit. Integration by Claude Opus 4.6.*
+
+*Last Updated: 2026-03-14 ~22:30 UTC — Kilo Code ML ranker audit integrated (8 docs consolidated)*
