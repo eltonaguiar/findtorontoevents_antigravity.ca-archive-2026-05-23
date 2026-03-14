@@ -5273,8 +5273,8 @@ function renderAIBattle() {
   const agents = [
     {name: 'Claude', color: '#22d3ee', icon: 'C', url: 'data/claude_top_picks.json', parser: 'claude'},
     {name: 'Antigravity', color: '#a78bfa', icon: 'AG', url: 'antigravity_picks_data.json', parser: 'ag'},
-    {name: 'Grok', color: '#fb923c', icon: 'G', url: '../data/grok_top_picks.json', parser: 'grok'},
-    {name: 'KIMI', color: '#ff6b9d', icon: 'K', url: '../genome/data/kimi_top_3_live_picks.json', parser: 'kimi'}
+    {name: 'Grok', color: '#fb923c', icon: 'G', url: 'data/grok_top_picks.json', parser: 'grok'},
+    {name: 'KIMI', color: '#ff6b9d', icon: 'K', url: 'data/kimi_top_3_live_picks.json', parser: 'kimi'}
   ];
   function normalizePicks(data, parser) {
     if (!data) return [];
@@ -5329,7 +5329,7 @@ function renderAIBattle() {
       html += '<span style="font-weight:600;color:' + a.color + '">' + a.name + ' Top Picks</span>';
       html += '<span style="font-size:11px;color:var(--text-dim);margin-left:auto">W:' + s.wins + ' L:' + s.losses + ' Active:' + s.active + '</span>';
       html += '</div>';
-      html += '<table class="data-table" style="margin:0"><thead><tr><th>#</th><th>Symbol</th><th>Dir</th><th>Entry</th><th>Live</th><th>TP</th><th>SL</th><th>P/L</th><th>R:R</th><th>Conf</th><th>Strategy</th><th>Status</th></tr></thead><tbody>';
+      html += '<table class="data-table" style="margin:0;table-layout:fixed;width:100%"><colgroup><col style="width:30px"><col style="width:80px"><col style="width:55px"><col style="width:75px"><col style="width:75px"><col style="width:75px"><col style="width:75px"><col style="width:70px"><col style="width:45px"><col style="width:50px"><col style="width:auto"><col style="width:90px"></colgroup><thead><tr><th>#</th><th>Symbol</th><th>Dir</th><th>Entry</th><th>Live</th><th>TP</th><th>SL</th><th>P/L</th><th>R:R</th><th>Conf</th><th>Strategy</th><th>Status</th></tr></thead><tbody>';
       s.picks.forEach((p, i) => {
         const live = livePrices[p.symbol];
         const isShort = (p.dir || '').toUpperCase().includes('SHORT');
