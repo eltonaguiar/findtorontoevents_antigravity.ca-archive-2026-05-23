@@ -39,7 +39,7 @@ sys.path.insert(0, str(ROOT))
 
 from genome.mutation_lab.innovative_mutations import (
     fetch_binance_klines, regime_kelly_mutation, 
-    composite_ensemble_mutation, detect_regime, _smart_round, _now_iso
+    composite_ensemble_mutation, detect_regime, _smart_round, _now_iso, sma, ema, rsi, atr
 )
 
 
