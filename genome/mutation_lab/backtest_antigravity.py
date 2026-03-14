@@ -49,6 +49,16 @@ from genome.mutation_lab.antigravity_mutations import (
     fetch_binance_klines,
     ALL_ANTIGRAVITY_MUTATIONS,
 )
+from genome.mutation_lab.antigravity_mutations_v2 import (
+    tidal_force,
+    gravity_well,
+    momentum_cascade,
+    ALL_V2_MUTATIONS,
+    ALL_V2_SYMBOLS,
+)
+
+# Merge V1 + V2 mutations into one dict
+COMBINED_MUTATIONS = {**ALL_ANTIGRAVITY_MUTATIONS, **ALL_V2_MUTATIONS}
 
 # ══════════════════════════════════════════════════════════════════════
 # Symbol Universe (categorized)
@@ -78,10 +88,14 @@ SYMBOL_CATEGORIES = {
     ],
 }
 
-# Flatten all symbols
+# Flatten all symbols (include V2 symbol universe too)
 ALL_SYMBOLS = []
 for cat_syms in SYMBOL_CATEGORIES.values():
     ALL_SYMBOLS.extend(cat_syms)
+# Add any V2 symbols not already in the list
+for s in ALL_V2_SYMBOLS:
+    if s not in ALL_SYMBOLS:
+        ALL_SYMBOLS.append(s)
 ALL_SYMBOLS = list(dict.fromkeys(ALL_SYMBOLS))  # dedupe preserving order
 
 # Reverse lookup: symbol → category
@@ -542,7 +556,7 @@ def main():
     print(f"  {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}")
     print("=" * 80)
     print(f"  Symbols: {len(ALL_SYMBOLS)} | Categories: {len(SYMBOL_CATEGORIES)}")
-    print(f"  Periods: {list(TIME_PERIODS.keys())} | Mutations: {len(ALL_ANTIGRAVITY_MUTATIONS)}")
+    print(f"  Periods: {list(TIME_PERIODS.keys())} | Mutations: {len(COMBINED_MUTATIONS)} (V1: {len(ALL_ANTIGRAVITY_MUTATIONS)}, V2: {len(ALL_V2_MUTATIONS)})")
     print("=" * 80)
 
     # Print symbol universe
@@ -585,7 +599,7 @@ def main():
         print()
 
         # Run each mutation
-        for mutation_name, mutation_func in ALL_ANTIGRAVITY_MUTATIONS.items():
+        for mutation_name, mutation_func in COMBINED_MUTATIONS.items():
             print(f"  -- Backtesting: {mutation_name} --")
 
             trades = backtest_single_mutation_historical(
