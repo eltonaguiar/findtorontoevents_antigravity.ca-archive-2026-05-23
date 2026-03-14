@@ -130,26 +130,58 @@ def generate_blueprint():
     # ── Top score picks simulation ──
     # Compute a composite score for each pick
     def pick_score(p):
+        """Enhanced scoring with regime, volume, ADX, and direction weighting.
+        The original score is kept as a base, then adjusted by market regime,
+        signal volume, ADX strength, and direction bias (long vs short)."""
+        # Base components (same as original)
         conf = float(p.get("confidence", 0) or 0)
         rr = float(p.get("rr_ratio", 0) or 0)
         fwd_wr = float(p.get("strat_fwd_wr", 0) or 0) / 100
         fwd_pf = float(p.get("strat_fwd_pf", 0) or 0)
         fwd_trades = int(p.get("strat_fwd_trades", 0) or 0)
         agreement = int(p.get("agreement_count", 0) or 0)
-        # Health penalty
+        # Health penalty (unchanged)
         health = p.get("strat_health", "")
         health_mult = 1.0 if health == "healthy" else 0.7 if health == "degrading" else 0.5
 
-        # Composite: weighted blend
-        score = (
+        # Base composite score
+        base_score = (
             0.25 * conf +
             0.20 * min(rr / 5, 1.0) +
             0.25 * fwd_wr +
             0.15 * min(fwd_pf / 3, 1.0) +
             0.10 * min(fwd_trades / 50, 1.0) +
             0.05 * min(agreement / 3, 1.0)
-        ) * health_mult
-        return round(score, 4)
+        )
+
+        # --- Regime adjustment ---
+        # Simple regime proxy: BTC 24h change (positive = bullish, negative = bearish)
+        btc_change = float(p.get("btc_24h_change", 0) or 0)
+        direction = str(p.get("direction", "LONG")).upper()
+        if btc_change < 0:  # bearish regime
+            regime_mult = 1.2 if direction == "SHORT" else 0.8
+        elif btc_change > 0:  # bullish regime
+            regime_mult = 1.2 if direction == "LONG" else 0.8
+        else:  # neutral / unknown
+            regime_mult = 1.0
+
+        # --- Volume weighting ---
+        # Prefer high‑volume picks (≥ $50M 24h volume gets a boost)
+        vol = float(p.get("volume_24h", 0) or 0)
+        if vol >= 50_000_000:
+            vol_mult = 1.2
+        elif vol >= 10_000_000:
+            vol_mult = 1.0
+        else:
+            vol_mult = 0.8
+
+        # --- ADX strength weighting ---
+        adx = float(p.get("adx", 0) or 0)
+        adx_mult = 1.0 if adx >= 15 else 0.8
+
+        # Combine all multipliers
+        final_score = base_score * health_mult * regime_mult * vol_mult * adx_mult
+        return round(final_score, 4)
 
     scored_picks = [(pick_score(p), p) for p in crypto_active]
     scored_picks.sort(key=lambda x: x[0], reverse=True)

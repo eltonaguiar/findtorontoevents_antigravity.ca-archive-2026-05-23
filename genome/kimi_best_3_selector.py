@@ -178,6 +178,42 @@ class Best3Selector:
             return 40  # Too volatile, risky
         else:
             return 60  # Very low vol, may not move
+
+    def _compute_adx(self, high, low, close, window=14):
+        """Compute ADX value."""
+        import numpy as np  # Ensure np available
+        
+        tr1 = high - low
+        tr2 = np.abs(high - close.shift(1))
+        tr3 = np.abs(low - close.shift(1))
+        tr = pd.concat([tr1, tr2, tr3], axis=1).max(axis=1)
+        atr = tr.rolling(window).mean()
+        
+        delta = high.diff()
+        plus_dm = np.where((delta > 0) & (delta > -low.diff()), delta, 0)
+        minus_dm = np.where((-low.diff() > 0) & (-low.diff() > delta), -low.diff(), 0)
+        
+        plus_di = 100 * pd.Series(plus_dm).rolling(window).mean() / atr
+        minus_di = 100 * pd.Series(minus_dm).rolling(window).mean() / atr
+        
+        dx = (np.abs(plus_di - minus_di) / (plus_di + minus_di)) * 100
+        adx = dx.rolling(window).mean()
+        
+        return adx.iloc[-1]
+
+    def calculate_regime_score(self, df: pd.DataFrame, direction: str) -> float:
+        """Regime filter: ADX >25 and trend aligns with signal (0 or 1)."""
+        high, low, close = df['High'], df['Low'], df['Close']
+        adx = self._compute_adx(high, low, close)
+        
+        ema20 = close.rolling(20).mean().iloc[-1]
+        current = close.iloc[-1]
+        trend_dir = 1 if current > ema20 else -1
+        signal_dir = 1 if direction == 'LONG' else -1
+        
+        if pd.notna(adx) and adx > 25 and trend_dir == signal_dir:
+            return 1.0
+        return 0.0
     
     def calculate_entry_grade(self, overall_score: float, technical: float,
                                rr: float, timing: float) -> tuple:
@@ -297,14 +333,16 @@ class Best3Selector:
             rr_score = self.calculate_rr_score(current, tp, sl, direction)
             timing_score = self.calculate_timing_score(wr, target_wr, current, ideal_price)
             vol_score = self.calculate_volatility_score(df)
+            regime_score = self.calculate_regime_score(df, direction)
             
-            # Weighted overall score
-            conviction = (
+            # Weighted overall score with regime filter
+            base_conviction = (
                 tech_score * 0.30 +
                 rr_score * 0.30 +
                 timing_score * 0.25 +
                 vol_score * 0.15
             )
+            conviction = base_conviction * regime_score  # Zero out bad regimes (conviction=0 -> F grade)
             
             # Calculate grade
             grade, notes = self.calculate_entry_grade(
