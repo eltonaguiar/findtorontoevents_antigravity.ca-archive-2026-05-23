@@ -428,35 +428,61 @@ def main():
     
     print(f"\n[OK] Report saved: {output_path}")
     
+    # QUICK REFERENCE - All 3 picks with Entry/TP/SL at a glance
+    print("\n" + "="*70)
+    print("QUICK REFERENCE: ENTRY / TP / SL FOR ALL PICKS")
+    print("="*70)
+    for i, pick in enumerate(best_3, 1):
+        print(f"\n  #{i} {pick.symbol} [{pick.direction}] Grade: {pick.entry_grade}")
+        print(f"      ENTRY: ${pick.entry_price}")
+        print(f"      TP:    ${pick.take_profit}")
+        print(f"      SL:    ${pick.stop_loss}")
+    
     # Print detailed report
     print("\n" + "="*70)
     print("DETAILED PICK ANALYSIS")
     print("="*70)
     
     for i, pick in enumerate(best_3, 1):
+        # Calculate percentages
+        if pick.direction == "LONG":
+            tp_pct = ((pick.take_profit / pick.entry_price) - 1) * 100
+            sl_pct = ((pick.stop_loss / pick.entry_price) - 1) * 100
+        else:
+            tp_pct = (1 - (pick.take_profit / pick.entry_price)) * 100
+            sl_pct = (1 - (pick.stop_loss / pick.entry_price)) * 100
+        
         print(f"\n{'='*70}")
-        print(f"PICK #{i}: {pick.symbol} - GRADE: {pick.entry_grade}")
+        print(f"PICK #{i}: {pick.symbol} | {pick.direction} | GRADE: {pick.entry_grade}")
         print(f"{'='*70}")
-        print(f"Direction:        {pick.direction}")
-        print(f"Strategy:         {pick.strategy}")
-        print(f"Entry Price:      ${pick.entry_price}")
-        print(f"Take Profit:      ${pick.take_profit} (+{((pick.take_profit/pick.entry_price-1)*100):.1f}%)")
-        print(f"Stop Loss:        ${pick.stop_loss} (-{((1-pick.stop_loss/pick.entry_price)*100):.1f}%)")
-        print(f"Risk:Reward:      {pick.risk_reward}:1")
-        print(f"Max Loss:         {pick.max_loss_pct}%")
-        print(f"Position Size:    {pick.position_size_suggestion}")
-        print(f"\nQuality Scores:")
-        print(f"  Technical:      {pick.technical_score}/100")
-        print(f"  Risk:Reward:    {pick.risk_reward_score}/100")
-        print(f"  Timing:         {pick.timing_score}/100")
-        print(f"  Volatility:     {pick.volatility_score}/100")
-        print(f"  OVERALL:        {pick.conviction_score}/100")
-        print(f"\nHONEST ANALYSIS:")
-        print(f"  {pick.entry_quality_notes}")
-        print(f"\nIndicators:")
-        for k, v in pick.indicators.items():
-            print(f"  {k}: {v}")
-        print(f"\nTimestamp: {pick.timestamp}")
+        
+        # TRADING LEVELS - Most Important
+        print(f"\n>>> TRADING LEVELS <<<")
+        print(f"    ENTRY:  ${pick.entry_price}")
+        print(f"    TP:     ${pick.take_profit}  (target: +{tp_pct:.2f}%)")
+        print(f"    SL:     ${pick.stop_loss}  (max loss: {sl_pct:.2f}%)")
+        print(f"    R:R:    {pick.risk_reward}:1")
+        
+        # Position sizing
+        print(f"\n>>> POSITION <<<")
+        print(f"    Size:   {pick.position_size_suggestion}")
+        print(f"    Max $ Risk per $1k: ${pick.max_loss_pct * 10:.2f}")
+        
+        # Analysis
+        print(f"\n>>> ANALYSIS <<<")
+        print(f"    Strategy:  {pick.strategy}")
+        print(f"    Grade:     {pick.entry_grade}")
+        print(f"    Conviction:{pick.conviction_score:.0f}%")
+        print(f"    Note:      {pick.entry_quality_notes}")
+        
+        # Key indicators
+        print(f"\n>>> INDICATORS <<<")
+        wr = pick.indicators.get('williams_r', 'N/A')
+        atr = pick.indicators.get('atr', 'N/A')
+        print(f"    Williams %R: {wr}")
+        print(f"    ATR:         {atr}")
+        
+        print(f"\n    Time: {pick.timestamp}")
 
 
 if __name__ == '__main__':

@@ -118,15 +118,13 @@ def run_scan(args):
                     elif change['type'] == 'GRADE_CHANGE':
                         log_message(f"  GRADE CHANGE: {change['symbol']} {change['old_grade']} -> {change['new_grade']}", "ALERT")
     
-    # Print summary
+    # Print summary with Entry/TP/SL
     log_message("="*60)
-    log_message("TOP 3 PICKS SUMMARY")
+    log_message("TOP 3 PICKS - ENTRY / TP / SL")
     log_message("="*60)
     for i, pick in enumerate(best_3, 1):
-        log_message(f"#{i}: {pick.symbol} {pick.direction} | "
-                   f"Grade: {pick.entry_grade} | "
-                   f"Conviction: {pick.conviction_score:.0f}% | "
-                   f"R:R {pick.risk_reward}:1")
+        log_message(f"#{i}: {pick.symbol} [{pick.direction}] Grade:{pick.entry_grade} Conv:{pick.conviction_score:.0f}%")
+        log_message(f"    ENTRY:${pick.entry_price} | TP:${pick.take_profit} | SL:${pick.stop_loss} | R:R {pick.risk_reward}:1")
     
     return report
 
