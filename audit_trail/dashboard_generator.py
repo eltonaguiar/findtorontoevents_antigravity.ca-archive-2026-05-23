@@ -523,7 +523,10 @@ JSON_PICK_SOURCES = [
     # ── Rapid Fire (NOW.py) — real-time 1h crypto scanner ──
     ("rapid_fire",           "rapid_fire_data/active_picks.json",                                 "rapid_fire_data/now_picks.json"),
     # ── Claude Gainer Short-Term — 1h/4h ML predictor ──
-    ("claude_gainer_st",     "claude_gainer_ml/tracker/short_term_active.json",                   "claude_gainer_ml/tracker/claude_pick_history.json"),
+    # NOTE: closed path removed — claude_pick_history.json contains the exact same 32 trades
+    # as claude_live_picks.json (loaded by the special claude_gainer handler at line ~839).
+    # Including both caused double-counting: +80.21% phantom PnL across 32 duplicate trades.
+    ("claude_gainer_st",     "claude_gainer_ml/tracker/short_term_active.json",                   None),
     # ── QuanEngine — quant prop-strategy scanner ──
     ("quan_engine",          "quan_engine/data/active_signals.json",                                 None),
     # ── Meme Scanner & Live Spike Trader (wired 2026-03-14, JSON exports from workflows) ──
@@ -1267,11 +1270,23 @@ def collect_all_picks():
         deduped = []
         dup_count = 0
         for p in picks:
+            # Include strategy and timestamp in the dedup key so that
+            # distinct trades on the same symbol at the same price
+            # (but different times or strategies) are not incorrectly
+            # discarded.  Previously only (system, symbol, direction,
+            # entry_price) was used, which dropped 60+ legitimate
+            # battleground trades and 11 alpha_engine trades.
+            ts = p.get("timestamp", "")
+            # Truncate timestamp to minute precision to avoid false
+            # negatives from sub-second differences
+            ts_key = ts[:16] if ts else ""
             key = (
                 p.get("source_system", ""),
                 _normalize_symbol(p.get("symbol", "")),
                 p.get("direction", ""),
                 str(p.get("entry_price", "")),
+                p.get("strategy", ""),
+                ts_key,
             )
             if key in seen:
                 dup_count += 1

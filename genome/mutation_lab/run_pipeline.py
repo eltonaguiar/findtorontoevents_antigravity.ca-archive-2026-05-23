@@ -164,7 +164,17 @@ def main():
         logger.warning("No mutation results — aborting pipeline")
         sys.exit(0)
 
-    # Stage 3: PROMOTE
+    # Stage 2.5: SUPER MUTATIONS (run alongside promoter via import)
+    logger.info("-" * 40)
+    logger.info("Super Mutations: 5 blended strategies from top-3 profitable systems")
+    try:
+        from genome.mutation_lab.super_mutations import SUPER_MUTATION_STRATEGIES
+        logger.info(f"  Loaded {len(SUPER_MUTATION_STRATEGIES)} super mutation strategies: "
+                     f"{', '.join(SUPER_MUTATION_STRATEGIES.keys())}")
+    except Exception as e:
+        logger.warning(f"  Super mutations import failed (non-fatal): {e}")
+
+    # Stage 3: PROMOTE (includes super mutations in live picks generation)
     output = promote(work_dir, output_dir)
 
     # Final summary

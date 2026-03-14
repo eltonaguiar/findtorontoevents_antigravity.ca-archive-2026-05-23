@@ -90,8 +90,47 @@ URL:    https://findtorontoevents.ca/updates/index.html
 
 After deploying, ALWAYS verify the URL is live using `read_url_content` or a browser subagent before providing links to the user. Check for `200` status code and expected content.
 
+### MANDATORY: JavaScript Error Check
+
+**After EVERY deployment of an HTML/JS file, you MUST:**
+
+1. Use a browser subagent to navigate to the deployed URL with a fresh cache-busting `?v=` parameter
+2. Execute `window.__errors = []; window.onerror = function(m,s,l,c,e) { window.__errors.push({msg:m,src:s,line:l}); }; setTimeout(() => JSON.stringify(window.__errors), 3000);` OR capture console logs
+3. Check for **any JavaScript errors** in the console output
+4. If errors are found:
+   - **DO NOT** tell the user the deployment is complete
+   - Fix the JavaScript error locally
+   - Re-deploy and re-check
+   - Only declare success when 0 JS errors are found
+5. Additionally verify the page renders correctly by checking:
+   - Key DOM elements exist (e.g., `document.querySelectorAll('.live-pick-card').length`)
+   - No blank/empty sections where content should appear
+   - Data loads successfully (check console for `[Funds] Loaded` or similar)
+
+**Example verification JS to run in browser:**
+```javascript
+// Run this after page loads (wait 3-5 seconds)
+const errors = performance.getEntriesByType('resource').filter(r => r.responseStatus >= 400);
+const hasContent = document.querySelector('#live-picks-container')?.children.length > 0;
+const consoleLogs = []; // captured via console log capture tool
+JSON.stringify({ resourceErrors: errors.length, hasContent, consoleLogs });
+```
+
+This rule exists because silent FTP failures and JS syntax errors have caused deployments to appear successful while serving broken pages. NEVER skip this step.
+
+## GoDaddy FTP (Alternative Deployment Path)
+
+Some files also need deployment to the GoDaddy-hosted `findtorontoevents.ca` server:
+- **Host:** `162.210.101.36` (resolved from findtorontoevents.ca)
+- **User:** `findtoro`
+- **Password:** `os.getenv('FTP_PASS')`
+- **Paths:** `/public_html/audit_dashboard/` and `/public_html/audit/`
+
+Both the 50webs and GoDaddy paths may serve the same content. Always check which one the user's browser is hitting.
+
 ## Important Notes
 
 - 50webs may have **ModSecurity** that blocks some requests (412 errors) — use a browser to verify if `read_url_content` fails
 - Files are served immediately after FTP upload (no CDN cache delay)
 - The `KIMI_RISEOFTHECLAW/` directory may need to be created on first deploy
+- **Always use the correct FTP host for the domain being deployed to**

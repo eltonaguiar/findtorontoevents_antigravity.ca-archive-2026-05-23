@@ -941,7 +941,7 @@ function showFundDetail(name) {
         <td>${fmt(parseFloat(p.stop_loss||0), dec)}</td>
         <td class="${pnlClass(pnl)}" style="font-weight:700">${pnl >= 0 ? '+' : ''}${fmt(pnl,2)}%</td>
         <td><span class="entry-score ${sg.cls}">${sg.grade}</span></td>
-        <td style="font-size:11px;color:var(--text-dim)">${fmtDate(p.opened_at || p.created_at)}</td>
+        <td style="font-size:11px;color:var(--text-dim)">${fmtDate(p.timestamp || p.opened_at || p.created_at)}</td>
         <td style="color:var(--text-dim);max-width:180px;overflow:hidden;text-overflow:ellipsis"${stratTip} class="${si?'strat-tip':''}">${p.strategy||''}</td>
       </tr>`;
     }
@@ -1150,6 +1150,9 @@ function renderLivePicks() {
     const ageColor = p._age <= 4 ? 'var(--green)' : p._age <= 12 ? 'var(--gold)' : 'var(--red)';
     const conflictWarn = p._hasConflict ? '<span style="color:var(--red);font-size:10px;margin-left:4px;" data-tip="⚠️ Opposing LONG/SHORT signals exist for this symbol from different systems">⚠️ CONFLICT</span>' : '';
     const breakdownTip = `Strategy: ${bd.strategy||0} | Signal: ${bd.signal||0} | Fresh: ${bd.freshness||0} | Forward: ${bd.forward||0} | Consensus: ${bd.consensus||0} | Trust: ${bd.trust||25}% | Decay: ${bd.timeDecay||100}% | Regime: ${bd.dirPenalty||100}% | Drift: ${bd.entryDrift||100}%`;
+    // Compute verdict for live pick
+    const lpVerdict = getVerdict(p);
+    const lpVerdictBadge = `<span class="verdict ${lpVerdict.cls}" style="font-size:10px;padding:2px 8px;">${lpVerdict.icon} ${lpVerdict.verdict}</span>`;
 
     return `<div class="live-pick-card" style="border-left:3px solid ${tierColor};">
       <div>
@@ -1157,6 +1160,7 @@ function renderLivePicks() {
           <span class="symbol">${p.symbol||'?'}</span>
           <span style="color:${dirColor};font-weight:700;font-size:12px;">${dir}</span>
           <span class="entry-score ${sg.cls}" data-tip="${breakdownTip}">${sg.grade} ${p._score}</span>
+          ${lpVerdictBadge}
           <span class="badge badge-${(p._trustTier||'sandbox').toLowerCase()}" style="font-size:9px">${p._trustTier||'SANDBOX'}</span>
           <span style="color:var(--text-dim);font-size:10px">${p.source_system?.replace(/_/g,' ')||'?'}</span>
           ${conflictWarn}
@@ -1172,6 +1176,7 @@ function renderLivePicks() {
           <span>R:R: <strong>${p._rr ? fmt(p._rr,2) : '—'}</strong></span>
         </div>
         <div style="font-size:11px;color:var(--text-dim);margin-top:4px;">Opened: ${fmtDate(p.timestamp || p.opened_at || p.created_at)} | WR: ${fmt(sys?.win_rate)}% (${sys?.closed_picks||0} trades) | Trust: <span style="color:${tierColor}">${p._trustReason||''}</span></div>
+        ${lpVerdict.verdict === 'SET LIMIT' ? `<div style="font-size:11px;color:var(--blue);background:rgba(59,130,246,0.08);padding:4px 10px;border-radius:5px;margin-top:4px;">📋 ${lpVerdict.action}</div>` : ''}
       </div>
       <div style="text-align:right;min-width:80px;">
         <div class="${pnlClass(pnl)}" style="font-size:20px;font-weight:800;">${pnl >= 0 ? '+' : ''}${fmt(pnl,2)}%</div>
@@ -1371,19 +1376,35 @@ function analyzeConflict(pick) {
     shortTotal: closedConflicts.filter(p => (p.direction||'').toUpperCase() === 'SHORT' || (p.direction||'').toUpperCase() === 'SELL').length,
   };
 
-  // Build summary
-  const longSystems = enrichedLongs.map(p => p._sysName).join(', ') || 'None';
-  const shortSystems = enrichedShorts.map(p => p._sysName).join(', ') || 'None';
-  const summary = `⚔️ System conflict on ${sym}: ${enrichedLongs.length} system(s) say LONG (${longSystems}) vs ${enrichedShorts.length} system(s) say SHORT (${shortSystems}).${masterDir ? ` Our best-performing system recommends ${masterDir}.` : ' No clear winner — stay out.'}`;
+  // Helper: group picks by unique system name with counts
+  function groupSystems(picks) {
+    const map = {};
+    picks.forEach(p => {
+      const name = p._sysName || 'unknown';
+      if (!map[name]) map[name] = { pick: p, count: 0 };
+      map[name].count++;
+    });
+    return Object.values(map);
+  }
+
+  const longGroups = groupSystems(enrichedLongs);
+  const shortGroups = groupSystems(enrichedShorts);
+
+  // Build summary with grouped system names
+  const longSysLabel = longGroups.map(g => g.count > 1 ? `${g.pick._sysName} (×${g.count})` : g.pick._sysName).join(', ') || 'None';
+  const shortSysLabel = shortGroups.map(g => g.count > 1 ? `${g.pick._sysName} (×${g.count})` : g.pick._sysName).join(', ') || 'None';
+  const longUnique = longGroups.length;
+  const shortUnique = shortGroups.length;
+  const summary = `⚔️ System conflict on ${sym}: ${longUnique} unique system(s) say LONG (${longSysLabel}) vs ${shortUnique} unique system(s) say SHORT (${shortSysLabel}).${masterDir ? ` Our best-performing system recommends ${masterDir}.` : ' No clear winner — stay out.'}`;
 
   const action = masterDir
     ? `Our strongest system (${masterSystem._sysName}) favors ${masterDir}. If entering, lean ${masterDir} with reduced position size (50% max). Still risky — systems disagree.`
     : 'Do not enter. Both sides are equally strong. Wait for consensus or one side to expire.';
 
-  // FAQ HTML
+  // FAQ HTML — grouped by unique system
   let faqHtml = `<strong>⚔️ Conflict breakdown:</strong><br>`;
-  faqHtml += `<span style="color:var(--green)">LONG side:</span> ${enrichedLongs.map(p => `${p._sysName} (${fmt(p._sysWR)}% WR, PF ${fmt(p._sysPF,2)}, ${p._sysTrades} trades, ${p._tier})`).join('; ') || 'None'}<br>`;
-  faqHtml += `<span style="color:var(--red)">SHORT side:</span> ${enrichedShorts.map(p => `${p._sysName} (${fmt(p._sysWR)}% WR, PF ${fmt(p._sysPF,2)}, ${p._sysTrades} trades, ${p._tier})`).join('; ') || 'None'}<br>`;
+  faqHtml += `<span style="color:var(--green)">LONG side (${longUnique} unique system${longUnique!==1?'s':''}):</span> ${longGroups.map(g => `${g.pick._sysName}${g.count > 1 ? ' ×'+g.count : ''} (${fmt(g.pick._sysWR)}% WR, PF ${fmt(g.pick._sysPF,2)}, ${g.pick._sysTrades} trades, ${g.pick._tier})`).join('; ') || 'None'}<br>`;
+  faqHtml += `<span style="color:var(--red)">SHORT side (${shortUnique} unique system${shortUnique!==1?'s':''}):</span> ${shortGroups.map(g => `${g.pick._sysName}${g.count > 1 ? ' ×'+g.count : ''} (${fmt(g.pick._sysWR)}% WR, PF ${fmt(g.pick._sysPF,2)}, ${g.pick._sysTrades} trades, ${g.pick._tier})`).join('; ') || 'None'}<br>`;
   if (conflictHistory.total > 0) {
     faqHtml += `<br><strong>📜 Historical ${sym} trades:</strong> ${conflictHistory.total} total. LONGs: ${conflictHistory.longWins}/${conflictHistory.longTotal} wins (${conflictHistory.longTotal > 0 ? fmt(conflictHistory.longWins/conflictHistory.longTotal*100) : 0}%). SHORTs: ${conflictHistory.shortWins}/${conflictHistory.shortTotal} wins (${conflictHistory.shortTotal > 0 ? fmt(conflictHistory.shortWins/conflictHistory.shortTotal*100) : 0}%).<br>`;
   }
@@ -1393,6 +1414,8 @@ function analyzeConflict(pick) {
     symbol: sym,
     longs: enrichedLongs,
     shorts: enrichedShorts,
+    longGroups,
+    shortGroups,
     masterDir,
     masterSystem,
     masterReason,
@@ -1407,15 +1430,17 @@ function renderConflictPanel(ci) {
   if (!ci) return '';
 
   // Render each side's systems as cards
-  function sysCard(p, dir) {
+  function sysCard(p, dir, count) {
     const dirColor = dir === 'LONG' ? 'var(--green)' : 'var(--red)';
     const isMaster = ci.masterDir === dir && ci.masterSystem && ci.masterSystem.source_system === p.source_system;
     const link = p._link ? `<a href="${p._link}" target="_blank" style="color:var(--cyan);font-size:10px;text-decoration:underline;">View Dashboard →</a>` : '';
-    return `<div style="background:${isMaster ? 'rgba(6,182,212,0.1)' : 'rgba(30,30,48,0.5)'};border:1px solid ${isMaster ? 'var(--cyan)' : 'var(--border)'};border-radius:8px;padding:10px 12px;${isMaster ? 'box-shadow:0 0 12px rgba(6,182,212,0.15);' : ''}">
+    const countBadge = count > 1 ? `<span style="font-size:9px;background:rgba(107,114,128,0.3);color:var(--text-dim);padding:1px 5px;border-radius:3px;">×${count} picks</span>` : '';
+    return `<div style="background:${isMaster ? 'rgba(6,182,212,0.1)' : 'rgba(30,30,48,0.5)'};border:1px solid ${isMaster ? 'var(--cyan)' : 'var(--border)'};border-radius:8px;padding:10px 12px;margin-bottom:4px;${isMaster ? 'box-shadow:0 0 12px rgba(6,182,212,0.15);' : ''}">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-        <div style="display:flex;align-items:center;gap:6px;">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
           <span style="color:${dirColor};font-weight:700;font-size:11px;padding:1px 6px;border:1px solid ${dirColor};border-radius:3px;">${dir}</span>
           <span style="font-weight:600;font-size:12px;">${p._sysName}</span>
+          ${countBadge}
           <span class="badge badge-${(p._tier||'sandbox').toLowerCase()}" style="font-size:9px">${p._tier}</span>
           ${isMaster ? '<span style="font-size:9px;background:var(--cyan);color:#000;padding:1px 6px;border-radius:3px;font-weight:700;">★ RECOMMENDED</span>' : ''}
         </div>
@@ -1437,12 +1462,12 @@ function renderConflictPanel(ci) {
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
       <div>
-        <div style="font-size:10px;color:var(--green);text-transform:uppercase;font-weight:700;letter-spacing:0.5px;margin-bottom:4px;">📈 LONG Side (${ci.longs.length} system${ci.longs.length !== 1 ? 's' : ''})</div>
-        ${ci.longs.map(p => sysCard(p, 'LONG')).join('')}
+        <div style="font-size:10px;color:var(--green);text-transform:uppercase;font-weight:700;letter-spacing:0.5px;margin-bottom:4px;">📈 LONG Side (${ci.longGroups?.length || ci.longs.length} unique system${(ci.longGroups?.length || ci.longs.length) !== 1 ? 's' : ''}, ${ci.longs.length} total pick${ci.longs.length !== 1 ? 's' : ''})</div>
+        ${(ci.longGroups || [{pick:ci.longs[0],count:ci.longs.length}]).map(g => sysCard(g.pick, 'LONG', g.count)).join('')}
       </div>
       <div>
-        <div style="font-size:10px;color:var(--red);text-transform:uppercase;font-weight:700;letter-spacing:0.5px;margin-bottom:4px;">📉 SHORT Side (${ci.shorts.length} system${ci.shorts.length !== 1 ? 's' : ''})</div>
-        ${ci.shorts.map(p => sysCard(p, 'SHORT')).join('')}
+        <div style="font-size:10px;color:var(--red);text-transform:uppercase;font-weight:700;letter-spacing:0.5px;margin-bottom:4px;">📉 SHORT Side (${ci.shortGroups?.length || ci.shorts.length} unique system${(ci.shortGroups?.length || ci.shorts.length) !== 1 ? 's' : ''}, ${ci.shorts.length} total pick${ci.shorts.length !== 1 ? 's' : ''})</div>
+        ${(ci.shortGroups || [{pick:ci.shorts[0],count:ci.shorts.length}]).map(g => sysCard(g.pick, 'SHORT', g.count)).join('')}
       </div>
     </div>`;
 
@@ -1517,6 +1542,18 @@ function getVerdict(pick) {
   const conflict = pick._hasConflict;
   const dir = (pick.direction || 'LONG').toUpperCase();
 
+  // Determine if this is a MEANINGFUL conflict (not just 60 vs 1)
+  let meaningfulConflict = false;
+  let conflictInfo = null;
+  if (conflict && pick._conflictInfo) {
+    const myCount = pick._conflictInfo.myDirCount || 1;
+    const oppCount = pick._conflictInfo.opposing || 0;
+    const total = myCount + oppCount;
+    const oppRatio = total > 0 ? oppCount / total : 0;
+    // Only treat as meaningful if minority has ≥20% of picks OR a PROVEN system opposes
+    meaningfulConflict = oppRatio >= 0.2 || (pick._conflictInfo.provenOpposing || 0) > 0;
+  }
+
   // AVOID conditions
   if (tier === 'PROBATION' || tier === 'DEMOTED') return {
     verdict: 'AVOID', cls: 'verdict-avoid', icon: '🚫',
@@ -1533,18 +1570,6 @@ function getVerdict(pick) {
     reason: `Signal is ${age > 48 ? Math.round(age/24) + ' days' : Math.round(age) + 'h'} old — stale. Entry conditions likely no longer valid.`,
     action: 'Do not enter. The market has moved. Wait for a fresh signal.'
   };
-  if (conflict) {
-    // Enhanced conflict analysis
-    const conflictInfo = analyzeConflict(pick);
-    return {
-      verdict: conflictInfo.masterDir ? 'WAIT' : 'AVOID',
-      cls: conflictInfo.masterDir ? 'verdict-wait' : 'verdict-avoid',
-      icon: '⚠️',
-      reason: conflictInfo.summary,
-      action: conflictInfo.action,
-      _conflictDetail: conflictInfo
-    };
-  }
 
   // Calculate limit order price suggestion
   let limitPrice = 0;
@@ -1557,8 +1582,39 @@ function getVerdict(pick) {
   }
   const dec = entry < 1 ? 6 : entry < 100 ? 4 : 2;
 
-  // ENTER NOW: High score, fresh, near entry
-  if (score >= 65 && age <= 6 && pnl > -1.0 && pnl < 2.0 && (tier === 'PROVEN' || tier === 'RELIABLE')) {
+  // ENTER NOW: High score, fresh, near entry — works even with minor conflicts
+  if (score >= 60 && age <= 8 && pnl > -1.5 && pnl < 3.0 && (tier === 'PROVEN' || tier === 'RELIABLE')) {
+    // If there's a meaningful conflict, downgrade to WAIT with conflict info
+    if (meaningfulConflict) {
+      conflictInfo = analyzeConflict(pick);
+      if (!conflictInfo.masterDir) {
+        // Even split — AVOID
+        return {
+          verdict: 'AVOID', cls: 'verdict-avoid', icon: '⚠️',
+          reason: conflictInfo.summary,
+          action: conflictInfo.action,
+          _conflictDetail: conflictInfo
+        };
+      }
+      // Master has a recommendation — ENTER with caution note
+      const myDir = dir;
+      const masterMatchesMe = conflictInfo.masterDir === myDir;
+      if (masterMatchesMe) {
+        return {
+          verdict: 'ENTER NOW', cls: 'verdict-enter', icon: '✅',
+          reason: `Score ${score}/100 from ${tier} system. Signal is ${age < 1 ? Math.round(age*60) + 'm' : fmt(age,1) + 'h'} old. Price drift: ${pnl >= 0 ? '+' : ''}${fmt(pnl,2)}%. ⚔️ Minor conflict exists but master system agrees with ${myDir}.`,
+          action: `Market order at $${livePrice > 0 ? fmt(livePrice, dec) : 'N/A'} with 70% position size (conflict discount). SL $${fmt(sl, dec)}, TP $${fmt(tp, dec)}.`,
+          _conflictDetail: conflictInfo
+        };
+      } else {
+        return {
+          verdict: 'WAIT', cls: 'verdict-wait', icon: '⚠️',
+          reason: `Good setup (${score}/100) but master system recommends ${conflictInfo.masterDir}, opposing this ${myDir} signal.`,
+          action: conflictInfo.action,
+          _conflictDetail: conflictInfo
+        };
+      }
+    }
     return {
       verdict: 'ENTER NOW', cls: 'verdict-enter', icon: '✅',
       reason: `Score ${score}/100 from ${tier} system. Signal is ${age < 1 ? Math.round(age*60) + 'm' : fmt(age,1) + 'h'} old. Price is ${Math.abs(pnl) < 0.5 ? 'right at' : 'near'} entry level (${pnl >= 0 ? '+' : ''}${fmt(pnl,2)}% drift).`,
@@ -1566,26 +1622,58 @@ function getVerdict(pick) {
     };
   }
 
-  // SET LIMIT: Good score but price has drifted
-  if (score >= 55 && age <= 12 && (pnl > 2.0 || pnl < -0.5) && limitPrice > 0) {
+  // SET LIMIT: Good score but price has drifted — also works for conflict picks where master agrees
+  if (score >= 45 && age <= 16 && limitPrice > 0) {
+    const drifted = pnl > 2.0 || pnl < -0.5;
+    if (drifted) {
+      return {
+        verdict: 'SET LIMIT', cls: 'verdict-limit', icon: '📋',
+        reason: `Good setup (${score}/100) but price has drifted ${pnl >= 0 ? '+' : ''}${fmt(pnl,2)}% from entry. ${pnl > 0 ? 'Don\'t chase the move — wait for a pullback.' : 'Approaching stop-loss territory — wait for confirmation.'}${meaningfulConflict ? ' ⚔️ Conflict detected — use reduced size.' : ''}`,
+        action: `Set a limit ${dir === 'LONG' ? 'buy' : 'sell'} order at $${fmt(limitPrice, dec)} (near original entry). This gives a better R:R ratio.`,
+        _conflictDetail: meaningfulConflict ? analyzeConflict(pick) : null
+      };
+    }
+  }
+
+  // Remaining meaningful conflicts — show analysis
+  if (conflict && meaningfulConflict) {
+    conflictInfo = conflictInfo || analyzeConflict(pick);
+    // If master recommends this direction, it's a cautious ENTER/LIMIT
+    if (conflictInfo.masterDir === dir && score >= 45) {
+      return {
+        verdict: 'SET LIMIT', cls: 'verdict-limit', icon: '📋',
+        reason: `${conflictInfo.summary} Master agrees with ${dir} — cautious entry possible.`,
+        action: `Set limit order near entry at $${fmt(entry, dec)}. Use 50% position size due to conflict.`,
+        _conflictDetail: conflictInfo
+      };
+    }
     return {
-      verdict: 'SET LIMIT', cls: 'verdict-limit', icon: '📋',
-      reason: `Good setup (${score}/100) but price has drifted ${pnl >= 0 ? '+' : ''}${fmt(pnl,2)}% from entry. ${pnl > 0 ? 'Don\'t chase the move — wait for a pullback.' : 'Approaching stop-loss territory — wait for confirmation.'}`,
-      action: `Set a limit ${dir === 'LONG' ? 'buy' : 'sell'} order at $${fmt(limitPrice, dec)} (near original entry). This gives a better R:R ratio.`
+      verdict: conflictInfo.masterDir ? 'WAIT' : 'AVOID',
+      cls: conflictInfo.masterDir ? 'verdict-wait' : 'verdict-avoid',
+      icon: '⚠️',
+      reason: conflictInfo.summary,
+      action: conflictInfo.action,
+      _conflictDetail: conflictInfo
     };
   }
 
   // WAIT: Decent but not actionable right now
-  if (score >= 40) {
+  if (score >= 35) {
     const reasons = [];
-    if (age > 6) reasons.push(`Signal is ${fmt(age,1)}h old`);
+    if (age > 8) reasons.push(`Signal is ${fmt(age,1)}h old`);
     if (tier !== 'PROVEN' && tier !== 'RELIABLE') reasons.push(`System is ${tier} tier (not fully proven)`);
     if (Math.abs(pnl) > 2) reasons.push(`Price has moved ${fmt(Math.abs(pnl),1)}% from entry`);
-    if (score < 55) reasons.push(`Score ${score}/100 is below our confidence threshold (55)`);
+    if (score < 45) reasons.push(`Score ${score}/100 is below our confidence threshold (45)`);
+    if (conflict && !meaningfulConflict) reasons.push(`Minor conflict exists but dominant side agrees`);
+    // Suggest limit order if price drifted
+    let waitAction = 'Monitor for a re-entry signal or improved conditions before committing capital.';
+    if (entry > 0 && livePrice > 0 && Math.abs(pnl) > 1) {
+      waitAction = `Consider a limit ${dir === 'LONG' ? 'buy' : 'sell'} order near $${fmt(entry, dec)} if price retraces. Current drift: ${pnl >= 0 ? '+' : ''}${fmt(pnl,2)}%.`;
+    }
     return {
       verdict: 'WAIT', cls: 'verdict-wait', icon: '⏳',
       reason: reasons.join('. ') + '.',
-      action: 'Monitor for a re-entry signal or improved conditions before committing capital.'
+      action: waitAction
     };
   }
 

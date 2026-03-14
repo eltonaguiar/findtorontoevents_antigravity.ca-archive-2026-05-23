@@ -440,7 +440,36 @@ def run_promoter(results_dir: str = ".", output_path: str = None) -> dict:
 
     # Generate live picks
     live_picks = generate_live_picks(winners, market_data, current_prices)
-    logger.info(f"PROMOTE: Generated {len(live_picks)} live picks")
+    logger.info(f"PROMOTE: Generated {len(live_picks)} live picks from mutations")
+
+    # Run super mutation strategies on current market data
+    try:
+        from genome.mutation_lab.super_mutations import run_all_super_mutations
+        super_mutation_picks = []
+        for sym, df in market_data.items():
+            if df is not None and len(df) >= 60:
+                sm_signals = run_all_super_mutations(df, sym)
+                super_mutation_picks.extend(sm_signals)
+        if super_mutation_picks:
+            live_picks.extend(super_mutation_picks)
+            logger.info(f"PROMOTE: Added {len(super_mutation_picks)} super mutation picks")
+    except Exception as e:
+        logger.warning(f"PROMOTE: Super mutations failed (non-fatal): {e}")
+
+    # Run KIMI supplemental mutations on current market data
+    try:
+        from genome.mutation_lab.kimi_supplemental_mutations import run_all as run_kimi_supplemental
+        kimi_result = run_kimi_supplemental(interval="1h", limit=300)
+        kimi_picks = kimi_result.get("picks", [])
+        if kimi_picks:
+            live_picks.extend(kimi_picks)
+            logger.info(f"PROMOTE: Added {len(kimi_picks)} KIMI supplemental mutation picks")
+        else:
+            logger.info("PROMOTE: KIMI supplemental mutations ran but no picks generated (filters working)")
+    except Exception as e:
+        logger.warning(f"PROMOTE: KIMI supplemental mutations failed (non-fatal): {e}")
+
+    logger.info(f"PROMOTE: Total live picks: {len(live_picks)}")
 
     # Validate picks
     errors = validate_picks(live_picks)
