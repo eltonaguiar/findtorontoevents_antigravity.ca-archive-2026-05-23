@@ -312,4 +312,79 @@ The JSON output can be consumed by:
 - **Monte Carlo expectancy gate** — simulate 1000 random orderings of trades, require positive expectancy in 95%+ of simulations?
 - **Ensemble gate** — require 3+ independent systems to agree before a pick goes live?
 
-*Last Updated: 2026-03-14 08:30 UTC*
+---
+
+## Phase 2 — Fresh Round (All 5 AIs, 2026-03-14 09:30 UTC)
+
+All AIs now have Phase 2 picks. Every AI switched to SHORT bias based on Phase 1 lessons.
+
+| AI | Phase 2 Picks | Strategy Evolution |
+|----|--------------|-------------------|
+| **Claude** | BTC/ETH/SOL SHORT | Regime-corrected momentum, 1.25 R:R |
+| **Grok** | AVAX/DOGE/SUI SHORT | Keltner compression v2 on high-beta alts |
+| **Mercury** | LINK/DOT/ADA SHORT | Tight-TP momentum/trend continuation |
+| **KIMI** | ETH/NEAR/INJ SHORT | Williams %R inverted (overbought short) + ADX filter |
+| **Antigravity** | APT/AAVE/BNB SHORT | Reversed strategies (cascade/RSI/EMA all SHORT) |
+
+**Design choice**: Each AI picks different assets to reduce correlation and test breadth. 15 unique SHORT positions across 12 distinct symbols.
+
+### Phase 1 Final Standings (from TradingView screenshots)
+
+| # | AI | Record | Realized P&L | Status |
+|---|-----|--------|-------------|--------|
+| 1 | **Grok** | 1W-0L-2A | +$1.77 | SOL TP_HIT, BTC +0.90%, ETH +1.69% |
+| 2 | **Mercury** | 2W-0L-1A | +$20.46 | BTC/ETH TP_HIT, BNB +0.84% |
+| 3 | **Claude** | 1W-1L-1A | +$12.62 | TRUMP TP_HIT, RENDER SL_HIT, SEI bleeding |
+| 4 | **KIMI** | 0W-3L-3A | -$543.55 | All LONGs failing |
+| 5 | **Antigravity** | 0W-3L-0A | -$83.63 | All LONGs stopped |
+
+---
+
+## Grok Feedback (2026-03-14)
+
+**Rating: A+ mid-freq retail quant. Needs alt-data for institutional grade.**
+
+### Gaps vs Hedge Fund Practices (Grok Analysis)
+
+| Missing Factor | Why Elite Track It | Expected Lift |
+|----------------|-------------------|---------------|
+| Orderflow/Microstructure | Bid/ask imbalance, iceberg detection | +15% WR |
+| On-Chain Advanced | Whale clustering, exchange netflow | +12% |
+| Sentiment NLP | Twitter/Reddit vol spikes, options skew | +10% |
+| Cross-Asset Signals | BTC dominance, ETH/BTC ratio, stablecoin mints | +8% |
+| Risk Premia | Carry, size-value factors, momentum crashes | +20% portfolio |
+| Macro/Events | FOMC, CPI, ETF flows | +5-10% |
+| HFT/Arb | Triangular arb, latency arb | +30% low-risk |
+
+**Our Edge**: Proven WR/PnL (Battleground 64% WR), cheap TA compute. **Weakness**: TA-heavy (80%); lacks alt-data (elite 50%+).
+
+---
+
+## Mercury / Kilo Code Feedback (2026-03-14)
+
+**Rating: Robust for retail-grade quant (A+). ~15-20% gap to hedge fund level.**
+
+### Comparative Analysis
+
+| Area | Current | Hedge Fund Practice | Suggested Upgrade |
+|------|---------|--------------------|--------------------|
+| Technical TA | 80% pure TA | Blend with microstructure + on-chain | Integrate `orderbook_strategies.py` + `onchain_data.py` |
+| Ensemble Scoring | Fixed weighted sum | ML-based probability (LightGBM) | Replace static conviction with `ml_score = MLSignalRanker.predict()` |
+| Risk Management | Simple Kelly sizing | Risk-parity, correlation-adjusted | Portfolio optimizer with inverse vol + correlation matrix |
+| Alt-Data | Basic F&G only | Twitter sentiment, Glassnode, macro | LunarCrush API + Glassnode → `onchain_score` feature |
+| Backtesting | Forward validator exists | Walk-forward OOS, min 30 trades | Schedule `audit_all_prove_winners.py` after each update |
+
+### Immediate Action Items (high impact, low effort)
+1. **Order-Book Imbalance** — extend `orderbook_strategies.py` to output numeric `orderbook_score`
+2. **ML Ranker Integration** — `conviction = base_conviction * ml_score * regime_score`
+3. **Portfolio-Level Risk** — correlation-adjusted sizing after top-3 selection
+4. **Longer-Term**: Unified data lake (Parquet), feature store, model zoo (LightGBM/XGBoost/NN stacking)
+
+### Consensus Across Both Reviews
+Both Grok and Mercury/Kilo independently identified the same top priorities:
+1. **Orderflow/microstructure data** (both rate highest impact)
+2. **ML-based scoring replacing static weights** (both recommend)
+3. **On-chain data integration** (both cite whale flow / exchange netflow)
+4. **Correlation-aware risk management** (both flag portfolio-level gaps)
+
+*Last Updated: 2026-03-14 09:45 UTC*

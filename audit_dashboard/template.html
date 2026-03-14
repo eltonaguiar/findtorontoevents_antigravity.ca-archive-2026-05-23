@@ -5271,11 +5271,17 @@ function renderAIBattle() {
   const container = document.getElementById('ai-battle-body');
   if (!container) return;
   const agents = [
+    // Phase 2 picks (fresh round — all SHORT bias after Phase 1 lessons)
     {name: 'Claude P2', color: '#22d3ee', icon: 'C2', url: 'data/claude_top_picks_phase2.json', parser: 'claude'},
-    {name: 'Antigravity', color: '#a78bfa', icon: 'AG', url: 'data/ag_top_picks.json', parser: 'ag'},
-    {name: 'Grok', color: '#fb923c', icon: 'G', url: 'data/grok_top_picks.json', parser: 'grok'},
-    {name: 'KIMI', color: '#ff6b9d', icon: 'K', url: 'data/kimi_top_3_live_picks.json', parser: 'kimi'},
-    {name: 'Mercury', color: '#34d399', icon: 'M', url: 'data/mercury_top_picks.json', parser: 'mercury'},
+    {name: 'Grok P2', color: '#fb923c', icon: 'G2', url: 'data/grok_top_picks_phase2.json', parser: 'grok'},
+    {name: 'Mercury P2', color: '#34d399', icon: 'M2', url: 'data/mercury_top_picks_phase2.json', parser: 'mercury'},
+    {name: 'KIMI P2', color: '#ff6b9d', icon: 'K2', url: 'data/kimi_top_picks_phase2.json', parser: 'kimi'},
+    {name: 'AG P2', color: '#a78bfa', icon: 'A2', url: 'data/ag_top_picks_phase2.json', parser: 'ag'},
+    // Phase 1 picks (initial round — tracking to completion)
+    {name: 'Grok P1', color: '#fb923c44', icon: 'G1', url: 'data/grok_top_picks.json', parser: 'grok'},
+    {name: 'Mercury P1', color: '#34d39944', icon: 'M1', url: 'data/mercury_top_picks.json', parser: 'mercury'},
+    {name: 'KIMI P1', color: '#ff6b9d44', icon: 'K1', url: 'data/kimi_top_3_live_picks.json', parser: 'kimi'},
+    {name: 'AG P1', color: '#a78bfa44', icon: 'A1', url: 'data/ag_top_picks.json', parser: 'ag'},
     {name: 'Claude P1', color: '#22d3ee44', icon: 'C1', url: 'data/claude_top_picks.json', parser: 'claude'}
   ];
   function normalizePicks(data, parser) {
