@@ -1556,11 +1556,22 @@ function renderTop10() {
     return p;
   });
 
-  // Filter to top 10: PROVEN/RELIABLE only, age < 24h, score > 0
-  const eligible = allPicks
+  // Filter to top picks: PROVEN/RELIABLE only, age < 24h, score > 25
+  const preDedup = allPicks
     .filter(p => (p._trustTier === 'PROVEN' || p._trustTier === 'RELIABLE') && p._age < 24 && p._score > 25)
-    .sort((a, b) => b._score - a._score)
-    .slice(0, 10);
+    .sort((a, b) => b._score - a._score);
+
+  // Deduplicate by symbol — keep only the highest-scored pick per symbol
+  const seenSymbols = new Set();
+  const eligible = [];
+  for (const p of preDedup) {
+    const sym = (p.symbol || '').toUpperCase();
+    if (!seenSymbols.has(sym)) {
+      seenSymbols.add(sym);
+      eligible.push(p);
+    }
+    if (eligible.length >= 10) break;
+  }
 
   if (eligible.length === 0) {
     container.innerHTML = `<div style="text-align:center;padding:48px 20px;color:var(--text-dim);"><div style="font-size:40px;margin-bottom:12px;">📊</div><div style="font-size:15px;">No qualified picks right now.</div><div style="font-size:12px;margin-top:8px;">We only show picks from PROVEN/RELIABLE systems with signals < 24h old.<br>Check back when new signals fire.</div></div>`;
