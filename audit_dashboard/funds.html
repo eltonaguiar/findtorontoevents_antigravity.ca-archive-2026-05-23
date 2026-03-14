@@ -992,10 +992,20 @@ function renderLivePicks() {
     const isLong = myDir === 'LONG' || myDir === 'BUY';
     const counts = _conflictCounts[sym] || {LONG:0, SHORT:0};
     if (_conflictSymbols.has(sym)) {
+      const provenOpp = allPicks.filter(op => {
+        if ((op.symbol || '').toUpperCase() !== sym.toUpperCase()) return false;
+        const opDir = (op.direction || '').toUpperCase();
+        const opIsLong = opDir === 'LONG' || opDir === 'BUY';
+        const opIsShort = opDir === 'SHORT' || opDir === 'SELL';
+        if (isLong && !opIsShort) return false;
+        if (!isLong && !opIsLong) return false;
+        const opTrust = getTrustTier(op);
+        return opTrust.tier === 'PROVEN' || opTrust.tier === 'RELIABLE';
+      }).length;
       p._conflictInfo = {
         myDirCount: isLong ? counts.LONG : counts.SHORT,
         opposing: isLong ? counts.SHORT : counts.LONG,
-        provenOpposing: 0, // simplified for funds page
+        provenOpposing: provenOpp,
       };
     }
   });
@@ -1642,10 +1652,22 @@ function renderTop10() {
     const isLong = myDir === 'LONG' || myDir === 'BUY';
     const counts = _conflictCounts2[sym] || {LONG:0, SHORT:0};
     if (_conflictSymbols.has(sym)) {
+      // Count how many opposing picks come from PROVEN/RELIABLE systems
+      const opposingDir = isLong ? 'SHORT' : 'LONG';
+      const provenOpp = allPicks.filter(op => {
+        if ((op.symbol || '').toUpperCase() !== sym.toUpperCase()) return false;
+        const opDir = (op.direction || '').toUpperCase();
+        const opIsLong = opDir === 'LONG' || opDir === 'BUY';
+        const opIsShort = opDir === 'SHORT' || opDir === 'SELL';
+        if (isLong && !opIsShort) return false;
+        if (!isLong && !opIsLong) return false;
+        const opTrust = getTrustTier(op);
+        return opTrust.tier === 'PROVEN' || opTrust.tier === 'RELIABLE';
+      }).length;
       p._conflictInfo = {
         myDirCount: isLong ? counts.LONG : counts.SHORT,
         opposing: isLong ? counts.SHORT : counts.LONG,
-        provenOpposing: 0,
+        provenOpposing: provenOpp,
       };
     }
   });
