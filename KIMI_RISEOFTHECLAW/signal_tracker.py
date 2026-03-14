@@ -48,11 +48,11 @@ YF_TO_BINANCE = {
     "TIA-USD": "TIAUSDT",  "OP-USD":   "OPUSDT",   "ARB11841-USD": "ARBUSDT",
     "SUI20947-USD": "SUIUSDT", "SEI-USD": "SEIUSDT", "FIL-USD": "FILUSDT",
     "APT21794-USD": "APTUSDT", "BONK-USD": "BONKUSDT", "FLOKI-USD": "FLOKIUSDT",
-    "WIF-USD": "WIFUSDT",
+    "WIF-USD": "WIFUSDT",  "VET-USD": "VETUSDT",
 }
 
 # Forex symbols use yfinance format
-FOREX_SYMBOLS = ["EURUSD=X", "GBPUSD=X", "JPY=X", "AUDUSD=X", "CAD=X", "NZDUSD=X", "CHF=X"]
+FOREX_SYMBOLS = ["EURUSD=X", "GBPUSD=X", "JPY=X", "AUDUSD=X", "CAD=X", "NZDUSD=X", "CHF=X", "GBPJPY=X"]
 
 
 # ===========================================================================
@@ -101,6 +101,98 @@ def init_db():
     """)
     conn.commit()
     return conn
+
+
+# ===========================================================================
+# RESTORE: Rehydrate DB from signal_tracking.json (DB doesn't persist in git)
+# ===========================================================================
+
+def restore_from_json(conn):
+    """Restore previously tracked signals from signal_tracking.json into SQLite.
+
+    The .db file is excluded from git commits (too large), so every CI run
+    starts with an empty database.  This function rehydrates the DB from the
+    JSON file that IS committed, preserving status, exit info, highest/lowest
+    prices, and check counts so that validation can continue where it left off.
+    """
+    if not TRACKING_OUTPUT.exists():
+        print("  No signal_tracking.json to restore from")
+        return 0
+
+    try:
+        with open(TRACKING_OUTPUT, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (json.JSONDecodeError, Exception) as e:
+        print(f"  Error reading signal_tracking.json: {e}")
+        return 0
+
+    signals = data.get("signals", [])
+    if not signals:
+        print("  signal_tracking.json has no signals")
+        return 0
+
+    cursor = conn.cursor()
+    restored = 0
+
+    for sig in signals:
+        signal_id = sig.get("signal_id", "")
+        if not signal_id:
+            # Generate a fallback signal_id from symbol + entry_time
+            symbol = sig.get("symbol", "unknown")
+            entry_time = sig.get("entry_time", "")
+            signal_id = f"{symbol}_{entry_time[:19]}"
+
+        # Skip if already in DB (from a previous restore in same run)
+        cursor.execute("SELECT id FROM tracked_signals WHERE signal_id = ?", (signal_id,))
+        if cursor.fetchone():
+            continue
+
+        # Parse reasons back to JSON string if it's a list
+        reasons = sig.get("reasons", [])
+        if isinstance(reasons, list):
+            reasons = json.dumps(reasons)
+        elif not isinstance(reasons, str):
+            reasons = json.dumps([str(reasons)])
+
+        try:
+            cursor.execute("""
+                INSERT OR IGNORE INTO tracked_signals
+                (signal_id, symbol, asset_class, signal_type, confidence,
+                 entry_price, take_profit, stop_loss, risk_reward, reasons,
+                 entry_time, current_price, highest_price, lowest_price,
+                 pnl_pct, status, exit_price, exit_time, exit_reason,
+                 last_checked, checks_count)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                signal_id,
+                sig.get("symbol", ""),
+                sig.get("asset_class", "crypto"),
+                sig.get("signal_type", "BUY"),
+                sig.get("confidence", 0),
+                sig.get("entry_price", 0),
+                sig.get("take_profit", 0),
+                sig.get("stop_loss", 0),
+                sig.get("risk_reward", 0),
+                reasons,
+                sig.get("entry_time", ""),
+                sig.get("current_price"),
+                sig.get("highest_price"),
+                sig.get("lowest_price"),
+                sig.get("pnl_pct", 0),
+                sig.get("status", "OPEN"),
+                sig.get("exit_price"),
+                sig.get("exit_time"),
+                sig.get("exit_reason"),
+                sig.get("last_checked"),
+                sig.get("checks_count", 0),
+            ))
+            if cursor.rowcount > 0:
+                restored += 1
+        except Exception as e:
+            print(f"  Error restoring {signal_id}: {e}")
+
+    conn.commit()
+    return restored
 
 
 # ===========================================================================
@@ -195,7 +287,7 @@ def record_signals(conn):
 # MONITOR: Fetch current prices from Binance
 # ===========================================================================
 
-def fetch_current_prices():
+def fetch_current_prices(conn=None):
     """Fetch current prices for all tracked symbols."""
     prices = {}
 
@@ -211,10 +303,21 @@ def fetch_current_prices():
     except Exception as e:
         print(f"  Binance price fetch error: {e}")
 
+    # Build forex symbol list: hardcoded + any tracked forex symbols from DB
+    forex_to_fetch = set(FOREX_SYMBOLS)
+    if conn:
+        try:
+            cursor = conn.cursor()
+            cursor.execute("SELECT DISTINCT symbol FROM tracked_signals WHERE asset_class = 'forex' AND status = 'OPEN'")
+            for row in cursor.fetchall():
+                forex_to_fetch.add(row[0])
+        except Exception:
+            pass
+
     # Forex: yfinance (quick fetch)
     try:
         import yfinance as yf
-        for sym in FOREX_SYMBOLS:
+        for sym in forex_to_fetch:
             try:
                 ticker = yf.Ticker(sym)
                 info = ticker.fast_info
@@ -610,6 +713,11 @@ def run_check():
 
     conn = init_db()
 
+    # 0. Restore state from JSON (DB doesn't persist in git)
+    print("\n0. Restoring state from signal_tracking.json...")
+    restored = restore_from_json(conn)
+    print(f"   {restored} signals restored from JSON")
+
     # 1. Record any new signals
     print("\n1. Recording signals from live_signals_now.json...")
     new_count = record_signals(conn)
@@ -617,7 +725,7 @@ def run_check():
 
     # 2. Fetch current prices
     print("\n2. Fetching current prices (Binance + yfinance)...")
-    prices = fetch_current_prices()
+    prices = fetch_current_prices(conn)
     print(f"   Got prices for {len(prices)} symbols")
 
     # 3. Validate TP/SL

@@ -2268,7 +2268,7 @@ def collect_consensus_analysis(active, closed):
 
     # === Best holding period analysis ===
     holding_stats = defaultdict(lambda: {"wins": 0, "losses": 0, "pnl": 0.0})
-    for p in closed:
+    for p in resolved_closed:
         ts_str = p.get("timestamp", "")
         exit_str = p.get("exit_timestamp", p.get("closed_at", p.get("exit_time_est", p.get("exit_date", ""))))
         if not ts_str or not exit_str:
