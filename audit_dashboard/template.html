@@ -2126,7 +2126,6 @@ function renderPicks() {
   });
   // Filter out BLOCKED systems — proven losers that should never appear as recommendations
   activePicks = activePicks.filter(p => !isBlockedSystem(p.source_system));
-  closedPicks = closedPicks.filter(p => !isBlockedSystem(p.source_system));
   // Proven-only filter: if the user clicked "★ Proven Only", only show picks from proven/reliable systems
   if (window._provenOnlyFilter) {
     activePicks = activePicks.filter(p => {
@@ -2197,6 +2196,7 @@ function renderPicks() {
     return p;
   });
   let closedPicks = (D.picks?.recent_closed || []).filter(p => matchFilter(p, f));
+  closedPicks = closedPicks.filter(p => !isBlockedSystem(p.source_system));
 
   // Store for AI analysis modal lookup
   window._renderedPicks = activePicks;
