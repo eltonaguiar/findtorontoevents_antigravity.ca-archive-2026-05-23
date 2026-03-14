@@ -514,4 +514,124 @@ COT reports:       pip install cot-reports (institutional futures positioning)
 | arXiv:2509.10542 | Adaptive TFT on 10min ETH | +6% profit/2wk | `ml_model_type` gene |
 | Bailey & de Prado (SSRN) | Deflated Sharpe Ratio | Reject overfitting | Already implemented |
 
-*Last Updated: 2026-03-14 11:00 UTC*
+---
+
+## DEEP RESEARCH SESSION #2 — 2026-03-14 ~10:30 UTC
+**4 parallel agents, ~100+ sources scanned. Synthesized findings below.**
+
+### TOP 10 IMPLEMENTATION PRIORITIES (Cross-Agent Consensus)
+
+| # | Item | Source | Impact | Effort | Status |
+|---|------|--------|--------|--------|--------|
+| 1 | **Corrected Sharpe Ratio** (Lopez de Prado 2025) | Academic | Fixes overfitting in fitness | Easy | TODO |
+| 2 | **NSGA-II Multi-Objective Pareto** | Quant Fund | Optimize Sharpe+DD+WR simultaneously | Medium | TODO |
+| 3 | **Multi-Exchange Funding Aggregation** | Data Sources | 6 exchanges, all free, no auth | Easy | TODO |
+| 4 | **TTM Squeeze Pro (Triple Compression)** | TradingView | 60-75% WR, profit factor 2.2 | Easy | TODO |
+| 5 | **Vol-Scaled Momentum** | Academic | Sharpe 1.12→1.42 | Easy | TODO |
+| 6 | **Donchian Ensemble** (Zarattini 2025) | Academic | Sharpe 1.58, CAGR 30%, MDD 19% | Easy | TODO |
+| 7 | **Differential Evolution Mutation** | Quant Fund | 2-5x faster convergence | Easy | TODO |
+| 8 | **Alpha Decay Auto-Retirement** | Quant Fund | Recycle dying signals | Easy | TODO |
+| 9 | **Regime-Conditional HMM Gating** | Quant Fund | Strategies only trade suited regimes | Medium | TODO |
+| 10 | **Binance Futures Sentiment** (LS ratio, taker, OI) | Data Sources | Free contrarian signals | Easy | TODO |
+
+### NEW TRADINGVIEW STRATEGIES (10 gene-encoded, ready for Darwin Engine)
+
+| Strategy | Expected WR | Profit Factor | Best For |
+|----------|-------------|---------------|----------|
+| Williams %R Triple Trawler (RSI+CCI+W%R) | 78% | ~2.0 | Mean reversion |
+| MACD + RSI Confluence | 73% | ~1.8 | Trend following |
+| TTM Squeeze Pro (triple KC compression) | 68% | ~2.2 | Breakout |
+| VWAP + 3-EMA Scalp (9/21/55) | 68% | ~1.6 | Intraday |
+| Keltner Volume Breakout | 65% | ~1.9 | Momentum |
+| SBX Breakout Expert (SMA+Stoch+MACD) | 62% | ~1.7 | Swing |
+| Heikin Ashi MTF EMA Crossover | 60% | ~1.8 | Volatile crypto |
+| Chandelier Exit + ZLSMA | 60% | ~1.7 | Trend reversal |
+| CVD Absorption (order flow) | 58% | ~1.5 | Scalping |
+| Supertrend + ADX + Squeeze | 50% | **2.01** | High R:R breakouts |
+
+Key insight: **Triple-indicator confirmation reduces false signals 40-60%** vs single indicator.
+
+### NEW FREE DATA ENDPOINTS (verified, no auth required)
+
+```
+# FUNDING RATES (all free, JSON, no auth)
+Binance:      GET https://fapi.binance.com/fapi/v1/fundingRate?symbol=BTCUSDT&limit=100
+Bybit:        GET https://api.bybit.com/v5/market/funding/history?category=linear&symbol=BTCUSDT&limit=200
+OKX:          GET https://www.okx.com/api/v5/public/funding-rate?instId=BTC-USDT-SWAP
+Hyperliquid:  POST https://api.hyperliquid.xyz/info {"type":"fundingHistory","coin":"BTC"}
+Hyperliquid:  POST https://api.hyperliquid.xyz/info {"type":"predictedFundings"}  ← UNIQUE: cross-exchange predictions
+dYdX v4:      GET https://indexer.dydx.trade/v4/historicalFunding/BTC-USD?limit=100
+Gate.io:      GET https://api.gateio.ws/api/v4/futures/usdt/contracts/BTC_USDT  ← includes long/short USER COUNTS
+
+# BINANCE FUTURES SENTIMENT (free, no auth)
+Long/Short:   GET https://fapi.binance.com/futures/data/topLongShortAccountRatio?symbol=BTCUSDT&period=4h
+Taker Ratio:  GET https://fapi.binance.com/futures/data/takerlongshortRatio?symbol=BTCUSDT&period=4h
+OI History:   GET https://fapi.binance.com/futures/data/openInterestHist?symbol=BTCUSDT&period=4h
+
+# ON-CHAIN (free)
+Hash Rate:    GET https://blockchain.info/charts/hash-rate?timespan=60days&format=json
+TX Volume:    GET https://blockchain.info/charts/estimated-transaction-volume-usd?timespan=30days&format=json
+Stablecoins:  GET https://stablecoins.llama.fi/stablecoins?includePrices=true
+DEX Volumes:  GET https://api.llama.fi/overview/dexs
+Trending:     GET https://api.coingecko.com/api/v3/search/trending
+
+# MACRO (free API key from fred.stlouisfed.org)
+Fed BS:       GET https://api.stlouisfed.org/fred/series/observations?series_id=WALCL
+RRP:          GET https://api.stlouisfed.org/fred/series/observations?series_id=RRPONTSYD
+TGA:          GET https://api.stlouisfed.org/fred/series/observations?series_id=WTREGEN
+Hayes Index:  Liquidity = WALCL - RRPONTSYD - WTREGEN (rising = bullish BTC)
+```
+
+### NEW ACADEMIC PAPERS (15 papers, 2024-2026)
+
+**Quick Wins (drop-in, high impact):**
+| Paper | Key Finding | Action |
+|-------|-------------|--------|
+| Lopez de Prado 2025 (SSRN:5520741) | Corrected Sharpe ratio for non-normal, autocorrelated returns | Replace fitness Sharpe calc. Code: github.com/zoonek/2025-sharpe-ratio |
+| Zarattini et al. 2025 (SSRN:5209907) | Donchian ensemble + vol-sizing: Sharpe 1.58, CAGR 30% | Add Donchian ensemble seed strategy |
+| Finance Research Letters 2025 | Vol-scaled momentum: Sharpe 1.12→1.42 in crypto | Multiply momentum by inverse volatility |
+| Inan 2025 (SSRN:5576424) | Funding rates predictable via DAR models | Predict next funding, enter carry early |
+| arXiv:2508.16598 | Hybrid Kelly-VIX sizing reduces DD, keeps 90% returns | min(Kelly_size, vol_scaled_size) |
+
+**Architecture Upgrades:**
+| Paper | Key Finding | Action |
+|-------|-------------|--------|
+| QuantEvolve (arXiv:2510.18569) | MAP-Elites feature map for strategy diversity | Replace random mutation with hypothesis-driven |
+| CGA-Agent (arXiv:2510.07943) | 30-day rolling reoptimization cadence | Add rolling GA refit schedule |
+| MARS (arXiv:2508.01173) | Meta-controller weights agents by regime | Add meta-controller over 5 AIs |
+| Bayesian HMM (MDPI 2025) | Bayesian covariate selection for regime detection | Replace ROC+Hurst+ADX with HMM |
+| Ensemble-HMM (AIMS 2025) | Voting across classifiers reduces false transitions | Multi-model regime voting |
+
+### NEW DNA MUTATIONS (15 patterns, with pseudocode)
+
+**P0 — Highest Impact:**
+1. **CMA-ES Correlated Mutation** — learns parameter correlations, 3-10x faster convergence
+2. **NSGA-II Multi-Objective** — Pareto front across Sharpe/DD/WR (73.9% DD reduction documented)
+3. **Regime-Conditional HMM Gating** — `regime_mask` gene, strategies only trade suited regimes
+4. **Ensemble Signal Stacking** — meta-strategies combining N weak signals (Two Sigma approach)
+
+**P1 — Quick Wins:**
+5. **Adaptive Self-Tuning Rate** — mutation rate itself evolves as a gene
+6. **NEAT Speciation + Fitness Sharing** — prevent population convergence, preserve diversity
+7. **Alpha Decay Auto-Retirement** — rolling Sharpe decay >30% triggers rebirth mutation
+8. **Enhanced Island Migration** — ring topology + quarantine period for migrants
+9. **Risk Overlay Mutation** — evolve Kelly fraction, DD halt, correlation limits separately
+13. **Differential Evolution (DE/best/1)** — `child = best + F*(rand1 - rand2)`, 2-5x faster
+14. **SBX Crossover** — controlled offspring spread via distribution index eta
+
+**P2 — Long-term:**
+10. **Coevolutionary Predator-Prey** — adversarial market conditions evolve against strategies
+11. **Transfer Learning Cross-Market** — pre-train on BTC, fine-tune on altcoins
+12. **VPIN Order Flow Gene** — filter entries by informed trading probability
+15. **Two-Phase Score + Hedge** — separate signal generation from portfolio construction (RenTech pattern)
+
+### CROSS-AGENT SYNTHESIS
+
+All 4 research streams converge on these themes:
+1. **Multi-objective optimization is table stakes** — single Sharpe fitness produces fragile strategies
+2. **Regime awareness is the #1 alpha multiplier** — HMM gating + conditional activation
+3. **Signal stacking beats signal picking** — combine many 51% edges into 65%+ composite
+4. **Position sizing matters as much as entry signals** — hybrid Kelly + vol-scaling
+5. **Validation rigor prevents overfitting** — corrected Sharpe + multi-window walk-forward
+
+*Last Updated: 2026-03-14 ~11:00 UTC — Deep Research Session #2*
