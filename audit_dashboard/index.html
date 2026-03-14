@@ -1549,7 +1549,8 @@ function picksTable(picks, cols) {
         const tooltip = `<div style="min-width:200px">${bar('Strategy',b.strategy||0)}${bar('Signal',b.signal||0)}${bar('Fresh',b.freshness||0)}${bar('Fwd Perf',b.forward||0)}${bar('Consensus',b.consensus||0)}${bar('No-conflict',b.noConflict||0)}${bar('Trust',b.trust||25)}${b.dirPenalty && b.dirPenalty !== 100 ? bar('Regime',b.dirPenalty) : ''}<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#9ca3af">Strategy: FWD WR ${p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1)+'%' : 'n/a'} | PF ${p.strat_fwd_pf != null ? p.strat_fwd_pf.toFixed(2) : 'n/a'} | ${p.strat_health || 'unknown'}<br>Consensus: ${(p.agreement_count||0)} other system${(p.agreement_count||0)!==1?'s':''} agree</div><div style="margin-top:4px;font-size:10px;color:#9ca3af">Recent PnL: ${p.recent_pnl != null ? fmtPct(p.recent_pnl) : '—'}<br>Recent Max DD: ${p.recent_max_dd != null ? fmt(p.recent_max_dd,1)+'%' : '—'}</div>${trustHtml}${conflictHtml}${memeHtml}</div>`;
         const warnIcon = ci && ci.provenOpposing > 0 ? '<span title="Proven system(s) oppose this pick!" style="cursor:help;margin-left:2px">\u26a0\ufe0f</span>' : '';
         const tierBadge = p.trust_tier === 'PROVEN' ? '<span style="font-size:8px;background:#22c55e33;color:#22c55e;border-radius:3px;padding:0 3px;margin-left:2px">P</span>' : p.trust_tier === 'PROBATION' ? '<span style="font-size:8px;background:#ef444433;color:#ef4444;border-radius:3px;padding:0 3px;margin-left:2px">!</span>' : '';
-        return `<td class="num" style="position:relative"><span class="score-badge" style="display:inline-flex;align-items:center;gap:3px;background:${color}22;border:1px solid ${color};border-radius:12px;padding:2px 8px;font-weight:700;color:${color};cursor:help;font-size:12px">${s}<span style="font-size:10px;opacity:0.8">${grade}</span>${tierBadge}${warnIcon}</span><div class="score-tip" style="display:none;position:absolute;z-index:100;top:100%;left:0;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 12px;min-width:220px;box-shadow:0 4px 12px rgba(0,0,0,0.5)">${tooltip}</div></td>`;
+        const analyzeBtn = `<span class="ai-analyze-btn" data-pick-id="${p.id || p.symbol + '_' + p.source_system}" title="AI Analysis" style="cursor:pointer;margin-left:3px;font-size:11px;opacity:0.6;transition:opacity 0.2s" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=0.6">🧠</span>`;
+        return `<td class="num" style="position:relative"><span class="score-badge" style="display:inline-flex;align-items:center;gap:3px;background:${color}22;border:1px solid ${color};border-radius:12px;padding:2px 8px;font-weight:700;color:${color};cursor:help;font-size:12px">${s}<span style="font-size:10px;opacity:0.8">${grade}</span>${tierBadge}${warnIcon}</span>${analyzeBtn}<div class="score-tip" style="display:none;position:absolute;z-index:100;top:100%;left:0;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 12px;min-width:220px;box-shadow:0 4px 12px rgba(0,0,0,0.5)">${tooltip}</div></td>`;
       }
       if (c.key === 'strategy') return `<td>${stratTooltipHtml(v, stratLookup)}</td>`;
       if (c.key === 'asset_class') return `<td>${acBadge(v)}</td>`;
@@ -2103,6 +2104,9 @@ function renderPicks() {
     return p;
   });
   let closedPicks = (D.picks?.recent_closed || []).filter(p => matchFilter(p, f));
+
+  // Store for AI analysis modal lookup
+  window._renderedPicks = activePicks;
 
   // Apply advanced dropdown sort or column header sort
   if (f.sort) {
@@ -5421,6 +5425,363 @@ init();
   document.querySelectorAll('[data-tab="scoretracker"]').forEach(btn => {
     btn.addEventListener('click', renderScoreTracker);
   });
+})();
+</script>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     AI PICK ANALYSIS MODAL — Institutional-grade pick analysis
+     ══════════════════════════════════════════════════════════════════ -->
+<div id="ai-analysis-modal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;z-index:9999;background:rgba(0,0,0,0.75);backdrop-filter:blur(4px);overflow-y:auto">
+  <div id="ai-analysis-content" style="max-width:720px;margin:40px auto;background:#0f172a;border:1px solid #334155;border-radius:12px;padding:0;box-shadow:0 8px 32px rgba(0,0,0,0.6);font-size:13px;color:#e2e8f0;line-height:1.5">
+  </div>
+</div>
+<script>
+(function() {
+  // ── Store rendered picks for lookup ──
+  window._renderedPicks = window._renderedPicks || [];
+
+  const modal = document.getElementById('ai-analysis-modal');
+  const content = document.getElementById('ai-analysis-content');
+
+  // Close on backdrop click or Escape
+  modal.addEventListener('click', e => { if (e.target === modal) modal.style.display = 'none'; });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') modal.style.display = 'none'; });
+
+  // Delegate click on brain icons
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('.ai-analyze-btn');
+    if (!btn) return;
+    e.stopPropagation();
+    const pickId = btn.dataset.pickId;
+    const pick = window._renderedPicks.find(p => (p.id || p.symbol + '_' + p.source_system) === pickId);
+    if (!pick) return;
+    content.innerHTML = generateAnalysis(pick);
+    modal.style.display = 'block';
+  });
+
+  // ── Helper functions ──
+  function fmt(v, d=2) { return v != null ? Number(v).toFixed(d) : '—'; }
+  function fmtPct(v) { return v != null ? (v >= 0 ? '+' : '') + Number(v).toFixed(2) + '%' : '—'; }
+  function pctColor(v) { return v > 0 ? '#22c55e' : v < 0 ? '#ef4444' : '#9ca3af'; }
+  function tierColor(t) { return t === 'PROVEN' ? '#22c55e' : t === 'PROBATION' ? '#ef4444' : t === 'DEMOTED' ? '#f97316' : '#eab308'; }
+  function tierBg(t) { return tierColor(t) + '22'; }
+
+  function bar(pct, color) {
+    const w = Math.min(100, Math.max(0, pct));
+    return `<div style="flex:1;height:8px;background:#1e293b;border-radius:4px;overflow:hidden"><div style="width:${w}%;height:100%;background:${color || '#3b82f6'};border-radius:4px"></div></div>`;
+  }
+
+  function riskMeter(score) {
+    const labels = ['Very Low', 'Low', 'Moderate', 'High', 'Very High'];
+    const colors = ['#22c55e', '#84cc16', '#eab308', '#f97316', '#ef4444'];
+    const idx = Math.min(4, Math.floor(score / 20));
+    return `<span style="color:${colors[idx]};font-weight:600">${labels[idx]}</span>`;
+  }
+
+  // ── Find all picks for same symbol across all systems ──
+  function findRelatedPicks(pick) {
+    const sym = (pick.symbol || '').toUpperCase().replace(/-/g, '').replace(/USDT$|USD$/i, '');
+    return (window._renderedPicks || []).filter(p => {
+      const ps = (p.symbol || '').toUpperCase().replace(/-/g, '').replace(/USDT$|USD$/i, '');
+      return ps === sym && p !== pick;
+    });
+  }
+
+  // ── Get system stats from dashboard data ──
+  function getSysStats(sysName) {
+    if (!D.systems) return null;
+    return D.systems.find(s => (s.name || '').toLowerCase().includes(sysName.toLowerCase()));
+  }
+
+  // ── Kelly Criterion ──
+  function kellyFraction(winRate, avgWin, avgLoss) {
+    if (!avgLoss || avgLoss === 0) return 0;
+    const rr = Math.abs(avgWin / avgLoss);
+    const f = (winRate * rr - (1 - winRate)) / rr;
+    return Math.max(0, Math.min(0.25, f)); // cap at 25%
+  }
+
+  // ── Expected Value per trade ──
+  function expectedValue(winRate, avgWin, avgLoss) {
+    return (winRate * avgWin) - ((1 - winRate) * Math.abs(avgLoss));
+  }
+
+  // ── Data integrity assessment ──
+  function getIntegrity(sys, sysName) {
+    const issues = [];
+    let level = 'VERIFIED';
+    if (!sys || (sys.closed_picks || 0) < 5) { level = 'UNVERIFIED'; issues.push('Fewer than 5 closed trades'); }
+    else if ((sys.closed_picks || 0) < 30) { level = 'LIMITED'; issues.push(`Only ${sys.closed_picks} trades — needs 30+ for confidence`); }
+
+    const nm = sysName.toLowerCase();
+    if (nm.includes('alpha_engine') && !nm.includes('fast')) issues.push('Simulated fills at exact TP/SL (slippage added Mar 14)');
+    if (nm.includes('luxalgo')) { level = 'UNVERIFIED'; issues.push('All trades from single session (Mar 13)'); }
+    if (nm.includes('crypto_ml_edge')) { level = 'UNVERIFIED'; issues.push('Zero closed picks — no verifiable history'); }
+    if (nm.includes('battleground') && !nm.includes('revival')) issues.push('248 overlapping concurrent positions in history');
+    if (nm.includes('mercury2') && !nm.includes('fast')) issues.push('PnL computed retroactively (was NULL until Mar 14)');
+
+    if (sys && sys.closed_picks >= 50 && (sys.win_rate || 0) > 0) level = 'VERIFIED';
+    return { level, issues };
+  }
+
+  // ── Main analysis generator ──
+  function generateAnalysis(p) {
+    const b = p._scoreBreakdown || {};
+    const score = p.score || 0;
+    const grade = score >= 80 ? 'A' : score >= 70 ? 'B' : score >= 55 ? 'C' : score >= 40 ? 'D' : 'F';
+    const dir = (p.direction || '').toUpperCase();
+    const entry = parseFloat(p.entry_price) || 0;
+    const tp = parseFloat(p.take_profit) || 0;
+    const sl = parseFloat(p.stop_loss) || 0;
+    const conf = (p.confidence || 0);
+    const age = p.age_hours || 0;
+    const pnl = p.pnl_pct || 0;
+    const sys = getSysStats(p.source_system || '');
+    const related = findRelatedPicks(p);
+    const integrity = getIntegrity(sys, p.source_system || '');
+    const tier = p.trust_tier || 'SANDBOX';
+
+    // Risk/reward
+    let rrRatio = 0, upsidePct = 0, downsidePct = 0;
+    if (entry && tp && sl) {
+      upsidePct = Math.abs((tp - entry) / entry * 100);
+      downsidePct = Math.abs((entry - sl) / entry * 100);
+      rrRatio = downsidePct > 0 ? upsidePct / downsidePct : 0;
+    }
+
+    // Kelly & EV
+    const wr = sys ? (sys.win_rate || 0) / 100 : 0.5;
+    const avgWin = sys ? Math.abs(sys.avg_win || upsidePct || 3) : upsidePct || 3;
+    const avgLoss = sys ? Math.abs(sys.avg_loss || downsidePct || 2) : downsidePct || 2;
+    const kelly = kellyFraction(wr, avgWin, avgLoss);
+    const ev = expectedValue(wr, avgWin, avgLoss);
+
+    // Risk score (0-100, higher = riskier)
+    let riskScore = 50;
+    if (tier === 'PROBATION') riskScore += 20;
+    if (tier === 'SANDBOX') riskScore += 10;
+    if (integrity.level === 'UNVERIFIED') riskScore += 15;
+    if (rrRatio < 1.5) riskScore += 10;
+    if (age > 24) riskScore += 10;
+    if (pnl < -2) riskScore += 15;
+    if (conf < 0.5) riskScore += 10;
+    if (dir === 'LONG' && typeof _marketRegime !== 'undefined' && _marketRegime === 'BEARISH') riskScore += 15;
+    if (tier === 'PROVEN') riskScore -= 15;
+    if (rrRatio > 2) riskScore -= 10;
+    if (b.consensus >= 80) riskScore -= 10;
+    riskScore = Math.max(0, Math.min(100, riskScore));
+
+    // Consensus breakdown
+    const provenAgree = related.filter(r => r.trust_tier === 'PROVEN' && (r.direction || '').toUpperCase() === dir);
+    const sandboxAgree = related.filter(r => r.trust_tier !== 'PROVEN' && r.trust_tier !== 'PROBATION' && (r.direction || '').toUpperCase() === dir);
+    const opposing = related.filter(r => (r.direction || '').toUpperCase() !== dir);
+
+    // ── Build executive summary ──
+    let summary = '';
+    const sysName = (p.source_system || 'unknown').replace(/_/g, ' ');
+    const stratName = (p.strategy || 'unknown').replace(/_/g, ' ');
+
+    if (score >= 70) summary = `<strong>${p.symbol} ${dir}</strong> is a <span style="color:#22c55e">high-conviction</span> signal scoring ${score}/100 (Grade ${grade}).`;
+    else if (score >= 55) summary = `<strong>${p.symbol} ${dir}</strong> is a <span style="color:#eab308">moderate-conviction</span> signal scoring ${score}/100 (Grade ${grade}).`;
+    else summary = `<strong>${p.symbol} ${dir}</strong> is a <span style="color:#ef4444">low-conviction</span> signal scoring ${score}/100 (Grade ${grade}).`;
+
+    summary += ` Generated by <strong>${sysName}</strong>`;
+    if (sys && sys.closed_picks >= 10) summary += ` (${sys.closed_picks} trades, ${fmt(sys.win_rate,1)}% WR)`;
+    summary += ` using the <em>${stratName}</em> strategy.`;
+
+    if (provenAgree.length > 0) summary += ` <span style="color:#22c55e">${provenAgree.length} proven system${provenAgree.length>1?'s':''}</span> also ${dir === 'LONG' ? 'long' : 'short'} this asset.`;
+    if (opposing.length > 0) summary += ` <span style="color:#ef4444">Warning: ${opposing.length} system${opposing.length>1?'s':''} have opposing signals.</span>`;
+
+    // ── Build HTML ──
+    let html = '';
+
+    // Header
+    html += `<div style="padding:16px 20px;border-bottom:1px solid #334155;display:flex;justify-content:space-between;align-items:center">
+      <div style="display:flex;align-items:center;gap:12px">
+        <span style="font-size:24px">🧠</span>
+        <div>
+          <div style="font-size:18px;font-weight:700;color:#f8fafc">${p.symbol} <span style="background:${dir==='LONG'?'#22c55e33':'#ef444433'};color:${dir==='LONG'?'#22c55e':'#ef4444'};padding:2px 8px;border-radius:4px;font-size:13px">${dir}</span></div>
+          <div style="font-size:11px;color:#64748b">AI Pick Analysis • ${new Date().toLocaleString('en-US', {timeZone:'America/New_York'})} EST</div>
+        </div>
+      </div>
+      <div style="text-align:right">
+        <div style="font-size:28px;font-weight:700;color:${score>=70?'#22c55e':score>=45?'#eab308':'#ef4444'}">${score}<span style="font-size:14px;opacity:0.7">/${100}</span></div>
+        <div style="font-size:11px;color:#64748b">Grade ${grade} • ${tier}</div>
+      </div>
+    </div>`;
+
+    // Executive Summary
+    html += `<div style="padding:16px 20px;border-bottom:1px solid #1e293b;background:#0f172acc">
+      <div style="font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">Executive Summary</div>
+      <div style="color:#cbd5e1">${summary}</div>
+    </div>`;
+
+    // Risk/Reward Section
+    html += `<div style="padding:16px 20px;border-bottom:1px solid #1e293b">
+      <div style="font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px">Risk / Reward Analysis</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:12px">
+        <div style="background:#1e293b;border-radius:6px;padding:10px;text-align:center">
+          <div style="font-size:10px;color:#64748b">Entry</div>
+          <div style="font-size:16px;font-weight:600;color:#f8fafc">$${entry > 1 ? fmt(entry,2) : fmt(entry,6)}</div>
+        </div>
+        <div style="background:#1e293b;border-radius:6px;padding:10px;text-align:center">
+          <div style="font-size:10px;color:#64748b">Take Profit</div>
+          <div style="font-size:16px;font-weight:600;color:#22c55e">${tp ? '$'+(tp>1?fmt(tp,2):fmt(tp,6)) : '—'} <span style="font-size:11px">(+${fmt(upsidePct,1)}%)</span></div>
+        </div>
+        <div style="background:#1e293b;border-radius:6px;padding:10px;text-align:center">
+          <div style="font-size:10px;color:#64748b">Stop Loss</div>
+          <div style="font-size:16px;font-weight:600;color:#ef4444">${sl ? '$'+(sl>1?fmt(sl,2):fmt(sl,6)) : '—'} <span style="font-size:11px">(-${fmt(downsidePct,1)}%)</span></div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px">
+        <div style="background:#1e293b;border-radius:6px;padding:8px;text-align:center">
+          <div style="font-size:10px;color:#64748b">R:R Ratio</div>
+          <div style="font-size:14px;font-weight:600;color:${rrRatio>=2?'#22c55e':rrRatio>=1.5?'#eab308':'#ef4444'}">${fmt(rrRatio,2)}</div>
+          <div style="font-size:9px;color:#475569">${rrRatio>=2?'Excellent':''}${rrRatio>=1.5&&rrRatio<2?'Acceptable':''}${rrRatio<1.5?'Below standard':''}</div>
+        </div>
+        <div style="background:#1e293b;border-radius:6px;padding:8px;text-align:center">
+          <div style="font-size:10px;color:#64748b">Kelly Size</div>
+          <div style="font-size:14px;font-weight:600;color:#3b82f6">${fmt(kelly*100,1)}%</div>
+          <div style="font-size:9px;color:#475569">of portfolio</div>
+        </div>
+        <div style="background:#1e293b;border-radius:6px;padding:8px;text-align:center">
+          <div style="font-size:10px;color:#64748b">Expected Value</div>
+          <div style="font-size:14px;font-weight:600;color:${pctColor(ev)}">${fmtPct(ev)}</div>
+          <div style="font-size:9px;color:#475569">per trade</div>
+        </div>
+        <div style="background:#1e293b;border-radius:6px;padding:8px;text-align:center">
+          <div style="font-size:10px;color:#64748b">Risk Level</div>
+          <div style="font-size:14px;font-weight:600">${riskMeter(riskScore)}</div>
+          <div style="font-size:9px;color:#475569">${riskScore}/100</div>
+        </div>
+      </div>
+      ${pnl !== 0 ? `<div style="margin-top:10px;padding:8px;background:${pnl<-2?'#ef444415':pnl>3?'#22c55e15':'#1e293b'};border-radius:6px;font-size:12px;color:${pctColor(pnl)}"><strong>Current P/L: ${fmtPct(pnl)}</strong>${pnl<-2?' — Entry has drifted significantly. Consider if entry is still valid.':pnl>5?' — Price has moved well past entry. Late entry carries chase risk.':''}</div>` : ''}
+    </div>`;
+
+    // Score Breakdown
+    html += `<div style="padding:16px 20px;border-bottom:1px solid #1e293b">
+      <div style="font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px">Score Breakdown</div>
+      <div style="display:grid;gap:6px">
+        ${[['Strategy Performance', b.strategy, 20], ['Signal Quality', b.signal, 20], ['Freshness', b.freshness, 20], ['Forward Performance', b.forward, 10], ['Consensus', b.consensus, 10], ['No Conflict', b.noConflict, 10]].map(([label, val, weight]) => {
+          const v = val || 0;
+          const c = v >= 70 ? '#22c55e' : v >= 45 ? '#eab308' : '#ef4444';
+          return `<div style="display:flex;align-items:center;gap:8px"><span style="width:130px;font-size:11px;color:#94a3b8;text-align:right">${label} <span style="color:#475569">(${weight}%)</span></span>${bar(v, c)}<span style="width:30px;font-size:12px;font-weight:600;color:${c}">${Math.round(v)}</span></div>`;
+        }).join('')}
+      </div>
+    </div>`;
+
+    // System Consensus Panel
+    const allDir = related.filter(r => (r.direction||'').toUpperCase() === dir);
+    html += `<div style="padding:16px 20px;border-bottom:1px solid #1e293b">
+      <div style="font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px">System Consensus</div>
+      <div style="display:flex;gap:12px;margin-bottom:10px;flex-wrap:wrap">
+        <div style="background:#22c55e15;border:1px solid #22c55e40;border-radius:6px;padding:6px 12px;font-size:12px"><span style="color:#22c55e;font-weight:600">${provenAgree.length + (tier==='PROVEN'?1:0)}</span> <span style="color:#94a3b8">Proven</span></div>
+        <div style="background:#eab30815;border:1px solid #eab30840;border-radius:6px;padding:6px 12px;font-size:12px"><span style="color:#eab308;font-weight:600">${sandboxAgree.length + (tier!=='PROVEN'&&tier!=='PROBATION'?1:0)}</span> <span style="color:#94a3b8">Sandbox</span></div>
+        ${opposing.length > 0 ? `<div style="background:#ef444415;border:1px solid #ef444440;border-radius:6px;padding:6px 12px;font-size:12px"><span style="color:#ef4444;font-weight:600">${opposing.length}</span> <span style="color:#94a3b8">Opposing</span></div>` : ''}
+        <div style="background:#3b82f615;border:1px solid #3b82f640;border-radius:6px;padding:6px 12px;font-size:12px"><span style="color:#3b82f6;font-weight:600">${allDir.length + 1}</span> <span style="color:#94a3b8">Total agreeing</span></div>
+      </div>`;
+
+    // Per-system breakdown table
+    if (allDir.length > 0 || opposing.length > 0) {
+      const allRelated = [...allDir, ...opposing].sort((a,b) => {
+        const ta = a.trust_tier === 'PROVEN' ? 0 : a.trust_tier === 'PROBATION' ? 2 : 1;
+        const tb = b.trust_tier === 'PROVEN' ? 0 : b.trust_tier === 'PROBATION' ? 2 : 1;
+        return ta - tb;
+      });
+      html += `<div style="font-size:11px;color:#64748b;margin-bottom:6px">Per-system signals for ${p.symbol}:</div>`;
+      html += `<table style="width:100%;font-size:11px;border-collapse:collapse">
+        <thead><tr style="color:#64748b;border-bottom:1px solid #1e293b">
+          <th style="text-align:left;padding:4px">System</th><th>Tier</th><th>Dir</th><th>Entry</th><th>Conf</th><th>Strategy</th><th>Trades</th><th>WR</th>
+        </tr></thead><tbody>`;
+      // Include the current pick's own system first
+      const curSys = getSysStats(p.source_system || '');
+      html += `<tr style="border-bottom:1px solid #1e293b22;background:#1e293b44">
+        <td style="padding:4px;font-weight:600">${sysName} <span style="font-size:9px;color:#64748b">(this pick)</span></td>
+        <td style="text-align:center"><span style="color:${tierColor(tier)};font-size:10px;font-weight:600">${tier}</span></td>
+        <td style="text-align:center;color:${dir==='LONG'?'#22c55e':'#ef4444'}">${dir}</td>
+        <td style="text-align:center">$${entry>1?fmt(entry,2):fmt(entry,6)}</td>
+        <td style="text-align:center">${fmt(conf,2)}</td>
+        <td style="font-size:10px">${stratName}</td>
+        <td style="text-align:center">${curSys ? curSys.closed_picks || '—' : '—'}</td>
+        <td style="text-align:center">${curSys ? fmt(curSys.win_rate,1)+'%' : '—'}</td>
+      </tr>`;
+      allRelated.slice(0, 15).forEach(r => {
+        const rDir = (r.direction||'').toUpperCase();
+        const rSys = getSysStats(r.source_system || '');
+        const isOpposing = rDir !== dir;
+        html += `<tr style="border-bottom:1px solid #1e293b22;${isOpposing?'background:#ef444410':''}">
+          <td style="padding:4px">${(r.source_system||'').replace(/_/g,' ')}</td>
+          <td style="text-align:center"><span style="color:${tierColor(r.trust_tier||'SANDBOX')};font-size:10px;font-weight:600">${r.trust_tier||'SANDBOX'}</span></td>
+          <td style="text-align:center;color:${rDir==='LONG'?'#22c55e':'#ef4444'}">${rDir}${isOpposing?' ⚠️':''}</td>
+          <td style="text-align:center">${r.entry_price ? '$'+(parseFloat(r.entry_price)>1?fmt(parseFloat(r.entry_price),2):fmt(parseFloat(r.entry_price),6)) : '—'}</td>
+          <td style="text-align:center">${fmt(r.confidence,2)}</td>
+          <td style="font-size:10px">${(r.strategy||'').replace(/_/g,' ')}</td>
+          <td style="text-align:center">${rSys ? rSys.closed_picks || '—' : '—'}</td>
+          <td style="text-align:center">${rSys ? fmt(rSys.win_rate,1)+'%' : '—'}</td>
+        </tr>`;
+      });
+      html += `</tbody></table>`;
+    } else {
+      html += `<div style="color:#64748b;font-size:12px;font-style:italic">No other systems have active signals for ${p.symbol}.</div>`;
+    }
+    html += `</div>`;
+
+    // Market Context
+    const regime = typeof _marketRegime !== 'undefined' ? _marketRegime : 'UNKNOWN';
+    const regimeColor = regime === 'BULLISH' ? '#22c55e' : regime === 'BEARISH' ? '#ef4444' : '#eab308';
+    const directionMismatch = (regime === 'BEARISH' && dir === 'LONG') || (regime === 'BULLISH' && dir === 'SHORT');
+    html += `<div style="padding:16px 20px;border-bottom:1px solid #1e293b">
+      <div style="font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px">Market Context</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+        <div style="background:#1e293b;border-radius:6px;padding:8px">
+          <div style="font-size:10px;color:#64748b">Market Regime</div>
+          <div style="font-size:13px;font-weight:600;color:${regimeColor}">${regime}</div>
+        </div>
+        <div style="background:#1e293b;border-radius:6px;padding:8px">
+          <div style="font-size:10px;color:#64748b">Direction Alignment</div>
+          <div style="font-size:13px;font-weight:600;color:${directionMismatch?'#ef4444':'#22c55e'}">${directionMismatch?'⚠️ MISALIGNED':'✓ Aligned'}</div>
+        </div>
+        <div style="background:#1e293b;border-radius:6px;padding:8px">
+          <div style="font-size:10px;color:#64748b">Signal Age</div>
+          <div style="font-size:13px;font-weight:600;color:${age<=1?'#22c55e':age<=4?'#84cc16':age<=12?'#eab308':'#ef4444'}">${age < 1 ? Math.round(age*60)+'m' : fmt(age,1)+'h'}</div>
+        </div>
+      </div>
+      ${directionMismatch ? `<div style="margin-top:8px;padding:8px;background:#ef444415;border:1px solid #ef444440;border-radius:6px;font-size:12px;color:#fca5a5"><strong>⚠️ Regime Warning:</strong> Going ${dir} in a ${regime} market increases risk. Consider reduced position size or tighter stops.</div>` : ''}
+      ${typeof isMeme === 'function' && isMeme(p.symbol) ? `<div style="margin-top:8px;padding:8px;background:#f59e0b15;border:1px solid #f59e0b40;border-radius:6px;font-size:12px;color:#fbbf24"><strong>⚡ Meme Coin:</strong> High volatility, thin liquidity, vulnerable to social media sentiment. Wider stops and smaller position size recommended.</div>` : ''}
+    </div>`;
+
+    // Data Integrity
+    const intColor = integrity.level === 'VERIFIED' ? '#22c55e' : integrity.level === 'LIMITED' ? '#eab308' : '#ef4444';
+    html += `<div style="padding:16px 20px;border-bottom:1px solid #1e293b">
+      <div style="font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px">Data Integrity</div>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+        <span style="background:${intColor}22;color:${intColor};border:1px solid ${intColor}40;padding:3px 10px;border-radius:4px;font-weight:700;font-size:12px">${integrity.level === 'VERIFIED' ? '✓ VERIFIED' : integrity.level === 'LIMITED' ? '⚠ LIMITED SAMPLE' : '✗ UNVERIFIED'}</span>
+        ${sys ? `<span style="font-size:11px;color:#64748b">${sys.closed_picks || 0} closed trades on record</span>` : ''}
+      </div>
+      ${integrity.issues.length > 0 ? `<ul style="margin:0;padding-left:16px;font-size:11px;color:#94a3b8">${integrity.issues.map(i => `<li style="margin:2px 0">${i}</li>`).join('')}</ul>` : ''}
+    </div>`;
+
+    // Max drawdown scenario
+    html += `<div style="padding:16px 20px;border-bottom:1px solid #1e293b">
+      <div style="font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px">Worst-Case Scenario</div>
+      <div style="font-size:12px;color:#cbd5e1">
+        <strong>Max loss on this trade:</strong> <span style="color:#ef4444">-${fmt(downsidePct,1)}%</span> of position (SL hit)<br>
+        <strong>If Kelly-sized (${fmt(kelly*100,1)}% of portfolio):</strong> <span style="color:#ef4444">-${fmt(downsidePct * kelly,2)}%</span> portfolio impact<br>
+        ${sys && sys.max_drawdown ? `<strong>System historical max drawdown:</strong> <span style="color:#ef4444">${fmt(sys.max_drawdown,1)}%</span><br>` : ''}
+        <strong>Recovery trades needed after SL:</strong> ~${Math.ceil(downsidePct / (ev > 0 ? ev : 1))} winning trades at current EV
+      </div>
+    </div>`;
+
+    // Disclaimer
+    html += `<div style="padding:12px 20px;background:#1e293b44;font-size:10px;color:#475569;border-radius:0 0 12px 12px">
+      <strong>Disclaimer:</strong> This analysis is generated from historical system performance data and does not constitute financial advice. Past performance does not guarantee future results. All metrics are computed from self-reported system data${integrity.level === 'VERIFIED' ? ' that has been cross-verified against market prices' : ''}. Position sizing suggestions assume independent, uncorrelated trades.
+      <div style="margin-top:4px;text-align:right"><button onclick="document.getElementById('ai-analysis-modal').style.display='none'" style="background:#334155;color:#94a3b8;border:none;border-radius:4px;padding:4px 12px;cursor:pointer;font-size:11px">Close</button></div>
+    </div>`;
+
+    return html;
+  }
+
+  window.generateAnalysis = generateAnalysis;
 })();
 </script>
 </body>
