@@ -291,8 +291,20 @@ a:hover { text-decoration: underline; }
     <tbody></tbody>
   </table>
   <div id="grok-historical" style="margin-top: 24px;">
-    <h4 style="color: var(--text-dim);">Realized P/L History <span class="badge" style="opacity: 0.6;">0 trades</span></h4>
-    <p style="color: var(--text-dim); font-style: italic;">No closed trades yet. Tracking starts now.</p>
+    <h4 style="color: var(--text-dim);">Realized P/L History <span class="badge" style="opacity: 0.6;" id="grok-hist-count">0 trades</span></h4>
+    <table class="data-table" id="grok-hist-table" style="display: none;">
+      <thead>
+        <tr>
+          <th>Symbol</th>
+          <th>Entry</th>
+          <th>Exit</th>
+          <th>P/L %</th>
+          <th>Closed At</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <p id="grok-hist-empty" style="color: var(--text-dim); font-style: italic;">No closed trades yet. Tracking starts now.</p>
   </div>
 </div>
 
@@ -333,6 +345,31 @@ async function loadGrokPicks() {
     
     document.getElementById('grok-loading').style.display = 'none';
     document.getElementById('grok-table').style.display = 'table';
+    // Populate historical realized P/L table if data exists
+    const histTable = document.getElementById('grok-hist-table');
+    const histTbody = histTable.querySelector('tbody');
+    const histEmpty = document.getElementById('grok-hist-empty');
+    const histCount = document.getElementById('grok-hist-count');
+    if (grokData.historical_realized && grokData.historical_realized.length > 0) {
+      histTbody.innerHTML = '';
+      grokData.historical_realized.forEach(rec => {
+        const row = histTbody.insertRow();
+        row.innerHTML = `
+          <td>${rec.symbol}</td>
+          <td class="num">${rec.entry_price.toFixed(4)}</td>
+          <td class="num">${rec.exit_price.toFixed(4)}</td>
+          <td class="num ${rec.pnl_pct >= 0 ? 'pnl-pos' : 'pnl-neg'}">${rec.pnl_pct.toFixed(2)}%</td>
+          <td>${new Date(rec.closed_at).toLocaleString()}</td>
+        `;
+      });
+      histTable.style.display = 'table';
+      histEmpty.style.display = 'none';
+      histCount.textContent = `${grokData.historical_realized.length} trades`;
+    } else {
+      histTable.style.display = 'none';
+      histEmpty.style.display = 'block';
+      histCount.textContent = '0 trades';
+    }
   } catch (err) {
     console.error('GROK picks load error:', err);
     document.getElementById('grok-loading').textContent = 'Failed to load picks';

@@ -14,7 +14,7 @@ if not top_picks:
     top_picks = [
         {'strategy': 'keltner_compression_exp_v1', 'symbol': 'BTCUSDT', 'category': 'crypto', 'signal_type': 'SHORT', 'entry_price': 68350, 'take_profit': 67028, 'stop_loss': 69097, 'confidence': 0.91, 'ml_score': 0.88, 'status': 'OPEN'},
         {'strategy': 'keltner_compression_exp_eth_v1', 'symbol': 'ETHUSDT', 'category': 'crypto', 'signal_type': 'SHORT', 'entry_price': 1984, 'take_profit': 1934, 'stop_loss': 2012, 'confidence': 0.89, 'ml_score': 0.86, 'status': 'OPEN'},
-        {'strategy': 'keltner_compression_exp_sol_v1', 'symbol': 'SOLUSDT', 'category': 'crypto', 'signal_type': 'SHORT', 'entry_price': 84.70, 'take_profit': 82.26, 'stop_loss': 85.83, 'confidence': 0.87, 'ml_score': 0.84, 'status': 'OPEN'}
+        {'strategy': 'keltner_compression_exp_bnb_v1', 'symbol': 'BNBUSDT', 'category': 'crypto', 'signal_type': 'SHORT', 'entry_price': 210.0, 'take_profit': 200.0, 'stop_loss': 220.0, 'confidence': 0.86, 'ml_score': 0.85, 'status': 'OPEN'}
     ]
 
 data = {
