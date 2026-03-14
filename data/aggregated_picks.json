@@ -7,12 +7,13 @@
     "tp": 0,
     "sl": 0,
     "source_systems": [
-      "coinglass_strategies",
-      "quan_engine",
-      "battleground",
       "crypto_ml_edge",
-      "genome",
+      "battleground",
+      "coinglass_strategies",
       "incubator_fwd",
+      "quan_engine",
+      "genome",
+      "rapid_fire",
       "kimi"
     ],
     "system_rolling_wrs": {
@@ -22,19 +23,21 @@
       "incubator_fwd": null,
       "genome": null,
       "coinglass_strategies": null,
+      "rapid_fire": null,
       "quan_engine": null
     },
-    "agreement_count": 7,
+    "agreement_count": 8,
     "total_systems": 14,
     "consensus_tier": "STRONG",
-    "generated_at": "2026-03-14T09:55:16Z",
+    "generated_at": "2026-03-14T10:15:24Z",
     "strategy": "AuditEnsemble_LONG",
     "source_strategies": {
       "kimi": "Bollinger Squeeze Breakout",
       "battleground": "crypto_keltner_compression_expansion_v1",
       "incubator_fwd": "ConsecutiveBodyRatioShiftStrategy",
       "genome": "AuditEnsemble_LONG",
-      "coinglass_strategies": "coinglass_leverage_squeeze"
+      "coinglass_strategies": "coinglass_leverage_squeeze",
+      "rapid_fire": "stochrsi_macd_combo"
     },
     "confidence_breakdown": {
       "base": 100.0,
@@ -49,16 +52,67 @@
     "regime_note": "LONG in bear market (conf 0.79 >= 0.60)"
   },
   {
+    "symbol": "ETHUSDT",
+    "direction": "LONG",
+    "confidence": 0.95,
+    "entry": 2068.77,
+    "tp": 2120.0639841311668,
+    "sl": 2043.1230079344166,
+    "source_systems": [
+      "coinglass_strategies",
+      "battleground",
+      "claude_gainer_st",
+      "incubator_fwd",
+      "genome",
+      "rapid_fire",
+      "kimi"
+    ],
+    "system_rolling_wrs": {
+      "kimi": null,
+      "battleground": null,
+      "incubator_fwd": null,
+      "genome": null,
+      "coinglass_strategies": null,
+      "claude_gainer_st": null,
+      "rapid_fire": null
+    },
+    "agreement_count": 7,
+    "total_systems": 13,
+    "consensus_tier": "STRONG",
+    "generated_at": "2026-03-14T10:15:24Z",
+    "strategy": "st_fear_greed_contrarian",
+    "source_strategies": {
+      "kimi": "Bollinger Squeeze Breakout",
+      "battleground": "drawdown_recovery_rsi_eth",
+      "incubator_fwd": "ConsecutiveBodyRatioShiftStrategy",
+      "genome": "AuditEnsemble_LONG",
+      "coinglass_strategies": "coinglass_funding_confluence",
+      "claude_gainer_st": "st_fear_greed_contrarian",
+      "rapid_fire": "stochrsi_macd_combo"
+    },
+    "confidence_breakdown": {
+      "base": 7150.0,
+      "wr_boost": 0,
+      "sharpe_boost": 0,
+      "playbook": 1.0,
+      "consensus": 9.0,
+      "final": 95.0,
+      "wr_anchor": 0,
+      "wr_adjustment": -2145.0
+    },
+    "regime_note": "LONG in bear market (conf 0.95 >= 0.60)"
+  },
+  {
     "symbol": "DOTUSDT",
     "direction": "LONG",
     "confidence": 0.95,
-    "entry": 1.435,
-    "tp": 1.4763229472943573,
-    "sl": 1.4143385263528214,
+    "entry": 1.432,
+    "tp": 1.4716111059840566,
+    "sl": 1.4121944470079715,
     "source_systems": [
-      "quan_engine",
-      "mega_mutation",
       "claude_gainer_st",
+      "mega_mutation",
+      "quan_engine",
       "rapid_fire",
       "kimi"
     ],
@@ -70,9 +124,9 @@
       "mega_mutation": null
     },
     "agreement_count": 5,
-    "total_systems": 5,
+    "total_systems": 6,
     "consensus_tier": "STRONG",
-    "generated_at": "2026-03-14T09:55:16Z",
+    "generated_at": "2026-03-14T10:15:24Z",
     "strategy": "st_fear_greed_contrarian",
     "source_strategies": {
       "kimi": "StochRSI Scout",
@@ -92,79 +146,37 @@
     "regime_note": "LONG in bear market (conf 0.95 >= 0.60)"
   },
   {
-    "symbol": "ETHUSDT",
+    "symbol": "SOLUSDT",
     "direction": "LONG",
-    "confidence": 0.723,
-    "entry": 0,
-    "tp": 0,
-    "sl": 0,
+    "confidence": 0.95,
+    "entry": 86.9,
+    "tp": 89.131263578097,
+    "sl": 85.7843682109515,
     "source_systems": [
-      "coinglass_strategies",
-      "battleground",
-      "genome",
+      "claude_gainer_st",
       "incubator_fwd",
+      "genome",
+      "rapid_fire",
       "kimi"
     ],
     "system_rolling_wrs": {
       "kimi": null,
-      "battleground": null,
       "incubator_fwd": null,
       "genome": null,
-      "coinglass_strategies": null
+      "claude_gainer_st": null,
+      "rapid_fire": null
     },
     "agreement_count": 5,
-    "total_systems": 11,
-    "consensus_tier": "STRONG",
-    "generated_at": "2026-03-14T09:55:16Z",
-    "strategy": "AuditEnsemble_LONG",
-    "source_strategies": {
-      "kimi": "Bollinger Squeeze Breakout",
-      "battleground": "drawdown_recovery_rsi_eth",
-      "incubator_fwd": "ConsecutiveBodyRatioShiftStrategy",
-      "genome": "AuditEnsemble_LONG",
-      "coinglass_strategies": "coinglass_funding_confluence"
-    },
-    "confidence_breakdown": {
-      "base": 90.5,
-      "wr_boost": 0,
-      "sharpe_boost": 0,
-      "playbook": 1.0,
-      "consensus": 9.0,
-      "final": 72.3,
-      "wr_anchor": 0,
-      "wr_adjustment": -27.1
-    },
-    "regime_note": "LONG in bear market (conf 0.72 >= 0.60)"
-  },
-  {
-    "symbol": "SOLUSDT",
-    "direction": "LONG",
-    "confidence": 0.95,
-    "entry": 87.13,
-    "tp": 89.4278992551305,
-    "sl": 85.98105037243475,
-    "source_systems": [
-      "claude_gainer_st",
-      "kimi",
-      "incubator_fwd",
-      "genome"
-    ],
-    "system_rolling_wrs": {
-      "kimi": null,
-      "incubator_fwd": null,
-      "genome": null,
-      "claude_gainer_st": null
-    },
-    "agreement_count": 4,
     "total_systems": 8,
     "consensus_tier": "STRONG",
-    "generated_at": "2026-03-14T09:55:16Z",
+    "generated_at": "2026-03-14T10:15:24Z",
     "strategy": "st_fear_greed_contrarian",
     "source_strategies": {
       "kimi": "Bollinger Squeeze Breakout",
       "incubator_fwd": "HourOfDayMomentumFilterStrategy",
       "genome": "AuditEnsemble_LONG",
-      "claude_gainer_st": "st_fear_greed_contrarian"
+      "claude_gainer_st": "st_fear_greed_contrarian",
+      "rapid_fire": "stochrsi_macd_combo"
     },
     "confidence_breakdown": {
       "base": 7150.0,
@@ -182,13 +194,13 @@
     "symbol": "TRXUSDT",
     "direction": "LONG",
     "confidence": 0.95,
-    "entry": 0.2936,
-    "tp": 0.302408,
-    "sl": 0.28772800000000004,
+    "entry": 0.2939,
+    "tp": 0.302717,
+    "sl": 0.288022,
     "source_systems": [
       "rapid_fire",
-      "incubator_gainer",
-      "kimi"
+      "kimi",
+      "incubator_gainer"
     ],
     "system_rolling_wrs": {
       "kimi": null,
@@ -198,7 +210,7 @@
     "agreement_count": 3,
     "total_systems": 3,
     "consensus_tier": "STRONG",
-    "generated_at": "2026-03-14T09:55:16Z",
+    "generated_at": "2026-03-14T10:15:24Z",
     "strategy": "bollinger_squeeze",
     "source_strategies": {
       "kimi": "MACD Momentum",
@@ -206,14 +218,14 @@
       "rapid_fire": "bollinger_squeeze"
     },
     "confidence_breakdown": {
-      "base": 4812.4,
+      "base": 4741.5,
       "wr_boost": 0,
       "sharpe_boost": 0,
       "playbook": 0.0,
       "consensus": 6.0,
       "final": 95.0,
       "wr_anchor": 0,
-      "wr_adjustment": -1443.7
+      "wr_adjustment": -1422.5
     },
     "regime_note": "LONG in bear market (conf 0.95 >= 0.60)"
   },
@@ -221,13 +233,13 @@
     "symbol": "ADAUSDT",
     "direction": "LONG",
     "confidence": 0.95,
-    "entry": 0.2609,
-    "tp": 0.2686398101877291,
-    "sl": 0.2570300949061355,
+    "entry": 0.2601,
+    "tp": 0.26763594651062395,
+    "sl": 0.256332026744688,
     "source_systems": [
-      "claude_gainer_st",
+      "mega_mutation",
       "kimi",
-      "mega_mutation"
+      "claude_gainer_st"
     ],
     "system_rolling_wrs": {
       "kimi": null,
@@ -235,9 +247,9 @@
       "mega_mutation": null
     },
     "agreement_count": 3,
-    "total_systems": 4,
+    "total_systems": 3,
     "consensus_tier": "STRONG",
-    "generated_at": "2026-03-14T09:55:16Z",
+    "generated_at": "2026-03-14T10:15:24Z",
     "strategy": "st_fear_greed_contrarian",
     "source_strategies": {
       "kimi": "StochRSI Scout",
@@ -256,12 +268,90 @@
     "regime_note": "LONG in bear market (conf 0.95 >= 0.60)"
   },
   {
+    "symbol": "XRPUSDT",
+    "direction": "LONG",
+    "confidence": 0.95,
+    "entry": 1.3901,
+    "tp": 1.431803,
+    "sl": 1.3622979999999998,
+    "source_systems": [
+      "battleground",
+      "rapid_fire",
+      "kimi"
+    ],
+    "system_rolling_wrs": {
+      "kimi": null,
+      "battleground": null,
+      "rapid_fire": null
+    },
+    "agreement_count": 3,
+    "total_systems": 4,
+    "consensus_tier": "STRONG",
+    "generated_at": "2026-03-14T10:15:24Z",
+    "strategy": "stochrsi_macd_combo",
+    "source_strategies": {
+      "kimi": "CCI Reversal Scout",
+      "battleground": "multi_period_rsi_confluence_xrp",
+      "rapid_fire": "stochrsi_macd_combo"
+    },
+    "confidence_breakdown": {
+      "base": 6477.2,
+      "wr_boost": 0,
+      "sharpe_boost": 0,
+      "playbook": 1.0,
+      "consensus": 6.0,
+      "final": 95.0,
+      "wr_anchor": 0,
+      "wr_adjustment": -1943.2
+    },
+    "regime_note": "LONG in bear market (conf 0.95 >= 0.60)"
+  },
+  {
+    "symbol": "LINKUSDT",
+    "direction": "LONG",
+    "confidence": 0.95,
+    "entry": 8.94,
+    "tp": 9.1911061060771,
+    "sl": 8.81444694696145,
+    "source_systems": [
+      "rapid_fire",
+      "kimi",
+      "claude_gainer_st"
+    ],
+    "system_rolling_wrs": {
+      "kimi": null,
+      "claude_gainer_st": null,
+      "rapid_fire": null
+    },
+    "agreement_count": 3,
+    "total_systems": 3,
+    "consensus_tier": "STRONG",
+    "generated_at": "2026-03-14T10:15:24Z",
+    "strategy": "st_fear_greed_contrarian",
+    "source_strategies": {
+      "kimi": "CCI Reversal Scout",
+      "claude_gainer_st": "st_fear_greed_contrarian",
+      "rapid_fire": "stochrsi_macd_combo"
+    },
+    "confidence_breakdown": {
+      "base": 7150.0,
+      "wr_boost": 0,
+      "sharpe_boost": 0,
+      "playbook": 0.0,
+      "consensus": 6.0,
+      "final": 95.0,
+      "wr_anchor": 0,
+      "wr_adjustment": -2145.0
+    },
+    "regime_note": "LONG in bear market (conf 0.95 >= 0.60)"
+  },
+  {
     "symbol": "DOGEUSDT",
     "direction": "LONG",
     "confidence": 0.95,
-    "entry": 0.09447,
-    "tp": 0.09715552267925112,
-    "sl": 0.09312723866037444,
+    "entry": 0.09422,
+    "tp": 0.09676926093467081,
+    "sl": 0.09294536953266459,
     "source_systems": [
       "claude_gainer_st",
       "kimi",
@@ -273,9 +363,9 @@
       "claude_gainer_st": null
     },
     "agreement_count": 3,
-    "total_systems": 4,
+    "total_systems": 3,
     "consensus_tier": "STRONG",
-    "generated_at": "2026-03-14T09:55:16Z",
+    "generated_at": "2026-03-14T10:15:24Z",
     "strategy": "st_fear_greed_contrarian",
     "source_strategies": {
       "kimi": "CCI Reversal Scout",
@@ -298,13 +388,13 @@
     "symbol": "AVAXUSDT",
     "direction": "LONG",
     "confidence": 0.95,
-    "entry": 9.59,
-    "tp": 9.853770639204518,
-    "sl": 9.45811468039774,
+    "entry": 9.55,
+    "tp": 9.809623762814383,
+    "sl": 9.42018811859281,
     "source_systems": [
-      "claude_gainer_st",
+      "mega_mutation",
       "kimi",
-      "mega_mutation"
+      "claude_gainer_st"
     ],
     "system_rolling_wrs": {
       "kimi": null,
@@ -312,9 +402,9 @@
       "mega_mutation": null
     },
     "agreement_count": 3,
-    "total_systems": 4,
+    "total_systems": 3,
     "consensus_tier": "STRONG",
-    "generated_at": "2026-03-14T09:55:16Z",
+    "generated_at": "2026-03-14T10:15:24Z",
     "strategy": "st_fear_greed_contrarian",
     "source_strategies": {
       "kimi": "BTC Dominance Reversal (Altseason)",
@@ -333,87 +423,15 @@
     "regime_note": "LONG in bear market (conf 0.95 >= 0.60)"
   },
   {
-    "symbol": "ATOMUSDT",
-    "direction": "LONG",
-    "confidence": 0.95,
-    "entry": 1.871,
-    "tp": 1.9053493523732916,
-    "sl": 1.8503903885760251,
-    "source_systems": [
-      "claude_gainer_st",
-      "kimi"
-    ],
-    "system_rolling_wrs": {
-      "kimi": null,
-      "claude_gainer_st": null
-    },
-    "agreement_count": 2,
-    "total_systems": 2,
-    "consensus_tier": "MODERATE",
-    "generated_at": "2026-03-14T09:55:16Z",
-    "strategy": "st_multi_day_momentum",
-    "source_strategies": {
-      "kimi": "Crypto RSI Scout",
-      "claude_gainer_st": "st_multi_day_momentum"
-    },
-    "confidence_breakdown": {
-      "base": 6643.0,
-      "wr_boost": 0,
-      "sharpe_boost": 0,
-      "playbook": 0.0,
-      "consensus": 3.0,
-      "final": 95.0,
-      "wr_anchor": 0,
-      "wr_adjustment": -1992.9
-    },
-    "regime_note": "LONG in bear market (conf 0.95 >= 0.60)"
-  },
-  {
-    "symbol": "FILUSDT",
-    "direction": "SHORT",
-    "confidence": 0.99,
-    "entry": 0.867,
-    "tp": 0.84099,
-    "sl": 0.88434,
-    "source_systems": [
-      "rapid_fire",
-      "incubator_gainer"
-    ],
-    "system_rolling_wrs": {
-      "incubator_gainer": null,
-      "rapid_fire": null
-    },
-    "agreement_count": 2,
-    "total_systems": 3,
-    "consensus_tier": "MODERATE",
-    "generated_at": "2026-03-14T09:55:16Z",
-    "strategy": "macd_crossover",
-    "source_strategies": {
-      "incubator_gainer": "incubator_gainer",
-      "rapid_fire": "macd_crossover"
-    },
-    "confidence_breakdown": {
-      "base": 5509.2,
-      "wr_boost": 0,
-      "sharpe_boost": 0,
-      "playbook": 0.0,
-      "consensus": 3.0,
-      "final": 95.0,
-      "wr_anchor": 0,
-      "wr_adjustment": -1652.8
-    },
-    "regime_note": "SHORT boosted in bear market (+10%)"
-  },
-  {
     "symbol": "NEARUSDT",
     "direction": "LONG",
     "confidence": 0.95,
-    "entry": 1.312,
-    "tp": 1.348538645072585,
-    "sl": 1.2900768129564493,
+    "entry": 1.31,
+    "tp": 1.3515410188458377,
+    "sl": 1.2892294905770811,
     "source_systems": [
-      "claude_gainer_st",
-      "kimi"
+      "kimi",
+      "claude_gainer_st"
     ],
     "system_rolling_wrs": {
       "kimi": null,
@@ -422,46 +440,10 @@
     "agreement_count": 2,
     "total_systems": 2,
     "consensus_tier": "MODERATE",
-    "generated_at": "2026-03-14T09:55:16Z",
-    "strategy": "st_obv_support_divergence",
-    "source_strategies": {
-      "kimi": "MACD Momentum",
-      "claude_gainer_st": "st_obv_support_divergence"
-    },
-    "confidence_breakdown": {
-      "base": 6222.0,
-      "wr_boost": 0,
-      "sharpe_boost": 0,
-      "playbook": 0.0,
-      "consensus": 3.0,
-      "final": 95.0,
-      "wr_anchor": 0,
-      "wr_adjustment": -1866.6
-    },
-    "regime_note": "LONG in bear market (conf 0.95 >= 0.60)"
-  },
-  {
-    "symbol": "LINKUSDT",
-    "direction": "LONG",
-    "confidence": 0.95,
-    "entry": 8.97,
-    "tp": 9.225092275432642,
-    "sl": 8.84245386228368,
-    "source_systems": [
-      "claude_gainer_st",
-      "kimi"
-    ],
-    "system_rolling_wrs": {
-      "kimi": null,
-      "claude_gainer_st": null
-    },
-    "agreement_count": 2,
-    "total_systems": 4,
-    "consensus_tier": "MODERATE",
-    "generated_at": "2026-03-14T09:55:16Z",
+    "generated_at": "2026-03-14T10:15:24Z",
     "strategy": "st_fear_greed_contrarian",
     "source_strategies": {
-      "kimi": "CCI Reversal Scout",
+      "kimi": "MACD Momentum",
       "claude_gainer_st": "st_fear_greed_contrarian"
     },
     "confidence_breakdown": {
@@ -478,47 +460,47 @@
   },
   {
     "symbol": "BNBUSDT",
-    "direction": "SHORT",
-    "confidence": 0.99,
-    "entry": 651.1,
-    "tp": 631.567,
-    "sl": 664.1220000000001,
+    "direction": "LONG",
+    "confidence": 0.95,
+    "entry": 651.13,
+    "tp": 661.6561822484542,
+    "sl": 645.8669088757729,
     "source_systems": [
-      "rapid_fire",
-      "incubator_gainer"
+      "kimi",
+      "claude_gainer_st"
     ],
     "system_rolling_wrs": {
-      "incubator_gainer": null,
-      "rapid_fire": null
+      "kimi": null,
+      "claude_gainer_st": null
     },
     "agreement_count": 2,
     "total_systems": 3,
     "consensus_tier": "MODERATE",
-    "generated_at": "2026-03-14T09:55:16Z",
-    "strategy": "macd_crossover",
+    "generated_at": "2026-03-14T10:15:24Z",
+    "strategy": "st_fear_greed_contrarian",
     "source_strategies": {
-      "incubator_gainer": "incubator_gainer",
-      "rapid_fire": "macd_crossover"
+      "kimi": "Supertrend Scout",
+      "claude_gainer_st": "st_fear_greed_contrarian"
     },
     "confidence_breakdown": {
-      "base": 7500.0,
+      "base": 7150.0,
       "wr_boost": 0,
       "sharpe_boost": 0,
       "playbook": 0.0,
       "consensus": 3.0,
       "final": 95.0,
       "wr_anchor": 0,
-      "wr_adjustment": -2250.0
+      "wr_adjustment": -2145.0
     },
-    "regime_note": "SHORT boosted in bear market (+10%)"
+    "regime_note": "LONG in bear market (conf 0.95 >= 0.60)"
   },
   {
-    "symbol": "BANANAS31USDT",
+    "symbol": "UUSDT",
     "direction": "LONG",
     "confidence": 0.95,
-    "entry": 0.010729,
-    "tp": 0.01105087,
-    "sl": 0.01051442,
+    "entry": 0.9998,
+    "tp": 1.029794,
+    "sl": 0.979804,
     "source_systems": [
       "rapid_fire",
       "incubator_gainer"
@@ -530,21 +512,21 @@
     "agreement_count": 2,
     "total_systems": 2,
     "consensus_tier": "MODERATE",
-    "generated_at": "2026-03-14T09:55:16Z",
-    "strategy": "stochrsi_macd_combo",
+    "generated_at": "2026-03-14T10:15:24Z",
+    "strategy": "macd_crossover",
     "source_strategies": {
       "incubator_gainer": "incubator_gainer",
-      "rapid_fire": "stochrsi_macd_combo"
+      "rapid_fire": "macd_crossover"
     },
     "confidence_breakdown": {
-      "base": 7800.0,
+      "base": 5500.4,
       "wr_boost": 0,
       "sharpe_boost": 0,
-      "playbook": 1.0,
+      "playbook": 0.0,
       "consensus": 3.0,
       "final": 95.0,
       "wr_anchor": 0,
-      "wr_adjustment": -2340.0
+      "wr_adjustment": -1650.1
     },
     "regime_note": "LONG in bear market (conf 0.95 >= 0.60)"
   },
@@ -564,196 +546,16 @@
       "rapid_fire": null
     },
     "agreement_count": 2,
-    "total_systems": 3,
-    "consensus_tier": "MODERATE",
-    "generated_at": "2026-03-14T09:55:16Z",
-    "strategy": "macd_crossover",
-    "source_strategies": {
-      "incubator_gainer": "incubator_gainer",
-      "rapid_fire": "macd_crossover"
-    },
-    "confidence_breakdown": {
-      "base": 5500.1,
-      "wr_boost": 0,
-      "sharpe_boost": 0,
-      "playbook": 0.0,
-      "consensus": 3.0,
-      "final": 95.0,
-      "wr_anchor": 0,
-      "wr_adjustment": -1650.0
-    },
-    "regime_note": "SHORT boosted in bear market (+10%)"
-  },
-  {
-    "symbol": "XUSDUSDT",
-    "direction": "SHORT",
-    "confidence": 0.99,
-    "entry": 0.9999,
-    "tp": 0.969903,
-    "sl": 1.019898,
-    "source_systems": [
-      "rapid_fire",
-      "incubator_gainer"
-    ],
-    "system_rolling_wrs": {
-      "incubator_gainer": null,
-      "rapid_fire": null
-    },
-    "agreement_count": 2,
     "total_systems": 2,
     "consensus_tier": "MODERATE",
-    "generated_at": "2026-03-14T09:55:16Z",
+    "generated_at": "2026-03-14T10:15:24Z",
     "strategy": "macd_crossover",
     "source_strategies": {
       "incubator_gainer": "incubator_gainer",
       "rapid_fire": "macd_crossover"
     },
     "confidence_breakdown": {
-      "base": 5501.8,
-      "wr_boost": 0,
-      "sharpe_boost": 0,
-      "playbook": 0.0,
-      "consensus": 3.0,
-      "final": 95.0,
-      "wr_anchor": 0,
-      "wr_adjustment": -1650.5
-    },
-    "regime_note": "SHORT boosted in bear market (+10%)"
-  },
-  {
-    "symbol": "RENDERUSDT",
-    "direction": "SHORT",
-    "confidence": 0.99,
-    "entry": 1.753,
-    "tp": 1.7004099999999998,
-    "sl": 1.78806,
-    "source_systems": [
-      "rapid_fire",
-      "incubator_gainer"
-    ],
-    "system_rolling_wrs": {
-      "incubator_gainer": null,
-      "rapid_fire": null
-    },
-    "agreement_count": 2,
-    "total_systems": 2,
-    "consensus_tier": "MODERATE",
-    "generated_at": "2026-03-14T09:55:16Z",
-    "strategy": "macd_crossover",
-    "source_strategies": {
-      "incubator_gainer": "incubator_gainer",
-      "rapid_fire": "macd_crossover"
-    },
-    "confidence_breakdown": {
-      "base": 5565.4,
-      "wr_boost": 0,
-      "sharpe_boost": 0,
-      "playbook": 0.0,
-      "consensus": 3.0,
-      "final": 95.0,
-      "wr_anchor": 0,
-      "wr_adjustment": -1669.6
-    },
-    "regime_note": "SHORT boosted in bear market (+10%)"
-  },
-  {
-    "symbol": "PUMPUSDT",
-    "direction": "SHORT",
-    "confidence": 0.99,
-    "entry": 0.001981,
-    "tp": 0.00192157,
-    "sl": 0.0020206200000000003,
-    "source_systems": [
-      "rapid_fire",
-      "incubator_gainer"
-    ],
-    "system_rolling_wrs": {
-      "incubator_gainer": null,
-      "rapid_fire": null
-    },
-    "agreement_count": 2,
-    "total_systems": 2,
-    "consensus_tier": "MODERATE",
-    "generated_at": "2026-03-14T09:55:16Z",
-    "strategy": "macd_crossover",
-    "source_strategies": {
-      "incubator_gainer": "incubator_gainer",
-      "rapid_fire": "macd_crossover"
-    },
-    "confidence_breakdown": {
-      "base": 5500.1,
-      "wr_boost": 0,
-      "sharpe_boost": 0,
-      "playbook": 0.0,
-      "consensus": 3.0,
-      "final": 95.0,
-      "wr_anchor": 0,
-      "wr_adjustment": -1650.0
-    },
-    "regime_note": "SHORT boosted in bear market (+10%)"
-  },
-  {
-    "symbol": "UNIUSDT",
-    "direction": "SHORT",
-    "confidence": 0.99,
-    "entry": 3.921,
-    "tp": 3.8033699999999997,
-    "sl": 3.9994199999999998,
-    "source_systems": [
-      "rapid_fire",
-      "incubator_gainer"
-    ],
-    "system_rolling_wrs": {
-      "incubator_gainer": null,
-      "rapid_fire": null
-    },
-    "agreement_count": 2,
-    "total_systems": 3,
-    "consensus_tier": "MODERATE",
-    "generated_at": "2026-03-14T09:55:16Z",
-    "strategy": "macd_crossover",
-    "source_strategies": {
-      "incubator_gainer": "incubator_gainer",
-      "rapid_fire": "macd_crossover"
-    },
-    "confidence_breakdown": {
-      "base": 5544.8,
-      "wr_boost": 0,
-      "sharpe_boost": 0,
-      "playbook": 0.0,
-      "consensus": 3.0,
-      "final": 95.0,
-      "wr_anchor": 0,
-      "wr_adjustment": -1663.4
-    },
-    "regime_note": "SHORT boosted in bear market (+10%)"
-  },
-  {
-    "symbol": "ENAUSDT",
-    "direction": "SHORT",
-    "confidence": 0.99,
-    "entry": 0.1073,
-    "tp": 0.104081,
-    "sl": 0.109446,
-    "source_systems": [
-      "rapid_fire",
-      "incubator_gainer"
-    ],
-    "system_rolling_wrs": {
-      "incubator_gainer": null,
-      "rapid_fire": null
-    },
-    "agreement_count": 2,
-    "total_systems": 3,
-    "consensus_tier": "MODERATE",
-    "generated_at": "2026-03-14T09:55:16Z",
-    "strategy": "macd_crossover",
-    "source_strategies": {
-      "incubator_gainer": "incubator_gainer",
-      "rapid_fire": "macd_crossover"
-    },
-    "confidence_breakdown": {
-      "base": 5500.3,
+      "base": 5500.4,
       "wr_boost": 0,
       "sharpe_boost": 0,
       "playbook": 0.0,
@@ -765,6 +567,42 @@
     "regime_note": "SHORT boosted in bear market (+10%)"
   },
   {
+    "symbol": "VIRTUALUSDT",
+    "direction": "SHORT",
+    "confidence": 0.99,
+    "entry": 0.7096,
+    "tp": 0.688312,
+    "sl": 0.723792,
+    "source_systems": [
+      "rapid_fire",
+      "incubator_gainer"
+    ],
+    "system_rolling_wrs": {
+      "incubator_gainer": null,
+      "rapid_fire": null
+    },
+    "agreement_count": 2,
+    "total_systems": 2,
+    "consensus_tier": "MODERATE",
+    "generated_at": "2026-03-14T10:15:24Z",
+    "strategy": "macd_crossover",
+    "source_strategies": {
+      "incubator_gainer": "incubator_gainer",
+      "rapid_fire": "macd_crossover"
+    },
+    "confidence_breakdown": {
+      "base": 5509.3,
+      "wr_boost": 0,
+      "sharpe_boost": 0,
+      "playbook": 0.0,
+      "consensus": 3.0,
+      "final": 95.0,
+      "wr_anchor": 0,
+      "wr_adjustment": -1652.8
+    },
+    "regime_note": "SHORT boosted in bear market (+10%)"
+  },
+  {
     "symbol": "SPY",
     "direction": "LONG",
     "confidence": 0.541,
@@ -772,8 +610,8 @@
     "tp": 684.4553725,
     "sl": 662.046435,
     "source_systems": [
-      "kimi",
-      "crypto_ml_edge"
+      "crypto_ml_edge",
+      "kimi"
     ],
     "system_rolling_wrs": {
       "kimi": null,
@@ -782,7 +620,7 @@
     "agreement_count": 2,
     "total_systems": 2,
     "consensus_tier": "MODERATE",
-    "generated_at": "2026-03-14T09:55:16Z",
+    "generated_at": "2026-03-14T10:15:24Z",
     "strategy": "",
     "source_strategies": {
       "kimi": "Pairs Trading (Cointegration)"
@@ -806,8 +644,8 @@
     "tp": 88.2252265,
     "sl": 86.416514,
     "source_systems": [
-      "kimi",
-      "crypto_ml_edge"
+      "crypto_ml_edge",
+      "kimi"
     ],
     "system_rolling_wrs": {
       "kimi": null,
@@ -816,7 +654,7 @@
     "agreement_count": 2,
     "total_systems": 2,
     "consensus_tier": "MODERATE",
-    "generated_at": "2026-03-14T09:55:16Z",
+    "generated_at": "2026-03-14T10:15:24Z",
     "strategy": "",
     "source_strategies": {
       "kimi": "Betting Against Beta"
@@ -840,8 +678,8 @@
     "tp": 615.887838,
     "sl": 590.191393,
     "source_systems": [
-      "kimi",
-      "crypto_ml_edge"
+      "crypto_ml_edge",
+      "kimi"
     ],
     "system_rolling_wrs": {
       "kimi": null,
@@ -850,7 +688,7 @@
     "agreement_count": 2,
     "total_systems": 2,
     "consensus_tier": "MODERATE",
-    "generated_at": "2026-03-14T09:55:16Z",
+    "generated_at": "2026-03-14T10:15:24Z",
     "strategy": "",
     "source_strategies": {
       "kimi": "Options Flow Fear Contrarian"
