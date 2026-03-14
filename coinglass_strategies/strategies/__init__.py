@@ -1,1 +1,1 @@
-"""Coinglass DNA Bundle — 8 trading strategies."""
+"""Coinglass DNA Bundle — 13 trading strategies."""

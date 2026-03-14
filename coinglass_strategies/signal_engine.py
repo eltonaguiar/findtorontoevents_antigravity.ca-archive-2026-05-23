@@ -1,4 +1,4 @@
-"""Signal engine — runs all 8 strategies, deduplicates, emits picks."""
+"""Signal engine — runs all 13 strategies, deduplicates, emits picks."""
 import json
 import logging
 from datetime import datetime, timezone
@@ -17,6 +17,11 @@ from .strategies import (
     funding_confirmation,
     sentiment_index,
     spike_detection,
+    calendar_spread,
+    roll_yield,
+    options_volatility,
+    news_sentiment,
+    risk_parity,
 )
 from .strategies.base import Signal
 
@@ -31,6 +36,11 @@ STRATEGIES = [
     ("S3-RatioMomentum", ratio_momentum),
     ("S8-SpikeDetector", spike_detection),
     ("S4-ExchangeSpread", cross_exchange_spread),
+    ("S9-CalendarSpread", calendar_spread),
+    ("S10-RollYield", roll_yield),
+    ("S11-OptionsVolatility", options_volatility),
+    ("S12-NewsSentiment", news_sentiment),
+    ("S13-RiskParity", risk_parity),
 ]
 
 ACTIVE_PICKS_PATH = config.DATA_DIR / "active_picks.json"
