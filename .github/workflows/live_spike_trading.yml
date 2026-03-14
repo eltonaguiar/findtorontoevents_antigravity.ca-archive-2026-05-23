@@ -93,22 +93,51 @@ jobs:
         
         RESULTS
         
-    - name: 💾 Commit results
+    - name: Export spike picks to audit-readable JSON
+      continue-on-error: true
+      run: |
+        mkdir -p data
+        python3 -c "
+        import json, os, datetime
+
+        picks = []
+        try:
+            if os.path.exists('spike_trading_results.json'):
+                with open('spike_trading_results.json') as f:
+                    data = json.load(f)
+                for s in data.get('active_signals', []):
+                    asset = s.get('asset', '').upper()
+                    if not asset.endswith('USDT'):
+                        asset = asset.replace('USD', '') + 'USDT'
+                    picks.append({
+                        'symbol': asset,
+                        'direction': s.get('direction', 'LONG').upper(),
+                        'confidence': float(s.get('confidence', 50)) / 100.0,
+                        'entry_price': float(s.get('entry_price', 0)),
+                        'take_profit': float(s.get('take_profit', 0)),
+                        'stop_loss': float(s.get('stop_loss', 0)),
+                        'strategy': 'spike_prediction',
+                        'source_system': 'live_spike_trader',
+                        'timestamp': s.get('entry_time', datetime.datetime.utcnow().isoformat()),
+                    })
+        except Exception as e:
+            print(f'Failed to convert spike results: {e}')
+
+        output = {'picks': picks, 'updated_at': datetime.datetime.utcnow().isoformat(), 'source': 'live_spike_trader'}
+        with open('data/spike_trader_active.json', 'w') as f:
+            json.dump(output, f, indent=2)
+        print(f'Exported {len(picks)} spike trader picks to data/spike_trader_active.json')
+        "
+
+    - name: Commit results
       run: |
         git config --local user.email "trader@spike.ai"
-        git config --local user.name "🔴 Live Spike Trader"
-        
+        git config --local user.name "Live Spike Trader"
+
         git add spike_trading_results.json || true
         git add LIVE_TRADING_RESULTS.md || true
-        
-        git commit -m "🔴 Live spike trading update - $(date -u '+%Y-%m-%d %H:%M UTC')
+        git add data/spike_trader_active.json || true
 
-        Autonomous crypto spike prediction:
-        - Monitoring BTC, ETH, SOL, XRP, DOGE
-        - Real-time signal generation
-        - True forward testing (no backtest)
-        - Building statistical sample for validation
+        git commit -m "Live spike trading update - $(date -u '+%Y-%m-%d %H:%M UTC')" || echo "No changes"
 
-        Next update in 15 minutes..." || echo "No changes"
-        
         git push || echo "Push failed"
