@@ -452,15 +452,21 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
         exit_price = current_price
         SL_BUFFER = 0.003  # 0.3% tolerance for spread/slippage
 
+        # Realistic slippage: fills never land exactly at TP/SL
+        # TP slippage is mild (limit-like), SL slippage is worse (stop-market)
+        TP_SLIPPAGE = 0.0005   # 0.05% adverse slippage on take-profit fills
+        SL_SLIPPAGE = 0.001    # 0.10% adverse slippage on stop-loss fills
+
         if signal_type == "BUY":
             # TP hit: current price near TP OR day high exceeded TP
             if tp and (current_price >= tp * (1 - SL_BUFFER) or day_high >= tp):
                 exit_reason = "TP_HIT"
-                exit_price = tp
+                exit_price = tp * (1 - TP_SLIPPAGE)  # LONG TP fills slightly below target
             # SL hit: current price near SL OR day low breached SL
             elif sl and (current_price <= sl * (1 + SL_BUFFER) or day_low <= sl):
                 exit_reason = "SL_HIT"
-                exit_price = sl if current_price > sl else current_price
+                worst_price = sl * (1 - SL_SLIPPAGE)  # LONG SL fills slightly below stop
+                exit_price = worst_price if current_price > sl else current_price
             # Trailing stop
             elif TRAILING_STOP.get(category):
                 profit_pct = (hwm - entry_price) / entry_price
@@ -468,15 +474,16 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
                     trail_level = hwm * (1 - TRAILING_STOP[category])
                     if current_price <= trail_level * (1 + SL_BUFFER) or day_low <= trail_level:
                         exit_reason = "TRAILING_STOP"
-                        exit_price = trail_level
+                        exit_price = trail_level * (1 - SL_SLIPPAGE)  # Trailing stops slip like SL
 
         elif signal_type == "SELL":
             if tp and (current_price <= tp * (1 + SL_BUFFER) or day_low <= tp):
                 exit_reason = "TP_HIT"
-                exit_price = tp
+                exit_price = tp * (1 + TP_SLIPPAGE)  # SHORT TP fills slightly above target
             elif sl and (current_price >= sl * (1 - SL_BUFFER) or day_high >= sl):
                 exit_reason = "SL_HIT"
-                exit_price = sl if current_price < sl else current_price
+                worst_price = sl * (1 + SL_SLIPPAGE)  # SHORT SL fills slightly above stop
+                exit_price = worst_price if current_price < sl else current_price
 
         # Max hold time
         _, _, max_hold = CATEGORY_RISK.get(category, (-0.08, 0.15, 10))

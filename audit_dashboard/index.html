@@ -1775,6 +1775,10 @@ const _TRUST_PROBATION = {
   'fast_stocks_competition': {w: 0.05, reason: '7.9% WR across 38 trades — worse than random'},
   'stocks_competition': {w: 0.15, reason: '20.8% WR across 53 resolved trades, -123% PnL. Still running 97 active picks.'},
   'opposite_day': {w: 0.05, reason: '2.2% WR, 76 SL hits vs 2 TP hits — KILLED Mar 4'},
+  'alpha_engine_fast': {w: 0.15, reason: 'Losing system: 40.6% WR, -10% PnL across 101 trades. 68 picks overlap with main alpha_engine.'},
+  'crypto_ml_edge': {w: 0.10, reason: 'DEMOTED Mar 14: Zero closed picks in data files. "100% WR" claim unsubstantiated. No closed_picks.json exists.'},
+  'kimi': {w: 0.10, reason: '20% WR across 30 trades, avg PnL -4.2%. 80% loss rate. Worst pick: -34%.'},
+  'genome': {w: 0.10, reason: 'Zero closed picks despite active positions. No validation data exists.'},
 };
 const _TRUST_PROVEN_SYSTEMS = {
   'battleground': {w: 1.0, reason: '$1K→$5,655 (388 trades, 60.6% WR)', bestWR: '72.9%', bestStrat: 'Keltner BTC'},
@@ -1784,9 +1788,10 @@ const _TRUST_PROVEN_SYSTEMS = {
   // Will be handled by auto-trust logic (getTrustTier fallback). Needs 50+ trades across multiple days.
   'claude_gainer': {w: 0.75, reason: '56.2% WR across 35 trades, PF 2.23'},
   'claude_gainer_ml_perf': {w: 0.60, reason: 'Actual: 56.25% WR across 32 trades (PF 2.15). Dashboard only ingests 10/32 — displayed stats inflated. Promising but data pipeline incomplete.'},
-  'crypto_ml_edge': {w: 0.70, reason: '100% WR across 7 trades — small sample, promising'},
-  'ml_bg_system_f': {w: 0.70, reason: '54% WR across 63 trades, PF 1.26 — ML Claws of Doom'},
-  'ml_claws_of_doom': {w: 0.70, reason: '$1K→$1,101 (56 trades, 50% WR)', bestWR: '50%', bestStrat: 'ML Claws'},
+  // crypto_ml_edge: REMOVED from PROVEN (Mar 14 2026). Zero closed picks exist in data files.
+  // The "100% WR across 7 trades" claim is unsubstantiated — no closed_picks.json, no verifiable history.
+  'ml_bg_system_f': {w: 0.70, reason: '53.3% WR across 60 trades, PF 1.14 — verified from raw data (Claws of Doom)'},
+  'ml_claws_of_doom': {w: 0.70, reason: '53.3% WR across 60 trades — extreme_fear strategy, verified'},
 };
 const _TRUST_PROVEN_STRATEGIES = {
   'crypto_vwap_deviation_reversion': {w: 1.0, reason: '+332% total P&L'},
