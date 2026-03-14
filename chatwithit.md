@@ -807,7 +807,7 @@ New themes emerging beyond Session #2:
 | 9 | **Contrastive Regime Embeddings** | Learn regime representations without labels | Auto-detect market regimes | MED |
 | 10 | **PSR-NODE** (Neural ODE) | Continuous-time dynamics for irregular time series | Handle gaps in crypto data | HIGH |
 
-### NEW EVOLUTION/OPTIMIZATION TECHNIQUES (Session #4 — 10 new, zero overlap with Sessions #2-3)
+### NEW EVOLUTION/OPTIMIZATION TECHNIQUES (Session #4 — 15 new, zero overlap with Sessions #2-3)
 
 | # | Technique | Core Mechanism | Impact | Complexity | Key Insight |
 |---|---|---|---|---|---|
@@ -821,6 +821,11 @@ New themes emerging beyond Session #2:
 | 8 | **Grey Wolf Optimizer** | 3-leader hierarchy (alpha/beta/delta) guides swarm | 5-8% over GA | LOW | Multi-modal: tracks 3 strategy archetypes simultaneously |
 | 9 | **Scatter Search** | Deterministic combination + dual quality/diversity ref set | 10-30% fewer evals | MED | Reproducible — no random mutation |
 | 10 | **Compact GA** | Single probability vector per gene, O(L) memory | 100-1000x memory | VERY LOW | Run one evolution per symbol cheaply |
+| 11 | **Warm Start GP** | Seed GP with alpha factor templates, maintain diversity (avg corr 0.60 vs 0.87) | 50%+ annual, Sharpe>1 | LOW-MED | Zero identical factors vs 7/10 in standard GP (arXiv:2412.00896) |
+| 12 | **CGA-Agent** | GA + real-time microstructure agents adapt fitness dynamically | +29% BTC, +550% ETH | MED | Crypto-specific, tested 252 days on 5m candles (arXiv:2510.07943) |
+| 13 | **AlphaForge** | Neural network generates alpha factors + dynamic temporal reweighting | Real-money validated | MED-HIGH | AAAI 2025, auto-adapts to regime changes (GitHub: DulyHao/AlphaForge) |
+| 14 | **SparseEA-AGDS** | Dynamic variable scoring — focuses evolution on parameters that matter | Outperforms 5 MOEAs | MED | Most indicator params are noise; this finds the signal (Sci Reports 2025) |
+| 15 | **Vectorial GP** | Process entire price series as vectors, not point-by-point | Beats standard GP 7yr+ | MED | Native OHLCV window processing (GECCO 2025, arXiv:2504.05418) |
 
 ### NEW DATA SOURCES (Session #4 — 10 new, zero overlap with Sessions #2-3)
 
@@ -860,4 +865,4 @@ New themes emerging beyond Sessions #2-3:
 5. **Price action + volume flow are the two biggest signal gaps** — CMF and candlestick patterns are missing from alpha_engine
 6. **Long-term bottom detectors (Coppock Curve) complement short-term scanners** — Different temporal niche
 
-*Last Updated: 2026-03-14 ~20:15 UTC — Deep Research Session #4 (all 4 agents complete: 45 new findings)*
+*Last Updated: 2026-03-14 ~20:20 UTC — Deep Research Session #4 FINAL (50 new findings: 15 strategies, 10 papers, 10 data sources, 15 evolution techniques)*
