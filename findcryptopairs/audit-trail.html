@@ -211,12 +211,37 @@
                 try {
                     data = JSON.parse(text);
                 } catch (parseErr) {
-                    console.warn('API returned non-JSON (likely PHP error). Showing fallback.');
+                    console.warn('API returned non-JSON (likely PHP error). Trying fallback data source...');
+                    // Try GitHub-hosted data as fallback
+                    try {
+                        const ghRes = await fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/audit_dashboard/data/dashboard_payload.json?t=' + Date.now());
+                        if (ghRes.ok) {
+                            const ghData = await ghRes.json();
+                            const activePicks = ghData.picks?.active || [];
+                            const closedPicks = ghData.picks?.closed || [];
+                            allPicks = [...activePicks, ...closedPicks].map(p => ({
+                                ...p,
+                                algo: p.source_system || p.strategy || 'unknown',
+                                created_at: p.opened_at || p.signal_time || new Date().toISOString(),
+                                status: p.status || (p.pnl_pct != null ? 'closed' : 'active')
+                            }));
+                            allPicks.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+                            populateFilters();
+                            renderTable();
+                            // Show notice that we're using fallback data
+                            const notice = document.createElement('div');
+                            notice.style.cssText = 'background:#1a1a30;border:1px solid #f59e0b;border-radius:8px;padding:10px 16px;margin-bottom:12px;color:#f59e0b;font-size:13px;text-align:center';
+                            notice.innerHTML = '⚠️ Using cached data (PHP API unavailable). Some picks may not be up-to-date. <a href="/audit/" style="color:#3b82f6;text-decoration:underline">Full Audit Dashboard</a>';
+                            document.querySelector('.container').insertBefore(notice, document.querySelector('.filters'));
+                            return;
+                        }
+                    } catch(ghErr) { console.warn('GitHub fallback also failed:', ghErr); }
+                    // Final fallback: show error with links
                     document.getElementById('audit-body').innerHTML = `<tr><td colspan="12" style="text-align: center; padding: 40px;">
                         <div style="color: #f59e0b; font-size: 1.2rem; margin-bottom: 15px;">⚠️ Audit data temporarily unavailable</div>
                         <div style="color: #888; margin-bottom: 20px;">The database API is not responding. This is a server-side issue — not a broken page.</div>
                         <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
-                            <a href="/audit/" style="color:#3b82f6;text-decoration:underline;">← Audit Dashboard</a>
+                            <a href="/audit/" style="color:#3b82f6;text-decoration:underline;">← Audit Dashboard (full data)</a>
                             <a href="/findcryptopairs/genome.html" style="color:#22c55e;text-decoration:underline;">Genome Dashboard</a>
                             <a href="/findcryptopairs/now.html" style="color:#f59e0b;text-decoration:underline;">Live Picks</a>
                             <a href="/findcryptopairs/algo-competition-enhanced.html" style="color:#8b5cf6;text-decoration:underline;">Algo Competition</a>

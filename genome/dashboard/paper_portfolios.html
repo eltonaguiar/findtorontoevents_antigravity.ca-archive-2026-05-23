@@ -334,6 +334,13 @@ async function loadAll() {
           current_price: pos.current_price, pnl_pct: pos.pnl_pct, strategy: pos.strategy,
           opened: pos.entry_time
         })),
+        closed_trades: (p.closed_trades || []).map(ct => ({
+          symbol: ct.symbol, direction: ct.direction,
+          entry_price: ct.entry_price, exit_price: ct.exit_price,
+          pnl: ct.pnl, strategy: ct.strategy,
+          opened: ct.opened, closed: ct.closed,
+          result: ct.result
+        })),
         history: []
       });
     } else {

@@ -304,6 +304,12 @@ class DarwinPortfolioTracker:
                 (fid,)
             ).fetchall()
 
+            # Closed positions with full details for dashboard
+            closed_detail = conn.execute(
+                "SELECT symbol, direction, entry_price, exit_price, pnl_pct, strategy, entry_time, exit_time, status FROM positions WHERE family_id=? AND status!='OPEN' ORDER BY exit_time DESC LIMIT 50",
+                (fid,)
+            ).fetchall()
+
             # Calculate metrics
             win_rate = (winning_trades / total_trades * 100) if total_trades > 0 else 0
             closed_pnls = [c[0] for c in closed if c[0] is not None]
@@ -340,6 +346,17 @@ class DarwinPortfolioTracker:
                         "holding_bars": p[7], "entry_time": p[8]
                     }
                     for p in positions
+                ],
+                "closed_trades": [
+                    {
+                        "symbol": c[0], "direction": c[1],
+                        "entry_price": c[2], "exit_price": c[3],
+                        "pnl": round(c[4], 2) if c[4] else 0,
+                        "strategy": c[5],
+                        "opened": c[6], "closed": c[7],
+                        "result": "WIN" if (c[4] or 0) > 0 else "LOSS"
+                    }
+                    for c in closed_detail
                 ],
                 "closed_count": len(closed)
             }
