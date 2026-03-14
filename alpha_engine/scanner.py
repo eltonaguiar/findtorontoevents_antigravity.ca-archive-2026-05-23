@@ -74,6 +74,18 @@ try:
     from orderbook_strategies import get_orderbook_scores_batch
 except ImportError:
     get_orderbook_scores_batch = None
+
+# Coinalyze derivatives data (OI, funding, long/short ratio) — free Binance endpoints
+try:
+    from coinalyze_client import get_derivatives_batch
+except ImportError:
+    get_derivatives_batch = None
+
+# DefiLlama TVL/stablecoin capital flow signals — free, no auth
+try:
+    from defillama_signals import get_defi_composite_signal
+except ImportError:
+    get_defi_composite_signal = None
 from crypto_strategies import CRYPTO_STRATEGIES
 from forex_strategies import FOREX_STRATEGIES
 from equity_strategies import EQUITY_STRATEGIES
@@ -1042,6 +1054,38 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
                 print("  OBI: no scores returned (API may be unavailable)")
         except Exception as e:
             print(f"  OBI injection failed (non-fatal): {e}")
+
+    # ── Derivatives injection: OI change, funding rate, long/short ratio ────
+    if get_derivatives_batch is not None:
+        try:
+            unique_symbols = list(symbol_counts.keys())
+            crypto_syms = [s for s in unique_symbols if s.endswith("USDT")]
+            if crypto_syms:
+                deriv_data = get_derivatives_batch(crypto_syms)
+                deriv_count = len(deriv_data)
+                if deriv_count > 0:
+                    print(f"  Derivatives data for {deriv_count}/{len(crypto_syms)} symbols")
+                    for s in signals:
+                        sym = s["symbol"]
+                        if sym in deriv_data:
+                            d = deriv_data[sym]
+                            s["oi_change_24h"] = d.get("oi_change_24h", 0)
+                            s["funding_rate"] = d.get("funding_rate", 0)
+                            s["long_short_ratio"] = d.get("long_short_ratio", 1.0)
+        except Exception as e:
+            print(f"  Derivatives injection failed (non-fatal): {e}")
+
+    # ── DefiLlama TVL composite signal (macro capital flow) ────
+    if get_defi_composite_signal is not None:
+        try:
+            defi_signal = get_defi_composite_signal()
+            defi_score = defi_signal.get("composite_score", 0)
+            if abs(defi_score) > 0.01:
+                print(f"  DefiLlama composite: {defi_score:+.3f} ({defi_signal.get('signal', 'N/A')})")
+                for s in signals:
+                    s["defi_tvl_score"] = defi_score
+        except Exception as e:
+            print(f"  DefiLlama injection failed (non-fatal): {e}")
 
     # Score each signal
     for signal in signals:

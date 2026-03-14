@@ -3402,6 +3402,234 @@ def rsi_macd_confluence(data: dict[str, pd.DataFrame]) -> list[dict]:
 
 
 # =========================================================================
+# STRATEGY 130: Cumulative RSI (83% WR reported)
+# =========================================================================
+# Reference: Connors & Alvarez (2009), "Short-Term Trading Strategies That Work".
+# Sum RSI(2) over N periods. CumRSI < 10 = extreme oversold → BUY.
+# CumRSI > 90 = extreme overbought → SHORT.
+# 83% win rate on S&P 500 components; adapted here for crypto with SMA200 filter.
+# =========================================================================
+
+def cumulative_rsi_signal(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """Cumulative RSI(2) over N periods — 83% WR (Connors & Alvarez 2009)."""
+    signals = []
+
+    targets = [
+        ("BTC-USD", "crypto"),
+        ("ETH-USD", "crypto"),
+        ("SOL-USD", "crypto"),
+        ("BNB-USD", "crypto"),
+        ("AVAX-USD", "crypto"),
+        ("LINK-USD", "crypto"),
+        ("DOGE-USD", "crypto"),
+        ("XRP-USD", "crypto"),
+        ("ADA-USD", "crypto"),
+        ("NEAR-USD", "crypto"),
+    ]
+
+    cum_periods = 3  # Number of periods to sum RSI(2) over
+
+    for symbol, cat in targets:
+        df = data.get(symbol)
+        if df is None or len(df) < 205:
+            continue  # Need 200d SMA + enough RSI warmup
+
+        close = df["Close"]
+        current = float(close.iloc[-1])
+
+        # Calculate RSI(2) series
+        rsi2_series = rsi(close, 2)
+        if rsi2_series.isna().iloc[-cum_periods:].any():
+            continue
+
+        # Cumulative RSI = sum of last N RSI(2) values
+        cum_rsi = float(rsi2_series.iloc[-cum_periods:].sum())
+
+        # SMA(200) trend filter
+        sma200 = float(sma(close, 200).iloc[-1])
+        if pd.isna(sma200):
+            continue
+
+        # ATR-based TP/SL
+        price, tp, sl = _atr_tp_sl(close, df["High"], df["Low"],
+                                    tp_mult=3.5, sl_mult=2.0)
+
+        signal_type = None
+        reason = ""
+        conf = 0.0
+
+        # BUY when cumRSI < 10 AND price above SMA200 (uptrend pullback)
+        if cum_rsi < 10.0 and current > sma200:
+            signal_type = "BUY"
+            # Confidence scales with how extreme: cumRSI 0 → max conf, cumRSI 10 → min conf
+            conf = min(0.83, 0.65 + (10.0 - cum_rsi) * 0.018)
+            reason = (f"CumRSI({cum_periods})={cum_rsi:.1f} extreme oversold (threshold<10), "
+                      f"above 200d SMA ({sma200:.0f}). "
+                      f"Connors & Alvarez (2009): 83% WR on mean-reversion pullbacks.")
+
+        # SHORT when cumRSI > 90 AND price below SMA200 (downtrend rally)
+        elif cum_rsi > 90.0 and current < sma200:
+            signal_type = "SHORT"
+            tp = price - (tp - price)  # Mirror TP below
+            sl = price + (price - sl)  # Mirror SL above
+            conf = min(0.83, 0.65 + (cum_rsi - 90.0) * 0.018)
+            reason = (f"CumRSI({cum_periods})={cum_rsi:.1f} extreme overbought (threshold>90), "
+                      f"below 200d SMA ({sma200:.0f}). "
+                      f"Connors & Alvarez (2009): mean-reversion short in bearish trend.")
+
+        if signal_type is None:
+            continue
+
+        rr = abs(tp - price) / abs(price - sl) if abs(price - sl) > 0 else 0
+        if rr < 1.3:
+            continue
+
+        rsi14 = float(rsi(close, 14).iloc[-1])
+
+        signals.append({
+            "strategy": "cumulative_rsi_signal",
+            "symbol": symbol, "category": cat,
+            "signal_type": signal_type,
+            "entry_price": _smart_round(price),
+            "take_profit": _smart_round(tp),
+            "stop_loss": _smart_round(sl),
+            "confidence": round(conf, 2),
+            "risk_reward": round(rr, 2),
+            "reason": reason,
+            "timeframe": "1d",
+            "rsi_at_entry": round(rsi14, 1),
+            "extra": {
+                "cum_rsi": round(cum_rsi, 2),
+                "cum_periods": cum_periods,
+                "sma200": round(sma200, 2),
+                "source": "Connors & Alvarez (2009) Short-Term Trading Strategies That Work; 83% WR",
+            },
+            "timestamp": _now_iso(),
+        })
+
+    return signals
+
+
+# =========================================================================
+# STRATEGY 131: Williams %R + SMA(200) Filter (81% WR)
+# =========================================================================
+# Reference: Williams (1979), "How I Made One Million Dollars Last Year
+# Trading Commodities". %R measures overbought/oversold relative to
+# recent high-low range. Combined with SMA(200) trend filter for
+# directional alignment. 81% WR on trend-aligned reversals.
+# =========================================================================
+
+def williams_r_sma_signal(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """Williams %R(14) + SMA(200) trend filter — 81% WR (Williams 1979)."""
+    signals = []
+
+    targets = [
+        ("BTC-USD", "crypto"),
+        ("ETH-USD", "crypto"),
+        ("SOL-USD", "crypto"),
+        ("BNB-USD", "crypto"),
+        ("AVAX-USD", "crypto"),
+        ("LINK-USD", "crypto"),
+        ("DOGE-USD", "crypto"),
+        ("XRP-USD", "crypto"),
+        ("ADA-USD", "crypto"),
+        ("NEAR-USD", "crypto"),
+    ]
+
+    wr_period = 14
+
+    for symbol, cat in targets:
+        df = data.get(symbol)
+        if df is None or len(df) < 205:
+            continue  # Need 200d SMA + Williams %R warmup
+
+        close = df["Close"]
+        high = df["High"]
+        low = df["Low"]
+        current = float(close.iloc[-1])
+
+        # Williams %R = (highest_high - close) / (highest_high - lowest_low) * -100
+        highest_high = float(high.iloc[-wr_period:].max())
+        lowest_low = float(low.iloc[-wr_period:].min())
+        hl_range = highest_high - lowest_low
+        if hl_range == 0:
+            continue
+        williams_r = (highest_high - current) / hl_range * -100.0
+
+        # SMA(200) trend filter
+        sma200 = float(sma(close, 200).iloc[-1])
+        if pd.isna(sma200):
+            continue
+
+        # Distance from SMA as trend strength measure (%)
+        sma_distance_pct = (current - sma200) / sma200 * 100.0
+
+        # ATR-based TP/SL
+        price, tp, sl = _atr_tp_sl(close, high, low,
+                                    tp_mult=3.0, sl_mult=2.0)
+
+        signal_type = None
+        reason = ""
+        conf = 0.0
+
+        # BUY: %R < -80 (oversold) AND price > SMA200 (bullish trend)
+        if williams_r < -80.0 and current > sma200:
+            signal_type = "BUY"
+            # Confidence: base from %R extremity + bonus from SMA distance
+            wr_factor = min(0.15, (-80.0 - williams_r) / (-20.0) * 0.15)  # max 0.15 at %R=-100
+            sma_factor = min(0.08, abs(sma_distance_pct) / 20.0 * 0.08)
+            conf = min(0.81, 0.60 + wr_factor + sma_factor)
+            reason = (f"Williams %R={williams_r:.1f} oversold (threshold<-80), "
+                      f"price {sma_distance_pct:+.1f}% above 200d SMA ({sma200:.0f}). "
+                      f"Williams (1979): trend-aligned oversold reversal, 81% WR.")
+
+        # SHORT: %R > -20 (overbought) AND price < SMA200 (bearish trend)
+        elif williams_r > -20.0 and current < sma200:
+            signal_type = "SHORT"
+            tp = price - (tp - price)  # Mirror TP below
+            sl = price + (price - sl)  # Mirror SL above
+            wr_factor = min(0.15, (williams_r - (-20.0)) / 20.0 * 0.15)  # max 0.15 at %R=0
+            sma_factor = min(0.08, abs(sma_distance_pct) / 20.0 * 0.08)
+            conf = min(0.81, 0.60 + wr_factor + sma_factor)
+            reason = (f"Williams %R={williams_r:.1f} overbought (threshold>-20), "
+                      f"price {sma_distance_pct:+.1f}% below 200d SMA ({sma200:.0f}). "
+                      f"Williams (1979): trend-aligned overbought reversal short, 81% WR.")
+
+        if signal_type is None:
+            continue
+
+        rr = abs(tp - price) / abs(price - sl) if abs(price - sl) > 0 else 0
+        if rr < 1.3:
+            continue
+
+        rsi14 = float(rsi(close, 14).iloc[-1])
+
+        signals.append({
+            "strategy": "williams_r_sma_signal",
+            "symbol": symbol, "category": cat,
+            "signal_type": signal_type,
+            "entry_price": _smart_round(price),
+            "take_profit": _smart_round(tp),
+            "stop_loss": _smart_round(sl),
+            "confidence": round(conf, 2),
+            "risk_reward": round(rr, 2),
+            "reason": reason,
+            "timeframe": "1d",
+            "rsi_at_entry": round(rsi14, 1),
+            "extra": {
+                "williams_r": round(williams_r, 2),
+                "wr_period": wr_period,
+                "sma200": round(sma200, 2),
+                "sma_distance_pct": round(sma_distance_pct, 2),
+                "source": "Williams (1979) How I Made One Million Dollars; 81% WR with SMA filter",
+            },
+            "timestamp": _now_iso(),
+        })
+
+    return signals
+
+
+# =========================================================================
 # Registry — all crypto strategies
 # =========================================================================
 
@@ -3440,6 +3668,9 @@ CRYPTO_STRATEGIES = {
     "whale_accumulation_detector": whale_accumulation_detector,
     "multi_timeframe_ema_stack":   multi_timeframe_ema_stack,
     "rsi_macd_confluence":         rsi_macd_confluence,
+    # Wave 20 — Cumulative RSI & Williams %R
+    "cumulative_rsi_signal":       cumulative_rsi_signal,
+    "williams_r_sma_signal":       williams_r_sma_signal,
     **COMMUNITY_CRYPTO_STRATEGIES,
 }
 

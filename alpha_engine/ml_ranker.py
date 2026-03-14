@@ -4,7 +4,7 @@ ALPHA_ENGINE — ML Signal Ranker (Phase 3 Enhanced)
 LightGBM / XGBoost ensemble (with RandomForest fallback) that learns from
 closed picks to predict win probability for new signals.
 
-Features: 30 engineered features per signal (Phase 3: +5 new).
+Features: 31 engineered features per signal (Phase 3: +5 new, +1 Savitzky-Golay).
 Model: XGBoost primary, LightGBM secondary, RandomForest fallback.
 Meta-labeling: probability gate at 0.65 suppresses low-confidence signals.
 Fallback: Heuristic scoring when < 50 closed picks (cold start).
@@ -48,6 +48,33 @@ try:
     _HAS_LIGHTGBM = True
 except ImportError:
     _HAS_LIGHTGBM = False
+
+try:
+    from scipy.signal import savgol_filter
+    _HAS_SCIPY = True
+except ImportError:
+    _HAS_SCIPY = False
+
+# ---------------------------------------------------------------------------
+# Savitzky-Golay smoothing helper
+# ---------------------------------------------------------------------------
+def smooth_price_series(prices: list | np.ndarray, window: int = 7,
+                        polyorder: int = 2) -> np.ndarray:
+    """
+    Apply Savitzky-Golay filter to a price series for noise reduction.
+
+    Returns the smoothed series as a numpy array.  Falls back to the raw
+    series (as float64 ndarray) when scipy is unavailable or the input is
+    too short for the requested window.
+    """
+    arr = np.asarray(prices, dtype=np.float64)
+    if not _HAS_SCIPY or len(arr) < window:
+        return arr
+    # Window must be odd for savgol_filter
+    if window % 2 == 0:
+        window += 1
+    return savgol_filter(arr, window_length=window, polyorder=polyorder)
+
 
 # Meta-labeling: signals with predicted win probability below this gate
 # are suppressed (scored below the scanner's MIN_ML_SCORE = 0.50 threshold).
@@ -120,6 +147,7 @@ class MLSignalRanker:
         "ema_position",         # normalized distance from EMA-200 (-1 to 1)
         "orderbook_imbalance",  # OBI from Binance L2 depth [-1, +1] (Phase 3)
         "cvd_divergence",       # CVD divergence stub [-1, +1] (Phase 3b — Grok P0)
+        "smoothed_momentum",    # Savitzky-Golay smoothed price derivative [-1, +1]
     ]
 
     CATEGORY_MAP = {"crypto": 0, "forex": 1, "stock": 2, "penny": 3, "meme": 4}
@@ -344,10 +372,53 @@ class MLSignalRanker:
                 max(-1, min(signal.get("ema_position", 0) or 0, 1)),  # ema_position
                 max(-1, min(signal.get("orderbook_imbalance", 0) or 0, 1)),  # OBI
                 max(-1, min(signal.get("cvd_divergence", 0) or 0, 1)),  # CVD stub (Phase 3b)
+                # --- Savitzky-Golay smoothed momentum ---
+                self._compute_smoothed_momentum(signal),
             ]
             return np.array(feat, dtype=np.float64)
         except Exception:
             return None
+
+    @staticmethod
+    def _compute_smoothed_momentum(signal: dict) -> float:
+        """
+        Compute normalized first-derivative of Savitzky-Golay smoothed prices.
+
+        Looks for raw price data in the signal dict under keys:
+        'close_prices', 'prices', or 'price_history'.
+        Returns a value in [-1, 1].  Defaults to 0.0 when no price data
+        is available or the series is too short.
+        """
+        prices = None
+        for key in ("close_prices", "prices", "price_history"):
+            val = signal.get(key)
+            if val is not None and len(val) >= 3:
+                prices = val
+                break
+
+        if prices is None:
+            return 0.0
+
+        try:
+            arr = np.asarray(prices, dtype=np.float64)
+            # Need at least 3 points for any meaningful derivative
+            if len(arr) < 3:
+                return 0.0
+
+            smoothed = smooth_price_series(arr, window=min(7, len(arr) if len(arr) % 2 == 1 else len(arr) - 1), polyorder=min(2, len(arr) - 1))
+            # First derivative: rate of change of smoothed series
+            derivative = np.diff(smoothed)
+            # Use the last derivative value (most recent momentum)
+            last_deriv = derivative[-1]
+            # Normalize by the mean absolute price to get a scale-independent value
+            mean_price = np.mean(np.abs(arr))
+            if mean_price == 0:
+                return 0.0
+            normalized = last_deriv / mean_price
+            # Clamp to [-1, 1]
+            return float(max(-1.0, min(1.0, normalized)))
+        except Exception:
+            return 0.0
 
     def score_signal(self, signal: dict, strategy_stats: Optional[dict] = None,
                      convergence: int = 0) -> float:
@@ -503,7 +574,8 @@ if __name__ == "__main__":
     print(f"LightGBM available: {_HAS_LIGHTGBM}")
     print(f"Probability gate: {META_LABEL_PROBABILITY_GATE}")
     print(f"Feature count: {len(MLSignalRanker.FEATURES)}")
-    print(f"Phase 3 features: hour_cos, hour_sin, ema_pos, obi, cvd_stub")
+    print(f"Phase 3 features: hour_cos, hour_sin, ema_pos, obi, cvd_stub, smoothed_momentum")
+    print(f"Scipy available: {_HAS_SCIPY}")
     ranker = MLSignalRanker()
 
     # Test 1: SHORT in bear regime with positive funding (should score HIGH)
