@@ -84,6 +84,9 @@ jobs:
 
             git commit -m "QuanEngine [$(date -u '+%Y-%m-%d %H:%M UTC')] - $MSG"
 
+            # Stash any unstaged/untracked changes so rebase can proceed
+            git stash --include-untracked || true
+
             PUSH_SUCCESS=false
             for i in 1 2 3 4 5 6 7; do
               echo "--- Push attempt $i/7 ---"
@@ -120,6 +123,9 @@ jobs:
               echo "Waiting ${JITTER}s before retry (random jitter)..."
               sleep "$JITTER"
             done
+
+            # Restore stashed changes
+            git stash pop 2>/dev/null || true
 
             if [ "$PUSH_SUCCESS" != "true" ]; then
               echo "ERROR: All 7 push attempts failed. QuanEngine results were NOT pushed."

@@ -45,9 +45,11 @@ TOP_LOSERS = 10
 KLINE_LIMIT = 300
 
 BINANCE_MIRRORS = [
+    "https://api.binance.us",
     "https://api.binance.com",
     "https://api1.binance.com",
     "https://api3.binance.com",
+    "https://data-api.binance.vision",
 ]
 
 # Symbols already in our universe (skip these - already scanned)
@@ -123,7 +125,8 @@ def fetch_24h_tickers():
 
             filtered.sort(key=lambda x: x["change_24h"], reverse=True)
             return filtered
-        except Exception:
+        except Exception as e:
+            print(f"  Mirror {base} failed: {e}")
             continue
     return []
 
