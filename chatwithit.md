@@ -635,3 +635,135 @@ All 4 research streams converge on these themes:
 5. **Validation rigor prevents overfitting** — corrected Sharpe + multi-window walk-forward
 
 *Last Updated: 2026-03-14 ~11:00 UTC — Deep Research Session #2*
+
+---
+
+## DEEP RESEARCH SESSION #3 — 2026-03-14 ~16:30 UTC
+**4 parallel agents, 120+ NEW sources (no overlap with Session #2)**
+
+### SESSION #3 TOP 10 NEW IMPLEMENTATION PRIORITIES
+
+| # | Item | Source | Impact | Effort |
+|---|------|--------|--------|--------|
+| 1 | **Deribit Options API** (max pain, P/C ratio, IV skew) | Data | Very High | Easy |
+| 2 | **Santiment GraphQL** (1,247 free metrics, 12mo window) | Data | Very High | Easy |
+| 3 | **Surrogate-Assisted Evolution** (10-20x fewer backtests) | Evolution | Very High | Medium |
+| 4 | **MAP-Elites Quality-Diversity** archive | Evolution | Very High | Medium |
+| 5 | **Donchian Ensemble** (Zarattini: Sharpe 1.58, CAGR 30%) | TradingView | High | Easy |
+| 6 | **Alpha^2 RL Alpha Discovery** (automates strategy creation) | Academic | Transformative | Med-High |
+| 7 | **Lexicase Selection** (preserves crash specialists) | Evolution | High | Low |
+| 8 | **Fair Value Gap Trading** (60-69% WR, detector exists) | TradingView | High | Easy |
+| 9 | **Lorentzian KNN Classification** (ML in Pine Script) | TradingView | High | Easy |
+| 10 | **MARCD Diffusion CVaR** (MaxDD 9.3% vs 14.1% baseline) | Academic | High | High |
+
+### NEW TRADINGVIEW STRATEGIES (Session #3 — 10 new, no overlap)
+
+| Strategy | WR | Key Insight |
+|----------|----|-------------|
+| Donchian Ensemble (9 lookbacks voting) | Sharpe 1.58 | Multi-lookback consensus + vol-sizing |
+| Lorentzian KNN Classification | Up to 100% | ML distance metric in Pine Script |
+| Shannon Entropy Meta-Filter | +30% Sharpe | Universal filter on any strategy |
+| Fair Value Gap (FVG) Automated | 60-69% | 3-candle gap fill with MTF confirmation |
+| Multi-Oscillator Divergence Confluence | 73-77% | RSI+MACD+Stoch+CCI score ≥2 |
+| Harmonic Patterns (Gartley/Butterfly) | 80% BTC | XABCD Fibonacci ratio validation |
+| Camarilla Pivot Reversal/Breakout | 55-65% | H3/L3 reversal, H4/L4 breakout |
+| Enhanced Wyckoff Spring Detection | 65-75% | Multi-phase volume analysis |
+| Ichimoku 5-Filter System | 55-65% | 5 conditions must align (fix 10% WR baseline) |
+| Elliott Wave Automated Scanner | 50-60% | Confidence-scored wave detection |
+
+### NEW FREE DATA SOURCES (Session #3 — 12 new)
+
+```
+# OPTIONS DATA (institutional-grade, free, no auth)
+Deribit Options:   GET https://www.deribit.com/api/v2/public/get_book_summary_by_currency?currency=BTC&kind=option
+  → Max pain, P/C ratio, IV skew from 1,047+ BTC instruments
+
+# ON-CHAIN ANALYTICS (free GraphQL, 1,247 metrics!)
+Santiment:         POST https://api.santiment.net/graphql
+  → dev_activity, social_volume, exchange_balance, mvrv, holder_distribution, sentiment
+  → 12-month rolling window, no API key needed
+
+# PREDICTION MARKETS
+Polymarket:        GET https://gamma-api.polymarket.com/markets?closed=false&tag=Crypto
+  → Crowd consensus on BTC targets, macro events, regulatory outcomes
+
+# MEMPOOL (real-time Bitcoin)
+Mempool.space:     GET https://mempool.space/api/mempool
+  → TX count, fees, congestion as volatility predictor
+  → GET https://mempool.space/api/v1/fees/recommended
+
+# DEVELOPER ACTIVITY (3-6 month leading indicator)
+GitHub:            GET https://api.github.com/repos/{owner}/{repo}/stats/commit_activity
+  → Track ETH, SOL, AVAX, DOT, SUI, APT core repos
+
+# SEARCH SENTIMENT
+Google Trends:     pip install pytrends (no auth, ~1400 req/4hr)
+  → "buy bitcoin" spike = retail FOMO top; "bitcoin crash" = capitulation bottom
+
+# STABLECOIN BUYING POWER
+DefiLlama SSR:     GET https://stablecoins.llama.fi/stablecoins?includePrices=true
+  → 27 stablecoins, weekly supply changes, SSR ratio
+
+# NFT RISK APPETITE
+CoinGecko NFTs:    GET https://api.coingecko.com/api/v3/nfts/{id}
+  → Blue-chip floor prices as speculation proxy
+
+# ETH NETWORK STRESS
+Etherscan v2 Gas:  GET https://api.etherscan.io/v2/api?chainid=1&module=gastracker&action=gasoracle
+  → Gas spikes = liquidation cascades (no API key needed)
+
+# NEWS SENTIMENT
+CryptoPanic:       GET https://cryptopanic.com/api/v1/posts/?auth_token=FREE_KEY
+  → Aggregated news with bullish/bearish vote data
+```
+
+**Confirmed NOT free (skip):** Arkham Intel, Whale Alert, LunarCrush, Token Terminal, Messari.
+
+### NEW ACADEMIC PAPERS (Session #3 — 12 new)
+
+| Paper | Key Finding | Impact |
+|-------|-------------|--------|
+| Alpha^2 (arXiv:2406.16505) | RL-based formulaic alpha discovery, replaces manual coding | Transformative |
+| MARCD (arXiv:2510.10807) | Diffusion + CVaR: MaxDD 9.3%, GitHub available | Very High |
+| TFT On-Chain Trading (MDPI Systems) | TFT + SOPR/TVL/F&G, attention interpretability | High |
+| CD-NOTS Causal Discovery (arXiv:2312.17375) | Eliminates spurious features from strategies | High |
+| Meta-RL + Game Theory (Applied Intelligence) | Sharpe 2.08-2.45 across 4 markets | High |
+| SAC Portfolio (arXiv:2511.20678) | SAC ~3x returns vs Markowitz | High |
+| LLM+TD3 Sentiment (arXiv:2510.10526) | FinGPT + RL signal fusion | Medium-High |
+| DL VWAP Execution (arXiv:2502.13722) | Direct slippage optimization | Medium |
+| STGP-SATA (Knowledge-Based Systems) | Strongly-typed GP for sentiment+TA | Medium |
+| EMGNN Volatility (Financial Innovation) | Evolving graph structure for vol forecasting | Medium |
+| Adaptive TFT Subseries (Canadian AI 2025) | Subseries regime detection | Medium |
+| Motif GNN (Computational Economics) | Transaction graph motifs for prediction | Medium |
+
+### NEW EVOLUTION PATTERNS (Session #3 — 12 new, with pseudocode)
+
+**Tier 1 — Highest ROI:**
+1. **Surrogate-Assisted Evolution** — kNN/RF pre-screens 1000 candidates, backtests top 50. 10-20x CI savings.
+2. **MAP-Elites** — behavior-indexed archive (holding period × volatility × correlation). Prevents collapse.
+3. **Lexicase Selection** — per-episode parent selection preserves crash/tail specialists.
+4. **Memetic Algorithm** — GA + coordinate descent local search per offspring. 30-50% faster.
+
+**Tier 2 — Architecture Upgrades:**
+5. **Grammatical Evolution** — evolve trading rules as BNF grammar programs (interpretable!)
+6. **Anti-Fragile Design** — Taleb-inspired: fitness = Sharpe + 2×convexity - 3×fragility
+7. **Morphological Development** — strategies start simple, grow complexity over generations
+8. **Portfolio-Level Evolution** — evolve entire portfolios as organisms (directly optimize diversification)
+
+**Tier 3 — Advanced:**
+9. **Cultural Algorithm** — belief space accumulates market wisdom, narrows/widens on regime change
+10. **Symbiotic Evolution** — obligate mutualist strategy pairs (trend-follower + mean-reverter)
+11. **Gene Regulatory Networks** — dynamic component activation based on market context
+12. **Bayesian Optimization** — GP surrogate for hyperparameter tuning (50-100 evals vs 1000+)
+
+### SESSION #3 CROSS-AGENT SYNTHESIS
+
+New themes emerging beyond Session #2:
+1. **Options data is the missing institutional signal** — Deribit max pain + P/C ratio are free and untapped
+2. **Santiment alone provides more metrics than our entire current pipeline** — 1,247 free metrics
+3. **Surrogate models are mandatory at our scale** — 176 strategies × backtests = expensive. Pre-screen first.
+4. **Quality-diversity > quality alone** — MAP-Elites + Lexicase prevent the convergence trap
+5. **Causal discovery prevents curve-fitting** — CD-NOTS validates which features actually cause returns
+6. **Anti-fragile fitness > Sharpe fitness** — strategies that benefit from stress survive regime changes
+
+*Last Updated: 2026-03-14 ~17:00 UTC — Deep Research Session #3*
