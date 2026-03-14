@@ -97,6 +97,25 @@ SYSTEMS: Dict[str, str] = {
     "paper_trading":    "paper_trading/data/active_picks.json",
     "coinglass_strategies": "coinglass_strategies/data/active_picks.json",
     "rl_agent_ppo":     "rl_agent/data/active_picks.json",
+    # ── Spike/Pump/Gainer detection systems (wired 2026-03-13 audit) ──
+    "incubator_gainer":     "incubator/agents/claude_code_01/data/gainer_scores_latest.json",
+    "claude_gainer_st":     "claude_gainer_ml/tracker/short_term_active.json",
+    "rapid_fire":           "rapid_fire_data/active_picks.json",
+    "goldmine_meme":        "data/goldmine/meme_winners.json",
+    "goldmine_stocks":      "data/goldmine/stock_picks.json",
+    "meme_scanner":         "data/meme_scanner_active.json",
+    "live_spike_trader":    "data/spike_trader_active.json",
+    # ── Additional systems from dashboard audit ──
+    "quan_engine":          "quan_engine/data/active_signals.json",
+    "alpha_engine_fast":    "alpha_engine/data/active_picks_fast.json",
+    "multi_asset":          "multi_asset/data/active_picks.json",
+    "multi_asset_institutional": "multi_asset/data/institutional_picks.json",
+    "incubator_battleground": "battleground/data/incubator_signals.json",
+    "agreement_alpha":      "ml_battleground/ensemble_data/agreement_alpha_picks.json",
+    "mega_mutation":        "genome/data/mega_mutation_picks.json",
+    "luxalgo_filters":      "battleground/data/luxalgo_active_picks.json",
+    "chatgpt_combined":     "battleground/data/chatgpt_combined_signals.json",
+    "stocks_competition":   "STOCKS/competition/forward_picks.json",
     # Removed dead systems: kimi_feb17 (no file), fc_crypto_pro (no file),
     # quantum_fusion (no file), crypto_gainer (empty file)
 }
@@ -379,9 +398,11 @@ def _load_json(path: pathlib.Path) -> List[Dict]:
             data = json.load(f)
             if isinstance(data, list):
                 return data
-            # Some systems wrap picks in {"active_picks": [...]}
+            # Some systems wrap picks in {"active_picks": [...]} or similar
             if isinstance(data, dict):
-                for key in ("active_picks", "activePicks", "picks", "signals"):
+                for key in ("active_picks", "activePicks", "picks", "signals",
+                            "top", "winners", "open_picks", "forward_picks",
+                            "open_trades", "forward_signals"):
                     if key in data and isinstance(data[key], list):
                         return data[key]
             return []
@@ -445,6 +466,74 @@ def _normalize_genome_picks(sys_name: str, picks: List[Dict]) -> List[Dict]:
         if "confidence" not in p:
             p["confidence"] = 0.5  # neutral default
         p["confidence"] = min(float(p["confidence"]), 1.0)
+
+        normalized.append(p)
+
+    return normalized
+
+
+# ── Spike/Gainer pick normalizer ──
+# Systems like incubator_gainer, meme_scanner, and goldmine_meme use non-standard
+# field names. This ensures they match the aggregator's expected format.
+_SPIKE_GAINER_SYSTEMS = {
+    "incubator_gainer", "goldmine_meme", "meme_scanner", "live_spike_trader",
+}
+
+def _normalize_spike_gainer_picks(sys_name: str, picks: List[Dict]) -> List[Dict]:
+    """Normalize spike/gainer/meme system picks to standard aggregator format."""
+    if sys_name not in _SPIKE_GAINER_SYSTEMS:
+        return picks
+
+    normalized = []
+    for pick in picks:
+        p = dict(pick)
+
+        # Map 'is_buy' → 'direction' (incubator_gainer format)
+        if "is_buy" in p and "direction" not in p:
+            p["direction"] = "LONG" if p["is_buy"] else "SHORT"
+
+        # Map 'verdict' → 'direction' (meme scanner format)
+        if not p.get("direction") and p.get("verdict"):
+            v = str(p["verdict"]).upper()
+            if "BUY" in v:
+                p["direction"] = "LONG"
+            elif "SELL" in v or "SHORT" in v:
+                p["direction"] = "SHORT"
+
+        # Skip picks without direction
+        if not p.get("direction"):
+            continue
+
+        # Map tp/sl shorthand to full names
+        if "tp" in p and "take_profit" not in p:
+            p["take_profit"] = p["tp"]
+        if "sl" in p and "stop_loss" not in p:
+            p["stop_loss"] = p["sl"]
+
+        # Map 'price' → 'entry_price'
+        if "price" in p and "entry_price" not in p:
+            p["entry_price"] = p["price"]
+
+        # Map 'price_at_signal' → 'entry_price' (meme winners)
+        if "price_at_signal" in p and "entry_price" not in p:
+            p["entry_price"] = float(p["price_at_signal"] or 0)
+
+        # Map 'pair' → 'symbol' (meme winners: SUNDOG_USDT → SUNDOGUSDT)
+        if "pair" in p and "symbol" not in p:
+            p["symbol"] = p["pair"].replace("_", "")
+
+        # Ensure strategy field
+        if not p.get("strategy"):
+            p["strategy"] = sys_name
+
+        # Ensure source_system
+        p["source_system"] = sys_name
+
+        # Confidence normalization (0-1 range)
+        conf = float(p.get("confidence", p.get("composite", p.get("score", 50))))
+        if conf > 1:
+            conf = conf / 100.0
+        p["confidence"] = min(conf, 1.0)
 
         normalized.append(p)
 
@@ -728,6 +817,7 @@ def aggregate() -> List[Dict]:
         full_path = REPO_ROOT / rel_path
         picks = _load_json(full_path)
         picks = _normalize_genome_picks(sys_name, picks)
+        picks = _normalize_spike_gainer_picks(sys_name, picks)
         system_stats[sys_name] = len(picks)
 
         # Skip demoted systems from consensus (they still get loaded for stats)

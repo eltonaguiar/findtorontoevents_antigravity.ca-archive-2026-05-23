@@ -415,8 +415,8 @@ Located in: `incubator/agents/web_ai/crypto_soc_*_a01_v1.py` through `a10_v1.py`
 
 ### Alternative Data (Underexplored)
 - On-chain metrics (whale movements, exchange flows)
-- Social sentiment (Twitter, Reddit, Discord) with NLP
-- Options flow data / implied volatility surface
+- ~~Social sentiment (Twitter, Reddit, Discord) with NLP~~ ✅ **FILLED:** `coinglass_strategies/strategies/news_sentiment.py` (S12-NewsSentiment — CryptoPanic + Fear&Greed)
+- ~~Options flow data / implied volatility surface~~ ✅ **FILLED:** `coinglass_strategies/strategies/options_volatility.py` (S11-OptionsVolatility — Deribit IV + put/call skew)
 - Order book microstructure (real L2/L3 data)
 - Cross-exchange arbitrage signals
 - Liquidation cascade detection
@@ -441,14 +441,17 @@ Located in: `incubator/agents/web_ai/crypto_soc_*_a01_v1.py` through `a10_v1.py`
 - Portfolio-level heat management
 - Drawdown control systems
 - Correlation breakdown detection
-- Portfolio optimization (Markowitz, risk parity)
+- ~~Portfolio optimization (Markowitz, risk parity)~~ ✅ **FILLED:** `coinglass_strategies/strategies/risk_parity.py` (S13-RiskParity — inverse-vol weighting + correlation-adjusted sizing)
 
 ### Exotic (Underexplored)
-- Options strategies for crypto
+- ~~Options strategies for crypto~~ ✅ **FILLED:** S11-OptionsVolatility (see above)
 - Volatility surface arbitrage
-- Calendar spreads
+- ~~Calendar spreads~~ ✅ **FILLED:** `coinglass_strategies/strategies/calendar_spread.py` (S9-CalendarSpread — perp-vs-spot basis z-score)
 - Cross-margin optimization
 - DEX vs CEX arbitrage
+
+### Carry / Term-Structure (NEW — Previously Absent)
+- ~~Funding rate term-structure carry~~ ✅ **FILLED:** `coinglass_strategies/strategies/roll_yield.py` (S10-RollYield — persistent funding regime harvesting)
 
 ---
 

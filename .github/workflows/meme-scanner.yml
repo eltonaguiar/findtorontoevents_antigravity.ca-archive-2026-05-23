@@ -81,3 +81,57 @@ jobs:
             print(f'Unique Pairs: {s.get(\"unique_pairs\",0)}')
             print(f'Scans Run: {s.get(\"total_scans\",0)}')
         " || echo "Stats: $RESULT"
+
+    # Step 5: Export active meme picks to JSON for audit dashboard integration
+    - uses: actions/checkout@v4
+      with:
+        ref: main
+
+    - name: Export meme picks to audit-readable JSON
+      continue-on-error: true
+      run: |
+        mkdir -p data
+        python3 -c "
+        import json, urllib.request, datetime
+
+        # Fetch scan results from PHP API
+        picks = []
+        try:
+            url = 'https://findtorontoevents.ca/findcryptopairs/api/meme_scanner.php?action=scan&key=memescan2026'
+            req = urllib.request.Request(url, headers={'User-Agent': 'AuditBot/1.0'})
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                data = json.loads(resp.read().decode())
+            for w in data.get('winners', []):
+                pair = w.get('pair', '').replace('_USDT', 'USDT').replace('_', '')
+                score = float(w.get('score', 0))
+                picks.append({
+                    'symbol': pair,
+                    'direction': 'LONG',
+                    'confidence': min(score / 100.0, 1.0),
+                    'entry_price': float(w.get('price_at_signal', 0) or 0),
+                    'take_profit': float(w.get('price_at_signal', 0) or 0) * (1 + float(w.get('target_pct', 3)) / 100),
+                    'stop_loss': float(w.get('price_at_signal', 0) or 0) * (1 - float(w.get('risk_pct', 2)) / 100),
+                    'strategy': 'meme_scanner_' + w.get('tier', 'tier1'),
+                    'source_system': 'meme_scanner',
+                    'timestamp': w.get('created_at', datetime.datetime.utcnow().isoformat()),
+                    'verdict': w.get('verdict', ''),
+                    'tier': w.get('tier', ''),
+                })
+        except Exception as e:
+            print(f'Failed to fetch meme scanner data: {e}')
+
+        output = {'picks': picks, 'updated_at': datetime.datetime.utcnow().isoformat(), 'source': 'meme_scanner_php_api'}
+        with open('data/meme_scanner_active.json', 'w') as f:
+            json.dump(output, f, indent=2)
+        print(f'Exported {len(picks)} meme scanner picks to data/meme_scanner_active.json')
+        "
+
+    - name: Commit meme scanner JSON export
+      continue-on-error: true
+      run: |
+        git config --local user.email "meme-scanner@bot"
+        git config --local user.name "Meme Scanner Bot"
+        git add data/meme_scanner_active.json || true
+        git diff --staged --quiet || git commit -m "Meme scanner: export active picks JSON for audit $(date -u '+%Y-%m-%d %H:%M UTC')"
+        git pull --rebase origin main || true
+        git push || echo "Push failed"

@@ -482,6 +482,7 @@ a:hover { text-decoration: underline; }
   <button class="tab-btn" data-tab="active">Active Picks</button>
   <button class="tab-btn" data-tab="closed">Closed Picks</button>
   <button class="tab-btn" data-tab="portfolios">Portfolios</button>
+  <a href="funds.html" class="tab-btn" style="text-decoration:none;color:#fbbf24;display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(251,191,36,0.15),rgba(245,158,11,0.08));border:1px solid rgba(251,191,36,0.3);border-radius:6px;" title="Strategy Funds — BlackRock-inspired system allocation & AUM">🏦 Funds</a>
   <button class="tab-btn" data-tab="dashboards">Dashboards</button>
   <button class="tab-btn" data-tab="systems">Systems</button>
   <button class="tab-btn" data-tab="btvsfwd">BT vs Forward</button>
@@ -494,6 +495,7 @@ a:hover { text-decoration: underline; }
   <button class="tab-btn" data-tab="scoretracker" style="color:var(--yellow)">Score Tracker</button>
   <button class="tab-btn" data-tab="links">Links</button>
 </div>
+
 
 <!-- Strategy History Modal -->
 <div id="strat-history-modal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);z-index:9999;overflow:auto">
@@ -557,7 +559,7 @@ a:hover { text-decoration: underline; }
           <span style="font-size:18px">📋</span>
           <div><strong>Audit Trail</strong><br><span style="color:var(--text-dim)">Historical audit records</span></div>
         </a>
-        <a href="https://findtorontoevents.ca/audit_dashboard/funds.html" target="_blank" style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--bg);border-radius:6px;border:1px solid var(--border)">
+        <a href="https://findtorontoevents.ca/audit/funds.html" target="_blank" style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--bg);border-radius:6px;border:1px solid var(--border)">
           <span style="font-size:18px">🏦</span>
           <div><strong>Fund-of-Funds View</strong><br><span style="color:var(--text-dim)">BlackRock-inspired system allocation &amp; AUM</span></div>
         </a>
@@ -1543,14 +1545,16 @@ function picksTable(picks, cols) {
             ci.opposingSystems.map(os => `<br>&nbsp;&nbsp;• ${os.system.replace(/_/g,' ')} (${os.trades} trades, ${os.wr.toFixed(0)}% WR) → ${ci.oppDir}`).join('') +
             `</div>`;
         }
-        const trustColor = p.trust_tier === 'PROVEN' ? '#22c55e' : p.trust_tier === 'SANDBOX' ? '#eab308' : '#ef4444';
+        const trustColor = p.trust_tier === 'PROVEN' ? '#22c55e' : p.trust_tier === 'RELIABLE' ? '#3b82f6' : p.trust_tier === 'WATCH' ? '#f59e0b' : p.trust_tier === 'UNPROVEN' ? '#ef4444' : p.trust_tier === 'SANDBOX' ? '#eab308' : '#ef4444';
         const trustHtml = `<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px"><span style="color:${trustColor};font-weight:600">${p.trust_tier || 'SANDBOX'}</span> <span style="color:#9ca3af">(${Math.round((p.trust_weight||0.25)*100)}% weight)</span><br><span style="color:#6b7280">${p.trust_reason || ''}</span></div>`;
         const memeHtml = isMeme(p.symbol) ? '<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#f59e0b"><b>MEME COIN</b> — High volatility asset. Wider price swings, thinner liquidity, vulnerable to social media sentiment. Consider: smaller position size, wider stops, faster take-profits.</div>' : '';
         const tooltip = `<div style="min-width:200px">${bar('Strategy',b.strategy||0)}${bar('Signal',b.signal||0)}${bar('Fresh',b.freshness||0)}${bar('Fwd Perf',b.forward||0)}${bar('Consensus',b.consensus||0)}${bar('No-conflict',b.noConflict||0)}${bar('Trust',b.trust||25)}${b.dirPenalty && b.dirPenalty !== 100 ? bar('Regime',b.dirPenalty) : ''}<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#9ca3af">Strategy: FWD WR ${p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1)+'%' : 'n/a'} | PF ${p.strat_fwd_pf != null ? p.strat_fwd_pf.toFixed(2) : 'n/a'} | ${p.strat_health || 'unknown'}<br>Consensus: ${(p.agreement_count||0)} other system${(p.agreement_count||0)!==1?'s':''} agree</div><div style="margin-top:4px;font-size:10px;color:#9ca3af">Recent PnL: ${p.recent_pnl != null ? fmtPct(p.recent_pnl) : '—'}<br>Recent Max DD: ${p.recent_max_dd != null ? fmt(p.recent_max_dd,1)+'%' : '—'}</div>${trustHtml}${conflictHtml}${memeHtml}</div>`;
+        // Conflict warning: coin-flip icon for contested picks + proven opposition warning
+        const coinFlipWarn = ci && p._conflictInfo && p._conflictInfo.myDirCount && p._conflictInfo.opposing ? (() => { const r = p._conflictInfo.myDirCount / (p._conflictInfo.myDirCount + p._conflictInfo.opposing); return r <= 0.55 ? '<span title="\u26d4 COIN FLIP: ' + p._conflictInfo.myDirCount + ' vs ' + p._conflictInfo.opposing + ' systems — do NOT trade this" style="cursor:help;margin-left:2px;font-size:10px">\ud83c\udfb2</span>' : ''; })() : '';
         const warnIcon = ci && ci.provenOpposing > 0 ? '<span title="Proven system(s) oppose this pick!" style="cursor:help;margin-left:2px">\u26a0\ufe0f</span>' : '';
-        const tierBadge = p.trust_tier === 'PROVEN' ? '<span style="font-size:8px;background:#22c55e33;color:#22c55e;border-radius:3px;padding:0 3px;margin-left:2px">P</span>' : p.trust_tier === 'PROBATION' ? '<span style="font-size:8px;background:#ef444433;color:#ef4444;border-radius:3px;padding:0 3px;margin-left:2px">!</span>' : '';
+        const tierBadge = p.trust_tier === 'PROVEN' ? '<span style="font-size:8px;background:#22c55e33;color:#22c55e;border-radius:3px;padding:0 3px;margin-left:2px">P</span>' : p.trust_tier === 'PROBATION' ? '<span style="font-size:8px;background:#ef444433;color:#ef4444;border-radius:3px;padding:0 3px;margin-left:2px">!</span>' : p.trust_tier === 'UNPROVEN' ? '<span style="font-size:8px;background:#ef444433;color:#ef4444;border-radius:3px;padding:0 3px;margin-left:2px;font-weight:700" title="ZERO TRACK RECORD — do not trade">0</span>' : p.trust_tier === 'DEMOTED' ? '<span style="font-size:8px;background:#ef444433;color:#ef4444;border-radius:3px;padding:0 3px;margin-left:2px">\u2716</span>' : '';
         const analyzeBtn = `<span class="ai-analyze-btn" data-pick-id="${p.id || p.symbol + '_' + p.source_system}" title="AI Analysis" style="cursor:pointer;margin-left:3px;font-size:11px;opacity:0.6;transition:opacity 0.2s" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=0.6">🧠</span>`;
-        return `<td class="num" style="position:relative"><span class="score-badge" style="display:inline-flex;align-items:center;gap:3px;background:${color}22;border:1px solid ${color};border-radius:12px;padding:2px 8px;font-weight:700;color:${color};cursor:help;font-size:12px">${s}<span style="font-size:10px;opacity:0.8">${grade}</span>${tierBadge}${warnIcon}</span>${analyzeBtn}<div class="score-tip" style="display:none;position:absolute;z-index:100;top:100%;left:0;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 12px;min-width:220px;box-shadow:0 4px 12px rgba(0,0,0,0.5)">${tooltip}</div></td>`;
+        return `<td class="num" style="position:relative"><span class="score-badge" style="display:inline-flex;align-items:center;gap:3px;background:${color}22;border:1px solid ${color};border-radius:12px;padding:2px 8px;font-weight:700;color:${color};cursor:help;font-size:12px">${s}<span style="font-size:10px;opacity:0.8">${grade}</span>${tierBadge}${warnIcon}${coinFlipWarn}</span>${analyzeBtn}<div class="score-tip" style="display:none;position:absolute;z-index:100;top:100%;left:0;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 12px;min-width:220px;box-shadow:0 4px 12px rgba(0,0,0,0.5)">${tooltip}</div></td>`;
       }
       if (c.key === 'strategy') return `<td>${stratTooltipHtml(v, stratLookup)}</td>`;
       if (c.key === 'asset_class') return `<td>${acBadge(v)}</td>`;
@@ -1628,6 +1632,7 @@ function picksTable(picks, cols) {
           : tierLabel === 'PROBATION' && isKilled ? '<span style="color:#ef4444;font-size:9px;margin-left:3px;background:rgba(239,68,54,0.15);padding:0 4px;border-radius:2px" title="'+tierReason+'">DEAD</span>'
           : tierLabel === 'PROBATION' ? '<span style="color:#f59e0b;font-size:9px;margin-left:3px" title="'+tierReason+'">\u26a0</span>'
           : tierLabel === 'DEMOTED' ? '<span style="color:#ef4444;font-size:9px;margin-left:3px" title="'+tierReason+'">\u2716</span>'
+          : tierLabel === 'UNPROVEN' ? '<span style="color:#ef4444;font-size:9px;margin-left:3px;background:rgba(239,68,54,0.15);padding:0 4px;border-radius:2px" title="'+tierReason+'">0 TRADES</span>'
           : '';
         const wrBadge = sysData && sysData.closed_picks >= 5 ? `<span style="font-size:10px;margin-left:4px;color:${sysData.win_rate>=50?'var(--green)':'var(--red)'};">${fmt(sysData.win_rate)}%</span>` : '';
         // Style killed systems with dimmed/strikethrough text
@@ -1863,8 +1868,14 @@ function getTrustTier(p) {
       if (wr >= 45) return {tier: 'WATCH', w: 0.55, reason: `Auto: ${wr.toFixed(0)}% WR (${sysData.closed_picks} trades) — marginal edge`};
       return {tier: 'SANDBOX', w: 0.40, reason: `Auto: ${wr.toFixed(0)}% WR (${sysData.closed_picks} trades) — below threshold`};
     }
+    // System exists but has <5 closed trades = ZERO TRACK RECORD
+    if (sysData && (sysData.closed_picks || 0) < 5) {
+      const ct = sysData.closed_picks || 0;
+      return {tier: 'UNPROVEN', w: 0.15, reason: `⚠️ ZERO TRACK RECORD: only ${ct} closed trade${ct!==1?'s':''}. No statistical evidence this system works.`};
+    }
   }
-  return {tier: 'SANDBOX', w: 0.35, reason: 'Unproven — insufficient closed trades for auto-trust'};
+  // System not even in D.systems = completely unknown
+  return {tier: 'UNPROVEN', w: 0.10, reason: '🚫 NO DATA: System not found in any dataset. Do not trade based on this signal.'};
 }
 
 function computeScore(p) {
@@ -1893,8 +1904,10 @@ function computeScore(p) {
   const age = p.age_hours ?? 999;
   breakdown.freshness = Math.round(Math.max(0, Math.min(100, age <= 1 ? 100 : age <= 4 ? 85 : age <= 12 ? 65 : age <= 24 ? 45 : age <= 48 ? 25 : 10)));
 
-  // 4. Forward Performance (10%) — actual system results from closed picks
-  let fwdScore = 50; // default neutral
+  // 4. Forward Performance (15%) — actual system results from closed picks
+  //    v90: Unproven systems (0 or <5 closed trades) get 0 instead of 50.
+  //    Users were trading on signals from systems with ZERO track record.
+  let fwdScore = 0; // default: no data = no credit
   if (D.systems) {
     const sys = D.systems.find(s => s.name === p.source_system);
     if (sys && sys.closed_picks >= 5) {
@@ -1902,7 +1915,13 @@ function computeScore(p) {
       const pfScore = Math.min(100, ((sys.profit_factor || 0) - 0.5) * 100); // PF 1.5 = 100
       const expScore = Math.min(100, Math.max(0, ((sys.expectancy || 0) + 5) * 10)); // exp 5% = 100
       fwdScore = Math.round(wrScore * 0.5 + pfScore * 0.3 + expScore * 0.2);
+      // Bonus for large sample sizes (50+ trades = more reliable)
+      if (sys.closed_picks >= 50) fwdScore = Math.min(100, Math.round(fwdScore * 1.1));
+    } else if (sys && sys.closed_picks >= 1) {
+      // 1-4 trades: tiny credit (not enough to trust but some data exists)
+      fwdScore = Math.round(Math.min(30, (sys.win_rate || 0) * 0.5));
     }
+    // else: 0 closed trades = fwdScore stays 0
   }
   breakdown.forward = Math.max(0, Math.min(100, fwdScore));
 
@@ -1910,12 +1929,40 @@ function computeScore(p) {
   const agree = (p.agreement_count ?? 0);
   breakdown.consensus = Math.min(100, agree * 35);
 
-  // 6. No-conflict bonus (10%) — conflicted picks (opposing LONG/SHORT from different systems) get reduced score
-  //    NOTE: Reduced from 20% weight to 10% and softened penalty. Previously this was 20% weight
-  //    AND a separate 0.7x multiplier at the end = ~44% total reduction. That's too harsh.
-  //    Many top picks (BTC, ETH, SOL) naturally have conflicting signals from different systems.
-  //    Now: conflicted picks get 30 (not 0), and no separate multiplier.
-  breakdown.noConflict = p.has_conflict ? 30 : 100;
+  // 6. No-conflict bonus (10%) — conflicted picks get ratio-based penalty
+  //    v90: Now uses conflict RATIO, not just binary flag.
+  //    50/50 split (e.g., 29 SHORT vs 28 LONG) = near-zero score (coin flip)
+  //    80/20 split = minor penalty (clear consensus with some dissent)
+  //    Also: if a PROVEN system opposes this pick's direction, heavier penalty
+  // v91 FIX: Continuous conflict scoring using actual ratio math instead of discrete buckets.
+  // This is critical for BTC (29 SHORT vs 28 LONG = 50.9% agreement = coin flip).
+  // User lost money on BTC because it appeared tradeable despite near-50/50 split.
+  let conflictScore = 100;
+  if (p.has_conflict && p._conflictInfo) {
+    const myCount = p._conflictInfo.myDirCount || 1;
+    const oppCount = p._conflictInfo.opposing || 0;
+    const total = myCount + oppCount;
+    const agreementRatio = total > 0 ? myCount / total : 0.5;
+    // Continuous scoring: maps ratio linearly from coin-flip (0.5) → unanimous (1.0)
+    // agreementRatio=0.5 → score 5 (near-zero, coin flip)
+    // agreementRatio=0.6 → score 25
+    // agreementRatio=0.7 → score 45
+    // agreementRatio=0.8 → score 65
+    // agreementRatio=0.9 → score 85
+    // agreementRatio=1.0 → score 100 (unanimous)
+    if (agreementRatio <= 0.55) {
+      conflictScore = 5; // COIN FLIP — hard floor. 45-55% split = no signal.
+    } else {
+      conflictScore = Math.round(Math.max(5, (agreementRatio - 0.5) * 200));
+    }
+    // Extra penalty if PROVEN system (100+ trades) opposes this direction
+    if (p._conflictInfo.provenOpposing > 0) {
+      conflictScore = Math.round(conflictScore * 0.5); // 50% haircut (was 60%)
+    }
+  } else if (p.has_conflict) {
+    conflictScore = 20; // Fallback for conflict without ratio data
+  }
+  breakdown.noConflict = conflictScore;
 
   // 7. Direction bias penalty — penalize LONG-only systems in bearish/choppy regimes
   // Uses _marketRegime computed in renderPicks from aggregate PnL of active picks
@@ -2082,12 +2129,14 @@ function renderPicks() {
     if (p.has_conflict && _conflictDetails[p.symbol]) {
       const myDir = (p.direction || '').toUpperCase();
       const oppDir = myDir === 'LONG' ? 'SHORT' : 'LONG';
+      const mySystems = (_conflictDetails[p.symbol][myDir] || []);
       const opposingSystems = (_conflictDetails[p.symbol][oppDir] || []);
       // Check if any opposing system has 100+ trades (proven)
       const provenOpposing = opposingSystems.filter(s => s.trades >= 100);
       p._conflictInfo = {
         myDir,
         oppDir,
+        myDirCount: mySystems.length,
         opposing: opposingSystems.length,
         opposingSystems: opposingSystems.slice(0, 5), // top 5 for tooltip
         provenOpposing: provenOpposing.length,

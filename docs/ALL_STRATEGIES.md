@@ -20,7 +20,7 @@ This document is the **single source of truth** for every trading strategy in th
   6. [Alpha Engine — Event-Driven (8)](#6-alpha-engine--event-driven-8)
   7. [KIMI Rise of the Claw — Crypto Acceleration (10)](#7-kimi-rise-of-the-claw--crypto-acceleration-10)
   8. [KIMI Rise of the Claw — Proven Crypto/Forex (14)](#8-kimi-rise-of-the-claw--proven-cryptoforex-14)
-  9. [Coinglass DNA Bundle (8)](#9-coinglass-dna-bundle-8)
+  9. [Coinglass DNA Bundle (13)](#9-coinglass-dna-bundle-13)
   10. [ML Battleground — 5 Systems](#10-ml-battleground--5-trading-systems)
   11. [Crypto ML Edge](#11-crypto-ml-edge)
   12. [Mercury2 Ensemble](#12-mercury2-ensemble)
@@ -337,8 +337,13 @@ This document is the **single source of truth** for every trading strategy in th
 | 6 | S6-FundingConfluence | `strategies/funding_confirmation.py` |
 | 7 | S7-SentimentComposite | `strategies/sentiment_index.py` |
 | 8 | S8-SpikeDetector | `strategies/spike_detection.py` |
+| 9 | S9-CalendarSpread | `strategies/calendar_spread.py` — **NEW** Futures basis mean-reversion (perp-vs-spot z-score) |
+| 10 | S10-RollYield | `strategies/roll_yield.py` — **NEW** Funding rate term-structure carry harvesting |
+| 11 | S11-OptionsVolatility | `strategies/options_volatility.py` — **NEW** Deribit IV + put/call skew signals |
+| 12 | S12-NewsSentiment | `strategies/news_sentiment.py` — **NEW** CryptoPanic news + Fear&Greed confluence |
+| 13 | S13-RiskParity | `strategies/risk_parity.py` — **NEW** Inverse-vol risk parity + momentum scoring |
 
-**Data failover:** Binance Futures → Coinglass public → OKX public
+**Data failover:** Binance Futures → Coinglass public → OKX public → Deribit (options) → CryptoPanic (news)
 
 ---
 
