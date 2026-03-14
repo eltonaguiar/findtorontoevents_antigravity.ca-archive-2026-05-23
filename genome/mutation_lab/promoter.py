@@ -481,6 +481,18 @@ def run_promoter(results_dir: str = ".", output_path: str = None) -> dict:
             logger.info("PROMOTE: Trusted genome mutations ran but no picks generated (filters working)")
     except Exception as e:
         logger.warning(f"PROMOTE: Trusted genome mutations failed (non-fatal): {e}")
+
+    # Run Antigravity V2 restricted mutations (category-locked, backtest-proven)
+    try:
+        from genome.mutation_lab.antigravity_v2_restricted import generate_live_picks as run_ag_restricted
+        ag_picks, _ = run_ag_restricted()
+        if ag_picks:
+            live_picks.extend(ag_picks)
+            logger.info(f"PROMOTE: Added {len(ag_picks)} Antigravity V2 restricted picks")
+        else:
+            logger.info("PROMOTE: Antigravity V2 restricted ran but no picks generated (conditions not met)")
+    except Exception as e:
+        logger.warning(f"PROMOTE: Antigravity V2 restricted failed (non-fatal): {e}")
     logger.info(f"PROMOTE: Total live picks: {len(live_picks)}")
 
     # Validate picks
