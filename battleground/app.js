@@ -1453,7 +1453,7 @@ ${trades.length > 0 ? `<div style="display:grid;grid-template-columns:repeat(4,1
   if (trades.length) {
     html += `<h4 class="audit-section-title">Closed Trades (Realized)</h4>
 <table class="audit-table">
-<thead><tr><th>Dir</th><th>Entry $</th><th>Exit $</th><th>P/L %</th><th>Reason</th><th>Entry Time</th><th>Exit Time</th><th>Bars</th></tr></thead>
+<thead><tr><th>Symbol</th><th>Dir</th><th>Entry $</th><th>Exit $</th><th>P/L %</th><th>Reason</th><th>Entry Time</th><th>Exit Time</th><th>Bars</th></tr></thead>
 <tbody>`;
     const sorted = [...trades].sort((a, b) =>
       String(b.exit_time || "").localeCompare(String(a.exit_time || "")),
@@ -1470,6 +1470,7 @@ ${trades.length > 0 ? `<div style="display:grid;grid-template-columns:repeat(4,1
             ? "badge-failed"
             : "badge-validating";
       html += `<tr>
+<td style="font-weight:600">${t.symbol || t.pair || "BTCUSDT"}</td>
 <td class="metric-value ${dirClass}">${dir.includes("LONG") || dir.includes("BUY") ? "LONG" : "SHORT"}</td>
 <td>${fmtPrice(t.entry_price)}</td>
 <td>${fmtPrice(t.exit_price)}</td>
@@ -1701,7 +1702,7 @@ function showBundleAudit(bundleId) {
   if (allTrades.length) {
     html += `<h4 class="audit-section-title">Closed Trades (${allTrades.length})</h4>
 <table class="audit-table">
-<thead><tr><th>Strategy</th><th>Dir</th><th>Entry $</th><th>Exit $</th><th>P/L %</th><th>Reason</th><th>Entry Time</th><th>Exit Time</th><th>Bars</th></tr></thead>
+<thead><tr><th>Strategy</th><th>Symbol</th><th>Dir</th><th>Entry $</th><th>Exit $</th><th>P/L %</th><th>Reason</th><th>Entry Time</th><th>Exit Time</th><th>Bars</th></tr></thead>
 <tbody>`;
     const sorted = [...allTrades].sort((a, b) => String(b.exit_time || "").localeCompare(String(a.exit_time || "")));
     for (const t of sorted) {
@@ -1711,6 +1712,7 @@ function showBundleAudit(bundleId) {
       const reasonBadge = t.exit_reason === "TP" ? "badge-passed" : t.exit_reason === "SL" ? "badge-failed" : "badge-validating";
       html += `<tr>
 <td style="font-size:.65rem">${(t._strategy || "").replace(/_/g, " ")}</td>
+<td style="font-weight:600">${t.symbol || t.pair || "BTCUSDT"}</td>
 <td class="metric-value ${dirClass}">${dir.includes("LONG") || dir.includes("BUY") ? "LONG" : "SHORT"}</td>
 <td>${fmtPrice(t.entry_price)}</td>
 <td>${fmtPrice(t.exit_price)}</td>

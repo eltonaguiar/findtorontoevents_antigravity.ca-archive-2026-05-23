@@ -456,46 +456,6 @@ def run_promoter(results_dir: str = ".", output_path: str = None) -> dict:
     except Exception as e:
         logger.warning(f"PROMOTE: Super mutations failed (non-fatal): {e}")
 
-<<<<<<< Updated upstream
-    # Run KIMI supplemental mutations on current market data
-    try:
-        from genome.mutation_lab.kimi_supplemental_mutations import run_all as run_kimi_supplemental
-        kimi_result = run_kimi_supplemental(interval="1h", limit=300)
-        kimi_picks = kimi_result.get("picks", [])
-        if kimi_picks:
-            live_picks.extend(kimi_picks)
-            logger.info(f"PROMOTE: Added {len(kimi_picks)} KIMI supplemental mutation picks")
-        else:
-            logger.info("PROMOTE: KIMI supplemental mutations ran but no picks generated (filters working)")
-    except Exception as e:
-        logger.warning(f"PROMOTE: KIMI supplemental mutations failed (non-fatal): {e}")
-
-    # Run trusted genome mutations (regime/vol-adaptive strategies)
-    try:
-        from genome.mutation_lab.trusted_genome_mutations import run_all as run_trusted_genome
-        trusted_result = run_trusted_genome(interval="1h", limit=300)
-        trusted_picks = trusted_result.get("picks", [])
-        if trusted_picks:
-            live_picks.extend(trusted_picks)
-            logger.info(f"PROMOTE: Added {len(trusted_picks)} trusted genome mutation picks")
-        else:
-            logger.info("PROMOTE: Trusted genome mutations ran but no picks generated (filters working)")
-    except Exception as e:
-        logger.warning(f"PROMOTE: Trusted genome mutations failed (non-fatal): {e}")
-
-    # Run Antigravity V2 restricted mutations (category-locked, backtest-proven)
-    try:
-        from genome.mutation_lab.antigravity_v2_restricted import generate_live_picks as run_ag_restricted
-        ag_picks, _ = run_ag_restricted()
-        if ag_picks:
-            live_picks.extend(ag_picks)
-            logger.info(f"PROMOTE: Added {len(ag_picks)} Antigravity V2 restricted picks")
-        else:
-            logger.info("PROMOTE: Antigravity V2 restricted ran but no picks generated (conditions not met)")
-    except Exception as e:
-        logger.warning(f"PROMOTE: Antigravity V2 restricted failed (non-fatal): {e}")
-=======
->>>>>>> Stashed changes
     logger.info(f"PROMOTE: Total live picks: {len(live_picks)}")
 
     # Validate picks
