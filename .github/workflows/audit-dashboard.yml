@@ -178,6 +178,15 @@ jobs:
                       ftp.storbinary("STOR funds.html", f)
                   print(f"Uploaded {fn.stat().st_size} bytes to findtorontoevents.ca/audit/funds.html")
 
+              # Deploy AI picks pages
+              ftp.cwd(f"/{SITE_ROOT}/audit")
+              for page in ["kimi_top_picks.html", "antigravity_picks.html", "portfolio_history.html"]:
+                  p = Path(f"audit_dashboard/{page}")
+                  if p.exists():
+                      with open(p, "rb") as f:
+                          ftp.storbinary(f"STOR {page}", f)
+                      print(f"Uploaded {p.stat().st_size} bytes to findtorontoevents.ca/audit/{page}")
+
               # Also deploy all-dashboards.html to investments/
               dash = Path("investments/all-dashboards.html")
               if dash.exists():

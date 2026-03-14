@@ -5296,30 +5296,38 @@ function renderAIBattle() {
     let html = '';
     const agentStats = agents.map((a, i) => {
       const picks = normalizePicks(results[i], a.parser);
-      let totalPnl = 0, realizedPnl = 0, wins = 0, losses = 0, active = 0;
+      let totalPnlPct = 0, wins = 0, losses = 0, active = 0, pickCount = 0;
       picks.forEach(p => {
         const live = livePrices[p.symbol];
-        if (live && p.entry) {
-          const isShort = (p.dir || '').toUpperCase().includes('SHORT');
+        const isShort = (p.dir || '').toUpperCase().includes('SHORT');
+        if (p.outcome === 'TP_HIT') {
+          // Use realized P/L% from data, not live price
+          const closedPnl = p.pnl_pct || (p.tp && p.entry ? (isShort ? ((p.entry - p.tp) / p.entry * 100) : ((p.tp - p.entry) / p.entry * 100)) : 0);
+          p._livePnl = closedPnl;
+          wins++; pickCount++; totalPnlPct += closedPnl;
+        } else if (p.outcome === 'SL_HIT') {
+          const closedPnl = p.pnl_pct || (p.sl && p.entry ? (isShort ? ((p.entry - p.sl) / p.entry * 100) : ((p.sl - p.entry) / p.entry * 100)) : 0);
+          p._livePnl = closedPnl;
+          losses++; pickCount++; totalPnlPct += closedPnl;
+        } else if (live && p.entry) {
           const pnl = isShort ? ((p.entry - live) / p.entry * 100) : ((live - p.entry) / p.entry * 100);
           p._livePnl = pnl;
-          if (p.outcome === 'TP_HIT') { wins++; realizedPnl += (p.realized_usd || 0); }
-          else if (p.outcome === 'SL_HIT') { losses++; }
-          else { active++; totalPnl += pnl; }
+          active++; pickCount++; totalPnlPct += pnl;
         }
       });
-      return {agent: a, picks, totalPnl, realizedPnl, wins, losses, active};
+      const avgPnlPct = pickCount > 0 ? totalPnlPct / pickCount : 0;
+      return {agent: a, picks, avgPnlPct, totalPnlPct, wins, losses, active, pickCount};
     });
-    agentStats.sort((a, b) => (b.realizedPnl + b.totalPnl) - (a.realizedPnl + a.totalPnl));
+    // Sort by avg P/L% per pick (not $ amount)
+    agentStats.sort((a, b) => b.avgPnlPct - a.avgPnlPct);
     html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:20px">';
     agentStats.forEach((s, i) => {
       const medal = i === 0 ? '1st' : i === 1 ? '2nd' : i === 2 ? '3rd' : i === 3 ? '4th' : '5th';
       html += '<div style="background:rgba(255,255,255,0.03);border:2px solid ' + s.agent.color + (i === 0 ? '' : '44') + ';border-radius:10px;padding:14px;text-align:center' + (i === 0 ? ';box-shadow:0 0 15px ' + s.agent.color + '33' : '') + '">';
       html += '<div style="font-size:11px;color:' + s.agent.color + ';font-weight:700;text-transform:uppercase;letter-spacing:1px">' + medal + '</div>';
       html += '<div style="font-size:18px;font-weight:700;color:' + s.agent.color + ';margin:4px 0">' + s.agent.name + '</div>';
-      if (s.realizedPnl) html += '<div style="font-size:13px;color:var(--green)">Realized: +$' + s.realizedPnl.toFixed(2) + '</div>';
-      html += '<div style="font-size:13px;color:' + (s.totalPnl >= 0 ? 'var(--green)' : 'var(--red)') + '">Unrealized: ' + (s.totalPnl >= 0 ? '+' : '') + s.totalPnl.toFixed(2) + '%</div>';
-      html += '<div style="font-size:11px;color:var(--text-dim);margin-top:4px">W:' + s.wins + ' L:' + s.losses + ' A:' + s.active + '</div>';
+      html += '<div style="font-size:15px;font-weight:700;color:' + (s.avgPnlPct >= 0 ? 'var(--green)' : 'var(--red)') + ';margin:4px 0">Avg P/L: ' + (s.avgPnlPct >= 0 ? '+' : '') + s.avgPnlPct.toFixed(2) + '%</div>';
+      html += '<div style="font-size:11px;color:var(--text-dim);margin-top:4px">' + s.pickCount + ' picks \u2022 W:' + s.wins + ' L:' + s.losses + ' A:' + s.active + '</div>';
       html += '</div>';
     });
     html += '</div>';
@@ -5335,7 +5343,8 @@ function renderAIBattle() {
       s.picks.forEach((p, i) => {
         const live = livePrices[p.symbol];
         const isShort = (p.dir || '').toUpperCase().includes('SHORT');
-        const pnl = live && p.entry ? (isShort ? ((p.entry - live) / p.entry * 100) : ((live - p.entry) / p.entry * 100)) : null;
+        // For closed picks, use the pre-calculated P/L (not live price)
+        const pnl = (p.outcome === 'TP_HIT' || p.outcome === 'SL_HIT') ? p._livePnl : (live && p.entry ? (isShort ? ((p.entry - live) / p.entry * 100) : ((live - p.entry) / p.entry * 100)) : null);
         const fmt = v => !v ? '\u2014' : v < 0.01 ? v.toFixed(6) : v < 1 ? v.toFixed(4) : v < 100 ? v.toFixed(2) : v < 10000 ? v.toFixed(1) : v.toLocaleString(undefined, {maximumFractionDigits: 0});
         let statusText = p.outcome === 'TP_HIT' ? 'TP HIT' : p.outcome === 'SL_HIT' ? 'SL HIT' : p.status || 'ACTIVE';
         let statusColor = p.outcome === 'TP_HIT' ? 'var(--green)' : p.outcome === 'SL_HIT' ? 'var(--red)' : pnl > 0 ? 'var(--green)' : pnl < 0 ? 'var(--orange)' : 'var(--text-dim)';
@@ -5349,7 +5358,8 @@ function renderAIBattle() {
         html += '<td style="font-weight:600">' + (p.symbol || '').replace('USDT', '') + '</td>';
         html += '<td style="color:' + dirColor + ';font-weight:600">' + (p.dir || '?') + '</td>';
         html += '<td class="num">' + fmt(p.entry) + '</td>';
-        html += '<td class="num" style="color:' + pnlColor + ';font-weight:600">' + (live ? fmt(live) : '\u2014') + '</td>';
+        const displayPrice = (p.outcome === 'TP_HIT') ? p.tp : (p.outcome === 'SL_HIT') ? p.sl : live;
+        html += '<td class="num" style="color:' + pnlColor + ';font-weight:600">' + (displayPrice ? fmt(displayPrice) : '\u2014') + '</td>';
         html += '<td class="num" style="color:var(--green)">' + fmt(p.tp) + '</td>';
         html += '<td class="num" style="color:var(--red)">' + fmt(p.sl) + '</td>';
         html += '<td class="num" style="color:' + pnlColor + ';font-weight:700">' + pnlStr + '</td>';
