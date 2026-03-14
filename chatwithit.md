@@ -387,4 +387,67 @@ Both Grok and Mercury/Kilo independently identified the same top priorities:
 3. **On-chain data integration** (both cite whale flow / exchange netflow)
 4. **Correlation-aware risk management** (both flag portfolio-level gaps)
 
-*Last Updated: 2026-03-14 09:45 UTC*
+---
+
+## Free Data Sources Research (2026-03-14 10:00 UTC)
+
+TradingView added 67 on-chain indicators for 500+ tokens. Combined with free APIs, here's what we can pull:
+
+### Immediately Actionable (FREE, no auth or cheap)
+
+| Source | Data | Cost | Integration |
+|--------|------|------|------------|
+| `tradingview-screener` (PyPI) | 3000+ fields: active addresses, transfer volume, network fees, fundamentals | FREE | `pip install tradingview-screener` |
+| Binance API | Funding rates, OI, liquidations, order book | FREE | Already integrated |
+| blockchain.info | BTC hash rate, TX volume, NVT | FREE | Already used in `onchain_strategies.py` |
+| Alternative.me | Fear & Greed | FREE | Already integrated |
+| FRED | Fed balance sheet, RRP, TGA | FREE | Already used (Hayes liquidity) |
+| Whale Alert | Large transaction monitoring | Free tier | REST API, easy integration |
+| CryptoQuant | Exchange netflow, whale deposits, miner flows | Free tier | REST API |
+
+### Paid but High Value
+
+| Source | Data | Cost | Expected Lift |
+|--------|------|------|--------------|
+| CoinGlass | Funding rates, OI, liquidation heatmaps (80+ endpoints) | $29/mo | +15% WR (derivatives) |
+| Glassnode | MVRV, SOPR, whale clustering, HODL waves | $29/mo+ | +12% (on-chain) |
+| LunarCrush | Social sentiment, influencer tracking | Free tier | +10% (sentiment) |
+
+### Priority Implementation: `tradingview-screener`
+This is the biggest bang-for-buck. Free access to TradingView's fundamental data including on-chain metrics. Can pull active addresses, transfer volumes, network fees for 500+ tokens and feed directly into our regime detector and strategy scoring.
+
+---
+
+## Mercury / Kilo Code — Exploration Ideas & Quick Wins (2026-03-14)
+
+### Consolidated Action Items (from 4 rounds of feedback)
+
+**Immediate (this week):**
+1. Order-book imbalance score → feed into ML ranker
+2. ML ranker integration: `conviction = base_conviction * ml_score * regime_score`
+3. Correlation-adjusted position sizing (`numpy.corrcoef`)
+4. `tradingview-screener` integration for free on-chain data
+5. Bootstrap CI for win-rate validation (10,000 resamples)
+
+**Mid-term (1-2 weeks):**
+6. Sentiment layer via LunarCrush/Twitter API
+7. Multi-timeframe consensus (5m/15m/1h agreement)
+8. Dynamic trailing ATR stop-loss
+9. Liquidity-weighted ATR: `atr_liq = atr * (volume / avg_volume)`
+10. Meta-learning ensemble stacking ML ranker + mutations + KIMI selector
+
+**Long-term (1-3 months):**
+11. Unified data lake (Parquet) for TA + orderbook + on-chain + sentiment + macro
+12. Feature store versioning (`feature_store/` with git tags)
+13. Model zoo (LightGBM/XGBoost/NN stacking)
+14. SHAP explainability dashboard
+15. Mean-variance portfolio optimization via `cvxpy`
+
+### Key Open Questions from Mercury
+- Does orderbook imbalance >60% correlate with Williams %R and ATR?
+- What is OOS AUC when ML ranker trains on last 6 months of closed_picks.json?
+- Does majority vote (3/5 systems agree) stabilize WR across regimes?
+- Impact of regime-weighted Kelly (0.5x when ADX < 20) on long-term CAGR?
+- Bootstrap CI: does Battleground stay >60% WR across all regimes?
+
+*Last Updated: 2026-03-14 10:00 UTC*
