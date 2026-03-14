@@ -2,8 +2,8 @@ name: Crypto Winner Scanner — Auto Scan
 
 on:
   schedule:
-    # Every 15 minutes — scan 600+ pairs, find momentum winners
-    - cron: '*/15 * * * *'
+    # Scan (was */15 — */6h + weekly triggers below are sufficient, saves ~2880 min/month)
+    # - cron: '*/15 * * * *'
     # Every 6 hours — resolve past signals, measure actual win rates
     - cron: '0 */6 * * *'
     # Weekly — self-learning: analyze which score tiers/factors actually win

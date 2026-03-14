@@ -2,8 +2,8 @@ name: "Daily Feed Summary"
 
 on:
   schedule:
-    # Every 10 minutes — keeps cached feed fresh for instant bot responses
-    - cron: '*/10 * * * *'
+    # Every 30 min (was */10 — feed summaries don't need 10min granularity)
+    - cron: '*/30 * * * *'
   workflow_dispatch:
 
 permissions:
