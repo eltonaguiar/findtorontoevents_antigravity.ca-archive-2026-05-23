@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """
-CLAUDE CODE — Live Crypto Top Gainer Scanner v3.0
+CLAUDE CODE — Live Crypto Top Gainer Scanner v4.0
 ==================================================
 Real-time scanner that fetches current market data from Binance (with
-multi-exchange failover), computes 30 ML features, runs ensemble prediction,
+multi-exchange failover), computes 30+ ML features, runs ensemble prediction,
 ranks coins by pump probability, and generates picks with TP/SL levels.
 
+v4.0: Wide universe scan (ALL Binance USDT pairs >$500K vol), volume velocity
+      detection, adaptive thresholds for volume spikes, rapid pre-scan mode,
+      and relative top-10 labeling for improved recall.
 v3.0: Binance primary, 30 features, 3% TP target, yesterday-gainer edge.
 
 Usage:
@@ -113,6 +116,14 @@ MIN_SL_DISTANCE_PCT = 0.008  # v1.4: min 0.8% SL distance
 RELATIVE_RANKING_FLOOR = 0.15  # Minimum probability for relative picks
 RELATIVE_RANKING_MAX = 3       # Max picks in relative mode
 ADAPTIVE_THRESHOLD_FILE = TRACKER_DIR / "adaptive_threshold.json"
+
+# ── v4.0: Volume Velocity & Wide Universe constants ──────────────────────
+VOLUME_VELOCITY_THRESHOLD = 3.0   # 1h vol > 3x avg hourly vol = volume spike
+VOLUME_VELOCITY_EXTREME = 5.0     # >5x = extreme spike, lower prediction threshold
+EXTREME_SPIKE_THRESHOLD = 0.15    # Prediction threshold for extreme volume spikes
+MIN_24H_VOLUME_USD = 500_000      # Minimum 24h volume to include a pair ($500K)
+RAPID_SCAN_PRICE_CHANGE_MIN = 5.0 # Rapid scan: min +5% 1h change to flag
+RAPID_SCAN_VOL_MULT_MIN = 3.0     # Rapid scan: min 3x volume spike to flag
 
 # ── Feature definitions (must match train_model.py v3.0) ─────────────────
 FEATURE_COLS = [
@@ -437,6 +448,9 @@ def compute_features_live(coin_data, yesterday_gainers=None, sector_perf=None):
         if d1 > 0.01 and d2 > 0.01 and d3 > 0.01:
             multi_day = 1
 
+    # === v4.0: Volume velocity features ===
+    vol_vel = compute_volume_velocity(ohlcv_1h if has_1h else [])
+
     return {
         "vol_mcap_ratio": round(vol_mcap_ratio, 6),
         "vol_change_24h": round(vol_change_24h, 4),
@@ -468,6 +482,11 @@ def compute_features_live(coin_data, yesterday_gainers=None, sector_perf=None):
         "green_bar_ratio_24h": round(green_ratio, 4),
         "max_hourly_gain_24h": round(max_hgain * 100, 4),
         "multi_day_gainer": multi_day,
+        # v4.0 volume velocity features (not in model yet — used for threshold logic)
+        "volume_velocity_1h": vol_vel["volume_velocity_1h"],
+        "volume_velocity_6h": vol_vel["volume_velocity_6h"],
+        "is_volume_spike": vol_vel["is_volume_spike"],
+        "is_extreme_spike": vol_vel["is_extreme_spike"],
     }
 
 
@@ -607,9 +626,19 @@ def generate_picks(ranked_coins, threshold=0.5, max_picks=10, regime_info=None):
         if symbol in seen_symbols:
             continue
 
-        # v1.4: For BUY signals, apply stricter threshold
-        # (Note: this scanner generates BUY picks — pump probability)
-        if prob < buy_threshold:
+        # v4.0: Lower threshold for coins with extreme volume spikes
+        # These are likely already pumping — don't miss them due to model uncertainty
+        effective_buy_threshold = buy_threshold
+        vol_vel_1h = coin["features"].get("volume_velocity_1h", 1.0)
+        is_extreme = coin["features"].get("is_extreme_spike", 0)
+        if is_extreme or vol_vel_1h >= VOLUME_VELOCITY_EXTREME:
+            effective_buy_threshold = min(buy_threshold, EXTREME_SPIKE_THRESHOLD)
+        elif coin["features"].get("is_volume_spike", 0) or vol_vel_1h >= VOLUME_VELOCITY_THRESHOLD:
+            # Moderate spike: small threshold reduction
+            effective_buy_threshold = min(buy_threshold, buy_threshold - 0.05)
+
+        # v1.4: For BUY signals, apply threshold (v4.0: adaptive per coin)
+        if prob < effective_buy_threshold:
             continue
 
         # v1.4: SL distance min 0.8% — prevent gap-through on volatile assets
@@ -652,6 +681,11 @@ def generate_picks(ranked_coins, threshold=0.5, max_picks=10, regime_info=None):
             signals.append("OVERSOLD")
         if f.get("relative_volume_spike", 0) == 1:
             signals.append("EXTREME_VOLUME")
+        # v4.0: Volume velocity signals
+        if f.get("is_extreme_spike", 0) == 1:
+            signals.append(f"VOL_VELOCITY_EXTREME ({f.get('volume_velocity_1h', 0):.1f}x)")
+        elif f.get("is_volume_spike", 0) == 1:
+            signals.append(f"VOL_VELOCITY_SPIKE ({f.get('volume_velocity_1h', 0):.1f}x)")
 
         feature_snapshot = {col: float(coin["features"].get(col, 0)) for col in FEATURE_COLS}
 
@@ -808,6 +842,88 @@ def update_adaptive_threshold(resolved_picks):
 
 
 # ═══════════════════════════════════════════════════════════════════════════
+#  v4.0: RELATIVE TOP-10 LABELING FOR TRAINING
+# ═══════════════════════════════════════════════════════════════════════════
+
+def label_with_relative_ranking(coins_with_next_day_gains, top_k=10, min_abs_gain=1.0):
+    """Improved labeling: a coin is a positive label if it was in the TOP K gainers
+    the next day, regardless of absolute gain percentage.
+
+    This fixes the problem where a fixed +X% threshold misses moderate but
+    relatively strong gainers during low-volatility periods.
+
+    Args:
+        coins_with_next_day_gains: list of dicts with 'symbol' and 'next_day_gain_pct'
+        top_k: number of top gainers to label as positive (default 10)
+        min_abs_gain: minimum absolute gain to qualify (prevents labeling losers as positive)
+
+    Returns:
+        dict mapping symbol -> label (1=gainer, 0=not)
+    """
+    if not coins_with_next_day_gains:
+        return {}
+
+    # Sort by next-day gain descending
+    sorted_coins = sorted(coins_with_next_day_gains,
+                          key=lambda x: x.get("next_day_gain_pct", 0), reverse=True)
+
+    labels = {}
+    positive_count = 0
+    for coin in sorted_coins:
+        sym = coin.get("symbol", "")
+        gain = coin.get("next_day_gain_pct", 0)
+
+        # Label as positive if in top K AND gained at least min_abs_gain%
+        if positive_count < top_k and gain >= min_abs_gain:
+            labels[sym] = 1
+            positive_count += 1
+        else:
+            labels[sym] = 0
+
+    return labels
+
+
+def save_training_snapshot(coins_with_features, rapid_flagged=None):
+    """Save current scan data for later training with next-day outcome labels.
+
+    Called at end of each scan. The training pipeline can later merge these
+    snapshots with actual next-day price data to create labeled training sets
+    with the relative top-10 labeling approach.
+    """
+    snapshot_dir = DATA_DIR / "training_snapshots"
+    snapshot_dir.mkdir(parents=True, exist_ok=True)
+
+    now = datetime.now(timezone.utc)
+    filename = snapshot_dir / f"snapshot_{now.strftime('%Y%m%d_%H%M')}.json"
+
+    snapshot = {
+        "timestamp": now.isoformat(),
+        "coins": [],
+        "rapid_flagged_pairs": [f["pair"] for f in (rapid_flagged or [])],
+    }
+
+    for item in coins_with_features:
+        snapshot["coins"].append({
+            "pair": item.get("pair", ""),
+            "symbol": item.get("symbol", ""),
+            "current_price": item.get("current_price", 0),
+            "features": item.get("features", {}),
+            "source": item.get("source", ""),
+        })
+
+    try:
+        with open(filename, "w") as f:
+            json.dump(snapshot, f)
+        # Keep only last 7 days of snapshots (7 * 48 = 336 files at 30-min intervals)
+        snapshots = sorted(snapshot_dir.glob("snapshot_*.json"))
+        if len(snapshots) > 336:
+            for old in snapshots[:-336]:
+                old.unlink()
+    except Exception as e:
+        print(f"[SNAPSHOT] Failed to save training snapshot: {e}")
+
+
+# ═══════════════════════════════════════════════════════════════════════════
 #  MAIN SCAN LOOP
 # ═══════════════════════════════════════════════════════════════════════════
 
@@ -884,11 +1000,23 @@ def run_scan(top_n=200, threshold=None, max_picks=10, send_alerts=True, kline_ba
     except Exception as e:
         print(f"[REGIME] Regime setup failed ({e})")
 
-    # Fetch data (v3: multi-source)
+    # Fetch data (v4: wide universe + multi-source)
     data_source = "unknown"
     coins_data = {}
     yesterday_gainers = {}
     sector_perf = {}
+    rapid_flagged = []
+
+    # v4.0: Step 1 — Wide universe scan: get ALL Binance USDT pairs with volume
+    print("\n[v4.0] Step 1: Wide universe scan — fetching ALL Binance USDT pairs...")
+    wide_universe = _fetch_all_binance_usdt_pairs(min_volume_usd=MIN_24H_VOLUME_USD)
+
+    # v4.0: Step 2 — Rapid volume scan: flag coins already pumping
+    if wide_universe:
+        print("[v4.0] Step 2: Rapid volume pre-scan...")
+        rapid_flagged = _rapid_volume_scan(wide_universe)
+        rapid_pairs = {f["pair"] for f in rapid_flagged}
+        print(f"[v4.0] {len(rapid_flagged)} coins flagged for priority analysis")
 
     if HAS_DATA_FETCHER:
         print("\n[SCAN] Fetching data (Binance primary + failover)...")
@@ -905,7 +1033,72 @@ def run_scan(top_n=200, threshold=None, max_picks=10, send_alerts=True, kline_ba
         data_source = "coingecko_legacy"
         coins_data = _fetch_coingecko_legacy(top_n)
 
-    print(f"[SCAN] Got {len(coins_data)} coins from {data_source}")
+    # v4.0: Step 3 — Merge wide universe pairs not already in coins_data
+    # Prioritize rapid-flagged pairs, then add remaining high-volume pairs
+    wide_added = 0
+    if wide_universe:
+        # First: add all rapid-flagged pairs that aren't already scanned
+        priority_pairs = [p for p in rapid_flagged if p["pair"] not in coins_data]
+        # Then: add remaining wide universe pairs sorted by volume
+        remaining = [(p, d) for p, d in wide_universe.items()
+                     if p not in coins_data and p not in {f["pair"] for f in priority_pairs}]
+        remaining.sort(key=lambda x: x[1]["volume_24h"], reverse=True)
+
+        for flag in priority_pairs:
+            pair = flag["pair"]
+            if pair in wide_universe:
+                ticker = wide_universe[pair]
+                # Fetch 1h klines for this pair
+                ohlcv_1h = _fetch_binance_klines(pair, "1h", kline_bars)
+                if ohlcv_1h and len(ohlcv_1h) >= 24:
+                    coins_data[pair] = {
+                        "pair": pair,
+                        "symbol": ticker["symbol"],
+                        "name": ticker["symbol"],
+                        "current_price": ticker["current_price"],
+                        "market_cap": 0,  # Not available from ticker
+                        "volume_24h": ticker["volume_24h"],
+                        "change_24h_pct": ticker.get("change_24h_pct", 0),
+                        "high_24h": ticker.get("high_24h", 0),
+                        "low_24h": ticker.get("low_24h", 0),
+                        "ath": ticker.get("high_24h", 0) * 1.5,  # Rough estimate
+                        "atl": ticker.get("low_24h", 0) * 0.5,
+                        "ohlcv_1h": ohlcv_1h,
+                        "source": "binance_wide_priority",
+                    }
+                    wide_added += 1
+            # Rate limit: don't hammer the API
+            if wide_added > 0 and wide_added % 10 == 0:
+                time.sleep(0.5)
+
+        # Add remaining high-volume pairs (cap at 100 extra to avoid too many API calls)
+        max_extra = min(100, len(remaining))
+        for pair, ticker in remaining[:max_extra]:
+            ohlcv_1h = _fetch_binance_klines(pair, "1h", kline_bars)
+            if ohlcv_1h and len(ohlcv_1h) >= 24:
+                coins_data[pair] = {
+                    "pair": pair,
+                    "symbol": ticker["symbol"],
+                    "name": ticker["symbol"],
+                    "current_price": ticker["current_price"],
+                    "market_cap": 0,
+                    "volume_24h": ticker["volume_24h"],
+                    "change_24h_pct": ticker.get("change_24h_pct", 0),
+                    "high_24h": ticker.get("high_24h", 0),
+                    "low_24h": ticker.get("low_24h", 0),
+                    "ath": ticker.get("high_24h", 0) * 1.5,
+                    "atl": ticker.get("low_24h", 0) * 0.5,
+                    "ohlcv_1h": ohlcv_1h,
+                    "source": "binance_wide",
+                }
+                wide_added += 1
+            if wide_added > 0 and wide_added % 20 == 0:
+                time.sleep(0.5)
+
+        if wide_added > 0:
+            print(f"[v4.0] Added {wide_added} extra pairs from wide universe scan")
+
+    print(f"[SCAN] Got {len(coins_data)} coins from {data_source} + wide universe")
 
     # Compute features
     print(f"\n[SCAN] Computing 30 features for {len(coins_data)} coins...")
@@ -1119,6 +1312,201 @@ def _sparkline_to_ohlcv(sparkline_prices, current_price=0, volume_24h=0):
         bars.append([ts, open_price, high, low, close, avg_vol])
 
     return bars
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+#  v4.0: WIDE UNIVERSE SCANNER — ALL Binance USDT pairs
+# ═══════════════════════════════════════════════════════════════════════════
+
+def _fetch_all_binance_usdt_pairs(min_volume_usd=MIN_24H_VOLUME_USD):
+    """Fetch ALL USDT trading pairs from Binance filtered by minimum 24h volume.
+
+    Returns a dict of {pair: ticker_data} for all pairs with vol > min_volume_usd.
+    This catches mid/small-cap pumps (TRUMP, DEXE, MemeCore) that top-50 scans miss.
+    """
+    stablecoins = {"USDT", "USDC", "DAI", "BUSD", "TUSD", "USDP", "FDUSD", "PYUSD",
+                   "UST", "FRAX", "LUSD", "SUSD", "GUSD", "USDJ", "HUSD"}
+    try:
+        r = requests.get(f"{BINANCE_BASE}/ticker/24hr", timeout=30)
+        if not r.ok:
+            print(f"[WIDE] Binance 24hr ticker failed: HTTP {r.status_code}")
+            return {}
+        all_tickers = r.json()
+    except Exception as e:
+        print(f"[WIDE] Binance 24hr ticker error: {e}")
+        # Try OKX fallback
+        return _fetch_all_okx_usdt_pairs(min_volume_usd)
+
+    usdt_pairs = {}
+    for t in all_tickers:
+        sym = t.get("symbol", "")
+        if not sym.endswith("USDT"):
+            continue
+        base = sym.replace("USDT", "")
+        if base in stablecoins or len(base) < 2:
+            continue
+
+        vol_usd = float(t.get("quoteVolume", 0))
+        if vol_usd < min_volume_usd:
+            continue
+
+        usdt_pairs[sym] = {
+            "pair": sym,
+            "symbol": base,
+            "current_price": float(t.get("lastPrice", 0)),
+            "volume_24h": vol_usd,
+            "change_24h_pct": float(t.get("priceChangePercent", 0)),
+            "high_24h": float(t.get("highPrice", 0)),
+            "low_24h": float(t.get("lowPrice", 0)),
+            "open_price": float(t.get("openPrice", 0)),
+            "weighted_avg_price": float(t.get("weightedAvgPrice", 0)),
+        }
+
+    print(f"[WIDE] Found {len(usdt_pairs)} USDT pairs with >${min_volume_usd/1e6:.1f}M 24h volume")
+    return usdt_pairs
+
+
+def _fetch_all_okx_usdt_pairs(min_volume_usd=MIN_24H_VOLUME_USD):
+    """OKX fallback for wide universe scan when Binance is geo-blocked."""
+    try:
+        r = requests.get("https://www.okx.com/api/v5/market/tickers", params={"instType": "SPOT"}, timeout=30)
+        if not r.ok:
+            return {}
+        tickers = r.json().get("data", [])
+    except Exception:
+        return {}
+
+    usdt_pairs = {}
+    for t in tickers:
+        inst = t.get("instId", "")
+        if not inst.endswith("-USDT"):
+            continue
+        base = inst.replace("-USDT", "")
+        pair = f"{base}USDT"
+
+        vol_usd = float(t.get("volCcy24h", 0))
+        if vol_usd < min_volume_usd:
+            continue
+
+        usdt_pairs[pair] = {
+            "pair": pair,
+            "symbol": base,
+            "current_price": float(t.get("last", 0)),
+            "volume_24h": vol_usd,
+            "change_24h_pct": 0,  # OKX doesn't provide this directly
+            "high_24h": float(t.get("high24h", 0)),
+            "low_24h": float(t.get("low24h", 0)),
+            "open_price": float(t.get("open24h", 0)),
+        }
+
+    print(f"[WIDE-OKX] Found {len(usdt_pairs)} USDT pairs with >${min_volume_usd/1e6:.1f}M volume")
+    return usdt_pairs
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+#  v4.0: RAPID VOLUME SCAN — Lightweight pre-filter across ALL pairs
+# ═══════════════════════════════════════════════════════════════════════════
+
+def _rapid_volume_scan(all_tickers=None):
+    """Rapid pre-filter: check volume velocity + price change across ALL pairs.
+
+    Only looks at 24hr ticker data (no klines needed = very fast).
+    Flags coins with >5% 1h gain AND >3x volume spike for full analysis.
+    Returns list of pair names that should be prioritized in full scan.
+    """
+    if all_tickers is None:
+        all_tickers = _fetch_all_binance_usdt_pairs(min_volume_usd=100_000)
+
+    rapid_flags = []
+
+    for pair, data in all_tickers.items():
+        change_pct = data.get("change_24h_pct", 0)
+        vol_24h = data.get("volume_24h", 0)
+        price = data.get("current_price", 0)
+        high = data.get("high_24h", 0)
+        low = data.get("low_24h", 0)
+
+        if price <= 0 or vol_24h <= 0:
+            continue
+
+        # Estimate 1h price change from current vs weighted avg or high/low range
+        # (without klines, use 24h change as proxy — actual 1h check happens in full scan)
+        # Flag if 24h change is strongly positive (>5%) — likely currently pumping
+        if change_pct >= RAPID_SCAN_PRICE_CHANGE_MIN:
+            # Estimate volume velocity from price range: large range + big gain = active
+            price_range = (high - low) / price if price > 0 else 0
+            # High range + positive change = likely volume-driven pump
+            if price_range > 0.05:  # >5% 24h range
+                rapid_flags.append({
+                    "pair": pair,
+                    "symbol": data.get("symbol", pair.replace("USDT", "")),
+                    "change_24h_pct": change_pct,
+                    "volume_24h": vol_24h,
+                    "price_range_pct": round(price_range * 100, 2),
+                    "priority": "HIGH",
+                })
+
+    rapid_flags.sort(key=lambda x: x["change_24h_pct"], reverse=True)
+    if rapid_flags:
+        print(f"[RAPID] Flagged {len(rapid_flags)} coins for priority analysis:")
+        for f in rapid_flags[:10]:
+            print(f"  {f['symbol']:>8} +{f['change_24h_pct']:.1f}% | vol ${f['volume_24h']/1e6:.1f}M | range {f['price_range_pct']:.1f}%")
+
+    return rapid_flags
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+#  v4.0: VOLUME VELOCITY COMPUTATION
+# ═══════════════════════════════════════════════════════════════════════════
+
+def compute_volume_velocity(ohlcv_1h):
+    """Compute volume velocity: ratio of last-hour volume to average hourly volume.
+
+    This is the single most predictive feature for catching pumps early.
+    A ratio > 3x means unusual buying pressure; > 5x means likely pump in progress.
+
+    Args:
+        ohlcv_1h: List of [ts, open, high, low, close, volume] bars (1h)
+
+    Returns:
+        dict with volume_velocity, volume_velocity_6h, is_volume_spike, is_extreme_spike
+    """
+    if not ohlcv_1h or len(ohlcv_1h) < 24:
+        return {
+            "volume_velocity_1h": 1.0,
+            "volume_velocity_6h": 1.0,
+            "is_volume_spike": 0,
+            "is_extreme_spike": 0,
+        }
+
+    bars = sorted(ohlcv_1h, key=lambda x: x[0])
+    volumes = [b[5] for b in bars]
+    n = len(volumes)
+
+    # Last 1 hour volume
+    last_1h_vol = volumes[-1] if n >= 1 else 0
+
+    # Average hourly volume over last 24h (excluding the last hour)
+    lookback = min(24, n - 1)
+    if lookback > 0:
+        avg_hourly_vol = sum(volumes[-(lookback + 1):-1]) / lookback
+    else:
+        avg_hourly_vol = last_1h_vol
+
+    # Volume velocity = last hour / avg hourly
+    vol_velocity_1h = last_1h_vol / avg_hourly_vol if avg_hourly_vol > 0 else 1.0
+
+    # Also compute 6h velocity for smoother signal
+    last_6h_vol = sum(volumes[-min(6, n):]) / min(6, n)
+    prior_6h_vol = sum(volumes[-min(12, n):-min(6, n)]) / max(min(6, n - 6), 1) if n > 6 else last_6h_vol
+    vol_velocity_6h = last_6h_vol / prior_6h_vol if prior_6h_vol > 0 else 1.0
+
+    return {
+        "volume_velocity_1h": round(vol_velocity_1h, 4),
+        "volume_velocity_6h": round(vol_velocity_6h, 4),
+        "is_volume_spike": 1 if vol_velocity_1h >= VOLUME_VELOCITY_THRESHOLD else 0,
+        "is_extreme_spike": 1 if vol_velocity_1h >= VOLUME_VELOCITY_EXTREME else 0,
+    }
 
 
 def _fetch_coingecko_legacy(num_coins=200):

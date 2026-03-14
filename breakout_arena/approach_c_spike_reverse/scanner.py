@@ -1,12 +1,19 @@
 """
 Approach C: Spike Reverse-Engineering Scanner
-Identifies pre-spike patterns in BTC and enters when current conditions match.
+Identifies pre-spike patterns across top crypto assets and enters when
+current conditions match historical spike archetypes.
 
-Core concept: Analyze what happens BEFORE big BTC moves (>3% in 4h). Build a
+Core concept: Analyze what happens BEFORE big moves (>3% in 4h). Build a
 pattern library of pre-spike conditions. In real-time, match current market state
 against spike archetypes. Enter when pattern similarity is high.
 
-Target: 30-100 high-conviction trades/year (only big moves).
+v2.0 adds:
+  - Top 20 liquid altcoins (ETH, SOL, XRP, etc.)
+  - Meme coin rapid-scan tier (TRUMP, PEPE, BONK, etc.) with wider params
+  - CoinGecko trending integration for confidence boost
+  - ATR-based SL (2x ATR), mid-TP trailing stop, wider tolerances
+
+Target: 50-150 high-conviction trades/year across all assets.
 
 Run: python breakout_arena/approach_c_spike_reverse/scanner.py [--dry-run]
 """
@@ -20,7 +27,7 @@ import time
 import requests
 import numpy as np
 import pandas as pd
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass, asdict, field
 from datetime import datetime, timezone, timedelta
 from typing import Optional
 
@@ -36,33 +43,93 @@ DASHBOARD_PATH = os.path.join(DATA_DIR, "dashboard.json")
 SPIKE_HISTORY_PATH = os.path.join(DATA_DIR, "spike_history.json")
 
 SYSTEM_NAME = "approach_c_spike_reverse"
-VERSION = "1.0.0"
+VERSION = "2.0.0"
 EST = timezone(timedelta(hours=-5))
 
 # ---------------------------------------------------------------------------
-# Cost model  (BTC-only: 0.25% round-trip)
+# Asset tiers
 # ---------------------------------------------------------------------------
-ROUND_TRIP_COST_PCT = 0.25  # percent
+
+# Tier 1: Large caps — original BTC + top 20 liquid pairs
+TIER1_SYMBOLS = [
+    "BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "DOGEUSDT",
+    "ADAUSDT", "AVAXUSDT", "LINKUSDT", "DOTUSDT", "MATICUSDT",
+    "NEARUSDT", "SUIUSDT", "APTUSDT", "OPUSDT", "ARBUSDT",
+    "INJUSDT", "TIAUSDT", "SEIUSDT", "FETUSDT", "RENDERUSDT",
+    "TAOUSDT",
+]
+
+# Tier 2: Meme coins — higher volatility, different parameters
+MEME_SYMBOLS = [
+    "TRUMPUSDT", "DEXEUSDT", "BONKUSDT", "PEPEUSDT", "WIFUSDT",
+    "FLOKIUSDT", "SHIBUSDT",
+]
+
+ALL_SYMBOLS = TIER1_SYMBOLS + MEME_SYMBOLS
+
+# Per-tier configuration
+TIER1_CONFIG = {
+    "spike_threshold_pct": 3.0,
+    "kline_interval": "4h",
+    "kline_limit": 500,
+    "min_volume_ratio": 1.2,
+    "sl_atr_multiplier": 2.0,      # v2: was 1.5, widened to reduce stop-outs
+    "tp_magnitude_scale": 0.90,
+    "trail_activate_pct": 3.0,
+    "trail_from_hwm_pct": 4.0,
+    "max_hold_hours": 48,
+    "round_trip_cost_pct": 0.25,
+}
+
+MEME_CONFIG = {
+    "spike_threshold_pct": 5.0,     # memes move bigger — need higher bar
+    "kline_interval": "2h",         # shorter lookback for fast movers
+    "kline_limit": 500,
+    "min_volume_ratio": 5.0,        # require 5x avg volume for meme confirmation
+    "sl_atr_multiplier": 2.5,       # wider SL for meme volatility
+    "tp_magnitude_scale": 0.80,     # slightly more conservative TP
+    "trail_activate_pct": 5.0,      # activate trailing later (memes whipsaw)
+    "trail_from_hwm_pct": 6.0,      # wider trail for meme volatility
+    "max_hold_hours": 24,           # shorter hold — memes fade fast
+    "round_trip_cost_pct": 0.30,    # higher cost (wider spreads on memes)
+}
+
+def _get_tier_config(symbol: str) -> dict:
+    """Return the appropriate config for a symbol's tier."""
+    if symbol in MEME_SYMBOLS:
+        return MEME_CONFIG
+    return TIER1_CONFIG
+
+def _get_tier_name(symbol: str) -> str:
+    """Return tier label for logging."""
+    if symbol in MEME_SYMBOLS:
+        return "MEME"
+    return "TIER1"
+
+# ---------------------------------------------------------------------------
+# Cost model
+# ---------------------------------------------------------------------------
+ROUND_TRIP_COST_PCT = 0.25  # default; overridden per-tier in pick creation
 
 # ---------------------------------------------------------------------------
 # Risk management constants
 # ---------------------------------------------------------------------------
 MAX_CONCURRENT = 999        # TESTING SPRINT: was 2, uncapped to evaluate spike picks
-MAX_DRAWDOWN = 0.20         # 20% circuit breaker (was 10% — too tight, 3 correlated losses locked system)
+MAX_DRAWDOWN = 0.20         # 20% circuit breaker
 STARTING_EQUITY = 10_000.0
 MIN_RR = 2.0                # higher bar -- we wait for big moves
-TRAIL_ACTIVATE_PCT = 3.0    # activate trailing at +3%
-TRAIL_FROM_HWM_PCT = 4.0    # trail 4% from HWM (wide for spike continuation)
-MAX_HOLD_HOURS = 48         # 2 days max hold (was 96 -- tighter to prevent stale picks)
+TRAIL_ACTIVATE_PCT = 3.0    # default; overridden per-tier
+TRAIL_FROM_HWM_PCT = 4.0    # default; overridden per-tier
+MAX_HOLD_HOURS = 48         # default; overridden per-tier
 
 # ---------------------------------------------------------------------------
 # Spike detection thresholds
 # ---------------------------------------------------------------------------
-SPIKE_THRESHOLD_PCT = 3.0   # minimum 4h candle move to count as "spike"
+SPIKE_THRESHOLD_PCT = 3.0   # default; overridden per-tier
 PRE_SPIKE_LOOKBACK = 20     # bars before spike to extract pattern
 ARCHETYPE_MATCH_THRESHOLD = 0.60   # minimum score to consider
 SIGNAL_MATCH_THRESHOLD = 0.65      # minimum to generate signal
-MIN_VOLUME_RATIO = 1.2             # volume must be above average
+MIN_VOLUME_RATIO = 1.2             # default; overridden per-tier
 
 # ---------------------------------------------------------------------------
 # Binance REST helpers
@@ -730,17 +797,22 @@ def _compute_tp_sl(
     atr_val: float,
     expected_magnitude: float,
     sr_levels: list[SRLevel],
+    tier_config: Optional[dict] = None,
 ) -> tuple[float, float, str]:
     """
     TP: based on archetype's average spike magnitude.
-    SL: 1.5x ATR (tight -- expecting fast move).
+    SL: 2.0x ATR (v2: widened from 1.5x to reduce premature stop-outs).
     Min 2.0:1 R:R.
     """
-    # TP from expected magnitude (slightly conservative: 90% of avg)
-    tp_pct = expected_magnitude * 0.90 / 100.0
+    cfg = tier_config or TIER1_CONFIG
+    tp_scale = cfg.get("tp_magnitude_scale", 0.90)
+    sl_mult = cfg.get("sl_atr_multiplier", 2.0)
 
-    # SL at 1.5x ATR
-    sl_dist = 1.5 * atr_val
+    # TP from expected magnitude
+    tp_pct = expected_magnitude * tp_scale / 100.0
+
+    # SL at ATR multiplier (v2: default 2.0x, memes 2.5x)
+    sl_dist = sl_mult * atr_val
 
     if direction == "BUY":
         tp = entry * (1 + tp_pct)
@@ -830,26 +902,42 @@ def _record_pnl(pick: dict):
 
 
 def validate_active_picks(active: list[dict]) -> tuple[list[dict], list[dict]]:
-    """Check active picks against live prices. Returns (still_active, newly_closed)."""
+    """Check active picks against live prices. Returns (still_active, newly_closed).
+    v2: per-symbol price fetch + per-tier trailing parameters + mid-TP trailing lock."""
     if not active:
         return [], []
 
-    price_data = _fetch_live_price("BTCUSDT")
-    if not price_data:
-        print("  [ERROR] Could not fetch live price from ANY source — active picks will have stale prices")
-        return active, []
-
-    current = price_data["price"]
     now = datetime.now(timezone.utc)
     still_active = []
     newly_closed = []
 
+    # Cache prices per symbol to avoid redundant API calls
+    price_cache: dict[str, Optional[dict]] = {}
+
     for pick in active:
+        symbol = pick.get("symbol", "BTCUSDT")
         entry = pick["entry_price"]
         tp = pick["take_profit"]
         sl = pick["stop_loss"]
         signal = pick.get("signal_type", "BUY")
         opened_at = datetime.fromisoformat(pick["timestamp"])
+
+        # Fetch price (cached per symbol)
+        if symbol not in price_cache:
+            price_cache[symbol] = _fetch_live_price(symbol)
+        price_data = price_cache[symbol]
+        if not price_data:
+            print(f"  [ERROR] Could not fetch live price for {symbol} — keeping pick active")
+            still_active.append(pick)
+            continue
+
+        current = price_data["price"]
+
+        # Per-tier config
+        cfg = _get_tier_config(symbol)
+        trail_activate = cfg.get("trail_activate_pct", TRAIL_ACTIVATE_PCT)
+        trail_from_hwm = cfg.get("trail_from_hwm_pct", TRAIL_FROM_HWM_PCT)
+        max_hold = cfg.get("max_hold_hours", MAX_HOLD_HOURS)
 
         # High-water mark
         if signal == "BUY":
@@ -860,7 +948,7 @@ def validate_active_picks(active: list[dict]) -> tuple[list[dict], list[dict]]:
 
         # Expiry
         hours_held = (now - opened_at).total_seconds() / 3600
-        if hours_held > MAX_HOLD_HOURS:
+        if hours_held > max_hold:
             pick["exit_price"] = current
             pick["exit_reason"] = "expiry"
             pick["closed_at"] = now.isoformat()
@@ -868,19 +956,40 @@ def validate_active_picks(active: list[dict]) -> tuple[list[dict], list[dict]]:
             newly_closed.append(pick)
             continue
 
-        # Trailing stop
+        # --- v2: Mid-TP trailing stop ---
+        # When price reaches 50% of TP distance, move SL to breakeven + 0.5%
+        if signal == "BUY":
+            tp_dist = tp - entry
+            progress = (current - entry) / tp_dist if tp_dist > 0 else 0
+            if progress >= 0.50 and not pick.get("mid_tp_locked"):
+                breakeven_sl = entry * 1.005  # lock in 0.5% profit
+                if breakeven_sl > sl:
+                    sl = breakeven_sl
+                    pick["stop_loss"] = round(sl, 2)
+                    pick["mid_tp_locked"] = True
+        else:
+            tp_dist = entry - tp
+            progress = (entry - current) / tp_dist if tp_dist > 0 else 0
+            if progress >= 0.50 and not pick.get("mid_tp_locked"):
+                breakeven_sl = entry * 0.995
+                if breakeven_sl < sl:
+                    sl = breakeven_sl
+                    pick["stop_loss"] = round(sl, 2)
+                    pick["mid_tp_locked"] = True
+
+        # Trailing stop (activates after trail_activate_pct gain from entry)
         if signal == "BUY":
             unrealized_pct = (hwm - entry) / entry * 100
-            if unrealized_pct > TRAIL_ACTIVATE_PCT:
-                trail_level = hwm * (1 - TRAIL_FROM_HWM_PCT / 100)
+            if unrealized_pct > trail_activate:
+                trail_level = hwm * (1 - trail_from_hwm / 100)
                 if trail_level > sl:
                     sl = trail_level
                     pick["stop_loss"] = round(sl, 2)
                     pick["trailing_active"] = True
         else:
             unrealized_pct = (entry - hwm) / entry * 100
-            if unrealized_pct > TRAIL_ACTIVATE_PCT:
-                trail_level = hwm * (1 + TRAIL_FROM_HWM_PCT / 100)
+            if unrealized_pct > trail_activate:
+                trail_level = hwm * (1 + trail_from_hwm / 100)
                 if trail_level < sl:
                     sl = trail_level
                     pick["stop_loss"] = round(sl, 2)
