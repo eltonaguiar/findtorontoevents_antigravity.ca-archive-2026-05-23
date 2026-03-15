@@ -1,32 +1,9 @@
 {
   "system": "Spike Reverse-Engineering",
   "version": "2.0.0",
-  "updated": "2026-03-15T17:51:34.276566+00:00",
-  "updated_est": "2026-03-15 12:51 PM EST",
+  "updated": "2026-03-15T18:21:45.423882+00:00",
+  "updated_est": "2026-03-15 01:21 PM EST",
   "active_picks": [
-    {
-      "symbol": "BTCUSDT",
-      "signal_type": "BUY",
-      "entry_price": 71099.9,
-      "take_profit": 74707.67,
-      "stop_loss": 69296.01,
-      "risk_reward": 2.0,
-      "confidence": 0.6841,
-      "archetype_match": "Momentum Continuation",
-      "archetype_score": 0.6841,
-      "expected_magnitude_pct": 5.0,
-      "tp_sl_method": "spike_archetype",
-      "timestamp": "2026-03-13T17:55:01.177850+00:00",
-      "timestamp_est": "2026-03-13 12:55 PM EST",
-      "system": "approach_c_spike_reverse",
-      "version": "1.0.0",
-      "fear_greed": 15,
-      "funding_rate": 0.0,
-      "current_price": 71576.0,
-      "unrealized_pnl_pct": 0.6696,
-      "pick_reason": "Spike archetype: Momentum Continuation (score=0.68, mag=5.0%) | R:R 2.0 | F&G=15 | Funding=0.0000",
-      "hwm": 71888.1
-    },
     {
       "symbol": "BTCUSDT",
       "signal_type": "BUY",
@@ -45,21 +22,21 @@
       "version": "1.0.0",
       "fear_greed": 15,
       "funding_rate": 0.0,
-      "current_price": 71576.0,
-      "unrealized_pnl_pct": 0.8823,
+      "current_price": 71742.3,
+      "unrealized_pnl_pct": 1.1167,
       "pick_reason": "Spike archetype: S/R Cascade (score=0.72, mag=5.5%) | R:R 2.0 | F&G=15 | Funding=0.0000",
       "hwm": 71888.1
     }
   ],
   "stats": {
-    "trades": 4,
-    "wins": 0,
+    "trades": 5,
+    "wins": 1,
     "losses": 4,
-    "win_rate": 0.0,
-    "avg_win_pct": 0,
+    "win_rate": 0.2,
+    "avg_win_pct": 0.6535,
     "avg_loss_pct": -3.2247,
-    "total_pnl_pct": -12.8989,
-    "sharpe": -18.78,
+    "total_pnl_pct": -12.2454,
+    "sharpe": -11.22,
     "max_dd": 0.1234
   },
   "equity_curve": [
@@ -67,9 +44,10 @@
     9603.960000000001,
     9221.261401920001,
     8791.310867794078,
-    8765.71936185793
+    8765.71936185793,
+    8823.00333788767
   ],
-  "total_closed": 4,
+  "total_closed": 5,
   "recent_closed": [
     {
       "symbol": "BTCUSDT",
@@ -186,43 +164,72 @@
       "gross_pnl_pct": -0.0411,
       "net_pnl_pct": -0.2911,
       "cost_pct": 0.25
+    },
+    {
+      "symbol": "BTCUSDT",
+      "signal_type": "BUY",
+      "entry_price": 71099.9,
+      "take_profit": 74707.67,
+      "stop_loss": 69296.01,
+      "risk_reward": 2.0,
+      "confidence": 0.6841,
+      "archetype_match": "Momentum Continuation",
+      "archetype_score": 0.6841,
+      "expected_magnitude_pct": 5.0,
+      "tp_sl_method": "spike_archetype",
+      "timestamp": "2026-03-13T17:55:01.177850+00:00",
+      "timestamp_est": "2026-03-13 12:55 PM EST",
+      "system": "approach_c_spike_reverse",
+      "version": "1.0.0",
+      "fear_greed": 15,
+      "funding_rate": 0.0,
+      "current_price": 71576.0,
+      "unrealized_pnl_pct": 0.6696,
+      "pick_reason": "Spike archetype: Momentum Continuation (score=0.68, mag=5.0%) | R:R 2.0 | F&G=15 | Funding=0.0000",
+      "hwm": 71888.1,
+      "exit_price": 71742.3,
+      "exit_reason": "expiry",
+      "closed_at": "2026-03-15T18:21:44.133211+00:00",
+      "gross_pnl_pct": 0.9035,
+      "net_pnl_pct": 0.6535,
+      "cost_pct": 0.25
     }
   ],
   "current_pattern": {
-    "volatility_compression": 0.6967,
+    "volatility_compression": 0.7198,
     "volume_buildup": 0.338,
-    "price_range_squeeze": 1.9593,
-    "trend_momentum": 0.004861,
-    "rsi_position": 58.33,
-    "sr_proximity": 0.416,
+    "price_range_squeeze": 1.8965,
+    "trend_momentum": 0.005115,
+    "rsi_position": 59.79,
+    "sr_proximity": 0.6798,
     "funding_rate": 0.0,
     "candle_pattern": 0.5545
   },
   "archetype_analysis": [
     {
       "archetype": "Squeeze Breakout",
-      "score": 0.6635,
+      "score": 0.6903,
       "expected_direction": "BUY",
       "expected_magnitude": 4.5,
       "threshold": 0.65
     },
     {
       "archetype": "Momentum Continuation",
-      "score": 0.6687,
+      "score": 0.6869,
       "expected_direction": "BUY",
       "expected_magnitude": 5.0,
       "threshold": 0.65
     },
     {
       "archetype": "Capitulation Reversal",
-      "score": 0.4649,
+      "score": 0.4225,
       "expected_direction": "BUY",
       "expected_magnitude": 6.0,
       "threshold": 0.65
     },
     {
       "archetype": "S/R Cascade",
-      "score": 0.7512,
+      "score": 0.6739,
       "expected_direction": "BUY",
       "expected_magnitude": 5.5,
       "threshold": 0.65
