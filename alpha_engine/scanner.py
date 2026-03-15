@@ -115,9 +115,15 @@ try:
 except ImportError:
     pass
 
+# Keltner Evolved: genetically evolved compression-expansion variants (genome evolution)
+try:
+    from keltner_evolved import KELTNER_EVOLVED_STRATEGIES
+except ImportError:
+    KELTNER_EVOLVED_STRATEGIES = {}
+
 
 VERSION = "1.2"
-STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES)
+STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES)
 
 
 # ---------------------------------------------------------------------------
@@ -842,6 +848,9 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     # Advanced strategies (dip amplifiers, quant overlays)
     if strategy_filter in ("all", "crypto") and ADVANCED_STRATEGIES:
         strategies.update(ADVANCED_STRATEGIES)
+    # Keltner Evolved: genetically evolved variants (sandbox)
+    if strategy_filter in ("all", "crypto") and KELTNER_EVOLVED_STRATEGIES:
+        strategies.update(KELTNER_EVOLVED_STRATEGIES)
 
     # Load disabled strategies and direction restrictions from auto-tuner
     disabled = set()
@@ -1673,7 +1682,7 @@ def main():
         print(f"  Saved {len(all_closed)} closed picks to {closed_picks_path}")
 
         # Update strategy_performance.json with forward_trades, forward_wr, and net_wr
-        all_strategies = set(CRYPTO_STRATEGIES.keys()) | set(FOREX_STRATEGIES.keys()) | set(EQUITY_STRATEGIES.keys()) | set(ADVANCED_STRATEGIES.keys())
+        all_strategies = set(CRYPTO_STRATEGIES.keys()) | set(FOREX_STRATEGIES.keys()) | set(EQUITY_STRATEGIES.keys()) | set(ADVANCED_STRATEGIES.keys()) | set(KELTNER_EVOLVED_STRATEGIES.keys())
         strat_perf = {}
         for strat_name in all_strategies:
             stats = db.compute_strategy_stats(strat_name)
