@@ -1,0 +1,420 @@
+"""
+DNA Mutations — Crossover strategies from tournament winners
+============================================================
+These are hybrid strategies that combine the entry logic of one proven
+strategy with the exit/filter logic of another. Think of it like
+breeding: take the best trait from each parent.
+
+Tournament data shows:
+- DOT SHORT is the most consistent winner across all rounds
+- ConnorsRSI has 75.7% WR on SPY (proven backtest)
+- Williams %R + SMA filter has 81% WR (KIMI uses it)
+- Mixed direction portfolios (long + short) beat all-one-direction
+- TVL inflows from DefiLlama predicted the R3 bounce that killed all shorts
+
+Mutations:
+1. connors_williams_hybrid — ConnorsRSI entry + Williams %R exit timing
+2. tvl_weighted_momentum — Use TVL inflows to decide long vs short
+3. anti_consensus_contrarian — If all signals agree, fade the consensus
+"""
+
+from __future__ import annotations
+
+import time
+from datetime import datetime, timezone
+
+import numpy as np
+
+try:
+    import pandas as pd
+except ImportError:
+    pd = None
+
+# ── Helpers (same as crypto_strategies.py) ──────────────────────────
+
+def _now_iso():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _smart_round(price):
+    if price >= 1000:
+        return round(price, 2)
+    elif price >= 1:
+        return round(price, 4)
+    elif price >= 0.01:
+        return round(price, 6)
+    return round(price, 8)
+
+
+def _rsi(close, period=14):
+    """Calculate RSI from a pandas Series."""
+    delta = close.diff()
+    gain = delta.where(delta > 0, 0.0)
+    loss = -delta.where(delta < 0, 0.0)
+    avg_gain = gain.rolling(window=period, min_periods=period).mean()
+    avg_loss = loss.rolling(window=period, min_periods=period).mean()
+    rs = avg_gain / avg_loss.replace(0, 1e-10)
+    return 100.0 - (100.0 / (1.0 + rs))
+
+
+def _williams_r(high, low, close, period=14):
+    """Williams %R: (highest_high - close) / (highest_high - lowest_low) * -100"""
+    highest = high.rolling(window=period).max()
+    lowest = low.rolling(window=period).min()
+    wr = (highest - close) / (highest - lowest).replace(0, 1e-10) * -100
+    return wr
+
+
+def _sma(series, period):
+    return series.rolling(window=period).mean()
+
+
+def _atr(high, low, close, period=14):
+    tr = pd.concat([
+        high - low,
+        (high - close.shift(1)).abs(),
+        (low - close.shift(1)).abs()
+    ], axis=1).max(axis=1)
+    return tr.rolling(window=period).mean()
+
+
+# =====================================================================
+# MUTATION 1: ConnorsRSI Entry + Williams %R Exit
+# =====================================================================
+# Parent A: ConnorsRSI — 75.7% WR on SPY. Enters on RSI(2) < 5 oversold.
+# Parent B: Williams %R — 81% WR. Exits when %R crosses back above -20
+#           (overbought) or below -80 (oversold).
+#
+# The mutation: Use ConnorsRSI's extreme-oversold entry (proven to catch
+# dips) but ADD Williams %R as a confirmation filter. Only enter if BOTH
+# agree the asset is at an extreme.
+#
+# For LONG: RSI(2) < 10 AND Williams %R < -80 (both say oversold)
+# For SHORT: RSI(2) > 90 AND Williams %R > -20 (both say overbought)
+# =====================================================================
+
+def connors_williams_hybrid(data: dict) -> list[dict]:
+    """Crossover: ConnorsRSI entry + Williams %R confirmation (DNA Mutation 1)."""
+    if pd is None:
+        return []
+
+    signals = []
+    targets = [
+        ("BTC-USD", "crypto"), ("ETH-USD", "crypto"), ("SOL-USD", "crypto"),
+        ("XRP-USD", "crypto"), ("AVAX-USD", "crypto"), ("LINK-USD", "crypto"),
+        ("DOGE-USD", "crypto"), ("DOT-USD", "crypto"), ("ADA-USD", "crypto"),
+        ("NEAR-USD", "crypto"), ("INJ-USD", "crypto"), ("TRX-USD", "crypto"),
+    ]
+
+    for symbol, cat in targets:
+        df = data.get(symbol)
+        if df is None or len(df) < 205:
+            continue
+
+        close = df["Close"]
+        high = df["High"]
+        low = df["Low"]
+        current = float(close.iloc[-1])
+
+        rsi2 = float(_rsi(close, 2).iloc[-1])
+        wr14 = float(_williams_r(high, low, close, 14).iloc[-1])
+        sma200 = float(_sma(close, 200).iloc[-1])
+        atr14 = float(_atr(high, low, close, 14).iloc[-1])
+
+        if atr14 <= 0 or np.isnan(atr14):
+            continue
+
+        signal_type = None
+        reason = ""
+
+        # LONG: Both RSI(2) and Williams %R say oversold + above SMA200
+        if rsi2 < 10 and wr14 < -80 and current > sma200:
+            signal_type = "BUY"
+            tp = current + atr14 * 3.0
+            sl = current - atr14 * 1.5
+            # Confidence scales with how extreme both indicators are
+            conf = min(0.85, 0.65 + (10.0 - rsi2) * 0.01 + (-80.0 - wr14) * 0.005)
+            reason = (f"DNA Mutation: RSI(2)={rsi2:.1f} + Williams %R={wr14:.1f} "
+                      f"BOTH oversold. Above SMA200={sma200:.2f}. Double confirmation buy.")
+
+        # SHORT: Both RSI(2) and Williams %R say overbought + below SMA200
+        elif rsi2 > 90 and wr14 > -20 and current < sma200:
+            signal_type = "SELL"
+            tp = current - atr14 * 3.0
+            sl = current + atr14 * 1.5
+            conf = min(0.85, 0.65 + (rsi2 - 90.0) * 0.01 + (wr14 + 20.0) * 0.005)
+            reason = (f"DNA Mutation: RSI(2)={rsi2:.1f} + Williams %R={wr14:.1f} "
+                      f"BOTH overbought. Below SMA200={sma200:.2f}. Double confirmation short.")
+
+        if signal_type is None:
+            continue
+
+        rr = abs(tp - current) / abs(current - sl) if abs(current - sl) > 0 else 0
+        if rr < 1.2:
+            continue
+
+        signals.append({
+            "strategy": "connors_williams_hybrid",
+            "symbol": symbol,
+            "category": cat,
+            "signal_type": signal_type,
+            "entry_price": _smart_round(current),
+            "take_profit": _smart_round(tp),
+            "stop_loss": _smart_round(sl),
+            "confidence": round(conf, 2),
+            "risk_reward": round(rr, 2),
+            "reason": reason,
+            "timeframe": "1d",
+            "rsi_at_entry": round(rsi2, 1),
+            "extra": {"williams_r": round(wr14, 1), "sma200": round(sma200, 4)},
+            "timestamp": _now_iso(),
+        })
+
+    return signals
+
+
+# =====================================================================
+# MUTATION 2: TVL-Weighted Momentum
+# =====================================================================
+# Uses DefiLlama TVL inflows to decide direction.
+#
+# The problem in Round 3: all AIs used Fear & Greed (backward-looking
+# sentiment) to decide direction. But TVL data (forward-looking capital
+# flow) told the opposite story — money was entering crypto.
+#
+# This mutation: check TVL momentum FIRST, then use RSI for timing.
+# If TVL is rising >2% weekly → bias LONG (money entering)
+# If TVL is falling >2% weekly → bias SHORT (money leaving)
+# Then use RSI(14) for entry timing within that bias.
+# =====================================================================
+
+def tvl_weighted_momentum(data: dict) -> list[dict]:
+    """TVL inflow/outflow decides direction, RSI times the entry (DNA Mutation 2)."""
+    if pd is None:
+        return []
+
+    # Try to get DefiLlama data
+    try:
+        from defillama_signals import get_chain_tvl_momentum
+    except ImportError:
+        return []
+
+    signals = []
+
+    # Map symbols to their chain for TVL lookup
+    chain_map = {
+        "ETH-USD": "Ethereum",
+        "SOL-USD": "Solana",
+        "AVAX-USD": "Avalanche",
+        "NEAR-USD": "Near",
+        "INJ-USD": "Injective",
+        "DOT-USD": "Polkadot",
+        "TRX-USD": "Tron",
+    }
+
+    for symbol, chain in chain_map.items():
+        df = data.get(symbol)
+        if df is None or len(df) < 50:
+            continue
+
+        close = df["Close"]
+        high = df["High"]
+        low = df["Low"]
+        current = float(close.iloc[-1])
+
+        # Get TVL momentum for this chain
+        try:
+            tvl = get_chain_tvl_momentum(chain)
+            tvl_pct = tvl.get("momentum_pct", 0)
+            tvl_signal = tvl.get("signal", "FLAT")
+        except Exception:
+            continue
+
+        rsi14 = float(_rsi(close, 14).iloc[-1])
+        atr14 = float(_atr(high, low, close, 14).iloc[-1])
+
+        if atr14 <= 0 or np.isnan(atr14):
+            continue
+
+        signal_type = None
+        reason = ""
+
+        # TVL INFLOW (>2%) + RSI pullback (30-45) = buy the dip
+        if tvl_pct > 2.0 and 30 <= rsi14 <= 45:
+            signal_type = "BUY"
+            tp = current + atr14 * 2.5
+            sl = current - atr14 * 1.5
+            conf = min(0.80, 0.55 + tvl_pct * 0.02 + (45 - rsi14) * 0.005)
+            reason = (f"DNA Mutation: {chain} TVL +{tvl_pct:.1f}% (money entering) "
+                      f"+ RSI={rsi14:.0f} pullback = buy the dip. "
+                      f"Fear & Greed says fear but capital flows say buy.")
+
+        # TVL OUTFLOW (<-2%) + RSI bounce (55-70) = short the bounce
+        elif tvl_pct < -2.0 and 55 <= rsi14 <= 70:
+            signal_type = "SELL"
+            tp = current - atr14 * 2.5
+            sl = current + atr14 * 1.5
+            conf = min(0.80, 0.55 + abs(tvl_pct) * 0.02 + (rsi14 - 55) * 0.005)
+            reason = (f"DNA Mutation: {chain} TVL {tvl_pct:.1f}% (money leaving) "
+                      f"+ RSI={rsi14:.0f} bounce = short the rally. "
+                      f"Capital is exiting despite price recovery.")
+
+        if signal_type is None:
+            continue
+
+        rr = abs(tp - current) / abs(current - sl) if abs(current - sl) > 0 else 0
+        if rr < 1.2:
+            continue
+
+        signals.append({
+            "strategy": "tvl_weighted_momentum",
+            "symbol": symbol,
+            "category": "crypto",
+            "signal_type": signal_type,
+            "entry_price": _smart_round(current),
+            "take_profit": _smart_round(tp),
+            "stop_loss": _smart_round(sl),
+            "confidence": round(conf, 2),
+            "risk_reward": round(rr, 2),
+            "reason": reason,
+            "timeframe": "1d",
+            "rsi_at_entry": round(rsi14, 1),
+            "extra": {"tvl_pct": round(tvl_pct, 2), "chain": chain},
+            "timestamp": _now_iso(),
+        })
+
+    return signals
+
+
+# =====================================================================
+# MUTATION 3: Anti-Consensus Contrarian
+# =====================================================================
+# Tournament data proved: when all AIs agree (18/18 SHORT in R3),
+# the opposite trade wins. This strategy counts how many active scanner
+# signals agree on direction for a symbol and FADES the consensus.
+#
+# If >75% of signals for a symbol are SHORT → go LONG (crowd is wrong)
+# If >75% of signals for a symbol are LONG → go SHORT (crowd is wrong)
+#
+# Only fires when consensus is extreme (>75%) because mild consensus
+# (55-65%) usually means the crowd is right.
+# =====================================================================
+
+def anti_consensus_contrarian(data: dict, all_signals: list[dict] = None) -> list[dict]:
+    """Fade extreme consensus — if everyone agrees, take the other side (DNA Mutation 3)."""
+    if pd is None or all_signals is None:
+        return []
+
+    # Count direction consensus per symbol
+    symbol_dirs = {}
+    for s in all_signals:
+        sym = s.get("symbol", "")
+        sig = s.get("signal_type", "")
+        if sym and sig in ("BUY", "SELL"):
+            if sym not in symbol_dirs:
+                symbol_dirs[sym] = {"BUY": 0, "SELL": 0}
+            symbol_dirs[sym][sig] += 1
+
+    signals = []
+
+    for symbol, counts in symbol_dirs.items():
+        total = counts["BUY"] + counts["SELL"]
+        if total < 4:
+            continue  # Need enough signals to detect consensus
+
+        buy_pct = counts["BUY"] / total
+        sell_pct = counts["SELL"] / total
+
+        df = data.get(symbol)
+        if df is None or len(df) < 50:
+            continue
+
+        close = df["Close"]
+        high = df["High"]
+        low = df["Low"]
+        current = float(close.iloc[-1])
+        atr14 = float(_atr(high, low, close, 14).iloc[-1])
+
+        if atr14 <= 0 or np.isnan(atr14):
+            continue
+
+        signal_type = None
+        reason = ""
+
+        # Extreme SELL consensus (>75%) → contrarian BUY
+        if sell_pct > 0.75:
+            signal_type = "BUY"
+            tp = current + atr14 * 2.0
+            sl = current - atr14 * 1.5
+            conf = min(0.75, 0.50 + (sell_pct - 0.75) * 1.0)
+            reason = (f"DNA Mutation: {counts['SELL']}/{total} signals say SELL "
+                      f"({sell_pct:.0%} consensus). When the crowd all shorts, "
+                      f"go long. R3 proved this: 18/18 shorts lost, user's longs won.")
+
+        # Extreme BUY consensus (>75%) → contrarian SELL
+        elif buy_pct > 0.75:
+            signal_type = "SELL"
+            tp = current - atr14 * 2.0
+            sl = current + atr14 * 1.5
+            conf = min(0.75, 0.50 + (buy_pct - 0.75) * 1.0)
+            reason = (f"DNA Mutation: {counts['BUY']}/{total} signals say BUY "
+                      f"({buy_pct:.0%} consensus). When the crowd all goes long, "
+                      f"short it. Extreme agreement = crowded trade.")
+
+        if signal_type is None:
+            continue
+
+        rr = abs(tp - current) / abs(current - sl) if abs(current - sl) > 0 else 0
+        if rr < 1.0:
+            continue
+
+        signals.append({
+            "strategy": "anti_consensus_contrarian",
+            "symbol": symbol,
+            "category": "crypto",
+            "signal_type": signal_type,
+            "entry_price": _smart_round(current),
+            "take_profit": _smart_round(tp),
+            "stop_loss": _smart_round(sl),
+            "confidence": round(conf, 2),
+            "risk_reward": round(rr, 2),
+            "reason": reason,
+            "timeframe": "1d",
+            "extra": {
+                "buy_signals": counts["BUY"],
+                "sell_signals": counts["SELL"],
+                "consensus_pct": round(max(buy_pct, sell_pct) * 100, 1),
+            },
+            "timestamp": _now_iso(),
+        })
+
+    return signals
+
+
+# ── Strategy registry for scanner import ────────────────────────────
+
+DNA_MUTATION_STRATEGIES = {
+    "connors_williams_hybrid": connors_williams_hybrid,
+    "tvl_weighted_momentum": tvl_weighted_momentum,
+    # anti_consensus_contrarian needs all_signals param, wired separately in scanner
+}
+
+
+if __name__ == "__main__":
+    print("DNA Mutation Strategies")
+    print("=" * 50)
+    print(f"Registered: {list(DNA_MUTATION_STRATEGIES.keys())}")
+    print()
+    print("Mutation 1: connors_williams_hybrid")
+    print("  Parents: ConnorsRSI (75.7% WR) x Williams %R (81% WR)")
+    print("  Logic: BOTH must agree on oversold/overbought + SMA200 trend filter")
+    print()
+    print("Mutation 2: tvl_weighted_momentum")
+    print("  Parents: DefiLlama TVL data x RSI(14) timing")
+    print("  Logic: TVL direction decides long/short, RSI times the entry")
+    print("  Key insight: TVL inflows predicted R3 bounce that killed all shorts")
+    print()
+    print("Mutation 3: anti_consensus_contrarian")
+    print("  Parents: Tournament data x crowd psychology")
+    print("  Logic: When >75% of signals agree, take the opposite trade")
+    print("  Key insight: R3 had 18/18 shorts, all lost. User's longs won.")
