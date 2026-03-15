@@ -274,6 +274,167 @@ def get_derivatives_batch(symbols: list[str]) -> dict[str, dict]:
 
 
 # ---------------------------------------------------------------------------
+# Coinalyze Aggregated API (cross-exchange: Binance+OKX+Bybit+dYdX)
+# Requires COINALYZE_API_KEY environment variable
+# ---------------------------------------------------------------------------
+COINALYZE_BASE = "https://api.coinalyze.net/v1"
+
+def _get_coinalyze_key():
+    """Get Coinalyze API key from environment."""
+    import os
+    return os.environ.get("COINALYZE_API_KEY", "")
+
+
+def _coinalyze_get(path: str, params: dict | None = None) -> dict | list | None:
+    """GET from Coinalyze API with rate limiting."""
+    api_key = _get_coinalyze_key()
+    if not api_key:
+        return None
+    _rate_limit()
+    url = f"{COINALYZE_BASE}{path}"
+    if params is None:
+        params = {}
+    params["api_key"] = api_key
+    try:
+        resp = requests.get(url, params=params, timeout=REQUEST_TIMEOUT)
+        resp.raise_for_status()
+        return resp.json()
+    except Exception as e:
+        logger.warning("Coinalyze API error %s: %s", path, e)
+        return None
+
+
+# Coinalyze symbol mapping (their format uses _PERP.A for aggregated)
+_COINALYZE_SYMBOLS = {
+    "BTCUSDT": "BTCUSD_PERP.A",
+    "ETHUSDT": "ETHUSD_PERP.A",
+    "SOLUSDT": "SOLUSD_PERP.A",
+    "XRPUSDT": "XRPUSD_PERP.A",
+    "DOTUSDT": "DOTUSD_PERP.A",
+    "LINKUSDT": "LINKUSD_PERP.A",
+    "ADAUSDT": "ADAUSD_PERP.A",
+    "NEARUSDT": "NEARUSD_PERP.A",
+    "TRXUSDT": "TRXUSD_PERP.A",
+    "INJUSDT": "INJUSD_PERP.A",
+    "AVAXUSDT": "AVAXUSD_PERP.A",
+    "DOGEUSDT": "DOGEUSD_PERP.A",
+}
+
+
+def get_aggregated_oi(symbol: str) -> dict:
+    """Get AGGREGATED open interest across all exchanges for a symbol.
+
+    This is strictly better than single-exchange (Binance) data because
+    it includes OKX, Bybit, dYdX, and others in one number.
+    """
+    cache_key = f"cz_oi:{symbol}"
+    cached = _get_cached(cache_key)
+    if cached is not None:
+        return cached
+
+    cz_sym = _COINALYZE_SYMBOLS.get(symbol.upper())
+    if not cz_sym:
+        return {"aggregated_oi": 0.0, "source": "coinalyze", "available": False}
+
+    data = _coinalyze_get("/open-interest", {"symbols": cz_sym})
+    result = {"aggregated_oi": 0.0, "source": "coinalyze", "available": False}
+
+    if data and isinstance(data, list) and len(data) > 0:
+        try:
+            result["aggregated_oi"] = float(data[0].get("value", 0))
+            result["available"] = True
+        except (ValueError, TypeError):
+            pass
+
+    _set_cached(cache_key, result)
+    return result
+
+
+def get_aggregated_funding(symbol: str) -> dict:
+    """Get aggregated predicted funding rate across exchanges."""
+    cache_key = f"cz_fr:{symbol}"
+    cached = _get_cached(cache_key)
+    if cached is not None:
+        return cached
+
+    cz_sym = _COINALYZE_SYMBOLS.get(symbol.upper())
+    if not cz_sym:
+        return {"predicted_funding": 0.0, "source": "coinalyze", "available": False}
+
+    data = _coinalyze_get("/predicted-funding-rate", {"symbols": cz_sym})
+    result = {"predicted_funding": 0.0, "source": "coinalyze", "available": False}
+
+    if data and isinstance(data, list) and len(data) > 0:
+        try:
+            result["predicted_funding"] = float(data[0].get("value", 0))
+            result["available"] = True
+        except (ValueError, TypeError):
+            pass
+
+    _set_cached(cache_key, result)
+    return result
+
+
+def get_aggregated_liquidations(symbol: str) -> dict:
+    """Get recent aggregated liquidation data."""
+    cache_key = f"cz_liq:{symbol}"
+    cached = _get_cached(cache_key)
+    if cached is not None:
+        return cached
+
+    cz_sym = _COINALYZE_SYMBOLS.get(symbol.upper())
+    if not cz_sym:
+        return {"long_liquidations": 0.0, "short_liquidations": 0.0, "source": "coinalyze", "available": False}
+
+    data = _coinalyze_get("/liquidation-history", {"symbols": cz_sym, "interval": "1hour", "limit": 1})
+    result = {"long_liquidations": 0.0, "short_liquidations": 0.0, "source": "coinalyze", "available": False}
+
+    if data and isinstance(data, list) and len(data) > 0:
+        try:
+            entry = data[0].get("history", [{}])
+            if entry and isinstance(entry, list) and len(entry) > 0:
+                result["long_liquidations"] = float(entry[-1].get("l", 0))
+                result["short_liquidations"] = float(entry[-1].get("s", 0))
+                result["available"] = True
+        except (ValueError, TypeError, IndexError):
+            pass
+
+    _set_cached(cache_key, result)
+    return result
+
+
+def get_aggregated_snapshot(symbol: str) -> dict:
+    """Combined Coinalyze aggregated snapshot — OI + funding + liquidations.
+
+    Falls back to Binance-only data if Coinalyze key is not available.
+    """
+    agg_oi = get_aggregated_oi(symbol)
+    agg_fr = get_aggregated_funding(symbol)
+    agg_liq = get_aggregated_liquidations(symbol)
+
+    if not agg_oi.get("available"):
+        # Fallback to Binance-only
+        return get_derivatives_snapshot(symbol)
+
+    # Merge with Binance data for long/short ratio (Coinalyze may not have it free)
+    ls_data = get_long_short_ratio(symbol)
+    oi_data = get_open_interest(symbol)
+
+    return {
+        "oi": agg_oi.get("aggregated_oi", 0.0),
+        "oi_change_24h": oi_data.get("oi_change_24h", 0.0),
+        "funding_rate": agg_fr.get("predicted_funding", 0.0) if agg_fr.get("available") else get_funding_rate(symbol).get("funding_rate", 0.0),
+        "long_short_ratio": ls_data.get("long_short_ratio", 1.0),
+        "long_liquidations": agg_liq.get("long_liquidations", 0.0),
+        "short_liquidations": agg_liq.get("short_liquidations", 0.0),
+        "signal": _interpret_signal(oi_data.get("oi_change_24h", 0.0),
+                                     agg_fr.get("predicted_funding", 0.0) if agg_fr.get("available") else get_funding_rate(symbol).get("funding_rate", 0.0),
+                                     ls_data.get("long_short_ratio", 1.0)),
+        "source": "coinalyze_aggregated",
+    }
+
+
+# ---------------------------------------------------------------------------
 # CLI test
 # ---------------------------------------------------------------------------
 if __name__ == "__main__":

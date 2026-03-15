@@ -1097,6 +1097,48 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
         except Exception as e:
             print(f"  DefiLlama injection failed (non-fatal): {e}")
 
+    # ── Finnhub economic event risk (pre-FOMC/CPI positioning) ────
+    try:
+        from finnhub_events import get_event_signal
+        event_sig = get_event_signal()
+        event_risk = event_sig.get("event_risk", "LOW")
+        if event_risk != "LOW":
+            print(f"  Finnhub events: {event_risk} — {event_sig.get('next_event', '?')} "
+                  f"in {event_sig.get('hours_until', '?')}h")
+            for s in signals:
+                s["event_risk"] = event_risk
+                s["next_event"] = event_sig.get("next_event", "")
+                s["event_hours"] = event_sig.get("hours_until", 999)
+    except Exception as e:
+        print(f"  Finnhub events skipped (non-fatal): {e}")
+
+    # ── Google Trends retail sentiment (free, no API key) ────
+    try:
+        from google_trends_signal import get_crypto_sentiment
+        gt_sig = get_crypto_sentiment()
+        gt_signal = gt_sig.get("signal", "NEUTRAL")
+        if gt_signal not in ("NEUTRAL", "UNAVAILABLE"):
+            print(f"  Google Trends: {gt_signal} — FOMO ratio {gt_sig.get('fomo_ratio', 0)}")
+            for s in signals:
+                s["retail_sentiment"] = gt_signal
+                s["fomo_ratio"] = gt_sig.get("fomo_ratio", 1.0)
+    except Exception as e:
+        print(f"  Google Trends skipped (non-fatal): {e}")
+
+    # ── FRED macro liquidity (Hayes net liquidity index) ────
+    try:
+        from fred_liquidity import get_macro_signal
+        macro = get_macro_signal()
+        macro_sig = macro.get("macro_signal", "NEUTRAL")
+        if macro_sig != "NEUTRAL":
+            factors = ", ".join(macro.get("factors", []))
+            print(f"  FRED macro: {macro_sig} — {factors}")
+            for s in signals:
+                s["macro_signal"] = macro_sig
+                s["macro_score"] = macro.get("macro_score", 0)
+    except Exception as e:
+        print(f"  FRED macro skipped (non-fatal): {e}")
+
     # Score each signal
     for signal in signals:
         strategy_stats = db.compute_strategy_stats(signal["strategy"])
