@@ -62,6 +62,19 @@ def load_template_descriptions():
     return descs
 
 
+def load_forex_futures_picks():
+    """Load forex/futures picks from main active_picks.json (filter by category)."""
+    p = Path(__file__).resolve().parent.parent / "alpha_engine" / "data" / "active_picks.json"
+    if not p.exists():
+        return []
+    try:
+        with open(p, "r", encoding="utf-8") as f:
+            all_picks = json.load(f)
+        return [pk for pk in all_picks if pk.get("category") in ("forex", "futures")]
+    except Exception:
+        return []
+
+
 def generate_blueprint():
     D = load_payload()
     descs = load_template_descriptions()
@@ -79,6 +92,11 @@ def generate_blueprint():
     crypto_active = [p for p in active_picks if (p.get("asset_class", "") or "").upper() == "CRYPTO"]
     crypto_closed = [p for p in closed_picks if (p.get("asset_class", "") or "").upper() == "CRYPTO"]
     crypto_perf = perf_by_ac.get("CRYPTO", {})
+
+    # ── Load forex/futures picks from active_picks.json ──
+    ff_picks = load_forex_futures_picks()
+    forex_picks = [p for p in ff_picks if p.get("category") == "forex"]
+    futures_picks = [p for p in ff_picks if p.get("category") == "futures"]
 
     # ── System-level analysis ──
     sys_with_data = [s for s in crypto_systems if (s.get("closed_picks", 0) or 0) > 0 or (s.get("active_picks", 0) or 0) > 0]
@@ -327,6 +345,8 @@ def generate_blueprint():
         crypto_lb=crypto_lb,
         crypto_active=crypto_active,
         crypto_systems=crypto_systems,
+        forex_picks=forex_picks,
+        futures_picks=futures_picks,
     )
 
     out = Path(__file__).resolve().parent / "trading_blueprint.html"
@@ -353,7 +373,8 @@ def build_html(*, gen_at, crypto_perf, sys_with_data, descs, strat_data,
                last_7, day_counts, day_picks, scored_picks,
                top10_sim, top20_sim, vetted_sim, agree_sim,
                mercury_top20_sim, mercury_strict_sim, grok_top20_sim,
-               crypto_bvf, crypto_lb, crypto_active, crypto_systems):
+               crypto_bvf, crypto_lb, crypto_active, crypto_systems,
+               forex_picks=None, futures_picks=None):
 
     now_str = NOW.strftime("%Y-%m-%d %H:%M EST")
 
@@ -985,6 +1006,82 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
       </div>
     </div>"""
 
+    # ── Section 10: Forex & Futures Picks ──
+    forex_picks = forex_picks or []
+    futures_picks = futures_picks or []
+    all_ff = forex_picks + futures_picks
+
+    ff_pick_rows = ""
+    for p in all_ff:
+        sym = p.get("symbol", "")
+        cat = p.get("category", "")
+        cat_badge = f'<span style="background:{"#06b6d4" if cat == "forex" else "#f59e0b"};color:#000;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700">{cat.upper()}</span>'
+        sig = p.get("signal_type", p.get("direction", ""))
+        entry = p.get("entry_price", 0)
+        tp = p.get("take_profit", 0)
+        sl = p.get("stop_loss", 0)
+        conf = float(p.get("confidence", 0) or 0)
+        rr = float(p.get("risk_reward", p.get("rr_ratio", 0)) or 0)
+        pnl = float(p.get("unrealized_pnl_pct", p.get("pnl_pct", 0)) or 0)
+        strat = p.get("strategy", "")[:30]
+        reason = _esc(str(p.get("reason", ""))[:80])
+        hold = int(p.get("hold_days", 0) or 0)
+        sig_color = "#22c55e" if sig in ("BUY", "LONG") else "#ef4444"
+        ff_pick_rows += f"""<tr>
+          <td>{_esc(sym)}</td>
+          <td>{cat_badge}</td>
+          <td style="color:{sig_color};font-weight:700">{sig}</td>
+          <td class="num">{entry}</td><td class="num">{tp}</td><td class="num">{sl}</td>
+          <td class="num">{conf:.2f}</td><td class="num">{rr:.1f}</td>
+          <td class="num" style="color:{_pnl_color(pnl)}">{_fmt_pct(pnl)}</td>
+          <td class="num">{hold}d</td>
+          <td class="dim" style="font-size:11px">{_esc(strat)}</td>
+          <td class="dim" style="font-size:11px">{reason}</td>
+        </tr>"""
+
+    # Strategy breakdown for forex/futures
+    ff_strat_counts = Counter(p.get("strategy", "") for p in all_ff)
+    ff_sym_counts = Counter(p.get("symbol", "") for p in all_ff)
+    ff_dir_counts = Counter(p.get("signal_type", p.get("direction", "")) for p in all_ff)
+
+    ff_summary_cards = f"""
+      <div class="card-grid">
+        <div class="card"><div class="card-label">Forex Picks</div><div class="card-val" style="color:var(--cyan)">{len(forex_picks)}</div></div>
+        <div class="card"><div class="card-label">Futures Picks</div><div class="card-val" style="color:var(--yellow)">{len(futures_picks)}</div></div>
+        <div class="card"><div class="card-label">Total Active</div><div class="card-val">{len(all_ff)}</div></div>
+        <div class="card"><div class="card-label">Unique Symbols</div><div class="card-val">{len(ff_sym_counts)}</div></div>
+        <div class="card"><div class="card-label">Strategies</div><div class="card-val">{len(ff_strat_counts)}</div></div>
+        <div class="card"><div class="card-label">BUY Signals</div><div class="card-val" style="color:var(--green)">{ff_dir_counts.get("BUY", 0) + ff_dir_counts.get("LONG", 0)}</div></div>
+        <div class="card"><div class="card-label">SELL Signals</div><div class="card-val" style="color:var(--red)">{ff_dir_counts.get("SELL", 0) + ff_dir_counts.get("SHORT", 0)}</div></div>
+      </div>"""
+
+    # Market hours note
+    ff_market_note = """
+      <div class="verdict-box neutral">
+        <b>Market Hours:</b>
+        <br>Forex: 24/5 — Sunday 5 PM ET to Friday 5 PM ET (continuous)
+        <br>Futures (ES, NQ): Sunday 6 PM ET to Friday 5 PM ET (with daily halt 5-6 PM ET)
+        <br><br><b>Key Strategies:</b>
+        <br>Connors RSI-2 on ES=F/NQ=F: Extends our most proven strategy (75.7% WR on SPY, p=6e-6) to futures. ES/NQ track SPY/QQQ with near-perfect correlation but trade extended hours.
+        <br>Turn-of-Month on ES=F/NQ=F: Lakonishok &amp; Smidt (1988) TOM effect applies equally to index futures.
+        <br>Forex: 7 strategies including carry trade, mean reversion, JPY risk-off, DXY correlation, BB squeeze, session momentum, and DXY RSI fade.
+      </div>"""
+
+    forex_futures_section = f"""
+    <div class="section">
+      <h2>10. Forex &amp; Futures — Active Picks</h2>
+      <p class="dim">Non-crypto picks from forex (7 strategies) and index futures (Connors RSI-2, TOM). These extend proven equity strategies to 24/5 markets.</p>
+      {ff_summary_cards}
+      {ff_market_note}
+      <h3>Active Picks ({len(all_ff)} total)</h3>
+      <div class="table-wrap">
+      <table><thead><tr>
+        <th>Symbol</th><th>Class</th><th>Signal</th><th>Entry</th><th>TP</th><th>SL</th>
+        <th>Conf</th><th>R:R</th><th>PnL</th><th>Hold</th><th>Strategy</th><th>Reason</th>
+      </tr></thead><tbody>{ff_pick_rows if ff_pick_rows else '<tr><td colspan="12" class="dim" style="text-align:center">No active forex/futures picks at this time.</td></tr>'}</tbody></table>
+      </div>
+    </div>"""
+
     # ── Assemble full page ──
     html = f"""<!DOCTYPE html>
 <html lang="en">
@@ -1052,6 +1149,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
     <li><a href="#s7">Strategy Leaderboard</a> — Top 30 by forward PnL</li>
     <li><a href="#s8">Questions for Reviewers</a> — Specific feedback requested</li>
     <li><a href="#s9">Mercury AI Recommendations</a> — External review action items</li>
+    <li><a href="#s10">Forex &amp; Futures</a> — Active forex/futures picks with market hours and strategy details</li>
   </ol>
 </div>
 
@@ -1066,6 +1164,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
 <div id="s7">{lb_section}</div>
 <div id="s8">{review_section}</div>
 <div id="s9">{mercury_section}</div>
+<div id="s10">{forex_futures_section}</div>
 
 <div class="section" style="text-align:center; padding:30px;">
   <p class="dim">Trading Blueprint v2.0 — Auto-generated from live audit data</p>

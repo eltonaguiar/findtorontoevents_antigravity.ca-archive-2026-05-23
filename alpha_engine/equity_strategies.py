@@ -521,7 +521,8 @@ def connors_rsi2_scanner(data: dict[str, pd.DataFrame]) -> list[dict]:
     """RSI-2 < 5 + above 200 SMA → BUY. Published 73% WR, our backtest 75.7% SPY p=6e-6."""
     signals = []
     targets = ["SPY", "QQQ", "IWM", "AAPL", "MSFT", "NVDA", "AMD", "AMZN",
-               "TSLA", "META", "GOOGL", "COIN", "MSTR"]
+               "TSLA", "META", "GOOGL", "COIN", "MSTR",
+               "ES=F", "NQ=F"]  # Futures: ES/NQ track SPY/QQQ (proven 75%+ WR)
     for symbol in targets:
         df = data.get(symbol)
         if df is None or len(df) < 210:
@@ -551,9 +552,10 @@ def connors_rsi2_scanner(data: dict[str, pd.DataFrame]) -> list[dict]:
         if rr < 1.5:
             continue
 
+        cat = "futures" if symbol.endswith("=F") else "stock"
         signals.append({
             "strategy": "connors_rsi2_scanner",
-            "symbol": symbol, "category": "stock",
+            "symbol": symbol, "category": cat,
             "signal_type": "BUY",
             "entry_price": round(current, 2),
             "take_profit": round(tp, 2),
@@ -755,7 +757,7 @@ def turn_of_month_scanner(data: dict[str, pd.DataFrame]) -> list[dict]:
 
     window_day = list(sorted(tom_window)).index(today)
 
-    for symbol in ["SPY", "QQQ"]:
+    for symbol in ["SPY", "QQQ", "ES=F", "NQ=F"]:  # Futures track same TOM effect
         df = data.get(symbol)
         if df is None or len(df) < 5:
             continue
@@ -768,9 +770,10 @@ def turn_of_month_scanner(data: dict[str, pd.DataFrame]) -> list[dict]:
         sl = current - 1.2 * atr_val
         rr = (tp - current) / (current - sl) if current > sl else 0
 
+        tom_cat = "futures" if symbol.endswith("=F") else "stock"
         signals.append({
             "strategy": "turn_of_month_scanner",
-            "symbol": symbol, "category": "stock",
+            "symbol": symbol, "category": tom_cat,
             "signal_type": "BUY",
             "entry_price": round(current, 2),
             "take_profit": round(tp, 2),
