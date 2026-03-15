@@ -4044,3 +4044,10 @@ try:
     CRYPTO_STRATEGIES.update(EXCHANGE_FLOW_STRATEGIES)
 except ImportError:
     pass
+
+# Merge DNA Mutation strategies (crossover hybrids from tournament winners)
+try:
+    from dna_mutations import DNA_MUTATION_STRATEGIES
+    CRYPTO_STRATEGIES.update(DNA_MUTATION_STRATEGIES)
+except ImportError:
+    pass

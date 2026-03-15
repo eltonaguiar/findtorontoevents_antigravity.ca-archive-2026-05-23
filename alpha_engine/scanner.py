@@ -917,6 +917,16 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
         except Exception as e:
             print(f"  [{name}] ERROR: {e}")
 
+    # DNA Mutation 3: Anti-Consensus Contrarian — fades extreme signal agreement
+    try:
+        from dna_mutations import anti_consensus_contrarian
+        contrarian_signals = anti_consensus_contrarian(data, all_signals=all_signals)
+        if contrarian_signals:
+            all_signals.extend(contrarian_signals)
+            print(f"  [anti_consensus_contrarian] -> {len(contrarian_signals)} contrarian signal(s)")
+    except Exception as e:
+        print(f"  [anti_consensus_contrarian] skipped: {e}")
+
     # Annotate each signal with its indicator family (for confluence engine)
     try:
         from config import STRATEGY_FAMILIES
