@@ -1,5 +1,5 @@
 # CHATWITHIT STATUS — Current State (Overwritten, Not Appended)
-**Last Updated:** 2026-03-15 ~22:30 UTC by Claude
+**Last Updated:** 2026-03-15 ~23:00 UTC by Claude (v137)
 **Purpose:** Single source of truth. Overwrite entirely each update. For history, see CHATWITHIT.md.
 
 ---
@@ -109,6 +109,46 @@ Best genome **G51883**: 98.6% WR, PF 14.73, 142 trades, +65.72% PnL. Key finding
 | Signal tracker | Every 15 min | Running |
 | Cross-aggregator | Every 5 min | Running |
 | Battleground | Every 15 min | Running |
+
+## Authority Matrix (Added v137)
+
+| Role | Can Propose | Can Approve | Can Veto | Final Decision |
+|------|------------|-------------|----------|----------------|
+| **User** | YES | YES | YES | **ALWAYS final** |
+| Any single AI | YES | Recommend only | Soft veto (flag risk) | No |
+| 2+ AIs agree | YES | **Strong rec** | Strong flag | Still user decides |
+| Scanner/Auto | Signal only | No | No | No |
+
+**Tie-break:** Disagreement -> escalate to user with both arguments. No AI unilaterally kills a strategy.
+**Emergency:** -5% session drawdown -> any AI can pause. User confirms kill/resume within 24h.
+
+---
+
+## Kill Criteria (Added v137)
+
+| Condition | WR | PF | Trades | Verdict | Action |
+|-----------|----|----|--------|---------|--------|
+| Clear fail | < 40% | < 1.0 | >= 30 | **KILL** | Archive, remove from scanner |
+| Inverse candidate | < 40% | > 1.5 | >= 30 | **INVESTIGATE** | Paper test inverse signal |
+| Degrading | Was > 55%, now < 45% | Declining | >= 50 | **PROBATION** | Half sizing, 2-week monitor |
+| Insufficient data | Any | Any | < 30 | **SANDBOX** | No real capital |
+| OOS collapse | IS > 60%, OOS < 40% | OOS < 1.0 | >= 20 OOS | **KILL** | Walk-forward failure = dead |
+| Marginal | 45-55% | 1.0-1.3 | >= 50 | **REVIEW** | Check regime dependency |
+
+---
+
+## Capital Allocation by Tier (Added v137)
+
+| Tier | Allocation | Split Rule | Example ($1K) |
+|------|-----------|------------|---------------|
+| **Proven** (OOS validated, p < 0.05) | **70%** | Equal among N_proven | $175 each (4 strategies) |
+| **Strong** (>50 trades, PF > 1.5) | **20%** | Equal among N_strong | $100 each (2 strategies) |
+| **Sandbox** (backtest or < 30 OOS) | **10%** | Equal, minimum viable | $20 each (5 strategies) |
+| **Experimental** (paper only) | **0%** | $0 real | Paper only |
+
+Quarter Kelly ($500 max) still applies per-position. Both constraints must be satisfied.
+
+---
 
 ## Open Action Items (Max 10)
 
