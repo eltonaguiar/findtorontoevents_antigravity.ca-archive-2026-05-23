@@ -751,12 +751,12 @@ def rsi_weighted_pairs_arb(data: dict[str, pd.DataFrame],
                     df_b["close"], df_b["high"], df_b["low"], 2.0, 1.0, "BUY"
                 )
                 conf = 0.75 + min(0.07, (abs(cur_z) - 2.0) * 0.035)
-                results.append(_buy_pick(
+                results.append(_enhance_pick(_buy_pick(
                     "rsi_weighted_pairs_arb", sym_b, price, tp, sl,
                     min(conf, 0.82),
                     f"RSI-weighted pairs: z={cur_z:.2f}, RSI({sym_b})={rsi_b:.0f}, corr={cur_corr:.2f}",
                     rsi_val=rsi_b, atr_val=atr_v,
-                ))
+                ), data))
         except Exception:
             continue
     return results
@@ -810,21 +810,21 @@ def hoffman_keltner_expansion(data: dict[str, pd.DataFrame],
             # Bullish: EMA 3>5>18
             if e3 > e5 > e18:
                 price, tp, sl, atr_v = _atr_levels(close, high, low, 3.0, 1.5, "BUY")
-                results.append(_buy_pick(
+                results.append(_enhance_pick(_buy_pick(
                     "hoffman_keltner_expansion", symbol, price, tp, sl,
                     0.70, f"Keltner squeeze breakout: BW={kc_bw:.3f}, vol={cur_vol_r:.1f}x, EMA 3>5>18",
                     rsi_val=rsi_val, atr_val=atr_v, vol_ratio=cur_vol_r,
-                ))
+                ), data))
 
             # Bearish: EMA 3<5<18
             elif e3 < e5 < e18:
                 price, tp, sl, atr_v = _atr_levels(close, high, low, 3.0, 1.5, "SELL")
-                results.append(_buy_pick(
+                results.append(_enhance_pick(_buy_pick(
                     "hoffman_keltner_expansion", symbol, price, tp, sl,
                     0.68, f"Keltner squeeze breakdown: BW={kc_bw:.3f}, vol={cur_vol_r:.1f}x, EMA 3<5<18",
                     rsi_val=rsi_val, atr_val=atr_v, vol_ratio=cur_vol_r,
                     signal_type="SELL",
-                ))
+                ), data))
         except Exception:
             continue
     return results
