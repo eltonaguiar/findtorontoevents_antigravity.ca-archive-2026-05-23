@@ -71,27 +71,44 @@ class BetaConfluenceScorer:
         is_long = direction in ("LONG", "BUY")
         fg = ctx.get("fear_greed_index", 50)
 
+        # Fear & Greed (0-6, was 0-7)
         if is_long:
-            if fg <= 25: score += 7
+            if fg <= 25: score += 6
             elif fg <= 40: score += 4
             else: score += 2
         else:
-            if fg >= 75: score += 7
+            if fg >= 75: score += 6
             elif fg >= 60: score += 4
             else: score += 2
 
+        # Exchange flows (0-5, was 0-7)
         flows = ctx.get("exchange_flows_net", 0)
-        if is_long and flows < -500: score += 7
-        elif is_long and flows < 0: score += 4
-        elif not is_long and flows > 500: score += 7
-        elif not is_long and flows > 0: score += 4
+        if is_long and flows < -500: score += 5
+        elif is_long and flows < 0: score += 3
+        elif not is_long and flows > 500: score += 5
+        elif not is_long and flows > 0: score += 3
         else: score += 2
 
+        # MVRV (0-4, was 0-6)
         mvrv = ctx.get("mvrv_zscore", 0)
-        if is_long and mvrv < -0.5: score += 6
-        elif is_long and mvrv < 0: score += 3
-        elif not is_long and mvrv > 2: score += 6
+        if is_long and mvrv < -0.5: score += 4
+        elif is_long and mvrv < 0: score += 2
+        elif not is_long and mvrv > 2: score += 4
         else: score += 2
+
+        # Order book depth (0-5)
+        ob_data = ctx.get("order_book_depth", {})
+        symbol = pick.get("symbol", "")
+        ob = ob_data.get(symbol, {})
+        if ob:
+            imb = ob.get("imbalance", 0)
+            if is_long and imb > 0.3: score += 5
+            elif is_long and imb > 0.1: score += 3
+            elif not is_long and imb < -0.3: score += 5
+            elif not is_long and imb < -0.1: score += 3
+            else: score += 1
+        else:
+            score += 2
 
         return score
 
@@ -219,7 +236,7 @@ class BetaConfluenceScorer:
         ctx = {
             "fear_greed_index": 50, "btc_24h_pct": 0.0, "volatility_regime": "NORMAL",
             "regime": "UNKNOWN", "exchange_flows_net": 0, "mvrv_zscore": 0,
-            "lunarcrush_galaxy_score": None,
+            "lunarcrush_galaxy_score": None, "order_book_depth": {},
         }
 
         import requests
@@ -260,6 +277,13 @@ class BetaConfluenceScorer:
                     ctx["lunarcrush_galaxy_score"] = r.json().get("data", {}).get("galaxy_score")
             except Exception as e:
                 logger.warning(f"LunarCrush API failed: {e}")
+
+        try:
+            from cross_aggregation.order_book_depth import get_bulk_imbalance
+            ob_data = get_bulk_imbalance(["BTC-USD", "ETH-USD", "SOL-USD"])
+            ctx["order_book_depth"] = ob_data
+        except Exception as e:
+            logger.warning(f"Order book depth failed: {e}")
 
         _MARKET_CONTEXT_CACHE["data"] = ctx
         _MARKET_CONTEXT_CACHE["ts"] = time.time()
