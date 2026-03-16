@@ -4002,16 +4002,18 @@ except ImportError:
 # Merge Proven strategies — Wave 20 (Keltner Squeeze Breakout, Triple EMA Pullback,
 # VWAP Mean Reversion, Inverse FVG Contrarian, StochRSI Divergence, PropFirm Conservative).
 # Backtested across crypto/equity/futures with prop-firm elite classification (March 2026).
+# Proven Scanner Strategies
 try:
-    from proven_scanner_strategies import PROVEN_STRATEGIES
-    CRYPTO_STRATEGIES.update(PROVEN_STRATEGIES)
+    from proven_scanner_strategies import PROVEN_STRATEGIES as PROVEN_SCANNER
+    CRYPTO_STRATEGIES.update(PROVEN_SCANNER)
 except ImportError:
-    # Import Proven Research Strategies — Wave 20 (new module)
-    try:
-        from proven_research_strategies import PROVEN_RESEARCH_STRATEGIES
-        CRYPTO_STRATEGIES.update(PROVEN_RESEARCH_STRATEGIES)
-    except ImportError:
-        pass
+    pass
+
+# Proven Research Strategies — 2026-03-16 cohort
+try:
+    from proven_research_strategies import PROVEN_RESEARCH_STRATEGIES
+    CRYPTO_STRATEGIES.update(PROVEN_RESEARCH_STRATEGIES)
+except ImportError:
     pass
 
 # Merge Hybrid strategies — Wave 21 (Hurst-POC Confluence, Hurst-Markov Gated,

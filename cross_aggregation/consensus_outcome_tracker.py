@@ -374,6 +374,9 @@ def _normalize_pick(pick: Dict, source: str) -> Optional[Dict]:
         "source": source,
         "generated_at": pick.get("generated_at", datetime.now(timezone.utc).isoformat()),
         "tracked_at": datetime.now(timezone.utc).isoformat(),
+            "beta_score": pick.get("beta_score"),
+            "beta_breakdown": pick.get("beta_breakdown"),
+            "beta_qualified": pick.get("beta_qualified", False),
     }
 
 

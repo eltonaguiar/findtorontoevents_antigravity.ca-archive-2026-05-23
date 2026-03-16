@@ -792,6 +792,10 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
             if entry_val and tp_val and sl_val and abs(entry_val - sl_val) > 0
             else None,
         "trade_timeframe": classify_timeframe(raw, source_system),
+            "beta_score": raw.get("beta_score"),
+            "beta_breakdown": raw.get("beta_breakdown"),
+            "beta_qualified": raw.get("beta_qualified", False),
+            "research_cohort": raw.get("research_cohort"),
     }
 
 
