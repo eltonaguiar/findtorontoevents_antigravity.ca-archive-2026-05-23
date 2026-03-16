@@ -203,9 +203,39 @@ try:
 except ImportError:
     GARCH_STRATEGIES = {}
 
+# Cointegration Pairs: statistical arbitrage on cointegrated crypto/forex pairs
+try:
+    from cointegration_pairs import COINTEGRATION_STRATEGIES
+except ImportError:
+    COINTEGRATION_STRATEGIES = {}
 
-VERSION = "1.9"
-STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES) + len(DIVERGENCE_STRATEGIES) + len(GARCH_STRATEGIES)
+# Candlestick Patterns: classic reversal/continuation patterns (hammer, engulfing, doji, etc.)
+try:
+    from candlestick_patterns import CANDLESTICK_STRATEGIES
+except ImportError:
+    CANDLESTICK_STRATEGIES = {}
+
+# Hoffman Strategy: Rob Hoffman inventory retracement bar (ICE award-winning, trend following)
+try:
+    from hoffman_strategy import HOFFMAN_STRATEGIES
+except ImportError:
+    HOFFMAN_STRATEGIES = {}
+
+# Session Breakout: London/NY/Asian session range breakout (intraday momentum)
+try:
+    from session_breakout import SESSION_STRATEGIES
+except ImportError:
+    SESSION_STRATEGIES = {}
+
+# Range Breakout: consolidation range breakout with volume confirmation
+try:
+    from range_breakout import RANGE_BREAKOUT_STRATEGIES
+except ImportError:
+    RANGE_BREAKOUT_STRATEGIES = {}
+
+
+VERSION = "2.0"
+STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES) + len(DIVERGENCE_STRATEGIES) + len(GARCH_STRATEGIES) + len(COINTEGRATION_STRATEGIES) + len(CANDLESTICK_STRATEGIES) + len(HOFFMAN_STRATEGIES) + len(SESSION_STRATEGIES) + len(RANGE_BREAKOUT_STRATEGIES)
 
 
 # ---------------------------------------------------------------------------
@@ -563,6 +593,42 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     # CRYPTOPANIC + FEAR & GREED (cryptopanic_feargreed.py)
     # =====================================================================
     "cryptopanic_news_sentiment":           ["trending", "ranging", "transitional"],  # contrarian sentiment
+
+    # =====================================================================
+    # COINTEGRATION PAIRS (cointegration_pairs.py) — mean reversion
+    # =====================================================================
+    # Mean-reversion on spread: works in all regimes (pairs are market-neutral)
+    "cointegration_pair_zscore":         ["trending", "ranging", "transitional"],
+    "cointegration_half_life_trade":     ["trending", "ranging", "transitional"],
+
+    # =====================================================================
+    # CANDLESTICK PATTERNS (candlestick_patterns.py) — reversal patterns
+    # =====================================================================
+    "hammer_reversal":                   ["ranging", "transitional"],
+    "engulfing_reversal":                ["ranging", "transitional"],
+    "doji_reversal":                     ["ranging"],
+    "morning_evening_star":              ["ranging", "transitional"],
+    "three_white_soldiers_black_crows":  ["trending"],
+
+    # =====================================================================
+    # HOFFMAN STRATEGY (hoffman_strategy.py) — trend following
+    # =====================================================================
+    "hoffman_inventory_retracement":     ["trending"],
+    "hoffman_continuation":              ["trending"],
+
+    # =====================================================================
+    # SESSION BREAKOUT (session_breakout.py) — momentum/breakout
+    # =====================================================================
+    "london_session_breakout":           ["trending", "transitional"],
+    "ny_session_breakout":               ["trending", "transitional"],
+    "asian_session_breakout":            ["ranging", "transitional"],
+
+    # =====================================================================
+    # RANGE BREAKOUT (range_breakout.py) — momentum/breakout
+    # =====================================================================
+    "consolidation_range_breakout":      ["trending", "transitional"],
+    "volatility_contraction_breakout":   ["transitional", "trending"],
+    "opening_range_breakout":            ["trending"],
 }
 
 # Default for strategies not explicitly mapped: universal (all regimes)
@@ -997,6 +1063,21 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     # GARCH(1,1) Volatility: vol breakout + vol mean-reversion
     if strategy_filter in ("all", "crypto") and GARCH_STRATEGIES:
         strategies.update(GARCH_STRATEGIES)
+    # Cointegration Pairs: statistical arbitrage on cointegrated pairs (mean reversion)
+    if strategy_filter in ("all", "crypto") and COINTEGRATION_STRATEGIES:
+        strategies.update(COINTEGRATION_STRATEGIES)
+    # Candlestick Patterns: classic reversal/continuation patterns
+    if strategy_filter in ("all", "crypto") and CANDLESTICK_STRATEGIES:
+        strategies.update(CANDLESTICK_STRATEGIES)
+    # Hoffman Strategy: inventory retracement bar (trend following)
+    if strategy_filter in ("all", "crypto") and HOFFMAN_STRATEGIES:
+        strategies.update(HOFFMAN_STRATEGIES)
+    # Session Breakout: London/NY/Asian session range breakout (momentum)
+    if strategy_filter in ("all", "crypto", "forex") and SESSION_STRATEGIES:
+        strategies.update(SESSION_STRATEGIES)
+    # Range Breakout: consolidation range breakout with volume confirmation
+    if strategy_filter in ("all", "crypto") and RANGE_BREAKOUT_STRATEGIES:
+        strategies.update(RANGE_BREAKOUT_STRATEGIES)
 
     # Load disabled strategies and direction restrictions from auto-tuner
     disabled = set()

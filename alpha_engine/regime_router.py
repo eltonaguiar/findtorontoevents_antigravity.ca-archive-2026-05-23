@@ -90,6 +90,31 @@ STRATEGY_TYPES: dict[str, str] = {
     "funding_rate_carry": "carry",
     "funding_rate_arbitrage": "carry",
     "oi_funding_squeeze": "carry",
+
+    # Cointegration Pairs (mean reversion on spread)
+    "cointegration_pair_zscore": "mean_reversion",
+    "cointegration_half_life_trade": "mean_reversion",
+
+    # Candlestick Patterns (reversal detection)
+    "hammer_reversal": "mean_reversion",
+    "engulfing_reversal": "mean_reversion",
+    "doji_reversal": "mean_reversion",
+    "morning_evening_star": "bottom_detection",
+    "three_white_soldiers_black_crows": "momentum",
+
+    # Hoffman Strategy (trend following)
+    "hoffman_inventory_retracement": "trend_following",
+    "hoffman_continuation": "trend_following",
+
+    # Session Breakout (intraday momentum)
+    "london_session_breakout": "breakout",
+    "ny_session_breakout": "breakout",
+    "asian_session_breakout": "breakout",
+
+    # Range Breakout (consolidation breakout)
+    "consolidation_range_breakout": "breakout",
+    "volatility_contraction_breakout": "breakout",
+    "opening_range_breakout": "breakout",
 }
 
 # Which strategy types work best in each regime cell

@@ -188,6 +188,20 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
     "TURBO-USD":    {"name": "Turbo",    "tier": "alt", "cat": "crypto",
                      "binance": "TURBOUSDT"},
     
+    # ── Added 2026-03-16: Expanding crypto universe (missed top gainers + top 30 gaps) ──
+    "ZRO-USD":      {"name": "LayerZero","tier": "alt", "cat": "crypto",
+                     "binance": "ZROUSDT"},   # +11.5% top gainer, cross-chain bridging
+    "HYPE-USD":     {"name": "Hyperliquid","tier": "major", "cat": "crypto",
+                     "binance": "HYPEUSDT"},  # Top-15 by market cap ($9B), was in NO system
+    "XLM-USD":      {"name": "Stellar",  "tier": "major", "cat": "crypto",
+                     "binance": "XLMUSDT"},   # Top-21, $5.6B cap, in ZERO scanners
+    "ZEC-USD":      {"name": "Zcash",    "tier": "alt", "cat": "crypto",
+                     "binance": "ZECUSDT"},   # +8.2% gainer, $3.9B cap, was KIMI-only
+    "CAKE-USD":     {"name": "PancakeSwap","tier": "defi", "cat": "crypto",
+                     "binance": "CAKEUSDT"},  # +7.7% gainer, DeFi narrative
+    "HBAR-USD":     {"name": "Hedera",   "tier": "alt", "cat": "crypto",
+                     "binance": "HBARUSDT"},  # In dashboard TRACKED_SYMBOLS but not in scanner
+
     # DeFi
     "UNI-USD":      {"name": "Uniswap",  "tier": "defi", "cat": "crypto",
                      "binance": "UNIUSDT"},
@@ -769,4 +783,39 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "connors_r3_survivor":                  "momentum",
     "keltner_mean_reversion_survivor":      "volatility",
     "bollinger_mean_reversion_survivor":    "volatility",
+
+    # -----------------------------------------------------------------------
+    # Cointegration Pairs (cointegration_pairs.py)
+    # -----------------------------------------------------------------------
+    "cointegration_pair_zscore":             "volatility",
+    "cointegration_half_life_trade":         "volatility",
+
+    # -----------------------------------------------------------------------
+    # Candlestick Patterns (candlestick_patterns.py)
+    # -----------------------------------------------------------------------
+    "hammer_reversal":                       "structure",
+    "engulfing_reversal":                    "structure",
+    "doji_reversal":                         "structure",
+    "morning_evening_star":                  "structure",
+    "three_white_soldiers_black_crows":      "momentum",
+
+    # -----------------------------------------------------------------------
+    # Hoffman Strategy (hoffman_strategy.py)
+    # -----------------------------------------------------------------------
+    "hoffman_inventory_retracement":         "trend",
+    "hoffman_continuation":                  "trend",
+
+    # -----------------------------------------------------------------------
+    # Session Breakout (session_breakout.py)
+    # -----------------------------------------------------------------------
+    "london_session_breakout":               "volatility",
+    "ny_session_breakout":                   "volatility",
+    "asian_session_breakout":                "volatility",
+
+    # -----------------------------------------------------------------------
+    # Range Breakout (range_breakout.py)
+    # -----------------------------------------------------------------------
+    "consolidation_range_breakout":          "volatility",
+    "volatility_contraction_breakout":       "volatility",
+    "opening_range_breakout":                "volatility",
 }

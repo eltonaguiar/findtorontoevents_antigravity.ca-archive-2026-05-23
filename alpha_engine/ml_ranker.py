@@ -4,7 +4,7 @@ ALPHA_ENGINE — ML Signal Ranker (Phase 3 Enhanced)
 LightGBM / XGBoost ensemble (with RandomForest fallback) that learns from
 closed picks to predict win probability for new signals.
 
-Features: 33 engineered features per signal (Phase 3: +5 new, +1 SG, +2 VPIN/LunarCrush).
+Features: 43 engineered features per signal (Phase 3: +5 new, +1 SG, +2 VPIN/LunarCrush, +10 Kimi Blueprint).
 Model: XGBoost primary, LightGBM secondary, RandomForest fallback.
 Meta-labeling: probability gate at 0.65 suppresses low-confidence signals.
 Fallback: Heuristic scoring when < 50 closed picks (cold start).
@@ -151,6 +151,17 @@ class MLSignalRanker:
         # --- Phase 4 features: VPIN + LunarCrush (2026-03-15) ---
         "vpin",                 # Volume-Sync Prob Informed Trading [0, 1] (Easley et al. 2012)
         "galaxy_score",         # LunarCrush Galaxy Score [0, 100] normalized to [0, 1]
+        # --- Kimi Blueprint Enhanced Features (2026-03-15) ---
+        "accel_10",             # momentum acceleration: mom(10) - mom(10).shift(5)
+        "ma_dist_20",           # (close - SMA20) / SMA20, distance from MA
+        "bb_position",          # (close - SMA20) / (2 * std20), position in Bollinger Band
+        "atr_ratio",            # ATR(14) / ATR(50), volatility regime change
+        "parkinson_vol",        # Parkinson high-low volatility estimator (20-bar)
+        "trend_consistency_20", # % of last 20 bars closing in trend direction
+        "consecutive_direction",# count of consecutive up/down closes (signed)
+        "zscore_20",            # (close - mean20) / std20, statistical deviation
+        "volume_trend",         # linear regression slope of volume over 10 bars
+        "cci_20",               # Commodity Channel Index (20-bar)
     ]
 
     CATEGORY_MAP = {"crypto": 0, "forex": 1, "stock": 2, "penny": 3, "meme": 4}
@@ -416,6 +427,11 @@ class MLSignalRanker:
                 max(0, min(signal.get("vpin", 0) or 0, 1)),  # VPIN [0, 1]
                 max(0, min((signal.get("galaxy_score", 50) or 50) / 100.0, 1)),  # Galaxy [0-100] -> [0, 1]
             ]
+
+            # === Kimi Blueprint Enhanced Features ===
+            kimi_feats = self._compute_kimi_blueprint_features(signal)
+            feat.extend(kimi_feats)
+
             return np.array(feat, dtype=np.float64)
         except Exception:
             return None
@@ -460,6 +476,181 @@ class MLSignalRanker:
             return float(max(-1.0, min(1.0, normalized)))
         except Exception:
             return 0.0
+
+    def _compute_kimi_blueprint_features(self, signal: dict) -> list[float]:
+        """
+        Compute 10 enhanced features from the Kimi Blueprint's Random Forest
+        feature engineering.  Uses price/volume history from signal dict keys:
+        'close_prices'/'prices', 'high_prices', 'low_prices', 'volumes'.
+
+        Returns a list of 10 floats (one per feature), defaulting to 0.0 when
+        insufficient data is available.
+        """
+        defaults = [0.0] * 10
+
+        # Extract price arrays from signal
+        closes = None
+        for key in ("close_prices", "prices", "price_history"):
+            val = signal.get(key)
+            if val is not None and len(val) >= 3:
+                closes = np.asarray(val, dtype=np.float64)
+                break
+
+        highs = signal.get("high_prices")
+        lows = signal.get("low_prices")
+        volumes = signal.get("volumes")
+
+        if highs is not None and len(highs) >= 3:
+            highs = np.asarray(highs, dtype=np.float64)
+        else:
+            highs = None
+        if lows is not None and len(lows) >= 3:
+            lows = np.asarray(lows, dtype=np.float64)
+        else:
+            lows = None
+        if volumes is not None and len(volumes) >= 3:
+            volumes = np.asarray(volumes, dtype=np.float64)
+        else:
+            volumes = None
+
+        # If no close prices at all, check for pre-computed values in signal
+        if closes is None:
+            return [
+                max(-1, min(signal.get("accel_10", 0) or 0, 1)),
+                max(-1, min(signal.get("ma_dist_20", 0) or 0, 1)),
+                max(-1, min(signal.get("bb_position", 0) or 0, 1)),
+                max(0, min(signal.get("atr_ratio", 1) or 1, 3)) / 3.0,
+                max(0, min(signal.get("parkinson_vol", 0) or 0, 1)),
+                max(0, min(signal.get("trend_consistency_20", 0.5) or 0.5, 1)),
+                max(-1, min(signal.get("consecutive_direction", 0) or 0, 1)),
+                max(-3, min(signal.get("zscore_20", 0) or 0, 3)) / 3.0,
+                max(-1, min(signal.get("volume_trend", 0) or 0, 1)),
+                max(-3, min(signal.get("cci_20", 0) or 0, 3)) / 3.0,
+            ]
+
+        n = len(closes)
+
+        # 1. Momentum acceleration: mom(10) - mom(10).shift(5)
+        accel = 0.0
+        if n >= 15:
+            mom10 = closes[10:] - closes[:-10]
+            if len(mom10) >= 6:
+                accel = float(mom10[-1] - mom10[-6])
+                mean_price = np.mean(np.abs(closes))
+                if mean_price > 0:
+                    accel = accel / mean_price  # normalize
+                accel = max(-1.0, min(1.0, accel))
+
+        # 2. MA distance ratio: (close - SMA20) / SMA20
+        ma_dist = 0.0
+        if n >= 20:
+            sma20 = np.mean(closes[-20:])
+            if sma20 > 0:
+                ma_dist = float((closes[-1] - sma20) / sma20)
+                ma_dist = max(-1.0, min(1.0, ma_dist))
+
+        # 3. Bollinger position: (close - SMA20) / (2 * std20)
+        bb_pos = 0.0
+        if n >= 20:
+            sma20 = np.mean(closes[-20:])
+            std20 = np.std(closes[-20:])
+            if std20 > 0:
+                bb_pos = float((closes[-1] - sma20) / (2.0 * std20))
+                bb_pos = max(-2.0, min(2.0, bb_pos)) / 2.0  # normalize to [-1, 1]
+
+        # 4. ATR ratio: ATR(14) / ATR(50) — volatility regime change
+        atr_ratio = 1.0
+        if highs is not None and lows is not None and len(highs) >= 50 and len(lows) >= 50:
+            tr = np.maximum(highs[1:] - lows[1:],
+                            np.maximum(np.abs(highs[1:] - closes[:-1][:len(highs)-1]),
+                                       np.abs(lows[1:] - closes[:-1][:len(lows)-1])))
+            if len(tr) >= 50:
+                atr14 = np.mean(tr[-14:])
+                atr50 = np.mean(tr[-50:])
+                if atr50 > 0:
+                    atr_ratio = float(atr14 / atr50)
+                    atr_ratio = max(0.0, min(3.0, atr_ratio)) / 3.0
+
+        # 5. Parkinson volatility: sqrt((1/(4*N*ln2)) * sum(ln(H/L)^2))
+        park_vol = 0.0
+        if highs is not None and lows is not None:
+            window = min(20, len(highs), len(lows))
+            if window >= 5:
+                h = highs[-window:]
+                l = lows[-window:]
+                # Avoid log(0) by clamping
+                ratio = np.maximum(h / np.maximum(l, 1e-10), 1e-10)
+                log_ratio_sq = np.log(ratio) ** 2
+                park_vol = float(np.sqrt(np.sum(log_ratio_sq) / (4.0 * window * np.log(2))))
+                park_vol = max(0.0, min(1.0, park_vol))
+
+        # 6. Trend consistency: % of last 20 bars closing in trend direction
+        trend_cons = 0.5
+        if n >= 21:
+            window = min(20, n - 1)
+            diffs = np.diff(closes[-window - 1:])
+            overall = closes[-1] - closes[-window - 1]
+            if overall > 0:
+                trend_cons = float(np.sum(diffs > 0) / len(diffs))
+            elif overall < 0:
+                trend_cons = float(np.sum(diffs < 0) / len(diffs))
+
+        # 7. Consecutive direction: signed count of consecutive up/down closes
+        consec = 0.0
+        if n >= 2:
+            count = 0
+            direction = 1 if closes[-1] >= closes[-2] else -1
+            for i in range(n - 1, 0, -1):
+                if (closes[i] >= closes[i - 1]) == (direction == 1):
+                    count += 1
+                else:
+                    break
+            consec = float(direction * min(count, 20)) / 20.0  # normalize to [-1, 1]
+
+        # 8. Z-score: (close - mean20) / std20
+        zscore = 0.0
+        if n >= 20:
+            mean20 = np.mean(closes[-20:])
+            std20 = np.std(closes[-20:])
+            if std20 > 0:
+                zscore = float((closes[-1] - mean20) / std20)
+                zscore = max(-3.0, min(3.0, zscore)) / 3.0  # normalize to [-1, 1]
+
+        # 9. Volume trend: linear regression slope of volume over 10 bars
+        vol_trend = 0.0
+        if volumes is not None and len(volumes) >= 10:
+            v = volumes[-10:]
+            x = np.arange(10, dtype=np.float64)
+            coeffs = np.polyfit(x, v, 1)
+            slope = coeffs[0]
+            mean_vol = np.mean(np.abs(v))
+            if mean_vol > 0:
+                vol_trend = float(slope / mean_vol)
+                vol_trend = max(-1.0, min(1.0, vol_trend))
+
+        # 10. CCI: (typical_price - SMA_tp) / (0.015 * mean_deviation)
+        cci = 0.0
+        if highs is not None and lows is not None and n >= 20:
+            window = min(20, len(highs), len(lows), n)
+            tp = (highs[-window:] + lows[-window:] + closes[-window:]) / 3.0
+            sma_tp = np.mean(tp)
+            mean_dev = np.mean(np.abs(tp - sma_tp))
+            if mean_dev > 0:
+                cci = float((tp[-1] - sma_tp) / (0.015 * mean_dev))
+                cci = max(-3.0, min(3.0, cci / 100.0))  # normalize: CCI ~[-300,300] -> [-3,3] -> /3
+
+        return [
+            accel,          # accel_10
+            ma_dist,        # ma_dist_20
+            bb_pos,         # bb_position
+            atr_ratio,      # atr_ratio
+            park_vol,       # parkinson_vol
+            trend_cons,     # trend_consistency_20
+            consec,         # consecutive_direction
+            zscore,         # zscore_20
+            vol_trend,      # volume_trend
+            cci,            # cci_20
+        ]
 
     def score_signal(self, signal: dict, strategy_stats: Optional[dict] = None,
                      convergence: int = 0) -> float:
@@ -616,6 +807,7 @@ if __name__ == "__main__":
     print(f"Probability gate: {META_LABEL_PROBABILITY_GATE}")
     print(f"Feature count: {len(MLSignalRanker.FEATURES)}")
     print(f"Phase 3 features: hour_cos, hour_sin, ema_pos, obi, cvd_stub, smoothed_momentum")
+    print(f"Kimi Blueprint features: accel_10, ma_dist_20, bb_position, atr_ratio, parkinson_vol, trend_consistency_20, consecutive_direction, zscore_20, volume_trend, cci_20")
     print(f"Scipy available: {_HAS_SCIPY}")
     ranker = MLSignalRanker()
 
