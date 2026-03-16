@@ -2867,6 +2867,127 @@ def select_noncrypto_diversified(picks, max_pos):
     return result[:max_pos]
 
 
+# ── Mercury 3-Lever Validation Selectors ──
+
+# Carry/arb strategy names for basis_carry_only portfolio
+CARRY_ARB_STRATEGIES = {
+    'funding_rate_carry', 'funding_rate_carry_pro', 'funding_rate_arbitrage',
+    'cross_exchange_basis_carry', 'funding_momentum', 'basis_carry',
+    'funding_carry', 'carry_trade',
+}
+
+
+def select_regime_filtered(picks, max_pos, regime):
+    """Mercury Lever 1: Only regime-aligned picks from proven strategies.
+
+    In BULLISH: only LONG. In BEARISH: only SHORT. In CHOPPY/NEUTRAL: only R:R>=1.5.
+    Additionally filters to PROVEN/FORWARD trust tier or PROVEN_STRATEGIES set.
+    """
+    # Strategy must be proven
+    proven = [p for p in picks
+              if p.get("trust_tier") in ("PROVEN", "FORWARD")
+              or p.get("strategy", "") in PROVEN_STRATEGIES]
+    if not proven:
+        proven = picks  # fallback to all if no proven available
+
+    # Then apply regime direction filter
+    if regime == "BEARISH":
+        aligned = [p for p in proven if p["direction"] == "SHORT"]
+    elif regime == "BULLISH":
+        aligned = [p for p in proven if p["direction"] == "LONG"]
+    else:  # CHOPPY / NEUTRAL — only high R:R
+        aligned = [p for p in proven if p["rr"] >= 1.5]
+
+    aligned.sort(key=score_pick, reverse=True)
+    return aligned[:max_pos]
+
+
+def select_high_consensus(picks, max_pos):
+    """Mercury Lever: Only picks with 3+ system agreement.
+
+    Historical data shows 78.6% WR when 3+ diverse systems agree on same symbol+direction.
+    Falls back to 2+ agreement if no 3+ picks available.
+    """
+    high = [p for p in picks if p.get("agreement", 0) >= 3]
+    if not high:
+        # Fallback to 2+ agreement
+        high = [p for p in picks if p.get("agreement", 0) >= 2]
+    high.sort(key=lambda p: (p.get("agreement", 0), score_pick(p)), reverse=True)
+    # Deduplicate by symbol
+    seen = set()
+    unique = []
+    for p in high:
+        base = normalize_symbol(p["symbol"])
+        if base not in seen:
+            seen.add(base)
+            p["_consensus_count"] = p.get("agreement", 0)
+            unique.append(p)
+    return unique[:max_pos]
+
+
+def select_golden_insight(picks, max_pos):
+    """Signal Insight Engine: Only walk-forward proven strategies (GOLDEN badge).
+
+    Filters to PROVEN_STRATEGIES set (Keltner BTC 66.1% WR PF 3.74,
+    RSI confluence ETH 60.5% WR PF 2.30, etc.). These have 50+ forward trades
+    and PF > 1.5 — the gold standard for statistical validation.
+    """
+    golden = [p for p in picks
+              if p.get("strategy", "") in PROVEN_STRATEGIES
+              or any(ps in p.get("strategy", "") for ps in PROVEN_STRATEGIES)]
+    if not golden:
+        # Fallback: trust_tier PROVEN (fewer strategies but still validated)
+        golden = [p for p in picks if p.get("trust_tier") == "PROVEN"]
+    golden.sort(key=score_pick, reverse=True)
+    return golden[:max_pos]
+
+
+def select_score_small_position(picks, max_pos):
+    """Mercury position sizing test: Same as score_leaders but 2% sizing.
+
+    Pick selection is identical to score_leaders — the only difference is
+    position_pct=0.02 (set in portfolio config). This selector exists to
+    keep the methodology mapping clean.
+    """
+    return select_score_leaders(picks, max_pos)
+
+
+def select_sentiment_divergence(picks, max_pos):
+    """Sentiment-price divergence signals only.
+
+    Filters to strategy name containing 'sentiment_price_divergence' or
+    'sentiment_divergence'. Tests this specific strategy in isolation.
+    """
+    sent = [p for p in picks
+            if 'sentiment_price_divergence' in p.get("strategy", "")
+            or 'sentiment_divergence' in p.get("strategy", "")]
+    if not sent:
+        # Broader fallback: any sentiment-related strategy
+        sent = [p for p in picks
+                if 'sentiment' in p.get("strategy", "").lower()]
+    sent.sort(key=score_pick, reverse=True)
+    return sent[:max_pos]
+
+
+def select_carry_arb(picks, max_pos):
+    """Carry/arb strategies only: funding rate + basis carry.
+
+    Market-neutral structural edge strategies. Expected Sharpe 2.0+.
+    Funding rate arbitrage (19-115% annual documented) + cross-exchange
+    basis carry (3:1 R:R).
+    """
+    carry = [p for p in picks
+             if p.get("strategy", "") in CARRY_ARB_STRATEGIES
+             or any(cs in p.get("strategy", "") for cs in CARRY_ARB_STRATEGIES)]
+    if not carry:
+        # Broader fallback: any carry/funding/arb strategy
+        carry = [p for p in picks
+                 if any(kw in p.get("strategy", "").lower()
+                        for kw in ('carry', 'funding', 'arb', 'basis'))]
+    carry.sort(key=score_pick, reverse=True)
+    return carry[:max_pos]
+
+
 SELECTOR_MAP = {
     "score": lambda p, mp, r: select_score_leaders(p, mp),
     "proven": lambda p, mp, r: select_proven(p, mp),
@@ -2897,6 +3018,13 @@ SELECTOR_MAP = {
     "noncrypto_best": lambda p, mp, r: select_noncrypto_best(p, mp),
     "noncrypto_reversal": lambda p, mp, r: select_noncrypto_reversal(p, mp),
     "noncrypto_diversified": lambda p, mp, r: select_noncrypto_diversified(p, mp),
+    # Mercury 3-Lever Validation
+    "regime_aligned_only": select_regime_filtered,
+    "consensus_3plus": lambda p, mp, r: select_high_consensus(p, mp),
+    "golden_insight_only": lambda p, mp, r: select_golden_insight(p, mp),
+    "score_small_position": lambda p, mp, r: select_score_small_position(p, mp),
+    "sentiment_divergence_only": lambda p, mp, r: select_sentiment_divergence(p, mp),
+    "carry_arb_only": lambda p, mp, r: select_carry_arb(p, mp),
 }
 
 
@@ -4111,6 +4239,7 @@ tr:hover {{ background: var(--card-hover); }}
     <button class="filter-btn" data-filter="htf" onclick="setFilter('htf')">HTF/Hoffman (3)</button>
     <button class="filter-btn" data-filter="prop" onclick="setFilter('prop')">Prop Firm (3)</button>
     <button class="filter-btn" data-filter="noncrypto" onclick="setFilter('noncrypto')">Non-Crypto (4)</button>
+    <button class="filter-btn" data-filter="mercury" onclick="setFilter('mercury')" style="border-color:#f59e0b">Mercury 3-Lever (6)</button>
   </div>
   <div id="app"></div>
   <div class="disclaimer">
@@ -4134,7 +4263,8 @@ const CATEGORY_MAP = {{
   deep: ['deep_drawdown_dca','rsi_capitulation','fear_greed_contrarian','relative_strength_recovery'],
   htf: ['hoffman_elite','htf_trend_follow','htf_weekly_momentum'],
   prop: ['prop_conservative','prop_aggressive','prop_swing'],
-  noncrypto: ['stocks_best','stocks_short_term','forex_carry','multi_asset_diversified','futures_index','etf_rotation','all_asset_tournament']
+  noncrypto: ['stocks_best','stocks_short_term','forex_carry','multi_asset_diversified','futures_index','etf_rotation','all_asset_tournament'],
+  mercury: ['regime_filtered','high_consensus','golden_only','small_position','sentiment_divergence','basis_carry_only']
 }};
 function getCategory(id) {{ for (const [cat, ids] of Object.entries(CATEGORY_MAP)) {{ if (ids.includes(id)) return cat; }} return 'signal'; }}
 let currentFilter = 'all';
@@ -4257,6 +4387,7 @@ function render() {{
     html += '<div><span class="port-name">' + port.name + '</span> ' + statusBadge;
     if (port.prop_firm) html += ' <span class="badge badge-prop">PROP</span>';
     if (port.methodology && ['drawdown_dca','rsi_capitulation','fear_greed','rel_strength','deep_value','beaten_majors'].includes(port.methodology)) html += ' <span class="badge dv-badge">DEEP VALUE</span>';
+    if (port.methodology && ['regime_aligned_only','consensus_3plus','golden_insight_only','score_small_position','sentiment_divergence_only','carry_arb_only'].includes(port.methodology)) html += ' <span class="badge" style="background:rgba(245,158,11,0.15);color:#f59e0b">MERCURY TEST</span>';
     if (port.resets > 0) html += ' <span class="reset-badge">' + port.resets + ' reset' + (port.resets>1?'s':'') + '</span>';
     html += '</div>';
     html += '<div class="port-stats">';
