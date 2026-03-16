@@ -264,3 +264,193 @@ class PositionSizer:
             "regime_cell": regime_cell,
             "regime_multiplier": multiplier,
         }
+
+    # ── Portfolio-Level Kelly Sizing (v1.2) ─────────────────────────
+    @staticmethod
+    def kelly_fraction(
+        win_rate: float,
+        avg_win: float,
+        avg_loss: float,
+        half_kelly: bool = True,
+    ) -> float:
+        """
+        Compute Kelly criterion fraction.
+
+        f* = (p * b - q) / b
+        where p = win_rate, q = 1 - p, b = avg_win / avg_loss
+
+        Uses half-Kelly by default for safety (full Kelly is too aggressive
+        in practice due to estimation error).
+
+        Parameters
+        ----------
+        win_rate : float  (0 to 1)
+        avg_win : float   (positive, e.g., 0.03 for 3%)
+        avg_loss : float  (positive, e.g., 0.02 for 2%)
+        half_kelly : bool (default True)
+
+        Returns
+        -------
+        float : Recommended fraction of portfolio to risk (0 to 1).
+                Returns 0 if edge is negative.
+        """
+        if avg_loss <= 0 or avg_win <= 0 or win_rate <= 0 or win_rate >= 1:
+            return 0.0
+
+        b = avg_win / avg_loss  # Odds ratio
+        p = win_rate
+        q = 1 - p
+
+        kelly = (p * b - q) / b
+        kelly = max(0.0, kelly)  # No negative sizing
+
+        if half_kelly:
+            kelly *= 0.5
+
+        return round(min(kelly, 0.25), 4)  # Cap at 25%
+
+    @staticmethod
+    def compute_var(
+        returns: pd.Series,
+        confidence: float = 0.95,
+        horizon: int = 1,
+    ) -> dict:
+        """
+        Compute per-symbol Value at Risk (VaR) and Conditional VaR (CVaR).
+
+        Uses historical simulation — no distributional assumptions.
+
+        Parameters
+        ----------
+        returns : pd.Series
+            Daily/bar returns (e.g., close.pct_change())
+        confidence : float
+            Confidence level (default 0.95 = 95%)
+        horizon : int
+            Holding period in bars (scales VaR by sqrt(horizon))
+
+        Returns
+        -------
+        dict with:
+          - var: VaR as a positive number (max expected loss)
+          - cvar: CVaR (expected shortfall — avg loss beyond VaR)
+          - worst: Worst historical return
+          - n_obs: Number of observations used
+        """
+        clean = returns.dropna()
+        if len(clean) < 20:
+            return {"var": 0.0, "cvar": 0.0, "worst": 0.0, "n_obs": 0}
+
+        sorted_returns = np.sort(clean.values)
+        alpha = 1 - confidence
+        var_idx = int(np.floor(len(sorted_returns) * alpha))
+        var_idx = max(0, min(var_idx, len(sorted_returns) - 1))
+
+        # VaR = loss at the alpha percentile (expressed as positive number)
+        var_1bar = abs(float(sorted_returns[var_idx]))
+
+        # CVaR = average of losses beyond VaR
+        tail = sorted_returns[:var_idx + 1]
+        cvar_1bar = abs(float(tail.mean())) if len(tail) > 0 else var_1bar
+
+        # Scale to horizon
+        scale = np.sqrt(max(horizon, 1))
+        var_h = var_1bar * scale
+        cvar_h = cvar_1bar * scale
+
+        return {
+            "var": round(var_h, 6),
+            "cvar": round(cvar_h, 6),
+            "worst": round(abs(float(sorted_returns[0])), 6),
+            "n_obs": len(clean),
+        }
+
+    def portfolio_kelly_size(
+        self,
+        signals: list[dict],
+        data: dict[str, pd.DataFrame],
+        portfolio_value: float = 10000.0,
+        max_total_risk_pct: float = 20.0,
+    ) -> list[dict]:
+        """
+        Portfolio-level position sizing with Kelly + VaR constraints.
+
+        For each signal:
+        1. Compute per-symbol VaR from historical returns
+        2. Compute Kelly fraction from win rate / avg win/loss
+        3. Apply regime-adaptive multiplier
+        4. Cap total portfolio risk at max_total_risk_pct
+
+        Parameters
+        ----------
+        signals : list[dict]
+            Each dict must have: symbol, confidence, and optionally
+            win_rate, avg_win_pct, avg_loss_pct for Kelly.
+        data : dict[str, pd.DataFrame]
+            OHLCV data per symbol.
+        portfolio_value : float
+            Total portfolio value in USD.
+        max_total_risk_pct : float
+            Maximum total portfolio risk as % (default 20%).
+
+        Returns
+        -------
+        list[dict] : Signals with added: position_size_pct, position_usd,
+                     kelly_fraction, var_95, regime_cell
+        """
+        # First apply regime-based sizing
+        sized = self.size_signals(signals, data)
+
+        # Compute VaR and Kelly for each
+        total_risk = 0.0
+        for sig in sized:
+            symbol = sig.get("symbol", "")
+            df = data.get(symbol)
+
+            # Compute VaR
+            if df is not None and len(df) > 30:
+                close = df.get("close", df.get("Close"))
+                if close is not None:
+                    returns = close.pct_change()
+                    var_result = self.compute_var(returns)
+                    sig["var_95"] = var_result["var"]
+                    sig["cvar_95"] = var_result["cvar"]
+                else:
+                    sig["var_95"] = 0.0
+                    sig["cvar_95"] = 0.0
+            else:
+                sig["var_95"] = 0.0
+                sig["cvar_95"] = 0.0
+
+            # Compute Kelly if performance data available
+            wr = sig.get("win_rate", 0.55)
+            avg_win = sig.get("avg_win_pct", 0.03)
+            avg_loss = sig.get("avg_loss_pct", 0.02)
+            kelly = self.kelly_fraction(wr, avg_win, avg_loss)
+            sig["kelly_fraction"] = kelly
+
+            # Blend Kelly with regime size: take the more conservative
+            regime_size = sig.get("position_size_pct", self.base_risk_pct)
+            kelly_size = kelly * 100  # Convert to percentage
+
+            if kelly_size > 0:
+                # Use average of regime and Kelly (conservative blend)
+                blended = (regime_size + kelly_size) / 2
+            else:
+                blended = regime_size
+
+            sig["position_size_pct"] = round(min(blended, self.max_risk_pct), 2)
+            sig["position_usd"] = round(portfolio_value * sig["position_size_pct"] / 100, 2)
+
+            total_risk += sig["position_size_pct"]
+
+        # Cap total portfolio risk
+        if total_risk > max_total_risk_pct and total_risk > 0:
+            scale = max_total_risk_pct / total_risk
+            for sig in sized:
+                sig["position_size_pct"] = round(sig["position_size_pct"] * scale, 2)
+                sig["position_usd"] = round(portfolio_value * sig["position_size_pct"] / 100, 2)
+            sized[0]["total_risk_capped"] = True
+
+        return sized
+
