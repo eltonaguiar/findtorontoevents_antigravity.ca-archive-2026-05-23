@@ -83,7 +83,20 @@ def compute_elite_score(
     """
     Compute elite quality score for a pick.
 
-    Score 0-100. Top picks (90+) should be extremely high quality.
+    Score 0-100. Weights calibrated from score-vs-PnL audit (2026-03-16):
+      - ml_score and forward_wr are the only components that meaningfully
+        separate winners from losers (+3.23 and +1.74 pts respectively)
+      - regime and volume showed near-zero predictive signal
+      - risk_reward showed +0.23 (weak)
+
+    Component weights (data-driven, total=100):
+      ML Score:     35 pts (was 25 — best predictor)
+      Forward WR:   30 pts (was 25 — second best)
+      Confluence:   15 pts (unchanged — agreement count ≥3 = 87% WR)
+      Monte Carlo:  10 pts (was 15 — weak but directionally useful)
+      Risk:Reward:   5 pts (was 10 — near-zero signal)
+      Volume:        3 pts (was 5 — near-useless)
+      Regime:        2 pts (was 5 — was constant 5.0 for all picks = zero signal)
 
     Returns dict with:
       - elite_score: int (0-100)
@@ -94,18 +107,18 @@ def compute_elite_score(
     breakdown = {}
 
     # =========================================================================
-    # 1. ML ranker score (0-25 points)
+    # 1. ML ranker score (0-35 points) — BEST predictor per audit
     # =========================================================================
     ml_score = pick.get("ml_score", 0)
     if ml_score is None:
         ml_score = pick.get("confidence", 0.5) or 0.5
-    ml_pts = float(ml_score) * 25
+    ml_pts = float(ml_score) * 35
     breakdown["ml_score"] = round(ml_pts, 1)
     score += ml_pts
 
     # =========================================================================
-    # 2. Strategy forward-validated win rate (0-25 points)
-    #    Strategies with >55% WR on 15+ trades get full marks.
+    # 2. Strategy forward-validated win rate (0-30 points) — 2nd best predictor
+    #    Strategies with >55% WR on 10+ trades get full marks.
     #    Also considers profit factor from strategy_performance.json.
     # =========================================================================
     fw_wr = pick.get("forward_wr", 0) or 0
@@ -125,20 +138,19 @@ def compute_elite_score(
 
     fwd_pts = 0.0
     if fw_trades >= 10 and fw_wr > 0.55:
-        # Scale: 40% WR = 0 pts, 65%+ WR = 25 pts
-        fwd_pts = min(25, (fw_wr - 0.40) * 100)
+        # Scale: 40% WR = 0 pts, 65%+ WR = 30 pts
+        fwd_pts = min(30, (fw_wr - 0.40) * 120)
         # Bonus for strong profit factor
         if profit_factor >= 2.0:
-            fwd_pts = min(25, fwd_pts * 1.15)
+            fwd_pts = min(30, fwd_pts * 1.15)
     elif fw_trades >= 5 and fw_wr > 0.45:
-        fwd_pts = min(18, (fw_wr - 0.35) * 60)
+        fwd_pts = min(22, (fw_wr - 0.35) * 73)
         if profit_factor >= 1.5:
-            fwd_pts = min(18, fwd_pts * 1.1)
+            fwd_pts = min(22, fwd_pts * 1.1)
     elif fw_trades >= 3 and fw_wr > 0.40:
-        fwd_pts = min(10, (fw_wr - 0.30) * 40)
+        fwd_pts = min(12, (fw_wr - 0.30) * 48)
     elif fw_trades >= 1:
-        # Minimal credit for having some data
-        fwd_pts = min(5, fw_wr * 10)
+        fwd_pts = min(6, fw_wr * 12)
 
     breakdown["forward_wr"] = round(max(0, fwd_pts), 1)
     score += max(0, fwd_pts)
@@ -195,7 +207,7 @@ def compute_elite_score(
     score += confl_pts
 
     # =========================================================================
-    # 4. Risk:Reward ratio (0-10 points)
+    # 4. Risk:Reward ratio (0-5 points) — weak predictor per audit (+0.23 sep)
     # =========================================================================
     rr = pick.get("risk_reward", 0) or 0
     # Also compute from entry/tp/sl if not provided
@@ -207,13 +219,13 @@ def compute_elite_score(
             rr = abs(tp - entry) / abs(entry - sl)
 
     if rr >= 3.0:
-        rr_pts = 10
+        rr_pts = 5
     elif rr >= 2.0:
-        rr_pts = 7
+        rr_pts = 3
     elif rr >= 1.5:
-        rr_pts = 4
-    elif rr >= 1.0:
         rr_pts = 2
+    elif rr >= 1.0:
+        rr_pts = 1
     else:
         rr_pts = 0
 
@@ -221,7 +233,7 @@ def compute_elite_score(
     score += rr_pts
 
     # =========================================================================
-    # 5. Monte Carlo validation (0-15 points)
+    # 5. Monte Carlo validation (0-10 points) — weak but directionally useful
     # =========================================================================
     mc_pts = 0.0
     if monte_carlo_results and strategy_name:
@@ -230,36 +242,33 @@ def compute_elite_score(
         p_value = mc.get("p_value", 1.0)
 
         if verdict == "PROVEN":
-            mc_pts = 15
-        elif verdict == "LIKELY_VALID":
             mc_pts = 10
+        elif verdict == "LIKELY_VALID":
+            mc_pts = 7
         elif verdict == "INCONCLUSIVE":
-            # Give partial credit based on p-value (lower = better)
             if p_value is not None and p_value < 0.3:
-                mc_pts = 5
+                mc_pts = 4
             else:
-                mc_pts = 3
+                mc_pts = 2
         elif verdict == "INSUFFICIENT_DATA":
-            # Partial credit if some trades exist (system is young, not random)
             mc_n_trades = mc.get("n_trades", 0) or 0
             mc_actual = mc.get("actual", {})
             mc_actual_wr = mc_actual.get("win_rate", 0) if mc_actual else 0
             if mc_n_trades >= 5 and mc_actual_wr > 0.50:
-                mc_pts = 3  # Promising but unproven
+                mc_pts = 2
             elif mc_n_trades >= 3:
-                mc_pts = 1  # Exists but insufficient
+                mc_pts = 1
         # LIKELY_RANDOM gets 0
 
-        # Additional: if MC shows strong Sharpe, small bonus within band
         mc_sharpe = mc.get("sharpe", 0) or 0
         if mc_sharpe > 1.5 and mc_pts > 0:
-            mc_pts = min(15, mc_pts + 2)
+            mc_pts = min(10, mc_pts + 1)
 
     breakdown["monte_carlo"] = round(mc_pts, 1)
     score += mc_pts
 
     # =========================================================================
-    # 6. Volume confirmation (0-5 points)
+    # 6. Volume confirmation (0-3 points) — near-useless per audit (+0.03 sep)
     # =========================================================================
     # Check multiple possible locations for volume_ratio
     vol_ratio = pick.get("volume_ratio", None)
@@ -282,12 +291,10 @@ def compute_elite_score(
     vol_ratio = float(vol_ratio)
 
     if vol_ratio > 2.0:
-        vol_pts = 5
-    elif vol_ratio > 1.5:
-        vol_pts = 4
-    elif vol_ratio > 1.2:
         vol_pts = 3
-    elif vol_ratio > 1.0:
+    elif vol_ratio > 1.5:
+        vol_pts = 2
+    elif vol_ratio > 1.2:
         vol_pts = 1
     else:
         vol_pts = 0
@@ -296,42 +303,36 @@ def compute_elite_score(
     score += vol_pts
 
     # =========================================================================
-    # 7. Regime compatibility (0-5 points)
-    #    Enhanced: reads regime from regime_sentinel_composite when available
-    #    and applies directional scoring (BUY in ACCUMULATION/MARKUP = bonus)
+    # 7. Regime compatibility (0-2 points) — was constant 5.0 = zero signal
+    #    Audit showed regime component had 0.00 winner/loser separation.
+    #    Root cause: regime_compatible defaulted True, current_regime was empty.
+    #    Fix: only award points when regime is ACTUALLY known and aligned.
     # =========================================================================
     regime_pts = 0.0
-    regime_compatible = pick.get("regime_compatible", True)
+    regime_compatible = pick.get("regime_compatible", None)  # None = unknown, not True
     regime_penalty = pick.get("regime_penalty", 0)
     current_regime = pick.get("current_regime", "").upper()
     direction = pick.get("direction", "").upper()
 
-    # Directional regime scoring (from regime_sentinel_composite)
+    # Directional regime scoring — only when regime is actually known
     regime_direction_map = {
-        # regime → (favoured_direction, regime_strength)
-        "ACCUMULATION": ("BUY", 5),
-        "MARKUP": ("BUY", 4),
-        "DISTRIBUTION": ("SELL", 3),
-        "MARKDOWN": ("SELL", 5),
+        "ACCUMULATION": "BUY",
+        "MARKUP": "BUY",
+        "DISTRIBUTION": "SELL",
+        "MARKDOWN": "SELL",
     }
 
     if current_regime in regime_direction_map:
-        favoured, strength = regime_direction_map[current_regime]
+        favoured = regime_direction_map[current_regime]
         if direction == favoured:
-            regime_pts = strength  # Aligned with regime
+            regime_pts = 2  # Aligned with known regime
         elif direction and direction != favoured:
-            regime_pts = max(0, 2 - strength // 2)  # Counter-regime penalty
+            regime_pts = 0  # Counter-regime = no points
         else:
-            regime_pts = 2  # Unknown direction, partial credit
-    elif regime_compatible and regime_penalty == 0:
-        regime_pts = 5  # Legacy: fully compatible with current regime
-    elif regime_penalty > 0 and regime_penalty < 0.2:
-        regime_pts = 2  # Minor mismatch
-    # Incompatible regime = 0 points
-
-    # Bonus for ensemble/multi-signal confirmation in correct regime
-    if regime_compatible and pick.get("forward_validated", False):
-        regime_pts = min(5, regime_pts + 1)
+            regime_pts = 1  # Direction unclear
+    elif regime_compatible is True and regime_penalty == 0 and current_regime:
+        regime_pts = 1  # Compatible but not strongly aligned
+    # Unknown regime (default) = 0 points — no free points
 
     breakdown["regime"] = round(regime_pts, 1)
     score += regime_pts
