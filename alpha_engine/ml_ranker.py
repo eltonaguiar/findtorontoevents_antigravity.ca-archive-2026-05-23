@@ -42,18 +42,40 @@ try:
     _HAS_XGBOOST = True
 except ImportError:
     _HAS_XGBOOST = False
+    import warnings
+    warnings.warn(
+        "XGBoost not available — ML ranker will try LightGBM or fall back to RandomForest. "
+        "Install with: pip install xgboost",
+        UserWarning,
+        stacklevel=1,
+    )
 
 try:
     import lightgbm as lgb
     _HAS_LIGHTGBM = True
 except ImportError:
     _HAS_LIGHTGBM = False
+    if not _HAS_XGBOOST:
+        import warnings
+        warnings.warn(
+            "LightGBM not available — ML ranker will fall back to RandomForest. "
+            "Install with: pip install lightgbm",
+            UserWarning,
+            stacklevel=1,
+        )
 
 try:
     from scipy.signal import savgol_filter
     _HAS_SCIPY = True
 except ImportError:
     _HAS_SCIPY = False
+    import warnings
+    warnings.warn(
+        "SciPy not available — Savitzky-Golay smoothing disabled, using raw prices. "
+        "Install with: pip install scipy",
+        UserWarning,
+        stacklevel=1,
+    )
 
 # ---------------------------------------------------------------------------
 # Savitzky-Golay smoothing helper
@@ -167,6 +189,7 @@ class MLSignalRanker:
         self.model = None
         self.strategy_encoder: dict[str, int] = {}
         self.is_trained = False
+        self.trained_feature_names: list[str] = []
         self._load_model()
 
     def _load_model(self):
@@ -177,6 +200,7 @@ class MLSignalRanker:
                 saved = joblib.load(str(ML_MODEL_PATH))
                 self.model = saved["model"]
                 self.strategy_encoder = saved["strategy_encoder"]
+                self.trained_feature_names = saved.get("trained_feature_names", [])
                 self.is_trained = True
             except Exception:
                 self.is_trained = False
@@ -290,6 +314,9 @@ class MLSignalRanker:
         self.model.fit(X_train, y_train)
         self.is_trained = True
 
+        # Save trained feature names for alignment checks at prediction time
+        self.trained_feature_names = list(X_train.columns) if hasattr(X_train, 'columns') else list(self.FEATURES)
+
         # Evaluate on validation set
         from sklearn.metrics import roc_auc_score
         val_proba = self.model.predict_proba(X_val)[:, 1]
@@ -301,6 +328,7 @@ class MLSignalRanker:
         joblib.dump({
             "model": self.model,
             "strategy_encoder": self.strategy_encoder,
+            "trained_feature_names": self.trained_feature_names,
             "trained_at": datetime.now(timezone.utc).isoformat(),
             "samples": len(X),
         }, str(ML_MODEL_PATH))
@@ -669,6 +697,12 @@ class MLSignalRanker:
         if self.is_trained and self.model is not None:
             feat = self._signal_to_features(signal, strategy_stats)
             if feat is not None:
+                # Feature alignment check: warn if feature count drifts from training
+                if self.trained_feature_names and len(feat) != len(self.trained_feature_names):
+                    print(f"[WARN] Feature count mismatch: model trained on "
+                          f"{len(self.trained_feature_names)} features, got {len(feat)}. "
+                          f"Falling back to heuristic scoring.")
+                    return self._heuristic_score(signal, strategy_stats, convergence)
                 try:
                     proba = self.model.predict_proba(feat.reshape(1, -1))[0]
                     win_prob = float(proba[1]) if len(proba) > 1 else float(proba[0])

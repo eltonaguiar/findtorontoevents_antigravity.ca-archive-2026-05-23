@@ -37,18 +37,32 @@ import numpy as np
 import pandas as pd
 
 # Try optional imports — all are needed at runtime but gracefully flagged
+import warnings as _warnings
+
 try:
     from lightgbm import LGBMClassifier
     _LGBM_AVAILABLE = True
 except ImportError:
     _LGBM_AVAILABLE = False
     LGBMClassifier = None  # type: ignore[assignment,misc]
+    _warnings.warn(
+        "LightGBM not available — falling back to RandomForest. "
+        "Install with: pip install lightgbm",
+        UserWarning,
+        stacklevel=1,
+    )
 
 try:
     import shap
     _SHAP_AVAILABLE = True
 except ImportError:
     _SHAP_AVAILABLE = False
+    _warnings.warn(
+        "SHAP not available — feature importance explanations disabled. "
+        "Install with: pip install shap",
+        UserWarning,
+        stacklevel=1,
+    )
 
 try:
     import optuna
@@ -56,12 +70,24 @@ try:
     _OPTUNA_AVAILABLE = True
 except ImportError:
     _OPTUNA_AVAILABLE = False
+    _warnings.warn(
+        "Optuna not available — hyperparameter tuning disabled. "
+        "Install with: pip install optuna",
+        UserWarning,
+        stacklevel=1,
+    )
 
 try:
     import joblib as _joblib
     _JOBLIB_AVAILABLE = True
 except ImportError:
     _JOBLIB_AVAILABLE = False
+    _warnings.warn(
+        "joblib not available — model persistence disabled. "
+        "Install with: pip install joblib",
+        UserWarning,
+        stacklevel=1,
+    )
 
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
@@ -678,22 +704,25 @@ class EdgeTrainer:
 
         try:
             clf = pipeline.named_steps["clf"]
-            scaler = pipeline.named_steps["scaler"]
 
-            # Transform X through the scaler (already fit on training data).
-            X_scaled = scaler.transform(X)
+            # Use RAW (unscaled) features for SHAP on tree-based models.
+            # Trees are invariant to monotonic scaling, so SHAP values are
+            # mathematically identical whether computed on scaled or raw data.
+            # Using raw features keeps SHAP magnitudes interpretable
+            # (e.g., "RSI shifted prediction by +0.03" vs opaque scaled units).
+            X_raw = X.values if hasattr(X, 'values') else X
 
             # Sub-sample for speed on large folds (max 2000 rows for SHAP).
-            if len(X_scaled) > 2000:
+            if len(X_raw) > 2000:
                 idx = np.random.RandomState(42).choice(
-                    len(X_scaled), size=2000, replace=False
+                    len(X_raw), size=2000, replace=False
                 )
-                X_scaled_sample = X_scaled[idx]
+                X_raw_sample = X_raw[idx]
             else:
-                X_scaled_sample = X_scaled
+                X_raw_sample = X_raw
 
             explainer = shap.TreeExplainer(clf)
-            shap_values = explainer.shap_values(X_scaled_sample)
+            shap_values = explainer.shap_values(X_raw_sample)
 
             # Handle both SHAP API formats:
             #   Old (<0.50): list of 2D arrays, one per class
