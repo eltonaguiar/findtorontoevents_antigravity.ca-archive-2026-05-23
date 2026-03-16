@@ -314,6 +314,15 @@
         "sharpe": 0,
         "closed_picks": 0
       }
+    },
+    "day_of_week_effect": {
+      "disabled_at": "2026-03-16T20:09:47.928464+00:00",
+      "reason": "Win rate 0.0% < 40.0% threshold (5+ picks)",
+      "stats_at_disable": {
+        "win_rate": 0,
+        "sharpe": 0,
+        "closed_picks": 6
+      }
     }
   },
   "boosted_strategies": {
@@ -330,6 +339,10 @@
     "fractal_sr_bounce": {
       "since": "2026-03-16T08:08:21.412985+00:00",
       "reason": "No statistical edge: p=1.000 > 0.10 after 22 trades"
+    },
+    "cyclic_momentum_adaptive": {
+      "since": "2026-03-16T20:09:47.928437+00:00",
+      "reason": "Win rate 0.0% below 42.0% warning level"
     }
   },
   "last_ml_train_picks": 406,
@@ -631,8 +644,20 @@
           "confidence": 0.0579
         }
       }
+    },
+    {
+      "timestamp": "2026-03-16T20:09:47.928447+00:00",
+      "type": "PROBATION",
+      "strategy": "cyclic_momentum_adaptive",
+      "reason": "Win rate 0.0% below 42.0% warning level"
+    },
+    {
+      "timestamp": "2026-03-16T20:09:47.928468+00:00",
+      "type": "DISABLED",
+      "strategy": "day_of_week_effect",
+      "reason": "Win rate 0.0% < 40.0% threshold (5+ picks)"
     }
   ],
   "created_at": "2026-02-17T20:23:39.161869+00:00",
-  "last_updated": "2026-03-16T19:48:32.574333+00:00"
+  "last_updated": "2026-03-16T20:09:47.929004+00:00"
 }
