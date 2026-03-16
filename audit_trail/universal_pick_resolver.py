@@ -36,40 +36,123 @@ log = logging.getLogger("universal_resolver")
 # (unless their picks are stale > 48h)
 SELF_TRACKED_SYSTEMS = {"alpha_engine", "alpha_engine_fast", "rapid_fire", "paper_trading"}
 
-# All system JSON pick sources (active_path, system_name)
-# NOTE: Only systems with active picks but no closed picks mechanism
+# All system JSON pick sources (system_name, active_path)
+# Must mirror JSON_PICK_SOURCES in dashboard_generator.py so every system's
+# picks get resolved (TP/SL checked).  Systems in SELF_TRACKED_SYSTEMS are
+# still listed here so that stale picks (>48h) get time-exited.
 SYSTEM_SOURCES = [
-    ("ai_challenge_claude",        "audit_dashboard/data/ai_challenge_claude_active_picks.json"),
-    ("ai_challenge_grok",          "audit_dashboard/data/ai_challenge_grok_active_picks.json"),
-    ("ai_challenge_kimi_moonshot", "audit_dashboard/data/ai_challenge_kimi_moonshot_active_picks.json"),
-    ("ai_challenge_antigravity",   "audit_dashboard/data/ai_challenge_antigravity_active_picks.json"),
-    ("ai_challenge_mercury",       "audit_dashboard/data/ai_challenge_mercury_active_picks.json"),
-    ("ai_challenge_predictable",   "audit_dashboard/data/ai_challenge_predictable_active_picks.json"),
-    ("ai_challenge_scanner",       "audit_dashboard/data/ai_challenge_scanner_active_picks.json"),
-    ("chatgpt_combined",           "battleground/data/chatgpt_combined_signals.json"),
-    ("coinglass",                  "coinglass_strategies/data/active_picks.json"),
-    ("dna_winner_picks",           "genome/data/dna_winner_picks.json"),
-    ("fc_crypto_pro",              "data/fc_crypto_pro_picks.json"),
-    ("incubator_gainer",           "incubator/agents/claude_code_01/data/gainer_scores_latest.json"),
-    ("kimi_live_signals",          "KIMI_RISEOFTHECLAW/data/live_signals_now.json"),
-    ("mega_mutation",              "genome/data/mega_mutation_picks.json"),
-    ("regime_terminal",            "regime_terminal/data/active_signals.json"),
-    ("rl_agent",                   "rl_agent/data/active_picks.json"),
-    ("signal_engine_mutations",    "genome/data/signal_engine_mutation_picks.json"),
-    ("quan_engine",                "quan_engine/data/active_signals.json"),
-    ("crypto_ml_edge",             "crypto_ml_edge/data/active_picks.json"),
-    ("ml_crypto_pred",             "ml_crypto_predictor/enhanced_models/live_picks/active_picks.json"),
-    ("genome",                     "genome/data/universal_picks.json"),
-    ("mercury2",                   "mercury2/data/active_picks.json"),
-    ("battleground",               "battleground/data/active_picks.json"),
-    ("breakout_a_sr",              "breakout_arena/approach_a_sr_breakout/data/active_picks.json"),
-    ("breakout_b_ml",              "breakout_arena/approach_b_ml_breakout/data/active_picks.json"),
-    ("breakout_c_spike",           "breakout_arena/approach_c_spike_reverse/data/active_picks.json"),
-    ("crypto_signal_engine",       "crypto_signal_engine/data/active_picks.json"),
-    ("predictions",                "predictions/data/active_predictions.json"),
-    ("super_signals",              "cross_aggregation/data/super_signals.json"),
-    ("crypto_gainer_ml",           "crypto_gainer_ml/tracker/live_picks.json"),
-    ("claude_gainer_st",           "claude_gainer_ml/tracker/short_term_active.json"),
+    # ── Core systems ──
+    ("alpha_engine",             "alpha_engine/data/active_picks.json"),
+    ("battleground",             "battleground/data/active_picks.json"),
+    ("mercury2",                 "mercury2/data/active_picks.json"),
+    ("paper_trading",            "paper_trading/data/active_picks.json"),
+    ("crypto_signal_engine",     "crypto_signal_engine/data/active_picks.json"),
+    ("coinglass",                "coinglass_strategies/data/active_picks.json"),
+    ("crypto_ml_edge",           "crypto_ml_edge/data/active_picks.json"),
+    ("rl_agent",                 "rl_agent/data/active_picks.json"),
+    ("genome",                   "genome/data/universal_picks.json"),
+    ("predictions",              "predictions/data/active_predictions.json"),
+    ("super_signals",            "cross_aggregation/data/super_signals.json"),
+    ("regime_terminal",          "regime_terminal/data/active_signals.json"),
+    ("quan_engine",              "quan_engine/data/active_signals.json"),
+    ("ml_crypto_pred",           "ml_crypto_predictor/enhanced_models/live_picks/active_picks.json"),
+    ("crypto_gainer_ml",         "crypto_gainer_ml/tracker/live_picks.json"),
+    ("claude_gainer_st",         "claude_gainer_ml/tracker/short_term_active.json"),
+    ("fc_crypto_pro",            "data/fc_crypto_pro_picks.json"),
+    # ── ML Battleground systems ──
+    ("ml_bg_system_a",           "ml_battleground/system_a_filter/data/active_picks.json"),
+    ("ml_bg_system_b",           "ml_battleground/system_b_regime/data/active_picks.json"),
+    ("ml_bg_system_c",           "ml_battleground/system_c_deeplearn/data/active_picks.json"),
+    ("ml_bg_system_d",           "ml_battleground/system_d_carry/data/active_picks.json"),
+    ("ml_bg_system_e",           "ml_battleground/system_e_momentum/data/active_picks.json"),
+    ("ml_bg_system_f",           "ml_battleground/system_f_clawsofdoom/data/active_picks.json"),
+    ("ml_bg_ensemble",           "ml_battleground/ensemble_data/active_picks.json"),
+    # ── Breakout Arena ──
+    ("breakout_a_sr",            "breakout_arena/approach_a_sr_breakout/data/active_picks.json"),
+    ("breakout_b_ml",            "breakout_arena/approach_b_ml_breakout/data/active_picks.json"),
+    ("breakout_c_spike",         "breakout_arena/approach_c_spike_reverse/data/active_picks.json"),
+    # ── DARWIN ENGINE / Genome Evolution Systems ──
+    ("genetic_programmer",       "genome/data/gp_active_picks.json"),
+    ("audit_ensemble",           "genome/data/ae_active_picks.json"),
+    ("mape_evolver",             "genome/data/mape_active_picks.json"),
+    ("ensemble_evolver",         "genome/data/ensemble_active_picks.json"),
+    ("neat_neural",              "genome/data/neat_active_picks.json"),
+    ("hyperparam_dna",           "genome/data/hyperparam_active_picks.json"),
+    ("failure_evolver",          "genome/data/failure_evolved_picks.json"),
+    ("momentum_evolver",         "genome/data/momentum_active_picks.json"),
+    ("multitf_evolver",          "genome/data/multitf_active_picks.json"),
+    ("contrarian_evolver",       "genome/data/contrarian_active_picks.json"),
+    ("macd_dna_mutations",       "genome/data/macd_mutation_picks.json"),
+    ("mutation_lab",             "genome/data/mutation_lab_picks.json"),
+    ("pumpwatch_mutations",      "genome/data/pumpwatch_mutation_picks.json"),
+    ("signal_engine_mutations",  "genome/data/signal_engine_mutation_picks.json"),
+    ("dna_winner_picks",         "genome/data/dna_winner_picks.json"),
+    ("battleground_mutations",   "genome/data/battleground_mutation_picks.json"),
+    ("mega_mutation",            "genome/data/mega_mutation_picks.json"),
+    ("universal_picks",          "genome/data/universal_picks.json"),
+    # ── Revival systems (stale-system reviver) ──
+    ("revival_all",              "genome/data/revival_all_picks.json"),
+    ("revival_battleground",     "genome/data/revival_battleground_picks.json"),
+    ("revival_breakout_a",       "genome/data/revival_breakout_a_pure_sr_picks.json"),
+    ("revival_breakout_b",       "genome/data/revival_breakout_b_ml_picks.json"),
+    ("revival_signal_engine",    "genome/data/revival_crypto_signal_engine_picks.json"),
+    ("revival_kimi",             "genome/data/revival_kimi_riseoftheclaw_picks.json"),
+    ("revival_mercury2",         "genome/data/revival_mercury2_picks.json"),
+    ("revival_paper_trading",    "genome/data/revival_paper_trading_picks.json"),
+    # ── KIMI / Rise of the Claw ──
+    ("kimi_live_signals",        "KIMI_RISEOFTHECLAW/data/live_signals_now.json"),
+    ("riseoftheclaw",            "riseoftheclaw/data/active_picks.json"),
+    ("kimi_signal_tracking",     "riseoftheclaw/data/signal_tracking.json"),
+    ("kimi_claw_research",       "KIMI_CLAW_RESEARCH_FEB162026/data/active_picks.json"),
+    ("deploy_riseoftheclaw",     "deploy_riseoftheclaw/riseoftheclaw/data/active_picks.json"),
+    # ── Aggregators & Cross-System ──
+    ("aggregated_picks",         "data/aggregated_picks.json"),
+    ("signal_aggregator",        "signal_aggregator/data/master_picks_tracker.json"),
+    ("incubator_gainer",         "incubator/agents/claude_code_01/data/gainer_scores_latest.json"),
+    ("incubator_battleground",   "battleground/data/incubator_signals.json"),
+    ("agreement_alpha",          "ml_battleground/ensemble_data/agreement_alpha_picks.json"),
+    ("chatgpt_combined",         "battleground/data/chatgpt_combined_signals.json"),
+    # ── LuxAlgo Filters ──
+    ("luxalgo_filters",          "battleground/data/luxalgo_active_picks.json"),
+    # ── Meme Scanner & Live Spike Trader ──
+    ("meme_scanner",             "data/meme_scanner_active.json"),
+    ("live_spike_trader",        "data/spike_trader_active.json"),
+    # ── Prop Firm Strategies ──
+    ("prop_firm_strategies",     "audit_trail/data/prop_firm_picks.json"),
+    # ── Alpha Engine FAST ──
+    ("alpha_engine_fast",        "alpha_engine/data/active_picks_fast.json"),
+    # ── Multi-Asset (forex + equity + crypto institutional) ──
+    ("multi_asset",              "multi_asset/data/active_picks.json"),
+    ("multi_asset_institutional","multi_asset/data/institutional_picks.json"),
+    # ── Rapid Fire (NOW.py) ──
+    ("rapid_fire",               "rapid_fire_data/active_picks.json"),
+    # ── Stock & Multi-Asset competitions ──
+    ("stocks_competition",       "STOCKS/competition/forward_picks.json"),
+    ("stocks_crypto_comp",       "STOCKS/competition/competition-crypto.json"),
+    ("stocks_forex_comp",        "STOCKS/competition/competition-forex.json"),
+    ("stocks_penny_comp",        "STOCKS/competition/competition-penny_stocks.json"),
+    ("stocks_meme_comp",         "STOCKS/competition/competition-meme_coins.json"),
+    ("goldmine_stocks",          "data/goldmine/stock_picks.json"),
+    ("goldmine_meme",            "data/goldmine/meme_winners.json"),
+    ("goldmine_unified",         "data/goldmine/unified_picks.json"),
+    # ── ABC Forward Test ──
+    ("abc_forward_a",            "ml_battleground/abc_forward_test/data/approach_a_picks.json"),
+    ("abc_forward_b",            "ml_battleground/abc_forward_test/data/approach_b_picks.json"),
+    ("abc_forward_c",            "ml_battleground/abc_forward_test/data/approach_c_picks.json"),
+    # ── ML Crypto Predictor v1.2 archive ──
+    ("ml_crypto_pred_v12",       "ml_crypto_predictor/enhanced_models/live_picks/archive_v1.2/active_picks.json"),
+    # ── Signal Validation DB ──
+    ("signal_validation",        "signals_database.json"),
+    # ── Incubator forward signals ──
+    ("forward_signals",          "incubator/backtest_results/forward_signals.json"),
+    # ── AI Challenge Curators ──
+    ("ai_challenge_claude",          "audit_dashboard/data/ai_challenge_claude_active_picks.json"),
+    ("ai_challenge_grok",            "audit_dashboard/data/ai_challenge_grok_active_picks.json"),
+    ("ai_challenge_kimi_moonshot",   "audit_dashboard/data/ai_challenge_kimi_moonshot_active_picks.json"),
+    ("ai_challenge_antigravity",     "audit_dashboard/data/ai_challenge_antigravity_active_picks.json"),
+    ("ai_challenge_mercury",         "audit_dashboard/data/ai_challenge_mercury_active_picks.json"),
+    ("ai_challenge_predictable",     "audit_dashboard/data/ai_challenge_predictable_active_picks.json"),
+    ("ai_challenge_scanner",         "audit_dashboard/data/ai_challenge_scanner_active_picks.json"),
 ]
 
 
@@ -99,7 +182,7 @@ def _fetch_binance_prices():
 
 
 def _normalize_symbol(sym):
-    """Normalize symbol for price lookup (BTC-USD → BTCUSDT)."""
+    """Normalize symbol for price lookup (BTC-USD -> BTCUSDT)."""
     if not sym:
         return sym
     s = sym.strip().upper().replace("-", "").replace("_", "").replace("/", "")
@@ -126,7 +209,7 @@ def _parse_timestamp(ts_str):
 def _extract_pick_fields(raw, system_name):
     """Extract normalized pick fields from any source format."""
     symbol = raw.get("symbol", raw.get("pair", raw.get("ticker", "")))
-    
+
     direction = str(raw.get("direction", raw.get("signal_type",
                     raw.get("signal", raw.get("action", ""))))).upper()
     if "BUY" in direction or "LONG" in direction:
@@ -143,7 +226,7 @@ def _extract_pick_fields(raw, system_name):
                  raw.get("tp_price_1_5", 0)))))))
     sl = _float(raw.get("stop_loss", raw.get("stopPrice",
                  raw.get("sl", raw.get("sl_price", 0)))))
-    
+
     # Timestamp
     ts = ""
     for k in ("timestamp", "entry_date", "created_at", "generated_at",
@@ -173,10 +256,10 @@ def check_tp_sl(pick, current_price):
     entry = pick["entry_price"]
     tp = pick["take_profit"]
     sl = pick["stop_loss"]
-    
+
     if not entry or (not tp and not sl):
         return None
-    
+
     if direction == "LONG":
         if tp and current_price >= tp:
             pnl = round((tp - entry) / entry * 100, 2) if entry else 0
@@ -213,31 +296,31 @@ def make_pick_id(pick):
 def main():
     now = datetime.now(timezone.utc)
     log.info("=== Universal Pick Resolver starting ===")
-    
+
     # Load live prices
     prices = _fetch_binance_prices()
     if not prices:
         log.error("No prices available — aborting")
         return
-    
+
     # Load existing resolved picks
     existing_resolved = load_existing_resolved()
     resolved_ids = {make_pick_id(r) for r in existing_resolved if isinstance(r, dict)}
-    
+
     newly_resolved = []
     stats = defaultdict(lambda: {"checked": 0, "tp_hit": 0, "sl_hit": 0, "expired": 0, "no_price": 0, "no_entry": 0})
-    
+
     for system_name, rel_path in SYSTEM_SOURCES:
         path = ROOT / rel_path
         if not path.exists():
             continue
-        
+
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except Exception as e:
             log.warning("Failed to load %s: %s", rel_path, e)
             continue
-        
+
         # Extract picks list from various formats
         if isinstance(data, list):
             picks_list = data
@@ -249,35 +332,35 @@ def main():
                 picks_list = []
         else:
             continue
-        
+
         if not picks_list:
             continue
-        
+
         for raw in picks_list:
             if not isinstance(raw, dict):
                 continue
-            
+
             pick = _extract_pick_fields(raw, system_name)
             pick_id = make_pick_id(pick)
-            
+
             # Skip if already resolved
             if pick_id in resolved_ids:
                 continue
-            
+
             stats[system_name]["checked"] += 1
-            
+
             # Normalize symbol for price lookup
             norm_sym = _normalize_symbol(pick["symbol"])
             current_price = prices.get(norm_sym)
-            
+
             if current_price is None:
                 stats[system_name]["no_price"] += 1
                 continue
-            
+
             if not pick["entry_price"] or pick["entry_price"] == 0:
                 stats[system_name]["no_entry"] += 1
                 continue
-            
+
             # Auto-compute missing TP/SL
             entry = pick["entry_price"]
             if not pick["take_profit"] and not pick["stop_loss"]:
@@ -299,7 +382,7 @@ def main():
                     pick["stop_loss"] = round(entry - tp_dist / 1.67, 8)
                 else:
                     pick["stop_loss"] = round(entry + tp_dist / 1.67, 8)
-            
+
             # Check TP/SL
             result = check_tp_sl(pick, current_price)
             if result:
@@ -315,15 +398,15 @@ def main():
                 }
                 newly_resolved.append(resolved)
                 resolved_ids.add(pick_id)
-                
+
                 if reason == "TP_HIT":
                     stats[system_name]["tp_hit"] += 1
                 else:
                     stats[system_name]["sl_hit"] += 1
-                
+
                 log.info("  %s %s %s %s pnl=%+.2f%%", reason, system_name, pick["symbol"], pick["direction"], pnl_pct)
                 continue
-            
+
             # Check for time expiry
             pick_dt = _parse_timestamp(pick["timestamp"])
             if pick_dt and (now - pick_dt).total_seconds() > MAX_HOLD_HOURS * 3600:
@@ -332,10 +415,10 @@ def main():
                     pnl = round((entry - current_price) / entry * 100, 2) if entry else 0
                 else:
                     pnl = round((current_price - entry) / entry * 100, 2) if entry else 0
-                
-                # Cap PnL at ±500%
+
+                # Cap PnL at +/-500%
                 pnl = max(-500, min(500, pnl))
-                
+
                 resolved = {
                     **pick,
                     "exit_price": current_price,
@@ -351,37 +434,37 @@ def main():
                 log.info("  TIME_EXIT %s %s %s pnl=%+.2f%% (held %.0fh)",
                         system_name, pick["symbol"], pick["direction"], pnl,
                         (now - pick_dt).total_seconds() / 3600)
-    
+
     # Save resolved picks
     all_resolved = existing_resolved + newly_resolved
-    
+
     # Cap resolved picks at 5000 (LRU)
     if len(all_resolved) > 5000:
         all_resolved = all_resolved[-5000:]
-    
+
     RESOLVED_FILE.parent.mkdir(parents=True, exist_ok=True)
     RESOLVED_FILE.write_text(
         json.dumps(all_resolved, indent=2, default=str),
         encoding="utf-8"
     )
-    
+
     # Print summary
     log.info("")
     log.info("=" * 70)
     log.info("UNIVERSAL PICK RESOLVER — Summary")
     log.info("=" * 70)
-    
+
     total_checked = sum(s["checked"] for s in stats.values())
     total_tp = sum(s["tp_hit"] for s in stats.values())
     total_sl = sum(s["sl_hit"] for s in stats.values())
     total_expired = sum(s["expired"] for s in stats.values())
     total_resolved = total_tp + total_sl + total_expired
-    
+
     log.info("Systems scanned: %d", len(stats))
     log.info("Active picks checked: %d", total_checked)
     log.info("Newly resolved: %d (TP: %d, SL: %d, Expired: %d)", total_resolved, total_tp, total_sl, total_expired)
     log.info("Total resolved (cumulative): %d", len(all_resolved))
-    
+
     if stats:
         log.info("")
         log.info("Per-system breakdown:")
@@ -390,7 +473,7 @@ def main():
             resolved = s["tp_hit"] + s["sl_hit"] + s["expired"]
             log.info("  %-30s checked=%d resolved=%d (TP:%d SL:%d EXP:%d) no_price=%d",
                     sys_name, s["checked"], resolved, s["tp_hit"], s["sl_hit"], s["expired"], s["no_price"])
-    
+
     log.info("=" * 70)
     log.info("Resolved picks saved to: %s", RESOLVED_FILE)
     return all_resolved
