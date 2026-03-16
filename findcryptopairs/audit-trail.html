@@ -160,13 +160,13 @@
         <table class="audit-table">
             <thead>
                 <tr>
-                    <th>Round ID</th>
+                    <th>#</th>
                     <th>Time (EST)</th>
                     <th>Algorithm</th>
-                    <th>Type</th>
+                    <th>Category</th>
                     <th>Coin</th>
                     <th>Entry Price</th>
-                    <th>Exit Price</th>
+                    <th>Exit / Current</th>
                     <th>PnL %</th>
                     <th>Confidence</th>
                     <th>Consensus</th>
@@ -186,7 +186,7 @@
         let allPicks = [];
         let currentPage = 1;
         const perPage = 50;
-        
+
         const algoHowItWorks = {
             'ema_trend': 'Triple EMA (9/21/55) must align. 9 > 21 > 55 for LONG. Strength measured by EMA spread.',
             'pulse_baseline': 'Combines momentum + volume + social sentiment. Baseline for comparison.',
@@ -199,49 +199,180 @@
             'atr_breakout': 'ATR-based volatility breakout with dynamic stops.',
             'social_momentum': 'CoinGecko trending coins + price momentum combo.',
             'scalper': 'Tight 2-4% TP/SL targets for quick in-and-out.',
+            'funding-rate-arb': 'Funding rate arbitrage: long spot + short perps for market-neutral carry.',
+            'multi_period_rsi_confluence': 'Multi-timeframe RSI confluence for high-probability entries.',
+            'bollinger-squeeze': 'Bollinger Band squeeze breakout detection.',
+            'kalman_filter_trend': 'Kalman filter adaptive trend following.',
+            'ema_stack': 'EMA 9/21/50/200 stack alignment for trend confirmation.',
         };
-        
+
+        // Safe getter with fallback
+        function safe(val, fallback) {
+            if (val === undefined || val === null || val === '') return fallback !== undefined ? fallback : '-';
+            return val;
+        }
+        function safeNum(val) {
+            const n = parseFloat(val);
+            return isNaN(n) ? null : n;
+        }
+        function formatPrice(val) {
+            const n = safeNum(val);
+            if (n === null) return '-';
+            if (Math.abs(n) < 1) return '$' + n.toFixed(6);
+            if (Math.abs(n) < 100) return '$' + n.toFixed(4);
+            return '$' + n.toFixed(2);
+        }
+        function formatPnl(val) {
+            const n = safeNum(val);
+            if (n === null) return '<span style="color:#666">-</span>';
+            const cls = n >= 0 ? 'pnl-pos' : 'pnl-neg';
+            return `<span class="${cls}">${n >= 0 ? '+' : ''}${n.toFixed(2)}%</span>`;
+        }
+        function formatTime(dateStr) {
+            if (!dateStr) return '-';
+            try {
+                const d = new Date(dateStr);
+                if (isNaN(d.getTime())) return '-';
+                return d.toLocaleString('en-US', {
+                    timeZone: 'America/New_York',
+                    month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+                }) + ' EST';
+            } catch(e) { return '-'; }
+        }
+
+        // Normalize a pick from any data source into a common schema
+        function normalizePick(raw, algoName, algoCategory) {
+            // Compute PnL from entry/current price if not provided
+            const entryPrice = safeNum(raw.entryPrice ?? raw.entry_price);
+            const currentPrice = safeNum(raw.currentPrice ?? raw.current_price);
+            const exitPrice = safeNum(raw.exitPrice ?? raw.exit_price);
+            let pnl = safeNum(raw.pnl_pct ?? raw.pnlPct);
+            if (pnl === null && entryPrice && currentPrice && entryPrice > 0) {
+                pnl = ((currentPrice - entryPrice) / entryPrice) * 100;
+            }
+
+            // Determine status
+            let status = safe(raw.status, 'OPEN').toString().toUpperCase();
+            if (status === 'ACTIVE') status = 'OPEN';
+
+            // Determine confidence display
+            let conf = safe(raw.confidence, '-');
+            if (typeof conf === 'number') {
+                if (conf <= 1) conf = (conf * 100).toFixed(0) + '%';
+                else conf = conf.toFixed(0) + '%';
+            }
+
+            // Determine algorithm name (try multiple fields)
+            const algo = algoName || raw.algo || raw.strategy || raw.source_system || raw.algo_name || 'unknown';
+
+            // Determine timestamp (try multiple fields)
+            const timestamp = raw.entryDate || raw.entry_date || raw.created_at || raw.timestamp || raw.opened_at || raw.signal_time || '';
+
+            // Consensus / agreeing systems
+            const agreeing = raw.agreeing_systems || raw.agreeingSystems || [];
+            const consensusCount = raw.consensus_count ?? raw.consensusCount ?? agreeing.length ?? 0;
+
+            // Signal / reason
+            const reason = raw.reason || raw.signal || raw.direction || raw.exit_reason || '-';
+
+            // TP/SL info for display
+            const tpPct = safeNum(raw.tpPct ?? raw.tp_pct);
+            const slPct = safeNum(raw.slPct ?? raw.sl_pct);
+            let extra = '';
+            if (tpPct !== null) extra += ` | TP: ${tpPct}%`;
+            if (slPct !== null) extra += ` | SL: ${slPct}%`;
+
+            return {
+                symbol: safe(raw.symbol, '???'),
+                algo: algo,
+                algoCategory: algoCategory || raw.algo_type || raw.category || raw.asset_class || raw.tier || '-',
+                entryPrice: entryPrice,
+                exitPrice: exitPrice,
+                currentPrice: currentPrice,
+                pnl: pnl,
+                confidence: conf,
+                consensusCount: consensusCount,
+                status: status,
+                reason: reason + extra,
+                timestamp: timestamp,
+            };
+        }
+
+        // Parse PHP API response (pump_watch_demo.json schema)
+        function parsePHPData(data) {
+            const picks = [];
+            // Format 1: { algorithms: [...] }
+            if (Array.isArray(data.algorithms)) {
+                for (const algo of data.algorithms) {
+                    const name = algo.name || algo.id || 'unknown';
+                    const category = algo.category || algo.tier || '-';
+                    for (const p of (algo.activePicks || [])) {
+                        picks.push(normalizePick(p, name, category));
+                    }
+                    for (const p of (algo.closedPicks || [])) {
+                        const np = normalizePick(p, name, category);
+                        if (np.status === 'OPEN') np.status = 'CLOSED';
+                        picks.push(np);
+                    }
+                }
+            }
+            // Format 2: { by_algo: { name: [picks] } }
+            if (data.by_algo) {
+                for (const [name, algoArr] of Object.entries(data.by_algo)) {
+                    for (const p of algoArr) {
+                        picks.push(normalizePick(p, name, null));
+                    }
+                }
+            }
+            return picks;
+        }
+
+        // Parse GitHub fallback (dashboard_payload.json schema)
+        function parseGitHubData(data) {
+            const picks = [];
+            const activePicks = data.picks?.active || [];
+            const closedPicks = data.picks?.closed || [];
+            for (const p of activePicks) {
+                picks.push(normalizePick(p, null, null));
+            }
+            for (const p of closedPicks) {
+                const np = normalizePick(p, null, null);
+                if (np.status === 'OPEN') np.status = 'CLOSED';
+                picks.push(np);
+            }
+            return picks;
+        }
+
         async function loadData() {
             try {
                 const res = await fetch('api/algo_competition.php?action=current&_cb=' + Date.now(), {cache: 'no-store'});
                 const text = await res.text();
-                
-                // Check if response is actually JSON (PHP errors return HTML)
+
                 let data;
                 try {
                     data = JSON.parse(text);
                 } catch (parseErr) {
-                    console.warn('API returned non-JSON (likely PHP error). Trying fallback data source...');
-                    // Try GitHub-hosted data as fallback
+                    console.warn('API returned non-JSON. Trying GitHub fallback...');
                     try {
                         const ghRes = await fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/audit_trail/data/dashboard_payload.json?t=' + Date.now());
                         if (ghRes.ok) {
                             const ghData = await ghRes.json();
-                            const activePicks = ghData.picks?.active || [];
-                            const closedPicks = ghData.picks?.closed || [];
-                            allPicks = [...activePicks, ...closedPicks].map(p => ({
-                                ...p,
-                                algo: p.source_system || p.strategy || 'unknown',
-                                created_at: p.opened_at || p.signal_time || new Date().toISOString(),
-                                status: p.status || (p.pnl_pct != null ? 'closed' : 'active')
-                            }));
-                            allPicks.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+                            allPicks = parseGitHubData(ghData);
+                            allPicks.sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0));
                             populateFilters();
                             renderTable();
-                            // Show notice that we're using fallback data
                             const notice = document.createElement('div');
                             notice.style.cssText = 'background:#1a1a30;border:1px solid #f59e0b;border-radius:8px;padding:10px 16px;margin-bottom:12px;color:#f59e0b;font-size:13px;text-align:center';
-                            notice.innerHTML = '⚠️ Using cached data (PHP API unavailable). Some picks may not be up-to-date. <a href="/audit/" style="color:#3b82f6;text-decoration:underline">Full Audit Dashboard</a>';
+                            notice.innerHTML = 'Using cached data (PHP API unavailable). Some picks may not be up-to-date. <a href="/audit/" style="color:#3b82f6;text-decoration:underline">Full Audit Dashboard</a>';
                             document.querySelector('.container').insertBefore(notice, document.querySelector('.filters'));
                             return;
                         }
                     } catch(ghErr) { console.warn('GitHub fallback also failed:', ghErr); }
-                    // Final fallback: show error with links
                     document.getElementById('audit-body').innerHTML = `<tr><td colspan="12" style="text-align: center; padding: 40px;">
-                        <div style="color: #f59e0b; font-size: 1.2rem; margin-bottom: 15px;">⚠️ Audit data temporarily unavailable</div>
-                        <div style="color: #888; margin-bottom: 20px;">The database API is not responding. This is a server-side issue — not a broken page.</div>
+                        <div style="color: #f59e0b; font-size: 1.2rem; margin-bottom: 15px;">Audit data temporarily unavailable</div>
+                        <div style="color: #888; margin-bottom: 20px;">The database API is not responding. This is a server-side issue.</div>
                         <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
-                            <a href="/audit/" style="color:#3b82f6;text-decoration:underline;">← Audit Dashboard (full data)</a>
+                            <a href="/audit/" style="color:#3b82f6;text-decoration:underline;">Audit Dashboard (full data)</a>
                             <a href="/findcryptopairs/genome.html" style="color:#22c55e;text-decoration:underline;">Genome Dashboard</a>
                             <a href="/findcryptopairs/now.html" style="color:#f59e0b;text-decoration:underline;">Live Picks</a>
                             <a href="/findcryptopairs/algo-competition-enhanced.html" style="color:#8b5cf6;text-decoration:underline;">Algo Competition</a>
@@ -249,47 +380,51 @@
                     </td></tr>`;
                     return;
                 }
-                
-                // Flatten all picks
-                allPicks = [];
-                for (const [algo, picks] of Object.entries(data.by_algo || {})) {
-                    for (const pick of picks) {
-                        allPicks.push({...pick, algo});
-                    }
+
+                // Parse PHP API data (handles both algorithms[] and by_algo{} formats)
+                allPicks = parsePHPData(data);
+
+                // If PHP returned empty, try GitHub fallback too
+                if (allPicks.length === 0) {
+                    try {
+                        const ghRes = await fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/audit_trail/data/dashboard_payload.json?t=' + Date.now());
+                        if (ghRes.ok) {
+                            const ghData = await ghRes.json();
+                            allPicks = parseGitHubData(ghData);
+                        }
+                    } catch(e) { /* ignore */ }
                 }
-                
-                // Sort by created date descending
-                allPicks.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-                
-                // Populate filters
+
+                allPicks.sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0));
                 populateFilters();
-                
-                // Render
                 renderTable();
-                
+
             } catch (err) {
                 console.error('Error:', err);
                 document.getElementById('audit-body').innerHTML = `<tr><td colspan="12" style="text-align: center; padding: 40px;">
                     <div style="color: #ef4444; font-size: 1.1rem; margin-bottom: 10px;">Error loading data</div>
                     <div style="color: #888;">${err.message || 'Network error'}</div>
-                    <div style="margin-top:15px;"><a href="/audit/" style="color:#3b82f6;text-decoration:underline;">← Back to Audit Dashboard</a></div>
+                    <div style="margin-top:15px;"><a href="/audit/" style="color:#3b82f6;text-decoration:underline;">Back to Audit Dashboard</a></div>
                 </td></tr>`;
             }
         }
-        
+
         function populateFilters() {
-            const algos = [...new Set(allPicks.map(p => p.algo_name))].sort();
-            const coins = [...new Set(allPicks.map(p => p.symbol))].sort();
-            
+            const algos = [...new Set(allPicks.map(p => p.algo).filter(Boolean))].sort();
+            const coins = [...new Set(allPicks.map(p => p.symbol).filter(Boolean))].sort();
+
             const algoSelect = document.getElementById('filter-algo');
+            // Clear existing options except "All"
+            algoSelect.innerHTML = '<option value="">All</option>';
             algos.forEach(a => {
                 const opt = document.createElement('option');
                 opt.value = a;
                 opt.textContent = a;
                 algoSelect.appendChild(opt);
             });
-            
+
             const coinSelect = document.getElementById('filter-coin');
+            coinSelect.innerHTML = '<option value="">All</option>';
             coins.forEach(c => {
                 const opt = document.createElement('option');
                 opt.value = c;
@@ -297,57 +432,70 @@
                 coinSelect.appendChild(opt);
             });
         }
-        
+
         function renderTable() {
             const algo = document.getElementById('filter-algo').value;
             const coin = document.getElementById('filter-coin').value;
             const status = document.getElementById('filter-status').value;
             const dateFrom = document.getElementById('filter-date-from').value;
             const dateTo = document.getElementById('filter-date-to').value;
-            
+
             let filtered = allPicks.filter(p => {
-                if (algo && p.algo_name !== algo) return false;
+                if (algo && p.algo !== algo) return false;
                 if (coin && p.symbol !== coin) return false;
                 if (status && p.status !== status) return false;
-                if (dateFrom && new Date(p.created_at) < new Date(dateFrom)) return false;
-                if (dateTo && new Date(p.created_at) > new Date(dateTo + 'T23:59:59')) return false;
+                if (dateFrom && p.timestamp) {
+                    try { if (new Date(p.timestamp) < new Date(dateFrom)) return false; } catch(e) {}
+                }
+                if (dateTo && p.timestamp) {
+                    try { if (new Date(p.timestamp) > new Date(dateTo + 'T23:59:59')) return false; } catch(e) {}
+                }
                 return true;
             });
-            
-            const totalPages = Math.ceil(filtered.length / perPage);
+
+            const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
+            if (currentPage > totalPages) currentPage = totalPages;
             const start = (currentPage - 1) * perPage;
             const pageData = filtered.slice(start, start + perPage);
-            
+
             const tbody = document.getElementById('audit-body');
-            tbody.innerHTML = pageData.map(p => {
-                const estTime = new Date(p.created_at + ' UTC').toLocaleString('en-US', {
-                    timeZone: 'America/New_York',
-                    month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
-                });
-                const pnl = parseFloat(p.pnl_pct);
-                const howItWorks = algoHowItWorks[p.algo_name] || 'Algorithm strategy';
-                
-                return `
-                    <tr>
-                        <td class="time-cell">${p.round_id}</td>
-                        <td class="time-cell">${estTime} EST</td>
-                        <td><span class="algo-badge type-${p.algo_type}">${p.algo_name}</span></td>
-                        <td>${p.algo_type}</td>
-                        <td><span class="symbol">${p.symbol}</span></td>
-                        <td>$${parseFloat(p.entry_price).toFixed(6)}</td>
-                        <td>${p.exit_price ? '$' + parseFloat(p.exit_price).toFixed(6) : '-'}</td>
-                        <td class="${pnl >= 0 ? 'pnl-pos' : 'pnl-neg'}">${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}%</td>
-                        <td class="confidence-${(p.confidence ?? '').toString().toLowerCase()}">${p.confidence}</td>
-                        <td>${p.consensus_count} algos</td>
-                        <td class="status-${(p.status ?? '').toString().toLowerCase()}">${p.status}</td>
-                        <td class="reason-cell">
-                            <div><strong>Signal:</strong> ${p.reason}</div>
-                            <div style="margin-top: 5px; color: #666;"><strong>How:</strong> ${howItWorks}</div>
-                        </td>
-                    </tr>
-                `;
-            }).join('');
-            
+            if (pageData.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="12" style="text-align:center;padding:40px;color:#888;">No picks match the current filters.</td></tr>';
+            } else {
+                tbody.innerHTML = pageData.map((p, idx) => {
+                    const rowNum = start + idx + 1;
+                    const howItWorks = algoHowItWorks[p.algo] || 'Algorithm strategy';
+                    const confLower = (typeof p.confidence === 'string' ? p.confidence : '').toLowerCase();
+                    let confClass = 'confidence-lean';
+                    if (confLower.includes('high') || parseInt(confLower) >= 70) confClass = 'confidence-high';
+                    else if (confLower.includes('medium') || parseInt(confLower) >= 40) confClass = 'confidence-medium';
+                    const catLower = (p.algoCategory || '').toString().toLowerCase();
+                    let typeClass = 'type-baseline';
+                    if (catLower.includes('crypto')) typeClass = 'type-academic';
+                    else if (catLower.includes('reddit') || catLower.includes('community')) typeClass = 'type-reddit';
+
+                    return `
+                        <tr>
+                            <td class="time-cell">#${rowNum}</td>
+                            <td class="time-cell">${formatTime(p.timestamp)}</td>
+                            <td><span class="algo-badge ${typeClass}">${safe(p.algo)}</span></td>
+                            <td>${safe(p.algoCategory)}</td>
+                            <td><span class="symbol">${safe(p.symbol)}</span></td>
+                            <td>${formatPrice(p.entryPrice)}</td>
+                            <td>${p.exitPrice != null ? formatPrice(p.exitPrice) : (p.currentPrice != null ? formatPrice(p.currentPrice) + ' <small style="color:#888">(current)</small>' : '-')}</td>
+                            <td>${formatPnl(p.pnl)}</td>
+                            <td class="${confClass}">${safe(p.confidence)}</td>
+                            <td>${p.consensusCount > 0 ? p.consensusCount + ' algos' : '-'}</td>
+                            <td class="status-${(p.status || '').toLowerCase()}">${safe(p.status)}</td>
+                            <td class="reason-cell">
+                                <div><strong>Signal:</strong> ${safe(p.reason)}</div>
+                                <div style="margin-top: 5px; color: #666;"><strong>How:</strong> ${howItWorks}</div>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
             // Pagination
             const pg = document.getElementById('pagination');
             pg.innerHTML = `
@@ -356,19 +504,19 @@
                 <button ${currentPage >= totalPages ? 'disabled' : ''} onclick="changePage(${currentPage + 1})">Next</button>
             `;
         }
-        
+
         function changePage(p) {
             currentPage = p;
             renderTable();
         }
-        
+
         // Event listeners
         document.getElementById('filter-algo').addEventListener('change', () => { currentPage = 1; renderTable(); });
         document.getElementById('filter-coin').addEventListener('change', () => { currentPage = 1; renderTable(); });
         document.getElementById('filter-status').addEventListener('change', () => { currentPage = 1; renderTable(); });
         document.getElementById('filter-date-from').addEventListener('change', () => { currentPage = 1; renderTable(); });
         document.getElementById('filter-date-to').addEventListener('change', () => { currentPage = 1; renderTable(); });
-        
+
         loadData();
     </script>
 </body>

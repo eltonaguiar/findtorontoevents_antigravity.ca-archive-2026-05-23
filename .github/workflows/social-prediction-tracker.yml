@@ -132,12 +132,16 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+          # Stage only JSON/CSV outputs (not .db files which cause rebase conflicts)
           git add predictions/data/*.json predictions/data/*.csv 2>/dev/null || true
-          git add data/audit_trail.db data/audit_trail.db-wal data/audit_trail.db-shm 2>/dev/null || true
-          git reset predictions/data/*.db predictions/data/*.db-journal 2>/dev/null || true
-          # Restore .db files to clean state so pull --rebase works
-          git checkout -- predictions/data/*.db 2>/dev/null || true
-          git checkout -- predictions/data/*.db-journal 2>/dev/null || true
+          # Note: audit_trail.db is NOT committed — it's a large binary that bloats the repo.
+          # The audit_push.py step pushes audit data to MySQL instead.
+          # Commit staged JSON/CSV changes (if any)
           git diff --staged --quiet || git commit -m "Prediction tracker update $(date -u '+%Y-%m-%d %H:%M UTC')"
+          # Discard ALL unstaged/untracked changes so pull --rebase can work
+          # (predictions.db is modified by scrapers but not committed)
+          git checkout -- . 2>/dev/null || true
+          git clean -fd 2>/dev/null || true
+          # Pull remote changes then push
           git pull --rebase origin main || true
           for i in 1 2 3; do git push && break || sleep 5; done

@@ -77,6 +77,12 @@ jobs:
           echo "============================================"
           python production_scanner.py
 
+      # ── Merge ML Crypto Predictor picks into alpha_engine data ──
+      - name: Merge ML Predictor picks
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        working-directory: alpha_engine
+        run: python ml_predictor_merger.py || echo "ML Predictor merger failed (non-fatal)"
+
       # ── Validate only ──
       - name: Validate open picks
         if: steps.mode.outputs.mode == 'validate-only'
@@ -258,6 +264,7 @@ jobs:
 
           git add alpha_engine/data/
           git add alpha_engine/data/freshpicks_sent.json 2>/dev/null || true
+          git add ml_crypto_predictor/enhanced_models/live_picks/all_picks_log.json 2>/dev/null || true
           git add data/freshpicks_gate_state.json 2>/dev/null || true
           git add data/audit_trail.db 2>/dev/null || true
 

@@ -170,7 +170,15 @@ def _fetch_reddit_json(subreddit: str) -> list[dict]:
     try:
         url = REDDIT_JSON_URL.format(subreddit=subreddit)
         headers = {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,application/json;q=0.8,*/*;q=0.7",
+            "Accept-Language": "en-US,en;q=0.9",
+            "Accept-Encoding": "gzip, deflate, br",
+            "DNT": "1",
+            "Connection": "keep-alive",
+            "Sec-Fetch-Dest": "document",
+            "Sec-Fetch-Mode": "navigate",
+            "Sec-Fetch-Site": "none",
         }
         resp = requests.get(url, headers=headers, timeout=15)
         resp.raise_for_status()
@@ -212,7 +220,9 @@ def _fetch_reddit_search(subreddit: str) -> list[dict]:
     posts = []
     seen_urls = set()
     headers = {
-        "User-Agent": "Mozilla/5.0 (compatible; PredictionTracker/1.0)"
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        "Accept": "application/json, text/html;q=0.9, */*;q=0.7",
+        "Accept-Language": "en-US,en;q=0.9",
     }
     for query in TRADING_SEARCH_QUERIES:
         try:

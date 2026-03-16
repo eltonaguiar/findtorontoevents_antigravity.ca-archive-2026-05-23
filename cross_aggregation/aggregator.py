@@ -122,7 +122,8 @@ SYSTEMS: Dict[str, str] = {
     "genome_atlas":     "genome/data/mape_active_picks.json",
     "paper_trading":    "paper_trading/data/active_picks.json",
     "coinglass_strategies": "coinglass_strategies/data/active_picks.json",
-    "rl_agent":         "rl_agent/data/active_picks.json",
+    # DEPRECATED 2026-03-16: rl_agent is stale/abandoned (last data Mar 14). Picks pollute dashboard.
+    # "rl_agent":         "rl_agent/data/active_picks.json",
     # ── Spike/Pump/Gainer detection systems (wired 2026-03-13 audit) ──
     "incubator_gainer":     "incubator/agents/claude_code_01/data/gainer_scores_latest.json",
     "claude_gainer_st":     "claude_gainer_ml/tracker/short_term_active.json",
