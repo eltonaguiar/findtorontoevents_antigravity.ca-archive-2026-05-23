@@ -463,6 +463,92 @@ class SQLiteStore:
         """
         return pd.read_sql_query(query, self._conn)
 
+    def import_closed_picks_json(self, json_path: Optional[Path] = None) -> int:
+        """Import closed picks from JSON file into the picks table.
+
+        Used on CI where the SQLite DB is ephemeral but closed_picks.json
+        is committed to the repo. Skips picks that already exist (by id).
+        Returns count of newly imported picks.
+        """
+        if json_path is None:
+            json_path = DATA_DIR / "closed_picks.json"
+        if not json_path.exists():
+            return 0
+
+        try:
+            with open(json_path) as f:
+                picks = json.load(f)
+        except (json.JSONDecodeError, OSError):
+            return 0
+
+        if not picks:
+            return 0
+
+        imported = 0
+        for p in picks:
+            status = p.get("status", "")
+            if status not in ("WON", "LOST", "EXPIRED"):
+                continue
+            pick_id = p.get("id", f"{p.get('strategy', '')}::{p.get('symbol', '')}::{p.get('entry_date', '')}")
+
+            # Check if already exists
+            exists = self._conn.execute(
+                "SELECT 1 FROM picks WHERE id = ?", (pick_id,)
+            ).fetchone()
+            if exists:
+                continue
+
+            # Build extra_json from all non-core fields
+            core_keys = {
+                "id", "strategy", "symbol", "category", "signal_type",
+                "entry_price", "entry_date", "take_profit", "stop_loss",
+                "confidence", "ml_score", "exit_price", "exit_date",
+                "exit_reason", "pnl_pct", "pnl_dollar", "high_water_mark",
+                "status", "regime_at_entry", "atr_at_entry", "rsi_at_entry",
+                "volume_ratio", "hold_days", "extra_json",
+            }
+            extra = {k: v for k, v in p.items() if k not in core_keys and v is not None}
+            # Merge with any existing extra_json string
+            if p.get("extra_json"):
+                try:
+                    existing_extra = json.loads(p["extra_json"]) if isinstance(p["extra_json"], str) else p["extra_json"]
+                    existing_extra.update(extra)
+                    extra = existing_extra
+                except (json.JSONDecodeError, TypeError):
+                    pass
+
+            try:
+                self._conn.execute("""
+                    INSERT OR IGNORE INTO picks (
+                        id, strategy, symbol, category, signal_type,
+                        entry_price, entry_date, take_profit, stop_loss,
+                        confidence, ml_score, exit_price, exit_date,
+                        exit_reason, pnl_pct, pnl_dollar, high_water_mark,
+                        status, regime_at_entry, atr_at_entry, rsi_at_entry,
+                        volume_ratio, hold_days, extra_json
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, (
+                    pick_id, p.get("strategy"), p.get("symbol"),
+                    p.get("category"), p.get("signal_type"),
+                    p.get("entry_price"), p.get("entry_date"),
+                    p.get("take_profit"), p.get("stop_loss"),
+                    p.get("confidence"), p.get("ml_score"),
+                    p.get("exit_price"), p.get("exit_date"),
+                    p.get("exit_reason"), p.get("pnl_pct"),
+                    p.get("pnl_dollar"), p.get("high_water_mark"),
+                    status, p.get("regime_at_entry"),
+                    p.get("atr_at_entry"), p.get("rsi_at_entry"),
+                    p.get("volume_ratio"), p.get("hold_days"),
+                    json.dumps(extra) if extra else None,
+                ))
+                imported += 1
+            except Exception:
+                continue
+
+        if imported > 0:
+            self._conn.commit()
+        return imported
+
     def get_all_strategy_stats(self) -> list[dict]:
         """Get latest stats for all strategies."""
         rows = self._conn.execute("""

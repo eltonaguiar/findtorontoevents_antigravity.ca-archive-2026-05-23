@@ -178,8 +178,20 @@ class MLSignalRanker:
         """
         Train on closed picks from the database.
         Returns training metrics.
+
+        Automatically imports closed picks from JSON if the DB is empty
+        (common on CI where the SQLite DB is ephemeral).
         """
         df = db.get_ml_training_data()
+
+        # If DB has insufficient data, try importing from closed_picks.json
+        if len(df) < self.MIN_SAMPLES_TO_TRAIN:
+            if hasattr(db, "import_closed_picks_json"):
+                imported = db.import_closed_picks_json()
+                if imported > 0:
+                    print(f"  [ML] Imported {imported} closed picks from JSON into DB")
+                    df = db.get_ml_training_data()
+
         if len(df) < self.MIN_SAMPLES_TO_TRAIN:
             return {
                 "status": "insufficient_data",
@@ -321,16 +333,19 @@ class MLSignalRanker:
 
             # Build enriched signal dict from row + extra_json
             signal = row.to_dict()
-            extra_json_str = signal.pop("extra_json", None)
-            if extra_json_str:
+            extra_json_raw = signal.pop("extra_json", None)
+            if extra_json_raw:
                 try:
-                    extra = json.loads(extra_json_str)
-                    # Merge extra fields into signal dict (don't overwrite
-                    # existing non-None values from the main columns)
-                    for k, v in extra.items():
-                        if signal.get(k) is None:
-                            signal[k] = v
-                except (json.JSONDecodeError, TypeError):
+                    extra = (json.loads(extra_json_raw)
+                             if isinstance(extra_json_raw, str)
+                             else extra_json_raw)
+                    if isinstance(extra, dict):
+                        # Merge extra fields into signal dict (don't overwrite
+                        # existing non-None values from the main columns)
+                        for k, v in extra.items():
+                            if signal.get(k) is None:
+                                signal[k] = v
+                except (json.JSONDecodeError, TypeError, ValueError):
                     pass
 
             feat = self._signal_to_features(signal, stats)
