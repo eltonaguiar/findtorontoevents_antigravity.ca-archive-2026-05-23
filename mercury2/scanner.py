@@ -112,6 +112,7 @@ def resolve_picks(active: list[dict], latest_prices: dict[str, float],
 
         pick["current_price"] = price
         pick["unrealized_pnl_pct"] = round(pnl_pct, 4)
+        pick["last_checked"] = now.isoformat()
 
         if hit_tp:
             pick["status"] = "WIN"
@@ -405,6 +406,7 @@ def run_scan():
             else:
                 pick["unrealized_pnl_pct"] = round((entry - price) / entry * 100, 4)
             pick["current_price"] = price
+            pick["last_checked"] = now.isoformat()
 
     save_json(all_active, "active_picks.json")
     save_json(closed, "closed_picks.json")
