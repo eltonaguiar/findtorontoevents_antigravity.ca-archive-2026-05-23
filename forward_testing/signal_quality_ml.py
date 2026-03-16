@@ -325,16 +325,60 @@ class SignalQualityPredictor:
             direction = signal.get('direction', 'LONG')
             confidence = signal.get('confidence', 0.5)
             symbol = signal.get('symbol', 'UNKNOWN')
-            
+
             # Calculate features
             rr_ratio = abs(tp - entry) / abs(entry - sl) if sl != entry else 2.0
             tp_dist_atr = abs(tp - entry) / max(atr, 0.001)
             sl_dist_atr = abs(entry - sl) / max(atr, 0.001)
-            
+
             now = datetime.now()
             hour = now.hour
-            
-            X = pd.DataFrame([{
+
+            hma_slope = signal.get('hma_slope', None)
+            volume_ratio = signal.get('volume_ratio', None)
+            rsi_1h = signal.get('rsi_1h', None)
+            rsi_4h = signal.get('rsi_4h', None)
+
+            # Derive HMA features
+            if hma_slope is not None:
+                hma_aligned = 1 if (
+                    (direction == 'LONG' and hma_slope > 0) or
+                    (direction == 'SHORT' and hma_slope < 0)
+                ) else 0
+                hma_counter_trend = 1 if (
+                    (direction == 'LONG' and hma_slope < 0) or
+                    (direction == 'SHORT' and hma_slope > 0)
+                ) else 0
+            else:
+                hma_aligned = -1
+                hma_counter_trend = -1
+
+            # Derive volume features
+            if volume_ratio is not None:
+                volume_confirmed = 1 if volume_ratio >= 1.2 else 0
+                volume_weak = 1 if volume_ratio < 0.8 else 0
+            else:
+                volume_confirmed = 0
+                volume_weak = 0
+
+            # Derive MTF RSI features
+            if rsi_1h is not None and rsi_4h is not None:
+                if direction == 'LONG':
+                    mtf_rsi_aligned = 1 if (45 < rsi_1h < 70 and rsi_4h > 45) else 0
+                    rsi_overbought_long = 1 if rsi_1h > 70 else 0
+                    rsi_oversold_short = 0
+                else:
+                    mtf_rsi_aligned = 1 if (30 < rsi_1h < 55 and rsi_4h < 55) else 0
+                    rsi_overbought_long = 0
+                    rsi_oversold_short = 1 if rsi_1h < 30 else 0
+            else:
+                mtf_rsi_aligned = 0
+                rsi_overbought_long = 0
+                rsi_oversold_short = 0
+
+            # Build a row dict with all known features, then select via self.feature_columns
+            # so predict_quality() always stays aligned with whatever train_models() uses.
+            row = {
                 'rr_ratio': min(rr_ratio, 10),
                 'tp_dist_atr': tp_dist_atr,
                 'sl_dist_atr': sl_dist_atr,
@@ -352,8 +396,25 @@ class SignalQualityPredictor:
                 'tight_tp': 1 if tp_dist_atr < 2.5 else 0,
                 'tight_sl': 1 if sl_dist_atr < 1.5 else 0,
                 'wide_tp': 1 if tp_dist_atr > 5 else 0,
-                'system_historical_wr': 0.5
-            }])
+                'system_historical_wr': 0.5,
+                # Quality enhancement features (aligned with _engineer_features)
+                'rr_below_min': 1 if rr_ratio < 1.2 else 0,
+                'rr_good': 1 if rr_ratio >= 1.5 else 0,
+                'rr_excellent': 1 if rr_ratio >= 2.0 else 0,
+                'hma_aligned': hma_aligned,
+                'hma_counter_trend': hma_counter_trend,
+                'volume_confirmed': volume_confirmed,
+                'volume_weak': volume_weak,
+                'mtf_rsi_aligned': mtf_rsi_aligned,
+                'rsi_overbought_long': rsi_overbought_long,
+                'rsi_oversold_short': rsi_oversold_short,
+            }
+
+            # Use self.feature_columns when available (set after training) so that
+            # the feature matrix always matches the trained model's expectations.
+            # Fall back to all keys in row if feature_columns not yet populated.
+            feature_cols = self.feature_columns if self.feature_columns else list(row.keys())
+            X = pd.DataFrame([row]).reindex(columns=feature_cols).fillna(0)
             
             # Get predictions
             prob_tp = self.tp_hit_model.predict_proba(X)[0, 1]

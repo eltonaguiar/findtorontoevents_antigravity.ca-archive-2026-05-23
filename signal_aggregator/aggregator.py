@@ -264,11 +264,18 @@ class SignalAggregator:
         """Return reward:risk ratio, or None when prices are missing/invalid."""
         if not (entry and tp and sl):
             return None
+        # Validate TP/SL orientation — malformed levels produce nonsense R:R values.
+        if direction == SignalDirection.LONG:
+            if tp <= entry or sl >= entry:
+                return None  # malformed LONG: TP must be above entry, SL must be below
+        elif direction == SignalDirection.SHORT:
+            if tp >= entry or sl <= entry:
+                return None  # malformed SHORT: TP must be below entry, SL must be above
         risk = abs(entry - sl)
         reward = abs(tp - entry)
         if risk <= 0:
             return None
-        return reward / risk
+        return round(reward / risk, 2)
 
     def _validate_signal_quality(self, signal: 'Signal') -> tuple[bool, str, Optional[str]]:
         """
@@ -306,10 +313,14 @@ class SignalAggregator:
                 if direction == SignalDirection.NEUTRAL:
                     continue
 
+                raw_conf = raw_pick.get('confidence', raw_pick.get('quality_score', 50))
+                # Auto-detect scale: if > 1, it's 0-100 scale; if <= 1, it's already 0-1
+                confidence = raw_conf / 100.0 if raw_conf > 1 else float(raw_conf)
+
                 signal = Signal(
                     symbol=raw_pick.get('symbol', raw_pick.get('pair', 'UNKNOWN')),
                     direction=direction,
-                    confidence=raw_pick.get('confidence', raw_pick.get('quality_score', 50)) / 100.0,
+                    confidence=confidence,
                     system=system,
                     timestamp=datetime.now(),
                     entry_price=raw_pick.get('entry_price'),
