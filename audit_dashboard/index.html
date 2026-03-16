@@ -1140,15 +1140,7 @@ async function fetchLivePrices(isAutoRefresh) {
         else if (sl && livePrice <= sl * 1.001) { p._resolved_live = 'SL_HIT'; }
       }
     }
-    // Bug #3 fix: Client-side TP/SL breach detection
-    if (typeof p.tp_remaining_pct === 'number' && p.tp_remaining_pct <= 0.1) {
-      p._resolved_live = 'TP_HIT';
-      if (!p._resolved_at) p._resolved_at = new Date().toISOString();
-    }
-    if (typeof p.sl_remaining_pct === 'number' && p.sl_remaining_pct <= 0.1) {
-      p._resolved_live = 'SL_HIT';
-      if (!p._resolved_at) p._resolved_at = new Date().toISOString();
-    }
+    // TP/SL breach detection is now handled above with price-based 0.1% buffer
     updated++;
   }
 
@@ -6646,7 +6638,15 @@ function renderAIBattle() {
   }
   Promise.all([
     ...agents.map(a => fetch(a.url + '?t=' + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null)),
-    fetch('https://api.binance.com/api/v3/ticker/price').then(r => r.ok ? r.json() : []).catch(() => [])
+    // Failover: try multiple Binance hosts for geo-block resilience
+    (async () => {
+      for (const h of ['api.binance.com','api1.binance.com','api.binance.us','data-api.binance.vision']) {
+        try { const r = await fetch(`https://${h}/api/v3/ticker/price`, {signal: AbortSignal.timeout(8000)}); if (r.ok) return r.json(); } catch(e) {}
+      }
+      // Bybit fallback
+      try { const r = await fetch('https://api.bybit.com/v5/market/tickers?category=spot'); if (r.ok) { const d = await r.json(); return (d.result?.list||[]).map(t => ({symbol:t.symbol,price:t.lastPrice})); } } catch(e) {}
+      return [];
+    })()
   ]).then(results => {
     const priceData = results[agents.length] || [];
     const livePrices = {};
@@ -6745,8 +6745,12 @@ function renderClaudeTopPicks() {
     let livePrices = {};
     try {
       const symbols = picks.map(p => p.symbol);
-      const priceResp = await fetch('https://api.binance.com/api/v3/ticker/price');
-      if (priceResp.ok) { const allPrices = await priceResp.json(); allPrices.forEach(t => { if (symbols.includes(t.symbol)) livePrices[t.symbol] = parseFloat(t.price); }); }
+      // Failover: try multiple Binance hosts
+      let priceResp = null;
+      for (const h of ['api.binance.com','api1.binance.com','api.binance.us','data-api.binance.vision']) {
+        try { priceResp = await fetch(`https://${h}/api/v3/ticker/price`, {signal: AbortSignal.timeout(8000)}); if (priceResp.ok) break; } catch(e) { priceResp = null; }
+      }
+      if (priceResp && priceResp.ok) { const allPrices = await priceResp.json(); allPrices.forEach(t => { if (symbols.includes(t.symbol)) livePrices[t.symbol] = parseFloat(t.price); }); }
     } catch(e) {}
     let html = '';
     const wr = stats.win_rate !== null && stats.win_rate !== undefined ? stats.win_rate.toFixed(1) + '%' : 'N/A';
