@@ -685,6 +685,12 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "order_book_imbalance":             "volume",
 
     # -----------------------------------------------------------------------
+    # VPIN + LunarCrush (vpin_signal.py, lunarcrush_signal.py)
+    # -----------------------------------------------------------------------
+    "vpin_informed_flow":               "volume",
+    "galaxy_score_momentum":            "sentiment",
+
+    # -----------------------------------------------------------------------
     # DXY Divergence Alpha (crypto_strategies.py, appended after registry)
     # -----------------------------------------------------------------------
     "dxy_divergence_alpha":             "trend",
@@ -720,6 +726,11 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "forex_bollinger_squeeze":          "volatility",
     "session_momentum_continuation":    "momentum",
     "dxy_rsi_mean_reversion":           "momentum",
+    "sunday_night_gap_trade":           "volatility",
+    "session_volatility_expansion":     "volatility",
+    "forex_tsmom_12m":                  "momentum",
+    "forex_logistic_direction":         "momentum",
+    "cot_positioning":                  "sentiment",
 
     # -----------------------------------------------------------------------
     # EQUITY_STRATEGIES — core (equity_strategies.py)

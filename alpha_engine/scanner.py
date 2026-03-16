@@ -159,9 +159,27 @@ try:
 except ImportError:
     COT_STRATEGIES = {}
 
+# TVL Momentum: DefiLlama capital flow signals → tradeable picks (free API, no key)
+try:
+    from tvl_momentum_strategy import TVL_MOMENTUM_STRATEGIES
+except ImportError:
+    TVL_MOMENTUM_STRATEGIES = {}
 
-VERSION = "1.5"
-STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES)
+# TTM Squeeze: Bollinger inside Keltner breakout detection (60-75% WR)
+try:
+    from ttm_squeeze import TTM_SQUEEZE_STRATEGIES
+except ImportError:
+    TTM_SQUEEZE_STRATEGIES = {}
+
+# Binance Futures Sentiment: long/short ratio, taker volume, OI signals (free Binance API)
+try:
+    from binance_sentiment import SENTIMENT_STRATEGIES
+except ImportError:
+    SENTIMENT_STRATEGIES = {}
+
+
+VERSION = "1.6"
+STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES)
 
 
 # ---------------------------------------------------------------------------
@@ -443,7 +461,7 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     "sector_momentum_7d":         ["trending"],
 
     # =====================================================================
-    # FOREX STRATEGIES (7 + 3 community)
+    # FOREX STRATEGIES (12 + 3 community + COT)
     # =====================================================================
     "carry_trade_momentum":          ["trending"],
     "forex_mean_reversion_200d":     ["ranging"],
@@ -452,6 +470,11 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     "forex_bollinger_squeeze":       ["transitional", "trending"],
     "session_momentum_continuation": ["trending"],
     "dxy_rsi_mean_reversion":        ["ranging"],
+    "sunday_night_gap_trade":        ["ranging", "transitional"],
+    "session_volatility_expansion":  ["transitional", "trending"],
+    "forex_tsmom_12m":               ["trending"],
+    "forex_logistic_direction":      ["trending", "ranging", "transitional"],
+    "cot_positioning":               ["trending", "ranging", "transitional"],
     "community_ema_8_21_scalp_forex":       ["trending"],
     "community_london_breakout_v2_forex":   ["trending"],
     "community_forex_zscore_mean_reversion": ["ranging"],
@@ -913,6 +936,15 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     # COT: CFTC positioning for forex (weekly, extreme = signal)
     if strategy_filter in ("all", "forex") and COT_STRATEGIES:
         strategies.update(COT_STRATEGIES)
+    # TVL Momentum: DefiLlama capital flow → tradeable crypto picks
+    if strategy_filter in ("all", "crypto") and TVL_MOMENTUM_STRATEGIES:
+        strategies.update(TVL_MOMENTUM_STRATEGIES)
+    # TTM Squeeze: BB inside Keltner compression breakout
+    if strategy_filter in ("all", "crypto") and TTM_SQUEEZE_STRATEGIES:
+        strategies.update(TTM_SQUEEZE_STRATEGIES)
+    # Binance Sentiment: L/S ratio, taker volume, OI divergence
+    if strategy_filter in ("all", "crypto") and SENTIMENT_STRATEGIES:
+        strategies.update(SENTIMENT_STRATEGIES)
 
     # Load disabled strategies and direction restrictions from auto-tuner
     disabled = set()
