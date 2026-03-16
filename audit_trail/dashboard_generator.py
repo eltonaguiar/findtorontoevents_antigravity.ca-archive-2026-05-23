@@ -853,6 +853,17 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
             "research_cohort": raw.get("research_cohort"),
             "agreeing_systems": raw.get("agreeing_systems", []),
         "source_strategies": source_strategies if isinstance(source_strategies, dict) and source_strategies else {},
+        # Entry reason & confluence data — needed for Excel export audit trail
+        "reason": str(raw.get("reason", raw.get("signal_reason", raw.get("entry_reason", "")))) or "",
+        "confluence_strategies": raw.get("confluence_strategies", []) or [],
+        "source_systems": raw.get("source_systems", []) or [],
+        "agreement_count": raw.get("agreement_count", 0) or 0,
+        # Forward validation data
+        "forward_wr": raw.get("forward_wr") if raw.get("forward_wr") is not None else None,
+        "forward_trades": raw.get("forward_trades") if raw.get("forward_trades") is not None else None,
+        "forward_validated": raw.get("forward_validated", False),
+        "forward_status": str(raw.get("forward_status", "")) or "",
+        "has_conflict": raw.get("has_conflict", False),
     }
 
 
