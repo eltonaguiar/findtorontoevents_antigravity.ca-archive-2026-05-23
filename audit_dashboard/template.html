@@ -1287,8 +1287,8 @@ async function fetchStockPrices(picks) {
         for (let i = 0; i < syms.length; i += 5) {
           const batch = syms.slice(i, i + 5).join(',');
           try {
-            const r = await fetch(`https://financialmodelingprep.com/api/v3/quote-short/${batch}?apikey=demo`, {signal: AbortSignal.timeout(8000)});
-            if (!r.ok) continue;
+            const r = await fetch(`https://financialmodelingprep.com/api/v3/quote-short/${batch}?apikey=demo`, {signal: AbortSignal.timeout(8000)}).catch(() => null);
+            if (!r || !r.ok) continue;
             const data = await r.json();
             if (Array.isArray(data)) {
               for (const item of data) {
