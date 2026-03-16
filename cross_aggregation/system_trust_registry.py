@@ -415,12 +415,14 @@ def _compute_tier_from_stats(win_rate: float, closed_trades: int) -> str:
     """
     Compute trust tier from win rate and trade count.
 
-    Thresholds:
-      BANNED:     WR < 50% AND 30+ trades (statistically proven loser)
-      UNTRUSTED:  WR < 50% AND 10-29 trades, or WR 50-55% AND 30+ trades (demoted)
-      WATCH:      < 10 trades (insufficient data for any conclusion)
-      RELIABLE:   WR 55-65% AND 10+ trades
-      PROVEN:     WR > 65% AND 30+ trades
+    Thresholds (Phase 1 — Mar 16 2026):
+      BANNED:     WR < 50% AND 30+ trades → 0.0x vote (blocked from consensus)
+      UNTRUSTED:  WR < 50% AND 10-29 trades → 0.3x vote (demoted)
+      UNTRUSTED:  WR 50-55% AND 30+ trades → 0.3x vote (marginal, demoted)
+      WATCH:      < 10 trades → 1.0x vote (insufficient data)
+      WATCH:      WR 50-55% AND 10-29 trades → 1.0x vote (could go either way)
+      RELIABLE:   WR 55-65% AND 10+ trades → 1.5x vote (normal+)
+      PROVEN:     WR > 65% AND 30+ trades → 2.0x vote (promoted)
     """
     if closed_trades < 10:
         return TIER_WATCH  # Insufficient data

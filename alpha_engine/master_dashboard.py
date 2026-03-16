@@ -272,6 +272,17 @@ def main():
     except Exception as e:
         print(f"\n  Warning: Could not load strategy isolations: {e}")
 
+    # Load backtest-forward correlation warning
+    btf_warning = {}
+    btf_path = DATA_DIR / "backtest_forward_correlation.json"
+    try:
+        if btf_path.exists():
+            with open(btf_path) as f:
+                btf_warning = json.load(f)
+            print(f"\n  Loaded backtest-forward correlation (r={btf_warning.get('correlation', '?')})")
+    except Exception as e:
+        print(f"\n  Warning: Could not load backtest-forward correlation: {e}")
+
     # Save summary
     summary = {
         "scan_time": now_est,
@@ -279,6 +290,7 @@ def main():
         "strategy_results": strategy_results,
         "signals": all_signals,
         "strategy_isolations": strategy_isolations,
+        "backtest_forward_warning": btf_warning,
     }
     out = DATA_DIR / "master_dashboard.json"
     with open(out, "w") as f:

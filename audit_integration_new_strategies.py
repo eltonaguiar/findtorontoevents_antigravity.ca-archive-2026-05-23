@@ -238,8 +238,191 @@ NEW_STRATEGIES = [
         'exit_logic': 'Mean reversion TP/SL',
         'status': 'APPROVED_FOR_FORWARD',
         'forward_test_allocation': 0.13
+    },
+    # Baby Strategies - March 2026 Additions
+    {
+        'strategy_name': 'VWAP_RSI_INSTITUTIONAL',
+        'strategy_type': 'BABY_STRATEGY',
+        'category': 'MEAN_REVERSION',
+        'description': 'VWAP + Triple RSI(14/21/50) institutional confluence mean reversion',
+        'target_win_rate': 0.68,
+        'target_profit_factor': 1.9,
+        'max_drawdown_target': 0.06,
+        'timeframe': '1h',
+        'hold_time_hours': 6,
+        'position_size': 0.08,
+        'risk_reward': 1.5,
+        'asset_class': 'CRYPTO',
+        'symbols': ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT'],
+        'entry_logic': 'Price near VWAP + RSI(14)<40 + RSI(21)>50 + RSI(50)>55 + volume',
+        'exit_logic': 'TP at 2σ VWAP band, SL at 1σ opposite band',
+        'status': 'APPROVED_FOR_FORWARD',
+        'forward_test_allocation': 0.10
+    },
+    {
+        'strategy_name': 'LIQUIDATION_CASCADE_CONTRARIAN',
+        'strategy_type': 'BABY_STRATEGY',
+        'category': 'STRUCTURAL',
+        'description': 'Catches wick bounces after liquidation cascades using volume/ATR spike detection',
+        'target_win_rate': 0.62,
+        'target_profit_factor': 1.8,
+        'max_drawdown_target': 0.08,
+        'timeframe': '1h',
+        'hold_time_hours': 8,
+        'position_size': 0.06,
+        'risk_reward': 2.0,
+        'asset_class': 'CRYPTO',
+        'symbols': ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'AVAXUSDT', 'DOGEUSDT', 'ADAUSDT'],
+        'entry_logic': 'Wick >3x ATR + volume spike >3x + recovery >50% of wick',
+        'exit_logic': 'TP at 50% of wick range, SL beyond wick extreme + 0.5 ATR',
+        'status': 'APPROVED_FOR_FORWARD',
+        'forward_test_allocation': 0.08
+    },
+    {
+        'strategy_name': 'REGIME_SENTINEL_COMPOSITE',
+        'strategy_type': 'BABY_STRATEGY',
+        'category': 'META_STRATEGY',
+        'description': 'Multi-factor regime classifier + extreme fear/greed contrarian signals',
+        'target_win_rate': 0.75,
+        'target_profit_factor': 2.2,
+        'max_drawdown_target': 0.05,
+        'timeframe': '1h',
+        'hold_time_hours': 24,
+        'position_size': 0.10,
+        'risk_reward': 2.0,
+        'asset_class': 'CRYPTO',
+        'symbols': ['BTCUSDT'],  # Regime-based; applies to all crypto
+        'entry_logic': 'ACCUMULATION regime + extreme fear (<15) + RSI<30',
+        'exit_logic': 'Regime shift to DISTRIBUTION or extreme greed',
+        'status': 'APPROVED_FOR_FORWARD',
+        'forward_test_allocation': 0.12
+    },
+    {
+        'strategy_name': 'RSI_PAIRS_ARBITRAGE',
+        'strategy_type': 'BABY_STRATEGY',
+        'category': 'STATISTICAL_ARBITRAGE',
+        'description': 'Z-score spread + RSI-timed pairs arbitrage on correlated crypto',
+        'target_win_rate': 0.74,
+        'target_profit_factor': 2.2,
+        'max_drawdown_target': 0.04,
+        'timeframe': '1h',
+        'hold_time_hours': 48,
+        'position_size': 0.08,
+        'risk_reward': 1.6,
+        'asset_class': 'CRYPTO',
+        'symbols': ['BTCUSDT', 'ETHUSDT'],
+        'entry_logic': 'Z-score <-2.0 + RSI underperformer <35 (long spread)',
+        'exit_logic': 'Z-score reversion to ±0.5 or stop at ±3.5',
+        'status': 'APPROVED_FOR_FORWARD',
+        'forward_test_allocation': 0.08
     }
 ]
+
+# =============================================================================
+# BABY STRATEGIES IMPORT SUPPORT
+# =============================================================================
+
+BABY_STRATEGY_MODULES = [
+    ('vwap_rsi_institutional', 'VWAPRSIInstitutionalStrategy'),
+    ('liquidation_cascade_contrarian', 'LiquidationCascadeContrarianStrategy'),
+    ('regime_sentinel_composite', 'RegimeSentinelCompositeStrategy'),
+    ('rsi_pairs_arbitrage', 'RSIPairsArbitrageStrategy'),
+]
+
+
+def import_baby_strategies():
+    """
+    Dynamically import baby strategies and return class mappings.
+    
+    Returns:
+        Dict mapping strategy_name -> (module, class, NAME constant)
+    """
+    import importlib
+    import sys
+    from pathlib import Path
+    
+    strategies = {}
+    baby_strat_path = Path(__file__).parent / 'baby_strategies'
+    
+    if str(baby_strat_path) not in sys.path:
+        sys.path.insert(0, str(baby_strat_path))
+    
+    for module_name, class_name in BABY_STRATEGY_MODULES:
+        try:
+            module = importlib.import_module(module_name)
+            strategy_class = getattr(module, class_name)
+            name_constant = getattr(module, 'NAME', module_name)
+            description = getattr(module, 'DESCRIPTION', '')
+            symbols = getattr(module, 'SYMBOLS', [])
+            
+            strategies[name_constant] = {
+                'module': module,
+                'class': strategy_class,
+                'name': name_constant,
+                'description': description,
+                'symbols': symbols,
+            }
+            logger.info(f"✅ Loaded baby strategy: {name_constant}")
+        except Exception as e:
+            logger.error(f"❌ Failed to import {module_name}: {e}")
+    
+    return strategies
+
+
+def verify_baby_strategies():
+    """
+    Verify all baby strategies can be imported and instantiated.
+    
+    Returns:
+        Tuple of (success_count, error_list)
+    """
+    strategies = import_baby_strategies()
+    errors = []
+    
+    print("\n" + "="*70)
+    print("BABY STRATEGIES VERIFICATION")
+    print("="*70)
+    
+    for name, info in strategies.items():
+        try:
+            # Instantiate the strategy
+            instance = info['class']()
+            
+            # Check for required method
+            if not hasattr(instance, 'generate_signals'):
+                errors.append(f"{name}: Missing generate_signals method")
+                print(f"❌ {name}: Missing generate_signals method")
+                continue
+            
+            # Try calling with minimal data
+            import pandas as pd
+            import numpy as np
+            
+            test_data = pd.DataFrame({
+                'open': np.random.uniform(50000, 51000, 100),
+                'high': np.random.uniform(51000, 52000, 100),
+                'low': np.random.uniform(49000, 50000, 100),
+                'close': np.random.uniform(50000, 51000, 100),
+                'volume': np.random.uniform(1000, 5000, 100),
+            })
+            
+            signals = instance.generate_signals(test_data, symbol='BTCUSDT')
+            
+            print(f"✅ {name}")
+            print(f"   Description: {info['description'][:60]}...")
+            print(f"   Symbols: {', '.join(info['symbols'][:3])}{'...' if len(info['symbols']) > 3 else ''}")
+            print(f"   Test signals generated: {len(signals)}")
+            
+        except Exception as e:
+            errors.append(f"{name}: {str(e)}")
+            print(f"❌ {name}: {e}")
+    
+    print(f"\n{'='*70}")
+    print(f"Results: {len(strategies) - len(errors)}/{len(strategies)} strategies verified")
+    print(f"{'='*70}")
+    
+    return len(strategies) - len(errors), errors
+
 
 # =============================================================================
 # SQL GENERATION

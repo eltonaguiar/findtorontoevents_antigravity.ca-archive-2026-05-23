@@ -136,6 +136,11 @@ def classify_pick(pick: Dict, system_stats: Optional[Dict] = None) -> str:
     """
     Classify a consensus pick into a tier for routing.
 
+    Phase 1 update (Mar 16 2026): "PROVEN" now requires WR >= 55% AND 30+
+    forward-validated trades (was 5+). "ELITE" requires 2+ systems meeting
+    this stricter bar. This eliminates lucky small-sample systems from the
+    proven tier.
+
     Args:
         pick: Aggregated consensus pick with source_systems, agreement_count, etc.
         system_stats: Optional pre-loaded system stats (otherwise loads from files)
@@ -154,20 +159,38 @@ def classify_pick(pick: Dict, system_stats: Optional[Dict] = None) -> str:
     source_stats = [system_stats.get(s, {}) for s in source_systems]
     source_wrs = [s.get("wr", 0) for s in source_stats]
     source_trades = [s.get("trades", 0) for s in source_stats]
-    systems_with_edge = sum(1 for s in source_stats if s.get("wr", 0) >= 55 and s.get("trades", 0) >= 5)
 
-    # ELITE: 3+ systems agree, all source systems with data have WR >= 55%
+    # Phase 1: Stricter "proven edge" definition — WR >= 55% AND 30+ forward trades
+    # This ensures statistical significance, not just a lucky streak on 5 trades
+    systems_with_proven_edge = sum(
+        1 for s in source_stats
+        if s.get("wr", 0) >= 55 and s.get("trades", 0) >= 30
+    )
+    # Softer "edge" for PROVEN tier — WR >= 55% AND 10+ trades (was 5+)
+    systems_with_edge = sum(
+        1 for s in source_stats
+        if s.get("wr", 0) >= 55 and s.get("trades", 0) >= 10
+    )
+    # Check for systems that are actively losing (should push toward EXPERIMENTAL)
+    systems_losing = sum(
+        1 for s in source_stats
+        if s.get("trades", 0) >= 10 and s.get("wr", 0) < 50
+    )
+
+    # ELITE: 3+ systems agree, 2+ with proven edge (30+ trades, WR>=55%), high confidence
     if (agreement >= 3
-            and systems_with_edge >= 2
+            and systems_with_proven_edge >= 2
             and confidence >= 0.60
-            and all(wr >= 55 or trades < 5 for wr, trades in zip(source_wrs, source_trades))):
+            and systems_losing == 0
+            and all(wr >= 55 or trades < 10 for wr, trades in zip(source_wrs, source_trades))):
         return "ELITE"
 
-    # PROVEN: 2+ systems agree, at least 1 has proven forward edge
-    if agreement >= 2 and systems_with_edge >= 1:
+    # PROVEN: 2+ systems agree, at least 1 has validated forward edge (10+ trades, WR>=55%)
+    # AND no actively losing systems in the mix
+    if agreement >= 2 and systems_with_edge >= 1 and systems_losing == 0:
         return "PROVEN"
 
-    # Everything else is experimental
+    # Everything else is experimental (includes picks backed by losing systems)
     return "EXPERIMENTAL"
 
 

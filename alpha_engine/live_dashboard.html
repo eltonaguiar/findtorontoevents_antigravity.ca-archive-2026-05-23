@@ -726,6 +726,54 @@
   .status-box.loading { animation: blink 1.5s ease-in-out infinite; }
   @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
 
+  /* ── BACKTEST-FORWARD WARNING BANNER ── */
+  .btf-warning-banner {
+    background: rgba(234, 179, 8, 0.08);
+    border: 1px solid rgba(234, 179, 8, 0.35);
+    border-left: 4px solid var(--yellow);
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin-bottom: 16px;
+    display: none;
+  }
+  .btf-warning-banner.visible { display: block; }
+  .btf-warning-title {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--yellow);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .btf-warning-text {
+    font-size: 13px;
+    color: var(--text-dim);
+    line-height: 1.5;
+  }
+  .btf-warning-text strong { color: var(--text); }
+  .btf-warning-stats {
+    display: flex;
+    gap: 16px;
+    margin-top: 10px;
+    flex-wrap: wrap;
+  }
+  .btf-stat {
+    background: rgba(234, 179, 8, 0.06);
+    border: 1px solid rgba(234, 179, 8, 0.15);
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+  .btf-stat .btf-val {
+    color: var(--yellow);
+    font-weight: 700;
+    font-size: 13px;
+  }
+  .btf-stat .btf-val.neg { color: var(--red); }
+
   /* ── FOOTER ── */
   .footer {
     margin-top: 48px;
@@ -1426,6 +1474,13 @@
     <button id="guide-show-more" class="filter-pill" style="padding:6px 20px;font-size:12px;cursor:pointer;">Show all strategies</button>
   </div>
 
+  <!-- BACKTEST-FORWARD WARNING BANNER -->
+  <div class="btf-warning-banner" id="btf-warning" style="margin-top:32px;">
+    <div class="btf-warning-title">Backtest Reliability Warning</div>
+    <div class="btf-warning-text" id="btf-warning-text">Loading correlation data...</div>
+    <div class="btf-warning-stats" id="btf-warning-stats"></div>
+  </div>
+
   <!-- ACTIVE PICKS -->
   <div class="section-header" style="margin-top:32px;">
     <div class="section-title">Active Picks</div>
@@ -1511,7 +1566,8 @@ const URLS = {
   active:     BASE_RAW + 'active_picks.json',
   closed:     BASE_RAW + 'closed_picks.json',
   strategy:   BASE_RAW + 'strategy_performance.json',
-  premium:    BASE_RAW + 'premium_signals.json'
+  premium:    BASE_RAW + 'premium_signals.json',
+  btfCorr:    BASE_RAW + 'backtest_forward_correlation.json'
 };
 const ALLOC_PER_PICK = 2000;
 const REFRESH_INTERVAL = 60; // seconds
@@ -1529,6 +1585,7 @@ let activePicks   = [];
 let closedPicks   = [];
 let strategyPerf  = {};
 let premiumData   = {};  // premium_signals.json — has generated_at scan timestamp
+let btfCorrData   = {};  // backtest_forward_correlation.json — transparency warning
 let refreshTimer  = REFRESH_INTERVAL;
 let hoverTimeout  = null;  // tooltip hover delay timer
 
@@ -1544,17 +1601,19 @@ async function fetchJSON(url) {
 async function loadAllData() {
   setLastUpdated('Refreshing...');
   try {
-    const [ac, cl, sp, pm] = await Promise.allSettled([
+    const [ac, cl, sp, pm, btf] = await Promise.allSettled([
       fetchJSON(URLS.active),
       fetchJSON(URLS.closed),
       fetchJSON(URLS.strategy),
-      fetchJSON(URLS.premium)
+      fetchJSON(URLS.premium),
+      fetchJSON(URLS.btfCorr)
     ]);
 
     activePicks = (ac.status === 'fulfilled' && Array.isArray(ac.value)) ? ac.value : [];
     closedPicks = (cl.status === 'fulfilled' && Array.isArray(cl.value)) ? cl.value : [];
     strategyPerf = (sp.status === 'fulfilled' && sp.value && typeof sp.value === 'object') ? sp.value : {};
     premiumData = (pm.status === 'fulfilled' && pm.value && typeof pm.value === 'object') ? pm.value : {};
+    btfCorrData = (btf.status === 'fulfilled' && btf.value && typeof btf.value === 'object') ? btf.value : {};
 
     const now = new Date().toLocaleTimeString('en-US', { hour12: false });
     setLastUpdated(now);
@@ -2511,8 +2570,55 @@ function renderAll() {
   renderStrategyGuide();
   renderGlossary();
   buildFilterBar();
+  renderBtfWarning();
   renderPicks();
   renderAuditLog();
+}
+
+// ── BACKTEST-FORWARD CORRELATION WARNING ──────────────────────────────────────
+function renderBtfWarning() {
+  const banner = document.getElementById('btf-warning');
+  const textEl = document.getElementById('btf-warning-text');
+  const statsEl = document.getElementById('btf-warning-stats');
+  if (!banner || !btfCorrData || !btfCorrData.correlation) return;
+
+  banner.classList.add('visible');
+
+  const r = btfCorrData.correlation;
+  const r2 = btfCorrData.r_squared;
+  const n = btfCorrData.strategies_compared;
+  const avgDrop = btfCorrData.avg_wr_drop_pp;
+  const degraded = btfCorrData.degraded_count;
+  const degradedPct = btfCorrData.degraded_pct;
+
+  let mainMsg = '';
+  if (r < 0) {
+    mainMsg = `<strong>Backtest win rates are inversely correlated with forward performance</strong> (r=${r.toFixed(2)}, ${n} strategies). `
+      + `Strategies with the highest backtest WR suffered the biggest drops out-of-sample. `
+      + `<strong>Average drop: ${avgDrop.toFixed(1)}pp.</strong> `
+      + `Always check walk-forward validation status before trusting any strategy.`;
+  } else if (r2 < 0.25) {
+    mainMsg = `<strong>Backtest results predict only ${(r2 * 100).toFixed(0)}% of forward performance</strong> (r\u00B2=${r2.toFixed(2)}, ${n} strategies). `
+      + `Always check walk-forward validation status before trusting any strategy.`;
+  } else {
+    mainMsg = `Backtest WR explains ${(r2 * 100).toFixed(0)}% of forward variance (r=${r.toFixed(2)}, ${n} strategies). `
+      + `Average WR drop: ${avgDrop.toFixed(1)}pp.`;
+  }
+  textEl.innerHTML = mainMsg;
+
+  let statsHtml = '';
+  statsHtml += `<div class="btf-stat">Correlation<br><span class="btf-val${r < 0 ? ' neg' : ''}">${r.toFixed(2)}</span></div>`;
+  statsHtml += `<div class="btf-stat">R\u00B2<br><span class="btf-val">${r2.toFixed(2)}</span></div>`;
+  statsHtml += `<div class="btf-stat">Avg Drop<br><span class="btf-val neg">${avgDrop > 0 ? '-' : '+'}${Math.abs(avgDrop).toFixed(1)}pp</span></div>`;
+  statsHtml += `<div class="btf-stat">Degraded &gt;10pp<br><span class="btf-val neg">${degraded}/${n} (${degradedPct.toFixed(0)}%)</span></div>`;
+
+  // Add worst offender
+  if (btfCorrData.strategies && btfCorrData.strategies.length > 0) {
+    const worst = btfCorrData.strategies[0];
+    statsHtml += `<div class="btf-stat">Worst<br><span class="btf-val neg">${worst.name.replace(/_/g, ' ').substring(0, 25)}: ${worst.backtest_wr}% \u2192 ${worst.forward_wr}%</span></div>`;
+  }
+
+  statsEl.innerHTML = statsHtml;
 }
 
 // ── HELPER: compute real stats from strategy_performance.json ────────────────
