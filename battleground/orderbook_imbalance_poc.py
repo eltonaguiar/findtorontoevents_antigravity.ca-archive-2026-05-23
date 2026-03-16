@@ -34,6 +34,11 @@ except ImportError:
 # ---------------------------------------------------------------------------
 
 SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "NEARUSDT"]
+_BINANCE_SPOT_BASES = [
+    "https://api.binance.com",
+    "https://api.binance.us",
+    "https://data-api.binance.vision",
+]
 BINANCE_DEPTH_URL = "https://api.binance.com/api/v3/depth"
 DEPTH_LIMIT = 20
 WALL_MULTIPLIER = 5.0  # a level > 5x median = wall
@@ -63,14 +68,21 @@ OUTPUT_FILE = DATA_DIR / "orderbook_snapshot.json"
 # ---------------------------------------------------------------------------
 
 def fetch_orderbook(symbol: str, limit: int = DEPTH_LIMIT) -> dict:
-    """Fetch order book from Binance public API (no key needed)."""
-    resp = requests.get(
-        BINANCE_DEPTH_URL,
-        params={"symbol": symbol, "limit": limit},
-        timeout=10,
-    )
-    resp.raise_for_status()
-    return resp.json()
+    """Fetch order book from Binance public API with endpoint failover."""
+    for base in _BINANCE_SPOT_BASES:
+        try:
+            resp = requests.get(
+                f"{base}/api/v3/depth",
+                params={"symbol": symbol, "limit": limit},
+                timeout=10,
+            )
+            if resp.status_code in (451, 403):
+                continue
+            resp.raise_for_status()
+            return resp.json()
+        except Exception:
+            continue
+    raise RuntimeError(f"All Binance endpoints failed for {symbol} orderbook")
 
 
 def calc_imbalance(bids: list[list[str]], asks: list[list[str]], depth: int) -> float:

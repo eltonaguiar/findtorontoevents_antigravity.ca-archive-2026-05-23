@@ -253,20 +253,28 @@ def post_heartbeat(channel_key: str, payload: dict):
         return
 
     payload["username"] = cfg["username"]
-    try:
-        r = requests.post(webhook_url, json=payload, timeout=15)
-        if r.status_code in (200, 204):
-            print(f"[heartbeat] {cfg['name']}: posted successfully")
-        elif r.status_code == 429:
-            retry = r.json().get("retry_after", 5)
-            import time
-            time.sleep(retry)
-            requests.post(webhook_url, json=payload, timeout=15)
-            print(f"[heartbeat] {cfg['name']}: posted after rate-limit retry")
-        else:
-            print(f"[heartbeat] {cfg['name']}: Discord returned {r.status_code}")
-    except Exception as e:
-        print(f"[heartbeat] {cfg['name']}: failed — {e}")
+    import time as _time
+    for _attempt in range(3):
+        try:
+            r = requests.post(webhook_url, json=payload, timeout=15)
+            if r.status_code in (200, 204):
+                print(f"[heartbeat] {cfg['name']}: posted successfully")
+                break
+            elif r.status_code == 429:
+                retry = r.json().get("retry_after", 5)
+                _time.sleep(retry)
+                continue
+            else:
+                print(f"[heartbeat] {cfg['name']}: Discord returned {r.status_code}")
+                if _attempt < 2:
+                    _time.sleep(2 * (_attempt + 1))
+                    continue
+                break
+        except Exception as e:
+            if _attempt == 2:
+                print(f"[heartbeat] {cfg['name']}: failed after 3 attempts — {e}")
+            else:
+                _time.sleep(2 * (_attempt + 1))
 
 
 def main():

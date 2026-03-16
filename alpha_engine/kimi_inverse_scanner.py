@@ -179,12 +179,20 @@ def detect_regime(live_prices):
     except Exception as e:
         print(f"  [WARN] F&G fetch failed: {e}")
 
-    # Factor 3: BTC trend (price vs 50-period SMA from daily klines)
+    # Factor 3: BTC trend (price vs 50-period SMA from daily klines, with failover)
+    klines = None
+    for _base in _BINANCE_SPOT_BASES:
+        try:
+            kline_url = f"{_base}/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=50"
+            req3 = urllib.request.Request(kline_url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req3, timeout=10) as resp3:
+                klines = json.loads(resp3.read().decode())
+            break
+        except Exception:
+            continue
     try:
-        kline_url = "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=50"
-        req3 = urllib.request.Request(kline_url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req3, timeout=10) as resp3:
-            klines = json.loads(resp3.read().decode())
+        if klines is None:
+            raise ValueError("all endpoints failed")
         closes = [float(k[4]) for k in klines]
         sma50 = sum(closes) / len(closes)
         btc_price = closes[-1]

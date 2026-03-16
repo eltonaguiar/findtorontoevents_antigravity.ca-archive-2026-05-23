@@ -30,14 +30,45 @@ BINANCE_SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "NEARU
 COINGECKO_IDS = "bitcoin,ethereum,solana,ripple,binancecoin"
 
 
+_FAPI_BASES = [
+    "https://fapi.binance.com",
+    "https://fapi1.binance.com",
+    "https://fapi2.binance.com",
+]
+_SPOT_BASES = [
+    "https://api.binance.com",
+    "https://api.binance.us",
+    "https://data-api.binance.vision",
+]
+
+
 def _fetch_json(url, timeout=TIMEOUT):
-    """Fetch JSON from a URL with error handling."""
-    try:
-        req = Request(url, headers={"User-Agent": USER_AGENT})
-        with urlopen(req, timeout=timeout) as resp:
-            return json.loads(resp.read().decode("utf-8"))
-    except (URLError, HTTPError, json.JSONDecodeError, Exception) as e:
-        return {"error": str(e)}
+    """Fetch JSON from a URL with error handling and endpoint failover."""
+    # Build failover URL list if hitting known Binance endpoints
+    urls_to_try = [url]
+    if "fapi.binance.com" in url:
+        for fbase in _FAPI_BASES:
+            alt = url.replace("https://fapi.binance.com", fbase)
+            if alt != url and alt not in urls_to_try:
+                urls_to_try.append(alt)
+    elif "api.binance.com" in url:
+        for sbase in _SPOT_BASES:
+            alt = url.replace("https://api.binance.com", sbase)
+            if alt != url and alt not in urls_to_try:
+                urls_to_try.append(alt)
+
+    for try_url in urls_to_try:
+        try:
+            req = Request(try_url, headers={"User-Agent": USER_AGENT})
+            with urlopen(req, timeout=timeout) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except HTTPError as e:
+            if e.code in (451, 403):
+                continue  # geo-blocked, try next endpoint
+            return {"error": str(e)}
+        except (URLError, json.JSONDecodeError, Exception):
+            continue
+    return {"error": "all endpoints failed"}
 
 
 def _safe_float(val, default=0.0):

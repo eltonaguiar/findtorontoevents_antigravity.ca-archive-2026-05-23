@@ -467,7 +467,24 @@ def run_scan():
                 )
                 embed["fields"].append({"name": "Top Gainers (24h)", "value": tg_text})
 
-            requests.post(DISCORD_WEBHOOK, json={"embeds": [embed]}, timeout=5)
+            import time as _dtime
+            for _attempt in range(3):
+                try:
+                    _resp = requests.post(DISCORD_WEBHOOK, json={"embeds": [embed]}, timeout=8)
+                    if _resp.status_code in (200, 204):
+                        break
+                    if _resp.status_code == 429:
+                        _dtime.sleep(_resp.json().get("retry_after", 3))
+                        continue
+                    if _attempt < 2:
+                        _dtime.sleep(2 * (_attempt + 1))
+                        continue
+                    break
+                except Exception as _e:
+                    if _attempt == 2:
+                        log.warning("  Discord notification failed after 3 attempts: %s", _e)
+                    else:
+                        _dtime.sleep(2 * (_attempt + 1))
         except Exception as e:
             log.warning(f"  Discord notification failed: {e}")
 

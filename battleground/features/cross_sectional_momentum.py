@@ -69,6 +69,11 @@ BINANCE_SYMBOLS = [
 _CG_TO_BINANCE = dict(zip(COINGECKO_IDS, BINANCE_SYMBOLS))
 
 COINGECKO_MARKETS_URL = "https://api.coingecko.com/api/v3/coins/markets"
+_BINANCE_KLINE_BASES = [
+    "https://api.binance.com",
+    "https://data-api.binance.vision",
+    "https://api.binance.us",
+]
 BINANCE_KLINES_URL = "https://api.binance.com/api/v3/klines"
 
 REQUEST_TIMEOUT = 15

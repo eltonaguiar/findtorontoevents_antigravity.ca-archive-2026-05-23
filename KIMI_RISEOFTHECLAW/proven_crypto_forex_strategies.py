@@ -210,12 +210,16 @@ def signal_crypto_fear_extreme_reversal(symbol: str, df: pd.DataFrame, all_data:
             break
 
     if fg_score is None:
-        try:
-            r = requests.get("https://api.alternative.me/fng/?limit=1", timeout=5)
-            if r.status_code == 200:
-                fg_score = float(r.json().get("data", [{}])[0].get("value", 50))
-        except Exception:
-            pass
+        import time as _time
+        for _attempt in range(3):
+            try:
+                r = requests.get("https://api.alternative.me/fng/?limit=1", timeout=5)
+                if r.status_code == 200:
+                    fg_score = float(r.json().get("data", [{}])[0].get("value", 50))
+                    break
+            except Exception:
+                if _attempt < 2:
+                    _time.sleep(2 * (_attempt + 1))
 
     if fg_score is None:
         return None, "F&G score unavailable"

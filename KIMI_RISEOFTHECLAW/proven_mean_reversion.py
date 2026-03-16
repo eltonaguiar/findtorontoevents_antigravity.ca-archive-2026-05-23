@@ -156,15 +156,19 @@ def _get_fear_greed() -> Optional[int]:
         return _FG_CACHE["value"]
     if not HAS_REQUESTS:
         return None
-    try:
-        r = requests.get("https://api.alternative.me/fng/?limit=1", timeout=5)
-        data = r.json()
-        val = int(data["data"][0]["value"])
-        _FG_CACHE["value"] = val
-        _FG_CACHE["ts"] = now
-        return val
-    except Exception:
-        return None
+    import time as _time
+    for _attempt in range(3):
+        try:
+            r = requests.get("https://api.alternative.me/fng/?limit=1", timeout=5)
+            data = r.json()
+            val = int(data["data"][0]["value"])
+            _FG_CACHE["value"] = val
+            _FG_CACHE["ts"] = now
+            return val
+        except Exception:
+            if _attempt < 2:
+                _time.sleep(2 * (_attempt + 1))
+    return None
 
 
 # ==============================================================================

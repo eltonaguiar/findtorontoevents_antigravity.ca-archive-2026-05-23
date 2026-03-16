@@ -135,30 +135,35 @@ def fetch_fear_greed() -> int:
 
     Failover chain: alternative.me → CoinGecko BTC 24h proxy → cached value.
     """
-    # Source 1: alternative.me (primary, free, no key)
-    try:
-        resp = requests.get("https://api.alternative.me/fng/?limit=1", timeout=5)
-        val = int(resp.json()["data"][0]["value"])
-        _fg_cache["last"] = val
-        return val
-    except Exception:
-        pass
+    import time as _time
+    # Source 1: alternative.me (primary, free, no key) — with retry
+    for _attempt in range(3):
+        try:
+            resp = requests.get("https://api.alternative.me/fng/?limit=1", timeout=5)
+            val = int(resp.json()["data"][0]["value"])
+            _fg_cache["last"] = val
+            return val
+        except Exception:
+            if _attempt < 2:
+                _time.sleep(2 * (_attempt + 1))
 
-    # Source 2: Derive F&G proxy from BTC 24h change via CoinGecko
+    # Source 2: Derive F&G proxy from BTC 24h change via CoinGecko — with retry
     # Heuristic: BTC -10% ≈ F&G 10, BTC +10% ≈ F&G 80
-    try:
-        resp = requests.get(
-            "https://api.coingecko.com/api/v3/simple/price",
-            params={"ids": "bitcoin", "vs_currencies": "usd", "include_24hr_change": "true"},
-            timeout=8,
-        )
-        change = float(resp.json()["bitcoin"]["usd_24h_change"])
-        # Linear map: -10% → 10, 0% → 50, +10% → 90, clamped [5, 95]
-        proxy = int(max(5, min(95, 50 + change * 4)))
-        print(f"  [F&G fallback] CoinGecko BTC proxy: {proxy} (BTC 24h={change:+.1f}%)")
-        return proxy
-    except Exception:
-        pass
+    for _attempt in range(2):
+        try:
+            resp = requests.get(
+                "https://api.coingecko.com/api/v3/simple/price",
+                params={"ids": "bitcoin", "vs_currencies": "usd", "include_24hr_change": "true"},
+                timeout=8,
+            )
+            change = float(resp.json()["bitcoin"]["usd_24h_change"])
+            # Linear map: -10% → 10, 0% → 50, +10% → 90, clamped [5, 95]
+            proxy = int(max(5, min(95, 50 + change * 4)))
+            print(f"  [F&G fallback] CoinGecko BTC proxy: {proxy} (BTC 24h={change:+.1f}%)")
+            return proxy
+        except Exception:
+            if _attempt < 1:
+                _time.sleep(3)
 
     # Source 3: Stale cache
     if "last" in _fg_cache:
@@ -171,15 +176,19 @@ _fg_cache: dict = {}
 
 
 def fetch_fear_greed_history(days: int = 7) -> list[int]:
-    """Fetch last N days of Fear & Greed Index values.
+    """Fetch last N days of Fear & Greed Index values with retry.
     Returns list of integers [oldest, ..., newest]."""
-    try:
-        resp = requests.get(f"https://api.alternative.me/fng/?limit={days}", timeout=5)
-        data = resp.json().get("data", [])
-        # API returns newest first, reverse to oldest first
-        return [int(d["value"]) for d in reversed(data)]
-    except Exception:
-        return []
+    import time as _time
+    for attempt in range(3):
+        try:
+            resp = requests.get(f"https://api.alternative.me/fng/?limit={days}", timeout=5)
+            data = resp.json().get("data", [])
+            # API returns newest first, reverse to oldest first
+            return [int(d["value"]) for d in reversed(data)]
+        except Exception:
+            if attempt < 2:
+                _time.sleep(2 * (attempt + 1))
+    return []
 
 
 def fear_greed_persistence(history: list[int], threshold_low: int = 25, threshold_high: int = 75, min_days: int = 3) -> dict:

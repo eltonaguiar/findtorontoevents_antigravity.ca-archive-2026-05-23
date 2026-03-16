@@ -199,12 +199,16 @@ def _fetch_klines(symbol: str, interval: str, limit: int = 500) -> Optional[pd.D
 
 
 def _fetch_fear_greed() -> int:
-    """Current Fear & Greed index (0-100)."""
-    try:
-        resp = requests.get("https://api.alternative.me/fng/?limit=1", timeout=5)
-        return int(resp.json()["data"][0]["value"])
-    except Exception:
-        return 50
+    """Current Fear & Greed index (0-100) with retry."""
+    import time as _time
+    for attempt in range(3):
+        try:
+            resp = requests.get("https://api.alternative.me/fng/?limit=1", timeout=5)
+            return int(resp.json()["data"][0]["value"])
+        except Exception:
+            if attempt < 2:
+                _time.sleep(2 * (attempt + 1))
+    return 50
 
 
 def _fetch_funding_rate(symbol: str = "BTCUSDT") -> float:

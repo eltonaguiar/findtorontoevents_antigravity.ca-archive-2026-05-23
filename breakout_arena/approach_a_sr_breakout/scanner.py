@@ -149,13 +149,17 @@ def _fetch_bybit(symbol: str, interval: str, limit: int) -> Optional[np.ndarray]
 
 
 def fetch_fear_greed() -> int:
-    """Fetch current Fear & Greed Index (0-100). Returns 50 on failure."""
-    try:
-        resp = requests.get("https://api.alternative.me/fng/?limit=1", timeout=5)
-        resp.raise_for_status()
-        return int(resp.json()["data"][0]["value"])
-    except Exception:
-        return 50
+    """Fetch current Fear & Greed Index (0-100) with retry. Returns 50 on failure."""
+    import time as _time
+    for attempt in range(3):
+        try:
+            resp = requests.get("https://api.alternative.me/fng/?limit=1", timeout=5)
+            resp.raise_for_status()
+            return int(resp.json()["data"][0]["value"])
+        except Exception:
+            if attempt < 2:
+                _time.sleep(2 * (attempt + 1))
+    return 50
 
 
 # ---------------------------------------------------------------------------
