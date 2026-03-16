@@ -248,6 +248,22 @@ def update_performance(resolved_picks, all_picks):
 
     # Append newly resolved picks
     for pick in resolved_picks:
+        # Persist ML features for training (fixes train/serve skew)
+        # The 'features' dict from live_scanner.py contains the enriched
+        # features computed at prediction time — preserve them with the outcome
+        if "ml_features_at_entry" not in pick and pick.get("features"):
+            pick["ml_features_at_entry"] = pick["features"]
+        elif "ml_features_at_entry" not in pick:
+            pick["ml_features_at_entry"] = {
+                "pump_probability": pick.get("pump_probability"),
+                "confidence": pick.get("confidence"),
+                "rsi_at_entry": pick.get("rsi_at_entry"),
+                "volume_ratio": pick.get("volume_ratio"),
+                "atr_pct": pick.get("atr_pct"),
+                "market_cap_rank": pick.get("market_cap_rank"),
+                "signal_count": len(pick.get("signals", [])),
+            }
+
         history.append({
             "pick_id": pick.get("pick_id"),
             "symbol": pick.get("symbol"),
@@ -265,6 +281,8 @@ def update_performance(resolved_picks, all_picks):
             "tp2_hit": pick.get("tp2_hit"),
             "sl_hit": pick.get("sl_hit"),
             "signals": pick.get("signals"),
+            "ml_features_at_entry": pick.get("ml_features_at_entry"),
+            "features": pick.get("features"),
         })
 
     with open(PICK_HISTORY_FILE, "w") as f:

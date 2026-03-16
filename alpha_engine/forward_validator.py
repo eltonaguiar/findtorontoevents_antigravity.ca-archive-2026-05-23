@@ -514,6 +514,22 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
             pick["allocation"] = _alloc
             pick["status"] = "WON" if pnl_pct > 0 else "LOST"
 
+            # Persist enriched features for ML training (fixes train/serve skew)
+            # These features were computed at scoring time but previously lost on close
+            if "ml_features_at_entry" not in pick:
+                pick["ml_features_at_entry"] = {
+                    "rsi_at_entry": pick.get("rsi_at_entry"),
+                    "volume_ratio": pick.get("volume_ratio"),
+                    "atr_at_entry": pick.get("atr_at_entry"),
+                    "market_fear_greed": pick.get("market_fear_greed"),
+                    "funding_rate": pick.get("funding_rate"),
+                    "confidence": pick.get("confidence"),
+                    "ml_score": pick.get("ml_score"),
+                    "risk_reward": pick.get("risk_reward"),
+                    "convergence": pick.get("convergence", 0),
+                    "regime_encoded": pick.get("regime_encoded", 0),
+                }
+
             newly_closed.append(pick)
             log_entries.append({
                 "timestamp": _now_iso(),
@@ -1098,6 +1114,10 @@ def run_generation():
             "rsi_at_entry": signal.get("rsi_at_entry"),
             "volume_ratio": signal.get("volume_ratio"),
             "atr_at_entry": signal.get("atr_at_entry"),
+            "market_fear_greed": signal.get("market_fear_greed"),
+            "funding_rate": signal.get("funding_rate"),
+            "convergence": signal.get("convergence", 0),
+            "regime_encoded": signal.get("regime_encoded", 0),
             "status": "OPEN",
             "mfe": 0,
             "mae": 0,

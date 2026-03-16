@@ -86,7 +86,8 @@ def init_db():
             exit_time TEXT,
             exit_reason TEXT,
             last_checked TEXT,
-            checks_count INTEGER DEFAULT 0
+            checks_count INTEGER DEFAULT 0,
+            market_context_at_entry TEXT
         )
     """)
     conn.execute("""
@@ -154,6 +155,10 @@ def restore_from_json(conn):
         elif not isinstance(reasons, str):
             reasons = json.dumps([str(reasons)])
 
+        # Serialize market_context_at_entry for DB storage
+        mctx = sig.get("market_context_at_entry")
+        mctx_json = json.dumps(mctx) if mctx else None
+
         try:
             cursor.execute("""
                 INSERT OR IGNORE INTO tracked_signals
@@ -161,8 +166,8 @@ def restore_from_json(conn):
                  entry_price, take_profit, stop_loss, risk_reward, reasons,
                  entry_time, current_price, highest_price, lowest_price,
                  pnl_pct, status, exit_price, exit_time, exit_reason,
-                 last_checked, checks_count)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 last_checked, checks_count, market_context_at_entry)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 signal_id,
                 sig.get("symbol", ""),
@@ -185,6 +190,7 @@ def restore_from_json(conn):
                 sig.get("exit_reason"),
                 sig.get("last_checked"),
                 sig.get("checks_count", 0),
+                mctx_json,
             ))
             if cursor.rowcount > 0:
                 restored += 1
@@ -246,12 +252,23 @@ def record_signals(conn):
                 ))
                 return
 
+            # Persist market context at entry for ML training (fixes train/serve skew)
+            market_context = {
+                "rsi_at_entry": sig.get("rsi_at_entry", sig.get("rsi", sig.get("RSI", 0))),
+                "volume_ratio": sig.get("volume_ratio", sig.get("volumeRatio", 0)),
+                "fear_greed": sig.get("fear_greed", sig.get("fearGreed", sig.get("fg_index", 0))),
+                "risk_reward": sig.get("risk_reward", 0),
+                "hour_of_day": datetime.now(timezone.utc).hour,
+                "btc_24h_change": sig.get("btc_24h_change", sig.get("btc24hChange", 0)),
+            }
+
             cursor.execute("""
                 INSERT OR IGNORE INTO tracked_signals
                 (signal_id, symbol, asset_class, signal_type, confidence,
                  entry_price, take_profit, stop_loss, risk_reward, reasons,
-                 entry_time, current_price, highest_price, lowest_price, status)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPEN')
+                 entry_time, current_price, highest_price, lowest_price, status,
+                 market_context_at_entry)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPEN', ?)
             """, (
                 signal_id,
                 symbol,
@@ -267,6 +284,7 @@ def record_signals(conn):
                 entry_price,
                 entry_price,
                 entry_price,
+                json.dumps(market_context),
             ))
             if cursor.rowcount > 0:
                 new_count += 1
@@ -615,13 +633,18 @@ def save_tracking_json(conn):
     opens = [s for s in all_signals if s["status"] == "OPEN"]
     total_closed = len(wins) + len(losses)
 
-    # Parse reasons back from JSON string
+    # Parse reasons and market_context_at_entry back from JSON strings
     for s in all_signals:
         if isinstance(s.get("reasons"), str):
             try:
                 s["reasons"] = json.loads(s["reasons"])
             except Exception:
                 s["reasons"] = [s["reasons"]]
+        if isinstance(s.get("market_context_at_entry"), str):
+            try:
+                s["market_context_at_entry"] = json.loads(s["market_context_at_entry"])
+            except Exception:
+                s["market_context_at_entry"] = None
 
     output = {
         "last_updated": datetime.now(timezone.utc).isoformat(),
@@ -692,6 +715,7 @@ def save_tracking_json(conn):
                 "entry_time": s.get("entry_time", ""),
                 "exit_time": s.get("exit_time", ""),
                 "asset_class": s.get("asset_class", "crypto"),
+                "market_context_at_entry": s.get("market_context_at_entry"),
             })
     closed_path = DATA_DIR / "closed_picks.json"
     with open(closed_path, "w", encoding="utf-8") as f:
