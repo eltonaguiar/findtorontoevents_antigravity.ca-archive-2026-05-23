@@ -394,6 +394,31 @@ def detect_accumulation_phase(close: pd.Series, volume: pd.Series,
         "phase_score": round(phase_score, 3),
     }
 
+# ---------------------------------------------------------------------------
+# Additional missing indicators
+# ---------------------------------------------------------------------------
+
+def fear_and_greed_index() -> float:
+    """Placeholder for Fear & Greed Index.
+    In production this would fetch the index from an external API.
+    Returns a neutral value (50.0) indicating balanced market sentiment.
+    """
+    return 50.0
+
+
+def stochastic_rsi(close: pd.Series, period: int = 14, smooth_k: int = 3, smooth_d: int = 3) -> pd.DataFrame:
+    """Stochastic RSI – combines RSI and Stochastic oscillator.
+    Returns DataFrame with columns 'k' and 'd'.
+    """
+    rsi = ta.rsi(close, period)
+    min_rsi = rsi.rolling(period).min()
+    max_rsi = rsi.rolling(period).max()
+    k = 100 * (rsi - min_rsi) / (max_rsi - min_rsi).replace(0, np.nan)
+    k = k.ewm(alpha=1/ smooth_k, adjust=False).mean()
+    d = k.ewm(alpha=1/ smooth_d, adjust=False).mean()
+    return pd.DataFrame({"k": k, "d": d})
+
+
 
 def fair_value_gap(high: pd.Series, low: pd.Series,
                    min_gap_pct: float = 0.005) -> pd.DataFrame:

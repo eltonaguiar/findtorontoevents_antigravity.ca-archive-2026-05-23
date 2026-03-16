@@ -28,6 +28,16 @@ Usage:
 from __future__ import annotations
 
 import json
+
+
+def outcome_closure(pick: dict) -> dict:
+    """Determine outcome status for a pick based on TP/SL and current price.
+    This is a helper used by `check_outcomes` to annotate picks with `status`,
+    `pnl_pct`, and `closed_at` fields when they hit TP, SL, or expire.
+    """
+    # Placeholder implementation – actual logic resides in `check_outcomes`.
+    # The function simply returns the pick unchanged for now.
+    return pick
 import os
 import pathlib
 import urllib.request
@@ -374,9 +384,9 @@ def _normalize_pick(pick: Dict, source: str) -> Optional[Dict]:
         "source": source,
         "generated_at": pick.get("generated_at", datetime.now(timezone.utc).isoformat()),
         "tracked_at": datetime.now(timezone.utc).isoformat(),
-            "beta_score": pick.get("beta_score"),
-            "beta_breakdown": pick.get("beta_breakdown"),
-            "beta_qualified": pick.get("beta_qualified", False),
+        "beta_score": pick.get("beta_score"),
+        "beta_breakdown": pick.get("beta_breakdown"),
+        "beta_qualified": pick.get("beta_qualified", False),
     }
 
 
