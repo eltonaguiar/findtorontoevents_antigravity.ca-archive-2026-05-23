@@ -1059,8 +1059,10 @@ def collect_all_picks():
         picks_data = claude["picks"]
         pick_list = picks_data if isinstance(picks_data, list) else list(picks_data.values()) if isinstance(picks_data, dict) else []
         for p in pick_list:
-            # Remap fields: no direction field (all BUY), tp is tp1_price
+            # Remap fields: no direction field (all BUY), tp is tp1_price, no strategy field
             p.setdefault("direction", "BUY")
+            if not p.get("strategy"):
+                p["strategy"] = f"claude_gainer_{p.get('bar_size', '4H').lower()}"
             if not p.get("take_profit") and p.get("tp1_price"):
                 p["take_profit"] = p["tp1_price"]
             if not p.get("stop_loss") and p.get("sl_price"):
@@ -1266,13 +1268,22 @@ def collect_all_picks():
         for p in gm_stocks["consensus_picks"]:
             if not isinstance(p, dict):
                 continue
+            # Normalize confidence from avg_score (per-algo avg, 0-100)
+            # rather than consensus_score (sum across algos, can be 500+)
+            avg_score = p.get("avg_score", 0)
+            if avg_score > 1:
+                conf = min(1.0, avg_score / 100.0)
+            else:
+                conf = avg_score if avg_score > 0 else 0.5
             pick = {
                 "symbol": p.get("ticker", ""),
                 "direction": "BUY",
                 "entry_price": p.get("avg_entry_price", p.get("latest_price", 0)),
-                "confidence": min(1.0, (p.get("consensus_score", 0) / 100.0) if p.get("consensus_score", 0) > 1 else p.get("consensus_score", 0)),
-                "strategy": "goldmine_consensus",
+                "confidence": conf,
+                "strategy": f"goldmine_{p.get('consensus_count', 0)}x_consensus",
                 "timestamp": gm_stocks.get("generated_at", ""),
+                "take_profit": p.get("tp_price", 0),
+                "stop_loss": p.get("sl_price", 0),
             }
             active.append(_normalize_pick(pick, "goldmine_stocks", "OPEN"))
             gs_count += 1
@@ -1296,7 +1307,7 @@ def collect_all_picks():
                     "stop_loss": p.get("stop_loss", p.get("stopPrice", 0)),
                     "confidence": (p.get("confidence", 0) / 100.0) if p.get("confidence", 0) > 1 else p.get("confidence", 0),
                     "strategy": p.get("algorithm", "kimi_live"),
-                    "timestamp": kimi_live.get("generated_at", ""),
+                    "timestamp": p.get("entryDate", p.get("timestamp", kimi_live.get("generated_at", ""))),
                 }
                 active.append(_normalize_pick(pick, "kimi_live_signals", "OPEN"))
                 kls_count += 1

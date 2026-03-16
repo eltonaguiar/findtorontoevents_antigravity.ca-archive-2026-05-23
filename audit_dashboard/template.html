@@ -577,7 +577,7 @@ a:hover { text-decoration: underline; }
 
 <div class="tab-bar" id="tab-bar">
   <button class="tab-btn active" data-tab="overview">Overview</button>
-  <button class="tab-btn tab-btn-active-gold" data-tab="active" id="btn-jump-active" title="View Active Picks — your live positions">&#x2728; Active Picks</button>
+  <button class="tab-btn tab-btn-active-gold" data-tab="active" id="btn-jump-active" title="View Active Picks — your live positions">&#x2B50; Active Picks</button>
   <button class="tab-btn" data-tab="closed">Closed Picks</button>
   <button class="tab-btn" data-tab="portfolios">Portfolios</button>
   <a href="funds.html" class="tab-btn" style="text-decoration:none;color:#fbbf24;display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(251,191,36,0.15),rgba(245,158,11,0.08));border:1px solid rgba(251,191,36,0.3);border-radius:6px;" title="Strategy Funds — BlackRock-inspired system allocation & AUM">🏦 Funds</a>
@@ -1251,7 +1251,7 @@ async function fetchForexPrices(picks) {
 // ── Stock/ETF/Futures live price fetcher ──
 // Covers asset_class: stock, stocks, etf, penny, futures and =F symbols
 async function fetchStockPrices(picks) {
-  const stockClasses = new Set(['stock','stocks','etf','penny','futures']);
+  const stockClasses = new Set(['stock','stocks','etf','penny','futures','equity']);
   const stockPicks = picks.filter(p => {
     const sym = p.symbol || '';
     if (sym.includes('=X') || sym.endsWith('USDT') || sym.endsWith('USD') || sym.endsWith('-USD')) return false;
@@ -1287,7 +1287,7 @@ async function fetchStockPrices(picks) {
         for (let i = 0; i < syms.length; i += 5) {
           const batch = syms.slice(i, i + 5).join(',');
           try {
-            const r = await fetch(`https://financialmodelingprep.com/api/v3/quote-short/${batch}?apikey=demo`, {signal: AbortSignal.timeout(8000)}).catch(() => null);
+            const r = await fetch(`https://financialmodelingprep.com/api/v3/quote-short/${batch}?apikey=iF4K10WedJZINDhUWGXlGAiA57rn4sRD`, {signal: AbortSignal.timeout(8000)}).catch(() => null);
             if (!r || !r.ok) continue;
             const data = await r.json();
             if (Array.isArray(data)) {
@@ -7204,10 +7204,22 @@ function renderAIBattle() {
       try { const r = await fetch('https://api.bybit.com/v5/market/tickers?category=spot'); if (r.ok) { const d = await r.json(); return (d.result?.list||[]).map(t => ({symbol:t.symbol,price:t.lastPrice})); } } catch(e) {}
       return [];
     })()
-  ]).then(results => {
+  ]).then(async results => {
     const priceData = results[agents.length] || [];
     const livePrices = {};
     priceData.forEach(t => { livePrices[t.symbol] = parseFloat(t.price); });
+    // Fetch stock/equity prices via FMP for non-crypto symbols
+    try {
+      const allPicks = agents.map((a, i) => normalizePicks(results[i], a.parser)).flat();
+      const stockSymbols = [...new Set(allPicks.map(p => p.symbol).filter(s => s && !s.endsWith('USDT') && !s.endsWith('BUSD') && !s.endsWith('PERP') && !s.includes('BTC') && !s.includes('ETH') && !livePrices[s]))];
+      // Map futures symbols: SI=F -> SI
+      const fmpMap = {}; stockSymbols.forEach(s => { const clean = s.replace('=F', '').replace('-USD', ''); fmpMap[clean] = s; });
+      const fmpSyms = Object.keys(fmpMap);
+      if (fmpSyms.length > 0) {
+        const fmpResp = await fetch(`https://financialmodelingprep.com/api/v3/quote-short/${fmpSyms.join(',')}?apikey=iF4K10WedJZINDhUWGXlGAiA57rn4sRD`, {signal: AbortSignal.timeout(8000)});
+        if (fmpResp.ok) { const fmpData = await fmpResp.json(); fmpData.forEach(d => { const origSym = fmpMap[d.symbol] || d.symbol; livePrices[origSym] = d.price; }); }
+      }
+    } catch(e) { console.warn('FMP stock price fetch failed:', e); }
     let html = '';
     const agentStats = agents.map((a, i) => {
       const picks = normalizePicks(results[i], a.parser);
@@ -7308,6 +7320,15 @@ function renderClaudeTopPicks() {
         try { priceResp = await fetch(`https://${h}/api/v3/ticker/price`, {signal: AbortSignal.timeout(8000)}); if (priceResp.ok) break; } catch(e) { priceResp = null; }
       }
       if (priceResp && priceResp.ok) { const allPrices = await priceResp.json(); allPrices.forEach(t => { if (symbols.includes(t.symbol)) livePrices[t.symbol] = parseFloat(t.price); }); }
+      // Fetch stock prices via FMP for non-crypto symbols missing from Binance
+      const stockSyms = symbols.filter(s => !livePrices[s] && !s.endsWith('USDT') && !s.endsWith('BUSD'));
+      if (stockSyms.length > 0) {
+        try {
+          const fmpMap = {}; stockSyms.forEach(s => { const c = s.replace('=F','').replace('-USD',''); fmpMap[c] = s; });
+          const fr = await fetch(`https://financialmodelingprep.com/api/v3/quote-short/${Object.keys(fmpMap).join(',')}?apikey=iF4K10WedJZINDhUWGXlGAiA57rn4sRD`, {signal: AbortSignal.timeout(8000)});
+          if (fr.ok) { const fd = await fr.json(); fd.forEach(d => { livePrices[fmpMap[d.symbol] || d.symbol] = d.price; }); }
+        } catch(e2) { console.warn('FMP stock prices failed:', e2); }
+      }
     } catch(e) {}
     let html = '';
     const wr = stats.win_rate !== null && stats.win_rate !== undefined ? stats.win_rate.toFixed(1) + '%' : 'N/A';
