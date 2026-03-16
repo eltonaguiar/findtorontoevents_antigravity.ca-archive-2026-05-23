@@ -219,6 +219,18 @@ class BetaConfluenceScorer:
         elif vol_regime == "NORMAL": score += 4
         elif vol_regime == "HIGH": score += 2
 
+        # Funding rate penalty for crypto (0 to -3 pts)
+        if is_crypto:
+            funding = ctx.get("btc_funding_rate", 0)
+            if is_long and funding > 0.001:  # >0.1% = overleveraged longs
+                score -= 3
+            elif is_long and funding > 0.0005:  # >0.05%
+                score -= 1
+            elif not is_long and funding < -0.001:  # overleveraged shorts
+                score -= 3
+            elif not is_long and funding < -0.0005:
+                score -= 1
+
         if system_data:
             trust_tiers = pick.get("system_trust_tiers", {})
             proven_count = sum(1 for t in trust_tiers.values() if isinstance(t, dict) and t.get("tier") == "PROVEN")
@@ -237,6 +249,7 @@ class BetaConfluenceScorer:
             "fear_greed_index": 50, "btc_24h_pct": 0.0, "volatility_regime": "NORMAL",
             "regime": "UNKNOWN", "exchange_flows_net": 0, "mvrv_zscore": 0,
             "lunarcrush_galaxy_score": None, "order_book_depth": {},
+            "btc_funding_rate": 0,
         }
 
         import requests
@@ -284,6 +297,15 @@ class BetaConfluenceScorer:
             ctx["order_book_depth"] = ob_data
         except Exception as e:
             logger.warning(f"Order book depth failed: {e}")
+
+        # BTC funding rate from Binance Futures
+        try:
+            r = requests.get("https://fapi.binance.com/fapi/v1/premiumIndex",
+                             params={"symbol": "BTCUSDT"}, timeout=5)
+            if r.status_code == 200:
+                ctx["btc_funding_rate"] = float(r.json().get("lastFundingRate", 0))
+        except Exception as e:
+            logger.warning(f"Funding rate fetch failed: {e}")
 
         _MARKET_CONTEXT_CACHE["data"] = ctx
         _MARKET_CONTEXT_CACHE["ts"] = time.time()
