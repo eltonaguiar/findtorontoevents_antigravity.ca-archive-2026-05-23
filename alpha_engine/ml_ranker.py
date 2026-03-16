@@ -187,6 +187,7 @@ class MLSignalRanker:
 
     def __init__(self):
         self.model = None
+        self.calibrator = None  # Isotonic Regression calibrator for probability correction
         self.strategy_encoder: dict[str, int] = {}
         self.is_trained = False
         self.trained_feature_names: list[str] = []
@@ -201,6 +202,7 @@ class MLSignalRanker:
                 self.model = saved["model"]
                 self.strategy_encoder = saved["strategy_encoder"]
                 self.trained_feature_names = saved.get("trained_feature_names", [])
+                self.calibrator = saved.get("calibrator", None)
                 self.is_trained = True
             except Exception:
                 self.is_trained = False
@@ -250,15 +252,19 @@ class MLSignalRanker:
         y_train, y_val = y[:split_idx], y[split_idx:]
 
         if _HAS_XGBOOST:
-            # XGBoost preferred: better categorical handling, GPU support
-            # Per AG v121 + Kilo ML audit consensus
+            # XGBoost: reduced complexity to prevent overfitting on small datasets
+            # (~275 samples, 39 features). Per Krauss et al. (2017): simpler models
+            # outperform on small datasets. min_child_weight=5 prevents leaf splits
+            # on < 5 samples.
             estimator = xgb.XGBClassifier(
-                n_estimators=300,
-                max_depth=6,
+                n_estimators=150,
+                max_depth=4,
                 learning_rate=0.05,
+                min_child_weight=5,
                 subsample=0.8,
                 colsample_bytree=0.8,
                 scale_pos_weight=max(1, sum(y == 0) / max(1, sum(y == 1))),
+                early_stopping_rounds=20,
                 random_state=42,
                 n_jobs=-1,
                 verbosity=0,
@@ -267,28 +273,34 @@ class MLSignalRanker:
             model_type = "xgboost"
             step_name = "xgb"
         elif _HAS_LIGHTGBM:
+            # LightGBM: reduced complexity for small dataset (~275 samples).
+            # min_child_samples=10 ensures each leaf has enough data.
             estimator = lgb.LGBMClassifier(
-                n_estimators=300,
-                max_depth=6,
+                n_estimators=150,
+                max_depth=4,
                 learning_rate=0.05,
-                num_leaves=31,
-                min_child_samples=5,
+                num_leaves=15,
+                min_child_samples=10,
                 subsample=0.8,
                 colsample_bytree=0.8,
                 class_weight="balanced",
                 random_state=42,
                 n_jobs=-1,
                 verbose=-1,
+                callbacks=[lgb.early_stopping(20, verbose=False)],
             )
             model_type = "lightgbm"
             step_name = "lgbm"
         else:
+            # RandomForest: Krauss et al. (2017) showed RF outperforms XGBoost/DL
+            # on small datasets due to lower overfitting risk. max_depth=5 and
+            # min_samples_leaf=5 constrain tree complexity.
             from sklearn.ensemble import RandomForestClassifier
             estimator = RandomForestClassifier(
-                n_estimators=200,
-                max_depth=8,
+                n_estimators=150,
+                max_depth=5,
                 min_samples_split=5,
-                min_samples_leaf=2,
+                min_samples_leaf=5,
                 class_weight="balanced",
                 random_state=42,
                 n_jobs=-1,
@@ -310,8 +322,28 @@ class MLSignalRanker:
             scoring="roc_auc",
         )
 
-        # Fit on training data only (avoid overfitting to val)
-        self.model.fit(X_train, y_train)
+        # Exponential recency weighting: recent trades matter more (half-life = 30 trades)
+        n_train = len(X_train)
+        recency_weights = np.exp(-np.arange(n_train)[::-1] / 30.0)
+        recency_weights /= recency_weights.sum() / n_train  # normalize so sum = n_train
+
+        # Fit with early stopping for XGBoost/LightGBM, plain fit for RandomForest
+        scaler = self.model.named_steps["scaler"]
+        X_train_scaled = scaler.fit_transform(X_train)
+        X_val_scaled = scaler.transform(X_val)
+
+        if model_type in ("xgboost", "lightgbm"):
+            # Early stopping: stop if validation logloss doesn't improve for 20 rounds
+            estimator.fit(
+                X_train_scaled, y_train,
+                sample_weight=recency_weights,
+                eval_set=[(X_val_scaled, y_val)],
+                verbose=False,
+            )
+        else:
+            # RandomForest: no early stopping, but apply recency weighting
+            estimator.fit(X_train_scaled, y_train, sample_weight=recency_weights)
+
         self.is_trained = True
 
         # Save trained feature names for alignment checks at prediction time
@@ -322,6 +354,12 @@ class MLSignalRanker:
         val_proba = self.model.predict_proba(X_val)[:, 1]
         val_auc = roc_auc_score(y_val, val_proba)
 
+        # Isotonic Regression calibration to fix non-monotonic ml_score vs win rate
+        # (research found ml_score 0.50-0.60 had 69.1% WR while 0.60-0.70 had 31.8%)
+        from sklearn.isotonic import IsotonicRegression
+        self.calibrator = IsotonicRegression(out_of_bounds='clip')
+        self.calibrator.fit(val_proba, y_val)
+
         # Save model
         import joblib
         ML_MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -329,6 +367,7 @@ class MLSignalRanker:
             "model": self.model,
             "strategy_encoder": self.strategy_encoder,
             "trained_feature_names": self.trained_feature_names,
+            "calibrator": getattr(self, 'calibrator', None),
             "trained_at": datetime.now(timezone.utc).isoformat(),
             "samples": len(X),
         }, str(ML_MODEL_PATH))
@@ -351,6 +390,31 @@ class MLSignalRanker:
 
         # Save weights
         self._save_weights(db)
+
+        # --- Model Audit Log: track training run for reproducibility & rollback ---
+        try:
+            from model_audit_log import log_training_run, check_and_rollback, compute_data_hash
+            data_hash = compute_data_hash(str(Path(__file__).parent / "data" / "closed_picks.json"))
+            log_training_run(
+                system_name="alpha_engine_ml_ranker",
+                model_type=type(self.model.named_steps[step_name]).__name__,
+                version=datetime.now(timezone.utc).strftime("%Y%m%d_%H%M"),
+                metrics={"roc_auc": metrics["cv_roc_auc"], "val_auc": metrics["val_roc_auc"]},
+                hyperparameters=dict(self.model.named_steps[step_name].get_params()) if hasattr(self.model.named_steps[step_name], "get_params") else {},
+                feature_names=list(self.FEATURES),
+                training_samples=len(X),
+                data_hash=data_hash,
+                model_artifact_path=str(ML_MODEL_PATH),
+            )
+            # Auto-rollback if new model is significantly worse
+            check_and_rollback(
+                system_name="alpha_engine_ml_ranker",
+                new_metrics={"roc_auc": metrics["val_roc_auc"]},
+                model_artifact_path=str(ML_MODEL_PATH),
+            )
+        except Exception as e:
+            print(f"  [AUDIT] Logging failed (non-fatal): {e}")
+
         return metrics
 
     def _build_features(self, df: pd.DataFrame, db) -> tuple[np.ndarray, np.ndarray]:
@@ -706,6 +770,10 @@ class MLSignalRanker:
                 try:
                     proba = self.model.predict_proba(feat.reshape(1, -1))[0]
                     win_prob = float(proba[1]) if len(proba) > 1 else float(proba[0])
+                    # Apply Isotonic Regression calibration to fix non-monotonic
+                    # probability output (ml_score vs actual win rate)
+                    if self.calibrator is not None:
+                        win_prob = float(self.calibrator.predict([win_prob])[0])
                     # Meta-labeling gate: if model says < 65% win probability, suppress signal
                     if win_prob < META_LABEL_PROBABILITY_GATE:
                         return win_prob * 0.5  # Reduce score below MIN_ML_SCORE threshold
