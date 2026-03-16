@@ -2,11 +2,10 @@ name: Enhanced ML Crypto — Train & Predict
 # Multi-model A/B testing pipeline for 30 crypto pairs × 5 timeframes
 
 on:
-  schedule:
-    # Train models daily at 2 AM UTC
-    - cron: '0 2 * * *'
-    # Run predictions every 4 hours
-    - cron: '0 */4 * * *'
+  # DISABLED 2026-03-16: ml_crypto_pred_v12 blocked (36.8% WR, 117 trades, -32% PnL, PF 0.55). Stale 22 days.
+  # schedule:
+  #   - cron: '0 2 * * *'
+  #   - cron: '0 */4 * * *'
   workflow_dispatch:
     inputs:
       mode:

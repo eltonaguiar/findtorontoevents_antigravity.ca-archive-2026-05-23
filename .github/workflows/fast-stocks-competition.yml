@@ -1,8 +1,9 @@
 name: Fast Stocks Competition — High Frequency Scanner
 
 on:
-  schedule:
-    - cron: "0 14,18 * * 1-5"  # Monday-Friday at 14:00 + 18:00 UTC (market open + mid-session)
+  # DISABLED 2026-03-16: System blocked (12% WR, 50 trades, -98% PnL, PF 0.26). Proven loser.
+  # schedule:
+  #   - cron: "0 14,18 * * 1-5"
   workflow_dispatch:
     inputs:
       force_refresh:

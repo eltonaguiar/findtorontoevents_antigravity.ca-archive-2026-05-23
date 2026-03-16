@@ -1,14 +1,11 @@
 name: Multi-Asset Scanner
 
 on:
-  schedule:
-    # Every hour during US market hours (Mon-Fri, 13:00-21:00 UTC = 9am-5pm ET)
-    - cron: '0 13-21 * * 1-5'
-    # Futures/Forex extended hours: every 2 hours outside US market hours (Mon-Fri)
-    # Futures trade ~23h/day (Sun 6pm ET - Fri 5pm ET), Forex 24/5
-    - cron: '0 0,2,4,6,8,10,22 * * 1-5'
-    # Sunday evening futures open (6pm ET = 23:00 UTC)
-    - cron: '0 23 * * 0'
+  # DISABLED 2026-03-16: multi_asset blocked (25.8% WR, 80 trades, -36% PnL, PF 0.28). Proven loser.
+  # schedule:
+  #   - cron: '0 13-21 * * 1-5'
+  #   - cron: '0 0,2,4,6,8,10,22 * * 1-5'
+  #   - cron: '0 23 * * 0'
   workflow_dispatch:
 
 permissions:

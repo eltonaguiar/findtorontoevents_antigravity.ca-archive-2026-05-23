@@ -730,6 +730,7 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "session_volatility_expansion":     "volatility",
     "forex_tsmom_12m":                  "momentum",
     "forex_logistic_direction":         "momentum",
+    "forex_rsi2_mean_reversion":        "momentum",
     "cot_positioning":                  "sentiment",
 
     # -----------------------------------------------------------------------

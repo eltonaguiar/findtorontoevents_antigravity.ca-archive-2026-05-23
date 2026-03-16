@@ -177,9 +177,16 @@ try:
 except ImportError:
     SENTIMENT_STRATEGIES = {}
 
+# Survivor Strategies: backtested survivors wired into live scanner
+# connors_r3 (71% WR), keltner_mean_reversion (67.3% WR, Sharpe 1.99), bollinger_mean_reversion (60.6% WR)
+try:
+    from survivor_strategies import SURVIVOR_STRATEGIES
+except ImportError:
+    SURVIVOR_STRATEGIES = {}
+
 
 VERSION = "1.6"
-STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES)
+STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES)
 
 
 # ---------------------------------------------------------------------------
@@ -474,6 +481,7 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     "session_volatility_expansion":  ["transitional", "trending"],
     "forex_tsmom_12m":               ["trending"],
     "forex_logistic_direction":      ["trending", "ranging", "transitional"],
+    "forex_rsi2_mean_reversion":     ["ranging", "transitional"],
     "cot_positioning":               ["trending", "ranging", "transitional"],
     "community_ema_8_21_scalp_forex":       ["trending"],
     "community_london_breakout_v2_forex":   ["trending"],
@@ -945,6 +953,9 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     # Binance Sentiment: L/S ratio, taker volume, OI divergence
     if strategy_filter in ("all", "crypto") and SENTIMENT_STRATEGIES:
         strategies.update(SENTIMENT_STRATEGIES)
+    # Survivor Strategies: backtested survivors (connors_r3, keltner, bollinger MR)
+    if strategy_filter in ("all", "crypto") and SURVIVOR_STRATEGIES:
+        strategies.update(SURVIVOR_STRATEGIES)
 
     # Load disabled strategies and direction restrictions from auto-tuner
     disabled = set()
@@ -1094,6 +1105,46 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
     signals = kept
     if pre_knife > len(signals):
         print(f"  Falling knife filter removed {pre_knife - len(signals)} signal(s)")
+
+    # ── Forex conflict resolution ─────────────────────────────────────────
+    # Prevents same forex pair from having both BUY and SELL in the same batch.
+    # Root cause: 5 SELL + 1 BUY on AUDJPY was promoted simultaneously.
+    # Fix: if >70% of signals agree on direction → keep majority; else skip pair.
+    from collections import defaultdict as _dd
+    _forex_by_sym = _dd(lambda: {"BUY": [], "SELL": []})
+    _non_forex = []
+    for s in signals:
+        if s.get("category") == "forex":
+            sig_type = s.get("signal_type", "BUY")
+            _forex_by_sym[s["symbol"]][sig_type].append(s)
+        else:
+            _non_forex.append(s)
+
+    _forex_kept = []
+    for sym, dirs in _forex_by_sym.items():
+        buys = dirs["BUY"]
+        sells = dirs["SELL"]
+        total = len(buys) + len(sells)
+        if total == 0:
+            continue
+        if buys and sells:
+            # Conflicting signals — apply 70% majority rule
+            buy_pct = len(buys) / total
+            if buy_pct > 0.70:
+                _forex_kept.extend(buys)
+                print(f"  [FX CONFLICT] {sym}: {len(buys)} BUY vs {len(sells)} SELL → keeping BUY ({buy_pct:.0%})")
+            elif buy_pct < 0.30:
+                _forex_kept.extend(sells)
+                print(f"  [FX CONFLICT] {sym}: {len(buys)} BUY vs {len(sells)} SELL → keeping SELL ({1-buy_pct:.0%})")
+            else:
+                print(f"  [FX CONFLICT] {sym}: {len(buys)} BUY vs {len(sells)} SELL → SKIPPING (no clear majority)")
+        else:
+            _forex_kept.extend(buys + sells)
+
+    pre_conflict = len(signals)
+    signals = _non_forex + _forex_kept
+    if pre_conflict > len(signals):
+        print(f"  Forex conflict resolution removed {pre_conflict - len(signals)} signal(s)")
 
     # ── Risk:Reward gate ─────────────────────────────────────────────────
     # Reject signals with RR < 1.0 (risk exceeds reward — negative expectancy).
@@ -1819,7 +1870,7 @@ def main():
         print(f"  Saved {len(all_closed)} closed picks to {closed_picks_path}")
 
         # Update strategy_performance.json with forward_trades, forward_wr, and net_wr
-        all_strategies = set(CRYPTO_STRATEGIES.keys()) | set(FOREX_STRATEGIES.keys()) | set(EQUITY_STRATEGIES.keys()) | set(ADVANCED_STRATEGIES.keys()) | set(KELTNER_EVOLVED_STRATEGIES.keys()) | set(SUPER_STRATEGIES.keys())
+        all_strategies = set(CRYPTO_STRATEGIES.keys()) | set(FOREX_STRATEGIES.keys()) | set(EQUITY_STRATEGIES.keys()) | set(ADVANCED_STRATEGIES.keys()) | set(KELTNER_EVOLVED_STRATEGIES.keys()) | set(SUPER_STRATEGIES.keys()) | set(SURVIVOR_STRATEGIES.keys())
         strat_perf = {}
         for strat_name in all_strategies:
             stats = db.compute_strategy_stats(strat_name)

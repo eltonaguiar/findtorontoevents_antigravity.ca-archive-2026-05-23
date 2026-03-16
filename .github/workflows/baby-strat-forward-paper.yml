@@ -13,9 +13,9 @@ on:
       - "ml_crypto_predictor/fetch_and_populate_db.py"
       - "battleground/incubator/**/*.py"
       - ".github/workflows/baby-strat-forward-paper.yml"
-  schedule:
-    # Continuous refresh every hour
-    - cron: "15 * * * *"
+  # DISABLED 2026-03-16: baby_strats_forward (39.3% WR, 3675 trades, -209% PnL). Testing harness, not portfolio.
+  # schedule:
+  #   - cron: "15 * * * *"
   workflow_dispatch:
     inputs:
       boost_pool:

@@ -1808,6 +1808,11 @@ const BLOCKED_SYSTEMS = new Set([
   'ml_bg_system_a',         // 19 trades, 10.5% WR, -50% PnL, PF 0.14
   'ml_bg_system_b',         // 19 trades, 5.6% WR, -55% PnL, PF 0.02
   'ml_crypto_pred_v12',     // 117 trades, 36.8% WR, -32% PnL, PF 0.55
+  'multi_asset',            // 80 trades, 25.8% WR, PF 0.28
+  'crypto_winners',         // 48 trades, 39.6% WR, PF 0.30
+  'kimi_riseoftheclaw',     // 270 trades, 36.7% WR, PF 0.66 (keep 'riseoftheclaw' 57.1% WR)
+  'ml_bg_system_c',         // 5 trades, 0% WR, sibling of blocked A and B
+  'ml_bg_ensemble',         // 8 trades, 0% WR, ensemble of proven losers
 ]);
 function isBlockedSystem(name) {
   const nm = (name || '').toLowerCase();
@@ -1840,6 +1845,10 @@ const _TRUST_PROBATION = {
   'crypto_ml_edge': {w: 0.10, reason: 'DEMOTED Mar 14: Zero closed picks in data files. "100% WR" claim unsubstantiated. No closed_picks.json exists.'},
   'kimi': {w: 0.10, reason: '20% WR across 30 trades, avg PnL -4.2%. 80% loss rate. Worst pick: -34%.'},
   'genome': {w: 0.10, reason: 'Zero closed picks despite active positions. No validation data exists.'},
+  'multi_asset': {w: 0.05, reason: '80 trades, 25.8% WR, PF 0.28 — KILLED Mar 15'},
+  'crypto_winners': {w: 0.05, reason: '48 trades, 39.6% WR, PF 0.30 — KILLED Mar 15'},
+  'kimi_riseoftheclaw': {w: 0.05, reason: '270 trades, 36.7% WR, PF 0.66 — KILLED Mar 15'},
+  'ml_bg_ensemble': {w: 0.05, reason: '8 trades, 0% WR, ensemble of proven losers — KILLED Mar 15'},
 };
 const _TRUST_PROVEN_SYSTEMS = {
   'battleground': {w: 1.0, reason: '$1K→$5,655 (238 trades, 61.7% WR, PF 2.79)', bestWR: '72.9%', bestStrat: 'Keltner BTC'},
