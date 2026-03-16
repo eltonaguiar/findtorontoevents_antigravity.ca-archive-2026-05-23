@@ -95,6 +95,27 @@ jobs:
 
           echo "=== Deploy complete ==="
 
+      - name: Deploy live-monitor/api/ to findtorontoevents.ca (50webs)
+        env:
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASS: ${{ secrets.FTP_PASS }}
+        run: |
+          if [ -z "$FTP_USER" ]; then
+            echo "::warning::50webs FTP credentials not configured. Skipping."
+            exit 0
+          fi
+          echo "=== Deploying live-monitor/api/ to findtorontoevents.ca (50webs) ==="
+          for file in live-monitor/api/*.php; do
+            filename=$(basename "$file")
+            echo "  Uploading $filename ..."
+            curl -T "$file" \
+              "ftp://findtorontoevents.50webs.com/findtorontoevents.ca/live-monitor/api/$filename" \
+              --user "$FTP_USER:$FTP_PASS" \
+              --ftp-create-dirs --insecure --silent --max-time 30 || echo "  WARNING: failed to upload $filename"
+          done
+          echo "=== 50webs deploy complete ==="
+        continue-on-error: true
+
       - name: Verify endpoints on torontoevent.net
         run: |
           echo "Checking live-monitor endpoints..."
