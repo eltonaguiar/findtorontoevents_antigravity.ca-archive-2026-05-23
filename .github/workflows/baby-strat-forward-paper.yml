@@ -27,8 +27,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: baby-strat-forward-monitor
-  cancel-in-progress: true
+  group: baby-strat-forward-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
   forward-monitor:
