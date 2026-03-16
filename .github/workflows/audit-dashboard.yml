@@ -13,8 +13,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: audit-dashboard
-  cancel-in-progress: true
+  group: audit-dashboard-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 permissions:
   contents: write
@@ -35,6 +35,9 @@ jobs:
 
       - name: Merge AI Challenge round picks into per-curator files
         run: python audit_dashboard/merge_ai_challenge_picks.py
+
+      - name: Resolve active picks (TP/SL/time exits) across all systems
+        run: python -m audit_trail.universal_pick_resolver
 
       - name: Generate dashboard payload and build HTML
         run: |
@@ -76,7 +79,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add audit_trail/data/dashboard_payload.json audit_dashboard/index.html audit_dashboard/trading_blueprint.html audit_dashboard/data/ai_challenge_*.json
+          git add audit_trail/data/dashboard_payload.json audit_trail/data/universal_resolved_picks.json audit_dashboard/index.html audit_dashboard/trading_blueprint.html audit_dashboard/data/ai_challenge_*.json
           git diff --cached --quiet && echo "No changes to commit" && exit 0
           # Soft-reset to avoid rebase conflicts on auto-generated files
           git stash
