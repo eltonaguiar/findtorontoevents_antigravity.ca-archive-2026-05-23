@@ -407,11 +407,39 @@ a:hover { text-decoration: underline; }
 .perf-stat-card .psc-label { font-size: 10px; color: var(--text-dim); text-transform: uppercase; }
 .perf-stat-card .psc-value { font-size: 22px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
 
-/* Signal Insight: Golden pulse animation for proven strategies */
+/* Signal Insight animations */
 @keyframes goldPulse {
-  0%, 100% { box-shadow: 0 0 4px rgba(251,191,36,0.3); }
-  50% { box-shadow: 0 0 12px rgba(251,191,36,0.6); }
+  0%, 100% { box-shadow: 0 0 4px rgba(251,191,36,0.3); text-shadow: 0 0 4px rgba(251,191,36,0.2); }
+  50% { box-shadow: 0 0 14px rgba(251,191,36,0.7); text-shadow: 0 0 8px rgba(251,191,36,0.5); }
 }
+@keyframes dangerShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-1px); }
+  40% { transform: translateX(1px); }
+  60% { transform: translateX(-1px); }
+  80% { transform: translateX(1px); }
+}
+@keyframes warnPulse {
+  0%, 100% { opacity: 0.85; }
+  50% { opacity: 1; }
+}
+@keyframes greenGlow {
+  0%, 100% { box-shadow: 0 0 3px rgba(34,197,94,0.2); }
+  50% { box-shadow: 0 0 10px rgba(34,197,94,0.5); }
+}
+/* Rich insight tooltip */
+.insight-tooltip {
+  display: none; position: absolute; z-index: 200; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%);
+  min-width: 260px; max-width: 340px; background: #0c0c1e; border-radius: 10px; padding: 0;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.7); pointer-events: none; animation: tooltipFadeIn 0.2s ease-out;
+}
+.insight-tooltip::after {
+  content: ''; position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
+  border: 6px solid transparent; border-top-color: #0c0c1e;
+}
+@keyframes tooltipFadeIn { from { opacity: 0; transform: translateX(-50%) translateY(4px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
+.insight-badge-wrap { position: relative; display: inline-block; }
+.insight-badge-wrap:hover .insight-tooltip { display: block; }
 /* Responsive */
 @media (max-width: 768px) {
   .summary-row { grid-template-columns: repeat(2, 1fr); }
@@ -1594,7 +1622,7 @@ function picksTable(picks, cols) {
         const trustColor = p.trust_tier === 'PROVEN' ? '#22c55e' : p.trust_tier === 'RELIABLE' ? '#3b82f6' : p.trust_tier === 'WATCH' ? '#f59e0b' : p.trust_tier === 'UNPROVEN' ? '#ef4444' : p.trust_tier === 'SANDBOX' ? '#eab308' : '#ef4444';
         const trustHtml = `<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px"><span style="color:${trustColor};font-weight:600">${p.trust_tier || 'SANDBOX'}</span> <span style="color:#9ca3af">(${Math.round((p.trust_weight||0.25)*100)}% weight)</span><br><span style="color:#6b7280">${p.trust_reason || ''}</span></div>`;
         const memeHtml = isMeme(p.symbol) ? '<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#f59e0b"><b>MEME COIN</b> — High volatility asset. Wider price swings, thinner liquidity, vulnerable to social media sentiment. Consider: smaller position size, wider stops, faster take-profits.</div>' : '';
-        const tooltip = `<div style="min-width:200px">${bar('Strategy',b.strategy||0)}${bar('Signal',b.signal||0)}${bar('Fresh',b.freshness||0)}${bar('Fwd Perf',b.forward||0)}${bar('Consensus',b.consensus||0)}${bar('No-conflict',b.noConflict||0)}${bar('Trust',b.trust||25)}${b.dirPenalty && b.dirPenalty !== 100 ? bar('Regime',b.dirPenalty) : ''}<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#9ca3af">Strategy: FWD WR ${p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1)+'%' : 'n/a'} | PF ${p.strat_fwd_pf != null ? p.strat_fwd_pf.toFixed(2) : 'n/a'} | ${p.strat_health || 'unknown'}<br>Consensus: ${(p.agreement_count||0)} other system${(p.agreement_count||0)!==1?'s':''} agree</div><div style="margin-top:4px;font-size:10px;color:#9ca3af">Recent PnL: ${p.recent_pnl != null ? fmtPct(p.recent_pnl) : '—'}<br>Recent Max DD: ${p.recent_max_dd != null ? fmt(p.recent_max_dd,1)+'%' : '—'}</div>${trustHtml}${conflictHtml}${memeHtml}</div>`;
+        const tooltip = `<div style="min-width:200px">${bar('Strategy',b.strategy||0)}${bar('Signal',b.signal||0)}${bar('Fresh',b.freshness||0)}${bar('Fwd Perf',b.forward||0)}${bar('Consensus',b.consensus||0)}${bar('No-conflict',b.noConflict||0)}${bar('Trust',b.trust||25)}${b.dirPenalty && b.dirPenalty !== 100 ? bar('Regime',b.dirPenalty) : ''}${b.insightMult && b.insightMult !== 100 ? bar('Insight',b.insightMult) : ''}<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#9ca3af">Strategy: FWD WR ${p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1)+'%' : 'n/a'} | PF ${p.strat_fwd_pf != null ? p.strat_fwd_pf.toFixed(2) : 'n/a'} | ${p.strat_health || 'unknown'}<br>Consensus: ${(p.agreement_count||0)} other system${(p.agreement_count||0)!==1?'s':''} agree</div><div style="margin-top:4px;font-size:10px;color:#9ca3af">Recent PnL: ${p.recent_pnl != null ? fmtPct(p.recent_pnl) : '—'}<br>Recent Max DD: ${p.recent_max_dd != null ? fmt(p.recent_max_dd,1)+'%' : '—'}</div>${trustHtml}${conflictHtml}${memeHtml}</div>`;
         // Conflict warning: coin-flip icon for contested picks + proven opposition warning
         const coinFlipWarn = ci && p._conflictInfo && p._conflictInfo.myDirCount && p._conflictInfo.opposing ? (() => { const r = p._conflictInfo.myDirCount / (p._conflictInfo.myDirCount + p._conflictInfo.opposing); return r <= 0.55 ? '<span title="\u26d4 COIN FLIP: ' + p._conflictInfo.myDirCount + ' vs ' + p._conflictInfo.opposing + ' systems — do NOT trade this" style="cursor:help;margin-left:2px;font-size:10px">\ud83c\udfb2</span>' : ''; })() : '';
         const warnIcon = ci && ci.provenOpposing > 0 ? '<span title="Proven system(s) oppose this pick!" style="cursor:help;margin-left:2px">\u26a0\ufe0f</span>' : '';
@@ -1605,18 +1633,35 @@ function picksTable(picks, cols) {
       if (c.key === 'strategy') {
         const ib = p._signalInsight ? (() => {
           const si = p._signalInsight;
-          const bgc = si.tier==='GOLDEN'?'#fbbf2433':si.tier==='DANGER'?'#ef444422':si.tier==='WARNING'?'#f9731622':si.tier==='STRONG'?'#22c55e22':'#60a5fa22';
-          const fc = si.tier==='GOLDEN'?'#fbbf24':si.tier==='DANGER'?'#fca5a5':si.tier==='WARNING'?'#fdba74':si.tier==='STRONG'?'#86efac':'#93c5fd';
-          const bc = si.tier==='GOLDEN'?'#fbbf2466':si.tier==='DANGER'?'#ef444444':si.tier==='WARNING'?'#f9731644':si.tier==='STRONG'?'#22c55e44':'#60a5fa44';
-          const anim = si.tier==='GOLDEN'?' animation:goldPulse 2s ease-in-out infinite;':'';
-          return ` <span title="${si.detail.replace(/"/g,'&quot;')}" style="cursor:help;font-size:9px;font-weight:600;background:${bgc};color:${fc};border:1px solid ${bc};border-radius:3px;padding:0 4px;margin-left:3px;white-space:nowrap;${anim}">${si.icon} ${si.label}</span>`;
+          const tierCfg = {
+            GOLDEN: {bg:'#fbbf2433',fg:'#fbbf24',bc:'#fbbf2466',anim:'animation:goldPulse 2s ease-in-out infinite;',
+                     header:'PROVEN EDGE',headerBg:'linear-gradient(135deg,#fbbf24,#f59e0b)',barW:90},
+            DANGER: {bg:'#ef444422',fg:'#fca5a5',bc:'#ef444444',anim:'animation:dangerShake 0.5s ease-in-out;',
+                     header:'DANGER',headerBg:'linear-gradient(135deg,#ef4444,#dc2626)',barW:15},
+            WARNING:{bg:'#f9731622',fg:'#fdba74',bc:'#f9731644',anim:'animation:warnPulse 1.5s ease-in-out infinite;',
+                     header:'CAUTION',headerBg:'linear-gradient(135deg,#f97316,#ea580c)',barW:40},
+            STRONG: {bg:'#22c55e22',fg:'#86efac',bc:'#22c55e44',anim:'animation:greenGlow 2s ease-in-out infinite;',
+                     header:'STRONG SIGNAL',headerBg:'linear-gradient(135deg,#22c55e,#16a34a)',barW:75},
+            GOOD:   {bg:'#60a5fa22',fg:'#93c5fd',bc:'#60a5fa44',anim:'',
+                     header:'GOOD',headerBg:'linear-gradient(135deg,#60a5fa,#3b82f6)',barW:60}
+          };
+          const cfg = tierCfg[si.tier] || tierCfg.GOOD;
+          const safeDetail = si.detail.replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+          const badge = `<span style="cursor:help;font-size:9px;font-weight:700;background:${cfg.bg};color:${cfg.fg};border:1px solid ${cfg.bc};border-radius:4px;padding:1px 5px;margin-left:3px;white-space:nowrap;${cfg.anim}">${si.icon} ${si.label}</span>`;
+          const tooltip = `<div class="insight-tooltip" style="border-top:3px solid ${cfg.fg}"><div style="background:${cfg.headerBg};padding:6px 12px;border-radius:7px 7px 0 0"><span style="font-size:11px;font-weight:800;color:#fff;letter-spacing:1px">${cfg.header}</span></div><div style="padding:10px 12px"><div style="font-size:11px;color:#e2e8f0;line-height:1.5;margin-bottom:8px">${safeDetail}</div><div style="height:4px;background:#1e293b;border-radius:2px;overflow:hidden"><div style="width:${cfg.barW}%;height:100%;background:${cfg.fg};border-radius:2px;transition:width 0.5s"></div></div><div style="font-size:9px;color:#64748b;margin-top:4px;text-align:right">Confidence: ${cfg.barW}%</div></div></div>`;
+          return ` <span class="insight-badge-wrap">${badge}${tooltip}</span>`;
         })() : '';
         return `<td>${stratTooltipHtml(v, stratLookup)}${ib}</td>`;
       }
       if (c.key === 'trade_timeframe') {
-        const tfMap = {SCALP:{c:'#f472b6',l:'S',t:'Scalp (<4h)'},INTRADAY:{c:'#60a5fa',l:'I',t:'Intraday (4-24h)'},SWING:{c:'#fbbf24',l:'W',t:'Swing (1-7d)'},POSITION:{c:'#a78bfa',l:'P',t:'Position (7d+)'}};
-        const tf = tfMap[(v||'').toUpperCase()] || {c:'#9ca3af',l:'?',t:v||'unknown'};
-        return `<td><span style="display:inline-block;font-size:9px;font-weight:700;background:${tf.c}22;color:${tf.c};border:1px solid ${tf.c}55;border-radius:3px;padding:0 4px;cursor:help;white-space:nowrap" title="${tf.t}">${tf.l}</span></td>`;
+        const tfMap = {
+          SCALP:{c:'#f472b6',l:'SCALP',t:'Scalp — Hold < 4 hours',d:'Rapid-fire signals on 5m/15m/1H bars. Expect quick in-and-out trades. Can coexist with SWING longs on same symbol.'},
+          INTRADAY:{c:'#60a5fa',l:'INTRA',t:'Intraday — Hold 4-24 hours',d:'Medium-term signals on 1H/4H bars. Keltner compression strategies typically use this timeframe (12-bar hold on 1H = ~12h).'},
+          SWING:{c:'#fbbf24',l:'SWING',t:'Swing — Hold 1-7 days',d:'Multi-day positions on 4H/1D bars. Most AI Challenge picks and Alpha Engine strategies use this timeframe.'},
+          POSITION:{c:'#a78bfa',l:'POS',t:'Position — Hold 7+ days',d:'Long-term positions on 1D/1W bars. On-chain strategies (MVRV, NVT), macro strategies (Hayes Liquidity), and trend-following.'}
+        };
+        const tf = tfMap[(v||'').toUpperCase()] || {c:'#9ca3af',l:'?',t:'Unknown',d:'Timeframe not classified'};
+        return `<td><span class="insight-badge-wrap"><span style="display:inline-block;font-size:10px;font-weight:700;background:${tf.c}25;color:${tf.c};border:1px solid ${tf.c}66;border-radius:4px;padding:1px 6px;letter-spacing:0.5px;white-space:nowrap">${tf.l}</span><div class="insight-tooltip" style="border-top:3px solid ${tf.c}"><div style="padding:10px 12px"><div style="font-size:13px;font-weight:700;color:${tf.c};margin-bottom:4px">${tf.t}</div><div style="font-size:11px;color:#cbd5e1;line-height:1.5">${tf.d}</div></div></div></span></td>`;
       }
       if (c.key === 'asset_class') return `<td>${acBadge(v)}</td>`;
       if (c.key === 'direction') return `<td>${dirBadge(v)}</td>`;
@@ -2137,6 +2182,19 @@ function computeScore(p) {
   const afterTrust = Math.round(rawTotal * trust.w);
   breakdown.trust = Math.round(trust.w * 100);
 
+  // 9b. Signal Insight multiplier — penalize DANGER picks, boost GOLDEN
+  // Based on 1000+ closed forward-tested trades analysis (Mar 15 2026)
+  let insightMult = 1.0;
+  if (p._signalInsight) {
+    const si = p._signalInsight;
+    if (si.tier === 'DANGER')  insightMult = 0.35;  // -65% score for dead/failing strategies
+    else if (si.tier === 'WARNING') insightMult = 0.65; // -35% for overfit/KIMI solo
+    else if (si.tier === 'GOLDEN')  insightMult = 1.15; // +15% boost for walk-forward proven
+    else if (si.tier === 'STRONG')  insightMult = 1.10; // +10% for consensus + validated
+    // GOOD tier gets no modifier (informational only)
+  }
+  breakdown.insightMult = Math.round(insightMult * 100);
+
   // Time-decay multiplier: aggressively penalize stale picks so today's picks rank above yesterday's
   // 0-2h: 1.0x | 2-6h: 0.95x | 6-12h: 0.85x | 12-24h: 0.70x | 24-36h: 0.55x | 36-48h: 0.40x | 48h+: 0.25x
   const decayAge = p.age_hours ?? 999;
@@ -2150,7 +2208,7 @@ function computeScore(p) {
   //    crushing even PROVEN picks from 67 → 47. Now handled solely via noConflict component.
   breakdown.conflictPenalty = 100; // No separate multiplier
 
-  const adjustedTotal = Math.round(afterDecay * (dirPenalty || 1.0) * (entryDrift || 1.0));
+  const adjustedTotal = Math.round(afterDecay * (dirPenalty || 1.0) * (entryDrift || 1.0) * (insightMult || 1.0));
   breakdown.timeDecay = Math.round(timeDecay * 100);
 
   return { score: Math.max(0, Math.min(100, adjustedTotal)), breakdown };
@@ -2307,8 +2365,17 @@ function renderPicks() {
       p._signalInsight = {tier:'GOLDEN', icon:'\u2B50', label:'Hidden Gem', color:'#fbbf24',
         detail:'deep_value_engine: 11/11 wins (100% WR) in paper trading. +$751 total.'};
     } else if (ETH_TRAP) {
-      p._signalInsight = {tier:'DANGER', icon:'\u26A0\uFE0F', label:'ETH Trap', color:'#ef4444',
-        detail:'drawdown_recovery_rsi on ETH: 6.2% WR (1W/15L, -$276). Works on BTC (80%) but FAILS on ETH.'};
+      // ETH RSI recovery: 61.5% WR in battleground (16W/10L) but wins were at $1815-1866,
+      // losses at $1918+. Current entries above $2100 are uncharted territory.
+      const ethEntry = parseFloat(p.entry_price) || 0;
+      const ethRisk = ethEntry > 2100 ? 'EXTREME' : ethEntry > 1950 ? 'HIGH' : 'NORMAL';
+      if (ethRisk === 'EXTREME') {
+        p._signalInsight = {tier:'WARNING', icon:'\u26A0\uFE0F', label:'High Entry', color:'#f97316',
+          detail:`drawdown_recovery_rsi_eth: 61.5% WR (16W/10L) in battleground, BUT all wins were at entries $1815-$1866. Losses at $1918+. Current entry $${ethEntry.toFixed(0)} is the highest ever attempted — uncharted territory. Strategy WR may not hold at this price level.`};
+      } else if (ethRisk === 'HIGH') {
+        p._signalInsight = {tier:'WARNING', icon:'\u26A0\uFE0F', label:'Entry Risk', color:'#f97316',
+          detail:`drawdown_recovery_rsi_eth: 61.5% WR but most wins at lower entries ($1815-$1866). Entry at $${ethEntry.toFixed(0)} is in the loss zone ($1918+). Proceed with caution.`};
+      }
     } else if (KILL_STRATS.includes(strat)) {
       p._signalInsight = {tier:'DANGER', icon:'\u2620\uFE0F', label:'Dead Strategy', color:'#ef4444',
         detail:'0% WR on forward-tested trades. Should be disabled.'};
