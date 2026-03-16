@@ -1220,12 +1220,57 @@ def aggregate() -> List[Dict]:
                 _vote_wt *= _LUXALGO_BIAS_FACTOR
             return _vote_wt
 
+        # ── System Group Dedup (Mar 16 2026) ──
+        # rapid_fire + incubator_gainer are effectively the same signal source.
+        # When they're the ONLY two "agreeing" systems, it's false consensus (41.8% WR).
+        # Treat overlapping systems as one group for consensus counting.
+        _SYSTEM_GROUPS = {
+            "rapid_fire": "gainer_cluster",
+            "incubator_gainer": "gainer_cluster",
+            "alpha_engine": "alpha_cluster",
+            "alpha_engine_fast": "alpha_cluster",
+        }
+        def _dedup_systems(systems):
+            """Count unique system groups (not raw system names)."""
+            groups = set()
+            for s in systems:
+                groups.add(_SYSTEM_GROUPS.get(s, s))  # ungrouped systems map to themselves
+            return groups
+
+        long_groups = _dedup_systems(long_non_confirmer)
+        short_groups = _dedup_systems(short_non_confirmer)
+        long_dedup_dropped = len(long_non_confirmer) - len(long_groups)
+        short_dedup_dropped = len(short_non_confirmer) - len(short_groups)
+        if long_dedup_dropped > 0 or short_dedup_dropped > 0:
+            print(f"    [DEDUP] {symbol}: merged overlapping system groups "
+                  f"(LONG: {len(long_non_confirmer)}->{len(long_groups)}, "
+                  f"SHORT: {len(short_non_confirmer)}->{len(short_groups)})")
+
         if _HAS_DYNAMIC_TRUST:
-            long_weighted = sum(_vote_weight_for(s) for s in long_non_confirmer)
-            short_weighted = sum(_vote_weight_for(s) for s in short_non_confirmer)
-            # Confirmer-only systems only add weight if 2+ non-confirmer systems already agree
-            long_base_count = len(long_non_confirmer)
-            short_base_count = len(short_non_confirmer)
+            # Use deduplicated groups for weighted voting
+            long_weighted = sum(_vote_weight_for(s) for s in long_non_confirmer
+                                if s in long_groups or _SYSTEM_GROUPS.get(s, s) in long_groups)
+            short_weighted = sum(_vote_weight_for(s) for s in short_non_confirmer
+                                 if s in short_groups or _SYSTEM_GROUPS.get(s, s) in short_groups)
+            # But cap at one vote per group
+            _seen_groups_long = set()
+            long_weighted = 0.0
+            for s in long_non_confirmer:
+                grp = _SYSTEM_GROUPS.get(s, s)
+                if grp not in _seen_groups_long:
+                    _seen_groups_long.add(grp)
+                    long_weighted += _vote_weight_for(s)
+            _seen_groups_short = set()
+            short_weighted = 0.0
+            for s in short_non_confirmer:
+                grp = _SYSTEM_GROUPS.get(s, s)
+                if grp not in _seen_groups_short:
+                    _seen_groups_short.add(grp)
+                    short_weighted += _vote_weight_for(s)
+
+            # Confirmer-only systems only add weight if 2+ non-confirmer GROUPS already agree
+            long_base_count = len(long_groups)
+            short_base_count = len(short_groups)
             if long_base_count >= CONSENSUS_THRESHOLD:
                 long_weighted += sum(_vote_weight_for(s)
                                      for s in (long_systems & CONFIRMER_ONLY_SYSTEMS))
