@@ -130,7 +130,7 @@ jobs:
             filename=$(basename "$file")
             echo "  Uploading $filename ..."
             curl -T "$file" \
-              "ftp://findtorontoevents.50webs.com/findtorontoevents.ca/live-monitor/api/$filename" \
+              "ftp://ftps2.50webs.com/findtorontoevents.ca/live-monitor/api/$filename" \
               --user "$FTP_USER:$FTP_PASS" \
               --ftp-create-dirs --insecure --silent --max-time 30 || echo "  WARNING: failed to upload $filename"
           done
