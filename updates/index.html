@@ -2098,6 +2098,39 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #3b82f6;" data-tags="alpha-engine,cross-aggregation,audit-dashboard" data-category="trading" data-types="feature,improvement">
+  <div class="update-date">Mar 16, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Enhancement</span>
+    Phase 2: Signal Quality — Order Book Depth, Multi-TF, Adaptive Sizing
+  </div>
+  <div class="update-body">
+    <h4>Order-Book Depth Integration</h4>
+    <p>Binance Level-2 order book data now feeds into the beta confluence scorer's On-Chain pillar. Bid/ask imbalance scoring adds up to 5 points — strong bid support for longs, strong ask pressure for shorts.</p>
+
+    <h4>Multi-Timeframe Confirmation</h4>
+    <p>All 10 research strategies now check a higher timeframe before committing exits:</p>
+    <ul>
+      <li>1H signals verify against 4H trend (resampled from 1H candles)</li>
+      <li>4H signals verify against 1D trend</li>
+      <li>HTF confirms: TP widened 10%, SL tightened 5%</li>
+      <li>HTF opposes: TP tightened 20%, SL widened 10%</li>
+    </ul>
+
+    <h4>Confidence-Weighted TP/SL</h4>
+    <p>Take profit and stop loss levels now scale with strategy confidence (0.85x-1.15x). Higher confidence picks get wider TP targets to let winners run.</p>
+
+    <h4>Adaptive Position Sizing</h4>
+    <p>Position sizes now scale by beta score (0.7x-1.3x) and confidence (0.8x-1.2x). Beta-qualified picks (score 70+) get 30% larger allocations; low-beta picks get 30% smaller.</p>
+
+    <h4>Affected Dashboards</h4>
+    <ul>
+      <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/">Alpha Engine Dashboard</a> — enhanced TP/SL on research strategies</li>
+      <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/">Cross-Aggregation Monitor</a> — order-book depth in beta scores</li>
+    </ul>
+  </div>
+</div>
+
     <div class="update-entry" style="--dot-color: #ef4444;" data-tags="antigravity-ml,confidence-scoring,dashboard" data-category="trading" data-types="fix,improvement">
   <div class="update-date">Mar 16, 2026</div>
   <div class="update-title">
