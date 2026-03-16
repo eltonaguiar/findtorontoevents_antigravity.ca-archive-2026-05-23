@@ -1,11 +1,13 @@
 """
 ALPHA_ENGINE — Survivor Strategies
 ====================================
-Three backtested strategies from survivor_backtest.py, wired into the live scanner.
+Five backtested strategies from survivor_backtest.py, wired into the live scanner.
 
 1. connors_r3_survivor — Connors R3: 3-day consecutive RSI drop (71.0% WR, Sharpe 1.40, PF 1.66, 790 trades, p=0.000)
 2. keltner_mean_reversion_survivor — Keltner Channel mean reversion (67.3% WR, Sharpe 1.99, PF 2.76, 110 trades, p=0.000)
 3. bollinger_mean_reversion_survivor — Bollinger Band mean reversion (60.6% WR, Sharpe 0.69, PF 1.50, 360 trades, p=0.000)
+4. volatility_scaled_survivor — Volatility-managed mean reversion (65.8% WR, Sharpe 0.31, PF 1.17, 565 trades, p=0.000)
+5. williams_r_oversold_survivor — Williams %R oversold reversal (58.8% WR, Sharpe 0.31, PF 1.22, 468 trades, p=0.000)
 
 All strategies operate on daily OHLCV data via yfinance.
 """
@@ -314,6 +316,191 @@ def bollinger_mean_reversion_survivor(data: dict, context: dict = None) -> list[
 
 
 # =========================================================================
+# STRATEGY: Volatility Scaled Survivor
+# =========================================================================
+# Source: Moreira & Muir (2017), Journal of Finance.
+# Volatility-managed mean reversion: buy when RSI(5) oversold + vol below
+# 1.5x median (avoid chaos). Scale by inverse of recent volatility.
+# Backtest: 65.8% WR, Sharpe 0.31, PF 1.17, 565 trades, p=0.000.
+
+def volatility_scaled_survivor(data: dict, context: dict = None) -> list[dict]:
+    """Volatility-managed mean reversion: buy oversold RSI(5) + low volatility regime."""
+    signals = []
+    lookback = 21
+
+    for symbol, cat in SURVIVOR_TARGETS:
+        df = data.get(symbol)
+        if df is None or len(df) < 250:
+            continue
+
+        close = df["Close"]
+        high = df["High"]
+        low = df["Low"]
+        current = float(close.iloc[-1])
+
+        # 200d SMA uptrend filter
+        sma200_val = float(sma(close, 200).iloc[-1])
+        if current < sma200_val:
+            continue
+
+        # RSI(5) for oversold detection
+        rsi5 = rsi(close, 5)
+        rsi5_now = float(rsi5.iloc[-1])
+        if rsi5_now >= 20:
+            continue
+
+        # 21-day realized volatility
+        returns = close.pct_change()
+        vol = float(returns.rolling(lookback).std().iloc[-1])
+        if vol <= 0:
+            continue
+
+        # Median vol over last 200 bars for scaling
+        vol_series = returns.rolling(lookback).std().iloc[-200:]
+        med_vol = float(vol_series[vol_series > 0].median()) if (vol_series > 0).any() else 0.01
+
+        # Only enter when vol is below 1.5x median (avoid chaotic regimes)
+        if vol >= med_vol * 1.5:
+            continue
+
+        # ATR-based TP/SL — tighter than Connors because shorter hold period (~7d avg)
+        price, tp, sl = _atr_tp_sl(close, high, low,
+                                    tp_mult=2.5, sl_mult=1.8, atr_period=14)
+
+        if sl >= price:
+            continue
+        rr = (tp - price) / (price - sl) if price > sl else 0
+        if rr < 1.2:
+            continue
+
+        # Confidence: deeper RSI oversold + lower vol = higher confidence
+        vol_ratio = vol / med_vol if med_vol > 0 else 1.0
+        conf = min(0.74, 0.56 + (20.0 - rsi5_now) * 0.008 + (1.0 - vol_ratio) * 0.05)
+
+        signals.append({
+            "strategy": "volatility_scaled_survivor",
+            "symbol": symbol,
+            "category": cat,
+            "signal_type": "BUY",
+            "direction": "long",
+            "entry_price": _smart_round(price),
+            "take_profit": _smart_round(tp),
+            "stop_loss": _smart_round(sl),
+            "confidence": round(conf, 2),
+            "risk_reward": round(rr, 2),
+            "reason": (
+                f"Vol-scaled MR: RSI(5)={rsi5_now:.1f}, vol={vol:.4f} "
+                f"({vol_ratio:.2f}x median), above 200d SMA ({sma200_val:.0f}). "
+                f"Backtest: 65.8% WR, PF 1.17, 565 trades, p=0.000. "
+                f"Source: Moreira & Muir (2017) Journal of Finance."
+            ),
+            "timeframe": "1d",
+            "extra": {
+                "rsi5": round(rsi5_now, 2),
+                "vol_21d": round(vol, 6),
+                "vol_ratio": round(vol_ratio, 2),
+                "median_vol": round(med_vol, 6),
+                "sma200": round(sma200_val, 2),
+                "source": "survivor_backtest.py — 565 trades, OOS WR 68.4%, p=0.000",
+            },
+            "timestamp": _now_iso(),
+        })
+
+    return signals
+
+
+# =========================================================================
+# STRATEGY: Williams %R Oversold Survivor
+# =========================================================================
+# Williams %R oversold reversal. Documented 81% WR on QuantifiedStrategies.
+# Buy when %R < -80 (oversold) above 200d SMA, exit when %R > -20 or 15 days.
+# Backtest: 58.8% WR, Sharpe 0.31, PF 1.22, 468 trades, p=0.000.
+
+def williams_r_oversold_survivor(data: dict, context: dict = None) -> list[dict]:
+    """Williams %R oversold reversal: buy %R < -80, above 200d SMA."""
+    signals = []
+    period = 14
+    oversold = -80
+
+    for symbol, cat in SURVIVOR_TARGETS:
+        df = data.get(symbol)
+        if df is None or len(df) < 220:
+            continue
+
+        close = df["Close"]
+        high = df["High"]
+        low = df["Low"]
+        current = float(close.iloc[-1])
+
+        # 200d SMA uptrend filter
+        sma200_val = float(sma(close, 200).iloc[-1])
+        if current < sma200_val:
+            continue
+
+        # Williams %R = -100 * (highest_high - close) / (highest_high - lowest_low)
+        highest = high.rolling(period).max()
+        lowest = low.rolling(period).min()
+        wr_range = highest - lowest
+        wr = pd.Series(
+            np.where(wr_range != 0, -100.0 * (highest - close) / wr_range, -50.0),
+            index=close.index,
+        )
+        wr_now = float(wr.iloc[-1])
+
+        # Entry: Williams %R below -80 (oversold)
+        if wr_now >= oversold:
+            continue
+
+        # RSI-14 guard: avoid deep structural collapse
+        rsi14_val = float(rsi(close, 14).iloc[-1])
+        if rsi14_val < 18:
+            continue
+
+        # ATR-based TP/SL
+        price, tp, sl = _atr_tp_sl(close, high, low,
+                                    tp_mult=3.0, sl_mult=2.0, atr_period=14)
+
+        if sl >= price:
+            continue
+        rr = (tp - price) / (price - sl) if price > sl else 0
+        if rr < 1.2:
+            continue
+
+        # Confidence: deeper %R oversold = higher confidence
+        depth = abs(wr_now - oversold)  # how far past -80
+        conf = min(0.70, 0.52 + depth * 0.006)
+
+        signals.append({
+            "strategy": "williams_r_oversold_survivor",
+            "symbol": symbol,
+            "category": cat,
+            "signal_type": "BUY",
+            "direction": "long",
+            "entry_price": _smart_round(price),
+            "take_profit": _smart_round(tp),
+            "stop_loss": _smart_round(sl),
+            "confidence": round(conf, 2),
+            "risk_reward": round(rr, 2),
+            "reason": (
+                f"Williams %R oversold: %R={wr_now:.1f} (< {oversold}), "
+                f"above 200d SMA ({sma200_val:.0f}), RSI(14)={rsi14_val:.1f}. "
+                f"Backtest: 58.8% WR, PF 1.22, 468 trades, p=0.000. "
+                f"Source: QuantifiedStrategies (81% WR documented)."
+            ),
+            "timeframe": "1d",
+            "extra": {
+                "williams_r": round(wr_now, 2),
+                "rsi14": round(rsi14_val, 1),
+                "sma200": round(sma200_val, 2),
+                "source": "survivor_backtest.py — 468 trades, OOS WR 61.8%, p=0.000",
+            },
+            "timestamp": _now_iso(),
+        })
+
+    return signals
+
+
+# =========================================================================
 # Strategy Registry
 # =========================================================================
 
@@ -321,4 +508,6 @@ SURVIVOR_STRATEGIES: dict[str, callable] = {
     "connors_r3_survivor": connors_r3_survivor,
     "keltner_mean_reversion_survivor": keltner_mean_reversion_survivor,
     "bollinger_mean_reversion_survivor": bollinger_mean_reversion_survivor,
+    "volatility_scaled_survivor": volatility_scaled_survivor,
+    "williams_r_oversold_survivor": williams_r_oversold_survivor,
 }

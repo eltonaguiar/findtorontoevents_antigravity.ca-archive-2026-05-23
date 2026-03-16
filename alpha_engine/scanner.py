@@ -1573,6 +1573,19 @@ def open_new_picks(signals: list[dict], db: SQLiteStore) -> list[str]:
                 "hmm_confidence": regime_info.get("hmm_confidence"),
                 "hmm_signal": regime_info.get("hmm_signal"),
                 "hmm_leverage": regime_info.get("hmm_leverage"),
+                # --- ML training features (persisted for retraining) ---
+                "funding_rate": signal.get("funding_rate"),
+                "orderbook_imbalance": signal.get("orderbook_imbalance"),
+                "market_fear_greed": signal.get("market_fear_greed"),
+                "ema_position": signal.get("ema_position"),
+                "spread_pct": signal.get("spread_pct"),
+                "wick_ratio": signal.get("wick_ratio"),
+                "entry_distance_vwap": signal.get("entry_distance_vwap"),
+                "bb_pct_b": signal.get("bb_pct_b"),
+                "vpin": signal.get("vpin"),
+                "galaxy_score": signal.get("galaxy_score"),
+                "risk_reward": signal.get("risk_reward"),
+                "generated_at": signal.get("generated_at") or signal.get("timestamp"),
             },
         })
         opened.append(pick_id)

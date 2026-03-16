@@ -429,7 +429,12 @@ class SQLiteStore:
     # ------------------------------------------------------------------
 
     def get_ml_training_data(self) -> pd.DataFrame:
-        """Export closed picks as DataFrame for ML training."""
+        """Export closed picks as DataFrame for ML training.
+
+        Includes computed risk_reward and extra_json so the ML ranker
+        can reconstruct feature-rich training rows (funding_rate,
+        orderbook_imbalance, regime details, etc.).
+        """
         query = """
             SELECT
                 p.strategy, p.symbol, p.category, p.signal_type,
@@ -437,7 +442,21 @@ class SQLiteStore:
                 p.confidence, p.ml_score,
                 p.pnl_pct, p.status,
                 p.regime_at_entry, p.atr_at_entry, p.rsi_at_entry,
-                p.volume_ratio, p.hold_days, p.entry_date, p.exit_date
+                p.volume_ratio, p.hold_days, p.entry_date, p.exit_date,
+                p.extra_json,
+                CASE
+                    WHEN p.stop_loss IS NOT NULL AND p.stop_loss != 0
+                         AND p.entry_price IS NOT NULL AND p.entry_price != 0
+                         AND p.take_profit IS NOT NULL
+                         AND p.signal_type IN ('BUY', 'LONG')
+                    THEN ABS(p.take_profit - p.entry_price) / NULLIF(ABS(p.entry_price - p.stop_loss), 0)
+                    WHEN p.stop_loss IS NOT NULL AND p.stop_loss != 0
+                         AND p.entry_price IS NOT NULL AND p.entry_price != 0
+                         AND p.take_profit IS NOT NULL
+                         AND p.signal_type = 'SHORT'
+                    THEN ABS(p.entry_price - p.take_profit) / NULLIF(ABS(p.stop_loss - p.entry_price), 0)
+                    ELSE NULL
+                END AS risk_reward
             FROM picks p
             WHERE p.status IN ('WON', 'LOST', 'EXPIRED')
             ORDER BY p.exit_date DESC

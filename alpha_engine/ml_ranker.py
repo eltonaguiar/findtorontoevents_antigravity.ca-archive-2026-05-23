@@ -4,7 +4,7 @@ ALPHA_ENGINE — ML Signal Ranker (Phase 3 Enhanced)
 LightGBM / XGBoost ensemble (with RandomForest fallback) that learns from
 closed picks to predict win probability for new signals.
 
-Features: 31 engineered features per signal (Phase 3: +5 new, +1 Savitzky-Golay).
+Features: 33 engineered features per signal (Phase 3: +5 new, +1 SG, +2 VPIN/LunarCrush).
 Model: XGBoost primary, LightGBM secondary, RandomForest fallback.
 Meta-labeling: probability gate at 0.65 suppresses low-confidence signals.
 Fallback: Heuristic scoring when < 50 closed picks (cold start).
@@ -148,6 +148,9 @@ class MLSignalRanker:
         "orderbook_imbalance",  # OBI from Binance L2 depth [-1, +1] (Phase 3)
         "cvd_divergence",       # CVD divergence stub [-1, +1] (Phase 3b — Grok P0)
         "smoothed_momentum",    # Savitzky-Golay smoothed price derivative [-1, +1]
+        # --- Phase 4 features: VPIN + LunarCrush (2026-03-15) ---
+        "vpin",                 # Volume-Sync Prob Informed Trading [0, 1] (Easley et al. 2012)
+        "galaxy_score",         # LunarCrush Galaxy Score [0, 100] normalized to [0, 1]
     ]
 
     CATEGORY_MAP = {"crypto": 0, "forex": 1, "stock": 2, "penny": 3, "meme": 4}
@@ -297,7 +300,12 @@ class MLSignalRanker:
         return metrics
 
     def _build_features(self, df: pd.DataFrame, db) -> tuple[np.ndarray, np.ndarray]:
-        """Build feature matrix from closed picks."""
+        """Build feature matrix from closed picks.
+
+        Enriches each row with data from extra_json (funding_rate,
+        orderbook_imbalance, regime details, etc.) so the ML model
+        trains on real feature values instead of defaults.
+        """
         features_list = []
         labels = []
 
@@ -310,7 +318,22 @@ class MLSignalRanker:
                 stats_cache[strat] = db.compute_strategy_stats(strat)
 
             stats = stats_cache[strat]
-            feat = self._signal_to_features(row.to_dict(), stats)
+
+            # Build enriched signal dict from row + extra_json
+            signal = row.to_dict()
+            extra_json_str = signal.pop("extra_json", None)
+            if extra_json_str:
+                try:
+                    extra = json.loads(extra_json_str)
+                    # Merge extra fields into signal dict (don't overwrite
+                    # existing non-None values from the main columns)
+                    for k, v in extra.items():
+                        if signal.get(k) is None:
+                            signal[k] = v
+                except (json.JSONDecodeError, TypeError):
+                    pass
+
+            feat = self._signal_to_features(signal, stats)
             if feat is not None:
                 features_list.append(feat)
                 # Triple-barrier labeling:
@@ -374,6 +397,9 @@ class MLSignalRanker:
                 max(-1, min(signal.get("cvd_divergence", 0) or 0, 1)),  # CVD stub (Phase 3b)
                 # --- Savitzky-Golay smoothed momentum ---
                 self._compute_smoothed_momentum(signal),
+                # --- Phase 4: VPIN + LunarCrush ---
+                max(0, min(signal.get("vpin", 0) or 0, 1)),  # VPIN [0, 1]
+                max(0, min((signal.get("galaxy_score", 50) or 50) / 100.0, 1)),  # Galaxy [0-100] -> [0, 1]
             ]
             return np.array(feat, dtype=np.float64)
         except Exception:

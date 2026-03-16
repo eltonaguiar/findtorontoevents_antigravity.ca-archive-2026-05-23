@@ -225,6 +225,12 @@ jobs:
             echo "No DISCORD_WEBHOOK_FRESHPICKS set, skipping"
           fi
 
+      # ── Auto-Tuner: evaluate + disable underperformers + boost winners ──
+      - name: Run Auto-Tuner (enforce strategy quality)
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        working-directory: alpha_engine
+        run: python -m auto_tuner || echo "Auto-tuner run failed (non-fatal)"
+
       - name: Push Alpha Engine picks to Audit Trail
         env:
           PYTHONPATH: ${{ github.workspace }}
