@@ -1276,11 +1276,15 @@ def aggregate() -> List[Dict]:
         # ── Beta Confluence Score ──
         if _beta_scorer_inst is not None and _beta_market_ctx is not None:
             try:
-                beta_result = _beta_scorer_inst.score_pick(unified, _beta_market_ctx)
+                beta_result = _beta_scorer_inst.score_pick(unified, _beta_market_ctx, unified.get("system_trust_tiers"))
                 unified["beta_score"] = beta_result["total"]
                 unified["beta_breakdown"] = beta_result["breakdown"]
                 unified["beta_qualified"] = beta_result["qualified"]
-            except Exception:
+                if best_breakdown is not None:
+                    best_breakdown["beta_total"] = beta_result["total"]
+                    best_breakdown["beta_pillars"] = beta_result["breakdown"]
+            except Exception as e:
+                print(f"  [WARN] Beta scoring failed for {symbol}: {e}", file=sys.stderr)
                 unified["beta_score"] = None
                 unified["beta_breakdown"] = None
                 unified["beta_qualified"] = False
@@ -1595,6 +1599,29 @@ def aggregate() -> List[Dict]:
         _log_conflicts(conflicts)
     print(f"Output: {output_path}")
     print(f"{'='*60}\n")
+
+    # ── Beta score tracker: persist pick scores for A/B analysis ──
+    if _HAS_BETA_SCORER:
+        try:
+            tracker_path = os.path.join(os.path.dirname(__file__), "data", "beta_score_tracker.json")
+            os.makedirs(os.path.dirname(tracker_path), exist_ok=True)
+            existing = []
+            if os.path.exists(tracker_path):
+                with open(tracker_path) as f:
+                    existing = json.load(f).get("picks", [])
+            for p in aggregated:
+                if p.get("beta_score") is not None:
+                    existing.append({
+                        "symbol": p["symbol"], "direction": p["direction"],
+                        "timestamp": p["generated_at"], "production_score": p["confidence"],
+                        "beta_score": p["beta_score"], "beta_breakdown": p["beta_breakdown"],
+                        "beta_qualified": p["beta_qualified"], "outcome": None, "outcome_timestamp": None,
+                    })
+            existing = existing[-2000:]
+            with open(tracker_path, "w") as f:
+                json.dump({"picks": existing, "summary": {}}, f, indent=2)
+        except Exception as e:
+            print(f"  [WARN] Beta tracker write failed: {e}", file=sys.stderr)
 
     # ── Audit trail: finish run ──
     if _HAS_AUDIT and _audit_run_id:

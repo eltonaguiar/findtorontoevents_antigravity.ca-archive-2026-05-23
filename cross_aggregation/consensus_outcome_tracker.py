@@ -670,6 +670,30 @@ def check_outcomes(outcomes: Dict) -> List[Dict]:
             pick["closed_at"] = now.isoformat()
             outcomes["closed"].append(pick)
             exits.append(pick)
+            # Update beta_score_tracker.json with outcomes
+            try:
+                import json as _json
+                tracker_path = os.path.join(os.path.dirname(__file__), "data", "beta_score_tracker.json")
+                if os.path.exists(tracker_path):
+                    with open(tracker_path) as f:
+                        tracker = _json.load(f)
+                    updated = False
+                    pick_symbol = pick.get("symbol", "")
+                    pick_direction = pick.get("direction", "")
+                    outcome_str = hit  # "WON" or "LOST"
+                    for tp_entry in tracker.get("picks", []):
+                        if (tp_entry.get("outcome") is None and
+                            tp_entry["symbol"] == pick_symbol and
+                            tp_entry["direction"] == pick_direction):
+                            tp_entry["outcome"] = outcome_str
+                            tp_entry["outcome_timestamp"] = datetime.now(timezone.utc).isoformat()
+                            updated = True
+                            break
+                    if updated:
+                        with open(tracker_path, "w") as f:
+                            _json.dump(tracker, f, indent=2)
+            except Exception as e:
+                print(f"  [WARN] Beta tracker outcome update failed: {e}", file=sys.stderr)
         else:
             still_active.append(pick)
 
