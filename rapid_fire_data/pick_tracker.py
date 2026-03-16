@@ -140,36 +140,111 @@ def _fetch_yahoo_price(symbol):
         return None
 
 # ---------------------------------------------------------------------------
-# Unified price fetcher with failover chain
+# Confidence-weighted consensus price fetcher
 # ---------------------------------------------------------------------------
-def fetch_all_prices(symbols):
-    """Try Binance -> Bybit -> CoinGecko -> Yahoo. Returns {symbol: price}."""
-    # Source 1: Binance (bulk)
-    prices = _fetch_binance_prices()
-    if prices:
-        return prices
-    print("  [price] Binance all mirrors failed, trying Bybit...")
-    # Source 2: Bybit (bulk)
-    prices = _fetch_bybit_prices()
-    if prices:
-        return prices
-    print("  [price] Bybit failed, trying CoinGecko...")
-    # Source 3: CoinGecko (batch by known IDs)
-    prices = _fetch_coingecko_prices(symbols)
-    if prices:
-        return prices
-    print("  [price] CoinGecko failed, trying Yahoo Finance per-symbol...")
-    # Source 4: Yahoo Finance (per-symbol, last resort)
-    prices = {}
+OUTLIER_THRESHOLD = 0.005  # 0.5% deviation from median = outlier
+
+def _compute_consensus(prices_by_source):
+    """Compute weighted consensus from multiple source prices.
+
+    Args:
+        prices_by_source: dict of {source_name: price}
+
+    Returns:
+        dict with 'price', 'confidence', 'sources', 'outliers'
+    """
+    if not prices_by_source:
+        return None
+    if len(prices_by_source) == 1:
+        source, price = next(iter(prices_by_source.items()))
+        return {'price': price, 'confidence': 0.33, 'sources': 1, 'outliers': []}
+
+    vals = list(prices_by_source.values())
+    sorted_vals = sorted(vals)
+    median_price = sorted_vals[len(sorted_vals) // 2]
+
+    # Flag outliers (>0.5% from median)
+    clean = {s: p for s, p in prices_by_source.items()
+             if abs(p - median_price) / median_price <= OUTLIER_THRESHOLD}
+    outliers = [s for s in prices_by_source if s not in clean]
+
+    if not clean:
+        # All flagged as outliers — fall back to median
+        clean = prices_by_source
+
+    consensus_price = sum(clean.values()) / len(clean)
+    confidence = round(len(clean) / 3, 2)  # 0.33 to 1.0 (3 bulk sources)
+
+    return {
+        'price': consensus_price,
+        'confidence': confidence,
+        'sources': len(clean),
+        'outliers': outliers,
+    }
+
+
+def fetch_prices_with_confidence(symbols):
+    """Fetch from all bulk sources, compute weighted consensus price.
+
+    Returns:
+        dict of {symbol: {'price': float, 'confidence': float,
+                          'sources': int, 'outliers': list}}
+    """
+    # Fetch from all bulk sources in parallel (they each return full ticker lists)
+    binance = _fetch_binance_prices() or {}
+    bybit = _fetch_bybit_prices() or {}
+    coingecko = _fetch_coingecko_prices(symbols) or {}
+
+    source_counts = {'binance': len(binance), 'bybit': len(bybit), 'coingecko': len(coingecko)}
+    active_sources = sum(1 for v in source_counts.values() if v > 0)
+    print(f"  [price] Sources responding: {active_sources}/3 — "
+          f"Binance={source_counts['binance']}, Bybit={source_counts['bybit']}, "
+          f"CoinGecko={source_counts['coingecko']}")
+
+    all_prices = {}
     for sym in symbols:
-        p = _fetch_yahoo_price(sym)
-        if p:
-            prices[sym] = p
-    if prices:
-        print(f"  [price] Yahoo OK — {len(prices)} prices")
-        return prices
-    print("  [price] ALL SOURCES FAILED")
-    return {}
+        prices_for_sym = {}
+        if sym in binance:
+            prices_for_sym['binance'] = binance[sym]
+        if sym in bybit:
+            prices_for_sym['bybit'] = bybit[sym]
+        if sym in coingecko:
+            prices_for_sym['coingecko'] = coingecko[sym]
+
+        if prices_for_sym:
+            result = _compute_consensus(prices_for_sym)
+            if result:
+                all_prices[sym] = result
+                if result['outliers']:
+                    print(f"  [price] OUTLIER {sym}: {', '.join(result['outliers'])} "
+                          f"deviated >{OUTLIER_THRESHOLD*100}% from median")
+
+    # Yahoo fallback for symbols with no data from bulk sources
+    missing = [s for s in symbols if s not in all_prices]
+    if missing:
+        print(f"  [price] {len(missing)} symbols missing from bulk sources, trying Yahoo...")
+        for sym in missing:
+            p = _fetch_yahoo_price(sym)
+            if p:
+                all_prices[sym] = {'price': p, 'confidence': 0.33, 'sources': 1, 'outliers': []}
+
+    if not all_prices:
+        print("  [price] ALL SOURCES FAILED")
+    else:
+        low_conf = sum(1 for v in all_prices.values() if v['confidence'] < 0.5)
+        if low_conf:
+            print(f"  [price] {low_conf}/{len(all_prices)} symbols have low confidence (single source)")
+
+    return all_prices
+
+
+def fetch_all_prices(symbols):
+    """Backward-compatible wrapper: returns {symbol: price} using consensus.
+
+    Also prints confidence warnings for low-confidence prices.
+    """
+    consensus = fetch_prices_with_confidence(symbols)
+    return {sym: data['price'] for sym, data in consensus.items()}
 
 # ---------------------------------------------------------------------------
 # Core logic (unchanged)
@@ -351,15 +426,27 @@ def main():
     for dupe in dupes:
         closed.append(make_closed_record(dupe, "TIME_EXIT", dupe.get("entry_price", 0), 0.0))
         print(f"  DUPE_CLOSE {dupe.get('symbol')} {dupe.get('direction')} (contradictory direction)")
-    # Fetch prices with failover chain
+    # Fetch prices with confidence-weighted consensus
     symbols = list({p.get("symbol", "") for p in active if p.get("symbol")})
-    prices = fetch_all_prices(symbols)
-    if not prices:
+    price_data = fetch_prices_with_confidence(symbols)
+    if not price_data:
         print("WARNING: No prices available from any source. Saving duplicate resolutions only.")
     still_active, newly_closed = [], 0
     for pick in active:
         symbol = pick.get("symbol", "")
-        current_price = prices.get(symbol)
+        sym_data = price_data.get(symbol)
+        if sym_data is None:
+            still_active.append(pick)
+            continue
+        current_price = sym_data['price']
+        # Annotate pick with price confidence metadata
+        pick['_price_confidence'] = sym_data['confidence']
+        pick['_price_sources'] = sym_data['sources']
+        if sym_data['outliers']:
+            pick['_price_outliers'] = sym_data['outliers']
+        if sym_data['confidence'] < 0.5:
+            pick['_low_confidence_note'] = 'low price confidence — single source only'
+            print(f"  [confidence] {symbol}: LOW ({sym_data['confidence']}) — single source")
         if current_price is None:
             still_active.append(pick)
             continue

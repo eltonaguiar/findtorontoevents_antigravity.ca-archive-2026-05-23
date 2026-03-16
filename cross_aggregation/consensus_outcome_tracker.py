@@ -61,6 +61,42 @@ _BINANCE_BASES = [
 ]
 
 
+_UA = {"User-Agent": "ConsensusTracker/1.0"}
+OUTLIER_THRESHOLD = 0.005  # 0.5% deviation from median = outlier
+
+# CoinGecko ID mapping for common crypto symbols
+_CG_MAP = {
+    "BTC": "bitcoin", "ETH": "ethereum", "BNB": "binancecoin", "SOL": "solana",
+    "XRP": "ripple", "ADA": "cardano", "AVAX": "avalanche-2", "DOT": "polkadot",
+    "LINK": "chainlink", "MATIC": "matic-network", "LTC": "litecoin", "DOGE": "dogecoin",
+    "SHIB": "shiba-inu", "UNI": "uniswap", "AAVE": "aave", "ATOM": "cosmos",
+    "NEAR": "near", "FIL": "filecoin", "ICP": "internet-computer", "TRX": "tron",
+    "ETC": "ethereum-classic", "BCH": "bitcoin-cash", "ALGO": "algorand",
+    "HBAR": "hedera-hashgraph", "VET": "vechain", "PEPE": "pepe", "ZEC": "zcash",
+    "APT": "aptos", "OP": "optimism", "ARB": "arbitrum", "SUI": "sui",
+    "SEI": "sei-network", "INJ": "injective-protocol", "FTM": "fantom",
+    "RUNE": "thorchain", "GRT": "the-graph", "MKR": "maker", "STX": "blockstack",
+    "FLOKI": "floki", "BONK": "bonk", "WIF": "dogwifcoin", "FET": "fetch-ai",
+    "RNDR": "render-token", "IMX": "immutable-x", "TIA": "celestia",
+    "TON": "toncoin", "GALA": "gala", "APE": "apecoin", "CHZ": "chiliz",
+    "STRK": "starknet", "JTO": "jito-governance-token", "W": "wormhole",
+    "ZRO": "layerzero", "RENDER": "render-token",
+}
+
+
+def _http_json(url: str, timeout: int = 10, headers: Optional[dict] = None):
+    """GET JSON with error handling. Returns None on any failure."""
+    hdrs = dict(_UA)
+    if headers:
+        hdrs.update(headers)
+    try:
+        req = urllib.request.Request(url, headers=hdrs)
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode())
+    except Exception:
+        return None
+
+
 def _get_binance_price(symbol: str) -> Optional[float]:
     """Fetch current price from Binance API with endpoint failover."""
     for base in _BINANCE_BASES:
@@ -71,6 +107,41 @@ def _get_binance_price(symbol: str) -> Optional[float]:
             return float(data["price"])
         except Exception:
             continue
+    return None
+
+
+def _get_bybit_price(symbol: str) -> Optional[float]:
+    """Fetch current price from Bybit spot API."""
+    data = _http_json(f"https://api.bybit.com/v5/market/tickers?category=spot&symbol={symbol}", timeout=10)
+    if not data or data.get("retCode") != 0:
+        return None
+    items = data.get("result", {}).get("list", [])
+    if items and items[0].get("lastPrice"):
+        try:
+            return float(items[0]["lastPrice"])
+        except (ValueError, TypeError):
+            pass
+    return None
+
+
+def _get_coingecko_price(symbol: str) -> Optional[float]:
+    """Fetch current price from CoinGecko for a single symbol."""
+    base = symbol.replace("USDT", "").replace("BUSD", "").replace("USDC", "")
+    cg_id = _CG_MAP.get(base)
+    if not cg_id:
+        return None
+    headers = {}
+    cg_key = os.environ.get("COINGECKO_API_KEY", "")
+    if cg_key:
+        headers["x-cg-demo-api-key"] = cg_key
+    data = _http_json(
+        f"https://api.coingecko.com/api/v3/simple/price?ids={cg_id}&vs_currencies=usd",
+        timeout=15, headers=headers if headers else None,
+    )
+    if data and isinstance(data, dict):
+        usd = data.get(cg_id, {}).get("usd")
+        if usd:
+            return float(usd)
     return None
 
 
@@ -110,15 +181,84 @@ def _is_crypto(symbol: str) -> bool:
     return any(s.endswith(sfx) for sfx in ("USDT", "BUSD", "USDC", "BTC", "ETH"))
 
 
-def get_current_price(symbol: str) -> Optional[float]:
-    """Get current price using best available source."""
+def _compute_consensus(prices_by_source: Dict[str, float]) -> Optional[Dict]:
+    """Compute weighted consensus from multiple source prices.
+
+    Returns dict with 'price', 'confidence', 'sources', 'outliers'.
+    """
+    if not prices_by_source:
+        return None
+    if len(prices_by_source) == 1:
+        source, price = next(iter(prices_by_source.items()))
+        return {'price': price, 'confidence': 0.33, 'sources': 1, 'outliers': []}
+
+    vals = list(prices_by_source.values())
+    sorted_vals = sorted(vals)
+    median_price = sorted_vals[len(sorted_vals) // 2]
+
+    # Flag outliers (>0.5% from median)
+    clean = {s: p for s, p in prices_by_source.items()
+             if abs(p - median_price) / median_price <= OUTLIER_THRESHOLD}
+    outliers = [s for s in prices_by_source if s not in clean]
+
+    if not clean:
+        # All flagged as outliers — fall back to all prices
+        clean = prices_by_source
+
+    consensus_price = sum(clean.values()) / len(clean)
+    confidence = round(len(clean) / 3, 2)  # 0.33 to 1.0
+
+    return {
+        'price': consensus_price,
+        'confidence': confidence,
+        'sources': len(clean),
+        'outliers': outliers,
+    }
+
+
+def get_current_price_with_confidence(symbol: str) -> Optional[Dict]:
+    """Get consensus price from all available sources.
+
+    Returns dict with 'price', 'confidence', 'sources', 'outliers' or None.
+    """
     binance_sym = _normalize_binance_symbol(symbol)
-    # Try Binance first for crypto
-    price = _get_binance_price(binance_sym)
-    if price is not None:
-        return price
-    # Fallback to Yahoo for equities/forex
-    return _get_yahoo_price(symbol)
+    prices_by_source: Dict[str, float] = {}
+
+    # Try all sources
+    if _is_crypto(binance_sym):
+        bp = _get_binance_price(binance_sym)
+        if bp is not None:
+            prices_by_source['binance'] = bp
+
+        byp = _get_bybit_price(binance_sym)
+        if byp is not None:
+            prices_by_source['bybit'] = byp
+
+        cgp = _get_coingecko_price(binance_sym)
+        if cgp is not None:
+            prices_by_source['coingecko'] = cgp
+
+    # Yahoo fallback (works for both crypto and equities)
+    if not prices_by_source:
+        yp = _get_yahoo_price(symbol)
+        if yp is not None:
+            prices_by_source['yahoo'] = yp
+
+    if not prices_by_source:
+        return None
+
+    result = _compute_consensus(prices_by_source)
+    if result and result['outliers']:
+        print(f"  [price] OUTLIER {symbol}: {', '.join(result['outliers'])} "
+              f"deviated >{OUTLIER_THRESHOLD*100}% from median")
+
+    return result
+
+
+def get_current_price(symbol: str) -> Optional[float]:
+    """Backward-compatible: get consensus price as a simple float."""
+    result = get_current_price_with_confidence(symbol)
+    return result['price'] if result else None
 
 
 # ---------------------------------------------------------------------------
@@ -451,15 +591,23 @@ def check_outcomes(outcomes: Dict) -> List[Dict]:
             exits.append(pick)
             continue
 
-        # Fetch current price
-        price = get_current_price(symbol)
-        if price is None:
+        # Fetch current price with confidence
+        price_data = get_current_price_with_confidence(symbol)
+        if price_data is None:
             still_active.append(pick)
             continue
 
-        # Store last checked price
+        price = price_data['price']
+
+        # Store last checked price and confidence metadata
         pick["last_price"] = price
         pick["last_checked"] = now.isoformat()
+        pick["_price_confidence"] = price_data['confidence']
+        pick["_price_sources"] = price_data['sources']
+        if price_data['outliers']:
+            pick["_price_outliers"] = price_data['outliers']
+        if price_data['confidence'] < 0.5:
+            pick["_low_confidence_note"] = "low price confidence — single source only"
 
         # Calculate unrealized PnL for display
         if direction == "LONG":
