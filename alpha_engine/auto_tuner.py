@@ -105,6 +105,11 @@ HARD_DISABLED_STRATEGIES = {
     # --- Added Mar 16 2026: 0% WR confirmed in 273-trade PnL audit ---
     "seasonal_factor_rotation",          # 0/11=0% WR, -1.20% avg, 100% SL_HIT — fundamentally broken
     "community_london_breakout_v2_forex",  # 0/6=0% WR, -0.93% avg, MFE near zero — anti-predictive
+    # --- Added Mar 16 2026: frozen ml_score bug + 0% WR on symbol-by-symbol audit ---
+    "ml_enhanced_BTCUSDT_15m_D_ensemble_stack",  # 0/10=0% WR, shorted BTC 10x with frozen ml_score 0.6794
+    "ml_enhanced_ADAUSDT_15m_D_ensemble_stack",  # 0/10=0% WR, same frozen ensemble bug
+    "ml_enhanced_ETHUSDT_1h_D_ensemble_stack",   # 0/3=0% WR, shorted ETH into bull market
+    "ml_enhanced_ETHUSDT_4h_D_ensemble_stack",   # 0/2=0% WR, contradicted own lightgbm model
     "hurst_regime_momentum",             # 0/1=0% WR, -0.10% PnL — Hurst momentum variant broken
     "market_structure_break",            # 0/1=0% WR, -0.05% PnL — price action false breakouts
     "crypto_breakout_volume",            # 0/1=0% WR, -0.05% PnL — volume breakout unreliable

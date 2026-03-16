@@ -532,6 +532,27 @@ def run_merger(dry_run: bool = False) -> dict:
               f"(collapsed {len(alpha_active_new) - len(deduped_active)} same-symbol duplicates)")
     existing_active.extend(deduped_active)
 
+    # Cleanup: remove pre-existing duplicates in active picks (per symbol+strategy+direction)
+    # Fixes historical 64x FETUSDT + 36x RENDERUSDT duplicate flooding
+    pre_cleanup = len(existing_active)
+    seen_all = {}
+    cleaned_active = []
+    for p in existing_active:
+        key = (p.get("symbol", ""), p.get("strategy", ""), (p.get("direction", "") or "").upper())
+        if key not in seen_all:
+            seen_all[key] = p
+            cleaned_active.append(p)
+        else:
+            # Keep the one with higher elite_score or more recent timestamp
+            existing = seen_all[key]
+            if (p.get("elite_score") or 0) > (existing.get("elite_score") or 0):
+                cleaned_active.remove(existing)
+                cleaned_active.append(p)
+                seen_all[key] = p
+    if len(cleaned_active) < pre_cleanup:
+        print(f"  [CLEANUP] Removed {pre_cleanup - len(cleaned_active)} legacy duplicate active picks")
+    existing_active = cleaned_active
+
     # Score ALL picks (including ml_enhanced) with elite scorer
     try:
         from elite_scorer import enrich_picks_with_elite_score
