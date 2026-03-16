@@ -183,11 +183,27 @@ def cmd_discord():
     discord_main()
 
 
+def cmd_feedback_train():
+    """Train feedback model from closed trade outcomes across all systems."""
+    from .feedback_trainer import run_feedback_training
+    result = run_feedback_training()
+    print(f"\nFeedback training: {result.get('status', 'unknown')}")
+    return result
+
+
+def cmd_feedback_status():
+    """Show feedback model status and performance."""
+    from .feedback_trainer import get_feedback_model_status
+    status = get_feedback_model_status()
+    print(json.dumps(status, indent=2))
+    return status
+
+
 def main():
     """CLI entry point."""
     args = sys.argv[1:] if len(sys.argv) > 1 else ["status"]
     command = args[0].lower()
-    
+
     if command == "train":
         cmd_train(quick=False)
     elif command in ("train-quick", "quick"):
@@ -209,9 +225,13 @@ def main():
     elif command in ("generate-html", "html"):
         from .generate_picks_html import generate_html
         generate_html()
+    elif command in ("feedback-train", "feedback"):
+        cmd_feedback_train()
+    elif command == "feedback-status":
+        cmd_feedback_status()
     else:
         print(f"Unknown command: {command}")
-        print("Available: train, train-quick, train-massive, predict, regime, status, full, live-picks, discord")
+        print("Available: train, train-quick, train-massive, predict, regime, status, full, live-picks, discord, feedback-train, feedback-status")
         sys.exit(1)
 
 

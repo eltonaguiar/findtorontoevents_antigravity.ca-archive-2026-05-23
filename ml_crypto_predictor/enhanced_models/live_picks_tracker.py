@@ -49,6 +49,13 @@ from .feature_engine import build_features
 from .meta_labeler import apply_meta_filter
 import math
 
+# Feedback model integration (learns from closed trade outcomes)
+try:
+    from .feedback_trainer import predict_outcome as feedback_predict
+    HAS_FEEDBACK_MODEL = True
+except ImportError:
+    HAS_FEEDBACK_MODEL = False
+
 
 def _sanitize_features(features_row) -> dict:
     """Convert a feature row (Series/array/dict) to JSON-safe dict (Design 3E)."""
@@ -123,14 +130,14 @@ def save_json(path: Path, data) -> None:
 #   - Reduce MAX_PER_DIRECTION to 3 (was 5 — too much correlated risk)
 #   - Add trend alignment filter (EMA20 vs EMA50 must agree with direction)
 #   - Require HIGH confidence (≥0.70) for 1h picks specifically
-MIN_DIRECTIONAL_CONFIDENCE = 0.65  # v1.3: raised 0.60→0.65 (both directions)
+MIN_DIRECTIONAL_CONFIDENCE = 0.75  # v98.1: raised 0.65→0.75 (0% WR on 149 trades proves 0.65 is too loose)
 MIN_DIRECTIONAL_CONFIDENCE_1H = 0.70  # v1.3: 1h needs higher bar (was 8.3% WR)
 # Fix #2: Minimum SL distance as % of entry price (prevents noise exits)
 MIN_SL_DISTANCE_PCT = 0.008  # v1.3: raised 0.5%→0.8% (ZROUSDT gapped through 0.5%)
 # Fix #4: Max concurrent picks per direction to avoid correlated risk
-MAX_PER_DIRECTION = 999  # TESTING SPRINT: was 3, uncapped
+MAX_PER_DIRECTION = 3  # v98.1: RE-ENABLED (was 999 "testing sprint" — 0% WR on 149 trades proves uncapped is catastrophic)
 # Fix #6: Daily loss circuit breaker — stop after N consecutive losses
-MAX_CONSECUTIVE_LOSSES = 999  # TESTING SPRINT: was 4, disabled circuit breaker for evaluation
+MAX_CONSECUTIVE_LOSSES = 4  # v98.1: RE-ENABLED (was 999 — no circuit breaker = unbounded losses)
 # Fix #7: Pair blacklist — pairs with consistently bad results
 PAIR_BLACKLIST_THRESHOLD = -2.0  # v1.3: tightened -3%→-2% (faster blacklist)
 # Fix #8: Prefer A/B test winner model
@@ -486,6 +493,25 @@ def generate_predictions() -> list:
                 "fear_greed": fear_greed.get("value", None) if isinstance(fear_greed, dict) else fear_greed,
                 "btc_regime": "bearish" if btc_regime_bearish else "neutral",
             }
+
+            # FEEDBACK FILTER: Use outcome model trained on 755+ closed trades
+            # to predict whether this type of trade historically wins
+            feedback_win_prob = None
+            if HAS_FEEDBACK_MODEL:
+                try:
+                    fb_prob, fb_should_trade = feedback_predict(prediction)
+                    feedback_win_prob = round(fb_prob, 4)
+                    prediction["feedback_win_prob"] = feedback_win_prob
+                    if not fb_should_trade:
+                        print(f"    [FEEDBACK FILTER] {pair} {tf_name} {direction} "
+                              f"blocked by outcome model (win_prob={fb_prob:.3f})")
+                        reasons.append(f"BLOCKED by feedback model (win_prob={fb_prob:.2f})")
+                        continue
+                    else:
+                        reasons.append(f"Feedback model: {fb_prob:.0%} win probability")
+                except Exception as e:
+                    print(f"    [FEEDBACK] Error: {e}")
+
             predictions.append(prediction)
             time.sleep(0.05)  # Rate limit
 

@@ -2,10 +2,10 @@ name: Enhanced ML Crypto — Train & Predict
 # Multi-model A/B testing pipeline for 30 crypto pairs × 5 timeframes
 
 on:
-  # DISABLED 2026-03-16: ml_crypto_pred_v12 blocked (36.8% WR, 117 trades, -32% PnL, PF 0.55). Stale 22 days.
-  # schedule:
-  #   - cron: '0 2 * * *'
-  #   - cron: '0 */4 * * *'
+  # RE-ENABLED 2026-03-16: circuit breakers restored, confidence 0.75, train-first approach
+  schedule:
+    - cron: '0 2 * * *'       # Daily retrain at 2 AM UTC
+    - cron: '0 */6 * * *'     # Predict every 6h (was 4h — reduced until WR improves)
   workflow_dispatch:
     inputs:
       mode:
@@ -100,6 +100,14 @@ jobs:
             # Non-predict modes (train, train-quick, full, regime, status) pass through unchanged
             echo "mode=$REQUESTED" >> $GITHUB_OUTPUT
           fi
+
+      - name: Retrain feedback model (learns from closed trades)
+        env:
+          PYTHONIOENCODING: utf-8
+          PYTHONPATH: ${{ github.workspace }}
+        run: |
+          echo "Training feedback model from closed trade outcomes..."
+          python -m ml_crypto_predictor.enhanced_models.feedback_trainer || echo "Feedback training skipped"
 
       - name: Run enhanced ML pipeline
         env:
