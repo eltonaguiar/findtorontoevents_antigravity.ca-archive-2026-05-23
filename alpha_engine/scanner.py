@@ -153,6 +153,12 @@ try:
 except ImportError:
     UNTAPPED_STRATEGIES = {}
 
+# COT Positioning: CFTC commercial positioning for forex (55-62% WR, free data)
+try:
+    from cot_positioning import COT_STRATEGIES
+except ImportError:
+    COT_STRATEGIES = {}
+
 
 VERSION = "1.5"
 STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES)
@@ -904,6 +910,9 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     # Untapped: Google Trends contrarian, rare high-WR signals
     if strategy_filter in ("all", "crypto") and UNTAPPED_STRATEGIES:
         strategies.update(UNTAPPED_STRATEGIES)
+    # COT: CFTC positioning for forex (weekly, extreme = signal)
+    if strategy_filter in ("all", "forex") and COT_STRATEGIES:
+        strategies.update(COT_STRATEGIES)
 
     # Load disabled strategies and direction restrictions from auto-tuner
     disabled = set()
