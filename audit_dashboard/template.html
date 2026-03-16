@@ -448,6 +448,7 @@ a:hover { text-decoration: underline; }
   <select id="f-tp-rem"><option value="">All</option><option value="30">≤ 30%</option><option value="50">≤ 50%</option><option value="70">≤ 70%</option></select>
   <label>Conflicts:</label>
   <select id="f-conflicts"><option value="">Show All</option><option value="no-conflict">No Conflicts Only</option><option value="conflict-only">Conflicts Only</option></select>
+  <select id="f-timeframe"><option value="">All Timeframes</option><option value="SCALP">Scalp (&lt;4h)</option><option value="INTRADAY">Intraday (4-24h)</option><option value="SWING">Swing (1-7d)</option><option value="POSITION">Position (7d+)</option></select>
   <label>Sort:</label>
   <select id="f-sort"><option value="">Default (Time)</option><option value="score_desc">Score ↓ (Best first)</option><option value="pnl_pct_desc">PnL % ↓</option><option value="pnl_pct_asc">PnL % ↑</option><option value="confidence_desc">Confidence ↓</option><option value="tp_remaining_pct_asc">TP Remaining ↑ (closest first)</option><option value="age_hours_asc">Newest first</option><option value="age_hours_desc">Oldest first</option></select>
   <button id="btn-best-fresh" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Best available picks — highest score, recent, good confidence">🔥 Best Picks</button>
@@ -1201,6 +1202,7 @@ function renderSummary() {
     if (hasFilters) {
       const tags = [];
       if (window._provenOnlyFilter) tags.push('<span class="filter-tag" style="background:#22c55e;color:#000">★ Proven Only</span>');
+      if (f.timeframe) tags.push('<span class="filter-tag">TF=' + f.timeframe + '</span>');
       if (f.asset) tags.push('<span class="filter-tag">' + f.asset + '</span>');
       if (f.system) tags.push('<span class="filter-tag">' + f.system.replace(/_/g,' ') + '</span>');
       if (f.dir) tags.push('<span class="filter-tag">' + f.dir + '</span>');
@@ -1256,9 +1258,11 @@ function getFilters() {
     tpRem: el('f-tp-rem').value,
     sort: el('f-sort').value,
     conflicts: el('f-conflicts').value,
+    timeframe: el('f-timeframe') ? el('f-timeframe').value : '',
   };
 }
 function matchFilter(pick, f) {
+  if (f.timeframe && (pick.trade_timeframe||'').toUpperCase() !== f.timeframe) return false;
   if (f.asset && pick.asset_class !== f.asset) return false;
   if (f.system && pick.source_system !== f.system) return false;
   if (f.status && pick.status !== f.status) return false;
@@ -1594,6 +1598,11 @@ function picksTable(picks, cols) {
         return `<td class="num" style="position:relative"><span class="score-badge" style="display:inline-flex;align-items:center;gap:3px;background:${color}22;border:1px solid ${color};border-radius:12px;padding:2px 8px;font-weight:700;color:${color};cursor:help;font-size:12px">${s}<span style="font-size:10px;opacity:0.8">${grade}</span>${tierBadge}${warnIcon}${coinFlipWarn}</span>${analyzeBtn}<div class="score-tip" style="display:none;position:absolute;z-index:100;top:100%;left:0;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 12px;min-width:220px;box-shadow:0 4px 12px rgba(0,0,0,0.5)">${tooltip}</div></td>`;
       }
       if (c.key === 'strategy') return `<td>${stratTooltipHtml(v, stratLookup)}</td>`;
+      if (c.key === 'trade_timeframe') {
+        const tfMap = {SCALP:{c:'#f472b6',l:'S',t:'Scalp (<4h)'},INTRADAY:{c:'#60a5fa',l:'I',t:'Intraday (4-24h)'},SWING:{c:'#fbbf24',l:'W',t:'Swing (1-7d)'},POSITION:{c:'#a78bfa',l:'P',t:'Position (7d+)'}};
+        const tf = tfMap[(v||'').toUpperCase()] || {c:'#9ca3af',l:'?',t:v||'unknown'};
+        return `<td><span style="display:inline-block;font-size:9px;font-weight:700;background:${tf.c}22;color:${tf.c};border:1px solid ${tf.c}55;border-radius:3px;padding:0 4px;cursor:help;white-space:nowrap" title="${tf.t}">${tf.l}</span></td>`;
+      }
       if (c.key === 'asset_class') return `<td>${acBadge(v)}</td>`;
       if (c.key === 'direction') return `<td>${dirBadge(v)}</td>`;
       if (c.key === 'entry_type') {
@@ -1714,6 +1723,7 @@ const allActiveCols = [
   {key:'direction',label:'Dir', default:true},
   {key:'source_system',label:'System', default:true},
   {key:'strategy',label:'Strategy', default:true},
+  {key:'trade_timeframe',label:'TF', default:true},
   {key:'entry_price',label:'Entry', default:true},
   {key:'entry_type',label:'Order', default:false},
   {key:'take_profit',label:'TP', default:true},
@@ -3370,7 +3380,7 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
 
 // ── Filter events ──
 function onFilterChange() { renderSummary(); renderPicks(); }
-['f-asset', 'f-system', 'f-status', 'f-dir', 'f-pnl', 'f-conf', 'f-age', 'f-tp-rem', 'f-sort', 'f-conflicts'].forEach(id => {
+['f-asset', 'f-system', 'f-status', 'f-dir', 'f-pnl', 'f-conf', 'f-age', 'f-tp-rem', 'f-sort', 'f-conflicts', 'f-timeframe'].forEach(id => {
   el(id).addEventListener('change', onFilterChange);
 });
 el('f-search').addEventListener('input', onFilterChange);
@@ -3387,7 +3397,7 @@ el('btn-refresh').addEventListener('click', () => {
 el('btn-best-fresh').addEventListener('click', () => {
   // Clear all filters — let trust tier scoring do the heavy lifting
   window._provenOnlyFilter = false;
-  ['f-pnl','f-conf','f-age','f-tp-rem','f-dir','f-asset','f-system','f-status','f-conflicts'].forEach(id => el(id).value = '');
+  ['f-pnl','f-conf','f-age','f-tp-rem','f-dir','f-asset','f-system','f-status','f-conflicts','f-timeframe'].forEach(id => el(id).value = '');
   el('f-search').value = '';
   el('f-sort').value = 'score_desc';
   // Only apply light filters: age <= 48h (stale picks are useless)
@@ -3425,7 +3435,7 @@ el('btn-strong-picks').addEventListener('click', () => {
 // ── Proven Picks preset — only picks from PROVEN systems ──
 el('btn-proven-picks').addEventListener('click', () => {
   // Clear all filters first
-  ['f-pnl','f-conf','f-age','f-tp-rem','f-dir','f-asset','f-system','f-status','f-conflicts'].forEach(id => el(id).value = '');
+  ['f-pnl','f-conf','f-age','f-tp-rem','f-dir','f-asset','f-system','f-status','f-conflicts','f-timeframe'].forEach(id => el(id).value = '');
   el('f-search').value = '';
   el('f-sort').value = 'score_desc';
   el('f-age').value = '48';
@@ -3442,7 +3452,7 @@ el('btn-proven-picks').addEventListener('click', () => {
 // ── Clear All filters ──
 el('btn-clear-filters').addEventListener('click', () => {
   window._provenOnlyFilter = false;
-  ['f-asset','f-system','f-status','f-dir','f-pnl','f-conf','f-age','f-tp-rem','f-sort','f-conflicts'].forEach(id => {
+  ['f-asset','f-system','f-status','f-dir','f-pnl','f-conf','f-age','f-tp-rem','f-sort','f-conflicts','f-timeframe'].forEach(id => {
     el(id).value = '';
   });
   el('f-search').value = '';

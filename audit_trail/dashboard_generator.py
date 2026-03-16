@@ -24,6 +24,10 @@ from collections import defaultdict
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
+# Trade timeframe classification
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from cross_aggregation.timeframe_classifier import classify_timeframe
+
 ROOT = Path(__file__).resolve().parent.parent
 LOCK_FILE = ROOT / "audit_trail" / "data" / ".generator.lock"
 MAX_CLOSED_PICKS = 2000  # Show more closed picks (payload is ~600KB, well under 2MB)
@@ -299,18 +303,24 @@ def _health_score(entry: dict) -> str:
 def _detect_conflicts(active_picks: list) -> list:
     """Detect symbols with conflicting LONG+SHORT active picks.
 
-    Enhanced with trust-weighted resolution: each conflict now includes
-    a recommended direction based on the system trust registry.
+    Enhanced with trust-weighted resolution and timeframe-aware filtering:
+    picks on different trade horizons (e.g., SCALP SHORT + SWING LONG) are
+    tagged as cross-timeframe non-conflicts rather than true conflicts.
     """
     from collections import defaultdict
-    by_symbol = defaultdict(lambda: {"LONG": [], "SHORT": [], "strategies": []})
+    from cross_aggregation.timeframe_classifier import is_real_conflict as _is_tf_conflict
+
+    by_symbol = defaultdict(lambda: {"LONG": [], "SHORT": [], "strategies": [],
+                                      "long_timeframes": [], "short_timeframes": []})
     for p in active_picks:
         sym = _normalize_symbol(p.get("symbol", ""))
         d = p.get("direction", "")
         sys_name = p.get("source_system", "unknown")
+        tf = p.get("trade_timeframe", "SWING")
         if sym and d in ("LONG", "SHORT"):
             by_symbol[sym][d].append(sys_name)
             by_symbol[sym]["strategies"].append(p.get("strategy", "unknown"))
+            by_symbol[sym][f"{d.lower()}_timeframes"].append(tf)
 
     conflicts = []
     for sym, info in by_symbol.items():
@@ -323,6 +333,14 @@ def _detect_conflicts(active_picks: list) -> list:
             short_tiers = [get_tier(s) for s in info["SHORT"]]
             long_weight = sum(get_vote_weight(s) for s in info["LONG"])
             short_weight = sum(get_vote_weight(s) for s in info["SHORT"])
+
+            # Timeframe-aware conflict classification
+            # Check if ANY long vs short pair is on a similar timeframe
+            long_tfs = set(info["long_timeframes"])
+            short_tfs = set(info["short_timeframes"])
+            has_real_tf_conflict = any(
+                _is_tf_conflict(ltf, stf) for ltf in long_tfs for stf in short_tfs
+            )
 
             conflicts.append({
                 "symbol": sym,
@@ -340,6 +358,15 @@ def _detect_conflicts(active_picks: list) -> list:
                 "short_tiers": short_tiers[:5],
                 "long_weight": round(long_weight, 1),
                 "short_weight": round(short_weight, 1),
+                # Timeframe conflict classification
+                "is_real_conflict": has_real_tf_conflict,
+                "long_timeframes": sorted(long_tfs),
+                "short_timeframes": sorted(short_tfs),
+                "conflict_note": (
+                    "Same/adjacent timeframe — genuine direction conflict"
+                    if has_real_tf_conflict else
+                    f"Cross-timeframe: LONG={'/'.join(sorted(long_tfs))} vs SHORT={'/'.join(sorted(short_tfs))} — may coexist"
+                ),
             })
     return conflicts
 
@@ -744,6 +771,7 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "rr_ratio": round(abs(tp_val - entry_val) / abs(entry_val - sl_val), 2)
             if entry_val and tp_val and sl_val and abs(entry_val - sl_val) > 0
             else None,
+        "trade_timeframe": classify_timeframe(raw, source_system),
     }
 
 
