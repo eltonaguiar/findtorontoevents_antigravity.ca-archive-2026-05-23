@@ -1557,6 +1557,10 @@ def collect_system_stats(active, closed):
         avg_loss = round(abs(s["loss_pnl"]) / s["losses"], 2) if s["losses"] > 0 else 0
         pf = round(s["win_pnl"] / abs(s["loss_pnl"]), 2) if s["loss_pnl"] < 0 else None
         expectancy = round((wr / 100 * avg_win) - ((1 - wr / 100) * avg_loss), 2) if total > 0 else 0
+        # Common Sense Ratio: (WR × AvgWin) / (LR × AvgLoss) — >1 profitable, >2 strong, >3 excellent
+        csr = None
+        if total >= 5 and s["wins"] > 0 and s["losses"] > 0 and avg_loss > 0:
+            csr = round((wr / 100 * avg_win) / ((1 - wr / 100) * avg_loss), 2)
         # Max drawdown from cumulative PnL series
         max_dd = 0.0
         if s["pnl_series"]:
@@ -1624,6 +1628,7 @@ def collect_system_stats(active, closed):
             "gross_loss": round(s["loss_pnl"], 2),
             "profit_factor": pf,
             "expectancy": expectancy,
+            "common_sense_ratio": csr,
             "max_drawdown": round(max_dd, 2),
             "calmar_ratio": calmar,
             "recovery_factor": recovery_factor,
@@ -2212,6 +2217,8 @@ def collect_strategy_leaderboard(active, closed):
                 s["_win_pnl"] = sum(_float(t.get("pnlPct", 0)) for t in cp if _float(t.get("pnlPct", 0)) > 0)
                 s.setdefault("_loss_pnl", 0.0)
                 s["_loss_pnl"] = sum(_float(t.get("pnlPct", 0)) for t in cp if _float(t.get("pnlPct", 0)) < 0)
+                # Collect individual PnL values for omega/tail ratio computation
+                _strat_picks[name] = [_float(t.get("pnlPct", t.get("pnl_pct", 0))) for t in cp]
             s["systems"].add("kimi_competition")
             s["portfolio_type"] = s.get("portfolio_type") or "kimi"
             s["drought_scans"] = algo.get("droughtScans", 0)
@@ -2262,7 +2269,40 @@ def collect_strategy_leaderboard(active, closed):
         s["fwd_pf"] = round(win_pnl / abs(loss_pnl), 2) if loss_pnl < 0 else None
         wr_frac = s["fwd_wr"] / 100 if s["fwd_wr"] is not None else 0
         s["fwd_expectancy"] = round((wr_frac * s["fwd_avg_win"]) - ((1 - wr_frac) * s["fwd_avg_loss"]), 2) if total_fwd > 0 else None
+        # Common Sense Ratio: (WR × AvgWin) / (LR × AvgLoss)
+        s["fwd_csr"] = None
+        if total_fwd >= 5 and s["fwd_wins"] > 0 and s["fwd_losses"] > 0 and s["fwd_avg_loss"] > 0:
+            s["fwd_csr"] = round((wr_frac * s["fwd_avg_win"]) / ((1 - wr_frac) * s["fwd_avg_loss"]), 2)
         s["fwd_max_dd"] = s.pop("_max_dd", 0.0)
+
+        # Omega Ratio and Tail Ratio (require 5+ closed trades with PnL series)
+        pnl_series = _strat_picks.get(name, [])
+        if len(pnl_series) >= 5:
+            # Omega Ratio: sum of gains above threshold(0) / sum of losses below threshold(0)
+            gains_sum = sum(p for p in pnl_series if p > 0)
+            losses_sum = sum(-p for p in pnl_series if p < 0)  # positive value
+            s["omega_ratio"] = round(gains_sum / losses_sum, 2) if losses_sum > 0 else None
+
+            # Tail Ratio: 95th pctile of positive returns / abs(5th pctile of negative returns)
+            positive_returns = sorted([p for p in pnl_series if p > 0])
+            negative_returns = sorted([p for p in pnl_series if p < 0])
+            if len(positive_returns) >= 2 and len(negative_returns) >= 2:
+                # Percentile using linear interpolation (stdlib, no numpy)
+                def _percentile(sorted_data, pct):
+                    n = len(sorted_data)
+                    k = (pct / 100.0) * (n - 1)
+                    f = int(k)
+                    c = f + 1 if f + 1 < n else f
+                    d = k - f
+                    return sorted_data[f] + d * (sorted_data[c] - sorted_data[f])
+                p95_win = _percentile(positive_returns, 95)
+                p5_loss = abs(_percentile(negative_returns, 5))
+                s["tail_ratio"] = round(p95_win / p5_loss, 2) if p5_loss > 0 else None
+            else:
+                s["tail_ratio"] = None
+        else:
+            s["omega_ratio"] = None
+            s["tail_ratio"] = None
 
         # Sample quality label
         if s["fwd_trades"] >= 20:
@@ -3231,6 +3271,78 @@ def generate():
     else:
         mercury_net_sharpe_annual = None
 
+    # ── Sortino Ratio ──
+    # (mean_daily_return - risk_free) / downside_deviation, annualized * sqrt(252)
+    sortino_ratio = None
+    sortino_ratio_annual = None
+    if len(daily_pnl) >= 2:
+        daily_vals_s = [v for _, v in sorted(daily_pnl.items())]
+        mean_daily_s = sum(daily_vals_s) / len(daily_vals_s)
+        risk_free_daily = 0.0001  # ~3.65% annual / 252 days, in pct terms ~0.01%
+        downside_sq = [min(0, r - risk_free_daily) ** 2 for r in daily_vals_s]
+        downside_dev = math.sqrt(sum(downside_sq) / len(downside_sq)) if downside_sq else 0
+        if downside_dev > 0:
+            sortino_ratio = round((mean_daily_s - risk_free_daily) / downside_dev, 4)
+            sortino_ratio_annual = round(sortino_ratio * math.sqrt(252), 2)
+        else:
+            sortino_ratio = 0.0
+            sortino_ratio_annual = 0.0
+
+    # ── Calmar Ratio ──
+    # annualized_return / max_drawdown (from rolling DD already computed)
+    calmar_ratio = None
+    if len(daily_pnl) >= 2:
+        daily_vals_c = [v for _, v in sorted(daily_pnl.items())]
+        total_return_c = sum(daily_vals_c)
+        trading_days_c = len(daily_vals_c)
+        annualized_return_c = total_return_c * (252 / trading_days_c) if trading_days_c > 0 else 0
+        # Compute max drawdown from cumulative daily P&L
+        cum_c = 0.0
+        peak_c = 0.0
+        max_dd_c = 0.0
+        for v in daily_vals_c:
+            cum_c += v
+            if cum_c > peak_c:
+                peak_c = cum_c
+            dd_c = peak_c - cum_c
+            if dd_c > max_dd_c:
+                max_dd_c = dd_c
+        if max_dd_c > 0:
+            calmar_ratio = round(annualized_return_c / max_dd_c, 2)
+        elif annualized_return_c > 0:
+            calmar_ratio = 99.0  # No drawdown, positive return
+        else:
+            calmar_ratio = 0.0
+
+    # ── Backtest-Forward Correlation ──
+    # Compute correlation between backtest WR and forward WR across strategies
+    bt_fwd_correlation = None
+    bt_fwd_n = 0
+    try:
+        bt_wrs = []
+        fwd_wrs = []
+        for entry in bt_vs_fwd:
+            bw = entry.get("bt_wr")
+            fw = entry.get("fwd_wr")
+            if bw is not None and fw is not None:
+                bt_wrs.append(bw)
+                fwd_wrs.append(fw)
+        bt_fwd_n = len(bt_wrs)
+        if bt_fwd_n >= 3:
+            # Pearson correlation
+            mean_bt = sum(bt_wrs) / bt_fwd_n
+            mean_fw = sum(fwd_wrs) / bt_fwd_n
+            cov = sum((b - mean_bt) * (f - mean_fw) for b, f in zip(bt_wrs, fwd_wrs))
+            var_bt = sum((b - mean_bt) ** 2 for b in bt_wrs)
+            var_fw = sum((f - mean_fw) ** 2 for f in fwd_wrs)
+            denom = math.sqrt(var_bt * var_fw)
+            if denom > 0:
+                bt_fwd_correlation = round(cov / denom, 3)
+            else:
+                bt_fwd_correlation = 0.0
+    except Exception:
+        pass
+
     # Signal-to-trade ratio: total signals seen vs trades taken
     # Count all picks (active + closed including expired) as "signals seen"
     total_signals_seen = len(active) + len(all_closed_including_expired)
@@ -3264,6 +3376,9 @@ def generate():
              mercury_daily_vol or 0, mercury_net_sharpe or 0, mercury_net_sharpe_annual or 0,
              mercury_rolling_30d_dd if mercury_rolling_30d_dd is not None else "N/A",
              mercury_signal_to_trade if mercury_signal_to_trade is not None else "N/A")
+    log.info("  Sortino=%.2f (annual=%.2f), Calmar=%.2f, BT/FWD corr=%s (n=%d)",
+             sortino_ratio or 0, sortino_ratio_annual or 0, calmar_ratio or 0,
+             bt_fwd_correlation if bt_fwd_correlation is not None else "N/A", bt_fwd_n)
 
     # Asset class breakdown
     ac_breakdown = {}
@@ -3470,6 +3585,13 @@ def generate():
             "signal_to_trade_pct": mercury_signal_to_trade,
             "regime_win_rates": regime_wr if regime_wr else None,
             "daily_pnl_days": len(daily_pnl),
+            # Sortino & Calmar ratios
+            "sortino_ratio": sortino_ratio,
+            "sortino_ratio_annual": sortino_ratio_annual,
+            "calmar_ratio": calmar_ratio,
+            # Backtest-forward correlation
+            "bt_fwd_correlation": bt_fwd_correlation,
+            "bt_fwd_correlation_n": bt_fwd_n,
         },
         "systems": systems,
         "picks": {

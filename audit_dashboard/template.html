@@ -1264,6 +1264,35 @@ function renderSummary() {
     });
   }
 
+  // ── Sortino Ratio card ──
+  const mSortino = s.sortino_ratio;
+  const mSortinoAnnual = s.sortino_ratio_annual;
+  mercuryCards.push({
+    label: 'Sortino',
+    value: mSortino != null ? fmt(mSortino, 4) + (mSortinoAnnual != null ? ' (' + fmt(mSortinoAnnual, 2) + ' ann.)' : '') : '\u2014',
+    cls: mSortinoAnnual != null ? (mSortinoAnnual >= 1.5 ? 'positive' : (mSortinoAnnual >= 1.0 ? '' : 'negative')) : '',
+    tip: 'Sortino ratio: like Sharpe but only penalizes downside volatility. Better for crypto where upside vol is desirable. >1.0 good, >1.5 excellent (annualized). KIMI Claw weights this at 20%.'
+  });
+
+  // ── Calmar Ratio card ──
+  const mCalmar = s.calmar_ratio;
+  mercuryCards.push({
+    label: 'Calmar',
+    value: mCalmar != null ? fmt(mCalmar, 2) : '\u2014',
+    cls: mCalmar != null ? (mCalmar >= 3.0 ? 'positive' : (mCalmar >= 1.0 ? '' : 'negative')) : '',
+    tip: 'Calmar ratio: annualized return / max drawdown. Measures return per unit of drawdown pain. >1.0 good, >3.0 excellent.'
+  });
+
+  // ── Backtest-Forward Correlation card ──
+  const mBtFwdCorr = s.bt_fwd_correlation;
+  const mBtFwdN = s.bt_fwd_correlation_n || 0;
+  mercuryCards.push({
+    label: 'BT/FWD Corr',
+    value: mBtFwdCorr != null ? fmt(mBtFwdCorr, 3) + ' (n=' + mBtFwdN + ')' : (mBtFwdN < 3 ? '<3 strats' : '\u2014'),
+    cls: mBtFwdCorr != null ? (mBtFwdCorr >= 0.5 ? 'positive' : 'negative') : 'negative',
+    tip: 'Pearson correlation between backtest win rates and forward win rates across ' + mBtFwdN + ' strategies. Backtest predicts ' + (mBtFwdCorr != null ? Math.round(mBtFwdCorr * mBtFwdCorr * 100) + '%' : '?%') + ' of forward performance (R\u00b2). Low correlation = backtest overfitting warning.'
+  });
+
   var mercuryHtml = '';
   if (mercuryCards.length > 0) {
     mercuryHtml = '<div style="width:100%;border-top:1px solid rgba(139,92,246,0.3);margin:8px 0;grid-column:1/-1;padding-top:4px"><span style="color:#a78bfa;font-size:11px;font-weight:600">MERCURY VALIDATION</span></div>';
@@ -3554,6 +3583,8 @@ function renderLeaderboard() {
         <td class="num">${r.fwd_trades || '\u2014'}${sqBadge}</td>
         <td class="num ${fwdPnlCls}">${r.fwd_total_pnl ? fmtPct(r.fwd_total_pnl) : '\u2014'}</td>
         <td class="num" style="color:${(r.fwd_pf||0)>=1?'var(--green)':'var(--red)'}">${r.fwd_pf != null ? fmt(r.fwd_pf, 2) : '\u2014'}</td>
+        <td class="num" style="color:${r.omega_ratio!=null?((r.omega_ratio>=2?'var(--green)':r.omega_ratio>=1?'var(--yellow)':'var(--red)')):'var(--text-dim)'}">${r.omega_ratio != null ? fmt(r.omega_ratio, 2) : '\u2014'}</td>
+        <td class="num" style="color:${r.tail_ratio!=null?(r.tail_ratio>=1?'var(--green)':'var(--red)'):'var(--text-dim)'}">${r.tail_ratio != null ? fmt(r.tail_ratio, 2) : '\u2014'}</td>
         <td class="num" style="color:${(r.fwd_expectancy||0)>=0?'var(--green)':'var(--red)'}">${r.fwd_expectancy != null ? (r.fwd_expectancy>=0?'+':'')+fmt(r.fwd_expectancy, 2)+'%' : '\u2014'}</td>
         <td class="num pnl-neg">${r.fwd_max_dd ? '-'+fmt(r.fwd_max_dd,1)+'%' : '\u2014'}</td>
         <td class="num ${decayCls}">${r.decay != null ? (r.decay >= 0 ? '+' : '') + fmt(r.decay) + '%' : '\u2014'}</td>
@@ -3596,6 +3627,8 @@ function renderLeaderboard() {
           <option value="fwd_wr:desc">FWD WR ↓</option>
           <option value="fwd_total_pnl:desc">FWD PnL ↓</option>
           <option value="fwd_pf:desc">Profit Factor ↓</option>
+          <option value="omega_ratio:desc">Omega Ratio ↓</option>
+          <option value="tail_ratio:desc">Tail Ratio ↓</option>
           <option value="fwd_expectancy:desc">Expectancy ↓</option>
           <option value="bt_wr:desc">BT WR ↓</option>
           <option value="bt_sharpe:desc">BT Sharpe ↓</option>
@@ -3621,6 +3654,8 @@ function renderLeaderboard() {
         <th data-sort="fwd_trades" class="num col-tip" data-tip="FWD Trades = Number of forward/paper trades on real market data.">FWD Trades${sa('fwd_trades')}</th>
         <th data-sort="fwd_total_pnl" class="num col-tip" data-tip="FWD PnL = Cumulative profit/loss from forward testing.">FWD PnL${sa('fwd_total_pnl')}</th>
         <th data-sort="fwd_pf" class="num col-tip" data-tip="Profit Factor = gross win PnL / gross loss PnL. >1.0 = profitable.">PF${sa('fwd_pf')}</th>
+        <th data-sort="omega_ratio" class="num col-tip" data-tip="Omega Ratio = sum of gains / sum of losses (threshold=0%). >1.0 profitable, >2.0 strong. KIMI Claw weights this at 10% in composite score.">Omega${sa('omega_ratio')}</th>
+        <th data-sort="tail_ratio" class="num col-tip" data-tip="Tail Ratio = 95th pctile of wins / abs(5th pctile of losses). >1.0 = right-skewed (big wins vs small losses). <1.0 = left-skewed (dangerous). KIMI Claw weights this at 10% in composite score.">Tail${sa('tail_ratio')}</th>
         <th data-sort="fwd_expectancy" class="num col-tip" data-tip="Expectancy = expected PnL per trade. THE most important single metric.">Expect.${sa('fwd_expectancy')}</th>
         <th data-sort="fwd_max_dd" class="num col-tip" data-tip="FWD Max DD = Max peak-to-trough drawdown.">Max DD${sa('fwd_max_dd')}</th>
         <th data-sort="decay" class="num col-tip" data-tip="Decay = FWD WR minus BT WR. Positive = better live than backtest.">Decay${sa('decay')}</th>
