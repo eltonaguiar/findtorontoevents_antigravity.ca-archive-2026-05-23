@@ -2163,6 +2163,61 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="audit-dashboard,scoring,battleground,genome,systems" data-category="trading" data-types="feature,fix,improvement">
+  <div class="update-date">Mar 16, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Major</span>
+    System Health Overhaul — Scoring Fixes, Dead System Audit, Multi-Symbol Expansion
+  </div>
+  <div class="update-body">
+    <h4>Scoring Intelligence Overhaul (<a href="https://findtorontoevents.ca/audit/">Audit Dashboard</a>)</h4>
+    <p>Per-symbol analysis of 159 closed trades revealed the system was <strong>overestimating win rates by 35-40 percentage points</strong>. Major corrections applied:</p>
+    <table><tr><th>Fix</th><th>Problem</th><th>Solution</th></tr>
+    <tr><td><strong>PnL Score Floor</strong></td><td>FETUSDT +28.5% PnL scored 2</td><td>Floor: TP HIT=65, >=20%=45, >=10%=30, >=5%=18</td></tr>
+    <tr><td><strong>SL Hit Cap</strong></td><td>SL-breached picks scoring normally</td><td>Capped at 5 + red <code>SL HIT</code> badge</td></tr>
+    <tr><td><strong>TP Hit Badges</strong></td><td>TP-hit picks not marked</td><td>Green <code>TP HIT</code> badge on PnL cell</td></tr>
+    <tr><td><strong>Eliminated Recovery</strong></td><td>+10% PnL but score 0 (eliminated tier)</td><td>Temporary boost to 0.30x for winning picks</td></tr>
+    <tr><td><strong>Coin Flip Fix</strong></td><td>Proven bollinger-squeeze +6.25% flagged COIN FLIP</td><td>PROVEN strats with positive PnL override coin flip</td></tr>
+    </table>
+
+    <h4>Trust Weight Corrections (Per-Symbol Live Data)</h4>
+    <table><tr><th>Strategy</th><th>Old Weight</th><th>New Weight</th><th>Reason</th></tr>
+    <tr><td>drawdown_recovery_rsi_eth</td><td>1.00</td><td>0.50</td><td>Backtest 72.7% but LIVE 25-30%</td></tr>
+    <tr><td>keltner_compression_expansion</td><td>1.00</td><td>0.70</td><td>Backtest 72.9% but LIVE ~40%</td></tr>
+    <tr><td>funding_momentum</td><td>0.80</td><td>0.25</td><td>27.1% WR on 129 trades, -61% PnL</td></tr>
+    <tr><td>multi_period_rsi_confluence_xrp</td><td>0.80</td><td>0.95</td><td>LIVE 50-60% — <strong>best performer</strong></td></tr>
+    </table>
+
+    <h4>System Health Audit — 7 Systems Evaluated</h4>
+    <table><tr><th>System</th><th>Status</th><th>Action</th></tr>
+    <tr><td><code>rl_agent</code></td><td style="color:#ef4444">DECOMMISSIONED</td><td>Workflow disabled, removed from aggregator. Stale since Mar 14.</td></tr>
+    <tr><td><code>audit-trail.html</code></td><td style="color:#f59e0b">FIXED</td><td>Schema mismatch fixed (233 lines). Was showing undefined everywhere.</td></tr>
+    <tr><td><code>genome/dashboard</code></td><td style="color:#f59e0b">FIXED</td><td>Now reads live mutation data (updated hourly) instead of stale Mar 9 files.</td></tr>
+    <tr><td><code>paper_portfolios</code></td><td style="color:#f59e0b">FIXED</td><td>Added "SIMULATED DATA" disclaimer. Prices were from backtests not live market.</td></tr>
+    <tr><td><code>ml_crypto_predictor</code></td><td style="color:#22c55e">PIPELINE CREATED</td><td>New 559-line merger bridges picks into forward validation. Was 0 forward predictions.</td></tr>
+    <tr><td><code>social predictions</code></td><td style="color:#f59e0b">FIXED</td><td>Reddit scraper User-Agent updated (was being blocked). Workflow commit step fixed.</td></tr>
+    <tr><td><code>regime_terminal</code></td><td style="color:#22c55e">HEALTHY</td><td>Running every 30min, no issues.</td></tr>
+    </table>
+
+    <h4>Battleground Multi-Symbol Expansion</h4>
+    <p><strong>Critical gap found:</strong> All 121 battleground strategies were BTC-only, generating 110 correlated daily trades showing fake +124.75% P&L.</p>
+    <ul>
+    <li>Expanded from 3 symbols to <strong>10 major cryptos</strong> (BTC, ETH, SOL, BNB, XRP, DOGE, ADA, AVAX, DOT, LINK)</li>
+    <li>All 121 strategies now scan full symbol universe via <code>_expand_passed_pairs()</code></li>
+    <li>Expected: 10x more diverse signals, better strategy validation, realistic P&L</li>
+    </ul>
+
+    <h4>Dashboard UX Improvements</h4>
+    <ul>
+    <li><strong>Sort arrows</strong> — blue arrows on currently sorted column</li>
+    <li><strong>System/TF header click</strong> — opens filter dropdown</li>
+    <li><strong>Brain panel</strong> — shows PnL Floor Override and SL Hit Cap sections</li>
+    <li><strong>Excel export</strong> — confirmed working (green button)</li>
+    <li><strong>Prices auto-refresh</strong> every 30s from Binance with multi-API failover</li>
+    </ul>
+  </div>
+</div>
+
     <div class="update-entry" style="--dot-color: #3b82f6;" data-tags="audit-dashboard,monitor,live-prices" data-category="trading" data-types="fix,improvement">
   <div class="update-date">Mar 16, 2026</div>
   <div class="update-title">
