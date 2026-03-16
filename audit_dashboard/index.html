@@ -1120,6 +1120,19 @@ async function fetchLivePrices(isAutoRefresh) {
         }
       }
     }
+    // Detect TP/SL hit — mark picks that have reached their targets
+    if (tp && entry && livePrice) {
+      const isLong = (p.direction || '').toUpperCase() !== 'SHORT';
+      const tpHit = isLong ? livePrice >= tp : livePrice <= tp;
+      const slHit = isLong ? livePrice <= sl : livePrice >= sl;
+      if (tpHit) {
+        p._tpHit = true;
+        p._outcomeLabel = 'TP HIT';
+      } else if (sl && slHit) {
+        p._slHit = true;
+        p._outcomeLabel = 'SL HIT';
+      }
+    }
     updated++;
   }
 
@@ -1802,12 +1815,24 @@ const _headerFilterMap = {
   'confidence': { id: 'f-conf', cycle: ['', '0.5', '0.65', '0.75', '0.85'], labels: ['All', '≥0.50', '≥0.65', '≥0.75', '≥0.85'] },
   'asset_class': { id: 'f-asset', cycle: ['', 'CRYPTO', 'FOREX', 'EQUITY'], labels: ['All', 'Crypto', 'Forex', 'Equity'] },
   'score': { id: 'f-sort', cycle: ['', 'score_desc'], labels: ['Default', 'Score ↓'] },
+  'timeframe': { id: 'f-timeframe', cycle: null, focusDropdown: true },
+  'source_system': { id: 'f-system', cycle: null, focusDropdown: true },
 };
 function _headerFilterClick(colKey) {
   const cfg = _headerFilterMap[colKey];
   if (!cfg) return;
   const sel = el(cfg.id);
   if (!sel) return;
+  // For dynamic dropdowns (system, timeframe), open the dropdown instead of cycling
+  if (cfg.focusDropdown) {
+    sel.focus();
+    sel.click();
+    // Scroll filter bar into view
+    sel.scrollIntoView({behavior:'smooth', block:'nearest'});
+    sel.style.outline = '2px solid #60a5fa';
+    setTimeout(() => { sel.style.outline = ''; }, 2000);
+    return;
+  }
   const cur = sel.value;
   const idx = cfg.cycle.indexOf(cur);
   const next = (idx + 1) % cfg.cycle.length;
@@ -1819,6 +1844,11 @@ function _headerFilterLabel(colKey) {
   if (!cfg) return '';
   const sel = el(cfg.id);
   if (!sel || !sel.value) return '';
+  if (cfg.focusDropdown) {
+    // For dynamic dropdowns, show the selected option text
+    const opt = sel.options[sel.selectedIndex];
+    return opt && opt.value ? opt.text : '';
+  }
   const idx = cfg.cycle.indexOf(sel.value);
   return idx > 0 ? cfg.labels[idx] : '';
 }
@@ -1835,12 +1865,17 @@ function picksTable(picks, cols) {
     const filterStyle = isFilterable ? 'cursor:pointer;user-select:none;' : '';
     const filterBadge = activeLabel ? ` <span style="font-size:9px;background:#f59e0b;color:#000;border-radius:3px;padding:0 3px;font-weight:700">${activeLabel}</span>` : '';
     const filterIcon = isFilterable ? ' <span style="font-size:9px;opacity:0.5">▼</span>' : '';
+    // Sort arrow indicator for currently sorted column
+    const isSorted = sortCol === c.key;
+    const sortArrow = isSorted ? ` <span style="font-size:10px;color:#60a5fa">${sortAsc ? '▲' : '▼'}</span>` : '';
     const cls = [numCols.has(c.key) ? 'num' : '', tip ? 'col-tip' : ''].filter(Boolean).join(' ');
     const attrs = [`data-col="${c.key}"`];
     if (cls) attrs.push(`class="${cls}"`);
     if (tip) attrs.push(`data-tip="${tip}"`);
-    if (isFilterable) attrs.push(`onclick="_headerFilterClick('${c.key}')" style="${filterStyle}"`);
-    return `<th ${attrs.join(' ')}>${c.label}${filterIcon}${filterBadge}</th>`;
+    const baseStyle = 'cursor:pointer;user-select:none;';
+    if (isFilterable) attrs.push(`onclick="_headerFilterClick('${c.key}')" style="${baseStyle}"`);
+    else attrs.push(`style="${baseStyle}"`);
+    return `<th ${attrs.join(' ')}>${c.label}${sortArrow}${filterIcon}${filterBadge}</th>`;
   }).join('');
   const rows = picks.map(p => {
     const tds = cols.map(c => {
@@ -1899,7 +1934,7 @@ function picksTable(picks, cols) {
         const dirPenaltyHtml = b.dirPenalty && b.dirPenalty !== 100 ? bar('Regime', b.dirPenalty) + (b.dirPenaltyReason ? `<div style="font-size:9px;color:#f59e0b;margin:1px 4px">${b.dirPenaltyReason}</div>` : '') : '';
         const tooltip = `<div style="min-width:200px">${bar('Strategy',b.strategy||0)}${bar('Signal',b.signal||0)}${bar('Fresh',b.freshness||0)}${bar('Fwd Perf',b.forward||0)}${bar('Consensus',b.consensus||0)}${bar('No-conflict',b.noConflict||0)}${bar('Trust',b.trust||25)}${dirPenaltyHtml}${pnlBoostHtml}${b.insightMult && b.insightMult !== 100 ? bar('Insight',b.insightMult) : ''}${b.regimeAdj && b.regimeAdj !== 100 ? bar('Sentinel',b.regimeAdj) : ''}${csrBarHtml}${b.regimeLabel ? `<div style="font-size:10px;color:#a78bfa;margin:2px 0">Regime: ${b.regimeLabel}</div>` : ''}<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#9ca3af">Strategy: FWD WR ${p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1)+'%' : 'n/a'} | PF ${p.strat_fwd_pf != null ? p.strat_fwd_pf.toFixed(2) : 'n/a'} | ${p.strat_health || 'unknown'}<br>CSR: <span style="color:${csrColor};font-weight:600">${csrVal}</span> (WR\u00d7AvgWin / LR\u00d7AvgLoss)${b.csr != null ? (b.csr > 2 ? ' \u2605 Strong' : b.csr < 0.5 ? ' \u26a0 Weak' : '') : ''}<br>Consensus: ${(p.agreement_count||0)} other system${(p.agreement_count||0)!==1?'s':''} agree</div><div style="margin-top:4px;font-size:10px;color:#9ca3af">Recent PnL: ${p.recent_pnl != null ? fmtPct(p.recent_pnl) : '—'}<br>Recent Max DD: ${p.recent_max_dd != null ? fmt(p.recent_max_dd,1)+'%' : '—'}</div>${allocTierHtml}${trustHtml}${conflictHtml}${memeHtml}</div>`;
         // Conflict warning: coin-flip icon for contested picks + proven opposition warning
-        const coinFlipWarn = ci && p._conflictInfo && p._conflictInfo.myDirCount && p._conflictInfo.opposing ? (() => { const r = p._conflictInfo.myDirCount / (p._conflictInfo.myDirCount + p._conflictInfo.opposing); return r <= 0.55 ? '<span title="\u26d4 COIN FLIP: ' + p._conflictInfo.myDirCount + ' vs ' + p._conflictInfo.opposing + ' systems — do NOT trade this" style="cursor:help;margin-left:2px;font-size:10px">\ud83c\udfb2</span>' : ''; })() : '';
+        const coinFlipWarn = ci && p._conflictInfo && p._conflictInfo.myDirCount && p._conflictInfo.opposing ? (() => { const r = p._conflictInfo.myDirCount / (p._conflictInfo.myDirCount + p._conflictInfo.opposing); if (r > 0.55) return ''; const pickPnl = p.pnl_pct ?? p.unrealized_pnl_pct ?? 0; const isProven = p._signalInsight && p._signalInsight.tier === 'GOLDEN'; if ((isProven && pickPnl >= 3) || pickPnl >= 5) return '<span title="Conflicted (' + p._conflictInfo.myDirCount + ' vs ' + p._conflictInfo.opposing + ') but winning — PROVEN strategy + positive PnL overrides coin flip" style="cursor:help;margin-left:2px;font-size:10px;opacity:0.5">\ud83c\udfb2</span>'; return '<span title="\u26d4 COIN FLIP: ' + p._conflictInfo.myDirCount + ' vs ' + p._conflictInfo.opposing + ' systems — do NOT trade this" style="cursor:help;margin-left:2px;font-size:10px">\ud83c\udfb2</span>'; })() : '';
         const warnIcon = ci && ci.provenOpposing > 0 ? '<span title="Proven system(s) oppose this pick!" style="cursor:help;margin-left:2px">\u26a0\ufe0f</span>' : '';
         const tierBadge = p.trust_tier === 'PROVEN' ? '<span style="font-size:8px;background:#22c55e33;color:#22c55e;border-radius:3px;padding:0 3px;margin-left:2px">P</span>' : p.trust_tier === 'PROBATION' ? '<span style="font-size:8px;background:#ef444433;color:#ef4444;border-radius:3px;padding:0 3px;margin-left:2px">!</span>' : p.trust_tier === 'UNPROVEN' ? '<span style="font-size:8px;background:#ef444433;color:#ef4444;border-radius:3px;padding:0 3px;margin-left:2px;font-weight:700" title="ZERO TRACK RECORD — do not trade">0</span>' : p.trust_tier === 'DEMOTED' ? '<span style="font-size:8px;background:#ef444433;color:#ef4444;border-radius:3px;padding:0 3px;margin-left:2px">\u2716</span>' : '';
         const analyzeBtn = `<span class="ai-analyze-btn" data-pick-id="${p.id || p.symbol + '_' + p.source_system}" title="AI Analysis" style="cursor:pointer;margin-left:3px;font-size:11px;opacity:0.6;transition:opacity 0.2s" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=0.6">🧠</span>`;
@@ -1987,7 +2022,10 @@ function picksTable(picks, cols) {
         }
         // Cap outlier PnL from bad entry prices
         if (pnl != null && Math.abs(pnl) > 500) { pnl = null; }
-        return `<td class="num ${pnlClass(pnl)}">${fmtPct(pnl)}</td>`;
+        // TP/SL hit indicators
+        const tpHitBadge = p._tpHit ? ' <span title="Take Profit HIT! This pick has reached its target. Should be closed as a WIN." style="cursor:help;font-size:10px;background:#22c55e33;color:#22c55e;border:1px solid #22c55e55;border-radius:3px;padding:0 3px;font-weight:700;animation:goldPulse 2s ease-in-out infinite">TP HIT</span>' : '';
+        const slHitBadge = p._slHit ? ' <span title="Stop Loss HIT! This pick has breached its stop. Should be closed as a LOSS." style="cursor:help;font-size:10px;background:#ef444433;color:#ef4444;border:1px solid #ef444455;border-radius:3px;padding:0 3px;font-weight:700">SL HIT</span>' : '';
+        return `<td class="num ${pnlClass(pnl)}">${fmtPct(pnl)}${tpHitBadge}${slHitBadge}</td>`;
       }
       if (c.key === 'confidence') {
         const pct = v != null ? (v * 100).toFixed(0) : null;
@@ -2492,7 +2530,16 @@ function computeScore(p) {
     // agreementRatio=0.9 → score 85
     // agreementRatio=1.0 → score 100 (unanimous)
     if (agreementRatio <= 0.55) {
-      conflictScore = 5; // COIN FLIP — hard floor. 45-55% split = no signal.
+      // COIN FLIP — but soften if this pick is PROVEN and currently winning
+      const pickPnl = p.pnl_pct ?? p.unrealized_pnl_pct ?? 0;
+      const isProvenStrat = !!(p._signalInsight && p._signalInsight.tier === 'GOLDEN');
+      if (isProvenStrat && pickPnl >= 3) {
+        conflictScore = 25; // Proven strategy + winning = not really a coin flip
+      } else if (pickPnl >= 5) {
+        conflictScore = 20; // Market validating this direction despite conflict
+      } else {
+        conflictScore = 5; // True COIN FLIP — hard floor
+      }
     } else {
       conflictScore = Math.round(Math.max(5, (agreementRatio - 0.5) * 200));
     }
@@ -2658,8 +2705,37 @@ function computeScore(p) {
   breakdown.livePnlMult = Math.round(livePnlMult * 100);
   breakdown.livePnlReason = livePnlReason;
 
-  const adjustedTotal = Math.round(afterDecay * (dirPenalty || 1.0) * (entryDrift || 1.0) * (insightMult || 1.0) * (consensusMult || 1.0) * (regimeAdj || 1.0) * (livePnlMult || 1.0));
+  let adjustedTotal = Math.round(afterDecay * (dirPenalty || 1.0) * (entryDrift || 1.0) * (insightMult || 1.0) * (consensusMult || 1.0) * (regimeAdj || 1.0) * (livePnlMult || 1.0));
   breakdown.timeDecay = Math.round(timeDecay * 100);
+
+  // ── PnL Floor: picks proving themselves in real-time deserve a minimum score ──
+  // Without this, a +28% PnL pick scores 2 because trust*insight crushes the base to ~5.
+  // The market is TELLING us this pick is working — trust the price action.
+  // TP-hit picks are confirmed WINS and should score even higher.
+  const effectivePnl = p.pnl_pct ?? p.unrealized_pnl_pct ?? livePnl ?? 0;
+  let pnlFloor = 0;
+  let pnlFloorReason = '';
+  if (p._tpHit) {
+    pnlFloor = 65; pnlFloorReason = 'TP HIT — confirmed winner, minimum score 65';
+  } else if (effectivePnl >= 20) {
+    pnlFloor = 45; pnlFloorReason = `+${effectivePnl.toFixed(1)}% PnL — exceptional price action, floor 45`;
+  } else if (effectivePnl >= 10) {
+    pnlFloor = 30; pnlFloorReason = `+${effectivePnl.toFixed(1)}% PnL — strong price action, floor 30`;
+  } else if (effectivePnl >= 5) {
+    pnlFloor = 18; pnlFloorReason = `+${effectivePnl.toFixed(1)}% PnL — positive momentum, floor 18`;
+  }
+  if (p._slHit) {
+    pnlFloor = 0; pnlFloorReason = '';
+    adjustedTotal = Math.min(adjustedTotal, 5); // SL-hit picks capped at 5
+    breakdown.slHitCap = true;
+  }
+  if (pnlFloor > 0 && adjustedTotal < pnlFloor) {
+    breakdown.pnlFloorApplied = true;
+    breakdown.pnlFloorFrom = adjustedTotal;
+    breakdown.pnlFloorTo = pnlFloor;
+    breakdown.pnlFloorReason = pnlFloorReason;
+    adjustedTotal = pnlFloor;
+  }
 
   return { score: Math.max(0, Math.min(100, adjustedTotal)), breakdown };
 }
@@ -2895,7 +2971,7 @@ function renderPicks() {
       TIER_A_VIABLE:    {label:'A-Viable',     allocation_max:0.30, score_multiplier:0.60, color:'#22c55e', icon:'\u2705', desc:'Strategy shows statistical viability: meets minimum trade count (20+), positive expectancy (WR\u226555%, PF\u22651.5), and passes basic quality gates. Not yet elite but worth allocating to at moderate size (30%).'},
       TIER_B_PROBATION: {label:'B-Probation',  allocation_max:0.15, score_multiplier:0.30, color:'#f97316', icon:'\u26A0\uFE0F', desc:'On notice: strategy has 10+ trades but marginal edge (WR 45-55%). Must improve or face demotion. Reduced allocation (15%).'},
       TIER_C_RECOVERY:  {label:'C-Recovery',   allocation_max:0.05, score_multiplier:0.05, color:'#ef4444', icon:'\u274C', desc:'Last chance: strategy is underperforming (WR 35-45%). Gets 10 more trades to prove itself or faces elimination. Minimal allocation (5%).'},
-      ELIMINATED:       {label:'Eliminated',   allocation_max:0.00, score_multiplier:0.00, color:'#64748b', icon:'\uD83D\uDEAB', desc:'Strategy failed to meet minimum viability thresholds. Zero allocation. Requires walk-forward validation to re-enter as C-Recovery.'}
+      ELIMINATED:       {label:'Eliminated',   allocation_max:0.00, score_multiplier:0.02, color:'#64748b', icon:'\uD83D\uDEAB', desc:'Strategy failed to meet minimum viability thresholds. Near-zero allocation. Requires walk-forward validation to re-enter as C-Recovery.'}
     };
     const _atWr = (fwdWr || 0) / 100;
     const _atTrades = fwdTrades || 0;
@@ -2914,12 +2990,26 @@ function renderPicks() {
         TIER_C_RECOVERY: 'Last chance: 10 trades. WR\u226545% \u2192 B-Probation. WR<35% \u2192 Eliminated.',
         ELIMINATED: 'Walk-forward validation required to re-enter as C-Recovery.'
       }[_tierKey] || '';
+      // Live PnL recovery: if eliminated/C-Recovery strategy's current pick is winning,
+      // temporarily boost toward next tier — market is validating this pick
+      let _effectiveScoreMult = _td.score_multiplier;
+      let _recoveryNote = '';
+      const _currentPnl = p.pnl_pct ?? p.unrealized_pnl_pct ?? 0;
+      if ((_tierKey === 'ELIMINATED' || _tierKey === 'TIER_C_RECOVERY') && _currentPnl >= 5) {
+        if (_currentPnl >= 10) {
+          _effectiveScoreMult = 0.30; // Boost to B-Probation level
+          _recoveryNote = `Live PnL +${_currentPnl.toFixed(1)}% → temporarily boosted to B-level scoring (0.30x)`;
+        } else {
+          _effectiveScoreMult = 0.15; // Partial recovery
+          _recoveryNote = `Live PnL +${_currentPnl.toFixed(1)}% → partial recovery boost (0.15x)`;
+        }
+      }
       p._allocTier = {
         tier: _tierKey, label: _td.label, allocation_max: _td.allocation_max,
-        score_multiplier: _td.score_multiplier, color: _td.color, icon: _td.icon,
+        score_multiplier: _effectiveScoreMult, color: _td.color, icon: _td.icon,
         wr: (_atWr * 100).toFixed(1), trades: _atTrades, pf: _atPf.toFixed(2),
-        promotion_path: _promoPath, desc: _td.desc || '',
-        detail: _td.label + ' \u2014 WR:' + (_atWr*100).toFixed(1) + '%, ' + _atTrades + 't, PF:' + _atPf.toFixed(2) + ' | Max alloc: ' + (_td.allocation_max*100).toFixed(0) + '% | Score mult: ' + (_td.score_multiplier*100).toFixed(0) + '%'
+        promotion_path: _promoPath + (_recoveryNote ? ' | ' + _recoveryNote : ''), desc: _td.desc || '',
+        detail: _td.label + ' \u2014 WR:' + (_atWr*100).toFixed(1) + '%, ' + _atTrades + 't, PF:' + _atPf.toFixed(2) + ' | Max alloc: ' + (_td.allocation_max*100).toFixed(0) + '% | Score mult: ' + (_effectiveScoreMult*100).toFixed(0) + '%' + (_recoveryNote ? ' (' + _recoveryNote + ')' : '')
       };
     }
 
@@ -6929,6 +7019,22 @@ init();
             <span style="font-size:10px;color:${b.dirPenalty > 100 ? '#86efac' : '#fca5a5'}">${b.dirPenaltyReason || ''}</span>
           </div>
         </div>` : ''}
+      </div>` : ''}
+      ${b.pnlFloorApplied ? `<div style="margin-top:10px;border-top:1px solid #334155;padding-top:10px">
+        <div style="font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">PnL Score Floor</div>
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+          <span style="width:130px;font-size:11px;color:#94a3b8;text-align:right">Floor Override</span>
+          <div style="flex:1;display:flex;align-items:center;gap:6px">
+            <span style="font-size:13px;font-weight:700;color:#22c55e">${b.pnlFloorFrom} → ${b.pnlFloorTo}</span>
+            <span style="font-size:10px;color:#86efac">${b.pnlFloorReason || ''}</span>
+          </div>
+        </div>
+      </div>` : ''}
+      ${b.slHitCap ? `<div style="margin-top:10px;border-top:1px solid #334155;padding-top:10px">
+        <div style="display:flex;align-items:center;gap:6px">
+          <span style="font-size:14px">🛑</span>
+          <span style="font-size:12px;font-weight:700;color:#ef4444">SL HIT — Score capped at 5. This pick breached its stop loss.</span>
+        </div>
       </div>` : ''}
     </div>`;
 
