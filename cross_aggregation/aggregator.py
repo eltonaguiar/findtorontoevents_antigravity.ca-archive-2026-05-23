@@ -1362,6 +1362,17 @@ def aggregate() -> List[Dict]:
         if filtered_count > 0:
             print(f"[BETA GATE] Filtered {filtered_count}/{pre_filter_count} picks with beta_score < 40", file=sys.stderr)
 
+    # Phase 3: Dynamic beta threshold — top 20% of picks are "qualified"
+    beta_scores = [p["beta_score"] for p in aggregated if p.get("beta_score") is not None]
+    if len(beta_scores) >= 5:
+        beta_scores_sorted = sorted(beta_scores)
+        percentile_80 = beta_scores_sorted[int(len(beta_scores_sorted) * 0.8)]
+        dynamic_threshold = max(60, min(80, percentile_80))  # clamp between 60-80
+        for p in aggregated:
+            if p.get("beta_score") is not None:
+                p["beta_qualified"] = p["beta_score"] >= dynamic_threshold
+        print(f"[BETA] Dynamic threshold: {dynamic_threshold:.1f} (80th pctl of {len(beta_scores)} picks)", file=sys.stderr)
+
     # ── Correlation / Concentration Gate (Sharpe upgrade Feb 26 2026) ──
     # Sort by agreement_count desc so best consensus picks get through first
     aggregated.sort(key=lambda p: (p.get("agreement_count", 0), p.get("confidence", 0)), reverse=True)
