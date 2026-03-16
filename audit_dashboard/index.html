@@ -488,7 +488,7 @@ a:hover { text-decoration: underline; }
   <label>Conf:</label>
   <select id="f-conf"><option value="">All</option><option value="0.5">≥ 0.50</option><option value="0.65">≥ 0.65</option><option value="0.75">≥ 0.75</option><option value="0.85">≥ 0.85</option></select>
   <label>Age:</label>
-  <select id="f-age"><option value="" selected>All</option><option value="1">≤ 1h</option><option value="4">≤ 4h</option><option value="12">≤ 12h</option><option value="24">≤ 24h</option><option value="48">≤ 48h</option></select>
+  <select id="f-age"><option value="" selected>All</option><option value="1">≤ 1h</option><option value="2">≤ 2h</option><option value="4">≤ 4h</option><option value="12">≤ 12h</option><option value="24">≤ 24h</option><option value="48">≤ 48h</option></select>
   <label>TP Rem:</label>
   <select id="f-tp-rem"><option value="">All</option><option value="30">≤ 30%</option><option value="50">≤ 50%</option><option value="70">≤ 70%</option></select>
   <label>Conflicts:</label>
@@ -499,6 +499,7 @@ a:hover { text-decoration: underline; }
   <button id="btn-best-fresh" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Best available picks — highest score, recent, good confidence">🔥 Best Picks</button>
   <button id="btn-proven-picks" style="background:linear-gradient(135deg,#22c55e,#059669);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Show only picks from PROVEN systems (battleground, alpha_engine, luxalgo, etc.) sorted by score">★ Proven Only</button>
   <button id="btn-strong-picks" style="background:linear-gradient(135deg,#4caf50,#22d3ee);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Currently profitable picks moving toward target">⚡ In Profit</button>
+  <button id="btn-export-excel" style="background:linear-gradient(135deg,#217346,#33a852);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Export filtered active picks to Excel CSV">📊 Export Excel</button>
   <button id="btn-clear-filters" style="background:var(--card);color:var(--text-dim);border:1px solid var(--border);border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:4px;">Clear All</button>
   <span id="active-filter-tags" style="display:none;margin-left:8px;font-size:11px;color:var(--purple);"></span>
   <button id="btn-col-settings" style="background:var(--card);color:var(--cyan);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:14px;cursor:pointer;margin-left:4px;" title="Customize visible columns">&#x2699;</button>
@@ -4042,6 +4043,34 @@ el('btn-clear-filters').addEventListener('click', () => {
   sortCol = null; sortAsc = true;
   renderSummary();
   renderPicks();
+});
+
+// ── Export to Excel (CSV with BOM for Excel compatibility) ──
+el('btn-export-excel').addEventListener('click', () => {
+  const f = getFilters();
+  let picks = (D.picks?.active || []).filter(p => matchFilter(p, f));
+  if (!picks.length) { alert('No picks match current filters.'); return; }
+  const headers = ['Symbol','Direction','System','Strategy','Entry','TP','SL','Confidence','PnL%','Score','Age(h)','Timeframe','Asset Class','Time'];
+  const rows = picks.map(p => {
+    const s = computeScore(p);
+    return [
+      p.symbol, p.direction, p.source_system, p.strategy,
+      p.entry_price, p.take_profit, p.stop_loss,
+      p.confidence != null ? (p.confidence * 100).toFixed(0) + '%' : '',
+      p.pnl_pct != null ? p.pnl_pct.toFixed(2) + '%' : '',
+      s.score, p.age_hours != null ? p.age_hours.toFixed(1) : '',
+      p.timeframe || '', p.asset_class || '',
+      p.timestamp ? new Date(p.timestamp).toLocaleString('en-US', {timeZone:'America/New_York'}) : ''
+    ].map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',');
+  });
+  const csv = '\uFEFF' + headers.join(',') + '\n' + rows.join('\n');
+  const blob = new Blob([csv], {type: 'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `active_picks_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
 });
 
 // ── Column Settings gear icon ──
