@@ -2901,10 +2901,14 @@ def collect_cross_strategy_permutations(active, closed):
             if pick.get("expired_no_pnl") or pick.get("_auto_expired"):
                 continue
             pick_strategy = pick.get("strategy", "")
-            pick_strategies = pick.get("source_strategies", [pick_strategy])
-            if not isinstance(pick_strategies, list):
-                pick_strategies = [pick_strategies]
-            
+            pick_strategies_raw = pick.get("source_strategies", [pick_strategy])
+            if isinstance(pick_strategies_raw, dict):
+                pick_strategies = list(pick_strategies_raw.values())
+            elif isinstance(pick_strategies_raw, list):
+                pick_strategies = [s if isinstance(s, str) else str(s) for s in pick_strategies_raw]
+            else:
+                pick_strategies = [str(pick_strategies_raw)] if pick_strategies_raw else [pick_strategy]
+
             # For solo strategies
             if config["category"] == "trend" and pick_strategy in target_strategies:
                 pnl = pick.get("pnl_pct", 0)
