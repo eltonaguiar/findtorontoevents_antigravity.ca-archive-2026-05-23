@@ -337,9 +337,9 @@
                         <td>$${parseFloat(p.entry_price).toFixed(6)}</td>
                         <td>${p.exit_price ? '$' + parseFloat(p.exit_price).toFixed(6) : '-'}</td>
                         <td class="${pnl >= 0 ? 'pnl-pos' : 'pnl-neg'}">${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}%</td>
-                        <td class="confidence-${p.confidence.toLowerCase()}">${p.confidence}</td>
+                        <td class="confidence-${(p.confidence ?? '').toString().toLowerCase()}">${p.confidence}</td>
                         <td>${p.consensus_count} algos</td>
-                        <td class="status-${p.status.toLowerCase()}">${p.status}</td>
+                        <td class="status-${(p.status ?? '').toString().toLowerCase()}">${p.status}</td>
                         <td class="reason-cell">
                             <div><strong>Signal:</strong> ${p.reason}</div>
                             <div style="margin-top: 5px; color: #666;"><strong>How:</strong> ${howItWorks}</div>
