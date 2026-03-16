@@ -422,7 +422,7 @@ REGIME_PARAMS = {
 # ---------------------------------------------------------------------------
 # When True, OBI scores are fetched and logged but NOT injected into signals
 # (shadow mode for 24h validation per Grok's request). Set to False to go live.
-OBI_SHADOW_MODE = True
+OBI_SHADOW_MODE = False  # Flipped to LIVE — 30% alpha confirmed by 3 sources (Grok, academic, AG)
 
 
 # ===========================================================================

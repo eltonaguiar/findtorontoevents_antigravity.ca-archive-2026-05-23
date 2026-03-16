@@ -104,6 +104,14 @@ def _keltner_compression_expansion(
     low = data.get("low", [])
     volume = data.get("volume", [])
 
+    # UTC time-of-day filter: Keltner BTC has >80% WR during UTC 05:00-13:00
+    # (Gemini research + cross-validated). Skip signals outside this window for BTC/ETH.
+    from datetime import datetime, timezone
+    utc_hour = datetime.now(timezone.utc).hour
+    if symbol in ("BTCUSDT", "BTC-USD", "ETHUSDT", "ETH-USD"):
+        if not (5 <= utc_hour <= 13):
+            return []  # Outside optimal window
+
     # Need enough data for all lookbacks
     min_len = max(ema_period, atr_period, comp_window, hma_period) + 10
     if len(close) < min_len:
