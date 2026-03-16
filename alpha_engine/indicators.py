@@ -398,12 +398,30 @@ def detect_accumulation_phase(close: pd.Series, volume: pd.Series,
 # Additional missing indicators
 # ---------------------------------------------------------------------------
 
+_FNG_CACHE = {"value": 50.0, "fetched_at": 0}
+
 def fear_and_greed_index() -> float:
-    """Placeholder for Fear & Greed Index.
-    In production this would fetch the index from an external API.
-    Returns a neutral value (50.0) indicating balanced market sentiment.
+    """Fetch Fear & Greed Index from alternative.me (free, no API key).
+    Caches for 10 minutes to avoid rate limiting.
+    Falls back to 50.0 if API is unreachable.
     """
-    return 50.0
+    import time
+    now = time.time()
+    if now - _FNG_CACHE["fetched_at"] < 600:  # 10-min cache
+        return _FNG_CACHE["value"]
+    try:
+        import requests
+        r = requests.get("https://api.alternative.me/fng/?limit=1", timeout=5)
+        if r.ok:
+            data = r.json()
+            if data and data.get("data"):
+                val = float(data["data"][0]["value"])
+                _FNG_CACHE["value"] = val
+                _FNG_CACHE["fetched_at"] = now
+                return val
+    except Exception:
+        pass
+    return _FNG_CACHE["value"]
 
 
 def stochastic_rsi(close: pd.Series, period: int = 14, smooth_k: int = 3, smooth_d: int = 3) -> pd.DataFrame:
