@@ -484,11 +484,11 @@ a:hover { text-decoration: underline; }
 </div>
 <div class="filter-bar" id="filter-bar-advanced" style="margin-top:6px;flex-wrap:wrap;">
   <label>PnL:</label>
-  <select id="f-pnl"><option value="">All</option><option value="pos">Profitable (>0%)</option><option value="neg">Losing (<0%)</option><option value="gt5">PnL > 5%</option><option value="gt10">PnL > 10%</option></select>
+  <select id="f-pnl"><option value="">All</option><option value="pos">Profitable (>0%)</option><option value="neg">Losing (<0%)</option><option value="gt2">PnL > 2%</option><option value="gt5">PnL > 5%</option><option value="gt10">PnL > 10%</option><option value="lt-2">PnL < -2%</option><option value="lt-5">PnL < -5%</option></select>
   <label>Conf:</label>
   <select id="f-conf"><option value="">All</option><option value="0.5">≥ 0.50</option><option value="0.65">≥ 0.65</option><option value="0.75">≥ 0.75</option><option value="0.85">≥ 0.85</option></select>
   <label>Age:</label>
-  <select id="f-age"><option value="" selected>All</option><option value="1">≤ 1h</option><option value="4">≤ 4h</option><option value="12">≤ 12h</option><option value="24">≤ 24h</option><option value="48">≤ 48h</option></select>
+  <select id="f-age"><option value="" selected>All</option><option value="1">≤ 1h</option><option value="2">≤ 2h</option><option value="4">≤ 4h</option><option value="12">≤ 12h</option><option value="24">≤ 24h</option><option value="48">≤ 48h</option></select>
   <label>TP Rem:</label>
   <select id="f-tp-rem"><option value="">All</option><option value="30">≤ 30%</option><option value="50">≤ 50%</option><option value="70">≤ 70%</option></select>
   <label>Conflicts:</label>
@@ -1533,8 +1533,11 @@ function matchFilter(pick, f) {
   const pnl = pick.pnl_pct || 0;
   if (f.pnl === 'pos' && pnl <= 0) return false;
   if (f.pnl === 'neg' && pnl >= 0) return false;
+  if (f.pnl === 'gt2' && pnl <= 2) return false;
   if (f.pnl === 'gt5' && pnl <= 5) return false;
   if (f.pnl === 'gt10' && pnl <= 10) return false;
+  if (f.pnl === 'lt-2' && pnl >= -2) return false;
+  if (f.pnl === 'lt-5' && pnl >= -5) return false;
   if (f.conf && (pick.confidence || 0) < parseFloat(f.conf)) return false;
   if (f.age) { if (pick.age_hours == null || pick.age_hours > parseFloat(f.age)) return false; }
   if (f.tpRem) { if (pick.tp_remaining_pct == null || pick.tp_remaining_pct > parseFloat(f.tpRem)) return false; }
@@ -1790,6 +1793,35 @@ function isMeme(symbol) {
   return _MEME_COINS.has(base) || _MEME_COINS.has(base + 'USDT');
 }
 
+// ── Header quick-filter map: column key → filter element ID + options cycle ──
+const _headerFilterMap = {
+  'pnl_pct': { id: 'f-pnl', cycle: ['', 'pos', 'gt2', 'gt5', 'gt10', 'neg', 'lt-2', 'lt-5'], labels: ['All', '>0%', '>2%', '>5%', '>10%', '<0%', '<-2%', '<-5%'] },
+  'age_hours': { id: 'f-age', cycle: ['', '1', '2', '4', '12', '24', '48'], labels: ['All', '≤1h', '≤2h', '≤4h', '≤12h', '≤24h', '≤48h'] },
+  'direction': { id: 'f-dir', cycle: ['', 'LONG', 'SHORT'], labels: ['All', 'LONG', 'SHORT'] },
+  'confidence': { id: 'f-conf', cycle: ['', '0.5', '0.65', '0.75', '0.85'], labels: ['All', '≥0.50', '≥0.65', '≥0.75', '≥0.85'] },
+  'asset_class': { id: 'f-asset', cycle: ['', 'CRYPTO', 'FOREX', 'EQUITY'], labels: ['All', 'Crypto', 'Forex', 'Equity'] },
+  'score': { id: 'f-sort', cycle: ['', 'score_desc'], labels: ['Default', 'Score ↓'] },
+};
+function _headerFilterClick(colKey) {
+  const cfg = _headerFilterMap[colKey];
+  if (!cfg) return;
+  const sel = el(cfg.id);
+  if (!sel) return;
+  const cur = sel.value;
+  const idx = cfg.cycle.indexOf(cur);
+  const next = (idx + 1) % cfg.cycle.length;
+  sel.value = cfg.cycle[next];
+  sel.dispatchEvent(new Event('change'));
+}
+function _headerFilterLabel(colKey) {
+  const cfg = _headerFilterMap[colKey];
+  if (!cfg) return '';
+  const sel = el(cfg.id);
+  if (!sel || !sel.value) return '';
+  const idx = cfg.cycle.indexOf(sel.value);
+  return idx > 0 ? cfg.labels[idx] : '';
+}
+
 // ── Picks table ──
 const numCols = new Set(['entry_price','take_profit','stop_loss','confidence','pnl_pct','tp_remaining_pct','sl_remaining_pct','age_hours','rr_ratio','score','bt_win_rate','bt_profit_factor','recent_pnl','recent_max_dd']);
 function picksTable(picks, cols) {
@@ -1797,11 +1829,17 @@ function picksTable(picks, cols) {
   const stratLookup = buildStratLookup();
   const hdrs = cols.map(c => {
     const tip = colTips[c.key];
+    const isFilterable = !!_headerFilterMap[c.key];
+    const activeLabel = isFilterable ? _headerFilterLabel(c.key) : '';
+    const filterStyle = isFilterable ? 'cursor:pointer;user-select:none;' : '';
+    const filterBadge = activeLabel ? ` <span style="font-size:9px;background:#f59e0b;color:#000;border-radius:3px;padding:0 3px;font-weight:700">${activeLabel}</span>` : '';
+    const filterIcon = isFilterable ? ' <span style="font-size:9px;opacity:0.5">▼</span>' : '';
     const cls = [numCols.has(c.key) ? 'num' : '', tip ? 'col-tip' : ''].filter(Boolean).join(' ');
     const attrs = [`data-col="${c.key}"`];
     if (cls) attrs.push(`class="${cls}"`);
     if (tip) attrs.push(`data-tip="${tip}"`);
-    return `<th ${attrs.join(' ')}>${c.label}</th>`;
+    if (isFilterable) attrs.push(`onclick="_headerFilterClick('${c.key}')" style="${filterStyle}"`);
+    return `<th ${attrs.join(' ')}>${c.label}${filterIcon}${filterBadge}</th>`;
   }).join('');
   const rows = picks.map(p => {
     const tds = cols.map(c => {
