@@ -251,8 +251,7 @@ def funding_rate_carry_pro(data: dict[str, pd.DataFrame],
 
         try:
             # Fetch current funding rate from Binance
-            url = f"{BINANCE_FUTURES_BASE}/fapi/v1/fundingRate?symbol={perp_sym}&limit=8"
-            funding_data = _fetch_json(url)
+            funding_data = fetch_binance_json(f"/fapi/v1/fundingRate?symbol={perp_sym}&limit=8", futures=True)
             if not funding_data or len(funding_data) < 3:
                 continue
 
@@ -559,16 +558,8 @@ def liquidity_imbalance_reversal(data: dict[str, pd.DataFrame],
             continue
 
         try:
-            # Fetch order book depth (top 20 levels) with fallback URLs
-            book = None
-            for base in [BINANCE_BASE] + BINANCE_FALLBACK_URLS:
-                try:
-                    url = f"{base}/api/v3/depth?symbol={binance_sym}&limit=20"
-                    book = _fetch_json(url)
-                    if book:
-                        break
-                except Exception:
-                    continue
+            # Fetch order book depth (top 20 levels) with failover
+            book = fetch_binance_json(f"/api/v3/depth?symbol={binance_sym}&limit=20")
             if not book or "bids" not in book or "asks" not in book:
                 continue
 

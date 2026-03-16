@@ -32,6 +32,11 @@ CORRELATION_PAIR = "ETHUSDT"
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 EST = timezone(timedelta(hours=-5))
 
+_BINANCE_BASES = [
+    "https://api.binance.com",
+    "https://data-api.binance.vision",
+    "https://api.binance.us",
+]
 BINANCE_BASE = "https://api.binance.com"
 
 # Cost model: 0.10% maker + 0.05% slippage each way = 0.25% round-trip
@@ -94,19 +99,23 @@ def fetch_klines(symbol: str, interval: str = "4h", limit: int = 500) -> Optiona
 
 
 def _fetch_binance(symbol: str, interval: str, limit: int) -> Optional[np.ndarray]:
-    try:
-        resp = requests.get(
-            f"{BINANCE_BASE}/api/v3/klines",
-            params={"symbol": symbol, "interval": interval, "limit": limit},
-            timeout=10,
-        )
-        resp.raise_for_status()
-        data = resp.json()
-        if not data or len(data) < 50:
-            return None
-        return np.array([[float(d[0]), float(d[1]), float(d[2]), float(d[3]), float(d[4]), float(d[5])] for d in data])
-    except Exception:
-        return None
+    for base in _BINANCE_BASES:
+        try:
+            resp = requests.get(
+                f"{base}/api/v3/klines",
+                params={"symbol": symbol, "interval": interval, "limit": limit},
+                timeout=10,
+            )
+            if resp.status_code in (451, 403):
+                continue  # geo-blocked, try next
+            resp.raise_for_status()
+            data = resp.json()
+            if not data or len(data) < 50:
+                continue
+            return np.array([[float(d[0]), float(d[1]), float(d[2]), float(d[3]), float(d[4]), float(d[5])] for d in data])
+        except Exception:
+            continue
+    return None
 
 
 def _fetch_okx(symbol: str, interval: str, limit: int) -> Optional[np.ndarray]:

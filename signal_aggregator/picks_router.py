@@ -966,19 +966,32 @@ class PicksRouter:
             }]
         }
         
-        try:
-            response = requests.post(webhook_url, json=payload, timeout=10)
-            return response.status_code == 204
-        except Exception as e:
-            logger.error(f"Failed to send alert: {e}")
-            return False
-    
+        import time as _time
+        for _attempt in range(3):
+            try:
+                response = requests.post(webhook_url, json=payload, timeout=10)
+                if response.status_code in (200, 204):
+                    return True
+                if response.status_code == 429:
+                    _time.sleep(response.json().get("retry_after", 3))
+                    continue
+                if _attempt < 2:
+                    _time.sleep(2 * (_attempt + 1))
+                    continue
+                return False
+            except Exception as e:
+                if _attempt == 2:
+                    logger.error(f"Failed to send alert after 3 attempts: {e}")
+                    return False
+                _time.sleep(2 * (_attempt + 1))
+        return False
+
     def send_health_report(self, report: Dict) -> bool:
         """Send health report to automation channel."""
         webhook_url = self.webhooks.get('automation')
         if not webhook_url:
             return False
-        
+
         status = report.get('overall_status', 'UNKNOWN')
         colors = {
             'HEALTHY': 0x2ecc71,
@@ -986,7 +999,7 @@ class PicksRouter:
             'ERROR': 0xe74c3c,
             'CRITICAL': 0x992d22
         }
-        
+
         fields = []
         for check_name, check_data in report.get('checks', {}).items():
             status_emoji = '✅' if check_data.get('status') == 'OK' else '⚠️'
@@ -995,7 +1008,7 @@ class PicksRouter:
                 'value': check_data.get('status', 'Unknown'),
                 'inline': True
             })
-        
+
         payload = {
             'embeds': [{
                 'title': f'🏥 Health Check: {status}',
@@ -1007,13 +1020,26 @@ class PicksRouter:
                 }
             }]
         }
-        
-        try:
-            response = requests.post(webhook_url, json=payload, timeout=10)
-            return response.status_code == 204
-        except Exception as e:
-            logger.error(f"Failed to send health report: {e}")
-            return False
+
+        import time as _time
+        for _attempt in range(3):
+            try:
+                response = requests.post(webhook_url, json=payload, timeout=10)
+                if response.status_code in (200, 204):
+                    return True
+                if response.status_code == 429:
+                    _time.sleep(response.json().get("retry_after", 3))
+                    continue
+                if _attempt < 2:
+                    _time.sleep(2 * (_attempt + 1))
+                    continue
+                return False
+            except Exception as e:
+                if _attempt == 2:
+                    logger.error(f"Failed to send health report after 3 attempts: {e}")
+                    return False
+                _time.sleep(2 * (_attempt + 1))
+        return False
     
     def send_master_picks_health_score(self) -> bool:
         """

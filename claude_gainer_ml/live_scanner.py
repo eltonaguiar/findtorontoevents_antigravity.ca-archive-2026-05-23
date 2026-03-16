@@ -83,6 +83,11 @@ RATE_LIMIT_DELAY = 2.5
 MAX_RETRIES = 4
 
 # ── Binance (secondary fallback if data_fetcher fails) ──────────────────
+_BINANCE_BASES = [
+    "https://api.binance.com/api/v3",
+    "https://data-api.binance.vision/api/v3",
+    "https://api.binance.us/api/v3",
+]
 BINANCE_BASE = "https://api.binance.com/api/v3"
 
 # ── Discord ──────────────────────────────────────────────────────────────
@@ -1316,34 +1321,27 @@ def _release_lock():
 
 
 def _fetch_binance_klines(symbol, interval="1h", limit=168):
-    """Fetch klines from Binance, with OKX fallback, then shared multi-source failover."""
-    try:
-        r = requests.get(
-            f"{BINANCE_BASE}/klines",
-            params={"symbol": symbol, "interval": interval, "limit": limit},
-            timeout=10,
-        )
-        if r.ok:
-            data = r.json()
-            return [[int(k[0]), float(k[1]), float(k[2]), float(k[3]),
-                      float(k[4]), float(k[5])] for k in data]
-        elif r.status_code in (451, 403):
-            result = _fetch_okx_klines_raw(symbol, interval, limit)
-            if result:
-                return result
-            # OKX also failed — try shared multi-source failover
-            if _HAS_SHARED_FETCHER:
-                return _shared_fetch_klines(symbol, interval, limit)
-            return []
-    except Exception as e:
-        if "451" in str(e) or "403" in str(e):
-            result = _fetch_okx_klines_raw(symbol, interval, limit)
-            if result:
-                return result
-            if _HAS_SHARED_FETCHER:
-                return _shared_fetch_klines(symbol, interval, limit)
-            return []
-    # Binance failed for non-geo-block reason — try shared failover
+    """Fetch klines from Binance (with endpoint failover), OKX fallback, then shared multi-source failover."""
+    for _bbase in _BINANCE_BASES:
+        try:
+            r = requests.get(
+                f"{_bbase}/klines",
+                params={"symbol": symbol, "interval": interval, "limit": limit},
+                timeout=10,
+            )
+            if r.ok:
+                data = r.json()
+                return [[int(k[0]), float(k[1]), float(k[2]), float(k[3]),
+                          float(k[4]), float(k[5])] for k in data]
+            elif r.status_code in (451, 403):
+                continue  # geo-blocked, try next base
+        except Exception:
+            continue
+    # All Binance endpoints failed — try OKX
+    result = _fetch_okx_klines_raw(symbol, interval, limit)
+    if result:
+        return result
+    # OKX also failed — try shared multi-source failover
     if _HAS_SHARED_FETCHER:
         return _shared_fetch_klines(symbol, interval, limit)
     return []
@@ -1420,15 +1418,21 @@ def _fetch_all_binance_usdt_pairs(min_volume_usd=MIN_24H_VOLUME_USD):
     """
     stablecoins = {"USDT", "USDC", "DAI", "BUSD", "TUSD", "USDP", "FDUSD", "PYUSD",
                    "UST", "FRAX", "LUSD", "SUSD", "GUSD", "USDJ", "HUSD"}
-    try:
-        r = requests.get(f"{BINANCE_BASE}/ticker/24hr", timeout=30)
-        if not r.ok:
-            print(f"[WIDE] Binance 24hr ticker failed: HTTP {r.status_code}")
-            return {}
-        all_tickers = r.json()
-    except Exception as e:
-        print(f"[WIDE] Binance 24hr ticker error: {e}")
-        # Try OKX fallback
+    all_tickers = None
+    for _bbase in _BINANCE_BASES:
+        try:
+            r = requests.get(f"{_bbase}/ticker/24hr", timeout=30)
+            if r.status_code in (451, 403):
+                continue
+            if r.ok:
+                all_tickers = r.json()
+                break
+            print(f"[WIDE] Binance 24hr ticker from {_bbase} failed: HTTP {r.status_code}")
+        except Exception as e:
+            print(f"[WIDE] Binance 24hr ticker from {_bbase} error: {e}")
+            continue
+    if all_tickers is None:
+        print("[WIDE] All Binance endpoints failed, trying OKX fallback")
         return _fetch_all_okx_usdt_pairs(min_volume_usd)
 
     usdt_pairs = {}
@@ -1633,22 +1637,28 @@ def _fetch_coingecko_legacy(num_coins=200):
 
     print(f"[SCAN] CoinGecko returned {len(all_coins)} coins")
 
-    # Detect if Binance is geo-blocked by testing one known pair first
-    binance_blocked = False
-    try:
-        test_r = requests.get(
-            f"{BINANCE_BASE}/klines",
-            params={"symbol": "BTCUSDT", "interval": "1h", "limit": 5},
-            timeout=10,
-        )
-        if test_r.status_code in (451, 403):
-            print("[SCAN] Binance geo-blocked (451/403), will use OKX + sparkline fallback")
-            binance_blocked = True
-        elif not test_r.ok:
-            print(f"[SCAN] Binance test returned HTTP {test_r.status_code}")
-    except Exception as e:
-        print(f"[SCAN] Binance unreachable: {e}")
-        binance_blocked = True
+    # Detect if Binance is geo-blocked by testing one known pair (try all endpoints)
+    binance_blocked = True
+    for _bbase in _BINANCE_BASES:
+        try:
+            test_r = requests.get(
+                f"{_bbase}/klines",
+                params={"symbol": "BTCUSDT", "interval": "1h", "limit": 5},
+                timeout=10,
+            )
+            if test_r.ok:
+                binance_blocked = False
+                if _bbase != BINANCE_BASE:
+                    print(f"[SCAN] Using Binance endpoint: {_bbase}")
+                break
+            elif test_r.status_code in (451, 403):
+                continue
+            else:
+                print(f"[SCAN] Binance {_bbase} returned HTTP {test_r.status_code}")
+        except Exception:
+            continue
+    if binance_blocked:
+        print("[SCAN] All Binance endpoints blocked/unreachable, will use OKX + sparkline fallback")
 
     results = {}
     fetched_klines = 0

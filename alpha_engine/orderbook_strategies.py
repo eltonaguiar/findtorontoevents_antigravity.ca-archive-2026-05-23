@@ -33,12 +33,7 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
-from config import CRYPTO_SYMBOLS, BINANCE_BASE
-try:
-    from config import BINANCE_FALLBACK_URLS
-except ImportError:
-    BINANCE_FALLBACK_URLS = []
-_SPOT_BASES = [BINANCE_BASE] + BINANCE_FALLBACK_URLS
+from config import CRYPTO_SYMBOLS, fetch_binance_json
 from indicators import sma, rsi, atr, volume_ratio
 
 
@@ -100,11 +95,9 @@ OBI_SMA_PERIOD = 20            # 20-period SMA for trend filter
 
 def _fetch_order_book(binance_symbol: str, limit: int = 20) -> Optional[dict]:
     """Fetch top-of-book from Binance public depth API (with failover)."""
-    for base in _SPOT_BASES:
-        url = f"{base}/api/v3/depth?symbol={binance_symbol}&limit={limit}"
-        data = _fetch_json(url, timeout=8)
-        if data:
-            return data
+    data = fetch_binance_json(f"/api/v3/depth?symbol={binance_symbol}&limit={limit}")
+    if data:
+        return data
     return None
 
 
@@ -372,11 +365,9 @@ def get_orderbook_scores_batch(symbols: list[str],
 
 def _fetch_agg_trades(binance_symbol: str, limit: int = 500) -> Optional[list]:
     """Fetch recent aggregate trades from Binance (with failover)."""
-    for base in _SPOT_BASES:
-        url = f"{base}/api/v3/aggTrades?symbol={binance_symbol}&limit={limit}"
-        data = _fetch_json(url, timeout=10)
-        if data and isinstance(data, list) and len(data) > 0:
-            return data
+    data = fetch_binance_json(f"/api/v3/aggTrades?symbol={binance_symbol}&limit={limit}")
+    if data and isinstance(data, list) and len(data) > 0:
+        return data
     return None
 
 

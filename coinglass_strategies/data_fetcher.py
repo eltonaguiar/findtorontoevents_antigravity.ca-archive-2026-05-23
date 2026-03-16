@@ -14,6 +14,16 @@ import requests
 
 logger = logging.getLogger(__name__)
 
+_BINANCE_FAPI_BASES = [
+    "https://fapi.binance.com",
+    "https://fapi1.binance.com",
+    "https://fapi2.binance.com",
+]
+_BINANCE_SPOT_BASES = [
+    "https://api.binance.com",
+    "https://data-api.binance.vision",
+    "https://api.binance.us",
+]
 BINANCE_FUTURES = "https://fapi.binance.com"
 BINANCE_SPOT = "https://api.binance.com"
 COINGLASS_API = "https://open-api.coinglass.com"
@@ -112,19 +122,23 @@ def _http_get(url: str, params: dict = None, timeout: int = 10,
 # -- Binance Futures (primary) --------------------------------------------
 def _binance_ratio(endpoint: str, symbol: str,
                    period: str = "15m") -> Optional[float]:
-    """Fetch a single ratio type from Binance Futures data endpoints."""
+    """Fetch a single ratio type from Binance Futures data endpoints with failover."""
     if _is_source_disabled("binance_futures"):
         return None
     _rate_limit("binance_futures")
-    url = f"{BINANCE_FUTURES}/futures/data/{endpoint}"
-    data = _http_get(url, params={"symbol": symbol, "period": period,
-                                  "limit": 1}, source="binance_futures")
-    if data and isinstance(data, list) and len(data) > 0:
-        row = data[0]
-        if "longShortRatio" in row:
-            return float(row["longShortRatio"])
-        elif "buySellRatio" in row:
-            return float(row["buySellRatio"])
+    for fbase in _BINANCE_FAPI_BASES:
+        url = f"{fbase}/futures/data/{endpoint}"
+        data = _http_get(url, params={"symbol": symbol, "period": period,
+                                      "limit": 1}, source="binance_futures")
+        if data and isinstance(data, list) and len(data) > 0:
+            row = data[0]
+            if "longShortRatio" in row:
+                return float(row["longShortRatio"])
+            elif "buySellRatio" in row:
+                return float(row["buySellRatio"])
+        # If source got disabled from 451, skip remaining endpoints
+        if _is_source_disabled("binance_futures"):
+            break
     return None
 
 

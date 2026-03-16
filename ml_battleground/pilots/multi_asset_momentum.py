@@ -80,21 +80,26 @@ def fetch_yfinance_daily(symbol: str, days: int = 60) -> dict:
 
 
 def fetch_fear_greed() -> dict:
-    """Fetch Fear & Greed Index from Alternative.me."""
-    try:
-        resp = requests.get("https://api.alternative.me/fng/?limit=30", timeout=10)
-        data = resp.json().get("data", [])
-        if data:
-            values = [int(d["value"]) for d in data]
-            return {
-                "current": values[0],
-                "prev_day": values[1] if len(values) > 1 else values[0],
-                "week_avg": round(sum(values[:7]) / min(7, len(values)), 1),
-                "month_avg": round(sum(values) / len(values), 1),
-                "classification": data[0].get("value_classification", ""),
-            }
-    except Exception as e:
-        logger.warning("Fear & Greed failed: %s", e)
+    """Fetch Fear & Greed Index from Alternative.me with retry."""
+    import time as _time
+    for attempt in range(3):
+        try:
+            resp = requests.get("https://api.alternative.me/fng/?limit=30", timeout=10)
+            data = resp.json().get("data", [])
+            if data:
+                values = [int(d["value"]) for d in data]
+                return {
+                    "current": values[0],
+                    "prev_day": values[1] if len(values) > 1 else values[0],
+                    "week_avg": round(sum(values[:7]) / min(7, len(values)), 1),
+                    "month_avg": round(sum(values) / len(values), 1),
+                    "classification": data[0].get("value_classification", ""),
+                }
+        except Exception as e:
+            if attempt == 2:
+                logger.warning("Fear & Greed failed after 3 attempts: %s", e)
+            else:
+                _time.sleep(2 * (attempt + 1))
     return {
         "current": 50, "prev_day": 50, "week_avg": 50,
         "month_avg": 50, "classification": "Neutral",

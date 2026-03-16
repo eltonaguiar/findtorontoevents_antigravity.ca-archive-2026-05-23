@@ -50,8 +50,8 @@ import numpy as np
 import pandas as pd
 
 from config import (
-    CRYPTO_SYMBOLS, BINANCE_FUTURES_BASE, BINANCE_BASE,
-    COINGECKO_BASE,
+    CRYPTO_SYMBOLS, COINGECKO_BASE,
+    fetch_binance_json,
 )
 from indicators import rsi, atr, sma, ema, volume_ratio
 
@@ -285,8 +285,7 @@ def liquidation_cascade_buy(data: dict[str, pd.DataFrame],
             binance_sym = CRYPTO_SYMBOLS.get(symbol, {}).get("binance")
             funding_bearish = False
             if binance_sym:
-                fr_url = f"{BINANCE_FUTURES_BASE}/fapi/v1/fundingRate?symbol={binance_sym}&limit=1"
-                fr_data = _fetch_json(fr_url)
+                fr_data = fetch_binance_json(f"/fapi/v1/fundingRate?symbol={binance_sym}&limit=1", futures=True)
                 if fr_data and len(fr_data) > 0:
                     fr_rate = float(fr_data[0].get("fundingRate", 0))
                     if fr_rate < -0.001:  # Negative funding = bearish extreme
@@ -785,23 +784,14 @@ def cross_exchange_spread(data: dict[str, pd.DataFrame],
             continue
 
         try:
-            # Get spot price with fallback URLs
-            spot_data = None
-            for base in [BINANCE_BASE] + BINANCE_FALLBACK_URLS:
-                try:
-                    spot_url = f"{base}/api/v3/ticker/price?symbol={binance_sym}"
-                    spot_data = _fetch_json(spot_url)
-                    if spot_data:
-                        break
-                except Exception:
-                    continue
+            # Get spot price (with failover)
+            spot_data = fetch_binance_json(f"/api/v3/ticker/price?symbol={binance_sym}")
             if not spot_data:
                 continue
             spot_price = float(spot_data.get("price", 0))
 
-            # Get futures price
-            futures_url = f"{BINANCE_FUTURES_BASE}/fapi/v1/ticker/price?symbol={binance_sym}"
-            futures_data = _fetch_json(futures_url)
+            # Get futures price (with failover)
+            futures_data = fetch_binance_json(f"/fapi/v1/ticker/price?symbol={binance_sym}", futures=True)
             if not futures_data:
                 continue
             futures_price = float(futures_data.get("price", 0))

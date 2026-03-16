@@ -45,6 +45,7 @@ class DataFetcher:
         """Fetch OHLCV candles with 5-layer failover."""
         sources = [
             ("binance", self._ohlcv_binance),
+            ("binance_vision", self._ohlcv_binance_vision),
             ("binance_us", self._ohlcv_binance_us),
             ("cryptocompare", self._ohlcv_cryptocompare),
             ("coingecko", self._ohlcv_coingecko),
@@ -71,6 +72,13 @@ class DataFetcher:
 
     def _ohlcv_binance(self, symbol, interval, limit):
         url = (f"https://api.binance.com/api/v3/klines"
+               f"?symbol={symbol}&interval={interval}&limit={limit}")
+        r = requests.get(url, timeout=self.timeout)
+        r.raise_for_status()
+        return self._parse_binance_klines(r.json())
+
+    def _ohlcv_binance_vision(self, symbol, interval, limit):
+        url = (f"https://data-api.binance.vision/api/v3/klines"
                f"?symbol={symbol}&interval={interval}&limit={limit}")
         r = requests.get(url, timeout=self.timeout)
         r.raise_for_status()
@@ -212,7 +220,18 @@ class DataFetcher:
                 return prices
         except Exception:
             pass
-        # Layer 2: Binance US batch
+        # Layer 2: Binance Vision (unrestricted public data API)
+        try:
+            r = requests.get("https://data-api.binance.vision/api/v3/ticker/price", timeout=self.timeout)
+            r.raise_for_status()
+            for item in r.json():
+                if item["symbol"] in symbols and item["symbol"] not in prices:
+                    prices[item["symbol"]] = float(item["price"])
+            if len(prices) == len(symbols):
+                return prices
+        except Exception:
+            pass
+        # Layer 3: Binance US batch
         try:
             r = requests.get("https://api.binance.us/api/v3/ticker/price", timeout=self.timeout)
             r.raise_for_status()
@@ -221,7 +240,7 @@ class DataFetcher:
                     prices[item["symbol"]] = float(item["price"])
         except Exception:
             pass
-        # Layer 3: CoinLore individual
+        # Layer 4: CoinLore individual
         for sym in symbols:
             if sym in prices:
                 continue

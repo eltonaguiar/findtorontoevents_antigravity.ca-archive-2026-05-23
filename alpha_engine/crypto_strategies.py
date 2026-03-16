@@ -2329,12 +2329,17 @@ def swing_failure_pattern(data: dict[str, pd.DataFrame]) -> list[dict]:
 
 def break_of_structure(data: dict[str, pd.DataFrame]) -> list[dict]:
     """ICT Break of Structure: price breaks prior swing high/low with momentum."""
-    # REGIME GATE: Disable BOS in extreme fear
-    try:
-        import requests as _req
-        _fng = int(_req.get("https://api.alternative.me/fng/", timeout=5).json()["data"][0]["value"])
-    except Exception:
-        _fng = 50
+    # REGIME GATE: Disable BOS in extreme fear (with retry)
+    import time as _fng_time
+    _fng = 50
+    for _fng_att in range(3):
+        try:
+            import requests as _req
+            _fng = int(_req.get("https://api.alternative.me/fng/", timeout=5).json()["data"][0]["value"])
+            break
+        except Exception:
+            if _fng_att < 2:
+                _fng_time.sleep(2 * (_fng_att + 1))
     if _fng < 20:
         return []
 

@@ -119,23 +119,28 @@ class MacroFactorCollector:
         if cached:
             return cached
         
-        try:
-            response = requests.get(FEAR_GREED_URL, timeout=10)
-            response.raise_for_status()
-            data = response.json()
-            
-            result = {
-                'fear_greed_index': float(data['data'][0]['value']),
-                'fear_greed_classification': data['data'][0]['value_classification'],
-                'fear_greed_timestamp': data['data'][0]['timestamp'],
-            }
-            
-            self._set_cached('fear_greed', result)
-            return result
-            
-        except Exception as e:
-            logger.error(f"Error fetching Fear & Greed: {e}")
-            return {}
+        import time as _time
+        for _attempt in range(3):
+            try:
+                response = requests.get(FEAR_GREED_URL, timeout=10)
+                response.raise_for_status()
+                data = response.json()
+
+                result = {
+                    'fear_greed_index': float(data['data'][0]['value']),
+                    'fear_greed_classification': data['data'][0]['value_classification'],
+                    'fear_greed_timestamp': data['data'][0]['timestamp'],
+                }
+
+                self._set_cached('fear_greed', result)
+                return result
+
+            except Exception as e:
+                if _attempt < 2:
+                    _time.sleep(2 * (_attempt + 1))
+                    continue
+                logger.error(f"Error fetching Fear & Greed after 3 attempts: {e}")
+                return {}
     
     def fetch_onchain_metrics(self, symbol: str = "BTC") -> Dict[str, float]:
         """

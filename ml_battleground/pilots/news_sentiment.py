@@ -117,23 +117,28 @@ def fetch_cointelegraph_headlines() -> list:
 
 
 def fetch_fear_greed() -> dict:
-    """Fetch Fear & Greed Index from Alternative.me."""
-    try:
-        resp = requests.get("https://api.alternative.me/fng/?limit=7", timeout=10)
-        data = resp.json().get("data", [])
-        if data:
-            current = int(data[0]["value"])
-            prev = int(data[1]["value"]) if len(data) > 1 else current
-            week_ago = int(data[-1]["value"]) if len(data) >= 7 else current
-            return {
-                "current": current,
-                "previous": prev,
-                "week_ago": week_ago,
-                "classification": data[0].get("value_classification", ""),
-                "trend": "improving" if current > prev else "declining",
-            }
-    except Exception as e:
-        logger.warning("Fear & Greed fetch failed: %s", e)
+    """Fetch Fear & Greed Index from Alternative.me with retry."""
+    import time as _time
+    for attempt in range(3):
+        try:
+            resp = requests.get("https://api.alternative.me/fng/?limit=7", timeout=10)
+            data = resp.json().get("data", [])
+            if data:
+                current = int(data[0]["value"])
+                prev = int(data[1]["value"]) if len(data) > 1 else current
+                week_ago = int(data[-1]["value"]) if len(data) >= 7 else current
+                return {
+                    "current": current,
+                    "previous": prev,
+                    "week_ago": week_ago,
+                    "classification": data[0].get("value_classification", ""),
+                    "trend": "improving" if current > prev else "declining",
+                }
+        except Exception as e:
+            if attempt == 2:
+                logger.warning("Fear & Greed fetch failed after 3 attempts: %s", e)
+            else:
+                _time.sleep(2 * (attempt + 1))
     return {
         "current": 50,
         "previous": 50,

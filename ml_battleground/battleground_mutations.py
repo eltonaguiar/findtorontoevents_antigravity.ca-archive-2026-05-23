@@ -429,14 +429,18 @@ def compute_macd(closes: np.ndarray, fast: int = 12, slow: int = 26, signal: int
 
 
 def get_fear_greed() -> int:
-    """Fetch Fear & Greed index."""
+    """Fetch Fear & Greed index with retry."""
     import requests
-    try:
-        resp = requests.get("https://api.alternative.me/fng/?limit=1", timeout=10)
-        if resp.ok:
-            return int(resp.json()["data"][0]["value"])
-    except Exception:
-        pass
+    import time as _time
+    for attempt in range(3):
+        try:
+            resp = requests.get("https://api.alternative.me/fng/?limit=1", timeout=10)
+            if resp.ok:
+                return int(resp.json()["data"][0]["value"])
+        except Exception:
+            pass
+        if attempt < 2:
+            _time.sleep(2 * (attempt + 1))
     return 50  # default neutral
 
 

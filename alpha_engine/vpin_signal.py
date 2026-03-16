@@ -48,16 +48,10 @@ from typing import Optional
 import numpy as np
 
 try:
-    from config import BINANCE_BASE, CRYPTO_SYMBOLS
-    try:
-        from config import BINANCE_FALLBACK_URLS
-    except ImportError:
-        BINANCE_FALLBACK_URLS = []
-    _SPOT_BASES = [BINANCE_BASE] + BINANCE_FALLBACK_URLS
+    from config import CRYPTO_SYMBOLS, fetch_binance_json
 except ImportError:
-    BINANCE_BASE = "https://api.binance.com"
-    _SPOT_BASES = [BINANCE_BASE]
     CRYPTO_SYMBOLS = {}
+    fetch_binance_json = None  # type: ignore
 
 
 # -- Configuration ----------------------------------------------------------
@@ -101,11 +95,16 @@ def _fetch_json(url: str, timeout: int = 10) -> Optional[dict | list]:
 
 def _fetch_agg_trades(binance_symbol: str, limit: int = 1000) -> Optional[list]:
     """Fetch recent aggregate trades from Binance (with failover)."""
-    for base in _SPOT_BASES:
-        url = f"{base}/api/v3/aggTrades?symbol={binance_symbol}&limit={limit}"
-        data = _fetch_json(url, timeout=10)
+    if fetch_binance_json is not None:
+        data = fetch_binance_json(f"/api/v3/aggTrades?symbol={binance_symbol}&limit={limit}")
         if data and isinstance(data, list) and len(data) > 0:
             return data
+        return None
+    # Fallback if config not available
+    url = f"https://api.binance.com/api/v3/aggTrades?symbol={binance_symbol}&limit={limit}"
+    data = _fetch_json(url, timeout=10)
+    if data and isinstance(data, list) and len(data) > 0:
+        return data
     return None
 
 

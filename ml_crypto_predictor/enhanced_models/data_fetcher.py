@@ -295,13 +295,17 @@ def fetch_all_data() -> Dict[str, Dict[str, pd.DataFrame]]:
 
 
 def fetch_fear_greed() -> float:
-    """Fetch current Fear & Greed index (0-100)."""
-    try:
-        resp = requests.get(FEAR_GREED_URL, timeout=5)
-        data = resp.json()
-        return float(data["data"][0]["value"])
-    except Exception:
-        return 50.0  # Neutral fallback
+    """Fetch current Fear & Greed index (0-100) with retry."""
+    import time as _time
+    for attempt in range(3):
+        try:
+            resp = requests.get(FEAR_GREED_URL, timeout=5)
+            data = resp.json()
+            return float(data["data"][0]["value"])
+        except Exception:
+            if attempt < 2:
+                _time.sleep(2 * (attempt + 1))
+    return 50.0  # Neutral fallback
 
 
 def fetch_funding_rates(symbols: Optional[List[str]] = None) -> Dict[str, float]:

@@ -134,37 +134,45 @@ MIN_VOLUME_RATIO = 1.2             # default; overridden per-tier
 # ---------------------------------------------------------------------------
 # Binance REST helpers
 # ---------------------------------------------------------------------------
+_BINANCE_BASES = [
+    "https://api.binance.com",
+    "https://data-api.binance.vision",
+    "https://api.binance.us",
+]
 BINANCE_BASE = "https://api.binance.com"
 BINANCE_FAPI = "https://fapi.binance.com"
 
 
 def _fetch_klines(symbol: str, interval: str, limit: int = 500) -> Optional[pd.DataFrame]:
-    """Fetch OHLCV from Binance with OKX/Bybit fallback."""
-    # Binance
-    try:
-        resp = requests.get(
-            f"{BINANCE_BASE}/api/v3/klines",
-            params={"symbol": symbol, "interval": interval, "limit": limit},
-            timeout=10,
-        )
-        resp.raise_for_status()
-        data = resp.json()
-        if data:
-            df = pd.DataFrame(data, columns=[
-                "timestamp", "Open", "High", "Low", "Close", "Volume",
-                "close_time", "quote_vol", "trades", "taker_buy_base",
-                "taker_buy_quote", "ignore",
-            ])
-            df = df[["timestamp", "Open", "High", "Low", "Close", "Volume"]].copy()
-            for col in ["Open", "High", "Low", "Close", "Volume"]:
-                df[col] = pd.to_numeric(df[col], errors="coerce")
-            df["timestamp"] = pd.to_datetime(df["timestamp"], unit="ms", utc=True)
-            df.set_index("timestamp", inplace=True)
-            df.dropna(inplace=True)
-            if len(df) >= 50:
-                return df
-    except Exception:
-        pass
+    """Fetch OHLCV from Binance (with endpoint failover) + OKX/Bybit fallback."""
+    # Binance (try all endpoints)
+    for base in _BINANCE_BASES:
+        try:
+            resp = requests.get(
+                f"{base}/api/v3/klines",
+                params={"symbol": symbol, "interval": interval, "limit": limit},
+                timeout=10,
+            )
+            if resp.status_code in (451, 403):
+                continue  # geo-blocked, try next
+            resp.raise_for_status()
+            data = resp.json()
+            if data:
+                df = pd.DataFrame(data, columns=[
+                    "timestamp", "Open", "High", "Low", "Close", "Volume",
+                    "close_time", "quote_vol", "trades", "taker_buy_base",
+                    "taker_buy_quote", "ignore",
+                ])
+                df = df[["timestamp", "Open", "High", "Low", "Close", "Volume"]].copy()
+                for col in ["Open", "High", "Low", "Close", "Volume"]:
+                    df[col] = pd.to_numeric(df[col], errors="coerce")
+                df["timestamp"] = pd.to_datetime(df["timestamp"], unit="ms", utc=True)
+                df.set_index("timestamp", inplace=True)
+                df.dropna(inplace=True)
+                if len(df) >= 50:
+                    return df
+        except Exception:
+            continue
 
     # OKX fallback
     try:

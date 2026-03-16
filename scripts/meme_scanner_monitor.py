@@ -139,7 +139,23 @@ class MemeScannerMonitor:
                         'timestamp': datetime.utcnow().isoformat()
                     }]
                 }
-                requests.post(ALERT_WEBHOOK, json=payload, timeout=10)
+                import time as _time
+                for _attempt in range(3):
+                    try:
+                        _r = requests.post(ALERT_WEBHOOK, json=payload, timeout=10)
+                        if _r.status_code in (200, 204):
+                            break
+                        if _r.status_code == 429:
+                            _time.sleep(_r.json().get("retry_after", 3))
+                            continue
+                        if _attempt < 2:
+                            _time.sleep(2 * (_attempt + 1))
+                        break
+                    except Exception as _e:
+                        if _attempt == 2:
+                            print(f"Failed to send Discord alert after 3 attempts: {_e}")
+                        else:
+                            _time.sleep(2 * (_attempt + 1))
             except Exception as e:
                 print(f"Failed to send Discord alert: {e}")
     

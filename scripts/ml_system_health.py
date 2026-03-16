@@ -307,15 +307,29 @@ def main():
     webhook_url = os.environ.get("DISCORD_ML_CHANNEL")
 
     if webhook_url and requests:
-        try:
-            resp = requests.post(webhook_url, json=payload, timeout=10)
-            if resp.status_code in (200, 204):
-                print(f"Health report sent to Discord ({resp.status_code})")
-            else:
+        import time as _time
+        sent = False
+        for _attempt in range(3):
+            try:
+                resp = requests.post(webhook_url, json=payload, timeout=10)
+                if resp.status_code in (200, 204):
+                    print(f"Health report sent to Discord ({resp.status_code})")
+                    sent = True
+                    break
+                if resp.status_code == 429:
+                    _time.sleep(resp.json().get("retry_after", 3))
+                    continue
+                if _attempt < 2:
+                    _time.sleep(2 * (_attempt + 1))
+                    continue
                 print(f"Discord webhook returned {resp.status_code}: {resp.text}", file=sys.stderr)
-                print_report(results, now)
-        except Exception as e:
-            print(f"Failed to send to Discord: {e}", file=sys.stderr)
+                break
+            except Exception as e:
+                if _attempt == 2:
+                    print(f"Failed to send to Discord after 3 attempts: {e}", file=sys.stderr)
+                else:
+                    _time.sleep(2 * (_attempt + 1))
+        if not sent:
             print_report(results, now)
     else:
         if not webhook_url:

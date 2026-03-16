@@ -219,16 +219,30 @@ def send_discord_notification(signals: dict):
                 message += f"TP: ${sig['tp_price']:,.2f} | SL: ${sig['sl_price']:,.2f}\n"
             message += f"Confidence: {sig['confidence']:.1%}\n\n"
         
-        # Send webhook
+        # Send webhook with retry
         import requests
+        import time as _time
         payload = {'content': message}
-        response = requests.post(webhook_url, json=payload, timeout=10)
-        
-        if response.status_code == 204:
-            logger.info(f"Discord notification sent for {len(high_conf)} signals")
-        else:
-            logger.warning(f"Discord webhook failed: {response.status_code}")
-            
+        for _attempt in range(3):
+            try:
+                response = requests.post(webhook_url, json=payload, timeout=10)
+                if response.status_code in (200, 204):
+                    logger.info(f"Discord notification sent for {len(high_conf)} signals")
+                    break
+                if response.status_code == 429:
+                    _time.sleep(response.json().get("retry_after", 3))
+                    continue
+                logger.warning(f"Discord webhook failed: {response.status_code}")
+                if _attempt < 2:
+                    _time.sleep(2 * (_attempt + 1))
+                    continue
+                break
+            except Exception as e:
+                if _attempt == 2:
+                    logger.error(f"Discord notification error after 3 attempts: {e}")
+                else:
+                    _time.sleep(2 * (_attempt + 1))
+
     except Exception as e:
         logger.error(f"Discord notification error: {e}")
 

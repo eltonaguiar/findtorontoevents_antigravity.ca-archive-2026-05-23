@@ -55,16 +55,20 @@ _FALLING_KNIFE_EXTREME = 0.50
 
 def _get_falling_knife_threshold() -> float:
     """Return regime-appropriate falling knife threshold using live F&G."""
-    try:
-        import requests as _req
-        resp = _req.get("https://api.alternative.me/fng/", timeout=5)
-        fng = int(resp.json()["data"][0]["value"])
-        if fng <= 15:
-            return _FALLING_KNIFE_EXTREME
-        elif fng <= 30:
-            return _FALLING_KNIFE_FEAR
-    except Exception:
-        pass
+    import time as _time
+    for attempt in range(3):
+        try:
+            import requests as _req
+            resp = _req.get("https://api.alternative.me/fng/", timeout=5)
+            fng = int(resp.json()["data"][0]["value"])
+            if fng <= 15:
+                return _FALLING_KNIFE_EXTREME
+            elif fng <= 30:
+                return _FALLING_KNIFE_FEAR
+            return _FALLING_KNIFE_NORMAL
+        except Exception:
+            if attempt < 2:
+                _time.sleep(2 * (attempt + 1))
     return _FALLING_KNIFE_NORMAL
 
 # Backwards-compat alias used in normalizers below

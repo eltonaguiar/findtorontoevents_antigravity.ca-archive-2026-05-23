@@ -241,35 +241,49 @@ def fetch_coingecko_data():
     trending = []
     global_data = {}
 
-    try:
-        resp = requests.get(f"{cg_base}/search/trending", headers=headers, timeout=10)
-        if resp.status_code == 200:
-            coins = resp.json().get("coins", [])
-            for c in coins:
-                item = c.get("item", {})
-                trending.append({
-                    "name": item.get("name", ""),
-                    "symbol": item.get("symbol", "").upper(),
-                    "market_cap_rank": item.get("market_cap_rank"),
-                    "price_btc": item.get("price_btc", 0),
-                })
-    except Exception as e:
-        print(f"  CoinGecko trending error: {e}")
+    for _attempt in range(3):
+        try:
+            resp = requests.get(f"{cg_base}/search/trending", headers=headers, timeout=10)
+            if resp.status_code == 200:
+                coins = resp.json().get("coins", [])
+                for c in coins:
+                    item = c.get("item", {})
+                    trending.append({
+                        "name": item.get("name", ""),
+                        "symbol": item.get("symbol", "").upper(),
+                        "market_cap_rank": item.get("market_cap_rank"),
+                        "price_btc": item.get("price_btc", 0),
+                    })
+                break
+            if _attempt < 2:
+                time.sleep(2 * (_attempt + 1))
+        except Exception as e:
+            if _attempt == 2:
+                print(f"  CoinGecko trending error after 3 attempts: {e}")
+            else:
+                time.sleep(2 * (_attempt + 1))
 
-    try:
-        resp = requests.get(f"{cg_base}/global", headers=headers, timeout=10)
-        if resp.status_code == 200:
-            gd = resp.json().get("data", {})
-            global_data = {
-                "total_market_cap_usd": round(gd.get("total_market_cap", {}).get("usd", 0) / 1e9, 1),
-                "total_volume_24h_usd": round(gd.get("total_volume", {}).get("usd", 0) / 1e9, 1),
-                "btc_dominance": round(gd.get("market_cap_percentage", {}).get("btc", 0), 1),
-                "eth_dominance": round(gd.get("market_cap_percentage", {}).get("eth", 0), 1),
-                "market_cap_change_24h": round(gd.get("market_cap_change_percentage_24h_usd", 0), 2),
-                "active_cryptocurrencies": gd.get("active_cryptocurrencies", 0),
-            }
-    except Exception as e:
-        print(f"  CoinGecko global error: {e}")
+    for _attempt in range(3):
+        try:
+            resp = requests.get(f"{cg_base}/global", headers=headers, timeout=10)
+            if resp.status_code == 200:
+                gd = resp.json().get("data", {})
+                global_data = {
+                    "total_market_cap_usd": round(gd.get("total_market_cap", {}).get("usd", 0) / 1e9, 1),
+                    "total_volume_24h_usd": round(gd.get("total_volume", {}).get("usd", 0) / 1e9, 1),
+                    "btc_dominance": round(gd.get("market_cap_percentage", {}).get("btc", 0), 1),
+                    "eth_dominance": round(gd.get("market_cap_percentage", {}).get("eth", 0), 1),
+                    "market_cap_change_24h": round(gd.get("market_cap_change_percentage_24h_usd", 0), 2),
+                    "active_cryptocurrencies": gd.get("active_cryptocurrencies", 0),
+                }
+                break
+            if _attempt < 2:
+                time.sleep(2 * (_attempt + 1))
+        except Exception as e:
+            if _attempt == 2:
+                print(f"  CoinGecko global error after 3 attempts: {e}")
+            else:
+                time.sleep(2 * (_attempt + 1))
 
     return trending, global_data
 

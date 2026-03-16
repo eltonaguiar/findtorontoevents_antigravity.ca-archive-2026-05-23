@@ -48,15 +48,20 @@ SYMBOL_KEYWORDS = {
 
 
 def _fetch_fear_greed() -> Optional[int]:
-    """Fetch current Fear & Greed index value."""
-    try:
-        resp = requests.get(FEAR_GREED_URL, timeout=8)
-        if resp.status_code == 200:
-            data = resp.json()
-            if data.get("data") and len(data["data"]) > 0:
-                return int(data["data"][0]["value"])
-    except Exception as e:
-        logger.debug("Fear & Greed fetch failed: %s", e)
+    """Fetch current Fear & Greed index value with retry."""
+    import time as _time
+    for attempt in range(3):
+        try:
+            resp = requests.get(FEAR_GREED_URL, timeout=8)
+            if resp.status_code == 200:
+                data = resp.json()
+                if data.get("data") and len(data["data"]) > 0:
+                    return int(data["data"][0]["value"])
+        except Exception as e:
+            if attempt == 2:
+                logger.debug("Fear & Greed fetch failed after 3 attempts: %s", e)
+            else:
+                _time.sleep(2 * (attempt + 1))
     return None
 
 

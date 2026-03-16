@@ -23,9 +23,20 @@ SOURCES = [
 
 _BINANCE_SPOT_BASES = [
     "https://api.binance.com",
-    "https://api.binance.us",
+    "https://api1.binance.com",
+    "https://api2.binance.com",
+    "https://api3.binance.com",
     "https://data-api.binance.vision",
+    "https://api.binance.us",
 ]
+# In CI, prefer non-geo-blocked endpoints first
+if os.environ.get("GITHUB_ACTIONS"):
+    _BINANCE_SPOT_BASES = [
+        "https://data-api.binance.vision",
+        "https://api.binance.us",
+    ] + [u for u in _BINANCE_SPOT_BASES if u not in (
+        "https://data-api.binance.vision", "https://api.binance.us",
+    )]
 BINANCE_TICKER_URL = "https://api.binance.com/api/v3/ticker/price?symbol={}"
 
 # Map Yahoo-style symbols to Binance symbols

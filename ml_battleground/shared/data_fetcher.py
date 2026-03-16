@@ -22,6 +22,11 @@ PAIRS = [
     "TIAUSDT", "SEIUSDT", "FILUSDT",
 ]
 
+_BINANCE_BASES = [
+    "https://api.binance.com",
+    "https://data-api.binance.vision",
+    "https://api.binance.us",
+]
 BINANCE_BASE = "https://api.binance.com"
 OKX_BASE = "https://www.okx.com"
 BYBIT_BASE = "https://api.bybit.com"
@@ -60,27 +65,31 @@ def fetch_single(pair: str, interval: str = "1h", limit: int = 500) -> Optional[
 
 
 def _fetch_binance_klines(pair: str, interval: str, limit: int) -> Optional[pd.DataFrame]:
-    try:
-        url = f"{BINANCE_BASE}/api/v3/klines"
-        resp = requests.get(url, params={"symbol": pair, "interval": interval, "limit": limit}, timeout=10)
-        resp.raise_for_status()
-        data = resp.json()
-        if not data:
-            return None
-        df = pd.DataFrame(data, columns=[
-            "timestamp", "Open", "High", "Low", "Close", "Volume",
-            "close_time", "quote_vol", "trades", "taker_buy_base",
-            "taker_buy_quote", "ignore"
-        ])
-        df = df[["timestamp", "Open", "High", "Low", "Close", "Volume"]].copy()
-        for col in ["Open", "High", "Low", "Close", "Volume"]:
-            df[col] = pd.to_numeric(df[col], errors="coerce")
-        df["timestamp"] = pd.to_datetime(df["timestamp"], unit="ms", utc=True)
-        df.set_index("timestamp", inplace=True)
-        df.dropna(inplace=True)
-        return df
-    except Exception:
-        return None
+    for base in _BINANCE_BASES:
+        try:
+            url = f"{base}/api/v3/klines"
+            resp = requests.get(url, params={"symbol": pair, "interval": interval, "limit": limit}, timeout=10)
+            if resp.status_code in (451, 403):
+                continue  # geo-blocked, try next
+            resp.raise_for_status()
+            data = resp.json()
+            if not data:
+                continue
+            df = pd.DataFrame(data, columns=[
+                "timestamp", "Open", "High", "Low", "Close", "Volume",
+                "close_time", "quote_vol", "trades", "taker_buy_base",
+                "taker_buy_quote", "ignore"
+            ])
+            df = df[["timestamp", "Open", "High", "Low", "Close", "Volume"]].copy()
+            for col in ["Open", "High", "Low", "Close", "Volume"]:
+                df[col] = pd.to_numeric(df[col], errors="coerce")
+            df["timestamp"] = pd.to_datetime(df["timestamp"], unit="ms", utc=True)
+            df.set_index("timestamp", inplace=True)
+            df.dropna(inplace=True)
+            return df
+        except Exception:
+            continue
+    return None
 
 
 def _fetch_okx_klines(pair: str, interval: str, limit: int) -> Optional[pd.DataFrame]:
