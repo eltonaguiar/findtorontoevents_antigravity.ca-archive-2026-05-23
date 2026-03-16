@@ -102,6 +102,9 @@ HARD_DISABLED_STRATEGIES = {
     "variance_ratio_momentum",           # 3/9=33% WR across BTC/ETH/SOL — below elimination threshold
     # --- Added Mar 7 2026: 0% WR confirmed in audit DB (1+ closed trades, all SL_HIT) ---
     "narrative_rotation",                # 0/1=0% WR, -0.11% PnL — speculative narrative thesis
+    # --- Added Mar 16 2026: 0% WR confirmed in 273-trade PnL audit ---
+    "seasonal_factor_rotation",          # 0/11=0% WR, -1.20% avg, 100% SL_HIT — fundamentally broken
+    "community_london_breakout_v2_forex",  # 0/6=0% WR, -0.93% avg, MFE near zero — anti-predictive
     "hurst_regime_momentum",             # 0/1=0% WR, -0.10% PnL — Hurst momentum variant broken
     "market_structure_break",            # 0/1=0% WR, -0.05% PnL — price action false breakouts
     "crypto_breakout_volume",            # 0/1=0% WR, -0.05% PnL — volume breakout unreliable

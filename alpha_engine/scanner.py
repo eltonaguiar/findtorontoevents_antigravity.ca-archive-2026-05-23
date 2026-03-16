@@ -1716,11 +1716,43 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
     except Exception as e:
         print(f"  [WARN] Repeat-loser check failed (non-fatal): {e}")
 
+    # ── Data-driven filters (calibrated from 273-trade PnL audit 2026-03-16) ──
+
+    # SHORT direction gate: SHORT trades have 20.6% WR vs 69.4% LONG.
+    # Require ml_score >= 0.90 for shorts (vs 0.65 for longs).
+    SHORT_ML_THRESHOLD = 0.90
+    short_blocked = 0
+    for s in signals:
+        direction = s.get("direction", s.get("signal_type", "")).upper()
+        if direction in ("SHORT", "SELL") and s.get("ml_score", 0) < SHORT_ML_THRESHOLD:
+            s["ml_score_pre_short_gate"] = s.get("ml_score", 0)
+            s["ml_score"] = 0.0  # will be filtered by MIN_ML_SCORE below
+            s["short_gate_blocked"] = True
+            short_blocked += 1
+    if short_blocked:
+        print(f"  [FILTER] SHORT gate: blocked {short_blocked} shorts with ml_score < {SHORT_ML_THRESHOLD}")
+
+    # Confidence inversion trap: confidence > 0.85 performs WORSE (38.9% WR vs 63.7% at 0.80).
+    # Penalize over-confident picks.
+    overconf_penalized = 0
+    for s in signals:
+        conf = s.get("confidence", 0) or 0
+        if isinstance(conf, str):
+            continue
+        if float(conf) > 0.85:
+            s["ml_score"] = round(s.get("ml_score", 0) * 0.85, 3)
+            s["overconfidence_penalty"] = True
+            overconf_penalized += 1
+    if overconf_penalized:
+        print(f"  [FILTER] Over-confidence penalty: {overconf_penalized} picks with conf > 0.85 penalized")
+
     # Sort by ML score (highest first)
     signals.sort(key=lambda x: x.get("ml_score", 0), reverse=True)
 
-    # Filter: minimum ML score threshold
-    MIN_ML_SCORE = 0.50
+    # Filter: minimum ML score threshold (raised from 0.50 based on PnL audit)
+    # ml_score >= 0.65 baseline. Audit showed: 0.80 → 62% WR but too restrictive.
+    # 0.65 balances signal quality with trade volume.
+    MIN_ML_SCORE = 0.65
     filtered = [s for s in signals if s.get("ml_score", 0) >= MIN_ML_SCORE]
 
     # Correlation filter: prevent >3 picks on same symbol (diversification)
