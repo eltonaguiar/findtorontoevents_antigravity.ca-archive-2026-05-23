@@ -86,6 +86,20 @@ try:
     from defillama_signals import get_defi_composite_signal
 except ImportError:
     get_defi_composite_signal = None
+
+# VPIN: Volume-Synchronized Probability of Informed Trading (Easley et al. 2012)
+try:
+    from vpin_signal import get_vpin_scores_batch, VPIN_STRATEGIES
+except ImportError:
+    get_vpin_scores_batch = None
+    VPIN_STRATEGIES = {}
+
+# LunarCrush Galaxy Score: social sentiment for crypto (free/keyed API)
+try:
+    from lunarcrush_signal import get_lunarcrush_scores_batch, LUNARCRUSH_STRATEGIES
+except ImportError:
+    get_lunarcrush_scores_batch = None
+    LUNARCRUSH_STRATEGIES = {}
 from crypto_strategies import CRYPTO_STRATEGIES
 from forex_strategies import FOREX_STRATEGIES
 from equity_strategies import EQUITY_STRATEGIES
@@ -127,9 +141,21 @@ try:
 except ImportError:
     SUPER_STRATEGIES = {}
 
+# Quant Strategies: pairs trading, TSMOM, momentum blends (Gemini research #9)
+try:
+    from quant_strategies import QUANT_STRATEGIES
+except ImportError:
+    QUANT_STRATEGIES = {}
 
-VERSION = "1.3"
-STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES)
+# Untapped Strategies: Google Trends contrarian, rare high-WR signals (Gemini research #10)
+try:
+    from untapped_strategies import UNTAPPED_STRATEGIES
+except ImportError:
+    UNTAPPED_STRATEGIES = {}
+
+
+VERSION = "1.5"
+STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES)
 
 
 # ---------------------------------------------------------------------------
@@ -371,6 +397,12 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     "hayes_liquidity_index":    ["trending", "ranging", "transitional"],
     "pentoshi_htf_structure":   ["trending"],
     "funding_rate_arbitrage":   ["trending", "ranging", "transitional"],
+
+    # =====================================================================
+    # VPIN + LUNARCRUSH (Phase 4 — 2026-03-15)
+    # =====================================================================
+    "vpin_informed_flow":        ["trending", "ranging", "transitional"],
+    "galaxy_score_momentum":     ["trending", "ranging", "transitional"],
 
     # =====================================================================
     # QUANT STRATEGIES (4)
@@ -860,6 +892,18 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     # Super Strategies: 10 confluence-based strategies (sandbox)
     if strategy_filter in ("all", "crypto") and SUPER_STRATEGIES:
         strategies.update(SUPER_STRATEGIES)
+    # VPIN: informed flow detection from Binance aggTrades (Easley et al. 2012)
+    if strategy_filter in ("all", "crypto") and VPIN_STRATEGIES:
+        strategies.update(VPIN_STRATEGIES)
+    # LunarCrush: social sentiment momentum from Galaxy Score API
+    if strategy_filter in ("all", "crypto") and LUNARCRUSH_STRATEGIES:
+        strategies.update(LUNARCRUSH_STRATEGIES)
+    # Quant: pairs trading, TSMOM, cointegration (market-neutral)
+    if strategy_filter in ("all", "crypto") and QUANT_STRATEGIES:
+        strategies.update(QUANT_STRATEGIES)
+    # Untapped: Google Trends contrarian, rare high-WR signals
+    if strategy_filter in ("all", "crypto") and UNTAPPED_STRATEGIES:
+        strategies.update(UNTAPPED_STRATEGIES)
 
     # Load disabled strategies and direction restrictions from auto-tuner
     disabled = set()
@@ -1156,6 +1200,49 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
                 s["macro_score"] = macro.get("macro_score", 0)
     except Exception as e:
         print(f"  FRED macro skipped (non-fatal): {e}")
+
+    # ── VPIN injection: informed trading probability before ML scoring ────
+    if get_vpin_scores_batch is not None:
+        try:
+            crypto_syms = [s for s in symbol_counts.keys() if s.endswith("-USD")]
+            if crypto_syms:
+                vpin_scores = get_vpin_scores_batch(crypto_syms[:10])  # Top 10 to limit API calls
+                vpin_count = len(vpin_scores)
+                if vpin_count > 0:
+                    print(f"  VPIN fetched for {vpin_count}/{len(crypto_syms)} symbols")
+                    for s in signals:
+                        sym = s["symbol"]
+                        if sym in vpin_scores:
+                            vd = vpin_scores[sym]
+                            s["vpin"] = vd["vpin"]
+                            s["vpin_signal"] = vd["signal"]
+                            s["vpin_buy_pct"] = vd["buy_pct"]
+                else:
+                    print("  VPIN: no scores returned (API may be unavailable)")
+        except Exception as e:
+            print(f"  VPIN injection failed (non-fatal): {e}")
+
+    # ── LunarCrush Galaxy Score injection: social sentiment before ML scoring ────
+    if get_lunarcrush_scores_batch is not None:
+        try:
+            crypto_syms = [s for s in symbol_counts.keys() if s.endswith("-USD")]
+            if crypto_syms:
+                lc_scores = get_lunarcrush_scores_batch(crypto_syms[:10])  # Top 10, rate-limited
+                lc_count = len(lc_scores)
+                if lc_count > 0:
+                    print(f"  LunarCrush fetched for {lc_count}/{len(crypto_syms)} symbols")
+                    for s in signals:
+                        sym = s["symbol"]
+                        if sym in lc_scores:
+                            lcd = lc_scores[sym]
+                            s["galaxy_score"] = lcd["galaxy_score"]
+                            s["alt_rank"] = lcd["alt_rank"]
+                            s["social_volume"] = lcd["social_volume"]
+                            s["social_sentiment"] = lcd["sentiment"]
+                else:
+                    print("  LunarCrush: no scores returned (API may be unavailable)")
+        except Exception as e:
+            print(f"  LunarCrush injection failed (non-fatal): {e}")
 
     # Score each signal
     for signal in signals:
