@@ -191,9 +191,21 @@ try:
 except ImportError:
     CRYPTOPANIC_STRATEGIES = {}
 
+# Sentiment-Price Divergence: detect sentiment/price trend divergences (reversal signals)
+try:
+    from sentiment_divergence import DIVERGENCE_STRATEGIES
+except ImportError:
+    DIVERGENCE_STRATEGIES = {}
 
-VERSION = "1.8"
-STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES)
+# GARCH(1,1) Volatility: vol breakout + vol mean-reversion (Engle 1982, Bollerslev 1986)
+try:
+    from garch_volatility import GARCH_STRATEGIES
+except ImportError:
+    GARCH_STRATEGIES = {}
+
+
+VERSION = "1.9"
+STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES) + len(DIVERGENCE_STRATEGIES) + len(GARCH_STRATEGIES)
 
 
 # ---------------------------------------------------------------------------
@@ -441,6 +453,7 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     # =====================================================================
     "vpin_informed_flow":        ["trending", "ranging", "transitional"],
     "galaxy_score_momentum":     ["trending", "ranging", "transitional"],
+    "sentiment_price_divergence": ["trending", "ranging", "transitional"],
 
     # =====================================================================
     # QUANT STRATEGIES (4)
@@ -545,6 +558,11 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     "connors_r3_survivor":                  ["ranging"],  # RSI-2 mean reversion, best in ranging
     "keltner_mean_reversion_survivor":      ["ranging", "transitional"],  # Keltner channel MR
     "bollinger_mean_reversion_survivor":    ["ranging", "transitional"],  # BB lower band MR
+
+    # =====================================================================
+    # CRYPTOPANIC + FEAR & GREED (cryptopanic_feargreed.py)
+    # =====================================================================
+    "cryptopanic_news_sentiment":           ["trending", "ranging", "transitional"],  # contrarian sentiment
 }
 
 # Default for strategies not explicitly mapped: universal (all regimes)
@@ -973,6 +991,12 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     # CryptoPanic News Sentiment + Fear & Greed DCA (contrarian on sentiment extremes)
     if strategy_filter in ("all", "crypto") and CRYPTOPANIC_STRATEGIES:
         strategies.update(CRYPTOPANIC_STRATEGIES)
+    # Sentiment-Price Divergence: F&G/Galaxy vs price trend divergence (reversal)
+    if strategy_filter in ("all", "crypto") and DIVERGENCE_STRATEGIES:
+        strategies.update(DIVERGENCE_STRATEGIES)
+    # GARCH(1,1) Volatility: vol breakout + vol mean-reversion
+    if strategy_filter in ("all", "crypto") and GARCH_STRATEGIES:
+        strategies.update(GARCH_STRATEGIES)
 
     # Load disabled strategies and direction restrictions from auto-tuner
     disabled = set()
@@ -1457,7 +1481,8 @@ def compute_position_size(
     return round(position, 2)
 
 
-def open_new_picks(signals: list[dict], db: SQLiteStore) -> list[str]:
+def open_new_picks(signals: list[dict], db: SQLiteStore,
+                   market_data: dict[str, pd.DataFrame] | None = None) -> list[str]:
     """Open new picks from top-ranked signals, respecting limits and risk sizing."""
     opened = []
     total_open = db.count_open_picks()
@@ -1574,6 +1599,18 @@ def open_new_picks(signals: list[dict], db: SQLiteStore) -> list[str]:
         regime_info = signal.get("market_regime", {})
         regime_str = regime_info.get("regime", "unknown") if regime_info else "unknown"
 
+        # Slippage/execution gap tracking: capture live market price at pick creation
+        market_price_at_signal = None
+        slippage_pct = None
+        if market_data and signal["symbol"] in market_data:
+            _mdf = market_data[signal["symbol"]]
+            if _mdf is not None and not _mdf.empty and "Close" in _mdf.columns:
+                market_price_at_signal = float(_mdf["Close"].iloc[-1])
+                if market_price_at_signal > 0 and entry_price > 0:
+                    slippage_pct = round(
+                        abs(entry_price - market_price_at_signal) / market_price_at_signal * 100, 4
+                    )
+
         # Open pick with cost-adjusted TP and risk-based allocation
         pick_id = db.open_pick({
             "strategy": signal["strategy"],
@@ -1629,6 +1666,9 @@ def open_new_picks(signals: list[dict], db: SQLiteStore) -> list[str]:
                 "galaxy_score": signal.get("galaxy_score"),
                 "risk_reward": signal.get("risk_reward"),
                 "generated_at": signal.get("generated_at") or signal.get("timestamp"),
+                # Slippage/execution gap tracking
+                "market_price_at_signal": market_price_at_signal,
+                "slippage_pct": slippage_pct,
             },
         })
         opened.append(pick_id)
@@ -1934,7 +1974,7 @@ def main():
 
     opened = []
     if not args.dry_run and ranked:
-        opened = open_new_picks(ranked, db)
+        opened = open_new_picks(ranked, db, market_data=data)
 
     # Report
     elapsed = time.time() - start_time
