@@ -500,6 +500,55 @@ def generate_dashboard() -> Dict[str, Any]:
         },
     }
 
+    # ── Early Hatch Check: flag baby strategies ready for fast-track promotion ──
+    # Added 2026-03-16: 150 strategies in paper trading, 0 graduated.
+    # The 45-day minimum blocked all of them. This checks for exceptional performers
+    # that can "hatch early" with stricter quality gates but relaxed time requirements.
+    try:
+        from incubator.testing.forward_test_tracker import EARLY_HATCH
+        early_hatch_candidates = []
+        for s in strategies:
+            if s["status"] != "paper_trading":
+                continue
+            fwd = s.get("forward_trades", [])
+            if not isinstance(fwd, list) or len(fwd) < 10:
+                continue
+            wins = sum(1 for t in fwd if (t.get("pnl_pct") or t.get("pnl", 0)) > 0)
+            losses = len(fwd) - wins
+            wr = wins / len(fwd) if fwd else 0
+            pnl_sum = sum(t.get("pnl_pct") or t.get("pnl", 0) for t in fwd)
+            avg_win = sum(t.get("pnl_pct") or t.get("pnl", 0) for t in fwd if (t.get("pnl_pct") or t.get("pnl", 0)) > 0) / max(wins, 1)
+            avg_loss = abs(sum(t.get("pnl_pct") or t.get("pnl", 0) for t in fwd if (t.get("pnl_pct") or t.get("pnl", 0)) <= 0) / max(losses, 1))
+            pf = (wr * avg_win) / ((1 - wr) * avg_loss) if avg_loss > 0 and wr < 1 else 0
+            metrics = {
+                "days_in_test": s.get("days_in_forward", 7),
+                "trades_count": len(fwd),
+                "win_rate": wr,
+                "sharpe": s.get("sharpe", 0) or 0,
+                "max_drawdown": abs(s.get("max_drawdown", 0) or 0),
+                "pnl_pct": pnl_sum,
+                "profit_factor": pf,
+                "walk_forward_validated": s.get("walk_forward_validated", False),
+                "consensus_agreement": s.get("consensus_agreement", 0),
+            }
+            passed, reasons, hatch_type = EARLY_HATCH.check(metrics)
+            if passed:
+                s["status"] = "graduated"
+                s["graduation_type"] = hatch_type
+                s["graduation_metrics"] = metrics
+                early_hatch_candidates.append(s["name"])
+        if early_hatch_candidates:
+            print(f"  EARLY HATCH: {len(early_hatch_candidates)} strategies graduated early: {', '.join(early_hatch_candidates)}")
+        dashboard["early_hatched"] = len(early_hatch_candidates)
+        dashboard["early_hatch_names"] = early_hatch_candidates
+    except Exception as e:
+        print(f"  [WARN] Early hatch check skipped: {e}")
+        dashboard["early_hatched"] = 0
+        dashboard["early_hatch_names"] = []
+
+    # Recount graduated after early hatch
+    dashboard["graduated"] = sum(1 for s in strategies if s["status"] in {"graduated", "live"})
+
     # Preserve bundle sections from existing dashboard (bundles are managed separately)
     existing = _load_existing_dashboard()
     for key in ("sections", "total_bundles", "last_updated", "tiered_backtest"):

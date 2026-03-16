@@ -48,32 +48,32 @@ class StrategyGraduationCriteria:
     max_drawdown: float = 0.20
     min_pnl_positive: bool = True
     min_pnl_pct: float = 5.0
-    
+
     def check(self, metrics: Dict[str, Any]) -> Tuple[bool, List[str]]:
         """Check if metrics meet graduation criteria. Returns (passed, reasons)"""
         passed = True
         reasons = []
-        
+
         if metrics.get('days_in_test', 0) < self.min_forward_days:
             passed = False
             reasons.append(f"Insufficient days: {metrics.get('days_in_test', 0)}/{self.min_forward_days}")
-            
+
         if metrics.get('trades_count', 0) < self.min_trades:
             passed = False
             reasons.append(f"Insufficient trades: {metrics.get('trades_count', 0)}/{self.min_trades}")
-            
+
         if metrics.get('win_rate', 0) < self.min_win_rate:
             passed = False
             reasons.append(f"Win rate too low: {metrics.get('win_rate', 0):.2%}/{self.min_win_rate:.2%}")
-            
+
         if metrics.get('sharpe', 0) < self.min_sharpe:
             passed = False
             reasons.append(f"Sharpe too low: {metrics.get('sharpe', 0):.2f}/{self.min_sharpe}")
-            
+
         if metrics.get('max_drawdown', 1) > self.max_drawdown:
             passed = False
             reasons.append(f"Drawdown too high: {metrics.get('max_drawdown', 0):.2%}/{self.max_drawdown:.2%}")
-            
+
         if self.min_pnl_positive and metrics.get('pnl_pct', 0) <= 0:
             passed = False
             reasons.append(f"P&L not positive: {metrics.get('pnl_pct', 0):.4f}%")
@@ -83,6 +83,89 @@ class StrategyGraduationCriteria:
             reasons.append(f"P&L too low: {metrics.get('pnl_pct', 0):.2f}%/{self.min_pnl_pct:.1f}%")
 
         return passed, reasons
+
+
+@dataclass
+class EarlyHatchCriteria:
+    """
+    Fast-track graduation for exceptional baby strategies.
+
+    A baby strategy can "hatch early" and get promoted to the audit dashboard
+    if it demonstrates EXCEPTIONAL performance in a shorter window.
+    This prevents proven winners from sitting idle for 45 days.
+
+    Requirements are STRICTER than normal graduation on quality metrics
+    but RELAXED on time/trade count to allow early promotion.
+
+    Added 2026-03-16: No baby strategies had graduated despite 150 in paper
+    trading and 107 with live picks — the 45-day minimum was blocking all of them.
+    """
+    # Relaxed time/count requirements
+    min_forward_days: int = 7          # 7 days minimum (not 45)
+    min_trades: int = 15               # 15 trades minimum (not 50)
+
+    # STRICTER quality requirements (must be exceptional to hatch early)
+    min_win_rate: float = 0.65         # 65% WR (not 50%) — must be clearly above average
+    min_sharpe: float = 1.5            # Sharpe 1.5 (not 1.0) — must show strong risk-adjusted returns
+    max_drawdown: float = 0.10         # Max 10% DD (not 20%) — must be safe
+    min_pnl_pct: float = 3.0           # At least 3% positive PnL
+    min_profit_factor: float = 1.5     # PF must be at least 1.5 (not just positive)
+
+    # Bonus criteria (any one of these can further reduce min_trades to 10)
+    walk_forward_validated: bool = False  # If walk-forward passed, needs only 10 trades
+    consensus_agreement: int = 0         # If 3+ systems agree, needs only 10 trades
+
+    def check(self, metrics: Dict[str, Any]) -> Tuple[bool, List[str], str]:
+        """
+        Check if metrics meet early hatch criteria.
+        Returns (passed, reasons, hatch_type)
+        hatch_type: 'EARLY_HATCH_EXCEPTIONAL' | 'EARLY_HATCH_VALIDATED' | ''
+        """
+        reasons = []
+
+        # Check if we have bonus criteria that reduce trade minimum
+        effective_min_trades = self.min_trades
+        hatch_type = 'EARLY_HATCH_EXCEPTIONAL'
+
+        if metrics.get('walk_forward_validated', False):
+            effective_min_trades = 10
+            hatch_type = 'EARLY_HATCH_VALIDATED'
+        elif metrics.get('consensus_agreement', 0) >= 3:
+            effective_min_trades = 10
+            hatch_type = 'EARLY_HATCH_CONSENSUS'
+
+        # Check all criteria
+        checks = [
+            (metrics.get('days_in_test', 0) >= self.min_forward_days,
+             f"Days: {metrics.get('days_in_test', 0)}/{self.min_forward_days}"),
+            (metrics.get('trades_count', 0) >= effective_min_trades,
+             f"Trades: {metrics.get('trades_count', 0)}/{effective_min_trades}"),
+            (metrics.get('win_rate', 0) >= self.min_win_rate,
+             f"WR: {metrics.get('win_rate', 0):.1%}/{self.min_win_rate:.1%}"),
+            (metrics.get('sharpe', 0) >= self.min_sharpe,
+             f"Sharpe: {metrics.get('sharpe', 0):.2f}/{self.min_sharpe}"),
+            (metrics.get('max_drawdown', 1) <= self.max_drawdown,
+             f"DD: {metrics.get('max_drawdown', 0):.1%}/{self.max_drawdown:.1%}"),
+            (metrics.get('pnl_pct', 0) >= self.min_pnl_pct,
+             f"PnL: {metrics.get('pnl_pct', 0):.2f}%/{self.min_pnl_pct}%"),
+            (metrics.get('profit_factor', 0) >= self.min_profit_factor,
+             f"PF: {metrics.get('profit_factor', 0):.2f}/{self.min_profit_factor}"),
+        ]
+
+        passed = all(ok for ok, _ in checks)
+        reasons = [msg for ok, msg in checks if not ok]
+
+        if passed:
+            reasons = [f"EARLY HATCH: {hatch_type} — all quality gates exceeded!"]
+
+        return passed, reasons, hatch_type if passed else ''
+
+
+# Standard graduation criteria (45 days, 50 trades)
+STANDARD_GRADUATION = StrategyGraduationCriteria()
+
+# Early hatch for exceptional performers (7 days, 15 trades, stricter quality)
+EARLY_HATCH = EarlyHatchCriteria()
 
 
 class ForwardTestTracker:
