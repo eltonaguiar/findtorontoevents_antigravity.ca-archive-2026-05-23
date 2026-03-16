@@ -136,6 +136,16 @@ def compute_elite_score(
     else:
         profit_factor = 0
 
+    # For ml_enhanced strategies, extract base strategy name for perf lookup
+    if fw_trades == 0 and strategy_name.startswith("ml_enhanced_") and strategy_perf:
+        # Try partial match — e.g., look up "ml_enhanced_FETUSDT" or "ml_enhanced"
+        for sp_name, sp_data in strategy_perf.items():
+            if sp_name.startswith("ml_enhanced") and sp_data.get("closed_picks", 0) >= 3:
+                fw_trades = sp_data.get("closed_picks", 0)
+                fw_wr = sp_data.get("win_rate", 0)
+                profit_factor = sp_data.get("profit_factor", 0) or 0
+                break
+
     fwd_pts = 0.0
     if fw_trades >= 10 and fw_wr > 0.55:
         # Scale: 40% WR = 0 pts, 65%+ WR = 30 pts

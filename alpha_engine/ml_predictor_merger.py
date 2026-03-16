@@ -521,6 +521,16 @@ def run_merger(dry_run: bool = False) -> dict:
     # Add active picks
     existing_active.extend(alpha_active_new)
 
+    # Score ALL picks (including ml_enhanced) with elite scorer
+    try:
+        from elite_scorer import enrich_picks_with_elite_score
+        unscored = [p for p in existing_active if p.get("elite_score") is None]
+        if unscored:
+            enrich_picks_with_elite_score(unscored, str(DATA_DIR))
+            print(f"  [ELITE] Scored {len(unscored)} previously unscored picks")
+    except Exception as e:
+        print(f"  [WARN] Elite scoring failed (non-fatal): {e}")
+
     # Save
     save_json(ALPHA_ACTIVE_PATH, existing_active)
     save_json(ALPHA_CLOSED_PATH, existing_closed)
