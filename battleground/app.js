@@ -911,6 +911,19 @@ function monthLabel(y, m) {
   });
 }
 
+const EXIT_REASON_TOOLTIPS = {
+  TP: "Take Profit — Price hit the TP target, trade closed in profit.",
+  SL: "Stop Loss — Price hit the SL level, trade closed to limit losses.",
+  TIME: "Time Stop — Trade held for the maximum allowed period (12 bars / 12 hours on 1h timeframe) without hitting TP or SL. The position was automatically closed at the current market price.",
+};
+
+function exitReasonBadge(reason) {
+  const r = reason || "?";
+  const tooltip = EXIT_REASON_TOOLTIPS[r] || "Unknown exit reason.";
+  const badgeCls = r === "TP" ? "badge-passed" : r === "SL" ? "badge-failed" : "badge-validating";
+  return `<span class="badge ${badgeCls}" style="font-size:.65rem;cursor:help" title="${tooltip}">${r} <span style="font-size:.5rem;opacity:.7">ℹ</span></span>`;
+}
+
 function renderCalendarStrategyOptions() {
   const select = document.getElementById("calendar-strategy-filter");
   const opts = ['<option value="all">All strategies</option>'];
@@ -1509,19 +1522,13 @@ ${trades.length > 0 ? `<div style="display:grid;grid-template-columns:repeat(4,1
       const dir = String(t.direction || "").toUpperCase();
       const dirClass =
         dir.includes("LONG") || dir.includes("BUY") ? "positive" : "negative";
-      const reasonBadge =
-        t.exit_reason === "TP"
-          ? "badge-passed"
-          : t.exit_reason === "SL"
-            ? "badge-failed"
-            : "badge-validating";
       html += `<tr>
 <td style="font-weight:600">${t.symbol || t.pair || "BTCUSDT"}</td>
 <td class="metric-value ${dirClass}">${dir.includes("LONG") || dir.includes("BUY") ? "LONG" : "SHORT"}</td>
 <td>${fmtPrice(t.entry_price)}</td>
 <td>${fmtPrice(t.exit_price)}</td>
 <td class="metric-value ${pnl >= 0 ? "positive" : "negative"}">${fmtPct(pnl, 2, true)}</td>
-<td><span class="badge ${reasonBadge}" style="font-size:.65rem">${t.exit_reason || "?"}</span></td>
+<td>${exitReasonBadge(t.exit_reason)}</td>
 <td>${toEST(t.entry_time)}</td>
 <td>${toEST(t.exit_time)}</td>
 <td>${t.bars_held ?? "?"}</td>
@@ -1755,7 +1762,6 @@ function showBundleAudit(bundleId) {
       const pnl = Number(t.pnl_pct) || 0;
       const dir = String(t.direction || "").toUpperCase();
       const dirClass = dir.includes("LONG") || dir.includes("BUY") ? "positive" : "negative";
-      const reasonBadge = t.exit_reason === "TP" ? "badge-passed" : t.exit_reason === "SL" ? "badge-failed" : "badge-validating";
       html += `<tr>
 <td style="font-size:.65rem">${(t._strategy || "").replace(/_/g, " ")}</td>
 <td style="font-weight:600">${t.symbol || t.pair || "BTCUSDT"}</td>
@@ -1763,7 +1769,7 @@ function showBundleAudit(bundleId) {
 <td>${fmtPrice(t.entry_price)}</td>
 <td>${fmtPrice(t.exit_price)}</td>
 <td class="metric-value ${pnl >= 0 ? "positive" : "negative"}">${fmtPct(pnl, 2, true)}</td>
-<td><span class="badge ${reasonBadge}" style="font-size:.6rem">${t.exit_reason || "?"}</span></td>
+<td>${exitReasonBadge(t.exit_reason)}</td>
 <td>${toEST(t.entry_time)}</td>
 <td>${toEST(t.exit_time)}</td>
 <td>${t.bars_held ?? "?"}</td>
@@ -1918,12 +1924,11 @@ function renderBundles() {
             const p = Number(t.pnl_pct) || 0;
             const dir = String(t.direction || "").toUpperCase();
             const isLong = dir.includes("LONG") || dir.includes("BUY");
-            const reasonBadge = t.exit_reason === "TP" ? "#22c55e" : t.exit_reason === "SL" ? "#ef4444" : "#eab308";
             stratListHtml += `<tr style="border-bottom:1px solid #1a1a2e" onclick="event.stopPropagation()">
 <td style="padding:2px 4px;color:#60a5fa">${(t._strat || "").replace(/crypto_soc_/g, "").replace(/_v1/g, "").replace(/_/g, " ")}</td>
 <td style="padding:2px 4px" class="metric-value ${isLong ? "positive" : "negative"}">${isLong ? "L" : "S"}</td>
 <td style="padding:2px 4px" class="metric-value ${p >= 0 ? "positive" : "negative"}">${fmtPct(p, 2, true)}</td>
-<td style="padding:2px 4px"><span style="color:${reasonBadge};font-weight:600">${t.exit_reason || "?"}</span></td>
+<td style="padding:2px 4px">${exitReasonBadge(t.exit_reason)}</td>
 <td style="padding:2px 4px;color:#888">${toEST(t.exit_time)}</td>
 </tr>`;
           }

@@ -1701,6 +1701,31 @@
                     <span class="mode-label">Strategy</span>
                     <select id="calendar-strategy-filter"></select>
                 </div>
+                <!-- Exit Reason & Calendar Documentation -->
+                <div style="background:linear-gradient(135deg,#0d111766,#161b2266);border:1px solid #30363d;border-radius:8px;padding:12px 16px;margin:12px 0;font-size:.75rem">
+                    <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px">
+                        <span style="font-size:1rem">📖</span>
+                        <span style="color:#8b5cf6;font-weight:700;font-size:.8rem">How Daily P&amp;L Works</span>
+                    </div>
+                    <p style="color:#9ca3af;margin:0 0 8px;line-height:1.5">
+                        Each day shows the <strong style="color:#e5e7eb">aggregate P/L of all trades that closed (exited) on that date</strong> in the <strong style="color:#60a5fa">EST timezone</strong>.
+                        A trade may have been <em>entered</em> on a different day than it was <em>closed</em>. Click any day to see the per-strategy breakdown.
+                    </p>
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px">
+                        <div style="background:#1e293b;border-radius:6px;padding:8px 10px">
+                            <span class="badge badge-passed" style="font-size:.65rem">TP</span>
+                            <span style="color:#9ca3af;margin-left:6px"><strong style="color:#22c55e">Take Profit</strong> &mdash; Price reached the profit target. Trade closed in profit.</span>
+                        </div>
+                        <div style="background:#1e293b;border-radius:6px;padding:8px 10px">
+                            <span class="badge badge-failed" style="font-size:.65rem">SL</span>
+                            <span style="color:#9ca3af;margin-left:6px"><strong style="color:#ef4444">Stop Loss</strong> &mdash; Price hit the stop-loss level. Trade closed to limit losses.</span>
+                        </div>
+                        <div style="background:#1e293b;border-radius:6px;padding:8px 10px">
+                            <span class="badge badge-validating" style="font-size:.65rem">TIME</span>
+                            <span style="color:#9ca3af;margin-left:6px"><strong style="color:#eab308">Time Stop</strong> &mdash; Trade held for <strong style="color:#e5e7eb">12 bars (12 hours)</strong> without hitting TP or SL. Auto-closed at market price.</span>
+                        </div>
+                    </div>
+                </div>
                 <div class="calendar-summary" id="calendar-summary"></div>
                 <div class="calendar-wrap" id="calendar-wrap"></div>
             </div>

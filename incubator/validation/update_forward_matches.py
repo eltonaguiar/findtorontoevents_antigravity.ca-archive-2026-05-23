@@ -150,11 +150,15 @@ def _trade_exit_ts(trade: Trade) -> Optional[pd.Timestamp]:
 
 def _daily_from_trades(trades: List[Trade]) -> List[Dict[str, Any]]:
     buckets: Dict[str, Dict[str, Any]] = {}
+    # Use US/Eastern so trades exiting at e.g. 11PM EST Mar 15
+    # are correctly bucketed under Mar 15 (not Mar 16 UTC).
+    import zoneinfo
+    est = zoneinfo.ZoneInfo("America/New_York")
     for t in trades:
         exit_ts = _trade_exit_ts(t)
         if exit_ts is None:
             continue
-        day = exit_ts.strftime("%Y-%m-%d")
+        day = exit_ts.astimezone(est).strftime("%Y-%m-%d")
         b = buckets.setdefault(day, {"date": day, "pnl": 0.0, "pnl_pct": 0.0, "trades": 0, "wins": 0, "losses": 0})
         b["pnl"] += float(t.pnl)
         b["pnl_pct"] += float(t.pnl_pct) * 100.0
