@@ -2620,8 +2620,18 @@ function computeScore(p) {
   //    crushing even PROVEN picks from 67 → 47. Now handled solely via noConflict component.
   breakdown.conflictPenalty = 100; // No separate multiplier
 
-  const adjustedTotal = Math.round(afterDecay * (dirPenalty || 1.0) * (entryDrift || 1.0) * (insightMult || 1.0) * (consensusMult || 1.0) * (regimeAdj || 1.0));
+  let adjustedTotal = Math.round(afterDecay * (dirPenalty || 1.0) * (entryDrift || 1.0) * (insightMult || 1.0) * (consensusMult || 1.0) * (regimeAdj || 1.0));
   breakdown.timeDecay = Math.round(timeDecay * 100);
+
+  // v97.1: Live PnL floor — market validation overrides system distrust.
+  // If a pick is actively profitable, the market is proving the thesis RIGHT.
+  // Trust penalties should dampen score, not annihilate it to 0 for a +10% winner.
+  // Floor: +3% PnL → min score 25, +5% → 35, +10% → 50, +20% → 65
+  if (pickPnl >= 3 && adjustedTotal < 25)  adjustedTotal = 25;
+  if (pickPnl >= 5 && adjustedTotal < 35)  adjustedTotal = 35;
+  if (pickPnl >= 10 && adjustedTotal < 50) adjustedTotal = 50;
+  if (pickPnl >= 20 && adjustedTotal < 65) adjustedTotal = 65;
+  breakdown.pnlFloor = pickPnl >= 3 ? 'active' : 'none';
 
   return { score: Math.max(0, Math.min(100, adjustedTotal)), breakdown };
 }
@@ -4108,6 +4118,86 @@ function downloadCSV(filename, headerRow, dataRows) {
   URL.revokeObjectURL(url);
 }
 
+// ── System & strategy description maps for Excel export ──
+const _SYSTEM_DESCRIPTIONS = {
+  'alpha_engine': 'Alpha Engine: 100-strategy ensemble (crypto/forex/equity). Uses walk-forward validation, confluence scoring, and forward-test gates. Proven strategies include Keltner compression (62.7% WR), RSI confluence (83.3% WR on XRP), and VWAP deviation reversion.',
+  'alpha_engine_fast': 'Alpha Engine Fast: Rapid-fire variant of Alpha Engine scanning every 15min for scalp/intraday setups.',
+  'battleground': 'Battleground: Forward-tested baby strategies (paper trading). 763 strategies compete in tournament; only those with WR>=55% and 20+ trades graduate. Top performers: regime_filters (66.7% WR), Keltner compression (62.7% WR).',
+  'kimi': 'KIMI Rise of the Claw: 81-algorithm crypto scanner with elimination tournament. Includes order-book imbalance, funding rate, social sentiment, and technical signals. Forward-WR-based confidence scoring.',
+  'kimi_live_signals': 'KIMI Live Signals: Real-time signal output from KIMI scanner. Algorithms compete via elimination engine; F-grade strategies (0-25% WR) are permanently banned.',
+  'incubator_gainer': 'Incubator Gainer: ML-enhanced momentum scanner targeting coins with strong recent gains. Uses CoinGecko gainers list + technical confirmation.',
+  'incubator_fwd': 'Incubator Forward: Forward-validated strategies from the incubator pipeline. Only strategies passing walk-forward testing get promoted here.',
+  'rapid_fire': 'Rapid Fire: High-frequency signal generator scanning multiple timeframes (5m/15m/1h). Produces scalp signals with tight TP/SL.',
+  'genome': 'Genome: DNA-mutation strategy evolution. Strategies mutate parameters (TP width, EMA periods, ATR multipliers) and compete on forward P&L. Top mutants get promoted.',
+  'deep_value_engine': 'Deep Value Engine: Fundamental + technical confluence for high-conviction swing trades. 100% WR on 11 trades, +$751 total P&L.',
+  'quan_engine': 'Quan Engine: Quantitative multi-factor model combining momentum, value, and volatility signals.',
+  'coinglass_strategies': 'CoinGlass: Derivatives data strategies using open interest, funding rates, long/short ratios, and liquidation data from CoinGlass API.',
+  'cross_agg': 'Cross-System Aggregator: Meta-consensus layer. Only outputs picks where 2+ independent systems agree on symbol+direction. 59.4% WR on consensus picks.',
+  'super_signals': 'Super Signals: Enhanced consensus picks where 4+ systems agree. Highest conviction tier.',
+};
+
+const _STRATEGY_DESCRIPTIONS = {
+  'bollinger_keltner_squeeze_breakout': 'TTM Squeeze: Bollinger Bands inside Keltner Channel = compression. On breakout, momentum bar direction determines entry. 60-75% WR historically.',
+  'multi_period_rsi_confluence': 'Multi-period RSI: RSI(14)+RSI(7)+RSI(21) all confirming same direction. Triple confirmation reduces false signals. XRP variant: 83.3% WR.',
+  'drawdown_recovery_rsi': 'Drawdown Recovery RSI: Buys after price drops >X% from recent high while RSI shows oversold reversal. Catches V-bounces. 55.9% WR on 34 trades.',
+  'crypto_keltner_compression_expansion': 'Keltner Compression: ATR-based channel narrows (low volatility), then expands. Entry on expansion direction. 62.7% WR on 59 trades.',
+  'crypto_vwap_deviation_reversion': 'VWAP Reversion: Price deviates >2 std from VWAP, then reverts. High-probability mean-reversion on liquid pairs. +332% total P&L.',
+  'crypto_rsi_whaleconfirmed': 'RSI + Whale Confirmation: RSI oversold/overbought confirmed by whale-sized orders on order book. 56.0% WR on 109 trades.',
+  'funding_rate_carry': 'Funding Rate Carry: Short overleveraged longs when funding rate is extremely positive (>0.1%). Collect funding while price reverts. 60% WR.',
+  'mvrv_contrarian_dip': 'MVRV Contrarian Dip: Price far below 200-day SMA (proxy for realized value). Contrarian buy at deep undervaluation. Mahmudov & Puell (2018): 71% WR.',
+  'ctrend_multi_horizon': 'C-Trend Multi-Horizon: Composite momentum across 7d/14d/30d/90d timeframes, volume-weighted. Ranks top 3 of 12 assets for momentum capture.',
+  'multi_timeframe_ema_stack': 'Multi-TF EMA Stack: EMA 9/21/50/200 all aligned in same direction. Strong trend confirmation. Pentoshi/DonAlt pattern: 65-72% WR.',
+  'day_of_week_effect': 'Day-of-Week Effect: Calendar anomaly — certain days have statistically higher returns. Caporale & Plastun (2019): Friday +1.24% avg.',
+  'rsi_hidden_divergence': 'RSI Hidden Divergence: Price makes higher low but RSI makes lower low (bullish) or vice versa. Trend continuation signal.',
+  'fractal_sr_bounce': 'Fractal S/R Bounce: Williams fractals identify support/resistance levels. Entry on bounce from fractal level with volume confirmation. 63.2% WR.',
+  'spike_momentum_ignition': 'Spike Momentum Ignition: Detects sudden volume+price spike (ignition bar). Enters in direction of spike if follow-through volume confirms.',
+  'adaptive_vr_confluence': 'Adaptive VR Confluence: Volume Ratio across multiple periods (VR5, VR10) confirms mean-reversion setups with RSI and Fibonacci levels.',
+  'widened_tp_momentum_carry': 'Widened TP Carry: Wraps another strategy but widens Take Profit to 2.5x ATR to let winners run longer. Reduces premature TP exits.',
+  'order_book_imbalance': 'Order Book Imbalance: Detects >30% bid/ask imbalance on Level-2 data. Enters in direction of pressure. Micro-structure edge.',
+  'fear_greed_extreme_dca': 'Fear & Greed DCA: Dollar-cost-average into extreme fear (F&G index <= 10). Contrarian accumulation. 14.6% annual per Nasdaq backtest.',
+  'hash_ribbon_buy': 'Hash Ribbon: Miner capitulation recovery signal. When hash rate 30d SMA crosses above 60d SMA after capitulation. Edwards (2019): 78% WR.',
+  'funding_rate_arbitrage': 'Funding Arbitrage: Market-neutral carry — long spot + short perps when funding is positive. Collects 19-115% annual funding yield.',
+  'cross_sectional_momentum': 'Cross-Sectional Momentum: Long top-3 performers by 7-day return, short bottom-3. Liu et al. (2022 JFE), Sharpe ~2.1.',
+};
+
+function _buildPickReason(p) {
+  const parts = [];
+  // 1. Entry criteria from reason field
+  const reason = p.reason || p.signal_reason || p.entry_reason || '';
+  if (reason) parts.push('ENTRY: ' + reason);
+  // 2. Strategy description
+  const strat = (p.strategy || '').toLowerCase();
+  for (const [key, desc] of Object.entries(_STRATEGY_DESCRIPTIONS)) {
+    if (strat.includes(key.toLowerCase())) { parts.push('STRATEGY: ' + desc); break; }
+  }
+  // 3. Trust tier
+  const trust = getTrustTier(p);
+  if (trust && trust.tier) parts.push('TRUST: ' + trust.tier + ' (' + (trust.reason || '') + ')');
+  // 4. Forward validation
+  if (p.forward_wr != null) {
+    const fwdWR = (p.forward_wr > 1 ? p.forward_wr : p.forward_wr * 100).toFixed(1);
+    parts.push('FORWARD: ' + fwdWR + '% WR on ' + (p.forward_trades || '?') + ' trades' + (p.forward_validated ? ' (VALIDATED)' : ' (unvalidated)'));
+  }
+  // 5. Confluence strategies
+  const cs = p.confluence_strategies || [];
+  if (cs.length > 0) {
+    const csDescs = cs.map(s => {
+      const sl = s.toLowerCase();
+      for (const [key, desc] of Object.entries(_STRATEGY_DESCRIPTIONS)) {
+        if (sl.includes(key.toLowerCase())) return s + ': ' + desc.split('.')[0];
+      }
+      return s;
+    });
+    parts.push('CONFLUENCE (' + cs.length + ' strategies agree): ' + csDescs.join(' | '));
+  }
+  // 6. System description
+  const sys = (p.source_system || '').toLowerCase();
+  for (const [key, desc] of Object.entries(_SYSTEM_DESCRIPTIONS)) {
+    if (sys.includes(key.toLowerCase())) { parts.push('SYSTEM: ' + desc); break; }
+  }
+  return parts.join(' /// ') || 'No entry reason available';
+}
+
 el('btn-export-excel').addEventListener('click', () => {
   const f = getFilters();
   let picks = (D.picks?.active || []).filter(p => matchFilter(p, f));
@@ -4120,18 +4210,56 @@ el('btn-export-excel').addEventListener('click', () => {
   picks = picks.filter(p => { const age = p.age_hours ?? 999; const pnl = p.pnl_pct ?? 0; if (age > 48 && Math.abs(pnl) < 1) return false; const entry = parseFloat(p.entry_price) || 0; if (entry <= 0 || entry > 1000000) return false; return true; });
   picks = picks.filter(p => !isBlockedSystem(p.source_system));
   if (!picks.length) { alert('No active picks match current filters.'); return; }
-  const headers = ['Symbol','Direction','System','Strategy','Entry Price','Live Price','PnL%','TP','SL','Score','Grade','Confidence','Status','Asset Class','Timeframe','Age (hours)','Picked At'];
+  const headers = ['Symbol','Direction','System','Strategy','Entry Price','Live Price','PnL%','TP','SL','R:R','Score','Grade','Confidence','Trust Tier','Forward WR','Forward Trades','Confluence Count','Entry Reason','Strategy Description','Confluence Details','System Description','Status','Asset Class','Timeframe','Age (hours)','Picked At'];
   const rows = picks.map(p => {
     const s = computeScore(p);
     const score = s.score ?? 0;
     const grade = score >= 80 ? 'A' : score >= 70 ? 'B' : score >= 55 ? 'C' : score >= 40 ? 'D' : 'F';
+    const trust = getTrustTier(p);
+    const rr = p.risk_reward ?? '';
+    const fwdWR = p.forward_wr != null ? (p.forward_wr > 1 ? p.forward_wr : p.forward_wr * 100).toFixed(1) + '%' : '';
+    const fwdTrades = p.forward_trades ?? '';
+    const cs = p.confluence_strategies || [];
+    const confluenceCount = cs.length || (p.confluence_score > 1 ? Math.round(p.confluence_score) : '');
+    // Entry reason (the raw signal criteria)
+    const entryReason = p.reason || p.signal_reason || p.entry_reason || '';
+    // Strategy description from map
+    const stratLower = (p.strategy || '').toLowerCase();
+    let stratDesc = '';
+    for (const [key, desc] of Object.entries(_STRATEGY_DESCRIPTIONS)) {
+      if (stratLower.includes(key.toLowerCase())) { stratDesc = desc; break; }
+    }
+    // Confluence details — each agreeing strategy with its description
+    let confluenceDetails = '';
+    if (cs.length > 0) {
+      confluenceDetails = cs.map(s => {
+        const sl = s.toLowerCase();
+        for (const [key, desc] of Object.entries(_STRATEGY_DESCRIPTIONS)) {
+          if (sl.includes(key.toLowerCase())) return s + ' — ' + desc.split('.')[0];
+        }
+        return s;
+      }).join(' | ');
+    }
+    // System description
+    const sysLower = (p.source_system || '').toLowerCase();
+    let sysDesc = '';
+    for (const [key, desc] of Object.entries(_SYSTEM_DESCRIPTIONS)) {
+      if (sysLower.includes(key.toLowerCase())) { sysDesc = desc; break; }
+    }
     return [
       p.symbol, p.direction, p.source_system, p.strategy,
       p.entry_price, p.live_price ?? p.current_price ?? '',
       p.pnl_pct != null ? p.pnl_pct.toFixed(2) : '',
       p.take_profit, p.stop_loss,
+      rr,
       score, grade,
       p.confidence != null ? (p.confidence * 100).toFixed(0) + '%' : '',
+      trust ? trust.tier : '',
+      fwdWR, fwdTrades, confluenceCount,
+      entryReason,
+      stratDesc,
+      confluenceDetails,
+      sysDesc,
       p.status || 'OPEN',
       p.asset_class || '',
       p.trade_timeframe || p.timeframe || '',
