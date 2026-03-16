@@ -118,6 +118,51 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: March 16, 2026 - Comprehensive Audit-Trail Excel Export + Mercury2 Fix -->
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="audit,excel,export,scoring,mercury2,playwright,trust-tier,regime,consensus" data-category="trading" data-types="feature,fix,improvement">
+      <div class="update-date">Mar 16, 2026 (05:00 EST)</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        <span class="badge badge-fix">Fix</span>
+        Comprehensive Audit-Trail Excel Export + Mercury 2 Crash Fix
+      </div>
+      <div class="update-body">
+        <h4>Audit-Trail Excel Export Overhaul (34 columns for active, 26 for closed)</h4>
+        <p>Both active and closed picks exports now include full audit-level detail so anyone can understand the exact math behind every pick:</p>
+        <table>
+          <tr><th>New Column</th><th>What It Shows</th></tr>
+          <tr><td><code>Direction Reason</code></td><td>WHY BUY/SELL was chosen &mdash; RSI conditions, EMA signals, fear/greed extremes, funding rate, consensus alignment, regime context</td></tr>
+          <tr><td><code>Score Breakdown (English)</code></td><td>Full scoring chain: <code>Strategy: 45/100 (fwd WR=62%, health=healthy) &times; 20% | Signal: 94/100 (conf=99%, R:R=1.74) &times; 15% | ... | Trust: PROVEN 1.0x | Time decay: 95% | === FINAL SCORE: 84/100</code></td></tr>
+          <tr><td><code>Trust Reason</code></td><td>Why the trust tier was assigned (e.g., &ldquo;20% WR across 30 trades, 80% loss rate&rdquo;)</td></tr>
+          <tr><td><code>Consensus System Reasons</code></td><td>Per-system explanation for multi-system picks &mdash; maps each agreeing system to its strategy + description + forward WR</td></tr>
+          <tr><td><code>Market Regime</code></td><td>BULLISH/BEARISH/CHOPPY regime at time of scoring</td></tr>
+          <tr><td><code>Regime Sentinel / Adjustment</code></td><td>On-chain regime (ACCUMULATION/MARKUP/DISTRIBUTION/MARKDOWN) and scoring adjustments applied</td></tr>
+          <tr><td><code>Forward WR / Trades / Validated</code></td><td>Strategy&rsquo;s forward-test win rate, trade count, and validation status</td></tr>
+        </table>
+
+        <h4>New Audit Functions</h4>
+        <ul>
+          <li><code>_buildScoreBreakdown()</code> &mdash; English explanation of every scoring component (strategy, signal, freshness, forward, consensus, livePnL, trust, time decay, direction bias, entry drift, insight multiplier, regime)</li>
+          <li><code>_buildDirectionReason()</code> &mdash; Extracts directional logic from entry criteria, strategy type, consensus count, and regime alignment</li>
+          <li><code>_buildConsensusSystemReasons()</code> &mdash; For multi-system picks, explains which strategy each system used and what that strategy does, with per-system forward data</li>
+        </ul>
+
+        <h4>Dashboard Generator Fix (Root Cause)</h4>
+        <p>The <code>_normalize_pick()</code> function in <code>dashboard_generator.py</code> was stripping out <code>reason</code>, <code>confluence_strategies</code>, <code>source_systems</code>, <code>forward_wr</code>, and other fields &mdash; causing empty Entry Reason columns in exports. Now passes through all audit fields to the payload.</p>
+
+        <h4>Mercury 2 Scanner Crash Fix</h4>
+        <p><code>NameError: name 'MIN_CONFIDENCE' is not defined</code> &mdash; the constant existed in <code>config.py</code> (0.60) but wasn&rsquo;t imported in <code>scanner.py</code>. One-line fix restored Mercury 2 scanning.</p>
+
+        <h4>Playwright Validation</h4>
+        <p>3 comprehensive end-to-end tests &mdash; all passing:</p>
+        <ul>
+          <li>557 active picks: 0 empty direction reasons, 0 empty score breakdowns, 0 empty consensus reasons, 0 score/grade mismatches</li>
+          <li>1,629 closed picks: 0 empty breakdowns, 0 empty consensus reasons</li>
+          <li>Zero JS errors during export or page load</li>
+        </ul>
+      </div>
+    </div>
+
     <!-- Update: March 16, 2026 - Battleground P&L Fix + Genome Dashboard Fix + System Audit -->
     <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="battleground,pnl,genome,scoring,dedup,multi-symbol,rl-agent,ml-predictor" data-category="trading" data-types="fix,improvement">
       <div class="update-date">Mar 16, 2026 (16:00 EST)</div>
