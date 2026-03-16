@@ -147,8 +147,9 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
     "LINK-USD": {"name": "Chainlink", "tier": "major", "cat": "crypto",
                  "binance": "LINKUSDT"},
     # Rotated Feb 26 2026: DOT → TAO (AI narrative momentum)
+    # NOTE: "TAO-USD" on yfinance is WRONG token ("Together As One"). Bittensor = TAO22974-USD.
     "TAO-USD":  {"name": "Bittensor", "tier": "major", "cat": "crypto",
-                 "binance": "TAOUSDT"},
+                 "binance": "TAOUSDT", "yf_ticker": "TAO22974-USD"},
     "NEAR-USD": {"name": "NEAR",      "tier": "major", "cat": "crypto",
                  "binance": "NEARUSDT"},
     "TRX-USD":  {"name": "TRON",      "tier": "major", "cat": "crypto",
@@ -157,16 +158,18 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
                      "binance": "TONUSDT"},
     # NOTE: "TON-USD" on yfinance is WRONG token ($0.004). Toncoin = TON11419-USD.
     # Rotated Feb 26 2026: LTC → RENDER (AI/GPU narrative momentum)
+    # NOTE: yfinance has both RNDR-USD and RENDER-USD; RENDER-USD is the rebranded ticker
     "RNDR-USD": {"name": "Render",    "tier": "major", "cat": "crypto",
-                 "binance": "RENDERUSDT"},
+                 "binance": "RENDERUSDT", "yf_ticker": "RENDER-USD"},
     "ETC-USD":  {"name": "Ethereum Classic", "tier": "major", "cat": "crypto",
                  "binance": "ETCUSDT"},
     "LTC-USD":  {"name": "Litecoin",  "tier": "major", "cat": "crypto",
                  "binance": "LTCUSDT"},
 
     # Alts / L1
+    # NOTE: "SUI-USD" on yfinance doesn't work. Sui = SUI20947-USD.
     "SUI-USD":      {"name": "Sui",      "tier": "alt", "cat": "crypto",
-                     "binance": "SUIUSDT"},
+                     "binance": "SUIUSDT", "yf_ticker": "SUI20947-USD"},
     "TIA-USD":      {"name": "Celestia", "tier": "alt", "cat": "crypto",
                      "binance": "TIAUSDT"},
     "INJ-USD":      {"name": "Injective","tier": "alt", "cat": "crypto",
@@ -191,10 +194,12 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
                      "binance": "TURBOUSDT"},
     
     # ── Added 2026-03-16: Expanding crypto universe (missed top gainers + top 30 gaps) ──
+    # NOTE: ZRO not on yfinance, use Binance-only (no historical OHLCV from yfinance)
     "ZRO-USD":      {"name": "LayerZero","tier": "alt", "cat": "crypto",
-                     "binance": "ZROUSDT"},   # +11.5% top gainer, cross-chain bridging
+                     "binance": "ZROUSDT", "yf_skip": True},  # +11.5% top gainer, cross-chain bridging
+    # NOTE: "HYPE-USD" on yfinance is wrong. Hyperliquid = HYPE32196-USD.
     "HYPE-USD":     {"name": "Hyperliquid","tier": "major", "cat": "crypto",
-                     "binance": "HYPEUSDT"},  # Top-15 by market cap ($9B), was in NO system
+                     "binance": "HYPEUSDT", "yf_ticker": "HYPE32196-USD"},  # Top-15 by market cap ($9B)
     "XLM-USD":      {"name": "Stellar",  "tier": "major", "cat": "crypto",
                      "binance": "XLMUSDT"},   # Top-21, $5.6B cap, in ZERO scanners
     "ZEC-USD":      {"name": "Zcash",    "tier": "alt", "cat": "crypto",
@@ -221,8 +226,9 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
                      "binance": "AAVEUSDT"},
     "MAV-USD":      {"name": "Maverick","tier": "defi", "cat": "crypto",
                      "binance": "MAVUSDT"},
+    # NOTE: "PEPE-USD" on yfinance is wrong. Pepe = PEPE24478-USD.
     "PEPE-USD":     {"name": "Pepe",    "tier": "meme", "cat": "meme",
-                     "binance": "PEPEUSDT"},
+                     "binance": "PEPEUSDT", "yf_ticker": "PEPE24478-USD"},
     "WIF-USD":      {"name": "dogwifhat","tier": "meme", "cat": "meme",
                      "binance": "WIFUSDT"},
     "BONK-USD":     {"name": "Bonk",     "tier": "meme", "cat": "meme",
@@ -253,8 +259,9 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
                      "binance": "ALGOUSDT"},
     "STRK-USD":     {"name": "StarkNet",   "tier": "alt", "cat": "crypto",
                      "binance": "STRKUSDT"},
+    # NOTE: ZK not on yfinance, use Binance-only (no historical OHLCV from yfinance)
     "ZK-USD":       {"name": "ZKsync",     "tier": "alt", "cat": "crypto",
-                     "binance": "ZKUSDT"},
+                     "binance": "ZKUSDT", "yf_skip": True},
     "CHZ-USD":      {"name": "Chiliz",     "tier": "alt", "cat": "crypto",
                      "binance": "CHZUSDT"},
     "W-USD":        {"name": "Wormhole",   "tier": "alt", "cat": "crypto",
@@ -371,6 +378,10 @@ BINANCE_FUTURES_FALLBACK_URLS = [
     "https://fapi1.binance.com",
     "https://fapi2.binance.com",
 ]
+# Non-Binance fallback APIs for futures data (OI, funding rate, price)
+# Critical: Binance fapi is 100% geo-blocked on GitHub Actions US runners
+BYBIT_BASE = "https://api.bybit.com"
+OKEX_BASE = "https://www.okx.com"
 # In CI, prefer non-geo-blocked endpoints first
 if os.environ.get("GITHUB_ACTIONS"):
     _preferred = ["https://data-api.binance.vision", "https://api.binance.us"]
@@ -388,6 +399,12 @@ FAPI_BASES = [BINANCE_FUTURES_BASE] + BINANCE_FUTURES_FALLBACK_URLS
 def fetch_binance_json(path: str, *, futures: bool = False, timeout: int = 10) -> dict | list | None:
     """Fetch JSON from Binance with automatic failover across all mirrors.
 
+    When all Binance endpoints fail (geo-block on GitHub Actions), automatically
+    tries Bybit/OKX as non-Binance fallbacks for common futures endpoints:
+    - /fapi/v1/ticker/price  → Bybit v5 tickers → CoinGecko spot
+    - /fapi/v1/fundingRate   → Bybit v5 fundingRate
+    - /fapi/v1/openInterest  → Bybit v5 open-interest
+
     Usage:
         data = fetch_binance_json("/api/v3/ticker/price?symbol=BTCUSDT")
         data = fetch_binance_json("/fapi/v1/premiumIndex", futures=True)
@@ -404,11 +421,165 @@ def fetch_binance_json(path: str, *, futures: bool = False, timeout: int = 10) -
         except Exception as e:
             last_err = e
             continue
-    # All bases failed
+
+    # All Binance bases failed — try non-Binance fallbacks for futures data
+    if futures:
+        result = _futures_fallback(path, timeout=timeout)
+        if result is not None:
+            return result
+
     import logging
     logging.getLogger("alpha_engine.config").warning(
         "All Binance endpoints failed for %s: %s", path, last_err
     )
+    return None
+
+
+def _futures_fallback(path: str, *, timeout: int = 10) -> dict | list | None:
+    """Non-Binance fallbacks for common futures API endpoints.
+
+    Translates Binance fapi paths to Bybit/OKX equivalents and normalizes
+    the response back to Binance format so callers don't need to change.
+    """
+    import urllib.request
+    import re
+    import logging
+    _log = logging.getLogger("alpha_engine.config")
+
+    # Parse symbol from query string
+    m = re.search(r"symbol=([A-Z0-9]+)", path)
+    symbol = m.group(1) if m else None
+
+    # --- /fapi/v1/ticker/price → Bybit v5 tickers → spot fallback ---
+    if "/ticker/price" in path and symbol:
+        # Try Bybit linear perpetual
+        try:
+            url = f"{BYBIT_BASE}/v5/market/tickers?category=linear&symbol={symbol}"
+            req = urllib.request.Request(url, headers={"User-Agent": "AlphaEngine/1.0"})
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                data = json.loads(resp.read())
+            if data.get("retCode") == 0 and data.get("result", {}).get("list"):
+                price = data["result"]["list"][0].get("lastPrice")
+                if price:
+                    _log.info("Bybit fallback OK for %s price: %s", symbol, price)
+                    return {"symbol": symbol, "price": price}
+        except Exception:
+            pass
+
+        # Try CoinGecko as ultimate fallback (needs symbol mapping)
+        _cg_map = {
+            "BTCUSDT": "bitcoin", "ETHUSDT": "ethereum", "SOLUSDT": "solana",
+            "BNBUSDT": "binancecoin", "XRPUSDT": "ripple", "ADAUSDT": "cardano",
+            "AVAXUSDT": "avalanche-2", "LINKUSDT": "chainlink", "DOTUSDT": "polkadot",
+            "DOGEUSDT": "dogecoin", "LTCUSDT": "litecoin", "NEARUSDT": "near",
+            "SUIUSDT": "sui", "TAOUSDT": "bittensor", "TONUSDT": "the-open-network",
+            "TRXUSDT": "tron", "SHIBUSDT": "shiba-inu", "ARBUSDT": "arbitrum",
+            "OPUSDT": "optimism", "UNIUSDT": "uniswap", "AAVEUSDT": "aave",
+            "PEPEUSDT": "pepe", "APTUSDT": "aptos", "INJUSDT": "injective-protocol",
+            "ATOMUSDT": "cosmos", "FILUSDT": "filecoin", "XLMUSDT": "stellar",
+            "BCHUSDT": "bitcoin-cash", "ETCUSDT": "ethereum-classic",
+            "RENDERUSDT": "render-token", "HBARUSDT": "hedera-hashgraph",
+            "CAKEUSDT": "pancakeswap-token", "WIFUSDT": "dogwifcoin",
+            "BONKUSDT": "bonk", "FLOKIUSDT": "floki", "STXUSDT": "blockstack",
+        }
+        cg_id = _cg_map.get(symbol)
+        if cg_id:
+            try:
+                url = f"{COINGECKO_BASE}/simple/price?ids={cg_id}&vs_currencies=usd"
+                req = urllib.request.Request(url, headers={"User-Agent": "AlphaEngine/1.0"})
+                with urllib.request.urlopen(req, timeout=timeout) as resp:
+                    data = json.loads(resp.read())
+                price = data.get(cg_id, {}).get("usd")
+                if price:
+                    _log.info("CoinGecko fallback OK for %s price: %s", symbol, price)
+                    return {"symbol": symbol, "price": str(price)}
+            except Exception:
+                pass
+
+        # Try Binance SPOT as last resort (not geo-blocked as hard)
+        for base in SPOT_BASES:
+            try:
+                url = f"{base}/api/v3/ticker/price?symbol={symbol}"
+                req = urllib.request.Request(url, headers={"User-Agent": "AlphaEngine/1.0"})
+                with urllib.request.urlopen(req, timeout=timeout) as resp:
+                    data = json.loads(resp.read())
+                if data.get("price"):
+                    _log.info("Binance spot fallback OK for %s price: %s", symbol, data["price"])
+                    return data
+            except Exception:
+                continue
+
+    # --- /fapi/v1/fundingRate → Bybit v5 ---
+    if "/fundingRate" in path and symbol:
+        limit_m = re.search(r"limit=(\d+)", path)
+        limit = int(limit_m.group(1)) if limit_m else 1
+        try:
+            url = f"{BYBIT_BASE}/v5/market/funding/history?category=linear&symbol={symbol}&limit={limit}"
+            req = urllib.request.Request(url, headers={"User-Agent": "AlphaEngine/1.0"})
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                data = json.loads(resp.read())
+            if data.get("retCode") == 0 and data.get("result", {}).get("list"):
+                # Normalize to Binance format: [{symbol, fundingRate, fundingTime}]
+                result = []
+                for item in data["result"]["list"][:limit]:
+                    result.append({
+                        "symbol": symbol,
+                        "fundingRate": item.get("fundingRate", "0"),
+                        "fundingTime": int(item.get("fundingRateTimestamp", 0)),
+                    })
+                _log.info("Bybit fallback OK for %s fundingRate (%d entries)", symbol, len(result))
+                return result
+        except Exception:
+            pass
+
+    # --- /fapi/v1/openInterest → Bybit v5 ---
+    if "/openInterest" in path and symbol:
+        try:
+            url = f"{BYBIT_BASE}/v5/market/open-interest?category=linear&symbol={symbol}&intervalTime=5min&limit=1"
+            req = urllib.request.Request(url, headers={"User-Agent": "AlphaEngine/1.0"})
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                data = json.loads(resp.read())
+            if data.get("retCode") == 0 and data.get("result", {}).get("list"):
+                oi_val = data["result"]["list"][0].get("openInterest", "0")
+                _log.info("Bybit fallback OK for %s openInterest: %s", symbol, oi_val)
+                # Normalize to Binance format
+                return {"symbol": symbol, "openInterest": oi_val, "time": int(data["result"]["list"][0].get("timestamp", 0))}
+        except Exception:
+            pass
+
+    # --- /fapi/v1/premiumIndex → Bybit v5 ---
+    if "/premiumIndex" in path:
+        try:
+            _sym_param = f"&symbol={symbol}" if symbol else ""
+            url = f"{BYBIT_BASE}/v5/market/tickers?category=linear{_sym_param}"
+            req = urllib.request.Request(url, headers={"User-Agent": "AlphaEngine/1.0"})
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                data = json.loads(resp.read())
+            if data.get("retCode") == 0 and data.get("result", {}).get("list"):
+                # Normalize to Binance premiumIndex format
+                if symbol:
+                    item = data["result"]["list"][0]
+                    return {
+                        "symbol": symbol,
+                        "markPrice": item.get("markPrice", "0"),
+                        "indexPrice": item.get("indexPrice", "0"),
+                        "lastFundingRate": item.get("fundingRate", "0"),
+                        "nextFundingTime": int(item.get("nextFundingTime", 0)),
+                    }
+                else:
+                    return [
+                        {
+                            "symbol": i.get("symbol", ""),
+                            "markPrice": i.get("markPrice", "0"),
+                            "indexPrice": i.get("indexPrice", "0"),
+                            "lastFundingRate": i.get("fundingRate", "0"),
+                            "nextFundingTime": int(i.get("nextFundingTime", 0)),
+                        }
+                        for i in data["result"]["list"]
+                    ]
+        except Exception:
+            pass
+
     return None
 
 # Data storage optimization

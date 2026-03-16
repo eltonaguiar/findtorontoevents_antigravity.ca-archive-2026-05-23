@@ -52,7 +52,11 @@ def _now_iso():
 
 
 def _fetch_json(url: str) -> list:
-    """Fetch JSON from a URL with timeout and fapi failover. Returns [] on any failure."""
+    """Fetch JSON from a URL with timeout and fapi failover. Returns [] on any failure.
+
+    When all Binance endpoints fail (geo-block on GitHub Actions), tries Bybit
+    as a fallback for long/short ratio and open interest data.
+    """
     # If the URL is on fapi.binance.com, try all fapi endpoints
     urls_to_try = [url]
     for fapi_base in _FAPI_BASES:
@@ -70,15 +74,84 @@ def _fetch_json(url: str) -> list:
                 logger.debug("HTTP %d from %s, trying next endpoint", e.code, try_url)
                 continue
             logger.warning("HTTP %d fetching %s", e.code, try_url)
-            return []
+            continue
         except urllib.error.URLError as e:
             logger.debug("URL error fetching %s: %s, trying next", try_url, e.reason)
             continue
         except Exception as e:
             logger.debug("Failed to fetch %s: %s, trying next", try_url, e)
             continue
-    logger.warning("All fapi endpoints failed for %s", url)
+
+    # All Binance endpoints failed — try Bybit fallback
+    bybit_result = _bybit_sentiment_fallback(url)
+    if bybit_result:
+        return bybit_result
+
+    logger.warning("All endpoints (Binance + Bybit) failed for %s", url)
     return []
+
+
+def _bybit_sentiment_fallback(original_url: str) -> list | None:
+    """Bybit fallback for Binance futures sentiment data endpoints."""
+    import re
+    _bybit_base = "https://api.bybit.com"
+
+    # Extract symbol and limit from original URL
+    sym_m = re.search(r"symbol=([A-Z0-9]+)", original_url)
+    lim_m = re.search(r"limit=(\d+)", original_url)
+    symbol = sym_m.group(1) if sym_m else None
+    limit = int(lim_m.group(1)) if lim_m else 30
+    if not symbol:
+        return None
+
+    try:
+        # Open Interest History → Bybit v5 open-interest
+        if "openInterestHist" in original_url:
+            url = f"{_bybit_base}/v5/market/open-interest?category=linear&symbol={symbol}&intervalTime=4h&limit={limit}"
+            req = urllib.request.Request(url, headers={"User-Agent": "AlphaEngine/1.0"})
+            with urllib.request.urlopen(req, timeout=_TIMEOUT) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            if data.get("retCode") == 0 and data.get("result", {}).get("list"):
+                result = []
+                for item in data["result"]["list"]:
+                    result.append({
+                        "timestamp": int(item.get("timestamp", 0)),
+                        "sumOpenInterest": item.get("openInterest", "0"),
+                        "sumOpenInterestValue": "0",  # Bybit doesn't provide USD value directly
+                    })
+                logger.info("Bybit fallback OK for %s OI history (%d entries)", symbol, len(result))
+                return result
+
+        # Long/Short Ratio → Bybit v5 account-ratio
+        if "topLongShortAccountRatio" in original_url:
+            url = f"{_bybit_base}/v5/market/account-ratio?category=linear&symbol={symbol}&period=4h&limit={limit}"
+            req = urllib.request.Request(url, headers={"User-Agent": "AlphaEngine/1.0"})
+            with urllib.request.urlopen(req, timeout=_TIMEOUT) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            if data.get("retCode") == 0 and data.get("result", {}).get("list"):
+                result = []
+                for item in data["result"]["list"]:
+                    buy_ratio = float(item.get("buyRatio", 0.5))
+                    sell_ratio = float(item.get("sellRatio", 0.5))
+                    ls_ratio = buy_ratio / sell_ratio if sell_ratio > 0 else 1.0
+                    result.append({
+                        "timestamp": int(item.get("timestamp", 0)),
+                        "longShortRatio": str(ls_ratio),
+                        "longAccount": str(buy_ratio),
+                        "shortAccount": str(sell_ratio),
+                    })
+                logger.info("Bybit fallback OK for %s L/S ratio (%d entries)", symbol, len(result))
+                return result
+
+        # Taker Buy/Sell Ratio — no direct Bybit equivalent, skip
+        if "takerlongshortRatio" in original_url:
+            logger.debug("No Bybit fallback available for taker ratio")
+            return None
+
+    except Exception as e:
+        logger.debug("Bybit sentiment fallback failed for %s: %s", symbol, e)
+
+    return None
 
 
 def _smart_round(value, decimals=2):

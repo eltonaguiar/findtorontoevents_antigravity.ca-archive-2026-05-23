@@ -7564,11 +7564,9 @@ async function init() {
   renderSummary();
   populateFilters();
 
-  // Default filters: Age≤1h, Crypto, Score≥24 — highest signal quality
-  // Users can clear these anytime via the filter bar
-  el('f-age').value = '1';
+  // Default filters: Crypto only — let users add more restrictive filters themselves
   el('f-asset').value = 'CRYPTO';
-  window._scoreGateFilter = true;
+  window._scoreGateFilter = false;
 
   renderAgreementMatrix();
   renderOverview();
