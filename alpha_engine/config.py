@@ -825,4 +825,17 @@ STRATEGY_FAMILIES: dict[str, str] = {
     # Cascade Contrarian (cascade_contrarian.py)
     # -----------------------------------------------------------------------
     "cascade_contrarian":                    "structure",
+
+    # -----------------------------------------------------------------------
+    # Hybrid Confluence strategies (hybrid_strategies.py)
+    # World-Class Roadmap — multi-indicator confluence for higher WR
+    # -----------------------------------------------------------------------
+    "hurst_volume_profile_confluence":       "volume",
+    "adaptive_hurst_markov_gated":           "volatility",
+    "multi_sigma_ema_stack":                 "volatility",
+    "cross_system_regime_arbitrage":         "sentiment",
+    "widened_tp_momentum_carry":             "momentum",
+    "vwap_rsi_confluence":                   "volume",
+    "hoffman_keltner_expansion":             "trend",
+    "ai_ema_pullback":                       "trend",
 }

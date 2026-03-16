@@ -116,6 +116,16 @@ STRATEGY_TYPES: dict[str, str] = {
     "consolidation_range_breakout": "breakout",
     "volatility_contraction_breakout": "breakout",
     "opening_range_breakout": "breakout",
+
+    # Hybrid Confluence (multi-indicator confluence)
+    "hurst_volume_profile_confluence": "mean_reversion",
+    "adaptive_hurst_markov_gated": "mean_reversion",
+    "multi_sigma_ema_stack": "mean_reversion",
+    "cross_system_regime_arbitrage": "momentum",
+    "widened_tp_momentum_carry": "momentum",
+    "vwap_rsi_confluence": "mean_reversion",
+    "hoffman_keltner_expansion": "trend_following",
+    "ai_ema_pullback": "trend_following",
 }
 
 # Which strategy types work best in each regime cell
