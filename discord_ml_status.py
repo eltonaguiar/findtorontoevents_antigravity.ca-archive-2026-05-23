@@ -100,17 +100,29 @@ def get_model_status():
     return message
 
 def send_discord_message(webhook_url, message):
-    """Send message to Discord webhook"""
-    try:
-        data = {"content": message}
-        response = requests.post(webhook_url, json=data)
-        print(f"Discord response status: {response.status_code}")
-        if response.status_code != 204:
-            print(f"Discord response text: {response.text}")
-        return response.status_code == 204
-    except Exception as e:
-        print(f"Error sending Discord message: {e}")
-        return False
+    """Send message to Discord webhook with retry."""
+    import time as _time
+    data = {"content": message}
+    for attempt in range(3):
+        try:
+            response = requests.post(webhook_url, json=data, timeout=10)
+            if response.status_code in (200, 204):
+                print(f"Discord response status: {response.status_code}")
+                return True
+            if response.status_code == 429:
+                _time.sleep(response.json().get("retry_after", 3))
+                continue
+            print(f"Discord error: {response.status_code} - {response.text}")
+            if attempt < 2:
+                _time.sleep(2 * (attempt + 1))
+                continue
+            return False
+        except Exception as e:
+            if attempt == 2:
+                print(f"Error sending Discord message after 3 attempts: {e}")
+                return False
+            _time.sleep(2 * (attempt + 1))
+    return False
 
 if __name__ == "__main__":
     # Example usage - replace with your webhook URL

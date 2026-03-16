@@ -30,6 +30,11 @@ DB_PATH = DATA_DIR / "signal_tracker.db"
 SIGNALS_INPUT = DATA_DIR / "live_signals_now.json"
 TRACKING_OUTPUT = DATA_DIR / "signal_tracking.json"
 
+_BINANCE_SPOT_BASES = [
+    "https://api.binance.com",
+    "https://api.binance.us",
+    "https://data-api.binance.vision",
+]
 BINANCE_BASE = "https://api.binance.com"
 
 # Time-based expiry: close signals that have been open too long without hitting TP/SL
@@ -315,17 +320,26 @@ def fetch_current_prices(conn=None):
     """Fetch current prices for all tracked symbols."""
     prices = {}
 
-    # Crypto: Binance
-    try:
-        resp = requests.get(f"{BINANCE_BASE}/api/v3/ticker/price", timeout=10)
-        if resp.status_code == 200:
-            bn_to_yf = {v: k for k, v in YF_TO_BINANCE.items()}
-            for t in resp.json():
-                yf_sym = bn_to_yf.get(t["symbol"])
-                if yf_sym:
-                    prices[yf_sym] = float(t["price"])
-    except Exception as e:
-        print(f"  Binance price fetch error: {e}")
+    # Crypto: Binance (with endpoint failover for geo-block)
+    binance_ok = False
+    for _base in _BINANCE_SPOT_BASES:
+        try:
+            resp = requests.get(f"{_base}/api/v3/ticker/price", timeout=10)
+            if resp.status_code in (451, 403):
+                continue
+            if resp.status_code == 200:
+                bn_to_yf = {v: k for k, v in YF_TO_BINANCE.items()}
+                for t in resp.json():
+                    yf_sym = bn_to_yf.get(t["symbol"])
+                    if yf_sym:
+                        prices[yf_sym] = float(t["price"])
+                binance_ok = True
+                break
+        except Exception as e:
+            print(f"  Binance price fetch from {_base} failed: {e}")
+            continue
+    if not binance_ok:
+        print("  [WARN] All Binance endpoints failed for price fetch")
 
     # Build forex symbol list: hardcoded + any tracked forex symbols from DB
     forex_to_fetch = set(FOREX_SYMBOLS)

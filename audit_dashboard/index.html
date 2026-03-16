@@ -1804,7 +1804,7 @@ function isMeme(symbol) {
 }
 
 // ── Picks table ──
-const numCols = new Set(['entry_price','take_profit','stop_loss','confidence','pnl_pct','tp_remaining_pct','sl_remaining_pct','age_hours','rr_ratio','score','bt_win_rate','bt_profit_factor','recent_pnl','recent_max_dd']);
+const numCols = new Set(['entry_price','take_profit','stop_loss','confidence','pnl_pct','tp_remaining_pct','sl_remaining_pct','age_hours','rr_ratio','score','bt_win_rate','bt_profit_factor','recent_pnl','recent_max_dd','_livePrice']);
 function picksTable(picks, cols) {
   if (!picks.length) return '<div class="empty-state">No picks match the current filters.</div>';
   const stratLookup = buildStratLookup();

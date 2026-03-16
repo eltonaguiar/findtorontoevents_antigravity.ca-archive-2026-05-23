@@ -139,10 +139,22 @@ def post_discord_summary(webhook: str, report: Dict[str, Any]) -> None:
             }
         ]
     }
-    try:
-        requests.post(webhook, json=payload, timeout=10)
-    except Exception:
-        pass
+    import time as _time
+    for _attempt in range(3):
+        try:
+            r = requests.post(webhook, json=payload, timeout=10)
+            if r.status_code in (200, 204):
+                break
+            if r.status_code == 429:
+                _time.sleep(r.json().get("retry_after", 3))
+                continue
+            if _attempt < 2:
+                _time.sleep(2 * (_attempt + 1))
+                continue
+            break
+        except Exception:
+            if _attempt < 2:
+                _time.sleep(2 * (_attempt + 1))
 
 
 def main() -> int:
