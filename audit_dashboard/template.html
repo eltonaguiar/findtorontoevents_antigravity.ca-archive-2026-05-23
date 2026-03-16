@@ -466,6 +466,7 @@ a:hover { text-decoration: underline; }
   <div class="subtitle">Birds-eye view of ALL picks, portfolios, and system performance — <span id="last-updated">loading...</span></div>
 </div>
 
+<div id="perf-alerts-container" class="perf-alerts"></div>
 <div class="summary-row" id="summary-cards"></div>
 <div id="filter-active-indicator"></div>
 
@@ -1088,6 +1089,30 @@ async function fetchLivePrices() {
     renderAgreementMatrix();
     renderOverview();
     renderLeaderboard();
+  }
+}
+
+// ── Performance Alerts ──
+function renderPerfAlerts() {
+  const alerts = D.performance_alerts || [];
+  const el = document.getElementById('perf-alerts-container');
+  if (!el) return;
+  if (!alerts.length) { el.innerHTML = ''; return; }
+  const icons = { CRITICAL: '\u26a0\ufe0f', HIGH: '\u26a0', MEDIUM: '\u25b2', LOW: '\u2139\ufe0f' };
+  el.innerHTML = alerts.map(a =>
+    `<div class="perf-alert sev-${a.severity}">` +
+    `<span class="pa-sev">${icons[a.severity]||''} ${a.severity}</span>` +
+    `<span class="pa-msg">${a.message}</span>` +
+    `<span class="pa-action">${a.action}</span></div>`
+  ).join('');
+  // Badge on Overview tab
+  const crit = alerts.filter(a => a.severity === 'CRITICAL' || a.severity === 'HIGH').length;
+  if (crit > 0) {
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      if (btn.textContent.includes('Overview') && !btn.querySelector('.alert-count-badge')) {
+        btn.insertAdjacentHTML('beforeend', `<span class="alert-count-badge">${crit}</span>`);
+      }
+    });
   }
 }
 
@@ -2631,6 +2656,44 @@ function renderPicks() {
     } else if (strat.includes('ml_predictor') && dir === 'SHORT') {
       p._signalInsight = {tier:'GOOD', icon:'\uD83D\uDD0D', label:'ML Short Edge', color:'#60a5fa',
         detail:'ML Predictor SELL signals: 85.7% WR (6/7). BUY signals are 4.2% — short-only edge.'};
+    }
+
+    // ── Graduated Allocation Tier Engine (Phase 2 — Mar 16 2026) ──
+    // Formal promotion/demotion tiers with allocation limits.
+    // S-Core (50% alloc, 1.0x score), A-Viable (30%, 0.6x), B-Probation (15%, 0.3x),
+    // C-Recovery (5%, 0.05x), Eliminated (0%, 0x).
+    p._allocTier = null;
+    const _allocTierDefs = {
+      TIER_S_CORE:      {label:'S-Core',      allocation_max:0.50, score_multiplier:1.00, color:'#fbbf24', icon:'\u2B50'},
+      TIER_A_VIABLE:    {label:'A-Viable',     allocation_max:0.30, score_multiplier:0.60, color:'#22c55e', icon:'\u2705'},
+      TIER_B_PROBATION: {label:'B-Probation',  allocation_max:0.15, score_multiplier:0.30, color:'#f97316', icon:'\u26A0\uFE0F'},
+      TIER_C_RECOVERY:  {label:'C-Recovery',   allocation_max:0.05, score_multiplier:0.05, color:'#ef4444', icon:'\u274C'},
+      ELIMINATED:       {label:'Eliminated',   allocation_max:0.00, score_multiplier:0.00, color:'#64748b', icon:'\uD83D\uDEAB'}
+    };
+    const _atWr = (fwdWr || 0) / 100;
+    const _atTrades = fwdTrades || 0;
+    const _atPf = p.strat_fwd_pf ?? p.forward_pf ?? 0;
+    if (_atTrades >= 5) {
+      let _tierKey = 'ELIMINATED';
+      if (_atWr >= 0.65 && _atTrades >= 50 && _atPf >= 2.0) _tierKey = 'TIER_S_CORE';
+      else if (_atWr >= 0.55 && _atTrades >= 20 && _atPf >= 1.5) _tierKey = 'TIER_A_VIABLE';
+      else if (_atWr >= 0.45 && _atTrades >= 10) _tierKey = 'TIER_B_PROBATION';
+      else if (_atWr >= 0.35) _tierKey = 'TIER_C_RECOVERY';
+      const _td = _allocTierDefs[_tierKey];
+      const _promoPath = {
+        TIER_S_CORE: 'Maintain WR\u226560%. Drops below \u2192 A-Viable.',
+        TIER_A_VIABLE: 'WR\u226565% + PF\u22652.0 over 20t \u2192 S-Core. WR<50% \u2192 B-Probation.',
+        TIER_B_PROBATION: 'WR\u226555% + PF\u22651.5 \u2192 A-Viable. WR<40% \u2192 C-Recovery.',
+        TIER_C_RECOVERY: 'Last chance: 10 trades. WR\u226545% \u2192 B-Probation. WR<35% \u2192 Eliminated.',
+        ELIMINATED: 'Walk-forward validation required to re-enter as C-Recovery.'
+      }[_tierKey] || '';
+      p._allocTier = {
+        tier: _tierKey, label: _td.label, allocation_max: _td.allocation_max,
+        score_multiplier: _td.score_multiplier, color: _td.color, icon: _td.icon,
+        wr: (_atWr * 100).toFixed(1), trades: _atTrades, pf: _atPf.toFixed(2),
+        promotion_path: _promoPath,
+        detail: _td.label + ' \u2014 WR:' + (_atWr*100).toFixed(1) + '%, ' + _atTrades + 't, PF:' + _atPf.toFixed(2) + ' | Max alloc: ' + (_td.allocation_max*100).toFixed(0) + '% | Score mult: ' + (_td.score_multiplier*100).toFixed(0) + '%'
+      };
     }
 
     return p;
@@ -6057,6 +6120,7 @@ async function init() {
     document.body.innerHTML = '<div class="empty-state" style="margin-top:100px"><h2>No data loaded</h2><p>Run the generator: <code>python -m audit_trail.dashboard_generator</code></p></div>';
     return;
   }
+  renderPerfAlerts();
   renderSummary();
   populateFilters();
   renderAgreementMatrix();

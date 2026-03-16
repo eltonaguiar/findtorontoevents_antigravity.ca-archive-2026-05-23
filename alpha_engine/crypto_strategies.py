@@ -4006,6 +4006,12 @@ try:
     from proven_scanner_strategies import PROVEN_STRATEGIES
     CRYPTO_STRATEGIES.update(PROVEN_STRATEGIES)
 except ImportError:
+    # Import Proven Research Strategies — Wave 20 (new module)
+    try:
+        from proven_research_strategies import PROVEN_RESEARCH_STRATEGIES
+        CRYPTO_STRATEGIES.update(PROVEN_RESEARCH_STRATEGIES)
+    except ImportError:
+        pass
     pass
 
 # Merge Hybrid strategies — Wave 21 (Hurst-POC Confluence, Hurst-Markov Gated,

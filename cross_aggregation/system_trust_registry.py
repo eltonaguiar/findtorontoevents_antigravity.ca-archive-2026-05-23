@@ -618,3 +618,365 @@ def reset_dynamic_cache():
     """Reset the dynamic performance cache (call at start of each aggregator run)."""
     global _dynamic_perf_cache
     _dynamic_perf_cache = None
+
+
+# ---------------------------------------------------------------------------
+# Phase 2: Graduated Elimination / Promotion System (Mar 16 2026)
+# ---------------------------------------------------------------------------
+# Formal tier system with allocation limits, rolling performance windows,
+# and promotion/demotion paths. Replaces ad-hoc signal insight tiers with
+# a data-driven lifecycle: S → A → B → C → ELIMINATED → (walk-forward) → C
+#
+# Tier definitions:
+#   TIER_S_CORE:   WR >= 65%, 50+ trades, PF >= 2.0 → allocation_max 50%
+#   TIER_A_VIABLE: WR >= 55%, 20+ trades, PF >= 1.5 → allocation_max 30%
+#   TIER_B_PROBATION: WR >= 45%, 10+ trades        → allocation_max 15%
+#   TIER_C_RECOVERY:  WR >= 35%, 5+ trades          → allocation_max 5%
+#   ELIMINATED:        WR < 35% or PF < 0.5          → allocation_max 0%
+# ---------------------------------------------------------------------------
+
+ALLOC_TIER_S_CORE = "TIER_S_CORE"
+ALLOC_TIER_A_VIABLE = "TIER_A_VIABLE"
+ALLOC_TIER_B_PROBATION = "TIER_B_PROBATION"
+ALLOC_TIER_C_RECOVERY = "TIER_C_RECOVERY"
+ALLOC_TIER_ELIMINATED = "ELIMINATED"
+
+ALLOCATION_TIERS = {
+    ALLOC_TIER_S_CORE: {
+        "label": "S-Core",
+        "allocation_max": 0.50,
+        "score_multiplier": 1.0,
+        "min_wr": 0.65,
+        "min_trades": 50,
+        "min_pf": 2.0,
+        "color": "#fbbf24",
+        "description": "Elite — walk-forward proven, statistically significant alpha",
+    },
+    ALLOC_TIER_A_VIABLE: {
+        "label": "A-Viable",
+        "allocation_max": 0.30,
+        "score_multiplier": 0.60,
+        "min_wr": 0.55,
+        "min_trades": 20,
+        "min_pf": 1.5,
+        "color": "#22c55e",
+        "description": "Solid performer — consistent edge, moderate allocation",
+    },
+    ALLOC_TIER_B_PROBATION: {
+        "label": "B-Probation",
+        "allocation_max": 0.15,
+        "score_multiplier": 0.30,
+        "min_wr": 0.45,
+        "min_trades": 10,
+        "min_pf": None,  # No PF requirement for probation
+        "color": "#f97316",
+        "description": "On notice — must improve or face demotion",
+    },
+    ALLOC_TIER_C_RECOVERY: {
+        "label": "C-Recovery",
+        "allocation_max": 0.05,
+        "score_multiplier": 0.05,
+        "min_wr": 0.35,
+        "min_trades": 5,
+        "min_pf": None,
+        "color": "#ef4444",
+        "description": "Last chance — 10 more trades before elimination",
+    },
+    ALLOC_TIER_ELIMINATED: {
+        "label": "Eliminated",
+        "allocation_max": 0.0,
+        "score_multiplier": 0.0,
+        "min_wr": None,
+        "min_trades": None,
+        "min_pf": None,
+        "color": "#64748b",
+        "description": "Eliminated — zero allocation. Walk-forward re-entry possible.",
+    },
+}
+
+# Promotion/demotion thresholds (rolling 20-trade window)
+PROMO_DEMOTION_RULES = {
+    # From TIER_B: promote to A if rolling WR > 55%
+    (ALLOC_TIER_B_PROBATION, ALLOC_TIER_A_VIABLE): {"rolling_wr_min": 0.55, "rolling_pf_min": 1.5},
+    # From TIER_A: demote to B if rolling WR drops below 50%
+    (ALLOC_TIER_A_VIABLE, ALLOC_TIER_B_PROBATION): {"rolling_wr_max": 0.50},
+    # From TIER_C: promote to B if rolling WR > 45% over 10 trades
+    (ALLOC_TIER_C_RECOVERY, ALLOC_TIER_B_PROBATION): {"rolling_wr_min": 0.45, "min_window": 10},
+    # From TIER_C: eliminate if 10 trades pass and WR < 35%
+    (ALLOC_TIER_C_RECOVERY, ALLOC_TIER_ELIMINATED): {"rolling_wr_max": 0.35, "min_window": 10},
+    # From TIER_B: demote to C if rolling WR drops below 40%
+    (ALLOC_TIER_B_PROBATION, ALLOC_TIER_C_RECOVERY): {"rolling_wr_max": 0.40},
+    # From TIER_S: demote to A if rolling WR drops below 60%
+    (ALLOC_TIER_S_CORE, ALLOC_TIER_A_VIABLE): {"rolling_wr_max": 0.60},
+    # From TIER_A: promote to S if rolling WR > 65% and PF > 2.0
+    (ALLOC_TIER_A_VIABLE, ALLOC_TIER_S_CORE): {"rolling_wr_min": 0.65, "rolling_pf_min": 2.0, "min_window": 20},
+}
+
+# Persistence path for tier state (tracks current tier + trade window)
+_TIER_STATE_PATH = _REPO_ROOT / "cross_aggregation" / "data" / "allocation_tiers.json"
+
+ROLLING_WINDOW = 20  # Number of recent trades for promotion/demotion decisions
+
+
+def _compute_rolling_stats(closed_picks: list, window: int = ROLLING_WINDOW) -> dict:
+    """
+    Compute rolling WR and PF from the most recent N closed picks.
+
+    Returns: {rolling_wr, rolling_pf, rolling_trades, total_trades}
+    """
+    if not closed_picks:
+        return {"rolling_wr": 0, "rolling_pf": 0, "rolling_trades": 0, "total_trades": 0}
+
+    recent = closed_picks[-window:]  # Last N picks
+    total = len(recent)
+    wins = sum(
+        1 for c in recent
+        if c.get("status", "").upper() in ("WON", "WIN", "CLOSED_TP")
+        or c.get("exit_reason", "").lower() in ("take_profit", "tp_hit")
+        or (c.get("pnl_pct", c.get("net_pnl_pct", 0)) or 0) > 0
+    )
+    losses = total - wins
+
+    rolling_wr = wins / total if total > 0 else 0
+
+    # Profit factor = gross_wins / gross_losses
+    gross_wins = sum(
+        abs(float(c.get("pnl_pct", c.get("net_pnl_pct", 0)) or 0))
+        for c in recent
+        if (c.get("pnl_pct", c.get("net_pnl_pct", 0)) or 0) > 0
+    )
+    gross_losses = sum(
+        abs(float(c.get("pnl_pct", c.get("net_pnl_pct", 0)) or 0))
+        for c in recent
+        if (c.get("pnl_pct", c.get("net_pnl_pct", 0)) or 0) < 0
+    )
+    rolling_pf = gross_wins / gross_losses if gross_losses > 0 else (10.0 if gross_wins > 0 else 0)
+
+    return {
+        "rolling_wr": round(rolling_wr, 4),
+        "rolling_pf": round(rolling_pf, 4),
+        "rolling_trades": total,
+        "total_trades": len(closed_picks),
+    }
+
+
+def compute_allocation_tier(
+    win_rate: float,
+    closed_trades: int,
+    profit_factor: float = 0,
+    rolling_stats: Optional[dict] = None,
+    current_tier: Optional[str] = None,
+    walk_forward_validated: bool = False,
+) -> dict:
+    """
+    Compute the allocation tier for a strategy based on its performance.
+
+    Args:
+        win_rate: Overall win rate (0-1)
+        closed_trades: Total closed trades
+        profit_factor: Overall profit factor
+        rolling_stats: Rolling 20-trade stats from _compute_rolling_stats()
+        current_tier: Current tier (for promotion/demotion logic)
+        walk_forward_validated: If True, eliminated strategies can re-enter as TIER_C
+
+    Returns:
+        dict with: tier, allocation_max, score_multiplier, label, color, reason, promotion_path
+    """
+    # Check promotion/demotion if we have a current tier and rolling stats
+    if current_tier and rolling_stats and rolling_stats.get("rolling_trades", 0) >= 5:
+        new_tier = _check_promotion_demotion(current_tier, rolling_stats)
+        if new_tier and new_tier != current_tier:
+            tier_info = ALLOCATION_TIERS[new_tier]
+            direction = "PROMOTED" if _tier_rank(new_tier) > _tier_rank(current_tier) else "DEMOTED"
+            return {
+                "tier": new_tier,
+                "allocation_max": tier_info["allocation_max"],
+                "score_multiplier": tier_info["score_multiplier"],
+                "label": tier_info["label"],
+                "color": tier_info["color"],
+                "reason": f"{direction} from {current_tier} → {new_tier} "
+                          f"(rolling {rolling_stats['rolling_trades']}t: "
+                          f"WR={rolling_stats['rolling_wr']:.1%}, PF={rolling_stats['rolling_pf']:.2f})",
+                "promotion_path": _get_promotion_path(new_tier),
+            }
+
+    # Walk-forward re-entry: eliminated strategies can return as TIER_C
+    if current_tier == ALLOC_TIER_ELIMINATED and walk_forward_validated:
+        tier_info = ALLOCATION_TIERS[ALLOC_TIER_C_RECOVERY]
+        return {
+            "tier": ALLOC_TIER_C_RECOVERY,
+            "allocation_max": tier_info["allocation_max"],
+            "score_multiplier": tier_info["score_multiplier"],
+            "label": tier_info["label"],
+            "color": tier_info["color"],
+            "reason": "RE-ENTERED via walk-forward validation. 10-trade probation.",
+            "promotion_path": _get_promotion_path(ALLOC_TIER_C_RECOVERY),
+        }
+
+    # Fresh classification (no current tier or insufficient rolling data)
+    tier = _classify_from_stats(win_rate, closed_trades, profit_factor)
+    tier_info = ALLOCATION_TIERS[tier]
+    return {
+        "tier": tier,
+        "allocation_max": tier_info["allocation_max"],
+        "score_multiplier": tier_info["score_multiplier"],
+        "label": tier_info["label"],
+        "color": tier_info["color"],
+        "reason": f"Classified: WR={win_rate:.1%}, {closed_trades}t, PF={profit_factor:.2f}",
+        "promotion_path": _get_promotion_path(tier),
+    }
+
+
+def _tier_rank(tier: str) -> int:
+    """Rank tiers numerically for comparison (higher = better)."""
+    return {
+        ALLOC_TIER_S_CORE: 4,
+        ALLOC_TIER_A_VIABLE: 3,
+        ALLOC_TIER_B_PROBATION: 2,
+        ALLOC_TIER_C_RECOVERY: 1,
+        ALLOC_TIER_ELIMINATED: 0,
+    }.get(tier, -1)
+
+
+def _classify_from_stats(win_rate: float, closed_trades: int, profit_factor: float) -> str:
+    """Classify a strategy into an allocation tier from raw stats."""
+    if closed_trades < 5:
+        return ALLOC_TIER_C_RECOVERY  # Too few trades for any confidence
+
+    if win_rate < 0.35 or (profit_factor < 0.5 and closed_trades >= 10):
+        return ALLOC_TIER_ELIMINATED
+
+    if win_rate >= 0.65 and closed_trades >= 50 and profit_factor >= 2.0:
+        return ALLOC_TIER_S_CORE
+
+    if win_rate >= 0.55 and closed_trades >= 20 and profit_factor >= 1.5:
+        return ALLOC_TIER_A_VIABLE
+
+    if win_rate >= 0.45 and closed_trades >= 10:
+        return ALLOC_TIER_B_PROBATION
+
+    if win_rate >= 0.35 and closed_trades >= 5:
+        return ALLOC_TIER_C_RECOVERY
+
+    return ALLOC_TIER_ELIMINATED
+
+
+def _check_promotion_demotion(current_tier: str, rolling_stats: dict) -> Optional[str]:
+    """
+    Check if a strategy should be promoted or demoted based on rolling stats.
+
+    Returns new tier if transition should happen, None otherwise.
+    """
+    rwr = rolling_stats.get("rolling_wr", 0)
+    rpf = rolling_stats.get("rolling_pf", 0)
+    rtrades = rolling_stats.get("rolling_trades", 0)
+
+    for (from_tier, to_tier), rules in PROMO_DEMOTION_RULES.items():
+        if from_tier != current_tier:
+            continue
+
+        min_window = rules.get("min_window", 5)
+        if rtrades < min_window:
+            continue
+
+        # Check demotion (rolling WR below max threshold)
+        if "rolling_wr_max" in rules:
+            if rwr < rules["rolling_wr_max"]:
+                return to_tier
+
+        # Check promotion (rolling WR above min threshold)
+        if "rolling_wr_min" in rules:
+            if rwr >= rules["rolling_wr_min"]:
+                # Also check PF if required
+                if "rolling_pf_min" in rules:
+                    if rpf >= rules["rolling_pf_min"]:
+                        return to_tier
+                else:
+                    return to_tier
+
+    return None
+
+
+def _get_promotion_path(tier: str) -> str:
+    """Get a human-readable promotion/demotion path description."""
+    paths = {
+        ALLOC_TIER_S_CORE: "Maintain WR>=60% to stay. Drops below → A-Viable.",
+        ALLOC_TIER_A_VIABLE: "WR>=65% + PF>=2.0 over 20t → S-Core. WR<50% → B-Probation.",
+        ALLOC_TIER_B_PROBATION: "WR>=55% + PF>=1.5 → A-Viable. WR<40% → C-Recovery.",
+        ALLOC_TIER_C_RECOVERY: "Last chance: 10 trades. WR>=45% → B-Probation. WR<35% → Eliminated.",
+        ALLOC_TIER_ELIMINATED: "Walk-forward validation required to re-enter as C-Recovery.",
+    }
+    return paths.get(tier, "Unknown tier.")
+
+
+def load_tier_state() -> dict:
+    """Load persisted tier state from disk."""
+    if _TIER_STATE_PATH.exists():
+        try:
+            return json.loads(_TIER_STATE_PATH.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError):
+            pass
+    return {}
+
+
+def save_tier_state(state: dict):
+    """Persist tier state to disk."""
+    _TIER_STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    _TIER_STATE_PATH.write_text(json.dumps(state, indent=2), encoding="utf-8")
+
+
+def compute_all_allocation_tiers() -> dict:
+    """
+    Compute allocation tiers for all known strategies/systems.
+
+    Loads closed picks, computes rolling stats, applies promotion/demotion,
+    and returns a dict suitable for the dashboard payload.
+    """
+    state = load_tier_state()
+    perf = load_dynamic_performance()
+    result = {}
+
+    for key, stats in perf.items():
+        name = key.split(":", 1)[1] if ":" in key else key
+        wr = stats.get("win_rate", 0)
+        closed = stats.get("closed_trades", 0)
+
+        # Load closed picks for rolling stats if available
+        rolling = {"rolling_wr": wr, "rolling_pf": 0, "rolling_trades": closed, "total_trades": closed}
+
+        # Try to get actual closed picks for proper rolling window
+        canonical = name if not key.startswith("strategy:") else name
+        rel_path = _SYSTEM_CLOSED_PICKS.get(canonical)
+        if rel_path:
+            closed_path = _REPO_ROOT / rel_path
+            if closed_path.exists():
+                try:
+                    picks = json.loads(closed_path.read_text(encoding="utf-8"))
+                    if isinstance(picks, list):
+                        rolling = _compute_rolling_stats(picks)
+                except (json.JSONDecodeError, OSError):
+                    pass
+
+        # Estimate PF from rolling stats or total PnL
+        pf = rolling.get("rolling_pf", 0)
+        if pf == 0 and wr > 0:
+            # Rough PF estimate: PF ≈ (WR * avg_win) / ((1-WR) * avg_loss)
+            # Assume avg_win ≈ avg_loss for estimation
+            pf = wr / (1 - wr) if wr < 1 else 10.0
+
+        current_tier = state.get(name, {}).get("tier")
+        tier_result = compute_allocation_tier(
+            win_rate=wr,
+            closed_trades=closed,
+            profit_factor=pf,
+            rolling_stats=rolling,
+            current_tier=current_tier,
+        )
+        tier_result["rolling_stats"] = rolling
+        result[name] = tier_result
+
+        # Update state
+        state[name] = {"tier": tier_result["tier"], "last_updated": "auto"}
+
+    save_tier_state(state)
+    return result

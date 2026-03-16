@@ -111,6 +111,7 @@ except ImportError:
 from crypto_strategies import CRYPTO_STRATEGIES
 from forex_strategies import FOREX_STRATEGIES
 from equity_strategies import EQUITY_STRATEGIES
+from indicators import rsi as compute_rsi, hma_slope as compute_hma_slope, volume_ratio as compute_volume_ratio
 from transaction_costs import (
     COST_MODELS,
     get_round_trip_cost, apply_costs, adjust_tp_for_costs,

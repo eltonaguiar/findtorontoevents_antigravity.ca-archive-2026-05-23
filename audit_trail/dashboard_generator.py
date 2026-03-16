@@ -28,6 +28,7 @@ from pathlib import Path
 # Trade timeframe classification
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from cross_aggregation.timeframe_classifier import classify_timeframe
+from cross_aggregation.performance_alerts import check_all_alerts
 
 ROOT = Path(__file__).resolve().parent.parent
 LOCK_FILE = ROOT / "audit_trail" / "data" / ".generator.lock"
@@ -703,6 +704,11 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         # (i.e., < 10% when converted). Larger values stay as-is (treated as percentages).
         if abs(pnl_val) < 0.10:
             pnl_val = round(pnl_val * 100, 4)
+
+    # Guard: cap PnL at ±500% — anything beyond indicates bad entry price data
+    # (e.g. APT entry=0.000131 instead of $9.58 = 731,198% phantom profit)
+    if abs(pnl_val) > 500:
+        pnl_val = 500.0 if pnl_val > 0 else -500.0
 
     tp_val = _float(tp)
     sl_val = _float(sl)
@@ -1507,8 +1513,10 @@ def collect_system_stats(active, closed):
             s["last_ts"] = ts
         if pick["status"] == "OPEN":
             s["active"] += 1
-            # Add unrealized PNL for active picks
+            # Add unrealized PNL for active picks (cap outliers from bad entry prices)
             unrealized = pick.get("unrealized_pnl_pct", pick.get("pnl_pct", 0))
+            if abs(unrealized) > 500:
+                unrealized = 500.0 if unrealized > 0 else -500.0
             s["unrealized_pnl"] += unrealized
         else:
             s["closed"] += 1
@@ -1518,6 +1526,17 @@ def collect_system_stats(active, closed):
             if pick.get("expired_no_pnl"):
                 s["zero_pnl"] += 1
                 continue
+            # Guard: cap per-pick PnL at ±500% — anything beyond is almost
+            # certainly a bad entry price (e.g. APT at $0.000131 instead of $9.58).
+            # Log and clamp rather than discard so the trade still counts in W/L.
+            MAX_PNL = 500.0
+            if abs(pnl) > MAX_PNL:
+                logger.warning(
+                    f"Outlier PnL capped: {pick.get('symbol')} {pnl:.1f}% -> "
+                    f"{MAX_PNL if pnl > 0 else -MAX_PNL:.1f}% "
+                    f"(entry={pick.get('entry_price')}, system={sys_name})"
+                )
+                pnl = MAX_PNL if pnl > 0 else -MAX_PNL
             s["total_pnl"] += pnl
             s["pnl_series"].append(pnl)
             direction = pick.get("direction", "LONG")
@@ -3182,6 +3201,16 @@ def generate():
     cross_strategy_perms = collect_cross_strategy_permutations(active, closed)
     regime_validation = compute_regime_validation(active, closed)
 
+    # ── Performance Alerts ──
+    try:
+        perf_alerts = check_all_alerts(active, closed, systems)
+        if perf_alerts:
+            log.info("  Perf alerts:   %d (%s)", len(perf_alerts),
+                     ", ".join(a["severity"] for a in perf_alerts[:5]))
+    except Exception as e:
+        log.warning("Performance alerts failed: %s", e)
+        perf_alerts = []
+
     # Sync permutation data to MySQL audit database
     try:
         from audit_trail.mysql_client import mysql_sync_permutations
@@ -3615,6 +3644,7 @@ def generate():
         "audit_events": audit_events,
         "filter_events": filter_events,
         "regime_validation": regime_validation,
+        "performance_alerts": perf_alerts,
     }
 
     # Write payload
