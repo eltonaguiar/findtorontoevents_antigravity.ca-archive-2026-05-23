@@ -4,7 +4,7 @@ ALPHA_ENGINE — ML Signal Ranker (Phase 3 Enhanced)
 LightGBM / XGBoost ensemble (with RandomForest fallback) that learns from
 closed picks to predict win probability for new signals.
 
-Features: 44 engineered features per signal (Phase 3: +5 new, +1 SG, +3 VPIN+OFI/LunarCrush, +10 Kimi Blueprint).
+Features: 39 engineered features per signal (removed 5 dead placeholders; Phase 3: +5 new, +1 SG, +3 VPIN+OFI/LunarCrush, +10 Kimi Blueprint).
 Model: XGBoost primary, LightGBM secondary, RandomForest fallback.
 Meta-labeling: probability gate at 0.65 suppresses low-confidence signals.
 Fallback: Heuristic scoring when < 50 closed picks (cold start).
@@ -126,14 +126,9 @@ class MLSignalRanker:
         "hour_of_day",          # 0-23 (when signal was generated)
         "day_of_week",          # 0-6
         "regime_encoded",       # bull=1, neutral=0, bear=-1
-        "entry_distance_sma",   # price distance from 200d SMA (normalized)
         "strategy_win_rate",    # strategy's historical win rate
         "strategy_sharpe",      # strategy's historical Sharpe
         "strategy_closed_picks", # how many picks this strategy has closed
-        "pnl_momentum",         # strategy's recent PnL trend
-        "signal_convergence",   # how many strategies agree on this symbol
-        "category_momentum",    # recent performance of this asset category
-        "bb_pct_b",             # Bollinger %B at entry
         "spread_pct",           # (ask-bid)/mid estimate
         "wick_ratio",           # upper+lower wick / total candle range
         "consecutive_losses",   # strategy's recent consecutive loss count
@@ -400,14 +395,9 @@ class MLSignalRanker:
                 _ts_hour(signal) / 23.0,   # hour_of_day from timestamp (0-1)
                 _ts_dow(signal) / 6.0,    # day_of_week from timestamp (0-1)
                 self.REGIME_MAP.get(signal.get("regime_at_entry", "neutral") or "neutral", 0),
-                0.0,  # entry_distance_sma placeholder
                 (strategy_stats or {}).get("win_rate", 0.5),
                 min(max((strategy_stats or {}).get("sharpe", 0), -3), 3) / 3.0,
                 min((strategy_stats or {}).get("closed_picks", 0), 100) / 100.0,
-                0.0,  # pnl_momentum placeholder
-                0.0,  # signal_convergence placeholder
-                0.0,  # category_momentum placeholder
-                0.5,  # bb_pct_b placeholder
                 # --- 7 new features (v2) ---
                 max(0, min(signal.get("spread_pct", 0.001) or 0.001, 0.05)),
                 max(0, min(signal.get("wick_ratio", 0.5) or 0.5, 1.0)),

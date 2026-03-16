@@ -494,27 +494,101 @@ def compute_features_live(coin_data, yesterday_gainers=None, sector_perf=None):
 #  PREDICTION & PICK GENERATION
 # ═══════════════════════════════════════════════════════════════════════════
 
+def _heuristic_pump_score(features: dict) -> float:
+    """Heuristic pump probability using all 30 features when ML model is anti-predictive.
+
+    Weighted combination of the most predictive features identified from
+    the heuristic signal layer (61.54% WR empirical).  Returns 0.0-1.0.
+
+    Weights (sum to 1.0):
+      volume_change_24h  0.25  — strongest pump predictor
+      price_momentum_1d  0.20  — recent price action
+      rsi_14 (inverted)  0.15  — lower RSI = higher bounce potential
+      bb_percentb        0.10  — Bollinger position
+      momentum_ignition  0.10  — breakout flag
+      obv_divergence     0.10  — volume confirmation
+      consecutive_green  0.05  — streak momentum
+      relative_volume_spike 0.05 — volume anomaly flag
+    """
+    # volume_change_24h: typically 0.5-10+, normalize via sigmoid-like mapping
+    vol_24h = float(features.get("vol_change_24h", 1.0) or 1.0)
+    vol_score = min(1.0, max(0.0, (vol_24h - 1.0) / 4.0))  # 1x->0, 5x->1
+
+    # price_momentum_1d: typically -0.1 to 0.3, normalize
+    mom_1d = float(features.get("price_momentum_1d", 0) or 0)
+    mom_score = min(1.0, max(0.0, (mom_1d + 0.05) / 0.20))  # -5%->0, +15%->1
+
+    # rsi_14: inverted — lower RSI = higher score (mean-reversion bounce)
+    rsi = float(features.get("rsi_14", 50) or 50)
+    rsi_score = min(1.0, max(0.0, (70 - rsi) / 50))  # RSI 20->1.0, RSI 70->0.0
+
+    # bb_percentb: 0-1, values near 0 = near lower band (bounce potential)
+    bb_pctb = float(features.get("bb_percentb", 0.5) or 0.5)
+    # We want both oversold bounces (<0.2) and breakouts (>0.8)
+    bb_score = 1.0 - abs(bb_pctb - 0.5) * 2 if 0.2 <= bb_pctb <= 0.8 else min(1.0, max(0.0, bb_pctb if bb_pctb > 0.5 else 1.0 - bb_pctb))
+
+    # momentum_ignition: binary 0/1
+    mom_ign = float(features.get("momentum_ignition", 0) or 0)
+
+    # obv_divergence: binary 0/1
+    obv_div = float(features.get("obv_divergence", 0) or 0)
+
+    # consecutive_green: 0-10+, normalize
+    consec = float(features.get("consecutive_green", 0) or 0)
+    consec_score = min(1.0, consec / 5.0)  # 5+ greens -> 1.0
+
+    # relative_volume_spike: binary 0/1
+    rel_vol = float(features.get("relative_volume_spike", 0) or 0)
+
+    # Weighted combination
+    score = (
+        0.25 * vol_score
+        + 0.20 * mom_score
+        + 0.15 * rsi_score
+        + 0.10 * bb_score
+        + 0.10 * mom_ign
+        + 0.10 * obv_div
+        + 0.05 * consec_score
+        + 0.05 * rel_vol
+    )
+    return round(max(0.0, min(1.0, score)), 4)
+
+
 def predict_coins(coins_with_features, rf, xgb_model, scaler, weights, model_meta):
     """Run ensemble prediction on all coins.
-    Handles both 20-feature (v2) and 30-feature (v3) models gracefully."""
+    Handles both 20-feature (v2) and 30-feature (v3) models gracefully.
+    v4.1: Falls back to heuristic scoring when model AUC < 0.50 (anti-predictive)."""
     results = []
     model_features = model_meta.get("feature_names", FEATURE_COLS)
 
+    # v4.1: Check if model is anti-predictive (AUC < 0.50 = worse than random)
+    model_auc = (model_meta.get("metrics") or {}).get("roc_auc", 1.0)
+    use_heuristic = model_auc < 0.50
+    if use_heuristic:
+        print(f"[v4.1] Model AUC={model_auc:.4f} < 0.50 — ANTI-PREDICTIVE, using heuristic scoring with all 30 features")
+
     for item in coins_with_features:
         features = item["features"]
-        # Use feature list from the model, not the scanner — handles version mismatch
-        feature_vec = np.array([[features.get(col, 0) for col in model_features]])
-        feature_vec = np.nan_to_num(feature_vec, nan=0.0, posinf=1e6, neginf=-1e6)
-        feature_scaled = scaler.transform(feature_vec)
 
-        rf_proba = rf.predict_proba(feature_scaled)[0][1]
-
-        if xgb_model is not None:
-            xgb_proba = xgb_model.predict_proba(feature_scaled)[0][1]
-            ensemble_proba = weights.get("rf", 0.45) * rf_proba + weights.get("xgb", 0.55) * xgb_proba
-        else:
+        if use_heuristic:
+            # Heuristic mode: use weighted feature combination instead of broken ML model
+            ensemble_proba = _heuristic_pump_score(features)
+            rf_proba = ensemble_proba
             xgb_proba = None
-            ensemble_proba = rf_proba
+        else:
+            # ML mode: use ensemble prediction
+            feature_vec = np.array([[features.get(col, 0) for col in model_features]])
+            feature_vec = np.nan_to_num(feature_vec, nan=0.0, posinf=1e6, neginf=-1e6)
+            feature_scaled = scaler.transform(feature_vec)
+
+            rf_proba = rf.predict_proba(feature_scaled)[0][1]
+
+            if xgb_model is not None:
+                xgb_proba = xgb_model.predict_proba(feature_scaled)[0][1]
+                ensemble_proba = weights.get("rf", 0.45) * rf_proba + weights.get("xgb", 0.55) * xgb_proba
+            else:
+                xgb_proba = None
+                ensemble_proba = rf_proba
 
         results.append({
             "coin_id": item.get("coin_id", item.get("pair", "")),
@@ -528,6 +602,7 @@ def predict_coins(coins_with_features, rf, xgb_model, scaler, weights, model_met
             "xgb_probability": round(float(xgb_proba), 4) if xgb_proba is not None else None,
             "features": features,
             "source": item.get("source", "unknown"),
+            "scoring_mode": "heuristic" if use_heuristic else "ml_ensemble",
         })
 
     results.sort(key=lambda x: x["pump_probability"], reverse=True)

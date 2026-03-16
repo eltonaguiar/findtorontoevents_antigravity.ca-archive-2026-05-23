@@ -549,6 +549,7 @@ a:hover { text-decoration: underline; }
   <button class="tab-btn" data-tab="audit">Audit Log</button>
   <button class="tab-btn" data-tab="scoretracker" style="color:var(--yellow)">Score Tracker</button>
   <button class="tab-btn" data-tab="links">Links</button>
+  <button class="tab-btn" data-tab="mlhealth" style="color:var(--cyan)">ML Health</button>
   <button class="tab-btn" data-tab="claudetoppicks" style="color:#22d3ee;background:linear-gradient(135deg,rgba(34,211,238,0.15),rgba(34,211,238,0.05));border:1px solid rgba(34,211,238,0.3);border-radius:6px;font-weight:700">Claude Top Picks</button>
   <a href="kimi_top_picks.html" class="tab-btn" style="text-decoration:none;color:#ff6b9d;display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(255,107,157,0.15),rgba(167,139,250,0.08));border:1px solid rgba(255,107,157,0.3);border-radius:6px;font-weight:700" title="KIMI Top 3 Picks with real-time P/L tracking">KIMI Top Picks</a>
   <button class="tab-btn" data-tab="aibattle" style="color:#f59e0b;background:linear-gradient(135deg,rgba(245,158,11,0.18),rgba(239,68,68,0.08));border:1px solid rgba(245,158,11,0.4);border-radius:6px;font-weight:700">4-AI Battle</button>
@@ -611,6 +612,7 @@ a:hover { text-decoration: underline; }
     <div id="st-timeline" style="max-height:600px;overflow-y:auto"></div>
   </div>
 </div>
+<div id="tab-mlhealth" class="tab-content"></div>
 <div id="tab-links" class="tab-content">
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px;padding:8px 0">
     <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:18px">
@@ -6129,6 +6131,98 @@ function renderPerformance() {
   });
 }
 
+// ── ML Health Tab ──
+function renderMLHealth() {
+  const container = el('tab-mlhealth');
+  const systems = D.ml_health || [];
+  if (!systems.length) {
+    container.innerHTML = '<div class="empty-state"><h3>No ML health data</h3><p>ML health data will appear after the next generator run.</p></div>';
+    return;
+  }
+  const now = Date.now();
+  let hasStaleAlert = false;
+  let cards = '';
+
+  systems.forEach(s => {
+    // Determine staleness
+    let ageHours = null;
+    let ageText = 'N/A';
+    if (s.updated_at) {
+      const updMs = new Date(s.updated_at).getTime();
+      ageHours = (now - updMs) / 3600000;
+      if (ageHours < 1) ageText = Math.round(ageHours * 60) + 'm ago';
+      else if (ageHours < 48) ageText = Math.round(ageHours) + 'h ago';
+      else ageText = Math.round(ageHours / 24) + 'd ago';
+    }
+
+    // Color logic: green=active+recent, yellow=heuristic or >12h, red=disabled or >48h or AUC<0.50
+    let color = 'var(--green)';
+    let statusLabel = 'Active';
+    if (s.status === 'disabled') {
+      color = 'var(--red)';
+      statusLabel = 'Disabled';
+    } else if (s.status === 'anti_predictive') {
+      color = 'var(--red)';
+      statusLabel = 'Anti-Predictive';
+    } else if (s.status === 'heuristic_fallback') {
+      color = 'var(--yellow)';
+      statusLabel = 'Heuristic Fallback';
+    } else if (ageHours !== null && ageHours > 48) {
+      color = 'var(--red)';
+      statusLabel = 'Stale (>48h)';
+    } else if (ageHours !== null && ageHours > 12) {
+      color = 'var(--yellow)';
+      statusLabel = 'Aging (>12h)';
+    }
+    if (s.cv_auc !== undefined && s.cv_auc !== null && s.cv_auc < 0.50) {
+      color = 'var(--red)';
+      statusLabel = 'AUC < 0.50';
+    }
+    if (ageHours !== null && ageHours > 24) hasStaleAlert = true;
+
+    const aucDisplay = (s.cv_auc !== undefined && s.cv_auc !== null)
+      ? '<div style="margin-top:8px"><span style="color:var(--text-dim);font-size:11px">CV AUC</span><div style="font-size:22px;font-weight:700;color:' + (s.cv_auc >= 0.65 ? 'var(--green)' : s.cv_auc >= 0.50 ? 'var(--yellow)' : 'var(--red)') + '">' + s.cv_auc.toFixed(4) + '</div></div>'
+      : '';
+    const versionDisplay = s.version ? '<div style="margin-top:4px;font-size:11px;color:var(--text-dim)">Version: ' + s.version + '</div>' : '';
+    const reasonDisplay = s.reason ? '<div style="margin-top:4px;font-size:11px;color:var(--red)">' + s.reason + '</div>' : '';
+    const linkDisplay = s.link ? '<a href="' + s.link + '" target="_blank" style="display:inline-block;margin-top:8px;font-size:11px;color:var(--purple)">Open Dashboard</a>' : '';
+
+    cards += `<div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:18px;position:relative;overflow:hidden">
+      <div style="position:absolute;top:0;left:0;right:0;height:3px;background:${color}"></div>
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">
+        <h3 style="font-size:15px;color:var(--text);margin:0">${s.system}</h3>
+        <span style="font-size:11px;font-weight:600;padding:3px 8px;border-radius:4px;background:${color}20;color:${color};border:1px solid ${color}40">${statusLabel}</span>
+      </div>
+      <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">${s.model_type}</div>
+      <div style="font-size:12px;margin-bottom:4px">
+        <span style="color:var(--text-dim)">Mode:</span>
+        <span style="color:${s.mode === 'disabled' ? 'var(--red)' : s.mode === 'heuristic' ? 'var(--yellow)' : 'var(--cyan)'};font-weight:600">${s.mode}</span>
+      </div>
+      <div style="font-size:12px">
+        <span style="color:var(--text-dim)">Updated:</span>
+        <span style="color:${ageHours !== null && ageHours > 24 ? 'var(--red)' : ageHours !== null && ageHours > 12 ? 'var(--yellow)' : 'var(--text)'}">${ageText}${ageHours !== null && ageHours > 24 ? ' &#9888;' : ''}</span>
+      </div>
+      ${aucDisplay}${versionDisplay}${reasonDisplay}${linkDisplay}
+    </div>`;
+  });
+
+  let staleWarning = '';
+  if (hasStaleAlert) {
+    staleWarning = '<div style="background:rgba(244,67,54,0.15);border:1px solid var(--red);border-radius:8px;padding:12px 16px;margin-bottom:16px;font-size:13px;color:var(--red)">' +
+      '<strong>&#9888; Staleness Alert:</strong> One or more ML systems have not been updated in over 24 hours. Check GitHub Actions workflows.' +
+      '</div>';
+  }
+
+  container.innerHTML = '<div style="padding:8px 0">' +
+    '<h2 style="font-size:18px;margin-bottom:16px;color:var(--text)">ML System Health Monitor</h2>' +
+    staleWarning +
+    '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px">' +
+    cards +
+    '</div>' +
+    '<div style="margin-top:16px;font-size:11px;color:var(--text-dim)">Color coding: <span style="color:var(--green)">&#9679;</span> Active + recent &nbsp; <span style="color:var(--yellow)">&#9679;</span> Heuristic / >12h stale &nbsp; <span style="color:var(--red)">&#9679;</span> Disabled / >48h stale / AUC &lt; 0.50</div>' +
+    '</div>';
+}
+
 // ── 4-AI Battle Tab ──
 function renderAIBattle() {
   const container = document.getElementById('ai-battle-body');
@@ -6373,6 +6467,7 @@ async function init() {
   renderPermutations();
   renderPerformance();
   renderAuditLog();
+  renderMLHealth();
 
   // Show data age and auto-refresh countdown
   const genAt = new Date(D.generated_at);
