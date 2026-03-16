@@ -178,15 +178,22 @@ except ImportError:
     SENTIMENT_STRATEGIES = {}
 
 # Survivor Strategies: backtested survivors wired into live scanner
-# connors_r3 (71% WR), keltner_mean_reversion (67.3% WR, Sharpe 1.99), bollinger_mean_reversion (60.6% WR)
+# connors_r3 (71% WR), keltner_mean_reversion (67.3% WR), bollinger_mean_reversion (60.6% WR),
+# volatility_scaled (65.8% WR), williams_r_oversold (58.8% WR)
 try:
     from survivor_strategies import SURVIVOR_STRATEGIES
 except ImportError:
     SURVIVOR_STRATEGIES = {}
 
+# CryptoPanic News Sentiment + Fear & Greed Index (100 req/month, 8h cache)
+try:
+    from cryptopanic_feargreed import CRYPTOPANIC_STRATEGIES
+except ImportError:
+    CRYPTOPANIC_STRATEGIES = {}
 
-VERSION = "1.6"
-STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES)
+
+VERSION = "1.8"
+STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES)
 
 
 # ---------------------------------------------------------------------------
@@ -960,9 +967,12 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     # Binance Sentiment: L/S ratio, taker volume, OI divergence
     if strategy_filter in ("all", "crypto") and SENTIMENT_STRATEGIES:
         strategies.update(SENTIMENT_STRATEGIES)
-    # Survivor Strategies: backtested survivors (connors_r3, keltner, bollinger MR)
+    # Survivor Strategies: backtested survivors (connors_r3, keltner, bollinger, vol_scaled, williams_r)
     if strategy_filter in ("all", "crypto") and SURVIVOR_STRATEGIES:
         strategies.update(SURVIVOR_STRATEGIES)
+    # CryptoPanic News Sentiment + Fear & Greed DCA (contrarian on sentiment extremes)
+    if strategy_filter in ("all", "crypto") and CRYPTOPANIC_STRATEGIES:
+        strategies.update(CRYPTOPANIC_STRATEGIES)
 
     # Load disabled strategies and direction restrictions from auto-tuner
     disabled = set()
