@@ -64,7 +64,12 @@ def main():
         with open(payload_path) as f:
             payload = json.load(f)
         for section in ['active_picks', 'closed_picks', 'picks']:
-            for pick in payload.get(section, []):
+            items = payload.get(section, [])
+            if not isinstance(items, list):
+                continue
+            for pick in items:
+                if not isinstance(pick, dict):
+                    continue
                 sym = pick.get('symbol', '')
                 ac = pick.get('asset_class', '').lower()
                 if ac in ('equity', 'stock', 'etf', 'futures') or (
