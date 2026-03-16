@@ -1236,6 +1236,105 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     return all_signals
 
 
+def enrich_signals_with_ml_features(
+    signals: list[dict],
+    data: dict[str, pd.DataFrame],
+) -> list[dict]:
+    """Add hma_slope, volume_ratio, rsi_1h, rsi_4h to each signal dict.
+
+    These fields are consumed by forward_testing/signal_quality_ml.py at
+    inference time.  Failures are silently caught so the pipeline is never
+    broken by this enrichment step.
+    """
+    # Cache per-symbol so we don't recompute for every signal on the same symbol
+    _cache: dict[str, dict] = {}
+
+    def _compute_features(symbol: str) -> dict:
+        if symbol in _cache:
+            return _cache[symbol]
+
+        features: dict = {
+            "hma_slope": None,
+            "volume_ratio": None,
+            "rsi_1h": None,
+            "rsi_4h": None,
+        }
+
+        df = data.get(symbol)
+        if df is None or len(df) < 30:
+            _cache[symbol] = features
+            return features
+
+        close = df["Close"]
+        volume = df["Volume"] if "Volume" in df.columns else None
+
+        # --- hma_slope: +1 / -1 / 0 ---
+        try:
+            slope_series = compute_hma_slope(close, period=21)
+            last_slope = slope_series.iloc[-1]
+            features["hma_slope"] = int(last_slope) if pd.notna(last_slope) else 0
+        except Exception:
+            pass
+
+        # --- volume_ratio: current bar vol / 20-bar avg ---
+        try:
+            if volume is not None and len(volume) >= 20:
+                vr_series = compute_volume_ratio(volume, period=20)
+                last_vr = vr_series.iloc[-1]
+                features["volume_ratio"] = round(float(last_vr), 4) if pd.notna(last_vr) else None
+        except Exception:
+            pass
+
+        # --- rsi_1h: RSI(14) on the base (1h) timeframe ---
+        try:
+            rsi_series = compute_rsi(close, period=14)
+            last_rsi = rsi_series.iloc[-1]
+            features["rsi_1h"] = round(float(last_rsi), 2) if pd.notna(last_rsi) else None
+        except Exception:
+            pass
+
+        # --- rsi_4h: RSI(14) on 4h resampled data ---
+        try:
+            if len(df) >= 56:  # need at least 14 * 4 = 56 bars of 1h data
+                df_4h = df.resample("4h").agg({
+                    "Open": "first",
+                    "High": "max",
+                    "Low": "min",
+                    "Close": "last",
+                    "Volume": "sum",
+                }).dropna(subset=["Close"])
+                if len(df_4h) >= 14:
+                    rsi_4h_series = compute_rsi(df_4h["Close"], period=14)
+                    last_rsi_4h = rsi_4h_series.iloc[-1]
+                    features["rsi_4h"] = round(float(last_rsi_4h), 2) if pd.notna(last_rsi_4h) else None
+        except Exception:
+            pass
+
+        _cache[symbol] = features
+        return features
+
+    enriched_count = 0
+    for signal in signals:
+        try:
+            symbol = signal.get("symbol", "")
+            feats = _compute_features(symbol)
+            signal["hma_slope"] = feats["hma_slope"]
+            signal["volume_ratio"] = feats["volume_ratio"]
+            signal["rsi_1h"] = feats["rsi_1h"]
+            signal["rsi_4h"] = feats["rsi_4h"]
+            enriched_count += 1
+        except Exception:
+            # Ensure keys exist even on failure
+            signal.setdefault("hma_slope", None)
+            signal.setdefault("volume_ratio", None)
+            signal.setdefault("rsi_1h", None)
+            signal.setdefault("rsi_4h", None)
+
+    print(f"  ML feature enrichment: {enriched_count}/{len(signals)} signals enriched "
+          f"(hma_slope, volume_ratio, rsi_1h, rsi_4h)")
+    return signals
+
+
 def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
                             db: SQLiteStore,
                             market_data: dict[str, pd.DataFrame] | None = None,
@@ -2087,6 +2186,10 @@ def main():
     print(f"[4/5] Running {strategy_filter} strategies (regime-aware)...")
     signals = run_strategies(data, context, strategy_filter)
     print(f"  Total raw signals: {len(signals)}")
+
+    # Enrich signals with ML features for forward_testing/signal_quality_ml.py
+    if signals:
+        signals = enrich_signals_with_ml_features(signals, data)
 
     # Confluence filtering: require 2+ indicator families to agree (feature-flagged)
     use_confluence = os.environ.get("ALPHA_CONFLUENCE", "0") == "1"
