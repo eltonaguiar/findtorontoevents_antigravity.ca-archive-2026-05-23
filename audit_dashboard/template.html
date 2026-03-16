@@ -1779,7 +1779,16 @@ function picksTable(picks, cols) {
           const tooltip = `<div class="insight-tooltip" style="border-top:3px solid ${cfg.fg}"><div style="background:${cfg.headerBg};padding:6px 12px;border-radius:7px 7px 0 0"><span style="font-size:11px;font-weight:800;color:#fff;letter-spacing:1px">${cfg.header}</span></div><div style="padding:10px 12px"><div style="font-size:11px;color:#e2e8f0;line-height:1.5;margin-bottom:8px">${safeDetail}</div><div style="height:4px;background:#1e293b;border-radius:2px;overflow:hidden"><div style="width:${cfg.barW}%;height:100%;background:${cfg.fg};border-radius:2px;transition:width 0.5s"></div></div><div style="font-size:9px;color:#64748b;margin-top:4px;text-align:right">Confidence: ${cfg.barW}%</div></div></div>`;
           return ` <span class="insight-badge-wrap">${badge}${tooltip}</span>`;
         })() : '';
-        return `<td>${stratTooltipHtml(v, stratLookup)}${ib}</td>`;
+        // Allocation tier badge (Phase 2) — shows tier + allocation limit
+        const ab = p._allocTier ? (() => {
+          const at = p._allocTier;
+          const safePromo = at.promotion_path.replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+          const safeDetail = at.detail.replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+          const allocBadge = `<span style="cursor:help;font-size:8px;font-weight:700;background:${at.color}22;color:${at.color};border:1px solid ${at.color}44;border-radius:3px;padding:0 4px;margin-left:2px;white-space:nowrap">${at.icon} ${at.label} ${(at.allocation_max*100).toFixed(0)}%</span>`;
+          const allocTooltip = `<div class="insight-tooltip" style="border-top:3px solid ${at.color}"><div style="background:${at.color};padding:5px 12px;border-radius:7px 7px 0 0"><span style="font-size:11px;font-weight:800;color:#fff;letter-spacing:1px">${at.label} TIER</span></div><div style="padding:10px 12px"><div style="font-size:11px;color:#e2e8f0;line-height:1.5;margin-bottom:6px">${safeDetail}</div><div style="display:flex;gap:12px;margin:6px 0"><div style="font-size:10px"><span style="color:#9ca3af">Max Alloc:</span> <span style="color:${at.color};font-weight:700">${(at.allocation_max*100).toFixed(0)}%</span></div><div style="font-size:10px"><span style="color:#9ca3af">Score Mult:</span> <span style="color:${at.color};font-weight:700">${(at.score_multiplier*100).toFixed(0)}%</span></div></div><div style="font-size:10px;color:#94a3b8;margin-top:6px;padding-top:6px;border-top:1px solid #334155"><span style="color:#a78bfa;font-weight:600">Promotion Path:</span> ${safePromo}</div></div></div>`;
+          return ` <span class="insight-badge-wrap">${allocBadge}${allocTooltip}</span>`;
+        })() : '';
+        return `<td>${stratTooltipHtml(v, stratLookup)}${ib}${ab}</td>`;
       }
       if (c.key === 'trade_timeframe') {
         const tfMap = {
