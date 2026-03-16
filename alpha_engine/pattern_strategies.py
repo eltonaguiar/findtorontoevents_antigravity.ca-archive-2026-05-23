@@ -1516,11 +1516,19 @@ def volume_profile_value_area(
                 signal_type = "BUY"
                 tp = poc
                 sl = price - 2.0 * current_atr
+                # Guard: TP must be above entry for LONG
+                if tp <= price:
+                    tp = price + 1.5 * current_atr
             elif price > vah:
                 # Above Value Area → expect reversion down to POC
                 signal_type = "SELL"
                 tp = poc
                 sl = price + 2.0 * current_atr
+                # Guard: TP must be below entry for SHORT, and positive
+                if tp >= price or tp <= 0:
+                    tp = price - 1.5 * current_atr
+                if tp <= 0:
+                    continue  # Skip — price too low for meaningful SHORT TP
             else:
                 continue
 

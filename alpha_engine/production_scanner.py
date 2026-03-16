@@ -451,6 +451,150 @@ def enrich_picks(picks: list[dict]) -> list[dict]:
     return picks
 
 
+def enrich_forex_stock_picks(picks: list[dict]) -> list[dict]:
+    """Enrich forex and stock picks with live prices from yfinance.
+
+    Binance only covers crypto. Forex (=X suffix) and stocks need yfinance.
+    Also detects same-symbol/same-direction forex picks and sets confluence.
+    """
+    # Separate forex/stock picks that need yfinance prices
+    non_crypto = []
+    for p in picks:
+        cat = (p.get("category") or "").lower()
+        sym = p.get("symbol", "")
+        if cat in ("forex", "stocks", "stock", "etf", "futures", "penny"):
+            non_crypto.append(p)
+        elif "=X" in sym or "=F" in sym:
+            non_crypto.append(p)
+
+    if not non_crypto:
+        return picks
+
+    # Collect unique symbols
+    symbols = list({p["symbol"] for p in non_crypto if p.get("symbol")})
+    if not symbols:
+        return picks
+
+    print(f"[ENRICH] Fetching yfinance prices for {len(symbols)} forex/stock symbols...")
+
+    price_map = {}
+    try:
+        import yfinance as yf
+        # Batch download current prices
+        tickers = yf.Tickers(" ".join(symbols))
+        for sym in symbols:
+            try:
+                ticker = tickers.tickers.get(sym)
+                if ticker:
+                    info = ticker.fast_info
+                    price = getattr(info, "last_price", None)
+                    if price and price > 0:
+                        price_map[sym] = float(price)
+            except Exception:
+                pass
+
+        # Fallback for any missed symbols: try individual fetches
+        missed = [s for s in symbols if s not in price_map]
+        for sym in missed:
+            try:
+                t = yf.Ticker(sym)
+                hist = t.history(period="1d")
+                if not hist.empty:
+                    price_map[sym] = float(hist["Close"].iloc[-1])
+            except Exception:
+                pass
+    except ImportError:
+        print("  [WARN] yfinance not installed, skipping forex/stock enrichment")
+        return picks
+    except Exception as e:
+        print(f"  [WARN] yfinance batch fetch failed: {e}")
+
+    # Apply prices
+    enriched = 0
+    for pick in non_crypto:
+        sym = pick.get("symbol", "")
+        live_price = price_map.get(sym)
+        if not live_price:
+            continue
+
+        entry = pick.get("entry_price")
+        if not entry or entry == 0:
+            # Backfill entry_price for informational picks (e.g. insider_filing_scanner)
+            # Use current live price as entry so PNL tracking starts from now
+            pick["entry_price"] = live_price
+            entry = live_price
+
+        pick["current_price"] = live_price
+        direction = pick.get("signal_type", pick.get("direction", "BUY")).upper()
+        is_short = direction in ("SELL", "SHORT")
+
+        # Unrealized PnL
+        if is_short:
+            pick["unrealized_pnl_pct"] = round((entry - live_price) / entry, 6)
+        else:
+            pick["unrealized_pnl_pct"] = round((live_price - entry) / entry, 6)
+
+        # TP/SL progress
+        tp = pick.get("take_profit")
+        if tp and tp != entry:
+            if is_short:
+                pick["tp_progress_pct"] = round(max(0, (entry - live_price) / (entry - tp) * 100), 2)
+            else:
+                pick["tp_progress_pct"] = round(max(0, (live_price - entry) / (tp - entry) * 100), 2)
+
+        sl = pick.get("stop_loss")
+        if sl and sl != entry:
+            if is_short:
+                pick["sl_progress_pct"] = round(max(0, (live_price - entry) / (sl - entry) * 100), 2)
+            else:
+                pick["sl_progress_pct"] = round(max(0, (entry - live_price) / (entry - sl) * 100), 2)
+
+        # High-water mark tracking
+        hwm = pick.get("high_water_mark", live_price)
+        if is_short:
+            pick["high_water_mark"] = min(hwm, live_price)
+        else:
+            pick["high_water_mark"] = max(hwm, live_price)
+
+        enriched += 1
+
+    # --- Forex/stock confluence detection ---
+    # Group picks by symbol + direction, detect when multiple strategies agree
+    from collections import defaultdict
+    sym_dir_groups = defaultdict(list)
+    for p in non_crypto:
+        sym = p.get("symbol", "")
+        d = (p.get("direction") or p.get("signal_type") or "").upper()
+        if d in ("BUY", "LONG"):
+            d = "LONG"
+        elif d in ("SELL", "SHORT"):
+            d = "SHORT"
+        if sym and d:
+            sym_dir_groups[(sym, d)].append(p)
+
+    confluence_count = 0
+    for (sym, direction), group in sym_dir_groups.items():
+        if len(group) < 2:
+            continue
+        strategies = [p.get("strategy", "") for p in group]
+        for p in group:
+            # Set confluence data so elite_scorer and dashboard can use it
+            other_strats = [s for s in strategies if s != p.get("strategy", "")]
+            if other_strats:
+                existing = p.get("confluence_strategies", []) or []
+                merged = list(set(existing + other_strats))
+                p["confluence_strategies"] = merged
+                p["confluence_score"] = max(p.get("confluence_score", 0), len(merged) + 1)
+                p["convergence"] = max(p.get("convergence", 0), len(merged))
+                confluence_count += 1
+
+    print(f"  Enriched {enriched}/{len(non_crypto)} forex/stock picks with live yfinance prices")
+    if confluence_count:
+        print(f"  Detected confluence for {confluence_count} forex/stock picks")
+
+    return picks
+
+
 # ---------------------------------------------------------------------------
 # 4b. Sanity check: detect & fix corrupted entry prices
 # ---------------------------------------------------------------------------
@@ -957,8 +1101,49 @@ def main():
     # 4. Enrich with live Binance prices
     active = enrich_picks(active)
 
+    # 4a. Enrich forex/stock picks with yfinance prices (Binance doesn't cover these)
+    active = enrich_forex_stock_picks(active)
+
     # 4b. Sanity check: detect & fix corrupted entry prices (yfinance BTC-denomination bug)
     active = sanity_check_entry_prices(active)
+
+    # 4c. Remove picks with invalid prices (entry=0, negative TP/SL, TP on wrong side)
+    before_count = len(active)
+    valid_picks = []
+    for p in active:
+        entry = p.get("entry_price", 0) or 0
+        tp = p.get("take_profit", 0) or 0
+        sl = p.get("stop_loss", 0) or 0
+        direction = (p.get("signal_type") or p.get("direction") or "BUY").upper()
+
+        # Skip picks with no entry price (informational only, e.g. insider_filing_scanner)
+        if entry <= 0:
+            print(f"  [FILTER] Removing {p.get('symbol')} ({p.get('strategy', '')[:30]}): entry_price={entry}")
+            continue
+
+        # Fix negative TP/SL (bug in volume_profile_value_area)
+        if tp < 0:
+            print(f"  [FIX] {p.get('symbol')} TP was negative ({tp}), setting to entry +/- 2%")
+            tp = entry * 0.98 if direction in ("SELL", "SHORT") else entry * 1.02
+            p["take_profit"] = round(tp, 8)
+        if sl < 0:
+            print(f"  [FIX] {p.get('symbol')} SL was negative ({sl}), setting to entry +/- 2%")
+            sl = entry * 1.02 if direction in ("SELL", "SHORT") else entry * 0.98
+            p["stop_loss"] = round(sl, 8)
+
+        # Fix TP on wrong side of entry
+        if direction in ("BUY", "LONG") and tp > 0 and tp < entry * 0.5:
+            print(f"  [FIX] {p.get('symbol')} LONG TP ({tp}) below entry ({entry}), swapping")
+            p["take_profit"] = entry + abs(entry - tp)
+        if direction in ("SELL", "SHORT") and tp > 0 and tp > entry * 1.5:
+            print(f"  [FIX] {p.get('symbol')} SHORT TP ({tp}) above entry ({entry}), swapping")
+            p["take_profit"] = entry - abs(tp - entry)
+
+        valid_picks.append(p)
+    removed = before_count - len(valid_picks)
+    if removed:
+        print(f"  [FILTER] Removed {removed} picks with invalid prices")
+    active = valid_picks
 
     # 5. Assign confidence tiers
     active = assign_tiers(active)
