@@ -214,6 +214,7 @@ jobs:
           PYEOF
 
       - name: Deploy to findtorontoevents.ca (50webs) via FTP
+        continue-on-error: true   # 50webs has intermittent FTP timeouts; torontoevent.net is the primary
         env:
           FTP_HOST: ${{ secrets.FTP_HOST }}
           FTP_USER: ${{ secrets.FTP_USER }}

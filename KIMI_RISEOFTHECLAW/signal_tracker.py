@@ -90,6 +90,12 @@ def init_db():
             market_context_at_entry TEXT
         )
     """)
+    # Migration: add market_context_at_entry column if it was created without it
+    try:
+        conn.execute("ALTER TABLE tracked_signals ADD COLUMN market_context_at_entry TEXT")
+        conn.commit()
+    except Exception:
+        pass  # Column already exists — normal case
     conn.execute("""
         CREATE TABLE IF NOT EXISTS price_history (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
