@@ -2030,12 +2030,17 @@ function computeScore(p) {
   let dirPenalty = 1.0;
   if (typeof _marketRegime !== 'undefined') {
     const dir = (p.direction || '').toUpperCase();
-    if (_marketRegime === 'BEARISH' && (dir === 'LONG' || dir === 'BUY')) {
-      dirPenalty = 0.70; // 30% penalty for longs in bearish regime
-    } else if (_marketRegime === 'CHOPPY' && (dir === 'LONG' || dir === 'BUY')) {
-      dirPenalty = 0.85; // 15% penalty for longs in choppy regime
-    } else if (_marketRegime === 'BEARISH' && (dir === 'SHORT' || dir === 'SELL')) {
-      dirPenalty = 1.15; // 15% bonus for shorts in bearish regime (capped later)
+    const _bearishRegimes = ['BEARISH', 'EXTREME FEAR'];
+    const _cautiousRegimes = ['CHOPPY', 'CAUTIOUS', 'RELIEF RALLY', 'GREED FADING'];
+    const _bullishRegimes = ['BULLISH', 'EUPHORIA'];
+    if (_bearishRegimes.includes(_marketRegime) && (dir === 'LONG' || dir === 'BUY')) {
+      dirPenalty = 0.70; // 30% penalty for longs in bearish/extreme fear
+    } else if (_cautiousRegimes.includes(_marketRegime) && (dir === 'LONG' || dir === 'BUY')) {
+      dirPenalty = 0.85; // 15% penalty for longs in cautious/relief rally
+    } else if (_bearishRegimes.includes(_marketRegime) && (dir === 'SHORT' || dir === 'SELL')) {
+      dirPenalty = 1.15; // 15% bonus for shorts in bearish regime
+    } else if (_bullishRegimes.includes(_marketRegime) && (dir === 'SHORT' || dir === 'SELL')) {
+      dirPenalty = 0.85; // 15% penalty for shorts in confirmed bull
     }
   }
   breakdown.dirPenalty = Math.round(dirPenalty * 100);
@@ -2128,26 +2133,115 @@ function renderPicks() {
     if (entry > 1000000) return false;  // $1M+ entry = broken system (mercury2_fast etc)
     return true;
   });
-  // ── Market Regime Detection (fixed: uses cleaned data + capped PnL + median) ──
-  // Detect regime from aggregate PnL of active crypto LONG picks.
-  // If most LONGs are losing, market is bearish. Score penalizes LONG-only systems accordingly.
+  // ── Market Regime Detection (multi-factor: pick PnL + Fear & Greed + BTC trend) ──
+  // Factor 1: Active pick PnL (internal signal)
   const _cryptoLongs = activePicks.filter(p => {
     const d = (p.direction||'').toUpperCase();
     const ac = (p.asset_class||'').toUpperCase();
     return (d === 'LONG' || d === 'BUY') && (ac === 'CRYPTO' || (p.symbol||'').includes('USD'));
   });
-  // Cap individual PnL at ±50% to prevent outlier skew (stale picks with 1000%+ PnL)
   const _longPnls = _cryptoLongs.map(p => Math.max(-50, Math.min(50, p.pnl_pct ?? 0))).filter(v => v !== 0);
-  // Use MEDIAN instead of mean — resistant to outliers
   const _sortedPnls = [..._longPnls].sort((a,b) => a - b);
   const _medianLongPnl = _sortedPnls.length >= 5 ? _sortedPnls[Math.floor(_sortedPnls.length / 2)] : null;
   const _avgLongPnl = _longPnls.length >= 5 ? _longPnls.reduce((a,b) => a+b, 0) / _longPnls.length : null;
   const _pctLongsLosing = _longPnls.length >= 5 ? _longPnls.filter(v => v < 0).length / _longPnls.length : 0;
-  // Regime uses median (outlier-resistant): BEARISH if >65% losing OR median < -2%, CHOPPY if >50% losing, else BULLISH
   const _regimePnl = _medianLongPnl ?? _avgLongPnl;
-  window._marketRegime = _regimePnl === null ? 'UNKNOWN'
+  // Internal PnL-based signal (secondary)
+  const _pnlSignal = _regimePnl === null ? 'UNKNOWN'
     : _pctLongsLosing > 0.65 || _regimePnl < -2 ? 'BEARISH'
     : _pctLongsLosing > 0.50 || _regimePnl < -0.5 ? 'CHOPPY' : 'BULLISH';
+
+  // Factor 2 & 3: Fear & Greed + BTC trend (fetched async, updates regime banner)
+  // Default to PnL-based signal, then upgrade with external data
+  window._marketRegime = _pnlSignal;
+  window._regimeDetails = { pnlSignal: _pnlSignal, fearGreed: null, btcTrend: null };
+
+  // Async multi-factor regime (non-blocking — updates banner when data arrives)
+  (async function enhanceRegimeDetection() {
+    try {
+      // Fetch Fear & Greed Index
+      const fgResp = await fetch('https://api.alternative.me/fng/?limit=1').then(r => r.json()).catch(() => null);
+      const fgValue = fgResp?.data?.[0]?.value ? parseInt(fgResp.data[0].value) : null;
+      const fgClass = fgResp?.data?.[0]?.value_classification || '';
+      window._regimeDetails.fearGreed = fgValue;
+      window._regimeDetails.fgClass = fgClass;
+
+      // Fetch BTC 7d change from Binance
+      const btcResp = await fetch('https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=7').then(r => r.json()).catch(() => null);
+      let btc7dChange = null;
+      if (btcResp && btcResp.length >= 7) {
+        const openPrice = parseFloat(btcResp[0][1]);
+        const closePrice = parseFloat(btcResp[btcResp.length - 1][4]);
+        btc7dChange = ((closePrice - openPrice) / openPrice) * 100;
+        window._regimeDetails.btcTrend = btc7dChange > 3 ? 'BULLISH' : btc7dChange > -3 ? 'NEUTRAL' : 'BEARISH';
+        window._regimeDetails.btc7dChange = btc7dChange;
+      }
+
+      // Multi-factor composite regime
+      // Key insight: F&G < 25 = Extreme Fear overrides short-term bounces
+      let compositeRegime = _pnlSignal;
+      let regimeNote = '';
+
+      if (fgValue !== null) {
+        if (fgValue <= 25) {
+          // Extreme Fear zone — even if LONGs are green, it's fragile
+          if (_pnlSignal === 'BULLISH') {
+            compositeRegime = 'RELIEF RALLY';
+            regimeNote = `F&G=${fgValue} (${fgClass}). Short-term bounce in fear — fragile, not confirmed bullish.`;
+          } else {
+            compositeRegime = 'EXTREME FEAR';
+            regimeNote = `F&G=${fgValue} (${fgClass}). Contrarian opportunity zone — historically precedes rallies.`;
+          }
+        } else if (fgValue >= 75) {
+          if (_pnlSignal === 'BULLISH') {
+            compositeRegime = 'EUPHORIA';
+            regimeNote = `F&G=${fgValue} (${fgClass}). Greed extreme — consider taking profits.`;
+          } else {
+            compositeRegime = 'GREED FADING';
+            regimeNote = `F&G=${fgValue} (${fgClass}). High greed but LONGs underperforming — divergence warning.`;
+          }
+        } else {
+          // Normal sentiment (26-74)
+          if (window._regimeDetails.btcTrend === 'BULLISH' && _pnlSignal === 'BULLISH') {
+            compositeRegime = 'BULLISH';
+            regimeNote = `F&G=${fgValue}, BTC 7d ${btc7dChange > 0 ? '+' : ''}${btc7dChange?.toFixed(1)}%. Confirmed uptrend.`;
+          } else if (window._regimeDetails.btcTrend === 'BEARISH' && _pnlSignal !== 'BULLISH') {
+            compositeRegime = 'BEARISH';
+            regimeNote = `F&G=${fgValue}, BTC 7d ${btc7dChange?.toFixed(1)}%. Confirmed downtrend.`;
+          } else {
+            compositeRegime = 'CAUTIOUS';
+            regimeNote = `F&G=${fgValue}, BTC 7d ${btc7dChange > 0 ? '+' : ''}${btc7dChange?.toFixed(1)}%. Mixed signals — reduce size.`;
+          }
+        }
+      }
+
+      window._marketRegime = compositeRegime;
+
+      // Update the regime banner in-place
+      const bannerEl = document.querySelector('[data-regime-banner]');
+      if (bannerEl) {
+        const colors = {
+          'BULLISH': '#22c55e', 'RELIEF RALLY': '#f59e0b', 'EXTREME FEAR': '#ef4444',
+          'EUPHORIA': '#a855f7', 'GREED FADING': '#f59e0b', 'BEARISH': '#ef4444',
+          'CAUTIOUS': '#f59e0b', 'CHOPPY': '#f59e0b', 'UNKNOWN': '#6b7280'
+        };
+        const icons = {
+          'BULLISH': '\uD83D\uDFE2', 'RELIEF RALLY': '\u26A0\uFE0F', 'EXTREME FEAR': '\uD83D\uDD34',
+          'EUPHORIA': '\uD83D\uDFE3', 'GREED FADING': '\uD83D\uDFE1', 'BEARISH': '\uD83D\uDD34',
+          'CAUTIOUS': '\uD83D\uDFE1', 'CHOPPY': '\uD83D\uDFE1', 'UNKNOWN': '\u26AA'
+        };
+        const c = colors[compositeRegime] || '#6b7280';
+        const icon = icons[compositeRegime] || '\u26AA';
+        const displayPnl = (_regimePnl??0).toFixed(2);
+        const tip = regimeNote || `LONGs median ${displayPnl}%.`;
+        bannerEl.style.background = c + '15';
+        bannerEl.style.borderColor = c + '55';
+        bannerEl.innerHTML = `<span style="font-size:16px">${icon}</span><span style="color:${c};font-weight:600">Market Regime: ${compositeRegime}</span><span style="color:#9ca3af">\u2014 ${tip}</span>`;
+      }
+    } catch(e) {
+      console.warn('Regime enhancement failed, using PnL-only:', e);
+    }
+  })();
   // Filter out BLOCKED systems — proven losers that should never appear as recommendations
   activePicks = activePicks.filter(p => !isBlockedSystem(p.source_system));
   // Proven-only filter: if the user clicked "★ Proven Only", only show picks from proven/reliable systems
@@ -2308,17 +2402,18 @@ function renderPicks() {
     warningSection = `<div style="margin-bottom:8px;font-size:12px;color:#ef4444;cursor:pointer" onclick="document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));document.getElementById('tab-btn-warnings').classList.add('active');document.getElementById('tab-warnings').classList.add('active');">\u26a0\ufe0f ${warnCount} warning${warnCount!==1?'s':''} (conflicts & correlated exposure) \u2014 <u>view Warnings tab</u></div>`;
   }
   // Regime banner
-  const regimeColor = _marketRegime === 'BEARISH' ? '#ef4444' : _marketRegime === 'CHOPPY' ? '#f59e0b' : _marketRegime === 'UNKNOWN' ? '#6b7280' : '#22c55e';
-  const regimeIcon = _marketRegime === 'BEARISH' ? '🔴' : _marketRegime === 'CHOPPY' ? '🟡' : _marketRegime === 'UNKNOWN' ? '⚪' : '🟢';
+  // Initial regime banner (PnL-based, will be upgraded by async multi-factor detection)
+  const _initRegimeColor = _pnlSignal === 'BEARISH' ? '#ef4444' : _pnlSignal === 'CHOPPY' ? '#f59e0b' : _pnlSignal === 'UNKNOWN' ? '#6b7280' : '#22c55e';
+  const _initRegimeIcon = _pnlSignal === 'BEARISH' ? '\uD83D\uDD34' : _pnlSignal === 'CHOPPY' ? '\uD83D\uDFE1' : _pnlSignal === 'UNKNOWN' ? '\u26AA' : '\uD83D\uDFE2';
   const _displayPnl = (_regimePnl??0).toFixed(2);
-  const regimeTip = _marketRegime === 'BEARISH'
-    ? `${_pctLongsLosing > 0 ? Math.round(_pctLongsLosing*100) : 0}% of LONGs are losing (median ${_displayPnl}%). LONG picks penalized -30%. Consider SHORT or cash.`
-    : _marketRegime === 'CHOPPY'
-    ? `${_pctLongsLosing > 0 ? Math.round(_pctLongsLosing*100) : 0}% of LONGs are losing (median ${_displayPnl}%). LONG picks penalized -15%. Mixed signals.`
-    : _marketRegime === 'UNKNOWN'
-    ? `Insufficient data — need ≥5 active LONG picks with non-zero PnL to detect regime. No scoring penalty applied.`
-    : `LONGs performing well (median ${_displayPnl}%). Trending bullish.`;
-  const regimeBanner = `<div style="background:${regimeColor}15;border:1px solid ${regimeColor}55;border-radius:8px;padding:8px 14px;margin-bottom:12px;display:flex;align-items:center;gap:8px;font-size:13px"><span style="font-size:16px">${regimeIcon}</span><span style="color:${regimeColor};font-weight:600">Market Regime: ${_marketRegime}</span><span style="color:#9ca3af">— ${regimeTip}</span></div>`;
+  const _initRegimeTip = _pnlSignal === 'BEARISH'
+    ? `${_pctLongsLosing > 0 ? Math.round(_pctLongsLosing*100) : 0}% of LONGs losing (median ${_displayPnl}%). Loading external sentiment data...`
+    : _pnlSignal === 'CHOPPY'
+    ? `${_pctLongsLosing > 0 ? Math.round(_pctLongsLosing*100) : 0}% of LONGs losing (median ${_displayPnl}%). Loading external sentiment data...`
+    : _pnlSignal === 'UNKNOWN'
+    ? `Insufficient data. Loading external sentiment data...`
+    : `LONGs median ${_displayPnl}%. Loading Fear & Greed + BTC trend...`;
+  const regimeBanner = `<div data-regime-banner style="background:${_initRegimeColor}15;border:1px solid ${_initRegimeColor}55;border-radius:8px;padding:8px 14px;margin-bottom:12px;display:flex;align-items:center;gap:8px;font-size:13px"><span style="font-size:16px">${_initRegimeIcon}</span><span style="color:${_initRegimeColor};font-weight:600">Market Regime: ${_pnlSignal}</span><span style="color:#9ca3af">\u2014 ${_initRegimeTip}</span></div>`;
 
   el('tab-active').innerHTML = regimeBanner + warningSection + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}</h2>` + picksTable(activePicks, activeCols);
   el('tab-closed').innerHTML = `<h2 style="margin-bottom:12px">Recent Closed Picks (${closedPicks.length})${filterNote}</h2>` + picksTable(closedPicks, closedCols);
@@ -5928,7 +6023,8 @@ init();
     if (age > 24) riskScore += 10;
     if (pnl < -2) riskScore += 15;
     if (conf < 0.5) riskScore += 10;
-    if (dir === 'LONG' && typeof _marketRegime !== 'undefined' && _marketRegime === 'BEARISH') riskScore += 15;
+    if (dir === 'LONG' && typeof _marketRegime !== 'undefined' && ['BEARISH','EXTREME FEAR'].includes(_marketRegime)) riskScore += 15;
+    if (dir === 'LONG' && typeof _marketRegime !== 'undefined' && ['RELIEF RALLY','CAUTIOUS'].includes(_marketRegime)) riskScore += 8;
     if (tier === 'PROVEN') riskScore -= 15;
     if (rrRatio > 2) riskScore -= 10;
     if (b.consensus >= 80) riskScore -= 10;

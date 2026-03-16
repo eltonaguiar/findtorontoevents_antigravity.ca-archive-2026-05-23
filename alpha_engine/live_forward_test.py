@@ -8,6 +8,7 @@ Runs against crypto (24/7 open). Forex/futures added when markets open.
 
 import json
 import math
+import os
 import time
 import urllib.request
 from datetime import datetime, timezone
@@ -511,10 +512,12 @@ def run_scan():
         "picks": all_picks,
     }
 
-    with open("alpha_engine/data/live_forward_test_picks.json", "w") as f:
+    out_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "live_forward_test_picks.json")
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    with open(out_path, "w") as f:
         json.dump(output, f, indent=2)
 
-    print(f"\nSaved to alpha_engine/data/live_forward_test_picks.json")
+    print(f"\nSaved to {out_path}")
     return all_picks
 
 
