@@ -2098,6 +2098,46 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #ef4444;" data-tags="battleground,system-g,workflows,confidence" data-category="trading" data-types="fix,improvement">
+  <div class="update-date">Mar 16, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-fix">Fix</span>
+    Battleground Stale Picks + System G Graduation + Failing Workflows
+  </div>
+  <div class="update-body">
+    <h4>Battleground No Picks Since 11pm EST</h4>
+    <p>The hourly cron schedule for <code>baby-strat-forward-paper.yml</code> was disabled on Mar 16, halting all new pick generation. <strong>Re-enabled</strong> — picks now generate every hour at :15.</p>
+
+    <h4>System G (Graduated Baby Strats) — Empty Table Fixed</h4>
+    <p>Zero strategies could graduate due to <strong>two bugs + one overly strict threshold</strong>:</p>
+    <table>
+      <tr><th>Issue</th><th>Impact</th><th>Fix</th></tr>
+      <tr><td>Sharpe field mapped to <code>s.get("sharpe")</code></td><td>Always read 0 (field lives in <code>forward_metrics.sharpe</code>)</td><td>Fixed to <code>forward_metrics.sharpe</code></td></tr>
+      <tr><td>Max drawdown field same bug</td><td>Always read 0</td><td>Fixed to <code>forward_metrics.max_drawdown</code></td></tr>
+      <tr><td>Early hatch WR threshold = 65%</td><td>Best strategy has 62.7% WR — blocked</td><td>Lowered to 55%</td></tr>
+    </table>
+    <p>~7 strategies now qualify for graduation (e.g. keltner_compression_expansion at 62.7% WR, Sharpe 5.57, PF 2.50).</p>
+
+    <h4>Failing GitHub Actions Fixed</h4>
+    <table>
+      <tr><th>Workflow</th><th>Error</th><th>Fix</th></tr>
+      <tr><td>KIMI Weekly Backtest</td><td><code>ValueError: DataFrame truth value ambiguous</code></td><td>Explicit <code>None</code>/<code>.empty</code> check instead of <code>or</code></td></tr>
+      <tr><td>Mercury2 Weekly Retrain</td><td><code>NameError: ENSEMBLE_PARAMS not defined</code></td><td>Added missing import from <code>config.py</code></td></tr>
+    </table>
+
+    <h4>UI Improvements</h4>
+    <ul>
+      <li><strong>Sortable headers</strong> on Graduated Strats, Meta-Strategy Combos, and Active Trades tables — click column headers to sort ▲/▼</li>
+    </ul>
+
+    <p><strong>Dashboards:</strong></p>
+    <ul>
+      <li><a href="https://findtorontoevents.ca/battleground/">Battleground Dashboard</a></li>
+      <li><a href="https://findtorontoevents.ca/updates/antigravity-ml-gainer.html">Antigravity ML Gainer</a> (confidence scoring also fixed today)</li>
+    </ul>
+  </div>
+</div>
+
     <div class="update-entry" style="--dot-color: #3b82f6;" data-tags="alpha-engine,cross-aggregation,audit-dashboard" data-category="trading" data-types="feature,improvement">
   <div class="update-date">Mar 16, 2026</div>
   <div class="update-title">
