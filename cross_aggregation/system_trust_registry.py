@@ -168,6 +168,13 @@ SYSTEM_TRUST = {
         "closed_trades": 0,
         "notes": "New system, insufficient data.",
     },
+    "smart_money": {
+        "tier": TIER_WATCH,
+        "forward_wr": None,
+        "total_pnl": 0,
+        "closed_trades": 0,
+        "notes": "Smart Money Intelligence — Finnhub analyst + insider sentiment for 12 equities. New system, WATCH tier until proven.",
+    },
     "quan_engine": {
         "tier": TIER_WATCH,
         "forward_wr": None,

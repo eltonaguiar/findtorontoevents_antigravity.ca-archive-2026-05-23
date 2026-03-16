@@ -138,7 +138,8 @@ SYSTEMS: Dict[str, str] = {
     "live_spike_trader":    "data/spike_trader_active.json",
     # ── Additional systems from dashboard audit ──
     "quan_engine":          "quan_engine/data/active_signals.json",
-    "alpha_engine_fast":    "alpha_engine/data/active_picks_fast.json",
+    # BLOCKED 2026-03-16: alpha_engine_fast — 0% WR on holdout (6 trades, -3.22% PnL). Leak-free audit v3.
+    # "alpha_engine_fast":    "alpha_engine/data/active_picks_fast.json",
     # BLOCKED 2026-03-15: multi_asset — 25.8% WR, 80 trades, PF 0.28. Proven loser.
     # "multi_asset":          "multi_asset/data/active_picks.json",
     # "multi_asset_institutional": "multi_asset/data/institutional_picks.json",
@@ -148,6 +149,7 @@ SYSTEMS: Dict[str, str] = {
     "luxalgo_filters":      "battleground/data/luxalgo_active_picks.json",
     "chatgpt_combined":     "battleground/data/chatgpt_combined_signals.json",
     "stocks_competition":   "STOCKS/competition/forward_picks.json",
+    "smart_money":          "smart_money/data/active_picks.json",
     # Removed dead systems: kimi_feb17 (no file), fc_crypto_pro (no file),
     # quantum_fusion (no file), crypto_gainer (empty file)
 }
@@ -173,6 +175,7 @@ DEMOTED_SYSTEMS = {
     "crypto_winners",        # BLOCKED 2026-03-15: 39.6% WR, 48 trades, PF 0.30
     "multi_asset",           # BLOCKED 2026-03-15: 25.8% WR, 80 trades, PF 0.28
     "multi_asset_institutional",  # BLOCKED 2026-03-15: same system as multi_asset
+    "alpha_engine_fast",     # BLOCKED 2026-03-16: 0% WR on holdout, -3.22% PnL. Audit v3.
 }
 
 # ── Confirmer-only systems (2026-03-15) ──
@@ -1798,14 +1801,12 @@ def aggregate() -> List[Dict]:
                 pick["regime_note"] = f"SHORT boosted in bear market (+{SHORT_DISCOUNT:.0%})"
 
             if is_crypto and not btc_bearish and direction == "SHORT":
-                # In bullish regime, require higher confidence for SHORTs
-                adjusted_threshold = 0.5 + LONG_BOOST  # 0.6 minimum
-                if conf < adjusted_threshold:
-                    regime_adj_filtered.append({
-                        "symbol": sym, "direction": direction,
-                        "reason": f"SHORT conf {conf:.2f} < bullish threshold {adjusted_threshold:.2f}"
-                    })
-                    continue
+                # HARD BLOCK: ALL crypto shorts in bull regime (audit v3: ~30% WR historically)
+                regime_adj_filtered.append({
+                    "symbol": sym, "direction": direction,
+                    "reason": f"HARD BLOCK: crypto SHORT in BULLISH regime (audit v3: ~30% WR)"
+                })
+                continue
 
             regime_adj_surviving.append(pick)
 

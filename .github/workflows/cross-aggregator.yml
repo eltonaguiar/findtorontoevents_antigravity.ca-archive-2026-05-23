@@ -32,6 +32,12 @@ jobs:
         run: |
           python -m strategy_registry || echo "Registry: no envelopes to process"
 
+      - name: Smart Money equity scan
+        run: |
+          echo "Running Smart Money equity scanner..."
+          python smart_money/scanner.py || echo "Smart Money scan failed (non-fatal)"
+        continue-on-error: true
+
       - name: Run cross-system aggregator
         run: |
           echo "Running cross-system signal aggregator..."
@@ -202,6 +208,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add smart_money/data/active_picks.json 2>/dev/null || true
           git add data/aggregated_picks.json data/freshpicks_consensus_sent.json
           git add data/freshpicks_gate_state.json 2>/dev/null || true
           git add data/elite_picks.json data/experimental_picks.json 2>/dev/null || true
