@@ -488,17 +488,21 @@ def sentiment_score():
     
     result = {"fear_greed": 50, "fear_class": "Neutral", "funding_signals": []}
     
-    # Fear & Greed
-    try:
-        resp = requests.get("https://api.alternative.me/fng/?limit=3", timeout=10)
-        data = resp.json()
-        if data.get("data"):
-            fg = int(data["data"][0]["value"])
-            fg_class = data["data"][0]["value_classification"]
-            result["fear_greed"] = fg
-            result["fear_class"] = fg_class
-    except:
-        pass
+    # Fear & Greed (with retry)
+    import time as _time
+    for _attempt in range(3):
+        try:
+            resp = requests.get("https://api.alternative.me/fng/?limit=3", timeout=10)
+            data = resp.json()
+            if data.get("data"):
+                fg = int(data["data"][0]["value"])
+                fg_class = data["data"][0]["value_classification"]
+                result["fear_greed"] = fg
+                result["fear_class"] = fg_class
+                break
+        except Exception:
+            if _attempt < 2:
+                _time.sleep(2 * (_attempt + 1))
     
     # Binance funding rates
     try:

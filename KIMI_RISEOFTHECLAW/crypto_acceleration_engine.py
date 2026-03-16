@@ -263,22 +263,30 @@ def fetch_coingecko_trending() -> list:
     cached = _cache_get("cg_trending")
     if cached:
         return cached
-    try:
-        resp = requests.get(f"{_COINGECKO_BASE}/search/trending", timeout=8)
-        if resp.status_code != 200:
-            return []
-        data = resp.json()
-        coins = data.get("coins", [])
-        symbols = []
-        for c in coins:
-            sym = c.get("item", {}).get("symbol", "").upper()
-            if sym:
-                symbols.append(sym + "-USD")
-        _cache_set("cg_trending", symbols)
-        return symbols
-    except Exception as e:
-        logger.debug(f"CoinGecko trending failed: {e}")
-        return []
+    import time as _time
+    for _attempt in range(3):
+        try:
+            resp = requests.get(f"{_COINGECKO_BASE}/search/trending", timeout=8)
+            if resp.status_code != 200:
+                if _attempt < 2:
+                    _time.sleep(2 * (_attempt + 1))
+                    continue
+                return []
+            data = resp.json()
+            coins = data.get("coins", [])
+            symbols = []
+            for c in coins:
+                sym = c.get("item", {}).get("symbol", "").upper()
+                if sym:
+                    symbols.append(sym + "-USD")
+            _cache_set("cg_trending", symbols)
+            return symbols
+        except Exception as e:
+            if _attempt < 2:
+                _time.sleep(2 * (_attempt + 1))
+                continue
+            logger.debug(f"CoinGecko trending failed after 3 attempts: {e}")
+    return []
 
 
 def fetch_funding_rate_history(yf_symbol: str, limit: int = 8) -> list:
