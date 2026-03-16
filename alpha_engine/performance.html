@@ -162,7 +162,13 @@ tr:hover{background:rgba(139,92,246,.04)}
     <div id="comparisonContent"><div class="loading"><div class="spinner"></div><br>Loading comparison...</div></div>
   </div>
 
-  <!-- Section 5: Risk Metrics -->
+  <!-- Section 5: Strategy Lab (Isolation Tracking) -->
+  <div class="section" id="secStratLab">
+    <div class="section-title">Strategy Lab — Isolation Tracking</div>
+    <div id="stratLabContent"><div class="loading"><div class="spinner"></div><br>Loading strategy isolations...</div></div>
+  </div>
+
+  <!-- Section 6: Risk Metrics -->
   <div class="section" id="secRisk">
     <div class="section-title">Risk Metrics</div>
     <div id="riskContent"><div class="loading"><div class="spinner"></div><br>Calculating risk...</div></div>
@@ -179,7 +185,7 @@ tr:hover{background:rgba(139,92,246,.04)}
 
 <script>
 // ── State ──
-let activePicks = [], closedPicks = [], stratPerf = {}, trackRecord = null;
+let activePicks = [], closedPicks = [], stratPerf = {}, trackRecord = null, stratIsolations = [];
 let filters = { asset: 'all', dir: 'all', status: 'all' };
 let sortState = { leaderboard: { col: 'total_pnl_dollar', asc: false }, weekly: { col: 'timestamp', asc: false } };
 
@@ -263,16 +269,18 @@ async function fetchJSON(url) {
 }
 
 async function loadData() {
-  const [ap, cp, sp, tr] = await Promise.all([
+  const [ap, cp, sp, tr, si] = await Promise.all([
     fetchJSON('data/active_picks.json'),
     fetchJSON('data/closed_picks.json'),
     fetchJSON('data/strategy_performance.json'),
-    fetchJSON('data/track_record.json')
+    fetchJSON('data/track_record.json'),
+    fetchJSON('data/strategy_isolation_config.json')
   ]);
   activePicks = ap || [];
   closedPicks = cp || [];
   stratPerf = sp || {};
   trackRecord = tr || null;
+  stratIsolations = (si && si.strategy_isolations) ? si.strategy_isolations : [];
   renderAll();
 }
 
@@ -282,6 +290,7 @@ function renderAll() {
   renderLeaderboard();
   renderWeekly();
   renderOpenPositions();
+  renderStratLab();
   renderComparison();
   renderRisk();
 }

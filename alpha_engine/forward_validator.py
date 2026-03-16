@@ -78,6 +78,7 @@ from config import (
     STARTING_CAPITAL,
 )
 from position_sizing import annotate_signal_with_kelly, get_position_size
+from elite_scorer import enrich_picks_with_elite_score
 
 # ---------------------------------------------------------------------------
 # File paths (JSON -- persisted in git)
@@ -787,7 +788,12 @@ def run_validation():
     # Annotate active picks with forward-test gate metadata
     if still_active and perf:
         n_val = annotate_picks_with_forward_gate(still_active, perf)
-        save_active_picks(still_active)  # re-save with gate metadata
+        # Recompute elite_score for all active picks (MC data may have improved)
+        try:
+            enrich_picks_with_elite_score(still_active, DATA_DIR)
+        except Exception as e:
+            print(f"  [ELITE] Scoring failed (non-fatal): {e}")
+        save_active_picks(still_active)  # re-save with gate metadata + elite_score
         print(f"  [FORWARD GATE] {n_val}/{len(still_active)} active picks from validated strategies")
 
     return newly_closed, perf
@@ -1038,6 +1044,14 @@ def run_generation():
 
     # Save all active picks
     active.extend(new_picks)
+
+    # Compute elite_score for ALL active picks (not just new ones)
+    # This ensures scores update as Monte Carlo data improves over time
+    try:
+        enrich_picks_with_elite_score(active, DATA_DIR)
+    except Exception as e:
+        print(f"  [ELITE] Scoring failed (non-fatal): {e}")
+
     save_active_picks(active)
     print(f"  Opened {len(new_picks)} new picks. Total active: {len(active)}")
 

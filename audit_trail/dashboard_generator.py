@@ -15,6 +15,7 @@ Sources:
 import glob
 import json
 import logging
+import math
 import os
 import sqlite3
 import sys
@@ -2978,6 +2979,99 @@ def generate():
     overall_avg_loss = round(abs(total_loss_pnl) / losses, 2) if losses > 0 else 0
     wr_f = overall_wr / 100
     overall_expectancy = round((wr_f * overall_avg_win) - ((1 - wr_f) * overall_avg_loss), 2) if total_resolved > 0 else 0
+
+    # ── Mercury Validation Metrics ──
+    # Group closed picks by date for daily P&L computation
+    daily_pnl = defaultdict(float)
+    for p in resolved_closed:
+        ts = p.get("timestamp", "")
+        if ts:
+            try:
+                day = ts[:10]  # Extract YYYY-MM-DD from ISO timestamp
+                if len(day) == 10 and day[4] == "-":
+                    daily_pnl[day] += p.get("pnl_pct", 0)
+            except Exception:
+                pass
+
+    # Daily volatility: std dev of daily P&L as % of equity
+    mercury_daily_vol = None
+    mercury_net_sharpe = None
+    mercury_rolling_30d_dd = None
+    if len(daily_pnl) >= 2:
+        daily_returns = sorted(daily_pnl.items())  # sorted by date
+        daily_vals = [v for _, v in daily_returns]
+        mean_daily = sum(daily_vals) / len(daily_vals)
+        variance = sum((x - mean_daily) ** 2 for x in daily_vals) / (len(daily_vals) - 1)
+        mercury_daily_vol = round(math.sqrt(variance), 4)
+
+        # Net Sharpe: (avg_return - transaction_cost) / daily_vol
+        # 0.02% cost per trade; estimate trades_per_day from data
+        total_days = len(daily_vals)
+        trades_per_day = total_resolved / total_days if total_days > 0 else 0
+        cost_per_day = 0.0002 * trades_per_day  # 0.02% = 0.0002 as a fraction, but pnl_pct is in %, so cost = 0.02 * trades
+        cost_per_day_pct = 0.02 * trades_per_day  # in percentage terms to match pnl_pct
+        if mercury_daily_vol > 0:
+            mercury_net_sharpe = round((mean_daily - cost_per_day_pct) / mercury_daily_vol, 4)
+            # Annualize: multiply by sqrt(252) for reference
+            mercury_net_sharpe_annual = round(mercury_net_sharpe * math.sqrt(252), 2)
+        else:
+            mercury_net_sharpe = 0.0
+            mercury_net_sharpe_annual = 0.0
+
+        # Rolling 30-day max drawdown
+        if len(daily_vals) >= 30:
+            worst_30d_dd = 0.0
+            for i in range(len(daily_vals) - 29):
+                window = daily_vals[i:i + 30]
+                cum = 0.0
+                peak = 0.0
+                window_dd = 0.0
+                for v in window:
+                    cum += v
+                    if cum > peak:
+                        peak = cum
+                    dd = peak - cum
+                    if dd > window_dd:
+                        window_dd = dd
+                if window_dd > worst_30d_dd:
+                    worst_30d_dd = window_dd
+            mercury_rolling_30d_dd = round(worst_30d_dd, 2)
+    else:
+        mercury_net_sharpe_annual = None
+
+    # Signal-to-trade ratio: total signals seen vs trades taken
+    # Count all picks (active + closed including expired) as "signals seen"
+    total_signals_seen = len(active) + len(all_closed_including_expired)
+    trades_taken = total_resolved
+    mercury_signal_to_trade = round(trades_taken / total_signals_seen * 100, 1) if total_signals_seen > 0 else None
+
+    # Regime-specific win rates (using volatility/regime tags if available)
+    # Approximate regime from pick metadata: use confidence as proxy for regime routing
+    # or use the volatility data we already collect
+    regime_wr = {}
+    regime_buckets = defaultdict(lambda: {"wins": 0, "losses": 0})
+    for p in resolved_closed:
+        regime = p.get("regime", p.get("market_regime"))
+        if regime:
+            bucket = regime_buckets[regime]
+            if p.get("pnl_pct", 0) > 0:
+                bucket["wins"] += 1
+            elif p.get("pnl_pct", 0) < 0:
+                bucket["losses"] += 1
+    for regime_name, bucket in regime_buckets.items():
+        total_r = bucket["wins"] + bucket["losses"]
+        if total_r > 0:
+            regime_wr[regime_name] = {
+                "win_rate": round(bucket["wins"] / total_r * 100, 1),
+                "trades": total_r,
+                "wins": bucket["wins"],
+                "losses": bucket["losses"],
+            }
+
+    log.info("  Mercury metrics: daily_vol=%.4f%%, net_sharpe=%.2f (annual=%.2f), rolling_30d_dd=%s%%, signal_to_trade=%s%%",
+             mercury_daily_vol or 0, mercury_net_sharpe or 0, mercury_net_sharpe_annual or 0,
+             mercury_rolling_30d_dd if mercury_rolling_30d_dd is not None else "N/A",
+             mercury_signal_to_trade if mercury_signal_to_trade is not None else "N/A")
 
     # Asset class breakdown
     ac_breakdown = {}
