@@ -799,6 +799,97 @@ def run_validation():
     return newly_closed, perf
 
 
+def apply_regime_adaptive_tp_sl(pick: dict, signal: dict) -> None:
+    """Regime-adaptive TP/SL scaling (ported from ml_crypto_predictor).
+
+    PnL audit showed TPs are 40% too ambitious (MFE/TP ratio = 0.60).
+    This tightens TP/SL based on ATR and market regime, but ONLY when the
+    current TP is more ambitious than the regime-adaptive target (i.e. it
+    tightens, never widens).
+
+    Regime mapping:
+      BULL / MARKUP / trending   -> TP = 3.0 * ATR, SL = 1.5 * ATR
+      SIDEWAYS / ranging         -> TP = 2.0 * ATR, SL = 1.0 * ATR
+      HIGH_VOL / transitional    -> TP = 2.5 * ATR, SL = 1.25 * ATR
+      BEAR / MARKDOWN            -> TP = 1.5 * ATR, SL = 0.75 * ATR
+    """
+    atr = pick.get("atr_at_entry") or 0
+    if atr <= 0:
+        return
+
+    entry = pick.get("entry_price") or 0
+    if entry <= 0:
+        return
+
+    # Determine regime from multiple sources (sentinel > scanner > fallback)
+    regime_raw = (
+        signal.get("sentinel_regime")
+        or signal.get("regime")
+        or signal.get("hmm_regime")
+        or "SIDEWAYS"
+    )
+    regime = regime_raw.upper()
+
+    direction = pick.get("direction", "LONG").upper()
+
+    # Map regime labels to (tp_multiplier, sl_multiplier) in ATR units
+    regime_multipliers = {
+        "BULL": (3.0, 1.5),
+        "MARKUP": (3.0, 1.5),
+        "ACCUMULATION": (2.5, 1.25),
+        "TRENDING": (3.0, 1.5),
+        "SIDEWAYS": (2.0, 1.0),
+        "RANGING": (2.0, 1.0),
+        "BEAR": (1.5, 0.75),
+        "MARKDOWN": (1.5, 0.75),
+        "DISTRIBUTION": (1.5, 0.75),
+        "HIGH_VOL": (2.5, 1.25),
+        "TRANSITIONAL": (2.5, 1.25),
+    }
+    tp_mult, sl_mult = regime_multipliers.get(regime, (2.0, 1.0))
+
+    if direction in ("LONG", "BUY"):
+        adaptive_tp = entry + tp_mult * atr
+        adaptive_sl = entry - sl_mult * atr
+    else:
+        adaptive_tp = entry - tp_mult * atr
+        adaptive_sl = entry + sl_mult * atr
+
+    current_tp = pick.get("take_profit") or 0
+    current_sl = pick.get("stop_loss") or 0
+
+    adjusted = False
+
+    # Only tighten TP (reduce distance from entry), never widen
+    if current_tp and abs(current_tp - entry) > abs(adaptive_tp - entry):
+        pick["take_profit_original"] = current_tp
+        pick["take_profit"] = round(adaptive_tp, 8)
+        adjusted = True
+
+    # Only tighten SL (reduce distance from entry), never widen
+    if current_sl and abs(current_sl - entry) > abs(adaptive_sl - entry):
+        pick["stop_loss_original"] = current_sl
+        pick["stop_loss"] = round(adaptive_sl, 8)
+        adjusted = True
+
+    if adjusted:
+        pick["tp_sl_regime_adjusted"] = True
+        pick["tp_sl_regime"] = regime
+        pick["tp_sl_atr_mult"] = (tp_mult, sl_mult)
+        # Recalculate risk_reward after adjustment
+        new_tp = pick.get("take_profit") or 0
+        new_sl = pick.get("stop_loss") or 0
+        if new_tp and new_sl:
+            tp_dist = abs(new_tp - entry)
+            sl_dist = abs(new_sl - entry)
+            if sl_dist > 0:
+                pick["risk_reward"] = round(tp_dist / sl_dist, 2)
+        print(f"  [REGIME TP/SL] {pick['symbol']} {pick['strategy']}: "
+              f"regime={regime} ATR={atr:.4f} "
+              f"TP {current_tp:.4f}->{pick['take_profit']:.4f} "
+              f"SL {current_sl:.4f}->{pick['stop_loss']:.4f}")
+
+
 def run_generation():
     """Generate new picks by running the scanner."""
     print("\n[GENERATE] Running scanner...")
@@ -1035,6 +1126,10 @@ def run_generation():
             if pick["stop_loss"] and pick["entry_price"]:
                 sl_dist = pick["entry_price"] - pick["stop_loss"]
                 pick["stop_loss"] = pick["entry_price"] - sl_dist * adj
+
+        # --- Regime-adaptive TP/SL (ported from ml_crypto_predictor) ---
+        # PnL audit: TPs 40% too ambitious (MFE/TP=0.60). Tighten using ATR * regime mult.
+        apply_regime_adaptive_tp_sl(pick, signal)
 
         new_picks.append(pick)
         existing.add(signal["symbol"])

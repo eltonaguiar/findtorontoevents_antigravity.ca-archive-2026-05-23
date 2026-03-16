@@ -113,10 +113,11 @@ except ImportError as _e:
     print(f"  [v11] sqlite_store not available: {_e}")
 
 try:
-    from elimination_engine import EliminationEngine
+    from elimination_engine import EliminationEngine, PERMANENTLY_BANNED_STRATEGIES
     _HAS_ELIMINATION = True
 except ImportError as _e:
     _HAS_ELIMINATION = False
+    PERMANENTLY_BANNED_STRATEGIES = set()
     print(f"  [v11] elimination_engine not available: {_e}")
 
 try:
@@ -8597,9 +8598,25 @@ def run_scanner() -> int:
     new_picks_flat: list[dict] = []
     signals_found = 0
 
+    # Pre-load elimination state for signal-generation filtering
+    _banned_algos: set = set(PERMANENTLY_BANNED_STRATEGIES)
+    if _HAS_ELIMINATION:
+        try:
+            _elim_check = EliminationEngine()
+            _elim_state = _elim_check.get_state()
+            _banned_algos.update(_elim_state.get("eliminated", []))
+        except Exception:
+            pass
+    if _banned_algos:
+        print(f"  [ELIM] Skipping {len(_banned_algos)} banned/eliminated strategies in signal scan")
+
     for algo_id, func in SIGNAL_FUNCS.items():
         algo = algos_by_id.get(algo_id)
         if not algo:
+            continue
+
+        # Skip banned and eliminated strategies — no signal generation at all
+        if algo_id in _banned_algos:
             continue
 
         spec    = ALGO_DEFS.get(algo_id, {})
@@ -9108,6 +9125,48 @@ def run_scanner() -> int:
                 p["forward_trades"]   = tc
                 p["forward_wr"]       = round(wr, 3)
 
+        # ── v11.7 FORWARD-WR CONFIDENCE SCORING ────────────────────────
+        # Replace hardcoded confidence=50 with forward-WR-based scoring.
+        # Applies to both new_picks_flat and algo activePicks.
+        def _calc_forward_confidence(pick: dict) -> int:
+            """Compute confidence from forward-test win rate data."""
+            fwd_status = pick.get("forward_status", "unknown")
+            fwd_wr = pick.get("forward_wr", 0.0)
+            fwd_trades = pick.get("forward_trades", 0)
+
+            if "insufficient_data" in str(fwd_status):
+                return 35  # not enough trades to judge — below filter threshold
+            if fwd_wr > 0 and fwd_trades >= 3:
+                # Validated algo: confidence = forward WR scaled to 0-100
+                if fwd_wr < 0.40:
+                    return max(20, int(fwd_wr * 100))  # penalize low-WR
+                return min(95, int(fwd_wr * 100))  # cap at 95
+            return 50  # true fallback: no forward data at all
+
+        # Score new picks
+        for pick in new_picks_flat:
+            pick["confidence"] = _calc_forward_confidence(pick)
+
+        # Score active picks in algo objects
+        for algo in live["algorithms"]:
+            for p in algo.get("activePicks", []):
+                p["confidence"] = _calc_forward_confidence(p)
+
+        # ── v11.7 MINIMUM CONFIDENCE GATE — kill F-grade strategies ────
+        _pre_gate = len(new_picks_flat)
+        new_picks_flat = [p for p in new_picks_flat if p.get("confidence", 50) >= 30]
+        _killed = _pre_gate - len(new_picks_flat)
+        if _killed:
+            print(f"  [CONFIDENCE GATE] Removed {_killed} picks with confidence < 30 "
+                  f"(kept {len(new_picks_flat)})")
+
+        # Also remove from algo activePicks
+        for algo in live["algorithms"]:
+            algo["activePicks"] = [
+                p for p in algo.get("activePicks", [])
+                if p.get("confidence", 50) >= 30
+            ]
+
     # ── v11.0 ANTIGRAVITY: SQLite Persistence ─────────────────────────
     ts_now = now.strftime("%Y-%m-%dT%H:%M:%SZ")
     if _HAS_SQLITE:
@@ -9376,7 +9435,7 @@ def run_scanner() -> int:
                 sig_entry = {
                     "symbol": sym,
                     "signal": "BUY",
-                    "confidence": int(pick.get("mlWinProb", 0.5) * 100),
+                    "confidence": int(pick.get("mlWinProb", 0) * 100) if pick.get("mlWinProb") else pick.get("confidence", 50),
                     "tp_probability": pick.get("tpProbability", 0.50),   # v11.4 Brownian P(TP)
                     "price": ep,
                     "entryPrice": ep,                       # alias for aggregator compatibility

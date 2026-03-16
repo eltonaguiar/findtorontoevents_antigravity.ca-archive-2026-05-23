@@ -44,6 +44,30 @@ ELIMINATION_RULES = {
 }
 
 # ---------------------------------------------------------------------------
+# Permanently Banned Strategies — F-grade (0-25% WR in forward testing)
+# These skip the gradual danger-zone→probation→elimination pipeline entirely.
+# Signals from these strategies are never generated.
+# Added 2026-03-16 based on 15-trade forward-test results.
+# ---------------------------------------------------------------------------
+PERMANENTLY_BANNED_STRATEGIES = {
+    "meme-scanner-live",              # 0.0% WR (2/15 trades won=0)
+    "supertrend-crypto",              # 0.0% WR (1/15 trades won=0)
+    "btc-dominance-reversal-scout",   # 16.7% WR (6/15 trades, 1 win)
+    "stocktwits-bull-scout",          # 22.2% WR (9/15 trades, 2 wins)
+}
+
+# ---------------------------------------------------------------------------
+# Forced Probation Strategies — D-grade (25-40% WR in forward testing)
+# These are placed directly into probation status on engine init,
+# bypassing the normal danger-zone countdown. One more bad streak = eliminated.
+# Added 2026-03-16 based on 15-trade forward-test results.
+# ---------------------------------------------------------------------------
+FORCE_PROBATION_STRATEGIES = {
+    "williams-r-scout",               # 33.3% WR (9/15 trades, 3 wins)
+    "stoch-rsi-crypto",               # 37.5% WR (8/15 trades, 3 wins)
+}
+
+# ---------------------------------------------------------------------------
 # 20 Challenger Reserve Algorithms
 # ---------------------------------------------------------------------------
 
@@ -244,6 +268,8 @@ class EliminationEngine:
     def __init__(self, data_dir: Optional[Path] = None):
         self.data_dir = data_dir or DATA_DIR
         self.state = self._load_state()
+        self._apply_hard_bans()
+        self._apply_forced_probation()
 
     def _load_state(self) -> dict:
         """Load persistent elimination state."""
@@ -268,6 +294,87 @@ class EliminationEngine:
         self.data_dir.mkdir(parents=True, exist_ok=True)
         with open(ELIMINATION_STATE_PATH, "w") as f:
             json.dump(self.state, f, indent=2)
+
+    def _apply_hard_bans(self):
+        """
+        Mark all PERMANENTLY_BANNED_STRATEGIES as eliminated immediately.
+        Called on init — these never go through the gradual pipeline.
+        """
+        already_eliminated = {
+            e["algo_id"] if isinstance(e, dict) else e
+            for e in self.state.get("eliminated", [])
+        }
+        changed = False
+        for algo_id in PERMANENTLY_BANNED_STRATEGIES:
+            # Ensure algo_history entry exists and is marked eliminated
+            if algo_id not in self.state["algo_history"]:
+                self.state["algo_history"][algo_id] = {
+                    "danger_zone_days": 0,
+                    "probation_days": 0,
+                    "status": "eliminated",
+                    "current_score": 0,
+                    "current_league": "Banned",
+                }
+                changed = True
+            else:
+                if self.state["algo_history"][algo_id].get("status") != "eliminated":
+                    self.state["algo_history"][algo_id]["status"] = "eliminated"
+                    changed = True
+
+            if algo_id not in already_eliminated:
+                self.state["eliminated"].append({
+                    "algo_id": algo_id,
+                    "eliminated_at": datetime.now(timezone.utc).isoformat(),
+                    "final_score": 0,
+                    "closed_picks": 0,
+                    "reason": "F-grade forward-test ban (0-25% WR)",
+                })
+                changed = True
+                logger.info(f"HARD BAN: {algo_id} (permanently banned — F-grade WR)")
+
+        if changed:
+            self._save_state()
+
+    def _apply_forced_probation(self):
+        """
+        Place all FORCE_PROBATION_STRATEGIES into probation status immediately.
+        They skip the danger-zone countdown but can still recover if scores improve.
+        """
+        changed = False
+        for algo_id in FORCE_PROBATION_STRATEGIES:
+            if algo_id not in self.state["algo_history"]:
+                self.state["algo_history"][algo_id] = {
+                    "danger_zone_days": ELIMINATION_RULES["danger_zone_days"],
+                    "probation_days": 0,
+                    "status": "probation",
+                    "current_score": 0,
+                    "current_league": "Danger Zone",
+                }
+                changed = True
+                logger.info(f"FORCED PROBATION: {algo_id} (D-grade WR 25-40%%)")
+            else:
+                hist = self.state["algo_history"][algo_id]
+                # Only force probation if not already eliminated
+                if hist.get("status") not in ("eliminated", "probation"):
+                    hist["status"] = "probation"
+                    hist["danger_zone_days"] = ELIMINATION_RULES["danger_zone_days"]
+                    changed = True
+                    logger.info(f"FORCED PROBATION: {algo_id} (D-grade WR 25-40%%)")
+
+        if changed:
+            self._save_state()
+
+    def is_banned(self, algo_id: str) -> bool:
+        """
+        Check if an algorithm is permanently banned or eliminated.
+        Used by live_scanner to skip signal generation entirely.
+        """
+        if algo_id in PERMANENTLY_BANNED_STRATEGIES:
+            return True
+        hist = self.state.get("algo_history", {}).get(algo_id)
+        if hist and hist.get("status") == "eliminated":
+            return True
+        return False
 
     def check_eliminations(self, tournament: dict) -> list[str]:
         """
@@ -455,6 +562,7 @@ class EliminationEngine:
         """Return current elimination state for all_data injection."""
         return {
             "eliminated": [e["algo_id"] for e in self.state.get("eliminated", [])],
+            "permanently_banned": list(PERMANENTLY_BANNED_STRATEGIES),
             "on_probation": [
                 algo_id for algo_id, hist in self.state.get("algo_history", {}).items()
                 if hist.get("status") == "probation"
@@ -469,14 +577,17 @@ class EliminationEngine:
         eliminated = [a for a, h in hist.items() if h.get("status") == "eliminated"]
         probation = [a for a, h in hist.items() if h.get("status") == "probation"]
         active = [a for a, h in hist.items() if h.get("status") == "active"]
+        banned = list(PERMANENTLY_BANNED_STRATEGIES)
 
         elim_str = ", ".join(eliminated) if eliminated else "none"
         prob_str = ", ".join(probation) if probation else "none"
+        banned_str = ", ".join(banned) if banned else "none"
         ci_key = "challengers_injected"
 
         lines = [
             "=== Elimination Engine Status ===",
             f"Active: {len(active)} algorithms",
+            f"Permanently Banned (F-grade): {len(banned)} ({banned_str})",
             f"On Probation: {len(probation)} ({prob_str})",
             f"Eliminated: {len(eliminated)} ({elim_str})",
             f"Challengers Injected: {len(self.state.get(ci_key, []))}",

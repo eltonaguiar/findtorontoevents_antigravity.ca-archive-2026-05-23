@@ -258,9 +258,9 @@ MAX_DAILY_PICKS: int = 999  # TESTING SPRINT: was 10, uncapped
 
 # ── Correlation / Concentration Gate (Sharpe upgrade Feb 26 2026) ──
 # Prevents correlated drawdowns by capping same-sector concurrent positions
-MAX_CRYPTO_LONGS: int = 999        # TESTING SPRINT: was 4, uncapped
-MAX_CRYPTO_SHORTS: int = 999       # TESTING SPRINT: was 2, uncapped
-MAX_FOREX_PICKS: int = 999         # TESTING SPRINT: was 3, uncapped
+MAX_CRYPTO_LONGS: int = 8           # Grok/Mercury audit 2026-03-16: restore caps (was 999 testing)
+MAX_CRYPTO_SHORTS: int = 3          # SHORTs 22.5% WR in bull regime — keep tight
+MAX_FOREX_PICKS: int = 4            # Forex picks lower priority
 MAX_PER_SYMBOL: int = 1            # Max 1 consensus pick per symbol (dedup)
 
 # ---------------------------------------------------------------------------
@@ -289,7 +289,7 @@ HIGH_BETA_CRYPTO = {
     "SUIUSDT", "RENDERUSDT", "TAOUSDT", "FETUSDT", "AAVEUSDT",
 }
 # Max high-beta-crypto longs (subset of MAX_CRYPTO_LONGS)
-MAX_HIGH_BETA_LONGS: int = 999  # TESTING SPRINT: was 3, uncapped
+MAX_HIGH_BETA_LONGS: int = 3    # Grok/Mercury audit: cap high-beta exposure (was 999 testing)
 
 # Root of the repository (for resolving relative paths)
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent

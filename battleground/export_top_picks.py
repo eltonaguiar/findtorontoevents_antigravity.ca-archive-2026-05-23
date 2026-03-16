@@ -9,7 +9,8 @@ that meet forward-test quality gates, and writes:
 
 Quality gates (forward metrics):
   - win_rate  >= 55  (percent, e.g. 55.0 means 55%)
-  - total_trades >= 10
+  - total_trades >= 20
+  - max 2 variants per strategy family (by forward win rate)
 
 Run standalone:
     python battleground/export_top_picks.py
@@ -19,6 +20,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
@@ -37,7 +39,8 @@ CLOSED_OUT = REPO_ROOT / "battleground" / "data" / "closed_picks.json"
 # ── Quality gates ────────────────────────────────────────────────────
 MIN_WIN_RATE = 55.0      # percent (dashboard stores 55.17, not 0.5517)
 MAX_WIN_RATE = 95.0      # percent — 100% WR on 16 trades is overfitting, not skill
-MIN_TRADES = 10
+MIN_TRADES = 20
+MAX_FAMILY_VARIANTS = 2   # max variants from the same strategy family
 
 
 def load_dashboard() -> dict:
@@ -300,6 +303,45 @@ def main():
     qualifying = [s for s in strategies if passes_gates(s)]
     print(f"[baby_battleground] Strategies passing gates "
           f"(WR>={MIN_WIN_RATE}%, trades>={MIN_TRADES}): {len(qualifying)}")
+
+    # ── Family variant dedup ─────────────────────────────────────────
+    # Grok/Mercury audit 2026-03-16: near-identical variants inflate
+    # trade counts and dilute signal quality
+    def _extract_family(name: str) -> str:
+        """Strip variant suffix to get family name.
+
+        e.g. 'crypto_soc_delta_divergence_a05_v1' -> 'crypto_soc_delta_divergence'
+        """
+        return re.sub(r"_[a-z]\d+(_v\d+)?$", "", name)
+
+    families: dict[str, list[dict]] = {}
+    for s in qualifying:
+        fam = _extract_family(s["name"])
+        families.setdefault(fam, []).append(s)
+
+    pruned_qualifying: list[dict] = []
+    for fam, members in families.items():
+        if len(members) <= MAX_FAMILY_VARIANTS:
+            pruned_qualifying.extend(members)
+        else:
+            # Keep top MAX_FAMILY_VARIANTS by forward win rate
+            members.sort(
+                key=lambda s: s.get("forward_metrics", {}).get("win_rate", 0),
+                reverse=True,
+            )
+            kept = members[:MAX_FAMILY_VARIANTS]
+            pruned = members[MAX_FAMILY_VARIANTS:]
+            pruned_qualifying.extend(kept)
+            for p in pruned:
+                fm = p.get("forward_metrics", {})
+                print(f"  [family-dedup] PRUNED {p['name']} "
+                      f"(family={fam}, WR={fm.get('win_rate', 0):.2f}%)")
+
+    if len(qualifying) != len(pruned_qualifying):
+        print(f"[baby_battleground] Family dedup: {len(qualifying)} -> "
+              f"{len(pruned_qualifying)} (pruned {len(qualifying) - len(pruned_qualifying)} "
+              f"excess variants)")
+    qualifying = pruned_qualifying
 
     if qualifying:
         for s in qualifying:

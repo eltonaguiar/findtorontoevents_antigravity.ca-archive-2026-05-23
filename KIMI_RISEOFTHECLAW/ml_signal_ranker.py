@@ -203,10 +203,71 @@ class MLSignalRanker:
 
     # Canonical feature order — dead features removed (regime_enc, crypto_regime_enc,
     # hmm_confidence, vol_20d, btc_eth_ratio all had 0.0 importance in RF)
+    # v11.1: Added 6 market-context features per Grok recommendation
     FEATURE_COLS = [
         "algo_id_enc", "category_enc", "symbol_enc", "tier_enc",
         "algo_wr", "algo_sharpe", "algo_drought", "algo_closed", "algo_kelly",
+        "rsi_at_entry", "volume_ratio", "fear_greed", "risk_reward",
+        "hour_of_day", "btc_24h_change",
     ]
+
+    @staticmethod
+    def _extract_market_context(pick: dict) -> dict:
+        """Extract 6 market-context features from a pick/signal dict.
+
+        All features are normalized to [0, 1] (or [-1, 1] for btc_24h_change).
+        Uses sensible defaults when data is missing.
+        """
+        # RSI at entry — normalize /100
+        rsi_raw = pick.get("rsi", pick.get("rsi_at_entry", pick.get("RSI", 50.0)))
+        rsi_at_entry = min(max(float(rsi_raw or 50.0), 0.0), 100.0) / 100.0
+
+        # Volume ratio — cap at 10, normalize /10
+        vol_raw = pick.get("volume_ratio", pick.get("volumeRatio", pick.get("volRatio", 1.0)))
+        volume_ratio = min(max(float(vol_raw or 1.0), 0.0), 10.0) / 10.0
+
+        # Fear & Greed index — normalize /100
+        fg_raw = pick.get("fear_greed", pick.get("fearGreed", pick.get("fg_index", 50.0)))
+        fear_greed = min(max(float(fg_raw or 50.0), 0.0), 100.0) / 100.0
+
+        # Risk/reward ratio from TP/SL distances
+        entry = float(pick.get("entryPrice", pick.get("entry_price", 0)) or 0)
+        tp = float(pick.get("targetPrice", pick.get("target_price", 0)) or 0)
+        sl = float(pick.get("stopPrice", pick.get("stop_price", 0)) or 0)
+        if entry > 0 and sl > 0 and abs(entry - sl) > 1e-10:
+            rr_raw = abs(tp - entry) / abs(entry - sl) if tp > 0 else 1.5
+        else:
+            rr_raw = 1.5
+        risk_reward = min(max(rr_raw, 0.0), 5.0) / 5.0
+
+        # Hour of day (UTC) — normalize /23
+        entry_time = pick.get("entryTime", pick.get("entryDate", pick.get("timestamp", "")))
+        hour = 12  # default
+        if entry_time:
+            try:
+                if isinstance(entry_time, str) and len(entry_time) >= 13:
+                    dt = datetime.fromisoformat(entry_time.replace("Z", "+00:00"))
+                    hour = dt.hour
+                elif isinstance(entry_time, (int, float)):
+                    dt = datetime.fromtimestamp(entry_time, tz=timezone.utc)
+                    hour = dt.hour
+            except Exception:
+                pass
+        hour_of_day = hour / 23.0
+
+        # BTC 24h change — cap [-20, 20], normalize /20 to [-1, 1]
+        btc_raw = pick.get("btc_24h_change", pick.get("btc24hChange", pick.get("btcChange24h", 0.0)))
+        btc_clamped = min(max(float(btc_raw or 0.0), -20.0), 20.0)
+        btc_24h_change = btc_clamped / 20.0
+
+        return {
+            "rsi_at_entry": round(rsi_at_entry, 4),
+            "volume_ratio": round(volume_ratio, 4),
+            "fear_greed": round(fear_greed, 4),
+            "risk_reward": round(risk_reward, 4),
+            "hour_of_day": round(hour_of_day, 4),
+            "btc_24h_change": round(btc_24h_change, 4),
+        }
 
     def _build_features(self, df: pd.DataFrame, tournament_stats: dict) -> pd.DataFrame:
         """Build feature matrix from closed picks."""
@@ -224,6 +285,8 @@ class MLSignalRanker:
                 "algo_closed": algo_stats.get("closed_picks", 0),
                 "algo_kelly": algo_stats.get("kelly", 0.0),
             }
+            # Market-context features (use row dict which has pick-level data)
+            feat.update(self._extract_market_context(row.to_dict()))
             features.append(feat)
         return pd.DataFrame(features)[self.FEATURE_COLS]
 
@@ -271,7 +334,7 @@ class MLSignalRanker:
             y = df["won"].values
             wins = int(y.sum())
             model = RandomForestClassifier(
-                n_estimators=200,
+                n_estimators=500,
                 max_depth=8,
                 min_samples_leaf=3,
                 class_weight="balanced",
@@ -339,7 +402,8 @@ class MLSignalRanker:
         self._save_weights(weights)
 
     def _build_single_feature_row(self, algo_id: str, algo_stats: dict,
-                                   symbol: str = "") -> pd.DataFrame:
+                                   symbol: str = "",
+                                   pick: Optional[dict] = None) -> pd.DataFrame:
         """Build a single feature row for prediction (shared by _compute_ml_weights and predict_win_probability)."""
         feat_row = {
             "algo_id_enc": hash(algo_id) % 1000,
@@ -352,6 +416,8 @@ class MLSignalRanker:
             "algo_closed": algo_stats.get("closed_picks", 0),
             "algo_kelly": algo_stats.get("kelly", 0.0),
         }
+        # Market-context features from the pick dict (defaults used when no pick)
+        feat_row.update(self._extract_market_context(pick or {}))
         return pd.DataFrame([feat_row])[self.FEATURE_COLS]
 
     def _compute_ml_weights(self, t_stats: dict):
@@ -475,7 +541,7 @@ class MLSignalRanker:
         if self.is_trained and self.model is not None:
             t_stats = self._load_tournament_stats()
             algo_stats = t_stats.get(algo_id, {})
-            X = self._build_single_feature_row(algo_id, algo_stats, symbol=symbol)
+            X = self._build_single_feature_row(algo_id, algo_stats, symbol=symbol, pick=features)
             try:
                 prob = float(self.model.predict_proba(X)[0][1])
                 return min(max(prob, 0.0), 1.0)
