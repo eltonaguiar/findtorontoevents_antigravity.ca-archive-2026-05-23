@@ -76,6 +76,20 @@
   .dir-stat-pill { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px; font-size: 12px; }
   .dir-stat-pill .pill-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; font-weight: 700; margin-bottom: 2px; }
   .dir-stat-pill .pill-vals { display: flex; gap: 10px; font-weight: 700; font-size: 13px; }
+  th.sortable { cursor: pointer; user-select: none; position: relative; }
+  th.sortable:hover { color: var(--accent); }
+  th.sortable::after { content: '⇅'; margin-left: 4px; font-size: 9px; opacity: 0.4; }
+  th.sortable.sort-asc::after { content: '▲'; opacity: 1; color: var(--accent); }
+  th.sortable.sort-desc::after { content: '▼'; opacity: 1; color: var(--accent); }
+  .asset-filter-bar { display: flex; gap: 6px; padding: 0 24px 8px; flex-wrap: wrap; align-items: center; }
+  .asset-btn { padding: 3px 10px; border-radius: 5px; font-size: 11px; font-weight: 600; border: 1px solid var(--border); background: var(--card); color: var(--muted); cursor: pointer; transition: all .2s; font-family: inherit; }
+  .asset-btn:hover { border-color: var(--blue); color: var(--text); }
+  .asset-btn.active { background: rgba(59,130,246,0.15); border-color: var(--blue); color: var(--blue); }
+  .consensus-analytics { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-top: 12px; }
+  .analytics-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
+  .analytics-card h4 { color: var(--accent); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; }
+  .analytics-row { display: flex; justify-content: space-between; padding: 3px 0; font-size: 12px; border-bottom: 1px solid #141428; }
+  .analytics-row:last-child { border-bottom: none; }
 </style>
 </head>
 <body>
@@ -152,12 +166,19 @@
   <button class="filter-btn" onclick="setDirFilter('LONG')">LONG</button>
   <button class="filter-btn" onclick="setDirFilter('SHORT')">SHORT</button>
 </div>
+<div class="asset-filter-bar">
+  <span class="filter-label">Asset:</span>
+  <button class="asset-btn active" onclick="setAssetFilter('ALL')">All</button>
+  <button class="asset-btn" onclick="setAssetFilter('CRYPTO')">Crypto</button>
+  <button class="asset-btn" onclick="setAssetFilter('FOREX')">Forex</button>
+  <button class="asset-btn" onclick="setAssetFilter('EQUITY')">Equity</button>
+</div>
 <div class="dir-stats-bar" id="dir-stats-bar"></div>
 
 <div class="section">
   <div class="section-title">Consensus Picks (>=3 Systems Agree) <span id="consensus-filter-count" style="font-size:12px;color:var(--muted);font-weight:normal"></span></div>
   <table>
-    <thead><tr><th>Symbol</th><th>Direction</th><th>Confidence</th><th>Consensus Time (EST)</th><th>Entry</th><th>Live</th><th>P&L</th><th>TP</th><th>SL</th><th>Status</th><th>Systems</th></tr></thead>
+    <thead><tr><th class="sortable" onclick="sortConsensus('symbol')">Symbol</th><th class="sortable" onclick="sortConsensus('direction')">Direction</th><th class="sortable" onclick="sortConsensus('confidence')">Confidence</th><th class="sortable" onclick="sortConsensus('time')">Consensus Time (EST)</th><th class="sortable" onclick="sortConsensus('entry')">Entry</th><th class="sortable" onclick="sortConsensus('live')">Live</th><th class="sortable" onclick="sortConsensus('pnl')">P&L</th><th>TP</th><th>SL</th><th class="sortable" onclick="sortConsensus('status')">Status</th><th class="sortable" onclick="sortConsensus('systems')">Systems</th></tr></thead>
     <tbody id="consensus-body"><tr><td colspan="11" class="loading">Loading consensus picks...</td></tr></tbody>
   </table>
 </div>
@@ -170,11 +191,17 @@
   </div>
   <table>
     <thead><tr>
-      <th>#</th><th>System</th><th>Trades</th><th>W/L</th><th>Win Rate</th>
-      <th>Cum. PnL %</th><th>Avg PnL %</th><th>Best</th><th>Worst</th><th>Status</th>
+      <th>#</th><th class="sortable" onclick="sortLeaderboard('name')">System</th><th class="sortable" onclick="sortLeaderboard('total')">Trades</th><th>W/L</th><th class="sortable" onclick="sortLeaderboard('wr')">Win Rate</th>
+      <th class="sortable" onclick="sortLeaderboard('cumPnl')">Cum. PnL %</th><th class="sortable" onclick="sortLeaderboard('avgPnl')">Avg PnL %</th><th class="sortable" onclick="sortLeaderboard('best')">Best</th><th class="sortable" onclick="sortLeaderboard('worst')">Worst</th><th class="sortable" onclick="sortLeaderboard('status')">Status</th>
     </tr></thead>
     <tbody id="leaderboard-body"><tr><td colspan="10" class="loading">Loading system performance...</td></tr></tbody>
   </table>
+</div>
+
+<!-- CONSENSUS PERFORMANCE ANALYTICS -->
+<div class="section" id="consensus-analytics-section" style="display:none;">
+  <div class="section-title">Consensus Performance Analytics <span id="analytics-subtitle" style="font-size:11px;color:var(--muted);font-weight:normal;text-transform:none;letter-spacing:0"></span></div>
+  <div class="consensus-analytics" id="consensus-analytics"></div>
 </div>
 
 <!-- SUPER TIER LIVE STATS -->
@@ -186,7 +213,7 @@
 <div class="section">
   <div class="section-title">All Active Picks by System <span id="all-filter-count" style="font-size:12px;color:var(--muted);font-weight:normal"></span></div>
   <table>
-    <thead><tr><th>System</th><th>Symbol</th><th>Dir</th><th>Conf</th><th>Opened (EST)</th><th>Entry</th><th>Live</th><th>P&L</th><th>TP</th><th>SL</th><th>Status</th></tr></thead>
+    <thead><tr><th class="sortable" onclick="sortAllPicks('system')">System</th><th class="sortable" onclick="sortAllPicks('symbol')">Symbol</th><th class="sortable" onclick="sortAllPicks('dir')">Dir</th><th class="sortable" onclick="sortAllPicks('conf')">Conf</th><th class="sortable" onclick="sortAllPicks('time')">Opened (EST)</th><th class="sortable" onclick="sortAllPicks('entry')">Entry</th><th class="sortable" onclick="sortAllPicks('live')">Live</th><th class="sortable" onclick="sortAllPicks('pnl')">P&L</th><th>TP</th><th>SL</th><th class="sortable" onclick="sortAllPicks('status')">Status</th></tr></thead>
     <tbody id="all-picks-body"><tr><td colspan="11" class="loading">Loading all system picks...</td></tr></tbody>
   </table>
 </div>
@@ -235,7 +262,22 @@ let _priceSource = 'none'; // Track which API is serving prices
 
 // Non-crypto symbols that should not be sent to crypto APIs
 const NON_CRYPTO = new Set(['SPY','QQQ','GLD','TLT','IWM','COPX','SLV','VDE','COIN',
-  'GBPJPY=X','EURUSD=X','USDJPY=X']);
+  'HYG','NIO','AAPL','NVDA','AMD','GOOGL','MSFT','META','AMZN','TSLA',
+  'ABG','AMRZ','AVBC','CGBD','EOSE','FFIN','FSSL','GRNT','HOG','MYGN','SSP','TSLX','XZO',
+  'GBPJPY=X','EURUSD=X','USDJPY=X','USDMXN=X','AUDUSD=X','AUDJPY=X',
+  'NZDUSD=X','GBPUSD=X','USDCAD=X','USDCHF=X','EURJPY=X',
+  'YM=F','ES=F','NQ=F','DEX:SCUBA']);
+
+// Classify asset type from symbol
+function assetClass(sym) {
+  if (NON_CRYPTO.has(sym)) {
+    if (sym.includes('=X')) return 'FOREX';
+    if (sym.includes('=F')) return 'FUTURES';
+    return 'EQUITY';
+  }
+  if (sym.startsWith('DEX:')) return 'EQUITY';
+  return 'CRYPTO';
+}
 
 const SYSTEMS = {
   'Mercury 2':      'mercury2/data/active_picks.json',
@@ -256,9 +298,17 @@ let prices = {};
 let fng = null;
 let countdown = 60;
 let _dirFilter = 'ALL';
+let _assetFilter = 'ALL';
 let _lastConsensus = [];
 let _lastAllPicks = [];
 let _lastSystemStats = {};
+let _consensusSortKey = 'time';
+let _consensusSortDir = 'desc';
+let _allPicksSortKey = 'time';
+let _allPicksSortDir = 'desc';
+let _leaderboardSortKey = 'wr';
+let _leaderboardSortDir = 'desc';
+let _lastLeaderboardData = [];
 
 function setDirFilter(dir) {
   _dirFilter = dir;
@@ -267,6 +317,41 @@ function setDirFilter(dir) {
   renderConsensus(_lastConsensus);
   renderAllPicks(_lastAllPicks);
   renderDirStatsBar(_lastAllPicks);
+}
+
+function setAssetFilter(cls) {
+  _assetFilter = cls;
+  document.querySelectorAll('.asset-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  renderConsensus(_lastConsensus);
+  renderAllPicks(_lastAllPicks);
+  renderDirStatsBar(_lastAllPicks);
+}
+
+function updateSortHeaders(tableSelector, sortKey) {
+  document.querySelectorAll(`${tableSelector} th.sortable`).forEach(th => {
+    th.classList.remove('sort-asc', 'sort-desc');
+  });
+  const active = document.querySelector(`${tableSelector} th.sortable[onclick*="'${sortKey}'"]`);
+  if (active) active.classList.add(arguments[2] === 'asc' ? 'sort-asc' : 'sort-desc');
+}
+
+function sortConsensus(key) {
+  if (_consensusSortKey === key) _consensusSortDir = _consensusSortDir === 'asc' ? 'desc' : 'asc';
+  else { _consensusSortKey = key; _consensusSortDir = key === 'symbol' || key === 'direction' ? 'asc' : 'desc'; }
+  renderConsensus(_lastConsensus);
+}
+
+function sortAllPicks(key) {
+  if (_allPicksSortKey === key) _allPicksSortDir = _allPicksSortDir === 'asc' ? 'desc' : 'asc';
+  else { _allPicksSortKey = key; _allPicksSortDir = key === 'system' || key === 'symbol' ? 'asc' : 'desc'; }
+  renderAllPicks(_lastAllPicks);
+}
+
+function sortLeaderboard(key) {
+  if (_leaderboardSortKey === key) _leaderboardSortDir = _leaderboardSortDir === 'asc' ? 'desc' : 'asc';
+  else { _leaderboardSortKey = key; _leaderboardSortDir = key === 'name' ? 'asc' : 'desc'; }
+  renderLeaderboardSorted();
 }
 
 function renderDirStatsBar(allPicks) {
@@ -371,22 +456,24 @@ async function fetchPricesBinance(endpoint, batch) {
 
 async function fetchPricesCryptoCompare(symbols) {
   // CryptoCompare supports CORS and is free for price data
-  const cryptoSyms = symbols.filter(s => !NON_CRYPTO.has(s));
+  const cryptoSyms = symbols.filter(s => !NON_CRYPTO.has(s) && !s.includes('=') && !s.includes(':'));
   const ccSyms = cryptoSyms.map(s => SYM_TO_CC[s] || s.replace(/USDT$/, '')).filter(Boolean);
   const unique = [...new Set(ccSyms)];
   if (!unique.length) throw new Error('No symbols for CryptoCompare');
-  const url = `${CRYPTOCOMPARE}?fsyms=${unique.join(',')}&tsyms=USD`;
-  const r = await fetch(url, {cache:'no-store'});
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  const data = await r.json();
-  if (data.Response === 'Error') throw new Error(data.Message || 'CC API error');
+  // Batch into chunks that stay under 300 char fsyms limit
   let count = 0;
-  for (const [cc, vals] of Object.entries(data)) {
-    if (vals && vals.USD) {
-      // Map back to USDT symbol
-      const sym = cc + 'USDT';
-      prices[sym] = vals.USD;
-      count++;
+  for (let i = 0; i < unique.length; i += 25) {
+    const batch = unique.slice(i, i + 25);
+    const url = `${CRYPTOCOMPARE}?fsyms=${batch.join(',')}&tsyms=USD`;
+    const r = await fetch(url, {cache:'no-store'});
+    if (!r.ok) continue;
+    const data = await r.json();
+    if (data.Response === 'Error') continue;
+    for (const [cc, vals] of Object.entries(data)) {
+      if (vals && vals.USD) {
+        prices[cc + 'USDT'] = vals.USD;
+        count++;
+      }
     }
   }
   if (count === 0) throw new Error('No prices in CryptoCompare response');
@@ -579,16 +666,37 @@ async function loadConsensus() {
   return await fetchJSON(`${RAW}/data/aggregated_picks.json`) || [];
 }
 
+function consensusSortVal(p, key) {
+  const sym = normSym(p.symbol);
+  const live = prices[sym] || p.entry || 0;
+  const pnl = live && p.entry ? computePnl(p.entry, live, p.direction) : null;
+  switch(key) {
+    case 'symbol': return sym;
+    case 'direction': return p.direction || '';
+    case 'confidence': return p.confidence || 0;
+    case 'time': return p.generated_at ? new Date(p.generated_at).getTime() : 0;
+    case 'entry': return p.entry || 0;
+    case 'live': return live;
+    case 'pnl': return pnl !== null ? pnl : -9999;
+    case 'status': return p.entry ? 1 : 0;
+    case 'systems': return p.agreement_count || 0;
+    default: return 0;
+  }
+}
+
 function renderConsensus(consensus) {
   _lastConsensus = consensus;
   const tbody = document.getElementById('consensus-body');
-  // Sort consensus by generated_at descending (newest first)
+  // Sort consensus
+  const sk = _consensusSortKey, sd = _consensusSortDir;
   consensus.sort((a, b) => {
-    const tA = a.generated_at ? new Date(a.generated_at).getTime() : 0;
-    const tB = b.generated_at ? new Date(b.generated_at).getTime() : 0;
-    return (tB || 0) - (tA || 0);
+    const va = consensusSortVal(a, sk), vb = consensusSortVal(b, sk);
+    const cmp = typeof va === 'string' ? va.localeCompare(vb) : (va - vb);
+    return sd === 'asc' ? cmp : -cmp;
   });
-  const filtered = _dirFilter === 'ALL' ? consensus : consensus.filter(p => (p.direction || '').toUpperCase() === _dirFilter);
+  updateSortHeaders('.section:first-of-type table', sk, sd);
+  let filtered = _dirFilter === 'ALL' ? consensus : consensus.filter(p => (p.direction || '').toUpperCase() === _dirFilter);
+  if (_assetFilter !== 'ALL') filtered = filtered.filter(p => assetClass(normSym(p.symbol)) === _assetFilter);
   document.getElementById('consensus-filter-count').textContent = _dirFilter !== 'ALL' ? `(${filtered.length}/${consensus.length} ${_dirFilter})` : '';
   if (!filtered.length) { tbody.innerHTML = `<tr><td colspan="11" class="loading">No ${_dirFilter !== 'ALL' ? _dirFilter + ' ' : ''}consensus picks</td></tr>`; return; }
 
@@ -617,19 +725,22 @@ function renderConsensus(consensus) {
     }
 
     const dirBadge = p.direction === 'LONG' ? 'badge-long' : 'badge-short';
-    const statusBadge = status === 'HIT TP' ? 'badge-tp' : status === 'HIT SL' ? 'badge-sl' : status === 'AWAITING PRICE' ? 'badge-await' : 'badge-open';
+    const statusBadge = status === 'HIT TP' ? 'badge-tp' : status === 'HIT SL' ? 'badge-sl' : status === 'AWAITING PRICE' ? 'badge-await' : status === 'NO ENTRY' ? 'badge-await' : 'badge-open';
     const confPct = Math.round((p.confidence || 0) * 100);
     const confColor = confPct >= 80 ? 'var(--green)' : confPct >= 60 ? 'var(--yellow)' : 'var(--red)';
     const systems = (p.source_systems || []);
     const uniqueSys = [...new Set(systems)];
     const liveLabel = hasLive ? '' : '<span style="color:var(--muted);font-size:9px"> (entry)</span>';
+    const entryDisplay = p.entry ? `$${fmt(p.entry)}` : (hasLive ? `<span style="color:var(--yellow);font-size:10px">~$${fmt(liveRaw)}</span><br><span style="color:var(--muted);font-size:9px">no entry set</span>` : '<span style="color:var(--muted)">--</span>');
+    const acBadge = assetClass(sym);
+    const acColor = acBadge === 'CRYPTO' ? 'var(--accent)' : acBadge === 'FOREX' ? 'var(--blue)' : 'var(--green)';
 
     return `<tr>
-      <td><strong>${p.symbol}</strong> <span class="badge badge-consensus">${p.agreement_count}/${p.total_systems}</span></td>
+      <td><strong>${p.symbol}</strong> <span class="badge badge-consensus">${p.agreement_count}/${p.total_systems}</span>${acBadge !== 'CRYPTO' ? ` <span style="font-size:9px;color:${acColor}">${acBadge}</span>` : ''}</td>
       <td><span class="badge ${dirBadge}">${p.direction}</span></td>
       <td title="Confidence: weighted average of system scores. 80%+=High, 60-79%=Medium, <60%=Low">${confPct}%<span class="conf-bar"><span class="conf-fill" style="width:${confPct}%;background:${confColor}"></span></span></td>
       <td style="font-size:11px;white-space:nowrap;">${toEST(genAt)}${conStale}</td>
-      <td>$${fmt(p.entry)}</td>
+      <td>${entryDisplay}</td>
       <td>$${fmt(live)}${liveLabel}</td>
       <td class="${pnlClass(pnl)}">${pnl !== null ? (pnl >= 0 ? '+' : '') + fmt(pnl) + '%' : '--'}</td>
       <td>$${fmt(p.tp)}${tpDist !== null ? '<br><span class="tp-proximity">' + fmt(tpDist,1) + '% away</span>' : ''}</td>
@@ -660,18 +771,34 @@ function stalenessTag(p) {
   return '';
 }
 
+function allPicksSortVal(p, key) {
+  switch(key) {
+    case 'system': return p.system;
+    case 'symbol': return p.symbol;
+    case 'dir': return p.dir;
+    case 'conf': return p.conf;
+    case 'time': return p.entryDate ? new Date(p.entryDate).getTime() : 0;
+    case 'entry': return p.entry || 0;
+    case 'live': return p.live || 0;
+    case 'pnl': return p.pnl !== null ? p.pnl : -9999;
+    case 'status': return p.status;
+    default: return 0;
+  }
+}
+
 function renderAllPicks(allPicks) {
   _lastAllPicks = allPicks;
   const tbody = document.getElementById('all-picks-body');
-  // Sort by timestamp descending (newest first); fallback to system name
+  // Sort by selected column
+  const sk = _allPicksSortKey, sd = _allPicksSortDir;
   allPicks.sort((a, b) => {
-    const tA = a.entryDate ? new Date(a.entryDate).getTime() : 0;
-    const tB = b.entryDate ? new Date(b.entryDate).getTime() : 0;
-    if (tA || tB) return (tB || 0) - (tA || 0);
-    return a.system.localeCompare(b.system);
+    const va = allPicksSortVal(a, sk), vb = allPicksSortVal(b, sk);
+    const cmp = typeof va === 'string' ? va.localeCompare(vb) : (va - vb);
+    return sd === 'asc' ? cmp : -cmp;
   });
-  const filtered = _dirFilter === 'ALL' ? allPicks : allPicks.filter(p => p.dir === _dirFilter);
-  document.getElementById('all-filter-count').textContent = _dirFilter !== 'ALL' ? `(${filtered.length}/${allPicks.length} ${_dirFilter})` : '';
+  let filtered = _dirFilter === 'ALL' ? allPicks : allPicks.filter(p => p.dir === _dirFilter);
+  if (_assetFilter !== 'ALL') filtered = filtered.filter(p => assetClass(p.symbol) === _assetFilter);
+  document.getElementById('all-filter-count').textContent = _dirFilter !== 'ALL' || _assetFilter !== 'ALL' ? `(${filtered.length}/${allPicks.length} shown)` : '';
 
   let tpTotal = 0, slTotal = 0, pnlSum = 0, pnlCount = 0;
   let shortsBlocked = 0, shortsLoss = 0;
@@ -679,7 +806,7 @@ function renderAllPicks(allPicks) {
   tbody.innerHTML = filtered.map(p => {
     if (p.status === 'HIT TP') tpTotal++;
     if (p.status === 'HIT SL') slTotal++;
-    if (p.pnl !== null) { pnlSum += p.pnl; pnlCount++; }
+    if (p.pnl !== null && Math.abs(p.pnl) < 200) { pnlSum += p.pnl; pnlCount++; }
     if (p.dir === 'SHORT' && fng !== null && fng <= 15) { shortsBlocked++; if (p.pnl < 0) shortsLoss += p.pnl; }
 
     const dirBadge = p.dir === 'LONG' ? 'badge-long' : 'badge-short';
@@ -704,11 +831,15 @@ function renderAllPicks(allPicks) {
 
   document.getElementById('tp-count').textContent = tpTotal;
   document.getElementById('sl-count').textContent = slTotal;
-  const avgPnl = pnlCount ? pnlSum / pnlCount : 0;
+  // Calculate avg P&L excluding outliers (>200% are likely data errors)
+  const validPnls = filtered.filter(p => p.pnl !== null && Math.abs(p.pnl) < 200).map(p => p.pnl);
+  const avgPnl = validPnls.length ? validPnls.reduce((s, v) => s + v, 0) / validPnls.length : 0;
+  const medianPnl = validPnls.length ? validPnls.sort((a, b) => a - b)[Math.floor(validPnls.length / 2)] : 0;
+  const outliers = filtered.filter(p => p.pnl !== null && Math.abs(p.pnl) >= 200).length;
   const avgEl = document.getElementById('avg-pnl');
   avgEl.textContent = (avgPnl >= 0 ? '+' : '') + fmt(avgPnl) + '%';
   avgEl.className = 'value ' + (avgPnl >= 0 ? 'green' : 'red');
-  document.getElementById('pnl-detail').textContent = `${pnlCount} positions tracked`;
+  document.getElementById('pnl-detail').textContent = `${validPnls.length} tracked${outliers ? `, ${outliers} outliers excluded` : ''} | median: ${medianPnl >= 0 ? '+' : ''}${fmt(medianPnl)}%`;
 
   // P0 validation
   const p0Box = document.getElementById('p0-stats');
@@ -758,39 +889,21 @@ async function loadLeaderboard() {
       });
     });
 
-    // Sort by win rate descending, then by cumulative PnL
-    const sorted = Object.entries(systemMap).map(([name, s]) => {
+    // Build system data
+    _lastLeaderboardData = Object.entries(systemMap).map(([name, s]) => {
       const total = s.wins + s.losses;
       const wr = total > 0 ? (s.wins / total * 100) : 0;
       const cumPnl = s.pnlList.reduce((a, b) => a + b, 0);
       const avgPnl = s.pnlList.length ? cumPnl / s.pnlList.length : 0;
       const best = s.pnlList.length ? Math.max(...s.pnlList) : 0;
       const worst = s.pnlList.length ? Math.min(...s.pnlList) : 0;
-      return { name, wins: s.wins, losses: s.losses, total, wr, cumPnl, avgPnl, best, worst };
-    }).sort((a, b) => b.wr - a.wr || b.cumPnl - a.cumPnl);
+      const statusScore = wr > 55 ? 2 : wr >= 45 ? 1 : 0;
+      return { name, wins: s.wins, losses: s.losses, total, wr, cumPnl, avgPnl, best, worst, statusScore };
+    });
+    renderLeaderboardSorted();
 
-    const tbody = document.getElementById('leaderboard-body');
-    tbody.innerHTML = sorted.map((s, i) => {
-      const wrColor = s.wr > 55 ? 'var(--green)' : s.wr >= 45 ? 'var(--yellow)' : 'var(--red)';
-      const wrBg = s.wr > 55 ? 'rgba(34,197,94,0.08)' : s.wr >= 45 ? 'rgba(234,179,8,0.08)' : 'rgba(239,68,68,0.08)';
-      const statusLabel = s.wr > 55 ? '<span style="color:var(--green);font-weight:600">&#10003; Strong</span>'
-        : s.wr >= 45 ? '<span style="color:var(--yellow);font-weight:600">&#9679; Neutral</span>'
-        : '<span style="color:var(--red);font-weight:600">&#9888; Review</span>';
-      const pnlCls = s.cumPnl >= 0 ? 'pnl-pos' : 'pnl-neg';
-      const avgCls = s.avgPnl >= 0 ? 'pnl-pos' : 'pnl-neg';
-      return `<tr style="background:${wrBg}">
-        <td style="color:var(--muted);font-weight:700">${i + 1}</td>
-        <td><strong>${s.name}</strong></td>
-        <td>${s.total}</td>
-        <td><span style="color:var(--green)">${s.wins}W</span> / <span style="color:var(--red)">${s.losses}L</span></td>
-        <td style="font-weight:700;color:${wrColor}">${s.wr.toFixed(1)}%</td>
-        <td class="${pnlCls}" style="font-weight:600">${s.cumPnl >= 0 ? '+' : ''}${s.cumPnl.toFixed(1)}%</td>
-        <td class="${avgCls}">${s.avgPnl >= 0 ? '+' : ''}${s.avgPnl.toFixed(2)}%</td>
-        <td style="color:var(--green)">${s.best >= 0 ? '+' : ''}${s.best.toFixed(2)}%</td>
-        <td style="color:var(--red)">${s.worst >= 0 ? '+' : ''}${s.worst.toFixed(2)}%</td>
-        <td>${statusLabel}</td>
-      </tr>`;
-    }).join('');
+    // Build consensus analytics
+    renderConsensusAnalytics(closed, active);
 
     document.getElementById('leaderboard-section').style.display = '';
     document.getElementById('leaderboard-subtitle').textContent = `(${sorted.length} systems, ${closed.length} closed trades)`;

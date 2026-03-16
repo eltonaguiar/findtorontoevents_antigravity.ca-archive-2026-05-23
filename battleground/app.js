@@ -351,6 +351,13 @@ let BUNDLE_MODE = "forward"; // "backtest" or "forward" — forward is default
 let HIDE_LOW_WR_BUNDLES = true; // Hide bundles with <50% WR by default
 let DIRECTIONAL_SORT_COL = "name";
 let DIRECTIONAL_SORT_ASC = true;
+let GRADUATED_SORT_COL = "trades";
+let GRADUATED_SORT_ASC = false;
+let COMBO_SORT_COL = "trades";
+let COMBO_SORT_ASC = false;
+let COMBO_DATA_CACHE = null;
+let ACTIVE_TRADES_SORT_COL = "strategy";
+let ACTIVE_TRADES_SORT_ASC = true;
 
 function sortSystems(col) {
   if (SYSTEMS_SORT_COL === col) { SYSTEMS_SORT_ASC = !SYSTEMS_SORT_ASC; } else { SYSTEMS_SORT_COL = col; SYSTEMS_SORT_ASC = false; }
@@ -360,6 +367,21 @@ function sortSystems(col) {
 function sortDirectional(col) {
   if (DIRECTIONAL_SORT_COL === col) { DIRECTIONAL_SORT_ASC = !DIRECTIONAL_SORT_ASC; } else { DIRECTIONAL_SORT_COL = col; DIRECTIONAL_SORT_ASC = true; }
   renderDirectionalTable();
+}
+
+function sortGraduated(col) {
+  if (GRADUATED_SORT_COL === col) { GRADUATED_SORT_ASC = !GRADUATED_SORT_ASC; } else { GRADUATED_SORT_COL = col; GRADUATED_SORT_ASC = false; }
+  renderGraduatedStrats();
+}
+
+function sortCombo(col) {
+  if (COMBO_SORT_COL === col) { COMBO_SORT_ASC = !COMBO_SORT_ASC; } else { COMBO_SORT_COL = col; COMBO_SORT_ASC = false; }
+  if (COMBO_DATA_CACHE) renderComboMetrics(COMBO_DATA_CACHE);
+}
+
+function sortActiveTrades(col) {
+  if (ACTIVE_TRADES_SORT_COL === col) { ACTIVE_TRADES_SORT_ASC = !ACTIVE_TRADES_SORT_ASC; } else { ACTIVE_TRADES_SORT_COL = col; ACTIVE_TRADES_SORT_ASC = true; }
+  if (window._allOpenTrades) renderActiveTradesTable(window._allOpenTrades);
 }
 
 // Map survivor display names to baby strat names for forward lookups
@@ -770,13 +792,37 @@ function renderGraduatedStrats() {
     (s) => s.status === "graduated" || s.status === "live",
   );
 
+  // Sortable headers
+  const thead = document.getElementById("graduated-thead");
+  if (thead) {
+    const arrow = (col) => GRADUATED_SORT_COL === col ? (GRADUATED_SORT_ASC ? " ▲" : " ▼") : "";
+    const thS = 'style="cursor:pointer;user-select:none"';
+    thead.innerHTML = `<tr><th ${thS} onclick="sortGraduated('name')">Strategy${arrow("name")}</th><th ${thS} onclick="sortGraduated('status')">Status${arrow("status")}</th><th ${thS} onclick="sortGraduated('wr')">Win Rate (BT → FW)${arrow("wr")}</th><th ${thS} onclick="sortGraduated('sharpe')">Sharpe (BT → FW)${arrow("sharpe")}</th><th ${thS} onclick="sortGraduated('maxdd')">Max DD (BT → FW)${arrow("maxdd")}</th><th ${thS} onclick="sortGraduated('trades')">Trades${arrow("trades")}</th><th>Data</th></tr>`;
+  }
+
   if (!graduated.length) {
     tbody.innerHTML =
       '<tr><td colspan="7" style="text-align:center;color:#666;padding:30px">No graduated strategies in current filter.</td></tr>';
     return;
   }
 
-  tbody.innerHTML = graduated
+  // Sort
+  const sorted = [...graduated];
+  sorted.sort((a, b) => {
+    let va, vb;
+    const col = GRADUATED_SORT_COL;
+    if (col === "name") { va = a.name.toLowerCase(); vb = b.name.toLowerCase(); }
+    else if (col === "status") { va = a.status; vb = b.status; }
+    else if (col === "wr") { va = a.forward.winRate ?? a.backtest.winRate ?? -999; vb = b.forward.winRate ?? b.backtest.winRate ?? -999; }
+    else if (col === "sharpe") { va = a.forward.sharpe ?? a.backtest.sharpe ?? -999; vb = b.forward.sharpe ?? b.backtest.sharpe ?? -999; }
+    else if (col === "maxdd") { va = a.forward.maxDrawdown ?? a.backtest.maxDrawdown ?? 999; vb = b.forward.maxDrawdown ?? b.backtest.maxDrawdown ?? 999; }
+    else if (col === "trades") { va = a.forward.trades || 0; vb = b.forward.trades || 0; }
+    else { va = 0; vb = 0; }
+    if (typeof va === "string") return GRADUATED_SORT_ASC ? va.localeCompare(vb) : vb.localeCompare(va);
+    return GRADUATED_SORT_ASC ? va - vb : vb - va;
+  });
+
+  tbody.innerHTML = sorted
     .map(
       (s) => `
 <tr>
@@ -2112,11 +2158,42 @@ function filterActiveTrades(strat) {
 
 function renderActiveTradesTable(trades) {
   const tbody = document.getElementById("active-trades-tbody");
+
+  // Sortable headers
+  const thead = document.getElementById("active-trades-thead");
+  if (thead) {
+    const arrow = (col) => ACTIVE_TRADES_SORT_COL === col ? (ACTIVE_TRADES_SORT_ASC ? " ▲" : " ▼") : "";
+    const thS = 'style="cursor:pointer;user-select:none"';
+    thead.innerHTML = `<tr><th ${thS} onclick="sortActiveTrades('strategy')">Strategy${arrow("strategy")}</th><th ${thS} onclick="sortActiveTrades('bundle')">Bundle${arrow("bundle")}</th><th ${thS} onclick="sortActiveTrades('symbol')">Symbol${arrow("symbol")}</th><th ${thS} onclick="sortActiveTrades('dir')">Dir${arrow("dir")}</th><th ${thS} onclick="sortActiveTrades('entry')">Entry${arrow("entry")}</th><th>TP</th><th>SL</th><th ${thS} onclick="sortActiveTrades('pnl')">PnL %${arrow("pnl")}</th><th>Price Position</th><th ${thS} onclick="sortActiveTrades('date')">Opened (EST)${arrow("date")}</th></tr>`;
+  }
+
   if (!trades.length) {
     tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;color:#666;padding:20px">No active trades</td></tr>';
     return;
   }
-  tbody.innerHTML = trades.map(p => {
+
+  // Sort trades
+  const sorted = [...trades];
+  sorted.sort((a, b) => {
+    let va, vb;
+    const col = ACTIVE_TRADES_SORT_COL;
+    if (col === "strategy") { va = a.strategy.toLowerCase(); vb = b.strategy.toLowerCase(); }
+    else if (col === "bundle") { va = a.bundle.toLowerCase(); vb = b.bundle.toLowerCase(); }
+    else if (col === "symbol") { va = a.symbol; vb = b.symbol; }
+    else if (col === "dir") { va = a.dir; vb = b.dir; }
+    else if (col === "entry") { va = Number(a.entry) || 0; vb = Number(b.entry) || 0; }
+    else if (col === "pnl") {
+      const pnlA = a.entry && a.currentPrice ? (a.dir === "LONG" ? (a.currentPrice - a.entry) / a.entry : (a.entry - a.currentPrice) / a.entry) * 100 : -9999;
+      const pnlB = b.entry && b.currentPrice ? (b.dir === "LONG" ? (b.currentPrice - b.entry) / b.entry : (b.entry - b.currentPrice) / b.entry) * 100 : -9999;
+      va = pnlA; vb = pnlB;
+    }
+    else if (col === "date") { va = String(a.entryDate || ""); vb = String(b.entryDate || ""); }
+    else { va = 0; vb = 0; }
+    if (typeof va === "string") return ACTIVE_TRADES_SORT_ASC ? va.localeCompare(vb) : vb.localeCompare(va);
+    return ACTIVE_TRADES_SORT_ASC ? va - vb : vb - va;
+  });
+
+  tbody.innerHTML = sorted.map(p => {
     const dirBadge = p.dir === "LONG" ? "badge-passed" : "badge-failed";
     let dateStr = "--";
     if (p.entryDate) {
@@ -2367,6 +2444,7 @@ async function loadComboMetrics() {
 }
 
 function renderComboMetrics(data) {
+  COMBO_DATA_CACHE = data;
   // Stats
   const el = (id) => document.getElementById(id);
   el("combo-total").textContent = data.total_permutations || 0;
@@ -2375,9 +2453,30 @@ function renderComboMetrics(data) {
   const resurrected = (data.elimination_log || []).filter(e => e.action === "RESURRECTED").length;
   el("combo-resurrected").textContent = resurrected;
 
-  // Winners table — show top 50 by default, sorted by total_trades desc
+  // Sortable headers
+  const thead = document.getElementById("combo-thead");
+  if (thead) {
+    const arrow = (col) => COMBO_SORT_COL === col ? (COMBO_SORT_ASC ? " ▲" : " ▼") : "";
+    const thS = 'style="cursor:pointer;user-select:none"';
+    thead.innerHTML = `<tr><th>Combo</th><th>Logic</th><th>Systems</th><th ${thS} onclick="sortCombo('trades')">Trades${arrow("trades")}</th><th ${thS} onclick="sortCombo('wr')">WR${arrow("wr")}</th><th ${thS} onclick="sortCombo('sharpe')">Sharpe${arrow("sharpe")}</th><th ${thS} onclick="sortCombo('pf')">PF${arrow("pf")}</th><th ${thS} onclick="sortCombo('maxdd')">Max DD${arrow("maxdd")}</th><th ${thS} onclick="sortCombo('pvalue')">p-value${arrow("pvalue")}</th><th ${thS} onclick="sortCombo('portfolio')">Portfolio${arrow("portfolio")}</th><th>Status</th></tr>`;
+  }
+
+  // Winners table — show top 50 by default, sorted by selected column
   const tbody = el("combo-tbody");
-  const allWinners = (data.winners || []).sort((a, b) => (b.total_trades || 0) - (a.total_trades || 0));
+  const allWinners = [...(data.winners || [])];
+  allWinners.sort((a, b) => {
+    let va, vb;
+    const col = COMBO_SORT_COL;
+    if (col === "trades") { va = a.total_trades || 0; vb = b.total_trades || 0; }
+    else if (col === "wr") { va = a.win_rate ?? -999; vb = b.win_rate ?? -999; }
+    else if (col === "sharpe") { va = a.sharpe ?? -999; vb = b.sharpe ?? -999; }
+    else if (col === "pf") { va = a.profit_factor ?? -999; vb = b.profit_factor ?? -999; }
+    else if (col === "maxdd") { va = a.max_drawdown_pct ?? 999; vb = b.max_drawdown_pct ?? 999; }
+    else if (col === "pvalue") { va = a.p_value ?? 999; vb = b.p_value ?? 999; }
+    else if (col === "portfolio") { va = a.portfolio_final ?? 0; vb = b.portfolio_final ?? 0; }
+    else { va = a.total_trades || 0; vb = b.total_trades || 0; }
+    return COMBO_SORT_ASC ? va - vb : vb - va;
+  });
   const winners = allWinners.slice(0, 50);
   if (!winners.length) {
     tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;color:#666;padding:20px">No winning combos yet</td></tr>';
