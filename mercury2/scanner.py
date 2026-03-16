@@ -480,13 +480,11 @@ def run_scan():
                         _dtime.sleep(2 * (_attempt + 1))
                         continue
                     break
-                except Exception as _e:
+                except Exception as e:
                     if _attempt == 2:
-                        log.warning("  Discord notification failed after 3 attempts: %s", _e)
+                        log.warning(f"  Discord notification failed after 3 attempts: {e}")
                     else:
                         _dtime.sleep(2 * (_attempt + 1))
-        except Exception as e:
-            log.warning(f"  Discord notification failed: {e}")
 
     # ── 11. Feedback loop — check for performance degradation ──
     try:

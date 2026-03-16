@@ -320,7 +320,7 @@ def fetch_current_prices(conn=None):
     """Fetch current prices for all tracked symbols."""
     prices = {}
 
-    # Crypto: Binance (with endpoint failover for geo-block)
+    # Crypto: Binance (with endpoint failover)
     binance_ok = False
     for _base in _BINANCE_SPOT_BASES:
         try:
