@@ -1252,11 +1252,12 @@
         }
 
         function fmtPrice(n) {
-            if (n == null) return '\u2014';
+            if (n == null || n === 0) return '\u2014';
             if (n >= 100) return '$' + n.toFixed(2);
             if (n >= 1) return '$' + n.toFixed(4);
-            if (n >= 0.001) return '$' + n.toFixed(6);
-            return '$' + n.toExponential(3);
+            if (n >= 0.01) return '$' + n.toFixed(6);
+            if (n >= 0.0001) return '$' + n.toFixed(8);
+            return '$' + n.toFixed(10);
         }
 
         function fmtEST(iso) {
@@ -1446,7 +1447,7 @@
                         '<td class="mono" style="color:var(--red)">' + fmtPrice(sl) + '<br><span style="font-size:10px;color:var(--text3)">' + slPct + '%</span></td>' +
                         '<td class="mono ' + cls + '">' + (u >= 0 ? '+' : '') + fmt(u) + '%</td>' +
                         '<td>' + sigHtml + '</td>' +
-                        '<td style="color:var(--text3);font-size:11px">' + fmtEST(p.picked_at || p.predicted_at) + '</td>' +
+                        '<td style="color:var(--text3);font-size:11px">' + fmtEST(p.picked_at || p.predicted_at || p.entry_time || p.timestamp) + '</td>' +
                         '</tr>');
                 }
                 ab.innerHTML = rows.join('');
