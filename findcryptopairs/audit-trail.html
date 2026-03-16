@@ -123,6 +123,22 @@
             padding: 50px;
             color: #888;
         }
+        #price-status {
+            text-align: right;
+            color: #555;
+            font-size: 0.8em;
+            margin-bottom: 8px;
+            font-family: monospace;
+        }
+        #price-status.live { color: #22c55e; }
+        #price-status.error { color: #f59e0b; }
+        .live-badge {
+            color: #60a5fa;
+            font-size: 0.7em;
+            font-weight: bold;
+            vertical-align: middle;
+            margin-left: 3px;
+        }
     </style>
 </head>
 <body>
@@ -179,6 +195,7 @@
             </tbody>
         </table>
         
+        <div id="price-status">Prices: waiting for update...</div>
         <div class="pagination" id="pagination"></div>
     </div>
     
@@ -485,8 +502,8 @@
                             <td>${safe(p.algoCategory)}</td>
                             <td><span class="symbol">${safe(p.symbol)}</span></td>
                             <td>${formatPrice(p.entryPrice)}</td>
-                            <td>${p.exitPrice != null ? formatPrice(p.exitPrice) : (p.currentPrice != null ? formatPrice(p.currentPrice) + ' <small style="color:#888">(current)</small>' : '-')}</td>
-                            <td>${formatPnl(p.pnl)}</td>
+                            <td>${p.exitPrice != null ? formatPrice(p.exitPrice) : (p._livePrice != null ? formatPrice(p._livePrice) + ' <span class="live-badge">LIVE</span>' : (p.currentPrice != null ? formatPrice(p.currentPrice) + ' <small style="color:#888">(current)</small>' : '-'))}</td>
+                            <td>${p._livePnl != null ? `<span style="color:${p._livePnl>=0?'#22c55e':'#ef4444'};font-weight:bold">${p._livePnl>=0?'+':''}${p._livePnl.toFixed(2)}%</span>` : formatPnl(p.pnl)}</td>
                             <td class="${confClass}">${safe(p.confidence)}</td>
                             <td>${p.consensusCount > 0 ? p.consensusCount + ' algos' : '-'}</td>
                             <td class="status-${(p.status || '').toLowerCase()}">${safe(p.status)}</td>
@@ -560,6 +577,169 @@
 
         makeSortable();
         loadData();
+
+        // ============================================================
+        // Live Price Engine with 3-source failover
+        // ============================================================
+        const PriceEngine = {
+            cache: {},
+            cacheTTL: 30000,
+
+            coinMap: {
+                'BTCUSDT': 'bitcoin', 'ETHUSDT': 'ethereum', 'SOLUSDT': 'solana',
+                'XRPUSDT': 'ripple', 'BNBUSDT': 'binancecoin', 'ADAUSDT': 'cardano',
+                'DOGEUSDT': 'dogecoin', 'AVAXUSDT': 'avalanche-2', 'DOTUSDT': 'polkadot',
+                'LINKUSDT': 'chainlink', 'MATICUSDT': 'matic-network', 'LTCUSDT': 'litecoin',
+                'UNIUSDT': 'uniswap', 'ATOMUSDT': 'cosmos', 'NEARUSDT': 'near',
+                'AAVEUSDT': 'aave', 'SHIBUSDT': 'shiba-inu', 'TRXUSDT': 'tron',
+                'BTC-USD': 'bitcoin', 'ETH-USD': 'ethereum', 'SOL-USD': 'solana',
+                'XRP-USD': 'ripple', 'BNB-USD': 'binancecoin', 'ADA-USD': 'cardano',
+                'DOGE-USD': 'dogecoin', 'AVAX-USD': 'avalanche-2', 'DOT-USD': 'polkadot',
+                'LINK-USD': 'chainlink', 'MATIC-USD': 'matic-network',
+            },
+
+            async fetchPrices(symbols) {
+                const prices = {};
+
+                // Source 1: Binance (bulk fetch all tickers)
+                try {
+                    const resp = await fetch('https://api.binance.com/api/v3/ticker/price');
+                    if (resp.ok) {
+                        const data = await resp.json();
+                        const lookup = {};
+                        data.forEach(t => lookup[t.symbol] = parseFloat(t.price));
+                        symbols.forEach(s => {
+                            // Normalise: BTC-USD → BTCUSDT, already BTCUSDT stays
+                            const key = s.replace('-', '').replace(/USD$/, 'USDT');
+                            if (lookup[key]) prices[s] = lookup[key];
+                            else if (lookup[s]) prices[s] = lookup[s];
+                        });
+                        if (Object.keys(prices).length > 0) return prices;
+                    }
+                } catch(e) { console.warn('Binance failed:', e.message); }
+
+                // Source 2: CoinGecko (free, no key needed)
+                try {
+                    const ids = [...new Set(symbols.map(s => this.coinMap[s]).filter(Boolean))].join(',');
+                    if (ids) {
+                        const resp = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd`);
+                        if (resp.ok) {
+                            const data = await resp.json();
+                            symbols.forEach(s => {
+                                const id = this.coinMap[s];
+                                if (id && data[id]) prices[s] = data[id].usd;
+                            });
+                            if (Object.keys(prices).length > 0) return prices;
+                        }
+                    }
+                } catch(e) { console.warn('CoinGecko failed:', e.message); }
+
+                // Source 3: CryptoCompare
+                try {
+                    const fsyms = [...new Set(symbols.map(s => s.replace('USDT','').replace('-USD','')))].join(',');
+                    const resp = await fetch(`https://min-api.cryptocompare.com/data/pricemulti?fsyms=${fsyms}&tsyms=USD`);
+                    if (resp.ok) {
+                        const data = await resp.json();
+                        symbols.forEach(s => {
+                            const base = s.replace('USDT','').replace('-USD','');
+                            if (data[base] && data[base].USD) prices[s] = data[base].USD;
+                        });
+                    }
+                } catch(e) { console.warn('CryptoCompare failed:', e.message); }
+
+                return prices;
+            },
+
+            async getLive(symbols) {
+                const now = Date.now();
+                const stale = symbols.filter(s => !this.cache[s] || (now - this.cache[s].ts) > this.cacheTTL);
+                if (stale.length > 0) {
+                    const fresh = await this.fetchPrices(stale);
+                    Object.entries(fresh).forEach(([s, p]) => {
+                        this.cache[s] = { price: p, ts: now };
+                    });
+                }
+                const result = {};
+                symbols.forEach(s => {
+                    if (this.cache[s]) result[s] = this.cache[s].price;
+                });
+                return result;
+            }
+        };
+
+        // ============================================================
+        // Live price auto-update loop for audit trail table
+        // Patches allPicks with live prices then re-renders current page
+        // ============================================================
+        async function updateAuditLivePrices() {
+            const statusEl = document.getElementById('price-status');
+            if (!allPicks || allPicks.length === 0) return;
+
+            // Collect unique symbols from OPEN picks
+            const openPicks = allPicks.filter(p => (p.status || '').toUpperCase() === 'OPEN');
+            if (openPicks.length === 0) {
+                if (statusEl) {
+                    statusEl.textContent = 'Prices: no open picks to update';
+                    statusEl.className = '';
+                }
+                return;
+            }
+
+            const symbolSet = new Set(openPicks.map(p => p.symbol).filter(s => s && s !== '???'));
+            if (symbolSet.size === 0) return;
+
+            try {
+                const prices = await PriceEngine.getLive([...symbolSet]);
+
+                // Patch allPicks with live prices
+                let updated = 0;
+                allPicks.forEach(p => {
+                    if ((p.status || '').toUpperCase() !== 'OPEN') return;
+                    const livePrice = prices[p.symbol];
+                    if (!livePrice) return;
+
+                    p._livePrice = livePrice;
+
+                    // Recalculate PnL if we have an entry price
+                    if (p.entryPrice && p.entryPrice > 0) {
+                        const reasonLower = (p.reason || '').toLowerCase();
+                        const isShort = reasonLower.includes('short') && !reasonLower.includes('long');
+                        if (isShort) {
+                            p._livePnl = (p.entryPrice - livePrice) / p.entryPrice * 100;
+                        } else {
+                            p._livePnl = (livePrice - p.entryPrice) / p.entryPrice * 100;
+                        }
+                    }
+                    updated++;
+                });
+
+                if (updated > 0) {
+                    // Re-render the current page to show updated prices (renderTable uses p._livePrice / p._livePnl)
+                    renderTable();
+
+                    if (statusEl) {
+                        const estTime = new Date().toLocaleTimeString('en-US', {timeZone: 'America/New_York', hour12: true});
+                        statusEl.textContent = `Prices: Live (${estTime} ET) — ${updated} open picks updated — 30s refresh`;
+                        statusEl.className = 'live';
+                    }
+                } else {
+                    if (statusEl) {
+                        statusEl.textContent = 'Prices: no price data available from any source';
+                        statusEl.className = 'error';
+                    }
+                }
+            } catch(e) {
+                console.warn('Live price update failed:', e.message);
+                if (statusEl) {
+                    statusEl.textContent = 'Prices: update failed — will retry in 30s';
+                    statusEl.className = 'error';
+                }
+            }
+        }
+
+        // Start live price updates: first run 2s after data loads, then every 30s
+        setTimeout(updateAuditLivePrices, 2000);
+        setInterval(updateAuditLivePrices, 30000);
     </script>
 </body>
 </html>

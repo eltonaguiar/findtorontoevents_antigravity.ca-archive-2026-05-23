@@ -204,6 +204,7 @@
     <div class="subtitle">Regime-aware ensemble &bull; 50% consensus gate &bull; 45 pairs scanned &bull; Walk-forward validated</div>
     <div class="version-badge">v1.1.0</div>
     <div class="last-update" id="lastUpdate">Loading...</div>
+    <div id="priceStatus" style="color:var(--text-dim);font-size:.75rem;margin-top:4px;font-family:monospace">Prices: waiting for update...</div>
   </div>
 
   <!-- KPI Cards -->
@@ -507,23 +508,93 @@
     return 'green';
   }
 
-  // --- Fetch live Binance prices for unrealized P&L ---
-  async function fetchLivePrices(symbols){
-    const prices = {};
-    const bases = ['https://api.binance.com','https://api1.binance.com','https://data-api.binance.vision'];
-    for(const sym of symbols){
-      for(const base of bases){
-        try {
-          const resp = await fetch(base+'/api/v3/ticker/price?symbol='+sym);
+  // --- Live Price Engine with 3-source failover ---
+  const PriceEngine = {
+    cache: {},
+    cacheTTL: 30000,
+
+    coinMap: {
+      'BTCUSDT': 'bitcoin', 'ETHUSDT': 'ethereum', 'SOLUSDT': 'solana',
+      'XRPUSDT': 'ripple', 'BNBUSDT': 'binancecoin', 'ADAUSDT': 'cardano',
+      'DOGEUSDT': 'dogecoin', 'AVAXUSDT': 'avalanche-2', 'DOTUSDT': 'polkadot',
+      'LINKUSDT': 'chainlink', 'MATICUSDT': 'matic-network', 'LTCUSDT': 'litecoin',
+      'UNIUSDT': 'uniswap', 'ATOMUSDT': 'cosmos', 'NEARUSDT': 'near',
+      'AAVEUSDT': 'aave', 'SHIBUSDT': 'shiba-inu', 'TRXUSDT': 'tron',
+      'ARBUSDT': 'arbitrum', 'OPUSDT': 'optimism', 'SUIUSDT': 'sui',
+      'APTUSDT': 'aptos', 'INJUSDT': 'injective-protocol', 'TIAUSDT': 'celestia',
+    },
+
+    async fetchPrices(symbols) {
+      const prices = {};
+
+      // Source 1: Binance bulk ticker (fastest, most accurate)
+      try {
+        const bases = ['https://api.binance.com', 'https://api1.binance.com', 'https://data-api.binance.vision'];
+        let resp = null;
+        for(const base of bases){
+          try { resp = await fetch(base + '/api/v3/ticker/price'); if(resp.ok) break; } catch(e){ continue; }
+        }
+        if(resp && resp.ok){
+          const data = await resp.json();
+          const lookup = {};
+          data.forEach(t => lookup[t.symbol] = parseFloat(t.price));
+          symbols.forEach(s => {
+            if(lookup[s]) prices[s] = lookup[s];
+          });
+          if(Object.keys(prices).length > 0) return prices;
+        }
+      } catch(e){ console.warn('Binance bulk failed:', e.message); }
+
+      // Source 2: CoinGecko (free, no key)
+      try {
+        const ids = [...new Set(symbols.map(s => this.coinMap[s]).filter(Boolean))].join(',');
+        if(ids){
+          const resp = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd`);
           if(resp.ok){
-            const d = await resp.json();
-            prices[sym] = parseFloat(d.price);
-            break;
+            const data = await resp.json();
+            symbols.forEach(s => {
+              const id = this.coinMap[s];
+              if(id && data[id]) prices[s] = data[id].usd;
+            });
+            if(Object.keys(prices).length > 0) return prices;
           }
-        } catch(e){ continue; }
+        }
+      } catch(e){ console.warn('CoinGecko failed:', e.message); }
+
+      // Source 3: CryptoCompare
+      try {
+        const fsyms = [...new Set(symbols.map(s => s.replace('USDT','').replace('-USD','')))].join(',');
+        const resp = await fetch(`https://min-api.cryptocompare.com/data/pricemulti?fsyms=${fsyms}&tsyms=USD`);
+        if(resp.ok){
+          const data = await resp.json();
+          symbols.forEach(s => {
+            const base = s.replace('USDT','').replace('-USD','');
+            if(data[base] && data[base].USD) prices[s] = data[base].USD;
+          });
+        }
+      } catch(e){ console.warn('CryptoCompare failed:', e.message); }
+
+      return prices;
+    },
+
+    async getLive(symbols) {
+      const now = Date.now();
+      const stale = symbols.filter(s => !this.cache[s] || (now - this.cache[s].ts) > this.cacheTTL);
+      if(stale.length > 0){
+        const fresh = await this.fetchPrices(stale);
+        Object.entries(fresh).forEach(([s, p]) => {
+          this.cache[s] = { price: p, ts: now };
+        });
       }
+      const result = {};
+      symbols.forEach(s => { if(this.cache[s]) result[s] = this.cache[s].price; });
+      return result;
     }
-    return prices;
+  };
+
+  // Backwards-compatible wrapper used by render()
+  async function fetchLivePrices(symbols){
+    return PriceEngine.getLive(symbols);
   }
 
   function calcUnrealizedPnl(pick, livePrice){
@@ -880,7 +951,112 @@
     $('loadingOverlay').innerHTML = `<div class="error-banner">${msg}<br><small>Will retry in 5 minutes.</small></div>`;
   }
 
-  async function fetchData(){
+  // --- 30-second live price refresh for Active Picks table ---
+  // Stores the last-rendered active picks so the price loop can update them without a full data reload
+  let _lastActivePicks = [];
+
+  async function refreshActivePrices(){
+    const picks = _lastActivePicks;
+    if(!picks || picks.length === 0) return;
+
+    const symbols = [...new Set(picks.map(p => p.symbol).filter(Boolean))];
+    if(symbols.length === 0) return;
+
+    try {
+      const prices = await PriceEngine.getLive(symbols);
+      let updated = 0;
+
+      picks.forEach(p => {
+        const lp = prices[p.symbol];
+        if(!lp) return;
+        p._livePrice = lp;
+        p._unrealizedPnl = calcUnrealizedPnl(p, lp);
+        updated++;
+      });
+
+      if(updated > 0){
+        // Update the active picks table rows in-place (faster than full re-render)
+        const tbody = $('activeBody');
+        if(tbody){
+          const rows = tbody.querySelectorAll('tr');
+          rows.forEach((row, i) => {
+            const pick = picks[i];
+            if(!pick) return;
+            const cells = row.querySelectorAll('td');
+            // Active table columns: Symbol(0), Dir(1), Mode(2), Entry(3), Live Price(4), TP(5), SL(6), RR(7), PnL(8), Conf(9), Cons(10), Size(11), Time(12), Health(13)
+            if(cells.length < 9) return;
+
+            // Update Live Price cell (col 4)
+            if(pick._livePrice && cells[4]){
+              cells[4].textContent = fmtPrice(pick._livePrice);
+            }
+
+            // Update Unrealized P&L cell (col 8)
+            if(pick._unrealizedPnl != null && cells[8]){
+              const upnl = pick._unrealizedPnl;
+              const sign = upnl >= 0 ? '+' : '';
+              const cls = upnl >= 0 ? 'pnl-pos' : 'pnl-neg';
+              cells[8].className = cls;
+              cells[8].style.fontWeight = '700';
+              cells[8].textContent = sign + upnl.toFixed(2) + '%';
+            }
+          });
+        }
+
+        // Also update any unrealized P&L in the Targets / Mode cards (recalculate from picks)
+        const activeWithPnl = picks.filter(p => p._unrealizedPnl != null);
+        const totalUnrealized = activeWithPnl.length > 0 ? activeWithPnl.reduce((s,p) => s + p._unrealizedPnl, 0) : null;
+        // Update targets table avg/total rows if they exist (scan by text content)
+        const targetsRows = document.querySelectorAll('#targetsBody tr');
+        targetsRows.forEach(row => {
+          const label = row.cells[0]?.textContent || '';
+          if(label === 'Avg Unrealized P&L' && totalUnrealized != null && activeWithPnl.length > 0){
+            const avg = totalUnrealized / activeWithPnl.length;
+            const pass = avg > 0;
+            if(row.cells[1]) row.cells[1].textContent = (avg >= 0 ? '+' : '') + avg.toFixed(2) + '%';
+            if(row.cells[4]) { row.cells[4].className = pass ? 'status-pass' : 'status-fail'; row.cells[4].innerHTML = pass ? '&#10003;' : '&#10007;'; }
+          }
+          if(label === 'Total Unrealized P&L' && totalUnrealized != null){
+            const pass = totalUnrealized > 0;
+            if(row.cells[1]) row.cells[1].textContent = (totalUnrealized >= 0 ? '+' : '') + totalUnrealized.toFixed(2) + '%';
+            if(row.cells[4]) { row.cells[4].className = pass ? 'status-pass' : 'status-fail'; row.cells[4].innerHTML = pass ? '&#10003;' : '&#10007;'; }
+          }
+        });
+
+        const estTime = new Date().toLocaleTimeString('en-US', {timeZone: 'America/New_York', hour12: true});
+        const psEl = $('priceStatus');
+        if(psEl){
+          psEl.textContent = `Prices: Live (${estTime} ET) — ${updated} active picks — 30s refresh`;
+          psEl.style.color = 'var(--green)';
+        }
+      }
+    } catch(e){
+      console.warn('Live price refresh failed:', e.message);
+      const psEl = $('priceStatus');
+      if(psEl){ psEl.textContent = 'Prices: update failed — retrying in 30s'; psEl.style.color = 'var(--yellow)'; }
+    }
+  }
+
+  // Patch render() to store active picks reference for the 30s loop
+  const _origRender = render;
+  async function renderWithPriceTracking(signals, analysis){
+    await _origRender(signals, analysis);
+    // Store active picks reference (picks are the same objects render() patched with _livePrice)
+    if(signals && signals.active_picks){
+      _lastActivePicks = signals.active_picks.filter(p => (p.status||'ACTIVE').toUpperCase() === 'ACTIVE');
+    }
+    const psEl = $('priceStatus');
+    if(psEl && _lastActivePicks.length > 0){
+      const estTime = new Date().toLocaleTimeString('en-US', {timeZone: 'America/New_York', hour12: true});
+      psEl.textContent = `Prices: Live (${estTime} ET) — ${_lastActivePicks.length} active picks — 30s refresh`;
+      psEl.style.color = 'var(--green)';
+    }
+  }
+
+  // Override render for the full data fetch cycle
+  // (fetchData calls render directly so we reassign it in this closure scope)
+  // Since render is a const/var in this scope, we rebind fetchData to use the wrapped version
+  async function fetchDataWithPriceTracking(){
     try {
       const [sigResp, anaResp] = await Promise.all([
         fetch(SIGNALS_URL + '?t=' + Date.now()).catch(() => null),
@@ -889,15 +1065,19 @@
       const signals = sigResp && sigResp.ok ? await sigResp.json() : null;
       const analysis = anaResp && anaResp.ok ? await anaResp.json() : null;
       if(!signals && !analysis) throw new Error('Both data sources failed');
-      await render(signals, analysis);
+      await renderWithPriceTracking(signals, analysis);
     } catch(e){
       console.error('Fetch error:', e);
       showError('Failed to load data: ' + e.message);
     }
   }
 
-  fetchData();
-  setInterval(fetchData, REFRESH_MS);
+  fetchDataWithPriceTracking();
+  setInterval(fetchDataWithPriceTracking, REFRESH_MS);
+
+  // 30-second price-only refresh (runs between full data fetches)
+  setTimeout(refreshActivePrices, 5000);   // first run 5s after load
+  setInterval(refreshActivePrices, 30000); // then every 30s
 })();
 </script>
 </body>
