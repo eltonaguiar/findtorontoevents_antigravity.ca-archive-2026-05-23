@@ -497,6 +497,10 @@ CRYPTO = [
     "FLOKI-USD", "BONK-USD",
     # Gaming / Metaverse
     "SAND-USD", "MANA-USD", "ENJ-USD", "CHZ-USD",
+    # DeFi / L2 / AI — added Mar 2026
+    "INJ-USD", "SUI-USD", "ARB-USD", "SEI-USD", "APE-USD",
+    "WLD-USD", "STRK-USD", "FET-USD", "TIA-USD", "AAVE-USD",
+    "DYDX-USD", "TON-USD", "POL-USD",
 ]
 FOREX = [
     # Major pairs

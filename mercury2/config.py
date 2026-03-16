@@ -10,12 +10,16 @@ MODEL_DIR = BASE_DIR / "models"
 DATA_DIR.mkdir(exist_ok=True)
 MODEL_DIR.mkdir(exist_ok=True)
 
-# ── Symbol universe (20 Binance majors) ──
+# ── Symbol universe (35 Binance majors + mid-caps) ──
 SYMBOLS = [
     "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
     "DOGEUSDT", "ADAUSDT", "AVAXUSDT", "TRXUSDT", "DOTUSDT",
     "LINKUSDT", "LTCUSDT", "BCHUSDT", "SHIBUSDT", "INJUSDT",
     "SUIUSDT", "ARBUSDT", "OPUSDT", "AAVEUSDT", "FETUSDT",
+    # Added Mar 2026
+    "POLUSDT", "TONUSDT", "SEIUSDT", "DYDXUSDT", "APEUSDT",
+    "ALGOUSDT", "HBARUSDT", "WLDUSDT", "STRKUSDT", "CHZUSDT",
+    "ETCUSDT", "TIAUSDT", "JTOUSDT", "WUSDT",
 ]
 
 # ── Timeframe & history ──
@@ -52,6 +56,11 @@ SLIPPAGE = {
     "BCHUSDT": 0.001, "SHIBUSDT": 0.001, "INJUSDT": 0.001,
     "SUIUSDT": 0.001, "ARBUSDT": 0.001, "OPUSDT": 0.001,
     "AAVEUSDT": 0.001, "FETUSDT": 0.001,
+    "POLUSDT": 0.001, "TONUSDT": 0.001, "SEIUSDT": 0.001,
+    "DYDXUSDT": 0.001, "APEUSDT": 0.001, "ALGOUSDT": 0.001,
+    "HBARUSDT": 0.001, "WLDUSDT": 0.001, "STRKUSDT": 0.001,
+    "CHZUSDT": 0.001, "ETCUSDT": 0.001, "TIAUSDT": 0.001,
+    "JTOUSDT": 0.001, "WUSDT": 0.001,
 }
 
 def round_trip_cost(symbol: str) -> float:

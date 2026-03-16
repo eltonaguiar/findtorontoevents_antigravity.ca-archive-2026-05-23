@@ -5,8 +5,10 @@ from paper_trading.models import NormalizedPick
 from paper_trading.helpers import fetch_json, rate_limited
 
 SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
-           "ADAUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT", "LTCUSDT",
-           "DOGEUSDT", "SHIBUSDT", "NEARUSDT", "APTUSDT", "SUIUSDT"]
+           "DOGEUSDT", "ADAUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT",
+           "TRXUSDT", "LTCUSDT", "BCHUSDT", "SHIBUSDT", "INJUSDT",
+           "SUIUSDT", "ARBUSDT", "OPUSDT", "AAVEUSDT", "FETUSDT",
+           "ETCUSDT", "HBARUSDT", "ALGOUSDT", "NEARUSDT", "APTUSDT"]
 
 TP_PCT = 0.07
 SL_PCT = 0.035

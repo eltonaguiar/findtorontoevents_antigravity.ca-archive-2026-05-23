@@ -37,7 +37,11 @@ from baby_strategies.hoffman_variations import (
 
 logger = logging.getLogger("paper_trading")
 
-SYMBOLS = ["BTCUSDT", "DOGEUSDT", "LTCUSDT", "SOLUSDT", "XRPUSDT"]
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
+           "DOGEUSDT", "ADAUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT",
+           "TRXUSDT", "LTCUSDT", "BCHUSDT", "SHIBUSDT", "INJUSDT",
+           "SUIUSDT", "ARBUSDT", "OPUSDT", "AAVEUSDT", "FETUSDT",
+           "ETCUSDT", "HBARUSDT", "ALGOUSDT"]
 
 KLINE_COLUMNS = [
     "open_time", "open", "high", "low", "close", "volume",

@@ -9,7 +9,10 @@ from paper_trading.strategies.base_strategy import BaseStrategy
 from paper_trading.models import NormalizedPick
 
 SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
-           "ADAUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT", "DOGEUSDT"]
+           "DOGEUSDT", "ADAUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT",
+           "TRXUSDT", "LTCUSDT", "BCHUSDT", "SHIBUSDT", "INJUSDT",
+           "SUIUSDT", "ARBUSDT", "OPUSDT", "AAVEUSDT", "FETUSDT",
+           "ETCUSDT", "HBARUSDT", "ALGOUSDT"]
 
 WR_PERIOD = 14
 WR_OVERSOLD = -95       # Extreme oversold (deeper than standard -80)

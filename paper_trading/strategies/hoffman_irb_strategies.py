@@ -21,7 +21,11 @@ from paper_trading.strategies.base_strategy import BaseStrategy
 from paper_trading.models import NormalizedPick
 from paper_trading.helpers import fetch_json, rate_limited
 
-SYMBOLS = ["BTCUSDT", "DOGEUSDT", "LTCUSDT", "SOLUSDT", "XRPUSDT"]
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
+           "DOGEUSDT", "ADAUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT",
+           "TRXUSDT", "LTCUSDT", "BCHUSDT", "SHIBUSDT", "INJUSDT",
+           "SUIUSDT", "ARBUSDT", "OPUSDT", "AAVEUSDT", "FETUSDT",
+           "ETCUSDT", "HBARUSDT", "ALGOUSDT"]
 
 IRB_RETRACE_PCT = 45  # Hoffman default
 

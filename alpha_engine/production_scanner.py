@@ -464,31 +464,42 @@ _MICRO_PRICE_SYMBOLS = {
     "BONK-USD", "FLOKI-USD", "SHIB-USD", "PEPE-USD", "BOME-USD",
     "GALA-USD", "LUNC-USD", "SPELL-USD", "JASMY-USD", "HOT-USD",
     "WIN-USD", "BTTC-USD", "DOGS-USD", "NOT-USD", "1000SATS-USD",
+    # Also include USDT/Binance-format variants
+    "BONKUSDT", "FLOKIUSDT", "SHIBUSDT", "PEPEUSDT", "BOMEUSDT",
+    "GALAUSDT", "LUNCUSDT", "SPELLUSDT", "JASMYUSDT", "HOTUSDT",
+    "WINUSDT", "BTTCUSDT", "DOGSUSDT", "NOTUSDT", "1000SATSUSDT",
 }
 
 # Minimum expected USD prices for major cryptos (floor, not exact)
-_MIN_EXPECTED_PRICES = {
-    "BTC-USD": 1000.0,
-    "ETH-USD": 100.0,
-    "BNB-USD": 50.0,
-    "SOL-USD": 5.0,
-    "APT-USD": 1.0,
-    "AVAX-USD": 3.0,
-    "LINK-USD": 2.0,
-    "DOT-USD": 1.0,
-    "NEAR-USD": 0.5,
-    "SUI-USD": 0.3,
-    "ADA-USD": 0.05,
-    "XRP-USD": 0.1,
-    "DOGE-USD": 0.01,
-    "MATIC-USD": 0.1,
-    "UNI-USD": 1.0,
-    "AAVE-USD": 10.0,
-    "FIL-USD": 1.0,
-    "ARB-USD": 0.1,
-    "OP-USD": 0.3,
-    "TIA-USD": 1.0,
+# Include both yfinance (-USD) and Binance (USDT) formats
+_MIN_EXPECTED_PRICES_BASE = {
+    "BTC": 1000.0,
+    "ETH": 100.0,
+    "BNB": 50.0,
+    "SOL": 5.0,
+    "APT": 1.0,
+    "AVAX": 3.0,
+    "LINK": 2.0,
+    "DOT": 1.0,
+    "NEAR": 0.5,
+    "SUI": 0.3,
+    "ADA": 0.05,
+    "XRP": 0.1,
+    "DOGE": 0.01,
+    "MATIC": 0.1,
+    "UNI": 1.0,
+    "AAVE": 10.0,
+    "FIL": 1.0,
+    "ARB": 0.1,
+    "OP": 0.3,
+    "TIA": 1.0,
 }
+# Build lookup with all symbol formats: APT-USD, APTUSD, APTUSDT
+_MIN_EXPECTED_PRICES = {}
+for _base, _floor in _MIN_EXPECTED_PRICES_BASE.items():
+    _MIN_EXPECTED_PRICES[f"{_base}-USD"] = _floor
+    _MIN_EXPECTED_PRICES[f"{_base}USD"] = _floor
+    _MIN_EXPECTED_PRICES[f"{_base}USDT"] = _floor
 
 
 def sanity_check_entry_prices(picks: list[dict]) -> list[dict]:
@@ -513,23 +524,49 @@ def sanity_check_entry_prices(picks: list[dict]) -> list[dict]:
         symbol = pick.get("symbol", "")
         strategy = pick.get("strategy", "")
 
-        # Skip picks without both prices
-        if entry == 0 or current == 0:
+        # Skip picks without entry price
+        if entry == 0:
             continue
 
         # Skip DEX tokens and non-standard symbols (no Binance price reference)
         if symbol.startswith("DEX:") or ":" in symbol:
             continue
 
-        # Check 1: Hard floor for known major cryptos
+        # Check 1: Hard floor for known major cryptos (works even without current_price)
         min_price = _MIN_EXPECTED_PRICES.get(symbol)
         if min_price and entry < min_price * 0.01:
             # Entry is <1% of the minimum expected price -- definitely wrong
+            new_price = current if current > min_price * 0.01 else 0.0
             print(f"  [SANITY] CORRUPTED {symbol} ({strategy}): "
                   f"entry=${entry:.8f} is far below floor ${min_price} "
-                  f"-- correcting to current=${current:.6f}")
-            _correct_pick_prices(pick, entry, current)
+                  f"-- {'correcting to current=$' + f'{current:.6f}' if new_price else 'zeroing out (no valid current price)'}")
+            if new_price:
+                _correct_pick_prices(pick, entry, new_price)
+            else:
+                # No valid reference price: zero out entry to prevent PnL computation
+                pick["entry_price"] = 0.0
+                pick["unrealized_pnl_pct"] = 0.0
+                pick["price_corrected"] = True
+                pick["original_entry_price"] = entry
             corrected += 1
+            continue
+
+        # Check 1b: BTC-denominated price heuristic — entry < 0.001 for a non-micro token
+        # This catches cases where current_price is ALSO corrupted (same BTC-denominated value)
+        if (entry < 0.001
+                and symbol not in _MICRO_PRICE_SYMBOLS
+                and not symbol.startswith("DEX:")):
+            print(f"  [SANITY] LIKELY BTC-DENOMINATED {symbol} ({strategy}): "
+                  f"entry=${entry:.8f} — zeroing out (no reliable reference price)")
+            pick["entry_price"] = 0.0
+            pick["unrealized_pnl_pct"] = 0.0
+            pick["price_corrected"] = True
+            pick["original_entry_price"] = entry
+            corrected += 1
+            continue
+
+        # Remaining checks need a valid current_price
+        if current == 0:
             continue
 
         # Check 2: Ratio check against live Binance price
@@ -542,20 +579,6 @@ def sanity_check_entry_prices(picks: list[dict]) -> list[dict]:
             print(f"  [SANITY] CORRUPTED {symbol} ({strategy}): "
                   f"entry=${entry:.8f} vs current=${current:.6f} "
                   f"(ratio={ratio:.1f}x) -- correcting to current price")
-            _correct_pick_prices(pick, entry, current)
-            corrected += 1
-            continue
-
-        # Check 3: entry_price suspiciously looks like a BTC-denominated price
-        # Heuristic: if entry < 0.001 and symbol is not a known micro-price token,
-        # and current_price is orders of magnitude higher, flag it
-        if (entry < 0.001
-                and symbol not in _MICRO_PRICE_SYMBOLS
-                and symbol.endswith("-USD")
-                and current > entry * 50):
-            print(f"  [SANITY] LIKELY BTC-DENOMINATED {symbol} ({strategy}): "
-                  f"entry=${entry:.8f} vs current=${current:.6f} "
-                  f"-- correcting to current price")
             _correct_pick_prices(pick, entry, current)
             corrected += 1
             continue

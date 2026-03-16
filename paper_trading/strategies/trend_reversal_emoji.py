@@ -29,8 +29,11 @@ from paper_trading.models import NormalizedPick
 logger = logging.getLogger("paper_trading")
 
 SYMBOLS = [
-    "BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT",
-    "DOGEUSDT", "AVAXUSDT", "LINKUSDT", "ADAUSDT",
+    "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
+    "DOGEUSDT", "ADAUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT",
+    "TRXUSDT", "LTCUSDT", "BCHUSDT", "SHIBUSDT", "INJUSDT",
+    "SUIUSDT", "ARBUSDT", "OPUSDT", "AAVEUSDT", "FETUSDT",
+    "ETCUSDT", "HBARUSDT", "ALGOUSDT",
 ]
 
 

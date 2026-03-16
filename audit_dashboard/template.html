@@ -1028,6 +1028,13 @@ async function fetchLivePrices() {
     } else {
       p.pnl_pct = parseFloat(((livePrice - entry) / entry * 100).toFixed(4));
     }
+    // Cap outliers: entry price errors (e.g. wrong decimal scale) cause absurd PnL
+    if (Math.abs(p.pnl_pct) > 500) {
+      p.pnl_flagged = true;
+      p.pnl_raw = p.pnl_pct;
+      p.pnl_pct = null; // exclude from aggregates
+      continue;
+    }
     // Recompute TP remaining and SL remaining with live price
     const tp = parseFloat(p.take_profit), sl = parseFloat(p.stop_loss);
     if (tp && sl && entry) {
@@ -1785,8 +1792,9 @@ function picksTable(picks, cols) {
           const at = p._allocTier;
           const safePromo = at.promotion_path.replace(/"/g,'&quot;').replace(/'/g,'&#39;');
           const safeDetail = at.detail.replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+          const safeDesc = (at.desc || '').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
           const allocBadge = `<span style="cursor:help;font-size:8px;font-weight:700;background:${at.color}22;color:${at.color};border:1px solid ${at.color}44;border-radius:3px;padding:0 4px;margin-left:2px;white-space:nowrap">${at.icon} ${at.label} ${(at.allocation_max*100).toFixed(0)}%</span>`;
-          const allocTooltip = `<div class="insight-tooltip" style="border-top:3px solid ${at.color}"><div style="background:${at.color};padding:5px 12px;border-radius:7px 7px 0 0"><span style="font-size:11px;font-weight:800;color:#fff;letter-spacing:1px">${at.label} TIER</span></div><div style="padding:10px 12px"><div style="font-size:11px;color:#e2e8f0;line-height:1.5;margin-bottom:6px">${safeDetail}</div><div style="display:flex;gap:12px;margin:6px 0"><div style="font-size:10px"><span style="color:#9ca3af">Max Alloc:</span> <span style="color:${at.color};font-weight:700">${(at.allocation_max*100).toFixed(0)}%</span></div><div style="font-size:10px"><span style="color:#9ca3af">Score Mult:</span> <span style="color:${at.color};font-weight:700">${(at.score_multiplier*100).toFixed(0)}%</span></div></div><div style="font-size:10px;color:#94a3b8;margin-top:6px;padding-top:6px;border-top:1px solid #334155"><span style="color:#a78bfa;font-weight:600">Promotion Path:</span> ${safePromo}</div></div></div>`;
+          const allocTooltip = `<div class="insight-tooltip" style="border-top:3px solid ${at.color}"><div style="background:${at.color};padding:5px 12px;border-radius:7px 7px 0 0"><span style="font-size:11px;font-weight:800;color:#fff;letter-spacing:1px">${at.label} TIER</span></div><div style="padding:10px 12px">${safeDesc ? '<div style="font-size:11px;color:#c4b5fd;line-height:1.5;margin-bottom:8px;font-style:italic">' + safeDesc + '</div>' : ''}<div style="font-size:11px;color:#e2e8f0;line-height:1.5;margin-bottom:6px">${safeDetail}</div><div style="display:flex;gap:12px;margin:6px 0"><div style="font-size:10px"><span style="color:#9ca3af">Max Alloc:</span> <span style="color:${at.color};font-weight:700">${(at.allocation_max*100).toFixed(0)}%</span></div><div style="font-size:10px"><span style="color:#9ca3af">Score Mult:</span> <span style="color:${at.color};font-weight:700">${(at.score_multiplier*100).toFixed(0)}%</span></div></div><div style="font-size:10px;color:#94a3b8;margin-top:6px;padding-top:6px;border-top:1px solid #334155"><span style="color:#a78bfa;font-weight:600">Promotion Path:</span> ${safePromo}</div></div></div>`;
           return ` <span class="insight-badge-wrap">${allocBadge}${allocTooltip}</span>`;
         })() : '';
         return `<td>${stratTooltipHtml(v, stratLookup)}${ib}${ab}</td>`;
@@ -1823,6 +1831,8 @@ function picksTable(picks, cols) {
             pnl = parseFloat(pnl.toFixed(2));
           }
         }
+        // Cap outlier PnL from bad entry prices
+        if (pnl != null && Math.abs(pnl) > 500) { pnl = null; }
         return `<td class="num ${pnlClass(pnl)}">${fmtPct(pnl)}</td>`;
       }
       if (c.key === 'confidence') {
@@ -2674,11 +2684,11 @@ function renderPicks() {
     // C-Recovery (5%, 0.05x), Eliminated (0%, 0x).
     p._allocTier = null;
     const _allocTierDefs = {
-      TIER_S_CORE:      {label:'S-Core',      allocation_max:0.50, score_multiplier:1.00, color:'#fbbf24', icon:'\u2B50'},
-      TIER_A_VIABLE:    {label:'A-Viable',     allocation_max:0.30, score_multiplier:0.60, color:'#22c55e', icon:'\u2705'},
-      TIER_B_PROBATION: {label:'B-Probation',  allocation_max:0.15, score_multiplier:0.30, color:'#f97316', icon:'\u26A0\uFE0F'},
-      TIER_C_RECOVERY:  {label:'C-Recovery',   allocation_max:0.05, score_multiplier:0.05, color:'#ef4444', icon:'\u274C'},
-      ELIMINATED:       {label:'Eliminated',   allocation_max:0.00, score_multiplier:0.00, color:'#64748b', icon:'\uD83D\uDEAB'}
+      TIER_S_CORE:      {label:'S-Core',      allocation_max:0.50, score_multiplier:1.00, color:'#fbbf24', icon:'\u2B50', desc:'Elite tier: walk-forward proven with statistically significant alpha. Requires WR\u226565%, 50+ trades, PF\u22652.0. Full allocation (50%).'},
+      TIER_A_VIABLE:    {label:'A-Viable',     allocation_max:0.30, score_multiplier:0.60, color:'#22c55e', icon:'\u2705', desc:'Strategy shows statistical viability: meets minimum trade count (20+), positive expectancy (WR\u226555%, PF\u22651.5), and passes basic quality gates. Not yet elite but worth allocating to at moderate size (30%).'},
+      TIER_B_PROBATION: {label:'B-Probation',  allocation_max:0.15, score_multiplier:0.30, color:'#f97316', icon:'\u26A0\uFE0F', desc:'On notice: strategy has 10+ trades but marginal edge (WR 45-55%). Must improve or face demotion. Reduced allocation (15%).'},
+      TIER_C_RECOVERY:  {label:'C-Recovery',   allocation_max:0.05, score_multiplier:0.05, color:'#ef4444', icon:'\u274C', desc:'Last chance: strategy is underperforming (WR 35-45%). Gets 10 more trades to prove itself or faces elimination. Minimal allocation (5%).'},
+      ELIMINATED:       {label:'Eliminated',   allocation_max:0.00, score_multiplier:0.00, color:'#64748b', icon:'\uD83D\uDEAB', desc:'Strategy failed to meet minimum viability thresholds. Zero allocation. Requires walk-forward validation to re-enter as C-Recovery.'}
     };
     const _atWr = (fwdWr || 0) / 100;
     const _atTrades = fwdTrades || 0;
@@ -2701,7 +2711,7 @@ function renderPicks() {
         tier: _tierKey, label: _td.label, allocation_max: _td.allocation_max,
         score_multiplier: _td.score_multiplier, color: _td.color, icon: _td.icon,
         wr: (_atWr * 100).toFixed(1), trades: _atTrades, pf: _atPf.toFixed(2),
-        promotion_path: _promoPath,
+        promotion_path: _promoPath, desc: _td.desc || '',
         detail: _td.label + ' \u2014 WR:' + (_atWr*100).toFixed(1) + '%, ' + _atTrades + 't, PF:' + _atPf.toFixed(2) + ' | Max alloc: ' + (_td.allocation_max*100).toFixed(0) + '% | Score mult: ' + (_td.score_multiplier*100).toFixed(0) + '%'
       };
     }
@@ -5091,12 +5101,8 @@ function renderAgreementMatrix() {
     const isUntracked = systemScores[sys] < -0.5;
     const isLowData = systemScores[sys] >= -0.5 && systemScores[sys] < 0;
     const rowClass = isUntracked ? ' class="matrix-untracked" style="display:none;opacity:0.4"' : isLowData ? ' style="opacity:0.6"' : '';
-    // WR badge for system label
-    const wrBadge = meta.trades >= 5
-      ? ' <span style="font-size:9px;font-weight:700;color:' + (meta.wr>=0.6?'#22c55e':meta.wr>=0.5?'#fbbf24':'#ef4444') + ';background:' + (meta.wr>=0.6?'#22c55e15':meta.wr>=0.5?'#fbbf2415':'#ef444415') + ';border:1px solid ' + (meta.wr>=0.6?'#22c55e44':meta.wr>=0.5?'#fbbf2444':'#ef444444') + ';border-radius:3px;padding:0 3px">' + meta.trades + 't ' + (meta.wr*100).toFixed(1) + '% WR</span>'
-      : meta.trades > 0 ? ' <span style="font-size:9px;color:#64748b;background:#1e293b;border:1px solid #334155;border-radius:3px;padding:0 3px">' + meta.trades + 't</span>'
-      : '';
-    html += '<tr' + rowClass + '><td title="' + sys + '">' + rankHtml + sysLink(sys) + wrBadge + descHtml + '</td>';
+    // WR badge removed — sysLink() already includes [trades WR] info
+    html += '<tr' + rowClass + '><td title="' + sys + '">' + rankHtml + sysLink(sys) + descHtml + '</td>';
 
     for (const sym of activeSyms) {
       const entries = sysMap[sys][sym] || [];
@@ -6057,7 +6063,9 @@ function renderClaudeTopPicks() {
       let priceStr = livePrice ? (livePrice < 1 ? livePrice.toFixed(6) : livePrice < 100 ? livePrice.toFixed(4) : livePrice.toFixed(2)) : '\u2014';
       if (livePrice && entry) {
         unrealPnl = ((livePrice - entry) / entry) * 100 * (p.direction === 'LONG' ? 1 : -1);
-        unrealPnlStr = (unrealPnl >= 0 ? '+' : '') + unrealPnl.toFixed(2) + '%';
+        // Cap outlier PnL from bad entry prices
+        if (Math.abs(unrealPnl) > 500) { unrealPnl = 0; unrealPnlStr = 'ERR'; }
+        else unrealPnlStr = (unrealPnl >= 0 ? '+' : '') + unrealPnl.toFixed(2) + '%';
         if (p.outcome === 'TP_HIT') { statusText = 'TP HIT'; statusColor = 'var(--green)'; }
         else if (livePrice >= tp) { statusText = 'TP HIT'; statusColor = 'var(--green)'; }
         else if (livePrice <= sl) { statusText = 'SL HIT'; statusColor = 'var(--red)'; }
