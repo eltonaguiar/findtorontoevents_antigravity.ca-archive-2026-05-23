@@ -1128,6 +1128,8 @@ def aggregate() -> List[Dict]:
 
         banned_count = 0
         for pick in picks:
+            if not isinstance(pick, dict):
+                continue  # skip malformed entries (strings, nulls, etc.)
             direction = _normalize_direction(
                 pick.get("direction", pick.get("signal_type", pick.get("signal", "")))
             )
