@@ -2163,6 +2163,59 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="audit,battleground,ml-gainer,mercury2,kimi,symbols,workflows" data-category="trading" data-types="fix,improvement,feature">
+  <div class="update-date">Mar 16, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-fix">Major Fix</span>
+    System-Wide Quality Overhaul — Audit Dashboard, Battleground, ML Gainer, Symbol Expansion
+  </div>
+  <div class="update-body">
+    <h4>Audit Dashboard Fixes (<a href="https://findtorontoevents.ca/audit/">findtorontoevents.ca/audit</a>)</h4>
+    <table>
+      <tr><th>Issue</th><th>Root Cause</th><th>Impact</th></tr>
+      <tr><td>PNL inflation (+752,571% for APTUSDT)</td><td>Corrupt entry price 0.000131 (BTC-denominated from yfinance)</td><td>Removed corrupt picks, added &gt;500% PNL cap server-side &amp; client-side</td></tr>
+      <tr><td>Duplicate text in Agreement Matrix</td><td><code>sysLink()</code> adds [Nt WR%] + separate <code>wrBadge</code></td><td>Removed redundant wrBadge — clean single badge per system</td></tr>
+      <tr><td>A-Viable tier tooltip unclear</td><td>No description text in tooltip</td><td>Now explains: "meets min trade count 20+, WR&ge;55%, PF&ge;1.5"</td></tr>
+    </table>
+
+    <h4>Battleground Dashboard Fixes (<a href="https://findtorontoevents.ca/battleground/">findtorontoevents.ca/battleground</a>)</h4>
+    <ul>
+      <li><strong>Stale picks since 11pm EST</strong> — hourly cron was disabled, now re-enabled</li>
+      <li><strong>System G (Graduated) empty</strong> — two field mapping bugs (<code>sharpe</code>, <code>max_drawdown</code> read from wrong dict level) + WR threshold 65%&rarr;55%. ~7 strategies now qualify for graduation</li>
+      <li><strong>Sortable headers</strong> added to Graduated Strats, Meta-Strategy Combos, and Active Trades tables</li>
+    </ul>
+
+    <h4>ML Gainer Confidence Fix (<a href="https://findtorontoevents.ca/updates/antigravity-ml-gainer.html">antigravity-ml-gainer.html</a>)</h4>
+    <p>All picks were showing <strong>LOW confidence</strong>. Root cause: AND-gate thresholds (score&ge;55 AND 4+ signals) + missing <code>pump_probability</code> field mapping. Fixed with composite scoring (70% score + 30% signal diversity), OR-gate fallbacks, and signal enrichment from backtest validation data. BTC went from LOW 10% to HIGH 90%.</p>
+
+    <h4>Crypto Symbol Expansion (Broader Market Coverage)</h4>
+    <table>
+      <tr><th>System</th><th>Before</th><th>After</th><th>New Symbols</th></tr>
+      <tr><td>KIMI RiseOfTheClaw</td><td>36 crypto</td><td>49 crypto</td><td>INJ, SUI, ARB, SEI, APE, WLD, STRK, FET, TIA, AAVE, DYDX, TON, POL</td></tr>
+      <tr><td>Mercury2</td><td>20 symbols</td><td>34 symbols</td><td>POL, TON, SEI, DYDX, APE, ALGO, HBAR, WLD, STRK, CHZ, ETC, TIA, JTO, W</td></tr>
+      <tr><td>Baby Strategies (100 files)</td><td>10 symbols</td><td>23 symbols</td><td>TRX, LTC, BCH, SHIB, INJ, SUI, ARB, OP, AAVE, FET, ETC, HBAR, ALGO</td></tr>
+      <tr><td>Paper Trading (38 files)</td><td>10 symbols</td><td>23 symbols</td><td>Same as baby strategies</td></tr>
+    </table>
+    <p><strong>Expected benefit:</strong> More trading opportunities across mid-cap alts, better coverage of DeFi tokens (AAVE, DYDX, INJ), L2s (ARB, OP, STRK, ZK), and AI tokens (FET, TAO). Systems that were only scanning BTC/ETH/SOL now cover 23+ coins.</p>
+
+    <h4>Failing Workflow Fixes (GitHub Actions)</h4>
+    <table>
+      <tr><th>Workflow</th><th>Error</th><th>Streak</th><th>Fix</th></tr>
+      <tr><td>KIMI Weekly Backtest</td><td>DataFrame truthiness + f-string syntax</td><td>4 weeks failing</td><td>Explicit None/.empty check + escaped f-string braces</td></tr>
+      <tr><td>Mercury2 Weekly Retrain</td><td><code>ENSEMBLE_PARAMS</code> not defined</td><td>2 weeks failing</td><td>Added missing import from config.py</td></tr>
+      <tr><td>Mercury2 Scanner</td><td>Cron disabled since Mar 12</td><td>Inactive</td><td>Cron re-enabled (runs every 30 min)</td></tr>
+    </table>
+
+    <h4>Pages Affected</h4>
+    <ul>
+      <li><a href="https://findtorontoevents.ca/audit/">Audit Dashboard</a> — PNL fix, tooltip, duplicate text</li>
+      <li><a href="https://findtorontoevents.ca/battleground/">Battleground</a> — fresh picks, graduation, sortable tables</li>
+      <li><a href="https://findtorontoevents.ca/updates/antigravity-ml-gainer.html">ML Gainer</a> — confidence scoring overhaul</li>
+      <li>All crypto systems — broader symbol coverage for more trade signals</li>
+    </ul>
+  </div>
+</div>
+
     <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="alpha-engine,cross-aggregation,audit-dashboard,beta-score" data-category="trading" data-types="feature,improvement,fix">
   <div class="update-date">Mar 16, 2026 (Session Summary)</div>
   <div class="update-title">
