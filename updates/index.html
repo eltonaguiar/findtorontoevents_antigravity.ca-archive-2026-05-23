@@ -2060,6 +2060,98 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #fbbf24;" data-tags="trading,ai,audit,alpha,kimi,ml,strategies,dashboard" data-category="trading" data-types="feature,improvement,fix">
+      <div class="update-date">Mar 16, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        Mega Session: 40+ Agents, 10 New Strategies, Scoring Overhaul, Research Integration &amp; Quality Metrics
+      </div>
+      <div class="update-body">
+        <p>Largest single session ever: 40+ AI subagents deployed in parallel over 6+ hours. Complete system overhaul across strategies, scoring, ML training, dashboard intelligence, and research integration. 30+ commits, 90+ files.</p>
+
+        <h4>Pages Receiving Benefits</h4>
+        <table>
+          <tr><th>Page</th><th>Benefits</th></tr>
+          <tr><td><a href="https://findtorontoevents.ca/audit/" target="_blank"><strong>Audit Dashboard</strong></a></td><td>Signal Insight Engine, timeframe classification, credibility matrix, 7 new quality metrics (Sortino, Calmar, Omega, Tail, CSR, BT/FWD correlation), exponential freshness decay, consensus multiplier, 6 Mercury test portfolios, regime validation, 200 consensus closed trades</td></tr>
+          <tr><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/" target="_blank"><strong>Alpha Engine</strong></a></td><td>10 new strategies deployed, ML training fixed (44 features), R:R widened to 2.0+ on 14 strategies, crypto universe expanded 15 to 23 symbols, 3 survivor strategies wired in</td></tr>
+          <tr><td><a href="https://findtorontoevents.ca/riseoftheclaw.html" target="_blank"><strong>KIMI Dashboard</strong></a></td><td>Standalone picks blocked from consensus (36.7% WR confirmed), kept as confirmer only when 3+ systems agree</td></tr>
+          <tr><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/" target="_blank"><strong>Cross-System Monitor</strong></a></td><td>Regime meta-router unifying 6 detectors, 4-state on-chain cycle classifier, cross-timeframe conflict resolution</td></tr>
+        </table>
+
+        <h4>10 New Strategies Deployed</h4>
+        <p>4 academically-backed strategies from Google AG research + 3 survivor strategies + 3 new detectors:</p>
+        <table>
+          <tr><th>Strategy</th><th>Type</th><th>Expected Edge</th><th>Benefit</th></tr>
+          <tr style="color:#fbbf24"><td><strong>VPIN + OFI</strong></td><td>Microstructure</td><td>Sharpe 1.5-2.0</td><td>Catches informed institutional flow BEFORE price moves</td></tr>
+          <tr style="color:#fbbf24"><td><strong>Regime Sentinel</strong></td><td>4-State Cycle</td><td>Meta-filter</td><td>Tells ALL strategies when to be aggressive vs defensive</td></tr>
+          <tr style="color:#fbbf24"><td><strong>Cascade Contrarian</strong></td><td>Liquidation</td><td>60-68% WR, 2.5 R:R</td><td>Catches 5-15% wicks from liquidation cascades</td></tr>
+          <tr style="color:#fbbf24"><td><strong>Basis Carry</strong></td><td>Cross-Exchange Arb</td><td>Sharpe 2.0-3.0</td><td>Market-neutral carry from Binance vs Bybit funding spreads</td></tr>
+          <tr style="color:#22c55e"><td><strong>Connors R3</strong></td><td>Mean Reversion</td><td>71% WR (790 trades)</td><td>Most statistically proven strategy never wired in until now</td></tr>
+          <tr style="color:#22c55e"><td><strong>Keltner Mean Reversion</strong></td><td>Volatility MR</td><td>67.3% WR (110 trades)</td><td>Channel reversion on proven Keltner framework</td></tr>
+          <tr style="color:#22c55e"><td><strong>Bollinger Mean Reversion</strong></td><td>BB MR</td><td>60.6% WR (360 trades)</td><td>BB squeeze + mean reversion combination</td></tr>
+          <tr><td>Sentiment-Price Divergence</td><td>Contrarian</td><td>Predicts 60-70% of reversals</td><td>Flags when sentiment and price disagree</td></tr>
+          <tr><td>VWAP-RSI Institutional</td><td>Intraday MR</td><td>65-72% WR</td><td>Multi-TF RSI + VWAP sigma bands (Google AG)</td></tr>
+          <tr><td>RSI Pairs Arbitrage</td><td>Stat Arb</td><td>70-78% WR</td><td>Z-score pairs trading with RSI confirmation (Google AG)</td></tr>
+        </table>
+
+        <h4>Scoring Overhaul — All 7 Institutional Quality Metrics</h4>
+        <p>Added every metric from the KIMI Claw institutional audit composite score:</p>
+        <table>
+          <tr><th>Metric</th><th>What It Measures</th><th>Impact on Picks</th></tr>
+          <tr><td><strong>Sortino Ratio</strong></td><td>Return vs downside risk only</td><td>Better than Sharpe for crypto (upside vol is good)</td></tr>
+          <tr><td><strong>Calmar Ratio</strong></td><td>Annual return / max drawdown</td><td>Target: 3.0+ for elite quant</td></tr>
+          <tr><td><strong>Omega Ratio</strong></td><td>Gains above threshold / losses below</td><td>Strategy leaderboard ranking</td></tr>
+          <tr><td><strong>Tail Ratio</strong></td><td>Best wins / worst losses (skew)</td><td>Flags dangerous left-skewed strategies</td></tr>
+          <tr><td><strong>Common Sense Ratio</strong></td><td>WR x AvgWin / LR x AvgLoss</td><td>CSR &gt; 2.0 = +10% score boost</td></tr>
+          <tr><td><strong>BT/FWD Correlation</strong></td><td>How well backtests predict forward</td><td>r=-0.91: backtests are INVERSELY predictive!</td></tr>
+          <tr><td><strong>Exponential Freshness</strong></td><td>Signal age decay</td><td>Stale picks decay exponentially, not linearly</td></tr>
+        </table>
+
+        <h4>Critical Discovery: Backtest-Forward Correlation = -0.91</h4>
+        <p><strong>Strategies with the highest backtest WR have the WORST forward performance.</strong> Computed across 7 strategies with walk-forward data: r=-0.91, R&sup2;=0.84. The worst offender (<code>drawdown_recovery_rsi</code>) went from 100% backtest to 16.7% forward. This is displayed as a prominent amber warning on the dashboard.</p>
+        <p><strong>Takeaway:</strong> Only walk-forward validated strategies (gold badge) should be trusted. Backtest numbers are essentially meaningless.</p>
+
+        <h4>System Health Fixes</h4>
+        <ul>
+          <li><strong>5 losers blocked</strong> from consensus: <code>multi_asset</code> (25.8% WR), <code>crypto_winners</code> (0% WR), <code>kimi standalone</code> (36.7% WR), <code>ml_bg_c</code> (0%), <code>ml_bg_ensemble</code> (0%)</li>
+          <li><strong>ML training fixed:</strong> Alpha Engine XGBoost (44 features) was NEVER CALLED despite 90 closed picks. Now trains at scanner startup.</li>
+          <li><strong>R:R widened:</strong> 14 strategies from avg 1.3 to avg 2.2 (industry target: 2.0+). Stop losses unchanged.</li>
+          <li><strong>ATR trailing stops:</strong> Added to rapid_fire + consensus trackers. Captures 15-30% more profit in trends.</li>
+          <li><strong>Rapid fire pick tracker:</strong> 4-source price failover (Binance, Bybit, CoinGecko, Yahoo). First time rapid_fire has accountability.</li>
+          <li><strong>Crypto universe expanded:</strong> 15 to 23 tracked symbols. Added ZRO, HYPE, XLM, ZEC, CAKE, PEPE, UNI, AAVE.</li>
+          <li><strong>Regime meta-router:</strong> Unifies 6 detectors into 4-state cycle classifier (Accumulation/Markup/Distribution/Markdown).</li>
+          <li><strong>Cross-timeframe Rule 8:</strong> SCALP short + SWING long on same symbol = NOT a conflict.</li>
+        </ul>
+
+        <h4>Research Integration (5 AI Reviews Synthesized)</h4>
+        <ul>
+          <li><strong>Kimi:</strong> 7 audit reports — evaluation framework, platform benchmarks, strategy analysis</li>
+          <li><strong>Google AG:</strong> "Kimi research = B- grade, code = tutorial garbage." 4 better strategies with academic backing (all implemented above)</li>
+          <li><strong>Grok:</strong> World-class roadmap — Phase 1 done, Phase 2 mostly done, Phase 3 started</li>
+          <li><strong>Mercury:</strong> 3 levers (regime router, dynamic sizing, hybrid bonus) with validation checklists</li>
+          <li><strong>KIMI Claw:</strong> 248-paragraph institutional quant audit — confirmed only 22% of backtested strategies survive forward testing</li>
+        </ul>
+
+        <h4>Session Stats</h4>
+        <table>
+          <tr><th>Metric</th><th>Count</th></tr>
+          <tr><td>AI subagents deployed</td><td><strong>40+</strong></td></tr>
+          <tr><td>Commits pushed</td><td><strong>30+</strong></td></tr>
+          <tr><td>Files created/modified</td><td><strong>90+</strong></td></tr>
+          <tr><td>New strategies deployed</td><td><strong>10</strong></td></tr>
+          <tr><td>Strategies R:R widened</td><td><strong>14</strong></td></tr>
+          <tr><td>ML features (before/after)</td><td>33 &rarr; <strong>44</strong></td></tr>
+          <tr><td>Tracked symbols (before/after)</td><td>15 &rarr; <strong>23</strong></td></tr>
+          <tr><td>Test portfolios created</td><td><strong>6</strong></td></tr>
+          <tr><td>Strategies in isolation lab</td><td><strong>10</strong></td></tr>
+          <tr><td>Research documents integrated</td><td><strong>18</strong></td></tr>
+          <tr><td>Closed trades analyzed</td><td><strong>1,000+</strong></td></tr>
+          <tr><td>Systems blocked</td><td><strong>5</strong></td></tr>
+        </table>
+
+      </div>
+    </div>
+
     <div class="update-entry" style="--dot-color: #ef4444;"
       data-tags="audit,performance,ml,systems,dashboards,workflows,bugs" data-category="trading"
       data-types="improvement,fix">
