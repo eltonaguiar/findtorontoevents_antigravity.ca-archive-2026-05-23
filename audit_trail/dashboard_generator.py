@@ -185,6 +185,49 @@ def _fetch_prices_with_failover(crypto_symbols: set) -> dict:
     return prices
 
 
+def _fetch_equity_prices(equity_symbols: set) -> dict:
+    """Fetch stock/equity prices via yfinance with FMP fallback. Returns {SYMBOL: price}."""
+    prices = {}
+    if not equity_symbols:
+        return prices
+
+    # 1. Try yfinance (no API key needed)
+    try:
+        import yfinance as yf
+        for sym in equity_symbols:
+            try:
+                ticker = yf.Ticker(sym)
+                hist = ticker.history(period="1d")
+                if not hist.empty:
+                    prices[sym] = float(hist['Close'].iloc[-1])
+            except Exception:
+                continue
+        if prices:
+            log.info("Fetched %d/%d equity prices from yfinance", len(prices), len(equity_symbols))
+    except ImportError:
+        log.warning("yfinance not installed — trying FMP fallback")
+    except Exception as e:
+        log.warning("yfinance failed: %s", e)
+
+    # 2. Fallback: FMP free API for any symbols yfinance missed
+    missing = equity_symbols - set(prices.keys())
+    if missing:
+        for sym in missing:
+            try:
+                url = f"https://financialmodelingprep.com/api/v3/quote-short/{sym}?apikey=demo"
+                req = urllib.request.Request(url, headers={"User-Agent": "AuditDashboard/1.0"})
+                with urllib.request.urlopen(req, timeout=10) as resp:
+                    data = json.loads(resp.read())
+                if data and isinstance(data, list) and data[0].get("price"):
+                    prices[sym] = float(data[0]["price"])
+            except Exception:
+                continue
+        if missing & set(prices.keys()):
+            log.info("Fetched %d equity prices from FMP fallback", len(missing & set(prices.keys())))
+
+    return prices
+
+
 def _enrich_live_pnl(picks: list) -> list:
     """Fetch current prices from multiple APIs and compute unrealized PnL for active picks."""
     if not picks:
@@ -192,15 +235,23 @@ def _enrich_live_pnl(picks: list) -> list:
 
     # Collect unique symbols that look like Binance pairs (end in USDT/BUSD)
     crypto_symbols = set()
+    equity_symbols = set()
     for p in picks:
         sym = (p.get("symbol") or "").upper().replace("-", "").replace("_", "").replace("/", "")
         if sym.endswith(("USDT", "BUSD")) and len(sym) > 4:
             crypto_symbols.add(sym)
+        elif sym and not sym.endswith(("USD",)) and len(sym) <= 5 and sym.isalpha():
+            # Likely an equity ticker (e.g., AAPL, NVDA, MSFT, BAC)
+            equity_symbols.add(sym)
 
-    if not crypto_symbols:
+    if not crypto_symbols and not equity_symbols:
         return picks
 
-    prices = _fetch_prices_with_failover(crypto_symbols)
+    prices = {}
+    if crypto_symbols:
+        prices.update(_fetch_prices_with_failover(crypto_symbols))
+    if equity_symbols:
+        prices.update(_fetch_equity_prices(equity_symbols))
     if not prices:
         return picks
 

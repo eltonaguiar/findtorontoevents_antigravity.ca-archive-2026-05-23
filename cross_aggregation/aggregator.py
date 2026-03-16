@@ -726,6 +726,33 @@ def _classify_strategy_type(strategy_name: str) -> str:
 CONFLICT_LOG = REPO_ROOT / "cross_aggregation" / "data" / "conflict_history.json"
 
 
+def _fetch_single_equity_price(symbol: str) -> Optional[float]:
+    """Fetch a single equity/stock price via yfinance with FMP fallback."""
+    # 1. Try yfinance
+    try:
+        import yfinance as yf
+        ticker = yf.Ticker(symbol)
+        hist = ticker.history(period="1d")
+        if not hist.empty:
+            return float(hist['Close'].iloc[-1])
+    except ImportError:
+        pass
+    except Exception:
+        pass
+
+    # 2. Fallback: FMP free API
+    try:
+        url = f"https://financialmodelingprep.com/api/v3/quote-short/{symbol}?apikey=demo"
+        req = urllib.request.Request(url, headers={"User-Agent": "ConflictTracker/1.0"})
+        data = json.loads(urllib.request.urlopen(req, timeout=10).read())
+        if data and isinstance(data, list) and data[0].get("price"):
+            return float(data[0]["price"])
+    except Exception:
+        pass
+
+    return None
+
+
 def _log_conflicts(conflicts: List[Dict]) -> None:
     """Append new conflicts to the conflict history log for winner tracking."""
     now_iso = dt.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
@@ -753,15 +780,18 @@ def _log_conflicts(conflicts: List[Dict]) -> None:
         # Fetch current price for later comparison
         price = None
         sym = c["symbol"]
-        for base in ["https://api.binance.com", "https://api.binance.us"]:
-            try:
-                url = f"{base}/api/v3/ticker/price?symbol={sym}"
-                req = urllib.request.Request(url, headers={"User-Agent": "ConflictTracker/1.0"})
-                data = json.loads(urllib.request.urlopen(req, timeout=5).read())
-                price = float(data.get("price", 0))
-                break
-            except Exception:
-                continue
+        if sym.endswith(("USDT", "BUSD")):
+            for base in ["https://api.binance.com", "https://api.binance.us"]:
+                try:
+                    url = f"{base}/api/v3/ticker/price?symbol={sym}"
+                    req = urllib.request.Request(url, headers={"User-Agent": "ConflictTracker/1.0"})
+                    data = json.loads(urllib.request.urlopen(req, timeout=5).read())
+                    price = float(data.get("price", 0))
+                    break
+                except Exception:
+                    continue
+        else:
+            price = _fetch_single_equity_price(sym)
 
         history.append({
             "symbol": sym,
@@ -783,15 +813,18 @@ def _log_conflicts(conflicts: List[Dict]) -> None:
             continue
         sym = entry["symbol"]
         current_price = None
-        for base in ["https://api.binance.com", "https://api.binance.us"]:
-            try:
-                url = f"{base}/api/v3/ticker/price?symbol={sym}"
-                req = urllib.request.Request(url, headers={"User-Agent": "ConflictTracker/1.0"})
-                data = json.loads(urllib.request.urlopen(req, timeout=5).read())
-                current_price = float(data.get("price", 0))
-                break
-            except Exception:
-                continue
+        if sym.endswith(("USDT", "BUSD")):
+            for base in ["https://api.binance.com", "https://api.binance.us"]:
+                try:
+                    url = f"{base}/api/v3/ticker/price?symbol={sym}"
+                    req = urllib.request.Request(url, headers={"User-Agent": "ConflictTracker/1.0"})
+                    data = json.loads(urllib.request.urlopen(req, timeout=5).read())
+                    current_price = float(data.get("price", 0))
+                    break
+                except Exception:
+                    continue
+        else:
+            current_price = _fetch_single_equity_price(sym)
         if not current_price:
             continue
 
