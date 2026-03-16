@@ -1186,7 +1186,7 @@ function exportToExcel() {
   const table = document.getElementById('consensus-body');
   if (!table) return;
   const rows = table.querySelectorAll('tr');
-  let csv = 'Symbol,Direction,Confidence,Time,Entry,Live,P&L,TP,SL,Status,Systems\n';
+  let csv = 'Symbol,Direction,Confidence,Beta Score,Beta Qualified,Time,Entry,Live,P&L,TP,SL,Status,Systems\n';
   rows.forEach(row => {
     const cells = row.querySelectorAll('td');
     if (cells.length < 10) return;
