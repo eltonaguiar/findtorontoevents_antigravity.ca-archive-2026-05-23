@@ -457,6 +457,7 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     "oi_funding_squeeze":            ["transitional"],
     "liquidation_cascade_bottom":    ["trending", "ranging", "transitional"],
     "whale_accumulation_detector":   ["trending", "ranging", "transitional"],
+    "cascade_contrarian":            ["trending", "ranging", "transitional"],  # all regimes, strongest in high-vol
 
     # --- Community strategies ---
     "community_ema_9_21_rsi_crypto":          ["trending"],
@@ -1118,6 +1119,9 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     # CNN-Lite Pattern Recognition: universal chart pattern detection
     if strategy_filter in ("all", "crypto", "forex", "equity") and CNN_LITE_STRATEGIES:
         strategies.update(CNN_LITE_STRATEGIES)
+    # Cascade Contrarian: OI/MCap + funding rate cascade reversal
+    if strategy_filter in ("all", "crypto") and CASCADE_CONTRARIAN_STRATEGIES:
+        strategies.update(CASCADE_CONTRARIAN_STRATEGIES)
 
     # Load disabled strategies and direction restrictions from auto-tuner
     disabled = set()
@@ -2111,7 +2115,7 @@ def main():
 
     opened = []
     if not args.dry_run and ranked:
-        opened = open_new_picks(ranked, db, market_data=data)
+        opened = open_new_picks(ranked, db, market_data=data, context=context)
 
     # Report
     elapsed = time.time() - start_time
@@ -2210,7 +2214,7 @@ def main():
         },
         "regime_detection": {
             "enabled": True,
-            "method": "ADX_14 + volatility",
+            "method": "ADX_14 + volatility + Regime Sentinel",
             "thresholds": {"trending": ">= 25", "ranging": "<= 20"},
             "symbol_regimes": regime_summary,
             "signals_regime_compatible": sum(
@@ -2219,6 +2223,7 @@ def main():
             "signals_regime_mismatched": sum(
                 1 for s in ranked if not s.get("regime_compatible", True)
             ),
+            "regime_sentinel": context.get("regime_sentinel", {}),
         },
         "transaction_costs": {
             "enabled": True,

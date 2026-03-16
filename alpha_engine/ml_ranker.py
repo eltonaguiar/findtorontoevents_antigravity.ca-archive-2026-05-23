@@ -4,7 +4,7 @@ ALPHA_ENGINE — ML Signal Ranker (Phase 3 Enhanced)
 LightGBM / XGBoost ensemble (with RandomForest fallback) that learns from
 closed picks to predict win probability for new signals.
 
-Features: 43 engineered features per signal (Phase 3: +5 new, +1 SG, +2 VPIN/LunarCrush, +10 Kimi Blueprint).
+Features: 44 engineered features per signal (Phase 3: +5 new, +1 SG, +3 VPIN+OFI/LunarCrush, +10 Kimi Blueprint).
 Model: XGBoost primary, LightGBM secondary, RandomForest fallback.
 Meta-labeling: probability gate at 0.65 suppresses low-confidence signals.
 Fallback: Heuristic scoring when < 50 closed picks (cold start).
@@ -148,8 +148,9 @@ class MLSignalRanker:
         "orderbook_imbalance",  # OBI from Binance L2 depth [-1, +1] (Phase 3)
         "cvd_divergence",       # CVD divergence stub [-1, +1] (Phase 3b — Grok P0)
         "smoothed_momentum",    # Savitzky-Golay smoothed price derivative [-1, +1]
-        # --- Phase 4 features: VPIN + LunarCrush (2026-03-15) ---
+        # --- Phase 4 features: VPIN + OFI + LunarCrush (2026-03-15) ---
         "vpin",                 # Volume-Sync Prob Informed Trading [0, 1] (Easley et al. 2012)
+        "ofi",                  # Order Flow Imbalance [-1, +1] (Cont, Kukanov & Stoikov 2014)
         "galaxy_score",         # LunarCrush Galaxy Score [0, 100] normalized to [0, 1]
         # --- Kimi Blueprint Enhanced Features (2026-03-15) ---
         "accel_10",             # momentum acceleration: mom(10) - mom(10).shift(5)
@@ -423,8 +424,9 @@ class MLSignalRanker:
                 max(-1, min(signal.get("cvd_divergence", 0) or 0, 1)),  # CVD stub (Phase 3b)
                 # --- Savitzky-Golay smoothed momentum ---
                 self._compute_smoothed_momentum(signal),
-                # --- Phase 4: VPIN + LunarCrush ---
+                # --- Phase 4: VPIN + OFI + LunarCrush ---
                 max(0, min(signal.get("vpin", 0) or 0, 1)),  # VPIN [0, 1]
+                max(-1, min(signal.get("ofi", 0) or 0, 1)),  # OFI [-1, +1]
                 max(0, min((signal.get("galaxy_score", 50) or 50) / 100.0, 1)),  # Galaxy [0-100] -> [0, 1]
             ]
 

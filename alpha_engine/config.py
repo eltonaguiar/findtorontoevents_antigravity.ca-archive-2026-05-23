@@ -820,4 +820,9 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "consolidation_range_breakout":          "volatility",
     "volatility_contraction_breakout":       "volatility",
     "opening_range_breakout":                "volatility",
+
+    # -----------------------------------------------------------------------
+    # Cascade Contrarian (cascade_contrarian.py)
+    # -----------------------------------------------------------------------
+    "cascade_contrarian":                    "structure",
 }
