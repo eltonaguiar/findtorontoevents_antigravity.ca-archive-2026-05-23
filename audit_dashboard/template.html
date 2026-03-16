@@ -1219,6 +1219,64 @@ function renderSummary() {
     { label: 'W / L', value: `${displayWins} / ${displayLosses}`, tip: cardTips.wl },
     { label: 'Systems', value: displaySystems, tip: cardTips.systems },
   ];
+
+  // ── Mercury Validation Metrics ──
+  const mDailyVol = s.daily_volatility_pct;
+  const mNetSharpe = s.net_sharpe;
+  const mNetSharpeAnnual = s.net_sharpe_annual;
+  const mRolling30dDD = s.rolling_30d_max_dd;
+  const mSignalToTrade = s.signal_to_trade_pct;
+  const mRegimeWR = s.regime_win_rates;
+  const mDays = s.daily_pnl_days || 0;
+
+  const mercuryCards = [];
+  mercuryCards.push({
+    label: 'Daily Vol',
+    value: mDailyVol != null ? fmt(mDailyVol, 2) + '%' : '\u2014',
+    cls: mDailyVol != null && mDailyVol <= 1.5 ? 'positive' : 'negative',
+    tip: 'Daily P&L volatility (std dev of daily returns). Target: <=1.5%. Computed from ' + mDays + ' trading days. Lower = smoother equity curve.'
+  });
+  mercuryCards.push({
+    label: 'Net Sharpe',
+    value: mNetSharpe != null ? fmt(mNetSharpe, 4) + (mNetSharpeAnnual != null ? ' (' + fmt(mNetSharpeAnnual, 2) + ' ann.)' : '') : '\u2014',
+    cls: mNetSharpe != null && mNetSharpe > 0 ? 'positive' : 'negative',
+    tip: 'Sharpe ratio after 0.02% transaction cost per trade. Daily Sharpe x sqrt(252) = annualized. Target: >1.0 annualized.'
+  });
+  mercuryCards.push({
+    label: 'Rolling 30d DD',
+    value: mRolling30dDD != null ? fmt(mRolling30dDD, 2) + '%' : (mDays < 30 ? '<' + mDays + 'd data' : '\u2014'),
+    cls: mRolling30dDD != null && mRolling30dDD <= 5 ? 'positive' : 'negative',
+    tip: 'Worst peak-to-trough drawdown within any rolling 30-day window. Target: shrink >=15% vs overall max DD. ' + (mDays < 30 ? 'Need 30+ days of data.' : '')
+  });
+  mercuryCards.push({
+    label: 'Sig-to-Trade',
+    value: mSignalToTrade != null ? fmt(mSignalToTrade, 1) + '%' : '\u2014',
+    cls: '',
+    tip: 'Percentage of all signals that became resolved trades. After regime routing, target is 30% reduction from baseline. Lower = more selective filtering.'
+  });
+  if (mRegimeWR && Object.keys(mRegimeWR).length > 0) {
+    const regimeParts = Object.entries(mRegimeWR).map(function(e) { return e[0] + ': ' + fmt(e[1].win_rate, 1) + '% (' + e[1].trades + ' trades)'; }).join(' | ');
+    mercuryCards.push({
+      label: 'Regime WR',
+      value: Object.entries(mRegimeWR).map(function(e) { return fmt(e[1].win_rate,1) + '%'; }).join(' / '),
+      cls: '',
+      tip: 'Win rate by market regime. ' + regimeParts + '. Targets: lowADX >55%, highATR >50%, normal >50%.'
+    });
+  }
+
+  var mercuryHtml = '';
+  if (mercuryCards.length > 0) {
+    mercuryHtml = '<div style="width:100%;border-top:1px solid rgba(139,92,246,0.3);margin:8px 0;grid-column:1/-1;padding-top:4px"><span style="color:#a78bfa;font-size:11px;font-weight:600">MERCURY VALIDATION</span></div>';
+    for (var mi = 0; mi < mercuryCards.length; mi++) {
+      var mc = mercuryCards[mi];
+      mercuryHtml += '<div class="stat-card" style="border:1px solid rgba(139,92,246,0.25);background:linear-gradient(135deg,rgba(139,92,246,0.08),rgba(59,130,246,0.05))">';
+      mercuryHtml += '<div class="label" style="color:#a78bfa">' + mc.label + '</div>';
+      mercuryHtml += '<div class="value ' + (mc.cls||'') + '">' + mc.value + '</div>';
+      if (mc.tip) mercuryHtml += '<div class="card-tip">' + mc.tip + '</div>';
+      mercuryHtml += '</div>';
+    }
+  }
+
   el('summary-cards').innerHTML = cards.map(c =>
     `<div class="stat-card">
       <div class="label">${c.label}</div>
@@ -1226,7 +1284,7 @@ function renderSummary() {
       ${c.sub ? '<div class="sub-detail">' + c.sub + '</div>' : ''}
       ${c.tip ? '<div class="card-tip">' + c.tip + '</div>' : ''}
     </div>`
-  ).join('');
+  ).join('') + mercuryHtml;
   el('last-updated').textContent = D.generated_at ? new Date(D.generated_at).toLocaleString('en-US', { timeZone: 'America/New_York' }) + ' EST' : 'unknown';
 
   // ── Active filter indicator ──

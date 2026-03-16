@@ -2925,6 +2925,197 @@ def collect_predictions_leaderboard():
     return analysts
 
 
+# ── Regime Validation (Mercury's checklist) ──
+
+def compute_regime_validation(active: list, closed: list) -> dict:
+    """
+    Compute Mercury's regime validation metrics from pick data.
+
+    Checks:
+      1. Signal-to-Trade Ratio: picks generated vs picks surviving regime filter
+      2. Regime-Specific WR: WR per canonical regime
+      3. Alignment uplift: WR for regime-aligned vs regime-misaligned picks
+
+    Closed picks carry regime metadata if processed by regime_meta_router:
+      - regime_alignment: 'aligned' | 'misaligned' | 'neutral'
+      - consensus_regime: the regime at entry time
+      - regime_score_adj: confidence adjustment applied
+      - regime_at_entry: (alpha_engine picks) regime label at entry
+    """
+    CANONICAL = ["TRENDING_UP", "TRENDING_DOWN", "RANGING", "HIGH_VOLATILITY", "CRASH"]
+
+    # ── 1. Regime-Specific WR breakdown ──
+    regime_wr = {}
+    for regime in CANONICAL:
+        regime_wr[regime] = {"wins": 0, "losses": 0, "total": 0, "win_rate": 0.0}
+
+    picks_with_regime = 0
+    picks_without_regime = 0
+
+    for pick in closed:
+        regime = (
+            pick.get("consensus_regime")
+            or (pick.get("regime_at_entry") or "").upper()
+            or None
+        )
+        if regime and regime not in CANONICAL:
+            regime_map = {
+                "BULL": "TRENDING_UP", "BULLISH": "TRENDING_UP",
+                "BEAR": "TRENDING_DOWN", "BEARISH": "TRENDING_DOWN",
+                "NEUTRAL": "RANGING", "RANGE": "RANGING", "RANGE_BOUND": "RANGING",
+                "VOLATILE": "HIGH_VOLATILITY", "HIGH_VOL": "HIGH_VOLATILITY",
+                "CRASH": "CRASH",
+            }
+            regime = regime_map.get(regime, None)
+
+        if not regime or regime not in CANONICAL:
+            picks_without_regime += 1
+            continue
+
+        picks_with_regime += 1
+        pnl = float(pick.get("pnl_pct", 0) or 0)
+        if pick.get("expired_no_pnl"):
+            continue
+
+        bucket = regime_wr[regime]
+        bucket["total"] += 1
+        if pnl > 0:
+            bucket["wins"] += 1
+        elif pnl < 0:
+            bucket["losses"] += 1
+
+    for regime in CANONICAL:
+        b = regime_wr[regime]
+        b["win_rate"] = round(b["wins"] / b["total"] * 100, 1) if b["total"] > 0 else 0.0
+
+    # ── 2. Alignment uplift: aligned vs misaligned WR ──
+    aligned_wins = 0
+    aligned_losses = 0
+    misaligned_wins = 0
+    misaligned_losses = 0
+    neutral_wins = 0
+    neutral_losses = 0
+    picks_with_alignment = 0
+
+    for pick in closed:
+        alignment = pick.get("regime_alignment")
+        if not alignment:
+            continue
+        picks_with_alignment += 1
+        pnl = float(pick.get("pnl_pct", 0) or 0)
+        if pick.get("expired_no_pnl"):
+            continue
+
+        if alignment == "aligned":
+            if pnl > 0:
+                aligned_wins += 1
+            elif pnl < 0:
+                aligned_losses += 1
+        elif alignment == "misaligned":
+            if pnl > 0:
+                misaligned_wins += 1
+            elif pnl < 0:
+                misaligned_losses += 1
+        else:
+            if pnl > 0:
+                neutral_wins += 1
+            elif pnl < 0:
+                neutral_losses += 1
+
+    aligned_total = aligned_wins + aligned_losses
+    misaligned_total = misaligned_wins + misaligned_losses
+    neutral_total = neutral_wins + neutral_losses
+
+    aligned_wr = round(aligned_wins / aligned_total * 100, 1) if aligned_total > 0 else 0.0
+    misaligned_wr = round(misaligned_wins / misaligned_total * 100, 1) if misaligned_total > 0 else 0.0
+    neutral_wr = round(neutral_wins / neutral_total * 100, 1) if neutral_total > 0 else 0.0
+
+    alignment_uplift = round(aligned_wr - misaligned_wr, 1) if (aligned_total > 0 and misaligned_total > 0) else None
+
+    # ── 3. Signal reduction rate ──
+    active_with_regime = sum(1 for p in active if p.get("regime_alignment"))
+    active_aligned = sum(1 for p in active if p.get("regime_alignment") == "aligned")
+    active_misaligned = sum(1 for p in active if p.get("regime_alignment") == "misaligned")
+    active_neutral = sum(1 for p in active if p.get("regime_alignment") == "neutral")
+
+    total_active = len(active)
+    signal_reduction_pct = round(active_misaligned / total_active * 100, 1) if total_active > 0 else 0.0
+
+    # ── Mercury validation checks ──
+    mercury_checks = {
+        "signal_to_trade_ratio": {
+            "description": "Signal-to-Trade Ratio: ~30% drop while WR improves >=5pp",
+            "misaligned_pct": signal_reduction_pct,
+            "target_pct": 30.0,
+            "aligned_wr": aligned_wr,
+            "misaligned_wr": misaligned_wr,
+            "wr_improvement_pp": alignment_uplift,
+            "target_wr_improvement_pp": 5.0,
+            "pass": (
+                alignment_uplift is not None
+                and alignment_uplift >= 5.0
+            ) if alignment_uplift is not None else None,
+        },
+        "regime_specific_wr": {
+            "description": "Regime-Specific WR: RANGING >55%, HIGH_VOLATILITY >50%",
+            "ranging_wr": regime_wr["RANGING"]["win_rate"],
+            "ranging_trades": regime_wr["RANGING"]["total"],
+            "ranging_pass": regime_wr["RANGING"]["win_rate"] > 55.0 if regime_wr["RANGING"]["total"] >= 5 else None,
+            "high_vol_wr": regime_wr["HIGH_VOLATILITY"]["win_rate"],
+            "high_vol_trades": regime_wr["HIGH_VOLATILITY"]["total"],
+            "high_vol_pass": regime_wr["HIGH_VOLATILITY"]["win_rate"] > 50.0 if regime_wr["HIGH_VOLATILITY"]["total"] >= 5 else None,
+        },
+        "max_dd_reduction": {
+            "description": "Max-DD rolling 30d should shrink >=15%",
+            "status": "PENDING",
+            "note": "Requires rolling 30-day PnL time series; computed when enough daily data accumulates",
+        },
+    }
+
+    # ── Data coverage assessment ──
+    data_coverage = {
+        "closed_with_regime": picks_with_regime,
+        "closed_without_regime": picks_without_regime,
+        "closed_with_alignment": picks_with_alignment,
+        "closed_total": len(closed),
+        "coverage_pct": round(picks_with_regime / len(closed) * 100, 1) if closed else 0.0,
+        "alignment_coverage_pct": round(picks_with_alignment / len(closed) * 100, 1) if closed else 0.0,
+        "enrichment_note": (
+            "Picks need 'consensus_regime' and 'regime_alignment' fields at entry time. "
+            "The regime_meta_router (score_picks_by_regime) adds these to active picks in the aggregator. "
+            "For historical closed picks, 'regime_at_entry' from alpha_engine DB is used as fallback. "
+            "Going forward, ensure all systems persist these fields when closing picks."
+        ) if picks_without_regime > picks_with_regime else None,
+    }
+
+    log.info("Regime validation: %d/%d closed picks have regime data (%.1f%% coverage)",
+             picks_with_regime, len(closed),
+             data_coverage["coverage_pct"])
+
+    return {
+        "regime_wr_breakdown": regime_wr,
+        "alignment_uplift": {
+            "aligned_wr": aligned_wr,
+            "aligned_trades": aligned_total,
+            "misaligned_wr": misaligned_wr,
+            "misaligned_trades": misaligned_total,
+            "neutral_wr": neutral_wr,
+            "neutral_trades": neutral_total,
+            "uplift_pp": alignment_uplift,
+        },
+        "signal_reduction_pct": signal_reduction_pct,
+        "active_regime_composition": {
+            "total": total_active,
+            "with_regime_data": active_with_regime,
+            "aligned": active_aligned,
+            "misaligned": active_misaligned,
+            "neutral": active_neutral,
+        },
+        "mercury_checks": mercury_checks,
+        "data_coverage": data_coverage,
+    }
+
+
 # ── Main generator ──
 
 def generate():
@@ -2949,6 +3140,7 @@ def generate():
     predictions_lb = collect_predictions_leaderboard()
     cross_system_perms = collect_cross_system_permutations(active, closed)
     cross_strategy_perms = collect_cross_strategy_permutations(active, closed)
+    regime_validation = compute_regime_validation(active, closed)
 
     # Sync permutation data to MySQL audit database
     try:
@@ -3299,6 +3491,7 @@ def generate():
         "cross_strategy_permutations": cross_strategy_perms,
         "audit_events": audit_events,
         "filter_events": filter_events,
+        "regime_validation": regime_validation,
     }
 
     # Write payload
