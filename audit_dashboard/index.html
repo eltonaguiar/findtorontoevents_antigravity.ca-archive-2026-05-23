@@ -1895,7 +1895,9 @@ function picksTable(picks, cols) {
         const csrColor = b.csr != null ? (b.csr > 2 ? '#22c55e' : b.csr >= 1 ? '#eab308' : '#ef4444') : '#6b7280';
         const csrBarHtml = b.csrMult && b.csrMult !== 100 ? bar('CSR Mult', b.csrMult) : '';
         const allocTierHtml = p._allocTier ? `<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px"><span style="color:${p._allocTier.color};font-weight:700">${p._allocTier.icon} ${p._allocTier.label}</span> <span style="color:#9ca3af">| Max alloc: ${(p._allocTier.allocation_max*100).toFixed(0)}% | Score: ${(p._allocTier.score_multiplier*100).toFixed(0)}%</span><br><span style="color:#a78bfa">${p._allocTier.promotion_path.replace(/"/g,'&quot;').replace(/'/g,'&#39;')}</span></div>` : '';
-        const tooltip = `<div style="min-width:200px">${bar('Strategy',b.strategy||0)}${bar('Signal',b.signal||0)}${bar('Fresh',b.freshness||0)}${bar('Fwd Perf',b.forward||0)}${bar('Consensus',b.consensus||0)}${bar('No-conflict',b.noConflict||0)}${bar('Trust',b.trust||25)}${b.dirPenalty && b.dirPenalty !== 100 ? bar('Regime',b.dirPenalty) : ''}${b.insightMult && b.insightMult !== 100 ? bar('Insight',b.insightMult) : ''}${b.regimeAdj && b.regimeAdj !== 100 ? bar('Sentinel',b.regimeAdj) : ''}${csrBarHtml}${b.regimeLabel ? `<div style="font-size:10px;color:#a78bfa;margin:2px 0">Regime: ${b.regimeLabel}</div>` : ''}<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#9ca3af">Strategy: FWD WR ${p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1)+'%' : 'n/a'} | PF ${p.strat_fwd_pf != null ? p.strat_fwd_pf.toFixed(2) : 'n/a'} | ${p.strat_health || 'unknown'}<br>CSR: <span style="color:${csrColor};font-weight:600">${csrVal}</span> (WR\u00d7AvgWin / LR\u00d7AvgLoss)${b.csr != null ? (b.csr > 2 ? ' \u2605 Strong' : b.csr < 0.5 ? ' \u26a0 Weak' : '') : ''}<br>Consensus: ${(p.agreement_count||0)} other system${(p.agreement_count||0)!==1?'s':''} agree</div><div style="margin-top:4px;font-size:10px;color:#9ca3af">Recent PnL: ${p.recent_pnl != null ? fmtPct(p.recent_pnl) : '—'}<br>Recent Max DD: ${p.recent_max_dd != null ? fmt(p.recent_max_dd,1)+'%' : '—'}</div>${allocTierHtml}${trustHtml}${conflictHtml}${memeHtml}</div>`;
+        const pnlBoostHtml = b.livePnlMult && b.livePnlMult !== 100 ? bar('PnL Boost', b.livePnlMult) + (b.livePnlReason ? `<div style="font-size:9px;color:${b.livePnlMult > 100 ? '#22c55e' : '#ef4444'};margin:1px 4px">${b.livePnlReason}</div>` : '') : '';
+        const dirPenaltyHtml = b.dirPenalty && b.dirPenalty !== 100 ? bar('Regime', b.dirPenalty) + (b.dirPenaltyReason ? `<div style="font-size:9px;color:#f59e0b;margin:1px 4px">${b.dirPenaltyReason}</div>` : '') : '';
+        const tooltip = `<div style="min-width:200px">${bar('Strategy',b.strategy||0)}${bar('Signal',b.signal||0)}${bar('Fresh',b.freshness||0)}${bar('Fwd Perf',b.forward||0)}${bar('Consensus',b.consensus||0)}${bar('No-conflict',b.noConflict||0)}${bar('Trust',b.trust||25)}${dirPenaltyHtml}${pnlBoostHtml}${b.insightMult && b.insightMult !== 100 ? bar('Insight',b.insightMult) : ''}${b.regimeAdj && b.regimeAdj !== 100 ? bar('Sentinel',b.regimeAdj) : ''}${csrBarHtml}${b.regimeLabel ? `<div style="font-size:10px;color:#a78bfa;margin:2px 0">Regime: ${b.regimeLabel}</div>` : ''}<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#9ca3af">Strategy: FWD WR ${p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1)+'%' : 'n/a'} | PF ${p.strat_fwd_pf != null ? p.strat_fwd_pf.toFixed(2) : 'n/a'} | ${p.strat_health || 'unknown'}<br>CSR: <span style="color:${csrColor};font-weight:600">${csrVal}</span> (WR\u00d7AvgWin / LR\u00d7AvgLoss)${b.csr != null ? (b.csr > 2 ? ' \u2605 Strong' : b.csr < 0.5 ? ' \u26a0 Weak' : '') : ''}<br>Consensus: ${(p.agreement_count||0)} other system${(p.agreement_count||0)!==1?'s':''} agree</div><div style="margin-top:4px;font-size:10px;color:#9ca3af">Recent PnL: ${p.recent_pnl != null ? fmtPct(p.recent_pnl) : '—'}<br>Recent Max DD: ${p.recent_max_dd != null ? fmt(p.recent_max_dd,1)+'%' : '—'}</div>${allocTierHtml}${trustHtml}${conflictHtml}${memeHtml}</div>`;
         // Conflict warning: coin-flip icon for contested picks + proven opposition warning
         const coinFlipWarn = ci && p._conflictInfo && p._conflictInfo.myDirCount && p._conflictInfo.opposing ? (() => { const r = p._conflictInfo.myDirCount / (p._conflictInfo.myDirCount + p._conflictInfo.opposing); return r <= 0.55 ? '<span title="\u26d4 COIN FLIP: ' + p._conflictInfo.myDirCount + ' vs ' + p._conflictInfo.opposing + ' systems — do NOT trade this" style="cursor:help;margin-left:2px;font-size:10px">\ud83c\udfb2</span>' : ''; })() : '';
         const warnIcon = ci && ci.provenOpposing > 0 ? '<span title="Proven system(s) oppose this pick!" style="cursor:help;margin-left:2px">\u26a0\ufe0f</span>' : '';
@@ -1934,7 +1936,22 @@ function picksTable(picks, cols) {
           const allocTooltip = `<div class="insight-tooltip" style="border-top:3px solid ${at.color}"><div style="background:${at.color};padding:5px 12px;border-radius:7px 7px 0 0"><span style="font-size:11px;font-weight:800;color:#fff;letter-spacing:1px">${at.label} TIER</span></div><div style="padding:10px 12px">${safeDesc ? '<div style="font-size:11px;color:#c4b5fd;line-height:1.5;margin-bottom:8px;font-style:italic">' + safeDesc + '</div>' : ''}<div style="font-size:11px;color:#e2e8f0;line-height:1.5;margin-bottom:6px">${safeDetail}</div><div style="display:flex;gap:12px;margin:6px 0"><div style="font-size:10px"><span style="color:#9ca3af">Max Alloc:</span> <span style="color:${at.color};font-weight:700">${(at.allocation_max*100).toFixed(0)}%</span></div><div style="font-size:10px"><span style="color:#9ca3af">Score Mult:</span> <span style="color:${at.color};font-weight:700">${(at.score_multiplier*100).toFixed(0)}%</span></div></div><div style="font-size:10px;color:#94a3b8;margin-top:6px;padding-top:6px;border-top:1px solid #334155"><span style="color:#a78bfa;font-weight:600">Promotion Path:</span> ${safePromo}</div></div></div>`;
           return ` <span class="insight-badge-wrap">${allocBadge}${allocTooltip}</span>`;
         })() : '';
-        return `<td>${stratTooltipHtml(v, stratLookup)}${ib}${ab}</td>`;
+        // PnL momentum badge — shows when live PnL is boosting/penalizing the score
+        const pb = (() => {
+          const lpm = b.livePnlMult || 100;
+          if (lpm === 100) return '';
+          const isBoost = lpm > 100;
+          const pct = isBoost ? `+${lpm - 100}%` : `${lpm - 100}%`;
+          const icon = isBoost ? '\u{1F4C8}' : '\u{1F4C9}';
+          const color = isBoost ? '#22c55e' : '#ef4444';
+          const bg = isBoost ? '#22c55e22' : '#ef444422';
+          const bc = isBoost ? '#22c55e44' : '#ef444444';
+          const reason = (b.livePnlReason || '').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+          const badge = `<span style="cursor:help;font-size:8px;font-weight:700;background:${bg};color:${color};border:1px solid ${bc};border-radius:3px;padding:0 4px;margin-left:2px;white-space:nowrap">${icon} ${pct}</span>`;
+          const tip = `<div class="insight-tooltip" style="border-top:3px solid ${color}"><div style="background:${color};padding:5px 12px;border-radius:7px 7px 0 0"><span style="font-size:11px;font-weight:800;color:#fff;letter-spacing:1px">PnL MOMENTUM ${isBoost ? 'BOOST' : 'PENALTY'}</span></div><div style="padding:10px 12px"><div style="font-size:11px;color:#e2e8f0;line-height:1.5;margin-bottom:6px">${reason}</div><div style="font-size:10px;color:#94a3b8">Picks proving themselves in real-time get score adjustments.<br>This multiplier (${lpm}%) is applied after all other scoring components.</div></div></div>`;
+          return ` <span class="insight-badge-wrap">${badge}${tip}</span>`;
+        })();
+        return `<td>${stratTooltipHtml(v, stratLookup)}${ib}${ab}${pb}</td>`;
       }
       if (c.key === 'trade_timeframe') {
         const tfMap = {
@@ -2622,7 +2639,26 @@ function computeScore(p) {
   //    crushing even PROVEN picks from 67 → 47. Now handled solely via noConflict component.
   breakdown.conflictPenalty = 100; // No separate multiplier
 
-  const adjustedTotal = Math.round(afterDecay * (dirPenalty || 1.0) * (entryDrift || 1.0) * (insightMult || 1.0) * (consensusMult || 1.0) * (regimeAdj || 1.0));
+  // 10. Live PnL momentum boost — reward picks proving themselves in real-time
+  // Without this, a pick can be +14% PnL but score 30 because strategy was unproven at entry.
+  let livePnlMult = 1.0;
+  let livePnlReason = '';
+  const livePnl = p.pnl_pct ?? p.unrealized_pnl_pct ?? 0;
+  if (livePnl >= 10) {
+    livePnlMult = 1.25; livePnlReason = `+${livePnl.toFixed(1)}% PnL: exceptional, +25% boost`;
+  } else if (livePnl >= 5) {
+    livePnlMult = 1.15; livePnlReason = `+${livePnl.toFixed(1)}% PnL: strong, +15% boost`;
+  } else if (livePnl >= 2) {
+    livePnlMult = 1.08; livePnlReason = `+${livePnl.toFixed(1)}% PnL: solid, +8% boost`;
+  } else if (livePnl <= -5) {
+    livePnlMult = 0.85; livePnlReason = `${livePnl.toFixed(1)}% PnL: underwater, -15% penalty`;
+  } else if (livePnl <= -2) {
+    livePnlMult = 0.92; livePnlReason = `${livePnl.toFixed(1)}% PnL: losing, -8% penalty`;
+  }
+  breakdown.livePnlMult = Math.round(livePnlMult * 100);
+  breakdown.livePnlReason = livePnlReason;
+
+  const adjustedTotal = Math.round(afterDecay * (dirPenalty || 1.0) * (entryDrift || 1.0) * (insightMult || 1.0) * (consensusMult || 1.0) * (regimeAdj || 1.0) * (livePnlMult || 1.0));
   breakdown.timeDecay = Math.round(timeDecay * 100);
 
   return { score: Math.max(0, Math.min(100, adjustedTotal)), breakdown };
@@ -6870,12 +6906,30 @@ init();
     html += `<div style="padding:16px 20px;border-bottom:1px solid #1e293b">
       <div style="font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px">Score Breakdown</div>
       <div style="display:grid;gap:6px">
-        ${[['Strategy Performance', b.strategy, 20], ['Signal Quality', b.signal, 20], ['Freshness', b.freshness, 20], ['Forward Performance', b.forward, 10], ['Consensus', b.consensus, 10], ['No Conflict', b.noConflict, 10]].map(([label, val, weight]) => {
+        ${[['Strategy Performance', b.strategy, 25], ['Signal Quality', b.signal, 20], ['Freshness', b.freshness, 15], ['Forward Performance', b.forward, 15], ['Consensus', b.consensus, 15], ['No Conflict', b.noConflict, 10]].map(([label, val, weight]) => {
           const v = val || 0;
           const c = v >= 70 ? '#22c55e' : v >= 45 ? '#eab308' : '#ef4444';
           return `<div style="display:flex;align-items:center;gap:8px"><span style="width:130px;font-size:11px;color:#94a3b8;text-align:right">${label} <span style="color:#475569">(${weight}%)</span></span>${bar(v, c)}<span style="width:30px;font-size:12px;font-weight:600;color:${c}">${Math.round(v)}</span></div>`;
         }).join('')}
       </div>
+      ${(b.livePnlMult && b.livePnlMult !== 100) || (b.dirPenalty && b.dirPenalty !== 100) ? `
+      <div style="margin-top:10px;border-top:1px solid #334155;padding-top:10px">
+        <div style="font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">Score Multipliers</div>
+        ${b.livePnlMult && b.livePnlMult !== 100 ? `<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+          <span style="width:130px;font-size:11px;color:#94a3b8;text-align:right">PnL Momentum</span>
+          <div style="flex:1;display:flex;align-items:center;gap:6px">
+            <span style="font-size:13px;font-weight:700;color:${b.livePnlMult > 100 ? '#22c55e' : '#ef4444'}">${b.livePnlMult > 100 ? '+' : ''}${b.livePnlMult - 100}%</span>
+            <span style="font-size:10px;color:${b.livePnlMult > 100 ? '#86efac' : '#fca5a5'}">${b.livePnlReason || ''}</span>
+          </div>
+        </div>` : ''}
+        ${b.dirPenalty && b.dirPenalty !== 100 ? `<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+          <span style="width:130px;font-size:11px;color:#94a3b8;text-align:right">Regime Bias</span>
+          <div style="flex:1;display:flex;align-items:center;gap:6px">
+            <span style="font-size:13px;font-weight:700;color:${b.dirPenalty > 100 ? '#22c55e' : '#ef4444'}">${b.dirPenalty > 100 ? '+' : ''}${b.dirPenalty - 100}%</span>
+            <span style="font-size:10px;color:${b.dirPenalty > 100 ? '#86efac' : '#fca5a5'}">${b.dirPenaltyReason || ''}</span>
+          </div>
+        </div>` : ''}
+      </div>` : ''}
     </div>`;
 
     // System Consensus Panel
