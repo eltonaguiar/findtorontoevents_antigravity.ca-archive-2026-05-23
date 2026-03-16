@@ -35,6 +35,16 @@ from indicators import (
     volume_ratio, rolling_correlation,
 )
 
+try:
+    from multi_tf import confirm_direction, adjust_tp_sl
+    _HAS_MULTI_TF = True
+except ImportError:
+    try:
+        from alpha_engine.multi_tf import confirm_direction, adjust_tp_sl
+        _HAS_MULTI_TF = True
+    except ImportError:
+        _HAS_MULTI_TF = False
+
 RESEARCH_COHORT = "2026-03-16"
 
 
@@ -81,6 +91,61 @@ def _buy_pick(strategy: str, symbol: str, price: float, tp: float, sl: float,
         "timestamp": _now_iso(),
         "research_cohort": RESEARCH_COHORT,
     }
+
+
+def _enhance_pick(pick: dict, data: dict) -> dict:
+    """Apply Phase 2 enhancements: multi-TF confirmation + confidence-weighted TP/SL."""
+    # Multi-TF confirmation
+    if _HAS_MULTI_TF:
+        try:
+            symbol = pick.get("symbol", "")
+            direction = pick.get("signal_type", "BUY")
+            timeframe = pick.get("timeframe", "1h")
+            result = confirm_direction(symbol, direction, timeframe, htf_data=None)
+            pick["htf_confirmed"] = result["confirmed"]
+            pick["htf_trend"] = result["htf_trend"]
+
+            if result["tp_adjustment"] != 1.0 or result["sl_adjustment"] != 1.0:
+                entry = pick["entry_price"]
+                new_tp, new_sl = adjust_tp_sl(entry, pick["take_profit"], pick["stop_loss"],
+                                               direction, result["tp_adjustment"], result["sl_adjustment"])
+                pick["take_profit"] = round(new_tp, 8)
+                pick["stop_loss"] = round(new_sl, 8)
+        except Exception:
+            pass
+
+    # Confidence-weighted TP/SL
+    try:
+        conf = pick.get("confidence", 0.5)
+        entry = pick.get("entry_price", 0)
+        tp = pick.get("take_profit", 0)
+        sl = pick.get("stop_loss", 0)
+        if entry and tp and sl:
+            conf_factor = 0.7 + (conf * 0.6)
+            conf_factor = max(0.85, min(1.15, conf_factor))
+            direction = pick.get("signal_type", "BUY")
+            is_long = direction in ("BUY", "LONG")
+            if is_long:
+                pick["take_profit"] = round(entry + (tp - entry) * conf_factor, 8)
+                pick["stop_loss"] = round(entry - (entry - sl) / conf_factor, 8)
+            else:
+                pick["take_profit"] = round(entry - (entry - tp) * conf_factor, 8)
+                pick["stop_loss"] = round(entry + (sl - entry) / conf_factor, 8)
+    except Exception:
+        pass
+
+    # Recalculate R:R
+    try:
+        entry = pick["entry_price"]
+        new_tp = pick["take_profit"]
+        new_sl = pick["stop_loss"]
+        reward = abs(new_tp - entry)
+        risk = abs(entry - new_sl)
+        pick["risk_reward"] = round(reward / risk, 2) if risk > 0 else 0
+    except Exception:
+        pass
+
+    return pick
 
 
 def _atr_levels(close: pd.Series, high: pd.Series, low: pd.Series,
@@ -146,21 +211,21 @@ def vwap_trend_bounce(data: dict[str, pd.DataFrame],
             if cur_ema21 > cur_ema50 and cur_close > prev_close and cur_close > cur_vwap:
                 price, tp, sl, atr_v = _atr_levels(close, high, low, 3.0, 1.5, "BUY")
                 conf = 0.65 + min(0.05, (cur_ema21 - cur_ema50) / cur_ema50 * 10)
-                results.append(_buy_pick(
+                results.append(_enhance_pick(_buy_pick(
                     "vwap_trend_bounce", symbol, price, tp, sl,
                     min(conf, 0.70), f"VWAP bounce in uptrend, EMA21>50, vol_ratio={cur_vol_r:.1f}",
                     rsi_val=rsi_val, atr_val=atr_v, vol_ratio=cur_vol_r,
-                ))
+                ), data))
             # Downtrend bounce (SELL)
             elif cur_ema21 < cur_ema50 and cur_close < prev_close and cur_close < cur_vwap:
                 price, tp, sl, atr_v = _atr_levels(close, high, low, 3.0, 1.5, "SELL")
                 conf = 0.65 + min(0.05, (cur_ema50 - cur_ema21) / cur_ema50 * 10)
-                results.append(_buy_pick(
+                results.append(_enhance_pick(_buy_pick(
                     "vwap_trend_bounce", symbol, price, tp, sl,
                     min(conf, 0.70), f"VWAP rejection in downtrend, EMA21<50, vol_ratio={cur_vol_r:.1f}",
                     rsi_val=rsi_val, atr_val=atr_v, vol_ratio=cur_vol_r,
                     signal_type="SELL",
-                ))
+                ), data))
         except Exception:
             continue
     return results
@@ -213,11 +278,11 @@ def hoffman_ema_irb(data: dict[str, pd.DataFrame],
                     price, tp, sl, atr_v = _atr_levels(close, high, low, 2.5, 1.5, "BUY")
                     rsi_val = float(rsi(close, 14).iloc[-1])
                     vol_r = float(volume_ratio(volume, 20).iloc[-1])
-                    results.append(_buy_pick(
+                    results.append(_enhance_pick(_buy_pick(
                         "hoffman_ema_irb", symbol, price, tp, sl,
                         0.62, f"Hoffman IRB: EMA 3>5>18, retracement={retracement:.0%}",
                         rsi_val=rsi_val, atr_val=atr_v, vol_ratio=vol_r,
-                    ))
+                    ), data))
 
             # Bearish IRB
             bearish_aligned = e3 < e5 < e18
@@ -228,12 +293,12 @@ def hoffman_ema_irb(data: dict[str, pd.DataFrame],
                     price, tp, sl, atr_v = _atr_levels(close, high, low, 2.5, 1.5, "SELL")
                     rsi_val = float(rsi(close, 14).iloc[-1])
                     vol_r = float(volume_ratio(volume, 20).iloc[-1])
-                    results.append(_buy_pick(
+                    results.append(_enhance_pick(_buy_pick(
                         "hoffman_ema_irb", symbol, price, tp, sl,
                         0.62, f"Hoffman IRB bearish: EMA 3<5<18, retracement={retracement:.0%}",
                         rsi_val=rsi_val, atr_val=atr_v, vol_ratio=vol_r,
                         signal_type="SELL",
-                    ))
+                    ), data))
         except Exception:
             continue
     return results
@@ -301,11 +366,11 @@ def statistical_pairs_zscore(data: dict[str, pd.DataFrame],
             )
             rsi_val = float(rsi(df_t["close"], 14).iloc[-1])
             conf = 0.70 + min(0.05, (abs(cur_z) - 2.0) * 0.025)
-            results.append(_buy_pick(
+            results.append(_enhance_pick(_buy_pick(
                 "statistical_pairs_zscore", target_sym, price, tp, sl,
                 min(conf, 0.75), reason,
                 rsi_val=rsi_val, atr_val=atr_v,
-            ))
+            ), data))
         except Exception:
             continue
     return results
@@ -362,11 +427,11 @@ def supply_demand_zone(data: dict[str, pd.DataFrame],
                         if zone_low <= cur_close <= zone_high and cur_vol_r > 1.0:
                             price, tp, sl, atr_v = _atr_levels(close, high, low, 2.5, 1.5, "BUY")
                             rsi_val = float(rsi(close, 14).iloc[-1])
-                            results.append(_buy_pick(
+                            results.append(_enhance_pick(_buy_pick(
                                 "supply_demand_zone", symbol, price, tp, sl,
                                 0.60, f"Price at demand zone (bar {i}), vol_ratio={cur_vol_r:.1f}",
                                 rsi_val=rsi_val, atr_val=atr_v, vol_ratio=cur_vol_r,
-                            ))
+                            ), data))
                             break
 
                     # Bearish engulfing / large red = supply zone origin
@@ -377,12 +442,12 @@ def supply_demand_zone(data: dict[str, pd.DataFrame],
                         if zone_low_s <= cur_close <= zone_high_s and cur_vol_r > 1.0:
                             price, tp, sl, atr_v = _atr_levels(close, high, low, 2.5, 1.5, "SELL")
                             rsi_val = float(rsi(close, 14).iloc[-1])
-                            results.append(_buy_pick(
+                            results.append(_enhance_pick(_buy_pick(
                                 "supply_demand_zone", symbol, price, tp, sl,
                                 0.58, f"Price at supply zone (bar {i}), vol_ratio={cur_vol_r:.1f}",
                                 rsi_val=rsi_val, atr_val=atr_v, vol_ratio=cur_vol_r,
                                 signal_type="SELL",
-                            ))
+                            ), data))
                             break
                 except (IndexError, KeyError):
                     continue
@@ -439,11 +504,11 @@ def three_white_soldiers_rsi(data: dict[str, pd.DataFrame],
             price, tp, sl, atr_v = _atr_levels(close, high, low, 3.0, 1.5, "BUY")
             rsi_now = float(rsi_vals.iloc[-1])
             vol_r = float(volume_ratio(volume, 20).iloc[-1])
-            results.append(_buy_pick(
+            results.append(_enhance_pick(_buy_pick(
                 "three_white_soldiers_rsi", symbol, price, tp, sl,
                 0.83, f"3 White Soldiers from RSI={rsi_start:.0f} oversold",
                 rsi_val=rsi_now, atr_val=atr_v, vol_ratio=vol_r,
-            ))
+            ), data))
         except Exception:
             continue
     return results
@@ -494,11 +559,11 @@ def bearish_engulfing_reversal(data: dict[str, pd.DataFrame],
 
             price, tp, sl, atr_v = _atr_levels(close, high, low, 2.0, 1.0, "BUY")
             vol_r = float(volume_ratio(volume, 20).iloc[-1])
-            results.append(_buy_pick(
+            results.append(_enhance_pick(_buy_pick(
                 "bearish_engulfing_reversal", symbol, price, tp, sl,
                 0.76, f"Bearish engulfing reversal buy, RSI={cur_rsi:.0f} oversold",
                 rsi_val=cur_rsi, atr_val=atr_v, vol_ratio=vol_r,
-            ))
+            ), data))
         except Exception:
             continue
     return results
@@ -560,11 +625,11 @@ def golden_confluence_swing(data: dict[str, pd.DataFrame],
             if cond_trend:
                 reasons.append("EMA21>50")
 
-            results.append(_buy_pick(
+            results.append(_enhance_pick(_buy_pick(
                 "golden_confluence_swing", symbol, price, tp, sl,
                 min(conf, 0.723), f"Golden confluence {score}/4: {', '.join(reasons)}",
                 timeframe="4h", rsi_val=cur_rsi, atr_val=atr_v, vol_ratio=cur_vol_r,
-            ))
+            ), data))
         except Exception:
             continue
     return results
@@ -613,11 +678,11 @@ def vwap_rsi_institutional(data: dict[str, pd.DataFrame],
 
             price, tp, sl, atr_v = _atr_levels(close, high, low, 2.5, 1.5, "BUY")
             vol_r = float(volume_ratio(volume, 20).iloc[-1])
-            results.append(_buy_pick(
+            results.append(_enhance_pick(_buy_pick(
                 "vwap_rsi_institutional", symbol, price, tp, sl,
                 0.72, f"Institutional dip: VWAP dist={vwap_dist:.3%}, RSI14={cur_rsi14:.0f}/RSI21={cur_rsi21:.0f}/RSI50={cur_rsi50:.0f}",
                 rsi_val=cur_rsi14, atr_val=atr_v, vol_ratio=vol_r,
-            ))
+            ), data))
         except Exception:
             continue
     return results
@@ -673,12 +738,12 @@ def rsi_weighted_pairs_arb(data: dict[str, pd.DataFrame],
                     df_a["close"], df_a["high"], df_a["low"], 2.0, 1.0, "BUY"
                 )
                 conf = 0.75 + min(0.07, (abs(cur_z) - 2.0) * 0.035)
-                results.append(_buy_pick(
+                results.append(_enhance_pick(_buy_pick(
                     "rsi_weighted_pairs_arb", sym_a, price, tp, sl,
                     min(conf, 0.82),
                     f"RSI-weighted pairs: z={cur_z:.2f}, RSI({sym_a})={rsi_a:.0f}, corr={cur_corr:.2f}",
                     rsi_val=rsi_a, atr_val=atr_v,
-                ))
+                ), data))
 
             # Z > 2: B undervalued, check RSI of B
             elif cur_z > 2.0 and rsi_b < 35:
