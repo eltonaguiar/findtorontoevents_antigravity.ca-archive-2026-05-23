@@ -809,6 +809,8 @@ function updateEvoStats(engineData, picks) {
 async function loadData() {
   loadPersistedState();
   const engineData = {};
+  // Primary: newer actively-updated files from DNA/mutation pipeline
+  // Fallback: original engine files (stale since Mar 9 but may have historical data)
   const files = {
     genesis: 'gp_active_picks.json',
     atlas: 'mape_active_picks.json',
@@ -816,11 +818,35 @@ async function loadData() {
     legion: 'ensemble_active_picks.json',
     phoenix: 'failure_evolved_picks.json'
   };
+  const liveFiles = {
+    genesis: 'dna_winner_picks.json',
+    atlas: 'mega_mutation_picks.json',
+    nexus: 'confluence_mutation_picks.json',
+    legion: 'battleground_mutation_picks.json',
+    phoenix: 'momentum_scalp_picks.json'
+  };
 
-  const results = await Promise.all([
-    ...ENGINES.map(e => fetchData(files[e])),
-    fetchData('universal_picks.json')
+  // Fetch both old and new files in parallel
+  const [oldResults, liveResults] = await Promise.all([
+    Promise.all(ENGINES.map(e => fetchData(files[e]))),
+    Promise.all(ENGINES.map(e => fetchData(liveFiles[e])))
   ]);
+  // Prefer live data, fall back to old engine files
+  const results = ENGINES.map((e, i) => {
+    const live = liveResults[i];
+    const old = oldResults[i];
+    if (live && live.picks && live.picks.length > 0) {
+      // Merge metadata for dashboard cards
+      live.status = 'active';
+      live.last_run = live.metadata?.timestamp || live.generated_at || live.timestamp;
+      live.best_fitness = live.metadata?.total_mutations || live.best_fitness || (live.picks ? live.picks.length : 0);
+      live.picks_count = live.picks ? live.picks.length : 0;
+      return live;
+    }
+    return old;
+  });
+  // Also fetch universal picks
+  const universalData = await fetchData('universal_picks.json');
 
   ENGINES.forEach((e, i) => {
     engineData[e] = results[i];
@@ -838,9 +864,8 @@ async function loadData() {
 
   // If no per-engine picks, fall back to universal
   if (allPicks.length === 0) {
-    const universal = results[5];
-    if (universal) {
-      const uPicks = universal.picks || universal.picks_by_engine;
+    if (universalData) {
+      const uPicks = universalData.picks || universalData.picks_by_engine;
       if (Array.isArray(uPicks)) {
         allPicks = uPicks;
       } else if (uPicks && typeof uPicks === 'object') {
