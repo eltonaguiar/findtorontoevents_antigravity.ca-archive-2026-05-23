@@ -1038,6 +1038,21 @@ def aggregate() -> List[Dict]:
     conflicts: List[Dict] = []
     now_iso = dt.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
 
+    # ── LuxAlgo SHORT bias guard (Mar 16 2026) ──
+    # LuxAlgo keeps firing SELL signals during uptrends (12/13 active picks SELL).
+    # Pre-compute direction distribution across ALL luxalgo picks before the consensus loop.
+    _LUXALGO_BIAS_FACTOR = 1.0  # default: no penalty
+    _lux_all = [pick for entries in picks_by_symbol.values()
+                for sys_name, pick in entries if sys_name == "luxalgo_filters"]
+    if len(_lux_all) > 5:
+        _lux_sell = sum(1 for p in _lux_all if p.get("direction") in ("SHORT", "SELL"))
+        _lux_sell_pct = _lux_sell / len(_lux_all)
+        if _lux_sell_pct > 0.8 or (1 - _lux_sell_pct) > 0.8:
+            _LUXALGO_BIAS_FACTOR = 0.3
+            _bias_dir = "SELL/SHORT" if _lux_sell_pct > 0.8 else "BUY/LONG"
+            print(f"  [LUXALGO BIAS GUARD] {_lux_sell}/{len(_lux_all)} picks are {_bias_dir} "
+                  f"({_lux_sell_pct*100:.0f}%) — direction-biased, vote weight reduced to 30%")
+
     # ── Beta Confluence Scorer: build market context ONCE ──
     _beta_scorer_inst = None
     _beta_market_ctx = None
@@ -1072,6 +1087,9 @@ def aggregate() -> List[Dict]:
             sys_closed = _sys_info.get("closed_trades", 0) if _sys_info else 0
             if sys_closed < 10:
                 _vote_wt *= 0.3  # heavily discount unproven systems
+            # LuxAlgo SHORT bias guard: reduce influence when direction-biased
+            if s == "luxalgo_filters" and _LUXALGO_BIAS_FACTOR < 1.0:
+                _vote_wt *= _LUXALGO_BIAS_FACTOR
             return _vote_wt
 
         if _HAS_DYNAMIC_TRUST:

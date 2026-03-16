@@ -945,9 +945,11 @@ function renderLeaderboardSorted() {
   tbody.innerHTML = sorted.map((s, i) => {
     const wrColor = s.wr > 55 ? 'var(--green)' : s.wr >= 45 ? 'var(--yellow)' : 'var(--red)';
     const wrBg = s.wr > 55 ? 'rgba(34,197,94,0.08)' : s.wr >= 45 ? 'rgba(234,179,8,0.08)' : 'rgba(239,68,68,0.08)';
-    const statusLabel = s.wr > 55 ? '<span style="color:var(--green);font-weight:600">&#10003; Strong</span>'
-      : s.wr >= 45 ? '<span style="color:var(--yellow);font-weight:600">&#9679; Neutral</span>'
-      : '<span style="color:var(--red);font-weight:600">&#9888; Review</span>';
+    // Small-sample warning: consensus trades < 10 means WR is unreliable
+    const sampleWarning = s.total < 10 ? ' <span title="Small sample — WR unreliable with fewer than 10 consensus trades" style="color:var(--yellow);font-size:10px;cursor:help">&#9888; small sample</span>' : '';
+    const statusLabel = s.wr > 55 ? `<span style="color:var(--green);font-weight:600">&#10003; Strong</span>${sampleWarning}`
+      : s.wr >= 45 ? `<span style="color:var(--yellow);font-weight:600">&#9679; Neutral</span>${sampleWarning}`
+      : `<span style="color:var(--red);font-weight:600">&#9888; Review</span>${sampleWarning}`;
     const pnlCls = s.cumPnl >= 0 ? 'pnl-pos' : 'pnl-neg';
     const avgCls = s.avgPnl >= 0 ? 'pnl-pos' : 'pnl-neg';
     const SYS_LINKS = {

@@ -1754,7 +1754,7 @@ const colTips = {
   'symbol': 'Trading pair / ticker symbol (e.g. BTCUSDT, EURUSD). Across 1000+ closed trades: BTC and XRP are the most profitable symbols. ETH has mixed results (good for Keltner, bad for RSI recovery). AVAX works well for short trades.',
   'direction': 'LONG = expecting price rise. SHORT = expecting price drop. DATA INSIGHT (Mar 15 2026): LONGs are 93.5% WR with +1.90% median in the current regime. SHORTs are 27.8% WR — only GALA SHORT and specialized Alpha Engine shorts are working.',
   'asset_class': 'Asset type: CRYPTO, FOREX, or EQUITY. INSIGHT: Crypto has the most data (73+ picks tracked). Forex strategies are mostly failing (0% WR on London Breakout, seasonal rotation). Equity picks (SPY, QQQ) are marginal.',
-  'source_system': 'Which trading engine generated this pick. PROVEN SYSTEMS: battleground (62.3% WR, 239 trades, +$586), deep_value_engine (100% WR, 11 trades, +$751). FAILING: crypto_winners (0% WR), luxalgo_filters (15.8% WR), kimi_live_signals (0% WR, 3 trades).',
+  'source_system': 'Which trading engine generated this pick. PROVEN SYSTEMS: battleground (62.3% WR, 239 trades, +$586), deep_value_engine (100% WR, 11 trades, +$751). FAILING: crypto_winners (0% WR), luxalgo_filters (39.6% WR on 91 trades — below breakeven, SHORT-biased), kimi_live_signals (0% WR, 3 trades).',
   'strategy': 'Strategy algorithm name. Look for the insight badge next to it: gold star = statistically proven edge (walk-forward validated), red skull = 0% WR dead strategy, orange warning = overfit risk or KIMI solo. Hover the badge for details with trade counts and win rates.',
   'trade_timeframe': 'TF = Trade timeframe / expected hold period. S=Scalp (<4h), I=Intraday (4-24h), W=Swing (1-7d), P=Position (7d+). INSIGHT: A SCALP short and SWING long on the same symbol are NOT conflicts — they can coexist on different time horizons. The conflict checker now accounts for this.',
   'entry_price': 'Entry = Price at which the position was opened. INSIGHT: Entry timing matters more than direction. Our data shows identical strategies winning at lower entries and losing at higher entries (Rule 6 in conflict lessons).',
@@ -2765,7 +2765,7 @@ function renderPicks() {
     const WARN_STRATS = {'hurst_regime_adaptive': {trades:5, note:'Only 5 trades — insufficient sample. Monitor closely.'}};
     const OVERFIT_STRATS = ['drawdown_recovery_rsi']; // 100% train -> 16.7% OOS
     const KILL_SYSTEMS = ['crypto_winners'];
-    const WEAK_SYSTEMS = {'luxalgo_filters': {wr:15.8, trades:19, note:'15.8% WR on 19 trades. Bad but non-zero. Monitor.'}};
+    const WEAK_SYSTEMS = {'luxalgo_filters': {wr:39.6, trades:91, note:'39.6% WR on 91 trades (36W/55L). Below breakeven — monitor. Previously shown as 15.8% from a stale 19-trade snapshot.'}};
     // ETH-specific: RSI recovery works on BTC (80% WR) but FAILS on ETH (6.2% WR)
     const ETH_TRAP = strat.includes('drawdown_recovery_rsi') && (p.symbol||'').toUpperCase().includes('ETH');
 
