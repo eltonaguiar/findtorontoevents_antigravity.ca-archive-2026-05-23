@@ -107,8 +107,86 @@ def _normalize_symbol(sym: str) -> str:
 
 
 # ── Live price enrichment for active picks ──
+def _fetch_prices_with_failover(crypto_symbols: set) -> dict:
+    """Fetch prices from multiple APIs with failover. Returns {SYMBOL: price}."""
+    prices = {}
+
+    # 1. Try Binance (fastest, most complete)
+    for base in ("https://api.binance.com", "https://api.binance.us"):
+        try:
+            url = f"{base}/api/v3/ticker/price"
+            req = urllib.request.Request(url, headers={"User-Agent": "AuditDashboard/1.0"})
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                data = json.loads(resp.read())
+            for item in data:
+                s = item.get("symbol", "")
+                if s in crypto_symbols:
+                    prices[s] = float(item["price"])
+            if prices:
+                log.info("Fetched %d/%d live prices from %s", len(prices), len(crypto_symbols), base)
+                return prices
+        except Exception as e:
+            log.warning("Binance %s failed: %s", base, e)
+
+    # 2. Fallback: CoinGecko (free, no auth needed)
+    try:
+        # Map USDT symbols to CoinGecko IDs
+        _CG_MAP = {
+            "BTCUSDT": "bitcoin", "ETHUSDT": "ethereum", "SOLUSDT": "solana",
+            "BNBUSDT": "binancecoin", "XRPUSDT": "ripple", "DOGEUSDT": "dogecoin",
+            "ADAUSDT": "cardano", "AVAXUSDT": "avalanche-2", "DOTUSDT": "polkadot",
+            "LINKUSDT": "chainlink", "MATICUSDT": "matic-network", "LTCUSDT": "litecoin",
+            "NEARUSDT": "near", "ATOMUSDT": "cosmos", "APTUSDT": "aptos",
+            "ARBUSDT": "arbitrum", "OPUSDT": "optimism", "SUIUSDT": "sui",
+            "TRXUSDT": "tron", "SHIBUSDT": "shiba-inu", "PEPEUSDT": "pepe",
+            "RENDERUSDT": "render-token", "FETUSDT": "fetch-ai", "INJUSDT": "injective-protocol",
+            "FILUSDT": "filecoin", "GALAUSDT": "gala", "WLDUSDT": "worldcoin-wld",
+        }
+        needed_ids = []
+        id_to_sym = {}
+        for sym in crypto_symbols:
+            cg_id = _CG_MAP.get(sym)
+            if cg_id:
+                needed_ids.append(cg_id)
+                id_to_sym[cg_id] = sym
+        if needed_ids:
+            ids_str = ",".join(needed_ids[:50])  # CoinGecko limit
+            url = f"https://api.coingecko.com/api/v3/simple/price?ids={ids_str}&vs_currencies=usd"
+            req = urllib.request.Request(url, headers={"User-Agent": "AuditDashboard/1.0"})
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                data = json.loads(resp.read())
+            for cg_id, price_data in data.items():
+                sym = id_to_sym.get(cg_id)
+                if sym and "usd" in price_data:
+                    prices[sym] = float(price_data["usd"])
+            if prices:
+                log.info("Fetched %d prices from CoinGecko (fallback)", len(prices))
+                return prices
+    except Exception as e:
+        log.warning("CoinGecko fallback failed: %s", e)
+
+    # 3. Last resort: Binance data-api (vision endpoint, usually not geo-blocked)
+    try:
+        url = "https://data-api.binance.vision/api/v3/ticker/price"
+        req = urllib.request.Request(url, headers={"User-Agent": "AuditDashboard/1.0"})
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            data = json.loads(resp.read())
+        for item in data:
+            s = item.get("symbol", "")
+            if s in crypto_symbols:
+                prices[s] = float(item["price"])
+        if prices:
+            log.info("Fetched %d prices from Binance data-api (last resort)", len(prices))
+            return prices
+    except Exception as e:
+        log.warning("Binance data-api failed: %s", e)
+
+    log.error("ALL price APIs failed — no live prices available")
+    return prices
+
+
 def _enrich_live_pnl(picks: list) -> list:
-    """Fetch current prices from Binance and compute unrealized PnL for active picks."""
+    """Fetch current prices from multiple APIs and compute unrealized PnL for active picks."""
     if not picks:
         return picks
 
@@ -122,20 +200,8 @@ def _enrich_live_pnl(picks: list) -> list:
     if not crypto_symbols:
         return picks
 
-    # Batch fetch from Binance ticker API (single request for all symbols)
-    prices = {}
-    try:
-        url = "https://api.binance.com/api/v3/ticker/price"
-        req = urllib.request.Request(url, headers={"User-Agent": "AuditDashboard/1.0"})
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            data = json.loads(resp.read())
-        for item in data:
-            s = item.get("symbol", "")
-            if s in crypto_symbols:
-                prices[s] = float(item["price"])
-        log.info("Fetched %d/%d live prices from Binance", len(prices), len(crypto_symbols))
-    except Exception as e:
-        log.warning("Binance price fetch failed (PnL will be stale): %s", e)
+    prices = _fetch_prices_with_failover(crypto_symbols)
+    if not prices:
         return picks
 
     # Enrich each pick with live PnL
