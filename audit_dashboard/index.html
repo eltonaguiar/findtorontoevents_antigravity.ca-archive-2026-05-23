@@ -1278,67 +1278,29 @@ async function fetchStockPrices(picks) {
   // Fetch prices from APIs with fallback
   let priceMap = {}; // original symbol -> price
 
-  const stockApis = [
-    {
-      name: 'FinancialModelingPrep',
-      fetch: async (syms) => {
-        const map = {};
-        // Batch in groups of 5 for free tier
-        for (let i = 0; i < syms.length; i += 5) {
-          const batch = syms.slice(i, i + 5).join(',');
-          try {
-            const r = await fetch(`https://financialmodelingprep.com/api/v3/quote-short/${batch}?apikey=iF4K10WedJZINDhUWGXlGAiA57rn4sRD`, {signal: AbortSignal.timeout(8000)}).catch(() => null);
-            if (!r || !r.ok) continue;
-            const data = await r.json();
-            if (Array.isArray(data)) {
-              for (const item of data) {
-                if (item.symbol && item.price > 0) {
-                  const origSym = symbolMap[item.symbol] || item.symbol;
-                  map[origSym] = item.price;
-                }
-              }
-            }
-          } catch(e) { console.warn(`[STOCKS] FMP batch failed:`, e.message); }
-        }
-        return map;
+  // FMP stable/profile endpoint (free tier, CORS-enabled, one symbol at a time)
+  const FMP_KEY = 'iF4K10WedJZINDhUWGXlGAiA57rn4sRD';
+  try {
+    const results = await Promise.allSettled(uniqueSymbols.map(async sym => {
+      const r = await fetch(`https://financialmodelingprep.com/stable/profile?symbol=${sym}&apikey=${FMP_KEY}`, {signal: AbortSignal.timeout(10000)});
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const data = await r.json();
+      if (Array.isArray(data) && data[0] && data[0].price > 0) {
+        const origSym = symbolMap[data[0].symbol] || symbolMap[sym] || sym;
+        return {sym: origSym, price: data[0].price};
       }
-    },
-    {
-      name: 'AlphaVantage',
-      fetch: async (syms) => {
-        const map = {};
-        // Alpha Vantage free tier: 1 symbol at a time, 5/min limit
-        const limited = syms.slice(0, 5);
-        for (const sym of limited) {
-          try {
-            const r = await fetch(`https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol=${sym}&apikey=demo`, {signal: AbortSignal.timeout(8000)});
-            if (!r.ok) continue;
-            const data = await r.json();
-            const quote = data['Global Quote'];
-            if (quote && quote['05. price']) {
-              const price = parseFloat(quote['05. price']);
-              if (price > 0) {
-                const origSym = symbolMap[sym] || sym;
-                map[origSym] = price;
-              }
-            }
-          } catch(e) { console.warn(`[STOCKS] AlphaVantage failed for ${sym}:`, e.message); }
-        }
-        return map;
+      return null;
+    }));
+    for (const r of results) {
+      if (r.status === 'fulfilled' && r.value) {
+        priceMap[r.value.sym] = r.value.price;
       }
     }
-  ];
-
-  for (const api of stockApis) {
-    try {
-      priceMap = await api.fetch(uniqueSymbols);
-      if (Object.keys(priceMap).length > 0) {
-        console.log(`[STOCKS] Got ${Object.keys(priceMap).length} prices from ${api.name}`);
-        break;
-      }
-    } catch(e) {
-      console.warn(`[STOCKS] ${api.name} failed:`, e.message);
+    if (Object.keys(priceMap).length > 0) {
+      console.log(`[STOCKS] Got ${Object.keys(priceMap).length} prices from FMP stable/profile`);
     }
+  } catch(e) {
+    console.warn(`[STOCKS] FMP stable/profile failed:`, e.message);
   }
 
   if (!Object.keys(priceMap).length) return 0;
@@ -7208,16 +7170,25 @@ function renderAIBattle() {
     const priceData = results[agents.length] || [];
     const livePrices = {};
     priceData.forEach(t => { livePrices[t.symbol] = parseFloat(t.price); });
-    // Fetch stock/equity prices via FMP for non-crypto symbols
+    // Fetch stock/equity prices via FMP stable/profile for non-crypto symbols
     try {
       const allPicks = agents.map((a, i) => normalizePicks(results[i], a.parser)).flat();
       const stockSymbols = [...new Set(allPicks.map(p => p.symbol).filter(s => s && !s.endsWith('USDT') && !s.endsWith('BUSD') && !s.endsWith('PERP') && !s.includes('BTC') && !s.includes('ETH') && !livePrices[s]))];
-      // Map futures symbols: SI=F -> SI
       const fmpMap = {}; stockSymbols.forEach(s => { const clean = s.replace('=F', '').replace('-USD', ''); fmpMap[clean] = s; });
       const fmpSyms = Object.keys(fmpMap);
       if (fmpSyms.length > 0) {
-        const fmpResp = await fetch(`https://financialmodelingprep.com/api/v3/quote-short/${fmpSyms.join(',')}?apikey=iF4K10WedJZINDhUWGXlGAiA57rn4sRD`, {signal: AbortSignal.timeout(8000)});
-        if (fmpResp.ok) { const fmpData = await fmpResp.json(); fmpData.forEach(d => { const origSym = fmpMap[d.symbol] || d.symbol; livePrices[origSym] = d.price; }); }
+        const FMP_KEY = 'iF4K10WedJZINDhUWGXlGAiA57rn4sRD';
+        const fmpResults = await Promise.allSettled(fmpSyms.map(async sym => {
+          const r = await fetch(`https://financialmodelingprep.com/stable/profile?symbol=${sym}&apikey=${FMP_KEY}`, {signal: AbortSignal.timeout(10000)});
+          if (!r.ok) return null;
+          const data = await r.json();
+          if (Array.isArray(data) && data[0] && data[0].price > 0) return {apiSym: data[0].symbol || sym, price: data[0].price};
+          return null;
+        }));
+        for (const r of fmpResults) {
+          if (r.status === 'fulfilled' && r.value) { const origSym = fmpMap[r.value.apiSym] || r.value.apiSym; livePrices[origSym] = r.value.price; }
+        }
+        console.log('[AI-BATTLE] FMP stock prices loaded for', fmpSyms.length, 'symbols');
       }
     } catch(e) { console.warn('FMP stock price fetch failed:', e); }
     let html = '';
@@ -7320,13 +7291,20 @@ function renderClaudeTopPicks() {
         try { priceResp = await fetch(`https://${h}/api/v3/ticker/price`, {signal: AbortSignal.timeout(8000)}); if (priceResp.ok) break; } catch(e) { priceResp = null; }
       }
       if (priceResp && priceResp.ok) { const allPrices = await priceResp.json(); allPrices.forEach(t => { if (symbols.includes(t.symbol)) livePrices[t.symbol] = parseFloat(t.price); }); }
-      // Fetch stock prices via FMP for non-crypto symbols missing from Binance
+      // Fetch stock prices via FMP stable/profile for non-crypto symbols missing from Binance
       const stockSyms = symbols.filter(s => !livePrices[s] && !s.endsWith('USDT') && !s.endsWith('BUSD'));
       if (stockSyms.length > 0) {
         try {
+          const FMP_KEY = 'iF4K10WedJZINDhUWGXlGAiA57rn4sRD';
           const fmpMap = {}; stockSyms.forEach(s => { const c = s.replace('=F','').replace('-USD',''); fmpMap[c] = s; });
-          const fr = await fetch(`https://financialmodelingprep.com/api/v3/quote-short/${Object.keys(fmpMap).join(',')}?apikey=iF4K10WedJZINDhUWGXlGAiA57rn4sRD`, {signal: AbortSignal.timeout(8000)});
-          if (fr.ok) { const fd = await fr.json(); fd.forEach(d => { livePrices[fmpMap[d.symbol] || d.symbol] = d.price; }); }
+          const fmpResults = await Promise.allSettled(Object.keys(fmpMap).map(async sym => {
+            const r = await fetch(`https://financialmodelingprep.com/stable/profile?symbol=${sym}&apikey=${FMP_KEY}`, {signal: AbortSignal.timeout(10000)});
+            if (!r.ok) return null;
+            const d = await r.json();
+            if (Array.isArray(d) && d[0] && d[0].price > 0) return {apiSym: d[0].symbol || sym, price: d[0].price};
+            return null;
+          }));
+          for (const r of fmpResults) { if (r.status === 'fulfilled' && r.value) { livePrices[fmpMap[r.value.apiSym] || r.value.apiSym] = r.value.price; } }
         } catch(e2) { console.warn('FMP stock prices failed:', e2); }
       }
     } catch(e) {}
