@@ -354,7 +354,7 @@ def map_to_alpha_schema(pick: dict, is_closed: bool) -> dict:
         "confidence": confidence,
         "ml_score": ml_score,
         "risk_reward": rr,
-        "reason": f"ML {pick.get('model_variant', 'enhanced')} | TF={pick.get('timeframe', '?')} | prob={prob:.3f}" if prob else f"ML enhanced prediction",
+        "reason": f"ML {pick.get('model_variant', 'enhanced')} | TF={pick.get('timeframe', '?')} | prob={float(prob) if prob else 0:.3f}" if prob else "ML enhanced prediction",
         "rsi_at_entry": None,
         "volume_ratio": None,
         "atr_at_entry": None,
