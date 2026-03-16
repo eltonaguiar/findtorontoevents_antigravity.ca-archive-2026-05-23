@@ -736,11 +736,13 @@ def predict_outcome(pick_data: dict) -> Tuple[float, bool]:
     rf_proba = rf_model.predict_proba(X_scaled)[:, 1][0]
     ensemble_proba = gbt_weight * gbt_proba + rf_weight * rf_proba
 
-    # Adaptive threshold: only block trades predicted WORSE than historical base rate
-    # If overall win rate is 42%, block trades with predicted win prob < 30%
-    # (i.e., trades predicted to be significantly worse than average)
+    # Adaptive threshold: only block trades predicted MUCH WORSE than average.
+    # The model is calibrated to the 42% base win rate, so predictions cluster
+    # in the 0.15-0.45 range. We use the model primarily for RANKING picks
+    # (higher prob = better), and only hard-block the worst predicted trades.
+    # Block threshold = 45% of base rate (~19% for 42% base) = very bottom tier
     base_rate = model_data.get("metrics", {}).get("train_win_rate", 0.42)
-    block_threshold = base_rate * 0.65  # Block if <65% of base rate (very conservative)
+    block_threshold = base_rate * 0.45
     should_trade = ensemble_proba >= block_threshold
     return float(ensemble_proba), bool(should_trade)
 
