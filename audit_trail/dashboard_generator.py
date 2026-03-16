@@ -565,10 +565,10 @@ JSON_PICK_SOURCES = [
     # ── Rapid Fire (NOW.py) — real-time 1h crypto scanner ──
     ("rapid_fire",           "rapid_fire_data/active_picks.json",                                 "rapid_fire_data/now_picks.json"),
     # ── Claude Gainer Short-Term — 1h/4h ML predictor ──
-    # NOTE: closed path removed — claude_pick_history.json contains the exact same 32 trades
-    # as claude_live_picks.json (loaded by the special claude_gainer handler at line ~839).
-    # Including both caused double-counting: +80.21% phantom PnL across 32 duplicate trades.
-    ("claude_gainer_st",     "claude_gainer_ml/tracker/short_term_active.json",                   None),
+    # NOTE: closed path now wired to short_term_closed.json — populated by resolve_pending_picks_json()
+    # in short_term_scanner.py each scan cycle. short_term_picks.json stores all 500+ history picks
+    # with outcome field; closed file contains only resolved (TP_HIT/SL_HIT/EXPIRED) picks.
+    ("claude_gainer_st",     "claude_gainer_ml/tracker/short_term_active.json",                   "claude_gainer_ml/tracker/short_term_closed.json"),
     # ── QuanEngine — quant prop-strategy scanner ──
     ("quan_engine",          "quan_engine/data/active_signals.json",                                 None),
     # ── Meme Scanner & Live Spike Trader (wired 2026-03-14, JSON exports from workflows) ──
@@ -3696,6 +3696,65 @@ def generate():
                 pick["forward_status"] = "NO_DATA: no closed picks found for this system/strategy"
                 pick["forward_pnl"] = 0
 
+    # ── ML Health monitoring ──
+    ml_health = []
+    try:
+        # 1. KIMI ML Ranker
+        kimi_weights_path = ROOT / "KIMI_RISEOFTHECLAW" / "data" / "ml_weights.json"
+        if kimi_weights_path.exists():
+            kimi_w = json.loads(kimi_weights_path.read_text(encoding="utf-8"))
+            ml_health.append({
+                "system": "KIMI ML Ranker",
+                "model_type": "RandomForest (200 trees)",
+                "mode": kimi_w.get("mode", "unknown"),
+                "cv_auc": kimi_w.get("cv_auc"),
+                "updated_at": kimi_w.get("updated_at", ""),
+                "status": "active" if kimi_w.get("mode") != "heuristic" else "heuristic_fallback",
+                "link": "https://findtorontoevents.ca/riseoftheclaw.html",
+            })
+
+        # 2. Alpha Engine ML Ranker
+        alpha_weights_path = ROOT / "alpha_engine" / "data" / "ml_weights.json"
+        if alpha_weights_path.exists():
+            alpha_w = json.loads(alpha_weights_path.read_text(encoding="utf-8"))
+            ml_health.append({
+                "system": "Alpha Engine ML Ranker",
+                "model_type": "XGBoost (300 trees)",
+                "mode": "ml" if alpha_w.get("model_trained") else "heuristic",
+                "updated_at": alpha_w.get("generated_at", ""),
+                "status": "active" if alpha_w.get("model_trained") else "heuristic_fallback",
+                "link": "https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/",
+            })
+
+        # 3. Claude Gainer ML
+        gainer_meta_path = ROOT / "claude_gainer_ml" / "models" / "training_meta.json"
+        if gainer_meta_path.exists():
+            gainer_m = json.loads(gainer_meta_path.read_text(encoding="utf-8"))
+            gainer_auc = (gainer_m.get("metrics") or {}).get("roc_auc", 0)
+            ml_health.append({
+                "system": "Claude Gainer ML",
+                "model_type": "RF+XGBoost Ensemble",
+                "mode": "ml",
+                "cv_auc": gainer_auc,
+                "updated_at": gainer_m.get("trained_at", ""),
+                "version": gainer_m.get("model_version", "?"),
+                "status": "active" if gainer_auc > 0.50 else "anti_predictive",
+                "link": "https://findtorontoevents.ca/updates/antigravity-ml-gainer.html",
+            })
+
+        # 4. ML Crypto Predictor (disabled)
+        ml_health.append({
+            "system": "ML Crypto Predictor",
+            "model_type": "RF+GBT+XGB Calibrated Ensemble",
+            "mode": "disabled",
+            "updated_at": "",
+            "status": "disabled",
+            "reason": "36.8% WR, -32% PnL",
+            "link": "",
+        })
+    except Exception as e:
+        log.warning("ML health collection failed: %s", e)
+
     payload = {
         "generated_at": now,
         "summary": {
@@ -3752,6 +3811,7 @@ def generate():
         "filter_events": filter_events,
         "regime_validation": regime_validation,
         "performance_alerts": perf_alerts,
+        "ml_health": ml_health,
     }
 
     # Write payload

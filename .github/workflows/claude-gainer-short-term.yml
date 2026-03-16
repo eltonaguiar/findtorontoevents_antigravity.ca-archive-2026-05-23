@@ -48,6 +48,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Include short_term_closed.json (resolved picks for audit dashboard)
           git add claude_gainer_ml/tracker/short_term_*.json || true
           if git diff --cached --quiet; then
             echo "No changes to commit"

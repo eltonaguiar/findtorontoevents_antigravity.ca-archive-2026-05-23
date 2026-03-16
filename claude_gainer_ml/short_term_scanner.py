@@ -906,6 +906,137 @@ def resolve_pending_picks():
         return {"resolved": 0}
 
 
+# ── JSON-based Resolution (no MySQL required) ────────────────────────────
+
+CLOSED_PICKS_FILE = TRACKER_DIR / "short_term_closed.json"
+
+
+def resolve_pending_picks_json():
+    """Resolve PENDING picks in short_term_picks.json against live Binance prices.
+
+    Works without MySQL — reads the JSON history file, fetches current prices
+    from Binance, evaluates TP/SL/expiry, updates outcomes in-place, and appends
+    newly resolved picks to short_term_closed.json for the audit dashboard.
+
+    Returns dict with resolved/tp/sl/expired counts.
+    """
+    if not PICKS_FILE.exists():
+        return {"resolved": 0}
+
+    try:
+        all_picks = json.loads(PICKS_FILE.read_text(encoding="utf-8"))
+    except Exception as e:
+        log.warning(f"[JSON resolver] Could not read picks file: {e}")
+        return {"resolved": 0}
+
+    pending = [p for p in all_picks if p.get("outcome") == "PENDING"]
+    if not pending:
+        return {"resolved": 0}
+
+    log.info(f"[JSON resolver] {len(pending)} PENDING picks to evaluate")
+
+    # Batch-fetch current prices for all unique symbols
+    symbols = list(set(p["symbol"] for p in pending))
+    prices = {}
+    for sym in symbols:
+        data = _fetch_json(f"https://api.binance.com/api/v3/ticker/price?symbol={sym}")
+        if data and "price" in data:
+            prices[sym] = float(data["price"])
+        else:
+            # Try mirror
+            for mirror in BINANCE_MIRRORS[1:]:
+                data = _fetch_json(f"{mirror}/api/v3/ticker/price?symbol={sym}")
+                if data and "price" in data:
+                    prices[sym] = float(data["price"])
+                    break
+
+    resolved = tp_hits = sl_hits = expired_count = 0
+    now = datetime.now(timezone.utc)
+    newly_closed = []
+
+    for pick in all_picks:
+        if pick.get("outcome") != "PENDING":
+            continue
+
+        symbol = pick["symbol"]
+        current = prices.get(symbol)
+        if current is None:
+            continue  # No price — leave as PENDING
+
+        entry = float(pick.get("entry_price", 0))
+        tp = float(pick.get("tp_price_1_5", 0))
+        sl = float(pick.get("sl_price", 0))
+        direction = pick.get("direction", "LONG")
+
+        # Parse scan time for expiry check
+        scan_str = pick.get("scan_time", "")
+        try:
+            scan_dt = datetime.fromisoformat(scan_str.replace(" ", "T"))
+            if scan_dt.tzinfo is None:
+                scan_dt = scan_dt.replace(tzinfo=timezone.utc)
+        except Exception:
+            scan_dt = now - timedelta(hours=999)
+
+        hours_elapsed = (now - scan_dt).total_seconds() / 3600
+        # 1h strategies expire after 12h, 4h strategies after 32h
+        tf = pick.get("timeframe", "4h")
+        max_hold = 12 if tf == "1h" else 32
+
+        outcome = None
+        pnl = 0.0
+
+        if entry > 0:
+            if direction == "LONG":
+                pnl = (current - entry) / entry * 100
+                if tp > 0 and current >= tp:
+                    outcome = "TP_HIT"
+                    tp_hits += 1
+                elif sl > 0 and current <= sl:
+                    outcome = "SL_HIT"
+                    sl_hits += 1
+                elif hours_elapsed >= max_hold:
+                    outcome = "EXPIRED"
+                    expired_count += 1
+            else:  # SHORT
+                pnl = (entry - current) / entry * 100
+                if tp > 0 and current <= tp:
+                    outcome = "TP_HIT"
+                    tp_hits += 1
+                elif sl > 0 and current >= sl:
+                    outcome = "SL_HIT"
+                    sl_hits += 1
+                elif hours_elapsed >= max_hold:
+                    outcome = "EXPIRED"
+                    expired_count += 1
+
+        if outcome:
+            pick["outcome"] = outcome
+            pick["pnl_pct"] = round(pnl, 4)
+            pick["actual_pnl_pct"] = round(pnl, 4)
+            pick["resolved_at"] = now.isoformat()
+            pick["exit_price"] = current
+            resolved += 1
+            newly_closed.append({**pick})
+
+    # Write updated picks back (outcomes now set)
+    PICKS_FILE.write_text(json.dumps(all_picks, indent=2, default=str), encoding="utf-8")
+
+    # Append newly closed picks to short_term_closed.json
+    if newly_closed:
+        existing_closed = []
+        if CLOSED_PICKS_FILE.exists():
+            try:
+                existing_closed = json.loads(CLOSED_PICKS_FILE.read_text(encoding="utf-8"))
+            except Exception:
+                pass
+        existing_closed.extend(newly_closed)
+        existing_closed = existing_closed[-2000:]  # Keep last 2000
+        CLOSED_PICKS_FILE.write_text(json.dumps(existing_closed, indent=2, default=str), encoding="utf-8")
+        log.info(f"[JSON resolver] Resolved {resolved}: TP={tp_hits}, SL={sl_hits}, Expired={expired_count}")
+
+    return {"resolved": resolved, "tp": tp_hits, "sl": sl_hits, "expired": expired_count}
+
+
 # ── JSON Output ──────────────────────────────────────────────────────────
 
 def save_picks_json(picks, run_id, scan_time):
@@ -1014,11 +1145,18 @@ def run_scan(timeframes=None, pair_count=20):
     # 1. Load self-learning weights
     load_strategy_weights()
 
-    # 2. Resolve pending picks
-    log.info("Resolving pending picks...")
+    # 2. Resolve pending picks — JSON-first (no MySQL required), then DB fallback
+    log.info("Resolving pending picks (JSON)...")
+    json_resolve_stats = resolve_pending_picks_json()
+    if json_resolve_stats.get("resolved", 0) > 0:
+        log.info(f"  JSON resolved {json_resolve_stats['resolved']}: "
+                 f"TP={json_resolve_stats.get('tp', 0)}, "
+                 f"SL={json_resolve_stats.get('sl', 0)}, "
+                 f"Expired={json_resolve_stats.get('expired', 0)}")
+    log.info("Resolving pending picks (DB)...")
     resolve_stats = resolve_pending_picks()
     if resolve_stats.get("resolved", 0) > 0:
-        log.info(f"  Resolved {resolve_stats['resolved']}: TP={resolve_stats.get('tp', 0)}, "
+        log.info(f"  DB resolved {resolve_stats['resolved']}: TP={resolve_stats.get('tp', 0)}, "
                  f"SL={resolve_stats.get('sl', 0)}, Expired={resolve_stats.get('expired', 0)}")
 
     # 3. Fetch F&G once
@@ -1138,8 +1276,10 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     if args.resolve:
-        stats = resolve_pending_picks()
-        log.info(f"Resolution: {stats}")
+        json_stats = resolve_pending_picks_json()
+        log.info(f"JSON resolution: {json_stats}")
+        db_stats = resolve_pending_picks()
+        log.info(f"DB resolution: {db_stats}")
     else:
         tfs = ["1h", "4h"] if args.timeframe == "both" else [args.timeframe]
         run_scan(timeframes=tfs, pair_count=args.pairs)
