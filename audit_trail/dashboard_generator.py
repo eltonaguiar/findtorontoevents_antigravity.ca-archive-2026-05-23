@@ -530,6 +530,7 @@ JSON_PICK_SOURCES = [
     ("universal_picks",      "genome/data/universal_picks.json",                                     None),
     ("predictions",          "predictions/data/active_predictions.json",                      None),
     ("super_signals",        "cross_aggregation/data/super_signals.json",                     None),
+    ("aggregated_picks",     None,                                                              None),  # populated from consensus_outcomes.json special handler
     # regime_terminal is a regime CLASSIFIER, not a pick system — no TP/SL/entry.
     # Kept for visibility but tagged as informational (no win/loss tracking).
     ("regime_terminal",      "regime_terminal/data/active_signals.json",                      None),
@@ -903,6 +904,35 @@ def collect_all_picks():
             bucket = closed if status == "CLOSED" else active
             bucket.append(_normalize_pick(p, "claude_gainer", status))
         sources_loaded += 1
+
+    # Cross-Aggregation consensus outcomes (object with "active" and "closed" arrays)
+    consensus_out = _safe_json(ROOT / "cross_aggregation/data/consensus_outcomes.json")
+    if consensus_out and isinstance(consensus_out, dict):
+        co_count = 0
+        for bucket_key, default_status in [("active", "OPEN"), ("closed", "CLOSED")]:
+            items = consensus_out.get(bucket_key, [])
+            if not isinstance(items, list):
+                continue
+            for p in items:
+                if not isinstance(p, dict):
+                    continue
+                # Map source field to system name: "super_signal" -> super_signals, "consensus" -> aggregated_picks
+                src = str(p.get("source", "consensus")).lower()
+                if "super" in src:
+                    sys_name = "super_signals"
+                else:
+                    sys_name = "aggregated_picks"
+                # Determine status: closed array items use their status field (WON/LOST/etc.)
+                if default_status == "CLOSED":
+                    status = "CLOSED"
+                else:
+                    status = "CLOSED" if _is_closed_status(p.get("status", "")) else "OPEN"
+                target = closed if status == "CLOSED" else active
+                target.append(_normalize_pick(p, sys_name, status))
+                co_count += 1
+        if co_count:
+            sources_loaded += 1
+            log.info("  Consensus outcomes: %d picks", co_count)
 
     # ML Crypto Predictor (all_picks_log)
     mlcp = _safe_json(ROOT / "ml_crypto_predictor/enhanced_models/live_picks/all_picks_log.json")
