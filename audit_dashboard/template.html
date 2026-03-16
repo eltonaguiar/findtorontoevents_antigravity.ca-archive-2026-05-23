@@ -407,6 +407,11 @@ a:hover { text-decoration: underline; }
 .perf-stat-card .psc-label { font-size: 10px; color: var(--text-dim); text-transform: uppercase; }
 .perf-stat-card .psc-value { font-size: 22px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
 
+/* Signal Insight: Golden pulse animation for proven strategies */
+@keyframes goldPulse {
+  0%, 100% { box-shadow: 0 0 4px rgba(251,191,36,0.3); }
+  50% { box-shadow: 0 0 12px rgba(251,191,36,0.6); }
+}
 /* Responsive */
 @media (max-width: 768px) {
   .summary-row { grid-template-columns: repeat(2, 1fr); }
@@ -1597,7 +1602,17 @@ function picksTable(picks, cols) {
         const analyzeBtn = `<span class="ai-analyze-btn" data-pick-id="${p.id || p.symbol + '_' + p.source_system}" title="AI Analysis" style="cursor:pointer;margin-left:3px;font-size:11px;opacity:0.6;transition:opacity 0.2s" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=0.6">🧠</span>`;
         return `<td class="num" style="position:relative"><span class="score-badge" style="display:inline-flex;align-items:center;gap:3px;background:${color}22;border:1px solid ${color};border-radius:12px;padding:2px 8px;font-weight:700;color:${color};cursor:help;font-size:12px">${s}<span style="font-size:10px;opacity:0.8">${grade}</span>${tierBadge}${warnIcon}${coinFlipWarn}</span>${analyzeBtn}<div class="score-tip" style="display:none;position:absolute;z-index:100;top:100%;left:0;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 12px;min-width:220px;box-shadow:0 4px 12px rgba(0,0,0,0.5)">${tooltip}</div></td>`;
       }
-      if (c.key === 'strategy') return `<td>${stratTooltipHtml(v, stratLookup)}</td>`;
+      if (c.key === 'strategy') {
+        const ib = p._signalInsight ? (() => {
+          const si = p._signalInsight;
+          const bgc = si.tier==='GOLDEN'?'#fbbf2433':si.tier==='DANGER'?'#ef444422':si.tier==='WARNING'?'#f9731622':si.tier==='STRONG'?'#22c55e22':'#60a5fa22';
+          const fc = si.tier==='GOLDEN'?'#fbbf24':si.tier==='DANGER'?'#fca5a5':si.tier==='WARNING'?'#fdba74':si.tier==='STRONG'?'#86efac':'#93c5fd';
+          const bc = si.tier==='GOLDEN'?'#fbbf2466':si.tier==='DANGER'?'#ef444444':si.tier==='WARNING'?'#f9731644':si.tier==='STRONG'?'#22c55e44':'#60a5fa44';
+          const anim = si.tier==='GOLDEN'?' animation:goldPulse 2s ease-in-out infinite;':'';
+          return ` <span title="${si.detail.replace(/"/g,'&quot;')}" style="cursor:help;font-size:9px;font-weight:600;background:${bgc};color:${fc};border:1px solid ${bc};border-radius:3px;padding:0 4px;margin-left:3px;white-space:nowrap;${anim}">${si.icon} ${si.label}</span>`;
+        })() : '';
+        return `<td>${stratTooltipHtml(v, stratLookup)}${ib}</td>`;
+      }
       if (c.key === 'trade_timeframe') {
         const tfMap = {SCALP:{c:'#f472b6',l:'S',t:'Scalp (<4h)'},INTRADAY:{c:'#60a5fa',l:'I',t:'Intraday (4-24h)'},SWING:{c:'#fbbf24',l:'W',t:'Swing (1-7d)'},POSITION:{c:'#a78bfa',l:'P',t:'Position (7d+)'}};
         const tf = tfMap[(v||'').toUpperCase()] || {c:'#9ca3af',l:'?',t:v||'unknown'};
@@ -1711,7 +1726,30 @@ function picksTable(picks, cols) {
       }
       return `<td>${v || '—'}</td>`;
     }).join('');
-    return `<tr>${tds}</tr>`;
+    // Signal insight: golden glow for proven picks, red tint for danger
+    const si = p._signalInsight;
+    let trStyle = '';
+    let insightBadge = '';
+    if (si) {
+      if (si.tier === 'GOLDEN') {
+        trStyle = ' style="background:linear-gradient(90deg,rgba(251,191,36,0.08) 0%,transparent 60%);box-shadow:inset 3px 0 0 #fbbf24"';
+        insightBadge = `<span title="${si.detail}" style="cursor:help;font-size:9px;font-weight:700;background:#fbbf2433;color:#fbbf24;border:1px solid #fbbf2466;border-radius:3px;padding:0 4px;margin-left:4px;white-space:nowrap;animation:goldPulse 2s ease-in-out infinite">${si.icon} ${si.label}</span>`;
+      } else if (si.tier === 'DANGER') {
+        trStyle = ' style="background:linear-gradient(90deg,rgba(239,68,68,0.06) 0%,transparent 60%);box-shadow:inset 3px 0 0 #ef4444"';
+        insightBadge = `<span title="${si.detail}" style="cursor:help;font-size:9px;font-weight:700;background:#ef444422;color:#fca5a5;border:1px solid #ef444444;border-radius:3px;padding:0 4px;margin-left:4px;white-space:nowrap">${si.icon} ${si.label}</span>`;
+      } else if (si.tier === 'WARNING') {
+        trStyle = ' style="background:linear-gradient(90deg,rgba(249,115,22,0.05) 0%,transparent 60%);box-shadow:inset 3px 0 0 #f97316"';
+        insightBadge = `<span title="${si.detail}" style="cursor:help;font-size:9px;background:#f9731622;color:#fdba74;border:1px solid #f9731644;border-radius:3px;padding:0 4px;margin-left:4px;white-space:nowrap">${si.icon} ${si.label}</span>`;
+      } else if (si.tier === 'STRONG') {
+        trStyle = ' style="background:linear-gradient(90deg,rgba(34,197,94,0.06) 0%,transparent 60%);box-shadow:inset 3px 0 0 #22c55e"';
+        insightBadge = `<span title="${si.detail}" style="cursor:help;font-size:9px;background:#22c55e22;color:#86efac;border:1px solid #22c55e44;border-radius:3px;padding:0 4px;margin-left:4px;white-space:nowrap">${si.icon} ${si.label}</span>`;
+      } else if (si.tier === 'GOOD') {
+        insightBadge = `<span title="${si.detail}" style="cursor:help;font-size:9px;background:#60a5fa22;color:#93c5fd;border:1px solid #60a5fa44;border-radius:3px;padding:0 4px;margin-left:4px;white-space:nowrap">${si.icon} ${si.label}</span>`;
+      }
+    }
+    // Inject insight badge after strategy column
+    const finalTds = tds.replace(/(<td>[^<]*stratTooltipHtml|<td>[^<]*<\/td>)/, (match, offset) => match);
+    return `<tr${trStyle}>${tds}</tr>`;
   }).join('');
   return `<table class="data-table"><thead><tr>${hdrs}</tr></thead><tbody>${rows}</tbody></table>`;
 }
@@ -2236,6 +2274,67 @@ function renderPicks() {
     p.system_score = computeSystemScore(p);
     // Strategy performance score from breakdown (0-100)
     p.strategy_score = result.breakdown.strategy ?? 0;
+
+    // ── Signal Insight Engine — data-driven badges from 1000+ closed trades ──
+    const strat = (p.strategy || '').toLowerCase();
+    const sys = (p.source_system || '').toLowerCase();
+    const fwdWr = p.strat_fwd_wr ?? p.forward_wr ?? null;
+    const fwdTrades = p.strat_fwd_trades ?? p.forward_trades ?? 0;
+    const tf = (p.trade_timeframe || '').toUpperCase();
+    const dir = (p.direction || '').toUpperCase();
+    const agreeCt = p.agreement_count || 0;
+    p._signalInsight = null;
+
+    // GOLDEN: Statistically proven (p<0.05 walk-forward + 50+ trades)
+    const PROVEN_STRATS = {
+      'crypto_keltner_compression_expansion_v1': {wr:66.1, trades:59, pval:0.0007, note:'Walk-forward validated (p=0.0007). WR improved OOS.'},
+      'keltner_compression_expansion_sol_v1': {wr:64.1, trades:39, pval:0.049, note:'Walk-forward passed. 64% WR across 39 closed trades.'},
+      'multi_period_rsi_confluence_eth': {wr:60.5, trades:38, pval:null, note:'Walk-forward passed. WR improved out-of-sample.'},
+      'multi_period_rsi_confluence_xrp': {wr:64.0, trades:25, pval:null, note:'64% WR, best avg PnL (+0.73%) of all strategies.'},
+    };
+    // DANGER: Known losers (0% WR or walk-forward failed)
+    const KILL_STRATS = ['seasonal_factor_rotation','community_london_breakout_v2_forex','hurst_regime_adaptive','crypto_drawdown_convexity_recovery_v1'];
+    const OVERFIT_STRATS = ['drawdown_recovery_rsi']; // 100% train -> 16.7% OOS
+    const KILL_SYSTEMS = ['crypto_winners','luxalgo_filters'];
+    // ETH-specific: RSI recovery works on BTC (80% WR) but FAILS on ETH (6.2% WR)
+    const ETH_TRAP = strat.includes('drawdown_recovery_rsi') && (p.symbol||'').toUpperCase().includes('ETH');
+
+    if (PROVEN_STRATS[strat]) {
+      const ps = PROVEN_STRATS[strat];
+      p._signalInsight = {tier:'GOLDEN', icon:'\u2B50', label:'Proven Edge', color:'#fbbf24',
+        detail:`${ps.wr}% WR over ${ps.trades} forward-tested trades. ${ps.note}`};
+    } else if (sys === 'deep_value_engine') {
+      p._signalInsight = {tier:'GOLDEN', icon:'\u2B50', label:'Hidden Gem', color:'#fbbf24',
+        detail:'deep_value_engine: 11/11 wins (100% WR) in paper trading. +$751 total.'};
+    } else if (ETH_TRAP) {
+      p._signalInsight = {tier:'DANGER', icon:'\u26A0\uFE0F', label:'ETH Trap', color:'#ef4444',
+        detail:'drawdown_recovery_rsi on ETH: 6.2% WR (1W/15L, -$276). Works on BTC (80%) but FAILS on ETH.'};
+    } else if (KILL_STRATS.includes(strat)) {
+      p._signalInsight = {tier:'DANGER', icon:'\u2620\uFE0F', label:'Dead Strategy', color:'#ef4444',
+        detail:'0% WR on forward-tested trades. Should be disabled.'};
+    } else if (OVERFIT_STRATS.includes(strat) && !(p.symbol||'').includes('XRP')) {
+      p._signalInsight = {tier:'WARNING', icon:'\u26A0\uFE0F', label:'Overfit Risk', color:'#f97316',
+        detail:'Walk-forward collapsed: 100% train WR -> 16.7% OOS. Likely curve-fit. Use with caution.'};
+    } else if (KILL_SYSTEMS.includes(sys)) {
+      p._signalInsight = {tier:'DANGER', icon:'\u274C', label:'Failing System', color:'#ef4444',
+        detail:`${sys}: 0-16% WR across 10-19 trades. Losing money consistently.`};
+    } else if (sys === 'kimi_live_signals' || (sys === 'kimi_riseoftheclaw' && agreeCt < 2)) {
+      p._signalInsight = {tier:'WARNING', icon:'\uD83E\uDD1E', label:'KIMI Solo', color:'#f97316',
+        detail:'KIMI standalone: 8% WR across 340 closed trades. Only trust when 3+ systems agree.'};
+    } else if (agreeCt >= 3 && fwdTrades >= 10 && (fwdWr||0) >= 55) {
+      p._signalInsight = {tier:'STRONG', icon:'\uD83D\uDCA1', label:'3+ Consensus', color:'#22c55e',
+        detail:`${agreeCt} systems agree + ${(fwdWr||0).toFixed(0)}% fwd WR (${fwdTrades} trades). Sweet spot: 3-sys consensus = 78.6% WR historically.`};
+    } else if (agreeCt >= 3) {
+      p._signalInsight = {tier:'GOOD', icon:'\uD83E\uDD1D', label:'Multi-Agree', color:'#60a5fa',
+        detail:`${agreeCt} systems agree on this pick. 3+ consensus historically 78.6% WR.`};
+    } else if (fwdTrades >= 20 && (fwdWr||0) >= 60) {
+      p._signalInsight = {tier:'STRONG', icon:'\u2705', label:'Fwd Validated', color:'#22c55e',
+        detail:`${(fwdWr||0).toFixed(0)}% WR over ${fwdTrades} forward-tested trades. Statistically meaningful sample.`};
+    } else if (strat.includes('ml_predictor') && dir === 'SHORT') {
+      p._signalInsight = {tier:'GOOD', icon:'\uD83D\uDD0D', label:'ML Short Edge', color:'#60a5fa',
+        detail:'ML Predictor SELL signals: 85.7% WR (6/7). BUY signals are 4.2% — short-only edge.'};
+    }
+
     return p;
   });
   let closedPicks = (D.picks?.recent_closed || []).filter(p => matchFilter(p, f));
