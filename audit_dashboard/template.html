@@ -1249,101 +1249,121 @@ async function fetchForexPrices(picks) {
 }
 
 // ── Stock/ETF/Futures live price fetcher ──
-// Covers asset_class: stock, stocks, etf, penny, futures and =F symbols
+// Only fetches REAL stocks/ETFs — NOT crypto tokens with bare symbols
+const _KNOWN_STOCKS = new Set([
+  'SPY','QQQ','AAPL','NVDA','MSFT','AMZN','GOOG','GOOGL','META','TSLA','AMD','AVGO','ADBE','CRM','CSCO','ORCL','IBM','NFLX',
+  'JPM','BAC','WFC','GS','MS','SCHW','V','MA',
+  'JNJ','PFE','UNH','LLY','MRK','ABBV',
+  'XOM','CVX','COP','SLB','XLE',
+  'HD','WMT','MCD','NKE','COST','KO','PEP','PG','DIS','UBER',
+  'CAT','BA','RTX','GE','HON','LIN','UPS',
+  'NEE','SO','PLD','AMT',
+  'GLD','SLV','IWM','HYG','XLF','SOXX',
+  'NIO','AMC','RIOT','COIN','BB',
+  'GC','HG','SI','ZN','YM', // futures
+]);
 async function fetchStockPrices(picks) {
-  const stockClasses = new Set(['stock','stocks','etf','penny','futures','equity']);
+  // Only pick up symbols that are known stocks/ETFs/futures — NOT crypto
   const stockPicks = picks.filter(p => {
-    const sym = p.symbol || '';
+    const sym = (p.symbol || '').replace('=F','');
     if (sym.includes('=X') || sym.endsWith('USDT') || sym.endsWith('USD') || sym.endsWith('-USD')) return false;
-    if ((p.asset_class||'').toUpperCase() === 'CRYPTO' || (p.category||'').toUpperCase() === 'CRYPTO') return false;
-    const ac = (p.asset_class||'').toLowerCase();
-    const cat = (p.category||'').toLowerCase();
-    return stockClasses.has(ac) || stockClasses.has(cat) || sym.includes('=F');
+    return _KNOWN_STOCKS.has(sym);
   });
   if (!stockPicks.length) return 0;
 
-  // Collect unique symbols
-  const symbolSet = new Set();
-  const symbolMap = {}; // API symbol -> original symbol
+  const symbolMap = {};
   for (const p of stockPicks) {
-    const sym = p.symbol;
-    // FMP uses same format for most symbols; for =F futures, strip =F
-    const apiSym = sym.replace('=F', '');
-    symbolMap[apiSym] = sym;
-    symbolSet.add(apiSym);
+    const apiSym = p.symbol.replace('=F','');
+    symbolMap[apiSym] = p.symbol;
   }
-  const uniqueSymbols = [...symbolSet];
+  const uniqueSymbols = [...new Set(Object.keys(symbolMap))];
   if (!uniqueSymbols.length) return 0;
 
-  // Fetch prices from APIs with fallback
-  let priceMap = {}; // original symbol -> price
+  console.log(`[STOCKS] Fetching prices for ${uniqueSymbols.length} stock/ETF symbols...`);
+  let priceMap = {};
 
-  // FMP stable/profile endpoint (free tier, CORS-enabled, one symbol at a time)
+  // Strategy: Use FMP batch endpoint (comma-separated, max ~5 per request for free tier)
   const FMP_KEY = 'iF4K10WedJZINDhUWGXlGAiA57rn4sRD';
+  const BATCH_SIZE = 5;
   try {
-    const results = await Promise.allSettled(uniqueSymbols.map(async sym => {
-      const r = await fetch(`https://financialmodelingprep.com/stable/profile?symbol=${sym}&apikey=${FMP_KEY}`, {signal: AbortSignal.timeout(10000)});
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const data = await r.json();
-      if (Array.isArray(data) && data[0] && data[0].price > 0) {
-        const origSym = symbolMap[data[0].symbol] || symbolMap[sym] || sym;
-        return {sym: origSym, price: data[0].price};
-      }
-      return null;
-    }));
-    for (const r of results) {
-      if (r.status === 'fulfilled' && r.value) {
-        priceMap[r.value.sym] = r.value.price;
-      }
+    for (let i = 0; i < uniqueSymbols.length; i += BATCH_SIZE) {
+      const batch = uniqueSymbols.slice(i, i + BATCH_SIZE);
+      try {
+        const r = await fetch(`https://financialmodelingprep.com/api/v3/quote-short/${batch.join(',')}?apikey=${FMP_KEY}`, {signal: AbortSignal.timeout(8000)});
+        if (r.status === 429) {
+          console.warn(`[STOCKS] FMP rate limited at batch ${i/BATCH_SIZE+1}, stopping`);
+          break;
+        }
+        if (!r.ok) continue;
+        const data = await r.json();
+        if (Array.isArray(data)) {
+          for (const item of data) {
+            if (item.symbol && item.price > 0) {
+              const origSym = symbolMap[item.symbol] || item.symbol;
+              priceMap[origSym] = item.price;
+            }
+          }
+        }
+      } catch(e) { /* skip batch */ }
+      // Small delay between batches to avoid rate limit
+      if (i + BATCH_SIZE < uniqueSymbols.length) await new Promise(r => setTimeout(r, 300));
     }
     if (Object.keys(priceMap).length > 0) {
-      console.log(`[STOCKS] Got ${Object.keys(priceMap).length} prices from FMP stable/profile`);
+      console.log(`[STOCKS] Got ${Object.keys(priceMap).length} prices from FMP batch`);
     }
   } catch(e) {
-    console.warn(`[STOCKS] FMP stable/profile failed:`, e.message);
+    console.warn(`[STOCKS] FMP failed:`, e.message);
+  }
+
+  // Fallback: Alpha Vantage for any missed major symbols (limited to 5/min free tier)
+  const missed = uniqueSymbols.filter(s => !priceMap[symbolMap[s] || s]).slice(0, 5);
+  if (missed.length > 0 && Object.keys(priceMap).length < uniqueSymbols.length * 0.5) {
+    for (const sym of missed) {
+      try {
+        const r = await fetch(`https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol=${sym}&apikey=demo`, {signal: AbortSignal.timeout(8000)});
+        if (!r.ok) continue;
+        const d = await r.json();
+        const price = parseFloat(d?.['Global Quote']?.['05. price']);
+        if (price > 0) {
+          const origSym = symbolMap[sym] || sym;
+          priceMap[origSym] = price;
+        }
+      } catch(e) { /* skip */ }
+    }
   }
 
   if (!Object.keys(priceMap).length) return 0;
 
-  // Apply prices to picks (same PnL pattern as fetchForexPrices)
+  // Apply prices
   let updated = 0;
   for (const p of stockPicks) {
     const livePrice = priceMap[p.symbol];
     if (!livePrice) continue;
     const entry = parseFloat(p.entry_price) || 0;
     if (!entry) continue;
-
-    p._livePrice = livePrice;
-    p.current_price = livePrice;
-    if (p.direction === 'SHORT' || p.direction === 'SELL') {
-      p.pnl_pct = parseFloat(((entry - livePrice) / entry * 100).toFixed(4));
-    } else {
-      p.pnl_pct = parseFloat(((livePrice - entry) / entry * 100).toFixed(4));
-    }
+    p._livePrice = livePrice; p.current_price = livePrice;
+    const isShort = p.direction === 'SHORT' || p.direction === 'SELL';
+    p.pnl_pct = isShort
+      ? parseFloat(((entry - livePrice) / entry * 100).toFixed(4))
+      : parseFloat(((livePrice - entry) / entry * 100).toFixed(4));
     if (Math.abs(p.pnl_pct) > 500) { p.pnl_flagged = true; p.pnl_pct = null; continue; }
     const tp = parseFloat(p.take_profit), sl = parseFloat(p.stop_loss);
     if (tp && sl && entry) {
-      const tpDist = Math.abs(tp - entry), slDist = Math.abs(sl - entry);
-      const total = tpDist + slDist;
+      const tpDist = Math.abs(tp - entry), slDist = Math.abs(sl - entry), total = tpDist + slDist;
       if (total > 0) {
-        if (p.direction === 'SHORT' || p.direction === 'SELL') {
-          const progress = (entry - livePrice) / (entry - tp);
-          p.tp_remaining_pct = parseFloat(Math.max(0, Math.min(100, (1 - progress) * 100)).toFixed(1));
-          const slProgress = (livePrice - entry) / (sl - entry);
-          p.sl_remaining_pct = parseFloat(Math.max(0, Math.min(100, (1 - slProgress) * 100)).toFixed(1));
-          p.price_position = parseFloat(((entry - livePrice) / total * 100 + slDist/total*100).toFixed(1));
+        if (isShort) {
+          p.tp_remaining_pct = parseFloat(Math.max(0, Math.min(100, (1-(entry-livePrice)/(entry-tp))*100)).toFixed(1));
+          p.sl_remaining_pct = parseFloat(Math.max(0, Math.min(100, (1-(livePrice-entry)/(sl-entry))*100)).toFixed(1));
+          p.price_position = parseFloat(((entry-livePrice)/total*100+slDist/total*100).toFixed(1));
         } else {
-          const progress = (livePrice - entry) / (tp - entry);
-          p.tp_remaining_pct = parseFloat(Math.max(0, Math.min(100, (1 - progress) * 100)).toFixed(1));
-          const slProgress = (entry - livePrice) / (entry - sl);
-          p.sl_remaining_pct = parseFloat(Math.max(0, Math.min(100, (1 - slProgress) * 100)).toFixed(1));
-          p.price_position = parseFloat(((livePrice - sl) / total * 100).toFixed(1));
+          p.tp_remaining_pct = parseFloat(Math.max(0, Math.min(100, (1-(livePrice-entry)/(tp-entry))*100)).toFixed(1));
+          p.sl_remaining_pct = parseFloat(Math.max(0, Math.min(100, (1-(entry-livePrice)/(entry-sl))*100)).toFixed(1));
+          p.price_position = parseFloat(((livePrice-sl)/total*100).toFixed(1));
         }
       }
     }
-    // TP/SL breach detection
     if (tp && entry) {
-      if (p.direction === 'SHORT' || p.direction === 'SELL') {
+      if (isShort) {
         if (livePrice <= tp * 1.001) p._resolved_live = 'TP_HIT';
         else if (sl && livePrice >= sl * 0.999) p._resolved_live = 'SL_HIT';
       } else {
