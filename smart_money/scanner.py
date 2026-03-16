@@ -16,14 +16,22 @@ CONFIDENCE_MAP = {"HIGH": 0.85, "MODERATE": 0.65, "LOW": 0.45}
 DIRECTION_MAP = {"BULLISH": "BUY", "BEARISH": "SELL", "NEUTRAL": None}
 
 
+HEADERS = {"User-Agent": "Mozilla/5.0 (SmartMoney Scanner/1.0)"}
+
+
 def fetch_consensus():
     """Fetch all ticker consensus scores from the API."""
     try:
-        r = requests.get(f"{API_BASE}?action=consensus", timeout=15)
+        r = requests.get(f"{API_BASE}?action=consensus", headers=HEADERS, timeout=15)
+        print(f"  [SMART MONEY] API status: {r.status_code}")
         if r.status_code == 200:
             data = r.json()
             if data.get("ok"):
                 return data.get("data", [])
+            else:
+                print(f"  [SMART MONEY] API returned ok=false: {data.get('error', 'unknown')}")
+        else:
+            print(f"  [SMART MONEY] API HTTP {r.status_code}: {r.text[:200]}")
     except Exception as e:
         print(f"  [SMART MONEY] API error: {e}", file=sys.stderr)
     return []
