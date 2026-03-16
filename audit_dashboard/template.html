@@ -1555,6 +1555,8 @@ function stratTooltipHtml(stratName, lookup) {
     h += row('Forward PnL', r.fwd_total_pnl ? (r.fwd_total_pnl>0?'+':'')+fmt(r.fwd_total_pnl,2)+'%' : '\u2014', r.fwd_total_pnl>0?'var(--green)':'var(--red)');
     h += row('Avg PnL/Trade', r.fwd_avg_pnl ? (r.fwd_avg_pnl>0?'+':'')+fmt(r.fwd_avg_pnl,2)+'%' : '\u2014');
     h += row('W / L', (r.fwd_wins||0)+' / '+(r.fwd_losses||0));
+    if (r.omega_ratio!=null) h += row('Omega Ratio', fmt(r.omega_ratio,2), r.omega_ratio>=2?'var(--green)':r.omega_ratio>=1?'var(--yellow)':'var(--red)');
+    if (r.tail_ratio!=null) h += row('Tail Ratio', fmt(r.tail_ratio,2), r.tail_ratio>=1?'var(--green)':'var(--red)');
   }
   if (r.bt_trades > 0) {
     h += '<div class="tip-divider"></div>';
@@ -2186,7 +2188,17 @@ function computeScore(p) {
   const health = p.strat_health;
   const perfBase = Math.min(100, (fwdWr * 0.6) + (Math.min(fwdPf, 3) / 3 * 100 * 0.4));
   const healthMult = health === 'healthy' ? 1.0 : health === 'watch' ? 0.75 : health === 'degraded' ? 0.4 : 0.5;
-  breakdown.strategy = Math.round(perfBase * healthMult);
+  // Common Sense Ratio (CSR) quality multiplier — KIMI weights at 10%
+  // CSR = (WR × AvgWin) / (LR × AvgLoss). >1 profitable, >2 strong, >3 excellent
+  const csr = p.strat_csr ?? null;
+  let csrMult = 1.0;
+  if (csr !== null) {
+    if (csr > 2.0) csrMult = 1.10;       // +10% boost for strong CSR
+    else if (csr < 0.5) csrMult = 0.80;   // -20% penalty for poor CSR
+  }
+  breakdown.csr = csr;
+  breakdown.csrMult = Math.round(csrMult * 100);
+  breakdown.strategy = Math.round(perfBase * healthMult * csrMult);
 
   // 2. Signal Quality (20%) — maps to Criteria 7 (Trade Details: entry/SL/TP provided)
   const conf = (p.confidence ?? 0) * 100;

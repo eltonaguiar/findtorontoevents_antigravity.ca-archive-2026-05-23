@@ -3497,6 +3497,7 @@ def generate():
         pick["strat_fwd_trades"] = lb.get("fwd_trades", 0)
         pick["strat_health"] = lb.get("health")
         pick["strat_fwd_expectancy"] = lb.get("fwd_expectancy")
+        pick["strat_csr"] = lb.get("fwd_csr")
         pick["strat_last10_wr"] = lb.get("fwd_last10_wr")
         pick["strat_sample_quality"] = lb.get("sample_quality", "insufficient")
         pick["strat_decay"] = lb.get("decay")
