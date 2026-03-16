@@ -308,17 +308,28 @@ def send_to_discord(payload: dict) -> bool:
         print("[discord_status] No DISCORD_WEBHOOK_URL — dry run only")
         return False
 
+    import time as _time
     embeds = payload.get("embeds", [])
     for i, embed in enumerate(embeds):
-        try:
-            r = requests.post(webhook_url, json={"embeds": [embed]}, timeout=15)
-            if r.status_code in (200, 204):
-                print(f"[discord_status] Embed {i+1}/{len(embeds)} sent")
-            else:
+        for _attempt in range(3):
+            try:
+                r = requests.post(webhook_url, json={"embeds": [embed]}, timeout=15)
+                if r.status_code in (200, 204):
+                    print(f"[discord_status] Embed {i+1}/{len(embeds)} sent")
+                    break
+                if r.status_code == 429:
+                    _time.sleep(r.json().get("retry_after", 3))
+                    continue
                 print(f"[discord_status] Discord returned {r.status_code}: {r.text[:300]}")
-        except requests.RequestException as e:
-            print(f"[discord_status] Discord webhook failed: {e}")
-            return False
+                if _attempt < 2:
+                    _time.sleep(2 * (_attempt + 1))
+                    continue
+                break
+            except requests.RequestException as e:
+                if _attempt == 2:
+                    print(f"[discord_status] Discord webhook failed after 3 attempts: {e}")
+                    return False
+                _time.sleep(2 * (_attempt + 1))
     return True
 
 

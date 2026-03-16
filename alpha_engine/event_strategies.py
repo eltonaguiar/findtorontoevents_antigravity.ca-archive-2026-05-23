@@ -785,9 +785,16 @@ def cross_exchange_spread(data: dict[str, pd.DataFrame],
             continue
 
         try:
-            # Get spot price
-            spot_url = f"{BINANCE_BASE}/api/v3/ticker/price?symbol={binance_sym}"
-            spot_data = _fetch_json(spot_url)
+            # Get spot price with fallback URLs
+            spot_data = None
+            for base in [BINANCE_BASE] + BINANCE_FALLBACK_URLS:
+                try:
+                    spot_url = f"{base}/api/v3/ticker/price?symbol={binance_sym}"
+                    spot_data = _fetch_json(spot_url)
+                    if spot_data:
+                        break
+                except Exception:
+                    continue
             if not spot_data:
                 continue
             spot_price = float(spot_data.get("price", 0))

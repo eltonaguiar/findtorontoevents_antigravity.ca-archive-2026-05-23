@@ -559,9 +559,16 @@ def liquidity_imbalance_reversal(data: dict[str, pd.DataFrame],
             continue
 
         try:
-            # Fetch order book depth (top 20 levels)
-            url = f"{BINANCE_BASE}/api/v3/depth?symbol={binance_sym}&limit=20"
-            book = _fetch_json(url)
+            # Fetch order book depth (top 20 levels) with fallback URLs
+            book = None
+            for base in [BINANCE_BASE] + BINANCE_FALLBACK_URLS:
+                try:
+                    url = f"{base}/api/v3/depth?symbol={binance_sym}&limit=20"
+                    book = _fetch_json(url)
+                    if book:
+                        break
+                except Exception:
+                    continue
             if not book or "bids" not in book or "asks" not in book:
                 continue
 

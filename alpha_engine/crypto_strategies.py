@@ -92,8 +92,8 @@ import pandas as pd
 from config import (
     CRYPTO_SYMBOLS, CATEGORY_RISK, ICHIMOKU_PARAMS,
     WYCKOFF_PARAMS, SMC_PARAMS,
-    BINANCE_FUTURES_BASE, BINANCE_BASE,
     FEAR_GREED_URL, COINGECKO_BASE,
+    fetch_binance_json,
 )
 from community_strategies import COMMUNITY_CRYPTO_STRATEGIES
 from indicators import (
@@ -415,8 +415,7 @@ def funding_rate_extreme(data: dict[str, pd.DataFrame],
             binance_sym = info.get("binance")
             if not binance_sym:
                 continue
-            url = f"{BINANCE_FUTURES_BASE}/fapi/v1/fundingRate?symbol={binance_sym}&limit=1"
-            resp = _fetch_json(url)
+            resp = fetch_binance_json(f"/fapi/v1/fundingRate?symbol={binance_sym}&limit=1", futures=True)
             if resp and len(resp) > 0:
                 try:
                     funding_data[symbol] = float(resp[0]["fundingRate"])
@@ -2497,8 +2496,7 @@ def funding_rate_carry(data: dict[str, pd.DataFrame],
             binance_sym = info.get("binance")
             if not binance_sym:
                 continue
-            url = f"{BINANCE_FUTURES_BASE}/fapi/v1/fundingRate?symbol={binance_sym}&limit=1"
-            resp = _fetch_json(url)
+            resp = fetch_binance_json(f"/fapi/v1/fundingRate?symbol={binance_sym}&limit=1", futures=True)
             if resp and len(resp) > 0:
                 try:
                     funding_data[symbol] = float(resp[0]["fundingRate"])
@@ -2684,8 +2682,7 @@ def oi_funding_squeeze(data: dict[str, pd.DataFrame],
             binance_sym = info.get("binance")
             if not binance_sym:
                 continue
-            url = f"{BINANCE_FUTURES_BASE}/fapi/v1/fundingRate?symbol={binance_sym}&limit=1"
-            resp = _fetch_json(url)
+            resp = fetch_binance_json(f"/fapi/v1/fundingRate?symbol={binance_sym}&limit=1", futures=True)
             if resp and len(resp) > 0:
                 try:
                     funding_data[symbol] = float(resp[0]["fundingRate"])
@@ -2698,8 +2695,7 @@ def oi_funding_squeeze(data: dict[str, pd.DataFrame],
         binance_sym = info.get("binance")
         if not binance_sym:
             continue
-        url = f"{BINANCE_FUTURES_BASE}/fapi/v1/openInterest?symbol={binance_sym}"
-        resp = _fetch_json(url)
+        resp = fetch_binance_json(f"/fapi/v1/openInterest?symbol={binance_sym}", futures=True)
         if resp:
             try:
                 oi_data[symbol] = float(resp["openInterest"])

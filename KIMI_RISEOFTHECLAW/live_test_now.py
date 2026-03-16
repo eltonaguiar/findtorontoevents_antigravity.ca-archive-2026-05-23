@@ -93,11 +93,18 @@ def fetch_order_books():
     print("\n📊 Fetching Binance order books...")
     results = {}
     for yf_sym, bn_sym in YF_TO_BINANCE.items():
-        try:
-            resp = requests.get(f"{BINANCE_BASE}/api/v3/depth",
-                                params={"symbol": bn_sym, "limit": 20}, timeout=5)
-            if resp.status_code != 200:
+        # Binance with fallback URLs for order book depth
+        for base in [BINANCE_BASE] + BINANCE_FALLBACK_URLS:
+            try:
+                resp = requests.get(f"{base}/api/v3/depth",
+                                    params={"symbol": bn_sym, "limit": 20}, timeout=5)
+                if resp.status_code == 200:
+                    data = resp.json()
+                    break
+            except Exception:
                 continue
+        else:
+            continue
             data = resp.json()
             bid_vol = sum(float(b[1]) * float(b[0]) for b in data.get("bids", []))
             ask_vol = sum(float(a[1]) * float(a[0]) for a in data.get("asks", []))
@@ -122,17 +129,19 @@ def fetch_binance_tickers():
     """Fetch 24h ticker stats for all crypto pairs."""
     print("📈 Fetching Binance 24h tickers...")
     results = {}
-    try:
-        resp = requests.get(f"{BINANCE_BASE}/api/v3/ticker/24hr", timeout=10)
-        if resp.status_code == 200:
-            all_tickers = resp.json()
-            bn_to_yf = {v: k for k, v in YF_TO_BINANCE.items()}
-            for t in all_tickers:
-                sym = t["symbol"]
-                yf_sym = bn_to_yf.get(sym)
-                if yf_sym:
-                    results[yf_sym] = {
-                        "price": float(t["lastPrice"]),
+    # Binance with fallback URLs for 24h ticker
+    for base in [BINANCE_BASE] + BINANCE_FALLBACK_URLS:
+        try:
+            resp = requests.get(f"{base}/api/v3/ticker/24hr", timeout=10)
+            if resp.status_code == 200:
+                all_tickers = resp.json()
+                bn_to_yf = {v: k for k, v in YF_TO_BINANCE.items()}
+                for t in all_tickers:
+                    sym = t["symbol"]
+                    yf_sym = bn_to_yf.get(sym)
+                    if yf_sym:
+                        results[yf_sym] = {
+                            "price": float(t["lastPrice"]),
                         "change_24h_pct": float(t["priceChangePercent"]),
                         "volume_usd": float(t["quoteVolume"]),
                         "high_24h": float(t["highPrice"]),
@@ -153,11 +162,17 @@ def fetch_whale_trades(yf_sym, min_usd=100_000):
     bn_sym = YF_TO_BINANCE.get(yf_sym)
     if not bn_sym:
         return {}
-    try:
-        resp = requests.get(f"{BINANCE_BASE}/api/v3/trades",
-                            params={"symbol": bn_sym, "limit": 500}, timeout=5)
-        if resp.status_code != 200:
-            return {}
+    # Binance with fallback URLs for trades
+    for base in [BINANCE_BASE] + BINANCE_FALLBACK_URLS:
+        try:
+            resp = requests.get(f"{base}/api/v3/trades",
+                                params={"symbol": bn_sym, "limit": 500}, timeout=5)
+            if resp.status_code == 200:
+                break
+        except Exception:
+            continue
+    else:
+        return {}
         trades = resp.json()
         buy_usd = sell_usd = 0.0
         whale_count = 0

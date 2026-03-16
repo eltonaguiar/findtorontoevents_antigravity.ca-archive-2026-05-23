@@ -127,17 +127,32 @@ class FundingRateFeatures:
 # ── Internal helpers ─────────────────────────────────────────────────
 
 def _fetch_json(url: str, params: dict = None, timeout: int = REQUEST_TIMEOUT) -> Optional[list | dict]:
-    """Fetch JSON with error handling, matching codebase pattern."""
+    """Fetch JSON with error handling and Binance endpoint failover."""
     if requests is None:
         logger.error("requests library not available")
         return None
-    try:
-        resp = requests.get(url, params=params, timeout=timeout)
-        resp.raise_for_status()
-        return resp.json()
-    except Exception as e:
-        logger.warning("HTTP fetch failed for %s: %s", url, e)
-        return None
+    urls_to_try = [url]
+    if "fapi.binance.com" in url:
+        for fb in _FAPI_BASES:
+            alt = url.replace("https://fapi.binance.com", fb)
+            if alt not in urls_to_try:
+                urls_to_try.append(alt)
+    elif "api.binance.com" in url:
+        for sb in _SPOT_BASES:
+            alt = url.replace("https://api.binance.com", sb)
+            if alt not in urls_to_try:
+                urls_to_try.append(alt)
+    for try_url in urls_to_try:
+        try:
+            resp = requests.get(try_url, params=params, timeout=timeout)
+            if resp.status_code in (451, 403):
+                continue
+            resp.raise_for_status()
+            return resp.json()
+        except Exception:
+            continue
+    logger.warning("All endpoints failed for %s", url)
+    return None
 
 
 def _safe_float(val, default: float = 0.0) -> float:

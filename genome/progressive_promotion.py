@@ -382,15 +382,27 @@ def send_tier_change_notifications(changes: List[Dict]) -> int:
         }
 
         payload = {"embeds": [embed]}
-        try:
-            resp = requests.post(webhook_url, json=payload, timeout=10)
-            if resp.status_code in (200, 204):
-                sent += 1
-                logger.info("Notification sent for %s -> %s", change["name"], change["new_tier"])
-            else:
+        import time as _time
+        for _attempt in range(3):
+            try:
+                resp = requests.post(webhook_url, json=payload, timeout=10)
+                if resp.status_code in (200, 204):
+                    sent += 1
+                    logger.info("Notification sent for %s -> %s", change["name"], change["new_tier"])
+                    break
+                if resp.status_code == 429:
+                    _time.sleep(resp.json().get("retry_after", 3))
+                    continue
                 logger.warning("Discord returned %d for %s", resp.status_code, change["name"])
-        except Exception as exc:
-            logger.warning("Failed to notify for %s: %s", change["name"], exc)
+                if _attempt < 2:
+                    _time.sleep(2 * (_attempt + 1))
+                    continue
+                break
+            except Exception as exc:
+                if _attempt == 2:
+                    logger.warning("Failed to notify for %s after 3 attempts: %s", change["name"], exc)
+                else:
+                    _time.sleep(2 * (_attempt + 1))
 
     logger.info("Sent %d / %d notifications.", sent, len(changes))
     return sent

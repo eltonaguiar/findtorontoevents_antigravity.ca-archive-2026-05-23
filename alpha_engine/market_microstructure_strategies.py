@@ -56,13 +56,7 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
-from config import CRYPTO_SYMBOLS, BINANCE_BASE, BINANCE_FUTURES_BASE
-try:
-    from config import BINANCE_FALLBACK_URLS, BINANCE_FUTURES_FALLBACK_URLS
-except ImportError:
-    BINANCE_FALLBACK_URLS, BINANCE_FUTURES_FALLBACK_URLS = [], []
-_SPOT_BASES = [BINANCE_BASE] + BINANCE_FALLBACK_URLS
-_FAPI_BASES = [BINANCE_FUTURES_BASE] + BINANCE_FUTURES_FALLBACK_URLS
+from config import CRYPTO_SYMBOLS, fetch_binance_json
 from indicators import rsi, atr, sma, ema, volume_ratio
 
 
@@ -370,14 +364,12 @@ def _fetch_coinbase_price(pair: str = "BTC-USD") -> Optional[float]:
 
 def _fetch_binance_price(symbol: str = "BTCUSDT") -> Optional[float]:
     """Fetch spot price from Binance public API (with failover)."""
-    for base in _SPOT_BASES:
-        url = f"{base}/api/v3/ticker/price?symbol={symbol}"
-        data = _fetch_json(url, timeout=8)
-        if data and isinstance(data, dict) and "price" in data:
-            try:
-                return float(data["price"])
-            except (ValueError, TypeError):
-                pass
+    data = fetch_binance_json(f"/api/v3/ticker/price?symbol={symbol}")
+    if data and isinstance(data, dict) and "price" in data:
+        try:
+            return float(data["price"])
+        except (ValueError, TypeError):
+            pass
     return None
 
 
@@ -552,11 +544,9 @@ def _fetch_perp_premium_index(symbol: str = "BTCUSDT") -> Optional[dict]:
       - markPrice: current mark price of the perpetual
       - lastFundingRate: most recent funding rate (positive = longs pay shorts)
     """
-    for base in _FAPI_BASES:
-        url = f"{base}/fapi/v1/premiumIndex?symbol={symbol}"
-        data = _fetch_json(url, timeout=8)
-        if data and isinstance(data, dict) and "markPrice" in data:
-            return data
+    data = fetch_binance_json(f"/fapi/v1/premiumIndex?symbol={symbol}", futures=True)
+    if data and isinstance(data, dict) and "markPrice" in data:
+        return data
     return None
 
 
@@ -794,11 +784,9 @@ _OBI_SHORT_THRESHOLD = -0.3     # imbalance < -0.3 → SHORT
 def _fetch_order_book(binance_symbol: str, limit: int = 20) -> Optional[dict]:
     """Fetch L2 order book with multi-exchange failover: Binance → Bybit → OKX."""
     # 1. Binance (with endpoint failover)
-    for base in _SPOT_BASES:
-        url = f"{base}/api/v3/depth?symbol={binance_symbol}&limit={limit}"
-        data = _fetch_json(url, timeout=10)
-        if data and "bids" in data:
-            return data
+    data = fetch_binance_json(f"/api/v3/depth?symbol={binance_symbol}&limit={limit}")
+    if data and "bids" in data:
+        return data
 
     # 2. Bybit (spot orderbook)
     try:

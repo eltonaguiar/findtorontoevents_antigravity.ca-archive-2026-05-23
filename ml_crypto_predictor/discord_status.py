@@ -135,8 +135,26 @@ We're NOT just picking random cryptos — we're selecting only statistically val
         }]
     }
 
-    response = requests.post(DISCORD_WEBHOOK, json=message)
-    print(f"Discord response: {response.status_code}")
+    import time as _time
+    for _attempt in range(3):
+        try:
+            response = requests.post(DISCORD_WEBHOOK, json=message, timeout=10)
+            if response.status_code in (200, 204):
+                print(f"Discord response: {response.status_code}")
+                break
+            if response.status_code == 429:
+                _time.sleep(response.json().get("retry_after", 3))
+                continue
+            print(f"Discord response: {response.status_code}")
+            if _attempt < 2:
+                _time.sleep(2 * (_attempt + 1))
+                continue
+            break
+        except Exception as e:
+            if _attempt == 2:
+                print(f"Discord send failed after 3 attempts: {e}")
+            else:
+                _time.sleep(2 * (_attempt + 1))
 
 if __name__ == "__main__":
     send_status()
