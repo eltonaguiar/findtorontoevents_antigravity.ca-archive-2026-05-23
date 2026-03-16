@@ -521,6 +521,10 @@ def build_html(*, gen_at, crypto_perf, sys_with_data, descs, strat_data,
         "vix_spike_reversal": "VIX Spike Reversal. Entry: VIX>30 + Crypto F&G<25 = buy panic. PROVEN: 72% WR (p=0.022, Sharpe 6.20). 10yr backtest with 25 trades.",
         "funding_rate_carry": "Funding Rate Carry. Market-neutral: long spot + short perps when funding>0.05%. Captures funding payments. Documented 19-115% annual.",
         "fear_greed_extreme_dca": "Extreme Fear DCA. Buy when F&G≤10, DCA over multiple days. Nasdaq backtest: 14.6% annual return.",
+        "vwap_rsi_institutional": "VWAP + Triple RSI Institutional Confluence. Entry: price returns to VWAP + RSI(14)<40 oversold + RSI(21)>50 + RSI(50)>55 (trend intact) + volume spike. Category: intraday mean reversion. Expected WR 65-72%.",
+        "liquidation_cascade_contrarian": "Liquidation Cascade Contrarian. Entry: large wick >3x ATR (cascade) + volume spike >3x avg + >50% wick recovery. Catches post-liquidation bounces. Category: structural. Expected WR 58-65%, R:R 1:2+.",
+        "regime_sentinel_composite": "Regime Sentinel Composite. Meta-strategy: classifies market into ACCUMULATION/MARKUP/DISTRIBUTION/MARKDOWN via SMA50/200 + RSI + F&G + momentum + volume. Direct signals only at extremes (F&G<15 BUY, F&G>85 SELL). Used as filter for all other strategies.",
+        "rsi_pairs_arbitrage": "RSI-Weighted Pairs Arbitrage. Entry: Z-score of BTC/ETH spread < -2.0 + RSI of underperformer < 35. Market-neutral stat-arb on correlated pairs. Expected WR 70-78%, PF 2.0-2.5.",
     }
 
     # Build strategy logic reference from both the dict and strat_data

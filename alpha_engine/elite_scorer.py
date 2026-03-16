@@ -144,22 +144,50 @@ def compute_elite_score(
     # =========================================================================
     # 3. Confluence bonus (0-15 points)
     #    Multiple strategies agreeing on the same symbol/direction.
+    #    Graduated scale: 2→8, 3→12, 4→14, 5+→15
+    #    Diversity bonus: mixed strategy types (TA + statistical + structural)
     # =========================================================================
     confluence = pick.get("confluence_score", 0) or 0
-    n_strategies = len(pick.get("confluence_strategies", []))
+    confluence_strategies = pick.get("confluence_strategies", [])
+    n_strategies = len(confluence_strategies)
     convergence = pick.get("convergence", 0) or 0
 
     confl_pts = 0.0
-    if n_strategies >= 3:
+    if n_strategies >= 5:
         confl_pts = 15
+    elif n_strategies >= 4:
+        confl_pts = 14
+    elif n_strategies >= 3:
+        confl_pts = 12
     elif n_strategies >= 2:
-        confl_pts = 10
+        confl_pts = 8
     elif convergence >= 2:
-        confl_pts = 10
+        confl_pts = 8
     elif convergence >= 1:
         confl_pts = 5
     elif confluence > 1.0:
-        confl_pts = 5
+        confl_pts = 3
+
+    # Strategy type diversity bonus: +2 if mix of different categories
+    # (e.g., TA + statistical arb + regime + structural = more robust signal)
+    if n_strategies >= 2 and confl_pts > 0:
+        strategy_types = set()
+        type_keywords = {
+            "ta": ["ema", "rsi", "macd", "bollinger", "keltner", "vwap", "hoffman", "ichimoku", "supertrend"],
+            "statistical": ["zscore", "reversion", "pairs", "arb", "connors", "kalman"],
+            "structural": ["liquidation", "cascade", "sweep", "order_block", "volume_imbal"],
+            "regime": ["regime", "sentinel", "hurst", "adaptive"],
+            "ml": ["ml_", "ensemble", "lgbm", "ai_", "rl_"],
+        }
+        for strat_name in confluence_strategies:
+            sn = strat_name.lower()
+            for t, keywords in type_keywords.items():
+                if any(kw in sn for kw in keywords):
+                    strategy_types.add(t)
+        if len(strategy_types) >= 3:
+            confl_pts = min(15, confl_pts + 3)
+        elif len(strategy_types) >= 2:
+            confl_pts = min(15, confl_pts + 1)
 
     breakdown["confluence"] = round(confl_pts, 1)
     score += confl_pts
@@ -248,13 +276,34 @@ def compute_elite_score(
 
     # =========================================================================
     # 7. Regime compatibility (0-5 points)
+    #    Enhanced: reads regime from regime_sentinel_composite when available
+    #    and applies directional scoring (BUY in ACCUMULATION/MARKUP = bonus)
     # =========================================================================
     regime_pts = 0.0
     regime_compatible = pick.get("regime_compatible", True)
     regime_penalty = pick.get("regime_penalty", 0)
+    current_regime = pick.get("current_regime", "").upper()
+    direction = pick.get("direction", "").upper()
 
-    if regime_compatible and regime_penalty == 0:
-        regime_pts = 5  # Fully compatible with current regime
+    # Directional regime scoring (from regime_sentinel_composite)
+    regime_direction_map = {
+        # regime → (favoured_direction, regime_strength)
+        "ACCUMULATION": ("BUY", 5),
+        "MARKUP": ("BUY", 4),
+        "DISTRIBUTION": ("SELL", 3),
+        "MARKDOWN": ("SELL", 5),
+    }
+
+    if current_regime in regime_direction_map:
+        favoured, strength = regime_direction_map[current_regime]
+        if direction == favoured:
+            regime_pts = strength  # Aligned with regime
+        elif direction and direction != favoured:
+            regime_pts = max(0, 2 - strength // 2)  # Counter-regime penalty
+        else:
+            regime_pts = 2  # Unknown direction, partial credit
+    elif regime_compatible and regime_penalty == 0:
+        regime_pts = 5  # Legacy: fully compatible with current regime
     elif regime_penalty > 0 and regime_penalty < 0.2:
         regime_pts = 2  # Minor mismatch
     # Incompatible regime = 0 points
