@@ -793,6 +793,8 @@ def _is_closed_status(raw_status: str) -> bool:
 
 def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     """Normalize a pick from any source into a common schema."""
+    if not isinstance(raw, dict):
+        return {"symbol": "", "direction": "", "skip": True}  # malformed entry
     symbol = raw.get("symbol", raw.get("pair", raw.get("ticker", "")))
     direction = str(raw.get("direction", raw.get("signal_type",
                      raw.get("signal", raw.get("action", ""))))).upper()
@@ -1608,6 +1610,8 @@ def collect_all_picks():
     no_ts_count = 0
     fresh_active = []
     for p in active:
+        if not isinstance(p, dict) or p.get("skip") or not p.get("symbol"):
+            continue
         ts = p.get("timestamp", "")
         if not ts or not str(ts).strip():
             # No timestamp = can't verify freshness = reject
