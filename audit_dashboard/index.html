@@ -462,7 +462,7 @@ a:hover { text-decoration: underline; }
 <body>
 
 <div class="header">
-  <h1>Unified Audit Dashboard <span style="font-size:0.45em;opacity:0.6;font-weight:400;">v98</span></h1>
+  <h1>Unified Audit Dashboard <span style="font-size:0.45em;opacity:0.6;font-weight:400;">v98.1</span></h1>
   <div class="subtitle">Birds-eye view of ALL picks, portfolios, and system performance — <span id="last-updated">loading...</span></div>
 </div>
 
@@ -2221,20 +2221,20 @@ function isBlockedSystem(name) {
 }
 
 // ── Trust Tier System (mirrors battleground_quality_filter.py) ──
-// v98: PROBATION weights raised from 0.10x→0.25x baseline (Mar 16 2026).
+// v98.1: PROBATION weights raised from 0.10x→0.25x baseline (Mar 16 2026).
 // Old 0.10x made scoring impossible: even perfect 100 raw × 0.10 = 10 (F grade).
 // Data shows PROBATION as a group still has 43.9% WR — not great but not zero.
 // Truly dead systems (0% WR, broken entries) get 0.05x. Others get 0.25x so scoring
 // components can still differentiate good vs bad picks within PROBATION.
 const _TRUST_PROBATION = {
-  'baby_strats_forward': {w: 0.25, reason: '865 trades 49% WR, +0.11% avg — coin flip but high volume. v98: raised from 0.10 for scoring differentiation.'},
+  'baby_strats_forward': {w: 0.25, reason: '865 trades 49% WR, +0.11% avg — coin flip but high volume. v98.1: raised from 0.10 for scoring differentiation.'},
   'ml_bg_system_c': {w: 0.05, reason: '0% WR across 5 trades — DEAD'},
   'ml_bg_system_b': {w: 0.05, reason: '5.6% WR across 19 trades, PF 0.02 — DEAD'},
   'ml_bg_system_a': {w: 0.05, reason: '10.5% WR across 19 trades, PF 0.14 — DEAD'},
   'ml_bg_system_d': {w: 0.05, reason: 'KILLED Mar 12 — DEAD'},
   'ml_bg_system_e': {w: 0.05, reason: 'KILLED Mar 12 — DEAD'},
   'mercury2_fast': {w: 0.05, reason: 'BROKEN: entry prices 32x actual market — DEAD'},
-  'ml_crypto_predictor': {w: 0.15, reason: '149 closed trades 0% WR — ML model needs retraining. v98: kept alive for ML enhancement.'},
+  'ml_crypto_predictor': {w: 0.15, reason: '149 closed trades 0% WR — ML model needs retraining. v98.1: kept alive for ML enhancement.'},
   'ml_crypto_pred_v12': {w: 0.05, reason: '117 trades, 36.8% WR, PF 0.55 — DEAD'},
   'ml_filter_a': {w: 0.05, reason: '-100% PnL — DEAD'},
   'paper_trading': {w: 0.05, reason: '-99% PnL — DEAD'},
@@ -2244,12 +2244,12 @@ const _TRUST_PROBATION = {
   'stocks_competition': {w: 0.10, reason: '19.6% WR, -132% PnL'},
   'kimi_signal_tracking': {w: 0.05, reason: '18.2% WR — DEAD'},
   'opposite_day': {w: 0.05, reason: '2.2% WR — DEAD'},
-  'alpha_engine': {w: 0.20, reason: 'v98 DEMOTED: 58 trades, 27.6% WR, -2.64% avg PnL — net loser'},
+  'alpha_engine': {w: 0.20, reason: 'v98.1 DEMOTED: 58 trades, 27.6% WR, -2.64% avg PnL — net loser'},
   'alpha_engine_fast': {w: 0.15, reason: '48 trades, 18.8% WR, -2.51% avg — net loser'},
   'crypto_ml_edge': {w: 0.10, reason: 'Zero closed picks in data files — unvalidated'},
   'kimi': {w: 0.10, reason: '20% WR across 30 trades, -4.2% avg'},
   'genome': {w: 0.10, reason: 'Zero closed picks despite active positions'},
-  'luxalgo_filters': {w: 0.15, reason: 'v98 DEMOTED: 78 trades, 26.9% WR, -0.64% avg — consistent loser'},
+  'luxalgo_filters': {w: 0.15, reason: 'v98.1 DEMOTED: 78 trades, 26.9% WR, -0.64% avg — consistent loser'},
 };
 const _TRUST_PROVEN_SYSTEMS = {
   'battleground': {w: 1.0, reason: '$1K→$5,655 (238 trades, 61.7% WR, PF 2.79)', bestWR: '72.9%', bestStrat: 'Keltner BTC'},
@@ -2343,40 +2343,57 @@ function getTrustTier(p) {
       return {tier: 'PROVEN', ...v};
     }
   }
-  // 4. Per-strategy trust (v96): score each pick on its OWN strategy's forward record
-  //    before falling back to system-level averages. A winning strategy in a mediocre
-  //    system shouldn't be penalized for its siblings' losses.
+  // 4. Per-strategy trust (v96→v98.1.1): score each pick on its OWN strategy's forward record
+  //    v98.1.1 ADDITIONS (Perplexity review):
+  //    a) Bayesian shrink: small samples shrink toward 50% WR prior. 5 trades at 100% WR ≠ reliable.
+  //       Formula: shrunkWR = (rawWR × N + priorWR × priorWeight) / (N + priorWeight)
+  //       priorWeight=20 means you need ~20 trades before raw WR dominates the prior.
+  //    b) Auto-disable: PF < 1.1 with ≥20 trades = auto-SANDBOX (Perplexity rec #2)
+  //    c) Quality gate: per-timeframe PF minimums (Perplexity rec #1)
   const stratTrades = p.strat_fwd_trades ?? 0;
-  if (stratTrades >= 5) {
-    const stratWR = p.strat_fwd_wr ?? 0;
-    const stratPF = p.strat_fwd_pf ?? 0;
-    if (stratWR >= 65 && stratPF >= 2.0) return {tier: 'PROVEN', w: 0.95, reason: `Strategy: ${stratWR.toFixed(0)}% WR, PF ${stratPF.toFixed(1)} (${stratTrades} trades) — elite edge`};
-    if (stratWR >= 55 && stratPF >= 1.5) return {tier: 'RELIABLE', w: 0.85, reason: `Strategy: ${stratWR.toFixed(0)}% WR, PF ${stratPF.toFixed(1)} (${stratTrades} trades) — strong edge`};
-    if (stratWR >= 50 && stratPF >= 1.0) return {tier: 'RELIABLE', w: 0.75, reason: `Strategy: ${stratWR.toFixed(0)}% WR, PF ${stratPF.toFixed(1)} (${stratTrades} trades) — positive edge`};
-    if (stratWR >= 45) return {tier: 'WATCH', w: 0.60, reason: `Strategy: ${stratWR.toFixed(0)}% WR (${stratTrades} trades) — marginal edge`};
-    if (stratWR >= 35) return {tier: 'SANDBOX', w: 0.40, reason: `Strategy: ${stratWR.toFixed(0)}% WR (${stratTrades} trades) — weak edge`};
-    return {tier: 'SANDBOX', w: 0.25, reason: `Strategy: ${stratWR.toFixed(0)}% WR (${stratTrades} trades) — losing strategy`};
-  }
-  // 3-4 strategy trades: partial credit (not enough to trust fully, but some signal)
   if (stratTrades >= 3) {
-    const stratWR = p.strat_fwd_wr ?? 0;
-    if (stratWR >= 60) return {tier: 'WATCH', w: 0.60, reason: `Strategy: ${stratWR.toFixed(0)}% WR (${stratTrades} trades) — promising but small sample`};
-    if (stratWR >= 40) return {tier: 'SANDBOX', w: 0.40, reason: `Strategy: ${stratWR.toFixed(0)}% WR (${stratTrades} trades) — early data`};
-    return {tier: 'SANDBOX', w: 0.25, reason: `Strategy: ${stratWR.toFixed(0)}% WR (${stratTrades} trades) — losing early`};
+    const rawWR = p.strat_fwd_wr ?? 0;
+    const stratPF = p.strat_fwd_pf ?? 0;
+    // Bayesian shrink: pull small-sample WRs toward 50% (uninformative prior)
+    const PRIOR_WR = 50;
+    const PRIOR_WEIGHT = 20; // effective sample size of prior
+    const shrunkWR = (rawWR * stratTrades + PRIOR_WR * PRIOR_WEIGHT) / (stratTrades + PRIOR_WEIGHT);
+    // Auto-disable gate (Perplexity #2): PF < 1.1 with enough data = losing system
+    if (stratTrades >= 20 && stratPF < 1.1) {
+      return {tier: 'SANDBOX', w: 0.25, reason: `⚠️ AUTO-DISABLE: PF ${stratPF.toFixed(2)} < 1.1 on ${stratTrades} trades — no edge (Bayesian WR: ${shrunkWR.toFixed(0)}%)`};
+    }
+    if (stratTrades >= 5) {
+      if (shrunkWR >= 58 && stratPF >= 2.0) return {tier: 'PROVEN', w: 0.95, reason: `Strategy: ${rawWR.toFixed(0)}% WR→${shrunkWR.toFixed(0)}% Bayesian, PF ${stratPF.toFixed(1)} (${stratTrades} trades) — elite edge`};
+      if (shrunkWR >= 53 && stratPF >= 1.5) return {tier: 'RELIABLE', w: 0.85, reason: `Strategy: ${rawWR.toFixed(0)}% WR→${shrunkWR.toFixed(0)}% Bayesian, PF ${stratPF.toFixed(1)} (${stratTrades} trades) — strong edge`};
+      if (shrunkWR >= 50 && stratPF >= 1.0) return {tier: 'RELIABLE', w: 0.75, reason: `Strategy: ${rawWR.toFixed(0)}% WR→${shrunkWR.toFixed(0)}% Bayesian, PF ${stratPF.toFixed(1)} (${stratTrades} trades) — positive edge`};
+      if (shrunkWR >= 48) return {tier: 'WATCH', w: 0.60, reason: `Strategy: ${shrunkWR.toFixed(0)}% Bayesian WR (${stratTrades} trades) — marginal edge`};
+      if (shrunkWR >= 42) return {tier: 'SANDBOX', w: 0.40, reason: `Strategy: ${shrunkWR.toFixed(0)}% Bayesian WR (${stratTrades} trades) — weak edge`};
+      return {tier: 'SANDBOX', w: 0.25, reason: `Strategy: ${shrunkWR.toFixed(0)}% Bayesian WR (${stratTrades} trades) — losing strategy`};
+    }
+    // 3-4 trades: even heavier Bayesian shrink (barely any data)
+    if (shrunkWR >= 54) return {tier: 'WATCH', w: 0.55, reason: `Strategy: ${rawWR.toFixed(0)}% raw→${shrunkWR.toFixed(0)}% Bayesian (${stratTrades} trades) — promising but tiny sample`};
+    if (shrunkWR >= 48) return {tier: 'SANDBOX', w: 0.40, reason: `Strategy: ${shrunkWR.toFixed(0)}% Bayesian (${stratTrades} trades) — early data`};
+    return {tier: 'SANDBOX', w: 0.25, reason: `Strategy: ${shrunkWR.toFixed(0)}% Bayesian (${stratTrades} trades) — losing early`};
   }
 
-  // 5. System-level auto-trust: fallback when strategy has <3 trades
-  //    Strategies with no track record inherit their system's trust level
+  // 5. System-level auto-trust with auto-disable (v98.1.1, Perplexity rec #2)
+  //    Strategies with no track record inherit their system's trust level.
+  //    Auto-disable: PF < 1.1 on ≥20 trades = SANDBOX (Perplexity: "disable any system with PF < 1.1")
   if (D && D.systems) {
     const sysData = D.systems.find(s => s.name === p.source_system);
     if (sysData && (sysData.closed_picks || 0) >= 5) {
       const wr = sysData.win_rate || 0;
       const pf = sysData.profit_factor || 0;
-      if (wr >= 60 && pf >= 2.0) return {tier: 'RELIABLE', w: 0.90, reason: `System: ${wr.toFixed(0)}% WR, PF ${pf.toFixed(1)} (${sysData.closed_picks} trades)`};
-      if (wr >= 55 && pf >= 1.5) return {tier: 'RELIABLE', w: 0.80, reason: `System: ${wr.toFixed(0)}% WR, PF ${pf.toFixed(1)} (${sysData.closed_picks} trades)`};
-      if (wr >= 50) return {tier: 'WATCH', w: 0.70, reason: `System: ${wr.toFixed(0)}% WR (${sysData.closed_picks} trades) — edge detected`};
-      if (wr >= 45) return {tier: 'WATCH', w: 0.55, reason: `System: ${wr.toFixed(0)}% WR (${sysData.closed_picks} trades) — marginal edge`};
-      return {tier: 'SANDBOX', w: 0.40, reason: `System: ${wr.toFixed(0)}% WR (${sysData.closed_picks} trades) — below threshold`};
+      const n = sysData.closed_picks || 0;
+      // AUTO-DISABLE GATE: PF < 1.1 with enough data = net loser
+      if (n >= 20 && pf < 1.1) return {tier: 'SANDBOX', w: 0.30, reason: `⚠️ AUTO-DISABLE: System PF ${pf.toFixed(2)} < 1.1 on ${n} trades — no proven edge`};
+      // Bayesian shrink for system-level WR too
+      const shrunkSysWR = (wr * n + 50 * 20) / (n + 20);
+      if (shrunkSysWR >= 57 && pf >= 2.0) return {tier: 'RELIABLE', w: 0.90, reason: `System: ${wr.toFixed(0)}%→${shrunkSysWR.toFixed(0)}% Bayesian WR, PF ${pf.toFixed(1)} (${n} trades)`};
+      if (shrunkSysWR >= 53 && pf >= 1.5) return {tier: 'RELIABLE', w: 0.80, reason: `System: ${wr.toFixed(0)}%→${shrunkSysWR.toFixed(0)}% Bayesian WR, PF ${pf.toFixed(1)} (${n} trades)`};
+      if (shrunkSysWR >= 50) return {tier: 'WATCH', w: 0.70, reason: `System: ${shrunkSysWR.toFixed(0)}% Bayesian WR (${n} trades) — edge detected`};
+      if (shrunkSysWR >= 47) return {tier: 'WATCH', w: 0.55, reason: `System: ${shrunkSysWR.toFixed(0)}% Bayesian WR (${n} trades) — marginal edge`};
+      return {tier: 'SANDBOX', w: 0.40, reason: `System: ${shrunkSysWR.toFixed(0)}% Bayesian WR (${n} trades) — below threshold`};
     }
     // System exists but has <5 closed trades = ZERO TRACK RECORD
     if (sysData && (sysData.closed_picks || 0) < 5) {
@@ -2606,7 +2623,7 @@ function computeScore(p) {
   breakdown.regimeLabel = regimeLabel;
 
   // Weighted composite (raw, before trust tier)
-  // v98 weights: strategy 15%, signal 15%, freshness 10%, forward 10%, consensus 20%, noConflict 5%, livePnl 20%, timeframe 5% (NEW)
+  // v98.1 weights: strategy 15%, signal 15%, freshness 10%, forward 10%, consensus 20%, noConflict 5%, livePnl 20%, timeframe 5% (NEW)
   // Changes from v97 based on 1,908-trade backtest (Mar 16 2026):
   //   forward 20%→10%: Forward WR is ANTI-predictive (FW≥65% = 25% actual WR)
   //   strategy 20%→15%: Relies on same unreliable forward data
@@ -2615,7 +2632,7 @@ function computeScore(p) {
   //   NEW timeframe 5%: INTRADAY 86% WR vs POSITION 8.3% WR
   const livePnlScore = Math.max(0, Math.min(100, (pickPnl + 5) * 10)); // -5%→0, 0%→50, 5%→100
   breakdown.livePnl = Math.round(livePnlScore);
-  // v98: Timeframe quality score — data-driven from 1,908 closed trades
+  // v98.1: Timeframe quality score — data-driven from 1,908 closed trades
   const tf = (p.timeframe || '').toUpperCase();
   let tfScore = 50; // default
   if (tf === 'INTRADAY') tfScore = 90;        // 86% WR, +6.74% avg
@@ -2676,7 +2693,7 @@ function computeScore(p) {
   }
   breakdown.consensusMult = Math.round(consensusMult * 100);
 
-  // v98: PnL-aware time decay — stop crushing profitable aging picks.
+  // v98.1: PnL-aware time decay — stop crushing profitable aging picks.
   // Data: >72h picks with profit = 100% WR. Freshness component already handles PnL-aware decay.
   // Old: flat 0.25x at 48h+ destroyed +10% winners. New: winners decay gently, losers decay hard.
   const decayAge = p.age_hours ?? 999;
@@ -2700,7 +2717,7 @@ function computeScore(p) {
   //    crushing even PROVEN picks from 67 → 47. Now handled solely via noConflict component.
   breakdown.conflictPenalty = 100; // No separate multiplier
 
-  // v98: Combined multiplier with floor to prevent extinction stacking.
+  // v98.1: Combined multiplier with floor to prevent extinction stacking.
   // Old: trust 0.10 × insight 0.30 × timeDecay 0.25 × dirPenalty 0.60 = 0.0045x (99.55% penalty!)
   // New: compute combined mult, floor at 0.10x so scoring components can still differentiate.
   const combinedMult = (dirPenalty || 1.0) * (entryDrift || 1.0) * (insightMult || 1.0) * (consensusMult || 1.0) * (regimeAdj || 1.0);
@@ -2708,7 +2725,7 @@ function computeScore(p) {
   let adjustedTotal = Math.round(afterDecay * flooredMult);
   breakdown.timeDecay = Math.round(timeDecay * 100);
 
-  // v98: Live PnL floor — market validation overrides system distrust.
+  // v98.1: Live PnL floor — market validation overrides system distrust.
   // If a pick is actively profitable, the market is proving the thesis RIGHT.
   // Trust penalties should dampen score, not annihilate it to 0 for a +10% winner.
   // Floor: +3% PnL → min score 25, +5% → 35, +10% → 50, +20% → 65
