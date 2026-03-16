@@ -1019,6 +1019,16 @@ def aggregate() -> List[Dict]:
     conflicts: List[Dict] = []
     now_iso = dt.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
 
+    # ── Beta Confluence Scorer: build market context ONCE ──
+    _beta_scorer_inst = None
+    _beta_market_ctx = None
+    if _HAS_BETA_SCORER:
+        try:
+            _beta_scorer_inst = BetaConfluenceScorer()
+            _beta_market_ctx = _beta_scorer_inst.build_market_context()
+        except Exception:
+            _beta_scorer_inst = None
+
     for symbol, entries in picks_by_symbol.items():
         # ── BUG FIX 1: Deduplicate by system_id ──
         # Count UNIQUE systems per direction, not raw pick count.
@@ -1262,6 +1272,19 @@ def aggregate() -> List[Dict]:
         }
         if _hier_regime_info:
             unified["hierarchical_regime"] = _hier_regime_info
+
+        # ── Beta Confluence Score ──
+        if _beta_scorer_inst is not None and _beta_market_ctx is not None:
+            try:
+                beta_result = _beta_scorer_inst.score_pick(unified, _beta_market_ctx)
+                unified["beta_score"] = beta_result["total"]
+                unified["beta_breakdown"] = beta_result["breakdown"]
+                unified["beta_qualified"] = beta_result["qualified"]
+            except Exception:
+                unified["beta_score"] = None
+                unified["beta_breakdown"] = None
+                unified["beta_qualified"] = False
+
         aggregated.append(unified)
 
         # ── Audit: record consensus pick ──

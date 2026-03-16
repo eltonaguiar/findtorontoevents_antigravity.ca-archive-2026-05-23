@@ -16,6 +16,10 @@ from copy import deepcopy
 import math
 import hashlib
 
+def normalize_production_score(raw: float) -> float:
+    """Sigmoid normalization of unbounded production score to 0-100 for beta comparison."""
+    return 100.0 / (1.0 + math.exp(-0.1 * (raw - 50)))
+
 EST = timezone(timedelta(hours=-5))
 DATA_DIR = Path(__file__).parent / "data"
 DATA_DIR.mkdir(exist_ok=True)
@@ -58,6 +62,22 @@ PROVEN_STRATEGIES = {
     'extreme_fear',                          # 4/4 TP hits in live, +6.64% avg, BTC contrarian
     'crypto_drawdown_convexity_recovery',    # BTC: 13t, 61.5% WR, PF 1.67
     'crypto_choppiness_regime_switch',       # 20t, 55.0% WR, PF 1.59
+}
+
+# Research cohort — forward testing, NOT proven yet (added 2026-03-16)
+# These get tracked but do NOT receive proven_bonus multipliers
+# Promotion path: after 30+ closed trades with WR >= 55%, manually move to PROVEN_STRATEGIES
+RESEARCH_COHORT_STRATEGIES = {
+    'vwap_trend_bounce',
+    'hoffman_ema_irb',
+    'statistical_pairs_zscore',
+    'supply_demand_zone',
+    'three_white_soldiers_rsi',
+    'bearish_engulfing_reversal',
+    'golden_confluence_swing',
+    'vwap_rsi_institutional',
+    'rsi_weighted_pairs_arb',
+    'hoffman_keltner_expansion',
 }
 
 # Symbol-locking: some strategies only work on specific assets
@@ -2385,6 +2405,9 @@ def passes_firewall(p, regime="NEUTRAL"):
                     p["_live_ready"] = True
                     p["_z_stat"] = z_result["z_stat"]
             return "PROVEN"
+        is_research = any(rs in strat for rs in RESEARCH_COHORT_STRATEGIES)
+        if is_research:
+            return "FORWARD"  # tracked but no proven bonus
         return "FORWARD"
 
     # Tier 2: BACKTEST — has backtest data showing edge
@@ -2419,6 +2442,10 @@ def score_pick(p):
     fwd_wr = p.get("sys_wr", 0)
     bt_wr = p.get("bt_wr", 0)
 
+    beta_score = p.get("beta_score")
+    beta_qualified = p.get("beta_qualified", False)
+    beta_breakdown = p.get("beta_breakdown")
+
     # Pick the best available WR source
     if fwd_trades >= 5 and fwd_wr > 0:
         wr = fwd_wr / 100.0
@@ -2442,6 +2469,9 @@ def score_pick(p):
     # Uncertainty penalty: penalize low sample size
     uncertainty_adj = 1 - (1 / math.sqrt(max(trades, 1)))
 
+    # Research cohort check — neutral treatment (no bonus, no penalty)
+    is_research = any(rs in strat for rs in RESEARCH_COHORT_STRATEGIES)
+
     # Proven strategy bonus — use substring matching for variants
     tier1_keys = ['crypto_rsi_whaleconfirmed', 'funding_momentum',
                   'crypto_keltner_compression_expansion', 'keltner_compression_expansion',
@@ -2450,7 +2480,9 @@ def score_pick(p):
     tier2_keys = ['multi_period_rsi_confluence', 'drawdown_recovery_rsi',
                   'crypto_soc_orderflow_absorption', 'extreme_fear',
                   'crypto_drawdown_convexity_recovery', 'crypto_choppiness_regime_switch']
-    if any(k in strat for k in tier1_keys):
+    if is_research:
+        proven_bonus = 1.0  # Research cohort: neutral — let forward test results speak
+    elif any(k in strat for k in tier1_keys):
         proven_bonus = 1.8
     elif any(k in strat for k in tier2_keys):
         proven_bonus = 1.4
@@ -2458,7 +2490,10 @@ def score_pick(p):
         proven_bonus = 1.0
 
     # Trust tier multiplier — penalize unproven picks
+    # Research cohort gets at least FORWARD-level treatment (no harsh penalty)
     tier_mult = {"PROVEN": 1.0, "FORWARD": 0.9, "BACKTEST": 0.6, "PROBATIONARY": 0.35}.get(tier, 0.3)
+    if is_research and tier_mult < 0.9:
+        tier_mult = 0.9  # Research cohort floor: treated as FORWARD minimum
 
     # Profit factor bonus (from live system data)
     pf = p.get("sys_pf", 0) or 0
@@ -2512,7 +2547,34 @@ def score_pick(p):
     ) * (uncertainty_adj * proven_bonus * pf_bonus * conflict_mult
          * tier_mult * super_bonus * stat_bonus * vol_score_mult * live_ready_bonus)
 
-    return max(0, raw)
+    production_score = max(0, raw)
+
+    # ── Beta score integration (added 2026-03-16) ──
+    # Read beta confluence score fields from pick if present
+    beta_score = p.get("beta_score", None)
+    beta_qualified = p.get("beta_qualified", False)
+    beta_breakdown = p.get("beta_breakdown", None)
+
+    # Attach beta fields to pick for downstream consumers
+    p["_beta_score"] = beta_score
+    p["_beta_qualified"] = beta_qualified
+    p["_beta_breakdown"] = beta_breakdown
+    p["_is_research_cohort"] = is_research
+
+    # Beta vs production divergence — normalize production to 0-100 via sigmoid
+    if beta_score is not None and beta_score > 0:
+        prod_normalized = 100.0 / (1.0 + math.exp(-0.1 * (production_score - 50)))
+        beta_divergence = abs(prod_normalized - beta_score)
+    else:
+        prod_normalized = None
+        beta_divergence = None
+
+    p["_prod_normalized"] = prod_normalized
+    p["_beta_divergence"] = beta_divergence
+    if beta_divergence is not None and beta_divergence > 30:
+        p["_beta_divergence_flag"] = True
+
+    return production_score
 
 
 # ── Strategy Selection Functions ──
