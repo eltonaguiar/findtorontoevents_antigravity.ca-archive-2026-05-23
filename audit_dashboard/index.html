@@ -2655,11 +2655,13 @@ function renderPicks() {
       p._signalInsight = {tier:'WARNING', icon:'\uD83E\uDD1E', label:'KIMI Solo', color:'#f97316',
         detail:'KIMI standalone: 8% WR across 340 closed trades. Only trust when 3+ systems agree.'};
     } else if (agreeCt >= 3 && fwdTrades >= 10 && (fwdWr||0) >= 55) {
-      p._signalInsight = {tier:'STRONG', icon:'\uD83D\uDCA1', label:'3+ Consensus', color:'#22c55e',
-        detail:`${agreeCt} systems agree + ${(fwdWr||0).toFixed(0)}% fwd WR (${fwdTrades} trades). Sweet spot: 3-sys consensus = 78.6% WR historically.`};
+      const _agSys3s = (p.agreeing_systems||[]).map(s => s.system.replace(/_/g,' ') + ' (' + s.strategy + ')').join(', ') || 'details loading...';
+      p._signalInsight = {tier:'STRONG', icon:'\uD83D\uDCA1', label:`${agreeCt}-Sys Consensus`, color:'#22c55e',
+        detail:`${agreeCt} systems agree + ${(fwdWr||0).toFixed(0)}% fwd WR (${fwdTrades} trades).\nAgreeing: ${_agSys3s}`};
     } else if (agreeCt >= 3) {
-      p._signalInsight = {tier:'GOOD', icon:'\uD83E\uDD1D', label:'Multi-Agree', color:'#60a5fa',
-        detail:`${agreeCt} systems agree on this pick. 3+ consensus historically 78.6% WR.`};
+      const _agSysM = (p.agreeing_systems||[]).map(s => s.system.replace(/_/g,' ') + ' (' + s.strategy + ')').join(', ') || 'details loading...';
+      p._signalInsight = {tier:'GOOD', icon:'\uD83E\uDD1D', label:`${agreeCt}-Sys Agree`, color:'#60a5fa',
+        detail:`${agreeCt} systems agree on ${p.symbol} ${dir}.\nAgreeing: ${_agSysM}`};
     } else if (fwdTrades >= 20 && (fwdWr||0) >= 60) {
       p._signalInsight = {tier:'STRONG', icon:'\u2705', label:'Fwd Validated', color:'#22c55e',
         detail:`${(fwdWr||0).toFixed(0)}% WR over ${fwdTrades} forward-tested trades. Statistically meaningful sample.`};
@@ -4781,8 +4783,8 @@ function renderPermutations() {
 
 // ── Cross-System Agreement Matrix (v2 — deduped, ranked, with performance) ──
 function renderAgreementMatrix() {
-  // Expanded 2026-03-16: added ZRO, HYPE, XLM, ZEC, CAKE, PEPE, UNI, AAVE (top gainers + market cap gaps)
-  const TRACKED_SYMBOLS = ['BTCUSDT','ETHUSDT','SOLUSDT','XRPUSDT','DOGEUSDT','BNBUSDT','ADAUSDT','AVAXUSDT','LINKUSDT','DOTUSDT','NEARUSDT','FILUSDT','RENDERUSDT','SUIUSDT','HBARUSDT','ZROUSDT','HYPEUSDT','XLMUSDT','ZECUSDT','CAKEUSDT','PEPEUSDT','UNIUSDT','AAVEUSDT'];
+  // Expanded 2026-03-16: merged all tracked symbols across systems
+  const TRACKED_SYMBOLS = ['BTCUSDT','ETHUSDT','SOLUSDT','XRPUSDT','DOGEUSDT','BNBUSDT','ADAUSDT','AVAXUSDT','LINKUSDT','DOTUSDT','NEARUSDT','FILUSDT','RENDERUSDT','SUIUSDT','HBARUSDT','JUPUSDT','STXUSDT','ENAUSDT','ZROUSDT','HYPEUSDT','XLMUSDT','ZECUSDT','CAKEUSDT','PEPEUSDT','UNIUSDT','AAVEUSDT','ATOMUSDT'];
   const picks = D.picks?.active || [];
   const closedPicks = D.picks?.recent_closed || [];
   if (!picks.length) { el('agreement-matrix').style.display = 'none'; return; }

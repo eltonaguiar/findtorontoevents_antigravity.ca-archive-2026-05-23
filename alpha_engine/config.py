@@ -202,6 +202,16 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
                      "binance": "CAKEUSDT"},  # +7.7% gainer, DeFi narrative
     "HBAR-USD":     {"name": "Hedera",   "tier": "alt", "cat": "crypto",
                      "binance": "HBARUSDT"},  # In dashboard TRACKED_SYMBOLS but not in scanner
+    "DOT-USD":      {"name": "Polkadot", "tier": "alt", "cat": "crypto",
+                     "binance": "DOTUSDT"},   # Top-15, in Battleground but missing from Alpha Engine
+    "DOGE-USD":     {"name": "Dogecoin", "tier": "meme", "cat": "meme",
+                     "binance": "DOGEUSDT"},  # Top-10 by cap, was in KIMI but not Alpha Engine
+    "JUP-USD":      {"name": "Jupiter",  "tier": "alt", "cat": "crypto",
+                     "binance": "JUPUSDT"},   # Solana DEX, in Battleground incubators only
+    "STX-USD":      {"name": "Stacks",   "tier": "alt", "cat": "crypto",
+                     "binance": "STXUSDT"},   # Bitcoin L2, in Battleground incubators only
+    "ENA-USD":      {"name": "Ethena",   "tier": "alt", "cat": "crypto",
+                     "binance": "ENAUSDT"},   # Stablecoin yield, in Battleground incubators only
 
     # DeFi
     "UNI-USD":      {"name": "Uniswap",  "tier": "defi", "cat": "crypto",

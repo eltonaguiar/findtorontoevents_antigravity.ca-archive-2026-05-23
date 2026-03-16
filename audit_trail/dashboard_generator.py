@@ -714,6 +714,42 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     sl_val = _float(sl)
     conf_val = conf  # Already a float from _extract_confidence()
 
+    # Auto-compute missing TP/SL from ATR when available
+    # A pick without exit levels is untradeable — estimate from ATR or % fallback
+    if entry_val > 0:
+        atr_val = _float(raw.get("atr_at_entry", raw.get("atr", 0)))
+        if not tp_val and not sl_val:
+            # No TP and no SL — use ATR if available, else 2.5% / 1.5% defaults
+            if atr_val > 0:
+                if direction == "LONG":
+                    tp_val = round(entry_val + 2.5 * atr_val, 8)
+                    sl_val = round(entry_val - 1.5 * atr_val, 8)
+                else:
+                    tp_val = round(entry_val - 2.5 * atr_val, 8)
+                    sl_val = round(entry_val + 1.5 * atr_val, 8)
+            else:
+                # Fallback: 2.5% TP, 1.5% SL
+                if direction == "LONG":
+                    tp_val = round(entry_val * 1.025, 8)
+                    sl_val = round(entry_val * 0.985, 8)
+                else:
+                    tp_val = round(entry_val * 0.975, 8)
+                    sl_val = round(entry_val * 1.015, 8)
+        elif not tp_val and sl_val:
+            # Has SL but no TP — compute TP for 1.67:1 R:R
+            sl_dist = abs(entry_val - sl_val)
+            if direction == "LONG":
+                tp_val = round(entry_val + sl_dist * 1.67, 8)
+            else:
+                tp_val = round(entry_val - sl_dist * 1.67, 8)
+        elif tp_val and not sl_val:
+            # Has TP but no SL — compute SL for 1.67:1 R:R
+            tp_dist = abs(tp_val - entry_val)
+            if direction == "LONG":
+                sl_val = round(entry_val - tp_dist / 1.67, 8)
+            else:
+                sl_val = round(entry_val + tp_dist / 1.67, 8)
+
     # Timestamp extraction (each system uses different field names)
     _ts_keys = ("timestamp", "entry_date", "entryDate", "created_at", "generated_at",
                 "signal_time", "signal_time_est", "opened_at", "last_checked",
@@ -796,6 +832,7 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
             "beta_breakdown": raw.get("beta_breakdown"),
             "beta_qualified": raw.get("beta_qualified", False),
             "research_cohort": raw.get("research_cohort"),
+            "agreeing_systems": raw.get("agreeing_systems", []),
     }
 
 
@@ -3563,13 +3600,26 @@ def generate():
         pick_dir = pick.get("direction")
         pick_sys = pick.get("source_system")
         agreeing_systems = set()
+        agreeing_details = []  # system name + strategy for tooltip
         for p in active:
             p_sys = p.get("source_system")
             if (p_sys and p_sys != pick_sys
                     and _normalize_symbol(p.get("symbol", "")) == pick_sym
                     and p.get("direction") == pick_dir):
                 agreeing_systems.add(p_sys)
+                agreeing_details.append({
+                    "system": p_sys,
+                    "strategy": p.get("strategy", "unknown"),
+                })
         pick["agreement_count"] = len(agreeing_systems)
+        # Deduplicate by system name, keep first strategy per system
+        seen_sys = set()
+        unique_details = []
+        for d in agreeing_details:
+            if d["system"] not in seen_sys:
+                seen_sys.add(d["system"])
+                unique_details.append(d)
+        pick["agreeing_systems"] = unique_details
 
         # ── Universal forward stats: ensure ALL picks have forward_wr/forward_trades ──
         # Only fill if not already set by a system-specific validator (e.g., alpha_engine)
