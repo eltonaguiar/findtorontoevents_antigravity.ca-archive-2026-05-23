@@ -219,6 +219,23 @@ def volume_expansion(volume: pd.Series, period: int = 20, threshold: float = 1.2
     return volume > (threshold * avg)
 
 
+def mfi(high: pd.Series, low: pd.Series, close: pd.Series,
+        volume: pd.Series, period: int = 14) -> pd.Series:
+    """
+    Money Flow Index — volume-weighted RSI.
+    Reference: Quong & Soudack (1989). MFI > 80 = overbought, < 20 = oversold.
+    """
+    typical = (high + low + close) / 3.0
+    raw_mf = typical * volume
+    delta = typical.diff()
+    pos_mf = raw_mf.where(delta > 0, 0.0)
+    neg_mf = raw_mf.where(delta < 0, 0.0)
+    pos_sum = pos_mf.rolling(window=period, min_periods=period).sum()
+    neg_sum = neg_mf.rolling(window=period, min_periods=period).sum()
+    mf_ratio = pos_sum / neg_sum.replace(0, np.nan)
+    return 100.0 - (100.0 / (1.0 + mf_ratio))
+
+
 def obv(close: pd.Series, volume: pd.Series) -> pd.Series:
     """On-Balance Volume."""
     direction = np.sign(close.diff()).fillna(0)
