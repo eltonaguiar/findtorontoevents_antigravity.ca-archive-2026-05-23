@@ -1369,11 +1369,26 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
         signal["forward_trades"] = tc
         signal["forward_wr"] = round(wr, 4)
 
-        # Regime penalty: reduce ML score for regime-incompatible signals (Action 3.1)
-        # This is a soft penalty (10%) so signals aren't blocked outright
+        # Regime gate: upgraded from 10% penalty to tiered enforcement
+        # - Incompatible regime: 30% penalty (was 10%) — still allows exceptional signals
+        # - Unknown regime: no penalty (insufficient data to judge)
+        # Based on: Kimi/Grok feedback — regime mismatch is the #1 cause of false signals
         if not signal.get("regime_compatible", True):
             signal["ml_score_pre_regime"] = signal["ml_score"]
-            signal["ml_score"] = round(signal["ml_score"] * 0.90, 3)
+            signal["ml_score"] = round(signal["ml_score"] * 0.70, 3)
+            signal["regime_penalty"] = 0.30
+
+        # Volume confirmation filter: require above-average volume for breakout signals
+        # Mean reversion strategies exempt (they work on low-volume exhaustion)
+        _BREAKOUT_KEYWORDS = {"breakout", "squeeze", "momentum", "trend", "ema_stack"}
+        strategy_name = signal.get("strategy", "")
+        is_breakout_type = any(kw in strategy_name for kw in _BREAKOUT_KEYWORDS)
+        if is_breakout_type:
+            vol_ratio = signal.get("volume_ratio") or signal.get("extra", {}).get("volume_ratio")
+            if vol_ratio is not None and vol_ratio < 1.0:
+                signal["ml_score_pre_volume"] = signal["ml_score"]
+                signal["ml_score"] = round(signal["ml_score"] * 0.80, 3)
+                signal["volume_warning"] = f"Low volume ({vol_ratio:.1f}x avg) for breakout strategy"
 
     # Sort by ML score (highest first)
     signals.sort(key=lambda x: x.get("ml_score", 0), reverse=True)
@@ -1382,7 +1397,25 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
     MIN_ML_SCORE = 0.50
     filtered = [s for s in signals if s.get("ml_score", 0) >= MIN_ML_SCORE]
 
-    return filtered
+    # Correlation filter: prevent >3 picks on same symbol (diversification)
+    # Skip if open positions overlap too heavily on one asset
+    symbol_pick_count: dict[str, int] = {}
+    diversified = []
+    MAX_SAME_SYMBOL = 3
+    for s in filtered:
+        sym = s.get("symbol", "")
+        count = symbol_pick_count.get(sym, 0)
+        if count >= MAX_SAME_SYMBOL:
+            s["skipped_reason"] = f"Correlation cap: already {count} picks on {sym}"
+            continue
+        symbol_pick_count[sym] = count + 1
+        diversified.append(s)
+
+    skipped_corr = len(filtered) - len(diversified)
+    if skipped_corr > 0:
+        print(f"  [FILTER] Skipped {skipped_corr} signals (correlation/diversification cap)")
+
+    return diversified
 
 
 def compute_position_size(
