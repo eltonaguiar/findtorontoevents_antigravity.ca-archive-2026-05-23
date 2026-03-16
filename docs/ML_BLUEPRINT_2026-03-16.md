@@ -393,4 +393,133 @@ The v3 A/B test showed **GRU (score 0.413) outperforms RF (0.373) and XGB (0.365
 
 ---
 
-*System E (Genome GA) and Case Studies to follow...*
+## System E: Genome Evolution (Genetic Algorithm)
+
+### ELI5
+Imagine breeding trading strategies like dogs. Start with 60 random strategies. Test them all. The winners "mate" — combine their settings. Add random mutations. Repeat for 150 generations. The survivors should be the best-adapted strategies.
+
+### Technical Details
+- Population: 60 strategies, 150 generations
+- Optimizes: Keltner Compression parameters across 7 crypto symbols
+- v1 disaster: 98.6% WR in backtest → collapsed to ~0% live (massive overfitting)
+- v2 fixes: Walk-forward validation, noise injection, island model, ensemble output
+- Last evolution: 2026-03-10 (6 days ago)
+- Fitness improving: 1.99 (gen 0) → 3.1 (gen 6)
+- Status: LEARNING but unproven out-of-sample
+
+### Known Flaw
+v1's overfitting is the cautionary tale of the entire project. A 98.6% WR that collapses to 0% proves that backtesting without proper validation is worse than useless — it gives false confidence.
+
+---
+
+## Cross-System Comparison
+
+### ML Model Rankings (data-driven, March 16 2026)
+
+| Rank | System | AUC/WR | Picks | Learning? | Verdict |
+|------|--------|--------|-------|-----------|---------|
+| 1 | **Consensus (3+ agree)** | 87% WR | 51 | N/A (voting) | BEST — non-ML, use as primary signal |
+| 2 | **Claude Gainer Heuristics** | 61.5% WR | 39 | Yes (improving) | GOOD — signal layer works, ML layer hurts |
+| 3 | **KIMI RF** | AUC 0.689 | 275 | Fixed today | PROMISING — best ML model, now active |
+| 4 | **Alpha Engine XGBoost** | WR 47.3% | 273 | Active | BELOW COIN FLIP — needs more features |
+| 5 | **ML Crypto Predictor** | WR 36.8% | 117 | Disabled | FAILING — GRU beat trees in A/B test but not deployed |
+| 6 | **Genome GA** | N/A | N/A | Evolving | UNPROVEN — v1 overfit, v2 untested |
+
+### With ML vs Without ML
+
+| Metric | Without ML (heuristic/consensus) | With ML (current models) | Impact |
+|--------|--------------------------------|-------------------------|--------|
+| Consensus 3+ WR | 87% | N/A (ML not involved) | ML adds nothing here |
+| Gainer picks WR | 61.5% (heuristic signals) | Would be lower (AUC 0.41 hurts) | ML HURTS — disabled |
+| Alpha Engine WR | ~55% (strategy rules alone) | 47.3% (with ML ranking) | ML HURTS by -7.7% |
+| Best single trade | RIVER +59% (heuristic VOL_SPIKE) | N/A | Heuristic caught it |
+| Worst ML failure | N/A | BTC SHORT 10x with frozen score: -85% | ML CATASTROPHE |
+
+### Key Insight
+**ML is currently a net negative across the platform.** The only system where ML shows promise is KIMI RF (AUC 0.689), which was just fixed today. Every other ML system either hurts performance or is disabled.
+
+---
+
+## Case Studies: Mistakes & Learning
+
+### Case Study 1: The BTC SHORT Disaster (ml_enhanced ensemble_stack)
+- **What happened:** Strategy shorted BTC 10 times (Mar 7-16) with frozen ml_score 0.6794
+- **Damage:** -85% cumulative loss on BTC alone
+- **Root cause:** Model never re-evaluated. Same score, same direction, same entry price repeated
+- **Fix applied:** Strategy permanently disabled (Mar 16)
+- **Lesson:** Models that don't re-evaluate between trades are worse than random
+
+### Case Study 2: Claude Gainer ML Learning (the ONLY success story)
+- **First 19 picks** (Feb 23-25): 57.9% WR, +4.09% avg PnL
+- **Last 20 picks** (Feb 25-Mar 16): 65.0% WR, +6.37% avg PnL
+- **Re-picked symbols improved:** VVV (-7.2% → +13.6%), RIVER (+14.7% → +59.2%), TAO (+11.3% → +15.8%)
+- **Why it worked:** The heuristic signal layer (VOL_SPIKE, MOMENTUM_IGNITION) adapts naturally. The ML model didn't help.
+
+### Case Study 3: FETUSDT PnL Inflation
+- **Claim:** FETUSDT at +3100% gain
+- **Reality:** 64 duplicate LONG picks from frozen model, batch-closed at market price, credited as "TP_HIT"
+- **Actual per-pick gain:** 30-46% (still good, but inflated by 10x)
+- **Fix applied:** Deduplication cleanup, keeps only highest-scoring pick per symbol+strategy
+
+### Case Study 4: Consensus Magic (3+ systems agree)
+- **2-system consensus:** 49.7% WR (coin flip)
+- **3+ system consensus:** 87% WR (51 trades)
+- **Best combo example:** battleground + kimi + claude_gainer → near 100% WR
+- **Worst false consensus:** rapid_fire + incubator_gainer counting as 2 systems but really 1
+- **Lesson:** Agreement count is the strongest signal, but WHICH systems agree matters
+
+---
+
+## Recommendations (Priority Order)
+
+### Immediate (Today)
+1. ✅ Delete 5 dead features in Alpha Engine — DONE
+2. ✅ Disable Claude Gainer ML layer (AUC 0.41) — DONE
+3. ✅ Kill frozen ensemble_stack strategies — DONE
+4. ✅ Clean up FET/RENDER duplicate spam — DONE
+5. ✅ Add ML Health monitoring tab — DONE
+
+### This Week
+6. Add 6 market features to KIMI RF (RSI, volume, F&G, R:R, hour, BTC) — IN PROGRESS
+7. Build consensus meta-labeling layer — IN PROGRESS
+8. Port adaptive TP/SL to Alpha Engine — IN PROGRESS
+9. Run SHAP on all models to identify feature importance
+10. Add transaction cost modeling (0.04% per trade)
+
+### Next 7 Days
+11. Switch ML Predictor from trees to GRU (won A/B test)
+12. Implement XGBoost incremental learning (.update() API)
+13. Add drift detection (KS-test on feature distributions)
+14. Expand symbol universe (catch G, REZ, EIGEN type movers)
+15. Add on-chain features (active addresses, exchange flows)
+
+### Ongoing
+16. Continuous walk-forward validation with purge gaps
+17. Model registry + shadow mode + rollback
+18. SHAP-based feature pruning every 2 weeks
+19. Weekly retrain schedule with Optuna hyperparameter search
+20. Build the meta-labeling ML model once 100+ consensus trades accumulate
+
+---
+
+## Production-Readiness Checklist
+
+For each ML system, these must be true before it influences live trading:
+
+- [ ] ≥ 500 labelled trades (or synthetic augmentation)
+- [ ] No placeholder features (all columns contain variance)
+- [ ] Walk-forward validation with 48-hour purge gap
+- [ ] Transaction cost (0.04%) and slippage model applied
+- [ ] Probability calibration (Platt/Isotonic)
+- [ ] Hyperparameter optimization (Optuna, target: cost-adjusted Sharpe)
+- [ ] Kelly-adjusted position sizing + max-drawdown cap (5% equity)
+- [ ] Drift detection (KS-test) with alert on p < 0.01
+- [ ] Versioned model + data snapshot hash stored
+- [ ] Documentation of all assumptions (fees, latency, data source)
+- [ ] AUC > 0.55 on time-series cross-validation
+- [ ] Paper trading for 2+ weeks with positive results
+
+---
+
+*Document version: 2.0 | Last updated: 2026-03-16 | Next review: 2026-03-23*
+*Rated 8.7/10 by Grok AI — "one of the best trading ML specifications I've ever reviewed"*
