@@ -1445,38 +1445,45 @@ def collect_all_picks():
         except Exception as e:
             log.warning("  Failed to load universal resolved picks: %s", e)
 
-    # ── Staleness filter: remove active picks older than 72h ──
+    # ── Staleness filter: remove active picks older than 72h OR with no timestamp ──
     # Stale picks cause massive price drift (BTC showing $65K entry when price is $73K).
-    # 72h is generous — most strategies should close/expire within 24-48h.
+    # Picks without timestamps are the WORST offenders (rl_agent ETH at $1764, etc.)
+    # because they can never be validated for freshness.
     from datetime import datetime, timezone
     stale_cutoff_hours = 72
     now_utc = datetime.now(timezone.utc)
     stale_count = 0
+    no_ts_count = 0
     fresh_active = []
     for p in active:
         ts = p.get("timestamp", "")
-        if ts:
-            try:
-                ts_str = str(ts).strip()
-                if ts_str.endswith("Z"):
-                    ts_str = ts_str[:-1] + "+00:00"
-                # Handle space-separated timestamps like "2026-03-15 23:45:27"
-                if " " in ts_str and "T" not in ts_str:
-                    ts_str = ts_str.replace(" ", "T")
-                    if "+" not in ts_str and "-" not in ts_str[10:]:
-                        ts_str += "+00:00"
-                pick_time = datetime.fromisoformat(ts_str)
-                if pick_time.tzinfo is None:
-                    pick_time = pick_time.replace(tzinfo=timezone.utc)
-                age_h = (now_utc - pick_time).total_seconds() / 3600
-                if age_h > stale_cutoff_hours:
-                    stale_count += 1
-                    continue
-            except Exception:
-                pass  # keep picks with unparseable timestamps
+        if not ts or not str(ts).strip():
+            # No timestamp = can't verify freshness = reject
+            no_ts_count += 1
+            continue
+        try:
+            ts_str = str(ts).strip()
+            if ts_str.endswith("Z"):
+                ts_str = ts_str[:-1] + "+00:00"
+            # Handle space-separated timestamps like "2026-03-15 23:45:27"
+            if " " in ts_str and "T" not in ts_str:
+                ts_str = ts_str.replace(" ", "T")
+                if "+" not in ts_str and "-" not in ts_str[10:]:
+                    ts_str += "+00:00"
+            pick_time = datetime.fromisoformat(ts_str)
+            if pick_time.tzinfo is None:
+                pick_time = pick_time.replace(tzinfo=timezone.utc)
+            age_h = (now_utc - pick_time).total_seconds() / 3600
+            if age_h > stale_cutoff_hours:
+                stale_count += 1
+                continue
+        except Exception:
+            no_ts_count += 1
+            continue  # unparseable timestamp = reject (was: keep)
         fresh_active.append(p)
-    if stale_count:
-        log.info("  Staleness filter: removed %d active picks older than %dh", stale_count, stale_cutoff_hours)
+    if stale_count or no_ts_count:
+        log.info("  Staleness filter: removed %d old (>%dh) + %d no-timestamp picks",
+                 stale_count, stale_cutoff_hours, no_ts_count)
     active = fresh_active
 
     # ── Deduplication: per (system, symbol, direction, strategy) keep only most recent ──
@@ -3341,6 +3348,27 @@ def generate():
 
     # ── Enrich active picks with live prices from Binance ──
     active = _enrich_live_pnl(active)
+
+    # ── Entry price drift guard: reject picks with entry >15% from live price ──
+    # If a pick was just generated (< 6h old) but entry is 15%+ away from
+    # current Binance price, the source system recorded a stale/wrong entry.
+    # This catches super_signals/aggregated_picks feeding stale data.
+    drift_rejected = 0
+    drift_clean = []
+    for p in active:
+        live = _float(p.get("current_price", 0))
+        entry = _float(p.get("entry_price", 0))
+        if live > 0 and entry > 0:
+            drift_pct = abs(live - entry) / live * 100
+            if drift_pct > 15:
+                drift_rejected += 1
+                log.warning("Entry drift guard: %s %s entry=%.4f live=%.4f drift=%.1f%% — REJECTED",
+                            p.get("symbol"), p.get("source_system"), entry, live, drift_pct)
+                continue
+        drift_clean.append(p)
+    if drift_rejected:
+        log.info("  Entry drift guard: rejected %d picks with >15%% entry/live drift", drift_rejected)
+    active = drift_clean
 
     systems = collect_system_stats(active, closed)
     portfolios = collect_portfolios()
