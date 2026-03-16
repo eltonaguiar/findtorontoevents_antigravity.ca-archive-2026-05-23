@@ -2389,7 +2389,7 @@ function picksTable(picks, cols) {
         if (!lp) return '<td class="num" style="color:var(--text-dim)">—</td>';
         const entry2 = parseFloat(p.entry_price) || 0;
         const priceColor = entry2 ? (lp >= entry2 ? (p.direction === 'SHORT' ? 'var(--red)' : 'var(--green)') : (p.direction === 'SHORT' ? 'var(--green)' : 'var(--red)')) : 'var(--text)';
-        const liveIcon = p._livePrice ? '<span style="color:#22c55e;font-size:9px" title="Live price via ' + (_livePriceState.api||'API') + '">⚡</span>' : '';
+        const liveIcon = p._livePrice ? '<span style="color:#22c55e;font-size:9px" title="Price from ' + (_livePriceState.api||'API') + ' (updates on page reload)">●</span>' : '';
         let breachBadge = '';
         if (p._resolved_live === 'TP_HIT') breachBadge = ' <span style="font-size:9px;background:#22c55e33;color:#22c55e;border:1px solid #22c55e66;border-radius:3px;padding:0 3px;font-weight:700" title="Take Profit hit!">TP HIT ✅</span>';
         else if (p._resolved_live === 'SL_HIT') breachBadge = ' <span style="font-size:9px;background:#ef444433;color:#fca5a5;border:1px solid #ef444466;border-radius:3px;padding:0 3px;font-weight:700" title="Stop Loss hit!">SL HIT ❌</span>';
@@ -3546,7 +3546,7 @@ function renderPicks() {
   const regimeBanner = `<div style="background:${regimeColor}15;border:1px solid ${regimeColor}55;border-radius:8px;padding:8px 14px;margin-bottom:12px;display:flex;align-items:center;gap:8px;font-size:13px"><span style="font-size:16px">${regimeIcon}</span><span style="color:${regimeColor};font-weight:600">Market Regime: ${_marketRegime}</span><span style="color:#9ca3af">— ${regimeTip}</span></div>`;
 
   // Count resolved picks from ALL data (before filtering) for toggle button + info
-  const _allRaw = (D.active || []);
+  const _allRaw = (D.picks?.active || []);
   const _tpHitCount = _allRaw.filter(p => p._resolved_live === 'TP_HIT' || p.status === 'TP_HIT' || p.outcome === 'TP_HIT').length;
   const _slHitCount = _allRaw.filter(p => p._resolved_live === 'SL_HIT' || p.status === 'SL_HIT' || p.outcome === 'SL_HIT').length;
   const _tpLabel = _tpHitCount > 0 ? `${window._showTpHitPicks ? 'Hide' : 'Show'} TP Winners (${_tpHitCount})` : (window._showTpHitPicks ? 'Hide TP Winners' : 'Show TP Winners');
