@@ -7027,5 +7027,122 @@ init();
   window.generateAnalysis = generateAnalysis;
 })();
 </script>
+<script>
+// === EXCEL/CSV EXPORT ===
+function exportTableToExcel(tableEl, filename) {
+    if (typeof tableEl === 'string') tableEl = document.getElementById(tableEl) || document.querySelector(tableEl);
+    if (!tableEl) { alert('No table found'); return; }
+    const rows = tableEl.querySelectorAll('tr');
+    let csv = '';
+    rows.forEach(row => {
+        if (row.classList.contains('filter-row')) return;
+        const cells = row.querySelectorAll('th, td');
+        const vals = Array.from(cells).map(c => {
+            let t = c.innerText.replace(/,/g, '').replace(/\n/g, ' ').replace(/"/g, "'").trim();
+            return '"' + t + '"';
+        });
+        csv += vals.join(',') + '\n';
+    });
+    const blob = new Blob(['\ufeff' + csv], {type: 'text/csv;charset=utf-8;'});
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = (filename || 'audit_export') + '_' + new Date().toISOString().slice(0,10) + '.csv';
+    link.click();
+}
+
+// Add export buttons + sortable headers + column filters to all major tables
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('table').forEach((table, idx) => {
+        if (table.querySelectorAll('tr').length < 3) return;
+
+        // --- Export CSV button ---
+        const btn = document.createElement('button');
+        btn.innerHTML = '\ud83d\udcca Export CSV';
+        btn.title = 'Export this table to CSV/Excel';
+        btn.style.cssText = 'background:#217346;color:white;border:none;padding:4px 10px;border-radius:4px;cursor:pointer;font-size:0.8em;margin-bottom:6px;float:right;';
+        btn.onclick = function() { exportTableToExcel(table, 'audit_table_' + idx); };
+        if (table.parentElement) {
+            table.parentElement.insertBefore(btn, table);
+        }
+
+        // --- Sortable column headers ---
+        const headers = table.querySelectorAll('thead > tr:first-child > th');
+        if (headers.length < 2) return;
+
+        headers.forEach((th, colIdx) => {
+            th.style.cursor = 'pointer';
+            th.style.userSelect = 'none';
+            th.title = (th.title ? th.title + ' | ' : '') + 'Click to sort';
+
+            th.addEventListener('click', function() {
+                const tbody = table.querySelector('tbody') || table;
+                const rows = Array.from(tbody.querySelectorAll('tr')).filter(r => r.querySelectorAll('td').length > 0);
+                if (rows.length === 0) return;
+
+                const asc = this.dataset.sortDir !== 'asc';
+                this.dataset.sortDir = asc ? 'asc' : 'desc';
+
+                headers.forEach(h => {
+                    if (h !== this) {
+                        delete h.dataset.sortDir;
+                        h.textContent = h.textContent.replace(/ [\u25B2\u25BC]/g, '');
+                    }
+                });
+                this.textContent = this.textContent.replace(/ [\u25B2\u25BC]/g, '') + (asc ? ' \u25B2' : ' \u25BC');
+
+                rows.sort((a, b) => {
+                    const aText = (a.cells[colIdx]?.textContent || '').trim();
+                    const bText = (b.cells[colIdx]?.textContent || '').trim();
+                    const aNum = parseFloat(aText.replace(/[^0-9.\-]/g, ''));
+                    const bNum = parseFloat(bText.replace(/[^0-9.\-]/g, ''));
+                    if (!isNaN(aNum) && !isNaN(bNum)) {
+                        return asc ? aNum - bNum : bNum - aNum;
+                    }
+                    return asc ? aText.localeCompare(bText) : bText.localeCompare(aText);
+                });
+
+                rows.forEach(r => tbody.appendChild(r));
+            });
+        });
+
+        // --- Column filter inputs ---
+        if (headers.length < 3) return;
+        if (table.querySelectorAll('tr').length < 5) return;
+
+        const filterRow = document.createElement('tr');
+        filterRow.className = 'filter-row';
+        headers.forEach((th, colIdx) => {
+            const td = document.createElement('th');
+            td.style.padding = '2px';
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.placeholder = 'Filter...';
+            input.style.cssText = 'width:90%;padding:2px 4px;background:#1a1a2e;color:#ccc;border:1px solid #333;border-radius:3px;font-size:0.75em;';
+            input.addEventListener('click', function(e) { e.stopPropagation(); });
+            input.addEventListener('input', function() {
+                const val = this.value.toLowerCase();
+                const tbody = table.querySelector('tbody') || table;
+                tbody.querySelectorAll('tr').forEach(row => {
+                    if (row.classList.contains('filter-row')) return;
+                    if (row.querySelectorAll('td').length === 0) return;
+                    const cell = row.cells[colIdx];
+                    if (!cell) return;
+                    const match = cell.textContent.toLowerCase().includes(val);
+                    row.style.display = (val === '' || match) ? '' : 'none';
+                });
+            });
+            td.appendChild(input);
+            filterRow.appendChild(td);
+        });
+
+        const thead = table.querySelector('thead');
+        if (thead) {
+            thead.appendChild(filterRow);
+        } else if (headers[0]?.parentElement) {
+            headers[0].parentElement.parentElement.insertBefore(filterRow, headers[0].parentElement.nextSibling);
+        }
+    });
+});
+</script>
 </body>
 </html>

@@ -488,7 +488,7 @@ a:hover { text-decoration: underline; }
   <label>Conf:</label>
   <select id="f-conf"><option value="">All</option><option value="0.5">≥ 0.50</option><option value="0.65">≥ 0.65</option><option value="0.75">≥ 0.75</option><option value="0.85">≥ 0.85</option></select>
   <label>Age:</label>
-  <select id="f-age"><option value="" selected>All</option><option value="1">≤ 1h</option><option value="4">≤ 4h</option><option value="12">≤ 12h</option><option value="24">≤ 24h</option><option value="48">≤ 48h</option></select>
+  <select id="f-age"><option value="" selected>All</option><option value="1">≤ 1h</option><option value="2">≤ 2h</option><option value="4">≤ 4h</option><option value="12">≤ 12h</option><option value="24">≤ 24h</option><option value="48">≤ 48h</option></select>
   <label>TP Rem:</label>
   <select id="f-tp-rem"><option value="">All</option><option value="30">≤ 30%</option><option value="50">≤ 50%</option><option value="70">≤ 70%</option></select>
   <label>Conflicts:</label>
@@ -499,6 +499,8 @@ a:hover { text-decoration: underline; }
   <button id="btn-best-fresh" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Best available picks — highest score, recent, good confidence">🔥 Best Picks</button>
   <button id="btn-proven-picks" style="background:linear-gradient(135deg,#22c55e,#059669);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Show only picks from PROVEN systems (battleground, alpha_engine, luxalgo, etc.) sorted by score">★ Proven Only</button>
   <button id="btn-strong-picks" style="background:linear-gradient(135deg,#4caf50,#22d3ee);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Currently profitable picks moving toward target">⚡ In Profit</button>
+  <button id="btn-export-excel" style="background:linear-gradient(135deg,#217346,#33a852);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Export filtered active picks to CSV (opens in Excel)">📊 Export Active (CSV)</button>
+  <button id="btn-export-closed" style="background:linear-gradient(135deg,#4a2176,#7c3aed);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Export filtered closed/resolved picks to CSV">📋 Export Closed (CSV)</button>
   <button id="btn-clear-filters" style="background:var(--card);color:var(--text-dim);border:1px solid var(--border);border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:4px;">Clear All</button>
   <span id="active-filter-tags" style="display:none;margin-left:8px;font-size:11px;color:var(--purple);"></span>
   <button id="btn-col-settings" style="background:var(--card);color:var(--cyan);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:14px;cursor:pointer;margin-left:4px;" title="Customize visible columns">&#x2699;</button>
@@ -4091,6 +4093,75 @@ el('btn-clear-filters').addEventListener('click', () => {
   renderPicks();
 });
 
+// ── Export to Excel (CSV with BOM for Excel compatibility) ──
+function csvEscape(v) { return '"' + String(v ?? '').replace(/"/g, '""') + '"'; }
+function downloadCSV(filename, headerRow, dataRows) {
+  const csv = '\uFEFF' + headerRow.join(',') + '\n' + dataRows.join('\n');
+  const blob = new Blob([csv], {type: 'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+el('btn-export-excel').addEventListener('click', () => {
+  const f = getFilters();
+  let picks = (D.picks?.active || []).filter(p => matchFilter(p, f));
+  const _now = Date.now();
+  picks.forEach(p => {
+    if (p.timestamp) {
+      try { let ts = String(p.timestamp).trim(); if (!/[Z+-]\d{2}:?\d{2}$/.test(ts) && !ts.endsWith('Z')) ts += 'Z'; const ms = Date.parse(ts); if (!isNaN(ms)) p.age_hours = Math.max(0, (_now - ms) / 3600000); } catch(e) {}
+    }
+  });
+  picks = picks.filter(p => { const age = p.age_hours ?? 999; const pnl = p.pnl_pct ?? 0; if (age > 48 && Math.abs(pnl) < 1) return false; const entry = parseFloat(p.entry_price) || 0; if (entry <= 0 || entry > 1000000) return false; return true; });
+  picks = picks.filter(p => !isBlockedSystem(p.source_system));
+  if (!picks.length) { alert('No active picks match current filters.'); return; }
+  const headers = ['Symbol','Direction','System','Strategy','Entry Price','Live Price','PnL%','TP','SL','Score','Grade','Confidence','Status','Asset Class','Timeframe','Age (hours)','Picked At'];
+  const rows = picks.map(p => {
+    const s = computeScore(p);
+    const score = s.score ?? 0;
+    const grade = score >= 80 ? 'A' : score >= 70 ? 'B' : score >= 55 ? 'C' : score >= 40 ? 'D' : 'F';
+    return [
+      p.symbol, p.direction, p.source_system, p.strategy,
+      p.entry_price, p.live_price ?? p.current_price ?? '',
+      p.pnl_pct != null ? p.pnl_pct.toFixed(2) : '',
+      p.take_profit, p.stop_loss,
+      score, grade,
+      p.confidence != null ? (p.confidence * 100).toFixed(0) + '%' : '',
+      p.status || 'OPEN',
+      p.asset_class || '',
+      p.trade_timeframe || p.timeframe || '',
+      p.age_hours != null ? p.age_hours.toFixed(1) : '',
+      p.timestamp ? new Date(p.timestamp).toLocaleString('en-US', {timeZone:'America/New_York'}) : ''
+    ].map(csvEscape).join(',');
+  });
+  const dateStr = new Date().toISOString().slice(0,10);
+  downloadCSV(`antigravity_active_picks_${dateStr}.csv`, headers, rows);
+});
+
+el('btn-export-closed').addEventListener('click', () => {
+  const f = getFilters();
+  let picks = (D.picks?.recent_closed || []).filter(p => matchFilter(p, f));
+  picks = picks.filter(p => !isBlockedSystem(p.source_system));
+  if (!picks.length) { alert('No closed picks match current filters.'); return; }
+  const headers = ['Symbol','Direction','System','Strategy','Entry Price','Exit Price','PnL%','Exit Reason','Asset Class','Timeframe','Closed At'];
+  const rows = picks.map(p => {
+    return [
+      p.symbol, p.direction, p.source_system, p.strategy,
+      p.entry_price, p.exit_price ?? '',
+      p.pnl_pct != null ? p.pnl_pct.toFixed(2) : '',
+      p.exit_reason || '',
+      p.asset_class || '',
+      p.trade_timeframe || p.timeframe || '',
+      p.timestamp ? new Date(p.timestamp).toLocaleString('en-US', {timeZone:'America/New_York'}) : ''
+    ].map(csvEscape).join(',');
+  });
+  const dateStr = new Date().toISOString().slice(0,10);
+  downloadCSV(`antigravity_closed_picks_${dateStr}.csv`, headers, rows);
+});
+
 // ── Column Settings gear icon ──
 el('btn-col-settings').addEventListener('click', (e) => {
   e.stopPropagation();
@@ -6944,6 +7015,123 @@ init();
 
   window.generateAnalysis = generateAnalysis;
 })();
+</script>
+<script>
+// === EXCEL/CSV EXPORT ===
+function exportTableToExcel(tableEl, filename) {
+    if (typeof tableEl === 'string') tableEl = document.getElementById(tableEl) || document.querySelector(tableEl);
+    if (!tableEl) { alert('No table found'); return; }
+    const rows = tableEl.querySelectorAll('tr');
+    let csv = '';
+    rows.forEach(row => {
+        if (row.classList.contains('filter-row')) return;
+        const cells = row.querySelectorAll('th, td');
+        const vals = Array.from(cells).map(c => {
+            let t = c.innerText.replace(/,/g, '').replace(/\n/g, ' ').replace(/"/g, "'").trim();
+            return '"' + t + '"';
+        });
+        csv += vals.join(',') + '\n';
+    });
+    const blob = new Blob(['\ufeff' + csv], {type: 'text/csv;charset=utf-8;'});
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = (filename || 'audit_export') + '_' + new Date().toISOString().slice(0,10) + '.csv';
+    link.click();
+}
+
+// Add export buttons + sortable headers + column filters to all major tables
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('table').forEach((table, idx) => {
+        if (table.querySelectorAll('tr').length < 3) return;
+
+        // --- Export CSV button ---
+        const btn = document.createElement('button');
+        btn.innerHTML = '\ud83d\udcca Export CSV';
+        btn.title = 'Export this table to CSV/Excel';
+        btn.style.cssText = 'background:#217346;color:white;border:none;padding:4px 10px;border-radius:4px;cursor:pointer;font-size:0.8em;margin-bottom:6px;float:right;';
+        btn.onclick = function() { exportTableToExcel(table, 'audit_table_' + idx); };
+        if (table.parentElement) {
+            table.parentElement.insertBefore(btn, table);
+        }
+
+        // --- Sortable column headers ---
+        const headers = table.querySelectorAll('thead > tr:first-child > th');
+        if (headers.length < 2) return;
+
+        headers.forEach((th, colIdx) => {
+            th.style.cursor = 'pointer';
+            th.style.userSelect = 'none';
+            th.title = (th.title ? th.title + ' | ' : '') + 'Click to sort';
+
+            th.addEventListener('click', function() {
+                const tbody = table.querySelector('tbody') || table;
+                const rows = Array.from(tbody.querySelectorAll('tr')).filter(r => r.querySelectorAll('td').length > 0);
+                if (rows.length === 0) return;
+
+                const asc = this.dataset.sortDir !== 'asc';
+                this.dataset.sortDir = asc ? 'asc' : 'desc';
+
+                headers.forEach(h => {
+                    if (h !== this) {
+                        delete h.dataset.sortDir;
+                        h.textContent = h.textContent.replace(/ [\u25B2\u25BC]/g, '');
+                    }
+                });
+                this.textContent = this.textContent.replace(/ [\u25B2\u25BC]/g, '') + (asc ? ' \u25B2' : ' \u25BC');
+
+                rows.sort((a, b) => {
+                    const aText = (a.cells[colIdx]?.textContent || '').trim();
+                    const bText = (b.cells[colIdx]?.textContent || '').trim();
+                    const aNum = parseFloat(aText.replace(/[^0-9.\-]/g, ''));
+                    const bNum = parseFloat(bText.replace(/[^0-9.\-]/g, ''));
+                    if (!isNaN(aNum) && !isNaN(bNum)) {
+                        return asc ? aNum - bNum : bNum - aNum;
+                    }
+                    return asc ? aText.localeCompare(bText) : bText.localeCompare(aText);
+                });
+
+                rows.forEach(r => tbody.appendChild(r));
+            });
+        });
+
+        // --- Column filter inputs ---
+        if (headers.length < 3) return;
+        if (table.querySelectorAll('tr').length < 5) return;
+
+        const filterRow = document.createElement('tr');
+        filterRow.className = 'filter-row';
+        headers.forEach((th, colIdx) => {
+            const td = document.createElement('th');
+            td.style.padding = '2px';
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.placeholder = 'Filter...';
+            input.style.cssText = 'width:90%;padding:2px 4px;background:#1a1a2e;color:#ccc;border:1px solid #333;border-radius:3px;font-size:0.75em;';
+            input.addEventListener('click', function(e) { e.stopPropagation(); });
+            input.addEventListener('input', function() {
+                const val = this.value.toLowerCase();
+                const tbody = table.querySelector('tbody') || table;
+                tbody.querySelectorAll('tr').forEach(row => {
+                    if (row.classList.contains('filter-row')) return;
+                    if (row.querySelectorAll('td').length === 0) return;
+                    const cell = row.cells[colIdx];
+                    if (!cell) return;
+                    const match = cell.textContent.toLowerCase().includes(val);
+                    row.style.display = (val === '' || match) ? '' : 'none';
+                });
+            });
+            td.appendChild(input);
+            filterRow.appendChild(td);
+        });
+
+        const thead = table.querySelector('thead');
+        if (thead) {
+            thead.appendChild(filterRow);
+        } else if (headers[0]?.parentElement) {
+            headers[0].parentElement.parentElement.insertBefore(filterRow, headers[0].parentElement.nextSibling);
+        }
+    });
+});
 </script>
 </body>
 </html>
