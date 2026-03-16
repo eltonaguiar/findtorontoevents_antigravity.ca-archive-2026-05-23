@@ -1375,7 +1375,8 @@
             // KPIs
             document.getElementById('kpiActive').textContent = picks.length;
             document.getElementById('kpiResolved').textContent = sc.total_picks || 0;
-            document.getElementById('kpiResolvedDetail').textContent = (sc.tp_hits || 0) + ' TP / ' + (sc.sl_hits || 0) + ' SL / ' + (sc.expired || 0) + ' Exp';
+            var tpLabel = (sc.tp_hits || 0) + ' Win / ' + (sc.sl_hits || 0) + ' Loss / ' + (sc.expired || 0) + ' Exp';
+            document.getElementById('kpiResolvedDetail').textContent = tpLabel;
             var wr = sc.win_rate;
             var wrEl = document.getElementById('kpiWinRate');
             wrEl.textContent = wr != null ? fmt(wr, 1) + '%' : '\u2014';
@@ -1428,6 +1429,11 @@
                     if (p.pump_probability > 0.4) sigs.push('PUMP_PROB_ELEVATED');
                     var conf = getConfidence(score, sigs.length);
                     var u = p.unrealized_pnl || p.unrealized || 0;
+                    // If we have live price from CoinGecko, recalculate
+                    var entryForPnl = p.entry || p.price || p.entry_price || 0;
+                    if (p._live_price && entryForPnl > 0) {
+                        u = (p._live_price - entryForPnl) / entryForPnl * 100;
+                    }
                     var cls = u > 0 ? 'pnl-pos' : u < 0 ? 'pnl-neg' : '';
                     var sigHtml = '';
                     for (var j = 0; j < sigs.length; j++) {
@@ -1488,8 +1494,48 @@
             }
         }
 
+        var _lastPerfData = null;
+        var _lastHistData = [];
+
+        // Live price enrichment via CryptoCompare (CORS-friendly)
+        function refreshLivePrices() {
+            if (!_lastPerfData) return;
+            var picks = _lastPerfData.active_picks || [];
+            if (!picks.length) return;
+            var syms = picks.map(function(p) {
+                var s = (p.symbol || p.coin || '').toUpperCase();
+                return s.replace(/[-\/].*/, '').replace(/USDT$/, '');
+            }).filter(Boolean);
+            var unique = syms.filter(function(v, i, a) { return a.indexOf(v) === i; });
+            if (!unique.length) return;
+            fetch('https://min-api.cryptocompare.com/data/pricemulti?fsyms=' + unique.join(',') + '&tsyms=USD')
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (data.Response === 'Error') return;
+                    for (var i = 0; i < picks.length; i++) {
+                        var sym = (picks[i].symbol || picks[i].coin || '').toUpperCase().replace(/[-\/].*/, '').replace(/USDT$/, '');
+                        if (data[sym] && data[sym].USD) {
+                            picks[i]._live_price = data[sym].USD;
+                        }
+                    }
+                    render(_lastPerfData, _lastHistData);
+                })
+                .catch(function() {});
+        }
+
+        // Wrap loadData to store data for live price refresh
+        var _origRender = render;
+        render = function(d, h) {
+            _lastPerfData = d;
+            _lastHistData = h;
+            _origRender(d, h);
+        };
+
         loadData();
         setInterval(loadData, 5 * 60 * 1000);
+        // Fetch live prices 3s after load, then every 30s
+        setTimeout(refreshLivePrices, 3000);
+        setInterval(refreshLivePrices, 30000);
 
         // ═══════════════════════════════════════════════════════════════
         //  ALPHA ENGINE INTEGRATION
