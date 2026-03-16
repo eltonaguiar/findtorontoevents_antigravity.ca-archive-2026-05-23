@@ -33,7 +33,7 @@ import pandas as pd
 # Signal dataclass — compatible with existing baby_strategies pattern
 # ══════════════════════════════════════════════════════════════════════════
 
-@dataclass
+
 SYMBOLS = [
     "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
     "DOGEUSDT", "ADAUSDT", "AVAXUSDT", "TRXUSDT", "DOTUSDT",
@@ -42,6 +42,7 @@ SYMBOLS = [
     "FETUSDT", "TIAUSDT", "SEIUSDT", "AAVEUSDT", "ETCUSDT",
 ]
 
+@dataclass
 class Signal:
     symbol: str
     direction: str      # "BUY" or "SELL"

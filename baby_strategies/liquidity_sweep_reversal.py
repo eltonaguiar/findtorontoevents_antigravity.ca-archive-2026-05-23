@@ -21,7 +21,6 @@ from typing import List, Dict, Optional, Tuple
 from dataclasses import dataclass
 
 
-@dataclass
 SYMBOLS = [
     "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
     "DOGEUSDT", "ADAUSDT", "AVAXUSDT", "TRXUSDT", "DOTUSDT",
@@ -30,6 +29,7 @@ SYMBOLS = [
     "FETUSDT", "TIAUSDT", "SEIUSDT", "AAVEUSDT", "ETCUSDT",
 ]
 
+@dataclass
 class Signal:
     symbol: str
     direction: str

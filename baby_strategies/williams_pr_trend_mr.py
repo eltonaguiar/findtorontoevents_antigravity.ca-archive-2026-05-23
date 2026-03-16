@@ -1,4 +1,4 @@
-﻿"""
+"""
 Williams %R Trend-Aligned Pullback Strategy
 """
 import pandas as pd

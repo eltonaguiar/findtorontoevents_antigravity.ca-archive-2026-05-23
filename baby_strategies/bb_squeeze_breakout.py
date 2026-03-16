@@ -20,7 +20,6 @@ from typing import List, Dict, Optional
 from dataclasses import dataclass
 
 
-@dataclass
 SYMBOLS = [
     "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
     "DOGEUSDT", "ADAUSDT", "AVAXUSDT", "TRXUSDT", "DOTUSDT",
@@ -29,6 +28,7 @@ SYMBOLS = [
     "FETUSDT", "TIAUSDT", "SEIUSDT", "AAVEUSDT", "ETCUSDT",
 ]
 
+@dataclass
 class Signal:
     symbol: str
     direction: str
@@ -134,4 +134,4 @@ class BBSqueezeBreakoutStrategy:
         tr3 = abs(low - close.shift())
         tr = pd.concat([tr1, tr2, tr3], axis=1).max(axis=1)
         atr = tr.rolling(window=period, min_periods=1).mean()
-        return atr</content>
+        return atr

@@ -35,7 +35,6 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 
 
-@dataclass
 SYMBOLS = [
     "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
     "DOGEUSDT", "ADAUSDT", "AVAXUSDT", "TRXUSDT", "DOTUSDT",
@@ -44,6 +43,7 @@ SYMBOLS = [
     "FETUSDT", "TIAUSDT", "SEIUSDT", "AAVEUSDT", "ETCUSDT",
 ]
 
+@dataclass
 class Signal:
     symbol: str
     direction: str

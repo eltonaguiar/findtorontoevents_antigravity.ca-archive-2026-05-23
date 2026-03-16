@@ -1410,6 +1410,30 @@ def collect_all_picks():
     active = clean_active
     closed = clean_closed
 
+    # ── Universal Pick Resolver: inject resolved picks for untracked systems ──
+    resolved_path = ROOT / "audit_trail" / "data" / "universal_resolved_picks.json"
+    if resolved_path.exists():
+        try:
+            resolved_data = json.loads(resolved_path.read_text(encoding="utf-8"))
+            if isinstance(resolved_data, list):
+                resolved_count = 0
+                for rp in resolved_data:
+                    if not isinstance(rp, dict):
+                        continue
+                    # Normalize resolved pick into dashboard format
+                    norm = _normalize_pick(rp, rp.get("source_system", "universal_resolver"), "CLOSED")
+                    # Transfer resolved-specific fields
+                    norm["pnl_pct"] = _float(rp.get("pnl_pct", 0))
+                    norm["exit_reason"] = rp.get("exit_reason", "")
+                    norm["exit_price"] = _float(rp.get("exit_price", 0))
+                    norm["resolved_at"] = rp.get("resolved_at", "")
+                    closed.append(norm)
+                    resolved_count += 1
+                if resolved_count:
+                    log.info("  Loaded %d universally resolved picks from %s", resolved_count, resolved_path.name)
+        except Exception as e:
+            log.warning("  Failed to load universal resolved picks: %s", e)
+
     # ── Deduplication: remove duplicate picks within the same system ──
     def _dedup_picks(picks):
         seen = set()
