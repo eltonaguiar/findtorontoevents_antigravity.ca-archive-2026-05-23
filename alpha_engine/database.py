@@ -291,12 +291,14 @@ class SQLiteStore:
     # Strategy stats
     # ------------------------------------------------------------------
 
-    def compute_strategy_stats(self, strategy: str) -> dict:
-        """Compute live performance metrics for a strategy."""
-        rows = self._conn.execute(
-            "SELECT * FROM picks WHERE strategy = ? AND status IN ('WON','LOST','EXPIRED')",
-            (strategy,)
-        ).fetchall()
+    def compute_strategy_stats(self, strategy: str, cutoff_time: Optional[datetime] = None) -> dict:
+        """Compute live performance metrics for a strategy up to cutoff_time (for ML training)."""
+        query = "SELECT * FROM picks WHERE strategy = ? AND status IN ('WON','LOST','EXPIRED')"
+        params = [strategy]
+        if cutoff_time:
+            query += " AND entry_time < ?"
+            params.append(cutoff_time.isoformat())
+        rows = self._conn.execute(query, params).fetchall()
         if not rows:
             return {"strategy": strategy, "closed_picks": 0}
 

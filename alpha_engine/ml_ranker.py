@@ -216,7 +216,7 @@ class MLSignalRanker:
             return {"status": "insufficient_features", "samples": len(X)}
 
         # Train model — LightGBM primary, RandomForest fallback
-        from sklearn.model_selection import cross_val_score
+        from sklearn.model_selection import cross_val_score, TimeSeriesSplit
         from sklearn.pipeline import Pipeline
         from sklearn.preprocessing import StandardScaler
 
@@ -279,15 +279,21 @@ class MLSignalRanker:
         ])
 
         # Cross-validation on training split using ROC-AUC (correct for imbalanced data)
+        tscv = TimeSeriesSplit(n_splits=min(5, len(X_train) // 10))
         cv_scores = cross_val_score(
             self.model, X_train, y_train,
-            cv=min(5, len(X_train) // 10),
+            cv=tscv,
             scoring="roc_auc",
         )
 
-        # Fit on all data (train+val) after CV
-        self.model.fit(X, y)
+        # Fit on training data only (avoid overfitting to val)
+        self.model.fit(X_train, y_train)
         self.is_trained = True
+
+        # Evaluate on validation set
+        from sklearn.metrics import roc_auc_score
+        val_proba = self.model.predict_proba(X_val)[:, 1]
+        val_auc = roc_auc_score(y_val, val_proba)
 
         # Save model
         import joblib
@@ -310,6 +316,7 @@ class MLSignalRanker:
             "samples": len(X),
             "cv_roc_auc": round(float(cv_scores.mean()), 4),
             "cv_std": round(float(cv_scores.std()), 4),
+            "val_roc_auc": round(float(val_auc), 4),
             "feature_importance": {k: round(v, 4) for k, v in
                                    sorted(importances.items(), key=lambda x: -x[1])[:8]},
         }
@@ -329,14 +336,19 @@ class MLSignalRanker:
         labels = []
 
         # Get strategy stats for strategy-level features
-        stats_cache: dict[str, dict] = {}
+        stats_cache: dict[tuple[str, str], dict] = {}  # (strat, cutoff_time)
 
         for _, row in df.iterrows():
             strat = row["strategy"]
-            if strat not in stats_cache:
-                stats_cache[strat] = db.compute_strategy_stats(strat)
+            # Use signal timestamp as cutoff for historical stats
+            signal = row.to_dict()
+            cutoff_ts = _parse_signal_ts(signal)
+            cutoff_str = cutoff_ts.isoformat() if cutoff_ts else None
+            cache_key = (strat, cutoff_str)
+            if cache_key not in stats_cache:
+                stats_cache[cache_key] = db.compute_strategy_stats(strat, cutoff_time=cutoff_ts)
 
-            stats = stats_cache[strat]
+            stats = stats_cache[cache_key]
 
             # Build enriched signal dict from row + extra_json
             signal = row.to_dict()
