@@ -461,10 +461,10 @@ def _futures_fallback(path: str, *, timeout: int = 10) -> dict | list | None:
             if data.get("retCode") == 0 and data.get("result", {}).get("list"):
                 price = data["result"]["list"][0].get("lastPrice")
                 if price:
-                    _log.info("Bybit fallback OK for %s price: %s", symbol, price)
+                    print(f"  [BYBIT FALLBACK] {symbol} price: {price}")
                     return {"symbol": symbol, "price": price}
-        except Exception:
-            pass
+        except Exception as e:
+            _log.debug("Bybit price fallback failed for %s: %s", symbol, e)
 
         # Try CoinGecko as ultimate fallback (needs symbol mapping)
         _cg_map = {
@@ -491,7 +491,7 @@ def _futures_fallback(path: str, *, timeout: int = 10) -> dict | list | None:
                     data = json.loads(resp.read())
                 price = data.get(cg_id, {}).get("usd")
                 if price:
-                    _log.info("CoinGecko fallback OK for %s price: %s", symbol, price)
+                    print(f"  [COINGECKO FALLBACK] {symbol} price: {price}")
                     return {"symbol": symbol, "price": str(price)}
             except Exception:
                 pass
@@ -504,7 +504,7 @@ def _futures_fallback(path: str, *, timeout: int = 10) -> dict | list | None:
                 with urllib.request.urlopen(req, timeout=timeout) as resp:
                     data = json.loads(resp.read())
                 if data.get("price"):
-                    _log.info("Binance spot fallback OK for %s price: %s", symbol, data["price"])
+                    print(f"  [SPOT FALLBACK] {symbol} price: {data['price']}")
                     return data
             except Exception:
                 continue
@@ -527,7 +527,7 @@ def _futures_fallback(path: str, *, timeout: int = 10) -> dict | list | None:
                         "fundingRate": item.get("fundingRate", "0"),
                         "fundingTime": int(item.get("fundingRateTimestamp", 0)),
                     })
-                _log.info("Bybit fallback OK for %s fundingRate (%d entries)", symbol, len(result))
+                print(f"  [BYBIT FALLBACK] {symbol} fundingRate ({len(result)} entries)")
                 return result
         except Exception:
             pass
@@ -541,7 +541,7 @@ def _futures_fallback(path: str, *, timeout: int = 10) -> dict | list | None:
                 data = json.loads(resp.read())
             if data.get("retCode") == 0 and data.get("result", {}).get("list"):
                 oi_val = data["result"]["list"][0].get("openInterest", "0")
-                _log.info("Bybit fallback OK for %s openInterest: %s", symbol, oi_val)
+                print(f"  [BYBIT FALLBACK] {symbol} openInterest: {oi_val}")
                 # Normalize to Binance format
                 return {"symbol": symbol, "openInterest": oi_val, "time": int(data["result"]["list"][0].get("timestamp", 0))}
         except Exception:
@@ -577,9 +577,12 @@ def _futures_fallback(path: str, *, timeout: int = 10) -> dict | list | None:
                         }
                         for i in data["result"]["list"]
                     ]
-        except Exception:
-            pass
+        except Exception as e:
+            _log.debug("Bybit premiumIndex fallback failed: %s", e)
 
+    # No fallback matched or all failed
+    if symbol:
+        _log.debug("All non-Binance fallbacks also failed for %s (path=%s)", symbol, path)
     return None
 
 # Data storage optimization
