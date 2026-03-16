@@ -2018,18 +2018,40 @@ function getTrustTier(p) {
       return {tier: 'PROVEN', ...v};
     }
   }
-  // 4. Auto-trust: compute trust from live system data instead of hard-coding 0.25
-  //    Systems with enough data and decent WR shouldn't be crushed to 25%
+  // 4. Per-strategy trust (v96): score each pick on its OWN strategy's forward record
+  //    before falling back to system-level averages. A winning strategy in a mediocre
+  //    system shouldn't be penalized for its siblings' losses.
+  const stratTrades = p.strat_fwd_trades ?? 0;
+  if (stratTrades >= 5) {
+    const stratWR = p.strat_fwd_wr ?? 0;
+    const stratPF = p.strat_fwd_pf ?? 0;
+    if (stratWR >= 65 && stratPF >= 2.0) return {tier: 'PROVEN', w: 0.95, reason: `Strategy: ${stratWR.toFixed(0)}% WR, PF ${stratPF.toFixed(1)} (${stratTrades} trades) — elite edge`};
+    if (stratWR >= 55 && stratPF >= 1.5) return {tier: 'RELIABLE', w: 0.85, reason: `Strategy: ${stratWR.toFixed(0)}% WR, PF ${stratPF.toFixed(1)} (${stratTrades} trades) — strong edge`};
+    if (stratWR >= 50 && stratPF >= 1.0) return {tier: 'RELIABLE', w: 0.75, reason: `Strategy: ${stratWR.toFixed(0)}% WR, PF ${stratPF.toFixed(1)} (${stratTrades} trades) — positive edge`};
+    if (stratWR >= 45) return {tier: 'WATCH', w: 0.60, reason: `Strategy: ${stratWR.toFixed(0)}% WR (${stratTrades} trades) — marginal edge`};
+    if (stratWR >= 35) return {tier: 'SANDBOX', w: 0.40, reason: `Strategy: ${stratWR.toFixed(0)}% WR (${stratTrades} trades) — weak edge`};
+    return {tier: 'SANDBOX', w: 0.25, reason: `Strategy: ${stratWR.toFixed(0)}% WR (${stratTrades} trades) — losing strategy`};
+  }
+  // 3-4 strategy trades: partial credit (not enough to trust fully, but some signal)
+  if (stratTrades >= 3) {
+    const stratWR = p.strat_fwd_wr ?? 0;
+    if (stratWR >= 60) return {tier: 'WATCH', w: 0.60, reason: `Strategy: ${stratWR.toFixed(0)}% WR (${stratTrades} trades) — promising but small sample`};
+    if (stratWR >= 40) return {tier: 'SANDBOX', w: 0.40, reason: `Strategy: ${stratWR.toFixed(0)}% WR (${stratTrades} trades) — early data`};
+    return {tier: 'SANDBOX', w: 0.25, reason: `Strategy: ${stratWR.toFixed(0)}% WR (${stratTrades} trades) — losing early`};
+  }
+
+  // 5. System-level auto-trust: fallback when strategy has <3 trades
+  //    Strategies with no track record inherit their system's trust level
   if (D && D.systems) {
     const sysData = D.systems.find(s => s.name === p.source_system);
     if (sysData && (sysData.closed_picks || 0) >= 5) {
       const wr = sysData.win_rate || 0;
       const pf = sysData.profit_factor || 0;
-      if (wr >= 60 && pf >= 2.0) return {tier: 'RELIABLE', w: 0.90, reason: `Auto: ${wr.toFixed(0)}% WR, PF ${pf.toFixed(1)} (${sysData.closed_picks} trades)`};
-      if (wr >= 55 && pf >= 1.5) return {tier: 'RELIABLE', w: 0.80, reason: `Auto: ${wr.toFixed(0)}% WR, PF ${pf.toFixed(1)} (${sysData.closed_picks} trades)`};
-      if (wr >= 50) return {tier: 'WATCH', w: 0.70, reason: `Auto: ${wr.toFixed(0)}% WR (${sysData.closed_picks} trades) — edge detected`};
-      if (wr >= 45) return {tier: 'WATCH', w: 0.55, reason: `Auto: ${wr.toFixed(0)}% WR (${sysData.closed_picks} trades) — marginal edge`};
-      return {tier: 'SANDBOX', w: 0.40, reason: `Auto: ${wr.toFixed(0)}% WR (${sysData.closed_picks} trades) — below threshold`};
+      if (wr >= 60 && pf >= 2.0) return {tier: 'RELIABLE', w: 0.90, reason: `System: ${wr.toFixed(0)}% WR, PF ${pf.toFixed(1)} (${sysData.closed_picks} trades)`};
+      if (wr >= 55 && pf >= 1.5) return {tier: 'RELIABLE', w: 0.80, reason: `System: ${wr.toFixed(0)}% WR, PF ${pf.toFixed(1)} (${sysData.closed_picks} trades)`};
+      if (wr >= 50) return {tier: 'WATCH', w: 0.70, reason: `System: ${wr.toFixed(0)}% WR (${sysData.closed_picks} trades) — edge detected`};
+      if (wr >= 45) return {tier: 'WATCH', w: 0.55, reason: `System: ${wr.toFixed(0)}% WR (${sysData.closed_picks} trades) — marginal edge`};
+      return {tier: 'SANDBOX', w: 0.40, reason: `System: ${wr.toFixed(0)}% WR (${sysData.closed_picks} trades) — below threshold`};
     }
     // System exists but has <5 closed trades = ZERO TRACK RECORD
     if (sysData && (sysData.closed_picks || 0) < 5) {
@@ -4658,36 +4680,63 @@ function renderAgreementMatrix() {
 
   if (!activeSyms.length) { el('agreement-matrix').style.display = 'none'; return; }
 
-  // ── Rank systems by closed-pick performance (win rate * sqrt(trades)) ──
+  // ── Rank systems by CREDIBILITY SCORE: WR × log2(trades+1) × profitBoost ──
+  // This rewards systems that have BOTH high WR and sufficient sample size.
+  // A 62.7% WR on 227 trades >> a 100% WR on 2 trades.
   const systemScores = {};
+  const systemMeta = {}; // extra metadata for display
   for (const sys of Object.keys(sysMap)) {
     const perf = perfCache[sys];
-    if (perf && perf.trades >= 2) {
-      const wr = perf.wins / perf.trades;
-      systemScores[sys] = wr * Math.sqrt(perf.trades) + (perf.totalPnl > 0 ? 0.1 : 0);
+    const sysData = (D.systems||[]).find(s => s.name === sys);
+    // Use the larger of perfCache (matrix closed) or D.systems (dashboard tracked)
+    const trades = Math.max(perf?.trades || 0, sysData?.closed_picks || 0);
+    const wins = Math.max(perf?.wins || 0, sysData?.wins || 0);
+    const wr = trades > 0 ? wins / trades : 0;
+    const totalPnl = perf?.totalPnl || sysData?.total_pnl_pct || 0;
+    const pf = sysData?.profit_factor || (totalPnl > 0 ? 1.2 : 0.8);
+
+    systemMeta[sys] = { trades, wins, wr, totalPnl, pf };
+
+    if (trades >= 5) {
+      // Credibility = WR × log2(trades+1) × profit factor boost
+      const tradeWeight = Math.log2(trades + 1); // 5t=2.6, 30t=5, 100t=6.7, 227t=7.8
+      const pfBoost = pf > 1.5 ? 1.2 : pf > 1.0 ? 1.0 : 0.7; // reward profitable, penalize losing
+      systemScores[sys] = wr * tradeWeight * pfBoost;
+    } else if (trades >= 1) {
+      systemScores[sys] = -0.5; // has some data but insufficient — show below proven
     } else {
-      systemScores[sys] = -1; // unranked
+      systemScores[sys] = -1; // no closed trades at all
     }
   }
 
-  // Sort systems: ranked first (by score desc), unranked last (by signal count desc)
+  // Sort: proven first (by credibility desc), insufficient next, zero-trade last
   const systems = Object.keys(sysMap).sort((a, b) => {
     const sa = systemScores[a], sb = systemScores[b];
     if (sa >= 0 && sb >= 0) return sb - sa;
     if (sa >= 0) return -1;
     if (sb >= 0) return 1;
+    // Both unranked: sort by signal count
     const cntA = activeSyms.reduce((n, s) => n + (sysMap[a][s] ? 1 : 0), 0);
     const cntB = activeSyms.reduce((n, s) => n + (sysMap[b][s] ? 1 : 0), 0);
     return cntB - cntA;
   });
 
-  // Assign rank numbers
+  // Assign rank numbers (only for systems with 5+ trades)
   let sysRank = 0;
   const sysRankMap = {};
   for (const sys of systems) {
-    sysRank++;
-    sysRankMap[sys] = systemScores[sys] >= 0 ? sysRank : null;
+    if (systemScores[sys] >= 0) {
+      sysRank++;
+      sysRankMap[sys] = sysRank;
+    } else {
+      sysRankMap[sys] = null;
+    }
   }
+
+  // Split into proven vs untracked for toggle
+  const provenSystems = systems.filter(s => systemScores[s] >= 0);
+  const lowDataSystems = systems.filter(s => systemScores[s] >= -0.5 && systemScores[s] < 0);
+  const untrackedSystems = systems.filter(s => systemScores[s] < -0.5);
 
   // ── Compute DEDUPLICATED agreement row ──
   const agreeData = {};
@@ -4716,14 +4765,24 @@ function renderAgreementMatrix() {
   }
 
   // ── Build table ──
-  let html = '<table class="matrix-table"><thead><tr><th style="min-width:200px;">#&nbsp;&nbsp;System</th>';
+  let html = '<div style="margin-bottom:8px;display:flex;gap:12px;align-items:center;font-size:11px">';
+  html += '<span style="color:#64748b">Showing <b style="color:#e2e8f0">' + provenSystems.length + '</b> proven systems (5+ trades)</span>';
+  if (untrackedSystems.length > 0) {
+    html += '<label style="color:#64748b;cursor:pointer;user-select:none"><input type="checkbox" id="show-untracked-sys" style="margin-right:4px" onchange="document.querySelectorAll(\'.matrix-untracked\').forEach(r=>r.style.display=this.checked?\'table-row\':\'none\')">Show ' + untrackedSystems.length + ' untracked (0 trades)</label>';
+  }
+  if (lowDataSystems.length > 0) {
+    html += '<span style="color:#64748b">+ <b>' + lowDataSystems.length + '</b> low-data (<5 trades)</span>';
+  }
+  html += '</div>';
+  html += '<table class="matrix-table"><thead><tr><th style="min-width:200px;">#&nbsp;&nbsp;System</th>';
   for (const sym of activeSyms) {
     html += '<th>' + shortSym(sym) + '</th>';
   }
   html += '</tr></thead><tbody>';
 
-  // System rows
-  for (const sys of systems) {
+  // System rows — proven first, then low-data, then untracked (hidden by default)
+  const orderedSystems = [...provenSystems, ...lowDataSystems, ...untrackedSystems];
+  for (const sys of orderedSystems) {
     const displayName = sys.replace(/_/g, ' ');
     const rank = sysRankMap[sys];
     const rankHtml = rank != null
@@ -4750,7 +4809,17 @@ function renderAgreementMatrix() {
       ? '<span class="sys-desc-tip">\u24D8<span class="sys-desc-popup"><b>' + displayName + '</b><br>' + desc + perfMiniBar(perfCache[sys], sys) + '</span></span>'
       : '';
 
-    html += '<tr><td title="' + sys + '">' + rankHtml + sysLink(sys) + descHtml + '</td>';
+    // Row styling based on credibility
+    const meta = systemMeta[sys] || {};
+    const isUntracked = systemScores[sys] < -0.5;
+    const isLowData = systemScores[sys] >= -0.5 && systemScores[sys] < 0;
+    const rowClass = isUntracked ? ' class="matrix-untracked" style="display:none;opacity:0.4"' : isLowData ? ' style="opacity:0.6"' : '';
+    // WR badge for system label
+    const wrBadge = meta.trades >= 5
+      ? ' <span style="font-size:9px;font-weight:700;color:' + (meta.wr>=0.6?'#22c55e':meta.wr>=0.5?'#fbbf24':'#ef4444') + ';background:' + (meta.wr>=0.6?'#22c55e15':meta.wr>=0.5?'#fbbf2415':'#ef444415') + ';border:1px solid ' + (meta.wr>=0.6?'#22c55e44':meta.wr>=0.5?'#fbbf2444':'#ef444444') + ';border-radius:3px;padding:0 3px">' + meta.trades + 't ' + (meta.wr*100).toFixed(1) + '% WR</span>'
+      : meta.trades > 0 ? ' <span style="font-size:9px;color:#64748b;background:#1e293b;border:1px solid #334155;border-radius:3px;padding:0 3px">' + meta.trades + 't</span>'
+      : '';
+    html += '<tr' + rowClass + '><td title="' + sys + '">' + rankHtml + sysLink(sys) + wrBadge + descHtml + '</td>';
 
     for (const sym of activeSyms) {
       const entries = sysMap[sys][sym] || [];
