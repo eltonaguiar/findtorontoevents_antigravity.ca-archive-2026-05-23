@@ -80,20 +80,23 @@ def build_features(conn) -> tuple:
         features.extend(_encode_logic(r["logic_type"]))
         # Numerical features
         features.append(len(systems))                          # combo_size
-        features.append(r.get("min_agreement", 2))             # min_agreement
-        features.append(r.get("total_trades", 0))              # total_trades
-        features.append(r.get("win_rate", 0))                  # historical_wr
-        features.append(r.get("avg_pnl_pct", 0))              # avg_pnl
-        features.append(r.get("sharpe", 0))                    # sharpe
-        features.append(r.get("max_drawdown_pct", 0))          # max_dd
-        features.append(r.get("profit_factor", 0))             # profit_factor
-        features.append(r.get("p_value", 1.0))                 # p_value
+        features.append(r.get("min_agreement") or 2)           # min_agreement
+        features.append(r.get("total_trades") or 0)            # total_trades
+        features.append(r.get("win_rate") or 0)                # historical_wr
+        features.append(r.get("avg_pnl_pct") or 0)            # avg_pnl
+        features.append(r.get("sharpe") or 0)                  # sharpe
+        features.append(r.get("max_drawdown_pct") or 0)        # max_dd
+        features.append(r.get("profit_factor") or 0)           # profit_factor
+        features.append(r.get("p_value") or 1.0)               # p_value
 
         X.append(features)
         y.append(1 if r.get("is_winner") else 0)
         combo_ids.append(r["combo_id"])
 
-    return np.array(X), np.array(y), combo_ids
+    X_arr = np.array(X, dtype=np.float64)
+    # Replace any remaining NaN/inf with 0 (DB NULLs can leak through)
+    X_arr = np.nan_to_num(X_arr, nan=0.0, posinf=0.0, neginf=0.0)
+    return X_arr, np.array(y), combo_ids
 
 
 def train_meta_learner() -> dict:

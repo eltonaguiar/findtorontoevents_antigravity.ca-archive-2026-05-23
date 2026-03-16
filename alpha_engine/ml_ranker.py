@@ -434,7 +434,10 @@ class MLSignalRanker:
             kimi_feats = self._compute_kimi_blueprint_features(signal)
             feat.extend(kimi_feats)
 
-            return np.array(feat, dtype=np.float64)
+            arr = np.array(feat, dtype=np.float64)
+            # Replace NaN/inf that leak through (pandas NaN survives `or 0`)
+            np.nan_to_num(arr, copy=False, nan=0.0, posinf=0.0, neginf=0.0)
+            return arr
         except Exception:
             return None
 
