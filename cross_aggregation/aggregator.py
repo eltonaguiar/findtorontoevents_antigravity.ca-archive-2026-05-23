@@ -1509,6 +1509,13 @@ def aggregate() -> List[Dict]:
         if filtered_count > 0:
             print(f"[BETA GATE] Filtered {filtered_count}/{pre_filter_count} picks with beta_score < 40", file=sys.stderr)
 
+    # Grok critique fix: minimum confidence floor
+    pre_conf_count = len(aggregated)
+    aggregated = [p for p in aggregated if p.get("confidence", 0) >= 0.50]
+    conf_filtered = pre_conf_count - len(aggregated)
+    if conf_filtered > 0:
+        print(f"  [CONFIDENCE GATE] Filtered {conf_filtered} picks with confidence < 50%")
+
     # Phase 3: Dynamic beta threshold — top 20% of picks are "qualified"
     beta_scores = [p["beta_score"] for p in aggregated if p.get("beta_score") is not None]
     if len(beta_scores) >= 5:
@@ -1519,6 +1526,29 @@ def aggregate() -> List[Dict]:
             if p.get("beta_score") is not None:
                 p["beta_qualified"] = p["beta_score"] >= dynamic_threshold
         print(f"[BETA] Dynamic threshold: {dynamic_threshold:.1f} (80th pctl of {len(beta_scores)} picks)", file=sys.stderr)
+
+    # Grok critique fix: remove contradictions (same symbol, opposite directions)
+    seen_symbols_dedup: Dict[str, Dict] = {}
+    deduped: List[Dict] = []
+    for p in aggregated:
+        sym = p["symbol"]
+        direction = p["direction"]
+        if sym in seen_symbols_dedup:
+            existing = seen_symbols_dedup[sym]
+            if existing["direction"] != direction:
+                # Contradiction: keep the one with higher confidence
+                if p.get("confidence", 0) > existing.get("confidence", 0):
+                    deduped = [x for x in deduped if x["symbol"] != sym]
+                    deduped.append(p)
+                    seen_symbols_dedup[sym] = p
+                    print(f"  [CONTRADICTION] {sym}: kept {direction} ({p.get('confidence', 0):.0%}) over {existing['direction']} ({existing.get('confidence', 0):.0%})")
+                continue
+        else:
+            seen_symbols_dedup[sym] = p
+            deduped.append(p)
+    if len(deduped) < len(aggregated):
+        print(f"  [CONTRADICTION FILTER] Removed {len(aggregated) - len(deduped)} contradictory picks")
+    aggregated = deduped
 
     # ── Correlation / Concentration Gate (Sharpe upgrade Feb 26 2026) ──
     # Sort by agreement_count desc so best consensus picks get through first
