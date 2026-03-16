@@ -20,21 +20,31 @@ TOP_PICKS_PATH = Path(__file__).resolve().parent / "data" / "claude_top_picks.js
 MOMENTUM_PATH = ROOT / "genome" / "data" / "momentum_scalp_picks.json"
 TRACKED_PATH = ROOT / "genome" / "data" / "tracked_live_picks.json"
 
+_BINANCE_SPOT_BASES = [
+    "https://api.binance.com",
+    "https://api.binance.us",
+    "https://data-api.binance.vision",
+]
+
+
 def fetch_binance_prices(symbols):
-    """Fetch current prices from Binance API."""
+    """Fetch current prices from Binance API with endpoint failover."""
     prices = {}
-    try:
-        req = urllib.request.Request(
-            "https://api.binance.com/api/v3/ticker/price",
-            headers={"User-Agent": "Mozilla/5.0"}
-        )
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            data = json.loads(resp.read().decode())
-            for t in data:
-                if t["symbol"] in symbols:
-                    prices[t["symbol"]] = float(t["price"])
-    except Exception as e:
-        print(f"WARNING: Binance price fetch failed: {e}")
+    for base in _BINANCE_SPOT_BASES:
+        try:
+            req = urllib.request.Request(
+                f"{base}/api/v3/ticker/price",
+                headers={"User-Agent": "Mozilla/5.0"}
+            )
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                data = json.loads(resp.read().decode())
+                for t in data:
+                    if t["symbol"] in symbols:
+                        prices[t["symbol"]] = float(t["price"])
+            return prices  # success
+        except Exception as e:
+            print(f"WARNING: Binance price fetch from {base} failed: {e}")
+            continue
     return prices
 
 

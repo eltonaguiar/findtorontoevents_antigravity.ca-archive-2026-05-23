@@ -50,8 +50,8 @@ import numpy as np
 import pandas as pd
 
 from config import (
-    CRYPTO_SYMBOLS, BINANCE_FUTURES_BASE, BINANCE_BASE,
-    COINGECKO_BASE,
+    CRYPTO_SYMBOLS, COINGECKO_BASE,
+    fetch_binance_json,
 )
 from indicators import rsi, atr, sma, ema, volume_ratio
 
@@ -849,12 +849,10 @@ def cascade_volume_detector(data: dict[str, pd.DataFrame],
                 continue
 
             # Binance: check if OI has decreased (cascade = forced closing)
-            oi_url = f"{BINANCE_FUTURES_BASE}/fapi/v1/openInterest?symbol={binance_sym}"
-            oi_data = _fetch_json(oi_url)
+            oi_data = fetch_binance_json(f"/fapi/v1/openInterest?symbol={binance_sym}", futures=True)
 
             # Check funding rate
-            fr_url = f"{BINANCE_FUTURES_BASE}/fapi/v1/fundingRate?symbol={binance_sym}&limit=1"
-            fr_data = _fetch_json(fr_url)
+            fr_data = fetch_binance_json(f"/fapi/v1/fundingRate?symbol={binance_sym}&limit=1", futures=True)
 
             cascade_score = 0.0
 

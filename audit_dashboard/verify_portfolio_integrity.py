@@ -49,19 +49,25 @@ def fetch_price(symbol):
     is_stock = base in _KNOWN_STOCKS
 
     if not is_stock:
-        # Try Binance
+        # Try Binance (with endpoint failover)
+        _binance_bases = [
+            "https://api.binance.com",
+            "https://api.binance.us",
+            "https://data-api.binance.vision",
+        ]
         for suffix in ["USDT", ""]:
-            try:
-                url = f"https://api.binance.com/api/v3/ticker/price?symbol={base}{suffix}"
-                req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-                with urllib.request.urlopen(req, timeout=5) as resp:
-                    data = json.loads(resp.read())
-                    price = float(data["price"])
-                    if price > 0:
-                        _price_cache[symbol] = price
-                        return price
-            except Exception:
-                pass
+            for _bbase in _binance_bases:
+                try:
+                    url = f"{_bbase}/api/v3/ticker/price?symbol={base}{suffix}"
+                    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+                    with urllib.request.urlopen(req, timeout=5) as resp:
+                        data = json.loads(resp.read())
+                        price = float(data["price"])
+                        if price > 0:
+                            _price_cache[symbol] = price
+                            return price
+                except Exception:
+                    continue
 
         # Try Bybit
         try:

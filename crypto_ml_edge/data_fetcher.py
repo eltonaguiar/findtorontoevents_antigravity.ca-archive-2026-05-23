@@ -261,11 +261,17 @@ def fetch_fear_greed(days: int = 365) -> pd.DataFrame:
             except Exception:
                 pass
 
-    try:
-        resp = requests.get(f"{FEAR_GREED_URL}?limit={days}", timeout=10)
-        data = resp.json().get("data", [])
-    except Exception:
-        return pd.DataFrame()
+    import time as _time
+    data = []
+    for _attempt in range(3):
+        try:
+            resp = requests.get(f"{FEAR_GREED_URL}?limit={days}", timeout=10)
+            data = resp.json().get("data", [])
+            break
+        except Exception:
+            if _attempt == 2:
+                return pd.DataFrame()
+            _time.sleep(2 * (_attempt + 1))
 
     if not data:
         return pd.DataFrame()

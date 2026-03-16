@@ -38,8 +38,8 @@ import numpy as np
 import pandas as pd
 
 from config import (
-    CRYPTO_SYMBOLS, BINANCE_FUTURES_BASE, BINANCE_BASE,
-    COINGECKO_BASE,
+    CRYPTO_SYMBOLS, COINGECKO_BASE,
+    fetch_binance_json,
 )
 from indicators import rsi, sma, ema, atr, adx, volume_ratio, zscore
 

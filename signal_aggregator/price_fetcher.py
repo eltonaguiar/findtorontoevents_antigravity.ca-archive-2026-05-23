@@ -179,29 +179,39 @@ def fetch_scrapling_price(symbol: str) -> Optional[float]:
     return None
 
 
+_BINANCE_SPOT_BASES = [
+    "https://api.binance.com",
+    "https://api.binance.us",
+    "https://data-api.binance.vision",
+]
+
+
 def fetch_binance_price(symbol: str) -> Optional[float]:
-    """Fetch price from Binance public API"""
+    """Fetch price from Binance public API with endpoint failover"""
     try:
         symbol_clean = normalize_symbol(symbol).upper()
-        
+
         # Try USDT pair first, then USD
         for quote in ['USDT', 'USD', 'BUSD']:
-            try:
-                url = f"https://api.binance.com/api/v3/ticker/price"
-                params = {'symbol': f"{symbol_clean}{quote}"}
-                
-                response = requests.get(url, params=params, timeout=10)
-                if response.status_code == 200:
-                    data = response.json()
-                    price = float(data['price'])
-                    logger.info(f"Binance price for {symbol}: ${price}")
-                    return price
-            except:
-                continue
-                
+            for base in _BINANCE_SPOT_BASES:
+                try:
+                    url = f"{base}/api/v3/ticker/price"
+                    params = {'symbol': f"{symbol_clean}{quote}"}
+
+                    response = requests.get(url, params=params, timeout=10)
+                    if response.status_code in (451, 403):
+                        continue  # geo-blocked, try next endpoint
+                    if response.status_code == 200:
+                        data = response.json()
+                        price = float(data['price'])
+                        logger.info(f"Binance price for {symbol}: ${price}")
+                        return price
+                except:
+                    continue
+
     except Exception as e:
         logger.debug(f"Binance fetch failed for {symbol}: {e}")
-    
+
     return None
 
 

@@ -659,15 +659,21 @@ def _get_market_health(pairs: list[str]) -> tuple:
     import requests
     from crypto_ml_edge.config import FEAR_GREED_URL
 
-    # 1. Fetch Fear & Greed index
+    # 1. Fetch Fear & Greed index (with retry)
+    import time as _time
     fear_greed = 50  # neutral fallback
-    try:
-        resp = requests.get(FEAR_GREED_URL, timeout=10)
-        resp.raise_for_status()
-        fg_data = resp.json()
-        fear_greed = int(fg_data["data"][0]["value"])
-    except Exception as e:
-        logger.warning("Fear & Greed fetch failed: %s (using neutral=50)", e)
+    for _attempt in range(3):
+        try:
+            resp = requests.get(FEAR_GREED_URL, timeout=10)
+            resp.raise_for_status()
+            fg_data = resp.json()
+            fear_greed = int(fg_data["data"][0]["value"])
+            break
+        except Exception as e:
+            if _attempt == 2:
+                logger.warning("Fear & Greed fetch failed after 3 attempts: %s (using neutral=50)", e)
+            else:
+                _time.sleep(2 * (_attempt + 1))
 
     # 2. Fetch BTC 1h OHLCV for trend checks
     btc_df = None

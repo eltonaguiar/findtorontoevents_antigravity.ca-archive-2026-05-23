@@ -305,16 +305,26 @@ def post_to_discord(embeds):
         "embeds": embeds,
     }
 
-    try:
-        r = requests.post(webhook_url, json=payload, timeout=15)
-        if r.status_code == 204:
-            print(f"[discord] Posted {len(embeds)} embeds as ANTIGRAVITY-CLAUDEOPUS")
-            return True
-        else:
+    import time as _time
+    for _attempt in range(3):
+        try:
+            r = requests.post(webhook_url, json=payload, timeout=15)
+            if r.status_code in (200, 204):
+                print(f"[discord] Posted {len(embeds)} embeds as ANTIGRAVITY-CLAUDEOPUS")
+                return True
+            if r.status_code == 429:
+                _time.sleep(r.json().get("retry_after", 3))
+                continue
             print(f"[discord] Discord returned {r.status_code}: {r.text[:300]}")
+            if _attempt < 2:
+                _time.sleep(2 * (_attempt + 1))
+                continue
             return False
-    except Exception as e:
-        print(f"[discord] Webhook failed: {e}")
+        except Exception as e:
+            if _attempt == 2:
+                print(f"[discord] Webhook failed after 3 attempts: {e}")
+            else:
+                _time.sleep(2 * (_attempt + 1))
         return False
 
 

@@ -254,20 +254,31 @@ class BetaConfluenceScorer:
 
         import requests
 
-        try:
-            r = requests.get("https://api.alternative.me/fng/?limit=1", timeout=5)
-            if r.status_code == 200:
-                ctx["fear_greed_index"] = int(r.json()["data"][0]["value"])
-        except Exception as e:
-            logger.warning(f"F&G API failed: {e}")
+        import time as _time
+        for _att in range(3):
+            try:
+                r = requests.get("https://api.alternative.me/fng/?limit=1", timeout=5)
+                if r.status_code == 200:
+                    ctx["fear_greed_index"] = int(r.json()["data"][0]["value"])
+                    break
+            except Exception as e:
+                if _att == 2:
+                    logger.warning(f"F&G API failed after 3 attempts: {e}")
+                else:
+                    _time.sleep(2 * (_att + 1))
 
-        try:
-            r = requests.get("https://api.coingecko.com/api/v3/simple/price",
-                             params={"ids": "bitcoin", "vs_currencies": "usd", "include_24hr_change": "true"}, timeout=5)
-            if r.status_code == 200:
-                ctx["btc_24h_pct"] = r.json().get("bitcoin", {}).get("usd_24h_change", 0.0)
-        except Exception as e:
-            logger.warning(f"CoinGecko API failed: {e}")
+        for _att in range(3):
+            try:
+                r = requests.get("https://api.coingecko.com/api/v3/simple/price",
+                                 params={"ids": "bitcoin", "vs_currencies": "usd", "include_24hr_change": "true"}, timeout=5)
+                if r.status_code == 200:
+                    ctx["btc_24h_pct"] = r.json().get("bitcoin", {}).get("usd_24h_change", 0.0)
+                    break
+            except Exception as e:
+                if _att == 2:
+                    logger.warning(f"CoinGecko API failed after 3 attempts: {e}")
+                else:
+                    _time.sleep(2 * (_att + 1))
 
         btc_abs = abs(ctx["btc_24h_pct"])
         if btc_abs < 1: ctx["volatility_regime"] = "LOW"
@@ -283,13 +294,18 @@ class BetaConfluenceScorer:
 
         lc_key = os.environ.get("LUNARCRUSH_API")
         if lc_key:
-            try:
-                r = requests.get("https://lunarcrush.com/api4/public/coins/btc/v1",
-                                 headers={"Authorization": f"Bearer {lc_key}"}, timeout=5)
-                if r.status_code == 200:
-                    ctx["lunarcrush_galaxy_score"] = r.json().get("data", {}).get("galaxy_score")
-            except Exception as e:
-                logger.warning(f"LunarCrush API failed: {e}")
+            for _att in range(3):
+                try:
+                    r = requests.get("https://lunarcrush.com/api4/public/coins/btc/v1",
+                                     headers={"Authorization": f"Bearer {lc_key}"}, timeout=5)
+                    if r.status_code == 200:
+                        ctx["lunarcrush_galaxy_score"] = r.json().get("data", {}).get("galaxy_score")
+                        break
+                except Exception as e:
+                    if _att == 2:
+                        logger.warning(f"LunarCrush API failed after 3 attempts: {e}")
+                    else:
+                        _time.sleep(2 * (_att + 1))
 
         try:
             from cross_aggregation.order_book_depth import get_bulk_imbalance
