@@ -260,12 +260,25 @@ def main():
     print(f"          ~=Marginal (p<0.1)  ◇=Theoretical/backtested")
     print(f"{'═'*70}\n")
 
+    # Load strategy isolation config
+    strategy_isolations = []
+    iso_path = DATA_DIR / "strategy_isolation_config.json"
+    try:
+        if iso_path.exists():
+            with open(iso_path) as f:
+                iso_data = json.load(f)
+                strategy_isolations = iso_data.get("strategy_isolations", [])
+            print(f"\n  Loaded {len(strategy_isolations)} strategy isolations for tracking")
+    except Exception as e:
+        print(f"\n  Warning: Could not load strategy isolations: {e}")
+
     # Save summary
     summary = {
         "scan_time": now_est,
         "total_signals": len(all_signals),
         "strategy_results": strategy_results,
         "signals": all_signals,
+        "strategy_isolations": strategy_isolations,
     }
     out = DATA_DIR / "master_dashboard.json"
     with open(out, "w") as f:

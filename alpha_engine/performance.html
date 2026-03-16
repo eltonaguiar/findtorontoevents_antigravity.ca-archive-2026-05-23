@@ -51,6 +51,8 @@ tr:hover{background:rgba(139,92,246,.04)}
 .badge-long{background:rgba(34,197,94,.15);color:var(--green)}
 .badge-short{background:rgba(239,68,68,.15);color:var(--red)}
 .badge-open{background:rgba(59,130,246,.15);color:var(--blue)}
+.badge-new{background:rgba(59,130,246,.15);color:var(--blue)}
+.badge-enhanced{background:rgba(249,115,22,.15);color:var(--orange)}
 .badge-closed{background:rgba(148,163,184,.15);color:var(--text2)}
 /* Cards */
 .cards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
@@ -746,6 +748,106 @@ function renderRisk() {
   html += '</div></div>';
 
   $('riskContent').innerHTML = html;
+}
+
+// ── Section 5: Strategy Lab ──
+function renderStratLab() {
+  if (stratIsolations.length === 0) {
+    $('stratLabContent').innerHTML = '<div class="error-msg">No strategy isolation configs found</div>';
+    return;
+  }
+
+  // Enrich isolations with live performance data from stratPerf and closedPicks
+  const enriched = stratIsolations.map(iso => {
+    const livePerf = stratPerf[iso.strategy] || null;
+    const liveTrades = livePerf ? (livePerf.closed_picks || 0) : 0;
+    const liveWR = livePerf ? ((livePerf.win_rate || 0) * 100) : null;
+    const livePF = livePerf ? (livePerf.profit_factor || null) : null;
+    const fwdTrades = liveTrades > 0 ? liveTrades : iso.fwd_trades;
+    const fwdWR = liveWR != null && liveTrades > 0 ? liveWR : iso.fwd_wr;
+    const targetMet = fwdWR != null && fwdWR >= iso.target_wr;
+    const pfMet = livePF != null && livePF >= iso.target_pf;
+    const progress = iso.review_at_trades > 0 ? Math.min(100, fwdTrades / iso.review_at_trades * 100) : 0;
+    return { ...iso, fwdTrades, fwdWR, livePF, targetMet, pfMet, progress };
+  });
+
+  let html = '<div class="table-wrap"><table><thead><tr>';
+  const cols = ['Strategy', 'Status', 'Walk-Fwd', 'Backtest WR', 'Live WR', 'Trades', 'Target WR', 'Target PF', 'Live PF', 'WR Met', 'Progress', 'Notes'];
+  cols.forEach(c => { html += `<th>${c}</th>`; });
+  html += '</tr></thead><tbody>';
+
+  for (const s of enriched) {
+    const statusClass = s.status === 'PROVEN' ? 'badge-proven' : s.status === 'ENHANCED' ? 'badge-promising' : 'badge-open';
+    const wfClass = s.walk_forward === 'PASSED' ? 'color:var(--green)' : 'color:var(--yellow)';
+    const wrColor = s.fwdWR != null ? (s.targetMet ? 'color:var(--green);font-weight:600' : 'color:var(--red)') : 'color:var(--text3)';
+    const pfColor = s.livePF != null ? (s.pfMet ? 'color:var(--green)' : 'color:var(--red)') : 'color:var(--text3)';
+    const metIcon = s.fwdWR == null ? '--' : s.targetMet ? '<span style="color:var(--green);font-weight:700">YES</span>' : '<span style="color:var(--red)">NO</span>';
+    const progressColor = s.progress >= 100 ? 'var(--green)' : s.progress >= 50 ? 'var(--yellow)' : 'var(--purple)';
+
+    html += `<tr>
+      <td style="font-weight:600">${s.label}</td>
+      <td><span class="badge ${statusClass}">${s.status}</span></td>
+      <td style="${wfClass}">${s.walk_forward}</td>
+      <td>${s.backtest_wr != null ? s.backtest_wr.toFixed(1) + '%' : '--'}</td>
+      <td style="${wrColor}">${s.fwdWR != null ? s.fwdWR.toFixed(1) + '%' : 'Awaiting'}</td>
+      <td>${s.fwdTrades}</td>
+      <td>${s.target_wr}%</td>
+      <td>${s.target_pf.toFixed(1)}</td>
+      <td style="${pfColor}">${s.livePF != null ? s.livePF.toFixed(2) : '--'}</td>
+      <td>${metIcon}</td>
+      <td>
+        <div style="display:flex;align-items:center;gap:6px">
+          <div class="progress-track" style="width:60px;height:5px">
+            <div class="progress-fill" style="width:${s.progress}%;background:${progressColor}"></div>
+          </div>
+          <span style="font-size:.7rem;color:var(--text2)">${s.fwdTrades}/${s.review_at_trades}</span>
+        </div>
+      </td>
+      <td style="font-size:.72rem;color:var(--text2);max-width:220px;white-space:normal">${s.notes}</td>
+    </tr>`;
+  }
+  html += '</tbody></table></div>';
+
+  // Summary cards
+  const proven = enriched.filter(s => s.status === 'PROVEN');
+  const newStrats = enriched.filter(s => s.status === 'NEW' || s.status === 'ENHANCED');
+  const meetingTarget = enriched.filter(s => s.targetMet);
+
+  html += `<div class="chart-row" style="margin-top:16px">
+    <div class="chart-box">
+      <h4>Isolation Summary</h4>
+      <div class="metric-grid">
+        <div class="metric-item">
+          <div class="m-val" style="color:var(--green)">${proven.length}</div>
+          <div class="m-label">Walk-Forward Proven</div>
+        </div>
+        <div class="metric-item">
+          <div class="m-val" style="color:var(--blue)">${newStrats.length}</div>
+          <div class="m-label">Forward Testing</div>
+        </div>
+        <div class="metric-item">
+          <div class="m-val" style="color:${meetingTarget.length > 0 ? 'var(--green)' : 'var(--text3)'}">${meetingTarget.length}/${enriched.length}</div>
+          <div class="m-label">Meeting Target WR</div>
+        </div>
+        <div class="metric-item">
+          <div class="m-val">${enriched.reduce((a,s) => a + s.fwdTrades, 0)}</div>
+          <div class="m-label">Total Isolated Trades</div>
+        </div>
+      </div>
+    </div>
+    <div class="chart-box">
+      <h4>Review Protocol</h4>
+      <div style="font-size:.82rem;color:var(--text2);line-height:1.8">
+        <div>1. Each strategy tracked independently</div>
+        <div>2. Review at trade threshold (see Progress column)</div>
+        <div>3. Kill if WR falls below target - 10%</div>
+        <div>4. Promote to PROVEN after walk-forward validation</div>
+        <div>5. Only PROVEN strategies get full capital allocation</div>
+      </div>
+    </div>
+  </div>`;
+
+  $('stratLabContent').innerHTML = html;
 }
 
 // ── Filter handlers ──
