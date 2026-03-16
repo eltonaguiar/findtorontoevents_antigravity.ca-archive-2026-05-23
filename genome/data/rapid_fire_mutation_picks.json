@@ -1,76 +1,21 @@
 {
   "metadata": {
-    "timestamp": "2026-03-16T11:53:34.914232+00:00",
+    "timestamp": "2026-03-16T12:53:45.711065+00:00",
     "total_mutations": 5,
-    "total_picks": 2,
-    "mutations_triggered": 2,
-    "mutations_silent": 3,
+    "total_picks": 0,
+    "mutations_triggered": 0,
+    "mutations_silent": 5,
     "symbols_scanned": 26,
     "interval": "1h",
     "system": "dna_rapid_fire_mutations"
   },
-  "picks": [
-    {
-      "strategy": "rapid_rsi_filter_mut",
-      "symbol": "TRXUSDT",
-      "signal_type": "BUY",
-      "direction": "BUY",
-      "entry_price": 0.2982,
-      "take_profit": 0.299639,
-      "stop_loss": 0.297121,
-      "confidence": 0.4765,
-      "risk_reward": 1.33,
-      "reason": "RapidFire RSI-filtered: BUY, RSI=54.5 (<60 room to run) \u2014 not chasing extremes",
-      "timestamp": "2026-03-16T11:53:34.912566+00:00",
-      "category": "crypto",
-      "source_system": "genome",
-      "trust_tier": "SANDBOX",
-      "trust_weight": 0.3,
-      "parent_system": "rapid_fire",
-      "mutation_type": "rsi_filter",
-      "rsi_14": 54.5,
-      "timeframe": "1h"
-    },
-    {
-      "strategy": "rapid_trend_only_mut",
-      "symbol": "TRXUSDT",
-      "signal_type": "BUY",
-      "direction": "BUY",
-      "entry_price": 0.2982,
-      "take_profit": 0.299639,
-      "stop_loss": 0.297121,
-      "confidence": 0.4649,
-      "risk_reward": 1.33,
-      "reason": "RapidFire trend-only: BUY with 200-EMA trend, price above EMA200=$0.2917 (2.24% distance) \u2014 no counter-trend trades",
-      "timestamp": "2026-03-16T11:53:34.891434+00:00",
-      "category": "crypto",
-      "source_system": "genome",
-      "trust_tier": "SANDBOX",
-      "trust_weight": 0.3,
-      "parent_system": "rapid_fire",
-      "mutation_type": "trend_filter",
-      "ema_200": 0.291654,
-      "trend_distance": 0.0224,
-      "timeframe": "1h"
-    }
-  ],
-  "mutations_triggered": [
-    {
-      "strategy": "rapid_trend_only_mut",
-      "parent": "rapid_fire",
-      "mutation": "trend_filter",
-      "picks": 1
-    },
-    {
-      "strategy": "rapid_rsi_filter_mut",
-      "parent": "rapid_fire",
-      "mutation": "rsi_filter",
-      "picks": 1
-    }
-  ],
+  "picks": [],
+  "mutations_triggered": [],
   "mutations_silent": [
+    "rapid_trend_only_mut",
     "rapid_momentum_filter_mut",
     "rapid_volume_gate_mut",
-    "rapid_top10_only_mut"
+    "rapid_top10_only_mut",
+    "rapid_rsi_filter_mut"
   ]
 }
