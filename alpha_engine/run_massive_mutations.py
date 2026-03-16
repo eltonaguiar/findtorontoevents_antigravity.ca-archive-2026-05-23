@@ -1156,8 +1156,11 @@ def run_evolution():
     }
 
     # Ensure output directory exists
-    output_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                               "data")
+    try:
+        script_dir = os.path.dirname(os.path.abspath(__file__))
+    except NameError:
+        script_dir = os.path.join(os.getcwd(), "alpha_engine")
+    output_dir = os.path.join(script_dir, "data")
     os.makedirs(output_dir, exist_ok=True)
     output_path = os.path.join(output_dir, "massive_mutation_results.json")
 
