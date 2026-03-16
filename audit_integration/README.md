@@ -1,5 +1,5 @@
 # New Strategy Audit Integration
-Generated: 2026-03-11T20:27:13.195687
+Generated: 2026-03-16T00:27:41.783797
 
 ## Files
 
@@ -29,6 +29,10 @@ Generated: 2026-03-11T20:27:13.195687
 | keltner_hma_filter_enhanced | ALPHA_ENGINE | 70% | 12% |
 | multi_sigma_volume_enhanced | ALPHA_ENGINE | 72% | 11% |
 | hurst_rsi_extreme_enhanced | ALPHA_ENGINE | 75% | 13% |
+| VWAP_RSI_INSTITUTIONAL | BABY_STRATEGY | 68% | 10% |
+| LIQUIDATION_CASCADE_CONTRARIAN | BABY_STRATEGY | 62% | 8% |
+| REGIME_SENTINEL_COMPOSITE | BABY_STRATEGY | 75% | 12% |
+| RSI_PAIRS_ARBITRAGE | BABY_STRATEGY | 74% | 8% |
 
 ## Integration Steps
 

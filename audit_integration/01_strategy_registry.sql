@@ -1,5 +1,5 @@
 -- Strategy Registry Insert/Update Statements
--- Generated: 2026-03-11T20:27:13.192884
+-- Generated: 2026-03-16T00:27:41.776566
 
 
 INSERT INTO strategy_registry (
@@ -373,4 +373,140 @@ INSERT INTO strategy_registry (
     target_profit_factor = 2.1,
     status = 'APPROVED_FOR_FORWARD',
     forward_test_allocation = 0.13,
+    updated_at = NOW();
+
+
+INSERT INTO strategy_registry (
+    strategy_name, strategy_type, category, description,
+    target_win_rate, target_profit_factor, max_drawdown_target,
+    timeframe, hold_time_hours, position_size, risk_reward,
+    asset_class, symbols, entry_logic, exit_logic, status,
+    forward_test_allocation, created_at, updated_at
+) VALUES (
+    'VWAP_RSI_INSTITUTIONAL',
+    'BABY_STRATEGY',
+    'MEAN_REVERSION',
+    'VWAP + Triple RSI(14/21/50) institutional confluence mean reversion',
+    0.68,
+    1.9,
+    0.06,
+    '1h',
+    6,
+    0.08,
+    1.5,
+    'CRYPTO',
+    '["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]',
+    'Price near VWAP + RSI(14)<40 + RSI(21)>50 + RSI(50)>55 + volume',
+    'TP at 2-sigma VWAP band, SL at 1-sigma opposite band',
+    'APPROVED_FOR_FORWARD',
+    0.1,
+    NOW(),
+    NOW()
+) ON DUPLICATE KEY UPDATE
+    target_win_rate = 0.68,
+    target_profit_factor = 1.9,
+    status = 'APPROVED_FOR_FORWARD',
+    forward_test_allocation = 0.1,
+    updated_at = NOW();
+
+
+INSERT INTO strategy_registry (
+    strategy_name, strategy_type, category, description,
+    target_win_rate, target_profit_factor, max_drawdown_target,
+    timeframe, hold_time_hours, position_size, risk_reward,
+    asset_class, symbols, entry_logic, exit_logic, status,
+    forward_test_allocation, created_at, updated_at
+) VALUES (
+    'LIQUIDATION_CASCADE_CONTRARIAN',
+    'BABY_STRATEGY',
+    'STRUCTURAL',
+    'Catches wick bounces after liquidation cascades using volume/ATR spike detection',
+    0.62,
+    1.8,
+    0.08,
+    '1h',
+    8,
+    0.06,
+    2.0,
+    'CRYPTO',
+    '["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "AVAXUSDT", "DOGEUSDT", "ADAUSDT"]',
+    'Wick >3x ATR + volume spike >3x + recovery >50% of wick',
+    'TP at 50% of wick range, SL beyond wick extreme + 0.5 ATR',
+    'APPROVED_FOR_FORWARD',
+    0.08,
+    NOW(),
+    NOW()
+) ON DUPLICATE KEY UPDATE
+    target_win_rate = 0.62,
+    target_profit_factor = 1.8,
+    status = 'APPROVED_FOR_FORWARD',
+    forward_test_allocation = 0.08,
+    updated_at = NOW();
+
+
+INSERT INTO strategy_registry (
+    strategy_name, strategy_type, category, description,
+    target_win_rate, target_profit_factor, max_drawdown_target,
+    timeframe, hold_time_hours, position_size, risk_reward,
+    asset_class, symbols, entry_logic, exit_logic, status,
+    forward_test_allocation, created_at, updated_at
+) VALUES (
+    'REGIME_SENTINEL_COMPOSITE',
+    'BABY_STRATEGY',
+    'META_STRATEGY',
+    'Multi-factor regime classifier + extreme fear/greed contrarian signals',
+    0.75,
+    2.2,
+    0.05,
+    '1h',
+    24,
+    0.1,
+    2.0,
+    'CRYPTO',
+    '["BTCUSDT"]',
+    'ACCUMULATION regime + extreme fear (<15) + RSI<30',
+    'Regime shift to DISTRIBUTION or extreme greed',
+    'APPROVED_FOR_FORWARD',
+    0.12,
+    NOW(),
+    NOW()
+) ON DUPLICATE KEY UPDATE
+    target_win_rate = 0.75,
+    target_profit_factor = 2.2,
+    status = 'APPROVED_FOR_FORWARD',
+    forward_test_allocation = 0.12,
+    updated_at = NOW();
+
+
+INSERT INTO strategy_registry (
+    strategy_name, strategy_type, category, description,
+    target_win_rate, target_profit_factor, max_drawdown_target,
+    timeframe, hold_time_hours, position_size, risk_reward,
+    asset_class, symbols, entry_logic, exit_logic, status,
+    forward_test_allocation, created_at, updated_at
+) VALUES (
+    'RSI_PAIRS_ARBITRAGE',
+    'BABY_STRATEGY',
+    'STATISTICAL_ARBITRAGE',
+    'Z-score spread + RSI-timed pairs arbitrage on correlated crypto',
+    0.74,
+    2.2,
+    0.04,
+    '1h',
+    48,
+    0.08,
+    1.6,
+    'CRYPTO',
+    '["BTCUSDT", "ETHUSDT"]',
+    'Z-score <-2.0 + RSI underperformer <35 (long spread)',
+    'Z-score reversion to ±0.5 or stop at ±3.5',
+    'APPROVED_FOR_FORWARD',
+    0.08,
+    NOW(),
+    NOW()
+) ON DUPLICATE KEY UPDATE
+    target_win_rate = 0.74,
+    target_profit_factor = 2.2,
+    status = 'APPROVED_FOR_FORWARD',
+    forward_test_allocation = 0.08,
     updated_at = NOW();

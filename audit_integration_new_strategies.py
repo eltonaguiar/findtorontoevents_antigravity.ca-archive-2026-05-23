@@ -255,7 +255,7 @@ NEW_STRATEGIES = [
         'asset_class': 'CRYPTO',
         'symbols': ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT'],
         'entry_logic': 'Price near VWAP + RSI(14)<40 + RSI(21)>50 + RSI(50)>55 + volume',
-        'exit_logic': 'TP at 2σ VWAP band, SL at 1σ opposite band',
+        'exit_logic': 'TP at 2-sigma VWAP band, SL at 1-sigma opposite band',
         'status': 'APPROVED_FOR_FORWARD',
         'forward_test_allocation': 0.10
     },
