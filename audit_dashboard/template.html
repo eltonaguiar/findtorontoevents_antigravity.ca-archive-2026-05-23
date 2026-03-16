@@ -1234,25 +1234,25 @@ function renderSummary() {
     label: 'Daily Vol',
     value: mDailyVol != null ? fmt(mDailyVol, 2) + '%' : '\u2014',
     cls: mDailyVol != null && mDailyVol <= 1.5 ? 'positive' : 'negative',
-    tip: 'Daily P&L volatility (std dev of daily returns). Target: <=1.5%. Computed from ' + mDays + ' trading days. Lower = smoother equity curve.'
+    tip: 'Daily Vol = How bumpy your daily returns are. ELI5: If your account balance jumps around a lot each day, this number is high. If it grows steadily, this is low. Target: <=1.5%. Lower = smoother ride. Computed from ' + mDays + ' trading days.'
   });
   mercuryCards.push({
     label: 'Net Sharpe',
     value: mNetSharpe != null ? fmt(mNetSharpe, 4) + (mNetSharpeAnnual != null ? ' (' + fmt(mNetSharpeAnnual, 2) + ' ann.)' : '') : '\u2014',
     cls: mNetSharpe != null && mNetSharpe > 0 ? 'positive' : 'negative',
-    tip: 'Sharpe ratio after 0.02% transaction cost per trade. Daily Sharpe x sqrt(252) = annualized. Target: >1.0 annualized.'
+    tip: 'Net Sharpe = How much profit you make per unit of risk, AFTER fees. ELI5: Imagine you get paid $1 for every $1 of stress your account goes through. Sharpe 1.0 = breaking even on the stress. Sharpe 2.0 = getting $2 per $1 of stress. Higher = better deal. We subtract 0.02% per trade for real-world costs. Target: >1.0 annualized.'
   });
   mercuryCards.push({
     label: 'Rolling 30d DD',
     value: mRolling30dDD != null ? fmt(mRolling30dDD, 2) + '%' : (mDays < 30 ? '<' + mDays + 'd data' : '\u2014'),
     cls: mRolling30dDD != null && mRolling30dDD <= 5 ? 'positive' : 'negative',
-    tip: 'Worst peak-to-trough drawdown within any rolling 30-day window. Target: shrink >=15% vs overall max DD. ' + (mDays < 30 ? 'Need 30+ days of data.' : '')
+    tip: 'Rolling 30d DD = The worst losing streak in any 30-day period. ELI5: If your account was at $10,000 and dropped to $9,500 before recovering, that is a 5% drawdown. This shows the worst such dip in any month. Target: <5%. ' + (mDays < 30 ? 'Need 30+ days of data.' : 'Lower = you sleep better at night.')
   });
   mercuryCards.push({
     label: 'Sig-to-Trade',
     value: mSignalToTrade != null ? fmt(mSignalToTrade, 1) + '%' : '\u2014',
     cls: '',
-    tip: 'Percentage of all signals that became resolved trades. After regime routing, target is 30% reduction from baseline. Lower = more selective filtering.'
+    tip: 'Sig-to-Trade = What percentage of signals actually turned into completed trades. ELI5: If the system generates 100 alerts but only 30 become real trades with results, that is 30%. The regime filter should block ~30% of bad signals. Lower = pickier system (good, as long as the ones it keeps are winners).'
   });
   if (mRegimeWR && Object.keys(mRegimeWR).length > 0) {
     const regimeParts = Object.entries(mRegimeWR).map(function(e) { return e[0] + ': ' + fmt(e[1].win_rate, 1) + '% (' + e[1].trades + ' trades)'; }).join(' | ');
@@ -1271,7 +1271,7 @@ function renderSummary() {
     label: 'Sortino',
     value: mSortino != null ? fmt(mSortino, 4) + (mSortinoAnnual != null ? ' (' + fmt(mSortinoAnnual, 2) + ' ann.)' : '') : '\u2014',
     cls: mSortinoAnnual != null ? (mSortinoAnnual >= 1.5 ? 'positive' : (mSortinoAnnual >= 1.0 ? '' : 'negative')) : '',
-    tip: 'Sortino ratio: like Sharpe but only penalizes downside volatility. Better for crypto where upside vol is desirable. >1.0 good, >1.5 excellent (annualized). KIMI Claw weights this at 20%.'
+    tip: 'Sortino = Like Sharpe but smarter. ELI5: Sharpe penalizes ALL volatility, even when your account goes UP fast. Sortino only penalizes the BAD kind (when it goes DOWN). Perfect for crypto where big upward moves are what you WANT. Think of it as: "How much do I profit vs how much do I lose?" Ignoring the good surprises. >1.0 good, >1.5 excellent. Used by hedge funds. KIMI Claw weights this at 20%.'
   });
 
   // ── Calmar Ratio card ──
@@ -1280,7 +1280,7 @@ function renderSummary() {
     label: 'Calmar',
     value: mCalmar != null ? fmt(mCalmar, 2) : '\u2014',
     cls: mCalmar != null ? (mCalmar >= 3.0 ? 'positive' : (mCalmar >= 1.0 ? '' : 'negative')) : '',
-    tip: 'Calmar ratio: annualized return / max drawdown. Measures return per unit of drawdown pain. >1.0 good, >3.0 excellent.'
+    tip: 'Calmar = Your annual profit divided by your worst dip. ELI5: If you made 30% this year but your account dropped 10% at one point, your Calmar is 3.0 (30/10). It answers: "Is the profit worth the stomach-churning drops?" Calmar 1.0 = barely worth it. Calmar 3.0+ = great returns with manageable pain. Target for world-class: 3.0+.'
   });
 
   // ── Backtest-Forward Correlation card ──
@@ -1290,7 +1290,7 @@ function renderSummary() {
     label: 'BT/FWD Corr',
     value: mBtFwdCorr != null ? fmt(mBtFwdCorr, 3) + ' (n=' + mBtFwdN + ')' : (mBtFwdN < 3 ? '<3 strats' : '\u2014'),
     cls: mBtFwdCorr != null ? (mBtFwdCorr >= 0.5 ? 'positive' : 'negative') : 'negative',
-    tip: 'Pearson correlation between backtest win rates and forward win rates across ' + mBtFwdN + ' strategies. Backtest predicts ' + (mBtFwdCorr != null ? Math.round(mBtFwdCorr * mBtFwdCorr * 100) + '%' : '?%') + ' of forward performance (R\u00b2). Low correlation = backtest overfitting warning.'
+    tip: 'BT/FWD Correlation = Do backtest results actually predict real performance? ELI5: If a strategy looked amazing in practice mode (backtest) but terrible with real money (forward), the correlation is low or NEGATIVE. Our data shows r=-0.91 meaning strategies with the BEST backtests had the WORST real results! This is the #1 reason not to trust backtest numbers. Only trust the gold-badge strategies that passed walk-forward validation. Across ' + mBtFwdN + ' strategies, backtest predicts ' + (mBtFwdCorr != null ? Math.round(Math.abs(mBtFwdCorr * mBtFwdCorr) * 100) + '%' : '?%') + ' of forward performance.'
   });
 
   var mercuryHtml = '';
@@ -1626,7 +1626,7 @@ const colTips = {
   'price_position': 'Price Pos = Visual SL-to-TP gauge. Red (left) = near stop loss. Green (right) = near take profit. White dot = current price. Cyan line = entry. Asymmetric if R:R is not 1:1.',
   'timestamp': 'When the signal was generated (auto-converts to Eastern Time). Older signals may have moved significantly from entry.',
   'exit_reason': 'Why the trade closed: TP = profit target hit (avg +5.76% on KIMI, +0.5-2% on battleground). SL = stop loss hit (avg -4.83% on KIMI, -1% on battleground). TIME = max hold period expired (typically breakeven).',
-  'score': 'Score (0-100) = Composite pick quality. Weights: Strategy 25%, Signal 20%, Freshness 15%, Forward Perf 15%, Consensus 15%, No-Conflict 10%. Then Trust Tier + Time Decay applied. Common Sense Ratio (WR\u00d7AvgWin / LR\u00d7AvgLoss) used as quality multiplier on Strategy sub-score: CSR>2.0 = +10% boost, CSR<0.5 = -20% penalty. INSIGHT: Score is the best single predictor of outcome. Gold-badged picks (proven strategies) typically score 65+. Red-badged picks (failing strategies) score <40. BENCHMARKS (per industry framework): PF >1.2 min, >1.5 good, >2.0 excellent. Sharpe >0.5 min, >1.0 good, >1.5 excellent. WR 40-70% healthy (>80% suspect). MDD <40% min, <25% good, <15% excellent. Min 100+ trades for statistical significance.',
+  'score': 'Score (0-100) = How good is this pick overall? ELI5: Think of it like a school grade. 80+ = A (excellent, proven winner). 60-79 = B-C (decent, worth watching). 40-59 = D (risky). <40 = F (avoid). The score combines: How good is the strategy? (25%) + How strong is the signal? (20%) + How fresh is it? (15%) + How well has it performed live? (15%) + Do other systems agree? (15%) + Any conflicts? (10%). BONUS: If the strategy makes big wins and small losses (CSR>2.0), score gets +10%. If losses dominate (CSR<0.5), score gets -20%. Gold-badge picks typically score 65+. Red-badge = avoid. INDUSTRY BENCHMARKS: Profit Factor >1.5 good, Sharpe >1.0 good, WR 40-70% healthy (>80% = suspicious overfitting).',
   'rr_ratio': 'R:R = Reward / Risk. Distance to TP / Distance to SL. INSIGHT: The proven Keltner strategies average R:R of 1.3-1.8. Picks with R:R < 1.0 have negative expectancy even at 50% WR. Look for R:R >= 1.3 combined with a gold insight badge.',
   'bt_win_rate': 'BT WR% = Backtest win rate from historical data. WARNING: Backtest WR can be misleading — drawdown_recovery_rsi shows 100% backtest WR but collapsed to 16.7% in walk-forward testing. Always check the insight badge for forward-test validation.',
   'bt_profit_factor': 'BT PF = Backtest Profit Factor (gross wins / gross losses). Industry benchmarks: PF >1.2 minimum viable, >1.5 good, >2.0+ excellent. CAUTION: High backtest PF without forward validation may indicate overfitting (Criterion 4: Out-of-Sample). The proven Keltner strategies have PF 2.5-4.3 in BOTH backtest and forward testing.',
@@ -3669,8 +3669,8 @@ function renderLeaderboard() {
         <th data-sort="fwd_trades" class="num col-tip" data-tip="FWD Trades = Number of forward/paper trades on real market data.">FWD Trades${sa('fwd_trades')}</th>
         <th data-sort="fwd_total_pnl" class="num col-tip" data-tip="FWD PnL = Cumulative profit/loss from forward testing.">FWD PnL${sa('fwd_total_pnl')}</th>
         <th data-sort="fwd_pf" class="num col-tip" data-tip="Profit Factor = gross win PnL / gross loss PnL. >1.0 = profitable.">PF${sa('fwd_pf')}</th>
-        <th data-sort="omega_ratio" class="num col-tip" data-tip="Omega Ratio = sum of gains / sum of losses (threshold=0%). >1.0 profitable, >2.0 strong. KIMI Claw weights this at 10% in composite score.">Omega${sa('omega_ratio')}</th>
-        <th data-sort="tail_ratio" class="num col-tip" data-tip="Tail Ratio = 95th pctile of wins / abs(5th pctile of losses). >1.0 = right-skewed (big wins vs small losses). <1.0 = left-skewed (dangerous). KIMI Claw weights this at 10% in composite score.">Tail${sa('tail_ratio')}</th>
+        <th data-sort="omega_ratio" class="num col-tip" data-tip="Omega = Total money won / total money lost. ELI5: If you won $200 across all trades and lost $100, your Omega is 2.0. Simple as that. Omega 1.0 = breakeven, 2.0 = you make $2 for every $1 you lose. Higher = better. Used by institutional traders. KIMI Claw weights this at 10%.">Omega${sa('omega_ratio')}</th>
+        <th data-sort="tail_ratio" class="num col-tip" data-tip="Tail = How big are your best wins vs your worst losses? ELI5: If your best trade was +5% but your worst was -8%, your Tail is 0.63 (bad — losses are bigger than wins). If best was +8% and worst was -3%, Tail is 2.67 (great — wins are much bigger). Tail >1.0 = your wins outsize your losses. Tail <1.0 = DANGER, losses dominate. KIMI Claw weights this at 10%.">Tail${sa('tail_ratio')}</th>
         <th data-sort="fwd_expectancy" class="num col-tip" data-tip="Expectancy = expected PnL per trade. THE most important single metric.">Expect.${sa('fwd_expectancy')}</th>
         <th data-sort="fwd_max_dd" class="num col-tip" data-tip="FWD Max DD = Max peak-to-trough drawdown.">Max DD${sa('fwd_max_dd')}</th>
         <th data-sort="decay" class="num col-tip" data-tip="Decay = FWD WR minus BT WR. Positive = better live than backtest.">Decay${sa('decay')}</th>
