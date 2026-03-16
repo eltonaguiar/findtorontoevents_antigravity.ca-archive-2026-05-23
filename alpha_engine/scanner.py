@@ -1469,9 +1469,33 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
 
     # Count convergence: how many strategies fired on the same symbol
     symbol_counts: dict[str, int] = {}
+    # Also track symbol+direction for confluence detection
+    symbol_dir_strategies: dict[str, list[str]] = {}
     for s in signals:
         sym = s["symbol"]
         symbol_counts[sym] = symbol_counts.get(sym, 0) + 1
+        direction = s.get("direction", s.get("signal_type", "BUY")).upper()
+        if direction in ("BUY", "LONG"):
+            direction = "LONG"
+        elif direction in ("SELL", "SHORT"):
+            direction = "SHORT"
+        key = f"{sym}::{direction}"
+        symbol_dir_strategies.setdefault(key, []).append(s.get("strategy", ""))
+
+    # Populate confluence_strategies for ALL signals (not behind feature flag)
+    for s in signals:
+        sym = s["symbol"]
+        direction = s.get("direction", s.get("signal_type", "BUY")).upper()
+        if direction in ("BUY", "LONG"):
+            direction = "LONG"
+        elif direction in ("SELL", "SHORT"):
+            direction = "SHORT"
+        key = f"{sym}::{direction}"
+        co_strategies = [st for st in symbol_dir_strategies.get(key, []) if st != s.get("strategy", "")]
+        if co_strategies:
+            s["confluence_strategies"] = co_strategies
+            s["confluence_score"] = 1.0 + len(co_strategies) * 0.15  # boost per co-strategy
+            s["confluence_reason"] = f"{len(co_strategies)} other strategies agree: {', '.join(co_strategies[:5])}"
 
     # ── OBI injection: populate orderbook_imbalance before ML scoring ─────
     # Fetches live Binance L2 depth for all unique symbols in one batch call.
@@ -1657,6 +1681,40 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
                 signal["ml_score_pre_volume"] = signal["ml_score"]
                 signal["ml_score"] = round(signal["ml_score"] * 0.80, 3)
                 signal["volume_warning"] = f"Low volume ({vol_ratio:.1f}x avg) for breakout strategy"
+
+    # Repeat-loser cooldown: penalize symbols with 2+ recent SL hits across ALL strategies
+    try:
+        from datetime import datetime, timezone, timedelta
+        cooldown_hours = 72
+        closed_path = os.path.join(os.path.dirname(__file__), "data", "closed_picks.json")
+        if os.path.exists(closed_path):
+            import json as _json
+            with open(closed_path) as _f:
+                _closed = _json.load(_f)
+            cutoff = datetime.now(timezone.utc) - timedelta(hours=cooldown_hours)
+            recent_sl: dict[str, int] = {}
+            for cp in _closed:
+                if cp.get("status") in ("SL_HIT", "LOST"):
+                    ts = cp.get("timestamp") or cp.get("created_at") or ""
+                    try:
+                        if ts and datetime.fromisoformat(ts.replace("Z", "+00:00")) > cutoff:
+                            sym = cp.get("symbol", "")
+                            recent_sl[sym] = recent_sl.get(sym, 0) + 1
+                    except (ValueError, TypeError):
+                        pass
+            repeat_losers = {sym for sym, count in recent_sl.items() if count >= 2}
+            if repeat_losers:
+                penalized = 0
+                for s in signals:
+                    if s.get("symbol", "") in repeat_losers:
+                        s["ml_score"] = round(s.get("ml_score", 0) * 0.50, 3)
+                        s["repeat_loser_penalty"] = True
+                        penalized += 1
+                if penalized:
+                    print(f"  [FILTER] Repeat-loser cooldown: {penalized} signals penalized "
+                          f"({len(repeat_losers)} symbols with 2+ SL in {cooldown_hours}h)")
+    except Exception as e:
+        print(f"  [WARN] Repeat-loser check failed (non-fatal): {e}")
 
     # Sort by ML score (highest first)
     signals.sort(key=lambda x: x.get("ml_score", 0), reverse=True)

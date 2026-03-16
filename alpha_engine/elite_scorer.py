@@ -124,19 +124,21 @@ def compute_elite_score(
         profit_factor = 0
 
     fwd_pts = 0.0
-    if fw_trades >= 15 and fw_wr > 0.55:
+    if fw_trades >= 10 and fw_wr > 0.55:
         # Scale: 40% WR = 0 pts, 65%+ WR = 25 pts
         fwd_pts = min(25, (fw_wr - 0.40) * 100)
         # Bonus for strong profit factor
         if profit_factor >= 2.0:
             fwd_pts = min(25, fwd_pts * 1.15)
-    elif fw_trades >= 5:
-        fwd_pts = min(15, (fw_wr - 0.40) * 60)
+    elif fw_trades >= 5 and fw_wr > 0.45:
+        fwd_pts = min(18, (fw_wr - 0.35) * 60)
         if profit_factor >= 1.5:
-            fwd_pts = min(15, fwd_pts * 1.1)
+            fwd_pts = min(18, fwd_pts * 1.1)
+    elif fw_trades >= 3 and fw_wr > 0.40:
+        fwd_pts = min(10, (fw_wr - 0.30) * 40)
     elif fw_trades >= 1:
         # Minimal credit for having some data
-        fwd_pts = min(5, fw_wr * 8)
+        fwd_pts = min(5, fw_wr * 10)
 
     breakdown["forward_wr"] = round(max(0, fwd_pts), 1)
     score += max(0, fwd_pts)
@@ -237,7 +239,16 @@ def compute_elite_score(
                 mc_pts = 5
             else:
                 mc_pts = 3
-        # LIKELY_RANDOM and INSUFFICIENT_DATA get 0
+        elif verdict == "INSUFFICIENT_DATA":
+            # Partial credit if some trades exist (system is young, not random)
+            mc_n_trades = mc.get("n_trades", 0) or 0
+            mc_actual = mc.get("actual", {})
+            mc_actual_wr = mc_actual.get("win_rate", 0) if mc_actual else 0
+            if mc_n_trades >= 5 and mc_actual_wr > 0.50:
+                mc_pts = 3  # Promising but unproven
+            elif mc_n_trades >= 3:
+                mc_pts = 1  # Exists but insufficient
+        # LIKELY_RANDOM gets 0
 
         # Additional: if MC shows strong Sharpe, small bonus within band
         mc_sharpe = mc.get("sharpe", 0) or 0
@@ -255,7 +266,17 @@ def compute_elite_score(
     if vol_ratio is None:
         extra = pick.get("extra", {})
         if isinstance(extra, dict):
-            vol_ratio = extra.get("volume_ratio", 1.0)
+            vol_ratio = extra.get("volume_ratio", None)
+    # Extract from reason text if still missing (e.g., "vol=1.5x")
+    if vol_ratio is None:
+        import re
+        reason = pick.get("reason", "")
+        vol_match = re.search(r'vol[ume]*[=:]\s*([\d.]+)x?', reason, re.IGNORECASE)
+        if vol_match:
+            try:
+                vol_ratio = float(vol_match.group(1))
+            except (ValueError, TypeError):
+                pass
     if vol_ratio is None:
         vol_ratio = 1.0
     vol_ratio = float(vol_ratio)

@@ -2098,6 +2098,57 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="alpha-engine,elite-scorer,monitor,ml-gainer" data-category="trading" data-types="fix,improvement">
+  <div class="update-date">Mar 16, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Major</span>
+    Elite Score Overhaul + Monitor Fixes — 5 Root Causes Fixed
+  </div>
+  <div class="update-body">
+    <h4>Problem: Elite Scores Capped at 39/100</h4>
+    <p>Forensics revealed 3 of 7 elite score components were permanently scoring 0, capping all picks at F/D grade regardless of quality. The <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/">Alpha Engine dashboard</a> and <a href="https://findtorontoevents.ca/updates/antigravity-ml-gainer.html">ML Gainer page</a> were showing misleading grades.</p>
+
+    <table>
+      <tr><th>Component</th><th>Before</th><th>After</th><th>Impact</th></tr>
+      <tr><td>Confluence (15 pts)</td><td>0/15 for ALL picks</td><td>Auto-detected from co-firing strategies</td><td>+3 to +15 pts</td></tr>
+      <tr><td>Forward WR (25 pts)</td><td>Required 15+ trades (only 1 strategy qualified)</td><td>Tiered: 3/5/10+ trades</td><td>+5 to +18 pts</td></tr>
+      <tr><td>Monte Carlo (15 pts)</td><td>0 for INSUFFICIENT_DATA</td><td>Partial credit with 3-5+ trades</td><td>+1 to +3 pts</td></tr>
+      <tr><td>Volume (5 pts)</td><td>Field never populated</td><td>Extracts from strategy reason text</td><td>+1 to +5 pts</td></tr>
+    </table>
+
+    <h4>New: Repeat-Loser Cooldown</h4>
+    <p>Symbols with 2+ SL hits in 72 hours get 50% ML score penalty across ALL strategies. Would have avoided 6 of 14 historical losses (H, INJ, ZEC lost twice each).</p>
+
+    <h4>Monitor Page Fixes (<a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/">Cross-System Monitor</a>)</h4>
+    <ul>
+      <li><strong>Sortable headers:</strong> All tables now click-to-sort (consensus, leaderboard, all picks)</li>
+      <li><strong>Asset class filter:</strong> Crypto / Forex / Equity filter bar</li>
+      <li><strong>Avg P&L fixed:</strong> Was +15,854% (outlier inflation) — now caps at 200%, shows median</li>
+      <li><strong>CryptoCompare fix:</strong> Non-crypto symbols (AAPL, forex) no longer sent to crypto APIs</li>
+      <li><strong>Blank entry prices:</strong> Aggregator now scans all picks for entry price, not just best</li>
+      <li><strong>Consensus analytics:</strong> New section — performance by agreement level, top system pairs, per-symbol stats</li>
+    </ul>
+
+    <h4>ML Gainer Page Fixes (<a href="https://findtorontoevents.ca/updates/antigravity-ml-gainer.html">ML Gainer</a>)</h4>
+    <ul>
+      <li><strong>Live P&L refresh:</strong> CryptoCompare prices every 30s (was hardcoded to 0)</li>
+      <li><strong>Picked EST fixed:</strong> Was blank — added entry_time/timestamp fallbacks</li>
+      <li><strong>No more scientific notation:</strong> Full decimal display for sub-penny prices</li>
+      <li><strong>Accurate labels:</strong> "Win/Loss" instead of misleading "TP/SL" (TIME_EXIT winners were miscounted)</li>
+    </ul>
+
+    <h4>Affected Systems</h4>
+    <ul>
+      <li><code>alpha_engine/elite_scorer.py</code> — scoring thresholds + volume extraction</li>
+      <li><code>alpha_engine/scanner.py</code> — confluence detection + repeat-loser cooldown</li>
+      <li><code>cross_aggregation/index.html</code> — monitor dashboard</li>
+      <li><code>cross_aggregation/aggregator.py</code> — entry price fallback</li>
+      <li><code>updates/antigravity-ml-gainer.html</code> — live P&L + labels</li>
+      <li><code>ml_crypto_predictor/production_engine.py</code> — unrealized P&L calculation</li>
+    </ul>
+  </div>
+</div>
+
     <div class="update-entry" style="--dot-color: #ef4444;" data-tags="cross-aggregation,audit-dashboard" data-category="trading" data-types="fix,improvement">
   <div class="update-date">Mar 16, 2026</div>
   <div class="update-title">
