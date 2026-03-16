@@ -637,17 +637,42 @@ function calcEntryScore(pick, _conflictSymbols) {
     }
   }
 
-  // 2. Signal Quality (20%)
+  // 2. Signal Quality (20%) — v92: R:R hard gates + commission-aware scoring
   const conf = (pick.confidence ?? 0) * 100;
   const entry = parseFloat(pick.entry_price) || 0;
   const tp = parseFloat(pick.take_profit) || 0;
   const sl = parseFloat(pick.stop_loss) || 0;
   let rrScore = 50;
+  let rrGateWarning = null;
   if (entry && tp && sl) {
     const rr = Math.abs(tp - entry) / (Math.abs(entry - sl) || 1);
     pick._rr = rr;
-    rrScore = Math.min(100, rr * 40);
+    // v92: Commission-aware R:R scoring.
+    // At 0.40% round-trip cost (IBKR crypto), R:R < 1.0 is a guaranteed loser.
+    // R:R 1.0–1.2 barely breaks even — score 0 to discourage chasing.
+    // R:R 1.2–1.5 acceptable — proportional score.
+    // R:R ≥ 1.5 good — full scale up to 100 at R:R = 2.5.
+    if (rr < 1.0) {
+      rrScore = 0;
+      rrGateWarning = `R:R ${rr.toFixed(2)} < 1.0 — negative expected value after commission`;
+      pick._rrGate = 'reject';
+    } else if (rr < 1.2) {
+      // Linear scale: R:R 1.0 → score 15, R:R 1.2 → score 18.
+      // Formula: 15 + (rr - 1.0) / 0.2 * 3  ≡  rr * 15 for rr ∈ [1.0, 1.2]
+      rrScore = Math.round(15 + (rr - 1.0) / 0.2 * 3);  // 15–18 — near-zero edge
+      rrGateWarning = `R:R ${rr.toFixed(2)} < 1.2 — marginal edge after 0.40% commission`;
+      pick._rrGate = 'marginal';
+    } else if (rr < 1.5) {
+      // Linear scale: R:R 1.2 → score 20, R:R 1.5 → score 50.
+      // Formula: 20 + (rr - 1.2) / 0.3 * 30
+      rrScore = Math.round(20 + (rr - 1.2) / 0.3 * 30); // 20–50 — acceptable
+      pick._rrGate = 'acceptable';
+    } else {
+      rrScore = Math.min(100, Math.round(50 + (rr - 1.5) / 1.0 * 50)); // 50–100 at R:R 2.5
+      pick._rrGate = 'good';
+    }
   }
+  if (rrGateWarning) pick._rrGateWarning = rrGateWarning;
   breakdown.signal = Math.round(conf * 0.6 + rrScore * 0.4);
 
   // 3. Freshness (15%)
@@ -1180,7 +1205,8 @@ function renderLivePicks() {
     const ageLabel = p._age < 1 ? Math.round(p._age*60)+'m' : p._age < 24 ? fmt(p._age,1)+'h' : fmt(p._age/24,1)+'d';
     const ageColor = p._age <= 4 ? 'var(--green)' : p._age <= 12 ? 'var(--gold)' : 'var(--red)';
     const conflictWarn = p._hasConflict ? '<span style="color:var(--red);font-size:10px;margin-left:4px;" data-tip="⚠️ Opposing LONG/SHORT signals exist for this symbol from different systems">⚠️ CONFLICT</span>' : '';
-    const breakdownTip = `Strategy: ${bd.strategy||0} | Signal: ${bd.signal||0} | Fresh: ${bd.freshness||0} | Forward: ${bd.forward||0} | Consensus: ${bd.consensus||0} | Trust: ${bd.trust||25}% | Decay: ${bd.timeDecay||100}% | Regime: ${bd.dirPenalty||100}% | Drift: ${bd.entryDrift||100}%`;
+    const rrGateLabel = p._rrGate === 'reject' ? ' ❌ R:R<1.0' : p._rrGate === 'marginal' ? ' ⚠️ Low R:R' : '';
+    const breakdownTip = `Strategy: ${bd.strategy||0} | Signal: ${bd.signal||0} | Fresh: ${bd.freshness||0} | Forward: ${bd.forward||0} | Consensus: ${bd.consensus||0} | Trust: ${bd.trust||25}% | Decay: ${bd.timeDecay||100}% | Regime: ${bd.dirPenalty||100}% | Drift: ${bd.entryDrift||100}%${p._rrGateWarning ? ' | ⚠️ ' + p._rrGateWarning : ''}`;
     // Compute verdict for live pick
     const lpVerdict = getVerdict(p);
     const lpVerdictBadge = `<span class="verdict ${lpVerdict.cls}" style="font-size:10px;padding:2px 8px;">${lpVerdict.icon} ${lpVerdict.verdict}</span>`;
@@ -1204,8 +1230,9 @@ function renderLivePicks() {
           <span>TP: <strong style="color:var(--green)">${fmt(parseFloat(p.take_profit||0),dec)}</strong></span>
           <span>SL: <strong style="color:var(--red)">${fmt(parseFloat(p.stop_loss||0),dec)}</strong></span>
           <span>Conf: <strong>${fmt((p.confidence||0)*100,0)}%</strong></span>
-          <span>R:R: <strong>${p._rr ? fmt(p._rr,2) : '—'}</strong></span>
+          <span>R:R: <strong style="color:${p._rrGate==='reject'?'var(--red)':p._rrGate==='marginal'?'var(--yellow)':'inherit'}">${p._rr ? fmt(p._rr,2) : '—'}${rrGateLabel}</strong></span>
         </div>
+        ${p._rrGateWarning ? `<div style="font-size:11px;color:var(--yellow);background:rgba(245,158,11,0.08);padding:4px 10px;border-radius:5px;margin-top:4px;">⚠️ ${p._rrGateWarning}</div>` : ''}
         <div style="font-size:11px;color:var(--text-dim);margin-top:4px;">Opened: ${fmtDate(p.timestamp || p.opened_at || p.created_at)} | WR: ${fmt(sys?.win_rate)}% (${sys?.closed_picks||0} trades) | Trust: <span style="color:${tierColor}">${p._trustReason||''}</span></div>
         ${lpVerdict.verdict === 'SET LIMIT' ? `<div style="font-size:11px;color:var(--blue);background:rgba(59,130,246,0.08);padding:4px 10px;border-radius:5px;margin-top:4px;">📋 ${lpVerdict.action}</div>` : ''}
       </div>

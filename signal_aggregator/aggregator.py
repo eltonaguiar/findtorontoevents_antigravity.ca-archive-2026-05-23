@@ -251,45 +251,104 @@ class SignalAggregator:
             logger.error(f"{system_name}: Fetch error - {e}")
             return []
     
+    # ── Signal Quality Gates ────────────────────────────────────────────────
+    # Minimum reward:risk below which a signal is rejected outright.
+    # At 0.40% round-trip commission (IBKR crypto) a 1:1 R:R trade has negative EV.
+    MIN_RR = 1.2
+    # Minimum confidence (0–1) required to enter signal processing.
+    MIN_CONFIDENCE = 0.40
+
+    @staticmethod
+    def _compute_rr(direction: SignalDirection, entry: Optional[float],
+                    tp: Optional[float], sl: Optional[float]) -> Optional[float]:
+        """Return reward:risk ratio, or None when prices are missing/invalid."""
+        if not (entry and tp and sl):
+            return None
+        risk = abs(entry - sl)
+        reward = abs(tp - entry)
+        if risk <= 0:
+            return None
+        return reward / risk
+
+    def _validate_signal_quality(self, signal: 'Signal') -> tuple[bool, str, Optional[str]]:
+        """
+        Gate every incoming signal against minimum quality thresholds.
+
+        Returns (accepted: bool, reason: str, rejection_type: Optional[str]).
+        rejection_type is 'rr', 'confidence', or None when accepted.
+        Rules applied in order — first failure short-circuits.
+        """
+        # 1. Confidence gate
+        if signal.confidence < self.MIN_CONFIDENCE:
+            return False, f"confidence {signal.confidence:.0%} < {self.MIN_CONFIDENCE:.0%}", "confidence"
+
+        # 2. R:R gate — requires entry, TP, and SL all present
+        rr = self._compute_rr(signal.direction, signal.entry_price, signal.tp_price, signal.sl_price)
+        if rr is not None and rr < self.MIN_RR:
+            return False, f"R:R {rr:.2f} < minimum {self.MIN_RR}", "rr"
+
+        return True, "ok", None
+
     def _parse_signals(self, data: Dict, system: str, config: Dict) -> List[Signal]:
-        """Parse system-specific response format."""
+        """Parse system-specific response format, applying quality gates."""
         signals = []
-        
+        rejected_rr = 0
+        rejected_conf = 0
+
         # Handle different response formats
         picks = data.get('picks', data.get('signals', data.get('active_picks', [])))
-        
-        for pick in picks:
+
+        for raw_pick in picks:
             try:
-                direction_str = pick.get('direction', pick.get('signal', 'NEUTRAL')).upper()
+                direction_str = raw_pick.get('direction', raw_pick.get('signal', 'NEUTRAL')).upper()
                 direction = SignalDirection(direction_str) if direction_str in ['LONG', 'SHORT', 'BUY', 'SELL'] else SignalDirection.NEUTRAL
-                
+
                 if direction == SignalDirection.NEUTRAL:
                     continue
-                
+
                 signal = Signal(
-                    symbol=pick.get('symbol', pick.get('pair', 'UNKNOWN')),
+                    symbol=raw_pick.get('symbol', raw_pick.get('pair', 'UNKNOWN')),
                     direction=direction,
-                    confidence=pick.get('confidence', pick.get('quality_score', 50)) / 100.0,
+                    confidence=raw_pick.get('confidence', raw_pick.get('quality_score', 50)) / 100.0,
                     system=system,
                     timestamp=datetime.now(),
-                    entry_price=pick.get('entry_price'),
-                    tp_price=pick.get('take_profit', pick.get('tp_price')),
-                    sl_price=pick.get('stop_loss', pick.get('sl_price')),
-                    timeframe=pick.get('timeframe', '1h'),
-                    strategy_dna=pick.get('strategy_dna'),
-                    strategy=pick.get('strategy', pick.get('algorithmName', pick.get('algorithm', ''))),
-                    quality_score=pick.get('quality_score', 0.0),
+                    entry_price=raw_pick.get('entry_price'),
+                    tp_price=raw_pick.get('take_profit', raw_pick.get('tp_price')),
+                    sl_price=raw_pick.get('stop_loss', raw_pick.get('sl_price')),
+                    timeframe=raw_pick.get('timeframe', '1h'),
+                    strategy_dna=raw_pick.get('strategy_dna'),
+                    strategy=raw_pick.get('strategy', raw_pick.get('algorithmName', raw_pick.get('algorithm', ''))),
+                    quality_score=raw_pick.get('quality_score', 0.0),
                     metadata={
                         'system_type': config['type'],
                         'system_weight': config['weight'],
-                        'system_reliability': config['reliability']
+                        'system_reliability': config['reliability'],
+                        'rr': self._compute_rr(direction, raw_pick.get('entry_price'),
+                                               raw_pick.get('take_profit', raw_pick.get('tp_price')),
+                                               raw_pick.get('stop_loss', raw_pick.get('sl_price'))),
                     }
                 )
+
+                accepted, reason, rejection_type = self._validate_signal_quality(signal)
+                if not accepted:
+                    if rejection_type == 'rr':
+                        rejected_rr += 1
+                    elif rejection_type == 'confidence':
+                        rejected_conf += 1
+                    logger.debug(f"[{system}] Rejected {signal.symbol}: {reason}")
+                    continue
+
                 signals.append(signal)
             except Exception as e:
                 logger.warning(f"Parse error for {system}: {e}")
                 continue
-        
+
+        if rejected_rr or rejected_conf:
+            logger.info(
+                f"[{system}] Quality gate: {len(signals)} accepted, "
+                f"{rejected_rr} rejected (low R:R), {rejected_conf} rejected (low confidence)"
+            )
+
         return signals
     
     async def aggregate_all_signals(self) -> Dict[str, ConsensusSignal]:
