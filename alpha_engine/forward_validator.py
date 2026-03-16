@@ -935,6 +935,59 @@ def run_generation():
                 print(f"  [DIRECTION GATE] ALLOW LONG {signal['symbol']} {strategy} "
                       f"(long WR={_long_wr:.1%}, {_long_total} trades)")
 
+        # --- Quick Win 3: SHORT Direction Gate (regime-aware) ---
+        # Pick monitor (Mar 16 2026): SHORTs were 27.8% WR in bullish regime,
+        # dragging overall quality from ~60% to 40.3%. Gate SHORTs when:
+        # 1) Short WR is below threshold across enough trades, OR
+        # 2) Market regime is bullish (BTC trending up)
+        ALPHA_SHORT_WR_THRESHOLD = 0.35
+        ALPHA_SHORT_MIN_TRADES = 8
+        if _direction == "SHORT":
+            _perf_data = load_strategy_performance()
+            _short_wins = 0
+            _short_total = 0
+            for _s, _sd in _perf_data.items():
+                # Count SHORT-specific performance if available
+                _short_wins += _sd.get("short_wins", 0)
+                _short_total += _sd.get("short_trades", 0)
+            # Fallback: if no short-specific tracking, use overall inverse
+            if _short_total == 0:
+                for _s, _sd in _perf_data.items():
+                    _short_total += _sd.get("closed_picks", 0)
+                    _short_wins += _sd.get("wins", 0)
+                # Estimate SHORT WR as inverse of LONG dominance
+                if _short_total > 0:
+                    _overall_wr = _short_wins / _short_total
+                    # If overall WR is high, shorts are likely losing
+                    _short_wr = max(0.1, 1.0 - _overall_wr) if _overall_wr > 0.6 else 0.5
+                else:
+                    _short_wr = 0.5
+            else:
+                _short_wr = _short_wins / _short_total if _short_total > 0 else 0.5
+
+            # Also check BTC trend as simple regime proxy
+            _btc_data = data.get("BTC-USD") if data else None
+            _btc_bullish = False
+            if _btc_data is not None and hasattr(_btc_data, 'empty') and not _btc_data.empty:
+                try:
+                    _btc_close = _btc_data["Close"].iloc[-1]
+                    _btc_sma50 = _btc_data["Close"].rolling(50).mean().iloc[-1]
+                    _btc_bullish = _btc_close > _btc_sma50
+                except Exception:
+                    pass
+
+            if _short_total >= ALPHA_SHORT_MIN_TRADES and _short_wr < ALPHA_SHORT_WR_THRESHOLD:
+                print(f"  [SHORT GATE] SKIP SHORT {signal['symbol']} {strategy} "
+                      f"(short WR={_short_wr:.1%} < {ALPHA_SHORT_WR_THRESHOLD:.0%} across {_short_total} trades)")
+                continue
+            elif _btc_bullish and _short_wr < 0.45:
+                print(f"  [SHORT GATE] SKIP SHORT {signal['symbol']} {strategy} "
+                      f"(BTC above 50-SMA = bullish regime, short WR={_short_wr:.1%})")
+                continue
+            else:
+                print(f"  [SHORT GATE] ALLOW SHORT {signal['symbol']} {strategy} "
+                      f"(short WR={_short_wr:.1%}, {_short_total} trades, BTC_bullish={_btc_bullish})")
+
         pick = {
             "id": f"{signal['strategy']}::{signal['symbol']}::{_now_date()}",
             "strategy": signal["strategy"],
