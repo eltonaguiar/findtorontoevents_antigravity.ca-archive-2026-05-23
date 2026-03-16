@@ -499,6 +499,7 @@ a:hover { text-decoration: underline; }
   <button id="btn-best-fresh" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Best available picks — highest score, recent, good confidence">🔥 Best Picks</button>
   <button id="btn-proven-picks" style="background:linear-gradient(135deg,#22c55e,#059669);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Show only picks from PROVEN systems (battleground, alpha_engine, luxalgo, etc.) sorted by score">★ Proven Only</button>
   <button id="btn-strong-picks" style="background:linear-gradient(135deg,#4caf50,#22d3ee);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Currently profitable picks moving toward target">⚡ In Profit</button>
+  <button id="btn-score-gate" style="background:linear-gradient(135deg,#a78bfa,#7c3aed);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="SCORE GATE: Hide picks below Score 24 (decision tree: Score>24 = WIN). Trained on 1,908 trades.">🎯 Score Gate (24+)</button>
   <button id="btn-export-excel" style="background:linear-gradient(135deg,#217346,#33a852);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Export filtered active picks to CSV (opens in Excel)">📊 Export Active (CSV)</button>
   <button id="btn-export-closed" style="background:linear-gradient(135deg,#4a2176,#7c3aed);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Export filtered closed/resolved picks to CSV">📋 Export Closed (CSV)</button>
   <button id="btn-clear-filters" style="background:var(--card);color:var(--text-dim);border:1px solid var(--border);border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:4px;">Clear All</button>
@@ -1256,7 +1257,7 @@ function el(id) { return document.getElementById(id); }
 function renderSummary() {
   const s = D.summary || {};
   const f = typeof getFilters === 'function' ? getFilters() : {};
-  const hasFilters = f.asset || f.system || f.status || f.dir || f.search || f.pnl || f.conf || f.age || f.tpRem || f.conflicts || window._provenOnlyFilter;
+  const hasFilters = f.asset || f.system || f.status || f.dir || f.search || f.pnl || f.conf || f.age || f.tpRem || f.conflicts || window._provenOnlyFilter || window._scoreGateFilter;
 
   // When filters active, recompute stats from filtered picks
   let activePicks = D.picks?.active || [];
@@ -1302,6 +1303,11 @@ function renderSummary() {
       const t = getTrustTier(p);
       return t.tier === 'PROVEN' || t.tier === 'RELIABLE';
     });
+  }
+  // Apply score gate filter to summary stats (same as renderPicks)
+  if (window._scoreGateFilter) {
+    activePicks = activePicks.filter(p => (p.score || 0) >= 24);
+    closedPicks = closedPicks.filter(p => (p.score || 0) >= 24);
   }
 
   // Compute filtered stats
@@ -1484,6 +1490,7 @@ function renderSummary() {
     if (hasFilters) {
       const tags = [];
       if (window._provenOnlyFilter) tags.push('<span class="filter-tag" style="background:#22c55e;color:#000">★ Proven Only</span>');
+      if (window._scoreGateFilter) tags.push('<span class="filter-tag" style="background:#a78bfa;color:#000">🎯 Score ≥ 24</span>');
       if (f.timeframe) tags.push('<span class="filter-tag">TF=' + f.timeframe + '</span>');
       if (f.asset) tags.push('<span class="filter-tag">' + f.asset + '</span>');
       if (f.system) tags.push('<span class="filter-tag">' + f.system.replace(/_/g,' ') + '</span>');
@@ -1877,7 +1884,7 @@ function picksTable(picks, cols) {
         const csrColor = b.csr != null ? (b.csr > 2 ? '#22c55e' : b.csr >= 1 ? '#eab308' : '#ef4444') : '#6b7280';
         const csrBarHtml = b.csrMult && b.csrMult !== 100 ? bar('CSR Mult', b.csrMult) : '';
         const allocTierHtml = p._allocTier ? `<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px"><span style="color:${p._allocTier.color};font-weight:700">${p._allocTier.icon} ${p._allocTier.label}</span> <span style="color:#9ca3af">| Max alloc: ${(p._allocTier.allocation_max*100).toFixed(0)}% | Score: ${(p._allocTier.score_multiplier*100).toFixed(0)}%</span><br><span style="color:#a78bfa">${p._allocTier.promotion_path.replace(/"/g,'&quot;').replace(/'/g,'&#39;')}</span></div>` : '';
-        const tooltip = `<div style="min-width:200px">${bar('Strategy',b.strategy||0)}${bar('Signal',b.signal||0)}${bar('Fresh',b.freshness||0)}${bar('Fwd Perf',b.forward||0)}${bar('Consensus',b.consensus||0)}${bar('No-conflict',b.noConflict||0)}${bar('Live PnL',b.livePnl||0)}${bar('Timeframe',b.timeframe||50)}${bar('Trust',b.trust||25)}${b.dirPenalty && b.dirPenalty !== 100 ? bar('Regime',b.dirPenalty) : ''}${b.insightMult && b.insightMult !== 100 ? bar('Insight',b.insightMult) : ''}${b.regimeAdj && b.regimeAdj !== 100 ? bar('Sentinel',b.regimeAdj) : ''}${csrBarHtml}${b.regimeLabel ? `<div style="font-size:10px;color:#a78bfa;margin:2px 0">Regime: ${b.regimeLabel}</div>` : ''}<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#9ca3af">Strategy: FWD WR ${p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1)+'%' : 'n/a'} | PF ${p.strat_fwd_pf != null ? p.strat_fwd_pf.toFixed(2) : 'n/a'} | ${p.strat_health || 'unknown'}<br>CSR: <span style="color:${csrColor};font-weight:600">${csrVal}</span> (WR\u00d7AvgWin / LR\u00d7AvgLoss)${b.csr != null ? (b.csr > 2 ? ' \u2605 Strong' : b.csr < 0.5 ? ' \u26a0 Weak' : '') : ''}<br>Consensus: ${(p.agreement_count||0)} other system${(p.agreement_count||0)!==1?'s':''} agree</div><div style="margin-top:4px;font-size:10px;color:#9ca3af">Recent PnL: ${p.recent_pnl != null ? fmtPct(p.recent_pnl) : '—'}<br>Recent Max DD: ${p.recent_max_dd != null ? fmt(p.recent_max_dd,1)+'%' : '—'}</div>${allocTierHtml}${trustHtml}${conflictHtml}${memeHtml}</div>`;
+        const tooltip = `<div style="min-width:200px">${bar('Strategy',b.strategy||0)}${bar('Signal',b.signal||0)}${bar('Fresh',b.freshness||0)}${bar('Fwd Perf',b.forward||0)}${bar('Consensus',b.consensus||0)}${bar('No-conflict',b.noConflict||0)}${bar('Live PnL',b.livePnl||0)}${bar('Timeframe',b.timeframe||50)}${bar('Trust',b.trust||25)}${b.dirPenalty && b.dirPenalty !== 100 ? bar('Regime',b.dirPenalty) : ''}${b.insightMult && b.insightMult !== 100 ? bar('Insight',b.insightMult) : ''}${b.regimeAdj && b.regimeAdj !== 100 ? bar('Sentinel',b.regimeAdj) : ''}${csrBarHtml}${b.regimeLabel ? `<div style="font-size:10px;color:#a78bfa;margin:2px 0">Regime: ${b.regimeLabel}</div>` : ''}<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#9ca3af">Strategy: FWD WR ${p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1)+'%' : 'n/a'} | PF ${p.strat_fwd_pf != null ? p.strat_fwd_pf.toFixed(2) : 'n/a'} | ${p.strat_health || 'unknown'}<br>CSR: <span style="color:${csrColor};font-weight:600">${csrVal}</span> (WR\u00d7AvgWin / LR\u00d7AvgLoss)${b.csr != null ? (b.csr > 2 ? ' \u2605 Strong' : b.csr < 0.5 ? ' \u26a0 Weak' : '') : ''}<br>Consensus: ${(p.agreement_count||0)} other system${(p.agreement_count||0)!==1?'s':''} agree</div><div style="margin-top:4px;font-size:10px;color:#9ca3af">Recent PnL: ${p.recent_pnl != null ? fmtPct(p.recent_pnl) : '—'}<br>Recent Max DD: ${p.recent_max_dd != null ? fmt(p.recent_max_dd,1)+'%' : '—'}</div>${allocTierHtml}${trustHtml}${conflictHtml}${memeHtml}${p._metaWinProb != null ? '<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px"><span style="color:#a78bfa;font-weight:700">META-MODEL</span> <span style="color:' + (p._metaWinProb >= 0.6 ? '#22c55e' : p._metaWinProb >= 0.4 ? '#eab308' : '#ef4444') + ';font-weight:600">' + (p._metaWinProb * 100).toFixed(0) + '% win prob</span> <span style="color:#6b7280">(Grade ' + p._metaGrade + ')</span><br><span style="color:#6b7280">Leak-free logistic regression trained on 1,526 trades (AUC 0.74)</span></div>' : ''}</div>`;
         // Conflict warning: coin-flip icon for contested picks + proven opposition warning
         const coinFlipWarn = ci && p._conflictInfo && p._conflictInfo.myDirCount && p._conflictInfo.opposing ? (() => { const r = p._conflictInfo.myDirCount / (p._conflictInfo.myDirCount + p._conflictInfo.opposing); return r <= 0.55 ? '<span title="\u26d4 COIN FLIP: ' + p._conflictInfo.myDirCount + ' vs ' + p._conflictInfo.opposing + ' systems — do NOT trade this" style="cursor:help;margin-left:2px;font-size:10px">\ud83c\udfb2</span>' : ''; })() : '';
         const warnIcon = ci && ci.provenOpposing > 0 ? '<span title="Proven system(s) oppose this pick!" style="cursor:help;margin-left:2px">\u26a0\ufe0f</span>' : '';
@@ -2805,6 +2812,11 @@ function renderPicks() {
       return t.tier === 'PROVEN' || t.tier === 'RELIABLE';
     });
   }
+  // Score Gate filter (v98.2): hide picks below Score 24
+  // Decision tree trained on 1,908 trades: Score>24 = WIN (AUC 0.93)
+  if (window._scoreGateFilter) {
+    activePicks = activePicks.filter(p => (p.score || 0) >= 24);
+  }
   // Compute system-wide performance score (0-100) based on system win rate.
   function computeSystemScore(p) {
     if (!D.systems) return 0;
@@ -2865,6 +2877,47 @@ function renderPicks() {
     p.system_score = computeSystemScore(p);
     // Strategy performance score from breakdown (0-100)
     p.strategy_score = result.breakdown.strategy ?? 0;
+
+    // ── Meta-Model Win Probability (v98.2) ──────────────────────────────
+    // Leak-free logistic regression trained on 1,526 closed trades (AUC 0.7358)
+    // Uses only ex-ante features: grade, confluence, trust, direction, timeframe
+    // Per 5-AI consensus: these are the only features that matter
+    {
+      const trustMap = {'DEMOTED':-2,'SANDBOX':-1,'PROBATION':0,'WATCH':1,'RELIABLE':2,'PROVEN':3};
+      const gradeMap = {'F':0,'D':1,'C':2,'B':3,'A':4};
+      const grade = p.score >= 80 ? 'A' : p.score >= 70 ? 'B' : p.score >= 55 ? 'C' : p.score >= 40 ? 'D' : 'F';
+      const tf = (p.trade_timeframe || '').toUpperCase();
+      const metaFeatures = {
+        'grade_code': gradeMap[grade] || 0,
+        'Confluence Count': p.agreement_count || 0,
+        'trust_code': trustMap[(p._trustTier || '').toUpperCase()] || 0,
+        'is_long': (p.direction || '').toUpperCase() === 'LONG' ? 1 : 0,
+        'tf_INTRADAY': tf === 'INTRADAY' ? 1 : 0,
+        'tf_POSITION': tf === 'POSITION' ? 1 : 0,
+        'tf_SCALP': tf === 'SCALP' ? 1 : 0,
+        'tf_SWING': tf === 'SWING' ? 1 : 0,
+        'Forward Trades': p.strat_fwd_trades || 0,
+      };
+      // Logistic regression: z = intercept + sum(coef * (x - mean) / std)
+      const M = [
+        // [coef, mean, std] — only non-zero features from training
+        ['grade_code',      2.09919748, 0.30209699, 0.47183677],
+        ['Confluence Count', 0.30626347, 1.20314548, 0.67584465],
+        ['trust_code',      0.28493187, 0.91153342, 1.37403773],
+        ['is_long',         0.26453005, 0.87483617, 0.33090458],
+        ['tf_SCALP',       -0.28081655, 0.00262123, 0.05113082],
+        ['tf_POSITION',    -0.20420651, 0.00131062, 0.03617870],
+        ['tf_SWING',        0.05529973, 0.68741809, 0.46354553],
+        ['Forward Trades',  0.01565400, 0.45674967, 5.20136119],
+        ['tf_INTRADAY',    -0.00841595, 0.30865007, 0.46193636],
+      ];
+      let z = 1.52863942; // intercept
+      for (const [name, coef, mean, std] of M) {
+        z += coef * ((metaFeatures[name] || 0) - mean) / (std || 1);
+      }
+      p._metaWinProb = 1.0 / (1.0 + Math.exp(-z));
+      p._metaGrade = p._metaWinProb >= 0.80 ? 'A' : p._metaWinProb >= 0.65 ? 'B' : p._metaWinProb >= 0.50 ? 'C' : p._metaWinProb >= 0.35 ? 'D' : 'F';
+    }
 
     // ── Signal Insight Engine — data-driven badges from 1000+ closed trades ──
     const strat = (p.strategy || '').toLowerCase();
@@ -3014,6 +3067,7 @@ function renderPicks() {
   if (f.system) activeFilters.push({name: 'System', val: f.system.replace(/_/g,' ')});
   if (f.conflicts && f.conflicts !== '') activeFilters.push({name: 'Conflicts', val: f.conflicts});
   if (window._provenOnlyFilter) activeFilters.push({name: 'Tier', val: 'PROVEN only'});
+  if (window._scoreGateFilter) activeFilters.push({name: 'Gate', val: 'Score ≥ 24'});
   const filterNote = activeFilters.length > 0
     ? ` <span style="color:var(--purple);font-size:12px">(${activeFilters.length} filter${activeFilters.length>1?'s':''}: ${activeFilters.map(f => `<span style="background:rgba(167,139,250,0.15);padding:1px 6px;border-radius:3px;margin:0 2px" title="${f.name}: ${f.val}">${f.name}=${f.val}</span>`).join(' ')})</span>`
     : '';
@@ -4204,9 +4258,28 @@ el('btn-proven-picks').addEventListener('click', () => {
   renderPicks();
 });
 
+// ── Score Gate preset — hide noise below Score 24 (decision tree: Score>24 = WIN) ──
+window._scoreGateFilter = false;
+el('btn-score-gate').addEventListener('click', () => {
+  window._scoreGateFilter = !window._scoreGateFilter;
+  const btn = el('btn-score-gate');
+  if (window._scoreGateFilter) {
+    btn.style.background = 'linear-gradient(135deg,#22c55e,#059669)';
+    btn.textContent = '🎯 Score Gate ON (24+)';
+  } else {
+    btn.style.background = 'linear-gradient(135deg,#a78bfa,#7c3aed)';
+    btn.textContent = '🎯 Score Gate (24+)';
+  }
+  renderSummary();
+  renderPicks();
+});
+
 // ── Clear All filters ──
 el('btn-clear-filters').addEventListener('click', () => {
   window._provenOnlyFilter = false;
+  window._scoreGateFilter = false;
+  el('btn-score-gate').style.background = 'linear-gradient(135deg,#a78bfa,#7c3aed)';
+  el('btn-score-gate').textContent = '🎯 Score Gate (24+)';
   ['f-asset','f-system','f-status','f-dir','f-pnl','f-conf','f-age','f-tp-rem','f-sort','f-conflicts','f-timeframe'].forEach(id => {
     el(id).value = '';
   });
@@ -4486,7 +4559,7 @@ el('btn-export-excel').addEventListener('click', () => {
   const headers = [
     'Symbol','Direction','Direction Reason','System','Strategy',
     'Entry Price','Live Price','PnL%','TP','SL','R:R',
-    'Score','Grade','Score Breakdown (English)',
+    'Score','Grade','Meta Win Prob','Meta Grade','Score Breakdown (English)',
     'Confidence','Trust Tier','Trust Reason',
     'Forward WR','Forward Trades','Forward Validated',
     'Confluence Count','Consensus System Reasons',
@@ -4503,7 +4576,8 @@ el('btn-export-excel').addEventListener('click', () => {
     const entry = parseFloat(p.entry_price) || 0;
     const tp = parseFloat(p.take_profit) || 0;
     const sl = parseFloat(p.stop_loss) || 0;
-    const rr = (entry && tp && sl) ? (Math.abs(tp - entry) / (Math.abs(entry - sl) || 1)).toFixed(2) : '';
+    const slDist = Math.abs(entry - sl);
+    const rr = (entry && tp && sl && slDist > 0.001) ? (Math.abs(tp - entry) / slDist).toFixed(2) : '';
     const fwdWR = p.forward_wr != null ? (p.forward_wr > 1 ? p.forward_wr : p.forward_wr * 100).toFixed(1) + '%' : (p.strat_fwd_wr ? p.strat_fwd_wr.toFixed(1) + '%' : '');
     const fwdTrades = p.forward_trades ?? p.strat_fwd_trades ?? '';
     const confluenceCount = (p.agreement_count || 0) || Object.keys(p.source_strategies || {}).length || '';
@@ -4530,7 +4604,10 @@ el('btn-export-excel').addEventListener('click', () => {
       p.entry_price, p.live_price ?? p.current_price ?? '',
       p.pnl_pct != null ? p.pnl_pct.toFixed(2) : '',
       p.take_profit, p.stop_loss, rr,
-      score, grade, scoreBreakdown,
+      score, grade,
+      p._metaWinProb != null ? (p._metaWinProb * 100).toFixed(1) + '%' : '',
+      p._metaGrade || '',
+      scoreBreakdown,
       p.confidence != null ? (p.confidence * 100).toFixed(0) + '%' : '',
       trust ? trust.tier : '', trust ? (trust.reason || '') : '',
       fwdWR, fwdTrades, p.forward_validated ? 'YES' : 'NO',
@@ -4556,7 +4633,7 @@ el('btn-export-closed').addEventListener('click', () => {
   const headers = [
     'Symbol','Direction','Direction Reason','System','Strategy',
     'Entry Price','Exit Price','PnL%','Exit Reason',
-    'Score','Grade','Score Breakdown (English)',
+    'Score','Grade','Meta Win Prob','Meta Grade','Score Breakdown (English)',
     'Trust Tier','Trust Reason',
     'Forward WR','Forward Trades',
     'Confluence Count','Consensus System Reasons',
@@ -4592,7 +4669,10 @@ el('btn-export-closed').addEventListener('click', () => {
       p.entry_price, p.exit_price ?? '',
       p.pnl_pct != null ? p.pnl_pct.toFixed(2) : '',
       p.exit_reason || '',
-      score, grade, scoreBreakdown,
+      score, grade,
+      p._metaWinProb != null ? (p._metaWinProb * 100).toFixed(1) + '%' : '',
+      p._metaGrade || '',
+      scoreBreakdown,
       trust ? trust.tier : '', trust ? (trust.reason || '') : '',
       fwdWR, fwdTrades,
       confluenceCount, consensusReasons,
