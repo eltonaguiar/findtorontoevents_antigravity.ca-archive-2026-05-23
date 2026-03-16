@@ -378,6 +378,38 @@ COINGECKO_BASE = "https://api.coingecko.com/api/v3"
 CRYPTOCOMPARE_BASE = "https://min-api.cryptocompare.com/data"
 FEAR_GREED_URL = "https://api.alternative.me/fng/"
 
+# Consolidated base URL lists for failover iteration
+# Every module should use these instead of BINANCE_BASE directly
+SPOT_BASES = [BINANCE_BASE] + BINANCE_FALLBACK_URLS
+FAPI_BASES = [BINANCE_FUTURES_BASE] + BINANCE_FUTURES_FALLBACK_URLS
+
+
+def fetch_binance_json(path: str, *, futures: bool = False, timeout: int = 10) -> dict | list | None:
+    """Fetch JSON from Binance with automatic failover across all mirrors.
+
+    Usage:
+        data = fetch_binance_json("/api/v3/ticker/price?symbol=BTCUSDT")
+        data = fetch_binance_json("/fapi/v1/premiumIndex", futures=True)
+    """
+    import urllib.request
+    bases = FAPI_BASES if futures else SPOT_BASES
+    last_err = None
+    for base in bases:
+        try:
+            url = f"{base}{path}"
+            req = urllib.request.Request(url, headers={"User-Agent": "AlphaEngine/1.0"})
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return json.loads(resp.read())
+        except Exception as e:
+            last_err = e
+            continue
+    # All bases failed
+    import logging
+    logging.getLogger("alpha_engine.config").warning(
+        "All Binance endpoints failed for %s: %s", path, last_err
+    )
+    return None
+
 # Data storage optimization
 # ---------------------------------------------------------------------------
 DATA_STORAGE_FORMAT = "parquet"  # Use Parquet for 2-3x scalability
