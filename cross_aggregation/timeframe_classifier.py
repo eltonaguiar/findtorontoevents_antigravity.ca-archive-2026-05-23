@@ -73,6 +73,7 @@ STRATEGY_TIMEFRAME = {
     "liquidation_cascade_bottom":           "SWING",
     "atr_volatility_breakout":              "SWING",
     "whale_accumulation_detector":          "SWING",
+    "sentiment_price_divergence":           "SWING",
     "cross_sectional_momentum":             "SWING",
     "proven_vwap_mean_reversion":           "SWING",
     "proven_propfirm_conservative":         "SWING",

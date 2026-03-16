@@ -38,6 +38,7 @@ STRATEGY_TYPE = {
     "sector_rotation_momentum": "momentum",
     # Mean reversion
     "fear_greed_extreme_dca": "mean_reversion",
+    "cryptopanic_news_sentiment": "mean_reversion",
     "connors_rsi2": "mean_reversion",
     "rsi_macd_confluence": "mean_reversion",
     "spike_rsi_extreme": "mean_reversion",

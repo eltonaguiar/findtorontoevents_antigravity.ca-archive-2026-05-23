@@ -524,6 +524,7 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "stablecoin_buying_power":          "on_chain",
     "nvt_overvaluation":                "on_chain",
     "fear_greed_extreme_dca":           "sentiment",
+    "cryptopanic_news_sentiment":       "sentiment",
     "sopr_dip_buy_proxy":               "on_chain",
     "onchain_composite_score":          "on_chain",
     "hayes_liquidity_index":            "on_chain",
@@ -689,6 +690,7 @@ STRATEGY_FAMILIES: dict[str, str] = {
     # -----------------------------------------------------------------------
     "vpin_informed_flow":               "volume",
     "galaxy_score_momentum":            "sentiment",
+    "sentiment_price_divergence":       "sentiment",
 
     # -----------------------------------------------------------------------
     # DXY Divergence Alpha (crypto_strategies.py, appended after registry)

@@ -112,8 +112,9 @@ def connors_r3_survivor(data: dict, context: dict = None) -> list[dict]:
             continue
 
         # ATR-based TP/SL
+        # R:R widened 2026-03-16: was 3.5, now 4.0 (target R:R >= 2.0; was 1.94, now 2.22)
         price, tp, sl = _atr_tp_sl(close, df["High"], df["Low"],
-                                    tp_mult=3.5, sl_mult=1.8)
+                                    tp_mult=4.0, sl_mult=1.8)
         rr = (tp - price) / (price - sl) if price > sl else 0
         if rr < 1.5:
             continue
@@ -364,8 +365,9 @@ def volatility_scaled_survivor(data: dict, context: dict = None) -> list[dict]:
             continue
 
         # ATR-based TP/SL — tighter than Connors because shorter hold period (~7d avg)
+        # R:R widened 2026-03-16: was 2.5, now 4.0 (target R:R >= 2.0; was 1.39, now 2.22)
         price, tp, sl = _atr_tp_sl(close, high, low,
-                                    tp_mult=2.5, sl_mult=1.8, atr_period=14)
+                                    tp_mult=4.0, sl_mult=1.8, atr_period=14)
 
         if sl >= price:
             continue
@@ -457,8 +459,9 @@ def williams_r_oversold_survivor(data: dict, context: dict = None) -> list[dict]
             continue
 
         # ATR-based TP/SL
+        # R:R widened 2026-03-16: was 3.0, now 4.5 (target R:R >= 2.0; was 1.50, now 2.25)
         price, tp, sl = _atr_tp_sl(close, high, low,
-                                    tp_mult=3.0, sl_mult=2.0, atr_period=14)
+                                    tp_mult=4.5, sl_mult=2.0, atr_period=14)
 
         if sl >= price:
             continue

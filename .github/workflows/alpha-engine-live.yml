@@ -37,7 +37,7 @@ jobs:
           cache: 'pip'
 
       - name: Install dependencies
-        run: pip install yfinance pandas numpy scikit-learn joblib requests
+        run: pip install yfinance pandas numpy scikit-learn joblib requests pymysql
 
       - name: Determine run mode
         id: mode
@@ -87,6 +87,8 @@ jobs:
       - name: Generate new picks
         if: steps.mode.outputs.mode == 'generate-only'
         working-directory: alpha_engine
+        env:
+          CRYPTOPANIC_API_KEY: ${{ secrets.CRYPTOPANIC_API_KEY }}
         run: python forward_validator.py --generate
 
       # ── ML Accelerator: turbo TP/SL + progress tracking ──
@@ -235,6 +237,10 @@ jobs:
       - name: Push Alpha Engine picks to Audit Trail
         env:
           PYTHONPATH: ${{ github.workspace }}
+          AUDIT_DB_HOST: mysql.50webs.com
+          AUDIT_DB_USER: ejaguiar1_stocks
+          AUDIT_DB_PASS: ${{ secrets.AUDIT_DB_PASS || 'stocks' }}
+          AUDIT_DB_NAME: ejaguiar1_stocks
         run: python alpha_engine/audit_push.py 2>&1 || echo "Alpha audit push failed (non-fatal)"
 
       # ── Commit results to git ──

@@ -36,6 +36,13 @@ try:
 except ImportError:
     _HAS_HIERARCHICAL_REGIME = False
 
+# Regime meta-router (unifies all 5 detectors into consensus + strategy-level scoring)
+try:
+    from cross_aggregation.regime_meta_router import get_consensus_regime, score_picks_by_regime
+    _HAS_META_ROUTER = True
+except ImportError:
+    _HAS_META_ROUTER = False
+
 # Portfolio Sharpe allocator (Sharpe-weighted consensus scoring)
 try:
     from portfolio_tracker.sharpe_allocator import get_system_weight
@@ -1289,19 +1296,45 @@ def aggregate() -> List[Dict]:
         except Exception as e:
             print(f"  [WARN] Regime router failed, skipping filter: {e}", file=sys.stderr)
 
+    # ── META-ROUTER: Unified consensus regime + strategy-level scoring ──
+    meta_regime_data = None
+    meta_regime_summary = None
+    if _HAS_META_ROUTER and aggregated:
+        try:
+            meta_regime_data = get_consensus_regime()
+            aggregated, meta_regime_summary = score_picks_by_regime(aggregated, meta_regime_data)
+
+            cr = meta_regime_data.get("consensus_regime", "?")
+            cc = meta_regime_data.get("confidence", 0)
+            nd = meta_regime_data.get("detectors_available", 0)
+            al = meta_regime_summary.get("aligned", 0)
+            mi = meta_regime_summary.get("misaligned", 0)
+            ne = meta_regime_summary.get("neutral", 0)
+            print(f"\n  [META-ROUTER] Consensus: {cr} ({cc:.0%} confidence, {nd} detectors)")
+            print(f"  [META-ROUTER] Picks: {al} aligned (+15%), {mi} misaligned (-30%), {ne} neutral")
+
+            # Log individual detector votes
+            breakdown = meta_regime_data.get("vote_breakdown", {})
+            for v in breakdown.get("votes", []):
+                print(f"    {v['detector']:25s} -> {v['regime']} (conf={v['confidence']:.0%})")
+        except Exception as e:
+            print(f"  [WARN] Meta-router failed, scoring skipped: {e}", file=sys.stderr)
+
     # Write output
     output_path = REPO_ROOT / OUTPUT_PATH
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_obj = aggregated
-    if regime_data:
+    if regime_data or meta_regime_data:
         output_obj = {
             "regime": regime_data,
+            "meta_regime": meta_regime_data,
+            "meta_regime_summary": meta_regime_summary,
             "consensus_picks": aggregated,
             "regime_filtered_picks": [
                 {"symbol": p["symbol"], "direction": p["direction"],
                  "reason": f"{p['direction']} blocked by regime={regime_data.get('regime')}, F&G={regime_data.get('fng')}"}
                 for p in regime_filtered
-            ],
+            ] if regime_data else [],
         }
     with open(output_path, "w", encoding="utf-8") as f:
         json.dump(output_obj, f, indent=2, sort_keys=False)

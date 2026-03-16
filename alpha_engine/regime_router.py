@@ -57,6 +57,7 @@ STRATEGY_TYPES: dict[str, str] = {
     "williams_vix_fix": "bottom_detection",
     "liquidation_cascade_bottom": "bottom_detection",
     "fear_greed_extreme_dca": "bottom_detection",
+    "cryptopanic_news_sentiment": "bottom_detection",
     "sopr_dip_buy_proxy": "bottom_detection",
 
     # Breakout

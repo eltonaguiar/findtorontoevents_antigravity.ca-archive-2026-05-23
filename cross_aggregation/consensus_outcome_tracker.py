@@ -2,6 +2,11 @@
 """
 Consensus Outcome Tracker — Forward-tracks TP/SL hits for consensus picks
 =========================================================================
+
+# ATR Trailing Stop (added 2026-03-16):
+# Activation: +1.5% unrealized PnL
+# Trail distance: 1.5x ATR (or 2% fallback)
+# Purpose: Capture 15-30% more profit in trends per Kimi research
 Reads consensus picks from data/aggregated_picks.json and super signals from
 cross_aggregation/data/super_signals.json, checks live prices against TP/SL
 levels, and records outcomes in a JSON file for dashboard consumption.
@@ -39,6 +44,11 @@ OUTCOMES_FILE = REPO_ROOT / "cross_aggregation" / "data" / "consensus_outcomes.j
 
 EST = timezone(timedelta(hours=-5))
 STALE_HOURS = 7 * 24  # Expire picks after 7 days
+
+# ATR trailing stop constants
+TRAIL_ACTIVATION_PCT = 1.5   # Activate trailing stop at +1.5% unrealized PnL
+TRAIL_ATR_MULT = 1.5         # Trail distance = 1.5x ATR
+TRAIL_FALLBACK_PCT = 0.02    # 2% of price if ATR unavailable
 
 # ---------------------------------------------------------------------------
 # Price fetching (mirrors dna_master_tracker._get_binance_price)
@@ -316,6 +326,100 @@ def ingest_new_picks(outcomes: Dict) -> int:
     return new_count
 
 
+def _fetch_atr(symbol: str, period: int = 14) -> Optional[float]:
+    """Fetch ATR from Binance hourly klines. Returns absolute ATR value or None."""
+    binance_sym = _normalize_binance_symbol(symbol)
+    for base in _BINANCE_BASES:
+        try:
+            url = f"{base}/api/v3/klines?symbol={binance_sym}&interval=1h&limit={period + 1}"
+            req = urllib.request.Request(url, headers={"User-Agent": "ConsensusTracker/1.0"})
+            data = json.loads(urllib.request.urlopen(req, timeout=5).read())
+            if not data or len(data) < period + 1:
+                continue
+            trs = []
+            for i in range(1, len(data)):
+                high, low, prev_close = float(data[i][2]), float(data[i][3]), float(data[i - 1][4])
+                trs.append(max(high - low, abs(high - prev_close), abs(low - prev_close)))
+            return sum(trs[-period:]) / period
+        except Exception:
+            continue
+    return None
+
+
+def _update_trailing_stop(pick: Dict, price: float) -> Optional[str]:
+    """Update ATR trailing stop for a pick. Modifies pick in-place.
+
+    Returns 'TRAIL_SL' if trailing SL was hit, else None.
+    """
+    direction = pick.get("direction", "LONG").upper()
+    entry = pick.get("entry_price", 0)
+    if not entry:
+        return None
+
+    # Calculate unrealized PnL
+    if direction == "LONG":
+        pnl_pct = (price - entry) / entry * 100
+    else:
+        pnl_pct = (entry - price) / entry * 100
+
+    # Track peak price
+    peak = pick.get("_trail_peak_price", price)
+    if direction == "LONG":
+        peak = max(peak, price)
+    else:
+        peak = min(peak, price)
+    pick["_trail_peak_price"] = peak
+
+    # Check activation threshold
+    if pnl_pct < TRAIL_ACTIVATION_PCT and not pick.get("_trail_active"):
+        return None
+
+    # Activate trailing stop if not already active
+    if not pick.get("_trail_active"):
+        atr = _fetch_atr(pick.get("symbol", ""))
+        if atr and atr > 0:
+            trail_dist = TRAIL_ATR_MULT * atr
+            method = "ATR_1.5x_dynamic"
+        else:
+            trail_dist = TRAIL_FALLBACK_PCT * price
+            method = "pct_2_fallback"
+        pick["_trail_active"] = True
+        pick["_trail_dist"] = trail_dist
+        pick["_trail_metadata"] = {
+            "method": method,
+            "atr": round(atr, 6) if atr else 0,
+            "trail_dist": round(trail_dist, 6),
+            "activation_pnl_pct": round(pnl_pct, 2),
+        }
+        print(f"  TRAIL_ACTIVATED {pick.get('symbol')} dist={trail_dist:.6f} method={method}")
+
+    trail_dist = pick.get("_trail_dist", TRAIL_FALLBACK_PCT * price)
+    orig_sl = pick.get("sl_price", 0)
+
+    # Compute new trailing SL
+    if direction == "LONG":
+        trail_sl = peak - trail_dist
+        if orig_sl:
+            trail_sl = max(trail_sl, orig_sl)
+        if price <= trail_sl:
+            pick["_trail_exit_peak_pnl"] = round((peak - entry) / entry * 100, 2)
+            pick["_trail_exit_actual_pnl"] = round((price - entry) / entry * 100, 2)
+            return "TRAIL_SL"
+        pick["sl_price"] = round(trail_sl, 8)
+    else:  # SHORT
+        trail_sl = peak + trail_dist
+        if orig_sl:
+            trail_sl = min(trail_sl, orig_sl)
+        if price >= trail_sl:
+            pick["_trail_exit_peak_pnl"] = round((entry - peak) / entry * 100, 2)
+            pick["_trail_exit_actual_pnl"] = round((entry - price) / entry * 100, 2)
+            return "TRAIL_SL"
+        pick["sl_price"] = round(trail_sl, 8)
+
+    pick["peak_pnl_pct"] = round(max(pnl_pct, pick.get("peak_pnl_pct", 0)), 2)
+    return None
+
+
 def check_outcomes(outcomes: Dict) -> List[Dict]:
     """Check all active picks against live prices. Returns list of exits."""
     exits = []
@@ -363,6 +467,23 @@ def check_outcomes(outcomes: Dict) -> List[Dict]:
         else:
             pick["unrealized_pnl_pct"] = round((1 - price / entry) * 100, 4)
 
+        # ATR trailing stop check (before fixed TP/SL)
+        trail_result = _update_trailing_stop(pick, price)
+        if trail_result == "TRAIL_SL":
+            if direction == "LONG":
+                pnl = (price / entry - 1) * 100
+            else:
+                pnl = (1 - price / entry) * 100
+            pick["status"] = "TRAIL_SL"
+            pick["exit_price"] = price
+            pick["pnl_pct"] = round(pnl, 4)
+            pick["closed_at"] = now.isoformat()
+            pick["close_reason"] = "ATR trailing stop hit"
+            pick["trail_metadata"] = pick.get("_trail_metadata", {})
+            outcomes["closed"].append(pick)
+            exits.append(pick)
+            continue
+
         # Check TP/SL
         hit = None
         pnl = 0.0
@@ -398,7 +519,7 @@ def check_outcomes(outcomes: Dict) -> List[Dict]:
 def compute_stats(outcomes: Dict) -> None:
     """Recompute aggregate stats from closed picks."""
     closed = outcomes["closed"]
-    wins = [p for p in closed if p.get("status") == "WON"]
+    wins = [p for p in closed if p.get("status") in ("WON", "TRAIL_SL")]
     losses = [p for p in closed if p.get("status") == "LOST"]
     expired = [p for p in closed if p.get("status") == "EXPIRED"]
 
@@ -406,7 +527,7 @@ def compute_stats(outcomes: Dict) -> None:
     total_tracked = len(closed) + len(outcomes["active"])
 
     cum_pnl = sum(p.get("pnl_pct", 0) for p in closed)
-    all_pnls = [p.get("pnl_pct", 0) for p in closed if p.get("status") in ("WON", "LOST")]
+    all_pnls = [p.get("pnl_pct", 0) for p in closed if p.get("status") in ("WON", "LOST", "TRAIL_SL")]
 
     # Find tracking start
     all_times = []

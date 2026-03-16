@@ -134,6 +134,7 @@ STRATEGY_REGIME_COMPATIBILITY = {
     "mean_reversion": ["MEAN_REVERTING", "HIGH_VOLATILITY", "CRISIS"],
     "multi_sigma_reversal": ["MEAN_REVERTING", "HIGH_VOLATILITY", "CRISIS"],
     "fear_greed_extreme_dca": ["CRISIS", "HIGH_VOLATILITY"],
+    "cryptopanic_news_sentiment": ["CRISIS", "HIGH_VOLATILITY", "MEAN_REVERTING"],
     "volume_profile_value_area": ["MEAN_REVERTING", "LOW_VOLATILITY"],
     "autocorrelation_exploiter": ["MEAN_REVERTING", "LOW_VOLATILITY"],
     "momentum": ["TRENDING_UP", "TRENDING_DOWN"],

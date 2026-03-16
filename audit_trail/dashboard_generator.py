@@ -1495,7 +1495,10 @@ def collect_system_stats(active, closed):
             systems[sys_name] = {"active": 0, "closed": 0, "wins": 0, "losses": 0, "zero_pnl": 0,
                                   "total_pnl": 0.0, "unrealized_pnl": 0.0, "win_pnl": 0.0, "loss_pnl": 0.0,
                                   "asset_classes": set(), "last_ts": "",
-                                  "pnl_series": []}
+                                  "pnl_series": [],
+                                  # Direction-based stats for F1 score
+                                  "long_wins": 0, "long_losses": 0,
+                                  "short_wins": 0, "short_losses": 0}
         s = systems[sys_name]
         s["asset_classes"].add(pick["asset_class"])
         ts = pick.get("timestamp", "")
@@ -1516,12 +1519,21 @@ def collect_system_stats(active, closed):
                 continue
             s["total_pnl"] += pnl
             s["pnl_series"].append(pnl)
+            direction = pick.get("direction", "LONG")
             if pnl > 0:
                 s["wins"] += 1
                 s["win_pnl"] += pnl
+                if direction == "SHORT":
+                    s["short_wins"] += 1
+                else:
+                    s["long_wins"] += 1
             elif pnl < 0:
                 s["losses"] += 1
                 s["loss_pnl"] += pnl
+                if direction == "SHORT":
+                    s["short_losses"] += 1
+                else:
+                    s["long_losses"] += 1
             else:
                 s["zero_pnl"] += 1
 
@@ -1531,7 +1543,9 @@ def collect_system_stats(active, closed):
             systems[sys_name] = {"active": 0, "closed": 0, "wins": 0, "losses": 0, "zero_pnl": 0,
                                   "total_pnl": 0.0, "unrealized_pnl": 0.0, "win_pnl": 0.0, "loss_pnl": 0.0,
                                   "asset_classes": {"CRYPTO"}, "last_ts": "",
-                                  "pnl_series": []}
+                                  "pnl_series": [],
+                                  "long_wins": 0, "long_losses": 0,
+                                  "short_wins": 0, "short_losses": 0}
 
     result = []
     for name, s in sorted(systems.items()):
@@ -1554,6 +1568,43 @@ def collect_system_stats(active, closed):
                 dd = peak - cum
                 if dd > max_dd:
                     max_dd = dd
+
+        # ── Calmar Ratio: annualized return / max drawdown ──
+        # Approximate CAGR from total PnL and number of closed trades
+        # Assume ~1 trade/day on average for annualization
+        calmar = None
+        if max_dd > 0 and s["closed"] > 0 and s["total_pnl"] != 0:
+            # Annualize: assume each trade ≈ 1 day, so closed trades ≈ trading days
+            trading_days = max(s["closed"], 1)
+            annualized_return = (s["total_pnl"] / trading_days) * 252
+            calmar = round(annualized_return / max_dd, 2)
+
+        # ── Recovery Factor: net profit / max drawdown ──
+        recovery_factor = None
+        if max_dd > 0 and s["total_pnl"] > 0:
+            recovery_factor = round(s["total_pnl"] / max_dd, 2)
+
+        # ── F1 Score for BUY (LONG) and SELL (SHORT) signal classification ──
+        # For LONG signals: precision = long_wins / (long_wins + long_losses)
+        #                   recall = long_wins / (long_wins + short_losses)  [true positives among all actual ups]
+        # Simplified: treat each direction independently as a binary classifier
+        # Precision = wins / total_signals_in_direction, Recall = wins / all_wins
+        buy_f1 = None
+        sell_f1 = None
+        lw, ll = s["long_wins"], s["long_losses"]
+        sw, sl = s["short_wins"], s["short_losses"]
+        total_wins = s["wins"]
+        if lw + ll > 0 and total_wins > 0:
+            buy_precision = lw / (lw + ll)
+            buy_recall = lw / total_wins if total_wins > 0 else 0
+            if buy_precision + buy_recall > 0:
+                buy_f1 = round(2 * (buy_precision * buy_recall) / (buy_precision + buy_recall), 3)
+        if sw + sl > 0 and total_wins > 0:
+            sell_precision = sw / (sw + sl)
+            sell_recall = sw / total_wins if total_wins > 0 else 0
+            if sell_precision + sell_recall > 0:
+                sell_f1 = round(2 * (sell_precision * sell_recall) / (sell_precision + sell_recall), 3)
+
         result.append({
             "name": name,
             "active_picks": s["active"],
@@ -1573,6 +1624,10 @@ def collect_system_stats(active, closed):
             "profit_factor": pf,
             "expectancy": expectancy,
             "max_drawdown": round(max_dd, 2),
+            "calmar_ratio": calmar,
+            "recovery_factor": recovery_factor,
+            "buy_f1": buy_f1,
+            "sell_f1": sell_f1,
             "asset_classes": sorted(s["asset_classes"]),
             "last_signal_at": s["last_ts"],
             "status": "active" if s["active"] > 0 else ("monitoring" if s["closed"] > 0 else "empty"),
