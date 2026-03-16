@@ -80,7 +80,7 @@ jobs:
         if: ${{ github.event.inputs.mode != 'dashboard-only' }}
         run: |
           cd claude_gainer_ml
-          python self_improver.py || echo "Not enough data for retraining yet"
+          python self_improver.py 2>&1 || echo "::warning::Self-improver failed with exit code $?"
 
       - name: "Step 4: Copy results to updates data"
         run: |
@@ -126,6 +126,8 @@ jobs:
           git config user.name "Claude Code Bot"
           git config user.email "claude-code@findtorontoevents.ca"
           git add claude_gainer_ml/tracker/ updates/data/ || true
+          git add claude_gainer_ml/models/training_meta.json claude_gainer_ml/models/claude_rf.joblib claude_gainer_ml/models/claude_xgb.joblib claude_gainer_ml/models/claude_scaler.joblib 2>/dev/null || true
+          git add claude_gainer_ml/data/online_training_data.csv claude_gainer_ml/models/improvement_log.json 2>/dev/null || true
           git add data/freshpicks_gate_state.json 2>/dev/null || true
 
           TIMESTAMP=$(date -u '+%Y-%m-%d %H:%M UTC')

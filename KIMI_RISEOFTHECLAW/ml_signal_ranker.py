@@ -28,6 +28,7 @@ STATS_PATH = DATA_DIR / "ml_training_stats.json"
 
 MIN_SAMPLES_FOR_ML = 50  # Below this, use heuristic
 MIN_SAMPLES_PER_CLASS = 5  # Minimum wins AND losses for training
+MIN_AUC_FOR_ML = 0.55  # Minimum CV AUC to use ML predictions
 
 # Category encoding
 CAT_MAP = {"stock": 0, "crypto": 1, "meme": 2, "penny": 3, "forex": 4}
@@ -78,19 +79,31 @@ class MLSignalRanker:
 
     def __init__(self, data_dir=None):
         self.data_dir = Path(data_dir) if data_dir else DATA_DIR
+        self.model_path = self.data_dir / "rf_model.pkl"
+        self.weights_path = self.data_dir / "ml_weights.json"
+        self.stats_path = self.data_dir / "ml_training_stats.json"
         self.model = None
         self.is_trained = False
+        self.cv_auc = 0.0  # Track AUC of loaded/trained model
         self.weights: dict = {}
         self._load_or_train()
 
     def _load_existing_model(self) -> bool:
-        """Try to load a previously trained model."""
+        """Try to load a previously trained model and its AUC stats."""
         try:
             import joblib
-            if MODEL_PATH.exists():
-                self.model = joblib.load(MODEL_PATH)
+            if self.model_path.exists():
+                self.model = joblib.load(self.model_path)
                 self.is_trained = True
-                logger.info("Loaded existing RF model from disk")
+                # Load AUC from training stats if available
+                if self.stats_path.exists():
+                    try:
+                        with open(self.stats_path) as f:
+                            stats = json.load(f)
+                        self.cv_auc = stats.get("cv_auc_mean", 0.0)
+                    except Exception:
+                        pass
+                logger.info(f"Loaded existing RF model from disk (AUC={self.cv_auc:.3f})")
                 return True
         except Exception as e:
             logger.debug(f"Could not load model: {e}")
@@ -215,9 +228,22 @@ class MLSignalRanker:
         return pd.DataFrame(features)[self.FEATURE_COLS]
 
     def train_if_ready(self) -> bool:
-        """Train RF model if enough closed picks available."""
+        """Train RF model if enough closed picks available.
+
+        IMPORTANT: If a valid model is already loaded (self.is_trained=True),
+        we still attempt retraining to refresh with latest data, but we NEVER
+        reset is_trained or overwrite ML weights on failure -- the existing
+        model remains valid.
+        """
+        had_model = self.is_trained and self.model is not None
         df = self._load_closed_picks()
         if len(df) < MIN_SAMPLES_FOR_ML:
+            if had_model:
+                # Model already loaded from disk -- don't destroy it just
+                # because closed picks file was temporarily unavailable
+                logger.info(f"ML ranker: keeping loaded RF model (closed picks "
+                            f"file returned {len(df)} rows, model AUC={self.cv_auc:.3f})")
+                return True
             logger.info(f"ML ranker: heuristic mode ({len(df)} closed picks, need {MIN_SAMPLES_FOR_ML})")
             self.is_trained = False
             self._compute_heuristic_weights()
@@ -225,12 +251,16 @@ class MLSignalRanker:
         wins = int(df["won"].sum())
         losses = len(df) - wins
         if wins < MIN_SAMPLES_PER_CLASS or losses < MIN_SAMPLES_PER_CLASS:
+            if had_model:
+                logger.info(f"ML ranker: keeping loaded RF model (class imbalance "
+                            f"wins={wins}, losses={losses} but model AUC={self.cv_auc:.3f})")
+                return True
             logger.info(f"ML ranker: class imbalance (wins={wins}, losses={losses}), using heuristic")
             self._compute_heuristic_weights()
             return False
-        return self._train_model(df)
+        return self._train_model(df, had_model)
 
-    def _train_model(self, df: pd.DataFrame) -> bool:
+    def _train_model(self, df: pd.DataFrame, had_prior_model: bool = False) -> bool:
         """Train RandomForest on closed picks."""
         try:
             from sklearn.ensemble import RandomForestClassifier
@@ -251,11 +281,21 @@ class MLSignalRanker:
             # TimeSeriesSplit prevents look-ahead bias in trading data. Fixed 2026-03-13
             cv_scores = cross_val_score(model, X, y, cv=TimeSeriesSplit(n_splits=5), scoring="roc_auc")
             avg_auc = cv_scores.mean()
+
+            # Check AUC threshold before accepting the model
+            if avg_auc < MIN_AUC_FOR_ML:
+                logger.warning(f"RF AUC {avg_auc:.3f} below threshold {MIN_AUC_FOR_ML}, "
+                               f"{'keeping prior model' if had_prior_model else 'using heuristic'}")
+                if not had_prior_model:
+                    self._compute_heuristic_weights()
+                return had_prior_model
+
             model.fit(X, y)
             self.model = model
             self.is_trained = True
-            DATA_DIR.mkdir(parents=True, exist_ok=True)
-            joblib.dump(model, MODEL_PATH)
+            self.cv_auc = avg_auc
+            self.data_dir.mkdir(parents=True, exist_ok=True)
+            joblib.dump(model, self.model_path)
             feat_importance = dict(zip(X.columns, model.feature_importances_.tolist()))
             stats = {
                 "trained_at": datetime.now(timezone.utc).isoformat(),
@@ -267,15 +307,20 @@ class MLSignalRanker:
                 "feature_importances": feat_importance,
                 "mode": "random_forest",
             }
-            with open(STATS_PATH, "w") as f:
+            with open(self.stats_path, "w") as f:
                 json.dump(stats, f, indent=2)
             logger.info(f"RF model trained: {len(df)} samples, AUC={avg_auc:.3f}")
-            self._compute_ml_weights(df, t_stats)
+            self._compute_ml_weights(t_stats)
             return True
         except Exception as e:
-            logger.warning(f"RF training failed: {e}, falling back to heuristic")
-            self._compute_heuristic_weights()
-            return False
+            logger.warning(f"RF training failed: {e}")
+            if had_prior_model:
+                # Keep the existing model -- don't overwrite ML weights
+                logger.info("Keeping previously loaded RF model after training failure")
+            else:
+                logger.info("No prior model, falling back to heuristic weights")
+                self._compute_heuristic_weights()
+            return had_prior_model
 
     def _compute_heuristic_weights(self):
         """Heuristic weights based on Sharpe + WR + tier (no ML)."""
@@ -309,9 +354,19 @@ class MLSignalRanker:
         }
         return pd.DataFrame([feat_row])[self.FEATURE_COLS]
 
-    def _compute_ml_weights(self, df: pd.DataFrame, t_stats: dict):
-        """Compute per-algo ML win probabilities."""
+    def _compute_ml_weights(self, t_stats: dict):
+        """Compute per-algo ML win probabilities using trained RF model.
+
+        Only called when self.model is trained and valid. Uses
+        model.predict_proba() to generate per-algorithm win probabilities.
+        """
+        if self.model is None:
+            logger.warning("_compute_ml_weights called but model is None, falling back to heuristic")
+            self._compute_heuristic_weights()
+            return
+
         weights = {}
+        errors = 0
         for algo_id in t_stats:
             algo_stats = t_stats.get(algo_id, {})
             X = self._build_single_feature_row(algo_id, algo_stats)
@@ -320,31 +375,79 @@ class MLSignalRanker:
                 weights[algo_id] = {"overall": round(prob, 3), "mode": "random_forest"}
             except Exception:
                 weights[algo_id] = {"overall": 0.5, "mode": "error"}
+                errors += 1
+
+        if errors > 0:
+            logger.warning(f"ML weight prediction errors for {errors}/{len(t_stats)} algorithms")
+
+        if not weights:
+            # t_stats was empty (tournament.json missing) -- don't save empty weights
+            logger.warning("No algorithms in tournament stats, skipping ML weight save")
+            return
+
         self.weights = weights
         self._save_weights(weights)
 
     def _save_weights(self, weights: dict):
         """Save weights to data/ml_weights.json."""
+        # Determine mode from actual per-algo weights, not just self.is_trained
+        ml_count = sum(1 for w in weights.values() if w.get("mode") == "random_forest")
+        heuristic_count = sum(1 for w in weights.values() if w.get("mode") == "heuristic")
+        if ml_count > 0 and ml_count >= heuristic_count:
+            top_mode = "random_forest"
+        else:
+            top_mode = "heuristic"
+
         out = {
             "updated_at": datetime.now(timezone.utc).isoformat(),
-            "mode": "random_forest" if self.is_trained else "heuristic",
+            "mode": top_mode,
+            "cv_auc": round(self.cv_auc, 4) if self.cv_auc else None,
             "algo_weights": weights,
         }
-        DATA_DIR.mkdir(parents=True, exist_ok=True)
-        with open(WEIGHTS_PATH, "w") as f:
+        self.data_dir.mkdir(parents=True, exist_ok=True)
+        with open(self.weights_path, "w") as f:
             json.dump(out, f, indent=2)
 
     def _load_or_train(self):
-        """Load existing model or compute weights."""
-        if not self._load_existing_model():
-            self.train_if_ready()
+        """Load existing model or compute weights.
+
+        Flow:
+        1. Try loading model from disk (rf_model.pkl)
+        2. If loaded successfully AND AUC > threshold: compute ML weights
+        3. If no model on disk: train_if_ready() (which trains or falls back to heuristic)
+        """
+        if self._load_existing_model():
+            if self.cv_auc >= MIN_AUC_FOR_ML:
+                t_stats = self._load_tournament_stats()
+                if t_stats:
+                    self._compute_ml_weights(t_stats)
+                    logger.info(f"ML weights computed from loaded model "
+                                f"(AUC={self.cv_auc:.3f}, {len(self.weights)} algos)")
+                else:
+                    logger.warning("Model loaded but tournament.json empty, using heuristic")
+                    self._compute_heuristic_weights()
+            else:
+                logger.info(f"Loaded model AUC {self.cv_auc:.3f} below threshold "
+                            f"{MIN_AUC_FOR_ML}, using heuristic")
+                self._compute_heuristic_weights()
         else:
-            self._compute_ml_weights(pd.DataFrame(), self._load_tournament_stats())
+            self.train_if_ready()
 
     def get_weights(self) -> dict:
-        """Return current weights dict for injection into all_data."""
+        """Return current weights dict for injection into all_data.
+
+        If weights are empty (e.g. tournament.json was missing), recompute
+        using whatever mode is available. Does NOT blindly fall back to
+        heuristic if ML model is loaded.
+        """
         if not self.weights:
-            self._compute_heuristic_weights()
+            if self.is_trained and self.model is not None and self.cv_auc >= MIN_AUC_FOR_ML:
+                t_stats = self._load_tournament_stats()
+                if t_stats:
+                    self._compute_ml_weights(t_stats)
+            if not self.weights:
+                # Still empty -- fall back to heuristic
+                self._compute_heuristic_weights()
         return self.weights
 
     def get_allocation_multiplier(self, algo_id: str) -> float:
@@ -399,11 +502,16 @@ if __name__ == "__main__":
     weights = ranker.get_weights()
     mode = "random_forest" if ranker.is_trained else "heuristic"
     print(f"Mode: {mode}")
+    print(f"CV AUC: {ranker.cv_auc:.4f}")
     print(f"Algorithms weighted: {len(weights)}")
     if weights:
+        ml_count = sum(1 for w in weights.values() if w.get("mode") == "random_forest")
+        heur_count = sum(1 for w in weights.values() if w.get("mode") == "heuristic")
+        print(f"  ML weights: {ml_count}, Heuristic weights: {heur_count}")
         top = sorted(weights.items(), key=lambda x: x[1].get("overall", 0), reverse=True)[:5]
         print("Top 5 by win probability:")
         for algo_id, w_item in top:
             ov = w_item.get("overall", 0)
-            print(f"  {algo_id}: {ov:.3f}")
+            wmode = w_item.get("mode", "?")
+            print(f"  {algo_id}: {ov:.3f} ({wmode})")
     print(f"Weights saved to {WEIGHTS_PATH}")

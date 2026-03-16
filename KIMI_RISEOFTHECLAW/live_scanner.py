@@ -8195,10 +8195,12 @@ def run_scanner() -> int:
     if _HAS_ML:
         try:
             _ml_ranker_inst = MLSignalRanker(str(DATA_DIR))
-            _ml_ranker_inst.train_if_ready()
+            _ml_ranker_inst.train_if_ready()  # Retrain with latest data (safe: won't destroy loaded model)
             data["__ml_weights__"] = _ml_ranker_inst.get_weights()
             n_algos = len(data["__ml_weights__"])
-            print(f"  ML weights loaded for {n_algos} algorithms")
+            _ml_mode = "RF" if _ml_ranker_inst.is_trained else "heuristic"
+            _ml_auc = f" AUC={_ml_ranker_inst.cv_auc:.3f}" if _ml_ranker_inst.cv_auc else ""
+            print(f"  ML weights loaded for {n_algos} algorithms (mode={_ml_mode}{_ml_auc})")
         except Exception as _e:
             data["__ml_weights__"] = {}
             print(f"  ML ranker unavailable: {_e}")

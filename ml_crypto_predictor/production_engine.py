@@ -717,8 +717,51 @@ def walk_forward_backtest(pair, df, config=None):
 
 
 # ═══════════════════════════════════════════════════════════════════════════
-#  PRODUCTION MODEL TRAINING
+#  PRODUCTION MODEL PERSISTENCE + TRAINING
 # ═══════════════════════════════════════════════════════════════════════════
+
+def load_persisted_model(pair, max_age_hours=48):
+    """
+    Load a previously trained and git-committed model if it exists and is fresh.
+    Returns model_pack dict or None if model is missing/stale.
+
+    Models are persisted across CI runs via git commit in train_crypto_models.yml.
+    This avoids retraining from scratch every run, enabling learning accumulation.
+    """
+    pair_clean = pair.replace('/', '_')
+    model_path = PRODUCTION_DIR / f'{pair_clean}_production.pkl'
+
+    if not model_path.exists():
+        return None
+
+    try:
+        model_pack = joblib.load(model_path)
+    except Exception as e:
+        print(f"    [WARN] Failed to load model for {pair}: {e}")
+        return None
+
+    # Check model freshness
+    trained_at = model_pack.get('trained_at', '')
+    if trained_at and max_age_hours > 0:
+        try:
+            trained_dt = datetime.fromisoformat(trained_at.replace('Z', '+00:00'))
+            age_hours = (datetime.now(timezone.utc) - trained_dt).total_seconds() / 3600
+            if age_hours > max_age_hours:
+                print(f"    [STALE] {pair}: model is {age_hours:.0f}h old (max={max_age_hours}h), will retrain")
+                return None
+            print(f"    [FRESH] {pair}: model is {age_hours:.0f}h old, reusing")
+        except (ValueError, TypeError):
+            # Can't parse timestamp, treat as stale
+            pass
+
+    # Validate model has required keys
+    required_keys = ['rf', 'gbt', 'scaler', 'features']
+    if not all(k in model_pack for k in required_keys):
+        print(f"    [INVALID] {pair}: model missing keys {[k for k in required_keys if k not in model_pack]}")
+        return None
+
+    return model_pack
+
 
 def train_production_model(pair, df, save=True):
     """
@@ -1325,7 +1368,15 @@ def run_full_pipeline():
     print("PHASE 2: TRAINING PRODUCTION MODELS")
     print("=" * 70)
 
+    trained_count = 0
+    reused_count = 0
     for pair in pairs:
+        # Check for fresh persisted model first (avoids retraining from scratch)
+        existing = load_persisted_model(pair, max_age_hours=36)
+        if existing is not None:
+            reused_count += 1
+            continue
+
         df = pd.read_sql(
             "SELECT * FROM klines WHERE pair = ? ORDER BY timestamp",
             conn, params=(pair,)
@@ -1336,8 +1387,12 @@ def run_full_pipeline():
         print(f"  🏋️ Training {pair}...")
         model = train_production_model(pair, df, save=True)
         if model:
+            trained_count += 1
             print(f"  ✅ {pair}: {model['n_samples']} samples, "
                   f"pos_rate={model['positive_rate']:.1%}")
+
+    if reused_count:
+        print(f"\n  📦 Reused {reused_count} fresh models, trained {trained_count} new/stale models")
 
     conn.close()
 
@@ -1530,5 +1585,122 @@ def run_full_pipeline():
     }
 
 
+def run_predict_only():
+    """
+    Predict-only mode: load persisted models from git and generate live picks
+    WITHOUT retraining. This preserves learning across CI runs by reusing
+    models that were trained and committed in a previous run.
+
+    Falls back to full pipeline if no models are found.
+    """
+    print("=" * 70)
+    print("ANTIGRAVITY ML PRODUCTION ENGINE v3.1 — PREDICT ONLY")
+    print(f"Started: {datetime.now(timezone.utc).isoformat()}")
+    print("=" * 70)
+
+    # Check for existing production models
+    model_files = list(PRODUCTION_DIR.glob('*_production.pkl'))
+    if not model_files:
+        print("[INFO] No persisted models found — falling back to full pipeline")
+        return run_full_pipeline()
+
+    print(f"\n  Found {len(model_files)} persisted models in {PRODUCTION_DIR}")
+
+    # Load backtest results from previous run (if available)
+    bt_path = BACKTEST_DIR / 'walk_forward_results.json'
+    backtest_results = {}
+    if bt_path.exists():
+        try:
+            with open(bt_path) as f:
+                backtest_results = json.load(f)
+            print(f"  Loaded {len(backtest_results)} backtest results from previous run")
+        except Exception:
+            pass
+
+    if not backtest_results:
+        print("[INFO] No backtest results found — falling back to full pipeline")
+        return run_full_pipeline()
+
+    # Generate live picks using persisted models
+    print("\n" + "=" * 70)
+    print("GENERATING LIVE PICKS (using persisted models)")
+    print("=" * 70)
+
+    picks = []
+    db_path = str(DB_PATH)
+    conn = None
+    if os.path.exists(db_path):
+        conn = sqlite3.connect(db_path)
+
+    try:
+        picks = generate_live_picks(backtest_results, conn=conn)
+        print(f"\n  Generated {len(picks)} live picks:")
+        for p in picks:
+            print(f"    {p['confidence']} | {p['symbol']} @ ${p['entry_price']:.4f} | "
+                  f"Prob: {p['pump_probability']:.1%} | "
+                  f"TP: ${p['tp_price']:.4f} ({p['tp_pct']:+.1f}%) | "
+                  f"SL: ${p['sl_price']:.4f} ({p['sl_pct']:+.1f}%)")
+    except Exception as e:
+        print(f"  [WARN] Live pick generation failed: {e}")
+        import traceback
+        traceback.print_exc()
+    finally:
+        if conn:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+    # Save results
+    with open(UPDATES_DATA / 'antigravity_ml_live_picks.json', 'w') as f:
+        json.dump(picks, f, indent=2, default=str)
+    print(f"  Saved {len(picks)} picks to antigravity_ml_live_picks.json")
+
+    health = compute_model_health()
+    performance = {
+        'title': 'Antigravity AI - Crypto Gainer ML Predictions',
+        'agent': 'Antigravity',
+        'last_run': datetime.now(timezone.utc).isoformat(),
+        'model_version': 'v3.1-production',
+        'run_mode': 'predict-only',
+        'forward_scorecard': {
+            'forward_total_picks': health['total_resolved'],
+            'forward_tp_hits': health['tp_hits'],
+            'forward_sl_hits': health['sl_hits'],
+            'forward_win_rate': health['win_rate'],
+            'forward_total_pnl_pct': health['total_pnl'],
+            'status': health['status']
+        },
+        'active_picks': [{
+            'coin': p['coin_id'],
+            'symbol': p['symbol'],
+            'entry': p['entry_price'],
+            'tp': p['tp_price'],
+            'sl': p['sl_price'],
+            'score': p['gainer_score'],
+            'signals': p['signals'],
+            'picked_at': p['predicted_at'],
+            'confidence': p['confidence'],
+            'regime': p.get('regime', 'UNKNOWN'),
+        } for p in picks],
+    }
+
+    with open(UPDATES_DATA / 'antigravity_ml_performance.json', 'w') as f:
+        json.dump(performance, f, indent=2, default=str)
+    with open(UPDATES_DATA / 'antigravity_ml_scorecard.json', 'w') as f:
+        json.dump(performance['forward_scorecard'], f, indent=2, default=str)
+
+    print(f"\n  PREDICT-ONLY COMPLETE: {len(picks)} picks, health={health['status']}")
+    return {'picks': picks, 'health': health, 'performance': performance}
+
+
 if __name__ == '__main__':
-    run_full_pipeline()
+    mode = sys.argv[1] if len(sys.argv) > 1 else 'train'
+
+    if mode == 'predict':
+        run_predict_only()
+    elif mode in ('train', 'full'):
+        run_full_pipeline()
+    else:
+        print(f"Unknown mode: {mode}. Use 'train' or 'predict'.")
+        sys.exit(1)

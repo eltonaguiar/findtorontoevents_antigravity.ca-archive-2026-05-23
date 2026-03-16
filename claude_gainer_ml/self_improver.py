@@ -120,12 +120,60 @@ def collect_online_data():
             for col in FEATURE_COLS:
                 row[col] = float(stored_features.get(col, 0.0))
         else:
-            # Legacy picks without stored features — reconstruct from signals
+            # Legacy picks without stored features — reconstruct from signals + pick metadata
             signals = pick.get("signals", [])
-            row["momentum_ignition"] = 1 if any("MOMENTUM_IGNITION" in str(s) for s in signals) else 0
-            row["relative_volume_spike"] = 1 if any("EXTREME_VOLUME" in str(s) for s in signals) else 0
-            row["obv_divergence"] = 1 if any("OBV_DIVERGENCE" in str(s) for s in signals) else 0
-            row["price_compression"] = 1 if any("COMPRESSION" in str(s) for s in signals) else 0
+            signals_str = " ".join(str(s) for s in signals)
+
+            # Signal-derived binary features
+            row["momentum_ignition"] = 1.0 if "MOMENTUM_IGNITION" in signals_str else 0.0
+            row["relative_volume_spike"] = 1.0 if "EXTREME_VOLUME" in signals_str or "VOL_SPIKE" in signals_str else 0.0
+            row["obv_divergence"] = 1.0 if "OBV_DIVERGENCE" in signals_str else 0.0
+            row["price_compression"] = 1.0 if "COMPRESSION" in signals_str else 0.0
+            row["consecutive_green"] = 0.0
+            for s in signals:
+                if "GREEN_STREAK" in str(s):
+                    try:
+                        row["consecutive_green"] = float(str(s).split("(")[1].split(")")[0])
+                    except (IndexError, ValueError):
+                        row["consecutive_green"] = 3.0
+
+            # Derive numeric features from pick metadata where available
+            pump_prob = pick.get("pump_probability", 0.0) or 0.0
+
+            # Use pump_probability as a proxy for momentum features
+            # (the model scored this pick, so its probability reflects the feature space)
+            row["price_momentum_1d"] = pump_prob * 10.0  # Scale to typical range
+            row["price_momentum_3d"] = pump_prob * 8.0
+            row["price_momentum_7d"] = pump_prob * 5.0
+
+            # Derive volume features from signal presence
+            has_vol_signal = row["relative_volume_spike"] > 0
+            row["vol_mcap_ratio"] = 0.15 if has_vol_signal else 0.05
+            row["vol_change_24h"] = 200.0 if has_vol_signal else 50.0
+            row["vol_change_12h"] = 150.0 if has_vol_signal else 30.0
+
+            # RSI proxy from pump probability (higher prob = more bullish setup)
+            row["rsi_14"] = 35.0 + pump_prob * 30.0  # Range ~35-65
+            row["rsi_slope"] = pump_prob * 2.0
+
+            # Bollinger band proxies
+            row["bb_width"] = 0.08 if row["price_compression"] > 0 else 0.15
+            row["bb_percentb"] = 0.3 + pump_prob * 0.4  # Range 0.3-0.7
+
+            # Consolidation range (compression = tight range)
+            row["consolidation_range"] = 0.03 if row["price_compression"] > 0 else 0.08
+
+            # Distance features — use defaults that match crypto mid-cap profiles
+            row["distance_from_ath_pct"] = 60.0  # Most crypto is well off ATH
+            row["distance_from_atl_pct"] = 200.0  # And well above ATL
+
+            # Market cap tier (2 = mid-cap default)
+            row["mcap_tier"] = 2.0
+
+            # Fear/greed proxy from pump probability
+            row["fear_greed_proxy"] = pump_prob * 100.0
+
+            # Fill any remaining columns with 0
             for col in FEATURE_COLS:
                 if col not in row:
                     row[col] = 0.0
@@ -156,6 +204,8 @@ def collect_online_data():
 
 def should_retrain():
     """Check if retraining conditions are met."""
+    days_since = None
+
     # Check time since last training
     if TRAINING_META.exists():
         with open(TRAINING_META) as f:
@@ -164,33 +214,40 @@ def should_retrain():
         if trained_at:
             last_train = datetime.fromisoformat(trained_at)
             days_since = (datetime.now(timezone.utc) - last_train).days
-            if days_since < RETRAIN_INTERVAL_DAYS:
-                print(f"[RETRAIN] Last trained {days_since} days ago (threshold: {RETRAIN_INTERVAL_DAYS})")
-                # Still check for minimum new samples
-                pass
+            print(f"[RETRAIN] Last trained {days_since} days ago (threshold: {RETRAIN_INTERVAL_DAYS})")
+    else:
+        print("[RETRAIN] No training_meta.json found — first retrain needed")
+        return True
 
     # Check number of new online samples
+    n_samples = 0
     if ONLINE_DATA_FILE.exists():
-        online_df = pd.read_csv(ONLINE_DATA_FILE)
-        n_samples = len(online_df)
-    else:
-        n_samples = 0
+        try:
+            online_df = pd.read_csv(ONLINE_DATA_FILE)
+            n_samples = len(online_df)
+        except Exception as e:
+            print(f"[RETRAIN] Error reading online data: {e}")
+
+    # Fallback: count resolved picks directly from pick history
+    if n_samples == 0 and PICK_HISTORY_FILE.exists():
+        try:
+            with open(PICK_HISTORY_FILE) as f:
+                history = json.load(f)
+            n_resolved = len([p for p in history if p.get("pnl_pct") is not None])
+            if n_resolved > 0:
+                print(f"[RETRAIN] {n_resolved} resolved picks in history (online_training_data.csv missing or empty)")
+                n_samples = n_resolved
+        except Exception as e:
+            print(f"[RETRAIN] Error reading pick history: {e}")
 
     if n_samples >= RETRAIN_MIN_NEW_SAMPLES:
         print(f"[RETRAIN] {n_samples} online samples (threshold: {RETRAIN_MIN_NEW_SAMPLES}) — RETRAIN NEEDED")
         return True
 
-    # Check time
-    if TRAINING_META.exists():
-        with open(TRAINING_META) as f:
-            meta = json.load(f)
-        trained_at = meta.get("trained_at", "")
-        if trained_at:
-            last_train = datetime.fromisoformat(trained_at)
-            days_since = (datetime.now(timezone.utc) - last_train).days
-            if days_since >= RETRAIN_INTERVAL_DAYS:
-                print(f"[RETRAIN] {days_since} days since last training — RETRAIN NEEDED")
-                return True
+    # Check time-based trigger
+    if days_since is not None and days_since >= RETRAIN_INTERVAL_DAYS:
+        print(f"[RETRAIN] {days_since} days since last training — RETRAIN NEEDED")
+        return True
 
     print(f"[RETRAIN] No retraining needed (samples: {n_samples}, threshold: {RETRAIN_MIN_NEW_SAMPLES})")
     return False
@@ -203,19 +260,28 @@ def retrain_model():
     print("=" * 60)
 
     # Load original training data
-    if not FEATURE_CACHE.exists():
-        print("[ERROR] No original training data found (feature_matrix.csv)")
-        print("[ERROR] Run train_model.py first to generate initial training data")
-        return False
+    original_df = pd.DataFrame()
+    if FEATURE_CACHE.exists():
+        original_df = pd.read_csv(FEATURE_CACHE)
+        print(f"  Original data: {len(original_df)} samples")
+    else:
+        print("[WARN] No original training data found (feature_matrix.csv) — using online data only")
 
-    original_df = pd.read_csv(FEATURE_CACHE)
-    print(f"  Original data: {len(original_df)} samples")
-
-    # Load online data
+    # Load online data (or regenerate from pick history if missing)
     online_df = pd.DataFrame()
     if ONLINE_DATA_FILE.exists():
         online_df = pd.read_csv(ONLINE_DATA_FILE)
         print(f"  Online data: {len(online_df)} samples")
+    else:
+        print("[WARN] online_training_data.csv not found — running collect_online_data() now")
+        collect_online_data()
+        if ONLINE_DATA_FILE.exists():
+            online_df = pd.read_csv(ONLINE_DATA_FILE)
+            print(f"  Online data (just collected): {len(online_df)} samples")
+
+    if len(original_df) == 0 and len(online_df) == 0:
+        print("[ERROR] No training data available at all")
+        return False
 
     # Combine datasets
     # Ensure both have the required columns
