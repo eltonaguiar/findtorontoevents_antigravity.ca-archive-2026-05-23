@@ -4067,3 +4067,12 @@ try:
     CRYPTO_STRATEGIES.update(DNA_MUTATION_STRATEGIES)
 except ImportError:
     pass
+
+# Merge Cyclic Momentum Stacking strategy — exploits consecutive win streaks
+# AVAXUSDT case study: 7 consecutive LONG wins, +7.49% over 43h (Mar 14-16 2026)
+# Backtest: 77.6% continuation rate at streak=3, 85.7% at streak=6
+try:
+    from cyclic_momentum_strategy import CYCLIC_STRATEGIES
+    CRYPTO_STRATEGIES.update(CYCLIC_STRATEGIES)
+except ImportError:
+    pass

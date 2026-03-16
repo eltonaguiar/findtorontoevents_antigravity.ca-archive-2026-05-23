@@ -317,12 +317,19 @@ class SignalAggregator:
                 # Auto-detect scale: if > 1, it's 0-100 scale; if <= 1, it's already 0-1
                 confidence = raw_conf / 100.0 if raw_conf > 1 else float(raw_conf)
 
+                # Preserve original entry timestamp — don't overwrite with now()
+                _orig_ts = (raw_pick.get('entryDate') or raw_pick.get('entry_time')
+                            or raw_pick.get('timestamp') or raw_pick.get('picked_at'))
+                try:
+                    _pick_ts = datetime.fromisoformat(str(_orig_ts).replace('Z', '+00:00')) if _orig_ts else datetime.now()
+                except (ValueError, TypeError):
+                    _pick_ts = datetime.now()
                 signal = Signal(
                     symbol=raw_pick.get('symbol', raw_pick.get('pair', 'UNKNOWN')),
                     direction=direction,
                     confidence=confidence,
                     system=system,
-                    timestamp=datetime.now(),
+                    timestamp=_pick_ts,
                     entry_price=raw_pick.get('entry_price'),
                     tp_price=raw_pick.get('take_profit', raw_pick.get('tp_price')),
                     sl_price=raw_pick.get('stop_loss', raw_pick.get('sl_price')),
@@ -457,7 +464,8 @@ class SignalAggregator:
             total_systems=len(set(s.system for s in signals)),
             average_confidence=avg_confidence,
             confidence_tier=confidence_tier,
-            timestamp=datetime.now(),
+            # Use earliest signal timestamp to preserve original entry time
+            timestamp=min((s.timestamp for s in signals), default=datetime.now()),
             signals=signals
         )
     
