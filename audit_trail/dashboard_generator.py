@@ -557,6 +557,14 @@ JSON_PICK_SOURCES = [
     ("luxalgo_filters",         "battleground/data/luxalgo_active_picks.json",                  "battleground/data/luxalgo_closed_picks.json"),
     # ── ChatGPT Combined v1 (MavilimW + Range Filter + Cyberpunk Analyzer + Volume) ──
     ("chatgpt_combined",        "battleground/data/chatgpt_combined_signals.json",               None),
+    # ── 4 AI Challenge Curators (Round-based picks merged by merge_ai_challenge_picks.py) ──
+    ("ai_challenge_claude",          "audit_dashboard/data/ai_challenge_claude_active_picks.json",          None),
+    ("ai_challenge_grok",            "audit_dashboard/data/ai_challenge_grok_active_picks.json",            None),
+    ("ai_challenge_kimi_moonshot",   "audit_dashboard/data/ai_challenge_kimi_moonshot_active_picks.json",   None),
+    ("ai_challenge_antigravity",     "audit_dashboard/data/ai_challenge_antigravity_active_picks.json",     None),
+    ("ai_challenge_mercury",         "audit_dashboard/data/ai_challenge_mercury_active_picks.json",         None),
+    ("ai_challenge_predictable",     "audit_dashboard/data/ai_challenge_predictable_active_picks.json",     None),
+    ("ai_challenge_scanner",         "audit_dashboard/data/ai_challenge_scanner_active_picks.json",         None),
 ]
 
 PORTFOLIO_SOURCES = [
