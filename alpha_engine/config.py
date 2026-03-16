@@ -838,4 +838,9 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "vwap_rsi_confluence":                   "volume",
     "hoffman_keltner_expansion":             "trend",
     "ai_ema_pullback":                       "trend",
+    # Antigravity (Google Gemini) strategies
+    "ag_vwap_rsi_institutional":             "volume",
+    "ag_liquidation_cascade_contrarian":     "momentum",
+    "ag_regime_sentinel_composite":          "regime",
+    "ag_rsi_pairs_arbitrage":                "mean_reversion",
 }
