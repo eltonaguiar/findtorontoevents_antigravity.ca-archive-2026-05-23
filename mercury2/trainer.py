@@ -17,7 +17,7 @@ from scipy import stats
 from .config import (
     SYMBOLS, TIMEFRAME, HIST_DAYS, FEATURE_COLS,
     DSR_GATE, PSR_GATE, TARGET_SHARPE, DATA_DIR, MODEL_DIR,
-    round_trip_cost, VERSION,
+    round_trip_cost, VERSION, ENSEMBLE_PARAMS,
 )
 from .data_fetcher import fetch_ohlcv, fetch_funding_rate, fetch_fear_greed, fetch_btc_dominance
 from .features import add_features, add_labels_classification, add_labels_regression

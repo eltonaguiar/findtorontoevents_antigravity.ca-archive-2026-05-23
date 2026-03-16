@@ -875,9 +875,12 @@ def run_backtest(period: str = "5y", strategies: list[str] | None = None):
 
     # Build regime series from SPY + BTC for regime-performance breakdown
     print("Building regime series (SPY + BTC-USD)...")
+    _btc_df = all_data.get("BTC-USD")
+    if _btc_df is None or (hasattr(_btc_df, 'empty') and _btc_df.empty):
+        _btc_df = yf.Ticker("BTC-USD").history(period=period, auto_adjust=True)
     regime_series = build_regime_series(
         spy_df=all_data.get("SPY"),
-        btc_df=all_data.get("BTC-USD") or (yf.Ticker("BTC-USD").history(period=period, auto_adjust=True) if "BTC-USD" not in all_data else None),
+        btc_df=_btc_df,
     )
     if regime_series:
         bull_days  = sum(1 for v in regime_series.values() if v["stock"] == "bull")

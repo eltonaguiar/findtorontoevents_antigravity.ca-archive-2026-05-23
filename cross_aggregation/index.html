@@ -357,8 +357,9 @@ function sortLeaderboard(key) {
 function renderDirStatsBar(allPicks) {
   const bar = document.getElementById('dir-stats-bar');
   const dirs = ['LONG', 'SHORT'];
+  const assetFiltered = _assetFilter === 'ALL' ? allPicks : allPicks.filter(p => assetClass(p.symbol) === _assetFilter);
   bar.innerHTML = dirs.map(d => {
-    const picks = allPicks.filter(p => p.dir === d);
+    const picks = assetFiltered.filter(p => p.dir === d);
     if (!picks.length) return '';
     const withPnl = picks.filter(p => p.pnl !== null);
     const avgPnl = withPnl.length ? (withPnl.reduce((s, p) => s + p.pnl, 0) / withPnl.length) : 0;
@@ -868,6 +869,169 @@ function renderSystemStatus(stats) {
   }).join('');
 }
 
+function renderLeaderboardSorted() {
+  const sk = _leaderboardSortKey, sd = _leaderboardSortDir;
+  const sorted = [..._lastLeaderboardData].sort((a, b) => {
+    let va, vb;
+    if (sk === 'name') { va = a.name; vb = b.name; }
+    else if (sk === 'status') { va = a.statusScore; vb = b.statusScore; }
+    else { va = a[sk]; vb = b[sk]; }
+    const cmp = typeof va === 'string' ? va.localeCompare(vb) : (va - vb);
+    return sd === 'asc' ? cmp : -cmp;
+  });
+
+  const tbody = document.getElementById('leaderboard-body');
+  tbody.innerHTML = sorted.map((s, i) => {
+    const wrColor = s.wr > 55 ? 'var(--green)' : s.wr >= 45 ? 'var(--yellow)' : 'var(--red)';
+    const wrBg = s.wr > 55 ? 'rgba(34,197,94,0.08)' : s.wr >= 45 ? 'rgba(234,179,8,0.08)' : 'rgba(239,68,68,0.08)';
+    const statusLabel = s.wr > 55 ? '<span style="color:var(--green);font-weight:600">&#10003; Strong</span>'
+      : s.wr >= 45 ? '<span style="color:var(--yellow);font-weight:600">&#9679; Neutral</span>'
+      : '<span style="color:var(--red);font-weight:600">&#9888; Review</span>';
+    const pnlCls = s.cumPnl >= 0 ? 'pnl-pos' : 'pnl-neg';
+    const avgCls = s.avgPnl >= 0 ? 'pnl-pos' : 'pnl-neg';
+    return `<tr style="background:${wrBg}">
+      <td style="color:var(--muted);font-weight:700">${i + 1}</td>
+      <td><strong>${s.name}</strong></td>
+      <td>${s.total}</td>
+      <td><span style="color:var(--green)">${s.wins}W</span> / <span style="color:var(--red)">${s.losses}L</span></td>
+      <td style="font-weight:700;color:${wrColor}">${s.wr.toFixed(1)}%</td>
+      <td class="${pnlCls}" style="font-weight:600">${s.cumPnl >= 0 ? '+' : ''}${s.cumPnl.toFixed(1)}%</td>
+      <td class="${avgCls}">${s.avgPnl >= 0 ? '+' : ''}${s.avgPnl.toFixed(2)}%</td>
+      <td style="color:var(--green)">${s.best >= 0 ? '+' : ''}${s.best.toFixed(2)}%</td>
+      <td style="color:var(--red)">${s.worst >= 0 ? '+' : ''}${s.worst.toFixed(2)}%</td>
+      <td>${statusLabel}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderConsensusAnalytics(closed, active) {
+  const section = document.getElementById('consensus-analytics-section');
+  const container = document.getElementById('consensus-analytics');
+  if (!closed.length && !active.length) return;
+  section.style.display = '';
+
+  // 1. Performance by agreement level
+  const byAgreement = {};
+  closed.forEach(t => {
+    const lvl = t.agreement_count || 2;
+    if (!byAgreement[lvl]) byAgreement[lvl] = { wins: 0, losses: 0, pnls: [] };
+    if (t.status === 'WON') byAgreement[lvl].wins++;
+    else byAgreement[lvl].losses++;
+    byAgreement[lvl].pnls.push(t.pnl_pct || 0);
+  });
+
+  let agreementHtml = '';
+  Object.keys(byAgreement).sort((a, b) => b - a).forEach(lvl => {
+    const d = byAgreement[lvl];
+    const total = d.wins + d.losses;
+    const wr = total > 0 ? (d.wins / total * 100).toFixed(0) : 0;
+    const avg = d.pnls.length ? (d.pnls.reduce((s, v) => s + v, 0) / d.pnls.length).toFixed(2) : 0;
+    const wrColor = wr > 55 ? 'var(--green)' : wr >= 45 ? 'var(--yellow)' : 'var(--red)';
+    agreementHtml += `<div class="analytics-row">
+      <span>${lvl}+ systems agree</span>
+      <span>${total} trades | <span style="color:${wrColor};font-weight:700">${wr}% WR</span> | avg ${avg >= 0 ? '+' : ''}${avg}%</span>
+    </div>`;
+  });
+
+  // 2. Performance by system pair (top combos)
+  const pairMap = {};
+  closed.forEach(t => {
+    const sys = (t.source_systems || []).sort();
+    if (sys.length < 2) return;
+    // Generate all pairs
+    for (let i = 0; i < sys.length; i++) {
+      for (let j = i + 1; j < sys.length; j++) {
+        const key = sys[i] + ' + ' + sys[j];
+        if (!pairMap[key]) pairMap[key] = { wins: 0, losses: 0, pnls: [] };
+        if (t.status === 'WON') pairMap[key].wins++;
+        else pairMap[key].losses++;
+        pairMap[key].pnls.push(t.pnl_pct || 0);
+      }
+    }
+  });
+
+  const topPairs = Object.entries(pairMap)
+    .map(([pair, d]) => {
+      const total = d.wins + d.losses;
+      return { pair, total, wins: d.wins, wr: total > 0 ? d.wins / total * 100 : 0, avg: d.pnls.reduce((s, v) => s + v, 0) / d.pnls.length };
+    })
+    .filter(p => p.total >= 3)
+    .sort((a, b) => b.wr - a.wr || b.total - a.total)
+    .slice(0, 10);
+
+  let pairsHtml = '';
+  if (topPairs.length) {
+    topPairs.forEach(p => {
+      const wrColor = p.wr > 55 ? 'var(--green)' : p.wr >= 45 ? 'var(--yellow)' : 'var(--red)';
+      pairsHtml += `<div class="analytics-row">
+        <span style="font-size:11px">${p.pair}</span>
+        <span>${p.total}t | <span style="color:${wrColor};font-weight:700">${p.wr.toFixed(0)}% WR</span></span>
+      </div>`;
+    });
+  } else {
+    pairsHtml = '<div style="color:var(--muted);font-size:11px">Need 3+ closed trades per pair</div>';
+  }
+
+  // 3. Performance by symbol
+  const symMap = {};
+  closed.forEach(t => {
+    const sym = t.symbol;
+    if (!symMap[sym]) symMap[sym] = { wins: 0, losses: 0, pnls: [] };
+    if (t.status === 'WON') symMap[sym].wins++;
+    else symMap[sym].losses++;
+    symMap[sym].pnls.push(t.pnl_pct || 0);
+  });
+
+  const topSyms = Object.entries(symMap)
+    .map(([sym, d]) => {
+      const total = d.wins + d.losses;
+      return { sym, total, wins: d.wins, wr: total > 0 ? d.wins / total * 100 : 0, avg: d.pnls.reduce((s, v) => s + v, 0) / d.pnls.length };
+    })
+    .sort((a, b) => b.total - a.total)
+    .slice(0, 10);
+
+  let symsHtml = '';
+  topSyms.forEach(s => {
+    const wrColor = s.wr > 55 ? 'var(--green)' : s.wr >= 45 ? 'var(--yellow)' : 'var(--red)';
+    symsHtml += `<div class="analytics-row">
+      <span><strong>${s.sym}</strong></span>
+      <span>${s.total}t | <span style="color:${wrColor};font-weight:700">${s.wr.toFixed(0)}% WR</span> | avg ${s.avg >= 0 ? '+' : ''}${s.avg.toFixed(2)}%</span>
+    </div>`;
+  });
+
+  // 4. Overall consensus stats
+  const totalClosed = closed.length;
+  const totalWins = closed.filter(t => t.status === 'WON').length;
+  const totalWR = totalClosed > 0 ? (totalWins / totalClosed * 100).toFixed(1) : 0;
+  const totalPnl = closed.reduce((s, t) => s + (t.pnl_pct || 0), 0);
+  const avgPnlClosed = totalClosed > 0 ? (totalPnl / totalClosed).toFixed(2) : 0;
+
+  container.innerHTML = `
+    <div class="analytics-card">
+      <h4>Overall Consensus Performance</h4>
+      <div class="analytics-row"><span>Total Closed</span><span style="font-weight:700">${totalClosed}</span></div>
+      <div class="analytics-row"><span>Win Rate</span><span style="font-weight:700;color:${totalWR > 55 ? 'var(--green)' : totalWR >= 45 ? 'var(--yellow)' : 'var(--red)'}">${totalWR}%</span></div>
+      <div class="analytics-row"><span>Avg P&L per Trade</span><span class="${avgPnlClosed >= 0 ? 'pnl-pos' : 'pnl-neg'}">${avgPnlClosed >= 0 ? '+' : ''}${avgPnlClosed}%</span></div>
+      <div class="analytics-row"><span>Cum. P&L</span><span class="${totalPnl >= 0 ? 'pnl-pos' : 'pnl-neg'}">${totalPnl >= 0 ? '+' : ''}${totalPnl.toFixed(1)}%</span></div>
+      <div class="analytics-row"><span>Active Positions</span><span style="color:var(--blue)">${active.length}</span></div>
+    </div>
+    <div class="analytics-card">
+      <h4>By Agreement Level (closed trades)</h4>
+      ${agreementHtml || '<div style="color:var(--muted)">No closed data</div>'}
+    </div>
+    <div class="analytics-card">
+      <h4>Top System Pairs (3+ trades)</h4>
+      ${pairsHtml}
+    </div>
+    <div class="analytics-card">
+      <h4>By Symbol (most traded)</h4>
+      ${symsHtml || '<div style="color:var(--muted)">No closed data</div>'}
+    </div>
+  `;
+
+  document.getElementById('analytics-subtitle').textContent = `(${totalClosed} closed, ${active.length} active)`;
+}
+
 async function loadLeaderboard() {
   try {
     const data = await fetchJSON(`${RAW}/cross_aggregation/data/consensus_outcomes.json`);
@@ -906,7 +1070,7 @@ async function loadLeaderboard() {
     renderConsensusAnalytics(closed, active);
 
     document.getElementById('leaderboard-section').style.display = '';
-    document.getElementById('leaderboard-subtitle').textContent = `(${sorted.length} systems, ${closed.length} closed trades)`;
+    document.getElementById('leaderboard-subtitle').textContent = `(${_lastLeaderboardData.length} systems, ${closed.length} closed trades)`;
 
     // SUPER tier dynamic stats
     const superClosed = closed.filter(t => t.consensus_tier === 'SUPER');
