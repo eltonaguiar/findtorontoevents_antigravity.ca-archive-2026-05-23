@@ -48,7 +48,11 @@ try:
     from cross_aggregation.beta_confluence_scorer import BetaConfluenceScorer
     _HAS_BETA_SCORER = True
 except ImportError:
-    _HAS_BETA_SCORER = False
+    try:
+        from beta_confluence_scorer import BetaConfluenceScorer
+        _HAS_BETA_SCORER = True
+    except ImportError:
+        _HAS_BETA_SCORER = False
 
 # Portfolio Sharpe allocator (Sharpe-weighted consensus scoring)
 try:
@@ -1060,8 +1064,14 @@ def aggregate() -> List[Dict]:
         try:
             _beta_scorer_inst = BetaConfluenceScorer()
             _beta_market_ctx = _beta_scorer_inst.build_market_context()
-        except Exception:
+            print(f"  [BETA SCORER] Loaded OK. Market context: F&G={_beta_market_ctx.get('fear_greed_index')}, "
+                  f"BTC 24h={_beta_market_ctx.get('btc_24h_pct', 0):.1f}%, "
+                  f"regime={_beta_market_ctx.get('regime')}")
+        except Exception as e:
+            print(f"  [BETA SCORER] Failed to initialize: {e}", file=sys.stderr)
             _beta_scorer_inst = None
+    else:
+        print("  [BETA SCORER] Not available (_HAS_BETA_SCORER=False)")
 
     for symbol, entries in picks_by_symbol.items():
         # ── BUG FIX 1: Deduplicate by system_id ──
