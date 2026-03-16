@@ -357,7 +357,7 @@ class SQLiteStore:
         # killing strategies that are strong in one direction
         direction_stats = {}
         for direction in ("BUY", "SELL"):
-            d_rows = [r for r in rows if r.get("signal_type") == direction]
+            d_rows = [r for r in rows if (dict(r) if not isinstance(r, dict) else r).get("signal_type") == direction]
             d_pnls = [r["pnl_pct"] for r in d_rows if r["pnl_pct"] is not None]
             if d_pnls:
                 d_wins = sum(1 for p in d_pnls if p > 0)
