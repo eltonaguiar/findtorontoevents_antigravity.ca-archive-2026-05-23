@@ -2098,6 +2098,66 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="alpha-engine,cross-aggregation,audit-dashboard" data-category="trading" data-types="feature,improvement">
+  <div class="update-date">Mar 16, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Major</span>
+    10 Research-Backed Strategies + Beta Confluence Scoring System
+  </div>
+  <div class="update-body">
+    <h4>New Research Strategies (Alpha Engine)</h4>
+    <p>Added 10 high-WR strategies extracted from institutional research analysis across 6 strategy documents:</p>
+    <table>
+      <tr><th>Strategy</th><th>Expected WR</th><th>Type</th></tr>
+      <tr><td><code>vwap_trend_bounce</code></td><td>65-70%</td><td>VWAP + volume</td></tr>
+      <tr><td><code>hoffman_ema_irb</code></td><td>62%</td><td>EMA alignment + pullback</td></tr>
+      <tr><td><code>statistical_pairs_zscore</code></td><td>70-75%</td><td>Pairs arbitrage</td></tr>
+      <tr><td><code>supply_demand_zone</code></td><td>55-65%</td><td>Zone trading</td></tr>
+      <tr><td><code>three_white_soldiers_rsi</code></td><td>83%</td><td>Candlestick + RSI</td></tr>
+      <tr><td><code>bearish_engulfing_reversal</code></td><td>75.76%</td><td>Counter-intuitive BUY</td></tr>
+      <tr><td><code>golden_confluence_swing</code></td><td>72.3%</td><td>Multi-factor swing</td></tr>
+      <tr><td><code>vwap_rsi_institutional</code></td><td>70-75%</td><td>VWAP + triple RSI</td></tr>
+      <tr><td><code>rsi_weighted_pairs_arb</code></td><td>75-82%</td><td>RSI + pairs Z-score</td></tr>
+      <tr><td><code>hoffman_keltner_expansion</code></td><td>68-73%</td><td>EMA + Keltner squeeze</td></tr>
+    </table>
+
+    <h4>Beta Confluence Scoring (Experimental A/B)</h4>
+    <p>Every pick now receives a <strong>beta score (0-100)</strong> alongside the production score, based on 5 pillars:</p>
+    <table>
+      <tr><th>Pillar</th><th>Weight</th><th>What It Measures</th></tr>
+      <tr><td>Technical Confluence</td><td>25</td><td>RSI + MACD + volume + trend + system agreement</td></tr>
+      <tr><td>On-Chain Support</td><td>20</td><td>Fear &amp; Greed + exchange flows + MVRV</td></tr>
+      <tr><td>Sentiment Alignment</td><td>15</td><td>F&amp;G regime + LunarCrush Galaxy Score</td></tr>
+      <tr><td>Risk-Reward Quality</td><td>20</td><td>R:R ratio + entry room + ATR stop quality</td></tr>
+      <tr><td>Market Structure</td><td>20</td><td>Regime alignment + BTC trend + volatility</td></tr>
+    </table>
+    <p>Beta-qualified picks (score 70+) are highlighted green in the dashboard. Both scores tracked for A/B comparison — after 50+ closed picks, the better predictor will be promoted to primary.</p>
+
+    <h4>Signal Quality Improvements</h4>
+    <ul>
+      <li>Beta gate filter: low-confluence picks (score &lt; 50) flagged for review</li>
+      <li>ATR-scaled TP/SL for all new strategies (dynamic, not static)</li>
+      <li>Research cohort tracked separately from proven strategies (no unearned trust bonuses)</li>
+      <li>Production score normalization for beta-vs-production divergence alerts</li>
+    </ul>
+
+    <h4>Infrastructure Fixes</h4>
+    <ul>
+      <li>Fixed corrupted import in aggregator.py (beta scorer + meta router were coupled)</li>
+      <li>Rewrote beta_confluence_scorer.py from scratch (was malformed)</li>
+      <li>Added beta fields to both _normalize_pick functions (dashboard + consensus tracker)</li>
+      <li>Added new indicators: MFI, Donchian Channel, Pivot Points, Fear &amp; Greed fetch</li>
+      <li>Fixed nested strategy import in crypto_strategies.py</li>
+    </ul>
+
+    <h4>Affected Dashboards</h4>
+    <ul>
+      <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/">Alpha Engine Dashboard</a> — new strategies generating picks</li>
+      <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/">Cross-Aggregation Monitor</a> — beta scores in consensus picks</li>
+    </ul>
+  </div>
+</div>
+
     <div class="update-entry" style="--dot-color: #a855f7;" data-tags="trading,ai,audit,alpha,strategies,scoring,quality,dashboard,beta,walk-forward,atr,risk" data-category="trading" data-types="feature,improvement">
       <div class="update-date">Mar 16, 2026 (Session 3)</div>
       <div class="update-title">
