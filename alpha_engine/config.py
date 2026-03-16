@@ -232,6 +232,36 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
                      "binance": "MEMEUSDT"},
     "BOME-USD":     {"name": "Book of Meme","tier": "meme", "cat": "crypto",
                      "binance": "BOMEUSDT"},
+
+    # ── Added 2026-03-16: Expanded universe (user request — 41 symbol scan list) ──
+    "MATIC-USD":    {"name": "Polygon",    "tier": "alt", "cat": "crypto",
+                     "binance": "POLUSDT"},    # Note: yfinance still uses MATIC-USD, Binance rebranded to POL
+    "BCH-USD":      {"name": "Bitcoin Cash","tier": "major", "cat": "crypto",
+                     "binance": "BCHUSDT"},
+    "SHIB-USD":     {"name": "Shiba Inu",  "tier": "meme", "cat": "meme",
+                     "binance": "SHIBUSDT"},
+    "ARB11841-USD": {"name": "Arbitrum",   "tier": "alt", "cat": "crypto",
+                     "binance": "ARBUSDT"},    # Note: yfinance uses ARB11841-USD for Arbitrum
+    "OP-USD":       {"name": "Optimism",   "tier": "alt", "cat": "crypto",
+                     "binance": "OPUSDT"},
+    "DYDX-USD":     {"name": "dYdX",       "tier": "defi", "cat": "crypto",
+                     "binance": "DYDXUSDT"},
+    "APE-USD":      {"name": "ApeCoin",    "tier": "alt", "cat": "crypto",
+                     "binance": "APEUSDT"},
+    "ALGO-USD":     {"name": "Algorand",   "tier": "alt", "cat": "crypto",
+                     "binance": "ALGOUSDT"},
+    "STRK-USD":     {"name": "StarkNet",   "tier": "alt", "cat": "crypto",
+                     "binance": "STRKUSDT"},
+    "ZK-USD":       {"name": "ZKsync",     "tier": "alt", "cat": "crypto",
+                     "binance": "ZKUSDT"},
+    "CHZ-USD":      {"name": "Chiliz",     "tier": "alt", "cat": "crypto",
+                     "binance": "CHZUSDT"},
+    "W-USD":        {"name": "Wormhole",   "tier": "alt", "cat": "crypto",
+                     "binance": "WUSDT"},
+    "JTO-USD":      {"name": "Jito",       "tier": "alt", "cat": "crypto",
+                     "binance": "JTOUSDT"},
+    "FET-USD":      {"name": "Fetch.ai",   "tier": "alt", "cat": "crypto",
+                     "binance": "FETUSDT"},
 }
 
 # -- Forex (yfinance tickers) --

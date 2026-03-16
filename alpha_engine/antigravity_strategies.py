@@ -30,7 +30,10 @@ import pandas as pd
 # ---------------------------------------------------------------------------
 CRYPTO_SYMBOLS = [
     "BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
-    "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD",
+    "DOGE-USD", "ADA-USD", "AVAX-USD", "TRX-USD", "DOT-USD",
+    "LINK-USD", "LTC-USD", "BCH-USD", "SHIB-USD", "SUI-USD",
+    "INJ-USD", "NEAR-USD", "HBAR-USD", "ARB11841-USD", "OP-USD",
+    "FET-USD", "TIA-USD", "SEI-USD", "AAVE-USD", "ETC-USD",
 ]
 
 # Pairs for RSI pairs arbitrage (correlated pairs)

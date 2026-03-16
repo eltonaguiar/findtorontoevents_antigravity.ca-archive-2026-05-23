@@ -54,7 +54,13 @@ class Signal:
 NAME = "regime_sentinel_composite"
 DESCRIPTION = "Multi-factor regime classifier + extreme fear/greed contrarian signals"
 
-SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]  # Regime is BTC-based; applied to all crypto
+SYMBOLS = [
+    "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
+    "DOGEUSDT", "ADAUSDT", "AVAXUSDT", "TRXUSDT", "DOTUSDT",
+    "LINKUSDT", "LTCUSDT", "BCHUSDT", "SHIBUSDT", "SUIUSDT",
+    "INJUSDT", "NEARUSDT", "HBARUSDT", "ARBUSDT", "OPUSDT",
+    "FETUSDT", "TIAUSDT", "SEIUSDT", "AAVEUSDT", "ETCUSDT",
+]  # Regime is BTC-based; applied to all crypto
 
 
 def _rsi(close: pd.Series, period: int = 14) -> pd.Series:
