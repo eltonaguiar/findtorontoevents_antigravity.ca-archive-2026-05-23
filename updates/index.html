@@ -2060,6 +2060,55 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="trading,ai,audit,alpha,strategies,scoring,quality,dashboard" data-category="trading" data-types="feature,improvement">
+      <div class="update-date">Mar 16, 2026 (Session 2)</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        Elite Scoring, Hybrid Strategies, Trust Tiers, Quality Gates &amp; Antigravity Integration
+      </div>
+      <div class="update-body">
+        <p>Second major session: elite composite scoring, 7 new hybrid/confluence strategies, dynamic system trust tiers that block losing systems, Copilot quality gates merged, and Google Antigravity strategies wired into the scanner pipeline.</p>
+
+        <h4>Pages Receiving Benefits</h4>
+        <table>
+          <tr><th>Page</th><th>What Changed</th><th>Benefit</th></tr>
+          <tr><td><a href="https://findtorontoevents.ca/audit/" target="_blank"><strong>Audit Dashboard</strong></a></td><td>Elite Score (0-100) with S/A/B/C/D/F grades, Monte Carlo validation badges, Quality Playbook tab, R:R hard gates</td><td>Top picks sorted by composite quality score combining ML + forward WR + confluence + R:R + Monte Carlo + volume + regime. Only genuinely high-quality picks reach top positions.</td></tr>
+          <tr><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/" target="_blank"><strong>Alpha Engine</strong></a></td><td>7 new strategies (3 hybrids + 4 Antigravity), elite scorer wired into production scanner</td><td>Better pick quality from hybrid confluence strategies (68-78% WR) and Google Gemini-created strategies. Every pick now carries an elite_score and grade.</td></tr>
+          <tr><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/" target="_blank"><strong>Cross-System Monitor</strong></a></td><td>Dynamic trust tiers: BANNED/UNTRUSTED/WATCH/RELIABLE/PROVEN based on live WR data</td><td>KIMI (9.3% WR) and other losing systems now blocked from consensus. Proven systems (60%+ WR) get 2x vote weight. Eliminates noise pollution.</td></tr>
+          <tr><td><a href="https://findtorontoevents.ca/audit/" target="_blank"><strong>Funds View</strong></a></td><td>Commission-aware R:R scoring, inline warnings for bad R:R picks</td><td>R:R &lt; 1.0 picks flagged as guaranteed losers. R:R &lt; 1.2 marked as marginal. Prevents negative expected value trades.</td></tr>
+        </table>
+
+        <h4>New Strategies Deployed (7)</h4>
+        <table>
+          <tr><th>Strategy</th><th>Source</th><th>Expected WR</th><th>Edge</th></tr>
+          <tr style="color:#4ade80"><td><strong>VWAP-RSI Confluence</strong></td><td>Hybrid</td><td>70-75%</td><td>VWAP z&lt;-1 + RSI&lt;30 + bullish reversal candle</td></tr>
+          <tr style="color:#4ade80"><td><strong>Hoffman-Keltner Expansion</strong></td><td>Hybrid</td><td>68-73%</td><td>EMA 3/5/18 stack + Keltner expansion + ADX filter</td></tr>
+          <tr style="color:#4ade80"><td><strong>AI-EMA Pullback</strong></td><td>Hybrid</td><td>72-78%</td><td>EMA 9/21 pullback + volume + RSI 40-60 zone</td></tr>
+          <tr style="color:#60a5fa"><td><strong>AG VWAP-RSI Institutional</strong></td><td>Antigravity</td><td>65-72%</td><td>Triple RSI(14/21/50) at institutional VWAP levels</td></tr>
+          <tr style="color:#60a5fa"><td><strong>AG Liquidation Cascade</strong></td><td>Antigravity</td><td>58-65%</td><td>Post-cascade wick recovery bounce, R:R 1:2+</td></tr>
+          <tr style="color:#60a5fa"><td><strong>AG Regime Sentinel</strong></td><td>Antigravity</td><td>Meta-filter</td><td>4-state regime classifier boosting other strategies</td></tr>
+          <tr style="color:#60a5fa"><td><strong>AG RSI Pairs Arbitrage</strong></td><td>Antigravity</td><td>70-78%</td><td>Market-neutral RSI spread reversion on correlated pairs</td></tr>
+        </table>
+
+        <h4>Key System Improvements</h4>
+        <table>
+          <tr><th>Feature</th><th>What</th><th>Impact</th></tr>
+          <tr><td><code>elite_scorer.py</code></td><td>7-component composite score: ML(25) + Forward WR(25) + Confluence(15) + R:R(10) + Monte Carlo(15) + Volume(5) + Regime(5)</td><td>Picks ranked by genuine quality, not just confidence. Grade S = 90+, only achievable with proven strategy + multi-signal confluence.</td></tr>
+          <tr><td><code>monte_carlo.py</code></td><td>10K permutation simulations with p-value and 95% CI per strategy</td><td>Statistically validates which strategies are real vs random luck. PROVEN/LIKELY_VALID/INCONCLUSIVE badges on dashboard.</td></tr>
+          <tr><td>Dynamic Trust Tiers</td><td>Systems auto-classified: WR&lt;40% banned, 40-48% demoted (0.3x), 55-65% reliable (1.5x), 65%+ proven (2x)</td><td>KIMI (9.3% WR on 343 trades) now auto-blocked. Battleground (60.2%) gets 1.5x boost. Data-driven, updates every cycle.</td></tr>
+          <tr><td>R:R Quality Gates</td><td>MIN_RR=1.2 hard-blocks sub-commission signals at aggregator level</td><td>Eliminates guaranteed-loser trades before they reach scoring. Commission-aware tiered scoring in dashboard.</td></tr>
+          <tr><td>ML Features +10</td><td>HMA alignment, volume expansion, multi-TF RSI alignment features added to signal quality ML predictor</td><td>ML model can now detect counter-trend entries, low-volume signals, and RSI divergences across timeframes.</td></tr>
+        </table>
+
+        <h4>Bug Fixes</h4>
+        <ul>
+          <li><code>sqlite3.Row.get() AttributeError</code> fixed in database.py - ML training now works at 93+ closed picks</li>
+          <li>158MB rigorous_battle_picks.json added to .gitignore (was bloating git repo)</li>
+          <li>Copilot PR #9 merged: signal aggregator quality gates prevent bad signals at source</li>
+        </ul>
+      </div>
+    </div>
+
     <div class="update-entry" style="--dot-color: #fbbf24;" data-tags="trading,ai,audit,alpha,kimi,ml,strategies,dashboard" data-category="trading" data-types="feature,improvement,fix">
       <div class="update-date">Mar 16, 2026</div>
       <div class="update-title">
