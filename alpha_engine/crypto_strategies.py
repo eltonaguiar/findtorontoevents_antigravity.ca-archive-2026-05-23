@@ -4076,3 +4076,12 @@ try:
     CRYPTO_STRATEGIES.update(CYCLIC_STRATEGIES)
 except ImportError:
     pass
+
+# Merge Momentum Rider strategy — rides active winning picks using bar close
+# confirmation, MFE/TP ratio analysis, and short-term price prediction.
+# Empirical: picks at +3% MFE have 65.4% continuation rate to TP (March 2026).
+try:
+    from momentum_rider_strategy import MOMENTUM_RIDER_STRATEGIES
+    CRYPTO_STRATEGIES.update(MOMENTUM_RIDER_STRATEGIES)
+except ImportError:
+    pass
