@@ -163,22 +163,101 @@ def _float(v):
         return 0.0
 
 
-def _fetch_binance_prices():
-    """Fetch all ticker prices from Binance."""
-    for host in ("api.binance.com", "api1.binance.com", "api2.binance.com"):
+# CoinGecko symbol mapping (for failover when Binance is geo-blocked)
+_CG_MAP = {
+    "BTCUSDT": "bitcoin", "ETHUSDT": "ethereum", "SOLUSDT": "solana",
+    "BNBUSDT": "binancecoin", "XRPUSDT": "ripple", "DOGEUSDT": "dogecoin",
+    "ADAUSDT": "cardano", "AVAXUSDT": "avalanche-2", "DOTUSDT": "polkadot",
+    "LINKUSDT": "chainlink", "MATICUSDT": "matic-network", "LTCUSDT": "litecoin",
+    "NEARUSDT": "near", "ATOMUSDT": "cosmos", "APTUSDT": "aptos",
+    "ARBUSDT": "arbitrum", "OPUSDT": "optimism", "SUIUSDT": "sui",
+    "TRXUSDT": "tron", "SHIBUSDT": "shiba-inu", "PEPEUSDT": "pepe",
+    "RENDERUSDT": "render-token", "FETUSDT": "fetch-ai", "INJUSDT": "injective-protocol",
+    "FILUSDT": "filecoin", "GALAUSDT": "gala", "WLDUSDT": "worldcoin-wld",
+    "HBARUSDT": "hedera-hashgraph", "SEIUSDT": "sei-network",
+    "WIFUSDT": "dogwifcoin", "BONKUSDT": "bonk", "FLOKIUSDT": "floki",
+    "UNIUSDT": "uniswap", "AAVEUSDT": "aave",
+}
+
+
+def _fetch_prices_failover():
+    """Fetch prices with multi-API failover chain.
+    Order: Binance → Binance.us → data-api → Bybit → CoinGecko → CryptoCompare.
+    Returns {SYMBOL: price} dict."""
+    prices = {}
+
+    # 1. Binance (multiple hosts for region failover)
+    for host in ("api.binance.com", "api1.binance.com", "api2.binance.com",
+                 "api.binance.us", "data-api.binance.vision"):
         try:
             req = urllib.request.Request(
                 f"https://{host}/api/v3/ticker/price",
                 headers={"User-Agent": "UniversalResolver/1.0"}
             )
-            with urllib.request.urlopen(req, timeout=15) as resp:
+            with urllib.request.urlopen(req, timeout=12) as resp:
                 data = json.loads(resp.read())
             prices = {t["symbol"]: float(t["price"]) for t in data if "symbol" in t and "price" in t}
-            log.info("Binance prices: %d tickers from %s", len(prices), host)
-            return prices
+            if prices:
+                log.info("Prices from %s: %d tickers", host, len(prices))
+                return prices
         except Exception as e:
             log.warning("Binance %s failed: %s", host, e)
-    return {}
+
+    # 2. Bybit (no geo-block issues)
+    try:
+        req = urllib.request.Request(
+            "https://api.bybit.com/v5/market/tickers?category=spot",
+            headers={"User-Agent": "UniversalResolver/1.0"}
+        )
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            data = json.loads(resp.read())
+        for t in data.get("result", {}).get("list", []):
+            sym = t.get("symbol", "")
+            lp = t.get("lastPrice")
+            if sym and lp:
+                prices[sym] = float(lp)
+        if prices:
+            log.info("Prices from Bybit: %d tickers", len(prices))
+            return prices
+    except Exception as e:
+        log.warning("Bybit failed: %s", e)
+
+    # 3. CoinGecko (free, no auth, limited symbols)
+    try:
+        ids_str = ",".join(set(_CG_MAP.values()))
+        url = f"https://api.coingecko.com/api/v3/simple/price?ids={ids_str}&vs_currencies=usd"
+        req = urllib.request.Request(url, headers={"User-Agent": "UniversalResolver/1.0"})
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = json.loads(resp.read())
+        id_to_sym = {v: k for k, v in _CG_MAP.items()}
+        for cg_id, price_data in data.items():
+            sym = id_to_sym.get(cg_id)
+            if sym and "usd" in price_data:
+                prices[sym] = float(price_data["usd"])
+        if prices:
+            log.info("Prices from CoinGecko: %d tickers", len(prices))
+            return prices
+    except Exception as e:
+        log.warning("CoinGecko failed: %s", e)
+
+    # 4. CryptoCompare (last resort)
+    try:
+        bases = list({sym.replace("USDT", "") for sym in _CG_MAP.keys()})
+        url = f"https://min-api.cryptocompare.com/data/pricemulti?fsyms={','.join(bases[:30])}&tsyms=USD"
+        req = urllib.request.Request(url, headers={"User-Agent": "UniversalResolver/1.0"})
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = json.loads(resp.read())
+        for base, obj in data.items():
+            if isinstance(obj, dict) and "USD" in obj:
+                prices[base + "USDT"] = float(obj["USD"])
+        if prices:
+            log.info("Prices from CryptoCompare: %d tickers", len(prices))
+            return prices
+    except Exception as e:
+        log.warning("CryptoCompare failed: %s", e)
+
+    log.error("ALL price APIs failed — no live prices available")
+    return prices
 
 
 def _normalize_symbol(sym):
@@ -289,18 +368,20 @@ def load_existing_resolved():
 
 
 def make_pick_id(pick):
-    """Create a unique ID for a pick to detect duplicates."""
-    return f"{pick['source_system']}_{pick['symbol']}_{pick['direction']}_{pick.get('timestamp', '')[:19]}"
+    """Create a unique ID for a pick to detect duplicates.
+    Uses (source_system, symbol, direction, strategy) to match dashboard_generator's dedup key."""
+    sym = _normalize_symbol(pick.get('symbol', ''))
+    return f"{pick.get('source_system', '')}_{sym}_{pick.get('direction', '')}_{pick.get('strategy', '')}"
 
 
 def main():
     now = datetime.now(timezone.utc)
     log.info("=== Universal Pick Resolver starting ===")
 
-    # Load live prices
-    prices = _fetch_binance_prices()
+    # Load live prices (multi-API failover)
+    prices = _fetch_prices_failover()
     if not prices:
-        log.error("No prices available — aborting")
+        log.error("No prices available from any API — aborting")
         return
 
     # Load existing resolved picks
