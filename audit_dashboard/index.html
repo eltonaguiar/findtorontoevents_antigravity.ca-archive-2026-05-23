@@ -2203,11 +2203,12 @@ const _TRUST_PROVEN_SYSTEMS = {
 };
 const _TRUST_PROVEN_STRATEGIES = {
   'crypto_vwap_deviation_reversion': {w: 1.0, reason: '+332% total P&L'},
-  'drawdown_recovery_rsi_eth': {w: 0.50, reason: 'ETH: backtest 72.7% WR but LIVE 25-30% WR (Mar 16 audit). Entries above $2100 untested. Demoted from 1.0.'},
+  'drawdown_recovery_rsi_eth': {w: 0.80, reason: 'ETH: 61.5% WR on 26 BG trades, +19.6% PnL. Previous "25-30%" claim stale (Mar 16 v97 audit).'},
+  'drawdown_recovery_rsi': {w: 0.60, reason: 'REHABILITATED: 55.9% WR on 34 BG trades, +32.4% PnL. Old -778% data was from different era. (Mar 16 v97 audit)'},
   'multi_period_rsi_confluence_eth': {w: 0.9, reason: 'ETH: 64.3% WR, +200%'},
-  'multi_period_rsi_confluence_xrp': {w: 0.95, reason: 'XRP: 83.3% WR, +157%. LIVE 50-60% WR confirmed (Mar 16 audit) — BEST performer. Boosted from 0.8.'},
-  'crypto_keltner_compression_expansion': {w: 0.70, reason: 'Backtest 72.9% but LIVE ~40% WR (Mar 16 audit). Still profitable on SOL/ETH. Demoted from 1.0.'},
-  'keltner_compression_expansion': {w: 0.65, reason: 'LIVE ~40% WR. SOL variant best. Demoted from 0.9.'},
+  'multi_period_rsi_confluence_xrp': {w: 0.95, reason: 'XRP: 83.3% WR, +157%. LIVE 50-60% WR confirmed — BEST performer.'},
+  'crypto_keltner_compression_expansion': {w: 0.85, reason: 'BG: 62.7% WR on 59 trades, +18.6% PnL. Previous "~40% WR" contradicted by data (Mar 16 v97 audit).'},
+  'keltner_compression_expansion': {w: 0.80, reason: 'SOL variant: 64.1% WR on 39 trades, +15.1% PnL (Mar 16 v97 audit).'},
   'crypto_rsi_whaleconfirmed': {w: 0.85, reason: '56.0% WR, 109 trades, PF 1.63'},
   'funding_momentum': {w: 0.25, reason: '27.1% WR on 129 recent trades, -61% total PnL. Historical 53.8% no longer holds.'},
   'crypto_kalman_trend_residual_reversion': {w: 0.8, reason: 'Kalman filter mean-reversion, forward-validated'},
@@ -2215,9 +2216,11 @@ const _TRUST_PROVEN_STRATEGIES = {
   'extreme_fear': {w: 0.75, reason: 'F&G extreme fear DCA — contrarian proven'},
   'crypto_drawdown_convexity_recovery': {w: 0.75, reason: 'BTC: 13 trades, 61.5% WR, PF 1.67'},
   'crypto_choppiness_regime_switch': {w: 0.7, reason: '20 trades, 55.0% WR, PF 1.59'},
+  'fractal_sr_bounce': {w: 0.80, reason: '19 trades, 63.2% WR — consistent edge (Mar 16 v97 audit)'},
+  'crypto_soc_regime_filters_a05': {w: 0.85, reason: 'BG: 66.7% WR, 12 trades, +4.6% PnL (Mar 16 v97 audit)'},
 };
 const _TRUST_DEMOTED = {
-  'drawdown_recovery_rsi': {w: 0.25, reason: 'BTC: 16.7% WR, -778%. Only ETH variant proven.'},
+  // drawdown_recovery_rsi: REMOVED from DEMOTED — rehabilitated to PROVEN (55.9% WR, 34 BG trades, +32.4% PnL)
   'multi_period_rsi_confluence_sol': {w: 0.25, reason: 'SOL: 17.6% WR, -753%'},
   'multi_period_rsi_confluence_doge': {w: 0.25, reason: 'DOGE: 0% WR'},
   'keltner_compression_expansion_doge': {w: 0.15, reason: 'DOGE Keltner: all SL hits'},
@@ -2226,6 +2229,15 @@ const _TRUST_DEMOTED = {
   'keltner_compression_expansion_ada': {w: 0.15, reason: 'ADA Keltner: all SL hits'},
   'keltner_compression_expansion_ltc': {w: 0.15, reason: 'LTC Keltner: all SL hits'},
   'bollinger_keltner_squeeze': {w: 0.2, reason: 'Squeeze variant: no proven edge'},
+  'seasonal_factor_rotation': {w: 0.05, reason: '0% WR on 11 trades — KILLED (Mar 16 v97 audit)'},
+  'community_london_breakout_v2_forex': {w: 0.05, reason: '0% WR on 6 forex trades — KILLED (Mar 16 v97 audit)'},
+  'order_book_imbalance': {w: 0.15, reason: '0% WR on 4 trades (Mar 16 v97 audit)'},
+  'hurst_regime_adaptive': {w: 0.25, reason: '16.7% WR on 6 trades — losing strategy (Mar 16 v97 audit)'},
+  'adaptive_vr_confluence': {w: 0.25, reason: '16.7% WR on 6 trades — losing strategy (Mar 16 v97 audit)'},
+  'proven_triple_ema_pullback': {w: 0.20, reason: '0% WR despite name (Mar 16 v97 audit)'},
+  'proven_propfirm_conservative': {w: 0.20, reason: '0% WR despite name (Mar 16 v97 audit)'},
+  'spike_momentum_ignition': {w: 0.20, reason: '0% WR (Mar 16 v97 audit)'},
+  'multi_timeframe_ema_stack': {w: 0.15, reason: '-7.87% avg PnL, worst strategy (Mar 16 v97 audit)'},
 };
 function getTrustTier(p) {
   const sys = (p.source_system || '').toLowerCase();
@@ -2308,11 +2320,13 @@ function getTrustTier(p) {
     // System exists but has <5 closed trades = ZERO TRACK RECORD
     if (sysData && (sysData.closed_picks || 0) < 5) {
       const ct = sysData.closed_picks || 0;
-      return {tier: 'UNPROVEN', w: 0.15, reason: `⚠️ ZERO TRACK RECORD: only ${ct} closed trade${ct!==1?'s':''}. No statistical evidence this system works.`};
+      return {tier: 'UNPROVEN', w: 0.30, reason: `⚠️ ZERO TRACK RECORD: only ${ct} closed trade${ct!==1?'s':''}. No statistical evidence this system works.`};
     }
   }
   // System not even in D.systems = completely unknown
-  return {tier: 'UNPROVEN', w: 0.10, reason: '🚫 NO DATA: System not found in any dataset. Do not trade based on this signal.'};
+  // v97: raised from 0.10 to 0.25 — 0.10 made it mathematically impossible for new strategies
+  // to score above 10, burying +10% PnL winners at score 28 (see Mar 16 audit)
+  return {tier: 'UNPROVEN', w: 0.25, reason: '⚠️ NO DATA: System not found in any dataset. Treat with caution.'};
 }
 
 function computeScore(p) {
@@ -2365,15 +2379,35 @@ function computeScore(p) {
   let rrScore = 50;
   if (entry && tp && sl) {
     const rr = Math.abs(tp - entry) / (Math.abs(entry - sl) || 1);
-    rrScore = Math.min(100, rr * 40);
+    // v97: Parabolic R:R scoring. Data shows R:R 1.5-2.0 is the sweet spot (76.9% WR, +9.71% PnL).
+    // R:R >3 has only 22.2% WR. Old linear scoring (rr*40) over-rewarded extreme R:R.
+    if (rr < 0.5) rrScore = 10;
+    else if (rr <= 2.0) rrScore = Math.min(100, Math.round(20 + (rr - 0.5) * 53.3)); // 0.5→20, 1.0→47, 1.5→73, 2.0→100
+    else if (rr <= 3.0) rrScore = Math.round(100 - (rr - 2.0) * 30); // 2.0→100, 3.0→70
+    else rrScore = Math.max(30, Math.round(70 - (rr - 3.0) * 20)); // >3.0 declines further
   }
   breakdown.signal = Math.round(conf * 0.6 + rrScore * 0.4);
 
   // 3. Freshness (15%) — maps to Criteria 10 (Signal Delivery: real-time/near-real-time)
+  // v97: INVERTED for profitable picks. Age-PnL correlation = +0.62 (strong positive).
+  // Winners accumulate PnL over time; penalizing them destroys score quality.
+  // Old logic: exp(-age/12) punished ALL aging picks. >72h picks had 100% WR but scored 0 freshness.
+  // New logic: losing picks still decay; profitable picks get MOMENTUM bonus.
   const age = p.age_hours ?? 999;
-  // Exponential freshness decay (Grok review 2026-03-16): exp(-age/12) gives much better
-  // separation than linear steps. 1h=92, 4h=72, 12h=37, 24h=14, 48h=2.
-  breakdown.freshness = Math.round(Math.max(0, Math.min(100, 100 * Math.exp(-age / 12))));
+  const pickPnl = p.pnl_pct ?? p.unrealized_pnl_pct ?? 0;
+  let freshnessScore;
+  if (pickPnl > 0) {
+    // Profitable pick: slow decay (winners need time to run)
+    // 1h=95, 12h=78, 24h=61, 48h=37, 72h=22 — much gentler than exp(-age/12)
+    freshnessScore = Math.max(15, Math.min(100, 100 * Math.exp(-age / 48)));
+    // Momentum bonus: profitable + aging = confirmed thesis
+    if (pickPnl >= 5 && age >= 6) freshnessScore = Math.max(freshnessScore, 60);
+    if (pickPnl >= 10 && age >= 12) freshnessScore = Math.max(freshnessScore, 70);
+  } else {
+    // Losing pick: aggressive decay (stale losers should be buried)
+    freshnessScore = Math.max(0, Math.min(100, 100 * Math.exp(-age / 8)));
+  }
+  breakdown.freshness = Math.round(freshnessScore);
 
   // 4. Forward Performance (15%) — maps to Criteria 1 (Verified Track Record) + 3 (Risk Metrics)
   //    Framework requires: min 100+ trades for significance, PF>1.5 good, WR 40-70% healthy range
@@ -2438,15 +2472,24 @@ function computeScore(p) {
 
   // 7. Direction bias penalty — penalize LONG-only systems in bearish/choppy regimes
   // Uses _marketRegime computed in renderPicks from aggregate PnL of active picks
+  // v97: Direction bias now penalizes BOTH directions in wrong regime.
+  // Data: LONGs +10.58% avg, 81.1% WR; SHORTs -2.70%, 22.5% WR in current bullish market.
+  // SHORTs had 3x higher avg score than LONGs — scoring was PROMOTING the losing direction.
   let dirPenalty = 1.0;
   if (typeof _marketRegime !== 'undefined') {
     const dir = (p.direction || '').toUpperCase();
-    if (_marketRegime === 'BEARISH' && (dir === 'LONG' || dir === 'BUY')) {
-      dirPenalty = 0.70; // 30% penalty for longs in bearish regime
-    } else if (_marketRegime === 'CHOPPY' && (dir === 'LONG' || dir === 'BUY')) {
-      dirPenalty = 0.85; // 15% penalty for longs in choppy regime
+    if (_marketRegime === 'BULLISH' && (dir === 'SHORT' || dir === 'SELL')) {
+      dirPenalty = 0.60; // 40% penalty for shorts in bullish regime (SHORTs 22.5% WR)
+    } else if (_marketRegime === 'BULLISH' && (dir === 'LONG' || dir === 'BUY')) {
+      dirPenalty = 1.10; // 10% bonus for longs in bullish regime (LONGs 81.1% WR)
+    } else if (_marketRegime === 'BEARISH' && (dir === 'LONG' || dir === 'BUY')) {
+      dirPenalty = 0.65; // 35% penalty for longs in bearish regime
     } else if (_marketRegime === 'BEARISH' && (dir === 'SHORT' || dir === 'SELL')) {
-      dirPenalty = 1.15; // 15% bonus for shorts in bearish regime (capped later)
+      dirPenalty = 1.10; // 10% bonus for shorts in bearish regime
+    } else if (_marketRegime === 'CHOPPY' && (dir === 'LONG' || dir === 'BUY')) {
+      dirPenalty = 0.90; // 10% penalty for longs in choppy regime
+    } else if (_marketRegime === 'CHOPPY' && (dir === 'SHORT' || dir === 'SELL')) {
+      dirPenalty = 0.85; // 15% penalty for shorts in choppy regime (shorts underperform overall)
     }
   }
   breakdown.dirPenalty = Math.round(dirPenalty * 100);
@@ -2455,18 +2498,18 @@ function computeScore(p) {
   const recentScoreRaw = recentPnl - recentDd;
   breakdown.recentScore = Math.round(Math.max(0, Math.min(100, recentScoreRaw)));
 
-  // 8. Entry zone drift penalty — penalize picks that have moved far from entry
-  // If PnL is deeply negative, the trade is failing. If PnL is very positive, TP is near/hit.
-  // Best picks should be near entry (actionable) or modestly profitable (confirmation).
+  // 8. Entry zone drift — v97 overhaul based on correlation data.
+  // OLD: penalized >5% PnL as "chase risk". But data shows >72h picks (high PnL) = 100% WR.
+  // NEW: Only penalize losers. Winners get neutral-to-positive treatment.
+  // The "chase risk" concern is handled by the TP/SL hit detection, not by crushing winners.
   const pnl = p.pnl_pct ?? 0;
   let entryDrift = 1.0;
-  if (pnl < -3) entryDrift = 0.3;       // Deeply underwater — terrible entry now
-  else if (pnl < -2) entryDrift = 0.5;   // Significantly losing
-  else if (pnl < -1) entryDrift = 0.7;   // Mildly losing
-  else if (pnl > 8) entryDrift = 0.4;    // Way past TP zone — chase risk
-  else if (pnl > 5) entryDrift = 0.6;    // Far from entry — late to the party
-  else if (pnl > 3) entryDrift = 0.85;   // Good runners but entry is gone
-  // 0 to +3% = ideal zone (entry confirmed, TP ahead) = 1.0
+  if (pnl < -5) entryDrift = 0.25;       // Deeply underwater — failed thesis
+  else if (pnl < -3) entryDrift = 0.40;   // Significantly losing
+  else if (pnl < -1) entryDrift = 0.70;   // Mildly losing
+  else if (pnl >= 0 && pnl <= 3) entryDrift = 1.0;  // Ideal zone — entry confirmed
+  else if (pnl > 3) entryDrift = 1.0;    // v97: Winners keep full score (was 0.85/0.6/0.4)
+  // TP/SL hit detection handles the "when to close" question separately
   breakdown.entryDrift = Math.round(entryDrift * 100);
 
   // 6b. Regime Sentinel weight adjustment — boost relevant components based on market cycle
@@ -2502,17 +2545,21 @@ function computeScore(p) {
   breakdown.regimeLabel = regimeLabel;
 
   // Weighted composite (raw, before trust tier)
-  // Weights: strategy 25%, signal 20%, freshness 15%, forward 15%, consensus 15%, noConflict 10%
-  // Changed from: strategy 20%, signal 20%, freshness 20%, forward 10%, consensus 10%, noConflict 20%
-  // Rationale: forward perf and consensus are the most predictive of outcomes.
-  //            noConflict reduced because conflicts are common with multi-system setups.
+  // v97 weights: strategy 20%, signal 15%, freshness 10%, forward 20%, consensus 15%, noConflict 5%, livePnl 15% (NEW)
+  // Changes from v96: freshness 15%→10% (now PnL-aware, less critical), signal 20%→15% (R:R over-weighted),
+  // forward 15%→20% (trust anchor), noConflict 10%→5% (common in multi-system), NEW livePnl 15% (r=0.62 with age)
+  // Rationale: ml_score (r=0.48) and live PnL (r=0.62) are the best predictors. Freshness is now handled
+  // by PnL-aware decay, so its weight can decrease. Forward perf anchors trust.
+  const livePnlScore = Math.max(0, Math.min(100, (pickPnl + 5) * 10)); // -5%→0, 0%→50, 5%→100
+  breakdown.livePnl = Math.round(livePnlScore);
   const rawTotal = Math.round(
-    breakdown.strategy * 0.25 +
-    breakdown.signal * 0.20 +
-    breakdown.freshness * 0.15 +
-    breakdown.forward * 0.15 +
+    breakdown.strategy * 0.20 +
+    breakdown.signal * 0.15 +
+    breakdown.freshness * 0.10 +
+    breakdown.forward * 0.20 +
     breakdown.consensus * 0.15 +
-    breakdown.noConflict * 0.10
+    breakdown.noConflict * 0.05 +
+    breakdown.livePnl * 0.15
   );
 
   // Apply trust tier multiplier
@@ -2526,7 +2573,7 @@ function computeScore(p) {
   // 9b. Signal Insight multiplier — penalize DANGER picks, boost GOLDEN
   // Based on 1000+ closed forward-tested trades analysis (Mar 15 2026)
   // Phase 2 (Mar 16 2026): Graduated allocation tiers take priority when available.
-  // Allocation tier score_multiplier: S=1.0x, A=0.60x, B=0.30x, C=0.05x, ELIMINATED=0x
+  // Allocation tier score_multiplier: S=1.0x, A=0.60x, B=0.30x, C=0.20x, ELIMINATED=0.02x
   let insightMult = 1.0;
   if (p._allocTier) {
     // Graduated allocation tier — data-driven from rolling 20-trade window
@@ -2557,11 +2604,21 @@ function computeScore(p) {
   }
   breakdown.consensusMult = Math.round(consensusMult * 100);
 
-  // Time-decay multiplier: aggressively penalize stale picks so today's picks rank above yesterday's
-  // 0-2h: 1.0x | 2-6h: 0.95x | 6-12h: 0.85x | 12-24h: 0.70x | 24-36h: 0.55x | 36-48h: 0.40x | 48h+: 0.25x
+  // v97: Time-decay now accounts for PnL direction.
+  // Data: Age-PnL correlation r=+0.62. >72h picks had 100% WR, +25.9% avg PnL.
+  // Old logic crushed ALL 48h+ picks to 0.25x. Now only losers decay aggressively.
   const decayAge = p.age_hours ?? 999;
-  const timeDecay = decayAge <= 2 ? 1.0 : decayAge <= 6 ? 0.95 : decayAge <= 12 ? 0.85
-    : decayAge <= 24 ? 0.70 : decayAge <= 36 ? 0.55 : decayAge <= 48 ? 0.40 : 0.25;
+  const decayPnl = p.pnl_pct ?? p.unrealized_pnl_pct ?? 0;
+  let timeDecay;
+  if (decayPnl > 0) {
+    // Profitable picks: gentle decay (they're proving themselves)
+    timeDecay = decayAge <= 6 ? 1.0 : decayAge <= 24 ? 0.95 : decayAge <= 48 ? 0.85
+      : decayAge <= 96 ? 0.75 : 0.60;
+  } else {
+    // Losing picks: aggressive decay (stale losers should rank low)
+    timeDecay = decayAge <= 2 ? 1.0 : decayAge <= 6 ? 0.90 : decayAge <= 12 ? 0.75
+      : decayAge <= 24 ? 0.55 : decayAge <= 36 ? 0.40 : decayAge <= 48 ? 0.30 : 0.15;
+  }
   const afterDecay = Math.round(afterTrust * timeDecay);
 
   // 9. Conflict penalty — REMOVED separate 0.7x multiplier
@@ -2785,8 +2842,8 @@ function renderPicks() {
       TIER_S_CORE:      {label:'S-Core',      allocation_max:0.50, score_multiplier:1.00, color:'#fbbf24', icon:'\u2B50', desc:'Elite tier: walk-forward proven with statistically significant alpha. Requires WR\u226565%, 50+ trades, PF\u22652.0. Full allocation (50%).'},
       TIER_A_VIABLE:    {label:'A-Viable',     allocation_max:0.30, score_multiplier:0.60, color:'#22c55e', icon:'\u2705', desc:'Strategy shows statistical viability: meets minimum trade count (20+), positive expectancy (WR\u226555%, PF\u22651.5), and passes basic quality gates. Not yet elite but worth allocating to at moderate size (30%).'},
       TIER_B_PROBATION: {label:'B-Probation',  allocation_max:0.15, score_multiplier:0.30, color:'#f97316', icon:'\u26A0\uFE0F', desc:'On notice: strategy has 10+ trades but marginal edge (WR 45-55%). Must improve or face demotion. Reduced allocation (15%).'},
-      TIER_C_RECOVERY:  {label:'C-Recovery',   allocation_max:0.05, score_multiplier:0.05, color:'#ef4444', icon:'\u274C', desc:'Last chance: strategy is underperforming (WR 35-45%). Gets 10 more trades to prove itself or faces elimination. Minimal allocation (5%).'},
-      ELIMINATED:       {label:'Eliminated',   allocation_max:0.00, score_multiplier:0.00, color:'#64748b', icon:'\uD83D\uDEAB', desc:'Strategy failed to meet minimum viability thresholds. Zero allocation. Requires walk-forward validation to re-enter as C-Recovery.'}
+      TIER_C_RECOVERY:  {label:'C-Recovery',   allocation_max:0.05, score_multiplier:0.20, color:'#ef4444', icon:'\u274C', desc:'Last chance: strategy is underperforming (WR 35-45%). Gets 10 more trades to prove itself or faces elimination. Minimal allocation (5%).'},
+      ELIMINATED:       {label:'Eliminated',   allocation_max:0.00, score_multiplier:0.02, color:'#64748b', icon:'\uD83D\uDEAB', desc:'Strategy failed to meet minimum viability thresholds. Zero allocation. Requires walk-forward validation to re-enter as C-Recovery.'}
     };
     const _atWr = (fwdWr || 0) / 100;
     const _atTrades = fwdTrades || 0;

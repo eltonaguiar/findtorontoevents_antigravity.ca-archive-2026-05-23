@@ -518,8 +518,19 @@ def run_merger(dry_run: bool = False) -> dict:
             closed_ids.add(p["id"])
             new_closed_count += 1
 
-    # Add active picks
-    existing_active.extend(alpha_active_new)
+    # Add active picks — deduplicate per symbol+direction (keep highest confidence)
+    # Fixes the 64 FETUSDT + 36 RENDERUSDT duplicate flooding issue
+    seen_active = {}
+    for p in alpha_active_new:
+        key = (p.get("symbol", ""), (p.get("direction", "") or "").upper())
+        conf = p.get("confidence", 0) or 0
+        if key not in seen_active or conf > (seen_active[key].get("confidence", 0) or 0):
+            seen_active[key] = p
+    deduped_active = list(seen_active.values())
+    if len(deduped_active) < len(alpha_active_new):
+        print(f"  [DEDUP] ML active: {len(alpha_active_new)} -> {len(deduped_active)} "
+              f"(collapsed {len(alpha_active_new) - len(deduped_active)} same-symbol duplicates)")
+    existing_active.extend(deduped_active)
 
     # Score ALL picks (including ml_enhanced) with elite scorer
     try:
