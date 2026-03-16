@@ -2098,6 +2098,71 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #a855f7;" data-tags="trading,ai,audit,alpha,strategies,scoring,quality,dashboard,beta,walk-forward,atr,risk" data-category="trading" data-types="feature,improvement">
+      <div class="update-date">Mar 16, 2026 (Session 3)</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        Scoring v97, Beta Confluence Design, Walk-Forward Validation, ATR Dynamic Risk
+      </div>
+      <div class="update-body">
+        <h4>Scoring v97 — Sample-Size Credibility &amp; Grade Labels</h4>
+        <p>Complete overhaul of how picks are ranked. Systems with few trades can no longer inflate their scores above battle-tested systems.</p>
+        <table>
+          <tr><th>Change</th><th>Before</th><th>After</th><th>Impact</th></tr>
+          <tr><td>Sample-size credibility</td><td>13-trade and 232-trade systems scored equally on Forward Performance</td><td>Log-curve multiplier: 13t = 0.67x, 50t = 1.0x, 100+ = 1.15x bonus</td><td>Proven systems (battleground 232t) now properly outrank low-sample systems (super_signals 13t)</td></tr>
+          <tr><td>Missing TP/SL penalty</td><td>Picks without exit levels scored 50 on Signal Quality</td><td>Capped at 30, shows red warning</td><td>Incomplete signals (like ATOMUSDT with no TP) can't rank at the top</td></tr>
+          <tr><td>Grade labels</td><td>Just a letter (A, B, C)</td><td>Descriptive: S=Elite, A=Strong, B=Viable, C=Weak, D=Poor, F=Avoid</td><td>Users instantly understand pick quality</td></tr>
+          <tr><td>Score Guide legend</td><td>None</td><td>Color-coded guide above Active Picks table</td><td>No need to guess what scores mean</td></tr>
+          <tr><td>Duplicate matrix text</td><td><code>[232t 61.6% WR] 232t 60.8% WR</code> shown twice</td><td>Single WR display per system</td><td>Cleaner Cross-System Agreement Matrix</td></tr>
+        </table>
+
+        <h4>Walk-Forward Out-of-Sample Validation</h4>
+        <p>New <code>walk_forward_validator.py</code> detects overfitting by running rolling train/test windows on historical picks. Each strategy gets a verdict: <b>VALIDATED</b>, <b>MARGINAL</b>, <b>OVERFITTED</b>, or <b>INSUFFICIENT_DATA</b>. Strategies with >15% train-to-test degradation are flagged as potential curve-fits.</p>
+        <ul>
+          <li>Rolling windows: 30-trade train, 15-trade test, 10-trade step</li>
+          <li>Computes OOS win rate, profit factor, and drift per strategy</li>
+          <li>Results saved to <code>walk_forward_results.json</code> each workflow run</li>
+          <li>Integrated into GitHub Actions workflow (<code>alpha-engine-live.yml</code>)</li>
+        </ul>
+
+        <h4>ATR Dynamic Risk Management</h4>
+        <p>New <code>dynamic_risk.py</code> replaces static TP/SL with volatility-aware exit levels and position sizing.</p>
+        <ul>
+          <li><b>ATR-based exits:</b> TP = entry +/- 2.5x ATR, SL = entry -/+ 1.5x ATR (R:R always 1.67)</li>
+          <li><b>Half-Kelly sizing:</b> Position size from win rate + avg win/loss, capped at 25% max</li>
+          <li><b>Volatility buckets:</b> ATR >5% = 0.5x risk, 3-5% = 0.75x, 1-3% = 1.0x, &lt;1% = 1.25x</li>
+          <li>Enriches every active pick with <code>dynamic_tp</code>, <code>dynamic_sl</code>, <code>kelly_fraction</code>, <code>vol_adj_size</code></li>
+        </ul>
+
+        <h4>Beta Confluence Score Design (Approved)</h4>
+        <p>Design spec approved for a 5-pillar multi-factor scoring system (0-100) to run alongside the production score. Once 50+ closed picks accumulate, the better scorer wins.</p>
+        <table>
+          <tr><th>Pillar</th><th>Points</th><th>What It Measures</th></tr>
+          <tr><td>Technical Confluence</td><td>0-25</td><td>RSI, MACD, volume, trend alignment, multi-system agreement</td></tr>
+          <tr><td>On-Chain Support</td><td>0-20</td><td>Fear &amp; Greed, exchange flows, MVRV proxy</td></tr>
+          <tr><td>Sentiment Alignment</td><td>0-15</td><td>F&amp;G regime, LunarCrush Galaxy Score</td></tr>
+          <tr><td>Risk-Reward Quality</td><td>0-20</td><td>R:R ratio, entry room remaining, ATR-based stop quality</td></tr>
+          <tr><td>Market Structure</td><td>0-20</td><td>Regime alignment, BTC trend, volatility regime</td></tr>
+        </table>
+        <p>Also includes: 10 new research-backed strategies (65-83% expected WR), volatility-scaled TP/SL, confidence-weighted exit adjustments, and tournament elimination system.</p>
+
+        <h4>Hybrid Strategy Bonus</h4>
+        <p>Multi-signal strategies (VWAP+RSI, Hoffman+Keltner, AI+EMA, Antigravity) get a 1.15x boost on the Strategy component score, plus a visible green <b>HYBRID</b> badge on pick cards.</p>
+
+        <h4>Pages Receiving These Benefits</h4>
+        <table>
+          <tr><th>Page</th><th>What Improves</th></tr>
+          <tr><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit/" target="_blank">Audit Dashboard</a></td><td>Better pick ranking (proven systems on top), grade labels (S/A/B/C/D/F with meaning), missing TP/SL warnings, Score Guide legend, cleaner matrix, hybrid badges</td></tr>
+          <tr><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/" target="_blank">Alpha Engine Dashboard</a></td><td>Walk-forward validated strategies flagged, ATR-based dynamic TP/SL on every pick, half-Kelly position sizing</td></tr>
+          <tr><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/" target="_blank">Cross-Aggregation Monitor</a></td><td>Trust-weighted consensus voting, beta confluence scoring (when implemented), sample-size credibility in system rankings</td></tr>
+          <tr><td><a href="https://findtorontoevents.ca/riseoftheclaw.html" target="_blank">KIMI Rise of the Claw</a></td><td>Picks from KIMI properly penalized (9.3% WR = banned tier), preventing low-quality signals from reaching consensus</td></tr>
+        </table>
+
+        <h4>Why This Matters for Pick Quality</h4>
+        <p>The core problem: a 13-trade system showing 69.2% WR was ranking above a 232-trade system with 61.6% WR. Statistically, 13 trades tells you almost nothing — the confidence interval is enormous. The sample-size credibility fix means <b>the highest-scoring picks now come from systems with both high win rates AND hundreds of trades</b>. Combined with walk-forward overfitting detection and ATR-based risk management, every pick is now graded on real statistical evidence rather than small-sample luck.</p>
+      </div>
+    </div>
+
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="trading,ai,audit,alpha,strategies,scoring,quality,dashboard" data-category="trading" data-types="feature,improvement">
       <div class="update-date">Mar 16, 2026 (Session 2)</div>
       <div class="update-title">
