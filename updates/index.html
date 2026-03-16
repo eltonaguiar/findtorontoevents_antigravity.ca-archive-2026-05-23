@@ -2301,6 +2301,31 @@
           <tr><td>Systems blocked</td><td><strong>5</strong></td></tr>
         </table>
 
+        <h4>Phase 2: Institutional Quality Metrics &amp; System Hardening</h4>
+        <p>Added all 7 institutional scoring components to <a href="https://findtorontoevents.ca/audit/" target="_blank"><strong>findtorontoevents.ca/audit</strong></a>:</p>
+        <table>
+          <tr><th>Metric</th><th>ELI5</th><th>Page</th></tr>
+          <tr><td><strong>Sortino</strong></td><td>Profit vs bad volatility only &mdash; ignores good surprises</td><td><a href="https://findtorontoevents.ca/audit/" target="_blank">Audit</a> Mercury section</td></tr>
+          <tr><td><strong>Calmar</strong></td><td>Annual profit / worst dip &mdash; is the profit worth the pain?</td><td><a href="https://findtorontoevents.ca/audit/" target="_blank">Audit</a> Mercury section</td></tr>
+          <tr><td><strong>Omega</strong></td><td>Total money won / total money lost</td><td><a href="https://findtorontoevents.ca/audit/" target="_blank">Audit</a> Strategy Leaderboard</td></tr>
+          <tr><td><strong>Tail Ratio</strong></td><td>Best wins vs worst losses &mdash; are wins bigger?</td><td><a href="https://findtorontoevents.ca/audit/" target="_blank">Audit</a> Strategy Leaderboard</td></tr>
+          <tr><td><strong>CSR</strong></td><td>WR &times; AvgWin / LR &times; AvgLoss &mdash; +10% score boost if &gt;2.0</td><td><a href="https://findtorontoevents.ca/audit/" target="_blank">Audit</a> Score tooltip</td></tr>
+          <tr><td><strong>BT/FWD Corr</strong></td><td>r=-0.91: backtests are INVERSELY predictive!</td><td><a href="https://findtorontoevents.ca/audit/" target="_blank">Audit</a> Amber warning banner</td></tr>
+          <tr><td><strong>Daily Vol</strong></td><td>How bumpy daily returns are &mdash; lower = smoother ride</td><td><a href="https://findtorontoevents.ca/audit/" target="_blank">Audit</a> Mercury section</td></tr>
+        </table>
+
+        <p><strong>Real-Time Alerts</strong> on <a href="https://findtorontoevents.ca/audit/" target="_blank">Audit Dashboard</a>: Strategy degradation, herding/concentration risk, data staleness, daily loss limits. Color-coded banners (red/orange/yellow) with tab badge count.</p>
+
+        <p><strong>5-Tier Graduated Elimination</strong> on <a href="https://findtorontoevents.ca/audit/" target="_blank">Audit Dashboard</a>: S-Core (50% alloc) &rarr; A-Viable (30%) &rarr; B-Probation (15%) &rarr; C-Recovery (5%) &rarr; Eliminated (0%). Auto-promote/demote on rolling 20-trade windows.</p>
+
+        <p><strong>Regime-Dynamic Scoring</strong> via <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/" target="_blank">Cross-System Monitor</a>: ACCUMULATION boosts proven dips, MARKUP boosts momentum, DISTRIBUTION/MARKDOWN penalizes LONGs. Market cycle detected by 6 unified regime detectors.</p>
+
+        <p><strong>Multi-Source Price Confidence</strong>: All pick trackers now query Binance + Bybit + CoinGecko simultaneously, compute median consensus, flag outliers. Prevents acting on bad price data.</p>
+
+        <p><strong>Early Hatch System</strong> for <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/" target="_blank">Alpha Engine</a>: Baby strategies can graduate in 7 days (not 45) if they hit stricter quality gates (65% WR, 1.5 Sharpe, 10% DD, 1.5 PF). Keltner SOL at 64.1% is 0.9pp from hatching.</p>
+
+        <p><strong>ELI5 Tooltips</strong>: Every metric on <a href="https://findtorontoevents.ca/audit/" target="_blank">Audit Dashboard</a> now has beginner-friendly explanations. No finance degree required.</p>
+
       </div>
     </div>
 
