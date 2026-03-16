@@ -860,6 +860,7 @@ const sysLinks = {
   'agreement_alpha': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/',
   // No dashboard yet
   'incubator_fwd': null,
+  'smart_money': 'smart_money/',
 };
 
 // ── System Descriptions (for tooltips — what each system/strategy does) ──
@@ -973,6 +974,7 @@ const sysDescriptions = {
   'ai_challenge_mercury': '4 AI Challenge: Mercury. Tight-TP Precision — captures 2-3% moves quickly with tight stop losses. R4 ETH LONG TP HIT at $2135. Edge: speed and precision over magnitude.',
   'ai_challenge_predictable': '4 AI Challenge: Predictable. Highest ML Score ranking — picks the top 3 scanner BUY signals by raw ML confidence. R4 best performer at +1.84% avg. Pure data, no narrative.',
   'ai_challenge_scanner': '4 AI Challenge: Scanner. Alpha Engine ML-ranked signals entered as tournament competitor. R4 avg +2.40%. Uses bollinger_keltner_squeeze, kalman_filter, mvrv_contrarian strategies.',
+  'smart_money': 'Smart Money Intelligence — institutional equity signals. Tracks Wall Street analyst ratings, insider buying/selling (MSPR sentiment), and institutional flows for 12 major stocks (AAPL, MSFT, GOOGL, AMZN, NVDA, TSLA, META, JPM, V, JNJ, UNH, XOM). Generates BUY/SELL signals when conviction score exceeds 60 with MODERATE+ confidence.',
 };
 
 // ── Deduplication groups: systems that share underlying engines ──
@@ -2994,6 +2996,11 @@ function renderPicks() {
   if (window._scoreGateFilter) {
     activePicks = activePicks.filter(p => (p.score || 0) >= 24);
   }
+  // Auto-hide rapid_fire picks with score < 10 (v98.2: 212 picks avg score 8, pure noise)
+  activePicks = activePicks.filter(p => {
+    if ((p.source_system || '').toLowerCase() === 'rapid_fire' && (p.score || 0) < 10) return false;
+    return true;
+  });
   // Compute system-wide performance score (0-100) based on system win rate.
   function computeSystemScore(p) {
     if (!D.systems) return 0;
@@ -4495,6 +4502,7 @@ const _SYSTEM_DESCRIPTIONS = {
   'coinglass_strategies': 'CoinGlass: Derivatives data strategies using open interest, funding rates, long/short ratios, and liquidation data from CoinGlass API.',
   'cross_agg': 'Cross-System Aggregator: Meta-consensus layer. Only outputs picks where 2+ independent systems agree on symbol+direction. 59.4% WR on consensus picks.',
   'super_signals': 'Super Signals: Enhanced consensus picks where 4+ systems agree. Highest conviction tier.',
+  'smart_money': 'Smart Money Intelligence — tracks Wall Street analyst ratings, insider buying/selling, and institutional sentiment for 12 major stocks (AAPL, MSFT, GOOGL, AMZN, NVDA, TSLA, META, JPM, V, JNJ, UNH, XOM). Generates equity BUY/SELL signals based on consensus scoring.',
 };
 
 const _STRATEGY_DESCRIPTIONS = {
@@ -4519,6 +4527,7 @@ const _STRATEGY_DESCRIPTIONS = {
   'hash_ribbon_buy': 'Hash Ribbon: Miner capitulation recovery signal. When hash rate 30d SMA crosses above 60d SMA after capitulation. Edwards (2019): 78% WR.',
   'funding_rate_arbitrage': 'Funding Arbitrage: Market-neutral carry — long spot + short perps when funding is positive. Collects 19-115% annual funding yield.',
   'cross_sectional_momentum': 'Cross-Sectional Momentum: Long top-3 performers by 7-day return, short bottom-3. Liu et al. (2022 JFE), Sharpe ~2.1.',
+  'smart_money_consensus': 'Smart Money Consensus — combines analyst ratings (Strong Buy/Buy/Hold/Sell), insider MSPR sentiment, price momentum, and social sentiment into a 0-100 conviction score. Signals generated when score exceeds 60 with MODERATE+ confidence.',
 };
 
 function _buildPickReason(p) {

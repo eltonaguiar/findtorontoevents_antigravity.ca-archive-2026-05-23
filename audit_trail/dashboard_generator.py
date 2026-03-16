@@ -691,6 +691,8 @@ JSON_PICK_SOURCES = [
     ("ai_challenge_mercury",         "audit_dashboard/data/ai_challenge_mercury_active_picks.json",         None),
     ("ai_challenge_predictable",     "audit_dashboard/data/ai_challenge_predictable_active_picks.json",     None),
     ("ai_challenge_scanner",         "audit_dashboard/data/ai_challenge_scanner_active_picks.json",         None),
+    # ── Smart Money Intelligence — Wall Street analyst ratings + insider sentiment for equities ──
+    ("smart_money",                  "smart_money/data/active_picks.json",                                    None),
 ]
 
 PORTFOLIO_SOURCES = [
