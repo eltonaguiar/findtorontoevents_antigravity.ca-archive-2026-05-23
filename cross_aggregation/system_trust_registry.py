@@ -8,8 +8,17 @@ Derived from historical PnL analysis (Mar 13 2026):
 - System F: 59 trades, 52.5% WR, +41.01% PnL
 - Mercury2: 46 trades, 39.1% WR, +3.10% PnL (stale since Mar 2)
 
+Phase 1 — Dynamic Trust Tiers (Mar 16 2026):
+- Loads performance data from strategy_performance.json + closed_picks
+- Auto-computes tier from WR + closed trade count:
+    BANNED:     WR < 50% AND 30+ trades (proven losers)
+    UNTRUSTED:  WR < 50% AND 10-29 trades, or WR 50-55% AND 30+ trades
+    WATCH:      < 10 trades (insufficient data) — 0.3x weight
+    RELIABLE:   WR 55-65% AND 10+ trades — 1.0x weight
+    PROVEN:     WR > 65% AND 30+ trades — 1.5x weight
+
 Used by:
-- aggregator.py (conflict resolution + scoring)
+- aggregator.py (trust-weighted consensus + conflict resolution + scoring)
 - fc_crypto_pro.py (conflict winner selection)
 - super_signal.py (weighted votes)
 - audit dashboard (conflict annotations)
@@ -18,6 +27,10 @@ Used by:
 
 See also: data/conflict_lessons_learned.json for full rule documentation.
 """
+
+import json
+import pathlib
+from typing import Dict, Optional
 
 # Trust tiers — higher = more trusted
 TIER_PROVEN = "PROVEN"       # Forward-validated, profitable, statistically significant
@@ -361,3 +374,245 @@ def annotate_conflict_for_dashboard(symbol: str, long_systems: list[str], short_
         "long_systems": [{"name": s, "tier": get_tier(s), "weight": get_vote_weight(s)} for s in long_systems],
         "short_systems": [{"name": s, "tier": get_tier(s), "weight": get_vote_weight(s)} for s in short_systems],
     }
+
+
+# ---------------------------------------------------------------------------
+# Phase 1: Dynamic Trust Tier Computation (Mar 16 2026)
+# ---------------------------------------------------------------------------
+# Loads performance data from JSON files and computes trust tiers dynamically
+# instead of relying solely on hardcoded SYSTEM_TRUST entries.
+
+_REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+# Performance data sources (checked in order)
+_PERF_SOURCES = [
+    "alpha_engine/data/strategy_performance.json",
+    "audit_trail/data/dashboard_payload.json",
+]
+
+# Closed picks paths for system-level WR computation
+_SYSTEM_CLOSED_PICKS = {
+    "mercury2":       "mercury2/data/closed_picks.json",
+    "alpha_engine":   "alpha_engine/data/closed_picks.json",
+    "battleground":   "battleground/data/closed_picks.json",
+    "claws_of_doom":  "ml_battleground/system_f_clawsofdoom/data/closed_picks.json",
+    "kimi":           "KIMI_RISEOFTHECLAW/data/closed_picks.json",
+    "crypto_ml_edge": "crypto_ml_edge/data/closed_picks.json",
+    "paper_trading":  "paper_trading/data/closed_picks.json",
+    "ml_bg_a":        "ml_battleground/system_a_filter/data/closed_picks.json",
+    "ml_bg_b":        "ml_battleground/system_b_regime/data/closed_picks.json",
+    "ml_bg_c":        "ml_battleground/system_c_deeplearn/data/closed_picks.json",
+    "coinglass_strategies": "coinglass_strategies/data/closed_picks.json",
+    "genome":         "genome/data/closed_picks.json",
+    "mega_mutation":  "genome/data/mega_mutation_closed.json",
+}
+
+# Cache for dynamic performance data (loaded once per aggregator run)
+_dynamic_perf_cache: Optional[Dict] = None
+
+
+def _compute_tier_from_stats(win_rate: float, closed_trades: int) -> str:
+    """
+    Compute trust tier from win rate and trade count.
+
+    Thresholds:
+      BANNED:     WR < 50% AND 30+ trades (statistically proven loser)
+      UNTRUSTED:  WR < 50% AND 10-29 trades, or WR 50-55% AND 30+ trades (demoted)
+      WATCH:      < 10 trades (insufficient data for any conclusion)
+      RELIABLE:   WR 55-65% AND 10+ trades
+      PROVEN:     WR > 65% AND 30+ trades
+    """
+    if closed_trades < 10:
+        return TIER_WATCH  # Insufficient data
+
+    if win_rate < 0.50:
+        if closed_trades >= 30:
+            return TIER_BANNED    # Proven loser with statistical significance — zero weight
+        return TIER_UNTRUSTED     # Likely loser, small sample — 0.3x weight
+
+    if win_rate < 0.55:
+        if closed_trades >= 30:
+            return TIER_UNTRUSTED  # Marginal, demoted weight
+        return TIER_WATCH          # Could go either way
+
+    if win_rate < 0.65:
+        return TIER_RELIABLE       # Decent performance
+
+    # WR >= 65%
+    if closed_trades >= 30:
+        return TIER_PROVEN         # Statistically significant winner
+    return TIER_RELIABLE           # Good WR but small sample
+
+
+def load_dynamic_performance() -> Dict[str, Dict]:
+    """
+    Load performance data from all available sources.
+
+    Returns dict of system_name -> {win_rate, closed_trades, total_pnl, computed_tier}.
+    Merges strategy-level data (from alpha_engine) into system-level aggregates,
+    and loads system-level closed_picks for direct WR computation.
+    """
+    global _dynamic_perf_cache
+    if _dynamic_perf_cache is not None:
+        return _dynamic_perf_cache
+
+    perf: Dict[str, Dict] = {}
+
+    # 1. Load strategy-level performance (alpha_engine strategies)
+    for src in _PERF_SOURCES:
+        src_path = _REPO_ROOT / src
+        if not src_path.exists():
+            continue
+        try:
+            data = json.loads(src_path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                for strat_name, stats in data.items():
+                    if not isinstance(stats, dict):
+                        continue
+                    wr = stats.get("win_rate", stats.get("forward_wr"))
+                    closed = stats.get("closed_picks", stats.get("closed_trades", 0))
+                    if wr is not None and closed is not None:
+                        perf[f"strategy:{strat_name}"] = {
+                            "win_rate": float(wr),
+                            "closed_trades": int(closed),
+                            "total_pnl_pct": stats.get("total_pnl_pct", stats.get("total_pnl", 0)),
+                            "source": src,
+                        }
+        except (json.JSONDecodeError, OSError):
+            continue
+
+    # 2. Load system-level closed picks for direct WR computation
+    for sys_name, rel_path in _SYSTEM_CLOSED_PICKS.items():
+        closed_path = _REPO_ROOT / rel_path
+        if not closed_path.exists():
+            continue
+        try:
+            closed_picks = json.loads(closed_path.read_text(encoding="utf-8"))
+            if not isinstance(closed_picks, list) or len(closed_picks) < 1:
+                continue
+            total = len(closed_picks)
+            wins = sum(
+                1 for c in closed_picks
+                if c.get("status", "").upper() in ("WON", "WIN", "CLOSED_TP")
+                or c.get("exit_reason", "").lower() in ("take_profit", "tp_hit")
+                or (c.get("pnl_pct", c.get("net_pnl_pct", 0)) or 0) > 0
+            )
+            wr = wins / total if total > 0 else 0
+            total_pnl = sum(float(c.get("pnl_pct", c.get("net_pnl_pct", 0)) or 0) for c in closed_picks)
+            perf[f"system:{sys_name}"] = {
+                "win_rate": round(wr, 4),
+                "closed_trades": total,
+                "total_pnl_pct": round(total_pnl, 4),
+                "source": rel_path,
+            }
+        except (json.JSONDecodeError, OSError):
+            continue
+
+    # 3. Compute dynamic tier for each entry
+    for key, stats in perf.items():
+        stats["computed_tier"] = _compute_tier_from_stats(
+            stats["win_rate"], stats["closed_trades"]
+        )
+
+    _dynamic_perf_cache = perf
+    return perf
+
+
+def get_dynamic_system_tier(system_name: str) -> Dict:
+    """
+    Get the trust tier for a system, using dynamic performance data when available.
+
+    Priority:
+      1. Dynamic performance data (from closed_picks / strategy_performance.json)
+      2. Static SYSTEM_TRUST registry (hardcoded from manual audits)
+      3. Default WATCH tier for unknown systems
+
+    Returns dict with: tier, vote_weight, multiplier, source, win_rate, closed_trades
+    """
+    canonical = normalize_system_name(system_name)
+    perf = load_dynamic_performance()
+
+    # Check dynamic system-level data first
+    sys_key = f"system:{canonical}"
+    if sys_key in perf:
+        stats = perf[sys_key]
+        computed_tier = stats["computed_tier"]
+
+        # Static registry can ONLY upgrade a dynamic BANNED to UNTRUSTED if
+        # there's a strong reason (e.g. profitable despite low WR due to R:R).
+        # Never let static override a dynamic BANNED with PROVEN/RELIABLE.
+        static = SYSTEM_TRUST.get(canonical)
+        if static and computed_tier == TIER_BANNED:
+            static_tier = static.get("tier", TIER_WATCH)
+            # Allow mercury2-style systems: low WR but profitable
+            if static_tier in (TIER_RELIABLE, TIER_PROVEN) and (static.get("total_pnl") or 0) > 0:
+                computed_tier = TIER_UNTRUSTED  # Promote from BANNED to UNTRUSTED (still demoted)
+
+        return {
+            "tier": computed_tier,
+            "vote_weight": TIER_VOTE_WEIGHTS.get(computed_tier, 1.0),
+            "multiplier": TIER_MULTIPLIERS.get(computed_tier, 1.0),
+            "source": "dynamic",
+            "win_rate": stats["win_rate"],
+            "closed_trades": stats["closed_trades"],
+            "total_pnl_pct": stats.get("total_pnl_pct", 0),
+        }
+
+    # Fall back to static registry
+    static = SYSTEM_TRUST.get(canonical)
+    if static:
+        tier = static["tier"]
+        return {
+            "tier": tier,
+            "vote_weight": TIER_VOTE_WEIGHTS.get(tier, 1.0),
+            "multiplier": TIER_MULTIPLIERS.get(tier, 1.0),
+            "source": "static_registry",
+            "win_rate": static.get("forward_wr"),
+            "closed_trades": static.get("closed_trades", 0),
+            "total_pnl_pct": static.get("total_pnl", 0),
+        }
+
+    # Unknown system: WATCH tier with low weight
+    return {
+        "tier": TIER_WATCH,
+        "vote_weight": TIER_VOTE_WEIGHTS.get(TIER_WATCH, 1.0),
+        "multiplier": TIER_MULTIPLIERS.get(TIER_WATCH, 1.0),
+        "source": "unknown_default",
+        "win_rate": None,
+        "closed_trades": 0,
+        "total_pnl_pct": 0,
+    }
+
+
+def get_dynamic_vote_weight(system_name: str) -> float:
+    """Get consensus vote weight using dynamic performance data."""
+    return get_dynamic_system_tier(system_name)["vote_weight"]
+
+
+def is_system_blocked(system_name: str) -> bool:
+    """Check if a system should be completely blocked from consensus."""
+    info = get_dynamic_system_tier(system_name)
+    return info["tier"] == TIER_BANNED
+
+
+def get_all_system_tiers() -> Dict[str, Dict]:
+    """
+    Get trust tiers for ALL known systems (for logging/dashboard).
+    Returns dict of system_name -> tier info.
+    """
+    all_systems = set(SYSTEM_TRUST.keys())
+    perf = load_dynamic_performance()
+    for key in perf:
+        if key.startswith("system:"):
+            all_systems.add(key.split(":", 1)[1])
+
+    result = {}
+    for sys_name in sorted(all_systems):
+        result[sys_name] = get_dynamic_system_tier(sys_name)
+    return result
+
+
+def reset_dynamic_cache():
+    """Reset the dynamic performance cache (call at start of each aggregator run)."""
+    global _dynamic_perf_cache
+    _dynamic_perf_cache = None

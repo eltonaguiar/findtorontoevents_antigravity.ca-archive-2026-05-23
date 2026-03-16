@@ -57,6 +57,17 @@ try:
 except ImportError:
     _HAS_CLASSIFIER = False
 
+# Dynamic trust tier system (Phase 1: demote/block weak systems)
+try:
+    from cross_aggregation.system_trust_registry import (
+        get_dynamic_system_tier, get_dynamic_vote_weight,
+        is_system_blocked, get_all_system_tiers, reset_dynamic_cache,
+        TIER_BANNED, TIER_UNTRUSTED, TIER_WATCH, TIER_PROVEN, TIER_RELIABLE,
+    )
+    _HAS_DYNAMIC_TRUST = True
+except ImportError:
+    _HAS_DYNAMIC_TRUST = False
+
 # Audit trail integration
 try:
     # Ensure repo root is on sys.path for audit_trail package
@@ -829,6 +840,46 @@ def aggregate() -> List[Dict]:
         except Exception as e:
             print(f"  [AUDIT] Failed to start run: {e}")
 
+    # ── Phase 1: Dynamic trust tier computation ──
+    # Reset cache so each run loads fresh performance data
+    _trust_tiers = {}
+    _dynamically_blocked = set()
+    _dynamically_demoted = {}  # system -> tier info
+    if _HAS_DYNAMIC_TRUST:
+        try:
+            reset_dynamic_cache()
+            _trust_tiers = get_all_system_tiers()
+
+            # Log trust tier summary
+            blocked_list = []
+            demoted_list = []
+            promoted_list = []
+            for sys_name, info in _trust_tiers.items():
+                tier = info["tier"]
+                wr = info.get("win_rate")
+                ct = info.get("closed_trades", 0)
+                wr_str = f"{wr*100:.1f}%" if wr is not None else "N/A"
+
+                if tier == TIER_BANNED:
+                    _dynamically_blocked.add(sys_name)
+                    blocked_list.append(f"{sys_name} (WR={wr_str}, {ct} trades)")
+                elif tier == TIER_UNTRUSTED:
+                    _dynamically_demoted[sys_name] = info
+                    demoted_list.append(f"{sys_name} (WR={wr_str}, {ct} trades, 0.3x vote)")
+                elif tier == TIER_PROVEN:
+                    promoted_list.append(f"{sys_name} (WR={wr_str}, {ct} trades, 2.0x vote)")
+
+            print(f"\n  [TRUST TIERS] Dynamic trust evaluation complete:")
+            if blocked_list:
+                print(f"    BLOCKED ({len(blocked_list)}): {', '.join(blocked_list)}")
+            if demoted_list:
+                print(f"    DEMOTED ({len(demoted_list)}): {', '.join(demoted_list)}")
+            if promoted_list:
+                print(f"    PROMOTED ({len(promoted_list)}): {', '.join(promoted_list)}")
+
+        except Exception as e:
+            print(f"  [TRUST TIERS] Error loading dynamic tiers, using static only: {e}")
+
     picks_by_symbol: defaultdict[str, List[Tuple[str, Dict]]] = defaultdict(list)
     system_stats = {}
 
@@ -845,12 +896,30 @@ def aggregate() -> List[Dict]:
 
         # Skip demoted systems from consensus (they still get loaded for stats)
         if sys_name in DEMOTED_SYSTEMS:
-            print(f"  [DEMOTED] {sys_name} excluded from consensus (still running for ML data)")
+            print(f"  [DEMOTED] {sys_name} excluded from consensus (static blocklist)")
             system_stats[sys_name] = 0  # Don't count their picks
             if _HAS_AUDIT and _audit_run_id:
                 try:
                     record_filter("", "", sys_name, "demoted_system",
-                                  f"{sys_name} excluded from consensus", _audit_run_id)
+                                  f"{sys_name} excluded from consensus (static)", _audit_run_id)
+                except Exception:
+                    pass
+            continue
+
+        # ── Phase 1: Dynamic trust-based blocking ──
+        # Block systems proven to be losers from performance data
+        if _HAS_DYNAMIC_TRUST and sys_name in _dynamically_blocked and sys_name not in DEMOTED_SYSTEMS:
+            tier_info = _trust_tiers.get(sys_name, {})
+            wr = tier_info.get("win_rate")
+            ct = tier_info.get("closed_trades", 0)
+            wr_str = f"{wr*100:.1f}%" if wr is not None else "N/A"
+            print(f"  [TRUST BLOCK] {sys_name} dynamically blocked — WR={wr_str}, {ct} trades, tier=BANNED")
+            system_stats[sys_name] = 0
+            if _HAS_AUDIT and _audit_run_id:
+                try:
+                    record_filter("", "", sys_name, "trust_blocked",
+                                  f"WR={wr_str}, {ct} trades, dynamically BANNED",
+                                  _audit_run_id)
                 except Exception:
                     pass
             continue
@@ -954,8 +1023,37 @@ def aggregate() -> List[Dict]:
         # They can only add weight AFTER 2+ non-confirmer systems already agree.
         long_non_confirmer = long_systems - CONFIRMER_ONLY_SYSTEMS
         short_non_confirmer = short_systems - CONFIRMER_ONLY_SYSTEMS
-        long_cnt = len(long_non_confirmer)
-        short_cnt = len(short_non_confirmer)
+
+        # ── Phase 1: Trust-weighted consensus counting (Mar 16 2026) ──
+        # Instead of equal 1-vote-per-system, each system's vote is weighted
+        # by its dynamic trust tier. PROVEN systems get 2.0 votes, UNTRUSTED
+        # get 0.3, WATCH (untested) gets 1.0, BANNED gets 0.0.
+        if _HAS_DYNAMIC_TRUST:
+            long_weighted = sum(get_dynamic_vote_weight(s) for s in long_non_confirmer)
+            short_weighted = sum(get_dynamic_vote_weight(s) for s in short_non_confirmer)
+            # Confirmer-only systems only add weight if 2+ non-confirmer systems already agree
+            long_base_count = len(long_non_confirmer)
+            short_base_count = len(short_non_confirmer)
+            if long_base_count >= CONSENSUS_THRESHOLD:
+                long_weighted += sum(get_dynamic_vote_weight(s)
+                                     for s in (long_systems & CONFIRMER_ONLY_SYSTEMS))
+            if short_base_count >= CONSENSUS_THRESHOLD:
+                short_weighted += sum(get_dynamic_vote_weight(s)
+                                      for s in (short_systems & CONFIRMER_ONLY_SYSTEMS))
+            # Use weighted count for consensus threshold check
+            # Threshold is still CONSENSUS_THRESHOLD (2), but now measured in weighted votes
+            long_cnt = long_weighted
+            short_cnt = short_weighted
+            _trust_detail = {
+                "long_weighted": round(long_weighted, 2),
+                "short_weighted": round(short_weighted, 2),
+                "long_raw": long_base_count,
+                "short_raw": short_base_count,
+            }
+        else:
+            long_cnt = len(long_non_confirmer)
+            short_cnt = len(short_non_confirmer)
+            _trust_detail = None
 
         if long_cnt >= CONSENSUS_THRESHOLD:
             chosen_dir = "LONG"
@@ -970,9 +1068,16 @@ def aggregate() -> List[Dict]:
                     "short_systems": list(short_systems),
                 })
             if _HAS_AUDIT and _audit_run_id:
+                detail = ""
+                if _trust_detail:
+                    detail = (f"weighted LONG:{_trust_detail['long_weighted']:.1f} "
+                              f"SHORT:{_trust_detail['short_weighted']:.1f} "
+                              f"(raw {_trust_detail['long_raw']}/{_trust_detail['short_raw']})")
+                else:
+                    detail = f"LONG:{long_cnt} SHORT:{short_cnt}"
                 try:
                     record_filter(symbol, "", "", "no_consensus",
-                                  f"LONG:{long_cnt} SHORT:{short_cnt} < threshold {CONSENSUS_THRESHOLD}",
+                                  f"{detail} < threshold {CONSENSUS_THRESHOLD}",
                                   _audit_run_id)
                 except Exception:
                     pass
@@ -996,7 +1101,7 @@ def aggregate() -> List[Dict]:
             if strat:
                 source_strategies[sn] = strat
 
-        # Score each agreeing system: confidence × WR × Sharpe weight
+        # Score each agreeing system: confidence × WR × Sharpe weight × trust tier
         scored = []
         system_wrs = {}
         system_sharpe_wts = {}
@@ -1013,6 +1118,13 @@ def aggregate() -> List[Dict]:
             else:
                 sharpe_wt = 0.15  # fixed neutral fallback (no portfolio data yet)
 
+            # ── Phase 1: Trust tier multiplier for scoring ──
+            # PROVEN systems get 1.5x score boost, UNTRUSTED get 0.5x penalty
+            trust_mult = 1.0
+            if _HAS_DYNAMIC_TRUST:
+                ti = get_dynamic_system_tier(sys_name)
+                trust_mult = ti.get("multiplier", 1.0)
+
             # ── Playbook boost: preferred symbols & RSI patterns ──
             playbook_adj = 0.0
             if symbol in PLAYBOOK_PREFERRED_SYMBOLS:
@@ -1022,13 +1134,14 @@ def aggregate() -> List[Dict]:
                 playbook_adj += PLAYBOOK_RSI_BOOST
             adj_conf = min(raw_conf + playbook_adj, 0.99)
 
-            # Blend: confidence × (WR component) × (Sharpe component)
-            score = adj_conf * (0.5 + 0.5 * wr_weight) * (0.5 + 2.0 * sharpe_wt)
+            # Blend: confidence × (WR component) × (Sharpe component) × trust tier
+            score = adj_conf * (0.5 + 0.5 * wr_weight) * (0.5 + 2.0 * sharpe_wt) * trust_mult
             # Build per-system confidence breakdown for transparency
             _breakdown = {
                 "base": round(raw_conf * 100, 1),
                 "wr_boost": round(max(0, (0.5 * wr_weight - 0.25)) * 100, 1),
                 "sharpe_boost": round(max(0, (2.0 * sharpe_wt - 0.3)) * 100, 1),
+                "trust_mult": round(trust_mult, 2),
                 "playbook": round(playbook_adj * 100, 1),
                 "consensus": 0,  # filled after scoring
                 "final": 0,      # filled after scoring
@@ -1093,6 +1206,34 @@ def aggregate() -> List[Dict]:
                 print(f"  [WARN] Hierarchical regime failed for {symbol}, using 1.0x: {_hier_err}",
                       file=sys.stderr)
 
+        # ── Phase 1: Per-system trust tier annotations ──
+        _system_trust_info = {}
+        if _HAS_DYNAMIC_TRUST:
+            source_set = long_systems if chosen_dir == "LONG" else short_systems
+            for s in source_set:
+                ti = get_dynamic_system_tier(s)
+                _system_trust_info[s] = {
+                    "tier": ti["tier"],
+                    "vote_weight": ti["vote_weight"],
+                    "win_rate": ti.get("win_rate"),
+                    "closed_trades": ti.get("closed_trades", 0),
+                }
+
+        # Compute agreement_count: use weighted for display, raw count for tier label
+        _agree_weighted = long_cnt if chosen_dir == "LONG" else short_cnt
+        if _trust_detail:
+            _agree_raw = _trust_detail["long_raw"] if chosen_dir == "LONG" else _trust_detail["short_raw"]
+        else:
+            _agree_raw = _agree_weighted
+
+        # Consensus tier uses weighted votes: SUPER >= 6, STRONG >= 3, else MODERATE
+        if _agree_weighted >= 6:
+            _cons_tier = "SUPER"
+        elif _agree_weighted >= 3:
+            _cons_tier = "STRONG"
+        else:
+            _cons_tier = "MODERATE"
+
         unified = {
             "symbol": symbol,
             "direction": chosen_dir,
@@ -1102,9 +1243,11 @@ def aggregate() -> List[Dict]:
             "sl": best.get("sl", best.get("stop_loss", best.get("sl_price", best.get("stopPrice", best.get("stop_price", 0))))),
             "source_systems": list(long_systems if chosen_dir == "LONG" else short_systems),
             "system_rolling_wrs": system_wrs,
-            "agreement_count": long_cnt if chosen_dir == "LONG" else short_cnt,
+            "agreement_count": round(_agree_weighted, 2),
+            "agreement_count_raw": _agree_raw,
             "total_systems": len(entries),
-            "consensus_tier": "STRONG" if (long_cnt if chosen_dir == "LONG" else short_cnt) >= 3 else "MODERATE",
+            "consensus_tier": _cons_tier,
+            "system_trust_tiers": _system_trust_info,
             "generated_at": now_iso,
             "strategy": _extract_strategy(best),
             "source_strategies": source_strategies,
@@ -1323,12 +1466,24 @@ def aggregate() -> List[Dict]:
     # Write output
     output_path = REPO_ROOT / OUTPUT_PATH
     output_path.parent.mkdir(parents=True, exist_ok=True)
+    # Build trust tier summary for output
+    _trust_summary = None
+    if _HAS_DYNAMIC_TRUST and _trust_tiers:
+        _trust_summary = {
+            "blocked_systems": sorted(_dynamically_blocked),
+            "demoted_systems": {k: {"tier": v["tier"], "win_rate": v.get("win_rate"),
+                                     "closed_trades": v.get("closed_trades", 0)}
+                                for k, v in _dynamically_demoted.items()},
+            "total_evaluated": len(_trust_tiers),
+        }
+
     output_obj = aggregated
-    if regime_data or meta_regime_data:
+    if regime_data or meta_regime_data or _trust_summary:
         output_obj = {
             "regime": regime_data,
             "meta_regime": meta_regime_data,
             "meta_regime_summary": meta_regime_summary,
+            "trust_tiers": _trust_summary,
             "consensus_picks": aggregated,
             "regime_filtered_picks": [
                 {"symbol": p["symbol"], "direction": p["direction"],
@@ -1381,8 +1536,16 @@ def aggregate() -> List[Dict]:
     print(f"{'='*60}")
     print(f"Systems loaded: {sum(1 for v in system_stats.values() if v > 0)}/{len(SYSTEMS)}")
     for sys_name, count in system_stats.items():
-        status = f"{count} picks" if count > 0 else "offline/empty"
+        tier_label = ""
+        if _HAS_DYNAMIC_TRUST and sys_name in _trust_tiers:
+            ti = _trust_tiers[sys_name]
+            tier_label = f" [{ti['tier']}]"
+        status = f"{count} picks{tier_label}" if count > 0 else f"offline/empty{tier_label}"
         print(f"  {sys_name:20s} {status}")
+    if _HAS_DYNAMIC_TRUST and _dynamically_blocked:
+        print(f"\n  [TRUST] Dynamically blocked: {len(_dynamically_blocked)} systems")
+    if _HAS_DYNAMIC_TRUST and _dynamically_demoted:
+        print(f"  [TRUST] Dynamically demoted (0.3x vote): {len(_dynamically_demoted)} systems")
     print(f"\nSymbols analyzed: {len(picks_by_symbol)}")
     print(f"Consensus picks: {pre_regime_count} (threshold >= {CONSENSUS_THRESHOLD} systems)")
     if regime_data:
