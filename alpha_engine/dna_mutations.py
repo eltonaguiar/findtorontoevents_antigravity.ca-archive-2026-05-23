@@ -673,13 +673,382 @@ def ctrend_multi_horizon(data: dict) -> list[dict]:
     return signals
 
 
+# =====================================================================
+# DNA Mutation 6: INVERSE CTREND — Buy losers, sell winners (mean reversion)
+# Original ctrend_multi_horizon had 0% WR because momentum fails in choppy
+# crypto markets. Inverse: buy the dip on weakest, short the top on strongest.
+# =====================================================================
+
+def ctrend_inverse_reversion(data: dict) -> list[dict]:
+    """Inverse CTREND: mean-reversion on multi-horizon momentum rankings.
+    Original went long strongest momentum → 0% WR.
+    This inverts: long the weakest (oversold bounce) and short the strongest (overextended)."""
+    if pd is None:
+        return []
+
+    targets = [
+        ("BTC-USD", "crypto"), ("ETH-USD", "crypto"), ("SOL-USD", "crypto"),
+        ("XRP-USD", "crypto"), ("AVAX-USD", "crypto"), ("LINK-USD", "crypto"),
+        ("DOGE-USD", "crypto"), ("DOT-USD", "crypto"), ("ADA-USD", "crypto"),
+        ("NEAR-USD", "crypto"), ("INJ-USD", "crypto"), ("TRX-USD", "crypto"),
+    ]
+
+    scores = []
+    for symbol, cat in targets:
+        df = data.get(symbol)
+        if df is None or len(df) < 95:
+            continue
+
+        close = df["Close"]
+        volume = df["Volume"]
+        high = df["High"]
+        low = df["Low"]
+
+        m7 = _momentum_score(close, volume, 7)
+        m14 = _momentum_score(close, volume, 14)
+        m30 = _momentum_score(close, volume, 30)
+        m90 = _momentum_score(close, volume, 90)
+
+        if any(np.isnan(x) for x in [m7, m14, m30, m90]):
+            continue
+
+        composite = m7 * 0.35 + m14 * 0.30 + m30 * 0.20 + m90 * 0.15
+
+        # Mean-reversion filter: RSI must confirm oversold/overbought
+        rsi_val = float(_rsi(close, 14).iloc[-1])
+
+        scores.append((symbol, cat, composite, float(close.iloc[-1]),
+                        float(_atr(high, low, close, 14).iloc[-1]), rsi_val))
+
+    if len(scores) < 4:
+        return []
+
+    scores.sort(key=lambda x: x[2], reverse=True)
+    signals = []
+
+    # INVERSE: Bottom 3 momentum = LONG candidates (oversold bounce)
+    for symbol, cat, score, current, atr14, rsi_val in scores[-3:]:
+        if atr14 <= 0:
+            continue
+        # Require RSI < 40 to confirm oversold (not just weak momentum)
+        if rsi_val > 40:
+            continue
+        tp = current + atr14 * 2.0
+        sl = current - atr14 * 1.2
+        conf = min(0.75, 0.55 + abs(score) * 0.003)
+        rr = abs(tp - current) / abs(current - sl) if abs(current - sl) > 0 else 0
+        if rr < 1.2:
+            continue
+        signals.append({
+            "strategy": "ctrend_inverse_reversion",
+            "symbol": symbol,
+            "category": cat,
+            "signal_type": "BUY",
+            "entry_price": _smart_round(current),
+            "take_profit": _smart_round(tp),
+            "stop_loss": _smart_round(sl),
+            "confidence": round(conf, 2),
+            "risk_reward": round(rr, 2),
+            "reason": (f"DNA Mutation 6: INVERSE CTREND — momentum={score:+.1f} (bottom 3), "
+                       f"RSI={rsi_val:.0f} confirms oversold. "
+                       f"Mean-reversion: weakest momentum assets bounce. "
+                       f"Original momentum strategy had 0% WR → inverse logic."),
+            "timeframe": "1d",
+            "extra": {"ctrend_score": round(score, 2), "rsi": round(rsi_val, 1),
+                      "rank": len(scores) - scores[-3:].index((symbol, cat, score, current, atr14, rsi_val))},
+            "timestamp": _now_iso(),
+        })
+
+    return signals
+
+
+# =====================================================================
+# DNA Mutation 7: CTREND RSI-filtered momentum (tighter entry than original)
+# Original fired on any positive momentum → too loose.
+# This variant requires RSI alignment + volume surge confirmation.
+# =====================================================================
+
+def ctrend_rsi_volume_filter(data: dict) -> list[dict]:
+    """CTREND with RSI + volume confirmation. Only fires when momentum
+    aligns with RSI trend AND volume is above 20-day average."""
+    if pd is None:
+        return []
+
+    targets = [
+        ("BTC-USD", "crypto"), ("ETH-USD", "crypto"), ("SOL-USD", "crypto"),
+        ("XRP-USD", "crypto"), ("AVAX-USD", "crypto"), ("LINK-USD", "crypto"),
+        ("DOGE-USD", "crypto"), ("DOT-USD", "crypto"), ("ADA-USD", "crypto"),
+        ("NEAR-USD", "crypto"), ("INJ-USD", "crypto"), ("TRX-USD", "crypto"),
+    ]
+
+    scores = []
+    for symbol, cat in targets:
+        df = data.get(symbol)
+        if df is None or len(df) < 95:
+            continue
+
+        close = df["Close"]
+        volume = df["Volume"]
+        high = df["High"]
+        low = df["Low"]
+
+        m7 = _momentum_score(close, volume, 7)
+        m14 = _momentum_score(close, volume, 14)
+        m30 = _momentum_score(close, volume, 30)
+        m90 = _momentum_score(close, volume, 90)
+
+        if any(np.isnan(x) for x in [m7, m14, m30, m90]):
+            continue
+
+        composite = m7 * 0.35 + m14 * 0.30 + m30 * 0.20 + m90 * 0.15
+        rsi_val = float(_rsi(close, 14).iloc[-1])
+
+        # Volume filter: current 5-day avg must be > 20-day avg
+        vol_5 = float(volume.iloc[-5:].mean())
+        vol_20 = float(volume.iloc[-20:].mean())
+        vol_surge = vol_5 / (vol_20 + 1e-10)
+
+        scores.append((symbol, cat, composite, float(close.iloc[-1]),
+                        float(_atr(high, low, close, 14).iloc[-1]), rsi_val, vol_surge))
+
+    if len(scores) < 4:
+        return []
+
+    scores.sort(key=lambda x: x[2], reverse=True)
+    signals = []
+
+    # Top 3 = LONG — but only if RSI 50-70 (trending, not overbought) AND volume surge
+    for symbol, cat, score, current, atr14, rsi_val, vol_surge in scores[:3]:
+        if score <= 0 or atr14 <= 0:
+            continue
+        if rsi_val < 50 or rsi_val > 70:
+            continue  # RSI must be in trending zone
+        if vol_surge < 1.1:
+            continue  # Volume must be rising
+        tp = current + atr14 * 2.5
+        sl = current - atr14 * 1.5
+        conf = min(0.80, 0.55 + abs(score) * 0.004 + (vol_surge - 1.0) * 0.1)
+        rr = abs(tp - current) / abs(current - sl) if abs(current - sl) > 0 else 0
+        if rr < 1.2:
+            continue
+        signals.append({
+            "strategy": "ctrend_rsi_volume_filter",
+            "symbol": symbol,
+            "category": cat,
+            "signal_type": "BUY",
+            "entry_price": _smart_round(current),
+            "take_profit": _smart_round(tp),
+            "stop_loss": _smart_round(sl),
+            "confidence": round(conf, 2),
+            "risk_reward": round(rr, 2),
+            "reason": (f"DNA Mutation 7: CTREND+RSI+Vol — momentum={score:+.1f} (top 3), "
+                       f"RSI={rsi_val:.0f} (trending zone 50-70), "
+                       f"Vol surge={vol_surge:.2f}x. "
+                       f"Stricter filter than original (0% WR) — requires RSI+volume confirmation."),
+            "timeframe": "1d",
+            "extra": {"ctrend_score": round(score, 2), "rsi": round(rsi_val, 1),
+                      "vol_surge": round(vol_surge, 2)},
+            "timestamp": _now_iso(),
+        })
+
+    return signals
+
+
+# =====================================================================
+# DNA Mutation 8: SEASONAL CONTRARIAN — Inverse of seasonal_factor_rotation
+# Original had 0% WR: bought above 252d SMA with positive momentum.
+# Inverse: mean-revert when price is extended from seasonal norm.
+# =====================================================================
+
+def seasonal_contrarian_reversion(data: dict) -> list[dict]:
+    """Inverse seasonal: buy when price is far BELOW 252d SMA (oversold seasonal dip),
+    sell when far ABOVE (overextended seasonal rally). Original bought high → 0% WR."""
+    if pd is None:
+        return []
+
+    targets = [
+        ("BTC-USD", "crypto"), ("ETH-USD", "crypto"), ("SOL-USD", "crypto"),
+        ("XRP-USD", "crypto"), ("AVAX-USD", "crypto"), ("LINK-USD", "crypto"),
+        ("DOGE-USD", "crypto"), ("DOT-USD", "crypto"), ("ADA-USD", "crypto"),
+        ("NEAR-USD", "crypto"), ("INJ-USD", "crypto"), ("TRX-USD", "crypto"),
+    ]
+
+    signals = []
+    for symbol, cat in targets:
+        df = data.get(symbol)
+        if df is None or len(df) < 252:
+            continue
+
+        try:
+            close = df["Close"]
+            high = df["High"]
+            low = df["Low"]
+            price = float(close.iloc[-1])
+
+            sma_252 = float(close.rolling(252).mean().iloc[-1])
+            if sma_252 <= 0 or not np.isfinite(sma_252):
+                continue
+
+            season_factor = price / sma_252
+            rsi_val = float(_rsi(close, 14).iloc[-1])
+            atr14 = float(_atr(high, low, close, 14).iloc[-1])
+            if atr14 <= 0:
+                continue
+
+            # INVERSE: Buy when price is well BELOW seasonal average + RSI oversold
+            if season_factor < 0.92 and rsi_val < 35:
+                tp = _smart_round(price + atr14 * 2.5)
+                sl = _smart_round(price - atr14 * 1.5)
+                rr = abs(tp - price) / abs(price - sl) if abs(price - sl) > 0 else 0
+                if rr < 1.2:
+                    continue
+                conf = min(0.75, 0.55 + (1.0 - season_factor) * 2)
+                signals.append({
+                    "strategy": "seasonal_contrarian_reversion",
+                    "symbol": symbol,
+                    "category": cat,
+                    "signal_type": "BUY",
+                    "entry_price": _smart_round(price),
+                    "take_profit": tp,
+                    "stop_loss": sl,
+                    "confidence": round(conf, 2),
+                    "risk_reward": round(rr, 2),
+                    "reason": (f"DNA Mutation 8: SEASONAL CONTRARIAN — "
+                               f"season_factor={season_factor:.3f} (price {(1-season_factor)*100:.1f}% below 252d SMA), "
+                               f"RSI={rsi_val:.0f} (oversold). "
+                               f"Mean-revert to seasonal norm. Original bought high → 0% WR."),
+                    "timeframe": "1d",
+                    "extra": {"season_factor": round(season_factor, 4), "rsi": round(rsi_val, 1)},
+                    "timestamp": _now_iso(),
+                })
+
+            # INVERSE: Sell when price is well ABOVE seasonal average + RSI overbought
+            elif season_factor > 1.12 and rsi_val > 70:
+                tp = _smart_round(price - atr14 * 2.5)
+                sl = _smart_round(price + atr14 * 1.5)
+                rr = abs(tp - price) / abs(sl - price) if abs(sl - price) > 0 else 0
+                if rr < 1.2:
+                    continue
+                conf = min(0.75, 0.55 + (season_factor - 1.0) * 2)
+                signals.append({
+                    "strategy": "seasonal_contrarian_reversion",
+                    "symbol": symbol,
+                    "category": cat,
+                    "signal_type": "SELL",
+                    "entry_price": _smart_round(price),
+                    "take_profit": tp,
+                    "stop_loss": sl,
+                    "confidence": round(conf, 2),
+                    "risk_reward": round(rr, 2),
+                    "reason": (f"DNA Mutation 8: SEASONAL CONTRARIAN — "
+                               f"season_factor={season_factor:.3f} (price {(season_factor-1)*100:.1f}% above 252d SMA), "
+                               f"RSI={rsi_val:.0f} (overbought). "
+                               f"Mean-revert to seasonal norm."),
+                    "timeframe": "1d",
+                    "extra": {"season_factor": round(season_factor, 4), "rsi": round(rsi_val, 1)},
+                    "timestamp": _now_iso(),
+                })
+        except Exception:
+            continue
+
+    return signals
+
+
+# =====================================================================
+# DNA Mutation 9: SEASONAL MOMENTUM STRICT — Tighter version of original
+# Original had 2% threshold → too loose. This uses 5% + volume + RSI filter.
+# =====================================================================
+
+def seasonal_momentum_strict(data: dict) -> list[dict]:
+    """Stricter seasonal momentum: requires 5%+ above/below SMA, RSI alignment,
+    AND volume confirmation. Original 2% threshold was noise."""
+    if pd is None:
+        return []
+
+    targets = [
+        ("BTC-USD", "crypto"), ("ETH-USD", "crypto"), ("SOL-USD", "crypto"),
+        ("XRP-USD", "crypto"), ("AVAX-USD", "crypto"), ("LINK-USD", "crypto"),
+        ("DOGE-USD", "crypto"), ("DOT-USD", "crypto"), ("ADA-USD", "crypto"),
+        ("NEAR-USD", "crypto"), ("INJ-USD", "crypto"), ("TRX-USD", "crypto"),
+    ]
+
+    signals = []
+    for symbol, cat in targets:
+        df = data.get(symbol)
+        if df is None or len(df) < 252:
+            continue
+
+        try:
+            close = df["Close"]
+            volume = df["Volume"]
+            high = df["High"]
+            low = df["Low"]
+            price = float(close.iloc[-1])
+
+            sma_252 = float(close.rolling(252).mean().iloc[-1])
+            if sma_252 <= 0 or not np.isfinite(sma_252):
+                continue
+
+            season_factor = price / sma_252
+            rsi_val = float(_rsi(close, 14).iloc[-1])
+            atr14 = float(_atr(high, low, close, 14).iloc[-1])
+            if atr14 <= 0:
+                continue
+
+            # Volume confirmation
+            vol_5 = float(volume.iloc[-5:].mean())
+            vol_20 = float(volume.iloc[-20:].mean())
+            vol_surge = vol_5 / (vol_20 + 1e-10)
+
+            # 7d and 14d momentum must both be positive/negative
+            mom_7d = price / float(close.iloc[-7]) - 1 if len(close) >= 7 else 0
+            mom_14d = price / float(close.iloc[-14]) - 1 if len(close) >= 14 else 0
+
+            # LONG: 5%+ above SMA, RSI 55-75 (trending), both momenta positive, volume rising
+            if (season_factor > 1.05 and 55 <= rsi_val <= 75
+                    and mom_7d > 0 and mom_14d > 0 and vol_surge > 1.05):
+                tp = _smart_round(price + atr14 * 2.5)
+                sl = _smart_round(price - atr14 * 1.5)
+                rr = abs(tp - price) / abs(price - sl) if abs(price - sl) > 0 else 0
+                if rr < 1.2:
+                    continue
+                conf = min(0.75, 0.55 + (season_factor - 1.0) * 2 + (vol_surge - 1.0) * 0.1)
+                signals.append({
+                    "strategy": "seasonal_momentum_strict",
+                    "symbol": symbol,
+                    "category": cat,
+                    "signal_type": "BUY",
+                    "entry_price": _smart_round(price),
+                    "take_profit": tp,
+                    "stop_loss": sl,
+                    "confidence": round(conf, 2),
+                    "risk_reward": round(rr, 2),
+                    "reason": (f"DNA Mutation 9: SEASONAL STRICT — "
+                               f"factor={season_factor:.3f} (>{'>'}5% above SMA), "
+                               f"RSI={rsi_val:.0f}, 7d mom={mom_7d*100:.1f}%, "
+                               f"vol_surge={vol_surge:.2f}x. Tighter filter than original (0% WR)."),
+                    "timeframe": "1d",
+                    "extra": {"season_factor": round(season_factor, 4), "rsi": round(rsi_val, 1),
+                              "vol_surge": round(vol_surge, 2), "mom_7d": round(mom_7d, 4)},
+                    "timestamp": _now_iso(),
+                })
+        except Exception:
+            continue
+
+    return signals
+
+
 # ── Strategy registry for scanner import ────────────────────────────
 
 DNA_MUTATION_STRATEGIES = {
     "connors_williams_hybrid": connors_williams_hybrid,
     "tvl_weighted_momentum": tvl_weighted_momentum,
     "alphatrend_wavetrend_confluence": alphatrend_wavetrend_confluence,
-    "ctrend_multi_horizon": ctrend_multi_horizon,
+    # Original ctrend_multi_horizon KILLED (0% WR, -37% PnL) — replaced by mutations:
+    "ctrend_inverse_reversion": ctrend_inverse_reversion,
+    "ctrend_rsi_volume_filter": ctrend_rsi_volume_filter,
+    "seasonal_contrarian_reversion": seasonal_contrarian_reversion,
+    "seasonal_momentum_strict": seasonal_momentum_strict,
     # anti_consensus_contrarian needs all_signals param, wired separately in scanner
 }
 

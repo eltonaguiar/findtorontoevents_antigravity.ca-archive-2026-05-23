@@ -1204,6 +1204,153 @@ async function fetchForexPrices(picks) {
   return updated;
 }
 
+// ── Stock/ETF/Futures live price fetcher ──
+// Covers asset_class: stock, stocks, etf, penny, futures and =F symbols
+async function fetchStockPrices(picks) {
+  const stockClasses = new Set(['stock','stocks','etf','penny','futures']);
+  const stockPicks = picks.filter(p => {
+    const sym = p.symbol || '';
+    if (sym.includes('=X') || sym.endsWith('USDT') || sym.endsWith('USD') || sym.endsWith('-USD')) return false;
+    if ((p.asset_class||'').toUpperCase() === 'CRYPTO' || (p.category||'').toUpperCase() === 'CRYPTO') return false;
+    const ac = (p.asset_class||'').toLowerCase();
+    const cat = (p.category||'').toLowerCase();
+    return stockClasses.has(ac) || stockClasses.has(cat) || sym.includes('=F');
+  });
+  if (!stockPicks.length) return 0;
+
+  // Collect unique symbols
+  const symbolSet = new Set();
+  const symbolMap = {}; // API symbol -> original symbol
+  for (const p of stockPicks) {
+    const sym = p.symbol;
+    // FMP uses same format for most symbols; for =F futures, strip =F
+    const apiSym = sym.replace('=F', '');
+    symbolMap[apiSym] = sym;
+    symbolSet.add(apiSym);
+  }
+  const uniqueSymbols = [...symbolSet];
+  if (!uniqueSymbols.length) return 0;
+
+  // Fetch prices from APIs with fallback
+  let priceMap = {}; // original symbol -> price
+
+  const stockApis = [
+    {
+      name: 'FinancialModelingPrep',
+      fetch: async (syms) => {
+        const map = {};
+        // Batch in groups of 5 for free tier
+        for (let i = 0; i < syms.length; i += 5) {
+          const batch = syms.slice(i, i + 5).join(',');
+          try {
+            const r = await fetch(`https://financialmodelingprep.com/api/v3/quote-short/${batch}?apikey=demo`, {signal: AbortSignal.timeout(8000)});
+            if (!r.ok) continue;
+            const data = await r.json();
+            if (Array.isArray(data)) {
+              for (const item of data) {
+                if (item.symbol && item.price > 0) {
+                  const origSym = symbolMap[item.symbol] || item.symbol;
+                  map[origSym] = item.price;
+                }
+              }
+            }
+          } catch(e) { console.warn(`[STOCKS] FMP batch failed:`, e.message); }
+        }
+        return map;
+      }
+    },
+    {
+      name: 'AlphaVantage',
+      fetch: async (syms) => {
+        const map = {};
+        // Alpha Vantage free tier: 1 symbol at a time, 5/min limit
+        const limited = syms.slice(0, 5);
+        for (const sym of limited) {
+          try {
+            const r = await fetch(`https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol=${sym}&apikey=demo`, {signal: AbortSignal.timeout(8000)});
+            if (!r.ok) continue;
+            const data = await r.json();
+            const quote = data['Global Quote'];
+            if (quote && quote['05. price']) {
+              const price = parseFloat(quote['05. price']);
+              if (price > 0) {
+                const origSym = symbolMap[sym] || sym;
+                map[origSym] = price;
+              }
+            }
+          } catch(e) { console.warn(`[STOCKS] AlphaVantage failed for ${sym}:`, e.message); }
+        }
+        return map;
+      }
+    }
+  ];
+
+  for (const api of stockApis) {
+    try {
+      priceMap = await api.fetch(uniqueSymbols);
+      if (Object.keys(priceMap).length > 0) {
+        console.log(`[STOCKS] Got ${Object.keys(priceMap).length} prices from ${api.name}`);
+        break;
+      }
+    } catch(e) {
+      console.warn(`[STOCKS] ${api.name} failed:`, e.message);
+    }
+  }
+
+  if (!Object.keys(priceMap).length) return 0;
+
+  // Apply prices to picks (same PnL pattern as fetchForexPrices)
+  let updated = 0;
+  for (const p of stockPicks) {
+    const livePrice = priceMap[p.symbol];
+    if (!livePrice) continue;
+    const entry = parseFloat(p.entry_price) || 0;
+    if (!entry) continue;
+
+    p._livePrice = livePrice;
+    p.current_price = livePrice;
+    if (p.direction === 'SHORT' || p.direction === 'SELL') {
+      p.pnl_pct = parseFloat(((entry - livePrice) / entry * 100).toFixed(4));
+    } else {
+      p.pnl_pct = parseFloat(((livePrice - entry) / entry * 100).toFixed(4));
+    }
+    if (Math.abs(p.pnl_pct) > 500) { p.pnl_flagged = true; p.pnl_pct = null; continue; }
+    const tp = parseFloat(p.take_profit), sl = parseFloat(p.stop_loss);
+    if (tp && sl && entry) {
+      const tpDist = Math.abs(tp - entry), slDist = Math.abs(sl - entry);
+      const total = tpDist + slDist;
+      if (total > 0) {
+        if (p.direction === 'SHORT' || p.direction === 'SELL') {
+          const progress = (entry - livePrice) / (entry - tp);
+          p.tp_remaining_pct = parseFloat(Math.max(0, Math.min(100, (1 - progress) * 100)).toFixed(1));
+          const slProgress = (livePrice - entry) / (sl - entry);
+          p.sl_remaining_pct = parseFloat(Math.max(0, Math.min(100, (1 - slProgress) * 100)).toFixed(1));
+          p.price_position = parseFloat(((entry - livePrice) / total * 100 + slDist/total*100).toFixed(1));
+        } else {
+          const progress = (livePrice - entry) / (tp - entry);
+          p.tp_remaining_pct = parseFloat(Math.max(0, Math.min(100, (1 - progress) * 100)).toFixed(1));
+          const slProgress = (entry - livePrice) / (entry - sl);
+          p.sl_remaining_pct = parseFloat(Math.max(0, Math.min(100, (1 - slProgress) * 100)).toFixed(1));
+          p.price_position = parseFloat(((livePrice - sl) / total * 100).toFixed(1));
+        }
+      }
+    }
+    // TP/SL breach detection
+    if (tp && entry) {
+      if (p.direction === 'SHORT' || p.direction === 'SELL') {
+        if (livePrice <= tp * 1.001) p._resolved_live = 'TP_HIT';
+        else if (sl && livePrice >= sl * 0.999) p._resolved_live = 'SL_HIT';
+      } else {
+        if (livePrice >= tp * 0.999) p._resolved_live = 'TP_HIT';
+        else if (sl && livePrice <= sl * 1.001) p._resolved_live = 'SL_HIT';
+      }
+    }
+    updated++;
+  }
+  console.log(`[STOCKS] Updated ${updated}/${stockPicks.length} stock/ETF picks with live prices`);
+  return updated;
+}
+
 async function fetchLivePrices(isAutoRefresh) {
   const picks = D.picks?.active || [];
   if (!picks.length) return;
@@ -1213,6 +1360,11 @@ async function fetchLivePrices(isAutoRefresh) {
   try {
     nonCryptoUpdated = await fetchForexPrices(picks);
   } catch(e) { console.warn('[FOREX] fetch failed:', e.message); }
+
+  // Fetch stock/ETF/futures prices (dedicated API)
+  try {
+    nonCryptoUpdated += await fetchStockPrices(picks);
+  } catch(e) { console.warn('[STOCKS] fetch failed:', e.message); }
 
   // Apply server-side prices for stock/ETF picks (no free browser API)
   for (const p of picks) {
@@ -2704,8 +2856,15 @@ function computeScore(p) {
   }
   breakdown.forward = Math.max(0, Math.min(100, fwdScore));
 
-  // 5. Consensus (15%) — maps to Criteria 5 (Market Regime: multi-system agreement)
-  const agree = (p.agreement_count ?? 0);
+  // 5. Consensus (15%) — maps to Criteria 5 (multi-system/strategy agreement)
+  let agree = (p.agreement_count ?? 0);
+  // Fallback: use confluence from alpha_engine (multiple strategies agreeing on same symbol)
+  if (agree === 0) {
+    const confStrats = p.confluence_strategies || [];
+    const convergence = p.convergence ?? 0;
+    if (confStrats.length >= 1) agree = confStrats.length;
+    else if (convergence >= 1) agree = convergence;
+  }
   breakdown.consensus = Math.min(100, agree * 35);
 
   // 6. No-conflict bonus (10%) — maps to Criteria 5 (directional consensus)
@@ -3001,6 +3160,13 @@ function renderPicks() {
     if ((p.source_system || '').toLowerCase() === 'rapid_fire' && (p.score || 0) < 10) return false;
     return true;
   });
+  // Hide TP HIT picks by default (not active entries) — user can toggle with button
+  if (!window._showTpHitPicks) {
+    activePicks = activePicks.filter(p => {
+      if (p._resolved_live === 'TP_HIT' || p.status === 'TP_HIT' || p.outcome === 'TP_HIT') return false;
+      return true;
+    });
+  }
   // Compute system-wide performance score (0-100) based on system win rate.
   function computeSystemScore(p) {
     if (!D.systems) return 0;
@@ -3326,7 +3492,13 @@ function renderPicks() {
     : `LONGs performing well (median ${_displayPnl}%). Trending bullish.`;
   const regimeBanner = `<div style="background:${regimeColor}15;border:1px solid ${regimeColor}55;border-radius:8px;padding:8px 14px;margin-bottom:12px;display:flex;align-items:center;gap:8px;font-size:13px"><span style="font-size:16px">${regimeIcon}</span><span style="color:${regimeColor};font-weight:600">Market Regime: ${_marketRegime}</span><span style="color:#9ca3af">— ${regimeTip}</span></div>`;
 
-  el('tab-active').innerHTML = regimeBanner + warningSection + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}</h2>` + picksTable(activePicks, activeCols);
+  // Count TP HIT picks (filtered or not) for the toggle button
+  const _tpHitCount = (D.active || []).filter(p => p._resolved_live === 'TP_HIT' || p.status === 'TP_HIT' || p.outcome === 'TP_HIT').length;
+  const _tpHitBtn = _tpHitCount > 0 ? ` <button id="btn-tp-hit-toggle" style="background:${window._showTpHitPicks ? 'linear-gradient(135deg,#22c55e,#059669)' : 'linear-gradient(135deg,#374151,#1f2937)'};color:#fff;border:none;border-radius:6px;padding:4px 12px;font-weight:600;font-size:11px;cursor:pointer;vertical-align:middle;margin-left:8px" title="Show/hide picks that already hit Take Profit. These are winners but no longer active entries.">${window._showTpHitPicks ? 'Hide' : 'Show'} TP Winners (${_tpHitCount})</button>` : '';
+  el('tab-active').innerHTML = regimeBanner + warningSection + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}${_tpHitBtn}</h2>` + picksTable(activePicks, activeCols);
+  // Wire TP HIT toggle button
+  const _tpBtn = document.getElementById('btn-tp-hit-toggle');
+  if (_tpBtn) _tpBtn.addEventListener('click', () => { window._showTpHitPicks = !window._showTpHitPicks; renderSummary(); renderPicks(); });
   el('tab-closed').innerHTML = `<h2 style="margin-bottom:12px">Recent Closed Picks (${closedPicks.length})${filterNote}</h2>` + picksTable(closedPicks, closedCols);
 
   // Wire sorting
@@ -4442,6 +4614,9 @@ el('btn-proven-picks').addEventListener('click', () => {
   renderPicks();
 });
 
+// ── TP HIT toggle — show/hide picks that already hit take profit ──
+window._showTpHitPicks = false;
+
 // ── Score Gate preset — hide noise below Score 24 (decision tree: Score>24 = WIN) ──
 window._scoreGateFilter = false;
 el('btn-score-gate').addEventListener('click', () => {
@@ -4462,6 +4637,7 @@ el('btn-score-gate').addEventListener('click', () => {
 el('btn-clear-filters').addEventListener('click', () => {
   window._provenOnlyFilter = false;
   window._scoreGateFilter = false;
+  window._showTpHitPicks = false;
   el('btn-score-gate').style.background = 'linear-gradient(135deg,#a78bfa,#7c3aed)';
   el('btn-score-gate').textContent = '🎯 Score Gate (24+)';
   ['f-asset','f-system','f-status','f-dir','f-pnl','f-conf','f-age','f-tp-rem','f-sort','f-conflicts','f-timeframe'].forEach(id => {
