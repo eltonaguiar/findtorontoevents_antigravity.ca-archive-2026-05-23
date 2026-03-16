@@ -1856,7 +1856,7 @@ function picksTable(picks, cols) {
         const csrColor = b.csr != null ? (b.csr > 2 ? '#22c55e' : b.csr >= 1 ? '#eab308' : '#ef4444') : '#6b7280';
         const csrBarHtml = b.csrMult && b.csrMult !== 100 ? bar('CSR Mult', b.csrMult) : '';
         const allocTierHtml = p._allocTier ? `<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px"><span style="color:${p._allocTier.color};font-weight:700">${p._allocTier.icon} ${p._allocTier.label}</span> <span style="color:#9ca3af">| Max alloc: ${(p._allocTier.allocation_max*100).toFixed(0)}% | Score: ${(p._allocTier.score_multiplier*100).toFixed(0)}%</span><br><span style="color:#a78bfa">${p._allocTier.promotion_path.replace(/"/g,'&quot;').replace(/'/g,'&#39;')}</span></div>` : '';
-        const tooltip = `<div style="min-width:200px">${bar('Strategy',b.strategy||0)}${bar('Signal',b.signal||0)}${bar('Fresh',b.freshness||0)}${bar('Fwd Perf',b.forward||0)}${bar('Consensus',b.consensus||0)}${bar('No-conflict',b.noConflict||0)}${bar('Trust',b.trust||25)}${b.dirPenalty && b.dirPenalty !== 100 ? bar('Regime',b.dirPenalty) : ''}${b.insightMult && b.insightMult !== 100 ? bar('Insight',b.insightMult) : ''}${b.regimeAdj && b.regimeAdj !== 100 ? bar('Sentinel',b.regimeAdj) : ''}${csrBarHtml}${b.regimeLabel ? `<div style="font-size:10px;color:#a78bfa;margin:2px 0">Regime: ${b.regimeLabel}</div>` : ''}<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#9ca3af">Strategy: FWD WR ${p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1)+'%' : 'n/a'} | PF ${p.strat_fwd_pf != null ? p.strat_fwd_pf.toFixed(2) : 'n/a'} | ${p.strat_health || 'unknown'}<br>CSR: <span style="color:${csrColor};font-weight:600">${csrVal}</span> (WR\u00d7AvgWin / LR\u00d7AvgLoss)${b.csr != null ? (b.csr > 2 ? ' \u2605 Strong' : b.csr < 0.5 ? ' \u26a0 Weak' : '') : ''}<br>Consensus: ${(p.agreement_count||0)} other system${(p.agreement_count||0)!==1?'s':''} agree</div><div style="margin-top:4px;font-size:10px;color:#9ca3af">Recent PnL: ${p.recent_pnl != null ? fmtPct(p.recent_pnl) : '—'}<br>Recent Max DD: ${p.recent_max_dd != null ? fmt(p.recent_max_dd,1)+'%' : '—'}</div>${allocTierHtml}${trustHtml}${conflictHtml}${memeHtml}</div>`;
+        const tooltip = `<div style="min-width:200px">${bar('Strategy',b.strategy||0)}${bar('Signal',b.signal||0)}${bar('Fresh',b.freshness||0)}${bar('Fwd Perf',b.forward||0)}${bar('Consensus',b.consensus||0)}${bar('No-conflict',b.noConflict||0)}${bar('Trust',b.trust||25)}${b.dirPenalty && b.dirPenalty !== 100 ? bar('Regime',b.dirPenalty) : ''}${b.insightMult && b.insightMult !== 100 ? bar('Insight',b.insightMult) : ''}${b.livePnlMult && b.livePnlMult !== 100 ? bar('Live PnL',b.livePnlMult) + (b.livePnlReason ? `<div style="font-size:9px;color:#22c55e;margin:1px 4px">${b.livePnlReason}</div>` : '') : ''}${b.regimeAdj && b.regimeAdj !== 100 ? bar('Sentinel',b.regimeAdj) : ''}${csrBarHtml}${b.regimeLabel ? `<div style="font-size:10px;color:#a78bfa;margin:2px 0">Regime: ${b.regimeLabel}</div>` : ''}<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#9ca3af">Strategy: FWD WR ${p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1)+'%' : 'n/a'} | PF ${p.strat_fwd_pf != null ? p.strat_fwd_pf.toFixed(2) : 'n/a'} | ${p.strat_health || 'unknown'}<br>CSR: <span style="color:${csrColor};font-weight:600">${csrVal}</span> (WR\u00d7AvgWin / LR\u00d7AvgLoss)${b.csr != null ? (b.csr > 2 ? ' \u2605 Strong' : b.csr < 0.5 ? ' \u26a0 Weak' : '') : ''}<br>Consensus: ${(p.agreement_count||0)} other system${(p.agreement_count||0)!==1?'s':''} agree</div><div style="margin-top:4px;font-size:10px;color:#9ca3af">Recent PnL: ${p.recent_pnl != null ? fmtPct(p.recent_pnl) : '—'}<br>Recent Max DD: ${p.recent_max_dd != null ? fmt(p.recent_max_dd,1)+'%' : '—'}</div>${allocTierHtml}${trustHtml}${conflictHtml}${memeHtml}</div>`;
         // Conflict warning: coin-flip icon for contested picks + proven opposition warning
         const coinFlipWarn = ci && p._conflictInfo && p._conflictInfo.myDirCount && p._conflictInfo.opposing ? (() => { const r = p._conflictInfo.myDirCount / (p._conflictInfo.myDirCount + p._conflictInfo.opposing); return r <= 0.55 ? '<span title="\u26d4 COIN FLIP: ' + p._conflictInfo.myDirCount + ' vs ' + p._conflictInfo.opposing + ' systems — do NOT trade this" style="cursor:help;margin-left:2px;font-size:10px">\ud83c\udfb2</span>' : ''; })() : '';
         const warnIcon = ci && ci.provenOpposing > 0 ? '<span title="Proven system(s) oppose this pick!" style="cursor:help;margin-left:2px">\u26a0\ufe0f</span>' : '';
@@ -2569,7 +2569,33 @@ function computeScore(p) {
   //    crushing even PROVEN picks from 67 → 47. Now handled solely via noConflict component.
   breakdown.conflictPenalty = 100; // No separate multiplier
 
-  const adjustedTotal = Math.round(afterDecay * (dirPenalty || 1.0) * (entryDrift || 1.0) * (insightMult || 1.0) * (consensusMult || 1.0) * (regimeAdj || 1.0));
+  // 10. Live PnL momentum boost — reward picks proving themselves in real-time
+  // Picks with significant unrealized gains deserve higher scores (they're winning NOW).
+  // Without this, a pick can be +14% PnL but score 30 because the strategy was unproven at entry.
+  // Cap at 1.25x to prevent a single lucky spike from dominating the board.
+  let livePnlMult = 1.0;
+  let livePnlReason = '';
+  const livePnl = p.pnl_pct ?? p.unrealized_pnl_pct ?? 0;
+  if (livePnl >= 10) {
+    livePnlMult = 1.25; // +25% for 10%+ PnL — exceptional performance
+    livePnlReason = `+${livePnl.toFixed(1)}% PnL: exceptional, +25% boost`;
+  } else if (livePnl >= 5) {
+    livePnlMult = 1.15; // +15% for 5-10% PnL — strong performance
+    livePnlReason = `+${livePnl.toFixed(1)}% PnL: strong, +15% boost`;
+  } else if (livePnl >= 2) {
+    livePnlMult = 1.08; // +8% for 2-5% PnL — solid
+    livePnlReason = `+${livePnl.toFixed(1)}% PnL: solid, +8% boost`;
+  } else if (livePnl <= -5) {
+    livePnlMult = 0.85; // -15% for deeply underwater picks
+    livePnlReason = `${livePnl.toFixed(1)}% PnL: underwater, -15% penalty`;
+  } else if (livePnl <= -2) {
+    livePnlMult = 0.92; // -8% for moderately losing
+    livePnlReason = `${livePnl.toFixed(1)}% PnL: losing, -8% penalty`;
+  }
+  breakdown.livePnlMult = Math.round(livePnlMult * 100);
+  breakdown.livePnlReason = livePnlReason;
+
+  const adjustedTotal = Math.round(afterDecay * (dirPenalty || 1.0) * (entryDrift || 1.0) * (insightMult || 1.0) * (consensusMult || 1.0) * (regimeAdj || 1.0) * (livePnlMult || 1.0));
   breakdown.timeDecay = Math.round(timeDecay * 100);
 
   return { score: Math.max(0, Math.min(100, adjustedTotal)), breakdown };
