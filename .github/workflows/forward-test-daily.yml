@@ -55,12 +55,12 @@ jobs:
       - name: Generate forward picks
         if: steps.action.outputs.action == 'generate' || steps.action.outputs.action == 'both'
         run: python3 STOCKS/competition/forward_test.py generate
-        timeout-minutes: 5
+        timeout-minutes: 10
 
       - name: Resolve open picks
         if: steps.action.outputs.action == 'resolve' || steps.action.outputs.action == 'both'
         run: python3 STOCKS/competition/forward_test.py resolve
-        timeout-minutes: 5
+        timeout-minutes: 10
 
       - name: Print status
         run: python3 STOCKS/competition/forward_test.py status
