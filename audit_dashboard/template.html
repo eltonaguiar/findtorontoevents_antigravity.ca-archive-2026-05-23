@@ -2115,7 +2115,9 @@ function computeScore(p) {
 
   // 3. Freshness (15%) — maps to Criteria 10 (Signal Delivery: real-time/near-real-time)
   const age = p.age_hours ?? 999;
-  breakdown.freshness = Math.round(Math.max(0, Math.min(100, age <= 1 ? 100 : age <= 4 ? 85 : age <= 12 ? 65 : age <= 24 ? 45 : age <= 48 ? 25 : 10)));
+  // Exponential freshness decay (Grok review 2026-03-16): exp(-age/12) gives much better
+  // separation than linear steps. 1h=92, 4h=72, 12h=37, 24h=14, 48h=2.
+  breakdown.freshness = Math.round(Math.max(0, Math.min(100, 100 * Math.exp(-age / 12))));
 
   // 4. Forward Performance (15%) — maps to Criteria 1 (Verified Track Record) + 3 (Risk Metrics)
   //    Framework requires: min 100+ trades for significance, PF>1.5 good, WR 40-70% healthy range
@@ -2246,6 +2248,21 @@ function computeScore(p) {
   }
   breakdown.insightMult = Math.round(insightMult * 100);
 
+  // 9c. Consensus quality multiplier (Grok review 2026-03-16):
+  // 3+ system agreement historically 78.6% WR. Boost consensus picks, penalize solo picks.
+  // Also anti-herding: if ALL agreeing systems are the same system, no boost (Grok: "battleground herding risk")
+  let consensusMult = 1.0;
+  const agreeCt = p.agreement_count || 0;
+  const uniqueSystems = new Set((p.source_systems || []).map(s => s.replace(/_(standalone|live_signals|signal_tracking)$/, '')));
+  if (agreeCt >= 3 && uniqueSystems.size >= 2) {
+    consensusMult = 1.20; // +20% for 3+ diverse system agreement (historically 78.6% WR)
+  } else if (agreeCt >= 2 && uniqueSystems.size >= 2) {
+    consensusMult = 1.05; // +5% for 2 diverse systems
+  } else if (agreeCt <= 0 && (p.strat_fwd_trades || 0) < 20) {
+    consensusMult = 0.85; // -15% for solo unproven picks (herding/noise risk)
+  }
+  breakdown.consensusMult = Math.round(consensusMult * 100);
+
   // Time-decay multiplier: aggressively penalize stale picks so today's picks rank above yesterday's
   // 0-2h: 1.0x | 2-6h: 0.95x | 6-12h: 0.85x | 12-24h: 0.70x | 24-36h: 0.55x | 36-48h: 0.40x | 48h+: 0.25x
   const decayAge = p.age_hours ?? 999;
@@ -2259,7 +2276,7 @@ function computeScore(p) {
   //    crushing even PROVEN picks from 67 → 47. Now handled solely via noConflict component.
   breakdown.conflictPenalty = 100; // No separate multiplier
 
-  const adjustedTotal = Math.round(afterDecay * (dirPenalty || 1.0) * (entryDrift || 1.0) * (insightMult || 1.0));
+  const adjustedTotal = Math.round(afterDecay * (dirPenalty || 1.0) * (entryDrift || 1.0) * (insightMult || 1.0) * (consensusMult || 1.0));
   breakdown.timeDecay = Math.round(timeDecay * 100);
 
   return { score: Math.max(0, Math.min(100, adjustedTotal)), breakdown };
