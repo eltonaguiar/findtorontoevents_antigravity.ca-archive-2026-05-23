@@ -13,6 +13,7 @@ Gates:
   G5: Dynamic TP/SL (ATR-based replacement when static ladder detected)
   G6: Enrich: Kelly sizing + expiry timestamp
   G7: Rate cap (max 8 picks per 60-min rolling window)
+  G9: Score floor (>= 20 for LONG picks, per leak-free audit v3)
 
 State: data/freshpicks_gate_state.json (persisted via git commit in workflows)
 """
@@ -52,6 +53,8 @@ RATE_WINDOW_MIN = 60           # G7: rolling window in minutes
 REGIME_FNG_EXTREME_FEAR = 20   # G8: F&G threshold for extreme fear
 REGIME_LONG_PENALTY = 0.15     # G8: confidence penalty for LONG in extreme fear
 MIN_AGREEMENT_SANDBOX = 1      # G8: warn (not block) if agreement < 2
+SCORE_FLOOR_LONG = 20          # G9: minimum Score for LONG picks (audit v3: Score>=20 = 90% WR)
+SCORE_FLOOR_SHORT = 0          # G9: no score floor for SHORT (too few data points)
 
 # Strategies with 0% win rate (from cross_aggregation/aggregator.py audit 2026-03-02)
 BANNED_STRATEGIES = {
@@ -230,7 +233,7 @@ class FreshPicksGate:
                 pass
 
     def check(self, system: str, pick: Dict) -> GateResult:
-        """Run all 7 gates. Returns GateResult with allowed/reason/enriched pick."""
+        """Run all gates (G1-G9). Returns GateResult with allowed/reason/enriched pick."""
         symbol = pick.get("symbol", "???")
         direction = pick.get("direction", pick.get("signal", "LONG")).upper()
         entry = float(pick.get("entry_price", pick.get("price", 0)) or 0)
@@ -276,6 +279,20 @@ class FreshPicksGate:
                 if confidence < CONFIDENCE_FLOOR:
                     reason = f"G8: {regime_warning} — below floor {CONFIDENCE_FLOOR}"
                     self._log_gate(norm_sym, direction, system, strategy, "G8_REGIME", "REJECT", reason, confidence, entry)
+                    return GateResult(False, reason)
+
+        # --- G9: Score floor (leak-free audit v3 recommendation) ---
+        score_raw = pick.get("score", pick.get("Score", pick.get("pfScore", None)))
+        if score_raw is not None:
+            try:
+                score_val = float(score_raw)
+            except (ValueError, TypeError):
+                score_val = None
+            if score_val is not None:
+                floor = SCORE_FLOOR_LONG if direction in ("LONG", "BUY") else SCORE_FLOOR_SHORT
+                if floor > 0 and score_val < floor:
+                    reason = f"G9: Score {score_val:.0f} < {floor} ({direction} floor)"
+                    self._log_gate(norm_sym, direction, system, strategy, "G9_SCORE_FLOOR", "REJECT", reason, confidence, entry)
                     return GateResult(False, reason)
 
         # --- G5: Dynamic TP/SL (before G1 so fingerprint uses new levels) ---

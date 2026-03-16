@@ -141,10 +141,11 @@ MAX_STREAK_AGE_H = 72   # Ignore streaks older than 72h
 STREAK_CONF_BASE = 0.60 # Base confidence for streak = 3
 STREAK_CONF_BOOST = 0.05  # +5% per additional streak win
 STREAK_CONF_CAP = 0.92  # Never exceed this
-TP_PCT_MIN = 0.015      # Minimum 1.5% TP
+TP_PCT_MIN = 0.025      # Minimum 2.5% TP (was 1.5% — too tight, failed R:R gate)
 TP_PCT_MAX = 0.06       # Maximum 6% TP
-SL_PCT = 0.02           # 2% stop loss (tight — streak reversal means exit fast)
+SL_PCT = 0.012          # 1.2% stop loss (was 2% — made R:R < 1.5 for most signals)
 MIN_AVG_PNL = 1.5       # Minimum average PnL% per streak trade
+COOLDOWN_HOURS = 4      # Don't re-fire signal for same symbol within this window
 
 
 def _load_json(path):
@@ -252,9 +253,27 @@ def detect_streaks(closed_picks: list[dict], min_streak: int = MIN_STREAK) -> di
 
         streak_entries.reverse()  # chronological order
 
+        unique_strategies = list(set(e["strategy"] for e in streak_entries if e["strategy"]))
+
+        # Deduplicate same-timestamp trades (multiple strategies closing at same time
+        # on the same symbol count as 1 "real" momentum event, not N)
+        seen_ts = set()
+        deduped_len = 0
+        for e in streak_entries:
+            ts_key = e["ts"].isoformat()[:16]  # round to minute
+            if ts_key not in seen_ts:
+                seen_ts.add(ts_key)
+                deduped_len += 1
+
+        # If deduped streak is too short, it's just multiple strategies
+        # firing at the same time — not true sequential momentum
+        if deduped_len < min_streak:
+            continue
+
         streaks[sym] = {
             "direction": streak_dir,
             "streak_len": streak_len,
+            "deduped_len": deduped_len,  # unique time-points in streak
             "avg_pnl": round(float(avg_pnl), 4),
             "total_pnl": round(sum(streak_pnls), 4),
             "last_entry": streak_entries[-1]["entry"],
@@ -262,7 +281,8 @@ def detect_streaks(closed_picks: list[dict], min_streak: int = MIN_STREAK) -> di
             "last_ts": last_ts.isoformat(),
             "entries": [{"entry": e["entry"], "pnl": e["pnl"],
                          "ts": e["ts"].isoformat()} for e in streak_entries],
-            "strategies_involved": list(set(e["strategy"] for e in streak_entries if e["strategy"])),
+            "strategies_involved": unique_strategies,
+            "is_multi_strategy": len(unique_strategies) > 1,
         }
 
     return streaks
@@ -311,11 +331,27 @@ def generate_cyclic_signals(data: dict = None) -> list[dict]:
     # Fetch live prices with 4-API fallback chain
     _live_prices = _fetch_live_prices()
 
+    # Load active picks to avoid duplicate signals for the same streak
+    _active_syms = set()
+    _active_path = os.path.join(DATA_DIR, "active_picks.json")
+    try:
+        with open(_active_path, "r") as f:
+            _active = json.load(f)
+        for p in _active:
+            if isinstance(p, dict) and "cyclic" in str(p.get("strategy", "")).lower():
+                _active_syms.add(p.get("symbol", "").upper())
+    except (FileNotFoundError, json.JSONDecodeError):
+        pass
+
     # Generate signals for each active streak
     signals = []
     now = datetime.now(timezone.utc)
 
     for sym, streak in streaks.items():
+        # Skip if we already have an active cyclic pick for this symbol
+        if sym in _active_syms:
+            print(f"  [CYCLIC COOLDOWN] {sym}: already has active cyclic pick, skipping")
+            continue
         direction = streak["direction"]
         streak_len = streak["streak_len"]
         avg_pnl_pct = streak["avg_pnl"]
@@ -376,12 +412,13 @@ def generate_cyclic_signals(data: dict = None) -> list[dict]:
         # TP: use average PnL% of the streak, bounded
         tp_pct = max(TP_PCT_MIN, min(TP_PCT_MAX, avg_pnl_pct / 100))
 
-        # SL: tighter than normal — if streak breaks, exit fast
+        # SL: tight — if streak breaks, exit fast
+        # Must keep SL < TP to maintain R:R > 1.5 (forward validator gate)
         sl_pct = SL_PCT
         if atr and current_price > 0:
-            # Use 1.5x ATR if available, bounded to 2%
-            atr_sl = (1.5 * atr) / current_price
-            sl_pct = max(0.01, min(0.025, atr_sl))
+            # Use 1.2x ATR if available, but cap to preserve R:R
+            atr_sl = (1.2 * atr) / current_price
+            sl_pct = max(0.008, min(tp_pct * 0.6, atr_sl))  # SL never > 60% of TP
 
         if direction == "LONG":
             entry_price = current_price
@@ -630,10 +667,27 @@ def generate_cyclic_adaptive_signals(data: dict = None) -> list[dict]:
     # Fetch live prices with 4-API fallback chain
     _live_prices = _fetch_live_prices()
 
+    # Load active picks — skip symbols that already have cyclic picks
+    _active_syms = set()
+    _active_path = os.path.join(DATA_DIR, "active_picks.json")
+    try:
+        with open(_active_path, "r") as f:
+            _active = json.load(f)
+        for p in _active:
+            if isinstance(p, dict) and "cyclic" in str(p.get("strategy", "")).lower():
+                _active_syms.add(p.get("symbol", "").upper())
+    except (FileNotFoundError, json.JSONDecodeError):
+        pass
+
     signals = []
     now = datetime.now(timezone.utc)
 
     for sym, streak in streaks.items():
+        # Skip if already have active cyclic pick
+        if sym in _active_syms:
+            print(f"  [CYCLIC ADAPTIVE COOLDOWN] {sym}: already has active cyclic pick")
+            continue
+
         direction = streak["direction"]
         streak_len = streak["streak_len"]
         avg_pnl_pct = streak["avg_pnl"]
@@ -689,7 +743,8 @@ def generate_cyclic_adaptive_signals(data: dict = None) -> list[dict]:
         else:
             tp_pct = base_tp_pct
 
-        sl_pct = SL_PCT
+        # SL: keep tight to preserve R:R > 1.5 (forward validator gate)
+        sl_pct = min(SL_PCT, tp_pct * 0.6)  # SL never > 60% of TP
 
         if direction == "LONG":
             entry_price = current_price
