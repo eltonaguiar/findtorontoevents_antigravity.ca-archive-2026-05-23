@@ -2047,9 +2047,30 @@ TIER1_STRATEGIES = {
 }
 
 # Binance symbols to scan
-SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT"]
+# Expanded from 3 to 10 major cryptos (Mar 16 2026 audit: crypto_soc strategies
+# were BTC-only, missing massive multi-symbol opportunity)
+SYMBOLS = [
+    "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
+    "DOGEUSDT", "ADAUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT",
+]
+
+# ── Multi-symbol expansion (Mar 16 2026) ──
+# All 121 strategies had best_pair=BTCUSDT with only 2-3 passed_pairs.
+# Since these use generic TA indicators validated across 24 symbols originally,
+# expand all strategies to scan the full SYMBOLS universe.
+# This runs AFTER TIER1_STRATEGIES is defined (see _expand_passed_pairs below).
+def _expand_passed_pairs():
+    """Expand passed_pairs for all strategies to include major cryptos."""
+    for name, info in TIER1_STRATEGIES.items():
+        existing = set(info.get("passed_pairs", [info["best_pair"]]))
+        expanded = existing | set(SYMBOLS)
+        info["passed_pairs"] = sorted(expanded)
+
 TIMEFRAME = "1h"
 LOOKBACK_BARS = 500  # enough for any indicator
+
+# Expand all strategies to scan full symbol universe
+_expand_passed_pairs()
 
 
 # ─── Binance Data Fetcher ───
