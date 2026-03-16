@@ -980,40 +980,109 @@ const SYS_DEDUP_GROUPS = {
   'ai_challenge': ['ai_challenge_claude','ai_challenge_grok','ai_challenge_kimi_moonshot','ai_challenge_antigravity','ai_challenge_mercury','ai_challenge_predictable','ai_challenge_scanner'],
 };
 
-// ── Live Price Updater — fetches current prices and updates PnL ──
-async function fetchLivePrices() {
+// ── Live Price Updater — multi-API failover, auto-refresh every 30s ──
+const PRICE_APIS = [
+  {
+    name: 'Binance',
+    fetch: async () => {
+      const r = await fetch('https://api.binance.com/api/v3/ticker/price');
+      if (!r.ok) throw new Error(r.status);
+      const d = await r.json();
+      const m = {};
+      for (const t of d) m[t.symbol] = parseFloat(t.price);
+      return m;
+    }
+  },
+  {
+    name: 'Bybit',
+    fetch: async () => {
+      const r = await fetch('https://api.bybit.com/v5/market/tickers?category=spot');
+      if (!r.ok) throw new Error(r.status);
+      const d = await r.json();
+      const m = {};
+      for (const t of (d.result?.list || [])) m[t.symbol] = parseFloat(t.lastPrice);
+      return m;
+    }
+  },
+  {
+    name: 'CoinGecko',
+    fetch: async (symbols) => {
+      const idMap = {BTC:'bitcoin',ETH:'ethereum',SOL:'solana',XRP:'ripple',BNB:'binancecoin',
+        DOGE:'dogecoin',ADA:'cardano',AVAX:'avalanche-2',LINK:'chainlink',DOT:'polkadot',
+        NEAR:'near',HBAR:'hedera-hashgraph',OP:'optimism',MATIC:'matic-network',
+        TRX:'tron',MANA:'decentraland',SHIB:'shiba-inu',BONK:'bonk',FLOKI:'floki',
+        RENDER:'render-token',FET:'fetch-ai',UNI:'uniswap',AAVE:'aave',ARB:'arbitrum',
+        SUI:'sui',APT:'aptos',SEI:'sei-network',PEPE:'pepe',WIF:'dogwifcoin'};
+      const bases = [...new Set(symbols.map(s => s.replace(/USDT$|USD$/,'')))];
+      const ids = bases.map(b => idMap[b] || b.toLowerCase()).filter(Boolean).join(',');
+      if (!ids) return {};
+      const r = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd`);
+      if (!r.ok) throw new Error(r.status);
+      const data = await r.json();
+      const m = {};
+      for (const [id, v] of Object.entries(data)) {
+        const base = Object.entries(idMap).find(([k,v2]) => v2===id)?.[0] || id.toUpperCase();
+        m[base+'USDT'] = v.usd;
+        m[base+'USD'] = v.usd;
+      }
+      return m;
+    }
+  },
+  {
+    name: 'CryptoCompare',
+    fetch: async (symbols) => {
+      const bases = [...new Set(symbols.map(s => s.replace(/USDT$|USD$/,'')))].slice(0,30);
+      const r = await fetch(`https://min-api.cryptocompare.com/data/pricemulti?fsyms=${bases.join(',')}&tsyms=USD`);
+      if (!r.ok) throw new Error(r.status);
+      const data = await r.json();
+      const m = {};
+      for (const [base, obj] of Object.entries(data)) {
+        if (obj.USD) { m[base+'USDT'] = obj.USD; m[base+'USD'] = obj.USD; }
+      }
+      return m;
+    }
+  }
+];
+
+let _livePriceState = { api: null, lastUpdate: null, updated: 0, total: 0, errors: [] };
+
+async function fetchLivePrices(isAutoRefresh) {
   const picks = D.picks?.active || [];
   if (!picks.length) return;
-  // Collect unique crypto symbols (XXXUSDT format)
   const cryptoSyms = [...new Set(picks
     .filter(p => (p.symbol||'').endsWith('USDT') || (p.symbol||'').endsWith('USD'))
     .map(p => p.symbol.replace(/-/g,''))
   )];
   if (!cryptoSyms.length) return;
-  const priceMap = {};
-  // Try Binance first (all prices in one call)
-  try {
-    const resp = await fetch('https://api.binance.com/api/v3/ticker/price');
-    if (resp.ok) {
-      const tickers = await resp.json();
-      for (const t of tickers) priceMap[t.symbol] = parseFloat(t.price);
-    }
-  } catch(e) {}
-  // Fallback: CoinGecko for missing symbols
-  if (Object.keys(priceMap).length === 0) {
+
+  let priceMap = {};
+  let usedApi = null;
+  const errors = [];
+
+  // Try each API in order until one succeeds with data
+  for (const api of PRICE_APIS) {
     try {
-      const ids = cryptoSyms.map(s => s.replace(/USDT$/,'').replace(/USD$/,'').toLowerCase()).join(',');
-      const resp = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd`);
-      if (resp.ok) {
-        const data = await resp.json();
-        for (const [id, v] of Object.entries(data)) {
-          priceMap[id.toUpperCase() + 'USDT'] = v.usd;
-        }
+      const result = await api.fetch(cryptoSyms);
+      if (Object.keys(result).length > 0) {
+        if (!usedApi) usedApi = api.name;
+        const before = Object.keys(priceMap).length;
+        Object.assign(priceMap, result);
+        const after = Object.keys(priceMap).length;
+        if (after > before && usedApi !== api.name) usedApi += '+' + api.name;
+        const matched = cryptoSyms.filter(s => priceMap[s] || priceMap[s.replace(/USD$/,'USDT')]).length;
+        if (matched >= cryptoSyms.length * 0.8) break;
       }
-    } catch(e) {}
+    } catch(e) {
+      errors.push(`${api.name}: ${e.message}`);
+    }
   }
-  if (Object.keys(priceMap).length === 0) return;
-  // Update each pick with live price and recompute PnL
+
+  if (Object.keys(priceMap).length === 0) {
+    _livePriceState.errors = errors;
+    _updateLiveIndicator();
+    return;
+  }
+
   let updated = 0;
   for (const p of picks) {
     const sym = (p.symbol||'').replace(/-/g,'');
@@ -1022,20 +1091,14 @@ async function fetchLivePrices() {
     const entry = parseFloat(p.entry_price);
     if (!entry) continue;
     p._livePrice = livePrice;
-    // Compute PnL from live price
     if (p.direction === 'SHORT') {
       p.pnl_pct = parseFloat(((entry - livePrice) / entry * 100).toFixed(4));
     } else {
       p.pnl_pct = parseFloat(((livePrice - entry) / entry * 100).toFixed(4));
     }
-    // Cap outliers: entry price errors (e.g. wrong decimal scale) cause absurd PnL
     if (Math.abs(p.pnl_pct) > 500) {
-      p.pnl_flagged = true;
-      p.pnl_raw = p.pnl_pct;
-      p.pnl_pct = null; // exclude from aggregates
-      continue;
+      p.pnl_flagged = true; p.pnl_raw = p.pnl_pct; p.pnl_pct = null; continue;
     }
-    // Recompute TP remaining and SL remaining with live price
     const tp = parseFloat(p.take_profit), sl = parseFloat(p.stop_loss);
     if (tp && sl && entry) {
       const tpDist = Math.abs(tp - entry), slDist = Math.abs(sl - entry);
@@ -1046,58 +1109,93 @@ async function fetchLivePrices() {
           p.tp_remaining_pct = parseFloat(Math.max(0, Math.min(100, (1 - progress) * 100)).toFixed(1));
           const slProgress = (livePrice - entry) / (sl - entry);
           p.sl_remaining_pct = parseFloat(Math.max(0, Math.min(100, (1 - slProgress) * 100)).toFixed(1));
+          p.price_position = parseFloat(((entry - livePrice) / total * 100 + slDist/total*100).toFixed(1));
         } else {
           const progress = (livePrice - entry) / (tp - entry);
           p.tp_remaining_pct = parseFloat(Math.max(0, Math.min(100, (1 - progress) * 100)).toFixed(1));
           const slProgress = (entry - livePrice) / (entry - sl);
           p.sl_remaining_pct = parseFloat(Math.max(0, Math.min(100, (1 - slProgress) * 100)).toFixed(1));
-        }
-        // Price position for gauge (0=SL, 100=TP)
-        if (p.direction === 'SHORT') {
-          p.price_position = parseFloat(((entry - livePrice) / total * 100 + slDist/total*100).toFixed(1));
-        } else {
           p.price_position = parseFloat(((livePrice - sl) / total * 100).toFixed(1));
         }
       }
     }
     updated++;
   }
+
+  _livePriceState = { api: usedApi, lastUpdate: new Date(), updated, total: picks.length, errors };
+
   if (updated > 0) {
-    // Recompute summary stats from live-updated active picks
-    const f = typeof getFilters === 'function' ? getFilters() : {};
-    const livePicks = picks.filter(p => p._livePrice).filter(p => typeof matchFilter === 'function' ? matchFilter(p, f) : true);
-    const activePnls = livePicks.map(p => p.pnl_pct || 0);
-    if (activePnls.length > 0) {
-      const avgActivePnl = activePnls.reduce((a,b) => a+b, 0) / activePnls.length;
-      const positiveCount = activePnls.filter(p => p > 0).length;
-      const negativeCount = activePnls.filter(p => p <= 0).length;
-      // Add live active PnL card to summary
-      const summaryEl = el('summary-cards');
-      if (summaryEl) {
-        const liveCard = document.createElement('div');
-        liveCard.className = 'stat-card';
-        liveCard.innerHTML = `<div class="label">Active PnL (Live) <span style="color:#22c55e;font-size:9px">\u26a1</span></div><div class="value ${avgActivePnl >= 0 ? 'positive' : 'negative'}">${avgActivePnl >= 0 ? '+' : ''}${avgActivePnl.toFixed(2)}%</div><div class="sub-detail">${livePicks.length} picks with live prices</div><div class="card-tip">Average unrealized PnL across all active picks with live Binance price data. Updated every 60s. Only includes picks matched by current filters.</div>`;
-        summaryEl.appendChild(liveCard);
-        const liveSplitCard = document.createElement('div');
-        liveSplitCard.className = 'stat-card';
-        liveSplitCard.innerHTML = `<div class="label">Active W/L (Live) <span style="color:#22c55e;font-size:9px">\u26a1</span></div><div class="value">${positiveCount} / ${negativeCount}</div><div class="sub-detail">${(positiveCount/(positiveCount+negativeCount)*100).toFixed(0)}% currently green</div><div class="card-tip">Of the ${livePicks.length} live-priced picks, how many are currently profitable (green) vs underwater (red). This is a snapshot — picks can flip as prices move.</div>`;
-        summaryEl.appendChild(liveSplitCard);
+    if (!isAutoRefresh) {
+      const f = typeof getFilters === 'function' ? getFilters() : {};
+      const livePicks = picks.filter(p => p._livePrice).filter(p => typeof matchFilter === 'function' ? matchFilter(p, f) : true);
+      const activePnls = livePicks.map(p => p.pnl_pct || 0);
+      if (activePnls.length > 0) {
+        const avgActivePnl = activePnls.reduce((a,b) => a+b, 0) / activePnls.length;
+        const positiveCount = activePnls.filter(p => p > 0).length;
+        const negativeCount = activePnls.filter(p => p <= 0).length;
+        const summaryEl = el('summary-cards');
+        if (summaryEl) {
+          const liveCard = document.createElement('div');
+          liveCard.className = 'stat-card';
+          liveCard.innerHTML = `<div class="label">Active PnL (Live) <span style="color:#22c55e;font-size:9px">\u26a1</span></div><div class="value ${avgActivePnl >= 0 ? 'positive' : 'negative'}">${avgActivePnl >= 0 ? '+' : ''}${avgActivePnl.toFixed(2)}%</div><div class="sub-detail">${livePicks.length} picks with live prices</div><div class="card-tip">Average unrealized PnL across all active picks with live price data. Auto-refreshes every 30s via ${usedApi}. Only includes picks matched by current filters.</div>`;
+          summaryEl.appendChild(liveCard);
+          const liveSplitCard = document.createElement('div');
+          liveSplitCard.className = 'stat-card';
+          liveSplitCard.innerHTML = `<div class="label">Active W/L (Live) <span style="color:#22c55e;font-size:9px">\u26a1</span></div><div class="value">${positiveCount} / ${negativeCount}</div><div class="sub-detail">${(positiveCount/(positiveCount+negativeCount)*100).toFixed(0)}% currently green</div><div class="card-tip">Of the ${livePicks.length} live-priced picks, how many are currently profitable (green) vs underwater (red). This is a snapshot — picks can flip as prices move.</div>`;
+          summaryEl.appendChild(liveSplitCard);
+        }
       }
     }
-    // Show live indicator
-    const indicator = document.createElement('span');
-    indicator.id = 'live-price-indicator';
-    indicator.style.cssText = 'color:#22c55e;font-size:11px;margin-left:8px;';
-    indicator.textContent = `\u26a1 Live prices: ${updated}/${picks.length} picks updated via Binance`;
-    const bar = document.querySelector('.filter-bar');
-    if (bar) bar.appendChild(indicator);
-    // Re-render all sections that show PnL data
+    _updateLiveIndicator();
     renderPicks();
     renderAgreementMatrix();
     renderOverview();
     renderLeaderboard();
   }
 }
+
+function _updateLiveIndicator() {
+  let ind = document.getElementById('live-price-indicator');
+  if (!ind) {
+    ind = document.createElement('div');
+    ind.id = 'live-price-indicator';
+    ind.style.cssText = 'font-size:11px;padding:6px 12px;background:linear-gradient(135deg,#0d1117cc,#161b22cc);border:1px solid #30363d;border-radius:6px;margin:8px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;';
+    const bar = document.querySelector('.filter-bar');
+    if (bar) bar.parentElement.insertBefore(ind, bar.nextSibling);
+    else document.querySelector('.header')?.appendChild(ind);
+  }
+  const s = _livePriceState;
+  if (s.errors.length > 0 && !s.api) {
+    ind.innerHTML = `<span style="color:#ef4444">\u274c All price APIs failed</span><span style="color:#666;font-size:10px">${s.errors.join(' | ')}</span>`;
+  } else {
+    const ts = s.lastUpdate ? s.lastUpdate.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'America/New_York'}) : '?';
+    const pulseDot = '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#22c55e;animation:pulse 2s infinite;margin-right:2px"></span>';
+    ind.innerHTML = `${pulseDot}<span style="color:#22c55e;font-weight:600">\u26a1 LIVE</span>`
+      + `<span style="color:#9ca3af">Prices via <strong style="color:#60a5fa">${s.api}</strong></span>`
+      + `<span style="color:#9ca3af">${s.updated}/${s.total} picks</span>`
+      + `<span style="color:#666">Updated ${ts} EST</span>`
+      + `<span style="color:#666;font-size:10px" id="price-refresh-countdown">Next: 30s</span>`
+      + (s.errors.length ? `<span style="color:#f59e0b;font-size:10px">${s.errors.join(', ')}</span>` : '');
+  }
+  if (!document.getElementById('live-pulse-css')) {
+    const style = document.createElement('style');
+    style.id = 'live-pulse-css';
+    style.textContent = '@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}';
+    document.head.appendChild(style);
+  }
+}
+
+// Auto-refresh every 30 seconds
+let _priceRefreshCountdown = 30;
+setInterval(() => {
+  _priceRefreshCountdown--;
+  const el = document.getElementById('price-refresh-countdown');
+  if (el) el.textContent = `Next: ${Math.max(0,_priceRefreshCountdown)}s`;
+  if (_priceRefreshCountdown <= 0) {
+    _priceRefreshCountdown = 30;
+    fetchLivePrices(true);
+  }
+}, 1000);
 
 // ── Performance Alerts ──
 function renderPerfAlerts() {
@@ -1888,11 +1986,10 @@ function picksTable(picks, cols) {
           : tierLabel === 'DEMOTED' ? '<span style="color:#ef4444;font-size:9px;margin-left:3px" title="'+tierReason+'">\u2716</span>'
           : tierLabel === 'UNPROVEN' ? '<span style="color:#ef4444;font-size:9px;margin-left:3px;background:rgba(239,68,54,0.15);padding:0 4px;border-radius:2px" title="'+tierReason+'">0 TRADES</span>'
           : '';
-        const wrBadge = sysData && sysData.closed_picks >= 5 ? `<span style="font-size:10px;margin-left:4px;color:${sysData.win_rate>=50?'var(--green)':'var(--red)'};">${fmt(sysData.win_rate)}%</span>` : '';
         // Style killed systems with dimmed/strikethrough text
         const nameStyle = isKilled ? 'opacity:0.5;text-decoration:line-through' : '';
         const link = sUrl ? `<a href="${sUrl}" target="_blank" style="color:var(--cyan);${nameStyle}" title="${sysTip}">${sDisp}</a>` : `<span style="${nameStyle}" title="${sysTip}">${sDisp}</span>`;
-        return `<td style="cursor:help">${link}${tierBadge}${wrBadge}</td>`;
+        return `<td style="cursor:help">${link}${tierBadge}</td>`;
       }
       if (c.key === 'timestamp') return `<td style="white-space:nowrap;font-size:11px">${toEST(v)}</td>`;
       if (c.key === 'price_position') return priceGauge(p);
@@ -3137,7 +3234,7 @@ function renderOverview() {
     const allActive = D.picks?.active || [];
     const openStatsRows = activeSystems.map(s => {
       const sysPicks = allActive.filter(p => p.source_system === s.name);
-      const withPnl = sysPicks.filter(p => p.pnl_pct != null && p.pnl_pct !== 0);
+      const withPnl = sysPicks.filter(p => p.pnl_pct != null && p.pnl_pct !== 0 && Math.abs(p.pnl_pct) <= 500);
       const avgPnl = withPnl.length > 0 ? withPnl.reduce((a, p) => a + p.pnl_pct, 0) / withPnl.length : 0;
       const winners = withPnl.filter(p => p.pnl_pct > 0).length;
       const losers = withPnl.filter(p => p.pnl_pct <= 0).length;
@@ -4849,7 +4946,7 @@ function renderAgreementMatrix() {
         if (activePicks.length) {
           let html = '<div style="margin-top:4px;border-top:1px solid var(--border);padding-top:4px;">';
           html += '<div style="font-size:10px;color:var(--text-dim);">No closed trades yet</div>';
-          const withPnl = activePicks.filter(p => p.pnl_pct != null && p.pnl_pct !== 0);
+          const withPnl = activePicks.filter(p => p.pnl_pct != null && p.pnl_pct !== 0 && Math.abs(p.pnl_pct) <= 500);
           if (withPnl.length) {
             const unrealizedPnl = withPnl.reduce((a, p) => a + (p.pnl_pct || 0), 0);
             const avgUnrealized = unrealizedPnl / withPnl.length;
@@ -4873,7 +4970,7 @@ function renderAgreementMatrix() {
     // Unrealized PnL from active picks
     if (sysName) {
       const activePicks = (D.picks?.active || []).filter(p => p.source_system === sysName);
-      const withPnl = activePicks.filter(p => p.pnl_pct != null && p.pnl_pct !== 0);
+      const withPnl = activePicks.filter(p => p.pnl_pct != null && p.pnl_pct !== 0 && Math.abs(p.pnl_pct) <= 500);
       if (withPnl.length) {
         const unrealizedPnl = withPnl.reduce((a, p) => a + (p.pnl_pct || 0), 0);
         html += '<div style="font-size:10px;color:var(--text-dim);">Unrealized: <span style="color:' + (unrealizedPnl >= 0 ? 'var(--green)' : 'var(--red)') + '">' + (unrealizedPnl >= 0 ? '+' : '') + unrealizedPnl.toFixed(1) + '%</span> (' + withPnl.length + ' open)</div>';
