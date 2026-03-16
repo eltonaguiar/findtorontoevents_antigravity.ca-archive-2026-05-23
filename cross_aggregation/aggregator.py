@@ -38,11 +38,17 @@ except ImportError:
 
 # Regime meta-router (unifies all 5 detectors into consensus + strategy-level scoring)
 try:
-    from .beta_confluence_scorer import BetaConfluenceScorer
     from cross_aggregation.regime_meta_router import get_consensus_regime, score_picks_by_regime
     _HAS_META_ROUTER = True
 except ImportError:
     _HAS_META_ROUTER = False
+
+# Beta Confluence Scorer — experimental A/B scoring (2026-03-16)
+try:
+    from cross_aggregation.beta_confluence_scorer import BetaConfluenceScorer
+    _HAS_BETA_SCORER = True
+except ImportError:
+    _HAS_BETA_SCORER = False
 
 # Portfolio Sharpe allocator (Sharpe-weighted consensus scoring)
 try:
