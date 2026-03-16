@@ -589,6 +589,28 @@ def validate_active_picks(active: list[dict]) -> tuple[list[dict], list[dict]]:
         symbol = pick["symbol"]
         df = fetch_single(symbol, TIMEFRAME, limit=5)
         if df is None or len(df) < 1:
+            # Even without a live price, enforce max-hold expiry on stale picks
+            opened_at = pick.get("timestamp")
+            if opened_at:
+                try:
+                    age_hours = (datetime.now(timezone.utc) - datetime.fromisoformat(opened_at)).total_seconds() / 3600
+                    if age_hours > MAX_HOLD_HOURS:
+                        pick.update({
+                            "exit_price": pick["entry_price"],  # unknown exit, use entry as fallback
+                            "pnl_pct": 0.0,
+                            "cost": round_trip_cost(symbol),
+                            "net_pnl_pct": round(-round_trip_cost(symbol) * 100, 4),
+                            "outcome": "loss",
+                            "exit_reason": f"expired_{int(age_hours)}h_no_price_data",
+                            "exit_time": datetime.now(timezone.utc).isoformat(),
+                            "current_price": pick["entry_price"],
+                        })
+                        newly_closed.append(pick)
+                        log.warning(f"FORCE-EXPIRED {symbol} {pick.get('signal_type','?')} "
+                                    f"after {int(age_hours)}h (no price data available)")
+                        continue
+                except (ValueError, TypeError):
+                    pass
             still_active.append(pick)
             continue
 

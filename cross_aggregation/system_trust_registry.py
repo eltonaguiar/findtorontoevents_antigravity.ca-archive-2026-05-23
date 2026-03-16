@@ -238,9 +238,9 @@ SYSTEM_TRUST = {
     "predictions": {
         "tier": TIER_BANNED,
         "forward_wr": None,
-        "total_pnl": None,
-        "closed_trades": 0,
-        "notes": "324 stale picks from weeks ago. ADA -71%, LTC -46%, SOL -35%. Inflates consensus counts.",
+        "total_pnl": 0,
+        "closed_trades": 1,
+        "notes": "Dead since Mar 2 2026. No functioning workflow. Only 1 consensus pick total. ADA -71%, LTC -46%, SOL -35% on stale picks. Banned Mar 16 2026.",
     },
 
     # --- BANNED (added 2026-03-15 audit — proven losers polluting consensus) ---
