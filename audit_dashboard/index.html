@@ -1784,7 +1784,12 @@ function sysLink(name) {
       tierInfo ? `Tier: ${tierInfo}` : 'Tier: SANDBOX'
     ].filter(Boolean).join(' | ');
     const wrColor = (sys.win_rate || 0) >= 50 ? '#22c55e' : '#ef4444';
-    tradeInfo = ` <span style="color:${wrColor};font-size:10px;opacity:0.8" title="${hoverText}">[${closed}t ${wr}]</span>`;
+    // User-friendly trade badge with clear tooltip
+    const badgeLabel = closed > 0
+      ? `${closed} trades, ${wr}`
+      : 'No closed trades yet';
+    const badgeIcon = closed >= 30 ? '\u2605' : closed > 0 ? '\u25cb' : '\u25cf';
+    tradeInfo = ` <span style="color:${wrColor};font-size:10px;opacity:0.8;cursor:help" title="${hoverText}">[${badgeLabel}]</span>`;
   }
   return (url ? `<a href="${url}" target="_blank" title="Open ${display} dashboard">${display}</a>` : display) + provenBadge + tradeInfo;
 }
@@ -2728,12 +2733,17 @@ function renderOverview() {
   `;
 
   // ── Open Forward-Trade Stats: Live P/L by System ──
+  // Sanity cap: any pick with |P/L| > 500% is likely a data error (bad entry price)
+  const PNL_SANITY_CAP = 500;
   const activeSystems = (D.systems || []).filter(s => (s.active_picks || 0) > 0 && !isBlockedSystem(s.name));
   if (activeSystems.length > 0) {
     const allActive = D.picks?.active || [];
     const openStatsRows = activeSystems.map(s => {
       const sysPicks = allActive.filter(p => p.source_system === s.name);
-      const withPnl = sysPicks.filter(p => p.pnl_pct != null && p.pnl_pct !== 0);
+      // Filter out corrupt picks (|P/L| > 500% = bad entry price, not real gains)
+      const withPnl = sysPicks.filter(p => p.pnl_pct != null && p.pnl_pct !== 0 && Math.abs(p.pnl_pct) <= PNL_SANITY_CAP);
+      const corruptCount = sysPicks.filter(p => p.pnl_pct != null && Math.abs(p.pnl_pct) > PNL_SANITY_CAP).length;
+      if (corruptCount > 0) console.warn(`[PnL Sanity] ${s.name}: ${corruptCount} picks with |P/L| > ${PNL_SANITY_CAP}% excluded (likely bad entry price)`);
       const avgPnl = withPnl.length > 0 ? withPnl.reduce((a, p) => a + p.pnl_pct, 0) / withPnl.length : 0;
       const winners = withPnl.filter(p => p.pnl_pct > 0).length;
       const losers = withPnl.filter(p => p.pnl_pct <= 0).length;
@@ -2742,6 +2752,7 @@ function renderOverview() {
       const worstPick = withPnl.length > 0 ? withPnl.reduce((worst, p) => p.pnl_pct < worst.pnl_pct ? p : worst) : null;
       return {
         name: s.name, total: sysPicks.length, withPnl: withPnl.length,
+        corruptCount,
         avgPnl, winners, losers, totalUnrealizedPnl,
         bestPick, worstPick, wr: s.win_rate
       };
@@ -2758,8 +2769,8 @@ function renderOverview() {
           <td class="num" style="color:${s.avgPnl >= 0 ? 'var(--green)' : 'var(--red)'}; font-weight:600">${s.avgPnl >= 0 ? '+' : ''}${fmt(s.avgPnl, 2)}%</td>
           <td class="num" style="color:${s.totalUnrealizedPnl >= 0 ? 'var(--green)' : 'var(--red)'}">${s.totalUnrealizedPnl >= 0 ? '+' : ''}${fmt(s.totalUnrealizedPnl, 1)}%</td>
           <td class="num">${wlRatio}</td>
-          <td style="font-size:11px">${s.bestPick ? '<span style="color:var(--green)">'+s.bestPick.symbol+' +'+fmt(s.bestPick.pnl_pct,2)+'%</span>' : '\u2014'}</td>
-          <td style="font-size:11px">${s.worstPick ? '<span style="color:var(--red)">'+s.worstPick.symbol+' '+fmt(s.worstPick.pnl_pct,2)+'%</span>' : '\u2014'}</td>
+          <td style="font-size:11px">${s.bestPick ? '<span style="color:var(--green)">'+s.bestPick.symbol+' +'+fmt(Math.min(s.bestPick.pnl_pct, PNL_SANITY_CAP),2)+'%</span>' : '\u2014'}</td>
+          <td style="font-size:11px">${s.worstPick ? '<span style="color:var(--red)">'+s.worstPick.symbol+' '+fmt(Math.max(s.worstPick.pnl_pct, -PNL_SANITY_CAP),2)+'%</span>' : '\u2014'}</td>
         </tr>`;
       }).join('');
 
@@ -2768,9 +2779,11 @@ function renderOverview() {
       const totalAll = openStatsRows.reduce((a, s) => a + s.withPnl, 0);
       const overallAvgPnl = totalAll > 0 ? openStatsRows.reduce((a, s) => a + s.totalUnrealizedPnl, 0) / totalAll : 0;
 
+      const totalCorrupt = openStatsRows.reduce((a, s) => a + (s.corruptCount || 0), 0);
       el('tab-overview').innerHTML += `
         <h2 style="margin:20px 0 4px">Open Forward-Trades: Live P/L by System</h2>
         <p style="color:var(--text-dim);font-size:12px;margin:0 0 4px">Real-time unrealized P/L for all currently open positions, grouped by source system. Shows which systems are winning RIGHT NOW.</p>
+        ${totalCorrupt > 0 ? `<div style="background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.3);padding:6px 12px;border-radius:6px;margin-bottom:8px;font-size:11px;color:#f59e0b"><strong>Data Quality:</strong> ${totalCorrupt} pick(s) excluded due to suspicious entry prices (P/L > 500%). These are likely data errors, not real gains.</div>` : ''}`
         <div style="display:flex;gap:12px;margin-bottom:10px;flex-wrap:wrap">
           <span style="font-size:12px;padding:4px 10px;background:rgba(34,197,94,0.1);border-radius:4px;color:var(--green)">\u2191 ${totalWinners} winners</span>
           <span style="font-size:12px;padding:4px 10px;background:rgba(244,67,54,0.1);border-radius:4px;color:var(--red)">\u2193 ${totalLosers} losers</span>

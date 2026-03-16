@@ -151,6 +151,18 @@ def _enrich_live_pnl(picks: list) -> list:
             pnl = ((entry - price) / entry) * 100
         else:
             pnl = ((price - entry) / entry) * 100
+
+        # Sanity check: if |P/L| > 500%, entry price is likely corrupt
+        # (e.g., stored at wrong decimal scale). Flag but don't display garbage.
+        if abs(pnl) > 500:
+            p["pnl_pct"] = None
+            p["pnl_flagged"] = True
+            p["pnl_raw"] = round(pnl, 2)
+            p["current_price"] = price
+            log.warning("PnL sanity fail: %s entry=%.6f current=%.2f pnl=%.1f%% — flagged as corrupt",
+                        p.get("symbol"), entry, price, pnl)
+            continue
+
         p["pnl_pct"] = round(pnl, 2)
         p["current_price"] = price
         updated += 1

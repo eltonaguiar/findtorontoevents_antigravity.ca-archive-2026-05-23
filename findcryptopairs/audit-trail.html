@@ -214,7 +214,7 @@
                     console.warn('API returned non-JSON (likely PHP error). Trying fallback data source...');
                     // Try GitHub-hosted data as fallback
                     try {
-                        const ghRes = await fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/audit_dashboard/data/dashboard_payload.json?t=' + Date.now());
+                        const ghRes = await fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/audit_trail/data/dashboard_payload.json?t=' + Date.now());
                         if (ghRes.ok) {
                             const ghData = await ghRes.json();
                             const activePicks = ghData.picks?.active || [];
