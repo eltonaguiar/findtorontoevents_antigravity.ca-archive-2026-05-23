@@ -838,22 +838,6 @@ def run_validation():
         except Exception as e:
             print(f"  [ELITE] Scoring failed (non-fatal): {e}")
 
-        # --- QUALITY GATE: Remove D/F grade picks (elite_score < 50) ---
-        MIN_ELITE_SCORE = 50
-        _before = len(still_active)
-        _gated = [p for p in still_active if p.get("elite_score", 100) < MIN_ELITE_SCORE and p.get("elite_score", 100) > 0]
-        if _gated:
-            still_active = [p for p in still_active if p.get("elite_score", 100) >= MIN_ELITE_SCORE or p.get("elite_score", 100) == 0]
-            _closed_all = load_closed_picks()
-            for _gp in _gated:
-                _gp["status"] = "EXPIRED"
-                _gp["exit_reason"] = "GRADE_GATE"
-                _gp["closed_at"] = _now_iso()
-                _closed_all.append(_gp)
-                print(f"  [GRADE GATE] REMOVE {_gp.get('symbol')} score={_gp.get('elite_score')} grade={_gp.get('elite_grade')}")
-            save_closed_picks(_closed_all)
-            print(f"  [GRADE GATE] Removed {len(_gated)}/{_before} sub-C picks during validation")
-
         save_active_picks(still_active)  # re-save with gate metadata + elite_score
         print(f"  [FORWARD GATE] {n_val}/{len(still_active)} active picks from validated strategies")
 
@@ -1279,33 +1263,15 @@ def run_generation():
     except Exception as e:
         print(f"  [ELITE] Scoring failed (non-fatal): {e}")
 
-    # --- QUALITY GATE: Remove D/F grade picks (elite_score < 50) ---
-    # WUSDT Grade D (score 40, kelly 0.0) cost user -$16 at 20x leverage.
-    # Picks below C grade should not appear as tradeable.
-    MIN_ELITE_SCORE = 50  # C grade minimum
-    before_gate = len(active)
-    gated_out = []
-    filtered_active = []
-    for _p in active:
-        _score = _p.get("elite_score", 100)  # default high so unscored picks pass
-        _grade = _p.get("elite_grade", "?")
-        if _score < MIN_ELITE_SCORE and _score > 0:
-            gated_out.append(_p)
-            print(f"  [GRADE GATE] REMOVE {_p.get('symbol')} {_p.get('strategy')} "
-                  f"(score={_score}, grade={_grade} — below C minimum)")
-        else:
-            filtered_active.append(_p)
-    active = filtered_active
-    if gated_out:
-        # Move gated picks to closed as EXPIRED (not tradeable quality)
-        _closed_all = load_closed_picks()
-        for _gp in gated_out:
-            _gp["status"] = "EXPIRED"
-            _gp["exit_reason"] = "GRADE_GATE"
-            _gp["closed_at"] = _now_iso()
-            _closed_all.append(_gp)
-        save_closed_picks(_closed_all)
-        print(f"  [GRADE GATE] Removed {len(gated_out)}/{before_gate} picks below grade C")
+    # --- QUALITY GATE: Log low-grade picks but do NOT remove ---
+    # v99.0 gate at score<50 was too aggressive — killed 52/60 picks,
+    # leaving dashboard empty. Scoring is handled client-side by the
+    # dashboard's Gate=Score≥24 filter. Let the user decide.
+    _low_grade = [p for p in active if isinstance(p.get("elite_score"), (int, float))
+                  and 0 < p["elite_score"] < 24]
+    if _low_grade:
+        print(f"  [GRADE INFO] {len(_low_grade)}/{len(active)} picks below score 24 "
+              f"(dashboard filter will hide these)")
 
     save_active_picks(active)
     print(f"  Opened {len(new_picks)} new picks. Total active: {len(active)}")
