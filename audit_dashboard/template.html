@@ -2350,10 +2350,12 @@ function renderPicks() {
       'multi_period_rsi_confluence_eth': {wr:60.5, trades:38, pval:null, note:'Walk-forward passed. WR improved out-of-sample.'},
       'multi_period_rsi_confluence_xrp': {wr:64.0, trades:25, pval:null, note:'64% WR, best avg PnL (+0.73%) of all strategies.'},
     };
-    // DANGER: Known losers (0% WR or walk-forward failed)
-    const KILL_STRATS = ['seasonal_factor_rotation','community_london_breakout_v2_forex','hurst_regime_adaptive','crypto_drawdown_convexity_recovery_v1'];
+    // DANGER: Known losers (0% WR on forward-tested trades)
+    const KILL_STRATS = ['seasonal_factor_rotation','community_london_breakout_v2_forex'];
+    const WARN_STRATS = {'hurst_regime_adaptive': {trades:5, note:'Only 5 trades — insufficient sample. Monitor closely.'}};
     const OVERFIT_STRATS = ['drawdown_recovery_rsi']; // 100% train -> 16.7% OOS
-    const KILL_SYSTEMS = ['crypto_winners','luxalgo_filters'];
+    const KILL_SYSTEMS = ['crypto_winners'];
+    const WEAK_SYSTEMS = {'luxalgo_filters': {wr:15.8, trades:19, note:'15.8% WR on 19 trades. Bad but non-zero. Monitor.'}};
     // ETH-specific: RSI recovery works on BTC (80% WR) but FAILS on ETH (6.2% WR)
     const ETH_TRAP = strat.includes('drawdown_recovery_rsi') && (p.symbol||'').toUpperCase().includes('ETH');
 
@@ -2377,14 +2379,24 @@ function renderPicks() {
           detail:`drawdown_recovery_rsi_eth: 61.5% WR but most wins at lower entries ($1815-$1866). Entry at $${ethEntry.toFixed(0)} is in the loss zone ($1918+). Proceed with caution.`};
       }
     } else if (KILL_STRATS.includes(strat)) {
-      p._signalInsight = {tier:'DANGER', icon:'\u2620\uFE0F', label:'Dead Strategy', color:'#ef4444',
-        detail:'0% WR on forward-tested trades. Should be disabled.'};
+      const tradeMap = {'seasonal_factor_rotation':10, 'community_london_breakout_v2_forex':6};
+      const n = tradeMap[strat] || '?';
+      p._signalInsight = {tier:'WARNING', icon:'\u26A0\uFE0F', label:'Struggling (0% WR)', color:'#f97316',
+        detail:`0% WR on ${n} forward-tested trades. Small sample but concerning. Monitor closely.`};
+    } else if (WARN_STRATS[strat]) {
+      const ws = WARN_STRATS[strat];
+      p._signalInsight = {tier:'WARNING', icon:'\u26A0\uFE0F', label:'Low Sample', color:'#f97316',
+        detail: ws.note};
     } else if (OVERFIT_STRATS.includes(strat) && !(p.symbol||'').includes('XRP')) {
       p._signalInsight = {tier:'WARNING', icon:'\u26A0\uFE0F', label:'Overfit Risk', color:'#f97316',
         detail:'Walk-forward collapsed: 100% train WR -> 16.7% OOS. Likely curve-fit. Use with caution.'};
     } else if (KILL_SYSTEMS.includes(sys)) {
       p._signalInsight = {tier:'DANGER', icon:'\u274C', label:'Failing System', color:'#ef4444',
-        detail:`${sys}: 0-16% WR across 10-19 trades. Losing money consistently.`};
+        detail:`${sys}: 0% WR across 10 trades. Losing money consistently.`};
+    } else if (WEAK_SYSTEMS[sys]) {
+      const wk = WEAK_SYSTEMS[sys];
+      p._signalInsight = {tier:'WARNING', icon:'\u26A0\uFE0F', label:'Low WR System', color:'#f97316',
+        detail:`${sys}: ${wk.wr}% WR on ${wk.trades} trades. ${wk.note}`};
     } else if (sys === 'kimi_live_signals' || (sys === 'kimi_riseoftheclaw' && agreeCt < 2)) {
       p._signalInsight = {tier:'WARNING', icon:'\uD83E\uDD1E', label:'KIMI Solo', color:'#f97316',
         detail:'KIMI standalone: 8% WR across 340 closed trades. Only trust when 3+ systems agree.'};
@@ -6239,10 +6251,14 @@ init();
       html += `<div style="font-size:11px;color:#64748b;margin-bottom:6px">Per-system signals for ${p.symbol}:</div>`;
       html += `<table style="width:100%;font-size:11px;border-collapse:collapse">
         <thead><tr style="color:#64748b;border-bottom:1px solid #1e293b">
-          <th style="text-align:left;padding:4px">System</th><th>Tier</th><th>Dir</th><th>Entry</th><th>Conf</th><th>Strategy</th><th>Trades</th><th>WR</th>
+          <th style="text-align:left;padding:4px">System</th><th>Tier</th><th>Dir</th><th>Entry</th><th>Conf</th><th>Strategy</th><th title="Strategy-specific forward-tested trade count (not system-wide)">Strat Trades</th><th title="Strategy-specific forward win rate (not system-wide). Based on closed trades for THIS strategy.">Strat WR</th>
         </tr></thead><tbody>`;
       // Include the current pick's own system first
       const curSys = getSysStats(p.source_system || '');
+      // Per-strategy WR: prefer strat_fwd_wr (enriched by generator), fallback to forward_wr on pick, then system WR
+      const pStratTrades = p.strat_fwd_trades || p.forward_trades || null;
+      const pStratWr = p.strat_fwd_wr ?? p.forward_wr ?? null;
+      const pStratWrDisplay = pStratWr != null ? `<span style="color:${pStratWr>=60?'#22c55e':pStratWr>=50?'#fbbf24':'#ef4444'};font-weight:600">${fmt(pStratWr,1)}%</span>` : (curSys ? `<span style="color:#64748b" title="System-wide WR (no strategy-specific data)">${fmt(curSys.win_rate,1)}%*</span>` : '—');
       html += `<tr style="border-bottom:1px solid #1e293b22;background:#1e293b44">
         <td style="padding:4px;font-weight:600">${sysName} <span style="font-size:9px;color:#64748b">(this pick)</span></td>
         <td style="text-align:center"><span style="color:${tierColor(tier)};font-size:10px;font-weight:600">${tier}</span></td>
@@ -6250,13 +6266,17 @@ init();
         <td style="text-align:center">$${entry>1?fmt(entry,2):fmt(entry,6)}</td>
         <td style="text-align:center">${fmt(conf,2)}</td>
         <td style="font-size:10px">${stratName}</td>
-        <td style="text-align:center">${curSys ? curSys.closed_picks || '—' : '—'}</td>
-        <td style="text-align:center">${curSys ? fmt(curSys.win_rate,1)+'%' : '—'}</td>
+        <td style="text-align:center">${pStratTrades || '—'}</td>
+        <td style="text-align:center">${pStratWrDisplay}</td>
       </tr>`;
       allRelated.slice(0, 15).forEach(r => {
         const rDir = (r.direction||'').toUpperCase();
         const rSys = getSysStats(r.source_system || '');
         const isOpposing = rDir !== dir;
+        // Per-strategy WR for related picks
+        const rStratTrades = r.strat_fwd_trades || r.forward_trades || null;
+        const rStratWr = r.strat_fwd_wr ?? r.forward_wr ?? null;
+        const rStratWrDisplay = rStratWr != null ? `<span style="color:${rStratWr>=60?'#22c55e':rStratWr>=50?'#fbbf24':'#ef4444'};font-weight:600">${fmt(rStratWr,1)}%</span>` : (rSys ? `<span style="color:#64748b" title="System-wide WR (no strategy-specific data)">${fmt(rSys.win_rate,1)}%*</span>` : '—');
         html += `<tr style="border-bottom:1px solid #1e293b22;${isOpposing?'background:#ef444410':''}">
           <td style="padding:4px">${(r.source_system||'').replace(/_/g,' ')}</td>
           <td style="text-align:center"><span style="color:${tierColor(r.trust_tier||'SANDBOX')};font-size:10px;font-weight:600">${r.trust_tier||'SANDBOX'}</span></td>
@@ -6264,8 +6284,8 @@ init();
           <td style="text-align:center">${r.entry_price ? '$'+(parseFloat(r.entry_price)>1?fmt(parseFloat(r.entry_price),2):fmt(parseFloat(r.entry_price),6)) : '—'}</td>
           <td style="text-align:center">${fmt(r.confidence,2)}</td>
           <td style="font-size:10px">${(r.strategy||'').replace(/_/g,' ')}</td>
-          <td style="text-align:center">${rSys ? rSys.closed_picks || '—' : '—'}</td>
-          <td style="text-align:center">${rSys ? fmt(rSys.win_rate,1)+'%' : '—'}</td>
+          <td style="text-align:center">${rStratTrades || '—'}</td>
+          <td style="text-align:center">${rStratWrDisplay}</td>
         </tr>`;
       });
       html += `</tbody></table>`;
