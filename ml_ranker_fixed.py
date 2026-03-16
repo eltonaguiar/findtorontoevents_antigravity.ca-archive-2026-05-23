@@ -245,21 +245,29 @@ class MLRankerFixed:
             random_state=self.random_state
         )
         
-        self.model.fit(X_train_scaled, y_train)
-        
+        # FIXED: Split training data into train (90%) and calibration (10%)
+        # to avoid calibrating on test set (data leakage).
+        cal_split = int(len(X_train_scaled) * 0.9)
+        X_train_real = X_train_scaled[:cal_split]
+        y_train_real = y_train[:cal_split]
+        X_cal = X_train_scaled[cal_split:]
+        y_cal = y_train[cal_split:]
+
+        self.model.fit(X_train_real, y_train_real)
+
         # FIXED: Evaluate with ROC-AUC (not accuracy)
-        train_proba = self.model.predict_proba(X_train_scaled)[:, 1]
+        train_proba = self.model.predict_proba(X_train_real)[:, 1]
         test_proba = self.model.predict_proba(X_test_scaled)[:, 1]
-        
-        train_auc = roc_auc_score(y_train, train_proba)
+
+        train_auc = roc_auc_score(y_train_real, train_proba)
         test_auc = roc_auc_score(y_test, test_proba)
-        
+
         # FIXED: Cross-validation with ROC-AUC
         cv_scores = cross_val_score(
-            self.model, X_train_scaled, y_train, 
+            self.model, X_train_real, y_train_real,
             cv=5, scoring='roc_auc'  # FIXED: was 'accuracy'
         )
-        
+
         # Store metrics
         self.training_metrics = {
             'train_auc': float(train_auc),
@@ -272,19 +280,20 @@ class MLRankerFixed:
             'win_rate': float(y.mean()),
             'feature_names': self.feature_names
         }
-        
+
         logger.info(f"Train AUC: {train_auc:.3f}, Test AUC: {test_auc:.3f}")
         logger.info(f"CV AUC: {cv_scores.mean():.3f} (+/- {cv_scores.std()*2:.3f})")
-        
+
         # Check for overfitting
         if train_auc - test_auc > 0.1:
             logger.warning("Possible overfitting detected (train-test gap > 0.1)")
-        
-        # FIXED: Calibrate probabilities
+
+        # FIXED: Calibrate on held-out calibration set (not test set)
+        cal_proba = self.model.predict_proba(X_cal)[:, 1]
         self.calibrator = IsotonicRegression(out_of_bounds='clip')
-        self.calibrator.fit(test_proba, y_test)
-        
-        # Test calibration
+        self.calibrator.fit(cal_proba, y_cal)
+
+        # Verify calibration quality on test set
         calibrated_proba = self.calibrator.predict(test_proba)
         calibrated_auc = roc_auc_score(y_test, calibrated_proba)
         logger.info(f"Calibrated AUC: {calibrated_auc:.3f}")
@@ -425,7 +434,7 @@ def test_ml_ranker():
         print(f"  Raw probability: {prediction['raw_probability']:.3f}")
         print(f"  Calibrated: {prediction['calibrated_probability']:.3f}")
         print(f"  Confidence: {prediction['confidence']}")
-        print(f"  Top features: {list(prediction['top_features'].keys())[:3])}")
+        print(f"  Top features: {list(prediction['top_features'].keys())[:3]}")
         
         # Save and load
         ranker.save('test_model.joblib')

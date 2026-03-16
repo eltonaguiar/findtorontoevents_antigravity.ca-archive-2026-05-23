@@ -383,12 +383,12 @@ def deflated_sharpe_ratio(
 
     # ── Step 3: Deflated Sharpe = observed minus expected-max scaled by SE ──
     # This is equation (4) in Bailey & LdP 2014:
-    #   DSR = Phi( (SR_hat - E[max(SR)] * SE) / SE )
+    #   DSR = Phi( (SR_hat - E[max(SR)]) / SE )
     # where Phi is the standard normal CDF.
     if se_sr <= 0.0:
         return 0.5
 
-    z = (observed_sharpe - expected_max_sr * se_sr) / se_sr
+    z = (observed_sharpe - expected_max_sr) / se_sr
     dsr_probability = float(sp_stats.norm.cdf(z))
 
     return dsr_probability

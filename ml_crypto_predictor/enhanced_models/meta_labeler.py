@@ -24,6 +24,7 @@ from typing import Tuple, List, Optional, Dict
 from sklearn.ensemble import GradientBoostingClassifier
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.metrics import precision_score, recall_score, f1_score
+from sklearn.model_selection import cross_val_predict, TimeSeriesSplit
 
 from .config import MODELS_DIR, RESULTS_DIR
 
@@ -59,7 +60,9 @@ def train_meta_model(
     if len(X_train) < 100 or len(X_test) < 30:
         return None
 
-    # Augment features with M1's probability (the key meta-label input)
+    # FIXED: m1_proba_train should be out-of-fold predictions (not in-sample)
+    # to avoid data leakage. The caller (model_trainer.py) now passes OOF
+    # predictions via cross_val_predict. See model_trainer.py line ~409.
     X_train_meta = np.column_stack([X_train, m1_proba_train])
     X_test_meta = np.column_stack([X_test, m1_proba_test])
 

@@ -841,10 +841,15 @@ class ModelMonitor:
 
             # Trading-specific metrics (simplified)
             # Assuming predictions are trading signals (1=buy, 0=hold/sell)
+            # NOTE: This is NOT data leakage. predictions[i-1] is the signal
+            # generated at time i-1 (using only data up to i-1). The return
+            # actuals[i] - actuals[i-1] is the outcome observed AFTER the
+            # decision, which is the correct backtest convention: decide at
+            # bar i-1, measure P&L at bar i.
             returns = []
             for i in range(1, len(predictions)):
-                if predictions[i-1] == 1:  # Buy signal
-                    # Simplified return calculation
+                if predictions[i-1] == 1:  # Buy signal at time i-1
+                    # Return realized at time i (after the decision)
                     ret = (actuals[i] - actuals[i-1]) / (actuals[i-1] + 1e-10)
                     returns.append(ret)
 

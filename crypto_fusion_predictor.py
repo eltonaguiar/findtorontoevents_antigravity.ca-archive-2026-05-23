@@ -67,8 +67,9 @@ class CryptoFusionPredictor:
             return df.tail(self.limit)
         except:
             return None
-    
-        def fetch_data(self, symbol):
+
+    def fetch_data(self, symbol):
+        """Fetch data with CSV cache to reduce API calls."""
         # Cache fetched data to local CSV to reduce API calls
         cache_path = f"cache/{symbol.replace('/', '_')}.csv"
         try:
@@ -157,8 +158,14 @@ class CryptoFusionPredictor:
             scores.append(mse)
             print(f'Validation MSE: {mse:.6f}')
 
-        # Fit final scaler on all data for production use
-        self.scaler.fit(X)
+        # Fit final scaler on last fold's training data only (no lookahead bias)
+        # This scaler is used by predict() for production inference
+        last_train_idx = list(tscv.split(X))[-1][0]
+        self.scaler.fit(X[last_train_idx])
+
+        # Retrain ensemble on last fold's scaled training data for production use
+        X_train_final = self.scaler.transform(X[last_train_idx])
+        self.ensemble.fit(X_train_final, y[last_train_idx])
 
         print(f'Average Validation MSE: {np.mean(scores):.6f}')
         print('Training complete.')

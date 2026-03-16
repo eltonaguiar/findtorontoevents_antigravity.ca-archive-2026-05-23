@@ -1,6 +1,17 @@
 # LightGBM Ensemble Layer for Crypto Prediction
 # Based on G-Research Crypto Forecasting Competition Winners
 # 1st, 2nd, 3rd place all used LightGBM with feature engineering
+#
+# WARNING: LightGBM is NOT installed — all model code uses PLACEHOLDER predictions (zeros).
+# This file is NOT production-ready. Install lightgbm and uncomment model code before use.
+
+import warnings
+warnings.warn(
+    "lightgbm_ensemble.py: Using PLACEHOLDER predictions (all zeros). "
+    "LightGBM is not installed. This file is NOT production-ready.",
+    UserWarning,
+    stacklevel=2,
+)
 
 import pandas as pd
 import numpy as np
@@ -103,7 +114,8 @@ class WalkForwardCV:
             # model.fit(X_train, y_train)
             # predictions = model.predict(X_test)
             
-            # Placeholder predictions (replace with actual model)
+            # TODO: PLACEHOLDER - NOT PRODUCTION CODE
+            # Replace with: predictions = model.predict(X_test)
             predictions = np.zeros(len(y_test))
             
             # Calculate metrics
@@ -208,7 +220,7 @@ class LightGBMEnsemble:
         # importance = dict(zip(features, model.feature_importances_))
         # self.feature_importance[symbol] = importance
         
-        # Placeholder
+        # TODO: PLACEHOLDER - NOT PRODUCTION CODE
         self.models[symbol] = None
         self.feature_importance[symbol] = {f: 1.0 for f in features}
         
@@ -227,8 +239,8 @@ class LightGBMEnsemble:
             
         X = df[features]
         
-        # predictions = self.models[symbol].predict(X)
-        # Placeholder
+        # TODO: PLACEHOLDER - NOT PRODUCTION CODE
+        # Replace with: predictions = self.models[symbol].predict(X)
         predictions = np.zeros(len(X))
         
         return pd.Series(predictions, index=df.index)

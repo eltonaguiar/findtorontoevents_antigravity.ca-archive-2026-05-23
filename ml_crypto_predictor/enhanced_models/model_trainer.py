@@ -25,7 +25,7 @@ from dataclasses import dataclass, asdict
 
 from sklearn.ensemble import RandomForestClassifier, StackingClassifier
 from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import TimeSeriesSplit
+from sklearn.model_selection import TimeSeriesSplit, cross_val_predict
 from sklearn.metrics import (
     accuracy_score, precision_score, recall_score, f1_score,
     roc_auc_score, classification_report
@@ -406,7 +406,12 @@ def train_all_variants_for_pair(
         try:
             best_variant = max(results, key=lambda v: results[v][1].roc_auc)
             best_model = results[best_variant][0]
-            m1_proba_train = best_model.predict_proba(X_train)[:, 1]
+            # FIXED: Use out-of-fold predictions for training data to avoid
+            # M1 data leakage. In-sample predict_proba is overfitted.
+            tscv = TimeSeriesSplit(n_splits=5)
+            m1_proba_train = cross_val_predict(
+                best_model, X_train, y_train, cv=tscv, method='predict_proba'
+            )[:, 1]
             m1_proba_test = best_model.predict_proba(X_test)[:, 1]
             meta_result = train_meta_model(
                 X_train, y_train, m1_proba_train,
