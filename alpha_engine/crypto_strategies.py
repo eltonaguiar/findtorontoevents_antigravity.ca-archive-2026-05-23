@@ -3688,6 +3688,13 @@ try:
 except ImportError:
     pass
 
+# Merge cross-exchange basis carry (Binance vs Bybit funding rate spread)
+try:
+    from basis_carry import BASIS_CARRY_STRATEGIES
+    CRYPTO_STRATEGIES.update(BASIS_CARRY_STRATEGIES)
+except ImportError:
+    pass
+
 # Merge quant strategies (TSMOM, Cointegrated Pairs, Blended Momentum, OI Divergence)
 try:
     from quant_strategies import QUANT_STRATEGIES

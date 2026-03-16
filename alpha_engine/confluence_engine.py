@@ -60,6 +60,7 @@ STRATEGY_TYPE = {
     "funding_rate_carry": "carry",
     "funding_rate_extreme": "carry",
     "funding_rate_arbitrage": "carry",
+    "cross_exchange_basis_carry": "carry",
     "oi_funding_squeeze": "carry",
     # On-chain
     "onchain_composite_score": "onchain",

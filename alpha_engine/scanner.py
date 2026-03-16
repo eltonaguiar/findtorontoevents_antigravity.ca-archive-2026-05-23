@@ -247,9 +247,14 @@ try:
 except ImportError:
     CNN_LITE_STRATEGIES = {}
 
+# Cascade Contrarian: OI/MCap + funding rate cascade reversal (Binance futures, 60-68% WR)
+try:
+    from cascade_contrarian import CASCADE_CONTRARIAN_STRATEGIES
+except ImportError:
+    CASCADE_CONTRARIAN_STRATEGIES = {}
 
 VERSION = "2.0"
-STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES) + len(DIVERGENCE_STRATEGIES) + len(GARCH_STRATEGIES) + len(COINTEGRATION_STRATEGIES) + len(CANDLESTICK_STRATEGIES) + len(HOFFMAN_STRATEGIES) + len(SESSION_STRATEGIES) + len(RANGE_BREAKOUT_STRATEGIES)
+STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES) + len(DIVERGENCE_STRATEGIES) + len(GARCH_STRATEGIES) + len(COINTEGRATION_STRATEGIES) + len(CANDLESTICK_STRATEGIES) + len(HOFFMAN_STRATEGIES) + len(SESSION_STRATEGIES) + len(RANGE_BREAKOUT_STRATEGIES) + len(CNN_LITE_STRATEGIES) + len(CASCADE_CONTRARIAN_STRATEGIES)
 
 
 # ---------------------------------------------------------------------------
@@ -878,6 +883,18 @@ def fetch_context_data() -> dict:
     except Exception:
         pass
 
+    # Regime Sentinel: 4-state on-chain cycle classifier (MVRV + F&G + funding)
+    if _HAS_REGIME_SENTINEL:
+        try:
+            sentinel = get_regime_sentinel()
+            context["regime_sentinel"] = sentinel
+            print(f"  Regime Sentinel: {sentinel['regime']} "
+                  f"(conf={sentinel['confidence']:.0%}, "
+                  f"risk_mult={sentinel['risk_multiplier']}x, "
+                  f"bias={sentinel['action_bias']})")
+        except Exception as e:
+            print(f"  Warning: Regime Sentinel failed: {e}")
+
     # HMM Regime data (from Regime Terminal bridge)
     hmm_regime_path = Path(__file__).parent / "data" / "hmm_regime.json"
     if hmm_regime_path.exists():
@@ -1452,6 +1469,8 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
                         if sym in vpin_scores:
                             vd = vpin_scores[sym]
                             s["vpin"] = vd["vpin"]
+                            s["ofi"] = vd.get("ofi", 0)
+                            s["ofi_abs"] = vd.get("ofi_abs", 0)
                             s["vpin_signal"] = vd["signal"]
                             s["vpin_buy_pct"] = vd["buy_pct"]
                 else:
@@ -1586,7 +1605,8 @@ def compute_position_size(
 
 
 def open_new_picks(signals: list[dict], db: SQLiteStore,
-                   market_data: dict[str, pd.DataFrame] | None = None) -> list[str]:
+                   market_data: dict[str, pd.DataFrame] | None = None,
+                   context: dict | None = None) -> list[str]:
     """Open new picks from top-ranked signals, respecting limits and risk sizing."""
     opened = []
     total_open = db.count_open_picks()
@@ -1686,6 +1706,11 @@ def open_new_picks(signals: list[dict], db: SQLiteStore,
             current_crypto_allocation=_crypto_alloc,
         )
 
+        # Apply Regime Sentinel risk multiplier to position sizing
+        sentinel_data = (context or {}).get("regime_sentinel", {})
+        sentinel_risk_mult = sentinel_data.get("risk_multiplier", 1.0)
+        allocation = round(allocation * sentinel_risk_mult, 2)
+
         # Adjust TP for transaction costs (widen target)
         raw_tp = signal.get("take_profit")
         signal_type = signal.get("signal_type", "BUY")
@@ -1757,6 +1782,14 @@ def open_new_picks(signals: list[dict], db: SQLiteStore,
                 "hmm_confidence": regime_info.get("hmm_confidence"),
                 "hmm_signal": regime_info.get("hmm_signal"),
                 "hmm_leverage": regime_info.get("hmm_leverage"),
+                # --- Regime Sentinel (4-state on-chain cycle) ---
+                "sentinel_regime": sentinel_data.get("regime"),
+                "sentinel_confidence": sentinel_data.get("confidence"),
+                "sentinel_risk_multiplier": sentinel_risk_mult,
+                "sentinel_action_bias": sentinel_data.get("action_bias"),
+                "sentinel_mvrv": (sentinel_data.get("inputs") or {}).get("mvrv"),
+                "sentinel_fng": (sentinel_data.get("inputs") or {}).get("fng"),
+                "sentinel_funding": (sentinel_data.get("inputs") or {}).get("funding_rate"),
                 # --- ML training features (persisted for retraining) ---
                 "funding_rate": signal.get("funding_rate"),
                 "orderbook_imbalance": signal.get("orderbook_imbalance"),

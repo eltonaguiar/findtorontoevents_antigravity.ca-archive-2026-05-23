@@ -702,7 +702,7 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "order_book_imbalance":             "volume",
 
     # -----------------------------------------------------------------------
-    # VPIN + LunarCrush (vpin_signal.py, lunarcrush_signal.py)
+    # VPIN + OFI + LunarCrush (vpin_signal.py, lunarcrush_signal.py)
     # -----------------------------------------------------------------------
     "vpin_informed_flow":               "volume",
     "galaxy_score_momentum":            "sentiment",
