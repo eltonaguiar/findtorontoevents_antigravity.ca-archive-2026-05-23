@@ -483,7 +483,7 @@ a:hover { text-decoration: underline; }
   <select id="f-conflicts"><option value="">Show All</option><option value="no-conflict">No Conflicts Only</option><option value="conflict-only">Conflicts Only</option></select>
   <select id="f-timeframe"><option value="">All Timeframes</option><option value="SCALP">Scalp (&lt;4h)</option><option value="INTRADAY">Intraday (4-24h)</option><option value="SWING">Swing (1-7d)</option><option value="POSITION">Position (7d+)</option></select>
   <label>Sort:</label>
-  <select id="f-sort"><option value="">Default (Time)</option><option value="score_desc">Score ↓ (Best first)</option><option value="pnl_pct_desc">PnL % ↓</option><option value="pnl_pct_asc">PnL % ↑</option><option value="confidence_desc">Confidence ↓</option><option value="tp_remaining_pct_asc">TP Remaining ↑ (closest first)</option><option value="age_hours_asc">Newest first</option><option value="age_hours_desc">Oldest first</option></select>
+  <select id="f-sort"><option value="">Default (Time)</option><option value="score_desc">Score ↓ (Best first)</option><option value="elite_score_desc">Elite Score ↓</option><option value="pnl_pct_desc">PnL % ↓</option><option value="pnl_pct_asc">PnL % ↑</option><option value="confidence_desc">Confidence ↓</option><option value="tp_remaining_pct_asc">TP Remaining ↑ (closest first)</option><option value="age_hours_asc">Newest first</option><option value="age_hours_desc">Oldest first</option></select>
   <button id="btn-best-fresh" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Best available picks — highest score, recent, good confidence">🔥 Best Picks</button>
   <button id="btn-proven-picks" style="background:linear-gradient(135deg,#22c55e,#059669);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Show only picks from PROVEN systems (battleground, alpha_engine, luxalgo, etc.) sorted by score">★ Proven Only</button>
   <button id="btn-strong-picks" style="background:linear-gradient(135deg,#4caf50,#22d3ee);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Currently profitable picks moving toward target">⚡ In Profit</button>
@@ -1622,7 +1622,9 @@ function picksTable(picks, cols) {
         const trustColor = p.trust_tier === 'PROVEN' ? '#22c55e' : p.trust_tier === 'RELIABLE' ? '#3b82f6' : p.trust_tier === 'WATCH' ? '#f59e0b' : p.trust_tier === 'UNPROVEN' ? '#ef4444' : p.trust_tier === 'SANDBOX' ? '#eab308' : '#ef4444';
         const trustHtml = `<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px"><span style="color:${trustColor};font-weight:600">${p.trust_tier || 'SANDBOX'}</span> <span style="color:#9ca3af">(${Math.round((p.trust_weight||0.25)*100)}% weight)</span><br><span style="color:#6b7280">${p.trust_reason || ''}</span></div>`;
         const memeHtml = isMeme(p.symbol) ? '<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#f59e0b"><b>MEME COIN</b> — High volatility asset. Wider price swings, thinner liquidity, vulnerable to social media sentiment. Consider: smaller position size, wider stops, faster take-profits.</div>' : '';
-        const tooltip = `<div style="min-width:200px">${bar('Strategy',b.strategy||0)}${bar('Signal',b.signal||0)}${bar('Fresh',b.freshness||0)}${bar('Fwd Perf',b.forward||0)}${bar('Consensus',b.consensus||0)}${bar('No-conflict',b.noConflict||0)}${bar('Trust',b.trust||25)}${b.dirPenalty && b.dirPenalty !== 100 ? bar('Regime',b.dirPenalty) : ''}${b.insightMult && b.insightMult !== 100 ? bar('Insight',b.insightMult) : ''}<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#9ca3af">Strategy: FWD WR ${p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1)+'%' : 'n/a'} | PF ${p.strat_fwd_pf != null ? p.strat_fwd_pf.toFixed(2) : 'n/a'} | ${p.strat_health || 'unknown'}<br>Consensus: ${(p.agreement_count||0)} other system${(p.agreement_count||0)!==1?'s':''} agree</div><div style="margin-top:4px;font-size:10px;color:#9ca3af">Recent PnL: ${p.recent_pnl != null ? fmtPct(p.recent_pnl) : '—'}<br>Recent Max DD: ${p.recent_max_dd != null ? fmt(p.recent_max_dd,1)+'%' : '—'}</div>${trustHtml}${conflictHtml}${memeHtml}</div>`;
+        const eliteBar = b.elite != null ? bar('Elite',b.elite) : '';
+        const eliteGradeHtml = p.elite_grade ? `<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#c084fc"><b>Elite Score: ${p.elite_score}/100 [${p.elite_grade}]</b>${p.elite_breakdown ? '<br>' + Object.entries(p.elite_breakdown).map(([k,v]) => k + ':' + v).join(' | ') : ''}</div>` : '';
+        const tooltip = `<div style="min-width:200px">${eliteBar}${bar('Strategy',b.strategy||0)}${bar('Signal',b.signal||0)}${bar('Fresh',b.freshness||0)}${bar('Fwd Perf',b.forward||0)}${bar('Consensus',b.consensus||0)}${bar('No-conflict',b.noConflict||0)}${bar('Trust',b.trust||25)}${b.dirPenalty && b.dirPenalty !== 100 ? bar('Regime',b.dirPenalty) : ''}${b.insightMult && b.insightMult !== 100 ? bar('Insight',b.insightMult) : ''}${eliteGradeHtml}<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#9ca3af">Strategy: FWD WR ${p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1)+'%' : 'n/a'} | PF ${p.strat_fwd_pf != null ? p.strat_fwd_pf.toFixed(2) : 'n/a'} | ${p.strat_health || 'unknown'}<br>Consensus: ${(p.agreement_count||0)} other system${(p.agreement_count||0)!==1?'s':''} agree</div><div style="margin-top:4px;font-size:10px;color:#9ca3af">Recent PnL: ${p.recent_pnl != null ? fmtPct(p.recent_pnl) : '—'}<br>Recent Max DD: ${p.recent_max_dd != null ? fmt(p.recent_max_dd,1)+'%' : '—'}</div>${trustHtml}${conflictHtml}${memeHtml}</div>`;
         // Conflict warning: coin-flip icon for contested picks + proven opposition warning
         const coinFlipWarn = ci && p._conflictInfo && p._conflictInfo.myDirCount && p._conflictInfo.opposing ? (() => { const r = p._conflictInfo.myDirCount / (p._conflictInfo.myDirCount + p._conflictInfo.opposing); return r <= 0.55 ? '<span title="\u26d4 COIN FLIP: ' + p._conflictInfo.myDirCount + ' vs ' + p._conflictInfo.opposing + ' systems — do NOT trade this" style="cursor:help;margin-left:2px;font-size:10px">\ud83c\udfb2</span>' : ''; })() : '';
         const warnIcon = ci && ci.provenOpposing > 0 ? '<span title="Proven system(s) oppose this pick!" style="cursor:help;margin-left:2px">\u26a0\ufe0f</span>' : '';
@@ -2211,19 +2213,32 @@ function computeScore(p) {
   // 0 to +3% = ideal zone (entry confirmed, TP ahead) = 1.0
   breakdown.entryDrift = Math.round(entryDrift * 100);
 
+  // Backend elite_score: blended into composite when available
+  const backendElite = p.elite_score ?? null;
+  breakdown.elite = backendElite;
+
   // Weighted composite (raw, before trust tier)
-  // Weights: strategy 25%, signal 20%, freshness 15%, forward 15%, consensus 15%, noConflict 10%
-  // Changed from: strategy 20%, signal 20%, freshness 20%, forward 10%, consensus 10%, noConflict 20%
-  // Rationale: forward perf and consensus are the most predictive of outcomes.
-  //            noConflict reduced because conflicts are common with multi-system setups.
-  const rawTotal = Math.round(
-    breakdown.strategy * 0.25 +
-    breakdown.signal * 0.20 +
-    breakdown.freshness * 0.15 +
-    breakdown.forward * 0.15 +
-    breakdown.consensus * 0.15 +
-    breakdown.noConflict * 0.10
-  );
+  let rawTotal;
+  if (backendElite != null && backendElite > 0) {
+    const frontendRaw = Math.round(
+      breakdown.strategy * 0.25 +
+      breakdown.signal * 0.20 +
+      breakdown.freshness * 0.15 +
+      breakdown.forward * 0.15 +
+      breakdown.consensus * 0.15 +
+      breakdown.noConflict * 0.10
+    );
+    rawTotal = Math.round(backendElite * 0.40 + frontendRaw * 0.60);
+  } else {
+    rawTotal = Math.round(
+      breakdown.strategy * 0.25 +
+      breakdown.signal * 0.20 +
+      breakdown.freshness * 0.15 +
+      breakdown.forward * 0.15 +
+      breakdown.consensus * 0.15 +
+      breakdown.noConflict * 0.10
+    );
+  }
 
   // Apply trust tier multiplier
   const trust = getTrustTier(p);
