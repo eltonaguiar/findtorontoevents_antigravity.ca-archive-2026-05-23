@@ -173,10 +173,21 @@
   <button class="asset-btn" onclick="setAssetFilter('FOREX')">Forex</button>
   <button class="asset-btn" onclick="setAssetFilter('EQUITY')">Equity</button>
 </div>
+<div class="filter-bar" style="padding-top:0">
+  <span class="filter-label">Status:</span>
+  <button class="filter-btn status-filter-btn active" onclick="setStatusFilter('all')">All</button>
+  <button class="filter-btn status-filter-btn" onclick="setStatusFilter('OPEN')">Open</button>
+  <button class="filter-btn status-filter-btn" onclick="setStatusFilter('HIT TP')">Hit TP</button>
+  <button class="filter-btn status-filter-btn" onclick="setStatusFilter('HIT SL')">Hit SL</button>
+  <button class="filter-btn status-filter-btn" onclick="setStatusFilter('NO ENTRY')">No Entry</button>
+  <button class="filter-btn status-filter-btn" onclick="setStatusFilter('CANDIDATES')" style="background:#22c55e22;color:#22c55e;border-color:#22c55e">&#127919; Entry Candidates</button>
+</div>
 <div class="dir-stats-bar" id="dir-stats-bar"></div>
 
 <div class="section">
-  <div class="section-title">Consensus Picks (>=3 Systems Agree) <span id="consensus-filter-count" style="font-size:12px;color:var(--muted);font-weight:normal"></span></div>
+  <div class="section-title">Consensus Picks (>=3 Systems Agree) <span id="consensus-filter-count" style="font-size:12px;color:var(--muted);font-weight:normal"></span>
+    <button onclick="exportToExcel()" style="background:#217346;color:white;border:none;padding:6px 12px;border-radius:4px;cursor:pointer;font-size:0.85em;float:right;font-family:inherit" title="Export to CSV/Excel">&#128202; Export Excel</button>
+  </div>
   <table>
     <thead><tr><th class="sortable" onclick="sortConsensus('symbol')">Symbol</th><th class="sortable" onclick="sortConsensus('direction')">Direction</th><th class="sortable" onclick="sortConsensus('confidence')">Confidence</th><th class="sortable" onclick="sortConsensus('time')">Consensus Time (EST)</th><th class="sortable" onclick="sortConsensus('entry')">Entry</th><th class="sortable" onclick="sortConsensus('live')">Live</th><th class="sortable" onclick="sortConsensus('pnl')">P&L</th><th>TP</th><th>SL</th><th class="sortable" onclick="sortConsensus('status')">Status</th><th class="sortable" onclick="sortConsensus('systems')">Systems</th></tr></thead>
     <tbody id="consensus-body"><tr><td colspan="11" class="loading">Loading consensus picks...</td></tr></tbody>
@@ -299,6 +310,7 @@ let fng = null;
 let countdown = 60;
 let _dirFilter = 'ALL';
 let _assetFilter = 'ALL';
+let _statusFilter = 'all';
 let _lastConsensus = [];
 let _lastAllPicks = [];
 let _lastSystemStats = {};
@@ -312,7 +324,7 @@ let _lastLeaderboardData = [];
 
 function setDirFilter(dir) {
   _dirFilter = dir;
-  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.filter-btn:not(.status-filter-btn)').forEach(b => b.classList.remove('active'));
   event.target.classList.add('active');
   renderConsensus(_lastConsensus);
   renderAllPicks(_lastAllPicks);
@@ -326,6 +338,14 @@ function setAssetFilter(cls) {
   renderConsensus(_lastConsensus);
   renderAllPicks(_lastAllPicks);
   renderDirStatsBar(_lastAllPicks);
+}
+
+function setStatusFilter(s) {
+  _statusFilter = s;
+  document.querySelectorAll('.status-filter-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  renderConsensus(_lastConsensus);
+  renderAllPicks(_lastAllPicks);
 }
 
 function updateSortHeaders(tableSelector, sortKey) {
@@ -656,7 +676,7 @@ async function loadAllPicks() {
     const hasLivePrice = liveRaw > 0;
     const live = hasLivePrice ? liveRaw : p.entry;  // fallback to entry price
     const pnl = hasLivePrice && p.entry ? computePnl(p.entry, live, p.dir) : null;
-    const status = p.entry ? (hasLivePrice ? checkTpSl(p.entry, live, p.tp, p.sl, p.dir) : 'AWAITING PRICE') : 'NO ENTRY';
+    const status = p.entry ? (hasLivePrice ? checkTpSl(p.entry, live, p.tp, p.sl, p.dir) : 'AWAITING PRICE') : (hasLivePrice ? 'OPEN' : 'NO ENTRY');
     return { ...p, live, pnl, status, hasLivePrice };
   });
 
@@ -698,8 +718,26 @@ function renderConsensus(consensus) {
   updateSortHeaders('.section:first-of-type table', sk, sd);
   let filtered = _dirFilter === 'ALL' ? consensus : consensus.filter(p => (p.direction || '').toUpperCase() === _dirFilter);
   if (_assetFilter !== 'ALL') filtered = filtered.filter(p => assetClass(normSym(p.symbol)) === _assetFilter);
-  document.getElementById('consensus-filter-count').textContent = _dirFilter !== 'ALL' ? `(${filtered.length}/${consensus.length} ${_dirFilter})` : '';
-  if (!filtered.length) { tbody.innerHTML = `<tr><td colspan="11" class="loading">No ${_dirFilter !== 'ALL' ? _dirFilter + ' ' : ''}consensus picks</td></tr>`; return; }
+  // Status filter
+  if (_statusFilter !== 'all') {
+    filtered = filtered.filter(p => {
+      const sym = normSym(p.symbol);
+      const liveRaw = prices[sym] || 0;
+      const hasLive = liveRaw > 0;
+      const live = hasLive ? liveRaw : (p.entry || 0);
+      const st = p.entry ? (hasLive ? checkTpSl(p.entry, live, p.tp, p.sl, p.direction) : 'AWAITING PRICE') : (hasLive ? 'OPEN' : 'NO ENTRY');
+      if (_statusFilter === 'CANDIDATES') {
+        if (st !== 'OPEN') return false;
+        const isLong = p.direction === 'LONG';
+        const tpDist = isLong ? (p.tp - live) / live * 100 : (live - p.tp) / live * 100;
+        return tpDist >= 30;
+      }
+      return st === _statusFilter;
+    });
+  }
+  const filterLabel = _dirFilter !== 'ALL' || _statusFilter !== 'all' ? `(${filtered.length}/${consensus.length} shown)` : '';
+  document.getElementById('consensus-filter-count').textContent = filterLabel;
+  if (!filtered.length) { tbody.innerHTML = `<tr><td colspan="11" class="loading">No matching consensus picks</td></tr>`; return; }
 
   let tpHits = 0, slHits = 0;
   tbody.innerHTML = filtered.map(p => {
@@ -708,10 +746,31 @@ function renderConsensus(consensus) {
     const hasLive = liveRaw > 0;
     const live = hasLive ? liveRaw : (p.entry || 0);
     const pnl = hasLive && p.entry ? computePnl(p.entry, live, p.direction) : null;
-    const status = p.entry ? (hasLive ? checkTpSl(p.entry, live, p.tp, p.sl, p.direction) : 'AWAITING PRICE') : 'NO ENTRY';
+    let status = p.entry ? (hasLive ? checkTpSl(p.entry, live, p.tp, p.sl, p.direction) : 'AWAITING PRICE') : 'NO ENTRY';
+    // If no entry but we have a live price, treat as OPEN with live reference
+    if (!p.entry && hasLive) status = 'OPEN';
     const tpDist = tpDistance(live, p.tp, p.direction);
     if (status === 'HIT TP') tpHits++;
     if (status === 'HIT SL') slHits++;
+
+    // TP/SL Gauge
+    const slPrice = p.sl || 0;
+    const tpPrice = p.tp || 0;
+    const entryPrice = p.entry || 0;
+    let gaugeHtml = '';
+    if (slPrice && tpPrice && live) {
+      const isLong = p.direction === 'LONG';
+      const totalRange = Math.abs(tpPrice - slPrice);
+      let position;
+      if (isLong) {
+        position = (live - slPrice) / totalRange * 100;
+      } else {
+        position = (slPrice - live) / totalRange * 100;
+      }
+      position = Math.max(0, Math.min(100, position));
+      const gaugeColor = position > 66 ? '#22c55e' : position > 33 ? '#f59e0b' : '#ef4444';
+      gaugeHtml = `<div style="width:100%;height:6px;background:#333;border-radius:3px;margin-top:4px;position:relative" title="SL ← ${position.toFixed(0)}% → TP"><div style="position:absolute;left:0;height:100%;width:${position}%;background:${gaugeColor};border-radius:3px"></div><div style="position:absolute;left:${position}%;top:-3px;width:3px;height:12px;background:white;border-radius:1px"></div></div>`;
+    }
 
     // Staleness for consensus picks
     const genAt = p.generated_at || '';
@@ -729,19 +788,21 @@ function renderConsensus(consensus) {
     const statusBadge = status === 'HIT TP' ? 'badge-tp' : status === 'HIT SL' ? 'badge-sl' : status === 'AWAITING PRICE' ? 'badge-await' : status === 'NO ENTRY' ? 'badge-await' : 'badge-open';
     const confPct = Math.round((p.confidence || 0) * 100);
     const confColor = confPct >= 80 ? 'var(--green)' : confPct >= 60 ? 'var(--yellow)' : 'var(--red)';
+    const confBreakdown = p.confidence_breakdown || {};
+    const tooltipText = `Confidence: ${confPct}%\nBase: ${confBreakdown.base || 'N/A'}\nWR Boost: ${confBreakdown.wr_boost || 'N/A'}\nConsensus: ${confBreakdown.consensus || 'N/A'}\nBeta Score: ${p.beta_score || 'N/A'}/100`;
     const systems = (p.source_systems || []);
     const uniqueSys = [...new Set(systems)];
     const liveLabel = hasLive ? '' : '<span style="color:var(--muted);font-size:9px"> (entry)</span>';
-    const entryDisplay = p.entry ? `$${fmt(p.entry)}` : (hasLive ? `<span style="color:var(--yellow);font-size:10px">~$${fmt(liveRaw)}</span><br><span style="color:var(--muted);font-size:9px">no entry set</span>` : '<span style="color:var(--muted)">--</span>');
+    const entryDisplay = p.entry ? `$${fmt(p.entry)}` : (hasLive ? `<span style="color:var(--yellow);font-size:10px">~$${fmt(liveRaw)}</span><br><span style="color:var(--muted);font-size:9px">(live ref)</span>` : '<span style="color:var(--muted)">--</span>');
     const acBadge = assetClass(sym);
     const acColor = acBadge === 'CRYPTO' ? 'var(--accent)' : acBadge === 'FOREX' ? 'var(--blue)' : 'var(--green)';
 
     return `<tr>
       <td><strong>${p.symbol}</strong> <span class="badge badge-consensus">${p.agreement_count}/${p.total_systems}</span>${acBadge !== 'CRYPTO' ? ` <span style="font-size:9px;color:${acColor}">${acBadge}</span>` : ''}</td>
       <td><span class="badge ${dirBadge}">${p.direction}</span></td>
-      <td title="Confidence: weighted average of system scores. 80%+=High, 60-79%=Medium, <60%=Low">${confPct}%<span class="conf-bar"><span class="conf-fill" style="width:${confPct}%;background:${confColor}"></span></span></td>
+      <td title="${tooltipText}" style="cursor:help"><div style="display:flex;align-items:center;gap:6px"><div style="width:50px;height:6px;background:#333;border-radius:3px"><div style="height:100%;width:${confPct}%;background:${confColor};border-radius:3px"></div></div><span style="color:${confColor}">${confPct}%</span></div></td>
       <td style="font-size:11px;white-space:nowrap;">${toEST(genAt)}${conStale}</td>
-      <td>${entryDisplay}</td>
+      <td>${entryDisplay}${gaugeHtml}</td>
       <td>$${fmt(live)}${liveLabel}</td>
       <td class="${pnlClass(pnl)}">${pnl !== null ? (pnl >= 0 ? '+' : '') + fmt(pnl) + '%' : '--'}</td>
       <td>$${fmt(p.tp)}${tpDist !== null ? '<br><span class="tp-proximity">' + fmt(tpDist,1) + '% away</span>' : ''}</td>
@@ -889,9 +950,26 @@ function renderLeaderboardSorted() {
       : '<span style="color:var(--red);font-weight:600">&#9888; Review</span>';
     const pnlCls = s.cumPnl >= 0 ? 'pnl-pos' : 'pnl-neg';
     const avgCls = s.avgPnl >= 0 ? 'pnl-pos' : 'pnl-neg';
+    const SYS_LINKS = {
+      'battleground': 'battleground/', 'kimi': 'KIMI_RISEOFTHECLAW/', 'alpha_engine': 'alpha_engine/',
+      'rapid_fire': 'ml_battleground/', 'genome': 'genome/', 'mercury2': 'mercury/',
+      'quan_engine': 'quan_engine/', 'incubator_gainer': 'incubator/', 'claude_gainer_st': 'claude_gainer_ml/',
+      'mega_mutation': 'genome/mutation_lab/', 'coinglass_strategies': 'coinglass_strategies/',
+      'ml_crypto_pred': 'ml_crypto_predictor/', 'luxalgo_filters': 'battleground/',
+      'incubator_fwd': 'incubator/', 'breakout_b': 'breakout_arena/', 'predictions': '',
+      'Mercury 2': 'mercury2/', 'Alpha Engine': 'alpha_engine/', 'KIMI': 'KIMI_RISEOFTHECLAW/',
+      'Signal Engine': 'crypto_signal_engine/', 'ML Edge': 'crypto_ml_edge/',
+      'ML BG A': 'ml_battleground/system_a_filter/', 'ML BG B': 'ml_battleground/system_b_regime/',
+      'ML BG C': 'ml_battleground/system_c_deeplearn/',
+      'Breakout A': 'breakout_arena/approach_a_sr_breakout/', 'Breakout B': 'breakout_arena/approach_b_ml_breakout/',
+      'Breakout C': 'breakout_arena/approach_c_spike_reverse/', 'Claws of Doom': 'ml_battleground/system_f_clawsofdoom/',
+    };
+    const sysDir = SYS_LINKS[s.name] || '';
+    const sysUrl = sysDir ? `https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/${sysDir}` : '';
+    const sysNameHtml = sysUrl ? `<a href="${sysUrl}" target="_blank" style="color:#60a5fa;text-decoration:none">${s.name}</a>` : s.name;
     return `<tr style="background:${wrBg}">
       <td style="color:var(--muted);font-weight:700">${i + 1}</td>
-      <td><strong>${s.name}</strong></td>
+      <td><strong>${sysNameHtml}</strong></td>
       <td>${s.total}</td>
       <td><span style="color:var(--green)">${s.wins}W</span> / <span style="color:var(--red)">${s.losses}L</span></td>
       <td style="font-weight:700;color:${wrColor}">${s.wr.toFixed(1)}%</td>
@@ -1100,6 +1178,27 @@ async function loadLeaderboard() {
       document.getElementById('super-stats-section').style.display = '';
     }
   } catch(e) { console.warn('Leaderboard load failed:', e); }
+}
+
+function exportToExcel() {
+  const table = document.getElementById('consensus-body');
+  if (!table) return;
+  const rows = table.querySelectorAll('tr');
+  let csv = 'Symbol,Direction,Confidence,Time,Entry,Live,P&L,TP,SL,Status,Systems\n';
+  rows.forEach(row => {
+    const cells = row.querySelectorAll('td');
+    if (cells.length < 10) return;
+    const vals = Array.from(cells).map(c => {
+      let t = c.innerText.replace(/,/g, '').replace(/\n/g, ' ').replace(/"/g, '""').trim();
+      return '"' + t + '"';
+    });
+    csv += vals.join(',') + '\n';
+  });
+  const blob = new Blob([csv], {type: 'text/csv;charset=utf-8;'});
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'consensus_picks_' + new Date().toISOString().slice(0,10) + '.csv';
+  link.click();
 }
 
 async function refreshAll() {
