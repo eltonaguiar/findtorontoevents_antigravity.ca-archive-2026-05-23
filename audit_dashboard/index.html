@@ -2202,13 +2202,13 @@ const _TRUST_PROVEN_SYSTEMS = {
 };
 const _TRUST_PROVEN_STRATEGIES = {
   'crypto_vwap_deviation_reversion': {w: 1.0, reason: '+332% total P&L'},
-  'drawdown_recovery_rsi_eth': {w: 1.0, reason: 'ETH: 72.7% WR, +291%'},
+  'drawdown_recovery_rsi_eth': {w: 0.50, reason: 'ETH: backtest 72.7% WR but LIVE 25-30% WR (Mar 16 audit). Entries above $2100 untested. Demoted from 1.0.'},
   'multi_period_rsi_confluence_eth': {w: 0.9, reason: 'ETH: 64.3% WR, +200%'},
-  'multi_period_rsi_confluence_xrp': {w: 0.8, reason: 'XRP: 83.3% WR, +157%'},
-  'crypto_keltner_compression_expansion': {w: 1.0, reason: 'BTC: 72.9% WR PF 3.74, ETH: 56.4% PF 4.02, SOL: 66.7% PF 2.81'},
-  'keltner_compression_expansion': {w: 0.9, reason: 'ETH 56.4% WR PF 4.02, SOL 66.7% WR PF 2.81'},
+  'multi_period_rsi_confluence_xrp': {w: 0.95, reason: 'XRP: 83.3% WR, +157%. LIVE 50-60% WR confirmed (Mar 16 audit) — BEST performer. Boosted from 0.8.'},
+  'crypto_keltner_compression_expansion': {w: 0.70, reason: 'Backtest 72.9% but LIVE ~40% WR (Mar 16 audit). Still profitable on SOL/ETH. Demoted from 1.0.'},
+  'keltner_compression_expansion': {w: 0.65, reason: 'LIVE ~40% WR. SOL variant best. Demoted from 0.9.'},
   'crypto_rsi_whaleconfirmed': {w: 0.85, reason: '56.0% WR, 109 trades, PF 1.63'},
-  'funding_momentum': {w: 0.8, reason: '53.8% WR, 329 trades — high volume proven'},
+  'funding_momentum': {w: 0.25, reason: '27.1% WR on 129 recent trades, -61% total PnL. Historical 53.8% no longer holds.'},
   'crypto_kalman_trend_residual_reversion': {w: 0.8, reason: 'Kalman filter mean-reversion, forward-validated'},
   'crypto_soc_orderflow_absorption': {w: 0.75, reason: 'Order flow absorption signal'},
   'extreme_fear': {w: 0.75, reason: 'F&G extreme fear DCA — contrarian proven'},
