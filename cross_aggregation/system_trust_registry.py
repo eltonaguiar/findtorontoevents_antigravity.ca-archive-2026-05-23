@@ -114,11 +114,11 @@ SYSTEM_TRUST = {
         "notes": "Breakeven overall. SHORT signals outperform LONGs. Hayes Liquidity = direction only, not entry.",
     },
     "kimi": {
-        "tier": TIER_WATCH,
-        "forward_wr": 0.200,
-        "total_pnl": -125.38,
-        "closed_trades": 30,
-        "notes": "20% WR standalone. Only valuable as confirmer inside SUPER consensus (3+ other systems).",
+        "tier": TIER_UNTRUSTED,
+        "forward_wr": 0.367,
+        "total_pnl": -219.0,
+        "closed_trades": 270,
+        "notes": "36.7% WR, 270 trades, -219% PnL standalone. CONFIRMER ONLY since 2026-03-15: solo picks blocked from consensus, still counts as weight when 2+ other systems agree.",
     },
     "crypto_signal_engine": {
         "tier": TIER_WATCH,
@@ -229,6 +229,22 @@ SYSTEM_TRUST = {
         "closed_trades": 0,
         "notes": "324 stale picks from weeks ago. ADA -71%, LTC -46%, SOL -35%. Inflates consensus counts.",
     },
+
+    # --- BANNED (added 2026-03-15 audit — proven losers polluting consensus) ---
+    "multi_asset": {
+        "tier": TIER_BANNED,
+        "forward_wr": 0.258,
+        "total_pnl": None,
+        "closed_trades": 80,
+        "notes": "25.8% WR, 80 trades, PF 0.28. Blocked 2026-03-15.",
+    },
+    "crypto_winners": {
+        "tier": TIER_BANNED,
+        "forward_wr": 0.396,
+        "total_pnl": None,
+        "closed_trades": 48,
+        "notes": "39.6% WR, 48 trades, PF 0.30. Blocked 2026-03-15.",
+    },
 }
 
 # Aliases for system name normalization
@@ -257,6 +273,8 @@ SYSTEM_ALIASES = {
     "signal_engine": "crypto_signal_engine",
     "chatgpt_combined_v1": "chatgpt_combined",
     "mavilimw_range_filter": "chatgpt_combined",
+    "ml_bg_system_c": "ml_bg_c",
+    "multi_asset_institutional": "multi_asset",
 }
 
 

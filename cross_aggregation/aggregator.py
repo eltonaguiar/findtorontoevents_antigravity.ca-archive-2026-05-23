@@ -82,7 +82,8 @@ SYSTEMS: Dict[str, str] = {
     "breakout_b":       "breakout_arena/approach_b_ml_breakout/data/active_picks.json",
     "breakout_c":       "breakout_arena/approach_c_spike_reverse/data/active_picks.json",
     "claws_of_doom":    "ml_battleground/system_f_clawsofdoom/data/active_picks.json",
-    "ml_bg_ensemble":   "ml_battleground/ensemble_data/active_picks.json",
+    # BLOCKED 2026-03-15: ml_bg_ensemble — 0% WR, 8 trades, -33% PnL. See DEMOTED_SYSTEMS.
+    # "ml_bg_ensemble":   "ml_battleground/ensemble_data/active_picks.json",
     "claude_gainer":    "claude_gainer_ml/tracker/claude_live_picks.json",
     "predictions":      "predictions/data/active_predictions.json",
     "ml_bg_d":          "ml_battleground/system_d_carry/data/active_picks.json",
@@ -108,8 +109,9 @@ SYSTEMS: Dict[str, str] = {
     # ── Additional systems from dashboard audit ──
     "quan_engine":          "quan_engine/data/active_signals.json",
     "alpha_engine_fast":    "alpha_engine/data/active_picks_fast.json",
-    "multi_asset":          "multi_asset/data/active_picks.json",
-    "multi_asset_institutional": "multi_asset/data/institutional_picks.json",
+    # BLOCKED 2026-03-15: multi_asset — 25.8% WR, 80 trades, PF 0.28. Proven loser.
+    # "multi_asset":          "multi_asset/data/active_picks.json",
+    # "multi_asset_institutional": "multi_asset/data/institutional_picks.json",
     "incubator_battleground": "battleground/data/incubator_signals.json",
     "agreement_alpha":      "ml_battleground/ensemble_data/agreement_alpha_picks.json",
     "mega_mutation":        "genome/data/mega_mutation_picks.json",
@@ -134,9 +136,23 @@ MAX_SIGNAL_AGE_MIN: int = 45       # Discard picks older than 45 minutes
 # Systems that are demoted (still run but excluded from consensus)
 # Audit 2026-03-02: A (0/3=0% WR), B (0/13=0% WR), C (0/5=0% WR), D (dead), E (dead)
 # ml_ensemble: 0/8=0% WR. signal_engine: 0/2 stalled. regime_terminal: dead.
+# Updated 2026-03-15: added crypto_winners (39.6% WR, 48 trades, PF 0.30) — not in SOURCES but blocked from any dynamic loading.
 DEMOTED_SYSTEMS = {
     "ml_bg_a", "ml_bg_b", "ml_bg_c", "ml_bg_d", "ml_bg_e",
     "ml_bg_ensemble", "signal_engine", "regime_terminal",
+    "crypto_winners",        # BLOCKED 2026-03-15: 39.6% WR, 48 trades, PF 0.30
+    "multi_asset",           # BLOCKED 2026-03-15: 25.8% WR, 80 trades, PF 0.28
+    "multi_asset_institutional",  # BLOCKED 2026-03-15: same system as multi_asset
+}
+
+# ── Confirmer-only systems (2026-03-15) ──
+# These systems keep their data feed running but their picks do NOT count as
+# standalone votes in consensus. They only add weight when 2+ OTHER non-confirmer
+# systems already agree on the same symbol+direction.
+# kimi_riseoftheclaw: 36.7% WR, 270 trades, -219% PnL standalone.
+#   Still valuable as a confirmer when 3+ other systems agree.
+CONFIRMER_ONLY_SYSTEMS = {
+    "kimi",
 }
 
 # ── Banned strategies (0% win rate from closed_picks.json audit 2026-03-02) ──
@@ -926,8 +942,13 @@ def aggregate() -> List[Dict]:
         # e.g. "predictions" system with 45 SOLUSDT picks = 1 vote, not 45.
         long_systems = set(e[0] for e in entries if e[1]["direction"] == "LONG")
         short_systems = set(e[0] for e in entries if e[1]["direction"] == "SHORT")
-        long_cnt = len(long_systems)
-        short_cnt = len(short_systems)
+        # ── CONFIRMER_ONLY_SYSTEMS (2026-03-15) ──
+        # Don't count confirmer-only systems toward the consensus threshold.
+        # They can only add weight AFTER 2+ non-confirmer systems already agree.
+        long_non_confirmer = long_systems - CONFIRMER_ONLY_SYSTEMS
+        short_non_confirmer = short_systems - CONFIRMER_ONLY_SYSTEMS
+        long_cnt = len(long_non_confirmer)
+        short_cnt = len(short_non_confirmer)
 
         if long_cnt >= CONSENSUS_THRESHOLD:
             chosen_dir = "LONG"

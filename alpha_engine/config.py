@@ -759,4 +759,12 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "proven_inverse_fvg":               "structure",
     "proven_stochrsi_divergence":       "momentum",
     "proven_propfirm_conservative":     "trend",
+
+    # -----------------------------------------------------------------------
+    # Survivor strategies (survivor_strategies.py)
+    # Backtested survivors: connors_r3 (71% WR), keltner MR (67.3%), bollinger MR (60.6%)
+    # -----------------------------------------------------------------------
+    "connors_r3_survivor":                  "momentum",
+    "keltner_mean_reversion_survivor":      "volatility",
+    "bollinger_mean_reversion_survivor":    "volatility",
 }

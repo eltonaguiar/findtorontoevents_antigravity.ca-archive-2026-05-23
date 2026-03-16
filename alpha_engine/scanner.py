@@ -59,7 +59,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from config import (
     ALL_SYMBOLS, CRYPTO_SYMBOLS, FOREX_SYMBOLS, EQUITY_SYMBOLS,
-    DATA_DIR, CATEGORY_RISK, TRAILING_STOP, TRAIL_ACTIVATE_PCT,
+    DATA_DIR, ML_MODEL_PATH, CATEGORY_RISK, TRAILING_STOP, TRAIL_ACTIVATE_PCT,
     MAX_OPEN_PICKS, MAX_PICKS_PER_STRATEGY, MAX_PICKS_PER_SYMBOL,
     MAX_RISK_PER_TRADE, MAX_ALLOCATION_PER_PICK, MAX_TOTAL_EXPOSURE,
     MAX_CORRELATED_EXPOSURE, STARTING_CAPITAL, MAX_SAME_DIRECTION_CRYPTO,
@@ -531,6 +531,13 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     "bb_rsi_mean_reversion":         ["ranging"],  # BB touch + RSI extreme
     "pi_cycle_regime_gate":          ["trending", "ranging", "transitional"],  # macro gate
     "puell_multiple_extreme":        ["trending", "ranging", "transitional"],  # macro on-chain
+
+    # =====================================================================
+    # SURVIVOR STRATEGIES (3) — backtested survivors, mean-reversion
+    # =====================================================================
+    "connors_r3_survivor":                  ["ranging"],  # RSI-2 mean reversion, best in ranging
+    "keltner_mean_reversion_survivor":      ["ranging", "transitional"],  # Keltner channel MR
+    "bollinger_mean_reversion_survivor":    ["ranging", "transitional"],  # BB lower band MR
 }
 
 # Default for strategies not explicitly mapped: universal (all regimes)
@@ -1772,6 +1779,32 @@ def main():
     print(f"  Regime detection: ENABLED (ADX-based, Action 3.1)")
     print()
 
+    # Step 0: Auto-train ML model if stale (>24h) or missing
+    try:
+        _model_stale = True
+        if ML_MODEL_PATH.exists():
+            _model_age_h = (datetime.now(timezone.utc).timestamp()
+                            - ML_MODEL_PATH.stat().st_mtime) / 3600
+            _model_stale = _model_age_h > 24
+            if _model_stale:
+                print(f"  [ML] Model is {_model_age_h:.1f}h old (>24h) -- retraining")
+        else:
+            print("  [ML] No saved model found -- checking if training data available")
+
+        if _model_stale:
+            _closed_count = db.get_summary().get("closed_picks", 0)
+            if _closed_count >= ranker.MIN_SAMPLES_TO_TRAIN:
+                print(f"  [ML] Training on {_closed_count} closed picks...")
+                _ml_metrics = ranker.train(db)
+                print(f"  [ML] Result: {_ml_metrics.get('status', 'unknown')}"
+                      f" | model={_ml_metrics.get('model_type', '?')}"
+                      f" | ROC-AUC={_ml_metrics.get('cv_roc_auc', '?')}")
+            else:
+                print(f"  [ML] Only {_closed_count} closed picks"
+                      f" (need {ranker.MIN_SAMPLES_TO_TRAIN}) -- using heuristic")
+    except Exception as _ml_err:
+        print(f"  [ML] Training failed (non-fatal): {_ml_err}")
+
     # Step 1: Fetch market data
     print("[1/5] Fetching market data...")
     data = fetch_market_data(symbols)
@@ -1846,14 +1879,6 @@ def main():
     opened = []
     if not args.dry_run and ranked:
         opened = open_new_picks(ranked, db)
-
-    # Auto-train ML if we have enough data
-    if not ranker.is_trained:
-        closed_count = db.get_summary()["closed_picks"]
-        if closed_count >= ranker.MIN_SAMPLES_TO_TRAIN:
-            print("\n  Auto-training ML model...")
-            metrics = ranker.train(db)
-            print(f"  ML training: {metrics.get('status', 'unknown')}")
 
     # Report
     elapsed = time.time() - start_time
