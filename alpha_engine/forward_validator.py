@@ -339,13 +339,36 @@ def append_validation_log(entries: list[dict]):
 # Price fetching
 # ---------------------------------------------------------------------------
 
+def _normalize_to_yahoo(symbol: str) -> str:
+    """Convert Binance-style XXXUSDT to Yahoo-style XXX-USD for yfinance."""
+    sym = symbol.strip().upper()
+    if sym.endswith("USDT"):
+        base = sym[:-4]  # FETUSDT -> FET
+        return f"{base}-USD"
+    return sym
+
+
 def fetch_current_prices(symbols: list[str]) -> dict[str, dict]:
-    """Fetch current OHLCV for symbols. Returns {symbol: {price, high, low, open}}."""
+    """Fetch current OHLCV for symbols. Returns {symbol: {price, high, low, open}}.
+
+    Handles both Yahoo-style (FET-USD) and Binance-style (FETUSDT) symbols.
+    Results are keyed by the ORIGINAL symbol name so callers don't need to know
+    which format was used.
+    """
     prices = {}
     if not symbols:
         return prices
 
-    tickers = " ".join(symbols)
+    # Build mapping: original_symbol -> yahoo_symbol
+    orig_to_yahoo = {}
+    yahoo_to_orig = {}
+    for sym in symbols:
+        yahoo = _normalize_to_yahoo(sym)
+        orig_to_yahoo[sym] = yahoo
+        yahoo_to_orig[yahoo] = sym
+
+    yahoo_symbols = list(set(orig_to_yahoo.values()))
+    tickers = " ".join(yahoo_symbols)
     try:
         raw = yf.download(tickers, period="5d", interval="1d",
                           group_by="ticker", auto_adjust=True,
@@ -354,12 +377,12 @@ def fetch_current_prices(symbols: list[str]) -> dict[str, dict]:
         print(f"  [WARN] yfinance download failed: {e}")
         return prices
 
-    for symbol in symbols:
+    for yahoo_sym in yahoo_symbols:
         try:
-            if len(symbols) == 1:
+            if len(yahoo_symbols) == 1:
                 df = raw
             else:
-                df = raw[symbol] if symbol in raw.columns.get_level_values(0) else None
+                df = raw[yahoo_sym] if yahoo_sym in raw.columns.get_level_values(0) else None
 
             if df is None or df.empty:
                 continue
@@ -369,7 +392,7 @@ def fetch_current_prices(symbols: list[str]) -> dict[str, dict]:
 
             last = df.iloc[-1]
             prev = df.iloc[-2]
-            prices[symbol] = {
+            price_data = {
                 "price": float(last["Close"]),
                 "high": float(last["High"]),
                 "low": float(last["Low"]),
@@ -378,6 +401,11 @@ def fetch_current_prices(symbols: list[str]) -> dict[str, dict]:
                 "high_5d": float(df["High"].max()),
                 "low_5d": float(df["Low"].min()),
             }
+
+            # Map back to ALL original symbols that resolve to this yahoo symbol
+            for orig_sym, y_sym in orig_to_yahoo.items():
+                if y_sym == yahoo_sym:
+                    prices[orig_sym] = price_data
         except Exception:
             continue
     return prices
@@ -809,6 +837,23 @@ def run_validation():
             enrich_picks_with_elite_score(still_active, DATA_DIR)
         except Exception as e:
             print(f"  [ELITE] Scoring failed (non-fatal): {e}")
+
+        # --- QUALITY GATE: Remove D/F grade picks (elite_score < 50) ---
+        MIN_ELITE_SCORE = 50
+        _before = len(still_active)
+        _gated = [p for p in still_active if p.get("elite_score", 100) < MIN_ELITE_SCORE and p.get("elite_score", 100) > 0]
+        if _gated:
+            still_active = [p for p in still_active if p.get("elite_score", 100) >= MIN_ELITE_SCORE or p.get("elite_score", 100) == 0]
+            _closed_all = load_closed_picks()
+            for _gp in _gated:
+                _gp["status"] = "EXPIRED"
+                _gp["exit_reason"] = "GRADE_GATE"
+                _gp["closed_at"] = _now_iso()
+                _closed_all.append(_gp)
+                print(f"  [GRADE GATE] REMOVE {_gp.get('symbol')} score={_gp.get('elite_score')} grade={_gp.get('elite_grade')}")
+            save_closed_picks(_closed_all)
+            print(f"  [GRADE GATE] Removed {len(_gated)}/{_before} sub-C picks during validation")
+
         save_active_picks(still_active)  # re-save with gate metadata + elite_score
         print(f"  [FORWARD GATE] {n_val}/{len(still_active)} active picks from validated strategies")
 
@@ -1233,6 +1278,34 @@ def run_generation():
         enrich_picks_with_elite_score(active, DATA_DIR)
     except Exception as e:
         print(f"  [ELITE] Scoring failed (non-fatal): {e}")
+
+    # --- QUALITY GATE: Remove D/F grade picks (elite_score < 50) ---
+    # WUSDT Grade D (score 40, kelly 0.0) cost user -$16 at 20x leverage.
+    # Picks below C grade should not appear as tradeable.
+    MIN_ELITE_SCORE = 50  # C grade minimum
+    before_gate = len(active)
+    gated_out = []
+    filtered_active = []
+    for _p in active:
+        _score = _p.get("elite_score", 100)  # default high so unscored picks pass
+        _grade = _p.get("elite_grade", "?")
+        if _score < MIN_ELITE_SCORE and _score > 0:
+            gated_out.append(_p)
+            print(f"  [GRADE GATE] REMOVE {_p.get('symbol')} {_p.get('strategy')} "
+                  f"(score={_score}, grade={_grade} — below C minimum)")
+        else:
+            filtered_active.append(_p)
+    active = filtered_active
+    if gated_out:
+        # Move gated picks to closed as EXPIRED (not tradeable quality)
+        _closed_all = load_closed_picks()
+        for _gp in gated_out:
+            _gp["status"] = "EXPIRED"
+            _gp["exit_reason"] = "GRADE_GATE"
+            _gp["closed_at"] = _now_iso()
+            _closed_all.append(_gp)
+        save_closed_picks(_closed_all)
+        print(f"  [GRADE GATE] Removed {len(gated_out)}/{before_gate} picks below grade C")
 
     save_active_picks(active)
     print(f"  Opened {len(new_picks)} new picks. Total active: {len(active)}")
