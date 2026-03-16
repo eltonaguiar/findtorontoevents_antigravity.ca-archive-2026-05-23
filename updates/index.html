@@ -2261,6 +2261,118 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="cross-aggregation,audit-dashboard,alpha-engine,monitor" data-category="trading" data-types="feature,improvement,fix">
+  <div class="update-date">Mar 16, 2026 (06:00 AM EST — Complete Signal Quality Overhaul)</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Critical</span>
+    Complete Signal Quality Overhaul — 3 Phases + Critic Cycle + System Fixes
+  </div>
+  <div class="update-body">
+    <h4>Summary: 50+ Changes Across 20+ Files in One Session</h4>
+    <p>A comprehensive signal quality overhaul driven by institutional research analysis (6 documents), a Grok AI critique, a Codex code review, and a live signal critic agent. Picks reduced from 21 to 7 through aggressive quality gates. Beta confluence scoring now live on every pick.</p>
+
+    <h4>Phase 1: 10 New Research-Backed Strategies</h4>
+    <p>Added to Alpha Engine from institutional research documents:</p>
+    <table>
+      <tr><th>Strategy</th><th>Expected WR</th><th>Type</th></tr>
+      <tr><td><code>vwap_trend_bounce</code></td><td>65-70%</td><td>VWAP + volume</td></tr>
+      <tr><td><code>hoffman_ema_irb</code></td><td>62%</td><td>EMA alignment + pullback</td></tr>
+      <tr><td><code>statistical_pairs_zscore</code></td><td>70-75%</td><td>Pairs arbitrage</td></tr>
+      <tr><td><code>supply_demand_zone</code></td><td>55-65%</td><td>Zone trading</td></tr>
+      <tr><td><code>three_white_soldiers_rsi</code></td><td>83%</td><td>Candlestick + RSI</td></tr>
+      <tr><td><code>bearish_engulfing_reversal</code></td><td>75.76%</td><td>Counter-intuitive BUY</td></tr>
+      <tr><td><code>golden_confluence_swing</code></td><td>72.3%</td><td>Multi-factor swing</td></tr>
+      <tr><td><code>vwap_rsi_institutional</code></td><td>70-75%</td><td>VWAP + triple RSI</td></tr>
+      <tr><td><code>rsi_weighted_pairs_arb</code></td><td>75-82%</td><td>RSI + pairs Z-score</td></tr>
+      <tr><td><code>hoffman_keltner_expansion</code></td><td>68-73%</td><td>EMA + Keltner squeeze</td></tr>
+    </table>
+
+    <h4>Phase 2: Signal Enhancement Modules</h4>
+    <table>
+      <tr><th>Module</th><th>What It Does</th><th>Impact</th></tr>
+      <tr><td>Order-Book Depth</td><td>Binance bid/ask imbalance feeds On-Chain pillar (+5 pts)</td><td>Real-time liquidity confirmation</td></tr>
+      <tr><td>Multi-TF Confirmation</td><td>1H checks 4H, 4H checks 1D — adjusts TP/SL by 10-20%</td><td>+3-5% WR from HTF alignment</td></tr>
+      <tr><td>Confidence-Weighted TP/SL</td><td>Scales exits 0.85x-1.15x by confidence level</td><td>Let winners run, cut losers faster</td></tr>
+      <tr><td>Adaptive Position Sizing</td><td>Beta score (0.7x-1.3x) + confidence (0.8x-1.2x) multipliers</td><td>More capital on best setups</td></tr>
+      <tr><td>BTC Funding Rate</td><td>Penalizes overleveraged longs/shorts (-3 pts)</td><td>Avoids crowded trades</td></tr>
+    </table>
+
+    <h4>Phase 3: Quality Gates (21 picks reduced to 7)</h4>
+    <table>
+      <tr><th>Gate</th><th>What It Filters</th></tr>
+      <tr><td>Beta Gate (&lt;40)</td><td>Low-confluence picks discarded before Discord/dashboard</td></tr>
+      <tr><td>Confidence Floor (&lt;50%)</td><td>Below coin-flip confidence rejected</td></tr>
+      <tr><td>KIMI Lockout</td><td>36.7% WR system can never lead consensus (0 vote weight)</td></tr>
+      <tr><td>Unvalidated System Gate</td><td>Systems with &lt;10 trades get 0.3x vote weight</td></tr>
+      <tr><td>Banned System Purge</td><td>8 dead systems removed at aggregation start</td></tr>
+      <tr><td>LuxAlgo SHORT Bias Guard</td><td>30% vote weight when &gt;80% picks are same direction</td></tr>
+      <tr><td>Contradiction Filter</td><td>Same symbol opposite directions resolved by confidence</td></tr>
+      <tr><td>Dynamic Beta Threshold</td><td>80th percentile replaces hard cutoff — adapts to market</td></tr>
+    </table>
+
+    <h4>Critic Agent Fixes (Live Signal Quality Audit)</h4>
+    <table>
+      <tr><th>Issue Found</th><th>Fix Shipped</th></tr>
+      <tr><td>Stablecoins (USDC, FDUSD) appearing as picks</td><td>Blacklist — 10 stablecoins permanently blocked</td></tr>
+      <tr><td>BTC entry $65,946 when spot is $73,822</td><td>Entry price sanity — median correction if &gt;10% deviation</td></tr>
+      <tr><td>3 BTCUSDT entries, 3 ETHUSDT entries stacking</td><td>Symbol dedup — max 1 per symbol per direction</td></tr>
+      <tr><td>Confidence base values 7800+ all capping at 0.95</td><td>Normalization — auto-scale to 0-1 at ingestion</td></tr>
+      <tr><td>5-hour-old picks at full confidence</td><td>Staleness decay — 5%/hour after first hour, floor at 50%</td></tr>
+    </table>
+
+    <h4>System Fixes</h4>
+    <table>
+      <tr><th>System</th><th>Issue</th><th>Fix</th></tr>
+      <tr><td>claude_gainer_st</td><td>500+ picks stuck PENDING</td><td>Tracker wired — 498 picks resolved (442 TP, 4 SL, 52 expired)</td></tr>
+      <tr><td>mercury2</td><td>Validation gate blocking all picks</td><td>Threshold lowered 0.6 to 0.3 with degraded bypass</td></tr>
+      <tr><td>breakout_b</td><td>8 zombie picks never closing</td><td>Force-expiry after 72h even without price data</td></tr>
+      <tr><td>predictions</td><td>Dead since Mar 2</td><td>Banned from leaderboard and consensus</td></tr>
+      <tr><td>LuxAlgo</td><td>Monitor showed 85.7% WR, actual is 39.6%</td><td>Corrected WR + small-sample warning badge</td></tr>
+    </table>
+
+    <h4>Codex Code Review Bugs Fixed</h4>
+    <ul>
+      <li>ML feature alignment — predict_quality() now uses same schema as train_models()</li>
+      <li>Confidence scale detection — auto-detects 0-1 vs 0-100 (prevented signal wipeout)</li>
+      <li>R:R orientation validation — rejects malformed TP/SL placement</li>
+    </ul>
+
+    <h4>Dashboard &amp; UI Enhancements</h4>
+    <table>
+      <tr><th>Page</th><th>What Changed</th></tr>
+      <tr><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/">Monitor</a></td><td>Status filter (Open/Hit TP/Hit SL), Entry Candidates filter, TP/SL gauge, confidence tooltip, Excel export, system links, BTC entry fix</td></tr>
+      <tr><td><a href="https://findtorontoevents.ca/audit/">Audit Dashboard</a></td><td>Excel export with beta scores, sortable/filterable column headers, beta score columns in CSV download</td></tr>
+      <tr><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/quan_engine/dashboard/">Quan Engine</a></td><td>Correct dashboard link, sortable headers, live prices with failover, UTC-to-ET timezone fix</td></tr>
+      <tr><td><a href="https://findtorontoevents.ca/findcryptopairs/audit-trail.html">Audit Trail</a></td><td>Sortable headers, live prices (Binance/CoinGecko/CryptoCompare failover), timezone fix</td></tr>
+    </table>
+
+    <h4>New: Forward-Testing Dashboard</h4>
+    <p>Tracks how top-scoring picks (75+) play out over time. Answers: "do high-score picks actually win?"</p>
+    <ul>
+      <li>Captures every pick with score 75+ and its age at capture</li>
+      <li>Tracks TP/SL outcomes with live Binance prices</li>
+      <li>Compares WR of fresh picks (&lt;2h) vs stale picks (&gt;4h)</li>
+      <li>Compares WR by score range (75-80, 80-85, 85-90, 90+)</li>
+      <li>25 picks already tracked in first run</li>
+      <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/cross_aggregation/forward_test.html">Forward Test Dashboard</a></li>
+    </ul>
+
+    <h4>Beta Confluence Scoring — NOW LIVE</h4>
+    <p>Every consensus pick receives a beta score (0-100) based on 5 pillars. Current market context: F&amp;G=23 (extreme fear), BTC +2.4%, dynamic threshold=63.9. Latest run: 7 picks survived all gates, all 7 beta-scored.</p>
+    <table>
+      <tr><th>Pillar</th><th>Max</th><th>Data Source</th></tr>
+      <tr><td>Technical</td><td>25</td><td>RSI + volume + trend + system agreement + Bayesian</td></tr>
+      <tr><td>On-Chain</td><td>20</td><td>F&amp;G + exchange flows + MVRV + order-book depth</td></tr>
+      <tr><td>Sentiment</td><td>15</td><td>F&amp;G regime + LunarCrush Galaxy Score</td></tr>
+      <tr><td>Risk-Reward</td><td>20</td><td>R:R ratio + entry room + ATR stop quality</td></tr>
+      <tr><td>Structure</td><td>20</td><td>Regime + BTC trend + volatility + funding rate + system trust</td></tr>
+    </table>
+
+    <h4>Verified: Playwright — 0 JS Errors on All Pages</h4>
+    <p>Automated browser testing confirmed zero JavaScript errors on Monitor, Audit, Quan Engine, and Audit Trail pages after all changes.</p>
+  </div>
+</div>
+
     <div class="update-entry" style="--dot-color: #8b5cf6;" data-tags="machine-learning,alpha-engine,kimi,claude-gainer,consensus,audit-dashboard" data-category="trading" data-types="fix,improvement,feature">
   <div class="update-date">Mar 16, 2026</div>
   <div class="update-title">
