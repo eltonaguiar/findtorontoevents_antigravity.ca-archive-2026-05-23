@@ -592,6 +592,22 @@ def enrich_forex_stock_picks(picks: list[dict]) -> list[dict]:
     if confluence_count:
         print(f"  Detected confluence for {confluence_count} forex/stock picks")
 
+    # Write stock/forex prices to a JSON file the dashboard can fetch via GitHub Pages
+    # This bypasses CORS issues — browser fetches from same domain
+    if price_map:
+        prices_out = {
+            "updated_at": __import__("datetime").datetime.utcnow().isoformat() + "Z",
+            "prices": {sym: float(p) for sym, p in price_map.items()},
+        }
+        prices_path = Path(__file__).resolve().parent / "data" / "stock_forex_prices.json"
+        try:
+            import json as _json
+            with open(prices_path, "w") as f:
+                _json.dump(prices_out, f, indent=2)
+            print(f"  Wrote {len(price_map)} prices to stock_forex_prices.json")
+        except Exception as e:
+            print(f"  [WARN] Could not write stock_forex_prices.json: {e}")
+
     return picks
 
 

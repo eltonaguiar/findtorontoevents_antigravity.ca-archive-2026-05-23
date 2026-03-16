@@ -1264,9 +1264,11 @@ const _KNOWN_STOCKS = new Set([
 ]);
 async function fetchStockPrices(picks) {
   // Only pick up symbols that are known stocks/ETFs/futures — NOT crypto
+  // Also allow explicit asset_class:'EQUITY' picks (e.g. from AI Battle / Claude Top Picks tabs)
   const stockPicks = picks.filter(p => {
     const sym = (p.symbol || '').replace('=F','');
     if (sym.includes('=X') || sym.endsWith('USDT') || sym.endsWith('USD') || sym.endsWith('-USD')) return false;
+    if ((p.asset_class || '').toUpperCase() === 'EQUITY') return true;
     return _KNOWN_STOCKS.has(sym);
   });
   if (!stockPicks.length) return 0;
@@ -1282,109 +1284,168 @@ async function fetchStockPrices(picks) {
   console.log(`[STOCKS] Fetching prices for ${uniqueSymbols.length} stock/ETF symbols...`);
   let priceMap = {};
 
-  // Primary: Yahoo Finance v8 spark — single batch request, free, no key needed
+  // Tier 0: Own GitHub Pages JSON (updated every 30 min by production scanner via yfinance)
+  // No CORS issues — same origin. Most reliable source.
+  try {
+    const ghUrl = 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/data/stock_forex_prices.json';
+    const r = await fetch(ghUrl + '?t=' + Date.now(), {signal: AbortSignal.timeout(8000)});
+    if (r.ok) {
+      const data = await r.json();
+      const prices = data.prices || {};
+      for (const [sym, price] of Object.entries(prices)) {
+        if (price > 0) {
+          const origSym = symbolMap[sym] || sym;
+          if (_KNOWN_STOCKS.has(sym.replace('=F','')) || _KNOWN_STOCKS.has(origSym.replace('=F',''))) {
+            priceMap[origSym] = price;
+          }
+        }
+      }
+      if (Object.keys(priceMap).length > 0) {
+        console.log(`[STOCKS] GitHub Pages JSON: ${Object.keys(priceMap).length} prices (updated ${data.updated_at || '?'})`);
+      }
+    }
+  } catch(e) { console.warn('[STOCKS] GitHub Pages JSON failed:', e.message); }
+
+  // Tier 1: Yahoo Finance v8 spark — single batch request, free, no key needed
   try {
     const syms = uniqueSymbols.join(',');
     const r = await fetch('https://query1.finance.yahoo.com/v8/finance/spark?symbols=' + encodeURIComponent(syms) + '&range=1d&interval=1d', {signal: AbortSignal.timeout(10000)});
     if (r.ok) {
       const data = await r.json();
-      const results = data.spark?.result || [];
-      results.forEach(item => {
-        const sym = item.symbol;
+      (data.spark?.result || []).forEach(item => {
         const close = item.response?.[0]?.meta?.regularMarketPrice;
-        if (sym && close) {
-          const origSym = symbolMap[sym] || sym;
-          priceMap[origSym] = close;
-        }
+        if (item.symbol && close) { priceMap[symbolMap[item.symbol] || item.symbol] = close; }
       });
       if (Object.keys(priceMap).length > 0) {
-        console.log(`[STOCKS] Yahoo Finance v8: ${Object.keys(priceMap).length} prices`);
+        console.log(`[STOCKS] Yahoo v8: ${Object.keys(priceMap).length}/${uniqueSymbols.length} prices`);
+        if (Object.keys(priceMap).length > uniqueSymbols.length * 0.5) { /* fall through to apply */ }
       }
     }
   } catch(e) { console.warn('[STOCKS] Yahoo v8 failed:', e.message); }
 
-  // Fallback 1: Yahoo Finance v7 quote — also batch, free
-  if (Object.keys(priceMap).length === 0) {
+  // Tier 2: Yahoo Finance v7 quote — batch, free
+  if (Object.keys(priceMap).length <= uniqueSymbols.length * 0.5) {
     try {
       const syms = uniqueSymbols.join(',');
       const r = await fetch('https://query1.finance.yahoo.com/v7/finance/quote?symbols=' + encodeURIComponent(syms), {signal: AbortSignal.timeout(10000)});
       if (r.ok) {
         const data = await r.json();
         (data.quoteResponse?.result || []).forEach(q => {
-          if (q.symbol && q.regularMarketPrice) {
-            const origSym = symbolMap[q.symbol] || q.symbol;
-            priceMap[origSym] = q.regularMarketPrice;
-          }
+          if (q.symbol && q.regularMarketPrice) { priceMap[symbolMap[q.symbol] || q.symbol] = q.regularMarketPrice; }
         });
-        if (Object.keys(priceMap).length > 0) {
-          console.log(`[STOCKS] Yahoo Finance v7: ${Object.keys(priceMap).length} prices`);
-        }
+        if (Object.keys(priceMap).length > 0) console.log(`[STOCKS] Yahoo v7: ${Object.keys(priceMap).length}/${uniqueSymbols.length} prices`);
       }
     } catch(e) { console.warn('[STOCKS] Yahoo v7 failed:', e.message); }
   }
 
-  // Fallback 2: FMP — only first 5 symbols to stay under free tier rate limit
-  if (Object.keys(priceMap).length === 0) {
+  // Tier 3: Yahoo v6 via alternate host (query2)
+  if (Object.keys(priceMap).length <= uniqueSymbols.length * 0.5) {
     try {
-      const FMP_KEY = 'iF4K10WedJZINDhUWGXlGAiA57rn4sRD';
-      const batch = uniqueSymbols.slice(0, 5);
-      for (const sym of batch) {
-        try {
-          const r = await fetch(`https://financialmodelingprep.com/stable/profile?symbol=${sym}&apikey=${FMP_KEY}`, {signal: AbortSignal.timeout(8000)});
-          if (r.ok) {
-            const data = await r.json();
-            if (Array.isArray(data) && data[0]?.price) { const origSym = symbolMap[data[0].symbol || sym] || sym; priceMap[origSym] = data[0].price; }
-            else if (data?.price) { const origSym = symbolMap[data.symbol || sym] || sym; priceMap[origSym] = data.price; }
-          }
-        } catch(e) { /* skip */ }
-        await new Promise(r => setTimeout(r, 200));
-      }
-      if (Object.keys(priceMap).length > 0) {
-        console.log(`[STOCKS] FMP fallback: ${Object.keys(priceMap).length} prices`);
-      }
-    } catch(e) { console.warn('[STOCKS] FMP fallback failed:', e.message); }
-  }
-
-  // Fallback 3: Twelve Data — batch, free tier 8 req/min
-  const _missedAfterFMP = uniqueSymbols.filter(s => !priceMap[symbolMap[s] || s]);
-  if (_missedAfterFMP.length > 0 && Object.keys(priceMap).length < uniqueSymbols.length * 0.5) {
-    try {
-      const syms = _missedAfterFMP.slice(0, 8).join(',');
-      const r = await fetch(`https://api.twelvedata.com/price?symbol=${syms}&apikey=demo`, {signal: AbortSignal.timeout(8000)});
+      const syms = uniqueSymbols.join(',');
+      const r = await fetch('https://query2.finance.yahoo.com/v6/finance/quote?symbols=' + encodeURIComponent(syms), {signal: AbortSignal.timeout(10000)});
       if (r.ok) {
         const data = await r.json();
-        // Twelve Data returns {AAPL: {price: "150.5"}, ...} for batch or {price: "150.5"} for single
-        if (data && typeof data === 'object') {
-          for (const [sym, val] of Object.entries(data)) {
-            const price = parseFloat(val?.price || val);
-            if (price > 0) {
-              const origSym = symbolMap[sym] || sym;
-              priceMap[origSym] = price;
-            }
-          }
-          if (Object.keys(priceMap).length > 0) console.log(`[STOCKS] Twelve Data: added prices`);
-        }
+        (data.quoteResponse?.result || []).forEach(q => {
+          if (q.symbol && q.regularMarketPrice) { priceMap[symbolMap[q.symbol] || q.symbol] = q.regularMarketPrice; }
+        });
+        if (Object.keys(priceMap).length > 0) console.log(`[STOCKS] Yahoo v6: ${Object.keys(priceMap).length}/${uniqueSymbols.length} prices`);
       }
-    } catch(e) { console.warn('[STOCKS] Twelve Data failed:', e.message); }
+    } catch(e) { console.warn('[STOCKS] Yahoo v6 failed:', e.message); }
   }
 
-  // Fallback 4: Alpha Vantage — 5/min free, individual requests
-  const _missedAfterTwelve = uniqueSymbols.filter(s => !priceMap[symbolMap[s] || s]);
-  if (_missedAfterTwelve.length > 0 && Object.keys(priceMap).length < uniqueSymbols.length * 0.5) {
-    for (const sym of _missedAfterTwelve.slice(0, 5)) {
+  // Tier 4: Twelve Data — free tier, 800 req/day, batch up to 12
+  {
+    const missing4 = uniqueSymbols.filter(s => !priceMap[symbolMap[s] || s]);
+    if (missing4.length > 0) {
       try {
-        const r = await fetch(`https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol=${sym}&apikey=demo`, {signal: AbortSignal.timeout(8000)});
-        if (!r.ok) continue;
-        const d = await r.json();
-        const price = parseFloat(d?.['Global Quote']?.['05. price']);
-        if (price > 0) { priceMap[symbolMap[sym] || sym] = price; }
-      } catch(e) { /* skip */ }
+        for (let i = 0; i < missing4.length; i += 12) {
+          const chunk = missing4.slice(i, i + 12).join(',');
+          const r = await fetch('https://api.twelvedata.com/price?symbol=' + encodeURIComponent(chunk) + '&apikey=demo', {signal: AbortSignal.timeout(8000)});
+          if (r.ok) {
+            const data = await r.json();
+            if (data && typeof data === 'object') {
+              if (data.price) {
+                // Single symbol response
+                const price = parseFloat(data.price);
+                if (price > 0) priceMap[symbolMap[missing4[i]] || missing4[i]] = price;
+              } else {
+                for (const [sym, val] of Object.entries(data)) {
+                  const price = parseFloat(val?.price || val);
+                  if (price > 0) priceMap[symbolMap[sym] || sym] = price;
+                }
+              }
+            }
+          }
+          if (i + 12 < missing4.length) await new Promise(r => setTimeout(r, 500));
+        }
+        if (Object.keys(priceMap).length > 0) console.log(`[STOCKS] TwelveData: ${Object.keys(priceMap).length}/${uniqueSymbols.length} prices`);
+      } catch(e) { console.warn('[STOCKS] Twelve Data failed:', e.message); }
     }
-    if (Object.keys(priceMap).length > 0) console.log(`[STOCKS] Alpha Vantage: added prices`);
+  }
+
+  // Tier 5: Alpha Vantage — free, 25 req/day, up to 5 remaining gaps
+  {
+    const missing5 = uniqueSymbols.filter(s => !priceMap[symbolMap[s] || s]).slice(0, 5);
+    if (missing5.length > 0) {
+      try {
+        for (const sym of missing5) {
+          const r = await fetch(`https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol=${sym}&apikey=demo`, {signal: AbortSignal.timeout(8000)});
+          if (r.ok) {
+            const d = await r.json();
+            const price = parseFloat(d?.['Global Quote']?.['05. price']);
+            if (price > 0) priceMap[symbolMap[sym] || sym] = price;
+          }
+          await new Promise(r => setTimeout(r, 300));
+        }
+        if (Object.keys(priceMap).length > 0) console.log(`[STOCKS] AlphaVantage: ${Object.keys(priceMap).length}/${uniqueSymbols.length} prices`);
+      } catch(e) { console.warn('[STOCKS] AlphaVantage failed:', e.message); }
+    }
+  }
+
+  // Tier 6: FMP — capped at 5 to avoid 429
+  {
+    const missing6 = uniqueSymbols.filter(s => !priceMap[symbolMap[s] || s]).slice(0, 5);
+    if (missing6.length > 0) {
+      try {
+        const FMP_KEY = 'iF4K10WedJZINDhUWGXlGAiA57rn4sRD';
+        for (const sym of missing6) {
+          try {
+            const r = await fetch(`https://financialmodelingprep.com/stable/profile?symbol=${sym}&apikey=${FMP_KEY}`, {signal: AbortSignal.timeout(8000)});
+            if (r.ok) {
+              const data = await r.json();
+              const entry = Array.isArray(data) ? data[0] : data;
+              if (entry?.price) { priceMap[symbolMap[entry.symbol || sym] || sym] = entry.price; }
+            }
+          } catch(e) { /* skip individual */ }
+          await new Promise(r => setTimeout(r, 200));
+        }
+        if (Object.keys(priceMap).length > 0) console.log(`[STOCKS] FMP: ${Object.keys(priceMap).length}/${uniqueSymbols.length} prices`);
+      } catch(e) { console.warn('[STOCKS] FMP failed:', e.message); }
+    }
+  }
+
+  // Tier 7: Google Finance scrape via allorigins proxy (last resort, up to 3)
+  {
+    const missing7 = uniqueSymbols.filter(s => !priceMap[symbolMap[s] || s]).slice(0, 3);
+    if (missing7.length > 0) {
+      try {
+        for (const sym of missing7) {
+          const cleanSym = sym.replace('=F', '');
+          const r = await fetch('https://api.allorigins.win/raw?url=' + encodeURIComponent('https://www.google.com/finance/quote/' + cleanSym + ':NYSE'), {signal: AbortSignal.timeout(10000)});
+          if (r.ok) {
+            const html = await r.text();
+            const match = html.match(/data-last-price="([0-9.]+)"/);
+            if (match) priceMap[symbolMap[sym] || sym] = parseFloat(match[1]);
+          }
+          await new Promise(r => setTimeout(r, 500));
+        }
+      } catch(e) { console.warn('[STOCKS] Google scrape failed:', e.message); }
+    }
   }
 
   const _finalMissed = uniqueSymbols.filter(s => !priceMap[symbolMap[s] || s]);
-  if (_finalMissed.length > 0) console.warn(`[STOCKS] Still missing: ${_finalMissed.join(', ')}`);
+  if (_finalMissed.length > 0) console.warn(`[STOCKS] Still missing after 7 tiers: ${_finalMissed.join(', ')}`);
+  console.log(`[STOCKS] Final: ${Object.keys(priceMap).length}/${uniqueSymbols.length} prices resolved`);
 
   if (!Object.keys(priceMap).length) return 0;
 
@@ -7244,52 +7305,17 @@ function renderAIBattle() {
     const priceData = results[agents.length] || [];
     const livePrices = {};
     priceData.forEach(t => { livePrices[t.symbol] = parseFloat(t.price); });
-    // Fetch stock/equity prices via Yahoo Finance for non-crypto symbols
+    // Fetch stock/equity prices via 7-tier failover for non-crypto symbols
     try {
       const allPicks = agents.map((a, i) => normalizePicks(results[i], a.parser)).flat();
       const stockSymbols = [...new Set(allPicks.map(p => p.symbol).filter(s => s && !s.endsWith('USDT') && !s.endsWith('BUSD') && !s.endsWith('PERP') && !s.includes('BTC') && !s.includes('ETH') && !livePrices[s]))];
-      const yhMap = {}; stockSymbols.forEach(s => { const clean = s.replace('=F', '').replace('-USD', ''); yhMap[clean] = s; });
-      const yhSyms = Object.keys(yhMap);
-      if (yhSyms.length > 0) {
-        // Primary: Yahoo Finance v8 spark batch
-        let gotPrices = false;
-        try {
-          const r = await fetch('https://query1.finance.yahoo.com/v8/finance/spark?symbols=' + encodeURIComponent(yhSyms.join(',')) + '&range=1d&interval=1d', {signal: AbortSignal.timeout(10000)});
-          if (r.ok) {
-            const data = await r.json();
-            (data.spark?.result || []).forEach(item => {
-              const close = item.response?.[0]?.meta?.regularMarketPrice;
-              if (item.symbol && close) { livePrices[yhMap[item.symbol] || item.symbol] = close; gotPrices = true; }
-            });
-          }
-        } catch(e) {}
-        // Fallback: Yahoo v7 quote
-        if (!gotPrices) {
-          try {
-            const r = await fetch('https://query1.finance.yahoo.com/v7/finance/quote?symbols=' + encodeURIComponent(yhSyms.join(',')), {signal: AbortSignal.timeout(10000)});
-            if (r.ok) {
-              const data = await r.json();
-              (data.quoteResponse?.result || []).forEach(q => {
-                if (q.symbol && q.regularMarketPrice) { livePrices[yhMap[q.symbol] || q.symbol] = q.regularMarketPrice; gotPrices = true; }
-              });
-            }
-          } catch(e) {}
-        }
-        // Last resort: FMP for up to 5 symbols only
-        if (!gotPrices) {
-          const FMP_KEY = 'iF4K10WedJZINDhUWGXlGAiA57rn4sRD';
-          const fmpResults = await Promise.allSettled(yhSyms.slice(0, 5).map(async sym => {
-            const r = await fetch(`https://financialmodelingprep.com/stable/profile?symbol=${sym}&apikey=${FMP_KEY}`, {signal: AbortSignal.timeout(10000)});
-            if (!r.ok) return null;
-            const data = await r.json();
-            if (Array.isArray(data) && data[0] && data[0].price > 0) return {apiSym: data[0].symbol || sym, price: data[0].price};
-            return null;
-          }));
-          for (const r of fmpResults) {
-            if (r.status === 'fulfilled' && r.value) { livePrices[yhMap[r.value.apiSym] || r.value.apiSym] = r.value.price; }
-          }
-        }
-        console.log('[AI-BATTLE] Stock prices loaded for', yhSyms.length, 'symbols');
+      if (stockSymbols.length > 0) {
+        // Build fake pick objects so fetchStockPrices can identify them via _KNOWN_STOCKS or direct call
+        const fakePicks = stockSymbols.map(s => ({symbol: s, asset_class: 'EQUITY', entry_price: 1}));
+        await fetchStockPrices(fakePicks);
+        // fetchStockPrices updates p._livePrice; copy resolved prices into livePrices
+        fakePicks.forEach(p => { if (p._livePrice) livePrices[p.symbol] = p._livePrice; });
+        console.log('[AI-BATTLE] Stock prices loaded for', stockSymbols.length, 'symbols');
       }
     } catch(e) { console.warn('Stock price fetch failed:', e); }
     let html = '';
@@ -7392,48 +7418,13 @@ function renderClaudeTopPicks() {
         try { priceResp = await fetch(`https://${h}/api/v3/ticker/price`, {signal: AbortSignal.timeout(8000)}); if (priceResp.ok) break; } catch(e) { priceResp = null; }
       }
       if (priceResp && priceResp.ok) { const allPrices = await priceResp.json(); allPrices.forEach(t => { if (symbols.includes(t.symbol)) livePrices[t.symbol] = parseFloat(t.price); }); }
-      // Fetch stock prices via Yahoo Finance for non-crypto symbols missing from Binance
+      // Fetch stock prices via 7-tier failover for non-crypto symbols missing from Binance
       const stockSyms = symbols.filter(s => !livePrices[s] && !s.endsWith('USDT') && !s.endsWith('BUSD'));
       if (stockSyms.length > 0) {
         try {
-          const yhMap = {}; stockSyms.forEach(s => { const c = s.replace('=F','').replace('-USD',''); yhMap[c] = s; });
-          const yhSyms = Object.keys(yhMap);
-          // Primary: Yahoo Finance v8 spark batch
-          let gotPrices = false;
-          try {
-            const r = await fetch('https://query1.finance.yahoo.com/v8/finance/spark?symbols=' + encodeURIComponent(yhSyms.join(',')) + '&range=1d&interval=1d', {signal: AbortSignal.timeout(10000)});
-            if (r.ok) {
-              const data = await r.json();
-              (data.spark?.result || []).forEach(item => {
-                const close = item.response?.[0]?.meta?.regularMarketPrice;
-                if (item.symbol && close) { livePrices[yhMap[item.symbol] || item.symbol] = close; gotPrices = true; }
-              });
-            }
-          } catch(e) {}
-          // Fallback: Yahoo v7 quote
-          if (!gotPrices) {
-            try {
-              const r = await fetch('https://query1.finance.yahoo.com/v7/finance/quote?symbols=' + encodeURIComponent(yhSyms.join(',')), {signal: AbortSignal.timeout(10000)});
-              if (r.ok) {
-                const data = await r.json();
-                (data.quoteResponse?.result || []).forEach(q => {
-                  if (q.symbol && q.regularMarketPrice) { livePrices[yhMap[q.symbol] || q.symbol] = q.regularMarketPrice; gotPrices = true; }
-                });
-              }
-            } catch(e) {}
-          }
-          // Last resort: FMP for up to 5 symbols only
-          if (!gotPrices) {
-            const FMP_KEY = 'iF4K10WedJZINDhUWGXlGAiA57rn4sRD';
-            const fmpResults = await Promise.allSettled(yhSyms.slice(0, 5).map(async sym => {
-              const r = await fetch(`https://financialmodelingprep.com/stable/profile?symbol=${sym}&apikey=${FMP_KEY}`, {signal: AbortSignal.timeout(10000)});
-              if (!r.ok) return null;
-              const d = await r.json();
-              if (Array.isArray(d) && d[0] && d[0].price > 0) return {apiSym: d[0].symbol || sym, price: d[0].price};
-              return null;
-            }));
-            for (const r of fmpResults) { if (r.status === 'fulfilled' && r.value) { livePrices[yhMap[r.value.apiSym] || r.value.apiSym] = r.value.price; } }
-          }
+          const fakePicks = stockSyms.map(s => ({symbol: s, asset_class: 'EQUITY', entry_price: 1}));
+          await fetchStockPrices(fakePicks);
+          fakePicks.forEach(p => { if (p._livePrice) livePrices[p.symbol] = p._livePrice; });
         } catch(e2) { console.warn('Stock prices fetch failed:', e2); }
       }
     } catch(e) {}

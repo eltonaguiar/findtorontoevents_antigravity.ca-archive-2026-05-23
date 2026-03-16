@@ -1282,7 +1282,29 @@ async function fetchStockPrices(picks) {
   console.log(`[STOCKS] Fetching prices for ${uniqueSymbols.length} stock/ETF symbols...`);
   let priceMap = {};
 
-  // Primary: Yahoo Finance v8 spark — single batch request, free, no key needed
+  // Tier 0: Own GitHub Pages JSON (updated every 30 min by production scanner via yfinance)
+  // No CORS issues — same origin. Most reliable source.
+  try {
+    const ghUrl = 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/data/stock_forex_prices.json';
+    const r = await fetch(ghUrl + '?t=' + Date.now(), {signal: AbortSignal.timeout(8000)});
+    if (r.ok) {
+      const data = await r.json();
+      const prices = data.prices || {};
+      for (const [sym, price] of Object.entries(prices)) {
+        if (price > 0) {
+          const origSym = symbolMap[sym] || sym;
+          if (_KNOWN_STOCKS.has(sym.replace('=F','')) || _KNOWN_STOCKS.has(origSym.replace('=F',''))) {
+            priceMap[origSym] = price;
+          }
+        }
+      }
+      if (Object.keys(priceMap).length > 0) {
+        console.log(`[STOCKS] GitHub Pages JSON: ${Object.keys(priceMap).length} prices (updated ${data.updated_at || '?'})`);
+      }
+    }
+  } catch(e) { console.warn('[STOCKS] GitHub Pages JSON failed:', e.message); }
+
+  // Tier 1: Yahoo Finance v8 spark — single batch request, free, no key needed
   try {
     const syms = uniqueSymbols.join(',');
     const r = await fetch('https://query1.finance.yahoo.com/v8/finance/spark?symbols=' + encodeURIComponent(syms) + '&range=1d&interval=1d', {signal: AbortSignal.timeout(10000)});
