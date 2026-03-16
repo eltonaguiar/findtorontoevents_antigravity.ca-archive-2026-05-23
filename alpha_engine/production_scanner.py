@@ -959,6 +959,13 @@ def main():
     except Exception as e:
         print(f"  [PERF] Skipped: {e}")
 
+    # 6d. Elite scoring — composite quality score for every active pick
+    try:
+        from elite_scorer import enrich_picks_with_elite_score
+        enrich_picks_with_elite_score(active, DATA_DIR)
+    except Exception as e:
+        print(f"  [ELITE] Scoring failed (non-fatal): {e}")
+
     # 7. Write premium_signals.json
     write_premium_signals(market_ctx, active, track)
 
