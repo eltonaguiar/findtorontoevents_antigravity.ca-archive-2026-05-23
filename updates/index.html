@@ -118,6 +118,59 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: March 16, 2026 - Battleground P&L Fix + Genome Dashboard Fix + System Audit -->
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="battleground,pnl,genome,scoring,dedup,multi-symbol,rl-agent,ml-predictor" data-category="trading" data-types="fix,improvement">
+      <div class="update-date">Mar 16, 2026 (16:00 EST)</div>
+      <div class="update-title">
+        <span class="badge badge-fix">Fix</span>
+        <span class="badge badge-feature">Feature</span>
+        Battleground P&amp;L Normalization + Dead System Audit + ML Predictor Bridge
+      </div>
+      <div class="update-body">
+        <h4>Applies to: <code>Battleground</code>, <code>Genome Dashboard</code>, <code>Audit Dashboard</code>, <code>Alpha Engine</code></h4>
+
+        <h4>Battleground P&amp;L Calendar Fix</h4>
+        <p><strong>Problem:</strong> Daily P&amp;L showed <code>+124.75%</code> because 50+ strategies all trading BTCUSDT had their returns <em>summed</em>, not averaged. This was wildly misleading.</p>
+        <p><strong>Fix:</strong> Added <code>Avg/Strategy</code> vs <code>Sum All</code> toggle. Default is now <strong>average per strategy</strong> &mdash; showing realistic per-position expected return instead of inflated sum.</p>
+        <p>Multi-symbol expansion also deployed: all 121 battleground strategies now scan <strong>10-15 major cryptos</strong> (BTC, ETH, SOL, BNB, XRP, DOGE, ADA, AVAX, DOT, LINK + more) instead of BTC-only.</p>
+
+        <h4>PnL Score Floor (Audit Dashboard)</h4>
+        <table>
+          <tr><th>Condition</th><th>Floor Score</th><th>Rationale</th></tr>
+          <tr><td>TP HIT confirmed</td><td>65</td><td>Proven winner &mdash; system earned minimum credit</td></tr>
+          <tr><td>PnL &ge; +20%</td><td>45</td><td>Exceptional price action, trust * insight can&rsquo;t crush to 2</td></tr>
+          <tr><td>PnL &ge; +10%</td><td>30</td><td>Strong performance deserves minimum recognition</td></tr>
+          <tr><td>PnL &ge; +5%</td><td>18</td><td>Positive alpha, don&rsquo;t zero it out</td></tr>
+          <tr><td>SL HIT</td><td>Cap at 5</td><td>Stop loss breached &mdash; hard cap regardless of other factors</td></tr>
+        </table>
+        <p>This fixes the <code>FETUSDT +28.5%</code> scoring only <code>2/100</code> due to trust multiplier cascading.</p>
+
+        <h4>Eliminated Strategy Recovery Path</h4>
+        <p>Eliminated strategies with live PnL &ge;5% now get temporary score boost (0.15x for 5%+, 0.30x for 10%+) instead of permanent 0.00x multiplier. If a &ldquo;dead&rdquo; strategy is currently winning, it gets a chance to climb back.</p>
+
+        <h4>Dead System Audit Results</h4>
+        <table>
+          <tr><th>System</th><th>Status</th><th>Action</th></tr>
+          <tr><td><code>rl_agent</code></td><td>Stale since Mar 14</td><td>Deprecated &amp; disabled (workflow + aggregator)</td></tr>
+          <tr><td><code>genome/dashboard</code></td><td>Wrong FTP path</td><td>Fixed: <code>/public_html/</code> &rarr; <code>/findtorontoevents.ca/</code></td></tr>
+          <tr><td><code>genome/paper_portfolios</code></td><td>Simulated data (BTC at $21k)</td><td>Added warning banner</td></tr>
+          <tr><td><code>findcryptopairs/audit-trail</code></td><td>Schema mismatch</td><td>Rewritten to match current data format</td></tr>
+        </table>
+
+        <h4>ML Predictor Bridge</h4>
+        <p>New <code>ml_predictor_merger.py</code> (559 lines) bridges <code>ml_crypto_predictor</code> picks into Alpha Engine&rsquo;s forward validation system. 202 ML-enhanced picks now flowing for live tracking. Runs every 15 min via GitHub Actions.</p>
+
+        <h4>Trust Weight Corrections (Live Data Audit)</h4>
+        <table>
+          <tr><th>Strategy</th><th>Backtest WR</th><th>Live WR</th><th>Weight Change</th></tr>
+          <tr><td><code>drawdown_recovery_rsi_eth</code></td><td>72.7%</td><td>25-30%</td><td>1.0 &rarr; 0.50</td></tr>
+          <tr><td><code>funding_momentum</code></td><td>N/A</td><td>27.1%</td><td>0.8 &rarr; 0.25</td></tr>
+          <tr><td><code>keltner_compression_expansion</code></td><td>72.9%</td><td>~40%</td><td>0.85 &rarr; 0.65</td></tr>
+          <tr><td><code>multi_period_rsi_confluence_xrp</code></td><td>N/A</td><td>50-60%</td><td>0.8 &rarr; 0.95 (best performer!)</td></tr>
+        </table>
+      </div>
+    </div>
+
     <!-- Update: March 16, 2026 - Regime Scoring Overhaul + Data Audit + Excel Export -->
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="audit,scoring,regime,kimi,short-gate,excel,data-quality,trust-tier" data-category="trading" data-types="feature,improvement,fix">
       <div class="update-date">Mar 16, 2026 (12:00 EST)</div>
