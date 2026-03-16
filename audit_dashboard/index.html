@@ -500,6 +500,7 @@ a:hover { text-decoration: underline; }
   <button id="btn-proven-picks" style="background:linear-gradient(135deg,#22c55e,#059669);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Show only picks from PROVEN systems (battleground, alpha_engine, luxalgo, etc.) sorted by score">★ Proven Only</button>
   <button id="btn-strong-picks" style="background:linear-gradient(135deg,#4caf50,#22d3ee);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Currently profitable picks moving toward target">⚡ In Profit</button>
   <button id="btn-clear-filters" style="background:var(--card);color:var(--text-dim);border:1px solid var(--border);border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:4px;">Clear All</button>
+  <button id="btn-export-excel" style="background:linear-gradient(135deg,#217346,#33a852);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Export filtered active picks to Excel CSV">📊 Export Excel</button>
   <span id="active-filter-tags" style="display:none;margin-left:8px;font-size:11px;color:var(--purple);"></span>
   <button id="btn-col-settings" style="background:var(--card);color:var(--cyan);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:14px;cursor:pointer;margin-left:4px;" title="Customize visible columns">&#x2699;</button>
   <div id="col-settings-panel" style="display:none;position:absolute;right:20px;top:100%;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:12px;z-index:999;min-width:220px;box-shadow:0 4px 16px rgba(0,0,0,0.5);">
@@ -2246,12 +2247,23 @@ const _TRUST_PROVEN_STRATEGIES = {
   'crypto_keltner_compression_expansion': {w: 1.0, reason: 'BTC: 72.9% WR PF 3.74, ETH: 56.4% PF 4.02, SOL: 66.7% PF 2.81'},
   'keltner_compression_expansion': {w: 0.9, reason: 'ETH 56.4% WR PF 4.02, SOL 66.7% WR PF 2.81'},
   'crypto_rsi_whaleconfirmed': {w: 0.85, reason: '56.0% WR, 109 trades, PF 1.63'},
-  'funding_momentum': {w: 0.8, reason: '53.8% WR, 329 trades — high volume proven'},
+  'funding_momentum': {w: 0.25, reason: '27.1% WR on 129 recent trades, -61% total PnL — LOSING despite historical edge'},
   'crypto_kalman_trend_residual_reversion': {w: 0.8, reason: 'Kalman filter mean-reversion, forward-validated'},
   'crypto_soc_orderflow_absorption': {w: 0.75, reason: 'Order flow absorption signal'},
   'extreme_fear': {w: 0.75, reason: 'F&G extreme fear DCA — contrarian proven'},
   'crypto_drawdown_convexity_recovery': {w: 0.75, reason: 'BTC: 13 trades, 61.5% WR, PF 1.67'},
   'crypto_choppiness_regime_switch': {w: 0.7, reason: '20 trades, 55.0% WR, PF 1.59'},
+  // KIMI Star Strategies — verified 75-100% WR on closed trades (Mar 16 2026 audit)
+  'bollinger-squeeze': {w: 0.90, reason: 'KIMI: 100% WR on 4 closed trades, avg +4.99% PnL'},
+  'crypto-momentum-scout': {w: 0.90, reason: 'KIMI: 100% WR on 4 closed trades, avg +6.46% PnL'},
+  'crypto-fear-reversal-scout': {w: 0.90, reason: 'KIMI: 100% WR on 4 closed trades, avg +4.99% PnL'},
+  'crypto-bb-squeeze-scout': {w: 0.90, reason: 'KIMI: 100% WR on 4 closed trades, avg +5.94% PnL'},
+  'cci-crypto-reversal': {w: 0.85, reason: 'KIMI: 100% WR on 3 closed trades, avg +3.45% PnL'},
+  'stoch-rsi-crypto': {w: 0.85, reason: 'KIMI: 75% WR on 4 closed trades, avg +4.52% PnL'},
+  'crypto-fear-reversal': {w: 0.85, reason: 'KIMI: 100% WR on 4 closed trades. Fear reversal variant.'},
+  'cumulative_delta_divergence': {w: 0.85, reason: 'Alpha: 100% WR on 4 closed trades, avg +3.39% PnL'},
+  'lower_wick_absorption': {w: 0.80, reason: 'Alpha: 84.6% WR on 13 closed trades. Institutional buying signal.'},
+  'atr_regime_rsi': {w: 0.75, reason: 'Alpha: 66.7% WR on 12 closed trades, +11.53% total PnL'},
 };
 const _TRUST_DEMOTED = {
   'drawdown_recovery_rsi': {w: 0.25, reason: 'BTC: 16.7% WR, -778%. Only ETH variant proven.'},
@@ -4101,6 +4113,34 @@ el('btn-clear-filters').addEventListener('click', () => {
   sortCol = null; sortAsc = true;
   renderSummary();
   renderPicks();
+});
+
+// ── Export to Excel (CSV) ──
+el('btn-export-excel').addEventListener('click', () => {
+  const f = getFilters();
+  let picks = (D.picks?.active || []).filter(p => matchFilter(p, f));
+  if (!picks.length) { alert('No picks to export. Adjust filters first.'); return; }
+  // CSV columns
+  const cols = ['symbol','direction','source_system','strategy','trade_timeframe','entry_price','take_profit','stop_loss','current_price','confidence','pnl_pct','rr_ratio','age_hours','agreement_count','trust_tier','timestamp'];
+  const headers = ['Symbol','Direction','System','Strategy','Timeframe','Entry','Take Profit','Stop Loss','Current Price','Confidence','PnL%','R:R','Age (h)','Agree Count','Trust Tier','Time'];
+  const escCsv = v => { const s = String(v ?? ''); return s.includes(',') || s.includes('"') || s.includes('\n') ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  let csv = headers.join(',') + '\n';
+  picks.forEach(p => {
+    csv += cols.map(c => {
+      let v = p[c];
+      if (c === 'pnl_pct' || c === 'confidence' || c === 'rr_ratio') v = v != null ? Number(v).toFixed(2) : '';
+      else if (c === 'age_hours') v = v != null ? Number(v).toFixed(1) : '';
+      else if (c === 'entry_price' || c === 'take_profit' || c === 'stop_loss' || c === 'current_price') v = v != null ? Number(v) : '';
+      return escCsv(v);
+    }).join(',') + '\n';
+  });
+  const blob = new Blob(['\ufeff' + csv], {type: 'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `active_picks_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
 });
 
 // ── Column Settings gear icon ──
