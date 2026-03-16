@@ -20,7 +20,7 @@ from __future__ import annotations
 import json
 import os
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
 try:
@@ -199,11 +199,67 @@ def build_active_picks(qualifying: list[dict]) -> list[dict]:
                 "pick_source": pick.get("source", "forward_live"),
                 "timestamp": pick.get("generated_at", datetime.now(timezone.utc).isoformat()),
             })
-    return picks
+    # Dedup active picks: keep highest-confidence pick per symbol+direction
+    seen: dict[tuple[str, str], int] = {}
+    deduped_picks: list[dict] = []
+    for i, p in enumerate(picks):
+        key = (p.get("symbol", ""), p.get("direction", ""))
+        if key in seen:
+            existing_idx = seen[key]
+            if p.get("confidence", 0) > deduped_picks[existing_idx].get("confidence", 0):
+                deduped_picks[existing_idx] = p
+        else:
+            seen[key] = len(deduped_picks)
+            deduped_picks.append(p)
+    if len(picks) != len(deduped_picks):
+        print(f"[baby_battleground] Active dedup: {len(picks)} -> {len(deduped_picks)} "
+              f"(collapsed {len(picks) - len(deduped_picks)} correlated positions)")
+    return deduped_picks
+
+
+def _dedup_correlated_trades(trades: list[dict], window_hours: int = 4) -> list[dict]:
+    """Remove correlated trades: same symbol+direction within window_hours.
+
+    Keeps the first trade per (symbol, direction) cluster and the one with
+    the best PnL from each subsequent cluster.  This prevents hourly strategies
+    from inflating trade counts and P&L when they fire on the same symbol
+    every run in trending markets.
+    """
+    if not trades:
+        return trades
+    # Sort by entry_time so we process chronologically
+    trades.sort(key=lambda t: t.get("entry_time", ""))
+    deduped: list[dict] = []
+    # Track last entry per (symbol, direction)
+    last_entry: dict[tuple[str, str], str] = {}
+    for t in trades:
+        key = (t.get("symbol", ""), t.get("direction", ""))
+        entry_time = t.get("entry_time", "")
+        prev_time = last_entry.get(key)
+        if prev_time and entry_time:
+            try:
+                # Parse ISO timestamps
+                fmt = "%Y-%m-%dT%H:%M:%S" if "T" in entry_time else "%Y-%m-%d %H:%M:%S"
+                pfmt = "%Y-%m-%dT%H:%M:%S" if "T" in prev_time else "%Y-%m-%d %H:%M:%S"
+                cur = datetime.strptime(entry_time[:19], fmt)
+                prev = datetime.strptime(prev_time[:19], pfmt)
+                if abs((cur - prev).total_seconds()) < window_hours * 3600:
+                    # Within window — skip (correlated duplicate)
+                    continue
+            except (ValueError, TypeError):
+                pass
+        deduped.append(t)
+        last_entry[key] = entry_time
+    return deduped
 
 
 def build_closed_picks(qualifying: list[dict]) -> list[dict]:
-    """Collect forward_trades from qualifying strategies, tag WIN/LOSS."""
+    """Collect forward_trades from qualifying strategies, tag WIN/LOSS.
+
+    Applies cross-strategy deduplication: trades on the same symbol+direction
+    within a 4-hour window are collapsed to prevent P&L inflation from
+    correlated hourly strategies.
+    """
     closed = []
     for strat in qualifying:
         fm = strat.get("forward_metrics", {})
@@ -227,6 +283,11 @@ def build_closed_picks(qualifying: list[dict]) -> list[dict]:
                 "entry_time": trade.get("entry_time", ""),
                 "exit_time": trade.get("exit_time", ""),
             })
+    raw_count = len(closed)
+    closed = _dedup_correlated_trades(closed)
+    if raw_count != len(closed):
+        print(f"[baby_battleground] Dedup: {raw_count} raw -> {len(closed)} unique "
+              f"(removed {raw_count - len(closed)} correlated duplicates)")
     return closed
 
 
