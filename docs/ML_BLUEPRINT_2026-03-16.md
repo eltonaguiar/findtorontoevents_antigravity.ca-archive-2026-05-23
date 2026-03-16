@@ -137,4 +137,176 @@ Before diving into each system, here are the ML terms explained in plain English
 
 ---
 
-*Detailed system-by-system analysis follows below once research agents complete...*
+---
+
+## Academic Evidence: Does ML Actually Work for Trading?
+
+Before analyzing our systems, here's what the research literature says:
+
+| Study | Market | ML Technique | Reported Edge |
+|-------|--------|-------------|---------------|
+| Gu, Kelly & Xiu (2020) | US equities, daily | XGBoost on ~100 features | **Sharpe 0.9-1.2** (after costs) |
+| Krauss, Do & Huck (2017) | US equities, daily | LSTM, LightGBM, RF | LightGBM best: **Sharpe ~0.7** |
+| Feng, He & Wang (2021) | Major crypto, 5min-1h | 1D CNN + technical indicators | **Sharpe 0.5-0.8** after 0.04% fee |
+| Jegadeesh & Titman (1993) | US equities, 3-12mo | Simple momentum ranking | **Sharpe 0.6-0.8** |
+
+**Key takeaway:** ML CAN produce a modest edge (Sharpe 0.5-1.2), but:
+- The edge is fragile and disappears with poor data quality or regime changes
+- Transaction costs (0.04%+ per trade) eat into profits significantly
+- Most successful approaches use 50-100+ features on years of data
+- The best quant firms (Renaissance, Two Sigma) reportedly achieve this, but details are proprietary
+
+### Our Systems vs Academic Benchmarks
+
+| Our System | AUC / WR | Sharpe | Academic Equivalent | Gap |
+|------------|----------|--------|--------------------|----|
+| KIMI RF | AUC 0.689 | Unknown | Gu et al XGBoost (Sharpe 0.9) | 9 features vs 100+, 275 samples vs 1M+ |
+| Alpha Engine | WR 47.3% | Negative | Krauss LightGBM (Sharpe 0.7) | 5 dead features, no proper walk-forward |
+| Claude Gainer | AUC 0.537 | ~0 | Feng et al CNN (Sharpe 0.5) | Near-random, retraining broken |
+| Consensus (non-ML) | WR 87% (3+ agree) | Very high | N/A (vote counting) | **Best signal — not ML** |
+
+### Why Our ML Underperforms Academic Results
+
+1. **Data size:** Academic studies use 1M+ data points. We have 275-300 closed picks.
+2. **Feature quality:** Gu et al use ~100 clean features. We have 44 but 5 are always 0.0 (placeholders).
+3. **Validation:** Academic studies use strict walk-forward with purge gaps. Our Alpha Engine fits on ALL data after CV.
+4. **Cost modeling:** Academic studies subtract 0.04% per trade. We don't model transaction costs.
+5. **Regime handling:** Academic studies test across bull/bear/sideways. Our models were trained during one regime.
+
+### The Path Forward
+
+Based on the academic evidence and multi-AI analysis (Grok, Mercury, Google Antigravity):
+
+1. **Keep consensus voting as primary signal** (87% WR — outperforms all ML)
+2. **Use ML as meta-labeling filter** ("Should I take this consensus pick?")
+3. **Fix the basics first:**
+   - Remove 5 placeholder features
+   - Add proper walk-forward validation
+   - Model transaction costs (0.04% per trade)
+   - Expand training data to 1000+ picks
+4. **Then add sophistication:**
+   - Optuna hyperparameter tuning
+   - Feature selection via SHAP
+   - Drift detection (KS-test)
+   - Model fail-over system
+
+---
+
+## System A: KIMI ML Signal Ranker
+
+### ELI5: How It Works
+Imagine you run a trading tournament with 81 different "bots" (algorithms). Some bots are great at finding crypto pumps, others specialize in forex moves. The ML ranker watches all 81 bots play over hundreds of trades, then learns: "Bot #12 has a 65% win rate on BTC, but only 30% on ETH. Bot #45 does well on Tuesdays but poorly on Fridays." It uses these patterns to give each bot a "trust score" — higher-trust bots get more influence on which trades to take.
+
+### Technical Architecture
+
+**Model:** `sklearn.ensemble.RandomForestClassifier`
+```python
+RandomForestClassifier(
+    n_estimators=200,      # 200 decision trees vote together
+    max_depth=8,           # each tree can have 8 levels of questions
+    min_samples_leaf=3,    # leaf nodes need at least 3 data points
+    class_weight="balanced", # compensate for more losses than wins
+    random_state=42,       # reproducible results
+)
+```
+
+**Training Data:** 275 closed picks (94 wins / 181 losses = 34.2% base WR)
+**CV AUC:** 0.6867 (std 0.039) — ranks winners above losers 69% of the time
+**Validation:** TimeSeriesSplit(5) — respects temporal order
+
+### Feature List (9 features — algorithm-level only)
+
+| # | Feature | Type | What It Captures |
+|---|---------|------|-----------------|
+| 1 | algo_id_enc | hash%1000 | Which algorithm made this pick |
+| 2 | category_enc | 0-4 | Asset class (crypto, stock, forex, etc.) |
+| 3 | symbol_enc | 0-23 or 99 | Which trading pair (top 24 get unique IDs) |
+| 4 | tier_enc | 0 or 1 | TIER_1 (proven) vs SCOUT (experimental) |
+| 5 | algo_wr | 0.0-1.0 | Algorithm's historical win rate |
+| 6 | algo_sharpe | capped at 5.0 | Algorithm's risk-adjusted return |
+| 7 | algo_drought | int | How long since this algo's last signal |
+| 8 | algo_closed | int | Total closed trades for this algorithm |
+| 9 | algo_kelly | float | Optimal bet sizing fraction |
+
+### Feature Importance (what the model actually relies on)
+
+| Rank | Feature | Importance | Interpretation |
+|------|---------|------------|---------------|
+| 1 | **algo_wr** | 32.8% | "How often does this bot win?" — dominates |
+| 2 | **symbol_enc** | 20.2% | "Which coin?" — the model memorizes per-symbol patterns |
+| 3 | **algo_sharpe** | 18.0% | "How good is this bot's risk-adjusted return?" |
+| 4 | algo_drought | 8.6% | "Has this bot been quiet lately?" |
+| 5 | algo_closed | 6.5% | "How experienced is this bot?" |
+| 6 | algo_id_enc | 6.1% | "Which specific bot is this?" |
+| 7 | algo_kelly | 3.9% | Optimal sizing |
+| 8 | category_enc | 2.5% | Asset class |
+| 9 | tier_enc | 1.7% | Tournament tier — least important |
+
+### Known Flaws
+
+1. **No market features:** The model only knows about the algorithm, not about the market. It can't see RSI, volume, regime, or funding rate. Adding these could significantly improve predictions.
+2. **Symbol memorization risk:** symbol_enc at 20.2% importance suggests the model may be learning "BTC always wins" or "SHIB always loses" rather than generalizable patterns.
+3. **Hash collision:** `hash(algo_id) % 1000` means different algorithms can get the same encoding.
+4. **Small training set:** 275 samples with 9 features is statistically thin. Rule of thumb is 10-20x samples per feature.
+5. **Severe class imbalance:** Only 34% wins. `class_weight="balanced"` helps but can't fully compensate.
+
+### Optimization Recommendations
+
+1. Add 5-10 market features: RSI at entry, volume ratio, BTC trend, Fear & Greed, funding rate
+2. Increase n_estimators to 500+ (more trees = more stable predictions)
+3. Add early stopping via OOB score monitoring
+4. Replace hash encoding with ordinal or target encoding
+5. Consider XGBoost as alternative (better on imbalanced data with scale_pos_weight)
+
+---
+
+## System B: Alpha Engine ML Ranker
+
+### ELI5: How It Works
+The Alpha Engine runs 100 different trading strategies (like "buy when RSI is oversold" or "buy when 3 moving averages align"). Each strategy generates signals. The ML ranker takes each signal and asks: "Given everything I know — the strategy's track record, current market conditions, volume, momentum, fear index — what's the probability this specific trade will be a winner?" Signals with >65% predicted win probability get promoted; signals below 50% get killed.
+
+### Technical Architecture
+
+**Model Priority:** XGBoost (preferred) > LightGBM > RandomForest (fallback)
+
+**XGBoost hyperparameters:**
+```python
+XGBClassifier(
+    n_estimators=300,
+    max_depth=6,
+    learning_rate=0.05,
+    subsample=0.8,
+    colsample_bytree=0.8,
+    scale_pos_weight=auto,  # ratio of negatives to positives
+    eval_metric="logloss",
+)
+```
+
+**Training Data:** 273 closed picks (imported from closed_picks.json)
+**Meta-labeling gate:** Signals with <65% predicted win probability get score halved
+
+### Feature List (44 features — but 5 are always 0.0)
+
+**Working features (39):** strategy_encoded, category_encoded, confidence, rsi_at_entry, volume_ratio, risk_reward, atr_at_entry, hour_of_day, day_of_week, regime_encoded, strategy_win_rate, strategy_sharpe, strategy_closed_picks, consecutive_losses, strategy_pnl_last10, spread_pct, wick_ratio, market_fear_greed, funding_rate, entry_distance_vwap, hour_cos/sin, ema_position, orderbook_imbalance, accel_10, ma_dist_20, bb_position, atr_ratio, parkinson_vol, trend_consistency_20, consecutive_direction, zscore_20, volume_trend, cci_20
+
+**Dead features (always 0.0):** entry_distance_sma, pnl_momentum, signal_convergence, category_momentum, bb_pct_b — these waste model capacity and should be removed or populated
+
+### Known Flaws
+
+1. **5 placeholder features** always return 0.0 — the model learns nothing from constant columns
+2. **Fits on ALL data after CV** — the validation split is not truly held out (line 294)
+3. **Extreme Sharpe values** in strategy_performance.json (e.g., 89.7 with only 5 picks) — small-sample artifacts
+4. **162 strategies but only 273 picks** — many strategies have 1 pick, model memorizes noise
+5. **CVD divergence is a stub** — feature #30 always returns 0 unless pre-computed
+
+### Optimization Recommendations
+
+1. Remove the 5 dead features immediately
+2. Implement proper early stopping (stop when validation loss stops improving)
+3. Add minimum pick count filter (only rank strategies with ≥5 closed picks)
+4. Cap Sharpe at [-10, 10] to prevent outlier distortion
+5. Use TimeSeriesSplit for CV instead of random splits
+
+---
+
+*Systems C-E and case studies will be populated from ongoing research...*
