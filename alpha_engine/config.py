@@ -80,6 +80,7 @@ STRATEGY_WEIGHT_OVERRIDES: dict[str, float] = {
     "funding_carry": 2.5,             # Alias
     "funding_rate_carry_pro": 2.5,    # Cerebrus enhanced variant
     "funding_rate_arbitrage": 2.0,    # Related carry strategy, 19-115% annual
+    "cross_exchange_basis_carry": 2.5, # Cross-exchange funding spread, 3:1 R:R
 }
 DEFAULT_ALLOCATION = 2000.0  # Base per-pick allocation in dollars
 
@@ -544,6 +545,7 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "hayes_liquidity_index":            "on_chain",
     "pentoshi_htf_structure":           "trend",
     "funding_rate_arbitrage":           "sentiment",
+    "cross_exchange_basis_carry":       "carry",
 
     # -----------------------------------------------------------------------
     # Quant strategies (quant_strategies.py)

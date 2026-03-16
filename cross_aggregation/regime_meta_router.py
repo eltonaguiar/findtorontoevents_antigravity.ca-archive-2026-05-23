@@ -41,6 +41,15 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 # ── Import regime detectors with graceful fallbacks ──
 
+# Detector 0 (HIGHEST WEIGHT): Regime Sentinel — 4-state on-chain cycle classifier
+_HAS_SENTINEL = False
+try:
+    sys.path.insert(0, str(REPO_ROOT / "alpha_engine"))
+    from regime_sentinel import get_regime_sentinel as _get_sentinel
+    _HAS_SENTINEL = True
+except ImportError:
+    pass
+
 # Detector 1: cross_aggregation regime_router (F&G + EMA + ADX + RSI)
 _HAS_REGIME_ROUTER = False
 try:
@@ -101,6 +110,7 @@ CANONICAL_REGIMES = ["TRENDING_UP", "TRENDING_DOWN", "RANGING", "HIGH_VOLATILITY
 
 # Detector vote weights — tuned by reliability
 DETECTOR_WEIGHTS = {
+    "regime_sentinel":     3.0,  # 4-state on-chain cycle (MVRV + F&G + funding) — HIGHEST WEIGHT
     "regime_router":       2.0,  # Live data, battle-tested in aggregator
     "regime_terminal":     1.5,  # HMM with 730d lookback, per-ticker
     "system_b_classifier": 1.0,  # XGBoost, good but needs retraining
@@ -307,6 +317,28 @@ def _collect_votes() -> list[dict]:
     """
     votes = []
 
+    # ── Detector 0: Regime Sentinel (4-state on-chain cycle classifier) ──
+    if _HAS_SENTINEL:
+        try:
+            sentinel = _get_sentinel()
+            canonical = sentinel.get("canonical_regime", "RANGING")
+            conf = sentinel.get("confidence", 0.5)
+            votes.append({
+                "detector": "regime_sentinel",
+                "regime": canonical,
+                "confidence": conf,
+                "weight": DETECTOR_WEIGHTS["regime_sentinel"],
+                "raw": {
+                    "sentinel_regime": sentinel.get("regime"),
+                    "risk_multiplier": sentinel.get("risk_multiplier"),
+                    "action_bias": sentinel.get("action_bias"),
+                    "inputs": sentinel.get("inputs"),
+                    "reasoning": sentinel.get("reasoning"),
+                },
+            })
+        except Exception as e:
+            print(f"  [META-ROUTER] regime_sentinel failed: {e}", file=sys.stderr)
+
     # ── Detector 1: regime_router (live API — F&G + BTC technicals) ──
     if _HAS_REGIME_ROUTER:
         try:
@@ -494,7 +526,7 @@ def get_consensus_regime() -> dict:
         "consensus_regime": regime,
         "confidence": round(confidence, 4),
         "detectors_available": len(votes),
-        "detectors_total": 5,
+        "detectors_total": 6,
         "vote_breakdown": breakdown,
         "strategy_alignment": REGIME_STRATEGY_ALIGNMENT.get(regime, {}),
         "aligned_boost": ALIGNED_BOOST,

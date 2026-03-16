@@ -100,6 +100,14 @@ try:
 except ImportError:
     get_lunarcrush_scores_batch = None
     LUNARCRUSH_STRATEGIES = {}
+# Regime Sentinel: 4-state on-chain cycle classifier (MVRV + F&G + funding)
+try:
+    from regime_sentinel import get_regime_sentinel
+    _HAS_REGIME_SENTINEL = True
+except ImportError:
+    get_regime_sentinel = None
+    _HAS_REGIME_SENTINEL = False
+
 from crypto_strategies import CRYPTO_STRATEGIES
 from forex_strategies import FOREX_STRATEGIES
 from equity_strategies import EQUITY_STRATEGIES
@@ -232,6 +240,12 @@ try:
     from range_breakout import RANGE_BREAKOUT_STRATEGIES
 except ImportError:
     RANGE_BREAKOUT_STRATEGIES = {}
+
+# CNN-Lite Pattern Recognition: lightweight CNN for chart pattern detection (universal)
+try:
+    from pattern_cnn_lite import CNN_LITE_STRATEGIES
+except ImportError:
+    CNN_LITE_STRATEGIES = {}
 
 
 VERSION = "2.0"
@@ -477,6 +491,7 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     "hayes_liquidity_index":    ["trending", "ranging", "transitional"],
     "pentoshi_htf_structure":   ["trending"],
     "funding_rate_arbitrage":   ["trending", "ranging", "transitional"],
+    "cross_exchange_basis_carry": ["trending", "ranging", "transitional"],
 
     # =====================================================================
     # VPIN + LUNARCRUSH (Phase 4 — 2026-03-15)
@@ -629,6 +644,11 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     "consolidation_range_breakout":      ["trending", "transitional"],
     "volatility_contraction_breakout":   ["transitional", "trending"],
     "opening_range_breakout":            ["trending"],
+
+    # =====================================================================
+    # CNN-LITE PATTERN RECOGNITION (pattern_cnn_lite.py) — universal
+    # =====================================================================
+    "cnn_lite_pattern_signal":           ["trending", "ranging", "transitional"],
 }
 
 # Default for strategies not explicitly mapped: universal (all regimes)
@@ -1078,6 +1098,9 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     # Range Breakout: consolidation range breakout with volume confirmation
     if strategy_filter in ("all", "crypto") and RANGE_BREAKOUT_STRATEGIES:
         strategies.update(RANGE_BREAKOUT_STRATEGIES)
+    # CNN-Lite Pattern Recognition: universal chart pattern detection
+    if strategy_filter in ("all", "crypto", "forex", "equity") and CNN_LITE_STRATEGIES:
+        strategies.update(CNN_LITE_STRATEGIES)
 
     # Load disabled strategies and direction restrictions from auto-tuner
     disabled = set()
