@@ -1491,7 +1491,7 @@ const colTips = {
   'timestamp': 'Time the signal was generated (Eastern Time).',
   'exit_reason': 'Why the trade was closed: TP (take profit hit), SL (stop loss hit), or TIME (max hold period expired).',
   'sl_remaining_pct': 'SL Buf% = Safety buffer before Stop Loss is hit. Higher = more room.',
-  'score': 'Score = Composite pick quality (0-100). Weights: Strategy 25%, Signal 20%, Freshness 15%, Fwd Perf 15%, Consensus 15%, No-Conflict 10%. Then Trust Tier (auto-computed from system WR) + Time Decay applied. Systems with 60%+ WR and PF>2 get RELIABLE (0.9x), 50%+ WR gets WATCH (0.7x). Score is MORE predictive than raw confidence.',
+  'score': 'Score = Composite pick quality (0-100). Weights: Strategy 25%, Signal 20%, Freshness 15%, Fwd Perf 15%, Consensus 15%, No-Conflict 10%. Trust Tier: per-STRATEGY first (5+ trades), falls back to system-level. Strategies with 65%+ WR get PROVEN (0.95x), 55%+ RELIABLE (0.85x), 50%+ (0.75x). Losing strategies get penalized independently.',
   'rr_ratio': 'R:R = Reward-to-Risk ratio. Distance to TP ÷ Distance to SL. Higher = more reward per unit of risk. A good trade has R:R ≥ 1.5.',
   'bt_win_rate': 'BT WR% = Backtest win rate from historical closed trades for this strategy. Based on actual imported trade data.',
   'bt_profit_factor': 'BT PF = Backtest Profit Factor. Total winning PnL ÷ Total losing PnL. PF > 1.0 = profitable strategy, PF > 2.0 = strong.',
@@ -1921,18 +1921,40 @@ function getTrustTier(p) {
       return {tier: 'PROVEN', ...v};
     }
   }
-  // 4. Auto-trust: compute trust from live system data instead of hard-coding 0.25
-  //    Systems with enough data and decent WR shouldn't be crushed to 25%
+  // 4. Per-strategy trust (v96): score each pick on its OWN strategy's forward record
+  //    before falling back to system-level averages. A winning strategy in a mediocre
+  //    system shouldn't be penalized for its siblings' losses.
+  const stratTrades = p.strat_fwd_trades ?? 0;
+  if (stratTrades >= 5) {
+    const stratWR = p.strat_fwd_wr ?? 0;
+    const stratPF = p.strat_fwd_pf ?? 0;
+    if (stratWR >= 65 && stratPF >= 2.0) return {tier: 'PROVEN', w: 0.95, reason: `Strategy: ${stratWR.toFixed(0)}% WR, PF ${stratPF.toFixed(1)} (${stratTrades} trades) — elite edge`};
+    if (stratWR >= 55 && stratPF >= 1.5) return {tier: 'RELIABLE', w: 0.85, reason: `Strategy: ${stratWR.toFixed(0)}% WR, PF ${stratPF.toFixed(1)} (${stratTrades} trades) — strong edge`};
+    if (stratWR >= 50 && stratPF >= 1.0) return {tier: 'RELIABLE', w: 0.75, reason: `Strategy: ${stratWR.toFixed(0)}% WR, PF ${stratPF.toFixed(1)} (${stratTrades} trades) — positive edge`};
+    if (stratWR >= 45) return {tier: 'WATCH', w: 0.60, reason: `Strategy: ${stratWR.toFixed(0)}% WR (${stratTrades} trades) — marginal edge`};
+    if (stratWR >= 35) return {tier: 'SANDBOX', w: 0.40, reason: `Strategy: ${stratWR.toFixed(0)}% WR (${stratTrades} trades) — weak edge`};
+    return {tier: 'SANDBOX', w: 0.25, reason: `Strategy: ${stratWR.toFixed(0)}% WR (${stratTrades} trades) — losing strategy`};
+  }
+  // 3-4 strategy trades: partial credit (not enough to trust fully, but some signal)
+  if (stratTrades >= 3) {
+    const stratWR = p.strat_fwd_wr ?? 0;
+    if (stratWR >= 60) return {tier: 'WATCH', w: 0.60, reason: `Strategy: ${stratWR.toFixed(0)}% WR (${stratTrades} trades) — promising but small sample`};
+    if (stratWR >= 40) return {tier: 'SANDBOX', w: 0.40, reason: `Strategy: ${stratWR.toFixed(0)}% WR (${stratTrades} trades) — early data`};
+    return {tier: 'SANDBOX', w: 0.25, reason: `Strategy: ${stratWR.toFixed(0)}% WR (${stratTrades} trades) — losing early`};
+  }
+
+  // 5. System-level auto-trust: fallback when strategy has <3 trades
+  //    Strategies with no track record inherit their system's trust level
   if (D && D.systems) {
     const sysData = D.systems.find(s => s.name === p.source_system);
     if (sysData && (sysData.closed_picks || 0) >= 5) {
       const wr = sysData.win_rate || 0;
       const pf = sysData.profit_factor || 0;
-      if (wr >= 60 && pf >= 2.0) return {tier: 'RELIABLE', w: 0.90, reason: `Auto: ${wr.toFixed(0)}% WR, PF ${pf.toFixed(1)} (${sysData.closed_picks} trades)`};
-      if (wr >= 55 && pf >= 1.5) return {tier: 'RELIABLE', w: 0.80, reason: `Auto: ${wr.toFixed(0)}% WR, PF ${pf.toFixed(1)} (${sysData.closed_picks} trades)`};
-      if (wr >= 50) return {tier: 'WATCH', w: 0.70, reason: `Auto: ${wr.toFixed(0)}% WR (${sysData.closed_picks} trades) — edge detected`};
-      if (wr >= 45) return {tier: 'WATCH', w: 0.55, reason: `Auto: ${wr.toFixed(0)}% WR (${sysData.closed_picks} trades) — marginal edge`};
-      return {tier: 'SANDBOX', w: 0.40, reason: `Auto: ${wr.toFixed(0)}% WR (${sysData.closed_picks} trades) — below threshold`};
+      if (wr >= 60 && pf >= 2.0) return {tier: 'RELIABLE', w: 0.90, reason: `System: ${wr.toFixed(0)}% WR, PF ${pf.toFixed(1)} (${sysData.closed_picks} trades)`};
+      if (wr >= 55 && pf >= 1.5) return {tier: 'RELIABLE', w: 0.80, reason: `System: ${wr.toFixed(0)}% WR, PF ${pf.toFixed(1)} (${sysData.closed_picks} trades)`};
+      if (wr >= 50) return {tier: 'WATCH', w: 0.70, reason: `System: ${wr.toFixed(0)}% WR (${sysData.closed_picks} trades) — edge detected`};
+      if (wr >= 45) return {tier: 'WATCH', w: 0.55, reason: `System: ${wr.toFixed(0)}% WR (${sysData.closed_picks} trades) — marginal edge`};
+      return {tier: 'SANDBOX', w: 0.40, reason: `System: ${wr.toFixed(0)}% WR (${sysData.closed_picks} trades) — below threshold`};
     }
     // System exists but has <5 closed trades = ZERO TRACK RECORD
     if (sysData && (sysData.closed_picks || 0) < 5) {
