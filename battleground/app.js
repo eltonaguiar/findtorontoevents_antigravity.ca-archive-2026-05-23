@@ -153,6 +153,7 @@ let DASHBOARD_DATA = null;
 let BABY_STRATS = [];
 let METRIC_MODE = "forward";
 let CALENDAR_MODE = "forward";
+let CALENDAR_NORM = "average"; // "average" (per-strategy avg) or "sum" (raw sum)
 let DATA_BASIS = "real_only";
 let ACTIVE_STATUS_FILTERS = new Set(["all"]);
 let CALENDAR_STRATEGY = "all";
@@ -546,6 +547,12 @@ function setModeButtons() {
   document
     .getElementById("cal-mode-backtest")
     .classList.toggle("active", CALENDAR_MODE === "backtest");
+  document
+    .getElementById("cal-norm-avg")
+    .classList.toggle("active", CALENDAR_NORM === "average");
+  document
+    .getElementById("cal-norm-sum")
+    .classList.toggle("active", CALENDAR_NORM === "sum");
   document
     .getElementById("basis-real")
     .classList.toggle("active", DATA_BASIS === "real_only");
@@ -950,11 +957,22 @@ function aggregateCalendarDays() {
           trades: 0,
           wins: 0,
           losses: 0,
+          _stratCount: 0,
         };
       byDay[d.date].pnlPct += Number(d.pnlPct || 0);
       byDay[d.date].trades += Number(d.trades || 0);
       byDay[d.date].wins += Number(d.wins || 0);
       byDay[d.date].losses += Number(d.losses || 0);
+      byDay[d.date]._stratCount += 1;
+    }
+  }
+  // Normalize to per-strategy average when in average mode
+  const useAvg = CALENDAR_NORM === "average" && CALENDAR_STRATEGY === "all";
+  if (useAvg) {
+    for (const day of Object.values(byDay)) {
+      if (day._stratCount > 1) {
+        day.pnlPct = day.pnlPct / day._stratCount;
+      }
     }
   }
   return Object.values(byDay).sort((a, b) => a.date.localeCompare(b.date));
@@ -985,7 +1003,8 @@ function renderCalendar() {
       ? (100 * totalWins) / (totalWins + totalLosses)
       : null;
 
-  summaryEl.innerHTML = `Mode: <strong>${CALENDAR_MODE === "forward" ? "Forward" : "Backtest"}</strong> | Days: <strong>${days.length}</strong> | Trades: <strong>${totalTrades}</strong> | Win rate: <strong>${wr === null ? "n/a" : wr.toFixed(1) + "%"}</strong> | P&amp;L: <strong class="metric-value ${totalPnl >= 0 ? "positive" : "negative"}">${fmtPct(totalPnl, 2, true)}</strong>`;
+  const normLabel = CALENDAR_STRATEGY === "all" ? (CALENDAR_NORM === "average" ? " (Avg/Strategy)" : " (Sum All)") : "";
+  summaryEl.innerHTML = `Mode: <strong>${CALENDAR_MODE === "forward" ? "Forward" : "Backtest"}</strong>${normLabel} | Days: <strong>${days.length}</strong> | Trades: <strong>${totalTrades}</strong> | Win rate: <strong>${wr === null ? "n/a" : wr.toFixed(1) + "%"}</strong> | P&amp;L: <strong class="metric-value ${totalPnl >= 0 ? "positive" : "negative"}">${fmtPct(totalPnl, 2, true)}</strong>`;
 
   let minY = 9999,
     minM = 12,
@@ -1586,10 +1605,13 @@ function showCalendarDayBreakdown(dateStr) {
   if (!rows.length) return;
   rows.sort((a, b) => b.pnl - a.pnl);
   const totalPnl = rows.reduce((a, r) => a + r.pnl, 0);
+  const avgPnl = rows.length > 0 ? totalPnl / rows.length : 0;
+  const displayPnl = (CALENDAR_NORM === "average" && CALENDAR_STRATEGY === "all") ? avgPnl : totalPnl;
   const totalTrades = rows.reduce((a, r) => a + r.trades, 0);
   const totalWins = rows.reduce((a, r) => a + r.wins, 0);
   const totalLosses = rows.reduce((a, r) => a + r.losses, 0);
   const wr = totalWins + totalLosses > 0 ? (100 * totalWins / (totalWins + totalLosses)).toFixed(1) + "%" : "n/a";
+  const pnlModeNote = (CALENDAR_NORM === "average" && CALENDAR_STRATEGY === "all") ? " (avg/strategy)" : " (sum all)";
 
   const modal = document.getElementById("trade-audit-modal");
   let html = `<div class="audit-overlay" onclick="closeTradeAudit(event)">
@@ -1599,7 +1621,7 @@ function showCalendarDayBreakdown(dateStr) {
   <button class="audit-close" onclick="closeTradeAudit()">&times;</button>
 </div>
 <div class="audit-summary">
-  <div class="audit-stat"><label>Total P/L</label><span class="metric-value ${totalPnl >= 0 ? "positive" : "negative"}">${fmtPct(totalPnl, 2, true)}</span></div>
+  <div class="audit-stat"><label>P/L${pnlModeNote}</label><span class="metric-value ${displayPnl >= 0 ? "positive" : "negative"}">${fmtPct(displayPnl, 2, true)}</span></div>
   <div class="audit-stat"><label>Trades</label><span>${totalTrades}</span></div>
   <div class="audit-stat"><label>Win Rate</label><span>${wr}</span></div>
   <div class="audit-stat"><label>Strategies</label><span>${rows.length}</span></div>
@@ -2374,6 +2396,14 @@ function bindEvents() {
   });
   document.getElementById("cal-mode-backtest").addEventListener("click", () => {
     CALENDAR_MODE = "backtest";
+    renderAll();
+  });
+  document.getElementById("cal-norm-avg").addEventListener("click", () => {
+    CALENDAR_NORM = "average";
+    renderAll();
+  });
+  document.getElementById("cal-norm-sum").addEventListener("click", () => {
+    CALENDAR_NORM = "sum";
     renderAll();
   });
   document.getElementById("fw-filter-all").addEventListener("click", () => {
