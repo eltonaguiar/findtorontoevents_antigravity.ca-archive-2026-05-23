@@ -2332,7 +2332,7 @@ function isMeme(symbol) {
 }
 
 // ── Picks table ──
-const numCols = new Set(['entry_price','take_profit','stop_loss','confidence','pnl_pct','tp_remaining_pct','sl_remaining_pct','age_hours','rr_ratio','score','bt_win_rate','bt_profit_factor','recent_pnl','recent_max_dd','_livePrice']);
+const numCols = new Set(['entry_price','take_profit','stop_loss','confidence','pnl_pct','tp_remaining_pct','sl_remaining_pct','age_hours','rr_ratio','max_safe_leverage','score','bt_win_rate','bt_profit_factor','recent_pnl','recent_max_dd','_livePrice']);
 function picksTable(picks, cols) {
   if (!picks.length) return '<div class="empty-state">No picks match the current filters.</div>';
   const stratLookup = buildStratLookup();
@@ -2534,6 +2534,32 @@ function picksTable(picks, cols) {
         const rrTip = `Reward:Risk = ${rr.toFixed(2)}:1. ${rr >= 2 ? 'Excellent' : rr >= 1.5 ? 'Good' : rr >= 1 ? 'Fair' : 'Poor'} risk profile.`;
         return `<td class="num" style="color:${rrColor};cursor:help" title="${rrTip}">${rr.toFixed(2)}</td>`;
       }
+      if (c.key === 'max_safe_leverage') {
+        const lev = parseInt(v) || 2;
+        const levColor = lev >= 20 ? '#22c55e' : lev >= 10 ? '#eab308' : lev >= 5 ? '#f97316' : '#ef4444';
+        const levBg = lev >= 20 ? '#22c55e22' : lev >= 10 ? '#eab30822' : lev >= 5 ? '#f9731622' : '#ef444422';
+        const factors = p.leverage_factors || {};
+        const levWarn = p.leverage_warning || '';
+        const bar = (label, sc, mx) => {
+          const w = mx > 0 ? Math.round(sc / mx * 100) : 0;
+          const bc = w >= 80 ? '#22c55e' : w >= 50 ? '#eab308' : '#ef4444';
+          return `<div style="display:flex;align-items:center;gap:4px;font-size:11px;margin:2px 0"><span style="width:70px;text-align:right;color:#9ca3af">${label}</span><div style="flex:1;height:6px;background:#1e293b;border-radius:3px"><div style="width:${w}%;height:100%;background:${bc};border-radius:3px"></div></div><span style="width:24px;color:${bc}">${sc}/${mx}</span></div>`;
+        };
+        let tipHtml = '<div style="min-width:200px">';
+        const fNames = {volatility:'Volatility',correlation:'Correlation',entry_quality:'Entry Quality',regime:'Regime',rr_quality:'R:R Quality',beta_score:'Beta'};
+        for (const [fk, fl] of Object.entries(fNames)) {
+          const fd = factors[fk];
+          if (fd) {
+            tipHtml += bar(fl, fd.score, fd.max);
+            tipHtml += `<div style="font-size:9px;color:#6b7280;margin:0 0 4px 74px">${(fd.detail||'').replace(/"/g,'&quot;')}</div>`;
+          }
+        }
+        const total = Object.values(factors).reduce((s,f) => s + (f.score||0), 0);
+        tipHtml += `<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:11px;color:#e2e8f0">Total: <b style="color:${levColor}">${total}/30</b> → Max <b style="color:${levColor}">${lev}x</b></div>`;
+        if (levWarn) tipHtml += `<div style="margin-top:4px;font-size:10px;color:#fca5a5;font-weight:600">${levWarn.replace(/"/g,'&quot;')}</div>`;
+        tipHtml += '</div>';
+        return `<td class="num" style="position:relative"><span class="insight-badge-wrap"><span style="display:inline-block;font-size:11px;font-weight:700;background:${levBg};color:${levColor};border:1px solid ${levColor}66;border-radius:4px;padding:1px 6px;cursor:help">${lev}x</span><div class="insight-tooltip" style="border-top:3px solid ${levColor}">${tipHtml}</div></span></td>`;
+      }
       if (c.key === 'entry_price') return `<td class="num">${v ? Number(v).toPrecision(6) : '—'}</td>`;
       if (c.key === 'current_price') {
         const lp = p._livePrice || p.current_price;
@@ -2652,6 +2678,7 @@ const allActiveCols = [
   {key:'recent_max_dd',label:'Recent Max DD%', default:false},
   {key:'price_position',label:'Price Pos', default:true},
   {key:'rr_ratio',label:'R:R', default:true},
+  {key:'max_safe_leverage',label:'LEV', default:true},
   {key:'tp_remaining_pct',label:'To TP', default:true},
   {key:'age_hours',label:'Age', default:true},
   {key:'timestamp',label:'Time', default:true},

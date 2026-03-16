@@ -1001,6 +1001,10 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "forward_validated": raw.get("forward_validated", False),
         "forward_status": str(raw.get("forward_status", "")) or "",
         "has_conflict": raw.get("has_conflict", False),
+        # Leverage safety gate
+        "max_safe_leverage": raw.get("max_safe_leverage", 2),
+        "leverage_factors": raw.get("leverage_factors", {}),
+        "leverage_warning": raw.get("leverage_warning", ""),
     }
 
 

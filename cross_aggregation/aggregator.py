@@ -1659,6 +1659,22 @@ def aggregate() -> List[Dict]:
                 unified["beta_breakdown"] = None
                 unified["beta_qualified"] = False
 
+        # ── Leverage Safety Gate ──
+        try:
+            from cross_aggregation.leverage_safety_gate import assess_leverage_safety
+            _lev_market_ctx = {}
+            if _beta_market_ctx is not None:
+                _lev_market_ctx = _beta_market_ctx
+            lev = assess_leverage_safety(unified, _lev_market_ctx)
+            unified["max_safe_leverage"] = lev["max_safe_leverage"]
+            unified["leverage_factors"] = lev["leverage_factors"]
+            unified["leverage_warning"] = lev.get("warning", "")
+        except Exception as _lev_err:
+            print(f"  [WARN] Leverage safety gate failed for {symbol}: {_lev_err}", file=sys.stderr)
+            unified["max_safe_leverage"] = 2  # conservative default
+            unified["leverage_factors"] = {}
+            unified["leverage_warning"] = ""
+
         aggregated.append(unified)
 
         # ── Audit: record consensus pick ──
