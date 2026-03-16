@@ -1445,39 +1445,89 @@ def collect_all_picks():
         except Exception as e:
             log.warning("  Failed to load universal resolved picks: %s", e)
 
-    # ── Deduplication: remove duplicate picks within the same system ──
-    def _dedup_picks(picks):
-        seen = set()
-        deduped = []
-        dup_count = 0
-        for p in picks:
-            # Include strategy and timestamp in the dedup key so that
-            # distinct trades on the same symbol at the same price
-            # (but different times or strategies) are not incorrectly
-            # discarded.  Previously only (system, symbol, direction,
-            # entry_price) was used, which dropped 60+ legitimate
-            # battleground trades and 11 alpha_engine trades.
-            ts = p.get("timestamp", "")
-            # Truncate timestamp to minute precision to avoid false
-            # negatives from sub-second differences
-            ts_key = ts[:16] if ts else ""
-            key = (
-                p.get("source_system", ""),
-                _normalize_symbol(p.get("symbol", "")),
-                p.get("direction", ""),
-                str(p.get("entry_price", "")),
-                p.get("strategy", ""),
-                ts_key,
-            )
-            if key in seen:
-                dup_count += 1
-                continue
-            seen.add(key)
-            deduped.append(p)
-        return deduped, dup_count
+    # ── Staleness filter: remove active picks older than 72h ──
+    # Stale picks cause massive price drift (BTC showing $65K entry when price is $73K).
+    # 72h is generous — most strategies should close/expire within 24-48h.
+    from datetime import datetime, timezone
+    stale_cutoff_hours = 72
+    now_utc = datetime.now(timezone.utc)
+    stale_count = 0
+    fresh_active = []
+    for p in active:
+        ts = p.get("timestamp", "")
+        if ts:
+            try:
+                ts_str = str(ts).strip()
+                if ts_str.endswith("Z"):
+                    ts_str = ts_str[:-1] + "+00:00"
+                # Handle space-separated timestamps like "2026-03-15 23:45:27"
+                if " " in ts_str and "T" not in ts_str:
+                    ts_str = ts_str.replace(" ", "T")
+                    if "+" not in ts_str and "-" not in ts_str[10:]:
+                        ts_str += "+00:00"
+                pick_time = datetime.fromisoformat(ts_str)
+                if pick_time.tzinfo is None:
+                    pick_time = pick_time.replace(tzinfo=timezone.utc)
+                age_h = (now_utc - pick_time).total_seconds() / 3600
+                if age_h > stale_cutoff_hours:
+                    stale_count += 1
+                    continue
+            except Exception:
+                pass  # keep picks with unparseable timestamps
+        fresh_active.append(p)
+    if stale_count:
+        log.info("  Staleness filter: removed %d active picks older than %dh", stale_count, stale_cutoff_hours)
+    active = fresh_active
 
-    active, active_dups = _dedup_picks(active)
-    closed, closed_dups = _dedup_picks(closed)
+    # ── Deduplication: per (system, symbol, direction, strategy) keep only most recent ──
+    # Old dedup included timestamp in key, so ml_crypto_predictor's FETUSDT LONG
+    # appeared 11 times at different hours. Now: keep ONE per system+symbol+dir+strategy.
+    def _dedup_picks(picks, keep_most_recent=False):
+        if keep_most_recent:
+            # For active picks: keep the most recent per (system, symbol, direction, strategy)
+            best = {}
+            dup_count = 0
+            for p in picks:
+                key = (
+                    p.get("source_system", ""),
+                    _normalize_symbol(p.get("symbol", "")),
+                    p.get("direction", ""),
+                    p.get("strategy", ""),
+                )
+                ts = p.get("timestamp", "")
+                if key in best:
+                    dup_count += 1
+                    # Keep whichever has the more recent timestamp
+                    if ts > best[key].get("timestamp", ""):
+                        best[key] = p
+                else:
+                    best[key] = p
+            return list(best.values()), dup_count
+        else:
+            # For closed picks: use the original approach (include timestamp)
+            seen = set()
+            deduped = []
+            dup_count = 0
+            for p in picks:
+                ts = p.get("timestamp", "")
+                ts_key = ts[:16] if ts else ""
+                key = (
+                    p.get("source_system", ""),
+                    _normalize_symbol(p.get("symbol", "")),
+                    p.get("direction", ""),
+                    str(p.get("entry_price", "")),
+                    p.get("strategy", ""),
+                    ts_key,
+                )
+                if key in seen:
+                    dup_count += 1
+                    continue
+                seen.add(key)
+                deduped.append(p)
+            return deduped, dup_count
+
+    active, active_dups = _dedup_picks(active, keep_most_recent=True)
+    closed, closed_dups = _dedup_picks(closed, keep_most_recent=False)
     total_dups = active_dups + closed_dups
     if total_dups:
         log.info("  Deduplication: removed %d duplicates (%d active, %d closed)",
