@@ -2098,6 +2098,42 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #ef4444;" data-tags="antigravity-ml,confidence-scoring,dashboard" data-category="trading" data-types="fix,improvement">
+  <div class="update-date">Mar 16, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-fix">Fix</span>
+    ML Gainer Dashboard — Confidence Scoring Overhaul
+  </div>
+  <div class="update-body">
+    <h4>Problem: Everything Showing as LOW Confidence</h4>
+    <p>The <a href="https://findtorontoevents.ca/updates/antigravity-ml-gainer.html">Antigravity ML Gainer dashboard</a> was displaying all picks as <strong>LOW confidence</strong> due to two critical bugs:</p>
+    <table>
+      <tr><th>Bug</th><th>Impact</th></tr>
+      <tr><td>AND-gate thresholds required score &ge;55 <strong>AND</strong> 4+ signal tags simultaneously</td><td>Picks with 1 signal (typical for v3.1) always fell to LOW even with score=56</td></tr>
+      <tr><td>Schema mismatch: v3.1 picks use <code>pump_probability</code> (0-1) but dashboard only checked <code>gainer_score</code></td><td>Score defaulted to 0 for all ML v3.1 picks</td></tr>
+      <tr><td>Rich data (backtest validation, Sharpe, R:R, F&amp;G) completely ignored</td><td>A pick with 59.6% WR, Sharpe 6.08, PF 2.42 still showed LOW</td></tr>
+    </table>
+
+    <h4>Fixes Applied</h4>
+    <ul>
+      <li><strong>Unified score extractor</strong> — handles <code>score</code>, <code>gainer_score</code>, <code>pump_probability</code>, <code>ml_probability</code></li>
+      <li><strong>Composite confidence scoring</strong> — 70% score weight + 30% signal diversity, with OR-gate fallbacks</li>
+      <li><strong>Signal enrichment</strong> — derives 8 additional signal tags from structured data (backtest validated, high Sharpe, profit factor, HTF alignment, good R:R, extreme fear buy, safety pass, pump probability)</li>
+      <li><strong>Relaxed color thresholds</strong> — score colors now reflect actual quality (45+ green, 30+ amber)</li>
+    </ul>
+
+    <h4>Before vs After (BTC Example)</h4>
+    <table>
+      <tr><th>Metric</th><th>Before</th><th>After</th></tr>
+      <tr><td>Score extracted</td><td>56</td><td>56</td></tr>
+      <tr><td>Signal count</td><td>1</td><td>9 (enriched)</td></tr>
+      <tr><td>Confidence</td><td style="color:#ef4444"><strong>LOW (10%)</strong></td><td style="color:#22c55e"><strong>HIGH (90%)</strong></td></tr>
+    </table>
+
+    <p><strong>Dashboard:</strong> <a href="https://findtorontoevents.ca/updates/antigravity-ml-gainer.html">findtorontoevents.ca/updates/antigravity-ml-gainer.html</a></p>
+  </div>
+</div>
+
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="alpha-engine,cross-aggregation,audit-dashboard" data-category="trading" data-types="feature,improvement">
   <div class="update-date">Mar 16, 2026</div>
   <div class="update-title">
