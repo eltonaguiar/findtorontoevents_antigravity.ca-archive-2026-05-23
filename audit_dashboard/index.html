@@ -499,7 +499,8 @@ a:hover { text-decoration: underline; }
   <button id="btn-best-fresh" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Best available picks — highest score, recent, good confidence">🔥 Best Picks</button>
   <button id="btn-proven-picks" style="background:linear-gradient(135deg,#22c55e,#059669);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Show only picks from PROVEN systems (battleground, alpha_engine, luxalgo, etc.) sorted by score">★ Proven Only</button>
   <button id="btn-strong-picks" style="background:linear-gradient(135deg,#4caf50,#22d3ee);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Currently profitable picks moving toward target">⚡ In Profit</button>
-  <button id="btn-export-excel" style="background:linear-gradient(135deg,#217346,#33a852);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Export filtered active picks to Excel CSV">📊 Export Excel</button>
+  <button id="btn-export-excel" style="background:linear-gradient(135deg,#217346,#33a852);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Export filtered active picks to CSV (opens in Excel)">📊 Export Active (CSV)</button>
+  <button id="btn-export-closed" style="background:linear-gradient(135deg,#4a2176,#7c3aed);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Export filtered closed/resolved picks to CSV">📋 Export Closed (CSV)</button>
   <button id="btn-clear-filters" style="background:var(--card);color:var(--text-dim);border:1px solid var(--border);border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:4px;">Clear All</button>
   <span id="active-filter-tags" style="display:none;margin-left:8px;font-size:11px;color:var(--purple);"></span>
   <button id="btn-col-settings" style="background:var(--card);color:var(--cyan);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:14px;cursor:pointer;margin-left:4px;" title="Customize visible columns">&#x2699;</button>
@@ -750,17 +751,17 @@ window.DASHBOARD_DATA = {"generated_at": "2026-03-16T07:11:06.588609+00:00", "su
 const D = window.DASHBOARD_DATA || {};
 
 const sysLinks = {
-  // ── Live pages (verified Mar 13 2026) ──
+  // -- Live pages (audited Mar 16 2026) --
   'battleground': '/battleground/',
   'alpha_engine': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/',
-  'alpha_engine_fast': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/',
+  'alpha_engine_fast': '/alpha_engine/performance.html',
   'kimi_riseoftheclaw': '/riseoftheclaw.html',
   'kimi_signal_tracking': '/riseoftheclaw.html',
   'kimi_live_signals': '/riseoftheclaw.html',
   'riseoftheclaw': '/riseoftheclaw.html',
   'revival_kimi': '/riseoftheclaw.html',
   'rapid_fire': '/findcryptopairs/now.html',
-  'genome': '/findcryptopairs/genome.html',
+  'genome': '/genome/dashboard/',
   'claude_gainer': '/updates/antigravity-ml-gainer.html',
   'claude_gainer_st': '/updates/antigravity-ml-gainer.html',
   'claude_gainer_ml_perf': '/updates/antigravity-ml-gainer.html',
@@ -768,92 +769,91 @@ const sysLinks = {
   'aggregated_picks': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/',
   'signal_aggregator': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/',
   'claudes_test': '/audit/claudes_test.html',
-  // ── Redirected: dead pages → closest living alternative ──
-  // mercury.html, paper_trading.html, ml_edge.html, ml_predictions.html,
-  // crypto_winners.html, signals.html, regime.html → audit-trail.html
-  'paper_trading': '/findcryptopairs/audit-trail.html',
-  'mercury2': '/findcryptopairs/audit-trail.html',
-  'mercury2_fast': '/findcryptopairs/audit-trail.html',
-  'crypto_ml_edge': '/findcryptopairs/audit-trail.html',
-  'ml_crypto_pred': '/findcryptopairs/audit-trail.html',
-  'predictions': '/findcryptopairs/audit-trail.html',
-  'ml_crypto_predictor': '/findcryptopairs/audit-trail.html',
-  'crypto_winners': '/findcryptopairs/audit-trail.html',
-  'crypto_signal_engine': '/findcryptopairs/audit-trail.html',
-  'regime_terminal': '/findcryptopairs/audit-trail.html',
-  'super_signals': '/audit_dashboard/index.html',
-  'revival_mercury2': '/findcryptopairs/audit-trail.html',
-  'revival_paper_trading': '/findcryptopairs/audit-trail.html',
-  'revival_signal_engine': '/findcryptopairs/audit-trail.html',
-  'signal_engine_mutations': '/findcryptopairs/audit-trail.html',
-  // competition.html → algo-competition-enhanced.html
-  'stocks_competition': '/findcryptopairs/algo-competition-enhanced.html',
-  'fast_stocks_competition': '/findcryptopairs/algo-competition-enhanced.html',
+  // -- Systems with dedicated dashboards --
+  'super_signals': '/cross_aggregation/',
+  'mercury2': '/mercury2/',
+  'mercury2_fast': '/mercury2/',
+  'regime_terminal': '/regime_terminal/',
+  'crypto_ml_edge': '/crypto_ml_edge/dashboard/',
+  'ml_crypto_pred': '/predictions/dashboard/',
+  'predictions': '/predictions/dashboard/',
+  'ml_crypto_predictor': '/predictions/dashboard/',
+  'crypto_signal_engine': '/crypto_signal_engine/docs/',
+  'crypto_winners': '/findcryptopairs/pump-watch.html',
+  'paper_trading': '/trading/dashboard.html',
+  // -- Competition / Stocks --
+  'stocks_competition': '/STOCKS/competition/',
+  'fast_stocks_competition': '/STOCKS/competition/',
   'stocks_crypto_comp': '/findcryptopairs/algo-competition-enhanced.html',
-  'stocks_forex_comp': '/findcryptopairs/algo-competition-enhanced.html',
+  'stocks_forex_comp': '/findforex2/portfolio/',
   'stocks_penny_comp': '/findcryptopairs/algo-competition-enhanced.html',
   'stocks_meme_comp': '/findcryptopairs/algo-competition-enhanced.html',
-  // /spikes/, /coinglass/ don't exist → pump-watch.html
+  // -- Pump/spike systems --
   'spike_scanner': '/findcryptopairs/pump-watch.html',
   'coinglass': '/findcryptopairs/pump-watch.html',
-  // Genome-family systems → genome.html (exists)
-  'contrarian_evolver': '/findcryptopairs/genome.html',
-  'ensemble_evolver': '/findcryptopairs/genome.html',
-  'failure_evolver': '/findcryptopairs/genome.html',
-  'genetic_programmer': '/findcryptopairs/genome.html',
-  'hyperparam_dna': '/findcryptopairs/genome.html',
-  'mape_evolver': '/findcryptopairs/genome.html',
-  'momentum_evolver': '/findcryptopairs/genome.html',
-  'multitf_evolver': '/findcryptopairs/genome.html',
-  'neat_neural': '/findcryptopairs/genome.html',
-  'rl_agent': '/findcryptopairs/genome.html',
-  'genome_hyperparam': '/findcryptopairs/genome.html',
-  'genome_neat': '/findcryptopairs/genome.html',
-  'universal_picks': '/findcryptopairs/genome.html',
-  'macd_dna_mutations': '/findcryptopairs/genome.html',
-  'mutation_lab': '/findcryptopairs/genome.html',
-  'dna_winner_picks': '/findcryptopairs/genome.html',
-  'battleground_mutations': '/findcryptopairs/genome.html',
-  'pumpwatch_mutations': '/findcryptopairs/genome.html',
-  'incubator_gainer': '/findcryptopairs/genome.html',
-  'mega_mutation': '/findcryptopairs/genome.html',
-  // Revival systems → genome.html
-  'revival_all': '/findcryptopairs/genome.html',
-  'revival_breakout_a': '/findcryptopairs/genome.html',
-  'revival_breakout_b': '/findcryptopairs/genome.html',
-  'revival_ml_system_b': '/findcryptopairs/genome.html',
-  'revival_ml_system_c': '/findcryptopairs/genome.html',
-  'revival_breakout_spike': '/findcryptopairs/genome.html',
-  'revival_crypto_gainer_ml': '/findcryptopairs/genome.html',
-  // Battleground family → /battleground/
+  // -- Genome-family systems --
+  'contrarian_evolver': '/genome/dashboard/',
+  'ensemble_evolver': '/genome/dashboard/',
+  'failure_evolver': '/genome/dashboard/',
+  'genetic_programmer': '/genome/dashboard/',
+  'hyperparam_dna': '/genome/dashboard/',
+  'mape_evolver': '/genome/dashboard/',
+  'momentum_evolver': '/genome/dashboard/',
+  'multitf_evolver': '/genome/dashboard/',
+  'neat_neural': '/genome/dashboard/',
+  'rl_agent': '/genome/dashboard/',
+  'genome_hyperparam': '/genome/dashboard/',
+  'genome_neat': '/genome/dashboard/',
+  'universal_picks': '/genome/dashboard/',
+  'macd_dna_mutations': '/genome/dashboard/',
+  'mutation_lab': '/genome/dashboard/',
+  'dna_winner_picks': '/genome/dashboard/',
+  'battleground_mutations': '/genome/dashboard/',
+  'pumpwatch_mutations': '/genome/dashboard/',
+  'incubator_gainer': '/findcryptopairs/incubator.html',
+  'mega_mutation': '/genome/dashboard/',
+  'signal_engine_mutations': '/genome/dashboard/',
+  // -- Revival systems --
+  'revival_all': '/genome/dashboard/',
+  'revival_breakout_a': '/genome/dashboard/',
+  'revival_breakout_b': '/genome/dashboard/',
+  'revival_ml_system_b': '/genome/dashboard/',
+  'revival_ml_system_c': '/genome/dashboard/',
+  'revival_breakout_spike': '/genome/dashboard/',
+  'revival_crypto_gainer_ml': '/genome/dashboard/',
+  'revival_mercury2': '/mercury2/',
+  'revival_paper_trading': '/trading/dashboard.html',
+  'revival_signal_engine': '/genome/dashboard/',
+  'revival_battleground': '/battleground/',
+  // -- Battleground family --
   'baby_strats_forward': '/battleground/',
   'ml_bg_system_f': '/battleground/',
   'prop_firm_strategies': '/battleground/',
   'quan_engine': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/quan_engine/dashboard/',
-  'revival_battleground': '/battleground/',
   'abc_forward_a': '/battleground/',
   'abc_forward_b': '/battleground/',
   'abc_forward_c': '/battleground/',
-  'audit_ensemble': '/audit_dashboard/',
-  // Goldmine systems → now.html (rapid fire)
+  'audit_ensemble': '/audit/',
+  // -- Breakout arena --
+  'breakout_a_sr': '/breakout_arena/',
+  'breakout_b_ml': '/breakout_arena/',
+  'breakout_c_spike': '/breakout_arena/',
+  // -- Goldmine systems --
   'goldmine_unified': '/findcryptopairs/now.html',
   'goldmine_stocks': '/findcryptopairs/now.html',
   'goldmine_meme': '/findcryptopairs/now.html',
   'fc_crypto_pro': '/findcryptopairs/now.html',
-  // GitHub Pages hosted
-  'multi_asset': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/',
-  'multi_asset_institutional': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/',
-  'ml_bg_system_a': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/',
-  'ml_bg_system_b': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/',
-  'ml_bg_system_c': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/',
-  'ml_bg_system_d': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/',
-  'ml_bg_system_e': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/',
-  'ml_bg_ensemble': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/',
-  'breakout_a_sr': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/',
-  'breakout_b_ml': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/',
-  'breakout_c_spike': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/',
-  'incubator_battleground': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/',
-  'agreement_alpha': 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/',
+  // -- Local dashboards --
+  'multi_asset': '/multi_asset/dashboard.html',
+  'multi_asset_institutional': '/multi_asset/dashboard.html',
+  'ml_bg_system_a': '/ml_battleground/arena.html',
+  'ml_bg_system_b': '/ml_battleground/arena.html',
+  'ml_bg_system_c': '/ml_battleground/arena.html',
+  'ml_bg_system_d': '/ml_battleground/arena.html',
+  'ml_bg_system_e': '/ml_battleground/arena.html',
+  'ml_bg_ensemble': '/ml_battleground/arena.html',
+  'incubator_battleground': '/battleground/incubator/',
+  'agreement_alpha': '/cross_aggregation/',
   // No dashboard yet
   'incubator_fwd': null,
 };
@@ -1671,7 +1671,7 @@ function toEST(ts) {
     if (!/[Z+-]\d{2}:?\d{2}$/.test(clean) && !clean.endsWith('Z')) clean += 'Z';
     const d = new Date(clean);
     if (isNaN(d)) return ts;
-    return d.toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
+    return d.toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) + ' ET';
   } catch { return ts; }
 }
 
@@ -4046,31 +4046,74 @@ el('btn-clear-filters').addEventListener('click', () => {
 });
 
 // ── Export to Excel (CSV with BOM for Excel compatibility) ──
-el('btn-export-excel').addEventListener('click', () => {
-  const f = getFilters();
-  let picks = (D.picks?.active || []).filter(p => matchFilter(p, f));
-  if (!picks.length) { alert('No picks match current filters.'); return; }
-  const headers = ['Symbol','Direction','System','Strategy','Entry','TP','SL','Confidence','PnL%','Score','Age(h)','Timeframe','Asset Class','Time'];
-  const rows = picks.map(p => {
-    const s = computeScore(p);
-    return [
-      p.symbol, p.direction, p.source_system, p.strategy,
-      p.entry_price, p.take_profit, p.stop_loss,
-      p.confidence != null ? (p.confidence * 100).toFixed(0) + '%' : '',
-      p.pnl_pct != null ? p.pnl_pct.toFixed(2) + '%' : '',
-      s.score, p.age_hours != null ? p.age_hours.toFixed(1) : '',
-      p.timeframe || '', p.asset_class || '',
-      p.timestamp ? new Date(p.timestamp).toLocaleString('en-US', {timeZone:'America/New_York'}) : ''
-    ].map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',');
-  });
-  const csv = '\uFEFF' + headers.join(',') + '\n' + rows.join('\n');
+// ── CSV Export helpers ──
+function csvEscape(v) { return '"' + String(v ?? '').replace(/"/g, '""') + '"'; }
+function downloadCSV(filename, headerRow, dataRows) {
+  const csv = '\uFEFF' + headerRow.join(',') + '\n' + dataRows.join('\n');
   const blob = new Blob([csv], {type: 'text/csv;charset=utf-8;'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `active_picks_${new Date().toISOString().slice(0,10)}.csv`;
+  a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+el('btn-export-excel').addEventListener('click', () => {
+  const f = getFilters();
+  let picks = (D.picks?.active || []).filter(p => matchFilter(p, f));
+  // Apply same cleanup as renderPicks (stale/garbage filter)
+  const _now = Date.now();
+  picks.forEach(p => {
+    if (p.timestamp) {
+      try { let ts = String(p.timestamp).trim(); if (!/[Z+-]\d{2}:?\d{2}$/.test(ts) && !ts.endsWith('Z')) ts += 'Z'; const ms = Date.parse(ts); if (!isNaN(ms)) p.age_hours = Math.max(0, (_now - ms) / 3600000); } catch(e) {}
+    }
+  });
+  picks = picks.filter(p => { const age = p.age_hours ?? 999; const pnl = p.pnl_pct ?? 0; if (age > 48 && Math.abs(pnl) < 1) return false; const entry = parseFloat(p.entry_price) || 0; if (entry <= 0 || entry > 1000000) return false; return true; });
+  picks = picks.filter(p => !isBlockedSystem(p.source_system));
+  if (!picks.length) { alert('No active picks match current filters.'); return; }
+  const headers = ['Symbol','Direction','System','Strategy','Entry Price','Live Price','PnL%','TP','SL','Score','Grade','Confidence','Status','Asset Class','Timeframe','Age (hours)','Picked At'];
+  const rows = picks.map(p => {
+    const s = computeScore(p);
+    const score = s.score ?? 0;
+    const grade = score >= 80 ? 'A' : score >= 70 ? 'B' : score >= 55 ? 'C' : score >= 40 ? 'D' : 'F';
+    return [
+      p.symbol, p.direction, p.source_system, p.strategy,
+      p.entry_price, p.live_price ?? p.current_price ?? '',
+      p.pnl_pct != null ? p.pnl_pct.toFixed(2) : '',
+      p.take_profit, p.stop_loss,
+      score, grade,
+      p.confidence != null ? (p.confidence * 100).toFixed(0) + '%' : '',
+      p.status || 'OPEN',
+      p.asset_class || '',
+      p.trade_timeframe || p.timeframe || '',
+      p.age_hours != null ? p.age_hours.toFixed(1) : '',
+      p.timestamp ? new Date(p.timestamp).toLocaleString('en-US', {timeZone:'America/New_York'}) : ''
+    ].map(csvEscape).join(',');
+  });
+  const dateStr = new Date().toISOString().slice(0,10);
+  downloadCSV(`antigravity_active_picks_${dateStr}.csv`, headers, rows);
+});
+
+el('btn-export-closed').addEventListener('click', () => {
+  const f = getFilters();
+  let picks = (D.picks?.recent_closed || []).filter(p => matchFilter(p, f));
+  picks = picks.filter(p => !isBlockedSystem(p.source_system));
+  if (!picks.length) { alert('No closed picks match current filters.'); return; }
+  const headers = ['Symbol','Direction','System','Strategy','Entry Price','Exit Price','PnL%','Exit Reason','Asset Class','Timeframe','Closed At'];
+  const rows = picks.map(p => {
+    return [
+      p.symbol, p.direction, p.source_system, p.strategy,
+      p.entry_price, p.exit_price ?? '',
+      p.pnl_pct != null ? p.pnl_pct.toFixed(2) : '',
+      p.exit_reason || '',
+      p.asset_class || '',
+      p.trade_timeframe || p.timeframe || '',
+      p.timestamp ? new Date(p.timestamp).toLocaleString('en-US', {timeZone:'America/New_York'}) : ''
+    ].map(csvEscape).join(',');
+  });
+  const dateStr = new Date().toISOString().slice(0,10);
+  downloadCSV(`antigravity_closed_picks_${dateStr}.csv`, headers, rows);
 });
 
 // ── Column Settings gear icon ──

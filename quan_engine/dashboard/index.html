@@ -234,7 +234,7 @@
   <div class="section fade-up">
     <div class="section-title"><span class="icon">&#128640;</span> Active Picks <span class="count" id="activeCount">0</span></div>
     <div class="table-wrap">
-      <table class="data-table">
+      <table class="data-table" id="activeTable">
         <thead><tr>
           <th>Symbol</th><th>Direction</th><th>Mode</th><th>Entry</th><th>Live Price</th><th>TP</th><th>SL</th>
           <th>R:R</th><th>Unreal. P&amp;L</th><th>Confidence</th><th>Consensus</th><th>Size</th><th>Entry Time</th><th>Health</th>
@@ -307,7 +307,7 @@
   <div class="section fade-up">
     <div class="section-title"><span class="icon">&#128218;</span> Recent Closed Picks</div>
     <div class="table-wrap">
-      <table class="data-table">
+      <table class="data-table" id="closedTable">
         <thead><tr>
           <th>Symbol</th><th>Direction</th><th>Mode</th><th>Entry</th><th>Exit</th>
           <th>P&amp;L %</th><th>Exit Reason</th><th>Hold Time</th>
@@ -546,7 +546,6 @@
   async function render(signals, analysis){
     $('loadingOverlay').style.display = 'none';
 
-    const ts = analysis ? (analysis.updated_at_est || analysis.updated_at) : (signals ? (signals.updated_at_est || signals.updated_at) : null);
     const tsRaw = analysis ? analysis.updated_at : (signals ? signals.updated_at : null);
     if(tsRaw){
       const estStr = toEST(tsRaw);
@@ -648,7 +647,7 @@
         const upnl = p._unrealizedPnl;
         const upnlStr = upnl != null ? ((upnl>=0?'+':'')+upnl.toFixed(2)+'%') : '--';
         const upnlCls = upnl != null ? (upnl >= 0 ? 'pnl-pos' : 'pnl-neg') : '';
-        const estTime = p.entry_time_est || toEST(p.entry_time);
+        const estTime = toEST(p.entry_time);
         return `<tr>
           <td><strong>${p.symbol||'--'}</strong></td>
           <td class="${dir==='BUY'?'dir-buy':'dir-sell'}">${dir}</td>
@@ -843,6 +842,39 @@
       renderOverview();
     });
   });
+
+  // --- Generic sortable headers for Active & Closed tables ---
+  function makeSortable(tableId) {
+    const table = document.getElementById(tableId);
+    if (!table) return;
+    const headers = table.querySelectorAll('th');
+    headers.forEach((th, colIdx) => {
+      th.style.cursor = 'pointer';
+      th.title = 'Click to sort';
+      th.addEventListener('click', () => {
+        const tbody = table.querySelector('tbody') || table;
+        const rows = Array.from(tbody.querySelectorAll('tr'));
+        const asc = th.dataset.sort !== 'asc';
+        th.dataset.sort = asc ? 'asc' : 'desc';
+        headers.forEach(h => { if (h !== th) delete h.dataset.sort; });
+        headers.forEach(h => h.textContent = h.textContent.replace(/ [\u25B2\u25BC]/g, ''));
+        th.textContent = th.textContent + (asc ? ' \u25B2' : ' \u25BC');
+        rows.sort((a, b) => {
+          const aVal = a.cells[colIdx]?.textContent.trim() || '';
+          const bVal = b.cells[colIdx]?.textContent.trim() || '';
+          const aNum = parseFloat(aVal.replace(/[^0-9.\-]/g, ''));
+          const bNum = parseFloat(bVal.replace(/[^0-9.\-]/g, ''));
+          if (!isNaN(aNum) && !isNaN(bNum)) return asc ? aNum - bNum : bNum - aNum;
+          return asc ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal);
+        });
+        rows.forEach(r => tbody.appendChild(r));
+      });
+    });
+  }
+  makeSortable('activeTable');
+  makeSortable('closedTable');
+  makeSortable('nextTable');
+  makeSortable('targetsTable');
 
   function showError(msg){
     $('loadingOverlay').innerHTML = `<div class="error-banner">${msg}<br><small>Will retry in 5 minutes.</small></div>`;
