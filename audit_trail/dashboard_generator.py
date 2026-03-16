@@ -3270,6 +3270,14 @@ def generate():
             "total_portfolios": len(portfolios),
             "wins": wins,
             "losses": losses,
+            # Mercury validation metrics
+            "daily_volatility_pct": mercury_daily_vol,
+            "net_sharpe": mercury_net_sharpe,
+            "net_sharpe_annual": mercury_net_sharpe_annual,
+            "rolling_30d_max_dd": mercury_rolling_30d_dd,
+            "signal_to_trade_pct": mercury_signal_to_trade,
+            "regime_win_rates": regime_wr if regime_wr else None,
+            "daily_pnl_days": len(daily_pnl),
         },
         "systems": systems,
         "picks": {
