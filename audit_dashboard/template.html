@@ -3204,13 +3204,22 @@ function renderPicks() {
     if ((p.source_system || '').toLowerCase() === 'rapid_fire' && (p.score || 0) < 10) return false;
     return true;
   });
-  // Hide TP HIT picks by default (not active entries) — user can toggle with button
-  if (!window._showTpHitPicks) {
-    activePicks = activePicks.filter(p => {
-      if (p._resolved_live === 'TP_HIT' || p.status === 'TP_HIT' || p.outcome === 'TP_HIT') return false;
-      return true;
-    });
-  }
+  // Hide resolved picks (TP HIT + SL HIT) by default — not active entries anymore
+  // User can toggle TP winners back on with the button; SL hits always hidden
+  const _isResolved = p => {
+    const rl = p._resolved_live || '';
+    const st = p.status || '';
+    const oc = p.outcome || '';
+    return rl === 'TP_HIT' || rl === 'SL_HIT' || st === 'TP_HIT' || st === 'SL_HIT' || oc === 'TP_HIT' || oc === 'SL_HIT';
+  };
+  const _isTpHit = p => {
+    return (p._resolved_live === 'TP_HIT' || p.status === 'TP_HIT' || p.outcome === 'TP_HIT');
+  };
+  activePicks = activePicks.filter(p => {
+    if (!_isResolved(p)) return true;  // Not resolved — keep
+    if (_isTpHit(p) && window._showTpHitPicks) return true;  // TP HIT + toggle on — keep
+    return false;  // All other resolved picks (SL HIT, or TP HIT with toggle off) — hide
+  });
   // Compute system-wide performance score (0-100) based on system win rate.
   function computeSystemScore(p) {
     if (!D.systems) return 0;
@@ -3536,12 +3545,14 @@ function renderPicks() {
     : `LONGs performing well (median ${_displayPnl}%). Trending bullish.`;
   const regimeBanner = `<div style="background:${regimeColor}15;border:1px solid ${regimeColor}55;border-radius:8px;padding:8px 14px;margin-bottom:12px;display:flex;align-items:center;gap:8px;font-size:13px"><span style="font-size:16px">${regimeIcon}</span><span style="color:${regimeColor};font-weight:600">Market Regime: ${_marketRegime}</span><span style="color:#9ca3af">— ${regimeTip}</span></div>`;
 
-  // Count TP HIT picks — check ALL picks (before any filtering) for _resolved_live set by price fetcher
-  const _allPicksForTpCount = (D.active || []);
-  const _tpHitCount = _allPicksForTpCount.filter(p => p._resolved_live === 'TP_HIT' || p.status === 'TP_HIT' || p.outcome === 'TP_HIT').length;
+  // Count resolved picks from ALL data (before filtering) for toggle button + info
+  const _allRaw = (D.active || []);
+  const _tpHitCount = _allRaw.filter(p => p._resolved_live === 'TP_HIT' || p.status === 'TP_HIT' || p.outcome === 'TP_HIT').length;
+  const _slHitCount = _allRaw.filter(p => p._resolved_live === 'SL_HIT' || p.status === 'SL_HIT' || p.outcome === 'SL_HIT').length;
   const _tpLabel = _tpHitCount > 0 ? `${window._showTpHitPicks ? 'Hide' : 'Show'} TP Winners (${_tpHitCount})` : (window._showTpHitPicks ? 'Hide TP Winners' : 'Show TP Winners');
   const _tpHitBtn = ` <button id="btn-tp-hit-toggle" style="background:${window._showTpHitPicks ? 'linear-gradient(135deg,#22c55e,#059669)' : 'linear-gradient(135deg,#374151,#1f2937)'};color:#fff;border:none;border-radius:6px;padding:4px 12px;font-weight:600;font-size:11px;cursor:pointer;vertical-align:middle;margin-left:8px" title="Show/hide picks that already hit Take Profit. These are winners but no longer active entries.">${_tpLabel}</button>`;
-  el('tab-active').innerHTML = regimeBanner + warningSection + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}${_tpHitBtn}</h2>` + picksTable(activePicks, activeCols);
+  const _resolvedNote = (_tpHitCount + _slHitCount) > 0 ? ` <span style="font-size:11px;color:#6b7280;margin-left:4px">(${_tpHitCount} TP + ${_slHitCount} SL resolved, hidden)</span>` : '';
+  el('tab-active').innerHTML = regimeBanner + warningSection + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}${_tpHitBtn}${_resolvedNote}</h2>` + picksTable(activePicks, activeCols);
   // Wire TP HIT toggle button
   const _tpBtn = document.getElementById('btn-tp-hit-toggle');
   if (_tpBtn) _tpBtn.addEventListener('click', () => { window._showTpHitPicks = !window._showTpHitPicks; renderSummary(); renderPicks(); });
