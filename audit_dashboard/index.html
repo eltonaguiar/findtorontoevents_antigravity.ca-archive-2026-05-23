@@ -2058,8 +2058,9 @@ function picksTable(picks, cols) {
       if (c.key === 'score') {
         const s = p.score ?? 0;
         const b = p._scoreBreakdown || {};
-        const color = s >= 70 ? 'var(--green)' : s >= 45 ? 'var(--yellow)' : 'var(--red)';
-        const grade = s >= 80 ? 'A' : s >= 70 ? 'B' : s >= 55 ? 'C' : s >= 40 ? 'D' : 'F';
+        const color = s >= 85 ? '#a855f7' : s >= 70 ? 'var(--green)' : s >= 45 ? 'var(--yellow)' : 'var(--red)';
+        const grade = s >= 85 ? 'S' : s >= 70 ? 'A' : s >= 55 ? 'B' : s >= 40 ? 'C' : s >= 25 ? 'D' : 'F';
+        const gradeLabel = {S:'Elite',A:'Strong',B:'Viable',C:'Weak',D:'Poor',F:'Avoid'}[grade];
         const bar = (label, val) => {
           const w = Math.min(100, Math.max(0, val));
           const c2 = w >= 70 ? '#22c55e' : w >= 45 ? '#eab308' : '#ef4444';
@@ -2081,13 +2082,15 @@ function picksTable(picks, cols) {
         const memeHtml = isMeme(p.symbol) ? '<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#f59e0b"><b>MEME COIN</b> — High volatility asset. Wider price swings, thinner liquidity, vulnerable to social media sentiment. Consider: smaller position size, wider stops, faster take-profits.</div>' : '';
         const eliteBar = b.elite != null ? bar('Elite',b.elite) : '';
         const eliteGradeHtml = p.elite_grade ? `<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#c084fc"><b>Elite Score: ${p.elite_score}/100 [${p.elite_grade}]</b>${p.elite_breakdown ? '<br>' + Object.entries(p.elite_breakdown).map(([k,v]) => k + ':' + v).join(' | ') : ''}</div>` : '';
-        const tooltip = `<div style="min-width:200px">${eliteBar}${bar('Strategy',b.strategy||0)}${bar('Signal',b.signal||0)}${bar('Fresh',b.freshness||0)}${bar('Fwd Perf',b.forward||0)}${bar('Consensus',b.consensus||0)}${bar('No-conflict',b.noConflict||0)}${bar('Trust',b.trust||25)}${b.dirPenalty && b.dirPenalty !== 100 ? bar('Regime',b.dirPenalty) : ''}${b.insightMult && b.insightMult !== 100 ? bar('Insight',b.insightMult) : ''}${eliteGradeHtml}<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#9ca3af">Strategy: FWD WR ${p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1)+'%' : 'n/a'} | PF ${p.strat_fwd_pf != null ? p.strat_fwd_pf.toFixed(2) : 'n/a'} | ${p.strat_health || 'unknown'}<br>Consensus: ${(p.agreement_count||0)} other system${(p.agreement_count||0)!==1?'s':''} agree</div><div style="margin-top:4px;font-size:10px;color:#9ca3af">Recent PnL: ${p.recent_pnl != null ? fmtPct(p.recent_pnl) : '—'}<br>Recent Max DD: ${p.recent_max_dd != null ? fmt(p.recent_max_dd,1)+'%' : '—'}</div>${trustHtml}${conflictHtml}${memeHtml}</div>`;
+        const missingWarn = b.missingLevels ? '<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#ef4444;font-weight:600">\u26a0 MISSING TP/SL — incomplete signal, cannot calculate R:R. Score capped.</div>' : '';
+        const sampleInfo = b.sysTrades ? `<br>System: ${b.sysTrades} closed trades` : '';
+        const tooltip = `<div style="min-width:200px">${eliteBar}${bar('Strategy',b.strategy||0)}${bar('Signal',b.signal||0)}${bar('Fresh',b.freshness||0)}${bar('Fwd Perf',b.forward||0)}${bar('Consensus',b.consensus||0)}${bar('No-conflict',b.noConflict||0)}${bar('Trust',b.trust||25)}${b.dirPenalty && b.dirPenalty !== 100 ? bar('Regime',b.dirPenalty) : ''}${b.insightMult && b.insightMult !== 100 ? bar('Insight',b.insightMult) : ''}${eliteGradeHtml}${missingWarn}<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#9ca3af">Strategy: FWD WR ${p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1)+'%' : 'n/a'} | PF ${p.strat_fwd_pf != null ? p.strat_fwd_pf.toFixed(2) : 'n/a'} | ${p.strat_health || 'unknown'}<br>Consensus: ${(p.agreement_count||0)} other system${(p.agreement_count||0)!==1?'s':''} agree${sampleInfo}</div><div style="margin-top:4px;font-size:10px;color:#9ca3af">Recent PnL: ${p.recent_pnl != null ? fmtPct(p.recent_pnl) : '—'}<br>Recent Max DD: ${p.recent_max_dd != null ? fmt(p.recent_max_dd,1)+'%' : '—'}</div>${trustHtml}${conflictHtml}${memeHtml}</div>`;
         // Conflict warning: coin-flip icon for contested picks + proven opposition warning
         const coinFlipWarn = ci && p._conflictInfo && p._conflictInfo.myDirCount && p._conflictInfo.opposing ? (() => { const r = p._conflictInfo.myDirCount / (p._conflictInfo.myDirCount + p._conflictInfo.opposing); return r <= 0.55 ? '<span title="\u26d4 COIN FLIP: ' + p._conflictInfo.myDirCount + ' vs ' + p._conflictInfo.opposing + ' systems — do NOT trade this" style="cursor:help;margin-left:2px;font-size:10px">\ud83c\udfb2</span>' : ''; })() : '';
         const warnIcon = ci && ci.provenOpposing > 0 ? '<span title="Proven system(s) oppose this pick!" style="cursor:help;margin-left:2px">\u26a0\ufe0f</span>' : '';
         const tierBadge = p.trust_tier === 'PROVEN' ? '<span style="font-size:8px;background:#22c55e33;color:#22c55e;border-radius:3px;padding:0 3px;margin-left:2px">P</span>' : p.trust_tier === 'PROBATION' ? '<span style="font-size:8px;background:#ef444433;color:#ef4444;border-radius:3px;padding:0 3px;margin-left:2px">!</span>' : p.trust_tier === 'UNPROVEN' ? '<span style="font-size:8px;background:#ef444433;color:#ef4444;border-radius:3px;padding:0 3px;margin-left:2px;font-weight:700" title="ZERO TRACK RECORD — do not trade">0</span>' : p.trust_tier === 'DEMOTED' ? '<span style="font-size:8px;background:#ef444433;color:#ef4444;border-radius:3px;padding:0 3px;margin-left:2px">\u2716</span>' : '';
         const analyzeBtn = `<span class="ai-analyze-btn" data-pick-id="${p.id || p.symbol + '_' + p.source_system}" title="AI Analysis" style="cursor:pointer;margin-left:3px;font-size:11px;opacity:0.6;transition:opacity 0.2s" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=0.6">🧠</span>`;
-        return `<td class="num" style="position:relative"><span class="score-badge" style="display:inline-flex;align-items:center;gap:3px;background:${color}22;border:1px solid ${color};border-radius:12px;padding:2px 8px;font-weight:700;color:${color};cursor:help;font-size:12px">${s}<span style="font-size:10px;opacity:0.8">${grade}</span>${tierBadge}${warnIcon}${coinFlipWarn}</span>${analyzeBtn}<div class="score-tip" style="display:none;position:absolute;z-index:100;top:100%;left:0;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 12px;min-width:220px;box-shadow:0 4px 12px rgba(0,0,0,0.5)">${tooltip}</div></td>`;
+        return `<td class="num" style="position:relative"><span class="score-badge" style="display:inline-flex;align-items:center;gap:3px;background:${color}22;border:1px solid ${color};border-radius:12px;padding:2px 8px;font-weight:700;color:${color};cursor:help;font-size:12px">${s}<span style="font-size:10px;opacity:0.8">${grade}</span>${tierBadge}${warnIcon}${coinFlipWarn}</span><span style="font-size:9px;color:${color};opacity:0.7;margin-left:2px">${gradeLabel}</span>${analyzeBtn}<div class="score-tip" style="display:none;position:absolute;z-index:100;top:100%;left:0;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 12px;min-width:220px;box-shadow:0 4px 12px rgba(0,0,0,0.5)">${tooltip}</div></td>`;
       }
       if (c.key === 'strategy') {
         const ib = p._signalInsight ? (() => {
@@ -2110,7 +2113,10 @@ function picksTable(picks, cols) {
           const tooltip = `<div class="insight-tooltip" style="border-top:3px solid ${cfg.fg}"><div style="background:${cfg.headerBg};padding:6px 12px;border-radius:7px 7px 0 0"><span style="font-size:11px;font-weight:800;color:#fff;letter-spacing:1px">${cfg.header}</span></div><div style="padding:10px 12px"><div style="font-size:11px;color:#e2e8f0;line-height:1.5;margin-bottom:8px">${safeDetail}</div><div style="height:4px;background:#1e293b;border-radius:2px;overflow:hidden"><div style="width:${cfg.barW}%;height:100%;background:${cfg.fg};border-radius:2px;transition:width 0.5s"></div></div><div style="font-size:9px;color:#64748b;margin-top:4px;text-align:right">Confidence: ${cfg.barW}%</div></div></div>`;
           return ` <span class="insight-badge-wrap">${badge}${tooltip}</span>`;
         })() : '';
-        return `<td>${stratTooltipHtml(v, stratLookup)}${ib}</td>`;
+        const _sn = (v || '').toLowerCase();
+        const _hyb = _sn.includes('hybrid') || _sn.includes('confluence') || _sn.includes('vwap_rsi_confluence') || _sn.includes('hoffman_keltner') || _sn.includes('ai_ema_pullback') || _sn.startsWith('ag_');
+        const _hybBadge = _hyb ? `<span style="color:#4ade80;font-size:10px;font-weight:700;margin-left:4px;background:#4ade8018;border:1px solid #4ade8044;border-radius:3px;padding:0 3px;white-space:nowrap" title="Hybrid strategy: uses multiple confirming signals (1.15x scoring bonus)">HYBRID</span>` : '';
+        return `<td>${stratTooltipHtml(v, stratLookup)}${_hybBadge}${ib}</td>`;
       }
       if (c.key === 'trade_timeframe') {
         const tfMap = {
@@ -2176,8 +2182,8 @@ function picksTable(picks, cols) {
         return `<td class="num" style="color:${rrColor};cursor:help" title="${rrTip}">${rr.toFixed(2)}</td>`;
       }
       if (c.key === 'entry_price') return `<td class="num">${v ? Number(v).toPrecision(6) : '—'}</td>`;
-      if (c.key === 'take_profit') return `<td class="num" style="color:var(--green)">${v ? Number(v).toPrecision(6) : '—'}</td>`;
-      if (c.key === 'stop_loss') return `<td class="num" style="color:var(--red)">${v ? Number(v).toPrecision(6) : '—'}</td>`;
+      if (c.key === 'take_profit') return `<td class="num" style="color:var(--green)">${v ? Number(v).toPrecision(6) : '<span style="color:#ef4444;font-size:10px" title="No take-profit level — incomplete signal">\u26a0 NONE</span>'}</td>`;
+      if (c.key === 'stop_loss') return `<td class="num" style="color:var(--red)">${v ? Number(v).toPrecision(6) : '<span style="color:#ef4444;font-size:10px" title="No stop-loss level — incomplete signal">\u26a0 NONE</span>'}</td>`;
       if (c.key === 'source_system') {
         const sUrl = sysLinks[v]; const sDisp = (v||'').replace(/_/g, ' ');
         const sysData = (D.systems||[]).find(s => s.name === v);
@@ -2560,17 +2566,32 @@ function computeScore(p) {
   const healthMult = health === 'healthy' ? 1.0 : health === 'watch' ? 0.75 : health === 'degraded' ? 0.4 : 0.5;
   breakdown.strategy = Math.round(perfBase * healthMult);
 
+  // Hybrid strategy bonus: multi-signal strategies get 1.15x on strategy component
+  const _stratName = (p.strategy || '').toLowerCase();
+  const _isHybrid = _stratName.includes('hybrid') || _stratName.includes('confluence')
+    || _stratName.includes('vwap_rsi_confluence') || _stratName.includes('hoffman_keltner')
+    || _stratName.includes('ai_ema_pullback') || _stratName.startsWith('ag_');
+  if (_isHybrid) {
+    breakdown.strategy = Math.min(100, Math.round(breakdown.strategy * 1.15));
+  }
+  breakdown.hybridBonus = _isHybrid;
+
   // 2. Signal Quality (20%) — maps to Criteria 7 (Trade Details: entry/SL/TP provided)
+  //    v97: Missing TP or SL = incomplete signal = hard cap at 30 (you can't trade without exit levels)
   const conf = (p.confidence ?? 0) * 100;
   const entry = parseFloat(p.entry_price) || 0;
   const tp = parseFloat(p.take_profit) || 0;
   const sl = parseFloat(p.stop_loss) || 0;
   let rrScore = 50;
+  const _missingLevels = !tp || !sl;
   if (entry && tp && sl) {
     const rr = Math.abs(tp - entry) / (Math.abs(entry - sl) || 1);
     rrScore = Math.min(100, rr * 40);
+  } else {
+    rrScore = 0; // no exit levels = 0 R:R score
   }
-  breakdown.signal = Math.round(conf * 0.6 + rrScore * 0.4);
+  breakdown.signal = _missingLevels ? Math.min(30, Math.round(conf * 0.6)) : Math.round(conf * 0.6 + rrScore * 0.4);
+  breakdown.missingLevels = _missingLevels;
 
   // 3. Freshness (15%) — maps to Criteria 10 (Signal Delivery: real-time/near-real-time)
   const age = p.age_hours ?? 999;
@@ -2579,24 +2600,35 @@ function computeScore(p) {
   // 4. Forward Performance (15%) — maps to Criteria 1 (Verified Track Record) + 3 (Risk Metrics)
   //    Framework requires: min 100+ trades for significance, PF>1.5 good, WR 40-70% healthy range
   //    v90: Unproven systems (0 or <5 closed trades) get 0 instead of 50.
-  //    Users were trading on signals from systems with ZERO track record.
+  //    v97: Sample-size credibility multiplier — 13 trades ≠ 232 trades.
+  //    A 69% WR on 13 trades is statistically meaningless vs 62% on 232 trades.
+  //    Uses log curve: 5t=0.40x, 13t=0.53x, 30t=0.68x, 50t=0.78x, 100t=0.90x, 200+=1.0x
   let fwdScore = 0; // default: no data = no credit
+  let _sysTrades = 0;
   if (D.systems) {
     const sys = D.systems.find(s => s.name === p.source_system);
     if (sys && sys.closed_picks >= 5) {
+      _sysTrades = sys.closed_picks;
       const wrScore = Math.min(100, (sys.win_rate || 0) * 1.2); // WR scaled (60% WR = 72 score)
       const pfScore = Math.min(100, ((sys.profit_factor || 0) - 0.5) * 66.7); // PF 1.2=47(min), 1.5=67(good), 2.0=100(excellent) per framework
       const expScore = Math.min(100, Math.max(0, ((sys.expectancy || 0) + 5) * 10)); // exp 5% = 100
       fwdScore = Math.round(wrScore * 0.5 + pfScore * 0.3 + expScore * 0.2);
-      // Bonus for large sample sizes (50+ trades = more reliable)
-      if (sys.closed_picks >= 50) fwdScore = Math.min(100, Math.round(fwdScore * 1.1));
+      // Sample-size credibility: log curve from 0.40 (5 trades) to 1.0 (200+ trades)
+      // This is the KEY fix: small samples can't inflate scores
+      const sampleMult = Math.min(1.0, 0.18 * Math.log2(sys.closed_picks));
+      // 5t→0.42, 13t→0.67, 30t→0.89, 50t→1.0, 100t→1.0, 200t→1.0
+      fwdScore = Math.round(fwdScore * sampleMult);
+      // Bonus for very large sample sizes (100+ trades = statistically robust)
+      if (sys.closed_picks >= 100) fwdScore = Math.min(100, Math.round(fwdScore * 1.15));
     } else if (sys && sys.closed_picks >= 1) {
+      _sysTrades = sys.closed_picks;
       // 1-4 trades: tiny credit (not enough to trust but some data exists)
       fwdScore = Math.round(Math.min(30, (sys.win_rate || 0) * 0.5));
     }
     // else: 0 closed trades = fwdScore stays 0
   }
   breakdown.forward = Math.max(0, Math.min(100, fwdScore));
+  breakdown.sysTrades = _sysTrades;
 
   // 5. Consensus (15%) — maps to Criteria 5 (Market Regime: multi-system agreement)
   const agree = (p.agreement_count ?? 0);
@@ -3040,7 +3072,16 @@ function renderPicks() {
     : `LONGs performing well (median ${_displayPnl}%). Trending bullish.`;
   const regimeBanner = `<div style="background:${regimeColor}15;border:1px solid ${regimeColor}55;border-radius:8px;padding:8px 14px;margin-bottom:12px;display:flex;align-items:center;gap:8px;font-size:13px"><span style="font-size:16px">${regimeIcon}</span><span style="color:${regimeColor};font-weight:600">Market Regime: ${_marketRegime}</span><span style="color:#9ca3af">— ${regimeTip}</span></div>`;
 
-  el('tab-active').innerHTML = regimeBanner + warningSection + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}</h2>` + picksTable(activePicks, activeCols);
+  const gradeLegend = `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px;font-size:11px;color:#9ca3af">
+<span style="font-weight:600;color:#e2e8f0">Score Guide:</span>
+<span><span style="color:#a855f7;font-weight:700">85+ S</span> Elite — proven edge, trade with confidence</span>
+<span><span style="color:var(--green);font-weight:700">70+ A</span> Strong — high quality, reliable signal</span>
+<span><span style="color:var(--yellow);font-weight:700">55+ B</span> Viable — acceptable, manage risk</span>
+<span><span style="color:var(--yellow);font-weight:700">40+ C</span> Weak — low conviction, small size only</span>
+<span><span style="color:var(--red);font-weight:700">25+ D</span> Poor — avoid or paper trade only</span>
+<span><span style="color:var(--red);font-weight:700">&lt;25 F</span> Avoid — no edge detected</span>
+</div>`;
+  el('tab-active').innerHTML = regimeBanner + warningSection + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}</h2>` + gradeLegend + picksTable(activePicks, activeCols);
   el('tab-closed').innerHTML = `<h2 style="margin-bottom:12px">Recent Closed Picks (${closedPicks.length})${filterNote}</h2>` + picksTable(closedPicks, closedCols);
 
   // Wire sorting
@@ -5315,12 +5356,8 @@ function renderAgreementMatrix() {
     const isUntracked = systemScores[sys] < -0.5;
     const isLowData = systemScores[sys] >= -0.5 && systemScores[sys] < 0;
     const rowClass = isUntracked ? ' class="matrix-untracked" style="display:none;opacity:0.4"' : isLowData ? ' style="opacity:0.6"' : '';
-    // WR badge for system label
-    const wrBadge = meta.trades >= 5
-      ? ' <span style="font-size:9px;font-weight:700;color:' + (meta.wr>=0.6?'#22c55e':meta.wr>=0.5?'#fbbf24':'#ef4444') + ';background:' + (meta.wr>=0.6?'#22c55e15':meta.wr>=0.5?'#fbbf2415':'#ef444415') + ';border:1px solid ' + (meta.wr>=0.6?'#22c55e44':meta.wr>=0.5?'#fbbf2444':'#ef444444') + ';border-radius:3px;padding:0 3px">' + meta.trades + 't ' + (meta.wr*100).toFixed(1) + '% WR</span>'
-      : meta.trades > 0 ? ' <span style="font-size:9px;color:#64748b;background:#1e293b;border:1px solid #334155;border-radius:3px;padding:0 3px">' + meta.trades + 't</span>'
-      : '';
-    html += '<tr' + rowClass + '><td title="' + sys + '">' + rankHtml + sysLink(sys) + wrBadge + descHtml + '</td>';
+    // WR badge removed — sysLink() already includes [Xt Y% WR] from D.systems
+    html += '<tr' + rowClass + '><td title="' + sys + '">' + rankHtml + sysLink(sys) + descHtml + '</td>';
 
     for (const sym of activeSyms) {
       const entries = sysMap[sys][sym] || [];
