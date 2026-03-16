@@ -309,4 +309,88 @@ XGBClassifier(
 
 ---
 
-*Systems C-E and case studies will be populated from ongoing research...*
+---
+
+## System C: Claude Gainer ML
+
+### ELI5: How It Works
+This system was built to "reverse engineer" what makes a crypto coin pump. It looks at today's market and asks: "Which coins look like they're about to become tomorrow's top gainers?" It scans ALL Binance USDT pairs (194+ coins), computes 30 features for each (volume surge, momentum, RSI, Bollinger squeeze, etc.), and feeds them to an ensemble of Random Forest + XGBoost. The models output a "pump probability" — how likely each coin is to gain significantly in the next 24-48 hours.
+
+### The Paradox: Great Live WR, Terrible Model AUC
+- **Live performance:** 61.54% WR, +205% total PnL, Sharpe 6.66 — EXCELLENT
+- **Model AUC:** 0.4078 — WORSE than random coin flip (0.50)
+- **Conclusion:** The heuristic signal layer (volume spikes, RSI extremes, momentum ignition) is doing all the work. The ML model is actually making picks WORSE.
+
+### Ensemble Architecture
+- **Random Forest** (45% weight): 300 trees, max_depth=12, balanced classes
+- **XGBoost** (55% weight): 300 trees, max_depth=8, learning_rate=0.05
+- **Ensemble:** `0.45 * RF_prob + 0.55 * XGB_prob`
+
+### 20 Core Features (actually used by model)
+
+| Feature | What It Captures |
+|---------|-----------------|
+| vol_mcap_ratio | Trading volume relative to market cap (high = unusual interest) |
+| vol_change_24h | 24h volume acceleration vs 7-day average |
+| price_momentum_7d/3d/1d | Multi-timeframe price direction |
+| rsi_14 + rsi_slope | Overbought/oversold + direction of momentum |
+| bb_width + bb_percentb | Bollinger Band squeeze (pre-breakout signal) |
+| consolidation_range | Price tightening (coiled spring) |
+| momentum_ignition | 3+ green bars with increasing volume |
+| obv_divergence | Volume/price disagreement (hidden accumulation) |
+| distance_from_ath/atl | Distance from all-time high/low |
+| mcap_tier | Market cap size (log-scaled) |
+
+### Critical Flaws
+
+1. **AUC = 0.41** — the model is ANTI-predictive (below 0.50). Using the model's inverse would be better!
+2. **1% positive rate** in training data — extreme class imbalance. 99% of training samples are "this coin did NOT pump."
+3. **Only 20 of 30+ features used** — features 21-30 (yesterday_gainer, sector_momentum, etc.) are computed but never fed to the model
+4. **All picks labeled "VERY HIGH" confidence** — the percentile system collapses because model output range is too narrow
+5. **No probability calibration** — raw RF/XGB probabilities, unlike ML Crypto Predictor which uses Platt + Isotonic
+
+### What Actually Works (Not ML)
+The signal flags (VOL_SPIKE, MOMENTUM_IGNITION, COMPRESSION_BREAKOUT, OBV_DIVERGENCE) are pre-ML filters that catch real patterns. NEO was caught yesterday with a 22.4x volume spike + compression breakout — this was the signal layer, not the model.
+
+### Optimization Recommendations
+1. **Use all 30 features** — the 10 unused features include valuable signals
+2. **Add probability calibration** (Platt or Isotonic) to make probabilities meaningful
+3. **Fix class imbalance** — use SMOTE or adjust `scale_pos_weight` more aggressively
+4. **Consider: disable the ML model entirely** and rely on heuristic signals until AUC > 0.55
+
+---
+
+## System D: ML Crypto Predictor
+
+### ELI5: How It Works
+This is the most sophisticated ML system in the project. For each of 14 cryptocurrency pairs, it trains a separate ensemble of 3 models (Random Forest + Gradient Boosting + XGBoost). Each model predicts: "In the next 48 hours, will this coin's price hit the take-profit level before the stop-loss?" It uses 80+ features covering momentum, volatility, volume, regime, and on-chain data. The models are calibrated (Platt + Isotonic regression) so their probability outputs are honest — "60% confident" actually means 60% of such trades win.
+
+### Architecture (Most Rigorous in the Project)
+
+**3-model ensemble with probability calibration:**
+- Random Forest (25%): Platt scaling calibration
+- Gradient Boosting (35%): Isotonic regression calibration
+- XGBoost (40%): No calibration (raw probabilities)
+- Walk-forward: 90-day train, 48-bar purge, 10-day test
+
+### Why It's Disabled
+Despite being the most sophisticated system, it was disabled on Mar 16 for:
+- **36.8% WR** across 117 trades (below coin flip)
+- **-32% total PnL** (losing money)
+- **Profit Factor 0.55** (for every $1 won, loses $1.82)
+- Stale for 22 days (no retrain since Feb 22)
+
+### Best Feature: Adaptive TP/SL
+The regime-adaptive TP/SL system is actually well-designed:
+- BULL regime: TP = 3.0 * ATR, SL = 1.5 * ATR
+- SIDEWAYS: TP = 2.0 * ATR, SL = 1.0 * ATR
+- HIGH_VOL: TP = 2.5 * ATR, SL = 1.25 * ATR
+
+This is better than our other systems' static TP/SL. Should be adopted by Alpha Engine.
+
+### Key Finding: GRU Beats All Tree Models
+The v3 A/B test showed **GRU (score 0.413) outperforms RF (0.373) and XGB (0.365)** — but the production system STILL uses tree models, not GRU. The best-performing architecture is sitting unused.
+
+---
+
+*System E (Genome GA) and Case Studies to follow...*
