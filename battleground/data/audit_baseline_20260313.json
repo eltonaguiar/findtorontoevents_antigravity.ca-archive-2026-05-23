@@ -1,5 +1,5 @@
 {
-  "snapshot_timestamp": "2026-03-16T12:25:51.909549+00:00",
+  "snapshot_timestamp": "2026-03-16T18:27:49.734914+00:00",
   "audit_cutoff": "2026-03-13T11:30:00+00:00",
   "description": "Baseline snapshot for 7 critical fixes applied 2026-03-13",
   "fixes_applied": [
@@ -15,12 +15,12 @@
     "alpha_engine": {
       "system": "alpha_engine",
       "aggregate": {
-        "total_strategies": 165,
-        "total_closed": 291,
-        "total_wins": 134,
-        "overall_wr": 46.05,
-        "total_sl_hits": 142,
-        "sl_hit_rate": 48.8
+        "total_strategies": 169,
+        "total_closed": 297,
+        "total_wins": 122,
+        "overall_wr": 41.08,
+        "total_sl_hits": 156,
+        "sl_hit_rate": 52.53
       },
       "before_audit": {
         "total_closed": 194,
@@ -34,34 +34,34 @@
         "sl_hit_rate": 46.91
       },
       "after_audit": {
-        "total_closed": 83,
+        "total_closed": 88,
         "wins": 23,
-        "losses": 60,
-        "win_rate": 27.71,
-        "avg_pnl_pct": -0.0031,
-        "total_pnl_pct": -0.2535,
-        "sharpe": -0.586,
-        "sl_hit_count": 62,
-        "sl_hit_rate": 74.7
+        "losses": 65,
+        "win_rate": 26.14,
+        "avg_pnl_pct": -0.0049,
+        "total_pnl_pct": -0.4341,
+        "sharpe": -0.971,
+        "sl_hit_count": 65,
+        "sl_hit_rate": 73.86
       }
     },
     "kimi_scanner": {
       "system": "kimi_scanner",
       "aggregate": {
-        "total_signals": 106,
-        "wins": 23,
-        "losses": 42,
-        "open": 41,
-        "win_rate": 35.4,
-        "avg_pnl": -0.97,
-        "total_pnl": -63.32
+        "total_signals": 126,
+        "wins": 33,
+        "losses": 55,
+        "open": 38,
+        "win_rate": 37.5,
+        "avg_pnl": 0.14,
+        "total_pnl": 12.68
       },
       "ml": {
-        "cv_auc_mean": 0.7058,
-        "cv_auc_std": 0.0437,
-        "n_samples": 275,
+        "cv_auc_mean": 0.6941,
+        "cv_auc_std": 0.0573,
+        "n_samples": 282,
         "mode": "random_forest",
-        "trained_at": "2026-03-16T12:20:42.995203+00:00"
+        "trained_at": "2026-03-16T18:21:35.976144+00:00"
       },
       "before_audit": {
         "total": 0,
@@ -81,13 +81,13 @@
     "cross_aggregator": {
       "system": "cross_aggregator",
       "aggregate": {
-        "active_count": 101,
+        "active_count": 117,
         "closed_count": 200,
         "total": 200,
-        "wins": 120,
-        "losses": 80,
-        "wr": 60.0,
-        "avg_pnl": 1.0803
+        "wins": 126,
+        "losses": 74,
+        "wr": 63.0,
+        "avg_pnl": 1.5725
       },
       "before_audit": {
         "total": 0,
@@ -98,17 +98,17 @@
       },
       "after_audit": {
         "total": 200,
-        "wins": 120,
-        "losses": 80,
-        "wr": 60.0,
-        "avg_pnl": 1.0803
+        "wins": 126,
+        "losses": 74,
+        "wr": 63.0,
+        "avg_pnl": 1.5725
       }
     },
     "incubator": {
       "system": "incubator",
       "aggregate": {
-        "active_strategies": 5,
-        "closed_count": 79
+        "active_strategies": 4,
+        "closed_count": 95
       },
       "before_audit": {
         "total_closed": 0,
@@ -368,17 +368,18 @@
       "sharpe": 5.016
     },
     "autocorrelation_exploiter": {
-      "closed": 1,
+      "closed": 2,
       "wins": 0,
-      "losses": 1,
+      "losses": 2,
       "wr": 0.0,
       "sl_hits": 1,
-      "sl_hit_rate": 100.0,
+      "sl_hit_rate": 50.0,
       "exit_reasons": {
-        "SL_HIT": 1
+        "SL_HIT": 1,
+        "TRAILING_STOP": 1
       },
       "kelly": 0,
-      "sharpe": 0
+      "sharpe": -33.845
     },
     "mvrv_contrarian_dip": {
       "closed": 1,
@@ -658,46 +659,7 @@
       "kelly": 0,
       "sharpe": 0
     },
-    "ml_enhanced_ETHUSDT_15m_B_lightgbm": {
-      "closed": 1,
-      "wins": 1,
-      "losses": 0,
-      "wr": 1.0,
-      "sl_hits": 0,
-      "sl_hit_rate": 0.0,
-      "exit_reasons": {
-        "TP_HIT": 1
-      },
-      "kelly": 0,
-      "sharpe": 0
-    },
-    "ml_enhanced_BNBUSDT_15m_B_lightgbm": {
-      "closed": 10,
-      "wins": 10,
-      "losses": 0,
-      "wr": 1.0,
-      "sl_hits": 0,
-      "sl_hit_rate": 0.0,
-      "exit_reasons": {
-        "TP_HIT": 10
-      },
-      "kelly": 0,
-      "sharpe": 56.873
-    },
-    "ml_enhanced_SOLUSDT_15m_B_lightgbm": {
-      "closed": 1,
-      "wins": 1,
-      "losses": 0,
-      "wr": 1.0,
-      "sl_hits": 0,
-      "sl_hit_rate": 0.0,
-      "exit_reasons": {
-        "TP_HIT": 1
-      },
-      "kelly": 0,
-      "sharpe": 0
-    },
-    "ml_enhanced_LINKUSDT_15m_D_ensemble_stack": {
+    "ai_ema_pullback": {
       "closed": 1,
       "wins": 0,
       "losses": 1,
@@ -710,7 +672,60 @@
       "kelly": 0,
       "sharpe": 0
     },
-    "ml_enhanced_LTCUSDT_15m_D_ensemble_stack": {
+    "liquidity_imbalance_reversal": {
+      "closed": 1,
+      "wins": 0,
+      "losses": 1,
+      "wr": 0.0,
+      "sl_hits": 1,
+      "sl_hit_rate": 100.0,
+      "exit_reasons": {
+        "SL_HIT": 1
+      },
+      "kelly": 0,
+      "sharpe": 0
+    },
+    "ml_enhanced_ETHUSDT_15m_B_lightgbm": {
+      "closed": 1,
+      "wins": 0,
+      "losses": 1,
+      "wr": 0.0,
+      "sl_hits": 1,
+      "sl_hit_rate": 100.0,
+      "exit_reasons": {
+        "SL_HIT": 1
+      },
+      "kelly": 0,
+      "sharpe": 0
+    },
+    "ml_enhanced_BNBUSDT_15m_B_lightgbm": {
+      "closed": 10,
+      "wins": 9,
+      "losses": 1,
+      "wr": 0.9,
+      "sl_hits": 1,
+      "sl_hit_rate": 10.0,
+      "exit_reasons": {
+        "SL_HIT": 1,
+        "TP_HIT": 9
+      },
+      "kelly": 0.8974,
+      "sharpe": 34.244
+    },
+    "ml_enhanced_SOLUSDT_15m_B_lightgbm": {
+      "closed": 1,
+      "wins": 0,
+      "losses": 1,
+      "wr": 0.0,
+      "sl_hits": 1,
+      "sl_hit_rate": 100.0,
+      "exit_reasons": {
+        "SL_HIT": 1
+      },
+      "kelly": 0,
+      "sharpe": 0
+    },
+    "ml_enhanced_LINKUSDT_15m_D_ensemble_stack": {
       "closed": 1,
       "wins": 1,
       "losses": 0,
@@ -719,32 +734,45 @@
       "sl_hit_rate": 0.0,
       "exit_reasons": {
         "TP_HIT": 1
+      },
+      "kelly": 0,
+      "sharpe": 0
+    },
+    "ml_enhanced_LTCUSDT_15m_D_ensemble_stack": {
+      "closed": 1,
+      "wins": 0,
+      "losses": 1,
+      "wr": 0.0,
+      "sl_hits": 1,
+      "sl_hit_rate": 100.0,
+      "exit_reasons": {
+        "SL_HIT": 1
       },
       "kelly": 0,
       "sharpe": 0
     },
     "ml_enhanced_ETCUSDT_15m_D_ensemble_stack": {
       "closed": 1,
-      "wins": 1,
-      "losses": 0,
-      "wr": 1.0,
-      "sl_hits": 0,
-      "sl_hit_rate": 0.0,
+      "wins": 0,
+      "losses": 1,
+      "wr": 0.0,
+      "sl_hits": 1,
+      "sl_hit_rate": 100.0,
       "exit_reasons": {
-        "TP_HIT": 1
+        "SL_HIT": 1
       },
       "kelly": 0,
       "sharpe": 0
     },
     "ml_enhanced_DOGEUSDT_15m_D_ensemble_stack": {
       "closed": 1,
-      "wins": 1,
-      "losses": 0,
-      "wr": 1.0,
-      "sl_hits": 0,
-      "sl_hit_rate": 0.0,
+      "wins": 0,
+      "losses": 1,
+      "wr": 0.0,
+      "sl_hits": 1,
+      "sl_hit_rate": 100.0,
       "exit_reasons": {
-        "TP_HIT": 1
+        "SL_HIT": 1
       },
       "kelly": 0,
       "sharpe": 0
@@ -790,13 +818,13 @@
     },
     "ml_enhanced_NEARUSDT_15m_D_ensemble_stack": {
       "closed": 1,
-      "wins": 1,
-      "losses": 0,
-      "wr": 1.0,
-      "sl_hits": 0,
-      "sl_hit_rate": 0.0,
+      "wins": 0,
+      "losses": 1,
+      "wr": 0.0,
+      "sl_hits": 1,
+      "sl_hit_rate": 100.0,
       "exit_reasons": {
-        "TP_HIT": 1
+        "SL_HIT": 1
       },
       "kelly": 0,
       "sharpe": 0
@@ -829,39 +857,39 @@
     },
     "ml_enhanced_CHZUSDT_15m_B_lightgbm": {
       "closed": 1,
-      "wins": 1,
-      "losses": 0,
-      "wr": 1.0,
+      "wins": 0,
+      "losses": 1,
+      "wr": 0.0,
       "sl_hits": 0,
       "sl_hit_rate": 0.0,
       "exit_reasons": {
-        "TP_HIT": 1
+        "EXPIRED": 1
       },
       "kelly": 0,
       "sharpe": 0
     },
     "ml_enhanced_ZKUSDT_15m_B_lightgbm": {
       "closed": 1,
-      "wins": 1,
-      "losses": 0,
-      "wr": 1.0,
-      "sl_hits": 0,
-      "sl_hit_rate": 0.0,
+      "wins": 0,
+      "losses": 1,
+      "wr": 0.0,
+      "sl_hits": 1,
+      "sl_hit_rate": 100.0,
       "exit_reasons": {
-        "TP_HIT": 1
+        "SL_HIT": 1
       },
       "kelly": 0,
       "sharpe": 0
     },
     "ml_enhanced_ZROUSDT_15m_A_xgboost": {
       "closed": 1,
-      "wins": 1,
-      "losses": 0,
-      "wr": 1.0,
-      "sl_hits": 0,
-      "sl_hit_rate": 0.0,
+      "wins": 0,
+      "losses": 1,
+      "wr": 0.0,
+      "sl_hits": 1,
+      "sl_hit_rate": 100.0,
       "exit_reasons": {
-        "TP_HIT": 1
+        "SL_HIT": 1
       },
       "kelly": 0,
       "sharpe": 0
@@ -907,13 +935,13 @@
     },
     "ml_enhanced_BNBUSDT_1h_D_ensemble_stack": {
       "closed": 1,
-      "wins": 1,
-      "losses": 0,
-      "wr": 1.0,
-      "sl_hits": 0,
-      "sl_hit_rate": 0.0,
+      "wins": 0,
+      "losses": 1,
+      "wr": 0.0,
+      "sl_hits": 1,
+      "sl_hit_rate": 100.0,
       "exit_reasons": {
-        "TP_HIT": 1
+        "SL_HIT": 1
       },
       "kelly": 0,
       "sharpe": 0
@@ -1011,13 +1039,13 @@
     },
     "ml_enhanced_LINKUSDT_1h_D_ensemble_stack": {
       "closed": 1,
-      "wins": 1,
-      "losses": 0,
-      "wr": 1.0,
-      "sl_hits": 0,
-      "sl_hit_rate": 0.0,
+      "wins": 0,
+      "losses": 1,
+      "wr": 0.0,
+      "sl_hits": 1,
+      "sl_hit_rate": 100.0,
       "exit_reasons": {
-        "TP_HIT": 1
+        "SL_HIT": 1
       },
       "kelly": 0,
       "sharpe": 0
@@ -1102,13 +1130,13 @@
     },
     "ml_enhanced_TIAUSDT_1h_D_ensemble_stack": {
       "closed": 1,
-      "wins": 1,
-      "losses": 0,
-      "wr": 1.0,
-      "sl_hits": 0,
-      "sl_hit_rate": 0.0,
+      "wins": 0,
+      "losses": 1,
+      "wr": 0.0,
+      "sl_hits": 1,
+      "sl_hit_rate": 100.0,
       "exit_reasons": {
-        "TP_HIT": 1
+        "SL_HIT": 1
       },
       "kelly": 0,
       "sharpe": 0
@@ -2271,18 +2299,18 @@
       "sharpe": -65.579
     },
     "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack": {
-      "closed": 8,
+      "closed": 9,
       "wins": 8,
-      "losses": 0,
-      "wr": 1.0,
+      "losses": 1,
+      "wr": 0.8889,
       "sl_hits": 0,
       "sl_hit_rate": 0.0,
       "exit_reasons": {
         "TP_HIT": 6,
-        "EXPIRED": 2
+        "EXPIRED": 3
       },
-      "kelly": 0,
-      "sharpe": 24.481
+      "kelly": 0.8818,
+      "sharpe": 20.088
     },
     "ml_enhanced_RENDERUSDT_4h_D_ensemble_stack": {
       "closed": 5,
@@ -2297,6 +2325,32 @@
       },
       "kelly": 0,
       "sharpe": 28.453
+    },
+    "ttm_squeeze": {
+      "closed": 1,
+      "wins": 0,
+      "losses": 1,
+      "wr": 0.0,
+      "sl_hits": 1,
+      "sl_hit_rate": 100.0,
+      "exit_reasons": {
+        "SL_HIT": 1
+      },
+      "kelly": 0,
+      "sharpe": 0
+    },
+    "candle_momentum": {
+      "closed": 1,
+      "wins": 0,
+      "losses": 1,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {
+        "TRAILING_STOP": 1
+      },
+      "kelly": 0,
+      "sharpe": 0
     }
   }
 }
