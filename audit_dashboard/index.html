@@ -7522,6 +7522,12 @@ async function init() {
   renderPerfAlerts();
   renderSummary();
   populateFilters();
+
+  // Default filters: Age≤1h, Crypto, Score≥24 — highest signal quality
+  el('f-age').value = '1';
+  el('f-asset').value = 'CRYPTO';
+  window._scoreGateFilter = true;
+
   renderAgreementMatrix();
   renderOverview();
   renderPicks();
