@@ -648,16 +648,30 @@ def send_discord(webhook_url: str = None, msg: str = None) -> bool:
 
     success = True
     for i, chunk in enumerate(chunks):
-        try:
-            resp = requests.post(webhook_url, json={"content": chunk}, timeout=10)
-            if resp.status_code not in (200, 204):
+        sent = False
+        for _attempt in range(3):
+            try:
+                resp = requests.post(webhook_url, json={"content": chunk}, timeout=10)
+                if resp.status_code in (200, 204):
+                    sent = True
+                    break
+                if resp.status_code == 429:
+                    time.sleep(resp.json().get("retry_after", 3))
+                    continue
+                if _attempt < 2:
+                    time.sleep(2 * (_attempt + 1))
+                    continue
                 print(f"  [FreshPicks] Discord error {resp.status_code}: {resp.text[:200]}")
-                success = False
-            if i < len(chunks) - 1:
-                time.sleep(0.5)  # rate limit safety
-        except Exception as e:
-            print(f"  [FreshPicks] Send error: {e}")
+                break
+            except Exception as e:
+                if _attempt == 2:
+                    print(f"  [FreshPicks] Send error after 3 attempts: {e}")
+                else:
+                    time.sleep(2 * (_attempt + 1))
+        if not sent:
             success = False
+        if i < len(chunks) - 1:
+            time.sleep(0.5)  # rate limit safety
 
     print(f"  [FreshPicks] Sent {len(chunks)} message(s)")
     return success

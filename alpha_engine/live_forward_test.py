@@ -14,22 +14,38 @@ import urllib.request
 from datetime import datetime, timezone
 
 
+_BINANCE_KLINE_BASES = [
+    "https://api.binance.com",
+    "https://data-api.binance.vision",
+    "https://api.binance.us",
+]
+
+
 def fetch_candles(symbol, interval="1h", limit=200):
-    """Fetch OHLCV candles from Binance."""
-    url = f"https://api.binance.com/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}"
-    resp = urllib.request.urlopen(url, timeout=10)
-    raw = json.loads(resp.read())
-    return [
-        {
-            "open": float(c[1]),
-            "high": float(c[2]),
-            "low": float(c[3]),
-            "close": float(c[4]),
-            "volume": float(c[5]),
-            "time": c[0],
-        }
-        for c in raw
-    ]
+    """Fetch OHLCV candles from Binance with endpoint failover."""
+    for base in _BINANCE_KLINE_BASES:
+        try:
+            url = f"{base}/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}"
+            req = urllib.request.Request(url, headers={"User-Agent": "AlphaForwardTest/1.0"})
+            resp = urllib.request.urlopen(req, timeout=10)
+            raw = json.loads(resp.read())
+            return [
+                {
+                    "open": float(c[1]),
+                    "high": float(c[2]),
+                    "low": float(c[3]),
+                    "close": float(c[4]),
+                    "volume": float(c[5]),
+                    "time": c[0],
+                }
+                for c in raw
+            ]
+        except urllib.error.HTTPError as e:
+            if e.code in (451, 403):
+                continue
+        except Exception:
+            continue
+    return []
 
 
 # --- Indicator functions ---
@@ -368,24 +384,49 @@ def strategy_funding_sentiment(sym, now):
     """Binance Futures Sentiment contrarian: L/S ratio extremes."""
     picks = []
     try:
-        # Fetch L/S ratio
-        url = f"https://fapi.binance.com/futures/data/topLongShortAccountRatio?symbol={sym}&period=4h&limit=1"
-        resp = urllib.request.urlopen(url, timeout=5)
-        data = json.loads(resp.read())
+        # Fetch L/S ratio (with fapi failover)
+        data = None
+        for _fbase in ["https://fapi.binance.com", "https://fapi1.binance.com", "https://fapi2.binance.com"]:
+            try:
+                _url = f"{_fbase}/futures/data/topLongShortAccountRatio?symbol={sym}&period=4h&limit=1"
+                _req = urllib.request.Request(_url, headers={"User-Agent": "AlphaForwardTest/1.0"})
+                _resp = urllib.request.urlopen(_req, timeout=5)
+                data = json.loads(_resp.read())
+                if data:
+                    break
+            except Exception:
+                continue
         if not data:
             return picks
         ls_ratio = float(data[0]["longShortRatio"])
 
-        # Fetch current price
-        url2 = f"https://api.binance.com/api/v3/ticker/price?symbol={sym}"
-        resp2 = urllib.request.urlopen(url2, timeout=5)
-        price_data = json.loads(resp2.read())
-        current = float(price_data["price"])
+        # Fetch current price (with spot failover)
+        current = None
+        for _sbase in _BINANCE_KLINE_BASES:
+            try:
+                _url2 = f"{_sbase}/api/v3/ticker/price?symbol={sym}"
+                _req2 = urllib.request.Request(_url2, headers={"User-Agent": "AlphaForwardTest/1.0"})
+                _resp2 = urllib.request.urlopen(_req2, timeout=5)
+                price_data = json.loads(_resp2.read())
+                current = float(price_data["price"])
+                break
+            except Exception:
+                continue
+        if current is None:
+            return picks
 
-        # Fetch taker ratio
-        url3 = f"https://fapi.binance.com/futures/data/takerlongshortRatio?symbol={sym}&period=4h&limit=1"
-        resp3 = urllib.request.urlopen(url3, timeout=5)
-        taker_data = json.loads(resp3.read())
+        # Fetch taker ratio (with fapi failover)
+        taker_data = None
+        for _fbase in ["https://fapi.binance.com", "https://fapi1.binance.com", "https://fapi2.binance.com"]:
+            try:
+                _url3 = f"{_fbase}/futures/data/takerlongshortRatio?symbol={sym}&period=4h&limit=1"
+                _req3 = urllib.request.Request(_url3, headers={"User-Agent": "AlphaForwardTest/1.0"})
+                _resp3 = urllib.request.urlopen(_req3, timeout=5)
+                taker_data = json.loads(_resp3.read())
+                if taker_data:
+                    break
+            except Exception:
+                continue
         taker_ratio = float(taker_data[0]["buySellRatio"]) if taker_data else 1.0
 
         # Contrarian: when crowd is extremely long, go short (and vice versa)

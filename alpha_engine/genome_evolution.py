@@ -114,17 +114,24 @@ class Genome:
 _market_data_cache: Dict[str, list] = {}
 
 
+_BINANCE_KLINE_BASES = [
+    "https://api.binance.com",
+    "https://data-api.binance.vision",
+    "https://api.binance.us",
+]
+
+
 def fetch_candles(symbol: str, interval: str = "1h", limit: int = 500) -> list:
-    """Fetch OHLCV candles from Binance."""
+    """Fetch OHLCV candles from Binance with endpoint failover."""
     cache_key = f"{symbol}_{interval}_{limit}"
     if cache_key in _market_data_cache:
         return _market_data_cache[cache_key]
 
     ctx = ssl.create_default_context()
-    url = f"https://api.binance.com/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}"
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
 
-    for attempt in range(3):
+    for base in _BINANCE_KLINE_BASES:
+        url = f"{base}/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
         try:
             resp = urllib.request.urlopen(req, timeout=15, context=ctx)
             data = json.loads(resp.read())
@@ -140,12 +147,16 @@ def fetch_candles(symbol: str, interval: str = "1h", limit: int = 500) -> list:
                 })
             _market_data_cache[cache_key] = candles
             return candles
+        except urllib.error.HTTPError as e:
+            if e.code in (451, 403):
+                continue  # geo-blocked, try next
+            time.sleep(1)
         except Exception as e:
-            if attempt < 2:
-                time.sleep(1)
-            else:
-                print(f"  [WARN] Failed to fetch {symbol}: {e}")
-                return []
+            time.sleep(1)
+            continue
+
+    print(f"  [WARN] Failed to fetch {symbol} from all Binance endpoints")
+    return []
 
 
 # ─── Technical Indicators (pure Python, optimized) ───────────────────────

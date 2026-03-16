@@ -444,14 +444,25 @@ def send_exit_alerts(resolved_picks):
         }],
     }
 
-    try:
-        r = requests.post(DISCORD_WEBHOOK_URL, json=payload, timeout=10)
-        if r.status_code in (200, 204):
-            print(f"[DISCORD] Exit alert sent ({len(resolved_picks)} picks)")
-        else:
+    import time as _dtime
+    for _attempt in range(3):
+        try:
+            r = requests.post(DISCORD_WEBHOOK_URL, json=payload, timeout=10)
+            if r.status_code in (200, 204):
+                print(f"[DISCORD] Exit alert sent ({len(resolved_picks)} picks)")
+                break
+            if r.status_code == 429:
+                _dtime.sleep(r.json().get("retry_after", 3))
+                continue
             print(f"[DISCORD] Exit alert failed: {r.status_code}")
-    except Exception as e:
-        print(f"[DISCORD] Error: {e}")
+            if _attempt < 2:
+                _dtime.sleep(2 * (_attempt + 1))
+            break
+        except Exception as e:
+            if _attempt == 2:
+                print(f"[DISCORD] Error after 3 attempts: {e}")
+            else:
+                _dtime.sleep(2 * (_attempt + 1))
 
 
 # ═══════════════════════════════════════════════════════════════════════════

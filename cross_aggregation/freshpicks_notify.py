@@ -82,17 +82,32 @@ def _now_est() -> str:
 
 
 def _post(payload: dict) -> bool:
-    """Post to FreshPicks webhook. Returns True on success."""
+    """Post to FreshPicks webhook with retry. Returns True on success."""
     if not WEBHOOK_URL:
         print("  [FreshPicks] No DISCORD_WEBHOOK_FRESHPICKS set, skipping")
         return False
-    try:
-        r = requests.post(WEBHOOK_URL, json=payload, timeout=10)
-        print(f"  [FreshPicks] Sent ({r.status_code})")
-        return r.status_code in (200, 204)
-    except Exception as e:
-        print(f"  [FreshPicks] Failed: {e}")
-        return False
+    import time as _time
+    for attempt in range(3):
+        try:
+            r = requests.post(WEBHOOK_URL, json=payload, timeout=10)
+            if r.status_code in (200, 204):
+                print(f"  [FreshPicks] Sent ({r.status_code})")
+                return True
+            if r.status_code == 429:
+                retry_after = r.json().get("retry_after", 3)
+                _time.sleep(retry_after)
+                continue
+            print(f"  [FreshPicks] Failed ({r.status_code})")
+            if attempt < 2:
+                _time.sleep(2 * (attempt + 1))
+                continue
+            return False
+        except Exception as e:
+            if attempt == 2:
+                print(f"  [FreshPicks] Failed after 3 attempts: {e}")
+                return False
+            _time.sleep(2 * (attempt + 1))
+    return False
 
 
 def _format_stats_block(stats: Dict) -> str:
@@ -346,16 +361,28 @@ def send_fresh_pick(
     # Route experimental/unproven system picks to sandbox
     if sys_classification == "EXPERIMENTAL" and WEBHOOK_SANDBOX:
         embed["footer"]["text"] = f"EXPERIMENTAL | {system} | {_now_est()}"
-        try:
-            r = requests.post(WEBHOOK_SANDBOX, json={"embeds": [embed]}, timeout=10)
-            print(f"  [FreshPicks→Sandbox] Sent ({r.status_code}): {system} → {symbol}")
-            success = r.status_code in (200, 204)
-            if success and _HAS_GATE and _gate is not None:
-                _gate.mark_sent(pick)
-            return success
-        except Exception as e:
-            print(f"  [FreshPicks→Sandbox] Failed: {e}")
-            return False
+        import time as _retry_time
+        for _attempt in range(3):
+            try:
+                r = requests.post(WEBHOOK_SANDBOX, json={"embeds": [embed]}, timeout=10)
+                if r.status_code in (200, 204):
+                    print(f"  [FreshPicks→Sandbox] Sent ({r.status_code}): {system} → {symbol}")
+                    if _HAS_GATE and _gate is not None:
+                        _gate.mark_sent(pick)
+                    return True
+                if r.status_code == 429:
+                    _retry_time.sleep(r.json().get("retry_after", 3))
+                    continue
+                if _attempt < 2:
+                    _retry_time.sleep(2 * (_attempt + 1))
+                    continue
+                return False
+            except Exception as e:
+                if _attempt == 2:
+                    print(f"  [FreshPicks→Sandbox] Failed after 3 attempts: {e}")
+                    return False
+                _retry_time.sleep(2 * (_attempt + 1))
+        return False
 
     success = _post({"embeds": [embed]})
     if success and _HAS_GATE and _gate is not None:

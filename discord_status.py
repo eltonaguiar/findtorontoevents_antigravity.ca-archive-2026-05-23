@@ -1,5 +1,6 @@
 import json
 import os
+import time
 from datetime import datetime, timezone
 import requests
 from pathlib import Path
@@ -180,14 +181,25 @@ else:
         return
 
     payload = { "embeds": [embed] }
-    try:
-        resp = requests.post(webhook_url, json=payload, timeout=10)
-        if resp.status_code == 204:
-            print("Discord message sent successfully")
-        else:
+    for _attempt in range(3):
+        try:
+            resp = requests.post(webhook_url, json=payload, timeout=10)
+            if resp.status_code in (200, 204):
+                print("Discord message sent successfully")
+                break
+            if resp.status_code == 429:
+                time.sleep(resp.json().get("retry_after", 3))
+                continue
             print(f"Discord error: {resp.status_code} - {resp.text}")
-    except Exception as e:
-        print(f"Send error: {e}")
+            if _attempt < 2:
+                time.sleep(2 * (_attempt + 1))
+                continue
+            break
+        except Exception as e:
+            if _attempt == 2:
+                print(f"Send error after 3 attempts: {e}")
+            else:
+                time.sleep(2 * (_attempt + 1))
 
 if __name__ == "__main__":
     send_discord_status()

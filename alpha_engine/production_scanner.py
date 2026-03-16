@@ -163,17 +163,21 @@ def _fetch_binance_ticker(symbol: str) -> dict | None:
 
 
 def _fetch_fear_greed() -> dict | None:
-    try:
-        r = requests.get(FEAR_GREED_URL, timeout=HTTP_TIMEOUT)
-        r.raise_for_status()
-        entry = r.json()["data"][0]
-        return {
-            "value": int(entry["value"]),
-            "label": entry["value_classification"],
-        }
-    except Exception as e:
-        print(f"  [WARN] Fear & Greed: {e}")
-        return None
+    import time as _time
+    for attempt in range(3):
+        try:
+            r = requests.get(FEAR_GREED_URL, timeout=HTTP_TIMEOUT)
+            r.raise_for_status()
+            entry = r.json()["data"][0]
+            return {
+                "value": int(entry["value"]),
+                "label": entry["value_classification"],
+            }
+        except Exception as e:
+            if attempt == 2:
+                print(f"  [WARN] Fear & Greed failed after 3 attempts: {e}")
+                return None
+            _time.sleep(2 * (attempt + 1))
 
 
 def _fetch_top_funding(n: int = 10) -> list[dict] | None:

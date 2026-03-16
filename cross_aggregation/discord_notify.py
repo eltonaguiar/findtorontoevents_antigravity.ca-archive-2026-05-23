@@ -478,7 +478,7 @@ def _truncate(text: str, max_len: int = 1024) -> str:
 
 
 def _post(embeds: list, webhook_url: str = ""):
-    """Post embeds to Discord, batching if needed."""
+    """Post embeds to Discord, batching if needed. Retries up to 3 times."""
     url = webhook_url or WEBHOOK_URL
     if not url:
         return
@@ -487,21 +487,30 @@ def _post(embeds: list, webhook_url: str = ""):
     for i in range(0, len(embeds), MAX_EMBEDS_PER_MESSAGE):
         batch = embeds[i : i + MAX_EMBEDS_PER_MESSAGE]
         payload = {"username": USERNAME, "embeds": batch}
-        try:
-            resp = requests.post(url, json=payload, timeout=15)
-            if resp.status_code in (200, 204):
-                print(f"[Discord] Sent {len(batch)} embed(s) OK")
-            elif resp.status_code == 429:
-                # Rate limited by Discord API -- back off
-                retry_after = resp.json().get("retry_after", 5)
-                print(f"[Discord] Rate limited, waiting {retry_after}s")
-                _time.sleep(retry_after)
-                resp2 = requests.post(url, json=payload, timeout=15)
-                print(f"[Discord] Retry: {resp2.status_code}")
-            else:
-                print(f"[Discord] Failed: {resp.status_code} {resp.text[:200]}")
-        except Exception as e:
-            print(f"[Discord] Error: {e}")
+        for attempt in range(3):
+            try:
+                resp = requests.post(url, json=payload, timeout=15)
+                if resp.status_code in (200, 204):
+                    print(f"[Discord] Sent {len(batch)} embed(s) OK")
+                    break
+                elif resp.status_code == 429:
+                    # Rate limited by Discord API -- back off
+                    retry_after = resp.json().get("retry_after", 5)
+                    print(f"[Discord] Rate limited, waiting {retry_after}s")
+                    _time.sleep(retry_after)
+                    continue
+                else:
+                    print(f"[Discord] Failed: {resp.status_code} {resp.text[:200]}")
+                    if attempt < 2:
+                        _time.sleep(2 * (attempt + 1))
+                        continue
+                    break
+            except Exception as e:
+                if attempt == 2:
+                    print(f"[Discord] Error after 3 attempts: {e}")
+                else:
+                    print(f"[Discord] Attempt {attempt + 1} failed: {e}, retrying...")
+                    _time.sleep(2 * (attempt + 1))
 
 
 def _post_to_webhook(webhook_url: str, embeds: list):
@@ -601,12 +610,22 @@ def _mark_sent(symbol: str, rate_limits: dict):
 
 
 def _fetch_fng() -> int:
-    """Fetch Fear & Greed index. Returns 50 on failure."""
-    try:
-        r = requests.get("https://api.alternative.me/fng/?limit=1", timeout=10)
-        return int(r.json()["data"][0]["value"])
-    except Exception:
-        return 50
+    """Fetch Fear & Greed index with retry. Returns 50 on failure."""
+    urls = [
+        "https://api.alternative.me/fng/?limit=1",
+        "https://api.alternative.me/fng/?limit=1&format=json",
+    ]
+    for attempt in range(3):
+        for url in urls:
+            try:
+                r = requests.get(url, timeout=10)
+                return int(r.json()["data"][0]["value"])
+            except Exception:
+                pass
+        if attempt < 2:
+            _time.sleep(2 * (attempt + 1))
+    print("[FNG] Failed after 3 attempts, returning default 50")
+    return 50
 
 
 def _health_label(fng: int) -> tuple:

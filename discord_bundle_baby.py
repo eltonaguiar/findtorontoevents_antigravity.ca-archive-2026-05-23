@@ -252,11 +252,25 @@ def send_to_discord(webhook_url: str = None):
         msg = msg[split:]
     chunks.append(msg)
     
+    import time as _time
     for chunk in chunks:
-        try:
-            requests.post(webhook_url, json={"content": chunk}, timeout=10)
-        except Exception as e:
-            print(f"Error sending: {e}")
+        for _attempt in range(3):
+            try:
+                r = requests.post(webhook_url, json={"content": chunk}, timeout=10)
+                if r.status_code in (200, 204):
+                    break
+                if r.status_code == 429:
+                    _time.sleep(r.json().get("retry_after", 3))
+                    continue
+                if _attempt < 2:
+                    _time.sleep(2 * (_attempt + 1))
+                    continue
+                break
+            except Exception as e:
+                if _attempt == 2:
+                    print(f"Error sending after 3 attempts: {e}")
+                else:
+                    _time.sleep(2 * (_attempt + 1))
     
     return True
 

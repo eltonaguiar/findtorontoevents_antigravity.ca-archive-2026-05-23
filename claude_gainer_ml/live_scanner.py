@@ -859,14 +859,28 @@ def send_discord_alert(picks, scan_summary):
     except Exception:
         pass
 
-    try:
-        r = requests.post(DISCORD_WEBHOOK_URL, json=payload, timeout=10)
-        if r.status_code in (200, 204):
-            print(f"[DISCORD] Alert sent ({len(picks)} picks)")
-        else:
+    for _attempt in range(3):
+        try:
+            r = requests.post(DISCORD_WEBHOOK_URL, json=payload, timeout=10)
+            if r.status_code in (200, 204):
+                print(f"[DISCORD] Alert sent ({len(picks)} picks)")
+                break
+            if r.status_code == 429:
+                import time as _dtime
+                _dtime.sleep(r.json().get("retry_after", 3))
+                continue
             print(f"[DISCORD] Alert failed: {r.status_code}")
-    except Exception as e:
-        print(f"[DISCORD] Error: {e}")
+            if _attempt < 2:
+                import time as _dtime
+                _dtime.sleep(2 * (_attempt + 1))
+                continue
+            break
+        except Exception as e:
+            if _attempt == 2:
+                print(f"[DISCORD] Error after 3 attempts: {e}")
+            else:
+                import time as _dtime
+                _dtime.sleep(2 * (_attempt + 1))
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1039,13 +1053,18 @@ def run_scan(top_n=200, threshold=None, max_picks=10, send_alerts=True, kline_ba
     # Regime detection
     regime_info = None
     fg_val = None
-    # F&G failover: alternative.me → CoinGecko BTC proxy
-    try:
-        fg_resp = requests.get("https://api.alternative.me/fng/?limit=1", timeout=10)
-        if fg_resp.ok:
-            fg_val = int(fg_resp.json().get("data", [{}])[0].get("value", 50))
-    except Exception:
-        pass
+    # F&G failover: alternative.me (with retry) → CoinGecko BTC proxy
+    for _fng_attempt in range(3):
+        try:
+            fg_resp = requests.get("https://api.alternative.me/fng/?limit=1", timeout=10)
+            if fg_resp.ok:
+                fg_val = int(fg_resp.json().get("data", [{}])[0].get("value", 50))
+                break
+        except Exception:
+            pass
+        if _fng_attempt < 2:
+            import time as _ftime
+            _ftime.sleep(2 * (_fng_attempt + 1))
     if fg_val is None:
         try:
             cg_resp = requests.get(

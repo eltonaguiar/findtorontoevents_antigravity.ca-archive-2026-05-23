@@ -20,24 +20,34 @@ KIMI_DATA = os.path.join(PROJECT_ROOT, "KIMI_RISEOFTHECLAW", "data")
 OUTPUT_DIR = os.path.join(SCRIPT_DIR, "data")
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 
+_BINANCE_SPOT_BASES = [
+    "https://api.binance.com",
+    "https://api.binance.us",
+    "https://data-api.binance.vision",
+]
+
+
 # Binance price fetcher
 def fetch_binance_prices(symbols):
-    """Fetch current prices from Binance for crypto symbols."""
+    """Fetch current prices from Binance with endpoint failover."""
     import urllib.request
     prices = {}
-    try:
-        url = "https://api.binance.com/api/v3/ticker/price"
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            data = json.loads(resp.read().decode())
-        price_map = {t["symbol"]: float(t["price"]) for t in data}
-        for sym in symbols:
-            # Normalize: BTC-USD → BTCUSDT
-            normalized = sym.replace("-USD", "USDT").replace("-", "")
-            if normalized in price_map:
-                prices[sym] = price_map[normalized]
-    except Exception as e:
-        print(f"  [WARN] Binance price fetch failed: {e}")
+    for base in _BINANCE_SPOT_BASES:
+        try:
+            url = f"{base}/api/v3/ticker/price"
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                data = json.loads(resp.read().decode())
+            price_map = {t["symbol"]: float(t["price"]) for t in data}
+            for sym in symbols:
+                # Normalize: BTC-USD → BTCUSDT
+                normalized = sym.replace("-USD", "USDT").replace("-", "")
+                if normalized in price_map:
+                    prices[sym] = price_map[normalized]
+            return prices  # success
+        except Exception as e:
+            print(f"  [WARN] Binance price fetch from {base} failed: {e}")
+            continue
     return prices
 
 
@@ -121,12 +131,20 @@ def detect_regime(live_prices):
     fear_greed = 50  # default neutral
     btc_trend = "UNKNOWN"
 
-    # Factor 1: 24h changes
+    # Factor 1: 24h changes (with failover)
+    tickers = None
+    for _base in _BINANCE_SPOT_BASES:
+        try:
+            url = f"{_base}/api/v3/ticker/24hr"
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                tickers = json.loads(resp.read().decode())
+            break
+        except Exception:
+            continue
     try:
-        url = "https://api.binance.com/api/v3/ticker/24hr"
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            tickers = json.loads(resp.read().decode())
+        if tickers is None:
+            raise ValueError("all endpoints failed")
         top_syms = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
                      "DOGEUSDT", "ADAUSDT", "AVAXUSDT", "LINKUSDT", "DOTUSDT"]
         ticker_map = {t["symbol"]: t for t in tickers}

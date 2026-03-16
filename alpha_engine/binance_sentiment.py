@@ -33,6 +33,11 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
+_FAPI_BASES = [
+    "https://fapi.binance.com",
+    "https://fapi1.binance.com",
+    "https://fapi2.binance.com",
+]
 _BASE_URL = "https://fapi.binance.com/futures/data"
 _TIMEOUT = 5  # seconds
 _RATE_LIMIT_DELAY = 0.05  # 50ms between requests (safe for 1200 req/min)
@@ -47,21 +52,33 @@ def _now_iso():
 
 
 def _fetch_json(url: str) -> list:
-    """Fetch JSON from a URL with timeout. Returns [] on any failure."""
-    try:
-        req = urllib.request.Request(url, headers={"User-Agent": "AlphaEngine/1.0"})
-        with urllib.request.urlopen(req, timeout=_TIMEOUT) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            return data if isinstance(data, list) else []
-    except urllib.error.HTTPError as e:
-        logger.warning("HTTP %d fetching %s", e.code, url)
-        return []
-    except urllib.error.URLError as e:
-        logger.warning("URL error fetching %s: %s", url, e.reason)
-        return []
-    except Exception as e:
-        logger.warning("Failed to fetch %s: %s", url, e)
-        return []
+    """Fetch JSON from a URL with timeout and fapi failover. Returns [] on any failure."""
+    # If the URL is on fapi.binance.com, try all fapi endpoints
+    urls_to_try = [url]
+    for fapi_base in _FAPI_BASES:
+        if "fapi.binance.com" in url and fapi_base != "https://fapi.binance.com":
+            urls_to_try.append(url.replace("https://fapi.binance.com", fapi_base))
+
+    for try_url in urls_to_try:
+        try:
+            req = urllib.request.Request(try_url, headers={"User-Agent": "AlphaEngine/1.0"})
+            with urllib.request.urlopen(req, timeout=_TIMEOUT) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                return data if isinstance(data, list) else []
+        except urllib.error.HTTPError as e:
+            if e.code in (451, 403):
+                logger.debug("HTTP %d from %s, trying next endpoint", e.code, try_url)
+                continue
+            logger.warning("HTTP %d fetching %s", e.code, try_url)
+            return []
+        except urllib.error.URLError as e:
+            logger.debug("URL error fetching %s: %s, trying next", try_url, e.reason)
+            continue
+        except Exception as e:
+            logger.debug("Failed to fetch %s: %s, trying next", try_url, e)
+            continue
+    logger.warning("All fapi endpoints failed for %s", url)
+    return []
 
 
 def _smart_round(value, decimals=2):

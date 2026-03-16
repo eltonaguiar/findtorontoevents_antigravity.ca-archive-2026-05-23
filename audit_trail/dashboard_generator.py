@@ -220,6 +220,24 @@ def _enrich_live_pnl(picks: list) -> list:
         else:
             pnl = ((price - entry) / entry) * 100
 
+        # Check if TP/SL breached by live price
+        tp = _float(p.get("take_profit", 0))
+        sl = _float(p.get("stop_loss", 0))
+        if direction == "SHORT":
+            if tp and price <= tp * 1.001:
+                p["_tp_breached"] = True
+                p["status"] = "TP_HIT"
+            elif sl and price >= sl * 0.999:
+                p["_sl_breached"] = True
+                p["status"] = "SL_HIT"
+        else:  # LONG
+            if tp and price >= tp * 0.999:
+                p["_tp_breached"] = True
+                p["status"] = "TP_HIT"
+            elif sl and price <= sl * 1.001:
+                p["_sl_breached"] = True
+                p["status"] = "SL_HIT"
+
         # Sanity check: if |P/L| > 500%, entry price is likely corrupt
         # (e.g., stored at wrong decimal scale). Flag but don't display garbage.
         if abs(pnl) > 500:
@@ -1605,6 +1623,39 @@ def collect_all_picks():
     if total_dups:
         log.info("  Deduplication: removed %d duplicates (%d active, %d closed)",
                  total_dups, active_dups, closed_dups)
+
+    # ── Filter out resolved picks (TP/SL already hit) ──
+    resolved_path = ROOT / "audit_trail" / "data" / "universal_resolved_picks.json"
+    resolved_ids = set()
+    if resolved_path.exists():
+        try:
+            rdata = json.loads(resolved_path.read_text(encoding="utf-8"))
+            rlist = rdata if isinstance(rdata, list) else rdata.get("resolved", [])
+            for r in rlist:
+                if isinstance(r, dict):
+                    # Use same key as dedup: (system, symbol, direction, strategy)
+                    rid = (
+                        r.get("source_system", ""),
+                        _normalize_symbol(r.get("symbol", "")),
+                        r.get("direction", ""),
+                        r.get("strategy", ""),
+                    )
+                    resolved_ids.add(rid)
+            log.info("  Loaded %d resolved pick IDs from universal_resolved_picks.json", len(resolved_ids))
+        except Exception as e:
+            log.warning("  Failed to load resolved picks: %s", e)
+
+    if resolved_ids:
+        pre = len(active)
+        active = [p for p in active if (
+            p.get("source_system", ""),
+            _normalize_symbol(p.get("symbol", "")),
+            p.get("direction", ""),
+            p.get("strategy", ""),
+        ) not in resolved_ids]
+        removed = pre - len(active)
+        if removed:
+            log.info("  Filtered out %d resolved picks (TP/SL already hit)", removed)
 
     return active, closed, all_closed_including_expired
 

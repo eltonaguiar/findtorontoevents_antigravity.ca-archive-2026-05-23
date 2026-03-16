@@ -21,6 +21,11 @@ SOURCES = [
     ("kimi", os.path.join(BASE_DIR, "KIMI_RISEOFTHECLAW", "data", "active_picks.json")),
 ]
 
+_BINANCE_SPOT_BASES = [
+    "https://api.binance.com",
+    "https://api.binance.us",
+    "https://data-api.binance.vision",
+]
 BINANCE_TICKER_URL = "https://api.binance.com/api/v3/ticker/price?symbol={}"
 
 # Map Yahoo-style symbols to Binance symbols
@@ -160,15 +165,21 @@ def symbol_to_binance(symbol):
 
 
 def fetch_binance_price(binance_symbol):
-    """Fetch current price from Binance. Returns float or None."""
-    url = BINANCE_TICKER_URL.format(binance_symbol)
-    try:
-        req = urllib.request.Request(url, headers={"User-Agent": "PickMonitor/1.0"})
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            data = json.loads(resp.read().decode())
-            return float(data["price"])
-    except (urllib.error.URLError, urllib.error.HTTPError, KeyError, ValueError, OSError):
-        return None
+    """Fetch current price from Binance with endpoint failover. Returns float or None."""
+    for base in _BINANCE_SPOT_BASES:
+        try:
+            url = f"{base}/api/v3/ticker/price?symbol={binance_symbol}"
+            req = urllib.request.Request(url, headers={"User-Agent": "PickMonitor/1.0"})
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                data = json.loads(resp.read().decode())
+                return float(data["price"])
+        except urllib.error.HTTPError as e:
+            if e.code in (451, 403):
+                continue  # geo-blocked, try next
+            return None
+        except (urllib.error.URLError, KeyError, ValueError, OSError):
+            continue
+    return None
 
 
 def fetch_all_crypto_prices(symbols):

@@ -28,6 +28,11 @@ SYMBOLS = ["BTCUSDT", "SOLUSDT", "ETHUSDT", "BNBUSDT", "DOGEUSDT", "AVAXUSDT"]
 INTERVAL = "4h"
 LIMIT = 200  # candles to fetch
 
+_BINANCE_KLINE_BASES = [
+    "https://api.binance.com",
+    "https://data-api.binance.vision",
+    "https://api.binance.us",
+]
 BINANCE_KLINES_URL = "https://api.binance.com/api/v3/klines"
 
 
@@ -35,9 +40,9 @@ BINANCE_KLINES_URL = "https://api.binance.com/api/v3/klines"
 # Data fetching
 # ---------------------------------------------------------------------------
 def fetch_klines(symbol: str, interval: str = INTERVAL, limit: int = LIMIT) -> list[dict]:
-    """Fetch OHLCV candles from Binance. Returns list of dicts with o/h/l/c/v floats."""
-    url = f"{BINANCE_KLINES_URL}?symbol={symbol}&interval={interval}&limit={limit}"
-    for attempt in range(3):
+    """Fetch OHLCV candles from Binance with endpoint failover."""
+    for base in _BINANCE_KLINE_BASES:
+        url = f"{base}/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}"
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "MutationScanner/1.0"})
             with urllib.request.urlopen(req, timeout=15) as resp:
@@ -53,11 +58,14 @@ def fetch_klines(symbol: str, interval: str = INTERVAL, limit: int = LIMIT) -> l
                     "v": float(k[5]),
                 })
             return candles
-        except (urllib.error.URLError, urllib.error.HTTPError, OSError) as e:
-            print(f"  [WARN] {symbol} fetch attempt {attempt+1} failed: {e}")
-            if attempt < 2:
-                time.sleep(1.5 * (attempt + 1))
-    print(f"  [ERROR] Could not fetch {symbol} after 3 attempts")
+        except urllib.error.HTTPError as e:
+            if e.code in (451, 403):
+                continue  # geo-blocked, try next
+            print(f"  [WARN] {symbol} fetch from {base} failed: HTTP {e.code}")
+        except (urllib.error.URLError, OSError) as e:
+            print(f"  [WARN] {symbol} fetch from {base} failed: {e}")
+            continue
+    print(f"  [ERROR] Could not fetch {symbol} from any Binance endpoint")
     return []
 
 

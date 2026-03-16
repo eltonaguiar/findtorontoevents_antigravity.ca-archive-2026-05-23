@@ -52,18 +52,30 @@ def calc_sma(values, period):
         result[i] = sum(values[start:i+1]) / (i - start + 1)
     return result
 
+_BINANCE_KLINE_BASES = [
+    "https://api.binance.com",
+    "https://data-api.binance.vision",
+    "https://api.binance.us",
+]
+
+
 def fetch_candles(symbol, interval="1h", limit=500):
     ctx = ssl.create_default_context()
-    url = f"https://api.binance.com/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}"
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    for attempt in range(3):
+    for base in _BINANCE_KLINE_BASES:
+        url = f"{base}/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
         try:
             resp = urllib.request.urlopen(req, timeout=15, context=ctx)
             data = json.loads(resp.read())
             return [{"ts": int(k[0]), "open": float(k[1]), "high": float(k[2]),
                      "low": float(k[3]), "close": float(k[4]), "volume": float(k[5])} for k in data]
-        except Exception as e:
-            if attempt < 2: time.sleep(1)
+        except urllib.error.HTTPError as e:
+            if e.code in (451, 403):
+                continue
+            time.sleep(1)
+        except Exception:
+            time.sleep(1)
+            continue
     return []
 
 def backtest(candles, genes):

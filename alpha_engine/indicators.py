@@ -409,18 +409,21 @@ def fear_and_greed_index() -> float:
     now = time.time()
     if now - _FNG_CACHE["fetched_at"] < 600:  # 10-min cache
         return _FNG_CACHE["value"]
-    try:
-        import requests
-        r = requests.get("https://api.alternative.me/fng/?limit=1", timeout=5)
-        if r.ok:
-            data = r.json()
-            if data and data.get("data"):
-                val = float(data["data"][0]["value"])
-                _FNG_CACHE["value"] = val
-                _FNG_CACHE["fetched_at"] = now
-                return val
-    except Exception:
-        pass
+    import requests
+    for _attempt in range(3):
+        try:
+            r = requests.get("https://api.alternative.me/fng/?limit=1", timeout=5)
+            if r.ok:
+                data = r.json()
+                if data and data.get("data"):
+                    val = float(data["data"][0]["value"])
+                    _FNG_CACHE["value"] = val
+                    _FNG_CACHE["fetched_at"] = now
+                    return val
+        except Exception:
+            pass
+        if _attempt < 2:
+            time.sleep(2 * (_attempt + 1))
     return _FNG_CACHE["value"]
 
 

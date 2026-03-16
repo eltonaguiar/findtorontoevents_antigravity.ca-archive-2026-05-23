@@ -38,16 +38,25 @@ def _post(embeds: list):
     for i in range(0, len(embeds), 10):
         batch = embeds[i:i + 10]
         payload = {"username": USERNAME, "embeds": batch}
-        try:
-            resp = requests.post(WEBHOOK_URL, json=payload, timeout=15)
-            if resp.status_code == 429:
-                retry = resp.json().get("retry_after", 5)
-                time.sleep(retry)
-                requests.post(WEBHOOK_URL, json=payload, timeout=15)
-            elif resp.status_code not in (200, 204):
+        for attempt in range(3):
+            try:
+                resp = requests.post(WEBHOOK_URL, json=payload, timeout=15)
+                if resp.status_code in (200, 204):
+                    break
+                if resp.status_code == 429:
+                    retry = resp.json().get("retry_after", 5)
+                    time.sleep(retry)
+                    continue
                 logger.warning("Discord post failed: %d", resp.status_code)
-        except Exception as exc:
-            logger.error("Discord error: %s", exc)
+                if attempt < 2:
+                    time.sleep(2 * (attempt + 1))
+                    continue
+                break
+            except Exception as exc:
+                if attempt == 2:
+                    logger.error("Discord error after 3 attempts: %s", exc)
+                else:
+                    time.sleep(2 * (attempt + 1))
 
 
 def _get_strategy_track_record(strategy: str) -> str:

@@ -90,36 +90,59 @@ def _sanitize(obj):
     return obj
 
 
+_BINANCE_SPOT_BASES = [
+    "https://api.binance.com",
+    "https://api.binance.us",
+    "https://data-api.binance.vision",
+]
+
+
 def get_binance_price(symbol: str) -> Optional[float]:
-    """Fetch current price from Binance spot API."""
+    """Fetch current price from Binance spot API with failover."""
     try:
         import requests
-        url = "https://api.binance.com/api/v3/ticker/price"
-        resp = requests.get(url, params={"symbol": symbol}, timeout=5)
-        resp.raise_for_status()
-        return float(resp.json()["price"])
-    except Exception:
+    except ImportError:
         return None
+    for base in _BINANCE_SPOT_BASES:
+        try:
+            url = f"{base}/api/v3/ticker/price"
+            resp = requests.get(url, params={"symbol": symbol}, timeout=5)
+            if resp.status_code in (451, 403):
+                continue
+            resp.raise_for_status()
+            return float(resp.json()["price"])
+        except Exception:
+            continue
+    return None
 
 
 def get_binance_prices_bulk(symbols: list[str]) -> dict[str, float]:
-    """Fetch all prices at once from Binance."""
+    """Fetch all prices at once from Binance with failover."""
     prices = {}
     try:
         import requests
-        url = "https://api.binance.com/api/v3/ticker/price"
-        resp = requests.get(url, timeout=10)
-        resp.raise_for_status()
-        for item in resp.json():
-            if item["symbol"] in symbols:
-                prices[item["symbol"]] = float(item["price"])
-    except Exception as e:
-        print(f"  [WARN] Bulk price fetch failed: {e}, falling back to individual")
-        for sym in symbols:
-            p = get_binance_price(sym)
-            if p is not None:
-                prices[sym] = p
-            time.sleep(0.05)
+    except ImportError:
+        return prices
+    for base in _BINANCE_SPOT_BASES:
+        try:
+            url = f"{base}/api/v3/ticker/price"
+            resp = requests.get(url, timeout=10)
+            if resp.status_code in (451, 403):
+                continue
+            resp.raise_for_status()
+            for item in resp.json():
+                if item["symbol"] in symbols:
+                    prices[item["symbol"]] = float(item["price"])
+            return prices  # success
+        except Exception as e:
+            print(f"  [WARN] Bulk price fetch from {base} failed: {e}")
+            continue
+    # All bulk attempts failed — fall back to individual
+    for sym in symbols:
+        p = get_binance_price(sym)
+        if p is not None:
+            prices[sym] = p
+        time.sleep(0.05)
     return prices
 
 

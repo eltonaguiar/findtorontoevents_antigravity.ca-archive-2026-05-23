@@ -76,13 +76,17 @@ def fetch_klines(symbol: str) -> list[dict] | None:
 
 
 def fetch_fear_greed() -> int | None:
-    """Fetch crypto Fear & Greed index."""
-    try:
-        resp = requests.get("https://api.alternative.me/fng/?limit=1", timeout=5)
-        if resp.status_code == 200:
-            return int(resp.json()["data"][0]["value"])
-    except Exception:
-        pass
+    """Fetch crypto Fear & Greed index with retry."""
+    import time as _time
+    for attempt in range(3):
+        try:
+            resp = requests.get("https://api.alternative.me/fng/?limit=1", timeout=5)
+            if resp.status_code == 200:
+                return int(resp.json()["data"][0]["value"])
+        except Exception:
+            pass
+        if attempt < 2:
+            _time.sleep(2 * (attempt + 1))
     return None
 
 

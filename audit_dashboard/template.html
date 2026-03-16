@@ -1123,6 +1123,15 @@ async function fetchLivePrices(isAutoRefresh) {
         }
       }
     }
+    // Bug #3 fix: Client-side TP/SL breach detection
+    if (typeof p.tp_remaining_pct === 'number' && p.tp_remaining_pct <= 0.1) {
+      p._resolved_live = 'TP_HIT';
+      if (!p._resolved_at) p._resolved_at = new Date().toISOString();
+    }
+    if (typeof p.sl_remaining_pct === 'number' && p.sl_remaining_pct <= 0.1) {
+      p._resolved_live = 'SL_HIT';
+      if (!p._resolved_at) p._resolved_at = new Date().toISOString();
+    }
     updated++;
   }
 
@@ -1795,7 +1804,7 @@ function isMeme(symbol) {
 }
 
 // ── Picks table ──
-const numCols = new Set(['entry_price','take_profit','stop_loss','confidence','pnl_pct','tp_remaining_pct','sl_remaining_pct','age_hours','rr_ratio','score','bt_win_rate','bt_profit_factor','recent_pnl','recent_max_dd']);
+const numCols = new Set(['entry_price','take_profit','stop_loss','confidence','pnl_pct','tp_remaining_pct','sl_remaining_pct','age_hours','rr_ratio','score','bt_win_rate','bt_profit_factor','recent_pnl','recent_max_dd','_livePrice']);
 function picksTable(picks, cols) {
   if (!picks.length) return '<div class="empty-state">No picks match the current filters.</div>';
   const stratLookup = buildStratLookup();
@@ -1919,6 +1928,24 @@ function picksTable(picks, cols) {
         const etColor = et === 'LIMIT' ? '#60a5fa' : et === 'MARKET' ? '#f59e0b' : 'var(--text-dim)';
         const etTip = et === 'LIMIT' ? 'Limit order — waits at specified price for better fill' : et === 'MARKET' ? 'Market order — immediate execution at current price' : et;
         return `<td><span style="display:inline-block;font-size:10px;background:${etColor}15;color:${etColor};border:1px solid ${etColor}40;border-radius:3px;padding:0 4px;cursor:help;white-space:nowrap" title="${etTip}">${et}</span></td>`;
+      }
+      if (c.key === '_livePrice') {
+        const lp = p._livePrice || parseFloat(p.current_price) || parseFloat(p.live_price);
+        if (!lp) return '<td class="num" style="color:var(--text-dim)">—</td>';
+        return `<td class="num" style="color:var(--cyan)">${Number(lp).toPrecision(6)}</td>`;
+      }
+      if (c.key === '_pos_status') {
+        if (p._resolved_live === 'TP_HIT' || p.status === 'TP_HIT' || p.outcome === 'TP_HIT') {
+          return '<td><span style="color:#22c55e;font-weight:bold;font-size:10px">TP HIT</span></td>';
+        }
+        if (p._resolved_live === 'SL_HIT' || p.status === 'SL_HIT' || p.outcome === 'SL_HIT') {
+          return '<td><span style="color:#ef4444;font-weight:bold;font-size:10px">SL HIT</span></td>';
+        }
+        const pnl = p.pnl_pct;
+        if (pnl == null) return '<td style="color:var(--text-dim);font-size:10px">OPEN</td>';
+        if (pnl > 0) return '<td style="color:var(--green);font-size:10px;font-weight:600">WINNING</td>';
+        if (pnl < 0) return '<td style="color:var(--orange);font-size:10px;font-weight:600">LOSING</td>';
+        return '<td style="color:var(--text-dim);font-size:10px">FLAT</td>';
       }
       if (c.key === 'pnl_pct') {
         // Client-side PnL computation if server didn't provide it and we have live price
@@ -2061,7 +2088,9 @@ const allActiveCols = [
   {key:'take_profit',label:'TP', default:true},
   {key:'stop_loss',label:'SL', default:true},
   {key:'confidence',label:'Conf', default:true},
+  {key:'_livePrice',label:'Price', default:true},
   {key:'pnl_pct',label:'PnL%', default:true},
+  {key:'_pos_status',label:'POS', default:true},
   {key:'bt_win_rate',label:'BT WR%', default:false},
   {key:'bt_profit_factor',label:'BT PF', default:false},
   {key:'recent_pnl',label:'Recent PnL%', default:false},

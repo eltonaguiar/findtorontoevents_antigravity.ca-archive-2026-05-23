@@ -434,16 +434,23 @@ def news_sentiment_contrarian(data: dict[str, pd.DataFrame]) -> list[dict]:
     """Contrarian trades on Fear & Greed extremes."""
     signals = []
 
-    # Fetch Fear & Greed Index
-    try:
-        resp = requests.get("https://api.alternative.me/fng/?limit=1", timeout=8)
-        resp.raise_for_status()
-        fng_data = resp.json().get("data", [])
-        if not fng_data:
-            return signals
-        fng_value = int(fng_data[0]["value"])
-    except Exception as exc:
-        log.warning("F&G fetch failed: %s", exc)
+    # Fetch Fear & Greed Index (with retry)
+    import time as _time
+    fng_value = None
+    for _attempt in range(3):
+        try:
+            resp = requests.get("https://api.alternative.me/fng/?limit=1", timeout=8)
+            resp.raise_for_status()
+            fng_data = resp.json().get("data", [])
+            if fng_data:
+                fng_value = int(fng_data[0]["value"])
+                break
+        except Exception as exc:
+            if _attempt == 2:
+                log.warning("F&G fetch failed after 3 attempts: %s", exc)
+            else:
+                _time.sleep(2 * (_attempt + 1))
+    if fng_value is None:
         return signals
 
     # Only act on extremes

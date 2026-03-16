@@ -437,10 +437,11 @@ def _truncate(text: str, max_len: int = 1024) -> str:
 
 
 def _post(embeds: list[dict]):
-    """Post embeds to Discord webhook."""
+    """Post embeds to Discord webhook with retry."""
     if not WEBHOOK_URL:
         return
 
+    import time as _time
     payload = {
         "username": USERNAME,
         "embeds": embeds,
@@ -448,11 +449,23 @@ def _post(embeds: list[dict]):
     if AVATAR_URL:
         payload["avatar_url"] = AVATAR_URL
 
-    try:
-        resp = requests.post(WEBHOOK_URL, json=payload, timeout=15)
-        if resp.status_code in (200, 204):
-            print(f"[Discord] Sent {len(embeds)} embed(s) OK")
-        else:
+    for attempt in range(3):
+        try:
+            resp = requests.post(WEBHOOK_URL, json=payload, timeout=15)
+            if resp.status_code in (200, 204):
+                print(f"[Discord] Sent {len(embeds)} embed(s) OK")
+                return
+            if resp.status_code == 429:
+                retry_after = resp.json().get("retry_after", 3)
+                _time.sleep(retry_after)
+                continue
             print(f"[Discord] Failed: {resp.status_code} {resp.text[:200]}")
-    except Exception as e:
-        print(f"[Discord] Error: {e}")
+            if attempt < 2:
+                _time.sleep(2 * (attempt + 1))
+                continue
+            return
+        except Exception as e:
+            if attempt == 2:
+                print(f"[Discord] Error after 3 attempts: {e}")
+            else:
+                _time.sleep(2 * (attempt + 1))

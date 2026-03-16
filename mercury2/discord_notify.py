@@ -41,10 +41,26 @@ COLORS = {
 def _post(payload: dict) -> None:
     if not DISCORD_WEBHOOK:
         return
-    try:
-        _req.post(DISCORD_WEBHOOK, json=payload, timeout=8)
-    except Exception as e:
-        log.warning(f"Discord send failed: {e}")
+    import time as _time
+    for attempt in range(3):
+        try:
+            resp = _req.post(DISCORD_WEBHOOK, json=payload, timeout=10)
+            if resp.status_code in (200, 204):
+                return
+            if resp.status_code == 429:
+                retry_after = resp.json().get("retry_after", 3)
+                _time.sleep(retry_after)
+                continue
+            log.warning("Discord post failed: %d", resp.status_code)
+            if attempt < 2:
+                _time.sleep(2 * (attempt + 1))
+                continue
+            return
+        except Exception as e:
+            if attempt == 2:
+                log.warning("Discord send failed after 3 attempts: %s", e)
+            else:
+                _time.sleep(2 * (attempt + 1))
 
 
 def _fng_label(fng: int) -> str:

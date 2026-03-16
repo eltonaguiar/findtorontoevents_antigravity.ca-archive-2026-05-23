@@ -41,6 +41,11 @@ import numpy as np
 # Constants
 # ---------------------------------------------------------------------------
 DERIBIT_BASE = "https://www.deribit.com/api/v2/public"
+_BINANCE_SPOT_BASES = [
+    "https://api.binance.com/api/v3",
+    "https://api.binance.us/api/v3",
+    "https://data-api.binance.vision/api/v3",
+]
 BINANCE_BASE = "https://api.binance.com/api/v3"
 
 SUPPORTED_CURRENCIES = ["BTC", "ETH"]
@@ -83,22 +88,26 @@ def _api_get(url: str, timeout: int = 15) -> Optional[dict]:
 
 
 def _get_spot_price(currency: str) -> Optional[float]:
-    """Get current spot price from Binance."""
+    """Get current spot price from Binance with endpoint failover."""
     symbol = f"{currency}USDT"
-    data = _api_get(f"{BINANCE_BASE}/ticker/price?symbol={symbol}")
-    if data and "price" in data:
-        return float(data["price"])
+    for base in _BINANCE_SPOT_BASES:
+        data = _api_get(f"{base}/ticker/price?symbol={symbol}")
+        if data and "price" in data:
+            return float(data["price"])
     return None
 
 
 def _get_binance_klines(currency: str, days: int = 30) -> list[float]:
-    """Fetch daily close prices from Binance for realized vol calculation."""
+    """Fetch daily close prices from Binance with endpoint failover."""
     symbol = f"{currency}USDT"
-    url = (
-        f"{BINANCE_BASE}/klines?symbol={symbol}"
-        f"&interval=1d&limit={days + 1}"
-    )
-    data = _api_get(url)
+    for base in _BINANCE_SPOT_BASES:
+        url = (
+            f"{base}/klines?symbol={symbol}"
+            f"&interval=1d&limit={days + 1}"
+        )
+        data = _api_get(url)
+        if data:
+            break
     if not data:
         return []
     # klines format: [open_time, open, high, low, close, volume, ...]

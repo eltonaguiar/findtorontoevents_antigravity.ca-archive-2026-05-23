@@ -382,13 +382,27 @@ def send_master_pick_alert(pick: Dict) -> bool:
     stats = get_master_stats()
     embed = format_discord_embed(pick, stats)
 
-    try:
-        r = requests.post(WEBHOOK_URL, json={"embeds": [embed]}, timeout=10)
-        print(f"  [DNA Master] Sent ({r.status_code}): {pick.get('symbol')} {pick.get('direction')}")
-        return r.status_code in (200, 204)
-    except Exception as e:
-        print(f"  [DNA Master] Failed: {e}")
-        return False
+    import time as _time
+    for attempt in range(3):
+        try:
+            r = requests.post(WEBHOOK_URL, json={"embeds": [embed]}, timeout=10)
+            if r.status_code in (200, 204):
+                print(f"  [DNA Master] Sent ({r.status_code}): {pick.get('symbol')} {pick.get('direction')}")
+                return True
+            if r.status_code == 429:
+                _time.sleep(r.json().get("retry_after", 3))
+                continue
+            if attempt < 2:
+                _time.sleep(2 * (attempt + 1))
+                continue
+            print(f"  [DNA Master] Failed: {r.status_code}")
+            return False
+        except Exception as e:
+            if attempt == 2:
+                print(f"  [DNA Master] Failed after 3 attempts: {e}")
+                return False
+            _time.sleep(2 * (attempt + 1))
+    return False
 
 
 def send_exit_alert(exit_info: Dict) -> bool:
@@ -419,11 +433,24 @@ def send_exit_alert(exit_info: Dict) -> bool:
         "inline": False,
     }]
 
-    try:
-        r = requests.post(webhook, json={"embeds": [embed]}, timeout=10)
-        return r.status_code in (200, 204)
-    except Exception:
-        return False
+    import time as _time
+    for attempt in range(3):
+        try:
+            r = requests.post(webhook, json={"embeds": [embed]}, timeout=10)
+            if r.status_code in (200, 204):
+                return True
+            if r.status_code == 429:
+                _time.sleep(r.json().get("retry_after", 3))
+                continue
+            if attempt < 2:
+                _time.sleep(2 * (attempt + 1))
+                continue
+            return False
+        except Exception:
+            if attempt == 2:
+                return False
+            _time.sleep(2 * (attempt + 1))
+    return False
 
 
 if __name__ == "__main__":
