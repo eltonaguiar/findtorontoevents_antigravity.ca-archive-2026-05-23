@@ -7887,6 +7887,92 @@ init();
     if (provenAgree.length > 0) summary += ` <span style="color:#22c55e">${provenAgree.length} proven system${provenAgree.length>1?'s':''}</span> also ${dir === 'LONG' ? 'long' : 'short'} this asset.`;
     if (opposing.length > 0) summary += ` <span style="color:#ef4444">Warning: ${opposing.length} system${opposing.length>1?'s':''} have opposing signals.</span>`;
 
+    // ── Score Explanation for profitable but low-scoring picks ──
+    let scoreExplainHtml = '';
+    const isProfitableButLow = pnl >= 2 && score < 55;
+    if (isProfitableButLow) {
+      const reasons = [];
+      const crushers = []; // what's killing the score
+
+      // Allocation tier penalty
+      const at = p._allocTier;
+      if (at && at.score_multiplier < 0.50) {
+        const pctPenalty = Math.round((1 - at.score_multiplier) * 100);
+        crushers.push({label: `${at.label} Tier`, penalty: `${pctPenalty}%`, detail: `Strategy forward-test WR is below threshold. ${at.promotion_path || ''}`});
+      }
+
+      // Trust tier penalty
+      const trustW = p.trust_weight || 0.25;
+      if (trustW < 0.50) {
+        const pctPenalty = Math.round((1 - trustW) * 100);
+        crushers.push({label: `${tier} Trust`, penalty: `${pctPenalty}%`, detail: `System has insufficient proven track record. Need 50+ trades with WR > 50% for higher trust.`});
+      }
+
+      // Signal insight penalty
+      const si = p._signalInsight;
+      if (si && (si.tier === 'DANGER' || si.tier === 'WARNING')) {
+        crushers.push({label: `${si.label}`, penalty: si.tier === 'DANGER' ? '65%' : '35%', detail: si.detail || 'Historical performance below threshold.'});
+      }
+
+      // Time decay
+      if (age > 48) {
+        crushers.push({label: 'Time Decay', penalty: age > 72 ? '50%' : age > 48 ? '25-40%' : '10%', detail: `Pick is ${Math.round(age)}h old. Even profitable picks lose score over time as the entry opportunity passes.`});
+      }
+
+      // PnL floor active?
+      const isPnlFloored = (pnl >= 3 && score <= 25) || (pnl >= 5 && score <= 35) || (pnl >= 10 && score <= 50);
+      if (isPnlFloored) {
+        reasons.push(`Score is at the PnL safety floor (${pnl >= 10 ? '50' : pnl >= 5 ? '35' : '25'}) — without this floor, the computed score would be near 0.`);
+      }
+
+      // Check if other systems scanned this symbol
+      const otherSystems = related.filter(r => r.source_system !== p.source_system);
+      const agreedSystems = otherSystems.filter(r => (r.direction||'').toUpperCase() === dir);
+      const missedBy = [];
+      const expectedSystems = ['super_signals', 'aggregated_picks', 'battleground', 'incubator_gainer', 'alpha_engine'];
+      for (const es of expectedSystems) {
+        const found = otherSystems.find(r => (r.source_system||'').includes(es));
+        if (!found) missedBy.push(es.replace(/_/g,' '));
+      }
+
+      if (agreedSystems.length > 0) {
+        reasons.push(`${agreedSystems.length} other system${agreedSystems.length>1?'s':''} agree (${agreedSystems.map(r=>(r.source_system||'').replace(/_/g,' ')).join(', ')}). A multi-system consensus pick would score significantly higher.`);
+      }
+      if (missedBy.length > 0) {
+        reasons.push(`Not picked up by: ${missedBy.join(', ')}. If these systems also flagged this asset, consensus scoring would boost the score significantly.`);
+      }
+
+      // Build the explanation HTML
+      scoreExplainHtml = `<div style="padding:16px 20px;border-bottom:1px solid #1e293b;background:linear-gradient(135deg,#1a1005,#0f172a)">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+          <span style="font-size:16px">&#x26A0;&#xFE0F;</span>
+          <div style="font-size:12px;color:#fbbf24;text-transform:uppercase;letter-spacing:1px;font-weight:700">Why Low Score Despite +${fmt(pnl,1)}% Profit?</div>
+        </div>
+        <div style="color:#fde68a;font-size:12px;margin-bottom:12px">This pick is currently profitable but scores low because the scoring system evaluates <em>predictive reliability</em>, not just current P&L. The market is validating this trade, but the system behind it has a poor historical track record.</div>`;
+
+      if (crushers.length > 0) {
+        scoreExplainHtml += `<div style="font-size:11px;color:#9ca3af;margin-bottom:6px;font-weight:600">Score Crushers:</div>`;
+        for (const c of crushers) {
+          scoreExplainHtml += `<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;font-size:11px">
+            <span style="background:#ef444433;color:#fca5a5;border-radius:4px;padding:1px 6px;font-weight:700;min-width:45px;text-align:center">-${c.penalty}</span>
+            <span style="color:#f8fafc;font-weight:600">${c.label}</span>
+            <span style="color:#6b7280">— ${c.detail}</span>
+          </div>`;
+        }
+      }
+
+      if (reasons.length > 0) {
+        scoreExplainHtml += `<div style="font-size:11px;color:#9ca3af;margin:8px 0 4px;font-weight:600">Context:</div>`;
+        for (const r of reasons) {
+          scoreExplainHtml += `<div style="font-size:11px;color:#94a3b8;margin-bottom:3px;padding-left:12px;border-left:2px solid #334155">${r}</div>`;
+        }
+      }
+
+      scoreExplainHtml += `<div style="margin-top:10px;padding:8px 12px;background:#22c55e15;border:1px solid #22c55e33;border-radius:6px;font-size:11px;color:#86efac">
+        <strong>Bottom line:</strong> The market says this trade is right (+${fmt(pnl,1)}%), but the system that generated it hasn't proven itself over enough trades. Consider this a <em>lucky hit until the system proves consistent</em>. If you trust the current price action, the trade is valid — but size accordingly.
+      </div></div>`;
+    }
+
     // ── Build HTML ──
     let html = '';
 
@@ -7910,6 +7996,9 @@ init();
       <div style="font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">Executive Summary</div>
       <div style="color:#cbd5e1">${summary}</div>
     </div>`;
+
+    // Score Explanation (for profitable but low-scoring picks)
+    if (scoreExplainHtml) html += scoreExplainHtml;
 
     // Risk/Reward Section
     html += `<div style="padding:16px 20px;border-bottom:1px solid #1e293b">
