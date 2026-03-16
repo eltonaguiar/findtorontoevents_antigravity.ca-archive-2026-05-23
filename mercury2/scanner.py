@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 
 from .config import (
     SYMBOLS, TIMEFRAME, SCAN_BARS, FEATURE_COLS,
-    MAX_CONCURRENT_PICKS, TOP_K, DATA_DIR, VERSION, SYSTEM_NAME,
+    MAX_CONCURRENT_PICKS, MIN_CONFIDENCE, TOP_K, DATA_DIR, VERSION, SYSTEM_NAME,
     DISCORD_WEBHOOK, round_trip_cost,
 )
 from .data_fetcher import (
