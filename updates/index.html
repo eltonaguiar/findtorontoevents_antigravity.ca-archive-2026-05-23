@@ -2261,6 +2261,64 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #8b5cf6;" data-tags="machine-learning,alpha-engine,kimi,claude-gainer,consensus,audit-dashboard" data-category="trading" data-types="fix,improvement,feature">
+  <div class="update-date">Mar 16, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Critical</span>
+    Machine Learning Overhaul — Root Cause Found, 40+ Fixes, False Consensus Eliminated
+  </div>
+  <div class="update-body">
+    <p>Comprehensive overhaul of all machine learning systems after multi-AI code review (Grok rated our ML Blueprint 8.7/10, KIMI found 45 code flaws, GitHub Copilot found 7 flaw categories). Full documentation: <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/ML_BLUEPRINT_2026-03-16.md">ML Blueprint</a> | <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/SCORING.md">Scoring Reference</a> | <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/PICK_QUALITY_TREND.md">Quality Trends</a> | <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/ML_DATA_FLOW_AUDIT.md">Data Flow Audit</a></p>
+
+    <h4>Root Cause: Train/Serve Skew (Fixed)</h4>
+    <p>All three ML systems had the same problem: enriched features (RSI, volume, Fear and Greed, funding rate) were computed at scoring time but never saved to training data. Models trained on zeros instead of real market data. Now all systems persist feature snapshots when picks close.</p>
+
+    <h4>False Consensus Eliminated (41.8% Win Rate Trades Removed)</h4>
+    <p>61% of consensus trades were false consensus from <code>rapid_fire</code> + <code>incubator_gainer</code> counting as two systems despite sharing the same signal source. After deduplication, true consensus maintains <strong>87.2% win rate</strong>.</p>
+    <table>
+      <tr><th>Agreement</th><th>Win Rate</th></tr>
+      <tr><td>2 independent systems</td><td>81.2%</td></tr>
+      <tr><td>3 independent systems</td><td>95.8%</td></tr>
+      <tr><td>5+ independent systems</td><td>100%</td></tr>
+    </table>
+    <p><strong>Golden combos:</strong> Battleground + KIMI = 12/12 trades won. Any trio with 2+ of {Battleground, KIMI, Genome, Coinglass, Incubator Forward} = 100% win rate.</p>
+
+    <h4>Per-System Machine Learning Fixes</h4>
+    <ul>
+      <li><strong>Alpha Engine:</strong> 5 dead features removed, TimeSeriesSplit for validation (was leaking future data), complexity reduced for 275-sample dataset, Isotonic calibration added, recency weighting (recent trades matter more)</li>
+      <li><strong>Claude Gainer ML:</strong> Anti-predictive model disabled (AUC 0.41), heuristic scoring preserves 61.5% win rate</li>
+      <li><strong>KIMI Rise of the Claw:</strong> Random Forest model activated (AUC 0.689), expanded from 9 to 15 features with market context</li>
+      <li><strong>Fear and Greed Index:</strong> Placeholder (always returned 50.0) replaced with real API</li>
+      <li><strong>4 frozen strategies killed:</strong> ensemble_stack shorted Bitcoin 10 times with frozen score (0% WR, -85%)</li>
+    </ul>
+
+    <h4>Trading Parameter Optimization</h4>
+    <ul>
+      <li>SHORT gate: require ML score 0.90+ (SHORT win rate was 20.6%)</li>
+      <li>Confidence cap: picks above 0.85 confidence penalized (performed worse)</li>
+      <li>Adaptive take-profit/stop-loss ported from ML Crypto Predictor (regime-aware ATR)</li>
+      <li>Repeat-loser cooldown: 2+ stop-losses in 72 hours = 50% penalty</li>
+      <li>Consensus meta-labeling: blocks traps, boosts proven combos, gates shorts</li>
+    </ul>
+
+    <h4>New: ML Health Tab, Model Audit Log, CSV Export</h4>
+    <ul>
+      <li><strong>ML Health tab</strong> on <a href="https://findtorontoevents.ca/audit/">audit dashboard</a> with per-system status and staleness alerts</li>
+      <li><strong>Model audit log</strong> tracks every training run with auto-rollback if model degrades</li>
+      <li><strong>CSV export</strong> for active and closed picks on audit dashboard</li>
+      <li><strong>Sortable headers + asset filter</strong> on <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/">cross-system monitor</a></li>
+    </ul>
+
+    <h4>Systems Are Improving (Quartile Analysis)</h4>
+    <table>
+      <tr><th>System</th><th>Oldest Quarter</th><th>Newest Quarter</th><th>Trend</th></tr>
+      <tr><td>Alpha Engine</td><td>40.0% WR</td><td>50.7% WR</td><td style="color:#22c55e">Improving</td></tr>
+      <tr><td>Consensus</td><td>38% WR</td><td>86% WR</td><td style="color:#22c55e">Improving dramatically</td></tr>
+      <tr><td>Claude Gainer</td><td>58% WR</td><td>65% WR</td><td style="color:#22c55e">Improving</td></tr>
+    </table>
+  </div>
+</div>
+
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="audit-dashboard,scoring,battleground,genome,systems" data-category="trading" data-types="feature,fix,improvement">
   <div class="update-date">Mar 16, 2026</div>
   <div class="update-title">
