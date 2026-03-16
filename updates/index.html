@@ -118,6 +118,71 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: March 16, 2026 - Regime Scoring Overhaul + Data Audit + Excel Export -->
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="audit,scoring,regime,kimi,short-gate,excel,data-quality,trust-tier" data-category="trading" data-types="feature,improvement,fix">
+      <div class="update-date">Mar 16, 2026 (12:00 EST)</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        <span class="badge badge-fix">Fix</span>
+        Regime-Aware Scoring Overhaul + KIMI Star Strategy Discovery + Excel Export
+      </div>
+      <div class="update-body">
+        <h4>Applies to: <code>Audit Dashboard</code> (findtorontoevents.ca/audit) + <code>Alpha Engine</code> production scanner</h4>
+
+        <h4>Problem Identified</h4>
+        <p>Pick monitor audit revealed <strong>40.3% quality score</strong> (27W-32L-8F across 67 priced picks). Root cause: SHORT signals bleeding in a BULLISH market at 27.8% WR, while LONGs were 93.5% WR. Additionally, proven KIMI strategies like <code>bollinger-squeeze</code> (100% WR, 4 trades) were scoring 30/100 due to system-level penalties.</p>
+
+        <h4>Scoring Fixes (Audit Dashboard)</h4>
+        <table>
+          <tr><th>Change</th><th>Before</th><th>After</th><th>Impact</th></tr>
+          <tr><td>SHORT in BULLISH regime</td><td>No penalty</td><td>-40% score penalty</td><td>Demotes counter-trend shorts</td></tr>
+          <tr><td>SHORT in CHOPPY regime</td><td>No penalty</td><td>-20% score penalty</td><td>Reduces choppy short exposure</td></tr>
+          <tr><td>LONG in BULLISH regime</td><td>No bonus</td><td>+10% score bonus</td><td>Rewards trend-aligned longs</td></tr>
+          <tr><td>Live PnL momentum</td><td>Not scored</td><td>+8% to +25% for winners</td><td>Picks proving themselves get credit</td></tr>
+          <tr><td>Confidence=0 default</td><td>0 (kills signal score)</td><td>0.5 (neutral)</td><td>KIMI picks no longer penalized</td></tr>
+        </table>
+
+        <h4>KIMI Star Strategies Discovered (100% WR)</h4>
+        <p>Deep audit of 5,851 closed trades identified 10 proven strategies now in the GOLDEN tier:</p>
+        <table>
+          <tr><th>Strategy</th><th>WR</th><th>Trades</th><th>Avg PnL</th></tr>
+          <tr><td><code>crypto-momentum-scout</code></td><td>100%</td><td>4</td><td>+6.46%</td></tr>
+          <tr><td><code>bollinger-squeeze</code></td><td>100%</td><td>4</td><td>+4.99%</td></tr>
+          <tr><td><code>crypto-bb-squeeze-scout</code></td><td>100%</td><td>4</td><td>+5.94%</td></tr>
+          <tr><td><code>crypto-fear-reversal-scout</code></td><td>100%</td><td>4</td><td>+4.99%</td></tr>
+          <tr><td><code>cumulative_delta_divergence</code></td><td>100%</td><td>4</td><td>+3.39%</td></tr>
+          <tr><td><code>lower_wick_absorption</code></td><td>84.6%</td><td>13</td><td>+0.69%</td></tr>
+        </table>
+        <p>These now bypass the KIMI Solo penalty (which was applied at system-level 8% WR, unfairly punishing individual 100% WR strategies).</p>
+
+        <h4>Failing Systems Identified &amp; Penalized</h4>
+        <table>
+          <tr><th>System</th><th>WR</th><th>Trades</th><th>Total PnL</th><th>Action</th></tr>
+          <tr><td><code>ml_crypto_predictor</code></td><td>0%</td><td>120</td><td>$0</td><td>WEAK_SYSTEMS warning</td></tr>
+          <tr><td><code>stocks_competition</code></td><td>7.6%</td><td>157</td><td>-$33</td><td>WEAK_SYSTEMS warning</td></tr>
+          <tr><td><code>funding_momentum</code></td><td>27.1%</td><td>129</td><td>-61%</td><td>Demoted from PROVEN to 0.25 weight</td></tr>
+        </table>
+
+        <h4>Production Scanner: SHORT Direction Gate</h4>
+        <p>New gate in <code>alpha_engine/forward_validator.py</code> mirrors the existing LONG gate. SHORTs are now blocked when:</p>
+        <ul>
+          <li>SHORT WR is below 35% across 8+ tracked trades</li>
+          <li>BTC is above 50-SMA (bullish regime proxy) AND short WR is below 45%</li>
+        </ul>
+
+        <h4>New Features</h4>
+        <ul>
+          <li><strong>Excel Export</strong>: Green "Export Excel" button exports filtered active picks to CSV</li>
+          <li><strong>Clickable Column Headers</strong>: PnL%, Age, Direction, Confidence, Asset columns cycle through filter values on click (orange badge shows active filter)</li>
+          <li><strong>New filter options</strong>: Age &le;2h, PnL &gt;2%, PnL &lt;-2%, PnL &lt;-5%</li>
+          <li><strong>Regime tooltips</strong>: Score breakdown now explains WHY each regime penalty was applied</li>
+        </ul>
+
+        <h4>Expected Benefit</h4>
+        <p>Quality score target: <strong>40.3% &rarr; 55%+</strong>. SHORT losers are now penalized/gated, proven KIMI strategies are properly rewarded, and failing systems are flagged before users trade on them.</p>
+      </div>
+    </div>
+
     <!-- Update: March 16, 2026 - 4 New Strategies + Scorer Enhancement -->
     <div class="update-entry" style="--dot-color: #00ccff;" data-tags="strategies,scoring,regime,confluence,vwap,liquidation,pairs-arb,baby-strat,elite-scorer" data-category="trading" data-types="feature,improvement,milestone">
       <div class="update-date">Mar 16, 2026 (00:20 EST)</div>

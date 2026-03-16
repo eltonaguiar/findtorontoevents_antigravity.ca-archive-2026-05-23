@@ -2407,7 +2407,10 @@ function computeScore(p) {
   breakdown.strategy = Math.round(perfBase * healthMult * csrMult);
 
   // 2. Signal Quality (20%) — maps to Criteria 7 (Trade Details: entry/SL/TP provided)
-  const conf = (p.confidence ?? 0) * 100;
+  // Fix: confidence=0 or null means "not provided", not "zero confidence".
+  // Default to 0.5 (neutral) so missing confidence doesn't kill the signal score.
+  const rawConf = p.confidence ?? 0;
+  const conf = (rawConf > 0 ? rawConf : 0.5) * 100;
   const entry = parseFloat(p.entry_price) || 0;
   const tp = parseFloat(p.take_profit) || 0;
   const sl = parseFloat(p.stop_loss) || 0;
