@@ -1284,6 +1284,45 @@ async function fetchStockPrices(picks) {
   console.log(`[STOCKS] Fetching prices for ${uniqueSymbols.length} stock/ETF symbols...`);
   let priceMap = {};
 
+  // Tier 0a: Pre-baked prices from CI pipeline (server-side yfinance, no CORS ever)
+  // Written by audit_trail/fetch_stock_prices.py during each workflow run.
+  // Served from audit/data/stock_prices.json — same data/ dir as dashboard_payload.json.
+  try {
+    const r = await fetch('data/stock_prices.json?t=' + Date.now(), {signal: AbortSignal.timeout(8000)});
+    if (r.ok) {
+      const data = await r.json();
+      const baked = data.prices || {};
+      let bakedCount = 0;
+      for (const [sym, price] of Object.entries(baked)) {
+        if (price > 0 && (symbolMap[sym] !== undefined || _KNOWN_STOCKS.has(sym.replace('=F','')))) {
+          priceMap[symbolMap[sym] || sym] = price;
+          bakedCount++;
+        }
+      }
+      if (bakedCount > 0) {
+        console.log(`[STOCKS] Pre-baked CI prices: ${bakedCount}/${uniqueSymbols.length} (updated: ${data.updated_at || '?'})`);
+        // If we got the majority of symbols, skip all other tiers and return early
+        if (bakedCount >= uniqueSymbols.length * 0.5) {
+          let updated = 0;
+          for (const p of stockPicks) {
+            const livePrice = priceMap[p.symbol];
+            if (!livePrice) continue;
+            const entry = parseFloat(p.entry_price) || 0;
+            if (!entry) continue;
+            p._livePrice = livePrice; p.current_price = livePrice;
+            const isShort = p.direction === 'SHORT' || p.direction === 'SELL';
+            p.pnl_pct = isShort
+              ? parseFloat(((entry - livePrice) / entry * 100).toFixed(4))
+              : parseFloat(((livePrice - entry) / entry * 100).toFixed(4));
+            updated++;
+          }
+          console.log(`[STOCKS] Early return from pre-baked: ${updated} picks updated`);
+          return updated;
+        }
+      }
+    }
+  } catch(e) { console.warn('[STOCKS] Pre-baked CI prices failed:', e.message); }
+
   // Tier 0: Own GitHub Pages JSON (updated every 30 min by production scanner via yfinance)
   // No CORS issues — same origin. Most reliable source.
   try {
