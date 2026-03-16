@@ -130,6 +130,49 @@ a:hover { text-decoration: underline; }
 .tab-content { display: none; }
 .tab-content.active { display: block; }
 
+/* Gold glimmer effect for Active Picks */
+@keyframes goldGlimmer {
+  0% { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+@keyframes goldBorderPulse {
+  0%, 100% { border-color: rgba(251,191,36,0.3); box-shadow: 0 0 8px rgba(251,191,36,0.05); }
+  50% { border-color: rgba(251,191,36,0.6); box-shadow: 0 0 20px rgba(251,191,36,0.12), 0 0 40px rgba(251,191,36,0.04); }
+}
+#tab-active.active {
+  border: 1px solid rgba(251,191,36,0.3);
+  border-radius: 12px;
+  padding: 16px;
+  animation: goldBorderPulse 4s ease-in-out infinite;
+  position: relative;
+}
+#tab-active.active::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(251,191,36,0.0), rgba(251,191,36,0.7), rgba(245,158,11,0.9), rgba(251,191,36,0.7), rgba(251,191,36,0.0), transparent);
+  background-size: 200% 100%;
+  animation: goldGlimmer 3s ease-in-out infinite;
+  border-radius: 12px 12px 0 0;
+}
+.tab-btn-active-gold {
+  background: linear-gradient(135deg, rgba(251,191,36,0.18), rgba(245,158,11,0.10)) !important;
+  color: #fbbf24 !important;
+  border: 1px solid rgba(251,191,36,0.4) !important;
+  border-radius: 6px !important;
+  font-weight: 700 !important;
+  position: relative;
+  overflow: hidden;
+}
+.tab-btn-active-gold::after {
+  content: '';
+  position: absolute;
+  top: 0; left: -100%; width: 60%; height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(251,191,36,0.25), transparent);
+  animation: goldGlimmer 2.5s ease-in-out infinite;
+}
+
 /* Tables */
 .data-table {
   width: 100%;
@@ -464,6 +507,7 @@ a:hover { text-decoration: underline; }
 <div class="header">
   <h1>Unified Audit Dashboard <span style="font-size:0.45em;opacity:0.6;font-weight:400;">v98.2</span></h1>
   <div class="subtitle">Birds-eye view of ALL picks, portfolios, and system performance — <span id="last-updated">loading...</span></div>
+  <a href="#" id="jump-to-active" onclick="event.preventDefault(); document.querySelector('[data-tab=active]').click(); document.getElementById('tab-active').scrollIntoView({behavior:'smooth',block:'start'});" style="display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:6px 18px;background:linear-gradient(135deg,rgba(251,191,36,0.2),rgba(245,158,11,0.1));border:1px solid rgba(251,191,36,0.4);border-radius:20px;color:#fbbf24;font-weight:700;font-size:13px;text-decoration:none;cursor:pointer;transition:all 0.2s;letter-spacing:0.5px" onmouseover="this.style.background='linear-gradient(135deg,rgba(251,191,36,0.35),rgba(245,158,11,0.2))';this.style.boxShadow='0 0 16px rgba(251,191,36,0.2)'" onmouseout="this.style.background='linear-gradient(135deg,rgba(251,191,36,0.2),rgba(245,158,11,0.1))';this.style.boxShadow='none'">&#x2728; Jump to Active Picks</a>
 </div>
 
 <div id="perf-alerts-container" class="perf-alerts"></div>
@@ -533,7 +577,7 @@ a:hover { text-decoration: underline; }
 
 <div class="tab-bar" id="tab-bar">
   <button class="tab-btn active" data-tab="overview">Overview</button>
-  <button class="tab-btn" data-tab="active">Active Picks</button>
+  <button class="tab-btn tab-btn-active-gold" data-tab="active" id="btn-jump-active" title="View Active Picks — your live positions">&#x2728; Active Picks</button>
   <button class="tab-btn" data-tab="closed">Closed Picks</button>
   <button class="tab-btn" data-tab="portfolios">Portfolios</button>
   <a href="funds.html" class="tab-btn" style="text-decoration:none;color:#fbbf24;display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(251,191,36,0.15),rgba(245,158,11,0.08));border:1px solid rgba(251,191,36,0.3);border-radius:6px;" title="Strategy Funds — BlackRock-inspired system allocation & AUM">🏦 Funds</a>
