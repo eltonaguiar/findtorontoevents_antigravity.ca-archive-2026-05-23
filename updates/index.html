@@ -2163,6 +2163,28 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #3b82f6;" data-tags="audit-dashboard,monitor,live-prices" data-category="trading" data-types="fix,improvement">
+  <div class="update-date">Mar 16, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-fix">Fix</span>
+    Audit Dashboard Live Prices — Real-Time TP/SL Detection
+  </div>
+  <div class="update-body">
+    <h4>What Changed (<a href="https://findtorontoevents.ca/audit/">Audit Dashboard</a>)</h4>
+    <ul>
+      <li><strong>CryptoCompare first</strong> (was Binance) — Binance CORS-blocks from GitHub Pages, CryptoCompare is CORS-friendly</li>
+      <li><strong>Batched requests</strong> — CryptoCompare fsyms capped at 25 per batch (prevents overflow error seen on <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/">monitor page</a>)</li>
+      <li><strong>Expanded CoinGecko ID map</strong> — added ATOM, LTC, CAKE, TON, STRK, PENDLE, ONDO, WLD, BOME, GALA and 15+ more</li>
+      <li><strong>Non-crypto symbol filtering</strong> — equity (AAPL, SPY) and forex (EURUSD=X) properly excluded from crypto API calls</li>
+      <li><strong>Symbol variant matching</strong> — handles BTC-USD, BTCUSD, BTCUSDT all mapping to the same price</li>
+      <li><strong>Live cards update every 30s</strong> — was only updating on first page load, now refreshes with TP/SL hit counts</li>
+      <li><strong>TP/SL detection runs on every refresh</strong> — picks that hit TP or SL targets are flagged in real-time with "3 TP hit | 1 SL hit" counters</li>
+    </ul>
+    <h4>Affected Systems</h4>
+    <p><code>audit_dashboard/index.html</code> — multi-API price fetcher reordered, symbol normalization expanded, live summary cards refresh on every 30s cycle instead of first-load only.</p>
+  </div>
+</div>
+
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="audit,battleground,ml-gainer,mercury2,kimi,symbols,workflows" data-category="trading" data-types="fix,improvement,feature">
   <div class="update-date">Mar 16, 2026</div>
   <div class="update-title">
