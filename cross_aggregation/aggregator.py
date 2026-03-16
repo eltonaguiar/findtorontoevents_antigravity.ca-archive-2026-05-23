@@ -889,6 +889,10 @@ def aggregate() -> List[Dict]:
         except Exception as e:
             print(f"  [TRUST TIERS] Error loading dynamic tiers, using static only: {e}")
 
+    # Phase 3: Purge picks from banned systems
+    _BANNED_PURGE = {"ml_bg_a", "ml_bg_b", "ml_bg_c", "ml_bg_ensemble",
+                     "multi_asset", "multi_asset_institutional", "crypto_winners", "predictions"}
+
     picks_by_symbol: defaultdict[str, List[Tuple[str, Dict]]] = defaultdict(list)
     system_stats = {}
 
@@ -911,6 +915,18 @@ def aggregate() -> List[Dict]:
                 try:
                     record_filter("", "", sys_name, "demoted_system",
                                   f"{sys_name} excluded from consensus (static)", _audit_run_id)
+                except Exception:
+                    pass
+            continue
+
+        # Phase 3: Skip banned systems (purge — picks never enter pipeline)
+        if sys_name in _BANNED_PURGE:
+            print(f"  [BANNED PURGE] {sys_name} purged — all picks discarded before consensus")
+            system_stats[sys_name] = 0
+            if _HAS_AUDIT and _audit_run_id:
+                try:
+                    record_filter("", "", sys_name, "banned_purge",
+                                  f"{sys_name} in _BANNED_PURGE — zero picks admitted", _audit_run_id)
                 except Exception:
                     pass
             continue
@@ -1047,17 +1063,27 @@ def aggregate() -> List[Dict]:
         # Instead of equal 1-vote-per-system, each system's vote is weighted
         # by its dynamic trust tier. PROVEN systems get 2.0 votes, UNTRUSTED
         # get 0.3, WATCH (untested) gets 1.0, BANNED gets 0.0.
+        def _vote_weight_for(s: str) -> float:
+            """Return vote weight for system s, with Phase 3 minimum-trade gate applied."""
+            _vote_wt = get_dynamic_vote_weight(s) if _HAS_DYNAMIC_TRUST else 1.0
+            # Phase 3: Minimum trade gate — heavily discount unproven systems
+            _sys_info = _trust_tiers.get(s) if _HAS_DYNAMIC_TRUST else None
+            sys_closed = _sys_info.get("closed_trades", 0) if _sys_info else 0
+            if sys_closed < 10:
+                _vote_wt *= 0.3  # heavily discount unproven systems
+            return _vote_wt
+
         if _HAS_DYNAMIC_TRUST:
-            long_weighted = sum(get_dynamic_vote_weight(s) for s in long_non_confirmer)
-            short_weighted = sum(get_dynamic_vote_weight(s) for s in short_non_confirmer)
+            long_weighted = sum(_vote_weight_for(s) for s in long_non_confirmer)
+            short_weighted = sum(_vote_weight_for(s) for s in short_non_confirmer)
             # Confirmer-only systems only add weight if 2+ non-confirmer systems already agree
             long_base_count = len(long_non_confirmer)
             short_base_count = len(short_non_confirmer)
             if long_base_count >= CONSENSUS_THRESHOLD:
-                long_weighted += sum(get_dynamic_vote_weight(s)
+                long_weighted += sum(_vote_weight_for(s)
                                      for s in (long_systems & CONFIRMER_ONLY_SYSTEMS))
             if short_base_count >= CONSENSUS_THRESHOLD:
-                short_weighted += sum(get_dynamic_vote_weight(s)
+                short_weighted += sum(_vote_weight_for(s)
                                       for s in (short_systems & CONFIRMER_ONLY_SYSTEMS))
             # Use weighted count for consensus threshold check
             # Threshold is still CONSENSUS_THRESHOLD (2), but now measured in weighted votes
@@ -1100,6 +1126,19 @@ def aggregate() -> List[Dict]:
                                   _audit_run_id)
                 except Exception:
                     pass
+            continue
+
+        # Phase 3: Strict CONFIRMER_ONLY enforcement
+        # Skip symbol if the winning direction is ONLY supported by confirmers (no real vote)
+        _CONFIRMER_ONLY = {"kimi"}
+        non_confirmer_longs = [s for s in long_systems if s not in _CONFIRMER_ONLY]
+        non_confirmer_shorts = [s for s in short_systems if s not in _CONFIRMER_ONLY]
+
+        if chosen_dir == "LONG" and len(non_confirmer_longs) < 1:
+            print(f"  [CONFIRMER GATE] {symbol} LONG skipped — only confirmer systems voted (kimi-only)")
+            continue
+        if chosen_dir == "SHORT" and len(non_confirmer_shorts) < 1:
+            print(f"  [CONFIRMER GATE] {symbol} SHORT skipped — only confirmer systems voted (kimi-only)")
             continue
 
         # Pick the best entry per unique system (deduplicate within system)
@@ -1253,13 +1292,28 @@ def aggregate() -> List[Dict]:
         else:
             _cons_tier = "MODERATE"
 
+        # Extract entry/tp/sl — try best pick first, then scan all picks for non-zero values
+        def _find_field(picks, *keys):
+            """Find first non-zero value for field across all picks."""
+            for p in picks:
+                for k in keys:
+                    v = p.get(k)
+                    if v and float(v) > 0:
+                        return float(v)
+            return 0
+
+        _all_dir_picks = [p for _, _, p, *_ in scored]
+        _entry = _find_field(_all_dir_picks, "entry", "entry_price", "entryPrice", "price")
+        _tp = _find_field(_all_dir_picks, "tp", "take_profit", "tp_price", "targetPrice", "target_price", "tp1_price", "tp_price_1_5")
+        _sl = _find_field(_all_dir_picks, "sl", "stop_loss", "sl_price", "stopPrice", "stop_price")
+
         unified = {
             "symbol": symbol,
             "direction": chosen_dir,
             "confidence": round(boosted_conf, 3),
-            "entry": best.get("entry", best.get("entry_price", best.get("entryPrice", best.get("price", 0)))),
-            "tp": best.get("tp", best.get("take_profit", best.get("tp_price", best.get("targetPrice", best.get("target_price", best.get("tp1_price", best.get("tp_price_1_5", 0))))))),
-            "sl": best.get("sl", best.get("stop_loss", best.get("sl_price", best.get("stopPrice", best.get("stop_price", 0))))),
+            "entry": _entry,
+            "tp": _tp,
+            "sl": _sl,
             "source_systems": list(long_systems if chosen_dir == "LONG" else short_systems),
             "system_rolling_wrs": system_wrs,
             "agreement_count": round(_agree_weighted, 2),
@@ -1299,6 +1353,14 @@ def aggregate() -> List[Dict]:
                 record_consensus_pick(unified, _audit_run_id)
             except Exception:
                 pass
+
+    # Phase 3: Beta gate — remove low-confluence picks
+    if _HAS_BETA_SCORER:
+        pre_filter_count = len(aggregated)
+        aggregated = [p for p in aggregated if p.get("beta_score") is None or p.get("beta_score", 0) >= 40]
+        filtered_count = pre_filter_count - len(aggregated)
+        if filtered_count > 0:
+            print(f"[BETA GATE] Filtered {filtered_count}/{pre_filter_count} picks with beta_score < 40", file=sys.stderr)
 
     # ── Correlation / Concentration Gate (Sharpe upgrade Feb 26 2026) ──
     # Sort by agreement_count desc so best consensus picks get through first
