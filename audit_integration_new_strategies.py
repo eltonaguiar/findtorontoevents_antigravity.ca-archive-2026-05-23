@@ -740,25 +740,59 @@ conn = mysql.connector.connect(
 # =============================================================================
 
 def main():
+    import argparse
+    
+    parser = argparse.ArgumentParser(description="Audit Integration for New Strategies")
+    parser.add_argument("--verify-baby", action="store_true", help="Verify baby strategies can be imported")
+    parser.add_argument("--generate-only", action="store_true", help="Only generate integration files")
+    args = parser.parse_args()
+    
+    if args.verify_baby:
+        success_count, errors = verify_baby_strategies()
+        if errors:
+            print(f"\n❌ Errors found:")
+            for error in errors:
+                print(f"   - {error}")
+        return success_count
+    
     logger.info("=" * 80)
     logger.info("AUDIT INTEGRATION - NEW STRATEGIES")
     logger.info("=" * 80)
     
     output_dir = save_all_files()
     
+    # Count by type
+    prop_firm = sum(1 for s in NEW_STRATEGIES if s['strategy_type'] == 'PROP_FIRM')
+    general = sum(1 for s in NEW_STRATEGIES if s['strategy_type'] == 'GENERAL')
+    alpha_engine = sum(1 for s in NEW_STRATEGIES if s['strategy_type'] == 'ALPHA_ENGINE')
+    baby_strat = sum(1 for s in NEW_STRATEGIES if s['strategy_type'] == 'BABY_STRATEGY')
+    
     logger.info("=" * 80)
     logger.info(f"Integration files saved to: {output_dir}")
     logger.info(f"Total strategies: {len(NEW_STRATEGIES)}")
-    logger.info(f"  - Prop-Firm: {sum(1 for s in NEW_STRATEGIES if s['strategy_type'] == 'PROP_FIRM')}")
-    logger.info(f"  - General: {sum(1 for s in NEW_STRATEGIES if s['strategy_type'] == 'GENERAL')}")
+    logger.info(f"  - Prop-Firm: {prop_firm}")
+    logger.info(f"  - General: {general}")
+    logger.info(f"  - Alpha Engine: {alpha_engine}")
+    logger.info(f"  - Baby Strategies: {baby_strat}")
     logger.info("=" * 80)
     
     print(f"\n[OK] Integration files generated in: {output_dir}")
+    print(f"\nStrategy Summary:")
+    print(f"  - Prop-Firm: {prop_firm}")
+    print(f"  - General: {general}")
+    print(f"  - Alpha Engine: {alpha_engine}")
+    print(f"  - Baby Strategies: {baby_strat}")
     print(f"\nNext steps:")
     print(f"  1. Review SQL files in {output_dir}")
-    print(f"  2. Run against ejaguiar1_stocks database")
-    print(f"  3. Update audit_dashboard/index.html with new JS")
-    print(f"  4. Start forward testing approved strategies")
+    print(f"  2. Run: python audit_integration_new_strategies.py --verify-baby")
+    print(f"  3. Run against ejaguiar1_stocks database")
+    print(f"  4. Update audit_dashboard/index.html with new JS")
+    print(f"  5. Start forward testing approved strategies")
+    
+    # Optionally verify baby strategies
+    if not args.generate_only:
+        print(f"\n[OPTIONAL] Verify baby strategies:")
+        print(f"  python audit_integration_new_strategies.py --verify-baby")
 
 
 if __name__ == "__main__":
