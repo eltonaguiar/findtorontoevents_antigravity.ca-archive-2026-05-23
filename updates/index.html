@@ -2098,6 +2098,93 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="alpha-engine,cross-aggregation,audit-dashboard,beta-score" data-category="trading" data-types="feature,improvement,fix">
+  <div class="update-date">Mar 16, 2026 (Session Summary)</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Major</span>
+    Complete Signal Quality Overhaul — 3 Phases, 29 Tasks, 10 New Strategies
+  </div>
+  <div class="update-body">
+    <h4>What Changed (3 Phases in 1 Session)</h4>
+    <p>A complete signal quality overhaul across the entire trading platform, driven by analysis of 6 institutional research documents. Three phases were implemented back-to-back targeting strategy diversity, scoring intelligence, and pick quality gates.</p>
+
+    <h4>New Strategies Added</h4>
+    <p><strong>10 research-backed strategies</strong> added to the Alpha Engine, covering crypto and forex patterns not previously represented:</p>
+    <table>
+      <tr><th>Strategy</th><th>Asset Class</th><th>Expected WR</th><th>Benefit</th></tr>
+      <tr><td><code>vwap_trend_bounce</code></td><td>Crypto</td><td>65-70%</td><td>Institutional VWAP mean-reversion — fills gap in intraday entries</td></tr>
+      <tr><td><code>hoffman_ema_irb</code></td><td>Crypto/Forex</td><td>62%</td><td>Proven pullback method — adds trend-following with tight entries</td></tr>
+      <tr><td><code>statistical_pairs_zscore</code></td><td>Crypto</td><td>70-75%</td><td>Market-neutral pairs arbitrage — profits in any direction</td></tr>
+      <tr><td><code>supply_demand_zone</code></td><td>Crypto/Forex</td><td>55-65%</td><td>Zone trading — high R:R setups at key levels</td></tr>
+      <tr><td><code>three_white_soldiers_rsi</code></td><td>Crypto</td><td>83%</td><td>Candlestick reversal from oversold — highest expected WR</td></tr>
+      <tr><td><code>bearish_engulfing_reversal</code></td><td>Crypto</td><td>75.76%</td><td>Counter-intuitive capitulation BUY — catches bottoms</td></tr>
+      <tr><td><code>golden_confluence_swing</code></td><td>Crypto</td><td>72.3%</td><td>Multi-factor swing (RSI+MACD+vol+F&amp;G) — high conviction</td></tr>
+      <tr><td><code>vwap_rsi_institutional</code></td><td>Crypto</td><td>70-75%</td><td>Triple RSI confluence at VWAP — institutional-grade entries</td></tr>
+      <tr><td><code>rsi_weighted_pairs_arb</code></td><td>Crypto</td><td>75-82%</td><td>RSI-timed pairs — highest theoretical WR of all pairs strategies</td></tr>
+      <tr><td><code>hoffman_keltner_expansion</code></td><td>Crypto/Forex</td><td>68-73%</td><td>Volatility expansion breakout — catches compression squeezes</td></tr>
+    </table>
+
+    <h4>Beta Confluence Scoring System (NEW)</h4>
+    <p><strong>Applies to: ALL picks across ALL systems (crypto, forex, equity)</strong></p>
+    <p>Every pick now receives a secondary <strong>beta score (0-100)</strong> alongside the production score. This is an A/B experiment — after 50+ closed picks, we decide which score predicts winners better.</p>
+    <table>
+      <tr><th>Pillar</th><th>Weight</th><th>Data Source</th><th>Benefit</th></tr>
+      <tr><td>Technical Confluence</td><td>25 pts</td><td>RSI, volume, trend, system agreement</td><td>Ensures multiple technicals agree</td></tr>
+      <tr><td>On-Chain Support</td><td>20 pts</td><td>Fear &amp; Greed, exchange flows, MVRV, <strong>order-book depth (NEW)</strong></td><td>On-chain confirmation reduces false signals</td></tr>
+      <tr><td>Sentiment Alignment</td><td>15 pts</td><td>F&amp;G regime, LunarCrush Galaxy Score</td><td>Filters against-sentiment picks</td></tr>
+      <tr><td>Risk-Reward Quality</td><td>20 pts</td><td>R:R ratio, entry room, ATR stop quality</td><td>Only well-structured setups pass</td></tr>
+      <tr><td>Market Structure</td><td>20 pts</td><td>Regime, BTC trend, volatility, <strong>funding rate (NEW)</strong></td><td>Regime-aligned picks only</td></tr>
+    </table>
+
+    <h4>Signal Quality Enhancements</h4>
+    <table>
+      <tr><th>Enhancement</th><th>Applies To</th><th>Expected Impact</th></tr>
+      <tr><td>Multi-Timeframe Confirmation</td><td>All 10 research strategies (crypto/forex)</td><td>+3-5% WR — HTF trend alignment adjusts TP/SL</td></tr>
+      <tr><td>Confidence-Weighted TP/SL</td><td>All 10 research strategies</td><td>Higher conviction = wider targets, tighter stops</td></tr>
+      <tr><td>Order-Book Depth (Binance)</td><td>Crypto picks (BTC, ETH, SOL)</td><td>Real-time bid/ask imbalance confirms entries</td></tr>
+      <tr><td>BTC Funding Rate Filter</td><td>All crypto picks</td><td>Penalizes overleveraged positions (-3 pts)</td></tr>
+      <tr><td>Adaptive Position Sizing</td><td>All picks (crypto/forex/equity)</td><td>Beta-qualified picks get 30% larger allocation</td></tr>
+    </table>
+
+    <h4>Quality Gates (est. +7-12% WR overall)</h4>
+    <table>
+      <tr><th>Gate</th><th>Applies To</th><th>What It Does</th></tr>
+      <tr><td>Beta Gate (score &lt; 40)</td><td>ALL consensus picks</td><td>Discards low-confluence picks before Discord/dashboard</td></tr>
+      <tr><td>KIMI Lockout</td><td>KIMI system (36.7% WR)</td><td>0 vote weight — can never lead consensus alone</td></tr>
+      <tr><td>Unvalidated System Gate</td><td>Systems with &lt;10 trades</td><td>0.3x vote weight until proven</td></tr>
+      <tr><td>Banned System Purge</td><td>8 banned systems</td><td>Stale picks removed at aggregation start</td></tr>
+      <tr><td>Dynamic Beta Threshold</td><td>ALL picks</td><td>80th percentile replaces hard cutoff — adapts to market</td></tr>
+    </table>
+
+    <h4>Infrastructure Fixes</h4>
+    <ul>
+      <li>Fixed corrupted import in aggregator.py that prevented compilation</li>
+      <li>Rewrote beta_confluence_scorer.py from scratch (was malformed)</li>
+      <li>Fixed nested strategy import that silently dropped research strategies</li>
+      <li>Added beta fields to both _normalize_pick functions (data was being silently dropped)</li>
+      <li>Added 4 new indicators: MFI, Donchian Channel, Pivot Points, Fear &amp; Greed fetch</li>
+      <li>Created elimination script for weekly strategy pruning</li>
+    </ul>
+
+    <h4>Pages &amp; Dashboards Receiving Benefits</h4>
+    <table>
+      <tr><th>Page</th><th>What Changed</th><th>Benefit</th></tr>
+      <tr><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/">Alpha Engine Dashboard</a></td><td>10 new strategies generating picks with enhanced TP/SL</td><td>More diverse, higher-quality crypto/forex signals</td></tr>
+      <tr><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/">Cross-Aggregation Monitor</a></td><td>Beta scores on every consensus pick, quality gates active</td><td>Fewer bad picks reach Discord, est. +7-12% WR</td></tr>
+      <tr><td>Audit Dashboard</td><td>Beta score column, research cohort badge, divergence alerts</td><td>Side-by-side A/B comparison of scoring systems</td></tr>
+      <tr><td>Discord Alerts</td><td>Low-beta picks filtered, KIMI-only picks blocked</td><td>Higher-quality alerts, less noise</td></tr>
+    </table>
+
+    <h4>What To Watch</h4>
+    <ul>
+      <li><strong>First 50 closed picks:</strong> Compare beta-qualified WR vs non-qualified WR</li>
+      <li><strong>Research cohort:</strong> Track the 10 new strategies as a group — target 55%+ WR</li>
+      <li><strong>Beta gate volume:</strong> Monitor how many picks are filtered (should be 10-20%)</li>
+      <li><strong>Funding rate:</strong> Verify penalty fires during high-funding BTC periods</li>
+    </ul>
+  </div>
+</div>
+
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="alpha-engine,elite-scorer,monitor,ml-gainer" data-category="trading" data-types="fix,improvement">
   <div class="update-date">Mar 16, 2026</div>
   <div class="update-title">
