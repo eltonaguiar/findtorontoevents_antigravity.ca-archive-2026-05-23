@@ -1077,6 +1077,38 @@ def run_generation():
                 print(f"  [SHORT GATE] ALLOW SHORT {signal['symbol']} {strategy} "
                       f"(SHORT WR={_actual_short_wr:.1%} >= 40%)")
 
+        # --- Quick Win 4: CATEGORY GATES ---
+        # Forex: 0% WR (0/9), all SHORTs hit SL. Block all forex until WR > 30%.
+        # Meme SHORTs: 25% WR — block meme SHORTs specifically.
+        _cat = str(signal.get("category", "")).lower()
+        if _cat == "forex":
+            # Compute forex WR from closed picks
+            _forex_wr = 0.0
+            try:
+                import json as _json
+                _cp_path = os.path.join(os.path.dirname(__file__), "data", "closed_picks.json")
+                if os.path.exists(_cp_path):
+                    with open(_cp_path, "r") as _cpf:
+                        _closed = _json.load(_cpf)
+                    _fx_wins = sum(1 for p in _closed if isinstance(p, dict)
+                                   and str(p.get("category", "")).lower() == "forex"
+                                   and p.get("status", "").upper() == "WON")
+                    _fx_total = sum(1 for p in _closed if isinstance(p, dict)
+                                    and str(p.get("category", "")).lower() == "forex")
+                    if _fx_total >= 5:
+                        _forex_wr = _fx_wins / _fx_total
+            except Exception:
+                pass
+            if _forex_wr < 0.30:
+                print(f"  [FOREX GATE] BLOCK {signal['symbol']} {strategy} "
+                      f"(forex WR={_forex_wr:.0%} — below 30% threshold)")
+                continue
+
+        if _cat in ("meme",) and _direction == "SHORT":
+            print(f"  [MEME SHORT GATE] BLOCK {signal['symbol']} {strategy} "
+                  f"(meme SHORT WR=25% — blocking meme shorts)")
+            continue
+
         pick = {
             "id": f"{signal['strategy']}::{signal['symbol']}::{_now_date()}",
             "strategy": signal["strategy"],
