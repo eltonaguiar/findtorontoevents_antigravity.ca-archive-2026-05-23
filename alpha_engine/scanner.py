@@ -258,8 +258,14 @@ try:
 except ImportError:
     HYBRID_STRATEGIES = {}
 
+# Google Antigravity (Gemini) baby_strategies wrapped for scanner
+try:
+    from antigravity_strategies import ANTIGRAVITY_STRATEGIES
+except ImportError:
+    ANTIGRAVITY_STRATEGIES = {}
+
 VERSION = "2.0"
-STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES) + len(DIVERGENCE_STRATEGIES) + len(GARCH_STRATEGIES) + len(COINTEGRATION_STRATEGIES) + len(CANDLESTICK_STRATEGIES) + len(HOFFMAN_STRATEGIES) + len(SESSION_STRATEGIES) + len(RANGE_BREAKOUT_STRATEGIES) + len(CNN_LITE_STRATEGIES) + len(CASCADE_CONTRARIAN_STRATEGIES) + len(HYBRID_STRATEGIES)
+STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES) + len(DIVERGENCE_STRATEGIES) + len(GARCH_STRATEGIES) + len(COINTEGRATION_STRATEGIES) + len(CANDLESTICK_STRATEGIES) + len(HOFFMAN_STRATEGIES) + len(SESSION_STRATEGIES) + len(RANGE_BREAKOUT_STRATEGIES) + len(CNN_LITE_STRATEGIES) + len(CASCADE_CONTRARIAN_STRATEGIES) + len(HYBRID_STRATEGIES) + len(ANTIGRAVITY_STRATEGIES)
 
 
 # ---------------------------------------------------------------------------
@@ -1130,6 +1136,9 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     # Hybrid Confluence: VWAP+RSI, Hoffman+Keltner, AI EMA pullback (crypto + forex)
     if strategy_filter in ("all", "crypto", "forex") and HYBRID_STRATEGIES:
         strategies.update(HYBRID_STRATEGIES)
+    # Antigravity (Google Gemini): VWAP-RSI institutional, liquidation cascade, regime sentinel, RSI pairs
+    if strategy_filter in ("all", "crypto") and ANTIGRAVITY_STRATEGIES:
+        strategies.update(ANTIGRAVITY_STRATEGIES)
 
     # Load disabled strategies and direction restrictions from auto-tuner
     disabled = set()

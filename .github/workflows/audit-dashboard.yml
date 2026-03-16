@@ -157,6 +157,18 @@ jobs:
                           print(f"Uploaded {df.stat().st_size} bytes to audit/data/{df.name}")
                       except Exception as e:
                           print(f"Failed to upload {df.name}: {e}")
+
+              # Deploy dashboard_payload.json from audit_trail/data/ (funds.html depends on it)
+              payload = Path("audit_trail/data/dashboard_payload.json")
+              if payload.exists():
+                  try:
+                      ftp.cwd(f"/{SITE_ROOT}/audit/data")
+                      with open(payload, "rb") as ff:
+                          ftp.storbinary("STOR dashboard_payload.json", ff)
+                      print(f"Uploaded {payload.stat().st_size} bytes to audit/data/dashboard_payload.json")
+                  except Exception as e:
+                      print(f"Failed to upload dashboard_payload.json: {e}")
+
               ftp.cwd(f"/{SITE_ROOT}/audit")
 
               # Deploy Claude's Test portfolio page
@@ -277,6 +289,18 @@ jobs:
                           print(f"Uploaded {df.stat().st_size} bytes to audit/data/{df.name}")
                       except Exception as e:
                           print(f"Failed to upload {df.name}: {e}")
+
+              # Deploy dashboard_payload.json from audit_trail/data/ (funds.html depends on it)
+              payload = Path("audit_trail/data/dashboard_payload.json")
+              if payload.exists():
+                  try:
+                      ftp.cwd("/audit/data")
+                      with open(payload, "rb") as ff:
+                          ftp.storbinary("STOR dashboard_payload.json", ff)
+                      print(f"Uploaded {payload.stat().st_size} bytes to audit/data/dashboard_payload.json")
+                  except Exception as e:
+                      print(f"Failed to upload dashboard_payload.json: {e}")
+
               ftp.cwd("/audit")
 
               # Deploy Claude's Test portfolio page
@@ -392,6 +416,17 @@ jobs:
                           print(f"Uploaded {df.stat().st_size} bytes to audit/data/{df.name}")
                       except Exception as e:
                           print(f"Failed to upload {df.name}: {e}")
+
+              # Deploy dashboard_payload.json from audit_trail/data/ (funds.html depends on it)
+              payload = Path("audit_trail/data/dashboard_payload.json")
+              if payload.exists():
+                  try:
+                      ftp.cwd(f"/{SITE_ROOT}/audit/data")
+                      with open(payload, "rb") as ff:
+                          ftp.storbinary("STOR dashboard_payload.json", ff)
+                      print(f"Uploaded {payload.stat().st_size} bytes to audit/data/dashboard_payload.json")
+                  except Exception as e:
+                      print(f"Failed to upload dashboard_payload.json: {e}")
 
               ftp.quit()
           except Exception as e:

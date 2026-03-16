@@ -362,9 +362,9 @@ def import_baby_strategies():
                 'description': description,
                 'symbols': symbols,
             }
-            logger.info(f"✅ Loaded baby strategy: {name_constant}")
+            logger.info(f"[LOADED] Baby strategy: {name_constant}")
         except Exception as e:
-            logger.error(f"❌ Failed to import {module_name}: {e}")
+            logger.error(f"[ERROR] Failed to import {module_name}: {e}")
     
     return strategies
 
@@ -381,7 +381,7 @@ def verify_baby_strategies():
     
     print("\n" + "="*70)
     print("BABY STRATEGIES VERIFICATION")
-    print("="*70)
+    print("="*70 + "\n")
     
     for name, info in strategies.items():
         try:
@@ -408,18 +408,18 @@ def verify_baby_strategies():
             
             signals = instance.generate_signals(test_data, symbol='BTCUSDT')
             
-            print(f"✅ {name}")
+            print(f"[OK] {name}")
             print(f"   Description: {info['description'][:60]}...")
             print(f"   Symbols: {', '.join(info['symbols'][:3])}{'...' if len(info['symbols']) > 3 else ''}")
             print(f"   Test signals generated: {len(signals)}")
             
         except Exception as e:
             errors.append(f"{name}: {str(e)}")
-            print(f"❌ {name}: {e}")
+            print(f"[FAIL] {name}: {e}")
     
     print(f"\n{'='*70}")
     print(f"Results: {len(strategies) - len(errors)}/{len(strategies)} strategies verified")
-    print(f"{'='*70}")
+    print(f"{'='*70}\n")
     
     return len(strategies) - len(errors), errors
 

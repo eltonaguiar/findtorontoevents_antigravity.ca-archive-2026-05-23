@@ -34,6 +34,38 @@ DB_PATHS = {
     'paper': PAPER_DIR / "paper.db",
 }
 
+# Baby Strategies Registry
+BABY_STRATEGIES = {
+    'vwap_rsi_institutional': {
+        'class_name': 'VWAPRSIInstitutionalStrategy',
+        'module': 'baby_strategies.vwap_rsi_institutional',
+        'category': 'MEAN_REVERSION',
+        'expected_wr': 0.68,
+        'expected_pf': 1.9,
+    },
+    'liquidation_cascade_contrarian': {
+        'class_name': 'LiquidationCascadeContrarianStrategy',
+        'module': 'baby_strategies.liquidation_cascade_contrarian',
+        'category': 'STRUCTURAL',
+        'expected_wr': 0.62,
+        'expected_pf': 1.8,
+    },
+    'regime_sentinel_composite': {
+        'class_name': 'RegimeSentinelCompositeStrategy',
+        'module': 'baby_strategies.regime_sentinel_composite',
+        'category': 'META_STRATEGY',
+        'expected_wr': 0.75,
+        'expected_pf': 2.2,
+    },
+    'rsi_pairs_arbitrage': {
+        'class_name': 'RSIPairsArbitrageStrategy',
+        'module': 'baby_strategies.rsi_pairs_arbitrage',
+        'category': 'STATISTICAL_ARBITRAGE',
+        'expected_wr': 0.74,
+        'expected_pf': 2.2,
+    },
+}
+
 
 @dataclass
 class StrategyVerificationResult:
@@ -78,7 +110,7 @@ class GenomicAuditVerifier:
                 self.connections[name] = sqlite3.connect(str(path))
                 self.connections[name].row_factory = sqlite3.Row
             else:
-                print(f"⚠️  Database not found: {path}")
+                print(f"[WARN] Database not found: {path}")
     
     def close_all(self):
         """Close all connections"""
@@ -90,11 +122,11 @@ class GenomicAuditVerifier:
         results = []
         
         if 'genetic' not in self.connections:
-            print("❌ genetic_programmer.db not available")
+            print("[MISSING] genetic_programmer.db not available")
             return results
             
         if 'audit' not in self.connections:
-            print("❌ audit_trail.db not available")
+            print("[MISSING] audit_trail.db not available")
             return results
         
         # Get all GP strategies
@@ -170,14 +202,156 @@ class GenomicAuditVerifier:
             results.append(result)
             
             # Print summary
-            status_icon = "✅" if status == "VALIDATED" else "⚠️" if status == "INSUFFICIENT_DATA" else "❌"
+            status_icon = "[OK]" if status == "VALIDATED" else "[PENDING]" if status == "INSUFFICIENT_DATA" else "[DEGRADED]"
             print(f"\n{status_icon} {name}")
             print(f"   Backtest: Fitness={backtest_fitness:.3f}, WR={backtest_wr:.1f}%, Sharpe={backtest_sharpe:.2f}")
             print(f"   Live: {live_trades} trades, WR={live_wr:.1f}%, PnL={live_pnl:.2f}%")
             print(f"   Status: {status}")
             if issues:
                 for issue in issues:
-                    print(f"   ⚠️  {issue}")
+                    print(f"   [ISSUE] {issue}")
+        
+        return results
+    
+    def verify_baby_strategies(self) -> List[StrategyVerificationResult]:
+        """
+        Verify Baby Strategies module integration and audit trail presence.
+        
+        Checks:
+        1. All baby strategy modules can be imported
+        2. Strategy classes can be instantiated
+        3. generate_signals method exists and is callable
+        4. Strategies have audit trail entries (if available)
+        """
+        results = []
+        
+        print(f"\n{'='*70}")
+        print(f"BABY STRATEGIES VERIFICATION ({len(BABY_STRATEGIES)} strategies)")
+        print(f"{'='*70}")
+        
+        import importlib
+        import sys
+        
+        # Add baby_strategies to path if needed
+        baby_path = PROJECT_ROOT / "baby_strategies"
+        if str(baby_path) not in sys.path:
+            sys.path.insert(0, str(baby_path))
+        
+        for strategy_id, config in BABY_STRATEGIES.items():
+            issues = []
+            
+            # Try to import the module
+            try:
+                module = importlib.import_module(strategy_id)
+                strategy_class = getattr(module, config['class_name'])
+                name_constant = getattr(module, 'NAME', strategy_id)
+                
+                # Try to instantiate
+                instance = strategy_class()
+                
+                # Check generate_signals method
+                if not hasattr(instance, 'generate_signals'):
+                    issues.append("Missing generate_signals method")
+                
+                # Check audit trail if available
+                live_trades = 0
+                live_wins = 0
+                live_pnl = 0.0
+                
+                if 'audit' in self.connections:
+                    audit_conn = self.connections['audit']
+                    try:
+                        cursor = audit_conn.execute(
+                            """SELECT COUNT(*) as cnt,
+                                      SUM(CASE WHEN pnl_pct > 0 THEN 1 ELSE 0 END) as wins,
+                                      SUM(pnl_pct) as total_pnl
+                               FROM consensus_picks 
+                               WHERE strategy = ? AND status = 'CLOSED'""",
+                            (name_constant,)
+                        )
+                        row = cursor.fetchone()
+                        if row:
+                            live_trades = row['cnt'] or 0
+                            live_wins = row['wins'] or 0
+                            live_pnl = row['total_pnl'] or 0
+                    except Exception:
+                        pass  # Table may not exist
+                
+                live_losses = live_trades - live_wins
+                live_wr = (live_wins / live_trades * 100) if live_trades > 0 else 0
+                
+                # Determine status
+                expected_wr = config['expected_wr'] * 100
+                if live_trades == 0:
+                    status = "NOT_TRACKED"
+                elif live_trades < 10:
+                    status = "INSUFFICIENT_DATA"
+                    issues.append(f"Only {live_trades} trades - need 30 for validation")
+                elif live_wr < expected_wr - 15:
+                    status = "DEGRADED"
+                    issues.append(f"Live WR ({live_wr:.1f}%) below expected ({expected_wr:.1f}%)")
+                else:
+                    status = "VALIDATED"
+                
+                result = StrategyVerificationResult(
+                    strategy_id=strategy_id,
+                    strategy_type="baby_strategy",
+                    source_db="baby_strategies",
+                    backtest_fitness=0,  # Baby strategies don't have GP fitness
+                    backtest_win_rate=expected_wr,
+                    backtest_sharpe=0,
+                    live_trades=live_trades,
+                    live_wins=live_wins,
+                    live_losses=live_losses,
+                    live_win_rate=live_wr,
+                    live_total_pnl=live_pnl,
+                    win_rate_delta=live_wr - expected_wr,
+                    status=status,
+                    issues=issues
+                )
+                results.append(result)
+                
+                # Print summary
+                status_icon = "[OK]" if status == "VALIDATED" else "[PENDING]" if status in ("INSUFFICIENT_DATA", "NOT_TRACKED") else "[DEGRADED]"
+                print(f"\n{status_icon} {name_constant}")
+                print(f"   Class: {config['class_name']}")
+                print(f"   Category: {config['category']}")
+                print(f"   Expected: WR={expected_wr:.0f}%, PF={config['expected_pf']:.1f}")
+                print(f"   Live: {live_trades} trades, WR={live_wr:.1f}%, PnL={live_pnl:.2f}%")
+                print(f"   Status: {status}")
+                if issues:
+                    for issue in issues:
+                        print(f"   [ISSUE] {issue}")
+                
+            except ImportError as e:
+                print(f"\n[ERROR] {strategy_id}")
+                print(f"   ERROR: Cannot import module - {e}")
+                result = StrategyVerificationResult(
+                    strategy_id=strategy_id,
+                    strategy_type="baby_strategy",
+                    source_db="baby_strategies",
+                    backtest_fitness=0,
+                    backtest_win_rate=config['expected_wr'] * 100,
+                    backtest_sharpe=0,
+                    status="IMPORT_ERROR",
+                    issues=[f"Import failed: {e}"]
+                )
+                results.append(result)
+            
+            except Exception as e:
+                print(f"\n[ERROR] {strategy_id}")
+                print(f"   ERROR: {e}")
+                result = StrategyVerificationResult(
+                    strategy_id=strategy_id,
+                    strategy_type="baby_strategy",
+                    source_db="baby_strategies",
+                    backtest_fitness=0,
+                    backtest_win_rate=config['expected_wr'] * 100,
+                    backtest_sharpe=0,
+                    status="ERROR",
+                    issues=[str(e)]
+                )
+                results.append(result)
         
         return results
     
@@ -185,7 +359,7 @@ class GenomicAuditVerifier:
         """Verify FreshPicks strategy claims against live data"""
         
         if 'paper' not in self.connections:
-            print("❌ paper.db not available")
+            print("[MISSING] paper.db not available")
             return {}
         
         paper_conn = self.connections['paper']
@@ -203,7 +377,7 @@ class GenomicAuditVerifier:
         print(f"{'='*70}")
         
         if not positions:
-            print("❌ No FreshPicks positions found in paper.db")
+            print("[MISSING] No FreshPicks positions found in paper.db")
             return {
                 'positions_tracked': 0,
                 'claimed_wr': 95.0,
@@ -243,7 +417,7 @@ class GenomicAuditVerifier:
         status = "INSUFFICIENT_DATA" if total < 30 else "DEGRADED" if actual_wr < 80 else "VALIDATED"
         
         if issues:
-            print(f"\n⚠️  Issues Found:")
+            print(f"\n[ISSUES] Found:")
             for issue in issues:
                 print(f"   - {issue}")
         
@@ -302,7 +476,7 @@ class GenomicAuditVerifier:
                     'issue': 'No strategy ID overlap between genetic_programmer and paper_trading',
                     'details': f'GP DB has {len(gp_ids)} strategies, Paper DB has {len(paper_ids)} GP strategies'
                 })
-                print("❌ HIGH: No strategy ID linkage between genetic_programmer.db and paper.db")
+                print("[HIGH] No strategy ID linkage between genetic_programmer.db and paper.db")
         
         # Check 2: Missing formula storage in audit trail
         if 'audit' in self.connections:
@@ -320,7 +494,7 @@ class GenomicAuditVerifier:
                         'issue': 'Strategy formulas not stored in consensus_picks',
                         'details': 'Cannot verify pre-computed logic was applied'
                     })
-                    print("❌ MEDIUM: consensus_picks table exists but strategy_formula column is empty")
+                    print("[MEDIUM] consensus_picks table exists but strategy_formula column is empty")
         
         # Check 3: Forward test validation table
         if 'audit' in self.connections:
@@ -333,14 +507,14 @@ class GenomicAuditVerifier:
                     'issue': 'forward_test_validation table does not exist',
                     'details': 'No structured way to compare backtest vs live performance'
                 })
-                print("❌ MEDIUM: forward_test_validation table missing")
+                print("[MEDIUM] forward_test_validation table missing")
         
         if not issues:
-            print("✅ No critical data integrity issues found")
+            print("[OK] No critical data integrity issues found")
         
         return issues
     
-    def generate_report(self, output_file: str = "genomic_verification_report.json"):
+    def generate_report(self, output_file: str = "genomic_verification_report.json", include_baby: bool = True):
         """Generate comprehensive verification report"""
         
         self.connect_all()
@@ -349,24 +523,46 @@ class GenomicAuditVerifier:
             report = {
                 'generated_at': datetime.now(timezone.utc).isoformat(),
                 'gp_verification': [asdict(r) for r in self.verify_gp_strategies()],
+                'baby_strategies_verification': [asdict(r) for r in self.verify_baby_strategies()] if include_baby else [],
                 'freshpicks_verification': self.verify_freshpicks(),
                 'data_integrity_issues': self.check_data_integrity(),
             }
             
             # Calculate summary stats
             gp_results = report['gp_verification']
+            baby_results = report['baby_strategies_verification']
+            
+            summary = {
+                'total_strategies': len(gp_results) + len(baby_results),
+            }
+            
             if gp_results:
-                validated = sum(1 for r in gp_results if r['status'] == 'VALIDATED')
-                degraded = sum(1 for r in gp_results if r['status'] == 'DEGRADED')
-                untracked = sum(1 for r in gp_results if r['status'] == 'NOT_TRACKED')
+                gp_validated = sum(1 for r in gp_results if r['status'] == 'VALIDATED')
+                gp_degraded = sum(1 for r in gp_results if r['status'] == 'DEGRADED')
+                gp_untracked = sum(1 for r in gp_results if r['status'] == 'NOT_TRACKED')
                 
-                report['summary'] = {
-                    'total_gp_strategies': len(gp_results),
-                    'validated': validated,
-                    'degraded': degraded,
-                    'untracked': untracked,
-                    'validation_rate': (validated / len(gp_results) * 100) if gp_results else 0
+                summary['gp_strategies'] = {
+                    'total': len(gp_results),
+                    'validated': gp_validated,
+                    'degraded': gp_degraded,
+                    'untracked': gp_untracked,
+                    'validation_rate': (gp_validated / len(gp_results) * 100) if gp_results else 0
                 }
+            
+            if baby_results:
+                baby_validated = sum(1 for r in baby_results if r['status'] == 'VALIDATED')
+                baby_import_errors = sum(1 for r in baby_results if 'IMPORT' in r['status'] or 'ERROR' in r['status'])
+                baby_not_tracked = sum(1 for r in baby_results if r['status'] in ('NOT_TRACKED', 'INSUFFICIENT_DATA'))
+                
+                summary['baby_strategies'] = {
+                    'total': len(baby_results),
+                    'validated': baby_validated,
+                    'import_errors': baby_import_errors,
+                    'not_tracked': baby_not_tracked,
+                    'ready_rate': ((len(baby_results) - baby_import_errors) / len(baby_results) * 100) if baby_results else 0
+                }
+            
+            report['summary'] = summary
             
             # Save report
             output_path = PROJECT_ROOT / output_file
@@ -387,19 +583,25 @@ def main():
     parser = argparse.ArgumentParser(description="Genomic & FreshPicks Audit Verifier")
     parser.add_argument("--full-check", action="store_true", help="Run full verification")
     parser.add_argument("--gp-verify", action="store_true", help="Verify GP strategies only")
+    parser.add_argument("--baby-verify", action="store_true", help="Verify Baby Strategies only")
     parser.add_argument("--freshpicks-verify", action="store_true", help="Verify FreshPicks only")
     parser.add_argument("--integrity-check", action="store_true", help="Check data integrity only")
     parser.add_argument("--output", default="genomic_verification_report.json", help="Output file")
+    parser.add_argument("--no-baby", action="store_true", help="Exclude baby strategies from full check")
     
     args = parser.parse_args()
     
     verifier = GenomicAuditVerifier()
     
-    if args.full_check or (not args.gp_verify and not args.freshpicks_verify and not args.integrity_check):
-        verifier.generate_report(args.output)
+    if args.full_check or (not args.gp_verify and not args.freshpicks_verify and not args.integrity_check and not args.baby_verify):
+        verifier.generate_report(args.output, include_baby=not args.no_baby)
     elif args.gp_verify:
         verifier.connect_all()
         verifier.verify_gp_strategies()
+        verifier.close_all()
+    elif args.baby_verify:
+        verifier.connect_all()
+        verifier.verify_baby_strategies()
         verifier.close_all()
     elif args.freshpicks_verify:
         verifier.connect_all()
