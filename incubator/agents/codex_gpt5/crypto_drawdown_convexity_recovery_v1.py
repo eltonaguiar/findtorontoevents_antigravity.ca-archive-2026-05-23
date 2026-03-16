@@ -35,7 +35,8 @@ class CryptoDrawdownConvexityRecoveryStrategy:
         self.deep_dd = self.params.get("deep_dd", -0.12)
         self.atr_period = self.params.get("atr_period", 14)
         self.volume_window = self.params.get("volume_window", 20)
-        self.tp_atr_mult = self.params.get("tp_atr_mult", 2.4)
+        # R:R widened 2026-03-16: was 2.4, now 3.0 (target R:R >= 2.0; was 1.78, now 2.22)
+        self.tp_atr_mult = self.params.get("tp_atr_mult", 3.0)
         self.sl_atr_mult = self.params.get("sl_atr_mult", 1.35)
 
     def generate_signals(self, data: pd.DataFrame, symbol: str = "BTCUSDT") -> List[Signal]:

@@ -31,7 +31,8 @@ class KeltnerCompressionExpansionXRPStrategy:
         self.atr_period = self.params.get("atr_period", 20)
         self.channel_mult = self.params.get("channel_mult", 1.9)
         self.comp_window = self.params.get("comp_window", 80)
-        self.tp_atr_mult = self.params.get("tp_atr_mult", 2.4)
+        # R:R widened 2026-03-16: was 2.4, now 3.0 (target R:R >= 2.0; was 1.85, now 2.31)
+        self.tp_atr_mult = self.params.get("tp_atr_mult", 3.0)
         self.sl_atr_mult = self.params.get("sl_atr_mult", 1.3)
         self.min_bars = 120
 

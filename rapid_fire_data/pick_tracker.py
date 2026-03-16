@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Rapid Fire pick lifecycle tracker — checks TP/SL/time exits with multi-source failover."""
+"""Rapid Fire pick lifecycle tracker — checks TP/SL/time exits with multi-source failover.
+
+# ATR Trailing Stop (added 2026-03-16):
+# Activation: +1.5% unrealized PnL
+# Trail distance: 1.5x ATR (or 2% fallback)
+# Purpose: Capture 15-30% more profit in trends per Kimi research
+"""
 import json, os, sys, urllib.request, urllib.error
 from datetime import datetime, timezone
 
@@ -9,6 +15,11 @@ CLOSED_FILE = os.path.join(DIR, "closed_picks.json")
 MAX_HOLD_HOURS = 24
 STABLECOIN_SYMBOLS = {"USDCUSDT", "USDTUSDC", "USD1USDT", "USDTUSD1", "USDCUSD1"}
 _UA = {"User-Agent": "pick-tracker/1.0"}
+
+# ATR trailing stop constants
+TRAIL_ACTIVATION_PCT = 1.5   # Activate trailing stop at +1.5% unrealized PnL
+TRAIL_ATR_MULT = 1.5         # Trail distance = 1.5x ATR
+TRAIL_FALLBACK_PCT = 0.02    # 2% of price if ATR unavailable
 
 # CoinGecko ID mapping for symbols without direct exchange API support
 _CG_MAP = {
@@ -182,6 +193,103 @@ def parse_time(ts_str):
             continue
     return datetime.now(timezone.utc)
 
+def _fetch_atr(symbol, period=14):
+    """Fetch ATR from Binance hourly klines. Returns absolute ATR value or None."""
+    for host in ("api.binance.com", "api1.binance.com", "data-api.binance.vision", "api.binance.us"):
+        try:
+            url = f"https://{host}/api/v3/klines?symbol={symbol}&interval=1h&limit={period + 1}"
+            data = _http_json(url, timeout=5)
+            if not data or len(data) < period + 1:
+                continue
+            trs = []
+            for i in range(1, len(data)):
+                high, low, prev_close = float(data[i][2]), float(data[i][3]), float(data[i - 1][4])
+                trs.append(max(high - low, abs(high - prev_close), abs(low - prev_close)))
+            return sum(trs[-period:]) / period
+        except Exception:
+            continue
+    return None
+
+
+def update_trailing_stop(pick, current_price):
+    """Update ATR trailing stop for a pick. Modifies pick in-place.
+
+    Returns 'TRAIL_SL' if trailing SL was hit, else None.
+    """
+    direction = pick.get("direction", "LONG").upper()
+    entry = pick.get("entry_price", 0)
+    if not entry:
+        return None
+
+    # Calculate unrealized PnL
+    if direction == "LONG":
+        pnl_pct = (current_price - entry) / entry * 100
+    else:
+        pnl_pct = (entry - current_price) / entry * 100
+
+    # Track peak price
+    peak = pick.get("_trail_peak_price", current_price)
+    if direction == "LONG":
+        peak = max(peak, current_price)
+    else:
+        peak = min(peak, current_price)
+    pick["_trail_peak_price"] = peak
+
+    # Check activation threshold
+    if pnl_pct < TRAIL_ACTIVATION_PCT and not pick.get("_trail_active"):
+        return None
+
+    # Activate trailing stop if not already active
+    if not pick.get("_trail_active"):
+        symbol = pick.get("symbol", "")
+        atr = _fetch_atr(symbol)
+        if atr and atr > 0:
+            trail_dist = TRAIL_ATR_MULT * atr
+            method = "ATR_1.5x_dynamic"
+        else:
+            trail_dist = TRAIL_FALLBACK_PCT * current_price
+            method = "pct_2_fallback"
+        pick["_trail_active"] = True
+        pick["_trail_dist"] = trail_dist
+        pick["_trail_metadata"] = {
+            "method": method,
+            "atr": round(atr, 6) if atr else 0,
+            "trail_dist": round(trail_dist, 6),
+            "activation_pnl_pct": round(pnl_pct, 2),
+        }
+        print(f"  TRAIL_ACTIVATED {pick.get('symbol')} dist={trail_dist:.6f} method={method}")
+
+    trail_dist = pick.get("_trail_dist", TRAIL_FALLBACK_PCT * current_price)
+    orig_sl = pick.get("sl_price") or pick.get("stop_loss")
+
+    # Compute new trailing SL
+    if direction == "LONG":
+        trail_sl = peak - trail_dist
+        if orig_sl:
+            trail_sl = max(trail_sl, orig_sl)
+        # Check if trail SL hit
+        if current_price <= trail_sl:
+            pick["_trail_exit_peak_pnl"] = round((peak - entry) / entry * 100, 2)
+            pick["_trail_exit_actual_pnl"] = round((current_price - entry) / entry * 100, 2)
+            return "TRAIL_SL"
+        # Ratchet SL upward
+        pick["sl_price"] = round(trail_sl, 8)
+    else:  # SHORT
+        trail_sl = peak + trail_dist
+        if orig_sl:
+            trail_sl = min(trail_sl, orig_sl)
+        # Check if trail SL hit
+        if current_price >= trail_sl:
+            pick["_trail_exit_peak_pnl"] = round((entry - peak) / entry * 100, 2)
+            pick["_trail_exit_actual_pnl"] = round((entry - current_price) / entry * 100, 2)
+            return "TRAIL_SL"
+        # Ratchet SL downward
+        pick["sl_price"] = round(trail_sl, 8)
+
+    pick["peak_pnl_pct"] = round(max(pnl_pct, pick.get("peak_pnl_pct", 0)), 2)
+    return None
+
+
 def check_tp_sl(pick, current_price):
     direction = pick.get("direction", "LONG").upper()
     entry = pick.get("entry_price", 0)
@@ -254,6 +362,20 @@ def main():
         current_price = prices.get(symbol)
         if current_price is None:
             still_active.append(pick)
+            continue
+        # ATR trailing stop check (before fixed TP/SL)
+        trail_result = update_trailing_stop(pick, current_price)
+        if trail_result == "TRAIL_SL":
+            entry = pick.get("entry_price", 0)
+            d = pick.get("direction", "LONG").upper()
+            pnl = round(((current_price - entry) / entry * 100) * (1 if d == "LONG" else -1), 2) if entry else 0.0
+            rec = make_closed_record(pick, "TRAIL_SL", current_price, pnl)
+            rec["peak_pnl_pct"] = pick.get("_trail_exit_peak_pnl", 0)
+            rec["trail_metadata"] = pick.get("_trail_metadata", {})
+            closed.append(rec)
+            newly_closed += 1
+            peak_pnl = pick.get("_trail_exit_peak_pnl", 0)
+            print(f"  TRAIL_SL {symbol} {pick.get('direction')} pnl={pnl:+.2f}% (peak={peak_pnl:+.2f}%)")
             continue
         result = check_tp_sl(pick, current_price)
         if result:

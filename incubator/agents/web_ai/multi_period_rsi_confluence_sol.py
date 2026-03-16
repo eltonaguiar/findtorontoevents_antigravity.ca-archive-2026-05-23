@@ -31,7 +31,8 @@ class MultiPeriodRSIConfluenceSOLStrategy:
         self.rsi_short_th = self.params.get("rsi_short_th", 32)
         self.rsi_long_th = self.params.get("rsi_long_th", 37)
         self.atr_period = self.params.get("atr_period", 14)
-        self.tp_atr = self.params.get("tp_atr", 2.5)
+        # R:R widened 2026-03-16: was 2.5, now 3.0 (target R:R >= 2.0; was 1.92, now 2.31)
+        self.tp_atr = self.params.get("tp_atr", 3.0)
         self.sl_atr = self.params.get("sl_atr", 1.3)
 
     def generate_signals(self, data: pd.DataFrame, symbol: str = "SOLUSDT") -> List[Signal]:

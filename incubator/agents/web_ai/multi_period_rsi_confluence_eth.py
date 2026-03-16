@@ -31,7 +31,8 @@ class MultiPeriodRSIConfluenceETHStrategy:
         self.rsi_short_th = self.params.get("rsi_short_th", 33)
         self.rsi_long_th = self.params.get("rsi_long_th", 38)
         self.atr_period = self.params.get("atr_period", 14)
-        self.tp_atr = self.params.get("tp_atr", 2.2)
+        # R:R widened 2026-03-16: was 2.2, now 3.0 (target R:R >= 2.0; was 1.57, now 2.14)
+        self.tp_atr = self.params.get("tp_atr", 3.0)
         self.sl_atr = self.params.get("sl_atr", 1.4)
 
     def generate_signals(self, data: pd.DataFrame, symbol: str = "ETHUSDT") -> List[Signal]:

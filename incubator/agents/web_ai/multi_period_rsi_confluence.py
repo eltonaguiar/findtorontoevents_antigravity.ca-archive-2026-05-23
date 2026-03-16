@@ -44,7 +44,8 @@ class MultiPeriodRSIConfluenceStrategy:
         self.rsi_short_th = self.params.get('rsi_short_th', 35)
         self.rsi_long_th = self.params.get('rsi_long_th', 40)
         self.atr_period = self.params.get('atr_period', 14)
-        self.tp_atr = self.params.get('tp_atr', 2.0)
+        # R:R widened 2026-03-16: was 2.0, now 3.2 (target R:R >= 2.0; was 1.33, now 2.13)
+        self.tp_atr = self.params.get('tp_atr', 3.2)
         self.sl_atr = self.params.get('sl_atr', 1.5)
 
     def generate_signals(self, data: pd.DataFrame, symbol: str = "BTCUSDT") -> List[Signal]:
