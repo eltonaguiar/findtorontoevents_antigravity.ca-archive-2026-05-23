@@ -1221,13 +1221,16 @@
         }
 
         function scColor(s) {
-            return s >= 55 ? 'var(--green)' : s >= 45 ? 'var(--amber)' : 'var(--text2)';
+            return s >= 45 ? 'var(--green)' : s >= 30 ? 'var(--amber)' : 'var(--text2)';
         }
 
         function getConfidence(score, sigCount) {
-            if (score >= 55 && sigCount >= 4) return { label: 'HIGH', cls: 'conf-high', pct: Math.min(85, 50 + score * 0.5) };
-            if (score >= 45 && sigCount >= 3) return { label: 'MEDIUM', cls: 'conf-med', pct: Math.min(65, 30 + score * 0.5) };
-            return { label: 'LOW', cls: 'conf-low', pct: Math.min(40, 10 + score * 0.4) };
+            // Composite: score contributes 70%, signal diversity 30%
+            var sigBoost = Math.min(sigCount * 8, 30);
+            var composite = score * 0.7 + sigBoost;
+            if (composite >= 50 || (score >= 55 && sigCount >= 2)) return { label: 'HIGH', cls: 'conf-high', pct: Math.min(92, 55 + composite * 0.5) };
+            if (composite >= 35 || (score >= 40 && sigCount >= 1)) return { label: 'MEDIUM', cls: 'conf-med', pct: Math.min(72, 35 + composite * 0.5) };
+            return { label: 'LOW', cls: 'conf-low', pct: Math.min(40, 10 + composite * 0.4) };
         }
 
         function calcPerfScore(sc) {
@@ -1340,11 +1343,29 @@
                 ab.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--text3);padding:24px">No active picks. Next scan in &lt; 4h.</td></tr>';
             } else {
                 var rows = [];
-                picks.sort(function (a, b) { return (b.score || b.gainer_score || 0) - (a.score || a.gainer_score || 0); });
+                function extractScore(p) {
+                    if (p.score) return p.score;
+                    if (p.gainer_score) return p.gainer_score;
+                    if (p.pump_probability) return Math.round(p.pump_probability * 100);
+                    if (p.confidence_score) return Math.round(p.confidence_score * 100);
+                    if (p.ml_probability) return Math.round(p.ml_probability * 100);
+                    return 0;
+                }
+                picks.sort(function (a, b) { return extractScore(b) - extractScore(a); });
                 for (var i = 0; i < picks.length; i++) {
                     var p = picks[i];
-                    var score = p.score || p.gainer_score || 0;
-                    var sigs = p.signals || [];
+                    var score = extractScore(p);
+                    var sigs = (p.signals || []).slice();
+                    // Enrich signal count from structured data fields
+                    var bv = p.backtest_validation;
+                    if (bv && bv.backtest_win_rate > 0.5 && bv.backtest_n_trades >= 30) sigs.push('BACKTEST_VALIDATED');
+                    if (bv && bv.backtest_sharpe > 1.0) sigs.push('HIGH_SHARPE');
+                    if (bv && bv.backtest_profit_factor > 1.5) sigs.push('PROFIT_FACTOR_STRONG');
+                    if (p.htf_alignment >= 3) sigs.push('HTF_ALIGNED');
+                    if (p.rr_ratio >= 2.0) sigs.push('GOOD_RR');
+                    if (p.fear_greed && p.fear_greed <= 25) sigs.push('EXTREME_FEAR_BUY');
+                    if (p.safety_score >= 80) sigs.push('SAFETY_PASS');
+                    if (p.pump_probability > 0.4) sigs.push('PUMP_PROB_ELEVATED');
                     var conf = getConfidence(score, sigs.length);
                     var u = p.unrealized_pnl || p.unrealized || 0;
                     var cls = u > 0 ? 'pnl-pos' : u < 0 ? 'pnl-neg' : '';
@@ -1398,7 +1419,7 @@
                         '<td class="mono">' + fmtPrice(entryP) + '</td>' +
                         '<td class="mono">' + fmtPrice(exitP) + '</td>' +
                         '<td class="mono ' + (hpnl >= 0 ? 'pnl-pos' : 'pnl-neg') + '">' + (hpnl >= 0 ? '+' : '') + fmt(hpnl) + '%</td>' +
-                        '<td class="mono" style="color:' + scColor(h.gainer_score || 0) + '">' + (h.gainer_score || '\u2014') + '</td>' +
+                        '<td class="mono" style="color:' + scColor(extractScore(h)) + '">' + (extractScore(h) || '\u2014') + '</td>' +
                         '<td style="color:var(--text3);font-size:11px">' + fmtEST(pickedAt) + '</td>' +
                         '<td style="color:var(--text3);font-size:11px">' + fmtEST(resolvedAt) + '</td>' +
                         '</tr>');
