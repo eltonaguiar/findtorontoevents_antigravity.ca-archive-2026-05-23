@@ -5392,11 +5392,104 @@ function renderPerformance() {
   s6Html += '<div id="param-analysis-content"></div>';
   s6Html += '</div>';
 
+  // ── S7: Regime Validation (Mercury's Checklist) ──
+  const rv = D.regime_validation || {};
+  const mc = rv.mercury_checks || {};
+  const rwb = rv.regime_wr_breakdown || {};
+  const au = rv.alignment_uplift || {};
+  const dc = rv.data_coverage || {};
+  const arc = rv.active_regime_composition || {};
+
+  let s7Html = '<div class="perf-section"><h3>Regime Validation (Mercury\'s Checklist)</h3>';
+  s7Html += '<p style="font-size:12px;color:var(--text-dim);margin-bottom:12px">Validates whether the regime meta-router is improving trade selection. Three automated checks from Mercury\'s validation framework.</p>';
+
+  const stt = mc.signal_to_trade_ratio || {};
+  const rwr = mc.regime_specific_wr || {};
+  const mdd = mc.max_dd_reduction || {};
+
+  function checkBadge(pass_val) {
+    if (pass_val === true) return '<span style="color:#22c55e;font-weight:700">PASS</span>';
+    if (pass_val === false) return '<span style="color:#ef4444;font-weight:700">FAIL</span>';
+    return '<span style="color:#f59e0b;font-weight:700">PENDING</span>';
+  }
+
+  s7Html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-bottom:16px">';
+
+  // Check 1: Signal-to-Trade Ratio
+  s7Html += '<div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:14px">';
+  s7Html += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><strong style="font-size:13px">1. Signal-to-Trade Ratio</strong>' + checkBadge(stt.pass) + '</div>';
+  s7Html += '<div style="font-size:12px;color:var(--text-dim);margin-bottom:6px">' + (stt.description || 'Signal reduction ~30%, WR uplift >=5pp') + '</div>';
+  s7Html += '<div style="font-size:12px">Misaligned (filtered): <strong>' + fmt(stt.misaligned_pct||0) + '%</strong> (target ~' + fmt(stt.target_pct||30) + '%)</div>';
+  s7Html += '<div style="font-size:12px">Aligned WR: <strong style="color:var(--green)">' + fmt(stt.aligned_wr||0) + '%</strong> vs Misaligned WR: <strong style="color:var(--red)">' + fmt(stt.misaligned_wr||0) + '%</strong></div>';
+  s7Html += '<div style="font-size:12px">WR Uplift: <strong style="color:' + ((stt.wr_improvement_pp||0)>=5?'var(--green)':'var(--red)') + '">' + (stt.wr_improvement_pp != null ? (stt.wr_improvement_pp>=0?'+':'') + fmt(stt.wr_improvement_pp) + 'pp' : 'N/A') + '</strong> (target >=5pp)</div>';
+  s7Html += '</div>';
+
+  // Check 2: Regime-Specific WR
+  s7Html += '<div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:14px">';
+  s7Html += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><strong style="font-size:13px">2. Regime-Specific WR</strong>';
+  const rsPasses = [rwr.ranging_pass, rwr.high_vol_pass].filter(function(v) { return v !== null && v !== undefined; });
+  const rsAllPass = rsPasses.length > 0 && rsPasses.every(function(v) { return v === true; });
+  s7Html += (rsPasses.length > 0 ? checkBadge(rsAllPass) : checkBadge(null)) + '</div>';
+  s7Html += '<div style="font-size:12px;color:var(--text-dim);margin-bottom:6px">' + (rwr.description || 'RANGING >55%, HIGH_VOL >50%') + '</div>';
+  s7Html += '<div style="font-size:12px">RANGING WR: <strong style="color:' + ((rwr.ranging_wr||0)>55?'var(--green)':'var(--red)') + '">' + fmt(rwr.ranging_wr||0) + '%</strong> (' + (rwr.ranging_trades||0) + ' trades, target >55%)</div>';
+  s7Html += '<div style="font-size:12px">HIGH_VOL WR: <strong style="color:' + ((rwr.high_vol_wr||0)>50?'var(--green)':'var(--red)') + '">' + fmt(rwr.high_vol_wr||0) + '%</strong> (' + (rwr.high_vol_trades||0) + ' trades, target >50%)</div>';
+  s7Html += '</div>';
+
+  // Check 3: Max-DD Reduction
+  s7Html += '<div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:14px">';
+  s7Html += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><strong style="font-size:13px">3. Max-DD Reduction</strong>' + checkBadge(null) + '</div>';
+  s7Html += '<div style="font-size:12px;color:var(--text-dim);margin-bottom:6px">' + (mdd.description || 'Rolling 30d DD should shrink >=15%') + '</div>';
+  s7Html += '<div style="font-size:12px;color:var(--text-dim)">' + (mdd.note || 'Requires rolling 30-day time series data') + '</div>';
+  s7Html += '</div>';
+
+  s7Html += '</div>';
+
+  // Regime WR Breakdown Table
+  s7Html += '<h4 style="font-size:13px;margin:16px 0 8px">Regime WR Breakdown</h4>';
+  s7Html += '<div style="overflow-x:auto"><table class="data-table"><thead><tr>';
+  s7Html += '<th>Regime</th><th class="num">Trades</th><th class="num">Wins</th><th class="num">Losses</th><th class="num">Win Rate</th>';
+  s7Html += '</tr></thead><tbody>';
+  var regimeOrder = ['TRENDING_UP','TRENDING_DOWN','RANGING','HIGH_VOLATILITY','CRASH'];
+  var regimeLabels = {'TRENDING_UP':'Trending Up','TRENDING_DOWN':'Trending Down','RANGING':'Ranging','HIGH_VOLATILITY':'High Volatility','CRASH':'Crash'};
+  var regimeColors = {'TRENDING_UP':'#22c55e','TRENDING_DOWN':'#ef4444','RANGING':'#f59e0b','HIGH_VOLATILITY':'#a78bfa','CRASH':'#dc2626'};
+  regimeOrder.forEach(function(r) {
+    var d = rwb[r] || {total:0,wins:0,losses:0,win_rate:0};
+    s7Html += '<tr><td><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:' + regimeColors[r] + ';margin-right:6px"></span>' + regimeLabels[r] + '</td>';
+    s7Html += '<td class="num">' + d.total + '</td><td class="num">' + d.wins + '</td><td class="num">' + d.losses + '</td>';
+    s7Html += '<td class="num" style="color:' + (d.win_rate>50?'var(--green)':'var(--red)') + ';font-weight:600">' + (d.total > 0 ? fmt(d.win_rate) + '%' : '\u2014') + '</td></tr>';
+  });
+  s7Html += '</tbody></table></div>';
+
+  // Alignment Uplift
+  s7Html += '<h4 style="font-size:13px;margin:16px 0 8px">Alignment Uplift</h4>';
+  s7Html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:12px">';
+  s7Html += '<div style="background:var(--card);border:1px solid var(--border);border-radius:6px;padding:10px;text-align:center"><div style="font-size:11px;color:var(--text-dim)">Aligned WR</div><div style="font-size:20px;font-weight:700;color:var(--green)">' + (au.aligned_trades > 0 ? fmt(au.aligned_wr) + '%' : '\u2014') + '</div><div style="font-size:11px;color:var(--text-dim)">' + (au.aligned_trades||0) + ' trades</div></div>';
+  s7Html += '<div style="background:var(--card);border:1px solid var(--border);border-radius:6px;padding:10px;text-align:center"><div style="font-size:11px;color:var(--text-dim)">Misaligned WR</div><div style="font-size:20px;font-weight:700;color:var(--red)">' + (au.misaligned_trades > 0 ? fmt(au.misaligned_wr) + '%' : '\u2014') + '</div><div style="font-size:11px;color:var(--text-dim)">' + (au.misaligned_trades||0) + ' trades</div></div>';
+  s7Html += '<div style="background:var(--card);border:1px solid var(--border);border-radius:6px;padding:10px;text-align:center"><div style="font-size:11px;color:var(--text-dim)">Neutral WR</div><div style="font-size:20px;font-weight:700;color:var(--yellow)">' + (au.neutral_trades > 0 ? fmt(au.neutral_wr) + '%' : '\u2014') + '</div><div style="font-size:11px;color:var(--text-dim)">' + (au.neutral_trades||0) + ' trades</div></div>';
+  s7Html += '<div style="background:var(--card);border:1px solid var(--border);border-radius:6px;padding:10px;text-align:center"><div style="font-size:11px;color:var(--text-dim)">Uplift (aligned - misaligned)</div><div style="font-size:20px;font-weight:700;color:' + ((au.uplift_pp||0)>=0?'var(--green)':'var(--red)') + '">' + (au.uplift_pp != null ? (au.uplift_pp>=0?'+':'') + fmt(au.uplift_pp) + 'pp' : '\u2014') + '</div><div style="font-size:11px;color:var(--text-dim)">target >=5pp</div></div>';
+  s7Html += '</div>';
+
+  // Signal Reduction & Data Coverage
+  s7Html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px">';
+  s7Html += '<div style="background:var(--card);border:1px solid var(--border);border-radius:6px;padding:12px"><h4 style="font-size:12px;margin-bottom:6px">Active Pick Regime Composition</h4>';
+  s7Html += '<div style="font-size:12px">Total active: <strong>' + (arc.total||0) + '</strong></div>';
+  s7Html += '<div style="font-size:12px">With regime data: <strong>' + (arc.with_regime_data||0) + '</strong></div>';
+  s7Html += '<div style="font-size:12px">Aligned: <strong style="color:var(--green)">' + (arc.aligned||0) + '</strong> | Misaligned: <strong style="color:var(--red)">' + (arc.misaligned||0) + '</strong> | Neutral: <strong>' + (arc.neutral||0) + '</strong></div>';
+  s7Html += '<div style="font-size:12px;margin-top:4px">Signal reduction: <strong>' + fmt(rv.signal_reduction_pct||0) + '%</strong> misaligned (penalized -30% conf)</div></div>';
+  s7Html += '<div style="background:var(--card);border:1px solid var(--border);border-radius:6px;padding:12px"><h4 style="font-size:12px;margin-bottom:6px">Data Coverage</h4>';
+  s7Html += '<div style="font-size:12px">Closed with regime: <strong>' + (dc.closed_with_regime||0) + '</strong>/' + (dc.closed_total||0) + ' (<strong>' + fmt(dc.coverage_pct||0) + '%</strong>)</div>';
+  s7Html += '<div style="font-size:12px">Closed with alignment: <strong>' + (dc.closed_with_alignment||0) + '</strong>/' + (dc.closed_total||0) + ' (<strong>' + fmt(dc.alignment_coverage_pct||0) + '%</strong>)</div>';
+  if (dc.enrichment_note) {
+    s7Html += '<div style="font-size:11px;color:var(--yellow);margin-top:6px">' + dc.enrichment_note + '</div>';
+  }
+  s7Html += '</div></div>';
+  s7Html += '</div>';
+
   const blueprintBtn = '<div style="margin:0 0 16px;display:flex;gap:12px;align-items:center;">' +
     '<a href="trading_blueprint.html" target="_blank" style="display:inline-flex;align-items:center;gap:8px;padding:10px 20px;background:linear-gradient(135deg,#06b6d4,#a78bfa);color:#fff;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px;">' +
     '\ud83d\udcca Open Crypto Trading Blueprint</a>' +
     '<span style="color:var(--text-dim);font-size:12px;">Full system analysis for AI/human review — strategy breakdowns, BT vs FWD, simulated optimal portfolios, reviewer questions</span></div>';
-  el('tab-performance').innerHTML = blueprintBtn + s1Html + s2Html + s3Html + s4Html + s5Html + s6Html;
+  el('tab-performance').innerHTML = blueprintBtn + s1Html + s2Html + s3Html + s4Html + s5Html + s6Html + s7Html;
 
   // ── Wire up Super Parameter Analysis ──
   function renderParamAnalysis(filteredClosed) {
