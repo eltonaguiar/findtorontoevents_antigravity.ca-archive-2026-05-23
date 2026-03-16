@@ -1525,20 +1525,49 @@ def aggregate() -> List[Dict]:
         else:
             _cons_tier = "MODERATE"
 
-        # Extract entry/tp/sl — try best pick first, then scan all picks for non-zero values
-        def _find_field(picks, *keys):
-            """Find first non-zero value for field across all picks."""
+        # Extract entry/tp/sl — use MOST RECENT pick's price (not first-found)
+        # Stale picks (>48h) had wildly wrong entry prices (e.g., BTC $65K when actually $73K)
+        def _find_field_recent(picks, *keys):
+            """Find value from the most recently timestamped pick with non-zero value."""
+            candidates = []
             for p in picks:
                 for k in keys:
                     v = p.get(k)
                     if v and float(v) > 0:
-                        return float(v)
-            return 0
+                        ts = p.get("timestamp", p.get("generated_at", ""))
+                        candidates.append((ts, float(v)))
+                        break
+            if not candidates:
+                return 0
+            # Sort by timestamp descending — most recent first
+            candidates.sort(key=lambda x: x[0] if x[0] else "", reverse=True)
+            return candidates[0][1]
 
         _all_dir_picks = [p for _, _, p, *_ in scored]
-        _entry = _find_field(_all_dir_picks, "entry", "entry_price", "entryPrice", "price")
-        _tp = _find_field(_all_dir_picks, "tp", "take_profit", "tp_price", "targetPrice", "target_price", "tp1_price", "tp_price_1_5")
-        _sl = _find_field(_all_dir_picks, "sl", "stop_loss", "sl_price", "stopPrice", "stop_price")
+        # Filter out stale picks (>48h old) for entry price calculation
+        _fresh_dir_picks = []
+        for p in _all_dir_picks:
+            ts = p.get("timestamp", p.get("generated_at", ""))
+            if ts:
+                try:
+                    from datetime import datetime, timezone
+                    ts_str = str(ts).strip()
+                    if ts_str.endswith("Z"):
+                        ts_str = ts_str[:-1] + "+00:00"
+                    pick_time = datetime.fromisoformat(ts_str)
+                    if pick_time.tzinfo is None:
+                        pick_time = pick_time.replace(tzinfo=timezone.utc)
+                    age_h = (datetime.now(timezone.utc) - pick_time).total_seconds() / 3600
+                    if age_h <= 48:
+                        _fresh_dir_picks.append(p)
+                        continue
+                except Exception:
+                    pass
+            _fresh_dir_picks.append(p)  # keep if can't parse timestamp
+        _pick_pool = _fresh_dir_picks if _fresh_dir_picks else _all_dir_picks
+        _entry = _find_field_recent(_pick_pool, "entry", "entry_price", "entryPrice", "price")
+        _tp = _find_field_recent(_pick_pool, "tp", "take_profit", "tp_price", "targetPrice", "target_price", "tp1_price", "tp_price_1_5")
+        _sl = _find_field_recent(_pick_pool, "sl", "stop_loss", "sl_price", "stopPrice", "stop_price")
 
         unified = {
             "symbol": symbol,
@@ -1562,7 +1591,8 @@ def aggregate() -> List[Dict]:
         if _hier_regime_info:
             unified["hierarchical_regime"] = _hier_regime_info
 
-        # Fix 2: Entry price sanity check — reject outlier entry vs. other systems' entries
+        # Fix 2: Entry price sanity check — reject outlier entry vs. RECENT systems' entries
+        # Tightened from 10% to 5% after BTC showed $65K entry when price was $73K (9% off, slipped through)
         _entry_val = unified.get("entry", 0)
         if _entry_val > 0:
             other_entries = [
@@ -1573,9 +1603,9 @@ def aggregate() -> List[Dict]:
             if len(other_entries) >= 2:
                 _sorted_entries = sorted(other_entries)
                 median_entry = _sorted_entries[len(_sorted_entries) // 2]
-                if median_entry > 0 and abs(_entry_val - median_entry) / median_entry > 0.10:
+                if median_entry > 0 and abs(_entry_val - median_entry) / median_entry > 0.05:
                     unified["entry"] = median_entry
-                    print(f"  [ENTRY SANITY] {symbol}: corrected entry from {_entry_val:.4f} to median {median_entry:.4f}")
+                    print(f"  [ENTRY SANITY] {symbol}: corrected entry from {_entry_val:.4f} to median {median_entry:.4f} (>5% drift)")
 
         # ── Beta Confluence Score ──
         if _beta_scorer_inst is not None and _beta_market_ctx is not None:
