@@ -25,8 +25,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 4
     concurrency:
-      group: asterdex-paper-trading
-      cancel-in-progress: false
+      group: asterdex-paper-trading-${{ github.event_name }}
+      cancel-in-progress: ${{ github.event_name == 'push' }}
 
     steps:
       - name: Checkout repository

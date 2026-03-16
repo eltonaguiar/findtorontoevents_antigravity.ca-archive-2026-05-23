@@ -22,8 +22,8 @@ on:
         type: boolean
 
 concurrency:
-  group: fast-variants-master
-  cancel-in-progress: false  # Allow parallel runs
+  group: fast-variants-master-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 permissions:
   contents: write

@@ -7,8 +7,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: superpowers-ensemble
-  cancel-in-progress: false
+  group: superpowers-ensemble-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 permissions:
   contents: write
