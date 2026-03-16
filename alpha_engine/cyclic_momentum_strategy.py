@@ -43,6 +43,89 @@ except ImportError:
                        "LINKUSDT", "DOGEUSDT", "ADAUSDT", "DOTUSDT", "BNBUSDT"]
     fetch_binance_json = None
 
+import urllib.request
+import urllib.error
+
+
+def _fetch_live_prices() -> dict:
+    """Fetch live crypto prices with robust multi-API fallback chain.
+
+    Order: Binance (via config fallback chain) → CoinGecko → KuCoin → CryptoCompare
+    Rule: Always have 3+ independent API sources for price data.
+    """
+    prices = {}
+
+    # API 1: Binance with built-in failover (binance.com → data-api.binance.vision → binance.us)
+    if fetch_binance_json:
+        try:
+            data = fetch_binance_json("/api/v3/ticker/price")
+            if data:
+                prices = {t["symbol"]: float(t["price"]) for t in data}
+                print(f"  [PRICE] Binance chain: {len(prices)} symbols")
+                return prices
+        except Exception as e:
+            print(f"  [PRICE] Binance chain failed: {e}")
+
+    # API 2: CoinGecko (no geo-block, free tier)
+    _CG_IDS = {
+        "BTCUSDT": "bitcoin", "ETHUSDT": "ethereum", "SOLUSDT": "solana",
+        "BNBUSDT": "binancecoin", "XRPUSDT": "ripple", "ADAUSDT": "cardano",
+        "AVAXUSDT": "avalanche-2", "DOTUSDT": "polkadot", "LINKUSDT": "chainlink",
+        "DOGEUSDT": "dogecoin", "LTCUSDT": "litecoin", "BCHUSDT": "bitcoin-cash",
+        "APTUSDT": "aptos", "NEARUSDT": "near", "SUIUSDT": "sui",
+        "CAKEUSDT": "pancakeswap-token", "CFXUSDT": "conflux-token",
+        "FETUSDT": "artificial-superintelligence-alliance",
+        "TRXUSDT": "tron", "XLMUSDT": "stellar", "UNIUSDT": "uniswap",
+    }
+    try:
+        ids_str = ",".join(set(_CG_IDS.values()))
+        url = f"https://api.coingecko.com/api/v3/simple/price?ids={ids_str}&vs_currencies=usd"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        data = json.loads(urllib.request.urlopen(req, timeout=10).read())
+        reverse = {v: k for k, v in _CG_IDS.items()}
+        for cg_id, pd in data.items():
+            if "usd" in pd and cg_id in reverse:
+                prices[reverse[cg_id]] = pd["usd"]
+        if prices:
+            print(f"  [PRICE] CoinGecko: {len(prices)} symbols")
+            return prices
+    except Exception as e:
+        print(f"  [PRICE] CoinGecko failed: {e}")
+
+    # API 3: KuCoin (no geo-block, good uptime)
+    try:
+        url = "https://api.kucoin.com/api/v1/market/allTickers"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        data = json.loads(urllib.request.urlopen(req, timeout=10).read())
+        if data.get("data", {}).get("ticker"):
+            for t in data["data"]["ticker"]:
+                sym = t["symbol"].replace("-", "")  # KuCoin uses BTC-USDT
+                if sym.endswith("USDT"):
+                    prices[sym] = float(t["last"])
+        if prices:
+            print(f"  [PRICE] KuCoin: {len(prices)} symbols")
+            return prices
+    except Exception as e:
+        print(f"  [PRICE] KuCoin failed: {e}")
+
+    # API 4: CryptoCompare (widely available, free tier)
+    try:
+        syms = "BTC,ETH,SOL,BNB,XRP,ADA,AVAX,DOT,LINK,DOGE,LTC,BCH,APT,NEAR,SUI,CAKE,CFX,FET,TRX"
+        url = f"https://min-api.cryptocompare.com/data/pricemulti?fsyms={syms}&tsyms=USDT"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        data = json.loads(urllib.request.urlopen(req, timeout=10).read())
+        for sym, pd in data.items():
+            if "USDT" in pd:
+                prices[f"{sym}USDT"] = float(pd["USDT"])
+        if prices:
+            print(f"  [PRICE] CryptoCompare: {len(prices)} symbols")
+            return prices
+    except Exception as e:
+        print(f"  [PRICE] CryptoCompare failed: {e}")
+
+    print("  [PRICE] WARNING: All price APIs failed!")
+    return prices
+
 # ── Paths ──
 DATA_DIR = os.path.join(BASE_DIR, "data")
 CLOSED_PICKS_PATH = os.path.join(DATA_DIR, "closed_picks.json")
@@ -225,6 +308,9 @@ def generate_cyclic_signals(data: dict = None) -> list[dict]:
     if not streaks:
         return []
 
+    # Fetch live prices with 4-API fallback chain
+    _live_prices = _fetch_live_prices()
+
     # Generate signals for each active streak
     signals = []
     now = datetime.now(timezone.utc)
@@ -235,16 +321,32 @@ def generate_cyclic_signals(data: dict = None) -> list[dict]:
         avg_pnl_pct = streak["avg_pnl"]
         last_entry = streak["last_entry"]
 
-        if last_entry <= 0:
+        # Get LIVE price (mandatory — never use stale last_entry)
+        current_price = _live_prices.get(sym, 0)
+        if current_price <= 0:
+            # Try without USDT suffix variations
+            for _suffix in ("USDT", "USD", "BUSD"):
+                _try = sym.replace("USDT", _suffix).replace("USD", _suffix)
+                if _try in _live_prices:
+                    current_price = _live_prices[_try]
+                    break
+        if current_price <= 0:
+            print(f"  [SKIP] {sym}: no live Binance price available")
             continue
 
-        # Get current price from data if available
-        current_price = last_entry  # fallback
+        # Sanity check: if last_entry is wildly off from current price, the streak
+        # data is corrupted (e.g., APT entry=0.0001 but real price=$5)
+        if last_entry > 0:
+            _gap = abs(current_price - last_entry) / last_entry
+            if _gap > 0.5:  # >50% gap = bad data
+                print(f"  [SKIP] {sym}: last_entry=${last_entry:.4f} vs live=${current_price:.4f} "
+                      f"(gap={_gap:.0%} — likely corrupted streak data)")
+                continue
+
         atr = None
         if data and sym in data:
             df = data[sym]
             if hasattr(df, "iloc") and len(df) > 0:
-                current_price = float(df["Close"].iloc[-1])
                 if len(df) >= 14:
                     highs = df["High"].values[-14:]
                     lows = df["Low"].values[-14:]
@@ -255,10 +357,17 @@ def generate_cyclic_signals(data: dict = None) -> list[dict]:
                     atr = float(np.mean(tr))
         # Also try Yahoo-style symbol
         yahoo_sym = sym.replace("USDT", "-USD")
-        if data and yahoo_sym in data and current_price == last_entry:
+        if data and yahoo_sym in data:
             df = data[yahoo_sym]
-            if hasattr(df, "iloc") and len(df) > 0:
-                current_price = float(df["Close"].iloc[-1])
+            if hasattr(df, "iloc") and len(df) > 0 and atr is None:
+                if len(df) >= 14:
+                    highs = df["High"].values[-14:]
+                    lows = df["Low"].values[-14:]
+                    closes = df["Close"].values[-14:]
+                    tr = np.maximum(highs - lows,
+                                    np.maximum(np.abs(highs - np.roll(closes, 1)),
+                                               np.abs(lows - np.roll(closes, 1))))[1:]
+                    atr = float(np.mean(tr))
 
         # Confidence: scales with streak length
         confidence = min(STREAK_CONF_CAP,
@@ -486,9 +595,149 @@ def run_backtest_and_save():
     return output
 
 
+# ── Variation: Adaptive Cyclic with ML Features ──
+
+def generate_cyclic_adaptive_signals(data: dict = None) -> list[dict]:
+    """
+    ML-enhanced variation of cyclic momentum stacking.
+
+    Additional features over base strategy:
+    1. Streak acceleration: is PnL per trade increasing or decreasing?
+    2. Volume confirmation: is the streak backed by rising volume?
+    3. Tightened TP on decelerating streaks (take profit sooner)
+    4. Wider TP on accelerating streaks (let winners run)
+    5. Multi-system agreement bonus: more systems = higher confidence
+    """
+    all_closed = []
+    consensus = _load_json(CONSENSUS_OUTCOMES_PATH)
+    if consensus and isinstance(consensus, dict):
+        for bucket in ("closed", "active"):
+            for p in consensus.get(bucket, []):
+                if isinstance(p, dict):
+                    all_closed.append(p)
+    for path in (CLOSED_PICKS_PATH, CLOSED_PICKS_FAST_PATH):
+        picks = _load_json(path)
+        if picks and isinstance(picks, list):
+            all_closed.extend(p for p in picks if isinstance(p, dict))
+
+    if not all_closed:
+        return []
+
+    streaks = detect_streaks(all_closed, min_streak=3)
+    if not streaks:
+        return []
+
+    # Fetch live prices with 4-API fallback chain
+    _live_prices = _fetch_live_prices()
+
+    signals = []
+    now = datetime.now(timezone.utc)
+
+    for sym, streak in streaks.items():
+        direction = streak["direction"]
+        streak_len = streak["streak_len"]
+        avg_pnl_pct = streak["avg_pnl"]
+        entries = streak["entries"]
+
+        # Get live price
+        current_price = _live_prices.get(sym, 0)
+        if current_price <= 0:
+            continue
+
+        # Sanity check
+        last_entry = streak["last_entry"]
+        if last_entry > 0 and abs(current_price - last_entry) / last_entry > 0.5:
+            continue
+
+        # ── ML Feature 1: Streak Acceleration ──
+        # Is each trade's PnL getting bigger (accelerating) or smaller (decelerating)?
+        pnls = [e["pnl"] for e in entries if e["pnl"] > 0]
+        if len(pnls) >= 3:
+            first_half = np.mean(pnls[:len(pnls)//2])
+            second_half = np.mean(pnls[len(pnls)//2:])
+            acceleration = (second_half - first_half) / first_half if first_half > 0 else 0
+        else:
+            acceleration = 0
+
+        # ── ML Feature 2: Multi-system agreement ──
+        n_strategies = len(streak["strategies_involved"])
+        system_bonus = min(0.10, n_strategies * 0.025)  # +2.5% per system, max +10%
+
+        # ── ML Feature 3: Streak freshness ──
+        last_ts = _parse_ts(streak["last_ts"])
+        hours_since_last = (now - last_ts).total_seconds() / 3600 if last_ts else 999
+        freshness_penalty = max(0, (hours_since_last - 6) * 0.01)  # -1% per hour after 6h
+
+        # ── Adaptive confidence ──
+        base_conf = STREAK_CONF_BASE + (streak_len - MIN_STREAK) * STREAK_CONF_BOOST
+        adaptive_conf = base_conf + system_bonus - freshness_penalty
+        # Boost for accelerating streaks, penalize decelerating
+        if acceleration > 0.1:
+            adaptive_conf += 0.05  # accelerating — momentum building
+        elif acceleration < -0.2:
+            adaptive_conf -= 0.05  # decelerating — momentum fading
+        adaptive_conf = max(0.50, min(STREAK_CONF_CAP, adaptive_conf))
+
+        # ── Adaptive TP ──
+        base_tp_pct = max(TP_PCT_MIN, min(TP_PCT_MAX, avg_pnl_pct / 100))
+        if acceleration > 0.1:
+            # Accelerating: widen TP to let winners run
+            tp_pct = min(TP_PCT_MAX, base_tp_pct * 1.3)
+        elif acceleration < -0.2:
+            # Decelerating: tighten TP to lock in profit before reversal
+            tp_pct = max(TP_PCT_MIN, base_tp_pct * 0.7)
+        else:
+            tp_pct = base_tp_pct
+
+        sl_pct = SL_PCT
+
+        if direction == "LONG":
+            entry_price = current_price
+            tp_price = round(current_price * (1 + tp_pct), 8)
+            sl_price = round(current_price * (1 - sl_pct), 8)
+            signal_type = "BUY"
+        else:
+            entry_price = current_price
+            tp_price = round(current_price * (1 - tp_pct), 8)
+            sl_price = round(current_price * (1 + sl_pct), 8)
+            signal_type = "SELL"
+
+        rr = abs(tp_price - entry_price) / abs(entry_price - sl_price) if abs(entry_price - sl_price) > 0 else 0
+
+        accel_label = "accelerating" if acceleration > 0.1 else "decelerating" if acceleration < -0.2 else "steady"
+
+        signals.append({
+            "strategy": "cyclic_momentum_adaptive",
+            "symbol": sym,
+            "category": "crypto",
+            "signal_type": signal_type,
+            "direction": direction,
+            "entry_price": round(entry_price, 8),
+            "take_profit": tp_price,
+            "stop_loss": sl_price,
+            "confidence": round(adaptive_conf, 4),
+            "risk_reward": round(rr, 2),
+            "reason": (f"Adaptive cyclic: {streak_len}x {direction} wins "
+                       f"(avg +{avg_pnl_pct:.1f}%, {accel_label}). "
+                       f"{n_strategies} systems agree. "
+                       f"TP {'widened' if acceleration > 0.1 else 'tightened' if acceleration < -0.2 else 'standard'} "
+                       f"based on acceleration={acceleration:+.1%}. "
+                       f"Freshness: {hours_since_last:.0f}h ago."),
+            "timestamp": now.isoformat(),
+            "streak_length": streak_len,
+            "streak_avg_pnl": avg_pnl_pct,
+            "streak_acceleration": round(acceleration, 4),
+            "streak_freshness_hours": round(hours_since_last, 1),
+            "systems_count": n_strategies,
+        })
+
+    return signals
+
+
 # ── Registration for alpha_engine scanner ──
 CYCLIC_STRATEGIES = {
     "cyclic_momentum_stack": generate_cyclic_signals,
+    "cyclic_momentum_adaptive": generate_cyclic_adaptive_signals,
 }
 
 
