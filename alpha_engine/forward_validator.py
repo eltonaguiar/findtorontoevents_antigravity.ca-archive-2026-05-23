@@ -866,6 +866,36 @@ def run_generation():
         _sig_type = signal.get("signal_type", "BUY").upper()
         _direction = "SHORT" if _sig_type in ("SELL", "SHORT") else "LONG"
 
+        # --- Entry Price Sanity Gate ---
+        # Reject signals where yfinance returned a BTC-denominated price
+        # for a USD-quoted symbol. Known micro-price tokens are exempt.
+        _MICRO_TOKENS = {"BONK-USD", "FLOKI-USD", "SHIB-USD", "PEPE-USD",
+                         "BOME-USD", "GALA-USD", "LUNC-USD", "SPELL-USD",
+                         "JASMY-USD", "HOT-USD", "WIN-USD", "DOGS-USD",
+                         "NOT-USD", "1000SATS-USD"}
+        _MIN_FLOORS = {
+            "BTC-USD": 1000, "ETH-USD": 100, "BNB-USD": 50, "SOL-USD": 5,
+            "APT-USD": 1, "AVAX-USD": 3, "LINK-USD": 2, "DOT-USD": 1,
+            "NEAR-USD": 0.5, "SUI-USD": 0.3, "ADA-USD": 0.05, "XRP-USD": 0.1,
+            "UNI-USD": 1, "AAVE-USD": 10, "FIL-USD": 1, "ARB-USD": 0.1,
+            "OP-USD": 0.3, "TIA-USD": 1,
+        }
+        _gen_ep = signal.get("entry_price", 0)
+        _gen_sym = signal.get("symbol", "")
+        _floor = _MIN_FLOORS.get(_gen_sym)
+        if _floor and _gen_ep > 0 and _gen_ep < _floor * 0.01:
+            print(f"  [PRICE SANITY] SKIP {_gen_sym} {strategy}: "
+                  f"entry=${_gen_ep:.8f} far below floor ${_floor} "
+                  f"(likely BTC-denominated yfinance bug)")
+            continue
+        if (_gen_ep > 0 and _gen_ep < 0.001
+                and _gen_sym.endswith("-USD")
+                and _gen_sym not in _MICRO_TOKENS
+                and not _gen_sym.startswith("DEX:")):
+            print(f"  [PRICE SANITY] SKIP {_gen_sym} {strategy}: "
+                  f"entry=${_gen_ep:.8f} suspiciously low for USD pair")
+            continue
+
         # --- Quick Win 1: RR Gate (Mercury: RR>=1.5 lifts WR 39%->68%) ---
         _ep = signal.get("entry_price", 0)
         _tp = signal.get("take_profit")

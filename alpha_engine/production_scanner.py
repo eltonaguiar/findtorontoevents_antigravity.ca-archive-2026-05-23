@@ -448,6 +448,162 @@ def enrich_picks(picks: list[dict]) -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
+# 4b. Sanity check: detect & fix corrupted entry prices
+# ---------------------------------------------------------------------------
+# Root cause: yfinance occasionally returns BTC-denominated prices for altcoins
+# (e.g. APT-USD returning 0.000131 instead of ~$9.50, which is APT/BTC price).
+# This causes insane P/L like +715,167% on the dashboard.
+#
+# Fix: after enriching with live Binance prices, compare entry_price against
+# current_price. If they differ by >90%, the entry was likely corrupted at
+# generation time. Correct entry_price and rescale TP/SL proportionally.
+# ---------------------------------------------------------------------------
+
+# Known micro-price tokens where sub-cent prices are legitimate
+_MICRO_PRICE_SYMBOLS = {
+    "BONK-USD", "FLOKI-USD", "SHIB-USD", "PEPE-USD", "BOME-USD",
+    "GALA-USD", "LUNC-USD", "SPELL-USD", "JASMY-USD", "HOT-USD",
+    "WIN-USD", "BTTC-USD", "DOGS-USD", "NOT-USD", "1000SATS-USD",
+}
+
+# Minimum expected USD prices for major cryptos (floor, not exact)
+_MIN_EXPECTED_PRICES = {
+    "BTC-USD": 1000.0,
+    "ETH-USD": 100.0,
+    "BNB-USD": 50.0,
+    "SOL-USD": 5.0,
+    "APT-USD": 1.0,
+    "AVAX-USD": 3.0,
+    "LINK-USD": 2.0,
+    "DOT-USD": 1.0,
+    "NEAR-USD": 0.5,
+    "SUI-USD": 0.3,
+    "ADA-USD": 0.05,
+    "XRP-USD": 0.1,
+    "DOGE-USD": 0.01,
+    "MATIC-USD": 0.1,
+    "UNI-USD": 1.0,
+    "AAVE-USD": 10.0,
+    "FIL-USD": 1.0,
+    "ARB-USD": 0.1,
+    "OP-USD": 0.3,
+    "TIA-USD": 1.0,
+}
+
+
+def sanity_check_entry_prices(picks: list[dict]) -> list[dict]:
+    """
+    Detect and fix corrupted entry_price values by comparing against live
+    Binance current_price (set by enrich_picks).
+
+    A pick is flagged as corrupted if:
+      1. It has both entry_price and current_price set (non-zero)
+      2. The ratio between them exceeds 10x (90%+ divergence)
+      3. The symbol is NOT a known micro-price token with legitimately tiny values
+
+    When corruption is detected, entry_price is corrected to current_price
+    and TP/SL are rescaled proportionally to preserve the original R:R ratio.
+    """
+    corrected = 0
+    flagged = 0
+
+    for pick in picks:
+        entry = pick.get("entry_price") or 0
+        current = pick.get("current_price") or 0
+        symbol = pick.get("symbol", "")
+        strategy = pick.get("strategy", "")
+
+        # Skip picks without both prices
+        if entry == 0 or current == 0:
+            continue
+
+        # Skip DEX tokens and non-standard symbols (no Binance price reference)
+        if symbol.startswith("DEX:") or ":" in symbol:
+            continue
+
+        # Check 1: Hard floor for known major cryptos
+        min_price = _MIN_EXPECTED_PRICES.get(symbol)
+        if min_price and entry < min_price * 0.01:
+            # Entry is <1% of the minimum expected price -- definitely wrong
+            print(f"  [SANITY] CORRUPTED {symbol} ({strategy}): "
+                  f"entry=${entry:.8f} is far below floor ${min_price} "
+                  f"-- correcting to current=${current:.6f}")
+            _correct_pick_prices(pick, entry, current)
+            corrected += 1
+            continue
+
+        # Check 2: Ratio check against live Binance price
+        ratio = max(entry, current) / min(entry, current) if min(entry, current) > 0 else 0
+        if ratio > 10:  # >10x divergence = almost certainly wrong
+            # For micro-price tokens, skip the ratio check (their legit prices are tiny)
+            if symbol in _MICRO_PRICE_SYMBOLS:
+                continue
+
+            print(f"  [SANITY] CORRUPTED {symbol} ({strategy}): "
+                  f"entry=${entry:.8f} vs current=${current:.6f} "
+                  f"(ratio={ratio:.1f}x) -- correcting to current price")
+            _correct_pick_prices(pick, entry, current)
+            corrected += 1
+            continue
+
+        # Check 3: entry_price suspiciously looks like a BTC-denominated price
+        # Heuristic: if entry < 0.001 and symbol is not a known micro-price token,
+        # and current_price is orders of magnitude higher, flag it
+        if (entry < 0.001
+                and symbol not in _MICRO_PRICE_SYMBOLS
+                and symbol.endswith("-USD")
+                and current > entry * 50):
+            print(f"  [SANITY] LIKELY BTC-DENOMINATED {symbol} ({strategy}): "
+                  f"entry=${entry:.8f} vs current=${current:.6f} "
+                  f"-- correcting to current price")
+            _correct_pick_prices(pick, entry, current)
+            corrected += 1
+            continue
+
+        flagged += 0  # placeholder for future soft-flag logic
+
+    if corrected:
+        print(f"  [SANITY] Corrected {corrected} picks with corrupted entry prices")
+    else:
+        print(f"  [SANITY] All entry prices look healthy")
+
+    return picks
+
+
+def _correct_pick_prices(pick: dict, old_entry: float, new_entry: float):
+    """
+    Correct a pick's entry_price and rescale TP/SL to preserve the original
+    percentage distances (R:R ratio).
+    """
+    tp = pick.get("take_profit") or 0
+    sl = pick.get("stop_loss") or 0
+
+    # Calculate original percentage distances
+    if old_entry > 0:
+        tp_pct = (tp - old_entry) / old_entry if tp else 0
+        sl_pct = (sl - old_entry) / old_entry if sl else 0
+    else:
+        tp_pct = 0
+        sl_pct = 0
+
+    # Apply correction
+    pick["entry_price"] = new_entry
+    pick["high_water_mark"] = new_entry
+
+    if tp:
+        pick["take_profit"] = round(new_entry * (1 + tp_pct), 8)
+    if sl:
+        pick["stop_loss"] = round(new_entry * (1 + sl_pct), 8)
+
+    # Recalculate unrealized PnL (now entry == current, so PnL is ~0%)
+    pick["unrealized_pnl_pct"] = 0.0
+
+    # Tag the pick so we know it was corrected
+    pick["price_corrected"] = True
+    pick["original_entry_price"] = old_entry
+
+
+# ---------------------------------------------------------------------------
 # 5. Confidence tier labeling
 # ---------------------------------------------------------------------------
 
@@ -773,6 +929,9 @@ def main():
 
     # 4. Enrich with live Binance prices
     active = enrich_picks(active)
+
+    # 4b. Sanity check: detect & fix corrupted entry prices (yfinance BTC-denomination bug)
+    active = sanity_check_entry_prices(active)
 
     # 5. Assign confidence tiers
     active = assign_tiers(active)
