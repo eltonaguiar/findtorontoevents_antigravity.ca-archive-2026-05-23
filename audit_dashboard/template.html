@@ -1058,14 +1058,190 @@ const PRICE_APIS = [
 
 let _livePriceState = { api: null, lastUpdate: null, updated: 0, total: 0, errors: [] };
 
+// ── Forex live price fetcher ──
+// Forex =X symbols (EURUSD=X) need dedicated APIs since Binance/CoinGecko don't cover them
+async function fetchForexPrices(picks) {
+  const forexPicks = picks.filter(p => (p.symbol||'').includes('=X'));
+  if (!forexPicks.length) return 0;
+
+  // Parse forex symbols: EURUSD=X → base=EUR, quote=USD
+  const forexPairs = {};
+  for (const p of forexPicks) {
+    const sym = p.symbol.replace('=X','');
+    // Standard 6-char forex pairs: first 3 = base, last 3 = quote
+    if (sym.length === 6) {
+      const base = sym.substring(0, 3);
+      const quote = sym.substring(3, 6);
+      forexPairs[p.symbol] = { base, quote };
+    }
+  }
+  if (!Object.keys(forexPairs).length) return 0;
+
+  // Collect unique bases we need rates for (all vs USD)
+  const allCurrencies = new Set();
+  for (const {base, quote} of Object.values(forexPairs)) {
+    allCurrencies.add(base);
+    allCurrencies.add(quote);
+  }
+  allCurrencies.delete('USD');
+
+  // Fetch rates from multiple free APIs
+  let usdRates = {}; // currency -> rate vs USD (e.g., EUR -> 1.14)
+  usdRates['USD'] = 1.0;
+
+  const forexApis = [
+    {
+      name: 'ExchangeRate-API',
+      fetch: async () => {
+        const r = await fetch('https://open.er-api.com/v6/latest/USD', {signal: AbortSignal.timeout(8000)});
+        if (!r.ok) throw new Error(r.status);
+        const d = await r.json();
+        return d.rates || {};
+      },
+      parse: (rates) => {
+        // rates are USD-based: EUR=0.877 means 1 USD = 0.877 EUR, so EURUSD = 1/0.877
+        const m = {};
+        for (const [cur, rate] of Object.entries(rates)) {
+          if (rate > 0) m[cur] = 1.0 / rate; // Convert to "1 unit of currency = X USD"
+        }
+        m['USD'] = 1.0;
+        return m;
+      }
+    },
+    {
+      name: 'Frankfurter',
+      fetch: async () => {
+        const symbols = [...allCurrencies].join(',');
+        const r = await fetch(`https://api.frankfurter.app/latest?from=USD&to=${symbols}`, {signal: AbortSignal.timeout(8000)});
+        if (!r.ok) throw new Error(r.status);
+        const d = await r.json();
+        return d.rates || {};
+      },
+      parse: (rates) => {
+        const m = {};
+        for (const [cur, rate] of Object.entries(rates)) {
+          if (rate > 0) m[cur] = 1.0 / rate;
+        }
+        m['USD'] = 1.0;
+        return m;
+      }
+    }
+  ];
+
+  for (const api of forexApis) {
+    try {
+      const rawRates = await api.fetch();
+      usdRates = api.parse(rawRates);
+      if (Object.keys(usdRates).length > 2) {
+        console.log(`[FOREX] Got ${Object.keys(usdRates).length} rates from ${api.name}`);
+        break;
+      }
+    } catch(e) {
+      console.warn(`[FOREX] ${api.name} failed:`, e.message);
+    }
+  }
+
+  if (Object.keys(usdRates).length <= 1) return 0;
+
+  // Compute cross rates and apply to picks
+  let updated = 0;
+  for (const p of forexPicks) {
+    const pair = forexPairs[p.symbol];
+    if (!pair) continue;
+    const baseRate = usdRates[pair.base]; // e.g., EUR = 1.14 USD
+    const quoteRate = usdRates[pair.quote]; // e.g., USD = 1.0
+    if (!baseRate || !quoteRate) continue;
+
+    // Cross rate: EURUSD = baseRate / quoteRate = 1.14/1.0 = 1.14
+    // GBPJPY = GBP_in_USD / JPY_in_USD = 1.30 / 0.0063 = 206.3
+    const livePrice = baseRate / quoteRate;
+    const entry = parseFloat(p.entry_price) || 0;
+    if (!entry || !livePrice) continue;
+
+    p._livePrice = livePrice;
+    p.current_price = livePrice;
+    if (p.direction === 'SHORT' || p.direction === 'SELL') {
+      p.pnl_pct = parseFloat(((entry - livePrice) / entry * 100).toFixed(4));
+    } else {
+      p.pnl_pct = parseFloat(((livePrice - entry) / entry * 100).toFixed(4));
+    }
+    if (Math.abs(p.pnl_pct) > 500) { p.pnl_flagged = true; p.pnl_pct = null; continue; }
+    const tp = parseFloat(p.take_profit), sl = parseFloat(p.stop_loss);
+    if (tp && sl && entry) {
+      const tpDist = Math.abs(tp - entry), slDist = Math.abs(sl - entry);
+      const total = tpDist + slDist;
+      if (total > 0) {
+        if (p.direction === 'SHORT' || p.direction === 'SELL') {
+          const progress = (entry - livePrice) / (entry - tp);
+          p.tp_remaining_pct = parseFloat(Math.max(0, Math.min(100, (1 - progress) * 100)).toFixed(1));
+          const slProgress = (livePrice - entry) / (sl - entry);
+          p.sl_remaining_pct = parseFloat(Math.max(0, Math.min(100, (1 - slProgress) * 100)).toFixed(1));
+          p.price_position = parseFloat(((entry - livePrice) / total * 100 + slDist/total*100).toFixed(1));
+        } else {
+          const progress = (livePrice - entry) / (tp - entry);
+          p.tp_remaining_pct = parseFloat(Math.max(0, Math.min(100, (1 - progress) * 100)).toFixed(1));
+          const slProgress = (entry - livePrice) / (entry - sl);
+          p.sl_remaining_pct = parseFloat(Math.max(0, Math.min(100, (1 - slProgress) * 100)).toFixed(1));
+          p.price_position = parseFloat(((livePrice - sl) / total * 100).toFixed(1));
+        }
+      }
+    }
+    // TP/SL breach detection
+    if (tp && entry) {
+      if (p.direction === 'SHORT' || p.direction === 'SELL') {
+        if (livePrice <= tp * 1.001) p._resolved_live = 'TP_HIT';
+        else if (sl && livePrice >= sl * 0.999) p._resolved_live = 'SL_HIT';
+      } else {
+        if (livePrice >= tp * 0.999) p._resolved_live = 'TP_HIT';
+        else if (sl && livePrice <= sl * 1.001) p._resolved_live = 'SL_HIT';
+      }
+    }
+    updated++;
+  }
+  console.log(`[FOREX] Updated ${updated}/${forexPicks.length} forex picks with live prices`);
+  return updated;
+}
+
 async function fetchLivePrices(isAutoRefresh) {
   const picks = D.picks?.active || [];
   if (!picks.length) return;
+
+  // Fetch forex prices first (dedicated API)
+  let nonCryptoUpdated = 0;
+  try {
+    nonCryptoUpdated = await fetchForexPrices(picks);
+  } catch(e) { console.warn('[FOREX] fetch failed:', e.message); }
+
+  // Apply server-side prices for stock/ETF picks (no free browser API)
+  for (const p of picks) {
+    const sym = p.symbol || '';
+    if (sym.includes('=X') || sym.endsWith('USDT') || sym.endsWith('USD') || sym.endsWith('-USD') || (p.asset_class||'').toUpperCase() === 'CRYPTO') continue;
+    const serverPrice = parseFloat(p.current_price) || 0;
+    const entry = parseFloat(p.entry_price) || 0;
+    if (!entry || !serverPrice || Math.abs(serverPrice - entry) / entry < 0.00001) continue;
+    p._livePrice = serverPrice;
+    if (p.direction === 'SHORT' || p.direction === 'SELL') {
+      p.pnl_pct = parseFloat(((entry - serverPrice) / entry * 100).toFixed(4));
+    } else {
+      p.pnl_pct = parseFloat(((serverPrice - entry) / entry * 100).toFixed(4));
+    }
+    if (Math.abs(p.pnl_pct) > 500) { p.pnl_flagged = true; p.pnl_pct = null; continue; }
+    nonCryptoUpdated++;
+  }
+
   const cryptoSyms = [...new Set(picks
-    .filter(p => (p.symbol||'').endsWith('USDT') || (p.symbol||'').endsWith('USD'))
-    .map(p => p.symbol.replace(/-/g,''))
+    .filter(p => {
+      const sym = p.symbol || '';
+      return sym.endsWith('USDT') || sym.endsWith('USD') || sym.endsWith('-USD') ||
+             (p.asset_class||'').toUpperCase() === 'CRYPTO';
+    })
+    .map(p => {
+      const sym = p.symbol.replace(/-/g,'');
+      // Bare crypto tickers (e.g. CGPT, VANA) need USDT suffix for API lookup
+      return (sym.endsWith('USDT') || sym.endsWith('USD')) ? sym : sym + 'USDT';
+    })
   )];
-  if (!cryptoSyms.length) return;
+  if (!cryptoSyms.length) { if (nonCryptoUpdated > 0) renderPicks(); return; }
 
   let priceMap = {};
   let usedApi = null;
@@ -1081,7 +1257,7 @@ async function fetchLivePrices(isAutoRefresh) {
         Object.assign(priceMap, result);
         const after = Object.keys(priceMap).length;
         if (after > before && usedApi !== api.name) usedApi += '+' + api.name;
-        const matched = cryptoSyms.filter(s => priceMap[s] || priceMap[s.replace(/USD$/,'USDT')]).length;
+        const matched = cryptoSyms.filter(s => priceMap[s] || priceMap[s.replace(/USD$/,'USDT')] || priceMap[s + 'USDT'] || priceMap[s + 'USD']).length;
         if (matched >= cryptoSyms.length * 0.8) break;
       }
     } catch(e) {
@@ -1098,7 +1274,7 @@ async function fetchLivePrices(isAutoRefresh) {
   let updated = 0;
   for (const p of picks) {
     const sym = (p.symbol||'').replace(/-/g,'');
-    const livePrice = priceMap[sym] || priceMap[sym.replace(/USD$/,'USDT')];
+    const livePrice = priceMap[sym] || priceMap[sym.replace(/USD$/,'USDT')] || priceMap[sym + 'USDT'] || priceMap[sym + 'USD'];
     if (!livePrice || !p.entry_price) continue;
     const entry = parseFloat(p.entry_price);
     if (!entry) continue;
@@ -1144,7 +1320,8 @@ async function fetchLivePrices(isAutoRefresh) {
     updated++;
   }
 
-  _livePriceState = { api: usedApi, lastUpdate: new Date(), updated, total: picks.length, errors };
+  updated += nonCryptoUpdated; // Include forex/stock picks in count
+  _livePriceState = { api: usedApi || (nonCryptoUpdated > 0 ? 'server-side' : null), lastUpdate: new Date(), updated, total: picks.length, errors };
 
   if (updated > 0) {
     if (!isAutoRefresh) {

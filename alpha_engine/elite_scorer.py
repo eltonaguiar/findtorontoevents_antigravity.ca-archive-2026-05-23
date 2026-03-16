@@ -90,13 +90,14 @@ def compute_elite_score(
       - risk_reward showed +0.23 (weak)
 
     Component weights (data-driven, total=100):
-      ML Score:     35 pts (was 25 — best predictor)
-      Forward WR:   30 pts (was 25 — second best)
+      ML Score:     35 pts (best predictor — unchanged)
+      Forward WR:   30 pts (second best — unchanged)
       Confluence:   15 pts (unchanged — agreement count ≥3 = 87% WR)
-      Monte Carlo:  10 pts (was 15 — weak but directionally useful)
-      Risk:Reward:   5 pts (was 10 — near-zero signal)
-      Volume:        3 pts (was 5 — near-useless)
-      Regime:        2 pts (was 5 — was constant 5.0 for all picks = zero signal)
+      Position:     10 pts (NEW — current unrealized PnL + TP progress)
+      Risk:Reward:   5 pts (unchanged — near-zero signal)
+      Monte Carlo:   5 pts (was 10 — weak, fund position component)
+      Volume:        0 pts (was 3 — near-useless, removed)
+      Regime:        0 pts (was 2 — was constant = zero signal, removed)
 
     Returns dict with:
       - elite_score: int (0-100)
@@ -217,6 +218,49 @@ def compute_elite_score(
     score += confl_pts
 
     # =========================================================================
+    # 3b. Position performance (0-10 points) — NEW
+    #     Market validation: picks that are actively profitable deserve credit.
+    #     A pick +1% unrealized with TP progress > 50% is clearly working.
+    #     This component ensures "WINNING" picks score higher than "FLAT" ones.
+    # =========================================================================
+    pos_pts = 0.0
+    unrealized_pnl = pick.get("unrealized_pnl_pct", 0) or 0
+    # unrealized_pnl may be a fraction (0.01 = 1%) or percentage (1.0 = 1%)
+    # Normalize: if < 1.0 magnitude, treat as fraction and convert to pct
+    if abs(unrealized_pnl) < 0.5 and abs(unrealized_pnl) > 0:
+        unrealized_pnl_pct = unrealized_pnl * 100
+    else:
+        unrealized_pnl_pct = unrealized_pnl
+
+    tp_progress = pick.get("tp_progress_pct", 0) or 0
+
+    if unrealized_pnl_pct >= 5:
+        pos_pts = 10  # Strongly profitable — market proves thesis
+    elif unrealized_pnl_pct >= 3:
+        pos_pts = 8
+    elif unrealized_pnl_pct >= 1:
+        pos_pts = 6
+    elif unrealized_pnl_pct >= 0.2:
+        pos_pts = 4   # Mildly profitable
+    elif unrealized_pnl_pct >= 0:
+        pos_pts = 2   # Flat / at entry
+    elif unrealized_pnl_pct >= -1:
+        pos_pts = 1   # Slightly losing — thesis not yet invalidated
+    else:
+        pos_pts = 0   # Losing — no credit
+
+    # TP progress bonus: if price is >50% toward TP, thesis is confirmed
+    if tp_progress >= 80:
+        pos_pts = min(10, pos_pts + 3)
+    elif tp_progress >= 50:
+        pos_pts = min(10, pos_pts + 2)
+    elif tp_progress >= 25:
+        pos_pts = min(10, pos_pts + 1)
+
+    breakdown["position"] = round(pos_pts, 1)
+    score += pos_pts
+
+    # =========================================================================
     # 4. Risk:Reward ratio (0-5 points) — weak predictor per audit (+0.23 sep)
     # =========================================================================
     rr = pick.get("risk_reward", 0) or 0
@@ -243,7 +287,7 @@ def compute_elite_score(
     score += rr_pts
 
     # =========================================================================
-    # 5. Monte Carlo validation (0-10 points) — weak but directionally useful
+    # 5. Monte Carlo validation (0-5 points) — weak, reduced to fund position
     # =========================================================================
     mc_pts = 0.0
     if monte_carlo_results and strategy_name:
@@ -252,100 +296,38 @@ def compute_elite_score(
         p_value = mc.get("p_value", 1.0)
 
         if verdict == "PROVEN":
-            mc_pts = 10
+            mc_pts = 5
         elif verdict == "LIKELY_VALID":
-            mc_pts = 7
+            mc_pts = 3
         elif verdict == "INCONCLUSIVE":
             if p_value is not None and p_value < 0.3:
-                mc_pts = 4
-            else:
                 mc_pts = 2
+            else:
+                mc_pts = 1
         elif verdict == "INSUFFICIENT_DATA":
             mc_n_trades = mc.get("n_trades", 0) or 0
             mc_actual = mc.get("actual", {})
             mc_actual_wr = mc_actual.get("win_rate", 0) if mc_actual else 0
             if mc_n_trades >= 5 and mc_actual_wr > 0.50:
-                mc_pts = 2
-            elif mc_n_trades >= 3:
                 mc_pts = 1
         # LIKELY_RANDOM gets 0
 
         mc_sharpe = mc.get("sharpe", 0) or 0
         if mc_sharpe > 1.5 and mc_pts > 0:
-            mc_pts = min(10, mc_pts + 1)
+            mc_pts = min(5, mc_pts + 1)
 
     breakdown["monte_carlo"] = round(mc_pts, 1)
     score += mc_pts
 
     # =========================================================================
-    # 6. Volume confirmation (0-3 points) — near-useless per audit (+0.03 sep)
+    # 6. Volume confirmation (0 points) — removed, near-useless per audit
     # =========================================================================
-    # Check multiple possible locations for volume_ratio
-    vol_ratio = pick.get("volume_ratio", None)
-    if vol_ratio is None:
-        extra = pick.get("extra", {})
-        if isinstance(extra, dict):
-            vol_ratio = extra.get("volume_ratio", None)
-    # Extract from reason text if still missing (e.g., "vol=1.5x")
-    if vol_ratio is None:
-        import re
-        reason = pick.get("reason", "")
-        vol_match = re.search(r'vol[ume]*[=:]\s*([\d.]+)x?', reason, re.IGNORECASE)
-        if vol_match:
-            try:
-                vol_ratio = float(vol_match.group(1))
-            except (ValueError, TypeError):
-                pass
-    if vol_ratio is None:
-        vol_ratio = 1.0
-    vol_ratio = float(vol_ratio)
-
-    if vol_ratio > 2.0:
-        vol_pts = 3
-    elif vol_ratio > 1.5:
-        vol_pts = 2
-    elif vol_ratio > 1.2:
-        vol_pts = 1
-    else:
-        vol_pts = 0
-
-    breakdown["volume"] = vol_pts
-    score += vol_pts
+    breakdown["volume"] = 0
 
     # =========================================================================
-    # 7. Regime compatibility (0-2 points) — was constant 5.0 = zero signal
-    #    Audit showed regime component had 0.00 winner/loser separation.
-    #    Root cause: regime_compatible defaulted True, current_regime was empty.
-    #    Fix: only award points when regime is ACTUALLY known and aligned.
+    # 7. Regime compatibility (0 points) — removed, zero predictive signal
     # =========================================================================
-    regime_pts = 0.0
-    regime_compatible = pick.get("regime_compatible", None)  # None = unknown, not True
-    regime_penalty = pick.get("regime_penalty", 0)
-    current_regime = pick.get("current_regime", "").upper()
-    direction = pick.get("direction", "").upper()
-
-    # Directional regime scoring — only when regime is actually known
-    regime_direction_map = {
-        "ACCUMULATION": "BUY",
-        "MARKUP": "BUY",
-        "DISTRIBUTION": "SELL",
-        "MARKDOWN": "SELL",
-    }
-
-    if current_regime in regime_direction_map:
-        favoured = regime_direction_map[current_regime]
-        if direction == favoured:
-            regime_pts = 2  # Aligned with known regime
-        elif direction and direction != favoured:
-            regime_pts = 0  # Counter-regime = no points
-        else:
-            regime_pts = 1  # Direction unclear
-    elif regime_compatible is True and regime_penalty == 0 and current_regime:
-        regime_pts = 1  # Compatible but not strongly aligned
-    # Unknown regime (default) = 0 points — no free points
-
-    breakdown["regime"] = round(regime_pts, 1)
-    score += regime_pts
+    breakdown["regime"] = 0
 
     # =========================================================================
     # Final score and grade
