@@ -966,6 +966,13 @@ def main():
     except Exception as e:
         print(f"  [ELITE] Scoring failed (non-fatal): {e}")
 
+    # 6e. Dynamic risk sizing — ATR-based TP/SL + half-Kelly position sizing
+    try:
+        from dynamic_risk import enrich_picks_with_dynamic_risk
+        enrich_picks_with_dynamic_risk(active, perf)
+    except Exception as e:
+        print(f"  [RISK] Dynamic risk failed (non-fatal): {e}")
+
     # 7. Write premium_signals.json
     write_premium_signals(market_ctx, active, track)
 

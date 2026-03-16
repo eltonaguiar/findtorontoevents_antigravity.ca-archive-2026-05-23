@@ -38,6 +38,7 @@ except ImportError:
 
 # Regime meta-router (unifies all 5 detectors into consensus + strategy-level scoring)
 try:
+    from .beta_confluence_scorer import BetaConfluenceScorer
     from cross_aggregation.regime_meta_router import get_consensus_regime, score_picks_by_regime
     _HAS_META_ROUTER = True
 except ImportError:

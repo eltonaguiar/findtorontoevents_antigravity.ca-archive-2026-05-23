@@ -971,49 +971,574 @@ class WalkForwardValidator:
         return str(fpath)
 
 
+# ===========================================================================
+# Strategy-Level Walk-Forward Validator
+# ===========================================================================
+# Validates per-strategy performance claims by splitting closed picks into
+# rolling train/test windows. A strategy is only "validated" if its OOS
+# (test) win rate matches in-sample (train) within acceptable bounds.
+# ===========================================================================
+
+
+class StrategyWalkForwardValidator:
+    """
+    Per-strategy rolling walk-forward validator.
+
+    Unlike the ML-focused WalkForwardValidator above (which validates
+    the ML ranker model), this class validates individual *strategy*
+    performance claims to detect overfitting at the strategy level.
+
+    Splits each strategy's closed picks into rolling train/test windows
+    and checks whether out-of-sample win rates degrade beyond acceptable
+    limits.
+    """
+
+    RESULTS_PATH = DATA_DIR / "walk_forward_results.json"
+
+    def __init__(
+        self,
+        train_window: int = 30,
+        test_window: int = 15,
+        step_size: int = 10,
+        min_folds: int = 3,
+        max_degradation: float = 0.15,
+    ):
+        self.train_window = train_window
+        self.test_window = test_window
+        self.step_size = step_size
+        self.min_folds = min_folds
+        self.max_degradation = max_degradation
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def validate_strategy(self, strategy_name: str, picks: list[dict]) -> dict:
+        """
+        Run walk-forward validation on a single strategy's closed picks.
+
+        Args:
+            strategy_name: Name of the strategy being validated.
+            picks: List of closed pick dicts. Each must have at minimum:
+                   - 'entry_date' or 'exit_date' or 'timestamp' (for sorting)
+                   - 'status' ('WON' or 'LOST')
+                   - 'pnl_pct' (optional, for PnL-based metrics)
+
+        Returns:
+            dict with validation results including per-fold breakdown.
+        """
+        sorted_picks = self._sort_picks(picks)
+        n = len(sorted_picks)
+
+        total_needed = self.train_window + self.test_window
+        if n < total_needed:
+            return self._insufficient_data_result(
+                strategy_name, n, reason="too_few_trades"
+            )
+
+        # Build rolling folds
+        folds = []
+        start = 0
+        while start + total_needed <= n:
+            train_start = start
+            train_end = start + self.train_window
+            test_start = train_end
+            test_end = test_start + self.test_window
+
+            train_picks = sorted_picks[train_start:train_end]
+            test_picks = sorted_picks[test_start:test_end]
+
+            train_wr = self._compute_win_rate(train_picks)
+            test_wr = self._compute_win_rate(test_picks)
+            train_pnl = self._compute_avg_pnl(train_picks)
+            test_pnl = self._compute_avg_pnl(test_picks)
+
+            fold = {
+                "fold": len(folds) + 1,
+                "train_range": [train_start, train_end],
+                "test_range": [test_start, test_end],
+                "train_size": len(train_picks),
+                "test_size": len(test_picks),
+                "train_wr": round(train_wr, 4),
+                "test_wr": round(test_wr, 4),
+                "wr_degradation": round(train_wr - test_wr, 4),
+                "train_avg_pnl": round(train_pnl, 6),
+                "test_avg_pnl": round(test_pnl, 6),
+            }
+            folds.append(fold)
+            start += self.step_size
+
+        n_folds = len(folds)
+        if n_folds < self.min_folds:
+            return self._insufficient_data_result(
+                strategy_name, n,
+                reason="too_few_folds",
+                n_folds=n_folds,
+            )
+
+        # Aggregate fold metrics
+        train_wrs = [f["train_wr"] for f in folds]
+        test_wrs = [f["test_wr"] for f in folds]
+        degradations = [f["wr_degradation"] for f in folds]
+
+        train_wr_avg = sum(train_wrs) / n_folds
+        test_wr_avg = sum(test_wrs) / n_folds
+        degradation_avg = sum(degradations) / n_folds
+        worst_degradation = max(degradations)
+
+        # Consistency: fraction of folds with acceptable degradation
+        acceptable_folds = sum(
+            1 for d in degradations if d < self.max_degradation
+        )
+        consistency = acceptable_folds / n_folds
+
+        verdict = self._determine_verdict(
+            degradation_avg, worst_degradation, consistency
+        )
+
+        return {
+            "strategy": strategy_name,
+            "n_picks": n,
+            "n_folds": n_folds,
+            "train_window": self.train_window,
+            "test_window": self.test_window,
+            "step_size": self.step_size,
+            "train_wr_avg": round(train_wr_avg, 4),
+            "test_wr_avg": round(test_wr_avg, 4),
+            "degradation": round(degradation_avg, 4),
+            "worst_degradation": round(worst_degradation, 4),
+            "consistency": round(consistency, 4),
+            "verdict": verdict,
+            "folds": folds,
+        }
+
+    def validate_all_strategies(self, picks: list[dict]) -> dict:
+        """
+        Run walk-forward validation on all strategies found in the picks.
+
+        Args:
+            picks: List of all closed picks (mixed strategies).
+
+        Returns:
+            dict with per-strategy results, summary stats, and rankings.
+        """
+        from collections import defaultdict as _defaultdict
+
+        by_strategy: dict[str, list[dict]] = _defaultdict(list)
+        for p in picks:
+            strat = p.get("strategy", "unknown")
+            by_strategy[strat].append(p)
+
+        results = {}
+        for strat_name in sorted(by_strategy.keys()):
+            results[strat_name] = self.validate_strategy(
+                strat_name, by_strategy[strat_name]
+            )
+
+        # Build rankings (validated first, then by degradation)
+        rankings = []
+        for name, res in results.items():
+            rankings.append({
+                "strategy": name,
+                "n_picks": res["n_picks"],
+                "n_folds": res["n_folds"],
+                "train_wr_avg": res.get("train_wr_avg", 0),
+                "test_wr_avg": res.get("test_wr_avg", 0),
+                "degradation": res.get("degradation", 0),
+                "consistency": res.get("consistency", 0),
+                "verdict": res["verdict"],
+            })
+
+        verdict_order = {
+            "VALIDATED": 0, "MARGINAL": 1, "OVERFITTED": 2,
+            "INSUFFICIENT_DATA": 3,
+        }
+        rankings.sort(
+            key=lambda x: (verdict_order.get(x["verdict"], 9), x["degradation"])
+        )
+
+        validated_count = sum(1 for r in rankings if r["verdict"] == "VALIDATED")
+        overfitted_count = sum(1 for r in rankings if r["verdict"] == "OVERFITTED")
+        marginal_count = sum(1 for r in rankings if r["verdict"] == "MARGINAL")
+        insufficient_count = sum(
+            1 for r in rankings if r["verdict"] == "INSUFFICIENT_DATA"
+        )
+
+        return {
+            "strategies": results,
+            "strategy_rankings": rankings,
+            "total_strategies": len(results),
+            "total_picks_analyzed": len(picks),
+            "validated_count": validated_count,
+            "marginal_count": marginal_count,
+            "overfitted_count": overfitted_count,
+            "insufficient_data_count": insufficient_count,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
+
+    def generate_report(self) -> dict:
+        """
+        Load picks from SQLite database (or JSON fallback), run validation
+        on all strategies, save results to data/walk_forward_results.json.
+
+        Returns:
+            dict with all validation results.
+        """
+        picks = self._load_picks()
+
+        if not picks:
+            print("No closed picks found. Nothing to validate.")
+            return {"error": "no_data", "strategies": {}, "total_picks_analyzed": 0}
+
+        print(f"Loaded {len(picks)} closed picks for strategy walk-forward validation.")
+
+        import time as _time
+        start = _time.time()
+        results = self.validate_all_strategies(picks)
+        elapsed = _time.time() - start
+        results["elapsed_seconds"] = round(elapsed, 2)
+
+        # Print human-readable report
+        report_text = self._format_report(results)
+        print(report_text)
+
+        # Save JSON results
+        self.RESULTS_PATH.parent.mkdir(parents=True, exist_ok=True)
+        with open(self.RESULTS_PATH, "w", encoding="utf-8") as f:
+            json.dump(results, f, indent=2, default=str)
+
+        print(f"\nResults saved to {self.RESULTS_PATH}")
+        return results
+
+    # ------------------------------------------------------------------
+    # Internal helpers
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _sort_picks(picks: list[dict]) -> list[dict]:
+        """Sort picks chronologically by the best available timestamp field."""
+        def _sort_key(p: dict) -> str:
+            for key in ("entry_date", "exit_date", "timestamp", "created_at"):
+                val = p.get(key)
+                if val:
+                    return str(val)
+            return ""
+
+        return sorted(picks, key=_sort_key)
+
+    @staticmethod
+    def _compute_win_rate(picks: list[dict]) -> float:
+        """Compute win rate from a list of picks."""
+        if not picks:
+            return 0.0
+        wins = sum(1 for p in picks if p.get("status") == "WON")
+        return wins / len(picks)
+
+    @staticmethod
+    def _compute_avg_pnl(picks: list[dict]) -> float:
+        """Compute average PnL % from a list of picks."""
+        pnls = [
+            p.get("pnl_pct", 0.0)
+            for p in picks
+            if p.get("pnl_pct") is not None
+        ]
+        if not pnls:
+            return 0.0
+        return sum(pnls) / len(pnls)
+
+    def _determine_verdict(
+        self,
+        degradation_avg: float,
+        worst_degradation: float,
+        consistency: float,
+    ) -> str:
+        """
+        Determine the walk-forward verdict for a strategy.
+
+        VALIDATED:   avg degradation < max_degradation AND consistency >= 0.6
+        MARGINAL:    avg degradation < 2x max_degradation AND consistency >= 0.4
+        OVERFITTED:  otherwise (OOS performance collapses)
+        """
+        if degradation_avg < self.max_degradation and consistency >= 0.6:
+            return "VALIDATED"
+        if degradation_avg < self.max_degradation * 2 and consistency >= 0.4:
+            return "MARGINAL"
+        return "OVERFITTED"
+
+    @staticmethod
+    def _insufficient_data_result(
+        strategy_name: str,
+        n_picks: int,
+        reason: str = "too_few_trades",
+        n_folds: int = 0,
+    ) -> dict:
+        """Return a minimal result for strategies with insufficient data."""
+        return {
+            "strategy": strategy_name,
+            "n_picks": n_picks,
+            "n_folds": n_folds,
+            "train_window": 0,
+            "test_window": 0,
+            "step_size": 0,
+            "train_wr_avg": 0.0,
+            "test_wr_avg": 0.0,
+            "degradation": 0.0,
+            "worst_degradation": 0.0,
+            "consistency": 0.0,
+            "verdict": "INSUFFICIENT_DATA",
+            "reason": reason,
+            "folds": [],
+        }
+
+    def _load_picks(self) -> list[dict]:
+        """
+        Load closed picks from SQLite database, falling back to JSON files.
+
+        Priority:
+        1. SQLiteStore.get_closed_picks() (alpha_engine/database.py)
+        2. alpha_engine/data/closed_picks.json
+        3. alpha_engine/data/strategy_performance.json
+        """
+        # Try SQLite first
+        try:
+            from database import SQLiteStore
+            db = SQLiteStore()
+            picks = db.get_closed_picks(limit=5000)
+            db.close()
+            if picks:
+                print(f"  [source] SQLite database ({len(picks)} picks)")
+                return picks
+        except Exception as e:
+            print(f"  [source] SQLite unavailable ({e}), trying JSON fallback...")
+
+        # Fallback: closed_picks.json
+        closed_json = DATA_DIR / "closed_picks.json"
+        if closed_json.exists():
+            try:
+                with open(closed_json, "r", encoding="utf-8") as f:
+                    picks = json.load(f)
+                if picks:
+                    print(f"  [source] closed_picks.json ({len(picks)} picks)")
+                    return picks
+            except (json.JSONDecodeError, OSError) as e:
+                print(f"  Failed to load closed_picks.json: {e}")
+
+        # Fallback: strategy_performance.json
+        perf_json = DATA_DIR / "strategy_performance.json"
+        if perf_json.exists():
+            try:
+                with open(perf_json, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                if isinstance(data, list) and data:
+                    print(
+                        f"  [source] strategy_performance.json ({len(data)} picks)"
+                    )
+                    return data
+            except (json.JSONDecodeError, OSError) as e:
+                print(f"  Failed to load strategy_performance.json: {e}")
+
+        return []
+
+    def _format_report(self, results: dict) -> str:
+        """Generate human-readable strategy walk-forward validation report."""
+        lines = []
+        lines.append("=" * 72)
+        lines.append("WALK-FORWARD OUT-OF-SAMPLE VALIDATION (STRATEGY-LEVEL)")
+        lines.append("=" * 72)
+        lines.append(
+            f"Parameters: train={self.train_window} | test={self.test_window} | "
+            f"step={self.step_size} | min_folds={self.min_folds} | "
+            f"max_degradation={self.max_degradation:.0%}"
+        )
+        lines.append(
+            f"Total strategies analyzed: {results.get('total_strategies', 0)}"
+        )
+        lines.append(
+            f"Total picks analyzed:      {results.get('total_picks_analyzed', 0)}"
+        )
+        lines.append(
+            f"Validated (OOS confirmed):  {results.get('validated_count', 0)}"
+        )
+        lines.append(
+            f"Marginal (borderline):      {results.get('marginal_count', 0)}"
+        )
+        lines.append(
+            f"Overfitted (OOS collapse):  {results.get('overfitted_count', 0)}"
+        )
+        lines.append(
+            f"Insufficient data:          {results.get('insufficient_data_count', 0)}"
+        )
+        lines.append("")
+
+        # Rankings table
+        rankings = results.get("strategy_rankings", [])
+        if rankings:
+            lines.append("-" * 72)
+            lines.append("STRATEGY RANKINGS (by walk-forward verdict)")
+            lines.append("-" * 72)
+            header = (
+                f"{'Rank':<5} {'Strategy':<32} {'Picks':<6} {'Folds':<6} "
+                f"{'Train':<7} {'Test':<7} {'Degrad':<7} {'Verdict'}"
+            )
+            lines.append(header)
+            lines.append("-" * 90)
+
+            for i, r in enumerate(rankings, 1):
+                train_str = (
+                    f"{r['train_wr_avg'] * 100:.1f}%"
+                    if r["train_wr_avg"]
+                    else "N/A"
+                )
+                test_str = (
+                    f"{r['test_wr_avg'] * 100:.1f}%"
+                    if r["test_wr_avg"]
+                    else "N/A"
+                )
+                degrad_str = (
+                    f"{r['degradation'] * 100:+.1f}%"
+                    if r["n_folds"] > 0
+                    else "N/A"
+                )
+                lines.append(
+                    f"{i:<5} {r['strategy']:<32} {r['n_picks']:<6} "
+                    f"{r['n_folds']:<6} {train_str:<7} {test_str:<7} "
+                    f"{degrad_str:<7} {r['verdict']}"
+                )
+            lines.append("")
+
+        # Detailed fold breakdown for non-insufficient strategies
+        strategies = results.get("strategies", {})
+        detailed = {
+            k: v
+            for k, v in strategies.items()
+            if v.get("verdict") != "INSUFFICIENT_DATA" and v.get("folds")
+        }
+        if detailed:
+            lines.append("=" * 72)
+            lines.append("DETAILED FOLD BREAKDOWN")
+            lines.append("=" * 72)
+            for name in sorted(detailed.keys()):
+                res = detailed[name]
+                lines.append("")
+                lines.append(f"--- {name} ({res['verdict']}) ---")
+                lines.append(
+                    f"  Picks: {res['n_picks']} | Folds: {res['n_folds']} | "
+                    f"Consistency: {res['consistency'] * 100:.0f}%"
+                )
+                lines.append(
+                    f"  {'Fold':<5} {'Train WR':<10} {'Test WR':<10} "
+                    f"{'Degradation':<12}"
+                )
+                for fold in res["folds"]:
+                    lines.append(
+                        f"  {fold['fold']:<5} "
+                        f"{fold['train_wr'] * 100:>6.1f}%   "
+                        f"{fold['test_wr'] * 100:>6.1f}%   "
+                        f"{fold['wr_degradation'] * 100:>+7.1f}%"
+                    )
+
+        lines.append("")
+        lines.append("=" * 72)
+        lines.append("END OF WALK-FORWARD REPORT")
+        lines.append("=" * 72)
+
+        return "\n".join(lines)
+
+
 # ---------------------------------------------------------------------------
 # CLI entry point
 # ---------------------------------------------------------------------------
 def main():
     parser = argparse.ArgumentParser(
-        description="Walk-forward OOS validation for Alpha Engine ML ranker"
+        description="Walk-forward OOS validation for Alpha Engine"
+    )
+    parser.add_argument(
+        "--mode", choices=["ml", "strategy", "both"], default="both",
+        help="Validation mode: 'ml' (ML ranker), 'strategy' (per-strategy WR), or 'both' (default: both)",
     )
     parser.add_argument(
         "--min-train", type=int, default=50,
-        help="Minimum training samples per fold (default: 50)",
+        help="ML mode: minimum training samples per fold (default: 50)",
     )
     parser.add_argument(
         "--test-window", type=int, default=20,
-        help="Number of picks per test window (default: 20)",
+        help="ML mode: picks per test window (default: 20)",
     )
     parser.add_argument(
         "--gap", type=int, default=5,
-        help="Gap picks between train and test to prevent lookahead (default: 5)",
+        help="ML mode: gap picks between train and test (default: 5)",
+    )
+    parser.add_argument(
+        "--train-window", type=int, default=30,
+        help="Strategy mode: training window size (default: 30)",
+    )
+    parser.add_argument(
+        "--strat-test-window", type=int, default=15,
+        help="Strategy mode: test window size (default: 15)",
+    )
+    parser.add_argument(
+        "--step-size", type=int, default=10,
+        help="Strategy mode: step size between folds (default: 10)",
+    )
+    parser.add_argument(
+        "--max-degradation", type=float, default=0.15,
+        help="Strategy mode: max allowed WR degradation (default: 0.15 = 15%%)",
     )
     parser.add_argument(
         "--data", type=str, default=None,
         help="Path to closed_picks.json (default: alpha_engine/data/closed_picks.json)",
     )
     parser.add_argument(
-        "--save", action="store_true",
-        help="Save JSON report to alpha_engine/data/walk_forward_report.json",
+        "--save", action="store_true", default=True,
+        help="Save JSON reports to alpha_engine/data/ (default: True)",
     )
     args = parser.parse_args()
 
-    validator = WalkForwardValidator(
-        min_train=args.min_train,
-        test_window=args.test_window,
-        gap=args.gap,
-    )
+    run_ml = args.mode in ("ml", "both")
+    run_strategy = args.mode in ("strategy", "both")
 
-    data_path = Path(args.data) if args.data else None
-    results = validator.run_from_file(data_path)
+    # --- ML Walk-Forward ---
+    if run_ml:
+        print("")
+        print("=" * 72)
+        print("  PHASE 1: ML Ranker Walk-Forward Validation")
+        print("=" * 72)
+        ml_validator = WalkForwardValidator(
+            min_train=args.min_train,
+            test_window=args.test_window,
+            gap=args.gap,
+        )
+        data_path = Path(args.data) if args.data else None
+        ml_results = ml_validator.run_from_file(data_path)
+        print(ml_validator.report(ml_results))
 
-    print(validator.report(results))
+        if args.save:
+            saved = ml_validator.save_report(ml_results)
+            print(f"\n  ML report saved to: {saved}")
 
-    if args.save:
-        saved_path = validator.save_report(results)
-        print(f"\n  Report saved to: {saved_path}")
+    # --- Strategy-Level Walk-Forward ---
+    if run_strategy:
+        print("")
+        print("=" * 72)
+        print("  PHASE 2: Strategy-Level Walk-Forward Validation")
+        print("=" * 72)
+        strat_validator = StrategyWalkForwardValidator(
+            train_window=args.train_window,
+            test_window=args.strat_test_window,
+            step_size=args.step_size,
+            max_degradation=args.max_degradation,
+        )
+        strat_results = strat_validator.generate_report()
+
+        # Summary for CI
+        total = strat_results.get("total_strategies", 0)
+        validated = strat_results.get("validated_count", 0)
+        overfitted = strat_results.get("overfitted_count", 0)
+        if total > 0:
+            print(
+                f"\n  Strategy validation: {validated}/{total} validated, "
+                f"{overfitted}/{total} overfitted"
+            )
 
 
 if __name__ == "__main__":
