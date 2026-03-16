@@ -2547,13 +2547,23 @@ def score_pick(p):
     ) * (uncertainty_adj * proven_bonus * pf_bonus * conflict_mult
          * tier_mult * super_bonus * stat_bonus * vol_score_mult * live_ready_bonus)
 
-    production_score = max(0, raw)
-
     # ── Beta score integration (added 2026-03-16) ──
     # Read beta confluence score fields from pick if present
     beta_score = p.get("beta_score", None)
     beta_qualified = p.get("beta_qualified", False)
     beta_breakdown = p.get("beta_breakdown", None)
+
+    # Beta score multiplier (Phase 2)
+    beta_mult = 1.0
+    if beta_score is not None:
+        if beta_qualified:
+            beta_mult = 1.3  # 30% boost for beta-qualified picks
+        elif beta_score >= 50:
+            beta_mult = 1.0  # neutral
+        else:
+            beta_mult = 0.7  # 30% penalty for low-beta
+
+    production_score = max(0, raw) * beta_mult
 
     # Attach beta fields to pick for downstream consumers
     p["_beta_score"] = beta_score

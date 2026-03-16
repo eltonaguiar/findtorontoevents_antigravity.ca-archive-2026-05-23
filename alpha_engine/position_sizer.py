@@ -257,6 +257,17 @@ class PositionSizer:
 
         # Final position size
         position_size = self.base_risk_pct * multiplier * confidence_factor
+
+        # Beta-aware sizing (Phase 2): scale by beta score and confidence
+        beta_score = signal.get("beta_score", 50)
+        beta_mult = 0.7 + (beta_score / 100) * 0.6  # 0.7 (score=0) to 1.3 (score=100)
+        beta_mult = max(0.5, min(1.5, beta_mult))
+        position_size *= beta_mult
+
+        conf = signal.get("confidence", 0.5)
+        conf_mult = 0.8 + conf * 0.4  # 0.8 (conf=0) to 1.2 (conf=1.0)
+        position_size *= conf_mult
+
         position_size = round(min(position_size, self.max_risk_pct), 2)
 
         return {
