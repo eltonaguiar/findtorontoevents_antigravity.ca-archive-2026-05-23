@@ -18,6 +18,8 @@ from multi_timeframe_ema_cloud import MultiTimeframeEMACloudStrategy
 from moving_average_slope_momentum import MovingAverageSlopeMomentumStrategy
 
 
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
+
 class AdaptiveBollingerMomentumWrapper(Strategy):
     """Wrapper for AdaptiveBollingerMomentumStrategy"""
     

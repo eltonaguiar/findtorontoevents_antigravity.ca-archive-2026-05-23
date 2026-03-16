@@ -8,6 +8,8 @@ import pandas as pd
 import numpy as np
 
 
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
+
 class ConnorsRSI2Strategy:
     """
     Connors RSI-2 Mean Reversion Strategy

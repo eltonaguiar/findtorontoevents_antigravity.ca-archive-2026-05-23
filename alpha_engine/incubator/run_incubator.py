@@ -5,7 +5,7 @@ Incubator — Main Orchestrator
 End-to-end pipeline:
   1. Extract seed strategies from audit DB
   2. Generate parameter permutations (LHS)
-  3. Run fast vectorised backtests on BTC-USD & ETH-USD
+  3. Run fast vectorised backtests on BTC-USD, ETH-USD, SOL-USD, BNB-USD, XRP-USD
   4. Rank by composite score
   5. Store incubator candidates in SQLite + MySQL (ejaguiar1_stocks)
   6. Export paper-trading-ready JSON
@@ -56,7 +56,7 @@ def run_pipeline(
     from .incubator_db import IncubatorDB
 
     if symbols is None:
-        symbols = ["BTC-USD", "ETH-USD"]
+        symbols = ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD"]
 
     start_time = time.time()
     print("=" * 60)
@@ -193,8 +193,9 @@ def main():
                         help="Top N candidates per ranking (default: 15)")
     parser.add_argument("--method", choices=["lhs", "sobol", "grid"], default="lhs",
                         help="Sampling method (default: lhs)")
-    parser.add_argument("--symbols", nargs="+", default=["BTC-USD", "ETH-USD"],
-                        help="Symbols to backtest (default: BTC-USD ETH-USD)")
+    parser.add_argument("--symbols", nargs="+",
+                        default=["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD"],
+                        help="Symbols to backtest (default: BTC-USD ETH-USD SOL-USD BNB-USD XRP-USD)")
     parser.add_argument("--full", action="store_true",
                         help="Run full-resolution backtests with slippage/commission")
     parser.add_argument("--seeds", action="store_true",

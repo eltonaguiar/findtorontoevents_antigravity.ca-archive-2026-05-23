@@ -1789,7 +1789,16 @@ function picksTable(picks, cols) {
           const allocTooltip = `<div class="insight-tooltip" style="border-top:3px solid ${at.color}"><div style="background:${at.color};padding:5px 12px;border-radius:7px 7px 0 0"><span style="font-size:11px;font-weight:800;color:#fff;letter-spacing:1px">${at.label} TIER</span></div><div style="padding:10px 12px"><div style="font-size:11px;color:#e2e8f0;line-height:1.5;margin-bottom:6px">${safeDetail}</div><div style="display:flex;gap:12px;margin:6px 0"><div style="font-size:10px"><span style="color:#9ca3af">Max Alloc:</span> <span style="color:${at.color};font-weight:700">${(at.allocation_max*100).toFixed(0)}%</span></div><div style="font-size:10px"><span style="color:#9ca3af">Score Mult:</span> <span style="color:${at.color};font-weight:700">${(at.score_multiplier*100).toFixed(0)}%</span></div></div><div style="font-size:10px;color:#94a3b8;margin-top:6px;padding-top:6px;border-top:1px solid #334155"><span style="color:#a78bfa;font-weight:600">Promotion Path:</span> ${safePromo}</div></div></div>`;
           return ` <span class="insight-badge-wrap">${allocBadge}${allocTooltip}</span>`;
         })() : '';
-        return `<td>${stratTooltipHtml(v, stratLookup)}${ib}${ab}</td>`;
+        // Source strategies breakdown — show which system contributed which strategy
+        const ssb = p.source_strategies && typeof p.source_strategies === 'object' && Object.keys(p.source_strategies).length > 0 ? (() => {
+          const entries = Object.entries(p.source_strategies);
+          if (entries.length <= 1) return '';
+          const lines = entries.map(([sys, strat]) => `<div style="display:flex;gap:4px;align-items:baseline"><span style="color:#60a5fa;font-weight:600;min-width:70px;font-size:9px">${sys.replace(/_/g,' ')}</span><span style="color:#cbd5e1;font-size:9px">${String(strat).replace(/_/g,' ')}</span></div>`).join('');
+          const badge = `<span style="cursor:help;font-size:8px;color:#94a3b8;margin-left:3px;border:1px solid #334155;border-radius:3px;padding:0 3px">${entries.length} sys</span>`;
+          const tip = `<div class="insight-tooltip" style="border-top:2px solid #60a5fa;max-width:320px"><div style="background:#1e3a5f;padding:5px 10px;border-radius:7px 7px 0 0"><span style="font-size:10px;font-weight:700;color:#93c5fd;letter-spacing:0.5px">CONTRIBUTING STRATEGIES</span></div><div style="padding:8px 10px">${lines}</div></div>`;
+          return ` <span class="insight-badge-wrap">${badge}${tip}</span>`;
+        })() : '';
+        return `<td>${stratTooltipHtml(v, stratLookup)}${ssb}${ib}${ab}</td>`;
       }
       if (c.key === 'trade_timeframe') {
         const tfMap = {

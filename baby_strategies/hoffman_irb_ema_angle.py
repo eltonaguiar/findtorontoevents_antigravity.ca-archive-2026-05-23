@@ -67,7 +67,7 @@ class Signal:
 NAME = "hoffman_irb_ema_angle"
 DESCRIPTION = "Hoffman IRB + EMA(20) 45° angle + higher-TF EMA confirmation"
 
-SYMBOLS = ["BTCUSDT", "DOGEUSDT", "LTCUSDT", "SOLUSDT", "XRPUSDT"]
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
 
 IRB_RETRACE_PCT = 45  # Inventory Retracement percentage
 

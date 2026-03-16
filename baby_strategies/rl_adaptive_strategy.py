@@ -7,6 +7,8 @@ import logging
 logger = logging.getLogger(__name__)
 
 
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
+
 class RLAdaptiveStrategy:
     """Expose RL PPO signals as a baby strategy.
 

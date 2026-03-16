@@ -348,8 +348,9 @@ def exchange_netflow_reversal(data: dict[str, pd.DataFrame],
     """Buy when exchange reserves signal accumulation (outflow)."""
     signals = []
 
-    # Only check majors (they have reliable exchange flow data)
-    target_symbols = ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD"]
+    # Accumulation pattern uses BB squeeze + volume decline — works for all liquid crypto
+    target_symbols = ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
+                      "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD"]
 
     for symbol in target_symbols:
         df = data.get(symbol)
@@ -449,8 +450,9 @@ def btc_dip_recovery(data: dict[str, pd.DataFrame],
     """Buy BTC/ETH/SOL after significant price dips (-5% to -20%)."""
     signals = []
 
-    # Only works well on majors with deep liquidity
-    target_symbols = ["BTC-USD", "ETH-USD", "SOL-USD"]
+    # Dip recovery works for any liquid crypto — mean reversion after significant drops
+    target_symbols = ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
+                      "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD"]
 
     for symbol in target_symbols:
         df = data.get(symbol)
@@ -771,7 +773,9 @@ def cross_exchange_spread(data: dict[str, pd.DataFrame],
     """Detect spot-futures basis spread opportunities."""
     signals = []
 
-    for symbol in ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD"]:
+    # All top coins have Binance perpetual futures — spot-futures basis available
+    for symbol in ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
+                   "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD"]:
         df = data.get(symbol)
         if df is None or len(df) < 20:
             continue
@@ -912,7 +916,9 @@ def momentum_crash_hedge(data: dict[str, pd.DataFrame],
         # This is a WARNING signal — tell the user to reduce exposure
         confidence = min(0.85, 0.55 + vol_ratio * 0.10)
 
-        for symbol in ["BTC-USD", "ETH-USD", "SOL-USD"]:
+        # Momentum crash affects all crypto — warn across top coins
+        for symbol in ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
+                       "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD"]:
             sym_df = data.get(symbol)
             if sym_df is None or len(sym_df) < 20:
                 continue

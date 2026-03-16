@@ -220,7 +220,8 @@ def super_keltner_ema_momentum(data: dict[str, pd.DataFrame],
     """Keltner expansion + EMA stack + time-series momentum confluence."""
     signals = []
     target_symbols = ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD",
-                      "XRP-USD", "AVAX-USD", "LINK-USD"]
+                      "XRP-USD", "ADA-USD", "AVAX-USD", "LINK-USD",
+                      "DOT-USD", "DOGE-USD"]
 
     for symbol in target_symbols:
         df = data.get(symbol)
@@ -329,7 +330,8 @@ def super_hma_breakout_volume(data: dict[str, pd.DataFrame],
     """HMA trend direction + range breakout + volume expansion + ADX filter."""
     signals = []
     target_symbols = ["SOL-USD", "AVAX-USD", "NEAR-USD", "FIL-USD",
-                      "WLD-USD", "SUI-USD", "INJ-USD", "APT-USD"]
+                      "WLD-USD", "SUI-USD", "INJ-USD", "APT-USD",
+                      "DOT-USD", "DOGE-USD", "ADA-USD", "LINK-USD"]
 
     for symbol in target_symbols:
         df = data.get(symbol)
@@ -688,7 +690,8 @@ def super_funding_rate_carry(data: dict[str, pd.DataFrame],
                              context: Optional[dict] = None) -> list[dict]:
     """Funding rate extreme + OI divergence + MVRV proxy confluence."""
     signals = []
-    target_symbols = ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD"]
+    target_symbols = ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
+                      "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD"]
 
     for symbol in target_symbols:
         df = data.get(symbol)
@@ -802,7 +805,8 @@ def super_whale_fear_accumulate(data: dict[str, pd.DataFrame],
         return signals
 
     target_symbols = ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD",
-                      "ADA-USD", "AVAX-USD", "XRP-USD", "LINK-USD"]
+                      "ADA-USD", "AVAX-USD", "XRP-USD", "LINK-USD",
+                      "DOT-USD", "DOGE-USD"]
 
     for symbol in target_symbols:
         df = data.get(symbol)
@@ -884,6 +888,8 @@ def super_options_macro_flow(data: dict[str, pd.DataFrame],
     """Options skew + Hayes liquidity + volatility risk premium confluence."""
     signals = []
 
+    # BTC/ETH ONLY: Deribit options skew data only available for BTC and ETH.
+    # SOL has nascent options market but skew data unreliable.
     btc_df = data.get("BTC-USD")
     eth_df = data.get("ETH-USD")
 
@@ -1008,7 +1014,8 @@ def super_inverse_seasonal_obi(data: dict[str, pd.DataFrame],
                                context: Optional[dict] = None) -> list[dict]:
     """Invert consistently-losing seasonal rotation + order book imbalance signals."""
     signals = []
-    target_symbols = ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD"]
+    target_symbols = ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
+                      "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD"]
 
     for symbol in target_symbols:
         df = data.get(symbol)

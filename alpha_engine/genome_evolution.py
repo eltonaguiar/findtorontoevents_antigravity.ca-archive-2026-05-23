@@ -7,7 +7,7 @@ across thousands of generations to find optimal trading genomes.
 Approach:
   - Population of 60 genomes per generation
   - 150 generations = 9,000 unique backtests
-  - Multi-symbol fitness (BTC + SOL + BNB + DOGE)
+  - Multi-symbol fitness (BTC + ETH + SOL + BNB + XRP + DOGE + AVAX)
   - Crossbreeding top performers + random mutations
   - Elitism (top 10% survive unchanged)
   - Multi-objective fitness: WR * PF * sqrt(trades) * consistency_bonus
@@ -49,7 +49,7 @@ ELITE_PCT = 0.10        # Top 10% survive unchanged
 MUTATION_RATE = 0.25     # 25% chance per gene to mutate
 CROSSOVER_RATE = 0.70    # 70% of children from crossbreeding
 TOURNAMENT_SIZE = 5      # Tournament selection pressure
-SYMBOLS = ["BTCUSDT", "SOLUSDT", "BNBUSDT", "DOGEUSDT"]
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "DOGEUSDT", "AVAXUSDT"]
 CANDLE_LIMIT = 500       # 500 x 1h = ~21 days
 MIN_TRADES_PER_SYMBOL = 3
 

@@ -1,8 +1,8 @@
 """
 Incubator — Fast Vectorised Backtester
 ========================================
-Runs permutations against BTC-USD & ETH-USD historical data using
-fully vectorised NumPy operations (no per-bar loops).
+Runs permutations against BTC-USD, ETH-USD, SOL-USD, BNB-USD & XRP-USD
+historical data using fully vectorised NumPy operations (no per-bar loops).
 
 Supports:
   - ATR-based TP/SL
@@ -592,7 +592,7 @@ def run_batch_backtest(
 ) -> list[BacktestResult]:
     """Run backtests for all permutations across all symbols."""
     if symbols is None:
-        symbols = ["BTC-USD", "ETH-USD"]
+        symbols = ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD"]
 
     # Pre-fetch data for all symbols
     data_cache: dict[str, pd.DataFrame] = {}

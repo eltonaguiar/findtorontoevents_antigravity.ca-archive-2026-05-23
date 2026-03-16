@@ -38,7 +38,7 @@ class Signal:
 
 NAME = "prop_scalper_bb_squeeze"
 DESCRIPTION = "BB squeeze breakout + RSI momentum + volume confirmation (tight 0.5:0.5 R:R)"
-SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "DOGEUSDT"]
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
 
 
 def _sma(series, period):

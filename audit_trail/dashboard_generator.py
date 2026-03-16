@@ -502,7 +502,7 @@ JSON_PICK_SOURCES = [
     ("coinglass",            "coinglass_strategies/data/active_picks.json",                   None),
     ("crypto_ml_edge",       "crypto_ml_edge/data/active_picks.json",                        None),
     ("rl_agent",             "rl_agent/data/active_picks.json",                              "rl_agent/data/closed_picks.json"),
-    ("genome",               "genome/active_picks.json",                                      None),
+    ("genome",               "genome/data/universal_picks.json",                               None),
     # ── DARWIN ENGINE DNA Evolution Systems ──
     ("genetic_programmer",   "genome/data/gp_active_picks.json",                                     None),
     ("audit_ensemble",       "genome/data/ae_active_picks.json",                                     None),
@@ -681,6 +681,25 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
                   raw.get("sl", raw.get("sl_price", raw.get("sl_pct", 0)))))
     conf = _extract_confidence(raw)
     strategy = raw.get("strategy", raw.get("strategy_name", raw.get("algorithm", "")))
+    # Consensus/aggregated picks often have strategy=null — build from available fields
+    if not strategy:
+        consensus_tier = raw.get("consensus_tier", "")
+        src_systems = raw.get("source_systems", [])
+        src_strategies = raw.get("source_strategies", {})
+        if src_strategies and isinstance(src_strategies, dict):
+            # Use the first strategy from the highest-priority system
+            for prio_sys in ["battleground", "alpha_engine", "kimi_riseoftheclaw", "kimi"]:
+                if prio_sys in src_strategies:
+                    strategy = src_strategies[prio_sys]
+                    break
+            if not strategy:
+                strategy = next(iter(src_strategies.values()), "")
+        if not strategy and src_systems:
+            strategy = f"{consensus_tier.lower()} consensus ({', '.join(src_systems[:3])})"
+        elif not strategy and consensus_tier:
+            strategy = f"{consensus_tier.lower()} consensus"
+    # Pass source_strategies through for frontend display
+    source_strategies = raw.get("source_strategies", {})
     pnl = raw.get("pnl_pct", raw.get("plPercent", raw.get("unrealized_pnl_pct", raw.get("pnl_dollar", 0))))
     exit_reason = raw.get("exit_reason", raw.get("close_reason", raw.get("resolved_reason", "")))
 
@@ -833,6 +852,7 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
             "beta_qualified": raw.get("beta_qualified", False),
             "research_cohort": raw.get("research_cohort"),
             "agreeing_systems": raw.get("agreeing_systems", []),
+        "source_strategies": source_strategies if isinstance(source_strategies, dict) and source_strategies else {},
     }
 
 

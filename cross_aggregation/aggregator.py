@@ -122,7 +122,7 @@ SYSTEMS: Dict[str, str] = {
     "genome_atlas":     "genome/data/mape_active_picks.json",
     "paper_trading":    "paper_trading/data/active_picks.json",
     "coinglass_strategies": "coinglass_strategies/data/active_picks.json",
-    "rl_agent_ppo":     "rl_agent/data/active_picks.json",
+    "rl_agent":         "rl_agent/data/active_picks.json",
     # ── Spike/Pump/Gainer detection systems (wired 2026-03-13 audit) ──
     "incubator_gainer":     "incubator/agents/claude_code_01/data/gainer_scores_latest.json",
     "claude_gainer_st":     "claude_gainer_ml/tracker/short_term_active.json",
@@ -582,8 +582,10 @@ def _normalize_spike_gainer_picks(sys_name: str, picks: List[Dict]) -> List[Dict
 
 
 def _normalize_symbol(raw: str) -> str:
-    """Normalize symbol names so BTC-USD, BTCUSD, BTCUSDT all map to BTCUSDT."""
+    """Normalize symbol names so BTC-USD, BTCUSD, BTC/USDT, BTCUSDT all map to BTCUSDT."""
     s = raw.strip().upper()
+    # Strip slashes: BTC/USDT -> BTCUSDT, ETH/USD -> ETHUSD
+    s = s.replace("/", "")
     # Strip dashes: BTC-USD -> BTCUSD, SOL-USD -> SOLUSD
     s = s.replace("-", "")
     # Map common suffixes to USDT (the Binance standard)

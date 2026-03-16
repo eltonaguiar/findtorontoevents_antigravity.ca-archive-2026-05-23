@@ -365,6 +365,8 @@ def max_pain_gravitational(data: dict[str, pd.DataFrame],
                            context: Optional[dict] = None) -> list[dict]:
     """Trade crypto price convergence toward options max pain near expiry."""
     signals: list[dict] = []
+    # BTC/ETH ONLY: Deribit options API only supports BTC and ETH currencies.
+    # SOL options exist but with thin liquidity — max pain less meaningful.
     target_map = {"BTC-USD": "BTC", "ETH-USD": "ETH"}
 
     now = datetime.now(timezone.utc)
@@ -582,7 +584,9 @@ def put_call_ratio_contrarian(data: dict[str, pd.DataFrame],
                 continue
 
     # ── Crypto: Fear & Greed as PCR proxy ──────────────────────────
-    crypto_targets = ["BTC-USD", "ETH-USD"]
+    # F&G is market-wide — contrarian signal applies to all liquid crypto
+    crypto_targets = ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
+                      "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD"]
 
     fg_history = _fetch_fear_greed_history(5)
     if fg_history is None:
@@ -913,8 +917,10 @@ def btc_options_expiry_anomaly(data: dict[str, pd.DataFrame],
     if not is_thursday and not is_wednesday_monthly:
         return signals
 
-    # Check BTC and ETH
-    target_symbols = ["BTC-USD", "ETH-USD"]
+    # Options expiry affects BTC/ETH most (Deribit liquidity), but SOL also has
+    # active options markets. Other alts are affected via correlation.
+    target_symbols = ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
+                      "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD"]
 
     for symbol in target_symbols:
         df = data.get(symbol)

@@ -22,6 +22,8 @@ Usage:
 import pandas as pd
 
 
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
+
 class AdaptiveRegimeWrapper:
     """
     Meta-wrapper that monitors rolling win rate and auto-halts during unfavorable regimes.

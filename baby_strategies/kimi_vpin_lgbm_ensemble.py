@@ -72,6 +72,7 @@ SYMBOL_CONFIGS: Dict[str, SymbolConfig] = {
 
 NAME = "kimi_vpin_lgbm_ensemble"
 DESCRIPTION = "VPIN + LightGBM ensemble — per-symbol Z-score/ATR configs with flow toxicity filter"
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
 
 
 # ── Indicators ─────────────────────────────────────────────────────

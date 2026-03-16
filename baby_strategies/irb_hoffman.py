@@ -19,6 +19,8 @@ import pandas as pd
 import numpy as np
 
 
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
+
 class IRBHoffmanStrategy:
     """
     Inventory Retracement Bar — institutional liquidity exhaustion + trend continuation.

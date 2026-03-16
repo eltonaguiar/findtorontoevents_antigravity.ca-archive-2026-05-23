@@ -16,6 +16,8 @@ from supertrend_multi_timeframe import SuperTrendMultiTimeframeStrategy
 from vol_scaled_keltner import VolScaledKeltnerStrategy
 
 
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
+
 class KeltnerRSIConfluenceWrapper(Strategy):
     """Wrapper for KeltnerRSIConfluenceStrategy"""
     

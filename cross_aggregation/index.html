@@ -294,7 +294,7 @@ function renderDirStatsBar(allPicks) {
 }
 
 function normSym(s) {
-  s = s.trim().toUpperCase().replace(/-/g, '');
+  s = s.trim().toUpperCase().replace(/\//g, '').replace(/-/g, '');
   if (s.endsWith('USD') && !s.endsWith('USDT')) s += 'T';
   return s;
 }

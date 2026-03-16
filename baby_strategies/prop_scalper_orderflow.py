@@ -34,7 +34,7 @@ class Signal:
 
 NAME = "prop_scalper_orderflow"
 DESCRIPTION = "Order flow wick imbalance reversal + volume + EMA filter (0.6:0.4 R:R)"
-SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "DOGEUSDT"]
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
 
 
 def _ema(series, period):

@@ -19,6 +19,9 @@ import pandas as pd
 from dataclasses import dataclass
 from typing import List, Optional, Dict
 
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
+
+
 
 @dataclass
 class Signal:

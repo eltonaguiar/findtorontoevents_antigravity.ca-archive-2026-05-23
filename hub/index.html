@@ -2357,7 +2357,7 @@
       },
     ];
 
-    function normSym(s) { return (s || '').trim().toUpperCase().replace(/-/g, '').replace(/USD$/, 'USDT') }
+    function normSym(s) { return (s || '').trim().toUpperCase().replace(/\//g, '').replace(/-/g, '').replace(/USD$/, 'USDT') }
 
     const ENTRY_DATE_KEYS = [
       'entryDate', 'timestamp_est', 'signal_time_est', 'timestamp', 'entry_time', 'created_at',

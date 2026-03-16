@@ -2,6 +2,9 @@ import pandas as pd
 import numpy as np
 from market_structure_volume import Signal
 
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
+
+
 class PriceRocMeanReversionStrategy:
     """Mean-reversion strategy based on Price Rate of Change (ROC) and volume spikes.
     Entry: ROC(5) < -2% AND price below EMA(20) AND volume > median(volume) * 1.5.

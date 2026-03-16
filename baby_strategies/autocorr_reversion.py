@@ -12,6 +12,9 @@ negative autocorrelation in short-horizon returns implies reversion pressure.
 import pandas as pd
 import numpy as np
 
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
+
+
 
 class AutocorrReversionStrategy:
     NAME = "autocorr_reversion"

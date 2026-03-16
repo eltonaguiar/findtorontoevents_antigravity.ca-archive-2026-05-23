@@ -32,6 +32,8 @@ import pandas as pd
 
 
 @dataclass
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
+
 class Signal:
     symbol: str
     direction: str

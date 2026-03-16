@@ -5,6 +5,9 @@ from typing import Dict, List, Optional
 import pandas as pd
 import numpy as np
 
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
+
+
 
 @dataclass
 class Signal:

@@ -1,6 +1,9 @@
 import pandas as pd
 import numpy as np
 import sys, os
+
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from market_structure_volume import Signal
 

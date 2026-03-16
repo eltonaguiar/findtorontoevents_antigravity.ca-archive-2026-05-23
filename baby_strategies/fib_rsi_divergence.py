@@ -14,6 +14,8 @@ import pandas as pd
 import numpy as np
 
 
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
+
 class FibRSIDivergenceStrategy:
     """
     Fibonacci retracement + RSI divergence at key levels.

@@ -55,7 +55,7 @@ DESCRIPTION = "Z-score spread + RSI-timed pairs arbitrage on correlated crypto"
 # This strategy operates on a SINGLE symbol but generates its signals
 # based on the spread with a reference pair. In practice, it will produce
 # signals for the underperformer/outperformer of the pair.
-SYMBOLS = ["BTCUSDT", "ETHUSDT"]
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
 
 
 def _rsi(close: pd.Series, period: int = 14) -> pd.Series:

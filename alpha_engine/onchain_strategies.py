@@ -111,8 +111,9 @@ def _fetch_json(url: str, timeout: int = 8) -> Optional[dict | list]:
 def mvrv_sma_proxy(data: dict[str, pd.DataFrame]) -> list[dict]:
     """BUY when price falls below 200d SMA (MVRV proxy < 1.0) with recovery."""
     signals: list[dict] = []
-    # Only apply to BTC and ETH (MVRV is most meaningful for large caps)
-    target_symbols = ["BTC-USD", "ETH-USD"]
+    # MVRV proxy works for any crypto with 200d+ price history (SMA as realized price proxy)
+    target_symbols = ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
+                      "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD"]
 
     for symbol in target_symbols:
         if symbol not in data:
@@ -204,7 +205,8 @@ def hash_ribbon_buy(data: dict[str, pd.DataFrame]) -> list[dict]:
     """BUY BTC when Hash Ribbon is bullish (30d MA above 60d MA after recent cross or proximity)."""
     signals: list[dict] = []
 
-    # Only for BTC
+    # BTC-ONLY: Hash rate data from blockchain.info is Bitcoin-specific (PoW mining).
+    # Other chains use PoS or different consensus — no hash ribbon equivalent.
     if "BTC-USD" not in data:
         return signals
 
@@ -309,6 +311,8 @@ def stablecoin_buying_power(data: dict[str, pd.DataFrame]) -> list[dict]:
     """BUY BTC when Stablecoin Supply Ratio is low (high buying power)."""
     signals: list[dict] = []
 
+    # BTC-ONLY: SSR = BTC market cap / stablecoin market cap. The ratio is specific
+    # to Bitcoin's dominance vs stablecoins. Could extend to total crypto cap in future.
     if "BTC-USD" not in data:
         return signals
 
@@ -415,6 +419,8 @@ def nvt_overvaluation(data: dict[str, pd.DataFrame]) -> list[dict]:
     """BUY BTC when NVT is low (undervalued network). SELL when NVT > 150."""
     signals: list[dict] = []
 
+    # BTC-ONLY: NVT uses blockchain.info TX volume data, which is Bitcoin-specific.
+    # ETH NVT would require Etherscan API (paid). Other chains lack reliable TX volume APIs.
     if "BTC-USD" not in data:
         return signals
 
@@ -589,8 +595,9 @@ def fear_greed_extreme_dca(data: dict[str, pd.DataFrame],
         if current_fg > 10 or consecutive_extreme < 2:
             return signals
 
-        # Target only major caps for DCA safety
-        target_symbols = ["BTC-USD", "ETH-USD", "SOL-USD"]
+        # Target major caps for DCA safety — F&G is market-wide, applies to all liquid crypto
+        target_symbols = ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
+                          "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD"]
 
         for symbol in target_symbols:
             if symbol not in data:
@@ -669,7 +676,9 @@ def sopr_dip_buy_proxy(data: dict[str, pd.DataFrame]) -> list[dict]:
     """BUY when price recovers above 30d SMA after dipping below it (SOPR proxy)."""
     signals: list[dict] = []
 
-    for symbol in ["BTC-USD", "ETH-USD", "SOL-USD"]:
+    # SOPR proxy works for any crypto with 200d+ history — uses SMA as cost-basis proxy
+    for symbol in ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
+                   "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD"]:
         if symbol not in data:
             continue
         try:
@@ -779,7 +788,9 @@ def onchain_composite_score(data: dict[str, pd.DataFrame],
     """BUY when 3+ on-chain layers agree (MVRV, volume, F&G, whale bars)."""
     signals: list[dict] = []
 
-    for symbol in ["BTC-USD", "ETH-USD"]:
+    # Composite score uses price-based proxies (SMA, volume, F&G, whale bars) — works for all liquid crypto
+    for symbol in ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
+                   "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD"]:
         if symbol not in data:
             continue
         try:
@@ -1028,8 +1039,9 @@ def hayes_liquidity_index(data: dict[str, pd.DataFrame]) -> list[dict]:
         if liq_change <= 0:
             return signals  # Liquidity contracting — no buy
 
-        # Apply to BTC and ETH
-        for symbol in ["BTC-USD", "ETH-USD"]:
+        # Hayes liquidity is a macro signal — rising Fed liquidity lifts all crypto boats
+        for symbol in ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
+                        "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD"]:
             if symbol not in data:
                 continue
             try:
@@ -1110,7 +1122,9 @@ def pentoshi_htf_structure(data: dict[str, pd.DataFrame]) -> list[dict]:
     """BUY when weekly market structure is bullish with EMA support confluence."""
     signals: list[dict] = []
 
-    for symbol in ["BTC-USD", "ETH-USD", "SOL-USD"]:
+    # Pentoshi's HTF structure works for any crypto with enough daily history for 200d EMA
+    for symbol in ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
+                   "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD"]:
         if symbol not in data:
             continue
         try:
@@ -1239,11 +1253,18 @@ def funding_rate_arbitrage(data: dict[str, pd.DataFrame]) -> list[dict]:
     """Signal funding rate arbitrage opportunities (long spot + short perps)."""
     signals: list[dict] = []
 
-    # Only for major liquid coins where spot-perp arb is feasible
+    # Only for liquid coins with Binance perpetual futures (arb requires deep liquidity)
     arb_symbols = {
         "BTC-USD": "BTCUSDT",
         "ETH-USD": "ETHUSDT",
         "SOL-USD": "SOLUSDT",
+        "BNB-USD": "BNBUSDT",
+        "XRP-USD": "XRPUSDT",
+        "DOGE-USD": "DOGEUSDT",
+        "ADA-USD": "ADAUSDT",
+        "AVAX-USD": "AVAXUSDT",
+        "LINK-USD": "LINKUSDT",
+        "DOT-USD": "DOTUSDT",
     }
 
     for symbol, binance_sym in arb_symbols.items():

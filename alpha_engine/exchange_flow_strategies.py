@@ -268,9 +268,12 @@ def exchange_reserve_decline(data: dict[str, pd.DataFrame]) -> list[dict]:
     # Primary: Try blockchain.info for BTC exchange reserve proxy
     chain_data = _estimate_exchange_reserve_change()
 
-    # Target symbols: BTC and top alts that correlate with BTC exchange flows
+    # Target symbols: BTC and top alts that correlate with BTC exchange flows.
+    # Volume-price proxy works for any crypto; blockchain.info data is BTC-only but
+    # we use it as a market-wide signal (BTC exchange flows lead alt flows).
     btc_symbols = ["BTC-USD"]
-    alt_symbols = ["ETH-USD", "SOL-USD", "BNB-USD"]
+    alt_symbols = ["ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
+                   "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD"]
 
     for symbol in btc_symbols + alt_symbols:
         if symbol not in data:

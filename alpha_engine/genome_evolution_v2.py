@@ -54,7 +54,7 @@ NOISE_PCT = 0.001         # 0.1% price noise
 NOISE_EVALS = 3           # Evaluate each genome 3 times with different noise
 WALK_FORWARD_FOLDS = 5    # 5-fold sequential walk-forward
 MIN_TOTAL_TRADES = 30     # Minimum trades across ALL folds
-SYMBOLS = ["BTCUSDT", "SOLUSDT", "BNBUSDT", "DOGEUSDT"]
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "DOGEUSDT", "AVAXUSDT"]
 CANDLE_LIMIT = 1000       # 1000 x 1h = ~42 days (more data for walk-forward)
 SLIPPAGE_PCT = 0.05       # 0.05% slippage per trade (round-trip = 0.1%)
 ENSEMBLE_MAX_CORR = 0.7   # Max signal correlation for ensemble diversity

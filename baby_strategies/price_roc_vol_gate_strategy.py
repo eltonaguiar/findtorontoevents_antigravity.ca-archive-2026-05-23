@@ -2,6 +2,9 @@ import pandas as pd
 import numpy as np
 from market_structure_volume import Signal
 
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
+
+
 class PriceRocVolGateStrategy:
     """Volatility-gated ROC mean-reversion strategy.
     DNA mutation of PriceRocMeanReversion with ATR volatility gate, tighter thresholds,

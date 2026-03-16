@@ -21,6 +21,8 @@ import pandas as pd
 import numpy as np
 
 
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
+
 class ProtectiveMomentumStrategy:
     """
     Multi-factor protective momentum with contrarian fade at extremes.

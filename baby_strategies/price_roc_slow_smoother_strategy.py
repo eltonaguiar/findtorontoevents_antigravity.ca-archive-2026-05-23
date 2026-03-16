@@ -2,6 +2,9 @@ import pandas as pd
 import numpy as np
 from market_structure_volume import Signal
 
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
+
+
 class PriceRocSlowSmootherStrategy:
     """Slow ROC Smoother — DNA mutation of PriceRocMeanReversion.
     Uses longer lookback periods to filter noise and capture real moves.

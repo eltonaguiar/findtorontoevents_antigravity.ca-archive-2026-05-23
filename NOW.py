@@ -98,12 +98,25 @@ def fetch_binance(path: str) -> Optional[dict]:
     return None
 
 
+STABLECOIN_BASES = {
+    'USDC', 'BUSD', 'DAI', 'TUSD', 'FDUSD', 'USDP', 'GUSD', 'FRAX', 'LUSD',
+    'USDD', 'PYUSD', 'USD1', 'XUSD', 'EUSD', 'CUSD', 'SUSD', 'HUSD', 'UST',
+    'PAXG',  # gold-pegged, not crypto — shouldn't be scanned for 1h momentum
+}
+
+def _is_stablecoin(symbol: str) -> bool:
+    """Return True if symbol is a stablecoin or pegged asset."""
+    base = symbol.replace('USDT', '')
+    return base in STABLECOIN_BASES
+
+
 def get_top_pairs() -> List[str]:
-    """Get top N USDT pairs by volume."""
+    """Get top N USDT pairs by volume, excluding stablecoins."""
     data = fetch_binance("/api/v3/ticker/24hr")
     if data:
         usdt = [t for t in data if t['symbol'].endswith('USDT')
-                and not any(x in t['symbol'] for x in ['DOWN', 'UP', 'BULL', 'BEAR'])]
+                and not any(x in t['symbol'] for x in ['DOWN', 'UP', 'BULL', 'BEAR'])
+                and not _is_stablecoin(t['symbol'])]
         usdt.sort(key=lambda t: float(t.get('quoteVolume', 0)), reverse=True)
         return [t['symbol'] for t in usdt[:TOP_N_PAIRS]]
 
@@ -321,32 +334,41 @@ class Signal:
 
 
 def strategy_macd_crossover(symbol: str, klines: List[dict]) -> Optional[Signal]:
-    """Strategy 1: MACD Crossover on 5m — bullish cross with rising histogram."""
+    """Strategy 1: MACD Crossover on 5m — bullish cross with rising histogram.
+    Tightened: requires volume confirmation + histogram growing for 2+ bars."""
     if len(klines) < 35:
         return None
     closes = [k['close'] for k in klines]
+    volumes = [k['volume'] for k in klines]
     macd_line, sig_line, hist = macd(closes)
 
-    # Bullish cross: MACD crossed above signal in last 3 bars
-    if len(hist) < 3:
+    if len(hist) < 4:
         return None
+
+    # Volume confirmation: current bar > 1.2x 20-bar average
+    avg_vol = sum(volumes[-21:-1]) / 20 if len(volumes) >= 21 else sum(volumes[:-1]) / max(len(volumes) - 1, 1)
+    vol_ratio = volumes[-1] / avg_vol if avg_vol > 0 else 0
+    if vol_ratio < 1.2:
+        return None  # No volume = unreliable signal
+
+    # Bullish cross: MACD crossed above signal in last 2 bars (tighter window)
     cross_recent = any(macd_line[-i] > sig_line[-i] and macd_line[-i-1] <= sig_line[-i-1]
-                       for i in range(1, 4) if len(macd_line) > i)
+                       for i in range(1, 3) if len(macd_line) > i)
     if cross_recent and macd_line[-1] > sig_line[-1]:
-        # Histogram should be positive and growing
-        if hist[-1] > 0 and hist[-1] > hist[-2]:
-            confidence = 55 + min(abs(hist[-1]) * 1000, 20)
+        # Histogram must be positive AND growing for at least 2 bars
+        if hist[-1] > 0 and hist[-1] > hist[-2] and hist[-2] > hist[-3]:
+            confidence = 55 + min(abs(hist[-1]) * 1000, 15) + min(vol_ratio * 2, 8)
             return Signal(symbol, 'LONG', 'macd_crossover', confidence,
-                         closes[-1], f"MACD bullish cross. Histogram: {hist[-1]:.6f} (growing). "
-                         f"MACD: {macd_line[-1]:.6f} > Signal: {sig_line[-1]:.6f}")
-    # Bearish cross for SHORT
+                         closes[-1], f"MACD bullish cross. Histogram: {hist[-1]:.6f} (growing 2+ bars). "
+                         f"Vol {vol_ratio:.1f}x avg. MACD: {macd_line[-1]:.6f} > Signal: {sig_line[-1]:.6f}")
+    # Bearish cross for SHORT — same tighter conditions
     bear_cross = any(macd_line[-i] < sig_line[-i] and macd_line[-i-1] >= sig_line[-i-1]
-                     for i in range(1, 4) if len(macd_line) > i)
-    if bear_cross and macd_line[-1] < sig_line[-1] and hist[-1] < 0 and hist[-1] < hist[-2]:
-        confidence = 55 + min(abs(hist[-1]) * 1000, 20)
+                     for i in range(1, 3) if len(macd_line) > i)
+    if bear_cross and macd_line[-1] < sig_line[-1] and hist[-1] < 0 and hist[-1] < hist[-2] and hist[-2] < hist[-3]:
+        confidence = 55 + min(abs(hist[-1]) * 1000, 15) + min(vol_ratio * 2, 8)
         return Signal(symbol, 'SHORT', 'macd_crossover', confidence,
-                     closes[-1], f"MACD bearish cross. Histogram: {hist[-1]:.6f} (falling). "
-                     f"MACD: {macd_line[-1]:.6f} < Signal: {sig_line[-1]:.6f}")
+                     closes[-1], f"MACD bearish cross. Histogram: {hist[-1]:.6f} (falling 2+ bars). "
+                     f"Vol {vol_ratio:.1f}x avg. MACD: {macd_line[-1]:.6f} < Signal: {sig_line[-1]:.6f}")
     return None
 
 
@@ -464,10 +486,12 @@ def strategy_bollinger_squeeze(symbol: str, klines: List[dict]) -> Optional[Sign
 
 
 def strategy_ema_stack(symbol: str, klines: List[dict]) -> Optional[Signal]:
-    """Strategy 6: EMA Stack Alignment — 9>21>50 with pullback to 9 EMA."""
+    """Strategy 6: EMA Stack Alignment — 9>21>50 with pullback to 9 EMA.
+    Tightened: require minimum 0.5% separation between EMAs + volume."""
     if len(klines) < 55:
         return None
     closes = [k['close'] for k in klines]
+    volumes = [k['volume'] for k in klines]
     ema9 = ema(closes, 9)
     ema21 = ema(closes, 21)
     ema50 = ema(closes, 50)
@@ -477,18 +501,26 @@ def strategy_ema_stack(symbol: str, klines: List[dict]) -> Optional[Signal]:
 
     # Bullish stack: 9 > 21 > 50
     if ema9[-1] > ema21[-1] > ema50[-1]:
-        # Pullback: price near 9 EMA, between 9/21, or bouncing off 9
-        near_ema9 = abs(closes[-2] - ema9[-2]) / ema9[-2] < 0.005 if ema9[-2] else False
-        bouncing = closes[-1] > ema9[-1] and closes[-2] <= ema9[-2]
-        between_emas = ema21[-1] <= closes[-1] <= ema9[-1] * 1.002  # Between 9 and 21 EMA
+        # Stack separation must be meaningful (>0.5% between 9 and 50)
+        sep = (ema9[-1] - ema50[-1]) / ema50[-1] * 100 if ema50[-1] else 0
+        if sep < 0.5:
+            return None  # EMAs too close = choppy/ranging market, not trending
 
-        if near_ema9 or bouncing or between_emas:
-            # Stack separation strength
-            sep = (ema9[-1] - ema50[-1]) / ema50[-1] * 100 if ema50[-1] else 0
-            confidence = 60 + min(sep * 5, 15)
+        # Volume check
+        avg_vol = sum(volumes[-21:-1]) / 20 if len(volumes) >= 21 else sum(volumes[:-1]) / max(len(volumes) - 1, 1)
+        vol_ratio = volumes[-1] / avg_vol if avg_vol > 0 else 0
+        if vol_ratio < 0.8:
+            return None
+
+        # Pullback: price bouncing off 9 EMA (tighter — must actually bounce, not just be near)
+        bouncing = closes[-1] > ema9[-1] and closes[-2] <= ema9[-2] * 1.001
+        between_emas = ema21[-1] <= closes[-1] <= ema9[-1] * 1.001
+
+        if bouncing or between_emas:
+            confidence = 60 + min(sep * 4, 12) + min(vol_ratio * 2, 6)
             return Signal(symbol, 'LONG', 'ema_stack', confidence,
-                         closes[-1], f"EMA stack aligned (9>{ema9[-1]:.2f} > 21>{ema21[-1]:.2f} > "
-                         f"50>{ema50[-1]:.2f}). Price bounced off 9 EMA.", sl_pct=1.8)
+                         closes[-1], f"EMA stack (9>{ema9[-1]:.2f} > 21>{ema21[-1]:.2f} > "
+                         f"50>{ema50[-1]:.2f}, sep={sep:.1f}%). Vol {vol_ratio:.1f}x.", sl_pct=1.8)
     return None
 
 
@@ -523,28 +555,39 @@ def strategy_funding_reversal(symbol: str, klines: List[dict]) -> Optional[Signa
 
 
 def strategy_stochrsi_macd_combo(symbol: str, klines: List[dict]) -> Optional[Signal]:
-    """Strategy 8: StochRSI + MACD Combo — oversold StochRSI + positive MACD histogram."""
+    """Strategy 8: StochRSI + MACD Combo — oversold StochRSI + MACD confirmation.
+    Tightened: MACD histogram must actually be positive (not just improving),
+    K must have been truly oversold (<20), and volume must confirm."""
     if len(klines) < 35:
         return None
     closes = [k['close'] for k in klines]
+    volumes = [k['volume'] for k in klines]
     k_line, d_line = stoch_rsi(closes)
     _, _, hist = macd(closes)
 
-    # StochRSI K crosses above D from oversold zone (<20)
     if len(k_line) < 3 or len(hist) < 2:
         return None
 
-    # K crossed above D in last 3 bars and still above
+    # Volume check
+    avg_vol = sum(volumes[-21:-1]) / 20 if len(volumes) >= 21 else sum(volumes[:-1]) / max(len(volumes) - 1, 1)
+    vol_ratio = volumes[-1] / avg_vol if avg_vol > 0 else 0
+    if vol_ratio < 0.9:
+        return None
+
+    # K crossed above D in last 2 bars (tighter) and still above
     k_cross = k_line[-1] > d_line[-1] and any(
-        k_line[-i-1] <= d_line[-i-1] for i in range(1, 4) if len(k_line) > i)
-    was_oversold = any(k < 25 for k in k_line[-6:-1])
-    macd_positive = hist[-1] > 0 or (hist[-1] > hist[-2])  # positive or improving
+        k_line[-i-1] <= d_line[-i-1] for i in range(1, 3) if len(k_line) > i)
+    # Must have been deeply oversold (<20, not just <25)
+    was_oversold = any(k < 20 for k in k_line[-5:-1])
+    # MACD histogram must be ACTUALLY positive — not just "improving while negative"
+    macd_positive = hist[-1] > 0
 
     if k_cross and was_oversold and macd_positive:
-        confidence = 63 + min(k_line[-1] - d_line[-1], 15)
+        confidence = 60 + min(k_line[-1] - d_line[-1], 12) + min(vol_ratio * 2, 6)
         return Signal(symbol, 'LONG', 'stochrsi_macd_combo', confidence,
                      closes[-1], f"StochRSI K({k_line[-1]:.1f}) crossed above D({d_line[-1]:.1f}) "
-                     f"from oversold. MACD histogram positive ({hist[-1]:.6f}).", sl_pct=2.0)
+                     f"from oversold(<20). MACD hist +{hist[-1]:.6f}. Vol {vol_ratio:.1f}x.",
+                     sl_pct=2.0)
     return None
 
 
@@ -562,14 +605,28 @@ ALL_STRATEGIES = [
 
 # ── Self-Learning: Strategy Weight Adaptation ────────────────────────────────
 
-_strategy_weights: dict = {}  # strategy_name -> multiplier (0.5 to 1.5)
+_strategy_weights: dict = {}  # strategy_name -> multiplier (0.2 to 2.0)
+_killed_strategies: set = set()  # strategies disabled due to terrible WR
+
+# Minimum confidence to appear on dashboard — filters out noise
+MIN_DISPLAY_CONFIDENCE = 58
 
 def load_strategy_weights():
     """Load strategy performance from DB and compute adaptive weights.
-    Winners get boosted confidence, losers get penalized.
-    Only activates after MIN_PICKS resolved per strategy."""
-    global _strategy_weights
-    MIN_PICKS = 10  # Need at least 10 resolved picks to start adapting
+
+    Self-learning tiers:
+    - WR < 25% after 50+ picks: KILLED (strategy disabled entirely)
+    - WR < 35% after 30+ picks: heavy penalty (0.2x-0.4x — nearly killed)
+    - WR 35-45%: moderate penalty (0.5x-0.7x)
+    - WR 45-55%: neutral zone (0.8x-1.1x)
+    - WR 55-65%: boosted (1.2x-1.5x)
+    - WR > 65%: strongly boosted (1.5x-2.0x)
+    """
+    global _strategy_weights, _killed_strategies
+    MIN_PICKS_ADAPT = 10    # Start adapting after 10
+    MIN_PICKS_KILL = 50     # Can kill after 50
+    MIN_PICKS_HEAVY = 30    # Heavy penalty after 30
+    KILL_WR_THRESHOLD = 25  # WR below this = dead strategy
     try:
         conn = get_db()
         cur = conn.cursor()
@@ -585,31 +642,63 @@ def load_strategy_weights():
             wr = float(row.get('win_rate_1_5', 50))
             avg_pnl = float(row.get('avg_pnl_pct', 0))
 
-            if total < MIN_PICKS:
-                _strategy_weights[name] = 1.0  # Not enough data yet
+            if total < MIN_PICKS_ADAPT:
+                _strategy_weights[name] = 1.0
                 continue
 
-            # Performance score: WR deviation from 50% baseline + PnL bonus
-            wr_factor = (wr - 50) / 50  # -1.0 to +0.9 range
-            pnl_factor = max(min(avg_pnl / 5.0, 0.3), -0.3)  # cap at ±0.3
-            weight = 1.0 + wr_factor * 0.5 + pnl_factor  # Range: ~0.5 to ~1.5
-            _strategy_weights[name] = max(0.5, min(1.5, weight))
+            # KILL SWITCH: disable strategies that are proven losers
+            if total >= MIN_PICKS_KILL and wr < KILL_WR_THRESHOLD:
+                _killed_strategies.add(name)
+                _strategy_weights[name] = 0.0
+                log.warning(f"  KILLED strategy '{name}': WR={wr:.1f}% after {total} picks")
+                continue
+
+            # Heavy penalty for bad performers with enough data
+            if total >= MIN_PICKS_HEAVY and wr < 35:
+                weight = 0.2 + (wr / 35) * 0.2  # 0.2 to 0.4
+            elif wr < 45:
+                weight = 0.5 + (wr - 35) / 10 * 0.2  # 0.5 to 0.7
+            elif wr <= 55:
+                weight = 0.8 + (wr - 45) / 10 * 0.3  # 0.8 to 1.1
+            elif wr <= 65:
+                weight = 1.2 + (wr - 55) / 10 * 0.3  # 1.2 to 1.5
+            else:
+                weight = 1.5 + min((wr - 65) / 20, 0.5)  # 1.5 to 2.0
+
+            # PnL bonus/penalty on top
+            pnl_adj = max(min(avg_pnl / 3.0, 0.3), -0.3)
+            weight = max(0.2, min(2.0, weight + pnl_adj))
+            _strategy_weights[name] = weight
 
         if _strategy_weights:
-            log.info(f"Self-learning weights loaded: {_strategy_weights}")
+            log.info(f"Self-learning weights: {_strategy_weights}")
+        if _killed_strategies:
+            log.warning(f"Killed strategies (WR<{KILL_WR_THRESHOLD}%): {_killed_strategies}")
     except Exception as e:
         log.debug(f"Could not load strategy weights: {e}")
 
 
-def apply_strategy_weight(signal: Signal) -> Signal:
-    """Apply self-learning weight to a signal's confidence score."""
+def apply_strategy_weight(signal: Signal) -> Optional[Signal]:
+    """Apply self-learning weight to a signal's confidence score.
+    Returns None if strategy is killed or confidence falls below threshold."""
+    # Kill switch: strategy is disabled
+    if signal.strategy in _killed_strategies:
+        log.info(f"  BLOCKED: {signal.symbol} {signal.direction} via {signal.strategy} (killed)")
+        return None
+
     w = _strategy_weights.get(signal.strategy, 1.0)
     if w != 1.0:
         old_conf = signal.confidence
-        signal.confidence = min(95, max(30, signal.confidence * w))
+        signal.confidence = min(95, max(20, signal.confidence * w))
         if abs(old_conf - signal.confidence) > 1:
             log.info(f"  Self-learn: {signal.strategy} weight={w:.2f} -> "
                      f"conf {old_conf:.0f}% -> {signal.confidence:.0f}%")
+
+    # Filter out low-confidence signals
+    if signal.confidence < MIN_DISPLAY_CONFIDENCE:
+        log.info(f"  FILTERED: {signal.symbol} via {signal.strategy} conf={signal.confidence:.0f}% < {MIN_DISPLAY_CONFIDENCE}%")
+        return None
+
     return signal
 
 
@@ -903,9 +992,12 @@ def save_picks_json(run_id: str, scan_time: str, signals: List[Signal]):
 
 def generate_html_report(signals: List[Signal], run_id: str, scan_time: str,
                          resolve_stats: dict, strategy_stats: List[dict],
-                         recent_history: List[dict]):
+                         recent_history: List[dict],
+                         scan_time_dt: datetime = None):
     """Generate the Rapid Fire HTML report."""
-    now_est = datetime.now(timezone.utc).astimezone(
+    if scan_time_dt is None:
+        scan_time_dt = datetime.now(timezone.utc)
+    now_est = scan_time_dt.astimezone(
         timezone(timedelta(hours=-5))
     ).strftime('%b %d, %Y %I:%M %p EST')
 
@@ -948,7 +1040,8 @@ def generate_html_report(signals: List[Signal], run_id: str, scan_time: str,
             <td class="pnl-neg">{float(st.get('worst_trade_pct') or 0):+.2f}%</td>
         </tr>"""
 
-    # Recent history HTML
+    # Recent history HTML — convert UTC scan_time to EST
+    est_tz = timezone(timedelta(hours=-5))
     history_html = ""
     for h in recent_history[:50]:
         o15 = h.get('outcome_1_5', 'PENDING')
@@ -956,13 +1049,18 @@ def generate_html_report(signals: List[Signal], run_id: str, scan_time: str,
         badge = {'TP_HIT': 'badge-high', 'SL_HIT': 'badge-closed', 'EXPIRED': 'badge-low', 'PENDING': 'badge-medium'}
         scan = h.get('scan_time', '')
         if hasattr(scan, 'strftime'):
-            scan = scan.strftime('%b %d %I:%M %p')
+            scan = scan.replace(tzinfo=timezone.utc).astimezone(est_tz).strftime('%b %d %I:%M %p EST')
+        # Show "pending" instead of misleading 0% for unresolved picks
+        if o15 == 'PENDING':
+            pnl_display = '<span style="color:#888">pending</span>'
+        else:
+            pnl_display = f'<span class="{"pnl-pos" if pnl>=0 else "pnl-neg"}">{pnl:+.2f}%</span>'
         history_html += f"""<tr style="{'opacity:0.6' if o15 != 'PENDING' else ''}">
             <td>{scan}</td>
             <td class="symbol">{h.get('symbol','')}</td>
             <td>{h.get('strategy','')}</td>
             <td>${float(h.get('entry_price',0)):,.4f}</td>
-            <td class="{'pnl-pos' if pnl>=0 else 'pnl-neg'}">{pnl:+.2f}%</td>
+            <td>{pnl_display}</td>
             <td><span class="badge {badge.get(o15,'badge-low')}">{o15}</span></td>
             <td><span class="badge {badge.get(h.get('outcome_2_0','PENDING'),'badge-low')}">{h.get('outcome_2_0','PENDING')}</span></td>
         </tr>"""
@@ -1044,6 +1142,10 @@ def generate_html_report(signals: List[Signal], run_id: str, scan_time: str,
     </div>
 
     <div class="tab-content active" id="tab-picks">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding:8px 12px;background:#1a1a25;border-radius:8px;">
+            <span style="color:#ff6b35;font-weight:600;font-size:0.9rem;">Scanned: {now_est}</span>
+            <span id="staleness-badge" style="font-size:0.8rem;padding:3px 10px;border-radius:4px;font-weight:600;"></span>
+        </div>
         <table>
             <thead><tr>
                 <th>#</th><th>Symbol</th><th>Dir</th><th>Strategy</th><th>Entry</th>
@@ -1089,6 +1191,33 @@ document.querySelectorAll('.tab').forEach(tab => {{
         document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
     }});
 }});
+// Staleness detection — scan time is embedded as ISO for parsing
+(function() {{
+    var scanUTC = new Date('{scan_time_dt.strftime('%Y-%m-%dT%H:%M:%SZ')}');
+    function updateStaleness() {{
+        var now = new Date();
+        var diffMin = Math.floor((now - scanUTC) / 60000);
+        var badge = document.getElementById('staleness-badge');
+        if (!badge) return;
+        if (diffMin < 20) {{
+            badge.textContent = 'LIVE (' + diffMin + 'm ago)';
+            badge.style.background = 'rgba(34,197,94,0.2)';
+            badge.style.color = '#22c55e';
+        }} else if (diffMin < 45) {{
+            badge.textContent = 'RECENT (' + diffMin + 'm ago)';
+            badge.style.background = 'rgba(245,158,11,0.2)';
+            badge.style.color = '#f59e0b';
+        }} else {{
+            var hours = Math.floor(diffMin / 60);
+            var mins = diffMin % 60;
+            badge.textContent = 'STALE (' + (hours > 0 ? hours + 'h ' : '') + mins + 'm ago)';
+            badge.style.background = 'rgba(239,68,68,0.2)';
+            badge.style.color = '#ef4444';
+        }}
+    }}
+    updateStaleness();
+    setInterval(updateStaleness, 60000);
+}})();
 </script>
 </body>
 </html>"""
@@ -1112,16 +1241,52 @@ document.querySelectorAll('.tab').forEach(tab => {{
 
 # ── Main Scanner ─────────────────────────────────────────────────────────────
 
+def _get_htf_trend(symbol: str) -> str:
+    """Get higher-timeframe (1h) trend direction using 20/50 EMA.
+    Returns 'BULLISH', 'BEARISH', or 'NEUTRAL'."""
+    klines_1h = get_klines(symbol, '1h', 60)
+    if len(klines_1h) < 55:
+        return 'NEUTRAL'
+    closes = [k['close'] for k in klines_1h]
+    ema20 = ema(closes, 20)
+    ema50 = ema(closes, 50)
+    if not ema20[-1] or not ema50[-1]:
+        return 'NEUTRAL'
+    # Strong trend: EMA20 clearly above/below EMA50
+    sep_pct = (ema20[-1] - ema50[-1]) / ema50[-1] * 100
+    if sep_pct > 0.3:
+        return 'BULLISH'
+    elif sep_pct < -0.3:
+        return 'BEARISH'
+    return 'NEUTRAL'
+
+
 def _scan_symbol(symbol: str) -> List[Signal]:
-    """Scan a single symbol across all strategies. Thread-safe."""
+    """Scan a single symbol across all strategies. Thread-safe.
+    Applies HTF trend filter: blocks counter-trend signals."""
     signals = []
     klines_5m = get_klines(symbol, '5m', 100)
     if len(klines_5m) < 35:
         return signals
+
+    # Get 1h trend for filtering
+    htf_trend = _get_htf_trend(symbol)
+
     for strat_fn in ALL_STRATEGIES:
         try:
             signal = strat_fn(symbol, klines_5m)
             if signal:
+                # HTF trend filter: block counter-trend signals
+                if htf_trend == 'BEARISH' and signal.direction == 'LONG':
+                    log.debug(f"  HTF FILTER: blocked LONG {symbol} (1h trend bearish)")
+                    continue
+                if htf_trend == 'BULLISH' and signal.direction == 'SHORT':
+                    log.debug(f"  HTF FILTER: blocked SHORT {symbol} (1h trend bullish)")
+                    continue
+                # Trend-aligned signals get a confidence boost
+                if (htf_trend == 'BULLISH' and signal.direction == 'LONG') or \
+                   (htf_trend == 'BEARISH' and signal.direction == 'SHORT'):
+                    signal.confidence = min(95, signal.confidence + 5)
                 signals.append(signal)
         except Exception:
             pass
@@ -1179,8 +1344,8 @@ def run_scan(pair_count: int = TOP_N_PAIRS):
     scan_duration = time.time() - t_fetch
     log.info(f"  Scanned {len(pairs)} pairs in {scan_duration:.1f}s")
 
-    # Apply self-learning weights and sort by confidence descending
-    all_signals = [apply_strategy_weight(s) for s in all_signals]
+    # Apply self-learning weights, filter killed/low-confidence, sort
+    all_signals = [s for s in (apply_strategy_weight(s) for s in all_signals) if s is not None]
     all_signals.sort(key=lambda s: s.confidence, reverse=True)
 
     # 5. Log to DB
@@ -1196,7 +1361,7 @@ def run_scan(pair_count: int = TOP_N_PAIRS):
 
     # 7. Generate HTML report
     generate_html_report(all_signals, run_id, scan_str, resolve_stats,
-                         strategy_stats, recent_history)
+                         strategy_stats, recent_history, scan_time_dt=scan_time)
 
     # 8. Print summary
     total_time = time.time() - t_start

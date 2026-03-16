@@ -9,6 +9,8 @@ import pandas as pd
 import numpy as np
 
 
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
+
 class StochasticRSIDivergenceStrategy:
     """
     Stochastic RSI Divergence Mean Reversion.

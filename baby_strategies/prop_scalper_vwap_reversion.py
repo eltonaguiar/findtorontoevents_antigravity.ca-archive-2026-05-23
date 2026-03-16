@@ -34,7 +34,7 @@ class Signal:
 
 NAME = "prop_scalper_vwap_reversion"
 DESCRIPTION = "VWAP z-score reversion + volume spike + RSI extreme (tight 0.4:0.4 R:R)"
-SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "DOGEUSDT"]
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
 
 
 def _vwap(typical_price, volume):

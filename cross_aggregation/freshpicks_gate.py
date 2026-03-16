@@ -79,8 +79,8 @@ SYSTEM_CLOSED_PATHS = {
 
 
 def _normalize_symbol(raw: str) -> str:
-    """Normalize symbol names: BTC-USD, BTCUSD, BTCUSDT -> BTCUSDT."""
-    s = raw.strip().upper().replace("-", "")
+    """Normalize symbol names: BTC-USD, BTCUSD, BTC/USDT, BTCUSDT -> BTCUSDT."""
+    s = raw.strip().upper().replace("/", "").replace("-", "")
     if s.endswith("USD") and not s.endswith("USDT"):
         s += "T"
     return s

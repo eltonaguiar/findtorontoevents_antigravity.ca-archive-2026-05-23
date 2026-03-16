@@ -36,6 +36,8 @@ from dataclasses import dataclass
 
 
 @dataclass
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
+
 class Signal:
     symbol: str
     direction: str

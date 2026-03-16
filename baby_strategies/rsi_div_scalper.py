@@ -33,7 +33,7 @@ class Signal:
 
 NAME = "rsi_div_scalper"
 DESCRIPTION = "RSI divergence reversal scalper + volume (0.7:0.5 R:R)"
-SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT"]
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
 
 
 def _rsi(close, period=14):

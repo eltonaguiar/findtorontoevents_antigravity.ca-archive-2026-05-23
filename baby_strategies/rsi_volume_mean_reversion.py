@@ -21,6 +21,8 @@ from dataclasses import dataclass
 
 
 @dataclass
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
+
 class Signal:
     """Required: Do not modify this class."""
     symbol: str

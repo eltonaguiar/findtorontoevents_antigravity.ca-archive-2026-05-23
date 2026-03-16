@@ -942,6 +942,65 @@
             </div>
         </div>
 
+        <!-- Alpha Engine Picks -->
+        <div class="section" id="alphaSection" style="display:none">
+            <div class="section-title"><span class="icon">&#9889;</span> Alpha Engine Picks <span class="count"
+                    id="alphaCount">0</span>
+                <span style="font-size:11px;color:var(--text3);margin-left:8px">from <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/" style="color:var(--green);text-decoration:none" target="_blank">Alpha Engine</a></span>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Symbol</th>
+                            <th>Direction</th>
+                            <th>Strategy</th>
+                            <th>Entry</th>
+                            <th>TP</th>
+                            <th>SL</th>
+                            <th>P/L %</th>
+                            <th>Grade</th>
+                            <th>Entry Date</th>
+                        </tr>
+                    </thead>
+                    <tbody id="alphaBody">
+                        <tr>
+                            <td colspan="9" class="shimmer" style="text-align:center;color:var(--text3);height:40px">
+                                Loading Alpha Engine data...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Crypto Gainer ML -->
+        <div class="section" id="cryptoGainerSection" style="display:none">
+            <div class="section-title"><span class="icon">&#128293;</span> Crypto Gainer ML <span class="count"
+                    id="cryptoGainerCount">0</span>
+                <span style="font-size:11px;color:var(--text3);margin-left:8px">from <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/crypto_gainer_ml" style="color:var(--cyan);text-decoration:none" target="_blank">Crypto Gainer ML</a></span>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Coin</th>
+                            <th>Score</th>
+                            <th>Entry</th>
+                            <th>TP</th>
+                            <th>SL</th>
+                            <th>P/L %</th>
+                            <th>Picked (EST)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="cryptoGainerBody">
+                        <tr>
+                            <td colspan="7" style="text-align:center;color:var(--text3);padding:20px">No crypto gainer signals yet...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
         <!-- Resolved Picks -->
         <div class="section">
             <div class="section-title"><span class="icon">&#128203;</span> Resolved Trade Log <span class="count"
@@ -1430,6 +1489,120 @@
 
         loadData();
         setInterval(loadData, 5 * 60 * 1000);
+
+        // ═══════════════════════════════════════════════════════════════
+        //  ALPHA ENGINE INTEGRATION
+        // ═══════════════════════════════════════════════════════════════
+        var ALPHA_URL = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/active_picks.json';
+
+        function loadAlphaPicks() {
+            fetch(ALPHA_URL + '?t=' + Date.now())
+                .then(function (r) { return r.ok ? r.json() : []; })
+                .catch(function () { return []; })
+                .then(function (allPicks) {
+                    // Filter to crypto picks only (the gainer page focuses on crypto)
+                    var picks = allPicks.filter(function (p) {
+                        return p.category === 'crypto' || p.category === 'meme';
+                    });
+                    var section = document.getElementById('alphaSection');
+                    if (!picks.length) {
+                        section.style.display = 'none';
+                        return;
+                    }
+                    section.style.display = '';
+                    document.getElementById('alphaCount').textContent = picks.length;
+
+                    // Sort by elite_score descending
+                    picks.sort(function (a, b) { return (b.elite_score || 0) - (a.elite_score || 0); });
+
+                    var rows = [];
+                    for (var i = 0; i < picks.length; i++) {
+                        var p = picks[i];
+                        var dir = (p.direction || '').toUpperCase();
+                        var dirCls = dir === 'LONG' ? 'color:var(--green)' : 'color:var(--red)';
+                        var u = (p.unrealized_pnl_pct || 0) * 100;
+                        var pnlCls = u > 0 ? 'pnl-pos' : u < 0 ? 'pnl-neg' : '';
+                        var grade = p.elite_grade || '?';
+                        var gradeColor = grade === 'A' ? 'var(--green)' : grade === 'B' ? '#3b82f6' : grade === 'C' ? 'var(--amber)' : 'var(--text3)';
+                        var entry = p.entry_price || 0;
+                        var tp = p.take_profit || 0;
+                        var sl = p.stop_loss || 0;
+                        var tpPct = entry > 0 ? ((tp - entry) / entry * 100).toFixed(1) : '?';
+                        var slPct = entry > 0 ? ((sl - entry) / entry * 100).toFixed(1) : '?';
+                        var strat = (p.strategy || '').replace(/_/g, ' ');
+                        if (strat.length > 25) strat = strat.substring(0, 22) + '...';
+
+                        rows.push('<tr>' +
+                            '<td><strong style="color:#fff">' + (p.symbol || '') + '</strong></td>' +
+                            '<td style="' + dirCls + ';font-weight:600">' + dir + '</td>' +
+                            '<td style="font-size:11px;color:var(--text2)" title="' + (p.strategy || '') + '">' + strat + '</td>' +
+                            '<td class="mono">' + fmtPrice(entry) + '</td>' +
+                            '<td class="mono" style="color:var(--green)">' + fmtPrice(tp) + '<br><span style="font-size:10px;color:var(--text3)">+' + tpPct + '%</span></td>' +
+                            '<td class="mono" style="color:var(--red)">' + fmtPrice(sl) + '<br><span style="font-size:10px;color:var(--text3)">' + slPct + '%</span></td>' +
+                            '<td class="mono ' + pnlCls + '">' + (u >= 0 ? '+' : '') + fmt(u) + '%</td>' +
+                            '<td style="color:' + gradeColor + ';font-weight:700;font-size:16px">' + grade + '<br><span style="font-size:10px;color:var(--text3)">' + (p.elite_score || 0) + '</span></td>' +
+                            '<td style="color:var(--text3);font-size:11px">' + fmtEST(p.entry_date || p.timestamp) + '</td>' +
+                            '</tr>');
+                    }
+                    document.getElementById('alphaBody').innerHTML = rows.join('');
+                });
+        }
+
+        loadAlphaPicks();
+        setInterval(loadAlphaPicks, 5 * 60 * 1000);
+
+        // ═══════════════════════════════════════════════════════════════
+        //  CRYPTO GAINER ML INTEGRATION (additional crypto source)
+        // ═══════════════════════════════════════════════════════════════
+        var CRYPTO_GAINER_URL = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/crypto_gainer_ml/tracker/live_picks.json';
+
+        function loadCryptoGainerPicks() {
+            fetch(CRYPTO_GAINER_URL + '?t=' + Date.now())
+                .then(function (r) { return r.ok ? r.json() : []; })
+                .catch(function () { return []; })
+                .then(function (picks) {
+                    if (!Array.isArray(picks)) picks = picks.active_picks || picks.picks || [];
+                    var section = document.getElementById('cryptoGainerSection');
+                    if (!section) return;
+                    if (!picks.length) {
+                        section.style.display = 'none';
+                        return;
+                    }
+                    section.style.display = '';
+                    document.getElementById('cryptoGainerCount').textContent = picks.length;
+
+                    picks.sort(function (a, b) {
+                        return (b.score || b.gainer_score || 0) - (a.score || a.gainer_score || 0);
+                    });
+
+                    var rows = [];
+                    for (var i = 0; i < picks.length; i++) {
+                        var p = picks[i];
+                        var sym = p.symbol || p.coin_id || '';
+                        var score = p.score || p.gainer_score || p.pump_probability || 0;
+                        if (score < 1) score = Math.round(score * 100);
+                        var entry = p.entry_price || p.price || 0;
+                        var tp = p.take_profit || p.tp || 0;
+                        var sl = p.stop_loss || p.sl || 0;
+                        var u = p.unrealized_pnl_pct || 0;
+                        if (Math.abs(u) < 1 && entry > 0 && p.current_price) u = ((p.current_price - entry) / entry * 100);
+                        var pnlCls = u > 0 ? 'pnl-pos' : u < 0 ? 'pnl-neg' : '';
+                        rows.push('<tr>' +
+                            '<td><strong style="color:#fff">' + sym + '</strong></td>' +
+                            '<td class="mono" style="color:' + scColor(score) + '">' + score + '</td>' +
+                            '<td class="mono">' + fmtPrice(entry) + '</td>' +
+                            '<td class="mono" style="color:var(--green)">' + fmtPrice(tp) + '</td>' +
+                            '<td class="mono" style="color:var(--red)">' + fmtPrice(sl) + '</td>' +
+                            '<td class="mono ' + pnlCls + '">' + (u >= 0 ? '+' : '') + fmt(u) + '%</td>' +
+                            '<td style="color:var(--text3);font-size:11px">' + fmtEST(p.timestamp || p.picked_at) + '</td>' +
+                            '</tr>');
+                    }
+                    document.getElementById('cryptoGainerBody').innerHTML = rows.join('');
+                });
+        }
+
+        loadCryptoGainerPicks();
+        setInterval(loadCryptoGainerPicks, 5 * 60 * 1000);
 
         // ═══════════════════════════════════════════════════════════════
         //  REFRESH ON DEMAND + STATUS POLLING
