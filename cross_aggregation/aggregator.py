@@ -906,7 +906,7 @@ def _apply_meta_labels(picks: List[Dict]) -> List[Dict]:
 
         # ── BLOCK rules ──
         # Rule 1: High-confidence trap — high conf with low agreement is suspect
-        if agreement < 3 and confidence > 0.95:
+        if agreement < 3 and confidence >= 0.95:
             label = "BLOCKED"
             reasons.append(f"high-confidence trap (agreement={agreement}, conf={confidence:.2f})")
 
@@ -1015,6 +1015,10 @@ def aggregate() -> List[Dict]:
     # Phase 3: Purge picks from banned systems
     _BANNED_PURGE = {"ml_bg_a", "ml_bg_b", "ml_bg_c", "ml_bg_ensemble",
                      "multi_asset", "multi_asset_institutional", "crypto_winners", "predictions"}
+
+    # Stablecoin blacklist — these are pegged assets, never trade them
+    _STABLECOIN_BLACKLIST = {"USDCUSDT", "FDUSDUSDT", "UUSDT", "DAIUSDT", "BUSDUSDT",
+                              "TUSDUSDT", "USDPUSDT", "GUSDUSDT", "USDC-USD", "DAI-USD"}
 
     picks_by_symbol: defaultdict[str, List[Tuple[str, Dict]]] = defaultdict(list)
     system_stats = {}
@@ -1192,6 +1196,11 @@ def aggregate() -> List[Dict]:
         print("  [BETA SCORER] Not available (_HAS_BETA_SCORER=False)")
 
     for symbol, entries in picks_by_symbol.items():
+        # Fix 1: Skip stablecoins — pegged assets should never be traded
+        if symbol in _STABLECOIN_BLACKLIST:
+            print(f"  [STABLECOIN] {symbol} skipped — pegged asset blacklisted")
+            continue
+
         # ── BUG FIX 1: Deduplicate by system_id ──
         # Count UNIQUE systems per direction, not raw pick count.
         # e.g. "predictions" system with 45 SOLUSDT picks = 1 vote, not 45.
@@ -1404,7 +1413,20 @@ def aggregate() -> List[Dict]:
 
         # ── Confidence = WR-anchored, not inflated (Fixed 2026-03-11) ──
         # Old: raw_conf + BOOST → always 99%. New: anchor to real system WR.
-        raw_conf = float(best.get("confidence", best.get("ml_score", 0.50)))
+        # Fix 4: Normalize insane confidence values (some systems output raw scores >1)
+        _raw_conf = float(best.get("confidence", best.get("ml_score", 0.50)))
+        if _raw_conf > 1.0:
+            if _raw_conf > 100:
+                _raw_conf = min(0.95, _raw_conf / 100.0)
+            elif _raw_conf > 10:
+                _raw_conf = min(0.95, _raw_conf / 10.0)
+            else:
+                _raw_conf = min(0.95, _raw_conf)
+            print(f"  [CONF NORMALIZE] {symbol}: confidence {best.get('confidence', best.get('ml_score', '?'))} normalized to {_raw_conf:.3f}")
+            # Patch the best pick so downstream references see the normalized value
+            best = dict(best)
+            best["confidence"] = _raw_conf
+        raw_conf = _raw_conf
         best_sys_name = scored[0][1]
         best_sys_wr = system_wrs.get(best_sys_name)  # real rolling WR (0-100 or None)
 
@@ -1455,6 +1477,25 @@ def aggregate() -> List[Dict]:
             except Exception as _hier_err:
                 print(f"  [WARN] Hierarchical regime failed for {symbol}, using 1.0x: {_hier_err}",
                       file=sys.stderr)
+
+        # Fix 5: Staleness decay — -5% confidence per hour after first hour (crypto)
+        # Reuse the best pick's timestamp to compute age. Picks already passed the 45-min
+        # staleness guard at ingestion, but consensus can still be built from recently-border
+        # picks. Decay further reduces confidence on aging signals without hard-filtering them.
+        _best_ts = best.get("timestamp", best.get("generated_at", best.get("time",
+                   best.get("scraped_at", best.get("scan_time", best.get("entry_date", ""))))))
+        if _best_ts:
+            try:
+                _best_dt = dt.datetime.fromisoformat(str(_best_ts).replace("Z", "+00:00"))
+                _pick_age_min = (dt.datetime.now(dt.timezone.utc) - _best_dt).total_seconds() / 60
+                if _pick_age_min > 60:
+                    _hours_old = _pick_age_min / 60
+                    _decay = max(0.5, 1.0 - 0.05 * (_hours_old - 1))  # floor at 50%
+                    _old_conf = boosted_conf
+                    boosted_conf *= _decay
+                    print(f"  [STALENESS DECAY] {symbol}: {_pick_age_min:.0f}min old, decay={_decay:.2f}, conf {_old_conf:.3f}->{boosted_conf:.3f}")
+            except (ValueError, TypeError):
+                pass  # Can't parse timestamp — no decay
 
         # ── Phase 1: Per-system trust tier annotations ──
         _system_trust_info = {}
@@ -1521,6 +1562,21 @@ def aggregate() -> List[Dict]:
         if _hier_regime_info:
             unified["hierarchical_regime"] = _hier_regime_info
 
+        # Fix 2: Entry price sanity check — reject outlier entry vs. other systems' entries
+        _entry_val = unified.get("entry", 0)
+        if _entry_val > 0:
+            other_entries = [
+                float(p.get("entry", p.get("entry_price", p.get("entryPrice", 0))) or 0)
+                for _, p in entries
+                if float(p.get("entry", p.get("entry_price", p.get("entryPrice", 0))) or 0) > 0
+            ]
+            if len(other_entries) >= 2:
+                _sorted_entries = sorted(other_entries)
+                median_entry = _sorted_entries[len(_sorted_entries) // 2]
+                if median_entry > 0 and abs(_entry_val - median_entry) / median_entry > 0.10:
+                    unified["entry"] = median_entry
+                    print(f"  [ENTRY SANITY] {symbol}: corrected entry from {_entry_val:.4f} to median {median_entry:.4f}")
+
         # ── Beta Confluence Score ──
         if _beta_scorer_inst is not None and _beta_market_ctx is not None:
             try:
@@ -1545,6 +1601,24 @@ def aggregate() -> List[Dict]:
                 record_consensus_pick(unified, _audit_run_id)
             except Exception:
                 pass
+
+    # Fix 3: Symbol deduplication — max 1 active position per symbol per direction
+    _seen_sym_dir = {}
+    _deduped = []
+    for p in aggregated:
+        key = f"{p['symbol']}_{p['direction']}"
+        if key in _seen_sym_dir:
+            existing = _seen_sym_dir[key]
+            if p.get("confidence", 0) > existing.get("confidence", 0):
+                _deduped = [x for x in _deduped if f"{x['symbol']}_{x['direction']}" != key]
+                _deduped.append(p)
+                _seen_sym_dir[key] = p
+        else:
+            _seen_sym_dir[key] = p
+            _deduped.append(p)
+    if len(_deduped) < len(aggregated):
+        print(f"  [DEDUP] Removed {len(aggregated) - len(_deduped)} duplicate symbol/direction entries")
+    aggregated = _deduped
 
     # Phase 3: Beta gate — remove low-confluence picks
     if _HAS_BETA_SCORER:
