@@ -834,6 +834,124 @@ def _log_conflicts(conflicts: List[Dict]) -> None:
                   + ", ".join(f"{s}({w})" for s, w in top))
 
 
+# ---------------------------------------------------------------------------
+# Meta-Labeling Layer (rule-based, pre-ML)
+# ---------------------------------------------------------------------------
+# Runs AFTER consensus picks are assembled. Adds meta_label (APPROVED/BLOCKED)
+# and meta_label_reason to each pick. Designed to filter the ~13% of consensus
+# picks that lose despite agreement >= 3.
+#
+# Phase 1: rule-based heuristics. Phase 2 (future): replace with trained
+# classifier once enough closed-trade data accumulates.
+
+MAJOR_SYMBOLS = {"BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"}
+
+
+def _apply_meta_labels(picks: List[Dict]) -> List[Dict]:
+    """Apply meta-labeling rules to consensus picks.
+
+    Mutates each pick dict in-place by adding ``meta_label`` and
+    ``meta_label_reason`` fields.  Returns the full list (blocked picks
+    are *not* removed — downstream code can decide whether to act on
+    the label).
+    """
+    blocked_count = 0
+    boosted_count = 0
+
+    for pick in picks:
+        reasons: List[str] = []
+        label = "APPROVED"
+
+        # ── Extract features ──
+        agreement = pick.get("agreement_count", 0)
+        confidence = pick.get("confidence", 0.0)
+        cons_tier = pick.get("consensus_tier", "MODERATE")
+        direction = pick.get("direction", "LONG")
+        symbol = pick.get("symbol", "")
+        beta_score = pick.get("beta_score") or 0
+
+        # Trust-tier features
+        trust_tiers = pick.get("system_trust_tiers", {})
+        has_proven = 0
+        has_banned = 0
+        if _HAS_DYNAMIC_TRUST and trust_tiers:
+            for _sys, info in trust_tiers.items():
+                tier = info.get("tier", "")
+                if tier == TIER_PROVEN:
+                    has_proven = 1
+                if tier in (TIER_BANNED, TIER_UNTRUSTED):
+                    has_banned = 1
+
+        # Average system WR
+        sys_wrs = pick.get("system_rolling_wrs", {})
+        wr_values = [v for v in sys_wrs.values() if v is not None]
+        avg_sys_wr = (sum(wr_values) / len(wr_values) / 100.0) if wr_values else 0.0
+
+        direction_is_long = 1 if direction == "LONG" else 0
+        symbol_is_major = 1 if symbol in MAJOR_SYMBOLS else 0
+        cons_tier_num = {"MODERATE": 1, "STRONG": 2, "SUPER": 3}.get(cons_tier, 1)
+
+        # Store extracted features on pick for transparency
+        pick["meta_features"] = {
+            "agreement_count": agreement,
+            "confidence": round(confidence, 3),
+            "consensus_tier": cons_tier_num,
+            "has_proven_system": has_proven,
+            "has_banned_system": has_banned,
+            "avg_system_wr": round(avg_sys_wr, 4),
+            "direction_is_long": direction_is_long,
+            "symbol_is_major": symbol_is_major,
+            "beta_score": beta_score,
+        }
+
+        # ── BLOCK rules ──
+        # Rule 1: High-confidence trap — high conf with low agreement is suspect
+        if agreement < 3 and confidence > 0.95:
+            label = "BLOCKED"
+            reasons.append(f"high-confidence trap (agreement={agreement}, conf={confidence:.2f})")
+
+        # Rule 2: Banned system tainting low-agreement consensus
+        if has_banned and agreement <= 2:
+            label = "BLOCKED"
+            reasons.append("banned/untrusted system in low-agreement consensus")
+
+        # Rule 3: Shorts need stronger agreement
+        if direction_is_long == 0 and agreement < 4:
+            label = "BLOCKED"
+            reasons.append(f"SHORT with insufficient agreement ({agreement} < 4)")
+
+        # ── BOOST rules (only if not blocked) ──
+        if label == "APPROVED":
+            # Boost 1: Proven system + strong agreement
+            if has_proven and agreement >= 3:
+                pick["confidence"] = min(confidence * 1.05, 0.98)
+                reasons.append(f"proven-system boost +5% (conf {confidence:.3f} -> {pick['confidence']:.3f})")
+                boosted_count += 1
+
+            # Boost 2: Major symbol with good average WR
+            if symbol_is_major and avg_sys_wr > 0.55:
+                pick["confidence"] = min(pick["confidence"] * 1.03, 0.98)
+                reasons.append(f"major-symbol WR boost +3% (avg_wr={avg_sys_wr:.2%})")
+                boosted_count += 1
+
+        if label == "BLOCKED":
+            blocked_count += 1
+
+        pick["meta_label"] = label
+        pick["meta_label_reason"] = "; ".join(reasons) if reasons else "passed all meta-label checks"
+
+    # ── Summary log ──
+    approved = len(picks) - blocked_count
+    print(f"\n  [META-LABEL] {len(picks)} picks evaluated: "
+          f"{approved} APPROVED, {blocked_count} BLOCKED, {boosted_count} boosted")
+    if blocked_count:
+        for p in picks:
+            if p.get("meta_label") == "BLOCKED":
+                print(f"    BLOCKED {p['symbol']} {p['direction']}: {p['meta_label_reason']}")
+
+    return picks
+
+
 def aggregate() -> List[Dict]:
     """Run the aggregation pipeline and return consensus picks."""
     # ── Portfolio drawdown circuit breaker ──
@@ -1600,6 +1718,13 @@ def aggregate() -> List[Dict]:
                 print(f"    {v['detector']:25s} -> {v['regime']} (conf={v['confidence']:.0%})")
         except Exception as e:
             print(f"  [WARN] Meta-router failed, scoring skipped: {e}", file=sys.stderr)
+
+    # ── Meta-Labeling Layer ──
+    # Runs after ALL filters/regime adjustments. Adds meta_label + meta_label_reason
+    # to each pick. Blocked picks remain in the list but are flagged for downstream
+    # consumers to filter if desired.
+    if aggregated:
+        aggregated = _apply_meta_labels(aggregated)
 
     # Write output
     output_path = REPO_ROOT / OUTPUT_PATH
