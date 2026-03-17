@@ -115,6 +115,9 @@ HARD_DISABLED_STRATEGIES = {
     "crypto_breakout_volume",            # 0/1=0% WR, -0.05% PnL — volume breakout unreliable
     # tsmom_28d: reinstated (1/1=100% WR, +$120, TP_HIT per strategy_performance.json)
     "altcoin_dip_amplifier",             # 0/1=0% WR, -0.02% PnL — catching falling knives
+    # --- Added Mar 16 2026: 0% WR with 3+ trades, mutate-before-kill applied ---
+    # order_book_imbalance: inverted via super_inverse_seasonal_obi (super_strategies.py)
+    "order_book_imbalance",              # 0/4=0% WR, 100% SL_HIT — inverted in super_inverse_seasonal_obi
 }
 
 # Strategies restricted to specific directions (great one way, terrible the other)
