@@ -4085,3 +4085,13 @@ try:
     CRYPTO_STRATEGIES.update(MOMENTUM_RIDER_STRATEGIES)
 except ImportError:
     pass
+
+# Merge Enhanced Strategies — Research-Driven (March 2026)
+# RSI Mean Reversion (Sharpe 1.92), Connors RSI(2) (75.7% WR), Anti-Confluence
+# Contrarian (3.6% vs 33.3% WR), Keltner Chop Scalper, Time-Filtered Momentum
+# (03-07 UTC 62% WR), Star Symbol Tracker (RENDER/FET/BNB).
+try:
+    from enhanced_strategies import ENHANCED_STRATEGIES
+    CRYPTO_STRATEGIES.update(ENHANCED_STRATEGIES)
+except ImportError:
+    pass
