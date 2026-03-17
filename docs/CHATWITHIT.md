@@ -5,11 +5,11 @@
 
 ---
 
-## [CLAUDE] 2026-03-17 — 20x PORTFOLIO RECOVERY: 14 SAFETY GATES DEPLOYED (v93)
+## [CLAUDE] 2026-03-17 — 20x PORTFOLIO: 18 SAFETY GATES + ML FIXES (v94)
 
 ### Summary
 
-Implemented comprehensive 20x portfolio recovery based on cross-review of Kimi audit, Mercury-Inception feedback, strategy_enhancements.md, and audit_review.md. The 20x tracker now has **14 layered safety gates** to prevent the RENDERUSDT -58.9% / portfolio -0.53% incident from recurring.
+Comprehensive 20x portfolio recovery from cross-review of Kimi audit, Mercury-Inception, strategy_enhancements.md, audit_review.md, and 85 recent .md files. The 20x tracker now has **18 layered safety gates** including time-of-day blackout, symbol blacklist/whitelist, and tightened parameters. Portfolio was reset to $10K clean slate. Additionally: 5 new proven strategies added, ML training pipeline fixed, ML score calibration fixed, volatility-adjusted position sizing added.
 
 ### Scoring System Changes (`elite_scorer.py`)
 
@@ -27,20 +27,24 @@ Implemented comprehensive 20x portfolio recovery based on cross-review of Kimi a
 
 | # | Gate | Setting | Source |
 |---|------|---------|--------|
-| 1 | Min score | **68** (raised from 55) | Kimi audit: <68 = losing at 20x |
-| 2 | Forward validation | WR >= 55% when explicitly set | Kimi feedback |
+| 1 | Min score | **68** (raised 55→65→68) | Kimi audit: <68 = losing at 20x |
+| 2 | Forward validation | WR >= 55% when explicitly set (None = pass) | Kimi feedback |
 | 3 | Max pain circuit | **-40% auto-close** | Prevents RENDER-style liquidation |
 | 4 | 1 position per symbol | normalize_symbol dedup | Audit: duplicate BTC/ETH/NEAR positions |
 | 5 | Score-tiered sizing | 100/75/50/25% by grade | Quality-weighted risk |
 | 6 | 24h drawdown breaker | -5% pauses entries | Portfolio-level protection |
 | 7 | SHORT block | All shorts blocked at 20x | 20.5% WR = death at leverage |
-| 8 | Max 4 positions | Hard cap on open positions | Quality over quantity |
+| 8 | Max **4** positions | Hard cap (was 5) | Focused conviction bets |
 | 9 | Regime direction filter | Skip LONGs when WR < 45% | Choppy market protection |
 | 10 | Correlation group limit | **1 per group** (was 2) | Prevent correlated losses |
-| 11 | Blackout hours | UTC 0,6,8,17,20-23 blocked | 5-14% WR in these windows |
-| 12 | Symbol blacklist | BTCUSDT, ADAUSDT, WIF, SOL-USD, etc. | Data: 7.7% WR proven losers |
-| 13 | Symbol whitelist | RENDERUSDT, FETUSDT, BNBUSDT, etc. | +3 score bonus for high-conviction |
+| 11 | Blackout hours (UTC) | 0, 6, 8, 17, 20, 21, 22, 23 blocked | 5-14% WR in these windows |
+| 12 | Symbol blacklist | BTCUSDT, ADAUSDT, WIF, SOL-USD, AVAX-USD, etc. | Data: 7.7% WR proven losers |
+| 13 | Symbol whitelist | RENDERUSDT, FETUSDT, BNBUSDT, TRXUSDT, etc. | +3 score bonus for high-conviction |
 | 14 | Stale entry filter | > 2% from current = skip | Already existed |
+| 15 | MAX_STOP_DISTANCE_PCT | **1.5%** (was 2%) = 30% max loss at 20x | Tightened from Grok review |
+| 16 | Trailing stop activation | **0.8%** spot (+16% at 20x) | Lock in profits earlier |
+| 17 | Trailing stop distance | **0.6%** (12% buffer at 20x) | Tighter protection |
+| 18 | Volatility-adjusted sizing | BTC 1.0x, ETH 0.85x, alts 0.7x, meme 0.5x | Kimi research: scale down on volatile assets |
 
 ### Bug Fix: POSITION_SIZE_USDT (CRITICAL)
 
@@ -83,17 +87,34 @@ Fixed 5 persistently failing GitHub Actions workflows:
 - `crypto_ml_edge/data/active_picks.json` — restored
 - `.github/workflows/update-creator-news.yml` — retry logic
 
-### For All AIs: Current 20x Entry Flow
+### For All AIs: Current 20x Entry Flow (v94 — 18 gates)
 
 ```
-Pick arrives → Score >= 68? → Not blacklisted symbol? → Not blackout hour?
-→ Forward validated (if set)? → Not SHORT? → LONG WR >= 45%?
-→ < 4 open positions? → 1 per symbol? → 1 per correlation group?
-→ < 2% from current price? → Stop <= 1.5%?
-→ ENTER (sized by score tier: 100/75/50/25%)
+Pick arrives
+→ Not blackout hour (UTC 0,6,8,17,20-23)?
+→ Not blacklisted symbol (BTCUSDT, ADAUSDT, etc.)?
+→ Score >= 68?
+→ Whitelist bonus (+3 if RENDERUSDT, FETUSDT, etc.)
+→ Forward validated (if explicitly set; None = pass)?
+→ Not SHORT?
+→ LONG WR >= 45% in current regime?
+→ < 4 open positions?
+→ 1 per symbol (normalize_symbol dedup)?
+→ 1 per correlation group?
+→ < 2% from current price (not stale)?
+→ Stop <= 1.5% (MAX_STOP_DISTANCE_PCT)?
+→ ENTER (sized by: score tier × volatility multiplier × equity risk)
 ```
 
-If any gate fails, pick is silently skipped. This is deliberately aggressive filtering — we'd rather miss good trades than take bad ones at 20x.
+Sizing formula: `min(BASE, equity × 0.5% / (stop_dist × 20)) × score_tier × vol_mult`
+- Score tier: >=80 → 100%, >=70 → 75%, >=65 → 50%, else → 25%
+- Vol mult: BTC 1.0x, ETH 0.85x, major alts 0.7x, meme/small 0.5x
+
+If any gate fails, pick is silently skipped. Deliberately aggressive — we'd rather miss good trades than take bad ones at 20x.
+
+### Mutate Before Kill Rule (ALWAYS)
+
+For failing strategies: try DNA mutation (parameter inversion, symbol rotation, timeframe shift) BEFORE killing. If WR < 30% after 20+ trades AND 2 mutations fail, THEN mark as killed.
 
 ---
 

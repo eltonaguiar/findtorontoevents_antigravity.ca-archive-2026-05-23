@@ -117,12 +117,23 @@ def compute_elite_score(
     if ml_score is None:
         ml_score = pick.get("confidence", 0.5) or 0.5
     ml_score = float(ml_score)
-    # Calibrated ML weighting: high confidence gets full 35 pts,
-    # borderline (<0.70) gets reduced weight to prevent low-quality 20x entries
-    if ml_score >= 0.70:
-        ml_pts = ml_score * 35  # Full weight for high confidence
+    # Empirical calibration from closed pick analysis (2026-03-17):
+    # 0.50-0.60: 69.1% WR (strong), 0.60-0.70: 31.8% WR (BROKEN/anti-correlated), 0.70+: good
+    # The relationship is NON-LINEAR — the 0.60-0.70 range is worse than coin flip.
+    # Use piecewise mapping to match observed performance.
+    if ml_score >= 0.80:
+        ml_pts = 35.0  # Maximum — highest confidence
+    elif ml_score >= 0.70:
+        ml_pts = ml_score * 35  # Linear in validated range
+    elif ml_score >= 0.60:
+        # PENALTY ZONE: 0.60-0.70 is anti-correlated (31.8% WR)
+        # Reduce weight significantly — this range produces more losers
+        ml_pts = 10.0 + (ml_score - 0.60) * 50  # 10-15 pts (was 15-17.5)
+    elif ml_score >= 0.50:
+        # Paradoxically better than 0.60-0.70 (69.1% WR)
+        ml_pts = ml_score * 30  # 15-18 pts — reward this range
     else:
-        ml_pts = ml_score * 25  # Reduced weight for borderline scores
+        ml_pts = ml_score * 20  # Low confidence = low weight
     breakdown["ml_score"] = round(ml_pts, 1)
     score += ml_pts
 

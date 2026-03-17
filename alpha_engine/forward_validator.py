@@ -556,6 +556,20 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
                     "risk_reward": pick.get("risk_reward"),
                     "convergence": pick.get("convergence", 0),
                     "regime_encoded": pick.get("regime_encoded", 0),
+                    # Enriched microstructure features (were always-zero before fix)
+                    "orderbook_imbalance": pick.get("orderbook_imbalance"),
+                    "ema_position": pick.get("ema_position"),
+                    "spread_pct": pick.get("spread_pct"),
+                    "wick_ratio": pick.get("wick_ratio"),
+                    "entry_distance_vwap": pick.get("entry_distance_vwap"),
+                    "bb_pct_b": pick.get("bb_pct_b"),
+                    "vpin": pick.get("vpin"),
+                    "galaxy_score": pick.get("galaxy_score"),
+                    "hma_slope": pick.get("hma_slope"),
+                    "rsi_1h": pick.get("rsi_1h"),
+                    "rsi_4h": pick.get("rsi_4h"),
+                    "forward_wr": pick.get("forward_wr"),
+                    "forward_trades": pick.get("forward_trades"),
                 }
 
             newly_closed.append(pick)
@@ -1174,6 +1188,24 @@ def run_generation():
             "confluence_reason": signal.get("confluence_reason", ""),
             "confluence_strategies": signal.get("confluence_strategies", []),
             "ensemble_only": signal.get("ensemble_only", False),
+            # --- ML training features (persisted so ML model sees non-zero values) ---
+            # Forward-test gate metadata from rank_and_filter_signals
+            "forward_wr": signal.get("forward_wr"),
+            "forward_trades": signal.get("forward_trades"),
+            "forward_validated": signal.get("forward_validated"),
+            # Enriched market microstructure features
+            "orderbook_imbalance": signal.get("orderbook_imbalance"),
+            "ema_position": signal.get("ema_position"),
+            "spread_pct": signal.get("spread_pct"),
+            "wick_ratio": signal.get("wick_ratio"),
+            "entry_distance_vwap": signal.get("entry_distance_vwap"),
+            "bb_pct_b": signal.get("bb_pct_b"),
+            "vpin": signal.get("vpin"),
+            "galaxy_score": signal.get("galaxy_score"),
+            # Technical indicator features from enrich_signals_with_ml_features
+            "hma_slope": signal.get("hma_slope"),
+            "rsi_1h": signal.get("rsi_1h"),
+            "rsi_4h": signal.get("rsi_4h"),
         }
 
         # Apply tweaks if any exist

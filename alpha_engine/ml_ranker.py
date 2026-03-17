@@ -185,13 +185,53 @@ class MLSignalRanker:
     CATEGORY_MAP = {"crypto": 0, "forex": 1, "stock": 2, "penny": 3, "meme": 4}
     REGIME_MAP = {"bull": 1, "neutral": 0, "bear": -1, "risk_on": 1, "risk_off": -1}
 
-    def __init__(self):
+    def __init__(self, auto_train: bool = True):
         self.model = None
         self.calibrator = None  # Isotonic Regression calibrator for probability correction
         self.strategy_encoder: dict[str, int] = {}
         self.is_trained = False
         self.trained_feature_names: list[str] = []
         self._load_model()
+
+        # Auto-train from closed_picks.json if no model on disk and data available.
+        # This fixes the cold-start problem on CI where SQLite is ephemeral but
+        # closed_picks.json is committed to the repo. Without this, the ranker
+        # falls back to heuristic scoring every single run.
+        if not self.is_trained and auto_train:
+            self._auto_train_from_json()
+
+    def _auto_train_from_json(self):
+        """Attempt to train from closed_picks.json when no saved model exists."""
+        try:
+            from database import SQLiteStore
+            db = SQLiteStore()
+            # Check if DB has enough data
+            summary = db.get_summary()
+            total = summary.get("closed_picks", 0)
+            if total < self.MIN_SAMPLES_TO_TRAIN:
+                # Import from JSON (handles CI ephemeral DB case)
+                if hasattr(db, "import_closed_picks_json"):
+                    imported = db.import_closed_picks_json()
+                    if imported > 0:
+                        print(f"  [ML-INIT] Imported {imported} closed picks from JSON")
+                    total = db.get_summary().get("closed_picks", 0)
+
+            if total >= self.MIN_SAMPLES_TO_TRAIN:
+                print(f"  [ML-INIT] Auto-training on {total} closed picks (no model on disk)...")
+                metrics = self.train(db)
+                status = metrics.get("status", "unknown")
+                if status == "trained":
+                    print(f"  [ML-INIT] Trained! model={metrics.get('model_type', '?')}"
+                          f" | ROC-AUC={metrics.get('cv_roc_auc', '?')}"
+                          f" | samples={metrics.get('samples', '?')}")
+                else:
+                    print(f"  [ML-INIT] Training result: {status}")
+            else:
+                print(f"  [ML-INIT] Only {total} closed picks (need {self.MIN_SAMPLES_TO_TRAIN})"
+                      f" -- using heuristic scoring")
+            db.close()
+        except Exception as e:
+            print(f"  [ML-INIT] Auto-train failed (non-fatal, using heuristic): {e}")
 
     def _load_model(self):
         """Load saved model if exists."""
@@ -204,7 +244,10 @@ class MLSignalRanker:
                 self.trained_feature_names = saved.get("trained_feature_names", [])
                 self.calibrator = saved.get("calibrator", None)
                 self.is_trained = True
-            except Exception:
+                print(f"  [ML] Loaded saved model from {ML_MODEL_PATH.name}"
+                      f" (features={len(self.trained_feature_names)})")
+            except Exception as e:
+                print(f"  [ML] Failed to load model: {e}")
                 self.is_trained = False
 
     def train(self, db) -> dict:

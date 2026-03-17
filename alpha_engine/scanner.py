@@ -2002,6 +2002,8 @@ def open_new_picks(signals: list[dict], db: SQLiteStore,
                 "sentinel_fng": (sentinel_data.get("inputs") or {}).get("fng"),
                 "sentinel_funding": (sentinel_data.get("inputs") or {}).get("funding_rate"),
                 # --- ML training features (persisted for retraining) ---
+                # All enriched features must be stored here so ML training
+                # via _build_features() sees real values (not always-zero).
                 "funding_rate": signal.get("funding_rate"),
                 "orderbook_imbalance": signal.get("orderbook_imbalance"),
                 "market_fear_greed": signal.get("market_fear_greed"),
@@ -2013,6 +2015,16 @@ def open_new_picks(signals: list[dict], db: SQLiteStore,
                 "vpin": signal.get("vpin"),
                 "galaxy_score": signal.get("galaxy_score"),
                 "risk_reward": signal.get("risk_reward"),
+                # Forward-test gate + technical features (were missing, always-zero in ML)
+                "forward_wr": signal.get("forward_wr"),
+                "forward_trades": signal.get("forward_trades"),
+                "forward_validated": signal.get("forward_validated"),
+                "hma_slope": signal.get("hma_slope"),
+                "rsi_1h": signal.get("rsi_1h"),
+                "rsi_4h": signal.get("rsi_4h"),
+                "convergence": signal.get("convergence", 0),
+                "regime_encoded": signal.get("regime_encoded", 0),
+                "confluence_score": signal.get("confluence_score"),
                 "generated_at": signal.get("generated_at") or signal.get("timestamp"),
                 # Slippage/execution gap tracking
                 "market_price_at_signal": market_price_at_signal,
@@ -2237,15 +2249,24 @@ def main():
 
         if _model_stale:
             _closed_count = db.get_summary().get("closed_picks", 0)
+            # Always attempt training — ranker.train() handles JSON import
+            # fallback when the DB is empty (common on CI where SQLite is
+            # ephemeral but closed_picks.json is committed to the repo).
             if _closed_count >= ranker.MIN_SAMPLES_TO_TRAIN:
                 print(f"  [ML] Training on {_closed_count} closed picks...")
-                _ml_metrics = ranker.train(db)
-                print(f"  [ML] Result: {_ml_metrics.get('status', 'unknown')}"
-                      f" | model={_ml_metrics.get('model_type', '?')}"
-                      f" | ROC-AUC={_ml_metrics.get('cv_roc_auc', '?')}")
             else:
-                print(f"  [ML] Only {_closed_count} closed picks"
+                print(f"  [ML] DB has {_closed_count} picks, attempting JSON import + training...")
+            _ml_metrics = ranker.train(db)
+            if _ml_metrics.get("status") == "trained":
+                print(f"  [ML] Result: trained"
+                      f" | model={_ml_metrics.get('model_type', '?')}"
+                      f" | ROC-AUC={_ml_metrics.get('cv_roc_auc', '?')}"
+                      f" | samples={_ml_metrics.get('samples', '?')}")
+            elif _ml_metrics.get("status") == "insufficient_data":
+                print(f"  [ML] Only {_ml_metrics.get('samples', 0)} closed picks"
                       f" (need {ranker.MIN_SAMPLES_TO_TRAIN}) -- using heuristic")
+            else:
+                print(f"  [ML] Training result: {_ml_metrics.get('status', 'unknown')}")
     except Exception as _ml_err:
         print(f"  [ML] Training failed (non-fatal): {_ml_err}")
 

@@ -1,7 +1,7 @@
 # ALL STRATEGIES — Central Repository
 
-> **Last updated:** 2026-03-13
-> **Total:** 500+ individual strategies + thousands of meta-permutations across 15+ systems + 12 mutation variants
+> **Last updated:** 2026-03-17
+> **Total:** 700+ individual strategies + thousands of meta-permutations across 15+ systems + 12 mutation variants
 > **Repo:** 5,758 Python files, 29 Pine scripts
 > **Mutation Engine:** `battleground/data/mutation_analysis.json` — tested 12 variants across 12 symbols
 
@@ -16,8 +16,34 @@ This document is the **single source of truth** for every trading strategy in th
   2. [Alpha Engine — Core Crypto (33)](#2-alpha-engine--core-crypto-33)
   3. [Alpha Engine — On-Chain (10)](#3-alpha-engine--on-chain-10)
   4. [Alpha Engine — Quant (4)](#4-alpha-engine--quant-4)
-  5. [Alpha Engine — Advanced (7)](#5-alpha-engine--advanced-7)
+  5. [Alpha Engine — Advanced (13)](#5-alpha-engine--advanced-13)
   6. [Alpha Engine — Event-Driven (8)](#6-alpha-engine--event-driven-8)
+  6b. [Alpha Engine — Proven Research (10)](#6b-alpha-engine--proven-research-10)
+  6c. [Alpha Engine — Proven Scanner (6)](#6c-alpha-engine--proven-scanner-6)
+  6d. [Alpha Engine — Hybrid (7)](#6d-alpha-engine--hybrid-7)
+  6e. [Alpha Engine — Mercury AI (5)](#6e-alpha-engine--mercury-ai-5)
+  6f. [Alpha Engine — Cerebrus AI (6)](#6f-alpha-engine--cerebrus-ai-6)
+  6g. [Alpha Engine — Untapped Alpha (8)](#6g-alpha-engine--untapped-alpha-8)
+  6h. [Alpha Engine — Market Microstructure (4)](#6h-alpha-engine--market-microstructure-4)
+  6i. [Alpha Engine — Exchange Flow (1)](#6i-alpha-engine--exchange-flow-1)
+  6j. [Alpha Engine — NextGen (13)](#6j-alpha-engine--nextgen-13)
+  6k. [Alpha Engine — Next Gen Signals (6)](#6k-alpha-engine--next-gen-signals-6)
+  6l. [Alpha Engine — Super Strategies (10)](#6l-alpha-engine--super-strategies-10)
+  6m. [Alpha Engine — Survivor Strategies (5)](#6m-alpha-engine--survivor-strategies-5)
+  6n. [Alpha Engine — Opposite Day (5)](#6n-alpha-engine--opposite-day-5)
+  6o. [Alpha Engine — Variation Strategies (3)](#6o-alpha-engine--variation-strategies-3)
+  6p. [Alpha Engine — Antigravity Strategies (4)](#6p-alpha-engine--antigravity-strategies-4)
+  6q. [Alpha Engine — Statistical Strategies (10)](#6q-alpha-engine--statistical-strategies-10)
+  6r. [Alpha Engine — Pattern Strategies (9)](#6r-alpha-engine--pattern-strategies-9)
+  6s. [Alpha Engine — Cyclical Strategies (9)](#6s-alpha-engine--cyclical-strategies-9)
+  6t. [Alpha Engine — Enhanced Strategies (6)](#6t-alpha-engine--enhanced-strategies-6)
+  6u. [Alpha Engine — Experimental Strategies (4)](#6u-alpha-engine--experimental-strategies-4)
+  6v. [Alpha Engine — Justin Bravo Strategies (12)](#6v-alpha-engine--justin-bravo-strategies-12)
+  6w. [Alpha Engine — Orderbook Strategies (1)](#6w-alpha-engine--orderbook-strategies-1)
+  6x. [Alpha Engine — Community Strategies (11)](#6x-alpha-engine--community-strategies-11)
+  6y. [Alpha Engine — TradingView Strategies (11)](#6y-alpha-engine--tradingview-strategies-11)
+  6z. [Alpha Engine — Basis & Prop Strategies (8)](#6z-alpha-engine--basis--prop-strategies-8)
+  6aa. [Alpha Engine — Specialty Strategies (5)](#6aa-alpha-engine--specialty-strategies-5)
   7. [KIMI Rise of the Claw — Crypto Acceleration (10)](#7-kimi-rise-of-the-claw--crypto-acceleration-10)
   8. [KIMI Rise of the Claw — Proven Crypto/Forex (14)](#8-kimi-rise-of-the-claw--proven-cryptoforex-14)
   9. [Coinglass DNA Bundle (13)](#9-coinglass-dna-bundle-13)
@@ -173,7 +199,7 @@ This document is the **single source of truth** for every trading strategy in th
 
 ---
 
-## 2. Alpha Engine — Core Crypto (33)
+## 2. Alpha Engine — Core Crypto (36)
 
 **Location:** `alpha_engine/crypto_strategies.py`
 **Pipeline:** Every 30 min → `alpha_engine/data/active_picks.json`
@@ -213,6 +239,9 @@ This document is the **single source of truth** for every trading strategy in th
 | 31 | `whale_accumulation_detector` | 58-65% | Chainalysis |
 | 32 | `multi_timeframe_ema_stack` | 65-72% | Pentoshi/DonAlt |
 | 33 | `rsi_macd_confluence` | **65%** | Elder (1986) |
+| 34 | `cumulative_rsi_signal` | — | Cumulative RSI divergence |
+| 35 | `williams_r_sma_signal` | — | Williams %R + SMA filter |
+| 36 | `dxy_divergence_alpha` | — | DXY correlation divergence |
 
 ---
 
@@ -248,7 +277,7 @@ This document is the **single source of truth** for every trading strategy in th
 
 ---
 
-## 5. Alpha Engine — Advanced (7)
+## 5. Alpha Engine — Advanced (13)
 
 **Location:** `alpha_engine/advanced_strategies.py`
 
@@ -261,6 +290,12 @@ This document is the **single source of truth** for every trading strategy in th
 | 5 | `unlock_scoring_enhanced` | Token unlock event scoring |
 | 6 | `cascade_volume_detector` | Volume cascade / whale activity |
 | 7 | `sector_momentum_7d` | Crypto sector (L1, DeFi, meme) rotation |
+| 8 | `dvol_extreme_buy` | DVOL extreme volatility dip buying |
+| 9 | `fractal_decay` | Fractal dimension decay breakout |
+| 10 | `swing_structure` | Swing structure break detection |
+| 11 | `kalman_filter_trend` | Kalman filter trend following |
+| 12 | `candle_momentum` | Candle body momentum scoring |
+| 13 | `cusum_regime` | CUSUM regime change detection |
 
 ---
 
@@ -270,14 +305,476 @@ This document is the **single source of truth** for every trading strategy in th
 
 | # | Strategy ID | Description |
 |---|-------------|-------------|
-| 1 | `halving_cycle_detection` | BTC halving cycle phase |
-| 2 | `fed_decision_pre_move` | FOMC pre-positioning |
-| 3 | `unemployment_data_fade` | NFP data fade |
-| 4 | `vix_spot_futures_basis` | VIX term structure MR |
-| 5 | `earnings_season_volatility` | Earnings vol expansion |
-| 6 | `macro_calendar_extremes` | CPI/PPI extremes |
-| 7 | `etf_flow_rotation` | Spot BTC ETF flows |
-| 8 | `options_expiry_gamma` | Options gamma unwind |
+| 1 | `token_unlock_short` | Token unlock event short selling |
+| 2 | `liquidation_cascade_buy` | Liquidation cascade dip buying |
+| 3 | `exchange_netflow_reversal` | Exchange netflow reversal detection |
+| 4 | `btc_dip_recovery` | BTC dip recovery momentum |
+| 5 | `narrative_rotation` | Crypto narrative rotation trading |
+| 6 | `new_pair_momentum` | New listing momentum trading |
+| 7 | `cross_exchange_spread` | Cross-exchange spread arbitrage |
+| 8 | `momentum_crash_hedge` | Momentum crash hedging |
+
+---
+
+## 6b. Alpha Engine — Proven Research (10)
+
+**Location:** `alpha_engine/proven_research_strategies.py`
+**Added:** 2026-03 | Research-backed strategies with ATR-based TP/SL
+
+| # | Strategy ID | Description |
+|---|-------------|-------------|
+| 1 | `vwap_trend_bounce` | VWAP trend bounce with RSI filter |
+| 2 | `hoffman_ema_irb` | Hoffman EMA inventory retracement bar |
+| 3 | `statistical_pairs_zscore` | Z-score pairs trading (stat arb) |
+| 4 | `supply_demand_zone` | Supply/demand zone detection |
+| 5 | `three_white_soldiers_rsi` | Three white soldiers + RSI confirmation |
+| 6 | `bearish_engulfing_reversal` | Bearish engulfing pattern reversal |
+| 7 | `golden_confluence_swing` | Golden ratio confluence swing trading |
+| 8 | `vwap_rsi_institutional` | VWAP + RSI institutional flow detection |
+| 9 | `rsi_weighted_pairs_arb` | RSI-weighted pairs arbitrage |
+| 10 | `hoffman_keltner_expansion` | Hoffman Keltner channel expansion |
+
+---
+
+## 6c. Alpha Engine — Proven Scanner (6)
+
+**Location:** `alpha_engine/proven_scanner_strategies.py`
+**Added:** 2026-03 | Backtested scanner strategies
+
+| # | Strategy ID | Description |
+|---|-------------|-------------|
+| 1 | `proven_keltner_squeeze_breakout` | Keltner squeeze breakout scanner |
+| 2 | `proven_triple_ema_pullback` | Triple EMA pullback scanner |
+| 3 | `proven_vwap_mean_reversion` | VWAP mean reversion scanner |
+| 4 | `proven_inverse_fvg_contrarian` | Inverse FVG contrarian scanner |
+| 5 | `proven_stochrsi_divergence` | StochRSI divergence scanner |
+| 6 | `proven_propfirm_conservative` | Prop firm conservative scanner |
+
+---
+
+## 6d. Alpha Engine — Hybrid (7)
+
+**Location:** `alpha_engine/hybrid_strategies.py`
+**Added:** 2026-03 | Multi-indicator hybrid DNA strategies
+
+| # | Strategy ID | Description |
+|---|-------------|-------------|
+| 1 | `hurst_volume_profile_confluence` | Hurst exponent + volume profile confluence |
+| 2 | `adaptive_hurst_markov_gated` | Adaptive Hurst with Markov regime gating |
+| 3 | `multi_sigma_ema_stack` | Multi-sigma EMA stack breakout |
+| 4 | `cross_system_regime_arbitrage` | Cross-system regime arbitrage |
+| 5 | `widened_tp_momentum_carry` | Widened TP momentum carry strategy |
+| 6 | `vwap_rsi_confluence` | VWAP + RSI confluence (hybrid variant) |
+| 7 | `ai_ema_pullback` | AI-enhanced EMA pullback strategy |
+
+---
+
+## 6e. Alpha Engine — Mercury AI (5)
+
+**Location:** `alpha_engine/mercury_ai_strategies.py`
+**Added:** 2026-03 | Mercury AI advanced quant strategies
+
+| # | Strategy ID | Description |
+|---|-------------|-------------|
+| 1 | `hurst_regime_momentum` | Hurst exponent regime-filtered momentum |
+| 2 | `lw_vwap_mean_reversion` | Lightweight VWAP mean reversion |
+| 3 | `funding_term_structure` | Funding rate term structure analysis |
+| 4 | `spot_perp_basis_arb` | Spot-perpetual basis arbitrage |
+| 5 | `iv_skew_reversion` | Implied volatility skew reversion |
+
+---
+
+## 6f. Alpha Engine — Cerebrus AI (6)
+
+**Location:** `alpha_engine/cerebrus_strategies.py`
+**Added:** 2026-03 | Cerebrus AI multi-factor strategies
+
+| # | Strategy ID | Description |
+|---|-------------|-------------|
+| 1 | `relative_strength_pair_cmr` | Relative strength pair CMR ranking |
+| 2 | `funding_rate_carry_pro` | Professional funding rate carry |
+| 3 | `mvrv_contrarian_dip` | MVRV-based contrarian dip buying |
+| 4 | `volume_spike_breakout` | Volume spike breakout detection |
+| 5 | `liquidity_imbalance_reversal` | Liquidity imbalance reversal |
+| 6 | `stablecoin_dry_powder` | Stablecoin supply dry powder signal |
+
+---
+
+## 6g. Alpha Engine — Untapped Alpha (8)
+
+**Location:** `alpha_engine/untapped_strategies.py`
+**Added:** 2026-03 | Untapped alpha sources (macro, options, sentiment)
+
+| # | Strategy ID | Description |
+|---|-------------|-------------|
+| 1 | `hurst_exponent_pairs` | Hurst exponent pairs trading |
+| 2 | `max_pain_gravitational` | Options max pain gravitational pull |
+| 3 | `put_call_ratio_contrarian` | Put/call ratio contrarian signals |
+| 4 | `google_trends_contrarian` | Google Trends contrarian reversal |
+| 5 | `copper_gold_btc_cycle` | Copper/gold ratio BTC cycle signal |
+| 6 | `btc_options_expiry_anomaly` | BTC options expiry anomaly |
+| 7 | `turn_of_month_enhanced` | Enhanced turn-of-month effect |
+| 8 | `vix_term_structure_signal` | VIX term structure contango/backwardation |
+
+---
+
+## 6h. Alpha Engine — Market Microstructure (4)
+
+**Location:** `alpha_engine/market_microstructure_strategies.py`
+**Added:** 2026-03 | Order flow and microstructure alpha
+
+| # | Strategy ID | Description |
+|---|-------------|-------------|
+| 1 | `options_25delta_skew` | 25-delta options skew reversion |
+| 2 | `coinbase_premium_index` | Coinbase premium index signal |
+| 3 | `perpetual_basis_strategy` | Perpetual futures basis strategy |
+| 4 | `order_book_imbalance` | Order book imbalance momentum |
+
+---
+
+## 6i. Alpha Engine — Exchange Flow (1)
+
+**Location:** `alpha_engine/exchange_flow_strategies.py`
+**Added:** 2026-03 | Exchange flow on-chain signals
+
+| # | Strategy ID | Description |
+|---|-------------|-------------|
+| 1 | `exchange_reserve_decline` | Exchange reserve decline accumulation signal |
+
+---
+
+## 6j. Alpha Engine — NextGen (13)
+
+**Location:** `alpha_engine/nextgen_strategies.py`
+**Added:** 2026-03 | Next-generation quantitative strategies
+
+| # | Strategy ID | Description |
+|---|-------------|-------------|
+| 1 | `cointegration_pair_trade` | Cointegration-based pair trading |
+| 2 | `adx_volatility_breakout` | ADX volatility breakout |
+| 3 | `seasonal_factor_rotation` | Seasonal factor rotation |
+| 4 | `multi_factor_equity_rotation` | Multi-factor equity rotation |
+| 5 | `dead_cat_bounce_momentum` | Dead cat bounce momentum |
+| 6 | `market_structure_break` | Market structure break detection |
+| 7 | `volume_acceleration_reversion` | Volume acceleration mean reversion |
+| 8 | `night_liquidity_drift` | Night session liquidity drift |
+| 9 | `spread_of_candles_gap` | Spread-of-candles gap trading |
+| 10 | `vix_correlation_divergence` | VIX correlation divergence |
+| 11 | `profit_taking_reentry` | Profit-taking reentry strategy |
+| 12 | `bb_rsi_mean_reversion` | Bollinger Band + RSI mean reversion |
+| 13 | `pi_cycle_regime_gate` | Pi-cycle top indicator regime gate |
+| 14 | `puell_multiple_extreme` | Puell multiple extreme dip buying |
+
+---
+
+## 6k. Alpha Engine — Next Gen Signals (6)
+
+**Location:** `alpha_engine/next_gen_strategies.py`
+**Added:** 2026-03 | Next-gen multi-timeframe signal strategies
+
+| # | Strategy ID | Description |
+|---|-------------|-------------|
+| 1 | `strat_vwap_reversion` | VWAP reversion signal |
+| 2 | `strat_fear_greed_contrarian` | Fear & greed contrarian signal |
+| 3 | `strat_btc_dominance_rotation` | BTC dominance rotation signal |
+| 4 | `strat_funding_rate_fade` | Funding rate fade signal |
+| 5 | `strat_session_open_break` | Session open break signal |
+| 6 | `strat_trend_reversion_combo` | Trend reversion combo (1h + 15m) |
+
+---
+
+## 6l. Alpha Engine — Super Strategies (10)
+
+**Location:** `alpha_engine/super_strategies.py`
+**Added:** 2026-03 | High-conviction multi-factor super strategies
+
+| # | Strategy ID | Description |
+|---|-------------|-------------|
+| 1 | `super_keltner_ema_momentum` | Keltner + EMA momentum |
+| 2 | `super_hma_breakout_volume` | HMA breakout with volume confirmation |
+| 3 | `super_channel_trend_rider` | Channel trend rider |
+| 4 | `super_rsi_bollinger_revert` | RSI + Bollinger reversion |
+| 5 | `super_vwap_zscore_bounce` | VWAP z-score bounce |
+| 6 | `super_funding_rate_carry` | Funding rate carry (super variant) |
+| 7 | `super_whale_fear_accumulate` | Whale + fear/greed accumulation |
+| 8 | `super_options_macro_flow` | Options macro flow signal |
+| 9 | `super_inverse_seasonal_obi` | Inverse seasonal + OBI |
+| 10 | `super_confluence_ensemble` | Multi-factor confluence ensemble |
+
+---
+
+## 6m. Alpha Engine — Survivor Strategies (5)
+
+**Location:** `alpha_engine/survivor_strategies.py`
+**Added:** 2026-03 | Battle-tested survivor strategies from elimination engine
+
+| # | Strategy ID | Description |
+|---|-------------|-------------|
+| 1 | `connors_r3_survivor` | Connors RSI-3 survivor variant |
+| 2 | `keltner_mean_reversion_survivor` | Keltner mean reversion survivor |
+| 3 | `bollinger_mean_reversion_survivor` | Bollinger mean reversion survivor |
+| 4 | `volatility_scaled_survivor` | Volatility-scaled momentum survivor |
+| 5 | `williams_r_oversold_survivor` | Williams %R oversold survivor |
+
+---
+
+## 6n. Alpha Engine — Opposite Day (5)
+
+**Location:** `alpha_engine/opposite_day_strategies.py`
+**Added:** 2026-03 | Contrarian/short-biased strategies
+
+| # | Strategy ID | Description |
+|---|-------------|-------------|
+| 1 | `overbought_reversal_short` | RSI overbought reversal short |
+| 2 | `macro_regime_short_filter` | Macro regime-filtered short |
+| 3 | `crowd_contrarian_timer` | Crowd sentiment contrarian timer |
+| 4 | `cluster_short_momentum` | Cluster short momentum |
+| 5 | `news_sentiment_contrarian` | News sentiment contrarian |
+
+---
+
+## 6o. Alpha Engine — Variation Strategies (3)
+
+**Location:** `alpha_engine/variation_strategies.py`
+**Added:** 2026-03 | Parameter variation strategies
+
+| # | Strategy ID | Description |
+|---|-------------|-------------|
+| 1 | `keltner_hma_filter` | Keltner with HMA trend filter |
+| 2 | `multi_sigma_volume` | Multi-sigma volume breakout |
+| 3 | `hurst_rsi_extreme` | Hurst exponent + RSI extreme |
+
+---
+
+## 6p. Alpha Engine — Antigravity Strategies (4)
+
+**Location:** `alpha_engine/antigravity_strategies.py`
+**Added:** 2026-03 | Antigravity portfolio core strategies
+
+| # | Strategy ID | Description |
+|---|-------------|-------------|
+| 1 | `ag_vwap_rsi_institutional` | Antigravity VWAP + RSI institutional flow |
+| 2 | `ag_liquidation_cascade_contrarian` | Antigravity liquidation cascade contrarian |
+| 3 | `ag_regime_sentinel_composite` | Antigravity regime sentinel composite |
+| 4 | `ag_rsi_pairs_arbitrage` | Antigravity RSI pairs arbitrage |
+
+---
+
+## 6q. Alpha Engine — Statistical Strategies (10)
+
+**Location:** `alpha_engine/statistical_strategies.py`
+**Added:** 2026-03 | Pure statistical/quantitative strategies
+
+| # | Strategy ID | Description |
+|---|-------------|-------------|
+| 1 | `multi_sigma_reversal` | Multi-sigma extreme reversal |
+| 2 | `ornstein_uhlenbeck_reversion` | O-U process mean reversion |
+| 3 | `variance_ratio_momentum` | Variance ratio momentum test |
+| 4 | `hurst_regime_adaptive` | Hurst exponent regime-adaptive |
+| 5 | `bollinger_keltner_squeeze_breakout` | BB/Keltner squeeze breakout |
+| 6 | `autocorrelation_exploiter` | Autocorrelation exploitation |
+| 7 | `volume_profile_poc_reversion` | Volume profile POC reversion |
+| 8 | `mean_reversion_halflife` | Mean reversion half-life signal |
+| 9 | `cumulative_delta_divergence` | Cumulative delta divergence |
+| 10 | `multi_factor_composite` | Multi-factor composite score |
+
+---
+
+## 6r. Alpha Engine — Pattern Strategies (9)
+
+**Location:** `alpha_engine/pattern_strategies.py`
+**Added:** 2026-03 | Chart pattern detection strategies
+
+| # | Strategy ID | Description |
+|---|-------------|-------------|
+| 1 | `fractal_sr_bounce` | Fractal support/resistance bounce |
+| 2 | `double_top_bottom_detector` | Double top/bottom pattern detector |
+| 3 | `head_shoulders_detector` | Head & shoulders pattern detector |
+| 4 | `ascending_triangle_breakout` | Ascending triangle breakout |
+| 5 | `sr_breakout_retest` | S/R breakout retest entry |
+| 6 | `price_level_magnetism` | Price level magnetism (attraction) |
+| 7 | `pattern_repetition_forecast` | Pattern repetition forecasting |
+| 8 | `volume_profile_value_area` | Volume profile value area strategy |
+| 9 | `multi_touch_level_strength` | Multi-touch level strength scoring |
+| 10 | `failed_breakout_reversal` | Failed breakout reversal entry |
+
+---
+
+## 6s. Alpha Engine — Cyclical Strategies (9)
+
+**Location:** `alpha_engine/cyclical_strategies.py`
+**Added:** 2026-03 | Time-cycle and seasonal strategies
+
+| # | Strategy ID | Description |
+|---|-------------|-------------|
+| 1 | `halving_cycle_position` | BTC halving cycle positioning |
+| 2 | `monthly_seasonality` | Monthly seasonality pattern |
+| 3 | `day_of_week_effect` | Day-of-week effect trading |
+| 4 | `btc_dominance_rotation` | BTC dominance rotation timing |
+| 5 | `turn_of_month_effect` | Turn-of-month calendar effect |
+| 6 | `halloween_effect` | Halloween effect (sell in May) |
+| 7 | `fourier_cycle_detector` | Fourier cycle detection |
+| 8 | `price_touch_recurrence` | Price touch recurrence pattern |
+| 9 | `markov_zone_transition` | Markov zone transition model |
+| 10 | `m2_liquidity_lag` | M2 money supply liquidity lag |
+
+---
+
+## 6t. Alpha Engine — Enhanced Strategies (6)
+
+**Location:** `alpha_engine/enhanced_strategies.py`
+**Added:** 2026-03 | Enhanced versions of proven strategies
+
+| # | Strategy ID | Description |
+|---|-------------|-------------|
+| 1 | `rsi_mean_reversion_optimized` | RSI mean reversion (optimized params) |
+| 2 | `connors_rsi2_strategy` | Connors RSI-2 enhanced variant |
+| 3 | `anti_confluence_contrarian` | Anti-confluence contrarian |
+| 4 | `keltner_chop_scalper` | Keltner channel chop scalper |
+| 5 | `time_filtered_momentum` | Time-filtered momentum |
+| 6 | `star_symbol_tracker` | Star symbol performance tracker |
+
+---
+
+## 6u. Alpha Engine — Experimental Strategies (4)
+
+**Location:** `alpha_engine/experimental_strategies.py`
+**Added:** 2026-03 | Experimental / incubating strategies
+
+| # | Strategy ID | Description |
+|---|-------------|-------------|
+| 1 | `adaptive_vr_confluence` | Adaptive volatility ratio confluence |
+| 2 | `macd_rsi_multi_tf` | MACD + RSI multi-timeframe |
+| 3 | `session_range_breakout` | Session range breakout |
+| 4 | `sentiment_fear_z_reversal` | Sentiment fear z-score reversal |
+
+---
+
+## 6v. Alpha Engine — Justin Bravo Strategies (12)
+
+**Location:** `alpha_engine/justin_bravo_strategies.py`, `justin_bravo_strategies_v2.py`
+**Added:** 2026-03 | Justin Bravo / EMA-9 trading system
+
+| # | Strategy ID | Description | Source |
+|---|-------------|-------------|--------|
+| 1 | `justin_ema9_basic_crypto` | Basic EMA-9 crypto setup | Justin Bravo |
+| 2 | `justin_ema9_rsi_crypto` | EMA-9 + RSI filter | Justin Bravo |
+| 3 | `justin_ema9_htf_bias_crypto` | EMA-9 with HTF bias | Justin Bravo |
+| 4 | `bravo_nine_count_crypto` | Bravo nine count exhaustion | Bravo System |
+| 5 | `pattern_reversal_crypto` | Pattern reversal (double top/tweezer) | Bravo System |
+| 6 | `ema_ribbon_confluence_crypto` | EMA ribbon confluence | Justin Bravo |
+| 7 | `justin_full_system_crypto` | Full system (EMA9+RSI+Count+Pattern) | Justin Bravo |
+| 8 | `volume_weighted_ema9_crypto` | Volume-weighted EMA-9 | Justin Bravo |
+| 9 | `justin_ema9_pullback_v2` | EMA-9 pullback v2 (ADX gated) | v2 |
+| 10 | `justin_rsi_divergence_v2` | RSI divergence v2 | v2 |
+| 11 | `justin_trend_follow_v2` | Trend follow v2 (EMA ribbon) | v2 |
+| 12 | `justin_breakout_volume_v2` | Breakout volume v2 (BB position) | v2 |
+
+---
+
+## 6w. Alpha Engine — Orderbook Strategies (1)
+
+**Location:** `alpha_engine/orderbook_strategies.py`
+**Added:** 2026-03 | Real-time order book analysis
+
+| # | Strategy ID | Description |
+|---|-------------|-------------|
+| 1 | `order_book_imbalance` | Order book imbalance + CVD signal |
+
+---
+
+## 6x. Alpha Engine — Community Strategies (11)
+
+**Location:** `alpha_engine/community_strategies.py`
+**Added:** 2026-03 | Community-sourced multi-asset strategies
+
+| # | Strategy ID | Asset | Description |
+|---|-------------|-------|-------------|
+| 1 | `community_ema_9_21_rsi_crypto` | Crypto | EMA 9/21 + RSI |
+| 2 | `community_bb_squeeze_breakout_crypto` | Crypto | BB squeeze breakout |
+| 3 | `community_rsi_extreme_reversal_crypto` | Crypto | RSI extreme reversal |
+| 4 | `community_vwap_bounce_crypto` | Crypto | VWAP bounce |
+| 5 | `community_momentum_breakout_volume_crypto` | Crypto | Momentum volume breakout |
+| 6 | `community_ema_8_21_scalp_forex` | Forex | EMA 8/21 scalp |
+| 7 | `community_london_breakout_v2_forex` | Forex | London breakout v2 |
+| 8 | `community_forex_zscore_mean_reversion` | Forex | Z-score mean reversion |
+| 9 | `community_orb_equity` | Equity | Opening range breakout |
+| 10 | `community_penny_volume_surge` | Equity | Penny stock volume surge |
+| 11 | `community_ict_fvg_selective` | Crypto | ICT FVG selective |
+
+---
+
+## 6y. Alpha Engine — TradingView Strategies (11)
+
+**Location:** `alpha_engine/tradingview_strategies.py`, `_wave2.py`, `_wave3.py`, `_wave4.py`
+**Added:** 2026-03 | TradingView indicator ports
+
+| # | Strategy ID | Module | Description |
+|---|-------------|--------|-------------|
+| 1 | `alpha_trend` | wave1 | AlphaTrend indicator |
+| 2 | `wavetrend_oscillator` | wave1 | WaveTrend oscillator |
+| 3 | `williams_vix_fix` | wave1 | Williams VIX Fix |
+| 4 | `true_strength_index` | wave1 | True Strength Index (TSI) |
+| 5 | `qqe_mod` | wave2 | QQE Mod indicator |
+| 6 | `ttm_squeeze` | wave2 | TTM Squeeze momentum |
+| 7 | `stochastic_momentum_index` | wave2 | Stochastic Momentum Index |
+| 8 | `smc_confluence_score` | wave2 | SMC confluence scoring |
+| 9 | `lorentzian_classification` | wave3 | Lorentzian KNN classification |
+| 10 | `nadaraya_watson_envelope` | wave3 | Nadaraya-Watson kernel envelope |
+| 11 | `volume_delta_divergence` | wave3 | Volume delta divergence |
+| 12 | `ict_three_chain` | wave3 | ICT three-chain SMC model |
+| 13 | `hmm_regime_filter` | wave4 | Hidden Markov regime filter |
+| 14 | `entropy_regime_breakout` | wave4 | Entropy regime breakout |
+| 15 | `adaptive_supertrend` | wave4 | Adaptive SuperTrend |
+
+---
+
+## 6z. Alpha Engine — Basis & Prop Strategies (8)
+
+**Location:** `alpha_engine/basis_strategies.py`, `alpha_engine/prop_strategies.py`
+**Added:** 2026-03 | Basis trade and prop firm strategies
+
+| # | Strategy ID | Module | Description |
+|---|-------------|--------|-------------|
+| 1 | `FundingRateArbitrage` | basis | Funding rate arbitrage engine |
+| 2 | `BasisTradeAnalyzer` | basis | Basis trade z-score analysis |
+| 3 | `CarryTradeScanner` | basis | Carry trade carry-return scanner |
+| 4 | `generate_funding_arbitrage_signals` | basis | Funding arbitrage signal generator |
+| 5 | `connors_rsi2_prop` | prop | Connors RSI-2 prop firm variant |
+| 6 | `keltner_hma_prop` | prop | Keltner HMA prop firm variant |
+| 7 | `williams_pr_prop` | prop | Williams %R prop firm variant |
+| 8 | `funding_momentum_general` | prop | Funding momentum general |
+
+---
+
+## 6aa. Alpha Engine — Specialty Strategies (5)
+
+**Location:** Various `alpha_engine/*.py` specialty modules
+**Added:** 2026-03-17 | Standalone specialty strategies
+
+| # | Strategy ID | Module | Description |
+|---|-------------|--------|-------------|
+| 1 | `tvl_momentum_strategy` | `tvl_momentum_strategy.py` | TVL momentum (DeFiLlama data) |
+| 2 | `scan_active_for_riders` | `momentum_rider_strategy.py` | Active pick momentum rider |
+| 3 | `scan_active_for_riders_ml` | `momentum_rider_strategy.py` | ML-enhanced momentum rider |
+| 4 | `generate_cyclic_signals` | `cyclic_momentum_strategy.py` | Cyclic streak continuation |
+| 5 | `generate_cyclic_adaptive_signals` | `cyclic_momentum_strategy.py` | Cyclic adaptive streak signals |
+| 6 | `hoffman_ema_trend` | `hoffman_strategy.py` | Hoffman EMA trend following |
+| 7 | `hoffman_irb_reversal` | `hoffman_strategy.py` | Hoffman IRB reversal bars |
+
+---
+
+## 6ab. Alpha Engine — New Strategies (2026-03-17)
+
+**Status:** Being added to production scanner
+
+| # | Strategy ID | WR | Description |
+|---|-------------|-----|-------------|
+| 1 | `rectangle_breakout` | **93% target** | Rectangle pattern breakout (Bulkowski) |
+| 2 | `continuation_pin_bar` | **70%** | With-trend pin bar continuation |
+| 3 | `ml_breakout_gate` | **67.2%** | XGBoost feature-gated breakout |
+| 4 | `dynamic_exit_enhanced` | — | Close > Previous Day's High entry |
+| 5 | `mean_reversion_bb_timed` | **64%, PF 1.9** | Bollinger band MR with time exit |
 
 ---
 
@@ -518,7 +1015,7 @@ Focus: Multi-TF trend/vol confluence, volume breakout, session momentum, volume 
 
 ---
 
-## 18. Alpha Engine — Forex (11)
+## 18. Alpha Engine — Forex (12)
 
 **Location:** `alpha_engine/forex_strategies.py`
 
@@ -531,7 +1028,11 @@ Focus: Multi-TF trend/vol confluence, volume breakout, session momentum, volume 
 | 5 | `forex_bollinger_squeeze` | BB breakout + squeeze | Major pairs |
 | 6 | `session_momentum_continuation` | London/NY session momentum | Major pairs |
 | 7 | `dxy_rsi_mean_reversion` | DXY RSI mean reversion | Dollar pairs |
-| 8-11 | *(crypto-applicable signals also in KIMI proven section)* | | |
+| 8 | `sunday_night_gap_trade` | Sunday gap fade strategy | Major pairs |
+| 9 | `session_volatility_expansion` | Session vol expansion breakout | Major pairs |
+| 10 | `forex_tsmom_12m` | 12-month time-series momentum | Major pairs |
+| 11 | `forex_logistic_direction` | Logistic regression direction | Major pairs |
+| 12 | `forex_rsi2_mean_reversion` | RSI-2 mean reversion | Major pairs |
 
 ---
 
@@ -539,7 +1040,7 @@ Focus: Multi-TF trend/vol confluence, volume breakout, session momentum, volume 
 
 ---
 
-## 19. Alpha Engine — Equity (14)
+## 19. Alpha Engine — Equity (12)
 
 **Location:** `alpha_engine/equity_strategies.py`
 

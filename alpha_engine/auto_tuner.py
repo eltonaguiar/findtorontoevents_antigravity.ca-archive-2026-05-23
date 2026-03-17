@@ -62,6 +62,10 @@ TUNING_CONFIG = {
 # These drain capital and dilute edge — per Grok/KIMI/Comet deep research
 # Updated Feb 26 2026: added 6 more 0%-WR strategies (0% on ALL directions, non-ML)
 # Updated Feb 28 2026: added 7 more 0%-WR strategies from production readiness audit
+# TODO: Per "Mutate Before Kill" rule — review quarterly. Before permanently
+# killing a strategy, try: (1) DNA mutation (vary parameters), (2) INVERSE
+# signal (flip direction), (3) symbol rotation. Only hard-disable after all
+# mutation attempts have been backtested and still show net-negative results.
 HARD_DISABLED_STRATEGIES = {
     # --- Original disabled (Feb 26 2026) ---
     "double_top_bottom_detector",        # 1/4=25% WR, -$1134 (massive losses on SOL/ETH)
@@ -265,11 +269,14 @@ def evaluate_strategies(db: SQLiteStore, state: dict) -> dict:
         max_dd = stats.get("max_drawdown", 0)
 
         # $500 loss cap: kill any strategy that has lost > $500 (Feb 28 2026)
+        # NOTE: Per "Mutate Before Kill" rule, consider DNA mutation / inverse
+        # / symbol rotation before permanent disable. Loss cap still triggers
+        # immediate disable for capital preservation, but flag for review.
         total_pnl_dollar = stats.get("total_pnl_dollar", 0)
         if total_pnl_dollar < cfg["max_strategy_loss_dollar"] and closed >= 3:
             actions[strategy_name] = {
                 "action": "DISABLE",
-                "reason": f"Loss cap exceeded: ${total_pnl_dollar:.2f} < ${cfg['max_strategy_loss_dollar']} after {closed} trades",
+                "reason": f"Loss cap exceeded: ${total_pnl_dollar:.2f} < ${cfg['max_strategy_loss_dollar']} after {closed} trades. Review: mutate/invert before permanent kill.",
                 "stats": stats,
             }
             continue
@@ -314,9 +321,13 @@ def evaluate_strategies(db: SQLiteStore, state: dict) -> dict:
                     "stats": stats,
                 }
             else:
+                # NOTE: Per user's "Mutate Before Kill" rule, consider DNA
+                # mutation (parameter variation), INVERSE signal (flip
+                # direction), or symbol rotation before permanently disabling
+                # a strategy. Only disable after mutation attempts fail.
                 actions[strategy_name] = {
                     "action": "DISABLE",
-                    "reason": f"Win rate {win_rate*100:.1f}% < {disable_wr_threshold*100}% threshold ({disable_picks_threshold}+ picks)",
+                    "reason": f"Win rate {win_rate*100:.1f}% < {disable_wr_threshold*100}% threshold ({disable_picks_threshold}+ picks). Consider: mutate params, invert signal, or rotate symbols before killing.",
                     "stats": stats,
                 }
         elif sharpe < cfg["disable_sharpe"]:
@@ -328,9 +339,11 @@ def evaluate_strategies(db: SQLiteStore, state: dict) -> dict:
                     "restrict_direction": strong_direction,
                 }
             else:
+                # NOTE: Per user's "Mutate Before Kill" rule, try DNA
+                # mutation / inverse / symbol rotation before killing.
                 actions[strategy_name] = {
                     "action": "DISABLE",
-                    "reason": f"Sharpe {sharpe:.2f} < {cfg['disable_sharpe']} threshold",
+                    "reason": f"Sharpe {sharpe:.2f} < {cfg['disable_sharpe']} threshold. Consider: mutate params, invert signal, or rotate symbols before killing.",
                     "stats": stats,
                 }
         elif closed >= 20 and rolling_sharpe < cfg["disable_rolling_sharpe"]:
@@ -467,31 +480,45 @@ def apply_actions(state: dict, actions: dict):
 
 
 def maybe_train_ml(db: SQLiteStore, state: dict, ranker: MLSignalRanker):
-    """Auto-train ML model if enough new data has accumulated."""
+    """Auto-train ML model if enough new data has accumulated.
+
+    Always attempts training when no model file exists on disk (common on CI
+    where SQLite is ephemeral). ranker.train() handles JSON import fallback.
+    """
     cfg = TUNING_CONFIG
     summary = db.get_summary()
     total_closed = summary.get("closed_picks", 0)
     last_train = state.get("last_ml_train_picks", 0)
 
-    if total_closed < cfg["ml_train_threshold"]:
-        print(f"  ML: Need {cfg['ml_train_threshold']} closed picks, have {total_closed}. Skipping.")
-        return
+    # Force training if no model file exists (cold start / CI ephemeral DB)
+    from config import ML_MODEL_PATH
+    force_train = not ML_MODEL_PATH.exists()
 
-    if total_closed - last_train < cfg["ml_retrain_interval"]:
-        print(f"  ML: Last trained at {last_train} picks, now {total_closed}. "
-              f"Need {cfg['ml_retrain_interval']} more to retrain.")
-        return
+    if not force_train:
+        if total_closed < cfg["ml_train_threshold"]:
+            print(f"  ML: Need {cfg['ml_train_threshold']} closed picks, have {total_closed}. Skipping.")
+            return
 
-    print(f"  ML: Training model ({total_closed} closed picks, {total_closed - last_train} new)...")
+        if total_closed - last_train < cfg["ml_retrain_interval"]:
+            print(f"  ML: Last trained at {last_train} picks, now {total_closed}. "
+                  f"Need {cfg['ml_retrain_interval']} more to retrain.")
+            return
+
+    if force_train:
+        print(f"  ML: No model on disk -- forcing training (DB has {total_closed}, will try JSON import)...")
+    else:
+        print(f"  ML: Training model ({total_closed} closed picks, {total_closed - last_train} new)...")
+
     metrics = ranker.train(db)
-    state["last_ml_train_picks"] = total_closed
 
     if metrics.get("status") == "trained":
+        state["last_ml_train_picks"] = metrics.get("samples", total_closed)
         log_event(state, "ML_TRAINED", "ml_ranker",
-                  f"Accuracy={metrics.get('cv_accuracy', 0)*100:.1f}%, "
+                  f"ROC-AUC={metrics.get('cv_roc_auc', 0)*100:.1f}%, "
                   f"samples={metrics.get('samples', 0)}",
                   metrics)
-        print(f"  ML: Trained! CV accuracy={metrics.get('cv_accuracy', 0)*100:.1f}%")
+        print(f"  ML: Trained! ROC-AUC={metrics.get('cv_roc_auc', 0)*100:.1f}%, "
+              f"model={metrics.get('model_type', '?')}, samples={metrics.get('samples', 0)}")
     else:
         print(f"  ML: {metrics.get('status', 'unknown')}")
 
