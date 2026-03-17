@@ -439,9 +439,9 @@ def run_position_sizing():
         algo_name = algo.get('algorithm_name', 'Unknown')
 
         stats = {
-            'win_rate': algo.get('win_rate', 50) / 100.0,
-            'avg_profit': algo.get('avg_pnl_pct', 3) / 100.0,
-            'avg_loss': abs(algo.get('worst_trade_pct', -2)) / 100.0,
+            'win_rate': float(algo.get('win_rate', 50)) / 100.0,
+            'avg_profit': float(algo.get('avg_pnl_pct', 3)) / 100.0,
+            'avg_loss': abs(float(algo.get('worst_trade_pct', -2))) / 100.0,
             'recent_trades': algo.get('recent_trades', []),
             'recent_returns': []
         }
