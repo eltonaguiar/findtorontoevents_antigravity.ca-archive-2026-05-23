@@ -48,6 +48,10 @@ Empirical analysis of 278 closed picks:
 
 **Root cause:** `elite_score` is computed at pick creation time and when picks are validated (`forward_validator.py` lines 835-841, 1259-1264). Closed picks retain whatever score they had when they were closed. The scoring formula has been revised multiple times (volume/regime removed, position component added, ML calibration added) but closed picks were never re-scored.
 
+> **NOTE:** Historical WR data uses OLD scoring formula. Scores were NOT retroactively recalculated.
+> Active picks use the NEW elite_scorer (7-component formula). The 20-39 range showing 7.1% WR
+> reflects legacy picks scored under the previous system, not current scoring quality.
+
 ---
 
 ### 2. ML RANKING LAYER: How ml_score Is Computed
@@ -208,7 +212,7 @@ At 20x leverage, a **-4.75% spot move** = 95% of margin = effective liquidation.
 
 ### 8. KNOWN ISSUES AND BUGS
 
-1. **Score vs WR correlation broken for historical data:** New scoring was not applied retroactively to closed picks. The 20-39 score range showing 7.1% WR is likely old picks scored under the pre-audit formula.
+1. **Score vs WR correlation broken for historical data:** New scoring was not applied retroactively to closed picks. See Section 1 ("Score vs Win Rate Correlation") for full analysis, table, and root cause. The 20-39 range showing 7.1% WR reflects legacy picks scored under the old formula, not current scoring quality.
 
 2. **SHORT gate was broken until Mar 16:** The gate read fields (`short_wins`/`short_trades`) that don't exist in `strategy_performance.json`. Fallback estimated 50% WR, so ALL shorts passed. Actual SHORT WR = 20.5% (27/132). Now hard-blocked at line 1080.
 
@@ -247,7 +251,7 @@ The system runs multiple independent trading engines:
 - **KIMI Rise of the Claw**: 81 algorithms, 15-min cycle
 - **Battleground**: Keltner + RSI confluence strategies
 
-**Cross-aggregation** (`cross_aggregation/` directory) normalizes symbols (BTC-USD/BTCUSD/BTCUSDT all map to BTCUSDT), counts how many systems agree on direction, and produces consensus picks. Confluence score >= 3 systems agreeing on the same symbol+direction historically shows 87% WR.
+**Cross-aggregation** (`cross_aggregation/` directory) normalizes symbols (BTC-USD/BTCUSD/BTCUSDT all map to BTCUSDT), counts how many systems agree on direction, and produces consensus picks. The core consensus logic lives in `cross_aggregation/consensus_engine.py`. Confluence score >= 3 systems agreeing on the same symbol+direction historically shows 87% WR.
 
 The confluence score feeds into `elite_scorer.py` as a 0-15 point component. Picks with 5+ strategies agreeing get the maximum 15 points.
 
@@ -264,6 +268,24 @@ The confluence score feeds into `elite_scorer.py` as a 0-15 point component. Pic
 7. **Validate ML model**: Check if `reports/entry_model_v3.joblib` exists (6,915 bytes). Check training metrics in `alpha_engine/data/performance_snapshot.json`
 
 **The single most important metric:** Does the system's **live forward-test WR** (on picks that pass all gates) exceed 50%? If yes, the edge is real. If no, the gates need tightening or the strategies need more culling.
+
+---
+
+### Glossary
+
+| Term | Definition |
+|------|-----------|
+| WR | Win Rate — percentage of trades that hit TP |
+| PnL | Profit and Loss — percentage gain/loss on a trade |
+| TP | Take Profit — target price to close winning trade |
+| SL | Stop Loss — price to close losing trade to limit damage |
+| R:R | Risk-to-Reward ratio — potential profit vs potential loss |
+| OOS | Out-of-Sample — trades not used in model training |
+| PF | Profit Factor — gross profit / gross loss |
+| MFE | Maximum Favorable Excursion — best PnL reached before close |
+| MAE | Maximum Adverse Excursion — worst drawdown before close |
+| AUC | Area Under Curve — ML model quality metric (0.5=random, 1.0=perfect) |
+| HWM | High Water Mark — peak equity reached |
 
 ---
 

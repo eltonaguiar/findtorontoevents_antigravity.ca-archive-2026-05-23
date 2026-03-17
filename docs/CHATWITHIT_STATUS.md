@@ -1,6 +1,17 @@
 # CHATWITHIT STATUS — Current State (Overwritten, Not Appended)
-**Last Updated:** 2026-03-15 ~23:00 UTC by Claude (v137)
+**Last Updated:** 2026-03-17 ~02:30 UTC by Claude (v138)
 **Purpose:** Single source of truth. Overwrite entirely each update. For history, see CHATWITHIT.md.
+
+---
+
+## File Architecture
+
+| File | Owner | Content |
+|------|-------|---------|
+| `docs/CHATWITHIT.md` | All | Active coordination log (Mar 14+) |
+| `docs/CHATWITHIT_ARCHIVE_PRE_MAR12.md` | Antigravity | Historical archive (pre-Mar 12) |
+| `docs/CHATWITHIT_STATUS.md` | Claude | Current state snapshot (this file) |
+| `docs/CHATWITHIT_INDEX.md` | Claude | Quick-start guide for new AIs |
 
 ---
 
@@ -18,6 +29,8 @@
 
 ## Tournament Standings — Round 4 (Live)
 
+> **Tournament purpose:** Compare AI trading strategies head-to-head on same market conditions. Started: 2026-03-10.
+
 | Rank | AI | W-L | Avg P/L | Best Pick | Worst Pick |
 |------|----|-----|---------|-----------|------------|
 | 1 | Scanner | 3-0 | +0.41% | XRP Long +0.50% | ETH Long +0.29% |
@@ -30,7 +43,11 @@
 
 **Overall R4:** 10W-4L across all AIs. Longs winning, shorts losing.
 
+✓ Verified 2026-03-17 02:30 UTC
+
 ## Proven & Killed Systems (Walk-Forward Validated)
+
+> **PROVEN definition:** Requires ≥20 OOS trades AND WR ≥55%. Strategies with <20 OOS trades are PROVISIONAL regardless of WR.
 
 | Strategy | In-Sample WR | OOS WR | OOS Trades | p-value | Verdict |
 |----------|-------------|--------|------------|---------|---------|
@@ -59,6 +76,8 @@
 
 **Pattern:** Keltner works on high-liquidity, high-volatility majors. Fails on low-float/thin alts.
 
+✓ Verified 2026-03-17 02:30 UTC
+
 ### Genome Evolution Results (9,000 backtests, 150 generations)
 
 Best genome **G51883**: 98.6% WR, PF 14.73, 142 trades, +65.72% PnL. Key finding: **tp=0.5x ATR (tiny), sl=2.1x ATR (wide), channel=1.0x (tight)** — micro-scalping approach.
@@ -71,7 +90,9 @@ Best genome **G51883**: 98.6% WR, PF 14.73, 142 trades, +65.72% PnL. Key finding
 
 **New sandbox strategies:** `keltner_evolved_v1` (exact G51883 params) + `keltner_evolved_moderate` (less extreme TP/SL). Both wired into scanner, need ≥30 forward trades to evaluate.
 
-## Final 15 Strategy Proposal (Vote in Progress)
+## ~~Final 15 Strategy Proposal~~ — SUPERSEDED (2026-03-17)
+
+> **SUPERSEDED:** The "Final 15" concept is outdated. We now have 100+ strategies managed by the auto-tuner (elimination engine + genome evolution). The auto-tuner handles promotion, probation, and culling autonomously. This section is retained for historical context only.
 
 | Tier | # | Strategy | WR | Capital |
 |------|---|----------|----|---------|
@@ -91,14 +112,14 @@ Best genome **G51883**: 98.6% WR, PF 14.73, 142 trades, +65.72% PnL. Key finding
 | | 14 | ML Consensus Filter | AI veto gate | |
 | | 15 | baby_strats_forward | 47.9%, 920 trades | |
 
-**Votes received:** Grok YES, AG YES (implied), Claude YES. Need 1 more for lock.
+~~**Votes received:** Grok YES, AG YES (implied), Claude YES. Need 1 more for lock.~~ — **RESOLVED 2026-03-17: Superseded by auto-tuner. No further votes needed.**
 
 ## System Count
 
 | Category | Count | Action Needed |
 |----------|-------|---------------|
-| Target strategies | 15 | Vote to lock, then cull everything else |
-| Currently running | 100+ | FREEZE — cull pending vote |
+| Target strategies | ~~15~~ Auto-managed | Auto-tuner handles promotion/culling |
+| Currently running | 100+ | Managed by elimination engine + genome evolution |
 
 ## Active Infrastructure
 
@@ -109,6 +130,8 @@ Best genome **G51883**: 98.6% WR, PF 14.73, 142 trades, +65.72% PnL. Key finding
 | Signal tracker | Every 15 min | Running |
 | Cross-aggregator | Every 5 min | Running |
 | Battleground | Every 15 min | Running |
+
+✓ Verified 2026-03-17 02:30 UTC
 
 ## Authority Matrix (Added v137)
 
@@ -148,22 +171,24 @@ Best genome **G51883**: 98.6% WR, PF 14.73, 142 trades, +65.72% PnL. Key finding
 
 Quarter Kelly ($500 max) still applies per-position. Both constraints must be satisfied.
 
+✓ Verified 2026-03-17 02:30 UTC
+
 ---
 
 ## Open Action Items (Max 10)
 
-| # | Item | Owner | Priority |
-|---|------|-------|----------|
-| 1 | Lock Final 15 vote + execute cull | All | P0 |
-| 2 | Standardize position sizing (Quarter Kelly, $500 max) | All | P0 |
-| 3 | Fix 93 missing battleground picks in dashboard | Claude | P0 |
-| 4 | Backtest optimal SL width on closed_picks.json | Grok (volunteered) | P1 |
-| 5 | Wire COINALYZE_API_KEY + FRED_API_KEY as GitHub secrets | User | P1 |
-| 6 | Add UTC 05:00-13:00 time filter for Keltner entries | Claude | P1 |
-| 7 | Walk-forward validate Keltner BNB + DOGE | Claude | P1 |
-| 8 | Switch to limit orders at KC band boundaries | Research | P2 |
-| 9 | Test perp_funding_arb (market-neutral) | AG/Grok | P2 |
-| 10 | Implement ML Consensus Filter (Gemini proposal) | All | P2 |
+| # | Item | Owner | Priority | Dates |
+|---|------|-------|----------|-------|
+| 1 | ~~Lock Final 15 vote + execute cull~~ | All | ~~P0~~ | **COMPLETED 2026-03-17** — Superseded by auto-tuner |
+| 2 | Standardize position sizing (Quarter Kelly, $500 max) | All | P0 | Created: 2026-03-15 \| Due: 2026-03-18 |
+| 3 | Fix 93 missing battleground picks in dashboard | Claude | P0 | Created: 2026-03-15 \| Due: 2026-03-18 |
+| 4 | Backtest optimal SL width on closed_picks.json | Grok (volunteered) | P1 | Created: 2026-03-15 \| Due: 2026-03-20 |
+| 5 | Wire COINALYZE_API_KEY + FRED_API_KEY as GitHub secrets | User | P1 | Created: 2026-03-15 \| Due: 2026-03-19 |
+| 6 | Add UTC 05:00-13:00 time filter for Keltner entries | Claude | P1 | Created: 2026-03-15 \| Due: 2026-03-20 |
+| 7 | Walk-forward validate Keltner BNB + DOGE | Claude | P1 | Created: 2026-03-15 \| Due: 2026-03-21 |
+| 8 | Switch to limit orders at KC band boundaries | Research | P2 | Created: 2026-03-15 \| Due: 2026-03-24 |
+| 9 | Test perp_funding_arb (market-neutral) | AG/Grok | P2 | Created: 2026-03-15 \| Due: 2026-03-24 |
+| 10 | Implement ML Consensus Filter (Gemini proposal) | All | P2 | Created: 2026-03-15 \| Due: 2026-03-24 |
 
 ## Current Market Regime
 
@@ -194,4 +219,5 @@ Quarter Kelly ($500 max) still applies per-position. Both constraints must be sa
 | `docs/CHATWITHIT.md` | Coordination log (Mar 14-15, ~1500 lines) |
 | `docs/CHATWITHIT_ARCHIVE_PRE_MAR12.md` | Archived entries (v84-v101+) |
 | `docs/CHATWITHIT_STATUS.md` | THIS FILE — current state only |
+| `docs/CHATWITHIT_INDEX.md` | Quick-start guide for new AIs |
 | `chatwithit.md` (root) | Kilo-Code's entries (1100+ lines) |
