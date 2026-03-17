@@ -1,5 +1,5 @@
 {
-  "snapshot_timestamp": "2026-03-16T18:27:49.734914+00:00",
+  "snapshot_timestamp": "2026-03-17T00:36:44.727435+00:00",
   "audit_cutoff": "2026-03-13T11:30:00+00:00",
   "description": "Baseline snapshot for 7 critical fixes applied 2026-03-13",
   "fixes_applied": [
@@ -15,12 +15,12 @@
     "alpha_engine": {
       "system": "alpha_engine",
       "aggregate": {
-        "total_strategies": 169,
-        "total_closed": 297,
-        "total_wins": 122,
-        "overall_wr": 41.08,
-        "total_sl_hits": 156,
-        "sl_hit_rate": 52.53
+        "total_strategies": 166,
+        "total_closed": 292,
+        "total_wins": 123,
+        "overall_wr": 42.12,
+        "total_sl_hits": 154,
+        "sl_hit_rate": 52.74
       },
       "before_audit": {
         "total_closed": 194,
@@ -34,34 +34,34 @@
         "sl_hit_rate": 46.91
       },
       "after_audit": {
-        "total_closed": 88,
-        "wins": 23,
-        "losses": 65,
-        "win_rate": 26.14,
-        "avg_pnl_pct": -0.0049,
-        "total_pnl_pct": -0.4341,
-        "sharpe": -0.971,
-        "sl_hit_count": 65,
-        "sl_hit_rate": 73.86
+        "total_closed": 84,
+        "wins": 24,
+        "losses": 60,
+        "win_rate": 28.57,
+        "avg_pnl_pct": -0.0013,
+        "total_pnl_pct": -0.1108,
+        "sharpe": -0.256,
+        "sl_hit_count": 63,
+        "sl_hit_rate": 75.0
       }
     },
     "kimi_scanner": {
       "system": "kimi_scanner",
       "aggregate": {
-        "total_signals": 126,
-        "wins": 33,
-        "losses": 55,
-        "open": 38,
-        "win_rate": 37.5,
-        "avg_pnl": 0.14,
-        "total_pnl": 12.68
+        "total_signals": 151,
+        "wins": 44,
+        "losses": 74,
+        "open": 33,
+        "win_rate": 37.3,
+        "avg_pnl": 1.05,
+        "total_pnl": 122.85
       },
       "ml": {
-        "cv_auc_mean": 0.6941,
-        "cv_auc_std": 0.0573,
-        "n_samples": 282,
+        "cv_auc_mean": 0.6929,
+        "cv_auc_std": 0.0481,
+        "n_samples": 291,
         "mode": "random_forest",
-        "trained_at": "2026-03-16T18:21:35.976144+00:00"
+        "trained_at": "2026-03-17T00:19:53.810317+00:00"
       },
       "before_audit": {
         "total": 0,
@@ -81,13 +81,13 @@
     "cross_aggregator": {
       "system": "cross_aggregator",
       "aggregate": {
-        "active_count": 117,
+        "active_count": 90,
         "closed_count": 200,
         "total": 200,
-        "wins": 126,
-        "losses": 74,
-        "wr": 63.0,
-        "avg_pnl": 1.5725
+        "wins": 137,
+        "losses": 63,
+        "wr": 68.5,
+        "avg_pnl": 2.1553
       },
       "before_audit": {
         "total": 0,
@@ -98,17 +98,17 @@
       },
       "after_audit": {
         "total": 200,
-        "wins": 126,
-        "losses": 74,
-        "wr": 63.0,
-        "avg_pnl": 1.5725
+        "wins": 137,
+        "losses": 63,
+        "wr": 68.5,
+        "avg_pnl": 2.1553
       }
     },
     "incubator": {
       "system": "incubator",
       "aggregate": {
         "active_strategies": 4,
-        "closed_count": 95
+        "closed_count": 96
       },
       "before_audit": {
         "total_closed": 0,
@@ -144,7 +144,8 @@
       "sl_hit_rate": 83.33,
       "exit_reasons": {
         "SL_HIT": 5,
-        "TIME_EXPIRY": 1
+        "TIME_EXPIRY": 1,
+        "MAX_HOLD_48h": 2
       },
       "kelly": -1.7711,
       "sharpe": -18.165
@@ -173,7 +174,9 @@
       "exit_reasons": {
         "TP_HIT": 1,
         "SL_HIT": 1,
-        "TIME_EXPIRY": 1
+        "TIME_EXPIRY": 1,
+        "MAX_HOLD_48h": 2,
+        "GRADE_GATE": 1
       },
       "kelly": -0.4286,
       "sharpe": -0.863
@@ -200,7 +203,8 @@
       "sl_hits": 0,
       "sl_hit_rate": 0.0,
       "exit_reasons": {
-        "TP_HIT": 2
+        "TP_HIT": 2,
+        "MAX_HOLD_48h": 3
       },
       "kelly": 0,
       "sharpe": 0
@@ -227,7 +231,8 @@
       "sl_hit_rate": 42.86,
       "exit_reasons": {
         "TP_HIT": 4,
-        "SL_HIT": 3
+        "SL_HIT": 3,
+        "MAX_HOLD_48h": 2
       },
       "kelly": 0.3773,
       "sharpe": 8.238
@@ -241,7 +246,8 @@
       "sl_hit_rate": 50.0,
       "exit_reasons": {
         "SL_HIT": 1,
-        "TIME_EXPIRY": 1
+        "TIME_EXPIRY": 1,
+        "MAX_HOLD_48h": 3
       },
       "kelly": -1.4323,
       "sharpe": -9.348
@@ -295,24 +301,26 @@
       "sl_hit_rate": 50.0,
       "exit_reasons": {
         "SL_HIT": 1,
-        "TP_HIT": 1
+        "TP_HIT": 1,
+        "MAX_HOLD_48h": 2,
+        "GRADE_GATE": 3
       },
       "kelly": 0.1667,
       "sharpe": 3.175
     },
     "tsmom_28d": {
-      "closed": 2,
+      "closed": 1,
       "wins": 1,
-      "losses": 1,
-      "wr": 0.5,
+      "losses": 0,
+      "wr": 1.0,
       "sl_hits": 0,
       "sl_hit_rate": 0.0,
       "exit_reasons": {
         "TP_HIT": 1,
-        "TRAILING_STOP": 1
+        "GRADE_GATE": 4
       },
-      "kelly": 0.0122,
-      "sharpe": 0.195
+      "kelly": 0,
+      "sharpe": 0
     },
     "seasonal_factor_rotation": {
       "closed": 11,
@@ -336,7 +344,8 @@
       "sl_hit_rate": 83.33,
       "exit_reasons": {
         "TP_HIT": 1,
-        "SL_HIT": 5
+        "SL_HIT": 5,
+        "MAX_HOLD_48h": 1
       },
       "kelly": -0.2401,
       "sharpe": -6.686
@@ -362,24 +371,26 @@
       "sl_hits": 0,
       "sl_hit_rate": 0.0,
       "exit_reasons": {
-        "TIME_EXPIRY": 3
+        "TIME_EXPIRY": 3,
+        "GRADE_GATE": 1
       },
       "kelly": 0.3096,
       "sharpe": 5.016
     },
     "autocorrelation_exploiter": {
-      "closed": 2,
+      "closed": 1,
       "wins": 0,
-      "losses": 2,
+      "losses": 1,
       "wr": 0.0,
       "sl_hits": 1,
-      "sl_hit_rate": 50.0,
+      "sl_hit_rate": 100.0,
       "exit_reasons": {
         "SL_HIT": 1,
-        "TRAILING_STOP": 1
+        "MAX_HOLD_48h": 1,
+        "GRADE_GATE": 6
       },
       "kelly": 0,
-      "sharpe": -33.845
+      "sharpe": 0
     },
     "mvrv_contrarian_dip": {
       "closed": 1,
@@ -430,7 +441,8 @@
       "sl_hits": 0,
       "sl_hit_rate": 0.0,
       "exit_reasons": {
-        "TIME_EXPIRY": 1
+        "TIME_EXPIRY": 1,
+        "GRADE_GATE": 1
       },
       "kelly": 0,
       "sharpe": 0
@@ -443,7 +455,8 @@
       "sl_hits": 0,
       "sl_hit_rate": 0.0,
       "exit_reasons": {
-        "TP_HIT": 2
+        "TP_HIT": 2,
+        "MAX_HOLD_48h": 1
       },
       "kelly": 0,
       "sharpe": 0
@@ -470,7 +483,8 @@
       "sl_hits": 2,
       "sl_hit_rate": 100.0,
       "exit_reasons": {
-        "SL_HIT": 2
+        "SL_HIT": 2,
+        "MAX_HOLD_48h": 3
       },
       "kelly": 0,
       "sharpe": -17.393
@@ -484,7 +498,8 @@
       "sl_hit_rate": 50.0,
       "exit_reasons": {
         "TP_HIT": 1,
-        "SL_HIT": 1
+        "SL_HIT": 1,
+        "GRADE_GATE": 1
       },
       "kelly": -0.0947,
       "sharpe": -1.373
@@ -497,7 +512,9 @@
       "sl_hits": 2,
       "sl_hit_rate": 100.0,
       "exit_reasons": {
-        "SL_HIT": 2
+        "SL_HIT": 2,
+        "MAX_HOLD_48h": 2,
+        "GRADE_GATE": 1
       },
       "kelly": 0,
       "sharpe": -277.404
@@ -523,7 +540,9 @@
       "sl_hits": 2,
       "sl_hit_rate": 100.0,
       "exit_reasons": {
-        "SL_HIT": 2
+        "SL_HIT": 2,
+        "MAX_HOLD_48h": 2,
+        "GRADE_GATE": 2
       },
       "kelly": 0,
       "sharpe": -49.043
@@ -536,7 +555,8 @@
       "sl_hits": 7,
       "sl_hit_rate": 100.0,
       "exit_reasons": {
-        "SL_HIT": 7
+        "SL_HIT": 7,
+        "GRADE_GATE": 1
       },
       "kelly": 0,
       "sharpe": -68.184
@@ -549,7 +569,8 @@
       "sl_hits": 0,
       "sl_hit_rate": 0.0,
       "exit_reasons": {
-        "TRAILING_STOP": 2
+        "TRAILING_STOP": 2,
+        "GRADE_GATE": 2
       },
       "kelly": 0,
       "sharpe": -27.531
@@ -562,7 +583,8 @@
       "sl_hits": 0,
       "sl_hit_rate": 0.0,
       "exit_reasons": {
-        "TRAILING_STOP": 1
+        "TRAILING_STOP": 1,
+        "GRADE_GATE": 1
       },
       "kelly": 0,
       "sharpe": 0
@@ -576,7 +598,8 @@
       "sl_hit_rate": 50.0,
       "exit_reasons": {
         "TP_HIT": 1,
-        "SL_HIT": 1
+        "SL_HIT": 1,
+        "GRADE_GATE": 3
       },
       "kelly": -0.3531,
       "sharpe": -4.143
@@ -589,7 +612,9 @@
       "sl_hits": 2,
       "sl_hit_rate": 100.0,
       "exit_reasons": {
-        "SL_HIT": 2
+        "SL_HIT": 2,
+        "MAX_HOLD_48h": 1,
+        "GRADE_GATE": 8
       },
       "kelly": 0,
       "sharpe": -2012.783
@@ -602,7 +627,8 @@
       "sl_hits": 1,
       "sl_hit_rate": 100.0,
       "exit_reasons": {
-        "SL_HIT": 1
+        "SL_HIT": 1,
+        "GRADE_GATE": 4
       },
       "kelly": 0,
       "sharpe": 0
@@ -615,7 +641,8 @@
       "sl_hits": 2,
       "sl_hit_rate": 100.0,
       "exit_reasons": {
-        "SL_HIT": 2
+        "SL_HIT": 2,
+        "GRADE_GATE": 1
       },
       "kelly": 0,
       "sharpe": -182.055
@@ -641,12 +668,13 @@
       "sl_hits": 1,
       "sl_hit_rate": 100.0,
       "exit_reasons": {
-        "SL_HIT": 1
+        "SL_HIT": 1,
+        "GRADE_GATE": 1
       },
       "kelly": 0,
       "sharpe": 0
     },
-    "volume_profile_value_area": {
+    "momentum_rider_ml": {
       "closed": 1,
       "wins": 0,
       "losses": 1,
@@ -659,20 +687,7 @@
       "kelly": 0,
       "sharpe": 0
     },
-    "ai_ema_pullback": {
-      "closed": 1,
-      "wins": 0,
-      "losses": 1,
-      "wr": 0.0,
-      "sl_hits": 1,
-      "sl_hit_rate": 100.0,
-      "exit_reasons": {
-        "SL_HIT": 1
-      },
-      "kelly": 0,
-      "sharpe": 0
-    },
-    "liquidity_imbalance_reversal": {
+    "momentum_rider_base": {
       "closed": 1,
       "wins": 0,
       "losses": 1,
@@ -2300,17 +2315,17 @@
     },
     "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack": {
       "closed": 9,
-      "wins": 8,
-      "losses": 1,
-      "wr": 0.8889,
+      "wins": 9,
+      "losses": 0,
+      "wr": 1.0,
       "sl_hits": 0,
       "sl_hit_rate": 0.0,
       "exit_reasons": {
-        "TP_HIT": 6,
-        "EXPIRED": 3
+        "TP_HIT": 7,
+        "EXPIRED": 2
       },
-      "kelly": 0.8818,
-      "sharpe": 20.088
+      "kelly": 0,
+      "sharpe": 22.263
     },
     "ml_enhanced_RENDERUSDT_4h_D_ensemble_stack": {
       "closed": 5,
@@ -2325,32 +2340,6 @@
       },
       "kelly": 0,
       "sharpe": 28.453
-    },
-    "ttm_squeeze": {
-      "closed": 1,
-      "wins": 0,
-      "losses": 1,
-      "wr": 0.0,
-      "sl_hits": 1,
-      "sl_hit_rate": 100.0,
-      "exit_reasons": {
-        "SL_HIT": 1
-      },
-      "kelly": 0,
-      "sharpe": 0
-    },
-    "candle_momentum": {
-      "closed": 1,
-      "wins": 0,
-      "losses": 1,
-      "wr": 0.0,
-      "sl_hits": 0,
-      "sl_hit_rate": 0.0,
-      "exit_reasons": {
-        "TRAILING_STOP": 1
-      },
-      "kelly": 0,
-      "sharpe": 0
     }
   }
 }
