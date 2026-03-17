@@ -1184,7 +1184,30 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
             # Some strategies accept context (fear_greed, funding rates, etc.)
             import inspect
             sig = inspect.signature(func)
-            if "context" in sig.parameters:
+            params = list(sig.parameters.keys())
+
+            # Pattern 1: func(data, symbol) — per-symbol strategies (keltner_evolved, ttm_squeeze, etc.)
+            if params == ["data", "symbol"]:
+                signals = []
+                for sym, df in data.items():
+                    try:
+                        sigs = func(data, sym)
+                        if sigs:
+                            signals.extend(sigs)
+                    except Exception:
+                        pass
+            # Pattern 2: func(symbol, df, market_data=...) — per-symbol with DataFrame (hoffman, session, range, cnn)
+            elif len(params) >= 2 and params[0] == "symbol" and params[1] == "df":
+                signals = []
+                for sym, df in data.items():
+                    try:
+                        sigs = func(sym, df, market_data=data)
+                        if sigs:
+                            signals.extend(sigs)
+                    except Exception:
+                        pass
+            # Pattern 3: func(data, context=...) — standard multi-symbol strategies
+            elif "context" in sig.parameters:
                 signals = func(data, context=context)
             else:
                 signals = func(data)

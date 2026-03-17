@@ -137,9 +137,9 @@ def lorentzian_classification(data: dict[str, pd.DataFrame],
         if df is None or len(df) < min_bars:
             continue
 
-        close = df["close"]
-        high = df["high"]
-        low = df["low"]
+        close = df["Close"]
+        high = df["High"]
+        low = df["Low"]
 
         # -- Compute 5 features across all bars --
         feat_rsi = rsi(close, 14)
@@ -280,9 +280,9 @@ def nadaraya_watson_envelope(data: dict[str, pd.DataFrame],
         if df is None or len(df) < min_bars:
             continue
 
-        close = df["close"]
-        high = df["high"]
-        low = df["low"]
+        close = df["Close"]
+        high = df["High"]
+        low = df["Low"]
         n = len(close)
 
         # Use the last `lookback` bars for kernel computation
@@ -433,9 +433,9 @@ def volume_delta_divergence(data: dict[str, pd.DataFrame],
         if df is None or len(df) < min_bars:
             continue
 
-        close = df["close"]
-        high = df["high"]
-        low = df["low"]
+        close = df["Close"]
+        high = df["High"]
+        low = df["Low"]
         volume = df.get("volume")
         if volume is None:
             continue
@@ -504,7 +504,7 @@ def volume_delta_divergence(data: dict[str, pd.DataFrame],
 
         # Reversal candle confirmation
         last_close = float(close.iloc[-1])
-        prev_open = float(df["open"].iloc[-1]) if "open" in df.columns else last_close
+        prev_open = float(df["Open"].iloc[-1]) if "Open" in df.columns else last_close
 
         if direction == "BUY" and last_close < prev_open:
             # Need green candle for bullish confirmation, skip if red
@@ -577,10 +577,10 @@ def ict_three_chain(data: dict[str, pd.DataFrame],
         if df is None or len(df) < min_bars:
             continue
 
-        close = df["close"].values
-        high = df["high"].values
-        low = df["low"].values
-        open_arr = df["open"].values if "open" in df.columns else close.copy()
+        close = df["Close"].values
+        high = df["High"].values
+        low = df["Low"].values
+        open_arr = df["Open"].values if "Open" in df.columns else close.copy()
         n = len(close)
 
         # -- Step 1: Find swing points (last 40 bars) --

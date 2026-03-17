@@ -347,9 +347,9 @@ class RegimeRouter:
             confidence_modifier: float -- default modifier for aligned signals
             description: str        -- human-readable regime summary
         """
-        close = df["close"]
-        high = df["high"]
-        low = df["low"]
+        close = df["Close"]
+        high = df["High"]
+        low = df["Low"]
 
         trend = _classify_trend(close, high, low, self.trend_lookback)
         volatility = _classify_volatility(
