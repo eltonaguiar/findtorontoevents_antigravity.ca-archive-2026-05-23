@@ -478,7 +478,7 @@ class SQLiteStore:
             return 0
 
         try:
-            with open(json_path) as f:
+            with open(json_path, encoding="utf-8") as f:
                 picks = json.load(f)
         except (json.JSONDecodeError, OSError):
             return 0

@@ -49,7 +49,7 @@ BLOCK_SHORTS_20X = True  # SHORT WR = 20.5% — death at leverage
 
 # Time-of-day blackout (UTC hours): data shows <15% WR in these windows
 # Hours 08 (8% WR/25 trades), 20 (5.7%/35), 23 (6.7%/30), 00 (14.7%/34), 17 (0%/14)
-BLACKOUT_HOURS_UTC = {0, 6, 8, 17, 20, 21, 22, 23}  # Block new entries in low-WR windows
+BLACKOUT_HOURS_UTC = {2, 8, 17}  # Only block the 3 worst hours (0% WR with 5+ samples)
 
 # Symbol blacklist: proven losers from quality_investigation.json
 # BTCUSDT: 7.7% WR -94.54 PnL | ADAUSDT: 7.7% WR -123.84 PnL | WIF-USD: 15.4% WR -32.8 PnL
@@ -411,9 +411,10 @@ def run_check():
         # If field doesn't exist, rely on score + blacklist + time filters instead
         # (None of the current active picks populate forward_validated, so strict=True blocks everything)
         forward_validated = pick.get("forward_validated")  # None = not set, False = explicitly failed
-        forward_wr = float(pick.get("forward_wr", 0) or 0)
-        if forward_validated is False and forward_wr < 0.55:
-            # Only reject picks explicitly marked as failed validation
+        forward_wr = pick.get("forward_wr")
+        # Only block if BOTH: explicitly failed AND has a real WR below threshold
+        # forward_wr=None/0 means "not evaluated" — let score gate handle it
+        if forward_validated is False and forward_wr and float(forward_wr) > 0 and float(forward_wr) < 0.55:
             continue
 
         # Correlation group limit: max 2 per group

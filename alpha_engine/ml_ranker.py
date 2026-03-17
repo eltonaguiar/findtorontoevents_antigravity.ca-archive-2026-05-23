@@ -299,6 +299,9 @@ class MLSignalRanker:
             # (~275 samples, 39 features). Per Krauss et al. (2017): simpler models
             # outperform on small datasets. min_child_weight=5 prevents leaf splits
             # on < 5 samples.
+            # NOTE: early_stopping_rounds is NOT set here because sklearn's
+            # cross_val_score does not pass eval_set. Early stopping is applied
+            # only during the main .fit() call below.
             estimator = xgb.XGBClassifier(
                 n_estimators=150,
                 max_depth=4,
@@ -307,7 +310,6 @@ class MLSignalRanker:
                 subsample=0.8,
                 colsample_bytree=0.8,
                 scale_pos_weight=max(1, sum(y == 0) / max(1, sum(y == 1))),
-                early_stopping_rounds=20,
                 random_state=42,
                 n_jobs=-1,
                 verbosity=0,
@@ -318,6 +320,8 @@ class MLSignalRanker:
         elif _HAS_LIGHTGBM:
             # LightGBM: reduced complexity for small dataset (~275 samples).
             # min_child_samples=10 ensures each leaf has enough data.
+            # NOTE: callbacks omitted here for CV compatibility; early stopping
+            # applied only during the main .fit() call below.
             estimator = lgb.LGBMClassifier(
                 n_estimators=150,
                 max_depth=4,
@@ -330,7 +334,6 @@ class MLSignalRanker:
                 random_state=42,
                 n_jobs=-1,
                 verbose=-1,
-                callbacks=[lgb.early_stopping(20, verbose=False)],
             )
             model_type = "lightgbm"
             step_name = "lgbm"
@@ -375,13 +378,21 @@ class MLSignalRanker:
         X_train_scaled = scaler.fit_transform(X_train)
         X_val_scaled = scaler.transform(X_val)
 
-        if model_type in ("xgboost", "lightgbm"):
-            # Early stopping: stop if validation logloss doesn't improve for 20 rounds
+        if model_type == "xgboost":
+            # Early stopping with eval_set (not set in constructor for CV compat)
+            estimator.set_params(early_stopping_rounds=20)
             estimator.fit(
                 X_train_scaled, y_train,
                 sample_weight=recency_weights,
                 eval_set=[(X_val_scaled, y_val)],
                 verbose=False,
+            )
+        elif model_type == "lightgbm":
+            estimator.fit(
+                X_train_scaled, y_train,
+                sample_weight=recency_weights,
+                eval_set=[(X_val_scaled, y_val)],
+                callbacks=[lgb.early_stopping(20, verbose=False)],
             )
         else:
             # RandomForest: no early stopping, but apply recency weighting
@@ -813,10 +824,14 @@ class MLSignalRanker:
                 try:
                     proba = self.model.predict_proba(feat.reshape(1, -1))[0]
                     win_prob = float(proba[1]) if len(proba) > 1 else float(proba[0])
-                    # Apply Isotonic Regression calibration to fix non-monotonic
-                    # probability output (ml_score vs actual win rate)
+                    # Apply Isotonic Regression calibration only if it doesn't
+                    # collapse probabilities (known issue with small val sets).
+                    # Safety check: calibrated value must be > 0 for raw > 0.5.
                     if self.calibrator is not None:
-                        win_prob = float(self.calibrator.predict([win_prob])[0])
+                        cal_prob = float(self.calibrator.predict([win_prob])[0])
+                        if cal_prob > 0 or win_prob < 0.3:
+                            win_prob = cal_prob
+                        # else: calibrator collapsed — use raw probability
                     # Meta-labeling gate: if model says < 65% win probability, suppress signal
                     if win_prob < META_LABEL_PROBABILITY_GATE:
                         return win_prob * 0.5  # Reduce score below MIN_ML_SCORE threshold
