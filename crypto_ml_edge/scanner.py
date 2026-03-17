@@ -544,6 +544,8 @@ def track_picks(data: Optional[dict] = None) -> dict:
     """
     if data is None:
         data = _load_picks_json()
+    if not isinstance(data, dict):
+        data = {"picks": [], "closed_picks": []}
 
     active_picks = data.get("picks", [])
     if not active_picks:

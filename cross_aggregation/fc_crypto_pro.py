@@ -208,11 +208,11 @@ def _load_json(path: pathlib.Path) -> list | dict | None:
 
 def _extract_picks(data) -> list[dict]:
     if isinstance(data, list):
-        return data
+        return [p for p in data if isinstance(p, dict)]
     if isinstance(data, dict):
         for key in ("active_picks", "activePicks", "picks", "signals"):
             if isinstance(data.get(key), list):
-                return data[key]
+                return [p for p in data[key] if isinstance(p, dict)]
     return []
 
 
