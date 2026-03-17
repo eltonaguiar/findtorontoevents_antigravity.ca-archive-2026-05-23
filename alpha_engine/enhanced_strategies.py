@@ -1,7 +1,7 @@
 """
 ALPHA_ENGINE — Enhanced Strategies (Research-Driven, March 2026)
 ================================================================
-6 strategies derived from vectorized backtest findings:
+10 strategies derived from vectorized backtest findings + quick-win research:
 
 Strategy 130: rsi_mean_reversion_optimized  — RSI(14) < 30 + volume + 200 EMA trend filter
               Backtest: Sharpe 1.92, 74.6% WR across all symbols.
@@ -15,11 +15,21 @@ Strategy 134: time_filtered_momentum         — EMA 9/21 crossover only during 
               Empirical: 62% WR in 03-07 UTC window vs <40% in worst hours.
 Strategy 135: star_symbol_tracker            — Reduced thresholds for proven winners
               RENDER 14/14, FET 11/12, BNB 9/13 in backtest.
+Strategy 136: fear_greed_roc_spike           — F&G rate-of-change >= 25 pts (massive sentiment shift)
+              Contrarian: extreme swings in either direction = BUY.
+Strategy 137: volatility_contraction_breakout — ATR contraction then expansion breakout
+              VCE pattern: low-vol squeeze → high-vol breakout with neutral RSI.
+Strategy 138: cme_gap_fill                   — CME BTC futures gap fill (80% fill rate)
+              Trade toward gap fill on BTCUSDT when gap > 0.5%.
+Strategy 139: stop_hunt_reversal             — Smart money stop hunt sweep + reversal
+              Price sweeps swing high/low with volume spike, then reverses.
 
 References:
   - Connors & Alvarez (2009): "Short-Term Trading Strategies That Work"
   - Lo & MacKinlay (1988): Mean reversion via variance ratios
   - Our vectorized backtest (March 2026): RSI MR Sharpe 1.92, confluence anti-signal
+  - CME Gap Study: ~80% of BTC gaps fill within 1 week
+  - Smart Money Concepts: ICT stop hunt / liquidity sweep patterns
 """
 
 from __future__ import annotations
@@ -31,10 +41,12 @@ from datetime import datetime, timezone
 from typing import Optional
 
 import numpy as np
-import pandas as pd
-
-from config import CRYPTO_SYMBOLS, ALL_SYMBOLS
-from indicators import rsi, sma, ema, atr, adx, bollinger_bands, volume_ratio
+try:
+    from config import CRYPTO_SYMBOLS, ALL_SYMBOLS
+    from indicators import rsi, sma, ema, atr, adx, bollinger_bands, volume_ratio
+except ImportError:
+    CRYPTO_SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "DOGEUSDT", "XRPUSDT", "AVAXUSDT", "LINKUSDT"]
+    ALL_SYMBOLS = CRYPTO_SYMBOLS
 
 
 # ---------------------------------------------------------------------------
@@ -667,6 +679,474 @@ def star_symbol_tracker(data: dict[str, pd.DataFrame],
 
 
 # =========================================================================
+# STRATEGY 136: Fear & Greed Rate-of-Change Spike
+# =========================================================================
+# The current system uses absolute F&G level. This strategy triggers on
+# RATE OF CHANGE: a jump or drop of >= 25 points in a single day signals
+# a massive sentiment shift. Both directions are contrarian BUY signals
+# (extreme fear = buy the panic, extreme greed spike = momentum ignition).
+# TP: 2x ATR. SL: 1.5x ATR. Hold 7 days minimum.
+# =========================================================================
+
+def fear_greed_roc_spike(data: dict[str, pd.DataFrame],
+                          context: Optional[dict] = None) -> list[dict]:
+    """Fear & Greed Index rate-of-change spike detector.
+
+    Fetches 7-day F&G history from alternative.me (free, no auth).
+    If abs(today - yesterday) >= 25 points, generate BUY signals on
+    all crypto symbols. Both panic drops and euphoria spikes are
+    contrarian entry points when the CHANGE is extreme.
+    """
+    signals: list[dict] = []
+
+    # Fetch F&G data
+    try:
+        url = "https://api.alternative.me/fng/?limit=7"
+        req = urllib.request.Request(url, headers={"User-Agent": "AlphaEngine/1.0"})
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            fng_data = json.loads(resp.read())
+        fng_list = fng_data.get("data", [])
+        if len(fng_list) < 2:
+            return signals
+        # data[0] = today, data[1] = yesterday (newest first)
+        today_fng = int(fng_list[0]["value"])
+        yesterday_fng = int(fng_list[1]["value"])
+    except Exception:
+        return signals
+
+    fng_roc = today_fng - yesterday_fng  # positive = greed spike, negative = fear spike
+    abs_roc = abs(fng_roc)
+
+    if abs_roc < 25:
+        return signals  # Not extreme enough
+
+    min_bars = 30
+
+    for symbol in CRYPTO_SYMBOLS:
+        df = data.get(symbol)
+        if df is None or len(df) < min_bars:
+            continue
+
+        try:
+            close = df["Close"]
+            high = df["High"]
+            low = df["Low"]
+
+            current_price = float(close.iloc[-1])
+            current_atr = _compute_atr(high, low, close)
+
+            # TP: 2x ATR, SL: 1.5x ATR
+            tp = current_price + 2.0 * current_atr
+            sl = current_price - 1.5 * current_atr
+
+            rr = (tp - current_price) / (current_price - sl) if current_price > sl else 0
+            if rr < 1.0:
+                continue
+
+            # Confidence: higher for bigger swings, slight bonus for fear (contrarian edge)
+            base_conf = 0.50
+            roc_bonus = min(0.15, (abs_roc - 25) / 100)
+            fear_bonus = 0.05 if fng_roc < 0 else 0.0  # fear drops = stronger contrarian signal
+            confidence = round(min(0.80, base_conf + roc_bonus + fear_bonus), 2)
+
+            direction_label = "fear spike" if fng_roc < 0 else "greed spike"
+
+            signals.append({
+                "strategy": "fear_greed_roc_spike",
+                "symbol": symbol,
+                "category": _get_category(symbol),
+                "signal_type": "BUY",
+                "entry_price": _smart_round(current_price),
+                "take_profit": _smart_round(tp),
+                "stop_loss": _smart_round(sl),
+                "confidence": confidence,
+                "risk_reward": round(rr, 2),
+                "reason": (f"F&G RoC {direction_label}: {yesterday_fng} -> {today_fng} "
+                           f"(delta={fng_roc:+d}), massive sentiment shift = contrarian BUY, "
+                           f"hold 7d min, ATR-based R:R={rr:.2f}"),
+                "timeframe": "1d",
+                "fng_today": today_fng,
+                "fng_yesterday": yesterday_fng,
+                "fng_roc": fng_roc,
+                "atr_at_entry": round(current_atr, 4),
+                "min_hold_days": 7,
+                "timestamp": _now_iso(),
+            })
+
+        except Exception:
+            continue
+
+    return signals
+
+
+# =========================================================================
+# STRATEGY 137: Volatility Contraction-Expansion (VCE) Breakout
+# =========================================================================
+# ATR(14) / SMA(ATR(14), 20) < 0.7 = volatility contraction.
+# When price breaks 10-bar high with volume > 1.5x avg AND RSI 40-60
+# (neutral momentum = fresh breakout, not exhaustion): BUY.
+# TP: range * 1.5. SL: range * 0.5.
+# =========================================================================
+
+def volatility_contraction_breakout(data: dict[str, pd.DataFrame],
+                                      context: Optional[dict] = None) -> list[dict]:
+    """Volatility contraction then expansion breakout.
+
+    Identifies periods where ATR contracts (< 0.7x its 20-period average),
+    then triggers on a breakout above 10-bar high with volume confirmation
+    and neutral RSI (40-60), indicating a fresh move rather than exhaustion.
+    """
+    signals: list[dict] = []
+    min_bars = 50
+
+    for symbol in CRYPTO_SYMBOLS:
+        df = data.get(symbol)
+        if df is None or len(df) < min_bars:
+            continue
+
+        try:
+            close = df["Close"]
+            high = df["High"]
+            low = df["Low"]
+            volume = df["Volume"]
+
+            # Compute ATR(14) and its 20-period SMA
+            atr_series = atr(high, low, close, 14)
+            atr_sma_20 = sma(atr_series, 20)
+
+            current_atr = float(atr_series.iloc[-1])
+            current_atr_sma = float(atr_sma_20.iloc[-1])
+
+            if pd.isna(current_atr_sma) or current_atr_sma == 0:
+                continue
+
+            atr_ratio = current_atr / current_atr_sma
+
+            # Contraction detection: ATR ratio < 0.7
+            if atr_ratio >= 0.7:
+                continue
+
+            current_price = float(close.iloc[-1])
+
+            # Breakout: price breaks 10-bar high
+            high_10 = float(high.iloc[-11:-1].max())  # 10 bars before current
+            if current_price <= high_10:
+                continue
+
+            # Volume confirmation: > 1.5x 20-period average
+            vol_avg = float(volume.rolling(20).mean().iloc[-1])
+            current_vol_ratio = float(volume.iloc[-1] / vol_avg) if vol_avg > 0 else 0.0
+            if current_vol_ratio < 1.5:
+                continue
+
+            # RSI filter: must be neutral (40-60) — fresh breakout, not exhaustion
+            rsi_14 = float(rsi(close, 14).iloc[-1])
+            if pd.isna(rsi_14) or rsi_14 < 40 or rsi_14 > 60:
+                continue
+
+            # TP/SL based on the 10-bar range
+            low_10 = float(low.iloc[-11:-1].min())
+            range_10 = high_10 - low_10
+            if range_10 <= 0:
+                continue
+
+            tp = current_price + range_10 * 1.5
+            sl = current_price - range_10 * 0.5
+
+            rr = (tp - current_price) / (current_price - sl) if current_price > sl else 0
+            if rr < 1.0:
+                continue
+
+            # Confidence: tighter contraction + stronger volume = higher confidence
+            base_conf = 0.50
+            contraction_bonus = min(0.15, (0.7 - atr_ratio) / 0.7 * 0.15)
+            vol_bonus = min(0.10, (current_vol_ratio - 1.5) / 5)
+            confidence = round(min(0.80, base_conf + contraction_bonus + vol_bonus), 2)
+
+            signals.append({
+                "strategy": "volatility_contraction_breakout",
+                "symbol": symbol,
+                "category": _get_category(symbol),
+                "signal_type": "BUY",
+                "entry_price": _smart_round(current_price),
+                "take_profit": _smart_round(tp),
+                "stop_loss": _smart_round(sl),
+                "confidence": confidence,
+                "risk_reward": round(rr, 2),
+                "reason": (f"VCE breakout: ATR ratio={atr_ratio:.2f} (contraction), "
+                           f"broke 10-bar high {high_10:.2f}, "
+                           f"Vol={current_vol_ratio:.1f}x, RSI={rsi_14:.1f} (neutral), "
+                           f"range={range_10:.2f}, R:R={rr:.2f}"),
+                "timeframe": "1d",
+                "rsi_at_entry": round(rsi_14, 1),
+                "atr_ratio": round(atr_ratio, 3),
+                "atr_at_entry": round(current_atr, 4),
+                "volume_ratio": round(current_vol_ratio, 2),
+                "range_10bar": round(range_10, 4),
+                "timestamp": _now_iso(),
+            })
+
+        except Exception:
+            continue
+
+    return signals
+
+
+# =========================================================================
+# STRATEGY 138: CME Gap Fill
+# =========================================================================
+# CME BTC futures close Friday ~21:00 UTC, reopen Sunday ~22:00 UTC.
+# Gap = Monday open vs Friday close (Binance BTC price as proxy).
+# If gap > 0.5%, trade toward gap fill direction.
+# 80% of gaps fill within 1 week historically.
+# TP: gap fill level. SL: 3% from entry. Only BTCUSDT.
+# =========================================================================
+
+def cme_gap_fill(data: dict[str, pd.DataFrame],
+                  context: Optional[dict] = None) -> list[dict]:
+    """CME BTC futures gap fill strategy.
+
+    CME closes Friday 21:00 UTC, reopens Sunday 22:00 UTC. The gap between
+    Friday's close and Sunday/Monday's open fills ~80% of the time within
+    1 week. Uses Binance BTCUSDT daily data as proxy.
+
+    Only runs on Monday/Sunday (day 0/6) to detect fresh gaps.
+    Only trades BTCUSDT (BTC-USD in our symbol convention).
+    """
+    signals: list[dict] = []
+
+    # Only check for gaps on Sunday (6) or Monday (0)
+    now_utc = datetime.now(timezone.utc)
+    if now_utc.weekday() not in (0, 6):
+        return signals
+
+    btc_symbol = "BTC-USD"
+    df = data.get(btc_symbol)
+    if df is None or len(df) < 10:
+        return signals
+
+    try:
+        close = df["Close"]
+        high = df["High"]
+        low = df["Low"]
+
+        current_price = float(close.iloc[-1])
+        friday_close = float(close.iloc[-2])  # previous bar = Friday for Monday data
+
+        # Calculate gap percentage
+        gap_pct = (current_price - friday_close) / friday_close * 100
+
+        if abs(gap_pct) < 0.5:
+            return signals  # Gap too small
+
+        current_atr = _compute_atr(high, low, close)
+
+        if gap_pct > 0:
+            # Price gapped UP — gap fill means price should come DOWN
+            # But we only do BUY signals, so skip gap-up
+            # Actually: gap fill = price returns to friday_close
+            # If gap_pct > 0: gap fill target is below current price (SHORT direction)
+            # We trade the opposite: if gap_pct < 0, gap fill = price goes UP (BUY)
+            return signals
+        else:
+            # Price gapped DOWN — gap fill means price should go UP = BUY
+            tp = friday_close  # gap fill target
+            sl = current_price * 0.97  # 3% stop loss
+
+            rr = (tp - current_price) / (current_price - sl) if current_price > sl else 0
+            if rr < 0.5:
+                return signals
+
+            # Confidence: larger gaps are rarer but still fill ~80%
+            base_conf = 0.55
+            gap_bonus = min(0.15, abs(gap_pct) / 10)
+            confidence = round(min(0.80, base_conf + gap_bonus), 2)
+
+            signals.append({
+                "strategy": "cme_gap_fill",
+                "symbol": btc_symbol,
+                "category": "crypto",
+                "signal_type": "BUY",
+                "entry_price": _smart_round(current_price),
+                "take_profit": _smart_round(tp),
+                "stop_loss": _smart_round(sl),
+                "confidence": confidence,
+                "risk_reward": round(rr, 2),
+                "reason": (f"CME gap fill: Friday close={friday_close:.2f}, "
+                           f"current={current_price:.2f}, gap={gap_pct:+.2f}%, "
+                           f"~80% of gaps fill within 1 week, "
+                           f"TP at gap fill={friday_close:.2f}, SL=3%"),
+                "timeframe": "1d",
+                "friday_close": round(friday_close, 2),
+                "gap_pct": round(gap_pct, 2),
+                "atr_at_entry": round(current_atr, 4),
+                "timestamp": _now_iso(),
+            })
+
+    except Exception:
+        pass
+
+    return signals
+
+
+# =========================================================================
+# STRATEGY 139: Stop Hunt Reversal (Smart Money)
+# =========================================================================
+# Smart money sweeps liquidity beyond swing highs/lows, then reverses.
+# Steps:
+#   1. Identify swing high/low (10-bar lookback)
+#   2. Price sweeps 0.1-0.5% beyond the swing level
+#   3. Volume spike > 2x average during sweep
+#   4. Price reverses back inside the range within 2 candles
+#   5. Enter in reversal direction
+# SL: beyond the sweep wick. TP: opposite swing level.
+# =========================================================================
+
+def stop_hunt_reversal(data: dict[str, pd.DataFrame],
+                        context: Optional[dict] = None) -> list[dict]:
+    """Stop hunt / liquidity sweep reversal strategy.
+
+    Detects when smart money sweeps stops beyond swing highs/lows,
+    triggering a cascade of stop losses, then reverses. Classic
+    ICT/Smart Money Concepts pattern.
+
+    Looks for:
+    - Recent swing low (10-bar lookback)
+    - Price swept 0.1-0.5% below the swing low (stop hunt)
+    - Volume spike > 2x average during the sweep
+    - Price reversed back above swing low (reversal confirmed)
+    """
+    signals: list[dict] = []
+    min_bars = 30
+    lookback = 10
+
+    for symbol in CRYPTO_SYMBOLS:
+        df = data.get(symbol)
+        if df is None or len(df) < min_bars:
+            continue
+
+        try:
+            close = df["Close"]
+            high = df["High"]
+            low = df["Low"]
+            volume = df["Volume"]
+
+            current_price = float(close.iloc[-1])
+            current_low = float(low.iloc[-1])
+            current_high = float(high.iloc[-1])
+            prev_close = float(close.iloc[-2])
+
+            # Volume spike check: current or previous bar > 2x average
+            vol_avg = float(volume.rolling(20).mean().iloc[-1])
+            recent_vol = max(float(volume.iloc[-1]), float(volume.iloc[-2]))
+            vol_ratio = recent_vol / vol_avg if vol_avg > 0 else 0.0
+            if vol_ratio < 2.0:
+                continue
+
+            # --- Bullish stop hunt (sweep below swing low, then reverse up) ---
+            # Find swing low in lookback window (excluding last 2 bars)
+            swing_window_low = low.iloc[-(lookback + 2):-2]
+            swing_low = float(swing_window_low.min())
+            swing_low_idx = swing_window_low.idxmin()
+
+            # Find swing high for TP target
+            swing_window_high = high.iloc[-(lookback + 2):-2]
+            swing_high = float(swing_window_high.max())
+
+            # Check if recent candles swept below swing low
+            recent_low = float(low.iloc[-2:].min())  # last 2 bars
+            sweep_depth_pct = (swing_low - recent_low) / swing_low * 100 if swing_low > 0 else 0
+
+            # Sweep must be 0.1-0.5% beyond swing low
+            if 0.1 <= sweep_depth_pct <= 0.5:
+                # Reversal confirmation: current close back above swing low
+                if current_price > swing_low:
+                    tp = swing_high  # TP at opposite swing level
+                    sl = recent_low * 0.998  # SL just beyond the sweep wick
+
+                    if tp <= current_price or sl >= current_price:
+                        continue
+
+                    rr = (tp - current_price) / (current_price - sl) if current_price > sl else 0
+                    if rr < 1.0:
+                        continue
+
+                    base_conf = 0.50
+                    vol_bonus = min(0.15, (vol_ratio - 2.0) / 10)
+                    reversal_bonus = min(0.10, (current_price - swing_low) / swing_low * 50)
+                    confidence = round(min(0.80, base_conf + vol_bonus + reversal_bonus), 2)
+
+                    signals.append({
+                        "strategy": "stop_hunt_reversal",
+                        "symbol": symbol,
+                        "category": _get_category(symbol),
+                        "signal_type": "BUY",
+                        "entry_price": _smart_round(current_price),
+                        "take_profit": _smart_round(tp),
+                        "stop_loss": _smart_round(sl),
+                        "confidence": confidence,
+                        "risk_reward": round(rr, 2),
+                        "reason": (f"Stop hunt reversal: swept {sweep_depth_pct:.2f}% "
+                                   f"below swing low {swing_low:.4f}, "
+                                   f"Vol spike={vol_ratio:.1f}x, "
+                                   f"reversed back above — smart money accumulation, "
+                                   f"TP at swing high {swing_high:.4f}"),
+                        "timeframe": "1d",
+                        "swing_low": _smart_round(swing_low),
+                        "swing_high": _smart_round(swing_high),
+                        "sweep_depth_pct": round(sweep_depth_pct, 2),
+                        "volume_ratio": round(vol_ratio, 2),
+                        "timestamp": _now_iso(),
+                    })
+
+        except Exception:
+            continue
+
+    return signals
+
+
+# =========================================================================
+# Consecutive Loss Cooldown Filter
+# =========================================================================
+
+def should_skip_due_to_losses(symbol: str, strategy: str,
+                               closed_picks: list[dict],
+                               max_consecutive: int = 2) -> bool:
+    """Return True if strategy has hit max consecutive losses on this symbol.
+
+    Scans closed_picks (newest first) for the given symbol+strategy pair.
+    If the last `max_consecutive` trades were all losses, returns True
+    to skip generating new signals until a win resets the streak.
+
+    Args:
+        symbol: Trading pair (e.g., "BTC-USD")
+        strategy: Strategy name (e.g., "fear_greed_roc_spike")
+        closed_picks: List of closed pick dicts with at least
+                      'symbol', 'strategy', and 'result' keys.
+                      'result' should be 'win' or 'loss'.
+        max_consecutive: Max consecutive losses before cooldown (default 2).
+
+    Returns:
+        True if should skip (on cooldown), False if OK to trade.
+    """
+    if not closed_picks or max_consecutive < 1:
+        return False
+
+    # Filter to matching symbol + strategy, sorted newest first
+    matching = [
+        p for p in closed_picks
+        if p.get("symbol") == symbol and p.get("strategy") == strategy
+    ]
+
+    if len(matching) < max_consecutive:
+        return False
+
+    # Check if the last N trades were all losses
+    recent = matching[:max_consecutive]
+    return all(p.get("result") == "loss" for p in recent)
+
+
+# =========================================================================
 # Registry
 # =========================================================================
 
@@ -677,6 +1157,10 @@ ENHANCED_STRATEGIES: dict[str, callable] = {
     "keltner_chop_scalper":         keltner_chop_scalper,
     "time_filtered_momentum":       time_filtered_momentum,
     "star_symbol_tracker":          star_symbol_tracker,
+    "fear_greed_roc_spike":         fear_greed_roc_spike,
+    "volatility_contraction_breakout": volatility_contraction_breakout,
+    "cme_gap_fill":                 cme_gap_fill,
+    "stop_hunt_reversal":           stop_hunt_reversal,
 }
 
 
@@ -783,6 +1267,6 @@ if __name__ == "__main__":
             print(f"  ERROR: {e}")
 
     print(f"\n{'=' * 70}")
-    print(f"Total signals across all 6 strategies: {total_signals}")
+    print(f"Total signals across all {len(ENHANCED_STRATEGIES)} strategies: {total_signals}")
     print(f"Strategies loaded: {len(ENHANCED_STRATEGIES)}")
     print(f"{'=' * 70}")
