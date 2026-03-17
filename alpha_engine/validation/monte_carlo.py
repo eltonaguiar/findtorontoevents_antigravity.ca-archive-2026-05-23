@@ -35,6 +35,9 @@ class MonteCarloSimulator:
         self,
         returns: pd.Series,
         n_sims: int = None,
+        use_block_bootstrap: bool = True,
+        strategy_type: str = "",
+        block_size: int = 20,
     ) -> Dict:
         """
         Bootstrap strategy returns to get confidence intervals.
@@ -44,6 +47,11 @@ class MonteCarloSimulator:
         """
         if n_sims is None:
             n_sims = self.n_simulations
+
+        # Block bootstrap swap for momentum/trend strategies (preserves autocorrelation)
+        if use_block_bootstrap and any(kw in strategy_type.lower() for kw in ("momentum", "trend")):
+            logger.info(f"Using block bootstrap (block_size={block_size}) for {strategy_type}")
+            return self.block_bootstrap(returns, block_size=block_size, n_sims=n_sims)
 
         returns = returns.dropna()
         n = len(returns)

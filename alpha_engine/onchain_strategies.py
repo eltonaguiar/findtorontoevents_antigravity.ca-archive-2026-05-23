@@ -1,10 +1,10 @@
 """
 ALPHA_ENGINE — On-Chain & Macro Strategies
 ============================================
-10 strategies using on-chain metrics, macro liquidity, and blockchain data.
+12 strategies using on-chain metrics, macro liquidity, and blockchain data.
 All use FREE API sources (no paid subscriptions required).
 
-Strategies 34-43:
+Strategies 34-45:
   34. mvrv_sma_proxy           — MVRV Z-Score approximation via 200d SMA ratio
   35. hash_ribbon_buy          — Miner capitulation/recovery from blockchain.info
   36. stablecoin_buying_power  — SSR (Stablecoin Supply Ratio) from CoinGecko
@@ -15,6 +15,8 @@ Strategies 34-43:
   41. hayes_liquidity_index    — Arthur Hayes' Fed BS - RRP - TGA formula (FRED)
   42. pentoshi_htf_structure   — Weekly higher lows + EMA support pullback
   43. funding_rate_arbitrage   — Market-neutral carry (long spot + short perps)
+  44. difficulty_ribbon_signal — Difficulty ribbon compression/expansion (Woo/Puell)
+  45. active_address_momentum  — Active address 30d/90d MA crossover (Metcalfe's Law)
 
 Data sources (all FREE):
   - api.alternative.me/fng/          (Fear & Greed, no key)
@@ -1597,6 +1599,295 @@ def funding_rate_arbitrage(data: dict[str, pd.DataFrame]) -> list[dict]:
     return signals
 
 
+# =====================================================================
+# STRATEGY 44: Difficulty Ribbon (Miner Stress → Recovery BUY)
+# =====================================================================
+# The Difficulty Ribbon plots 8 simple MAs of Bitcoin mining difficulty.
+# When difficulty drops, weak miners capitulate (ribbon compresses).
+# When difficulty recovers (ribbon expands after compression), surviving
+# miners signal network health → historically strong BUY.
+# Data: blockchain.info/charts/difficulty (FREE, no key).
+# Reference: Willy Woo & David Puell (2019) — Difficulty Ribbon.
+# =====================================================================
+
+_DIFFICULTY_URL = "https://blockchain.info/charts/difficulty?timespan=1year&format=json"
+
+
+def _fetch_difficulty_data() -> Optional[pd.Series]:
+    """Fetch Bitcoin mining difficulty from blockchain.info (1 year).
+
+    Returns a pandas Series indexed by datetime, or None on failure.
+    """
+    try:
+        req = urllib.request.Request(
+            _DIFFICULTY_URL,
+            headers={"User-Agent": "AlphaEngine/1.0"},
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            raw = json.loads(resp.read().decode())
+        if not raw or "values" not in raw:
+            return None
+        values = raw["values"]
+        if len(values) < 200:
+            return None
+        dates = [datetime.fromtimestamp(v["x"], tz=timezone.utc) for v in values]
+        diff_values = [float(v["y"]) for v in values]
+        return pd.Series(diff_values, index=dates)
+    except Exception:
+        return None
+
+
+def difficulty_ribbon_signal(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """BUY BTC when difficulty ribbon expands after compression (miner recovery)."""
+    signals: list[dict] = []
+
+    # BTC-ONLY: Mining difficulty is a Bitcoin PoW metric.
+    if "BTC-USD" not in data:
+        return signals
+
+    try:
+        diff_series = _fetch_difficulty_data()
+        if diff_series is None:
+            return signals
+
+        # Compute 8 difficulty MAs (the ribbon)
+        ma_periods = [9, 14, 25, 40, 60, 90, 128, 200]
+        ma_dict = {}
+        for p in ma_periods:
+            ma_val = diff_series.rolling(p, min_periods=p).mean()
+            ma_dict[p] = ma_val
+
+        # Check we have valid values for all MAs at the end
+        current_mas = []
+        for p in ma_periods:
+            val = ma_dict[p].iloc[-1]
+            if pd.isna(val):
+                return signals
+            current_mas.append(float(val))
+
+        # Ribbon width = std dev of normalized MAs (relative to mean)
+        mean_ma = np.mean(current_mas)
+        if mean_ma <= 0:
+            return signals
+        normalized = [m / mean_ma for m in current_mas]
+        current_std = float(np.std(normalized))
+
+        # Check historical ribbon width for context (last 30 data points)
+        lookback = min(30, len(diff_series) - 200)
+        if lookback < 10:
+            return signals
+
+        historical_stds = []
+        for i in range(lookback, 0, -1):
+            mas_at_i = []
+            for p in ma_periods:
+                v = ma_dict[p].iloc[-(i + 1)]
+                if pd.isna(v):
+                    break
+                mas_at_i.append(float(v))
+            if len(mas_at_i) == len(ma_periods):
+                m = np.mean(mas_at_i)
+                if m > 0:
+                    norm = [x / m for x in mas_at_i]
+                    historical_stds.append(float(np.std(norm)))
+
+        if len(historical_stds) < 10:
+            return signals
+
+        avg_std = np.mean(historical_stds)
+        compression_threshold = avg_std * 0.6  # compressed = below 60% of average width
+
+        # Was recently compressed (any of last 5-15 data points)?
+        was_compressed = False
+        for i in range(5, min(16, len(historical_stds))):
+            if historical_stds[-i] < compression_threshold:
+                was_compressed = True
+                break
+
+        # Current ribbon is expanding (above threshold)
+        is_expanding = current_std > compression_threshold
+
+        if not (was_compressed and is_expanding):
+            return signals
+
+        # Use BTC price data for entry/TP/SL
+        df = data["BTC-USD"]
+        close = df["Close"]
+        high = df["High"]
+        low = df["Low"]
+
+        rsi_val = float(rsi(close, 14).iloc[-1])
+        entry, tp, sl = _atr_tp_sl(close, high, low, 3.0, 2.0)  # high conviction, wide stops
+
+        rr = abs(tp - entry) / max(abs(entry - sl), 0.01)
+        if rr < 1.0:
+            return signals
+
+        # Confidence: stronger expansion = higher conviction
+        expansion_ratio = current_std / max(compression_threshold, 0.0001)
+        conf = min(0.80, 0.55 + expansion_ratio * 0.08)
+
+        signals.append({
+            "strategy": "difficulty_ribbon_signal",
+            "symbol": "BTC-USD",
+            "category": "crypto",
+            "signal_type": "BUY",
+            "entry_price": entry,
+            "take_profit": tp,
+            "stop_loss": sl,
+            "confidence": round(conf, 2),
+            "risk_reward": round(rr, 2),
+            "reason": (
+                f"Difficulty ribbon expanding after compression — "
+                f"miner recovery signal. Ribbon std {current_std:.4f} "
+                f"(threshold {compression_threshold:.4f}), RSI {rsi_val:.0f}"
+            ),
+            "timeframe": "1d",
+            "rsi_at_entry": round(rsi_val, 1),
+            "extra": {
+                "ribbon_std": round(current_std, 6),
+                "compression_threshold": round(compression_threshold, 6),
+                "expansion_ratio": round(expansion_ratio, 2),
+                "was_compressed": True,
+                "source": "Willy Woo & David Puell (2019) — Difficulty Ribbon",
+            },
+            "timestamp": _now_iso(),
+        })
+    except Exception:
+        pass
+
+    return signals
+
+
+# =====================================================================
+# STRATEGY 45: Active Address Momentum (Network Growth Acceleration)
+# =====================================================================
+# Tracks unique active Bitcoin addresses as a proxy for network adoption.
+# When 30d MA of active addresses crosses above 90d MA = adoption
+# accelerating → price tends to follow (Metcalfe's Law correlation).
+# LONG only — declining addresses = no signal (avoid shorting on-chain).
+# Data: blockchain.info/charts/n-unique-addresses (FREE, no key).
+# Reference: Metcalfe's Law applied to Bitcoin (Clearblocks, 2020)
+# =====================================================================
+
+_ACTIVE_ADDR_URL = "https://blockchain.info/charts/n-unique-addresses?timespan=180days&format=json"
+
+
+def _fetch_active_addresses() -> Optional[pd.Series]:
+    """Fetch unique active Bitcoin addresses from blockchain.info (180 days).
+
+    Returns a pandas Series indexed by datetime, or None on failure.
+    """
+    try:
+        req = urllib.request.Request(
+            _ACTIVE_ADDR_URL,
+            headers={"User-Agent": "AlphaEngine/1.0"},
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            raw = json.loads(resp.read().decode())
+        if not raw or "values" not in raw:
+            return None
+        values = raw["values"]
+        if len(values) < 95:  # need at least 90d + buffer
+            return None
+        dates = [datetime.fromtimestamp(v["x"], tz=timezone.utc) for v in values]
+        addr_values = [float(v["y"]) for v in values]
+        return pd.Series(addr_values, index=dates)
+    except Exception:
+        return None
+
+
+def active_address_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """BUY BTC when 30d active address MA crosses above 90d MA (network growth)."""
+    signals: list[dict] = []
+
+    # BTC-ONLY: Active address data from blockchain.info is Bitcoin-specific.
+    if "BTC-USD" not in data:
+        return signals
+
+    try:
+        addr_series = _fetch_active_addresses()
+        if addr_series is None:
+            return signals
+
+        # Compute 30d and 90d MAs
+        ma_30 = addr_series.rolling(30, min_periods=25).mean()
+        ma_90 = addr_series.rolling(90, min_periods=80).mean()
+
+        if ma_30.isna().iloc[-1] or ma_90.isna().iloc[-1]:
+            return signals
+
+        current_30 = float(ma_30.iloc[-1])
+        current_90 = float(ma_90.iloc[-1])
+
+        # LONG only: 30d must be above 90d
+        if current_30 <= current_90:
+            return signals
+
+        # Check for recent crossover in last 7 data points
+        crossed_up_recently = False
+        for lookback in range(1, min(8, len(ma_30) - 1)):
+            prev_30 = float(ma_30.iloc[-(lookback + 1)])
+            prev_90 = float(ma_90.iloc[-(lookback + 1)])
+            if prev_30 <= prev_90 and current_30 > current_90:
+                crossed_up_recently = True
+                break
+
+        # Also allow: 30d just above 90d (gap < 5%) = early acceleration
+        gap_pct = (current_30 - current_90) / current_90 * 100
+        early_acceleration = (current_30 > current_90 and gap_pct < 5.0)
+
+        if not crossed_up_recently and not early_acceleration:
+            return signals
+
+        # Use BTC price data for entry/TP/SL
+        df = data["BTC-USD"]
+        close = df["Close"]
+        high = df["High"]
+        low = df["Low"]
+
+        rsi_val = float(rsi(close, 14).iloc[-1])
+        entry, tp, sl = _atr_tp_sl(close, high, low, 2.5, 1.5)
+
+        rr = abs(tp - entry) / max(abs(entry - sl), 0.01)
+        if rr < 1.0:
+            return signals
+
+        # Confidence: stronger crossover gap = higher conviction
+        conf = min(0.78, 0.52 + gap_pct * 0.04)
+
+        signals.append({
+            "strategy": "active_address_momentum",
+            "symbol": "BTC-USD",
+            "category": "crypto",
+            "signal_type": "BUY",
+            "entry_price": entry,
+            "take_profit": tp,
+            "stop_loss": sl,
+            "confidence": round(conf, 2),
+            "risk_reward": round(rr, 2),
+            "reason": (
+                f"Active address 30d MA ({current_30:,.0f}) crossed above "
+                f"90d MA ({current_90:,.0f}) — network growth accelerating. "
+                f"Gap {gap_pct:.1f}%, RSI {rsi_val:.0f}"
+            ),
+            "timeframe": "1d",
+            "rsi_at_entry": round(rsi_val, 1),
+            "extra": {
+                "addr_ma_30": round(current_30, 0),
+                "addr_ma_90": round(current_90, 0),
+                "gap_pct": round(gap_pct, 2),
+                "crossed_recently": crossed_up_recently,
+                "source": "Metcalfe's Law — Active Address Momentum (Clearblocks, 2020)",
+            },
+            "timestamp": _now_iso(),
+        })
+    except Exception:
+        pass
+
+    return signals
+
+
 # =========================================================================
 # Registry — all on-chain strategies
 # =========================================================================
@@ -1613,4 +1904,6 @@ ONCHAIN_STRATEGIES = {
     "hayes_liquidity_index":    hayes_liquidity_index,
     "pentoshi_htf_structure":   pentoshi_htf_structure,
     "funding_rate_arbitrage":   funding_rate_arbitrage,
+    "difficulty_ribbon_signal": difficulty_ribbon_signal,
+    "active_address_momentum":  active_address_momentum,
 }

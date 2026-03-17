@@ -87,9 +87,10 @@ KELLY_TIERS = {
 # Core Kelly functions
 # ---------------------------------------------------------------------------
 
-def get_kelly_fraction(win_rate: float, avg_win: float, avg_loss: float) -> float:
+def get_kelly_fraction(win_rate: float, avg_win: float, avg_loss: float,
+                       n_trades: int = 100) -> float:
     """
-    Compute raw Kelly fraction.
+    Compute raw Kelly fraction with Baker-McHale uncertainty shrinkage.
 
     K = W - ((1 - W) * R_l / R_w)
 
@@ -97,6 +98,10 @@ def get_kelly_fraction(win_rate: float, avg_win: float, avg_loss: float) -> floa
         W = win rate (0-1)
         R_w = average win magnitude (positive, e.g. 1.985 for 1.985%)
         R_l = average loss magnitude (positive, e.g. 1.289 for 1.289%)
+        n_trades = number of closed trades (for parameter uncertainty shrinkage)
+
+    Baker-McHale shrinkage reduces Kelly when sample size is small,
+    accounting for uncertainty in the win-rate estimate.
 
     Returns raw Kelly fraction (can be negative if strategy has negative edge).
     Negative means "don't bet" — clamped to 0.0.
@@ -112,6 +117,13 @@ def get_kelly_fraction(win_rate: float, avg_win: float, avg_loss: float) -> floa
     avg_win = abs(avg_win)
 
     kelly = win_rate - ((1 - win_rate) * avg_loss / avg_win)
+
+    # Baker-McHale shrinkage for parameter uncertainty
+    if n_trades > 0:
+        sigma_p = (win_rate * (1 - win_rate) / max(n_trades, 1)) ** 0.5
+        shrinkage = max(0, 1 - sigma_p**2 / max(win_rate * (1 - win_rate), 1e-6))
+        kelly = kelly * shrinkage
+
     return max(0.0, kelly)
 
 

@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import math
 import sys
 from datetime import datetime, timezone
@@ -486,6 +487,22 @@ class WalkForwardValidator:
         y_prob_heuristic = np.array(y_prob_heuristic)
         pnl_arr_raw = np.array(pnl_list)
 
+        # Compute in-sample (IS) accuracy for WFE ratio
+        try:
+            is_proba = model.predict_proba(X_train)
+            is_win_prob = is_proba[:, 1] if is_proba.shape[1] > 1 else is_proba[:, 0]
+            is_pred = (is_win_prob >= 0.5).astype(int)
+            is_accuracy = float(np.mean(is_pred == y_train))
+            is_sharpe_vals = []
+            for p_idx, p in enumerate(train_picks):
+                pnl_val = float(p.get("pnl_pct", 0) or 0)
+                is_sharpe_vals.append(pnl_val)
+            is_arr = np.array(is_sharpe_vals)
+            is_sharpe = float(is_arr.mean() / is_arr.std() * np.sqrt(252)) if len(is_arr) > 1 and is_arr.std() > 0 else 0.0
+        except Exception:
+            is_accuracy = 0.5
+            is_sharpe = 0.0
+
         # Apply transaction costs: deduct 0.2% round-trip from each trade's PnL
         pnl_arr = pnl_arr_raw - TRANSACTION_COST_PCT
 
@@ -536,6 +553,8 @@ class WalkForwardValidator:
             "test_pnl_sum": round(float(pnl_arr.sum()), 6),
             "test_pnl_sum_raw": round(float(pnl_arr_raw.sum()), 6),
             "transaction_cost_pct": TRANSACTION_COST_PCT,
+            "is_accuracy": round(is_accuracy, 4),
+            "is_sharpe": round(is_sharpe, 4),
         }
 
     def _compute_metrics(
@@ -685,11 +704,23 @@ class WalkForwardValidator:
         valid_folds = [f for f in folds if f.get("status") == "ok"]
         aggregate = self._aggregate_metrics(valid_folds)
 
+        # Walk-Forward Efficiency (WFE): OOS metric / IS metric
+        # WFE < 0.5 suggests overfitting; WFE near 1.0 = robust
+        wfe = 0.0
+        if valid_folds:
+            oos_accs = [f.get("ml", {}).get("accuracy", 0) for f in valid_folds if f.get("ml", {}).get("accuracy") is not None]
+            is_accs = [f.get("is_accuracy", 0) for f in valid_folds if f.get("is_accuracy")]
+            mean_oos_metric = float(np.mean(oos_accs)) if oos_accs else 0.0
+            mean_is_metric = float(np.mean(is_accs)) if is_accs else 0.0
+            wfe = mean_oos_metric / max(mean_is_metric, 1e-6)
+            logging.info(f"Walk-Forward Efficiency: {wfe:.3f} (< 0.5 = likely overfit)")
+
         # Cumulative equity curve across OOS folds
         equity_curve = self._build_equity_curve(picks_data, valid_folds)
 
         return {
             "status": "complete",
+            "wfe": round(wfe, 4),
             "total_picks": n,
             "total_folds": len(folds),
             "valid_folds": len(valid_folds),

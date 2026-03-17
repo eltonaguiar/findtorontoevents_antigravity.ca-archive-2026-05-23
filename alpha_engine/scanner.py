@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import math
 import os
 import sys
@@ -35,6 +36,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
+
+# ---------------------------------------------------------------------------
+# Signal frequency throttle — cap signals per strategy per scan cycle
+# ---------------------------------------------------------------------------
+MAX_SIGNALS_PER_STRATEGY_PER_SCAN = 5
 
 
 def _sanitize_for_json(obj):
@@ -1049,6 +1055,7 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
                    strategy_filter: str = "all") -> list[dict]:
     """Run all strategies and collect signals. Skips disabled strategies."""
     all_signals = []
+    _signal_counts: dict[str, int] = {}  # Per-strategy signal throttle
     strategies = {}
 
     def _normalize_signal_type(signal: dict) -> str:
@@ -1209,6 +1216,16 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
                 # Annotate each signal with regime info (Action 3.1)
                 for i, s in enumerate(signals):
                     signals[i] = annotate_signal_with_regime(s, regime_cache)
+
+                # Signal frequency throttle — cap per strategy per scan
+                remaining = MAX_SIGNALS_PER_STRATEGY_PER_SCAN - _signal_counts.get(name, 0)
+                if remaining <= 0:
+                    logging.info(f"Signal throttle: {name} hit {MAX_SIGNALS_PER_STRATEGY_PER_SCAN} limit")
+                    continue
+                if len(signals) > remaining:
+                    logging.info(f"Signal throttle: {name} hit {MAX_SIGNALS_PER_STRATEGY_PER_SCAN} limit")
+                    signals = signals[:remaining]
+                _signal_counts[name] = _signal_counts.get(name, 0) + len(signals)
 
                 all_signals.extend(signals)
                 print(f"  [{name}] -> {len(signals)} signal(s)")

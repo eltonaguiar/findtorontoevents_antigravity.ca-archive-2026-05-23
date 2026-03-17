@@ -8,6 +8,7 @@ Run every 30 min to build a realistic P&L history.
 """
 
 import json
+import logging
 import os
 import time
 import urllib.request
@@ -21,6 +22,7 @@ LEVERAGE = 20
 BASE_POSITION_SIZE = 100  # Base $100 per position (scaled by equity + volatility)
 LIQUIDATION_THRESHOLD = -0.95  # -95% of margin = liquidated at 20x
 MAX_RISK_PER_TRADE = 0.005  # 0.5% of equity risked per trade
+RESERVE_PCT = 0.20  # 20% stablecoin reserve — never deploy full equity
 
 # Trailing stop parameters (static fallback when ATR not available)
 TRAILING_STOP_ACTIVATION = 0.008  # Activate at +0.8% spot (+16% at 20x)
@@ -482,8 +484,10 @@ def run_check():
 
         # Dynamic position sizing: risk 0.5% of equity per trade, scaled by score tier
         equity = portfolio["current_balance"]
+        deployable = equity * (1 - RESERVE_PCT)
+        logging.info(f"Reserve: {RESERVE_PCT*100}% ({equity * RESERVE_PCT:.2f}) held as stablecoin buffer")
         stop_dist_pct = abs(entry - sl) / entry if sl > 0 and entry > 0 else MAX_STOP_DISTANCE_PCT
-        max_risk_usd = equity * MAX_RISK_PER_TRADE
+        max_risk_usd = deployable * MAX_RISK_PER_TRADE
         # Position size = max_risk / (stop_distance * leverage)
         if stop_dist_pct > 0:
             position_size = min(BASE_POSITION_SIZE, max_risk_usd / (stop_dist_pct * LEVERAGE))

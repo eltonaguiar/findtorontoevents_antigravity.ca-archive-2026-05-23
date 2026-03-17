@@ -98,6 +98,17 @@ except ImportError:
     sharpe_variance = None
     deflated_sharpe_ratio = None
 
+try:
+    from validation.monte_carlo import MonteCarloSimulator
+    _mc_simulator = MonteCarloSimulator(n_simulations=1000, random_seed=42)
+except ImportError:
+    _mc_simulator = None
+
+try:
+    from garch_volatility import get_garch_forecast
+except ImportError:
+    get_garch_forecast = None
+
 # ---------------------------------------------------------------------------
 # File paths (JSON -- persisted in git)
 # ---------------------------------------------------------------------------
@@ -138,6 +149,72 @@ def _now_iso() -> str:
 
 def _now_date() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+
+# ---------------------------------------------------------------------------
+# White's Reality Check — multiple hypothesis testing for strategy alpha
+# ---------------------------------------------------------------------------
+
+def run_white_reality_check(closed_picks_path: Path = None) -> dict[str, float]:
+    """
+    Run White's Reality Check on all strategies in closed_picks.json.
+
+    Groups closed picks by strategy, computes per-strategy return series,
+    and calls MonteCarloSimulator.whites_reality_check() with
+    n_strategies_tested = total number of distinct strategies.
+
+    Returns:
+        dict of {strategy_name: adjusted_p_value}
+        Strategies with adjusted p-value > 0.05 are NOT significant after
+        multiple testing correction (i.e., likely data-snooped).
+    """
+    if _mc_simulator is None:
+        return {}
+
+    try:
+        import pandas as pd
+    except ImportError:
+        return {}
+
+    fpath = closed_picks_path or CLOSED_PICKS_PATH
+    if not fpath.exists():
+        return {}
+
+    try:
+        with open(fpath, "r") as f:
+            picks = json.load(f)
+    except Exception:
+        return {}
+
+    # Group returns by strategy
+    from collections import defaultdict
+    strat_returns: dict[str, list[float]] = defaultdict(list)
+    for p in picks:
+        strat = p.get("strategy", "")
+        pnl = p.get("pnl_pct")
+        if strat and pnl is not None:
+            strat_returns[strat].append(float(pnl) / 100.0)
+
+    n_strategies_tested = max(len(strat_returns), 1)
+    results: dict[str, float] = {}
+
+    # Use zero-return series as benchmark (no benchmark alpha)
+    for strat, rets in strat_returns.items():
+        if len(rets) < 10:
+            continue  # Too few trades for meaningful test
+        try:
+            strategy_series = pd.Series(rets)
+            benchmark_series = pd.Series([0.0] * len(rets))
+            wrc = _mc_simulator.whites_reality_check(
+                strategy_returns=strategy_series,
+                benchmark_returns=benchmark_series,
+                n_strategies_tested=n_strategies_tested,
+            )
+            results[strat] = wrc["p_value_adjusted"]
+        except Exception:
+            continue
+
+    return results
 
 
 # ---------------------------------------------------------------------------
@@ -1072,6 +1149,17 @@ def run_generation():
         if _dsr_cache:
             print(f"  [DSR] Computed Deflated Sharpe for {len(_dsr_cache)} strategies")
 
+    # --- Pre-compute White's Reality Check cache (Task 8) ---
+    _wrc_cache: dict[str, float] = {}  # strategy_name -> adjusted p-value
+    try:
+        _wrc_cache = run_white_reality_check(CLOSED_PICKS_PATH)
+        if _wrc_cache:
+            _n_sig = sum(1 for p in _wrc_cache.values() if p < 0.05)
+            print(f"  [WRC] White's Reality Check: {len(_wrc_cache)} strategies tested, "
+                  f"{_n_sig} significant (p<0.05)")
+    except Exception:
+        pass  # WRC failure must not block pipeline
+
     # Open new picks (respecting limits)
     # Exclude informational-only picks (e.g. insider_filing_scanner with $0 entry)
     # from the cap — they consume slots but aren't real trades.
@@ -1226,16 +1314,78 @@ def run_generation():
                   f"(meme SHORT WR=25% — blocking meme shorts)")
             continue
 
-        # --- Gate 5: VPIN Toxicity Gate (Task 1) ---
+        # --- Gate 5: VPIN Toxicity Gate + Regime Routing ---
         try:
             if calculate_vpin is not None:
                 _sym_vpin = _vpin_cache.get(signal["symbol"])
-                if _sym_vpin is not None and _sym_vpin > 0.55:
-                    print(f"  [VPIN GATE] VPIN toxicity gate: {signal['symbol']} "
-                          f"VPIN={_sym_vpin:.2f} > 0.55, suppressing")
-                    continue
+                if _sym_vpin is not None:
+                    if _sym_vpin > 0.55:
+                        # High toxicity — suppress entirely
+                        print(f"  [VPIN GATE] VPIN toxicity gate: {signal['symbol']} "
+                              f"VPIN={_sym_vpin:.2f} > 0.55, suppressing")
+                        continue
+                    elif _sym_vpin >= 0.3:
+                        # Informed trading regime — only allow elite picks (score >= 60)
+                        _vpin_elite = signal.get("elite_score")
+                        if isinstance(_vpin_elite, (int, float)) and _vpin_elite < 60:
+                            print(f"  [VPIN REGIME] Informed trading regime: {signal['symbol']} "
+                                  f"VPIN={_sym_vpin:.2f}, elite_score={_vpin_elite} < 60, suppressing")
+                            continue
+                        print(f"  [VPIN REGIME] Informed trading regime: {signal['symbol']} "
+                              f"VPIN={_sym_vpin:.2f}, elite_score={_vpin_elite} — allowed (elite)")
+                    else:
+                        # Noise trading regime (VPIN < 0.3) — favor mean-reversion strategies
+                        _strat_lower = strategy.lower()
+                        if any(kw in _strat_lower for kw in ('mean_reversion', 'rsi', 'bollinger')):
+                            _prev_elite = signal.get("elite_score")
+                            if isinstance(_prev_elite, (int, float)):
+                                signal["elite_score"] = _prev_elite + 5
+                                print(f"  [VPIN REGIME] Noise trading regime: {signal['symbol']} "
+                                      f"VPIN={_sym_vpin:.2f}, +5 score to mean-reversion strategy "
+                                      f"'{strategy}' ({_prev_elite} -> {signal['elite_score']})")
+                            else:
+                                print(f"  [VPIN REGIME] Noise trading regime: {signal['symbol']} "
+                                      f"VPIN={_sym_vpin:.2f}, mean-reversion boost skipped (no elite_score)")
+                        else:
+                            print(f"  [VPIN REGIME] Noise trading regime: {signal['symbol']} "
+                                  f"VPIN={_sym_vpin:.2f}, no mean-reversion boost for '{strategy}'")
         except Exception as _vpin_err:
             pass  # VPIN failure must not block picks
+
+        # --- Gate 5b: Liquidation Density Score (LDS) Risk Filter ---
+        try:
+            if _cat in ("crypto",) and _direction == "LONG":
+                _lds_entry = signal.get("entry_price", 0)
+                _lds_atr = signal.get("atr_at_entry", 0)
+                _lds_funding = signal.get("funding_rate", 0) or 0
+                # Compute 7d price change from OHLCV data if available
+                _lds_price_change_7d = 0.0
+                _lds_sym_data = data.get(signal["symbol"])
+                if _lds_sym_data is not None:
+                    try:
+                        _lds_close = _lds_sym_data.get("Close", _lds_sym_data.get("close"))
+                        if _lds_close is not None and len(_lds_close) >= 7:
+                            _lds_price_now = float(_lds_close.iloc[-1])
+                            _lds_price_7d = float(_lds_close.iloc[-7])
+                            if _lds_price_7d > 0:
+                                _lds_price_change_7d = (_lds_price_now - _lds_price_7d) / _lds_price_7d
+                    except Exception:
+                        pass
+                # Compute ATR percentage
+                _lds_atr_pct = (_lds_atr / _lds_entry) if (_lds_entry > 0 and _lds_atr > 0) else 0
+                if _lds_atr_pct > 0:
+                    _lds_atr_ratio = _lds_price_change_7d / _lds_atr_pct
+                    _lds = abs(_lds_atr_ratio) * max(abs(_lds_funding) / 0.01, 1.0)
+                    if _lds > 5:
+                        print(f"  [LDS BLOCK] {signal['symbol']} LDS={_lds:.1f}, cascade imminent")
+                        continue
+                    elif _lds > 3:
+                        _lds_prev_score = signal.get("elite_score")
+                        if isinstance(_lds_prev_score, (int, float)):
+                            signal["elite_score"] = _lds_prev_score - 15
+                        print(f"  [LDS WARNING] {signal['symbol']} LDS={_lds:.1f}, high cascade risk, -15 score")
+        except Exception as _lds_err:
+            pass  # LDS failure must not block picks
 
         # --- Gate 6: Consecutive-Loss Cooldown (Task 2) ---
         try:
@@ -1271,6 +1421,21 @@ def run_generation():
                           f"after multiple testing correction (DSR={_dsr_val:.3f}), -15 score")
         except Exception as _dsr_err:
             pass  # DSR failure must not block picks
+
+        # --- Gate 8: White's Reality Check Penalty ---
+        # Does NOT block — penalizes elite_score by 10 if strategy alpha is not
+        # significant after multiple hypothesis testing correction.
+        try:
+            if _wrc_cache and strategy in _wrc_cache:
+                _wrc_pval = _wrc_cache[strategy]
+                if _wrc_pval > 0.05:
+                    _prev_score = signal.get("elite_score")
+                    if isinstance(_prev_score, (int, float)):
+                        signal["elite_score"] = _prev_score - 10
+                    print(f"  [WRC GATE] White's Reality Check: {strategy} not significant "
+                          f"(p={_wrc_pval:.3f}), -10 score")
+        except Exception:
+            pass  # WRC failure must not block picks
 
         pick = {
             "id": f"{signal['strategy']}::{signal['symbol']}::{_now_date()}",
@@ -1414,6 +1579,90 @@ def run_generation():
         enrich_picks_with_elite_score(active, DATA_DIR)
     except Exception as e:
         print(f"  [ELITE] Scoring failed (non-fatal): {e}")
+
+    # --- GARCH Volatility Regime Gate ---
+    # Adjust elite_score and TP/SL based on GARCH(1,1) volatility forecast.
+    # Only applies to crypto symbols (where vol clustering is strongest).
+    if get_garch_forecast is not None:
+        _garch_adjusted = 0
+        _garch_symbols_cache = {}  # cache per yahoo symbol to avoid redundant downloads
+        for pick in active:
+            try:
+                cat = pick.get("category", "")
+                if cat not in ("crypto", "meme"):
+                    continue
+                symbol = pick.get("symbol", "")
+                if not symbol:
+                    continue
+
+                # Convert to Yahoo symbol for yfinance
+                yahoo_sym = _normalize_to_yahoo(symbol)
+
+                # Fetch close prices (cached per symbol within this cycle)
+                if yahoo_sym not in _garch_symbols_cache:
+                    try:
+                        _gdf = yf.download(yahoo_sym, period="120d", interval="1d",
+                                           auto_adjust=True, progress=False)
+                        if _gdf is not None and len(_gdf) >= 50:
+                            _garch_symbols_cache[yahoo_sym] = _gdf["Close"].dropna().values.astype(float)
+                        else:
+                            _garch_symbols_cache[yahoo_sym] = None
+                    except Exception:
+                        _garch_symbols_cache[yahoo_sym] = None
+
+                close_prices = _garch_symbols_cache.get(yahoo_sym)
+                if close_prices is None or len(close_prices) < 50:
+                    continue
+
+                forecast = get_garch_forecast(close_prices, horizon=1)
+                pos_mult = forecast.get("position_size_multiplier", 1.0)
+                tp_sl_mult = forecast.get("tp_sl_multiplier", 1.0)
+                vol_regime = forecast.get("vol_regime", "unknown")
+
+                # --- Adjust elite_score by volatility regime ---
+                current_score = pick.get("elite_score")
+                if isinstance(current_score, (int, float)):
+                    if pos_mult < 0.5:
+                        pick["elite_score"] = current_score - 10
+                        pick["garch_note"] = "GARCH: high-vol regime, reduced sizing"
+                    elif pos_mult > 1.2:
+                        pick["elite_score"] = current_score + 5
+                        pick["garch_note"] = "GARCH: low-vol regime, favorable"
+                    else:
+                        pick["garch_note"] = f"GARCH: {vol_regime}, neutral"
+
+                # --- Adjust TP/SL by tp_sl_multiplier ---
+                entry = pick.get("entry_price")
+                tp = pick.get("take_profit")
+                sl = pick.get("stop_loss")
+                direction = pick.get("direction", "long")
+
+                if entry and tp and sl and tp_sl_mult != 1.0:
+                    if direction == "long":
+                        tp_dist = tp - entry
+                        sl_dist = entry - sl
+                        pick["take_profit"] = round(entry + tp_dist * tp_sl_mult, 8)
+                        pick["stop_loss"] = round(entry - sl_dist * tp_sl_mult, 8)
+                    else:  # short
+                        tp_dist = entry - tp
+                        sl_dist = sl - entry
+                        pick["take_profit"] = round(entry - tp_dist * tp_sl_mult, 8)
+                        pick["stop_loss"] = round(entry + sl_dist * tp_sl_mult, 8)
+
+                # Annotate pick with GARCH metadata
+                pick["garch_vol_regime"] = vol_regime
+                pick["garch_position_mult"] = pos_mult
+                pick["garch_tp_sl_mult"] = tp_sl_mult
+                pick["garch_vol_ratio"] = forecast.get("vol_ratio", 1.0)
+
+                _garch_adjusted += 1
+            except Exception as _garch_err:
+                pass  # GARCH failure must never block a pick
+
+        if _garch_adjusted > 0:
+            print(f"  [GARCH] Adjusted {_garch_adjusted} crypto picks by volatility regime")
+    else:
+        print("  [GARCH] garch_volatility module not available, skipping vol regime gate")
 
     # --- QUALITY GATE: Log low-grade picks but do NOT remove ---
     # v99.0 gate at score<50 was too aggressive — killed 52/60 picks,
