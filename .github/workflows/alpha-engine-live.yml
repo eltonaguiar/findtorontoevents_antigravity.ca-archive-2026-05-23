@@ -2,8 +2,8 @@ name: ALPHA ENGINE - Live Autonomous Scanner
 
 on:
   schedule:
-    # Full cycle every 15 minutes (validate existing + generate new)
-    - cron: '*/15 * * * *'
+    # Full cycle every 10 minutes (catch fresh entries before gap widens)
+    - cron: '*/10 * * * *'
   workflow_dispatch:
     inputs:
       mode:

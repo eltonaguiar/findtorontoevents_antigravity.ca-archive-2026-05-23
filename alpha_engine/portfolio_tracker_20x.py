@@ -447,7 +447,7 @@ def run_check():
         current = prices.get(norm_sym, 0)
         if current > 0:
             gap = abs(current - entry) / entry
-            if gap > 0.02:  # More than 2% from entry = stale for 20x
+            if gap > 0.022:  # More than 2.2% from entry = stale for 20x
                 continue
 
         # Tighten stop for 20x: cap at MAX_STOP_DISTANCE_PCT
