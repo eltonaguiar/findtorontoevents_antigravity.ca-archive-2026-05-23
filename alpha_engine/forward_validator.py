@@ -109,6 +109,17 @@ try:
 except ImportError:
     get_garch_forecast = None
 
+try:
+    from sl_calibrator import apply_calibrated_sl_tp, recalibrate as recalibrate_sl
+except ImportError:
+    apply_calibrated_sl_tp = None
+    recalibrate_sl = None
+
+try:
+    from entry_optimizer import compute_entry_timing_score
+except ImportError:
+    compute_entry_timing_score = None
+
 # ---------------------------------------------------------------------------
 # File paths (JSON -- persisted in git)
 # ---------------------------------------------------------------------------
@@ -1055,6 +1066,13 @@ def run_generation():
     from database import SQLiteStore
     from config import MAX_OPEN_PICKS, MAX_PICKS_PER_STRATEGY
 
+    # --- Recalibrate SL/TP from closed picks (MAE/MFE analysis) ---
+    if recalibrate_sl is not None:
+        try:
+            recalibrate_sl()
+        except Exception as _recal_err:
+            print(f"  [SL_CAL] Recalibration failed (non-fatal): {_recal_err}")
+
     # Load existing active picks
     active = load_active_picks()
     active_symbols_by_strategy: dict[str, set] = {}
@@ -1511,6 +1529,15 @@ def run_generation():
         # PnL audit: TPs 40% too ambitious (MFE/TP=0.60). Tighten using ATR * regime mult.
         apply_regime_adaptive_tp_sl(pick, signal)
 
+        # --- Dynamic SL/TP Calibrator (MAE/MFE analysis on closed picks) ---
+        # Only tightens (more conservative), never widens. Safe to fail.
+        if apply_calibrated_sl_tp is not None:
+            try:
+                _entry_quality = pick.get("entry_timing_score")
+                apply_calibrated_sl_tp(pick, entry_quality=_entry_quality)
+            except Exception as _cal_err:
+                print(f"  [SL_CAL] Calibration failed for {pick.get('symbol')} (non-fatal): {_cal_err}")
+
         new_picks.append(pick)
         existing.add(signal["symbol"])
         active_symbols_by_strategy[strategy] = existing
@@ -1579,6 +1606,36 @@ def run_generation():
         enrich_picks_with_elite_score(active, DATA_DIR)
     except Exception as e:
         print(f"  [ELITE] Scoring failed (non-fatal): {e}")
+
+    # --- Entry Timing Optimization ---
+    # Adjust elite_score based on real-time entry timing quality.
+    # Bad timing (score < 0.3) = -5, excellent timing (score > 0.7) = +5.
+    if compute_entry_timing_score is not None:
+        _timing_adjusted = 0
+        for pick in active:
+            try:
+                symbol = pick.get("symbol", "")
+                if not symbol:
+                    continue
+                timing_score = compute_entry_timing_score(symbol, signal=pick)
+                pick["entry_timing_score"] = timing_score
+
+                current_score = pick.get("elite_score")
+                if isinstance(current_score, (int, float)):
+                    if timing_score < 0.3:
+                        pick["elite_score"] = current_score - 5
+                        pick["entry_timing_note"] = f"Bad entry timing ({timing_score:.2f}), -5"
+                        _timing_adjusted += 1
+                    elif timing_score > 0.7:
+                        pick["elite_score"] = current_score + 5
+                        pick["entry_timing_note"] = f"Excellent entry timing ({timing_score:.2f}), +5"
+                        _timing_adjusted += 1
+            except Exception:
+                pass  # Entry timing failure must never block a pick
+        if _timing_adjusted > 0:
+            print(f"  [ENTRY TIMING] Adjusted {_timing_adjusted} picks by entry timing score")
+    else:
+        print("  [ENTRY TIMING] entry_optimizer module not available, skipping")
 
     # --- GARCH Volatility Regime Gate ---
     # Adjust elite_score and TP/SL based on GARCH(1,1) volatility forecast.
@@ -1673,6 +1730,21 @@ def run_generation():
     if _low_grade:
         print(f"  [GRADE INFO] {len(_low_grade)}/{len(active)} picks below score 24 "
               f"(dashboard filter will hide these)")
+
+    # --- Feature Health Report (once per generation cycle) ---
+    try:
+        from feature_health import generate_health_report
+        _fh_report = generate_health_report()
+        _fh_score = _fh_report.get("health_score", 0)
+        _fh_alive = _fh_report.get("alive_features", 0)
+        _fh_total = _fh_report.get("total_features", 0)
+        _fh_recs = _fh_report.get("recommendations", [])
+        print(f"  [FEATURE HEALTH] Score={_fh_score:.2%} ({_fh_alive}/{_fh_total} alive)")
+        if _fh_recs:
+            for _rec in _fh_recs[:3]:
+                print(f"    -> {_rec}")
+    except Exception as _fh_err:
+        print(f"  [FEATURE HEALTH] Report failed (non-fatal): {_fh_err}")
 
     save_active_picks(active)
     print(f"  Opened {len(new_picks)} new picks. Total active: {len(active)}")

@@ -1,35 +1,55 @@
 {
-  "timestamp": "2026-03-11T03:04:17.708094+00:00",
-  "version": "1.2",
-  "strategy_count": 201,
-  "symbols_fetched": 62,
-  "raw_signals": 165,
-  "filtered_signals": 106,
-  "picks_opened": 0,
-  "picks_closed": 0,
-  "ml_trained": false,
-  "elapsed_seconds": 59.3,
+  "timestamp": "2026-03-17T22:58:41.053374+00:00",
+  "version": "2.0",
+  "strategy_count": 344,
+  "symbols_fetched": 99,
+  "raw_signals": 202,
+  "filtered_signals": 9,
+  "picks_opened": 8,
+  "picks_closed": 19,
+  "ml_trained": true,
+  "elapsed_seconds": 252.3,
   "forward_gate": {
     "validated_signals": 0,
-    "unvalidated_signals": 106,
+    "unvalidated_signals": 9,
     "min_trades": 10,
     "min_wr": 0.5
   },
   "regime_detection": {
     "enabled": true,
-    "method": "ADX_14 + volatility",
+    "method": "ADX_14 + volatility + Regime Sentinel",
     "thresholds": {
       "trending": ">= 25",
       "ranging": "<= 20"
     },
     "symbol_regimes": {
-      "trending": 24,
-      "ranging": 25,
-      "transitional": 13,
+      "trending": 55,
+      "ranging": 22,
+      "transitional": 22,
       "unknown": 0
     },
-    "signals_regime_compatible": 99,
-    "signals_regime_mismatched": 7
+    "signals_regime_compatible": 9,
+    "signals_regime_mismatched": 0,
+    "regime_sentinel": {
+      "regime": "ACCUMULATION",
+      "confidence": 0.75,
+      "risk_multiplier": 1.3,
+      "action_bias": "LONG",
+      "canonical_regime": "CRASH",
+      "inputs": {
+        "mvrv": 0.794,
+        "fng": 28,
+        "funding_rate": -6.3e-05
+      },
+      "scores": {
+        "mvrv_score": 0,
+        "fng_score": 1,
+        "funding_score": 1,
+        "weighted": 0.5
+      },
+      "reasoning": "MVRV=0.79 <1.0 (undervalued), F&G=28 25-60 (Neutral), Funding=-0.0063% neutral -> weighted=0.50",
+      "timestamp": "2026-03-17T22:54:33.319461+00:00"
+    }
   },
   "transaction_costs": {
     "enabled": true,

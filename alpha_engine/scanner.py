@@ -1048,6 +1048,165 @@ def check_open_picks(db: SQLiteStore, data: dict[str, pd.DataFrame]) -> list[dic
 
 
 # ---------------------------------------------------------------------------
+# ML Feature Contract — compute features at signal time (OHLCV is fresh)
+# ---------------------------------------------------------------------------
+
+def _compute_rsi_raw(close: pd.Series, period: int = 14) -> float:
+    """Compute RSI from a close price series. Returns last RSI value."""
+    if len(close) < period + 1:
+        return 50.0
+    delta = close.diff()
+    gain = delta.clip(lower=0).rolling(window=period, min_periods=period).mean()
+    loss = (-delta.clip(upper=0)).rolling(window=period, min_periods=period).mean()
+    rs = gain / loss.replace(0, 1e-10)
+    rsi_val = 100 - (100 / (1 + rs))
+    last = rsi_val.iloc[-1]
+    return float(last) if pd.notna(last) else 50.0
+
+
+def _compute_macd_signal_raw(close: pd.Series) -> float:
+    """Compute MACD histogram (MACD line - signal line), normalized."""
+    if len(close) < 35:
+        return 0.0
+    ema12 = close.ewm(span=12, adjust=False).mean()
+    ema26 = close.ewm(span=26, adjust=False).mean()
+    macd_line = ema12 - ema26
+    signal_line = macd_line.ewm(span=9, adjust=False).mean()
+    histogram = macd_line - signal_line
+    last_hist = histogram.iloc[-1]
+    if pd.isna(last_hist):
+        return 0.0
+    mean_price = close.iloc[-1]
+    if mean_price > 0:
+        return float(last_hist / mean_price)  # normalize by price
+    return 0.0
+
+
+def _compute_bb_position_raw(close: pd.Series) -> float:
+    """Compute Bollinger Band position: (close - SMA20) / (2 * std20). Range ~[-1, 1]."""
+    if len(close) < 20:
+        return 0.0
+    sma20 = close.rolling(20).mean().iloc[-1]
+    std20 = close.rolling(20).std().iloc[-1]
+    if pd.isna(sma20) or pd.isna(std20) or std20 == 0:
+        return 0.0
+    return float(max(-2.0, min(2.0, (close.iloc[-1] - sma20) / (2.0 * std20))))
+
+
+def _compute_atr_pct_raw(high: pd.Series, low: pd.Series, close: pd.Series, period: int = 14) -> float:
+    """Compute ATR as percentage of close price."""
+    if len(close) < period + 1:
+        return 0.0
+    tr = pd.concat([
+        high - low,
+        (high - close.shift(1)).abs(),
+        (low - close.shift(1)).abs(),
+    ], axis=1).max(axis=1)
+    atr_val = tr.rolling(period).mean().iloc[-1]
+    if pd.isna(atr_val) or close.iloc[-1] == 0:
+        return 0.0
+    return float(atr_val / close.iloc[-1])
+
+
+def compute_ml_features_at_entry(symbol: str, data: dict, signal: dict) -> dict:
+    """Compute full ML feature vector at entry time while OHLCV data is available.
+
+    These features are stored with the signal/pick and used by ml_ranker.py
+    for both training and scoring, solving the stale-data problem where
+    features were extracted later from missing/default data.
+    """
+    features = {}
+    try:
+        df = data.get(symbol)
+        if df is None:
+            # Try first available key as fallback
+            keys = list(data.keys())
+            df = data[keys[0]] if keys else None
+        if df is None or df.empty:
+            return features
+
+        close = df['Close']
+        high = df['High']
+        low = df['Low']
+        volume = df['Volume'] if 'Volume' in df.columns else pd.Series(dtype=float)
+
+        # --- Price / momentum features ---
+        features['rsi_14'] = _compute_rsi_raw(close, 14)
+        features['rsi_7'] = _compute_rsi_raw(close, 7)
+        features['macd_signal'] = _compute_macd_signal_raw(close)
+        features['bb_position'] = _compute_bb_position_raw(close)
+        features['atr_pct'] = _compute_atr_pct_raw(high, low, close)
+
+        # Volume ratio: current bar vs 20-bar average
+        if len(volume) > 20:
+            vol_mean = volume.rolling(20).mean().iloc[-1]
+            features['volume_ratio'] = float(volume.iloc[-1] / vol_mean) if vol_mean > 0 else 1.0
+        else:
+            features['volume_ratio'] = 1.0
+
+        # Price vs SMAs
+        if len(close) > 20:
+            sma20 = close.rolling(20).mean().iloc[-1]
+            features['price_vs_sma20'] = float(close.iloc[-1] / sma20 - 1) if sma20 > 0 else 0.0
+        else:
+            features['price_vs_sma20'] = 0.0
+
+        if len(close) > 50:
+            sma50 = close.rolling(50).mean().iloc[-1]
+            features['price_vs_sma50'] = float(close.iloc[-1] / sma50 - 1) if sma50 > 0 else 0.0
+        else:
+            features['price_vs_sma50'] = 0.0
+
+        if len(close) > 200:
+            sma200 = close.rolling(200).mean().iloc[-1]
+            features['price_vs_sma200'] = float(close.iloc[-1] / sma200 - 1) if sma200 > 0 else 0.0
+        else:
+            features['price_vs_sma200'] = 0.0
+
+        # --- Time features ---
+        import datetime as _dt
+        now = _dt.datetime.utcnow()
+        hour = now.hour
+        features['hour_sin'] = math.sin(2 * math.pi * hour / 24)
+        features['hour_cos'] = math.cos(2 * math.pi * hour / 24)
+        features['day_of_week'] = now.weekday()
+        features['is_weekend'] = 1.0 if now.weekday() >= 5 else 0.0
+
+        # --- Volatility regime ---
+        if len(close) >= 30:
+            recent_vol = float(close.pct_change().tail(5).std())
+            hist_vol = float(close.pct_change().tail(30).std())
+            features['vol_ratio'] = recent_vol / max(hist_vol, 1e-8)
+            if recent_vol < hist_vol * 0.5:
+                features['vol_regime'] = 0  # low
+            elif recent_vol > hist_vol * 1.5:
+                features['vol_regime'] = 2  # high
+            else:
+                features['vol_regime'] = 1  # medium
+
+        # --- Momentum features ---
+        if len(close) >= 7:
+            features['momentum_7d'] = float(close.iloc[-1] / close.iloc[-7] - 1)
+        if len(close) >= 14:
+            features['momentum_14d'] = float(close.iloc[-1] / close.iloc[-14] - 1)
+
+        # --- Candle features ---
+        if 'Open' in df.columns:
+            body = abs(float(close.iloc[-1] - df['Open'].iloc[-1]))
+            wick = float(high.iloc[-1] - low.iloc[-1])
+            features['body_ratio'] = body / max(wick, 1e-8)
+
+        # Sanitize: replace NaN/inf with None
+        for k, v in list(features.items()):
+            if isinstance(v, float) and (math.isnan(v) or math.isinf(v)):
+                features[k] = None
+
+    except Exception:
+        pass
+    return features
+
+
+# ---------------------------------------------------------------------------
 # Signal Processing
 # ---------------------------------------------------------------------------
 
@@ -1249,6 +1408,11 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
                     logging.info(f"Signal throttle: {name} hit {MAX_SIGNALS_PER_STRATEGY_PER_SCAN} limit")
                     signals = signals[:remaining]
                 _signal_counts[name] = _signal_counts.get(name, 0) + len(signals)
+
+                # ML Feature Contract: compute features at signal time while OHLCV is fresh
+                for s in signals:
+                    sym = s.get("symbol", "")
+                    s["ml_features_at_entry"] = compute_ml_features_at_entry(sym, data, s)
 
                 all_signals.extend(signals)
                 print(f"  [{name}] -> {len(signals)} signal(s)")
@@ -2069,6 +2233,8 @@ def open_new_picks(signals: list[dict], db: SQLiteStore,
                 # Slippage/execution gap tracking
                 "market_price_at_signal": market_price_at_signal,
                 "slippage_pct": slippage_pct,
+                # ML Feature Contract: pre-computed features at entry time
+                "ml_features_at_entry": signal.get("ml_features_at_entry", {}),
             },
         })
         opened.append(pick_id)

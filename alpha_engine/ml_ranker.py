@@ -1,22 +1,30 @@
 """
-ALPHA_ENGINE — ML Signal Ranker (Phase 3 Enhanced)
-====================================================
+ALPHA_ENGINE — ML Signal Ranker (Phase 5 — Feature Pipeline Fix)
+=================================================================
 LightGBM / XGBoost ensemble (with RandomForest fallback) that learns from
 closed picks to predict win probability for new signals.
 
-Features: 39 engineered features per signal (removed 5 dead placeholders; Phase 3: +5 new, +1 SG, +3 VPIN+OFI/LunarCrush, +10 Kimi Blueprint).
+Features: 32 engineered features per signal (Phase 5: removed 22 dead features
+that were always zero, added 13 real features + 7 regime interaction cross-terms).
 Model: XGBoost primary, LightGBM secondary, RandomForest fallback.
 Meta-labeling: probability gate at 0.65 suppresses low-confidence signals.
 Fallback: Heuristic scoring when < 50 closed picks (cold start).
 
-Phase 3 additions (2026-03-14):
-  - hour_of_day_cos: cyclic encoding of hour (captures funding settlement windows)
-  - hour_of_day_sin: complement cyclic encoding for full 24h representation
-  - ema_position: normalized distance from EMA-200 (-1 to 1)
-  - XGBoost model option (preferred over LightGBM per AG/Kilo consensus)
-  - Regime-aware heuristic scoring (SHORT bias bonus in bear markets)
-  - orderbook_imbalance: live OBI from Binance L2 depth [-1, +1]
-  - cvd_divergence: stub for Phase 3b CVD divergence detection (Grok P0)
+Phase 5 audit (2026-03-17) — DEAD FEATURE REMOVAL:
+  Removed 22 features that were ALWAYS zero in 342 closed picks:
+  - spread_pct, wick_ratio, consecutive_losses, strategy_pnl_last10 (never populated)
+  - market_fear_greed, funding_rate, entry_distance_vwap (never populated)
+  - ema_position, orderbook_imbalance, cvd_divergence (never populated)
+  - smoothed_momentum, vpin, ofi, galaxy_score (no OHLCV data)
+  - accel_10..cci_20 (10 Kimi Blueprint features, no price arrays)
+
+Phase 5 additions (2026-03-17) — FEATURES FROM REAL DATA:
+  Time-of-day features (from timestamp):
+    hour_sin, hour_cos, day_of_week, is_weekend, hour_x_vol
+  Volatility/trade features (from entry/TP/SL/pnl):
+    sl_distance_pct, tp_distance_pct, direction_encoded
+  Outcome features (training only, from closed picks):
+    entry_vs_optimal, hold_duration_hours, mfe_pct, mae_pct
 
 Training is automatic: triggers when enough data accumulates.
 """
@@ -64,38 +72,9 @@ except ImportError:
             stacklevel=1,
         )
 
-try:
-    from scipy.signal import savgol_filter
-    _HAS_SCIPY = True
-except ImportError:
-    _HAS_SCIPY = False
-    import warnings
-    warnings.warn(
-        "SciPy not available — Savitzky-Golay smoothing disabled, using raw prices. "
-        "Install with: pip install scipy",
-        UserWarning,
-        stacklevel=1,
-    )
-
-# ---------------------------------------------------------------------------
-# Savitzky-Golay smoothing helper
-# ---------------------------------------------------------------------------
-def smooth_price_series(prices: list | np.ndarray, window: int = 7,
-                        polyorder: int = 2) -> np.ndarray:
-    """
-    Apply Savitzky-Golay filter to a price series for noise reduction.
-
-    Returns the smoothed series as a numpy array.  Falls back to the raw
-    series (as float64 ndarray) when scipy is unavailable or the input is
-    too short for the requested window.
-    """
-    arr = np.asarray(prices, dtype=np.float64)
-    if not _HAS_SCIPY or len(arr) < window:
-        return arr
-    # Window must be odd for savgol_filter
-    if window % 2 == 0:
-        window += 1
-    return savgol_filter(arr, window_length=window, polyorder=polyorder)
+# NOTE: SciPy/Savitzky-Golay imports and smooth_price_series() were removed
+# in Phase 5. They were only used by _compute_smoothed_momentum which relied
+# on price arrays that were never present in the training data (0/342 picks).
 
 
 # Meta-labeling: signals with predicted win probability below this gate
@@ -138,48 +117,44 @@ class MLSignalRanker:
 
     MIN_SAMPLES_TO_TRAIN = 50
     FEATURES = [
+        # === Core features (populated in 342/342 closed picks) ===
         "strategy_encoded",     # label-encoded strategy name
         "category_encoded",     # crypto/forex/stock/penny/meme -> int
         "confidence",           # strategy's raw confidence
-        "rsi_at_entry",         # RSI at signal time
-        "volume_ratio",         # volume vs 20d average
-        "risk_reward",          # TP/SL ratio
-        "atr_at_entry",         # normalized ATR
-        "hour_of_day",          # 0-23 (when signal was generated)
-        "day_of_week",          # 0-6
+        "rsi_at_entry",         # RSI at signal time (58/342, rest imputed to 50)
+        "volume_ratio",         # volume vs 20d average (22/342, rest imputed to 1.0)
+        "risk_reward",          # TP/SL ratio (342/342)
+        "atr_at_entry",         # normalized ATR (18/342, rest imputed to 0)
         "regime_encoded",       # bull=1, neutral=0, bear=-1
+        "direction_encoded",    # LONG=1, SHORT=-1 (NEW — 342/342)
+        # === Strategy performance features (from compute_strategy_stats) ===
         "strategy_win_rate",    # strategy's historical win rate
         "strategy_sharpe",      # strategy's historical Sharpe
         "strategy_closed_picks", # how many picks this strategy has closed
-        "spread_pct",           # (ask-bid)/mid estimate
-        "wick_ratio",           # upper+lower wick / total candle range
-        "consecutive_losses",   # strategy's recent consecutive loss count
-        "strategy_pnl_last10",  # normalized P/L of last 10 trades
-        "market_fear_greed",    # Fear & Greed index normalized 0-1
-        "funding_rate",         # Binance perp funding rate
-        "entry_distance_vwap",  # distance from VWAP normalized
-        # --- Phase 3 additions (2026-03-14) ---
-        "hour_of_day_cos",      # cos(2*pi*hour/24) — cyclic hour encoding
-        "hour_of_day_sin",      # sin(2*pi*hour/24) — complement for full cycle
-        "ema_position",         # normalized distance from EMA-200 (-1 to 1)
-        "orderbook_imbalance",  # OBI from Binance L2 depth [-1, +1] (Phase 3)
-        "cvd_divergence",       # CVD divergence stub [-1, +1] (Phase 3b — Grok P0)
-        "smoothed_momentum",    # Savitzky-Golay smoothed price derivative [-1, +1]
-        # --- Phase 4 features: VPIN + OFI + LunarCrush (2026-03-15) ---
-        "vpin",                 # Volume-Sync Prob Informed Trading [0, 1] (Easley et al. 2012)
-        "ofi",                  # Order Flow Imbalance [-1, +1] (Cont, Kukanov & Stoikov 2014)
-        "galaxy_score",         # LunarCrush Galaxy Score [0, 100] normalized to [0, 1]
-        # --- Kimi Blueprint Enhanced Features (2026-03-15) ---
-        "accel_10",             # momentum acceleration: mom(10) - mom(10).shift(5)
-        "ma_dist_20",           # (close - SMA20) / SMA20, distance from MA
-        "bb_position",          # (close - SMA20) / (2 * std20), position in Bollinger Band
-        "atr_ratio",            # ATR(14) / ATR(50), volatility regime change
-        "parkinson_vol",        # Parkinson high-low volatility estimator (20-bar)
-        "trend_consistency_20", # % of last 20 bars closing in trend direction
-        "consecutive_direction",# count of consecutive up/down closes (signed)
-        "zscore_20",            # (close - mean20) / std20, statistical deviation
-        "volume_trend",         # linear regression slope of volume over 10 bars
-        "cci_20",               # Commodity Channel Index (20-bar)
+        # === Time-of-day features (Task 2 — from timestamp, 342/342) ===
+        "hour_utc",             # hour of signal (0-23 normalized to 0-1)
+        "hour_sin",             # sin(2*pi*hour/24) — cyclic encoding
+        "hour_cos",             # cos(2*pi*hour/24) — cyclic encoding
+        "day_of_week",          # 0=Mon..6=Sun normalized to 0-1
+        "is_weekend",           # 1 if Sat/Sun, 0 otherwise
+        "hour_x_vol",           # hour_sin * atr_pct (time-volatility interaction)
+        # === Volatility/trade structure features (Task 3 — from entry/TP/SL) ===
+        "sl_distance_pct",      # stop-loss distance as % of entry (342/342)
+        "tp_distance_pct",      # take-profit distance as % of entry (342/342)
+        "rr_asymmetry",         # (tp_dist - sl_dist) / (tp_dist + sl_dist), trade shape
+        # === Outcome features (Task 4 — training from closed picks) ===
+        "entry_vs_optimal",     # how far entry was from subsequent low/high
+        "hold_duration_hours",  # trade hold time in hours (normalized)
+        "mfe_pct",              # max favorable excursion (160/342)
+        "mae_pct",              # max adverse excursion (161/342)
+        # === Regime interaction features (Phase 6 — regime x signal cross-terms) ===
+        "rsi_x_regime",         # RSI * regime_val (RSI extremes more meaningful in trending)
+        "vol_ratio_x_regime",   # volume_ratio * (3 - regime_val) (spikes matter more in low vol)
+        "momentum_x_regime",    # momentum_7d * regime_val (momentum reliable in trending)
+        "bb_x_regime",          # bb_position * regime_factor (mean-reversion in low vol)
+        "hour_x_regime",        # hour_sin * regime_val (time effects differ by regime)
+        "atr_x_regime",         # atr_pct * regime_val (vol significance varies)
+        "direction_x_regime",   # direction_encoded * regime_val (counter-trend penalty)
     ]
 
     CATEGORY_MAP = {"crypto": 0, "forex": 1, "stock": 2, "penny": 3, "meme": 4}
@@ -275,6 +250,28 @@ class MLSignalRanker:
                 "required": self.MIN_SAMPLES_TO_TRAIN,
             }
 
+        # --- Feature Health Report (pre-training gate) ---
+        try:
+            from feature_health import generate_health_report
+            health_report = generate_health_report()
+            health_score = health_report.get("health_score", 1.0)
+            print(f"  [ML] Feature health score: {health_score:.2%} "
+                  f"({health_report.get('alive_features', '?')}/{health_report.get('total_features', '?')} alive)")
+            if health_score < 0.3:
+                print(f"  [ML] ERROR: Feature health too low ({health_score:.2%} < 30%) — skipping training")
+                return {
+                    "status": "feature_health_report_failed",
+                    "samples": len(df),
+                    "health_score": health_score,
+                    "dead_features": health_report.get("dead_features", 0),
+                    "recommendations": health_report.get("recommendations", [])[:5],
+                    "message": "Feature health < 30% — too many dead/zero features. Fix data pipeline.",
+                }
+            elif health_score < 0.5:
+                print(f"  [ML] WARNING: Feature health marginal ({health_score:.2%} < 50%) — training anyway")
+        except Exception as _fh_err:
+            print(f"  [ML] Feature health check failed (non-fatal): {_fh_err}")
+
         # Build strategy encoder
         strategies = df["strategy"].unique()
         self.strategy_encoder = {s: i for i, s in enumerate(strategies)}
@@ -283,6 +280,14 @@ class MLSignalRanker:
         X, y = self._build_features(df, db)
         if len(X) < self.MIN_SAMPLES_TO_TRAIN:
             return {"status": "insufficient_features", "samples": len(X)}
+
+        # Feature health gate: abort training if >50% of features are constant/dead
+        if not self._check_feature_health(X, self.FEATURES):
+            return {
+                "status": "feature_health_failed",
+                "samples": len(X),
+                "message": "Too many dead/constant features — fix data pipeline before retraining",
+            }
 
         # Train model — LightGBM primary, RandomForest fallback
         from sklearn.model_selection import cross_val_score, TimeSeriesSplit
@@ -445,6 +450,15 @@ class MLSignalRanker:
         # Save weights
         self._save_weights(db)
 
+        # --- Save feature health report alongside training artifacts ---
+        try:
+            from feature_health import generate_health_report as _gen_health
+            _health = _gen_health()
+            metrics["feature_health_score"] = _health.get("health_score", None)
+            print(f"  [ML] Feature health report saved (score={_health.get('health_score', '?')})")
+        except Exception as _fh_save_err:
+            print(f"  [ML] Feature health report save failed (non-fatal): {_fh_save_err}")
+
         # --- Model Audit Log: track training run for reproducibility & rollback ---
         try:
             from model_audit_log import log_training_run, check_and_rollback, compute_data_hash
@@ -474,9 +488,8 @@ class MLSignalRanker:
     def _build_features(self, df: pd.DataFrame, db) -> tuple[np.ndarray, np.ndarray]:
         """Build feature matrix from closed picks.
 
-        Enriches each row with data from extra_json (funding_rate,
-        orderbook_imbalance, regime details, etc.) so the ML model
-        trains on real feature values instead of defaults.
+        Phase 5: enriches each row with extra_json fields (direction,
+        timestamp, mfe, mae, etc.) for real feature values.
         """
         features_list = []
         labels = []
@@ -535,52 +548,152 @@ class MLSignalRanker:
 
         return np.array(features_list), np.array(labels)
 
+    # Direction encoding map
+    DIRECTION_MAP = {"BUY": 1, "LONG": 1, "SELL": -1, "SHORT": -1}
+
     def _signal_to_features(self, signal: dict,
                             strategy_stats: Optional[dict] = None) -> Optional[np.ndarray]:
-        """Convert a signal dict to a feature vector."""
+        """Convert a signal dict to a feature vector.
+
+        Phase 5: only uses features that have real data in closed picks.
+        Dead features (always zero) have been removed.
+
+        Phase 6 (ML Feature Contract): if ml_features_at_entry is present
+        on the signal, use those pre-computed values FIRST (they were
+        captured at signal time when OHLCV data was fresh). Fall back to
+        signal-level fields / defaults only when the pre-computed dict is
+        missing or incomplete.
+        """
         try:
+            # --- ML Feature Contract: prefer pre-computed features ---
+            mf = signal.get("ml_features_at_entry") or {}
+
             strat = signal.get("strategy", "")
             cat = signal.get("category", "")
+            hour = _ts_hour(signal)
+            dow = _ts_dow(signal)
+            entry = float(signal.get("entry_price", 0) or 0)
+            tp = float(signal.get("take_profit", 0) or 0)
+            sl = float(signal.get("stop_loss", 0) or 0)
+            direction = (signal.get("direction") or signal.get("signal_type") or "").upper()
+
+            # Use pre-computed RSI if available, else fall back to signal field
+            rsi_val = mf.get("rsi_14") if mf.get("rsi_14") is not None else signal.get("rsi_at_entry", 50)
+            # Use pre-computed volume_ratio if available
+            vol_ratio_val = mf.get("volume_ratio") if mf.get("volume_ratio") is not None else signal.get("volume_ratio", 1.0)
+
+            # --- SL/TP distance as % of entry ---
+            sl_dist_pct = 0.0
+            tp_dist_pct = 0.0
+            if entry > 0:
+                if sl > 0:
+                    sl_dist_pct = abs(entry - sl) / entry
+                if tp > 0:
+                    tp_dist_pct = abs(tp - entry) / entry
+
+            # --- ATR pct: prefer pre-computed, then signal field, then SL proxy ---
+            atr_pct = mf.get("atr_pct") if mf.get("atr_pct") is not None else float(signal.get("atr_at_entry", 0) or 0)
+            if atr_pct == 0 and entry > 0:
+                atr_pct = sl_dist_pct  # SL distance is a decent volatility proxy
+
+            # --- R:R asymmetry: (tp_dist - sl_dist) / (tp_dist + sl_dist) ---
+            rr_asym = 0.0
+            if (tp_dist_pct + sl_dist_pct) > 0:
+                rr_asym = (tp_dist_pct - sl_dist_pct) / (tp_dist_pct + sl_dist_pct)
+
+            # === Outcome features (populated for closed picks, 0 for live signals) ===
+            # entry_vs_optimal: how far entry was from subsequent low (longs) / high (shorts)
+            entry_vs_opt = 0.0
+            try:
+                mfe = float(signal.get("mfe", 0) or 0)
+                mae = float(signal.get("mae", 0) or 0)
+                if direction in ("BUY", "LONG") and entry > 0:
+                    # For longs, optimal entry = entry * (1 + mae) since mae is negative
+                    # entry_vs_optimal = how much we missed the bottom
+                    entry_vs_opt = abs(mae)  # already a fraction
+                elif direction in ("SELL", "SHORT") and entry > 0:
+                    # For shorts, optimal entry = entry * (1 + mfe)
+                    entry_vs_opt = abs(mfe) if mfe > 0 else 0.0
+                entry_vs_opt = min(entry_vs_opt, 1.0)
+            except (TypeError, ValueError):
+                entry_vs_opt = 0.0
+
+            # hold_duration_hours (from hold_days, normalized by 30 days max)
+            hold_hours = 0.0
+            try:
+                hold_days = float(signal.get("hold_days", 0) or 0)
+                hold_hours = min(hold_days * 24.0, 720.0) / 720.0  # normalize: 30 days max
+            except (TypeError, ValueError):
+                hold_hours = 0.0
+
+            # MFE/MAE as percentages
+            mfe_val = 0.0
+            mae_val = 0.0
+            try:
+                mfe_val = min(abs(float(signal.get("mfe", 0) or 0)), 0.5)  # cap at 50%
+                mae_val = min(abs(float(signal.get("mae", 0) or 0)), 0.5)
+            except (TypeError, ValueError):
+                pass
+
+            # Regime interaction value: map regime string to 0/1/2
+            # bear/risk_off -> 0, neutral -> 1, bull/risk_on -> 2
+            _regime_raw = self.REGIME_MAP.get(
+                (signal.get("regime_at_entry", "neutral") or "neutral").lower(), 0)
+            _regime_interaction_val = _regime_raw + 1  # -1->0, 0->1, 1->2
+
+            # Normalized values from pre-computed or fallback sources
+            _rsi_norm = (float(rsi_val or 50)) / 100.0
+            _vol_ratio_norm = min(float(vol_ratio_val or 1.0), 10.0) / 10.0
+
+            # Pre-computed momentum/bb for regime interaction features
+            _bb_pos = mf.get("bb_position", 0.0) if mf.get("bb_position") is not None else 0.0
+            _momentum = mf.get("momentum_7d", 0.0) if mf.get("momentum_7d") is not None else 0.0
 
             feat = [
+                # === Core features ===
                 self.strategy_encoder.get(strat, -1),
                 self.CATEGORY_MAP.get(cat, 2),
-                signal.get("confidence", 0.5) or 0.5,
-                (signal.get("rsi_at_entry", 50) or 50) / 100.0,
-                min(signal.get("volume_ratio", 1.0) or 1.0, 10.0) / 10.0,
-                min(signal.get("risk_reward", 1.5) or 1.5, 5.0) / 5.0,
-                min(signal.get("atr_at_entry", 0) or 0, 1000) / 1000.0,
-                _ts_hour(signal) / 23.0,   # hour_of_day from timestamp (0-1)
-                _ts_dow(signal) / 6.0,    # day_of_week from timestamp (0-1)
-                self.REGIME_MAP.get(signal.get("regime_at_entry", "neutral") or "neutral", 0),
+                float(signal.get("confidence", 0.5) or 0.5),
+                _rsi_norm,
+                _vol_ratio_norm,
+                min(float(signal.get("risk_reward", 1.5) or 1.5), 5.0) / 5.0,
+                min(atr_pct, 0.2),  # ATR capped at 20%
+                self.REGIME_MAP.get(
+                    (signal.get("regime_at_entry", "neutral") or "neutral").lower(), 0),
+                self.DIRECTION_MAP.get(direction, 0),  # direction_encoded
+                # === Strategy performance features ===
                 (strategy_stats or {}).get("win_rate", 0.5),
                 min(max((strategy_stats or {}).get("sharpe", 0), -3), 3) / 3.0,
                 min((strategy_stats or {}).get("closed_picks", 0), 100) / 100.0,
-                # --- 7 new features (v2) ---
-                max(0, min(signal.get("spread_pct", 0.001) or 0.001, 0.05)),
-                max(0, min(signal.get("wick_ratio", 0.5) or 0.5, 1.0)),
-                min(signal.get("consecutive_losses", 0) or 0, 20) / 20.0,
-                max(-1, min(signal.get("strategy_pnl_last10", 0) or 0, 1)),
-                max(0, min(signal.get("market_fear_greed", 0.5) or 0.5, 1.0)),
-                max(-0.01, min(signal.get("funding_rate", 0) or 0, 0.01)) / 0.01,
-                max(-1, min(signal.get("entry_distance_vwap", 0) or 0, 1)),
-                # --- Phase 3 features ---
-                math.cos(2 * math.pi * _ts_hour(signal) / 24.0),  # hour_of_day_cos
-                math.sin(2 * math.pi * _ts_hour(signal) / 24.0),  # hour_of_day_sin
-                max(-1, min(signal.get("ema_position", 0) or 0, 1)),  # ema_position
-                max(-1, min(signal.get("orderbook_imbalance", 0) or 0, 1)),  # OBI
-                max(-1, min(signal.get("cvd_divergence", 0) or 0, 1)),  # CVD stub (Phase 3b)
-                # --- Savitzky-Golay smoothed momentum ---
-                self._compute_smoothed_momentum(signal),
-                # --- Phase 4: VPIN + OFI + LunarCrush ---
-                max(0, min(signal.get("vpin", 0) or 0, 1)),  # VPIN [0, 1]
-                max(-1, min(signal.get("ofi", 0) or 0, 1)),  # OFI [-1, +1]
-                max(0, min((signal.get("galaxy_score", 50) or 50) / 100.0, 1)),  # Galaxy [0-100] -> [0, 1]
+                # === Time-of-day features (Task 2) ===
+                hour / 23.0,                                       # hour_utc
+                math.sin(2 * math.pi * hour / 24.0),              # hour_sin
+                math.cos(2 * math.pi * hour / 24.0),              # hour_cos
+                dow / 6.0,                                         # day_of_week
+                1.0 if dow >= 5 else 0.0,                          # is_weekend
+                math.sin(2 * math.pi * hour / 24.0) * atr_pct,   # hour_x_vol
+                # === Volatility/trade structure (Task 3) ===
+                min(sl_dist_pct, 0.2),                             # sl_distance_pct
+                min(tp_dist_pct, 0.5),                             # tp_distance_pct
+                max(-1.0, min(1.0, rr_asym)),                     # rr_asymmetry
+                # === Outcome features (Task 4) ===
+                entry_vs_opt,                                      # entry_vs_optimal
+                hold_hours,                                        # hold_duration_hours
+                mfe_val,                                           # mfe_pct
+                mae_val,                                           # mae_pct
+                # === Regime interaction features (Phase 6) ===
+                # regime_val: bull/risk_on=1, neutral=0, bear/risk_off=-1
+                # Map to 0/1/2 for interaction: bear->0, neutral->1, bull->2
+                _rsi_norm * _regime_interaction_val,               # rsi_x_regime
+                _vol_ratio_norm * (3 - _regime_interaction_val),   # vol_ratio_x_regime
+                max(-1.0, min(1.0, _momentum)) * _regime_interaction_val,  # momentum_x_regime
+                max(-1.0, min(1.0, _bb_pos)) * (1.0 if _regime_interaction_val == 0 else 0.5),  # bb_x_regime
+                math.sin(2 * math.pi * hour / 24.0)
+                    * _regime_interaction_val,                     # hour_x_regime
+                min(atr_pct, 0.2) * _regime_interaction_val,      # atr_x_regime
+                self.DIRECTION_MAP.get(direction, 0)
+                    * _regime_interaction_val,                     # direction_x_regime
             ]
-
-            # === Kimi Blueprint Enhanced Features ===
-            kimi_feats = self._compute_kimi_blueprint_features(signal)
-            feat.extend(kimi_feats)
 
             arr = np.array(feat, dtype=np.float64)
             # Replace NaN/inf that leak through (pandas NaN survives `or 0`)
@@ -589,221 +702,45 @@ class MLSignalRanker:
         except Exception:
             return None
 
+    # NOTE: _compute_smoothed_momentum and _compute_kimi_blueprint_features
+    # were removed in Phase 5 (2026-03-17). These relied on close_prices,
+    # high_prices, low_prices, volumes arrays which are NEVER present in
+    # closed_picks.json (0/342 picks had them), producing 11 always-zero features.
+
     @staticmethod
-    def _compute_smoothed_momentum(signal: dict) -> float:
+    def _check_feature_health(X: np.ndarray, feature_names: list) -> bool:
+        """Fail training if too many features are constant/zero.
+
+        A feature is 'dead' when its standard deviation across all samples is 0,
+        meaning it carries zero information for the model. If >50% are dead the
+        data pipeline is broken and retraining would produce a misleading model.
         """
-        Compute normalized first-derivative of Savitzky-Golay smoothed prices.
-
-        Looks for raw price data in the signal dict under keys:
-        'close_prices', 'prices', or 'price_history'.
-        Returns a value in [-1, 1].  Defaults to 0.0 when no price data
-        is available or the series is too short.
-        """
-        prices = None
-        for key in ("close_prices", "prices", "price_history"):
-            val = signal.get(key)
-            if val is not None and len(val) >= 3:
-                prices = val
-                break
-
-        if prices is None:
-            return 0.0
-
-        try:
-            arr = np.asarray(prices, dtype=np.float64)
-            # Need at least 3 points for any meaningful derivative
-            if len(arr) < 3:
-                return 0.0
-
-            smoothed = smooth_price_series(arr, window=min(7, len(arr) if len(arr) % 2 == 1 else len(arr) - 1), polyorder=min(2, len(arr) - 1))
-            # First derivative: rate of change of smoothed series
-            derivative = np.diff(smoothed)
-            # Use the last derivative value (most recent momentum)
-            last_deriv = derivative[-1]
-            # Normalize by the mean absolute price to get a scale-independent value
-            mean_price = np.mean(np.abs(arr))
-            if mean_price == 0:
-                return 0.0
-            normalized = last_deriv / mean_price
-            # Clamp to [-1, 1]
-            return float(max(-1.0, min(1.0, normalized)))
-        except Exception:
-            return 0.0
-
-    def _compute_kimi_blueprint_features(self, signal: dict) -> list[float]:
-        """
-        Compute 10 enhanced features from the Kimi Blueprint's Random Forest
-        feature engineering.  Uses price/volume history from signal dict keys:
-        'close_prices'/'prices', 'high_prices', 'low_prices', 'volumes'.
-
-        Returns a list of 10 floats (one per feature), defaulting to 0.0 when
-        insufficient data is available.
-        """
-        defaults = [0.0] * 10
-
-        # Extract price arrays from signal
-        closes = None
-        for key in ("close_prices", "prices", "price_history"):
-            val = signal.get(key)
-            if val is not None and len(val) >= 3:
-                closes = np.asarray(val, dtype=np.float64)
-                break
-
-        highs = signal.get("high_prices")
-        lows = signal.get("low_prices")
-        volumes = signal.get("volumes")
-
-        if highs is not None and len(highs) >= 3:
-            highs = np.asarray(highs, dtype=np.float64)
-        else:
-            highs = None
-        if lows is not None and len(lows) >= 3:
-            lows = np.asarray(lows, dtype=np.float64)
-        else:
-            lows = None
-        if volumes is not None and len(volumes) >= 3:
-            volumes = np.asarray(volumes, dtype=np.float64)
-        else:
-            volumes = None
-
-        # If no close prices at all, check for pre-computed values in signal
-        if closes is None:
-            return [
-                max(-1, min(signal.get("accel_10", 0) or 0, 1)),
-                max(-1, min(signal.get("ma_dist_20", 0) or 0, 1)),
-                max(-1, min(signal.get("bb_position", 0) or 0, 1)),
-                max(0, min(signal.get("atr_ratio", 1) or 1, 3)) / 3.0,
-                max(0, min(signal.get("parkinson_vol", 0) or 0, 1)),
-                max(0, min(signal.get("trend_consistency_20", 0.5) or 0.5, 1)),
-                max(-1, min(signal.get("consecutive_direction", 0) or 0, 1)),
-                max(-3, min(signal.get("zscore_20", 0) or 0, 3)) / 3.0,
-                max(-1, min(signal.get("volume_trend", 0) or 0, 1)),
-                max(-3, min(signal.get("cci_20", 0) or 0, 3)) / 3.0,
-            ]
-
-        n = len(closes)
-
-        # 1. Momentum acceleration: mom(10) - mom(10).shift(5)
-        accel = 0.0
-        if n >= 15:
-            mom10 = closes[10:] - closes[:-10]
-            if len(mom10) >= 6:
-                accel = float(mom10[-1] - mom10[-6])
-                mean_price = np.mean(np.abs(closes))
-                if mean_price > 0:
-                    accel = accel / mean_price  # normalize
-                accel = max(-1.0, min(1.0, accel))
-
-        # 2. MA distance ratio: (close - SMA20) / SMA20
-        ma_dist = 0.0
-        if n >= 20:
-            sma20 = np.mean(closes[-20:])
-            if sma20 > 0:
-                ma_dist = float((closes[-1] - sma20) / sma20)
-                ma_dist = max(-1.0, min(1.0, ma_dist))
-
-        # 3. Bollinger position: (close - SMA20) / (2 * std20)
-        bb_pos = 0.0
-        if n >= 20:
-            sma20 = np.mean(closes[-20:])
-            std20 = np.std(closes[-20:])
-            if std20 > 0:
-                bb_pos = float((closes[-1] - sma20) / (2.0 * std20))
-                bb_pos = max(-2.0, min(2.0, bb_pos)) / 2.0  # normalize to [-1, 1]
-
-        # 4. ATR ratio: ATR(14) / ATR(50) — volatility regime change
-        atr_ratio = 1.0
-        if highs is not None and lows is not None and len(highs) >= 50 and len(lows) >= 50:
-            tr = np.maximum(highs[1:] - lows[1:],
-                            np.maximum(np.abs(highs[1:] - closes[:-1][:len(highs)-1]),
-                                       np.abs(lows[1:] - closes[:-1][:len(lows)-1])))
-            if len(tr) >= 50:
-                atr14 = np.mean(tr[-14:])
-                atr50 = np.mean(tr[-50:])
-                if atr50 > 0:
-                    atr_ratio = float(atr14 / atr50)
-                    atr_ratio = max(0.0, min(3.0, atr_ratio)) / 3.0
-
-        # 5. Parkinson volatility: sqrt((1/(4*N*ln2)) * sum(ln(H/L)^2))
-        park_vol = 0.0
-        if highs is not None and lows is not None:
-            window = min(20, len(highs), len(lows))
-            if window >= 5:
-                h = highs[-window:]
-                l = lows[-window:]
-                # Avoid log(0) by clamping
-                ratio = np.maximum(h / np.maximum(l, 1e-10), 1e-10)
-                log_ratio_sq = np.log(ratio) ** 2
-                park_vol = float(np.sqrt(np.sum(log_ratio_sq) / (4.0 * window * np.log(2))))
-                park_vol = max(0.0, min(1.0, park_vol))
-
-        # 6. Trend consistency: % of last 20 bars closing in trend direction
-        trend_cons = 0.5
-        if n >= 21:
-            window = min(20, n - 1)
-            diffs = np.diff(closes[-window - 1:])
-            overall = closes[-1] - closes[-window - 1]
-            if overall > 0:
-                trend_cons = float(np.sum(diffs > 0) / len(diffs))
-            elif overall < 0:
-                trend_cons = float(np.sum(diffs < 0) / len(diffs))
-
-        # 7. Consecutive direction: signed count of consecutive up/down closes
-        consec = 0.0
-        if n >= 2:
-            count = 0
-            direction = 1 if closes[-1] >= closes[-2] else -1
-            for i in range(n - 1, 0, -1):
-                if (closes[i] >= closes[i - 1]) == (direction == 1):
-                    count += 1
-                else:
-                    break
-            consec = float(direction * min(count, 20)) / 20.0  # normalize to [-1, 1]
-
-        # 8. Z-score: (close - mean20) / std20
-        zscore = 0.0
-        if n >= 20:
-            mean20 = np.mean(closes[-20:])
-            std20 = np.std(closes[-20:])
-            if std20 > 0:
-                zscore = float((closes[-1] - mean20) / std20)
-                zscore = max(-3.0, min(3.0, zscore)) / 3.0  # normalize to [-1, 1]
-
-        # 9. Volume trend: linear regression slope of volume over 10 bars
-        vol_trend = 0.0
-        if volumes is not None and len(volumes) >= 10:
-            v = volumes[-10:]
-            x = np.arange(10, dtype=np.float64)
-            coeffs = np.polyfit(x, v, 1)
-            slope = coeffs[0]
-            mean_vol = np.mean(np.abs(v))
-            if mean_vol > 0:
-                vol_trend = float(slope / mean_vol)
-                vol_trend = max(-1.0, min(1.0, vol_trend))
-
-        # 10. CCI: (typical_price - SMA_tp) / (0.015 * mean_deviation)
-        cci = 0.0
-        if highs is not None and lows is not None and n >= 20:
-            window = min(20, len(highs), len(lows), n)
-            tp = (highs[-window:] + lows[-window:] + closes[-window:]) / 3.0
-            sma_tp = np.mean(tp)
-            mean_dev = np.mean(np.abs(tp - sma_tp))
-            if mean_dev > 0:
-                cci = float((tp[-1] - sma_tp) / (0.015 * mean_dev))
-                cci = max(-3.0, min(3.0, cci / 100.0))  # normalize: CCI ~[-300,300] -> [-3,3] -> /3
-
-        return [
-            accel,          # accel_10
-            ma_dist,        # ma_dist_20
-            bb_pos,         # bb_position
-            atr_ratio,      # atr_ratio
-            park_vol,       # parkinson_vol
-            trend_cons,     # trend_consistency_20
-            consec,         # consecutive_direction
-            zscore,         # zscore_20
-            vol_trend,      # volume_trend
-            cci,            # cci_20
+        import logging as _logging
+        n_total = X.shape[1] if len(X.shape) > 1 else 0
+        if n_total == 0:
+            return False
+        n_dead = sum(1 for i in range(n_total) if np.std(X[:, i]) == 0)
+        pct_dead = n_dead / n_total
+        dead_names = [
+            feature_names[i] for i in range(min(n_total, len(feature_names)))
+            if np.std(X[:, i]) == 0
         ]
+        _logging.info(
+            "Feature health: %d/%d alive (%d%% dead)",
+            n_total - n_dead, n_total, int(pct_dead * 100),
+        )
+        if dead_names:
+            _logging.info(
+                "Dead features: %s%s",
+                dead_names[:10], "..." if len(dead_names) > 10 else "",
+            )
+        if pct_dead > 0.5:
+            _logging.warning(
+                "Feature health FAILED: %d/%d dead features — skipping retrain",
+                n_dead, n_total,
+            )
+            return False
+        return True
 
     def score_signal(self, signal: dict, strategy_stats: Optional[dict] = None,
                      convergence: int = 0) -> float:
@@ -973,12 +910,10 @@ if __name__ == "__main__":
     print(f"LightGBM available: {_HAS_LIGHTGBM}")
     print(f"Probability gate: {META_LABEL_PROBABILITY_GATE}")
     print(f"Feature count: {len(MLSignalRanker.FEATURES)}")
-    print(f"Phase 3 features: hour_cos, hour_sin, ema_pos, obi, cvd_stub, smoothed_momentum")
-    print(f"Kimi Blueprint features: accel_10, ma_dist_20, bb_position, atr_ratio, parkinson_vol, trend_consistency_20, consecutive_direction, zscore_20, volume_trend, cci_20")
-    print(f"Scipy available: {_HAS_SCIPY}")
+    print(f"Features: {MLSignalRanker.FEATURES}")
     ranker = MLSignalRanker()
 
-    # Test 1: SHORT in bear regime with positive funding (should score HIGH)
+    # Test 1: SHORT in bear regime (should score HIGH)
     test_short = {
         "strategy": "regime_momentum_short_v2",
         "category": "crypto",
@@ -986,17 +921,17 @@ if __name__ == "__main__":
         "rsi_at_entry": 55,
         "volume_ratio": 2.3,
         "risk_reward": 2.1,
-        "funding_rate": 0.0005,
-        "market_fear_greed": 0.16,
         "regime_at_entry": "bear",
         "signal_type": "SHORT",
-        "ema_position": -0.15,
-        "orderbook_imbalance": -0.45,  # ask pressure confirms SHORT
-        "cvd_divergence": 0,           # stub — no data yet
+        "direction": "SHORT",
+        "entry_price": 85000,
+        "take_profit": 80000,
+        "stop_loss": 87000,
+        "timestamp": "2026-03-17T08:30:00+00:00",
     }
     score_short = ranker.score_signal(test_short)
 
-    # Test 2: LONG in bear regime (should score LOW — Phase 1 lesson)
+    # Test 2: LONG in bear regime (should score LOW)
     test_long_bear = {
         "strategy": "rsi_bounce_long",
         "category": "crypto",
@@ -1004,19 +939,32 @@ if __name__ == "__main__":
         "rsi_at_entry": 25,
         "volume_ratio": 1.2,
         "risk_reward": 1.5,
-        "funding_rate": 0.0003,
-        "market_fear_greed": 0.16,
         "regime_at_entry": "bear",
         "signal_type": "BUY",
-        "ema_position": -0.30,
-        "orderbook_imbalance": 0.20,   # mild bid pressure
-        "cvd_divergence": 0,           # stub — no data yet
+        "direction": "LONG",
+        "entry_price": 85000,
+        "take_profit": 90000,
+        "stop_loss": 82000,
+        "timestamp": "2026-03-17T14:00:00+00:00",
     }
     score_long_bear = ranker.score_signal(test_long_bear)
 
+    # Test 3: Feature vector verification
+    feat = ranker._signal_to_features(test_short)
+    if feat is not None:
+        print(f"\nFeature vector length: {len(feat)} (expected {len(MLSignalRanker.FEATURES)})")
+        assert len(feat) == len(MLSignalRanker.FEATURES), \
+            f"MISMATCH: {len(feat)} features produced but {len(MLSignalRanker.FEATURES)} declared"
+        non_zero = sum(1 for v in feat if abs(v) > 1e-10)
+        print(f"Non-zero features: {non_zero}/{len(feat)}")
+        for name, val in zip(MLSignalRanker.FEATURES, feat):
+            print(f"  {name:25s} = {val:.6f}")
+    else:
+        print("ERROR: feature extraction returned None")
+
     print(f"\nML Ranker initialized (trained={ranker.is_trained})")
     print(f"Model priority: {'XGBoost' if _HAS_XGBOOST else 'LightGBM' if _HAS_LIGHTGBM else 'RandomForest'}")
-    print(f"\nTest SHORT in bear + positive funding: {score_short:.3f} (should be HIGH)")
-    print(f"Test LONG in bear regime:              {score_long_bear:.3f} (should be LOW)")
+    print(f"\nTest SHORT in bear regime: {score_short:.3f} (should be HIGH)")
+    print(f"Test LONG in bear regime:  {score_long_bear:.3f} (should be LOW)")
     print(f"Regime awareness working: {score_short > score_long_bear}")
 
