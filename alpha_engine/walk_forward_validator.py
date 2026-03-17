@@ -42,6 +42,12 @@ from typing import Optional
 import numpy as np
 
 # ---------------------------------------------------------------------------
+# Transaction cost constant: 0.1% per side (0.2% round trip)
+# Applied to each trade's PnL in fold evaluation for realistic backtesting.
+# ---------------------------------------------------------------------------
+TRANSACTION_COST_PCT = 0.002  # 0.2% round-trip (taker fee on most exchanges)
+
+# ---------------------------------------------------------------------------
 # Resolve imports — this file lives in alpha_engine/
 # ---------------------------------------------------------------------------
 _ENGINE_DIR = Path(__file__).resolve().parent
@@ -478,16 +484,34 @@ class WalkForwardValidator:
         y_true = np.array(y_true)
         y_prob_ml = np.array(y_prob_ml)
         y_prob_heuristic = np.array(y_prob_heuristic)
-        pnl_arr = np.array(pnl_list)
+        pnl_arr_raw = np.array(pnl_list)
 
-        # Compute metrics for ML
+        # Apply transaction costs: deduct 0.2% round-trip from each trade's PnL
+        pnl_arr = pnl_arr_raw - TRANSACTION_COST_PCT
+
+        # Compute metrics for ML (cost-adjusted PnL)
         ml_metrics = self._compute_metrics(
             y_true, y_prob_ml, pnl_arr, threshold=0.5
         )
 
-        # Compute metrics for heuristic baseline
+        # Also compute raw (no-cost) ML metrics for comparison logging
+        ml_metrics_raw = self._compute_metrics(
+            y_true, y_prob_ml, pnl_arr_raw, threshold=0.5
+        )
+
+        # Compute metrics for heuristic baseline (cost-adjusted)
         heuristic_metrics = self._compute_metrics(
             y_true, y_prob_heuristic, pnl_arr, threshold=0.5
+        )
+
+        # Log cost impact per fold
+        raw_pf = ml_metrics_raw.get("profit_factor", 0)
+        adj_pf = ml_metrics.get("profit_factor", 0)
+        raw_pf_str = f"{raw_pf:.2f}" if raw_pf != "inf" else "inf"
+        adj_pf_str = f"{adj_pf:.2f}" if adj_pf != "inf" else "inf"
+        print(
+            f"  Fold {fold_num}: PF raw={raw_pf_str} cost-adjusted={adj_pf_str} "
+            f"(txn cost={TRANSACTION_COST_PCT:.1%}/trade, {len(y_true)} trades)"
         )
 
         return {
@@ -504,11 +528,14 @@ class WalkForwardValidator:
                 "losses": int(len(y_true) - y_true.sum()),
             },
             "ml": ml_metrics,
+            "ml_raw": ml_metrics_raw,
             "heuristic": heuristic_metrics,
             "ml_uplift_accuracy": round(
                 ml_metrics["accuracy"] - heuristic_metrics["accuracy"], 4
             ),
             "test_pnl_sum": round(float(pnl_arr.sum()), 6),
+            "test_pnl_sum_raw": round(float(pnl_arr_raw.sum()), 6),
+            "transaction_cost_pct": TRANSACTION_COST_PCT,
         }
 
     def _compute_metrics(
@@ -819,7 +846,8 @@ class WalkForwardValidator:
 
             for i in range(test_start, min(test_end, n)):
                 pick = all_picks[i]
-                pnl = float(pick.get("pnl_pct", 0) or 0)
+                pnl_raw = float(pick.get("pnl_pct", 0) or 0)
+                pnl = pnl_raw - TRANSACTION_COST_PCT  # Cost-adjusted
                 cumulative_pnl += pnl
                 curve.append({
                     "index": i,
@@ -827,6 +855,7 @@ class WalkForwardValidator:
                     "strategy": pick.get("strategy", ""),
                     "symbol": pick.get("symbol", ""),
                     "pnl_pct": round(pnl, 6),
+                    "pnl_pct_raw": round(pnl_raw, 6),
                     "cumulative_pnl_pct": round(cumulative_pnl, 6),
                     "status": pick.get("status", ""),
                 })

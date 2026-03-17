@@ -189,6 +189,156 @@ def mvrv_sma_proxy(data: dict[str, pd.DataFrame]) -> list[dict]:
 
 
 # =====================================================================
+# STRATEGY 34b: Real NUPL (Net Unrealized Profit/Loss) from Coin Metrics
+# =====================================================================
+# NUPL = (Market Cap - Realized Cap) / Market Cap
+# BUY when NUPL < 0.2 (fear/capitulation zone)
+# SELL when NUPL > 0.7 (euphoria zone)
+# Data: Coin Metrics Community API (free, no key).
+# Reference: Adamant Capital (2019), Glassnode (2020)
+# =====================================================================
+
+_COINMETRICS_NUPL_URL = (
+    "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics"
+    "?assets=btc&metrics=CapMrktCurUSD,CapRealUSD&frequency=1d&page_size=30"
+)
+
+
+def _fetch_nupl() -> Optional[float]:
+    """Fetch real NUPL from Coin Metrics: (MarketCap - RealizedCap) / MarketCap.
+
+    Returns latest NUPL value, or None on failure.
+    """
+    try:
+        req = urllib.request.Request(
+            _COINMETRICS_NUPL_URL,
+            headers={"User-Agent": "AlphaEngine/1.0"},
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            raw = json.loads(resp.read().decode())
+        rows = raw.get("data", [])
+        if not rows:
+            return None
+        # Use latest row with both metrics present
+        for row in reversed(rows):
+            mcap = row.get("CapMrktCurUSD")
+            rcap = row.get("CapRealUSD")
+            if mcap is not None and rcap is not None:
+                mcap_f = float(mcap)
+                rcap_f = float(rcap)
+                if mcap_f > 0:
+                    return (mcap_f - rcap_f) / mcap_f
+        return None
+    except Exception:
+        return None
+
+
+def nupl_zone_signal(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """BUY BTC in NUPL fear zone (< 0.2), SELL in euphoria (> 0.7).
+
+    Primary: Real NUPL from Coin Metrics (MarketCap & RealizedCap).
+    Fallback: Skip signal if API unavailable (no proxy — NUPL needs real on-chain data).
+    Reference: Adamant Capital (2019) — NUPL zones predict cycle tops/bottoms.
+    """
+    signals: list[dict] = []
+
+    if "BTC-USD" not in data:
+        return signals
+
+    nupl = _fetch_nupl()
+    if nupl is None:
+        return signals  # No proxy fallback — NUPL requires real on-chain data
+
+    try:
+        df = data["BTC-USD"]
+        if len(df) < 30:
+            return signals
+
+        close = df["Close"]
+        high = df["High"]
+        low = df["Low"]
+        price = float(close.iloc[-1])
+        rsi_val = float(rsi(close, 14).iloc[-1])
+
+        # ── BUY zone: NUPL < 0.2 (fear / capitulation) ──
+        if nupl < 0.2:
+            entry, tp, sl = _atr_tp_sl(close, high, low, 4.0, 1.5)
+            rr = abs(tp - entry) / max(abs(entry - sl), 0.01)
+            if rr >= 1.3:
+                # Deeper fear = higher confidence
+                depth = max(0.0, 0.2 - nupl)
+                conf = min(0.85, 0.60 + depth * 3.0)
+
+                zone = "capitulation" if nupl < 0.0 else "fear"
+                signals.append({
+                    "strategy": "nupl_zone_signal",
+                    "symbol": "BTC-USD",
+                    "category": "crypto",
+                    "signal_type": "BUY",
+                    "entry_price": entry,
+                    "take_profit": tp,
+                    "stop_loss": sl,
+                    "confidence": round(conf, 2),
+                    "risk_reward": round(rr, 2),
+                    "reason": (
+                        f"NUPL {nupl:.3f} ({zone} zone < 0.2) — "
+                        f"market-wide unrealized loss = accumulation opportunity. "
+                        f"RSI {rsi_val:.0f}"
+                    ),
+                    "timeframe": "1d",
+                    "rsi_at_entry": round(rsi_val, 1),
+                    "extra": {
+                        "nupl": round(nupl, 4),
+                        "nupl_zone": zone,
+                        "data_source": "Coin Metrics Community API (real NUPL)",
+                        "source": "Adamant Capital (2019) — NUPL Cycle Zones",
+                    },
+                    "timestamp": _now_iso(),
+                })
+
+        # ── SELL zone: NUPL > 0.7 (euphoria / greed) ──
+        elif nupl > 0.7:
+            entry, tp, sl = _atr_tp_sl(close, high, low, 3.0, 1.5)
+            # Invert for SELL: tp below, sl above
+            tp_sell = round(price * 0.95, 2)
+            sl_sell = round(price * 1.03, 2)
+            rr = abs(price - tp_sell) / max(abs(sl_sell - price), 0.01)
+            if rr >= 1.0:
+                conf = min(0.80, 0.55 + (nupl - 0.7) * 3.0)
+
+                signals.append({
+                    "strategy": "nupl_zone_signal",
+                    "symbol": "BTC-USD",
+                    "category": "crypto",
+                    "signal_type": "SELL",
+                    "entry_price": _smart_round(price),
+                    "take_profit": tp_sell,
+                    "stop_loss": sl_sell,
+                    "confidence": round(conf, 2),
+                    "risk_reward": round(rr, 2),
+                    "reason": (
+                        f"NUPL {nupl:.3f} (euphoria zone > 0.7) — "
+                        f"extreme unrealized profit = distribution risk. "
+                        f"RSI {rsi_val:.0f}"
+                    ),
+                    "timeframe": "1d",
+                    "rsi_at_entry": round(rsi_val, 1),
+                    "extra": {
+                        "nupl": round(nupl, 4),
+                        "nupl_zone": "euphoria",
+                        "data_source": "Coin Metrics Community API (real NUPL)",
+                        "source": "Adamant Capital (2019) — NUPL Cycle Zones",
+                    },
+                    "timestamp": _now_iso(),
+                })
+
+    except Exception:
+        pass
+
+    return signals
+
+
+# =====================================================================
 # STRATEGY 35: Hash Ribbon Buy Signal (Miner Capitulation Recovery)
 # =====================================================================
 # 30-day hash rate MA crosses ABOVE 60-day MA after being below =
@@ -672,11 +822,101 @@ def fear_greed_extreme_dca(data: dict[str, pd.DataFrame],
 # Academic: After STH-SOPR at 0.96, BTC rallied 62% (Apr 2025 data).
 # =====================================================================
 
+def _fetch_sth_sopr() -> Optional[list[float]]:
+    """Fetch real STH-SOPR from Coin Metrics free community API.
+
+    Returns last 7 days of STH-SOPR values, or None on failure.
+    API: community-api.coinmetrics.io (no key needed).
+    """
+    url = (
+        "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics"
+        "?assets=btc&metrics=SOPRSth&frequency=1d&page_size=30"
+    )
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "AlphaEngine/1.0"})
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            raw = json.loads(resp.read().decode())
+        rows = raw.get("data", [])
+        if not rows:
+            return None
+        # Extract SOPRSth values — last 7 days
+        values = []
+        for row in rows[-7:]:
+            val = row.get("SOPRSth")
+            if val is not None:
+                values.append(float(val))
+        return values if values else None
+    except Exception:
+        return None
+
+
 def sopr_dip_buy_proxy(data: dict[str, pd.DataFrame]) -> list[dict]:
-    """BUY when price recovers above 30d SMA after dipping below it (SOPR proxy)."""
+    """BUY BTC when STH-SOPR < 0.98 (short-term holder capitulation).
+
+    Primary: Real STH-SOPR from Coin Metrics free API.
+    Fallback: SMA-based proxy if API is unavailable.
+    Reference: Renato Shirakashi (2019) — SOPR capitulation buy signal.
+    """
     signals: list[dict] = []
 
-    # SOPR proxy works for any crypto with 200d+ history — uses SMA as cost-basis proxy
+    # ── Try real STH-SOPR from Coin Metrics first ──
+    sth_sopr_values = _fetch_sth_sopr()
+    use_real_sopr = sth_sopr_values is not None and len(sth_sopr_values) >= 3
+
+    if use_real_sopr and "BTC-USD" in data:
+        try:
+            df = data["BTC-USD"]
+            if len(df) >= 30:
+                close = df["Close"]
+                high = df["High"]
+                low = df["Low"]
+                price = float(close.iloc[-1])
+                latest_sopr = sth_sopr_values[-1]
+                avg_sopr_7d = sum(sth_sopr_values) / len(sth_sopr_values)
+
+                # Signal: STH-SOPR < 0.98 = short-term holders selling at loss (capitulation)
+                if latest_sopr < 0.98:
+                    rsi_val = float(rsi(close, 14).iloc[-1])
+                    # Don't buy into extreme overbought
+                    if rsi_val <= 72:
+                        entry, tp, sl = _atr_tp_sl(close, high, low, 3.0, 1.5)
+                        rr = abs(tp - entry) / max(abs(entry - sl), 0.01)
+                        if rr >= 1.3:
+                            # Deeper capitulation = higher confidence
+                            depth = max(0.0, 0.98 - latest_sopr)  # e.g., 0.05 if SOPR=0.93
+                            conf = min(0.85, 0.60 + depth * 5.0)
+
+                            signals.append({
+                                "strategy": "sopr_dip_buy_proxy",
+                                "symbol": "BTC-USD",
+                                "category": "crypto",
+                                "signal_type": "BUY",
+                                "entry_price": entry,
+                                "take_profit": tp,
+                                "stop_loss": sl,
+                                "confidence": round(conf, 2),
+                                "risk_reward": round(rr, 2),
+                                "reason": (
+                                    f"STH-SOPR {latest_sopr:.3f} (< 0.98) — short-term holders "
+                                    f"selling at loss = capitulation. 7d avg SOPR {avg_sopr_7d:.3f}. "
+                                    f"RSI {rsi_val:.0f}"
+                                ),
+                                "timeframe": "1d",
+                                "rsi_at_entry": round(rsi_val, 1),
+                                "extra": {
+                                    "sth_sopr": round(latest_sopr, 4),
+                                    "sth_sopr_7d_avg": round(avg_sopr_7d, 4),
+                                    "data_source": "Coin Metrics Community API (real STH-SOPR)",
+                                    "source": "Shirakashi (2019) — SOPR Capitulation Buy Signal",
+                                },
+                                "timestamp": _now_iso(),
+                            })
+                # If real SOPR fetched, return whether or not signal triggered
+                return signals
+        except Exception:
+            pass  # Fall through to proxy
+
+    # ── Fallback: SMA-based SOPR proxy (old logic) ──
     for symbol in ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
                    "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD"]:
         if symbol not in data:
@@ -750,7 +990,7 @@ def sopr_dip_buy_proxy(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "confidence": round(conf, 2),
                 "risk_reward": round(rr, 2),
                 "reason": (
-                    f"SOPR proxy reset: dipped {max_dip*100:.1f}% below 30d SMA "
+                    f"SOPR proxy reset (fallback): dipped {max_dip*100:.1f}% below 30d SMA "
                     f"then recovered — uptrend intact (above 200d SMA). "
                     f"RSI {rsi_val:.0f}"
                 ),
@@ -761,6 +1001,7 @@ def sopr_dip_buy_proxy(data: dict[str, pd.DataFrame]) -> list[dict]:
                     "sma_30": _smart_round(sma30_val),
                     "sma_200": _smart_round(sma200_val),
                     "sopr_proxy": round(price / sma30_val, 3),
+                    "data_source": "SMA proxy (Coin Metrics API unavailable)",
                     "source": "Shirakashi (2019) — SOPR Reset Buy Signal",
                 },
                 "timestamp": _now_iso(),
@@ -1362,6 +1603,7 @@ def funding_rate_arbitrage(data: dict[str, pd.DataFrame]) -> list[dict]:
 
 ONCHAIN_STRATEGIES = {
     "mvrv_sma_proxy":           mvrv_sma_proxy,
+    "nupl_zone_signal":         nupl_zone_signal,
     "hash_ribbon_buy":          hash_ribbon_buy,
     "stablecoin_buying_power":  stablecoin_buying_power,
     "nvt_overvaluation":        nvt_overvaluation,

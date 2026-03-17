@@ -22,10 +22,14 @@ BASE_POSITION_SIZE = 100  # Base $100 per position (scaled by equity + volatilit
 LIQUIDATION_THRESHOLD = -0.95  # -95% of margin = liquidated at 20x
 MAX_RISK_PER_TRADE = 0.005  # 0.5% of equity risked per trade
 
-# Trailing stop parameters
+# Trailing stop parameters (static fallback when ATR not available)
 TRAILING_STOP_ACTIVATION = 0.008  # Activate at +0.8% spot (+16% at 20x)
 TRAILING_STOP_DISTANCE = 0.006    # Trail by 0.6% (12% buffer at 20x)
 MAX_STOP_DISTANCE_PCT = 0.015     # Tightened: 1.5% max stop (was 2%) = 30% max loss at 20x
+
+# ATR-based trailing stop multipliers (preferred when atr_at_entry available)
+ATR_TRAIL_MULT_20X = 0.5          # Trail distance = 0.5 * ATR (tighter for 20x leverage)
+ATR_ACTIVATION_MULT_20X = 0.3     # Activate trailing at 0.3 * ATR profit (spot terms)
 
 # Correlation groups — max 1 position per group (was 2, reduced to prevent correlated losses)
 CORRELATION_GROUPS = {
@@ -37,7 +41,7 @@ CORRELATION_GROUPS = {
     "infra": ["RENDER-USD", "RENDERUSDT", "FIL-USD", "FILUSDT", "FET-USD", "FETUSDT"],
 }
 MAX_PER_CORRELATION_GROUP = 1  # 1 per group — prevents correlated multi-loss events
-MIN_SCORE_20X = 55  # C+ grade minimum — need picks to actually track
+MIN_SCORE_20X = 68  # B grade minimum — data shows <68 loses at 20x leverage
 MAX_TOTAL_POSITIONS_20X = 4  # Tightened from 5 — cleaner book, focused conviction bets
 BLOCK_SHORTS_20X = True  # SHORT WR = 20.5% — death at leverage
 
@@ -257,15 +261,26 @@ def run_check():
             if "hwm_price" not in pos or current < pos.get("hwm_price", float("inf")):
                 pos["hwm_price"] = current
 
+        # Determine ATR-based or static trailing stop parameters
+        atr_trail_dist = pos.get("trailing_stop_atr_distance", 0)
+        if atr_trail_dist > 0 and pos.get("hwm_price", 0) > 0:
+            # ATR-based: convert price-space ATR distance to percentage, cap at MAX_STOP_DISTANCE_PCT
+            effective_trail_pct = min(atr_trail_dist / pos["hwm_price"], MAX_STOP_DISTANCE_PCT)
+            effective_activation = min(pos.get("atr_at_entry", 0) * ATR_ACTIVATION_MULT_20X / entry, TRAILING_STOP_ACTIVATION * 2) if entry > 0 else TRAILING_STOP_ACTIVATION
+        else:
+            # Fallback: static percentages
+            effective_trail_pct = TRAILING_STOP_DISTANCE
+            effective_activation = TRAILING_STOP_ACTIVATION
+
         # Activate trailing stop once we reach activation threshold
-        if spot_pnl_pct >= TRAILING_STOP_ACTIVATION:
+        if spot_pnl_pct >= effective_activation:
             hwm = pos["hwm_price"]
             if direction in ("LONG", "BUY"):
-                new_trail = hwm * (1 - TRAILING_STOP_DISTANCE)
+                new_trail = hwm * (1 - effective_trail_pct)
                 old_trail = pos.get("trailing_stop", 0)
                 pos["trailing_stop"] = max(old_trail, new_trail)  # Only move up
             else:
-                new_trail = hwm * (1 + TRAILING_STOP_DISTANCE)
+                new_trail = hwm * (1 + effective_trail_pct)
                 old_trail = pos.get("trailing_stop", float("inf"))
                 pos["trailing_stop"] = min(old_trail, new_trail)  # Only move down
 
@@ -483,7 +498,7 @@ def run_check():
         elif score >= 65:
             position_size *= 0.50   # 50% for low B (minimum 20x threshold)
         else:
-            position_size *= 0.25   # 25% safety net (shouldn't reach here with MIN_SCORE_20X=65)
+            position_size *= 0.25   # 25% safety net (shouldn't reach here with MIN_SCORE_20X=68)
 
         # Volatility-adjusted sizing: reduce exposure on high-vol assets
         # BTC: 1.0x, ETH: 0.85x, major alts: 0.7x, small/meme: 0.5x
@@ -502,12 +517,54 @@ def run_check():
         vol_mult = VOLATILITY_MULTIPLIERS.get(sym, VOLATILITY_MULTIPLIERS.get(normalize_symbol(sym), 0.5))
         position_size *= vol_mult
 
+        # === HRP-Based Position Sizing ===
+        # When 2+ positions are open, use Hierarchical Risk Parity (Lopez de Prado 2016)
+        # to adjust position sizes based on correlation-aware clustering of strategies.
+        # HRP weight * num_positions normalizes so that the sum of weights ~ 1.0 per slot.
+        # Falls back to equal weight if HRP fails (missing data, scipy unavailable, etc.)
+        try:
+            open_strategies = [p.get("strategy", "") for p in portfolio["positions"].values()]
+            all_strategies = list(set(open_strategies + [strategy]))
+            if len(all_strategies) >= 2:
+                import sys as _sys
+                _hrp_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "battleground")
+                if _hrp_dir not in _sys.path:
+                    _sys.path.insert(0, _hrp_dir)
+                from hrp_allocation import compute_hrp_weights
+                hrp_weights = compute_hrp_weights(all_strategies, total_risk_budget=1.0)
+                hrp_w = hrp_weights.get(strategy, 1.0 / len(all_strategies))
+                hrp_scale = hrp_w * len(all_strategies)  # Re-scale: equal weight = 1.0x
+                hrp_scale = max(0.25, min(hrp_scale, 3.0))  # Clamp to [0.25x, 3.0x]
+                position_size *= hrp_scale
+                print(f"  [HRP] {sym} weight={hrp_w:.3f} scale={hrp_scale:.2f}x ({len(all_strategies)} strategies)")
+        except Exception as _hrp_err:
+            pass  # HRP unavailable — keep equal-weight position size
+
+        # === Drawdown-Based Continuous Position Scaling ===
+        # Linear reduction from 100% at 2% DD to 25% at 5%+ DD (replaces binary pause
+        # with proportional scaling; the 24h circuit breaker remains as final backstop)
+        high_water_mark = max(
+            portfolio.get("starting_balance", 10000),
+            max((s.get("equity", 0) for s in portfolio.get("snapshots", [{}])), default=portfolio.get("starting_balance", 10000)),
+        )
+        dd = 1 - (equity / high_water_mark) if high_water_mark > 0 else 0
+        if dd > 0.02:
+            dd_scale = max(0.25, 1.0 - (dd / 0.05))
+            position_size *= dd_scale
+            print(f"  [DD SCALE] drawdown={dd:.2%} high_water={high_water_mark:.2f} scale={dd_scale:.2f}x")
+
         position_size = max(10, round(position_size, 2))  # Min $10
 
         # Update correlation group count
         for grp, syms in CORRELATION_GROUPS.items():
             if sym in syms:
                 group_counts[grp] = group_counts.get(grp, 0) + 1
+
+        # Extract ATR for volatility-adjusted trailing stops
+        atr_at_entry = float(pick.get("atr_at_entry") or 0)
+        trailing_stop_atr = 0.0
+        if atr_at_entry > 0:
+            trailing_stop_atr = atr_at_entry * ATR_TRAIL_MULT_20X
 
         portfolio["positions"][pos_key] = {
             "symbol": sym,
@@ -525,6 +582,8 @@ def run_check():
             "hwm_price": entry,
             "trailing_stop": 0,
             "high_water_mark_pnl": 0,
+            "atr_at_entry": atr_at_entry,
+            "trailing_stop_atr_distance": trailing_stop_atr,
         }
         portfolio["stats"]["total_trades"] += 1
         print(f"  NEW POSITION: {sym} {direction} entry={entry:.6f} tp={tp:.6f} sl={sl:.6f} score={score:.0f}")

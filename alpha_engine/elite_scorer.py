@@ -202,10 +202,11 @@ def compute_elite_score(
     score += max(0, fwd_pts)
 
     # =========================================================================
-    # 3. Confluence bonus (0-15 points)
-    #    Multiple strategies agreeing on the same symbol/direction.
-    #    Graduated scale: 2→8, 3→12, 4→14, 5+→15
-    #    Diversity bonus: mixed strategy types (TA + statistical + structural)
+    # 3. Confluence bonus (0-8 points) — REDUCED from 0-15
+    #    Only 6/342 closed picks had confluence (1.8% of data).
+    #    Those 6 had 33% WR vs 37% solo — no evidence confluence helps.
+    #    Kept as small bonus pending more data; diversity bonus still applies.
+    #    Graduated scale: 2→4, 3→6, 4→7, 5+→8
     # =========================================================================
     confluence = pick.get("confluence_score", 0) or 0
     confluence_strategies = pick.get("confluence_strategies", [])
@@ -214,19 +215,19 @@ def compute_elite_score(
 
     confl_pts = 0.0
     if n_strategies >= 5:
-        confl_pts = 15
+        confl_pts = 8
     elif n_strategies >= 4:
-        confl_pts = 14
+        confl_pts = 7
     elif n_strategies >= 3:
-        confl_pts = 12
+        confl_pts = 6
     elif n_strategies >= 2:
-        confl_pts = 8
+        confl_pts = 4
     elif convergence >= 2:
-        confl_pts = 8
+        confl_pts = 4
     elif convergence >= 1:
-        confl_pts = 5
+        confl_pts = 2
     elif confluence > 1.0:
-        confl_pts = 3
+        confl_pts = 1
 
     # Strategy type diversity bonus: +2 if mix of different categories
     # (e.g., TA + statistical arb + regime + structural = more robust signal)
@@ -245,9 +246,9 @@ def compute_elite_score(
                 if any(kw in sn for kw in keywords):
                     strategy_types.add(t)
         if len(strategy_types) >= 3:
-            confl_pts = min(15, confl_pts + 3)
+            confl_pts = min(8, confl_pts + 2)
         elif len(strategy_types) >= 2:
-            confl_pts = min(15, confl_pts + 1)
+            confl_pts = min(8, confl_pts + 1)
 
     breakdown["confluence"] = round(confl_pts, 1)
     score += confl_pts

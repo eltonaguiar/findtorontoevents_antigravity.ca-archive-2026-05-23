@@ -80,6 +80,24 @@ from config import (
 from position_sizing import annotate_signal_with_kelly, get_position_size
 from elite_scorer import enrich_picks_with_elite_score
 
+# --- Gate modules (Tasks 1-3: VPIN, Cooldown, Deflated Sharpe) ---
+try:
+    from vpin_detector import calculate_vpin
+except ImportError:
+    calculate_vpin = None
+
+try:
+    from enhanced_strategies import should_skip_due_to_losses
+except ImportError:
+    should_skip_due_to_losses = None
+
+try:
+    from deflated_sharpe import returns_stats, sharpe_variance, deflated_sharpe_ratio
+except ImportError:
+    returns_stats = None
+    sharpe_variance = None
+    deflated_sharpe_ratio = None
+
 # ---------------------------------------------------------------------------
 # File paths (JSON -- persisted in git)
 # ---------------------------------------------------------------------------
@@ -998,6 +1016,62 @@ def run_generation():
     db.close()
     print(f"  After ML filter: {len(ranked)}")
 
+    # --- Pre-compute VPIN cache for gate (Task 1) ---
+    _vpin_cache: dict[str, float] = {}
+    if calculate_vpin is not None:
+        for _sym, _df in data.items():
+            try:
+                _c = _df.get("Close", _df.get("close"))
+                _o = _df.get("Open", _df.get("open"))
+                _h = _df.get("High", _df.get("high"))
+                _l = _df.get("Low", _df.get("low"))
+                _v = _df.get("Volume", _df.get("volume"))
+                if _c is None or _o is None or _h is None or _l is None or _v is None:
+                    continue
+                _vpin_series = calculate_vpin(_c, _o, _h, _l, _v)
+                _last_vpin = _vpin_series.dropna()
+                if len(_last_vpin) > 0:
+                    _vpin_cache[_sym] = float(_last_vpin.iloc[-1])
+            except Exception:
+                continue
+        if _vpin_cache:
+            print(f"  [VPIN] Computed VPIN for {len(_vpin_cache)} symbols")
+
+    # --- Pre-load closed picks for cooldown gate (Task 2) ---
+    # `closed` is already loaded above (line ~974); reuse it for cooldown checks.
+
+    # --- Pre-compute DSR cache for deflated Sharpe gate (Task 3) ---
+    _dsr_cache: dict[str, float] = {}  # strategy_name -> DSR probability
+    if returns_stats is not None and sharpe_variance is not None and deflated_sharpe_ratio is not None:
+        _all_strat_names = set(s.get("strategy", "") for s in ranked)
+        _nb_trials = max(len(_all_strat_names), 1)
+        for _strat_name in _all_strat_names:
+            try:
+                # Gather per-trade returns for this strategy from closed picks
+                _strat_returns = []
+                for _cp in closed:
+                    if _cp.get("strategy") == _strat_name and isinstance(_cp.get("pnl_pct"), (int, float)):
+                        _strat_returns.append(float(_cp["pnl_pct"]) / 100.0)
+                if len(_strat_returns) < 20:
+                    continue  # Not enough trades for DSR
+                _stats = returns_stats(_strat_returns)
+                _sr = _stats["mean"] / max(math.sqrt(_stats["variance"]), 1e-12)
+                _sr_var = sharpe_variance(_sr, len(_strat_returns),
+                                          _stats["skewness"], _stats["kurtosis"])
+                _dsr = deflated_sharpe_ratio(
+                    estimated_sharpe=_sr,
+                    sr_variance=_sr_var,
+                    nb_trials=_nb_trials,
+                    backtest_horizon=len(_strat_returns),
+                    skew=_stats["skewness"],
+                    kurtosis=_stats["kurtosis"],
+                )
+                _dsr_cache[_strat_name] = _dsr
+            except Exception:
+                continue
+        if _dsr_cache:
+            print(f"  [DSR] Computed Deflated Sharpe for {len(_dsr_cache)} strategies")
+
     # Open new picks (respecting limits)
     # Exclude informational-only picks (e.g. insider_filing_scanner with $0 entry)
     # from the cap — they consume slots but aren't real trades.
@@ -1151,6 +1225,52 @@ def run_generation():
             print(f"  [MEME SHORT GATE] BLOCK {signal['symbol']} {strategy} "
                   f"(meme SHORT WR=25% — blocking meme shorts)")
             continue
+
+        # --- Gate 5: VPIN Toxicity Gate (Task 1) ---
+        try:
+            if calculate_vpin is not None:
+                _sym_vpin = _vpin_cache.get(signal["symbol"])
+                if _sym_vpin is not None and _sym_vpin > 0.55:
+                    print(f"  [VPIN GATE] VPIN toxicity gate: {signal['symbol']} "
+                          f"VPIN={_sym_vpin:.2f} > 0.55, suppressing")
+                    continue
+        except Exception as _vpin_err:
+            pass  # VPIN failure must not block picks
+
+        # --- Gate 6: Consecutive-Loss Cooldown (Task 2) ---
+        try:
+            if should_skip_due_to_losses is not None:
+                if should_skip_due_to_losses(signal["symbol"], strategy, closed, max_consecutive=2):
+                    # Count consecutive losses for log message
+                    _matching = [p for p in closed
+                                 if p.get("symbol") == signal["symbol"]
+                                 and p.get("strategy") == strategy]
+                    _n_consec = 0
+                    for _mp in _matching:
+                        if _mp.get("result") == "loss":
+                            _n_consec += 1
+                        else:
+                            break
+                    print(f"  [COOLDOWN GATE] Cooldown gate: {signal['symbol']} {strategy} "
+                          f"has {_n_consec} consecutive losses, cooling down")
+                    continue
+        except Exception as _cool_err:
+            pass  # Cooldown failure must not block picks
+
+        # --- Gate 7: Deflated Sharpe Penalty (Task 3) ---
+        # Does NOT block — penalizes elite_score by 15 if Sharpe not significant
+        try:
+            if deflated_sharpe_ratio is not None and strategy in _dsr_cache:
+                _dsr_val = _dsr_cache[strategy]
+                if _dsr_val < 0.95:
+                    # Strategy has >= 20 trades but DSR says Sharpe not significant
+                    _prev_score = signal.get("elite_score")
+                    if isinstance(_prev_score, (int, float)):
+                        signal["elite_score"] = _prev_score - 15
+                    print(f"  [DSR GATE] DSR penalty: {strategy} Sharpe not significant "
+                          f"after multiple testing correction (DSR={_dsr_val:.3f}), -15 score")
+        except Exception as _dsr_err:
+            pass  # DSR failure must not block picks
 
         pick = {
             "id": f"{signal['strategy']}::{signal['symbol']}::{_now_date()}",

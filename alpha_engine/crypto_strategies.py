@@ -4095,3 +4095,10 @@ try:
     CRYPTO_STRATEGIES.update(ENHANCED_STRATEGIES)
 except ImportError:
     pass
+
+# Merge TVL momentum strategy (DefiLlama capital flow signals — TVL-price divergence)
+try:
+    from tvl_momentum_strategy import TVL_MOMENTUM_STRATEGIES
+    CRYPTO_STRATEGIES.update(TVL_MOMENTUM_STRATEGIES)
+except ImportError:
+    pass
