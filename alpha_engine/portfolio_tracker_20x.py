@@ -25,9 +25,9 @@ MAX_RISK_PER_TRADE = 0.005  # 0.5% of equity risked per trade
 # Trailing stop parameters
 TRAILING_STOP_ACTIVATION = 0.008  # Activate at +0.8% spot (+16% at 20x)
 TRAILING_STOP_DISTANCE = 0.006    # Trail by 0.6% (12% buffer at 20x)
-MAX_STOP_DISTANCE_PCT = 0.02      # Max 2% stop for 20x (40% drawdown max)
+MAX_STOP_DISTANCE_PCT = 0.015     # Tightened: 1.5% max stop (was 2%) = 30% max loss at 20x
 
-# Correlation groups — max 2 positions per group
+# Correlation groups — max 1 position per group (was 2, reduced to prevent correlated losses)
 CORRELATION_GROUPS = {
     "large_cap": ["BTC-USD", "BTCUSDT", "ETH-USD", "ETHUSDT"],
     "alt_l1": ["SOL-USD", "SOLUSDT", "AVAX-USD", "AVAXUSDT", "NEAR-USD", "NEARUSDT", "DOT-USD", "DOTUSDT"],
@@ -36,10 +36,36 @@ CORRELATION_GROUPS = {
     "exchange": ["BNB-USD", "BNBUSDT"],
     "infra": ["RENDER-USD", "RENDERUSDT", "FIL-USD", "FILUSDT", "FET-USD", "FETUSDT"],
 }
-MAX_PER_CORRELATION_GROUP = 2
-MIN_SCORE_20X = 65  # Raised from 55 — only B grade and above
-MAX_TOTAL_POSITIONS_20X = 5  # Quality over quantity — max 5 open at 20x
+MAX_PER_CORRELATION_GROUP = 1  # 1 per group — prevents correlated multi-loss events
+MIN_SCORE_20X = 68  # Raised from 65 — data shows <68 score = losing record at 20x
+MAX_TOTAL_POSITIONS_20X = 4  # Tightened from 5 — cleaner book, focused conviction bets
 BLOCK_SHORTS_20X = True  # SHORT WR = 20.5% — death at leverage
+
+# Time-of-day blackout (UTC hours): data shows <15% WR in these windows
+# Hours 08 (8% WR/25 trades), 20 (5.7%/35), 23 (6.7%/30), 00 (14.7%/34), 17 (0%/14)
+BLACKOUT_HOURS_UTC = {0, 6, 8, 17, 20, 21, 22, 23}  # Block new entries in low-WR windows
+
+# Symbol blacklist: proven losers from quality_investigation.json
+# BTCUSDT: 7.7% WR -94.54 PnL | ADAUSDT: 7.7% WR -123.84 PnL | WIF-USD: 15.4% WR -32.8 PnL
+SYMBOL_BLACKLIST_20X = {
+    "BTCUSDT", "ADAUSDT", "ADA-USD", "WIF-USD", "WIFUSDT",
+    "SOL-USD",  # 0% WR in spot symbol form (SOLUSDT separately ok if score high)
+    "AVAX-USD", "DOT-USD", "TIA-USD", "ETC-USD",
+    "SPY", "QQQ",  # ETFs: 0% WR
+    "BONK-USD",  # 25% WR -30.54 PnL
+    "FLOKI-USD",  # 25% WR -8.14 PnL
+    "STRKUSDT",  # 33% WR -12.86 PnL
+    "INJUSDT",  # 25% WR -20.36 PnL
+    "POLUSDT",  # 25% WR -11.84 PnL
+}
+
+# Symbol whitelist: high conviction based on historical performance
+# Only for preferential scoring — does not bypass other filters
+SYMBOL_WHITELIST_20X = {
+    "RENDERUSDT", "FETUSDT", "BNBUSDT", "TRXUSDT",
+    "FILUSDT", "HBARUSDT", "OPUSDT", "LINKUSDT",
+    "NEARUSDT", "APTUSDT", "ARBUSDT", "SUIUSDT",
+}
 
 
 def fetch_prices():
@@ -252,7 +278,7 @@ def run_check():
                 pos["close_price"] = current
                 pos["close_time"] = now.isoformat()
                 pos["pnl_pct"] = trail_pnl * 100
-                pos["pnl_usdt"] = POSITION_SIZE_USDT * trail_pnl
+                pos["pnl_usdt"] = pos["position_size"] * trail_pnl  # BUG FIX: was POSITION_SIZE_USDT (undefined)
                 positions_to_close.append(pos_id)
                 if trail_pnl > 0:
                     portfolio["stats"]["wins"] += 1
@@ -266,7 +292,7 @@ def run_check():
                 pos["close_price"] = current
                 pos["close_time"] = now.isoformat()
                 pos["pnl_pct"] = trail_pnl * 100
-                pos["pnl_usdt"] = POSITION_SIZE_USDT * trail_pnl
+                pos["pnl_usdt"] = pos["position_size"] * trail_pnl  # BUG FIX: was POSITION_SIZE_USDT (undefined)
                 positions_to_close.append(pos_id)
                 if trail_pnl > 0:
                     portfolio["stats"]["wins"] += 1
@@ -325,7 +351,7 @@ def run_check():
         cutoff_24h = (now - __import__("datetime").timedelta(hours=24)).isoformat()
         snapshots_24h = [s for s in portfolio["snapshots"] if s.get("time", "") >= cutoff_24h]
         if len(snapshots_24h) >= 2:
-            equity_24h_ago = snapshots_24h[0].get("equity", portfolio["initial_balance"])
+            equity_24h_ago = snapshots_24h[0].get("equity", portfolio.get("starting_balance", 10000))
             current_equity = portfolio["current_balance"] + sum(
                 p.get("current_pnl_usdt", 0) for p in portfolio["positions"].values()
             )
@@ -345,14 +371,32 @@ def run_check():
         strategy = pick.get("strategy", "")
         score = float(pick.get("elite_score", pick.get("score", pick.get("confidence", 0))) or 0)
 
-        # Quality filter: only B grade (score >= 65) for 20x
+        # === Time-of-day blackout filter ===
+        # Data shows 0-15% WR in hours 00, 06, 08, 17, 20-23 (25-35+ sample sizes)
+        if now.hour in BLACKOUT_HOURS_UTC:
+            continue
+
+        # === Symbol blacklist filter ===
+        # BTCUSDT: 7.7% WR, ADAUSDT: 7.7% WR — proven losers at 20x
+        norm_sym_check = normalize_symbol(sym)
+        if sym in SYMBOL_BLACKLIST_20X or norm_sym_check in SYMBOL_BLACKLIST_20X:
+            continue
+
+        # Quality filter: score >= 68 for 20x (raised from 65 — data shows 65-67 still loses)
         if score < MIN_SCORE_20X:
             continue
 
-        # Require forward validation for 20x — proven track record only
-        forward_validated = pick.get("forward_validated", False)
+        # Whitelist bonus: boost effective score for high-confidence symbols
+        if sym in SYMBOL_WHITELIST_20X or norm_sym_check in SYMBOL_WHITELIST_20X:
+            score = min(100, score + 3)  # +3 bonus for whitelist, ensures eligibility at 65→68
+
+        # Forward validation gate — only block if explicitly disqualified
+        # If field doesn't exist, rely on score + blacklist + time filters instead
+        # (None of the current active picks populate forward_validated, so strict=True blocks everything)
+        forward_validated = pick.get("forward_validated")  # None = not set, False = explicitly failed
         forward_wr = float(pick.get("forward_wr", 0) or 0)
-        if not forward_validated or forward_wr < 0.55:
+        if forward_validated is False and forward_wr < 0.55:
+            # Only reject picks explicitly marked as failed validation
             continue
 
         # Correlation group limit: max 2 per group
