@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "timestamp": "2026-03-17T09:49:53.464612+00:00",
+    "timestamp": "2026-03-17T12:52:32.621853+00:00",
     "total_mutations": 5,
     "total_picks": 2,
     "mutations_triggered": 2,
@@ -11,54 +11,54 @@
   },
   "picks": [
     {
-      "strategy": "rapid_trend_only_mut",
-      "symbol": "WIFUSDT",
-      "signal_type": "BUY",
-      "direction": "BUY",
-      "entry_price": 0.189,
-      "take_profit": 0.197745,
-      "stop_loss": 0.182441,
-      "confidence": 0.5537,
+      "strategy": "rapid_momentum_filter_mut",
+      "symbol": "OPUSDT",
+      "signal_type": "SELL",
+      "direction": "SELL",
+      "entry_price": 0.1337,
+      "take_profit": 0.130682,
+      "stop_loss": 0.135963,
+      "confidence": 0.8,
       "risk_reward": 1.33,
-      "reason": "RapidFire trend-only: BUY with 200-EMA trend, price above EMA200=$0.1772 (6.68% distance) \u2014 no counter-trend trades",
-      "timestamp": "2026-03-17T09:49:53.442883+00:00",
+      "reason": "RapidFire MACD-confirmed: SELL, histogram=-0.000433 (accelerating) \u2014 momentum confirmed",
+      "timestamp": "2026-03-17T12:52:32.605188+00:00",
       "category": "crypto",
       "source_system": "genome",
       "trust_tier": "SANDBOX",
       "trust_weight": 0.3,
       "parent_system": "rapid_fire",
-      "mutation_type": "trend_filter",
-      "ema_200": 0.177158,
-      "trend_distance": 0.0668,
+      "mutation_type": "momentum_filter",
+      "macd_histogram": -0.00043301,
+      "histogram_accelerating": true,
       "timeframe": "1h"
     },
     {
       "strategy": "rapid_rsi_filter_mut",
-      "symbol": "WIFUSDT",
-      "signal_type": "BUY",
-      "direction": "BUY",
-      "entry_price": 0.189,
-      "take_profit": 0.197745,
-      "stop_loss": 0.182441,
-      "confidence": 0.4527,
+      "symbol": "OPUSDT",
+      "signal_type": "SELL",
+      "direction": "SELL",
+      "entry_price": 0.1337,
+      "take_profit": 0.130682,
+      "stop_loss": 0.135963,
+      "confidence": 0.4943,
       "risk_reward": 1.33,
-      "reason": "RapidFire RSI-filtered: BUY, RSI=58.1 (<60 room to run) \u2014 not chasing extremes",
-      "timestamp": "2026-03-17T09:49:53.464591+00:00",
+      "reason": "RapidFire RSI-filtered: SELL, RSI=48.1 (>40 room to fall) \u2014 not chasing extremes",
+      "timestamp": "2026-03-17T12:52:32.620436+00:00",
       "category": "crypto",
       "source_system": "genome",
       "trust_tier": "SANDBOX",
       "trust_weight": 0.3,
       "parent_system": "rapid_fire",
       "mutation_type": "rsi_filter",
-      "rsi_14": 58.1,
+      "rsi_14": 48.1,
       "timeframe": "1h"
     }
   ],
   "mutations_triggered": [
     {
-      "strategy": "rapid_trend_only_mut",
+      "strategy": "rapid_momentum_filter_mut",
       "parent": "rapid_fire",
-      "mutation": "trend_filter",
+      "mutation": "momentum_filter",
       "picks": 1
     },
     {
@@ -69,7 +69,7 @@
     }
   ],
   "mutations_silent": [
-    "rapid_momentum_filter_mut",
+    "rapid_trend_only_mut",
     "rapid_volume_gate_mut",
     "rapid_top10_only_mut"
   ]
