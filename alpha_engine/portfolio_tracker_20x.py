@@ -38,6 +38,8 @@ CORRELATION_GROUPS = {
 }
 MAX_PER_CORRELATION_GROUP = 2
 MIN_SCORE_20X = 65  # Raised from 55 — only B grade and above
+MAX_TOTAL_POSITIONS_20X = 5  # Quality over quantity — max 5 open at 20x
+BLOCK_SHORTS_20X = True  # SHORT WR = 20.5% — death at leverage
 
 
 def fetch_prices():
@@ -373,10 +375,25 @@ def run_check():
         if norm_base in existing_syms:
             continue
 
+        # Max total positions cap for 20x — quality over quantity
+        if len(portfolio["positions"]) >= MAX_TOTAL_POSITIONS_20X:
+            break
+
         entry = float(pick.get("entry_price", 0) or 0)
         tp = float(pick.get("take_profit", 0) or 0)
         sl = float(pick.get("stop_loss", 0) or 0)
         direction = str(pick.get("direction", pick.get("signal_type", "LONG"))).upper()
+
+        # Block SHORTs at 20x — 20.5% WR = guaranteed loss at leverage
+        if BLOCK_SHORTS_20X and direction in ("SHORT", "SELL"):
+            continue
+
+        # Regime direction filter — don't take LONGs when market is against them
+        regime = pick.get("market_regime", "")
+        long_wr_live = float(pick.get("long_wr_live", 0.5) or 0.5)
+        if direction in ("LONG", "BUY") and long_wr_live < 0.45:
+            print(f"  [REGIME GATE] SKIP {sym}: LONG WR {long_wr_live:.0%} < 45% in current regime")
+            continue
 
         if entry <= 0:
             continue
