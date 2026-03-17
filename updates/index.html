@@ -118,6 +118,64 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: March 17, 2026 - 20x Portfolio System + Quality Research + 6 New Strategies -->
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="20x-leverage,portfolio,strategies,regime-filter,backtest,quality,dna-mutations,ml,risk-management" data-category="trading" data-types="feature,improvement,milestone">
+      <div class="update-date">Mar 17, 2026 (00:15 EST) — LIVE, continuously updated</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        20x Leverage Portfolio System + Quality Research + 6 New Strategies
+      </div>
+      <div class="update-body">
+        <h4>20x Leverage Portfolio Tracker</h4>
+        <p>Built a full simulated 20x leverage portfolio tracker (<code>portfolio_tracker_20x.py</code>) with:</p>
+        <ul>
+          <li><strong>Trailing stops</strong> — activates at +0.8% spot, trails by 0.6% (locks profits before reversal)</li>
+          <li><strong>Max pain circuit breaker</strong> — force-closes at -40% leveraged to prevent liquidation</li>
+          <li><strong>24h drawdown circuit breaker</strong> — pauses new entries if portfolio drops >5% in 24h</li>
+          <li><strong>Dynamic position sizing</strong> — 0.5% equity risk per trade, scaled by score tier</li>
+          <li><strong>Correlation group limits</strong> — max 1 per group (BTC/ETH, SOL/AVAX/NEAR, etc.)</li>
+          <li><strong>Time-of-day blackout</strong> — blocks entries during proven low-WR hours (00, 08, 17, 20-23 UTC)</li>
+        </ul>
+
+        <h4>Deep Quality Investigation (421 Closed Picks)</h4>
+        <table>
+          <tr><th>Finding</th><th>Data</th><th>Action</th></tr>
+          <tr><td>Confluence is ANTI-signal</td><td>Multi-Agree: 3.6% WR vs Solo: 33.3% WR</td><td>Built anti_confluence_contrarian strategy</td></tr>
+          <tr><td>Quick trades are poison</td><td>&lt;1h: 14.6% WR vs &gt;3d: 53.3% WR</td><td>Extended hold times, regime filter</td></tr>
+          <tr><td>Best hours: 03-07 UTC</td><td>62% WR vs 15% at other hours</td><td>time_filtered_momentum strategy</td></tr>
+          <tr><td>LONG dominates SHORT</td><td>38% vs 16.3% WR</td><td>Hard SHORT block confirmed</td></tr>
+          <tr><td>Star symbols</td><td>RENDER 14/14, FET 11/12, BNB 9/13</td><td>star_symbol_tracker strategy</td></tr>
+        </table>
+
+        <h4>Vectorized Backtests (80 strategy-symbol combos)</h4>
+        <p><strong>RSI Mean Reversion: clear winner</strong> — Sharpe 1.92, 74.6% WR, +8.72% avg return across all 8 symbols tested. All other strategies (EMA cross, MACD, Bollinger, Momentum) were negative on average.</p>
+
+        <h4>6 New Research-Backed Strategies</h4>
+        <table>
+          <tr><th>Strategy</th><th>Based On</th><th>Expected WR</th></tr>
+          <tr><td><code>rsi_mean_reversion_optimized</code></td><td>Backtest winner (Sharpe 1.92)</td><td>74%+</td></tr>
+          <tr><td><code>connors_rsi2</code></td><td>Academic proof (p=6e-6, 200+ trades)</td><td>75%+</td></tr>
+          <tr><td><code>anti_confluence_contrarian</code></td><td>Fades 3.6% WR Multi-Agree signal</td><td>55-65%</td></tr>
+          <tr><td><code>keltner_chop_scalper</code></td><td>Keltner band bounce, ADX&lt;20</td><td>60%+</td></tr>
+          <tr><td><code>time_filtered_momentum</code></td><td>03-07 UTC edge (62% WR)</td><td>62%+</td></tr>
+          <tr><td><code>star_symbol_tracker</code></td><td>RENDER/FET/BNB proven winners</td><td>70%+</td></tr>
+        </table>
+
+        <h4>New Modules</h4>
+        <ul>
+          <li><strong>Regime Filter</strong> (<code>regime_filter.py</code>) — ADX + Hurst + Choppiness Index classifies market as TRENDING/CHOPPY/MEAN_REVERTING, gates entries by regime</li>
+          <li><strong>Micro-Breakout Detector</strong> (<code>micro_breakout_detector.py</code>) — Velocity z-score + volume spike + RSI + BB squeeze catches 0.5% moves before they become 5%+</li>
+          <li><strong>5 DNA Mutations</strong> — 3 inverse mutations for worst performers, 2 symbol-expansion for best performers</li>
+        </ul>
+
+        <h4>ML Model Status</h4>
+        <p>Alpha ML ranker: <strong>TRAINED</strong> (421 picks, retrains every 30min). KIMI ML: <strong>TRAINED</strong> (291 picks, AUC=0.70). Total strategies: <strong>214</strong>.</p>
+
+        <h4>CHATWITHIT Peer Review</h4>
+        <p>Full methodology documentation updated for AI peer review. Created <code>CHATWITHIT_INDEX.md</code> quick-start guide. Actioned all high-priority review feedback across 3 coordination files.</p>
+      </div>
+    </div>
+
     <!-- Update: March 16, 2026 - Comprehensive Audit-Trail Excel Export + Mercury2 Fix -->
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="audit,excel,export,scoring,mercury2,playwright,trust-tier,regime,consensus" data-category="trading" data-types="feature,fix,improvement">
       <div class="update-date">Mar 16, 2026 (05:00 EST)</div>

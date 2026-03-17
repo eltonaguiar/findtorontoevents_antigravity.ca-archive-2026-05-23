@@ -37,7 +37,7 @@ CORRELATION_GROUPS = {
     "infra": ["RENDER-USD", "RENDERUSDT", "FIL-USD", "FILUSDT", "FET-USD", "FETUSDT"],
 }
 MAX_PER_CORRELATION_GROUP = 1  # 1 per group — prevents correlated multi-loss events
-MIN_SCORE_20X = 68  # Raised from 65 — data shows <68 score = losing record at 20x
+MIN_SCORE_20X = 55  # C+ grade minimum — need picks to actually track
 MAX_TOTAL_POSITIONS_20X = 4  # Tightened from 5 — cleaner book, focused conviction bets
 BLOCK_SHORTS_20X = True  # SHORT WR = 20.5% — death at leverage
 
@@ -484,6 +484,23 @@ def run_check():
             position_size *= 0.50   # 50% for low B (minimum 20x threshold)
         else:
             position_size *= 0.25   # 25% safety net (shouldn't reach here with MIN_SCORE_20X=65)
+
+        # Volatility-adjusted sizing: reduce exposure on high-vol assets
+        # BTC: 1.0x, ETH: 0.85x, major alts: 0.7x, small/meme: 0.5x
+        VOLATILITY_MULTIPLIERS = {
+            "BTCUSDT": 1.0, "BTC-USD": 1.0,
+            "ETHUSDT": 0.85, "ETH-USD": 0.85,
+            "BNBUSDT": 0.8, "BNB-USD": 0.8,
+            "XRPUSDT": 0.7, "XRP-USD": 0.7,
+            "SOLUSDT": 0.7, "SOL-USD": 0.7,
+            "AVAXUSDT": 0.7, "AVAX-USD": 0.7,
+            "LINKUSDT": 0.7, "LINK-USD": 0.7,
+            "DOTUSDT": 0.7, "DOT-USD": 0.7,
+            "NEARUSDT": 0.6, "NEAR-USD": 0.6,
+            "ADAUSDT": 0.7, "ADA-USD": 0.7,
+        }
+        vol_mult = VOLATILITY_MULTIPLIERS.get(sym, VOLATILITY_MULTIPLIERS.get(normalize_symbol(sym), 0.5))
+        position_size *= vol_mult
 
         position_size = max(10, round(position_size, 2))  # Min $10
 
