@@ -2,16 +2,18 @@
 """
 ALPHA_ENGINE -- Elite Scorer
 ==============================
-Computes a composite quality score (0-100) for each pick that combines:
-  - ML ranker probability (0-25 pts)
-  - Forward-validated win rate (0-25 pts)
+Computes a composite quality score (0-110) for each pick that combines:
+  - ML ranker probability (0-35 pts)
+  - Forward-validated win rate (0-30 pts)
   - Strategy confluence (0-15 pts)
-  - Risk:Reward ratio (0-10 pts)
-  - Monte Carlo validation (0-15 pts)
-  - Volume confirmation (0-5 pts)
-  - Regime compatibility (0-5 pts)
+  - Position performance (0-10 pts)
+  - Risk:Reward ratio (0-5 pts)
+  - Monte Carlo validation (0-5 pts)
+  - Leverage Safety: 10 pts (NEW — tight stops + low vol + high ML = safer for 20x)
+  - Volume confirmation (0 pts — removed)
+  - Regime compatibility (0 pts — removed)
 
-Top picks (90+) should be genuinely elite: proven strategy, high confluence,
+Top picks (95+) should be genuinely elite: proven strategy, high confluence,
 strong R:R, statistically validated by Monte Carlo simulation.
 
 Usage:
@@ -83,24 +85,25 @@ def compute_elite_score(
     """
     Compute elite quality score for a pick.
 
-    Score 0-100. Weights calibrated from score-vs-PnL audit (2026-03-16):
+    Score 0-110. Weights calibrated from score-vs-PnL audit (2026-03-16):
       - ml_score and forward_wr are the only components that meaningfully
         separate winners from losers (+3.23 and +1.74 pts respectively)
       - regime and volume showed near-zero predictive signal
       - risk_reward showed +0.23 (weak)
 
-    Component weights (data-driven, total=100):
-      ML Score:     35 pts (best predictor — unchanged)
-      Forward WR:   30 pts (second best — unchanged)
-      Confluence:   15 pts (unchanged — agreement count ≥3 = 87% WR)
-      Position:     10 pts (NEW — current unrealized PnL + TP progress)
-      Risk:Reward:   5 pts (unchanged — near-zero signal)
-      Monte Carlo:   5 pts (was 10 — weak, fund position component)
-      Volume:        0 pts (was 3 — near-useless, removed)
-      Regime:        0 pts (was 2 — was constant = zero signal, removed)
+    Component weights (data-driven, total=110):
+      ML Score:        35 pts (best predictor — calibrated for 20x)
+      Forward WR:      30 pts (second best — unchanged)
+      Confluence:      15 pts (unchanged — agreement count ≥3 = 87% WR)
+      Position:        10 pts (current unrealized PnL + TP progress)
+      Leverage Safety: 10 pts (NEW — tight stops + low vol + high ML = safer for 20x)
+      Risk:Reward:      5 pts (unchanged — near-zero signal)
+      Monte Carlo:      5 pts (was 10 — weak, fund position component)
+      Volume:           0 pts (was 3 — near-useless, removed)
+      Regime:           0 pts (was 2 — was constant = zero signal, removed)
 
     Returns dict with:
-      - elite_score: int (0-100)
+      - elite_score: int (0-110)
       - elite_breakdown: dict with component scores
       - elite_grade: str (S/A/B/C/D/F)
     """
@@ -113,7 +116,13 @@ def compute_elite_score(
     ml_score = pick.get("ml_score", 0)
     if ml_score is None:
         ml_score = pick.get("confidence", 0.5) or 0.5
-    ml_pts = float(ml_score) * 35
+    ml_score = float(ml_score)
+    # Calibrated ML weighting: high confidence gets full 35 pts,
+    # borderline (<0.70) gets reduced weight to prevent low-quality 20x entries
+    if ml_score >= 0.70:
+        ml_pts = ml_score * 35  # Full weight for high confidence
+    else:
+        ml_pts = ml_score * 25  # Reduced weight for borderline scores
     breakdown["ml_score"] = round(ml_pts, 1)
     score += ml_pts
 
@@ -162,6 +171,10 @@ def compute_elite_score(
         fwd_pts = min(12, (fw_wr - 0.30) * 48)
     elif fw_trades >= 1:
         fwd_pts = min(6, fw_wr * 12)
+
+    # Penalize unvalidated strategies: no track record = high risk at 20x
+    if fw_trades < 10:
+        fwd_pts = min(fwd_pts, 6)  # Cap at 6 pts until proven (10+ trades)
 
     breakdown["forward_wr"] = round(max(0, fwd_pts), 1)
     score += max(0, fwd_pts)
@@ -320,6 +333,38 @@ def compute_elite_score(
     score += mc_pts
 
     # =========================================================================
+    # 5b. 20x Leverage Safety (0-10 points)
+    #     Tight stops + low volatility + high ML confidence = safer for leverage
+    # =========================================================================
+    lev_pts = 0.0
+    entry = float(pick.get("entry_price", 0) or 0)
+    sl_price = float(pick.get("stop_loss", 0) or 0)
+
+    # Tight stop = safe for 20x
+    if entry > 0 and sl_price > 0:
+        stop_pct = abs(entry - sl_price) / entry
+        if stop_pct <= 0.015:
+            lev_pts += 5    # 1.5% stop — very tight
+        elif stop_pct <= 0.025:
+            lev_pts += 3    # 2.5% stop — good
+        elif stop_pct <= 0.035:
+            lev_pts += 1    # 3.5% stop — acceptable
+
+    # High ML confidence bonus
+    if ml_score >= 0.80:
+        lev_pts += 3
+    elif ml_score >= 0.70:
+        lev_pts += 1
+
+    # Forward-validated bonus
+    if fw_trades >= 10 and fw_wr >= 0.60:
+        lev_pts += 2
+
+    lev_pts = min(10, lev_pts)
+    breakdown["leverage_safety"] = round(lev_pts, 1)
+    score += lev_pts
+
+    # =========================================================================
     # 6. Volume confirmation (0 points) — removed, near-useless per audit
     # =========================================================================
     breakdown["volume"] = 0
@@ -332,18 +377,19 @@ def compute_elite_score(
     # =========================================================================
     # Final score and grade
     # =========================================================================
-    final_score = max(0, min(100, round(score)))
+    final_score = max(0, min(110, round(score)))
 
-    # Grade: S (90+), A (75+), B (60+), C (45+), D (30+), F (<30)
-    if final_score >= 90:
+    # Grade: S (95+), A (80+), B (65+), C (50+), D (35+), F (<35)
+    # Scale adjusted for 110-point max with leverage_safety component
+    if final_score >= 95:
         grade = "S"
-    elif final_score >= 75:
+    elif final_score >= 80:
         grade = "A"
-    elif final_score >= 60:
+    elif final_score >= 65:
         grade = "B"
-    elif final_score >= 45:
+    elif final_score >= 50:
         grade = "C"
-    elif final_score >= 30:
+    elif final_score >= 35:
         grade = "D"
     else:
         grade = "F"
@@ -389,7 +435,7 @@ def enrich_picks_with_elite_score(
         top_grade = top.get("elite_grade", "?")
         print(f"  [ELITE] Scored {scored_count} picks. "
               f"Top: {top.get('symbol', '?')} ({top.get('strategy', '?')}) "
-              f"= {top_score}/100 [{top_grade}]")
+              f"= {top_score}/110 [{top_grade}]")
 
         # Distribution summary
         s_count = sum(1 for p in picks if p.get("elite_grade") == "S")
@@ -428,7 +474,7 @@ if __name__ == "__main__":
     sp = load_strategy_performance()
 
     result = compute_elite_score(test_pick, mc, sp)
-    print(f"\nTest pick score: {result['elite_score']}/100 [{result['elite_grade']}]")
+    print(f"\nTest pick score: {result['elite_score']}/110 [{result['elite_grade']}]")
     print(f"Breakdown: {json.dumps(result['elite_breakdown'], indent=2)}")
 
     # Test with a weak pick

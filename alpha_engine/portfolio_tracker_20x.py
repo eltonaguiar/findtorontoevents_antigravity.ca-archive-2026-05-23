@@ -18,9 +18,26 @@ PORTFOLIO_FILE = os.path.join(DATA_DIR, "portfolio_20x.json")
 ACTIVE_PICKS_FILE = os.path.join(DATA_DIR, "active_picks.json")
 
 LEVERAGE = 20
-POSITION_SIZE_USDT = 100  # $100 per position
+BASE_POSITION_SIZE = 100  # Base $100 per position (scaled by equity + volatility)
 LIQUIDATION_THRESHOLD = -0.95  # -95% of margin = liquidated at 20x
-# At 20x, a -4.75% spot move = -95% margin = liquidation
+MAX_RISK_PER_TRADE = 0.005  # 0.5% of equity risked per trade
+
+# Trailing stop parameters
+TRAILING_STOP_ACTIVATION = 0.008  # Activate at +0.8% spot (+16% at 20x)
+TRAILING_STOP_DISTANCE = 0.006    # Trail by 0.6% (12% buffer at 20x)
+MAX_STOP_DISTANCE_PCT = 0.02      # Max 2% stop for 20x (40% drawdown max)
+
+# Correlation groups — max 2 positions per group
+CORRELATION_GROUPS = {
+    "large_cap": ["BTC-USD", "BTCUSDT", "ETH-USD", "ETHUSDT"],
+    "alt_l1": ["SOL-USD", "SOLUSDT", "AVAX-USD", "AVAXUSDT", "NEAR-USD", "NEARUSDT", "DOT-USD", "DOTUSDT"],
+    "defi": ["LINK-USD", "LINKUSDT", "UNI-USD", "UNIUSDT", "AAVE-USD", "AAVEUSDT"],
+    "meme": ["DOGE-USD", "DOGEUSDT", "SHIB-USD", "SHIBUSDT"],
+    "exchange": ["BNB-USD", "BNBUSDT"],
+    "infra": ["RENDER-USD", "RENDERUSDT", "FIL-USD", "FILUSDT", "FET-USD", "FETUSDT"],
+}
+MAX_PER_CORRELATION_GROUP = 2
+MIN_SCORE_20X = 65  # Raised from 55 — only B grade and above
 
 
 def fetch_prices():
@@ -135,7 +152,8 @@ def run_check():
             spot_pnl_pct = (entry - current) / entry
 
         leveraged_pnl_pct = spot_pnl_pct * LEVERAGE
-        pnl_usdt = POSITION_SIZE_USDT * leveraged_pnl_pct
+        pos_size = pos.get("position_size", BASE_POSITION_SIZE)
+        pnl_usdt = pos_size * leveraged_pnl_pct
 
         # Check liquidation (-95% of margin at 20x = -4.75% spot move)
         if leveraged_pnl_pct <= LIQUIDATION_THRESHOLD:
@@ -143,7 +161,7 @@ def run_check():
             pos["close_price"] = current
             pos["close_time"] = now.isoformat()
             pos["pnl_pct"] = leveraged_pnl_pct * 100
-            pos["pnl_usdt"] = -POSITION_SIZE_USDT * 0.95  # Lose 95% of margin
+            pos["pnl_usdt"] = -pos.get("position_size", BASE_POSITION_SIZE) * 0.95
             positions_to_close.append(pos_id)
             portfolio["stats"]["liquidations"] += 1
             portfolio["stats"]["losses"] += 1
@@ -202,7 +220,74 @@ def run_check():
                 print(f"  SL HIT: {pos['symbol']} {direction} entry={entry:.6f} sl={sl:.6f} now={current:.6f} pnl={pnl_usdt:+.2f} USDT")
                 continue
 
-        # Update high water mark
+        # === Trailing Stop Logic ===
+        # Track high water mark in spot price terms
+        if direction in ("LONG", "BUY"):
+            if "hwm_price" not in pos or current > pos.get("hwm_price", 0):
+                pos["hwm_price"] = current
+        else:
+            if "hwm_price" not in pos or current < pos.get("hwm_price", float("inf")):
+                pos["hwm_price"] = current
+
+        # Activate trailing stop once we reach activation threshold
+        if spot_pnl_pct >= TRAILING_STOP_ACTIVATION:
+            hwm = pos["hwm_price"]
+            if direction in ("LONG", "BUY"):
+                new_trail = hwm * (1 - TRAILING_STOP_DISTANCE)
+                old_trail = pos.get("trailing_stop", 0)
+                pos["trailing_stop"] = max(old_trail, new_trail)  # Only move up
+            else:
+                new_trail = hwm * (1 + TRAILING_STOP_DISTANCE)
+                old_trail = pos.get("trailing_stop", float("inf"))
+                pos["trailing_stop"] = min(old_trail, new_trail)  # Only move down
+
+        # Check trailing stop hit
+        trail = pos.get("trailing_stop", 0)
+        if trail > 0:
+            if direction in ("LONG", "BUY") and current <= trail:
+                trail_pnl = ((current - entry) / entry) * LEVERAGE
+                pos["close_reason"] = "TRAILING_STOP"
+                pos["close_price"] = current
+                pos["close_time"] = now.isoformat()
+                pos["pnl_pct"] = trail_pnl * 100
+                pos["pnl_usdt"] = POSITION_SIZE_USDT * trail_pnl
+                positions_to_close.append(pos_id)
+                if trail_pnl > 0:
+                    portfolio["stats"]["wins"] += 1
+                else:
+                    portfolio["stats"]["losses"] += 1
+                print(f"  TRAILING STOP: {pos['symbol']} {direction} entry={entry:.6f} trail={trail:.6f} now={current:.6f} pnl=${pos['pnl_usdt']:+.2f}")
+                continue
+            elif direction in ("SHORT", "SELL") and trail < float("inf") and current >= trail:
+                trail_pnl = ((entry - current) / entry) * LEVERAGE
+                pos["close_reason"] = "TRAILING_STOP"
+                pos["close_price"] = current
+                pos["close_time"] = now.isoformat()
+                pos["pnl_pct"] = trail_pnl * 100
+                pos["pnl_usdt"] = POSITION_SIZE_USDT * trail_pnl
+                positions_to_close.append(pos_id)
+                if trail_pnl > 0:
+                    portfolio["stats"]["wins"] += 1
+                else:
+                    portfolio["stats"]["losses"] += 1
+                print(f"  TRAILING STOP: {pos['symbol']} {direction} entry={entry:.6f} trail={trail:.6f} now={current:.6f} pnl=${pos['pnl_usdt']:+.2f}")
+                continue
+
+        # === MAX PAIN CIRCUIT BREAKER ===
+        # Close position if it drops beyond -40% leveraged to prevent liquidation
+        MAX_PAIN_THRESHOLD = -0.40
+        if leveraged_pnl_pct <= MAX_PAIN_THRESHOLD and leveraged_pnl_pct > LIQUIDATION_THRESHOLD:
+            pos["close_reason"] = "MAX_PAIN_CIRCUIT"
+            pos["close_price"] = current
+            pos["close_time"] = now.isoformat()
+            pos["pnl_pct"] = leveraged_pnl_pct * 100
+            pos["pnl_usdt"] = pnl_usdt
+            positions_to_close.append(pos_id)
+            portfolio["stats"]["losses"] += 1
+            print(f"  MAX PAIN CIRCUIT: {pos['symbol']} {direction} closed at {leveraged_pnl_pct*100:.1f}% to prevent liquidation")
+            continue
+
+        # Update position state
         if "high_water_mark_pnl" not in pos:
             pos["high_water_mark_pnl"] = leveraged_pnl_pct * 100
         pos["high_water_mark_pnl"] = max(pos["high_water_mark_pnl"], leveraged_pnl_pct * 100)
@@ -222,7 +307,34 @@ def run_check():
         if pos["pnl_usdt"] < portfolio["stats"]["worst_trade_pnl"]:
             portfolio["stats"]["worst_trade_pnl"] = pos["pnl_usdt"]
 
-    # === Add new positions from active picks (score >= 50 only for 20x) ===
+    # === Add new positions from active picks ===
+    # Count positions per correlation group
+    group_counts = {}
+    for pos in portfolio["positions"].values():
+        psym = pos.get("symbol", "")
+        for grp, syms in CORRELATION_GROUPS.items():
+            if psym in syms:
+                group_counts[grp] = group_counts.get(grp, 0) + 1
+
+    # === 24h Drawdown Circuit Breaker ===
+    # If portfolio drops >5% in 24h, pause new entries
+    pause_new_entries = False
+    if portfolio.get("snapshots"):
+        cutoff_24h = (now - __import__("datetime").timedelta(hours=24)).isoformat()
+        snapshots_24h = [s for s in portfolio["snapshots"] if s.get("time", "") >= cutoff_24h]
+        if len(snapshots_24h) >= 2:
+            equity_24h_ago = snapshots_24h[0].get("equity", portfolio["initial_balance"])
+            current_equity = portfolio["current_balance"] + sum(
+                p.get("current_pnl_usdt", 0) for p in portfolio["positions"].values()
+            )
+            drawdown_24h = (current_equity - equity_24h_ago) / equity_24h_ago if equity_24h_ago > 0 else 0
+            if drawdown_24h < -0.05:
+                pause_new_entries = True
+                print(f"  CIRCUIT BREAKER: 24h drawdown {drawdown_24h:.1%} — pausing new entries")
+
+    if pause_new_entries:
+        active_picks = []  # Don't process new picks during drawdown
+
     for pick in active_picks:
         if not isinstance(pick, dict):
             continue
@@ -231,13 +343,34 @@ def run_check():
         strategy = pick.get("strategy", "")
         score = float(pick.get("elite_score", pick.get("score", pick.get("confidence", 0))) or 0)
 
-        # Only take high-confidence picks for 20x leverage
-        if score < 50:
+        # Quality filter: only B grade (score >= 65) for 20x
+        if score < MIN_SCORE_20X:
+            continue
+
+        # Require forward validation for 20x — proven track record only
+        forward_validated = pick.get("forward_validated", False)
+        forward_wr = float(pick.get("forward_wr", 0) or 0)
+        if not forward_validated or forward_wr < 0.55:
+            continue
+
+        # Correlation group limit: max 2 per group
+        skip_corr = False
+        for grp, syms in CORRELATION_GROUPS.items():
+            if sym in syms and group_counts.get(grp, 0) >= MAX_PER_CORRELATION_GROUP:
+                skip_corr = True
+                break
+        if skip_corr:
             continue
 
         # Skip if already in portfolio
         pos_key = f"{sym}_{strategy}"
         if pos_key in portfolio["positions"]:
+            continue
+
+        # Only allow 1 position per symbol at 20x (prevent doubling down)
+        norm_base = normalize_symbol(sym)
+        existing_syms = {normalize_symbol(p["symbol"]) for p in portfolio["positions"].values()}
+        if norm_base in existing_syms:
             continue
 
         entry = float(pick.get("entry_price", 0) or 0)
@@ -253,8 +386,50 @@ def run_check():
         current = prices.get(norm_sym, 0)
         if current > 0:
             gap = abs(current - entry) / entry
-            if gap > 0.03:  # More than 3% from entry = stale, skip
+            if gap > 0.02:  # More than 2% from entry = stale for 20x
                 continue
+
+        # Tighten stop for 20x: cap at MAX_STOP_DISTANCE_PCT
+        if sl > 0 and entry > 0:
+            stop_dist = abs(entry - sl) / entry
+            if stop_dist > MAX_STOP_DISTANCE_PCT:
+                if direction in ("LONG", "BUY"):
+                    sl = entry * (1 - MAX_STOP_DISTANCE_PCT)
+                else:
+                    sl = entry * (1 + MAX_STOP_DISTANCE_PCT)
+                # Adjust TP to maintain at least 2:1 R:R
+                risk = abs(entry - sl)
+                if direction in ("LONG", "BUY"):
+                    tp = max(tp, entry + risk * 2)
+                else:
+                    tp = min(tp, entry - risk * 2)
+
+        # Dynamic position sizing: risk 0.5% of equity per trade, scaled by score tier
+        equity = portfolio["current_balance"]
+        stop_dist_pct = abs(entry - sl) / entry if sl > 0 and entry > 0 else MAX_STOP_DISTANCE_PCT
+        max_risk_usd = equity * MAX_RISK_PER_TRADE
+        # Position size = max_risk / (stop_distance * leverage)
+        if stop_dist_pct > 0:
+            position_size = min(BASE_POSITION_SIZE, max_risk_usd / (stop_dist_pct * LEVERAGE))
+        else:
+            position_size = BASE_POSITION_SIZE
+
+        # Scale position size by score quality tier
+        if score >= 80:
+            position_size *= 1.0    # Full size for Grade A/S
+        elif score >= 70:
+            position_size *= 0.75   # 75% for high B
+        elif score >= 65:
+            position_size *= 0.50   # 50% for low B (minimum 20x threshold)
+        else:
+            position_size *= 0.25   # 25% safety net (shouldn't reach here with MIN_SCORE_20X=65)
+
+        position_size = max(10, round(position_size, 2))  # Min $10
+
+        # Update correlation group count
+        for grp, syms in CORRELATION_GROUPS.items():
+            if sym in syms:
+                group_counts[grp] = group_counts.get(grp, 0) + 1
 
         portfolio["positions"][pos_key] = {
             "symbol": sym,
@@ -264,11 +439,14 @@ def run_check():
             "take_profit": tp,
             "stop_loss": sl,
             "score": score,
-            "position_size": POSITION_SIZE_USDT,
+            "position_size": position_size,
             "leverage": LEVERAGE,
             "opened_at": now.isoformat(),
             "current_pnl_pct": 0,
             "current_pnl_usdt": 0,
+            "hwm_price": entry,
+            "trailing_stop": 0,
+            "high_water_mark_pnl": 0,
         }
         portfolio["stats"]["total_trades"] += 1
         print(f"  NEW POSITION: {sym} {direction} entry={entry:.6f} tp={tp:.6f} sl={sl:.6f} score={score:.0f}")
