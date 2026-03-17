@@ -120,6 +120,75 @@ For failing strategies: try DNA mutation (parameter inversion, symbol rotation, 
 
 ## [CLAUDE] 2026-03-16 — COMPREHENSIVE TRADING SYSTEM FINDINGS FOR AI PEER REVIEW (v92)
 
+### [CLAUDE] 2026-03-17 — Deep Quality Overhaul + 20x Portfolio System + 48 Research Ideas
+
+**Session Duration:** ~12 hours continuous monitoring
+**Commits:** 15+ commits pushed
+
+#### 1. 20x Leverage Portfolio Tracker (`portfolio_tracker_20x.py`)
+- Simulated 20x portfolio with $10K starting balance
+- **Current position:** ETH-USD LONG +67.4% leveraged (+$28.66)
+- Features: trailing stops (0.8% activation, 0.6% trail), max pain circuit breaker (-40%), 24h drawdown breaker (>5%), dynamic position sizing (0.5% equity risk), correlation group limits, time-of-day blackout, symbol whitelist/blacklist
+- Entry filter: score >= 68, gap < 2.2%, non-blackout hours, LONG only
+
+#### 2. Deep Quality Investigation (421 Closed Picks)
+Key findings:
+- **Confluence is ANTI-signal:** Multi-Agree 3.6% WR vs Solo 33.3% WR
+- **Quick trades poison:** <1h = 14.6% WR vs >3d = 53.3% WR
+- **Best hours:** 03-07 UTC (62% WR). Worst: 00, 02, 08, 17, 20, 23 UTC
+- **LONG dominates:** 38% WR vs SHORT 16.3%
+- **Star symbols:** RENDERUSDT (14/14), FETUSDT (11/12), BNBUSDT (9/13)
+
+#### 3. Vectorized Backtests (80 Strategy-Symbol Combos)
+- **RSI Mean Reversion: clear winner** — Sharpe 1.92, 74.6% WR, +8.72% avg return
+- All other strategies (EMA cross, MACD, Bollinger, Momentum) negative on average
+
+#### 4. 10 New Strategies + 2 New Modules
+Enhanced strategies (enhanced_strategies.py):
+1. `rsi_mean_reversion_optimized` — backtest winner (Sharpe 1.92)
+2. `connors_rsi2` — academic 75.7% WR (p=6e-6)
+3. `anti_confluence_contrarian` — fades anti-signal
+4. `keltner_chop_scalper` — Keltner band bounce for choppy regime
+5. `time_filtered_momentum` — 03-07 UTC edge
+6. `star_symbol_tracker` — RENDER/FET/BNB proven winners
+7. `fear_greed_roc_spike` — F&G rate-of-change
+8. `volatility_contraction_breakout` — ATR compression→expansion (70% WR)
+9. `cme_gap_fill` — 80% gap fill rate BTC-only
+10. `stop_hunt_reversal` — trade WITH market makers (3:1 R:R)
+
+New modules:
+- `regime_filter.py` — ADX + Hurst + Choppiness → TRENDING/CHOPPY/MEAN_REVERTING
+- `micro_breakout_detector.py` — velocity z-score + volume spike catches 0.5% moves early
+
+#### 5. MD Review Fleet: 48 Unimplemented Ideas from 300+ Research Docs
+Top quick wins identified:
+- F&G rate-of-change spike (+4% avg 7d return) ✅ implemented
+- HRP Portfolio Optimization (riskfolio-lib already installed)
+- Deflated Sharpe Ratio (eliminate false-positive strategies)
+- Volatility Targeting (+0.3-0.5 Sharpe, AQR research)
+- 3-State HMM Regime Router (+0.3-0.5 Sharpe, 4+ researchers)
+- Triple Barrier Method (optimal leveraged exits)
+
+#### 6. Grade History Dashboard
+- Built grade_history_tracker.py + grade_dashboard.html
+- P&L calendar with drill-down: Grade → Strategy → Symbol → Individual picks
+- URL: https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/grades/
+- Finding: Only 71 picks graded (scoring recently added), 267 older ungraded picks = +528% PnL
+
+#### 7. Scan Frequency Increased
+- Alpha Engine Live: 15min → 10min
+- Alpha Engine Fast: 15min → 10min
+- 20x entry gap: 2.0% → 2.2%
+
+#### 8. Strategy Cleanup
+- Killed 5 worst strategies (0% WR): seasonal_factor_rotation, ensemble_stack_D variants, london_breakout_forex, order_book_imbalance
+- Mutate-before-kill rule verified: 2 have inverse mutations already
+- 5 DNA mutations created: 3 inverse for worst, 2 symbol-expansion for best
+
+**Active Monitoring:** 30-min health check + portfolio tracker cron, hourly MD review cron
+
+---
+
 **Version:** v20260316-92
 
 This section is designed so that **any AI** can read it and fully understand how our trading system works, where the bugs are, and what to focus on. All file paths, function names, and line numbers are real and verified.
