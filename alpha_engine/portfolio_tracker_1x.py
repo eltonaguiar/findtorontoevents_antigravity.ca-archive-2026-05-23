@@ -1,0 +1,495 @@
+#!/usr/bin/env python3
+"""
+1x (No Leverage) Portfolio Tracker
+Forward-tests ALL quality picks (score >= 50) at spot to validate scoring accuracy.
+Tracks whether score correlates with actual P&L without leverage distortion.
+
+Run every 30 min alongside the 20x tracker to build comparative data.
+"""
+
+import json
+import os
+import urllib.request
+from datetime import datetime, timezone
+
+DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
+PORTFOLIO_FILE = os.path.join(DATA_DIR, "portfolio_1x.json")
+ACTIVE_PICKS_FILE = os.path.join(DATA_DIR, "active_picks.json")
+
+LEVERAGE = 1
+BASE_POSITION_SIZE = 200  # $200 per position, $10K portfolio
+MIN_SCORE_1X = 50  # Grade C+ — capture more picks for testing
+MAX_TOTAL_POSITIONS = 15  # More positions to test breadth
+MAX_PER_CORRELATION_GROUP = 3  # Relaxed — gather data on correlated moves
+
+# Trailing stop parameters (spot-appropriate)
+TRAILING_STOP_ACTIVATION = 0.02  # Activate at +2% spot
+TRAILING_STOP_DISTANCE = 0.015   # Trail by 1.5%
+MAX_STOP_DISTANCE_PCT = 0.05     # 5% max stop — wider for 1x
+
+# Score-tiered position sizing
+# Purpose: test whether higher scores justify larger allocations
+SCORE_TIERS = [
+    (80, 200),  # Score >= 80 → $200
+    (70, 150),  # Score >= 70 → $150
+    (60, 100),  # Score >= 60 → $100
+    (50, 75),   # Score >= 50 → $75
+]
+
+# Correlation groups — max 3 per group at 1x
+CORRELATION_GROUPS = {
+    "large_cap": ["BTC-USD", "BTCUSDT", "ETH-USD", "ETHUSDT"],
+    "alt_l1": ["SOL-USD", "SOLUSDT", "AVAX-USD", "AVAXUSDT", "NEAR-USD", "NEARUSDT", "DOT-USD", "DOTUSDT"],
+    "defi": ["LINK-USD", "LINKUSDT", "UNI-USD", "UNIUSDT", "AAVE-USD", "AAVEUSDT"],
+    "meme": ["DOGE-USD", "DOGEUSDT", "SHIB-USD", "SHIBUSDT"],
+    "exchange": ["BNB-USD", "BNBUSDT"],
+    "infra": ["RENDER-USD", "RENDERUSDT", "FIL-USD", "FILUSDT", "FET-USD", "FETUSDT"],
+}
+
+
+def fetch_prices():
+    """Fetch live prices with 3-API fallback chain."""
+    apis = [
+        ("https://api.binance.com/api/v3/ticker/price", "binance"),
+        ("https://api1.binance.com/api/v3/ticker/price", "binance_mirror"),
+        ("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana,dogecoin,ripple,cardano,avalanche-2,chainlink,polkadot,near,shiba-inu,filecoin,bnb,fetch-ai,render-token,tia-token,atom,ondo,cake,zec&vs_currencies=usd", "coingecko"),
+    ]
+
+    for url, source in apis:
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            resp = urllib.request.urlopen(req, timeout=10)
+            data = json.loads(resp.read())
+
+            if source.startswith("binance"):
+                return {t["symbol"]: float(t["price"]) for t in data}
+            elif source == "coingecko":
+                mapping = {
+                    "bitcoin": "BTCUSDT", "ethereum": "ETHUSDT", "solana": "SOLUSDT",
+                    "dogecoin": "DOGEUSDT", "ripple": "XRPUSDT", "cardano": "ADAUSDT",
+                    "avalanche-2": "AVAXUSDT", "chainlink": "LINKUSDT", "polkadot": "DOTUSDT",
+                    "near": "NEARUSDT", "shiba-inu": "SHIBUSDT", "filecoin": "FILUSDT",
+                    "bnb": "BNBUSDT", "fetch-ai": "FETUSDT", "render-token": "RENDERUSDT",
+                    "atom": "ATOMUSDT", "cake": "CAKEUSDT",
+                }
+                prices = {}
+                for cg_id, sym in mapping.items():
+                    if cg_id in data and "usd" in data[cg_id]:
+                        prices[sym] = float(data[cg_id]["usd"])
+                return prices
+        except Exception:
+            continue
+    return {}
+
+
+def load_portfolio():
+    """Load existing portfolio state."""
+    if os.path.exists(PORTFOLIO_FILE):
+        with open(PORTFOLIO_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
+    return {
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "starting_balance": 10000,
+        "current_balance": 10000,
+        "leverage": LEVERAGE,
+        "tracker_type": "1x_spot_forward_test",
+        "positions": {},
+        "closed_positions": [],
+        "snapshots": [],
+        "stats": {
+            "total_trades": 0,
+            "wins": 0,
+            "losses": 0,
+            "tp_hits": 0,
+            "sl_hits": 0,
+            "trailing_stops": 0,
+            "total_pnl_usdt": 0,
+            "best_trade_pnl": 0,
+            "worst_trade_pnl": 0,
+            # Score-tier breakdown for validation
+            "tier_stats": {
+                "80+": {"trades": 0, "wins": 0, "pnl": 0},
+                "70-79": {"trades": 0, "wins": 0, "pnl": 0},
+                "60-69": {"trades": 0, "wins": 0, "pnl": 0},
+                "50-59": {"trades": 0, "wins": 0, "pnl": 0},
+            },
+        },
+    }
+
+
+def save_portfolio(portfolio):
+    """Save portfolio state."""
+    with open(PORTFOLIO_FILE, "w", encoding="utf-8") as f:
+        json.dump(portfolio, f, indent=2, default=str)
+
+
+def normalize_symbol(sym):
+    """Normalize symbol to Binance format."""
+    sym = sym.upper().replace("-USD", "USDT").replace("/", "")
+    if not sym.endswith("USDT") and "USD" in sym and "=" not in sym:
+        sym += "T"
+    return sym
+
+
+def get_score_tier(score):
+    """Return tier label for a score."""
+    if score >= 80:
+        return "80+"
+    elif score >= 70:
+        return "70-79"
+    elif score >= 60:
+        return "60-69"
+    else:
+        return "50-59"
+
+
+def get_position_size(score):
+    """Score-tiered position sizing."""
+    for min_score, size in SCORE_TIERS:
+        if score >= min_score:
+            return size
+    return SCORE_TIERS[-1][1]  # Fallback to smallest tier
+
+
+def run_check():
+    """Main portfolio check — call every 30 min."""
+    portfolio = load_portfolio()
+    prices = fetch_prices()
+
+    if not prices:
+        print("[1x TRACKER] Failed to fetch prices from all APIs")
+        return portfolio
+
+    # Ensure tier_stats exists (backwards compat for existing portfolio files)
+    if "tier_stats" not in portfolio["stats"]:
+        portfolio["stats"]["tier_stats"] = {
+            "80+": {"trades": 0, "wins": 0, "pnl": 0},
+            "70-79": {"trades": 0, "wins": 0, "pnl": 0},
+            "60-69": {"trades": 0, "wins": 0, "pnl": 0},
+            "50-59": {"trades": 0, "wins": 0, "pnl": 0},
+        }
+    if "trailing_stops" not in portfolio["stats"]:
+        portfolio["stats"]["trailing_stops"] = 0
+
+    now = datetime.now(timezone.utc)
+
+    # Load active picks
+    try:
+        with open(ACTIVE_PICKS_FILE, "r", encoding="utf-8") as f:
+            active_picks = json.load(f)
+    except Exception:
+        active_picks = []
+
+    # === Check existing positions for TP/SL ===
+    positions_to_close = []
+    for pos_id, pos in list(portfolio["positions"].items()):
+        sym = normalize_symbol(pos["symbol"])
+        current = prices.get(sym, 0)
+        if current <= 0:
+            continue
+
+        entry = pos["entry_price"]
+        direction = pos["direction"]
+
+        # Calculate spot PnL (1x — no leverage multiplier)
+        if direction in ("LONG", "BUY"):
+            pnl_pct = (current - entry) / entry
+        else:
+            pnl_pct = (entry - current) / entry
+
+        pos_size = pos.get("position_size", BASE_POSITION_SIZE)
+        pnl_usdt = pos_size * pnl_pct
+
+        # Check TP hit
+        tp = pos.get("take_profit", 0)
+        if tp > 0:
+            tp_hit = False
+            if direction in ("LONG", "BUY") and current >= tp:
+                tp_hit = True
+            elif direction in ("SHORT", "SELL") and current <= tp:
+                tp_hit = True
+
+            if tp_hit:
+                pos["close_reason"] = "TP_HIT"
+                pos["close_price"] = current
+                pos["close_time"] = now.isoformat()
+                pos["pnl_pct"] = pnl_pct * 100
+                pos["pnl_usdt"] = pnl_usdt
+                positions_to_close.append(pos_id)
+                portfolio["stats"]["tp_hits"] += 1
+                portfolio["stats"]["wins"] += 1
+                print(f"  TP HIT: {pos['symbol']} {direction} entry={entry:.6f} tp={tp:.6f} now={current:.6f} pnl={pnl_usdt:+.2f} USDT")
+                continue
+
+        # Check SL hit
+        sl = pos.get("stop_loss", 0)
+        if sl > 0:
+            sl_hit = False
+            if direction in ("LONG", "BUY") and current <= sl:
+                sl_hit = True
+            elif direction in ("SHORT", "SELL") and current >= sl:
+                sl_hit = True
+
+            if sl_hit:
+                pos["close_reason"] = "SL_HIT"
+                pos["close_price"] = current
+                pos["close_time"] = now.isoformat()
+                pos["pnl_pct"] = pnl_pct * 100
+                pos["pnl_usdt"] = pnl_usdt
+                positions_to_close.append(pos_id)
+                portfolio["stats"]["sl_hits"] += 1
+                portfolio["stats"]["losses"] += 1
+                print(f"  SL HIT: {pos['symbol']} {direction} entry={entry:.6f} sl={sl:.6f} now={current:.6f} pnl={pnl_usdt:+.2f} USDT")
+                continue
+
+        # === Trailing Stop Logic ===
+        if direction in ("LONG", "BUY"):
+            if "hwm_price" not in pos or current > pos.get("hwm_price", 0):
+                pos["hwm_price"] = current
+        else:
+            if "hwm_price" not in pos or current < pos.get("hwm_price", float("inf")):
+                pos["hwm_price"] = current
+
+        # Activate trailing stop once we reach activation threshold
+        if pnl_pct >= TRAILING_STOP_ACTIVATION:
+            hwm = pos["hwm_price"]
+            if direction in ("LONG", "BUY"):
+                new_trail = hwm * (1 - TRAILING_STOP_DISTANCE)
+                old_trail = pos.get("trailing_stop", 0)
+                pos["trailing_stop"] = max(old_trail, new_trail)
+            else:
+                new_trail = hwm * (1 + TRAILING_STOP_DISTANCE)
+                old_trail = pos.get("trailing_stop", float("inf"))
+                pos["trailing_stop"] = min(old_trail, new_trail)
+
+        # Check trailing stop hit
+        trail = pos.get("trailing_stop", 0)
+        if trail > 0:
+            trail_hit = False
+            if direction in ("LONG", "BUY") and current <= trail:
+                trail_hit = True
+            elif direction in ("SHORT", "SELL") and trail < float("inf") and current >= trail:
+                trail_hit = True
+
+            if trail_hit:
+                if direction in ("LONG", "BUY"):
+                    trail_pnl = (current - entry) / entry
+                else:
+                    trail_pnl = (entry - current) / entry
+                pos["close_reason"] = "TRAILING_STOP"
+                pos["close_price"] = current
+                pos["close_time"] = now.isoformat()
+                pos["pnl_pct"] = trail_pnl * 100
+                pos["pnl_usdt"] = pos["position_size"] * trail_pnl
+                positions_to_close.append(pos_id)
+                portfolio["stats"]["trailing_stops"] += 1
+                if trail_pnl > 0:
+                    portfolio["stats"]["wins"] += 1
+                else:
+                    portfolio["stats"]["losses"] += 1
+                print(f"  TRAILING STOP: {pos['symbol']} {direction} entry={entry:.6f} trail={trail:.6f} now={current:.6f} pnl=${pos['pnl_usdt']:+.2f}")
+                continue
+
+        # Update position state
+        if "high_water_mark_pnl" not in pos:
+            pos["high_water_mark_pnl"] = pnl_pct * 100
+        pos["high_water_mark_pnl"] = max(pos["high_water_mark_pnl"], pnl_pct * 100)
+        pos["current_pnl_pct"] = pnl_pct * 100
+        pos["current_pnl_usdt"] = pnl_usdt
+        pos["current_price"] = current
+        pos["last_checked"] = now.isoformat()
+
+    # Close positions and update tier stats
+    for pos_id in positions_to_close:
+        pos = portfolio["positions"].pop(pos_id)
+        portfolio["closed_positions"].append(pos)
+        portfolio["stats"]["total_pnl_usdt"] += pos["pnl_usdt"]
+        portfolio["current_balance"] += pos["pnl_usdt"]
+        if pos["pnl_usdt"] > portfolio["stats"]["best_trade_pnl"]:
+            portfolio["stats"]["best_trade_pnl"] = pos["pnl_usdt"]
+        if pos["pnl_usdt"] < portfolio["stats"]["worst_trade_pnl"]:
+            portfolio["stats"]["worst_trade_pnl"] = pos["pnl_usdt"]
+
+        # Track per-tier performance
+        tier = get_score_tier(pos.get("score", 0))
+        tier_stats = portfolio["stats"]["tier_stats"].get(tier, {"trades": 0, "wins": 0, "pnl": 0})
+        tier_stats["trades"] += 1
+        if pos["pnl_usdt"] > 0:
+            tier_stats["wins"] += 1
+        tier_stats["pnl"] = round(tier_stats["pnl"] + pos["pnl_usdt"], 2)
+        portfolio["stats"]["tier_stats"][tier] = tier_stats
+
+    # === Add new positions from active picks ===
+    # Count positions per correlation group
+    group_counts = {}
+    for pos in portfolio["positions"].values():
+        psym = pos.get("symbol", "")
+        for grp, syms in CORRELATION_GROUPS.items():
+            if psym in syms:
+                group_counts[grp] = group_counts.get(grp, 0) + 1
+
+    for pick in active_picks:
+        if not isinstance(pick, dict):
+            continue
+
+        # Max total positions cap
+        if len(portfolio["positions"]) >= MAX_TOTAL_POSITIONS:
+            break
+
+        sym = pick.get("symbol", "")
+        strategy = pick.get("strategy", "")
+        score = float(pick.get("elite_score", pick.get("score", pick.get("confidence", 0))) or 0)
+
+        # No blackout hours at 1x — trade all hours
+        # No symbol blacklist at 1x — test everything to gather data
+
+        # Quality filter: score >= 50 for 1x
+        if score < MIN_SCORE_1X:
+            continue
+
+        # Correlation group limit: max 3 per group at 1x
+        skip_corr = False
+        for grp, syms in CORRELATION_GROUPS.items():
+            if sym in syms and group_counts.get(grp, 0) >= MAX_PER_CORRELATION_GROUP:
+                skip_corr = True
+                break
+        if skip_corr:
+            continue
+
+        # Skip if already in portfolio (same symbol + strategy)
+        pos_key = f"{sym}_{strategy}"
+        if pos_key in portfolio["positions"]:
+            continue
+
+        # Only 1 position per normalized symbol (prevent duplicates like BTC-USD + BTCUSDT)
+        norm_base = normalize_symbol(sym)
+        existing_syms = {normalize_symbol(p["symbol"]) for p in portfolio["positions"].values()}
+        if norm_base in existing_syms:
+            continue
+
+        entry = float(pick.get("entry_price", 0) or 0)
+        tp = float(pick.get("take_profit", 0) or 0)
+        sl = float(pick.get("stop_loss", 0) or 0)
+        direction = str(pick.get("direction", pick.get("signal_type", "LONG"))).upper()
+
+        # No SHORT block at 1x — shorts are not deadly without leverage
+
+        if entry <= 0:
+            continue
+
+        # Verify current price is close to entry (don't enter stale picks)
+        norm_sym = normalize_symbol(sym)
+        current = prices.get(norm_sym, 0)
+        if current > 0:
+            gap = abs(current - entry) / entry
+            if gap > 0.05:  # 5% staleness tolerance (wider than 20x)
+                continue
+
+        # Tighten stop: cap at MAX_STOP_DISTANCE_PCT
+        if sl > 0 and entry > 0:
+            stop_dist = abs(entry - sl) / entry
+            if stop_dist > MAX_STOP_DISTANCE_PCT:
+                if direction in ("LONG", "BUY"):
+                    sl = entry * (1 - MAX_STOP_DISTANCE_PCT)
+                else:
+                    sl = entry * (1 + MAX_STOP_DISTANCE_PCT)
+                # Maintain at least 2:1 R:R
+                risk = abs(entry - sl)
+                if direction in ("LONG", "BUY"):
+                    tp = max(tp, entry + risk * 2)
+                else:
+                    tp = min(tp, entry - risk * 2)
+
+        # Score-tiered position sizing
+        position_size = get_position_size(score)
+
+        # Update correlation group count
+        for grp, syms in CORRELATION_GROUPS.items():
+            if sym in syms:
+                group_counts[grp] = group_counts.get(grp, 0) + 1
+
+        portfolio["positions"][pos_key] = {
+            "symbol": sym,
+            "strategy": strategy,
+            "direction": direction,
+            "entry_price": entry,
+            "take_profit": tp,
+            "stop_loss": sl,
+            "score": score,
+            "score_tier": get_score_tier(score),
+            "position_size": position_size,
+            "leverage": LEVERAGE,
+            "opened_at": now.isoformat(),
+            "current_pnl_pct": 0,
+            "current_pnl_usdt": 0,
+            "hwm_price": entry,
+            "trailing_stop": 0,
+            "high_water_mark_pnl": 0,
+        }
+        portfolio["stats"]["total_trades"] += 1
+        print(f"  NEW POSITION: {sym} {direction} entry={entry:.6f} tp={tp:.6f} sl={sl:.6f} score={score:.0f} size=${position_size}")
+
+    # === Calculate unrealized P&L ===
+    unrealized_pnl = 0
+    open_positions = []
+    for pos_id, pos in portfolio["positions"].items():
+        unrealized_pnl += pos.get("current_pnl_usdt", 0)
+        open_positions.append(pos)
+
+    # === Take snapshot ===
+    snapshot = {
+        "time": now.isoformat(),
+        "balance": portfolio["current_balance"],
+        "unrealized_pnl": unrealized_pnl,
+        "equity": portfolio["current_balance"] + unrealized_pnl,
+        "open_positions": len(portfolio["positions"]),
+        "total_trades": portfolio["stats"]["total_trades"],
+        "wins": portfolio["stats"]["wins"],
+        "losses": portfolio["stats"]["losses"],
+    }
+    portfolio["snapshots"].append(snapshot)
+
+    # Keep last 500 snapshots
+    if len(portfolio["snapshots"]) > 500:
+        portfolio["snapshots"] = portfolio["snapshots"][-500:]
+
+    save_portfolio(portfolio)
+
+    # === Print Summary ===
+    stats = portfolio["stats"]
+    total = stats["wins"] + stats["losses"]
+    wr = stats["wins"] / total * 100 if total > 0 else 0
+
+    print(f"\n{'='*60}")
+    print(f"1x SPOT PORTFOLIO TRACKER — {now.strftime('%Y-%m-%d %H:%M UTC')}")
+    print(f"{'='*60}")
+    print(f"Balance: ${portfolio['current_balance']:,.2f} (started $10,000)")
+    print(f"Unrealized: ${unrealized_pnl:+,.2f}")
+    print(f"Equity: ${portfolio['current_balance'] + unrealized_pnl:,.2f}")
+    print(f"Open positions: {len(portfolio['positions'])} / {MAX_TOTAL_POSITIONS}")
+    print(f"Closed trades: {total} ({stats['wins']}W-{stats['losses']}L = {wr:.0f}% WR)")
+    print(f"TP Hits: {stats['tp_hits']} | SL Hits: {stats['sl_hits']} | Trail Stops: {stats['trailing_stops']}")
+    print(f"Total realized P&L: ${stats['total_pnl_usdt']:+,.2f}")
+    print(f"Best trade: ${stats['best_trade_pnl']:+,.2f} | Worst: ${stats['worst_trade_pnl']:+,.2f}")
+
+    # Score tier breakdown
+    print(f"\n{'='*60}")
+    print("SCORE TIER PERFORMANCE (1x Forward Test):")
+    for tier_name in ["80+", "70-79", "60-69", "50-59"]:
+        ts = stats.get("tier_stats", {}).get(tier_name, {"trades": 0, "wins": 0, "pnl": 0})
+        tier_wr = ts["wins"] / ts["trades"] * 100 if ts["trades"] > 0 else 0
+        print(f"  {tier_name:>5s}: {ts['trades']:>3d} trades | {ts['wins']:>3d} wins ({tier_wr:>5.1f}% WR) | PnL: ${ts['pnl']:>+8.2f}")
+    print(f"{'='*60}")
+
+    if open_positions:
+        print(f"\nOpen Positions:")
+        for pos in sorted(open_positions, key=lambda x: x.get("current_pnl_pct", 0)):
+            pnl = pos.get("current_pnl_pct", 0)
+            pnl_usdt = pos.get("current_pnl_usdt", 0)
+            print(f"  {pos['symbol']:12s} {pos['direction']:5s} score={pos.get('score',0):>3.0f} size=${pos.get('position_size',0):>3.0f} pnl={pnl:>+6.2f}% (${pnl_usdt:>+7.2f})")
+
+    return portfolio
+
+
+if __name__ == "__main__":
+    run_check()

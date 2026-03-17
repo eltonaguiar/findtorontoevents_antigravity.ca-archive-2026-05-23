@@ -134,6 +134,13 @@ def compute_elite_score(
         ml_pts = ml_score * 30  # 15-18 pts — reward this range
     else:
         ml_pts = ml_score * 20  # Low confidence = low weight
+    # Anti-saturation: if ml_score > 0.80, check if it's genuinely discriminative
+    # The heuristic fallback often produces inflated 0.80-0.95 for everything
+    # Reduce to a flat 20 pts when score looks like heuristic output
+    ml_source = pick.get("ml_source", pick.get("score_source", ""))
+    if ml_source in ("heuristic", "fallback", "") and ml_score >= 0.80:
+        ml_pts = min(ml_pts, 20.0)  # Cap heuristic scores at 20/35
+
     breakdown["ml_score"] = round(ml_pts, 1)
     score += ml_pts
 
@@ -159,9 +166,13 @@ def compute_elite_score(
 
     # For ml_enhanced strategies, extract base strategy name for perf lookup
     if fw_trades == 0 and strategy_name.startswith("ml_enhanced_") and strategy_perf:
-        # Try partial match — e.g., look up "ml_enhanced_FETUSDT" or "ml_enhanced"
+        # Extract symbol from strategy name (e.g., "ml_enhanced_FETUSDT_1d_B_lightgbm" -> "FETUSDT")
+        parts = strategy_name.replace("ml_enhanced_", "").split("_")
+        strat_symbol = parts[0] if parts else ""
         for sp_name, sp_data in strategy_perf.items():
-            if sp_name.startswith("ml_enhanced") and sp_data.get("closed_picks", 0) >= 3:
+            # Only match if same symbol prefix AND enough data
+            if (sp_name.startswith(f"ml_enhanced_{strat_symbol}")
+                    and sp_data.get("closed_picks", 0) >= 10):
                 fw_trades = sp_data.get("closed_picks", 0)
                 fw_wr = sp_data.get("win_rate", 0)
                 profit_factor = sp_data.get("profit_factor", 0) or 0
