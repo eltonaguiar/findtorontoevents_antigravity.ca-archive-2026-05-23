@@ -63,6 +63,7 @@ jobs:
 
           git add quan_engine/data/active_signals.json quan_engine/data/market_analysis.json || true
           git add quan_engine/data/*.json || true
+          git add quan_engine/data/quan_engine.db || true
           git add data/audit_trail.db data/audit_trail.db-wal data/audit_trail.db-shm || true
 
           if git diff --cached --quiet; then
@@ -82,7 +83,7 @@ jobs:
               print('cycle complete')
           " || echo "cycle complete")
 
-            git commit -m "QuanEngine [$(date -u '+%Y-%m-%d %H:%M UTC')] - $MSG"
+            git commit -m "QuanEngine [$(date -u '+%Y-%m-%d %H:%M UTC')] forward tracker - $MSG"
 
             # Stash any unstaged/untracked changes so rebase can proceed
             git stash --include-untracked || true

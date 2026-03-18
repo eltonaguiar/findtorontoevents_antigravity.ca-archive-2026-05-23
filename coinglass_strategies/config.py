@@ -6,8 +6,12 @@ DATA_DIR = ROOT / "data"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 DB_PATH = str(DATA_DIR / "coinglass.db")
 
-# Symbols to track (Binance USDT perpetual format)
-SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "DOGEUSDT"]
+# Symbols to track (Binance USDT perpetual format) — top 12 by volume/liquidity
+SYMBOLS = [
+    "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "DOGEUSDT",
+    "XRPUSDT", "ADAUSDT", "AVAXUSDT", "LINKUSDT", "DOTUSDT",
+    "MATICUSDT", "LTCUSDT",
+]
 
 # Map for CoinGecko price lookups
 SYMBOL_TO_COINGECKO = {
@@ -16,6 +20,13 @@ SYMBOL_TO_COINGECKO = {
     "SOLUSDT": "solana",
     "BNBUSDT": "binancecoin",
     "DOGEUSDT": "dogecoin",
+    "XRPUSDT": "ripple",
+    "ADAUSDT": "cardano",
+    "AVAXUSDT": "avalanche-2",
+    "LINKUSDT": "chainlink",
+    "DOTUSDT": "polkadot",
+    "MATICUSDT": "matic-network",
+    "LTCUSDT": "litecoin",
 }
 
 # Data fetcher
@@ -34,12 +45,13 @@ FUNDING_RATIO_THRESHOLD = 1.15
 SENTIMENT_LONG_THRESHOLD = 0.70
 SENTIMENT_SHORT_THRESHOLD = 0.30
 SPIKE_THRESHOLD_PCT = 30.0
+MIN_SIGNAL_CONFIDENCE = 0.60  # Minimum confidence to emit a signal
 
 # Paper portfolio
 STARTING_CAPITAL = 10_000.0
 RISK_PER_TRADE_PCT = 2.0
-MAX_CONCURRENT_POSITIONS = 999  # TESTING SPRINT: was 5, uncapped
-TP_ATR_MULT = 1.5
+MAX_CONCURRENT_POSITIONS = 8
+TP_ATR_MULT = 2.0
 SL_ATR_MULT = 1.0
 MAX_HOLD_HOURS = 48
 

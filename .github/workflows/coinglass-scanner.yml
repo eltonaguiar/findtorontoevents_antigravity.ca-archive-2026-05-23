@@ -72,7 +72,9 @@ jobs:
         run: |
           git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
-          git add coinglass_strategies/data/* 2>/dev/null || true
+          git add coinglass_strategies/data/active_picks.json 2>/dev/null || true
+          git add coinglass_strategies/data/reconciled_ids.json 2>/dev/null || true
+          git add -f coinglass_strategies/data/coinglass.db 2>/dev/null || true
           git add data/audit_trail.db data/audit_trail.db-wal data/audit_trail.db-shm 2>/dev/null || true
           if git diff --staged --quiet; then
             echo "No data changes to commit"

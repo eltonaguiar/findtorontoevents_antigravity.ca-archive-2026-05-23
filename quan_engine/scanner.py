@@ -265,6 +265,20 @@ def run_scan():
                 f"({signal.consensus_pct:.0%}, conf={signal.avg_confidence:.3f})"
             )
 
+            # 3b. Contrarian guardrail: block signals into extremes
+            #     Extreme fear  (F&G <= 25) -> block SHORT (market already oversold)
+            #     Extreme greed (F&G >= 75) -> block LONG  (market already overbought)
+            if fng <= 25 and signal.direction == "SELL":
+                logger.info(
+                    f"{symbol}: BLOCKED SHORT — F&G={fng} (extreme fear, market oversold)"
+                )
+                continue
+            if fng >= 75 and signal.direction == "BUY":
+                logger.info(
+                    f"{symbol}: BLOCKED LONG — F&G={fng} (extreme greed, market overbought)"
+                )
+                continue
+
             # 4. Mode dispatch
             atr_pct = compute_atr_pct(df)
             atr_abs = df["close"].values[-1] * atr_pct / 100

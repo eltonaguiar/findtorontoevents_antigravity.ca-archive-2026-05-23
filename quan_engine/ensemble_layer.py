@@ -35,19 +35,19 @@ class EnsembleSignal:
 
 
 class QuanEnsemble:
-    """CONSENSUS_75 voting engine across a strategy pool.
+    """CONSENSUS_60 voting engine across a strategy pool.
 
     Two modes:
-      1. CONSENSUS — 75% of active voters agree + avg confidence ≥ 0.65
+      1. CONSENSUS — 60% of active voters agree + avg confidence >= 0.55
          Requires at least 2 active voters.
       2. HIGH_CONVICTION_SOLO — If only 1 strategy fires but with
-         confidence ≥ 0.75, emit a reduced-confidence signal.
-         This prevents the engine from being permanently silent.
+         confidence >= 0.80, emit a heavily discounted signal.
+         Solo signals are rare and penalized to prevent noise.
     """
 
-    MIN_ACTIVE_FOR_CONSENSUS = 1  # Allow single strategy signals for prop trading
-    SOLO_HIGH_CONVICTION = 0.50    # Even lower for prop trading - accept moderate confidence
-    SOLO_CONFIDENCE_DISCOUNT = 0.90  # Less aggressive discounting
+    MIN_ACTIVE_FOR_CONSENSUS = 2  # Require at least 2 strategies to agree
+    SOLO_HIGH_CONVICTION = 0.80    # Solo signals need very high conviction
+    SOLO_CONFIDENCE_DISCOUNT = 0.70  # Heavy discount for solo signals
 
     def __init__(
         self,

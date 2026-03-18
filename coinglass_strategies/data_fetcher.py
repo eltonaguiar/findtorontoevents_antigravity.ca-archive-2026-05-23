@@ -198,20 +198,59 @@ def fetch_coinglass(symbol: str) -> Dict[str, Optional[float]]:
 
 # -- OKX (fallback 2) ----------------------------------------------------
 def fetch_okx(symbol: str) -> Dict[str, Optional[float]]:
-    """Fetch from OKX Rubik long/short ratio endpoint."""
+    """Fetch from OKX Rubik long/short ratio endpoints.
+
+    Fetches global ratio, top trader account ratio, and taker buy/sell ratio.
+    OKX Rubik endpoints:
+      - contracts/long-short-account-ratio  (global L/S)
+      - contracts/long-short-account-ratio-contract-top-trader  (top trader L/S)
+      - taker-volume  (taker buy/sell ratio)
+    """
     result = {"global": None, "top_trader_account": None,
               "top_trader_position": None, "taker": None}
     if _is_source_disabled("okx"):
         return result
+
+    okx_ccy = symbol[:-4] if symbol.endswith("USDT") else symbol.replace("-USDT", "")
+    okx_inst = f"{okx_ccy}-USDT-SWAP"
+
+    # 1. Global long/short account ratio
     _rate_limit("okx")
-    okx_sym = symbol[:-4] + "-USDT" if symbol.endswith("USDT") else symbol
     url = f"{OKX_API}/api/v5/rubik/stat/contracts/long-short-account-ratio"
-    data = _http_get(url, params={"ccy": okx_sym.replace("-USDT", ""),
-                                  "period": "5m"}, source="okx")
+    data = _http_get(url, params={"ccy": okx_ccy, "period": "5m"}, source="okx")
     if data and data.get("data"):
         latest = data["data"][0]
         if len(latest) >= 2:
             result["global"] = _safe_float(latest[1])
+
+    # 2. Top trader long/short account ratio
+    _rate_limit("okx")
+    url_top = f"{OKX_API}/api/v5/rubik/stat/contracts/long-short-account-ratio-contract-top-trader"
+    data_top = _http_get(url_top, params={"instId": okx_inst, "period": "5m"},
+                         source="okx")
+    if data_top and data_top.get("data"):
+        latest_top = data_top["data"][0]
+        # Response format: [ts, longShortAccountRatio]
+        if isinstance(latest_top, list) and len(latest_top) >= 2:
+            result["top_trader_account"] = _safe_float(latest_top[1])
+        elif isinstance(latest_top, dict):
+            result["top_trader_account"] = _safe_float(
+                latest_top.get("longShortAccountRatio") or latest_top.get("ratio"))
+
+    # 3. Taker buy/sell volume ratio
+    _rate_limit("okx")
+    url_taker = f"{OKX_API}/api/v5/rubik/stat/taker-volume"
+    data_taker = _http_get(url_taker, params={"ccy": okx_ccy, "instType": "SWAP",
+                                               "period": "5m"}, source="okx")
+    if data_taker and data_taker.get("data"):
+        latest_taker = data_taker["data"][0]
+        # Response format: [ts, sellVol, buyVol]
+        if isinstance(latest_taker, list) and len(latest_taker) >= 3:
+            sell_vol = _safe_float(latest_taker[1])
+            buy_vol = _safe_float(latest_taker[2])
+            if sell_vol and buy_vol and sell_vol > 0:
+                result["taker"] = round(buy_vol / sell_vol, 4)
+
     return result
 
 
@@ -260,10 +299,15 @@ def _safe_float(val) -> Optional[float]:
 
 # -- Main entry point ---------------------------------------------------
 def fetch_all_ratios(symbol: str) -> Dict[str, Optional[float]]:
-    """Fetch all 4 ratio types with 4-source failover.
+    """Fetch all 4 ratio types with 4-source failover and gap-filling.
 
     Order: Binance Futures -> Coinglass API -> OKX -> Coinglass Web.
     Sources disabled after repeated failures are automatically skipped.
+
+    After getting global ratio from the first successful source, attempts
+    to fill any remaining NULL fields (top_trader_account, top_trader_position,
+    taker) from subsequent sources — particularly OKX which provides
+    top_trader and taker data that Binance geo-blocks.
 
     Returns dict with keys: global, top_trader_account,
     top_trader_position, taker, source, fetched_at.
@@ -275,17 +319,40 @@ def fetch_all_ratios(symbol: str) -> Dict[str, Optional[float]]:
         ("coinglass_web", fetch_coinglass_web),
     ]
 
+    _RATIO_KEYS = ("global", "top_trader_account", "top_trader_position", "taker")
+    merged = {"global": None, "top_trader_account": None,
+              "top_trader_position": None, "taker": None}
+    primary_source = None
+
     for source_name, fetcher in sources:
         ratios = fetcher(symbol)
-        if ratios.get("global") is not None:
-            ratios["source"] = source_name
-            ratios["fetched_at"] = datetime.now(timezone.utc).isoformat()
-            return ratios
+
+        # Track primary source (first one providing global ratio)
+        if primary_source is None and ratios.get("global") is not None:
+            primary_source = source_name
+
+        # Fill in any NULL fields from this source
+        for key in _RATIO_KEYS:
+            if merged[key] is None and ratios.get(key) is not None:
+                merged[key] = ratios[key]
+
+        # If all fields populated, stop early
+        if all(merged[k] is not None for k in _RATIO_KEYS):
+            break
+
+    if primary_source:
+        merged["source"] = primary_source
+        merged["fetched_at"] = datetime.now(timezone.utc).isoformat()
+        nulls = [k for k in _RATIO_KEYS if merged[k] is None]
+        if nulls:
+            logger.info("Gaps remaining for %s after all sources: %s",
+                        symbol, ", ".join(nulls))
+        return merged
 
     logger.error("All sources failed for %s", symbol)
-    return {"global": None, "top_trader_account": None,
-            "top_trader_position": None, "taker": None,
-            "source": None, "fetched_at": None}
+    merged["source"] = None
+    merged["fetched_at"] = None
+    return merged
 
 
 # -- Funding Rate (with Binance spot + OKX fallback) ---------------------

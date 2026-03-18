@@ -11,8 +11,8 @@ HURST_TREND_THRESHOLD = 0.55 # H > this → trending regime
 HURST_MR_THRESHOLD = 0.45    # H < this → mean-reverting regime
 
 # --- Ensemble ---
-CONSENSUS_THRESHOLD = 0.40   # 40% of pool must agree (prop firm needs daily activity)
-MIN_AVG_CONFIDENCE = 0.45    # Average confidence floor (prop firm: trade more, sit idle less)
+CONSENSUS_THRESHOLD = 0.60   # 60% of pool must agree (quality over quantity)
+MIN_AVG_CONFIDENCE = 0.55    # Average confidence floor (filter low-conviction noise)
 
 # --- Mode Dispatcher ---
 MODES = {

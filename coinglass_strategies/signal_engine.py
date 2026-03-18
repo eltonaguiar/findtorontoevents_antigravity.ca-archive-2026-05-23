@@ -65,8 +65,12 @@ def run_strategies(symbol: str, current_ratios: Dict) -> List[Signal]:
             else:
                 sig = strategy_mod.run(symbol, recent, current_ratios)
             if sig:
-                signals.append(sig)
-                logger.info("[%s] %s -> %s %s (conf=%.3f)", name, symbol, sig.direction, sig.strategy, sig.confidence)
+                if sig.confidence < config.MIN_SIGNAL_CONFIDENCE:
+                    logger.debug("[%s] %s -> filtered out (conf=%.3f < %.2f min)",
+                                 name, symbol, sig.confidence, config.MIN_SIGNAL_CONFIDENCE)
+                else:
+                    signals.append(sig)
+                    logger.info("[%s] %s -> %s %s (conf=%.3f)", name, symbol, sig.direction, sig.strategy, sig.confidence)
         except Exception as exc:
             logger.warning("[%s] %s failed: %s", name, symbol, exc)
     return signals

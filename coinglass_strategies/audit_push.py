@@ -120,15 +120,92 @@ def push_to_audit(picks: list) -> dict:
     return {"status": "ok", "recorded": recorded, "skipped": skipped, "run_id": run_id}
 
 
+def reconcile_closed_trades() -> dict:
+    """Read closed positions from coinglass.db and push resolutions to audit trail.
+
+    This ensures the audit trail reflects final outcomes (TP hit, SL hit, etc.)
+    for trades that were opened by the Coinglass DNA system.
+    """
+    try:
+        from . import ratio_store
+    except ImportError:
+        try:
+            import ratio_store
+        except ImportError:
+            log.warning("ratio_store not importable, skipping closed trade reconciliation")
+            return {"status": "skip", "reason": "ratio_store not importable"}
+
+    try:
+        from audit_trail import record_event
+    except ImportError:
+        log.warning("audit_trail not importable, skipping reconciliation")
+        return {"status": "skip", "reason": "audit_trail not importable"}
+
+    closed = ratio_store.get_closed_positions(limit=100)
+    if not closed:
+        log.info("No closed positions to reconcile")
+        return {"status": "ok", "reconciled": 0}
+
+    # Track which signal_ids we've already reconciled (stored in a local JSON file)
+    reconciled_path = os.path.join(os.path.dirname(__file__), "data", "reconciled_ids.json")
+    already_reconciled = set()
+    if os.path.exists(reconciled_path):
+        try:
+            with open(reconciled_path, "r") as f:
+                already_reconciled = set(json.load(f))
+        except Exception:
+            already_reconciled = set()
+
+    new_reconciled = 0
+    for pos in closed:
+        sig_id = pos.get("signal_id", "")
+        if not sig_id or sig_id in already_reconciled:
+            continue
+
+        # Push resolution event to audit trail
+        record_event(
+            "COINGLASS_DNA_TRADE_CLOSED",
+            payload={
+                "signal_id": sig_id,
+                "symbol": pos.get("symbol", ""),
+                "direction": pos.get("direction", ""),
+                "entry_price": pos.get("entry_price"),
+                "exit_price": pos.get("exit_price"),
+                "exit_reason": pos.get("exit_reason", ""),
+                "pnl_pct": pos.get("pnl_pct"),
+                "pnl_dollar": pos.get("pnl_dollar"),
+                "opened_at": pos.get("opened_at", ""),
+                "closed_at": pos.get("closed_at", ""),
+            },
+            origin=SOURCE_SYSTEM,
+        )
+        already_reconciled.add(sig_id)
+        new_reconciled += 1
+
+    # Persist reconciled IDs so we don't double-push
+    try:
+        os.makedirs(os.path.dirname(reconciled_path), exist_ok=True)
+        with open(reconciled_path, "w") as f:
+            json.dump(sorted(already_reconciled), f)
+    except Exception as e:
+        log.warning("Failed to save reconciled IDs: %s", e)
+
+    log.info("Reconciled %d closed trades to audit trail", new_reconciled)
+    return {"status": "ok", "reconciled": new_reconciled}
+
+
 def main():
     picks = load_picks()
     if not picks:
         log.info("No active Coinglass DNA picks to push to audit trail")
-        return
+    else:
+        log.info("Pushing %d Coinglass DNA picks to audit trail...", len(picks))
+        result = push_to_audit(picks)
+        log.info("Active picks result: %s", result)
 
-    log.info("Pushing %d Coinglass DNA picks to audit trail...", len(picks))
-    result = push_to_audit(picks)
-    log.info("Result: %s", result)
+    # Reconcile closed trades from coinglass.db to audit trail
+    reconcile_result = reconcile_closed_trades()
+    log.info("Reconciliation result: %s", reconcile_result)
 
 
 if __name__ == "__main__":

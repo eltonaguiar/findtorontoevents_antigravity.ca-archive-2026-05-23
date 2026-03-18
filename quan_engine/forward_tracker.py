@@ -104,22 +104,46 @@ class ForwardTracker:
         return signal_id
 
     def validate_active_signals(self) -> List[dict]:
-        """Check all active signals against current Binance prices."""
+        """Check all active signals against current Binance prices.
+
+        Works even when DB was just restored from git (re-reads from disk).
+        Closes trades that hit TP/SL/TIME_EXIT and syncs results to JSON.
+        """
+        # Re-open connection to pick up DB restored from git
+        try:
+            self.conn.close()
+        except Exception:
+            pass
+        self.conn = _init_db(self.db_path)
+
         cursor = self.conn.execute(
             "SELECT * FROM signals WHERE status = 'ACTIVE'"
         )
         columns = [desc[0] for desc in cursor.description]
         active = [dict(zip(columns, row)) for row in cursor.fetchall()]
 
+        if not active:
+            logger.info("No active signals in DB to validate")
+            return []
+
+        logger.info(f"Validating {len(active)} active signals against live prices")
+
         results = []
         for sig in active:
             price = get_binance_price(sig["symbol"])
             if price is None:
+                logger.warning(f"Could not fetch price for {sig['symbol']}, skipping validation")
                 continue
 
             result = self._check_exit(sig, price)
             if result:
                 results.append(result)
+
+        # If any trades were closed, immediately sync to JSON so the
+        # dashboard and next run see updated outcomes
+        if results:
+            logger.info(f"Closed {len(results)} signals, syncing to JSON")
+            self.export_active_json()
 
         return results
 
