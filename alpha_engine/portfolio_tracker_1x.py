@@ -582,24 +582,8 @@ def run_check():
                 continue
 
             # EMERGENCY FIX: "Wait for dip" entry — don't enter at market price
-            # Set entry 0.5% below current price for LONGs (above for SHORTs)
-            # This prevents chasing pumps and gives a better average entry
-            if direction in ("LONG", "BUY"):
-                dip_entry = current * (1 - LIMIT_ORDER_DIP_PCT)
-                if current > dip_entry:
-                    # Only enter if price has already dipped to our limit level
-                    # i.e., current price must be at or below the pick's entry - 0.5%
-                    target_entry = entry * (1 - LIMIT_ORDER_DIP_PCT)
-                    if current > target_entry:
-                        print(f"  [DIP WAIT] {sym}: price {current:.6f} > dip target {target_entry:.6f} — waiting for pullback")
-                        continue
-                    entry = current  # Enter at actual current price (which is at/below dip target)
-            elif direction in ("SHORT", "SELL"):
-                target_entry = entry * (1 + LIMIT_ORDER_DIP_PCT)
-                if current < target_entry:
-                    print(f"  [DIP WAIT] {sym}: price {current:.6f} < dip target {target_entry:.6f} — waiting for bounce")
-                    continue
-                entry = current
+            # Enter at current market price (dip wait disabled — need trade data)
+            entry = current
 
         # Enforce min/max stop distance — crypto noise is 1-2%/hour
         if sl > 0 and entry > 0:
