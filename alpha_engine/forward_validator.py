@@ -121,9 +121,23 @@ except ImportError:
     compute_entry_timing_score = None
 
 try:
+    from smart_entry import SmartEntryDetector
+    _smart_entry_detector = SmartEntryDetector()
+except ImportError:
+    _smart_entry_detector = None
+
+try:
     from execution_cost import compute_net_edge
 except ImportError:
     compute_net_edge = None
+
+try:
+    from pattern_predictor import PatternPredictor
+    _pattern_predictor = PatternPredictor(min_samples=5)
+    _pattern_predictor_loaded = _pattern_predictor.load()
+except ImportError:
+    _pattern_predictor = None
+    _pattern_predictor_loaded = False
 
 # ---------------------------------------------------------------------------
 # File paths (JSON -- persisted in git)
@@ -1847,6 +1861,48 @@ def run_generation():
                   f"suppressed {_cost_suppressed} picks (negative expectancy)")
     else:
         print("  [EXEC COST] execution_cost module not available, skipping")
+
+    # --- Pattern Predictor: adjust elite_score based on historical pattern WR ---
+    if _pattern_predictor is not None:
+        # Re-train on latest closed picks if available
+        try:
+            _pp_closed = load_closed_picks()
+            if len(_pp_closed) >= 20:
+                _pattern_predictor.train(_pp_closed)
+                _pattern_predictor.save()
+        except Exception as _pp_train_err:
+            print(f"  [PATTERN] Re-train failed (non-fatal): {_pp_train_err}")
+
+        _pp_golden = 0
+        _pp_danger = 0
+        for pick in active:
+            try:
+                result = _pattern_predictor.predict_wr(pick)
+                predicted_wr = result.get("predicted_wr")
+                samples = result.get("pattern_samples", 0)
+
+                # Store pattern metadata on pick
+                pick["pattern_predicted_wr"] = predicted_wr
+                pick["matching_pattern"] = result.get("matching_pattern")
+                pick["pattern_samples"] = samples
+
+                current_score = pick.get("elite_score")
+                if isinstance(current_score, (int, float)) and predicted_wr is not None:
+                    if predicted_wr > 0.65 and samples >= 5:
+                        pick["elite_score"] = current_score + 10
+                        pick["pattern_note"] = f"Golden pattern match (WR={predicted_wr:.0%}, n={samples}), +10"
+                        _pp_golden += 1
+                    elif predicted_wr < 0.30 and samples >= 10:
+                        pick["elite_score"] = current_score - 15
+                        pick["pattern_note"] = f"Danger pattern (WR={predicted_wr:.0%}, n={samples}), -15"
+                        _pp_danger += 1
+            except Exception:
+                pass  # Pattern prediction failure must never block a pick
+
+        if _pp_golden or _pp_danger:
+            print(f"  [PATTERN] Adjusted {_pp_golden} golden (+10) and {_pp_danger} danger (-15) picks")
+    else:
+        print("  [PATTERN] pattern_predictor module not available, skipping")
 
     # --- QUALITY GATE: Log low-grade picks but do NOT remove ---
     # v99.0 gate at score<50 was too aggressive — killed 52/60 picks,
