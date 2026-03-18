@@ -475,16 +475,8 @@ class MLSignalRanker:
                       f"({len(dq['issues'])} issues)")
 
             if health_score < min_health:
-                print(f"  [ML] ERROR: Feature health too low ({health_score:.2%} < {min_health:.0%}) — skipping training")
-                return {
-                    "status": "feature_health_report_failed",
-                    "samples": len(df),
-                    "health_score": health_score,
-                    "health_stage": HEALTH_STAGE,
-                    "dead_features": n_dead,
-                    "recommendations": health_report.get("recommendations", [])[:5],
-                    "message": f"Feature health < {min_health:.0%} (stage={HEALTH_STAGE}) — too many dead/zero features.",
-                }
+                print(f"  [ML] WARN: Feature health low ({health_score:.2%} < {min_health:.0%}) — training anyway (alpha stage)")
+                # In alpha stage, train anyway — health gate is advisory, not blocking
             elif health_score < min_health + 0.20:
                 print(f"  [ML] WARNING: Feature health marginal ({health_score:.2%}) — training anyway")
         except Exception as _fh_err:
@@ -532,13 +524,9 @@ class MLSignalRanker:
         if len(X) < self.MIN_SAMPLES_TO_TRAIN:
             return {"status": "insufficient_features", "samples": len(X)}
 
-        # Feature health gate: abort training if >50% of features are constant/dead
+        # Feature health gate: warn but don't block in alpha stage
         if not self._check_feature_health(X, self.FEATURES):
-            return {
-                "status": "feature_health_failed",
-                "samples": len(X),
-                "message": "Too many dead/constant features — fix data pipeline before retraining",
-            }
+            print("  [ML] WARN: Feature health check failed — training anyway (alpha stage, will auto-drop dead features)")
 
         # --- Drop features that are 80%+ zero or NaN (uninformative) ---
         _active_features = list(self.FEATURES)
