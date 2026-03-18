@@ -40,7 +40,7 @@ SYMBOLS = [
     'WIFUSDT', 'BONKUSDT', 'FLOKIUSDT', 'PEPEUSDT', 'ONDOUSDT',
 ]
 
-HORIZONS = [5, 15, 60, 240]  # minutes — research: 1m/3m are noise (precision 0.05-0.09)
+HORIZONS = [5, 15, 60, 240, 4320, 10080]  # minutes: 5m, 15m, 1h, 4h, 72h (3d), 168h (1w)
 
 DATA_DIR = Path(__file__).resolve().parent / 'data'
 HISTORY_FILE = DATA_DIR / 'guess_history.json'
@@ -376,17 +376,34 @@ class QuickGuessAgent:
         print(f"\n[QuickGuess] Training at {datetime.now(timezone.utc).strftime('%H:%M:%S')} UTC")
 
         for symbol in self.symbols:
-            df = self._get_candles(symbol, limit=200)
-            if df is None or len(df) < 60:
+            # Short horizons use 1m candles, long horizons use 1h candles
+            df_1m = self._get_candles(symbol, limit=200)
+            df_1h = None  # lazy-loaded for long horizons
+
+            if df_1m is None or len(df_1m) < 60:
                 print(f"  {symbol}: insufficient data, skipping")
                 continue
 
-            features = build_features(df)
-            close = df['close'].values
+            features_1m = build_features(df_1m)
+            close_1m = df_1m['close'].values
 
             for h in self.horizons:
-                # Target: 1 if close[i+h] > close[i], else 0
-                target = (pd.Series(close).shift(-h) > pd.Series(close)).astype(int)
+                # Long horizons (>240m) use hourly candles
+                if h >= 4320:
+                    if df_1h is None:
+                        df_1h = fetch_klines(symbol, '1h', 500)
+                    if df_1h is None or len(df_1h) < 60:
+                        continue
+                    features = build_features(df_1h)
+                    close = df_1h['close'].values
+                    h_bars = h // 60  # convert minutes to hours
+                else:
+                    features = features_1m
+                    close = close_1m
+                    h_bars = h
+
+                # Target: 1 if close[i+h_bars] > close[i], else 0
+                target = (pd.Series(close).shift(-h_bars) > pd.Series(close)).astype(int)
 
                 # Drop rows where target is NaN (last h rows)
                 valid = ~target.isna()
@@ -479,17 +496,28 @@ class QuickGuessAgent:
         now_utc = datetime.now(timezone.utc)
 
         for symbol in self.symbols:
-            df = self._get_candles(symbol, limit=200)
-            if df is None or len(df) < 60:
+            df_1m = self._get_candles(symbol, limit=200)
+            if df_1m is None or len(df_1m) < 60:
                 continue
 
-            features = build_features(df)
-            feat_cols = [c for c in features.columns if c != 'atr']
-            last_feat = features[feat_cols].iloc[-1:].values
-            last_atr = float(features['atr'].iloc[-1])
-            current_price = float(df['close'].iloc[-1])
+            features_1m = build_features(df_1m)
+            current_price = float(df_1m['close'].iloc[-1])
+            df_1h = None  # lazy-load for long horizons
 
             for h in self.horizons:
+                # Use hourly data for long horizons
+                if h >= 4320:
+                    if df_1h is None:
+                        df_1h = fetch_klines(symbol, '1h', 500)
+                    if df_1h is None or len(df_1h) < 60:
+                        continue
+                    features = build_features(df_1h)
+                else:
+                    features = features_1m
+
+                feat_cols = [c for c in features.columns if c != 'atr']
+                last_feat = features[feat_cols].iloc[-1:].values
+                last_atr = float(features['atr'].iloc[-1])
                 try:
                     with self.lock:
                         scaler = self.scalers[symbol].get(h)
