@@ -147,18 +147,32 @@ def scan_for_pumps(tickers):
     """
     Filter tickers to find symbols showing pump characteristics:
     - Volume > $500K/day
-    - Price change > 1% AND volume ratio > 2x average
+    - Price change > 2% (significant move)
+    - Higher price change = higher volume_ratio proxy (since 24h vol == wavg*vol)
+
+    Volume ratio is computed in Phase 2 from klines (recent vs prior bars).
+    Phase 1 uses price change magnitude + absolute volume as the initial filter.
     """
     pumping = []
+
+    # Compute median volume across all qualifying pairs for relative comparison
+    volumes = []
+    for t in tickers:
+        try:
+            qv = float(t.get("quoteVolume", 0))
+            if qv >= MIN_DAILY_VOLUME_USD:
+                volumes.append(qv)
+        except (ValueError, TypeError):
+            pass
+    volumes.sort()
+    median_vol = volumes[len(volumes) // 2] if volumes else MIN_DAILY_VOLUME_USD
 
     for t in tickers:
         symbol = t["symbol"]
         try:
             quote_volume = float(t.get("quoteVolume", 0))
             price_change_pct = float(t.get("priceChangePercent", 0))
-            weighted_avg = float(t.get("weightedAvgPrice", 0))
             last_price = float(t.get("lastPrice", 0))
-            volume_24h = float(t.get("volume", 0))
         except (ValueError, TypeError):
             continue
 
@@ -166,21 +180,20 @@ def scan_for_pumps(tickers):
         if quote_volume < MIN_DAILY_VOLUME_USD:
             continue
 
-        # Compute volume ratio: actual vs expected
-        # weightedAvgPrice * volume gives a baseline; compare to quoteVolume
-        expected_volume = weighted_avg * volume_24h if weighted_avg > 0 else quote_volume
-        volume_ratio = quote_volume / expected_volume if expected_volume > 0 else 1.0
+        # Volume ratio: this pair's volume vs median volume across all pairs
+        # High relative volume = unusual interest
+        volume_ratio = quote_volume / median_vol if median_vol > 0 else 1.0
 
-        # Pump detection: price moving + volume elevated
-        is_pumping = abs(price_change_pct) > 1.0 and volume_ratio > 1.5
+        # Pump detection: significant price move + above-median volume
+        is_pumping = price_change_pct > 2.0 and volume_ratio > 1.0
 
-        if is_pumping and price_change_pct > 0:
+        if is_pumping:
             pumping.append({
                 "symbol": symbol,
                 "last_price": last_price,
                 "price_change_pct": price_change_pct,
                 "quote_volume": quote_volume,
-                "volume_ratio": volume_ratio,
+                "volume_ratio": round(volume_ratio, 2),
             })
 
     # Sort by volume ratio descending — strongest pumps first

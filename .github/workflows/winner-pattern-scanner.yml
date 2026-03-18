@@ -1,0 +1,54 @@
+name: Winner Pattern Precursor Scanner
+
+on:
+  schedule:
+    # Every 15 minutes — catch pre-pump patterns early
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+    inputs:
+      top_n:
+        description: 'Number of top symbols to scan'
+        required: false
+        default: '50'
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  winner-pattern-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run Winner Pattern Scanner
+        working-directory: alpha_engine
+        env:
+          GITHUB_ACTIONS: 'true'
+        run: python winner_pattern_strategy.py
+
+      - name: Check for changes
+        id: changes
+        working-directory: alpha_engine/data
+        run: |
+          git diff --quiet precursor_picks.json precursor_history.json active_picks.json 2>/dev/null && echo "changed=false" >> $GITHUB_OUTPUT || echo "changed=true" >> $GITHUB_OUTPUT
+
+      - name: Commit results
+        if: steps.changes.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add alpha_engine/data/precursor_picks.json alpha_engine/data/precursor_history.json alpha_engine/data/active_picks.json
+          TIMESTAMP=$(date -u +"%Y-%m-%d %H:%M UTC")
+          PICK_COUNT=$(python3 -c "import json; d=json.load(open('alpha_engine/data/precursor_picks.json')); print(len(d))" 2>/dev/null || echo "0")
+          git commit -m "Winner pattern scan ${TIMESTAMP} - ${PICK_COUNT} picks" || echo "No changes to commit"
+          git pull --rebase origin main
+          git push
