@@ -1236,6 +1236,13 @@ def main():
     except Exception as _t_err:
         print(f"  [TIMING] Could not update scan_timing.json: {_t_err}")
 
+    # 12. Audit database sync — consolidate all portfolio results
+    try:
+        from audit_sync import run_full_sync as _audit_sync
+        _audit_sync()
+    except Exception as _audit_err:
+        print(f"  [AUDIT] Sync skipped (non-fatal): {_audit_err}")
+
 
 if __name__ == "__main__":
     main()
