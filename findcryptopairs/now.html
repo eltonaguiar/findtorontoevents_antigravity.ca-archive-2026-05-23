@@ -55,7 +55,7 @@
 
     <div class="stats-bar">
         <div class="stat-card"><div class="stat-label">Signals Now</div><div class="stat-value orange">0</div></div>
-        <div class="stat-card"><div class="stat-label">Total Tracked</div><div class="stat-value blue">26129</div></div>
+        <div class="stat-card"><div class="stat-label">Total Tracked</div><div class="stat-value blue">26132</div></div>
         <div class="stat-card"><div class="stat-label">Win Rate (1.5:1)</div><div class="stat-value red">34.2%</div></div>
         <div class="stat-card"><div class="stat-label">Wins (1.5:1)</div><div class="stat-value green">968</div></div>
         <div class="stat-card"><div class="stat-label">Losses</div><div class="stat-value red">1864</div></div>
@@ -70,7 +70,7 @@
 
     <div class="tab-content active" id="tab-picks">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding:8px 12px;background:#1a1a25;border-radius:8px;">
-            <span style="color:#ff6b35;font-weight:600;font-size:0.9rem;">Scanned: Mar 18, 2026 11:57 AM EST</span>
+            <span style="color:#ff6b35;font-weight:600;font-size:0.9rem;">Scanned: Mar 18, 2026 12:36 PM EST</span>
             <span id="staleness-badge" style="font-size:0.8rem;padding:3px 10px;border-radius:4px;font-weight:600;"></span>
         </div>
         <table>
@@ -112,7 +112,7 @@
             <td class="pnl-neg">-11.39%</td>
         </tr><tr>
             <td>rsi_bounce</td>
-            <td>141</td>
+            <td>142</td>
             <td>7</td>
             <td>12</td>
             <td class="pnl-neg">36.8%</td>
@@ -142,7 +142,7 @@
             <td class="pnl-neg">-17.01%</td>
         </tr><tr>
             <td>macd_crossover</td>
-            <td>6077</td>
+            <td>6078</td>
             <td>254</td>
             <td>566</td>
             <td class="pnl-neg">31.0%</td>
@@ -172,7 +172,7 @@
             <td class="pnl-neg">-15.26%</td>
         </tr><tr>
             <td>st_obv_support_divergence</td>
-            <td>592</td>
+            <td>593</td>
             <td>5</td>
             <td>16</td>
             <td class="pnl-neg">23.8%</td>
@@ -260,30 +260,30 @@
             <thead><tr>
                 <th>Time</th><th>Symbol</th><th>Strategy</th><th>Entry</th><th>PnL</th><th>1.5:1</th><th>2:1</th>
             </tr></thead>
-            <tbody><tr style="">
+            <tbody><tr style="opacity:0.6">
             <td>Mar 18 11:28 AM EST</td>
             <td class="symbol">NIGHTUSDT</td>
             <td>macd_crossover</td>
             <td>$0.0473</td>
-            <td><span style="color:#888">pending</span></td>
-            <td><span class="badge badge-medium">PENDING</span></td>
-            <td><span class="badge badge-medium">PENDING</span></td>
-        </tr><tr style="">
+            <td><span class="pnl-pos">+0.11%</span></td>
+            <td><span class="badge badge-low">EXPIRED</span></td>
+            <td><span class="badge badge-low">EXPIRED</span></td>
+        </tr><tr style="opacity:0.6">
             <td>Mar 18 11:28 AM EST</td>
             <td class="symbol">WUSDT</td>
             <td>rsi_bounce</td>
             <td>$0.0170</td>
-            <td><span style="color:#888">pending</span></td>
-            <td><span class="badge badge-medium">PENDING</span></td>
-            <td><span class="badge badge-medium">PENDING</span></td>
-        </tr><tr style="">
+            <td><span class="pnl-pos">+0.59%</span></td>
+            <td><span class="badge badge-low">EXPIRED</span></td>
+            <td><span class="badge badge-low">EXPIRED</span></td>
+        </tr><tr style="opacity:0.6">
             <td>Mar 18 11:23 AM EST</td>
             <td class="symbol">ATOMUSDT</td>
             <td>st_obv_support_divergence</td>
             <td>$1.9040</td>
-            <td><span style="color:#888">pending</span></td>
-            <td><span class="badge badge-medium">PENDING</span></td>
-            <td><span class="badge badge-medium">PENDING</span></td>
+            <td><span class="pnl-neg">-0.47%</span></td>
+            <td><span class="badge badge-low">EXPIRED</span></td>
+            <td><span class="badge badge-low">EXPIRED</span></td>
         </tr><tr style="opacity:0.6">
             <td>Mar 18 10:54 AM EST</td>
             <td class="symbol">ATOMUSDT</td>
@@ -665,7 +665,7 @@
     </div>
 
     <div class="last-updated">
-        Scan: Mar 18, 2026 11:57 AM EST | Run ID: 254c1891 | Resolved: 3 picks |
+        Scan: Mar 18, 2026 12:36 PM EST | Run ID: b7481ec7 | Resolved: 3 picks |
         TP hit: 0 (1.5:1) / 0 (2:1)
     </div>
 </div>
@@ -680,7 +680,7 @@ document.querySelectorAll('.tab').forEach(tab => {
 });
 // Staleness detection — scan time is embedded as ISO for parsing
 (function() {
-    var scanUTC = new Date('2026-03-18T16:57:25Z');
+    var scanUTC = new Date('2026-03-18T17:36:20Z');
     function updateStaleness() {
         var now = new Date();
         var diffMin = Math.floor((now - scanUTC) / 60000);
