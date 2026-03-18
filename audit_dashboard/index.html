@@ -494,8 +494,102 @@ a:hover { text-decoration: underline; }
 @keyframes tooltipFadeIn { from { opacity: 0; transform: translateX(-50%) translateY(4px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
 .insight-badge-wrap { position: relative; display: inline-block; }
 .insight-badge-wrap:hover .insight-tooltip { display: block; }
+/* Portfolio Summary Cards */
+.portfolio-summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.port-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px 20px;
+  position: relative;
+  overflow: hidden;
+}
+.port-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+}
+.port-card.port-1x::before { background: linear-gradient(90deg, var(--green), var(--cyan)); }
+.port-card.port-20x::before { background: linear-gradient(90deg, var(--orange), var(--red)); }
+.port-card-title {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.port-card.port-1x .port-card-title { color: var(--cyan); }
+.port-card.port-20x .port-card-title { color: var(--orange); }
+.port-card-title .port-risk-tag {
+  font-size: 9px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 2px 6px;
+  border-radius: 3px;
+}
+.port-card.port-1x .port-risk-tag { background: rgba(34,211,238,0.12); color: var(--cyan); border: 1px solid rgba(34,211,238,0.3); }
+.port-card.port-20x .port-risk-tag { background: rgba(251,146,60,0.12); color: var(--orange); border: 1px solid rgba(251,146,60,0.3); }
+.port-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px 12px;
+}
+.port-metric {
+  text-align: center;
+}
+.port-metric .pm-label {
+  font-size: 9px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+}
+.port-metric .pm-value {
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  margin-top: 1px;
+}
+.port-metric .pm-value.positive { color: var(--green); }
+.port-metric .pm-value.negative { color: var(--red); }
+.port-metric .pm-value.neutral { color: var(--text-dim); }
+.port-equity-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.port-equity-val {
+  font-size: 26px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.port-equity-pct {
+  font-size: 14px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+.port-equity-pct.positive { color: var(--green); background: rgba(76,175,80,0.1); }
+.port-equity-pct.negative { color: var(--red); background: rgba(244,67,54,0.1); }
+.port-updated {
+  font-size: 10px;
+  color: var(--text-dim);
+  margin-top: 10px;
+  text-align: right;
+}
 /* Responsive */
 @media (max-width: 768px) {
+  .portfolio-summary { grid-template-columns: 1fr; }
   .summary-row { grid-template-columns: repeat(2, 1fr); }
   .filter-bar { flex-direction: column; }
   .tab-btn { padding: 8px 10px; font-size: 12px; }
@@ -505,9 +599,51 @@ a:hover { text-decoration: underline; }
 <body>
 
 <div class="header">
-  <h1>Unified Audit Dashboard <span style="font-size:0.45em;opacity:0.6;font-weight:400;">v99.0</span></h1>
+  <h1>Unified Audit Dashboard <span style="font-size:0.45em;opacity:0.6;font-weight:400;">v100.2</span></h1>
   <div class="subtitle">Birds-eye view of ALL picks, portfolios, and system performance — <span id="last-updated">loading...</span></div>
   <a href="#" id="jump-to-active" onclick="event.preventDefault(); document.querySelector('[data-tab=active]').click(); document.getElementById('tab-active').scrollIntoView({behavior:'smooth',block:'start'});" style="display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:6px 18px;background:linear-gradient(135deg,rgba(251,191,36,0.2),rgba(245,158,11,0.1));border:1px solid rgba(251,191,36,0.4);border-radius:20px;color:#fbbf24;font-weight:700;font-size:13px;text-decoration:none;cursor:pointer;transition:all 0.2s;letter-spacing:0.5px" onmouseover="this.style.background='linear-gradient(135deg,rgba(251,191,36,0.35),rgba(245,158,11,0.2))';this.style.boxShadow='0 0 16px rgba(251,191,36,0.2)'" onmouseout="this.style.background='linear-gradient(135deg,rgba(251,191,36,0.2),rgba(245,158,11,0.1))';this.style.boxShadow='none'">&#x2728; Jump to Active Picks</a>
+</div>
+
+<!-- Portfolio Summary Cards -->
+<div class="portfolio-summary" id="portfolio-summary">
+  <div class="port-card port-1x" id="port-card-1x">
+    <div class="port-card-title">Regular Portfolio (1x Spot) <span class="port-risk-tag">Low Risk</span></div>
+    <div class="port-equity-row">
+      <span class="port-equity-val" id="p1x-equity">--</span>
+      <span class="port-equity-pct neutral" id="p1x-return">--%</span>
+    </div>
+    <div class="port-metrics">
+      <div class="port-metric"><div class="pm-label">Starting</div><div class="pm-value neutral" id="p1x-start">--</div></div>
+      <div class="port-metric"><div class="pm-label">Open Pos</div><div class="pm-value neutral" id="p1x-open">--</div></div>
+      <div class="port-metric"><div class="pm-label">Win Rate</div><div class="pm-value neutral" id="p1x-wr">--%</div></div>
+      <div class="port-metric"><div class="pm-label">Closed W/L</div><div class="pm-value neutral" id="p1x-wl">--</div></div>
+      <div class="port-metric"><div class="pm-label">Realized PnL</div><div class="pm-value neutral" id="p1x-rpnl">--</div></div>
+      <div class="port-metric"><div class="pm-label">Unrealized PnL</div><div class="pm-value neutral" id="p1x-upnl">--</div></div>
+      <div class="port-metric"><div class="pm-label">Profit Factor</div><div class="pm-value neutral" id="p1x-pf">--</div></div>
+      <div class="port-metric"><div class="pm-label">Best Trade</div><div class="pm-value neutral" id="p1x-best">--</div></div>
+      <div class="port-metric"><div class="pm-label">Worst Trade</div><div class="pm-value neutral" id="p1x-worst">--</div></div>
+    </div>
+    <div class="port-updated" id="p1x-updated">Last updated: --</div>
+  </div>
+  <div class="port-card port-20x" id="port-card-20x">
+    <div class="port-card-title">Leverage Portfolio (20x) <span class="port-risk-tag">High Risk</span></div>
+    <div class="port-equity-row">
+      <span class="port-equity-val" id="p20x-equity">--</span>
+      <span class="port-equity-pct neutral" id="p20x-return">--%</span>
+    </div>
+    <div class="port-metrics">
+      <div class="port-metric"><div class="pm-label">Starting</div><div class="pm-value neutral" id="p20x-start">--</div></div>
+      <div class="port-metric"><div class="pm-label">Open Pos</div><div class="pm-value neutral" id="p20x-open">--</div></div>
+      <div class="port-metric"><div class="pm-label">Win Rate</div><div class="pm-value neutral" id="p20x-wr">--%</div></div>
+      <div class="port-metric"><div class="pm-label">Closed W/L</div><div class="pm-value neutral" id="p20x-wl">--</div></div>
+      <div class="port-metric"><div class="pm-label">Realized PnL</div><div class="pm-value neutral" id="p20x-rpnl">--</div></div>
+      <div class="port-metric"><div class="pm-label">Unrealized PnL</div><div class="pm-value neutral" id="p20x-upnl">--</div></div>
+      <div class="port-metric"><div class="pm-label">Profit Factor</div><div class="pm-value neutral" id="p20x-pf">--</div></div>
+      <div class="port-metric"><div class="pm-label">Best Trade</div><div class="pm-value neutral" id="p20x-best">--</div></div>
+      <div class="port-metric"><div class="pm-label">Worst Trade</div><div class="pm-value neutral" id="p20x-worst">--</div></div>
+    </div>
+    <div class="port-updated" id="p20x-updated">Last updated: --</div>
+  </div>
 </div>
 
 <div id="perf-alerts-container" class="perf-alerts"></div>
@@ -750,6 +886,73 @@ a:hover { text-decoration: underline; }
     </div>
   </div>
 </div>
+
+<script>
+// === Portfolio Summary Card Loader ===
+(function loadPortfolioSummary() {
+  const BASE = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/';
+  const urls = {
+    '1x': BASE + 'portfolio_1x.json',
+    '20x': BASE + 'portfolio_20x.json'
+  };
+  function pnlClass(v) { return v > 0.001 ? 'positive' : v < -0.001 ? 'negative' : 'neutral'; }
+  function fmt$(v) { return (v >= 0 ? '+$' : '-$') + Math.abs(v).toFixed(2); }
+  function fmtPct(v) { return (v >= 0 ? '+' : '') + v.toFixed(2) + '%'; }
+  function calcPF(closed) {
+    let grossWin = 0, grossLoss = 0;
+    (closed || []).forEach(t => {
+      if (t.pnl_usdt > 0) grossWin += t.pnl_usdt;
+      else grossLoss += Math.abs(t.pnl_usdt);
+    });
+    return grossLoss > 0 ? (grossWin / grossLoss).toFixed(2) : grossWin > 0 ? 'Inf' : '--';
+  }
+  function populate(prefix, data) {
+    if (!data) return;
+    const snaps = data.snapshots || [];
+    const lastSnap = snaps.length ? snaps[snaps.length - 1] : null;
+    const equity = lastSnap ? lastSnap.equity : data.current_balance;
+    const unrealizedPnl = lastSnap ? lastSnap.unrealized_pnl : 0;
+    const openPos = lastSnap ? lastSnap.open_positions : Object.keys(data.positions || {}).length;
+    const startBal = data.starting_balance || 10000;
+    const returnPct = ((equity - startBal) / startBal) * 100;
+    const stats = data.stats || {};
+    const wins = stats.wins || 0;
+    const losses = stats.losses || 0;
+    const totalTrades = stats.total_trades || 0;
+    const winRate = totalTrades > 0 ? ((wins / totalTrades) * 100) : 0;
+    const realizedPnl = stats.total_pnl_usdt || 0;
+    const profitFactor = calcPF(data.closed_positions);
+    const best = stats.best_trade_pnl || 0;
+    const worst = stats.worst_trade_pnl || 0;
+    const el = (id) => document.getElementById(id);
+    const eqEl = el(prefix + '-equity');
+    if (eqEl) { eqEl.textContent = '$' + equity.toFixed(2); eqEl.style.color = returnPct >= 0 ? 'var(--green)' : 'var(--red)'; }
+    const retEl = el(prefix + '-return');
+    if (retEl) { retEl.textContent = fmtPct(returnPct); retEl.className = 'port-equity-pct ' + pnlClass(returnPct); }
+    const setMetric = (id, val, cls) => { const e = el(id); if (e) { e.textContent = val; e.className = 'pm-value ' + cls; } };
+    setMetric(prefix + '-start', '$' + startBal.toLocaleString(), 'neutral');
+    setMetric(prefix + '-open', openPos.toString(), openPos > 0 ? 'positive' : 'neutral');
+    setMetric(prefix + '-wr', totalTrades > 0 ? winRate.toFixed(1) + '%' : 'N/A', winRate >= 50 ? 'positive' : winRate > 0 ? 'negative' : 'neutral');
+    setMetric(prefix + '-wl', wins + ' / ' + losses, wins >= losses ? 'positive' : 'negative');
+    setMetric(prefix + '-rpnl', fmt$(realizedPnl), pnlClass(realizedPnl));
+    setMetric(prefix + '-upnl', fmt$(unrealizedPnl), pnlClass(unrealizedPnl));
+    setMetric(prefix + '-pf', profitFactor, parseFloat(profitFactor) >= 1 ? 'positive' : 'negative');
+    setMetric(prefix + '-best', best !== 0 ? fmt$(best) : '--', pnlClass(best));
+    setMetric(prefix + '-worst', worst !== 0 ? fmt$(worst) : '--', pnlClass(worst));
+    const updEl = el(prefix + '-updated');
+    if (updEl && lastSnap) {
+      const d = new Date(lastSnap.time);
+      updEl.textContent = 'Last updated: ' + d.toLocaleString();
+    }
+  }
+  Object.entries(urls).forEach(([key, url]) => {
+    fetch(url + '?t=' + Date.now())
+      .then(r => r.ok ? r.json() : null)
+      .then(data => populate('p' + key, data))
+      .catch(() => {});
+  });
+})();
+</script>
 
 <script>
 // Function to display detailed strategy performance popup

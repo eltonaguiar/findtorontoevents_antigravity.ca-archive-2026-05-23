@@ -2866,6 +2866,26 @@ def main():
     signals = run_strategies(data, context, strategy_filter)
     print(f"  Total raw signals: {len(signals)}")
 
+    # ── Dynamic Gainer Momentum: inject picks from top gainers tracker ───
+    try:
+        from gainer_tracker import get_top_gainers
+        gainer_picks = get_top_gainers()
+        if gainer_picks:
+            for gp in gainer_picks:
+                gp.setdefault("strategy", "dynamic_gainer_momentum")
+                gp.setdefault("signal_type", "BUY")
+                gp.setdefault("confidence", gp.get("score", 0.6))
+                # Compute ML features so gainers go through same scoring path
+                sym = gp.get("symbol", "")
+                if sym and sym in data:
+                    gp["ml_features_at_entry"] = compute_ml_features_at_entry(sym, data, gp)
+            signals.extend(gainer_picks)
+            print(f"  [dynamic_gainer_momentum] -> {len(gainer_picks)} gainer signal(s)")
+    except ImportError:
+        pass  # gainer_tracker module not available yet
+    except Exception as e:
+        print(f"  [dynamic_gainer_momentum] skipped: {e}")
+
     # Enrich signals with ML features for forward_testing/signal_quality_ml.py
     if signals:
         signals = enrich_signals_with_ml_features(signals, data)
@@ -3077,6 +3097,16 @@ def main():
     scan_path = DATA_DIR / "last_scan.json"
     with open(scan_path, "w") as f:
         json.dump(_sanitize_for_json(scan_snapshot), f, indent=2)
+
+    # ── Hindsight Learner: run hourly check (non-blocking) ─────────────
+    try:
+        from hindsight_learner import run_hourly_check
+        run_hourly_check()
+        print("  [hindsight_learner] hourly check completed")
+    except ImportError:
+        pass  # hindsight_learner module not available yet
+    except Exception as e:
+        print(f"  [hindsight_learner] skipped: {e}")
 
     db.close()
     print(f"\nDone. Scan saved to {scan_path}")
