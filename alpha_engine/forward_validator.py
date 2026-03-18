@@ -1601,6 +1601,20 @@ def run_generation():
         except Exception:
             pass  # WRC failure must not block picks
 
+        # --- Thompson Sampling Bonus: Bayesian strategy allocation ---
+        # Strategies with strong posterior WR get up to +10, weak get up to -10
+        try:
+            from thompson_sampler import get_strategy_score_bonus
+            _ts_bonus = get_strategy_score_bonus(strategy)
+            if abs(_ts_bonus) >= 2.0:
+                _score = signal.get("elite_score", 0)
+                if isinstance(_score, (int, float)):
+                    signal["elite_score"] = _score + _ts_bonus
+                if _ts_bonus > 0:
+                    logging.info(f"[THOMPSON] {signal['symbol']} {strategy} +{_ts_bonus:.0f} (strong posterior)")
+        except Exception:
+            pass
+
         # --- Hot Streak Bonus: proven strategies get score boost ---
         try:
             _strat_perf = perf.get(strategy, {}) if perf else {}
