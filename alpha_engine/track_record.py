@@ -23,7 +23,7 @@ def generate_track_record(closed_picks_path: str, performance_path: str) -> dict
     wins = sum(1 for p in closed if float(p.get("pnl_pct", 0) or 0) > 0)
     losses = total_trades - wins
     total_pnl_pct = sum(float(p.get("pnl_pct", 0) or 0) for p in closed)
-    total_pnl_dollar = sum(p.get("pnl_dollar", 0) for p in closed)
+    total_pnl_dollar = sum(float(p.get("pnl_dollar", 0) or 0) for p in closed)
 
     pnls = [float(p.get("pnl_pct", 0) or 0) for p in closed]
     avg_win = sum(p for p in pnls if p > 0) / max(wins, 1)

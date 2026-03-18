@@ -83,7 +83,7 @@ def get_portfolio_summary() -> Dict:
     wins = sum(1 for p in closed if (p.get("pnl_pct") or 0) > 0)
     losses = sum(1 for p in closed if (p.get("pnl_pct") or 0) <= 0)
     total = wins + losses
-    total_pnl = sum(p.get("pnl_dollar", 0) for p in closed)
+    total_pnl = sum(float(p.get("pnl_dollar", 0) or 0) for p in closed)
     return {
         "equity": round(equity, 2),
         "starting_capital": config.STARTING_CAPITAL,

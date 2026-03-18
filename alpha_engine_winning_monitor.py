@@ -75,7 +75,7 @@ def main():
 
     # Total P&L
     total_pnl = sum(float(p.get("pnl_pct", 0) or 0) for p in closed_picks)
-    total_dollar = sum(p.get("pnl_dollar", 0) for p in closed_picks)
+    total_dollar = sum(float(p.get("pnl_dollar", 0) or 0) for p in closed_picks)
     print(f"Total P&L:       {total_pnl:.4%} (${total_dollar:,.2f})")
 
     # Recent wins

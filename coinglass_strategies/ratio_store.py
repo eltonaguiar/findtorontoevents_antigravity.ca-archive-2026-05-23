@@ -213,7 +213,7 @@ def save_snapshot():
     total = wins + losses
     equity = get_portfolio_equity()
     open_pos = len(get_open_positions())
-    total_pnl = sum(p.get("pnl_dollar", 0) for p in closed)
+    total_pnl = sum(float(p.get("pnl_dollar", 0) or 0) for p in closed)
     with _connect() as conn:
         conn.execute("""
             INSERT INTO portfolio_snapshots
