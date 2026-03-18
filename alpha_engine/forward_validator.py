@@ -725,7 +725,7 @@ def compute_all_strategy_stats(closed_picks: list[dict]) -> dict:
 
     perf = {}
     for strat, picks in by_strategy.items():
-        pnls = [p["pnl_pct"] for p in picks if "pnl_pct" in p]
+        pnls = [float(p["pnl_pct"]) for p in picks if "pnl_pct" in p and p["pnl_pct"] is not None]
         if not pnls:
             continue
 
