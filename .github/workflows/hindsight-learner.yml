@@ -1,0 +1,57 @@
+name: Hindsight Learner — Hourly Winner Analysis
+
+on:
+  schedule:
+    - cron: '7 * * * *'  # Every hour at :07
+  workflow_dispatch:
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -q requests
+
+      - name: Run Hindsight Learner
+        run: |
+          echo "=== Hindsight Learner — Finding hourly winners ==="
+          python -c "
+          import sys; sys.path.insert(0, '.')
+          from alpha_engine.hindsight_learner import run_cycle
+          import json
+          result = run_cycle()
+          print(f'Winners: {result.get(\"n_gainers\", 0)}, Hits: {result.get(\"n_hits\", 0)}, Misses: {result.get(\"n_misses\", 0)}')
+          print(f'Hit rate: {result.get(\"hit_rate_pct\", 0):.1f}%')
+          if result.get('top_gainer'):
+              tg = result['top_gainer']
+              print(f'Top gainer: {tg[\"symbol\"]} +{tg[\"change_pct\"]:.2f}%')
+          "
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+
+      - name: Run Winner Reverse Engineer
+        run: |
+          echo "=== Reverse Engineering Winner Entries ==="
+          python -m alpha_engine.winner_reverse_engineer 2>&1 || echo "Reverse engineer not ready yet"
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+
+      - name: Commit results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f alpha_engine/data/hindsight_log.json alpha_engine/data/winner_analysis.json alpha_engine/data/winner_history.json alpha_engine/data/winner_patterns.json 2>/dev/null || true
+          git diff --cached --quiet || git commit -m "Hindsight learner: hourly winner analysis $(date -u '+%Y-%m-%d %H:%M UTC')"
+          git pull --rebase origin main || true
+          git push origin main || echo "Push failed — will retry next cycle"
