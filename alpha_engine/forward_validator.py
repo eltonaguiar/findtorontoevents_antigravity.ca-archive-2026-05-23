@@ -1914,16 +1914,31 @@ def run_generation():
                 yahoo_sym = _normalize_to_yahoo(symbol)
 
                 # Fetch close prices (cached per symbol within this cycle)
+                # Try Binance first (works on CI), then yfinance fallback
                 if yahoo_sym not in _garch_symbols_cache:
+                    _garch_symbols_cache[yahoo_sym] = None
+                    # Try Binance klines (reliable on CI)
                     try:
-                        _gdf = yf.download(yahoo_sym, period="120d", interval="1d",
-                                           auto_adjust=True, progress=False)
-                        if _gdf is not None and len(_gdf) >= 50:
-                            _garch_symbols_cache[yahoo_sym] = _gdf["Close"].dropna().values.astype(float)
-                        else:
-                            _garch_symbols_cache[yahoo_sym] = None
+                        _binance_sym = symbol.upper().replace('-USD', 'USDT').replace('-', '')
+                        if not _binance_sym.endswith('USDT'):
+                            _binance_sym += 'USDT' if 'USD' not in _binance_sym else ''
+                        _kurl = f"https://api.binance.com/api/v3/klines?symbol={_binance_sym}&interval=1d&limit=120"
+                        import urllib.request as _ur
+                        _kreq = _ur.Request(_kurl, headers={"User-Agent": "Mozilla/5.0"})
+                        _kdata = json.loads(_ur.urlopen(_kreq, timeout=10).read())
+                        if _kdata and len(_kdata) >= 50:
+                            _garch_symbols_cache[yahoo_sym] = np.array([float(k[4]) for k in _kdata])
                     except Exception:
-                        _garch_symbols_cache[yahoo_sym] = None
+                        pass
+                    # Fallback to yfinance
+                    if _garch_symbols_cache[yahoo_sym] is None:
+                        try:
+                            _gdf = yf.download(yahoo_sym, period="120d", interval="1d",
+                                               auto_adjust=True, progress=False)
+                            if _gdf is not None and len(_gdf) >= 50:
+                                _garch_symbols_cache[yahoo_sym] = _gdf["Close"].dropna().values.astype(float)
+                        except Exception:
+                            pass
 
                 close_prices = _garch_symbols_cache.get(yahoo_sym)
                 if close_prices is None or len(close_prices) < 50:
