@@ -7719,8 +7719,9 @@ async function init() {
   // Default filters: Crypto only — let users add more restrictive filters themselves
   el('f-asset').value = 'CRYPTO';
   window._scoreGateFilter = false;
-  window._tradeWorthyFilter = false;
+  window._tradeWorthyFilter = true;
   window._leverageWorthyFilter = false;
+  setTimeout(function(){ var b=el('btn-trade-worthy'); if(b){b.style.background='#22c55e';b.textContent='Trade Entry ON';} }, 100);
 
   renderAgreementMatrix();
   renderOverview();
