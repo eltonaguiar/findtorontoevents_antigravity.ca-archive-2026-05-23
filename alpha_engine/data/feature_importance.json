@@ -1,65 +1,135 @@
 {
-  "generated_at": "2026-03-18T03:09:17.164575+00:00",
-  "model_type": "xgboost",
-  "training_samples": 1082,
+  "generated_at": "2026-03-18T03:51:08.563579+00:00",
+  "model_type": "random_forest",
+  "training_samples": 1118,
   "importances": {
-    "category_encoded": 0.314685,
-    "strategy_encoded": 0.265734,
-    "confidence": 0.20979,
-    "atr_at_entry": 0.20979,
-    "rsi_at_entry": 0.0,
+    "strategy_sharpe": 0.898123,
+    "is_weekend": 0.038874,
+    "rsi_at_entry": 0.018767,
+    "risk_reward": 0.017426,
+    "strategy_closed_picks": 0.013405,
+    "hour_x_vol": 0.012064,
+    "hour_utc": 0.00134,
+    "strategy_encoded": 0.0,
+    "category_encoded": 0.0,
+    "confidence": 0.0,
     "volume_ratio": 0.0,
-    "risk_reward": 0.0,
-    "regime_encoded": 0.0
+    "atr_at_entry": 0.0,
+    "regime_encoded": 0.0,
+    "direction_encoded": 0.0,
+    "strategy_win_rate": 0.0,
+    "hour_sin": 0.0,
+    "hour_cos": 0.0,
+    "day_of_week": 0.0
   },
   "top_10": [
     {
-      "feature": "category_encoded",
-      "importance": 0.314685
+      "feature": "strategy_sharpe",
+      "importance": 0.898123
     },
     {
-      "feature": "strategy_encoded",
-      "importance": 0.265734
-    },
-    {
-      "feature": "confidence",
-      "importance": 0.20979
-    },
-    {
-      "feature": "atr_at_entry",
-      "importance": 0.20979
+      "feature": "is_weekend",
+      "importance": 0.038874
     },
     {
       "feature": "rsi_at_entry",
-      "importance": 0.0
-    },
-    {
-      "feature": "volume_ratio",
-      "importance": 0.0
+      "importance": 0.018767
     },
     {
       "feature": "risk_reward",
+      "importance": 0.017426
+    },
+    {
+      "feature": "strategy_closed_picks",
+      "importance": 0.013405
+    },
+    {
+      "feature": "hour_x_vol",
+      "importance": 0.012064
+    },
+    {
+      "feature": "hour_utc",
+      "importance": 0.00134
+    },
+    {
+      "feature": "strategy_encoded",
       "importance": 0.0
     },
     {
-      "feature": "regime_encoded",
+      "feature": "category_encoded",
+      "importance": 0.0
+    },
+    {
+      "feature": "confidence",
       "importance": 0.0
     }
   ],
   "low_importance": [
-    "rsi_at_entry",
+    "strategy_encoded",
+    "category_encoded",
+    "confidence",
     "volume_ratio",
-    "risk_reward",
-    "regime_encoded"
+    "atr_at_entry",
+    "regime_encoded",
+    "direction_encoded",
+    "strategy_win_rate",
+    "hour_utc",
+    "hour_sin",
+    "hour_cos",
+    "day_of_week"
   ],
   "redundant_pairs": [
     {
-      "feature_a": "volume_ratio",
-      "feature_b": "risk_reward",
-      "correlation": 0.8712
+      "feature_a": "category_encoded",
+      "feature_b": "confidence",
+      "correlation": 0.9085
+    },
+    {
+      "feature_a": "category_encoded",
+      "feature_b": "hour_sin",
+      "correlation": 0.8973
+    },
+    {
+      "feature_a": "category_encoded",
+      "feature_b": "hour_cos",
+      "correlation": 0.9818
+    },
+    {
+      "feature_a": "category_encoded",
+      "feature_b": "day_of_week",
+      "correlation": 0.905
+    },
+    {
+      "feature_a": "confidence",
+      "feature_b": "hour_cos",
+      "correlation": 0.8892
+    },
+    {
+      "feature_a": "confidence",
+      "feature_b": "day_of_week",
+      "correlation": 0.9971
+    },
+    {
+      "feature_a": "risk_reward",
+      "feature_b": "hour_x_vol",
+      "correlation": 0.9923
+    },
+    {
+      "feature_a": "direction_encoded",
+      "feature_b": "hour_sin",
+      "correlation": 0.8751
+    },
+    {
+      "feature_a": "hour_cos",
+      "feature_b": "day_of_week",
+      "correlation": 0.8713
     }
   ],
   "drop_candidates": [
-    "risk_reward"
+    "confidence",
+    "day_of_week",
+    "hour_cos",
+    "hour_sin",
+    "hour_x_vol"
   ]
 }
