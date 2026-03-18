@@ -139,6 +139,27 @@ except ImportError:
     _pattern_predictor = None
     _pattern_predictor_loaded = False
 
+# --- Priority 1: OBI Velocity for elite_score adjustment ---
+try:
+    from obi_velocity import compute_obi_velocity_batch
+except ImportError:
+    compute_obi_velocity_batch = None
+
+# --- Priority 2: Conformal Prediction for position sizing ---
+try:
+    from conformal_sizing import ConformalSizer
+    _conformal_sizer = ConformalSizer(coverage=0.90, min_calibration=30)
+except ImportError:
+    _conformal_sizer = None
+
+# --- Priority 3: Shadow Tracker for blocked signal research ---
+try:
+    from shadow_tracker import record_blocked_signal, resolve_shadow_outcomes, get_gate_shadow_stats
+except ImportError:
+    record_blocked_signal = None
+    resolve_shadow_outcomes = None
+    get_gate_shadow_stats = None
+
 # ---------------------------------------------------------------------------
 # File paths (JSON -- persisted in git)
 # ---------------------------------------------------------------------------
@@ -1188,6 +1209,27 @@ def run_generation():
     except Exception as _ks_err:
         print(f"  [KILL SWITCH] Check failed (non-fatal, proceeding normally): {_ks_err}")
 
+    # --- Shadow Tracker: resolve old blocked signals against current prices ---
+    try:
+        if resolve_shadow_outcomes is not None:
+            _shadow_result = resolve_shadow_outcomes()
+            _sh_resolved = _shadow_result.get("resolved", 0)
+            _sh_saved = _shadow_result.get("saved", 0)
+            _sh_killed = _shadow_result.get("killed_alpha", 0)
+            if _sh_resolved > 0:
+                print(f"  [SHADOW] Resolved {_sh_resolved} blocked signals: "
+                      f"{_sh_saved} saved us, {_sh_killed} killed alpha")
+            # Log per-gate stats
+            if get_gate_shadow_stats is not None:
+                _gate_stats = get_gate_shadow_stats()
+                for _gname, _gstat in _gate_stats.items():
+                    _sr = _gstat.get("save_rate")
+                    if _sr is not None and _gstat.get("resolved", 0) >= 5:
+                        print(f"    Shadow: {_gname} saved {_gstat['saved']}/{_gstat['resolved']} "
+                              f"(save_rate={_sr:.0%})")
+    except Exception as _shadow_err:
+        print(f"  [SHADOW] Resolution failed (non-fatal): {_shadow_err}")
+
     # --- Recalibrate SL/TP from closed picks (MAE/MFE analysis) ---
     if recalibrate_sl is not None:
         try:
@@ -1367,6 +1409,11 @@ def run_generation():
             _min_rr = 1.0 if _is_mr else 1.5  # mean-reversion: 1.0 min, others: 1.5
             if _rr < _min_rr:
                 print(f"  [RR GATE] REJECTED {signal['symbol']} {strategy}: R:R={_rr:.2f} < {_min_rr} (risk exceeds reward)")
+                try:
+                    if record_blocked_signal is not None:
+                        record_blocked_signal(signal, "RR_GATE", f"R:R={_rr:.2f} < {_min_rr}")
+                except Exception:
+                    pass
                 continue
 
         # --- Quick Win 2: Alpha Engine Direction Gate (dynamic) ---
@@ -1385,6 +1432,11 @@ def run_generation():
             if _long_total >= ALPHA_LONG_MIN_TRADES and _long_wr < ALPHA_LONG_WR_THRESHOLD:
                 print(f"  [DIRECTION GATE] SKIP LONG {signal['symbol']} {strategy} "
                       f"(long WR={_long_wr:.1%} < {ALPHA_LONG_WR_THRESHOLD:.0%} across {_long_total} trades)")
+                try:
+                    if record_blocked_signal is not None:
+                        record_blocked_signal(signal, "DIRECTION_GATE", f"long WR={_long_wr:.1%} < {ALPHA_LONG_WR_THRESHOLD:.0%}")
+                except Exception:
+                    pass
                 continue
             else:
                 print(f"  [DIRECTION GATE] ALLOW LONG {signal['symbol']} {strategy} "
@@ -1458,6 +1510,11 @@ def run_generation():
             if _short_block_reason:
                 print(f"  [ENHANCED SHORT GATE] BLOCK {signal['symbol']} {strategy} "
                       f"({_short_block_reason})")
+                try:
+                    if record_blocked_signal is not None:
+                        record_blocked_signal(signal, "SHORT_GATE", _short_block_reason)
+                except Exception:
+                    pass
                 continue
             else:
                 print(f"  [ENHANCED SHORT GATE] ALLOW {signal['symbol']} {strategy} "
@@ -1490,11 +1547,21 @@ def run_generation():
             if _forex_wr < 0.30:
                 print(f"  [FOREX GATE] BLOCK {signal['symbol']} {strategy} "
                       f"(forex WR={_forex_wr:.0%} — below 30% threshold)")
+                try:
+                    if record_blocked_signal is not None:
+                        record_blocked_signal(signal, "FOREX_GATE", f"forex WR={_forex_wr:.0%} < 30%")
+                except Exception:
+                    pass
                 continue
 
         if _cat in ("meme",) and _direction == "SHORT":
             print(f"  [MEME SHORT GATE] BLOCK {signal['symbol']} {strategy} "
                   f"(meme SHORT WR=25% — blocking meme shorts)")
+            try:
+                if record_blocked_signal is not None:
+                    record_blocked_signal(signal, "MEME_SHORT_GATE", "meme SHORT WR=25%")
+            except Exception:
+                pass
             continue
 
         # --- Gate 5: VPIN Toxicity Gate + Regime Routing ---
@@ -1506,6 +1573,11 @@ def run_generation():
                         # High toxicity — suppress entirely
                         print(f"  [VPIN GATE] VPIN toxicity gate: {signal['symbol']} "
                               f"VPIN={_sym_vpin:.2f} > 0.55, suppressing")
+                        try:
+                            if record_blocked_signal is not None:
+                                record_blocked_signal(signal, "VPIN_GATE", f"VPIN={_sym_vpin:.2f} > 0.55")
+                        except Exception:
+                            pass
                         continue
                     elif _sym_vpin >= 0.3:
                         # Informed trading regime — only allow elite picks (score >= 60)
@@ -1513,6 +1585,11 @@ def run_generation():
                         if isinstance(_vpin_elite, (int, float)) and _vpin_elite < 60:
                             print(f"  [VPIN REGIME] Informed trading regime: {signal['symbol']} "
                                   f"VPIN={_sym_vpin:.2f}, elite_score={_vpin_elite} < 60, suppressing")
+                            try:
+                                if record_blocked_signal is not None:
+                                    record_blocked_signal(signal, "VPIN_REGIME_GATE", f"VPIN={_sym_vpin:.2f}, elite={_vpin_elite} < 60")
+                            except Exception:
+                                pass
                             continue
                         print(f"  [VPIN REGIME] Informed trading regime: {signal['symbol']} "
                               f"VPIN={_sym_vpin:.2f}, elite_score={_vpin_elite} — allowed (elite)")
@@ -1561,6 +1638,11 @@ def run_generation():
                     _lds = abs(_lds_atr_ratio) * max(abs(_lds_funding) / 0.01, 1.0)
                     if _lds > 5:
                         print(f"  [LDS BLOCK] {signal['symbol']} LDS={_lds:.1f}, cascade imminent")
+                        try:
+                            if record_blocked_signal is not None:
+                                record_blocked_signal(signal, "LDS_GATE", f"LDS={_lds:.1f} > 5, cascade imminent")
+                        except Exception:
+                            pass
                         continue
                     elif _lds > 3:
                         _lds_prev_score = signal.get("elite_score")
@@ -1586,6 +1668,11 @@ def run_generation():
                             break
                     print(f"  [COOLDOWN GATE] Cooldown gate: {signal['symbol']} {strategy} "
                           f"has {_n_consec} consecutive losses, cooling down")
+                    try:
+                        if record_blocked_signal is not None:
+                            record_blocked_signal(signal, "COOLDOWN_GATE", f"{_n_consec} consecutive losses")
+                    except Exception:
+                        pass
                     continue
         except Exception as _cool_err:
             pass  # Cooldown failure must not block picks
@@ -1763,11 +1850,55 @@ def run_generation():
         except Exception:
             pass
 
+        # --- OBI Velocity Score Adjustment (Priority 1) ---
+        # If order book imbalance velocity strongly favors the pick direction: +3
+        # If OBI velocity opposes the pick direction: -3
+        try:
+            if compute_obi_velocity_batch is not None:
+                _obi_raw = signal.get("orderbook_imbalance")
+                if isinstance(_obi_raw, (int, float)) and _obi_raw != 0:
+                    # Compute velocity for this symbol inline using batch with single entry
+                    _obi_vel_result = compute_obi_velocity_batch({signal["symbol"]: float(_obi_raw)})
+                    _obi_vel = _obi_vel_result.get(signal["symbol"], {})
+                    _obi_d5 = _obi_vel.get("obi_delta_5", 0)
+                    _obi_accel = _obi_vel.get("obi_acceleration", 0)
+                    # Combined velocity signal: delta_5 + acceleration
+                    _obi_combined = _obi_d5 + _obi_accel
+                    signal["obi_velocity_score"] = round(_obi_combined, 4)
+                    signal["obi_delta_5"] = _obi_d5
+                    signal["obi_acceleration"] = _obi_accel
+
+                    _obi_es = signal.get("elite_score", 50)
+                    if isinstance(_obi_es, (int, float)):
+                        if _direction == "LONG" and _obi_combined > 0.15:
+                            # Buy pressure accelerating — favors LONG
+                            signal["elite_score"] = _obi_es + 3
+                            signal["obi_note"] = f"OBI velocity favors LONG (vel={_obi_combined:.3f}), +3"
+                        elif _direction == "LONG" and _obi_combined < -0.15:
+                            # Sell pressure accelerating — opposes LONG
+                            signal["elite_score"] = _obi_es - 3
+                            signal["obi_note"] = f"OBI velocity opposes LONG (vel={_obi_combined:.3f}), -3"
+                        elif _direction == "SHORT" and _obi_combined < -0.15:
+                            # Sell pressure accelerating — favors SHORT
+                            signal["elite_score"] = _obi_es + 3
+                            signal["obi_note"] = f"OBI velocity favors SHORT (vel={_obi_combined:.3f}), +3"
+                        elif _direction == "SHORT" and _obi_combined > 0.15:
+                            # Buy pressure accelerating — opposes SHORT
+                            signal["elite_score"] = _obi_es - 3
+                            signal["obi_note"] = f"OBI velocity opposes SHORT (vel={_obi_combined:.3f}), -3"
+        except Exception:
+            pass  # OBI velocity failure must not block picks
+
         # --- Gate 9: Minimum elite_score Quality Gate (score < 30 = suppress) ---
         # Bottom ~20% of picks are net-negative expectancy. Suppress entirely.
         _qg_score = signal.get("elite_score")
         if isinstance(_qg_score, (int, float)) and _qg_score < 30:
             print(f"  Quality gate: {signal['symbol']} score={_qg_score} < 30, suppressed")
+            try:
+                if record_blocked_signal is not None:
+                    record_blocked_signal(signal, "QUALITY_GATE", f"elite_score={_qg_score} < 30")
+            except Exception:
+                pass
             continue
 
         pick = {
