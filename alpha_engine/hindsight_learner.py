@@ -20,11 +20,23 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
-from config import CRYPTO_SYMBOLS, DATA_DIR
+try:
+    from alpha_engine.config import CRYPTO_SYMBOLS, DATA_DIR
+except ImportError:
+    from config import CRYPTO_SYMBOLS, DATA_DIR
 
 try:
-    from bandit_tp_sl import ARMS as BANDIT_ARMS
-except Exception:
+    from alpha_engine.bandit_tp_sl import ARMS as BANDIT_ARMS
+except ImportError:
+    try:
+        from bandit_tp_sl import ARMS as BANDIT_ARMS
+    except ImportError:
+        BANDIT_ARMS = None
+
+if BANDIT_ARMS is None:
+    try:
+        from bandit_tp_sl import ARMS as BANDIT_ARMS
+    except Exception:
     BANDIT_ARMS = [
         (1.5, 0.75),
         (2.0, 1.0),
