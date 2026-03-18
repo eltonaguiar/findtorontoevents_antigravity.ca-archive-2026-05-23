@@ -747,6 +747,19 @@ JSON_PICK_SOURCES = [
     ("ai_challenge_scanner",         "audit_dashboard/data/ai_challenge_scanner_active_picks.json",         None),
     # ── Smart Money Intelligence — Wall Street analyst ratings + insider sentiment for equities ──
     ("smart_money",                  "smart_money/data/active_picks.json",                                    None),
+    # ── Orphaned systems wired 2026-03-18: 12 previously untracked sources ──
+    ("kimi_feb172026",               "KIMI_FEB172026/data/active_picks.json",                                   None),
+    ("conviction_picks",             "cross_aggregation/data/conviction_picks.json",                             None),
+    ("momentum_scalp",               "genome/data/momentum_scalp_picks.json",                                   None),
+    ("asterdex_paper",               "trading/data/dashboard_data.json",                                        None),
+    ("incubator_pipeline",           "alpha_engine/data/incubator_report.json",                                 None),
+    ("meta_strategy",                "meta_strategy/data/active_picks.json",                                    None),
+    ("overnight_mutations",          "alpha_engine/data/massive_mutation_results.json",                          None),
+    ("contested_picks",              "cross_aggregation/data/contested_picks_tracker.json",                      None),
+    ("buy_now_analysis",             "signal_aggregator/data/pick_tracking.json",                                None),
+    ("strategy_health",              "strategy_health/data/banned_strategies.json",                              None),
+    ("live_position_monitor",        "live_monitor/data/position_state.json",                                   None),
+    ("alpha_engine_daily",           "alpha_engine/output/latest_picks.json",                                   None),
 ]
 
 PORTFOLIO_SOURCES = [
@@ -793,6 +806,35 @@ def _is_auto_expired_pick(pick: dict) -> bool:
 def _is_closed_status(raw_status: str) -> bool:
     """Check if a status string represents a closed/resolved pick."""
     return str(raw_status).lower().strip() in _CLOSED_STATUSES
+
+def _resolve_status(raw: dict, caller_status: str, pnl_val: float) -> str:
+    """Preserve original WIN/LOSS status for closed picks instead of flattening to CLOSED.
+    BUG FIX: _normalize_pick was destroying original status values, causing Agreement Matrix
+    to show 0W/0L for all systems."""
+    if caller_status != "CLOSED":
+        return caller_status
+    # Check original status from source data
+    orig = str(raw.get("status", raw.get("outcome", raw.get("exit_reason", "")))).upper().strip()
+    if orig in ("WIN", "WON", "TP_HIT", "CLOSED_TP", "TAKE_PROFIT"):
+        return "WON"
+    if orig in ("LOSS", "LOST", "SL_HIT", "CLOSED_SL", "STOP_LOSS"):
+        return "LOST"
+    if orig in ("TRAIL_SL", "TRAILING_STOP"):
+        return "LOST"
+    if orig in ("EXPIRED", "TIMEOUT", "TIME"):
+        # Use PnL to determine win/loss for expired picks
+        if pnl_val > 0:
+            return "WON"
+        elif pnl_val < 0:
+            return "LOST"
+        return "EXPIRED"
+    # Fallback: use PnL to classify
+    if pnl_val > 0:
+        return "WON"
+    elif pnl_val < 0:
+        return "LOST"
+    return "CLOSED"
+
 
 def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     """Normalize a pick from any source into a common schema."""
@@ -978,7 +1020,7 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "strategy": str(strategy),
         "source_system": source_system,
         "asset_class": _derive_asset_class(symbol),
-        "status": status,
+        "status": _resolve_status(raw, status, pnl_val),
         "pnl_pct": pnl_val,
         "exit_reason": str(exit_reason) if exit_reason else "",
         "timestamp": ts,

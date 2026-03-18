@@ -2796,6 +2796,9 @@ const BLOCKED_SYSTEMS = new Set([
   'kimi_riseoftheclaw',     // 270 trades, 36.7% WR, -219% PnL (standalone only; still valid as confirmer)
   'ml_bg_system_c',         // 5 trades, 0% WR
   'ml_bg_ensemble',         // 8 trades, 0% WR, -33% PnL
+  // ── Added 2026-03-18: banned from 8,457 closed picks audit ──
+  'rapid_fire',             // 152 trades, 25% WR, PF 0.34, -429% PnL
+  'claude_gainer_ml_perf',  // 10 trades, 0% WR
 ]);
 function isBlockedSystem(name) {
   const nm = (name || '').toLowerCase();
@@ -6257,8 +6260,9 @@ function renderAgreementMatrix() {
     const strat = cp.strategy || '';
     const status = (cp.status || cp.outcome || '').toUpperCase();
     const pnl = parseFloat(cp.pnl_pct || cp.realized_pnl_pct || 0) || 0;
-    const isWin = ['WON','WIN','TP_HIT','CLOSED_TP'].includes(status);
-    const isLoss = ['LOST','LOSS','SL_HIT','CLOSED_SL'].includes(status);
+    // Use status strings first, fall back to pnl_pct (defense-in-depth for CLOSED status bug)
+    const isWin = ['WON','WIN','TP_HIT','CLOSED_TP'].includes(status) || (status === 'CLOSED' && pnl > 0);
+    const isLoss = ['LOST','LOSS','SL_HIT','CLOSED_SL'].includes(status) || (status === 'CLOSED' && pnl < 0);
 
     // System-level perf
     if (sys) {
