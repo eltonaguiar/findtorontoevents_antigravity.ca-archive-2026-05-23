@@ -1632,6 +1632,21 @@ def run_generation():
         except Exception:
             pass
 
+        # --- BOCPD Changepoint Warning ---
+        try:
+            from bocpd import check_changepoint, fetch_btc_daily_stats
+            _ret, _ = fetch_btc_daily_stats() if not hasattr(check_changepoint, '_cached') else (None, None)
+            if _ret is not None:
+                _cp = check_changepoint(_ret)
+                if _cp.get("is_changepoint"):
+                    _s = signal.get("elite_score", 0)
+                    if isinstance(_s, (int, float)):
+                        signal["elite_score"] = _s - 8
+                    signal["bocpd_changepoint"] = True
+                    logging.info(f"[BOCPD] Changepoint detected! P={_cp['changepoint_prob']:.2f}, -8 score")
+        except Exception:
+            pass
+
         # --- Bandit TP/SL Selection ---
         try:
             from bandit_tp_sl import select_tp_sl
