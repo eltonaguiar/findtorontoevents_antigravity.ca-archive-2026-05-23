@@ -158,6 +158,18 @@ class MLSignalRanker:
                     "won": 1 if status == "WON" else 0,
                     "reason": pick.get("reason", ""),
                     "algo_drought": algo.get("droughtScans", 0),
+                    # v11.7: ML market-context features (stored at entry time)
+                    "rsi_at_entry": pick.get("rsi_at_entry"),
+                    "volume_ratio": pick.get("volume_ratio"),
+                    "fear_greed": pick.get("fear_greed"),
+                    "risk_reward": pick.get("risk_reward", pick.get("riskReward")),
+                    "hour_of_day": pick.get("hour_of_day"),
+                    "btc_24h_change": pick.get("btc_24h_change", pick.get("btcChange24h")),
+                    # Also pass through entry time and prices for _extract_market_context fallback
+                    "entryPrice": pick.get("entryPrice", 0),
+                    "targetPrice": pick.get("targetPrice", 0),
+                    "stopPrice": pick.get("stopPrice", 0),
+                    "entryDate": pick.get("entryDate", ""),
                 })
         return pd.DataFrame(records)
 
