@@ -36,7 +36,7 @@ MAX_PER_CORRELATION_GROUP = 2  # Raised from 1: allow 2 per group for diversifie
 SL_GRACE_PERIOD_HOURS = 4        # Don't close on SL within first 4 hours (shakeout protection)
 SL_WIDEN_PERIOD_HOURS = 2        # Widen SL by 50% for first 2 hours (breathing room)
 SL_WIDEN_FACTOR = 1.5            # SL distance multiplied by this during grace period
-LIMIT_ORDER_DIP_PCT = 0.005      # Enter 0.5% below current price (wait for dip)
+LIMIT_ORDER_DIP_PCT = 0.001      # Enter 0.1% below current (was 0.5% — too strict, missed rising entries)
 CONSECUTIVE_LOSS_PAUSE_HOURS = 1 # After 2 consecutive losses, pause for 1 hour
 CONSECUTIVE_LOSS_PAUSE_COUNT = 2 # Number of consecutive losses before pausing
 
