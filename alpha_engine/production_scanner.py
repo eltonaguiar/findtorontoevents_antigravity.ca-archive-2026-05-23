@@ -829,7 +829,7 @@ def build_track_record(closed: list[dict], perf: dict) -> dict:
         if len(d) >= 7:
             month_key = d[:7]
             monthly[month_key] = round(
-                monthly.get(month_key, 0) + p.get("pnl_dollar", 0), 2
+                monthly.get(month_key, 0) + float(p.get("pnl_dollar", 0) or 0), 2
             )
 
     # Best strategy
