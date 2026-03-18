@@ -9,8 +9,16 @@ Run every 30 min alongside the 20x tracker to build comparative data.
 
 import json
 import os
+import sys
 import urllib.request
 from datetime import datetime, timezone
+
+# Allow imports from alpha_engine directory when run standalone
+sys.path.insert(0, os.path.dirname(__file__))
+try:
+    from conformal_sizing import ConformalSizer
+except ImportError:
+    ConformalSizer = None
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
 PORTFOLIO_FILE = os.path.join(DATA_DIR, "portfolio_1x.json")
@@ -169,6 +177,9 @@ def run_check():
     """Main portfolio check — call every 30 min."""
     portfolio = load_portfolio()
     prices = fetch_prices()
+
+    # Initialize conformal prediction sizer (calibrates from closed trade residuals)
+    conformal = ConformalSizer(coverage=0.90) if ConformalSizer else None
 
     if not prices:
         print("[1x TRACKER] Failed to fetch prices from all APIs")
@@ -333,6 +344,12 @@ def run_check():
         tier_stats["pnl"] = round(tier_stats["pnl"] + pos["pnl_usdt"], 2)
         portfolio["stats"]["tier_stats"][tier] = tier_stats
 
+        # Update conformal prediction calibration set
+        if conformal is not None:
+            ml_at_entry = pos.get("ml_score_at_entry", pos.get("score", 50) / 100.0)
+            win = 1.0 if pos["pnl_usdt"] > 0 else 0.0
+            conformal.update(ml_at_entry, win)
+
     # === Add new positions from active picks ===
     # Count positions per correlation group
     group_counts = {}
@@ -417,6 +434,13 @@ def run_check():
         # Score-tiered position sizing
         position_size = get_position_size(score)
 
+        # Apply conformal prediction sizing multiplier
+        conformal_mult = 1.0
+        if conformal is not None:
+            ml_prob = score / 100.0  # normalize score to 0-1 for conformal
+            conformal_mult = conformal.size_multiplier(ml_prob)
+            position_size = round(position_size * conformal_mult, 2)
+
         # Update correlation group count
         for grp, syms in CORRELATION_GROUPS.items():
             if sym in syms:
@@ -439,6 +463,8 @@ def run_check():
             "hwm_price": entry,
             "trailing_stop": 0,
             "high_water_mark_pnl": 0,
+            "ml_score_at_entry": score / 100.0,
+            "conformal_multiplier": conformal_mult,
         }
         portfolio["stats"]["total_trades"] += 1
         print(f"  NEW POSITION: {sym} {direction} entry={entry:.6f} tp={tp:.6f} sl={sl:.6f} score={score:.0f} size=${position_size}")

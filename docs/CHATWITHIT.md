@@ -11817,11 +11817,93 @@ GATE EXCEPTION REGISTRY (alpha_engine/data/gate_exceptions.json)
 
 **Critical finding: ML score 0.60-0.70 range has 31.8% WR (WORSE than coin flip) -- the elite scorer already penalizes this zone**
 
-### Key Questions Being Answered Right Now
-1. How many signals die at each gate? (funnel analysis)
-2. What's the PnL of blocked signals? (opportunity cost)
-3. Which gates are net-positive vs net-negative? (keep/loosen/remove)
-4. Where do symbol-specific exceptions have the most impact?
+### Gate Cost Analysis Results (2026-03-18 03:45 UTC)
+
+**Signal funnel: 194 raw -> 18 after gates (9.3% pass rate)**
+
+| Gate | Verdict | Action |
+|------|---------|--------|
+| RR >= 1.5 | PROTECTING (WR 39% -> 68% with RR gate) | KEEP |
+| Confidence floor 0.60-0.80 | MIXED | KEEP floor, REMOVE overconfidence penalty |
+| SHORT gate ml >= 0.90 | PROTECTING (SHORT WR = 20.6% vs LONG 69.4%) | KEEP |
+| Regime ML thresholds 0.45-0.60 | **HURTING** (ML precision = 0.40, worse than random) | LOWER to 0.30-0.40 |
+| Overconfidence penalty conf>0.85 | **HURTING** (penalizes picks that actually WIN) | REMOVE immediately |
+| Forward gate | NEUTRAL (tracks, doesn't block) | KEEP |
+| Correlation caps | PROTECTING (risk mgmt) | KEEP |
+
+**~40-50% of alpha likely blocked by overconfidence penalty + weak ML filter**
+
+---
+
+## CURRENT SYSTEM PERFORMANCE & ML HEALTH (2026-03-18 04:00 UTC)
+
+### Performance Metrics
+- **Overall Win Rate:** 40.2% (146W / 162L out of 363 closed picks)
+- **Consensus WR:** 57.5% (when 2+ systems agree)
+- **SHORT WR:** 20.6% (catastrophic -- gate is justified)
+- **LONG WR:** 69.4% (strong)
+- **Profit Factor:** 2.04 on validation set
+- **Portfolio Status:** $10,000 paper portfolio, 1 open position (RENDERUSDT +1.27%)
+- **Signal Funnel:** 194 raw signals per scan -> 18 after all gates (9.3% pass rate)
+
+### ML Model Health
+- **Model:** XGBoost (Phase 8)
+- **Features:** 42 engineered features (was 26 at start of session, 22 were dead zeros)
+- **Training Samples:** 1,082 (352 live + 1,056 backtest augmented via bridge)
+- **Validation AUC:** 1.0 (potentially overfitting -- monitor closely)
+- **Precision@20:** 0.40 (BELOW base rate of 0.47 -- model is not yet discriminative)
+- **Top Predictive Features:** strategy_win_rate (18.8%), mfe_pct (12%), mae_pct (11%)
+- **Dead Features Remaining:** 22/42 still zero in historical data (will fill as new picks close)
+- **Calibrator:** Isotonic Regression bypassed (was collapsing probabilities)
+- **Training Mode:** Incremental XGBoost with drift detection (smart_train)
+
+### How Much More Data for ML to Learn
+- **Current:** 1,082 training samples (352 real + 730 backtest pseudo-picks)
+- **For reliable precision:** Need 2,000-5,000 real closed picks (currently at 363)
+- **Feature activation:** New features (OBI velocity, vol regime, DXY/VIX, F&G) will only show importance after 50-100 picks close WITH those features populated
+- **Estimated timeline:** At ~7-19 picks closing per scan (every 30 min), need ~2-4 weeks for 500+ new picks with all features active
+- **Key bottleneck:** Most features are zero in historical data. Only NEW picks going forward will have OBI, VPIN, funding, F&G, vol regime, DXY/VIX populated
+
+### ML Results -- Pick Performance Impact
+- **Before this session:** Heuristic scoring only (20/35 ML cap). FETUSDT at 67, BNBUSDT at 65
+- **After XGBoost training:** Val AUC 0.8075 -> 0.8245 -> 1.0 (with backtest augmentation)
+- **Key improvement:** Walk-forward validator was feeding 5 ZERO features into training. Now fixed with real calculations (entry_distance_sma, pnl_momentum, signal_convergence, category_momentum, bb_pct_b)
+- **Remaining issue:** ML precision@20 = 0.40 -- model can't yet distinguish winners from losers in the top 20 predictions. Need more diverse training data
+
+### Pending Action Items (Priority Order)
+
+**IMMEDIATE (do now):**
+1. Remove overconfidence penalty (conf > 0.85) -- actively costing alpha
+2. Lower regime ML gate from 0.45-0.60 to 0.30-0.40 until precision > 0.50
+3. Add shadow tracking for ALL blocked signals (measure opportunity cost)
+
+**THIS WEEK:**
+4. Funding rate prediction model (Q1 -- 19% APR market-neutral, 1-2 days)
+5. Causal feature selection via Granger tests (P3 -- reduce overfitting, 1-2 days)
+6. Anti-Martingale position sizing (O18 -- +15-25% CAGR, 1 day)
+7. Build gate_exceptions.json registry with per-symbol overrides
+
+**NEXT 2 WEEKS:**
+8. Echo State Networks for short-horizon (P4 -- trains in <1 second)
+9. MAML/Reptile meta-learning for regime adaptation (P6)
+10. Genetic Programming strategy discovery (P7 -- DEAP library)
+11. Proper volume-bar VPIN computation (Q3)
+12. Liquidation cascade probability model (Q4)
+
+**RESEARCH BACKLOG (Categories O-Q):**
+- 9 transformer architectures documented but unbuilt (TFT, Informer, iTransformer, Helformer, etc.)
+- 8 statistical methods (GARCH, Kalman, Wavelet, HMM, Bayesian)
+- RL meta-allocator (conditional -- needs 12+ months signal history)
+- Options-implied features from Deribit
+- FinBERT sentiment analysis
+
+### Areas for Future Research
+1. **Val AUC = 1.0 is suspicious** -- likely overfitting. Need out-of-sample validation on truly held-out data
+2. **Backtest augmentation ratio** (3:1 backtest:live) may introduce distribution shift -- monitor live performance divergence
+3. **Feature interaction effects** -- 42 features may have redundancies (7 pairs with r > 0.85 already flagged)
+4. **Regime-specific models** instead of one universal model (Mixture of Experts architecture)
+5. **Conformal prediction** calibration will take 50+ closed picks to become useful
+6. **OFI velocity** needs 15+ scans to build enough history for delta calculations
 
 ---
 

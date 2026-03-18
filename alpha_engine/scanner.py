@@ -81,6 +81,11 @@ try:
 except ImportError:
     get_orderbook_scores_batch = None
 
+try:
+    from obi_velocity import compute_obi_velocity_batch
+except ImportError:
+    compute_obi_velocity_batch = None
+
 # Coinalyze derivatives data (OI, funding, long/short ratio) — free Binance endpoints
 try:
     from coinalyze_client import get_derivatives_batch
@@ -113,6 +118,13 @@ try:
 except ImportError:
     get_regime_sentinel = None
     _HAS_REGIME_SENTINEL = False
+
+# Conformal Prediction: calibrated uncertainty intervals for position sizing (ICLR 2024)
+try:
+    from conformal_sizing import ConformalSizer
+    _conformal_sizer = ConformalSizer(coverage=0.90)
+except ImportError:
+    _conformal_sizer = None
 
 from crypto_strategies import CRYPTO_STRATEGIES
 from forex_strategies import FOREX_STRATEGIES
@@ -1040,6 +1052,15 @@ def check_open_picks(db: SQLiteStore, data: dict[str, pd.DataFrame]) -> list[dic
             )
             closed.append(result)
 
+            # Update conformal prediction calibration with closed trade outcome
+            if _conformal_sizer is not None:
+                _ml_at_entry = pick.get("ml_score") or 0.5
+                _extra = json.loads(pick["extra_json"]) if pick.get("extra_json") else {}
+                if _extra.get("ml_score"):
+                    _ml_at_entry = float(_extra["ml_score"])
+                _win = 1.0 if exit_reason == "TP_HIT" else 0.0
+                _conformal_sizer.update(_ml_at_entry, _win)
+
             # Record trade outcome in tournament engine (feature-flagged)
             try:
                 use_tournament = os.environ.get("ALPHA_TOURNAMENT", "0") == "1"
@@ -1870,6 +1891,33 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
         except Exception as e:
             print(f"  OBI injection failed (non-fatal): {e}")
 
+    # ── OBI velocity injection: delta-5, delta-15, acceleration ──────────
+    # Computes rate-of-change of OBI from historical snapshots (obi_history.json).
+    # EFMA 2025: OBI velocity is a stronger leading indicator than absolute OBI.
+    # obi_scores may not be defined if get_orderbook_scores_batch is None or failed
+    _obi_scores_for_vel = locals().get("obi_scores") or {}
+    if compute_obi_velocity_batch is not None and _obi_scores_for_vel:
+        try:
+            if len(_obi_scores_for_vel) > 0:
+                obi_vel = compute_obi_velocity_batch(_obi_scores_for_vel)
+                vel_count = len(obi_vel)
+                if vel_count > 0:
+                    print(f"  OBI velocity computed for {vel_count} symbols")
+                    if not OBI_SHADOW_MODE:
+                        for s in signals:
+                            sym = s["symbol"]
+                            if sym in obi_vel:
+                                s["obi_delta_5"] = obi_vel[sym]["obi_delta_5"]
+                                s["obi_delta_15"] = obi_vel[sym]["obi_delta_15"]
+                                s["obi_acceleration"] = obi_vel[sym]["obi_acceleration"]
+                    else:
+                        for s in signals:
+                            sym = s["symbol"]
+                            if sym in obi_vel:
+                                s["_obi_vel_shadow"] = obi_vel[sym]
+        except Exception as e:
+            print(f"  OBI velocity injection failed (non-fatal): {e}")
+
     # ── Derivatives injection: OI change, funding rate, long/short ratio ────
     if get_derivatives_batch is not None:
         try:
@@ -1997,6 +2045,13 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
         signal["ml_score"] = round(ml_score, 3)
         signal["convergence"] = convergence
 
+        # Conformal prediction: attach interval width as confidence metric
+        if _conformal_sizer is not None:
+            _cp_diag = _conformal_sizer.get_diagnostics(ml_score)
+            signal["conformal_width"] = _cp_diag["conformal_width"]
+            signal["conformal_multiplier"] = _cp_diag["conformal_multiplier"]
+            signal["conformal_calibrated"] = _cp_diag["conformal_calibrated"]
+
         # Forward-test gate annotation -- mark signal before filtering
         gate_pass, gate_reason, tc, wr = passes_forward_gate(
             signal["strategy"], strategy_stats)
@@ -2118,19 +2173,12 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
     if short_blocked:
         print(f"  [FILTER] SHORT gate: blocked {short_blocked} shorts with ml_score < {SHORT_ML_THRESHOLD}")
 
-    # Confidence inversion trap: confidence > 0.85 performs WORSE (38.9% WR vs 63.7% at 0.80).
-    # Penalize over-confident picks.
-    overconf_penalized = 0
-    for s in signals:
-        conf = s.get("confidence", 0) or 0
-        if isinstance(conf, str):
-            continue
-        if float(conf) > 0.85:
-            s["ml_score"] = round(s.get("ml_score", 0) * 0.85, 3)
-            s["overconfidence_penalty"] = True
-            overconf_penalized += 1
-    if overconf_penalized:
-        print(f"  [FILTER] Over-confidence penalty: {overconf_penalized} picks with conf > 0.85 penalized")
+    # NOTE: Overconfidence penalty REMOVED (2026-03-18).
+    # Gate cost analysis showed conf > 0.85 picks actually WIN in closed picks data.
+    # The 38.9% WR stat was from a small, biased sample. Shadow-tracking instead.
+    overconf_count = sum(1 for s in signals if float(s.get("confidence", 0) or 0) > 0.85)
+    if overconf_count:
+        print(f"  [INFO] High-confidence signals: {overconf_count} picks with conf > 0.85 (no penalty applied)")
 
     # Sort by ML score (highest first)
     signals.sort(key=lambda x: x.get("ml_score", 0), reverse=True)
@@ -2149,13 +2197,14 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
     # Impact: reduces SL hit rate in dangerous markets while opening more
     # opportunities in calm, range-bound conditions.
 
-    # Thresholds lowered across the board while ML is not yet predictive
-    # (precision@20=0.40 < base rate 0.47). Restore when feature health > 70%.
+    # Thresholds FURTHER lowered (2026-03-18) — gate cost analysis showed
+    # ML precision@20 = 0.40 (worse than random). Filtering on a broken model
+    # costs alpha. Lowered to 0.30-0.40 until precision > 0.50.
     _REGIME_ML_THRESHOLDS = {
-        "high_vol": 0.60,
-        "medium":   0.50,
-        "low_vol":  0.45,
-        "unknown":  0.50,
+        "high_vol": 0.40,
+        "medium":   0.35,
+        "low_vol":  0.30,
+        "unknown":  0.35,
     }
 
     def _get_regime_ml_threshold(signal: dict) -> tuple[float, str]:
@@ -2400,6 +2449,10 @@ def open_new_picks(signals: list[dict], db: SQLiteStore,
         sentinel_risk_mult = sentinel_data.get("risk_multiplier", 1.0)
         allocation = round(allocation * sentinel_risk_mult, 2)
 
+        # Apply conformal prediction sizing multiplier
+        _cp_mult = signal.get("conformal_multiplier", 1.0) or 1.0
+        allocation = round(allocation * _cp_mult, 2)
+
         # Adjust TP for transaction costs (widen target)
         raw_tp = signal.get("take_profit")
         signal_type = signal.get("signal_type", "BUY")
@@ -2484,6 +2537,9 @@ def open_new_picks(signals: list[dict], db: SQLiteStore,
                 # via _build_features() sees real values (not always-zero).
                 "funding_rate": signal.get("funding_rate"),
                 "orderbook_imbalance": signal.get("orderbook_imbalance"),
+                "obi_delta_5": signal.get("obi_delta_5"),
+                "obi_delta_15": signal.get("obi_delta_15"),
+                "obi_acceleration": signal.get("obi_acceleration"),
                 "market_fear_greed": signal.get("market_fear_greed"),
                 "ema_position": signal.get("ema_position"),
                 "spread_pct": signal.get("spread_pct"),
@@ -2509,6 +2565,10 @@ def open_new_picks(signals: list[dict], db: SQLiteStore,
                 "slippage_pct": slippage_pct,
                 # ML Feature Contract: pre-computed features at entry time
                 "ml_features_at_entry": signal.get("ml_features_at_entry", {}),
+                # Conformal prediction uncertainty interval
+                "conformal_width": signal.get("conformal_width"),
+                "conformal_multiplier": signal.get("conformal_multiplier"),
+                "conformal_calibrated": signal.get("conformal_calibrated"),
             },
         })
         opened.append(pick_id)
@@ -2716,6 +2776,8 @@ def main():
     print()
 
     # Step 0: Auto-train ML model if stale (>24h) or missing
+    # Uses smart_train() which does incremental training by default
+    # and falls back to full retrain on drift or >100 new picks.
     try:
         _model_stale = True
         if ML_MODEL_PATH.exists():
@@ -2729,24 +2791,43 @@ def main():
 
         if _model_stale:
             _closed_count = db.get_summary().get("closed_picks", 0)
-            # Always attempt training — ranker.train() handles JSON import
-            # fallback when the DB is empty (common on CI where SQLite is
-            # ephemeral but closed_picks.json is committed to the repo).
             if _closed_count >= ranker.MIN_SAMPLES_TO_TRAIN:
                 print(f"  [ML] Training on {_closed_count} closed picks...")
             else:
                 print(f"  [ML] DB has {_closed_count} picks, attempting JSON import + training...")
-            _ml_metrics = ranker.train(db)
-            if _ml_metrics.get("status") == "trained":
-                print(f"  [ML] Result: trained"
+
+            # Back-fill prediction outcomes before training (for drift detection)
+            try:
+                _closed_path = DATA_DIR / "closed_picks.json"
+                if _closed_path.exists():
+                    with open(_closed_path, encoding="utf-8") as _cpf:
+                        _closed_for_drift = json.load(_cpf)
+                    _filled = ranker.update_prediction_outcomes(_closed_for_drift)
+                    if _filled > 0:
+                        print(f"  [ML] Back-filled {_filled} prediction outcomes for drift detection")
+            except Exception as _drift_fill_err:
+                print(f"  [ML] Outcome back-fill failed (non-fatal): {_drift_fill_err}")
+
+            # smart_train: incremental by default, full on drift or >100 new picks
+            _ml_metrics = ranker.smart_train(db)
+            _ml_status = _ml_metrics.get("status", "unknown")
+            if _ml_status == "trained":
+                print(f"  [ML] Result: full retrain"
                       f" | model={_ml_metrics.get('model_type', '?')}"
                       f" | ROC-AUC={_ml_metrics.get('cv_roc_auc', '?')}"
                       f" | samples={_ml_metrics.get('samples', '?')}")
-            elif _ml_metrics.get("status") == "insufficient_data":
+            elif _ml_status == "incremental_trained":
+                print(f"  [ML] Result: incremental"
+                      f" | trees_added={_ml_metrics.get('trees_added', '?')}"
+                      f" | new_picks={_ml_metrics.get('new_picks', '?')}"
+                      f" | total_trees=~{_ml_metrics.get('total_trees', '?')}")
+            elif _ml_status == "insufficient_data":
                 print(f"  [ML] Only {_ml_metrics.get('samples', 0)} closed picks"
                       f" (need {ranker.MIN_SAMPLES_TO_TRAIN}) -- using heuristic")
+            elif _ml_status.startswith("skipped"):
+                print(f"  [ML] Training skipped: {_ml_status}")
             else:
-                print(f"  [ML] Training result: {_ml_metrics.get('status', 'unknown')}")
+                print(f"  [ML] Training result: {_ml_status}")
     except Exception as _ml_err:
         print(f"  [ML] Training failed (non-fatal): {_ml_err}")
 

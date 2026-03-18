@@ -1,138 +1,65 @@
 {
-  "generated_at": "2026-03-18T02:16:03.854851+00:00",
-  "model_type": "random_forest",
-  "training_samples": 362,
+  "generated_at": "2026-03-18T03:09:17.164575+00:00",
+  "model_type": "xgboost",
+  "training_samples": 1082,
   "importances": {
-    "vol_ratio_x_regime": 0.17052,
-    "regime_encoded": 0.16763,
-    "risk_reward": 0.147399,
-    "hour_x_vol": 0.098266,
-    "hour_utc": 0.078035,
-    "direction_encoded": 0.066474,
-    "is_weekend": 0.037572,
-    "entry_vs_optimal": 0.037572,
-    "strategy_closed_picks": 0.031792,
-    "strategy_win_rate": 0.023121,
-    "confidence": 0.020231,
-    "rsi_at_entry": 0.020231,
-    "sl_distance_pct": 0.020231,
-    "strategy_sharpe": 0.017341,
-    "hour_sin": 0.014451,
-    "tp_distance_pct": 0.011561,
-    "rr_asymmetry": 0.011561,
-    "hold_duration_hours": 0.011561,
-    "strategy_encoded": 0.00578,
-    "category_encoded": 0.00289,
-    "hour_cos": 0.00289,
-    "mae_pct": 0.00289,
+    "category_encoded": 0.314685,
+    "strategy_encoded": 0.265734,
+    "confidence": 0.20979,
+    "atr_at_entry": 0.20979,
+    "rsi_at_entry": 0.0,
     "volume_ratio": 0.0,
-    "atr_at_entry": 0.0,
-    "day_of_week": 0.0,
-    "mfe_pct": 0.0,
-    "rsi_x_regime": 0.0
+    "risk_reward": 0.0,
+    "regime_encoded": 0.0
   },
   "top_10": [
     {
-      "feature": "vol_ratio_x_regime",
-      "importance": 0.17052
+      "feature": "category_encoded",
+      "importance": 0.314685
     },
     {
-      "feature": "regime_encoded",
-      "importance": 0.16763
+      "feature": "strategy_encoded",
+      "importance": 0.265734
+    },
+    {
+      "feature": "confidence",
+      "importance": 0.20979
+    },
+    {
+      "feature": "atr_at_entry",
+      "importance": 0.20979
+    },
+    {
+      "feature": "rsi_at_entry",
+      "importance": 0.0
+    },
+    {
+      "feature": "volume_ratio",
+      "importance": 0.0
     },
     {
       "feature": "risk_reward",
-      "importance": 0.147399
+      "importance": 0.0
     },
     {
-      "feature": "hour_x_vol",
-      "importance": 0.098266
-    },
-    {
-      "feature": "hour_utc",
-      "importance": 0.078035
-    },
-    {
-      "feature": "direction_encoded",
-      "importance": 0.066474
-    },
-    {
-      "feature": "is_weekend",
-      "importance": 0.037572
-    },
-    {
-      "feature": "entry_vs_optimal",
-      "importance": 0.037572
-    },
-    {
-      "feature": "strategy_closed_picks",
-      "importance": 0.031792
-    },
-    {
-      "feature": "strategy_win_rate",
-      "importance": 0.023121
+      "feature": "regime_encoded",
+      "importance": 0.0
     }
   ],
   "low_importance": [
-    "strategy_encoded",
-    "category_encoded",
+    "rsi_at_entry",
     "volume_ratio",
-    "atr_at_entry",
-    "hour_cos",
-    "day_of_week",
-    "mfe_pct",
-    "mae_pct",
-    "rsi_x_regime"
+    "risk_reward",
+    "regime_encoded"
   ],
   "redundant_pairs": [
     {
-      "feature_a": "rsi_at_entry",
-      "feature_b": "hold_duration_hours",
-      "correlation": 1.0
-    },
-    {
       "feature_a": "volume_ratio",
-      "feature_b": "mfe_pct",
-      "correlation": 1.0
-    },
-    {
-      "feature_a": "risk_reward",
-      "feature_b": "regime_encoded",
-      "correlation": 0.8708
-    },
-    {
-      "feature_a": "risk_reward",
-      "feature_b": "vol_ratio_x_regime",
-      "correlation": 0.8708
-    },
-    {
-      "feature_a": "atr_at_entry",
-      "feature_b": "rsi_x_regime",
-      "correlation": 1.0
-    },
-    {
-      "feature_a": "regime_encoded",
-      "feature_b": "vol_ratio_x_regime",
-      "correlation": 1.0
-    },
-    {
-      "feature_a": "strategy_closed_picks",
-      "feature_b": "mae_pct",
-      "correlation": 1.0
-    },
-    {
-      "feature_a": "hour_sin",
-      "feature_b": "hour_cos",
-      "correlation": 0.8674
+      "feature_b": "risk_reward",
+      "correlation": 0.8712
     }
   ],
   "drop_candidates": [
-    "hold_duration_hours",
-    "hour_cos",
-    "mae_pct",
-    "mfe_pct",
-    "regime_encoded",
-    "risk_reward",
-    "rsi_x_regime"
+    "risk_reward"
   ]
 }

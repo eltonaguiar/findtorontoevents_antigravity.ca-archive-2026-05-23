@@ -296,7 +296,7 @@ class SQLiteStore:
         query = "SELECT * FROM picks WHERE strategy = ? AND status IN ('WON','LOST','EXPIRED')"
         params = [strategy]
         if cutoff_time:
-            query += " AND entry_time < ?"
+            query += " AND entry_date < ?"
             params.append(cutoff_time.isoformat())
         rows = self._conn.execute(query, params).fetchall()
         if not rows:
