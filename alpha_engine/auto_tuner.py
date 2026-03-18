@@ -315,6 +315,19 @@ def evaluate_strategies(db: SQLiteStore, state: dict) -> dict:
         rolling_sharpe = stats.get("rolling_sharpe", sharpe)
         max_dd = stats.get("max_drawdown", 0)
 
+        # Rolling Sharpe decay check: if Sharpe has gone negative over recent
+        # trades, the strategy is degrading and should be demoted (P1 roadmap item)
+        if closed >= 10 and rolling_sharpe < -0.5:
+            actions[strategy_name] = {
+                "action": "PROBATION",
+                "reason": f"Sharpe decay: rolling_sharpe={rolling_sharpe:.2f} < -0.5 ({closed} trades). Strategy may be degrading.",
+                "stats": stats,
+            }
+            log_event(state, "SHARPE_DECAY", strategy_name,
+                      f"Rolling Sharpe {rolling_sharpe:.2f} below -0.5 threshold",
+                      {"rolling_sharpe": rolling_sharpe, "overall_sharpe": sharpe})
+            continue
+
         # $500 loss cap: kill any strategy that has lost > $500 (Feb 28 2026)
         # NOTE: Per "Mutate Before Kill" rule, consider DNA mutation / inverse
         # / symbol rotation before permanent disable. Loss cap still triggers
