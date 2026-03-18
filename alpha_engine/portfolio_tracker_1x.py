@@ -35,6 +35,17 @@ TRAILING_STOP_ACTIVATION = 0.02  # Activate at +2% spot
 TRAILING_STOP_DISTANCE = 0.015   # Trail by 1.5%
 MAX_STOP_DISTANCE_PCT = 0.05     # 5% max stop — wider for 1x
 
+# Anti-Martingale position sizing (Category O18, +15-25% CAGR improvement)
+# Scale UP after wins, DOWN after losses (opposite of Martingale).
+# After a win streak, the edge is likely real — press it.
+# After a loss streak, protect capital until edge returns.
+USE_ANTI_MARTINGALE = True
+ANTI_MARTINGALE_WIN_BOOST = 1.25   # +25% size after each consecutive win (compounds)
+ANTI_MARTINGALE_LOSS_SHRINK = 0.75  # -25% size after each consecutive loss
+ANTI_MARTINGALE_MAX_MULT = 2.0     # Cap at 2x base size (no reckless scaling)
+ANTI_MARTINGALE_MIN_MULT = 0.5     # Floor at 0.5x base size (always trade something)
+ANTI_MARTINGALE_RESET_AFTER = 5    # Reset multiplier after 5 consecutive same-direction
+
 # Score-tiered position sizing
 # Purpose: test whether higher scores justify larger allocations
 SCORE_TIERS = [
@@ -88,6 +99,45 @@ def fetch_prices():
         except Exception:
             continue
     return {}
+
+
+def get_anti_martingale_multiplier(closed_positions):
+    """Anti-Martingale: scale up after wins, down after losses.
+
+    Counts consecutive wins/losses from the most recent closed trades.
+    Returns a multiplier (0.5x to 2.0x) for position sizing.
+    """
+    if not USE_ANTI_MARTINGALE or not closed_positions:
+        return 1.0
+
+    # Count consecutive wins or losses from most recent
+    streak = 0
+    streak_type = None  # 'win' or 'loss'
+
+    for pos in reversed(closed_positions[-20:]):  # check last 20
+        pnl = pos.get("pnl_pct", pos.get("pnl_usdt", 0)) or 0
+        is_win = pnl > 0
+
+        if streak_type is None:
+            streak_type = "win" if is_win else "loss"
+            streak = 1
+        elif (streak_type == "win" and is_win) or (streak_type == "loss" and not is_win):
+            streak += 1
+            if streak >= ANTI_MARTINGALE_RESET_AFTER:
+                break  # cap streak count
+        else:
+            break  # streak broken
+
+    if streak_type == "win":
+        mult = ANTI_MARTINGALE_WIN_BOOST ** streak
+    elif streak_type == "loss":
+        mult = ANTI_MARTINGALE_LOSS_SHRINK ** streak
+    else:
+        mult = 1.0
+
+    # Clamp to bounds
+    mult = max(ANTI_MARTINGALE_MIN_MULT, min(ANTI_MARTINGALE_MAX_MULT, mult))
+    return round(mult, 2)
 
 
 def load_portfolio():
@@ -440,6 +490,12 @@ def run_check():
             ml_prob = score / 100.0  # normalize score to 0-1 for conformal
             conformal_mult = conformal.size_multiplier(ml_prob)
             position_size = round(position_size * conformal_mult, 2)
+
+        # Apply anti-martingale sizing (scale up after wins, down after losses)
+        am_mult = get_anti_martingale_multiplier(portfolio.get("closed_positions", []))
+        if am_mult != 1.0:
+            position_size = round(position_size * am_mult, 2)
+            print(f"    [ANTI-MARTINGALE] {am_mult:.2f}x multiplier applied (size=${position_size})")
 
         # Update correlation group count
         for grp, syms in CORRELATION_GROUPS.items():

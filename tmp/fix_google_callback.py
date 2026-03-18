@@ -11,7 +11,7 @@ import urllib.request, ssl, time
 
 FTP_HOST = "torontoevent.net"
 FTP_USER = "elton@torontoevent.net"
-FTP_PASS = "QMF1emXD#L*aG2!0j*ngm"
+FTP_PASS = os.environ.get("FTPGODADDYPASS", "")
 
 NEW_CALLBACK = r'''<?php
 // google_callback.php - Handles Google OAuth callback

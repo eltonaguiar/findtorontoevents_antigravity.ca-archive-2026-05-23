@@ -49,7 +49,7 @@ SOURCE_MYSQL_HOST = "mysql.50webs.com"
 SOURCE_MYSQL_PORT = 3306
 SOURCE_FTP_HOST   = "ftps2.50webs.com"
 SOURCE_FTP_USER   = "ejaguiar1"
-SOURCE_FTP_PASS   = "QMF1emXD#L*aG2!0j*ngm"
+SOURCE_FTP_PASS   = os.environ.get("FTPGODADDYPASS", "")
 SOURCE_FTP_ROOT   = "/findtorontoevents.ca"
 SOURCE_HTTP_BASE  = "https://findtorontoevents.ca"
 
@@ -72,7 +72,7 @@ SOURCE_DATABASES = [
 # ── Destination 1: tdotevent.ca FTP backup (same 50webs host) ─────────────────
 TDOT_FTP_HOST   = "ftps2.50webs.com"
 TDOT_FTP_USER   = "ejaguiar1"
-TDOT_FTP_PASS   = "QMF1emXD#L*aG2!0j*ngm"
+TDOT_FTP_PASS   = os.environ.get("FTPGODADDYPASS", "")
 TDOT_FTP_ROOT   = "/tdotevent.ca"
 TDOT_BACKUP_DIR = "db_backups"
 

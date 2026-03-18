@@ -4,7 +4,7 @@ import time
 
 FTP_HOST = "torontoevent.net"
 FTP_USER = "elton@torontoevent.net"
-FTP_PASS = "QMF1emXD#L*aG2!0j*ngm"
+FTP_PASS = os.environ.get("FTPGODADDYPASS", "")
 
 def deploy():
     print("DEPLOYING MERCY FIX - FINAL ATTEMPT")

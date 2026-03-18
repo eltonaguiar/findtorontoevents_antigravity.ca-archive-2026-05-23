@@ -7,7 +7,7 @@ import time
 
 FTP_HOST = "torontoevent.net"
 FTP_USER = "elton@torontoevent.net"
-FTP_PASS = "QMF1emXD#L*aG2!0j*ngm"
+FTP_PASS = os.environ.get("FTPGODADDYPASS", "")
 
 LOCAL_FILE = "fte_clone/TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS3/index.html"
 REMOTE_FILE = "index.html"

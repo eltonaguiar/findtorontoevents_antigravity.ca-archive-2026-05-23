@@ -4,7 +4,7 @@ import os
 
 HOST = 'ftps2.50webs.com'
 USER = 'ejaguiar1'
-PASS = 'QMF1emXD#L*aG2!0j*ngm'
+PASS = os.environ.get('FTPGODADDYPASS', '')
 
 ftp = FTP()
 ftp.connect(HOST, 21, timeout=30)

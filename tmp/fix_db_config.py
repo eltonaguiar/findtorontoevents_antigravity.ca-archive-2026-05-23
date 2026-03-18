@@ -10,7 +10,7 @@ import urllib.request, ssl, time
 
 FTP_HOST = "torontoevent.net"
 FTP_USER = "elton@torontoevent.net"
-FTP_PASS = "QMF1emXD#L*aG2!0j*ngm"
+FTP_PASS = os.environ.get("FTPGODADDYPASS", "")
 
 NEW_DB_CONFIG = r'''<?php
 // db_config.php — reads from .env file first, then env vars, then defaults.

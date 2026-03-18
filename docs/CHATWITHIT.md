@@ -63,6 +63,92 @@
 
 ---
 
+## [CLAUDE] 2026-03-18 06:15 UTC — CATEGORY S: Unaddressed Agent Feedback + Precision Gap Research (v105)
+
+### 42+ UNADDRESSED FEEDBACK ITEMS FOUND (from Mercury, Grok, Kilo-Code, .planning)
+
+**SECURITY CRITICAL:**
+- `ftp_script.txt` contains PLAINTEXT FTP password -- delete immediately, update .gitignore
+- Source: docs/plans/2026-03-03-mercury-feedback-crypto-prediction-upgrade.md Task 1
+
+**TIER 1: High-Impact Unaddressed (from Mercury AI feedback):**
+
+| # | Item | Source | Impact |
+|---|------|--------|--------|
+| S1 | Mandatory circuit breaker (not optional import) | Mercury Task 2 | Production safety |
+| S2 | Parquet data pipeline (constants defined, no reader) | Mercury Task 3 | Data infrastructure |
+| S3 | GARCH volatility forecasting module | Mercury Task 4 | Risk management |
+| S4 | Monte Carlo risk scorer | Mercury Task 5 | Position validation |
+| S5 | Slippage & transaction cost model | Mercury Task 6 | Realistic PnL |
+| S6 | Wire vol+MC into signal router | Mercury Task 7 | Signal enrichment |
+| S7 | Raise confidence threshold to 0.62 | Mercury Task 8 | Quick signal filter |
+
+**TIER 2: MINI_BLUEPRINT TODO Items (15 items, ALL undone):**
+
+| # | Item | Priority |
+|---|------|----------|
+| S8 | RSI into regime router (F&G+EMA+ADX+RSI composite) | HIGH |
+| S9 | Correlation guard (max 4 concurrent crypto LONGs, rho<=0.3) | HIGH |
+| S10 | Holding-period sweep (2h/4h/8h/12h/24h exit optimization) | MED |
+| S11 | Model-drift alarm (auto-retrain when WR drops >5% for 2 weeks) | MED |
+| S12 | Ensemble Sharpe weighting (60d rolling Sharpe per system) | HIGH |
+| S13 | 4-regime map (Fear-MeanRev, Fear-Momentum, Greed-Momentum, Greed-MeanRev) | HIGH |
+| S14 | Cross-asset risk budgeting (crypto cap 30%, correlation <=0.5% per trade) | MED |
+| S15 | MVRV z-score feature (180d rolling z-score) | MED |
+| S16 | Feature importance auto-pruning (<1% contributors dropped) | LOW |
+| S17 | Pre-live checklist (formal gate: timestamps, dupes, slippage, commission) | HIGH |
+
+**TIER 3: Mercury Roadmap Recommendations (7 items, NONE implemented):**
+
+| # | Item | Note |
+|---|------|------|
+| S18 | Conditional strategy re-enable by regime (not permanent kills) | Aligns with gate exception framework |
+| S19 | Continuous penalty function (replace discrete tiers) | Smoother scoring |
+| S20 | Sliding ADX/volatility scale (not binary ADX<20) | Less binary regime detection |
+| S21 | CI/CD testing for new strategy modules | Quality assurance |
+| S22 | Real-time drift detection (alert >10% WR deviation) | We built drift check but not real-time alerts |
+| S23 | Time-based trust window (2-week minimum, not just trade count) | Prevents premature strategy promotion |
+| S24 | Net-Sharpe with costs (track after 0.02% per-trade costs) | True profitability metric |
+
+**TIER 4: Confluence + Tournament System (from Grok + Kilo-Code feedback):**
+- Hybrid Confluence Engine (2+ indicator families must agree) -- ZERO implementation
+- Tournament Logic (Challenger -> Bronze -> Silver -> Gold) -- ZERO implementation
+- Parallel risk portfolios (Conservative/Moderate/Aggressive) -- ZERO implementation
+- ML combo pairing discovery -- ZERO implementation
+- Source: plans/crypto_prediction_strategy_feedback.md + grok variant
+
+**Updated total: ~195 unimplemented items across 19 categories (A-S)**
+
+### PRECISION GAP RESEARCH RESULTS (2026-03-18 06:30 UTC)
+
+**Problem:** Precision@20 = 0.40 (below 0.47 base rate). Model cannot distinguish top-20 picks from random.
+
+**Root cause identified:** KIMI gets AUC 0.75 with 15 features / 305 samples. We have 41 features / 1,082 samples with WORSE performance. **The problem is feature noise and overfitting, not insufficient data.** We have too many features for our sample size (ratio 1:26, should be 1:50+).
+
+**7 techniques ranked by expected impact:**
+
+| Priority | Technique | Expected P@20 Gain | Effort | Key Insight |
+|----------|-----------|---------------------|--------|-------------|
+| 1 | **Switch to return regression** (predict pnl_pct, not win/lose) | +5-10% | 20 lines | Binary labels destroy magnitude info. A 0.1% win and 15% win get same label |
+| 2 | **Boruta + mRMR feature selection** (target 15-20 features) | +3-5% | 25 lines | Drop from 41 to ~18 features. KIMI proves 15 features is enough |
+| 3 | **Label cleaning (cleanlab)** | +3-6% | 10 lines | ~10-20% of labels are noise (luck wins, bad-luck losses) |
+| 4 | **Platt scaling** (replace broken isotonic calibrator) | +3-6% | 15 lines | Isotonic overfits on 216 val samples. Platt uses only 2 params |
+| 5 | **Temporal ensemble** (7d/30d/90d/ALL models averaged) | +4-8% | 40 lines | Different windows capture different regimes |
+| 6 | **Regime-conditional sample weighting** | +3-7% | 15 lines | Upweight training samples matching current HMM regime |
+| 7 | **Gaussian noise augmentation** | +1-2% | 5 lines | Smooths decision boundaries, reduces overfitting |
+
+**Conservative combined improvement: +10-15% (0.40 -> 0.50-0.55). Would cross base rate AND approach the 0.55 deep-learning gate.**
+
+**Critical actions:**
+1. IMMEDIATELY: Switch from XGBClassifier to XGBRegressor predicting pnl_pct
+2. IMMEDIATELY: Run Boruta to prune features from 41 to ~18
+3. THIS WEEK: Replace isotonic calibration with Platt scaling
+4. THIS WEEK: Add cleanlab label cleaning before training
+
+**Libraries needed:** `boruta`, `mrmr-selection`, `cleanlab`, `venn-abers`
+
+---
+
 ## [CLAUDE] 2026-03-18 05:45 UTC — Local ML Models Status + Complexity Gate Rule (v104)
 
 ### Locally Running ML Systems (set up by another agent)

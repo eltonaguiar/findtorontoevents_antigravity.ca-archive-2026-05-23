@@ -3,7 +3,7 @@ import ftplib
 
 FTP_HOST = "torontoevent.net"
 FTP_USER = "elton@torontoevent.net"
-FTP_PASS = "QMF1emXD#L*aG2!0j*ngm"
+FTP_PASS = os.environ.get("FTPGODADDYPASS", "")
 
 ftp = ftplib.FTP(FTP_HOST, timeout=15)
 ftp.login(FTP_USER, FTP_PASS)

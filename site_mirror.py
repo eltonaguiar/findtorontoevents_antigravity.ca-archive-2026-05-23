@@ -67,7 +67,7 @@ if hasattr(sys.stderr, "reconfigure"):
 SOURCE_HOST = "ftps2.50webs.com"
 SOURCE_PORT = 21
 SOURCE_USER = "ejaguiar1"
-SOURCE_PASS = "QMF1emXD#L*aG2!0j*ngm"
+SOURCE_PASS = os.environ.get("FTPGODADDYPASS", "")
 SOURCE_REMOTE_PATH = "/findtorontoevents.ca"
 
 TDOT_REMOTE_PATH = "/tdotevent.ca"  # same 50webs FTPS connection
@@ -75,7 +75,7 @@ TDOT_REMOTE_PATH = "/tdotevent.ca"  # same 50webs FTPS connection
 GODADDY_HOST = "torontoevent.net"
 GODADDY_PORT = 21
 GODADDY_USER = "elton@torontoevent.net"
-GODADDY_PASS = "QMF1emXD#L*aG2!0j*ngm"
+GODADDY_PASS = os.environ.get("FTPGODADDYPASS", "")
 GODADDY_REMOTE_PATH = "/"
 
 # Retry settings

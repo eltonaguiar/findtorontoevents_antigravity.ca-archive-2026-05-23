@@ -99,7 +99,7 @@ print("Site 2: torontoevent.net")
 print("=" * 60)
 TEN_HOST = "torontoevent.net"
 TEN_USER = "elton@torontoevent.net"
-TEN_PASS = "QMF1emXD#L*aG2!0j*ngm"
+TEN_PASS = os.environ.get("FTPGODADDYPASS", "")
 
 try:
     ftp = ftplib.FTP(TEN_HOST, TEN_USER, TEN_PASS)

@@ -5,7 +5,7 @@ import urllib.request, ssl, time
 
 FTP_HOST = "torontoevent.net"
 FTP_USER = "elton@torontoevent.net"
-FTP_PASS = "QMF1emXD#L*aG2!0j*ngm"
+FTP_PASS = os.environ.get("FTPGODADDYPASS", "")
 
 ftp = ftplib.FTP(FTP_HOST, timeout=30)
 ftp.login(FTP_USER, FTP_PASS)
