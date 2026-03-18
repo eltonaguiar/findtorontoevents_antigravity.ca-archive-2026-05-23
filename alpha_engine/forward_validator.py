@@ -1592,6 +1592,30 @@ def run_generation():
         except Exception:
             pass  # WRC failure must not block picks
 
+        # --- Gate 10: Momentum Confirmation ---
+        # Root cause data: entries without momentum alignment have 25.7% WR.
+        # Require the signal direction to align with short-term momentum.
+        try:
+            _sym_data = data.get(signal["symbol"], data.get(list(data.keys())[0])) if data else None
+            if _sym_data is not None and hasattr(_sym_data, '__len__') and len(_sym_data) >= 20:
+                _close = _sym_data['Close'] if 'Close' in _sym_data else _sym_data.get('close')
+                if _close is not None and len(_close) >= 20:
+                    _sma5 = float(_close.iloc[-5:].mean())
+                    _sma20 = float(_close.iloc[-20:].mean())
+                    _cur = float(_close.iloc[-1])
+                    _mom_aligned = True
+                    if _direction == "LONG" and _cur < _sma5 < _sma20:
+                        _mom_aligned = False  # price falling below both SMAs — no long
+                    elif _direction == "SHORT" and _cur > _sma5 > _sma20:
+                        _mom_aligned = False  # price rising above both SMAs — no short
+                    if not _mom_aligned:
+                        _score = signal.get("elite_score", 50)
+                        if isinstance(_score, (int, float)):
+                            signal["elite_score"] = _score - 8
+                        logging.info(f"[MOM GATE] {signal['symbol']} {_direction} against momentum (SMA5/20), -8 score")
+        except Exception:
+            pass
+
         # --- Gate 9: Minimum elite_score Quality Gate (score < 30 = suppress) ---
         # Bottom ~20% of picks are net-negative expectancy. Suppress entirely.
         _qg_score = signal.get("elite_score")
