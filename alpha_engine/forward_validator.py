@@ -1636,6 +1636,23 @@ def run_generation():
                         if isinstance(_score, (int, float)):
                             signal["elite_score"] = _score - 8
                         logging.info(f"[MOM GATE] {signal['symbol']} {_direction} against momentum (SMA5/20), -8 score")
+
+                    # Multi-timeframe: daily trend bonus/penalty (SMA50 vs SMA200)
+                    if len(_close) >= 200:
+                        _sma50 = float(_close.iloc[-50:].mean())
+                        _sma200 = float(_close.iloc[-200:].mean())
+                        if _direction == "LONG" and _sma50 > _sma200 and _cur > _sma50:
+                            # Uptrend on daily — strong confirmation
+                            _score = signal.get("elite_score", 50)
+                            if isinstance(_score, (int, float)):
+                                signal["elite_score"] = _score + 5
+                            signal["daily_trend"] = "UPTREND"
+                        elif _direction == "LONG" and _sma50 < _sma200:
+                            # Downtrend on daily — penalty for going long
+                            _score = signal.get("elite_score", 50)
+                            if isinstance(_score, (int, float)):
+                                signal["elite_score"] = _score - 5
+                            signal["daily_trend"] = "DOWNTREND"
         except Exception:
             pass
 
