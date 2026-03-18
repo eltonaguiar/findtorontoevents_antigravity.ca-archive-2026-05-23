@@ -1,11 +1,11 @@
 """
-ALPHA_ENGINE — ML Signal Ranker (Phase 5 — Feature Pipeline Fix)
-=================================================================
+ALPHA_ENGINE — ML Signal Ranker (Phase 6 — Triple-Barrier Labels + Funding Features)
+=====================================================================================
 LightGBM / XGBoost ensemble (with RandomForest fallback) that learns from
 closed picks to predict win probability for new signals.
 
-Features: 32 engineered features per signal (Phase 5: removed 22 dead features
-that were always zero, added 13 real features + 7 regime interaction cross-terms).
+Features: 35 engineered features per signal (Phase 6: added 3 funding/basis
+features — funding_rate_raw, funding_z_30d, funding_persistence).
 Model: XGBoost primary, LightGBM secondary, RandomForest fallback.
 Meta-labeling: probability gate at 0.65 suppresses low-confidence signals.
 Fallback: Heuristic scoring when < 50 closed picks (cold start).
@@ -25,6 +25,12 @@ Phase 5 additions (2026-03-17) — FEATURES FROM REAL DATA:
     sl_distance_pct, tp_distance_pct, direction_encoded
   Outcome features (training only, from closed picks):
     entry_vs_optimal, hold_duration_hours, mfe_pct, mae_pct
+
+Phase 6 additions (2026-03-17) — TRIPLE-BARRIER LABELS + FUNDING FEATURES:
+  Triple-barrier labeling: +1 (TP hit), 0 (expired/uncertain), -1 (SL hit)
+    with asymmetric sample weights (loss=1.2, uncertain=0.5, win=1.0)
+  Funding/basis features (strongest 4h-1d predictors per evidence review):
+    funding_rate_raw, funding_z_30d, funding_persistence
 
 Training is automatic: triggers when enough data accumulates.
 """
@@ -112,6 +118,47 @@ def _ts_dow(signal: dict) -> float:
     return float((ts or datetime.now(timezone.utc)).weekday())
 
 
+def _compute_triple_barrier_label(pick: dict) -> tuple:
+    """Compute triple-barrier label for a closed pick.
+
+    Three barriers:
+    1. Upper (profit-taking): entry + pt_mult * volatility
+    2. Lower (stop-loss): entry - sl_mult * volatility
+    3. Vertical (time expiry): max_hold bars
+
+    Label:
+    - +1: upper barrier hit first (profitable)
+    -  0: vertical barrier hit (timed out, uncertain)
+    - -1: lower barrier hit first (loss)
+
+    Uses actual trade outcome since we have closed picks with pnl_pct:
+    - pnl_pct > 0 and hit TP: +1
+    - pnl_pct < 0 and hit SL: -1
+    - expired/other: 0
+
+    Sample weights (asymmetric to penalize false positives more):
+    - +1 samples: weight = 1.0
+    -  0 samples: weight = 0.5 (uncertain, less informative)
+    - -1 samples: weight = 1.2 (penalize false positives more)
+
+    Returns:
+        (label, sample_weight) tuple
+    """
+    result = str(pick.get('result', '') or pick.get('status', '') or '').upper()
+    pnl = float(pick.get('pnl_pct', 0) or 0)
+
+    if 'TP' in result or (pnl > 0 and 'WIN' in result) or result == 'WON':
+        return 1, 1.0
+    elif 'SL' in result or (pnl < 0 and ('LOSS' in result or 'STOP' in result)) or result == 'LOST':
+        return -1, 1.2
+    elif 'EXPIR' in result or pnl == 0:
+        return 0, 0.5
+    elif pnl > 0:
+        return 1, 1.0
+    else:
+        return -1, 1.2
+
+
 class MLSignalRanker:
     """Learns from trade outcomes to rank future signals."""
 
@@ -155,6 +202,10 @@ class MLSignalRanker:
         "hour_x_regime",        # hour_sin * regime_val (time effects differ by regime)
         "atr_x_regime",         # atr_pct * regime_val (vol significance varies)
         "direction_x_regime",   # direction_encoded * regime_val (counter-trend penalty)
+        # === Funding/basis features (Phase 6 — strongest 4h-1d predictors) ===
+        "funding_rate_raw",     # Current 8h funding rate (from Binance fapi)
+        "funding_z_30d",        # Z-score of funding vs 30-day rolling mean
+        "funding_persistence",  # Consecutive same-sign funding periods (normalized)
     ]
 
     CATEGORY_MAP = {"crypto": 0, "forex": 1, "stock": 2, "penny": 3, "meme": 4}
@@ -251,26 +302,87 @@ class MLSignalRanker:
             }
 
         # --- Feature Health Report (pre-training gate) ---
+        # Uses progressive thresholds from HEALTH_STAGES config (KIMI review):
+        #   alpha:      min_health_score=0.30, max_dead=10, max_constant=20%
+        #   beta:       min_health_score=0.50, max_dead=5,  max_constant=10%
+        #   production: min_health_score=0.70, max_dead=3,  max_constant=5%, expectancy>=0.2%
         try:
-            from feature_health import generate_health_report
+            from feature_health import generate_health_report, get_health_thresholds, HEALTH_STAGE
             health_report = generate_health_report()
             health_score = health_report.get("health_score", 1.0)
+            thresholds = get_health_thresholds()
+            min_health = thresholds.get("min_health_score", 0.30)
+            max_dead = thresholds.get("max_dead_features", 10)
+            n_dead = health_report.get("dead_features", 0)
             print(f"  [ML] Feature health score: {health_score:.2%} "
-                  f"({health_report.get('alive_features', '?')}/{health_report.get('total_features', '?')} alive)")
-            if health_score < 0.3:
-                print(f"  [ML] ERROR: Feature health too low ({health_score:.2%} < 30%) — skipping training")
+                  f"({health_report.get('alive_features', '?')}/{health_report.get('total_features', '?')} alive) "
+                  f"[stage={HEALTH_STAGE}, min={min_health:.0%}, dead={n_dead}/{max_dead}]")
+
+            # Correlation audit summary
+            corr_audit = health_report.get("correlation_audit", {})
+            if corr_audit.get("correlated_pairs"):
+                print(f"  [ML] Correlation audit: {len(corr_audit['correlated_pairs'])} pairs "
+                      f"with |r|>0.85 — health={corr_audit.get('correlation_health', '?')}")
+
+            # Data quality summary
+            dq = health_report.get("data_quality", {})
+            if dq.get("issues"):
+                print(f"  [ML] Data quality: {dq.get('quality_score', '?'):.2%} "
+                      f"({len(dq['issues'])} issues)")
+
+            if health_score < min_health:
+                print(f"  [ML] ERROR: Feature health too low ({health_score:.2%} < {min_health:.0%}) — skipping training")
                 return {
                     "status": "feature_health_report_failed",
                     "samples": len(df),
                     "health_score": health_score,
-                    "dead_features": health_report.get("dead_features", 0),
+                    "health_stage": HEALTH_STAGE,
+                    "dead_features": n_dead,
                     "recommendations": health_report.get("recommendations", [])[:5],
-                    "message": "Feature health < 30% — too many dead/zero features. Fix data pipeline.",
+                    "message": f"Feature health < {min_health:.0%} (stage={HEALTH_STAGE}) — too many dead/zero features.",
                 }
-            elif health_score < 0.5:
-                print(f"  [ML] WARNING: Feature health marginal ({health_score:.2%} < 50%) — training anyway")
+            elif health_score < min_health + 0.20:
+                print(f"  [ML] WARNING: Feature health marginal ({health_score:.2%}) — training anyway")
         except Exception as _fh_err:
             print(f"  [ML] Feature health check failed (non-fatal): {_fh_err}")
+
+        # --- Feature Drift Detection (pre-training gate) ---
+        _drift_report = None
+        try:
+            from feature_health import detect_feature_drift, _load_picks
+            _closed_path = DATA_DIR / "closed_picks.json"
+            _all_closed = _load_picks(_closed_path)
+            if len(_all_closed) >= 50:
+                # Compare last 50 picks vs full training set
+                _recent_50 = _all_closed[-50:]
+                _training_set = _all_closed  # full history as baseline
+                _drift_report = detect_feature_drift(_recent_50, _training_set)
+                _drift_rec = _drift_report.get("recommendation", "stable")
+                _drift_score = _drift_report.get("drift_score", 0)
+                _n_drifted = _drift_report.get("features_drifted", 0)
+                _n_checked = _drift_report.get("features_checked", 0)
+
+                print(f"  [ML] Drift detection: score={_drift_score:.2f}, "
+                      f"drifted={_n_drifted}/{_n_checked}, rec={_drift_rec}")
+
+                if _drift_rec == "halt":
+                    print(f"  [ML] ERROR: Feature drift too severe (score={_drift_score:.2f}) — "
+                          f"skipping training. Drifted: {_drift_report.get('drifted_features', [])[:5]}")
+                    return {
+                        "status": "feature_drift_halt",
+                        "samples": len(df),
+                        "drift_score": _drift_score,
+                        "drifted_features": _drift_report.get("drifted_features", []),
+                        "recommendation": _drift_rec,
+                        "message": "Feature drift too severe — halt training until data stabilizes.",
+                    }
+                elif _drift_rec == "retrain":
+                    print(f"  [ML] WARNING: Moderate feature drift detected (score={_drift_score:.2f}) — "
+                          f"proceeding with training. Drifted: {_drift_report.get('drifted_features', [])[:5]}")
+            else:
+                print(f"  [ML] Drift detection skipped (only {len(_all_closed)} closed picks, need 50+)")
+        except Exception as _drift_err:
+            print(f"  [ML] Drift detection failed (non-fatal): {_drift_err}")
 
         # Build strategy encoder
         strategies = df["strategy"].unique()
@@ -419,17 +531,71 @@ class MLSignalRanker:
         self.calibrator = IsotonicRegression(out_of_bounds='clip')
         self.calibrator.fit(val_proba, y_val)
 
-        # Save model
+        # --- Champion/Challenger Model Evaluation ---
+        # Don't immediately overwrite the production model. Save new model as
+        # challenger, compare against the existing champion, and only promote
+        # if the challenger meaningfully improves on validation metrics.
         import joblib
         ML_MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
-        joblib.dump({
+        challenger_path = ML_MODEL_PATH.parent / "ml_challenger.joblib"
+        comparison_path = ML_MODEL_PATH.parent / "model_comparison.json"
+
+        challenger_artifact = {
             "model": self.model,
             "strategy_encoder": self.strategy_encoder,
             "trained_feature_names": self.trained_feature_names,
             "calibrator": getattr(self, 'calibrator', None),
             "trained_at": datetime.now(timezone.utc).isoformat(),
             "samples": len(X),
-        }, str(ML_MODEL_PATH))
+        }
+
+        # Save challenger first
+        joblib.dump(challenger_artifact, str(challenger_path))
+
+        # Attempt champion/challenger comparison
+        promoted = False
+        comparison_report = {}
+        try:
+            champion_model = None
+            if ML_MODEL_PATH.exists():
+                saved_champion = joblib.load(str(ML_MODEL_PATH))
+                champion_model = saved_champion.get("model")
+
+            if champion_model is not None:
+                should_promote, comparison_report = self._champion_challenger_eval(
+                    champion_model, self.model, X_val, y_val
+                )
+                # Save comparison report
+                with open(str(comparison_path), "w") as _cmp_f:
+                    json.dump(comparison_report, _cmp_f, indent=2, default=str)
+
+                if should_promote:
+                    print(f"  [ML] Champion/Challenger: PROMOTED -- "
+                          f"{comparison_report.get('promotion_reason', 'metrics improved')}")
+                    promoted = True
+                else:
+                    print(f"  [ML] Champion/Challenger: REJECTED -- "
+                          f"{comparison_report.get('rejection_reason', 'no improvement')}")
+                    # Reload champion model back into self
+                    self.model = champion_model
+                    self.strategy_encoder = saved_champion.get("strategy_encoder", self.strategy_encoder)
+                    self.trained_feature_names = saved_champion.get("trained_feature_names", self.trained_feature_names)
+                    self.calibrator = saved_champion.get("calibrator", self.calibrator)
+            else:
+                # No champion exists -- first training, auto-promote
+                print("  [ML] Champion/Challenger: No existing champion -- auto-promoting challenger")
+                promoted = True
+                comparison_report = {"status": "first_model", "auto_promoted": True}
+                with open(str(comparison_path), "w") as _cmp_f:
+                    json.dump(comparison_report, _cmp_f, indent=2, default=str)
+        except Exception as _cc_err:
+            print(f"  [ML] Champion/Challenger eval failed (auto-promoting): {_cc_err}")
+            promoted = True
+            comparison_report = {"status": "eval_error", "error": str(_cc_err)}
+
+        if promoted:
+            # Promote challenger to champion
+            joblib.dump(challenger_artifact, str(ML_MODEL_PATH))
 
         # Feature importance (access through Pipeline step)
         trained_estimator = self.model.named_steps[step_name]
@@ -445,7 +611,20 @@ class MLSignalRanker:
             "val_roc_auc": round(float(val_auc), 4),
             "feature_importance": {k: round(v, 4) for k, v in
                                    sorted(importances.items(), key=lambda x: -x[1])[:8]},
+            "champion_challenger": {
+                "promoted": promoted,
+                "comparison": comparison_report,
+            },
         }
+
+        # Include drift report in training metrics if available
+        if _drift_report is not None:
+            metrics["drift_detection"] = {
+                "drift_score": _drift_report.get("drift_score", 0),
+                "recommendation": _drift_report.get("recommendation", "stable"),
+                "drifted_features": _drift_report.get("drifted_features", []),
+                "features_checked": _drift_report.get("features_checked", 0),
+            }
 
         # Save weights
         self._save_weights(db)
@@ -458,6 +637,67 @@ class MLSignalRanker:
             print(f"  [ML] Feature health report saved (score={_health.get('health_score', '?')})")
         except Exception as _fh_save_err:
             print(f"  [ML] Feature health report save failed (non-fatal): {_fh_save_err}")
+
+        # --- SHAP / Permutation Feature Importance + Correlation Analysis ---
+        try:
+            from feature_health import (
+                compute_feature_importance,
+                prune_low_importance_features,
+                detect_redundant_features,
+            )
+
+            feat_names = list(self.FEATURES[:X.shape[1]])
+            fi_scores = compute_feature_importance(self.model, X_train, feat_names)
+
+            # Log top 10 most important features
+            sorted_fi = sorted(fi_scores.items(), key=lambda x: -x[1])
+            print(f"  [ML] Top 10 feature importances:")
+            for fname, fscore in sorted_fi[:10]:
+                print(f"        {fname:30s} {fscore:.4f}")
+
+            # Log near-zero importance features
+            low_imp = prune_low_importance_features(fi_scores, threshold=0.01)
+            if low_imp:
+                print(f"  [ML] Near-zero importance features ({len(low_imp)}): "
+                      f"{low_imp[:8]}{'...' if len(low_imp) > 8 else ''}")
+            metrics["low_importance_features"] = low_imp
+
+            # Detect redundant (highly correlated) features
+            redundant_pairs, drop_candidates = detect_redundant_features(
+                X_train, feat_names, corr_threshold=0.85, importances=fi_scores,
+            )
+            if redundant_pairs:
+                print(f"  [ML] Redundant feature pairs (corr > 0.85):")
+                for fa, fb, corr_val in redundant_pairs[:10]:
+                    print(f"        {fa} <-> {fb} (r={corr_val:.3f})")
+                print(f"  [ML] Drop candidates: {drop_candidates}")
+            metrics["redundant_pairs"] = [
+                {"a": a, "b": b, "corr": c} for a, b, c in redundant_pairs
+            ]
+            metrics["drop_candidates"] = drop_candidates
+
+            # Save importance scores to data/feature_importance.json
+            importance_report = {
+                "generated_at": datetime.now(timezone.utc).isoformat(),
+                "model_type": model_type,
+                "training_samples": len(X),
+                "importances": {k: round(v, 6) for k, v in sorted_fi},
+                "top_10": [{"feature": k, "importance": round(v, 6)} for k, v in sorted_fi[:10]],
+                "low_importance": low_imp,
+                "redundant_pairs": [
+                    {"feature_a": a, "feature_b": b, "correlation": c}
+                    for a, b, c in redundant_pairs
+                ],
+                "drop_candidates": drop_candidates,
+            }
+            _fi_path = Path(__file__).resolve().parent / "data" / "feature_importance.json"
+            _fi_path.parent.mkdir(parents=True, exist_ok=True)
+            with open(_fi_path, "w") as _fi_f:
+                json.dump(importance_report, _fi_f, indent=2)
+            print(f"  [ML] Feature importance report saved to {_fi_path.name}")
+
+        except Exception as _fi_err:
+            print(f"  [ML] Feature importance analysis failed (non-fatal): {_fi_err}")
 
         # --- Model Audit Log: track training run for reproducibility & rollback ---
         try:
@@ -484,6 +724,150 @@ class MLSignalRanker:
             print(f"  [AUDIT] Logging failed (non-fatal): {e}")
 
         return metrics
+
+    def _champion_challenger_eval(
+        self,
+        champion_model,
+        challenger_model,
+        X_val: np.ndarray,
+        y_val: np.ndarray,
+    ) -> tuple:
+        """Compare champion vs challenger on validation data.
+
+        Promotion criteria (ALL must pass):
+          1. AUC improves by >= 0.02
+          2. Brier score improves (lower)
+          3. No increase in max drawdown on backtest (estimated from
+             validation set predictions)
+
+        Returns:
+            (should_promote: bool, comparison_report: dict)
+        """
+        from sklearn.metrics import roc_auc_score, brier_score_loss, accuracy_score
+
+        report = {
+            "evaluated_at": datetime.now(timezone.utc).isoformat(),
+            "val_samples": int(len(y_val)),
+        }
+
+        # Score validation set with both models
+        try:
+            champ_proba = champion_model.predict_proba(X_val)[:, 1]
+        except Exception:
+            # Champion model can't score (e.g., feature mismatch) -- auto-promote
+            report["status"] = "champion_incompatible"
+            report["promotion_reason"] = "Champion model cannot score validation data (feature mismatch)"
+            return True, report
+
+        try:
+            chall_proba = challenger_model.predict_proba(X_val)[:, 1]
+        except Exception:
+            report["status"] = "challenger_error"
+            report["rejection_reason"] = "Challenger model failed to score validation data"
+            return False, report
+
+        # Compute metrics for both
+        try:
+            champ_auc = float(roc_auc_score(y_val, champ_proba))
+        except ValueError:
+            champ_auc = 0.5  # Only one class in val set
+        try:
+            chall_auc = float(roc_auc_score(y_val, chall_proba))
+        except ValueError:
+            chall_auc = 0.5
+
+        champ_brier = float(brier_score_loss(y_val, champ_proba))
+        chall_brier = float(brier_score_loss(y_val, chall_proba))
+
+        champ_acc = float(accuracy_score(y_val, (champ_proba >= 0.5).astype(int)))
+        chall_acc = float(accuracy_score(y_val, (chall_proba >= 0.5).astype(int)))
+
+        # Estimate max drawdown from sequential validation predictions
+        # (treat each validation sample as a trade with +1/-1 PnL)
+        def _estimate_max_dd(proba, y_true):
+            """Estimate max drawdown from model predictions on validation set."""
+            preds = (proba >= 0.5).astype(int)
+            # PnL: +1 for correct, -1 for incorrect
+            pnl = np.where(preds == y_true, 1.0, -1.0)
+            cum = np.cumsum(pnl)
+            peak = np.maximum.accumulate(cum)
+            dd = cum - peak
+            return float(dd.min()) if len(dd) > 0 else 0.0
+
+        champ_max_dd = _estimate_max_dd(champ_proba, y_val)
+        chall_max_dd = _estimate_max_dd(chall_proba, y_val)
+
+        # Profit factor: sum of gains / abs(sum of losses)
+        def _profit_factor(proba, y_true):
+            preds = (proba >= 0.5).astype(int)
+            pnl = np.where(preds == y_true, 1.0, -1.0)
+            gains = float(pnl[pnl > 0].sum())
+            losses = float(abs(pnl[pnl < 0].sum()))
+            return gains / losses if losses > 0 else float("inf")
+
+        champ_pf = _profit_factor(champ_proba, y_val)
+        chall_pf = _profit_factor(chall_proba, y_val)
+
+        report.update({
+            "champion": {
+                "auc": round(champ_auc, 4),
+                "brier_score": round(champ_brier, 4),
+                "accuracy": round(champ_acc, 4),
+                "max_drawdown": round(champ_max_dd, 4),
+                "profit_factor": round(champ_pf, 4) if champ_pf != float("inf") else "inf",
+            },
+            "challenger": {
+                "auc": round(chall_auc, 4),
+                "brier_score": round(chall_brier, 4),
+                "accuracy": round(chall_acc, 4),
+                "max_drawdown": round(chall_max_dd, 4),
+                "profit_factor": round(chall_pf, 4) if chall_pf != float("inf") else "inf",
+            },
+            "deltas": {
+                "auc": round(chall_auc - champ_auc, 4),
+                "brier_score": round(chall_brier - champ_brier, 4),
+                "accuracy": round(chall_acc - champ_acc, 4),
+                "max_drawdown": round(chall_max_dd - champ_max_dd, 4),
+            },
+        })
+
+        # Promotion criteria
+        reasons_passed = []
+        reasons_failed = []
+
+        # 1. AUC must improve by >= 0.02
+        auc_delta = chall_auc - champ_auc
+        if auc_delta >= 0.02:
+            reasons_passed.append(f"AUC improved by {auc_delta:+.4f} (>= 0.02 threshold)")
+        else:
+            reasons_failed.append(f"AUC delta {auc_delta:+.4f} < 0.02 threshold")
+
+        # 2. Brier score must improve (lower is better)
+        brier_delta = chall_brier - champ_brier
+        if brier_delta < 0:
+            reasons_passed.append(f"Brier score improved by {brier_delta:+.4f}")
+        else:
+            reasons_failed.append(f"Brier score worsened by {brier_delta:+.4f}")
+
+        # 3. No increase in max drawdown (challenger DD should not be worse)
+        dd_delta = chall_max_dd - champ_max_dd
+        if dd_delta >= 0:  # max_dd is negative; less negative = better
+            reasons_passed.append(f"Max drawdown improved or unchanged ({dd_delta:+.4f})")
+        else:
+            reasons_failed.append(f"Max drawdown worsened by {dd_delta:.4f}")
+
+        should_promote = len(reasons_failed) == 0
+        report["reasons_passed"] = reasons_passed
+        report["reasons_failed"] = reasons_failed
+
+        if should_promote:
+            report["status"] = "promoted"
+            report["promotion_reason"] = "; ".join(reasons_passed)
+        else:
+            report["status"] = "rejected"
+            report["rejection_reason"] = "; ".join(reasons_failed)
+
+        return should_promote, report
 
     def _build_features(self, df: pd.DataFrame, db) -> tuple[np.ndarray, np.ndarray]:
         """Build feature matrix from closed picks.

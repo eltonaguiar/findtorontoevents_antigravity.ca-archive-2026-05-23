@@ -1977,6 +1977,32 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
     if skipped_corr > 0:
         print(f"  [FILTER] Skipped {skipped_corr} signals (correlation/diversification cap)")
 
+    # ── Execution cost gate: block signals where friction eats the edge ────
+    try:
+        from execution_cost import compute_net_edge
+        cost_passed = []
+        cost_blocked = 0
+        for s in diversified:
+            result = compute_net_edge(s)
+            net_edge = result.get("net_edge_bps", 0)
+            profitable = result.get("is_profitable", True)
+            s["net_edge_bps"] = net_edge
+            sym = s.get("symbol", "?")
+            strat = s.get("strategy", "?")
+            if not profitable:
+                cost_blocked += 1
+                print(f"  [COST GATE] {sym} {strat} net_edge={net_edge:.0f}bps — BLOCK")
+                continue
+            print(f"  [COST GATE] {sym} {strat} net_edge={net_edge:.0f}bps — PASS")
+            cost_passed.append(s)
+        if cost_blocked > 0:
+            print(f"  Execution cost gate blocked {cost_blocked} signal(s)")
+        diversified = cost_passed
+    except ImportError:
+        print("  [WARN] execution_cost module not available — cost gate skipped")
+    except Exception as e:
+        print(f"  [WARN] Execution cost gate failed (non-fatal): {e}")
+
     return diversified
 
 

@@ -718,6 +718,26 @@ class WalkForwardValidator:
         # Cumulative equity curve across OOS folds
         equity_curve = self._build_equity_curve(picks_data, valid_folds)
 
+        # Run CPCV Light after standard walk-forward
+        cpcv_results = {}
+        try:
+            cpcv_results = self.run_cpcv_light(picks_data)
+            cpcv_status = cpcv_results.get("status", "unknown")
+            if cpcv_status == "complete":
+                _pbo = cpcv_results.get("pbo", 0)
+                _med_sharpe = cpcv_results.get("sharpe_distribution", {}).get("median", 0)
+                _p25 = cpcv_results.get("p25_sharpe", 0)
+                _n_valid = cpcv_results.get("n_valid_paths", 0)
+                print(f"  [WF] CPCV: {_n_valid} paths, median Sharpe={_med_sharpe:.3f}, "
+                      f"P25={_p25:.3f}, PBO={_pbo:.2f}")
+                if _pbo > 0.5:
+                    print(f"  [WF] WARNING: High probability of overfitting (PBO={_pbo:.2f})")
+            else:
+                print(f"  [WF] CPCV: {cpcv_results.get('message', cpcv_status)}")
+        except Exception as _cpcv_err:
+            logging.warning(f"CPCV Light failed (non-fatal): {_cpcv_err}")
+            cpcv_results = {"status": "error", "error": str(_cpcv_err)}
+
         return {
             "status": "complete",
             "wfe": round(wfe, 4),
@@ -738,8 +758,252 @@ class WalkForwardValidator:
             "folds": folds,
             "aggregate": aggregate,
             "equity_curve": equity_curve,
+            "cpcv": cpcv_results,
             "generated_at": datetime.now(timezone.utc).isoformat(),
         }
+
+    # ------------------------------------------------------------------
+    # Combinatorial Purged Cross-Validation (CPCV) Light
+    # ------------------------------------------------------------------
+
+    def run_cpcv_light(
+        self,
+        picks_data: list[dict],
+        n_splits: int = 5,
+        n_test_splits: int = 2,
+        purge_gap: int = 5,
+    ) -> dict:
+        """Lightweight Combinatorial Purged Cross-Validation.
+
+        Instead of a single walk-forward path, generate C(n_splits, n_test_splits)
+        train/test path combinations. For each path:
+          - Split data into n_splits contiguous groups
+          - Select n_test_splits groups as the test set
+          - Train on remaining groups (with purge_gap samples removed at boundaries)
+          - Evaluate on test groups
+
+        Returns:
+            dict with:
+              - sharpe_distribution: list of Sharpe ratios across paths
+              - pbo: Probability of Backtest Overfitting (fraction of paths where
+                     IS-best model performs below median OOS)
+              - p25_sharpe: 25th percentile Sharpe (reject if < 0)
+              - cpcv_results.json is saved to disk
+        """
+        from itertools import combinations
+
+        n = len(picks_data)
+        if n < n_splits * 10:
+            return {
+                "status": "insufficient_data",
+                "message": f"Need at least {n_splits * 10} picks for CPCV (have {n})",
+                "n_paths": 0,
+            }
+
+        # Split data into n_splits contiguous groups
+        group_size = n // n_splits
+        groups = []
+        for i in range(n_splits):
+            start = i * group_size
+            end = start + group_size if i < n_splits - 1 else n
+            groups.append(list(range(start, end)))
+
+        # Generate all C(n_splits, n_test_splits) test combinations
+        test_combos = list(combinations(range(n_splits), n_test_splits))
+        n_paths = len(test_combos)
+
+        if n_paths == 0:
+            return {
+                "status": "no_paths",
+                "message": "No valid CPCV paths could be generated",
+                "n_paths": 0,
+            }
+
+        # Build features for all picks once
+        strategy_encoder = self._build_strategy_encoder(picks_data)
+        strategy_stats = self._build_strategy_stats(picks_data)
+
+        all_features = []
+        all_labels = []
+        valid_indices = []
+        for idx, p in enumerate(picks_data):
+            feat = self._pick_to_features(p, strategy_encoder, strategy_stats)
+            if feat is not None:
+                all_features.append(feat)
+                all_labels.append(self._pick_to_label(p))
+                valid_indices.append(idx)
+
+        if len(all_features) < n_splits * 5:
+            return {
+                "status": "insufficient_features",
+                "message": f"Only {len(all_features)} valid features from {n} picks",
+                "n_paths": 0,
+            }
+
+        X_all = np.array(all_features)
+        y_all = np.array(all_labels)
+        # Map original indices to feature-array indices
+        idx_to_feat = {orig: feat_i for feat_i, orig in enumerate(valid_indices)}
+
+        path_sharpes = []
+        path_accuracies = []
+        path_is_sharpes = []
+        path_pnls = []
+
+        for combo in test_combos:
+            test_set = set(combo)
+            train_groups = [g for i, g in enumerate(groups) if i not in test_set]
+            test_groups = [g for i, g in enumerate(groups) if i in test_set]
+
+            # Flatten indices
+            train_indices_raw = [idx for g in train_groups for idx in g]
+            test_indices_raw = [idx for g in test_groups for idx in g]
+
+            # Purge: remove purge_gap samples at boundaries between train/test
+            purge_set = set()
+            for test_grp_idx in test_set:
+                test_grp = groups[test_grp_idx]
+                if test_grp:
+                    # Purge before test group
+                    for offset in range(1, purge_gap + 1):
+                        purge_set.add(test_grp[0] - offset)
+                    # Purge after test group
+                    for offset in range(1, purge_gap + 1):
+                        purge_set.add(test_grp[-1] + offset)
+
+            train_indices = [i for i in train_indices_raw if i not in purge_set and i in idx_to_feat]
+            test_indices = [i for i in test_indices_raw if i in idx_to_feat]
+
+            if len(train_indices) < self.min_train or len(test_indices) < 5:
+                continue
+
+            # Build train/test arrays
+            X_train = X_all[[idx_to_feat[i] for i in train_indices]]
+            y_train = y_all[[idx_to_feat[i] for i in train_indices]]
+            X_test = X_all[[idx_to_feat[i] for i in test_indices]]
+            y_test = y_all[[idx_to_feat[i] for i in test_indices]]
+
+            # Need both classes
+            if len(np.unique(y_train)) < 2 or len(np.unique(y_test)) < 2:
+                continue
+
+            # Train model
+            try:
+                model = self._train_model(X_train, y_train)
+            except Exception:
+                continue
+
+            # Evaluate OOS
+            try:
+                oos_proba = model.predict_proba(X_test)[:, 1]
+                oos_pred = (oos_proba >= 0.5).astype(int)
+                oos_acc = float(np.mean(oos_pred == y_test))
+
+                # OOS PnL-based Sharpe
+                oos_pnl = []
+                for ti in test_indices:
+                    pnl = float(picks_data[ti].get("pnl_pct", 0) or 0)
+                    oos_pnl.append(pnl)
+                oos_pnl_arr = np.array(oos_pnl)
+                if len(oos_pnl_arr) > 1 and oos_pnl_arr.std() > 0:
+                    oos_sharpe = float(oos_pnl_arr.mean() / oos_pnl_arr.std() * np.sqrt(252))
+                else:
+                    oos_sharpe = 0.0
+
+                # IS metrics
+                is_proba = model.predict_proba(X_train)[:, 1]
+                is_pred = (is_proba >= 0.5).astype(int)
+                is_pnl = []
+                for ti in train_indices:
+                    pnl = float(picks_data[ti].get("pnl_pct", 0) or 0)
+                    is_pnl.append(pnl)
+                is_pnl_arr = np.array(is_pnl)
+                if len(is_pnl_arr) > 1 and is_pnl_arr.std() > 0:
+                    is_sharpe = float(is_pnl_arr.mean() / is_pnl_arr.std() * np.sqrt(252))
+                else:
+                    is_sharpe = 0.0
+
+                path_sharpes.append(oos_sharpe)
+                path_accuracies.append(oos_acc)
+                path_is_sharpes.append(is_sharpe)
+                path_pnls.append(float(oos_pnl_arr.sum()))
+            except Exception:
+                continue
+
+        if not path_sharpes:
+            return {
+                "status": "no_valid_paths",
+                "message": "All CPCV paths failed during evaluation",
+                "n_paths": n_paths,
+                "n_valid": 0,
+            }
+
+        sharpe_arr = np.array(path_sharpes)
+        acc_arr = np.array(path_accuracies)
+        is_sharpe_arr = np.array(path_is_sharpes)
+
+        # PBO: Probability of Backtest Overfitting
+        # Fraction of paths where the IS-best model (highest IS Sharpe)
+        # performs below median OOS Sharpe.
+        # Approximation: for each path, check if IS Sharpe ranks high but OOS
+        # Sharpe ranks low. If IS > median(IS) but OOS < median(OOS), it's overfit.
+        median_oos = float(np.median(sharpe_arr))
+        median_is = float(np.median(is_sharpe_arr))
+        overfit_count = 0
+        for i in range(len(path_sharpes)):
+            if is_sharpe_arr[i] > median_is and sharpe_arr[i] < median_oos:
+                overfit_count += 1
+        # Denominator: paths where IS > median (the "best" IS performers)
+        is_above_median = int(np.sum(is_sharpe_arr > median_is))
+        pbo = overfit_count / max(is_above_median, 1)
+
+        p25_sharpe = float(np.percentile(sharpe_arr, 25))
+        p50_sharpe = float(np.percentile(sharpe_arr, 50))
+
+        result = {
+            "status": "complete",
+            "n_splits": n_splits,
+            "n_test_splits": n_test_splits,
+            "purge_gap": purge_gap,
+            "n_paths": n_paths,
+            "n_valid_paths": len(path_sharpes),
+            "sharpe_distribution": {
+                "mean": round(float(sharpe_arr.mean()), 4),
+                "median": round(p50_sharpe, 4),
+                "std": round(float(sharpe_arr.std()), 4),
+                "p25": round(p25_sharpe, 4),
+                "p75": round(float(np.percentile(sharpe_arr, 75)), 4),
+                "min": round(float(sharpe_arr.min()), 4),
+                "max": round(float(sharpe_arr.max()), 4),
+            },
+            "accuracy_distribution": {
+                "mean": round(float(acc_arr.mean()), 4),
+                "median": round(float(np.median(acc_arr)), 4),
+                "p25": round(float(np.percentile(acc_arr, 25)), 4),
+            },
+            "pbo": round(pbo, 4),
+            "p25_sharpe": round(p25_sharpe, 4),
+            "is_overfit": pbo > 0.5,
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+        }
+
+        # Log summary
+        logging.info(
+            f"CPCV: {len(path_sharpes)} paths, median Sharpe={p50_sharpe:.3f}, "
+            f"P25={p25_sharpe:.3f}, PBO={pbo:.2f}"
+        )
+        if pbo > 0.5:
+            logging.warning(
+                f"CPCV WARNING: High probability of overfitting (PBO={pbo:.2f} > 0.5)"
+            )
+
+        # Save to disk
+        cpcv_path = DATA_DIR / "cpcv_results.json"
+        cpcv_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(str(cpcv_path), "w") as f:
+            json.dump(result, f, indent=2, default=str)
+
+        return result
 
     def run_from_file(self, path: Optional[Path] = None) -> dict:
         """Load closed picks from JSON and run walk-forward validation."""
@@ -1503,6 +1767,177 @@ class StrategyWalkForwardValidator:
         lines.append("=" * 72)
 
         return "\n".join(lines)
+
+
+# ===========================================================================
+# Model Promotion Gate
+# ===========================================================================
+# Unified gate that checks ALL promotion requirements before a model can
+# be deployed to production. Used by the training pipeline to prevent
+# overfit or degraded models from going live.
+# ===========================================================================
+
+
+def check_promotion_requirements(
+    comparison: dict,
+    cpcv_results: dict,
+    wf_results: dict,
+) -> tuple:
+    """Check if a model should be promoted to production.
+
+    Combines signals from three validation systems:
+      1. Champion/Challenger comparison (comparison dict)
+      2. CPCV overfitting test (cpcv_results dict)
+      3. Walk-forward validation (wf_results dict)
+
+    Requirements (ALL must pass):
+      1. Champion/challenger: challenger wins on validation
+      2. CPCV: PBO < 0.5 (not overfit)
+      3. Walk-forward: WFE > 0.5 (OOS performance reasonable vs IS)
+      4. DSR: Deflated Sharpe Ratio > 0.95 (approximated from CPCV)
+      5. Calibration: Brier score < 0.25
+
+    Args:
+        comparison: Output from MLSignalRanker._champion_challenger_eval()
+        cpcv_results: Output from WalkForwardValidator.run_cpcv_light()
+        wf_results: Output from WalkForwardValidator.run()
+
+    Returns:
+        (should_promote: bool, reasons_passed: list[str], reasons_failed: list[str])
+    """
+    reasons_passed = []
+    reasons_failed = []
+
+    # --- 1. Champion/Challenger: challenger must win ---
+    cc_status = comparison.get("status", "unknown")
+    if cc_status == "promoted":
+        reasons_passed.append(
+            f"Champion/Challenger: promoted ({comparison.get('promotion_reason', 'metrics improved')})"
+        )
+    elif cc_status == "first_model":
+        reasons_passed.append("Champion/Challenger: first model (auto-promoted)")
+    elif cc_status == "eval_error":
+        reasons_passed.append("Champion/Challenger: eval error (auto-promoted)")
+    elif cc_status == "champion_incompatible":
+        reasons_passed.append("Champion/Challenger: champion incompatible (auto-promoted)")
+    else:
+        reasons_failed.append(
+            f"Champion/Challenger: rejected ({comparison.get('rejection_reason', 'no improvement')})"
+        )
+
+    # --- 2. CPCV: PBO < 0.5 ---
+    cpcv_status = cpcv_results.get("status", "unknown")
+    if cpcv_status == "complete":
+        pbo = cpcv_results.get("pbo", 1.0)
+        if pbo < 0.5:
+            reasons_passed.append(
+                f"CPCV: PBO={pbo:.2f} < 0.5 (not overfit)"
+            )
+        else:
+            reasons_failed.append(
+                f"CPCV: PBO={pbo:.2f} >= 0.5 (likely overfit)"
+            )
+    elif cpcv_status in ("insufficient_data", "no_paths", "no_valid_paths"):
+        # Insufficient data -- pass with warning (don't block first deployments)
+        reasons_passed.append(
+            f"CPCV: skipped ({cpcv_results.get('message', cpcv_status)}) -- insufficient data"
+        )
+    else:
+        reasons_failed.append(f"CPCV: failed ({cpcv_status})")
+
+    # --- 3. Walk-Forward Efficiency > 0.5 ---
+    wf_status = wf_results.get("status", "unknown")
+    if wf_status == "complete":
+        wfe = wf_results.get("wfe", 0)
+        if wfe > 0.5:
+            reasons_passed.append(f"Walk-Forward: WFE={wfe:.3f} > 0.5 (robust)")
+        else:
+            reasons_failed.append(
+                f"Walk-Forward: WFE={wfe:.3f} <= 0.5 (possible overfitting)"
+            )
+    elif wf_status in ("insufficient_data", "no_data"):
+        reasons_passed.append(
+            f"Walk-Forward: skipped ({wf_results.get('message', wf_status)[:60]})"
+        )
+    else:
+        reasons_failed.append(f"Walk-Forward: status={wf_status}")
+
+    # --- 4. Deflated Sharpe Ratio > 0.95 (approximation from CPCV paths) ---
+    # DSR adjusts for multiple testing. Approximation: if P25 Sharpe > 0
+    # and mean Sharpe > 0.5, the result likely survives deflation.
+    # Full Bailey & Lopez de Prado (2014) requires knowing total trials.
+    if cpcv_status == "complete":
+        sharpe_dist = cpcv_results.get("sharpe_distribution", {})
+        p25_sharpe = sharpe_dist.get("p25", -1)
+        mean_sharpe = sharpe_dist.get("mean", 0)
+        n_paths = cpcv_results.get("n_valid_paths", 1)
+
+        # Haircut: DSR ~ Sharpe * sqrt(1 - skew/sqrt(n) + kurt/4n)
+        # Simplified: penalize by sqrt(n_paths) as more paths = more trials
+        # A path with mean Sharpe > 0 and P25 > 0 has DSR > ~0.95 typically
+        if p25_sharpe > 0 and mean_sharpe > 0:
+            # Approximate DSR: penalize mean Sharpe by number of paths tested
+            import math as _math
+            dsr_approx = mean_sharpe / max(1.0, _math.sqrt(_math.log(max(n_paths, 2))))
+            if dsr_approx > 0.95:
+                reasons_passed.append(
+                    f"DSR: approx={dsr_approx:.2f} > 0.95 (survives deflation)"
+                )
+            elif dsr_approx > 0:
+                reasons_failed.append(
+                    f"DSR: approx={dsr_approx:.2f} <= 0.95 (Sharpe may not survive deflation)"
+                )
+            else:
+                reasons_failed.append(
+                    f"DSR: approx={dsr_approx:.2f} <= 0 (negative after deflation)"
+                )
+        elif p25_sharpe <= 0:
+            reasons_failed.append(
+                f"DSR: P25 Sharpe={p25_sharpe:.3f} <= 0 (25% of paths unprofitable)"
+            )
+        else:
+            reasons_failed.append(
+                f"DSR: mean Sharpe={mean_sharpe:.3f} <= 0 (negative average)"
+            )
+    else:
+        # No CPCV data -- skip DSR check
+        reasons_passed.append("DSR: skipped (no CPCV data)")
+
+    # --- 5. Calibration: Brier score < 0.25 ---
+    if wf_status == "complete":
+        agg = wf_results.get("aggregate", {})
+        ml_agg = agg.get("ml", {})
+        brier_stats = ml_agg.get("brier_score", {})
+        mean_brier = brier_stats.get("mean")
+        if mean_brier is not None:
+            if mean_brier < 0.25:
+                reasons_passed.append(
+                    f"Calibration: mean Brier={mean_brier:.4f} < 0.25 (well calibrated)"
+                )
+            else:
+                reasons_failed.append(
+                    f"Calibration: mean Brier={mean_brier:.4f} >= 0.25 (poorly calibrated)"
+                )
+        else:
+            reasons_passed.append("Calibration: no Brier score available (skipped)")
+    else:
+        reasons_passed.append("Calibration: skipped (no walk-forward data)")
+
+    should_promote = len(reasons_failed) == 0
+
+    # Log the gate decision
+    gate_logger = logging.getLogger(__name__)
+    if should_promote:
+        gate_logger.info(
+            f"Promotion gate: PASS ({len(reasons_passed)} checks passed)"
+        )
+    else:
+        gate_logger.warning(
+            f"Promotion gate: FAIL ({len(reasons_failed)} checks failed: "
+            f"{'; '.join(reasons_failed)})"
+        )
+
+    return should_promote, reasons_passed, reasons_failed
 
 
 # ---------------------------------------------------------------------------

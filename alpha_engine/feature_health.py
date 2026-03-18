@@ -292,17 +292,69 @@ def generate_health_report(
 
     health_score = alive / total if total > 0 else 0.0
 
+    # --- Feature Activation Tracking (Task 3) ---
+    activation_data = {}
+    try:
+        activation_data = compute_feature_activation(all_picks, feature_names)
+        for name, act_info in activation_data.items():
+            if name in per_feature:
+                per_feature[name]["activation_rate"] = act_info["activation_rate"]
+                per_feature[name]["activation_class"] = act_info["classification"]
+            if act_info["classification"] == "dead" and name not in [
+                r.split("'")[1] for r in recommendations if "'" in r
+            ]:
+                recommendations.append(
+                    f"'{name}' activation rate {act_info['activation_rate']:.0%} — classified as dead"
+                )
+    except Exception as act_err:
+        logger.warning("Feature activation tracking failed (non-fatal): %s", act_err)
+
+    # --- Correlation Audit (KIMI review) ---
+    correlation_data = {}
+    try:
+        thresholds = get_health_thresholds()
+        correlation_data = detect_high_correlation(
+            all_picks, feature_names,
+            threshold=thresholds.get("correlation_threshold", 0.85),
+        )
+        if correlation_data.get("correlated_pairs"):
+            for feat_a, feat_b, r_val in correlation_data["correlated_pairs"]:
+                recommendations.append(
+                    f"High correlation: '{feat_a}' x '{feat_b}' |r|={abs(r_val):.3f} "
+                    f"— consider removing one"
+                )
+    except Exception as corr_err:
+        logger.warning("Correlation audit failed (non-fatal): %s", corr_err)
+
+    # --- Data Quality Checks (KIMI review) ---
+    data_quality = {}
+    try:
+        data_quality = check_data_quality(all_picks)
+        for issue in data_quality.get("issues", []):
+            recommendations.append(f"Data quality: {issue}")
+    except Exception as dq_err:
+        logger.warning("Data quality check failed (non-fatal): %s", dq_err)
+
     report = {
         "generated_at": now.isoformat(),
         "total_features": total,
         "alive_features": alive,
         "dead_features": dead,
         "health_score": round(health_score, 4),
+        "health_stage": HEALTH_STAGE,
+        "health_thresholds": get_health_thresholds(),
         "total_picks_analyzed": len(all_picks),
         "picks_with_features": sum(
             1 for p in all_picks if _extract_ml_features(p) is not None
         ),
         "features": per_feature,
+        "activation_summary": {
+            "alive": sum(1 for a in activation_data.values() if a.get("classification") == "alive"),
+            "weak": sum(1 for a in activation_data.values() if a.get("classification") == "weak"),
+            "dead": sum(1 for a in activation_data.values() if a.get("classification") == "dead"),
+        } if activation_data else {},
+        "correlation_audit": correlation_data,
+        "data_quality": data_quality,
         "recommendations": recommendations,
     }
 
@@ -369,6 +421,846 @@ def validate_pick_features(
     is_valid = len(critical_missing) == 0 and len(critical_oor) == 0
 
     return is_valid, missing, out_of_range
+
+
+# ---------------------------------------------------------------------------
+# Feature Drift Detection
+# ---------------------------------------------------------------------------
+
+def _compute_psi(expected: list, actual: list, n_bins: int = 10) -> float:
+    """Compute Population Stability Index between two distributions.
+
+    PSI < 0.10 = stable, 0.10-0.25 = moderate drift, > 0.25 = significant drift.
+    Uses equal-frequency binning on the expected distribution.
+    """
+    if not expected or not actual:
+        return 0.0
+
+    import math as _math
+
+    # Create bins from expected distribution (equal-frequency)
+    sorted_exp = sorted(expected)
+    n_exp = len(sorted_exp)
+    bin_edges = []
+    for i in range(1, n_bins):
+        idx = int(i * n_exp / n_bins)
+        idx = min(idx, n_exp - 1)
+        bin_edges.append(sorted_exp[idx])
+    # Deduplicate and add boundaries
+    bin_edges = sorted(set(bin_edges))
+    if not bin_edges:
+        return 0.0
+
+    def _bin_proportions(values, edges):
+        n = len(values)
+        if n == 0:
+            return []
+        counts = [0] * (len(edges) + 1)
+        for v in values:
+            placed = False
+            for j, edge in enumerate(edges):
+                if v <= edge:
+                    counts[j] += 1
+                    placed = True
+                    break
+            if not placed:
+                counts[-1] += 1
+        # Convert to proportions with small epsilon to avoid log(0)
+        eps = 1e-4
+        return [(c / n) + eps for c in counts]
+
+    exp_props = _bin_proportions(expected, bin_edges)
+    act_props = _bin_proportions(actual, bin_edges)
+
+    if len(exp_props) != len(act_props):
+        return 0.0
+
+    psi = 0.0
+    for ep, ap in zip(exp_props, act_props):
+        psi += (ap - ep) * _math.log(ap / ep)
+
+    return max(0.0, psi)
+
+
+def detect_feature_drift(
+    recent_picks: list[dict],
+    training_picks: list[dict],
+    features_to_check: Optional[list[str]] = None,
+) -> dict:
+    """Compare feature distributions between recent picks and training data.
+
+    For each feature:
+    - Compute KS statistic (scipy.stats.ks_2samp) if available
+    - Flag if p-value < 0.01 (significant drift)
+    - Compute PSI (Population Stability Index)
+    - Flag if PSI > 0.25 (high drift)
+
+    Falls back to simple mean/std comparison if scipy is not available.
+
+    Args:
+        recent_picks: Recent picks (e.g., last 24h) as list of dicts.
+        training_picks: Historical training picks as list of dicts.
+        features_to_check: Optional list of feature names. Auto-detected if None.
+
+    Returns:
+        dict with keys: drift_score (0-1 fraction of features with significant drift),
+        drifted_features, psi_scores, recommendation ('stable'|'monitor'|'retrain'|'halt')
+    """
+    try:
+        return _detect_feature_drift_impl(recent_picks, training_picks, features_to_check)
+    except Exception as e:
+        logger.error("Feature drift detection failed: %s", e)
+        return {
+            "drift_score": 0.0,
+            "drifted_features": [],
+            "psi_scores": {},
+            "recommendation": "stable",
+            "error": str(e),
+        }
+
+
+def _detect_feature_drift_impl(
+    recent_picks: list[dict],
+    training_picks: list[dict],
+    features_to_check: Optional[list[str]] = None,
+) -> dict:
+    """Internal implementation of drift detection."""
+    # Try to import scipy for KS test
+    _has_scipy = False
+    try:
+        from scipy.stats import ks_2samp
+        _has_scipy = True
+    except ImportError:
+        ks_2samp = None
+
+    # Determine feature names to check
+    if features_to_check is None:
+        all_feat_keys: set[str] = set()
+        for pick in training_picks:
+            ml_feat = _extract_ml_features(pick)
+            if ml_feat:
+                all_feat_keys.update(ml_feat.keys())
+        features_to_check = sorted(all_feat_keys)
+
+    if not features_to_check:
+        return {
+            "drift_score": 0.0,
+            "drifted_features": [],
+            "psi_scores": {},
+            "recommendation": "stable",
+            "message": "No features to check",
+        }
+
+    # Extract feature values from both sets
+    def _get_feature_values(picks: list[dict], feat_name: str) -> list[float]:
+        vals = []
+        for pick in picks:
+            ml_feat = _extract_ml_features(pick)
+            if ml_feat and feat_name in ml_feat:
+                try:
+                    vals.append(float(ml_feat[feat_name]))
+                except (TypeError, ValueError):
+                    pass
+        return vals
+
+    drifted_features: list[str] = []
+    psi_scores: dict[str, float] = {}
+    details: dict[str, dict] = {}
+    n_checked = 0
+
+    for feat_name in features_to_check:
+        train_vals = _get_feature_values(training_picks, feat_name)
+        recent_vals = _get_feature_values(recent_picks, feat_name)
+
+        # Need minimum samples for meaningful comparison
+        if len(train_vals) < 10 or len(recent_vals) < 5:
+            continue
+
+        n_checked += 1
+        feat_detail: dict = {"train_n": len(train_vals), "recent_n": len(recent_vals)}
+
+        # PSI computation (always available, no scipy needed)
+        psi_val = _compute_psi(train_vals, recent_vals)
+        psi_scores[feat_name] = round(psi_val, 4)
+        feat_detail["psi"] = round(psi_val, 4)
+
+        is_drifted = False
+
+        if _has_scipy and ks_2samp is not None:
+            ks_stat, ks_pval = ks_2samp(train_vals, recent_vals)
+            feat_detail["ks_stat"] = round(float(ks_stat), 4)
+            feat_detail["ks_pvalue"] = round(float(ks_pval), 6)
+            if ks_pval < 0.01:
+                is_drifted = True
+                feat_detail["drift_reason"] = "ks_significant"
+        else:
+            # Fallback: simple mean/std comparison
+            train_mean = sum(train_vals) / len(train_vals)
+            train_var = sum((v - train_mean) ** 2 for v in train_vals) / max(len(train_vals) - 1, 1)
+            train_std = train_var ** 0.5
+
+            recent_mean = sum(recent_vals) / len(recent_vals)
+            feat_detail["train_mean"] = round(train_mean, 6)
+            feat_detail["recent_mean"] = round(recent_mean, 6)
+            feat_detail["train_std"] = round(train_std, 6)
+
+            # Flag if recent mean is > 2 std deviations from training mean
+            if train_std > 1e-10:
+                z_score = abs(recent_mean - train_mean) / train_std
+                feat_detail["z_score"] = round(z_score, 4)
+                if z_score > 2.0:
+                    is_drifted = True
+                    feat_detail["drift_reason"] = "mean_shift"
+
+        # PSI drift flag
+        if psi_val > 0.25:
+            is_drifted = True
+            feat_detail["psi_drift"] = True
+
+        if is_drifted:
+            drifted_features.append(feat_name)
+
+        details[feat_name] = feat_detail
+
+    # Compute overall drift score
+    drift_score = len(drifted_features) / max(n_checked, 1)
+
+    # Determine recommendation
+    if drift_score >= 0.5:
+        recommendation = "halt"
+    elif drift_score >= 0.3:
+        recommendation = "retrain"
+    elif drift_score >= 0.1:
+        recommendation = "monitor"
+    else:
+        recommendation = "stable"
+
+    result = {
+        "drift_score": round(drift_score, 4),
+        "drifted_features": drifted_features,
+        "psi_scores": psi_scores,
+        "recommendation": recommendation,
+        "features_checked": n_checked,
+        "features_drifted": len(drifted_features),
+        "details": details,
+        "scipy_available": _has_scipy,
+    }
+
+    logger.info(
+        "Drift detection: score=%.2f, drifted=%d/%d, recommendation=%s",
+        drift_score, len(drifted_features), n_checked, recommendation,
+    )
+
+    return result
+
+
+# ---------------------------------------------------------------------------
+# Task 1: Feature Importance + Pruning (SHAP / Permutation / fallback)
+# ---------------------------------------------------------------------------
+
+def compute_feature_importance(model, X, feature_names: list[str]) -> dict[str, float]:
+    """Compute SHAP or permutation importance for a trained model.
+
+    Tries (in order):
+      1. SHAP TreeExplainer (fast for tree-based models)
+      2. sklearn permutation_importance
+      3. model.feature_importances_ (built-in for tree ensembles)
+
+    Args:
+        model: A trained sklearn Pipeline or estimator.
+        X: Training feature matrix (numpy array or DataFrame).
+        feature_names: List of feature names matching X columns.
+
+    Returns:
+        dict of {feature_name: importance_score} (non-negative, sums ~1).
+    """
+    try:
+        import numpy as _np
+
+        # Unwrap sklearn Pipeline to get the actual estimator
+        estimator = model
+        X_transformed = X
+        if hasattr(model, "named_steps"):
+            # Apply all transforms except the final estimator
+            for step_name, step in list(model.named_steps.items())[:-1]:
+                if hasattr(step, "transform"):
+                    X_transformed = step.transform(X_transformed)
+            estimator = list(model.named_steps.values())[-1]
+
+        n_features = min(len(feature_names),
+                         X_transformed.shape[1] if hasattr(X_transformed, 'shape') else len(feature_names))
+
+        # --- Strategy 1: SHAP TreeExplainer ---
+        try:
+            import shap
+            explainer = shap.TreeExplainer(estimator)
+            shap_values = explainer.shap_values(X_transformed)
+            # For binary classification, shap_values may be a list [class0, class1]
+            if isinstance(shap_values, list):
+                shap_values = shap_values[1]  # positive class
+            mean_abs_shap = _np.abs(shap_values).mean(axis=0)
+            total = mean_abs_shap.sum()
+            if total > 0:
+                mean_abs_shap = mean_abs_shap / total
+            result = {feature_names[i]: float(mean_abs_shap[i]) for i in range(n_features)}
+            logger.info("Feature importance computed via SHAP TreeExplainer")
+            return result
+        except Exception as shap_err:
+            logger.debug("SHAP failed (%s), trying permutation importance", shap_err)
+
+        # --- Strategy 2: sklearn permutation_importance ---
+        try:
+            from sklearn.inspection import permutation_importance as perm_imp
+            perm_result = perm_imp(model, X, _np.zeros(len(X)),
+                                   n_repeats=5, random_state=42, n_jobs=-1)
+            raw = _np.abs(perm_result.importances_mean)
+            total = raw.sum()
+            if total > 0:
+                raw = raw / total
+            result = {feature_names[i]: float(raw[i]) for i in range(n_features)}
+            logger.info("Feature importance computed via permutation importance")
+            return result
+        except Exception as perm_err:
+            logger.debug("Permutation importance failed (%s), trying feature_importances_", perm_err)
+
+        # --- Strategy 3: Built-in feature_importances_ ---
+        if hasattr(estimator, "feature_importances_"):
+            raw = estimator.feature_importances_
+            total = raw.sum()
+            if total > 0:
+                raw = raw / total
+            result = {feature_names[i]: float(raw[i]) for i in range(n_features)}
+            logger.info("Feature importance computed via feature_importances_")
+            return result
+
+        logger.warning("No feature importance method available")
+        return {name: 0.0 for name in feature_names}
+
+    except Exception as e:
+        logger.error("compute_feature_importance failed: %s", e)
+        return {name: 0.0 for name in feature_names}
+
+
+def prune_low_importance_features(
+    importances: dict[str, float], threshold: float = 0.01
+) -> list[str]:
+    """Identify features contributing < threshold to the model.
+
+    Returns list of feature names to consider removing.
+    Does NOT auto-remove — flags for human review only.
+    """
+    try:
+        low = [name for name, score in importances.items() if score < threshold]
+        if low:
+            logger.info(
+                "Features below importance threshold %.3f: %s",
+                threshold, low,
+            )
+        return low
+    except Exception as e:
+        logger.error("prune_low_importance_features failed: %s", e)
+        return []
+
+
+def detect_redundant_features(
+    X, feature_names: list[str], corr_threshold: float = 0.85,
+    importances: Optional[dict[str, float]] = None,
+) -> tuple[list[tuple[str, str, float]], list[str]]:
+    """Find feature pairs with Pearson correlation > threshold.
+
+    For each correlated pair, recommends keeping the one with higher
+    importance (if importances dict is provided).
+
+    Args:
+        X: Feature matrix (numpy array or DataFrame).
+        feature_names: List of feature names matching X columns.
+        corr_threshold: Absolute correlation threshold (default 0.85).
+        importances: Optional dict of {feature_name: importance_score}.
+
+    Returns:
+        - redundant_pairs: list of (feat_a, feat_b, correlation)
+        - drop_candidates: list of features to consider dropping
+    """
+    try:
+        import numpy as _np
+
+        n = min(len(feature_names), X.shape[1] if hasattr(X, 'shape') else 0)
+        if n < 2:
+            return [], []
+
+        # Compute correlation matrix
+        if hasattr(X, 'values'):
+            arr = X.values[:, :n]
+        else:
+            arr = X[:, :n] if len(X.shape) > 1 else X.reshape(-1, 1)[:, :n]
+
+        # Use numpy corrcoef (handles NaN gracefully)
+        with _np.errstate(invalid='ignore'):
+            corr_matrix = _np.corrcoef(arr.T)
+
+        # Replace NaN correlations with 0
+        corr_matrix = _np.nan_to_num(corr_matrix, nan=0.0)
+
+        redundant_pairs: list[tuple[str, str, float]] = []
+        drop_set: set[str] = set()
+
+        for i in range(n):
+            for j in range(i + 1, n):
+                corr_val = abs(float(corr_matrix[i, j]))
+                if corr_val > corr_threshold:
+                    feat_a = feature_names[i]
+                    feat_b = feature_names[j]
+                    redundant_pairs.append((feat_a, feat_b, round(corr_val, 4)))
+
+                    # Recommend dropping the less important one
+                    if importances:
+                        imp_a = importances.get(feat_a, 0.0)
+                        imp_b = importances.get(feat_b, 0.0)
+                        drop_set.add(feat_b if imp_a >= imp_b else feat_a)
+                    else:
+                        drop_set.add(feat_b)  # default: drop second
+
+        if redundant_pairs:
+            logger.info(
+                "Found %d redundant feature pairs (corr > %.2f): %s",
+                len(redundant_pairs), corr_threshold,
+                [(a, b) for a, b, _ in redundant_pairs[:5]],
+            )
+
+        return redundant_pairs, sorted(drop_set)
+
+    except Exception as e:
+        logger.error("detect_redundant_features failed: %s", e)
+        return [], []
+
+
+# ---------------------------------------------------------------------------
+# Task 3: Feature Activation Tracking
+# ---------------------------------------------------------------------------
+
+def compute_feature_activation(
+    picks: list[dict], feature_names: list[str]
+) -> dict[str, dict]:
+    """Track feature activation rates across picks.
+
+    Classifies each feature:
+      - Alive:  >80% non-null/non-zero
+      - Weak:   40-80%
+      - Dead:   <40%
+
+    Args:
+        picks: List of pick dicts (active or closed).
+        feature_names: List of feature names to check.
+
+    Returns:
+        dict of {feature_name: {activation_rate, classification, variance}}
+    """
+    try:
+        if not picks or not feature_names:
+            return {name: {"activation_rate": 0.0, "classification": "dead", "variance": 0.0}
+                    for name in feature_names}
+
+        # Count non-null, non-zero values per feature
+        counts: dict[str, int] = {name: 0 for name in feature_names}
+        values: dict[str, list[float]] = {name: [] for name in feature_names}
+        total_with_features = 0
+
+        for pick in picks:
+            ml_feat = _extract_ml_features(pick)
+            if ml_feat is None:
+                continue
+            total_with_features += 1
+
+            for name in feature_names:
+                val = ml_feat.get(name)
+                if val is not None:
+                    try:
+                        fval = float(val)
+                        values[name].append(fval)
+                        if abs(fval) > 1e-10:
+                            counts[name] += 1
+                    except (TypeError, ValueError):
+                        pass
+
+        if total_with_features == 0:
+            return {name: {"activation_rate": 0.0, "classification": "dead", "variance": 0.0}
+                    for name in feature_names}
+
+        result: dict[str, dict] = {}
+        for name in feature_names:
+            rate = counts[name] / total_with_features
+            vals = values[name]
+            if len(vals) > 1:
+                mean_v = sum(vals) / len(vals)
+                var = sum((v - mean_v) ** 2 for v in vals) / (len(vals) - 1)
+            else:
+                var = 0.0
+
+            if rate > 0.80:
+                classification = "alive"
+            elif rate >= 0.40:
+                classification = "weak"
+            else:
+                classification = "dead"
+
+            result[name] = {
+                "activation_rate": round(rate, 4),
+                "classification": classification,
+                "variance": round(var, 8),
+            }
+
+        return result
+
+    except Exception as e:
+        logger.error("compute_feature_activation failed: %s", e)
+        return {name: {"activation_rate": 0.0, "classification": "dead", "variance": 0.0}
+                for name in feature_names}
+
+
+# ---------------------------------------------------------------------------
+# Health Stage Configuration (KIMI review — tighter KPI targets)
+# ---------------------------------------------------------------------------
+HEALTH_STAGES = {
+    "alpha": {
+        # Current relaxed thresholds (early development)
+        "max_dead_features": 10,
+        "max_constant_pct": 0.20,       # 20% constant features allowed
+        "min_expectancy_pct": 0.0,       # no expectancy gate yet
+        "min_health_score": 0.30,        # training gate
+        "correlation_threshold": 0.85,   # |r| > 0.85 flagged
+    },
+    "beta": {
+        # Tighter targets for beta testing
+        "max_dead_features": 5,
+        "max_constant_pct": 0.10,
+        "min_expectancy_pct": 0.1,
+        "min_health_score": 0.50,
+        "correlation_threshold": 0.85,
+    },
+    "production": {
+        # KIMI's strict production targets
+        "max_dead_features": 3,          # <=3/39 dead features
+        "max_constant_pct": 0.05,        # <=5% constant
+        "min_expectancy_pct": 0.2,       # >=0.2% per trade
+        "min_health_score": 0.70,
+        "correlation_threshold": 0.85,
+    },
+}
+
+# Default stage — change to 'beta' or 'production' as system matures
+HEALTH_STAGE = "alpha"
+
+
+def get_health_thresholds() -> dict:
+    """Return the current health stage thresholds."""
+    return HEALTH_STAGES.get(HEALTH_STAGE, HEALTH_STAGES["alpha"])
+
+
+# ---------------------------------------------------------------------------
+# Correlation Audit (KIMI review — multicollinearity detection)
+# ---------------------------------------------------------------------------
+
+def detect_high_correlation(
+    picks: list[dict],
+    feature_names: list[str],
+    threshold: float = 0.85,
+) -> dict:
+    """Detect feature pairs with |Pearson r| > threshold.
+
+    Multicollinearity (|r| > 0.85) degrades model quality by inflating
+    variance of coefficient estimates and making feature importance
+    unreliable. This audit flags pairs for review/removal.
+
+    Args:
+        picks: List of pick dicts with ml_features_at_entry.
+        feature_names: Feature names to check.
+        threshold: Absolute correlation threshold (default 0.85).
+
+    Returns:
+        dict with keys:
+          - correlated_pairs: list of (feat_a, feat_b, r_value)
+          - correlation_health: 'clean' | 'warning' | 'critical'
+          - n_features_checked: int
+          - drop_candidates: list of feature names to consider removing
+    """
+    result = {
+        "correlated_pairs": [],
+        "correlation_health": "clean",
+        "n_features_checked": 0,
+        "drop_candidates": [],
+    }
+
+    if not picks or len(feature_names) < 2:
+        return result
+
+    # Build feature matrix from picks
+    rows: list[list[float]] = []
+    for pick in picks:
+        ml_feat = _extract_ml_features(pick)
+        if ml_feat is None:
+            continue
+        row = []
+        valid = True
+        for name in feature_names:
+            val = ml_feat.get(name)
+            if val is None:
+                valid = False
+                break
+            try:
+                row.append(float(val))
+            except (TypeError, ValueError):
+                valid = False
+                break
+        if valid and len(row) == len(feature_names):
+            rows.append(row)
+
+    if len(rows) < 10:
+        result["correlation_health"] = "insufficient_data"
+        return result
+
+    result["n_features_checked"] = len(feature_names)
+
+    # Compute pairwise Pearson correlation without numpy
+    n = len(feature_names)
+    n_rows = len(rows)
+
+    # Column means and stds
+    means = [0.0] * n
+    for row in rows:
+        for j in range(n):
+            means[j] += row[j]
+    means = [m / n_rows for m in means]
+
+    stds = [0.0] * n
+    for row in rows:
+        for j in range(n):
+            stds[j] += (row[j] - means[j]) ** 2
+    stds = [(s / max(n_rows - 1, 1)) ** 0.5 for s in stds]
+
+    correlated_pairs = []
+    drop_set: set[str] = set()
+
+    for i in range(n):
+        if stds[i] < 1e-10:
+            continue  # skip constant features
+        for j in range(i + 1, n):
+            if stds[j] < 1e-10:
+                continue
+            # Pearson r
+            cov = 0.0
+            for row in rows:
+                cov += (row[i] - means[i]) * (row[j] - means[j])
+            cov /= max(n_rows - 1, 1)
+            r = cov / (stds[i] * stds[j]) if (stds[i] * stds[j]) > 1e-15 else 0.0
+
+            if abs(r) > threshold:
+                correlated_pairs.append((feature_names[i], feature_names[j], round(r, 4)))
+                # Default: drop the second feature (can be refined with importance scores)
+                drop_set.add(feature_names[j])
+
+    result["correlated_pairs"] = correlated_pairs
+    result["drop_candidates"] = sorted(drop_set)
+
+    if len(correlated_pairs) == 0:
+        result["correlation_health"] = "clean"
+    elif len(correlated_pairs) <= 3:
+        result["correlation_health"] = "warning"
+    else:
+        result["correlation_health"] = "critical"
+
+    if correlated_pairs:
+        logger.warning(
+            "Correlation audit: %d pairs with |r| > %.2f — health=%s",
+            len(correlated_pairs), threshold, result["correlation_health"],
+        )
+
+    return result
+
+
+# ---------------------------------------------------------------------------
+# Data Quality Checks (KIMI review)
+# ---------------------------------------------------------------------------
+
+def check_data_quality(picks: list[dict]) -> dict:
+    """Run data quality checks on picks.
+
+    Checks:
+      1. Missing rate per feature (alert if > 1%)
+      2. Stale data (same value repeated > 10 consecutive picks for a symbol)
+      3. Price jump anomaly (entry price > 5% different from previous pick for same symbol)
+      4. Volume anomaly (volume_ratio > 3 sigma from mean)
+
+    Args:
+        picks: List of pick dicts (active or closed).
+
+    Returns:
+        dict with quality_score (0-1), issues list, and per-check details.
+    """
+    issues: list[str] = []
+    details: dict[str, dict] = {}
+
+    if not picks:
+        return {
+            "quality_score": 1.0,
+            "issues": [],
+            "details": {},
+            "total_picks": 0,
+        }
+
+    n_picks = len(picks)
+
+    # --- 1. Missing rate per feature ---
+    feature_names_seen: set[str] = set()
+    feature_present_count: dict[str, int] = {}
+    picks_with_features = 0
+
+    for pick in picks:
+        ml_feat = _extract_ml_features(pick)
+        if ml_feat is None:
+            continue
+        picks_with_features += 1
+        for fname, val in ml_feat.items():
+            feature_names_seen.add(fname)
+            if val is not None:
+                feature_present_count[fname] = feature_present_count.get(fname, 0) + 1
+
+    missing_alerts: list[str] = []
+    if picks_with_features > 0:
+        for fname in sorted(feature_names_seen):
+            present = feature_present_count.get(fname, 0)
+            missing_rate = 1.0 - (present / picks_with_features)
+            if missing_rate > 0.01:
+                missing_alerts.append(f"{fname}: {missing_rate:.1%} missing")
+    if missing_alerts:
+        issues.append(f"High missing rate: {len(missing_alerts)} features above 1%")
+    details["missing_rate"] = {
+        "alerts": missing_alerts,
+        "features_checked": len(feature_names_seen),
+        "threshold": "1%",
+    }
+
+    # --- 2. Stale data (same entry_price repeated > 10 consecutive picks per symbol) ---
+    # Group picks by symbol, check for consecutive identical entry prices
+    symbol_picks: dict[str, list[dict]] = {}
+    for pick in picks:
+        sym = pick.get("symbol", "")
+        if sym:
+            symbol_picks.setdefault(sym, []).append(pick)
+
+    stale_alerts: list[str] = []
+    for sym, sym_list in symbol_picks.items():
+        # Sort by timestamp if available
+        try:
+            sym_list.sort(key=lambda p: str(p.get("timestamp", "")))
+        except Exception:
+            pass
+        prices = [p.get("entry_price", 0) for p in sym_list]
+        max_consecutive = 1
+        current_run = 1
+        for k in range(1, len(prices)):
+            if prices[k] == prices[k - 1] and prices[k] != 0:
+                current_run += 1
+                max_consecutive = max(max_consecutive, current_run)
+            else:
+                current_run = 1
+        if max_consecutive > 10:
+            stale_alerts.append(f"{sym}: {max_consecutive} consecutive identical entry prices")
+
+    if stale_alerts:
+        issues.append(f"Stale data detected: {len(stale_alerts)} symbols")
+    details["stale_data"] = {
+        "alerts": stale_alerts,
+        "threshold": "10 consecutive identical values",
+    }
+
+    # --- 3. Price jump anomaly (>5% between consecutive picks for same symbol) ---
+    price_jump_alerts: list[str] = []
+    for sym, sym_list in symbol_picks.items():
+        try:
+            sym_list.sort(key=lambda p: str(p.get("timestamp", "")))
+        except Exception:
+            pass
+        for k in range(1, len(sym_list)):
+            p_prev = float(sym_list[k - 1].get("entry_price", 0) or 0)
+            p_curr = float(sym_list[k].get("entry_price", 0) or 0)
+            if p_prev > 0 and p_curr > 0:
+                pct_change = abs(p_curr - p_prev) / p_prev
+                if pct_change > 0.05:
+                    price_jump_alerts.append(
+                        f"{sym}: {pct_change:.1%} jump "
+                        f"({p_prev:.4f} -> {p_curr:.4f})"
+                    )
+
+    if price_jump_alerts:
+        issues.append(f"Price jump anomalies: {len(price_jump_alerts)} instances")
+    details["price_jumps"] = {
+        "alerts": price_jump_alerts[:20],  # cap output
+        "total": len(price_jump_alerts),
+        "threshold": "5%",
+    }
+
+    # --- 4. Volume anomaly (volume_ratio > 3 sigma from mean) ---
+    vol_ratios: list[float] = []
+    for pick in picks:
+        vr = pick.get("volume_ratio")
+        if vr is not None:
+            try:
+                vol_ratios.append(float(vr))
+            except (TypeError, ValueError):
+                pass
+
+    volume_anomaly_alerts: list[str] = []
+    if len(vol_ratios) >= 5:
+        mean_vr = sum(vol_ratios) / len(vol_ratios)
+        var_vr = sum((v - mean_vr) ** 2 for v in vol_ratios) / max(len(vol_ratios) - 1, 1)
+        std_vr = var_vr ** 0.5
+        if std_vr > 1e-10:
+            threshold_3sig = mean_vr + 3 * std_vr
+            for pick in picks:
+                vr = pick.get("volume_ratio")
+                if vr is not None:
+                    try:
+                        fvr = float(vr)
+                        if fvr > threshold_3sig:
+                            volume_anomaly_alerts.append(
+                                f"{pick.get('symbol', '?')}: volume_ratio={fvr:.2f} "
+                                f"(3-sigma={threshold_3sig:.2f})"
+                            )
+                    except (TypeError, ValueError):
+                        pass
+            details["volume_anomalies"] = {
+                "alerts": volume_anomaly_alerts[:20],
+                "total": len(volume_anomaly_alerts),
+                "mean": round(mean_vr, 4),
+                "std": round(std_vr, 4),
+                "threshold_3sig": round(threshold_3sig, 4),
+            }
+    else:
+        details["volume_anomalies"] = {"alerts": [], "note": "insufficient volume data"}
+
+    if volume_anomaly_alerts:
+        issues.append(f"Volume anomalies: {len(volume_anomaly_alerts)} picks above 3-sigma")
+
+    # Compute overall quality score (0-1)
+    # Deductions: each category of issue reduces score
+    score = 1.0
+    if missing_alerts:
+        score -= min(len(missing_alerts) * 0.02, 0.20)
+    if stale_alerts:
+        score -= min(len(stale_alerts) * 0.05, 0.20)
+    if price_jump_alerts:
+        score -= min(len(price_jump_alerts) * 0.01, 0.15)
+    if volume_anomaly_alerts:
+        score -= min(len(volume_anomaly_alerts) * 0.01, 0.10)
+    score = max(score, 0.0)
+
+    return {
+        "quality_score": round(score, 4),
+        "issues": issues,
+        "details": details,
+        "total_picks": n_picks,
+        "picks_with_features": picks_with_features,
+    }
 
 
 def _save_report(report: dict) -> None:

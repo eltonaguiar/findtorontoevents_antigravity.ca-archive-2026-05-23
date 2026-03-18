@@ -45,11 +45,16 @@ CLOSED_PICKS_PATH = DATA_DIR / "closed_picks.json"
 # Constants
 # ---------------------------------------------------------------------------
 MAX_STOP_DISTANCE_PCT = 0.02       # 2% hard cap (20x safety)
-MIN_TRADES_FOR_CALIBRATION = 10    # Need >= 10 closed trades in a group
+MIN_TRADES_FOR_CALIBRATION = 30    # Need >= 30 closed trades for <15% CI width (KIMI review)
+MIN_TRADES_PARENT_FALLBACK = 10    # Absolute minimum for parent-bucket fallback
 MAE_PERCENTILE = 90                # Set SL at 90th percentile of winner MAE
 MFE_PERCENTILE = 75                # Set TP at 75th percentile of winner MFE
 MAE_BUFFER = 1.1                   # 10% buffer beyond the percentile
 MIN_RR_RATIO = 1.5                 # Minimum reward:risk ratio enforced
+
+# Time-decay for weighting recent trades more heavily in MAE/MFE analysis
+# weight = exp(-TIME_DECAY_LAMBDA * age_days), so a 30-day-old trade has weight ~0.41
+TIME_DECAY_LAMBDA = 0.03
 
 # ---------------------------------------------------------------------------
 # Symbol family classification
@@ -214,12 +219,69 @@ def _load_closed_picks() -> list[dict]:
 # Core calibration engine
 # ---------------------------------------------------------------------------
 
+def _compute_age_weight(pick: dict, now: datetime) -> float:
+    """Compute time-decay weight for a closed pick.
+
+    weight = exp(-TIME_DECAY_LAMBDA * age_days)
+    Recent trades get weight ~1.0, 30-day-old trades ~0.41, 60-day ~0.17.
+    """
+    ts = pick.get("closed_at") or pick.get("timestamp", "")
+    if not ts:
+        return 0.5  # unknown age -> moderate weight
+    try:
+        dt = datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        age_days = max((now - dt).total_seconds() / 86400.0, 0.0)
+        return math.exp(-TIME_DECAY_LAMBDA * age_days)
+    except (ValueError, TypeError):
+        return 0.5
+
+
+def _weighted_percentile(values: list[float], weights: list[float], pct: float) -> float:
+    """Compute the pct-th weighted percentile (0-100 scale).
+
+    Uses linear interpolation on cumulative weights, equivalent to
+    numpy's 'linear' interpolation but weight-aware.
+    """
+    if not values or not weights:
+        return 0.0
+    # Sort by value, carry weights along
+    paired = sorted(zip(values, weights), key=lambda x: x[0])
+    sorted_vals = [p[0] for p in paired]
+    sorted_wts = [p[1] for p in paired]
+    cum_wt = []
+    running = 0.0
+    for w in sorted_wts:
+        running += w
+        cum_wt.append(running)
+    total_wt = cum_wt[-1]
+    if total_wt <= 0:
+        return _percentile(values, pct)  # fallback to unweighted
+    # Normalize cumulative weights to 0-1 range (midpoint convention)
+    norm = [(cum_wt[i] - sorted_wts[i] / 2.0) / total_wt for i in range(len(sorted_vals))]
+    target = pct / 100.0
+    # Find interpolation bounds
+    if target <= norm[0]:
+        return sorted_vals[0]
+    if target >= norm[-1]:
+        return sorted_vals[-1]
+    for i in range(len(norm) - 1):
+        if norm[i] <= target <= norm[i + 1]:
+            frac = (target - norm[i]) / (norm[i + 1] - norm[i]) if norm[i + 1] != norm[i] else 0.0
+            return sorted_vals[i] + frac * (sorted_vals[i + 1] - sorted_vals[i])
+    return sorted_vals[-1]
+
+
 def recalibrate() -> dict:
     """
     Re-analyze all closed picks and rebuild the calibration table.
 
     Groups trades by (symbol_family, strategy_family) and optionally
     by (vol_regime, hour_bucket) for finer granularity.
+
+    Uses time-decay weighting so recent trades matter more (KIMI review).
+    Two-tier minimum: 30 winners for full calibration, 10 for parent-bucket fallback.
 
     Returns the full calibration dict (also saved to disk).
     """
@@ -228,6 +290,8 @@ def recalibrate() -> dict:
         print("  [SL_CAL] No closed picks found — using defaults")
         _save_calibration({"groups": {}, "total_analyzed": 0})
         return {"groups": {}, "total_analyzed": 0}
+
+    now = datetime.now(timezone.utc)
 
     # Build groups
     groups: dict[str, dict] = {}
@@ -257,6 +321,9 @@ def recalibrate() -> dict:
         # Skip picks with no excursion data (never tracked)
         if mae_pct == 0.0 and mfe_pct == 0.0:
             continue
+
+        # Time-decay weight: recent trades matter more
+        weight = _compute_age_weight(pick, now)
 
         # Determine vol regime from ATR at entry
         atr_at_entry = pick.get("atr_at_entry")
@@ -290,6 +357,7 @@ def recalibrate() -> dict:
                 groups[gkey] = {
                     "winner_mae": [],
                     "winner_mfe": [],
+                    "winner_weights": [],
                     "loser_mae": [],
                     "loser_mfe": [],
                     "total": 0,
@@ -301,11 +369,13 @@ def recalibrate() -> dict:
                 g["wins"] += 1
                 g["winner_mae"].append(mae_pct)
                 g["winner_mfe"].append(mfe_pct)
+                g["winner_weights"].append(weight)
             else:
                 g["loser_mae"].append(mae_pct)
                 g["loser_mfe"].append(mfe_pct)
 
     # Compute optimal SL/TP per group
+    # Two-tier calibration: full (>=30 winners), fallback (>=10 winners)
     calibrated: dict[str, dict] = {}
     for gkey, g in groups.items():
         n_winners = len(g["winner_mae"])
@@ -315,26 +385,41 @@ def recalibrate() -> dict:
             "win_rate": round(g["wins"] / g["total"], 4) if g["total"] > 0 else 0,
         }
 
+        # Determine calibration tier
         if n_winners >= MIN_TRADES_FOR_CALIBRATION:
-            # MAE analysis: 90th percentile of winner MAE * 1.1 buffer
-            optimal_sl = _percentile(g["winner_mae"], MAE_PERCENTILE) * MAE_BUFFER
+            cal_tier = "full"
+        elif n_winners >= MIN_TRADES_PARENT_FALLBACK:
+            cal_tier = "fallback"
+        else:
+            cal_tier = None
+
+        if cal_tier is not None:
+            weights = g["winner_weights"]
+
+            # MAE analysis: 90th weighted percentile of winner MAE * buffer
+            optimal_sl = _weighted_percentile(g["winner_mae"], weights, MAE_PERCENTILE) * MAE_BUFFER
             optimal_sl = min(optimal_sl, MAX_STOP_DISTANCE_PCT)
             entry["optimal_sl_pct"] = round(optimal_sl, 6)
-            entry["mae_p50"] = round(_percentile(g["winner_mae"], 50), 6)
-            entry["mae_p90"] = round(_percentile(g["winner_mae"], 90), 6)
+            entry["mae_p50"] = round(_weighted_percentile(g["winner_mae"], weights, 50), 6)
+            entry["mae_p90"] = round(_weighted_percentile(g["winner_mae"], weights, 90), 6)
 
-            # MFE analysis: 75th percentile of winner MFE
-            optimal_tp = _percentile(g["winner_mfe"], MFE_PERCENTILE)
+            # MFE analysis: 75th weighted percentile of winner MFE
+            optimal_tp = _weighted_percentile(g["winner_mfe"], weights, MFE_PERCENTILE)
             # Enforce minimum R:R
             if optimal_sl > 0 and optimal_tp / optimal_sl < MIN_RR_RATIO:
                 optimal_tp = optimal_sl * MIN_RR_RATIO
             entry["optimal_tp_pct"] = round(optimal_tp, 6)
-            entry["mfe_p50"] = round(_percentile(g["winner_mfe"], 50), 6)
-            entry["mfe_p75"] = round(_percentile(g["winner_mfe"], 75), 6)
+            entry["mfe_p50"] = round(_weighted_percentile(g["winner_mfe"], weights, 50), 6)
+            entry["mfe_p75"] = round(_weighted_percentile(g["winner_mfe"], weights, 75), 6)
             entry["calibrated"] = True
+            entry["calibration_tier"] = cal_tier
+            if cal_tier == "fallback":
+                entry["note"] = (f"parent-bucket fallback ({n_winners} winners, "
+                                 f"need {MIN_TRADES_FOR_CALIBRATION} for full calibration)")
         else:
             entry["calibrated"] = False
-            entry["reason"] = f"insufficient_data ({n_winners} winners, need {MIN_TRADES_FOR_CALIBRATION})"
+            entry["reason"] = (f"insufficient_data ({n_winners} winners, "
+                               f"need {MIN_TRADES_PARENT_FALLBACK} minimum)")
 
         calibrated[gkey] = entry
 
@@ -344,8 +429,10 @@ def recalibrate() -> dict:
         "total_groups": len(calibrated),
     }
     _save_calibration(result)
-    n_cal = sum(1 for v in calibrated.values() if v.get("calibrated"))
-    print(f"  [SL_CAL] Calibrated {n_cal}/{len(calibrated)} groups from {len(closed)} closed picks")
+    n_full = sum(1 for v in calibrated.values() if v.get("calibration_tier") == "full")
+    n_fallback = sum(1 for v in calibrated.values() if v.get("calibration_tier") == "fallback")
+    print(f"  [SL_CAL] Calibrated {n_full} full + {n_fallback} fallback / "
+          f"{len(calibrated)} groups from {len(closed)} closed picks")
     return result
 
 
@@ -595,6 +682,30 @@ if __name__ == "__main__":
     assert abs(_percentile([1, 2, 3, 4, 5], 50) - 3.0) < 0.01
     assert abs(_percentile([1, 2, 3, 4, 5], 90) - 4.6) < 0.01
     print("  Percentile: OK")
+
+    # Test weighted percentile (uniform weights = same as unweighted)
+    wp = _weighted_percentile([1, 2, 3, 4, 5], [1.0, 1.0, 1.0, 1.0, 1.0], 50)
+    assert abs(wp - 3.0) < 0.3, f"Weighted percentile (uniform) expected ~3.0, got {wp}"
+    # Test weighted percentile (heavy weight on high values shifts up)
+    wp_skew = _weighted_percentile([1, 2, 3, 4, 5], [0.1, 0.1, 0.1, 0.1, 10.0], 50)
+    assert wp_skew > 3.0, f"Weighted percentile (skewed) expected >3.0, got {wp_skew}"
+    print(f"  Weighted percentile: OK (uniform={wp:.2f}, skewed={wp_skew:.2f})")
+
+    # Test time-decay weight
+    now_test = datetime.now(timezone.utc)
+    recent_pick = {"timestamp": now_test.isoformat()}
+    from datetime import timedelta as _td
+    old_pick = {"timestamp": (now_test - _td(days=30)).isoformat()}
+    w_recent = _compute_age_weight(recent_pick, now_test)
+    w_old = _compute_age_weight(old_pick, now_test)
+    assert 0.95 < w_recent <= 1.0, f"Recent weight expected ~1.0, got {w_recent}"
+    assert 0.3 < w_old < 0.5, f"30-day weight expected ~0.41, got {w_old}"
+    print(f"  Time-decay: recent={w_recent:.4f}, 30d={w_old:.4f}")
+
+    # Verify minimum trades thresholds
+    assert MIN_TRADES_FOR_CALIBRATION == 30, f"Full calibration min should be 30, got {MIN_TRADES_FOR_CALIBRATION}"
+    assert MIN_TRADES_PARENT_FALLBACK == 10, f"Fallback min should be 10, got {MIN_TRADES_PARENT_FALLBACK}"
+    print(f"  Min trades: full={MIN_TRADES_FOR_CALIBRATION}, fallback={MIN_TRADES_PARENT_FALLBACK}")
 
     # Test symbol family
     assert _symbol_family("BTC-USD") == "btc"

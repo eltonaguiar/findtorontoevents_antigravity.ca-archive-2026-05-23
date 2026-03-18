@@ -27,7 +27,12 @@ References:
 
 from __future__ import annotations
 
+import logging
+import os
+from datetime import datetime, timezone
 from typing import Optional
+
+logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # Correlation groups — assets that move together
@@ -176,6 +181,168 @@ def count_positions_in_group(
     return count
 
 
+def get_vol_sizing_multiplier(
+    symbol: str,
+    data: Optional[list[float]] = None,
+    atr_pct: Optional[float] = None,
+    category: str = "crypto",
+) -> float:
+    """Compute position size multiplier based on volatility percentile.
+
+    Uses recent ATR vs 30-day ATR to determine vol regime:
+        Vol percentile <30  (calm):     1.0x to 1.25x
+        Vol percentile 30-80 (normal):  0.5x to 1.0x
+        Vol percentile >80  (volatile): 0.25x to 0.5x
+        Structural break (ATR > 3x normal): 0.1x
+        Weekend (Sat/Sun): cap at 0.75x unless weekend-specific edge
+
+    Args:
+        symbol: Trading pair / ticker (for logging).
+        data: List of recent close prices (at least 30 values).
+              If provided, ATR percentile is computed from these prices.
+        atr_pct: Pre-computed current ATR as fraction of price.
+                 Used as fallback when data is not available.
+        category: Asset category (crypto, forex, stock, etc.).
+                  Affects the reference ATR for percentile estimation.
+
+    Returns:
+        float multiplier in [0.1, 1.25].
+    """
+    # Reference daily ATR% by category (same as position sizing)
+    reference_atr = {
+        "crypto": 0.035,
+        "meme": 0.06,
+        "forex": 0.006,
+        "stock": 0.015,
+        "penny": 0.04,
+        "futures": 0.012,
+        "etf": 0.01,
+    }.get(category, 0.02)
+
+    vol_pctl = 50.0  # default: assume normal
+    recent_atr_pct = None
+    normal_atr_pct = reference_atr
+
+    if data is not None and len(data) >= 30:
+        # Compute true range series from close prices
+        # Simplified: use absolute daily returns as ATR proxy
+        returns = []
+        for i in range(1, len(data)):
+            if data[i - 1] != 0:
+                returns.append(abs(data[i] - data[i - 1]) / data[i - 1])
+
+        if len(returns) >= 14:
+            # Recent ATR: last 5 days average
+            recent_atr_pct = sum(returns[-5:]) / 5.0
+            # 30-day ATR for baseline
+            normal_atr_pct = sum(returns[-30:]) / min(len(returns), 30)
+
+            # Compute percentile of recent ATR within the full series
+            # Using a rolling window approach
+            sorted_returns = sorted(returns)
+            n = len(sorted_returns)
+            # Find rank of recent_atr_pct
+            rank = 0
+            for r in sorted_returns:
+                if r <= recent_atr_pct:
+                    rank += 1
+            vol_pctl = (rank / n) * 100.0
+    elif atr_pct is not None and atr_pct > 0:
+        # Estimate percentile from atr_pct vs reference
+        ratio = atr_pct / reference_atr
+        # Map ratio to approximate percentile
+        # ratio 0.5 -> ~20th pctl, 1.0 -> ~50th, 2.0 -> ~85th, 3.0+ -> ~95th+
+        if ratio <= 0.5:
+            vol_pctl = 20.0
+        elif ratio <= 1.0:
+            vol_pctl = 20.0 + (ratio - 0.5) * 60.0  # 20-50
+        elif ratio <= 2.0:
+            vol_pctl = 50.0 + (ratio - 1.0) * 35.0  # 50-85
+        else:
+            vol_pctl = 85.0 + min((ratio - 2.0) * 10.0, 15.0)  # 85-100
+        recent_atr_pct = atr_pct
+        normal_atr_pct = reference_atr
+
+    # --- Structural break check ---
+    if recent_atr_pct is not None and normal_atr_pct > 0:
+        if recent_atr_pct > 3.0 * normal_atr_pct:
+            mult = 0.1
+            logger.info("Vol sizing: %s vol_pctl=%.0f%% mult=%.2fx (STRUCTURAL BREAK)",
+                        symbol, vol_pctl, mult)
+            return mult
+
+    # --- Percentile-based multiplier ---
+    if vol_pctl < 30:
+        # Calm regime: scale from 1.0 (at 30th pctl) to 1.25 (at 0th pctl)
+        mult = 1.0 + 0.25 * (1.0 - vol_pctl / 30.0)
+    elif vol_pctl <= 80:
+        # Normal regime: scale from 1.0 (at 30th pctl) to 0.5 (at 80th pctl)
+        mult = 1.0 - 0.5 * ((vol_pctl - 30.0) / 50.0)
+    else:
+        # Volatile regime: scale from 0.5 (at 80th pctl) to 0.25 (at 100th pctl)
+        mult = 0.5 - 0.25 * ((vol_pctl - 80.0) / 20.0)
+
+    # --- Weekend cap ---
+    now = datetime.now(timezone.utc)
+    if now.weekday() >= 5:  # Saturday=5, Sunday=6
+        mult = min(mult, 0.75)
+
+    # Clamp to [0.1, 1.25]
+    mult = max(0.1, min(1.25, mult))
+
+    logger.info("Vol sizing: %s vol_pctl=%.0f%% mult=%.2fx", symbol, vol_pctl, mult)
+    return mult
+
+
+def get_drawdown_governor_multiplier(portfolio_path=None):
+    """Compute position size multiplier based on current portfolio drawdown.
+
+    Tiered scaling:
+    - DD < 5%:   1.0x (full size)
+    - DD 5-10%:  0.75x
+    - DD 10-15%: 0.50x
+    - DD 15-20%: 0.25x
+    - DD > 20%:  0.05x (near-zero, emergency only)
+
+    Reads drawdown from portfolio_20x.json snapshots.
+    Returns float multiplier [0.05, 1.0]
+    """
+    try:
+        import json
+        path = portfolio_path or os.path.join(os.path.dirname(__file__), 'data', 'portfolio_20x.json')
+        with open(path, encoding='utf-8') as f:
+            port = json.load(f)
+
+        # Compute high water mark from snapshots
+        snapshots = port.get('snapshots', [])
+        if not snapshots:
+            return 1.0
+
+        hwm = max(s.get('equity', 10000) for s in snapshots)
+        current_equity = port.get('current_balance', 10000)
+        # Add unrealized
+        for pos in port.get('positions', {}).values():
+            current_equity += pos.get('current_pnl_usdt', 0)
+
+        dd = (hwm - current_equity) / hwm if hwm > 0 else 0
+
+        if dd < 0.05:
+            mult = 1.0
+        elif dd < 0.10:
+            mult = 0.75
+        elif dd < 0.15:
+            mult = 0.50
+        elif dd < 0.20:
+            mult = 0.25
+        else:
+            mult = 0.05
+
+        logger.info("DD governor: dd=%.1f%% mult=%.2fx", dd * 100, mult)
+        return mult
+    except Exception:
+        return 1.0  # fail-open
+
+
 def get_position_size(
     signal: dict,
     account_equity: float = DEFAULT_ACCOUNT_EQUITY,
@@ -226,6 +393,7 @@ def get_position_size(
         "correlation_count": count_positions_in_group(symbol, open_positions),
         "capped_by": None,
         "trailing_stop_atr": 0.0,
+        "vol_sizing_multiplier": 1.0,
     }
 
     if entry_price <= 0 or account_equity <= 0:
@@ -295,6 +463,14 @@ def get_position_size(
             base_size *= atr_adjustment
             result["atr_adjustment"] = round(atr_adjustment, 3)
 
+    # --- Volatility-based sizing multiplier ---
+    _vol_atr_pct = None
+    if atr_at_entry and atr_at_entry > 0 and entry_price > 0:
+        _vol_atr_pct = atr_at_entry / entry_price
+    vol_mult = get_vol_sizing_multiplier(symbol, atr_pct=_vol_atr_pct, category=category)
+    base_size *= vol_mult
+    result["vol_sizing_multiplier"] = round(vol_mult, 3)
+
     # --- Hard cap: 2% risk per trade ---
     if stop_loss > 0 and entry_price > 0:
         stop_pct = abs(entry_price - stop_loss) / entry_price
@@ -329,6 +505,14 @@ def get_position_size(
         stop_pct = abs(entry_price - stop_loss) / entry_price
         actual_risk = (base_size * stop_pct) / account_equity
         result["risk_per_trade_pct"] = round(actual_risk, 4)
+
+    # --- Drawdown governor: scale down when portfolio is in drawdown ---
+    dd_mult = get_drawdown_governor_multiplier()
+    if dd_mult < 1.0:
+        base_size *= dd_mult
+        if result["capped_by"] is None:
+            result["capped_by"] = f"dd_governor_{dd_mult:.2f}x"
+    result["dd_governor_multiplier"] = dd_mult
 
     result["position_size_usd"] = round(base_size, 2)
     return result
@@ -369,6 +553,7 @@ def annotate_signal_with_kelly(
     signal["correlation_group"] = sizing["correlation_group"]
     signal["trailing_stop_atr"] = sizing["trailing_stop_atr"]
     signal["risk_per_trade_pct"] = sizing["risk_per_trade_pct"]
+    signal["vol_sizing_multiplier"] = sizing["vol_sizing_multiplier"]
     if sizing["capped_by"]:
         signal["sizing_capped_by"] = sizing["capped_by"]
 

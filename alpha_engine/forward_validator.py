@@ -120,6 +120,11 @@ try:
 except ImportError:
     compute_entry_timing_score = None
 
+try:
+    from execution_cost import compute_net_edge
+except ImportError:
+    compute_net_edge = None
+
 # ---------------------------------------------------------------------------
 # File paths (JSON -- persisted in git)
 # ---------------------------------------------------------------------------
@@ -1066,6 +1071,29 @@ def run_generation():
     from database import SQLiteStore
     from config import MAX_OPEN_PICKS, MAX_PICKS_PER_STRATEGY
 
+    # --- Kill Switch: check before generating any new picks ---
+    _kill_status = None
+    try:
+        from kill_switch import check_kill_conditions
+        _kill_status = check_kill_conditions()
+        _kill_severity = _kill_status.get("severity", "ok")
+        _kill_reason = _kill_status.get("kill_reason")
+
+        if _kill_severity == "emergency":
+            print(f"  [KILL SWITCH] EMERGENCY: {_kill_reason}")
+            print(f"  [KILL SWITCH] Halting all new pick generation. Returning empty.")
+            return
+        elif _kill_severity == "critical":
+            print(f"  [KILL SWITCH] CRITICAL: {_kill_reason}")
+            print(f"  [KILL SWITCH] Only high-conviction picks (score >= 80) will pass through.")
+        elif _kill_severity == "warning":
+            print(f"  [KILL SWITCH] WARNING: {_kill_reason}")
+            print(f"  [KILL SWITCH] Subtracting 5 from all elite_scores.")
+        else:
+            print(f"  [KILL SWITCH] OK — no anomalous conditions detected")
+    except Exception as _ks_err:
+        print(f"  [KILL SWITCH] Check failed (non-fatal, proceeding normally): {_ks_err}")
+
     # --- Recalibrate SL/TP from closed picks (MAE/MFE analysis) ---
     if recalibrate_sl is not None:
         try:
@@ -1538,6 +1566,26 @@ def run_generation():
             except Exception as _cal_err:
                 print(f"  [SL_CAL] Calibration failed for {pick.get('symbol')} (non-fatal): {_cal_err}")
 
+        # --- Kill Switch filtering on individual picks ---
+        try:
+            if _kill_status is not None:
+                _ks_sev = _kill_status.get("severity", "ok")
+                if _ks_sev == "critical":
+                    # Only allow high-conviction picks (elite_score >= 80)
+                    _ks_score = pick.get("elite_score") or signal.get("elite_score") or signal.get("ml_score", 0)
+                    if isinstance(_ks_score, (int, float)) and _ks_score < 80:
+                        print(f"  [KILL SWITCH] CRITICAL filter: SKIP {pick['symbol']} {strategy} "
+                              f"(score={_ks_score} < 80)")
+                        continue
+                elif _ks_sev == "warning":
+                    # Subtract 5 from elite_score
+                    _ks_prev = pick.get("elite_score") or signal.get("elite_score")
+                    if isinstance(_ks_prev, (int, float)):
+                        pick["elite_score"] = _ks_prev - 5
+                        signal["elite_score"] = _ks_prev - 5
+        except Exception:
+            pass  # Kill switch filtering must never block the pipeline
+
         new_picks.append(pick)
         existing.add(signal["symbol"])
         active_symbols_by_strategy[strategy] = existing
@@ -1720,6 +1768,56 @@ def run_generation():
             print(f"  [GARCH] Adjusted {_garch_adjusted} crypto picks by volatility regime")
     else:
         print("  [GARCH] garch_volatility module not available, skipping vol regime gate")
+
+    # --- Execution Cost Gate ---
+    # Compute net edge after all friction costs. Penalize or suppress
+    # picks with insufficient edge to cover execution costs.
+    if compute_net_edge is not None:
+        _cost_adjusted = 0
+        _cost_suppressed = 0
+        _to_remove = []
+        for pick in active:
+            try:
+                _atr_pct = None
+                _atr_val = pick.get("atr_at_entry", 0)
+                _entry = pick.get("entry_price", 0)
+                if _atr_val and _entry and _entry > 0:
+                    _atr_pct = _atr_val / _entry
+
+                cost_result = compute_net_edge(pick, atr_pct=_atr_pct)
+                net_bps = cost_result.get("net_edge_bps", 0)
+
+                # Store cost metadata on the pick
+                pick["net_edge_bps"] = net_bps
+                pick["cost_breakdown"] = cost_result.get("cost_breakdown", {})
+                pick["gross_edge_bps"] = cost_result.get("gross_edge_bps", 0)
+                pick["total_cost_bps"] = cost_result.get("total_cost_bps", 0)
+
+                current_score = pick.get("elite_score")
+
+                if net_bps < 0:
+                    # Negative expectancy after costs — suppress entirely
+                    _to_remove.append(pick)
+                    _cost_suppressed += 1
+                elif net_bps < 5:
+                    # Below safety buffer — penalize elite_score by 10
+                    if isinstance(current_score, (int, float)):
+                        pick["elite_score"] = current_score - 10
+                        pick["cost_note"] = f"Low net edge ({net_bps:.1f} bps < 5 bps buffer), -10"
+                    _cost_adjusted += 1
+            except Exception:
+                pass  # Execution cost failure must never block a pick
+
+        # Remove negative-expectancy picks
+        for p in _to_remove:
+            if p in active:
+                active.remove(p)
+
+        if _cost_adjusted > 0 or _cost_suppressed > 0:
+            print(f"  [EXEC COST] Penalized {_cost_adjusted} picks (low edge), "
+                  f"suppressed {_cost_suppressed} picks (negative expectancy)")
+    else:
+        print("  [EXEC COST] execution_cost module not available, skipping")
 
     # --- QUALITY GATE: Log low-grade picks but do NOT remove ---
     # v99.0 gate at score<50 was too aggressive — killed 52/60 picks,

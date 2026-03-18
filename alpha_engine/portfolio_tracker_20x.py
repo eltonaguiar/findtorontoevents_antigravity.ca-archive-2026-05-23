@@ -558,6 +558,16 @@ def run_check():
             position_size *= dd_scale
             print(f"  [DD SCALE] drawdown={dd:.2%} high_water={high_water_mark:.2f} scale={dd_scale:.2f}x")
 
+        # === Drawdown Governor from position_sizing module ===
+        try:
+            from position_sizing import get_drawdown_governor_multiplier
+            dd_gov_mult = get_drawdown_governor_multiplier(PORTFOLIO_FILE)
+            if dd_gov_mult < 1.0:
+                position_size *= dd_gov_mult
+                print(f"  [DD GOVERNOR] mult={dd_gov_mult:.2f}x applied to {sym}")
+        except Exception as _dd_err:
+            pass  # fail-open: module unavailable or portfolio missing
+
         position_size = max(10, round(position_size, 2))  # Min $10
 
         # Update correlation group count
