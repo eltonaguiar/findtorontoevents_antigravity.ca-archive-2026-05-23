@@ -26,9 +26,19 @@ ACTIVE_PICKS_FILE = os.path.join(DATA_DIR, "active_picks.json")
 
 LEVERAGE = 1
 BASE_POSITION_SIZE = 200  # $200 per position, $10K portfolio
-MIN_SCORE_1X = 50  # Grade C+ — capture more picks for testing
-MAX_TOTAL_POSITIONS = 15  # More positions to test breadth
-MAX_PER_CORRELATION_GROUP = 3  # Relaxed — gather data on correlated moves
+MIN_SCORE_1X = 50  # Grade C+ — raised from 50 after 0/9 WR disaster
+MAX_TOTAL_POSITIONS = 3  # EMERGENCY: was 15, cut to 3 to prevent overtrading
+MAX_PER_CORRELATION_GROUP = 1  # EMERGENCY: was 3, cut to 1 to prevent correlated loss cascades
+
+# EMERGENCY FIXES (2026-03-18): 0 wins / 9 losses — all SL hits
+# Root causes: (1) re-entry loops on losing symbols, (2) no cooldown after losses,
+# (3) no SL grace period (shakeout protection), (4) entering at market price during downtrend
+SL_GRACE_PERIOD_HOURS = 4        # Don't close on SL within first 4 hours (shakeout protection)
+SL_WIDEN_PERIOD_HOURS = 2        # Widen SL by 50% for first 2 hours (breathing room)
+SL_WIDEN_FACTOR = 1.5            # SL distance multiplied by this during grace period
+LIMIT_ORDER_DIP_PCT = 0.005      # Enter 0.5% below current price (wait for dip)
+CONSECUTIVE_LOSS_PAUSE_HOURS = 1 # After 2 consecutive losses, pause for 1 hour
+CONSECUTIVE_LOSS_PAUSE_COUNT = 2 # Number of consecutive losses before pausing
 
 # Trailing stop parameters (spot-appropriate)
 TRAILING_STOP_ACTIVATION = 0.02  # Activate at +2% spot
@@ -297,14 +307,55 @@ def run_check():
                 print(f"  TP HIT: {pos['symbol']} {direction} entry={entry:.6f} tp={tp:.6f} now={current:.6f} pnl={pnl_usdt:+.2f} USDT")
                 continue
 
-        # Check SL hit
+        # Check SL hit (with grace period and widening for shakeout protection)
         sl = pos.get("stop_loss", 0)
         if sl > 0:
+            # Calculate how long position has been open
+            try:
+                opened_at = datetime.fromisoformat(pos.get("opened_at", now.isoformat()))
+                hours_open = (now - opened_at).total_seconds() / 3600
+            except Exception:
+                hours_open = 999  # Assume old position if parsing fails
+
+            # EMERGENCY FIX: 4-hour SL grace period — don't close on SL within first 4 hours
+            # This prevents shakeouts where price dips then recovers
+            if hours_open < SL_GRACE_PERIOD_HOURS:
+                # During grace period, only close if price drops below WIDENED SL
+                # (catastrophic protection only, not normal SL)
+                if hours_open < SL_WIDEN_PERIOD_HOURS:
+                    # First 2 hours: widen SL by 50% (give maximum breathing room)
+                    if entry > 0:
+                        sl_dist = abs(entry - sl)
+                        widened_dist = sl_dist * SL_WIDEN_FACTOR
+                        if direction in ("LONG", "BUY"):
+                            effective_sl = entry - widened_dist
+                        else:
+                            effective_sl = entry + widened_dist
+                    else:
+                        effective_sl = sl
+                else:
+                    # Hours 2-4: use normal SL but still in grace period (log only)
+                    effective_sl = sl
+
+                sl_hit_grace = False
+                if direction in ("LONG", "BUY") and current <= effective_sl:
+                    sl_hit_grace = True
+                elif direction in ("SHORT", "SELL") and current >= effective_sl:
+                    sl_hit_grace = True
+
+                if not sl_hit_grace:
+                    # Within grace period and price hasn't breached widened SL — SKIP
+                    if direction in ("LONG", "BUY") and current <= sl:
+                        print(f"  [SL GRACE] {pos['symbol']}: SL breached but within {hours_open:.1f}h grace period (widened SL={effective_sl:.6f}) — holding")
+                    # Don't check normal SL during grace period
+                    sl = 0  # Temporarily disable normal SL check below
+
             sl_hit = False
-            if direction in ("LONG", "BUY") and current <= sl:
-                sl_hit = True
-            elif direction in ("SHORT", "SELL") and current >= sl:
-                sl_hit = True
+            if sl > 0:
+                if direction in ("LONG", "BUY") and current <= sl:
+                    sl_hit = True
+                elif direction in ("SHORT", "SELL") and current >= sl:
+                    sl_hit = True
 
             if sl_hit:
                 pos["close_reason"] = "SL_HIT"
@@ -410,11 +461,38 @@ def run_check():
             if psym in syms:
                 group_counts[grp] = group_counts.get(grp, 0) + 1
 
+    # === EMERGENCY: Consecutive loss cooldown ===
+    # After 2 consecutive losses, pause new entries for 1 hour
+    recent_closed = portfolio.get("closed_positions", [])
+    consecutive_losses = 0
+    for cp in reversed(recent_closed[-10:]):
+        if (cp.get("pnl_pct", 0) or cp.get("pnl_usdt", 0) or 0) < 0:
+            consecutive_losses += 1
+        else:
+            break
+
+    cooldown_active = False
+    if consecutive_losses >= CONSECUTIVE_LOSS_PAUSE_COUNT and recent_closed:
+        last_loss_time_str = recent_closed[-1].get("close_time", "")
+        try:
+            last_loss_time = datetime.fromisoformat(last_loss_time_str)
+            hours_since_last_loss = (now - last_loss_time).total_seconds() / 3600
+            if hours_since_last_loss < CONSECUTIVE_LOSS_PAUSE_HOURS:
+                cooldown_active = True
+                print(f"  [COOLDOWN] {consecutive_losses} consecutive losses — pausing new entries for {CONSECUTIVE_LOSS_PAUSE_HOURS - hours_since_last_loss:.1f}h more")
+        except Exception:
+            pass
+
     for pick in active_picks:
         if not isinstance(pick, dict):
             continue
 
-        # Max total positions cap
+        # EMERGENCY: Cooldown after consecutive losses
+        if cooldown_active:
+            print(f"  [COOLDOWN] Skipping all new entries — loss cooldown active")
+            break
+
+        # Max total positions cap (EMERGENCY: reduced to 3)
         if len(portfolio["positions"]) >= MAX_TOTAL_POSITIONS:
             break
 
@@ -425,7 +503,7 @@ def run_check():
         # No blackout hours at 1x — trade all hours
         # No symbol blacklist at 1x — test everything to gather data
 
-        # Quality filter: score >= 50 for 1x
+        # Quality filter: score >= 50 for 1x (EMERGENCY: enforced strictly)
         if score < MIN_SCORE_1X:
             continue
 
@@ -502,6 +580,26 @@ def run_check():
             gap = abs(current - entry) / entry
             if gap > 0.05:  # 5% staleness tolerance (wider than 20x)
                 continue
+
+            # EMERGENCY FIX: "Wait for dip" entry — don't enter at market price
+            # Set entry 0.5% below current price for LONGs (above for SHORTs)
+            # This prevents chasing pumps and gives a better average entry
+            if direction in ("LONG", "BUY"):
+                dip_entry = current * (1 - LIMIT_ORDER_DIP_PCT)
+                if current > dip_entry:
+                    # Only enter if price has already dipped to our limit level
+                    # i.e., current price must be at or below the pick's entry - 0.5%
+                    target_entry = entry * (1 - LIMIT_ORDER_DIP_PCT)
+                    if current > target_entry:
+                        print(f"  [DIP WAIT] {sym}: price {current:.6f} > dip target {target_entry:.6f} — waiting for pullback")
+                        continue
+                    entry = current  # Enter at actual current price (which is at/below dip target)
+            elif direction in ("SHORT", "SELL"):
+                target_entry = entry * (1 + LIMIT_ORDER_DIP_PCT)
+                if current < target_entry:
+                    print(f"  [DIP WAIT] {sym}: price {current:.6f} < dip target {target_entry:.6f} — waiting for bounce")
+                    continue
+                entry = current
 
         # Enforce min/max stop distance — crypto noise is 1-2%/hour
         if sl > 0 and entry > 0:

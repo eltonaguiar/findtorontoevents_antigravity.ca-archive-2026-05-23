@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v11.2
+KIMI Rise of the Claw - Live Market Scanner v11.8
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -271,11 +271,12 @@ def dynamic_tp_sl(entry_price, atr_value, category, direction='long'):
     # generating 0 closed trades. Tighter targets close within days, producing
     # the closed trade data needed to validate strategies.
     MULTIPLIERS = {
-        'crypto':  {'tp': 1.5, 'sl': 1.0},
-        'meme':    {'tp': 2.0, 'sl': 1.2},
-        'forex':   {'tp': 1.5, 'sl': 1.0},
-        'penny':   {'tp': 2.0, 'sl': 1.2},
-        'stock':   {'tp': 1.5, 'sl': 1.0},
+        'crypto':    {'tp': 1.5, 'sl': 1.0},
+        'meme':      {'tp': 2.0, 'sl': 1.2},
+        'forex':     {'tp': 1.5, 'sl': 1.0},
+        'penny':     {'tp': 2.0, 'sl': 1.2},
+        'stock':     {'tp': 1.5, 'sl': 1.0},
+        'skyrocket': {'tp': 1.2, 'sl': 0.6},  # tighter: fast scalps, quick exits
     }
     mults = MULTIPLIERS.get(category, MULTIPLIERS['stock'])
 
@@ -339,11 +340,12 @@ TRAIL_ACTIVATE_PROFIT = 0.05   # trailing stop only activates after +5% profit
 # Gap-chasing is the #1 cause of stale-entry losses in momentum strategies.
 # category → max TODAY's return allowed before entry is blocked
 GAP_REJECT_THRESH: dict[str, float] = {
-    "crypto": 0.08,   # crypto: block if already +8% today (parabolic move)
-    "meme":   0.07,   # meme: block if +7% today — gap-and-go should be same-session only
-    "penny":  0.07,
-    "forex":  0.02,
-    "stock":  0.05,   # stock: block if +5% today — earnings gap-up chasers
+    "crypto":    0.08,   # crypto: block if already +8% today (parabolic move)
+    "meme":      0.07,   # meme: block if +7% today — gap-and-go should be same-session only
+    "penny":     0.07,
+    "forex":     0.02,
+    "stock":     0.05,   # stock: block if +5% today — earnings gap-up chasers
+    "skyrocket": 0.12,   # skyrocket: higher tolerance — these target momentum spikes
 }
 
 # v10.5: Global symbol concentration limit.
@@ -6888,7 +6890,7 @@ def compute_tournament(algorithms: list, now: datetime, regime: dict | None = No
             crypto_r = regime.get("crypto", "neutral")
             cat      = algo.get("category", "stock")
             bias     = REGIME_BIAS.get(algo_id, "both")
-            ref_r    = crypto_r if cat in ("crypto", "meme") else stock_r
+            ref_r    = crypto_r if cat in ("crypto", "meme", "skyrocket") else stock_r
             if bias == "meme":
                 regime_bonus = 5.0 if crypto_r == "bull" else (-3.0 if crypto_r == "bear" else 0.0)
             elif bias == "trend":
@@ -7498,10 +7500,10 @@ def compute_adaptive_stop_params(
     term_signal  = vix_term.get("term_signal", "flat")
     cat_regime   = "bear" if (
         (category in ("stock", "penny", "meme") and regime.get("stock") == "bear") or
-        (category == "crypto" and regime.get("crypto") == "bear")
+        (category in ("crypto", "skyrocket") and regime.get("crypto") == "bear")
     ) else ("bull" if (
         (category in ("stock", "penny", "meme") and regime.get("stock") == "bull") or
-        (category == "crypto" and regime.get("crypto") == "bull")
+        (category in ("crypto", "skyrocket") and regime.get("crypto") == "bull")
     ) else "neutral")
 
     # --- extreme VIX spike takes priority ---
@@ -8198,7 +8200,7 @@ def run_scanner() -> int:
     # Scale position size inversely to realized vol (AQR/Bridgewater technique)
     # -----------------------------------------------------------------------
     # Vol targets per category (annualized %) — higher tolerance = less scaling down
-    _VOL_TARGETS = {"stock": 30.0, "crypto": 70.0, "meme": 100.0, "forex": 10.0, "penny": 50.0}
+    _VOL_TARGETS = {"stock": 30.0, "crypto": 70.0, "meme": 100.0, "forex": 10.0, "penny": 50.0, "skyrocket": 80.0}
     realized_vols: dict[str, float] = {}
     for sym, df_sym in data.items():
         if isinstance(sym, str) and sym.startswith("__"):
@@ -9017,7 +9019,8 @@ def run_scanner() -> int:
             allocation = min(base_alloc, cash)
             shares = allocation / current_price
             # v10.4: per-pick risk levels and true asset category for dashboard display
-            sym_cat = "crypto" if symbol.endswith("-USD") else algo_cat
+            # Skyrocket strategies keep their own category for tighter TP/SL
+            sym_cat = algo_cat if algo_cat == "skyrocket" else ("crypto" if symbol.endswith("-USD") else algo_cat)
             _cat_risk = CATEGORY_RISK.get(sym_cat, CATEGORY_RISK["stock"])
             pick_mh = _cat_risk[2]
 
@@ -9099,7 +9102,7 @@ def run_scanner() -> int:
 
                 # Fear & Greed: use crypto F&G for crypto/meme, CNN for stocks
                 _pick_cat = spec.get("category", "stock")
-                if _pick_cat in ("crypto", "meme"):
+                if _pick_cat in ("crypto", "meme", "skyrocket"):
                     pick["fear_greed"] = float(fng_val)
                 else:
                     pick["fear_greed"] = float(cnn_score)

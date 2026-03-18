@@ -3379,13 +3379,13 @@ function renderPicks() {
   if (window._scoreGateFilter) {
     activePicks = activePicks.filter(p => (p.score || 0) >= 24);
   }
-  // Trade Entry filter: Score >= 30, conf >= 0.55, crypto (loosened for bearish regime)
+  // Trade Entry filter: Score >= 30, conf >= 0.5, crypto (further loosened for bearish regime)
   if (window._tradeWorthyFilter) {
     activePicks = activePicks.filter(p => {
       const s = p.score || 0;
       const c = p.confidence || 0;
       const ac = (p.asset_class || '').toUpperCase();
-      return s >= 30 && c >= 0.55 && ac === 'CRYPTO';
+      return s >= 30 && c >= 0.5 && ac === 'CRYPTO';
     });
   }
   // Leverage Entry filter: Score >= 50, conf >= 0.65, crypto only

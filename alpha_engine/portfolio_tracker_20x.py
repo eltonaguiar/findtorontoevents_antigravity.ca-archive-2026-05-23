@@ -44,8 +44,15 @@ CORRELATION_GROUPS = {
 }
 MAX_PER_CORRELATION_GROUP = 1  # 1 per group — prevents correlated multi-loss events
 MIN_SCORE_20X = 68  # B grade minimum — data shows <68 loses at 20x leverage
-MAX_TOTAL_POSITIONS_20X = 4  # Tightened from 5 — cleaner book, focused conviction bets
+MAX_TOTAL_POSITIONS_20X = 2  # EMERGENCY: was 4, cut to 2 — max 2 open at 20x
 BLOCK_SHORTS_20X = True  # SHORT WR = 20.5% — death at leverage
+
+# EMERGENCY FIXES (2026-03-18): inherited from 1x disaster analysis
+SL_GRACE_PERIOD_HOURS_20X = 4     # Don't close on SL within first 4 hours
+SL_WIDEN_PERIOD_HOURS_20X = 2     # Widen SL by 30% for first 2 hours (less than 1x since leveraged)
+SL_WIDEN_FACTOR_20X = 1.3         # SL distance * 1.3 during first 2h (tighter than 1x)
+CONSECUTIVE_LOSS_PAUSE_HOURS_20X = 2  # After 1 loss at 20x, pause for 2 hours
+CONSECUTIVE_LOSS_PAUSE_COUNT_20X = 1  # Just 1 loss triggers cooldown at 20x
 
 # Time-of-day blackout (UTC hours): data shows <15% WR in these windows
 # Hours 08 (8% WR/25 trades), 20 (5.7%/35), 23 (6.7%/30), 00 (14.7%/34), 17 (0%/14)
@@ -228,30 +235,54 @@ def run_check():
                 print(f"  TP HIT: {pos['symbol']} {direction} entry={entry:.6f} tp={tp:.6f} now={current:.6f} pnl={pnl_usdt:+.2f} USDT")
                 continue
 
-        # Check SL hit
+        # Check SL hit (with grace period for shakeout protection)
         sl = pos.get("stop_loss", 0)
         if sl > 0:
-            if direction in ("LONG", "BUY") and current <= sl:
+            # Calculate how long position has been open
+            try:
+                opened_at = datetime.fromisoformat(pos.get("opened_at", now.isoformat()))
+                hours_open = (now - opened_at).total_seconds() / 3600
+            except Exception:
+                hours_open = 999
+
+            # EMERGENCY FIX: 4-hour SL grace period at 20x
+            # During grace period, use widened SL (first 2h) or normal SL (2-4h) but log grace
+            effective_sl = sl
+            in_grace = hours_open < SL_GRACE_PERIOD_HOURS_20X
+            if in_grace and hours_open < SL_WIDEN_PERIOD_HOURS_20X and entry > 0:
+                sl_dist = abs(entry - sl)
+                widened_dist = sl_dist * SL_WIDEN_FACTOR_20X
+                if direction in ("LONG", "BUY"):
+                    effective_sl = entry - widened_dist
+                else:
+                    effective_sl = entry + widened_dist
+
+            sl_hit = False
+            if direction in ("LONG", "BUY") and current <= effective_sl:
+                sl_hit = True
+            elif direction in ("SHORT", "SELL") and current >= effective_sl:
+                sl_hit = True
+
+            # During grace period (2-4h), if normal SL is breached but widened isn't, hold
+            if not sl_hit and in_grace:
+                normal_sl_hit = False
+                if direction in ("LONG", "BUY") and current <= sl:
+                    normal_sl_hit = True
+                elif direction in ("SHORT", "SELL") and current >= sl:
+                    normal_sl_hit = True
+                if normal_sl_hit:
+                    print(f"  [SL GRACE 20x] {pos['symbol']}: SL breached but within {hours_open:.1f}h grace — holding (widened SL={effective_sl:.6f})")
+
+            if sl_hit:
                 pos["close_reason"] = "SL_HIT"
                 pos["close_price"] = current
                 pos["close_time"] = now.isoformat()
                 pos["pnl_pct"] = leveraged_pnl_pct * 100
                 pos["pnl_usdt"] = pnl_usdt
                 positions_to_close.append(pos_id)
-                portfolio["stats"]["sl_hits"] += 1
+                portfolio["stats"]["sl_hits"] = portfolio["stats"].get("sl_hits", 0) + 1
                 portfolio["stats"]["losses"] += 1
-                print(f"  SL HIT: {pos['symbol']} {direction} entry={entry:.6f} sl={sl:.6f} now={current:.6f} pnl={pnl_usdt:+.2f} USDT")
-                continue
-            elif direction in ("SHORT", "SELL") and current >= sl:
-                pos["close_reason"] = "SL_HIT"
-                pos["close_price"] = current
-                pos["close_time"] = now.isoformat()
-                pos["pnl_pct"] = leveraged_pnl_pct * 100
-                pos["pnl_usdt"] = pnl_usdt
-                positions_to_close.append(pos_id)
-                portfolio["stats"]["sl_hits"] += 1
-                portfolio["stats"]["losses"] += 1
-                print(f"  SL HIT: {pos['symbol']} {direction} entry={entry:.6f} sl={sl:.6f} now={current:.6f} pnl={pnl_usdt:+.2f} USDT")
+                print(f"  SL HIT: {pos['symbol']} {direction} entry={entry:.6f} sl={effective_sl:.6f} now={current:.6f} pnl={pnl_usdt:+.2f} USDT")
                 continue
 
         # === Trailing Stop Logic ===
@@ -380,9 +411,36 @@ def run_check():
     if pause_new_entries:
         active_picks = []  # Don't process new picks during drawdown
 
+    # === EMERGENCY: Consecutive loss cooldown for 20x ===
+    # After just 1 loss at 20x, pause new entries for 2 hours
+    recent_closed_20x = portfolio.get("closed_positions", [])
+    consecutive_losses_20x = 0
+    for cp in reversed(recent_closed_20x[-10:]):
+        if (cp.get("pnl_pct", 0) or cp.get("pnl_usdt", 0) or 0) < 0:
+            consecutive_losses_20x += 1
+        else:
+            break
+
+    cooldown_active_20x = False
+    if consecutive_losses_20x >= CONSECUTIVE_LOSS_PAUSE_COUNT_20X and recent_closed_20x:
+        last_loss_time_str = recent_closed_20x[-1].get("close_time", "")
+        try:
+            last_loss_time = datetime.fromisoformat(last_loss_time_str)
+            hours_since_last_loss = (now - last_loss_time).total_seconds() / 3600
+            if hours_since_last_loss < CONSECUTIVE_LOSS_PAUSE_HOURS_20X:
+                cooldown_active_20x = True
+                print(f"  [COOLDOWN 20x] {consecutive_losses_20x} consecutive losses — pausing new entries for {CONSECUTIVE_LOSS_PAUSE_HOURS_20X - hours_since_last_loss:.1f}h more")
+        except Exception:
+            pass
+
     for pick in active_picks:
         if not isinstance(pick, dict):
             continue
+
+        # EMERGENCY: Cooldown after losses at 20x
+        if cooldown_active_20x:
+            print(f"  [COOLDOWN 20x] Skipping all new entries — loss cooldown active")
+            break
 
         sym = pick.get("symbol", "")
         strategy = pick.get("strategy", "")
