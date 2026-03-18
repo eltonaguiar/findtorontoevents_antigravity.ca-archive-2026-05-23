@@ -28,9 +28,16 @@ from sklearn.preprocessing import StandardScaler
 # ---------------------------------------------------------------------------
 
 SYMBOLS = [
-    'BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT',
-    'DOGEUSDT', 'ADAUSDT', 'AVAXUSDT', 'LINKUSDT', 'NEARUSDT',
-    'DOTUSDT', 'MATICUSDT', 'FETUSDT', 'RENDERUSDT', 'SUIUSDT',
+    # Tier 1 — major liquid pairs
+    'BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT', 'XRPUSDT',
+    # Tier 2 — large cap alts
+    'DOGEUSDT', 'ADAUSDT', 'AVAXUSDT', 'LINKUSDT', 'DOTUSDT',
+    'TRXUSDT', 'TONUSDT', 'SHIBUSDT', 'LTCUSDT', 'BCHUSDT',
+    # Tier 3 — mid cap / AI / DeFi
+    'NEARUSDT', 'MATICUSDT', 'FETUSDT', 'RENDERUSDT', 'SUIUSDT',
+    'INJUSDT', 'TIAUSDT', 'ATOMUSDT', 'APTUSDT', 'ARBUSDT',
+    # Tier 4 — momentum / meme
+    'WIFUSDT', 'BONKUSDT', 'FLOKIUSDT', 'PEPEUSDT', 'ONDOUSDT',
 ]
 
 HORIZONS = [5, 15, 60, 240]  # minutes — research: 1m/3m are noise (precision 0.05-0.09)
