@@ -3180,6 +3180,10 @@ def main():
                     pass
             pd.update(ej)
             pd.pop("extra_json", None)
+            # Skip picks with obviously broken entry prices
+            _ep = float(pd.get("entry_price", 0) or 0)
+            if _ep <= 0 or (_ep < 0.001 and pd.get("category") == "crypto"):
+                continue
             # Always re-score with latest elite_scorer (DB stores stale/zero scores)
             try:
                 result = compute_elite_score(pd)
