@@ -903,18 +903,25 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
             try:
                 from thompson_sampler import update_after_trade
                 update_after_trade(pick.get("strategy", ""), _won)
-            except Exception:
-                pass
+            except Exception as _thompson_err:
+                print(f"  [ONLINE] Thompson sampler update failed for {pick.get('strategy', '?')}: {_thompson_err}")
             try:
                 from online_learner import online_update
-                online_update(pick, _won)
-            except Exception:
-                pass
+                _ol_result = online_update(pick, _won)
+                if _ol_result:
+                    print(f"  [ONLINE] Learner step={_ol_result.get('step', '?')} "
+                          f"pred={_ol_result.get('prediction', '?')} "
+                          f"actual={'WON' if _won else 'LOST'} "
+                          f"error={_ol_result.get('error', '?')}")
+            except Exception as _ol_err:
+                print(f"  [ONLINE] Online learner update FAILED for {pick.get('id', '?')}: {_ol_err}")
+                import traceback
+                traceback.print_exc()
             try:
                 from bandit_tp_sl import update_bandit
                 update_bandit(pick, float(pnl_pct))
-            except Exception:
-                pass
+            except Exception as _bandit_err:
+                print(f"  [ONLINE] Bandit TP/SL update failed for {pick.get('strategy', '?')}: {_bandit_err}")
             # Conformal sizing calibration: feed actual outcome to improve intervals
             try:
                 if _conformal_sizer is not None:

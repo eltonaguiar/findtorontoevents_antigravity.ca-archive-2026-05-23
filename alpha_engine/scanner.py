@@ -2893,8 +2893,8 @@ def main():
 
     # ── Dynamic Gainer Momentum: inject picks from top gainers tracker ───
     try:
-        from gainer_tracker import get_top_gainers
-        gainer_picks = get_top_gainers()
+        from gainer_tracker import run_gainer_tracker
+        gainer_picks = run_gainer_tracker()
         if gainer_picks:
             for gp in gainer_picks:
                 gp.setdefault("strategy", "dynamic_gainer_momentum")

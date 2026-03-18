@@ -153,15 +153,13 @@ USE_BORUTA_SELECTION = True
 META_LABEL_PROBABILITY_GATE = 0.50
 
 # ---------------------------------------------------------------------------
-# REGRESSION MODE (Phase 9): predict pnl_pct magnitude instead of binary win/lose
+# REGRESSION MODE (Phase 9): DISABLED — reverted to classification
 # ---------------------------------------------------------------------------
-# When True, the model uses XGBRegressor to predict continuous returns (pnl_pct)
-# instead of XGBClassifier for binary win/lose classification. This teaches
-# the model MAGNITUDE — a 15% win is much better than a 0.1% win — and allows
-# ranking by predicted return to select the best top-K picks.
-# Expected improvement: +5-10% Precision@20.
-# When False, the original binary classification path is used unchanged.
-USE_REGRESSION = True
+# Regression was predicting pnl_pct magnitude but the target distribution is
+# near-zero (mean=0.013, std=0.11) which causes XGBRegressor to learn a
+# constant prediction with ALL feature importances = 0. Classification with
+# binary WON/LOST labels is far more effective for this dataset (149W/163L/54E).
+USE_REGRESSION = False
 
 # Sigmoid steepness for converting predicted return to 0-1 score.
 # Maps: +5% predicted return -> ~0.73, 0% -> 0.50, -5% -> ~0.27
@@ -542,26 +540,45 @@ class MLSignalRanker:
                 "message": "Too many dead/constant features — fix data pipeline before retraining",
             }
 
+        # --- Drop features that are 80%+ zero or NaN (uninformative) ---
+        _active_features = list(self.FEATURES)
+        _keep_mask = []
+        _dropped_features = []
+        for i in range(X.shape[1]):
+            col = X[:, i]
+            zero_or_nan_pct = (np.sum((col == 0) | np.isnan(col))) / len(col)
+            if zero_or_nan_pct >= 0.80:
+                _dropped_features.append(_active_features[i] if i < len(_active_features) else f"feat_{i}")
+            else:
+                _keep_mask.append(i)
+        if _dropped_features:
+            print(f"  [ML] Dropping {len(_dropped_features)} features with 80%+ zero/NaN: "
+                  f"{_dropped_features[:10]}{'...' if len(_dropped_features) > 10 else ''}")
+            X = X[:, _keep_mask]
+            _active_features = [_active_features[i] for i in _keep_mask]
+        else:
+            print(f"  [ML] All {X.shape[1]} features have sufficient non-zero data")
+
         # --- Boruta Feature Selection (Phase 9) ---
         # Prune features from 41 down to ~15-20 to fix overfitting
         # (41 features / 1082 samples = 1:26 ratio; optimal is 1:50+).
         _boruta_applied = False
-        _boruta_feature_names = list(self.FEATURES)  # track active feature names
+        _boruta_feature_names = list(_active_features)  # track active feature names
         if USE_BORUTA_SELECTION:
-            selected_idx, selected_names = self.select_features(X, y, self.FEATURES)
-            if len(selected_idx) < len(self.FEATURES):
+            selected_idx, selected_names = self.select_features(X, y, _active_features)
+            if len(selected_idx) < len(_active_features):
                 X = X[:, selected_idx]
                 self.selected_feature_indices = selected_idx
                 self.selected_feature_names = selected_names
                 _boruta_feature_names = selected_names
                 _boruta_applied = True
-                print(f"  [ML] Boruta reduced features: {len(self.FEATURES)} -> {len(selected_idx)} "
+                print(f"  [ML] Boruta reduced features: {len(_active_features)} -> {len(selected_idx)} "
                       f"(sample:feature ratio {len(X)}:{len(selected_idx)} = "
                       f"1:{len(X) // max(1, len(selected_idx))})")
             else:
                 self.selected_feature_indices = None
                 self.selected_feature_names = None
-                print(f"  [ML] Boruta kept all {len(self.FEATURES)} features")
+                print(f"  [ML] Boruta kept all {len(_active_features)} features")
         else:
             self.selected_feature_indices = None
             self.selected_feature_names = None
@@ -592,11 +609,10 @@ class MLSignalRanker:
                   f"(train mean={float(np.mean(y_train)):.2f}%, "
                   f"val mean={float(np.mean(y_val)):.2f}%)")
         else:
-            # Classification mode: map triple-barrier labels to binary
-            # +1 -> 1 (win), 0 -> 0 (uncertain = non-win), -1 -> 0 (loss).
-            # The triple-barrier signal is captured via asymmetric sample weights.
-            y_train_binary = (y_train == 1).astype(int)
-            y_val_binary = (y_val == 1).astype(int)
+            # Classification mode: _build_features already returns binary labels
+            # (1=win, 0=loss/expired) so no remapping needed.
+            y_train_binary = y_train
+            y_val_binary = y_val
 
         if _is_regression:
             # Phase 9: XGBRegressor with Pseudo-Huber loss (robust to outlier returns)
@@ -919,6 +935,19 @@ class MLSignalRanker:
         importances = dict(zip(_imp_feature_names,
                                trained_estimator.feature_importances_.tolist()))
 
+        # CRITICAL CHECK: flag if all feature importances are zero (model learned nothing)
+        _all_zero = all(v == 0.0 for v in importances.values())
+        if _all_zero:
+            print(f"  [ML] CRITICAL WARNING: ALL feature importances are 0.0!")
+            print(f"  [ML] The model learned NOTHING. Check target variable distribution.")
+            print(f"  [ML] Target stats: mean={float(np.mean(y)):.4f}, "
+                  f"std={float(np.std(y)):.4f}, "
+                  f"unique={len(np.unique(y))}")
+        else:
+            _top3 = sorted(importances.items(), key=lambda x: -x[1])[:3]
+            print(f"  [ML] Top-3 feature importances: "
+                  f"{', '.join(f'{k}={v:.4f}' for k, v in _top3)}")
+
         metrics = {
             "status": "trained",
             "model_type": model_type,
@@ -1021,10 +1050,12 @@ class MLSignalRanker:
             metrics["drop_candidates"] = drop_candidates
 
             # Save importance scores to data/feature_importance.json
+            _all_fi_zero = all(v == 0.0 for _, v in sorted_fi)
             importance_report = {
                 "generated_at": datetime.now(timezone.utc).isoformat(),
                 "model_type": model_type,
                 "training_samples": len(X),
+                "all_zero_warning": _all_fi_zero,
                 "importances": {k: round(v, 6) for k, v in sorted_fi},
                 "top_10": [{"feature": k, "importance": round(v, 6)} for k, v in sorted_fi[:10]],
                 "low_importance": low_imp,
@@ -1715,8 +1746,16 @@ class MLSignalRanker:
         try:
             from sklearn.ensemble import RandomForestClassifier
 
-            # Binary labels for Boruta (same mapping as training)
-            y_binary = (y == 1).astype(int) if y.max() > 1 or y.min() < 0 else y
+            # Binary labels for Boruta (Boruta needs classification labels)
+            # If y contains regression targets (continuous), convert to binary
+            if len(np.unique(y)) > 3:
+                # Regression targets -- convert to binary (positive return = 1)
+                y_binary = (y > 0).astype(int)
+            elif y.max() > 1 or y.min() < 0:
+                # Triple-barrier labels (-1/0/+1) -- map +1 to 1, rest to 0
+                y_binary = (y == 1).astype(int)
+            else:
+                y_binary = y
 
             rf = RandomForestClassifier(
                 n_jobs=-1, max_depth=5, n_estimators=100,
@@ -1735,13 +1774,33 @@ class MLSignalRanker:
             # Keep confirmed + tentative (tentative are borderline useful)
             selected_idx = sorted(set(confirmed + tentative))
 
-            # Safety net: if Boruta selects fewer than 5 features, keep top-N
-            # by ranking_ to avoid degenerate models
+            # Safety net: if Boruta selects fewer than 5 features, skip Boruta
+            # entirely and use ALL features. The random ranking-based expansion
+            # was producing zero-importance models. Better to let the tree
+            # algorithm handle feature selection internally.
             if len(selected_idx) < 5:
                 print(f"  [BORUTA] Only {len(selected_idx)} features selected "
-                      f"-- expanding to top 15 by ranking")
-                ranked = np.argsort(selector.ranking_)[:15].tolist()
-                selected_idx = sorted(set(selected_idx + ranked))
+                      f"-- Boruta not discriminative enough, using ALL features")
+                selected_idx = list(range(len(feature_names)))
+                selected_names = list(feature_names)
+                # Cache this result so we don't re-run Boruta wastefully
+                cache_data = {
+                    "selected_indices": selected_idx,
+                    "selected_names": selected_names,
+                    "rejected_names": [],
+                    "confirmed_count": 0,
+                    "tentative_count": 0,
+                    "n_features": len(feature_names),
+                    "n_selected": len(selected_idx),
+                    "n_samples": int(X.shape[0]),
+                    "ranking": selector.ranking_.tolist(),
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                    "note": "Boruta selected <5 features, using all features as fallback",
+                }
+                cache_path.parent.mkdir(parents=True, exist_ok=True)
+                with open(cache_path, "w", encoding="utf-8") as f:
+                    json.dump(cache_data, f, indent=2)
+                return selected_idx, selected_names
 
             selected_names = [feature_names[i] for i in selected_idx]
             rejected_names = [feature_names[i] for i in range(len(feature_names))
@@ -1869,7 +1928,23 @@ class MLSignalRanker:
                   f"{float(np.max(regression_arr)):.2f}%]")
             return np.array(features_list), regression_arr, np.array(sample_weights)
 
-        return np.array(features_list), labels_arr, np.array(sample_weights)
+        # Classification mode: map triple-barrier to binary WON/LOST
+        # +1 -> 1 (win), 0 -> 0 (uncertain/expired = non-win), -1 -> 0 (loss)
+        binary_labels = (labels_arr == 1).astype(int)
+        n_wins = int(np.sum(binary_labels == 1))
+        n_losses = int(np.sum(binary_labels == 0))
+        total = n_wins + n_losses
+        win_rate = n_wins / total * 100 if total > 0 else 0
+        print(f"  [ML] Training: {total} samples, {n_wins} wins, {n_losses} losses ({win_rate:.1f}% WR)")
+
+        # Warn if class balance is severely skewed (< 20% minority class)
+        minority_pct = min(n_wins, n_losses) / total * 100 if total > 0 else 0
+        if minority_pct < 20:
+            print(f"  [ML] WARNING: Severe class imbalance — minority class is only {minority_pct:.1f}%")
+        elif minority_pct < 30:
+            print(f"  [ML] NOTE: Moderate class imbalance — minority class is {minority_pct:.1f}%")
+
+        return np.array(features_list), binary_labels, np.array(sample_weights)
 
     # Direction encoding map
     DIRECTION_MAP = {"BUY": 1, "LONG": 1, "SELL": -1, "SHORT": -1}
