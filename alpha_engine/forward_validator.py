@@ -1595,6 +1595,20 @@ def run_generation():
         except Exception:
             pass  # WRC failure must not block picks
 
+        # --- Hot Streak Bonus: proven strategies get score boost ---
+        try:
+            _strat_perf = perf.get(strategy, {}) if perf else {}
+            _strat_wr = _strat_perf.get("win_rate", 0)
+            _strat_n = _strat_perf.get("total", _strat_perf.get("closed_picks", 0))
+            if _strat_n >= 5 and _strat_wr >= 0.75:
+                _streak_bonus = 10 if _strat_wr >= 0.90 else 5
+                _score = signal.get("elite_score", 0)
+                if isinstance(_score, (int, float)):
+                    signal["elite_score"] = _score + _streak_bonus
+                logging.info(f"[STREAK] {signal['symbol']} {strategy} WR={_strat_wr:.0%} ({_strat_n} trades) +{_streak_bonus} bonus")
+        except Exception:
+            pass
+
         # --- Gate 10: Momentum Confirmation ---
         # Root cause data: entries without momentum alignment have 25.7% WR.
         # Require the signal direction to align with short-term momentum.
