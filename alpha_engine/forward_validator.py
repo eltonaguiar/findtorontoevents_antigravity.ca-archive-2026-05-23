@@ -281,6 +281,150 @@ def run_white_reality_check(closed_picks_path: Path = None) -> dict[str, float]:
 FORWARD_GATE_MIN_TRADES = 15
 FORWARD_GATE_MIN_WR = 0.50
 
+# ---------------------------------------------------------------------------
+# Winner Filter Gate — based on research from 8,457 closed picks
+# ---------------------------------------------------------------------------
+# Filters picks for quality AFTER elite scoring, BEFORE final emission.
+# Configurable and lenient by default to allow data flow.
+# ---------------------------------------------------------------------------
+
+WINNER_FILTER_ENABLED = True
+
+WINNER_FILTER_CONFIG = {
+    # Asset class: only crypto has proven edge (equity 35.7% WR, forex 31.4% WR)
+    "allowed_asset_classes": ["crypto", "meme"],  # meme = crypto subcategory
+
+    # Confidence sweet spot: below 0.55 = noise, above 0.75 = overfit (drops to 49% WR)
+    "confidence_min": 0.55,
+    "confidence_max": 0.75,
+
+    # R:R ratio: below 1.5 = bad risk, above 3.0 = unreachable TP (29.7% WR)
+    "rr_min": 1.5,
+    "rr_max": 3.0,
+
+    # Banned source systems (consistently losing strategies)
+    "banned_systems": {
+        "rapid_fire", "stocks_competition", "mercury2_fast",
+        "penny_momentum", "meme_social_momentum",
+        "forex_carry_trade", "forex_session_breakout",
+        "forex_dxy_correlation", "intermarket_rotation",
+    },
+
+    # Time gate: UTC 13:00-16:00 is the death zone (11-21% WR)
+    # SOFT penalty instead of hard block — subtract score points
+    "death_zone_start_utc": 13,
+    "death_zone_end_utc": 16,
+    "death_zone_penalty": 10,  # score penalty during death hours
+}
+
+WINNER_FILTER_STATS = {
+    "total_evaluated": 0,
+    "passed": 0,
+    "blocked_asset_class": 0,
+    "blocked_confidence": 0,
+    "blocked_rr": 0,
+    "blocked_system": 0,
+    "soft_penalized_time": 0,
+    "trade_worthy_count": 0,
+    "leverage_worthy_count": 0,
+}
+
+
+def _reset_winner_filter_stats():
+    """Reset stats at the start of each scan cycle."""
+    for k in WINNER_FILTER_STATS:
+        WINNER_FILTER_STATS[k] = 0
+
+
+def apply_winner_filter(signal: dict) -> tuple[bool, str]:
+    """Apply the winner filter gate to a signal.
+
+    Returns:
+        (passes, reason) — passes=True if signal should proceed,
+        reason describes why it was blocked or passed.
+    """
+    if not WINNER_FILTER_ENABLED:
+        return True, "winner_filter_disabled"
+
+    cfg = WINNER_FILTER_CONFIG
+    WINNER_FILTER_STATS["total_evaluated"] += 1
+
+    # --- Check 1: Asset class ---
+    category = str(signal.get("category", "")).lower()
+    if category and category not in cfg["allowed_asset_classes"]:
+        WINNER_FILTER_STATS["blocked_asset_class"] += 1
+        return False, f"asset_class={category} not in {cfg['allowed_asset_classes']}"
+
+    # --- Check 2: Confidence sweet spot ---
+    confidence = signal.get("confidence")
+    if confidence is not None:
+        try:
+            confidence = float(confidence)
+        except (ValueError, TypeError):
+            confidence = None
+    if confidence is not None:
+        if confidence < cfg["confidence_min"]:
+            WINNER_FILTER_STATS["blocked_confidence"] += 1
+            return False, f"confidence={confidence:.3f} < {cfg['confidence_min']} (noise zone)"
+        if confidence > cfg["confidence_max"]:
+            WINNER_FILTER_STATS["blocked_confidence"] += 1
+            return False, f"confidence={confidence:.3f} > {cfg['confidence_max']} (overfit zone)"
+
+    # --- Check 3: R:R ratio ---
+    rr = signal.get("risk_reward")
+    if rr is not None:
+        try:
+            rr = float(rr)
+        except (ValueError, TypeError):
+            rr = None
+    if rr is not None and rr > 0:
+        if rr < cfg["rr_min"]:
+            WINNER_FILTER_STATS["blocked_rr"] += 1
+            return False, f"R:R={rr:.2f} < {cfg['rr_min']} (bad risk)"
+        if rr > cfg["rr_max"]:
+            WINNER_FILTER_STATS["blocked_rr"] += 1
+            return False, f"R:R={rr:.2f} > {cfg['rr_max']} (unreachable TP)"
+
+    # --- Check 4: Banned systems ---
+    strategy = str(signal.get("strategy", "")).lower()
+    if strategy in cfg["banned_systems"]:
+        WINNER_FILTER_STATS["blocked_system"] += 1
+        return False, f"strategy={strategy} is banned (consistently losing)"
+
+    # --- Check 5: Time gate (SOFT — penalty only, not a hard block) ---
+    try:
+        now_utc = datetime.now(timezone.utc)
+        if cfg["death_zone_start_utc"] <= now_utc.hour < cfg["death_zone_end_utc"]:
+            # Apply score penalty instead of blocking
+            current_score = signal.get("elite_score")
+            if isinstance(current_score, (int, float)):
+                signal["elite_score"] = current_score - cfg["death_zone_penalty"]
+                signal["winner_filter_time_penalty"] = cfg["death_zone_penalty"]
+            WINNER_FILTER_STATS["soft_penalized_time"] += 1
+    except Exception:
+        pass  # Time check failure must not block picks
+
+    WINNER_FILTER_STATS["passed"] += 1
+    return True, "passed"
+
+
+def print_winner_filter_summary():
+    """Print winner filter stats at end of scan cycle."""
+    stats = WINNER_FILTER_STATS
+    total = stats["total_evaluated"]
+    passed = stats["passed"]
+    blocked = total - passed
+    pass_rate = (passed / total * 100) if total > 0 else 0
+    print(f"\n  [WINNER FILTER SUMMARY]")
+    print(f"    Winner Filter: {passed} passed, {blocked} blocked ({pass_rate:.0f}% pass rate)")
+    print(f"    Blocked by asset class:  {stats['blocked_asset_class']}")
+    print(f"    Blocked by confidence:   {stats['blocked_confidence']}")
+    print(f"    Blocked by R:R ratio:    {stats['blocked_rr']}")
+    print(f"    Blocked by banned system:{stats['blocked_system']}")
+    print(f"    Soft-penalized (time):   {stats['soft_penalized_time']}")
+    print(f"    Trade-worthy picks:      {stats['trade_worthy_count']}")
+    print(f"    Leverage-worthy picks:   {stats['leverage_worthy_count']}")
+
 
 def passes_forward_gate(strategy_name: str, strategy_stats: dict,
                         min_trades: int = FORWARD_GATE_MIN_TRADES,
@@ -1192,6 +1336,7 @@ def apply_regime_adaptive_tp_sl(pick: dict, signal: dict) -> None:
 
 def run_generation():
     """Generate new picks by running the scanner."""
+    _reset_winner_filter_stats()  # Reset winner filter stats for this cycle
     print("\n[GENERATE] Running scanner...")
     from scanner import (
         fetch_market_data, fetch_context_data, run_strategies,
@@ -2051,6 +2196,20 @@ def run_generation():
                 pass
             continue
 
+        # --- Gate 11: Winner Filter (research-backed quality gate) ---
+        # Applied AFTER elite scoring, BEFORE final emission.
+        # Based on 8,457 closed pick analysis. Configurable and lenient.
+        _wf_pass, _wf_reason = apply_winner_filter(signal)
+        if not _wf_pass:
+            print(f"  [WINNER FILTER] BLOCK {signal['symbol']} {strategy}: {_wf_reason}")
+            try:
+                if record_blocked_signal is not None:
+                    record_blocked_signal(signal, "WINNER_FILTER", _wf_reason)
+            except Exception:
+                pass
+            _directional_blocked += 1
+            continue
+
         pick = {
             "id": f"{signal['strategy']}::{signal['symbol']}::{_now_date()}",
             "strategy": signal["strategy"],
@@ -2110,7 +2269,47 @@ def run_generation():
             "obi_delta_5": signal.get("obi_delta_5"),
             "obi_acceleration": signal.get("obi_acceleration"),
             "obi_note": signal.get("obi_note"),
+            # Winner filter time penalty (if applied during death zone)
+            "winner_filter_time_penalty": signal.get("winner_filter_time_penalty", 0),
         }
+
+        # --- Trade-worthy and Leverage-worthy tags (Task 2) ---
+        # These tags are read by the dashboard for portfolio allocation.
+        _pick_score = signal.get("elite_score", 0)
+        if isinstance(_pick_score, str):
+            try:
+                _pick_score = float(_pick_score)
+            except (ValueError, TypeError):
+                _pick_score = 0
+        _pick_conf = signal.get("confidence", 0) or 0
+        if isinstance(_pick_conf, str):
+            try:
+                _pick_conf = float(_pick_conf)
+            except (ValueError, TypeError):
+                _pick_conf = 0
+        _pick_rr = signal.get("risk_reward", 0) or 0
+        if isinstance(_pick_rr, str):
+            try:
+                _pick_rr = float(_pick_rr)
+            except (ValueError, TypeError):
+                _pick_rr = 0
+        _pick_cat = str(signal.get("category", "")).lower()
+
+        # trade_worthy: score >= 50 AND passed winner filter
+        pick["trade_worthy"] = (isinstance(_pick_score, (int, float))
+                                and _pick_score >= 50)
+        if pick["trade_worthy"]:
+            WINNER_FILTER_STATS["trade_worthy_count"] += 1
+
+        # leverage_worthy: score >= 68, confidence >= 0.70, crypto, R:R >= 2.0
+        pick["leverage_worthy"] = (
+            isinstance(_pick_score, (int, float)) and _pick_score >= 68
+            and _pick_conf >= 0.70
+            and _pick_cat in ("crypto", "meme")
+            and _pick_rr >= 2.0
+        )
+        if pick["leverage_worthy"]:
+            WINNER_FILTER_STATS["leverage_worthy_count"] += 1
 
         # Apply tweaks if any exist
         tweaks = load_tweaks()
@@ -2608,6 +2807,9 @@ def run_generation():
                 print(f"    -> {_rec}")
     except Exception as _fh_err:
         print(f"  [FEATURE HEALTH] Report failed (non-fatal): {_fh_err}")
+
+    # --- Winner Filter Summary (Task 3) ---
+    print_winner_filter_summary()
 
     save_active_picks(active)
     print(f"  Opened {len(new_picks)} new picks. Total active: {len(active)}")
