@@ -71,6 +71,11 @@ jobs:
           cd $REMOTE_BASE/STOCKS
           put STOCKS/algorithm-competition.html
 
+          # Upload main Audit Dashboard to /audit/ (the live URL path)
+          mkdir -p $REMOTE_BASE/audit
+          cd $REMOTE_BASE/audit
+          put audit_dashboard/index.html
+
           # Upload Portfolio Challenge files to /audit_dashboard/
           mkdir -p $REMOTE_BASE/audit_dashboard
           mkdir -p $REMOTE_BASE/audit_dashboard/data
