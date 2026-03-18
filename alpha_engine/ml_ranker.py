@@ -92,7 +92,10 @@ except ImportError:
 
 # Meta-labeling: signals with predicted win probability below this gate
 # are suppressed (scored below the scanner's MIN_ML_SCORE = 0.50 threshold).
-META_LABEL_PROBABILITY_GATE = 0.65
+# Lowered from 0.65 to 0.50 — ML score is not yet predictive (precision@20=0.40
+# < base rate 0.47). Re-enable at 0.65 when feature health > 70% and
+# precision@20 > 0.52.
+META_LABEL_PROBABILITY_GATE = 0.50
 
 
 # ---------------------------------------------------------------------------
@@ -100,14 +103,17 @@ META_LABEL_PROBABILITY_GATE = 0.65
 # ---------------------------------------------------------------------------
 def _parse_signal_ts(signal: dict) -> Optional[datetime]:
     """Return a datetime from any timestamp field in the signal, or None."""
-    for key in ("generated_at", "entry_time", "created_at", "timestamp"):
+    for key in ("generated_at", "entry_time", "created_at", "timestamp", "entry_date"):
         val = signal.get(key)
         if val:
             try:
                 if isinstance(val, datetime):
                     return val
-                # ISO string
-                return datetime.fromisoformat(str(val).replace("Z", "+00:00"))
+                val_str = str(val)
+                # Date-only strings (e.g. "2026-03-11") lack time — append midnight UTC
+                if len(val_str) == 10 and val_str[4] == "-":
+                    val_str += "T00:00:00+00:00"
+                return datetime.fromisoformat(val_str.replace("Z", "+00:00"))
             except Exception:
                 continue
     return None
@@ -222,7 +228,12 @@ class MLSignalRanker:
     ]
 
     CATEGORY_MAP = {"crypto": 0, "forex": 1, "stock": 2, "penny": 3, "meme": 4}
-    REGIME_MAP = {"bull": 1, "neutral": 0, "bear": -1, "risk_on": 1, "risk_off": -1}
+    REGIME_MAP = {
+        "bull": 1, "bullish": 1, "trending": 1, "markup": 1, "uptrend": 1,
+        "neutral": 0, "sideways": 0, "ranging": 0, "accumulation": 0, "transitional": 0,
+        "bear": -1, "bearish": -1, "markdown": -1, "downtrend": -1,
+        "risk_on": 0.5, "risk_off": -0.5, "high_vol": -0.5,
+    }
 
     def __init__(self, auto_train: bool = True):
         self.model = None

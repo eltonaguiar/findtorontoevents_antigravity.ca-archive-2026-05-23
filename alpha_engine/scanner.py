@@ -2149,11 +2149,13 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
     # Impact: reduces SL hit rate in dangerous markets while opening more
     # opportunities in calm, range-bound conditions.
 
+    # Thresholds lowered across the board while ML is not yet predictive
+    # (precision@20=0.40 < base rate 0.47). Restore when feature health > 70%.
     _REGIME_ML_THRESHOLDS = {
-        "high_vol": 0.78,
-        "medium":   0.65,
-        "low_vol":  0.58,
-        "unknown":  0.65,
+        "high_vol": 0.60,
+        "medium":   0.50,
+        "low_vol":  0.45,
+        "unknown":  0.50,
     }
 
     def _get_regime_ml_threshold(signal: dict) -> tuple[float, str]:
