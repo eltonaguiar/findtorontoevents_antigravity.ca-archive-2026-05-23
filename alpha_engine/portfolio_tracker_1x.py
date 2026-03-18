@@ -34,6 +34,7 @@ MAX_PER_CORRELATION_GROUP = 3  # Relaxed — gather data on correlated moves
 TRAILING_STOP_ACTIVATION = 0.02  # Activate at +2% spot
 TRAILING_STOP_DISTANCE = 0.015   # Trail by 1.5%
 MAX_STOP_DISTANCE_PCT = 0.05     # 5% max stop — wider for 1x
+MIN_STOP_DISTANCE_PCT = 0.02     # 2% minimum stop — crypto noise is 1-2%/hour
 
 # Anti-Martingale position sizing (Category O18, +15-25% CAGR improvement)
 # Scale UP after wins, DOWN after losses (opposite of Martingale).
@@ -472,6 +473,12 @@ def run_check():
         sl = float(pick.get("stop_loss", 0) or 0)
         direction = str(pick.get("direction", pick.get("signal_type", "LONG"))).upper()
 
+        # LONG-ONLY MODE: Alpha Engine LONGs have 69.4% WR, SHORTs have 20.6%.
+        # Until SHORT WR exceeds 50%, skip all SHORT/SELL signals.
+        LONG_ONLY_MODE = True  # Flip to False when SHORT strategies improve
+        if LONG_ONLY_MODE and direction in ("SHORT", "SELL"):
+            continue
+
         # STALE ENTRY GUARD: if last closed trade on this symbol had same entry price
         # and was a loss, skip — the pick hasn't refreshed from the scanner
         for cp in reversed(portfolio.get("closed_positions", [])[-5:]):
@@ -496,9 +503,17 @@ def run_check():
             if gap > 0.05:  # 5% staleness tolerance (wider than 20x)
                 continue
 
-        # Tighten stop: cap at MAX_STOP_DISTANCE_PCT
+        # Enforce min/max stop distance — crypto noise is 1-2%/hour
         if sl > 0 and entry > 0:
             stop_dist = abs(entry - sl) / entry
+            # WIDEN stops that are too tight (main cause of 0/9 WR)
+            if stop_dist < MIN_STOP_DISTANCE_PCT:
+                if direction in ("LONG", "BUY"):
+                    sl = entry * (1 - MIN_STOP_DISTANCE_PCT)
+                else:
+                    sl = entry * (1 + MIN_STOP_DISTANCE_PCT)
+                stop_dist = MIN_STOP_DISTANCE_PCT
+            # CAP stops that are too wide
             if stop_dist > MAX_STOP_DISTANCE_PCT:
                 if direction in ("LONG", "BUY"):
                     sl = entry * (1 - MAX_STOP_DISTANCE_PCT)
