@@ -434,9 +434,29 @@ def compute_elite_score(
     breakdown["signal_quality"] = sq_pts
 
     # =========================================================================
+    # 8. Meta-Label Score (-5 to +3 points)
+    #    P(profitable) from meta-labeler ML model (Lopez de Prado 2018).
+    #    High conviction (>0.7) = signal is likely profitable -> +3
+    #    Low conviction (<0.3) = signal is likely unprofitable -> -5
+    # =========================================================================
+    meta_label = pick.get("meta_label_score")
+    meta_pts = 0
+    if meta_label is not None:
+        try:
+            meta_label = float(meta_label)
+            if meta_label > 0.7:
+                meta_pts = 3   # high P(profitable) — boost
+            elif meta_label < 0.3:
+                meta_pts = -5  # low P(profitable) — likely unprofitable, penalize
+        except (ValueError, TypeError):
+            pass
+    score += meta_pts
+    breakdown["meta_label"] = meta_pts
+
+    # =========================================================================
     # Final score and grade
     # =========================================================================
-    final_score = max(0, min(120, round(score)))  # max now 120 with signal quality
+    final_score = max(0, min(123, round(score)))  # max 123 with signal quality + meta-label
 
     # Grade: S (95+), A (80+), B (65+), C (50+), D (35+), F (<35)
     # Scale adjusted for 110-point max with leverage_safety component

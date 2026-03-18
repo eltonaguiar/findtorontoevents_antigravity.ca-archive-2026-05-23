@@ -86,7 +86,21 @@ def load_portfolio():
     """Load existing portfolio state."""
     if os.path.exists(PORTFOLIO_FILE):
         with open(PORTFOLIO_FILE, "r", encoding="utf-8") as f:
-            return json.load(f)
+            portfolio = json.load(f)
+        # Ensure all required stats keys exist (handles v2.0 reset format)
+        _defaults = {"tp_hits": 0, "sl_hits": 0, "trailing_stops": 0,
+                     "best_trade_pnl": 0, "worst_trade_pnl": 0,
+                     "total_pnl_usdt": 0, "wins": 0, "losses": 0, "total_trades": 0}
+        for k, v in _defaults.items():
+            portfolio.setdefault("stats", {}).setdefault(k, v)
+        if "tier_stats" not in portfolio.get("stats", {}):
+            portfolio["stats"]["tier_stats"] = {
+                "80+": {"trades": 0, "wins": 0, "pnl": 0},
+                "70-79": {"trades": 0, "wins": 0, "pnl": 0},
+                "60-69": {"trades": 0, "wins": 0, "pnl": 0},
+                "50-59": {"trades": 0, "wins": 0, "pnl": 0},
+            }
+        return portfolio
     return {
         "created_at": datetime.now(timezone.utc).isoformat(),
         "starting_balance": 10000,

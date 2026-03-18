@@ -2126,6 +2126,42 @@ def run_generation():
     else:
         print("  [PATTERN] pattern_predictor module not available, skipping")
 
+    # --- META-LABELER: Score all active picks with P(profitable) ---
+    # Uses ML model (XGBoost/RF) trained on 313+ closed picks.
+    # Adds meta_label_score to each pick for elite_scorer integration.
+    try:
+        from meta_labeler import MetaLabeler
+        _ml_labeler = MetaLabeler()
+        # Try loading saved model first; retrain if not available
+        if not _ml_labeler.load():
+            from meta_labeler import load_all_closed_picks as _ml_load_closed
+            _ml_closed = _ml_load_closed()
+            _ml_metrics = _ml_labeler.train(_ml_closed)
+            _ml_labeler.save()
+            print(f"  [META-LABELER] Trained on {len(_ml_closed)} closed picks: "
+                  f"model={_ml_labeler.model_type}, AUC={_ml_labeler.validation_auc:.4f}")
+        else:
+            print(f"  [META-LABELER] Loaded {_ml_labeler.model_type} model "
+                  f"(AUC={_ml_labeler.validation_auc:.4f})")
+
+        _ml_scored = 0
+        _ml_high = 0
+        _ml_low = 0
+        for pick in active:
+            _meta_prob = _ml_labeler.score_pick(pick)
+            pick["meta_label_score"] = round(_meta_prob, 4)
+            pick["meta_label_model"] = _ml_labeler.model_type
+            _ml_scored += 1
+            if _meta_prob >= 0.7:
+                _ml_high += 1
+            elif _meta_prob < 0.3:
+                _ml_low += 1
+
+        print(f"  [META-LABELER] Scored {_ml_scored} picks: "
+              f"{_ml_high} high-conviction (>0.7), {_ml_low} low-conviction (<0.3)")
+    except Exception as _meta_err:
+        print(f"  [META-LABELER] Skipped (non-fatal): {_meta_err}")
+
     # --- QUALITY GATE: Log low-grade picks but do NOT remove ---
     # v99.0 gate at score<50 was too aggressive — killed 52/60 picks,
     # leaving dashboard empty. Scoring is handled client-side by the

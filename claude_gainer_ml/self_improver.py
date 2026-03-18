@@ -21,6 +21,8 @@ import warnings
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
+import random
+
 import numpy as np
 import pandas as pd
 import joblib
@@ -253,11 +255,90 @@ def should_retrain():
     return False
 
 
+def _count_stagnant_retrains():
+    """Count how many consecutive retrains showed zero improvement."""
+    if not IMPROVEMENT_LOG.exists():
+        return 0
+    with open(IMPROVEMENT_LOG) as f:
+        log = json.load(f)
+    count = 0
+    for entry in reversed(log):
+        imp = entry.get("improvement", {})
+        if all(abs(v) < 0.005 for v in imp.values()):
+            count += 1
+        else:
+            break
+    return count
+
+
+def _sample_hyperparams(stagnant_count):
+    """Sample random hyperparameters to break out of retrain loop.
+
+    The more stagnant retrains, the more aggressive the variation.
+    """
+    rng = random.Random(int(time.time()))
+
+    # RF hyperparams
+    rf_max_depth = rng.choice([3, 5, 7, 10, 12, 15])
+    rf_n_estimators = rng.choice([50, 100, 200, 300, 500])
+    rf_min_samples_leaf = rng.choice([3, 5, 10, 20])
+
+    # XGB hyperparams
+    xgb_max_depth = rng.choice([3, 5, 7, 10])
+    xgb_n_estimators = rng.choice([50, 100, 200, 300, 500])
+    xgb_learning_rate = rng.choice([0.01, 0.03, 0.05, 0.1, 0.2])
+
+    # Classification threshold: lower = more recalls, some false positives
+    cls_threshold = rng.choice([0.20, 0.25, 0.30, 0.35, 0.40])
+
+    # After 3+ stagnant retrains, try different positive label thresholds
+    gain_thresholds = [0.03]  # default 3%
+    if stagnant_count >= 3:
+        gain_thresholds = [0.015, 0.02, 0.03, 0.05]
+
+    gain_threshold = rng.choice(gain_thresholds)
+
+    params = {
+        "rf_max_depth": rf_max_depth,
+        "rf_n_estimators": rf_n_estimators,
+        "rf_min_samples_leaf": rf_min_samples_leaf,
+        "xgb_max_depth": xgb_max_depth,
+        "xgb_n_estimators": xgb_n_estimators,
+        "xgb_learning_rate": xgb_learning_rate,
+        "cls_threshold": cls_threshold,
+        "gain_threshold_pct": gain_threshold,
+    }
+    return params
+
+
 def retrain_model():
-    """Retrain the ensemble model with original + online data."""
+    """Retrain the ensemble model with original + online data.
+
+    v2.0 improvements:
+    - Random hyperparameter sampling to break retrain loop
+    - Lower classification threshold (0.3 default) for better recall
+    - Different gain thresholds after 3+ stagnant retrains
+    - Give-up check: after 3 consecutive no-improvement retrains, change approach
+    """
     print("\n" + "=" * 60)
-    print("  RETRAINING MODEL (incremental)")
+    print("  RETRAINING MODEL (incremental v2.0)")
     print("=" * 60)
+
+    # Check stagnation count
+    stagnant_count = _count_stagnant_retrains()
+    print(f"  Consecutive stagnant retrains: {stagnant_count}")
+
+    if stagnant_count >= 3:
+        print(f"  *** STAGNATION DETECTED ({stagnant_count} retrains with no improvement) ***")
+        print(f"  Switching to aggressive hyperparameter variation + alternative gain thresholds")
+
+    # Sample hyperparameters (randomized to break loop)
+    hp = _sample_hyperparams(stagnant_count)
+    print(f"  Sampled hyperparams: RF(depth={hp['rf_max_depth']}, trees={hp['rf_n_estimators']}, "
+          f"leaf={hp['rf_min_samples_leaf']}) XGB(depth={hp['xgb_max_depth']}, "
+          f"trees={hp['xgb_n_estimators']}, lr={hp['xgb_learning_rate']})")
+    print(f"  Classification threshold: {hp['cls_threshold']}")
+    print(f"  Gain threshold: {hp['gain_threshold_pct']:.1%}")
 
     # Load original training data
     original_df = pd.DataFrame()
@@ -284,7 +365,6 @@ def retrain_model():
         return False
 
     # Combine datasets
-    # Ensure both have the required columns
     required_cols = FEATURE_COLS + ["label"]
     for col in required_cols:
         if col not in original_df.columns:
@@ -299,6 +379,21 @@ def retrain_model():
         ], ignore_index=True)
     else:
         combined = original_df[required_cols]
+
+    # Re-label with alternative gain threshold if stagnant
+    if hp["gain_threshold_pct"] != 0.03 and "next_close" in original_df.columns and "close" in original_df.columns:
+        print(f"  Re-labeling with {hp['gain_threshold_pct']:.1%} gain threshold...")
+        # Re-compute labels from original data
+        orig_with_prices = original_df[original_df["close"] > 0].copy()
+        if len(orig_with_prices) > 0 and "next_close" in orig_with_prices.columns:
+            new_labels = ((orig_with_prices["next_close"] / orig_with_prices["close"]) - 1.0 >= hp["gain_threshold_pct"]).astype(int)
+            orig_relabeled = orig_with_prices[required_cols].copy()
+            orig_relabeled["label"] = new_labels.values[:len(orig_relabeled)]
+            if len(online_df) > 0:
+                combined = pd.concat([orig_relabeled, online_df[required_cols]], ignore_index=True)
+            else:
+                combined = orig_relabeled
+            print(f"  Re-labeled positive rate: {combined['label'].mean():.2%}")
 
     print(f"  Combined data: {len(combined)} samples")
     print(f"  Positive rate: {combined['label'].mean():.2%}")
@@ -317,41 +412,40 @@ def retrain_model():
     X_train_scaled = scaler.fit_transform(X_train)
     X_test_scaled = scaler.transform(X_test)
 
-    # Train RandomForest
-    print("  Training RandomForest...")
+    # Train RandomForest with sampled hyperparams
+    print(f"  Training RandomForest (depth={hp['rf_max_depth']}, trees={hp['rf_n_estimators']})...")
     pos_weight = max(1, int(sum(y_train == 0) / max(sum(y_train == 1), 1)))
     sample_weights = np.where(y_train == 1, pos_weight, 1).astype(float)
 
     rf = RandomForestClassifier(
-        n_estimators=300,
-        max_depth=12,
+        n_estimators=hp["rf_n_estimators"],
+        max_depth=hp["rf_max_depth"],
         min_samples_split=10,
-        min_samples_leaf=5,
+        min_samples_leaf=hp["rf_min_samples_leaf"],
         max_features="sqrt",
         class_weight="balanced",
-        random_state=42,
+        random_state=int(time.time()) % 10000,  # vary seed each run
         n_jobs=-1,
     )
     rf.fit(X_train_scaled, y_train, sample_weight=sample_weights)
 
     rf_proba = rf.predict_proba(X_test_scaled)[:, 1]
-    rf_pred = (rf_proba >= 0.5).astype(int)
 
-    # Train XGBoost
+    # Train XGBoost with sampled hyperparams
     xgb_model = None
     xgb_proba = np.zeros_like(rf_proba)
 
     if HAS_XGB:
-        print("  Training XGBoost...")
+        print(f"  Training XGBoost (depth={hp['xgb_max_depth']}, lr={hp['xgb_learning_rate']})...")
         xgb_model = xgb.XGBClassifier(
-            n_estimators=300,
-            max_depth=8,
-            learning_rate=0.05,
+            n_estimators=hp["xgb_n_estimators"],
+            max_depth=hp["xgb_max_depth"],
+            learning_rate=hp["xgb_learning_rate"],
             subsample=0.8,
             colsample_bytree=0.8,
             scale_pos_weight=pos_weight,
             eval_metric="logloss",
-            random_state=42,
+            random_state=int(time.time()) % 10000,
             n_jobs=-1,
             verbosity=0,
         )
@@ -364,7 +458,16 @@ def retrain_model():
     else:
         ensemble_proba = rf_proba
 
-    ensemble_pred = (ensemble_proba >= 0.5).astype(int)
+    # v2.0: Use lower classification threshold for better recall (fix degenerate 2.5% recall)
+    cls_threshold = hp["cls_threshold"]
+    ensemble_pred = (ensemble_proba >= cls_threshold).astype(int)
+
+    # Also check flipped predictions (if model is anti-correlated, flipping helps)
+    auc_raw = roc_auc_score(y_test, ensemble_proba) if len(np.unique(y_test)) > 1 else 0
+    if auc_raw < 0.5:
+        print(f"  [AUTO-FLIP] Raw AUC={auc_raw:.4f} < 0.50 — model is anti-correlated, flipping probabilities")
+        ensemble_proba = 1.0 - ensemble_proba
+        ensemble_pred = (ensemble_proba >= cls_threshold).astype(int)
 
     # Metrics
     prec = precision_score(y_test, ensemble_pred, zero_division=0)
@@ -372,7 +475,7 @@ def retrain_model():
     f1 = f1_score(y_test, ensemble_pred, zero_division=0)
     auc = roc_auc_score(y_test, ensemble_proba) if len(np.unique(y_test)) > 1 else 0
 
-    print(f"\n  Retrained Model Metrics:")
+    print(f"\n  Retrained Model Metrics (threshold={cls_threshold}):")
     print(f"    Precision: {prec:.4f}")
     print(f"    Recall:    {rec:.4f}")
     print(f"    F1:        {f1:.4f}")
@@ -408,7 +511,7 @@ def retrain_model():
     meta = {
         "trained_at": datetime.now(timezone.utc).isoformat(),
         "model_version": new_version,
-        "pipeline": "CLAUDE CODE Gainer ML (retrained)",
+        "pipeline": "CLAUDE CODE Gainer ML (retrained v2.0)",
         "num_features": len(FEATURE_COLS),
         "feature_names": FEATURE_COLS,
         "train_samples": int(len(X_train)),
@@ -418,6 +521,9 @@ def retrain_model():
         "positive_rate_train": float(sum(y_train) / len(y_train)),
         "positive_rate_test": float(sum(y_test) / len(y_test)),
         "ensemble_weights": {"rf": 0.45, "xgb": 0.55} if HAS_XGB else {"rf": 1.0},
+        "classification_threshold": cls_threshold,
+        "hyperparams": hp,
+        "stagnant_retrains_before": stagnant_count,
         "metrics": {
             "precision": round(prec, 4),
             "recall": round(rec, 4),

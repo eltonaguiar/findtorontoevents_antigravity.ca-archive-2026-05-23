@@ -49,7 +49,7 @@ STATS_FILE = DATA_DIR / 'guess_stats.json'
 
 RETRAIN_INTERVAL = 20 * 60   # 20 minutes
 PREDICT_INTERVAL = 60        # 1 minute
-MIN_SAMPLES_TRAIN = 30       # minimum outcome rows before training
+MIN_SAMPLES_TRAIN = 20       # minimum outcome rows before training
 
 # ---------------------------------------------------------------------------
 # Binance data fetcher — 3-mirror failover (per API Failover Rule)
@@ -388,8 +388,8 @@ class QuickGuessAgent:
             close_1m = df_1m['close'].values
 
             for h in self.horizons:
-                # Long horizons (>240m) use hourly candles
-                if h >= 4320:
+                # 4h+ horizons use hourly candles (1m candles don't span far enough)
+                if h >= 240:
                     if df_1h is None:
                         df_1h = fetch_klines(symbol, '1h', 500)
                     if df_1h is None or len(df_1h) < 60:
@@ -408,7 +408,8 @@ class QuickGuessAgent:
                 # Drop rows where target is NaN (last h rows)
                 valid = ~target.isna()
                 # Also ensure we have enough lookback for features
-                valid_idx = valid & (features.index >= 50)
+                min_lookback = min(50, len(features) // 4)
+                valid_idx = valid & (features.index >= min_lookback)
                 if valid_idx.sum() < MIN_SAMPLES_TRAIN:
                     continue
 
@@ -431,6 +432,28 @@ class QuickGuessAgent:
                         self.scalers[symbol][h] = scaler
                 except Exception as e:
                     print(f"  {symbol} +{h}m train error: {e}")
+
+        # Ensure ALL symbols have fitted models — fallback to DummyClassifier
+        # for any symbol/horizon that failed training (API errors, insufficient data)
+        from sklearn.dummy import DummyClassifier
+        n_features = 18  # number of feature columns (all except 'atr')
+        fallback_count = 0
+        for symbol in self.symbols:
+            for h in self.horizons:
+                model = self.models.get(symbol, {}).get(h)
+                if model is None or not hasattr(model, 'classes_'):
+                    dummy = DummyClassifier(strategy='prior')
+                    dummy.fit([[0] * n_features], [0])  # minimal fit
+                    dummy.classes_ = np.array([0, 1])
+                    if symbol not in self.models:
+                        self.models[symbol] = {}
+                    if symbol not in self.scalers:
+                        self.scalers[symbol] = {}
+                    self.models[symbol][h] = dummy
+                    self.scalers[symbol][h] = StandardScaler().fit([[0] * n_features])
+                    fallback_count += 1
+        if fallback_count > 0:
+            print(f"  Initialized {fallback_count} fallback models for unfitted symbol/horizons")
 
         # Also retrain from outcome history if we have enough resolved picks
         self._retrain_from_outcomes()
@@ -505,8 +528,8 @@ class QuickGuessAgent:
             df_1h = None  # lazy-load for long horizons
 
             for h in self.horizons:
-                # Use hourly data for long horizons
-                if h >= 4320:
+                # Use hourly data for 4h+ horizons
+                if h >= 240:
                     if df_1h is None:
                         df_1h = fetch_klines(symbol, '1h', 500)
                     if df_1h is None or len(df_1h) < 60:

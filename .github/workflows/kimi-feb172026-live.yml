@@ -1,11 +1,11 @@
 name: KIMI_FEB172026 - Live Trading System
 
 on:
-  # DISABLED 2026-03-12: KIMI has 23.5% WR, -61.19% crypto PnL. Kill per Antigravity audit.
-  # schedule:
-  #   - cron: '*/5 * * * *'
-  #   - cron: '0 */4 * * *'
-  #   - cron: '0 0 * * *'
+  # Re-enabled 2026-03-17: RF model AUC 0.72 (decent). Reduced to every 30 min from 5 min.
+  schedule:
+    - cron: '*/30 * * * *'
+    - cron: '0 */4 * * *'
+    - cron: '0 0 * * *'
   workflow_dispatch:
     inputs:
       mode:

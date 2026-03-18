@@ -566,34 +566,36 @@ def predict_coins(coins_with_features, rf, xgb_model, scaler, weights, model_met
     results = []
     model_features = model_meta.get("feature_names", FEATURE_COLS)
 
-    # v4.1: Check if model is anti-predictive (AUC < 0.50 = worse than random)
+    # v4.2: Check if model is anti-predictive (AUC < 0.50 = worse than random)
+    # If anti-correlated, FLIP predictions (AUC 0.40 becomes ~0.60)
     model_auc = (model_meta.get("metrics") or {}).get("roc_auc", 1.0)
-    use_heuristic = model_auc < 0.50
-    if use_heuristic:
-        print(f"[v4.1] Model AUC={model_auc:.4f} < 0.50 — ANTI-PREDICTIVE, using heuristic scoring with all 30 features")
+    flip_predictions = model_auc < 0.50
+    if flip_predictions:
+        print(f"[v4.2] Model AUC={model_auc:.4f} < 0.50 — ANTI-CORRELATED, flipping predictions (effective AUC ~{1.0 - model_auc:.2f})")
 
     for item in coins_with_features:
         features = item["features"]
 
-        if use_heuristic:
-            # Heuristic mode: use weighted feature combination instead of broken ML model
-            ensemble_proba = _heuristic_pump_score(features)
-            rf_proba = ensemble_proba
-            xgb_proba = None
+        # ML mode: always use ensemble prediction, flip if anti-correlated
+        feature_vec = np.array([[features.get(col, 0) for col in model_features]])
+        feature_vec = np.nan_to_num(feature_vec, nan=0.0, posinf=1e6, neginf=-1e6)
+        feature_scaled = scaler.transform(feature_vec)
+
+        rf_proba = rf.predict_proba(feature_scaled)[0][1]
+
+        if xgb_model is not None:
+            xgb_proba = xgb_model.predict_proba(feature_scaled)[0][1]
+            ensemble_proba = weights.get("rf", 0.45) * rf_proba + weights.get("xgb", 0.55) * xgb_proba
         else:
-            # ML mode: use ensemble prediction
-            feature_vec = np.array([[features.get(col, 0) for col in model_features]])
-            feature_vec = np.nan_to_num(feature_vec, nan=0.0, posinf=1e6, neginf=-1e6)
-            feature_scaled = scaler.transform(feature_vec)
+            xgb_proba = None
+            ensemble_proba = rf_proba
 
-            rf_proba = rf.predict_proba(feature_scaled)[0][1]
-
-            if xgb_model is not None:
-                xgb_proba = xgb_model.predict_proba(feature_scaled)[0][1]
-                ensemble_proba = weights.get("rf", 0.45) * rf_proba + weights.get("xgb", 0.55) * xgb_proba
-            else:
-                xgb_proba = None
-                ensemble_proba = rf_proba
+        # v4.2: Auto-flip when model is anti-correlated (AUC < 0.5)
+        if flip_predictions:
+            ensemble_proba = 1.0 - ensemble_proba
+            rf_proba = 1.0 - rf_proba
+            if xgb_proba is not None:
+                xgb_proba = 1.0 - xgb_proba
 
         results.append({
             "coin_id": item.get("coin_id", item.get("pair", "")),
@@ -607,7 +609,7 @@ def predict_coins(coins_with_features, rf, xgb_model, scaler, weights, model_met
             "xgb_probability": round(float(xgb_proba), 4) if xgb_proba is not None else None,
             "features": features,
             "source": item.get("source", "unknown"),
-            "scoring_mode": "heuristic" if use_heuristic else "ml_ensemble",
+            "scoring_mode": "ml_flipped" if flip_predictions else "ml_ensemble",
         })
 
     results.sort(key=lambda x: x["pump_probability"], reverse=True)
@@ -1301,6 +1303,9 @@ def run_scan(top_n=200, threshold=None, max_picks=10, send_alerts=True, kline_ba
     with open(SCAN_LOG_FILE, "w") as f:
         json.dump(scan_log, f, indent=2)
 
+    # v4.2: Write gainer predictions bridge file for Alpha Engine integration
+    _write_gainer_predictions_bridge(ranked)
+
     if send_alerts and new_picks:
         send_discord_alert(new_picks, scan_summary)
 
@@ -1318,6 +1323,49 @@ def _release_lock():
             LOCK_FILE.unlink()
     except Exception:
         pass
+
+
+def _write_gainer_predictions_bridge(ranked_coins):
+    """Write per-symbol pump probability to JSON for Alpha Engine integration.
+
+    Output: claude_gainer_ml/data/gainer_predictions.json
+    Format: {symbol: {prob_gainer: 0.XX, predicted_gain_pct: X.X, scoring_mode: "..."}}
+
+    The Alpha Engine scanner can read this file and use prob_gainer as an
+    additional feature or filter for its own signals.
+    """
+    BRIDGE_FILE = DATA_DIR / "gainer_predictions.json"
+    predictions = {}
+
+    for coin in ranked_coins:
+        symbol = coin.get("symbol", "")
+        if not symbol:
+            continue
+        prob = coin.get("pump_probability", 0)
+        # Estimate predicted gain from probability (linear mapping: 0.5->3%, 1.0->15%)
+        predicted_gain = max(0, (prob - 0.3) * 21.4)  # 0.3->0%, 1.0->15%
+
+        predictions[symbol] = {
+            "prob_gainer": round(prob, 4),
+            "predicted_gain_pct": round(predicted_gain, 2),
+            "scoring_mode": coin.get("scoring_mode", "unknown"),
+            "price": coin.get("current_price", 0),
+            "source": coin.get("source", "unknown"),
+        }
+
+    bridge_data = {
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+        "model_version": "v4.2",
+        "total_symbols": len(predictions),
+        "predictions": predictions,
+    }
+
+    try:
+        with open(BRIDGE_FILE, "w") as f:
+            json.dump(bridge_data, f, indent=2)
+        print(f"[BRIDGE] Wrote {len(predictions)} predictions to {BRIDGE_FILE}")
+    except Exception as e:
+        print(f"[BRIDGE] Failed to write predictions: {e}")
 
 
 def _fetch_binance_klines(symbol, interval="1h", limit=168):

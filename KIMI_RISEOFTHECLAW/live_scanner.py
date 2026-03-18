@@ -8828,6 +8828,47 @@ def run_scanner() -> int:
                 "atrValue": round(_atr_val, 8) if _atr_val else None,  # raw ATR used
                 "tpSlMethod": _tp_sl_method,                # 'atr' or 'static'
             }
+
+            # v11.7: Populate ML market-context features at entry time
+            # These feed the RF model's 6 market-context columns (previously all zeros)
+            try:
+                # RSI-14 from OHLCV history
+                if df is not None and len(df) >= 15:
+                    _delta = df["Close"].diff()
+                    _gain = _delta.clip(lower=0).rolling(14).mean()
+                    _loss = (-_delta.clip(upper=0)).rolling(14).mean()
+                    _rs = _gain.iloc[-1] / max(_loss.iloc[-1], 1e-10)
+                    pick["rsi_at_entry"] = round(100 - 100 / (1 + _rs), 2)
+                else:
+                    pick["rsi_at_entry"] = 50.0
+
+                # Volume ratio: current volume / 20-day avg volume
+                if df is not None and "Volume" in df.columns and len(df) >= 20:
+                    _vol_avg = df["Volume"].rolling(20).mean().iloc[-1]
+                    _vol_now = df["Volume"].iloc[-1]
+                    pick["volume_ratio"] = round(float(_vol_now / max(_vol_avg, 1)), 4)
+                else:
+                    pick["volume_ratio"] = 1.0
+
+                # Fear & Greed: use crypto F&G for crypto/meme, CNN for stocks
+                _pick_cat = spec.get("category", "stock")
+                if _pick_cat in ("crypto", "meme"):
+                    pick["fear_greed"] = float(fng_val)
+                else:
+                    pick["fear_greed"] = float(cnn_score)
+
+                # Risk/reward already in the pick dict — copy for ML consumption
+                pick["risk_reward"] = pick.get("riskReward", 1.5)
+
+                # Hour of day (UTC)
+                pick["hour_of_day"] = now.hour
+
+                # BTC 24h change from CoinGecko global data
+                pick["btc_24h_change"] = round(float(mc_change_24h), 4)
+            except Exception as _ml_feat_err:
+                # Non-fatal: ML features default to sensible values in _extract_market_context
+                pass
+
             picks.append(pick)
             new_picks_flat.append({**pick, "algorithm": algo_id, "algorithmName": algo.get("name", "")})
             cash -= allocation
