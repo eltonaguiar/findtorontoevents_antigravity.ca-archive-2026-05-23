@@ -1,5 +1,5 @@
 """
-Quick Guess ML Agent — Production v2.0
+Quick Guess ML Agent — Production v2.1
 =======================================
 Fetches REAL 1-minute candle data from Binance (3-mirror failover),
 builds rich technical features, makes directional predictions across
@@ -38,6 +38,11 @@ SYMBOLS = [
     'INJUSDT', 'TIAUSDT', 'ATOMUSDT', 'APTUSDT', 'ARBUSDT',
     # Tier 4 — momentum / meme
     'WIFUSDT', 'BONKUSDT', 'FLOKIUSDT', 'PEPEUSDT', 'ONDOUSDT',
+    # Tier 5 — expanded universe (matches Alpha Engine scanner)
+    'HYPEUSDT', 'XLMUSDT', 'TAOUSDT', 'KASUSDT', 'ICPUSDT', 'ETCUSDT',
+    'HBARUSDT', 'CAKEUSDT', 'ZECUSDT', 'UNIUSDT', 'AAVEUSDT',
+    'FILUSDT', 'SEIUSDT', 'PENDLEUSDT', 'GALAUSDT', 'WLDUSDT',
+    'STXUSDT', 'ENAUSDT', 'JUPUSDT', 'DYDXUSDT',
 ]
 
 HORIZONS = [1, 3, 5, 15, 60, 240, 4320, 10080]  # all: 1m, 3m, 5m, 15m, 1h, 4h, 3d, 1w
@@ -49,7 +54,7 @@ STATS_FILE = DATA_DIR / 'guess_stats.json'
 
 RETRAIN_INTERVAL = 20 * 60   # 20 minutes
 PREDICT_INTERVAL = 60        # 1 minute
-MIN_SAMPLES_TRAIN = 20       # minimum outcome rows before training
+MIN_SAMPLES_TRAIN = 10       # minimum outcome rows before training (lowered for 1m/3m)
 
 # ---------------------------------------------------------------------------
 # Binance data fetcher — 3-mirror failover (per API Failover Rule)
@@ -189,6 +194,70 @@ def build_features(df: pd.DataFrame) -> pd.DataFrame:
     low_5 = l.rolling(5, min_periods=1).min()
     high_5 = h.rolling(5, min_periods=1).max()
     feat['stoch_k'] = ((c - low_5) / (high_5 - low_5).replace(0, np.nan)).fillna(0.5)
+
+    # --- NEW FEATURES (v2.1) ---
+
+    # Spread / tick imbalance proxy: (high-low) vs (close-open) ratio
+    spread = (h - l).replace(0, np.nan)
+    body_abs = (df['close'] - df['open']).abs()
+    feat['tick_imbalance'] = body_abs / spread
+    feat['tick_imbalance'] = feat['tick_imbalance'].fillna(0.5)
+
+    # Consecutive green/red candles count
+    is_green = (df['close'] >= df['open']).astype(int)
+    green_streak = is_green.copy()
+    red_streak = (1 - is_green).copy()
+    for i in range(1, len(green_streak)):
+        if is_green.iloc[i] == 1:
+            green_streak.iloc[i] = green_streak.iloc[i - 1] + 1
+        else:
+            green_streak.iloc[i] = 0
+        if is_green.iloc[i] == 0:
+            red_streak.iloc[i] = red_streak.iloc[i - 1] + 1
+        else:
+            red_streak.iloc[i] = 0
+    feat['green_streak'] = green_streak
+    feat['red_streak'] = red_streak
+
+    # Volume acceleration: current volume vs avg of previous 3 candles
+    vol_prev3 = v.shift(1).rolling(3, min_periods=1).mean().replace(0, np.nan)
+    feat['vol_accel'] = v / vol_prev3
+    feat['vol_accel'] = feat['vol_accel'].fillna(1.0)
+
+    # Price position in last 20-bar range (0-1 scale)
+    low_20 = l.rolling(20, min_periods=1).min()
+    high_20 = h.rolling(20, min_periods=1).max()
+    range_20 = (high_20 - low_20).replace(0, np.nan)
+    feat['price_pos_20'] = (c - low_20) / range_20
+    feat['price_pos_20'] = feat['price_pos_20'].fillna(0.5)
+
+    # Taker buy ratio (what fraction of volume is taker buy)
+    if 'taker_buy_vol' in df.columns:
+        tbv = df['taker_buy_vol'].astype(float)
+        feat['taker_buy_ratio'] = (tbv / v.replace(0, np.nan)).fillna(0.5)
+    else:
+        feat['taker_buy_ratio'] = 0.5
+
+    # Trade count acceleration (if available)
+    if 'trades' in df.columns:
+        trades = df['trades'].astype(float)
+        trades_avg = trades.rolling(10, min_periods=1).mean().replace(0, np.nan)
+        feat['trade_intensity'] = (trades / trades_avg).fillna(1.0)
+    else:
+        feat['trade_intensity'] = 1.0
+
+    # MACD signal line crossover
+    ema12 = c.ewm(span=12, min_periods=1).mean()
+    ema26 = c.ewm(span=26, min_periods=1).mean()
+    macd = ema12 - ema26
+    macd_signal = macd.ewm(span=9, min_periods=1).mean()
+    feat['macd_hist'] = macd - macd_signal
+
+    # RSI divergence (price making new high but RSI not)
+    rsi = feat['rsi_14']
+    price_pctile = c.rolling(14, min_periods=1).rank(pct=True)
+    rsi_pctile = rsi.rolling(14, min_periods=1).rank(pct=True)
+    feat['rsi_divergence'] = price_pctile - rsi_pctile
 
     # Fill any remaining NaN with 0 so the model can ingest all rows
     feat = feat.fillna(0)
@@ -436,7 +505,7 @@ class QuickGuessAgent:
         # Ensure ALL symbols have fitted models — fallback to DummyClassifier
         # for any symbol/horizon that failed training (API errors, insufficient data)
         from sklearn.dummy import DummyClassifier
-        n_features = 18  # number of feature columns (all except 'atr')
+        n_features = 27  # number of feature columns (all except 'atr') — updated for v2.1
         fallback_count = 0
         for symbol in self.symbols:
             for h in self.horizons:
@@ -556,16 +625,28 @@ class QuickGuessAgent:
                     X_scaled = scaler.transform(last_feat)
                     prob_up = float(model.predict_proba(X_scaled)[0, 1])
 
-                    # Auto-contrarian: if this horizon's accuracy < 40% on 20+ samples,
-                    # flip the prediction (the model is consistently wrong = useful signal)
-                    _hist_key = f"{symbol}_{h}"
-                    _h_resolved = [x for x in self.history if x.get('resolved')
+                    # Auto-contrarian v2: if this horizon's accuracy < 48% on 15+ samples,
+                    # flip the prediction. Uses recent history (last 200 resolved) for
+                    # faster adaptation. Also checks per-symbol+horizon in cumulative stats.
+                    _h_resolved = [x for x in self.history[-2000:] if x.get('resolved')
                                    and x.get('symbol') == symbol and x.get('horizon') == h]
-                    if len(_h_resolved) >= 20:
-                        _h_correct = sum(1 for x in _h_resolved if x.get('correct'))
-                        _h_acc = _h_correct / len(_h_resolved)
-                        if _h_acc < 0.40:
-                            prob_up = 1.0 - prob_up  # flip — model is anti-correlated
+                    _flip = False
+                    # Check recent history (sliding window)
+                    if len(_h_resolved) >= 15:
+                        _recent = _h_resolved[-200:]  # last 200 resolved for this sym+h
+                        _h_correct = sum(1 for x in _recent if x.get('correct'))
+                        _h_acc = _h_correct / len(_recent)
+                        if _h_acc < 0.48:
+                            _flip = True
+                    # Also check cumulative stats
+                    _h_stats_key = str(h)
+                    _cum_stats = self.stats.get('by_horizon', {}).get(_h_stats_key, {})
+                    if _cum_stats.get('total', 0) >= 50:
+                        _cum_acc = _cum_stats['correct'] / _cum_stats['total']
+                        if _cum_acc < 0.48:
+                            _flip = True
+                    if _flip:
+                        prob_up = 1.0 - prob_up  # flip — model is anti-correlated
 
                     direction = 'UP' if prob_up >= 0.5 else 'DOWN'
                     confidence = max(prob_up, 1 - prob_up)
@@ -843,7 +924,7 @@ class QuickGuessAgent:
 
     def start(self):
         """Start the agent: training + prediction loops in background threads."""
-        print("[QuickGuess] Starting production agent v2.0")
+        print("[QuickGuess] Starting production agent v2.1")
         print(f"  Symbols: {len(self.symbols)} | Horizons: {self.horizons}")
         print(f"  History: {len(self.history)} entries loaded")
         print(f"  Data dir: {DATA_DIR}")

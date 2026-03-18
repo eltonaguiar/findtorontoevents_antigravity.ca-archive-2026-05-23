@@ -141,6 +141,9 @@ def _fetch_prices_with_failover(crypto_symbols: set) -> dict:
             "TRXUSDT": "tron", "SHIBUSDT": "shiba-inu", "PEPEUSDT": "pepe",
             "RENDERUSDT": "render-token", "FETUSDT": "fetch-ai", "INJUSDT": "injective-protocol",
             "FILUSDT": "filecoin", "GALAUSDT": "gala", "WLDUSDT": "worldcoin-wld",
+            "HYPEUSDT": "hyperliquid", "TAOUSDT": "bittensor", "KASUSDT": "kaspa",
+            "ONDOUSDT": "ondo-finance", "ICPUSDT": "internet-computer",
+            "XLMUSDT": "stellar", "ETCUSDT": "ethereum-classic",
         }
         needed_ids = []
         id_to_sym = {}

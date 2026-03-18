@@ -28,6 +28,9 @@ CANDIDATE_PAIRS = [
     "DOGEUSDT", "ADAUSDT", "AVAXUSDT", "LINKUSDT", "TAOUSDT",
     # Tier 3: Alt L1 with decent volume
     "SUIUSDT", "NEARUSDT", "APTUSDT", "ARBUSDT", "INJUSDT",
+    # Added 2026-03-18: top-100 coins expansion
+    "HYPEUSDT", "TRXUSDT", "XLMUSDT", "KASUSDT", "RENDERUSDT",
+    "ONDOUSDT", "ICPUSDT", "ETCUSDT", "LTCUSDT",
 ]
 
 # Default top-10 (can be overridden by dynamic volume ranking)
@@ -78,6 +81,10 @@ SLIPPAGE_MAP = {
     "LINKUSDT": 0.001,  "TAOUSDT": 0.001,
     "SUIUSDT": 0.0012, "NEARUSDT": 0.0012, "APTUSDT": 0.0012,   # Tier 3: wider spreads
     "ARBUSDT": 0.0012, "INJUSDT": 0.0012,
+    # Added 2026-03-18
+    "HYPEUSDT": 0.001, "TRXUSDT": 0.001, "XLMUSDT": 0.001,
+    "KASUSDT": 0.001, "RENDERUSDT": 0.001, "ONDOUSDT": 0.001,
+    "ICPUSDT": 0.001, "ETCUSDT": 0.001, "LTCUSDT": 0.001,
 }
 
 def get_total_cost(pair: str) -> float:

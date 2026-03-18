@@ -502,6 +502,9 @@ CRYPTO = [
     "INJ-USD", "SUI-USD", "ARB-USD", "SEI-USD", "APE-USD",
     "WLD-USD", "STRK-USD", "FET-USD", "TIA-USD", "AAVE-USD",
     "DYDX-USD", "TON-USD", "POL-USD",
+    # Added 2026-03-18: top-100 coins expansion
+    "HYPE-USD", "XLM-USD", "TAO-USD", "KAS-USD",
+    "RNDR-USD", "ONDO-USD",
 ]
 FOREX = [
     # Major pairs
@@ -683,6 +686,9 @@ ALGO_DEFS = {
             "ADA-USD", "AVAX-USD", "DOT-USD", "LINK-USD", "MATIC-USD",
             "LTC-USD", "TRX-USD", "ATOM-USD", "NEAR-USD", "ALGO-USD",
             "ETC-USD", "BCH-USD", "VET-USD", "HBAR-USD", "GRT-USD",
+            # Added 2026-03-18: top-100 expansion
+            "HYPE-USD", "XLM-USD", "TAO-USD", "KAS-USD",
+            "RNDR-USD", "ONDO-USD", "ICP-USD",
         ],
     },
     "pairs-trading": {
@@ -725,6 +731,9 @@ ALGO_DEFS = {
             "BTC-USD", "ETH-USD", "SOL-USD", "AVAX-USD", "ADA-USD",
             "LINK-USD", "DOT-USD", "MATIC-USD", "NEAR-USD", "ATOM-USD",
             "DOGE-USD", "SHIB-USD", "PEPE-USD",
+            # Added 2026-03-18: top-100 expansion
+            "HYPE-USD", "XLM-USD", "TAO-USD", "KAS-USD",
+            "RNDR-USD", "ONDO-USD", "ICP-USD", "ETC-USD", "LTC-USD", "TRX-USD",
             # High-beta stocks
             "TSLA", "NVDA", "AMD", "COIN", "MSTR",
             "MARA", "RIOT", "RIVN", "LCID", "NKLA",

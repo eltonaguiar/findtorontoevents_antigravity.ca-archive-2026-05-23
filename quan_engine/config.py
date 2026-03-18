@@ -54,10 +54,13 @@ MAX_CONCURRENT_TOTAL = 999     # TESTING SPRINT: was 6, uncapped
 CORRELATION_THRESHOLD = 0.70  # Skip if > 0.7 correlated with existing
 
 # --- Symbols ---
-# Core 10 — scanned every run for active signals
+# Core 20 — scanned every run for active signals (expanded 2026-03-18)
 SYMBOLS = [
     "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "DOGEUSDT",
     "XRPUSDT", "ADAUSDT", "AVAXUSDT", "DOTUSDT", "MATICUSDT",
+    # Added 2026-03-18: top-100 coins expansion
+    "HYPEUSDT", "TRXUSDT", "XLMUSDT", "TAOUSDT", "KASUSDT",
+    "RENDERUSDT", "ONDOUSDT", "ICPUSDT", "ETCUSDT", "LTCUSDT",
 ]
 
 # Extended universe — scanned for market overview / next-best-picks
@@ -76,6 +79,9 @@ SYMBOLS_EXTENDED = [
     "VETUSDT", "HBARUSDT", "SANDUSDT", "MANAUSDT", "AXSUSDT",
     # DeFi / Layer 2
     "SNXUSDT", "COMPUSDT", "CRVUSDT", "LDOUSDT", "RNDRUSDT",
+    # Added 2026-03-18: top-100 coins expansion
+    "HYPEUSDT", "TAOUSDT", "KASUSDT", "ONDOUSDT", "RENDERUSDT",
+    "LTCUSDT",
 ]
 
 # --- Strategy Pools ---

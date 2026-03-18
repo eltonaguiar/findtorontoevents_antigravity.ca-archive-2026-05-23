@@ -6,11 +6,14 @@ DATA_DIR = ROOT / "data"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 DB_PATH = str(DATA_DIR / "coinglass.db")
 
-# Symbols to track (Binance USDT perpetual format) — top 12 by volume/liquidity
+# Symbols to track (Binance USDT perpetual format) — top 21 by volume/liquidity
 SYMBOLS = [
     "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "DOGEUSDT",
     "XRPUSDT", "ADAUSDT", "AVAXUSDT", "LINKUSDT", "DOTUSDT",
     "MATICUSDT", "LTCUSDT",
+    # Added 2026-03-18: top-100 coins expansion
+    "HYPEUSDT", "TRXUSDT", "XLMUSDT", "TAOUSDT", "KASUSDT",
+    "RENDERUSDT", "ONDOUSDT", "ICPUSDT", "ETCUSDT",
 ]
 
 # Map for CoinGecko price lookups
@@ -27,6 +30,16 @@ SYMBOL_TO_COINGECKO = {
     "DOTUSDT": "polkadot",
     "MATICUSDT": "matic-network",
     "LTCUSDT": "litecoin",
+    # Added 2026-03-18
+    "HYPEUSDT": "hyperliquid",
+    "TRXUSDT": "tron",
+    "XLMUSDT": "stellar",
+    "TAOUSDT": "bittensor",
+    "KASUSDT": "kaspa",
+    "RENDERUSDT": "render-token",
+    "ONDOUSDT": "ondo-finance",
+    "ICPUSDT": "internet-computer",
+    "ETCUSDT": "ethereum-classic",
 }
 
 # Data fetcher

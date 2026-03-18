@@ -219,6 +219,14 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
     "ENA-USD":      {"name": "Ethena",   "tier": "alt", "cat": "crypto",
                      "binance": "ENAUSDT"},   # Stablecoin yield, in Battleground incubators only
 
+    # ── Added 2026-03-18: Top-100 coins missing from tracking universe ──
+    "KAS-USD":      {"name": "Kaspa",    "tier": "alt", "cat": "crypto",
+                     "binance": "KASUSDT"},    # #54 by market cap, L1/PoW
+    "ONDO-USD":     {"name": "Ondo",     "tier": "alt", "cat": "crypto",
+                     "binance": "ONDOUSDT"},   # #50 by market cap, RWA tokenization
+    "ICP-USD":      {"name": "Internet Computer", "tier": "alt", "cat": "crypto",
+                     "binance": "ICPUSDT"},    # #48 by market cap, L1
+
     # DeFi
     "UNI-USD":      {"name": "Uniswap",  "tier": "defi", "cat": "crypto",
                      "binance": "UNIUSDT"},
@@ -270,6 +278,40 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
                      "binance": "JTOUSDT"},
     "FET-USD":      {"name": "Fetch.ai",   "tier": "alt", "cat": "crypto",
                      "binance": "FETUSDT"},
+
+    # ── Added 2026-03-18 Wave 40: Expanded to full top-100 coverage ──
+    "FTM-USD":      {"name": "Fantom",     "tier": "alt", "cat": "crypto", "binance": "FTMUSDT"},
+    "THETA-USD":    {"name": "Theta",      "tier": "alt", "cat": "crypto", "binance": "THETAUSDT"},
+    "VET-USD":      {"name": "VeChain",    "tier": "alt", "cat": "crypto", "binance": "VETUSDT"},
+    "EOS-USD":      {"name": "EOS",        "tier": "alt", "cat": "crypto", "binance": "EOSUSDT"},
+    "XTZ-USD":      {"name": "Tezos",      "tier": "alt", "cat": "crypto", "binance": "XTZUSDT"},
+    "SAND-USD":     {"name": "Sandbox",    "tier": "alt", "cat": "crypto", "binance": "SANDUSDT"},
+    "MANA-USD":     {"name": "Decentraland","tier": "alt", "cat": "crypto", "binance": "MANAUSDT"},
+    "AXS-USD":      {"name": "Axie Infinity","tier": "alt", "cat": "crypto", "binance": "AXSUSDT"},
+    "CRV-USD":      {"name": "Curve",      "tier": "defi", "cat": "crypto", "binance": "CRVUSDT"},
+    "RUNE-USD":     {"name": "THORChain",  "tier": "defi", "cat": "crypto", "binance": "RUNEUSDT"},
+    "LDO-USD":      {"name": "Lido",       "tier": "defi", "cat": "crypto", "binance": "LDOUSDT"},
+    "MKR-USD":      {"name": "Maker",      "tier": "defi", "cat": "crypto", "binance": "MKRUSDT"},
+    "COMP-USD":     {"name": "Compound",   "tier": "defi", "cat": "crypto", "binance": "COMPUSDT"},
+    "SNX-USD":      {"name": "Synthetix",  "tier": "defi", "cat": "crypto", "binance": "SNXUSDT"},
+    "ENS-USD":      {"name": "ENS",        "tier": "alt", "cat": "crypto", "binance": "ENSUSDT"},
+    "1INCH-USD":    {"name": "1inch",      "tier": "defi", "cat": "crypto", "binance": "1INCHUSDT"},
+    "SUSHI-USD":    {"name": "SushiSwap",  "tier": "defi", "cat": "crypto", "binance": "SUSHIUSDT"},
+    "BAT-USD":      {"name": "Basic Attention","tier": "alt", "cat": "crypto", "binance": "BATUSDT"},
+    "ZRX-USD":      {"name": "0x",         "tier": "defi", "cat": "crypto", "binance": "ZRXUSDT"},
+    "IMX-USD":      {"name": "ImmutableX", "tier": "alt", "cat": "crypto", "binance": "IMXUSDT"},
+    "EGLD-USD":     {"name": "MultiversX", "tier": "alt", "cat": "crypto", "binance": "EGLDUSDT"},
+    "FLOW-USD":     {"name": "Flow",       "tier": "alt", "cat": "crypto", "binance": "FLOWUSDT"},
+    "MINA-USD":     {"name": "Mina",       "tier": "alt", "cat": "crypto", "binance": "MINAUSDT"},
+    "NEO-USD":      {"name": "Neo",        "tier": "alt", "cat": "crypto", "binance": "NEOUSDT"},
+    "IOTA-USD":     {"name": "IOTA",       "tier": "alt", "cat": "crypto", "binance": "IOTAUSDT"},
+    "YFI-USD":      {"name": "Yearn",      "tier": "defi", "cat": "crypto", "binance": "YFIUSDT"},
+    "BLUR-USD":     {"name": "Blur",       "tier": "alt", "cat": "crypto", "binance": "BLURUSDT"},
+    "JASMY-USD":    {"name": "JasmyCoin",  "tier": "alt", "cat": "crypto", "binance": "JASMYUSDT"},
+    "POPCAT-USD":   {"name": "Popcat",     "tier": "meme", "cat": "meme", "binance": "POPCATUSDT"},
+    "MEW-USD":      {"name": "cat in a dogs world","tier": "meme", "cat": "meme", "binance": "MEWUSDT"},
+    "NEIRO-USD":    {"name": "Neiro",      "tier": "meme", "cat": "meme", "binance": "NEIROUSDT"},
+    "PYTH-USD":     {"name": "Pyth",       "tier": "alt", "cat": "crypto", "binance": "PYTHUSDT"},
 }
 
 # -- Forex (yfinance tickers) --
@@ -481,6 +523,8 @@ def _futures_fallback(path: str, *, timeout: int = 10) -> dict | list | None:
             "RENDERUSDT": "render-token", "HBARUSDT": "hedera-hashgraph",
             "CAKEUSDT": "pancakeswap-token", "WIFUSDT": "dogwifcoin",
             "BONKUSDT": "bonk", "FLOKIUSDT": "floki", "STXUSDT": "blockstack",
+            "HYPEUSDT": "hyperliquid", "KASUSDT": "kaspa",
+            "ONDOUSDT": "ondo-finance", "ICPUSDT": "internet-computer",
         }
         cg_id = _cg_map.get(symbol)
         if cg_id:
