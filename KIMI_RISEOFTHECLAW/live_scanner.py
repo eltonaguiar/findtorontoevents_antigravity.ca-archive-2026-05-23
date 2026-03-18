@@ -7085,6 +7085,10 @@ def compute_crypto_funding_sentiment() -> dict:
         "BTC/USDT:USDT", "ETH/USDT:USDT", "SOL/USDT:USDT",
         "BNB/USDT:USDT", "XRP/USDT:USDT", "DOGE/USDT:USDT",
         "AVAX/USDT:USDT", "LINK/USDT:USDT",
+        # Added 2026-03-18: top-100 expansion
+        "HYPE/USDT:USDT", "TRX/USDT:USDT", "XLM/USDT:USDT",
+        "TAO/USDT:USDT", "KAS/USDT:USDT", "RENDER/USDT:USDT",
+        "ONDO/USDT:USDT", "ICP/USDT:USDT", "ETC/USDT:USDT", "LTC/USDT:USDT",
     ]
     result = {
         "rates": {}, "avg_rate": 0.0, "signal": "neutral",
