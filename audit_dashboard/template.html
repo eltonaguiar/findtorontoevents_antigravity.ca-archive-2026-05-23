@@ -544,7 +544,7 @@ a:hover { text-decoration: underline; }
   <button id="btn-proven-picks" style="background:linear-gradient(135deg,#22c55e,#059669);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Show only picks from PROVEN systems (battleground, alpha_engine, luxalgo, etc.) sorted by score">★ Proven Only</button>
   <button id="btn-strong-picks" style="background:linear-gradient(135deg,#4caf50,#22d3ee);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Currently profitable picks moving toward target">⚡ In Profit</button>
   <button id="btn-score-gate" style="background:linear-gradient(135deg,#a78bfa,#7c3aed);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="SCORE GATE: Hide picks below Score 24 (decision tree: Score>24 = WIN). Trained on 1,908 trades.">🎯 Score Gate (24+)</button>
-  <button id="btn-trade-worthy" style="background:linear-gradient(135deg,#f59e0b,#d97706);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="TRADE ENTRY: Score ≥ 30, confidence ≥ 0.55, crypto only. Calibrated for current bearish regime.">📈 Trade Entry (30+)</button>
+  <button id="btn-trade-worthy" style="background:linear-gradient(135deg,#f59e0b,#d97706);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="TRADE ENTRY: Score ≥ 30, confidence ≥ 0.50, crypto only. Calibrated for current bearish regime.">📈 Trade Entry (30+)</button>
   <button id="btn-leverage-worthy" style="background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="LEVERAGE ENTRY: Score ≥ 50, confidence ≥ 0.65, crypto only. High-conviction for leveraged positions.">⚡ Leverage Entry (50+)</button>
   <button id="btn-export-excel" style="background:linear-gradient(135deg,#217346,#33a852);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Export filtered active picks to CSV (opens in Excel)">📊 Export Active (CSV)</button>
   <button id="btn-export-closed" style="background:linear-gradient(135deg,#4a2176,#7c3aed);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Export filtered closed/resolved picks to CSV">📋 Export Closed (CSV)</button>
@@ -4888,7 +4888,7 @@ el('btn-score-gate').addEventListener('click', () => {
   renderPicks();
 });
 
-// ── Trade Entry filter — Score >= 30, conf >= 0.55, crypto (loosened for bearish regime) ──
+// ── Trade Entry filter — Score >= 30, conf >= 0.50, crypto (loosened for bearish regime) ──
 window._tradeWorthyFilter = false;
 window._leverageWorthyFilter = false;
 el('btn-trade-worthy').addEventListener('click', () => {
