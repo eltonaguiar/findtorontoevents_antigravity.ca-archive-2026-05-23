@@ -2319,6 +2319,63 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="alpha-engine,ml,risk-management" data-category="trading" data-types="feature,improvement">
+  <div class="update-date">Mar 18, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Major</span>
+    v3.0 — Biggest ML Overhaul: 24 Enhancements in One Session
+  </div>
+  <div class="update-body">
+    <h4>What We Built (24 enhancements in one marathon session)</h4>
+
+    <h4>The Big Fix — Dead Features (ML was learning from garbage)</h4>
+    <p>Our AI prediction model had 39 data points it was supposed to learn from, but <strong>22 of them were always zero</strong> — like trying to learn to drive with most of your mirrors broken. We fixed it: now <strong>31 out of 32 features are alive</strong> and feeding real data into the model.</p>
+
+    <h4>New Safety Systems (like airbags for trading)</h4>
+    <ul>
+      <li><strong>Kill Switch</strong> — If things go badly wrong (5+ losses in a row, win rate collapses, features break), the system automatically stops trading. Think of it as an emergency brake.</li>
+      <li><strong>Drawdown Governor</strong> — As losses pile up, position sizes automatically shrink. At 5% loss: 75% size. At 15% loss: 25% size. At 20%+: nearly zero. Prevents ruin.</li>
+      <li><strong>Cost Gate</strong> — Before any trade, we now calculate: "After fees, spread, and market impact, will this trade actually make money?" If not, it's blocked.</li>
+    </ul>
+
+    <h4>Smarter Entry/Exit (knowing WHEN to trade)</h4>
+    <ul>
+      <li><strong>Entry Timing Scorer</strong> — Rates each entry opportunity 0-100%. Checks: Are we buying at the bottom of today's range? Is volume confirming? Is RSI oversold? Is price below fair value (VWAP)?</li>
+      <li><strong>Adaptive Stop-Loss</strong> — Instead of fixed stop-losses, the system now learns from past trades. For each coin + strategy + time of day, it calculates the optimal stop distance based on how far winning trades dipped before recovering.</li>
+    </ul>
+
+    <h4>Quality Filters (explained simply)</h4>
+    <ul>
+      <li><strong>SHAP Pruning</strong> — After the AI trains, we ask "which features actually helped predictions?" Features that contribute nothing get flagged for removal. Like cleaning out tools from your toolbox that you never use.</li>
+      <li><strong>GARCH Gating</strong> — GARCH is a math model that predicts how volatile a market will be in the next few hours. When it says "expect chaos," we shrink positions and widen stop-losses. When it says "calm waters," we can size up.</li>
+      <li><strong>VPIN Routing</strong> — VPIN measures whether "smart money" (big informed traders) is active. High VPIN = dangerous, suppress trades. Low VPIN = mostly retail noise, favor mean-reversion strategies. Think of it as a "shark detector" for the market.</li>
+      <li><strong>Drift Detection</strong> — Compares what the market looks like NOW vs what it looked like when we trained the model. If things have changed too much (KS-test), we flag it and potentially halt trading until the model is retrained.</li>
+    </ul>
+
+    <h4>Model Governance (how we prevent bad AI models)</h4>
+    <ul>
+      <li><strong>Champion/Challenger</strong> — New AI models don't go live immediately. They must BEAT the current model on 5 different tests. Like a boxing match — the challenger must clearly win to take the title.</li>
+      <li><strong>CPCV</strong> — Instead of testing the model once, we test it hundreds of different ways (all combinations of test periods). If it only works in one specific test but fails in others, we know it's just luck.</li>
+      <li><strong>PBO (Probability of Backtest Overfitting)</strong> — Measures the chance that our "winning" strategy is actually just curve-fitting to historical data. If PBO &gt; 50%, we reject it.</li>
+    </ul>
+
+    <h4>Bug Fixes</h4>
+    <ul>
+      <li><strong>16 strategies</strong> were silently producing ZERO signals (including keltner_evolved with 98.6% backtest WR) — fixed</li>
+      <li><strong>20x portfolio</strong> couldn't enter any trades — fixed</li>
+      <li>SL calibrator now requires <strong>30+ samples</strong> (was 10) for statistical reliability</li>
+    </ul>
+
+    <h4>Next Up</h4>
+    <ul>
+      <li>Triple-barrier labeling (better training labels for ML)</li>
+      <li>Funding rate features (strongest predictor for 4h-1d crypto)</li>
+      <li>Model routing by timeframe (different models for different horizons)</li>
+      <li>Purged cross-validation (prevent label leakage)</li>
+    </ul>
+  </div>
+</div>
+
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="alpha-engine,machine-learning,strategy,backtest" data-category="trading" data-types="feature,improvement">
   <div class="update-date">Mar 16, 2026 (09:20 AM EST — Cyclic Momentum Discovery)</div>
   <div class="update-title">
