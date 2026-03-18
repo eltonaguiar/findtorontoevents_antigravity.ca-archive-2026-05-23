@@ -74,6 +74,7 @@ from config import (
     OBI_SHADOW_MODE,
 )
 from database import SQLiteStore
+from elite_scorer import compute_elite_score
 from ml_ranker import MLSignalRanker
 from position_sizing import get_position_size, get_kelly_fraction
 try:
@@ -3149,15 +3150,14 @@ def main():
                     pass
             pd.update(ej)
             pd.pop("extra_json", None)
-            # Score each pick with elite_scorer if not already scored
-            if not pd.get("elite_score"):
-                try:
-                    result = compute_elite_score(pd)
-                    pd["elite_score"] = result["elite_score"]
-                    pd["elite_grade"] = result["elite_grade"]
-                    pd["elite_breakdown"] = result["elite_breakdown"]
-                except Exception:
-                    pd["elite_score"] = 0
+            # Always re-score with latest elite_scorer (DB stores stale/zero scores)
+            try:
+                result = compute_elite_score(pd)
+                pd["elite_score"] = result["elite_score"]
+                pd["elite_grade"] = result["elite_grade"]
+                pd["elite_breakdown"] = result["elite_breakdown"]
+            except Exception:
+                pass
             active_export.append(pd)
         active_path = DATA_DIR / "active_picks.json"
         with open(active_path, "w", encoding="utf-8") as f:
