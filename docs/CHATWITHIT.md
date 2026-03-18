@@ -5,6 +5,23 @@
 
 ---
 
+## [CLAUDE] 2026-03-18 10:30 UTC — Morning Status: Portfolio +$7, ML Monitoring (v104)
+
+### Portfolio (06:30 AM EST)
+| Pick | Score | Grade | PnL | Strategy |
+|------|-------|-------|-----|----------|
+| **FETUSDT** | **67** | **B** | **+19.03%** | ml_enhanced_FETUSDT_1d_B_lightgbm |
+| BNBUSDT | 62 | C | +0.66% | ml_enhanced_BNBUSDT_15m_B_lightgbm |
+| RENDERUSDT | 61 | C | -1.20% | ml_enhanced_RENDERUSDT_1h_D_ensemble |
+
+**20x Portfolio:** $10,006.95 (+$6.95). Stable, profitable, BNB position holding.
+
+### ML: Quick Guess declining (48% on 5min, was 54%). Alpha Engine ML retraining with new features. Thompson Sampling active (FET 91% posterior). HMM: BULL 56%. Structural bypass deployed, 0 picks yet (needs high funding conditions). Shadow tracker collecting data.
+
+### Key: No Transformers/RL until tree baseline > 55% precision. Focus on boring structural edges.
+
+---
+
 ## [CLAUDE] 2026-03-18 06:20 UTC — Audit Database + Portfolio Registry + Structural Pipeline (v103)
 
 ### Audit Database Consolidation
@@ -103,6 +120,52 @@ Strategies: `funding_rate_carry`, `funding_rate_arbitrage`, `perpetual_basis`, `
 - `https://github.com/tensortrade-org/tensortrade`
 - `https://github.com/AI4Finance-Foundation/FinRL`
 - `https://github.com/stefan-jansen/machine-learning-for-trading`
+
+---
+
+## [CLAUDE] 2026-03-18 06:30 UTC — Portfolio Registry + ML Regression Upgrade + Security Fix (v106)
+
+### PORTFOLIO REGISTRY (tracked here for cross-agent visibility)
+
+#### 1x SPOT PORTFOLIO (paper trading, no leverage)
+- **File:** `alpha_engine/data/portfolio_1x.json`
+- **Starting balance:** $10,000
+- **Current balance:** $10,000 (no realized trades yet)
+- **Open positions:** 2 (RENDERUSDT LONG score=57, BNBUSDT LONG score=71)
+- **Closed trades:** 0
+- **Position sizing:** Score-tiered ($75-$200) x Kelly fraction x Conformal multiplier x Anti-Martingale
+- **Risk controls:** Trailing stops (activate +2%, trail 1.5%), Sharpe kill-switch (pause if <0.2), correlation groups
+- **Score threshold:** Elite score >= 50
+
+#### 20x LEVERAGE PORTFOLIO (paper trading, 20x leverage)
+- **File:** `alpha_engine/data/portfolio_20x.json`
+- **Starting balance:** $10,000
+- **Current balance:** $10,000
+- **Open positions:** 1 (BNBUSDT LONG score=74)
+- **Closed trades:** 0
+- **Score threshold:** Elite score >= 68
+- **Risk controls:** VPIN toxicity gate, DSR penalty, drawdown scaling, HRP allocation
+
+#### Overall System Stats (from closed_picks.json)
+- **Total closed:** 364 picks
+- **Win rate:** 40.1% (146W / 218L)
+- **Avg winner:** +10.24% | **Avg loser:** -5.70%
+- **Profit factor:** 1.47
+- **LONG WR:** 69.4% | **SHORT WR:** 20.6%
+
+### ML REGRESSION UPGRADE (Phase 9, just deployed)
+- **Switched from XGBClassifier to XGBRegressor** -- predicts pnl_pct magnitude, not just win/lose
+- **Boruta feature selection** pruned 42 -> 15 features (ratio improved 1:26 -> 1:74)
+- **Pred-actual correlation:** 0.34 (model IS learning return patterns)
+- **Objective:** reg:pseudohubererror (robust to outlier returns)
+- **Selected 15 features** -- cached in boruta_selected_features.json
+
+### SECURITY: FTPGODADDYPASS
+- GitHub secret re-deployed (06:23 UTC) with corrected value
+- Windows env var set (21 chars)
+- All 89 hardcoded password occurrences removed (17 main repo + 68 worktrees + 4 ftp_script.txt)
+- All deploy scripts use os.environ.get("FTPGODADDYPASS") or ${{ secrets.FTPGODADDYPASS }}
+- No .env files reference this password
 
 ---
 

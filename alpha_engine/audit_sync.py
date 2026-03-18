@@ -233,7 +233,7 @@ CREATE TABLE IF NOT EXISTS ml_performance (
 );
 
 CREATE INDEX IF NOT EXISTS idx_snap_system ON portfolio_snapshots(system);
-CREATE INDEX IF NOT EXISTS idx_snap_ts ON portfolio_snapshots(timestamp);
+CREATE INDEX IF NOT EXISTS idx_snap_ts ON portfolio_snapshots(timestamp_utc);
 CREATE INDEX IF NOT EXISTS idx_trade_system ON trade_log(system);
 CREATE INDEX IF NOT EXISTS idx_trade_symbol ON trade_log(symbol);
 CREATE INDEX IF NOT EXISTS idx_ml_ts ON ml_performance(timestamp);
