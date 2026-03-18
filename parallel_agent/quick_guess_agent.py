@@ -1,0 +1,772 @@
+"""
+Quick Guess ML Agent — Production v2.0
+=======================================
+Fetches REAL 1-minute candle data from Binance (3-mirror failover),
+builds rich technical features, makes directional predictions across
+multiple horizons, tracks outcomes, and retrains from actual results.
+
+Persists model state + prediction history to parallel_agent/data/.
+"""
+
+import json
+import os
+import pickle
+import threading
+import time
+import traceback
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import GradientBoostingClassifier
+from sklearn.preprocessing import StandardScaler
+
+# ---------------------------------------------------------------------------
+# Configuration
+# ---------------------------------------------------------------------------
+
+SYMBOLS = [
+    'BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT',
+    'DOGEUSDT', 'ADAUSDT', 'AVAXUSDT', 'LINKUSDT', 'NEARUSDT',
+    'DOTUSDT', 'MATICUSDT', 'FETUSDT', 'RENDERUSDT', 'SUIUSDT',
+]
+
+HORIZONS = [5, 15, 60, 240]  # minutes — research: 1m/3m are noise (precision 0.05-0.09)
+
+DATA_DIR = Path(__file__).resolve().parent / 'data'
+HISTORY_FILE = DATA_DIR / 'guess_history.json'
+MODEL_FILE = DATA_DIR / 'guess_models.pkl'
+STATS_FILE = DATA_DIR / 'guess_stats.json'
+
+RETRAIN_INTERVAL = 20 * 60   # 20 minutes
+PREDICT_INTERVAL = 60        # 1 minute
+MIN_SAMPLES_TRAIN = 30       # minimum outcome rows before training
+
+# ---------------------------------------------------------------------------
+# Binance data fetcher — 3-mirror failover (per API Failover Rule)
+# ---------------------------------------------------------------------------
+
+def fetch_klines(symbol: str, interval: str = '1m', limit: int = 200) -> pd.DataFrame | None:
+    """Fetch real candles from Binance with 3-mirror failover."""
+    urls = [
+        f'https://api.binance.com/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}',
+        f'https://api1.binance.com/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}',
+        f'https://api4.binance.com/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}',
+    ]
+    for url in urls:
+        try:
+            req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+            raw = urllib.request.urlopen(req, timeout=10).read()
+            data = json.loads(raw)
+            if not data:
+                continue
+            df = pd.DataFrame(data, columns=[
+                'ts', 'open', 'high', 'low', 'close', 'vol',
+                'close_ts', 'quote_vol', 'trades', 'taker_buy_vol',
+                'taker_buy_quote', 'ignore',
+            ])
+            for c in ['open', 'high', 'low', 'close', 'vol', 'quote_vol',
+                       'taker_buy_vol', 'taker_buy_quote']:
+                df[c] = df[c].astype(float)
+            df['trades'] = df['trades'].astype(int)
+            df['ts'] = pd.to_datetime(df['ts'], unit='ms')
+            return df
+        except Exception:
+            continue
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Technical indicator helpers
+# ---------------------------------------------------------------------------
+
+def _rsi(series: pd.Series, period: int = 14) -> pd.Series:
+    delta = series.diff()
+    gain = delta.clip(lower=0)
+    loss = -delta.clip(upper=0)
+    avg_gain = gain.ewm(alpha=1 / period, min_periods=period).mean()
+    avg_loss = loss.ewm(alpha=1 / period, min_periods=period).mean()
+    rs = avg_gain / avg_loss.replace(0, np.nan)
+    return 100 - (100 / (1 + rs))
+
+
+def _sma(series: pd.Series, period: int) -> pd.Series:
+    return series.rolling(period, min_periods=1).mean()
+
+
+def _atr(high: pd.Series, low: pd.Series, close: pd.Series, period: int = 14) -> pd.Series:
+    prev_close = close.shift(1)
+    tr = pd.concat([
+        high - low,
+        (high - prev_close).abs(),
+        (low - prev_close).abs(),
+    ], axis=1).max(axis=1)
+    return tr.rolling(period, min_periods=1).mean()
+
+
+# ---------------------------------------------------------------------------
+# Rich feature engineering
+# ---------------------------------------------------------------------------
+
+def build_features(df: pd.DataFrame) -> pd.DataFrame:
+    """Build a rich feature matrix from OHLCV candle data.
+
+    Returns a DataFrame with one row per candle (NaN-filled rows at the start
+    where lookback is insufficient).
+    """
+    c = df['close']
+    h = df['high']
+    l = df['low']
+    v = df['vol']
+
+    feat = pd.DataFrame(index=df.index)
+
+    # Returns over various lookbacks
+    for lb in [1, 3, 5, 10, 15, 20]:
+        feat[f'ret_{lb}m'] = c.pct_change(lb)
+
+    # RSI(14) on 1m close
+    feat['rsi_14'] = _rsi(c, 14)
+
+    # Bollinger Band position: (close - midband) / bandwidth
+    bb_mid = _sma(c, 20)
+    bb_std = c.rolling(20, min_periods=1).std()
+    bb_upper = bb_mid + 2 * bb_std
+    bb_lower = bb_mid - 2 * bb_std
+    bb_width = (bb_upper - bb_lower).replace(0, np.nan)
+    feat['bb_pos'] = (c - bb_lower) / bb_width
+
+    # Volume ratio: current volume / 20-period average volume
+    vol_avg = _sma(v, 20).replace(0, np.nan)
+    feat['vol_ratio'] = v / vol_avg
+
+    # VWAP distance: (close - VWAP) / close
+    cumvol = v.cumsum()
+    cum_pv = (c * v).cumsum()
+    vwap = cum_pv / cumvol.replace(0, np.nan)
+    feat['vwap_dist'] = (c - vwap) / c.replace(0, np.nan)
+
+    # Candle body ratio: (close-open)/(high-low), captures bullish/bearish
+    body = df['close'] - df['open']
+    hl_range = (h - l).replace(0, np.nan)
+    feat['body_ratio'] = body / hl_range
+
+    # High-low range vs ATR(14)
+    atr_14 = _atr(h, l, c, 14).replace(0, np.nan)
+    feat['range_vs_atr'] = (h - l) / atr_14
+
+    # Momentum: close vs close[5]
+    feat['momentum_5'] = c - c.shift(5)
+
+    # Trend: close distance from SMA(20) and SMA(50)
+    sma20 = _sma(c, 20).replace(0, np.nan)
+    sma50 = _sma(c, 50).replace(0, np.nan)
+    feat['dist_sma20'] = (c - sma20) / sma20
+    feat['dist_sma50'] = (c - sma50) / sma50
+
+    # ATR value (needed for TP/SL calculations downstream)
+    feat['atr'] = atr_14
+
+    # Fill any remaining NaN with 0 so the model can ingest all rows
+    feat = feat.fillna(0)
+    return feat
+
+
+# ---------------------------------------------------------------------------
+# TP/SL calculator
+# ---------------------------------------------------------------------------
+
+TP_MULTIPLIERS = [0.5, 1.0, 1.5]
+SL_MULTIPLIERS = [0.3, 0.5, 1.0]
+
+
+def compute_tp_sl(current_price: float, atr: float, direction: str):
+    """Return list of (tp, sl) combos for a given direction and ATR."""
+    combos = []
+    for tp_m in TP_MULTIPLIERS:
+        for sl_m in SL_MULTIPLIERS:
+            if direction == 'UP':
+                tp = current_price + tp_m * atr
+                sl = current_price - sl_m * atr
+            else:
+                tp = current_price - tp_m * atr
+                sl = current_price + sl_m * atr
+            combos.append({
+                'tp_mult': tp_m, 'sl_mult': sl_m,
+                'tp': round(tp, 6), 'sl': round(sl, 6),
+            })
+    return combos
+
+
+# ---------------------------------------------------------------------------
+# Core agent
+# ---------------------------------------------------------------------------
+
+class QuickGuessAgent:
+    """Production quick-guess ML agent.
+
+    - Fetches real Binance 1m candles (3-mirror failover)
+    - Builds 18+ technical features per candle
+    - Predicts direction for 1m, 3m, 5m, 15m, 20m horizons
+    - Tracks every prediction, resolves against actual price
+    - Retrains GradientBoosting models every 20 minutes from real outcomes
+    - Computes TP/SL combos per prediction
+    - Persists models + history to disk
+    """
+
+    def __init__(self, symbols=None, horizons=None):
+        self.symbols = symbols or SYMBOLS
+        self.horizons = horizons or HORIZONS
+        self.lock = threading.Lock()
+
+        # Models & scalers: {symbol: {horizon: model/scaler}}
+        self.models: dict = {}
+        self.scalers: dict = {}
+        self._init_models()
+
+        # Prediction history (list of dicts)
+        self.history: list = []
+
+        # Accuracy stats cache
+        self.stats: dict = {
+            'overall': {'correct': 0, 'total': 0},
+            'by_symbol': {},
+            'by_horizon': {},
+            'tp_sl_wins': {},
+        }
+
+        # Price cache for outcome resolution
+        self._price_cache: dict = {}  # {symbol: (timestamp, price)}
+
+        # Ensure data dir
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+        # Load persisted state
+        self._load_state()
+
+    # ------------------------------------------------------------------
+    # Initialization helpers
+    # ------------------------------------------------------------------
+
+    def _init_models(self):
+        for sym in self.symbols:
+            self.models[sym] = {}
+            self.scalers[sym] = {}
+            for h in self.horizons:
+                self.models[sym][h] = GradientBoostingClassifier(
+                    n_estimators=50, max_depth=3, learning_rate=0.1,
+                    subsample=0.8, random_state=42,
+                )
+                self.scalers[sym][h] = StandardScaler()
+
+    def _load_state(self):
+        """Load persisted history and models from disk."""
+        if HISTORY_FILE.exists():
+            try:
+                with open(HISTORY_FILE, 'r') as f:
+                    self.history = json.load(f)
+                print(f"[QuickGuess] Loaded {len(self.history)} history entries")
+            except Exception:
+                self.history = []
+
+        if MODEL_FILE.exists():
+            try:
+                with open(MODEL_FILE, 'rb') as f:
+                    saved = pickle.load(f)
+                self.models = saved.get('models', self.models)
+                self.scalers = saved.get('scalers', self.scalers)
+                print("[QuickGuess] Loaded persisted models")
+            except Exception:
+                print("[QuickGuess] Could not load models, starting fresh")
+
+        if STATS_FILE.exists():
+            try:
+                with open(STATS_FILE, 'r') as f:
+                    self.stats = json.load(f)
+            except Exception:
+                pass
+
+    def _save_state(self):
+        """Persist history, models, and stats to disk."""
+        try:
+            with open(HISTORY_FILE, 'w') as f:
+                json.dump(self.history[-5000:], f, indent=1)  # keep last 5000
+
+            with open(MODEL_FILE, 'wb') as f:
+                pickle.dump({'models': self.models, 'scalers': self.scalers}, f)
+
+            with open(STATS_FILE, 'w') as f:
+                json.dump(self.stats, f, indent=1)
+        except Exception as e:
+            print(f"[QuickGuess] Save error: {e}")
+
+    # ------------------------------------------------------------------
+    # Data & features
+    # ------------------------------------------------------------------
+
+    def _get_candles(self, symbol: str, limit: int = 200) -> pd.DataFrame | None:
+        """Fetch candles with caching awareness."""
+        return fetch_klines(symbol, '1m', limit)
+
+    def _get_current_price(self, symbol: str) -> float | None:
+        """Get the latest close price for a symbol."""
+        df = self._get_candles(symbol, limit=2)
+        if df is not None and len(df) > 0:
+            price = float(df['close'].iloc[-1])
+            self._price_cache[symbol] = (
+                datetime.now(timezone.utc).isoformat(), price
+            )
+            return price
+        return None
+
+    # ------------------------------------------------------------------
+    # Training
+    # ------------------------------------------------------------------
+
+    def train(self):
+        """Train models using real candle data + historical outcomes."""
+        print(f"\n[QuickGuess] Training at {datetime.now(timezone.utc).strftime('%H:%M:%S')} UTC")
+
+        for symbol in self.symbols:
+            df = self._get_candles(symbol, limit=200)
+            if df is None or len(df) < 60:
+                print(f"  {symbol}: insufficient data, skipping")
+                continue
+
+            features = build_features(df)
+            close = df['close'].values
+
+            for h in self.horizons:
+                # Target: 1 if close[i+h] > close[i], else 0
+                target = (pd.Series(close).shift(-h) > pd.Series(close)).astype(int)
+
+                # Drop rows where target is NaN (last h rows)
+                valid = ~target.isna()
+                # Also ensure we have enough lookback for features
+                valid_idx = valid & (features.index >= 50)
+                if valid_idx.sum() < MIN_SAMPLES_TRAIN:
+                    continue
+
+                feat_cols = [c for c in features.columns if c != 'atr']
+                X = features.loc[valid_idx, feat_cols].values
+                y = target[valid_idx].values.astype(int)
+
+                try:
+                    scaler = StandardScaler()
+                    X_scaled = scaler.fit_transform(X)
+
+                    model = GradientBoostingClassifier(
+                        n_estimators=50, max_depth=3, learning_rate=0.1,
+                        subsample=0.8, random_state=42,
+                    )
+                    model.fit(X_scaled, y)
+
+                    with self.lock:
+                        self.models[symbol][h] = model
+                        self.scalers[symbol][h] = scaler
+                except Exception as e:
+                    print(f"  {symbol} +{h}m train error: {e}")
+
+        # Also retrain from outcome history if we have enough resolved picks
+        self._retrain_from_outcomes()
+        self._save_state()
+        print("[QuickGuess] Training complete\n")
+
+    def _retrain_from_outcomes(self):
+        """Augment training with resolved outcome data."""
+        resolved = [h for h in self.history if h.get('resolved')]
+        if len(resolved) < MIN_SAMPLES_TRAIN:
+            return
+
+        print(f"  Retraining from {len(resolved)} resolved outcomes")
+
+        # Group by symbol+horizon
+        groups: dict = {}
+        for entry in resolved:
+            key = (entry['symbol'], entry['horizon'])
+            groups.setdefault(key, []).append(entry)
+
+        for (symbol, horizon), entries in groups.items():
+            if len(entries) < 10:
+                continue
+            if symbol not in self.models:
+                continue
+
+            try:
+                X_rows = []
+                y_rows = []
+                for e in entries:
+                    if 'features' in e:
+                        X_rows.append(e['features'])
+                        y_rows.append(1 if e.get('actual_direction') == 'UP' else 0)
+
+                if len(X_rows) < 10:
+                    continue
+
+                X = np.array(X_rows)
+                y = np.array(y_rows)
+
+                scaler = StandardScaler()
+                X_scaled = scaler.fit_transform(X)
+
+                model = GradientBoostingClassifier(
+                    n_estimators=50, max_depth=3, learning_rate=0.1,
+                    subsample=0.8, random_state=42,
+                )
+                model.fit(X_scaled, y)
+
+                with self.lock:
+                    self.models[symbol][horizon] = model
+                    self.scalers[symbol][horizon] = scaler
+            except Exception:
+                pass
+
+    # ------------------------------------------------------------------
+    # Prediction
+    # ------------------------------------------------------------------
+
+    def predict_all(self) -> list[dict]:
+        """Run predictions for all symbols and horizons. Returns list of prediction dicts."""
+        results = []
+        now_utc = datetime.now(timezone.utc)
+
+        for symbol in self.symbols:
+            df = self._get_candles(symbol, limit=200)
+            if df is None or len(df) < 60:
+                continue
+
+            features = build_features(df)
+            feat_cols = [c for c in features.columns if c != 'atr']
+            last_feat = features[feat_cols].iloc[-1:].values
+            last_atr = float(features['atr'].iloc[-1])
+            current_price = float(df['close'].iloc[-1])
+
+            for h in self.horizons:
+                try:
+                    with self.lock:
+                        scaler = self.scalers[symbol].get(h)
+                        model = self.models[symbol].get(h)
+
+                    if scaler is None or model is None:
+                        continue
+
+                    # Check if model has been fitted
+                    if not hasattr(model, 'classes_'):
+                        continue
+
+                    X_scaled = scaler.transform(last_feat)
+                    prob_up = float(model.predict_proba(X_scaled)[0, 1])
+                    direction = 'UP' if prob_up >= 0.5 else 'DOWN'
+                    confidence = max(prob_up, 1 - prob_up)
+
+                    # TP/SL combos
+                    tp_sl = compute_tp_sl(current_price, last_atr, direction)
+
+                    entry = {
+                        'symbol': symbol,
+                        'horizon': h,
+                        'timestamp': now_utc.isoformat(),
+                        'resolve_at': (
+                            now_utc.timestamp() + h * 60
+                        ),
+                        'price_at_prediction': current_price,
+                        'direction': direction,
+                        'prob_up': round(prob_up, 4),
+                        'confidence': round(confidence, 4),
+                        'atr': round(last_atr, 6),
+                        'tp_sl': tp_sl,
+                        'features': last_feat[0].tolist(),
+                        'resolved': False,
+                        'actual_price': None,
+                        'actual_direction': None,
+                        'correct': None,
+                    }
+                    results.append(entry)
+
+                except Exception:
+                    continue
+
+        # Store predictions
+        with self.lock:
+            self.history.extend(results)
+
+        return results
+
+    # ------------------------------------------------------------------
+    # Outcome resolution
+    # ------------------------------------------------------------------
+
+    def resolve_outcomes(self):
+        """Check predictions whose horizon has passed and record actual outcomes."""
+        now_ts = datetime.now(timezone.utc).timestamp()
+        resolved_count = 0
+
+        # Collect symbols we need prices for
+        symbols_needed = set()
+        for entry in self.history:
+            if not entry.get('resolved') and entry.get('resolve_at', 0) <= now_ts:
+                symbols_needed.add(entry['symbol'])
+
+        # Fetch current prices for needed symbols
+        current_prices: dict = {}
+        for sym in symbols_needed:
+            p = self._get_current_price(sym)
+            if p is not None:
+                current_prices[sym] = p
+
+        # Resolve
+        with self.lock:
+            for entry in self.history:
+                if entry.get('resolved'):
+                    continue
+                if entry.get('resolve_at', float('inf')) > now_ts:
+                    continue
+
+                sym = entry['symbol']
+                if sym not in current_prices:
+                    continue
+
+                actual_price = current_prices[sym]
+                pred_price = entry['price_at_prediction']
+                actual_dir = 'UP' if actual_price > pred_price else 'DOWN'
+                correct = (entry['direction'] == actual_dir)
+                actual_change_pct = ((actual_price - pred_price) / pred_price) * 100
+
+                entry['resolved'] = True
+                entry['actual_price'] = actual_price
+                entry['actual_direction'] = actual_dir
+                entry['actual_change_pct'] = round(actual_change_pct, 4)
+                entry['correct'] = correct
+
+                # Evaluate TP/SL combos
+                for combo in entry.get('tp_sl', []):
+                    if entry['direction'] == 'UP':
+                        hit_tp = actual_price >= combo['tp']
+                        hit_sl = actual_price <= combo['sl']
+                    else:
+                        hit_tp = actual_price <= combo['tp']
+                        hit_sl = actual_price >= combo['sl']
+                    combo['hit_tp'] = hit_tp
+                    combo['hit_sl'] = hit_sl
+                    combo['won'] = hit_tp and not hit_sl
+
+                    # Track TP/SL stats
+                    key = f"{combo['tp_mult']}x/{combo['sl_mult']}x"
+                    if key not in self.stats['tp_sl_wins']:
+                        self.stats['tp_sl_wins'][key] = {'wins': 0, 'total': 0}
+                    self.stats['tp_sl_wins'][key]['total'] += 1
+                    if combo['won']:
+                        self.stats['tp_sl_wins'][key]['wins'] += 1
+
+                # Update accuracy stats
+                self.stats['overall']['total'] += 1
+                if correct:
+                    self.stats['overall']['correct'] += 1
+
+                sym_stats = self.stats.setdefault('by_symbol', {})
+                if sym not in sym_stats:
+                    sym_stats[sym] = {'correct': 0, 'total': 0}
+                sym_stats[sym]['total'] += 1
+                if correct:
+                    sym_stats[sym]['correct'] += 1
+
+                h_key = str(entry['horizon'])
+                h_stats = self.stats.setdefault('by_horizon', {})
+                if h_key not in h_stats:
+                    h_stats[h_key] = {'correct': 0, 'total': 0}
+                h_stats[h_key]['total'] += 1
+                if correct:
+                    h_stats[h_key]['correct'] += 1
+
+                resolved_count += 1
+
+                # Log individual outcome
+                arrow = 'UP' if correct else 'WRONG'
+                conf_pct = int(entry['confidence'] * 100)
+                print(
+                    f"  {sym} +{entry['horizon']}m: "
+                    f"predicted {entry['direction']} {conf_pct}% -> "
+                    f"{'CORRECT' if correct else 'WRONG'} "
+                    f"(actual {actual_change_pct:+.4f}%)"
+                )
+
+        if resolved_count > 0:
+            print(f"[QuickGuess] Resolved {resolved_count} predictions")
+            self._save_state()
+
+    # ------------------------------------------------------------------
+    # Summary report
+    # ------------------------------------------------------------------
+
+    def print_report(self, predictions: list[dict]):
+        """Print the formatted summary report."""
+        now_str = datetime.now(timezone.utc).strftime('%H:%M UTC')
+        ov = self.stats['overall']
+        total = ov.get('total', 0)
+        acc = (ov['correct'] / total * 100) if total > 0 else 0.0
+
+        print(f"\nQUICK GUESS REPORT ({now_str})")
+        print('-' * 60)
+
+        # Build prediction table
+        # Group predictions by symbol
+        sym_preds: dict = {}
+        for p in predictions:
+            sym_preds.setdefault(p['symbol'], {})[p['horizon']] = p
+
+        header = f"{'Symbol':<12}"
+        for h in self.horizons:
+            header += f"  {h}m".rjust(6)
+        header += "  | Accuracy"
+        print(header)
+
+        for sym in self.symbols:
+            if sym not in sym_preds:
+                continue
+            row = f"{sym:<12}"
+            for h in self.horizons:
+                p = sym_preds.get(sym, {}).get(h)
+                if p:
+                    arrow = 'UP+' if p['direction'] == 'UP' else 'DN-'
+                    row += f"  {arrow}".rjust(6)
+                else:
+                    row += "   ---"
+            # Symbol accuracy
+            s_stats = self.stats.get('by_symbol', {}).get(sym, {})
+            s_total = s_stats.get('total', 0)
+            if s_total > 0:
+                s_acc = s_stats['correct'] / s_total * 100
+                row += f"  | {s_acc:.0f}%"
+            else:
+                row += "  |  --"
+            print(row)
+
+        print('-' * 60)
+        print(f"Overall accuracy: {acc:.1f}% ({total} predictions, target: >55%)")
+
+        # Best horizon
+        best_h = None
+        best_h_acc = 0
+        for h_key, h_stats in self.stats.get('by_horizon', {}).items():
+            if h_stats['total'] > 0:
+                h_acc = h_stats['correct'] / h_stats['total'] * 100
+                if h_acc > best_h_acc:
+                    best_h_acc = h_acc
+                    best_h = h_key
+        if best_h:
+            print(f"Best horizon: {best_h}m ({best_h_acc:.0f}% accuracy)")
+
+        # Best symbol
+        best_sym = None
+        best_sym_acc = 0
+        for sym, s_stats in self.stats.get('by_symbol', {}).items():
+            if s_stats['total'] > 0:
+                s_acc = s_stats['correct'] / s_stats['total'] * 100
+                if s_acc > best_sym_acc:
+                    best_sym_acc = s_acc
+                    best_sym = sym
+        if best_sym:
+            print(f"Best symbol: {best_sym} ({best_sym_acc:.0f}% accuracy)")
+
+        # Best TP/SL combo
+        best_tpsl = None
+        best_tpsl_wr = 0
+        for key, ts_stats in self.stats.get('tp_sl_wins', {}).items():
+            if ts_stats['total'] >= 5:
+                wr = ts_stats['wins'] / ts_stats['total'] * 100
+                if wr > best_tpsl_wr:
+                    best_tpsl_wr = wr
+                    best_tpsl = key
+        if best_tpsl:
+            print(f"Best TP/SL: {best_tpsl} ({best_tpsl_wr:.0f}% win rate)")
+
+        print()
+
+    # ------------------------------------------------------------------
+    # Main loops
+    # ------------------------------------------------------------------
+
+    def _training_loop(self):
+        """Background thread: train models every 20 minutes."""
+        while True:
+            try:
+                self.train()
+            except Exception as e:
+                print(f"[QuickGuess] Training error: {e}")
+                traceback.print_exc()
+            time.sleep(RETRAIN_INTERVAL)
+
+    def _prediction_loop(self):
+        """Background thread: predict every minute, resolve outcomes."""
+        # Wait a short moment for initial training to complete
+        time.sleep(5)
+        cycle = 0
+        while True:
+            try:
+                # Resolve any pending outcomes first
+                self.resolve_outcomes()
+
+                # Make new predictions
+                predictions = self.predict_all()
+
+                # Print report every 20 cycles (~20 minutes) or on first cycle
+                if cycle % 20 == 0 and predictions:
+                    self.print_report(predictions)
+                else:
+                    now_str = datetime.now(timezone.utc).strftime('%H:%M:%S')
+                    n_pred = len(predictions)
+                    total = self.stats['overall'].get('total', 0)
+                    correct = self.stats['overall'].get('correct', 0)
+                    acc = (correct / total * 100) if total > 0 else 0
+                    print(
+                        f"[QuickGuess {now_str}] "
+                        f"{n_pred} predictions | "
+                        f"lifetime: {correct}/{total} ({acc:.1f}%)"
+                    )
+
+                cycle += 1
+            except Exception as e:
+                print(f"[QuickGuess] Prediction error: {e}")
+                traceback.print_exc()
+            time.sleep(PREDICT_INTERVAL)
+
+    def start(self):
+        """Start the agent: training + prediction loops in background threads."""
+        print("[QuickGuess] Starting production agent v2.0")
+        print(f"  Symbols: {len(self.symbols)} | Horizons: {self.horizons}")
+        print(f"  History: {len(self.history)} entries loaded")
+        print(f"  Data dir: {DATA_DIR}")
+
+        training_thread = threading.Thread(
+            target=self._training_loop, daemon=True, name='QuickGuess-Train'
+        )
+        prediction_thread = threading.Thread(
+            target=self._prediction_loop, daemon=True, name='QuickGuess-Predict'
+        )
+
+        training_thread.start()
+        prediction_thread.start()
+
+        return training_thread, prediction_thread
+
+    def start_blocking(self):
+        """Start the agent and block the main thread (for standalone use)."""
+        self.start()
+        try:
+            while True:
+                time.sleep(3600)
+        except KeyboardInterrupt:
+            print("\n[QuickGuess] Shutting down, saving state...")
+            self._save_state()
+            print("[QuickGuess] Done.")
+
+
+# ---------------------------------------------------------------------------
+# CLI entry point
+# ---------------------------------------------------------------------------
+
+if __name__ == '__main__':
+    agent = QuickGuessAgent()
+    agent.start_blocking()
