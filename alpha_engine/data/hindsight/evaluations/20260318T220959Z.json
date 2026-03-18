@@ -1,0 +1,371 @@
+{
+  "snapshot_id": "20260318T220959Z",
+  "snapshot_created_at": "2026-03-18T22:09:59.565434+00:00",
+  "evaluated_at": "2026-03-18T23:10:16.107774+00:00",
+  "elapsed_minutes": 60.3,
+  "top_k": 10,
+  "candidate_count": 3,
+  "universe_size": 128,
+  "our_top_symbols": [
+    "FETUSDT",
+    "TRXUSDT",
+    "UNIUSDT"
+  ],
+  "true_top_symbols": [
+    "ENJUSDT",
+    "DEGOUSDT",
+    "BARDUSDT",
+    "OPNUSDT",
+    "THEUSDT",
+    "COSUSDT",
+    "YFIUSDT",
+    "ZAMAUSDT",
+    "VANRYUSDT",
+    "ROBOUSDT"
+  ],
+  "metrics": {
+    "overlap_symbols": [],
+    "overlap_count": 0,
+    "precision_at_k": 0.0,
+    "recall_at_k": 0.0,
+    "winner_capture_pct": 0.0,
+    "our_avg_forward_return_pct": 0.2111,
+    "true_avg_forward_return_pct": 3.8726,
+    "best_true_symbol": "ENJUSDT",
+    "best_true_return_pct": 8.3004
+  },
+  "our_pick_review": [
+    {
+      "symbol": "FETUSDT",
+      "rank": 1,
+      "score": 80.0,
+      "strategy": "ml_enhanced_FETUSDT_1d_B_lightgbm",
+      "forward_return_pct": 0.5462,
+      "was_true_top": false
+    },
+    {
+      "symbol": "TRXUSDT",
+      "rank": 2,
+      "score": 51.0,
+      "strategy": "autocorrelation_exploiter",
+      "forward_return_pct": 0.0329,
+      "was_true_top": false
+    },
+    {
+      "symbol": "UNIUSDT",
+      "rank": 3,
+      "score": 37.0,
+      "strategy": "cyclic_momentum_stack",
+      "forward_return_pct": 0.0543,
+      "was_true_top": false
+    }
+  ],
+  "misses": [
+    {
+      "symbol": "ENJUSDT",
+      "forward_return_pct": 8.3004,
+      "reason": "out_of_static_universe",
+      "quote_volume_snapshot": 21487029.26,
+      "change_24h_snapshot_pct": 11.29
+    },
+    {
+      "symbol": "DEGOUSDT",
+      "forward_return_pct": 7.4286,
+      "reason": "out_of_static_universe",
+      "quote_volume_snapshot": 10779031.85,
+      "change_24h_snapshot_pct": 3.653
+    },
+    {
+      "symbol": "BARDUSDT",
+      "forward_return_pct": 5.4413,
+      "reason": "out_of_static_universe",
+      "quote_volume_snapshot": 32785557.56,
+      "change_24h_snapshot_pct": -37.594
+    },
+    {
+      "symbol": "OPNUSDT",
+      "forward_return_pct": 4.8141,
+      "reason": "out_of_static_universe",
+      "quote_volume_snapshot": 188691113.8,
+      "change_24h_snapshot_pct": -13.944
+    },
+    {
+      "symbol": "THEUSDT",
+      "forward_return_pct": 4.5977,
+      "reason": "out_of_static_universe",
+      "quote_volume_snapshot": 5424152.71,
+      "change_24h_snapshot_pct": -13.861
+    },
+    {
+      "symbol": "COSUSDT",
+      "forward_return_pct": 2.0594,
+      "reason": "out_of_static_universe",
+      "quote_volume_snapshot": 12237056.53,
+      "change_24h_snapshot_pct": 10.509
+    },
+    {
+      "symbol": "YFIUSDT",
+      "forward_return_pct": 1.6496,
+      "reason": "no_long_signal",
+      "quote_volume_snapshot": 743159.18,
+      "change_24h_snapshot_pct": -0.219
+    },
+    {
+      "symbol": "ZAMAUSDT",
+      "forward_return_pct": 1.5199,
+      "reason": "out_of_static_universe",
+      "quote_volume_snapshot": 7577945.57,
+      "change_24h_snapshot_pct": -2.527
+    },
+    {
+      "symbol": "VANRYUSDT",
+      "forward_return_pct": 1.5021,
+      "reason": "out_of_static_universe",
+      "quote_volume_snapshot": 8724301.86,
+      "change_24h_snapshot_pct": -6.986
+    },
+    {
+      "symbol": "ROBOUSDT",
+      "forward_return_pct": 1.4128,
+      "reason": "out_of_static_universe",
+      "quote_volume_snapshot": 37549273.45,
+      "change_24h_snapshot_pct": -15.27
+    }
+  ],
+  "miss_reason_counts": {
+    "out_of_static_universe": 9,
+    "no_long_signal": 1
+  },
+  "true_top_case_studies": [
+    {
+      "symbol": "ENJUSDT",
+      "forward_return_pct": 8.3004,
+      "snapshot_price": 0.02277,
+      "current_price": 0.02466,
+      "quote_volume_snapshot": 21487029.26,
+      "change_24h_snapshot_pct": 11.29,
+      "was_in_our_top_k": false,
+      "miss_reason": "out_of_static_universe",
+      "path_analysis": {
+        "bars": 13,
+        "interval": "5m",
+        "atr_proxy": 0.00113333,
+        "snapshot_price": 0.02277,
+        "final_price": 0.02466,
+        "peak_price": 0.02727,
+        "snapshot_to_peak_pct": 19.7628,
+        "forward_return_pct": 8.3004,
+        "ideal_entry_price": 0.02262,
+        "early_pullback_entry_price": 0.02262,
+        "entry_improvement_pct": 0.6588,
+        "best_pre_peak_entry_pct": 0.6588,
+        "time_to_peak_min": 30.0,
+        "time_to_pullback_min": 5.0,
+        "best_arm_from_snapshot": {
+          "arm_index": 3,
+          "tp_mult": 3.0,
+          "sl_mult": 1.5,
+          "take_profit": 0.02617,
+          "stop_loss": 0.02107,
+          "outcome": "TP_HIT",
+          "realized_pnl_pct": 14.9319,
+          "exit_bar_index": 5
+        },
+        "best_arm_from_pullback": {
+          "arm_index": 3,
+          "tp_mult": 3.0,
+          "sl_mult": 1.5,
+          "take_profit": 0.02602,
+          "stop_loss": 0.02092,
+          "outcome": "TP_HIT",
+          "realized_pnl_pct": 15.0309,
+          "exit_bar_index": 5
+        }
+      }
+    },
+    {
+      "symbol": "DEGOUSDT",
+      "forward_return_pct": 7.4286,
+      "snapshot_price": 1.05,
+      "current_price": 1.128,
+      "quote_volume_snapshot": 10779031.85,
+      "change_24h_snapshot_pct": 3.653,
+      "was_in_our_top_k": false,
+      "miss_reason": "out_of_static_universe",
+      "path_analysis": {
+        "bars": 13,
+        "interval": "5m",
+        "atr_proxy": 0.02866667,
+        "snapshot_price": 1.05,
+        "final_price": 1.128,
+        "peak_price": 1.177,
+        "snapshot_to_peak_pct": 12.0952,
+        "forward_return_pct": 7.4286,
+        "ideal_entry_price": 1.036,
+        "early_pullback_entry_price": 1.036,
+        "entry_improvement_pct": 1.3333,
+        "best_pre_peak_entry_pct": 1.3333,
+        "time_to_peak_min": 20.0,
+        "time_to_pullback_min": 0.0,
+        "best_arm_from_snapshot": {
+          "arm_index": 3,
+          "tp_mult": 3.0,
+          "sl_mult": 1.5,
+          "take_profit": 1.136,
+          "stop_loss": 1.007,
+          "outcome": "TP_HIT",
+          "realized_pnl_pct": 8.1905,
+          "exit_bar_index": 3
+        },
+        "best_arm_from_pullback": {
+          "arm_index": 3,
+          "tp_mult": 3.0,
+          "sl_mult": 1.5,
+          "take_profit": 1.122,
+          "stop_loss": 0.993,
+          "outcome": "TP_HIT",
+          "realized_pnl_pct": 8.3012,
+          "exit_bar_index": 2
+        }
+      }
+    },
+    {
+      "symbol": "BARDUSDT",
+      "forward_return_pct": 5.4413,
+      "snapshot_price": 0.6708,
+      "current_price": 0.7073,
+      "quote_volume_snapshot": 32785557.56,
+      "change_24h_snapshot_pct": -37.594,
+      "was_in_our_top_k": false,
+      "miss_reason": "out_of_static_universe",
+      "path_analysis": {
+        "bars": 13,
+        "interval": "5m",
+        "atr_proxy": 0.01000833,
+        "snapshot_price": 0.6708,
+        "final_price": 0.7077,
+        "peak_price": 0.723,
+        "snapshot_to_peak_pct": 7.7818,
+        "forward_return_pct": 5.5009,
+        "ideal_entry_price": 0.6617,
+        "early_pullback_entry_price": 0.6665,
+        "entry_improvement_pct": 0.641,
+        "best_pre_peak_entry_pct": 1.3566,
+        "time_to_peak_min": 55.0,
+        "time_to_pullback_min": 5.0,
+        "best_arm_from_snapshot": {
+          "arm_index": 3,
+          "tp_mult": 3.0,
+          "sl_mult": 1.5,
+          "take_profit": 0.700825,
+          "stop_loss": 0.6557875,
+          "outcome": "TP_HIT",
+          "realized_pnl_pct": 4.476,
+          "exit_bar_index": 11
+        },
+        "best_arm_from_pullback": {
+          "arm_index": 3,
+          "tp_mult": 3.0,
+          "sl_mult": 1.5,
+          "take_profit": 0.696525,
+          "stop_loss": 0.6514875,
+          "outcome": "TP_HIT",
+          "realized_pnl_pct": 4.5049,
+          "exit_bar_index": 11
+        }
+      }
+    },
+    {
+      "symbol": "OPNUSDT",
+      "forward_return_pct": 4.8141,
+      "snapshot_price": 0.2555,
+      "current_price": 0.2678,
+      "quote_volume_snapshot": 188691113.8,
+      "change_24h_snapshot_pct": -13.944,
+      "was_in_our_top_k": false,
+      "miss_reason": "out_of_static_universe",
+      "path_analysis": {
+        "bars": 13,
+        "interval": "5m",
+        "atr_proxy": 0.00615,
+        "snapshot_price": 0.2555,
+        "final_price": 0.2678,
+        "peak_price": 0.2816,
+        "snapshot_to_peak_pct": 10.2153,
+        "forward_return_pct": 4.8141,
+        "ideal_entry_price": 0.2521,
+        "early_pullback_entry_price": 0.2521,
+        "entry_improvement_pct": 1.3307,
+        "best_pre_peak_entry_pct": 1.3307,
+        "time_to_peak_min": 40.0,
+        "time_to_pullback_min": 0.0,
+        "best_arm_from_snapshot": {
+          "arm_index": 3,
+          "tp_mult": 3.0,
+          "sl_mult": 1.5,
+          "take_profit": 0.27395,
+          "stop_loss": 0.246275,
+          "outcome": "TP_HIT",
+          "realized_pnl_pct": 7.2211,
+          "exit_bar_index": 4
+        },
+        "best_arm_from_pullback": {
+          "arm_index": 3,
+          "tp_mult": 3.0,
+          "sl_mult": 1.5,
+          "take_profit": 0.27055,
+          "stop_loss": 0.242875,
+          "outcome": "TP_HIT",
+          "realized_pnl_pct": 7.3185,
+          "exit_bar_index": 4
+        }
+      }
+    },
+    {
+      "symbol": "THEUSDT",
+      "forward_return_pct": 4.5977,
+      "snapshot_price": 0.1479,
+      "current_price": 0.1547,
+      "quote_volume_snapshot": 5424152.71,
+      "change_24h_snapshot_pct": -13.861,
+      "was_in_our_top_k": false,
+      "miss_reason": "out_of_static_universe",
+      "path_analysis": {
+        "bars": 13,
+        "interval": "5m",
+        "atr_proxy": 0.00183333,
+        "snapshot_price": 0.1479,
+        "final_price": 0.1548,
+        "peak_price": 0.156,
+        "snapshot_to_peak_pct": 5.4767,
+        "forward_return_pct": 4.6653,
+        "ideal_entry_price": 0.1474,
+        "early_pullback_entry_price": 0.1474,
+        "entry_improvement_pct": 0.3381,
+        "best_pre_peak_entry_pct": 0.3381,
+        "time_to_peak_min": 50.0,
+        "time_to_pullback_min": 0.0,
+        "best_arm_from_snapshot": {
+          "arm_index": 3,
+          "tp_mult": 3.0,
+          "sl_mult": 1.5,
+          "take_profit": 0.1534,
+          "stop_loss": 0.14515,
+          "outcome": "TP_HIT",
+          "realized_pnl_pct": 3.7187,
+          "exit_bar_index": 9
+        },
+        "best_arm_from_pullback": {
+          "arm_index": 3,
+          "tp_mult": 3.0,
+          "sl_mult": 1.5,
+          "take_profit": 0.1529,
+          "stop_loss": 0.14465,
+          "outcome": "TP_HIT",
+          "realized_pnl_pct": 3.7313,
+          "exit_bar_index": 9
+        }
+      }
+    }
+  ]
+}
