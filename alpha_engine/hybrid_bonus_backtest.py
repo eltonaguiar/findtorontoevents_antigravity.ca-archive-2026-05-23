@@ -38,7 +38,7 @@ def load_closed_trades():
                     "direction": p.get("direction", "BUY"),
                     "entry_price": float(p.get("entry_price", 0)),
                     "exit_price": float(p.get("exit_price", p.get("current_price", 0))),
-                    "pnl_pct": float(p.get("pnl_pct", 0)),
+                    "pnl_pct": float(float(p.get("pnl_pct", 0) or 0)),
                     "exit_reason": p.get("exit_reason", ""),
                     "source": "battleground",
                     "confidence": float(p.get("confidence", 0.5)),
@@ -57,9 +57,9 @@ def load_closed_trades():
                     "direction": p.get("direction", "LONG"),
                     "entry_price": float(p.get("entry_price", 0)),
                     "exit_price": float(p.get("current_price", 0)),
-                    "pnl_pct": float(p.get("unrealized_pnl_pct", p.get("pnl_pct", 0))) * 100
-                        if abs(float(p.get("unrealized_pnl_pct", p.get("pnl_pct", 0)))) < 1
-                        else float(p.get("unrealized_pnl_pct", p.get("pnl_pct", 0))),
+                    "pnl_pct": float(p.get("unrealized_pnl_pct", float(p.get("pnl_pct", 0) or 0))) * 100
+                        if abs(float(p.get("unrealized_pnl_pct", float(p.get("pnl_pct", 0) or 0)))) < 1
+                        else float(p.get("unrealized_pnl_pct", float(p.get("pnl_pct", 0) or 0))),
                     "exit_reason": p.get("status", ""),
                     "source": "alpha_engine",
                     "confidence": float(p.get("confidence", 0.5)),

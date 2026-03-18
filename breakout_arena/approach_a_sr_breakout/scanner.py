@@ -911,8 +911,8 @@ def compute_stats(closed_picks: list[dict], equity_curve: list[dict]) -> dict:
     wins = [p for p in closed_picks if p.get("result") == "WIN"]
     losses = [p for p in closed_picks if p.get("result") == "LOSS"]
 
-    win_pnls = [p.get("pnl_pct", 0) for p in wins]
-    loss_pnls = [p.get("pnl_pct", 0) for p in losses]
+    win_pnls = [float(p.get("pnl_pct", 0) or 0) for p in wins]
+    loss_pnls = [float(p.get("pnl_pct", 0) or 0) for p in losses]
 
     avg_win = np.mean(win_pnls) if win_pnls else 0.0
     avg_loss = abs(np.mean(loss_pnls)) if loss_pnls else 0.0
@@ -921,7 +921,7 @@ def compute_stats(closed_picks: list[dict], equity_curve: list[dict]) -> dict:
     total_losses = abs(sum(loss_pnls))
     profit_factor = total_wins / total_losses if total_losses > 0 else float("inf") if total_wins > 0 else 0.0
 
-    all_pnls = [p.get("pnl_pct", 0) for p in closed_picks]
+    all_pnls = [float(p.get("pnl_pct", 0) or 0) for p in closed_picks]
     expectancy = np.mean(all_pnls) if all_pnls else 0.0
 
     # Sharpe (annualized, assuming ~6 trades per day on 4h tf is wrong; use per-trade)

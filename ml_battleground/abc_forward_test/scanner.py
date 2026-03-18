@@ -702,11 +702,11 @@ def _approach_stats(picks: dict) -> dict:
     wins = [p for p in closed if p.get("status") == "won"]
     losses = [p for p in closed if p.get("status") == "lost"]
     total_closed = len(closed)
-    total_pnl = sum(p.get("pnl_pct", 0) for p in closed)
+    total_pnl = sum(float(p.get("pnl_pct", 0) or 0) for p in closed)
     wr = (len(wins) / total_closed * 100) if total_closed else 0
 
     # Simple Sharpe proxy from closed P&L
-    pnls = [p.get("pnl_pct", 0) for p in closed]
+    pnls = [float(p.get("pnl_pct", 0) or 0) for p in closed]
     if len(pnls) >= 2:
         sharpe = round(np.mean(pnls) / max(np.std(pnls), 1e-6), 2)
     else:

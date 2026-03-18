@@ -314,13 +314,13 @@ def update_performance(resolved_picks, all_picks):
     sl_hits = [p for p in history if p.get("sl_hit")]
     time_exits = [p for p in history if p.get("exit_reason") == "TIME_EXIT"]
 
-    pnls = [p.get("pnl_pct", 0) for p in history]
+    pnls = [float(p.get("pnl_pct", 0) or 0) for p in history]
     avg_pnl = sum(pnls) / len(pnls) if pnls else 0
     total_pnl = sum(pnls)
     win_rate = len(wins) / total_resolved * 100 if total_resolved > 0 else 0
 
-    avg_win = sum(p.get("pnl_pct", 0) for p in wins) / len(wins) if wins else 0
-    avg_loss = sum(p.get("pnl_pct", 0) for p in losses) / len(losses) if losses else 0
+    avg_win = sum(float(p.get("pnl_pct", 0) or 0) for p in wins) / len(wins) if wins else 0
+    avg_loss = sum(float(p.get("pnl_pct", 0) or 0) for p in losses) / len(losses) if losses else 0
     profit_factor = abs(avg_win * len(wins)) / abs(avg_loss * len(losses)) if losses and avg_loss != 0 else float("inf")
 
     # Sharpe-like ratio (annualized, assuming daily picks)
@@ -363,7 +363,7 @@ def update_performance(resolved_picks, all_picks):
     for conf_level in ["VERY HIGH", "HIGH", "MEDIUM", "LOW"]:
         conf_picks = [p for p in history if p.get("confidence") == conf_level]
         if conf_picks:
-            conf_pnls = [p.get("pnl_pct", 0) for p in conf_picks]
+            conf_pnls = [float(p.get("pnl_pct", 0) or 0) for p in conf_picks]
             conf_wins = [p for p in conf_picks if (p.get("pnl_pct") or 0) > 0]
             performance["by_confidence"][conf_level] = {
                 "count": len(conf_picks),
@@ -438,7 +438,7 @@ def send_exit_alerts(resolved_picks):
         "content": "**CLAUDE CODE — Pick Exits**",
         "embeds": [{
             "title": f"{len(resolved_picks)} Pick(s) Resolved",
-            "color": 0xff4444 if any(p.get("pnl_pct", 0) < 0 for p in resolved_picks) else 0x44ff44,
+            "color": 0xff4444 if any(float(p.get("pnl_pct", 0) or 0) < 0 for p in resolved_picks) else 0x44ff44,
             "fields": fields,
             "footer": {"text": "CLAUDE CODE TP/SL Tracker"},
         }],

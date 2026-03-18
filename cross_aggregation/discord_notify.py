@@ -780,10 +780,10 @@ def send_consensus_alert(
             if closed_l or closed_s:
                 parts = []
                 if closed_l:
-                    lw = sum(1 for p in closed_l if p.get("status") == "tp_hit" or p.get("pnl_pct", 0) > 0)
+                    lw = sum(1 for p in closed_l if p.get("status") == "tp_hit" or float(p.get("pnl_pct", 0) or 0) > 0)
                     parts.append(f"LONG {lw}/{len(closed_l)} ({lw/len(closed_l)*100:.0f}%)")
                 if closed_s:
-                    sw = sum(1 for p in closed_s if p.get("status") == "tp_hit" or p.get("pnl_pct", 0) > 0)
+                    sw = sum(1 for p in closed_s if p.get("status") == "tp_hit" or float(p.get("pnl_pct", 0) or 0) > 0)
                     parts.append(f"SHORT {sw}/{len(closed_s)} ({sw/len(closed_s)*100:.0f}%)")
                 dir_stats = f"\n\U0001f4ca Direction WR: {' | '.join(parts)}"
     except Exception:

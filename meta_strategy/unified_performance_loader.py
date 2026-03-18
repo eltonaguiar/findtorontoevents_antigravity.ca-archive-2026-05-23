@@ -117,9 +117,9 @@ def load_alpha_engine() -> list[dict]:
         for name, picks in by_strat.items():
             if name in existing_names:
                 continue
-            wins = sum(1 for p in picks if p.get("pnl_pct", 0) > 0)
+            wins = sum(1 for p in picks if float(p.get("pnl_pct", 0) or 0) > 0)
             losses = len(picks) - wins
-            pnls = [p.get("pnl_pct", 0) for p in picks]
+            pnls = [float(p.get("pnl_pct", 0) or 0) for p in picks]
             strategies.append({
                 "name": name,
                 "source": "alpha_engine",

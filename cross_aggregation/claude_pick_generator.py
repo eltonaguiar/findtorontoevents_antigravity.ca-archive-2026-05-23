@@ -395,7 +395,7 @@ def generate_claude_picks() -> dict:
             sym = p.get("symbol", "")
             round1_results[sym] = {
                 "outcome": p.get("outcome", "PENDING"),
-                "pnl_pct": p.get("pnl_pct", 0),
+                "pnl_pct": float(p.get("pnl_pct", 0) or 0),
                 "peak_pnl_pct": p.get("peak_pnl_pct", 0),
                 "trough_pnl_pct": p.get("trough_pnl_pct", 0),
             }

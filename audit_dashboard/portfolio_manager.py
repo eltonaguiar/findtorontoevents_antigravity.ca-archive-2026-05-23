@@ -1499,7 +1499,7 @@ def detect_regime(active_picks):
     crypto_longs = [p for p in active_picks
                     if (p.get("direction", "").upper() in ("LONG", "BUY"))
                     and (p.get("asset_class", "").upper() == "CRYPTO" or "USD" in (p.get("symbol", "")))]
-    pnls = [p.get("pnl_pct", 0) or 0 for p in crypto_longs if (p.get("pnl_pct", 0) or 0) != 0]
+    pnls = [float(p.get("pnl_pct", 0) or 0) or 0 for p in crypto_longs if (float(p.get("pnl_pct", 0) or 0) or 0) != 0]
     if len(pnls) < 5:
         return "NEUTRAL"
     avg = sum(pnls) / len(pnls)
@@ -2270,7 +2270,7 @@ def filter_valid_picks(active_picks, systems_map):
             "take_profit": tp,
             "stop_loss": sl,
             "confidence": p.get("confidence", 0) or 0,
-            "pnl_pct": p.get("pnl_pct", 0) or 0,
+            "pnl_pct": float(p.get("pnl_pct", 0) or 0) or 0,
             "age_hours": p.get("age_hours", 0) or 0,
             "agreement": p.get("system_agreement_count", 0) or 0,
             "has_conflict": p.get("has_conflict", False),

@@ -35,7 +35,7 @@ print("=" * 90)
 
 strats = defaultdict(list)
 for p in picks:
-    strats[p.get("strategy", "unknown")].append(float(p.get("pnl_pct", 0)))
+    strats[p.get("strategy", "unknown")].append(float(float(p.get("pnl_pct", 0) or 0)))
 
 print(f"\n{'Strategy':<50} {'N':>4} {'WR':>6} {'AvgPnL':>8} {'Consistency':>12}")
 print("-" * 85)
@@ -60,7 +60,7 @@ print("=" * 90)
 
 symbols = defaultdict(list)
 for p in picks:
-    symbols[p.get("symbol", "unknown")].append(float(p.get("pnl_pct", 0)))
+    symbols[p.get("symbol", "unknown")].append(float(float(p.get("pnl_pct", 0) or 0)))
 
 print(f"\n{'Symbol':<20} {'N':>5} {'WR':>6} {'AvgPnL':>8} {'TotalPnL':>10} {'AvgWin':>8} {'AvgLoss':>8} {'PF':>6}")
 print("-" * 75)
@@ -83,7 +83,7 @@ print("=" * 90)
 combos = defaultdict(list)
 for p in picks:
     key = (p.get("strategy", "?"), p.get("symbol", "?"))
-    combos[key].append(float(p.get("pnl_pct", 0)))
+    combos[key].append(float(float(p.get("pnl_pct", 0) or 0)))
 
 print(f"\n{'Strategy':<45} {'Symbol':<12} {'N':>4} {'WR':>6} {'AvgPnL':>8} {'$1K comp':>10}")
 print("-" * 90)
@@ -109,7 +109,7 @@ for p in picks:
     dt = p.get("entry_time", p.get("opened_at", ""))
     if dt:
         day = dt[:10]
-        by_day[day].append(float(p.get("pnl_pct", 0)))
+        by_day[day].append(float(float(p.get("pnl_pct", 0) or 0)))
 
 print(f"\n{'Date':<14} {'Trades':>6} {'WR':>6} {'AvgPnL':>8} {'$1000->':>10} {'P/L':>8} {'Status':<12}")
 print("-" * 70)
@@ -147,7 +147,7 @@ print("=" * 90)
 exits = defaultdict(list)
 for p in picks:
     reason = p.get("exit_reason", p.get("close_reason", "unknown"))
-    exits[reason].append(float(p.get("pnl_pct", 0)))
+    exits[reason].append(float(float(p.get("pnl_pct", 0) or 0)))
 
 print(f"\n{'Exit Reason':<25} {'N':>5} {'WR':>6} {'AvgPnL':>8}")
 print("-" * 48)
@@ -164,7 +164,7 @@ print("=" * 90)
 dirs = defaultdict(list)
 for p in picks:
     d = p.get("direction", p.get("side", "unknown")).upper()
-    dirs[d].append(float(p.get("pnl_pct", 0)))
+    dirs[d].append(float(float(p.get("pnl_pct", 0) or 0)))
 
 for d, pnls in sorted(dirs.items()):
     wr = len([p for p in pnls if p > 0]) / len(pnls) * 100
@@ -182,7 +182,7 @@ for p in picks:
     if dt and len(dt) > 13:
         try:
             hour = int(dt[11:13])
-            hours[hour].append(float(p.get("pnl_pct", 0)))
+            hours[hour].append(float(float(p.get("pnl_pct", 0) or 0)))
         except:
             pass
 
@@ -222,7 +222,7 @@ for p in picks:
                 bucket = "12-24h"
             else:
                 bucket = f"{int(hours_held/24)}d+"
-            durations[bucket].append(float(p.get("pnl_pct", 0)))
+            durations[bucket].append(float(float(p.get("pnl_pct", 0) or 0)))
         except:
             pass
 

@@ -400,10 +400,10 @@ def run_feedback_loop(history: List[Dict], config: Dict) -> Dict:
     
     # Calculate recent performance (last 20 picks)
     recent = history[-20:]
-    wins = [p for p in recent if p.get("pnl_pct", 0) > 0]
-    losses = [p for p in recent if p.get("pnl_pct", 0) <= 0]
+    wins = [p for p in recent if float(p.get("pnl_pct", 0) or 0) > 0]
+    losses = [p for p in recent if float(p.get("pnl_pct", 0) or 0) <= 0]
     win_rate = len(wins) / len(recent) * 100 if recent else 0
-    avg_pnl = sum(p.get("pnl_pct", 0) for p in recent) / len(recent)
+    avg_pnl = sum(float(p.get("pnl_pct", 0) or 0) for p in recent) / len(recent)
     
     adjustments = []
 
@@ -851,19 +851,19 @@ def generate_scorecard(history: List[Dict]) -> Dict:
     sl_hits = [p for p in history if p.get("outcome") == "SL_HIT"]
     expired = [p for p in history if p.get("outcome") == "EXPIRED"]
     
-    wins = tp_hits + [p for p in expired if p.get("pnl_pct", 0) > 0]
-    losses = sl_hits + [p for p in expired if p.get("pnl_pct", 0) <= 0]
+    wins = tp_hits + [p for p in expired if float(p.get("pnl_pct", 0) or 0) > 0]
+    losses = sl_hits + [p for p in expired if float(p.get("pnl_pct", 0) or 0) <= 0]
     
-    total_pnl = sum(p.get("pnl_pct", 0) for p in history)
+    total_pnl = sum(float(p.get("pnl_pct", 0) or 0) for p in history)
     avg_pnl = total_pnl / total if total > 0 else 0
     
     win_rate = len(wins) / total * 100 if total > 0 else 0
     
-    avg_win = sum(p.get("pnl_pct", 0) for p in wins) / len(wins) if wins else 0
-    avg_loss = sum(p.get("pnl_pct", 0) for p in losses) / len(losses) if losses else 0
+    avg_win = sum(float(p.get("pnl_pct", 0) or 0) for p in wins) / len(wins) if wins else 0
+    avg_loss = sum(float(p.get("pnl_pct", 0) or 0) for p in losses) / len(losses) if losses else 0
     
-    gross_profit = sum(p.get("pnl_pct", 0) for p in wins)
-    gross_loss = abs(sum(p.get("pnl_pct", 0) for p in losses))
+    gross_profit = sum(float(p.get("pnl_pct", 0) or 0) for p in wins)
+    gross_loss = abs(sum(float(p.get("pnl_pct", 0) or 0) for p in losses))
     profit_factor = gross_profit / (gross_loss + 0.01)
     
     scorecard = {
@@ -978,7 +978,7 @@ def send_discord_notification(
     for p in resolved_since_last[:5]:
         sym = p.get("symbol", p.get("coin_id", "?")[:5].upper())
         outcome = p.get("outcome", "?")
-        pnl = p.get("pnl_pct", 0)
+        pnl = float(p.get("pnl_pct", 0) or 0)
         emoji = "\u2705" if outcome == "TP_HIT" else "\u274C" if outcome == "SL_HIT" else "\u23F3"
         sign = "+" if pnl > 0 else ""
         resolved_lines.append(f"{emoji} **{sym}** {outcome} ({sign}{pnl:.2f}%)")

@@ -1481,7 +1481,7 @@ def collect_all_picks():
                     p["exit_reason"] = "STALE (auto-expired >72h)"
                     # Mark expired picks with no PnL data so stats excludes them
                     # from win/loss calculations (they aren't real resolved trades)
-                    pnl_val = _float(p.get("pnl_pct", 0))
+                    pnl_val = _float(float(p.get("pnl_pct", 0) or 0))
                     if pnl_val == 0:
                         p["expired_no_pnl"] = True
                     closed.append(p)
@@ -1588,7 +1588,7 @@ def collect_all_picks():
                     # Normalize resolved pick into dashboard format
                     norm = _normalize_pick(rp, rp.get("source_system", "universal_resolver"), "CLOSED")
                     # Transfer resolved-specific fields
-                    norm["pnl_pct"] = _float(rp.get("pnl_pct", 0))
+                    norm["pnl_pct"] = _float(rfloat(p.get("pnl_pct", 0) or 0))
                     norm["exit_reason"] = rp.get("exit_reason", "")
                     norm["exit_price"] = _float(rp.get("exit_price", 0))
                     norm["resolved_at"] = rp.get("resolved_at", "")
@@ -2796,7 +2796,7 @@ def collect_consensus_analysis(active, closed):
         sym = _normalize_symbol(p.get("symbol", ""))
         if not sym:
             continue
-        pnl = _float(p.get("pnl_pct", 0))
+        pnl = _float(float(p.get("pnl_pct", 0) or 0))
         sp = sym_perf[sym]
         sp["pnl"] += pnl
         sp["strategies"].add(p.get("strategy", ""))
@@ -2832,7 +2832,7 @@ def collect_consensus_analysis(active, closed):
             ts_close = datetime.fromisoformat(exit_str.replace("Z", "+00:00"))
             hours = (ts_close - ts_open).total_seconds() / 3600
             bucket = "<1h" if hours < 1 else "1-4h" if hours < 4 else "4-12h" if hours < 12 else "12-24h" if hours < 24 else "1-3d" if hours < 72 else "3-7d" if hours < 168 else "7d+"
-            pnl = _float(p.get("pnl_pct", 0))
+            pnl = _float(float(p.get("pnl_pct", 0) or 0))
             hs = holding_stats[bucket]
             hs["pnl"] += pnl
             if pnl > 0:
@@ -3599,14 +3599,14 @@ def generate():
     total_active = len(active)
     total_closed = len(closed)
     resolved_closed = [p for p in closed if not p.get("expired_no_pnl")]
-    wins = sum(1 for p in resolved_closed if p.get("pnl_pct", 0) > 0)
-    losses = sum(1 for p in resolved_closed if p.get("pnl_pct", 0) < 0)
-    zero_pnl_count = sum(1 for p in closed if p.get("pnl_pct", 0) == 0)
+    wins = sum(1 for p in resolved_closed if float(p.get("pnl_pct", 0) or 0) > 0)
+    losses = sum(1 for p in resolved_closed if float(p.get("pnl_pct", 0) or 0) < 0)
+    zero_pnl_count = sum(1 for p in closed if float(p.get("pnl_pct", 0) or 0) == 0)
     total_resolved = wins + losses  # Picks with actual outcomes (excludes zero-PnL unresolved)
     overall_wr = round(wins / total_resolved * 100, 1) if total_resolved > 0 else 0
-    total_pnl = round(sum(p.get("pnl_pct", 0) for p in resolved_closed), 2)
-    total_win_pnl = sum(p.get("pnl_pct", 0) for p in resolved_closed if p.get("pnl_pct", 0) > 0)
-    total_loss_pnl = sum(p.get("pnl_pct", 0) for p in resolved_closed if p.get("pnl_pct", 0) < 0)
+    total_pnl = round(sum(float(p.get("pnl_pct", 0) or 0) for p in resolved_closed), 2)
+    total_win_pnl = sum(float(p.get("pnl_pct", 0) or 0) for p in resolved_closed if float(p.get("pnl_pct", 0) or 0) > 0)
+    total_loss_pnl = sum(float(p.get("pnl_pct", 0) or 0) for p in resolved_closed if float(p.get("pnl_pct", 0) or 0) < 0)
     overall_pf = round(total_win_pnl / abs(total_loss_pnl), 2) if total_loss_pnl < 0 else None
     overall_avg_win = round(total_win_pnl / wins, 2) if wins > 0 else 0
     overall_avg_loss = round(abs(total_loss_pnl) / losses, 2) if losses > 0 else 0
@@ -3622,7 +3622,7 @@ def generate():
             try:
                 day = ts[:10]  # Extract YYYY-MM-DD from ISO timestamp
                 if len(day) == 10 and day[4] == "-":
-                    daily_pnl[day] += p.get("pnl_pct", 0)
+                    daily_pnl[day] += float(p.get("pnl_pct", 0) or 0)
             except Exception:
                 pass
 
@@ -3759,9 +3759,9 @@ def generate():
         regime = p.get("regime", p.get("market_regime"))
         if regime:
             bucket = regime_buckets[regime]
-            if p.get("pnl_pct", 0) > 0:
+            if float(p.get("pnl_pct", 0) or 0) > 0:
                 bucket["wins"] += 1
-            elif p.get("pnl_pct", 0) < 0:
+            elif float(p.get("pnl_pct", 0) or 0) < 0:
                 bucket["losses"] += 1
     for regime_name, bucket in regime_buckets.items():
         total_r = bucket["wins"] + bucket["losses"]
@@ -3795,7 +3795,7 @@ def generate():
             b["closed"] += 1
             if p.get("expired_no_pnl"):
                 continue  # Skip expired picks with no PnL from asset class stats
-            pnl = p.get("pnl_pct", 0)
+            pnl = float(p.get("pnl_pct", 0) or 0)
             b["pnl"] += pnl
             if pnl > 0:
                 b["wins"] += 1
@@ -3843,7 +3843,7 @@ def generate():
         sys_name = cp.get("source_system", "")
         strat = cp.get("strategy", "")
         status = (cp.get("status") or cp.get("outcome") or "").upper()
-        pnl = float(cp.get("pnl_pct", 0) or 0)
+        pnl = float(cfloat(p.get("pnl_pct", 0) or 0) or 0)
         is_win = status in ("WON", "WIN", "TP_HIT", "CLOSED_TP")
         is_loss = status in ("LOST", "LOSS", "SL_HIT", "CLOSED_SL")
 

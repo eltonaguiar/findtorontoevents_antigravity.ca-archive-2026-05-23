@@ -125,7 +125,7 @@ def build_engine_embed(
         lines = []
         for p in closed_picks[:MAX_PICKS_PER_EMBED]:
             emoji = "\u2705" if p["status"] == "TP_HIT" else "\u274c" if p["status"] == "SL_HIT" else "\u23f0"
-            pnl = p.get("pnl_pct", 0) or 0
+            pnl = float(p.get("pnl_pct", 0) or 0) or 0
             lines.append(
                 f"{emoji} {p['symbol']} {p['opposite_direction']} \u2192 "
                 f"{p['status']} {pnl:+.2f}%"

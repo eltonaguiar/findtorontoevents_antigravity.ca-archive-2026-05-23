@@ -141,7 +141,7 @@ print(f"Other status: {len(other)}")
 if len(won) + len(lost) > 0:
     print(f"Win rate: {len(won)/(len(won)+len(lost))*100:.1f}%")
 
-closed_pnls = [p.get("pnl_pct", 0) or 0 for p in closed]
+closed_pnls = [float(p.get("pnl_pct", 0) or 0) or 0 for p in closed]
 print(f"Total realized PNL: {sum(closed_pnls):.2f}%")
 
 # ── 5. Mercury2 status ──

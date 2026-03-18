@@ -711,8 +711,8 @@ def compute_stats(outcomes: Dict) -> None:
     decided = len(wins) + len(losses)  # Exclude expired from WR calc
     total_tracked = len(closed) + len(outcomes["active"])
 
-    cum_pnl = sum(p.get("pnl_pct", 0) for p in closed)
-    all_pnls = [p.get("pnl_pct", 0) for p in closed if p.get("status") in ("WON", "LOST", "TRAIL_SL")]
+    cum_pnl = sum(float(p.get("pnl_pct", 0) or 0) for p in closed)
+    all_pnls = [float(p.get("pnl_pct", 0) or 0) for p in closed if p.get("status") in ("WON", "LOST", "TRAIL_SL")]
 
     # Find tracking start
     all_times = []

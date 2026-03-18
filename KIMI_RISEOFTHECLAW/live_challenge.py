@@ -319,7 +319,7 @@ def save_results(algos, start_dt, cycle, status):
         open_p = [p for p in algo.predictions if p["outcome"] == "OPEN"]
         wins = len([p for p in closed if p["outcome"] == "WIN"])
         losses = len([p for p in closed if p["outcome"] == "LOSS"])
-        pnl = sum(p.get("pnl_pct", 0) or 0 for p in closed)
+        pnl = sum(float(p.get("pnl_pct", 0) or 0) or 0 for p in closed)
         # Include unrealized P&L
         unrealized = sum(p.get("unrealized_pnl", 0) or 0 for p in open_p)
         wr = (wins / (wins + losses) * 100) if (wins + losses) > 0 else 0
@@ -449,14 +449,14 @@ def main():
         print(f"  {'━'*60}")
         
         for algo in sorted(algos, key=lambda a: sum(
-                (p.get("pnl_pct", 0) or 0) for p in a.predictions if p["outcome"] != "OPEN") +
+                (float(p.get("pnl_pct", 0) or 0) or 0) for p in a.predictions if p["outcome"] != "OPEN") +
                 sum((p.get("unrealized_pnl", 0) or 0) for p in a.predictions if p["outcome"] == "OPEN"),
                 reverse=True):
             closed = [p for p in algo.predictions if p["outcome"] != "OPEN"]
             open_p = [p for p in algo.predictions if p["outcome"] == "OPEN"]
             wins = len([p for p in closed if p["outcome"] == "WIN"])
             losses = len([p for p in closed if p["outcome"] == "LOSS"])
-            rpnl = sum(p.get("pnl_pct", 0) or 0 for p in closed)
+            rpnl = sum(float(p.get("pnl_pct", 0) or 0) or 0 for p in closed)
             upnl = sum(p.get("unrealized_pnl", 0) or 0 for p in open_p)
             
             print(f"  {algo.name:20s}  Picks:{len(algo.predictions):2d}  "
@@ -505,7 +505,7 @@ def main():
         wins = len([p for p in all_p if p["outcome"] == "WIN"])
         losses = len([p for p in all_p if p["outcome"] == "LOSS"])
         expired = len([p for p in all_p if p["outcome"] == "EXPIRED"])
-        pnl = sum(p.get("pnl_pct", 0) or 0 for p in all_p)
+        pnl = sum(float(p.get("pnl_pct", 0) or 0) or 0 for p in all_p)
         wr = (wins / (wins + losses) * 100) if (wins + losses) > 0 else 0
         
         icon = "🥇" if pnl > 0 else "💀"

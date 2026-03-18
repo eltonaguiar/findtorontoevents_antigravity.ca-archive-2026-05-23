@@ -46,7 +46,7 @@ def collect_trades():
                 "stop_loss": p.get("stop_loss"),
                 "entry_time": p.get("entry_time"),
                 "exit_time": p.get("exit_time"),
-                "pnl_pct": p.get("pnl_pct", 0),
+                "pnl_pct": float(p.get("pnl_pct", 0) or 0),
                 "status": p.get("status", "CLOSED"),
                 "confidence": p.get("confidence"),
             })
@@ -72,7 +72,7 @@ def collect_trades():
                 "stop_loss": p.get("stop_loss"),
                 "entry_time": p.get("entry_date"),
                 "exit_time": p.get("exit_date"),
-                "pnl_pct": p.get("pnl_pct", 0),
+                "pnl_pct": float(p.get("pnl_pct", 0) or 0),
                 "status": "CLOSED",
                 "confidence": p.get("confidence"),
             })
@@ -123,7 +123,7 @@ def collect_trades():
                 "stop_loss": p.get("stop_loss"),
                 "entry_time": p.get("timestamp"),
                 "exit_time": p.get("exit_time"),
-                "pnl_pct": p.get("realized_pnl_pct", p.get("pnl_pct", 0)),
+                "pnl_pct": p.get("realized_pnl_pct", float(p.get("pnl_pct", 0) or 0)),
                 "status": "CLOSED",
                 "confidence": p.get("confidence"),
             })
@@ -177,7 +177,7 @@ def collect_trades():
                         "stop_loss": p.get("stop_loss"),
                         "entry_time": p.get("entry_time"),
                         "exit_time": p.get("exit_time"),
-                        "pnl_pct": p.get("pnl_pct", 0),
+                        "pnl_pct": float(p.get("pnl_pct", 0) or 0),
                         "status": "CLOSED",
                         "confidence": p.get("confidence")
                     })

@@ -277,7 +277,7 @@ def compute_stats(closed_picks: list[dict]) -> dict:
     if not closed_picks:
         return {"trades": 0, "win_rate": 0, "sharpe": 0, "max_dd": 0, "pf": 0}
 
-    pnls = [p.get("net_pnl_pct", p.get("pnl_pct", 0)) for p in closed_picks]
+    pnls = [p.get("net_pnl_pct", float(p.get("pnl_pct", 0) or 0)) for p in closed_picks]
     wins = [p for p in pnls if p > 0]
     losses = [p for p in pnls if p <= 0]
 

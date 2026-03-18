@@ -872,7 +872,7 @@ def main():
         n_picks = len(history)
         wins = sum(1 for p in history if (p.get("pnl_pct") or 0) > 0)
         losses = n_picks - wins
-        avg_pnl = sum(p.get("pnl_pct", 0) for p in history) / max(n_picks, 1)
+        avg_pnl = sum(float(p.get("pnl_pct", 0) or 0) for p in history) / max(n_picks, 1)
         print(f"\n  Resolved picks: {n_picks}")
         print(f"  Win/Loss: {wins}/{losses} ({wins/max(n_picks,1):.0%} WR)")
         print(f"  Avg PnL: {avg_pnl:.2f}%")

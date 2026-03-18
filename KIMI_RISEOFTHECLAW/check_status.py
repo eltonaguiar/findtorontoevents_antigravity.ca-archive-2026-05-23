@@ -24,5 +24,5 @@ for p in d["all_predictions"]:
 
 # Summary
 total_unr = sum(p.get("unrealized_pnl", 0) or 0 for p in d["all_predictions"] if p["outcome"] == "OPEN")
-total_real = sum(p.get("pnl_pct", 0) or 0 for p in d["all_predictions"] if p["outcome"] != "OPEN")
+total_real = sum(float(p.get("pnl_pct", 0) or 0) or 0 for p in d["all_predictions"] if p["outcome"] != "OPEN")
 print(f"\nTotal Unrealized: {total_unr:+.3f}%  |  Total Realized: {total_real:+.3f}%")

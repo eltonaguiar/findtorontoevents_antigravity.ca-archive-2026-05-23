@@ -543,7 +543,7 @@ def _avg_pnl(picks: List[Dict]) -> Optional[float]:
     decided = [p for p in picks if p.get("status") in ("WON", "LOST")]
     if not decided:
         return None
-    return round(sum(p.get("pnl_pct", 0) for p in decided) / len(decided), 2)
+    return round(sum(float(p.get("pnl_pct", 0) or 0) for p in decided) / len(decided), 2)
 
 
 def compute_stats(results: Dict) -> None:

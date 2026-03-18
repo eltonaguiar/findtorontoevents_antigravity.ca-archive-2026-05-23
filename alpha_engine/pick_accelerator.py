@@ -135,7 +135,7 @@ def get_ml_status() -> dict:
         else:
             # JSON pipeline: status is "closed", "expired", etc.
             # Determine win/loss from realized PnL
-            pnl = p.get("pnl_pct", 0) or 0
+            pnl = float(p.get("pnl_pct", 0) or 0) or 0
             if pnl > 0:
                 wins += 1
             else:

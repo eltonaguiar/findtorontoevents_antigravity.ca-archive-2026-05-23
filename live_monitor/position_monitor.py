@@ -281,7 +281,7 @@ def send_discord_alert(positions_data: list[dict], webhook_url: str) -> bool:
     now_est = datetime.now(EST).strftime("%Y-%m-%d %H:%M EST")
 
     # Build summary
-    total_pnl = sum(p.get("pnl_pct", 0) for p in positions_data) / len(positions_data) if positions_data else 0
+    total_pnl = sum(float(p.get("pnl_pct", 0) or 0) for p in positions_data) / len(positions_data) if positions_data else 0
     critical = [p for p in positions_data if p.get("alert_level") in ("CRITICAL", "RED")]
 
     color = 0x22c55e  # green

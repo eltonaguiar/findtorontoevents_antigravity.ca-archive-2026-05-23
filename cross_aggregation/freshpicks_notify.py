@@ -168,7 +168,7 @@ def _format_recent_closed(recent: List[Dict]) -> str:
     lines = []
     for p in recent[:5]:
         sym = p.get("symbol", "?")
-        pnl = p.get("pnl_pct", 0)
+        pnl = float(p.get("pnl_pct", 0) or 0)
         status = p.get("status", "?")
         strategy = p.get("strategy", "")
 

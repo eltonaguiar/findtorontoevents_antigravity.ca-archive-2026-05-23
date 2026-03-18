@@ -527,7 +527,7 @@ def run_mercury2_fast():
     # Compute stats
     won = sum(1 for p in closed if p["status"] == "WON")
     lost = sum(1 for p in closed if p["status"] == "LOST")
-    total_pnl = sum(p.get("pnl_pct", 0) or 0 for p in closed)
+    total_pnl = sum(float(p.get("pnl_pct", 0) or 0) or 0 for p in closed)
     wr = (won / (won + lost) * 100) if (won + lost) > 0 else 0
 
     output = {

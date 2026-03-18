@@ -62,7 +62,7 @@ def _load_round_files(prefix: str) -> list:
                 "strategy": p.get("strategy", "unknown"),
                 "status": "OPEN" if p.get("outcome", "PENDING") == "PENDING" else "CLOSED",
                 "outcome": p.get("outcome", "PENDING"),
-                "pnl_pct": p.get("pnl_pct", 0),
+                "pnl_pct": float(p.get("pnl_pct", 0) or 0),
                 "round": round_num,
                 "rank": p.get("rank", 0),
                 "curator": curator_name,
