@@ -492,6 +492,32 @@ class MLSignalRanker:
             (step_name, estimator),
         ])
 
+        # Auto-prune zero-importance features to reduce noise
+        # Load previous importance scores if available
+        try:
+            _imp_path = DATA_DIR / "feature_importance.json"
+            if _imp_path.exists():
+                with open(_imp_path) as _f:
+                    _prev_imp = json.load(_f).get("importances", {})
+                _zero_imp = {self.FEATURES.index(k) for k, v in _prev_imp.items()
+                             if v == 0 and k in self.FEATURES}
+                # Also check for zero-variance columns in current data
+                _zero_var = set(np.where(X_train.std(axis=0) == 0)[0])
+                _prune_cols = _zero_imp | _zero_var
+                if len(_prune_cols) > 0 and len(_prune_cols) < X_train.shape[1] - 5:
+                    _keep = sorted(set(range(X_train.shape[1])) - _prune_cols)
+                    X_train = X_train[:, _keep]
+                    X_val = X_val[:, _keep]
+                    X = X[:, _keep]  # full dataset for later use
+                    self._active_feature_mask = _keep
+                    logging.info(f"Auto-pruned {len(_prune_cols)} zero-importance features, {len(_keep)} remaining")
+                else:
+                    self._active_feature_mask = None
+            else:
+                self._active_feature_mask = None
+        except Exception:
+            self._active_feature_mask = None
+
         # Cross-validation on training split using ROC-AUC (correct for imbalanced data)
         tscv = TimeSeriesSplit(n_splits=min(5, len(X_train) // 10))
         cv_scores = cross_val_score(
@@ -1260,7 +1286,11 @@ class MLSignalRanker:
                           f"Falling back to heuristic scoring.")
                     return self._heuristic_score(signal, strategy_stats, convergence)
                 try:
-                    proba = self.model.predict_proba(feat.reshape(1, -1))[0]
+                    # Apply same feature mask used during training (auto-pruning)
+                    _feat = feat
+                    if hasattr(self, '_active_feature_mask') and self._active_feature_mask is not None:
+                        _feat = feat[self._active_feature_mask]
+                    proba = self.model.predict_proba(_feat.reshape(1, -1))[0]
                     win_prob = float(proba[1]) if len(proba) > 1 else float(proba[0])
                     # Apply Isotonic Regression calibration only if it doesn't
                     # collapse probabilities (known issue with small val sets).
