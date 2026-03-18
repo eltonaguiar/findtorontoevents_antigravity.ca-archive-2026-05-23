@@ -817,11 +817,12 @@ def compute_all_strategy_stats(closed_picks: list[dict]) -> dict:
         for p in picks:
             sym = p.get("symbol", "")
             by_symbol.setdefault(sym, {"wins": 0, "losses": 0, "total_pnl": 0})
-            if p.get("pnl_pct", 0) > 0:
+            _pnl_val = float(p.get("pnl_pct", 0) or 0)
+            if _pnl_val > 0:
                 by_symbol[sym]["wins"] += 1
             else:
                 by_symbol[sym]["losses"] += 1
-            by_symbol[sym]["total_pnl"] += p.get("pnl_pct", 0)
+            by_symbol[sym]["total_pnl"] += _pnl_val
 
         # Kelly fraction and avg win/loss for position sizing
         if wins > 0 and losses > 0:
