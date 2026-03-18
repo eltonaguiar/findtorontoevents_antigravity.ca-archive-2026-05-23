@@ -54,7 +54,7 @@
     </div>
 
     <div class="stats-bar">
-        <div class="stat-card"><div class="stat-label">Signals Now</div><div class="stat-value orange">4</div></div>
+        <div class="stat-card"><div class="stat-label">Signals Now</div><div class="stat-value orange">0</div></div>
         <div class="stat-card"><div class="stat-label">Total Tracked</div><div class="stat-value blue">26132</div></div>
         <div class="stat-card"><div class="stat-label">Win Rate (1.5:1)</div><div class="stat-value red">34.2%</div></div>
         <div class="stat-card"><div class="stat-label">Wins (1.5:1)</div><div class="stat-value green">968</div></div>
@@ -70,7 +70,7 @@
 
     <div class="tab-content active" id="tab-picks">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding:8px 12px;background:#1a1a25;border-radius:8px;">
-            <span style="color:#ff6b35;font-weight:600;font-size:0.9rem;">Scanned: Mar 18, 2026 02:07 PM EST</span>
+            <span style="color:#ff6b35;font-weight:600;font-size:0.9rem;">Scanned: Mar 18, 2026 02:23 PM EST</span>
             <span id="staleness-badge" style="font-size:0.8rem;padding:3px 10px;border-radius:4px;font-weight:600;"></span>
         </div>
         <table>
@@ -78,47 +78,7 @@
                 <th>#</th><th>Symbol</th><th>Dir</th><th>Strategy</th><th>Entry</th>
                 <th>TP/SL (1.5:1)</th><th>TP/SL (2:1)</th><th>Confidence</th><th>Reason</th>
             </tr></thead>
-            <tbody><tr>
-            <td>1</td>
-            <td><span class="symbol">ANKRUSDT</span></td>
-            <td><span class="badge badge-active">LONG</span></td>
-            <td>volume_spike_breakout</td>
-            <td>$0.0055</td>
-            <td><span style="color:#22c55e">+3.8%</span> / <span style="color:#ef4444">-2.5%</span></td>
-            <td><span style="color:#22c55e">+5.0%</span> / <span style="color:#ef4444">-2.5%</span></td>
-            <td><span class="badge badge-high">85%</span></td>
-            <td style="font-size:0.75rem;color:#aaa;max-width:300px">Volume spike 6.5x average. Price $0.0055 broke above $0.0053 (20-bar high).</td>
-        </tr><tr>
-            <td>2</td>
-            <td><span class="symbol">ANKRUSDT</span></td>
-            <td><span class="badge badge-active">LONG</span></td>
-            <td>stochrsi_macd_combo</td>
-            <td>$0.0055</td>
-            <td><span style="color:#22c55e">+3.0%</span> / <span style="color:#ef4444">-2.0%</span></td>
-            <td><span style="color:#22c55e">+4.0%</span> / <span style="color:#ef4444">-2.0%</span></td>
-            <td><span class="badge badge-high">83%</span></td>
-            <td style="font-size:0.75rem;color:#aaa;max-width:300px">StochRSI K(56.6) crossed above D(30.4) from oversold(<20). MACD hist +0.000027. Vol 6.5x.</td>
-        </tr><tr>
-            <td>3</td>
-            <td><span class="symbol">TRXUSDT</span></td>
-            <td><span class="badge badge-active">LONG</span></td>
-            <td>volume_spike_breakout</td>
-            <td>$0.3036</td>
-            <td><span style="color:#22c55e">+3.8%</span> / <span style="color:#ef4444">-2.5%</span></td>
-            <td><span style="color:#22c55e">+5.0%</span> / <span style="color:#ef4444">-2.5%</span></td>
-            <td><span class="badge badge-high">73%</span></td>
-            <td style="font-size:0.75rem;color:#aaa;max-width:300px">Volume spike 2.7x average. Price $0.3036 broke above $0.3037 (20-bar high).</td>
-        </tr><tr>
-            <td>4</td>
-            <td><span class="symbol">KATUSDT</span></td>
-            <td><span class="badge badge-closed">SHORT</span></td>
-            <td>rsi_overbought</td>
-            <td>$0.0130</td>
-            <td><span style="color:#22c55e">+3.8%</span> / <span style="color:#ef4444">-2.5%</span></td>
-            <td><span style="color:#22c55e">+5.0%</span> / <span style="color:#ef4444">-2.5%</span></td>
-            <td><span class="badge badge-medium">62%</span></td>
-            <td style="font-size:0.75rem;color:#aaa;max-width:300px">RSI dropped from 73.7 to 52.5. Volume 0.9x average.</td>
-        </tr></tbody>
+            <tbody><tr><td colspan="9" style="text-align:center;color:#888;padding:30px;">No signals this scan. 8 strategies scanning 50 pairs every 15 min.</td></tr></tbody>
         </table>
     </div>
 
@@ -705,7 +665,7 @@
     </div>
 
     <div class="last-updated">
-        Scan: Mar 18, 2026 02:07 PM EST | Run ID: 51dd5e88 | Resolved: 0 picks |
+        Scan: Mar 18, 2026 02:23 PM EST | Run ID: 1db2e914 | Resolved: 0 picks |
         TP hit: 0 (1.5:1) / 0 (2:1)
     </div>
 </div>
@@ -720,7 +680,7 @@ document.querySelectorAll('.tab').forEach(tab => {
 });
 // Staleness detection — scan time is embedded as ISO for parsing
 (function() {
-    var scanUTC = new Date('2026-03-18T19:07:56Z');
+    var scanUTC = new Date('2026-03-18T19:23:56Z');
     function updateStaleness() {
         var now = new Date();
         var diffMin = Math.floor((now - scanUTC) / 60000);
