@@ -98,6 +98,12 @@ try:
 except ImportError:
     get_defi_composite_signal = None
 
+# Cross-sectional ranking features (Liu et al. 2022 JFE — ranking > absolute forecasting)
+try:
+    from cross_sectional import inject_cross_sectional_features
+except ImportError:
+    inject_cross_sectional_features = None
+
 # VPIN: Volume-Synchronized Probability of Informed Trading (Easley et al. 2012)
 try:
     from vpin_signal import get_vpin_scores_batch, VPIN_STRATEGIES
@@ -2862,6 +2868,13 @@ def main():
     # Enrich signals with ML features for forward_testing/signal_quality_ml.py
     if signals:
         signals = enrich_signals_with_ml_features(signals, data)
+
+    # Cross-sectional ranking: rank each symbol vs universe (Liu et al. 2022 JFE)
+    if signals and inject_cross_sectional_features is not None:
+        try:
+            signals = inject_cross_sectional_features(signals, data)
+        except Exception as _cs_err:
+            print(f"  [CROSS-SECTIONAL] Failed (non-fatal): {_cs_err}")
 
     # Confluence filtering: require 2+ indicator families to agree (feature-flagged)
     use_confluence = os.environ.get("ALPHA_CONFLUENCE", "0") == "1"

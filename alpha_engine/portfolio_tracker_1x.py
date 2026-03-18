@@ -442,6 +442,25 @@ def run_check():
         if pos_key in portfolio["positions"]:
             continue
 
+        # CONSECUTIVE LOSS GUARD: skip if this symbol lost 3+ times in a row recently
+        recent_closed = portfolio.get("closed_positions", [])
+        sym_losses = 0
+        for cp in reversed(recent_closed[-10:]):
+            if cp.get("symbol") == sym:
+                if (cp.get("pnl_pct", 0) or 0) < 0:
+                    sym_losses += 1
+                else:
+                    break  # streak broken
+            # Also count if same normalized symbol
+            elif normalize_symbol(cp.get("symbol", "")) == normalize_symbol(sym):
+                if (cp.get("pnl_pct", 0) or 0) < 0:
+                    sym_losses += 1
+                else:
+                    break
+        if sym_losses >= 3:
+            print(f"  [LOSS GUARD] Skipping {sym}: {sym_losses} consecutive losses — cooling off")
+            continue
+
         # Only 1 position per normalized symbol (prevent duplicates like BTC-USD + BTCUSDT)
         norm_base = normalize_symbol(sym)
         existing_syms = {normalize_symbol(p["symbol"]) for p in portfolio["positions"].values()}
@@ -453,7 +472,18 @@ def run_check():
         sl = float(pick.get("stop_loss", 0) or 0)
         direction = str(pick.get("direction", pick.get("signal_type", "LONG"))).upper()
 
-        # No SHORT block at 1x — shorts are not deadly without leverage
+        # STALE ENTRY GUARD: if last closed trade on this symbol had same entry price
+        # and was a loss, skip — the pick hasn't refreshed from the scanner
+        for cp in reversed(portfolio.get("closed_positions", [])[-5:]):
+            cp_sym = cp.get("symbol", "")
+            cp_entry = cp.get("entry_price", 0) or 0
+            cp_pnl = cp.get("pnl_pct", 0) or 0
+            if (normalize_symbol(cp_sym) == normalize_symbol(sym)
+                    and abs(cp_entry - entry) < entry * 0.001  # same price within 0.1%
+                    and cp_pnl < 0):
+                print(f"  [STALE GUARD] Skipping {sym}: same entry ${entry:.2f} as last SL hit — pick not refreshed")
+                entry = 0  # force skip below
+                break
 
         if entry <= 0:
             continue

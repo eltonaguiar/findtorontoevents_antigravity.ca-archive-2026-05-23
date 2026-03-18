@@ -58,6 +58,15 @@ Incremental Training (2026-03-17) — WARM-START XGBOOST + DRIFT DETECTION:
   Prediction history tracked in data/prediction_history.json (last 500 entries).
   Scanner auto-backfills prediction outcomes from closed_picks.json before training.
 
+Phase 10 additions (2026-03-18) — CROSS-SECTIONAL RANKING FEATURES:
+  Instead of predicting "will BTC go up?", rank "which of N coins will
+  outperform?" — ranking is easier than absolute forecasting (Liu et al. 2022 JFE).
+  Features computed in cross_sectional.py, injected by scanner onto each signal:
+    cs_momentum_rank — percentile rank of 7d return vs universe [0, 1]
+    cs_relative_strength — 7d return minus BTC 7d return, clipped [-1, 1]
+    cs_dispersion — std dev of all symbols' 7d returns, normalized [0, 1]
+    cs_leader_lag — correlation of symbol returns with BTC lagged returns [-1, 1]
+
 Phase 9 additions (2026-03-18) — BORUTA FEATURE SELECTION:
   Boruta algorithm (Kursa & Rudnicki, 2010) identifies truly important features
   by comparing real feature importances against shadow (permuted) copies.
@@ -290,6 +299,11 @@ class MLSignalRanker:
         "obi_acceleration",     # Second derivative of OBI [-1, +1], default 0
         # === Market sentiment (Fear & Greed Index from Alternative.me) ===
         "fear_greed_norm",      # Fear & Greed 0-100 normalized to 0-1 (50=neutral)
+        # === Cross-sectional ranking features (Phase 10 — Liu et al. 2022 JFE) ===
+        "cs_momentum_rank",     # Percentile rank of 7d return vs universe [0, 1] (0.5=median)
+        "cs_relative_strength", # 7d return minus BTC 7d return, clipped [-1, 1]
+        "cs_dispersion",        # Std dev of all symbols' 7d returns, normalized [0, 1]
+        "cs_leader_lag",        # Correlation of symbol returns with BTC lagged returns [-1, 1]
     ]
 
     CATEGORY_MAP = {"crypto": 0, "forex": 1, "stock": 2, "penny": 3, "meme": 4}
@@ -2092,6 +2106,11 @@ class MLSignalRanker:
                 _obi_accel,                                        # obi_acceleration [-1, +1]
                 # === Market sentiment (Fear & Greed) ===
                 min(max(float(signal.get("fear_greed_index", 50) or 50), 0.0), 100.0) / 100.0,  # fear_greed_norm [0, 1]
+                # === Cross-sectional ranking features (Phase 10 — from scanner injection) ===
+                _safe(signal.get("cs_momentum_rank"), 0.5),         # cs_momentum_rank [0, 1]
+                max(-1.0, min(1.0, _safe(signal.get("cs_relative_strength"), 0.0))),  # cs_relative_strength [-1, 1]
+                max(0.0, min(1.0, _safe(signal.get("cs_dispersion"), 0.5))),          # cs_dispersion [0, 1]
+                max(-1.0, min(1.0, _safe(signal.get("cs_leader_lag"), 0.0))),         # cs_leader_lag [-1, 1]
             ]
 
             arr = np.array(feat, dtype=np.float64)
