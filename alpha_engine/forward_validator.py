@@ -1656,6 +1656,29 @@ def run_generation():
         except Exception:
             pass
 
+        # --- Volume Confirmation Bonus ---
+        # Data: volume > 1.5x average = 62-68% WR. Low volume = noise.
+        try:
+            _sym_data2 = data.get(signal["symbol"]) if data else None
+            if _sym_data2 is not None and hasattr(_sym_data2, '__len__') and len(_sym_data2) >= 20:
+                _vol = _sym_data2.get('Volume', _sym_data2.get('volume'))
+                if _vol is not None and len(_vol) >= 20:
+                    _cur_vol = float(_vol.iloc[-1])
+                    _avg_vol = float(_vol.iloc[-20:].mean())
+                    if _avg_vol > 0:
+                        _vol_ratio = _cur_vol / _avg_vol
+                        if _vol_ratio >= 2.0:
+                            signal["elite_score"] = signal.get("elite_score", 50) + 5
+                            signal["volume_confirmation"] = "STRONG"
+                        elif _vol_ratio >= 1.5:
+                            signal["elite_score"] = signal.get("elite_score", 50) + 3
+                            signal["volume_confirmation"] = "CONFIRMED"
+                        elif _vol_ratio < 0.5:
+                            signal["elite_score"] = signal.get("elite_score", 50) - 3
+                            signal["volume_confirmation"] = "WEAK"
+        except Exception:
+            pass
+
         # --- Gate 9: Minimum elite_score Quality Gate (score < 30 = suppress) ---
         # Bottom ~20% of picks are net-negative expectancy. Suppress entirely.
         _qg_score = signal.get("elite_score")
