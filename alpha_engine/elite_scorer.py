@@ -393,14 +393,50 @@ def compute_elite_score(
     breakdown["volume"] = 0
 
     # =========================================================================
-    # 7. Regime compatibility (0 points) — removed, zero predictive signal
+    # 7. Signal quality bonus (0-10 pts) — aggregates new module outputs
     # =========================================================================
-    breakdown["regime"] = 0
+    sq_pts = 0
+    # Pattern predictor: golden pattern = +5, danger = -5
+    pattern_wr = pick.get("pattern_predicted_wr")
+    if pattern_wr is not None:
+        try:
+            pw = float(pattern_wr)
+            if pw >= 0.65:
+                sq_pts += 5   # golden pattern
+            elif pw <= 0.30:
+                sq_pts -= 5   # danger pattern
+        except (ValueError, TypeError):
+            pass
+
+    # Entry zone: strong = +3, weak = -3
+    ez_score = pick.get("entry_zone_score")
+    if ez_score is not None:
+        try:
+            ez = float(ez_score)
+            if ez >= 70:
+                sq_pts += 3   # strong entry zone
+            elif ez < 30:
+                sq_pts -= 3   # weak entry zone
+        except (ValueError, TypeError):
+            pass
+
+    # Net edge: profitable after costs = +2
+    net_edge = pick.get("net_edge_bps")
+    if net_edge is not None:
+        try:
+            if float(net_edge) >= 20:
+                sq_pts += 2   # clearly profitable after costs
+        except (ValueError, TypeError):
+            pass
+
+    sq_pts = max(-5, min(10, sq_pts))  # clamp
+    score += sq_pts
+    breakdown["signal_quality"] = sq_pts
 
     # =========================================================================
     # Final score and grade
     # =========================================================================
-    final_score = max(0, min(110, round(score)))
+    final_score = max(0, min(120, round(score)))  # max now 120 with signal quality
 
     # Grade: S (95+), A (80+), B (65+), C (50+), D (35+), F (<35)
     # Scale adjusted for 110-point max with leverage_safety component

@@ -343,6 +343,38 @@ def get_drawdown_governor_multiplier(portfolio_path=None):
         return 1.0  # fail-open
 
 
+def get_anti_martingale_multiplier(strategy: str, closed_picks_path: str = None) -> float:
+    """Anti-martingale: increase size after wins, decrease after losses.
+
+    Looks at last 5 closed trades for this strategy:
+    - 3+ wins in last 5: 1.25x (ride the streak)
+    - 3+ losses in last 5: 0.50x (reduce during cold streak)
+    - Mixed: 1.0x (neutral)
+
+    Returns float multiplier [0.50, 1.25]
+    """
+    try:
+        import json
+        path = closed_picks_path or os.path.join(os.path.dirname(__file__), 'data', 'closed_picks.json')
+        with open(path, encoding='utf-8', errors='replace') as f:
+            closed = json.load(f)
+
+        # Get last 5 trades for this strategy
+        strat_trades = [p for p in closed if isinstance(p, dict) and p.get('strategy') == strategy]
+        recent = strat_trades[-5:] if len(strat_trades) >= 5 else strat_trades
+        if len(recent) < 3:
+            return 1.0  # not enough data
+
+        wins = sum(1 for p in recent if float(p.get('pnl_pct', 0) or 0) > 0)
+        if wins >= 3:
+            return 1.25  # hot streak
+        elif wins <= 1:
+            return 0.50  # cold streak
+        return 1.0
+    except Exception:
+        return 1.0
+
+
 def get_position_size(
     signal: dict,
     account_equity: float = DEFAULT_ACCOUNT_EQUITY,

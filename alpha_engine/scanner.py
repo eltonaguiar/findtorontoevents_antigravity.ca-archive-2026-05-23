@@ -1404,9 +1404,12 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     disabled = set()
     direction_restrictions = {}
     boost_factors = {}
+    _is_strategy_disabled = None
     try:
-        from auto_tuner import get_disabled_strategies, get_direction_restrictions, get_boost_factors
+        from auto_tuner import (get_disabled_strategies, get_direction_restrictions,
+                                get_boost_factors, is_strategy_disabled as _isd)
         disabled = get_disabled_strategies()
+        _is_strategy_disabled = _isd
         direction_restrictions = get_direction_restrictions()
         boost_factors = get_boost_factors()
         if disabled:
@@ -1433,7 +1436,10 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
 
     for name, func in strategies.items():
         if name in disabled:
-            continue  # Skip disabled strategy
+            continue  # Skip disabled strategy (exact name match)
+        # Pattern + category check (e.g. *_15m_D_ensemble_stack, forex)
+        if _is_strategy_disabled is not None and _is_strategy_disabled(name):
+            continue
 
         _strat_t0 = time.perf_counter()
         try:
@@ -2033,6 +2039,48 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
 
     # ── Data-driven filters (calibrated from 273-trade PnL audit 2026-03-16) ──
 
+    # ── Confidence floor gate (Mar 17 2026 root cause fix) ──────────────
+    # Low-confidence signals waste capital slots. Tiered by category/direction:
+    #   crypto BUY:  >= 0.60 (slightly permissive — most volume)
+    #   crypto SELL: >= 0.80 (strict — SHORT WR is 20%)
+    #   meme:        >= 0.80 BUY only (no meme shorts at all)
+    #   forex:       blocked entirely (handled by auto_tuner HARD_DISABLED)
+    #   default:     >= 0.65
+    _CONF_FLOOR = {
+        "crypto_BUY": 0.60,
+        "crypto_SELL": 0.80,
+        "meme_BUY": 0.80,
+        "meme_SELL": 999.0,   # Block all meme shorts
+        "default": 0.65,
+    }
+    conf_filtered = []
+    conf_blocked = 0
+    for s in signals:
+        _cat = str(s.get("category", "crypto")).lower()
+        _dir = s.get("direction", s.get("signal_type", "BUY")).upper()
+        if _dir in ("SHORT", "SELL"):
+            _dir = "SELL"
+        else:
+            _dir = "BUY"
+        _conf_key = f"{_cat}_{_dir}"
+        _min_conf = _CONF_FLOOR.get(_conf_key, _CONF_FLOOR["default"])
+        _sig_conf = s.get("confidence", 0) or 0
+        if isinstance(_sig_conf, str):
+            try:
+                _sig_conf = float(_sig_conf)
+            except (ValueError, TypeError):
+                _sig_conf = 0
+        if _sig_conf >= _min_conf:
+            conf_filtered.append(s)
+        else:
+            conf_blocked += 1
+            print(f"  [CONF FLOOR] BLOCK {s.get('symbol', '?')} {s.get('strategy', '?')}: "
+                  f"confidence={_sig_conf:.2f} < {_min_conf:.2f} "
+                  f"(floor for {_cat}/{_dir})")
+    if conf_blocked:
+        print(f"  [CONF FLOOR] Blocked {conf_blocked} signals below confidence floor")
+    signals = conf_filtered
+
     # SHORT direction gate: SHORT trades have 20.6% WR vs 69.4% LONG.
     # Require ml_score >= 0.90 for shorts (vs 0.65 for longs).
     SHORT_ML_THRESHOLD = 0.90
@@ -2064,11 +2112,75 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
     # Sort by ML score (highest first)
     signals.sort(key=lambda x: x.get("ml_score", 0), reverse=True)
 
-    # Filter: minimum ML score threshold (raised from 0.50 based on PnL audit)
-    # ml_score >= 0.65 baseline. Audit showed: 0.80 → 62% WR but too restrictive.
-    # 0.65 balances signal quality with trade volume.
-    MIN_ML_SCORE = 0.65
-    filtered = [s for s in signals if s.get("ml_score", 0) >= MIN_ML_SCORE]
+    # ── Regime-conditional ML thresholds ──────────────────────────────────
+    # Flat 0.65 gate was letting low-quality signals through in high-vol markets
+    # where SL hit rate is highest.  Now we require higher confidence when
+    # volatility is elevated (20-day rolling std of returns).
+    #
+    # Thresholds calibrated from 352-trade audit:
+    #   high-vol  (vol > 0.04 or regime=trending+bearish): 0.78  — only cream-of-crop
+    #   medium    (0.02 < vol <= 0.04 or regime=transitional): 0.65  — status quo
+    #   low-vol   (vol <= 0.02 or regime=ranging):            0.58  — more permissive
+    #   unknown   (no regime data):                           0.65  — safe default
+    #
+    # Impact: reduces SL hit rate in dangerous markets while opening more
+    # opportunities in calm, range-bound conditions.
+
+    _REGIME_ML_THRESHOLDS = {
+        "high_vol": 0.78,
+        "medium":   0.65,
+        "low_vol":  0.58,
+        "unknown":  0.65,
+    }
+
+    def _get_regime_ml_threshold(signal: dict) -> tuple[float, str]:
+        """Return (threshold, regime_label) for a signal based on its market regime."""
+        ri = signal.get("market_regime") or {}
+        vol = ri.get("volatility")
+        regime = ri.get("regime", "unknown")
+        trend_dir = ri.get("trend_direction")
+
+        # If volatility data is available, use it as primary classifier
+        if vol is not None:
+            if vol > 0.04:
+                return _REGIME_ML_THRESHOLDS["high_vol"], "high_vol"
+            elif vol <= 0.02:
+                return _REGIME_ML_THRESHOLDS["low_vol"], "low_vol"
+            else:
+                return _REGIME_ML_THRESHOLDS["medium"], "medium"
+
+        # Fallback to regime string when volatility is missing
+        if regime == "trending" and trend_dir == "bearish":
+            return _REGIME_ML_THRESHOLDS["high_vol"], "high_vol"
+        elif regime == "ranging":
+            return _REGIME_ML_THRESHOLDS["low_vol"], "low_vol"
+        elif regime == "transitional":
+            return _REGIME_ML_THRESHOLDS["medium"], "medium"
+
+        return _REGIME_ML_THRESHOLDS["unknown"], "unknown"
+
+    filtered = []
+    regime_filter_counts: dict[str, int] = {"passed": 0, "blocked": 0}
+    regime_threshold_used: dict[str, int] = {}
+    for s in signals:
+        threshold, regime_label = _get_regime_ml_threshold(s)
+        s["ml_regime_threshold"] = threshold
+        s["ml_regime_label"] = regime_label
+        regime_threshold_used[regime_label] = regime_threshold_used.get(regime_label, 0) + 1
+        if s.get("ml_score", 0) >= threshold:
+            filtered.append(s)
+            regime_filter_counts["passed"] += 1
+        else:
+            regime_filter_counts["blocked"] += 1
+
+    if regime_filter_counts["blocked"] > 0:
+        breakdown = ", ".join(f"{k}={v}" for k, v in sorted(regime_threshold_used.items()))
+        print(f"  [REGIME ML GATE] Passed {regime_filter_counts['passed']}, "
+              f"blocked {regime_filter_counts['blocked']} "
+              f"(thresholds: high_vol={_REGIME_ML_THRESHOLDS['high_vol']}, "
+              f"medium={_REGIME_ML_THRESHOLDS['medium']}, "
+              f"low_vol={_REGIME_ML_THRESHOLDS['low_vol']}) "
+              f"[{breakdown}]")
 
     # Correlation filter: prevent >3 picks on same symbol (diversification)
     # Skip if open positions overlap too heavily on one asset

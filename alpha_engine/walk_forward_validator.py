@@ -123,10 +123,60 @@ class WalkForwardValidator:
         min_train: int = 50,
         test_window: int = 20,
         gap: int = 5,
+        purge_hours: float = 24.0,
     ):
         self.min_train = min_train
         self.test_window = test_window
         self.gap = gap
+        self.purge_hours = purge_hours  # temporal embargo: purge training samples within N hours of test set
+
+    def _temporal_purge(self, train_picks, test_picks):
+        """Purge training samples whose label window overlaps with test samples.
+
+        Removes train picks that are within purge_hours of any test pick.
+        This prevents label leakage when picks cluster in time.
+        """
+        if not test_picks or self.purge_hours <= 0:
+            return train_picks
+
+        try:
+            from datetime import datetime, timedelta
+
+            # Get test set time boundaries
+            test_times = []
+            for p in test_picks:
+                ts = p.get('timestamp', p.get('created_at', ''))
+                if ts:
+                    try:
+                        test_times.append(datetime.fromisoformat(ts.replace('Z', '+00:00')))
+                    except (ValueError, AttributeError):
+                        pass
+
+            if not test_times:
+                return train_picks  # no timestamps, can't purge
+
+            test_start = min(test_times)
+            embargo_start = test_start - timedelta(hours=self.purge_hours)
+
+            purged = []
+            n_purged = 0
+            for p in train_picks:
+                ts = p.get('timestamp', p.get('created_at', ''))
+                if ts:
+                    try:
+                        t = datetime.fromisoformat(ts.replace('Z', '+00:00'))
+                        if t >= embargo_start:
+                            n_purged += 1
+                            continue  # too close to test set
+                    except (ValueError, AttributeError):
+                        pass
+                purged.append(p)
+
+            if n_purged > 0:
+                logging.info(f"Temporal purge: removed {n_purged} train samples within {self.purge_hours}h of test set")
+            return purged
+        except Exception:
+            return train_picks  # fail-safe
 
     # ------------------------------------------------------------------
     # Data loading
@@ -688,8 +738,11 @@ class WalkForwardValidator:
                 else:
                     break
 
-            train_picks = picks_data[:train_end]
+            train_picks_raw = picks_data[:train_end]
             test_picks = picks_data[test_start:test_end]
+
+            # Temporal purge: remove train samples too close to test set
+            train_picks = self._temporal_purge(train_picks_raw, test_picks)
 
             fold_result = self._single_fold(train_picks, test_picks, fold_num)
             folds.append(fold_result)

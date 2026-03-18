@@ -121,9 +121,23 @@ except ImportError:
     compute_entry_timing_score = None
 
 try:
+    from smart_entry import SmartEntryDetector
+    _smart_entry_detector = SmartEntryDetector()
+except ImportError:
+    _smart_entry_detector = None
+
+try:
     from execution_cost import compute_net_edge
 except ImportError:
     compute_net_edge = None
+
+try:
+    from pattern_predictor import PatternPredictor
+    _pattern_predictor = PatternPredictor(min_samples=5)
+    _pattern_predictor_loaded = _pattern_predictor.load()
+except ImportError:
+    _pattern_predictor = None
+    _pattern_predictor_loaded = False
 
 # ---------------------------------------------------------------------------
 # File paths (JSON -- persisted in git)
@@ -585,6 +599,19 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
             days_held = 0
         pick["hold_days"] = days_held
 
+        # SL grace period: compute pick age in hours from created_at timestamp
+        # Trades need time to breathe — skip SL check if pick < 4 hours old
+        SL_GRACE_HOURS = 4.0
+        _pick_age_hours = None
+        try:
+            _created_at_str = pick.get("created_at", "")
+            if _created_at_str:
+                _created_dt = datetime.fromisoformat(_created_at_str.replace("Z", "+00:00"))
+                _pick_age_hours = (datetime.now(timezone.utc) - _created_dt.replace(tzinfo=timezone.utc)).total_seconds() / 3600.0
+        except (ValueError, TypeError):
+            _pick_age_hours = None
+        _in_sl_grace = (_pick_age_hours is not None and _pick_age_hours < SL_GRACE_HOURS)
+
         # Check exit conditions
         # Uses BOTH current price AND daily extremes (hybrid approach)
         # - Current price catches real-time moves
@@ -605,10 +632,16 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
                 exit_reason = "TP_HIT"
                 exit_price = tp * (1 - TP_SLIPPAGE)  # LONG TP fills slightly below target
             # SL hit: current price near SL OR day low breached SL
+            # SL grace period: skip SL check if pick < 4h old (let trades breathe)
             elif sl and (current_price <= sl * (1 + SL_BUFFER) or day_low <= sl):
-                exit_reason = "SL_HIT"
-                worst_price = sl * (1 - SL_SLIPPAGE)  # LONG SL fills slightly below stop
-                exit_price = worst_price if current_price > sl else current_price
+                if _in_sl_grace:
+                    print(f"  [SL GRACE] SL grace period: {pick.get('symbol', '?')} only "
+                          f"{_pick_age_hours:.1f}h old, skipping SL check "
+                          f"(grace={SL_GRACE_HOURS}h)")
+                else:
+                    exit_reason = "SL_HIT"
+                    worst_price = sl * (1 - SL_SLIPPAGE)  # LONG SL fills slightly below stop
+                    exit_price = worst_price if current_price > sl else current_price
             # Trailing stop
             elif TRAILING_STOP.get(category):
                 profit_pct = (hwm - entry_price) / entry_price
@@ -623,12 +656,25 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
                 exit_reason = "TP_HIT"
                 exit_price = tp * (1 + TP_SLIPPAGE)  # SHORT TP fills slightly above target
             elif sl and (current_price >= sl * (1 - SL_BUFFER) or day_high >= sl):
-                exit_reason = "SL_HIT"
-                worst_price = sl * (1 + SL_SLIPPAGE)  # SHORT SL fills slightly above stop
-                exit_price = worst_price if current_price < sl else current_price
+                if _in_sl_grace:
+                    print(f"  [SL GRACE] SL grace period: {pick.get('symbol', '?')} only "
+                          f"{_pick_age_hours:.1f}h old, skipping SL check "
+                          f"(grace={SL_GRACE_HOURS}h)")
+                else:
+                    exit_reason = "SL_HIT"
+                    worst_price = sl * (1 + SL_SLIPPAGE)  # SHORT SL fills slightly above stop
+                    exit_price = worst_price if current_price < sl else current_price
 
-        # Max hold time
+        # Max hold time — score-aware: low-grade picks expire faster
         _, _, max_hold = CATEGORY_RISK.get(category, (-0.08, 0.15, 10))
+        pick_score = float(pick.get("elite_score", 50) or 50)
+        if pick_score < 30:
+            max_hold = min(max_hold, 0.5)   # F grade: 12h max
+        elif pick_score < 45:
+            max_hold = min(max_hold, 1.0)   # D grade: 1 day max
+        elif pick_score < 60:
+            max_hold = min(max_hold, 2.0)   # C grade: 2 days max
+        # B+ keeps full max_hold
         if days_held >= max_hold and exit_reason is None:
             exit_reason = "TIME_EXPIRY"
             exit_price = current_price
@@ -771,11 +817,12 @@ def compute_all_strategy_stats(closed_picks: list[dict]) -> dict:
         for p in picks:
             sym = p.get("symbol", "")
             by_symbol.setdefault(sym, {"wins": 0, "losses": 0, "total_pnl": 0})
-            if p.get("pnl_pct", 0) > 0:
+            _pnl_val = float(p.get("pnl_pct", 0) or 0)
+            if _pnl_val > 0:
                 by_symbol[sym]["wins"] += 1
             else:
                 by_symbol[sym]["losses"] += 1
-            by_symbol[sym]["total_pnl"] += p.get("pnl_pct", 0)
+            by_symbol[sym]["total_pnl"] += _pnl_val
 
         # Kelly fraction and avg win/loss for position sizing
         if wins > 0 and losses > 0:
@@ -1315,14 +1362,16 @@ def run_generation():
                 print(f"  [DIRECTION GATE] ALLOW LONG {signal['symbol']} {strategy} "
                       f"(long WR={_long_wr:.1%}, {_long_total} trades)")
 
-        # --- Quick Win 3: HARD SHORT BLOCK ---
-        # SHORT WR = 20.5% (27/132) from closed_picks.json (Mar 16 2026).
-        # Previous gate was broken: relied on short_wins/short_trades fields
-        # that don't exist in strategy_performance.json, fallback estimated 50%
-        # WR (wrong), so ALL shorts passed through. 34/87 active picks were
-        # SHORT and bleeding money. HARD BLOCK all shorts now.
+        # --- Enhanced SHORT Gate (Mar 17 2026 root cause fix) ---
+        # SHORT WR = 20.5% (27/132). Multi-layer gate:
+        #   1. System-wide SHORT WR must be >= 40% (unchanged)
+        #   2. Confidence >= 0.80 required for any SHORT signal
+        #   3. ML score >= 0.80 required for SHORT
+        #   4. Price must be below 50-period SMA (confirmed downtrend)
         if _direction == "SHORT":
-            # Compute ACTUAL short WR from closed picks on every call
+            _short_block_reason = None
+
+            # Layer 1: System-wide SHORT WR check
             _actual_short_wr = 0.205  # Known baseline: 20.5%
             try:
                 import json as _json
@@ -1342,13 +1391,51 @@ def run_generation():
                 pass
 
             if _actual_short_wr < 0.40:
-                print(f"  [SHORT GATE] HARD BLOCK {signal['symbol']} {strategy} "
-                      f"(system-wide SHORT WR={_actual_short_wr:.1%} — below 40% threshold, "
-                      f"all shorts blocked until WR recovers)")
+                _short_block_reason = f"system-wide SHORT WR={_actual_short_wr:.1%} < 40%"
+
+            # Layer 2: Confidence gate (>= 0.80 for shorts)
+            if not _short_block_reason:
+                _short_conf = signal.get("confidence", 0) or 0
+                if isinstance(_short_conf, str):
+                    try:
+                        _short_conf = float(_short_conf)
+                    except (ValueError, TypeError):
+                        _short_conf = 0
+                if _short_conf < 0.80:
+                    _short_block_reason = f"confidence={_short_conf:.2f} < 0.80"
+
+            # Layer 3: ML score gate (>= 0.80 for shorts)
+            if not _short_block_reason:
+                _short_ml = signal.get("ml_score", 0) or 0
+                if _short_ml < 0.80:
+                    _short_block_reason = f"ml_score={_short_ml:.2f} < 0.80"
+
+            # Layer 4: Downtrend confirmation (price must be below 50-period SMA)
+            if not _short_block_reason:
+                try:
+                    _short_sym = signal.get("symbol", "")
+                    _short_ep = signal.get("entry_price", 0)
+                    _sma50 = signal.get("extra", {}).get("sma_50")
+                    # Try to get from market data if not in signal
+                    if _sma50 is None and hasattr(signal, "get"):
+                        _md = signal.get("market_regime", {})
+                        _sma50 = _md.get("sma_50") if isinstance(_md, dict) else None
+                    if _sma50 is not None and _short_ep > 0 and _short_ep >= _sma50:
+                        _short_block_reason = (
+                            f"price ${_short_ep:.4f} >= 50-SMA ${_sma50:.4f} "
+                            f"(no confirmed downtrend)")
+                except Exception:
+                    pass  # If SMA unavailable, skip this layer
+
+            if _short_block_reason:
+                print(f"  [ENHANCED SHORT GATE] BLOCK {signal['symbol']} {strategy} "
+                      f"({_short_block_reason})")
                 continue
             else:
-                print(f"  [SHORT GATE] ALLOW SHORT {signal['symbol']} {strategy} "
-                      f"(SHORT WR={_actual_short_wr:.1%} >= 40%)")
+                print(f"  [ENHANCED SHORT GATE] ALLOW {signal['symbol']} {strategy} "
+                      f"(all 4 layers passed: WR={_actual_short_wr:.1%}, "
+                      f"conf={signal.get('confidence', 0):.2f}, "
+                      f"ml={signal.get('ml_score', 0):.2f})")
 
         # --- Quick Win 4: CATEGORY GATES ---
         # Forex: 0% WR (0/9), all SHORTs hit SL. Block all forex until WR > 30%.
@@ -1714,6 +1801,53 @@ def run_generation():
     else:
         print("  [ENTRY TIMING] entry_optimizer module not available, skipping")
 
+    # --- Smart Entry Zone Scoring ---
+    # Multi-factor confluence analysis: support proximity, momentum, volume,
+    # trend alignment, volatility compression. Score 0-100.
+    # Weak zone (< 30) = -5 elite_score + note; Strong zone (> 70) = +5 + note.
+    if _smart_entry_detector is not None:
+        _sez_adjusted = 0
+        for pick in active:
+            try:
+                symbol = pick.get("symbol", "")
+                if not symbol:
+                    continue
+                _direction = (pick.get("direction") or pick.get("signal_type") or "LONG").upper()
+                if _direction in ("BUY",):
+                    _direction = "LONG"
+                elif _direction in ("SELL",):
+                    _direction = "SHORT"
+
+                # Use market data if available, otherwise skip
+                _sym_df = data.get(symbol) if data else None
+                if _sym_df is None or not hasattr(_sym_df, "iloc") or len(_sym_df) < 10:
+                    continue
+
+                _ez_result = _smart_entry_detector.score_entry_zone(symbol, _sym_df, direction=_direction)
+                _ez_score = _ez_result.get("score", 0)
+                pick["entry_zone_score"] = _ez_score
+                pick["entry_zone_factors"] = _ez_result.get("factors", {})
+                pick["entry_zone_recommendation"] = _ez_result.get("recommendation", "WAIT")
+
+                current_score = pick.get("elite_score")
+                if isinstance(current_score, (int, float)):
+                    if _ez_score < 30:
+                        pick["elite_score"] = current_score - 5
+                        pick["entry_zone_note"] = f"WEAK ENTRY ZONE (score={_ez_score}), -5"
+                        _sez_adjusted += 1
+                    elif _ez_score > 70:
+                        pick["elite_score"] = current_score + 5
+                        pick["entry_zone_note"] = f"STRONG ENTRY ZONE (score={_ez_score}), +5"
+                        _sez_adjusted += 1
+            except Exception:
+                pass  # Smart entry zone failure must never block a pick
+        if _sez_adjusted > 0:
+            print(f"  [SMART ENTRY] Adjusted {_sez_adjusted} picks by entry zone score")
+        else:
+            print(f"  [SMART ENTRY] No entry zone adjustments this cycle")
+    else:
+        print("  [SMART ENTRY] smart_entry module not available, skipping")
+
     # --- GARCH Volatility Regime Gate ---
     # Adjust elite_score and TP/SL based on GARCH(1,1) volatility forecast.
     # Only applies to crypto symbols (where vol clustering is strongest).
@@ -1847,6 +1981,48 @@ def run_generation():
                   f"suppressed {_cost_suppressed} picks (negative expectancy)")
     else:
         print("  [EXEC COST] execution_cost module not available, skipping")
+
+    # --- Pattern Predictor: adjust elite_score based on historical pattern WR ---
+    if _pattern_predictor is not None:
+        # Re-train on latest closed picks if available
+        try:
+            _pp_closed = load_closed_picks()
+            if len(_pp_closed) >= 20:
+                _pattern_predictor.train(_pp_closed)
+                _pattern_predictor.save()
+        except Exception as _pp_train_err:
+            print(f"  [PATTERN] Re-train failed (non-fatal): {_pp_train_err}")
+
+        _pp_golden = 0
+        _pp_danger = 0
+        for pick in active:
+            try:
+                result = _pattern_predictor.predict_wr(pick)
+                predicted_wr = result.get("predicted_wr")
+                samples = result.get("pattern_samples", 0)
+
+                # Store pattern metadata on pick
+                pick["pattern_predicted_wr"] = predicted_wr
+                pick["matching_pattern"] = result.get("matching_pattern")
+                pick["pattern_samples"] = samples
+
+                current_score = pick.get("elite_score")
+                if isinstance(current_score, (int, float)) and predicted_wr is not None:
+                    if predicted_wr > 0.65 and samples >= 5:
+                        pick["elite_score"] = current_score + 10
+                        pick["pattern_note"] = f"Golden pattern match (WR={predicted_wr:.0%}, n={samples}), +10"
+                        _pp_golden += 1
+                    elif predicted_wr < 0.30 and samples >= 10:
+                        pick["elite_score"] = current_score - 15
+                        pick["pattern_note"] = f"Danger pattern (WR={predicted_wr:.0%}, n={samples}), -15"
+                        _pp_danger += 1
+            except Exception:
+                pass  # Pattern prediction failure must never block a pick
+
+        if _pp_golden or _pp_danger:
+            print(f"  [PATTERN] Adjusted {_pp_golden} golden (+10) and {_pp_danger} danger (-15) picks")
+    else:
+        print("  [PATTERN] pattern_predictor module not available, skipping")
 
     # --- QUALITY GATE: Log low-grade picks but do NOT remove ---
     # v99.0 gate at score<50 was too aggressive — killed 52/60 picks,
