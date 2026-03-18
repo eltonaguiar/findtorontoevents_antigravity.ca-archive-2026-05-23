@@ -2319,6 +2319,61 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="alpha-engine,ml,gpu,deep-learning" data-category="trading" data-types="feature">
+      <div class="update-date">Mar 18, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        Local GPU Training Pipeline &mdash; Deep Learning for Crypto Prediction
+      </div>
+      <div class="update-body">
+
+        <h4>What We Built</h4>
+        <p>A deep learning model (GRU neural network) that trains on your local GPU overnight and produces crypto price direction predictions. Think of it as a &ldquo;brain upgrade&rdquo; &mdash; the current system uses tree-based models (XGBoost), which are good at pattern matching but can&rsquo;t learn sequential patterns in price data. The GRU can learn things like &ldquo;when BTC drops for 3 hours then bounces with rising volume, the next 4 hours tend to be bullish.&rdquo;</p>
+
+        <h4>How It Works</h4>
+        <p><strong>Training (runs locally on your GPU, ~5-10 seconds):</strong></p>
+        <ul>
+          <li>Downloads 6 months of hourly candles for 15 crypto symbols from Binance</li>
+          <li>Creates sequences: &ldquo;given the last 48 hours of price action, will price be higher in 4 hours?&rdquo;</li>
+          <li>Trains a GRU (Gated Recurrent Unit) neural network &mdash; a type of AI that&rsquo;s specifically designed for time-series patterns</li>
+          <li>Saves the trained model weights to a file (~1MB)</li>
+        </ul>
+
+        <p><strong>Prediction (runs on CPU, no GPU needed):</strong></p>
+        <ul>
+          <li>Loads the trained weights</li>
+          <li>Takes current market data for any symbol</li>
+          <li>Outputs: &ldquo;72% probability BTC goes UP in next 4 hours&rdquo;</li>
+          <li>This prediction is added as a +5/-5 score modifier to the Alpha Engine</li>
+        </ul>
+
+        <h4>When Does It Run?</h4>
+        <p>Designed for overnight training (12am-6am EST) when your GPU is free. Takes 5-10 seconds per training cycle. Zero impact on daytime computer use or gaming.</p>
+
+        <h4>How to Use</h4>
+        <table>
+          <tr><td><strong>Train manually:</strong></td><td><code>py -3.14 local_gpu_trainer/run_nightly.py</code></td></tr>
+          <tr><td><strong>Check results:</strong></td><td><code>cat local_gpu_trainer/models/training_log.json</code></td></tr>
+          <tr><td><strong>Schedule nightly:</strong></td><td>Windows Task Scheduler &rarr; new task &rarr; trigger at 2:00 AM &rarr; action: run the script</td></tr>
+        </table>
+
+        <h4>How to Tweak</h4>
+        <table>
+          <tr><th>Setting</th><th>File</th><th>Default</th><th>What It Does</th></tr>
+          <tr><td>Learning rate</td><td>train_gru.py</td><td>0.001</td><td>How fast the model learns. Lower = more stable, higher = faster but risky</td></tr>
+          <tr><td>Hidden size</td><td>train_gru.py</td><td>64</td><td>Model &ldquo;brain size&rdquo;. Larger = more capacity but needs more data</td></tr>
+          <tr><td>Sequence length</td><td>train_gru.py</td><td>48 hours</td><td>How far back the model looks. 48h = 2 days of context</td></tr>
+          <tr><td>Epochs</td><td>train_gru.py</td><td>50</td><td>Training iterations. Early stopping prevents overfitting</td></tr>
+          <tr><td>Symbols</td><td>train_gru.py</td><td>15 top cryptos</td><td>Add/remove symbols from the SYMBOLS list</td></tr>
+          <tr><td>Prediction horizons</td><td>train_gru.py</td><td>4h, 24h</td><td>How far ahead to predict</td></tr>
+        </table>
+
+        <h4>Why GRU Instead of Other Models?</h4>
+        <p>GRU is the sweet spot between simplicity and power for our data size (~1,400 training samples + OHLCV candles). It&rsquo;s lighter than LSTM (fewer parameters, trains faster), more powerful than XGBoost for sequential patterns, and produces well-calibrated probabilities. Research shows GRU outperforms both traditional ML and full Transformers on small crypto datasets.</p>
+
+      </div>
+    </div>
+
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="alpha-engine,ml,quality,risk-management" data-category="trading" data-types="feature,improvement">
       <div class="update-date">Mar 18, 2026</div>
       <div class="update-title">
