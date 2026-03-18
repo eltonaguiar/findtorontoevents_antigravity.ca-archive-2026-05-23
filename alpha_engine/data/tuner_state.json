@@ -440,6 +440,15 @@
         "sharpe": 0,
         "closed_picks": 0
       }
+    },
+    "bollinger_keltner_squeeze_breakout": {
+      "disabled_at": "2026-03-18T02:16:05.948926+00:00",
+      "reason": "Sharpe -4.12 < 0.0 threshold. Consider: mutate params, invert signal, or rotate symbols before killing.",
+      "stats_at_disable": {
+        "win_rate": 0.4,
+        "sharpe": -4.119,
+        "closed_picks": 5
+      }
     }
   },
   "boosted_strategies": {
@@ -851,8 +860,14 @@
       "type": "DISABLED",
       "strategy": "forex_tsmom_12m",
       "reason": "HARD DISABLED (confirmed net-negative by audit)"
+    },
+    {
+      "timestamp": "2026-03-18T02:16:05.948961+00:00",
+      "type": "DISABLED",
+      "strategy": "bollinger_keltner_squeeze_breakout",
+      "reason": "Sharpe -4.12 < 0.0 threshold. Consider: mutate params, invert signal, or rotate symbols before killing."
     }
   ],
   "created_at": "2026-02-17T20:23:39.161869+00:00",
-  "last_updated": "2026-03-18T01:23:34.762416+00:00"
+  "last_updated": "2026-03-18T02:16:05.949593+00:00"
 }
