@@ -40,8 +40,8 @@ jobs:
           import sys, json
           sys.path.insert(0, '.')
           from skyrocket_detector.config import SYMBOLS, SKYROCKET_THRESHOLD, LOOKBACK_BARS, FORWARD_WINDOW
-          from skyrocket_detector.label_builder import build_labels_from_ohlcv
-          from skyrocket_detector.feature_engine import compute_all_features
+          from skyrocket_detector.label_builder import build_labels
+          from skyrocket_detector.feature_engine import compute_features
           from skyrocket_detector.model import SkyrocketModel
           import pandas as pd
           import requests, time
@@ -63,9 +63,9 @@ jobs:
                       df[col] = pd.to_numeric(df[col])
                   df['timestamp'] = pd.to_datetime(df['ts'], unit='ms')
                   # Build labels
-                  df = build_labels_from_ohlcv(df)
+                  df = build_labels(df)
                   # Compute features
-                  features_df = compute_all_features(df)
+                  features_df = compute_features(df)
                   # Align and drop NaN
                   merged = features_df.join(df[['skyrocket_label']]).dropna()
                   if len(merged) > 100:
