@@ -1,0 +1,108 @@
+name: Skyrocket Detector — Live Scanner
+
+on:
+  schedule:
+    - cron: '3,33 * * * *'  # Every 30 min at :03 and :33
+  workflow_dispatch:
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          pip install -q numpy pandas scikit-learn requests joblib
+          pip install -q lightgbm || echo "LightGBM not available, using sklearn fallback"
+
+      - name: Run Skyrocket Detector
+        run: |
+          echo "=== Skyrocket Detector — Live Scan ==="
+          python -m skyrocket_detector.detector
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+
+      - name: Train model if no model exists
+        run: |
+          if [ ! -f skyrocket_detector/data/skyrocket_model.joblib ]; then
+            echo "No model found — running initial training on Binance historical data..."
+            python -c "
+          import sys, json
+          sys.path.insert(0, '.')
+          from skyrocket_detector.config import SYMBOLS, SKYROCKET_THRESHOLD, LOOKBACK_BARS, FORWARD_WINDOW
+          from skyrocket_detector.label_builder import build_labels_from_ohlcv
+          from skyrocket_detector.feature_engine import compute_all_features
+          from skyrocket_detector.model import SkyrocketModel
+          import pandas as pd
+          import requests, time
+
+          # Fetch 2 years of 1h data for top 10 symbols
+          all_X, all_y = [], []
+          train_symbols = SYMBOLS[:10]
+          for sym in train_symbols:
+              print(f'Fetching {sym}...')
+              try:
+                  url = f'https://fapi.binance.com/fapi/v1/klines?symbol={sym}&interval=1h&limit=1500'
+                  r = requests.get(url, timeout=15)
+                  if r.status_code != 200:
+                      url = f'https://api.binance.com/api/v3/klines?symbol={sym}&interval=1h&limit=1500'
+                      r = requests.get(url, timeout=15)
+                  data = r.json()
+                  df = pd.DataFrame(data, columns=['ts','open','high','low','close','volume','ct','qv','nt','tbv','tqv','ignore'])
+                  for col in ['open','high','low','close','volume']:
+                      df[col] = pd.to_numeric(df[col])
+                  df['timestamp'] = pd.to_datetime(df['ts'], unit='ms')
+                  # Build labels
+                  df = build_labels_from_ohlcv(df)
+                  # Compute features
+                  features_df = compute_all_features(df)
+                  # Align and drop NaN
+                  merged = features_df.join(df[['skyrocket_label']]).dropna()
+                  if len(merged) > 100:
+                      all_X.append(merged.drop(columns=['skyrocket_label']))
+                      all_y.append(merged['skyrocket_label'])
+                      print(f'  {sym}: {len(merged)} bars, {int(merged.skyrocket_label.sum())} positive')
+                  time.sleep(0.5)
+              except Exception as e:
+                  print(f'  {sym} FAILED: {e}')
+
+          if all_X:
+              X = pd.concat(all_X, ignore_index=True)
+              y = pd.concat(all_y, ignore_index=True)
+              print(f'Training on {len(X)} bars, {int(y.sum())} positive labels ({y.mean()*100:.1f}%)')
+              model = SkyrocketModel()
+              metrics = model.walk_forward_validate(X, y, n_splits=3)
+              print(f'Walk-forward results: {json.dumps(metrics, indent=2, default=str)}')
+              model.train(X, y)
+              model.save('skyrocket_detector/data/skyrocket_model.joblib')
+              imp = model.feature_importance()
+              print(f'Top features: {json.dumps(dict(list(imp.items())[:5]), indent=2)}')
+              with open('skyrocket_detector/data/training_meta.json', 'w') as f:
+                  json.dump({'symbols': train_symbols, 'bars': len(X), 'positive': int(y.sum()), 'metrics': metrics}, f, indent=2, default=str)
+          else:
+              print('No training data collected')
+          "
+          else
+            echo "Model exists — skipping training"
+          fi
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+
+      - name: Commit results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f skyrocket_detector/data/ || true
+          git diff --cached --quiet || git commit -m "Skyrocket Detector scan $(date -u '+%Y-%m-%d %H:%M UTC')"
+          git pull --rebase origin main || true
+          git push origin main || echo "Push failed — will retry next cycle"
