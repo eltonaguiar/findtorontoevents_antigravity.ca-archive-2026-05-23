@@ -38,7 +38,7 @@ def _load_schema() -> dict:
         logger.warning("Feature schema not found at %s", _SCHEMA_PATH)
         return {}
     try:
-        with open(_SCHEMA_PATH, "r") as f:
+        with open(_SCHEMA_PATH, "r", encoding="utf-8") as f:
             return json.load(f)
     except (json.JSONDecodeError, IOError) as e:
         logger.error("Failed to load feature schema: %s", e)
@@ -50,7 +50,7 @@ def _load_picks(path: Path) -> list[dict]:
     if not path.exists():
         return []
     try:
-        with open(path, "r") as f:
+        with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
         return data if isinstance(data, list) else []
     except (json.JSONDecodeError, IOError):
@@ -1267,7 +1267,7 @@ def _save_report(report: dict) -> None:
     """Save report to data/feature_health_report.json."""
     try:
         _REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
-        with open(_REPORT_PATH, "w") as f:
+        with open(_REPORT_PATH, "w", encoding="utf-8") as f:
             json.dump(report, f, indent=2)
         logger.info(
             "Feature health report saved: score=%.2f (%d/%d alive)",
@@ -1407,7 +1407,7 @@ def compute_precision_kpi_report(closed_picks: list[dict] | None = None) -> dict
     # Save to JSON
     try:
         _KPI_REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
-        with open(_KPI_REPORT_PATH, "w") as f:
+        with open(_KPI_REPORT_PATH, "w", encoding="utf-8") as f:
             json.dump(report, f, indent=2)
     except IOError as e:
         logger.warning("Failed to write kpi_report.json: %s", e)
