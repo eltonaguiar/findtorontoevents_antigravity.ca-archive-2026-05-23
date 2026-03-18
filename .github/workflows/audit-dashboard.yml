@@ -50,6 +50,17 @@ jobs:
           python -m audit_trail.dashboard_generator
           python -m audit_dashboard.blueprint_generator
 
+      - name: Sync portfolio data to MySQL (ejaguiar1_stocks)
+        continue-on-error: true
+        env:
+          MYSQL_HOST: ${{ secrets.DB_HOST }}
+          MYSQL_USER: ${{ secrets.DB_USER }}
+          MYSQL_PASS: ${{ secrets.DB_PASS }}
+          MYSQL_DB: ${{ secrets.DB_NAME }}
+        run: |
+          pip install pymysql -q 2>/dev/null || true
+          python alpha_engine/audit_sync.py 2>&1 || echo "Audit sync failed (non-fatal)"
+
       - name: Validate JavaScript in dashboard HTML (Node.js)
         run: |
           node -e "
