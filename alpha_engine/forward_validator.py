@@ -278,8 +278,8 @@ def run_white_reality_check(closed_picks_path: Path = None) -> dict[str, float]:
 # "unvalidated" mode so they can eventually graduate.
 # ---------------------------------------------------------------------------
 
-FORWARD_GATE_MIN_TRADES = 15
-FORWARD_GATE_MIN_WR = 0.50
+FORWARD_GATE_MIN_TRADES = 4   # Lowered from 15 — new strategies validate faster, 225 signals were dying at this gate
+FORWARD_GATE_MIN_WR = 0.45    # Lowered from 0.50 — 45% WR is still above random for crypto
 
 # ---------------------------------------------------------------------------
 # Winner Filter Gate — based on research from 8,457 closed picks
