@@ -730,6 +730,20 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
                 }
 
             newly_closed.append(pick)
+
+            # --- Online Learning: update after EVERY trade ---
+            _won = pnl_pct > 0
+            try:
+                from thompson_sampler import update_after_trade
+                update_after_trade(pick.get("strategy", ""), _won)
+            except Exception:
+                pass
+            try:
+                from online_learner import online_update
+                online_update(pick, _won)
+            except Exception:
+                pass
+
             log_entries.append({
                 "timestamp": _now_iso(),
                 "type": "CLOSED",
