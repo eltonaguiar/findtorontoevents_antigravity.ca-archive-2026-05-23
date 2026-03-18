@@ -1,5 +1,5 @@
 """
-Quick Guess ML Agent — Production v2.1
+Quick Guess ML Agent — Production v2.2
 =======================================
 Fetches REAL 1-minute candle data from Binance (3-mirror failover),
 builds rich technical features, makes directional predictions across
@@ -55,6 +55,9 @@ STATS_FILE = DATA_DIR / 'guess_stats.json'
 RETRAIN_INTERVAL = 20 * 60   # 20 minutes
 PREDICT_INTERVAL = 60        # 1 minute
 MIN_SAMPLES_TRAIN = 10       # minimum outcome rows before training (lowered for 1m/3m)
+MIN_SAMPLES_PER_SYMBOL = 20  # below this, use ALL-SYMBOLS pooled model instead of per-symbol
+CONTRARIAN_WINDOW = 200      # number of recent resolved predictions to evaluate contrarian mode
+CONTRARIAN_THRESHOLD = 0.35  # if UP accuracy below this over the window, activate contrarian mode
 
 # ---------------------------------------------------------------------------
 # Binance data fetcher — 3-mirror failover (per API Failover Rule)
@@ -320,15 +323,18 @@ def compute_tp_sl(current_price: float, atr: float, direction: str):
 # ---------------------------------------------------------------------------
 
 class QuickGuessAgent:
-    """Production quick-guess ML agent.
+    """Production quick-guess ML agent v2.2.
 
     - Fetches real Binance 1m candles (3-mirror failover)
-    - Builds 18+ technical features per candle
-    - Predicts direction for 1m, 3m, 5m, 15m, 20m horizons
+    - Builds 27+ technical features per candle
+    - Predicts direction for 1m, 3m, 5m, 15m, 1h, 4h, 3d, 1w horizons
     - Tracks every prediction, resolves against actual price
     - Retrains GradientBoosting models every 20 minutes from real outcomes
     - Computes TP/SL combos per prediction
     - Persists models + history to disk
+    - Rebuilds stats from history on startup (crash-safe)
+    - Contrarian mode: auto-flips UP predictions when inversely correlated
+    - Pooled ALL-SYMBOLS model for new symbols with < 20 training samples
     """
 
     def __init__(self, symbols=None, horizons=None):
@@ -396,12 +402,124 @@ class QuickGuessAgent:
             except Exception:
                 print("[QuickGuess] Could not load models, starting fresh")
 
-        if STATS_FILE.exists():
-            try:
-                with open(STATS_FILE, 'r') as f:
-                    self.stats = json.load(f)
-            except Exception:
-                pass
+        # Always rebuild stats from history to ensure consistency
+        self.rebuild_stats_from_history()
+
+        # Check contrarian mode on startup
+        self.contrarian_mode = False
+        self._check_contrarian_mode()
+
+    def rebuild_stats_from_history(self):
+        """Recompute all stats from guess_history.json entries.
+
+        This ensures stats are always consistent with history, even after
+        restarts, crashes, or history truncation.
+        """
+        stats = {
+            'overall': {'correct': 0, 'total': 0},
+            'by_symbol': {},
+            'by_horizon': {},
+            'tp_sl_wins': {},
+        }
+
+        resolved = [h for h in self.history if h.get('resolved')]
+        for entry in resolved:
+            sym = entry.get('symbol', 'UNKNOWN')
+            h_key = str(entry.get('horizon', 0))
+            correct = entry.get('correct', False)
+
+            # Overall
+            stats['overall']['total'] += 1
+            if correct:
+                stats['overall']['correct'] += 1
+
+            # By symbol
+            if sym not in stats['by_symbol']:
+                stats['by_symbol'][sym] = {'correct': 0, 'total': 0}
+            stats['by_symbol'][sym]['total'] += 1
+            if correct:
+                stats['by_symbol'][sym]['correct'] += 1
+
+            # By horizon
+            if h_key not in stats['by_horizon']:
+                stats['by_horizon'][h_key] = {'correct': 0, 'total': 0}
+            stats['by_horizon'][h_key]['total'] += 1
+            if correct:
+                stats['by_horizon'][h_key]['correct'] += 1
+
+            # TP/SL wins
+            for combo in entry.get('tp_sl', []):
+                key = f"{combo.get('tp_mult', 0)}x/{combo.get('sl_mult', 0)}x"
+                if key not in stats['tp_sl_wins']:
+                    stats['tp_sl_wins'][key] = {'wins': 0, 'total': 0}
+                stats['tp_sl_wins'][key]['total'] += 1
+                if combo.get('won'):
+                    stats['tp_sl_wins'][key]['wins'] += 1
+
+        self.stats = stats
+
+        ov = stats['overall']
+        acc = (ov['correct'] / ov['total'] * 100) if ov['total'] > 0 else 0.0
+        print(f"[QuickGuess] Rebuilt stats from history: {ov['total']} resolved, "
+              f"{ov['correct']} correct ({acc:.1f}%), "
+              f"{len(stats['by_symbol'])} symbols, {len(stats['by_horizon'])} horizons")
+
+        # Persist rebuilt stats
+        try:
+            with open(STATS_FILE, 'w') as f:
+                json.dump(self.stats, f, indent=1)
+        except Exception as e:
+            print(f"[QuickGuess] Failed to save rebuilt stats: {e}")
+
+    def _check_contrarian_mode(self):
+        """Check if UP predictions are inversely correlated and toggle contrarian mode.
+
+        Evaluates the last CONTRARIAN_WINDOW resolved predictions where
+        direction was UP. If accuracy is below CONTRARIAN_THRESHOLD, activates
+        contrarian mode which flips UP->DOWN predictions.
+
+        Also checks high-confidence UP predictions (confidence >= 0.6)
+        separately -- these are the most damaging when wrong.
+        """
+        resolved = [h for h in self.history if h.get('resolved')]
+        if len(resolved) < 50:
+            self.contrarian_mode = False
+            return
+
+        # Look at last CONTRARIAN_WINDOW resolved UP predictions
+        up_resolved = [x for x in resolved if x.get('direction') == 'UP']
+        recent_up = up_resolved[-CONTRARIAN_WINDOW:] if len(up_resolved) > CONTRARIAN_WINDOW else up_resolved
+
+        if len(recent_up) < 30:
+            self.contrarian_mode = False
+            return
+
+        up_correct = sum(1 for x in recent_up if x.get('correct'))
+        up_acc = up_correct / len(recent_up)
+
+        # Also check high-confidence UP predictions
+        high_conf_up = [x for x in recent_up if x.get('confidence', 0) >= 0.6]
+        if len(high_conf_up) >= 20:
+            hc_correct = sum(1 for x in high_conf_up if x.get('correct'))
+            hc_acc = hc_correct / len(high_conf_up)
+        else:
+            hc_acc = up_acc  # not enough data, use overall UP acc
+
+        was_contrarian = getattr(self, 'contrarian_mode', False)
+        # Activate if either overall UP or high-confidence UP is below threshold
+        self.contrarian_mode = (up_acc < CONTRARIAN_THRESHOLD) or (hc_acc < CONTRARIAN_THRESHOLD)
+
+        if self.contrarian_mode and not was_contrarian:
+            print(f"[QuickGuess] CONTRARIAN MODE ACTIVATED: "
+                  f"UP accuracy = {up_acc:.1%} (all), {hc_acc:.1%} (high-conf) "
+                  f"over last {len(recent_up)} UP predictions (threshold: {CONTRARIAN_THRESHOLD:.0%})")
+        elif not self.contrarian_mode and was_contrarian:
+            print(f"[QuickGuess] Contrarian mode DEACTIVATED: "
+                  f"UP accuracy = {up_acc:.1%} (all), {hc_acc:.1%} (high-conf) "
+                  f"(now above threshold {CONTRARIAN_THRESHOLD:.0%})")
+        elif self.contrarian_mode:
+            print(f"[QuickGuess] Contrarian mode remains ACTIVE: "
+                  f"UP accuracy = {up_acc:.1%} (all), {hc_acc:.1%} (high-conf)")
 
     def _save_state(self):
         """Persist history, models, and stats to disk."""
@@ -530,7 +648,12 @@ class QuickGuessAgent:
         print("[QuickGuess] Training complete\n")
 
     def _retrain_from_outcomes(self):
-        """Augment training with resolved outcome data."""
+        """Augment training with resolved outcome data.
+
+        For symbols with >= MIN_SAMPLES_PER_SYMBOL resolved entries per horizon,
+        trains a per-symbol model. For symbols below that threshold, uses a pooled
+        ALL-SYMBOLS model trained on all available data for that horizon.
+        """
         resolved = [h for h in self.history if h.get('resolved')]
         if len(resolved) < MIN_SAMPLES_TRAIN:
             return
@@ -539,44 +662,78 @@ class QuickGuessAgent:
 
         # Group by symbol+horizon
         groups: dict = {}
+        # Also collect ALL data per horizon for pooled model
+        horizon_pool: dict = {}  # {horizon: [(features, label), ...]}
         for entry in resolved:
             key = (entry['symbol'], entry['horizon'])
             groups.setdefault(key, []).append(entry)
+            if 'features' in entry:
+                horizon_pool.setdefault(entry['horizon'], []).append(
+                    (entry['features'], 1 if entry.get('actual_direction') == 'UP' else 0)
+                )
 
-        for (symbol, horizon), entries in groups.items():
-            if len(entries) < 10:
+        # Train pooled ALL-SYMBOLS models per horizon
+        pooled_models: dict = {}  # {horizon: (model, scaler)}
+        for horizon, samples in horizon_pool.items():
+            if len(samples) < MIN_SAMPLES_TRAIN:
                 continue
-            if symbol not in self.models:
-                continue
-
             try:
-                X_rows = []
-                y_rows = []
-                for e in entries:
-                    if 'features' in e:
-                        X_rows.append(e['features'])
-                        y_rows.append(1 if e.get('actual_direction') == 'UP' else 0)
-
-                if len(X_rows) < 10:
-                    continue
-
-                X = np.array(X_rows)
-                y = np.array(y_rows)
-
+                X = np.array([s[0] for s in samples])
+                y = np.array([s[1] for s in samples])
                 scaler = StandardScaler()
                 X_scaled = scaler.fit_transform(X)
-
                 model = GradientBoostingClassifier(
                     n_estimators=50, max_depth=3, learning_rate=0.1,
                     subsample=0.8, random_state=42,
                 )
                 model.fit(X_scaled, y)
-
-                with self.lock:
-                    self.models[symbol][horizon] = model
-                    self.scalers[symbol][horizon] = scaler
+                pooled_models[horizon] = (model, scaler)
             except Exception:
                 pass
+
+        if pooled_models:
+            print(f"  Trained {len(pooled_models)} pooled ALL-SYMBOLS models "
+                  f"(horizons: {sorted(pooled_models.keys())})")
+
+        # Train per-symbol models (or assign pooled model for low-sample symbols)
+        for (symbol, horizon), entries in groups.items():
+            if symbol not in self.models:
+                continue
+
+            # Collect feature rows
+            X_rows = []
+            y_rows = []
+            for e in entries:
+                if 'features' in e:
+                    X_rows.append(e['features'])
+                    y_rows.append(1 if e.get('actual_direction') == 'UP' else 0)
+
+            # If enough samples, train per-symbol model
+            if len(X_rows) >= MIN_SAMPLES_PER_SYMBOL:
+                try:
+                    X = np.array(X_rows)
+                    y = np.array(y_rows)
+                    scaler = StandardScaler()
+                    X_scaled = scaler.fit_transform(X)
+                    model = GradientBoostingClassifier(
+                        n_estimators=50, max_depth=3, learning_rate=0.1,
+                        subsample=0.8, random_state=42,
+                    )
+                    model.fit(X_scaled, y)
+                    with self.lock:
+                        self.models[symbol][horizon] = model
+                        self.scalers[symbol][horizon] = scaler
+                except Exception:
+                    pass
+            elif horizon in pooled_models:
+                # Use pooled ALL-SYMBOLS model for this symbol+horizon
+                pooled_m, pooled_s = pooled_models[horizon]
+                with self.lock:
+                    self.models[symbol][horizon] = pooled_m
+                    self.scalers[symbol][horizon] = pooled_s
+
+        # Update contrarian mode after retraining
+        self._check_contrarian_mode()
 
     # ------------------------------------------------------------------
     # Prediction
@@ -625,28 +782,29 @@ class QuickGuessAgent:
                     X_scaled = scaler.transform(last_feat)
                     prob_up = float(model.predict_proba(X_scaled)[0, 1])
 
-                    # Auto-contrarian v2: if this horizon's accuracy < 48% on 15+ samples,
-                    # flip the prediction. Uses recent history (last 200 resolved) for
-                    # faster adaptation. Also checks per-symbol+horizon in cumulative stats.
+                    # ----- Contrarian logic (v2.2) -----
+                    # Global contrarian mode: if UP predictions are inversely
+                    # correlated (< CONTRARIAN_THRESHOLD accuracy), flip all
+                    # predictions where model says UP.
+                    _flip = False
+
+                    # 1) Global contrarian mode (checked on startup + after retrain)
+                    if self.contrarian_mode and prob_up >= 0.5:
+                        _flip = True
+
+                    # 2) Per-symbol+horizon contrarian: if this specific combo
+                    #    has < 48% accuracy on 15+ samples, also flip
                     _h_resolved = [x for x in self.history[-2000:] if x.get('resolved')
                                    and x.get('symbol') == symbol and x.get('horizon') == h]
-                    _flip = False
-                    # Check recent history (sliding window)
                     if len(_h_resolved) >= 15:
-                        _recent = _h_resolved[-200:]  # last 200 resolved for this sym+h
+                        _recent = _h_resolved[-200:]
                         _h_correct = sum(1 for x in _recent if x.get('correct'))
                         _h_acc = _h_correct / len(_recent)
                         if _h_acc < 0.48:
                             _flip = True
-                    # Also check cumulative stats
-                    _h_stats_key = str(h)
-                    _cum_stats = self.stats.get('by_horizon', {}).get(_h_stats_key, {})
-                    if _cum_stats.get('total', 0) >= 50:
-                        _cum_acc = _cum_stats['correct'] / _cum_stats['total']
-                        if _cum_acc < 0.48:
-                            _flip = True
+
                     if _flip:
-                        prob_up = 1.0 - prob_up  # flip — model is anti-correlated
+                        prob_up = 1.0 - prob_up  # flip -- model is anti-correlated
 
                     direction = 'UP' if prob_up >= 0.5 else 'DOWN'
                     confidence = max(prob_up, 1 - prob_up)
@@ -784,6 +942,7 @@ class QuickGuessAgent:
 
         if resolved_count > 0:
             print(f"[QuickGuess] Resolved {resolved_count} predictions")
+            self._check_contrarian_mode()
             self._save_state()
 
     # ------------------------------------------------------------------
@@ -924,9 +1083,10 @@ class QuickGuessAgent:
 
     def start(self):
         """Start the agent: training + prediction loops in background threads."""
-        print("[QuickGuess] Starting production agent v2.1")
+        print("[QuickGuess] Starting production agent v2.2")
         print(f"  Symbols: {len(self.symbols)} | Horizons: {self.horizons}")
         print(f"  History: {len(self.history)} entries loaded")
+        print(f"  Contrarian mode: {'ACTIVE' if self.contrarian_mode else 'inactive'}")
         print(f"  Data dir: {DATA_DIR}")
 
         training_thread = threading.Thread(

@@ -182,6 +182,7 @@ CATEGORY_RISK = {
     "penny":   (-0.08, 0.15,  5),   # penny: 5d — squeeze plays resolve quickly
     "forex":   (-0.02, 0.04,  7),   # forex: 7d — tighter window
     "stock":   (-0.05, 0.10,  7),   # stock: 7d — forces weekly cycles
+    "skyrocket": (-0.03, 0.08, 2),   # skyrocket: 2d — ultra-short momentum plays, tight SL
 }
 
 
@@ -5023,6 +5024,184 @@ def signal_adx_trend_filter(symbol: str, df: pd.DataFrame, _all_data: dict, drou
     )
 
 
+# ---------------------------------------------------------------------------
+# v11.8 — SKYROCKET Strategies (short-term momentum plays)
+# Source: trading_strategies_skyrocket.md — 3 highest-value activations
+# ---------------------------------------------------------------------------
+
+
+def signal_skyrocket_volume_spike(symbol: str, df: pd.DataFrame, all_data: dict,
+                                   drought: int = 0) -> tuple[str | None, str]:
+    """
+    SKYROCKET Strategy 1: Volume Spike Detector.
+    Trigger: volume > 3x 24h average AND price change > 3% in last session.
+    Uses Binance klines via multi_source_fetcher when available, falls back to yfinance OHLCV.
+    Confidence: volume_ratio / 5.0 (capped at 0.95).
+    TP: 8%, SL: 3%.
+    """
+    if df is None or len(df) < 21:
+        return None, ""
+
+    close = df["Close"]
+    vol = df["Volume"]
+
+    # Volume spike: current bar vs 20-bar average (proxy for 24h avg on daily data)
+    vol_avg = vol.iloc[-21:-1].mean()
+    if vol_avg <= 0 or pd.isna(vol_avg):
+        return None, ""
+
+    vol_ratio = float(vol.iloc[-1]) / float(vol_avg)
+    if vol_ratio < 3.0:
+        # Drought relaxation: 2.5x at drought >= 3
+        if drought < 3 or vol_ratio < 2.5:
+            return None, f"volume only {vol_ratio:.1f}x avg (need 3x)"
+
+    # Price change > 3% in most recent bar (proxy for 1h on intraday, or daily change)
+    price_chg = (float(close.iloc[-1]) - float(close.iloc[-2])) / float(close.iloc[-2])
+    if price_chg < 0.03:
+        # Drought relaxation: 2% at drought >= 3
+        if drought < 3 or price_chg < 0.02:
+            return None, f"price change only {price_chg*100:.1f}% (need 3%)"
+
+    # Additional check: price above 10-period SMA (not a dead cat bounce)
+    sma10 = float(close.rolling(10).mean().iloc[-1])
+    if float(close.iloc[-1]) < sma10:
+        return None, "price below 10-period SMA — skipping volume spike"
+
+    confidence = min(vol_ratio / 5.0, 0.95)
+    return "BUY", (
+        f"[SKYROCKET] Volume spike {vol_ratio:.1f}x avg + price +{price_chg*100:.1f}% "
+        f"(conf={confidence:.2f})"
+    )
+
+
+def signal_skyrocket_breakout_scalper(symbol: str, df: pd.DataFrame, all_data: dict,
+                                       drought: int = 0) -> tuple[str | None, str]:
+    """
+    SKYROCKET Strategy 2: Breakout Scalper.
+    Trigger: price breaks above 24h high AND volume > 2x average.
+    RSI must be 50-75 (not overbought).
+    TP: 5%, SL: 2%.
+    """
+    if df is None or len(df) < 21:
+        return None, ""
+
+    close = df["Close"]
+    high = df["High"]
+    vol = df["Volume"]
+
+    current_price = float(close.iloc[-1])
+
+    # 24h high: use the highest high in the prior 1-5 bars (depending on timeframe)
+    # For daily data: look at prior day's high as "24h high"
+    # For broader coverage: use rolling 5-bar high (excluding current bar)
+    prior_high = float(high.iloc[-6:-1].max()) if len(high) >= 6 else float(high.iloc[-2])
+
+    # Price must break above prior 24h high
+    if current_price <= prior_high:
+        return None, f"no breakout (price {current_price:.4f} <= 24h high {prior_high:.4f})"
+
+    # Volume confirmation: > 2x average
+    vol_avg = vol.iloc[-21:-1].mean()
+    if vol_avg <= 0 or pd.isna(vol_avg):
+        return None, ""
+
+    vol_ratio = float(vol.iloc[-1]) / float(vol_avg)
+    vol_thresh = 2.0 if drought < 3 else 1.5
+    if vol_ratio < vol_thresh:
+        return None, f"volume only {vol_ratio:.1f}x avg (need {vol_thresh}x)"
+
+    # RSI filter: must be 50-75 (momentum but not overbought)
+    rsi = _rsi(close, 14)
+    rsi_val = float(rsi.iloc[-1]) if len(rsi) > 0 and not pd.isna(rsi.iloc[-1]) else 60.0
+    if rsi_val < 50 or rsi_val > 75:
+        if drought < 3:
+            return None, f"RSI {rsi_val:.0f} outside 50-75 range"
+        elif rsi_val > 80:
+            return None, f"RSI {rsi_val:.0f} too overbought even with drought"
+
+    breakout_pct = ((current_price - prior_high) / prior_high) * 100
+    confidence = min(vol_ratio / 4.0, 0.90)
+    return "BUY", (
+        f"[SKYROCKET] Breakout +{breakout_pct:.1f}% above 24h high, "
+        f"vol {vol_ratio:.1f}x, RSI {rsi_val:.0f} (conf={confidence:.2f})"
+    )
+
+
+def signal_skyrocket_funding_reversal(symbol: str, df: pd.DataFrame, all_data: dict,
+                                       drought: int = 0) -> tuple[str | None, str]:
+    """
+    SKYROCKET Strategy 3: Funding Rate Reversal (Contrarian Long).
+    Trigger: funding rate < -0.05% (shorts overleveraged) AND RSI < 35.
+    This is DIFFERENT from the existing funding-rate-reversal algo which looks for
+    negative-to-positive transitions. This one fires while funding is STILL deeply
+    negative (contrarian entry before the crowd).
+    TP: 6%, SL: 2.5%.
+    Confidence: abs(funding_rate) * 10 (capped at 0.90).
+    """
+    if df is None or len(df) < 20:
+        return None, ""
+
+    # Try to get funding rate from injected data first, then fetch directly
+    funding_rate = None
+
+    # Check injected crypto_funding data
+    crypto_funding = all_data.get("__crypto_funding__", {})
+    if isinstance(crypto_funding, dict) and symbol in crypto_funding:
+        fr_entry = crypto_funding[symbol]
+        if isinstance(fr_entry, dict):
+            funding_rate = fr_entry.get("rate") or fr_entry.get("funding_rate")
+        elif isinstance(fr_entry, (int, float)):
+            funding_rate = float(fr_entry)
+
+    # Fallback: fetch from Binance Futures API via acceleration engine
+    if funding_rate is None:
+        try:
+            from crypto_acceleration_engine import fetch_funding_rate_history
+            rates = fetch_funding_rate_history(symbol, limit=3)
+            if rates and len(rates) > 0:
+                funding_rate = rates[0]  # most recent
+        except (ImportError, Exception):
+            pass
+
+    # Fallback: check multi_source_fetcher bulk funding rates
+    if funding_rate is None and _HAS_MULTI_FETCH:
+        try:
+            bulk_rates = fetch_all_funding_rates_bulk()
+            # Convert yf symbol to Binance format
+            binance_sym = symbol.replace("-USD", "USDT")
+            for item in bulk_rates:
+                if item.get("symbol") == binance_sym:
+                    funding_rate = item.get("funding_rate")
+                    break
+        except Exception:
+            pass
+
+    if funding_rate is None:
+        return None, "no funding rate data available"
+
+    funding_rate = float(funding_rate)
+
+    # Trigger: funding rate < -0.05% (i.e., -0.0005 in decimal)
+    threshold = -0.0005 if drought < 3 else -0.0003
+    if funding_rate >= threshold:
+        return None, f"funding rate {funding_rate*100:.4f}% not negative enough (need <{threshold*100:.3f}%)"
+
+    # RSI must be < 35 (oversold — shorts pushing it down)
+    close = df["Close"]
+    rsi = _rsi(close, 14)
+    rsi_val = float(rsi.iloc[-1]) if len(rsi) > 0 and not pd.isna(rsi.iloc[-1]) else 50.0
+    rsi_thresh = 35 if drought < 3 else 40
+    if rsi_val >= rsi_thresh:
+        return None, f"RSI {rsi_val:.0f} not oversold enough (need <{rsi_thresh})"
+
+    confidence = min(abs(funding_rate) * 10, 0.90)
+    return "BUY", (
+        f"[SKYROCKET] Funding rate deeply negative {funding_rate*100:.4f}% "
+        f"(shorts overleveraged) + RSI {rsi_val:.0f} oversold (conf={confidence:.2f})"
+    )
+
+
 # Signal function registry
 SIGNAL_FUNCS = {
     # --- TIER 1: Academic-backed strategies ---
@@ -6018,6 +6197,61 @@ if _HAS_MEAN_REV:
         _fn = MEAN_REVERSION_SIGNAL_FUNCS.get(_mr_id)
         if _fn:
             SIGNAL_FUNCS[_mr_id] = _fn
+
+
+# ---------------------------------------------------------------------------
+# v11.8 — SKYROCKET Strategies (short-term momentum plays)
+# Source: trading_strategies_skyrocket.md — 3 highest-value activations
+# Category: "skyrocket" — tracked separately from core crypto/meme strategies
+# ---------------------------------------------------------------------------
+
+_SKYROCKET_CRYPTO_SYMS = [
+    "BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
+    "AVAX-USD", "LINK-USD", "ADA-USD", "DOT-USD", "DOGE-USD",
+    "NEAR-USD", "ATOM-USD", "MATIC-USD", "PEPE-USD", "SHIB-USD",
+]
+
+_V118_SKYROCKET_ALGO_DEFS = {
+    "skyrocket-volume-spike": {
+        "name": "Skyrocket Volume Spike Detector",
+        "category": "skyrocket",
+        "tier": "TIER_1",
+        "strategy": "SkyrocketVolumeSpike",
+        "signal_type": "SKYROCKET",
+        "symbols": _SKYROCKET_CRYPTO_SYMS,
+    },
+    "skyrocket-breakout-scalper": {
+        "name": "Skyrocket Breakout Scalper",
+        "category": "skyrocket",
+        "tier": "TIER_1",
+        "strategy": "SkyrocketBreakoutScalper",
+        "signal_type": "SKYROCKET",
+        "symbols": _SKYROCKET_CRYPTO_SYMS,
+    },
+    "skyrocket-funding-reversal": {
+        "name": "Skyrocket Funding Rate Reversal",
+        "category": "skyrocket",
+        "tier": "TIER_1",
+        "strategy": "SkyrocketFundingReversal",
+        "signal_type": "SKYROCKET",
+        "symbols": _SKYROCKET_CRYPTO_SYMS,
+    },
+}
+
+_SKYROCKET_SIGNAL_MAP = {
+    "skyrocket-volume-spike":     signal_skyrocket_volume_spike,
+    "skyrocket-breakout-scalper": signal_skyrocket_breakout_scalper,
+    "skyrocket-funding-reversal": signal_skyrocket_funding_reversal,
+}
+
+for _sky_id, _sky_def in _V118_SKYROCKET_ALGO_DEFS.items():
+    ALGO_DEFS[_sky_id] = _sky_def
+    REGIME_BIAS[_sky_id] = "trend"  # momentum plays work in trending markets
+    _sky_fn = _SKYROCKET_SIGNAL_MAP.get(_sky_id)
+    if _sky_fn:
+        SIGNAL_FUNCS[_sky_id] = _sky_fn
+
+print(f"  [v11.8] {len(_V118_SKYROCKET_ALGO_DEFS)} SKYROCKET strategies activated")
 
 
 # ---------------------------------------------------------------------------
@@ -8676,7 +8910,7 @@ def run_scanner() -> int:
             # For stocks/forex: block entries outside market hours (pre/post market
             # prices are not reliably executable). Crypto is 24/7 — always allowed.
             algo_cat_entry = spec.get("category", "stock")
-            is_crypto_entry = algo_cat_entry in ("crypto", "meme")
+            is_crypto_entry = algo_cat_entry in ("crypto", "meme", "skyrocket")
             if not is_crypto_entry and not is_us_market_open():
                 continue   # skip stock/forex/penny picks outside 9:30-16:00 ET
 
@@ -8728,7 +8962,7 @@ def run_scanner() -> int:
 
             # Volatility-scaled allocation: reduce in bear regimes
             algo_cat = spec.get("category", "stock")
-            if algo_cat in ("crypto", "meme"):
+            if algo_cat in ("crypto", "meme", "skyrocket"):
                 base_alloc = vol_alloc_crypto
             else:
                 base_alloc = vol_alloc_stock
