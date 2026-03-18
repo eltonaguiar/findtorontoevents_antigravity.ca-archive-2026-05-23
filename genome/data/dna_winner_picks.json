@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "timestamp": "2026-03-17T22:25:52.979932+00:00",
+    "timestamp": "2026-03-18T01:25:44.204704+00:00",
     "total_mutations": 18,
     "total_picks": 1,
     "mutations_triggered": 1,
@@ -11,30 +11,30 @@
   },
   "picks": [
     {
-      "strategy": "gainer_momentum_streak_mut",
-      "symbol": "INJUSDT",
+      "strategy": "battleground_vwap_1h_mut",
+      "symbol": "AVAXUSDT",
       "signal_type": "BUY",
-      "entry_price": 3.246,
-      "take_profit": 3.2882,
-      "stop_loss": 3.2178,
-      "confidence": 0.6275,
-      "risk_reward": 1.5,
-      "reason": "Gainer momentum streak: 3 consecutive green bars, RSI=55.5, volume accelerating \u2014 early pump phase",
-      "timestamp": "2026-03-17T22:25:52.877652+00:00",
+      "entry_price": 10.21,
+      "take_profit": 10.3406,
+      "stop_loss": 10.0794,
+      "confidence": 0.5572,
+      "risk_reward": 1.0,
+      "reason": "Battleground VWAP 1h: -0.76% below VWAP, 1.2-sigma band breach \u2014 institutional magnet effect",
+      "timestamp": "2026-03-18T01:25:44.173183+00:00",
       "category": "crypto",
       "trust_tier": "SANDBOX",
       "trust_weight": 0.3,
-      "parent_system": "claude_gainer",
+      "parent_system": "battleground",
       "mutation_type": "aggressive",
-      "green_streak": 3,
-      "rsi_14": 55.5,
+      "vwap_deviation": -0.0076,
+      "vwap_price": 10.2885,
       "timeframe": "1h"
     }
   ],
   "mutations_triggered": [
     {
-      "strategy": "gainer_momentum_streak_mut",
-      "parent": "claude_gainer",
+      "strategy": "battleground_vwap_1h_mut",
+      "parent": "battleground",
       "mutation": "aggressive",
       "picks": 1
     }
@@ -49,9 +49,9 @@
     "kimi_drought_adaptive_mut",
     "gainer_compression_relaxed_mut",
     "gainer_obv_divergence_mut",
+    "gainer_momentum_streak_mut",
     "battleground_ml_relaxed_mut",
     "battleground_rsi_no_regime_mut",
-    "battleground_vwap_1h_mut",
     "battleground_contrarian_sell_mut",
     "justin_conservative_mut",
     "justin_moderate_mut",
