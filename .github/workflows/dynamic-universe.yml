@@ -1,0 +1,46 @@
+name: Dynamic Universe Scanner
+
+on:
+  schedule:
+    # Every 30 minutes — refresh the hot symbol list
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-universe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install requests numpy pandas
+
+      - name: Run dynamic universe scanner
+        working-directory: alpha_engine
+        run: python -m alpha_engine.dynamic_universe || python dynamic_universe.py
+
+      - name: Commit updated universe
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add alpha_engine/data/dynamic_universe.json
+          if git diff --cached --quiet; then
+            echo "No changes to dynamic universe"
+          else
+            SYMBOLS=$(python -c "import json; d=json.load(open('alpha_engine/data/dynamic_universe.json')); print(f\"{d['dynamic_count']} dynamic + {d['core_count']} core = {d['total_unique']} total\")" 2>/dev/null || echo "universe updated")
+            git commit -m "Dynamic universe update: $SYMBOLS"
+            git pull --rebase origin main
+            git push
+          fi

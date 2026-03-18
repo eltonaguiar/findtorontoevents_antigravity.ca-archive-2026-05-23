@@ -143,6 +143,15 @@ from transaction_costs import (
     get_cost_model,
 )
 
+# Dynamic Universe: hot symbols from Binance Futures ranked by momentum/volume/volatility
+try:
+    from dynamic_universe import load_dynamic_symbols, load_dynamic_symbol_meta
+    _HAS_DYNAMIC_UNIVERSE = True
+except ImportError:
+    load_dynamic_symbols = None
+    load_dynamic_symbol_meta = None
+    _HAS_DYNAMIC_UNIVERSE = False
+
 # Fast variants: relaxed-threshold mutations of proven strategies for higher signal frequency
 try:
     from fast_variants import FAST_VARIANT_STRATEGIES
@@ -2775,9 +2784,25 @@ def main():
         strategy_filter = "equity"
         symbols = list(EQUITY_SYMBOLS.keys())
 
+    # Merge dynamic universe symbols (hot coins from Binance Futures)
+    _dynamic_count = 0
+    if _HAS_DYNAMIC_UNIVERSE and strategy_filter in ("all", "crypto"):
+        try:
+            _dyn_symbols = load_dynamic_symbols()
+            if _dyn_symbols:
+                _existing = set(symbols)
+                _new_dynamic = [s for s in _dyn_symbols if s not in _existing]
+                symbols.extend(_new_dynamic)
+                _dynamic_count = len(_new_dynamic)
+                if _dynamic_count > 0:
+                    print(f"  [DYNAMIC] Added {_dynamic_count} hot symbols from dynamic universe")
+        except Exception as _dyn_err:
+            print(f"  [DYNAMIC] Skipped: {_dyn_err}")
+
     start_time = time.time()
     print(f"\nALPHA ENGINE v{VERSION} -- Starting scan ({strategy_filter})")
-    print(f"  {STRATEGY_COUNT} strategies | {len(symbols)} symbols")
+    print(f"  {STRATEGY_COUNT} strategies | {len(symbols)} symbols"
+          f"{f' ({_dynamic_count} dynamic)' if _dynamic_count else ''}")
     print(f"  ML model trained: {ranker.is_trained}")
     print(f"  Regime detection: ENABLED (ADX-based, Action 3.1)")
     print()
