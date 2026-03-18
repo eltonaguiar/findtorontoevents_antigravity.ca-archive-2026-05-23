@@ -1404,9 +1404,12 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     disabled = set()
     direction_restrictions = {}
     boost_factors = {}
+    _is_strategy_disabled = None
     try:
-        from auto_tuner import get_disabled_strategies, get_direction_restrictions, get_boost_factors
+        from auto_tuner import (get_disabled_strategies, get_direction_restrictions,
+                                get_boost_factors, is_strategy_disabled as _isd)
         disabled = get_disabled_strategies()
+        _is_strategy_disabled = _isd
         direction_restrictions = get_direction_restrictions()
         boost_factors = get_boost_factors()
         if disabled:
@@ -1433,7 +1436,10 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
 
     for name, func in strategies.items():
         if name in disabled:
-            continue  # Skip disabled strategy
+            continue  # Skip disabled strategy (exact name match)
+        # Pattern + category check (e.g. *_15m_D_ensemble_stack, forex)
+        if _is_strategy_disabled is not None and _is_strategy_disabled(name):
+            continue
 
         _strat_t0 = time.perf_counter()
         try:
@@ -2032,6 +2038,48 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
         print(f"  [WARN] Repeat-loser check failed (non-fatal): {e}")
 
     # ── Data-driven filters (calibrated from 273-trade PnL audit 2026-03-16) ──
+
+    # ── Confidence floor gate (Mar 17 2026 root cause fix) ──────────────
+    # Low-confidence signals waste capital slots. Tiered by category/direction:
+    #   crypto BUY:  >= 0.60 (slightly permissive — most volume)
+    #   crypto SELL: >= 0.80 (strict — SHORT WR is 20%)
+    #   meme:        >= 0.80 BUY only (no meme shorts at all)
+    #   forex:       blocked entirely (handled by auto_tuner HARD_DISABLED)
+    #   default:     >= 0.65
+    _CONF_FLOOR = {
+        "crypto_BUY": 0.60,
+        "crypto_SELL": 0.80,
+        "meme_BUY": 0.80,
+        "meme_SELL": 999.0,   # Block all meme shorts
+        "default": 0.65,
+    }
+    conf_filtered = []
+    conf_blocked = 0
+    for s in signals:
+        _cat = str(s.get("category", "crypto")).lower()
+        _dir = s.get("direction", s.get("signal_type", "BUY")).upper()
+        if _dir in ("SHORT", "SELL"):
+            _dir = "SELL"
+        else:
+            _dir = "BUY"
+        _conf_key = f"{_cat}_{_dir}"
+        _min_conf = _CONF_FLOOR.get(_conf_key, _CONF_FLOOR["default"])
+        _sig_conf = s.get("confidence", 0) or 0
+        if isinstance(_sig_conf, str):
+            try:
+                _sig_conf = float(_sig_conf)
+            except (ValueError, TypeError):
+                _sig_conf = 0
+        if _sig_conf >= _min_conf:
+            conf_filtered.append(s)
+        else:
+            conf_blocked += 1
+            print(f"  [CONF FLOOR] BLOCK {s.get('symbol', '?')} {s.get('strategy', '?')}: "
+                  f"confidence={_sig_conf:.2f} < {_min_conf:.2f} "
+                  f"(floor for {_cat}/{_dir})")
+    if conf_blocked:
+        print(f"  [CONF FLOOR] Blocked {conf_blocked} signals below confidence floor")
+    signals = conf_filtered
 
     # SHORT direction gate: SHORT trades have 20.6% WR vs 69.4% LONG.
     # Require ml_score >= 0.90 for shorts (vs 0.65 for longs).

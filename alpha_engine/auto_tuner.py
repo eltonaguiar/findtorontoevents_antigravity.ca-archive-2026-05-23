@@ -122,7 +122,52 @@ HARD_DISABLED_STRATEGIES = {
     # --- Added Mar 16 2026: 0% WR with 3+ trades, mutate-before-kill applied ---
     # order_book_imbalance: inverted via super_inverse_seasonal_obi (super_strategies.py)
     "order_book_imbalance",              # 0/4=0% WR, 100% SL_HIT — inverted in super_inverse_seasonal_obi
+    # --- Added Mar 17 2026: root cause analysis — 6 highest-impact fixes ---
+    "adaptive_vr_confluence",            # 1W/5L, 17% WR — consistently wrong direction
+    "forex_logistic_direction",          # 0W, 100% SL rate — anti-predictive model
+    # Blanket forex disable: 0% system-wide forex WR (0/9+), all SL_HIT
+    "carry_trade_momentum",              # forex — 0% category WR
+    "forex_mean_reversion_200d",         # forex — 0% category WR
+    "jpy_risk_off",                      # forex — 0% category WR
+    "dxy_correlation_regime",            # forex — 0% category WR
+    "dxy_rsi_mean_reversion",            # forex — 0% category WR
+    "sunday_night_gap_trade",            # forex — 0% category WR
+    "session_volatility_expansion",      # forex — 0% category WR
+    "forex_tsmom_12m",                   # forex — 0% category WR
+    "forex_rsi2_mean_reversion",         # forex — 0% category WR
+    "community_ema_8_21_scalp_forex",    # forex — 0% category WR (ema_scalp_forex)
+    "community_forex_zscore_mean_reversion",  # forex — 0% category WR
+    "cot_positioning",                   # forex — 0% category WR
 }
+
+# Pattern-based disables: strategies matching these patterns are auto-killed.
+# Added Mar 17 2026: 15m_D_ensemble_stack collectively lost -121% while
+# 1d models gained +401%. Keep *_15m_B_lightgbm (BNBUSDT 86% WR).
+HARD_DISABLED_PATTERNS = [
+    "_15m_D_ensemble_stack",   # frozen ml_score bug, 0% WR across all symbols
+]
+
+# Blanket forex category disable: 0% system-wide WR (0/9+), all SL_HIT
+HARD_DISABLED_CATEGORIES = {"forex"}
+
+
+def is_strategy_disabled(strategy_name: str, category: str = "") -> bool:
+    """Check if a strategy is disabled by name, pattern, or category.
+
+    Returns True if the strategy should be blocked from generating signals.
+    """
+    # Exact name match
+    if strategy_name in HARD_DISABLED_STRATEGIES:
+        return True
+    # Pattern match (e.g., *_15m_D_ensemble_stack)
+    for pattern in HARD_DISABLED_PATTERNS:
+        if pattern in strategy_name:
+            return True
+    # Category match (e.g., forex)
+    if category.lower() in HARD_DISABLED_CATEGORIES:
+        return True
+    return False
+
 
 # Strategies restricted to specific directions (great one way, terrible the other)
 # Based on closed-pick long/short analysis (Feb 26 2026)
@@ -244,7 +289,9 @@ def evaluate_strategies(db: SQLiteStore, state: dict) -> dict:
 
     for strategy_name in all_strategies:
         # Hard-disabled strategies: immediate kill, no evaluation needed
-        if strategy_name in HARD_DISABLED_STRATEGIES:
+        # Includes exact name, pattern match (*_15m_D_ensemble_stack), and category match (forex)
+        _strat_cat = "forex" if strategy_name in FOREX_STRATEGIES else ""
+        if is_strategy_disabled(strategy_name, _strat_cat):
             actions[strategy_name] = {
                 "action": "DISABLE",
                 "reason": f"HARD DISABLED (confirmed net-negative by audit)",
@@ -591,10 +638,15 @@ def generate_report(actions: dict, state: dict, db: SQLiteStore) -> str:
 def get_disabled_strategies() -> set[str]:
     """Get set of currently disabled strategy names (for scanner to skip).
 
-    Merges three sources:
+    Merges four sources:
       1. HARD_DISABLED_STRATEGIES (hardcoded above)
-      2. tuner_state.json (auto-tuner runtime disables)
-      3. stabilization/disabled_strategies.json (manual cull list)
+      2. HARD_DISABLED_PATTERNS (pattern-based, e.g. *_15m_D_ensemble_stack)
+      3. tuner_state.json (auto-tuner runtime disables)
+      4. stabilization/disabled_strategies.json (manual cull list)
+
+    NOTE: Pattern and category disables are checked dynamically via
+    is_strategy_disabled() — this set only contains exact names.
+    Scanner should also call is_strategy_disabled() for pattern/category checks.
     """
     state = load_tuner_state()
     disabled = set(state.get("disabled_strategies", {}).keys())
