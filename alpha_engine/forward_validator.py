@@ -1674,6 +1674,17 @@ def run_generation():
         except Exception:
             pass
 
+        # --- GRU Deep Learning Bonus: local GPU-trained direction model ---
+        try:
+            from local_gpu_trainer.inference import predict_direction
+            _gru_pred = predict_direction(signal['symbol'])
+            if _gru_pred and _gru_pred.get('confidence', 0) > 0.6:
+                _gru_adj = 5 if _gru_pred['direction'] == signal.get('direction', 'LONG') else -5
+                signal['elite_score'] = signal.get('elite_score', 0) + _gru_adj
+                signal['gru_prediction'] = _gru_pred
+        except Exception:
+            pass
+
         # --- Hot Streak Bonus: proven strategies get score boost ---
         try:
             _strat_perf = perf.get(strategy, {}) if perf else {}
