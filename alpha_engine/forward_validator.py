@@ -743,6 +743,11 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
                 online_update(pick, _won)
             except Exception:
                 pass
+            try:
+                from bandit_tp_sl import update_bandit
+                update_bandit(pick, float(pnl_pct))
+            except Exception:
+                pass
 
             log_entries.append({
                 "timestamp": _now_iso(),
@@ -1614,6 +1619,31 @@ def run_generation():
                           f"(p={_wrc_pval:.3f}), -10 score")
         except Exception:
             pass  # WRC failure must not block picks
+
+        # --- HMM Regime Score Adjustment ---
+        try:
+            from hmm_regime import get_regime_score_adjustment
+            _hmm_adj = get_regime_score_adjustment(signal)
+            if abs(_hmm_adj) >= 2.0:
+                _s = signal.get("elite_score", 0)
+                if isinstance(_s, (int, float)):
+                    signal["elite_score"] = _s + _hmm_adj
+                signal["hmm_regime_adj"] = _hmm_adj
+        except Exception:
+            pass
+
+        # --- Bandit TP/SL Selection ---
+        try:
+            from bandit_tp_sl import select_tp_sl
+            _atr = signal.get("atr_at_entry", 0)
+            if _atr and float(_atr) > 0:
+                _btp = select_tp_sl(signal, float(_atr))
+                if _btp.get("take_profit") and _btp.get("stop_loss"):
+                    signal["bandit_tp"] = _btp["take_profit"]
+                    signal["bandit_sl"] = _btp["stop_loss"]
+                    signal["bandit_arm_index"] = _btp.get("arm_index", 0)
+        except Exception:
+            pass
 
         # --- Thompson Sampling Bonus: Bayesian strategy allocation ---
         # Strategies with strong posterior WR get up to +10, weak get up to -10
