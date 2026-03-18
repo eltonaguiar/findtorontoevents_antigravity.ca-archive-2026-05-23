@@ -3674,10 +3674,23 @@ function renderPicks() {
   // Store for AI analysis modal lookup
   window._renderedPicks = activePicks;
 
-  // Apply advanced dropdown sort or column header sort
+  // v100.1: Smart default sort — fresh + winning + high score bubble to top
+  // Only applies when user hasn't chosen a custom sort
   if (f.sort) {
     activePicks = advancedSort(activePicks, f.sort);
     closedPicks = advancedSort(closedPicks, f.sort);
+  } else if (!sortCol) {
+    // Stacked sort: (1) fresh < 1h first, (2) winning (PnL > 0), (3) highest score
+    activePicks = [...activePicks].sort(function(a, b) {
+      var aFresh = (a.age_hours || 999) <= 1 ? 1 : 0;
+      var bFresh = (b.age_hours || 999) <= 1 ? 1 : 0;
+      if (aFresh !== bFresh) return bFresh - aFresh;
+      var aWin = (a.pnl_pct || 0) > 0 ? 1 : 0;
+      var bWin = (b.pnl_pct || 0) > 0 ? 1 : 0;
+      if (aWin !== bWin) return bWin - aWin;
+      return (b.elite_score || b.score || 0) - (a.elite_score || a.score || 0);
+    });
+    closedPicks = sortPicks(closedPicks, sortCol);
   } else {
     activePicks = sortPicks(activePicks, sortCol);
     closedPicks = sortPicks(closedPicks, sortCol);
