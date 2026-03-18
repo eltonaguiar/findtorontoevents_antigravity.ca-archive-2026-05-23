@@ -544,6 +544,8 @@ a:hover { text-decoration: underline; }
   <button id="btn-proven-picks" style="background:linear-gradient(135deg,#22c55e,#059669);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Show only picks from PROVEN systems (battleground, alpha_engine, luxalgo, etc.) sorted by score">★ Proven Only</button>
   <button id="btn-strong-picks" style="background:linear-gradient(135deg,#4caf50,#22d3ee);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Currently profitable picks moving toward target">⚡ In Profit</button>
   <button id="btn-score-gate" style="background:linear-gradient(135deg,#a78bfa,#7c3aed);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="SCORE GATE: Hide picks below Score 24 (decision tree: Score>24 = WIN). Trained on 1,908 trades.">🎯 Score Gate (24+)</button>
+  <button id="btn-trade-worthy" style="background:linear-gradient(135deg,#f59e0b,#d97706);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="REGULAR TRADE ENTRY: Score ≥ 50, confidence ≥ 0.65, from proven/reliable systems. Safe for spot/1x entries.">📈 Trade Entry (50+)</button>
+  <button id="btn-leverage-worthy" style="background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="LEVERAGE TRADE ENTRY: Score ≥ 68, confidence ≥ 0.80, proven system, crypto only. High-conviction picks for leveraged positions.">⚡ Leverage Entry (68+)</button>
   <button id="btn-export-excel" style="background:linear-gradient(135deg,#217346,#33a852);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Export filtered active picks to CSV (opens in Excel)">📊 Export Active (CSV)</button>
   <button id="btn-export-closed" style="background:linear-gradient(135deg,#4a2176,#7c3aed);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Export filtered closed/resolved picks to CSV">📋 Export Closed (CSV)</button>
   <button id="btn-clear-filters" style="background:var(--card);color:var(--text-dim);border:1px solid var(--border);border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:4px;">Clear All</button>
@@ -1768,7 +1770,7 @@ function el(id) { return document.getElementById(id); }
 function renderSummary() {
   const s = D.summary || {};
   const f = typeof getFilters === 'function' ? getFilters() : {};
-  const hasFilters = f.asset || f.system || f.status || f.dir || f.search || f.pnl || f.conf || f.age || f.tpRem || f.conflicts || window._provenOnlyFilter || window._scoreGateFilter;
+  const hasFilters = f.asset || f.system || f.status || f.dir || f.search || f.pnl || f.conf || f.age || f.tpRem || f.conflicts || window._provenOnlyFilter || window._scoreGateFilter || window._tradeWorthyFilter || window._leverageWorthyFilter;
 
   // When filters active, recompute stats from filtered picks
   let activePicks = D.picks?.active || [];
@@ -1819,6 +1821,27 @@ function renderSummary() {
   if (window._scoreGateFilter) {
     activePicks = activePicks.filter(p => (p.score || 0) >= 24);
     closedPicks = closedPicks.filter(p => (p.score || 0) >= 24);
+  }
+  // Trade Entry filter: Score >= 50, confidence >= 0.65, proven/reliable system
+  if (window._tradeWorthyFilter) {
+    activePicks = activePicks.filter(p => {
+      const s = p.score || 0;
+      const c = p.confidence || 0;
+      const t = getTrustTier(p);
+      return s >= 50 && c >= 0.65 && (t.tier === 'PROVEN' || t.tier === 'RELIABLE');
+    });
+    closedPicks = closedPicks.filter(p => (p.score || 0) >= 50 && (p.confidence || 0) >= 0.65);
+  }
+  // Leverage Entry filter: Score >= 68, confidence >= 0.80, proven system, crypto only
+  if (window._leverageWorthyFilter) {
+    activePicks = activePicks.filter(p => {
+      const s = p.score || 0;
+      const c = p.confidence || 0;
+      const t = getTrustTier(p);
+      const ac = (p.asset_class || '').toUpperCase();
+      return s >= 68 && c >= 0.80 && t.tier === 'PROVEN' && ac === 'CRYPTO';
+    });
+    closedPicks = closedPicks.filter(p => (p.score || 0) >= 68 && (p.confidence || 0) >= 0.80);
   }
 
   // Compute filtered stats
@@ -2002,6 +2025,8 @@ function renderSummary() {
       const tags = [];
       if (window._provenOnlyFilter) tags.push('<span class="filter-tag" style="background:#22c55e;color:#000">★ Proven Only</span>');
       if (window._scoreGateFilter) tags.push('<span class="filter-tag" style="background:#a78bfa;color:#000">🎯 Score ≥ 24</span>');
+      if (window._tradeWorthyFilter) tags.push('<span class="filter-tag" style="background:#f59e0b;color:#000">📈 Trade Entry (50+)</span>');
+      if (window._leverageWorthyFilter) tags.push('<span class="filter-tag" style="background:#ef4444;color:#fff">⚡ Leverage Entry (68+)</span>');
       if (f.timeframe) tags.push('<span class="filter-tag">TF=' + f.timeframe + '</span>');
       if (f.asset) tags.push('<span class="filter-tag">' + f.asset + '</span>');
       if (f.system) tags.push('<span class="filter-tag">' + f.system.replace(/_/g,' ') + '</span>');
@@ -3377,6 +3402,25 @@ function renderPicks() {
   if (window._scoreGateFilter) {
     activePicks = activePicks.filter(p => (p.score || 0) >= 24);
   }
+  // Trade Entry filter: Score >= 50, conf >= 0.65, proven/reliable system
+  if (window._tradeWorthyFilter) {
+    activePicks = activePicks.filter(p => {
+      const s = p.score || 0;
+      const c = p.confidence || 0;
+      const t = getTrustTier(p);
+      return s >= 50 && c >= 0.65 && (t.tier === 'PROVEN' || t.tier === 'RELIABLE');
+    });
+  }
+  // Leverage Entry filter: Score >= 68, conf >= 0.80, proven, crypto only
+  if (window._leverageWorthyFilter) {
+    activePicks = activePicks.filter(p => {
+      const s = p.score || 0;
+      const c = p.confidence || 0;
+      const t = getTrustTier(p);
+      const ac = (p.asset_class || '').toUpperCase();
+      return s >= 68 && c >= 0.80 && t.tier === 'PROVEN' && ac === 'CRYPTO';
+    });
+  }
   // Auto-hide rapid_fire picks with score < 10 (v98.2: 212 picks avg score 8, pure noise)
   activePicks = activePicks.filter(p => {
     if ((p.source_system || '').toLowerCase() === 'rapid_fire' && (p.score || 0) < 10) return false;
@@ -3649,6 +3693,8 @@ function renderPicks() {
   if (f.conflicts && f.conflicts !== '') activeFilters.push({name: 'Conflicts', val: f.conflicts});
   if (window._provenOnlyFilter) activeFilters.push({name: 'Tier', val: 'PROVEN only'});
   if (window._scoreGateFilter) activeFilters.push({name: 'Gate', val: 'Score ≥ 24'});
+  if (window._tradeWorthyFilter) activeFilters.push({name: 'Entry', val: 'Trade Entry (50+)'});
+  if (window._leverageWorthyFilter) activeFilters.push({name: 'Entry', val: 'Leverage Entry (68+)'});
   const filterNote = activeFilters.length > 0
     ? ` <span style="color:var(--purple);font-size:12px">(${activeFilters.length} filter${activeFilters.length>1?'s':''}: ${activeFilters.map(f => `<span style="background:rgba(167,139,250,0.15);padding:1px 6px;border-radius:3px;margin:0 2px" title="${f.name}: ${f.val}">${f.name}=${f.val}</span>`).join(' ')})</span>`
     : '';
@@ -4868,13 +4914,73 @@ el('btn-score-gate').addEventListener('click', () => {
   renderPicks();
 });
 
+// ── Trade Entry filter — Score >= 50, conf >= 0.65, proven/reliable ──
+window._tradeWorthyFilter = false;
+el('btn-trade-worthy').addEventListener('click', () => {
+  window._tradeWorthyFilter = !window._tradeWorthyFilter;
+  window._leverageWorthyFilter = false; // mutually exclusive
+  const btn = el('btn-trade-worthy');
+  const btn2 = el('btn-leverage-worthy');
+  if (window._tradeWorthyFilter) {
+    btn.style.background = 'linear-gradient(135deg,#22c55e,#059669)';
+    btn.textContent = '📈 Trade Entry ON';
+    // Auto-set helpful defaults
+    el('f-sort').value = 'score_desc';
+  } else {
+    btn.style.background = 'linear-gradient(135deg,#f59e0b,#d97706)';
+    btn.textContent = '📈 Trade Entry (50+)';
+  }
+  btn2.style.background = 'linear-gradient(135deg,#ef4444,#dc2626)';
+  btn2.textContent = '⚡ Leverage Entry (68+)';
+  // Switch to Active Picks tab
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  document.querySelector('[data-tab="active"]').classList.add('active');
+  el('tab-active').classList.add('active');
+  renderSummary();
+  renderPicks();
+});
+
+// ── Leverage Entry filter — Score >= 68, conf >= 0.80, proven, crypto only ──
+window._leverageWorthyFilter = false;
+el('btn-leverage-worthy').addEventListener('click', () => {
+  window._leverageWorthyFilter = !window._leverageWorthyFilter;
+  window._tradeWorthyFilter = false; // mutually exclusive
+  const btn = el('btn-leverage-worthy');
+  const btn2 = el('btn-trade-worthy');
+  if (window._leverageWorthyFilter) {
+    btn.style.background = 'linear-gradient(135deg,#22c55e,#059669)';
+    btn.textContent = '⚡ Leverage Entry ON';
+    el('f-sort').value = 'score_desc';
+    el('f-asset').value = 'CRYPTO'; // force crypto only
+  } else {
+    btn.style.background = 'linear-gradient(135deg,#ef4444,#dc2626)';
+    btn.textContent = '⚡ Leverage Entry (68+)';
+  }
+  btn2.style.background = 'linear-gradient(135deg,#f59e0b,#d97706)';
+  btn2.textContent = '📈 Trade Entry (50+)';
+  // Switch to Active Picks tab
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  document.querySelector('[data-tab="active"]').classList.add('active');
+  el('tab-active').classList.add('active');
+  renderSummary();
+  renderPicks();
+});
+
 // ── Clear All filters ──
 el('btn-clear-filters').addEventListener('click', () => {
   window._provenOnlyFilter = false;
   window._scoreGateFilter = false;
   window._showTpHitPicks = false;
+  window._tradeWorthyFilter = false;
+  window._leverageWorthyFilter = false;
   el('btn-score-gate').style.background = 'linear-gradient(135deg,#a78bfa,#7c3aed)';
   el('btn-score-gate').textContent = '🎯 Score Gate (24+)';
+  el('btn-trade-worthy').style.background = 'linear-gradient(135deg,#f59e0b,#d97706)';
+  el('btn-trade-worthy').textContent = '📈 Trade Entry (50+)';
+  el('btn-leverage-worthy').style.background = 'linear-gradient(135deg,#ef4444,#dc2626)';
+  el('btn-leverage-worthy').textContent = '⚡ Leverage Entry (68+)';
   ['f-asset','f-system','f-status','f-dir','f-pnl','f-conf','f-age','f-tp-rem','f-sort','f-conflicts','f-timeframe'].forEach(id => {
     el(id).value = '';
   });
@@ -7609,6 +7715,8 @@ async function init() {
   // Default filters: Crypto only — let users add more restrictive filters themselves
   el('f-asset').value = 'CRYPTO';
   window._scoreGateFilter = false;
+  window._tradeWorthyFilter = false;
+  window._leverageWorthyFilter = false;
 
   renderAgreementMatrix();
   renderOverview();
