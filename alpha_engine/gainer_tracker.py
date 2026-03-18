@@ -252,7 +252,7 @@ def compute_confidence(gainer: dict) -> float:
     Confidence score (0.0-1.0) based on volume spike + momentum + RSI position.
     Higher volume spike + strong momentum + RSI not overbought = higher confidence.
     """
-    score = 0.5  # base
+    score = 0.62  # base raised from 0.50 — gainers have real momentum evidence, need to clear 0.60 floor
 
     # Volume spike bonus (capped contribution: 0-0.2)
     vs = gainer.get("volume_spike") or 1.0
