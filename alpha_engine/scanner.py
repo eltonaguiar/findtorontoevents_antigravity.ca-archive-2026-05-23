@@ -2667,8 +2667,9 @@ def print_report(signals: list[dict], closed: list[dict],
                 regime_warn = ""
                 if not s.get("regime_compatible", True):
                     regime_warn = " [!REGIME]"
-                print(f"    {s['signal_type']:4s} {s['symbol']:16s} @ {s['entry_price']:<12} "
-                      f"ML={s['ml_score']:.2f}  {s['strategy']}{gate_tag}{regime_warn}")
+                sig_type = s.get('signal_type', s.get('direction', '?'))
+                print(f"    {sig_type:4s} {s['symbol']:16s} @ {s.get('entry_price','?'):<12} "
+                      f"ML={s.get('ml_score',0):.2f}  {s.get('strategy','?')}{gate_tag}{regime_warn}")
     else:
         print("\n  No signals generated this scan.")
 
