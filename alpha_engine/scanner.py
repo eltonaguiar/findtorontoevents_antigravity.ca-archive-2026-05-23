@@ -3134,6 +3134,29 @@ def main():
     except Exception as e:
         print(f"  [hindsight_learner] skipped: {e}")
 
+    # Export ALL open DB picks to active_picks.json (so portfolio trackers can read them)
+    try:
+        all_open = db.get_open_picks()
+        active_export = []
+        for p in all_open:
+            pd = dict(p)
+            # Merge extra_json fields into top-level
+            ej = {}
+            if pd.get("extra_json"):
+                try:
+                    ej = json.loads(pd["extra_json"])
+                except Exception:
+                    pass
+            pd.update(ej)
+            pd.pop("extra_json", None)
+            active_export.append(pd)
+        active_path = DATA_DIR / "active_picks.json"
+        with open(active_path, "w", encoding="utf-8") as f:
+            json.dump(active_export, f, indent=2, ensure_ascii=False, default=str)
+        print(f"  Exported {len(active_export)} open picks to active_picks.json")
+    except Exception as _exp_err:
+        print(f"  [WARN] active_picks export failed: {_exp_err}")
+
     db.close()
     print(f"\nDone. Scan saved to {scan_path}")
 
