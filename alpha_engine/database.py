@@ -205,8 +205,12 @@ class SQLiteStore:
 
         entry_price = row["entry_price"]
 
-        # Gross P&L (before costs)
-        gross_pnl_pct = (exit_price - entry_price) / entry_price if entry_price > 0 else 0.0
+        # Gross P&L (before costs) — direction-aware for SHORT trades
+        signal_type = str(row.get("signal_type", "BUY")).upper()
+        if signal_type in ("SELL", "SHORT"):
+            gross_pnl_pct = (entry_price - exit_price) / entry_price if entry_price > 0 else 0.0
+        else:
+            gross_pnl_pct = (exit_price - entry_price) / entry_price if entry_price > 0 else 0.0
 
         # Net P&L (after transaction costs)
         net_pnl_pct = gross_pnl_pct - transaction_cost_pct
