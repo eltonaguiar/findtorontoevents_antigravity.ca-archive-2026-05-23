@@ -2661,8 +2661,9 @@ def print_report(signals: list[dict], closed: list[dict],
                     regime_tag += "]"
                     if not s.get("regime_compatible", True):
                         regime_tag += " [!MISMATCH]"
-                print(f"    {s['signal_type']:4s}  {s['symbol']:16s} @ {s['entry_price']:<12}{gate_tag}")
-                print(f"          Strategy: {s['strategy']} (ML={s['ml_score']:.2f}){conv_tag}{regime_tag}")
+                _st = s.get('signal_type', s.get('direction', '?'))
+                print(f"    {_st:4s}  {s.get('symbol','?'):16s} @ {s.get('entry_price','?'):<12}{gate_tag}")
+                print(f"          Strategy: {s.get('strategy','?')} (ML={s.get('ml_score',0):.2f}){conv_tag}{regime_tag}")
                 print(f"          TP: {s['take_profit']} ({tp_pct:+.1f}%)  "
                       f"SL: {s['stop_loss']} ({sl_pct:+.1f}%)  "
                       f"R:R={s.get('risk_reward', 0):.1f}")
