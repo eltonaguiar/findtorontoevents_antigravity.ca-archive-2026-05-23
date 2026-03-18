@@ -325,6 +325,36 @@ class MLSignalRanker:
                 "required": self.MIN_SAMPLES_TO_TRAIN,
             }
 
+        # --- Backtest Bridge: augment training data with backtest pseudo-picks ---
+        _bt_augmented = 0
+        try:
+            from backtest_bridge import convert_backtest_to_training, augment_training_data, _load_closed_picks
+            _bt_picks = convert_backtest_to_training()
+            if _bt_picks:
+                _live_picks = _load_closed_picks()
+                _augmented = augment_training_data(_live_picks, _bt_picks)
+                # Convert augmented picks to DataFrame rows matching df columns
+                _bt_only = [p for p in _augmented if p.get("source") == "backtest"]
+                if _bt_only:
+                    _bt_df = pd.DataFrame(_bt_only)
+                    # Align columns — only keep columns that exist in the original df
+                    _common_cols = [c for c in df.columns if c in _bt_df.columns]
+                    if _common_cols:
+                        _bt_df = _bt_df[_common_cols]
+                        # Add missing columns with None
+                        for c in df.columns:
+                            if c not in _bt_df.columns:
+                                _bt_df[c] = None
+                        _bt_df = _bt_df[df.columns]  # reorder to match
+                        df = pd.concat([df, _bt_df], ignore_index=True)
+                        _bt_augmented = len(_bt_only)
+                        print(f"  [ML] Backtest bridge: augmented with {_bt_augmented} "
+                              f"backtest pseudo-picks (total: {len(df)})")
+        except ImportError:
+            pass  # backtest_bridge not available
+        except Exception as _bt_err:
+            print(f"  [ML] Backtest bridge failed (non-fatal): {_bt_err}")
+
         # --- Feature Health Report (pre-training gate) ---
         # Uses progressive thresholds from HEALTH_STAGES config (KIMI review):
         #   alpha:      min_health_score=0.30, max_dead=10, max_constant=20%
@@ -995,7 +1025,9 @@ class MLSignalRanker:
                 # With asymmetric sample weights
                 label, weight = _compute_triple_barrier_label(row.to_dict())
                 labels.append(label)
-                sample_weights.append(weight)
+                # Apply source weight: backtest picks get 0.3x, live gets 1.0x
+                _source_w = float(signal.get("source_weight", 1.0) or 1.0)
+                sample_weights.append(weight * _source_w)
 
         if not features_list:
             return np.array([]), np.array([]), np.array([])
