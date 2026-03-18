@@ -1330,6 +1330,7 @@ def run_generation():
             continue
 
         # --- Quick Win 1: RR Gate (Mercury: RR>=1.5 lifts WR 39%->68%) ---
+        # Relaxed for mean-reversion strategies (naturally lower R:R, higher WR)
         _ep = signal.get("entry_price", 0)
         _tp = signal.get("take_profit")
         _sl = signal.get("stop_loss")
@@ -1337,8 +1338,10 @@ def run_generation():
             _tp_dist = abs(_tp - _ep)
             _sl_dist = abs(_ep - _sl)
             _rr = _tp_dist / _sl_dist if _sl_dist > 0 else 0
-            if _rr < 1.5:
-                print(f"  [RR GATE] SKIP {signal['symbol']} {strategy}: R:R={_rr:.2f} < 1.5")
+            _is_mr = any(kw in strategy.lower() for kw in ['reversion', 'rsi', 'bollinger', 'mean_rev', 'connors', 'oversold'])
+            _min_rr = 1.0 if _is_mr else 1.5  # mean-reversion: 1.0 min, others: 1.5
+            if _rr < _min_rr:
+                print(f"  [RR GATE] REJECTED {signal['symbol']} {strategy}: R:R={_rr:.2f} < {_min_rr} (risk exceeds reward)")
                 continue
 
         # --- Quick Win 2: Alpha Engine Direction Gate (dynamic) ---
