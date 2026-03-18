@@ -1,83 +1,84 @@
 {
-  "generated_at": "2026-03-18T22:20:50.518768+00:00",
+  "generated_at": "2026-03-18T22:48:12.345154+00:00",
   "model_type": "random_forest",
   "training_samples": 1128,
   "all_zero_warning": false,
   "importances": {
-    "regime_encoded": 0.253012,
-    "direction_encoded": 0.228916,
-    "strategy_encoded": 0.096386,
-    "volume_ratio": 0.084337,
-    "hour_utc": 0.084337,
-    "strategy_closed_picks": 0.072289,
-    "confidence": 0.060241,
-    "risk_reward": 0.060241,
-    "category_encoded": 0.024096,
-    "rsi_at_entry": 0.012048,
-    "atr_at_entry": 0.012048,
-    "strategy_win_rate": 0.012048,
-    "strategy_sharpe": 0.0
+    "direction_encoded": 0.289855,
+    "strategy_closed_picks": 0.144928,
+    "strategy_encoded": 0.130435,
+    "strategy_win_rate": 0.101449,
+    "strategy_sharpe": 0.101449,
+    "category_encoded": 0.057971,
+    "regime_encoded": 0.057971,
+    "rsi_at_entry": 0.057971,
+    "volume_ratio": 0.057971,
+    "confidence": 0.0,
+    "risk_reward": 0.0,
+    "atr_at_entry": 0.0
   },
   "top_10": [
     {
-      "feature": "regime_encoded",
-      "importance": 0.253012
-    },
-    {
       "feature": "direction_encoded",
-      "importance": 0.228916
-    },
-    {
-      "feature": "strategy_encoded",
-      "importance": 0.096386
-    },
-    {
-      "feature": "volume_ratio",
-      "importance": 0.084337
-    },
-    {
-      "feature": "hour_utc",
-      "importance": 0.084337
+      "importance": 0.289855
     },
     {
       "feature": "strategy_closed_picks",
-      "importance": 0.072289
+      "importance": 0.144928
     },
     {
-      "feature": "confidence",
-      "importance": 0.060241
+      "feature": "strategy_encoded",
+      "importance": 0.130435
     },
     {
-      "feature": "risk_reward",
-      "importance": 0.060241
+      "feature": "strategy_win_rate",
+      "importance": 0.101449
+    },
+    {
+      "feature": "strategy_sharpe",
+      "importance": 0.101449
     },
     {
       "feature": "category_encoded",
-      "importance": 0.024096
+      "importance": 0.057971
+    },
+    {
+      "feature": "regime_encoded",
+      "importance": 0.057971
     },
     {
       "feature": "rsi_at_entry",
-      "importance": 0.012048
+      "importance": 0.057971
+    },
+    {
+      "feature": "volume_ratio",
+      "importance": 0.057971
+    },
+    {
+      "feature": "confidence",
+      "importance": 0.0
     }
   ],
   "low_importance": [
-    "strategy_sharpe"
+    "confidence",
+    "risk_reward",
+    "atr_at_entry"
   ],
   "redundant_pairs": [
     {
       "feature_a": "rsi_at_entry",
-      "feature_b": "strategy_closed_picks",
+      "feature_b": "strategy_sharpe",
       "correlation": 1.0
     },
     {
       "feature_a": "volume_ratio",
-      "feature_b": "hour_utc",
-      "correlation": 0.9919
+      "feature_b": "strategy_closed_picks",
+      "correlation": 0.9917
     }
   ],
   "drop_candidates": [
-    "hour_utc",
-    "rsi_at_entry"
+    "rsi_at_entry",
+    "volume_ratio"
   ],
   "boruta_selection": {
     "applied": true,
