@@ -754,7 +754,7 @@ def check_circuit_breakers(performance_data: dict, closed_picks: list) -> dict:
     # Check overall WR on last 50 trades
     recent = closed_picks[-50:] if len(closed_picks) >= 50 else closed_picks
     if len(recent) >= 20:
-        recent_wins = sum(1 for p in recent if p.get("pnl_pct", 0) > 0)
+        recent_wins = sum(1 for p in recent if float(p.get("pnl_pct", 0) or 0) > 0)
         recent_wr = recent_wins / len(recent)
         if recent_wr < CIRCUIT_BREAKERS["min_system_win_rate"]:
             result["halt_system"] = True
@@ -765,7 +765,7 @@ def check_circuit_breakers(performance_data: dict, closed_picks: list) -> dict:
 
     # Check system-wide drawdown from closed picks
     if closed_picks:
-        pnls = [p.get("pnl_pct", 0) for p in closed_picks]
+        pnls = [float(p.get("pnl_pct", 0) or 0) for p in closed_picks]
         equity = 0.0
         peak = 0.0
         max_dd = 0.0

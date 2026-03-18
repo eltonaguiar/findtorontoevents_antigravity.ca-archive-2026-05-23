@@ -20,12 +20,12 @@ def generate_track_record(closed_picks_path: str, performance_path: str) -> dict
         return {"error": "No closed trades", "generated_at": datetime.utcnow().isoformat()}
 
     total_trades = len(closed)
-    wins = sum(1 for p in closed if p.get("pnl_pct", 0) > 0)
+    wins = sum(1 for p in closed if float(p.get("pnl_pct", 0) or 0) > 0)
     losses = total_trades - wins
-    total_pnl_pct = sum(p.get("pnl_pct", 0) for p in closed)
+    total_pnl_pct = sum(float(p.get("pnl_pct", 0) or 0) for p in closed)
     total_pnl_dollar = sum(p.get("pnl_dollar", 0) for p in closed)
 
-    pnls = [p.get("pnl_pct", 0) for p in closed]
+    pnls = [float(p.get("pnl_pct", 0) or 0) for p in closed]
     avg_win = sum(p for p in pnls if p > 0) / max(wins, 1)
     avg_loss = sum(p for p in pnls if p <= 0) / max(losses, 1)
 
@@ -51,8 +51,8 @@ def generate_track_record(closed_picks_path: str, performance_path: str) -> dict
         if exit_time:
             month_key = exit_time[:7]
             monthly[month_key]["trades"] += 1
-            monthly[month_key]["pnl_pct"] += p.get("pnl_pct", 0)
-            if p.get("pnl_pct", 0) > 0:
+            monthly[month_key]["pnl_pct"] += float(p.get("pnl_pct", 0) or 0)
+            if float(p.get("pnl_pct", 0) or 0) > 0:
                 monthly[month_key]["wins"] += 1
 
     # Strategy breakdown

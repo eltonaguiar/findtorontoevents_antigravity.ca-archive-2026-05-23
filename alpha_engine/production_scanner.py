@@ -818,9 +818,9 @@ def assign_tiers(picks: list[dict]) -> list[dict]:
 
 def build_track_record(closed: list[dict], perf: dict) -> dict:
     """Build track record summary from closed picks and strategy perf."""
-    wins = sum(1 for p in closed if p.get("pnl_pct", 0) > 0)
+    wins = sum(1 for p in closed if float(p.get("pnl_pct", 0) or 0) > 0)
     losses = len(closed) - wins
-    total_pnl = sum(p.get("pnl_dollar", 0) for p in closed)
+    total_pnl = sum(float(p.get("pnl_dollar", 0) or 0) for p in closed)
     wr = round(wins / len(closed), 4) if closed else None
 
     monthly: dict[str, float] = {}
