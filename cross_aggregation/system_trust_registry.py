@@ -1,12 +1,14 @@
 """
 System Trust Registry — Single source of truth for system reliability.
 
-Derived from historical PnL analysis (Mar 13 2026):
-- Battleground DNA: 210 trades, 65.2% WR, +105.30% PnL
-- Cross-Agg SUPER: 40 decided, 57.5% WR, +64.28% PnL
-- Mega Mutation MACD_RSI: 7 trades, 83.3% WR, Sharpe 5-8
-- System F: 59 trades, 52.5% WR, +41.01% PnL
-- Mercury2: 46 trades, 39.1% WR, +3.10% PnL (stale since Mar 2)
+Derived from 8,457 closed picks forward test data (updated Mar 18 2026):
+- Claude Gainer ST: 634 trades, 72.7% WR, PF 6.39 -> PROVEN
+- Super Signals: 70 trades, 68.6% WR, PF 3.78 -> PROVEN
+- Battleground: 92 trades, 63.7% WR, PF 2.48 -> PROVEN
+- Aggregated Picks: 163 trades, 55.8% WR, PF 1.65 -> RELIABLE
+- Mercury2: 51 trades, 51% WR, PF 1.53 -> RELIABLE
+- Alpha Engine: 324 trades, 39.6% WR, PF 1.31, +340% PnL -> RELIABLE
+- Rapid Fire: 152 trades, 25% WR, PF 0.34, -429% PnL -> BANNED
 
 Phase 1 — Dynamic Trust Tiers (Mar 16 2026):
 - Loads performance data from strategy_performance.json + closed_picks
@@ -62,16 +64,30 @@ SYSTEM_TRUST = {
     # --- PROVEN (forward-validated, profitable) ---
     "battleground": {
         "tier": TIER_PROVEN,
-        "forward_wr": 0.652,
+        "forward_wr": 0.637,
         "total_pnl": 105.30,
-        "closed_trades": 210,
-        "notes": "Top performer. Statistically significant alpha on 4 strategies (p<0.05).",
+        "closed_trades": 92,
+        "notes": "92 trades, 63.7% WR, PF 2.48. Statistically significant alpha on 4 strategies (p<0.05).",
         "significant_strategies": [
             "multi_period_rsi_confluence_eth",
             "drawdown_recovery_rsi_eth",
             "keltner_compression_expansion_sol_v1",
             "multi_timeframe_ema_stack",
         ],
+    },
+    "claude_gainer_st": {
+        "tier": TIER_PROVEN,
+        "forward_wr": 0.727,
+        "total_pnl": None,
+        "closed_trades": 634,
+        "notes": "634 trades, 72.7% WR, PF 6.39. Top system by WR and PF. Promoted Mar 18 2026.",
+    },
+    "super_signals": {
+        "tier": TIER_PROVEN,
+        "forward_wr": 0.686,
+        "total_pnl": None,
+        "closed_trades": 70,
+        "notes": "70 trades, 68.6% WR, PF 3.78. Strong performer. Promoted Mar 18 2026.",
     },
     "claws_of_doom": {
         "tier": TIER_PROVEN,
@@ -82,12 +98,26 @@ SYSTEM_TRUST = {
     },
 
     # --- RELIABLE (positive or breakeven, decent data) ---
+    "aggregated_picks": {
+        "tier": TIER_RELIABLE,
+        "forward_wr": 0.558,
+        "total_pnl": None,
+        "closed_trades": 163,
+        "notes": "163 trades, 55.8% WR, PF 1.65. Consensus aggregator. Promoted Mar 18 2026.",
+    },
     "mercury2": {
         "tier": TIER_RELIABLE,
-        "forward_wr": 0.391,
-        "total_pnl": 3.10,
-        "closed_trades": 46,
-        "notes": "Stale since Mar 2. WR low but profitable due to R:R. Would drop to WATCH if still stale by Mar 20.",
+        "forward_wr": 0.51,
+        "total_pnl": None,
+        "closed_trades": 51,
+        "notes": "51 trades, 51% WR, PF 1.53. Updated Mar 18 2026.",
+    },
+    "alpha_engine": {
+        "tier": TIER_RELIABLE,
+        "forward_wr": 0.396,
+        "total_pnl": 340.0,
+        "closed_trades": 324,
+        "notes": "324 trades, 39.6% WR but PF 1.31, +340% PnL. Low WR offset by strong R:R. Promoted Mar 18 2026.",
     },
     "mega_mutation": {
         "tier": TIER_RELIABLE,
@@ -119,19 +149,12 @@ SYSTEM_TRUST = {
     },
 
     # --- WATCH (mixed or insufficient data) ---
-    "alpha_engine": {
-        "tier": TIER_WATCH,
-        "forward_wr": 0.451,
-        "total_pnl": 0.37,
-        "closed_trades": 51,
-        "notes": "Breakeven overall. SHORT signals outperform LONGs. Hayes Liquidity = direction only, not entry.",
-    },
     "kimi": {
         "tier": TIER_UNTRUSTED,
-        "forward_wr": 0.367,
+        "forward_wr": 0.385,
         "total_pnl": -219.0,
         "closed_trades": 270,
-        "notes": "36.7% WR, 270 trades, -219% PnL standalone. CONFIRMER ONLY since 2026-03-15: solo picks blocked from consensus, still counts as weight when 2+ other systems agree.",
+        "notes": "38.5% WR standalone but 68.4% in consensus. CONFIRMER ONLY since 2026-03-15: solo picks blocked, still counts as weight when 2+ other systems agree.",
     },
     "crypto_signal_engine": {
         "tier": TIER_WATCH,
@@ -160,13 +183,6 @@ SYSTEM_TRUST = {
         "total_pnl": None,
         "closed_trades": 0,
         "notes": "28 open picks, 1857 model zoo. Never retrained. Theater until proven otherwise.",
-    },
-    "rapid_fire": {
-        "tier": TIER_WATCH,
-        "forward_wr": None,
-        "total_pnl": None,
-        "closed_trades": 0,
-        "notes": "New system, insufficient data.",
     },
     "smart_money": {
         "tier": TIER_WATCH,
@@ -265,6 +281,57 @@ SYSTEM_TRUST = {
         "closed_trades": 48,
         "notes": "39.6% WR, 48 trades, PF 0.30. Blocked 2026-03-15.",
     },
+
+    # --- BANNED (added 2026-03-18 audit — 8,457 closed picks forward test data) ---
+    "rapid_fire": {
+        "tier": TIER_BANNED,
+        "forward_wr": 0.25,
+        "total_pnl": -429.0,
+        "closed_trades": 152,
+        "notes": "152 trades, 25% WR, PF 0.34, -429% PnL. Banned 2026-03-18.",
+    },
+    "stocks_competition": {
+        "tier": TIER_BANNED,
+        "forward_wr": 0.264,
+        "total_pnl": None,
+        "closed_trades": 174,
+        "notes": "174 trades, 26.4% WR. Banned 2026-03-18.",
+    },
+    "fast_stocks_competition": {
+        "tier": TIER_BANNED,
+        "forward_wr": 0.12,
+        "total_pnl": None,
+        "closed_trades": 50,
+        "notes": "50 trades, 12% WR. Banned 2026-03-18.",
+    },
+    "mercury2_fast": {
+        "tier": TIER_BANNED,
+        "forward_wr": 0.25,
+        "total_pnl": None,
+        "closed_trades": 15,
+        "notes": "15 trades, 25% WR, PF 0.02. Banned 2026-03-18.",
+    },
+    "claude_gainer_ml_perf": {
+        "tier": TIER_BANNED,
+        "forward_wr": 0.0,
+        "total_pnl": None,
+        "closed_trades": 10,
+        "notes": "10 trades, 0% WR. Banned 2026-03-18.",
+    },
+    "kimi_signal_tracking": {
+        "tier": TIER_BANNED,
+        "forward_wr": 0.375,
+        "total_pnl": -90.0,
+        "closed_trades": 48,
+        "notes": "48 trades, 37.5% WR, -90% PnL. Banned 2026-03-18.",
+    },
+    "alpha_engine_fast": {
+        "tier": TIER_UNTRUSTED,
+        "forward_wr": 0.446,
+        "total_pnl": -96.0,
+        "closed_trades": 312,
+        "notes": "312 trades, 44.6% WR, PF 0.74, -96% PnL. Untrusted 2026-03-18.",
+    },
 }
 
 # Aliases for system name normalization
@@ -284,12 +351,12 @@ SYSTEM_ALIASES = {
     "mega_mutation_master": "mega_mutation",
     "cross_aggregation": "cross_system_consensus",
     "fc_crypto_pro": "cross_system_consensus",
-    "super_signals": "cross_system_consensus",
+    # "super_signals" is now its own PROVEN entry — no longer aliased to cross_system_consensus
     "prop_firm": "predictions",
     "stocks_comp": "predictions",
     "kimi_riseoftheclaw": "kimi",
     "rise_of_the_claw": "kimi",
-    "alpha_engine_fast": "alpha_engine",
+    # "alpha_engine_fast" is now its own UNTRUSTED entry — no longer aliased to alpha_engine
     "signal_engine": "crypto_signal_engine",
     "chatgpt_combined_v1": "chatgpt_combined",
     "mavilimw_range_filter": "chatgpt_combined",

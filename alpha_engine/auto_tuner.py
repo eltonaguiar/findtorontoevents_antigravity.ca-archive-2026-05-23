@@ -125,6 +125,10 @@ HARD_DISABLED_STRATEGIES = {
     # --- Added Mar 17 2026: root cause analysis — 6 highest-impact fixes ---
     "adaptive_vr_confluence",            # 1W/5L, 17% WR — consistently wrong direction
     "forex_logistic_direction",          # 0W, 100% SL rate — anti-predictive model
+    # --- Added Mar 18 2026: system-level losers from 8,457 closed picks audit ---
+    "rapid_fire",                        # 152 trades, 25% WR, PF 0.34, -429% PnL — system banned
+    "stocks_competition",                # 174 trades, 26.4% WR — system banned
+    "mercury2_fast",                     # 15 trades, 25% WR, PF 0.02 — system banned
     # Blanket forex disable: 0% system-wide forex WR (0/9+), all SL_HIT
     "carry_trade_momentum",              # forex — 0% category WR
     "forex_mean_reversion_200d",         # forex — 0% category WR
