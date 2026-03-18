@@ -2319,6 +2319,66 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="alpha-engine,ml,architecture-decision" data-category="trading" data-types="improvement">
+      <div class="update-date">Mar 18, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Decision</span>
+        Engineering Discipline: Why We're NOT Using Transformers or Reinforcement Learning Yet
+      </div>
+      <div class="update-body">
+
+        <h4>The Decision</h4>
+        <p>We built a local GPU training pipeline capable of running Transformer models, Long Short-Term Memory networks, Reinforcement Learning agents (like Proximal Policy Optimization), and Graph Neural Networks. The infrastructure is ready. <strong>But we are deliberately NOT deploying these advanced models yet.</strong></p>
+
+        <h4>Why Not? The Numbers Tell the Story</h4>
+        <p>Before adding complexity, the foundation must work. Here is where we actually stand:</p>
+
+        <table>
+          <tr><th>Metric</th><th>Current Value</th><th>Minimum Needed Before Neural Networks</th><th>Status</th></tr>
+          <tr><td>Precision at Top 20 Picks</td><td>0% (machine learning champion model broken)</td><td>Above 55%</td><td>Not ready</td></tr>
+          <tr><td>Feature Health</td><td>31.2% (10 of 32 features alive)</td><td>Above 70%</td><td>Not ready</td></tr>
+          <tr><td>Score-to-Win-Rate Correlation</td><td>0.08 (barely above zero)</td><td>Above 0.20</td><td>Not ready</td></tr>
+          <tr><td>Walk-Forward Validation (after costs)</td><td>Not yet positive</td><td>Consistently positive</td><td>Not ready</td></tr>
+        </table>
+
+        <h4>What &ldquo;Complexity Theater&rdquo; Means</h4>
+        <p>Adding a Transformer model or a Reinforcement Learning agent on top of a system where 22 out of 32 machine learning features are dead, where the champion model cannot even score picks due to a feature mismatch, and where the basic tree-based model (XGBoost / Random Forest) has not yet proven it can beat random selection after transaction costs &mdash; that would be adding sophistication to hide fundamental weakness.</p>
+
+        <p>It is the equivalent of putting a Formula 1 engine in a car with flat tires. The engine is impressive, but the car still will not go anywhere until the tires are fixed.</p>
+
+        <h4>The Correct Order of Operations</h4>
+        <ol>
+          <li><strong>Fix the data foundation</strong> &mdash; Get feature health from 31% to 70%+ (new picks will populate dead features over the next few days)</li>
+          <li><strong>Fix the machine learning champion model</strong> &mdash; The stale model was deleted; next training cycle will create a fresh one with correct features</li>
+          <li><strong>Fix calibration</strong> &mdash; The isotonic regression calibrator was trained on only 73 samples and is known to collapse probabilities</li>
+          <li><strong>Prove the tree baseline works</strong> &mdash; XGBoost / LightGBM / Random Forest must achieve Precision at Top 20 above 55%, clearly above the base win rate, and remain positive after transaction costs in walk-forward validation</li>
+          <li><strong>THEN and only then</strong> &mdash; Deploy the GPU-trained neural networks (GRU, Long Short-Term Memory, Temporal Fusion Transformer) as challenger models that must beat the proven tree baseline</li>
+        </ol>
+
+        <h4>What We Built (Parked, Ready to Deploy)</h4>
+        <ul>
+          <li><strong>GRU Neural Network</strong> &mdash; 2-layer Gated Recurrent Unit, 64 hidden units, 48-hour lookback. Trains in 5-10 seconds on local GPU. Parked until tree baseline clears the bar.</li>
+          <li><strong>Thompson Sampling</strong> &mdash; Bayesian strategy allocation (already active, does not need neural networks)</li>
+          <li><strong>Online Gradient Descent</strong> &mdash; Per-trade learning via stochastic gradient descent (already active)</li>
+          <li><strong>Contextual Bandit for Stop-Loss / Take-Profit</strong> &mdash; LinUCB algorithm with 7 arms (already active)</li>
+          <li><strong>Bayesian Online Changepoint Detection</strong> &mdash; Detects regime shifts in real time (already active)</li>
+        </ul>
+
+        <h4>The Threshold for Neural Network Deployment</h4>
+        <p>The tree-based model (XGBoost or LightGBM) must meet ALL of these criteria before we promote any neural network model to production:</p>
+        <ol>
+          <li>Precision at Top 20 picks consistently above 55% (current: 0%)</li>
+          <li>Score-to-win-rate correlation above 0.20 (current: 0.08)</li>
+          <li>Feature health above 70% (current: 31.2%)</li>
+          <li>Walk-forward validation positive after 0.2% round-trip transaction costs</li>
+          <li>Champion/challenger comparison shows neural network beats tree model by at least 2% on Area Under the Curve metric</li>
+        </ol>
+
+        <p><strong>Bottom line:</strong> We have the GPU infrastructure ready. We have the neural network code written. We are choosing NOT to deploy it because the foundation is not yet solid enough. This is engineering discipline, not a limitation. When the tree baseline proves itself, the neural networks will be deployed as challengers &mdash; and they will have to earn their place by beating the incumbent.</p>
+
+      </div>
+    </div>
+
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="alpha-engine,ml,gpu,deep-learning" data-category="trading" data-types="feature">
       <div class="update-date">Mar 18, 2026</div>
       <div class="update-title">
