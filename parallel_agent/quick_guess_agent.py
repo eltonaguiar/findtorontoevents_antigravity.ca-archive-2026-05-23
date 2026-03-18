@@ -176,9 +176,48 @@ def build_features(df: pd.DataFrame) -> pd.DataFrame:
     # ATR value (needed for TP/SL calculations downstream)
     feat['atr'] = atr_14
 
+    # Volatility compression: BB width percentile over 50 bars
+    bb_width_pct = bb_width.rolling(50, min_periods=1).rank(pct=True)
+    feat['vol_compression'] = bb_width_pct
+
+    # OBV trend: on-balance volume direction
+    obv_sign = np.sign(c.diff()).fillna(0)
+    obv = (v * obv_sign).cumsum()
+    feat['obv_trend'] = obv.pct_change(10).fillna(0)
+
+    # Stochastic %K (fast, 5-period)
+    low_5 = l.rolling(5, min_periods=1).min()
+    high_5 = h.rolling(5, min_periods=1).max()
+    feat['stoch_k'] = ((c - low_5) / (high_5 - low_5).replace(0, np.nan)).fillna(0.5)
+
     # Fill any remaining NaN with 0 so the model can ingest all rows
     feat = feat.fillna(0)
     return feat
+
+
+def load_alpha_engine_insights():
+    """Load strategy performance and pattern stats from Alpha Engine for enrichment."""
+    insights = {}
+    try:
+        perf_path = Path(__file__).resolve().parent.parent / 'alpha_engine' / 'data' / 'strategy_performance.json'
+        if perf_path.exists():
+            with open(perf_path, encoding='utf-8') as f:
+                perf = json.load(f)
+            # Extract per-symbol WR from all strategies
+            for strat_name, stats in perf.items():
+                if not isinstance(stats, dict):
+                    continue
+                sym = strat_name.split('_')[-1] if '_' in strat_name else ''
+                if sym.endswith('USDT') or sym.endswith('USD'):
+                    norm = sym.upper().replace('-', '')
+                    if norm not in insights:
+                        insights[norm] = {'alpha_wr': 0, 'alpha_trades': 0, 'alpha_pnl': 0}
+                    insights[norm]['alpha_trades'] += stats.get('total', 0)
+                    insights[norm]['alpha_wr'] = stats.get('win_rate', 0)
+                    insights[norm]['alpha_pnl'] += stats.get('total_pnl_pct', 0)
+    except Exception:
+        pass
+    return insights
 
 
 # ---------------------------------------------------------------------------
