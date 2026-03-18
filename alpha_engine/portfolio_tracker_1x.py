@@ -27,8 +27,8 @@ ACTIVE_PICKS_FILE = os.path.join(DATA_DIR, "active_picks.json")
 LEVERAGE = 1
 BASE_POSITION_SIZE = 200  # $200 per position, $10K portfolio
 MIN_SCORE_1X = 50  # Grade C+ — raised from 50 after 0/9 WR disaster
-MAX_TOTAL_POSITIONS = 3  # EMERGENCY: was 15, cut to 3 to prevent overtrading
-MAX_PER_CORRELATION_GROUP = 1  # EMERGENCY: was 3, cut to 1 to prevent correlated loss cascades
+MAX_TOTAL_POSITIONS = 10  # Raised: ML retrained, SHORT bug fixed, gainer tracker active — need more data
+MAX_PER_CORRELATION_GROUP = 2  # Raised from 1: allow 2 per group for diversified testing
 
 # EMERGENCY FIXES (2026-03-18): 0 wins / 9 losses — all SL hits
 # Root causes: (1) re-entry loops on losing symbols, (2) no cooldown after losses,
