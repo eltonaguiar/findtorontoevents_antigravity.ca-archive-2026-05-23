@@ -40,7 +40,7 @@ SYMBOLS = [
     'WIFUSDT', 'BONKUSDT', 'FLOKIUSDT', 'PEPEUSDT', 'ONDOUSDT',
 ]
 
-HORIZONS = [5, 15, 60, 240, 4320, 10080]  # minutes: 5m, 15m, 1h, 4h, 72h (3d), 168h (1w)
+HORIZONS = [1, 3, 5, 15, 60, 240, 4320, 10080]  # all: 1m, 3m, 5m, 15m, 1h, 4h, 3d, 1w
 
 DATA_DIR = Path(__file__).resolve().parent / 'data'
 HISTORY_FILE = DATA_DIR / 'guess_history.json'
