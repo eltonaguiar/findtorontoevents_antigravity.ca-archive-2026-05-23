@@ -1,0 +1,72 @@
+name: Quick Guess ML Agent
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'  # Every 10 minutes
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  quick-guess:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install pandas numpy scikit-learn
+
+      - name: Run quick-guess cycle
+        run: |
+          cd parallel_agent
+          python -c "
+          import sys, os
+          sys.path.insert(0, os.getcwd())
+          from quick_guess_agent import QuickGuessAgent
+
+          # Run single cycle: train + predict + resolve outcomes
+          agent = QuickGuessAgent(
+              symbols=['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT',
+                       'DOGEUSDT', 'ADAUSDT', 'AVAXUSDT', 'LINKUSDT', 'NEARUSDT',
+                       'DOTUSDT', 'FETUSDT', 'RENDERUSDT', 'SUIUSDT', 'INJUSDT'],
+              horizons=[5, 15, 60, 240, 4320, 10080]
+          )
+
+          # Train on latest data
+          agent.train()
+
+          # Resolve any matured predictions from previous runs
+          if hasattr(agent, 'resolve_outcomes'):
+              agent.resolve_outcomes()
+
+          # Make new predictions
+          preds = agent.predict_all()
+
+          # Print summary
+          print(f'Predictions: {len(preds)}')
+          for p in preds:
+              d = 'UP' if p.get('prob_up', 0.5) > 0.55 else ('DN' if p.get('prob_up', 0.5) < 0.45 else '--')
+              print(f'  {p[\"symbol\"]:>12} +{p[\"horizon\"]:>5}m  {d} {p.get(\"prob_up\", 0.5):.1%}')
+
+          # Save state
+          agent._save_state()
+          "
+
+      - name: Commit results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add parallel_agent/data/ -f
+          git diff --cached --quiet || git commit -m "QuickGuess ML: $(date -u +'%Y-%m-%d %H:%M UTC') predictions"
+          for i in 1 2 3; do
+            git pull --rebase origin main 2>/dev/null && git push origin main && echo "Committed and pushed" && break
+            echo "Push attempt $i failed, retrying..."
+            sleep 5
+          done
