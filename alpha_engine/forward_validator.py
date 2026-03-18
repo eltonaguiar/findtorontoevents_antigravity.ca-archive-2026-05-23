@@ -1053,12 +1053,18 @@ def apply_regime_adaptive_tp_sl(pick: dict, signal: dict) -> None:
       BEAR / MARKDOWN            -> TP = 1.5 * ATR, SL = 0.75 * ATR
     """
     atr = pick.get("atr_at_entry") or 0
-    if atr <= 0:
-        return
-
     entry = pick.get("entry_price") or 0
     if entry <= 0:
         return
+
+    # If ATR not populated, estimate from SL distance or default to 2% of entry
+    if atr <= 0:
+        sl = pick.get("stop_loss") or 0
+        if sl > 0 and entry > 0:
+            atr = abs(entry - sl) / 1.5  # reverse-engineer ATR from SL (SL ~ 1.5 * ATR)
+        else:
+            atr = entry * 0.02  # fallback: 2% of entry price
+        pick["atr_at_entry"] = atr  # persist for downstream use
 
     # Determine regime from multiple sources (sentinel > scanner > fallback)
     regime_raw = (
