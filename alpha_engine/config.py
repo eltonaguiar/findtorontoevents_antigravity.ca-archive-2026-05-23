@@ -68,7 +68,7 @@ MAX_CORRELATED_EXPOSURE = 0.40   # Max 40% in same asset class (was 30% — too 
 MAX_OPEN_PICKS = 999             # Effectively disabled — let all strategies generate picks
 MAX_PICKS_PER_STRATEGY = 3       # Reduced from 4 — prevent single-strategy domination
 MAX_PICKS_PER_SYMBOL = 3         # Raised from 2 — allow fast variant + base strategy on same symbol
-MAX_SAME_DIRECTION_CRYPTO = 6    # Max 6 concurrent crypto longs OR shorts (diversification gate)
+MAX_SAME_DIRECTION_CRYPTO = 15   # Raised from 6 — gainer tracker needs slots, we have 96+ crypto symbols
 KELLY_CAP = 0.05  # Max 5% of capital per trade (Kelly capped)
 
 # ---------------------------------------------------------------------------
