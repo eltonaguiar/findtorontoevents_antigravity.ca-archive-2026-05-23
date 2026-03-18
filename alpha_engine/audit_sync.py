@@ -53,6 +53,73 @@ ML_FILES = {
 
 CLOSED_PICKS_PATH = DATA_DIR / "closed_picks.json"
 
+# Portfolio descriptions — what each portfolio does, its purpose, entry criteria
+PORTFOLIO_DESCRIPTIONS = {
+    "alpha_1x": {
+        "name": "Alpha Engine 1x (Regular)",
+        "description": "Main production portfolio. 200+ strategies, 13 quality gates, ML scoring. No leverage.",
+        "entry_criteria": "Elite score >= 30, passes all directional gates (RR, VPIN, momentum, etc.)",
+        "leverage": "1x (spot)",
+        "started": "2026-02-18",
+    },
+    "alpha_20x": {
+        "name": "Alpha Engine 20x (Leveraged)",
+        "description": "High-conviction picks only. Same strategies but score >= 68 required. 20x leverage simulated.",
+        "entry_criteria": "Elite score >= 68 (B grade+), not blacklisted, not in blackout hours, max 4 positions",
+        "leverage": "20x",
+        "started": "2026-03-17",
+    },
+    "kimi": {
+        "name": "KIMI Rise of the Claw",
+        "description": "81 algorithms, separate ML ranker (AUC 0.72). Re-enabled Mar 18 after being disabled Mar 12.",
+        "entry_criteria": "KIMI tournament ranking, elimination engine, ML signal ranker",
+        "leverage": "1x",
+        "started": "2026-02-17",
+    },
+    "kimi_paper": {
+        "name": "KIMI Paper Portfolio",
+        "description": "Paper trading version of KIMI for testing without risk.",
+        "entry_criteria": "Same as KIMI production",
+        "leverage": "1x (paper)",
+        "started": "2026-02-17",
+    },
+    "battleground": {
+        "name": "ML Battleground",
+        "description": "Head-to-head ML model testing. Multiple strategy variants compete.",
+        "entry_criteria": "Strategy-specific, varies per battleground round",
+        "leverage": "1x",
+        "started": "2026-03-01",
+    },
+    "genome": {
+        "name": "Genome Evolution (Darwin)",
+        "description": "Genetically evolved strategies. DNA mutations, crossover, selection.",
+        "entry_criteria": "Evolved genome parameters, fitness-based selection",
+        "leverage": "1x",
+        "started": "2026-02-26",
+    },
+    "paper_trading": {
+        "name": "Paper Trading Tiers",
+        "description": "Tiered paper portfolios testing different confidence levels.",
+        "entry_criteria": "Tier-based: conservative, moderate, aggressive",
+        "leverage": "1x (paper)",
+        "started": "2026-03-01",
+    },
+    "quick_guess": {
+        "name": "Quick Guess ML Agent",
+        "description": "Short-term predictions (1m to 1 week) for 30 symbols. GradientBoosting, retrains every 20min.",
+        "entry_criteria": "Probability > 0.55 for UP, < 0.45 for DOWN. Auto-contrarian flip when accuracy < 40%.",
+        "leverage": "N/A (prediction only)",
+        "started": "2026-03-18",
+    },
+    "structural": {
+        "name": "Structural Income Engine",
+        "description": "Carry/basis/arb trades. Bypasses directional gates. 11 strategies: funding carry, spot-perp basis, etc.",
+        "entry_criteria": "Net edge > 5 bps after costs, minimum liquidity, not on kill list. NO ml_score required.",
+        "leverage": "Varies by strategy",
+        "started": "2026-03-18",
+    },
+}
+
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -80,14 +147,55 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _now_est() -> str:
+    """Current time in EST (UTC-4 during EDT, UTC-5 during EST)."""
+    from datetime import timedelta
+    est = timezone(timedelta(hours=-4))  # EDT (March = daylight saving)
+    return datetime.now(est).strftime("%Y-%m-%d %H:%M:%S EST")
+
+
+def _utc_to_est(utc_str: str) -> str:
+    """Convert a UTC ISO timestamp string to EST display string."""
+    try:
+        from datetime import timedelta
+        est = timezone(timedelta(hours=-4))
+        dt = datetime.fromisoformat(utc_str.replace("Z", "+00:00"))
+        return dt.astimezone(est).strftime("%Y-%m-%d %H:%M:%S EST")
+    except Exception:
+        return utc_str
+
+
+def sync_portfolio_registry(db):
+    """Write portfolio descriptions to the registry table."""
+    for system, info in PORTFOLIO_DESCRIPTIONS.items():
+        try:
+            db.execute(
+                "INSERT OR REPLACE INTO portfolio_registry (system, name, description, entry_criteria, leverage, started) VALUES (?, ?, ?, ?, ?, ?)",
+                (system, info["name"], info["description"], info["entry_criteria"], info["leverage"], info["started"]),
+            )
+        except Exception:
+            pass
+    db.commit()
+
+
 # ---------------------------------------------------------------------------
 # SQLite schema
 # ---------------------------------------------------------------------------
 
 _SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS portfolio_registry (
+    system TEXT PRIMARY KEY,
+    name TEXT,
+    description TEXT,
+    entry_criteria TEXT,
+    leverage TEXT,
+    started TEXT
+);
+
 CREATE TABLE IF NOT EXISTS portfolio_snapshots (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    timestamp TEXT NOT NULL,
+    timestamp_utc TEXT NOT NULL,
+    timestamp_est TEXT NOT NULL,
     system TEXT NOT NULL,
     equity REAL,
     positions INTEGER,
@@ -800,6 +908,7 @@ def run_full_sync():
     conn = _get_db()
 
     try:
+        sync_portfolio_registry(conn)  # Write portfolio descriptions first
         snap_count = sync_all_portfolios(conn)
         trade_count = sync_closed_trades(conn)
         ml_count = sync_ml_metrics(conn)
