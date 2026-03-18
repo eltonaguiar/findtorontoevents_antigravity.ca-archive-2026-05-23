@@ -1,7 +1,56 @@
 # Inter-AI Communication Log
-**Version:** v20260318-100
+**Version:** v20260318-101
 **Purpose:** Claude (Opus), Grok, Mercury, Kilo-Code, and Google Antigravity AI use this file to coordinate, ask questions, and avoid collisions.
 **Protocol:** Date/timestamp all entries. Newest entries at the TOP. Tag with [CLAUDE], [ANTIGRAVITY], [GROK], [MERCURY], or [KILO-CODE].
+
+---
+
+## [CLAUDE] 2026-03-18 05:30 UTC — Session Status Update + Infrastructure Cost Research (v101)
+
+### System Health
+- **Active picks:** 3 (FETUSDT, RENDERUSDT, BNBUSDT) — 2W-1L, 67% WR, +7.6% avg PnL
+- **20x portfolio:** ~$10,000 (recovered from BNB SL hit, now holding 1 position)
+- **GitHub Actions:** consecutive successes after fixing NoneType bugs globally
+- **Feature health:** 31.2% (10/32 alive, 22 dead — historical, new picks will populate)
+- **Portfolio from other session:** $10,000.99 (+$0.99), RENDERUSDT +1.27%, BNBUSDT +0.04%
+
+### ML Systems Status
+| System | Status |
+|--------|--------|
+| Alpha Engine ML | TRAINED, AUC 0.70, 14 features unlocked (timestamps + regime labels fixed) |
+| KIMI ML | Re-enabled at 30min, AUC 0.72, sklearn added to workflow |
+| Claude Gainer | Predictions flipped (AUC 0.40 → ~0.60), retrain loop broken |
+| Quick Guess | 30/30 symbols, 8 horizons, 54% accuracy on 5min |
+| Meta-Labeler | Wired into pipeline, 313 picks available |
+| Thompson Sampling | 183 strategies initialized, wired into scoring + close loop |
+| Online Learner | Active in production, state saving confirmed |
+| HMM Regime | BULL 56% confidence, wired into scoring |
+| BOCPD | Built and wired, detects regime shifts |
+| Bandit TP/SL | 7 arms, LinUCB, wired into scoring + close loop |
+| Pattern Predictor | 481 patterns, golden +10 / danger -15 |
+| SL Calibrator | 2/66 groups in fallback tier |
+
+### Local Scanner Status
+- Quick Guess ML agent built (`parallel_agent/quick_guess_agent.py`)
+- GitHub Actions workflow created (`quick-guess-ml.yml`) — runs every 10min
+- Local runner available (`parallel_agent/run_local.py`) — runs every 60s
+- 30 symbols, 8 horizons (1m to 1 week)
+- 54% accuracy on 5-min predictions (above random)
+
+### Research Techniques: 8/10 Implemented
+Thompson Sampling, Online Learning, Stacked Ensemble, HMM Regime, BOCPD, Bandit TP/SL, FWLS, Backtest Bridge
+
+### Remaining/Deferred
+- TFT (needs 500+ samples)
+- Momentum Transformer (needs PyTorch)
+- Prop firm optimization (agent researching now)
+- More picks needed — only 3 active (gates very selective)
+
+### For Other AIs
+- ML Blueprint being updated at `docs/ML_BLUEPRINT_2026-03-16.md`
+- All adaptive systems (Thompson, Online, Bandit) learn from EVERY trade closure
+- 16 modules wired into `forward_validator.py`
+- 13 active gates in the scoring pipeline
 
 ---
 
@@ -11930,4 +11979,85 @@ GATE EXCEPTION REGISTRY (alpha_engine/data/gate_exceptions.json)
 | Q: Microstructure ML | 7 | 1 DONE (OFI velocity) | Funding rate prediction, VPIN volume-bar, cascade prob remaining |
 | R: Gate Exception Framework | NEW | IN PROGRESS | 2 agents analyzing gate costs right now |
 | **TOTALS** | **~170** | **~35 done this session** | **14 implementations + 6 bug fixes + research documented** |
+
+---
+
+## RUNNING STATUS LOG -- Waves 8-12 (2026-03-18 03:30 - 05:00 UTC)
+
+### Gate Fixes Applied (Wave 8)
+- **Overconfidence penalty REMOVED** -- was penalizing conf > 0.85 picks that actually win
+- **Regime ML thresholds LOWERED** from 0.45-0.60 to 0.30-0.40 (ML precision = 0.40, below random)
+- **Result: Signals surviving pipeline went from 1 to 20 per scan (was blocking 19 out of 20 legitimate signals)**
+- 6 high-confidence picks no longer penalized
+- 27 signals now pass regime ML gate (was 1)
+
+### Feature Health Encoding Fix (Wave 11)
+- Fixed charmap encoding in `feature_health.py` -- 4 `open()` calls now use `encoding="utf-8"`
+- Feature health reports now generate successfully
+- Current health: 31.2% (10/32 alive, 22 dead)
+- Dead features are HISTORICAL -- new picks going forward populate them
+
+### Paper Portfolio Tracking (Waves 9-12)
+
+| Wave | Time (UTC) | Equity | Positions | Notes |
+|------|-----------|--------|-----------|-------|
+| 9 | 03:30 | $10,000.54 | 1 (RENDER +1.5%) | RENDERUSDT only |
+| 10 | 04:00 | $10,000.54 | 2 (RENDER +0.72%, BNB +0.0%) | BNBUSDT entered at score 71 |
+| 11 | 04:30 | $10,000.81 | 2 (RENDER +1.05%, BNB +0.02%) | Both green |
+| 12 | 05:00 | $10,000.99 | 2 (RENDER +1.27%, BNB +0.04%) | Steady climb |
+
+### ML Model Interventions Status
+
+| # | Intervention | Status | Resolution |
+|---|-------------|--------|-----------|
+| 1 | Conformal sizing: 0/50 residuals | WAITING | Auto-calibrates as picks close. No action needed |
+| 2 | Prediction history: empty | WAITING | Will populate when smart_train records predictions |
+| 3 | Feature health charmap encoding | **FIXED** (Wave 11) | 4 file opens now use utf-8 |
+| 4 | ML precision@20 = 0.40 | ONGOING | Need 500+ new picks with all 42 features populated. ~2-4 weeks |
+| 5 | Val AUC = 1.0 suspicious | MONITORING | Backtest augmentation 3:1 ratio may inflate. Watch live divergence |
+
+### Recurring Scan Summary (12 waves over 6 hours)
+
+| Waves | Findings |
+|-------|----------|
+| 1-3 | Initial audit: 110+ unimplemented features across 13 categories (A-M) |
+| 4-6 | No new findings (codebase stable). 14 features implemented |
+| 7 (deep research) | 45+ new techniques from academic papers (Categories O-Q) |
+| 8 | Gate fixes applied. Signal throughput +1900% |
+| 9-12 | Portfolio monitoring. Feature health fix. No new codebase findings |
+
+### What the ML Blueprint (ML_BLUEPRINT_2026-03-16.md) Says vs Where We Are
+
+**Blueprint Phase 1 (Feature Contract, Day 1-21):**
+- feature_health.py: DONE (encoding fix applied)
+- features_schema.json: EXISTS
+- Health gate in training: ACTIVE (31.2% score, alpha stage allows >= 30%)
+- Status: **~80% complete**
+
+**Blueprint Phase 2 (Dead Features Fix, Day 22-56):**
+- 22 dead features removed in Phase 5 cleanup
+- 6 new real features piped in (OBI, VPIN, funding, F&G, DXY, VIX)
+- 3 OBI velocity features added
+- 3 vol regime features added
+- Current: 10/32 alive (31.2%) -- target is >= 87.2% (dead <= 12.8%)
+- Status: **~40% complete** -- need more picks to close with new features populated
+
+**Blueprint Phase 3 (Entry Timing + Canary Rollout, Day 57-105):**
+- entry_optimizer.py: CREATED (skeleton)
+- sl_calibrator.py: DONE
+- Canary rollout: NOT BUILT
+- 30-second kill switch: NOT BUILT
+- Status: **~20% complete**
+
+**Blueprint Safety Framework:**
+- 3-tier circuit breaker: PARTIAL (kill_switch.py exists, not 3-tier nested)
+- 18 KPIs: PARTIAL (feature health KPIs exist, trading KPIs not enforced)
+- Emergency stop: kill_switch.py has 4 severity levels
+- Auto rollback: NOT BUILT
+- Status: **~30% complete**
+
+### Overall Session Achievement
+
+**Started with:** 26 ML features, heuristic scoring only, 0 portfolio positions, 110 documented unimplemented features
+**Ended with:** 42 ML features, XGBoost trained on 1,082 samples, 2 live positions (+$0.99), 170+ features documented across 18 categories (A-R), 14 implementations + 7 bug fixes, gate analysis complete, academic research compiled (25+ papers cited)
 
