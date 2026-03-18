@@ -820,6 +820,29 @@ def fetch_market_data(symbols: list[str], period: str = YF_PERIOD_DAILY,
                 if len(df) >= 10:
                     data[symbol] = df
         print(f"  Got data for {len(data)}/{len(symbols)} symbols (individual fallback)")
+        # Binance klines fallback for crypto symbols still missing
+        _missing_crypto = [s for s in symbols if s not in data and ('USD' in s or 'USDT' in s)]
+        if _missing_crypto:
+            print(f"  Trying Binance klines for {len(_missing_crypto)} missing crypto symbols...")
+            for _sym in _missing_crypto:
+                try:
+                    _bsym = _sym.upper().replace('-USD', 'USDT').replace('-', '')
+                    if not _bsym.endswith('USDT') and 'USD' in _bsym:
+                        _bsym = _bsym.replace('USD', 'USDT')
+                    _kurl = f"https://api.binance.com/api/v3/klines?symbol={_bsym}&interval=1d&limit=200"
+                    import urllib.request as _ur
+                    _kreq = _ur.Request(_kurl, headers={"User-Agent": "Mozilla/5.0"})
+                    _kdata = json.loads(_ur.urlopen(_kreq, timeout=10).read())
+                    if _kdata and len(_kdata) >= 10:
+                        import pandas as _pd
+                        _kdf = _pd.DataFrame(_kdata, columns=['ts','Open','High','Low','Close','Volume','ct','qv','tr','tbv','tbq','ig'])
+                        for _c in ['Open','High','Low','Close','Volume']:
+                            _kdf[_c] = _kdf[_c].astype(float)
+                        _kdf.index = _pd.to_datetime(_kdf['ts'], unit='ms')
+                        data[_sym] = _kdf[['Open','High','Low','Close','Volume']]
+                except Exception:
+                    pass
+            print(f"  After Binance fallback: {len(data)}/{len(symbols)} symbols")
         return data
 
     for symbol in symbols:
