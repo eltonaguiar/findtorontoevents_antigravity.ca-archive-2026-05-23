@@ -143,7 +143,7 @@ def update_top_picks():
         if live:
             p = check_pick(p, live, now)
             entry = p.get("entry_price", 0)
-            pnl = p.get("pnl_pct", 0)
+            pnl = float(p.get("pnl_pct", 0) or 0)
             print(f"  {p['symbol']:16s} entry={entry} now={live} pnl={pnl:+.2f}% status={p.get('outcome','?')}")
 
     # Update historical round results
@@ -157,11 +157,11 @@ def update_top_picks():
             sym = p["symbol"]
             results[sym] = {
                 "outcome": p.get("outcome", "PENDING"),
-                "pnl_pct": p.get("pnl_pct", 0),
+                "pnl_pct": float(p.get("pnl_pct", 0) or 0),
                 "peak_pnl_pct": p.get("peak_pnl_pct", 0),
                 "trough_pnl_pct": p.get("trough_pnl_pct", 0)
             }
-            total_pnl += p.get("pnl_pct", 0)
+            total_pnl += float(p.get("pnl_pct", 0) or 0)
             if p.get("outcome") == "TP_HIT":
                 wins += 1
             elif p.get("outcome") in ("SL_HIT", "EXPIRED"):
@@ -185,11 +185,11 @@ def update_top_picks():
     stats["losses"] = losses_total
     stats["pending"] = len(picks) - len(all_resolved)
     stats["win_rate"] = round(wins_total / len(all_resolved) * 100, 1) if all_resolved else None
-    stats["avg_pnl_pct"] = round(sum(p.get("pnl_pct", 0) for p in picks) / len(picks), 2) if picks else 0
-    stats["cumulative_pnl_pct"] = round(sum(p.get("pnl_pct", 0) for p in picks), 2)
+    stats["avg_pnl_pct"] = round(sum(float(p.get("pnl_pct", 0) or 0) for p in picks) / len(picks), 2) if picks else 0
+    stats["cumulative_pnl_pct"] = round(sum(float(p.get("pnl_pct", 0) or 0) for p in picks), 2)
 
-    best = max(picks, key=lambda p: p.get("pnl_pct", 0))
-    worst = min(picks, key=lambda p: p.get("pnl_pct", 0))
+    best = max(picks, key=lambda p: float(p.get("pnl_pct", 0) or 0))
+    worst = min(picks, key=lambda p: float(p.get("pnl_pct", 0) or 0))
     stats["best_pick"] = {"symbol": best["symbol"], "pnl_pct": best.get("pnl_pct", 0)}
     stats["worst_pick"] = {"symbol": worst["symbol"], "pnl_pct": worst.get("pnl_pct", 0)}
 
@@ -251,7 +251,7 @@ def update_generic_picks(path, label):
             "sl_hits": sum(1 for p in all_resolved if p.get("outcome") == "SL_HIT"),
             "expired": sum(1 for p in all_resolved if p.get("outcome") == "EXPIRED"),
             "win_rate": round(wins / len(all_resolved) * 100, 1),
-            "avg_pnl_pct": round(sum(p.get("pnl_pct", 0) for p in all_resolved) / len(all_resolved), 2)
+            "avg_pnl_pct": round(sum(float(p.get("pnl_pct", 0) or 0) for p in all_resolved) / len(all_resolved), 2)
         }
 
     with open(path, "w") as f:

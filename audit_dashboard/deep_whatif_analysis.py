@@ -34,7 +34,7 @@ def run_analysis():
         for p in open_pos + closed_trades:
             conf = p.get("confidence", 0.0)
             score = p.get("score", 0)
-            pnl_pct_trade = p.get("pnl_pct", 0)
+            pnl_pct_trade = float(p.get("pnl_pct", 0) or 0)
             
             # Use net_pnl_usd or pnl_usd for dollar value
             pnl_usd = p.get("net_pnl_usd", p.get("pnl_usd", 0))
