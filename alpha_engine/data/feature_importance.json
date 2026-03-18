@@ -1,23 +1,23 @@
 {
-  "generated_at": "2026-03-18T05:00:42.944165+00:00",
+  "generated_at": "2026-03-18T05:38:01.918885+00:00",
   "model_type": "random_forest",
-  "training_samples": 1118,
+  "training_samples": 1121,
   "importances": {
-    "hour_utc": 0.225806,
-    "hour_x_vol": 0.139785,
-    "strategy_encoded": 0.139785,
-    "volume_ratio": 0.11828,
-    "risk_reward": 0.107527,
-    "hour_sin": 0.107527,
-    "strategy_closed_picks": 0.064516,
-    "sl_distance_pct": 0.043011,
-    "strategy_win_rate": 0.021505,
-    "atr_at_entry": 0.010753,
-    "regime_encoded": 0.010753,
-    "direction_encoded": 0.010753,
-    "category_encoded": 0.0,
+    "hour_utc": 0.341772,
+    "hour_sin": 0.240506,
+    "hour_x_vol": 0.139241,
+    "risk_reward": 0.113924,
+    "strategy_closed_picks": 0.050633,
+    "sl_distance_pct": 0.050633,
+    "category_encoded": 0.037975,
+    "strategy_encoded": 0.025316,
     "confidence": 0.0,
     "rsi_at_entry": 0.0,
+    "volume_ratio": 0.0,
+    "atr_at_entry": 0.0,
+    "regime_encoded": 0.0,
+    "direction_encoded": 0.0,
+    "strategy_win_rate": 0.0,
     "strategy_sharpe": 0.0,
     "hour_cos": 0.0,
     "day_of_week": 0.0,
@@ -26,49 +26,53 @@
   "top_10": [
     {
       "feature": "hour_utc",
-      "importance": 0.225806
-    },
-    {
-      "feature": "hour_x_vol",
-      "importance": 0.139785
-    },
-    {
-      "feature": "strategy_encoded",
-      "importance": 0.139785
-    },
-    {
-      "feature": "volume_ratio",
-      "importance": 0.11828
-    },
-    {
-      "feature": "risk_reward",
-      "importance": 0.107527
+      "importance": 0.341772
     },
     {
       "feature": "hour_sin",
-      "importance": 0.107527
+      "importance": 0.240506
+    },
+    {
+      "feature": "hour_x_vol",
+      "importance": 0.139241
+    },
+    {
+      "feature": "risk_reward",
+      "importance": 0.113924
     },
     {
       "feature": "strategy_closed_picks",
-      "importance": 0.064516
+      "importance": 0.050633
     },
     {
       "feature": "sl_distance_pct",
-      "importance": 0.043011
+      "importance": 0.050633
     },
     {
-      "feature": "strategy_win_rate",
-      "importance": 0.021505
+      "feature": "category_encoded",
+      "importance": 0.037975
     },
     {
-      "feature": "atr_at_entry",
-      "importance": 0.010753
+      "feature": "strategy_encoded",
+      "importance": 0.025316
+    },
+    {
+      "feature": "confidence",
+      "importance": 0.0
+    },
+    {
+      "feature": "rsi_at_entry",
+      "importance": 0.0
     }
   ],
   "low_importance": [
-    "category_encoded",
     "confidence",
     "rsi_at_entry",
+    "volume_ratio",
+    "atr_at_entry",
+    "regime_encoded",
+    "direction_encoded",
+    "strategy_win_rate",
     "strategy_sharpe",
     "hour_cos",
     "day_of_week",
@@ -77,18 +81,18 @@
   "redundant_pairs": [
     {
       "feature_a": "confidence",
+      "feature_b": "hour_cos",
+      "correlation": 0.8973
+    },
+    {
+      "feature_a": "confidence",
       "feature_b": "day_of_week",
-      "correlation": 0.8892
+      "correlation": 0.9818
     },
     {
       "feature_a": "confidence",
       "feature_b": "is_weekend",
-      "correlation": 0.9971
-    },
-    {
-      "feature_a": "volume_ratio",
-      "feature_b": "hour_x_vol",
-      "correlation": 1.0
+      "correlation": 0.905
     },
     {
       "feature_a": "risk_reward",
@@ -110,7 +114,6 @@
     "day_of_week",
     "hour_cos",
     "is_weekend",
-    "sl_distance_pct",
-    "volume_ratio"
+    "sl_distance_pct"
   ]
 }
