@@ -74,7 +74,7 @@ def main():
     print(f"Win rate:        {win_rate:.1f}%")
 
     # Total P&L
-    total_pnl = sum(p.get("pnl_pct", 0) for p in closed_picks)
+    total_pnl = sum(float(p.get("pnl_pct", 0) or 0) for p in closed_picks)
     total_dollar = sum(p.get("pnl_dollar", 0) for p in closed_picks)
     print(f"Total P&L:       {total_pnl:.4%} (${total_dollar:,.2f})")
 
@@ -84,7 +84,7 @@ def main():
         for p in recent:
             symbol = p.get("symbol", p.get("pair", "?"))
             status = p.get("status", "?")
-            pnl = p.get("pnl_pct", 0)
+            pnl = float(p.get("pnl_pct", 0) or 0)
             reason = p.get("exit_reason", "?")
             emoji = "W" if status == "WON" else "L"
             print(f"  [{emoji}] {symbol}: {pnl:+.4%} ({reason})")
