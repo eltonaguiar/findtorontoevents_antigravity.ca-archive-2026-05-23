@@ -2801,10 +2801,37 @@ def main():
         except Exception as _dyn_err:
             print(f"  [DYNAMIC] Skipped: {_dyn_err}")
 
+    # Merge hindsight winner patterns (symbols that pump frequently)
+    _hindsight_count = 0
+    if strategy_filter in ("all", "crypto"):
+        try:
+            _winner_patterns_path = DATA_DIR / "winner_patterns.json"
+            if _winner_patterns_path.exists():
+                with open(_winner_patterns_path, encoding="utf-8") as _wpf:
+                    _wp_data = json.load(_wpf)
+                if _wp_data.get("status") == "active":
+                    _freq_winners = _wp_data.get("most_frequent_winners", {})
+                    # Top 10 most-frequently-winning symbols
+                    _top_winners = sorted(_freq_winners.items(), key=lambda x: x[1], reverse=True)[:10]
+                    _existing_set = set(symbols)
+                    for _wsym, _wcount in _top_winners:
+                        if _wsym not in _existing_set:
+                            # Map Binance symbol (e.g. BTCUSDT) to yfinance format (BTC-USD)
+                            _base = _wsym.replace("USDT", "")
+                            _yf_key = f"{_base}-USD"
+                            if _yf_key not in _existing_set:
+                                symbols.append(_yf_key)
+                                _hindsight_count += 1
+                    if _hindsight_count > 0:
+                        print(f"  [HINDSIGHT] Boosted {_hindsight_count} symbols from winner patterns")
+        except Exception as _hs_err:
+            print(f"  [HINDSIGHT] Skipped: {_hs_err}")
+
     start_time = time.time()
     print(f"\nALPHA ENGINE v{VERSION} -- Starting scan ({strategy_filter})")
     print(f"  {STRATEGY_COUNT} strategies | {len(symbols)} symbols"
-          f"{f' ({_dynamic_count} dynamic)' if _dynamic_count else ''}")
+          f"{f' ({_dynamic_count} dynamic)' if _dynamic_count else ''}"
+          f"{f' ({_hindsight_count} hindsight)' if _hindsight_count else ''}")
     print(f"  ML model trained: {ranker.is_trained}")
     print(f"  Regime detection: ENABLED (ADX-based, Action 3.1)")
     print()
@@ -3127,7 +3154,10 @@ def main():
 
     # ── Hindsight Learner: run hourly check (non-blocking) ─────────────
     try:
-        from hindsight_learner import run_hourly_check
+        try:
+            from alpha_engine.hindsight_learner import run_hourly_check
+        except ImportError:
+            from hindsight_learner import run_hourly_check
         run_hourly_check()
         print("  [hindsight_learner] hourly check completed")
     except ImportError:

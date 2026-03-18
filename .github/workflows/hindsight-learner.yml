@@ -27,15 +27,16 @@ jobs:
         run: |
           echo "=== Hindsight Learner — Finding hourly winners ==="
           python -c "
-          import sys; sys.path.insert(0, '.')
-          from alpha_engine.hindsight_learner import run_cycle
-          import json
-          result = run_cycle()
-          print(f'Winners: {result.get(\"n_gainers\", 0)}, Hits: {result.get(\"n_hits\", 0)}, Misses: {result.get(\"n_misses\", 0)}')
-          print(f'Hit rate: {result.get(\"hit_rate_pct\", 0):.1f}%')
-          if result.get('top_gainer'):
-              tg = result['top_gainer']
-              print(f'Top gainer: {tg[\"symbol\"]} +{tg[\"change_pct\"]:.2f}%')
+          import sys, json
+          sys.path.insert(0, '.')
+          from alpha_engine.hindsight_learner import run_hourly_check
+          result = run_hourly_check()
+          snap = result.get('snapshot', {})
+          summary = result.get('summary', {})
+          metrics = summary.get('metrics', {})
+          print(f'Snapshot: {snap.get(\"status\", \"unknown\")} | Candidates: {snap.get(\"candidate_count\", 0)} | Universe: {snap.get(\"universe_size\", 0)}')
+          print(f'Evaluations written: {result.get(\"evaluations_written\", 0)}')
+          print(f'Precision: {metrics.get(\"avg_precision_at_k\", 0):.2f} | Recall: {metrics.get(\"avg_recall_at_k\", 0):.2f} | Capture: {metrics.get(\"avg_winner_capture_pct\", 0):.2f}')
           "
         env:
           PYTHONPATH: ${{ github.workspace }}
@@ -51,7 +52,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -f alpha_engine/data/hindsight_log.json alpha_engine/data/winner_analysis.json alpha_engine/data/winner_history.json alpha_engine/data/winner_patterns.json 2>/dev/null || true
+          git add -f alpha_engine/data/hindsight_log.json alpha_engine/data/winner_analysis.json alpha_engine/data/winner_history.json alpha_engine/data/winner_patterns.json alpha_engine/data/hindsight/ 2>/dev/null || true
           git diff --cached --quiet || git commit -m "Hindsight learner: hourly winner analysis $(date -u '+%Y-%m-%d %H:%M UTC')"
           git pull --rebase origin main || true
           git push origin main || echo "Push failed — will retry next cycle"

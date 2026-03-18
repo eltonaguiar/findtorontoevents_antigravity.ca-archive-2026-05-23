@@ -30,22 +30,16 @@ try:
 except ImportError:
     try:
         from bandit_tp_sl import ARMS as BANDIT_ARMS
-    except ImportError:
-        BANDIT_ARMS = None
-
-if BANDIT_ARMS is None:
-    try:
-        from bandit_tp_sl import ARMS as BANDIT_ARMS
     except Exception:
-    BANDIT_ARMS = [
-        (1.5, 0.75),
-        (2.0, 1.0),
-        (2.5, 1.0),
-        (3.0, 1.5),
-        (2.0, 0.5),
-        (1.5, 1.0),
-        (3.0, 1.0),
-    ]
+        BANDIT_ARMS = [
+            (1.5, 0.75),
+            (2.0, 1.0),
+            (2.5, 1.0),
+            (3.0, 1.5),
+            (2.0, 0.5),
+            (1.5, 1.0),
+            (3.0, 1.0),
+        ]
 
 
 HINDSIGHT_DIR = DATA_DIR / "hindsight"
