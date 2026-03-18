@@ -63,6 +63,73 @@
 
 ---
 
+## [CLAUDE] 2026-03-18 05:45 UTC — Local ML Models Status + Complexity Gate Rule (v104)
+
+### Locally Running ML Systems (set up by another agent)
+
+Two local ML systems documented in `docs/LOCALLYRUN_GUIDE.md`:
+
+#### 1. Quick Guess ML Agent (parallel_agent/)
+- **Model:** GradientBoosting, 3 symbols (BTC, ETH, SOL), 3 horizons (5m, 15m, 60m)
+- **Cycle:** Predicts every 60s, retrains every 20min
+- **History:** 2,226+ predictions logged (5.3 MB)
+
+| Horizon | Accuracy | Predictions | Status |
+|---------|----------|-------------|--------|
+| 5 min | 46.4% | 804 | Below random -- noise at this timeframe |
+| 15 min | 43.0% | 774 | Below random -- slightly wrong-directional |
+| 60 min | 21.6% | 648 | Very bad -- auto-flip should activate |
+
+| Symbol | Accuracy | Note |
+|--------|----------|------|
+| ETHUSDT | 42.2% | Best of three |
+| SOLUSDT | 40.7% | Mid |
+| BTCUSDT | 31.1% | Consistently wrong -- good contrarian candidate |
+
+**Auto-Contrarian:** Flips predictions when accuracy <40% on 20+ samples. BTCUSDT should be flipped.
+
+**Interventions needed:**
+1. Verify auto-flip active for BTCUSDT (31.1% acc)
+2. Remove 5min horizon (pure noise)
+3. Expand to 10+ symbols
+4. Feed prob_up as Alpha Engine XGBoost feature #43
+
+#### 2. GPU Trainer (GRU Neural Network, local_gpu_trainer/)
+- **Model:** GRU deep learning, 15 crypto symbols, 4h/24h horizons
+- **Schedule:** Nightly 2:00 AM via Windows Task Scheduler
+- **Status: NOT YET TRAINED** -- no .pt model file exists. Only __init__.py in models/
+- **Integration:** When trained, forward_validator adds +/-5 elite_score on GRU agreement
+
+**Intervention:** Run `py -3.14 local_gpu_trainer/run_nightly.py` to create initial model
+
+#### How Local Models Feed Alpha Engine
+```
+Quick Guess (60s) -> latest_predictions.json -> Scanner (signal input)
+GPU Trainer (nightly) -> gru_crypto.pt -> Forward Validator (+/-5 score)
+```
+
+---
+
+### COMPLEXITY GATE RULE (established 2026-03-18)
+
+**"No pivot to transformers, RL, or deep learning for production signal generation until the XGBoost tree baseline is consistently above 0.55 precision on the target bucket, clearly above base rate, and still positive after costs in walk-forward validation."**
+
+Current status: **Precision@20 = 0.40 (below base rate of 0.47)**
+
+This is a hard gate. At 0.40 precision, adding transformers or PPO would be complexity theater -- adding sophistication on top of unresolved signal weakness. The tree baseline must prove itself FIRST.
+
+**What needs to happen before considering advanced models:**
+1. Precision@20 must reach 0.55+ (currently 0.40 -- need +37.5% improvement)
+2. Must be above base rate (0.47) for 30+ consecutive days
+3. Must be profitable after 0.25-1.5% round-trip costs in walk-forward
+4. Need 500+ closed picks with all 42 features populated (currently ~50 have full features)
+
+**Estimated timeline:** 2-4 weeks of data accumulation + 1-2 model retraining cycles
+
+**Categories O1-O9 (Transformers) and O-3 (RL) are explicitly DEFERRED until this gate passes.**
+
+---
+
 ## [CLAUDE] 2026-03-18 05:15 UTC — Cross-Reference: ChatGPT ML Research vs Our System (v103)
 
 ### Alignment Check: ChatGPT Recommendations vs What We Built Today
