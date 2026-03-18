@@ -100,6 +100,7 @@ jobs:
       # ── ML Accelerator: turbo TP/SL + progress tracking ──
       - name: ML Training Accelerator
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        continue-on-error: true
         working-directory: alpha_engine
         run: |
           echo "🚀 Running ML Training Accelerator..."
