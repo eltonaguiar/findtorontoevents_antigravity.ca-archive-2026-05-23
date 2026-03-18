@@ -25,6 +25,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
+import os
 import sys
 import time
 from datetime import datetime, timezone, timedelta
@@ -769,6 +771,19 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
                 update_bandit(pick, float(pnl_pct))
             except Exception:
                 pass
+            # Conformal sizing calibration: feed actual outcome to improve intervals
+            try:
+                if _conformal_sizer is not None:
+                    _pred = pick.get("ml_score") or pick.get("meta_label_score") or 0.5
+                    if isinstance(_pred, str):
+                        try:
+                            _pred = float(_pred)
+                        except (ValueError, TypeError):
+                            _pred = 0.5
+                    _actual = 1.0 if _won else 0.0
+                    _conformal_sizer.update(float(_pred), _actual)
+            except Exception:
+                pass  # Conformal update failure must not block pipeline
 
             log_entries.append({
                 "timestamp": _now_iso(),
@@ -1347,6 +1362,24 @@ def run_generation():
     # from the cap — they consume slots but aren't real trades.
     _INFORMATIONAL_STRATEGIES = {"insider_filing_scanner"}
     _tradeable_active = [p for p in active if p.get("strategy") not in _INFORMATIONAL_STRATEGIES]
+    # --- Structural vs Directional tracking counters ---
+    _structural_accepted = 0
+    _structural_blocked = 0
+    _directional_accepted = 0
+    _directional_blocked = 0
+    _kill_list_cache = _load_core_whitelist_kill_list()  # Pre-load once for structural bypass
+
+    # Structural strategies bypass directional gates entirely.
+    # They collect spread/premium, not directional price prediction.
+    STRUCTURAL_STRATEGIES = {
+        'funding_rate_carry', 'funding_rate_carry_pro',
+        'funding_rate_arbitrage', 'perpetual_basis',
+        'perpetual_basis_ms', 'spot_perp_basis_arb',
+        'cross_exchange_basis_carry', 'cross_exchange_price_arb',
+        'cross_exchange_funding_arb', 'super_funding_rate_carry',
+        'ag_rsi_pairs_arbitrage',
+    }
+
     new_picks = []
     for signal in ranked:
         if len(_tradeable_active) + len(new_picks) >= MAX_OPEN_PICKS:
@@ -1395,6 +1428,123 @@ def run_generation():
             print(f"  [PRICE SANITY] SKIP {_gen_sym} {strategy}: "
                   f"entry=${_gen_ep:.8f} suspiciously low for USD pair")
             continue
+
+        # --- STRUCTURAL TRADE BYPASS ---
+        # Structural strategies bypass all directional gates (see set defined
+        # above the loop).  They need ONLY: positive net edge after costs,
+        # minimum volume, not on the kill list, and max 2 per symbol.
+        if strategy in STRUCTURAL_STRATEGIES:
+            # --- Structural acceptance criteria (NOT directional) ---
+            _struct_blocked = False
+            _struct_block_reason = ""
+
+            # Check 1: Kill list (universal)
+            if strategy.lower() in _kill_list_cache:
+                _struct_blocked = True
+                _struct_block_reason = "on kill list"
+
+            # Check 2: Max 2 structural positions per symbol (correlation limit)
+            if not _struct_blocked:
+                _struct_sym_count = sum(
+                    1 for p in (active + new_picks)
+                    if p.get("symbol") == signal["symbol"]
+                    and p.get("trade_type") == "structural"
+                )
+                if _struct_sym_count >= 2:
+                    _struct_blocked = True
+                    _struct_block_reason = f"already {_struct_sym_count} structural positions on {signal['symbol']}"
+
+            # Check 3: Net edge after costs > 5 bps
+            _struct_net_edge = {}
+            if not _struct_blocked and compute_net_edge is not None:
+                try:
+                    _struct_atr_pct = None
+                    _struct_atr_val = signal.get("atr_at_entry", 0)
+                    _struct_entry = signal.get("entry_price", 0)
+                    if _struct_atr_val and _struct_entry and _struct_entry > 0:
+                        _struct_atr_pct = _struct_atr_val / _struct_entry
+                    _struct_net_edge = compute_net_edge(signal, atr_pct=_struct_atr_pct)
+                    _struct_net_bps = _struct_net_edge.get("net_edge_bps", 0)
+                    if _struct_net_bps < 5:
+                        _struct_blocked = True
+                        _struct_block_reason = f"net edge {_struct_net_bps:.1f} bps < 5 bps cost floor"
+                except Exception as _struct_cost_err:
+                    pass  # Cost check failure does NOT block structural trades
+
+            # Check 4: Minimum volume (volume_ratio > 0.3 — very lenient for structural)
+            if not _struct_blocked:
+                _struct_vol = signal.get("volume_ratio")
+                if isinstance(_struct_vol, (int, float)) and _struct_vol < 0.3:
+                    _struct_blocked = True
+                    _struct_block_reason = f"volume_ratio={_struct_vol:.2f} < 0.3 minimum"
+
+            if _struct_blocked:
+                print(f"  [STRUCTURAL] BLOCK {signal['symbol']} {strategy}: {_struct_block_reason}")
+                try:
+                    if record_blocked_signal is not None:
+                        record_blocked_signal(signal, "STRUCTURAL_GATE", _struct_block_reason)
+                except Exception:
+                    pass
+                _structural_blocked += 1
+                continue
+
+            # Passed structural acceptance — bypass ALL directional gates
+            _struct_edge_bps = _struct_net_edge.get("net_edge_bps", 0) if _struct_net_edge else 0
+            signal['elite_score'] = 70   # B grade default (structural = reliable)
+            signal['elite_grade'] = 'B'
+
+            pick = {
+                "id": f"{strategy}::{signal['symbol']}::{_now_date()}",
+                "strategy": strategy,
+                "symbol": signal["symbol"],
+                "category": signal.get("category", ""),
+                "signal_type": signal.get("signal_type", "BUY"),
+                "direction": _direction,
+                "entry_price": signal["entry_price"],
+                "entry_date": _now_date(),
+                "timestamp": _now_iso(),
+                "take_profit": signal.get("take_profit"),
+                "stop_loss": signal.get("stop_loss"),
+                "confidence": signal.get("confidence"),
+                "ml_score": signal.get("ml_score"),
+                "risk_reward": signal.get("risk_reward"),
+                "reason": signal.get("reason", ""),
+                "rsi_at_entry": signal.get("rsi_at_entry"),
+                "volume_ratio": signal.get("volume_ratio"),
+                "atr_at_entry": signal.get("atr_at_entry"),
+                "market_fear_greed": signal.get("market_fear_greed"),
+                "funding_rate": signal.get("funding_rate"),
+                "convergence": signal.get("convergence", 0),
+                "regime_encoded": signal.get("regime_encoded", 0),
+                "status": "OPEN",
+                "mfe": 0,
+                "mae": 0,
+                "high_water_mark": signal["entry_price"],
+                "current_price": signal["entry_price"],
+                "unrealized_pnl_pct": 0,
+                "hold_days": 0,
+                "created_at": _now_iso(),
+                "trade_type": "structural",
+                "elite_score": 70,
+                "elite_grade": "B",
+                "structural_edge_bps": _struct_edge_bps,
+                "net_edge_bps": _struct_edge_bps,
+                "cost_breakdown": _struct_net_edge.get("cost_breakdown", {}),
+                "gross_edge_bps": _struct_net_edge.get("gross_edge_bps", 0),
+                "total_cost_bps": _struct_net_edge.get("total_cost_bps", 0),
+                "confluence_score": signal.get("confluence_score", 1.0),
+                "confluence_reason": signal.get("confluence_reason", ""),
+                "confluence_strategies": signal.get("confluence_strategies", []),
+                "ensemble_only": signal.get("ensemble_only", False),
+            }
+            new_picks.append(pick)
+            existing.add(signal["symbol"])
+            active_symbols_by_strategy[strategy] = existing
+            _structural_accepted += 1
+
+            print(f"  [STRUCTURAL] {signal['symbol']} {strategy} "
+                  f"edge={_struct_edge_bps:.0f}bps — bypassed directional gates")
+            continue  # Skip ALL directional gates below
 
         # --- Quick Win 1: RR Gate (Mercury: RR>=1.5 lifts WR 39%->68%) ---
         # Relaxed for mean-reversion strategies (naturally lower R:R, higher WR)
@@ -1955,6 +2105,11 @@ def run_generation():
             "hma_slope": signal.get("hma_slope"),
             "rsi_1h": signal.get("rsi_1h"),
             "rsi_4h": signal.get("rsi_4h"),
+            # OBI velocity features (Priority 1)
+            "obi_velocity_score": signal.get("obi_velocity_score"),
+            "obi_delta_5": signal.get("obi_delta_5"),
+            "obi_acceleration": signal.get("obi_acceleration"),
+            "obi_note": signal.get("obi_note"),
         }
 
         # Apply tweaks if any exist
@@ -2007,9 +2162,20 @@ def run_generation():
         new_picks.append(pick)
         existing.add(signal["symbol"])
         active_symbols_by_strategy[strategy] = existing
+        _directional_accepted += 1
 
         print(f"  NEW: {signal.get('signal_type', signal.get('side', 'BUY'))} {signal['symbol']} @ {signal['entry_price']} "
               f"[{signal['strategy']}] ML={signal.get('ml_score', '?')}")
+
+    # --- Structural vs Directional stats ---
+    # Directional blocked = total signals processed minus all accepted and structural
+    _total_structural = _structural_accepted + _structural_blocked
+    _directional_candidates = len(ranked) - _total_structural
+    _directional_blocked = max(0, _directional_candidates - _directional_accepted)
+    print(f"  [STATS] Structural: {_structural_accepted} picks generated (bypassed gates), "
+          f"{_structural_blocked} blocked by cost/liquidity gate")
+    print(f"  [STATS] Directional: {_directional_accepted} picks generated, "
+          f"~{_directional_blocked} blocked by gates")
 
     # Annotate new picks with forward-test gate metadata
     perf = load_strategy_performance()
@@ -2062,6 +2228,47 @@ def run_generation():
         _sized = [p for p in new_picks if p.get("position_size_usd", 0) > 0]
         print(f"  [KELLY] Sized {len(_sized)}/{len(new_picks)} picks "
               f"(tier={_kelly_tier}, equity=${_account_equity:,.0f})")
+
+    # --- Conformal Sizing: uncertainty-adjusted position multiplier (Priority 2) ---
+    # High model uncertainty -> reduce position size, low uncertainty -> allow full size.
+    # Applies AFTER Kelly to scale the position_size_usd by conformal multiplier.
+    if _conformal_sizer is not None and new_picks:
+        _conf_adjusted = 0
+        for pick in new_picks:
+            try:
+                # Use ml_score or meta_label_score as the predicted probability
+                _pred_prob = pick.get("ml_score") or pick.get("meta_label_score") or 0.5
+                if isinstance(_pred_prob, str):
+                    try:
+                        _pred_prob = float(_pred_prob)
+                    except (ValueError, TypeError):
+                        _pred_prob = 0.5
+                _pred_prob = max(0.0, min(1.0, float(_pred_prob)))
+
+                _conf_mult = _conformal_sizer.size_multiplier(_pred_prob)
+                _conf_diag = _conformal_sizer.get_diagnostics(_pred_prob)
+                pick["conformal_size_mult"] = _conf_mult
+                pick["conformal_width"] = _conf_diag.get("conformal_width")
+                pick["conformal_calibrated"] = _conf_diag.get("conformal_calibrated", False)
+
+                # Scale position size by conformal multiplier
+                _pos_usd = pick.get("position_size_usd", 0) or 0
+                if _pos_usd > 0 and _conf_mult != 1.0:
+                    _new_pos = round(_pos_usd * _conf_mult, 2)
+                    pick["position_size_usd_pre_conformal"] = _pos_usd
+                    pick["position_size_usd"] = _new_pos
+                    _conf_adjusted += 1
+            except Exception:
+                pass  # Conformal sizing failure must not block picks
+
+        if _conf_adjusted > 0:
+            print(f"  [CONFORMAL] Adjusted {_conf_adjusted}/{len(new_picks)} pick sizes "
+                  f"(calibrated={_conformal_sizer.calibrated}, "
+                  f"residuals={len(_conformal_sizer.residuals)})")
+        else:
+            print(f"  [CONFORMAL] No size adjustments (calibrated={_conformal_sizer.calibrated})")
+    elif _conformal_sizer is None:
+        print("  [CONFORMAL] conformal_sizing module not available, skipping")
 
     # Save all active picks
     active.extend(new_picks)
