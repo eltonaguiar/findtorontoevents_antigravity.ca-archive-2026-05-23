@@ -1,11 +1,11 @@
 """
-ALPHA_ENGINE — ML Signal Ranker (Phase 6 — Triple-Barrier Labels + Funding Features)
-=====================================================================================
+ALPHA_ENGINE — ML Signal Ranker (Phase 7 — Live Microstructure Features)
+========================================================================
 LightGBM / XGBoost ensemble (with RandomForest fallback) that learns from
 closed picks to predict win probability for new signals.
 
-Features: 35 engineered features per signal (Phase 6: added 3 funding/basis
-features — funding_rate_raw, funding_z_30d, funding_persistence).
+Features: 38 engineered features per signal (Phase 7: added 3 live microstructure
+features — orderbook_imbalance, vpin_toxicity, funding_rate_norm from scanner).
 Model: XGBoost primary, LightGBM secondary, RandomForest fallback.
 Meta-labeling: probability gate at 0.65 suppresses low-confidence signals.
 Fallback: Heuristic scoring when < 50 closed picks (cold start).
@@ -31,6 +31,13 @@ Phase 6 additions (2026-03-17) — TRIPLE-BARRIER LABELS + FUNDING FEATURES:
     with asymmetric sample weights (loss=1.2, uncertain=0.5, win=1.0)
   Funding/basis features (strongest 4h-1d predictors per evidence review):
     funding_rate_raw, funding_z_30d, funding_persistence
+
+Phase 7 additions (2026-03-17) — LIVE MICROSTRUCTURE FEATURES:
+  Connected scanner's OBI/VPIN/funding injection to ML feature vector:
+    orderbook_imbalance — L2 depth bid-ask imbalance [-1, +1] (default 0)
+    vpin_toxicity — informed trading probability [0, 1] (default 0.5)
+    funding_rate_norm — funding_rate / 0.01 clipped [-3, +3] (default 0)
+  These were previously removed as dead features; scanner now populates them.
 
 Training is automatic: triggers when enough data accumulates.
 """
@@ -206,6 +213,12 @@ class MLSignalRanker:
         "funding_rate_raw",     # Current 8h funding rate (from Binance fapi)
         "funding_z_30d",        # Z-score of funding vs 30-day rolling mean
         "funding_persistence",  # Consecutive same-sign funding periods (normalized)
+        # === Live microstructure features (Phase 7 — OBI/VPIN/funding from scanner) ===
+        "orderbook_imbalance",  # Bid-ask imbalance from L2 depth [-1, +1], default 0
+        "vpin_toxicity",        # Volume-sync probability of informed trading [0, 1], default 0.5
+        "funding_rate_norm",    # Funding rate / 0.01, clipped to [-3, +3], default 0
+        # === Market sentiment (Fear & Greed Index from Alternative.me) ===
+        "fear_greed_norm",      # Fear & Greed 0-100 normalized to 0-1 (50=neutral)
     ]
 
     CATEGORY_MAP = {"crypto": 0, "forex": 1, "stock": 2, "penny": 3, "meme": 4}
@@ -388,8 +401,8 @@ class MLSignalRanker:
         strategies = df["strategy"].unique()
         self.strategy_encoder = {s: i for i, s in enumerate(strategies)}
 
-        # Engineer features
-        X, y = self._build_features(df, db)
+        # Engineer features (Phase 6: triple-barrier labels + sample weights)
+        X, y, barrier_weights = self._build_features(df, db)
         if len(X) < self.MIN_SAMPLES_TO_TRAIN:
             return {"status": "insufficient_features", "samples": len(X)}
 
@@ -410,15 +423,22 @@ class MLSignalRanker:
         split_idx = int(len(X) * 0.8)
         X_train, X_val = X[:split_idx], X[split_idx:]
         y_train, y_val = y[:split_idx], y[split_idx:]
+        w_train = barrier_weights[:split_idx]
+
+        # Triple-barrier labels are -1/0/+1. For binary classifiers, map to
+        # binary: +1 -> 1 (win), 0 -> 0 (uncertain = non-win), -1 -> 0 (loss).
+        # The triple-barrier signal is captured via asymmetric sample weights.
+        y_train_binary = (y_train == 1).astype(int)
+        y_val_binary = (y_val == 1).astype(int)
 
         if _HAS_XGBOOST:
             # XGBoost: reduced complexity to prevent overfitting on small datasets
-            # (~275 samples, 39 features). Per Krauss et al. (2017): simpler models
+            # (~275 samples, 35 features). Per Krauss et al. (2017): simpler models
             # outperform on small datasets. min_child_weight=5 prevents leaf splits
             # on < 5 samples.
-            # NOTE: early_stopping_rounds is NOT set here because sklearn's
-            # cross_val_score does not pass eval_set. Early stopping is applied
-            # only during the main .fit() call below.
+            # scale_pos_weight: ratio of non-win (-1 + 0) to win (+1) samples
+            n_pos = max(1, int(np.sum(y == 1)))
+            n_neg = max(1, int(np.sum(y != 1)))
             estimator = xgb.XGBClassifier(
                 n_estimators=150,
                 max_depth=4,
@@ -426,7 +446,7 @@ class MLSignalRanker:
                 min_child_weight=5,
                 subsample=0.8,
                 colsample_bytree=0.8,
-                scale_pos_weight=max(1, sum(y == 0) / max(1, sum(y == 1))),
+                scale_pos_weight=max(1, n_neg / n_pos),
                 random_state=42,
                 n_jobs=-1,
                 verbosity=0,
@@ -480,15 +500,18 @@ class MLSignalRanker:
         # Cross-validation on training split using ROC-AUC (correct for imbalanced data)
         tscv = TimeSeriesSplit(n_splits=min(5, len(X_train) // 10))
         cv_scores = cross_val_score(
-            self.model, X_train, y_train,
+            self.model, X_train, y_train_binary,
             cv=tscv,
             scoring="roc_auc",
         )
 
-        # Exponential recency weighting: recent trades matter more (half-life = 30 trades)
+        # Combined sample weights: barrier weights * recency weights
+        # Barrier weights encode triple-barrier asymmetry (+1=1.0, 0=0.5, -1=1.2)
+        # Recency weights give more importance to recent trades (half-life = 30)
         n_train = len(X_train)
         recency_weights = np.exp(-np.arange(n_train)[::-1] / 30.0)
         recency_weights /= recency_weights.sum() / n_train  # normalize so sum = n_train
+        combined_weights = w_train * recency_weights  # element-wise product
 
         # Fit with early stopping for XGBoost/LightGBM, plain fit for RandomForest
         scaler = self.model.named_steps["scaler"]
@@ -499,37 +522,37 @@ class MLSignalRanker:
             # Early stopping with eval_set (not set in constructor for CV compat)
             estimator.set_params(early_stopping_rounds=20)
             estimator.fit(
-                X_train_scaled, y_train,
-                sample_weight=recency_weights,
-                eval_set=[(X_val_scaled, y_val)],
+                X_train_scaled, y_train_binary,
+                sample_weight=combined_weights,
+                eval_set=[(X_val_scaled, y_val_binary)],
                 verbose=False,
             )
         elif model_type == "lightgbm":
             estimator.fit(
-                X_train_scaled, y_train,
-                sample_weight=recency_weights,
-                eval_set=[(X_val_scaled, y_val)],
+                X_train_scaled, y_train_binary,
+                sample_weight=combined_weights,
+                eval_set=[(X_val_scaled, y_val_binary)],
                 callbacks=[lgb.early_stopping(20, verbose=False)],
             )
         else:
-            # RandomForest: no early stopping, but apply recency weighting
-            estimator.fit(X_train_scaled, y_train, sample_weight=recency_weights)
+            # RandomForest: no early stopping, but apply combined weighting
+            estimator.fit(X_train_scaled, y_train_binary, sample_weight=combined_weights)
 
         self.is_trained = True
 
         # Save trained feature names for alignment checks at prediction time
         self.trained_feature_names = list(X_train.columns) if hasattr(X_train, 'columns') else list(self.FEATURES)
 
-        # Evaluate on validation set
+        # Evaluate on validation set (using binary labels for ROC-AUC)
         from sklearn.metrics import roc_auc_score
         val_proba = self.model.predict_proba(X_val)[:, 1]
-        val_auc = roc_auc_score(y_val, val_proba)
+        val_auc = roc_auc_score(y_val_binary, val_proba)
 
         # Isotonic Regression calibration to fix non-monotonic ml_score vs win rate
         # (research found ml_score 0.50-0.60 had 69.1% WR while 0.60-0.70 had 31.8%)
         from sklearn.isotonic import IsotonicRegression
         self.calibrator = IsotonicRegression(out_of_bounds='clip')
-        self.calibrator.fit(val_proba, y_val)
+        self.calibrator.fit(val_proba, y_val_binary)
 
         # --- Champion/Challenger Model Evaluation ---
         # Don't immediately overwrite the production model. Save new model as
@@ -563,7 +586,7 @@ class MLSignalRanker:
 
             if champion_model is not None:
                 should_promote, comparison_report = self._champion_challenger_eval(
-                    champion_model, self.model, X_val, y_val
+                    champion_model, self.model, X_val, y_val_binary
                 )
                 # Save comparison report
                 with open(str(comparison_path), "w") as _cmp_f:
@@ -869,14 +892,18 @@ class MLSignalRanker:
 
         return should_promote, report
 
-    def _build_features(self, df: pd.DataFrame, db) -> tuple[np.ndarray, np.ndarray]:
+    def _build_features(self, df: pd.DataFrame, db) -> tuple:
         """Build feature matrix from closed picks.
 
         Phase 5: enriches each row with extra_json fields (direction,
         timestamp, mfe, mae, etc.) for real feature values.
+
+        Phase 6: uses triple-barrier labeling (+1/0/-1) with asymmetric
+        sample weights. Returns (X, y, sample_weights).
         """
         features_list = []
         labels = []
+        sample_weights = []
 
         # Get strategy stats for strategy-level features
         stats_cache: dict[tuple[str, str], dict] = {}  # (strat, cutoff_time)
@@ -913,24 +940,26 @@ class MLSignalRanker:
             feat = self._signal_to_features(signal, stats)
             if feat is not None:
                 features_list.append(feat)
-                # Triple-barrier labeling:
-                #   WON (TP hit) -> 1, LOST (SL hit) -> 0,
-                #   TIME_EXPIRY -> 1 if pnl_pct > 0 else 0
-                status = row.get("status", "")
-                if status == "WON":
-                    label = 1
-                elif status == "LOST":
-                    label = 0
-                else:
-                    # TIME_EXPIRY or other — use realized PnL
-                    pnl = float(row.get("pnl_pct", 0) or 0)
-                    label = 1 if pnl > 0 else 0
+                # Triple-barrier labeling (Phase 6):
+                #   +1: TP hit / profitable
+                #    0: expired / uncertain
+                #   -1: SL hit / loss
+                # With asymmetric sample weights
+                label, weight = _compute_triple_barrier_label(row.to_dict())
                 labels.append(label)
+                sample_weights.append(weight)
 
         if not features_list:
-            return np.array([]), np.array([])
+            return np.array([]), np.array([]), np.array([])
 
-        return np.array(features_list), np.array(labels)
+        # Log class distribution for triple-barrier labels
+        labels_arr = np.array(labels)
+        n_pos = int(np.sum(labels_arr == 1))
+        n_neutral = int(np.sum(labels_arr == 0))
+        n_neg = int(np.sum(labels_arr == -1))
+        print(f"  [ML] Triple-barrier class distribution: +1: {n_pos}, 0: {n_neutral}, -1: {n_neg}")
+
+        return np.array(features_list), labels_arr, np.array(sample_weights)
 
     # Direction encoding map
     DIRECTION_MAP = {"BUY": 1, "LONG": 1, "SELL": -1, "SHORT": -1}
@@ -1033,6 +1062,60 @@ class MLSignalRanker:
             _bb_pos = mf.get("bb_position", 0.0) if mf.get("bb_position") is not None else 0.0
             _momentum = mf.get("momentum_7d", 0.0) if mf.get("momentum_7d") is not None else 0.0
 
+            # --- Funding/basis features (Phase 6) ---
+            # Extract from ml_features_at_entry first, then extra_json, then signal
+            _extra = signal.get("extra_json", {})
+            if isinstance(_extra, str):
+                try:
+                    _extra = json.loads(_extra)
+                except (json.JSONDecodeError, TypeError):
+                    _extra = {}
+            if not isinstance(_extra, dict):
+                _extra = {}
+
+            _funding_raw = (
+                mf.get("funding_rate_raw")
+                if mf.get("funding_rate_raw") is not None
+                else _extra.get("funding_rate", signal.get("funding_rate", 0.0))
+            )
+            _funding_raw = float(_funding_raw or 0.0)
+            # Clamp to [-0.01, 0.01] (extreme funding beyond 1% is outlier)
+            _funding_raw = max(-0.01, min(0.01, _funding_raw))
+
+            _funding_z = (
+                mf.get("funding_z_30d")
+                if mf.get("funding_z_30d") is not None
+                else _extra.get("funding_z_30d", 0.0)
+            )
+            _funding_z = float(_funding_z or 0.0)
+            # Clamp z-score to [-3, 3]
+            _funding_z = max(-3.0, min(3.0, _funding_z)) / 3.0  # normalize to [-1, 1]
+
+            _funding_persist = (
+                mf.get("funding_persistence")
+                if mf.get("funding_persistence") is not None
+                else _extra.get("funding_persistence", 0.0)
+            )
+            _funding_persist = float(_funding_persist or 0.0)
+            # Normalize: cap at 10 consecutive periods
+            _funding_persist = max(-10.0, min(10.0, _funding_persist)) / 10.0
+
+            # --- Live microstructure features (Phase 7 — from scanner injection) ---
+            # OBI: orderbook imbalance from L2 depth, range [-1, +1], default 0
+            _obi = float(signal.get("orderbook_imbalance", 0) or 0)
+            _obi = max(-1.0, min(1.0, _obi))
+
+            # VPIN: volume-sync probability of informed trading, range [0, 1], default 0.5
+            _vpin_raw = signal.get("vpin")
+            _vpin = float(_vpin_raw) if _vpin_raw is not None else 0.5
+            _vpin = max(0.0, min(1.0, _vpin))
+
+            # Funding rate normalized: divide by 0.01, clip to [-3, +3]
+            # Uses the scanner-injected funding_rate (from derivatives batch),
+            # distinct from the ml_features_at_entry funding_rate_raw above
+            _fr_live = float(signal.get("funding_rate", 0) or 0)
+            _funding_norm = max(-3.0, min(3.0, _fr_live / 0.01))
+
             feat = [
                 # === Core features ===
                 self.strategy_encoder.get(strat, -1),
@@ -1077,6 +1160,16 @@ class MLSignalRanker:
                 min(atr_pct, 0.2) * _regime_interaction_val,      # atr_x_regime
                 self.DIRECTION_MAP.get(direction, 0)
                     * _regime_interaction_val,                     # direction_x_regime
+                # === Funding/basis features (Phase 6) ===
+                _funding_raw * 100.0,                              # funding_rate_raw (scaled: 0.0001 -> 0.01)
+                _funding_z,                                        # funding_z_30d (normalized to [-1, 1])
+                _funding_persist,                                  # funding_persistence (normalized to [-1, 1])
+                # === Live microstructure features (Phase 7) ===
+                _obi,                                              # orderbook_imbalance [-1, +1]
+                _vpin,                                             # vpin_toxicity [0, 1]
+                _funding_norm,                                     # funding_rate_norm [-3, +3]
+                # === Market sentiment (Fear & Greed) ===
+                min(max(float(signal.get("fear_greed_index", 50) or 50), 0.0), 100.0) / 100.0,  # fear_greed_norm [0, 1]
             ]
 
             arr = np.array(feat, dtype=np.float64)
@@ -1345,6 +1438,17 @@ if __name__ == "__main__":
             print(f"  {name:25s} = {val:.6f}")
     else:
         print("ERROR: feature extraction returned None")
+
+    # Test 4: Triple-barrier labeling
+    print("\n--- Triple-barrier label tests ---")
+    assert _compute_triple_barrier_label({"status": "WON", "pnl_pct": 5.0}) == (1, 1.0)
+    assert _compute_triple_barrier_label({"result": "TP_HIT", "pnl_pct": 3.0}) == (1, 1.0)
+    assert _compute_triple_barrier_label({"status": "LOST", "pnl_pct": -2.0}) == (-1, 1.2)
+    assert _compute_triple_barrier_label({"result": "SL_HIT", "pnl_pct": -1.5}) == (-1, 1.2)
+    assert _compute_triple_barrier_label({"result": "EXPIRED", "pnl_pct": 0}) == (0, 0.5)
+    assert _compute_triple_barrier_label({"result": "other", "pnl_pct": 2.0}) == (1, 1.0)
+    assert _compute_triple_barrier_label({"result": "other", "pnl_pct": -1.0}) == (-1, 1.2)
+    print("All triple-barrier label tests passed!")
 
     print(f"\nML Ranker initialized (trained={ranker.is_trained})")
     print(f"Model priority: {'XGBoost' if _HAS_XGBOOST else 'LightGBM' if _HAS_LIGHTGBM else 'RandomForest'}")

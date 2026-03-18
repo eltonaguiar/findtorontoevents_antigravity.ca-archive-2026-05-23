@@ -1196,6 +1196,48 @@ def compute_ml_features_at_entry(symbol: str, data: dict, signal: dict) -> dict:
             wick = float(high.iloc[-1] - low.iloc[-1])
             features['body_ratio'] = body / max(wick, 1e-8)
 
+        # --- Funding rate features (Phase 6 — strongest 4h-1d predictors) ---
+        # Fetch live funding rate from Binance Futures API for crypto symbols
+        try:
+            import urllib.request
+            import urllib.error
+            # Normalize symbol for Binance futures (e.g., BTC -> BTCUSDT)
+            _sym_upper = symbol.upper().replace("-", "").replace("/", "")
+            if not _sym_upper.endswith("USDT"):
+                _sym_upper = _sym_upper.replace("USD", "") + "USDT"
+            funding_url = f'https://fapi.binance.com/fapi/v1/fundingRate?symbol={_sym_upper}&limit=30'
+            _freq = urllib.request.Request(funding_url)
+            _freq.add_header('User-Agent', 'Mozilla/5.0')
+            _fresp = json.loads(urllib.request.urlopen(_freq, timeout=5).read())
+            if _fresp and isinstance(_fresp, list):
+                features['funding_rate_raw'] = float(_fresp[-1].get('fundingRate', 0))
+
+                # Z-score vs 30-period rolling mean/std
+                _rates = [float(r.get('fundingRate', 0)) for r in _fresp]
+                if len(_rates) >= 5:
+                    _mean = sum(_rates) / len(_rates)
+                    _std = (sum((r - _mean) ** 2 for r in _rates) / len(_rates)) ** 0.5
+                    features['funding_z_30d'] = (_rates[-1] - _mean) / max(_std, 1e-8)
+                else:
+                    features['funding_z_30d'] = 0.0
+
+                # Persistence: count consecutive same-sign funding periods
+                _persist = 0
+                if len(_rates) >= 2:
+                    _last_sign = 1 if _rates[-1] >= 0 else -1
+                    for _r in reversed(_rates[:-1]):
+                        _r_sign = 1 if _r >= 0 else -1
+                        if _r_sign == _last_sign:
+                            _persist += 1
+                        else:
+                            break
+                    _persist = _persist * _last_sign  # positive = consecutive positive funding
+                features['funding_persistence'] = float(_persist)
+        except Exception:
+            features.setdefault('funding_rate_raw', 0.0)
+            features.setdefault('funding_z_30d', 0.0)
+            features.setdefault('funding_persistence', 0.0)
+
         # Sanitize: replace NaN/inf with None
         for k, v in list(features.items()):
             if isinstance(v, float) and (math.isnan(v) or math.isinf(v)):
@@ -2565,6 +2607,15 @@ def main():
         incompat = len(signals) - compat
         print(f"  Regime-compatible: {compat} | Regime-mismatched: {incompat}")
 
+    # Inject Fear & Greed index into each signal for ML feature extraction
+    try:
+        _fg_data = context.get("fear_greed", {}).get("data", [{}])
+        _fg_index = int(_fg_data[0].get("value", 50)) if _fg_data else 50
+    except (ValueError, TypeError, IndexError):
+        _fg_index = 50
+    for _sig in (signals or []):
+        _sig["fear_greed_index"] = _fg_index
+
     # Step 5: Rank with ML, apply forward gate + regime penalty, and open picks
     print("[5/5] Ranking signals with ML (regime-penalized)...")
     ranked = rank_and_filter_signals(signals, ranker, db, market_data=data)
@@ -2590,10 +2641,30 @@ def main():
     # and closed_picks.json is available for external consumers.
     try:
         all_closed = db.get_closed_picks(limit=5000)
+
+        # Deduplicate by (strategy, symbol, entry_price, close_time[:16])
+        _seen_keys: set[tuple] = set()
+        deduped_closed: list[dict] = []
+        _dupes_removed = 0
+        for _cp in all_closed:
+            _dedup_key = (
+                _cp.get("strategy", ""),
+                _cp.get("symbol", ""),
+                str(_cp.get("entry_price", "")),
+                (_cp.get("exit_date") or _cp.get("close_time") or "")[:16],
+            )
+            if _dedup_key in _seen_keys:
+                _dupes_removed += 1
+                continue
+            _seen_keys.add(_dedup_key)
+            deduped_closed.append(_cp)
+        if _dupes_removed > 0:
+            print(f"  [DEDUP] Removed {_dupes_removed} duplicate closed picks before writing JSON")
+
         closed_picks_path = DATA_DIR / "closed_picks.json"
-        with open(closed_picks_path, "w") as f:
-            json.dump(_sanitize_for_json(all_closed), f, indent=2, default=str)
-        print(f"  Saved {len(all_closed)} closed picks to {closed_picks_path}")
+        with open(closed_picks_path, "w", encoding="utf-8") as f:
+            json.dump(_sanitize_for_json(deduped_closed), f, indent=2, default=str)
+        print(f"  Saved {len(deduped_closed)} closed picks to {closed_picks_path}")
 
         # Update strategy_performance.json with forward_trades, forward_wr, and net_wr
         all_strategies = set(CRYPTO_STRATEGIES.keys()) | set(FOREX_STRATEGIES.keys()) | set(EQUITY_STRATEGIES.keys()) | set(ADVANCED_STRATEGIES.keys()) | set(KELTNER_EVOLVED_STRATEGIES.keys()) | set(SUPER_STRATEGIES.keys()) | set(SURVIVOR_STRATEGIES.keys())
