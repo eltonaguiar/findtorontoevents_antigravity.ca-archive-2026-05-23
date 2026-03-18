@@ -665,8 +665,16 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
                     worst_price = sl * (1 + SL_SLIPPAGE)  # SHORT SL fills slightly above stop
                     exit_price = worst_price if current_price < sl else current_price
 
-        # Max hold time
+        # Max hold time — score-aware: low-grade picks expire faster
         _, _, max_hold = CATEGORY_RISK.get(category, (-0.08, 0.15, 10))
+        pick_score = float(pick.get("elite_score", 50) or 50)
+        if pick_score < 30:
+            max_hold = min(max_hold, 0.5)   # F grade: 12h max
+        elif pick_score < 45:
+            max_hold = min(max_hold, 1.0)   # D grade: 1 day max
+        elif pick_score < 60:
+            max_hold = min(max_hold, 2.0)   # C grade: 2 days max
+        # B+ keeps full max_hold
         if days_held >= max_hold and exit_reason is None:
             exit_reason = "TIME_EXPIRY"
             exit_price = current_price
