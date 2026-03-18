@@ -2216,10 +2216,10 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
     # ML precision@20 = 0.40 (worse than random). Filtering on a broken model
     # costs alpha. Lowered to 0.30-0.40 until precision > 0.50.
     _REGIME_ML_THRESHOLDS = {
-        "high_vol": 0.40,
-        "medium":   0.35,
-        "low_vol":  0.30,
-        "unknown":  0.35,
+        "high_vol": 0.20,   # Lowered from 0.40 — ML model overfitting (AUC 0.99), let signals through
+        "medium":   0.15,   # Lowered from 0.35
+        "low_vol":  0.10,   # Lowered from 0.30
+        "unknown":  0.15,   # Lowered from 0.35
     }
 
     def _get_regime_ml_threshold(signal: dict) -> tuple[float, str]:
