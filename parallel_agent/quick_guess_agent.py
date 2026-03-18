@@ -532,6 +532,18 @@ class QuickGuessAgent:
 
                     X_scaled = scaler.transform(last_feat)
                     prob_up = float(model.predict_proba(X_scaled)[0, 1])
+
+                    # Auto-contrarian: if this horizon's accuracy < 40% on 20+ samples,
+                    # flip the prediction (the model is consistently wrong = useful signal)
+                    _hist_key = f"{symbol}_{h}"
+                    _h_resolved = [x for x in self.history if x.get('resolved')
+                                   and x.get('symbol') == symbol and x.get('horizon') == h]
+                    if len(_h_resolved) >= 20:
+                        _h_correct = sum(1 for x in _h_resolved if x.get('correct'))
+                        _h_acc = _h_correct / len(_h_resolved)
+                        if _h_acc < 0.40:
+                            prob_up = 1.0 - prob_up  # flip — model is anti-correlated
+
                     direction = 'UP' if prob_up >= 0.5 else 'DOWN'
                     confidence = max(prob_up, 1 - prob_up)
 
