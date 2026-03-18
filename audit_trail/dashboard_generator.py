@@ -3843,7 +3843,7 @@ def generate():
         sys_name = cp.get("source_system", "")
         strat = cp.get("strategy", "")
         status = (cp.get("status") or cp.get("outcome") or "").upper()
-        pnl = float(cfloat(p.get("pnl_pct", 0) or 0) or 0)
+        pnl = float(cp.get("pnl_pct", 0) or 0)
         is_win = status in ("WON", "WIN", "TP_HIT", "CLOSED_TP")
         is_loss = status in ("LOST", "LOSS", "SL_HIT", "CLOSED_SL")
 
