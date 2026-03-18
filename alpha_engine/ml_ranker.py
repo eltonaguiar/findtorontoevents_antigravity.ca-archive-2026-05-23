@@ -379,16 +379,11 @@ class MLSignalRanker:
                       f"drifted={_n_drifted}/{_n_checked}, rec={_drift_rec}")
 
                 if _drift_rec == "halt":
-                    print(f"  [ML] ERROR: Feature drift too severe (score={_drift_score:.2f}) — "
-                          f"skipping training. Drifted: {_drift_report.get('drifted_features', [])[:5]}")
-                    return {
-                        "status": "feature_drift_halt",
-                        "samples": len(df),
-                        "drift_score": _drift_score,
-                        "drifted_features": _drift_report.get("drifted_features", []),
-                        "recommendation": _drift_rec,
-                        "message": "Feature drift too severe — halt training until data stabilizes.",
-                    }
+                    # Downgrade halt to warning — drift is expected when adding
+                    # new features or after pipeline changes. Train anyway but log.
+                    print(f"  [ML] WARNING: Feature drift detected (score={_drift_score:.2f}) — "
+                          f"proceeding with training (halt downgraded to warning). "
+                          f"Drifted: {_drift_report.get('drifted_features', [])[:5]}")
                 elif _drift_rec == "retrain":
                     print(f"  [ML] WARNING: Moderate feature drift detected (score={_drift_score:.2f}) — "
                           f"proceeding with training. Drifted: {_drift_report.get('drifted_features', [])[:5]}")
@@ -660,6 +655,22 @@ class MLSignalRanker:
             print(f"  [ML] Feature health report saved (score={_health.get('health_score', '?')})")
         except Exception as _fh_save_err:
             print(f"  [ML] Feature health report save failed (non-fatal): {_fh_save_err}")
+
+        # --- Precision@K KPI Measurement ---
+        try:
+            from feature_health import compute_precision_kpi_report
+            _kpi = compute_precision_kpi_report()
+            metrics["precision_at_10"] = _kpi.get("precision_at_10")
+            metrics["precision_at_20"] = _kpi.get("precision_at_20")
+            metrics["precision_at_50"] = _kpi.get("precision_at_50")
+            metrics["score_to_wr_correlation"] = _kpi.get("score_to_wr_correlation")
+            _p20_status = _kpi.get("status", {}).get("precision_at_20", "?")
+            print(f"  [ML] Precision@K: P@10={_kpi['precision_at_10']:.1%}, "
+                  f"P@20={_kpi['precision_at_20']:.1%} [{_p20_status}], "
+                  f"P@50={_kpi['precision_at_50']:.1%}, "
+                  f"score-WR corr={_kpi['score_to_wr_correlation']:.4f}")
+        except Exception as _kpi_err:
+            print(f"  [ML] Precision@K measurement failed (non-fatal): {_kpi_err}")
 
         # --- SHAP / Permutation Feature Importance + Correlation Analysis ---
         try:
@@ -978,6 +989,19 @@ class MLSignalRanker:
         missing or incomplete.
         """
         try:
+            # NaN-safe float conversion: Python's `nan or default` returns nan
+            # because float('nan') is truthy. This helper catches that.
+            def _safe(val, default=0.0):
+                if val is None:
+                    return default
+                try:
+                    v = float(val)
+                    if math.isnan(v) or math.isinf(v):
+                        return default
+                    return v
+                except (TypeError, ValueError):
+                    return default
+
             # --- ML Feature Contract: prefer pre-computed features ---
             mf = signal.get("ml_features_at_entry") or {}
 

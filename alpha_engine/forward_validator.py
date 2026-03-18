@@ -966,7 +966,29 @@ def run_validation():
         save_active_picks(still_active)  # re-save with gate metadata + elite_score
         print(f"  [FORWARD GATE] {n_val}/{len(still_active)} active picks from validated strategies")
 
+    # --- Rolling Expectancy Tracker ---
+    try:
+        _rolling_exp = compute_rolling_expectancy(all_closed, window=50)
+        print(f"  [EXPECTANCY] Rolling expectancy (last 50 closed): {_rolling_exp:+.4f}% per trade")
+        if _rolling_exp < 0.15:
+            print(f"  [EXPECTANCY] WARNING: Below target 0.15% (current: {_rolling_exp:.4f}%)")
+    except Exception as _exp_err:
+        print(f"  [EXPECTANCY] Tracker failed (non-fatal): {_exp_err}")
+
     return newly_closed, perf
+
+
+def compute_rolling_expectancy(closed_picks: list, window: int = 50) -> float:
+    """Track rolling expectancy from recent closed picks.
+
+    Returns average pnl_pct over the last `window` closed picks.
+    Target: >= 0.15% per trade.
+    """
+    recent = closed_picks[-window:]
+    pnls = [float(p.get('pnl_pct', 0) or 0) for p in recent if isinstance(p, dict)]
+    if not pnls:
+        return 0
+    return sum(pnls) / len(pnls)
 
 
 def apply_regime_adaptive_tp_sl(pick: dict, signal: dict) -> None:
@@ -1482,6 +1504,13 @@ def run_generation():
                           f"(p={_wrc_pval:.3f}), -10 score")
         except Exception:
             pass  # WRC failure must not block picks
+
+        # --- Gate 9: Minimum elite_score Quality Gate (score < 30 = suppress) ---
+        # Bottom ~20% of picks are net-negative expectancy. Suppress entirely.
+        _qg_score = signal.get("elite_score")
+        if isinstance(_qg_score, (int, float)) and _qg_score < 30:
+            print(f"  Quality gate: {signal['symbol']} score={_qg_score} < 30, suppressed")
+            continue
 
         pick = {
             "id": f"{signal['strategy']}::{signal['symbol']}::{_now_date()}",

@@ -1280,6 +1280,142 @@ def _save_report(report: dict) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Precision@K Measurement — "When we're most confident, are we actually right?"
+# ---------------------------------------------------------------------------
+_KPI_REPORT_PATH = _DATA_DIR / "kpi_report.json"
+
+
+def compute_precision_at_k(closed_picks: list[dict], k: int = 20) -> float:
+    """Compute Precision@K: of the top-K scored picks, what fraction were winners?
+
+    Sort closed picks by elite_score descending.
+    Take top K.
+    Count wins (pnl_pct > 0).
+    Precision@K = wins / min(K, len(scored))
+
+    This measures: "When we're most confident, are we actually right?"
+    Target: >=52%
+    """
+    scored = [p for p in closed_picks if isinstance(p, dict) and p.get("elite_score")]
+    scored.sort(key=lambda x: float(x.get("elite_score", 0)), reverse=True)
+    top_k = scored[:k]
+    if not top_k:
+        return 0.0
+    wins = sum(1 for p in top_k if float(p.get("pnl_pct", 0) or 0) > 0)
+    return wins / len(top_k)
+
+
+def compute_score_to_wr_correlation(closed_picks: list[dict]) -> float:
+    """Compute Spearman rank correlation between elite_score and binary win (pnl_pct > 0).
+
+    Positive correlation means higher scores predict higher win rates.
+    Returns correlation coefficient in [-1, 1], or 0.0 if insufficient data.
+    """
+    scored = [
+        p for p in closed_picks
+        if isinstance(p, dict) and p.get("elite_score") is not None
+        and p.get("pnl_pct") is not None
+    ]
+    if len(scored) < 10:
+        return 0.0
+
+    scores = [float(p.get("elite_score", 0)) for p in scored]
+    wins = [1.0 if float(p.get("pnl_pct", 0) or 0) > 0 else 0.0 for p in scored]
+
+    # Spearman rank correlation (no scipy dependency — manual rank correlation)
+    n = len(scores)
+
+    def _rank(vals):
+        indexed = sorted(enumerate(vals), key=lambda x: x[1])
+        ranks = [0.0] * n
+        i = 0
+        while i < n:
+            j = i
+            while j < n - 1 and indexed[j + 1][1] == indexed[j][1]:
+                j += 1
+            avg_rank = (i + j) / 2.0 + 1
+            for k_idx in range(i, j + 1):
+                ranks[indexed[k_idx][0]] = avg_rank
+            i = j + 1
+        return ranks
+
+    r_scores = _rank(scores)
+    r_wins = _rank(wins)
+
+    mean_s = sum(r_scores) / n
+    mean_w = sum(r_wins) / n
+    cov = sum((r_scores[i] - mean_s) * (r_wins[i] - mean_w) for i in range(n))
+    std_s = (sum((r_scores[i] - mean_s) ** 2 for i in range(n))) ** 0.5
+    std_w = (sum((r_wins[i] - mean_w) ** 2 for i in range(n))) ** 0.5
+
+    if std_s == 0 or std_w == 0:
+        return 0.0
+
+    return round(cov / (std_s * std_w), 4)
+
+
+def compute_precision_kpi_report(closed_picks: list[dict] | None = None) -> dict:
+    """Compute full Precision@K KPI report and save to data/kpi_report.json.
+
+    Computes:
+      - Precision@10 (very top picks)
+      - Precision@20 (standard)
+      - Precision@50 (broader set)
+      - Score-to-WR correlation (does higher score = higher WR?)
+
+    Returns the KPI report dict.
+    """
+    if closed_picks is None:
+        closed_picks = _load_picks(_CLOSED_PICKS_PATH)
+
+    p_at_10 = compute_precision_at_k(closed_picks, k=10)
+    p_at_20 = compute_precision_at_k(closed_picks, k=20)
+    p_at_50 = compute_precision_at_k(closed_picks, k=50)
+    score_wr_corr = compute_score_to_wr_correlation(closed_picks)
+
+    scored_count = sum(
+        1 for p in closed_picks
+        if isinstance(p, dict) and p.get("elite_score")
+    )
+
+    report = {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "precision_at_10": round(p_at_10, 4),
+        "precision_at_20": round(p_at_20, 4),
+        "precision_at_50": round(p_at_50, 4),
+        "score_to_wr_correlation": score_wr_corr,
+        "scored_picks": scored_count,
+        "total_closed_picks": len(closed_picks),
+        "targets": {
+            "precision_at_20": ">= 0.52",
+            "score_to_wr_correlation": "> 0 (positive)",
+        },
+        "status": {
+            "precision_at_20": "GREEN" if p_at_20 >= 0.52 else "RED",
+            "score_to_wr_correlation": "GREEN" if score_wr_corr > 0 else "RED",
+        },
+    }
+
+    # Log summary
+    logger.info(
+        "Precision@K: P@10=%.1f%%, P@20=%.1f%%, P@50=%.1f%%, "
+        "score-WR corr=%.4f (scored=%d/%d)",
+        p_at_10 * 100, p_at_20 * 100, p_at_50 * 100,
+        score_wr_corr, scored_count, len(closed_picks),
+    )
+
+    # Save to JSON
+    try:
+        _KPI_REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
+        with open(_KPI_REPORT_PATH, "w") as f:
+            json.dump(report, f, indent=2)
+    except IOError as e:
+        logger.warning("Failed to write kpi_report.json: %s", e)
+
+    return report
+
+
+# ---------------------------------------------------------------------------
 # CLI entry point
 # ---------------------------------------------------------------------------
 if __name__ == "__main__":

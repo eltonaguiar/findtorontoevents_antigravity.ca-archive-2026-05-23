@@ -1210,8 +1210,31 @@ def main():
     # 9. Print summary
     print_summary(market_ctx, active, track)
 
+    # 10. KPI monitoring — never blocks the scan
+    try:
+        from kpi_monitor import compute_all_kpis, print_kpi_dashboard
+        kpi_report = compute_all_kpis()
+        print_kpi_dashboard(kpi_report)
+        green = kpi_report.get("green_count", 0)
+        total = kpi_report.get("total_count", 0)
+        print(f"  [KPI] {green}/{total} KPIs green")
+    except Exception as e:
+        print(f"  [KPI] Monitoring skipped (non-fatal): {e}")
+
     elapsed = time.time() - start
-    print(f"\nProduction scanner completed in {elapsed:.1f}s")
+    elapsed_ms = elapsed * 1000
+    print(f"\nProduction scanner completed in {elapsed:.1f}s ({elapsed_ms:.0f}ms)")
+
+    # Persist production cycle timing to scan_timing.json (rolling window)
+    try:
+        from scanner import _update_scan_timing
+        _prod_timing = _update_scan_timing(elapsed_ms)
+        print(f"  Cycle timing: last={elapsed_ms:.0f}ms, "
+              f"avg={_prod_timing['avg_scan_ms']:.0f}ms, "
+              f"P99={_prod_timing['p99_scan_ms']:.0f}ms "
+              f"(n={_prod_timing['scans_recorded']})")
+    except Exception as _t_err:
+        print(f"  [TIMING] Could not update scan_timing.json: {_t_err}")
 
 
 if __name__ == "__main__":

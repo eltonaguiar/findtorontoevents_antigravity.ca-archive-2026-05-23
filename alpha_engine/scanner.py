@@ -1252,11 +1252,62 @@ def compute_ml_features_at_entry(symbol: str, data: dict, signal: dict) -> dict:
 # Signal Processing
 # ---------------------------------------------------------------------------
 
+def _update_scan_timing(total_ms: float) -> dict:
+    """Update rolling-window scan timing stats and persist to data/scan_timing.json.
+
+    Maintains the last 100 scan durations to compute avg, P50, P99 percentiles.
+    Returns the timing report dict.
+    """
+    timing_path = DATA_DIR / "scan_timing.json"
+    history: list[float] = []
+
+    # Load existing history
+    if timing_path.exists():
+        try:
+            with open(timing_path, "r") as f:
+                existing = json.load(f)
+            history = existing.get("history_ms", [])
+        except (json.JSONDecodeError, IOError):
+            pass
+
+    # Append current and cap at 100
+    history.append(round(total_ms, 1))
+    if len(history) > 100:
+        history = history[-100:]
+
+    arr = sorted(history)
+    n = len(arr)
+    avg_ms = sum(arr) / n if n else 0
+    p50_ms = arr[n // 2] if n else 0
+    p99_idx = min(n - 1, int(n * 0.99))
+    p99_ms = arr[p99_idx] if n else 0
+
+    report = {
+        "last_scan_ms": round(total_ms, 1),
+        "avg_scan_ms": round(avg_ms, 1),
+        "p50_scan_ms": round(p50_ms, 1),
+        "p99_scan_ms": round(p99_ms, 1),
+        "scans_recorded": n,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "history_ms": history,
+    }
+
+    try:
+        timing_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(timing_path, "w") as f:
+            json.dump(report, f, indent=2)
+    except IOError as e:
+        logging.warning("Failed to write scan_timing.json: %s", e)
+
+    return report
+
+
 def run_strategies(data: dict[str, pd.DataFrame], context: dict,
                    strategy_filter: str = "all") -> list[dict]:
     """Run all strategies and collect signals. Skips disabled strategies."""
     all_signals = []
     _signal_counts: dict[str, int] = {}  # Per-strategy signal throttle
+    _strategy_timings: dict[str, float] = {}  # Per-strategy timing (ms)
     strategies = {}
 
     def _normalize_signal_type(signal: dict) -> str:
@@ -1377,10 +1428,14 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
         regime_counts[r] = regime_counts.get(r, 0) + 1
     print(f"  Regime detection: {regime_counts}")
 
+    _strategies_t0 = time.perf_counter()
+    _n_symbols = len(data)
+
     for name, func in strategies.items():
         if name in disabled:
             continue  # Skip disabled strategy
 
+        _strat_t0 = time.perf_counter()
         try:
             # Some strategies accept context (fear_greed, funding rates, etc.)
             import inspect
@@ -1460,6 +1515,20 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
                 print(f"  [{name}] -> {len(signals)} signal(s)")
         except Exception as e:
             print(f"  [{name}] ERROR: {e}")
+        finally:
+            _strategy_timings[name] = (time.perf_counter() - _strat_t0) * 1000
+
+    # ── Scan timing instrumentation ─────────────────────────────────────
+    _strategies_elapsed_ms = (time.perf_counter() - _strategies_t0) * 1000
+    _n_strategies_run = len(_strategy_timings)
+    _per_strategy_avg_ms = (_strategies_elapsed_ms / _n_strategies_run) if _n_strategies_run else 0
+    _per_symbol_avg_ms = (_strategies_elapsed_ms / _n_symbols) if _n_symbols else 0
+    _timing_report = _update_scan_timing(_strategies_elapsed_ms)
+    print(f"  Scan timing: {_strategies_elapsed_ms:.0f}ms "
+          f"(avg={_timing_report['avg_scan_ms']:.0f}ms, "
+          f"P99={_timing_report['p99_scan_ms']:.0f}ms) "
+          f"| per_strategy={_per_strategy_avg_ms:.0f}ms, "
+          f"per_symbol={_per_symbol_avg_ms:.0f}ms")
 
     # DNA Mutation 3: Anti-Consensus Contrarian — fades extreme signal agreement
     try:
