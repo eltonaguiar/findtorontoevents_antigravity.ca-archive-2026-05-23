@@ -1362,6 +1362,28 @@ def main():
     for r in rejected:
         print(f"    REJECTED: {r.get('symbol')} {r.get('strategy')} -- {r.get('_quality_gate_rejected')}")
 
+    # 6g. Adaptive Trust Tuner -- adjust confidence based on forward performance
+    try:
+        from adaptive_trust_tuner import apply_trust_adjustments, get_adjustment_reason
+        trust_adjusted = 0
+        for p in active:
+            adj = apply_trust_adjustments(p)
+            if adj != 0.0:
+                original_conf = p.get("confidence", 0.5)
+                new_conf = min(0.95, max(0.05, original_conf + adj))
+                reason = get_adjustment_reason(p)
+                print(f"  [TRUST] {p.get('strategy','')[:30]} on {p.get('symbol','')}: "
+                      f"{original_conf:.2f} -> {new_conf:.2f} ({reason})")
+                p["confidence"] = round(new_conf, 4)
+                p["_trust_adjustment"] = round(adj, 4)
+                trust_adjusted += 1
+        if trust_adjusted:
+            print(f"  [TRUST] Adjusted {trust_adjusted}/{len(active)} picks")
+        else:
+            print(f"  [TRUST] No adjustments applied (trust_adjustments.json may be empty)")
+    except Exception as e:
+        print(f"  [TRUST] Adaptive tuner skipped (non-fatal): {e}")
+
     # 7. Write premium_signals.json
     write_premium_signals(market_ctx, active, track)
 
