@@ -960,6 +960,8 @@ JSON_PICK_SOURCES = [
     ("copy_trader_highscore",        "copy_trader_intel/data/highscore_active_picks.json",                      None),
     # ── Copy Trader Clones: our reverse-engineered versions (lower confidence until proven) ──
     ("copy_trader_clones",           "copy_trader_intel/data/clone_active_picks.json",                          None),
+    # ── Copy Trader Variations: paper-trading strategy mutations (process-of-elimination tournament) ──
+    ("copy_trader_variations",       "copy_trader_intel/data/variation_active_picks.json",                       None),
 ]
 
 PORTFOLIO_SOURCES = [

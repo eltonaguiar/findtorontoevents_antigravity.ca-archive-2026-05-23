@@ -2581,6 +2581,75 @@ function renderCopyTrader() {
     html += '</div></div>';
   }
 
+  // ========== STRATEGY VARIATION TOURNAMENT ==========
+  const varTourney = _ctData?.variation_tournament || {};
+  const variations = varTourney.variations || [];
+  if (variations.length > 0 || varTourney.total_variations > 0) {
+    const statusIcons = {STAR:'⭐', PROMOTED:'🚀', ACTIVE:'🏃', PROBATION:'⚠️', KILLED:'💀'};
+    const statusColors = {STAR:'#eab308', PROMOTED:'#22c55e', ACTIVE:'#3b82f6', PROBATION:'#f59e0b', KILLED:'#ef4444'};
+    html += '<div style="margin-top:24px;padding:20px;background:linear-gradient(135deg,rgba(234,179,8,0.06),rgba(168,85,247,0.06));border:1px solid rgba(234,179,8,0.25);border-radius:14px;">';
+    html += '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">';
+    html += '<span style="font-size:18px;">🏆</span>';
+    html += '<h4 style="font-size:16px;font-weight:700;color:#eab308;margin:0;">Strategy Variation Tournament</h4>';
+    html += '<span style="background:#eab308;color:#000;font-size:9px;font-weight:700;padding:2px 8px;border-radius:6px;">PROCESS OF ELIMINATION</span>';
+    html += '</div>';
+    html += '<p style="font-size:11px;color:var(--text-dim);margin:0 0 14px 0;">Paper-trading multiple strategy mutations per trader to find the best approach via process of elimination. Each variation tests different TP/SL/hold-time parameters. Variants are KILLED (WR&lt;40%), on PROBATION (40-50%), PROMOTED (WR&gt;55%), or STAR (WR&gt;65% + 20 trades).</p>';
+    // Summary stats
+    html += '<div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:16px;">';
+    const statItems = [
+      {val: varTourney.total_variations||0, label:'VARIATIONS', color:'#a855f7'},
+      {val: varTourney.active||0, label:'ACTIVE', color:'#3b82f6'},
+      {val: varTourney.promoted||0, label:'PROMOTED', color:'#22c55e'},
+      {val: varTourney.star||0, label:'⭐ STAR', color:'#eab308'},
+      {val: varTourney.killed||0, label:'KILLED', color:'#ef4444'},
+      {val: varTourney.total_trades||0, label:'TRADES', color:'var(--text)'},
+      {val: `$${(varTourney.total_pnl_usd||0).toFixed(2)}`, label:'TOTAL PnL', color: (varTourney.total_pnl_usd||0) >= 0 ? 'var(--green)' : 'var(--red)'},
+    ];
+    for (const si of statItems) {
+      html += `<div style="text-align:center;min-width:60px;"><span style="font-size:18px;font-weight:700;color:${si.color};">${si.val}</span><div style="font-size:8px;color:var(--text-dim);text-transform:uppercase;">${si.label}</div></div>`;
+    }
+    html += '</div>';
+    // Variation table
+    html += '<div style="max-height:400px;overflow-y:auto;border-radius:8px;border:1px solid var(--border);">';
+    html += '<table style="width:100%;border-collapse:collapse;font-size:11px;">';
+    html += '<thead><tr style="background:var(--card-bg);position:sticky;top:0;z-index:1;">';
+    html += '<th style="padding:6px 8px;text-align:left;color:var(--text-dim);font-weight:600;">Status</th>';
+    html += '<th style="padding:6px 8px;text-align:left;color:var(--text-dim);font-weight:600;">Variation</th>';
+    html += '<th style="padding:6px 8px;text-align:left;color:var(--text-dim);font-weight:600;">Coin</th>';
+    html += '<th style="padding:6px 8px;text-align:center;color:var(--text-dim);font-weight:600;">Type</th>';
+    html += '<th style="padding:6px 8px;text-align:right;color:var(--text-dim);font-weight:600;">TP%</th>';
+    html += '<th style="padding:6px 8px;text-align:right;color:var(--text-dim);font-weight:600;">SL%</th>';
+    html += '<th style="padding:6px 8px;text-align:right;color:var(--text-dim);font-weight:600;">Trades</th>';
+    html += '<th style="padding:6px 8px;text-align:right;color:var(--text-dim);font-weight:600;">WR</th>';
+    html += '<th style="padding:6px 8px;text-align:right;color:var(--text-dim);font-weight:600;">PnL $</th>';
+    html += '<th style="padding:6px 8px;text-align:right;color:var(--text-dim);font-weight:600;">Capital</th>';
+    html += '</tr></thead><tbody>';
+    for (const v of variations) {
+      const icon = statusIcons[v.status] || '?';
+      const sColor = statusColors[v.status] || 'var(--text)';
+      const dirColor = v.direction === 'LONG' ? 'var(--green)' : 'var(--red)';
+      const pnlColor = v.pnl_usd > 0 ? 'var(--green)' : v.pnl_usd < 0 ? 'var(--red)' : 'var(--text-dim)';
+      const wrColor = v.wr >= 0.55 ? 'var(--green)' : v.wr < 0.4 ? 'var(--red)' : 'var(--text)';
+      const capColor = v.capital > 1000 ? 'var(--green)' : v.capital < 1000 ? 'var(--red)' : 'var(--text)';
+      const typeBg = {base:'#3b82f6',tight:'#06b6d4',wide:'#a855f7',scalp:'#f59e0b',swing:'#22c55e',inverse:'#ef4444',asymmetric:'#ec4899'}[v.variation_type] || '#6b7280';
+      const rowBg = v.status === 'KILLED' ? 'rgba(239,68,68,0.04)' : v.status === 'STAR' ? 'rgba(234,179,8,0.06)' : v.status === 'PROMOTED' ? 'rgba(34,197,94,0.04)' : 'transparent';
+      html += `<tr style="border-top:1px solid var(--border);background:${rowBg};">`;
+      html += `<td style="padding:5px 8px;"><span style="color:${sColor};font-size:12px;" title="${v.status}">${icon}</span></td>`;
+      html += `<td style="padding:5px 8px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px;" title="${v.source_trader}">${v.source_trader}</td>`;
+      html += `<td style="padding:5px 8px;"><span style="color:${dirColor};font-weight:600;">${v.coin?.replace('USDT','')}</span> <span style="font-size:9px;color:var(--text-dim);">${v.direction}</span></td>`;
+      html += `<td style="padding:5px 8px;text-align:center;"><span style="background:${typeBg};color:#fff;font-size:8px;font-weight:600;padding:1px 5px;border-radius:3px;">${v.variation_type}</span></td>`;
+      html += `<td style="padding:5px 8px;text-align:right;">${v.tp_pct}%</td>`;
+      html += `<td style="padding:5px 8px;text-align:right;">${v.sl_pct}%</td>`;
+      html += `<td style="padding:5px 8px;text-align:right;font-weight:600;">${v.trades}</td>`;
+      html += `<td style="padding:5px 8px;text-align:right;color:${wrColor};font-weight:600;">${v.trades > 0 ? (v.wr*100).toFixed(0)+'%' : '--'}</td>`;
+      html += `<td style="padding:5px 8px;text-align:right;color:${pnlColor};font-weight:600;">${v.pnl_usd > 0 ? '+' : ''}$${v.pnl_usd.toFixed(2)}</td>`;
+      html += `<td style="padding:5px 8px;text-align:right;color:${capColor};font-weight:600;">$${v.capital.toFixed(0)}</td>`;
+      html += '</tr>';
+    }
+    html += '</tbody></table></div>';
+    html += '</div>';
+  }
+
   portEl.innerHTML = html;
 
   // Render patterns section

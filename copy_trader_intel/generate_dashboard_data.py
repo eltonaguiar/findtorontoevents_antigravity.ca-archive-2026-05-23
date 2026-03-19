@@ -754,6 +754,106 @@ def main():
         } for c in clone_audit_picks],
     }
 
+    # ── Variation Tournament: Paper trading portfolios testing strategy mutations ──
+    variation_fwd_file = CT_DATA / "variation_forward_test.json"
+    variation_audit_picks = []
+    variation_tournament = {
+        "total_variations": 0,
+        "active": 0,
+        "probation": 0,
+        "promoted": 0,
+        "star": 0,
+        "killed": 0,
+        "open_positions": 0,
+        "total_trades": 0,
+        "total_pnl_usd": 0,
+        "variations": [],
+    }
+    if variation_fwd_file.exists():
+        try:
+            with open(variation_fwd_file, "r", encoding="utf-8") as f:
+                vdata = json.load(f)
+            vsummary = vdata.get("summary", {})
+            variation_tournament.update({
+                "total_variations": vsummary.get("total_variations", 0),
+                "active": vsummary.get("active", 0),
+                "probation": vsummary.get("probation", 0),
+                "promoted": vsummary.get("promoted", 0),
+                "star": vsummary.get("star", 0),
+                "killed": vsummary.get("killed", 0),
+                "open_positions": vsummary.get("open_positions", 0),
+                "total_trades": vsummary.get("total_trades", 0),
+                "total_pnl_usd": round(vsummary.get("total_pnl_usd", 0), 2),
+                "updated_at": vdata.get("updated_at", ""),
+            })
+            # Build per-variation summary for dashboard display
+            for var_id, var_state in vdata.get("variations", {}).items():
+                params = var_state.get("params", {})
+                stats = var_state.get("stats", {})
+                status = var_state.get("status", "ACTIVE")
+                variation_tournament["variations"].append({
+                    "id": var_id,
+                    "source_trader": params.get("source_trader", ""),
+                    "coin": params.get("coin", ""),
+                    "direction": params.get("direction", ""),
+                    "variation_type": params.get("variation_type", ""),
+                    "tp_pct": params.get("tp_pct", 0),
+                    "sl_pct": params.get("sl_pct", 0),
+                    "max_hold_hours": params.get("max_hold_hours", 0),
+                    "session": params.get("session", ""),
+                    "capital": var_state.get("capital", 1000),
+                    "trades": stats.get("trades", 0),
+                    "wins": stats.get("wins", 0),
+                    "wr": stats.get("wr", 0),
+                    "pnl_pct": stats.get("pnl_pct", 0),
+                    "pnl_usd": stats.get("pnl_usd", 0),
+                    "status": status,
+                    "has_position": var_state.get("position") is not None,
+                })
+                # Generate audit-compatible picks for active/promoted/star variations with positions
+                pos = var_state.get("position")
+                if pos and status not in ("KILLED",):
+                    # Variation confidence: base 25 for active, 40 for promoted, 55 for star
+                    var_conf = 25 if status == "ACTIVE" else 35 if status == "PROBATION" else 40 if status == "PROMOTED" else 55
+                    # Bonus for WR
+                    if stats.get("wr", 0) > 0.6:
+                        var_conf += 10
+                    var_conf = min(var_conf, 60)  # cap until proven
+                    variation_audit_picks.append({
+                        "symbol": params.get("coin", ""),
+                        "direction": pos.get("direction", "LONG"),
+                        "entry_price": pos.get("entry_price", 0),
+                        "take_profit": pos.get("tp_price", 0),
+                        "stop_loss": pos.get("sl_price", 0),
+                        "confidence": var_conf,
+                        "source_system": "copy_trader_variations",
+                        "strategy": f"variation_{params.get('variation_type', 'base')}_{params.get('source_trader', '')}",
+                        "status": "OPEN",
+                        "timestamp": pos.get("opened_at", datetime.now(timezone.utc).isoformat()),
+                        "notes": f"Variation: {params.get('variation_type','')} | WR:{stats.get('wr',0)*100:.0f}% | {status}",
+                        "category": "crypto",
+                    })
+            # Sort variations: star > promoted > active, then by PnL
+            status_order = {"STAR": 0, "PROMOTED": 1, "ACTIVE": 2, "PROBATION": 3, "KILLED": 4}
+            variation_tournament["variations"].sort(
+                key=lambda v: (status_order.get(v["status"], 5), -v["pnl_pct"])
+            )
+            print(f"  [VARIATIONS] {variation_tournament['total_variations']} variations | "
+                  f"Active:{variation_tournament['active']} Promoted:{variation_tournament['promoted']} "
+                  f"Star:{variation_tournament['star']} Killed:{variation_tournament['killed']} | "
+                  f"Trades:{variation_tournament['total_trades']} PnL:${variation_tournament['total_pnl_usd']:.2f}")
+        except Exception as e:
+            print(f"  [WARN] Failed to load variation forward test: {e}")
+
+    # Save variation audit picks
+    variation_path = CT_DATA / "variation_active_picks.json"
+    with open(variation_path, "w", encoding="utf-8") as f:
+        json.dump(variation_audit_picks, f, indent=2, default=str)
+    if variation_audit_picks:
+        print(f"  [AUDIT] Wrote {len(variation_audit_picks)} variation picks to variation_active_picks.json")
+
+    portfolio["variation_tournament"] = variation_tournament
+
     # Build patterns
     patterns = build_patterns(unique_picks, qualified)
 
