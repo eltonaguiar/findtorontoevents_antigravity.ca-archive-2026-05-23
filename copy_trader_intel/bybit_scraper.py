@@ -70,8 +70,14 @@ DURATION_7D = "DATA_DURATION_SEVEN_DAY"
 DURATION_30D = "DATA_DURATION_THIRTY_DAY"
 DURATION_90D = "DATA_DURATION_NINETY_DAY"
 
-# Known top traders (verified leaderMarks)
+# Known top traders (verified leaderMarks where available)
+# Sources: Bybit beehive API, CoinCodeCap reviews, BestCopyTrading.com, CoinBureau
+# Last verified: 2026-03-19
+# NOTE: leaderMark is a Base64-encoded opaque ID assigned by Bybit.
+#       Traders without a verified leaderMark have mark="" and are resolved
+#       by nickName matching when the dynamic leaderboard is fetched.
 SEED_TRADERS = [
+    # -- Original verified trader --
     {
         "leaderMark": "Sf5GrvLadWM0wzlsrRoKCw==",
         "nickName": "Aristocrat Invest",
@@ -80,7 +86,59 @@ SEED_TRADERS = [
         "maxFollowerCount": "3000",
         "leaderLevel": "COPY_TRADE_LEADER_LEVEL_GOLD_TRADER",
         "userTag": [{"title": "High Frequency"}, {"title": "High Leverage"}, {"title": "Veteran"}],
-        "note": "756 followers, 94.31% WR, 65x leverage, veteran",
+        "note": "756 followers, 94.31% WR, veteran -- verified leaderMark",
+    },
+    # -- New traders added 2026-03-19 (from CoinCodeCap, CoinBureau, BestCopyTrading reviews) --
+    # leaderMarks TBD -- will be resolved by nickName when leaderboard is fetched
+    {
+        "leaderMark": "",
+        "nickName": "Real World",
+        "metricValues": ["+25.99%", "?", "+9,230.31", "+86.68%", "? : ?", "?"],
+        "currentFollowerCount": "2000",
+        "maxFollowerCount": "3000",
+        "leaderLevel": "",
+        "userTag": [{"title": "High Frequency"}],
+        "note": "86.7% WR, 1642 trades, 1524 wins, avg hold 17h, 15% profit share",
+    },
+    {
+        "leaderMark": "",
+        "nickName": "Holy Grail",
+        "metricValues": ["+90.00%", "+41.93%", "+58,163.73", "+86.31%", "? : ?", "?"],
+        "currentFollowerCount": "992",
+        "maxFollowerCount": "2000",
+        "leaderLevel": "",
+        "userTag": [],
+        "note": "90% 30D ROI, 86.3% WR, 168 trades, 145 wins, high DD 41.9%",
+    },
+    {
+        "leaderMark": "",
+        "nickName": "Andrew Carnegie",
+        "metricValues": ["+14.38%", "?", "+64,658.87", "+100.00%", "? : ?", "?"],
+        "currentFollowerCount": "3223",
+        "maxFollowerCount": "5000",
+        "leaderLevel": "",
+        "userTag": [],
+        "note": "100% WR (454 trades, 0 losses), 12% profit share -- WARN: may be grid",
+    },
+    {
+        "leaderMark": "",
+        "nickName": "SKDXB",
+        "metricValues": ["+53.56%", "?", "+273,592.94", "+73.27%", "? : ?", "?"],
+        "currentFollowerCount": "804",
+        "maxFollowerCount": "2000",
+        "leaderLevel": "",
+        "userTag": [],
+        "note": "53.6% 30D ROI, 73.3% WR, 346 trades, 234 wins, high PnL",
+    },
+    {
+        "leaderMark": "",
+        "nickName": "Caleon8",
+        "metricValues": ["+212.76%", "+0.00%", "+1,359.41", "+98.30%", "0.13 : 1", "+5.38"],
+        "currentFollowerCount": "28",
+        "maxFollowerCount": "250",
+        "leaderLevel": "COPY_TRADE_LEADER_LEVEL_BRONZE",
+        "userTag": [{"title": "High Frequency"}],
+        "note": "212% 30D ROI, 98.3% WR, 0% DD, 325 trades/wk, avg hold 57min, Sharpe 5.38",
     },
 ]
 
@@ -621,7 +679,7 @@ def position_to_pick(position: dict, trader: dict, metrics: dict) -> dict:
     }
 
 
-def scan_bybit_traders(max_traders: int = 10) -> tuple:
+def scan_bybit_traders(max_traders: int = 15) -> tuple:
     """
     Main Bybit scan: fetch leaderboard, get positions for top traders, generate picks.
     Returns (trader_profiles, picks).
@@ -660,9 +718,24 @@ def scan_bybit_traders(max_traders: int = 10) -> tuple:
             all_traders.append(t)
 
     # Add seed traders if not already present
+    # For seeds without a leaderMark, try to resolve by nickName match
+    seen_nicks = {t.get("nickName", "").lower() for t in all_traders}
     for seed in SEED_TRADERS:
-        if seed.get("leaderMark", "") not in seen_marks:
+        seed_mark = seed.get("leaderMark", "")
+        seed_nick = seed.get("nickName", "").lower()
+        if seed_mark and seed_mark not in seen_marks:
             all_traders.append(seed)
+            seen_marks.add(seed_mark)
+        elif not seed_mark and seed_nick:
+            # Try to find this trader by nickname in the leaderboard results
+            matched = False
+            for t in all_traders:
+                if t.get("nickName", "").lower() == seed_nick:
+                    matched = True
+                    break
+            if not matched:
+                # Seed trader not on current leaderboard -- include as profile-only
+                all_traders.append(seed)
 
     print(f"  Leaderboard: {len(all_traders)} unique traders loaded")
 
@@ -675,11 +748,37 @@ def scan_bybit_traders(max_traders: int = 10) -> tuple:
         mark = trader.get("leaderMark", "")
         nick = trader.get("nickName", mark[:8] if mark else f"trader_{i}")
 
-        if not mark:
-            print(f"  [{i+1}] {nick}: no leaderMark, skipping")
-            continue
-
         metrics = parse_metric_values(trader)
+
+        if not mark:
+            # Seed trader without resolved leaderMark -- include as profile-only
+            profile = {
+                "leaderMark": "",
+                "nickName": nick,
+                "roi": round(metrics["roi"], 4),
+                "win_rate": round(metrics["win_rate"], 4),
+                "drawdown": round(metrics["drawdown"], 4),
+                "sharpe_ratio": round(metrics["sharpe_ratio"], 4),
+                "followers_profit": round(metrics["followers_profit"], 2),
+                "pnl_ratio": round(metrics["pnl_ratio"], 2),
+                "currentFollowerCount": 0,
+                "maxFollowerCount": 0,
+                "leaderLevel": trader.get("leaderLevel", ""),
+                "userTags": [t.get("title", "") for t in trader.get("userTag", [])],
+                "open_positions_count": 0,
+                "recent_trades_count": 0,
+                "analysis_time": datetime.now(timezone.utc).isoformat(),
+                "data_source": "seed_unresolved",
+                "note": trader.get("note", ""),
+            }
+            all_profiles.append(profile)
+            print(
+                f"  [{i+1}/{min(len(all_traders), max_traders)}] {nick[:25]:25s} "
+                f"ROI:{metrics['roi']*100:>7.1f}% "
+                f"WR:{metrics['win_rate']*100:>5.1f}% "
+                f"-- seed (no leaderMark, profile only)"
+            )
+            continue
         print(
             f"  [{i+1}/{min(len(all_traders), max_traders)}] {nick[:25]:25s} "
             f"ROI:{metrics['roi']*100:>7.1f}% "

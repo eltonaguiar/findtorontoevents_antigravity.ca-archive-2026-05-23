@@ -50,14 +50,32 @@ MIN_TRADES = 15
 MIN_WIN_RATE = 0.50
 MIN_TOTAL_PNL = 100  # USD
 
-# Known top dYdX v4 traders (from Copin.io leaderboards and on-chain analysis)
+# Known top dYdX v4 traders (from Copin.io leaderboards, on-chain analysis,
+# and live block data extraction via Polkachu RPC)
 # Format: (dydx1... address, label)
+# Addresses verified on dydx-mainnet-1 chain (2026-03-19)
 SEED_WALLETS = [
+    # --- Original seed wallets (Copin.io leaderboard) ---
     ("dydx1sxdvx2kzgdykutxfv06ka9gt0klu8wctfwskhg", "dydx_whale_1"),
     ("dydx1v0hzqsleyjdfzy9lkuv5nrqyucgvj7t5yuzqaw", "dydx_whale_2"),
     ("dydx14t9etqf5selxfmrfu0t5ep20rghjnrm4gfvvat", "dydx_whale_3"),
     ("dydx1gf4xyat0cgfn04qf53r8hhrrc9ahv55ep82fv2", "dydx_whale_4"),
     ("dydx18p7nz5rqezkyscdz9pv9rchnsesjyjjyfe92t3", "dydx_whale_5"),
+    # --- Active traders extracted from dydx-mainnet-1 blocks (2026-03-19) ---
+    # These addresses were submitting MsgPlaceOrder txs in recent blocks
+    ("dydx12zrde8fgwn88vuehnm9prfdgtcdlm8fqc2kqzf", "dydx_active_trader_1"),
+    ("dydx14dltc2w6y3dhf0naz8luglsvjt0vhvswm2j6d0", "dydx_active_trader_2"),
+    ("dydx15ztc7xy42tn2ukkc0qjthkucw9ac63pgp70urn", "dydx_active_trader_3"),
+    ("dydx16wrau2x4tsg033xfrrdpae6kxfn9kyuerr5jjp", "dydx_active_trader_4"),
+    ("dydx17xpfvakm2amg962yls6f84z3kell8c5leqdyt2", "dydx_active_trader_5"),
+    ("dydx1c8fd59zw0e79m7p5skne5xvcna9cs59mxmprnr", "dydx_active_trader_6"),
+    ("dydx1d06lgyy03spureacp933g3qc3wwuszaxjurk5w", "dydx_active_trader_7"),
+    ("dydx1ensqm4lyl5vg6mrj7uwpvrggjmw2wd8rnwu40c", "dydx_active_trader_8"),
+    ("dydx1jv65s3grqf6v6jl3dp4t6c9t9rk99cd8wx2cfg", "dydx_active_trader_9"),
+    ("dydx1ltyc6y4skclzafvpznpt2qjwmfwgsndp458rmp", "dydx_active_trader_10"),
+    ("dydx1ph7ek4yk82gdaw0r4yzluuchxwe96yrjdjq9wr", "dydx_active_trader_11"),
+    ("dydx1wxje320an3karyc6mjw4zghs300dmrjkwn7xtk", "dydx_active_trader_12"),
+    ("dydx1ycklg0q3cxvt2khh675mefxxx3x53mufuhakxe", "dydx_active_trader_13"),
 ]
 
 HEADERS = {

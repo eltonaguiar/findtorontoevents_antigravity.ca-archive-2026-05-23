@@ -69,9 +69,31 @@ HEADERS = {
     "User-Agent": "CopyTraderIntel/2.0",
 }
 
-# Known top GMX traders (from on-chain analysis, Copin leaderboards)
+# Known top GMX traders (from on-chain analysis, Copin leaderboards, Subsquid API)
+# Verified via GMX Subsquid GraphQL API query (2026-03-19) + Copin/Bitcoinist articles
+# PnL figures are lifetime realized PnL from AccountStat entity
 SEED_WALLETS = {
     "arbitrum": [
+        # --- Top PnL traders from Subsquid API (verified 2026-03-19) ---
+        ("0x92812499fF2c040f93121Aab684680a6e603C4A7", "gmx_top1_10M_pnl"),      # WR:71% W:24 L:10 PnL:$10.4M
+        ("0x08c788aFdACF6cf81180D2bBBE42A7434D0C7A92", "gmx_copin_11M_pnl"),      # WR:65% W:70 L:37 PnL:$7.5M (Copin top August)
+        ("0x5C83942B7919db30634f9Bc9e0e72aD778852FC8", "gmx_top3_6M_pnl"),        # WR:64% W:43 L:24 PnL:$6.6M
+        ("0x7Ab8C59Db7b959Bb8C3481d5b9836dfbc939AF21", "gmx_top4_6M_pnl"),        # WR:65% W:17 L:9 PnL:$6.6M
+        ("0xbB3406CD37b3D4c1F0e35c948051060D23d7DED4", "gmx_90pct_wr_5M"),        # WR:90% W:268 L:29 PnL:$5.3M
+        ("0xe4d31c2541A9cE596419879B1A46Ffc7cD202c62", "gmx_top6_4M_pnl"),        # WR:63% W:47 L:28 PnL:$4.9M
+        ("0xE8d8bB57eDf69e4daf806Ba60BF2658C81eb91db", "gmx_high_vol_4M"),        # WR:56% W:181 L:140 PnL:$4.9M 321 trades
+        ("0x4210Ebe4d47F7a183a8FeF5A7aa64f8eD918Df83", "gmx_87pct_wr_4M"),        # WR:88% W:7 L:1 PnL:$4.5M
+        ("0x7B7b908c076B9784487180dE92E7161c2982734E", "gmx_80pct_wr_3M"),        # WR:80% W:4 L:1 PnL:$3.9M
+        ("0xB6860393Ade5CD3766E47e0B031A0F4C33FD48a4", "gmx_100pct_wr_3M"),       # WR:100% W:42 L:0 PnL:$3.2M
+        ("0x1ee7a73cb5B0B6b056d8138085b2009E6a6bEDF5", "gmx_70pct_230t_2M"),      # WR:70% W:160 L:70 PnL:$2.8M 230 trades
+        ("0xF005093464E14cbacF0f9B9A371269FC118776DD", "gmx_81pct_wr_2M"),        # WR:81% W:13 L:3 PnL:$2.7M
+        ("0x565729a615E191756b7b61E97D8E83238dd44925", "gmx_mega_vol_1019t"),     # WR:74% W:757 L:262 PnL:$2.0M 1019 trades
+        ("0xAb3067C58811aDE7aA17B58808Db3b4c2E86f603", "gmx_top15_1M_pnl"),       # WR:62% W:15 L:9 PnL:$1.9M
+        # --- Verified from Bitcoinist article (80% WR whale, ~$1.2M profit) ---
+        ("0x324e265aee8575660094222ea2330234053487f7", "gmx_80pct_btcist_whale"),  # WR:80% 10 trades, $992K single ETH short
+        # --- Verified from Copin blog Week 43 analysis ($1.1M PnL in 60d) ---
+        ("0x160A8D28D63961297e51E4f1a0401bf4D27f5162", "gmx_copin_wk43_top1"),    # WR:70% PnL:$1.1M in 60d, max ROI 197%
+        # --- Original seed wallets ---
         ("0x0e3167e5559e76993155b6b6896d5e39d3e57350", "gmx_arb_whale1"),
         ("0x5a504a024ab71a6e0f3b74f19290ee0e69049499", "gmx_arb_whale2"),
         ("0x8f42adbba1b16eaae3bb5754915e0d06059add75", "gmx_arb_whale3"),

@@ -152,13 +152,16 @@ HEADERS = {
     "Content-Type": "application/json",
 }
 
-# Known top traders from CRYPTO_COPY_TRADERS_RESEARCH.md (verified profiles)
+# Known top traders from CRYPTO_COPY_TRADERS_RESEARCH.md + web research (verified profiles)
+# Sources: Bitget leaderboard, CryptoManiaks, CoinBureau, CryptoNinjas reviews
+# Last verified: 2026-03-19
 SEED_TRADERS = [
+    # -- Original verified traders --
     {
         "traderUid": "b1b5467f8bb73f53ac97",
         "nickName": "hale",
         "handle": "@hale",
-        "note": "1605 days, 750/750 MAX copiers, 15.5% DD, 57.1% WR",
+        "note": "1605 days, 750/750 MAX copiers, 15.5% DD, 57.1% WR -- veteran",
         "roi_30d": 0.6104,
         "win_rate": 0.571,
         "follower_count": 750,
@@ -168,7 +171,7 @@ SEED_TRADERS = [
         "traderUid": "b0bd4a7e86bb3956a49c",
         "nickName": "Bg-ATM",
         "handle": "@BGUSER-D3ZSGEF5",
-        "note": "90.3% WR, 14.7% DD, BTCUSDT only",
+        "note": "90.3% WR, 14.7% DD, BTCUSDT only -- conservative",
         "roi_30d": 0.5748,
         "win_rate": 0.903,
         "follower_count": 450,
@@ -198,11 +201,32 @@ SEED_TRADERS = [
         "traderUid": "",
         "nickName": "Rich",
         "handle": "@BGUSER-9G3FB5CG",
-        "note": "+64.69% 30D ROI, 100% WR, BTCUSDT/ETHUSD",
+        "note": "+64.69% 30D ROI, 100% WR -- WARN: possible grid/martingale",
         "roi_30d": 0.6469,
         "win_rate": 1.0,
         "follower_count": 373,
         "max_followers": 500,
+    },
+    # -- New traders added 2026-03-19 (from web research + leaderboard scraping) --
+    {
+        "traderUid": "",
+        "nickName": "BGUSER-WZ5EMDCY",
+        "handle": "@BGUSER-WZ5EMDCY",
+        "note": "+73.4% 30D ROI, 84.6% WR, 704 copiers, 29.8% DD, diversified alts",
+        "roi_30d": 0.7339,
+        "win_rate": 0.846,
+        "follower_count": 704,
+        "max_followers": 1000,
+    },
+    {
+        "traderUid": "",
+        "nickName": "MJSONE",
+        "handle": "@MJSONE",
+        "note": "Steady 20-25% monthly, $3M+ follower capital, low leverage, reliable",
+        "roi_30d": 0.22,
+        "win_rate": 0.68,
+        "follower_count": 800,
+        "max_followers": 1000,
     },
 ]
 

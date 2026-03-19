@@ -37,14 +37,45 @@ LEADERBOARD_PATH = "/api/v5/copytrading/public-lead-traders"
 POSITIONS_PATH = "/api/v5/copytrading/public-current-subpositions"
 HISTORY_PATH = "/api/v5/copytrading/public-subpositions-history"
 
-# Known top traders from research (uniqueCode verified)
+# Known top traders from research (uniqueCode verified via OKX public API)
+# Sources: OKX public-lead-traders API, CRYPTO_COPY_TRADERS_RESEARCH.md
+# Last verified: 2026-03-19
 SEED_TRADERS = [
-    {"uniqueCode": "1173EC858F15E04F", "nickName": "Expert-Ethash-Camel", "note": "+1053% 90d, 821 days"},
-    {"uniqueCode": "849CAD818B573125", "nickName": "nightraid-", "note": "+255% 90d"},
-    {"uniqueCode": "0C053614746975C0", "nickName": "Fair-Hash-Maverick", "note": "+238% 90d"},
-    {"uniqueCode": "99FB5ECCC0C27A8A", "nickName": "CrowleyZhou", "note": "+215% 90d, $439K AUM"},
-    {"uniqueCode": "AD2B6E949E5E91EC", "nickName": "FJ Investment", "note": "+125% 90d, 724 days"},
-    {"uniqueCode": "D442CF34E4AEEAF1", "nickName": "Trader KS", "note": "+99% 90d, 61.9% WR"},
+    # -- Original verified traders --
+    {"uniqueCode": "1173EC858F15E04F", "nickName": "Expert-Ethash-Camel",
+     "note": "+1071% ROI, 67.9% WR, 821 days, $180K AUM, 301 copiers"},
+    {"uniqueCode": "849CAD818B573125", "nickName": "nightraid-",
+     "note": "+281% ROI, 58.9% WR, 405 days, $180K AUM, 434 copiers"},
+    {"uniqueCode": "0C053614746975C0", "nickName": "Fair-Hash-Maverick",
+     "note": "+238% ROI, 82.9% WR, 404 days, $80K AUM, 300 copiers"},
+    {"uniqueCode": "99FB5ECCC0C27A8A", "nickName": "CrowleyZhou",
+     "note": "+225% ROI, 52.2% WR, 147 days, $479K AUM, 600 copiers"},
+    {"uniqueCode": "AD2B6E949E5E91EC", "nickName": "FJ Investment",
+     "note": "+125% 90d, 724 days active"},
+    {"uniqueCode": "D442CF34E4AEEAF1", "nickName": "Trader KS",
+     "note": "+103% ROI, 61.9% WR, 505 days, $54K AUM, 81 copiers"},
+    # -- New traders added 2026-03-19 (verified via OKX public API) --
+    {"uniqueCode": "35F888C7BB441B2B", "nickName": "Shallow-Pair-Frog",
+     "note": "+48.7% ROI, 57.8% WR, 854 days, $94K AUM, 410 copiers -- veteran"},
+    {"uniqueCode": "983AC67F2C0E41B5", "nickName": "xiao-wen-mj",
+     "note": "+27.6% ROI, 66.2% WR, 114 days, $189K AUM, 586 copiers -- high WR"},
+    {"uniqueCode": "4A8AB04BF304EBD8", "nickName": "Eeeeeex",
+     "note": "+23.6% ROI, 51.8% WR, 215 days, $24K AUM"},
+    {"uniqueCode": "8DADD51A63B6D30F", "nickName": "DL-Trading",
+     "note": "+104% ROI, 72.7% WR, 723 days, veteran with strong WR"},
+    {"uniqueCode": "2A892FFDB4E2E841", "nickName": "Yfhkfg",
+     "note": "+22.3% ROI, 63.1% WR, 124 days, $4K AUM"},
+    # -- New traders added 2026-03-20 (fresh live OKX leaderboard scan) --
+    {"uniqueCode": "097F20F08F8BEB70", "nickName": "pikawenjiatouzi",
+     "note": "+55% ROI, 58.9% WR, 124d, $68K AUM, 142 copiers"},
+    {"uniqueCode": "609DDBB0C0532E3D", "nickName": "old leeks",
+     "note": "+54% ROI, 60.9% WR, 374d, $69K AUM, 73 copiers -- veteran"},
+    {"uniqueCode": "FA400F0E91664A05", "nickName": "TradingNotes",
+     "note": "+30% ROI, 51.9% WR, 408d, $83K AUM -- solid veteran"},
+    {"uniqueCode": "B7DF7A52C9C227F6", "nickName": "YMY2020",
+     "note": "+19% ROI, 71.4% WR, 95d -- exceptional win rate"},
+    {"uniqueCode": "823664FB73B79E41", "nickName": "Junglelaw",
+     "note": "+8% ROI, 63.1% WR, 590d, $5.37M AUM, 16868 lifetime copiers -- stability king"},
 ]
 
 DATA_DIR = Path(__file__).parent / "data"
@@ -328,7 +359,7 @@ def position_to_pick(position: dict, trader: dict, stats: dict) -> dict:
     }
 
 
-def scan_okx_traders(max_traders: int = 10) -> tuple:
+def scan_okx_traders(max_traders: int = 15) -> tuple:
     """
     Main OKX scan: fetch leaderboard, get positions for top traders, generate picks.
     Returns (trader_profiles, picks).
@@ -445,6 +476,6 @@ def save_okx_results(profiles: list, picks: list):
 
 
 if __name__ == "__main__":
-    profiles, picks = scan_okx_traders(max_traders=10)
+    profiles, picks = scan_okx_traders(max_traders=15)
     save_okx_results(profiles, picks)
     print(f"\nDone. {len(picks)} OKX copy trader picks generated.")

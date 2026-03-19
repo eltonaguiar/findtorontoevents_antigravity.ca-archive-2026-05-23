@@ -43,8 +43,9 @@ MAX_POSITION_PCT = 0.20
 MAX_LEVERAGE_CAP = 10
 
 # Known high-performing wallets from leaderboard scrape (March 2026)
+# Updated 2026-03-19 with expanded set from HL leaderboard API + whale tracking services
 SEED_WALLETS = [
-    # Top PnL + High ROI traders from HL leaderboard
+    # ===== ORIGINAL SEEDS (Top PnL + High ROI traders from HL leaderboard) =====
     ("0x162cc7c861ebd0c06b3d72319201150482518185", "ABC_41M"),                    # $41M PnL, 61% ROI
     ("0x87f9cd15f5050a9283b8896300f7c8cf69ece2cf", "whale_52M"),                  # $52M PnL, 45% ROI
     ("0x399965e15d4e61ec3529cc98b7f7ebb93b733336", "whale_156roi"),              # $6.5M PnL, 156% ROI
@@ -65,6 +66,70 @@ SEED_WALLETS = [
     ("0x61ceef212ff4a86933c69fb6aca2fe35d8f2a62b", "whale_7.7M_acct"),            # $7.7M account, actively trading
     ("0x85ecf584f25db6f146718b86d493e33c5af72052", "whale_13M_new"),              # $13M account, new trader
     ("0xefd3ab65915e35105caa462442c9ecc1346728df", "2freres_19M"),                # "2 freres" $18.8M acct
+
+    # ===== NEW: Mega PnL whales from HL leaderboard (March 2026 refresh) =====
+    ("0x5b5d51203a0f9079f8aeb098a6523a13f298c060", "whale_176M_pnl"),            # $176M PnL, 55% ROI, $17.5M acct
+    ("0x7fdafde5cfb5465924316eced2d3715494c517d1", "BobbyBigSize_161M"),          # "BobbyBigSize" $161M PnL, 260% ROI
+    ("0xdfc24b077bc1425ad1dea75bcb6f8158e10df303", "whale_440M_acct"),            # $139M PnL, $440M acct -- institutional size
+    ("0xb83de012dba672c76a7dbbbf3e459cb59d7d6e36", "whale_123M_87roi"),           # $123M PnL, 87% ROI, consistent monthly
+    ("0x880ac484a1743862989a441d6d867238c7aa311c", "x35767_113M"),                # "x35767" $113M PnL, 164% ROI, +$3.2M month
+    ("0x716bd8d3337972db99995dda5c4b34d954a61d95", "whale_94M_monthly"),          # $94M PnL, $54.5M acct, +$13.8M this month!
+
+    # ===== NEW: High ROI + Consistent performers =====
+    ("0xbdfa4f4492dd7b7cf211209c4791af8d52bf5c50", "whale_75M_675roi"),           # $75M PnL, 675% ROI, +$10.7M month
+    ("0x493db0ed7514c975e9abcc110bd40c473b6763e3", "whale_63M_24Kroi"),           # $63M PnL, 24240% ROI!!, +$12.1M month
+    ("0x4e14fc11f58b64740e66e4b1aa188a4b007c0eab", "whale_58M_2542roi"),          # $58M PnL, 2542% ROI, +$13.9M month
+    ("0x13c50dcdee4bbcba71baf578b345cdd35c7928be", "whale_50M_4273roi"),          # $50M PnL, 4273% ROI, +$8.7M month
+    ("0x939f95036d2e7b6d7419ec072bf9d967352204d2", "whale_49M_425roi"),           # $49M PnL, 425% ROI, +$9.5M month
+    ("0x7dacca323e44f168494c779bb5e7483c468ef410", "whale_48M_429roi"),           # $48M PnL, 429% ROI, +$7.1M month
+    ("0x03b9a189e2480d1e4c3007080b29f362282130fa", "whale_47M_1247roi"),          # $47M PnL, 1247% ROI, +$8.5M month
+
+    # ===== NEW: Large accounts with proven edge =====
+    ("0x010461c14e146ac35fe42271bdc1134ee31c703a", "whale_135M_acct"),            # $47M PnL, $135M acct -- institutional
+    ("0xcfdb74a8c080bb7b4360ed6fe21f895c653efff4", "whale_59M_252roi"),           # $59M PnL, 252% ROI, +$8.6M month
+    ("0x35d1151ef1aab579cbb3109e69fa82f94ff5acb1", "whale_58M_287roi"),           # $58M PnL, 287% ROI, $22.4M acct
+    ("0x1419e75330c71ce463102e6a1eb62fe80b412d5f", "whale_35M_313roi"),           # $35M PnL, 313% ROI, +$7.6M month
+    ("0x82d8dc80190e6bc1d92b048f9fc7e85e5e1e32ff", "whale_34M_129roi"),           # $34M PnL, 129% ROI, +$5.7M month
+    ("0x0e8bf301805df4e6ba7151297e5f7dfedc1eaab9", "whale_32M_1168roi"),          # $32M PnL, 1168% ROI, +$6.1M month
+
+    # ===== NEW: Notable named/tracked traders + leaderboard entries =====
+    ("0xfc667adba8d4837586078f4fdcdc29804337ca06", "whale_77M_acct"),             # $77M acct, high daily volume
+    ("0xf5d81a135f756ca16544e53c20fc20643ec3ad53", "whale_active_scalper"),       # $2.1M acct, high volume, consistent PnL
+    ("0x57dd78cd36e76e2011e8f6dc25cabbaba994494b", "whale_15M_acct_2"),           # $14.6M acct, steady performer
+    ("0xeeb56331b6a250fe2dbc123f08bdb87aa9840464", "whale_8M_acct"),              # $8M acct, consistent weekly gains
+    ("0x94d3735543ecb3d339064151118644501c933814", "whale_13M_momentum"),         # $13.5M acct, +$2.4M daily, momentum trader
+    ("0x862dd8e68f30693e3d3c9daa42a440bc6d2a1f0c", "whale_2.5M_steady"),          # $2.5M acct, steady weekly gains, low drawdown
+
+    # ===== NEW: Whale wallets tracked by Arkham/Lookonchain (news-verified) =====
+    ("0xb317d2bc2d3d2df5fa441b5bae0ab9d8b07283ae", "insider_whale_192M"),         # $192M short profit, Arkham-tracked, $5B+ BTC holder
+    ("0x2ea18c23f72a4b6172c55b411823cdc5335923f4", "ETH_whale_282M_long"),        # $282M ETH long across 3 accounts, Arkham-flagged
+    ("0x5078c2fbea2b2ad61bc840bc023e35fce56bedb6", "CoinGlass_tracked"),          # CoinGlass/HyperTracker tracked whale
+    ("0x020ca66c30bec2c4fe3861a94e4db4a498a35872", "MachiBigBrother"),            # Machi Big Brother -- largest ETH/XPL longs on HL
+    # -- New wallets added 2026-03-20 (live leaderboard: PnL>1M, ROI>50%, acct>500K) --
+    ("0x856c35038594767646266bc7fd68dc26480e910d", "whale_37.7M"),               # $27.2M acct, $37.7M PnL, 102% ROI
+    ("0x007d76eec0ba411ce873a8819df50dd443d967a0", "whale_40M_acct"),            # $40.2M acct, $5.83M PnL, 67% ROI
+    ("0xe86b057f5eb764c9738d6b0d38170befd0723664", "whale_24.5M"),               # $10.75M acct, $24.56M PnL, 103% ROI
+    ("0x7717a7a245d9f950e586822b8c9b46863ed7bd7e", "whale_20.7M"),               # $5.66M acct, $20.75M PnL, 102% ROI
+    ("0xd4c1f7e8d876c4749228d515473d36f919583d1d", "whale_29.5M"),               # $8.94M acct, $29.58M PnL, 212% ROI
+    ("0x2025137a136bea7446deba681cbfc7cf1970840e", "whale_12.5M_391roi"),        # $8.25M acct, $12.49M PnL, 391% ROI
+    ("0xf517639a8872e756ac98d3c65507d2ebc25cc032", "NMTD_25M"),                  # $4.29M acct, $25.74M PnL, 3465% ROI!
+    ("0x049bdc370620beab340b01072fa580fd57745e7d", "spades_4.4M"),               # $5.29M acct, $4.36M PnL, 180% ROI, 170% monthly
+
+    # ===== NEW: Named high-performers from deep leaderboard research (March 19, 2026) =====
+    ("0x1da722cfa8b0dfda57cf8d787689039c7a63f049", "EARLY"),                      # $25M PnL, 8900% ROI!!! $14M acct, $3.2M/mo
+    ("0x0aadc54a9e78cfe2e971aa8edcedea9c6df01f46", "Ramiel.Capital"),              # $17M PnL, 262% ROI, $20M acct, $4.6M/mo
+    ("0x0c46eb73fae2816f219fcf11f50d6d3c59b5819e", "Outcome.Market"),             # $7.9M PnL, 66% ROI, $20M acct, $4.5M/mo
+    ("0x071d9fe61ce306aef04b7889780f889f444d7bf7", "milady"),                     # $8.7M PnL, 954% ROI!!! $5.2M acct, $1.2M/mo
+    ("0xa906355beaf1d69a5fe73ce55899c49c6e67916c", "ricecooker"),                 # $5M PnL, 66% ROI, $11.4M acct, $2.3M/mo
+    ("0x94dac1facdc4afd2614c3119447187b4143bc449", "thank_you_efee"),              # $9.7M PnL, 133% ROI, $6.3M acct, $1.4M/mo
+    ("0xfb941d2344b72ea9101400392b818173772d0ddf", "RTB_2"),                      # $2.3M PnL, 65% ROI, $5.4M acct, $1.5M/mo
+    ("0x4d470e0a241c3d7321b4b6c6f23f214db85bfa47", "meowwww"),                   # $7.2M PnL, 109% ROI, $12.3M acct, $1.2M/mo
+    ("0x9cd0a696c7cbb9d44de99268194cb08e5684e5fe", "whale_3M_highmo"),            # $3.2M PnL, $3M acct, $2.1M/mo
+    ("0x42b9493c505adf4b37dda028b6b47f7b5e8a5d1f", "whale_1M_144kmo"),            # $3.6M PnL, $0.8M acct, $144K/mo
+    ("0xa5b0edf6b55128e0ddae8e51ac538c3188401d41", "whale_28M_13Mmo"),            # $4.9M PnL, $28M acct, $13.5M/mo
+    ("0xcada145bb9d2be13a8783b8b3d58700c79c966e5", "whale_4M_1.7Mmo"),            # $4.3M PnL, $3.7M acct, $1.7M/mo
+    ("0xd985bd504d48a6e5b05e9fed8eb58b2d5b2596a0", "momentumkevin"),              # $339K PnL, 63% WR, $220K acct, 4 open pos
+    ("0x720a68bf0838e33baa33fa1cbde2e93adf7d3a6a", "H_universe"),                 # $356K PnL, 76% WR, $6.5M acct, 2 open pos
 ]
 
 
@@ -243,7 +308,7 @@ def analyze_trader(address: str, label: str = "") -> dict:
     elif total_pnl > 1000: edge += 8
     elif total_pnl > 500: edge += 3
 
-    # Qualify based on edge metrics — don't require open positions
+    # Qualify based on edge metrics -- don't require open positions
     # (traders may be temporarily flat but still have a proven edge worth tracking)
     qualified = (
         total_closed >= MIN_TRADES and
@@ -396,7 +461,7 @@ def run_full_scan():
     lb = get_leaderboard()
     if lb:
         print(f"  Found {len(lb)} leaderboard entries")
-        for entry in lb[:50]:
+        for entry in lb[:100]:
             addr = entry.get("ethAddress", entry.get("address", ""))
             if addr and addr.lower() not in addresses:
                 display = entry.get("displayName", addr[:8])

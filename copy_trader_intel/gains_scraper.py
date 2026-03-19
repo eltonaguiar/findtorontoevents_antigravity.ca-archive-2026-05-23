@@ -52,11 +52,29 @@ RATE_LIMIT_SEC = 0.6
 MIN_TRADES = 10
 MIN_WIN_RATE = 0.50
 
-# Known top gTrade traders (from on-chain analysis)
+# Known top gTrade traders (from on-chain API + live open trades data)
+# Verified via Gains Network backend-arbitrum.gains.trade/open-trades API (2026-03-19)
+# Ranked by number of concurrent open positions (indicates active, serious traders)
 SEED_WALLETS = {
     "arbitrum": [
-        ("0x1234567890abcdef1234567890abcdef12345678", "gtrade_arb_1"),
-        ("0xabcdef1234567890abcdef1234567890abcdef12", "gtrade_arb_2"),
+        # --- Top active traders from live /open-trades API (2026-03-19) ---
+        ("0x21A85F4097D94FDDD2c899634A0be8347844eb6f", "gtrade_46pos_active"),    # 46 open positions
+        ("0x9dD9C763fB332e47D08210F6245847BCd00C546c", "gtrade_39pos_active"),    # 39 open positions
+        ("0xA5f6fc9E82d6780D549cD4624971bFb8f3E8917D", "gtrade_37pos_active"),    # 37 open positions
+        ("0xF9B0dB290E2bd32792B785Dd63C455F35E91C2f4", "gtrade_24pos_active"),    # 24 open positions
+        ("0x9908255F7F2dFfcCaa14448a2356E5A8fD8e8bC1", "gtrade_21pos_whale1"),    # 21 open positions
+        ("0xB9eAf02ddF51bAA7be9F1FCeE6C2A1622384a0f4", "gtrade_21pos_whale2"),    # 21 open positions
+        ("0xd7189A81961CB3cC0Dd6eC6a1f90Bc5f95DfD7f0", "gtrade_20pos_46k_col"),   # 20 open, 46K collateral
+        ("0xA24B7143DcD0A6896F834bb9A02387c335E71247", "gtrade_20pos_active"),    # 20 open positions
+        ("0xFa55DDeF91720FaaF5e5615313a4D4bd60dEf821", "gtrade_20pos_whale3"),    # 20 open positions
+        ("0xde69ab862A24F2801787545E53b8fC526d739654", "gtrade_18pos_active"),    # 18 open positions
+        ("0x2a724bE1b63caEc1c3Ef95834fdD443c3347Ee1D", "gtrade_17pos_347col"),    # 17 open, 347 collateral
+        ("0x4CC614ea2E463CAB0b3180F747a3cEef569B2cE5", "gtrade_13pos_active"),    # 13 open positions
+        ("0x772bD5185D0bbcaFeb791a31F4Cd9f7AbcfDD961", "gtrade_13pos_whale4"),    # 13 open positions
+        ("0x7e0bF7CB9101BF098cDC1211596945218b0303E7", "gtrade_12pos_active"),    # 12 open positions
+        ("0x1Cfe4C78c787be6AB0396f303a152a60A462a86A", "gtrade_11pos_active"),    # 11 open positions
+        # --- BTC whale with 12x leverage from API sample ---
+        ("0x9A4EB6169bb07C51DC3DDCDFA4cF8A5F71616E06", "gtrade_btc_12x_whale"),   # BTC 12x long, 843 collateral
     ],
     "base": [],
     "polygon": [],

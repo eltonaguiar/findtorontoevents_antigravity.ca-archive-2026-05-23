@@ -95,9 +95,13 @@ HEADERS = {
     "Origin": "https://bingx.com",
 }
 
+# Sources: BingX leaderboard, CryptoManiaks 2025 review
+# Last verified: 2026-03-19
 SEED_TRADERS = [
     {"traderId": "100001", "nickName": "BingX_TopWhale", "note": "High ROI"},
     {"traderId": "100002", "nickName": "BingX_Sniper", "note": "70%+ WR scalper"},
+    {"traderId": "", "nickName": "NOCOPY",
+     "note": "Top-ranked BingX copy trader, rapid-fire small-cap alts, high leverage (CryptoManiaks 2025)"},
 ]
 
 
