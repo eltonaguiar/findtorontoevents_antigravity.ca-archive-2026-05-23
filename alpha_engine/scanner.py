@@ -299,8 +299,35 @@ try:
 except ImportError:
     ANTIGRAVITY_STRATEGIES = {}
 
+# Token Unlock Event Short: Keyrock study 16K events, short before cliff unlocks (7-30d)
+try:
+    from unlock_event_strategy import TOKEN_UNLOCK_EVENT_STRATEGIES
+except ImportError:
+    TOKEN_UNLOCK_EVENT_STRATEGIES = {}
+
+# Flow & Behavioral: stablecoin flow momentum + disposition effect contrarian
+# Wei, Bianchi & Liao (2024 JFE) + Shams (2024 JF)
+try:
+    from flow_behavioral_strategies import FLOW_BEHAVIORAL_STRATEGIES
+except ImportError:
+    FLOW_BEHAVIORAL_STRATEGIES = {}
+
+# Fundamental Valuation: BTC power law, NVM Metcalfe, ETH gas reversal
+# Santostasi (2024), Ante et al. (2024), Cong, He & Tang (2023 Mgmt Science)
+try:
+    from fundamental_valuation_strategies import FUNDAMENTAL_VALUATION_STRATEGIES
+except ImportError:
+    FUNDAMENTAL_VALUATION_STRATEGIES = {}
+
+# Institutional On-Chain: COT positioning proxy, OI breakout, miner capitulation recovery
+# Bianchi & Babiak (2024), Aloosh et al. (2024), Nuzzi et al. (2024 CoinMetrics)
+try:
+    from institutional_onchain_strategies import INSTITUTIONAL_ONCHAIN_STRATEGIES
+except ImportError:
+    INSTITUTIONAL_ONCHAIN_STRATEGIES = {}
+
 VERSION = "2.0"
-STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES) + len(DIVERGENCE_STRATEGIES) + len(GARCH_STRATEGIES) + len(COINTEGRATION_STRATEGIES) + len(CANDLESTICK_STRATEGIES) + len(HOFFMAN_STRATEGIES) + len(SESSION_STRATEGIES) + len(RANGE_BREAKOUT_STRATEGIES) + len(CNN_LITE_STRATEGIES) + len(CASCADE_CONTRARIAN_STRATEGIES) + len(HYBRID_STRATEGIES) + len(ANTIGRAVITY_STRATEGIES)
+STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES) + len(DIVERGENCE_STRATEGIES) + len(GARCH_STRATEGIES) + len(COINTEGRATION_STRATEGIES) + len(CANDLESTICK_STRATEGIES) + len(HOFFMAN_STRATEGIES) + len(SESSION_STRATEGIES) + len(RANGE_BREAKOUT_STRATEGIES) + len(CNN_LITE_STRATEGIES) + len(CASCADE_CONTRARIAN_STRATEGIES) + len(HYBRID_STRATEGIES) + len(ANTIGRAVITY_STRATEGIES) + len(TOKEN_UNLOCK_EVENT_STRATEGIES) + len(FLOW_BEHAVIORAL_STRATEGIES) + len(FUNDAMENTAL_VALUATION_STRATEGIES) + len(INSTITUTIONAL_ONCHAIN_STRATEGIES)
 
 
 # ---------------------------------------------------------------------------
@@ -569,6 +596,7 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     # EVENT-DRIVEN STRATEGIES (8)
     # =====================================================================
     "token_unlock_short":       ["trending", "ranging", "transitional"],
+    "token_unlock_event_short": ["trending", "ranging", "transitional"],
     "liquidation_cascade_buy":  ["trending", "ranging", "transitional"],
     "exchange_netflow_reversal": ["trending", "ranging", "transitional"],
     "btc_dip_recovery":         ["ranging", "transitional"],
@@ -711,6 +739,11 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     # SWEEP BREAKOUT SCALER (sweep_breakout_scaler.py) -- breakout/momentum
     # =====================================================================
     "sweep_breakout_scaler":             ["trending", "transitional"],
+
+    # =====================================================================
+    # CROSS-SECTIONAL REVERSAL (reversal_strategies.py) -- mean reversion
+    # =====================================================================
+    "cross_sectional_reversal":          ["ranging", "mean_reverting"],
 }
 
 # Default for strategies not explicitly mapped: universal (all regimes)
@@ -1469,6 +1502,15 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     # Antigravity (Google Gemini): VWAP-RSI institutional, liquidation cascade, regime sentinel, RSI pairs
     if strategy_filter in ("all", "crypto") and ANTIGRAVITY_STRATEGIES:
         strategies.update(ANTIGRAVITY_STRATEGIES)
+    # Flow & Behavioral: stablecoin flow momentum + disposition effect contrarian
+    if strategy_filter in ("all", "crypto") and FLOW_BEHAVIORAL_STRATEGIES:
+        strategies.update(FLOW_BEHAVIORAL_STRATEGIES)
+    # Fundamental Valuation: BTC power law, NVM Metcalfe, ETH gas reversal
+    if strategy_filter in ("all", "crypto") and FUNDAMENTAL_VALUATION_STRATEGIES:
+        strategies.update(FUNDAMENTAL_VALUATION_STRATEGIES)
+    # Institutional On-Chain: COT positioning, OI breakout, miner capitulation
+    if strategy_filter in ("all", "crypto") and INSTITUTIONAL_ONCHAIN_STRATEGIES:
+        strategies.update(INSTITUTIONAL_ONCHAIN_STRATEGIES)
 
     # Load disabled strategies and direction restrictions from auto-tuner
     disabled = set()
@@ -1627,6 +1669,16 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     except Exception as e:
         print(f"  [dna_mutations_6_8] skipped: {e}")
 
+    # Beta-Adjusted Residual Momentum (Liu & Tsyvinski, RFS)
+    try:
+        from residual_momentum import beta_adjusted_residual_momentum
+        resid_signals = beta_adjusted_residual_momentum(data)
+        if resid_signals:
+            all_signals.extend(resid_signals)
+            print(f"  [beta_adjusted_residual_momentum] -> {len(resid_signals)} signal(s)")
+    except Exception as e:
+        print(f"  [beta_adjusted_residual_momentum] skipped: {e}")
+
     # Sweep Breakout Scaler -- reverse-engineered from top Binance copy trader
     try:
         from sweep_breakout_scaler import sweep_breakout_scan
@@ -1637,6 +1689,29 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     except Exception as e:
         print(f"  [sweep_breakout_scaler] skipped: {e}")
 
+    # Cross-Sectional Reversal: LONG losers / SHORT winners (-0.6 corr with momentum)
+    try:
+        from reversal_strategies import scan_cross_sectional_reversal
+        # Collect symbols where momentum strategies fired (avoid contradictions)
+        _momentum_strat_names = {"cross_sectional_momentum", "momentum_catcher", "wavetrend_oscillator", "true_strength_index"}
+        _momentum_syms = {s.get("symbol") for s in all_signals if s.get("strategy") in _momentum_strat_names}
+        # Detect regime from existing signal annotations
+        _reversal_regime = None
+        for s in all_signals:
+            _rr = s.get("extra", {}).get("regime") or s.get("regime_at_entry")
+            if _rr:
+                _reversal_regime = _rr
+                break
+        reversal_picks = scan_cross_sectional_reversal(
+            existing_momentum_symbols=_momentum_syms,
+            market_regime=_reversal_regime,
+        )
+        if reversal_picks:
+            all_signals.extend(reversal_picks)
+            print(f"  [cross_sectional_reversal] -> {len(reversal_picks)} reversal signal(s)")
+    except Exception as e:
+        print(f"  [cross_sectional_reversal] skipped: {e}")
+
     # Gap #1: Gainer-to-Pick auto-promotion
     try:
         from gainer_promoter import promote_top_gainers
@@ -1646,6 +1721,30 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
             print(f"  [gainer_promoter] -> {len(promoted)} auto-promoted gainer(s)")
     except Exception as e:
         print(f"  [gainer_promoter] skipped: {e}")
+
+    # OKX Top-Trader Consensus + Binance Crowd Contrarian
+    try:
+        from okx_consensus_signal import okx_top_trader_consensus, binance_crowd_contrarian
+        okx_picks = okx_top_trader_consensus(data=data)
+        if okx_picks:
+            all_signals.extend(okx_picks)
+            print(f"  [okx_top_trader_consensus] -> {len(okx_picks)} consensus pick(s)")
+        contrarian_picks = binance_crowd_contrarian(data=data)
+        if contrarian_picks:
+            all_signals.extend(contrarian_picks)
+            print(f"  [binance_crowd_contrarian] -> {len(contrarian_picks)} contrarian pick(s)")
+    except Exception as e:
+        print(f"  [okx_binance_signals] skipped: {e}")
+
+    # Token Unlock Event Short: Keyrock study, short before cliff unlocks
+    try:
+        from unlock_event_strategy import token_unlock_event_short
+        unlock_signals = token_unlock_event_short(data)
+        if unlock_signals:
+            all_signals.extend(unlock_signals)
+            print(f"  [token_unlock_event_short] -> {len(unlock_signals)} unlock short signal(s)")
+    except Exception as e:
+        print(f"  [token_unlock_event_short] skipped: {e}")
 
     # Annotate each signal with its indicator family (for confluence engine)
     try:
@@ -3127,7 +3226,7 @@ def main():
         print(f"  Saved {len(deduped_closed)} closed picks to {closed_picks_path}")
 
         # Update strategy_performance.json with forward_trades, forward_wr, and net_wr
-        all_strategies = set(CRYPTO_STRATEGIES.keys()) | set(FOREX_STRATEGIES.keys()) | set(EQUITY_STRATEGIES.keys()) | set(ADVANCED_STRATEGIES.keys()) | set(KELTNER_EVOLVED_STRATEGIES.keys()) | set(SUPER_STRATEGIES.keys()) | set(SURVIVOR_STRATEGIES.keys())
+        all_strategies = set(CRYPTO_STRATEGIES.keys()) | set(FOREX_STRATEGIES.keys()) | set(EQUITY_STRATEGIES.keys()) | set(ADVANCED_STRATEGIES.keys()) | set(KELTNER_EVOLVED_STRATEGIES.keys()) | set(SUPER_STRATEGIES.keys()) | set(SURVIVOR_STRATEGIES.keys()) | set(FUNDAMENTAL_VALUATION_STRATEGIES.keys())
         strat_perf = {}
         for strat_name in all_strategies:
             stats = db.compute_strategy_stats(strat_name)

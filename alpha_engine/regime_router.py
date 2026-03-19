@@ -131,6 +131,9 @@ STRATEGY_TYPES: dict[str, str] = {
     "ag_liquidation_cascade_contrarian": "momentum",
     "ag_regime_sentinel_composite": "regime_filter",
     "ag_rsi_pairs_arbitrage": "mean_reversion",
+
+    # Cross-Sectional Reversal (contrarian -- profits when momentum fails)
+    "cross_sectional_reversal": "mean_reversion",
 }
 
 # Which strategy types work best in each regime cell
