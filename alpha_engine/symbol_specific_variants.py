@@ -155,8 +155,8 @@ def cross_sectional_reversal_sol(data: dict[str, pd.DataFrame]) -> list[dict]:
         price_7d_ago = float(close.iloc[-8])
         weekly_return = (current_price - price_7d_ago) / price_7d_ago
 
-        if weekly_return >= -0.15:
-            return signals  # Not enough drawdown for SOL reversal
+        if weekly_return >= -0.10:
+            return signals  # Not enough drawdown for SOL reversal (relaxed from -15%)
 
         rsi_val = float(rsi(close, 14).iloc[-1])
         if rsi_val > 40:
@@ -175,8 +175,8 @@ def cross_sectional_reversal_sol(data: dict[str, pd.DataFrame]) -> list[dict]:
         if rr < 1.5:
             return signals
 
-        # Confidence scales with depth of drawdown and RSI oversold
-        confidence = round(min(0.85, 0.55 + abs(weekly_return) * 1.5 + (40 - rsi_val) * 0.005), 2)
+        # Confidence scales with depth of drawdown and RSI oversold (lowered from 0.85 cap)
+        confidence = round(min(0.82, 0.52 + abs(weekly_return) * 1.5 + (40 - rsi_val) * 0.005), 2)
 
         signals.append({
             "strategy": "cross_sectional_reversal_sol",
@@ -237,8 +237,8 @@ def cross_sectional_reversal_eth(data: dict[str, pd.DataFrame]) -> list[dict]:
         price_7d_ago = float(close.iloc[-8])
         weekly_return = (current_price - price_7d_ago) / price_7d_ago
 
-        if weekly_return >= -0.10:
-            return signals  # Need >10% weekly loss for ETH
+        if weekly_return >= -0.07:
+            return signals  # Need >7% weekly loss for ETH (relaxed from -10%)
 
         rsi_val = float(rsi(close, 14).iloc[-1])
         if rsi_val > 40:
@@ -256,7 +256,7 @@ def cross_sectional_reversal_eth(data: dict[str, pd.DataFrame]) -> list[dict]:
         if rr < 1.3:
             return signals
 
-        confidence = round(min(0.82, 0.55 + abs(weekly_return) * 1.8 + (40 - rsi_val) * 0.004), 2)
+        confidence = round(min(0.78, 0.52 + abs(weekly_return) * 1.8 + (40 - rsi_val) * 0.004), 2)
 
         signals.append({
             "strategy": "cross_sectional_reversal_eth",
@@ -690,8 +690,8 @@ def crowd_contrarian_doge(data: dict[str, pd.DataFrame]) -> list[dict]:
         except (KeyError, ValueError, IndexError):
             return signals
 
-        # DOGE threshold: L/S >= 2.0 (lower than generic 2.5 because DOGE retail always long)
-        if ls_ratio < 2.0:
+        # DOGE threshold: L/S >= 1.8 (relaxed from 2.0 for more signals)
+        if ls_ratio < 1.8:
             return signals  # Not extreme enough
 
         # Contrarian SHORT when crowd is excessively long
@@ -707,7 +707,7 @@ def crowd_contrarian_doge(data: dict[str, pd.DataFrame]) -> list[dict]:
         if rsi_val < 55:
             return signals  # Need at least neutral-to-overbought for short
 
-        confidence = round(min(0.82, 0.55 + (ls_ratio - 2.0) * 0.15 + (rsi_val - 55) * 0.003), 2)
+        confidence = round(min(0.78, 0.52 + (ls_ratio - 1.8) * 0.15 + (rsi_val - 55) * 0.003), 2)
 
         signals.append({
             "strategy": "crowd_contrarian_doge",
@@ -727,7 +727,7 @@ def crowd_contrarian_doge(data: dict[str, pd.DataFrame]) -> list[dict]:
             "rsi_at_entry": round(rsi_val, 1),
             "extra": {
                 "long_short_ratio": round(ls_ratio, 3),
-                "ls_threshold": 2.0,
+                "ls_threshold": 1.8,
                 "variant_of": "crowd_contrarian_timer",
                 "symbol_rationale": "DOGE highest retail long bias -> strongest contrarian edge",
                 "source": "Binance L/S ratio extremes (empirical 2023-2026)",
@@ -774,8 +774,8 @@ def crowd_contrarian_xrp(data: dict[str, pd.DataFrame]) -> list[dict]:
         except (KeyError, ValueError, IndexError):
             return signals
 
-        if ls_ratio < 2.0:
-            return signals
+        if ls_ratio < 1.8:
+            return signals  # Relaxed from 2.0
 
         # XRP-specific: TP +6% (down), SL -3% (up)
         tp = _smart_round(current_price * 0.94)
@@ -788,7 +788,7 @@ def crowd_contrarian_xrp(data: dict[str, pd.DataFrame]) -> list[dict]:
         if rsi_val < 55:
             return signals
 
-        confidence = round(min(0.80, 0.53 + (ls_ratio - 2.0) * 0.15 + (rsi_val - 55) * 0.003), 2)
+        confidence = round(min(0.77, 0.50 + (ls_ratio - 1.8) * 0.15 + (rsi_val - 55) * 0.003), 2)
 
         signals.append({
             "strategy": "crowd_contrarian_xrp",
@@ -808,7 +808,7 @@ def crowd_contrarian_xrp(data: dict[str, pd.DataFrame]) -> list[dict]:
             "rsi_at_entry": round(rsi_val, 1),
             "extra": {
                 "long_short_ratio": round(ls_ratio, 3),
-                "ls_threshold": 2.0,
+                "ls_threshold": 1.8,
                 "variant_of": "crowd_contrarian_timer",
                 "symbol_rationale": "XRP second highest retail long bias",
                 "source": "Binance L/S ratio extremes (empirical 2023-2026)",

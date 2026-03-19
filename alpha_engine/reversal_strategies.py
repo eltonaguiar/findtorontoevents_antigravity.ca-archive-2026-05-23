@@ -424,8 +424,8 @@ def scan_cross_sectional_reversal(
 
         ret_7d = stats["return_7d"]
 
-        # Need meaningful negative return (at least -3% to be worth reversing)
-        if ret_7d > -0.03:
+        # Need meaningful negative return (at least -5% to be worth reversing)
+        if ret_7d > -0.05:
             continue
 
         price = stats["current_price"]

@@ -171,15 +171,15 @@ def cme_cot_positioning(data: dict[str, pd.DataFrame]) -> list[dict]:
 
         rsi_val = float(rsi(close, 14).iloc[-1])
 
-        if z_score > 1.0 and price > sma_20:
-            # Smart money net long + price above SMA → BUY
+        if z_score > 0.7 and price > sma_20:
+            # Smart money net long + price above SMA → BUY (relaxed from z>1.0)
             tp = _smart_round(price * 1.08)
             sl = _smart_round(price * 0.96)
             entry = _smart_round(price)
             rr = abs(tp - entry) / max(abs(entry - sl), 0.01)
 
-            # Confidence scales with z-score magnitude
-            conf = min(0.82, 0.72 + (z_score - 1.0) * 0.05)
+            # Confidence scales with z-score magnitude (lowered from 0.72 base)
+            conf = min(0.78, 0.68 + (z_score - 0.7) * 0.05)
 
             signals.append({
                 "strategy": "cme_cot_positioning",
@@ -207,14 +207,14 @@ def cme_cot_positioning(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "timestamp": _now_iso(),
             })
 
-        elif z_score < -1.0 and price < sma_20:
-            # Smart money net short + price below SMA → SHORT
+        elif z_score < -0.7 and price < sma_20:
+            # Smart money net short + price below SMA → SHORT (relaxed from z<-1.0)
             tp = _smart_round(price * 0.92)
             sl = _smart_round(price * 1.04)
             entry = _smart_round(price)
             rr = abs(entry - tp) / max(abs(sl - entry), 0.01)
 
-            conf = min(0.82, 0.72 + (abs(z_score) - 1.0) * 0.05)
+            conf = min(0.78, 0.68 + (abs(z_score) - 0.7) * 0.05)
 
             signals.append({
                 "strategy": "cme_cot_positioning",
@@ -301,8 +301,8 @@ def weekly_oi_change_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
 
             oi_delta = (latest_oi - oldest_oi) / oldest_oi
 
-            # Check conditions: OI up >10% AND price flat (<5% change)
-            if oi_delta <= 0.10 or abs(price_change_7d) >= 0.05:
+            # Check conditions: OI up >7% AND price flat (<7% change) (relaxed from 10%/5%)
+            if oi_delta <= 0.07 or abs(price_change_7d) >= 0.07:
                 continue
 
             # Direction: follow the 7d price drift
@@ -322,8 +322,8 @@ def weekly_oi_change_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
             else:
                 rr = abs(entry - tp) / max(abs(sl - entry), 0.01)
 
-            # Confidence: higher OI delta = higher conviction
-            conf = min(0.80, 0.70 + (oi_delta - 0.10) * 0.5)
+            # Confidence: higher OI delta = higher conviction (lowered from 0.70 base)
+            conf = min(0.77, 0.67 + (oi_delta - 0.07) * 0.5)
 
             rsi_val = float(rsi(close, 14).iloc[-1])
 

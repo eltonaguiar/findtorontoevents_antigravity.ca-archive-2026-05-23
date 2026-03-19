@@ -172,7 +172,7 @@ def stablecoin_flow_momentum(data: dict[str, pd.DataFrame],
     if flow_pct is None:
         return signals
 
-    threshold = 1.0  # +/- 1%
+    threshold = 0.5  # +/- 0.5% (relaxed from 1.0% for more signals)
 
     if abs(flow_pct) < threshold:
         return signals
@@ -187,9 +187,9 @@ def stablecoin_flow_momentum(data: dict[str, pd.DataFrame],
         tp_mult = 0.94
         sl_mult = 1.03
 
-    # Confidence: 0.70 base, +0.05 per 0.5% beyond threshold, max 0.85
+    # Confidence: 0.66 base, +0.05 per 0.5% beyond threshold, max 0.82
     excess = abs(flow_pct) - threshold
-    confidence = min(0.85, 0.70 + 0.05 * (excess / 0.5))
+    confidence = min(0.82, 0.66 + 0.05 * (excess / 0.5))
 
     # Primary symbols: BTC, ETH; secondary: SOL
     target_map = {
@@ -378,11 +378,11 @@ def disposition_effect_contrarian(data: dict[str, pd.DataFrame],
             continue
 
         drawdown_pct = ((ath - price) / ath) * 100.0
-        if drawdown_pct < 30:
-            continue  # Not in deep enough drawdown
+        if drawdown_pct < 20:
+            continue  # Not in deep enough drawdown (relaxed from 30%)
 
-        # Count consecutive days >30% below ATH
-        threshold_price = ath * 0.70  # 30% below ATH
+        # Count consecutive days >20% below ATH
+        threshold_price = ath * 0.80  # 20% below ATH (relaxed from 30%)
         consecutive_days = 0
         for i in range(len(close) - 1, -1, -1):
             if float(close.iloc[i]) < threshold_price:
@@ -390,8 +390,8 @@ def disposition_effect_contrarian(data: dict[str, pd.DataFrame],
             else:
                 break
 
-        if consecutive_days < 60:
-            continue  # Not sustained long enough
+        if consecutive_days < 30:
+            continue  # Not sustained long enough (relaxed from 60 days)
 
         # 2. Price crosses above SMA(50)
         sma_50 = sma(close, 50)
@@ -420,21 +420,21 @@ def disposition_effect_contrarian(data: dict[str, pd.DataFrame],
             continue
 
         vol_spike = vol_20d / vol_60d
-        if vol_spike < 1.5:
-            continue  # Volume not elevated enough
+        if vol_spike < 1.2:
+            continue  # Volume not elevated enough (relaxed from 1.5x)
 
         # All conditions met -> generate BUY signal
         entry = _smart_round(price)
         tp = _smart_round(price * 1.12)  # +12%
         sl = _smart_round(price * 0.94)  # -6%
 
-        # Confidence: 0.72 base
-        # +0.02 per 10% additional drawdown beyond 30% (max +0.04)
-        # +0.02 per 0.5x volume spike beyond 1.5x (max +0.06)
-        conf = 0.72
-        conf += min(0.04, 0.02 * ((drawdown_pct - 30) / 10.0))
-        conf += min(0.06, 0.02 * ((vol_spike - 1.5) / 0.5))
-        conf = min(0.82, round(conf, 3))
+        # Confidence: 0.68 base (lowered from 0.72 due to relaxed thresholds)
+        # +0.02 per 10% additional drawdown beyond 20% (max +0.04)
+        # +0.02 per 0.5x volume spike beyond 1.2x (max +0.06)
+        conf = 0.68
+        conf += min(0.04, 0.02 * ((drawdown_pct - 20) / 10.0))
+        conf += min(0.06, 0.02 * ((vol_spike - 1.2) / 0.5))
+        conf = min(0.78, round(conf, 3))
 
         ts = _now_iso()
         sig_id = f"disposition_{binance_sym}_{datetime.now(timezone.utc).strftime('%Y%m%d%H%M')}"

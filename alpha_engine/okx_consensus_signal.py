@@ -278,8 +278,8 @@ def okx_top_trader_consensus(data=None, **kwargs) -> list[dict]:
 # Strategy 2: Binance Crowd Contrarian
 # ---------------------------------------------------------------------------
 _CONTRARIAN_SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "DOGEUSDT", "XRPUSDT"]
-_LS_EXTREME_LONG = 2.5   # crowd too long → SHORT
-_LS_EXTREME_SHORT = 0.5  # crowd too short → LONG
+_LS_EXTREME_LONG = 2.0   # crowd too long → SHORT (relaxed from 2.5)
+_LS_EXTREME_SHORT = 0.6  # crowd too short → LONG (relaxed from 0.5)
 
 
 def binance_crowd_contrarian(data=None, **kwargs) -> list[dict]:
@@ -344,14 +344,14 @@ def binance_crowd_contrarian(data=None, **kwargs) -> list[dict]:
         if entry_price <= 0:
             continue
 
-        # Confidence: scale 0.70-0.80 by how extreme the ratio is
+        # Confidence: scale 0.66-0.77 by how extreme the ratio is (lowered due to relaxed thresholds)
         if signal_type == "SELL":
-            # ratio > 2.5: more extreme = higher confidence
-            conf = min(0.80, 0.70 + 0.02 * (ratio - _LS_EXTREME_LONG))
+            # ratio > 2.0: more extreme = higher confidence
+            conf = min(0.77, 0.66 + 0.02 * (ratio - _LS_EXTREME_LONG))
         else:
-            # ratio < 0.5: smaller = more extreme
-            conf = min(0.80, 0.70 + 0.02 * (_LS_EXTREME_SHORT - ratio))
-        conf = max(0.70, conf)
+            # ratio < 0.6: smaller = more extreme
+            conf = min(0.77, 0.66 + 0.02 * (_LS_EXTREME_SHORT - ratio))
+        conf = max(0.66, conf)
 
         pick = _make_pick(
             strategy="binance_crowd_contrarian",

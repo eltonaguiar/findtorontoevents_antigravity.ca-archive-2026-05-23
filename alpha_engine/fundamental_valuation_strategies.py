@@ -197,13 +197,13 @@ def btc_power_law_deviation(data: dict[str, pd.DataFrame],
         std_approx = fair_value * 0.5
         z = (btc_price - fair_value) / std_approx
 
-        # Confidence scales with deviation magnitude
-        confidence = min(0.85, 0.70 + 0.05 * abs(z))
+        # Confidence scales with deviation magnitude (lowered from 0.70 base due to relaxed z)
+        confidence = min(0.82, 0.67 + 0.05 * abs(z))
 
         deviation_pct = ((btc_price - fair_value) / fair_value) * 100
 
-        if z < -0.5:
-            # BTC is undervalued vs power law -- BUY
+        if z < -0.3:
+            # BTC is undervalued vs power law -- BUY (relaxed from -0.5)
             tp = _smart_round(btc_price * 1.10)
             sl = _smart_round(btc_price * 0.95)
             signals.append({
@@ -232,8 +232,8 @@ def btc_power_law_deviation(data: dict[str, pd.DataFrame],
                 "timestamp": _now_iso(),
             })
 
-        elif z > 0.5:
-            # BTC is overvalued vs power law -- SELL
+        elif z > 0.3:
+            # BTC is overvalued vs power law -- SELL (relaxed from 0.5)
             tp = _smart_round(btc_price * 0.92)
             sl = _smart_round(btc_price * 1.04)
             signals.append({
@@ -343,10 +343,10 @@ def nvm_metcalfe_valuation(data: dict[str, pd.DataFrame],
         nvm_array = np.array(nvm_history)
         percentile = float(np.sum(nvm_array < current_nvm) / len(nvm_array) * 100)
 
-        if percentile < 20:
-            # NVM below 20th percentile -- network is undervalued relative to usage
-            confidence = round(0.72 + 0.005 * (20 - percentile), 3)
-            confidence = min(0.82, confidence)
+        if percentile < 25:
+            # NVM below 25th percentile -- network is undervalued relative to usage (relaxed from 20)
+            confidence = round(0.68 + 0.005 * (25 - percentile), 3)
+            confidence = min(0.78, confidence)
 
             tp = _smart_round(btc_price * 1.08)
             sl = _smart_round(btc_price * 0.96)
@@ -378,10 +378,10 @@ def nvm_metcalfe_valuation(data: dict[str, pd.DataFrame],
                 "timestamp": _now_iso(),
             })
 
-        elif percentile > 80:
-            # NVM above 80th percentile -- network is overvalued
-            confidence = round(0.72 + 0.005 * (percentile - 80), 3)
-            confidence = min(0.82, confidence)
+        elif percentile > 75:
+            # NVM above 75th percentile -- network is overvalued (relaxed from 80)
+            confidence = round(0.68 + 0.005 * (percentile - 75), 3)
+            confidence = min(0.78, confidence)
 
             tp = _smart_round(btc_price * 0.92)
             sl = _smart_round(btc_price * 1.04)
@@ -506,9 +506,9 @@ def eth_gas_fee_reversal(data: dict[str, pd.DataFrame],
             return signals
 
         # Signal generation
-        if gas_z > 2.0 and price_change_5d < -5:
-            # Panic reversal: gas spike + price crash -> contrarian BUY
-            confidence = min(0.80, 0.70 + 0.02 * gas_z)
+        if gas_z > 1.5 and price_change_5d < -3:
+            # Panic reversal: gas spike + price crash -> contrarian BUY (relaxed from z>2.0, -5%)
+            confidence = min(0.77, 0.67 + 0.02 * gas_z)
 
             tp = _smart_round(eth_price * 1.06)
             sl = _smart_round(eth_price * 0.97)
@@ -540,9 +540,9 @@ def eth_gas_fee_reversal(data: dict[str, pd.DataFrame],
                 "timestamp": _now_iso(),
             })
 
-        elif gas_z > 2.0 and price_change_5d > 10:
-            # Euphoria reversal: gas spike + price pump -> exhaustion SHORT
-            confidence = min(0.80, 0.70 + 0.02 * gas_z)
+        elif gas_z > 1.5 and price_change_5d > 10:
+            # Euphoria reversal: gas spike + price pump -> exhaustion SHORT (relaxed gas z from 2.0)
+            confidence = min(0.77, 0.67 + 0.02 * gas_z)
 
             tp = _smart_round(eth_price * 0.94)
             sl = _smart_round(eth_price * 1.04)
