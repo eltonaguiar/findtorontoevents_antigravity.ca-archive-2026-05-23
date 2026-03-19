@@ -312,6 +312,18 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
     "MEW-USD":      {"name": "cat in a dogs world","tier": "meme", "cat": "meme", "binance": "MEWUSDT"},
     "NEIRO-USD":    {"name": "Neiro",      "tier": "meme", "cat": "meme", "binance": "NEIROUSDT"},
     "PYTH-USD":     {"name": "Pyth",       "tier": "alt", "cat": "crypto", "binance": "PYTHUSDT"},
+
+    # ── Added 2026-03-19: Hindsight learner most-missed symbols (17 evals) ──
+    "ROBO-USD":     {"name": "Robo",       "tier": "alt", "cat": "crypto", "binance": "ROBOUSDT", "yf_skip": True},
+    "JTO-USD2":     {"name": "Jito2",      "tier": "alt", "cat": "crypto", "binance": "JTOUSDT"},
+    "PIXEL-USD":    {"name": "Pixels",     "tier": "alt", "cat": "crypto", "binance": "PIXELUSDT", "yf_skip": True},
+    "DEGO-USD":     {"name": "Dego",       "tier": "alt", "cat": "crypto", "binance": "DEGOUSDT", "yf_skip": True},
+    "ENJ-USD":      {"name": "Enjin",      "tier": "alt", "cat": "crypto", "binance": "ENJUSDT"},
+    "THE-USD":      {"name": "Thena",      "tier": "alt", "cat": "crypto", "binance": "THEUSDT", "yf_skip": True},
+    "HOT-USD":      {"name": "Holo",       "tier": "alt", "cat": "crypto", "binance": "HOTUSDT"},
+    "SAHARA-USD":   {"name": "Sahara AI",  "tier": "alt", "cat": "crypto", "binance": "SAHARAUSDT", "yf_skip": True},
+    "BARD-USD":     {"name": "Bard",       "tier": "alt", "cat": "crypto", "binance": "BARDUSDT", "yf_skip": True},
+    "ANKR-USD":     {"name": "Ankr",       "tier": "alt", "cat": "crypto", "binance": "ANKRUSDT"},
 }
 
 # -- Forex (yfinance tickers) --
