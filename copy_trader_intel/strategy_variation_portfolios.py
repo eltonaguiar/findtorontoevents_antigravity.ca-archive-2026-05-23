@@ -510,8 +510,12 @@ def run():
     trader_map = _build_trader_map(qualified)
 
     # Load existing state
-    state = load_json(VARIATIONS_FILE) or {"updated_at": now_str, "traders": {}}
-    forward_test = load_json(FORWARD_TEST_FILE) or {"updated_at": now_str, "trades": []}
+    state = load_json(VARIATIONS_FILE) or {}
+    if "traders" not in state:
+        state = {"updated_at": now_str, "traders": {}}
+    forward_test = load_json(FORWARD_TEST_FILE) or {}
+    if "trades" not in forward_test:
+        forward_test = {"updated_at": now_str, "trades": []}
 
     # Group picks by trader address
     picks_by_trader = {}
