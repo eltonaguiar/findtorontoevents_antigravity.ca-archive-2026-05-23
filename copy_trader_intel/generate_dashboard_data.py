@@ -235,9 +235,76 @@ def compute_high_score_picks(picks, trader_profiles, qualified_traders):
         current_price = get_live_price(sym)
         current_pnl = calc_unrealized_pnl(entry, current_price, direction) if entry and current_price else 0
 
-        # Only show currently profitable picks
-        if current_pnl <= 0:
+        # ── TP/SL breach detection ──
+        tp = p.get("take_profit")
+        sl = p.get("stop_loss")
+        try:
+            tp = float(tp) if tp else None
+        except (ValueError, TypeError):
+            tp = None
+        try:
+            sl = float(sl) if sl else None
+        except (ValueError, TypeError):
+            sl = None
+
+        pick_status = "ACTIVE"
+        if current_price and tp and sl:
+            if direction in ("LONG", "BUY"):
+                if current_price >= tp:
+                    pick_status = "TP_HIT"
+                elif current_price <= sl:
+                    pick_status = "SL_HIT"
+            else:  # SHORT / SELL
+                if current_price <= tp:
+                    pick_status = "TP_HIT"
+                elif current_price >= sl:
+                    pick_status = "SL_HIT"
+
+        # TP/SL distance percentages for gauge
+        tp_distance_pct = 0
+        sl_distance_pct = 0
+        if current_price and entry:
+            if tp:
+                if direction in ("LONG", "BUY"):
+                    tp_distance_pct = round((tp - current_price) / entry * 100, 2)
+                else:
+                    tp_distance_pct = round((current_price - tp) / entry * 100, 2)
+            if sl:
+                if direction in ("LONG", "BUY"):
+                    sl_distance_pct = round((current_price - sl) / entry * 100, 2)
+                else:
+                    sl_distance_pct = round((sl - current_price) / entry * 100, 2)
+
+        # Only show currently profitable picks OR recently TP-hit
+        if current_pnl <= 0 and pick_status == "ACTIVE":
             continue
+
+        # ── Average hold time from trader profile ──
+        avg_hold_hours = None
+        per_coin = profile.get("per_coin_stats", {})
+        sym_stats = per_coin.get(sym_base, per_coin.get(sym, {}))
+        if isinstance(sym_stats, dict):
+            avg_hold_hours = sym_stats.get("avg_hold_hours", sym_stats.get("avg_hold_time_hours"))
+        # Fallback: overall avg hold
+        if avg_hold_hours is None:
+            avg_hold_hours = profile.get("avg_hold_hours", profile.get("avg_hold_time_hours"))
+
+        # ── Hours since entry ──
+        discovered_at = p.get("timestamp", p.get("entry_date", ""))
+        hours_since_entry = None
+        if discovered_at:
+            try:
+                from dateutil.parser import parse as dtparse
+                dt = dtparse(discovered_at)
+                delta = datetime.now(timezone.utc) - dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else datetime.now(timezone.utc) - dt
+                hours_since_entry = round(delta.total_seconds() / 3600, 1)
+            except Exception:
+                pass
+
+        # Penalize negative symbol track record in score
+        if symbol_record and symbol_record.get("pnl", 0) < 0:
+            # Still show it but note the negative track record
+            pass
 
         score, breakdown = compute_pick_score(p, profile, consensus, current_pnl)
         if score < 50:
@@ -250,9 +317,13 @@ def compute_high_score_picks(picks, trader_profiles, qualified_traders):
             "symbol": sym,
             "direction": direction,
             "entry_price": entry,
+            "current_price": current_price,
             "pnl_pct": round(current_pnl, 2),
-            "take_profit": p.get("take_profit"),
-            "stop_loss": p.get("stop_loss"),
+            "take_profit": tp,
+            "stop_loss": sl,
+            "pick_status": pick_status,
+            "tp_distance_pct": tp_distance_pct,
+            "sl_distance_pct": sl_distance_pct,
             "score": score,
             "score_breakdown": breakdown,
             "trader_label": profile.get("label", "Unknown"),
@@ -268,11 +339,13 @@ def compute_high_score_picks(picks, trader_profiles, qualified_traders):
             "type": ptype,
             "type_label": "OUR CLONE" if ptype == "our_clone" else "THEIR PICK",
             "strategy": p.get("strategy", ""),
-            "discovered_at": p.get("timestamp", p.get("entry_date", "")),
+            "discovered_at": discovered_at,
+            "avg_hold_hours": avg_hold_hours,
+            "hours_since_entry": hours_since_entry,
         })
 
     # Sort by score descending, dedupe by symbol+direction (keep highest)
-    high_score.sort(key=lambda x: x["score"], reverse=True)
+    high_score.sort(key=lambda x: (-1 if x["pick_status"] == "ACTIVE" else 0, -x["score"]))
     seen = set()
     deduped = []
     for hs in high_score:

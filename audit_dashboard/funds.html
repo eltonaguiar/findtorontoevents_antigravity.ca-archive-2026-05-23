@@ -2290,52 +2290,126 @@ function renderCopyTrader() {
   const highScorePicks = _ctData?.high_score_picks || [];
   let hsHtml = '';
   if (highScorePicks.length > 0) {
+    // Separate active vs resolved
+    const activePicks = highScorePicks.filter(h => !h.pick_status || h.pick_status === 'ACTIVE');
+    const resolvedPicks = highScorePicks.filter(h => h.pick_status === 'TP_HIT' || h.pick_status === 'SL_HIT');
+
     hsHtml += '<div style="margin-bottom:20px;padding:20px;background:linear-gradient(135deg,rgba(168,85,247,0.08),rgba(234,179,8,0.06));border:1px solid rgba(234,179,8,0.3);border-radius:14px;">';
-    hsHtml += '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">';
+    hsHtml += '<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap;">';
     hsHtml += '<span style="font-size:20px;">🔥</span>';
     hsHtml += '<h4 style="font-size:16px;font-weight:700;color:#eab308;margin:0;">High-Score Picks</h4>';
-    hsHtml += '<span style="background:#eab308;color:#000;font-size:9px;font-weight:700;padding:2px 8px;border-radius:6px;">PROVEN EDGE</span>';
+    hsHtml += '<span style="background:#eab308;color:#000;font-size:9px;font-weight:700;padding:2px 8px;border-radius:6px;">TRADE IDEAS</span>';
+    hsHtml += `<span style="font-size:10px;color:var(--text-dim);margin-left:auto;">${activePicks.length} active · ${resolvedPicks.length} resolved</span>`;
+    // Active-only filter toggle
+    hsHtml += '<label style="display:flex;align-items:center;gap:4px;font-size:10px;color:var(--text-dim);cursor:pointer;margin-left:8px;">';
+    hsHtml += '<input type="checkbox" id="hs-active-filter" checked onchange="toggleHsFilter()" style="accent-color:#eab308;cursor:pointer;">';
+    hsHtml += 'Active only</label>';
     hsHtml += '</div>';
-    hsHtml += '<p style="font-size:11px;color:var(--text-dim);margin:0 0 16px 0;">Top-rated picks from verified traders with &gt;60% win rate on this specific symbol. Only currently profitable positions shown.</p>';
-    hsHtml += '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;">';
+    hsHtml += '<p style="font-size:11px;color:var(--text-dim);margin:4px 0 14px 0;max-width:700px;">Picks from verified copy traders with &gt;60% win rate on this specific coin. Prices refresh live. Green gauge = distance to Take Profit, Red = distance to Stop Loss.</p>';
+    hsHtml += '<div id="hs-cards" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;">';
+
     for (const hs of highScorePicks) {
+      const status = hs.pick_status || 'ACTIVE';
+      const isActive = status === 'ACTIVE';
+      const isTPHit = status === 'TP_HIT';
+      const isSLHit = status === 'SL_HIT';
       const scoreBadgeColor = hs.score >= 80 ? '#eab308' : hs.score >= 65 ? '#22c55e' : '#3b82f6';
       const scoreBg = hs.score >= 80 ? 'rgba(234,179,8,0.15)' : hs.score >= 65 ? 'rgba(34,197,94,0.15)' : 'rgba(59,130,246,0.15)';
       const dirColor = (hs.direction === 'LONG' || hs.direction === 'BUY') ? 'var(--green)' : 'var(--red)';
       const pnlColor = hs.pnl_pct > 0 ? 'var(--green)' : 'var(--red)';
-      const tpStr = hs.take_profit ? (typeof hs.take_profit === 'number' ? hs.take_profit.toFixed(2) : hs.take_profit) : '--';
-      const slStr = hs.stop_loss ? (typeof hs.stop_loss === 'number' ? hs.stop_loss.toFixed(2) : hs.stop_loss) : '--';
+      const tpVal = typeof hs.take_profit === 'number' ? hs.take_profit : null;
+      const slVal = typeof hs.stop_loss === 'number' ? hs.stop_loss : null;
+      const tpStr = tpVal ? tpVal.toFixed(2) : '--';
+      const slStr = slVal ? slVal.toFixed(2) : '--';
+      const curPrice = hs.current_price || 0;
+
       const typeTag = hs.type_label === 'OUR CLONE'
         ? '<span style="background:rgba(6,182,212,0.15);color:#06b6d4;font-size:8px;padding:1px 5px;border-radius:4px;">OUR CLONE</span>'
         : '<span style="background:rgba(34,197,94,0.15);color:#22c55e;font-size:8px;padding:1px 5px;border-radius:4px;">THEIR PICK</span>';
-      // Build consensus tooltip with trader names
-      let consensusTooltip = '';
+
+      // Status badge
+      let statusBadge = '';
+      if (isTPHit) statusBadge = '<span style="background:rgba(34,197,94,0.2);color:#22c55e;font-size:8px;font-weight:700;padding:2px 6px;border-radius:4px;">✅ TP HIT</span>';
+      else if (isSLHit) statusBadge = '<span style="background:rgba(239,68,68,0.2);color:#ef4444;font-size:8px;font-weight:700;padding:2px 6px;border-radius:4px;">❌ SL HIT</span>';
+      else statusBadge = '<span style="background:rgba(34,197,94,0.15);color:#22c55e;font-size:8px;font-weight:700;padding:2px 6px;border-radius:4px;animation:pulse 2s infinite;">🟢 ACTIVE</span>';
+
+      // Consensus tooltip
       let consensusStr = '';
       if (hs.consensus_count > 1) {
         const traderNames = (hs.consensus_traders || []).join(', ') || `${hs.consensus_count} traders`;
-        consensusTooltip = `CONSENSUS: ${hs.consensus_count} different traders all have ${hs.direction} positions on ${hs.symbol} right now.\n\nTraders: ${traderNames}\n\nThis is NOT a win streak — it means multiple verified traders independently agree on this direction.`;
+        const consensusTooltip = `${hs.consensus_count} verified traders independently have ${hs.direction} on ${hs.symbol} right now:\n${traderNames}`;
         consensusStr = `<span style="color:#f59e0b;font-size:10px;cursor:help;border-bottom:1px dotted #f59e0b;" title="${consensusTooltip.replace(/"/g, '&quot;')}">🔥 ${hs.consensus_count} traders agree</span>`;
       }
 
-      hsHtml += `<div style="background:var(--card-bg);border:1px solid var(--border);border-radius:10px;padding:14px;position:relative;">`;
-      // Score badge with actual breakdown
+      // TP/SL gauge bar: shows where current price sits between SL and TP
+      let gaugeHtml = '';
+      if (tpVal && slVal && curPrice) {
+        const range = Math.abs(tpVal - slVal);
+        let progress = 0;
+        if (range > 0) {
+          if (hs.direction === 'LONG' || hs.direction === 'BUY') {
+            progress = Math.max(0, Math.min(100, (curPrice - slVal) / range * 100));
+          } else {
+            progress = Math.max(0, Math.min(100, (slVal - curPrice) / (slVal - tpVal) * 100));
+          }
+        }
+        const tpDist = hs.tp_distance_pct || 0;
+        const slDist = hs.sl_distance_pct || 0;
+        const gaugeColor = progress > 70 ? '#22c55e' : progress > 40 ? '#eab308' : '#ef4444';
+        gaugeHtml += `<div style="margin:8px 0;" title="Price gauge: SL ← Current Price → TP">`;
+        gaugeHtml += `<div style="display:flex;justify-content:space-between;font-size:8px;color:var(--text-dim);margin-bottom:2px;">`;
+        gaugeHtml += `<span style="color:#ef4444;">SL ${slStr} (${slDist > 0 ? slDist.toFixed(1) + '% away' : 'breached'})</span>`;
+        gaugeHtml += `<span style="color:#22c55e;">TP ${tpStr} (${tpDist > 0 ? tpDist.toFixed(1) + '% away' : 'hit!'})</span>`;
+        gaugeHtml += `</div>`;
+        gaugeHtml += `<div style="height:6px;background:linear-gradient(90deg,#ef4444 0%,#ef4444 20%,rgba(255,255,255,0.1) 20%,rgba(255,255,255,0.1) 80%,#22c55e 80%,#22c55e 100%);border-radius:3px;position:relative;overflow:visible;">`;
+        gaugeHtml += `<div style="position:absolute;left:${progress}%;top:-3px;width:3px;height:12px;background:#fff;border-radius:2px;transform:translateX(-50%);box-shadow:0 0 4px rgba(255,255,255,0.5);" title="Current: $${curPrice.toLocaleString()}"></div>`;
+        gaugeHtml += `</div></div>`;
+      }
+
+      // Hold time display
+      let holdTimeStr = '';
+      if (hs.hours_since_entry != null) {
+        const h = hs.hours_since_entry;
+        holdTimeStr = h < 1 ? `${Math.round(h*60)}m` : h < 24 ? `${h.toFixed(1)}h` : `${(h/24).toFixed(1)}d`;
+      }
+      let avgHoldStr = '';
+      if (hs.avg_hold_hours != null) {
+        const ah = hs.avg_hold_hours;
+        avgHoldStr = ah < 1 ? `~${Math.round(ah*60)}m` : ah < 24 ? `~${ah.toFixed(0)}h` : `~${(ah/24).toFixed(1)}d`;
+      }
+
+      // Card opacity for resolved picks
+      const cardOpacity = isActive ? '1' : '0.65';
+      const cardBorder = isTPHit ? '1px solid rgba(34,197,94,0.4)' : isSLHit ? '1px solid rgba(239,68,68,0.4)' : '1px solid var(--border)';
+
+      hsHtml += `<div class="hs-card" data-status="${status}" style="background:var(--card-bg);border:${cardBorder};border-radius:10px;padding:14px;position:relative;opacity:${cardOpacity};${!isActive ? 'display:none;' : ''}">`;
+      // Score badge
       const sb = hs.score_breakdown || {};
       const sbTitle = `Score Breakdown (${Math.round(hs.score)}/100):\n• Win Rate: ${sb.wr_pts || 0}/30\n• Profit Factor: ${sb.pf_pts || 0}/15\n• Symbol Edge: ${sb.symbol_pts || 0}/20\n• Current PnL: ${sb.pnl_pts || 0}/15\n• Consensus: ${sb.consensus_pts || 0}/10\n• Activity: ${sb.activity_pts || 0}/10`;
       hsHtml += `<div style="position:absolute;top:10px;right:10px;background:${scoreBg};border:1px solid ${scoreBadgeColor};color:${scoreBadgeColor};font-size:18px;font-weight:800;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:help;" title="${sbTitle}">${Math.round(hs.score)}</div>`;
-      // Symbol + Direction
-      hsHtml += `<div style="font-size:15px;font-weight:700;margin-bottom:4px;">${hs.symbol} <span style="color:${dirColor};font-size:12px;">${hs.direction}</span> ${typeTag}</div>`;
-      // Consensus on separate line if present
-      if (consensusStr) {
-        hsHtml += `<div style="margin-bottom:6px;">${consensusStr}</div>`;
-      }
-      // Entry / TP / SL
-      hsHtml += `<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin:8px 0;">`;
-      hsHtml += `<div style="font-size:9px;color:var(--text-dim);">ENTRY<br><span style="color:var(--text);font-size:11px;">${hs.entry_price}</span></div>`;
-      hsHtml += `<div style="font-size:9px;color:var(--text-dim);">TP<br><span style="color:#22c55e;font-size:11px;">${tpStr}</span></div>`;
-      hsHtml += `<div style="font-size:9px;color:var(--text-dim);">SL<br><span style="color:#ef4444;font-size:11px;">${slStr}</span></div>`;
+      // Symbol + Direction + Status
+      hsHtml += `<div style="font-size:15px;font-weight:700;margin-bottom:4px;">${hs.symbol.replace('USDT','')} <span style="color:${dirColor};font-size:12px;">${hs.direction}</span> ${typeTag} ${statusBadge}</div>`;
+      if (consensusStr) hsHtml += `<div style="margin-bottom:4px;">${consensusStr}</div>`;
+      // Current price prominent
+      hsHtml += `<div style="display:flex;align-items:baseline;gap:8px;margin:6px 0;">`;
+      hsHtml += `<span class="ct-live-price" data-symbol="${hs.symbol}" style="font-size:20px;font-weight:700;color:var(--text);">$${curPrice ? curPrice.toLocaleString(undefined,{maximumFractionDigits:4}) : '...'}</span>`;
+      hsHtml += `<span style="font-size:16px;font-weight:700;color:${pnlColor};">${hs.pnl_pct > 0 ? '+' : ''}${hs.pnl_pct.toFixed(2)}%</span>`;
       hsHtml += `</div>`;
-      // PnL
-      hsHtml += `<div style="font-size:22px;font-weight:700;color:${pnlColor};margin:4px 0;">${hs.pnl_pct > 0 ? '+' : ''}${hs.pnl_pct.toFixed(2)}%</div>`;
+      // TP/SL gauge
+      hsHtml += gaugeHtml;
+      // Entry / TP / SL row
+      hsHtml += `<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin:6px 0;">`;
+      hsHtml += `<div style="font-size:9px;color:var(--text-dim);">ENTRY<br><span style="color:var(--text);font-size:11px;">$${hs.entry_price ? Number(hs.entry_price).toLocaleString(undefined,{maximumFractionDigits:4}) : '--'}</span></div>`;
+      hsHtml += `<div style="font-size:9px;color:var(--text-dim);">TP<br><span style="color:#22c55e;font-size:11px;">$${tpStr}</span></div>`;
+      hsHtml += `<div style="font-size:9px;color:var(--text-dim);">SL<br><span style="color:#ef4444;font-size:11px;">$${slStr}</span></div>`;
+      hsHtml += `</div>`;
+      // Hold time row
+      if (holdTimeStr || avgHoldStr) {
+        hsHtml += `<div style="display:flex;gap:12px;font-size:9px;color:var(--text-dim);margin:4px 0;padding:4px 0;border-top:1px dashed var(--border);">`;
+        if (holdTimeStr) hsHtml += `<span>⏱ Open: <b style="color:var(--text);">${holdTimeStr}</b></span>`;
+        if (avgHoldStr) hsHtml += `<span title="This trader's typical hold time for ${hs.symbol.replace('USDT','')}">📊 Trader avg hold: <b style="color:var(--text);">${avgHoldStr}</b></span>`;
+        hsHtml += `</div>`;
+      }
       // Score breakdown mini-bars
       const barData = [
         {label:'WR', pts: sb.wr_pts||0, max:30, color:'#22c55e'},
@@ -2345,7 +2419,7 @@ function renderCopyTrader() {
         {label:'Agree', pts: sb.consensus_pts||0, max:10, color:'#f59e0b'},
         {label:'Vol', pts: sb.activity_pts||0, max:10, color:'#06b6d4'},
       ];
-      hsHtml += `<div style="display:grid;grid-template-columns:repeat(6,1fr);gap:3px;margin:6px 0;padding:6px 0;border-top:1px dashed var(--border);">`;
+      hsHtml += `<div style="display:grid;grid-template-columns:repeat(6,1fr);gap:3px;margin:4px 0;padding:4px 0;border-top:1px dashed var(--border);">`;
       for (const b of barData) {
         const pct = Math.round(b.pts / b.max * 100);
         hsHtml += `<div style="text-align:center;" title="${b.label}: ${b.pts}/${b.max} pts">`;
@@ -2355,19 +2429,19 @@ function renderCopyTrader() {
         hsHtml += `</div>`;
       }
       hsHtml += `</div>`;
-      // Symbol track record
+      // Trader's symbol-specific history (clearer label)
       const sr = hs.symbol_record;
       if (sr) {
         const srPnlColor = sr.pnl > 0 ? '#22c55e' : '#ef4444';
-        hsHtml += `<div style="font-size:9px;color:var(--text-dim);padding:4px 0;" title="This trader's historical performance on ${sr.coin}: ${sr.trades} completed trades with $${Number(sr.pnl).toLocaleString()} total PnL">📊 <b>${sr.coin}</b> track record: <span style="color:var(--text);">${sr.trades} trades</span> → <span style="color:${srPnlColor};">$${Number(sr.pnl).toLocaleString()}</span> PnL</div>`;
+        const srLabel = hs.symbol.replace('USDT','');
+        hsHtml += `<div style="font-size:9px;color:var(--text-dim);padding:4px 0;" title="${hs.trader_label}'s complete trading history on ${srLabel}: ${sr.trades} closed trades, total realized PnL $${Number(sr.pnl).toLocaleString()}">📊 <b>${hs.trader_label}</b>'s ${srLabel} history: <span style="color:var(--text);">${sr.trades} trades</span> → <span style="color:${srPnlColor};">$${Number(sr.pnl).toLocaleString()}</span> realized${sr.pnl < 0 ? ' ⚠️' : ''}</div>`;
       }
-      // Trader info
+      // Trader info (clearer labels)
       hsHtml += `<div style="font-size:10px;color:var(--text-dim);margin-top:4px;padding-top:4px;border-top:1px solid var(--border);">`;
       hsHtml += `<span style="font-weight:600;color:var(--text);">${hs.trader_label}</span> `;
-      hsHtml += `<span style="color:#22c55e;" title="${hs.trader_wins || 0} wins / ${hs.trader_losses || 0} losses">WR:${hs.trader_wr}%</span> `;
+      hsHtml += `<span style="color:#22c55e;" title="${hs.trader_wins || 0} wins / ${hs.trader_losses || 0} losses (all coins)">WR:${hs.trader_wr}%</span> `;
       hsHtml += `<span style="color:#a855f7;">PF:${hs.trader_pf}</span> `;
-      hsHtml += `<span style="color:var(--text-dim);">${hs.trader_trades} trades</span> `;
-      hsHtml += `<span style="color:#eab308;">$${Number(hs.trader_pnl).toLocaleString()} PnL</span>`;
+      hsHtml += `<span style="color:var(--text-dim);">across ${hs.trader_trades} trades</span>`;
       hsHtml += `</div>`;
       // Discovered timestamp
       if (hs.discovered_at) {
@@ -2542,38 +2616,52 @@ function renderCopyTrader() {
 
   // ========== REVERSE ENGINEERED VERSIONS ==========
   const revEng = _ctData?.reverse_engineered || {};
-  const revPicks = revEng.picks || [];
+  let revPicks = (revEng.picks || []).slice();
+  // Sort by PnL descending (most profitable first)
+  revPicks.sort((a, b) => {
+    const aPnl = parseFloat(((a.notes||'').match(/PnL:([+-]?\d+\.?\d*)%/)||[])[1] || '0');
+    const bPnl = parseFloat(((b.notes||'').match(/PnL:([+-]?\d+\.?\d*)%/)||[])[1] || '0');
+    return bPnl - aPnl;
+  });
   if (revPicks.length > 0) {
     html += '<div style="margin-top:24px;padding:20px;background:linear-gradient(135deg,rgba(6,182,212,0.06),rgba(168,85,247,0.06));border:1px solid rgba(6,182,212,0.25);border-radius:14px;">';
     html += '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">';
     html += '<span style="font-size:18px;">🧬</span>';
     html += '<h4 style="font-size:16px;font-weight:700;color:#06b6d4;margin:0;">Reverse Engineered Versions</h4>';
     html += '<span style="background:#06b6d4;color:#000;font-size:9px;font-weight:700;padding:2px 8px;border-radius:6px;">CLONE PORTFOLIO</span>';
+    html += '<span style="font-size:9px;color:var(--text-dim);margin-left:auto;">Sorted by unrealized PnL</span>';
     html += '</div>';
-    html += `<p style="font-size:11px;color:var(--text-dim);margin:0 0 10px 0;">Our attempt to replicate proven trader strategies. Confidence scores are capped at 50 until track record is established.</p>`;
+    html += `<p style="font-size:11px;color:var(--text-dim);margin:0 0 10px 0;">Our attempt to replicate proven trader strategies. Current prices update in real-time. Sorted by unrealized P&L performance.</p>`;
     html += `<div style="display:flex;gap:20px;margin-bottom:16px;">`;
     html += `<div style="text-align:center;"><span style="font-size:22px;font-weight:700;color:#06b6d4;">${revEng.total_clones || 0}</span><div style="font-size:9px;color:var(--text-dim);">CLONES</div></div>`;
     html += `<div style="text-align:center;"><span style="font-size:22px;font-weight:700;color:var(--green);">${revEng.profitable || 0}</span><div style="font-size:9px;color:var(--text-dim);">PROFITABLE</div></div>`;
     html += `<div style="text-align:center;"><span style="font-size:22px;font-weight:700;color:${(revEng.win_rate||0) >= 50 ? 'var(--green)' : 'var(--red)'};">${revEng.win_rate || 0}%</span><div style="font-size:9px;color:var(--text-dim);">WIN RATE</div></div>`;
     html += `</div>`;
-    html += '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;max-height:400px;overflow-y:auto;">';
+    html += '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;max-height:450px;overflow-y:auto;">';
     for (const rp of revPicks) {
       const dirColor = (rp.direction === 'LONG' || rp.direction === 'BUY') ? 'var(--green)' : 'var(--red)';
-      const pnlMatch = (rp.notes || '').match(/PnL:([+-]?\d+\.\d+)%/);
+      const pnlMatch = (rp.notes || '').match(/PnL:([+-]?\d+\.?\d*)%/);
       const pnlVal = pnlMatch ? parseFloat(pnlMatch[1]) : 0;
       const pnlColor = pnlVal > 0 ? 'var(--green)' : 'var(--red)';
       const confColor = rp.confidence >= 45 ? '#06b6d4' : rp.confidence >= 35 ? '#3b82f6' : 'var(--text-dim)';
-      const tpStr = rp.take_profit ? (typeof rp.take_profit === 'number' ? rp.take_profit.toFixed(2) : rp.take_profit) : '--';
-      const slStr = rp.stop_loss ? (typeof rp.stop_loss === 'number' ? rp.stop_loss.toFixed(2) : rp.stop_loss) : '--';
+      const tpVal = typeof rp.take_profit === 'number' ? rp.take_profit : null;
+      const slVal = typeof rp.stop_loss === 'number' ? rp.stop_loss : null;
+      const tpStr = tpVal ? tpVal.toFixed(2) : '--';
+      const slStr = slVal ? slVal.toFixed(2) : '--';
       const strat = (rp.strategy || '').replace('clone_hl_copy_','').replace('clone_hl_','');
+      const sym = rp.symbol || '';
       html += `<div style="background:var(--card-bg);border:1px solid var(--border);border-radius:8px;padding:10px;position:relative;">`;
       html += `<div style="position:absolute;top:8px;right:8px;background:rgba(6,182,212,0.12);border:1px solid ${confColor};color:${confColor};font-size:13px;font-weight:700;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;" title="Clone confidence (capped at 50 until proven)">${Math.round(rp.confidence)}</div>`;
-      html += `<div style="font-size:13px;font-weight:600;">${rp.symbol} <span style="color:${dirColor};font-size:11px;">${rp.direction}</span></div>`;
-      html += `<div style="font-size:18px;font-weight:700;color:${pnlColor};margin:4px 0;">${pnlVal > 0 ? '+' : ''}${pnlVal.toFixed(2)}%</div>`;
+      html += `<div style="font-size:13px;font-weight:600;">${sym.replace('USDT','')} <span style="color:${dirColor};font-size:11px;">${rp.direction}</span></div>`;
+      // Current price + PnL
+      html += `<div style="display:flex;align-items:baseline;gap:6px;margin:4px 0;">`;
+      html += `<span class="ct-live-price" data-symbol="${sym}" style="font-size:16px;font-weight:700;color:var(--text);">...</span>`;
+      html += `<span style="font-size:14px;font-weight:700;color:${pnlColor};">${pnlVal > 0 ? '+' : ''}${pnlVal.toFixed(2)}%</span>`;
+      html += `</div>`;
       html += `<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:2px;font-size:9px;color:var(--text-dim);">`;
-      html += `<div>ENTRY<br><span style="color:var(--text);">${rp.entry_price}</span></div>`;
-      html += `<div>TP<br><span style="color:#22c55e;">${tpStr}</span></div>`;
-      html += `<div>SL<br><span style="color:#ef4444;">${slStr}</span></div>`;
+      html += `<div>ENTRY<br><span style="color:var(--text);">$${rp.entry_price}</span></div>`;
+      html += `<div>TP<br><span style="color:#22c55e;">$${tpStr}</span></div>`;
+      html += `<div>SL<br><span style="color:#ef4444;">$${slStr}</span></div>`;
       html += `</div>`;
       html += `<div style="font-size:9px;color:var(--text-dim);margin-top:4px;">from: ${strat}</div>`;
       html += `</div>`;
@@ -2709,7 +2797,54 @@ function renderCopyTrader() {
   }
 }
 
+// ── Active-only filter for High-Score Picks ──
+function toggleHsFilter() {
+  const cb = document.getElementById('hs-active-filter');
+  const cards = document.querySelectorAll('.hs-card');
+  for (const card of cards) {
+    if (cb && cb.checked) {
+      card.style.display = card.dataset.status === 'ACTIVE' ? '' : 'none';
+    } else {
+      card.style.display = '';
+    }
+  }
+}
+
+// ── Client-side real-time price refresh from Binance ──
+async function refreshCTLivePrices() {
+  const priceEls = document.querySelectorAll('.ct-live-price');
+  if (!priceEls.length) return;
+  const symbols = [...new Set([...priceEls].map(el => el.dataset.symbol).filter(Boolean))];
+  if (!symbols.length) return;
+  try {
+    const syms = symbols.map(s => `"${s}"`).join(',');
+    const r = await fetch(`https://data-api.binance.vision/api/v3/ticker/price?symbols=[${syms}]`);
+    if (!r.ok) return;
+    const data = await r.json();
+    const priceMap = {};
+    for (const t of data) priceMap[t.symbol] = parseFloat(t.price);
+    for (const el of priceEls) {
+      const sym = el.dataset.symbol;
+      if (priceMap[sym]) {
+        const p = priceMap[sym];
+        el.textContent = '$' + p.toLocaleString(undefined, {maximumFractionDigits: sym.includes('BTC') ? 2 : 4});
+        el.style.color = 'var(--text)';
+      }
+    }
+  } catch (e) {
+    console.warn('CT price refresh failed:', e);
+  }
+}
+// Auto-refresh prices every 30s when CT tab is visible
+setInterval(() => {
+  const ctTab = document.getElementById('tab-copytrader');
+  if (ctTab && ctTab.style.display !== 'none') refreshCTLivePrices();
+}, 30000);
+
 </script>
+<style>
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.6} }
+</style>
 <div style="position:fixed;bottom:0;left:0;right:0;background:rgba(10,10,18,0.95);border-top:1px solid #2a2a4a;padding:6px 16px;font-size:11px;color:#888;text-align:center;z-index:9999;backdrop-filter:blur(4px);">
   <strong style="color:#f59e0b;">Disclaimer:</strong> This is <strong>NOT financial advice</strong>. All trading signals, picks, scores, and analysis are for <strong>educational and research purposes only</strong>. Past performance does not guarantee future results. Trading cryptocurrencies involves substantial risk of loss. Always do your own research (DYOR) before making any investment decisions.
 </div>
