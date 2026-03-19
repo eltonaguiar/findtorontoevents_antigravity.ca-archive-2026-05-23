@@ -8321,7 +8321,7 @@ init();
       html += `<div style="font-size:11px;color:#64748b;margin-bottom:6px">Per-system signals for ${p.symbol}:</div>`;
       html += `<table style="width:100%;font-size:11px;border-collapse:collapse">
         <thead><tr style="color:#64748b;border-bottom:1px solid #1e293b">
-          <th style="text-align:left;padding:4px">System</th><th>Tier</th><th>Dir</th><th>Entry</th><th>Conf</th><th>Strategy</th><th title="Strategy-specific forward-tested trade count (not system-wide)">Strat Trades</th><th title="Strategy-specific forward win rate (not system-wide). Based on closed trades for THIS strategy.">Strat WR</th>
+          <th style="text-align:left;padding:4px">System</th><th>Tier</th><th>Dir</th><th>Entry</th><th>Conf</th><th>Strategy</th><th title="Strategy-specific forward-tested trade count (not system-wide)">Strat Trades</th><th title="Strategy-specific forward win rate (not system-wide). Based on closed trades for THIS strategy.">Strat WR</th><th title="Signal generation time in Eastern Time">Time (EST)</th>
         </tr></thead><tbody>`;
       // Include the current pick's own system first
       const curSys = getSysStats(p.source_system || '');
@@ -8338,6 +8338,7 @@ init();
         <td style="font-size:10px">${stratName}</td>
         <td style="text-align:center">${pStratTrades || '—'}</td>
         <td style="text-align:center">${pStratWrDisplay}</td>
+        <td style="text-align:center;font-size:11px;color:#9ca3af;white-space:nowrap">${toEST(p.created_at || p.timestamp || p.scan_time || p.entry_date)}</td>
       </tr>`;
       allRelated.slice(0, 15).forEach(r => {
         const rDir = (r.direction||'').toUpperCase();
@@ -8356,6 +8357,7 @@ init();
           <td style="font-size:10px">${(r.strategy||'').replace(/_/g,' ')}</td>
           <td style="text-align:center">${rStratTrades || '—'}</td>
           <td style="text-align:center">${rStratWrDisplay}</td>
+          <td style="text-align:center;font-size:11px;color:#9ca3af;white-space:nowrap">${toEST(r.created_at || r.timestamp || r.scan_time || r.entry_date)}</td>
         </tr>`;
       });
       html += `</tbody></table>`;
