@@ -439,9 +439,18 @@ def compute_elite_score(
     score += lev_pts
 
     # =========================================================================
-    # 6. Volume confirmation (0 points) — removed, near-useless per audit
+    # 6. Volume confirmation (0-3 points) — restored with simple threshold
     # =========================================================================
-    breakdown["volume"] = 0
+    vol_pts = 0
+    vr = float(pick.get("volume_ratio", 0) or 0)
+    if vr >= 3.0:
+        vol_pts = 3  # Strong volume surge
+    elif vr >= 1.5:
+        vol_pts = 2  # Above average
+    elif vr >= 1.0:
+        vol_pts = 1  # Normal volume
+    breakdown["volume"] = vol_pts
+    score += vol_pts
 
     # =========================================================================
     # 7. Signal quality bonus (0-10 pts) — aggregates new module outputs
