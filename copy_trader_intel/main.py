@@ -139,6 +139,62 @@ def run_dex_scraper() -> list:
         return []
 
 
+def run_binance_scraper() -> list:
+    """Run Binance futures smart money scraper, return list of picks."""
+    try:
+        from binance_scraper import scan_binance_traders, save_binance_results
+        profiles, picks = scan_binance_traders(max_symbols=30)
+        save_binance_results(profiles, picks)
+        return picks
+    except Exception as e:
+        print(f"  [ERROR] Binance scraper failed: {e}")
+        import traceback
+        traceback.print_exc()
+        return []
+
+
+def run_coinglass_scraper() -> list:
+    """Run CoinGlass top trader sentiment scraper, return list of picks."""
+    try:
+        from coinglass_scraper import scan_coinglass, save_coinglass_results
+        profiles, picks = scan_coinglass()
+        save_coinglass_results(profiles, picks)
+        return picks
+    except Exception as e:
+        print(f"  [ERROR] CoinGlass scraper failed: {e}")
+        import traceback
+        traceback.print_exc()
+        return []
+
+
+def run_okx_futures_scraper() -> list:
+    """Run OKX Futures Leaderboard sentiment scraper, return list of picks."""
+    try:
+        from okx_futures_scraper import scan_okx_futures, save_okx_futures_results
+        analyses, picks = scan_okx_futures()
+        save_okx_futures_results(analyses, picks)
+        return picks
+    except Exception as e:
+        print(f"  [ERROR] OKX Futures scraper failed: {e}")
+        import traceback
+        traceback.print_exc()
+        return []
+
+
+def run_htx_scraper() -> list:
+    """Run HTX (Huobi) Elite Trader sentiment scraper, return list of picks."""
+    try:
+        from htx_scraper import scan_htx_elite, save_htx_results
+        analyses, picks = scan_htx_elite()
+        save_htx_results(analyses, picks)
+        return picks
+    except Exception as e:
+        print(f"  [ERROR] HTX scraper failed: {e}")
+        import traceback
+        traceback.print_exc()
+        return []
+
+
 def deduplicate_picks(all_picks: list) -> list:
     """
     Deduplicate picks by symbol+direction.
@@ -242,7 +298,7 @@ def main():
     print("=" * 70)
     print("  COPY TRADER INTELLIGENCE v2.0 - MULTI-EXCHANGE SCANNER")
     print(f"  {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}")
-    print(f"  Sources: OKX | Hyperliquid | Bitget | Bybit | BingX | Gate.io | DEX")
+    print(f"  Sources: OKX | OKX-Futures | Hyperliquid | Bitget | Bybit | BingX | Gate.io | Binance | HTX | DEX | CoinGlass")
     print("=" * 70)
 
     # Parse flags
@@ -306,6 +362,14 @@ def main():
             scraper_results["Gate.io"] = len(gate_picks)
             print(f"  Gate.io: {len(gate_picks)} picks")
 
+        # Binance Futures Smart Money
+        if not okx_only and not hl_only:
+            print("\n--- Binance Futures Smart Money ---")
+            bn_picks = run_binance_scraper()
+            all_picks.extend(bn_picks)
+            scraper_results["Binance"] = len(bn_picks)
+            print(f"  Binance: {len(bn_picks)} picks")
+
     # -- DEX Scrapers --
     if not cex_only and not okx_only and not hl_only:
         print("\n--- DEX On-Chain (Copin + dYdX + GMX) ---")
@@ -313,6 +377,30 @@ def main():
         all_picks.extend(dex_picks)
         scraper_results["DEX"] = len(dex_picks)
         print(f"  DEX: {len(dex_picks)} picks")
+
+    # -- OKX Futures Leaderboard Sentiment --
+    if not okx_only and not hl_only:
+        print("\n--- OKX Futures Leaderboard Sentiment ---")
+        okxf_picks = run_okx_futures_scraper()
+        all_picks.extend(okxf_picks)
+        scraper_results["OKX-Futures"] = len(okxf_picks)
+        print(f"  OKX-Futures: {len(okxf_picks)} picks")
+
+    # -- HTX Elite Trader Sentiment --
+    if not okx_only and not hl_only:
+        print("\n--- HTX (Huobi) Elite Sentiment ---")
+        htx_picks = run_htx_scraper()
+        all_picks.extend(htx_picks)
+        scraper_results["HTX"] = len(htx_picks)
+        print(f"  HTX: {len(htx_picks)} picks")
+
+    # -- CoinGlass Sentiment --
+    if not okx_only and not hl_only:
+        print("\n--- CoinGlass Top Trader Sentiment ---")
+        cg_picks = run_coinglass_scraper()
+        all_picks.extend(cg_picks)
+        scraper_results["CoinGlass"] = len(cg_picks)
+        print(f"  CoinGlass: {len(cg_picks)} picks")
 
     if not all_picks:
         print("\n  [WARN] No picks generated from any scraper")
@@ -324,6 +412,14 @@ def main():
     print(f"  Raw picks: {len(all_picks)}")
     deduped = deduplicate_picks(all_picks)
     print(f"  After dedup: {len(deduped)}")
+
+    # Enrich with market context (funding, OI, fear/greed, DVOL, L/S ratios)
+    try:
+        from enrichment_pipeline import run_enrichment
+        print(f"\n--- Market Context Enrichment ---")
+        deduped = run_enrichment(deduped)
+    except Exception as e:
+        print(f"  [WARN] Enrichment failed (picks saved without context): {e}")
 
     # Save
     save_consolidated_picks(deduped)
