@@ -20,6 +20,11 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 import requests
 
+# Fix Windows charmap encoding -- force UTF-8 stdout/stderr
+if sys.platform == "win32":
+    sys.stdout = open(sys.stdout.fileno(), mode='w', encoding='utf-8', closefd=False, errors='replace')
+    sys.stderr = open(sys.stderr.fileno(), mode='w', encoding='utf-8', closefd=False, errors='replace')
+
 # -- Configuration --
 HL_INFO_API = "https://api.hyperliquid.xyz/info"
 HL_LEADERBOARD_API = "https://stats-data.hyperliquid.xyz/Mainnet/leaderboard"
