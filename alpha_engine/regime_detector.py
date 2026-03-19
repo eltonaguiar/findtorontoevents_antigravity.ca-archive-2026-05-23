@@ -1,12 +1,12 @@
-"""Market Regime Detector — classifies current market into regimes.
+"""Market Regime Detector -- classifies current market into regimes.
 
 Regimes:
-  TRENDING_UP    — Strong uptrend (20d ROC > 5%, ADX > 25)
-  TRENDING_DOWN  — Strong downtrend (20d ROC < -5%, ADX > 25)
-  MEAN_REVERTING — Range-bound (ADX < 20, Bollinger %B between 0.2-0.8)
-  HIGH_VOLATILITY — Volatile (ATR/price > 2x 60d avg)
-  LOW_VOLATILITY  — Compressed (ATR/price < 0.5x 60d avg)
-  CRISIS          — Crash mode (drawdown > 15% in 7d, VIX > 30 or F&G < 15)
+  TRENDING_UP    -- Strong uptrend (20d ROC > 5%, ADX > 25)
+  TRENDING_DOWN  -- Strong downtrend (20d ROC < -5%, ADX > 25)
+  MEAN_REVERTING -- Range-bound (ADX < 20, Bollinger %B between 0.2-0.8)
+  HIGH_VOLATILITY -- Volatile (ATR/price > 2x 60d avg)
+  LOW_VOLATILITY  -- Compressed (ATR/price < 0.5x 60d avg)
+  CRISIS          -- Crash mode (drawdown > 15% in 7d, VIX > 30 or F&G < 15)
 """
 import json
 import os
@@ -72,14 +72,14 @@ def detect_regime(btc_prices: list, fear_greed: int = 50) -> dict:
         sub_regimes.append("LOW_VOLATILITY")
 
     # Phase 2 fix: check BOTH 20d and 7d ROC to avoid misclassifying reversals.
-    # If 20d is up but 7d is sharply down, the trend has reversed — call it TRENDING_DOWN.
+    # If 20d is up but 7d is sharply down, the trend has reversed -- call it TRENDING_DOWN.
     # This prevents the Phase 1 bug where market was called TRENDING_UP during a selloff.
     if roc_20d > 0.05 and roc_7d > 0.0 and adx_proxy > 25:
         sub_regimes.append("TRENDING_UP")
     elif roc_20d < -0.05 and adx_proxy > 25:
         sub_regimes.append("TRENDING_DOWN")
     elif roc_20d > 0.05 and roc_7d < -0.02 and adx_proxy > 25:
-        # 20d up but 7d reversing — trend reversal, not continuation
+        # 20d up but 7d reversing -- trend reversal, not continuation
         sub_regimes.append("TRENDING_DOWN")
     elif adx_proxy < 20:
         sub_regimes.append("MEAN_REVERTING")
@@ -129,7 +129,7 @@ def detect_regime(btc_prices: list, fear_greed: int = 50) -> dict:
 # Hurst exponent guidance:
 #   H > 0.6 favors trend-following strategies (momentum, breakout, trend_following)
 #   H < 0.4 favors mean-reversion strategies (mean_reversion, multi_sigma_reversal, autocorrelation_exploiter)
-#   0.4 <= H <= 0.6 is random walk territory — regime-agnostic strategies preferred
+#   0.4 <= H <= 0.6 is random walk territory -- regime-agnostic strategies preferred
 STRATEGY_REGIME_COMPATIBILITY = {
     "mean_reversion": ["MEAN_REVERTING", "HIGH_VOLATILITY", "CRISIS"],
     "multi_sigma_reversal": ["MEAN_REVERTING", "HIGH_VOLATILITY", "CRISIS"],

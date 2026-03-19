@@ -1,14 +1,14 @@
 """
-ALPHA_ENGINE — Regime Filter: ADX + BB + Hurst + Choppiness
+ALPHA_ENGINE -- Regime Filter: ADX + BB + Hurst + Choppiness
 =============================================================
 Classifies current market regime for any symbol as:
-  TRENDING       — ADX>25, Hurst>0.55, low choppiness  → breakout strategies
-  CHOPPY         — ADX<20, Hurst~0.5, high choppiness  → mean-reversion only
-  MEAN_REVERTING — Hurst<0.45, contracting BB           → RSI bounce strategies
+  TRENDING       -- ADX>25, Hurst>0.55, low choppiness  → breakout strategies
+  CHOPPY         -- ADX<20, Hurst~0.5, high choppiness  → mean-reversion only
+  MEAN_REVERTING -- Hurst<0.45, contracting BB           → RSI bounce strategies
 
 Key finding driving this:
-  - Quick trades (<1h) have 14.6% WR — choppy regime kills them
-  - Trades held >3 days have 53.3% WR — trending regime rewards patience
+  - Quick trades (<1h) have 14.6% WR -- choppy regime kills them
+  - Trades held >3 days have 53.3% WR -- trending regime rewards patience
   - 62% of LONGs lose in current choppy conditions
 
 Usage:
@@ -29,7 +29,7 @@ from typing import Optional
 
 logger = logging.getLogger(__name__)
 
-# ── API endpoints with 3+ fallback chain ──────────────────────────────
+# -- API endpoints with 3+ fallback chain ------------------------------
 
 _BINANCE_KLINE_BASES = [
     "https://api.binance.com/api/v3/klines",
@@ -39,7 +39,7 @@ _BINANCE_KLINE_BASES = [
 
 _COINGECKO_BASE = "https://api.coingecko.com/api/v3"
 
-# ── Regime constants ──────────────────────────────────────────────────
+# -- Regime constants --------------------------------------------------
 
 REGIME_TRENDING = "TRENDING"
 REGIME_CHOPPY = "CHOPPY"
@@ -58,7 +58,7 @@ _STRATEGY_REGIME_MAP = {
 }
 
 
-# ── Data fetching ─────────────────────────────────────────────────────
+# -- Data fetching -----------------------------------------------------
 
 def _fetch_json(url: str, timeout: int = 10) -> Optional[list | dict]:
     """Fetch JSON with basic error handling."""
@@ -87,7 +87,7 @@ def _fetch_klines(symbol: str, interval: str = "4h", limit: int = 50) -> Optiona
                 for k in data
             ]
 
-    # CoinGecko fallback — map symbol and interval to CG params
+    # CoinGecko fallback -- map symbol and interval to CG params
     cg_id = _symbol_to_coingecko(symbol)
     if cg_id:
         # CoinGecko market_chart: days param approximation
@@ -119,7 +119,7 @@ def _symbol_to_coingecko(symbol: str) -> Optional[str]:
     return mapping.get(symbol.upper())
 
 
-# ── Technical Indicators (pure numpy-free math) ──────────────────────
+# -- Technical Indicators (pure numpy-free math) ----------------------
 
 def _true_range(highs: list, lows: list, closes: list) -> list:
     """Compute True Range series."""
@@ -312,7 +312,7 @@ def compute_choppiness(highs: list, lows: list, closes: list, period: int = 14) 
     return max(0.0, min(100.0, ci))
 
 
-# ── Regime Classification ─────────────────────────────────────────────
+# -- Regime Classification ---------------------------------------------
 
 def get_regime(symbol: str = "BTCUSDT") -> dict:
     """
@@ -482,14 +482,14 @@ def should_enter(symbol: str, strategy_type: str) -> bool:
     allowed = regime["regime"] in compatible
     if not allowed:
         logger.info(
-            f"REGIME GATE: Blocking {strategy_type} on {symbol} — "
+            f"REGIME GATE: Blocking {strategy_type} on {symbol} -- "
             f"regime={regime['regime']} (confidence={regime['confidence']}), "
             f"compatible regimes={compatible}"
         )
     return allowed
 
 
-# ── Standalone execution ──────────────────────────────────────────────
+# -- Standalone execution ----------------------------------------------
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -497,7 +497,7 @@ if __name__ == "__main__":
     symbols = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
 
     print("=" * 70)
-    print("ALPHA ENGINE — Regime Filter v1.0")
+    print("ALPHA ENGINE -- Regime Filter v1.0")
     print("=" * 70)
 
     for sym in symbols:

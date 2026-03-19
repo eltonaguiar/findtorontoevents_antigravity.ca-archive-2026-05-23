@@ -1,12 +1,12 @@
 """
-ALPHA_ENGINE — Cross-Exchange Arbitrage Engine
+ALPHA_ENGINE -- Cross-Exchange Arbitrage Engine
 ===============================================
 Monitors price differentials and funding-rate spreads across Binance, OKX,
 and Kraken to identify arbitrage opportunities.
 
 Opportunity types:
-  1. Price Arbitrage  — Same asset priced differently across exchanges
-  2. Funding Rate Arb — Divergent perpetual funding rates (carry trade)
+  1. Price Arbitrage  -- Same asset priced differently across exchanges
+  2. Funding Rate Arb -- Divergent perpetual funding rates (carry trade)
 
 Data sources (all FREE, no API keys):
   - Binance spot:    /api/v3/ticker/price
@@ -22,7 +22,7 @@ Execution cost model accounts for:
 
 References:
   - Makarov & Schoar (2020), "Trading and Arbitrage in Cryptocurrency Markets"
-    — JFE: 135(2), pp. 293-319; cross-exchange spreads 1-5% during high vol
+    -- JFE: 135(2), pp. 293-319; cross-exchange spreads 1-5% during high vol
   - Hautsch et al. (2018), Limit Order Book dynamics across venues
 """
 
@@ -70,7 +70,7 @@ _KRAKEN_MAP = {
     "SOLUSDT": "SOLUSDT", "DOGEUSDT": "DOGEUSDT",
     "XRPUSDT": "XRPUSDT", "AVAXUSDT": "AVAXUSDT",
     "ADAUSDT": "ADAUSDT",
-    # BNB not on Kraken — will be skipped
+    # BNB not on Kraken -- will be skipped
 }
 
 # Fee schedule (maker/taker mid-point for retail tier)
@@ -128,7 +128,7 @@ def _smart_round(value: float) -> float:
 
 
 # ---------------------------------------------------------------------------
-# Price fetching — multi-exchange
+# Price fetching -- multi-exchange
 # ---------------------------------------------------------------------------
 
 def _fetch_binance_spot_price(symbol: str) -> Optional[float]:
@@ -200,7 +200,7 @@ def fetch_prices_multi_exchange(symbol: str) -> dict[str, float]:
 
 
 # ---------------------------------------------------------------------------
-# Funding rate fetching — multi-exchange
+# Funding rate fetching -- multi-exchange
 # ---------------------------------------------------------------------------
 
 def _fetch_binance_funding_rate(symbol: str) -> Optional[float]:
@@ -407,7 +407,7 @@ def detect_funding_arb(symbol: str, min_rate_diff: float = 0.0005) -> Optional[d
     if rate_diff < min_rate_diff:
         return None
 
-    # Funding is charged 3x/day (every 8h) — annualize
+    # Funding is charged 3x/day (every 8h) -- annualize
     # Annual yield = rate_diff * 3 * 365
     annualized_yield = rate_diff * 3 * 365
 
@@ -557,7 +557,7 @@ if __name__ == "__main__":
     import sys
 
     syms = sys.argv[1:] if len(sys.argv) > 1 else None
-    print(f"Cross-Exchange Arbitrage Scanner — {_now_iso()}")
+    print(f"Cross-Exchange Arbitrage Scanner -- {_now_iso()}")
     print(f"Scanning: {syms or DEFAULT_SYMBOLS}")
     print("-" * 60)
 
@@ -567,7 +567,7 @@ if __name__ == "__main__":
         print("No arbitrage opportunities found (spreads below thresholds).")
     else:
         for i, pick in enumerate(results, 1):
-            print(f"\n[{i}] {pick['symbol']} — {pick['strategy']}")
+            print(f"\n[{i}] {pick['symbol']} -- {pick['strategy']}")
             print(f"    Direction:  {pick['direction']}")
             print(f"    Confidence: {pick['confidence']}")
             print(f"    Entry:      {pick['entry_price']}")

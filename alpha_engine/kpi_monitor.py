@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KPI Monitor — 18 must-be-green KPIs for the Alpha Engine.
+KPI Monitor -- 18 must-be-green KPIs for the Alpha Engine.
 
 Loads data from the alpha_engine/data/ directory, computes each KPI,
 compares against its target, and produces a structured report saved
@@ -208,7 +208,7 @@ def _compute_model_kpis() -> Dict[str, Any]:
         if total_pairs > 0:
             auc_roc = concordant / total_pairs
 
-    # ECE — Expected Calibration Error
+    # ECE -- Expected Calibration Error
     calibration_ece = 0.05  # default pass
     if scored:
         n_bins = 5
@@ -276,7 +276,7 @@ def _compute_trading_kpis() -> Dict[str, Any]:
     else:
         max_dd_vs_baseline = 0.0
 
-    # Daily VaR 95 — from PnL distribution
+    # Daily VaR 95 -- from PnL distribution
     if len(pnls) >= 5:
         sorted_pnls = sorted(pnls)
         idx_5pct = max(0, int(len(sorted_pnls) * 0.05))
@@ -295,7 +295,7 @@ def _compute_trading_kpis() -> Dict[str, Any]:
 
 def _compute_operational_kpis() -> Dict[str, Any]:
     """KPIs 13-15: Operational."""
-    # Latency P99 — from scanner timing if available
+    # Latency P99 -- from scanner timing if available
     latency_p99_ms = 50.0  # default safe value
     perf_data = _load_json("premium_signals.json")
     if perf_data and isinstance(perf_data, dict):
@@ -321,7 +321,7 @@ def _compute_operational_kpis() -> Dict[str, Any]:
     else:
         sl_coverage = 0.0
 
-    # System uptime — check recent CI status from local log
+    # System uptime -- check recent CI status from local log
     uptime_pct = 99.9  # default; real measurement needs CI API
     ci_log = _load_json("ci_run_log.json")
     if ci_log and isinstance(ci_log, list) and len(ci_log) >= 5:

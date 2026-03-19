@@ -1,5 +1,5 @@
 """
-ALPHA_ENGINE — Justin & J Bravo (ChartPrime) Trading Strategies
+ALPHA_ENGINE -- Justin & J Bravo (ChartPrime) Trading Strategies
 ================================================================
 Based on winning trader Justin's advice and ChartPrime J Bravo Kit methods:
 

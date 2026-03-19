@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-New Proven Strategies — Extensive Backtest Suite
+New Proven Strategies -- Extensive Backtest Suite
 =================================================
 8 new strategies built from proven edges in our forward testing data:
 - Mean reversion in uptrends (75% WR proven)
@@ -27,7 +27,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from collections import defaultdict
 
-# ─── Indicator Library ────────────────────────────────────────────────────
+# --- Indicator Library ----------------------------------------------------
 
 def sma(series, period):
     return series.rolling(period).mean()
@@ -82,7 +82,7 @@ def adx(high, low, close, period=14):
     return adx_val, plus_di, minus_di
 
 def hma(close, period):
-    """Hull Moving Average — faster response, less lag."""
+    """Hull Moving Average -- faster response, less lag."""
     half_len = int(period / 2)
     sqrt_len = int(np.sqrt(period))
     wma_half = close.rolling(half_len).mean()
@@ -117,7 +117,7 @@ def stoch_rsi(close, rsi_period=14, stoch_period=14, k_smooth=3, d_smooth=3):
     return k, d
 
 
-# ─── Strategy Definitions ─────────────────────────────────────────────────
+# --- Strategy Definitions -------------------------------------------------
 
 class BacktestTrade:
     def __init__(self, entry_time, entry_price, direction, stop_loss, take_profit, strategy, symbol):
@@ -246,7 +246,7 @@ def run_backtest(df, strategy_func, strategy_name, symbol, max_hold_bars=48,
     return trades, equity_curve
 
 
-# ─── 8 NEW STRATEGIES ─────────────────────────────────────────────────────
+# --- 8 NEW STRATEGIES -----------------------------------------------------
 
 def strategy_1_rsi2_regime(df, i):
     """
@@ -322,7 +322,7 @@ def strategy_2_keltner_squeeze_breakout(df, i):
 
 def strategy_3_triple_ema_pullback(df, i):
     """
-    Triple EMA Pullback — Prop Firm Safe
+    Triple EMA Pullback -- Prop Firm Safe
     Based on: Multi-timeframe EMA confluence (65-72% WR from our research)
     Entry: EMA 9/21/50 aligned (trend) + price pulls back to EMA 21 + RSI(14) 40-60
     Exit: TP at 2x ATR, SL at 1x ATR
@@ -372,7 +372,7 @@ def strategy_3_triple_ema_pullback(df, i):
 
 def strategy_4_vwap_mean_reversion(df, i):
     """
-    VWAP Mean Reversion — Intraday Scalper
+    VWAP Mean Reversion -- Intraday Scalper
     Based on: Volume profile value area (80% WR in our forward tests)
     Entry: Price > 2 stdev from VWAP + RSI extreme + volume declining
     Exit: Return to VWAP (mean reversion target)
@@ -611,7 +611,7 @@ def strategy_7_stochrsi_divergence(df, i):
 
 def strategy_8_prop_firm_conservative(df, i):
     """
-    Prop Firm Conservative — Designed for Funded Trader Challenges
+    Prop Firm Conservative -- Designed for Funded Trader Challenges
     Max 2% risk per trade, max 5% daily DD, min 1.5:1 RR
     Combines: EMA trend + RSI confirmation + volatility filter + tight risk
     Entry: Strong trend + pullback + confirmation candle + low vol environment
@@ -632,7 +632,7 @@ def strategy_8_prop_firm_conservative(df, i):
     if any(pd.isna(v) for v in [ema20, ema50, sma200_val, rsi14, atr_val, adx_val]):
         return None
 
-    # Volatility filter — avoid high vol days (prop firm killer)
+    # Volatility filter -- avoid high vol days (prop firm killer)
     atr_avg = atr(high, low, close, 14).rolling(20).mean().iloc[i]
     if pd.isna(atr_avg) or atr_val > atr_avg * 1.5:
         return None  # Skip high volatility
@@ -663,7 +663,7 @@ def strategy_8_prop_firm_conservative(df, i):
     return None
 
 
-# ─── Data Loading ──────────────────────────────────────────────────────────
+# --- Data Loading ----------------------------------------------------------
 
 def _fix_columns(df):
     """Fix multi-level columns from yfinance."""
@@ -709,7 +709,7 @@ def load_equity_data(symbol, period="5y"):
         return None
 
 
-# ─── Metrics Calculation ──────────────────────────────────────────────────
+# --- Metrics Calculation --------------------------------------------------
 
 def calculate_metrics(trades, equity_curve, strategy_name, symbol):
     """Calculate comprehensive performance metrics."""
@@ -801,7 +801,7 @@ def calculate_metrics(trades, equity_curve, strategy_name, symbol):
     }
 
 
-# ─── Main Backtest Runner ─────────────────────────────────────────────────
+# --- Main Backtest Runner -------------------------------------------------
 
 STRATEGIES = {
     "RSI2_Regime_MeanRev": strategy_1_rsi2_regime,
@@ -819,14 +819,14 @@ CRYPTO_SYMBOLS = ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
 
 EQUITY_SYMBOLS = ["SPY", "QQQ", "IWM", "GLD", "TLT"]
 
-# Futures — commonly used for prop firm challenges (CME E-mini, Micro)
+# Futures -- commonly used for prop firm challenges (CME E-mini, Micro)
 FUTURES_SYMBOLS = ["ES=F", "NQ=F", "YM=F", "RTY=F", "GC=F", "SI=F", "CL=F", "NG=F"]
 
 
 def run_all_backtests():
     """Run all strategies across all symbols."""
     print("=" * 80)
-    print("EXTENSIVE STRATEGY BACKTEST — 8 NEW STRATEGIES")
+    print("EXTENSIVE STRATEGY BACKTEST -- 8 NEW STRATEGIES")
     print(f"Started: {datetime.now().isoformat()}")
     print("=" * 80)
 
@@ -834,7 +834,7 @@ def run_all_backtests():
     prop_worthy = []
     general_winners = []
 
-    # ── Crypto backtests ──
+    # -- Crypto backtests --
     print(f"\n{'='*80}")
     print("PHASE 1: CRYPTO BACKTESTS (10 symbols)")
     print(f"{'='*80}")
@@ -882,7 +882,7 @@ def run_all_backtests():
             except Exception as e:
                 print(f"  {strat_name:<30} ERROR: {e}")
 
-    # ── Equity backtests ──
+    # -- Equity backtests --
     print(f"\n{'='*80}")
     print("PHASE 2: EQUITY/ETF BACKTESTS (5 symbols)")
     print(f"{'='*80}")
@@ -930,9 +930,9 @@ def run_all_backtests():
             except Exception as e:
                 print(f"  {strat_name:<30} ERROR: {e}")
 
-    # ── Futures backtests (Prop firm challenge standard) ──
+    # -- Futures backtests (Prop firm challenge standard) --
     print(f"\n{'='*80}")
-    print("PHASE 3: FUTURES BACKTESTS — PROP FIRM CHALLENGE INSTRUMENTS (8 symbols)")
+    print("PHASE 3: FUTURES BACKTESTS -- PROP FIRM CHALLENGE INSTRUMENTS (8 symbols)")
     print(f"{'='*80}")
 
     for symbol in FUTURES_SYMBOLS:
@@ -979,7 +979,7 @@ def run_all_backtests():
             except Exception as e:
                 print(f"  {strat_name:<30} ERROR: {e}")
 
-    # ── Summary ──
+    # -- Summary --
     print(f"\n{'='*80}")
     print("RESULTS SUMMARY")
     print(f"{'='*80}")

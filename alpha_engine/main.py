@@ -70,7 +70,7 @@ def run_picks(universe_size: str = "default", top_k: int = 20):
     print("=" * 70)
     print()
 
-    # ── Phase 1: Data Loading ─────────────────────────────────────────────
+    # -- Phase 1: Data Loading ---------------------------------------------
     print("Phase 1: Loading data...")
     universe_mgr = UniverseManager()
     tickers = universe_mgr.get_universe(source=universe_size)
@@ -128,7 +128,7 @@ def run_picks(universe_size: str = "default", top_k: int = 20):
     sent_loader = SentimentLoader()
     sentiment_proxy = sent_loader.compute_sentiment_from_price_volume(close_prices, volume)
 
-    # ── Phase 2: Feature Computation ──────────────────────────────────────
+    # -- Phase 2: Feature Computation --------------------------------------
     print("\nPhase 2: Computing features...")
     feature_factory = FeatureFactory()
 
@@ -143,7 +143,7 @@ def run_picks(universe_size: str = "default", top_k: int = 20):
     mom_features = compute_momentum_features_stacked(close_prices)
     print(f"  Momentum features: {mom_features.shape}")
 
-    # ── Phase 3: Strategy Signal Generation ───────────────────────────────
+    # -- Phase 3: Strategy Signal Generation -------------------------------
     print("\nPhase 3: Generating strategy signals...")
     generator = StrategyGenerator()
     all_strategies = generator.get_all()
@@ -167,7 +167,7 @@ def run_picks(universe_size: str = "default", top_k: int = 20):
         except Exception as e:
             logger.debug(f"Strategy {name} failed: {e}")
 
-    # ── Phase 4: Meta-Learner Ensemble ────────────────────────────────────
+    # -- Phase 4: Meta-Learner Ensemble ------------------------------------
     print("\nPhase 4: Running Meta-Learner ensemble...")
     meta = MetaLearner()
     picks = meta.generate_picks(
@@ -190,7 +190,7 @@ def run_picks(universe_size: str = "default", top_k: int = 20):
     upcoming_earnings = earn_loader.get_upcoming_earnings(liquid_tickers[:50])
     avoid_list = meta.generate_avoid_list(picks, upcoming_earnings)
 
-    # ── Phase 5: Report Generation ────────────────────────────────────────
+    # -- Phase 5: Report Generation ----------------------------------------
     print("\nPhase 5: Generating reports...")
 
     # Get current prices for pick list

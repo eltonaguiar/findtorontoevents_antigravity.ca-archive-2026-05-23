@@ -1,5 +1,5 @@
 """
-Genome Evolution Engine v2 — Anti-Overfit Genetic Algorithm
+Genome Evolution Engine v2 -- Anti-Overfit Genetic Algorithm
 ============================================================
 Successor to genome_evolution.py after v1's G51883 (98.6% WR) collapsed
 96% out-of-sample. The tight-TP scalper (0.5x ATR TP / 2.1x ATR SL) won
@@ -31,7 +31,7 @@ import os
 from dataclasses import dataclass, field
 from typing import List, Dict, Tuple, Optional
 
-# ─── Logging ─────────────────────────────────────────────────────────────
+# --- Logging -------------------------------------------------------------
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(message)s",
@@ -39,7 +39,7 @@ logging.basicConfig(
 )
 log = logging.getLogger("genome_v2")
 
-# ─── Configuration ───────────────────────────────────────────────────────
+# --- Configuration -------------------------------------------------------
 NUM_ISLANDS = 4
 ISLAND_SIZE = 15
 POPULATION_SIZE = NUM_ISLANDS * ISLAND_SIZE  # 60 total
@@ -59,7 +59,7 @@ CANDLE_LIMIT = 1000       # 1000 x 1h = ~42 days (more data for walk-forward)
 SLIPPAGE_PCT = 0.05       # 0.05% slippage per trade (round-trip = 0.1%)
 ENSEMBLE_MAX_CORR = 0.7   # Max signal correlation for ensemble diversity
 
-# ─── Gene Definitions (same 14 parameters as v1) ────────────────────────
+# --- Gene Definitions (same 14 parameters as v1) ------------------------
 GENE_RANGES = {
     "ema_period":         (10, 60, "int"),
     "atr_period":         (8, 40, "int"),
@@ -77,7 +77,7 @@ GENE_RANGES = {
     "volume_confirm":     (0.5, 3.0, "float"),
 }
 
-# Default (base) genome — used for regularization penalty
+# Default (base) genome -- used for regularization penalty
 DEFAULT_GENOME = {
     "ema_period": 30,
     "atr_period": 20,
@@ -96,7 +96,7 @@ DEFAULT_GENOME = {
 }
 
 
-# ─── Data Classes ────────────────────────────────────────────────────────
+# --- Data Classes --------------------------------------------------------
 @dataclass
 class TradeResult:
     direction: str
@@ -135,7 +135,7 @@ class Genome:
             self.genome_id = f"V2-{random.randint(10000, 99999)}"
 
 
-# ─── Market Data ─────────────────────────────────────────────────────────
+# --- Market Data ---------------------------------------------------------
 _market_data_cache: Dict[str, list] = {}
 
 
@@ -185,7 +185,7 @@ def fetch_candles(symbol: str, interval: str = "1h", limit: int = 1000) -> list:
     return []
 
 
-# ─── Noise Injection ─────────────────────────────────────────────────────
+# --- Noise Injection -----------------------------------------------------
 def inject_noise(candles: list, noise_pct: float, seed: int) -> list:
     """Add random noise to OHLCV prices. Volume is left unchanged.
     Each candle's O/H/L/C is multiplied by (1 + uniform(-noise_pct, +noise_pct)).
@@ -216,7 +216,7 @@ def inject_noise(candles: list, noise_pct: float, seed: int) -> list:
     return noisy
 
 
-# ─── Walk-Forward Data Splitting ─────────────────────────────────────────
+# --- Walk-Forward Data Splitting -----------------------------------------
 def create_walk_forward_folds(candles: list, n_folds: int = 5) -> List[Tuple[list, list]]:
     """Create sequential walk-forward folds with anchored (expanding) training window.
 
@@ -255,7 +255,7 @@ def create_walk_forward_folds(candles: list, n_folds: int = 5) -> List[Tuple[lis
     return folds
 
 
-# ─── Technical Indicators (pure Python, same as v1) ─────────────────────
+# --- Technical Indicators (pure Python, same as v1) ---------------------
 def calc_ema(values: list, period: int) -> list:
     result = [0.0] * len(values)
     mult = 2.0 / (period + 1)
@@ -301,7 +301,7 @@ def calc_volume_sma(volumes: list, period: int = 20) -> list:
     return calc_sma(volumes, period)
 
 
-# ─── Backtest Engine (enhanced with slippage and bar tracking) ───────────
+# --- Backtest Engine (enhanced with slippage and bar tracking) -----------
 def backtest_genome(candles: list, genes: Dict) -> List[TradeResult]:
     """Run the Keltner Compression Expansion strategy with given genome parameters.
     Enhanced from v1: includes slippage and tracks bar indices for correlation.
@@ -455,7 +455,7 @@ def backtest_genome(candles: list, genes: Dict) -> List[TradeResult]:
     return trades
 
 
-# ─── Sharpe Ratio Calculation ────────────────────────────────────────────
+# --- Sharpe Ratio Calculation --------------------------------------------
 def calc_sharpe(pnl_series: list, annualize_factor: float = math.sqrt(252 * 24)) -> float:
     """Calculate Sharpe ratio from a list of per-trade P&L percentages.
     Annualized assuming hourly bars (~8760 per year, but using trading hours).
@@ -469,7 +469,7 @@ def calc_sharpe(pnl_series: list, annualize_factor: float = math.sqrt(252 * 24))
     return mean / std
 
 
-# ─── Parameter Regularization ────────────────────────────────────────────
+# --- Parameter Regularization --------------------------------------------
 def calc_regularization_penalty(genes: Dict) -> float:
     """L2-style penalty for parameters far from defaults.
     Returns a value in [0, 1+] where 0 = at defaults, higher = more extreme.
@@ -496,7 +496,7 @@ def calc_regularization_penalty(genes: Dict) -> float:
     return penalty
 
 
-# ─── Walk-Forward Fitness Evaluation ─────────────────────────────────────
+# --- Walk-Forward Fitness Evaluation -------------------------------------
 def evaluate_fold(candles: list, genes: Dict) -> FoldResult:
     """Run backtest on a fold and compute metrics."""
     trades = backtest_genome(candles, genes)
@@ -583,7 +583,7 @@ def walk_forward_evaluate(folds: List[Tuple[list, list]], genes: Dict) -> Dict:
     }
 
 
-# ─── Noise Robustness Evaluation ────────────────────────────────────────
+# --- Noise Robustness Evaluation ----------------------------------------
 def noise_robustness_score(all_candles: Dict[str, list], genes: Dict,
                            n_evals: int = NOISE_EVALS) -> float:
     """Evaluate genome on noisy data multiple times, return WORST Sharpe.
@@ -612,7 +612,7 @@ def noise_robustness_score(all_candles: Dict[str, list], genes: Dict,
     return worst_sharpe if worst_sharpe != float("inf") else 0.0
 
 
-# ─── Multi-Objective Fitness Function ────────────────────────────────────
+# --- Multi-Objective Fitness Function ------------------------------------
 def calculate_fitness_v2(genome: Genome, all_candles: Dict[str, list],
                          all_folds: Dict[str, List[Tuple[list, list]]]) -> float:
     """
@@ -628,7 +628,7 @@ def calculate_fitness_v2(genome: Genome, all_candles: Dict[str, list],
     """
     genes = genome.genes
 
-    # ── Step 1: Walk-Forward across all symbols ──
+    # -- Step 1: Walk-Forward across all symbols --
     combined_oos_sharpes = []
     combined_oos_pfs = []
     total_oos_trades = 0
@@ -660,7 +660,7 @@ def calculate_fitness_v2(genome: Genome, all_candles: Dict[str, list],
             "mean_oos_pf": round(wf["mean_oos_pf"], 2),
         }
 
-    # ── Minimum trade count gate (Technique 5) ──
+    # -- Minimum trade count gate (Technique 5) --
     if total_oos_trades < MIN_TOTAL_TRADES:
         genome.fitness = 0.0
         genome.details = {
@@ -670,34 +670,34 @@ def calculate_fitness_v2(genome: Genome, all_candles: Dict[str, list],
         }
         return 0.0
 
-    # ── Walk-Forward Sharpe (Technique 1) ──
+    # -- Walk-Forward Sharpe (Technique 1) --
     if combined_oos_sharpes:
         mean_wf_sharpe = sum(combined_oos_sharpes) / len(combined_oos_sharpes)
         if len(combined_oos_sharpes) > 1:
             wf_variance = sum((s - mean_wf_sharpe) ** 2 for s in combined_oos_sharpes) / (len(combined_oos_sharpes) - 1)
         else:
             wf_variance = 0.0
-        # Penalize high variance across folds — a genome that works in 1/5 folds is bad
+        # Penalize high variance across folds -- a genome that works in 1/5 folds is bad
         wf_sharpe_score = max(0.0, mean_wf_sharpe - 0.5 * math.sqrt(wf_variance))
     else:
         wf_sharpe_score = 0.0
         wf_variance = 0.0
 
-    # ── Noise Robustness (Technique 2) ──
+    # -- Noise Robustness (Technique 2) --
     noise_score = noise_robustness_score(all_candles, genes)
 
-    # ── Profit Factor ──
+    # -- Profit Factor --
     mean_pf = sum(combined_oos_pfs) / len(combined_oos_pfs) if combined_oos_pfs else 0.0
     pf_score = min(mean_pf, 5.0)  # Cap at 5 to avoid extreme PF dominating
 
-    # ── Trade Count Confidence ──
+    # -- Trade Count Confidence --
     # Sigmoid-like: approaches 1.0 at ~100 trades, low at <30
     trade_conf = 1.0 - math.exp(-total_oos_trades / 50.0)
 
-    # ── Regularization Penalty (Technique 3) ──
+    # -- Regularization Penalty (Technique 3) --
     reg_penalty = calc_regularization_penalty(genes)
 
-    # ── Overfit Penalty (Technique 6) ──
+    # -- Overfit Penalty (Technique 6) --
     if abs(total_is_pnl) > 0.01:
         overfit_ratio = total_oos_pnl / total_is_pnl
         overfit_penalty = abs(1.0 - overfit_ratio)
@@ -706,12 +706,12 @@ def calculate_fitness_v2(genome: Genome, all_candles: Dict[str, list],
     else:
         overfit_penalty = 1.0 if total_oos_pnl <= 0 else 0.5
 
-    # ── Win rate and PnL sanity ──
+    # -- Win rate and PnL sanity --
     oos_pnl_list = [t.pnl_pct for t in all_oos_trades]
     oos_wins = sum(1 for p in oos_pnl_list if p > 0)
     oos_wr = oos_wins / len(oos_pnl_list) if oos_pnl_list else 0.0
 
-    # ── Combined Multi-Objective Fitness (Technique 6) ──
+    # -- Combined Multi-Objective Fitness (Technique 6) --
     fitness = (
         0.4 * wf_sharpe_score
         + 0.3 * noise_score
@@ -743,7 +743,7 @@ def calculate_fitness_v2(genome: Genome, all_candles: Dict[str, list],
     return fitness
 
 
-# ─── Genetic Operators ───────────────────────────────────────────────────
+# --- Genetic Operators ---------------------------------------------------
 def random_genome(generation: int = 0, island: int = 0) -> Genome:
     genes = {}
     for name, (lo, hi, dtype) in GENE_RANGES.items():
@@ -797,7 +797,7 @@ def tournament_select(population: List[Genome], k: int = TOURNAMENT_SIZE) -> Gen
     return max(contestants, key=lambda g: g.fitness)
 
 
-# ─── Island Model (Technique 4) ─────────────────────────────────────────
+# --- Island Model (Technique 4) -----------------------------------------
 def migrate_islands(islands: List[List[Genome]], generation: int):
     """Ring topology migration: island i sends top MIGRATION_COUNT to island (i+1) % n.
     Migrants replace the worst genomes on the receiving island.
@@ -829,7 +829,7 @@ def migrate_islands(islands: List[List[Genome]], generation: int):
              f"{MIGRATION_COUNT} genomes moved between {n_islands} islands (ring)")
 
 
-# ─── Signal Correlation for Ensemble Diversity ───────────────────────────
+# --- Signal Correlation for Ensemble Diversity ---------------------------
 def signal_correlation(bars_a: List[int], bars_b: List[int], total_bars: int) -> float:
     """Compute Jaccard similarity between two genomes' signal bar sets.
     Returns value in [0, 1] where 1 = identical signals.
@@ -843,7 +843,7 @@ def signal_correlation(bars_a: List[int], bars_b: List[int], total_bars: int) ->
     return intersection / union if union > 0 else 0.0
 
 
-# ─── Inverse Strategy Detection (Technique 7) ───────────────────────────
+# --- Inverse Strategy Detection (Technique 7) ---------------------------
 def check_inverse_candidates(population: List[Genome], all_candles: Dict[str, list],
                              all_folds: Dict[str, List[Tuple[list, list]]]) -> List[Genome]:
     """Check worst genomes for statistically significant negative edge.
@@ -922,7 +922,7 @@ def check_inverse_candidates(population: List[Genome], all_candles: Dict[str, li
     return inverse_genomes
 
 
-# ─── Ensemble Builder (Technique 8) ─────────────────────────────────────
+# --- Ensemble Builder (Technique 8) -------------------------------------
 def build_ensemble(islands: List[List[Genome]], max_corr: float = ENSEMBLE_MAX_CORR) -> List[Genome]:
     """Take top genome from each island, filter for behavioral diversity.
     Remove genomes whose signal correlation with an already-selected genome > max_corr.
@@ -962,10 +962,10 @@ def build_ensemble(islands: List[List[Genome]], max_corr: float = ENSEMBLE_MAX_C
     return ensemble
 
 
-# ─── Main Evolution Engine ───────────────────────────────────────────────
+# --- Main Evolution Engine -----------------------------------------------
 def evolve():
     log.info("=" * 80)
-    log.info("  GENOME EVOLUTION ENGINE v2 — Anti-Overfit Genetic Algorithm")
+    log.info("  GENOME EVOLUTION ENGINE v2 -- Anti-Overfit Genetic Algorithm")
     log.info(f"  Islands: {NUM_ISLANDS} x {ISLAND_SIZE} = {POPULATION_SIZE} genomes")
     log.info(f"  Generations: {NUM_GENERATIONS} | Walk-Forward Folds: {WALK_FORWARD_FOLDS}")
     log.info(f"  Noise: {NOISE_PCT*100:.1f}% x {NOISE_EVALS} evals | Slippage: {SLIPPAGE_PCT}%")
@@ -973,7 +973,7 @@ def evolve():
     log.info(f"  Symbols: {', '.join(SYMBOLS)}")
     log.info("=" * 80)
 
-    # ── Step 1: Fetch market data ──
+    # -- Step 1: Fetch market data --
     log.info("[1/5] Fetching market data...")
     all_candles = {}
     for sym in SYMBOLS:
@@ -981,7 +981,7 @@ def evolve():
         all_candles[sym] = candles
         time.sleep(0.3)
 
-    # ── Step 2: Create walk-forward folds ──
+    # -- Step 2: Create walk-forward folds --
     log.info("[2/5] Creating walk-forward folds...")
     all_folds: Dict[str, List[Tuple[list, list]]] = {}
     for sym, candles in all_candles.items():
@@ -992,7 +992,7 @@ def evolve():
                      f"train sizes={[len(f[0]) for f in folds]}, "
                      f"test sizes={[len(f[1]) for f in folds]}")
 
-    # ── Step 3: Initialize islands ──
+    # -- Step 3: Initialize islands --
     log.info(f"[3/5] Initializing {NUM_ISLANDS} islands of {ISLAND_SIZE} genomes each...")
     islands: List[List[Genome]] = []
 
@@ -1034,7 +1034,7 @@ def evolve():
     best_ever = copy.deepcopy(all_genomes[0])
     log.info(f"  Global best: {best_ever.genome_id} fitness={best_ever.fitness:.4f}")
 
-    # ── Step 4: Evolution loop ──
+    # -- Step 4: Evolution loop --
     log.info(f"[4/5] Evolving {NUM_GENERATIONS} generations...")
     hall_of_fame: List[Genome] = []
     stagnation_counter = 0
@@ -1084,7 +1084,7 @@ def evolve():
             new_island.sort(key=lambda g: g.fitness, reverse=True)
             islands[island_idx] = new_island
 
-        # ── Migration (Technique 4) ──
+        # -- Migration (Technique 4) --
         if gen % MIGRATION_INTERVAL == 0:
             migrate_islands(islands, gen)
 
@@ -1148,7 +1148,7 @@ def evolve():
                 calculate_fitness_v2(islands[weakest_island_idx][-1], all_candles, all_folds)
             stagnation_counter = 0
 
-    # ── Step 5: Post-Evolution Analysis ──
+    # -- Step 5: Post-Evolution Analysis --
     log.info("[5/5] Post-evolution analysis...")
 
     # Inverse strategy detection (Technique 7)
@@ -1174,7 +1174,7 @@ def evolve():
             if is_diverse:
                 ensemble.append(inv)
 
-    # ─── Results ─────────────────────────────────────────────────────────
+    # --- Results ---------------------------------------------------------
     log.info("")
     log.info("=" * 80)
     log.info("  EVOLUTION v2 COMPLETE")
@@ -1212,9 +1212,9 @@ def evolve():
                  f"pf={sd.get('mean_oos_pf', 0):>5.2f}")
 
     # Ensemble summary
-    log.info(f"\n  {'─' * 76}")
-    log.info(f"  ENSEMBLE — {len(ensemble)} diverse genomes")
-    log.info(f"  {'─' * 76}")
+    log.info(f"\n  {'-' * 76}")
+    log.info(f"  ENSEMBLE -- {len(ensemble)} diverse genomes")
+    log.info(f"  {'-' * 76}")
     for i, g in enumerate(ensemble):
         gd = g.details
         log.info(f"  [{i+1}] {g.genome_id:<16} island={g.island} "
@@ -1229,9 +1229,9 @@ def evolve():
     hall_of_fame.sort(key=lambda g: g.fitness, reverse=True)
     hall_of_fame = hall_of_fame[:20]
 
-    log.info(f"\n  {'─' * 76}")
-    log.info(f"  HALL OF FAME — Top 10")
-    log.info(f"  {'─' * 76}")
+    log.info(f"\n  {'-' * 76}")
+    log.info(f"  HALL OF FAME -- Top 10")
+    log.info(f"  {'-' * 76}")
     for i, g in enumerate(hall_of_fame[:10]):
         gd = g.details
         log.info(f"  {i+1:<3} {g.genome_id:<16} gen={g.generation:<4} "
@@ -1241,7 +1241,7 @@ def evolve():
                  f"pnl={gd.get('oos_pnl', 0):>+7.2f}% "
                  f"overfit={gd.get('overfit_penalty', 0):>5.3f}")
 
-    # ─── Save Results ────────────────────────────────────────────────────
+    # --- Save Results ----------------------------------------------------
     results = {
         "version": "2.0",
         "config": {

@@ -1,28 +1,28 @@
 """
-ALPHA_ENGINE — Exchange Flow Strategies
+ALPHA_ENGINE -- Exchange Flow Strategies
 ========================================
 Track exchange reserve changes to detect supply squeeze conditions.
 When coins leave exchanges en masse, available sell-side liquidity drops,
 creating bullish pressure (supply shock thesis).
 
 Strategy:
-  exchange_reserve_decline — BUY when exchange reserves decline >3% over 7d
+  exchange_reserve_decline -- BUY when exchange reserves decline >3% over 7d
 
 Data sources (all FREE, no key required):
   - blockchain.info/charts/estimated-transaction-volume (TX volume proxy)
   - Price + volume data from scanner DataFrames (fallback proxy)
 
 References:
-  - Glassnode: "Exchange Flows and Price Discovery" (2020) — exchange net
+  - Glassnode: "Exchange Flows and Price Discovery" (2020) -- exchange net
     outflows preceded every major BTC rally since 2017 by 2-6 weeks.
-  - CryptoQuant: Ki Young Ju (2021) — Exchange Reserve metric. 30-day
+  - CryptoQuant: Ki Young Ju (2021) -- Exchange Reserve metric. 30-day
     decline >3% historically correlated with 15-40% price appreciation
     within 60 days.
   - Chainalysis (2022): Exchange balance hit multi-year lows before
     2021 bull run, confirming supply squeeze thesis.
-  - CryptoQuant "Exchange Whale Ratio" — large outflows signal accumulation
+  - CryptoQuant "Exchange Whale Ratio" -- large outflows signal accumulation
     by institutional/whale wallets moving to cold storage.
-  - Willy Woo (2020): "Supply Shock Model" — exchange reserve decline +
+  - Willy Woo (2020): "Supply Shock Model" -- exchange reserve decline +
     stablecoin inflows = strongest on-chain BUY signal confluence.
 """
 
@@ -240,14 +240,14 @@ def _volume_price_accumulation_proxy(
 #
 # PRIMARY: blockchain.info TX volume as exchange flow proxy.
 # FALLBACK: Volume-price divergence analysis (OBV + volume bias) when
-#   API is unavailable — declining exchange volume ratio + price
+#   API is unavailable -- declining exchange volume ratio + price
 #   consolidation = classic Wyckoff accumulation.
 #
 # CryptoQuant (Ki Young Ju, 2021): Exchange reserve declines >3% over
 # 7d preceded 72% of rallies >15% within the following 60 days.
 # Glassnode (2020): Net exchange outflows are the single most predictive
 # on-chain metric for medium-term price appreciation.
-# Willy Woo (2020): Supply Shock Model — reserve decline + stablecoin
+# Willy Woo (2020): Supply Shock Model -- reserve decline + stablecoin
 # inflows = strongest on-chain BUY confluence.
 # =====================================================================
 
@@ -342,7 +342,7 @@ def exchange_reserve_decline(data: dict[str, pd.DataFrame]) -> list[dict]:
                 rationale = (
                     f"Exchange reserves declining {reserve_change:.1f}% (7d). "
                     f"OBV {vp_proxy['obv_trend']}, vol bias {vp_proxy['volume_bias']:.2f}, "
-                    f"RSI {rsi_val:.0f}. Supply squeeze — institutional accumulation detected."
+                    f"RSI {rsi_val:.0f}. Supply squeeze -- institutional accumulation detected."
                 )
 
                 signals.append({

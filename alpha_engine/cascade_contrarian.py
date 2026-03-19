@@ -12,9 +12,9 @@ Logic (from Google AG review):
   - Mirror for shorts: OI/MCap > 2.5% AND funding < -0.03%/8h
 
 Data sources (all free, no API key):
-  - Binance /fapi/v1/openInterest — OI in contracts
-  - Binance /fapi/v1/premiumIndex  — funding rate + mark price
-  - CoinGecko /api/v3/simple/price — market cap
+  - Binance /fapi/v1/openInterest -- OI in contracts
+  - Binance /fapi/v1/premiumIndex  -- funding rate + mark price
+  - CoinGecko /api/v3/simple/price -- market cap
   - yfinance price data (already loaded)
 
 Reference: Pentoshi, CoinGlass liquidation research, Coinalyze OI analysis.

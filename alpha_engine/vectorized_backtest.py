@@ -1,5 +1,5 @@
 """
-Vectorized Backtest Engine — Pure Numpy, Zero Loops Over Candles
+Vectorized Backtest Engine -- Pure Numpy, Zero Loops Over Candles
 ================================================================
 Replaces the pure-Python backtest in genome_evolution_v2.py with numpy
 vectorized operations for ~50-100x speedup.
@@ -24,7 +24,7 @@ import numpy as np
 import time
 import math
 
-# ─── Constants ───────────────────────────────────────────────────────────
+# --- Constants -----------------------------------------------------------
 DEFAULT_SLIPPAGE = 0.0005  # 0.05% per trade
 ANNUALIZE_FACTOR = math.sqrt(252 * 24)
 
@@ -57,7 +57,7 @@ DEFAULT_GENOME = {
 
 
 # ═════════════════════════════════════════════════════════════════════════
-# NUMPY INDICATOR FUNCTIONS — No loops over candle data
+# NUMPY INDICATOR FUNCTIONS -- No loops over candle data
 # ═════════════════════════════════════════════════════════════════════════
 
 def _ema_numpy(values, period):
@@ -84,7 +84,7 @@ def _ema_numpy(values, period):
     prev = float(v[0])
     out[0] = prev
 
-    # 4x unrolled loop — minimizes loop overhead
+    # 4x unrolled loop -- minimizes loop overhead
     i = 1
     stop = 1 + ((n - 1) >> 2 << 2)  # Align to 4
     while i < stop:
@@ -155,7 +155,7 @@ def _rolling_quantile_25_fast(values, window):
 
     out = np.full(n, np.nan, dtype=np.float64)
 
-    # Create sliding window view — zero-copy via stride tricks
+    # Create sliding window view -- zero-copy via stride tricks
     shape = (n - window, window)
     strides = (values.strides[0], values.strides[0])
     windows = np.lib.stride_tricks.as_strided(values, shape=shape, strides=strides)
@@ -163,7 +163,7 @@ def _rolling_quantile_25_fast(values, window):
     # k index for Q25
     k = max(1, window // 4)
 
-    # Partition all windows at once — inner np.partition is C-optimized
+    # Partition all windows at once -- inner np.partition is C-optimized
     # Need a copy since partition modifies in-place and windows is a view
     partitioned = np.partition(windows.copy(), k, axis=1)
     out[window:] = partitioned[:, k]
@@ -208,7 +208,7 @@ def vectorized_keltner_backtest(candles, genome, slippage=DEFAULT_SLIPPAGE):
     trade_indices : numpy array of bar indices where trades were entered
     trade_dirs : numpy array of +1 (long) / -1 (short)
     """
-    # ── Unpack candle data ──
+    # -- Unpack candle data --
     if isinstance(candles, dict):
         closes = candles["closes"]
         highs = candles["highs"]
@@ -229,7 +229,7 @@ def vectorized_keltner_backtest(candles, genome, slippage=DEFAULT_SLIPPAGE):
     if n < min_n:
         return np.array([]), np.array([], dtype=np.int64), np.array([], dtype=np.int64)
 
-    # ── Extract genes ──
+    # -- Extract genes --
     ema_period = int(genome["ema_period"])
     atr_period = int(genome["atr_period"])
     channel_mult = float(genome["channel_mult"])
@@ -245,53 +245,53 @@ def vectorized_keltner_backtest(candles, genome, slippage=DEFAULT_SLIPPAGE):
     cooldown = int(genome["reentry_cooldown"])
     vol_confirm = float(genome["volume_confirm"])
 
-    # ── Compute indicators (all vectorized) ──
+    # -- Compute indicators (all vectorized) --
     ema_vals = _ema_numpy(closes, ema_period)
     atr_vals = _atr_numpy(highs, lows, closes, atr_period)
     hma_vals = _hma_numpy(closes, hma_period)
     vol_sma = _sma_numpy(volumes, 20)
     atr_sma = _sma_numpy(atr_vals, 30)
 
-    # ── Channel widths (vectorized) ──
+    # -- Channel widths (vectorized) --
     widths = channel_mult * atr_vals / (ema_vals + 1e-12)
 
-    # ── Rolling Q25 of widths (vectorized) ──
+    # -- Rolling Q25 of widths (vectorized) --
     q25 = _rolling_quantile_25_fast(widths, comp_window)
 
-    # ── Compression mask: width at bar i-1 < Q25 at bar i ──
+    # -- Compression mask: width at bar i-1 < Q25 at bar i --
     compressed = np.zeros(n, dtype=np.bool_)
     compressed[1:] = widths[:-1] < q25[1:]
 
-    # ── ATR ratio gate (vectorized) ──
+    # -- ATR ratio gate (vectorized) --
     atr_ratio = atr_vals / (atr_sma + 1e-12)
     not_extreme = atr_ratio <= vol_gate_extreme
     half_size = atr_ratio > vol_gate_high
 
-    # ── ATR valid gate ──
+    # -- ATR valid gate --
     atr_valid = atr_vals > 1e-12
 
-    # ── Channel bounds (vectorized) ──
+    # -- Channel bounds (vectorized) --
     upper = ema_vals + channel_mult * atr_vals
     lower = ema_vals - channel_mult * atr_vals
 
-    # ── HMA slope (vectorized) ──
+    # -- HMA slope (vectorized) --
     hma_slope = np.zeros(n, dtype=np.float64)
     hma_slope[1:] = (hma_vals[1:] - hma_vals[:-1]) / (closes[1:] + 1e-12)
     hma_rising = hma_slope > trend_min
     hma_falling = hma_slope < -trend_min
 
-    # ── Volume confirmation (vectorized) ──
+    # -- Volume confirmation (vectorized) --
     if vol_confirm > 0:
         vol_ratio = volumes / (vol_sma + 1e-12)
         vol_ok = vol_ratio >= vol_confirm
     else:
         vol_ok = np.ones(n, dtype=np.bool_)
 
-    # ── Edge calculations (vectorized) ──
+    # -- Edge calculations (vectorized) --
     edge_buy = np.maximum(0.0, (closes - upper) / (atr_vals + 1e-12))
     edge_sell = np.maximum(0.0, (lower - closes) / (atr_vals + 1e-12))
 
-    # ── Signal masks (fully vectorized — no loops!) ──
+    # -- Signal masks (fully vectorized -- no loops!) --
     # Adaptive min_bars: for short candle sets (screening tiers), use smaller warmup
     min_bars = max(comp_window + 5, ema_period + 10, atr_period + 10, hma_period + 10)
     # For full datasets, enforce the 160-bar minimum from v2
@@ -311,7 +311,7 @@ def vectorized_keltner_backtest(candles, genome, slippage=DEFAULT_SLIPPAGE):
                     (closes < lower) & hma_falling & vol_ok &
                     (edge_sell >= min_edge))
 
-    # ── Apply cooldown (small loop over sparse signal indices) ──
+    # -- Apply cooldown (small loop over sparse signal indices) --
     any_signal = long_signal | short_signal
     signal_indices = np.where(any_signal)[0]
 
@@ -329,7 +329,7 @@ def vectorized_keltner_backtest(candles, genome, slippage=DEFAULT_SLIPPAGE):
         if len(signal_indices) == 0:
             return np.array([]), np.array([], dtype=np.int64), np.array([], dtype=np.int64)
 
-    # ── Trade simulation (loop over sparse signals, ~10-50 entries) ──
+    # -- Trade simulation (loop over sparse signals, ~10-50 entries) --
     n_signals = len(signal_indices)
     pnl_out = np.empty(n_signals, dtype=np.float64)
     dir_out = np.empty(n_signals, dtype=np.int64)
@@ -379,14 +379,14 @@ def vectorized_keltner_backtest(candles, genome, slippage=DEFAULT_SLIPPAGE):
         sl_bar = sl_hits[0] if len(sl_hits) > 0 else 9999
 
         if tp_bar <= sl_bar and tp_bar < 9999:
-            # TP hit — apply exit slippage
+            # TP hit -- apply exit slippage
             exit_px = tp_price - slip * direction
             if direction == 1:
                 pnl = (exit_px - entry_px) / entry_px * 100
             else:
                 pnl = (entry_px - exit_px) / entry_px * 100
         elif sl_bar < 9999:
-            # SL hit — apply exit slippage
+            # SL hit -- apply exit slippage
             exit_px = sl_price - slip * direction
             if direction == 1:
                 pnl = (exit_px - entry_px) / entry_px * 100
@@ -416,7 +416,7 @@ def vectorized_keltner_backtest(candles, genome, slippage=DEFAULT_SLIPPAGE):
 
 
 # ═════════════════════════════════════════════════════════════════════════
-# BATCH BACKTEST — Run N genomes against same candles
+# BATCH BACKTEST -- Run N genomes against same candles
 # ═════════════════════════════════════════════════════════════════════════
 
 def batch_backtest(candles, genomes, slippage=DEFAULT_SLIPPAGE):
@@ -525,7 +525,7 @@ def multi_fidelity_screen(candles_short, candles_medium, candles_full,
     n_total = len(genomes)
     tier_stats = {"input": n_total, "tier0": 0, "tier1": 0, "tier2": 0, "tier3": 0}
 
-    # ── Tier 0: 100-candle quick check, kill bottom 90% ──
+    # -- Tier 0: 100-candle quick check, kill bottom 90% --
     scores_t0, results_t0 = batch_backtest(candles_short, genomes, slippage)
 
     # Keep top 10% by score, but also require minimum viability
@@ -544,7 +544,7 @@ def multi_fidelity_screen(candles_short, candles_medium, candles_full,
     if len(top_indices_t0) == 0:
         return [], tier_stats
 
-    # ── Tier 1: 500-candle medium check, kill bottom 80% ──
+    # -- Tier 1: 500-candle medium check, kill bottom 80% --
     tier1_genomes = [genomes[i] for i in top_indices_t0]
     tier1_orig_indices = top_indices_t0.copy()
 
@@ -566,7 +566,7 @@ def multi_fidelity_screen(candles_short, candles_medium, candles_full,
     if len(top_indices_t1) == 0:
         return [], tier_stats
 
-    # ── Tier 2: 2000-candle full backtest on survivors ──
+    # -- Tier 2: 2000-candle full backtest on survivors --
     tier2_genomes = [tier1_genomes[i] for i in top_indices_t1]
     tier2_orig_indices = tier1_orig_indices[top_indices_t1]
 
@@ -582,7 +582,7 @@ def multi_fidelity_screen(candles_short, candles_medium, candles_full,
     scores_t2[~viable_t2] = -1.0
     tier_stats["tier2"] = int(np.sum(viable_t2))
 
-    # ── Tier 3: Cross-symbol validation (must work on 3+ symbols) ──
+    # -- Tier 3: Cross-symbol validation (must work on 3+ symbols) --
     survivors = []
     if symbols_full is not None and len(symbols_full) >= 3:
         for i in range(len(tier2_genomes)):
@@ -607,7 +607,7 @@ def multi_fidelity_screen(candles_short, candles_medium, candles_full,
                 ))
         tier_stats["tier3"] = len(survivors)
     else:
-        # No cross-symbol data — pass all Tier 2 survivors
+        # No cross-symbol data -- pass all Tier 2 survivors
         for i in range(len(tier2_genomes)):
             if viable_t2[i]:
                 survivors.append((
@@ -627,7 +627,7 @@ def multi_fidelity_screen(candles_short, candles_medium, candles_full,
 
 
 # ═════════════════════════════════════════════════════════════════════════
-# DEFLATED SHARPE RATIO — Lopez de Prado (2014)
+# DEFLATED SHARPE RATIO -- Lopez de Prado (2014)
 # ═════════════════════════════════════════════════════════════════════════
 
 def _norm_cdf(x):
@@ -708,17 +708,17 @@ def deflated_sharpe_ratio(sharpe, n_trades, n_trials,
 
     Parameters
     ----------
-    sharpe : float — observed Sharpe ratio of the candidate strategy
-    n_trades : int — number of trades in the strategy
-    n_trials : int — total number of strategies tested (e.g., 1,000,000)
-    avg_sharpe : float — mean Sharpe across ALL tested strategies
-    std_sharpe : float — std dev of Sharpe across all strategies
-    skewness : float — skewness of strategy returns (0 = normal)
-    kurtosis : float — kurtosis of strategy returns (3 = normal)
+    sharpe : float -- observed Sharpe ratio of the candidate strategy
+    n_trades : int -- number of trades in the strategy
+    n_trials : int -- total number of strategies tested (e.g., 1,000,000)
+    avg_sharpe : float -- mean Sharpe across ALL tested strategies
+    std_sharpe : float -- std dev of Sharpe across all strategies
+    skewness : float -- skewness of strategy returns (0 = normal)
+    kurtosis : float -- kurtosis of strategy returns (3 = normal)
 
     Returns
     -------
-    p_value : float — probability the observed Sharpe is due to chance.
+    p_value : float -- probability the observed Sharpe is due to chance.
               A genome is REAL if p < 0.05.
     """
     if n_trades < 2 or n_trials < 1:
@@ -765,16 +765,16 @@ def bootstrap_ci(pnl_series, n_bootstrap=1000, ci=0.95, seed=42):
     Parameters
     ----------
     pnl_series : numpy array of per-trade PnL values
-    n_bootstrap : int — number of bootstrap resamples
-    ci : float — confidence level (default 0.95)
-    seed : int — random seed for reproducibility
+    n_bootstrap : int -- number of bootstrap resamples
+    ci : float -- confidence level (default 0.95)
+    seed : int -- random seed for reproducibility
 
     Returns
     -------
     dict with:
         mean_lower, mean_upper : CI bounds for mean PnL
         wr_lower, wr_upper : CI bounds for win rate
-        edge_survives : bool — True if lower bound of mean PnL CI > 0
+        edge_survives : bool -- True if lower bound of mean PnL CI > 0
     """
     pnl = np.asarray(pnl_series, dtype=np.float64)
     n = len(pnl)
@@ -834,8 +834,8 @@ def calc_composite_fitness(genome, candles_dict, folds_dict=None,
                    (closes, highs, lows, volumes) tuple or list of dicts
     folds_dict : dict {symbol: [(train, test), ...]} walk-forward folds.
                  If None, uses a simple 60/40 IS/OOS split.
-    noise_pct : float — noise injection magnitude
-    noise_seeds : int — number of noise evaluations
+    noise_pct : float -- noise injection magnitude
+    noise_seeds : int -- number of noise evaluations
     slippage : float
 
     Returns
@@ -845,7 +845,7 @@ def calc_composite_fitness(genome, candles_dict, folds_dict=None,
     """
     genes = genome
 
-    # ── Walk-Forward across all symbols ──
+    # -- Walk-Forward across all symbols --
     combined_oos_sharpes = []
     combined_oos_pfs = []
     total_oos_trades = 0
@@ -932,15 +932,15 @@ def calc_composite_fitness(genome, candles_dict, folds_dict=None,
         if total_oos_pnl > 0:
             symbols_profitable += 1
 
-    # ── Minimum trade gate ──
+    # -- Minimum trade gate --
     if total_oos_trades < 30:
         return 0.0, {"reason": "insufficient_trades", "total_oos_trades": total_oos_trades}
 
-    # ── Component 1: Walk-Forward Sharpe ──
+    # -- Component 1: Walk-Forward Sharpe --
     mean_wf_sharpe = np.mean(combined_oos_sharpes) if combined_oos_sharpes else 0.0
     wf_sharpe_score = max(mean_wf_sharpe, 0.0)
 
-    # ── Component 2: Noise Robustness ──
+    # -- Component 2: Noise Robustness --
     worst_noise_sharpe = float("inf")
     base_seed = hash(str(sorted(genes.items()))) & 0xFFFFFFFF
 
@@ -984,14 +984,14 @@ def calc_composite_fitness(genome, candles_dict, folds_dict=None,
 
     noise_score = max(worst_noise_sharpe, 0.0) if worst_noise_sharpe != float("inf") else 0.0
 
-    # ── Component 3: Profit Factor ──
+    # -- Component 3: Profit Factor --
     mean_pf = np.mean(combined_oos_pfs) if combined_oos_pfs else 0.0
     pf_score = min(mean_pf / 3.0, 1.0)  # Normalize: PF=3 -> score=1.0
 
-    # ── Component 4: Trade Confidence ──
+    # -- Component 4: Trade Confidence --
     trade_confidence = min(total_oos_trades / 60.0, 1.0)
 
-    # ── Penalty 1: Regularization ──
+    # -- Penalty 1: Regularization --
     reg_penalty = 0.0
     n_genes = 0
     for name, (lo, hi, dtype) in GENE_RANGES.items():
@@ -1005,14 +1005,14 @@ def calc_composite_fitness(genome, candles_dict, folds_dict=None,
     if n_genes > 0:
         reg_penalty /= n_genes
 
-    # ── Penalty 2: Overfit Penalty ──
+    # -- Penalty 2: Overfit Penalty --
     if abs(total_is_pnl) > 0.01:
         overfit_ratio = total_oos_pnl / total_is_pnl
         overfit_penalty = abs(1.0 - overfit_ratio)
     else:
         overfit_penalty = 1.0 if total_oos_pnl <= 0 else 0.0
 
-    # ── Composite Fitness ──
+    # -- Composite Fitness --
     fitness = (
         0.4 * wf_sharpe_score +
         0.3 * noise_score +
@@ -1092,7 +1092,7 @@ def generate_synthetic_candles(n_bars, base_price=50000.0, volatility=0.02,
 
 if __name__ == "__main__":
     print("=" * 70)
-    print("VECTORIZED BACKTEST ENGINE — BENCHMARK")
+    print("VECTORIZED BACKTEST ENGINE -- BENCHMARK")
     print("=" * 70)
 
     N_CANDLES = 2000
@@ -1108,7 +1108,7 @@ if __name__ == "__main__":
     rng = np.random.RandomState(123)
     genomes = [random_genome(rng) for _ in range(N_BACKTESTS)]
 
-    # ── Benchmark: Individual backtests ──
+    # -- Benchmark: Individual backtests --
     print(f"\nRunning {N_BACKTESTS} individual backtests on {N_CANDLES} candles...")
     t0 = time.perf_counter()
     total_trades = 0
@@ -1124,7 +1124,7 @@ if __name__ == "__main__":
     print(f"  Total trades:   {total_trades}")
     print(f"  Avg trades/bt:  {total_trades / N_BACKTESTS:.1f}")
 
-    # ── Benchmark: Batch backtest ──
+    # -- Benchmark: Batch backtest --
     print(f"\nRunning batch_backtest ({N_BACKTESTS} genomes)...")
     t0 = time.perf_counter()
     scores, results = batch_backtest(candle_arrays, genomes)
@@ -1138,7 +1138,7 @@ if __name__ == "__main__":
     print(f"  Max fitness:    {np.max(scores):.4f}")
     print(f"  Profitable:     {np.sum(scores > 0)}/{N_BACKTESTS}")
 
-    # ── Benchmark: Deflated Sharpe Ratio ──
+    # -- Benchmark: Deflated Sharpe Ratio --
     print(f"\nDSR test (1M trials correction):")
     test_sharpe = 2.5
     p = deflated_sharpe_ratio(test_sharpe, n_trades=100, n_trials=1_000_000)
@@ -1147,7 +1147,7 @@ if __name__ == "__main__":
     p2 = deflated_sharpe_ratio(test_sharpe, n_trades=100, n_trials=100)
     print(f"  Sharpe=2.5, 100 trades, 100 trials -> p={p2:.6f} ({'PASS' if p2 < 0.05 else 'FAIL'})")
 
-    # ── Benchmark: Bootstrap CI ──
+    # -- Benchmark: Bootstrap CI --
     print(f"\nBootstrap CI test:")
     sample_pnl = np.concatenate([r["pnl_series"] for r in results if len(r["pnl_series"]) > 0])
     if len(sample_pnl) > 20:
@@ -1156,7 +1156,7 @@ if __name__ == "__main__":
         print(f"  Win Rate CI: [{ci_result['wr_lower']:.4f}, {ci_result['wr_upper']:.4f}]")
         print(f"  Edge survives bootstrap: {ci_result['edge_survives']}")
 
-    # ── Benchmark: Multi-fidelity screen ──
+    # -- Benchmark: Multi-fidelity screen --
     print(f"\nMulti-fidelity screen ({N_BACKTESTS} genomes through 4 tiers)...")
     candles_200 = tuple(arr[:200] for arr in candle_arrays)
     candles_500 = tuple(arr[:500] for arr in candle_arrays)
@@ -1175,7 +1175,7 @@ if __name__ == "__main__":
     print(f"  Tier 2: {tier_stats['tier2']} survived (2000-candle full)")
     print(f"  Tier 3: {tier_stats['tier3']} survived (cross-symbol)")
 
-    # ── Speed target check ──
+    # -- Speed target check --
     print(f"\n{'=' * 70}")
     if per_bt < 2.0:
         print(f"TARGET MET: {per_bt:.3f}ms per backtest (target: <2ms)")

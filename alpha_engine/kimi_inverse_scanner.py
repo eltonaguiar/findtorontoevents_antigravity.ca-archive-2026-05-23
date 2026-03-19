@@ -1,5 +1,5 @@
 """
-KIMI Inverse Scanner — Forward-test contrarian signals from KIMI's picks.
+KIMI Inverse Scanner -- Forward-test contrarian signals from KIMI's picks.
 
 Historical evidence: KIMI 8% WR on 339 closed trades → Inverse = ~92% WR
 Inverse contrarian report: 97.2% WR, Sharpe 23.6, walk-forward validated.
@@ -211,7 +211,7 @@ def detect_regime(live_prices):
     # Key insight: 24h bounce + extreme fear + bearish trend = RELIEF_RALLY, not BULLISH
     if fear_greed <= 25:
         if short_term in ("STRONG_UP", "UP"):
-            regime = "RELIEF_RALLY"  # Bounce in fear — fragile
+            regime = "RELIEF_RALLY"  # Bounce in fear -- fragile
         elif short_term in ("STRONG_DOWN", "DOWN"):
             regime = "CAPITULATION"
         else:

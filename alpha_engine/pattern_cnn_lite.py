@@ -185,7 +185,7 @@ def extract_visual_features(df: pd.DataFrame, window: int = 20) -> dict:
     features: dict[str, float] = {}
     eps = 1e-10
 
-    # ── Per-candle shape features (last 5 bars) ─────────────────────────
+    # -- Per-candle shape features (last 5 bars) -------------------------
     body = (c - o).abs()
     full_range = h - lo + eps
     body_ratio = body / full_range
@@ -203,7 +203,7 @@ def extract_visual_features(df: pd.DataFrame, window: int = 20) -> dict:
         features[f"is_bullish_{i}"] = float(is_bullish.iloc[idx])
         features[f"body_size_vs_avg_{i}"] = float(body_vs_avg.iloc[idx])
 
-    # ── Classical pattern detection ──────────────────────────────────────
+    # -- Classical pattern detection --------------------------------------
     # Current and previous bars
     c0, o0, h0, lo0 = float(c.iloc[-1]), float(o.iloc[-1]), float(h.iloc[-1]), float(lo.iloc[-1])
     c1, o1, h1, lo1 = float(c.iloc[-2]), float(o.iloc[-2]), float(h.iloc[-2]), float(lo.iloc[-2])
@@ -304,7 +304,7 @@ def extract_visual_features(df: pd.DataFrame, window: int = 20) -> dict:
     harami_bear = 1.0 if (bull1 and bear0 and top0 < top1 and bot0 > bot1 and body0 < body1 * 0.6) else 0.0
     features["harami_bearish"] = harami_bear
 
-    # ── Trend context features ───────────────────────────────────────────
+    # -- Trend context features -------------------------------------------
     # 19. Short-term trend (5 bars)
     if len(c) >= 6:
         features["trend_5"] = (c0 - float(c.iloc[-6])) / (float(c.iloc[-6]) + eps)
@@ -339,7 +339,7 @@ def extract_visual_features(df: pd.DataFrame, window: int = 20) -> dict:
     else:
         features["position_in_range"] = 0.5
 
-    # ── Aggregate pattern scores ─────────────────────────────────────────
+    # -- Aggregate pattern scores -----------------------------------------
     bullish_patterns = [
         engulfing_bull, hammer, three_ws, morning_star,
         piercing, harami_bull,
@@ -352,7 +352,7 @@ def extract_visual_features(df: pd.DataFrame, window: int = 20) -> dict:
     features["bearish_pattern_count"] = sum(bearish_patterns)
     features["pattern_strength"] = sum(bullish_patterns) - sum(bearish_patterns)
 
-    # ── Context flags (for score adjustments) ────────────────────────────
+    # -- Context flags (for score adjustments) ----------------------------
     features["near_support"] = 1.0 if near_support else 0.0
     features["near_resistance"] = 1.0 if near_resistance else 0.0
 
@@ -382,7 +382,7 @@ class PatternClassifierLite:
         self.feature_names: list[str] = []
         self._try_load_model()
 
-    # ── Model persistence ────────────────────────────────────────────────
+    # -- Model persistence ------------------------------------------------
 
     def _try_load_model(self):
         """Load a previously trained model if available."""
@@ -398,7 +398,7 @@ class PatternClassifierLite:
                 logger.warning("CNN-Lite: failed to load model: %s", exc)
                 self.mode = "rules"
 
-    # ── Classification ───────────────────────────────────────────────────
+    # -- Classification ---------------------------------------------------
 
     def classify_pattern(self, df: pd.DataFrame) -> dict:
         """
@@ -524,7 +524,7 @@ class PatternClassifierLite:
             logger.warning("CNN-Lite ML classify failed: %s -- falling back to rules", exc)
             return self._classify_rules(feats)
 
-    # ── Scanner integration ──────────────────────────────────────────────
+    # -- Scanner integration ----------------------------------------------
 
     def score_for_scanner(self, symbol: str, df: pd.DataFrame, market_data=None) -> float:
         """

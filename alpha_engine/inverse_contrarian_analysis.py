@@ -4,7 +4,7 @@ Inverse & Contrarian Strategy Analysis
 =======================================
 Verifies whether inverting losing strategies and combining them as
 confluence filters with winning strategies produces genuinely profitable
-results — or if it's just a statistical fluke.
+results -- or if it's just a statistical fluke.
 
 Analysis includes:
 1. Raw performance by system & strategy
@@ -24,7 +24,7 @@ from datetime import datetime, timedelta
 from collections import defaultdict
 from pathlib import Path
 
-# ─── Data Loading ──────────────────────────────────────────────────────────
+# --- Data Loading ----------------------------------------------------------
 
 BASE_DIR = Path(__file__).parent.parent
 ALPHA_DATA = BASE_DIR / "alpha_engine" / "data"
@@ -59,7 +59,7 @@ def load_all_data():
 
     return data
 
-# ─── Statistical Tests ────────────────────────────────────────────────────
+# --- Statistical Tests ----------------------------------------------------
 
 def binomial_test(wins, total, null_p=0.5):
     """One-sided binomial test: is win rate significantly > null_p?"""
@@ -150,7 +150,7 @@ def max_drawdown(equity_curve):
             max_dd = dd
     return max_dd
 
-# ─── Analysis Functions ───────────────────────────────────────────────────
+# --- Analysis Functions ---------------------------------------------------
 
 def analyze_kimi_signals(kimi_data):
     """Full analysis of KIMI signal tracking data."""
@@ -162,7 +162,7 @@ def analyze_kimi_signals(kimi_data):
     open_signals = [s for s in signals if s.get("status") == "OPEN"]
 
     print(f"\n{'='*70}")
-    print(f"KIMI RISE OF THE CLAW — SIGNAL ANALYSIS")
+    print(f"KIMI RISE OF THE CLAW -- SIGNAL ANALYSIS")
     print(f"{'='*70}")
     print(f"Total signals: {len(signals)}")
     print(f"Closed: {len(closed)} | Open: {len(open_signals)}")
@@ -205,9 +205,9 @@ def analyze_kimi_signals(kimi_data):
     print(f"Binomial test (H0: WR=50%): p={p_val:.6f}")
     print(f"  → {'SIGNIFICANT' if p_val < 0.05 else 'NOT significant'} at 5% level")
 
-    # The INVERSE test — this is what matters
+    # The INVERSE test -- this is what matters
     print(f"\n{'='*70}")
-    print(f"INVERSE KIMI — WHAT IF WE FADED EVERY SIGNAL?")
+    print(f"INVERSE KIMI -- WHAT IF WE FADED EVERY SIGNAL?")
     print(f"{'='*70}")
 
     inv_wins = len(losses)  # their losses become our wins
@@ -216,7 +216,7 @@ def analyze_kimi_signals(kimi_data):
 
     # When we invert: if KIMI said BUY and it hit SL (loss),
     # we would have SOLD at entry and profited by the distance to SL
-    # But we need to be careful — the inverse isn't just flipping P&L
+    # But we need to be careful -- the inverse isn't just flipping P&L
 
     inverse_trades = []
     for s in closed:
@@ -289,7 +289,7 @@ def analyze_kimi_signals(kimi_data):
     print(f"5th percentile: ${mc_result['p5']:+,.2f}")
     print(f"95th percentile: ${mc_result['p95']:+,.2f}")
 
-    # ── CRITICAL: Walk-forward out-of-sample test ──
+    # -- CRITICAL: Walk-forward out-of-sample test --
     print(f"\n{'='*70}")
     print(f"WALK-FORWARD OUT-OF-SAMPLE TEST")
     print(f"{'='*70}")
@@ -358,7 +358,7 @@ def analyze_alpha_strategies(alpha_perf):
         return None
 
     print(f"\n{'='*70}")
-    print(f"ALPHA ENGINE — STRATEGY-LEVEL ANALYSIS")
+    print(f"ALPHA ENGINE -- STRATEGY-LEVEL ANALYSIS")
     print(f"{'='*70}")
 
     strategies = []
@@ -426,7 +426,7 @@ def analyze_alpha_strategies(alpha_perf):
         print(f"{s['name']:<35} {s['trades']:>6} {sl_hits:>8} {s['avg_mae']:>+7.2%} {s['avg_mfe']:>+7.2%} ${inv_pnl:>+8,.0f}")
     print(f"{'TOTAL INVERSE':>35} {'':>6} {'':>8} {'':>8} {'':>8} ${total_inv_pnl:>+8,.0f}")
 
-    # ── REALISTIC INVERSE ANALYSIS ──
+    # -- REALISTIC INVERSE ANALYSIS --
     # Key insight: just flipping P&L is naive. Need to check if we could
     # actually capture the inverse move with realistic entry/exit
     print(f"\n{'='*70}")
@@ -456,7 +456,7 @@ def analyze_alpha_strategies(alpha_perf):
         else:
             print(f"    → Risky: false start is larger than actual move")
 
-    # ── CONFLUENCE ANALYSIS ──
+    # -- CONFLUENCE ANALYSIS --
     print(f"\n{'='*70}")
     print(f"CONFLUENCE ANALYSIS: WINNERS + INVERTED LOSERS")
     print(f"{'='*70}")
@@ -513,7 +513,7 @@ def combined_portfolio_simulation(kimi_results, alpha_results):
     alpha_raw_pnl = alpha_results["total_winner_pnl"] + alpha_results["total_loser_pnl"]
     raw_total = kimi_raw_pnl + alpha_raw_pnl
 
-    print(f"\n📊 SCENARIO 1: Status Quo (all strategies as-is)")
+    print(f"\n[PICK] SCENARIO 1: Status Quo (all strategies as-is)")
     print(f"  KIMI raw P&L:  ${kimi_raw_pnl:+,.2f}")
     print(f"  Alpha raw P&L: ${alpha_raw_pnl:+,.2f}")
     print(f"  Combined:      ${raw_total:+,.2f}")
@@ -522,14 +522,14 @@ def combined_portfolio_simulation(kimi_results, alpha_results):
     # Scenario 2: Inverse KIMI only
     inv_kimi_pnl = kimi_results["inv_pnl_dollar"]
 
-    print(f"\n📊 SCENARIO 2: Inverse KIMI (fade all KIMI signals)")
+    print(f"\n[PICK] SCENARIO 2: Inverse KIMI (fade all KIMI signals)")
     print(f"  Inv KIMI P&L:  ${inv_kimi_pnl:+,.2f}")
     print(f"  Alpha raw P&L: ${alpha_raw_pnl:+,.2f}")
     print(f"  Combined:      ${inv_kimi_pnl + alpha_raw_pnl:+,.2f}")
     print(f"  Return:        {(inv_kimi_pnl + alpha_raw_pnl)/STARTING_CAPITAL*100:+.1f}%")
 
     # Scenario 3: Inverse KIMI + Only Alpha Winners
-    print(f"\n📊 SCENARIO 3: Inverse KIMI + Only Alpha Winners")
+    print(f"\n[PICK] SCENARIO 3: Inverse KIMI + Only Alpha Winners")
     print(f"  Inv KIMI P&L:     ${inv_kimi_pnl:+,.2f}")
     print(f"  Alpha winners:    ${alpha_results['total_winner_pnl']:+,.2f}")
     print(f"  Combined:         ${inv_kimi_pnl + alpha_results['total_winner_pnl']:+,.2f}")
@@ -538,7 +538,7 @@ def combined_portfolio_simulation(kimi_results, alpha_results):
     # Scenario 4: Inverse KIMI + Alpha Winners + Inverse Alpha Losers
     inv_alpha_loser_pnl = alpha_results["total_inv_pnl"]
 
-    print(f"\n📊 SCENARIO 4: Full Inverse (KIMI inv + Alpha winners + Alpha losers inv)")
+    print(f"\n[PICK] SCENARIO 4: Full Inverse (KIMI inv + Alpha winners + Alpha losers inv)")
     print(f"  Inv KIMI P&L:     ${inv_kimi_pnl:+,.2f}")
     print(f"  Alpha winners:    ${alpha_results['total_winner_pnl']:+,.2f}")
     print(f"  Inv Alpha losers: ${inv_alpha_loser_pnl:+,.2f}")
@@ -546,9 +546,9 @@ def combined_portfolio_simulation(kimi_results, alpha_results):
     print(f"  Combined:         ${total_s4:+,.2f}")
     print(f"  Return:           {total_s4/STARTING_CAPITAL*100:+.1f}%")
 
-    # Scenario 5: Conservative — only use signals where KIMI inverse + Alpha winner agree
-    print(f"\n📊 SCENARIO 5: Confluence Only (trade only when systems agree)")
-    print(f"  [Requires individual trade timestamps — estimated from available data]")
+    # Scenario 5: Conservative -- only use signals where KIMI inverse + Alpha winner agree
+    print(f"\n[PICK] SCENARIO 5: Confluence Only (trade only when systems agree)")
+    print(f"  [Requires individual trade timestamps -- estimated from available data]")
 
     # Risk metrics for best scenario
     best_pnl = max(raw_total, inv_kimi_pnl + alpha_raw_pnl,
@@ -574,7 +574,7 @@ def combined_portfolio_simulation(kimi_results, alpha_results):
 def fluke_detection(kimi_results):
     """Advanced statistical tests to determine if inverse edge is real."""
     print(f"\n{'='*70}")
-    print(f"FLUKE DETECTION — IS THE INVERSE EDGE REAL?")
+    print(f"FLUKE DETECTION -- IS THE INVERSE EDGE REAL?")
     print(f"{'='*70}")
 
     if not kimi_results:
@@ -590,7 +590,7 @@ def fluke_detection(kimi_results):
     print(f"   Observed: {kimi_results['inv_wr']:.1f}% on {n} trades")
     print(f"   p-value: {kimi_results['inv_p_value']:.8f}")
     significant = kimi_results['inv_p_value'] < 0.05
-    print(f"   Result: {'REJECT H0 — edge is real ✓' if significant else 'FAIL TO REJECT — could be random ✗'}")
+    print(f"   Result: {'REJECT H0 -- edge is real ✓' if significant else 'FAIL TO REJECT -- could be random ✗'}")
 
     # Test 2: Walk-forward consistency
     print(f"\n2. WALK-FORWARD CONSISTENCY")
@@ -660,13 +660,13 @@ def fluke_detection(kimi_results):
     ])
 
     if tests_passed >= 3:
-        verdict = "LIKELY REAL EDGE — not a fluke"
+        verdict = "LIKELY REAL EDGE -- not a fluke"
         emoji = "✓✓✓"
     elif tests_passed >= 2:
         verdict = "PROMISING but needs more data"
         emoji = "✓✓"
     else:
-        verdict = "INSUFFICIENT EVIDENCE — could be fluke"
+        verdict = "INSUFFICIENT EVIDENCE -- could be fluke"
         emoji = "✗"
 
     print(f"VERDICT: {emoji} {verdict}")
@@ -739,7 +739,7 @@ def generate_report(kimi_results, alpha_results, portfolio_results, fluke_result
     return report
 
 
-# ─── Main ─────────────────────────────────────────────────────────────────
+# --- Main -----------------------------------------------------------------
 
 def main():
     print("=" * 70)

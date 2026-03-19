@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-DEX Whale & Top Trader Scrapers — Copin.io, dYdX v4, GMX v2
+DEX Whale & Top Trader Scrapers -- Copin.io, dYdX v4, GMX v2
 =============================================================
 Three independent scraper classes for reverse-engineering successful
 on-chain/DEX traders. Each outputs picks in the standard format:
@@ -11,9 +11,9 @@ on-chain/DEX traders. Each outputs picks in the standard format:
 ALL endpoints are public and require NO paid subscriptions or API keys.
 
 Sources:
-  1. Copin.io — Multi-protocol aggregator (50+ DEX protocols, public API)
-  2. dYdX v4 — Indexer REST API (fully public, no auth)
-  3. GMX v2 — The Graph subgraph (public GraphQL)
+  1. Copin.io -- Multi-protocol aggregator (50+ DEX protocols, public API)
+  2. dYdX v4 -- Indexer REST API (fully public, no auth)
+  3. GMX v2 -- The Graph subgraph (public GraphQL)
 
 API Failover: Each class has retry logic and multiple mirrors where available.
 Rate Limits: Built-in delays between requests (0.3-0.5s).
@@ -67,7 +67,7 @@ def _normalize_symbol(raw: str) -> str:
 
 
 # ═══════════════════════════════════════════════════════════════════════════
-# 1. COPIN.IO — Multi-Protocol DEX Aggregator
+# 1. COPIN.IO -- Multi-Protocol DEX Aggregator
 # ═══════════════════════════════════════════════════════════════════════════
 #
 # Public endpoints (NO API key required for position stats):
@@ -93,7 +93,7 @@ class CopinScraper:
 
     BASE_URL = "https://api.copin.io"
 
-    # Protocols to scan — highest volume / most active first
+    # Protocols to scan -- highest volume / most active first
     PROTOCOLS = [
         "HYPERLIQUID",
         "GMX_V2",
@@ -371,7 +371,7 @@ class CopinScraper:
 
 
 # ═══════════════════════════════════════════════════════════════════════════
-# 2. dYdX v4 — Public Indexer REST API
+# 2. dYdX v4 -- Public Indexer REST API
 # ═══════════════════════════════════════════════════════════════════════════
 #
 # Public REST endpoints (NO auth required):
@@ -663,7 +663,7 @@ class DydxV4Scraper:
 
 
 # ═══════════════════════════════════════════════════════════════════════════
-# 3. GMX v2 (Arbitrum) — The Graph Subgraph
+# 3. GMX v2 (Arbitrum) -- The Graph Subgraph
 # ═══════════════════════════════════════════════════════════════════════════
 #
 # GMX uses The Graph Protocol for indexing on-chain data.
@@ -687,7 +687,7 @@ class GmxV2Scraper:
     1. The Graph subgraph (GraphQL) for trade history / stats
     2. GMX REST API for current positions and prices
 
-    No paid API key required — uses the free subgraph endpoint.
+    No paid API key required -- uses the free subgraph endpoint.
     """
 
     # GMX subgraph endpoints (public, free tier)
@@ -915,7 +915,7 @@ class GmxV2Scraper:
                         continue
 
                     # Try to determine the token symbol
-                    # Market addresses need to be mapped — use a heuristic
+                    # Market addresses need to be mapped -- use a heuristic
                     symbol = self._market_to_symbol(market, prices)
                     if not symbol:
                         continue
@@ -982,7 +982,7 @@ class GmxV2Scraper:
 
 
 # ═══════════════════════════════════════════════════════════════════════════
-# Unified Scanner — runs all three scrapers
+# Unified Scanner -- runs all three scrapers
 # ═══════════════════════════════════════════════════════════════════════════
 
 

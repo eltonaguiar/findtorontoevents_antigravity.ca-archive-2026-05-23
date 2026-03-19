@@ -1,15 +1,15 @@
 """
-CoinMetrics Community API — On-chain fundamentals
+CoinMetrics Community API -- On-chain fundamentals
 ==================================================
 Free API, no key required. Rate limit: 10 req / 6 sec.
 Endpoint: https://community-api.coinmetrics.io/v4
 
 Features:
-- MVRV ratio (Market Value / Realized Value) — cycle top/bottom indicator
-- NVT ratio (Network Value / Transaction Volume) — overvaluation detector
-- Active addresses (1d) — network activity proxy
-- Hash rate — miner health (BTC only)
-- Fee revenue — network demand signal
+- MVRV ratio (Market Value / Realized Value) -- cycle top/bottom indicator
+- NVT ratio (Network Value / Transaction Volume) -- overvaluation detector
+- Active addresses (1d) -- network activity proxy
+- Hash rate -- miner health (BTC only)
+- Fee revenue -- network demand signal
 
 MVRV > 3.5 historically called every BTC cycle top.
 NVT spikes > 95 preceded 80% of corrections.

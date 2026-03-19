@@ -18,10 +18,10 @@ Design rationale:
   Each new strategy enhances or fuses the PROVEN patterns above.
 
 Research references:
-  - Lo & MacKinlay (1988) — Variance ratio (base for Strategy 101)
-  - Elder (1993) — Triple Screen (base for Strategy 102)
-  - Clenow (2019) — Trend Following (base for Strategy 103)
-  - Baker & Wurgler (2006) — Sentiment & the Cross-Section of Returns (104)
+  - Lo & MacKinlay (1988) -- Variance ratio (base for Strategy 101)
+  - Elder (1993) -- Triple Screen (base for Strategy 102)
+  - Clenow (2019) -- Trend Following (base for Strategy 103)
+  - Baker & Wurgler (2006) -- Sentiment & the Cross-Section of Returns (104)
 """
 
 from __future__ import annotations

@@ -1,5 +1,5 @@
 """
-ALPHA_ENGINE — Binance Futures Sentiment Module
+ALPHA_ENGINE -- Binance Futures Sentiment Module
 =================================================
 Fetches FREE Binance Futures sentiment data (no API key required) and
 exposes it as signal overlays for the scanner.
@@ -82,7 +82,7 @@ def _fetch_json(url: str) -> list:
             logger.debug("Failed to fetch %s: %s, trying next", try_url, e)
             continue
 
-    # All Binance endpoints failed — try Bybit fallback
+    # All Binance endpoints failed -- try Bybit fallback
     bybit_result = _bybit_sentiment_fallback(url)
     if bybit_result:
         return bybit_result
@@ -143,7 +143,7 @@ def _bybit_sentiment_fallback(original_url: str) -> list | None:
                 logger.info("Bybit fallback OK for %s L/S ratio (%d entries)", symbol, len(result))
                 return result
 
-        # Taker Buy/Sell Ratio — no direct Bybit equivalent, skip
+        # Taker Buy/Sell Ratio -- no direct Bybit equivalent, skip
         if "takerlongshortRatio" in original_url:
             logger.debug("No Bybit fallback available for taker ratio")
             return None
@@ -302,10 +302,10 @@ def get_sentiment_score(symbol: str) -> dict:
     # Contrarian logic: crowded longs = bearish signal, crowded shorts = bullish
     ls_score = 0.0
     if latest_ls > 2.0:
-        # Crowded long — contrarian bearish
+        # Crowded long -- contrarian bearish
         ls_score = -min(1.0, (latest_ls - 1.0) / 2.0)
     elif latest_ls < 0.5:
-        # Crowded short — contrarian bullish
+        # Crowded short -- contrarian bullish
         ls_score = min(1.0, (1.0 - latest_ls) / 1.0)
     else:
         # Mild scoring in the normal range
@@ -563,7 +563,7 @@ if __name__ == "__main__":
 
     test_symbols = ["BTCUSDT", "ETHUSDT", "SOLUSDT"]
     print("=" * 60)
-    print("Binance Futures Sentiment Module — Live Test")
+    print("Binance Futures Sentiment Module -- Live Test")
     print("=" * 60)
 
     for sym in test_symbols:

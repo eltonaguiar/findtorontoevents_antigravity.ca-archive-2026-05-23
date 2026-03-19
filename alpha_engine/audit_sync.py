@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Audit Database Sync — consolidates ALL portfolio results into one place.
+Audit Database Sync -- consolidates ALL portfolio results into one place.
 
 Syncs to:
 1. Local SQLite: alpha_engine/data/audit_consolidated.db
@@ -53,7 +53,7 @@ ML_FILES = {
 
 CLOSED_PICKS_PATH = DATA_DIR / "closed_picks.json"
 
-# Portfolio descriptions — what each portfolio does, its purpose, entry criteria
+# Portfolio descriptions -- what each portfolio does, its purpose, entry criteria
 PORTFOLIO_DESCRIPTIONS = {
     "alpha_1x": {
         "name": "Alpha Engine 1x (Regular)",
@@ -743,7 +743,7 @@ def sync_to_mysql(sqlite_path: Path = AUDIT_DB_PATH, mysql_config: Optional[dict
         database = os.environ.get("MYSQL_DB") or os.environ.get("DB_NAME") or os.environ.get("AUDIT_DB_NAME")
 
         if not all([host, user, password, database]):
-            print("  [AUDIT SYNC] MySQL credentials not found in env — skipping MySQL sync")
+            print("  [AUDIT SYNC] MySQL credentials not found in env -- skipping MySQL sync")
             return 0
 
         mysql_config = {
@@ -757,7 +757,7 @@ def sync_to_mysql(sqlite_path: Path = AUDIT_DB_PATH, mysql_config: Optional[dict
     try:
         import pymysql
     except ImportError:
-        print("  [AUDIT SYNC] pymysql not installed — skipping MySQL sync")
+        print("  [AUDIT SYNC] pymysql not installed -- skipping MySQL sync")
         return 0
 
     try:

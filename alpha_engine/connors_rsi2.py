@@ -5,7 +5,7 @@ CONNORS RSI-2 MEAN REVERSION SYSTEM
 The most documented short-term retail edge in quantitative finance.
 
 ACADEMIC BACKING:
-- Source: "Short Term Trading Strategies That Work" — Larry Connors & Cesar Alvarez (2008)
+- Source: "Short Term Trading Strategies That Work" -- Larry Connors & Cesar Alvarez (2008)
 - Published data: 73-76% WR on SPY from 1993–2008 (15 years, 2,000+ trades)
 - Academic replication: Davydov et al. (2016) confirmed edge persists post-publication
 - AQR reference: Asness et al. confirmed mean-reversion works against institutional momentum
@@ -134,7 +134,7 @@ def connors_rsi(close: pd.Series, rsi_period: int = 3,
 # CONNORS RSI-2 SIGNAL GENERATOR
 # =============================================================================
 
-# Assets to scan — focus on highly liquid, mean-reverting instruments
+# Assets to scan -- focus on highly liquid, mean-reverting instruments
 SCAN_SYMBOLS = {
     # US ETFs (most documented in Connors' research)
     "SPY":  {"name": "S&P 500 ETF",          "cat": "equity", "min_sma200": True},
@@ -145,7 +145,7 @@ SCAN_SYMBOLS = {
     "VDE":  {"name": "Vanguard Energy ETF",   "cat": "equity", "min_sma200": True},
     "COPX": {"name": "Copper Miners ETF",     "cat": "commodity", "min_sma200": False},
     "TLT":  {"name": "20yr Treasury ETF",     "cat": "bond", "min_sma200": False},
-    # Crypto — expanded universe (mean reversion documented in crypto papers)
+    # Crypto -- expanded universe (mean reversion documented in crypto papers)
     "BTC-USD":  {"name": "Bitcoin",      "cat": "crypto", "min_sma200": False},
     "ETH-USD":  {"name": "Ethereum",     "cat": "crypto", "min_sma200": False},
     "SOL-USD":  {"name": "Solana",       "cat": "crypto", "min_sma200": False},
@@ -166,7 +166,7 @@ SCAN_SYMBOLS = {
     "GOOGL": {"name": "Alphabet",   "cat": "equity", "min_sma200": True},
 }
 
-# Thresholds — Connors' published optimal values
+# Thresholds -- Connors' published optimal values
 RSI2_BUY_THRESHOLD  = 5.0   # RSI-2 < 5 = extreme oversold
 RSI2_SELL_THRESHOLD = 95.0  # RSI-2 > 95 = extreme overbought (for shorts)
 RSI2_EXIT_LONG      = 65.0  # Exit long when RSI-2 > 65
@@ -184,7 +184,7 @@ def generate_signals(verbose: bool = True) -> list[dict]:
 
     if verbose:
         print(f"\n{'='*65}")
-        print(f"  CONNORS RSI-2 SCAN — {now_est}")
+        print(f"  CONNORS RSI-2 SCAN -- {now_est}")
         print(f"{'='*65}")
 
     syms = list(SCAN_SYMBOLS.keys())
@@ -272,7 +272,7 @@ def generate_signals(verbose: bool = True) -> list[dict]:
                         f"RSI-2={rsi2:.1f} EXTREME OVERSOLD (<{RSI2_BUY_THRESHOLD}). "
                         f"ConnorsRSI={crsi:.1f}. "
                         f"Price {'above' if above_200 else 'below'} 200SMA (${sma200:.2f}). "
-                        f"Academic: Connors 2008 — {confidence*100:.0f}% WR historically."
+                        f"Academic: Connors 2008 -- {confidence*100:.0f}% WR historically."
                     ),
                     "academic_source": "Connors & Alvarez (2008) 'Short Term Trading Strategies That Work'",
                     "entry_time_est": now_est,
@@ -310,7 +310,7 @@ def generate_signals(verbose: bool = True) -> list[dict]:
                     "reason": (
                         f"RSI-2={rsi2:.1f} EXTREME OVERBOUGHT (>{RSI2_SELL_THRESHOLD}). "
                         f"ConnorsRSI={crsi:.1f}. Price BELOW 200SMA (downtrend confirmed). "
-                        f"Academic: Connors 2008 — {confidence*100:.0f}% WR historically."
+                        f"Academic: Connors 2008 -- {confidence*100:.0f}% WR historically."
                     ),
                     "academic_source": "Connors & Alvarez (2008) 'Short Term Trading Strategies That Work'",
                     "entry_time_est": now_est,
@@ -327,7 +327,7 @@ def generate_signals(verbose: bool = True) -> list[dict]:
 
         except Exception as e:
             if verbose:
-                print(f"  {sym}: error — {e}")
+                print(f"  {sym}: error -- {e}")
             continue
 
     if verbose:
@@ -338,7 +338,7 @@ def generate_signals(verbose: bool = True) -> list[dict]:
 
 
 # =============================================================================
-# BACKTEST — DAILY RSI-2 SYSTEM
+# BACKTEST -- DAILY RSI-2 SYSTEM
 # =============================================================================
 
 def backtest_rsi2(symbol: str = "SPY",
@@ -426,7 +426,7 @@ def backtest_rsi2(symbol: str = "SPY",
 
     if verbose:
         print(f"\n  BACKTEST: Connors RSI-2 on {symbol} ({period})")
-        print(f"  ─────────────────────────────────────────────")
+        print(f"  ---------------------------------------------")
         print(f"  Total trades:   {n}")
         print(f"  Win rate:       {win_rate*100:.1f}%")
         print(f"  Avg P&L/trade:  {avg_pnl:+.3f}%")
@@ -486,7 +486,7 @@ if __name__ == "__main__":
         print(f"{'='*65}")
         for sym, r in results.items():
             if "error" in r:
-                print(f"  {sym:12s}: ERROR — {r['error']}")
+                print(f"  {sym:12s}: ERROR -- {r['error']}")
             else:
                 sig = "✓" if r["significant"] else "~"
                 print(f"  {sym:12s}: {r['n_trades']:3d} trades  "

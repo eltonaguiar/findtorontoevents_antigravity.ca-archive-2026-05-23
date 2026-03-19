@@ -1,13 +1,13 @@
 """
-Mempool.space API — BTC mempool congestion & fee pressure
+Mempool.space API -- BTC mempool congestion & fee pressure
 =========================================================
 Free API, no key required. Well-documented.
 Endpoint: https://mempool.space/api
 
 Features:
-- Recommended fee rates (sat/vB) — network demand signal
-- Mempool size (vMB) — congestion indicator
-- Pending TX count — activity signal
+- Recommended fee rates (sat/vB) -- network demand signal
+- Mempool size (vMB) -- congestion indicator
+- Pending TX count -- activity signal
 
 Mempool congestion spikes precede BTC volatility.
 Fee surges correlate with panic/demand.

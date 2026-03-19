@@ -1,13 +1,13 @@
 """
-ALPHA_ENGINE — Micro-Breakout Detector
+ALPHA_ENGINE -- Micro-Breakout Detector
 ========================================
 Identifies early-stage momentum moves (0.5-1% moves that could become 5%+).
 
 Scoring components (total 0-100):
-  - Price velocity z-score   (30%) — last 3 candles vs previous 10
-  - Volume spike             (30%) — current vs 20-period average
-  - RSI momentum alignment   (20%) — RSI(14) crossing 50 threshold
-  - BB squeeze release        (20%) — bandwidth expanding after contraction
+  - Price velocity z-score   (30%) -- last 3 candles vs previous 10
+  - Volume spike             (30%) -- current vs 20-period average
+  - RSI momentum alignment   (20%) -- RSI(14) crossing 50 threshold
+  - BB squeeze release        (20%) -- bandwidth expanding after contraction
 
 Usage:
   from alpha_engine.micro_breakout_detector import detect_breakouts
@@ -27,7 +27,7 @@ from typing import Optional
 
 logger = logging.getLogger(__name__)
 
-# ── API endpoints with 3+ fallback chain ──────────────────────────────
+# -- API endpoints with 3+ fallback chain ------------------------------
 
 _BINANCE_KLINE_BASES = [
     "https://api.binance.com/api/v3/klines",
@@ -37,7 +37,7 @@ _BINANCE_KLINE_BASES = [
 
 _COINGECKO_BASE = "https://api.coingecko.com/api/v3"
 
-# ── Thresholds ────────────────────────────────────────────────────────
+# -- Thresholds --------------------------------------------------------
 
 BREAKOUT_THRESHOLD = 60       # Minimum score to report
 VELOCITY_ZSCORE_MIN = 2.0     # Minimum z-score for velocity signal
@@ -46,7 +46,7 @@ RSI_PERIOD = 14
 BB_PERIOD = 20
 
 
-# ── Data fetching ─────────────────────────────────────────────────────
+# -- Data fetching -----------------------------------------------------
 
 def _fetch_json(url: str, timeout: int = 10) -> Optional[list | dict]:
     try:
@@ -101,7 +101,7 @@ def _symbol_to_coingecko(symbol: str) -> Optional[str]:
     return mapping.get(symbol.upper())
 
 
-# ── Technical indicators ──────────────────────────────────────────────
+# -- Technical indicators ----------------------------------------------
 
 def _compute_rsi(closes: list, period: int = 14) -> list:
     """Compute RSI series. Returns list same length as closes (NaN-padded at start)."""
@@ -176,7 +176,7 @@ def _z_score(value: float, series: list) -> float:
     return (value - mean) / std
 
 
-# ── Breakout Detection ────────────────────────────────────────────────
+# -- Breakout Detection ------------------------------------------------
 
 def _analyze_symbol(symbol: str) -> Optional[dict]:
     """
@@ -200,7 +200,7 @@ def _analyze_symbol(symbol: str) -> Optional[dict]:
     if current_price <= 0:
         return None
 
-    # ── 1. Price Velocity (30%) ───────────────────────────────────────
+    # -- 1. Price Velocity (30%) ---------------------------------------
     # Compare last 3 candle moves vs previous 10
     velocity_score = 0.0
 
@@ -242,7 +242,7 @@ def _analyze_symbol(symbol: str) -> Optional[dict]:
             elif z >= 1.5:
                 velocity_score = 10.0
 
-    # ── 2. Volume Spike (30%) ─────────────────────────────────────────
+    # -- 2. Volume Spike (30%) -----------------------------------------
     volume_score = 0.0
 
     if volumes_1h[-1] > 0:  # Skip if CoinGecko fallback (no volume)
@@ -258,7 +258,7 @@ def _analyze_symbol(symbol: str) -> Optional[dict]:
             elif vol_ratio >= 1.2:
                 volume_score = 5.0
 
-    # ── 3. RSI Momentum (20%) ─────────────────────────────────────────
+    # -- 3. RSI Momentum (20%) -----------------------------------------
     rsi_score = 0.0
     direction = "LONG"
 
@@ -291,7 +291,7 @@ def _analyze_symbol(symbol: str) -> Optional[dict]:
             rsi_score = 10.0
             direction = "SHORT"
 
-    # ── 4. BB Squeeze Release (20%) ───────────────────────────────────
+    # -- 4. BB Squeeze Release (20%) -----------------------------------
     bb_score = 0.0
     bb_widths = _compute_bb_width_series(closes_1h, period=BB_PERIOD)
 
@@ -310,7 +310,7 @@ def _analyze_symbol(symbol: str) -> Optional[dict]:
             elif current_bw > recent_avg:
                 bb_score = 5.0
 
-    # ── Aggregate Score ───────────────────────────────────────────────
+    # -- Aggregate Score -----------------------------------------------
     total_score = velocity_score + volume_score + rsi_score + bb_score
 
     # Compute ATR for TP/SL
@@ -370,7 +370,7 @@ def detect_breakouts(symbols: list[str], threshold: int = BREAKOUT_THRESHOLD) ->
     return results
 
 
-# ── Standalone execution ──────────────────────────────────────────────
+# -- Standalone execution ----------------------------------------------
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -382,7 +382,7 @@ if __name__ == "__main__":
     ]
 
     print("=" * 70)
-    print("ALPHA ENGINE — Micro-Breakout Detector v1.0")
+    print("ALPHA ENGINE -- Micro-Breakout Detector v1.0")
     print(f"Scanning {len(symbols)} symbols (threshold: {BREAKOUT_THRESHOLD})")
     print("=" * 70)
 

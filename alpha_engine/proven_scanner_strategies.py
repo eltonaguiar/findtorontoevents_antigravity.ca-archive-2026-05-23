@@ -1,5 +1,5 @@
 """
-ALPHA_ENGINE — Proven Scanner Strategies (Wave 20)
+ALPHA_ENGINE -- Proven Scanner Strategies (Wave 20)
 =====================================================
 6 strategies backtested across crypto, equity, and futures with prop-firm
 elite classification. Adapted from backtest format to live scanner format.
@@ -10,12 +10,12 @@ Source: new_proven_strategies.py backtest results (March 2026)
   - 6 of 8 strategies classified PROP-FIRM ELITE
 
 Strategies:
-  1. Keltner Squeeze Breakout  — BB squeeze inside Keltner → expansion + volume (84.7% WR)
-  2. Triple EMA Pullback       — EMA 9/21/50 trend + pullback to EMA21 zone (65.4% WR)
-  3. VWAP Mean Reversion       — 2+ SD from rolling VWAP + RSI extreme + vol exhaustion (83.1% WR)
-  4. Inverse FVG Contrarian    — Fades fair value gaps instead of trading with them (65.0% WR)
-  5. StochRSI Divergence       — StochRSI crossover from extreme + hidden divergence (61.2% WR)
-  6. PropFirm Conservative     — EMA trend + RSI + vol filter + tight risk (62.6% WR)
+  1. Keltner Squeeze Breakout  -- BB squeeze inside Keltner → expansion + volume (84.7% WR)
+  2. Triple EMA Pullback       -- EMA 9/21/50 trend + pullback to EMA21 zone (65.4% WR)
+  3. VWAP Mean Reversion       -- 2+ SD from rolling VWAP + RSI extreme + vol exhaustion (83.1% WR)
+  4. Inverse FVG Contrarian    -- Fades fair value gaps instead of trading with them (65.0% WR)
+  5. StochRSI Divergence       -- StochRSI crossover from extreme + hidden divergence (61.2% WR)
+  6. PropFirm Conservative     -- EMA trend + RSI + vol filter + tight risk (62.6% WR)
 """
 
 from __future__ import annotations
@@ -295,14 +295,14 @@ def proven_vwap_mean_reversion(data: dict[str, pd.DataFrame]) -> list[dict]:
             atr_val = float(atr(high, low, close, 14).iloc[-1])
 
             if z_score <= -2.0:
-                # Oversold — buy
+                # Oversold -- buy
                 if rsi_val >= 35:
                     continue  # Need RSI confirmation
                 signal_type = "BUY"
                 tp = _smart_round(vwap_val)  # Target: revert to VWAP
                 sl = _smart_round(current - 1.5 * atr_val)
             elif z_score >= 2.0:
-                # Overbought — sell
+                # Overbought -- sell
                 if rsi_val <= 65:
                     continue
                 signal_type = "SELL"
@@ -422,7 +422,7 @@ def proven_inverse_fvg_contrarian(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "risk_reward": round(rr, 2),
                 "reason": (f"Inverse FVG: fading {fvg_type} gap at {fvg_low:.2f}-{fvg_high:.2f}. "
                            f"RSI={rsi_val:.0f}, vol={vol_r:.1f}x. "
-                           f"Standard FVG had 0% WR in forward tests — inverted edge validated. "
+                           f"Standard FVG had 0% WR in forward tests -- inverted edge validated. "
                            f"Backtested 65.0% WR, 289 trades."),
                 "timeframe": "1d",
                 "timestamp": _now_iso(),

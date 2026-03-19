@@ -1,5 +1,5 @@
 """
-ALPHA_ENGINE — Technical Indicators
+ALPHA_ENGINE -- Technical Indicators
 ====================================
 Pure functions for technical analysis. No side effects, no data fetching.
 Each function takes pandas Series/DataFrame and returns computed values.
@@ -38,7 +38,7 @@ def vwma(close: pd.Series, volume: pd.Series, period: int) -> pd.Series:
 
 
 def hma(series: pd.Series, period: int = 21) -> pd.Series:
-    """Hull Moving Average (Alan Hull 2005) — lag-reduced trend direction."""
+    """Hull Moving Average (Alan Hull 2005) -- lag-reduced trend direction."""
     half = max(1, period // 2)
     sqrt_n = max(1, int(period ** 0.5))
     wma_half = series.ewm(span=half, adjust=False).mean()
@@ -57,7 +57,7 @@ def ichimoku(high: pd.Series, low: pd.Series, close: pd.Series,
              tenkan: int = 9, kijun: int = 26,
              senkou_b: int = 52, displacement: int = 26) -> dict[str, pd.Series]:
     """
-    Ichimoku Cloud — all 5 lines.
+    Ichimoku Cloud -- all 5 lines.
     Reference: Hosoda (1969), adapted for crypto with longer periods.
 
     Returns dict with keys: tenkan_sen, kijun_sen, senkou_a, senkou_b, chikou_span
@@ -92,7 +92,7 @@ def ichimoku(high: pd.Series, low: pd.Series, close: pd.Series,
 
 def rsi(close: pd.Series, period: int = 14) -> pd.Series:
     """
-    Relative Strength Index — Wilder smoothing.
+    Relative Strength Index -- Wilder smoothing.
     Reference: Wilder (1978), "New Concepts in Technical Trading Systems"
     """
     delta = close.diff()
@@ -106,7 +106,7 @@ def rsi(close: pd.Series, period: int = 14) -> pd.Series:
 
 def stoch_rsi(close: pd.Series, rsi_period: int = 14, stoch_period: int = 14,
               k_smooth: int = 3, d_smooth: int = 3) -> dict[str, pd.Series]:
-    """Stochastic RSI — RSI applied to RSI."""
+    """Stochastic RSI -- RSI applied to RSI."""
     rsi_vals = rsi(close, rsi_period)
     rsi_min = rsi_vals.rolling(stoch_period).min()
     rsi_max = rsi_vals.rolling(stoch_period).max()
@@ -118,7 +118,7 @@ def stoch_rsi(close: pd.Series, rsi_period: int = 14, stoch_period: int = 14,
 
 def macd(close: pd.Series, fast: int = 12, slow: int = 26,
          signal: int = 9) -> dict[str, pd.Series]:
-    """MACD — Moving Average Convergence Divergence. Reference: Appel (1979)."""
+    """MACD -- Moving Average Convergence Divergence. Reference: Appel (1979)."""
     fast_ema = ema(close, fast)
     slow_ema = ema(close, slow)
     macd_line = fast_ema - slow_ema
@@ -130,7 +130,7 @@ def macd(close: pd.Series, fast: int = 12, slow: int = 26,
 def adx(high: pd.Series, low: pd.Series, close: pd.Series,
         period: int = 14) -> pd.Series:
     """
-    Average Directional Index — trend strength.
+    Average Directional Index -- trend strength.
     Reference: Wilder (1978). ADX > 25 = trending, < 20 = ranging.
     """
     plus_dm = high.diff()
@@ -152,7 +152,7 @@ def adx(high: pd.Series, low: pd.Series, close: pd.Series,
 
 def atr(high: pd.Series, low: pd.Series, close: pd.Series,
         period: int = 14) -> pd.Series:
-    """Average True Range — Wilder (1978)."""
+    """Average True Range -- Wilder (1978)."""
     tr1 = high - low
     tr2 = (high - close.shift(1)).abs()
     tr3 = (low - close.shift(1)).abs()
@@ -163,7 +163,7 @@ def atr(high: pd.Series, low: pd.Series, close: pd.Series,
 def bollinger_bands(close: pd.Series, period: int = 20,
                     num_std: float = 2.0) -> dict[str, pd.Series]:
     """
-    Bollinger Bands — Reference: Bollinger (2001).
+    Bollinger Bands -- Reference: Bollinger (2001).
     Returns upper, middle, lower bands + bandwidth + %B.
     """
     middle = sma(close, period)
@@ -181,7 +181,7 @@ def bollinger_bands(close: pd.Series, period: int = 20,
 def keltner_channels(high: pd.Series, low: pd.Series, close: pd.Series,
                      ema_period: int = 20, atr_period: int = 10,
                      atr_mult: float = 1.5) -> dict[str, pd.Series]:
-    """Keltner Channels — EMA ± ATR multiple."""
+    """Keltner Channels -- EMA ± ATR multiple."""
     mid = ema(close, ema_period)
     atr_val = atr(high, low, close, atr_period)
     return {
@@ -222,7 +222,7 @@ def volume_expansion(volume: pd.Series, period: int = 20, threshold: float = 1.2
 def mfi(high: pd.Series, low: pd.Series, close: pd.Series,
         volume: pd.Series, period: int = 14) -> pd.Series:
     """
-    Money Flow Index — volume-weighted RSI.
+    Money Flow Index -- volume-weighted RSI.
     Reference: Quong & Soudack (1989). MFI > 80 = overbought, < 20 = oversold.
     """
     typical = (high + low + close) / 3.0
@@ -244,7 +244,7 @@ def obv(close: pd.Series, volume: pd.Series) -> pd.Series:
 
 def vwap_session(high: pd.Series, low: pd.Series, close: pd.Series,
                  volume: pd.Series) -> pd.Series:
-    """VWAP — cumulative (session-level approximation for daily data)."""
+    """VWAP -- cumulative (session-level approximation for daily data)."""
     typical = (high + low + close) / 3.0
     cum_tp_vol = (typical * volume).cumsum()
     cum_vol = volume.cumsum()
@@ -277,7 +277,7 @@ def rolling_correlation(a: pd.Series, b: pd.Series, lookback: int = 30) -> pd.Se
 
 def hurst_exponent(series: pd.Series, max_lag: int = 20) -> float:
     """
-    Hurst exponent — measures persistence/mean-reversion.
+    Hurst exponent -- measures persistence/mean-reversion.
     H > 0.5 = trending, H < 0.5 = mean-reverting, H ≈ 0.5 = random walk.
     """
     lags = range(2, min(max_lag + 1, len(series) // 2))
@@ -297,7 +297,7 @@ def shannon_entropy(returns: pd.Series, bins: int = 20) -> float:
     """
     Shannon entropy of return distribution.
     High entropy = uniform/chaotic, low entropy = concentrated/predictable.
-    Reference: Adaptive entropy thresholds — KIMI research notes.
+    Reference: Adaptive entropy thresholds -- KIMI research notes.
     """
     clean = returns.dropna()
     if len(clean) < bins:
@@ -444,7 +444,7 @@ def stochastic_rsi(close: pd.Series, period: int = 14, smooth_k: int = 3, smooth
 def fair_value_gap(high: pd.Series, low: pd.Series,
                    min_gap_pct: float = 0.005) -> pd.DataFrame:
     """
-    Fair Value Gap (FVG) detection — Smart Money Concepts.
+    Fair Value Gap (FVG) detection -- Smart Money Concepts.
     A gap between candle N-2 high and candle N low (bullish FVG).
     Returns DataFrame with gap info.
     """

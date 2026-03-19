@@ -10,14 +10,14 @@ BACKTEST: 8 UNTAPPED STRATEGIES
 Comprehensive backtester for strategies not yet proven in our pipeline.
 
 Strategies:
-1. Hurst Pairs Trading — Mean-reverting crypto pairs (Hurst < 0.45)
-2. Max Pain Proxy — BTC weekend bounce after Thursday dip
-3. PCR Contrarian (VIX proxy) — Buy SPY on extreme VIX readings
-4. Google Trends Proxy — RSI + volume surge on BTC
-5. Copper/Gold Ratio — Macro risk-on/off indicator for BTC
-6. Options Expiry Calendar — BTC Thursday-to-Monday effect
-7. Turn of Month — SPY last 4 / first 3 days of month
-8. VIX Term Structure — VIX spike vs 50d SMA for SPY entries
+1. Hurst Pairs Trading -- Mean-reverting crypto pairs (Hurst < 0.45)
+2. Max Pain Proxy -- BTC weekend bounce after Thursday dip
+3. PCR Contrarian (VIX proxy) -- Buy SPY on extreme VIX readings
+4. Google Trends Proxy -- RSI + volume surge on BTC
+5. Copper/Gold Ratio -- Macro risk-on/off indicator for BTC
+6. Options Expiry Calendar -- BTC Thursday-to-Monday effect
+7. Turn of Month -- SPY last 4 / first 3 days of month
+8. VIX Term Structure -- VIX spike vs 50d SMA for SPY entries
 
 Data: yfinance (free). All backtests use binomial p-value for significance.
 """

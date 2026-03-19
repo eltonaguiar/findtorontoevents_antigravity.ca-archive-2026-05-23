@@ -7,11 +7,11 @@ the Arthur Hayes Net Liquidity Index:
     Net Liquidity = Fed Balance Sheet (WALCL) - Reverse Repo (RRPONTSYD) - TGA (WTREGEN)
 
 When net liquidity rises, BTC tends to follow with a 2-6 week lag.
-Previously our hayes_liquidity_index strategy used hardcoded proxies —
+Previously our hayes_liquidity_index strategy used hardcoded proxies --
 this module gives it REAL data.
 
 Also provides yield curve inversion signal (10Y-2Y spread) and M2
-money supply trend — both proven macro predictors.
+money supply trend -- both proven macro predictors.
 
 Requires: FRED_API_KEY environment variable
 Free tier: 120 requests/minute, 840,000+ time series
@@ -30,7 +30,7 @@ from datetime import datetime, timedelta, timezone
 logger = logging.getLogger(__name__)
 
 FRED_BASE = "https://api.stlouisfed.org/fred"
-CACHE_TTL = 3600  # 1 hour — FRED data updates weekly/daily
+CACHE_TTL = 3600  # 1 hour -- FRED data updates weekly/daily
 _cache: dict = {}
 
 
@@ -90,19 +90,19 @@ def get_net_liquidity() -> dict:
     Formula: Net Liquidity = WALCL - RRPONTSYD - WTREGEN
 
     Where:
-    - WALCL = Fed total assets (balance sheet size) — updated weekly Wed
-    - RRPONTSYD = Reverse repo operations — updated daily
-    - WTREGEN = Treasury General Account — updated weekly Wed
+    - WALCL = Fed total assets (balance sheet size) -- updated weekly Wed
+    - RRPONTSYD = Reverse repo operations -- updated daily
+    - WTREGEN = Treasury General Account -- updated weekly Wed
 
     Returns:
         {
-            "net_liquidity_b": float — net liquidity in billions USD
-            "fed_bs_b": float — Fed balance sheet in billions
-            "rrp_b": float — reverse repo in billions
-            "tga_b": float — Treasury General Account in billions
-            "liquidity_trend": str — "EXPANDING" / "CONTRACTING" / "FLAT"
-            "change_pct": float — week-over-week change %
-            "signal": str — "BULLISH_BTC" / "BEARISH_BTC" / "NEUTRAL"
+            "net_liquidity_b": float -- net liquidity in billions USD
+            "fed_bs_b": float -- Fed balance sheet in billions
+            "rrp_b": float -- reverse repo in billions
+            "tga_b": float -- Treasury General Account in billions
+            "liquidity_trend": str -- "EXPANDING" / "CONTRACTING" / "FLAT"
+            "change_pct": float -- week-over-week change %
+            "signal": str -- "BULLISH_BTC" / "BEARISH_BTC" / "NEUTRAL"
         }
     """
     # Fetch the three components (in millions)
@@ -249,7 +249,7 @@ def get_macro_signal() -> dict:
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
     print("=" * 60)
-    print("FRED Macro Liquidity — Test Run")
+    print("FRED Macro Liquidity -- Test Run")
     print("=" * 60)
 
     liq = get_net_liquidity()

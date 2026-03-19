@@ -1,5 +1,5 @@
 """
-Multi-Timeframe Confirmation — checks higher TF alignment before committing TP/SL.
+Multi-Timeframe Confirmation -- checks higher TF alignment before committing TP/SL.
 1H signals check 4H, 4H signals check 1D.
 """
 import pandas as pd

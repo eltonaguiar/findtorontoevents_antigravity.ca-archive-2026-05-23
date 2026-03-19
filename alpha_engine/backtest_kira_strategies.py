@@ -1,5 +1,5 @@
 """
-KIRA Strategy Backtester — Comprehensive Asset Class Analysis
+KIRA Strategy Backtester -- Comprehensive Asset Class Analysis
 ==============================================================
 Tests the 5 KIRA-inspired strategies (fractal_decay, swing_structure,
 kalman_filter_trend, candle_momentum, cusum_regime) across:
@@ -565,7 +565,7 @@ SYMBOLS = {
 
 def run_all():
     print("=" * 80)
-    print("KIRA STRATEGY BACKTESTER — Comprehensive Asset Class Analysis")
+    print("KIRA STRATEGY BACKTESTER -- Comprehensive Asset Class Analysis")
     print(f"Started: {datetime.now(timezone.utc).isoformat()}")
     print("=" * 80)
 
@@ -618,7 +618,7 @@ def run_all():
                         wr = f"{res.win_rate*100:.1f}%"
                         print(f"  {sym:16s} [{cat_name:14s}] normal:  {res.total_trades:4d} trades | WR {wr:6s} | Sharpe {res.sharpe:+.2f} | Return {res.total_return*100:+.1f}% | PF {res.profit_factor:.2f}")
                 except Exception as e:
-                    print(f"  {sym:16s} [{cat_name:14s}] normal:  ERROR — {e}")
+                    print(f"  {sym:16s} [{cat_name:14s}] normal:  ERROR -- {e}")
 
                 # Scalp variant
                 try:
@@ -663,7 +663,7 @@ def run_all():
                         wr = f"{res.win_rate*100:.1f}%"
                         print(f"  {sym:16s} [{cat_name:14s}] {res.total_trades:4d} trades | WR {wr:6s} | Sharpe {res.sharpe:+.2f} | Return {res.total_return*100:+.1f}% | PF {res.profit_factor:.2f}")
                 except Exception as e:
-                    print(f"  {sym:16s} [{cat_name:14s}] ERROR — {e}")
+                    print(f"  {sym:16s} [{cat_name:14s}] ERROR -- {e}")
 
     # Analysis
     print(f"\n\n{'='*80}")
@@ -698,7 +698,7 @@ def run_all():
               f"{row['total_return']*100:+7.1f}% {row['profit_factor']:5.2f}")
 
     # Scalp vs Normal comparison
-    print("\n\n*** SCALP vs NORMAL — Average metrics by strategy ***")
+    print("\n\n*** SCALP vs NORMAL -- Average metrics by strategy ***")
     for variant in ["normal", "scalp"]:
         subset = df_results[df_results["variant"] == variant]
         if subset.empty:

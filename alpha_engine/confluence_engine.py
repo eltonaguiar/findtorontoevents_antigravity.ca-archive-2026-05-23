@@ -27,7 +27,7 @@ from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
 
-# ─── Strategy Classification ────────────────────────────────────────────────
+# --- Strategy Classification ------------------------------------------------
 
 STRATEGY_TYPE = {
     # Momentum
@@ -104,7 +104,7 @@ STRATEGY_TYPE = {
 }
 
 
-# ─── Proven Combination Rules (from 68-trade correlation analysis) ───────────
+# --- Proven Combination Rules (from 68-trade correlation analysis) -----------
 
 # Synergy pairs: if both strategies fire on same symbol, boost confluence score.
 # Format: frozenset({strat_a, strat_b}) -> multiplier
@@ -138,7 +138,7 @@ SYNERGY_PAIRS = {
 ANTI_SYNERGY_PAIRS = {
     # spike_volume_explosion anti-correlated with variance_ratio on TON
     frozenset({"spike_volume_explosion", "variance_ratio_momentum"}): 0.60,
-    # double_top is 4.8% WR — suppress unless very strong confluence
+    # double_top is 4.8% WR -- suppress unless very strong confluence
     frozenset({"double_top_bottom_detector", "spike_volume_explosion"}): 0.40,
     # FVG + FVG: 0% WR on 2 trades, same methodology = correlated failure
     frozenset({"community_ict_fvg_selective", "smart_money_fvg"}): 0.30,
@@ -151,7 +151,7 @@ ANTI_SYNERGY_PAIRS = {
 # Forex convergence golden pairs (100% WR in data)
 SYNERGY_PAIRS[frozenset({"session_momentum_continuation", "community_london_breakout_v2_forex"})] = 1.50
 
-# NextGen synergy pairs — Wave 13
+# NextGen synergy pairs -- Wave 13
 # Cointegration + BB mean-reversion: both mean-reversion but different signals
 SYNERGY_PAIRS[frozenset({"cointegration_pair_trade", "bb_rsi_mean_reversion"})] = 1.25
 # Dead cat bounce + fear/greed DCA: extreme fear convergence
@@ -181,10 +181,10 @@ SYMBOL_STRATEGY_GOLDEN = {
 
 # Strategies that are too unreliable solo but might contribute to ensemble
 ENSEMBLE_ONLY_STRATEGIES = {
-    # See HARD_KILL_STRATEGIES below — the worst offenders are fully killed now
+    # See HARD_KILL_STRATEGIES below -- the worst offenders are fully killed now
 }
 
-# Strategies that are COMPLETELY DISABLED — never run, never ensemble, never anything.
+# Strategies that are COMPLETELY DISABLED -- never run, never ensemble, never anything.
 # These have proven track records of catastrophic losses that no ensemble can save.
 # Review quarterly: a strategy can be un-killed if retrained/fixed and backtested.
 HARD_KILL_STRATEGIES = {
@@ -193,7 +193,7 @@ HARD_KILL_STRATEGIES = {
     "smart_money_fvg",             # 0% WR, -$369 across 5 trades
 }
 
-# Strategies that historically lose — ONLY fire if 2+ other strategies agree
+# Strategies that historically lose -- ONLY fire if 2+ other strategies agree
 PROBATION_STRATEGIES: set[str] = set()  # Populated dynamically from auto_tuner state
 
 # Type diversity bonus: different strategy types agreeing = higher edge
@@ -204,10 +204,10 @@ TYPE_DIVERSITY_BONUS = {
 }
 
 
-# ─── Main Engine ─────────────────────────────────────────────────────────────
+# --- Main Engine -------------------------------------------------------------
 
 def load_probation_strategies() -> set[str]:
-    """Load disabled strategies from auto_tuner state — these go into ensemble-only mode."""
+    """Load disabled strategies from auto_tuner state -- these go into ensemble-only mode."""
     try:
         state_path = Path(__file__).parent / "data" / "tuner_state.json"
         if state_path.exists():
@@ -269,7 +269,7 @@ def compute_confluence_scores(
         co_strategies = [s["strategy"] for s in co_signals if s["strategy"] != strategy]
         sig["confluence_strategies"] = co_strategies
 
-        # ── 1. Synergy pair matching ──
+        # -- 1. Synergy pair matching --
         for co_strat in co_strategies:
             pair = frozenset({strategy, co_strat})
             if pair in SYNERGY_PAIRS:
@@ -281,14 +281,14 @@ def compute_confluence_scores(
                 score *= mult
                 reasons.append(f"anti-synergy({co_strat})={mult:.2f}x")
 
-        # ── 2. Symbol-specific golden zone ──
+        # -- 2. Symbol-specific golden zone --
         golden_key = (sym, strategy)
         if golden_key in SYMBOL_STRATEGY_GOLDEN:
             mult = SYMBOL_STRATEGY_GOLDEN[golden_key]
             score *= mult
             reasons.append(f"golden-zone({sym})={mult:.2f}x")
 
-        # ── 3. Type diversity bonus ──
+        # -- 3. Type diversity bonus --
         types_present = set()
         types_present.add(STRATEGY_TYPE.get(strategy, "unknown"))
         for co_strat in co_strategies:
@@ -300,32 +300,32 @@ def compute_confluence_scores(
             score += bonus
             reasons.append(f"type-diversity({n_types} types)+{bonus:.2f}")
 
-        # ── 4. Performance-weighted boost ──
+        # -- 4. Performance-weighted boost --
         strat_perf = perf.get(strategy, {})
         strat_wr = strat_perf.get("win_rate", 0.5)
         strat_picks = strat_perf.get("closed_picks", 0)
         if strat_picks >= 5 and strat_wr > 0.60:
-            # Proven winner — extra boost
+            # Proven winner -- extra boost
             boost = min((strat_wr - 0.50) * 0.5, 0.15)  # max +0.15
             score += boost
             reasons.append(f"proven-winner(WR={strat_wr:.0%})+{boost:.2f}")
         elif strat_picks >= 5 and strat_wr < 0.35:
-            # Consistent loser without confluence — penalize
+            # Consistent loser without confluence -- penalize
             if not co_strategies:
                 score *= 0.70
                 reasons.append(f"solo-loser(WR={strat_wr:.0%})=-30%")
 
-        # ── 5. Ensemble-only gate ──
+        # -- 5. Ensemble-only gate --
         if is_ensemble_only and not co_strategies:
-            # Probation strategy firing alone — heavy suppression
+            # Probation strategy firing alone -- heavy suppression
             score *= 0.30
             reasons.append("ensemble-only(solo)=-70%")
         elif is_ensemble_only and co_strategies:
-            # Probation strategy with backup — mild boost for being useful
+            # Probation strategy with backup -- mild boost for being useful
             score *= 1.10
             reasons.append("ensemble-confirmed(+10%)")
 
-        # ── 6. Convergence count bonus / crypto convergence discount ──
+        # -- 6. Convergence count bonus / crypto convergence discount --
         # Research (49 trades): crypto convergence = 25% WR vs 52.9% solo.
         # Forex convergence = 100% WR.  Apply penalty for crypto, bonus for forex.
         is_crypto = sym.endswith("USDT") or sym.endswith("-USD") or sym.startswith("BTC") or sym.startswith("ETH")
@@ -340,7 +340,7 @@ def compute_confluence_scores(
                 score *= 1.25
                 reasons.append(f"forex-convergence-bonus({len(co_strategies)+1} strategies)")
             else:
-                # Equity / other — mild bonus
+                # Equity / other -- mild bonus
                 score *= 1.10
                 reasons.append(f"convergence({len(co_strategies)+1} strategies)+10%")
 
@@ -411,7 +411,7 @@ def get_ensemble_summary(signals: list[dict]) -> dict:
 
 
 # ===========================================================================
-# ConfluenceEngine — Cross-Family Signal Aggregation (v2)
+# ConfluenceEngine -- Cross-Family Signal Aggregation (v2)
 # ===========================================================================
 # Unlike the synergy-pair approach above (which boosts/suppresses individual
 # signals), this class GROUPS signals by (symbol, direction) and requires
@@ -419,11 +419,11 @@ def get_ensemble_summary(signals: list[dict]) -> dict:
 # to agree within a time window before emitting a trade signal.
 #
 # Scoring weights (research-backed):
-#   40% family diversity  — independent confirmation is most valuable
-#   20% avg confidence    — strategy self-reported conviction
-#   20% avg ML score      — ML ranker probability
-#   10% signal count      — more signals = more conviction
-#   10% avg risk:reward   — better R:R = higher expected value
+#   40% family diversity  -- independent confirmation is most valuable
+#   20% avg confidence    -- strategy self-reported conviction
+#   20% avg ML score      -- ML ranker probability
+#   10% signal count      -- more signals = more conviction
+#   10% avg risk:reward   -- better R:R = higher expected value
 # ===========================================================================
 
 

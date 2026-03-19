@@ -408,7 +408,7 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(levelname)s | %(message)s")
 
     print("=" * 60)
-    print("DefiLlama Capital Flow Signals — Demo")
+    print("DefiLlama Capital Flow Signals -- Demo")
     print("=" * 60)
 
     print("\n--- 1. Ethereum TVL Momentum (7d) ---")

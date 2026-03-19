@@ -1,10 +1,10 @@
 """
-ALPHA_ENGINE — Social Sentiment Signal (Galaxy Score)
+ALPHA_ENGINE -- Social Sentiment Signal (Galaxy Score)
 =====================================================
 Composite social sentiment scoring using FREE APIs:
-  1. CoinGecko — sentiment votes, trending rank, watchlist size
-  2. Alternative.me — Crypto Fear & Greed Index
-  3. CoinGecko trending — social buzz proxy
+  1. CoinGecko -- sentiment votes, trending rank, watchlist size
+  2. Alternative.me -- Crypto Fear & Greed Index
+  3. CoinGecko trending -- social buzz proxy
 
 Produces a 0-100 "Galaxy Score" equivalent that combines:
   - CoinGecko sentiment_votes_up_percentage (crowd bullishness)
@@ -293,7 +293,7 @@ def galaxy_score_momentum(data: dict, context: dict | None = None) -> list[dict]
                         f"Social Score {galaxy:.0f} (BULLISH), "
                         f"F&G={lc_data['fear_greed']:.0f}, "
                         f"Trending={'YES' if lc_data['is_trending'] else 'no'}, "
-                        f"sentiment {sentiment:.1f}/5 — "
+                        f"sentiment {sentiment:.1f}/5 -- "
                         f"social momentum leads price by 24-72h"
                     ),
                     "timeframe": "1d",
@@ -334,7 +334,7 @@ def galaxy_score_momentum(data: dict, context: dict | None = None) -> list[dict]
                     "reason": (
                         f"Social Score {galaxy:.0f} (CAPITULATION), "
                         f"F&G={lc_data['fear_greed']:.0f}, "
-                        f"sentiment {sentiment:.1f}/5 — "
+                        f"sentiment {sentiment:.1f}/5 -- "
                         f"extreme fear = contrarian LONG opportunity"
                     ),
                     "timeframe": "1d",
@@ -350,7 +350,7 @@ def galaxy_score_momentum(data: dict, context: dict | None = None) -> list[dict]
                         "source": lc_data["source"],
                         "reference": "Contrarian sentiment reversal",
                     },
-                    "research_basis": "Contrarian sentiment reversal — extreme fear buys",
+                    "research_basis": "Contrarian sentiment reversal -- extreme fear buys",
                     "timestamp": datetime.now(timezone.utc).isoformat(),
                     "galaxy_score": galaxy,
                 })
@@ -370,7 +370,7 @@ LUNARCRUSH_STRATEGIES: dict[str, callable] = {
 
 # -- Self-test ---------------------------------------------------------------
 if __name__ == "__main__":
-    print("Social Sentiment Module — Self-Test (CoinGecko + Fear & Greed)")
+    print("Social Sentiment Module -- Self-Test (CoinGecko + Fear & Greed)")
     print("=" * 65)
     fg = _get_fear_greed()
     print(f"  Fear & Greed Index: {fg:.0f}")

@@ -13,7 +13,7 @@ STRATEGY 1: TRIPLE RSI MEAN REVERSION
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 ACADEMIC SOURCE:
-- QuantifiedStrategies.com — 20+ year backtest on SPY published with full rules
+- QuantifiedStrategies.com -- 20+ year backtest on SPY published with full rules
 - "RSI Trading Strategy 91% Win Rate" (verified multi-decade data)
 - Average gain: 1.4% per trade | Profit factor: 5.0 | ~90% WR documented
 
@@ -22,7 +22,7 @@ RULE (Ranked #1 by evidence quality across all scalping strategies surveyed):
     RSI(2)  < 10  (short-term extreme oversold)
     RSI(5)  < 20  (medium-short-term confirming)
     RSI(10) < 30  (longer short-term confirming)
-    Price ABOVE 200-day SMA (bull market filter — only long side)
+    Price ABOVE 200-day SMA (bull market filter -- only long side)
   EXIT:
     RSI(2) crosses ABOVE 70 (mean reversion complete)
     OR held > 10 days (time stop)
@@ -33,7 +33,7 @@ WHY IT WORKS:
 - Three overlapping RSI timeframes filter out false extremes
 - Above-200-SMA filter ensures we're buying dips IN UPTRENDS only
 - RSI-2 reverts to mean reliably because: institutional buying programs
-  kick in when short-term RSI is extreme — their size pushes price back
+  kick in when short-term RSI is extreme -- their size pushes price back
 
 WHY INSTITUTIONS CAN'T EXPLOIT THIS AT SCALE:
 - Requires holding through -5 to -15% drawdowns on single stocks
@@ -83,7 +83,7 @@ WHY INSTITUTIONS CAN'T DOMINATE THIS FULLY:
 NOTE ON CRYPTO/FOREX ORB:
 - For 24/7 markets, the "opening range" is replaced by the first 15-min candle
   of the London session (0700 GMT) or NY open (0930 ET)
-- Works on GBP/USD London open — confirmed in our existing London breakout research
+- Works on GBP/USD London open -- confirmed in our existing London breakout research
 """
 
 import json
@@ -159,10 +159,10 @@ def scan_triple_rsi(verbose: bool = True) -> list[dict]:
 
     if verbose:
         print(f"\n{'='*65}")
-        print(f"  TRIPLE RSI SCAN — {now_est}")
+        print(f"  TRIPLE RSI SCAN -- {now_est}")
         print(f"{'='*65}")
         print(f"  Rules: RSI2<10 + RSI5<20 + RSI10<30 + above 200SMA → BUY")
-        print(f"  Academic: QuantifiedStrategies.com — 90% WR, PF=5.0 on SPY (20yr)")
+        print(f"  Academic: QuantifiedStrategies.com -- 90% WR, PF=5.0 on SPY (20yr)")
 
     syms = list(TRIPLE_RSI_SYMBOLS.keys())
     try:
@@ -225,9 +225,9 @@ def scan_triple_rsi(verbose: bool = True) -> list[dict]:
                     "reason": (
                         f"TRIPLE RSI OVERSOLD: RSI2={r2:.1f} (<10), RSI5={r5:.1f} (<20), "
                         f"RSI10={r10:.1f} (<30). {'ABOVE' if above_200 else 'BELOW'} 200-SMA. "
-                        f"Academic: QuantifiedStrategies 20yr backtest — 90% WR, PF=5.0, avg +1.4% on SPY."
+                        f"Academic: QuantifiedStrategies 20yr backtest -- 90% WR, PF=5.0, avg +1.4% on SPY."
                     ),
-                    "academic_source": "QuantifiedStrategies.com — Triple RSI Strategy, 20yr SPY backtest",
+                    "academic_source": "QuantifiedStrategies.com -- Triple RSI Strategy, 20yr SPY backtest",
                     "entry_time_est": now_est,
                     "entry_time_utc": now_utc,
                 }
@@ -258,9 +258,9 @@ def scan_triple_rsi(verbose: bool = True) -> list[dict]:
                     "reason": (
                         f"TRIPLE RSI OVERBOUGHT: RSI2={r2:.1f} (>90), RSI5={r5:.1f} (>80), "
                         f"RSI10={r10:.1f} (>70). BELOW 200-SMA (downtrend). "
-                        f"Academic: QuantifiedStrategies — mirror strategy, similar documented edge."
+                        f"Academic: QuantifiedStrategies -- mirror strategy, similar documented edge."
                     ),
-                    "academic_source": "QuantifiedStrategies.com — Triple RSI Strategy",
+                    "academic_source": "QuantifiedStrategies.com -- Triple RSI Strategy",
                     "entry_time_est": now_est,
                     "entry_time_utc": now_utc,
                 }
@@ -274,7 +274,7 @@ def scan_triple_rsi(verbose: bool = True) -> list[dict]:
 
         except Exception as e:
             if verbose:
-                print(f"  {sym}: error — {e}")
+                print(f"  {sym}: error -- {e}")
 
     if verbose:
         print(f"\n  Total Triple RSI signals: {len(signals)}\n")
@@ -349,7 +349,7 @@ def backtest_triple_rsi(symbol: str = "SPY", period: str = "5y",
 
     if verbose:
         print(f"\n  TRIPLE RSI BACKTEST: {symbol} ({period})")
-        print(f"  ────────────────────────────────────────────────")
+        print(f"  ------------------------------------------------")
         print(f"  Trades:        {n}")
         print(f"  Win rate:      {wr*100:.1f}%  (Published: ~90% on SPY long-term)")
         print(f"  Avg P&L:       {avg:+.3f}%  (Published: +1.4% avg on SPY)")
@@ -392,10 +392,10 @@ ORB_SYMBOLS = {
     "QQQ":    {"name": "Nasdaq 100",   "cat": "equity",   "range_min": 25},
     "IWM":    {"name": "Russell 2000", "cat": "equity",   "range_min": 15},
     "GLD":    {"name": "Gold ETF",     "cat": "commodity","range_min": 10},
-    # Forex — London session ORB (approximated from daily data)
+    # Forex -- London session ORB (approximated from daily data)
     "GBPUSD=X": {"name": "GBP/USD",   "cat": "forex",    "range_min": 0.001},
     "EURUSD=X": {"name": "EUR/USD",   "cat": "forex",    "range_min": 0.0008},
-    # Crypto — NY/London open approximation
+    # Crypto -- NY/London open approximation
     "BTC-USD":  {"name": "Bitcoin",   "cat": "crypto",   "range_min": 200},
     "ETH-USD":  {"name": "Ethereum",  "cat": "crypto",   "range_min": 10},
 }
@@ -416,9 +416,9 @@ def scan_orb(verbose: bool = True) -> list[dict]:
 
     if verbose:
         print(f"\n{'='*65}")
-        print(f"  OPENING RANGE BREAKOUT SCAN — {now_est}")
+        print(f"  OPENING RANGE BREAKOUT SCAN -- {now_est}")
         print(f"{'='*65}")
-        print(f"  Academic: QuantConnect — 2.4 Sharpe, 74.56% WR on futures")
+        print(f"  Academic: QuantConnect -- 2.4 Sharpe, 74.56% WR on futures")
 
     syms = list(ORB_SYMBOLS.keys())
     try:
@@ -444,7 +444,7 @@ def scan_orb(verbose: bool = True) -> list[dict]:
             min_range = meta["range_min"]
 
             if or_width < min_range:
-                continue  # Too tight a range — no signal quality
+                continue  # Too tight a range -- no signal quality
 
             # Today's price action
             today_open  = float(df["Open"].iloc[-1])
@@ -487,7 +487,7 @@ def scan_orb(verbose: bool = True) -> list[dict]:
                     "reason": (
                         f"ORB BULLISH BREAKOUT: Price ${price:.4g} broke above OR-High {or_high:.4g} "
                         f"(range width {or_width:.4g}). Volume {vol_ratio:.1f}x average. "
-                        f"Academic: QuantConnect — 2.4 Sharpe on liquid equities; "
+                        f"Academic: QuantConnect -- 2.4 Sharpe on liquid equities; "
                         f"74.56% WR on futures. TP = 2× range = ${tp:.4g}."
                     ),
                     "academic_source": "QuantConnect research: ORB on stocks-in-play; "
@@ -524,7 +524,7 @@ def scan_orb(verbose: bool = True) -> list[dict]:
                     "reason": (
                         f"ORB BEARISH BREAKDOWN: Price ${price:.4g} broke below OR-Low {or_low:.4g}. "
                         f"Volume {vol_ratio:.1f}x average. "
-                        f"Academic: QuantConnect — 2.4 Sharpe; 74.56% WR on futures."
+                        f"Academic: QuantConnect -- 2.4 Sharpe; 74.56% WR on futures."
                     ),
                     "academic_source": "QuantConnect research: ORB on stocks-in-play",
                     "entry_time_est": now_est,
@@ -537,7 +537,7 @@ def scan_orb(verbose: bool = True) -> list[dict]:
 
         except Exception as e:
             if verbose:
-                print(f"  {sym}: error — {e}")
+                print(f"  {sym}: error -- {e}")
 
     if verbose:
         print(f"\n  Total ORB signals: {len(signals)}\n")
@@ -554,7 +554,7 @@ def generate_signals(verbose: bool = True) -> list[dict]:
     now_est = datetime.now(EST).strftime("%Y-%m-%d %I:%M:%S %p EST")
     if verbose:
         print(f"\n{'═'*65}")
-        print(f"  TRIPLE RSI + ORB SCAN — {now_est}")
+        print(f"  TRIPLE RSI + ORB SCAN -- {now_est}")
         print(f"{'═'*65}")
 
     all_sigs = []

@@ -537,7 +537,7 @@ def run_check():
         # *** UNGATED: NO correlation group check ***
         # *** UNGATED: NO consecutive loss guard per symbol ***
 
-        # Skip if already in portfolio (same symbol + strategy) — basic dedup only
+        # Skip if already in portfolio (same symbol + strategy) -- basic dedup only
         pos_key = f"{sym}_{strategy}"
         if pos_key in portfolio["positions"]:
             continue
@@ -553,7 +553,7 @@ def run_check():
         sl = float(pick.get("stop_loss", 0) or 0)
         direction = str(pick.get("direction", pick.get("signal_type", "LONG"))).upper()
 
-        # *** UNGATED: NO LONG-only restriction — accept SHORTs too ***
+        # *** UNGATED: NO LONG-only restriction -- accept SHORTs too ***
         # *** UNGATED: NO stale entry guard ***
 
         if entry <= 0:

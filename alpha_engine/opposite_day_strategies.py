@@ -1,5 +1,5 @@
 """
-ALPHA_ENGINE — Opposite Day Derived Strategies
+ALPHA_ENGINE -- Opposite Day Derived Strategies
 ================================================
 5 strategies derived from the Opposite Day paper-trade experiment.
 
@@ -10,11 +10,11 @@ positions profitable within 1 hour. Analysis identified key factors:
 
 Each strategy codifies one of these edges.
 
-Strategy 1: overbought_reversal_short — RSI>70 + bearish candle reversal
-Strategy 2: macro_regime_short_filter — Short only when BTC < 30d SMA
-Strategy 3: crowd_contrarian_timer   — Fade 5+ crowd consensus, 4h hold
-Strategy 4: cluster_short_momentum   — 6+/10 cryptos overbought → short all
-Strategy 5: news_sentiment_contrarian — F&G extremes contrarian
+Strategy 1: overbought_reversal_short -- RSI>70 + bearish candle reversal
+Strategy 2: macro_regime_short_filter -- Short only when BTC < 30d SMA
+Strategy 3: crowd_contrarian_timer   -- Fade 5+ crowd consensus, 4h hold
+Strategy 4: cluster_short_momentum   -- 6+/10 cryptos overbought → short all
+Strategy 5: news_sentiment_contrarian -- F&G extremes contrarian
 """
 
 import json
@@ -32,7 +32,7 @@ from indicators import rsi, sma, atr, bollinger_bands, macd, volume_ratio
 
 log = logging.getLogger(__name__)
 
-# ── Shared helpers (match crypto_strategies.py interface) ────────────
+# -- Shared helpers (match crypto_strategies.py interface) ------------
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -151,7 +151,7 @@ def overbought_reversal_short(data: dict[str, pd.DataFrame]) -> list[dict]:
 # =========================================================================
 # Only short when BTC is in a bearish regime (below 30-day SMA).
 # Edge: When the dominant trend is bearish, filtered shorts cluster as
-# winners — exactly what the Opposite Day experiment showed.
+# winners -- exactly what the Opposite Day experiment showed.
 #
 # References:
 # - Mebane Faber (2007): 10-month SMA trend filter
@@ -520,7 +520,7 @@ def news_sentiment_contrarian(data: dict[str, pd.DataFrame]) -> list[dict]:
     return signals
 
 
-# ── Registry ────────────────────────────────────────────────────────
+# -- Registry --------------------------------------------------------
 
 OPPOSITE_DAY_STRATEGIES = {
     "overbought_reversal_short": overbought_reversal_short,

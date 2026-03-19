@@ -1,5 +1,5 @@
 """
-ALPHA_ENGINE — GARCH Volatility Forecaster
+ALPHA_ENGINE -- GARCH Volatility Forecaster
 =============================================
 Forecasts next-period volatility using GARCH(1,1) model.
 Used for:
@@ -13,7 +13,7 @@ Why GARCH works for crypto/forex:
   - Mean-reverting vol: extreme vol reverts to long-term average
   - Asymmetric response: bad news increases vol more than good news
 
-Model: GARCH(1,1) — the workhorse of volatility forecasting
+Model: GARCH(1,1) -- the workhorse of volatility forecasting
   σ²(t) = ω + α·ε²(t-1) + β·σ²(t-1)
   where:
     ω = long-run variance weight
@@ -22,9 +22,9 @@ Model: GARCH(1,1) — the workhorse of volatility forecasting
     α + β < 1 for stationarity
 
 References:
-  - Engle (1982), "Autoregressive Conditional Heteroscedasticity" — Nobel Prize 2003
-  - Bollerslev (1986), "Generalized ARCH" — the GARCH(1,1) model
-  - Hansen & Lunde (2005), "A Forecast Comparison of Volatility Models" —
+  - Engle (1982), "Autoregressive Conditional Heteroscedasticity" -- Nobel Prize 2003
+  - Bollerslev (1986), "Generalized ARCH" -- the GARCH(1,1) model
+  - Hansen & Lunde (2005), "A Forecast Comparison of Volatility Models" --
     GARCH(1,1) hard to beat for daily/4H data
 
 Implementation: Pure numpy (no arch library dependency for CI compatibility).
@@ -49,7 +49,7 @@ _CACHE_FILE = _DATA_DIR / "garch_forecasts.json"
 
 
 # ---------------------------------------------------------------------------
-# GARCH(1,1) — Pure numpy implementation
+# GARCH(1,1) -- Pure numpy implementation
 # ---------------------------------------------------------------------------
 
 class GARCHModel:
@@ -317,7 +317,7 @@ def garch_volatility_signal(data: dict, context: dict = None) -> list[dict]:
 
     Based on:
       - Engle (1982): ARCH model, volatility clustering
-      - Bollerslev (1986): GARCH(1,1) — persistence + mean reversion
+      - Bollerslev (1986): GARCH(1,1) -- persistence + mean reversion
       - Garman & Klass (1980): vol compression precedes breakouts
     """
     signals = []
@@ -423,7 +423,7 @@ def garch_volatility_signal(data: dict, context: dict = None) -> list[dict]:
                     "garch_beta": fit_result.get("beta", 0),
                     "garch_method": fit_result.get("method", ""),
                     "tp_sl_multiplier": tp_sl_mult,
-                    "source": "GARCH(1,1) — Engle 1982, Bollerslev 1986",
+                    "source": "GARCH(1,1) -- Engle 1982, Bollerslev 1986",
                 },
                 "timestamp": _now_iso(),
             })
@@ -466,7 +466,7 @@ def garch_volatility_signal(data: dict, context: dict = None) -> list[dict]:
                 "risk_reward": round(rr, 2),
                 "reason": (
                     f"GARCH vol mean-reversion: vol elevated {vol_ratio:.2f}x long-run "
-                    f"(regime: {vol_regime}). 5d return: {recent_return*100:.1f}% — "
+                    f"(regime: {vol_regime}). 5d return: {recent_return*100:.1f}% -- "
                     f"fading the move. Forecast vol: {forecast['vol_forecast_pct']:.2f}%. "
                     f"Vol reverts to {forecast['long_run_vol_pct']:.2f}% long-run. "
                     f"Engle (1982) / Bollerslev (1986)."

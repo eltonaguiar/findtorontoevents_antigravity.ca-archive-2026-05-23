@@ -1,19 +1,19 @@
 """
-ALPHA_ENGINE — Walk-Forward Out-of-Sample Validation
+ALPHA_ENGINE -- Walk-Forward Out-of-Sample Validation
 ======================================================
 Anchored expanding-window walk-forward validation for the ML signal ranker.
 Required by ChatGPT and Mercury before live ML deployment: "Don't skip
 validation. Walk-forward OOS is non-negotiable before live deployment."
 
 Protocol (anchored expanding window):
-  - min_train_size: 50 picks (minimum to train ML — matches MLSignalRanker)
+  - min_train_size: 50 picks (minimum to train ML -- matches MLSignalRanker)
   - test_window: 20 picks (each fold tests on 20 unseen picks)
   - gap: 5 picks (prevents lookahead from TP/SL resolution lag)
   - Advance by test_window each fold; training window grows each iteration
 
 Metrics per fold:
   - Accuracy, Precision, Recall, F1
-  - Brier score (calibration — lower is better)
+  - Brier score (calibration -- lower is better)
   - Expected calibration error (ECE)
   - Profit factor (sum of winning PnL / abs sum of losing PnL)
   - Heuristic baseline accuracy (to measure ML uplift)
@@ -49,7 +49,7 @@ import numpy as np
 TRANSACTION_COST_PCT = 0.002  # 0.2% round-trip (taker fee on most exchanges)
 
 # ---------------------------------------------------------------------------
-# Resolve imports — this file lives in alpha_engine/
+# Resolve imports -- this file lives in alpha_engine/
 # ---------------------------------------------------------------------------
 _ENGINE_DIR = Path(__file__).resolve().parent
 if str(_ENGINE_DIR) not in sys.path:
@@ -191,7 +191,7 @@ class WalkForwardValidator:
         with open(fpath, "r") as f:
             picks = json.load(f)
 
-        # Sort by timestamp (or closed_at, or entry_date) — chronological
+        # Sort by timestamp (or closed_at, or entry_date) -- chronological
         def sort_key(p: dict) -> str:
             for field in ("closed_at", "timestamp", "exit_date", "entry_date"):
                 val = p.get(field)
@@ -203,7 +203,7 @@ class WalkForwardValidator:
         return picks
 
     # ------------------------------------------------------------------
-    # Feature engineering (standalone — no database dependency)
+    # Feature engineering (standalone -- no database dependency)
     # ------------------------------------------------------------------
 
     def _build_strategy_stats(self, picks: list[dict]) -> dict[str, dict]:
@@ -486,7 +486,7 @@ class WalkForwardValidator:
         X_train = np.array(X_train_list)
         y_train = np.array(y_train_list)
 
-        # Check for class balance — need both classes
+        # Check for class balance -- need both classes
         unique_classes = np.unique(y_train)
         if len(unique_classes) < 2:
             return {
@@ -731,7 +731,7 @@ class WalkForwardValidator:
             test_end = test_start + self.test_window
 
             if test_end > n:
-                # Not enough data for a full test window — use what's left
+                # Not enough data for a full test window -- use what's left
                 # if at least 5 picks remain
                 if test_start < n and (n - test_start) >= 5:
                     test_end = n

@@ -1,5 +1,5 @@
 """
-KIRA DNA Scalping Variants — Optimized Strategy×Symbol Combos
+KIRA DNA Scalping Variants -- Optimized Strategy×Symbol Combos
 ===============================================================
 Based on comprehensive backtesting across 54 symbols × 5 strategies × 2 variants
 + 3 theory tests = 640 result rows.
@@ -8,11 +8,11 @@ KEY FINDINGS:
 =============
 
 STRATEGY PERFORMANCE RANKING (by reliability):
-1. cusum_regime   — Best overall. Strong on crypto alts (SUI +141%, INJ +104%)
-2. kalman_filter  — Most consistent. Works on BTC scalp, BNB, ETH, stocks
-3. candle_momentum — High conviction. BTC 75% WR, ATOM 80% WR, GOOGL 75% WR
-4. fractal_decay  — High variance. Amazing on penny stocks (PLTR, SOFI, COIN)
-5. swing_structure — Too many trades, mediocre WR. Only works for PLTR (57.5%)
+1. cusum_regime   -- Best overall. Strong on crypto alts (SUI +141%, INJ +104%)
+2. kalman_filter  -- Most consistent. Works on BTC scalp, BNB, ETH, stocks
+3. candle_momentum -- High conviction. BTC 75% WR, ATOM 80% WR, GOOGL 75% WR
+4. fractal_decay  -- High variance. Amazing on penny stocks (PLTR, SOFI, COIN)
+5. swing_structure -- Too many trades, mediocre WR. Only works for PLTR (57.5%)
 
 BEST STRATEGY×SYMBOL COMBOS (verified, min 4+ trades):
 =======================================================
@@ -45,7 +45,7 @@ ASSET CLASS INSIGHTS:
 - Crypto Majors: kalman_filter (scalp) or cusum_regime works best
   - BTC: Kalman scalp (53.8% WR, +70%) or candle_momentum (75% WR)
   - ETH: Candle momentum (scalp 100% WR) and cusum (71.4% WR)
-  - AVAX: cusum_regime only thing that works (54.5% WR) — TOO VOLATILE for others
+  - AVAX: cusum_regime only thing that works (54.5% WR) -- TOO VOLATILE for others
 
 - Crypto Alts: cusum_regime dominates
   - SUI: cusum scalp = MONSTER (87.5% WR, +141%)
@@ -53,7 +53,7 @@ ASSET CLASS INSIGHTS:
   - ATOM: candle_momentum (80% WR) and cusum scalp (64.3% WR)
 
 - Meme Crypto: Mostly unprofitable. Only BONK cusum scalp (70% WR) works.
-  - DOGE, SHIB, WIF, PEPE: Avoid all strategies — too random
+  - DOGE, SHIB, WIF, PEPE: Avoid all strategies -- too random
 
 - Stocks: fractal_decay shines on high-beta names
   - AMD: fractal_decay (80% WR), kalman scalp (52.3%), cusum (70%)
@@ -107,7 +107,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import CRYPTO_SYMBOLS
 from indicators import rsi, atr, ema, sma, volume_ratio
 
-# ── Helpers ──────────────────────────────────────────────────────────
+# -- Helpers ----------------------------------------------------------
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -157,7 +157,7 @@ CUSUM_SCALP_TARGETS = {
 
 def cusum_regime_scalp_alt(data: dict[str, pd.DataFrame],
                            context: Optional[dict] = None) -> list[dict]:
-    """CUSUM regime detector optimized for crypto alts — tighter scalp variant."""
+    """CUSUM regime detector optimized for crypto alts -- tighter scalp variant."""
     signals = []
     K_SENSITIVITY = 0.4   # Tighter than base (0.5)
     H_THRESHOLD = 3.5     # Lower threshold for faster detection
@@ -227,7 +227,7 @@ def cusum_regime_scalp_alt(data: dict[str, pd.DataFrame],
                     "confidence": round(min(confidence, 0.82), 3),
                     "risk_reward": round(rr, 2),
                     "reason": (f"CUSUM-ALT scalp: regime UP detected {recency} bars ago, "
-                               f"RSI={current_rsi:.0f} — optimized for alt volatility"),
+                               f"RSI={current_rsi:.0f} -- optimized for alt volatility"),
                     "timeframe": "1-5d",
                     "rsi_at_entry": round(current_rsi, 2),
                     "extra": {
@@ -521,7 +521,7 @@ def fractal_decay_penny(data: dict[str, pd.DataFrame],
             rsi14 = rsi(close, 14)
             current_rsi = float(rsi14.iloc[-1])
 
-            # BUY only — these names bounce hard from support
+            # BUY only -- these names bounce hard from support
             if price <= support * 1.02 and mf > 0.98 and current_rsi < 50:
                 # Wider TP for penny stocks (they move 10-30% easily)
                 entry, tp, sl_price = _atr_tp_sl(close, high, low, tp_mult=4.0, sl_mult=1.5)
@@ -550,7 +550,7 @@ def fractal_decay_penny(data: dict[str, pd.DataFrame],
                     "risk_reward": round(rr, 2),
                     "reason": (f"Fractal-PENNY: {symbol} at decayed support "
                                f"${support:.2f}, RSI={current_rsi:.0f}, "
-                               f"mf={mf:.2f} — high-beta bounce setup"),
+                               f"mf={mf:.2f} -- high-beta bounce setup"),
                     "timeframe": "3-10d",
                     "rsi_at_entry": round(current_rsi, 2),
                     "extra": {
@@ -654,7 +654,7 @@ def red_bar_continuation_meme(data: dict[str, pd.DataFrame],
                 "confidence": round(min(confidence, 0.78), 3),
                 "risk_reward": round(rr, 2),
                 "reason": (f"6-red-bar continuation: {symbol} had {N_BARS} consecutive "
-                           f"red candles + pullback. RSI={current_rsi:.0f} — "
+                           f"red candles + pullback. RSI={current_rsi:.0f} -- "
                            f"downtrend likely continues"),
                 "timeframe": "2-5d",
                 "rsi_at_entry": round(current_rsi, 2),
@@ -756,7 +756,7 @@ def cusum_regime_scalp_equity(data: dict[str, pd.DataFrame],
                     "confidence": round(min(confidence, 0.82), 3),
                     "risk_reward": round(rr, 2),
                     "reason": (f"CUSUM-EQUITY: regime UP {recency} bars ago, "
-                               f"RSI={current_rsi:.0f} — high-beta equity setup"),
+                               f"RSI={current_rsi:.0f} -- high-beta equity setup"),
                     "timeframe": "3-7d",
                     "rsi_at_entry": round(current_rsi, 2),
                     "extra": {
@@ -773,7 +773,7 @@ def cusum_regime_scalp_equity(data: dict[str, pd.DataFrame],
 
 
 # =====================================================================
-# Registry — all DNA variants
+# Registry -- all DNA variants
 # =====================================================================
 
 DNA_SCALP_STRATEGIES: dict[str, callable] = {

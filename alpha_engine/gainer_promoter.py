@@ -1,5 +1,5 @@
 """
-Gainer Promoter — Auto-convert top gainers to picks
+Gainer Promoter -- Auto-convert top gainers to picks
 ====================================================
 Gap #1: The system SAW DCR, PIPPIN, KITE, MORPHO as top gainers
 in Feb 2026 but didn't convert them to picks. This module bridges
@@ -84,7 +84,7 @@ def _compute_confidence(gain_pct: float, volume_usd: float) -> float:
     Confidence score (0.0-1.0) based on gain magnitude and volume.
     Higher gain + higher volume = higher confidence.
     """
-    score = 0.55  # Base — qualifies above minimum thresholds
+    score = 0.55  # Base -- qualifies above minimum thresholds
 
     # Gain magnitude bonus (0-0.20)
     if gain_pct >= 50:
@@ -128,7 +128,7 @@ def promote_top_gainers(
 
     Args:
         data: Price dataframes dict from scanner (used to check symbol coverage).
-              Can be None — we fetch directly from Binance API.
+              Can be None -- we fetch directly from Binance API.
         existing_symbols: Set of symbols already in active picks (to skip dupes).
 
     Returns:

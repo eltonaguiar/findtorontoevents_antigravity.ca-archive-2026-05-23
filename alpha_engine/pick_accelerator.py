@@ -1,13 +1,13 @@
 """
-pick_accelerator.py — Alpha Engine ML Training Accelerator
+pick_accelerator.py -- Alpha Engine ML Training Accelerator
 ============================================================
 Accelerates the path from 2 closed picks → 50 closed picks to unlock
 ML auto-training (Random Forest). Three strategies:
 
-1. TURBO TP/SL — Tighter take-profit/stop-loss for crypto+meme to get
+1. TURBO TP/SL -- Tighter take-profit/stop-loss for crypto+meme to get
    faster feedback loops (3-day max hold, ±5% TP/SL for crypto)
-2. REGIME INJECTION — Read HMM regime data and inject into scanner context
-3. PICK VELOCITY — Track closed-pick accumulation rate and ETA to ML unlock
+2. REGIME INJECTION -- Read HMM regime data and inject into scanner context
+3. PICK VELOCITY -- Track closed-pick accumulation rate and ETA to ML unlock
 
 Usage:
   python -m alpha_engine.pick_accelerator --status     # Check progress
@@ -122,7 +122,7 @@ def get_ml_status() -> dict:
     # ETA to ML training
     eta_days = round(n_remaining / velocity) if velocity > 0 else 999
 
-    # Win/loss stats — check both status field (SQLite uses WON/LOST)
+    # Win/loss stats -- check both status field (SQLite uses WON/LOST)
     # and pnl_pct (JSON pipeline sets status="closed"/"expired", so use pnl_pct > 0)
     wins = 0
     losses = 0
@@ -162,7 +162,7 @@ def get_ml_status() -> dict:
 def apply_turbo_to_active_picks():
     """
     Apply tighter TP/SL to currently active picks to accelerate closure.
-    Only tightens — never loosens existing TP/SL.
+    Only tightens -- never loosens existing TP/SL.
     """
     if not ACTIVE_PICKS.exists():
         print("  No active picks to accelerate.")
@@ -282,7 +282,7 @@ def print_status():
     status = get_ml_status()
 
     print("=" * 60)
-    print("  ALPHA ENGINE — ML Training Accelerator")
+    print("  ALPHA ENGINE -- ML Training Accelerator")
     print("=" * 60)
 
     bar_len = 30
@@ -320,7 +320,7 @@ def main():
             print(f"  Turbo applied to {n} picks")
             print_status()
         else:
-            print("  Turbo mode OFF — ML already trained!")
+            print("  Turbo mode OFF -- ML already trained!")
 
 
 if __name__ == "__main__":

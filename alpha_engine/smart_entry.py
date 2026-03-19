@@ -9,11 +9,11 @@ analyzes the broader daily OHLCV DataFrame that scanner already provides to
 determine whether the *price structure* is favorable for entry.
 
 Five factors, each worth 0-20 points (total 0-100):
-  1. Support proximity — is price near a support level?
-  2. Momentum confirmation — is momentum turning in our favor?
-  3. Volume confirmation — is smart money participating?
-  4. Trend alignment — does the bigger picture support this trade?
-  5. Volatility compression — is a move about to happen?
+  1. Support proximity -- is price near a support level?
+  2. Momentum confirmation -- is momentum turning in our favor?
+  3. Volume confirmation -- is smart money participating?
+  4. Trend alignment -- does the bigger picture support this trade?
+  5. Volatility compression -- is a move about to happen?
 
 Usage:
   from smart_entry import SmartEntryDetector
@@ -34,7 +34,7 @@ logger = logging.getLogger(__name__)
 class SmartEntryDetector:
     """Identifies high-probability entry zones using multi-factor confluence."""
 
-    # ── 1. Support Proximity (20 pts) ────────────────────────────────────
+    # -- 1. Support Proximity (20 pts) ------------------------------------
 
     def _score_support_proximity(self, close, high, low, volume, direction: str) -> tuple[float, dict]:
         """Score how close price is to a support (LONG) or resistance (SHORT) level."""
@@ -117,7 +117,7 @@ class SmartEntryDetector:
 
         return min(score, 20.0), details
 
-    # ── 2. Momentum Confirmation (20 pts) ────────────────────────────────
+    # -- 2. Momentum Confirmation (20 pts) --------------------------------
 
     def _score_momentum(self, close, direction: str) -> tuple[float, dict]:
         """Score momentum turning signals."""
@@ -191,7 +191,7 @@ class SmartEntryDetector:
 
         return min(score, 20.0), details
 
-    # ── 3. Volume Confirmation (20 pts) ──────────────────────────────────
+    # -- 3. Volume Confirmation (20 pts) ----------------------------------
 
     def _score_volume(self, close, volume, direction: str) -> tuple[float, dict]:
         """Score volume-based confirmation signals."""
@@ -274,7 +274,7 @@ class SmartEntryDetector:
 
         return min(score, 20.0), details
 
-    # ── 4. Trend Alignment (20 pts) ──────────────────────────────────────
+    # -- 4. Trend Alignment (20 pts) --------------------------------------
 
     def _score_trend(self, close, direction: str) -> tuple[float, dict]:
         """Score trend alignment on the bigger timeframe."""
@@ -320,7 +320,7 @@ class SmartEntryDetector:
 
         return min(score, 20.0), details
 
-    # ── 5. Volatility Compression (20 pts) ───────────────────────────────
+    # -- 5. Volatility Compression (20 pts) -------------------------------
 
     def _score_volatility_compression(self, close, high, low) -> tuple[float, dict]:
         """Score whether volatility is compressed (move brewing)."""
@@ -390,7 +390,7 @@ class SmartEntryDetector:
 
         return min(score, 20.0), details
 
-    # ── Main scoring method ──────────────────────────────────────────────
+    # -- Main scoring method ----------------------------------------------
 
     def score_entry_zone(self, symbol: str, data, direction: str = "LONG") -> dict:
         """Score current price action for entry quality (0-100).
@@ -494,7 +494,7 @@ class SmartEntryDetector:
 
         return result
 
-    # ── Support / Resistance finder ──────────────────────────────────────
+    # -- Support / Resistance finder --------------------------------------
 
     def find_support_resistance(self, data, symbol: str = "", lookback: int = 50) -> dict:
         """Find key S/R levels from recent price action.
@@ -569,7 +569,7 @@ class SmartEntryDetector:
 
         return result
 
-    # ── Accumulation detection ───────────────────────────────────────────
+    # -- Accumulation detection -------------------------------------------
 
     def detect_accumulation(self, data, symbol: str = "") -> dict:
         """Detect Wyckoff-style accumulation patterns.
@@ -673,7 +673,7 @@ class SmartEntryDetector:
 
         return result
 
-    # ── Optimal entry price suggestion ───────────────────────────────────
+    # -- Optimal entry price suggestion -----------------------------------
 
     def get_optimal_entry_price(self, symbol: str, data, direction: str = "LONG") -> dict:
         """Suggest optimal limit order price based on S/R and VWAP mean reversion.

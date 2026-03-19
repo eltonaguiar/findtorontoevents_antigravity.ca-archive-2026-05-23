@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 \"\"\" 
-ALPHA_ENGINE — Crypto Strategy Variants
+ALPHA_ENGINE -- Crypto Strategy Variants
 ========================================
 10 improved variants of core strategies with added filters to boost win rate >50%.
 Variants target the low WR issue by adding trend, volume, confluence filters.

@@ -147,7 +147,7 @@ class MetaEnsembleBlender:
 
         total = sum(raw_weights.values())
         if total <= 0:
-            # All strategies have zero/negative Sharpe — equal weight
+            # All strategies have zero/negative Sharpe -- equal weight
             equal = 1.0 / len(strategy_names)
             return {name: equal for name in strategy_names}
 
@@ -185,7 +185,7 @@ class MetaEnsembleBlender:
         blended = []
         for (symbol, direction), group_sigs in groups.items():
             if len(group_sigs) == 1:
-                # Single strategy — pass through with weight info
+                # Single strategy -- pass through with weight info
                 sig = dict(group_sigs[0])
                 strat = sig.get("strategy", "unknown")
                 sig["ensemble_weight"] = 1.0
@@ -194,7 +194,7 @@ class MetaEnsembleBlender:
                 blended.append(sig)
                 continue
 
-            # Multiple strategies — blend
+            # Multiple strategies -- blend
             strategy_names = [s.get("strategy", f"unknown_{i}") for i, s in enumerate(group_sigs)]
             weights = self.compute_weights(strategy_names)
 
@@ -268,7 +268,7 @@ class MetaEnsembleBlender:
         return {"strategies": report, "total": len(report)}
 
 
-# ── CLI Test ──────────────────────────────────────────────────────
+# -- CLI Test ------------------------------------------------------
 
 if __name__ == "__main__":
     print("=== Meta-Ensemble Blender Tests ===\n")
@@ -322,4 +322,4 @@ if __name__ == "__main__":
     assert len(single) == 1
     assert single[0]["ensemble_count"] == 1
 
-    print("\n✅ All self-tests passed!")
+    print("\n[OK] All self-tests passed!")

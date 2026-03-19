@@ -37,11 +37,11 @@ REQUEST_TIMEOUT = 20
 # vs "WHALE" = Large account, high variance, often 50/50 WR with big bets
 # vs "MARKET MAKER" = ~50% WR, profits from spread, not direction
 KNOWN_GRINDER_WALLETS = [
-    # 97.6% WR, $537K in 2 weeks, 1215 trades/week — ETH/SOL/BTC scalper
+    # 97.6% WR, $537K in 2 weeks, 1215 trades/week -- ETH/SOL/BTC scalper
     "0xd260b2216B735277da6771564A01c04856E78321",
     # 100% WR on 20 consecutive trades, $31M total PnL (may be dormant)
     "0x9263c1bd29aa87a118242f3fbba4517037f8cc7a",
-    # $32M account, 86 simultaneous positions — market maker (use for flow signals)
+    # $32M account, 86 simultaneous positions -- market maker (use for flow signals)
     "0xecb63caa47c7c4e77f60f1ce858cf28dc2b82b00",
 ]
 
@@ -401,7 +401,7 @@ def build_consensus(traders_data: list) -> list:
 
 
 # ---------------------------------------------------------------------------
-# 6. Full pipeline — save to JSON
+# 6. Full pipeline -- save to JSON
 # ---------------------------------------------------------------------------
 
 def run_full_scan() -> dict:
@@ -437,7 +437,7 @@ def run_full_scan() -> dict:
 
     for i, leader in enumerate(leaders):
         addr = leader["address"]
-        print(f"[hyperliquid]   ({i+1}/{len(leaders)}) {leader['display_name']} — PnL: ${leader['pnl']:,.0f}")
+        print(f"[hyperliquid]   ({i+1}/{len(leaders)}) {leader['display_name']} -- PnL: ${leader['pnl']:,.0f}")
 
         positions = fetch_positions(addr)
         fills = fetch_fills(addr)

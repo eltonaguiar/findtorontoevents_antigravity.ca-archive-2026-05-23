@@ -1,5 +1,5 @@
 """
-Deflated Sharpe Ratio (DSR) — Bailey & Lopez de Prado (2014)
+Deflated Sharpe Ratio (DSR) -- Bailey & Lopez de Prado (2014)
 
 Filters false-positive strategies by accounting for multiple testing bias.
 When you run N backtests, the best Sharpe is inflated by selection bias.
@@ -183,7 +183,7 @@ def deflated_sharpe_ratio(
     skew: float,
     kurtosis: float,
 ) -> float:
-    """Deflated Sharpe Ratio — probability that observed Sharpe is genuine.
+    """Deflated Sharpe Ratio -- probability that observed Sharpe is genuine.
 
     Computes P(SR > E[max(SR)]) under the null that all strategies have
     zero true Sharpe. A DSR >= 0.95 means the strategy's Sharpe is

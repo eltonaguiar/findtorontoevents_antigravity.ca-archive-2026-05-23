@@ -1,5 +1,5 @@
 """
-Market Modifiers — Confidence adjustments based on macro signals
+Market Modifiers -- Confidence adjustments based on macro signals
 ================================================================
 QW1: BTC Dominance trend -> boost/reduce alt confidence
 QW2: Treasury Holdings -> boost BTC/ETH confidence

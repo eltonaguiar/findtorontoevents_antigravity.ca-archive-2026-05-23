@@ -6,7 +6,7 @@ Scrapes Copin.io's aggregated trader data across 54+ perpetual DEXs
 (GMX, dYdX, Kwenta, GNS, Hyperliquid, etc.), identifies top performers,
 and generates picks in the standard active_picks.json format.
 
-REQUIRES API KEY — Set COPIN_API_KEY env var or in .env file.
+REQUIRES API KEY -- Set COPIN_API_KEY env var or in .env file.
 Apply at https://docs.copin.io/features/developer
 
 API Base: https://api.copin.io
@@ -17,10 +17,10 @@ Supported protocols: GMX, GMX_V2, KWENTA, POLYNOMIAL, DYDX, HYPERLIQUID,
                      SYNTHETIX_V3, APOLLOX_BNB, and 40+ more.
 
 Endpoints used:
-  - GET  /leaderboards/page                         — Top traders by PnL/volume
-  - POST /public/:PROTOCOL/position/statistic/filter — Trader stats across protocol
-  - POST /:PROTOCOL/top-positions/opening            — Currently open positions
-  - POST /:PROTOCOL/position/filter                  — Position history
+  - GET  /leaderboards/page                         -- Top traders by PnL/volume
+  - POST /public/:PROTOCOL/position/statistic/filter -- Trader stats across protocol
+  - POST /:PROTOCOL/top-positions/opening            -- Currently open positions
+  - POST /:PROTOCOL/position/filter                  -- Position history
 """
 
 import json
@@ -31,7 +31,7 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 import requests
 
-# ── Configuration ──
+# -- Configuration --
 COPIN_API_BASE = "https://api.copin.io"
 DATA_DIR = Path(__file__).parent / "data"
 DATA_DIR.mkdir(exist_ok=True)

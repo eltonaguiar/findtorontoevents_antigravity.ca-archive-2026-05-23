@@ -1,5 +1,5 @@
 """
-Massive Mutation Runner — Multi-Fidelity Island-Model Evolution
+Massive Mutation Runner -- Multi-Fidelity Island-Model Evolution
 ================================================================
 Orchestrates hundreds of thousands of genome mutations through a
 multi-fidelity funnel to find robust trading strategies while
@@ -28,7 +28,7 @@ import sys
 from dataclasses import dataclass, field
 from typing import List, Dict, Tuple, Optional
 
-# ─── Logging ─────────────────────────────────────────────────────────────
+# --- Logging -------------------------------------------------------------
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(message)s",
@@ -762,7 +762,7 @@ def evaluate_full(genome: Genome, symbol_candles_2000: Dict[str, list]) -> bool:
         if sum(oos_pnl_list) > 0:
             symbols_profitable += 1
 
-    # ── Anti-overfit gate: must be profitable on 3+ symbols ──
+    # -- Anti-overfit gate: must be profitable on 3+ symbols --
     if symbols_profitable < MIN_PROFITABLE_SYMBOLS:
         genome.fitness = 0.0
         return False
@@ -771,14 +771,14 @@ def evaluate_full(genome: Genome, symbol_candles_2000: Dict[str, list]) -> bool:
         genome.fitness = 0.0
         return False
 
-    # ── Walk-forward OOS vs IS check ──
+    # -- Walk-forward OOS vs IS check --
     is_total = sum(all_is_pnl)
     oos_total = sum(all_oos_pnl)
     if is_total > 0 and oos_total < is_total * OOS_VS_IS_FLOOR * -1:
         genome.fitness = 0.0
         return False
 
-    # ── Noise injection: take worst of NOISE_SEEDS runs ──
+    # -- Noise injection: take worst of NOISE_SEEDS runs --
     noise_sharpes = []
     for seed in range(NOISE_SEEDS):
         noise_pnl = []
@@ -796,10 +796,10 @@ def evaluate_full(genome: Genome, symbol_candles_2000: Dict[str, list]) -> bool:
 
     worst_noise_sharpe = min(noise_sharpes) if noise_sharpes else 0.0
 
-    # ── Regularization penalty ──
+    # -- Regularization penalty --
     reg_penalty = calc_regularization_penalty(genome.genes)
 
-    # ── Combined fitness ──
+    # -- Combined fitness --
     oos_sharpe = calc_sharpe(all_oos_pnl)
     oos_wr = calc_win_rate(all_oos_pnl)
     oos_pf = calc_profit_factor(all_oos_pnl)
@@ -933,7 +933,7 @@ def run_evolution():
 
     start_time = time.time()
     log.info("=" * 70)
-    log.info("MASSIVE MUTATION ENGINE — Multi-Fidelity Island Evolution")
+    log.info("MASSIVE MUTATION ENGINE -- Multi-Fidelity Island Evolution")
     log.info(f"Population: {POPULATION} x {NUM_ISLANDS} islands = "
              f"{POPULATION * NUM_ISLANDS} per generation")
     log.info(f"Generations: {GENERATIONS}")
@@ -942,7 +942,7 @@ def run_evolution():
     log.info(f"Candle tiers: {CANDLE_COUNTS}")
     log.info("=" * 70)
 
-    # ── Fetch market data at all fidelity tiers ──
+    # -- Fetch market data at all fidelity tiers --
     log.info("Fetching market data...")
     data_100 = {}
     data_500 = {}
@@ -963,7 +963,7 @@ def run_evolution():
 
     log.info(f"Data fetched: {sum(1 for v in data_2000.values() if v)} symbols ready")
 
-    # ── Initialize islands ──
+    # -- Initialize islands --
     islands: List[List[Genome]] = []
     for island_id in range(NUM_ISLANDS):
         island_pop = []
@@ -975,7 +975,7 @@ def run_evolution():
 
     log.info(f"Initialized {NUM_ISLANDS} islands x {POPULATION} genomes")
 
-    # ── Tracking ──
+    # -- Tracking --
     total_evals_done = 0
     best_ever_fitness = -999
     best_ever_genome = None
@@ -983,14 +983,14 @@ def run_evolution():
     tier2_pass_count = 0
     tier3_pass_count = 0
 
-    # ── Evolution loop ──
+    # -- Evolution loop --
     for gen in range(GENERATIONS):
         gen_start = time.time()
 
         for island_id in range(NUM_ISLANDS):
             population = islands[island_id]
 
-            # ── TIER 1: Quick screen on 100 BTC candles ──
+            # -- TIER 1: Quick screen on 100 BTC candles --
             tier1_survivors = []
             for genome in population:
                 passed = evaluate_tier1(genome, btc_100)
@@ -1000,7 +1000,7 @@ def run_evolution():
                 else:
                     genome.fitness = 0.0
 
-            # ── TIER 2: Medium screen on 500 candles, 2 symbols ──
+            # -- TIER 2: Medium screen on 500 candles, 2 symbols --
             tier2_data = {s: data_500[s] for s in ["BTCUSDT", "SOLUSDT"] if s in data_500}
             for genome in tier1_survivors:
                 passed = evaluate_tier2(genome, tier2_data)
@@ -1008,23 +1008,23 @@ def run_evolution():
                 if passed:
                     tier2_pass_count += 1
 
-            # ── Compute island-specific fitness ──
+            # -- Compute island-specific fitness --
             for genome in population:
                 if genome.fitness > 0:
                     genome.fitness = island_fitness(genome, island_id, population)
                     all_sharpes_seen.append(genome.details.get("oos_sharpe",
                                             genome.details.get("sharpe", 0)))
 
-            # ── Breed next generation ──
+            # -- Breed next generation --
             islands[island_id] = breed_next_generation(
                 population, island_id, gen + 1
             )
 
-        # ── Migration ──
+        # -- Migration --
         if gen > 0 and gen % MIGRATION_INTERVAL == 0:
             migrate(islands, gen)
 
-        # ── Update novelty archive ──
+        # -- Update novelty archive --
         for island in islands:
             for g in island:
                 if g.fitness > 0 and random.random() < 0.02:
@@ -1033,14 +1033,14 @@ def run_evolution():
         if len(_novelty_archive) > 500:
             _novelty_archive = _novelty_archive[-500:]
 
-        # ── Track best ──
+        # -- Track best --
         all_genomes = [g for island in islands for g in island]
         gen_best = max(all_genomes, key=lambda g: g.fitness)
         if gen_best.fitness > best_ever_fitness:
             best_ever_fitness = gen_best.fitness
             best_ever_genome = copy.deepcopy(gen_best)
 
-        # ── Progress report every 50 generations ──
+        # -- Progress report every 50 generations --
         if gen % 50 == 0 or gen == GENERATIONS - 1:
             elapsed = time.time() - start_time
             gen_time = time.time() - gen_start
@@ -1199,5 +1199,5 @@ if __name__ == "__main__":
         n = len(results.get("top_genomes", []))
         print(f"\nDone. {n} genomes survived all anti-overfit gates.")
     else:
-        print("\nEvolution failed — check logs above.")
+        print("\nEvolution failed -- check logs above.")
         sys.exit(1)

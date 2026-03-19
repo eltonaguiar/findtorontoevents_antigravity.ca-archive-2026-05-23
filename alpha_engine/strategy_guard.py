@@ -60,7 +60,7 @@ class StrategyGuard:
         pass  # No cleanup needed
 
 
-# ☠️ GRAVEYARD — 27 strategies with negative expected value
+# ☠️ GRAVEYARD -- 27 strategies with negative expected value
 # These are permanently disabled based on forward testing (2026-03-01)
 # They remain in code for reference but will NEVER generate picks
 # See STRATEGY_GRAVEYARD.md for full death certificates

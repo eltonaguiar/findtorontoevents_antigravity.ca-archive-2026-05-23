@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-ALPHA ENGINE — Rigorous Walk-Forward Battle Test v2
+ALPHA ENGINE -- Rigorous Walk-Forward Battle Test v2
 =====================================================
 This is the REAL test. Not a toy 6-month sample -- this uses:
 
@@ -52,7 +52,7 @@ from equity_strategies import EQUITY_STRATEGIES
 
 
 # ---------------------------------------------------------------------------
-# Data fetching — get MAXIMUM history
+# Data fetching -- get MAXIMUM history
 # ---------------------------------------------------------------------------
 
 def fetch_max_data(symbols: list[str]) -> dict[str, pd.DataFrame]:
@@ -434,7 +434,7 @@ def analyze_with_stats(results: list[dict]) -> dict:
 def print_rigorous_report(analysis: dict, results: list[dict]):
     print()
     print("=" * 90)
-    print("  ALPHA ENGINE — RIGOROUS BATTLE TEST (Statistical Validation)")
+    print("  ALPHA ENGINE -- RIGOROUS BATTLE TEST (Statistical Validation)")
     print("  Walk-forward: every signal uses ONLY past data. No peeking. No cheating.")
     print("=" * 90)
 
@@ -464,7 +464,7 @@ def print_rigorous_report(analysis: dict, results: list[dict]):
         boot = d["bootstrap_95ci"]
         wr_ci = f"[{boot['wr_ci_low']*100:.0f}-{boot['wr_ci_high']*100:.0f}%]"
 
-        # Verdict logic — STRICT
+        # Verdict logic -- STRICT
         is_profitable = d["total_pnl_dollar"] > 0
         is_significant = d["p_value_binomial"] < 0.05 and d["p_value_montecarlo"] < 0.10
         is_consistent = d["consistency"] in ("CONSISTENT", "IMPROVING")
@@ -576,7 +576,7 @@ def main():
     log_filtered_strategies(removed)
 
     print(f"\n{'='*90}")
-    print(f"  ALPHA ENGINE — RIGOROUS BATTLE TEST v2")
+    print(f"  ALPHA ENGINE -- RIGOROUS BATTLE TEST v2")
     print(f"  {args.asset.upper()} | {len(strategies)} strategies | {len(symbols)} symbols")
     print(f"  Step: {args.step} day(s) | Period: {args.period}")
     print(f"  Statistical tests: binomial p-value, Monte Carlo, bootstrap CI, regime split")

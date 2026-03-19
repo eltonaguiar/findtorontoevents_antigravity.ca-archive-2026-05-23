@@ -1,25 +1,25 @@
 """
-ALPHA_ENGINE — Event-Driven & Market Microstructure Strategies
+ALPHA_ENGINE -- Event-Driven & Market Microstructure Strategies
 ================================================================
 8 strategies based on crypto market events, liquidation cascades,
 exchange flows, and structural market inefficiencies.
 
 Strategies 48-55:
-  48. token_unlock_short        — Short before major token unlocks (Keyrock 2024)
+  48. token_unlock_short        -- Short before major token unlocks (Keyrock 2024)
                                   16K events: 90% negative pressure, avg -5% in 7d
-  49. liquidation_cascade_buy   — Buy after large liquidation events (Coinglass)
+  49. liquidation_cascade_buy   -- Buy after large liquidation events (Coinglass)
                                   $100M+ cascade = mean reversion bounce in 4-12h
-  50. exchange_netflow_reversal — Large exchange outflows = accumulation signal
+  50. exchange_netflow_reversal -- Large exchange outflows = accumulation signal
                                   On-chain supply shock indicator
-  51. btc_dip_recovery          — BTC mean reversion after -5% to -15% drops
+  51. btc_dip_recovery          -- BTC mean reversion after -5% to -15% drops
                                   70-80% recovery rate within 14 days
-  52. narrative_rotation        — CoinGecko category momentum rotation
+  52. narrative_rotation        -- CoinGecko category momentum rotation
                                   Buy top-performing sector laggards
-  53. new_pair_momentum         — DexScreener new pair filter + momentum
+  53. new_pair_momentum         -- DexScreener new pair filter + momentum
                                   Liquidity-filtered new listings
-  54. cross_exchange_spread     — Binance/CoinGecko price divergence
+  54. cross_exchange_spread     -- Binance/CoinGecko price divergence
                                   Micro-arb when spread exceeds threshold
-  55. momentum_crash_hedge      — Dynamic leverage cut on momentum vol spike
+  55. momentum_crash_hedge      -- Dynamic leverage cut on momentum vol spike
                                   Daniel & Moskowitz (2016) crash protection
 
 Data sources (all FREE):
@@ -56,7 +56,7 @@ from config import (
 from indicators import rsi, atr, sma, ema, volume_ratio
 
 
-# ── Helpers ──────────────────────────────────────────────────────────
+# -- Helpers ----------------------------------------------------------
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -206,7 +206,7 @@ def token_unlock_short(data: dict[str, pd.DataFrame],
                         "unlock_pct": round(unlock_pct, 2),
                         "unlock_date": unlock_dt.isoformat(),
                         "days_until": days_until,
-                        "reference": "Keyrock 2024 — 16K events, 90% neg pressure",
+                        "reference": "Keyrock 2024 -- 16K events, 90% neg pressure",
                     },
                     "timestamp": _now_iso(),
                 })
@@ -347,7 +347,7 @@ def exchange_netflow_reversal(data: dict[str, pd.DataFrame],
     """Buy when exchange reserves signal accumulation (outflow)."""
     signals = []
 
-    # Accumulation pattern uses BB squeeze + volume decline — works for all liquid crypto
+    # Accumulation pattern uses BB squeeze + volume decline -- works for all liquid crypto
     target_symbols = ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
                       "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD"]
 
@@ -449,7 +449,7 @@ def btc_dip_recovery(data: dict[str, pd.DataFrame],
     """Buy BTC/ETH/SOL after significant price dips (-5% to -20%)."""
     signals = []
 
-    # Dip recovery works for any liquid crypto — mean reversion after significant drops
+    # Dip recovery works for any liquid crypto -- mean reversion after significant drops
     target_symbols = ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
                       "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD"]
 
@@ -643,7 +643,7 @@ def narrative_rotation(data: dict[str, pd.DataFrame],
                     "confidence": round(min(confidence, 0.78), 3),
                     "risk_reward": round(rr, 2),
                     "reason": (f"Narrative rotation: {cat_name} sector +{mc_change:.1f}% (24h), "
-                               f"but {symbol} only {coin_change_24h:+.1f}% — laggard catch-up"),
+                               f"but {symbol} only {coin_change_24h:+.1f}% -- laggard catch-up"),
                     "timeframe": "1-5d",
                     "rsi_at_entry": round(current_rsi, 2),
                     "extra": {
@@ -772,7 +772,7 @@ def cross_exchange_spread(data: dict[str, pd.DataFrame],
     """Detect spot-futures basis spread opportunities."""
     signals = []
 
-    # All top coins have Binance perpetual futures — spot-futures basis available
+    # All top coins have Binance perpetual futures -- spot-futures basis available
     for symbol in ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
                    "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD"]:
         df = data.get(symbol)
@@ -803,7 +803,7 @@ def cross_exchange_spread(data: dict[str, pd.DataFrame],
             basis = (futures_price - spot_price) / spot_price * 100
 
             # Only signal when basis is significantly negative (backwardation)
-            # or positive (contango) — suggests mispricing
+            # or positive (contango) -- suggests mispricing
             if abs(basis) < 0.15:
                 continue
 
@@ -910,10 +910,10 @@ def momentum_crash_hedge(data: dict[str, pd.DataFrame],
         if drawdown > -3:
             return signals  # No meaningful drawdown
 
-        # This is a WARNING signal — tell the user to reduce exposure
+        # This is a WARNING signal -- tell the user to reduce exposure
         confidence = min(0.85, 0.55 + vol_ratio * 0.10)
 
-        # Momentum crash affects all crypto — warn across top coins
+        # Momentum crash affects all crypto -- warn across top coins
         for symbol in ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
                        "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD"]:
             sym_df = data.get(symbol)

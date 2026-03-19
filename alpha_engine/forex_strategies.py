@@ -1,5 +1,5 @@
 """
-ALPHA_ENGINE — Forex Strategies
+ALPHA_ENGINE -- Forex Strategies
 ================================
 12+ forex strategies with academic backing.
 Forex is slower-moving and more fundamentally driven than crypto.
@@ -30,7 +30,7 @@ from indicators import (
     zscore, volume_ratio, rolling_correlation, macd,
 )
 
-# COT Positioning (CFTC commercial hedger data) — free weekly data
+# COT Positioning (CFTC commercial hedger data) -- free weekly data
 try:
     from cot_positioning import COT_STRATEGIES
 except ImportError:
@@ -43,7 +43,7 @@ def _now_iso() -> str:
 
 def _atr_tp_sl_forex(close: pd.Series, high: pd.Series, low: pd.Series,
                      tp_mult: float = 2.5, sl_mult: float = 1.0) -> tuple[float, float, float]:
-    """ATR-based TP/SL for forex — tighter than crypto."""
+    """ATR-based TP/SL for forex -- tighter than crypto."""
     atr_val = atr(high, low, close, 14)
     current_atr = float(atr_val.iloc[-1])
     price = float(close.iloc[-1])
@@ -66,7 +66,7 @@ def carry_trade_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
     """Long high-yield pairs with positive momentum + volatility timing.
 
     Enhanced March 2026: Added vol-timing from Koijen, Moskowitz &
-    Pedersen (2018) — reduce/exit when 20d realized vol > 1.5× 60d baseline.
+    Pedersen (2018) -- reduce/exit when 20d realized vol > 1.5× 60d baseline.
     This lifts Sharpe from 0.47 → 0.84 by avoiding carry unwinds.
     """
     signals = []
@@ -178,7 +178,7 @@ def forex_mean_reversion_200d(data: dict[str, pd.DataFrame]) -> list[dict]:
             continue
 
         # SELL when z > 1.5 (overextended above mean)
-        # Loosened from 2.0 — backtest shows 68.3% WR on 167 trades at this level
+        # Loosened from 2.0 -- backtest shows 68.3% WR on 167 trades at this level
         if z > 1.5:
             rsi_val = float(rsi(close, 14).iloc[-1])
             if rsi_val < 55:
@@ -246,7 +246,7 @@ def forex_mean_reversion_200d(data: dict[str, pd.DataFrame]) -> list[dict]:
 # JPY strengthens during global risk-off events (flight to safety).
 # When VIX proxy is elevated and JPY pairs show negative momentum,
 # short JPY pairs (or long JPY via inverse positioning).
-# Reference: Safe haven literature — Ranaldo & Söderlind (2010).
+# Reference: Safe haven literature -- Ranaldo & Söderlind (2010).
 # =========================================================================
 
 def jpy_risk_off(data: dict[str, pd.DataFrame],
@@ -524,7 +524,7 @@ def session_momentum_continuation(data: dict[str, pd.DataFrame]) -> list[dict]:
 
         # Need strong daily move (proxy for session momentum)
         if abs(daily_move) < 0.004:
-            continue  # Less than 0.4% — not enough momentum
+            continue  # Less than 0.4% -- not enough momentum
 
         # MACD confirmation
         macd_data = macd(close)
@@ -998,7 +998,7 @@ def forex_tsmom_12m(data: dict[str, pd.DataFrame]) -> list[dict]:
 # Uses engineered features (lagged returns, RSI, MACD, ATR distance) to
 # predict next-day direction. Logistic regression if sklearn available,
 # otherwise falls back to a simple feature scoring system.
-# Reference: Wang 2025 — simple models + good features ≥ deep learning.
+# Reference: Wang 2025 -- simple models + good features ≥ deep learning.
 # Hansen SPA test: t-stat ≈ 2.9 across 8 FX pairs.
 # =========================================================================
 
@@ -1290,7 +1290,7 @@ def forex_rsi2_mean_reversion(data: dict[str, pd.DataFrame]) -> list[dict]:
 
 
 # =========================================================================
-# Registry — all forex strategies
+# Registry -- all forex strategies
 # =========================================================================
 # Disabled strategies (proven losers in walk-forward backtest):
 #   session_momentum_continuation: 35.5% WR, -55% PnL (MACD momentum)

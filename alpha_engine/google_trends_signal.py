@@ -1,7 +1,7 @@
 """
 Google Trends Sentiment Signal
 ===============================
-100% FREE — no API key, no registration needed.
+100% FREE -- no API key, no registration needed.
 
 Uses Google Trends search interest as a retail sentiment proxy.
 Academically validated: Kristoufek 2013 (Scientific Reports) confirmed
@@ -24,14 +24,14 @@ from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
 
-CACHE_TTL = 1800  # 30 min — Google Trends updates slowly
+CACHE_TTL = 1800  # 30 min -- Google Trends updates slowly
 _cache: dict = {}
 
 
 def _get_trends_data(keywords: list[str], timeframe: str = "now 7-d") -> dict | None:
     """Fetch Google Trends interest data using the unofficial widget API.
 
-    This approach doesn't need pytrends — it hits the public explore endpoint
+    This approach doesn't need pytrends -- it hits the public explore endpoint
     that powers the Google Trends website.
 
     Returns dict mapping keyword -> latest interest value (0-100).
@@ -136,11 +136,11 @@ def get_crypto_sentiment() -> dict:
 
     Returns:
         {
-            "fomo_score": int — "buy bitcoin" interest (0-100)
-            "fear_score": int — "bitcoin crash" interest (0-100)
-            "fomo_ratio": float — buy/crash ratio (>3 = top warning, <0.5 = bottom signal)
-            "signal": str — "FOMO_TOP" / "CAPITULATION_BOTTOM" / "NEUTRAL"
-            "recommendation": str — plain English
+            "fomo_score": int -- "buy bitcoin" interest (0-100)
+            "fear_score": int -- "bitcoin crash" interest (0-100)
+            "fomo_ratio": float -- buy/crash ratio (>3 = top warning, <0.5 = bottom signal)
+            "signal": str -- "FOMO_TOP" / "CAPITULATION_BOTTOM" / "NEUTRAL"
+            "recommendation": str -- plain English
             "source": "google_trends"
         }
     """
@@ -205,7 +205,7 @@ def get_crypto_sentiment() -> dict:
 def get_altcoin_sentiment() -> dict:
     """Get altcoin-specific Google Trends signals.
 
-    Tracks search interest for major altcoins — rising interest in
+    Tracks search interest for major altcoins -- rising interest in
     a specific altcoin often precedes price movement.
     """
     alts = ["solana crypto", "ethereum price", "xrp news"]
@@ -225,7 +225,7 @@ def get_altcoin_sentiment() -> dict:
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
     print("=" * 60)
-    print("Google Trends Crypto Sentiment — Test Run")
+    print("Google Trends Crypto Sentiment -- Test Run")
     print("=" * 60)
 
     sentiment = get_crypto_sentiment()

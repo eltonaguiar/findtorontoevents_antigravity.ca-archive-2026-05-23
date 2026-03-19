@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-SHORT TRADE VALIDATOR — Criterion 6: Profitable Short Trades
+SHORT TRADE VALIDATOR -- Criterion 6: Profitable Short Trades
 =============================================================
 Analyzes closed SELL/SHORT picks to determine:
   1. Which short strategies actually work (WR > 50%)
@@ -14,9 +14,9 @@ Key findings driving this module:
   - Shorts in "ranging" regime: 92% WR (12 trades)
   - Shorts in "trending" regime: 60% WR (15 trades)
   - Shorts with conf >= 0.80: 47% WR (41 trades)
-  - Shorts with regime=None: 21% WR (146 trades) — the main drag
-  - ML-enhanced shorts (ADAUSDT, BTCUSDT): 0% WR — pure noise
-  - fractal_sr_bounce: 53% WR on 15 shorts — only volume strategy that works
+  - Shorts with regime=None: 21% WR (146 trades) -- the main drag
+  - ML-enhanced shorts (ADAUSDT, BTCUSDT): 0% WR -- pure noise
+  - fractal_sr_bounce: 53% WR on 15 shorts -- only volume strategy that works
   - multi_timeframe_ema_stack: 100% WR on 3 decided shorts (2 expired)
   - cumulative_delta_divergence: 100% WR on 3 shorts
   - volume_profile_poc_reversion: 100% WR on 2 decided shorts
@@ -280,11 +280,11 @@ def print_report():
     result = analyze_shorts()
 
     print("=" * 72)
-    print("SHORT TRADE ANALYSIS — Criterion 6: Profitable Short Trades")
+    print("SHORT TRADE ANALYSIS -- Criterion 6: Profitable Short Trades")
     print("=" * 72)
     print(f"\nTotal shorts: {result['total_shorts']} | Total longs: {result['total_longs']}")
     print(f"Overall short WR: {result['short_wr']:.1%}")
-    print(f"Avg SL distance — Shorts: {result['avg_short_sl_pct']:.2f}% | "
+    print(f"Avg SL distance -- Shorts: {result['avg_short_sl_pct']:.2f}% | "
           f"Longs: {result['avg_long_sl_pct']:.2f}%")
 
     print("\n--- PROVEN GOOD SHORT STRATEGIES (WR >= 50%, 3+ trades) ---")
@@ -325,7 +325,7 @@ def print_report():
     print("  2. KILL: ML-enhanced shorts (0% WR), seasonal_factor_rotation shorts (21% WR)")
     print("  3. GATE: All other shorts need conf >= 0.80 + bearish/consolidation regime")
     print("  4. BLOCK: Toxic symbols (ADAUSDT, BTCUSDT shorts = 0% WR)")
-    print("  5. TIGHTEN SL: Short SL avg 3.49% vs Long 3.13% — consider 2.5% max for shorts")
+    print("  5. TIGHTEN SL: Short SL avg 3.49% vs Long 3.13% -- consider 2.5% max for shorts")
 
 
 if __name__ == "__main__":

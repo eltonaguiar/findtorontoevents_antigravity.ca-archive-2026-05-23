@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Grade History Tracker — builds comprehensive P&L history organized by grade,
+Grade History Tracker -- builds comprehensive P&L history organized by grade,
 strategy, symbol, asset class, and daily calendar.
 
 Reads: alpha_engine/data/closed_picks.json, alpha_engine/data/active_picks.json

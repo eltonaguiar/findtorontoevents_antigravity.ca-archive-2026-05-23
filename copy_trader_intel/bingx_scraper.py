@@ -4,7 +4,7 @@ BingX Copy Trading Scraper & Pick Generator
 ============================================
 Scrapes BingX copy trading leaderboard for top traders and their positions.
 
-NO API KEY NEEDED for web frontend endpoints — BingX copy trading data is
+NO API KEY NEEDED for web frontend endpoints -- BingX copy trading data is
 publicly accessible via internal web APIs.
 
 Web Frontend Endpoints (no auth, discovered from web traffic):
@@ -15,13 +15,13 @@ Web Frontend Endpoints (no auth, discovered from web traffic):
 
 Authenticated REST API Endpoints (require BINGX_API_KEY + BINGX_SECRET_KEY):
   Source: CCXT library + BingX PHP SDK (confirmed paths)
-  - GET /openApi/copyTrading/v1/PFutures/traderDetail       — Trader profile
-  - GET /openApi/copyTrading/v1/PFutures/profitHistorySummarys — Profit summary
-  - GET /openApi/copyTrading/v1/PFutures/profitDetail        — Per-trade PnL
-  - GET /openApi/copyTrading/v1/swap/trace/currentTrack      — Current positions
-  - GET /openApi/copyTrading/v1/PFutures/tradingPairs        — Available pairs
-  - GET /openApi/copyTrading/v1/spot/traderDetail            — Spot trader detail
-  - GET /openApi/copyTrading/v1/spot/historyOrder            — Spot history
+  - GET /openApi/copyTrading/v1/PFutures/traderDetail       -- Trader profile
+  - GET /openApi/copyTrading/v1/PFutures/profitHistorySummarys -- Profit summary
+  - GET /openApi/copyTrading/v1/PFutures/profitDetail        -- Per-trade PnL
+  - GET /openApi/copyTrading/v1/swap/trace/currentTrack      -- Current positions
+  - GET /openApi/copyTrading/v1/PFutures/tradingPairs        -- Available pairs
+  - GET /openApi/copyTrading/v1/spot/traderDetail            -- Spot trader detail
+  - GET /openApi/copyTrading/v1/spot/historyOrder            -- Spot history
 
 Strategy: Try web frontend API first (no auth), fall back to REST API
 if BINGX_API_KEY env var is set.
@@ -41,7 +41,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 import requests
 
-# ── API Mirrors (failover chain per project rules) ──
+# -- API Mirrors (failover chain per project rules) --
 BINGX_WEB_MIRRORS = [
     "https://bingx.com",
     "https://www.bingx.com",
@@ -52,13 +52,13 @@ BINGX_REST_MIRRORS = [
     "https://open-api.bingx.com",
 ]
 
-# ── Web frontend endpoints (no auth needed, reverse-engineered) ──
+# -- Web frontend endpoints (no auth needed, reverse-engineered) --
 LEADERBOARD_PATH = "/copy-trading/api/v1/trader/rank"
 TRADER_DETAIL_PATH = "/copy-trading/api/v1/trader/detail"
 TRADER_POSITIONS_PATH = "/copy-trading/api/v1/trader/positions"
 TRADER_HISTORY_PATH = "/copy-trading/api/v1/trader/history-positions"
 
-# ── Authenticated REST API endpoints (from CCXT + BingX PHP SDK) ──
+# -- Authenticated REST API endpoints (from CCXT + BingX PHP SDK) --
 REST_TRADER_DETAIL = "/openApi/copyTrading/v1/PFutures/traderDetail"
 REST_PROFIT_SUMMARY = "/openApi/copyTrading/v1/PFutures/profitHistorySummarys"
 REST_PROFIT_DETAIL = "/openApi/copyTrading/v1/PFutures/profitDetail"

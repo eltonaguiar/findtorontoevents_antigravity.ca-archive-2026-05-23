@@ -55,14 +55,14 @@ except ImportError:
                        "LINKUSDT", "DOGEUSDT", "ADAUSDT", "DOTUSDT", "BNBUSDT"]
     fetch_binance_json = None
 
-# ── Paths ──
+# -- Paths --
 DATA_DIR = os.path.join(BASE_DIR, "data")
 ACTIVE_PICKS_PATH = os.path.join(DATA_DIR, "active_picks.json")
 CLOSED_PICKS_PATH = os.path.join(DATA_DIR, "closed_picks.json")
 RIDER_MODEL_PATH = os.path.join(DATA_DIR, "momentum_rider_model.json")
 RIDER_BACKTEST_PATH = os.path.join(DATA_DIR, "momentum_rider_backtest.json")
 
-# ── Strategy Parameters ──
+# -- Strategy Parameters --
 MIN_UNREALIZED_PNL = 0.03      # 3% minimum unrealized PnL to trigger scan
 MFE_TP_RATIO_STRONG = 0.70     # 70%+ of TP captured = strong momentum
 MFE_TP_RATIO_WEAK = 0.30       # <30% = weak, likely early stage
@@ -75,7 +75,7 @@ ADD_THRESHOLD = 0.75           # Minimum for ADD recommendation
 TIGHTEN_THRESHOLD = 0.40       # Below this = TIGHTEN_SL
 EXIT_THRESHOLD = 0.30          # Below this = EXIT
 
-# ── CoinGecko ID Map (for price fallback) ──
+# -- CoinGecko ID Map (for price fallback) --
 _CG_IDS = {
     "BTCUSDT": "bitcoin", "ETHUSDT": "ethereum", "SOLUSDT": "solana",
     "BNBUSDT": "binancecoin", "XRPUSDT": "ripple", "ADAUSDT": "cardano",
@@ -263,9 +263,9 @@ def _parse_ts(ts_str) -> Optional[datetime]:
         return None
 
 
-# ─────────────────────────────────────────────────────────────────────
+# ---------------------------------------------------------------------
 # Technical Indicators (computed from klines)
-# ─────────────────────────────────────────────────────────────────────
+# ---------------------------------------------------------------------
 
 def _compute_sma(closes: list, period: int) -> float:
     """Simple moving average of last N closes."""
@@ -455,9 +455,9 @@ def _predict_price_direction(candles: list, horizon: int = 4) -> dict:
     }
 
 
-# ─────────────────────────────────────────────────────────────────────
+# ---------------------------------------------------------------------
 # ML Model (Heuristic + Auto-train)
-# ─────────────────────────────────────────────────────────────────────
+# ---------------------------------------------------------------------
 
 def _load_rider_model() -> Optional[dict]:
     """Load persisted rider model weights/state."""
@@ -641,9 +641,9 @@ def _train_ml_model(training_data: list) -> Optional[dict]:
     }
 
 
-# ─────────────────────────────────────────────────────────────────────
+# ---------------------------------------------------------------------
 # Main Strategy Functions
-# ─────────────────────────────────────────────────────────────────────
+# ---------------------------------------------------------------------
 
 def _determine_action(prob: float, features: dict) -> str:
     """Determine recommended action based on continuation probability and features."""
@@ -669,7 +669,7 @@ def scan_active_for_riders(data: dict = None) -> list:
     """
     Main strategy: scan active picks for momentum riding opportunities.
 
-    Heuristic model — no ML training required.
+    Heuristic model -- no ML training required.
 
     Args:
         data: dict of {symbol: pd.DataFrame} with OHLCV (optional)
@@ -1094,9 +1094,9 @@ def _build_training_data(closed_picks: list) -> list:
     return training_data
 
 
-# ─────────────────────────────────────────────────────────────────────
+# ---------------------------------------------------------------------
 # Backtest
-# ─────────────────────────────────────────────────────────────────────
+# ---------------------------------------------------------------------
 
 def backtest_momentum_rider() -> dict:
     """
@@ -1223,9 +1223,9 @@ def backtest_momentum_rider() -> dict:
     return backtest_output
 
 
-# ─────────────────────────────────────────────────────────────────────
+# ---------------------------------------------------------------------
 # Strategy Registration
-# ─────────────────────────────────────────────────────────────────────
+# ---------------------------------------------------------------------
 
 MOMENTUM_RIDER_STRATEGIES = {
     "momentum_rider_base": scan_active_for_riders,
@@ -1235,7 +1235,7 @@ MOMENTUM_RIDER_STRATEGIES = {
 
 if __name__ == "__main__":
     print("=" * 60)
-    print("  MOMENTUM RIDER — Backtest")
+    print("  MOMENTUM RIDER -- Backtest")
     print("=" * 60)
     result = backtest_momentum_rider()
     print(f"\n  Samples: {result.get('total_samples', 0)}")

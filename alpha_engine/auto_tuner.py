@@ -36,7 +36,7 @@ TUNING_CONFIG = {
     # Strategy gets flagged if win rate below this after min_picks
     "warn_win_rate": 0.42,
     # Strategy gets disabled if win rate below this after min_picks_for_wr_check
-    # Tightened Feb 28 2026: was 0.35 after 8 picks — now 0.40 after 5 picks
+    # Tightened Feb 28 2026: was 0.35 after 8 picks -- now 0.40 after 5 picks
     "disable_win_rate": 0.40,
     # Minimum picks before win-rate based disable kicks in (was 8)
     "min_picks_for_wr_check": 5,
@@ -59,10 +59,10 @@ TUNING_CONFIG = {
 }
 
 # Strategies to HARD DISABLE immediately (confirmed net-negative by audit)
-# These drain capital and dilute edge — per Grok/KIMI/Comet deep research
+# These drain capital and dilute edge -- per Grok/KIMI/Comet deep research
 # Updated Feb 26 2026: added 6 more 0%-WR strategies (0% on ALL directions, non-ML)
 # Updated Feb 28 2026: added 7 more 0%-WR strategies from production readiness audit
-# TODO: Per "Mutate Before Kill" rule — review quarterly. Before permanently
+# TODO: Per "Mutate Before Kill" rule -- review quarterly. Before permanently
 # killing a strategy, try: (1) DNA mutation (vary parameters), (2) INVERSE
 # signal (flip direction), (3) symbol rotation. Only hard-disable after all
 # mutation attempts have been backtested and still show net-negative results.
@@ -103,45 +103,45 @@ HARD_DISABLED_STRATEGIES = {
     "multi_touch_level_strength",        # 0/1=0% WR, -$118
     "support_resistance_bounce",         # 0/1=0% WR, -$48
     # --- Added Mar 3 2026: confirmed net-negative in forward testing ---
-    "variance_ratio_momentum",           # 3/9=33% WR across BTC/ETH/SOL — below elimination threshold
+    "variance_ratio_momentum",           # 3/9=33% WR across BTC/ETH/SOL -- below elimination threshold
     # --- Added Mar 7 2026: 0% WR confirmed in audit DB (1+ closed trades, all SL_HIT) ---
-    "narrative_rotation",                # 0/1=0% WR, -0.11% PnL — speculative narrative thesis
+    "narrative_rotation",                # 0/1=0% WR, -0.11% PnL -- speculative narrative thesis
     # --- Added Mar 16 2026: 0% WR confirmed in 273-trade PnL audit ---
-    "seasonal_factor_rotation",          # 0/11=0% WR, -1.20% avg, 100% SL_HIT — fundamentally broken
-    "community_london_breakout_v2_forex",  # 0/6=0% WR, -0.93% avg, MFE near zero — anti-predictive
+    "seasonal_factor_rotation",          # 0/11=0% WR, -1.20% avg, 100% SL_HIT -- fundamentally broken
+    "community_london_breakout_v2_forex",  # 0/6=0% WR, -0.93% avg, MFE near zero -- anti-predictive
     # --- Added Mar 16 2026: frozen ml_score bug + 0% WR on symbol-by-symbol audit ---
     "ml_enhanced_BTCUSDT_15m_D_ensemble_stack",  # 0/10=0% WR, shorted BTC 10x with frozen ml_score 0.6794
     "ml_enhanced_ADAUSDT_15m_D_ensemble_stack",  # 0/10=0% WR, same frozen ensemble bug
     "ml_enhanced_ETHUSDT_1h_D_ensemble_stack",   # 0/3=0% WR, shorted ETH into bull market
     "ml_enhanced_ETHUSDT_4h_D_ensemble_stack",   # 0/2=0% WR, contradicted own lightgbm model
-    "hurst_regime_momentum",             # 0/1=0% WR, -0.10% PnL — Hurst momentum variant broken
-    "market_structure_break",            # 0/1=0% WR, -0.05% PnL — price action false breakouts
-    "crypto_breakout_volume",            # 0/1=0% WR, -0.05% PnL — volume breakout unreliable
+    "hurst_regime_momentum",             # 0/1=0% WR, -0.10% PnL -- Hurst momentum variant broken
+    "market_structure_break",            # 0/1=0% WR, -0.05% PnL -- price action false breakouts
+    "crypto_breakout_volume",            # 0/1=0% WR, -0.05% PnL -- volume breakout unreliable
     # tsmom_28d: reinstated (1/1=100% WR, +$120, TP_HIT per strategy_performance.json)
-    "altcoin_dip_amplifier",             # 0/1=0% WR, -0.02% PnL — catching falling knives
+    "altcoin_dip_amplifier",             # 0/1=0% WR, -0.02% PnL -- catching falling knives
     # --- Added Mar 16 2026: 0% WR with 3+ trades, mutate-before-kill applied ---
     # order_book_imbalance: inverted via super_inverse_seasonal_obi (super_strategies.py)
-    "order_book_imbalance",              # 0/4=0% WR, 100% SL_HIT — inverted in super_inverse_seasonal_obi
-    # --- Added Mar 17 2026: root cause analysis — 6 highest-impact fixes ---
-    "adaptive_vr_confluence",            # 1W/5L, 17% WR — consistently wrong direction
-    "forex_logistic_direction",          # 0W, 100% SL rate — anti-predictive model
+    "order_book_imbalance",              # 0/4=0% WR, 100% SL_HIT -- inverted in super_inverse_seasonal_obi
+    # --- Added Mar 17 2026: root cause analysis -- 6 highest-impact fixes ---
+    "adaptive_vr_confluence",            # 1W/5L, 17% WR -- consistently wrong direction
+    "forex_logistic_direction",          # 0W, 100% SL rate -- anti-predictive model
     # --- Added Mar 18 2026: system-level losers from 8,457 closed picks audit ---
-    "rapid_fire",                        # 152 trades, 25% WR, PF 0.34, -429% PnL — system banned
-    "stocks_competition",                # 174 trades, 26.4% WR — system banned
-    "mercury2_fast",                     # 15 trades, 25% WR, PF 0.02 — system banned
+    "rapid_fire",                        # 152 trades, 25% WR, PF 0.34, -429% PnL -- system banned
+    "stocks_competition",                # 174 trades, 26.4% WR -- system banned
+    "mercury2_fast",                     # 15 trades, 25% WR, PF 0.02 -- system banned
     # Blanket forex disable: 0% system-wide forex WR (0/9+), all SL_HIT
-    "carry_trade_momentum",              # forex — 0% category WR
-    "forex_mean_reversion_200d",         # forex — 0% category WR
-    "jpy_risk_off",                      # forex — 0% category WR
-    "dxy_correlation_regime",            # forex — 0% category WR
-    "dxy_rsi_mean_reversion",            # forex — 0% category WR
-    "sunday_night_gap_trade",            # forex — 0% category WR
-    "session_volatility_expansion",      # forex — 0% category WR
-    "forex_tsmom_12m",                   # forex — 0% category WR
-    "forex_rsi2_mean_reversion",         # forex — 0% category WR
-    "community_ema_8_21_scalp_forex",    # forex — 0% category WR (ema_scalp_forex)
-    "community_forex_zscore_mean_reversion",  # forex — 0% category WR
-    "cot_positioning",                   # forex — 0% category WR
+    "carry_trade_momentum",              # forex -- 0% category WR
+    "forex_mean_reversion_200d",         # forex -- 0% category WR
+    "jpy_risk_off",                      # forex -- 0% category WR
+    "dxy_correlation_regime",            # forex -- 0% category WR
+    "dxy_rsi_mean_reversion",            # forex -- 0% category WR
+    "sunday_night_gap_trade",            # forex -- 0% category WR
+    "session_volatility_expansion",      # forex -- 0% category WR
+    "forex_tsmom_12m",                   # forex -- 0% category WR
+    "forex_rsi2_mean_reversion",         # forex -- 0% category WR
+    "community_ema_8_21_scalp_forex",    # forex -- 0% category WR (ema_scalp_forex)
+    "community_forex_zscore_mean_reversion",  # forex -- 0% category WR
+    "cot_positioning",                   # forex -- 0% category WR
 }
 
 # Pattern-based disables: strategies matching these patterns are auto-killed.
@@ -178,7 +178,7 @@ def is_strategy_disabled(strategy_name: str, category: str = "") -> bool:
 # Updated Mar 3 2026: Alpha LONG 25.95% WR / -1.01% expectancy vs SHORT 64.71% WR / +2.12%
 # Added more SELL-only restrictions for strategies with negative long-side expectancy
 DIRECTION_RESTRICTED_STRATEGIES = {
-    # ── Mar 16 2026: SELL-only restrictions REMOVED ──
+    # -- Mar 16 2026: SELL-only restrictions REMOVED --
     # System-wide SHORT WR = 20.5% (27/132 closed picks). Forcing strategies
     # to SELL-only was destroying performance. The hard SHORT gate in
     # forward_validator.py now blocks ALL shorts when WR < 40%.
@@ -194,7 +194,7 @@ DIRECTION_RESTRICTED_STRATEGIES = {
 }
 
 # ---------------------------------------------------------------------------
-# TIER 1: Rigorously Proven (survivor_backtest.py — 24 symbols, 5yr, 8 checks)
+# TIER 1: Rigorously Proven (survivor_backtest.py -- 24 symbols, 5yr, 8 checks)
 # Passed p<0.05 binomial, multi-asset, regime-robust, OOS profitable
 # Updated Feb 28 2026 after full rigorous backtest
 # ---------------------------------------------------------------------------
@@ -206,7 +206,7 @@ TIER1_PROVEN = {
     # MACD Divergence: 515 trades, 67.8% WR, Sharpe 0.57, PF 1.42, p=0.000000, 16/24
     "rsi_macd_confluence": 4.0,
     # Bollinger Mean Reversion: 361 trades, 60.7% WR, Sharpe 0.72, PF 1.53, p=0.00003, 17/24
-    # NOTE: No standalone scanner strategy yet — boost applies via confluence_engine
+    # NOTE: No standalone scanner strategy yet -- boost applies via confluence_engine
     "bollinger_mean_reversion": 4.0,
     # RSI Extreme Reversal: 118 trades, 58.5% WR, Sharpe 0.70, PF 1.68, p=0.040, 15/22
     # Production name: community_rsi_extreme_reversal_crypto (community_strategies.py)
@@ -345,7 +345,7 @@ def evaluate_strategies(db: SQLiteStore, state: dict) -> dict:
             }
             continue
 
-        # ML strategies get more patience — they can improve with data (Feb 26 2026)
+        # ML strategies get more patience -- they can improve with data (Feb 26 2026)
         ml_keywords = ["ml_", "neural", "deep", "adaptive", "hurst", "fourier",
                         "autocorrelation", "variance_ratio", "regime", "classifier"]
         is_ml = any(kw in strategy_name.lower() for kw in ml_keywords)
@@ -370,7 +370,7 @@ def evaluate_strategies(db: SQLiteStore, state: dict) -> dict:
         # Check for DISABLE conditions
         if closed >= disable_picks_threshold and win_rate < disable_wr_threshold:
             if has_strong_direction:
-                # Don't disable — restrict to strong direction instead
+                # Don't disable -- restrict to strong direction instead
                 actions[strategy_name] = {
                     "action": "RESTRICT",
                     "reason": f"Overall WR {win_rate*100:.1f}% bad, but {strong_direction} is strong. Restricting to {strong_direction} only.",
@@ -495,7 +495,7 @@ def apply_actions(state: dict, actions: dict):
             state["probation_strategies"].pop(strategy, None)
 
         elif action == "RESTRICT":
-            # Strategy has a strong direction — restrict rather than kill
+            # Strategy has a strong direction -- restrict rather than kill
             restrict_dir = info.get("restrict_direction", "BUY")
             if "direction_restrictions" not in state:
                 state["direction_restrictions"] = {}
@@ -518,7 +518,7 @@ def apply_actions(state: dict, actions: dict):
                 state.get("direction_restrictions", {}).pop(strategy, None)
 
     # Re-enable disabled strategies if they've been disabled > 7 days
-    # BUT NEVER re-enable HARD_DISABLED (graveyard) strategies — they are permanently dead
+    # BUT NEVER re-enable HARD_DISABLED (graveyard) strategies -- they are permanently dead
     now = datetime.now(timezone.utc)
     stab_path = Path(__file__).resolve().parent.parent / "stabilization" / "disabled_strategies.json"
     graveyard_set = set()
@@ -662,7 +662,7 @@ def get_disabled_strategies() -> set[str]:
       4. stabilization/disabled_strategies.json (manual cull list)
 
     NOTE: Pattern and category disables are checked dynamically via
-    is_strategy_disabled() — this set only contains exact names.
+    is_strategy_disabled() -- this set only contains exact names.
     Scanner should also call is_strategy_disabled() for pattern/category checks.
     """
     state = load_tuner_state()
@@ -723,7 +723,7 @@ def get_boost_factors() -> dict[str, float]:
                     # No boost without statistical significance
                     boosts.setdefault(strat, 1.0)
         else:
-            # No performance data yet — apply boosts as-is (cold start)
+            # No performance data yet -- apply boosts as-is (cold start)
             boosts.update(PROVEN_STRATEGY_BOOST)
     except Exception:
         boosts.update(PROVEN_STRATEGY_BOOST)
@@ -731,7 +731,7 @@ def get_boost_factors() -> dict[str, float]:
 
 
 # ---------------------------------------------------------------------------
-# Circuit Breakers — system-wide emergency stops (Feb 28 2026)
+# Circuit Breakers -- system-wide emergency stops (Feb 28 2026)
 # ---------------------------------------------------------------------------
 
 CIRCUIT_BREAKERS = {

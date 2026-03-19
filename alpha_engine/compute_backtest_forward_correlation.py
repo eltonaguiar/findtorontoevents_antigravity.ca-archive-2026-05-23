@@ -6,9 +6,9 @@ Computes the Pearson correlation between backtest (in-sample) win rates
 and forward (out-of-sample) win rates across all strategies that have both.
 
 Data sources:
-  1. battleground/data/walk_forward_results.json — train vs test WR
-  2. alpha_engine/data/strategy_isolation_config.json — backtest_wr vs fwd_wr
-  3. alpha_engine/data/strategy_audit_report.json — actual forward WR (vs claimed)
+  1. battleground/data/walk_forward_results.json -- train vs test WR
+  2. alpha_engine/data/strategy_isolation_config.json -- backtest_wr vs fwd_wr
+  3. alpha_engine/data/strategy_audit_report.json -- actual forward WR (vs claimed)
 
 Output: alpha_engine/data/backtest_forward_correlation.json
 """
@@ -51,7 +51,7 @@ def load_json(path):
 def main():
     pairs = []  # list of {"name", "backtest_wr", "forward_wr", "source"}
 
-    # ── Source 1: Walk-forward results (train = backtest, test = forward) ──
+    # -- Source 1: Walk-forward results (train = backtest, test = forward) --
     wf = load_json(BG_DATA / "walk_forward_results.json")
     if wf and "strategies" in wf:
         for name, data in wf["strategies"].items():
@@ -71,7 +71,7 @@ def main():
                     "verdict": data.get("verdict", "")
                 })
 
-    # ── Source 2: Strategy isolation config (backtest_wr vs fwd_wr) ──
+    # -- Source 2: Strategy isolation config (backtest_wr vs fwd_wr) --
     iso = load_json(ALPHA_DATA / "strategy_isolation_config.json")
     if iso and "strategy_isolations" in iso:
         # Avoid duplicates with walk-forward data
@@ -92,7 +92,7 @@ def main():
                     "verdict": s.get("walk_forward", "")
                 })
 
-    # ── Source 3: Audit report — documented WR vs actual forward WR ──
+    # -- Source 3: Audit report -- documented WR vs actual forward WR --
     # The master_dashboard.py has documented_wr for 8 strategies.
     # The audit report has actual forward WR. We can match them.
     documented_wr_claims = {
@@ -136,7 +136,7 @@ def main():
         print("ERROR: No strategy pairs found with both backtest and forward WR")
         sys.exit(1)
 
-    # ── Compute statistics ──
+    # -- Compute statistics --
     backtest_wrs = [p["backtest_wr"] for p in pairs]
     forward_wrs = [p["forward_wr"] for p in pairs]
 

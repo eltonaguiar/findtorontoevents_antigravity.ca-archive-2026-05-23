@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-ALPHA ENGINE — 2-HOUR CHALLENGE V3 (INSTITUTIONAL GRADE)
+ALPHA ENGINE -- 2-HOUR CHALLENGE V3 (INSTITUTIONAL GRADE)
 ==========================================================
 Institutional-quality strategies + risk management.
 - Equal risk per position (no single pick can destroy portfolio)
@@ -145,7 +145,7 @@ def zscore(series, period=20):
 # =============================================================================
 
 def strat_orb_breakout(df, sym, meta, tf="5m"):
-    """Opening Range Breakout — institutional favorite.
+    """Opening Range Breakout -- institutional favorite.
     Uses the first N bars as the 'opening range', trades breakout.
     Works on crypto (24/7) and forex."""
     close = df["Close"]
@@ -187,7 +187,7 @@ def strat_orb_breakout(df, sym, meta, tf="5m"):
 
 
 def strat_vwap_deviation(df, sym, meta, tf="5m"):
-    """VWAP Deviation Bands — reversion to VWAP from 2-sigma extremes.
+    """VWAP Deviation Bands -- reversion to VWAP from 2-sigma extremes.
     Institutional-grade mean reversion."""
     close = df["Close"]
     vol = df["Volume"]
@@ -233,7 +233,7 @@ def strat_vwap_deviation(df, sym, meta, tf="5m"):
 
 
 def strat_ema_rsi_momentum(df, sym, meta, tf="5m"):
-    """EMA crossover + RSI filter — enhanced institutional version.
+    """EMA crossover + RSI filter -- enhanced institutional version.
     EMA(5) x EMA(20) with RSI in 30-70 band (no extremes)."""
     close = df["Close"]
     if len(close) < 30:
@@ -274,7 +274,7 @@ def strat_ema_rsi_momentum(df, sym, meta, tf="5m"):
 
 
 def strat_zscore_pairs(df, sym, meta, tf="5m"):
-    """Z-Score mean reversion — when price stretches 2+ sigma from mean.
+    """Z-Score mean reversion -- when price stretches 2+ sigma from mean.
     Institutional stat-arb adapted for single-asset."""
     close = df["Close"]
     if len(close) < 30:
@@ -312,7 +312,7 @@ def strat_zscore_pairs(df, sym, meta, tf="5m"):
 
 
 def strat_bb_squeeze_expansion(df, sym, meta, tf="5m"):
-    """Bollinger Band squeeze into expansion — volatility breakout.
+    """Bollinger Band squeeze into expansion -- volatility breakout.
     Wait for squeeze (narrow bands), then trade the breakout direction."""
     close = df["Close"]
     if len(close) < 30:
@@ -356,7 +356,7 @@ def strat_bb_squeeze_expansion(df, sym, meta, tf="5m"):
 
 
 def strat_triple_ema_trend(df, sym, meta, tf="15m"):
-    """Triple EMA alignment — strong trend filter.
+    """Triple EMA alignment -- strong trend filter.
     EMA(8) > EMA(21) > EMA(55) for longs, reversed for shorts.
     Only enters on pullbacks to EMA(21)."""
     close = df["Close"]
@@ -401,7 +401,7 @@ def strat_triple_ema_trend(df, sym, meta, tf="15m"):
 
 
 def strat_volume_climax(df, sym, meta, tf="5m"):
-    """Volume climax reversal — extreme volume signals exhaustion.
+    """Volume climax reversal -- extreme volume signals exhaustion.
     When volume spikes 3x+ average with a large candle, fade the move."""
     close = df["Close"]
     vol = df["Volume"]
@@ -446,7 +446,7 @@ def strat_volume_climax(df, sym, meta, tf="5m"):
 
 
 def strat_rsi_divergence(df, sym, meta, tf="15m"):
-    """RSI divergence — price makes new low but RSI doesn't (bullish).
+    """RSI divergence -- price makes new low but RSI doesn't (bullish).
     Or price makes new high but RSI doesn't (bearish)."""
     close = df["Close"]
     if len(close) < 30:
@@ -502,7 +502,7 @@ def strat_rsi_divergence(df, sym, meta, tf="15m"):
 # =============================================================================
 
 def calculate_position_size(entry, sl, portfolio=PORTFOLIO_SIZE, risk_pct=MAX_RISK_PER_TRADE):
-    """Equal risk per trade — no single pick can lose more than risk_pct of portfolio."""
+    """Equal risk per trade -- no single pick can lose more than risk_pct of portfolio."""
     max_loss = portfolio * risk_pct  # e.g., $100
     risk_per_unit = abs(entry - sl)
     if risk_per_unit == 0:
@@ -534,7 +534,7 @@ def apply_risk_management(all_picks):
             # Same direction, allow up to MAX_CORRELATED
             pass
         else:
-            # Opposite direction — skip (the first/best R:R wins)
+            # Opposite direction -- skip (the first/best R:R wins)
             continue
 
     # Now limit to MAX_CORRELATED per symbol
@@ -596,7 +596,7 @@ STRATEGY_FUNCS = {
 def start_round():
     t = now_est()
     print("\n" + "=" * 80)
-    print("  ALPHA ENGINE V3 — INSTITUTIONAL 2-HOUR CHALLENGE")
+    print("  ALPHA ENGINE V3 -- INSTITUTIONAL 2-HOUR CHALLENGE")
     print(f"  Start: {est_str(t)}")
     print(f"  End:   {est_str(t + timedelta(hours=2))}")
     print(f"  Portfolio: ${PORTFOLIO_SIZE:,} | Max Risk/Trade: {MAX_RISK_PER_TRADE*100:.0f}% (${PORTFOLIO_SIZE*MAX_RISK_PER_TRADE:.0f})")
@@ -630,7 +630,7 @@ def start_round():
                         all_picks.extend(picks)
                         for p in picks:
                             print(f"  [{tf}] [{p['strategy']}] {p['signal_type']} "
-                                  f"{sym} @ {p['entry_price']:.8g} — {p['reason']}")
+                                  f"{sym} @ {p['entry_price']:.8g} -- {p['reason']}")
                 except Exception as e:
                     pass
 
@@ -668,7 +668,7 @@ def start_round():
 
     # Summary
     print(f"\n" + "=" * 80)
-    print(f"  ROUND #{round_num} — {len(all_picks)} PICKS LOCKED")
+    print(f"  ROUND #{round_num} -- {len(all_picks)} PICKS LOCKED")
     by_cat = defaultdict(int)
     by_strat = defaultdict(int)
     for p in all_picks:
@@ -707,7 +707,7 @@ def check_round():
 
     t = now_est()
     print("\n" + "=" * 80)
-    print(f"  V3 INSTITUTIONAL — ROUND #{challenge.get('round', '?')}")
+    print(f"  V3 INSTITUTIONAL -- ROUND #{challenge.get('round', '?')}")
     print(f"  Started: {challenge.get('start_time_est', '?')}")
     print(f"  Now:     {est_str(t)}")
     print(f"  Elapsed: {elapsed_min:.0f} min | Portfolio: ${challenge.get('portfolio_size', PORTFOLIO_SIZE):,}")
@@ -904,12 +904,12 @@ def check_round():
 
     if elapsed_min >= 115:
         print(f"\n  {'='*60}")
-        print(f"  FINAL VERDICT — ROUND #{challenge.get('round', '?')}")
+        print(f"  FINAL VERDICT -- ROUND #{challenge.get('round', '?')}")
         print(f"  Portfolio P&L: ${all_pnl:+,.2f} ({pnl_pct:+.2f}%)")
         if all_pnl > 0:
             print(f"  VERDICT: PROFITABLE!")
         else:
-            print(f"  VERDICT: LOSING — restart recommended")
+            print(f"  VERDICT: LOSING -- restart recommended")
         print(f"  {'='*60}")
         challenge["status"] = "COMPLETED"
         challenge["final_pnl"] = round(all_pnl, 2)

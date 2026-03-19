@@ -1,5 +1,5 @@
 """
-ALPHA ENGINE — Spike Predictor v1.0
+ALPHA ENGINE -- Spike Predictor v1.0
 =====================================
 Predicts imminent price spikes in crypto and forex using a convergence
 of momentum, volatility compression, and volume signals.
@@ -7,7 +7,7 @@ of momentum, volatility compression, and volume signals.
 Why spikes? Because:
 1. Spikes have asymmetric payoff (quick profit with tight SL)
 2. Tight TP/SL means fast resolution (hours to days, not weeks)
-3. Crypto/forex are 24/7 — spikes happen constantly
+3. Crypto/forex are 24/7 -- spikes happen constantly
 
 The key insight from our battle tests: wide TP targets (20%+) NEVER HIT
 before SL did. Tight targets (1-2x ATR) with 60%+ accuracy = consistent profit.

@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 FINNHUB_BASE = "https://finnhub.io/api/v1"
 REQUEST_TIMEOUT = 8
-CACHE_TTL = 900  # 15 minutes — events don't change fast
+CACHE_TTL = 900  # 15 minutes -- events don't change fast
 
 _cache: dict = {}
 _last_request_ts: float = 0.0
@@ -158,12 +158,12 @@ def get_event_signal() -> dict:
 
     Returns:
         {
-            "event_risk": str — "HIGH" / "MEDIUM" / "LOW"
-            "next_event": str — name of next high-impact event
-            "hours_until": float — hours until next event
-            "recommendation": str — plain English advice
-            "events_24h": int — count of high-impact events in next 24h
-            "events_72h": int — count in next 72h
+            "event_risk": str -- "HIGH" / "MEDIUM" / "LOW"
+            "next_event": str -- name of next high-impact event
+            "hours_until": float -- hours until next event
+            "recommendation": str -- plain English advice
+            "events_24h": int -- count of high-impact events in next 24h
+            "events_72h": int -- count in next 72h
         }
     """
     events = get_upcoming_events(days_ahead=7)
@@ -186,16 +186,16 @@ def get_event_signal() -> dict:
 
     if hours <= 2:
         risk = "HIGH"
-        rec = (f"{next_event['event']} in {hours:.0f}h — "
+        rec = (f"{next_event['event']} in {hours:.0f}h -- "
                f"reduce position sizes, expect volatility spike. "
                f"Avoid new entries until announcement.")
     elif hours <= 12:
         risk = "MEDIUM"
-        rec = (f"{next_event['event']} in {hours:.0f}h — "
+        rec = (f"{next_event['event']} in {hours:.0f}h -- "
                f"tighten stop-losses. Pre-event positioning window closing.")
     elif hours <= 24:
         risk = "MEDIUM"
-        rec = (f"{next_event['event']} tomorrow — "
+        rec = (f"{next_event['event']} tomorrow -- "
                f"consider hedging or reducing overnight exposure.")
     else:
         risk = "LOW"
@@ -266,7 +266,7 @@ def get_crypto_news_sentiment() -> dict:
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
     print("=" * 60)
-    print("Finnhub Economic Calendar — Test Run")
+    print("Finnhub Economic Calendar -- Test Run")
     print("=" * 60)
 
     signal = get_event_signal()

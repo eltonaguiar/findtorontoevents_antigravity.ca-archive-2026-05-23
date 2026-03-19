@@ -1,4 +1,4 @@
-"""Alpha Engine — Audit Trail Push (SQLite + MySQL dual-write)."""
+"""Alpha Engine -- Audit Trail Push (SQLite + MySQL dual-write)."""
 import json, logging, os, sys
 
 log = logging.getLogger("alpha.audit_push")

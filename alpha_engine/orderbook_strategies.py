@@ -184,7 +184,7 @@ def order_book_imbalance(data: dict[str, pd.DataFrame],
             rsi_val = float(rsi(close, 14).iloc[-1])
             vol_rat = float(volume_ratio(df["Volume"]).iloc[-1]) if "Volume" in df.columns else 1.0
 
-            # ── LONG signal ──────────────────────────────────────────
+            # -- LONG signal ------------------------------------------
             # OBI > +0.3 (heavy bid pressure) AND price above SMA20
             if obi > OBI_LONG_THRESHOLD and price > sma_val:
                 # Skip if RSI already overbought (avoid chasing)
@@ -235,7 +235,7 @@ def order_book_imbalance(data: dict[str, pd.DataFrame],
                     "timestamp": _now_iso(),
                 })
 
-            # ── SHORT signal ─────────────────────────────────────────
+            # -- SHORT signal -----------------------------------------
             # OBI < -0.3 (heavy ask pressure) AND price below SMA20
             elif obi < OBI_SHORT_THRESHOLD and price < sma_val:
                 # Skip if RSI already oversold (avoid shorting the bottom)
@@ -357,9 +357,9 @@ def get_orderbook_scores_batch(symbols: list[str],
 #     m=false -> seller is maker (buyer aggressed) -> BUY volume
 #
 # References:
-#   - Prado, M.L. de (2018) "Advances in Financial Machine Learning" —
+#   - Prado, M.L. de (2018) "Advances in Financial Machine Learning" --
 #     CVD as microstructure feature for ML models.
-#   - Footprint Charts literature — CVD divergence used by institutional
+#   - Footprint Charts literature -- CVD divergence used by institutional
 #     order flow traders to detect exhaustion before reversals.
 # =========================================================================
 
@@ -376,7 +376,7 @@ def _compute_cvd(trades: list) -> tuple[np.ndarray, np.ndarray]:
     Compute cumulative volume delta from Binance aggTrades.
 
     Returns:
-        (prices, cvd_values) — both as numpy arrays aligned by trade index.
+        (prices, cvd_values) -- both as numpy arrays aligned by trade index.
 
     Convention: m=true means buyer is maker → seller aggressed → SELL volume.
                 m=false means seller is maker → buyer aggressed → BUY volume.
@@ -471,7 +471,7 @@ def get_cvd_score(symbol: str, dry_run: bool = False) -> Optional[float]:
         magnitude = min(1.0, abs(cvd_change_norm) * 2.0)
         score = magnitude
     else:
-        # No divergence — price and CVD agree (or both flat)
+        # No divergence -- price and CVD agree (or both flat)
         # Return small confirmation signal instead of 0
         if price_up and cvd_up:
             score = min(0.3, abs(cvd_change_norm))   # mild bullish confirmation

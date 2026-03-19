@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """
-VIX SPIKE REVERSAL — FEAR CAPITULATION SIGNAL
+VIX SPIKE REVERSAL -- FEAR CAPITULATION SIGNAL
 ===============================================
 When the market fear gauge spikes, institutional panic creates
-BUY opportunities that retail traders can exploit — and institutions CANNOT.
+BUY opportunities that retail traders can exploit -- and institutions CANNOT.
 
 ACADEMIC BACKING:
 - Connors Research (2010): VIX > 30 on S&P500 → avg +2.1% next week, 78% win rate
-- Whaley (2009): "The Investor Fear Gauge" — VIX spikes are contrarian indicators
-- Simon & Wiggins (2001): "S&P Futures Returns and Contrary Sentiment Indicators" — documented
+- Whaley (2009): "The Investor Fear Gauge" -- VIX spikes are contrarian indicators
+- Simon & Wiggins (2001): "S&P Futures Returns and Contrary Sentiment Indicators" -- documented
 - Guo & Whitelaw (2006): Time-varying risk premium post-VIX spike
 - Retail-accessible: ^VIX data available free from yfinance
 
@@ -154,7 +154,7 @@ def generate_signals(verbose: bool = True) -> list[dict]:
 
     if verbose:
         print(f"\n{'='*65}")
-        print(f"  VIX SPIKE REVERSAL SCAN — {now_est}")
+        print(f"  VIX SPIKE REVERSAL SCAN -- {now_est}")
         print(f"{'='*65}")
 
     # --- FETCH DATA ---
@@ -227,7 +227,7 @@ def generate_signals(verbose: bool = True) -> list[dict]:
                 f"VIX spiked {vix_pct_change:+.0f}% to {vix_now:.1f}. "
                 f"Institutional panic creating buy opportunity. "
                 f"SPY RSI-2={spy_rsi2:.0f}, {'above' if spy_above_200 else 'below'} 200SMA. "
-                f"Academic: Connors Research — {confidence*100:.0f}% 5-day WR after VIX spike >15%."
+                f"Academic: Connors Research -- {confidence*100:.0f}% 5-day WR after VIX spike >15%."
             ),
             "academic_source": "Connors Research (2010), Whaley (2009) 'The Investor Fear Gauge'",
             "hold_days": "3-7 (sell when VIX drops back below 20 or RSI-2 > 65)",
@@ -266,7 +266,7 @@ def generate_signals(verbose: bool = True) -> list[dict]:
             "vix_level": round(vix_now, 2),
             "spy_rsi2": round(spy_rsi2, 1) if spy_rsi2 else None,
             "reason": (
-                f"VIX={vix_now:.1f} ABOVE 30 — extreme fear level. "
+                f"VIX={vix_now:.1f} ABOVE 30 -- extreme fear level. "
                 f"Historical: 10-day forward SPY return avg +3.2%, {confidence*100:.0f}% WR. "
                 f"SPY RSI-2={spy_rsi2:.0f}."
             ),
@@ -358,7 +358,7 @@ def generate_signals(verbose: bool = True) -> list[dict]:
     # =====================================================================
     if verbose:
         if signals:
-            print(f"\n  {'─'*60}")
+            print(f"\n  {'-'*60}")
             print(f"  TOTAL SIGNALS: {len(signals)}")
             for s in signals:
                 print(f"  {s['signal_type']:>4s} {s['symbol']:>10s} @ ${s['entry_price']:.4f}  "
@@ -374,7 +374,7 @@ def generate_signals(verbose: bool = True) -> list[dict]:
 
 
 # =============================================================================
-# BACKTEST — VIX > 30 SPY SIGNAL
+# BACKTEST -- VIX > 30 SPY SIGNAL
 # =============================================================================
 
 def backtest_vix_extreme(threshold: float = 30.0,
@@ -448,7 +448,7 @@ def backtest_vix_extreme(threshold: float = 30.0,
 
     if verbose:
         print(f"\n  BACKTEST: VIX > {threshold} → BUY SPY, hold {hold_days} days ({period})")
-        print(f"  ─────────────────────────────────────────────────────────")
+        print(f"  ---------------------------------------------------------")
         print(f"  Total signals:  {n}")
         print(f"  Win rate:       {win_rate*100:.1f}%  (Connors published: 78%)")
         print(f"  Avg P&L/trade:  {avg_pnl:+.3f}%  (Connors published: +2.1%)")

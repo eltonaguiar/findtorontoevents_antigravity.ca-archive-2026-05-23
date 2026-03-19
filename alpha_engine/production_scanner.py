@@ -5,7 +5,7 @@ ALPHA_ENGINE -- Production Scanner
 Wraps forward_validator.py with live market enrichment, confidence tiers,
 track-record computation, and optional Discord webhook alerts.
 
-Writes data/premium_signals.json — the single output consumed by dashboards.
+Writes data/premium_signals.json -- the single output consumed by dashboards.
 
 Usage:
   python production_scanner.py          # Full cycle: fetch context + validate + enrich + write
@@ -60,7 +60,7 @@ from forward_validator import (
     load_active_picks, load_closed_picks, load_strategy_performance,
 )
 
-# Universe manager — dynamic symbol rotation (KIMI research: swap stale low-vol symbols)
+# Universe manager -- dynamic symbol rotation (KIMI research: swap stale low-vol symbols)
 try:
     from universe_manager import get_dynamic_universe
     _HAS_UNIVERSE_MGR = True
@@ -652,7 +652,7 @@ def enrich_forex_stock_picks(picks: list[dict]) -> list[dict]:
         print(f"  Detected confluence for {confluence_count} forex/stock picks")
 
     # Write stock/forex prices to a JSON file the dashboard can fetch via GitHub Pages
-    # This bypasses CORS issues — browser fetches from same domain
+    # This bypasses CORS issues -- browser fetches from same domain
     if price_map:
         prices_out = {
             "updated_at": __import__("datetime").datetime.utcnow().isoformat() + "Z",
@@ -774,13 +774,13 @@ def sanity_check_entry_prices(picks: list[dict]) -> list[dict]:
             corrected += 1
             continue
 
-        # Check 1b: BTC-denominated price heuristic — entry < 0.001 for a non-micro token
+        # Check 1b: BTC-denominated price heuristic -- entry < 0.001 for a non-micro token
         # This catches cases where current_price is ALSO corrupted (same BTC-denominated value)
         if (entry < 0.001
                 and symbol not in _MICRO_PRICE_SYMBOLS
                 and not symbol.startswith("DEX:")):
             print(f"  [SANITY] LIKELY BTC-DENOMINATED {symbol} ({strategy}): "
-                  f"entry=${entry:.8f} — zeroing out (no reliable reference price)")
+                  f"entry=${entry:.8f} -- zeroing out (no reliable reference price)")
             pick["entry_price"] = 0.0
             pick["unrealized_pnl_pct"] = 0.0
             pick["price_corrected"] = True
@@ -850,20 +850,20 @@ def _correct_pick_prices(pick: dict, old_entry: float, new_entry: float):
 
 
 # ---------------------------------------------------------------------------
-# 4f. Pick Quality Hard Gates (Phase 12 — data-driven from 788 closed picks)
+# 4f. Pick Quality Hard Gates (Phase 12 -- data-driven from 788 closed picks)
 # ---------------------------------------------------------------------------
 # These gates are based on forward-tested data, not backtests.
 # Confidence < 0.70 = 10.2% WR (cliff). Above = 80%.
 # ML < 0.50 = 23.5% WR.  SELL in non-bearish = 30.1% WR.
 # volume_ratio > 5.0 = 17.4% WR.  Forex = 0% WR.
 #
-# Phase 12b — Short-specific quality gate (Criterion 6):
-#   - Shorts overall: 30.1% WR (173 trades) — terrible
+# Phase 12b -- Short-specific quality gate (Criterion 6):
+#   - Shorts overall: 30.1% WR (173 trades) -- terrible
 #   - Proven short strategies (WR>50%, 3+ trades): fractal_sr_bounce, etc.
 #   - Toxic short strategies (0% WR, 5+ trades): ML-enhanced, london_breakout
 #   - Toxic short symbols (0% WR, 5+ trades): ADAUSDT, BTCUSDT, SOLUSDT
-#   - Shorts in bearish/capitulation + conf>=0.80: ~47% WR — acceptable
-#   - Shorts in ranging/consolidation: 60-92% WR — best regime for shorts
+#   - Shorts in bearish/capitulation + conf>=0.80: ~47% WR -- acceptable
+#   - Shorts in ranging/consolidation: 60-92% WR -- best regime for shorts
 # ---------------------------------------------------------------------------
 
 QUALITY_GATE_MIN_CONFIDENCE = 0.70
@@ -913,7 +913,7 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral"):
         elif category in QUALITY_GATE_BLOCKED_CATEGORIES:
             reject_reason = f"category={category} (0% forward WR)"
 
-        # Gate 4: SHORT/SELL quality gate (Criterion 6 — replaces blanket regime block)
+        # Gate 4: SHORT/SELL quality gate (Criterion 6 -- replaces blanket regime block)
         # Uses short_trade_validator.py for data-driven decisions:
         #   - Proven strategies (WR>50% on 3+ trades) always pass
         #   - Toxic strategies/symbols (0% WR) always blocked
@@ -1341,26 +1341,26 @@ def main():
     except Exception as e:
         print(f"  [PERF] Skipped: {e}")
 
-    # 6d. Elite scoring — composite quality score for every active pick
+    # 6d. Elite scoring -- composite quality score for every active pick
     try:
         from elite_scorer import enrich_picks_with_elite_score
         enrich_picks_with_elite_score(active, DATA_DIR)
     except Exception as e:
         print(f"  [ELITE] Scoring failed (non-fatal): {e}")
 
-    # 6e. Dynamic risk sizing — ATR-based TP/SL + half-Kelly position sizing
+    # 6e. Dynamic risk sizing -- ATR-based TP/SL + half-Kelly position sizing
     try:
         from dynamic_risk import enrich_picks_with_dynamic_risk
         enrich_picks_with_dynamic_risk(active, perf)
     except Exception as e:
         print(f"  [RISK] Dynamic risk failed (non-fatal): {e}")
 
-    # 6f. Pick Quality Hard Gates (Phase 12 — data-driven from 788 closed picks)
+    # 6f. Pick Quality Hard Gates (Phase 12 -- data-driven from 788 closed picks)
     regime = market_ctx.get("market_regime", "neutral")
     active, rejected = apply_quality_gates(active, regime=regime)
     print(f"  [QUALITY GATES] Passed: {len(active)}, Rejected: {len(rejected)}")
     for r in rejected:
-        print(f"    REJECTED: {r.get('symbol')} {r.get('strategy')} — {r.get('_quality_gate_rejected')}")
+        print(f"    REJECTED: {r.get('symbol')} {r.get('strategy')} -- {r.get('_quality_gate_rejected')}")
 
     # 7. Write premium_signals.json
     write_premium_signals(market_ctx, active, track)
@@ -1371,7 +1371,7 @@ def main():
     # 9. Print summary
     print_summary(market_ctx, active, track)
 
-    # 10. KPI monitoring — never blocks the scan
+    # 10. KPI monitoring -- never blocks the scan
     try:
         from kpi_monitor import compute_all_kpis, print_kpi_dashboard
         kpi_report = compute_all_kpis()
@@ -1397,7 +1397,7 @@ def main():
     except Exception as _t_err:
         print(f"  [TIMING] Could not update scan_timing.json: {_t_err}")
 
-    # 12. Audit database sync — consolidate all portfolio results
+    # 12. Audit database sync -- consolidate all portfolio results
     try:
         from audit_sync import run_full_sync as _audit_sync
         _audit_sync()

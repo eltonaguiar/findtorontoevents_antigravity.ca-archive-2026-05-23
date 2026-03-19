@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-ALPHA_ENGINE — Fast Variants of Proven Strategies
+ALPHA_ENGINE -- Fast Variants of Proven Strategies
 ===================================================
 Generates MORE FREQUENT picks by relaxing thresholds on strategies with
 proven statistical edges. Each variant is clearly labeled with its
@@ -14,18 +14,18 @@ PROVEN BASELINES (from backtest):
   - Funding Rate Carry:  71% WR, Sharpe 8.19, p=0.042
 
 VARIANT LOGIC:
-  1. fast_rsi2_relaxed   — RSI-2 < 10 (instead of < 5). Fires ~3x more often.
+  1. fast_rsi2_relaxed   -- RSI-2 < 10 (instead of < 5). Fires ~3x more often.
                            Expected WR: ~65-70% (slightly lower, still profitable).
-  2. fast_rsi2_extended  — RSI-2 < 10 on an EXPANDED symbol universe
+  2. fast_rsi2_extended  -- RSI-2 < 10 on an EXPANDED symbol universe
                            (DOGE, AVAX, LINK, XRP, ADA + extra ETFs).
-  3. fast_vix_moderate   — VIX > 25 (instead of > 30). Fires ~2x more often.
+  3. fast_vix_moderate   -- VIX > 25 (instead of > 30). Fires ~2x more often.
                            Also: F&G < 25 (instead of < 15) for crypto fear signal.
-  4. fast_funding_wide   — Funding rate < -0.005% (instead of -0.01%).
+  4. fast_funding_wide   -- Funding rate < -0.005% (instead of -0.01%).
                            Adds 5 more symbols to the scan.
-  5. fast_rsi2_aggressive — RSI-2 < 15, removes SMA200 filter entirely.
+  5. fast_rsi2_aggressive -- RSI-2 < 15, removes SMA200 filter entirely.
                             Tighter TP/SL (2x ATR / 1x ATR). Higher frequency,
                             accepts lower WR with faster exits.
-  6. fast_triple_confirm — RSI-2 < 10 AND RSI-5 < 25 AND volume > 1.2x avg.
+  6. fast_triple_confirm -- RSI-2 < 10 AND RSI-5 < 25 AND volume > 1.2x avg.
                            Multi-confirmation relaxed variant. Moderate frequency.
 
 All variants write signals in the standard format consumed by the
@@ -165,7 +165,7 @@ def fast_rsi2_relaxed(data: dict[str, pd.DataFrame]) -> list[dict]:
 # =========================================================================
 # VARIANT 2: fast_rsi2_extended
 # =========================================================================
-# RSI-2 < 10 on an EXPANDED symbol universe — more alts and commodities.
+# RSI-2 < 10 on an EXPANDED symbol universe -- more alts and commodities.
 # =========================================================================
 
 FAST_RSI2_EXTENDED_SYMBOLS = {
@@ -338,7 +338,7 @@ def fast_vix_moderate(data: dict[str, pd.DataFrame], context: dict = None) -> li
             qqq_price = float(qqq_close.iloc[-1])
             qqq_rsi2 = float(rsi(qqq_close, 2).iloc[-1])
 
-            # QQQ drops harder than SPY during fear — bigger bounce potential
+            # QQQ drops harder than SPY during fear -- bigger bounce potential
             if qqq_rsi2 < 20:
                 atr_val = float(atr(qqq_df["High"], qqq_df["Low"], qqq_close).iloc[-1])
                 tp = qqq_price + 3.0 * atr_val
@@ -557,7 +557,7 @@ def fast_funding_wide(data: dict[str, pd.DataFrame], context: dict = None) -> li
             "confidence": round(conf, 2),
             "risk_reward": round(rr, 2),
             "reason": (
-                f"Funding rate {fr*100:.4f}%/8h ({ann_rate:+.1f}% ann) — "
+                f"Funding rate {fr*100:.4f}%/8h ({ann_rate:+.1f}% ann) -- "
                 f"shorts paying longs on {binance_sym}. "
                 f"{'EXTREME' if extreme else 'Moderate'} negative funding. "
                 f"Relaxed threshold from -0.01% to -0.005%."
@@ -717,7 +717,7 @@ def fast_triple_confirm(data: dict[str, pd.DataFrame]) -> list[dict]:
         else:
             continue  # Need volume for this strategy
 
-        # SMA200 trend filter (kept for this variant — higher quality)
+        # SMA200 trend filter (kept for this variant -- higher quality)
         sma200 = float(sma(close, 200).iloc[-1])
         if pd.isna(sma200) or current < sma200:
             continue
@@ -846,7 +846,7 @@ def fast_rsi2_short(data: dict[str, pd.DataFrame]) -> list[dict]:
 
 
 # =========================================================================
-# Registry — all fast variants
+# Registry -- all fast variants
 # =========================================================================
 
 FAST_VARIANT_STRATEGIES = {

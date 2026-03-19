@@ -183,5 +183,5 @@ def get_sample_weight_decay(regime_age):
     Old data (before changepoint) gets exponentially decayed weight.
     """
     if regime_age <= 0:
-        return 0.3  # just after changepoint — discount heavily
+        return 0.3  # just after changepoint -- discount heavily
     return min(1.0, 1.0 - math.exp(-regime_age / 50.0))

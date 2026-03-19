@@ -25,7 +25,7 @@ except ImportError:
     sys.exit(1)
 
 
-# ── Configuration ──────────────────────────────────────────────────────────
+# -- Configuration ----------------------------------------------------------
 
 SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "DOGEUSDT", "XRPUSDT", "AVAXUSDT", "LINKUSDT"]
 INTERVAL = "1h"
@@ -38,7 +38,7 @@ DATA_DIR = Path(__file__).parent / "data"
 RESULTS_FILE = DATA_DIR / "vectorized_backtest_results.json"
 
 
-# ── Data Fetching (4-API fallback chain) ───────────────────────────────────
+# -- Data Fetching (4-API fallback chain) -----------------------------------
 
 def fetch_binance_klines(symbol, interval, limit):
     """Fetch from Binance with mirror fallback."""
@@ -117,7 +117,7 @@ def fetch_ohlcv(symbol):
     return data
 
 
-# ── Indicator Functions (vectorized) ───────────────────────────────────────
+# -- Indicator Functions (vectorized) ---------------------------------------
 
 def ema(prices, period):
     """Exponential moving average."""
@@ -191,7 +191,7 @@ def macd_indicator(prices, fast=12, slow=26, signal_period=9):
     return macd_line, signal_line, macd_line - signal_line
 
 
-# ── Strategy Signal Generators ─────────────────────────────────────────────
+# -- Strategy Signal Generators ---------------------------------------------
 
 def strategy_ema_crossover(close):
     """EMA 9/21 crossover: +1 long, -1 short."""
@@ -265,7 +265,7 @@ STRATEGIES = {
 }
 
 
-# ── Backtest Engine ────────────────────────────────────────────────────────
+# -- Backtest Engine --------------------------------------------------------
 
 def compute_metrics(signals, close):
     """Compute strategy metrics from signal array and close prices."""
@@ -351,7 +351,7 @@ def run_forward_test(close, signal_fn, inverse=False):
     return compute_metrics(oos_signals, oos_close)
 
 
-# ── Main ───────────────────────────────────────────────────────────────────
+# -- Main -------------------------------------------------------------------
 
 def main():
     print("=" * 100)
@@ -409,11 +409,11 @@ def main():
                         "worst": res["worst_trade_pct"],
                     })
 
-    # ── Print Summary ──────────────────────────────────────────────────────
+    # -- Print Summary ------------------------------------------------------
     summary_rows.sort(key=lambda x: x["sharpe"], reverse=True)
 
     print("\n" + "=" * 140)
-    print("  FULL RESULTS — sorted by Sharpe ratio")
+    print("  FULL RESULTS -- sorted by Sharpe ratio")
     print("=" * 140)
     hdr = f"{'Symbol':<10} {'Strategy':<16} {'Dir':<5} {'Return%':>9} {'Sharpe':>8} {'WR%':>7} {'MDD%':>9} {'Trades':>7} {'PF':>7} {'Best%':>8} {'Worst%':>9} {'OOS%':>9}"
     print(hdr)
@@ -426,7 +426,7 @@ def main():
               f"{row['mdd']:>9.2f} {row['trades']:>7} {row['pf']:>7.2f} "
               f"{row['best']:>8.2f} {row['worst']:>9.2f} {oos:>9}")
 
-    # ── Top 10 by Sharpe ───────────────────────────────────────────────────
+    # -- Top 10 by Sharpe ---------------------------------------------------
     print("\n" + "=" * 90)
     print("  TOP 10 BY SHARPE RATIO")
     print("=" * 90)
@@ -435,13 +435,13 @@ def main():
         print(f"  {i+1:>2}. {r['symbol']:<9} {r['strategy']:<16} ({r['dir']}) "
               f"Sharpe={r['sharpe']:>6.2f}  Ret={r['return']:>7.2f}%  WR={r['wr']:.0f}%  OOS={oos}")
 
-    # ── Worst 5 (inverse candidates) ──────────────────────────────────────
+    # -- Worst 5 (inverse candidates) --------------------------------------
     print(f"\n  WORST 5 (inverse/mutation candidates):")
     for i, r in enumerate(summary_rows[-5:]):
         print(f"  {i+1:>2}. {r['symbol']:<9} {r['strategy']:<16} ({r['dir']}) "
               f"Sharpe={r['sharpe']:>6.2f}  Ret={r['return']:>7.2f}%")
 
-    # ── OOS leaders ────────────────────────────────────────────────────────
+    # -- OOS leaders --------------------------------------------------------
     oos_valid = [r for r in summary_rows if isinstance(r.get("oos_ret"), (int, float))]
     oos_valid.sort(key=lambda x: x["oos_ret"], reverse=True)
     print(f"\n  TOP 10 BY OUT-OF-SAMPLE RETURN (7-day forward test):")
@@ -449,7 +449,7 @@ def main():
         print(f"  {i+1:>2}. {r['symbol']:<9} {r['strategy']:<16} ({r['dir']}) "
               f"OOS={r['oos_ret']:>7.2f}%  IS_Sharpe={r['sharpe']:>6.2f}")
 
-    # ── Per-strategy aggregate ─────────────────────────────────────────────
+    # -- Per-strategy aggregate ---------------------------------------------
     print(f"\n  STRATEGY AVERAGES (across all symbols, normal direction only):")
     print(f"  {'Strategy':<16} {'Avg Ret%':>10} {'Avg Sharpe':>12} {'Avg WR%':>10} {'Avg MDD%':>10}")
     print(f"  {'-'*60}")
@@ -462,7 +462,7 @@ def main():
             avg_mdd = np.mean([r["mdd"] for r in rows])
             print(f"  {sname:<16} {avg_ret:>10.2f} {avg_sh:>12.2f} {avg_wr:>10.1f} {avg_mdd:>10.2f}")
 
-    # ── Save ───────────────────────────────────────────────────────────────
+    # -- Save ---------------------------------------------------------------
     output = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "config": {

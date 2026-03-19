@@ -27,10 +27,11 @@ except ImportError:
 DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
 PORTFOLIO_FILE = os.path.join(DATA_DIR, "portfolio_copytrader.json")
 ACTIVE_PICKS_FILE = os.path.join(DATA_DIR, "active_picks.json")
+COPY_TRADER_PICKS_FILE = os.path.join(os.path.dirname(__file__), "..", "copy_trader_intel", "data", "active_picks.json")
 
 LEVERAGE = 1
 BASE_POSITION_SIZE = 150  # $150 base per position, $10K portfolio
-MIN_SCORE = 40  # Lower than 1x's 50 — benefit of the doubt for pre-validated patterns
+MIN_SCORE = 40  # Lower than 1x's 50 -- benefit of the doubt for pre-validated patterns
 MAX_TOTAL_POSITIONS = 10
 MAX_PER_CORRELATION_GROUP = 3
 
@@ -40,10 +41,10 @@ CONSENSUS_SIZE_2 = 150   # 2 trader pattern matches = $150
 CONSENSUS_SIZE_3_PLUS = 200  # 3+ trader pattern matches = $200
 
 # Strict copy trader exits (mimicking their discipline)
-OPTIMAL_HOLD_HOURS = 8   # Between their 4-12h average — close if profitable
-MAX_HOLD_HOURS = 24      # No multi-day holds — strict 24h cutoff
+OPTIMAL_HOLD_HOURS = 8   # Between their 4-12h average -- close if profitable
+MAX_HOLD_HOURS = 24      # No multi-day holds -- strict 24h cutoff
 
-# Trailing stop parameters (tighter than 1x — scalper-style)
+# Trailing stop parameters (tighter than 1x -- scalper-style)
 TRAILING_STOP_ACTIVATION = 0.015  # Activate at +1.5% (lock profits early)
 TRAILING_STOP_DISTANCE = 0.008    # Trail by 0.8%
 MAX_STOP_DISTANCE_PCT = 0.03      # 3% max stop distance
@@ -56,7 +57,7 @@ SL_WIDEN_FACTOR = 1.3
 
 # Consecutive loss cooldown
 CONSECUTIVE_LOSS_PAUSE_HOURS = 1
-CONSECUTIVE_LOSS_PAUSE_COUNT = 3  # More lenient — 3 losses before pause
+CONSECUTIVE_LOSS_PAUSE_COUNT = 3  # More lenient -- 3 losses before pause
 
 # Anti-Martingale position sizing
 USE_ANTI_MARTINGALE = True
@@ -66,7 +67,7 @@ ANTI_MARTINGALE_MAX_MULT = 1.8
 ANTI_MARTINGALE_MIN_MULT = 0.5
 ANTI_MARTINGALE_RESET_AFTER = 5
 
-# Accepted strategies — only copy trader pattern strategies
+# Accepted strategies -- only copy trader pattern strategies
 ACCEPTED_STRATEGIES = {
     "donchian_breakout_scalp",
     "funding_rate_scalp",
@@ -75,8 +76,8 @@ ACCEPTED_STRATEGIES = {
     "keltner_compression_sol",
     "dynamic_gainer_momentum",
 }
-# Also accept any strategy with "scalp" or "breakout" in the name
-STRATEGY_KEYWORDS = ["scalp", "breakout"]
+# Also accept any strategy with these keywords in the name
+STRATEGY_KEYWORDS = ["scalp", "breakout", "copy_trader", "copy_hl", "copy_okx", "okx_copy", "copy_bybit", "bybit_copy", "copy_bitget", "copy_bingx", "copy_gate", "copy_dex", "consensus"]
 
 # Correlation groups
 CORRELATION_GROUPS = {
@@ -333,12 +334,16 @@ def run_check():
 
     now = datetime.now(timezone.utc)
 
-    # Load active picks
-    try:
-        with open(ACTIVE_PICKS_FILE, "r", encoding="utf-8") as f:
-            active_picks = json.load(f)
-    except Exception:
-        active_picks = []
+    # Load active picks from both alpha engine and copy trader intel
+    active_picks = []
+    for picks_file in [ACTIVE_PICKS_FILE, COPY_TRADER_PICKS_FILE]:
+        try:
+            with open(picks_file, "r", encoding="utf-8") as f:
+                file_picks = json.load(f)
+                if isinstance(file_picks, list):
+                    active_picks.extend(file_picks)
+        except Exception:
+            pass
 
     # === Check existing positions for TP/SL ===
     positions_to_close = []
@@ -643,8 +648,8 @@ def run_check():
         sl = float(pick.get("stop_loss", 0) or 0)
         direction = str(pick.get("direction", pick.get("signal_type", "LONG"))).upper()
 
-        # LONG-ONLY MODE: copy trader patterns are primarily long scalps
-        LONG_ONLY_MODE = True
+        # Copy traders trade both long and short -- allow both directions
+        LONG_ONLY_MODE = False
         if LONG_ONLY_MODE and direction in ("SHORT", "SELL"):
             continue
 

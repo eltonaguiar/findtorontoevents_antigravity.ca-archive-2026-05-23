@@ -1,5 +1,5 @@
 """
-ALPHA ENGINE — Dynamic Gainer Tracker
+ALPHA ENGINE -- Dynamic Gainer Tracker
 ======================================
 Reverse-engineering approach: find what's ACTUALLY winning on Binance,
 then check if we're tracking it. If not, auto-generate pick candidates.
@@ -12,7 +12,7 @@ Workflow:
   5. Auto-generate picks for untracked gainers
   6. Save to data/dynamic_gainers.json
 
-No external dependencies — uses only urllib.request + stdlib.
+No external dependencies -- uses only urllib.request + stdlib.
 """
 
 from __future__ import annotations
@@ -133,7 +133,7 @@ def get_tracked_binance_symbols() -> set[str]:
     """Return set of Binance symbol strings (e.g. 'BTCUSDT') from config.py."""
     tracked = set()
     try:
-        # Import config — works whether run as module or standalone
+        # Import config -- works whether run as module or standalone
         sys.path.insert(0, str(ENGINE_DIR))
         from config import CRYPTO_SYMBOLS
         for _key, meta in CRYPTO_SYMBOLS.items():
@@ -252,7 +252,7 @@ def compute_confidence(gainer: dict) -> float:
     Confidence score (0.0-1.0) based on volume spike + momentum + RSI position.
     Higher volume spike + strong momentum + RSI not overbought = higher confidence.
     """
-    score = 0.62  # base raised from 0.50 — gainers have real momentum evidence, need to clear 0.60 floor
+    score = 0.62  # base raised from 0.50 -- gainers have real momentum evidence, need to clear 0.60 floor
 
     # Volume spike bonus (capped contribution: 0-0.2)
     vs = gainer.get("volume_spike") or 1.0
@@ -301,7 +301,7 @@ def generate_pick(gainer: dict) -> dict:
     confidence = compute_confidence(gainer)
     now_iso = datetime.now(timezone.utc).isoformat()
 
-    # Adjust TP/SL based on RSI — tighter targets if overbought
+    # Adjust TP/SL based on RSI -- tighter targets if overbought
     rsi = gainer.get("rsi_1h")
     tp_pct = DEFAULT_TP_PCT
     sl_pct = DEFAULT_SL_PCT
@@ -440,7 +440,7 @@ def run_gainer_tracker() -> list[dict]:
     Returns list of pick dicts ready for injection into active_picks.json.
     """
     print("=" * 60)
-    print("ALPHA ENGINE — Dynamic Gainer Tracker")
+    print("ALPHA ENGINE -- Dynamic Gainer Tracker")
     print("=" * 60)
 
     # Step 1-2: Fetch top gainers

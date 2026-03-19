@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-ANTIGRAVITY STRATEGIES — Scanner Adapters
+ANTIGRAVITY STRATEGIES -- Scanner Adapters
 ==========================================
 Wraps Google Antigravity (Gemini) baby_strategies into the alpha_engine
 scanner calling convention: fn(data, context) -> list[dict].

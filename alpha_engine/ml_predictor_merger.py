@@ -137,7 +137,7 @@ def get_binance_prices_bulk(symbols: list[str]) -> dict[str, float]:
         except Exception as e:
             print(f"  [WARN] Bulk price fetch from {base} failed: {e}")
             continue
-    # All bulk attempts failed — fall back to individual
+    # All bulk attempts failed -- fall back to individual
     for sym in symbols:
         p = get_binance_price(sym)
         if p is not None:
@@ -440,7 +440,7 @@ def run_merger(dry_run: bool = False) -> dict:
 
     now = datetime.now(timezone.utc)
 
-    # ── Step 1: Load all source picks ──
+    # -- Step 1: Load all source picks --
     all_picks = load_json(ML_ALL_PICKS)
     ml_closed = load_json(ML_CLOSED_PICKS)
     ml_active = load_json(ML_ACTIVE_PICKS)
@@ -456,7 +456,7 @@ def run_merger(dry_run: bool = False) -> dict:
         key = dedup_key(p)
         closed_lookup[key] = p
 
-    # ── Step 2: Merge closed status back into all_picks_log ──
+    # -- Step 2: Merge closed status back into all_picks_log --
     # The live_picks_tracker closes picks in closed_picks.json but never updates all_picks_log
     for pick in all_picks:
         key = dedup_key(pick)
@@ -468,11 +468,11 @@ def run_merger(dry_run: bool = False) -> dict:
             pick["close_price"] = closed_p.get("close_price")
             pick["actual_pnl_pct"] = closed_p.get("actual_pnl_pct")
 
-    # ── Step 3: Deduplicate ──
+    # -- Step 3: Deduplicate --
     deduped = dedup_picks(all_picks)
     print(f"\n  After dedup: {len(deduped)} unique picks")
 
-    # ── Step 4: Get current prices for unresolved picks ──
+    # -- Step 4: Get current prices for unresolved picks --
     unresolved = [p for p in deduped if p.get("status") == "ACTIVE" and not p.get("outcome")]
     symbols_needed = list(set(p.get("symbol", "") for p in unresolved if p.get("symbol")))
 
@@ -482,7 +482,7 @@ def run_merger(dry_run: bool = False) -> dict:
         prices = get_binance_prices_bulk(symbols_needed)
         print(f"  Got prices for {len(prices)} symbols")
 
-    # ── Step 5: Resolve all pick statuses ──
+    # -- Step 5: Resolve all pick statuses --
     resolved_active = []
     resolved_closed = []
 
@@ -516,7 +516,7 @@ def run_merger(dry_run: bool = False) -> dict:
             "dry_run": True,
         }
 
-    # ── Step 6: Map to alpha_engine schema and merge ──
+    # -- Step 6: Map to alpha_engine schema and merge --
     alpha_active_new = [map_to_alpha_schema(p, is_closed=False) for p in resolved_active]
     alpha_closed_new = [map_to_alpha_schema(p, is_closed=True) for p in resolved_closed]
 
@@ -541,7 +541,7 @@ def run_merger(dry_run: bool = False) -> dict:
             closed_ids.add(p["id"])
             new_closed_count += 1
 
-    # Add active picks — deduplicate per symbol+direction (keep highest confidence)
+    # Add active picks -- deduplicate per symbol+direction (keep highest confidence)
     # Fixes the 64 FETUSDT + 36 RENDERUSDT duplicate flooding issue
     seen_active = {}
     for p in alpha_active_new:

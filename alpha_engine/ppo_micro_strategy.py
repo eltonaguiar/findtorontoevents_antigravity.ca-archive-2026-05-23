@@ -119,7 +119,7 @@ class PPOMicroStrategy:
         # Memory for training
         self.memory = []
         
-        logger.info("✅ PPO Micro-Strategy INITIALIZED (v1.1 IMPLEMENTED)")
+        logger.info("[OK] PPO Micro-Strategy INITIALIZED (v1.1 IMPLEMENTED)")
     
     def compute_state(self, orderbook: Dict, signal: Dict) -> np.ndarray:
         """
@@ -416,4 +416,4 @@ if __name__ == "__main__":
     decision = ppo.decide_order_type(orderbook, signal)
     print(f"Decision: {decision}")
     
-    print("\n✅ PPO Micro-Strategy v1.1 IMPLEMENTATION COMPLETE")
+    print("\n[OK] PPO Micro-Strategy v1.1 IMPLEMENTATION COMPLETE")

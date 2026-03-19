@@ -1,5 +1,5 @@
 """
-ALPHA_ENGINE — Crypto Strategies
+ALPHA_ENGINE -- Crypto Strategies
 ==================================
 99 signature-specific strategies for crypto assets.
 Each strategy returns a list of signal dicts with BUY/SELL, TP, SL.
@@ -13,66 +13,66 @@ Strategies 1-17:  Core (Ichimoku, 200d SMA, Fear&Greed, Funding, Wyckoff,
                   Weekend Drift, Connors RSI-2)
 Strategies 18-23: Volume & Flow (OBV Divergence, Liquidity Sweep, Volume
                   Climax, VWAP SD Reversion, CMF Zero Cross, MFI Smart Money)
-Strategies 24-33: Wave 2 — Millionaire Trader / Quant / SMC
+Strategies 24-33: Wave 2 -- Millionaire Trader / Quant / SMC
                   (Swing Failure Pattern, Break of Structure, Funding Carry,
                   OI+Funding Squeeze, Liquidation Cascade, Cross-Sectional
                   Momentum, ATR Volatility Breakout, Whale Accumulation,
                   Multi-TF EMA Stack, RSI+MACD Confluence)
-Strategies 34-43: Wave 3 — On-Chain & Macro (from onchain_strategies.py)
+Strategies 34-43: Wave 3 -- On-Chain & Macro (from onchain_strategies.py)
                   (MVRV SMA Proxy, Hash Ribbon, SSR, NVT, F&G Extreme DCA,
                   SOPR Proxy, Composite Score, Hayes Liquidity Index,
                   Pentoshi HTF Structure, Funding Rate Arbitrage)
-Strategies 44-47: Wave 4 — Quant/Academic (from quant_strategies.py)
+Strategies 44-47: Wave 4 -- Quant/Academic (from quant_strategies.py)
                   (TSMOM 28d, Cointegrated Pairs, Blended Momentum+MR,
                   OI Price Divergence)
-Strategies 48-55: Wave 5 — Event-Driven & Microstructure (from event_strategies.py)
+Strategies 48-55: Wave 5 -- Event-Driven & Microstructure (from event_strategies.py)
                   (Token Unlock Short, Liquidation Cascade Buy, Exchange Netflow,
                   BTC Dip Recovery, Narrative Rotation, DEX New Pairs,
                   Cross-Exchange Spread, Momentum Crash Hedge)
-Strategies 56-63: Wave 6 — Advanced Research (from advanced_strategies.py)
+Strategies 56-63: Wave 6 -- Advanced Research (from advanced_strategies.py)
                   (Volatility Risk Premium, D&M Dynamic Momentum, GoPlus Sniper,
                   Altcoin Dip Amplifier, Enhanced Unlock Scoring, Cascade Volume,
                   DVOL Extreme Buy, Sector Momentum 7d)
-Strategies 64-73: Wave 7 — Statistical / RenTech-Inspired (from statistical_strategies.py)
+Strategies 64-73: Wave 7 -- Statistical / RenTech-Inspired (from statistical_strategies.py)
                   (Multi-Sigma Reversal, Ornstein-Uhlenbeck Reversion, Variance Ratio
                   Momentum, Hurst Regime Adaptive, Bollinger-Keltner Squeeze Breakout,
                   Autocorrelation Exploiter, Volume Profile POC Reversion, Mean Reversion
                   Half-Life, Cumulative Delta Divergence, Multi-Factor Composite)
-Strategies 74-83: Wave 8 — Pattern Detection & S/R (from pattern_strategies.py)
+Strategies 74-83: Wave 8 -- Pattern Detection & S/R (from pattern_strategies.py)
                   (Fractal S/R Bounce, Double Top/Bottom, Head & Shoulders,
                   Ascending Triangle Breakout, S/R Breakout Retest, Price Level
                   Magnetism, Pattern Repetition Forecast, Volume Profile Value Area,
                   Multi-Touch Level Strength, Failed Breakout Reversal)
-Strategies 84-93: Wave 9 — Cyclical & Seasonal (from cyclical_strategies.py)
+Strategies 84-93: Wave 9 -- Cyclical & Seasonal (from cyclical_strategies.py)
                   (Halving Cycle Position, Monthly Seasonality, Day of Week Effect,
                   BTC Dominance Rotation, Turn of Month, Halloween Effect,
                   Fourier Cycle Detector, Price Touch Recurrence, Markov Zone
                   Transition, M2 Liquidity Lag)
-Strategies 94-99: Wave 14 — Cerebrus AI Research (from cerebrus_strategies.py)
+Strategies 94-99: Wave 14 -- Cerebrus AI Research (from cerebrus_strategies.py)
                   (RS-CMR Pairs, Funding Carry Pro, MVRV Contrarian Dip,
                   Volume Spike Breakout, Liquidity Imbalance Reversal,
                   Stablecoin Dry Powder)
-Strategies 100-107: Wave 15 — Untapped Alpha (from untapped_strategies.py)
+Strategies 100-107: Wave 15 -- Untapped Alpha (from untapped_strategies.py)
                   (Hurst Exponent Pairs, Max Pain Gravitational, PCR Contrarian,
                   Google Trends Contrarian, Copper-Gold BTC Cycle, Options Expiry
                   Anomaly, Turn-of-Month Enhanced, VIX Term Structure)
-Strategies 108-111: Wave 16 — Market Microstructure (from market_microstructure_strategies.py)
+Strategies 108-111: Wave 16 -- Market Microstructure (from market_microstructure_strategies.py)
                   (Options 25-Delta Skew, Coinbase Premium Index, OBI Microstructure,
-                  Perpetual Basis MS — unique keys to avoid conflict with Wave 17/18)
-Strategy 112:     Wave 17 — Perpetual Basis (from basis_strategies.py)
+                  Perpetual Basis MS -- unique keys to avoid conflict with Wave 17/18)
+Strategy 112:     Wave 17 -- Perpetual Basis (from basis_strategies.py)
                   Futures premium/discount contrarian (Kraken Research 2023, 71% WR)
-Strategy 113:     Wave 18 — Order Book Imbalance (from orderbook_strategies.py)
+Strategy 113:     Wave 18 -- Order Book Imbalance (from orderbook_strategies.py)
                   Binance L2 OBI + SMA20 trend filter (Siami-Namini & Namin 2019, 82.68% acc)
-Strategy 114:     Wave 19 — Macro Divergence (DXY_Divergence_Alpha)
+Strategy 114:     Wave 19 -- Macro Divergence (DXY_Divergence_Alpha)
                   BTC-DXY correlation decoupling + trend filter + ATR expansion
                   Captures crypto-native bull runs when BTC ignores strong dollar
-Strategies 115-118: Wave 10 — TradingView Research (from tradingview_strategies.py)
+Strategies 115-118: Wave 10 -- TradingView Research (from tradingview_strategies.py)
                   (AlphaTrend, WaveTrend Oscillator, Williams VixFix, True Strength Index)
-Strategies 119-122: Wave 10b — TradingView Research (from tradingview_strategies_wave2.py)
+Strategies 119-122: Wave 10b -- TradingView Research (from tradingview_strategies_wave2.py)
                   (QQE MOD, TTM Squeeze, Stochastic Momentum Index, SMC Confluence Score)
-Strategies 123-126: Wave 10c — TradingView Research (from tradingview_strategies_wave3.py)
+Strategies 123-126: Wave 10c -- TradingView Research (from tradingview_strategies_wave3.py)
                   (Lorentzian Classification, Nadaraya-Watson Envelope, Volume Delta Divergence, ICT Three-Chain)
-Strategies 127-129: Wave 10d — TradingView Research (from tradingview_strategies_wave4.py)
+Strategies 127-129: Wave 10d -- TradingView Research (from tradingview_strategies_wave4.py)
                   (HMM Regime Filter, Entropy Regime Breakout, Adaptive SuperTrend)
 
 References cited inline per strategy.
@@ -132,10 +132,10 @@ def _smart_round(value: float) -> float:
 def _atr_tp_sl(close: pd.Series, high: pd.Series, low: pd.Series,
                tp_mult: float = 3.0, sl_mult: float = 2.25,
                atr_period: int = 14) -> tuple[float, float, float]:
-    """ATR-based TP/SL — adapts to current volatility.
+    """ATR-based TP/SL -- adapts to current volatility.
 
     SL widened from 1.5x to 2.25x ATR (Feb 26 2026):
-    79/89 losses were SL_HIT — stops were inside normal volatility bands,
+    79/89 losses were SL_HIT -- stops were inside normal volatility bands,
     getting stop-hunted by crypto wicks. 2.25x gives room to breathe while
     maintaining 1.33:1 R:R ratio (3.0 TP / 2.25 SL).
     """
@@ -322,7 +322,7 @@ def btc_200d_sma_bounce(data: dict[str, pd.DataFrame]) -> list[dict]:
 # STRATEGY 3: Crypto Fear & Greed Contrarian
 # =========================================================================
 # Reference: "Be fearful when others are greedy, greedy when others are
-# fearful" — Buffett. Alternative.me Fear & Greed Index.
+# fearful" -- Buffett. Alternative.me Fear & Greed Index.
 # BUY when index < 25 (Extreme Fear) AND price above 200d SMA.
 # The 200d SMA filter prevents buying in confirmed downtrends.
 # Historical win rate: ~68% for extreme fear + above 200d (2020-2025).
@@ -382,7 +382,7 @@ def crypto_fear_greed_contrarian(data: dict[str, pd.DataFrame],
             "stop_loss": _smart_round(sl),
             "confidence": min(confidence, 0.85),
             "risk_reward": round(rr, 2),
-            "reason": (f"Extreme Fear ({fg_value} — {fg_class}), "
+            "reason": (f"Extreme Fear ({fg_value} -- {fg_class}), "
                        f"price above 200d SMA ({sma_val:.0f}), RSI={rsi_val:.0f}"),
             "timeframe": "1d",
             "rsi_at_entry": round(rsi_val, 1),
@@ -533,7 +533,7 @@ def wyckoff_accumulation(data: dict[str, pd.DataFrame]) -> list[dict]:
 
 
 # =========================================================================
-# STRATEGY 6: Smart Money Concepts — Order Block + FVG
+# STRATEGY 6: Smart Money Concepts -- Order Block + FVG
 # =========================================================================
 # Reference: ICT (Inner Circle Trader) methodology, adapted.
 # Detects bullish order blocks (last bearish candle before impulsive move up)
@@ -577,7 +577,7 @@ def smart_money_fvg(data: dict[str, pd.DataFrame]) -> list[dict]:
             if close.iloc[-1] <= close.iloc[-2]:
                 continue
 
-            # ADX check — preferably not in super-strong downtrend
+            # ADX check -- preferably not in super-strong downtrend
             adx_val = float(adx(high, low, close).iloc[-1])
             rsi_val = float(rsi(close, 14).iloc[-1])
 
@@ -616,7 +616,7 @@ def smart_money_fvg(data: dict[str, pd.DataFrame]) -> list[dict]:
 # STRATEGY 7: RSI Hidden Divergence (Multi-timeframe proxy)
 # =========================================================================
 # Hidden bullish divergence: price makes HIGHER low, RSI makes LOWER low.
-# This signals trend continuation — the underlying momentum is stronger
+# This signals trend continuation -- the underlying momentum is stronger
 # than the surface price action suggests. Works well on 4H/daily for crypto.
 # Reference: Wilder (1978), adapted. Win rate ~61% on crypto daily.
 # =========================================================================
@@ -811,7 +811,7 @@ def stochrsi_oversold_bounce(data: dict[str, pd.DataFrame]) -> list[dict]:
 # When Hurst < 0.4, the price series is mean-reverting. Combined with
 # price near Bollinger lower band, this gives high-probability reversion.
 # Reference: Hurst (1951), "Long-Term Storage Capacity of Reservoirs".
-# Adaptive — only trades when the market regime supports mean-reversion.
+# Adaptive -- only trades when the market regime supports mean-reversion.
 # =========================================================================
 
 def hurst_mean_reversion(data: dict[str, pd.DataFrame]) -> list[dict]:
@@ -902,7 +902,7 @@ def entropy_adaptive_rsi(data: dict[str, pd.DataFrame]) -> list[dict]:
         sma_val = float(sma_100.iloc[-1])
         current = float(close.iloc[-1])
         if not pd.isna(sma_val) and current < sma_val * 0.85:
-            continue  # Too far below trend — catching a falling knife
+            continue  # Too far below trend -- catching a falling knife
 
         vol_r = float(volume_ratio(df["Volume"]).iloc[-1])
         price, tp, sl = _atr_tp_sl(close, df["High"], df["Low"],
@@ -936,8 +936,8 @@ def entropy_adaptive_rsi(data: dict[str, pd.DataFrame]) -> list[dict]:
 # =========================================================================
 # A coin entering CoinGecko's trending list indicates rising retail
 # interest. Combined with 3x volume spike, it catches early pump moves.
-# This is momentum-based — ride the wave, strict trailing stop.
-# Reference: Behavioral finance — attention-driven investing.
+# This is momentum-based -- ride the wave, strict trailing stop.
+# Reference: Behavioral finance -- attention-driven investing.
 # =========================================================================
 
 def coingecko_trending_volume(data: dict[str, pd.DataFrame],
@@ -1012,7 +1012,7 @@ def coingecko_trending_volume(data: dict[str, pd.DataFrame],
 # STRATEGY 13: Altcoin Season Rotation (Liu & Tsyvinski, JF 2021)
 # =========================================================================
 # Reference: Liu & Tsyvinski, "Risks and Returns of Cryptocurrency"
-#            Journal of Finance 2021 — crypto momentum factor.
+#            Journal of Finance 2021 -- crypto momentum factor.
 # Signal: BTC dominance drops >3% week-over-week AND ETH or SOL
 #         outperforms BTC by >5% in last 7 days → buy the outperformers.
 # Halving cycle awareness: 12-18 months post-halving = strongest alt season.
@@ -1158,7 +1158,7 @@ def ape_wisdom_social_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
     """Reddit/ApeWisdom surge → BUY signal. Social attention precedes price moves."""
     signals = []
 
-    # ApeWisdom free API — crypto filter
+    # ApeWisdom free API -- crypto filter
     url = "https://apewisdom.io/api/v1.0/filter/crypto/"
     raw = _fetch_json(url, timeout=10)
     if not raw or "results" not in raw:
@@ -1254,7 +1254,7 @@ def ape_wisdom_social_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
 # =========================================================================
 # When ETH/BTC ratio rises 3+ consecutive days, BTC dominance is actively
 # falling → alt season is beginning.
-# Distinct from altcoin_season_rotation (7d snapshot) — this tracks the
+# Distinct from altcoin_season_rotation (7d snapshot) -- this tracks the
 # MOMENTUM of rotation (consecutive daily trend).
 # Source: BTC dominance as leading indicator validated across 2017, 2021
 # cycles (research: Bhambhwani et al. 2019 JFM; Karim et al. 2022).
@@ -1363,7 +1363,7 @@ def crypto_weekend_drift(data: dict[str, pd.DataFrame]) -> list[dict]:
     """Thursday/Friday crypto buy setup for weekend positive drift."""
     signals = []
 
-    # Only fire on Thursday (3) or Friday (4) — pre-weekend positioning
+    # Only fire on Thursday (3) or Friday (4) -- pre-weekend positioning
     today_weekday = datetime.now(timezone.utc).weekday()
     if today_weekday not in (3, 4):  # 3=Thursday, 4=Friday
         return signals
@@ -1478,7 +1478,7 @@ def connors_rsi2_crypto(data: dict[str, pd.DataFrame]) -> list[dict]:
         if rsi2 >= 5.0:
             continue  # Not extreme enough
 
-        # Must be above 200d SMA (long-term uptrend intact — avoids bear market false signals)
+        # Must be above 200d SMA (long-term uptrend intact -- avoids bear market false signals)
         sma200 = float(sma(close, 200).iloc[-1])
         if current < sma200:
             continue
@@ -1495,7 +1495,7 @@ def connors_rsi2_crypto(data: dict[str, pd.DataFrame]) -> list[dict]:
         if rr < 1.5:
             continue
 
-        # Confidence based on RSI(2) depth — deeper oversold = higher WR
+        # Confidence based on RSI(2) depth -- deeper oversold = higher WR
         conf = min(0.75, 0.60 + (5.0 - rsi2) * 0.015)
 
         signals.append({
@@ -1569,7 +1569,7 @@ def obv_divergence_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
             price_20_high = float(price_window.max())
 
             if current >= price_20_high:
-                continue  # Price already at high — no divergence
+                continue  # Price already at high -- no divergence
 
             # Volume confirmation: today's volume > 1.5x 20d average
             vol_r = float(volume_ratio(volume).iloc[-1])
@@ -1626,7 +1626,7 @@ def obv_divergence_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
 # =========================================================================
 # STRATEGY 19: Liquidity Sweep Reversal (Stop Hunt Detection)
 # =========================================================================
-# Reference: ICT / Smart Money Concepts — liquidity sweep / stop hunt.
+# Reference: ICT / Smart Money Concepts -- liquidity sweep / stop hunt.
 # Market makers push price below recent swing low to trigger stop losses
 # (liquidity grab), then reverse. Detectable pattern:
 # 1. Wick below recent swing low (5-10d)
@@ -1664,11 +1664,11 @@ def liquidity_sweep_reversal(data: dict[str, pd.DataFrame]) -> list[dict]:
 
             # Condition 1: Today's wick went below swing low
             if current_low >= swing_low:
-                continue  # No sweep — price didn't go below swing low
+                continue  # No sweep -- price didn't go below swing low
 
             # Condition 2: Close back above swing low (recovery)
             if current_close < swing_low:
-                continue  # Failed to recover — still below
+                continue  # Failed to recover -- still below
 
             # Condition 3: Bullish reversal candle characteristics
             body = current_close - current_open
@@ -1723,7 +1723,7 @@ def liquidity_sweep_reversal(data: dict[str, pd.DataFrame]) -> list[dict]:
                     "sweep_low": round(current_low, 6),
                     "sweep_depth_pct": round(sweep_depth_pct * 100, 2),
                     "lower_wick_to_body_ratio": round(lower_wick / body, 2),
-                    "source": "ICT Smart Money Concepts — liquidity sweep reversal",
+                    "source": "ICT Smart Money Concepts -- liquidity sweep reversal",
                 },
                 "timestamp": _now_iso(),
             })
@@ -1737,10 +1737,10 @@ def liquidity_sweep_reversal(data: dict[str, pd.DataFrame]) -> list[dict]:
 # STRATEGY 20: Volume Climax Reversal
 # =========================================================================
 # Reference: Wyckoff (1930s) climactic volume principles; Alexander Elder
-#            "Trading for a Living" (1993) — climax volume signals exhaustion.
+#            "Trading for a Living" (1993) -- climax volume signals exhaustion.
 # A volume climax occurs when:
-# 1. RVOL > 5.0 (5x average volume) — extreme participation
-# 2. Bar range > 2x ATR(14) — unusual price expansion
+# 1. RVOL > 5.0 (5x average volume) -- extreme participation
+# 2. Bar range > 2x ATR(14) -- unusual price expansion
 # 3. Close in upper 30% of the bar (absorption: sellers exhausted)
 # 4. Next bar confirms by closing above midpoint
 # This signals seller exhaustion / capitulation. Win rate: 60-70%.
@@ -1797,7 +1797,7 @@ def volume_climax_reversal(data: dict[str, pd.DataFrame]) -> list[dict]:
             if close_position < 0.70:
                 continue  # Close not in upper 30%
 
-            # Condition 4: Confirmation — today's close above climax bar midpoint
+            # Condition 4: Confirmation -- today's close above climax bar midpoint
             climax_midpoint = (prev_high + prev_low) / 2.0
             if today_close < climax_midpoint:
                 continue  # No confirmation
@@ -1943,7 +1943,7 @@ def vwap_sd_mean_reversion(data: dict[str, pd.DataFrame]) -> list[dict]:
                     "vwap_20": round(vwap_val, 4),
                     "vwap_zscore": round(vwap_zscore, 2),
                     "expected_move_pct": round(move_pct, 2),
-                    "source": "Berkowitz et al. (1988) — VWAP institutional benchmark",
+                    "source": "Berkowitz et al. (1988) -- VWAP institutional benchmark",
                 },
                 "timestamp": _now_iso(),
             })
@@ -2044,7 +2044,7 @@ def cmf_zero_line_cross(data: dict[str, pd.DataFrame]) -> list[dict]:
                     "cmf_today": round(cmf_today, 4),
                     "cmf_yesterday": round(cmf_yesterday, 4),
                     "ema_20": round(ema_20, 4),
-                    "source": "Marc Chaikin — Chaikin Money Flow indicator",
+                    "source": "Marc Chaikin -- Chaikin Money Flow indicator",
                 },
                 "timestamp": _now_iso(),
             })
@@ -2063,14 +2063,14 @@ def cmf_zero_line_cross(data: dict[str, pd.DataFrame]) -> list[dict]:
 # Combined with bullish candle + volume > 1.5x average.
 # Win rate: 55-68% on crypto, strongest on major pairs.
 # Unlike RSI, MFI incorporates volume directly, giving more weight to
-# high-volume moves — particularly useful in crypto where volume spikes
+# high-volume moves -- particularly useful in crypto where volume spikes
 # are more meaningful than in traditional markets.
 # =========================================================================
 
 def _money_flow_index(high: pd.Series, low: pd.Series,
                       close: pd.Series, volume: pd.Series,
                       period: int = 14) -> pd.Series:
-    """Money Flow Index — volume-weighted RSI. Quong & Soudack (1989)."""
+    """Money Flow Index -- volume-weighted RSI. Quong & Soudack (1989)."""
     typical_price = (high + low + close) / 3.0
     raw_money_flow = typical_price * volume
 
@@ -2160,7 +2160,7 @@ def mfi_smart_money_detection(data: dict[str, pd.DataFrame]) -> list[dict]:
                     "mfi_today": round(mfi_today, 2),
                     "mfi_yesterday": round(mfi_yesterday, 2),
                     "bullish_candle_pct": round((current - current_open) / current_open * 100, 2),
-                    "source": "Quong & Soudack (1989) — Money Flow Index",
+                    "source": "Quong & Soudack (1989) -- Money Flow Index",
                 },
                 "timestamp": _now_iso(),
             })
@@ -2254,7 +2254,7 @@ def swing_failure_pattern(data: dict[str, pd.DataFrame]) -> list[dict]:
                     "extra": {
                         "swing_low": _smart_round(recent_low),
                         "wick_depth_pct": round(wick_depth * 100, 1),
-                        "source": "Hsaka / ICT — Swing Failure Pattern",
+                        "source": "Hsaka / ICT -- Swing Failure Pattern",
                     },
                     "timestamp": _now_iso(),
                 })
@@ -2307,7 +2307,7 @@ def swing_failure_pattern(data: dict[str, pd.DataFrame]) -> list[dict]:
                     "extra": {
                         "swing_high": _smart_round(recent_high),
                         "wick_depth_pct": round(wick_depth * 100, 1),
-                        "source": "Hsaka / ICT — Swing Failure Pattern",
+                        "source": "Hsaka / ICT -- Swing Failure Pattern",
                     },
                     "timestamp": _now_iso(),
                 })
@@ -2424,7 +2424,7 @@ def break_of_structure(data: dict[str, pd.DataFrame]) -> list[dict]:
                         "swing_high": _smart_round(last_swing_high),
                         "swing_low": _smart_round(last_swing_low),
                         "structure_type": label,
-                        "source": "ICT / Smart Money Concepts — BOS/CHOCH",
+                        "source": "ICT / Smart Money Concepts -- BOS/CHOCH",
                     },
                     "timestamp": _now_iso(),
                 })
@@ -2468,7 +2468,7 @@ def break_of_structure(data: dict[str, pd.DataFrame]) -> list[dict]:
                         "swing_high": _smart_round(last_swing_high),
                         "swing_low": _smart_round(last_swing_low),
                         "structure_type": label,
-                        "source": "ICT / Smart Money Concepts — BOS/CHOCH",
+                        "source": "ICT / Smart Money Concepts -- BOS/CHOCH",
                     },
                     "timestamp": _now_iso(),
                 })
@@ -2519,7 +2519,7 @@ def funding_rate_carry(data: dict[str, pd.DataFrame],
 
     for symbol, rate in funding_data.items():
         # 2-sigma filter: only trade when funding rate is >2 std devs from mean
-        # This filters out "slightly elevated" funding — only extreme dislocations
+        # This filters out "slightly elevated" funding -- only extreme dislocations
         if funding_std > 0:
             z_funding = abs(rate - funding_mean) / funding_std
             if z_funding < 2.0:
@@ -2584,7 +2584,7 @@ def funding_rate_carry(data: dict[str, pd.DataFrame],
                     "funding_rate": rate,
                     "funding_pct": round(funding_pct, 4),
                     "annualized_pct": round(rate * 3 * 365 * 100, 1),
-                    "source": "Kraken Research (2024) — Funding Rate Carry",
+                    "source": "Kraken Research (2024) -- Funding Rate Carry",
                 },
                 "timestamp": _now_iso(),
             })
@@ -2632,15 +2632,15 @@ def liquidation_cascade_bottom(data: dict[str, pd.DataFrame]) -> list[dict]:
             if vol_r < 3.0:
                 continue
 
-            # Condition 2b: Dollar volume floor — calibrate to $100M+ liquidations
+            # Condition 2b: Dollar volume floor -- calibrate to $100M+ liquidations
             # CoinGlass data shows meaningful cascades start at ~$100M/hour.
             # Daily candle vol should be at least $100M to indicate cascade-level activity.
             current_vol = float(volume.iloc[-1])
             dollar_volume = current_vol * current
             if dollar_volume < 100_000_000:
-                continue  # Not enough volume — likely not a real cascade
+                continue  # Not enough volume -- likely not a real cascade
 
-            # Condition 3: Sign of recovery — close above midpoint of today's range
+            # Condition 3: Sign of recovery -- close above midpoint of today's range
             day_range = float(high.iloc[-1]) - float(low.iloc[-1])
             if day_range <= 0:
                 continue
@@ -2683,7 +2683,7 @@ def liquidation_cascade_bottom(data: dict[str, pd.DataFrame]) -> list[dict]:
                     "drop_pct": round(drop_pct, 2),
                     "cascade_low": _smart_round(cascade_low),
                     "recovery_pct": round((current - cascade_low) / cascade_low * 100, 2),
-                    "source": "Pentoshi / CoinGlass — Liquidation Cascade",
+                    "source": "Pentoshi / CoinGlass -- Liquidation Cascade",
                 },
                 "timestamp": _now_iso(),
             })
@@ -2789,7 +2789,7 @@ def oi_funding_squeeze(data: dict[str, pd.DataFrame],
                         "price_change_3d": round(price_change_pct, 2),
                         "oi": oi_data[symbol],
                         "squeeze_type": "short_squeeze",
-                        "source": "Coinalyze — OI/Funding Squeeze",
+                        "source": "Coinalyze -- OI/Funding Squeeze",
                     },
                     "timestamp": _now_iso(),
                 })
@@ -2830,7 +2830,7 @@ def oi_funding_squeeze(data: dict[str, pd.DataFrame],
                         "price_change_3d": round(price_change_pct, 2),
                         "oi": oi_data[symbol],
                         "squeeze_type": "long_squeeze",
-                        "source": "Coinalyze — OI/Funding Squeeze",
+                        "source": "Coinalyze -- OI/Funding Squeeze",
                     },
                     "timestamp": _now_iso(),
                 })
@@ -2926,7 +2926,7 @@ def cross_sectional_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
                     "return_7d_pct": round(scores["ret_7d"] * 100, 2),
                     "return_3d_pct": round(scores["ret_3d"] * 100, 2),
                     "total_ranked": len(ranked),
-                    "source": "Liu et al. (2022 JFE) — Crypto Momentum Factor",
+                    "source": "Liu et al. (2022 JFE) -- Crypto Momentum Factor",
                 },
                 "timestamp": _now_iso(),
             })
@@ -2987,13 +2987,13 @@ def atr_volatility_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
                 bw_current = float(bandwidth.iloc[-1])
                 bw_percentile = float((bandwidth.iloc[-100:] < bw_current).sum()) / 100.0 * 100
                 # Require recent squeeze (bandwidth was in bottom 20th percentile
-                # within last 5 bars) — breakout FROM compression
+                # within last 5 bars) -- breakout FROM compression
                 recent_squeezed = any(
                     float((bandwidth.iloc[-100:] < float(bandwidth.iloc[-j])).sum()) / 100.0 * 100 < 20
                     for j in range(1, min(6, len(bandwidth)))
                 )
                 if not recent_squeezed:
-                    continue  # No squeeze detected — skip
+                    continue  # No squeeze detected -- skip
 
             # Keltner Channel: EMA(20) ± 2.0 * ATR(14)
             ema_20 = float(ema(close, 20).iloc[-1])
@@ -3040,7 +3040,7 @@ def atr_volatility_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
                         "atr_expansion": round(atr_expansion, 2),
                         "upper_keltner": _smart_round(upper_keltner),
                         "ema_20": _smart_round(ema_20),
-                        "source": "Keltner (1960) / Connors & Raschke — ATR Breakout",
+                        "source": "Keltner (1960) / Connors & Raschke -- ATR Breakout",
                     },
                     "timestamp": _now_iso(),
                 })
@@ -3082,7 +3082,7 @@ def atr_volatility_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
                         "atr_expansion": round(atr_expansion, 2),
                         "lower_keltner": _smart_round(lower_keltner),
                         "ema_20": _smart_round(ema_20),
-                        "source": "Keltner (1960) / Connors & Raschke — ATR Breakdown",
+                        "source": "Keltner (1960) / Connors & Raschke -- ATR Breakdown",
                     },
                     "timestamp": _now_iso(),
                 })
@@ -3179,7 +3179,7 @@ def whale_accumulation_detector(data: dict[str, pd.DataFrame]) -> list[dict]:
                     "whale_candle_count": whale_count,
                     "ema_20": _smart_round(ema_20),
                     "below_ema_pct": round((ema_20 - current) / ema_20 * 100, 2),
-                    "source": "Chainalysis / Glassnode — Whale Tracking",
+                    "source": "Chainalysis / Glassnode -- Whale Tracking",
                 },
                 "timestamp": _now_iso(),
             })
@@ -3268,7 +3268,7 @@ def multi_timeframe_ema_stack(data: dict[str, pd.DataFrame]) -> list[dict]:
                             "ema_50": _smart_round(e50),
                             "sma_200": _smart_round(s200),
                             "stack_spread_pct": round(spread, 2),
-                            "source": "Pentoshi / DonAlt — EMA Stack",
+                            "source": "Pentoshi / DonAlt -- EMA Stack",
                         },
                         "timestamp": _now_iso(),
                     })
@@ -3315,7 +3315,7 @@ def multi_timeframe_ema_stack(data: dict[str, pd.DataFrame]) -> list[dict]:
                             "ema_50": _smart_round(e50),
                             "sma_200": _smart_round(s200),
                             "stack_spread_pct": round(spread, 2),
-                            "source": "Pentoshi / DonAlt — EMA Stack",
+                            "source": "Pentoshi / DonAlt -- EMA Stack",
                         },
                         "timestamp": _now_iso(),
                     })
@@ -3397,7 +3397,7 @@ def rsi_macd_confluence(data: dict[str, pd.DataFrame]) -> list[dict]:
                         "macd_hist": round(hist_today, 6),
                         "macd_hist_prev": round(hist_prev, 6),
                         "sma_200": _smart_round(sma_200),
-                        "source": "Elder (2002) Triple Screen — RSI+MACD+Trend",
+                        "source": "Elder (2002) Triple Screen -- RSI+MACD+Trend",
                     },
                     "timestamp": _now_iso(),
                 })
@@ -3442,7 +3442,7 @@ def rsi_macd_confluence(data: dict[str, pd.DataFrame]) -> list[dict]:
                         "macd_hist": round(hist_today, 6),
                         "macd_hist_prev": round(hist_prev, 6),
                         "sma_200": _smart_round(sma_200),
-                        "source": "Elder (2002) Triple Screen — RSI+MACD+Trend",
+                        "source": "Elder (2002) Triple Screen -- RSI+MACD+Trend",
                     },
                     "timestamp": _now_iso(),
                 })
@@ -3462,7 +3462,7 @@ def rsi_macd_confluence(data: dict[str, pd.DataFrame]) -> list[dict]:
 # =========================================================================
 
 def cumulative_rsi_signal(data: dict[str, pd.DataFrame]) -> list[dict]:
-    """Cumulative RSI(2) over N periods — 83% WR (Connors & Alvarez 2009)."""
+    """Cumulative RSI(2) over N periods -- 83% WR (Connors & Alvarez 2009)."""
     signals = []
 
     targets = [
@@ -3571,7 +3571,7 @@ def cumulative_rsi_signal(data: dict[str, pd.DataFrame]) -> list[dict]:
 # =========================================================================
 
 def williams_r_sma_signal(data: dict[str, pd.DataFrame]) -> list[dict]:
-    """Williams %R(14) + SMA(200) trend filter — 81% WR (Williams 1979)."""
+    """Williams %R(14) + SMA(200) trend filter -- 81% WR (Williams 1979)."""
     signals = []
 
     targets = [
@@ -3683,7 +3683,7 @@ def williams_r_sma_signal(data: dict[str, pd.DataFrame]) -> list[dict]:
 # =========================================================================
 # STRATEGY: Donchian Channel Breakout Scalp (Copy Trader Pattern)
 # =========================================================================
-# Reference: Richard Donchian (1960s) — Turtle Trading channel breakout.
+# Reference: Richard Donchian (1960s) -- Turtle Trading channel breakout.
 # Top copy traders use volatility breakouts (price breaks above 24h high
 # with volume confirmation). This strategy mirrors that pattern with
 # RSI momentum filter and scalp-style TP/SL.
@@ -3779,9 +3779,9 @@ def donchian_breakout_scalp(data: dict[str, pd.DataFrame]) -> list[dict]:
 # =========================================================================
 # STRATEGY: Funding Rate Scalp (Contrarian Funding)
 # =========================================================================
-# Reference: Kraken Research (2024) — Funding Rate as Sentiment Indicator.
-# BUY when funding rate < -0.01% (shorts paying longs — contrarian long).
-# SELL when funding rate > 0.05% (longs paying shorts — contrarian short).
+# Reference: Kraken Research (2024) -- Funding Rate as Sentiment Indicator.
+# BUY when funding rate < -0.01% (shorts paying longs -- contrarian long).
+# SELL when funding rate > 0.05% (longs paying shorts -- contrarian short).
 # Funding settles every 8h, so max hold = 8h with tight TP/SL.
 # Distinct from funding_rate_extreme (which needs extreme negative rates)
 # and funding_rate_carry (which only shorts extreme positive rates with
@@ -3871,7 +3871,7 @@ def funding_rate_scalp(data: dict[str, pd.DataFrame],
                     "funding_rate": rate,
                     "funding_rate_pct": round(rate_pct, 4),
                     "settlement_hours": 8,
-                    "source": "Kraken Research (2024) — Funding Rate Sentiment; scalp variant",
+                    "source": "Kraken Research (2024) -- Funding Rate Sentiment; scalp variant",
                 },
                 "timestamp": _now_iso(),
             })
@@ -3882,7 +3882,7 @@ def funding_rate_scalp(data: dict[str, pd.DataFrame],
 
 
 # =========================================================================
-# Registry — all crypto strategies
+# Registry -- all crypto strategies
 # =========================================================================
 
 CRYPTO_STRATEGIES = {
@@ -3909,7 +3909,7 @@ CRYPTO_STRATEGIES = {
     "vwap_sd_mean_reversion":      vwap_sd_mean_reversion,
     "cmf_zero_line_cross":         cmf_zero_line_cross,
     "mfi_smart_money_detection":   mfi_smart_money_detection,
-    # Wave 2 — Millionaire trader / quant / SMC strategies
+    # Wave 2 -- Millionaire trader / quant / SMC strategies
     "swing_failure_pattern":       swing_failure_pattern,
     "break_of_structure":          break_of_structure,
     "funding_rate_carry":          funding_rate_carry,
@@ -3920,7 +3920,7 @@ CRYPTO_STRATEGIES = {
     "whale_accumulation_detector": whale_accumulation_detector,
     "multi_timeframe_ema_stack":   multi_timeframe_ema_stack,
     "rsi_macd_confluence":         rsi_macd_confluence,
-    # Wave 20 — Cumulative RSI & Williams %R
+    # Wave 20 -- Cumulative RSI & Williams %R
     "cumulative_rsi_signal":       cumulative_rsi_signal,
     "williams_r_sma_signal":       williams_r_sma_signal,
     # Copy trader breakout + funding scalp
@@ -3973,7 +3973,7 @@ try:
 except ImportError:
     pass
 
-# Merge statistical strategies — Wave 7 (Multi-Sigma Reversal, Ornstein-Uhlenbeck,
+# Merge statistical strategies -- Wave 7 (Multi-Sigma Reversal, Ornstein-Uhlenbeck,
 # Variance Ratio, Hurst Regime, Bollinger-Keltner Squeeze, Autocorrelation Exploiter,
 # Volume Profile POC, Mean Reversion Half-Life, CVD Divergence, Multi-Factor Composite)
 try:
@@ -3982,7 +3982,7 @@ try:
 except ImportError:
     pass
 
-# Merge pattern strategies — Wave 8 (Fractal S/R Bounce, Double Top/Bottom, Head & Shoulders,
+# Merge pattern strategies -- Wave 8 (Fractal S/R Bounce, Double Top/Bottom, Head & Shoulders,
 # Ascending Triangle, S/R Breakout Retest, Price Level Magnetism, Pattern Repetition Forecast,
 # Volume Profile Value Area, Multi-Touch Level Strength, Failed Breakout Reversal)
 try:
@@ -3991,7 +3991,7 @@ try:
 except ImportError:
     pass
 
-# Merge cyclical strategies — Wave 9 (Halving Cycle, Monthly Seasonality, Day of Week,
+# Merge cyclical strategies -- Wave 9 (Halving Cycle, Monthly Seasonality, Day of Week,
 # BTC Dominance Rotation, Turn of Month, Halloween Effect, Fourier Cycle Detector,
 # Price Touch Recurrence, Markov Zone Transition, M2 Liquidity Lag)
 try:
@@ -4000,7 +4000,7 @@ try:
 except ImportError:
     pass
 
-# Merge experimental strategies — Wave 11 (Adaptive VR Confluence, MACD-RSI Multi-TF,
+# Merge experimental strategies -- Wave 11 (Adaptive VR Confluence, MACD-RSI Multi-TF,
 # Session Range Breakout, Sentiment Fear Z-Reversal)
 # These are parallel-test strategies designed to beat existing winners.
 try:
@@ -4009,7 +4009,7 @@ try:
 except ImportError:
     pass
 
-# Merge Mercury AI strategies — Wave 12 (Hurst Regime Momentum, LW-VWAP Mean Reversion,
+# Merge Mercury AI strategies -- Wave 12 (Hurst Regime Momentum, LW-VWAP Mean Reversion,
 # Funding Term-Structure, Spot-Perp Basis Arb, IV-Skew Reversion)
 # Sourced from Mercury AI + Cerebrus AI research feedback (Feb 26 2026).
 try:
@@ -4019,7 +4019,7 @@ except Exception as _e:
     import sys
     print(f"  [WARN] mercury_ai_strategies import failed: {type(_e).__name__}: {_e}", file=sys.stderr)
 
-# Merge NextGen strategies — Wave 13 (Cointegration Pair Trade, ADX Vol Breakout,
+# Merge NextGen strategies -- Wave 13 (Cointegration Pair Trade, ADX Vol Breakout,
 # Seasonal Factor, Multi-Factor Equity Rotation, Dead Cat Bounce Momentum,
 # Market Structure Break, Volume Acceleration Reversion, Night Liquidity Drift,
 # Spread of Candles Gap Fill, VIX Correlation Divergence, Profit-Taking Re-Entry)
@@ -4030,7 +4030,7 @@ try:
 except ImportError:
     pass
 
-# Merge Cerebrus strategies — Wave 14 (RS-CMR Pairs, Funding Carry Pro,
+# Merge Cerebrus strategies -- Wave 14 (RS-CMR Pairs, Funding Carry Pro,
 # MVRV Contrarian Dip, Volume Spike Breakout, Liquidity Imbalance Reversal,
 # Stablecoin Dry Powder). Cerebrus AI research distillation (Feb 26 2026).
 try:
@@ -4039,7 +4039,7 @@ try:
 except ImportError:
     pass
 
-# Merge Untapped strategies — Wave 15 (Hurst Exponent Pairs, Max Pain Gravitational,
+# Merge Untapped strategies -- Wave 15 (Hurst Exponent Pairs, Max Pain Gravitational,
 # PCR Contrarian, Google Trends Contrarian, Copper-Gold BTC Cycle, Options Expiry,
 # Turn-of-Month Enhanced, VIX Term Structure). Academic research (Feb 26 2026).
 try:
@@ -4048,7 +4048,7 @@ try:
 except ImportError:
     pass
 
-# Merge Market Microstructure strategies — Wave 16 (Options 25-Delta Skew,
+# Merge Market Microstructure strategies -- Wave 16 (Options 25-Delta Skew,
 # Coinbase Premium Index, OBI Microstructure, Perpetual Basis MS).
 # Keys renamed to avoid conflict with Wave 17/18 (Feb 26 2026).
 try:
@@ -4057,7 +4057,7 @@ try:
 except ImportError:
     pass
 
-# Merge Perpetual Basis strategy — Wave 17 (Futures premium/discount contrarian).
+# Merge Perpetual Basis strategy -- Wave 17 (Futures premium/discount contrarian).
 # Annualized basis + funding rate extremes -> mean reversion (Kraken Research 2023, 71% WR).
 try:
     from basis_strategies import BASIS_STRATEGIES
@@ -4065,7 +4065,7 @@ try:
 except ImportError:
     pass
 
-# Merge Order Book Imbalance strategy — Wave 18 (OBI from Binance L2 depth).
+# Merge Order Book Imbalance strategy -- Wave 18 (OBI from Binance L2 depth).
 # Bid/ask pressure imbalance + SMA trend filter (Siami-Namini & Namin 2019, 82.68% accuracy).
 try:
     from orderbook_strategies import ORDERBOOK_STRATEGIES
@@ -4075,7 +4075,7 @@ except ImportError:
 
 
 # =========================================================================
-# STRATEGY 114: DXY Divergence Alpha — Macro Decoupling
+# STRATEGY 114: DXY Divergence Alpha -- Macro Decoupling
 # =========================================================================
 # Detects when BTC shows relative strength vs DXY during dollar strength.
 # Traditional inverse correlation (BTC/DXY ~ -0.7 to -0.9) breaks when
@@ -4246,7 +4246,7 @@ def dxy_divergence_alpha(data: dict[str, pd.DataFrame],
 # Add to CRYPTO_STRATEGIES
 CRYPTO_STRATEGIES["dxy_divergence_alpha"] = dxy_divergence_alpha
 
-# Merge Opposite Day strategies — Wave 19 (derived from Opposite Day paper-trade experiment).
+# Merge Opposite Day strategies -- Wave 19 (derived from Opposite Day paper-trade experiment).
 # Contrarian/reversal strategies based on empirical observation of flipped crowd consensus.
 try:
     from opposite_day_strategies import OPPOSITE_DAY_STRATEGIES
@@ -4254,7 +4254,7 @@ try:
 except ImportError:
     pass
 
-# Merge Proven strategies — Wave 20 (Keltner Squeeze Breakout, Triple EMA Pullback,
+# Merge Proven strategies -- Wave 20 (Keltner Squeeze Breakout, Triple EMA Pullback,
 # VWAP Mean Reversion, Inverse FVG Contrarian, StochRSI Divergence, PropFirm Conservative).
 # Backtested across crypto/equity/futures with prop-firm elite classification (March 2026).
 # Proven Scanner Strategies
@@ -4264,14 +4264,14 @@ try:
 except ImportError:
     pass
 
-# Proven Research Strategies — 2026-03-16 cohort
+# Proven Research Strategies -- 2026-03-16 cohort
 try:
     from proven_research_strategies import PROVEN_RESEARCH_STRATEGIES
     CRYPTO_STRATEGIES.update(PROVEN_RESEARCH_STRATEGIES)
 except ImportError:
     pass
 
-# Merge Hybrid strategies — Wave 21 (Hurst-POC Confluence, Hurst-Markov Gated,
+# Merge Hybrid strategies -- Wave 21 (Hurst-POC Confluence, Hurst-Markov Gated,
 # Multi-Sigma EMA Stack, Cross-System Regime Arbitrage, Widened TP Carry).
 # Combines top-performing signal pairs for improved accuracy (March 2026).
 try:
@@ -4322,7 +4322,7 @@ try:
 except ImportError:
     pass
 
-# Merge Cyclic Momentum Stacking strategy — exploits consecutive win streaks
+# Merge Cyclic Momentum Stacking strategy -- exploits consecutive win streaks
 # AVAXUSDT case study: 7 consecutive LONG wins, +7.49% over 43h (Mar 14-16 2026)
 # Backtest: 77.6% continuation rate at streak=3, 85.7% at streak=6
 try:
@@ -4331,7 +4331,7 @@ try:
 except ImportError:
     pass
 
-# Merge Momentum Rider strategy — rides active winning picks using bar close
+# Merge Momentum Rider strategy -- rides active winning picks using bar close
 # confirmation, MFE/TP ratio analysis, and short-term price prediction.
 # Empirical: picks at +3% MFE have 65.4% continuation rate to TP (March 2026).
 try:
@@ -4340,7 +4340,7 @@ try:
 except ImportError:
     pass
 
-# Merge Enhanced Strategies — Research-Driven (March 2026)
+# Merge Enhanced Strategies -- Research-Driven (March 2026)
 # RSI Mean Reversion (Sharpe 1.92), Connors RSI(2) (75.7% WR), Anti-Confluence
 # Contrarian (3.6% vs 33.3% WR), Keltner Chop Scalper, Time-Filtered Momentum
 # (03-07 UTC 62% WR), Star Symbol Tracker (RENDER/FET/BNB).
@@ -4350,7 +4350,7 @@ try:
 except ImportError:
     pass
 
-# Merge TVL momentum strategy (DefiLlama capital flow signals — TVL-price divergence)
+# Merge TVL momentum strategy (DefiLlama capital flow signals -- TVL-price divergence)
 try:
     from tvl_momentum_strategy import TVL_MOMENTUM_STRATEGIES
     CRYPTO_STRATEGIES.update(TVL_MOMENTUM_STRATEGIES)

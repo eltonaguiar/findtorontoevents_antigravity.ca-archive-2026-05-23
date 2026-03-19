@@ -63,7 +63,7 @@ class LiquidityGuard:
         self.config = config or LiquidityConfig()
         self.recent_checks = []
         
-        logger.info("✅ Liquidity Guard INITIALIZED (v1.2 IMPLEMENTED)")
+        logger.info("[OK] Liquidity Guard INITIALIZED (v1.2 IMPLEMENTED)")
     
     def analyze_liquidity(
         self,
@@ -356,4 +356,4 @@ if __name__ == "__main__":
     print(f"  Approved: {check['approved']}")
     print(f"  Slippage estimate: {check.get('slippage_estimate_bps', 0):.2f} bps")
     
-    print("\n✅ Liquidity Guard v1.2 IMPLEMENTATION COMPLETE")
+    print("\n[OK] Liquidity Guard v1.2 IMPLEMENTATION COMPLETE")

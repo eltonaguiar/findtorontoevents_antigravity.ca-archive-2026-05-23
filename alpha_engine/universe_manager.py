@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Universe Manager — Dynamic Symbol Rotation
+Universe Manager -- Dynamic Symbol Rotation
 ============================================
 Swaps bottom-N symbols by 30d volume for top-N trending symbols.
 Prevents stale low-vol symbols (LTC, BCH, DOT) from wasting scan cycles.

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-ALPHA_ENGINE — Unified Backtest Interface
+ALPHA_ENGINE -- Unified Backtest Interface
 ==========================================
 Combines the vectorized KIMI backtest engine with alpha_engine proven strategies
 into a single interface for screening, walk-forward validation, and genome fitness.
 
 Two modes:
-  - 'fast'    : Vectorized numpy/pandas — 50-100x faster, for screening & mutation
+  - 'fast'    : Vectorized numpy/pandas -- 50-100x faster, for screening & mutation
   - 'precise' : Event-driven with realistic fills, for final validation
 
 Ported strategies (vectorized):
@@ -104,7 +104,7 @@ def _sma_v(arr: np.ndarray, p: int) -> np.ndarray:
 
 
 def _rsi_v(close: np.ndarray, p: int = 14) -> np.ndarray:
-    """Vectorized RSI — Wilder smoothing."""
+    """Vectorized RSI -- Wilder smoothing."""
     delta = np.diff(close, prepend=close[0])
     gain = np.where(delta > 0, delta, 0.0)
     loss = np.where(delta < 0, -delta, 0.0)
@@ -133,11 +133,11 @@ def _stochrsi_v(close: np.ndarray, rsi_p: int = 14, stoch_p: int = 14):
     return k.values, d.values
 
 
-# ─── NEW INDICATORS ──────────────────────────────────────────────────────
+# --- NEW INDICATORS ------------------------------------------------------
 
 def hma_v(close: np.ndarray, period: int = 21) -> np.ndarray:
     """
-    Hull Moving Average (Alan Hull 2005) — vectorized.
+    Hull Moving Average (Alan Hull 2005) -- vectorized.
     HMA = WMA(2*WMA(n/2) - WMA(n), sqrt(n))
     Using EWM as WMA approximation for speed.
     """
@@ -178,7 +178,7 @@ def compression_detect_v(
 
 def adx_v(high: np.ndarray, low: np.ndarray, close: np.ndarray, period: int = 14) -> np.ndarray:
     """
-    Vectorized ADX (Average Directional Index) — trend strength.
+    Vectorized ADX (Average Directional Index) -- trend strength.
     ADX > 25 = trending, < 20 = ranging.
     """
     n = len(close)
@@ -233,7 +233,7 @@ def funding_rate_v(funding_data: np.ndarray) -> np.ndarray:
 
 def sig_keltner_compression_v2(df: pd.DataFrame, params: Optional[dict] = None) -> np.ndarray:
     """
-    Keltner Compression-Expansion — ported from evolved genome G51883.
+    Keltner Compression-Expansion -- ported from evolved genome G51883.
     72.9-98.6% WR depending on TP/SL settings.
 
     Genome params (configurable):
@@ -307,7 +307,7 @@ def sig_keltner_compression_v2(df: pd.DataFrame, params: Optional[dict] = None) 
 
 def sig_connors_rsi2_v(df: pd.DataFrame, params: Optional[dict] = None) -> np.ndarray:
     """
-    Connors RSI-2 Mean Reversion — 75.7% WR on SPY, 75.3% on QQQ.
+    Connors RSI-2 Mean Reversion -- 75.7% WR on SPY, 75.3% on QQQ.
     Reference: Connors & Alvarez, "Short Term Trading Strategies That Work" (2008).
 
     Logic:
@@ -336,7 +336,7 @@ def sig_connors_rsi2_v(df: pd.DataFrame, params: Optional[dict] = None) -> np.nd
 
 def sig_ttm_squeeze_v(df: pd.DataFrame, params: Optional[dict] = None) -> np.ndarray:
     """
-    TTM Squeeze — BB(20,2) inside Keltner(20,1.5).
+    TTM Squeeze -- BB(20,2) inside Keltner(20,1.5).
     Fires when squeeze releases with momentum confirmation.
     60-75% WR on crypto/equities 4H/1D.
     Reference: John Carter, "Mastering the Trade" (2005).
@@ -402,7 +402,7 @@ def sig_ttm_squeeze_v(df: pd.DataFrame, params: Optional[dict] = None) -> np.nda
 
 def sig_rsi_whale_confluence_v(df: pd.DataFrame, params: Optional[dict] = None) -> np.ndarray:
     """
-    RSI oversold + whale volume spike confluence — 67.9% WR.
+    RSI oversold + whale volume spike confluence -- 67.9% WR.
     Logic: RSI < 30 + volume > 3x average + price near support (20-bar low).
     """
     p = {"rsi_thresh": 30, "vol_mult": 3.0, "lookback": 20}
@@ -428,7 +428,7 @@ def sig_rsi_whale_confluence_v(df: pd.DataFrame, params: Optional[dict] = None) 
 
 def sig_ema_stack_v(df: pd.DataFrame, params: Optional[dict] = None) -> np.ndarray:
     """
-    EMA 9/21/50 stack momentum — 65-72% WR.
+    EMA 9/21/50 stack momentum -- 65-72% WR.
     Entry when EMAs freshly align (9 > 21 > 50) AND price > EMA9.
     Reference: Multi-timeframe EMA stack (common institutional setup).
     """
@@ -536,7 +536,7 @@ STRATEGY_REGISTRY: dict[str, dict] = {
 
 
 # ═══════════════════════════════════════════════════════════════════════════
-# SECTION 4: Backtest Core — vectorized trade simulation
+# SECTION 4: Backtest Core -- vectorized trade simulation
 # ═══════════════════════════════════════════════════════════════════════════
 
 DEFAULT_SL = -0.08    # -8%
@@ -711,11 +711,11 @@ def fitness_from_result(result: BacktestResult) -> float:
     Used by genetic algorithm / mutation engine.
 
     Scoring:
-      30 pts — Sharpe ratio (Sharpe 1.5 -> 30 pts)
-      25 pts — Win rate
-      20 pts — Max drawdown inverted
-      15 pts — Profit factor
-      10 pts — Trade count activity
+      30 pts -- Sharpe ratio (Sharpe 1.5 -> 30 pts)
+      25 pts -- Win rate
+      20 pts -- Max drawdown inverted
+      15 pts -- Profit factor
+      10 pts -- Trade count activity
     """
     if result.trades < 5:
         return 0.0
@@ -747,8 +747,8 @@ class UnifiedBacktester:
     Unified backtest interface combining KIMI vectorized engine + alpha_engine strategies.
 
     Modes:
-      'fast'    — vectorized screening (numpy/pandas, 50-100x event-driven)
-      'precise' — event-driven with bar-by-bar simulation (more realistic fills)
+      'fast'    -- vectorized screening (numpy/pandas, 50-100x event-driven)
+      'precise' -- event-driven with bar-by-bar simulation (more realistic fills)
     """
 
     def __init__(self, mode: str = "fast"):
@@ -982,7 +982,7 @@ class UnifiedBacktester:
 
 
 # ═══════════════════════════════════════════════════════════════════════════
-# SECTION 7: Main — demo screening + walk-forward
+# SECTION 7: Main -- demo screening + walk-forward
 # ═══════════════════════════════════════════════════════════════════════════
 
 def main():
@@ -995,7 +995,7 @@ def main():
     args = parser.parse_args()
 
     print("=" * 78)
-    print("UNIFIED BACKTEST ENGINE — KIMI + Alpha Engine")
+    print("UNIFIED BACKTEST ENGINE -- KIMI + Alpha Engine")
     print(f"  Symbol: {args.symbol}  |  Period: {args.period}  |  Interval: {args.interval}")
     print(f"  Strategies: {len(STRATEGY_REGISTRY)} registered  |  Mode: fast (vectorized)")
     print("=" * 78)
@@ -1003,7 +1003,7 @@ def main():
 
     bt = UnifiedBacktester(mode="fast")
 
-    # ── Step 1: Screen the primary symbol across all strategies ──────────
+    # -- Step 1: Screen the primary symbol across all strategies ----------
     print("STEP 1: Screening all strategies...")
     print("-" * 78)
 
@@ -1017,7 +1017,7 @@ def main():
         interval=args.interval,
     )
 
-    # ── Results table ────────────────────────────────────────────────────
+    # -- Results table ----------------------------------------------------
     print()
     print("=" * 78)
     print(f"{'Rank':>4s}  {'Strategy':35s}  {'Trades':>6s}  {'WR%':>6s}  "
@@ -1035,15 +1035,15 @@ def main():
         )
 
     if not results:
-        print("  No results — no strategies generated trades.")
+        print("  No results -- no strategies generated trades.")
         return 1
 
-    # ── Step 2: Walk-forward on top strategy ─────────────────────────────
+    # -- Step 2: Walk-forward on top strategy -----------------------------
     top = results[0]
     if args.walk_forward or True:  # Always run walk-forward in demo
         print()
         print("=" * 78)
-        print(f"STEP 2: Walk-forward validation — {top.strategy} on {args.symbol}")
+        print(f"STEP 2: Walk-forward validation -- {top.strategy} on {args.symbol}")
         print("-" * 78)
 
         is_result, oos_result = bt.walk_forward(
@@ -1058,17 +1058,17 @@ def main():
         if is_result.trades > 0 and oos_result.trades > 0:
             wr_degradation = is_result.win_rate - oos_result.win_rate
             if wr_degradation < 10:
-                verdict = "PASS — OOS WR within 10% of IS (robust)"
+                verdict = "PASS -- OOS WR within 10% of IS (robust)"
             elif wr_degradation < 20:
-                verdict = "MARGINAL — OOS WR degraded 10-20% (needs monitoring)"
+                verdict = "MARGINAL -- OOS WR degraded 10-20% (needs monitoring)"
             else:
-                verdict = "FAIL — OOS WR degraded >20% (likely overfit)"
+                verdict = "FAIL -- OOS WR degraded >20% (likely overfit)"
             print(f"  Walk-forward verdict: {verdict}")
             print(f"  WR degradation: {wr_degradation:+.1f}% (IS={is_result.win_rate:.1f}% -> OOS={oos_result.win_rate:.1f}%)")
         else:
             print("  Walk-forward: insufficient trades for verdict")
 
-    # ── Save results ─────────────────────────────────────────────────────
+    # -- Save results -----------------------------------------------------
     out_dir = Path(__file__).resolve().parent / "data"
     out_dir.mkdir(parents=True, exist_ok=True)
     out_file = out_dir / "unified_backtest_results.json"

@@ -1,5 +1,5 @@
 """
-Online Learning Layer — Adaptive Signal Combiner
+Online Learning Layer -- Adaptive Signal Combiner
 =================================================
 Sits on top of ML ranker. Updates weights after EVERY trade outcome
 via stochastic gradient descent. Adapts in minutes, not days.

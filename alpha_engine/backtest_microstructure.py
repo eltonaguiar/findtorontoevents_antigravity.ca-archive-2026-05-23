@@ -28,7 +28,7 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
-# ── yfinance import ───────────────────────────────────────────────────
+# -- yfinance import ---------------------------------------------------
 try:
     import yfinance as yf
     HAS_YF = True
@@ -36,14 +36,14 @@ except ImportError:
     HAS_YF = False
     print("[WARN] yfinance not installed -- Part 2 proxy backtests will be skipped")
 
-# ── scipy for p-value ─────────────────────────────────────────────────
+# -- scipy for p-value -------------------------------------------------
 try:
     from scipy.stats import binomtest
     HAS_SCIPY = True
 except ImportError:
     HAS_SCIPY = False
 
-# ── Alpha Engine path setup ───────────────────────────────────────────
+# -- Alpha Engine path setup -------------------------------------------
 ALPHA_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(ALPHA_DIR))
 
@@ -55,7 +55,7 @@ from market_microstructure_strategies import (
     MICROSTRUCTURE_STRATEGIES,
 )
 
-# ── Output paths ──────────────────────────────────────────────────────
+# -- Output paths ------------------------------------------------------
 DATA_DIR = ALPHA_DIR / "data"
 DATA_DIR.mkdir(exist_ok=True)
 OUTPUT_FILE = DATA_DIR / "backtest_microstructure.json"

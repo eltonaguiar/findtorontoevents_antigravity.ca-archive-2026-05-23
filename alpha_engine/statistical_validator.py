@@ -1,5 +1,5 @@
 """
-Statistical Validation — Criteria 1 & 2
+Statistical Validation -- Criteria 1 & 2
 ========================================
 Criterion 1: 30+ trades per strategy before claiming edge
 Criterion 2: 3+ strategies with p<0.05 at n>30

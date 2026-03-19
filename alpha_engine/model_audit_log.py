@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Model Audit Log — tracks training runs, metrics, and enables rollback.
+Model Audit Log -- tracks training runs, metrics, and enables rollback.
 
 Every model training run is logged with:
 - Timestamp, model version, hyperparameters
@@ -125,7 +125,7 @@ def check_and_rollback(
     new_auc = new_metrics.get("auc", new_metrics.get("roc_auc", 0))
 
     if prev_auc > 0 and new_auc < prev_auc - rollback_threshold:
-        # New model is significantly worse — rollback
+        # New model is significantly worse -- rollback
         archived = prev.get("archived_path")
         if archived and Path(archived).exists():
             shutil.copy2(archived, model_artifact_path)

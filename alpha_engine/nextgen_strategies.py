@@ -1,25 +1,25 @@
 """
-ALPHA_ENGINE — NextGen Strategies (Wave 13)
+ALPHA_ENGINE -- NextGen Strategies (Wave 13)
 =============================================
 12 new strategies distilled from 60+ proposals by Inception Labs Mercury.
 Each strategy follows the standard Alpha Engine pattern:
     func(data: dict[str, pd.DataFrame], context: dict | None = None) -> list[dict]
 
 Strategies:
-  1. cointegration_pair_trade    — Z-score spread mean-reversion between cointegrated pairs
-  2. adx_volatility_breakout     — ADX-confirmed volatility expansion breakout
-  3. seasonal_factor_rotation    — Calendar seasonality + momentum confirmation
-  4. multi_factor_equity_rotation— Monthly L/S ranking by momentum+quality+vol
-  5. dead_cat_bounce_momentum    — Engulfing pattern in extreme fear + volume surge
-  6. market_structure_break      — Round-number level break with institutional volume
-  7. volume_acceleration_reversion— Volume spike with no price move (absorption reversal)
-  8. night_liquidity_drift       — Off-peak hour breakout in thin markets
-  9. spread_of_candles_gap       — Two-candle gap detection + gap fill target
-  10. vix_correlation_divergence — SPY bounce when VIX decouples
-  11. profit_taking_reentry      — Re-enter after pullback on winners (meta-layer)
-  12. bb_rsi_mean_reversion      — Bollinger band touch + RSI extreme (mean-reversion scalp)
-  13. pi_cycle_regime_gate        — Suppress longs when 111DMA near 350DMA×2 (macro top)
-  14. puell_multiple_extreme      — Mining revenue ratio for BTC macro bottom/top detection
+  1. cointegration_pair_trade    -- Z-score spread mean-reversion between cointegrated pairs
+  2. adx_volatility_breakout     -- ADX-confirmed volatility expansion breakout
+  3. seasonal_factor_rotation    -- Calendar seasonality + momentum confirmation
+  4. multi_factor_equity_rotation-- Monthly L/S ranking by momentum+quality+vol
+  5. dead_cat_bounce_momentum    -- Engulfing pattern in extreme fear + volume surge
+  6. market_structure_break      -- Round-number level break with institutional volume
+  7. volume_acceleration_reversion-- Volume spike with no price move (absorption reversal)
+  8. night_liquidity_drift       -- Off-peak hour breakout in thin markets
+  9. spread_of_candles_gap       -- Two-candle gap detection + gap fill target
+  10. vix_correlation_divergence -- SPY bounce when VIX decouples
+  11. profit_taking_reentry      -- Re-enter after pullback on winners (meta-layer)
+  12. bb_rsi_mean_reversion      -- Bollinger band touch + RSI extreme (mean-reversion scalp)
+  13. pi_cycle_regime_gate        -- Suppress longs when 111DMA near 350DMA×2 (macro top)
+  14. puell_multiple_extreme      -- Mining revenue ratio for BTC macro bottom/top detection
 
 References cited inline per strategy.
 """
@@ -778,7 +778,7 @@ def market_structure_break(data: dict[str, pd.DataFrame],
 # =========================================================================
 # Reference: Easley, Lopez de Prado & O'Hara (2012) "Volume Clock"
 # Edge: When volume spikes 3× without meaningful price change (<0.3%),
-# it indicates "absorption" — large orders being filled without moving
+# it indicates "absorption" -- large orders being filled without moving
 # price. The market typically reverses shortly after.
 # =========================================================================
 
@@ -845,7 +845,7 @@ def volume_acceleration_reversion(data: dict[str, pd.DataFrame],
                 "confidence": round(min(0.70, 0.58 + (cur_vol / avg_vol - 3) * 0.03), 2),
                 "risk_reward": rr,
                 "reason": (f"Volume {cur_vol/avg_vol:.1f}x avg but price moved only "
-                           f"{price_move*100:.2f}% — absorption detected, expect reversal"),
+                           f"{price_move*100:.2f}% -- absorption detected, expect reversal"),
                 "timeframe": "1d",
                 "volume_ratio": round(cur_vol / avg_vol, 2),
                 "extra": {
@@ -1068,7 +1068,7 @@ def vix_correlation_divergence(data: dict[str, pd.DataFrame],
     signals = []
 
     spy_df = data.get("SPY")
-    # Try to get VIX data — it may be in the equity data or not available
+    # Try to get VIX data -- it may be in the equity data or not available
     vix_df = data.get("^VIX") or data.get("VIX")
 
     if spy_df is None or len(spy_df) < 30:
@@ -1137,7 +1137,7 @@ def vix_correlation_divergence(data: dict[str, pd.DataFrame],
                 "confidence": 0.62,
                 "risk_reward": rr,
                 "reason": (f"VIX={vix_level:.0f} (>25) but SPY-VIX corr={corr:.2f} "
-                           f"(<0.2) — fear decoupling, expect equity bounce"),
+                           f"(<0.2) -- fear decoupling, expect equity bounce"),
                 "timeframe": "1d",
                 "extra": {
                     "vix_level": round(vix_level, 1),
@@ -1237,7 +1237,7 @@ def profit_taking_reentry(data: dict[str, pd.DataFrame],
                     "risk_reward": rr,
                     "reason": (f"PTR re-entry: original {strategy} pick at profit "
                                f"+{profit/entry_price*100:.1f}%, pullback "
-                               f"{pullback/atr_val:.2f}×ATR — continuation expected"),
+                               f"{pullback/atr_val:.2f}×ATR -- continuation expected"),
                     "timeframe": "1d",
                     "extra": {
                         "original_strategy": strategy,
@@ -1261,7 +1261,7 @@ def profit_taking_reentry(data: dict[str, pd.DataFrame],
 #            QuantConnect most-forked crypto template 2024-2025.
 # Edge: Price at lower BB + RSI < 30 = oversold mean-reversion buy.
 # Price at upper BB + RSI > 70 = overbought mean-reversion sell.
-# Distinct from our BB *squeeze* strategies which trade the expansion —
+# Distinct from our BB *squeeze* strategies which trade the expansion --
 # this trades the reversion to the mean (middle band).
 # Quant community note: "BB+RSI is the retail-to-pro favourite for
 # range-bound crypto, extremely popular in QuantConnect & Hummingbot."
@@ -1452,7 +1452,7 @@ def pi_cycle_regime_gate(data: dict[str, pd.DataFrame],
                 "timestamp": _now_iso(),
             })
 
-        # Danger zone: near top (gap < 10%) — generate SHORT signal
+        # Danger zone: near top (gap < 10%) -- generate SHORT signal
         elif gap_pct < 10 and gap_pct > 0:
             atr_val = _atr_val(btc_df["High"], btc_df["Low"], close)
             if atr_val <= 0:

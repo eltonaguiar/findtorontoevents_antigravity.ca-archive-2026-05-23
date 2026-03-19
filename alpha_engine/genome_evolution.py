@@ -1,5 +1,5 @@
 """
-Genome Evolution Engine — Intensive Parameter Optimization
+Genome Evolution Engine -- Intensive Parameter Optimization
 ============================================================
 Genetic algorithm that evolves Keltner Compression Expansion parameters
 across thousands of generations to find optimal trading genomes.
@@ -42,7 +42,7 @@ import copy
 from dataclasses import dataclass, field
 from typing import List, Dict, Tuple
 
-# ─── Configuration ───────────────────────────────────────────────────────
+# --- Configuration -------------------------------------------------------
 POPULATION_SIZE = 60
 NUM_GENERATIONS = 150
 ELITE_PCT = 0.10        # Top 10% survive unchanged
@@ -53,7 +53,7 @@ SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "DOGEUSDT", "A
 CANDLE_LIMIT = 500       # 500 x 1h = ~21 days
 MIN_TRADES_PER_SYMBOL = 3
 
-# ─── Gene Definitions ───────────────────────────────────────────────────
+# --- Gene Definitions ---------------------------------------------------
 GENE_RANGES = {
     "ema_period":         (10, 60, "int"),
     "atr_period":         (8, 40, "int"),
@@ -110,7 +110,7 @@ class Genome:
             self.genome_id = f"G{random.randint(10000,99999)}"
 
 
-# ─── Market Data ─────────────────────────────────────────────────────────
+# --- Market Data ---------------------------------------------------------
 _market_data_cache: Dict[str, list] = {}
 
 
@@ -159,7 +159,7 @@ def fetch_candles(symbol: str, interval: str = "1h", limit: int = 500) -> list:
     return []
 
 
-# ─── Technical Indicators (pure Python, optimized) ───────────────────────
+# --- Technical Indicators (pure Python, optimized) -----------------------
 def calc_ema(values: list, period: int) -> list:
     result = [0.0] * len(values)
     mult = 2.0 / (period + 1)
@@ -205,7 +205,7 @@ def calc_volume_sma(volumes: list, period: int = 20) -> list:
     return calc_sma(volumes, period)
 
 
-# ─── Backtest Engine ─────────────────────────────────────────────────────
+# --- Backtest Engine -----------------------------------------------------
 def backtest_genome(candles: list, genes: Dict) -> List[TradeResult]:
     """Run the Keltner Compression Expansion strategy with given genome parameters."""
     if len(candles) < 160:
@@ -353,13 +353,13 @@ def backtest_genome(candles: list, genes: Dict) -> List[TradeResult]:
     return trades
 
 
-# ─── Fitness Function ────────────────────────────────────────────────────
+# --- Fitness Function ----------------------------------------------------
 def calculate_fitness(genome: Genome, all_candles: Dict[str, list]) -> float:
     """
     Multi-objective fitness combining:
       - Win rate (must be > 50%)
       - Profit factor (higher = better)
-      - Trade count (sqrt scaling — more trades = more confidence)
+      - Trade count (sqrt scaling -- more trades = more confidence)
       - Consistency across symbols (bonus for working on multiple)
       - Max consecutive losses penalty
     """
@@ -447,7 +447,7 @@ def calculate_fitness(genome: Genome, all_candles: Dict[str, list]) -> float:
     return fitness
 
 
-# ─── Genetic Operators ───────────────────────────────────────────────────
+# --- Genetic Operators ---------------------------------------------------
 def random_genome(generation: int = 0) -> Genome:
     genes = {}
     for name, (lo, hi, dtype) in GENE_RANGES.items():
@@ -498,15 +498,15 @@ def crossover(parent1: Genome, parent2: Genome, generation: int) -> Genome:
 
 
 def tournament_select(population: List[Genome], k: int = TOURNAMENT_SIZE) -> Genome:
-    """Tournament selection — pick k random, return the fittest."""
+    """Tournament selection -- pick k random, return the fittest."""
     contestants = random.sample(population, min(k, len(population)))
     return max(contestants, key=lambda g: g.fitness)
 
 
-# ─── Evolution Engine ────────────────────────────────────────────────────
+# --- Evolution Engine ----------------------------------------------------
 def evolve():
     print("=" * 80)
-    print("  GENOME EVOLUTION ENGINE — Keltner Compression Expansion")
+    print("  GENOME EVOLUTION ENGINE -- Keltner Compression Expansion")
     print(f"  Population: {POPULATION_SIZE} | Generations: {NUM_GENERATIONS}")
     print(f"  Symbols: {', '.join(SYMBOLS)}")
     print(f"  Total backtests: ~{POPULATION_SIZE * NUM_GENERATIONS:,}")
@@ -561,7 +561,7 @@ def evolve():
         elite_count = max(2, int(POPULATION_SIZE * ELITE_PCT))
         new_population = []
 
-        # Elitism — keep top performers unchanged
+        # Elitism -- keep top performers unchanged
         for g in population[:elite_count]:
             elite = copy.deepcopy(g)
             elite.generation = gen
@@ -606,7 +606,7 @@ def evolve():
             stagnation_counter += 1
             marker = ""
 
-        # Hall of fame — save unique high-performers
+        # Hall of fame -- save unique high-performers
         if gen_best.fitness > 0 and gen_best.details.get("wr", 0) >= 55:
             if not any(g.genome_id == gen_best.genome_id for g in hall_of_fame):
                 hall_of_fame.append(copy.deepcopy(gen_best))
@@ -622,13 +622,13 @@ def evolve():
                   f"syms={d.get('symbols_profitable',0)}/{len(SYMBOLS)} "
                   f"avg_fit={avg_fit:>6.2f}{marker}")
 
-        # Adaptive mutation — increase if stagnating
+        # Adaptive mutation -- increase if stagnating
         if stagnation_counter > 15:
             MUTATION_RATE_EFF = min(0.5, MUTATION_RATE + 0.05)
         else:
             MUTATION_RATE_EFF = MUTATION_RATE
 
-    # ─── Results ─────────────────────────────────────────────────────────
+    # --- Results ---------------------------------------------------------
     print("\n" + "=" * 80)
     print("  EVOLUTION COMPLETE")
     print("=" * 80)

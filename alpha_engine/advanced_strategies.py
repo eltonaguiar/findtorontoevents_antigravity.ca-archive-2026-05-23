@@ -1,26 +1,26 @@
 """
-ALPHA_ENGINE — Advanced Strategies (Wave 6)
+ALPHA_ENGINE -- Advanced Strategies (Wave 6)
 =============================================
 8 strategies using volatility risk premium, dynamic momentum scaling,
 GoPlus-filtered DEX sniping, smart wallet tracking, and enhanced
 liquidation/unlock detection.
 
 Strategies 56-63:
-  56. vol_risk_premium          — DVOL > realized vol by 10+ pts = sell vol signal
-                                  Deribit free API — 70% of time IV > RV
-  57. dynamic_momentum_scaling  — Daniel & Moskowitz (2016) full implementation
+  56. vol_risk_premium          -- DVOL > realized vol by 10+ pts = sell vol signal
+                                  Deribit free API -- 70% of time IV > RV
+  57. dynamic_momentum_scaling  -- Daniel & Moskowitz (2016) full implementation
                                   EWMA vol of WML, weight = mu/sigma^2
-  58. goplus_filtered_sniper    — GeckoTerminal new pools + GoPlus security
+  58. goplus_filtered_sniper    -- GeckoTerminal new pools + GoPlus security
                                   50-60% WR with strict filtering
-  59. altcoin_dip_amplifier     — Altcoins drop 1.2-2.5x more than BTC
+  59. altcoin_dip_amplifier     -- Altcoins drop 1.2-2.5x more than BTC
                                   Buy alt dips when BTC stable/rising
-  60. unlock_scoring_enhanced   — Token unlock scoring: team+cliff+5%supply = 9pts
+  60. unlock_scoring_enhanced   -- Token unlock scoring: team+cliff+5%supply = 9pts
                                   30-14 day rule, recipient-type weighting
-  61. cascade_volume_detector   — Enhanced cascade detection via Binance futures
+  61. cascade_volume_detector   -- Enhanced cascade detection via Binance futures
                                   $50M+ liquidation window proxy
-  62. dvol_extreme_buy          — DVOL > 80 = extreme fear, contrarian buy
+  62. dvol_extreme_buy          -- DVOL > 80 = extreme fear, contrarian buy
                                   Mean reversion when vol-of-vol spikes
-  63. sector_momentum_7d        — 7-day rolling category momentum (CoinGecko)
+  63. sector_momentum_7d        -- 7-day rolling category momentum (CoinGecko)
                                   Enter when 3+ consecutive days positive
 
 Data sources (all FREE):
@@ -32,10 +32,10 @@ Data sources (all FREE):
 
 References:
   - VRP: 70% IV>RV, median premium 14 IV pts (Deribit 2019-2024)
-  - D&M: Daniel & Moskowitz (2016) JFE — Sharpe 0.53→0.97 with vol scaling
+  - D&M: Daniel & Moskowitz (2016) JFE -- Sharpe 0.53→0.97 with vol scaling
   - GoPlus: Contract security verification (free API)
   - Cascade: $6.93B in 40min (Oct 2025), V-shaped recovery in 4-12h
-  - Unlock Scoring: Keyrock (2024) — team -25%, investor -5-10%, ecosystem +1.18%
+  - Unlock Scoring: Keyrock (2024) -- team -25%, investor -5-10%, ecosystem +1.18%
 """
 
 from __future__ import annotations
@@ -56,7 +56,7 @@ from config import (
 from indicators import rsi, atr, sma, ema, volume_ratio
 
 
-# ── Helpers ──────────────────────────────────────────────────────────
+# -- Helpers ----------------------------------------------------------
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -178,7 +178,7 @@ def vol_risk_premium(data: dict[str, pd.DataFrame],
                 "risk_reward": round(5.0 / 3.0, 2),
                 "reason": (f"Volatility Risk Premium: DVOL={latest_dvol:.1f}%, "
                            f"RV(30d)={rv_30d:.1f}%, VRP=+{vrp:.1f}pts. "
-                           f"IV>RV 70% of time — options overpriced, expect vol contraction"),
+                           f"IV>RV 70% of time -- options overpriced, expect vol contraction"),
                 "timeframe": "7-14d",
                 "extra": {
                     "dvol": round(latest_dvol, 2),
@@ -203,13 +203,13 @@ def vol_risk_premium(data: dict[str, pd.DataFrame],
                 "confidence": round(confidence, 3),
                 "risk_reward": 2.0,
                 "reason": (f"Reverse VRP: DVOL={latest_dvol:.1f}% < RV={rv_30d:.1f}%, "
-                           f"VRP={vrp:.1f}pts. Vol is cheap — expect expansion"),
+                           f"VRP={vrp:.1f}pts. Vol is cheap -- expect expansion"),
                 "timeframe": "3-7d",
                 "extra": {
                     "dvol": round(latest_dvol, 2),
                     "realized_vol_30d": round(rv_30d, 2),
                     "vrp": round(vrp, 2),
-                    "signal_basis": "Long vol — rare opportunity",
+                    "signal_basis": "Long vol -- rare opportunity",
                 },
                 "timestamp": _now_iso(),
             })
@@ -348,7 +348,7 @@ def dynamic_momentum_scaling(data: dict[str, pd.DataFrame],
                 "risk_reward": round(rr, 2),
                 "reason": (f"D&M momentum reversal: 28d return={mom_ret*100:.1f}%, "
                            f"EWMA vol={mom_vol*100:.1f}%, "
-                           f"weight={dm_weight:.2f} (rank {i+1}/{n} — loser)"),
+                           f"weight={dm_weight:.2f} (rank {i+1}/{n} -- loser)"),
                 "timeframe": "5-10d",
                 "extra": {
                     "momentum_28d": round(mom_ret * 100, 2),
@@ -531,7 +531,7 @@ def altcoin_dip_amplifier(data: dict[str, pd.DataFrame],
         # BTC must be stable or rising (3-day change > -1%)
         btc_3d_change = (float(btc_close.iloc[-1]) - float(btc_close.iloc[-4])) / float(btc_close.iloc[-4]) * 100
         if btc_3d_change < -1:
-            return signals  # BTC still falling — don't buy alts
+            return signals  # BTC still falling -- don't buy alts
 
         # BTC 7-day change to detect recovery
         btc_7d_change = (float(btc_close.iloc[-1]) - float(btc_close.iloc[-8])) / float(btc_close.iloc[-8]) * 100
@@ -778,7 +778,7 @@ def unlock_scoring_enhanced(data: dict[str, pd.DataFrame],
                     "stop_loss": sl,
                     "confidence": round(confidence, 3),
                     "risk_reward": round(rr, 2),
-                    "reason": (f"Unlock Score: {score}/9 — {recipient} {unlock_style} "
+                    "reason": (f"Unlock Score: {score}/9 -- {recipient} {unlock_style} "
                                f"{supply_pct:.1f}% supply in {days_until}d. "
                                f"Keyrock: {recipient} unlocks avg "
                                f"{'−25%' if recipient == 'TEAM' else '−5-10%'}"),
@@ -923,7 +923,7 @@ def cascade_volume_detector(data: dict[str, pd.DataFrame],
 # STRATEGY 62: DVOL Extreme Buy (Contrarian)
 # =====================================================================
 # When DVOL > 80 = extreme fear in crypto options market.
-# Historically, DVOL > 80 is a contrarian buy signal — vol mean-reverts.
+# Historically, DVOL > 80 is a contrarian buy signal -- vol mean-reverts.
 # Risk: never sell vol (short straddle) when DVOL > 80.
 # But buying the underlying after a DVOL spike tends to be profitable.
 # =====================================================================
@@ -965,7 +965,7 @@ def dvol_extreme_buy(data: dict[str, pd.DataFrame],
         if len(dvol_points) >= 3:
             prev_dvol = float(dvol_points[-3][4])
             if latest_dvol > prev_dvol:
-                return signals  # Vol still rising — wait for turn
+                return signals  # Vol still rising -- wait for turn
 
         close = btc_df["Close"]
         high = btc_df["High"]
@@ -998,7 +998,7 @@ def dvol_extreme_buy(data: dict[str, pd.DataFrame],
                 "confidence": round(confidence, 3),
                 "risk_reward": round(rr, 2),
                 "reason": (f"DVOL extreme fear: {latest_dvol:.1f}% (>70 threshold). "
-                           f"Vol mean-reverts from extremes — contrarian buy"),
+                           f"Vol mean-reverts from extremes -- contrarian buy"),
                 "timeframe": "7-14d",
                 "extra": {
                     "dvol": round(latest_dvol, 2),
@@ -1107,7 +1107,7 @@ def sector_momentum_7d(data: dict[str, pd.DataFrame],
                     "confidence": round(min(confidence, 0.78), 3),
                     "risk_reward": round(rr, 2),
                     "reason": (f"Sector momentum: {cat_name} +{mc_change_24h:.1f}% (24h). "
-                               f"{symbol} RSI={current_rsi:.0f} — room to run"),
+                               f"{symbol} RSI={current_rsi:.0f} -- room to run"),
                     "timeframe": "3-7d",
                     "rsi_at_entry": round(current_rsi, 2),
                     "extra": {
@@ -1388,7 +1388,7 @@ def swing_structure(data: dict[str, pd.DataFrame],
                     "stop_loss": sl_price,
                     "confidence": round(min(confidence, 0.80), 3),
                     "risk_reward": round(rr, 2),
-                    "reason": (f"Swing structure: HH={higher_high} HL={higher_low} — "
+                    "reason": (f"Swing structure: HH={higher_high} HL={higher_low} -- "
                                f"uptrend confirmed. SH ${sh2_val:.2f} > ${sh1_val:.2f}, "
                                f"SL ${sl2_val:.2f} > ${sl1_val:.2f}"),
                     "timeframe": "3-7d",
@@ -1432,7 +1432,7 @@ def swing_structure(data: dict[str, pd.DataFrame],
                     "stop_loss": _smart_round(sl_sell),
                     "confidence": round(min(confidence, 0.78), 3),
                     "risk_reward": round(rr, 2),
-                    "reason": (f"Swing structure: LH={lower_high} LL={lower_low} — "
+                    "reason": (f"Swing structure: LH={lower_high} LL={lower_low} -- "
                                f"downtrend confirmed. SH ${sh2_val:.2f} < ${sh1_val:.2f}, "
                                f"SL ${sl2_val:.2f} < ${sl1_val:.2f}"),
                     "timeframe": "3-7d",
@@ -1456,7 +1456,7 @@ def swing_structure(data: dict[str, pd.DataFrame],
 # =====================================================================
 # STRATEGY 66: Kalman Filter Trend
 # =====================================================================
-# Runs a Kalman filter on price — an adaptive smoother from aerospace
+# Runs a Kalman filter on price -- an adaptive smoother from aerospace
 # engineering that estimates "true" price by dynamically balancing new
 # data vs its existing estimate. Long above the line, short below.
 # Very responsive, generates tons of trades.
@@ -1605,7 +1605,7 @@ def kalman_filter_trend(data: dict[str, pd.DataFrame],
 # =====================================================================
 # Looks at consecutive candle bodies. When several candles in a row
 # show strong directional bodies (e.g., 3 big green candles), it
-# enters in that direction — riding short-term bursts of buying/
+# enters in that direction -- riding short-term bursts of buying/
 # selling pressure before it fades.
 #
 # Inspired by KIRA candle_mom (port 8053).
@@ -1748,7 +1748,7 @@ def candle_momentum(data: dict[str, pd.DataFrame],
 # =====================================================================
 # CUSUM (Cumulative Sum) is a statistical algorithm that accumulates
 # deviations of returns from their mean. When the sum exceeds a
-# threshold, it signals a regime change — the market has shifted from
+# threshold, it signals a regime change -- the market has shifted from
 # noise to trend. Originally from manufacturing quality control,
 # repurposed for trend detection.
 #

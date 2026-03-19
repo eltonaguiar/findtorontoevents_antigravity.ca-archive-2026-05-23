@@ -95,7 +95,7 @@ def _atr_tp_sl(close: pd.Series, high: pd.Series, low: pd.Series,
 # =====================================================================
 # STRATEGY 64: Multi-Sigma Reversal
 # =====================================================================
-# Reference: Baur & Dimpfl (2021) — "The volatility of Bitcoin and its
+# Reference: Baur & Dimpfl (2021) -- "The volatility of Bitcoin and its
 #   role as a medium of exchange and a store of value."
 # Hypothesis: Extreme sigma moves (|Z| > 2.5) in daily returns revert
 #   to the mean with high probability. After a 3-sigma down move on BTC,
@@ -113,7 +113,7 @@ def multi_sigma_reversal(data: dict[str, pd.DataFrame],
     When Z < -2.5, BUY (extreme sell-off, expect bounce).
     When Z > +2.5, SELL (extreme rally, expect pullback).
 
-    Reference: Baur & Dimpfl (2021) — after 3-sigma down on BTC,
+    Reference: Baur & Dimpfl (2021) -- after 3-sigma down on BTC,
     next-day positive ~60%.
     """
     signals: list[dict] = []
@@ -213,7 +213,7 @@ def multi_sigma_reversal(data: dict[str, pd.DataFrame],
 # =====================================================================
 # STRATEGY 65: Ornstein-Uhlenbeck Reversion
 # =====================================================================
-# Reference: Uhlenbeck & Ornstein (1930) — "On the theory of the
+# Reference: Uhlenbeck & Ornstein (1930) -- "On the theory of the
 #   Brownian motion." Physical Review.
 # Hypothesis: Fit AR(1) on log prices to estimate mean-reversion speed.
 #   Half-life = -ln(2)/rho. Only trade if 5 < half_life < 60 (actionable).

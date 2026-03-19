@@ -1,27 +1,27 @@
 """
-ALPHA_ENGINE — Enhanced Strategies (Research-Driven, March 2026)
+ALPHA_ENGINE -- Enhanced Strategies (Research-Driven, March 2026)
 ================================================================
 10 strategies derived from vectorized backtest findings + quick-win research:
 
-Strategy 130: rsi_mean_reversion_optimized  — RSI(14) < 30 + volume + 200 EMA trend filter
+Strategy 130: rsi_mean_reversion_optimized  -- RSI(14) < 30 + volume + 200 EMA trend filter
               Backtest: Sharpe 1.92, 74.6% WR across all symbols.
-Strategy 131: connors_rsi2_strategy         — Classic Connors RSI(2) < 10 with 200 SMA filter
+Strategy 131: connors_rsi2_strategy         -- Classic Connors RSI(2) < 10 with 200 SMA filter
               Academic: 75.7% WR on 200+ trades, p=6e-6 (Connors & Alvarez 2009).
-Strategy 132: anti_confluence_contrarian     — Fade 3+ strategy agreement (confluence = anti-signal)
+Strategy 132: anti_confluence_contrarian     -- Fade 3+ strategy agreement (confluence = anti-signal)
               Empirical: Multi-Agree 3.6% WR vs Solo 33.3% WR in our dataset.
-Strategy 133: keltner_chop_scalper           — Keltner band bounce in low-ADX regimes
+Strategy 133: keltner_chop_scalper           -- Keltner band bounce in low-ADX regimes
               Addresses choppy regime hurting LONGs; ADX < 20 filter.
-Strategy 134: time_filtered_momentum         — EMA 9/21 crossover only during 03-07 UTC
+Strategy 134: time_filtered_momentum         -- EMA 9/21 crossover only during 03-07 UTC
               Empirical: 62% WR in 03-07 UTC window vs <40% in worst hours.
-Strategy 135: star_symbol_tracker            — Reduced thresholds for proven winners
+Strategy 135: star_symbol_tracker            -- Reduced thresholds for proven winners
               RENDER 14/14, FET 11/12, BNB 9/13 in backtest.
-Strategy 136: fear_greed_roc_spike           — F&G rate-of-change >= 25 pts (massive sentiment shift)
+Strategy 136: fear_greed_roc_spike           -- F&G rate-of-change >= 25 pts (massive sentiment shift)
               Contrarian: extreme swings in either direction = BUY.
-Strategy 137: volatility_contraction_breakout — ATR contraction then expansion breakout
+Strategy 137: volatility_contraction_breakout -- ATR contraction then expansion breakout
               VCE pattern: low-vol squeeze → high-vol breakout with neutral RSI.
-Strategy 138: cme_gap_fill                   — CME BTC futures gap fill (80% fill rate)
+Strategy 138: cme_gap_fill                   -- CME BTC futures gap fill (80% fill rate)
               Trade toward gap fill on BTCUSDT when gap > 0.5%.
-Strategy 139: stop_hunt_reversal             — Smart money stop hunt sweep + reversal
+Strategy 139: stop_hunt_reversal             -- Smart money stop hunt sweep + reversal
               Price sweeps swing high/low with volume spike, then reverses.
 
 References:
@@ -94,7 +94,7 @@ def _keltner_channel(high: pd.Series, low: pd.Series, close: pd.Series,
     return {"upper": upper, "mid": mid, "lower": lower}
 
 
-# Star symbols — historically proven winners from backtest
+# Star symbols -- historically proven winners from backtest
 # Maps YF-style key -> binance key for reference
 STAR_SYMBOLS = {
     "RNDR-USD": {"binance": "RENDERUSDT", "wr": 1.00, "record": "14/14"},
@@ -118,7 +118,7 @@ def rsi_mean_reversion_optimized(data: dict[str, pd.DataFrame],
     Only buys oversold RSI when:
     1. RSI(14) < 30 (oversold)
     2. Volume > 1.5x 20-period average (institutional participation)
-    3. Price above 200 EMA (uptrend filter — don't catch falling knives)
+    3. Price above 200 EMA (uptrend filter -- don't catch falling knives)
 
     Backtest: Sharpe 1.92, 74.6% WR across all symbols.
     """
@@ -207,7 +207,7 @@ def rsi_mean_reversion_optimized(data: dict[str, pd.DataFrame],
 # Rules:
 #   - Price > 200 SMA (trend filter)
 #   - RSI(2) < 10 = BUY (extreme oversold on fast RSI)
-#   - TP when RSI(2) > 70. SL: 3x ATR (wide — let mean reversion work).
+#   - TP when RSI(2) > 70. SL: 3x ATR (wide -- let mean reversion work).
 # =========================================================================
 
 def connors_rsi2_strategy(data: dict[str, pd.DataFrame],
@@ -248,9 +248,9 @@ def connors_rsi2_strategy(data: dict[str, pd.DataFrame],
             if rsi_14_val > 75:
                 continue
 
-            # ATR for TP/SL — wide SL (3x ATR) since we're mean-reverting
+            # ATR for TP/SL -- wide SL (3x ATR) since we're mean-reverting
             current_atr = _compute_atr(high, low, close)
-            # TP: when RSI(2) would normally reach 70 — approximate as 1.5x ATR
+            # TP: when RSI(2) would normally reach 70 -- approximate as 1.5x ATR
             tp = current_price + 1.5 * current_atr
             sl = current_price - 3.0 * current_atr
 
@@ -339,7 +339,7 @@ def anti_confluence_contrarian(data: dict[str, pd.DataFrame],
             # Check ADX for chop confirmation
             adx_val = float(adx(high, low, close, 14).iloc[-1])
             if pd.isna(adx_val) or adx_val > 20:
-                continue  # trending — don't fade
+                continue  # trending -- don't fade
 
             # RSI for oversold/overbought detection
             rsi_14 = float(rsi(close, 14).iloc[-1])
@@ -351,7 +351,7 @@ def anti_confluence_contrarian(data: dict[str, pd.DataFrame],
 
                 # TP: mean reversion to 20 EMA
                 tp = ema_20_val
-                # SL: 2% below entry (tight — we're in chop, not trending)
+                # SL: 2% below entry (tight -- we're in chop, not trending)
                 sl = current_price * 0.98
 
                 if tp <= current_price:
@@ -376,7 +376,7 @@ def anti_confluence_contrarian(data: dict[str, pd.DataFrame],
                     "risk_reward": round(rr, 2),
                     "reason": (f"Anti-confluence fade: choppy regime (ADX={adx_val:.1f}, "
                                f"BB width={bb_width:.3f}), RSI={rsi_14:.1f}, "
-                               f"price at lower BB — consensus bearish = contrarian BUY, "
+                               f"price at lower BB -- consensus bearish = contrarian BUY, "
                                f"TP at 20 EMA={ema_20_val:.2f}"),
                     "timeframe": "1d",
                     "rsi_at_entry": round(rsi_14, 1),
@@ -440,7 +440,7 @@ def keltner_chop_scalper(data: dict[str, pd.DataFrame],
             # RSI sanity: not extremely oversold (avoid crashes)
             rsi_14 = float(rsi(close, 14).iloc[-1])
             if rsi_14 < 20:
-                continue  # too extreme — might be a breakdown
+                continue  # too extreme -- might be a breakdown
 
             # TP: EMA 20 midline
             tp = mid_band
@@ -634,10 +634,10 @@ def star_symbol_tracker(data: dict[str, pd.DataFrame],
             vol_avg = float(volume.rolling(20).mean().iloc[-1])
             current_vol_ratio = float(volume.iloc[-1] / vol_avg) if vol_avg > 0 else 0.0
 
-            # ATR-based TP/SL — tighter for proven winners
+            # ATR-based TP/SL -- tighter for proven winners
             current_atr = _compute_atr(high, low, close)
-            tp = current_price + 2.5 * current_atr  # wider TP — let winners run
-            sl = current_price - 1.2 * current_atr   # tighter SL — positive EV
+            tp = current_price + 2.5 * current_atr  # wider TP -- let winners run
+            sl = current_price - 1.2 * current_atr   # tighter SL -- positive EV
 
             rr = (tp - current_price) / (current_price - sl) if current_price > sl else 0
             if rr < 1.5:
@@ -839,7 +839,7 @@ def volatility_contraction_breakout(data: dict[str, pd.DataFrame],
             if current_vol_ratio < 1.5:
                 continue
 
-            # RSI filter: must be neutral (40-60) — fresh breakout, not exhaustion
+            # RSI filter: must be neutral (40-60) -- fresh breakout, not exhaustion
             rsi_14 = float(rsi(close, 14).iloc[-1])
             if pd.isna(rsi_14) or rsi_14 < 40 or rsi_14 > 60:
                 continue
@@ -942,14 +942,14 @@ def cme_gap_fill(data: dict[str, pd.DataFrame],
         current_atr = _compute_atr(high, low, close)
 
         if gap_pct > 0:
-            # Price gapped UP — gap fill means price should come DOWN
+            # Price gapped UP -- gap fill means price should come DOWN
             # But we only do BUY signals, so skip gap-up
             # Actually: gap fill = price returns to friday_close
             # If gap_pct > 0: gap fill target is below current price (SHORT direction)
             # We trade the opposite: if gap_pct < 0, gap fill = price goes UP (BUY)
             return signals
         else:
-            # Price gapped DOWN — gap fill means price should go UP = BUY
+            # Price gapped DOWN -- gap fill means price should go UP = BUY
             tp = friday_close  # gap fill target
             sl = current_price * 0.97  # 3% stop loss
 
@@ -1089,7 +1089,7 @@ def stop_hunt_reversal(data: dict[str, pd.DataFrame],
                         "reason": (f"Stop hunt reversal: swept {sweep_depth_pct:.2f}% "
                                    f"below swing low {swing_low:.4f}, "
                                    f"Vol spike={vol_ratio:.1f}x, "
-                                   f"reversed back above — smart money accumulation, "
+                                   f"reversed back above -- smart money accumulation, "
                                    f"TP at swing high {swing_high:.4f}"),
                         "timeframe": "1d",
                         "swing_low": _smart_round(swing_low),
@@ -1176,7 +1176,7 @@ if __name__ == "__main__":
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
     print("=" * 70)
-    print("ENHANCED STRATEGIES — Live Test (BTCUSDT)")
+    print("ENHANCED STRATEGIES -- Live Test (BTCUSDT)")
     print("=" * 70)
 
     # Fetch live klines from Binance

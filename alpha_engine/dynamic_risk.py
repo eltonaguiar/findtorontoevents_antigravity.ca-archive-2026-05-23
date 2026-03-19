@@ -1,5 +1,5 @@
 """
-ALPHA_ENGINE — Dynamic Risk Sizing (Phase 2.3)
+ALPHA_ENGINE -- Dynamic Risk Sizing (Phase 2.3)
 ================================================
 ATR-based TP/SL adjustments and half-Kelly position sizing for active picks.
 
@@ -58,7 +58,7 @@ def _fetch_binance_klines(binance_symbol: str, interval: str = "1d",
                           limit: int = 20) -> list[dict] | None:
     """Fetch recent klines from Binance for ATR computation.
 
-    Returns list of dicts with keys: high, low, close — or None on failure.
+    Returns list of dicts with keys: high, low, close -- or None on failure.
     """
     for base in _SPOT_BASES:
         try:
@@ -112,7 +112,7 @@ def _compute_atr_from_klines(klines: list[dict], period: int = 14) -> float | No
 
 def _get_atr_for_pick(pick: dict, _binance_map: dict[str, str] | None = None,
                       _kline_cache: dict[str, list[dict]] | None = None) -> float | None:
-    """Get ATR(14) for a pick — from pick field, or by fetching Binance klines.
+    """Get ATR(14) for a pick -- from pick field, or by fetching Binance klines.
 
     Priority:
       1. pick["atr_at_entry"] if present and > 0
@@ -166,7 +166,7 @@ def compute_atr_levels(symbol: str, pick: dict, entry_price: float,
         atr_value: Pre-computed ATR value (if None, extracted from pick)
 
     Returns:
-        Dict with atr, atr_tp, atr_sl, atr_rr — or None if ATR unavailable.
+        Dict with atr, atr_tp, atr_sl, atr_rr -- or None if ATR unavailable.
     """
     atr_val = atr_value if atr_value and atr_value > 0 else None
     if atr_val is None:
@@ -344,7 +344,7 @@ def enrich_picks_with_dynamic_risk(
                 avg_loss = abs(strat_stats.get("avg_loss_pct", 2.0))
                 kelly_frac = compute_half_kelly(wr, avg_win, avg_loss)
             else:
-                # Not enough data — use conservative default
+                # Not enough data -- use conservative default
                 kelly_frac = 0.01
             pick["kelly_fraction"] = round(kelly_frac, 4)
 
@@ -374,7 +374,7 @@ def enrich_picks_with_dynamic_risk(
 
 if __name__ == "__main__":
     print("=" * 60)
-    print("  Dynamic Risk Sizing — Self-Test")
+    print("  Dynamic Risk Sizing -- Self-Test")
     print("=" * 60)
 
     # Test 1: ATR levels (LONG)
@@ -447,7 +447,7 @@ if __name__ == "__main__":
         },
         "macd_eth": {
             "win_rate": 0.60, "avg_win_pct": 3.0, "avg_loss_pct": 2.0,
-            "closed_picks": 3,  # Too few — should use default kelly
+            "closed_picks": 3,  # Too few -- should use default kelly
         },
     }
     result = enrich_picks_with_dynamic_risk(mock_picks, mock_perf)

@@ -75,7 +75,7 @@ def main():
     t0 = time.time()
 
     print("=" * 80)
-    print("  BATCH 2 SURVIVOR BACKTEST — 10 New Candidate Strategies")
+    print("  BATCH 2 SURVIVOR BACKTEST -- 10 New Candidate Strategies")
     print("  10 strategies x 24 symbols x 5 years x 8 anti-overfit checks")
     print("=" * 80)
 
@@ -132,7 +132,7 @@ def main():
             "ELIMINATED": "[   ]",
         }.get(v, "[   ]")
 
-        print(f"\n  {marker} {strat_name} — {v}")
+        print(f"\n  {marker} {strat_name} -- {v}")
         print(f"       {desc}")
 
         if analysis.get("total_trades", 0) < 5:
@@ -204,10 +204,10 @@ def main():
     print(f"\n{'=' * 80}")
     print(f"  BATCH 2 FINAL SCORE:")
     print(
-        f"    SURVIVORS (pass 7+/8 checks):  {len(survivors)} — {', '.join(survivors) if survivors else 'NONE'}"
+        f"    SURVIVORS (pass 7+/8 checks):  {len(survivors)} -- {', '.join(survivors) if survivors else 'NONE'}"
     )
     print(
-        f"    PROMISING (pass 5-6/8 checks): {len(promising)} — {', '.join(promising) if promising else 'NONE'}"
+        f"    PROMISING (pass 5-6/8 checks): {len(promising)} -- {', '.join(promising) if promising else 'NONE'}"
     )
     print(f"    ELIMINATED:                    {len(eliminated)}")
     print(f"  Completed in {elapsed:.1f}s | Saved: {save_path}")

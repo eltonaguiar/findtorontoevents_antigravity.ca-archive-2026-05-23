@@ -1,29 +1,29 @@
 """
-ALPHA_ENGINE — Pattern Detection & Support/Resistance Strategies (Wave 7)
+ALPHA_ENGINE -- Pattern Detection & Support/Resistance Strategies (Wave 7)
 ==========================================================================
 10 strategies for chart pattern detection, support/resistance analysis,
 volume profile trading, and template-based price forecasting.
 
 Strategies 74-83:
-  74. fractal_sr_bounce           — Williams fractal S/R with touch counting
+  74. fractal_sr_bounce           -- Williams fractal S/R with touch counting
                                     Window=5, cluster 0.5%, strength scoring
-  75. double_top_bottom_detector  — Double top/bottom with measured move
+  75. double_top_bottom_detector  -- Double top/bottom with measured move
                                     Bulkowski (2005): 78% success double bottoms
-  76. head_shoulders_detector     — H&S and Inverse H&S pattern detection
+  76. head_shoulders_detector     -- H&S and Inverse H&S pattern detection
                                     Bulkowski (2005): 83% success H&S tops
-  77. ascending_triangle_breakout — Flat resistance + rising lows breakout
+  77. ascending_triangle_breakout -- Flat resistance + rising lows breakout
                                     Bulkowski (2005): 64% break upward
-  78. sr_breakout_retest          — S/R flip retest: old R→new S and vice versa
+  78. sr_breakout_retest          -- S/R flip retest: old R→new S and vice versa
                                     Higher-probability entry after confirmed break
-  79. price_level_magnetism       — Round numbers, VWAP, and key levels as magnets
+  79. price_level_magnetism       -- Round numbers, VWAP, and key levels as magnets
                                     Price memory/attraction with RSI confluence
-  80. pattern_repetition_forecast — Template matching: find similar historical bars
+  80. pattern_repetition_forecast -- Template matching: find similar historical bars
                                     Vectorized Z-score distance, t-test validation
-  81. volume_profile_value_area   — Volume profile: buy below VAL, sell above VAH
+  81. volume_profile_value_area   -- Volume profile: buy below VAL, sell above VAH
                                     70% volume concentration at POC
-  82. multi_touch_level_strength  — Touch-count-based S/R prediction
+  82. multi_touch_level_strength  -- Touch-count-based S/R prediction
                                     3-4 touches → bounce, 5+ → breakout (Bulkowski)
-  83. failed_breakout_reversal    — Failed breakout / bull & bear trap detection
+  83. failed_breakout_reversal    -- Failed breakout / bull & bear trap detection
                                     Bulkowski (2005): 72% success rate
 
 References:
@@ -49,7 +49,7 @@ from indicators import (
 )
 
 
-# ── Helpers (same pattern as crypto_strategies) ────────────────────────
+# -- Helpers (same pattern as crypto_strategies) ------------------------
 
 
 def _now_iso() -> str:
@@ -86,7 +86,7 @@ def _atr_tp_sl(close: pd.Series, high: pd.Series, low: pd.Series,
     return _smart_round(price), _smart_round(tp), _smart_round(sl)
 
 
-# ── Fractal & S/R Helpers ──────────────────────────────────────────────
+# -- Fractal & S/R Helpers ----------------------------------------------
 
 
 def _find_fractal_pivots(
@@ -469,7 +469,7 @@ def fractal_sr_bounce(
 # STRATEGY 75: Double Top / Bottom Detector
 # =====================================================================
 # Algorithmic double top/bottom detection with measured move targets.
-# Reference: Bulkowski (2005) — 78% success rate for double bottoms
+# Reference: Bulkowski (2005) -- 78% success rate for double bottoms
 # =====================================================================
 
 def double_top_bottom_detector(
@@ -645,7 +645,7 @@ def double_top_bottom_detector(
 # STRATEGY 76: Head & Shoulders Detector
 # =====================================================================
 # H&S and inverse H&S pattern recognition using fractal pivots.
-# Reference: Bulkowski (2005) — 83% success rate for H&S tops
+# Reference: Bulkowski (2005) -- 83% success rate for H&S tops
 # =====================================================================
 
 def head_shoulders_detector(
@@ -843,7 +843,7 @@ def head_shoulders_detector(
 # =====================================================================
 # Flat resistance + rising lows (ascending) or flat support + falling
 # highs (descending).  Linear regression on swing points.
-# Reference: Bulkowski (2005) — 64% breakout upward for ascending
+# Reference: Bulkowski (2005) -- 64% breakout upward for ascending
 # =====================================================================
 
 def ascending_triangle_breakout(
@@ -1230,11 +1230,11 @@ def price_level_magnetism(
             signal_type = None
             if magnet_price > price:
                 # Magnet is above → expect pull up
-                if rsi_val < 45:  # Not overbought — good for upside
+                if rsi_val < 45:  # Not overbought -- good for upside
                     signal_type = "BUY"
             elif magnet_price < price:
                 # Magnet is below → expect pull down
-                if rsi_val > 55:  # Not oversold — good for downside
+                if rsi_val > 55:  # Not oversold -- good for downside
                     signal_type = "SELL"
 
             if signal_type is None:
@@ -1460,7 +1460,7 @@ def pattern_repetition_forecast(
 # STRATEGY 81: Volume Profile Value Area
 # =====================================================================
 # Build volume profile, identify POC and Value Area (70% volume).
-# Buy below VAL, sell above VAH — mean-revert to fair value.
+# Buy below VAL, sell above VAH -- mean-revert to fair value.
 # Reference: Steidlmayer (1986), Market Profile. CBOT.
 # =====================================================================
 
@@ -1528,7 +1528,7 @@ def volume_profile_value_area(
                 if tp >= price or tp <= 0:
                     tp = price - 1.5 * current_atr
                 if tp <= 0:
-                    continue  # Skip — price too low for meaningful SHORT TP
+                    continue  # Skip -- price too low for meaningful SHORT TP
             else:
                 continue
 
@@ -1717,9 +1717,9 @@ def multi_touch_level_strength(
 # =====================================================================
 # STRATEGY 83: Failed Breakout Reversal
 # =====================================================================
-# Price breaks through S/R but immediately reverses back — bull/bear trap.
+# Price breaks through S/R but immediately reverses back -- bull/bear trap.
 # One of the highest-probability reversal signals.
-# Reference: Bulkowski (2005) — 72% success rate for failed breakouts.
+# Reference: Bulkowski (2005) -- 72% success rate for failed breakouts.
 # =====================================================================
 
 def failed_breakout_reversal(
@@ -1873,7 +1873,7 @@ def failed_breakout_reversal(
 
 
 # =====================================================================
-# Registration dict — importable by production_scanner.py
+# Registration dict -- importable by production_scanner.py
 # =====================================================================
 
 PATTERN_STRATEGIES = {

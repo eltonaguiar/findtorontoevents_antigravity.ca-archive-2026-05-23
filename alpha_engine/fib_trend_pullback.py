@@ -7,16 +7,16 @@ retracement levels, and RSI divergence confirmation.
 
 ACADEMIC BACKING:
 - 50/200 SMA crossover: Brock et al. (1992) "Simple Technical Trading Rules
-  and the Stochastic Properties of Stock Returns" — JF, Vol 47
-- Fibonacci retracements: Osler (2000) "Support for Resistance" — FRBNY,
+  and the Stochastic Properties of Stock Returns" -- JF, Vol 47
+- Fibonacci retracements: Osler (2000) "Support for Resistance" -- FRBNY,
   documented clustering at 38.2%, 50%, 61.8%
 - RSI divergence: Wilder (1978) "New Concepts in Technical Trading Systems",
-  confirmed by Chong & Ng (2008) — Applied Economics
+  confirmed by Chong & Ng (2008) -- Applied Economics
 
 STRATEGY RULES:
 ---------------
 LONG ONLY (trend-following pullback):
-  1. TREND:  50 SMA > 200 SMA (golden cross — confirmed uptrend)
+  1. TREND:  50 SMA > 200 SMA (golden cross -- confirmed uptrend)
   2. PULLBACK: Price retraces to 38.2%, 50%, or 61.8% Fibonacci level
      from the most recent swing high to prior swing low
   3. CONFIRMATION: Bullish RSI divergence at the Fib level
@@ -47,7 +47,7 @@ from indicators import sma, rsi, atr
 EST = timezone(timedelta(hours=-5))
 UTC = timezone.utc
 
-# ─── Scan universe ──────────────────────────────────────────────────────────
+# --- Scan universe ----------------------------------------------------------
 SCAN_SYMBOLS = {
     # Crypto
     "BTC-USD":  {"name": "Bitcoin",     "cat": "Crypto"},
@@ -69,7 +69,7 @@ SCAN_SYMBOLS = {
     "COPX":     {"name": "Copper Miners ETF",    "cat": "Commodity"},
 }
 
-# ─── Fibonacci levels ───────────────────────────────────────────────────────
+# --- Fibonacci levels -------------------------------------------------------
 FIB_LEVELS = [0.382, 0.500, 0.618]
 
 # Swing detection
@@ -201,7 +201,7 @@ def generate_signals(verbose: bool = True) -> list[dict]:
 
     if verbose:
         print(f"\n{'='*65}")
-        print(f"  FIB TREND PULLBACK SCAN — {now_est}")
+        print(f"  FIB TREND PULLBACK SCAN -- {now_est}")
         print(f"{'='*65}")
 
     syms = list(SCAN_SYMBOLS.keys())
@@ -233,7 +233,7 @@ def generate_signals(verbose: bool = True) -> list[dict]:
 
             if len(df) < 210:
                 if verbose:
-                    print(f"  {sym:12s} — insufficient data ({len(df)} bars, need 210)")
+                    print(f"  {sym:12s} -- insufficient data ({len(df)} bars, need 210)")
                 continue
 
             close = df["Close"].astype(float)
@@ -241,7 +241,7 @@ def generate_signals(verbose: bool = True) -> list[dict]:
             low = df["Low"].astype(float) if "Low" in df else close
             price = float(close.iloc[-1])
 
-            # ─── Layer 1: Trend (50/200 SMA) ─────────────────────────
+            # --- Layer 1: Trend (50/200 SMA) -------------------------
             sma50 = float(sma(close, 50).iloc[-1])
             sma200 = float(sma(close, 200).iloc[-1])
             uptrend = sma50 > sma200
@@ -256,7 +256,7 @@ def generate_signals(verbose: bool = True) -> list[dict]:
                     print(f"  {sym:12s}   -> SKIP: 50 SMA below 200 SMA (downtrend)")
                 continue
 
-            # ─── Layer 2: Fibonacci pullback ──────────────────────────
+            # --- Layer 2: Fibonacci pullback --------------------------
             swing = _find_swing_points(close)
             if swing is None:
                 if verbose:
@@ -266,7 +266,7 @@ def generate_signals(verbose: bool = True) -> list[dict]:
             swing_low, swing_high, low_pos, high_pos = swing
             fib_levels = _compute_fib_levels(swing_low, swing_high)
 
-            # Check if price is near any Fib level — pick the CLOSEST one
+            # Check if price is near any Fib level -- pick the CLOSEST one
             hit_level = None
             hit_price = None
             best_distance = float("inf")
@@ -287,11 +287,11 @@ def generate_signals(verbose: bool = True) -> list[dict]:
                 print(f"  {sym:12s}   -> AT {hit_level*100:.1f}% Fib (${hit_price:.2f}), "
                       f"swing {swing_low:.2f}->{swing_high:.2f}")
 
-            # ─── Layer 3: RSI pullback confirmation ─────────────────────
+            # --- Layer 3: RSI pullback confirmation ---------------------
             rsi_series = rsi(close, RSI_PERIOD)
             rsi_val = float(rsi_series.iloc[-1])
 
-            # RSI must be < 50 — confirms a pullback (not buying at highs)
+            # RSI must be < 50 -- confirms a pullback (not buying at highs)
             if rsi_val >= 55:
                 if verbose:
                     print(f"  {sym:12s}   -> SKIP: RSI {rsi_val:.1f} too high (need < 55 for pullback)")
@@ -310,7 +310,7 @@ def generate_signals(verbose: bool = True) -> list[dict]:
                     print(f"  {sym:12s}   -> No divergence (RSI={rsi_val:.1f}), "
                           f"but Fib pullback + uptrend confirmed")
 
-            # ─── TREND + FIB CONFIRMED -> SIGNAL ─────────────────────
+            # --- TREND + FIB CONFIRMED -> SIGNAL ---------------------
 
             # Confidence: base 0.64 + adjustments
             confidence = 0.64
@@ -412,7 +412,7 @@ def generate_signals(verbose: bool = True) -> list[dict]:
 
         except Exception as e:
             if verbose:
-                print(f"  {sym:12s} — error: {e}")
+                print(f"  {sym:12s} -- error: {e}")
 
     if verbose:
         print(f"\n  Total signals: {len(signals)}")

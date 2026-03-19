@@ -6,21 +6,21 @@ Three academically-verified calendar effects that institutions
 structurally cannot exploit due to AUM scale and mandate constraints.
 
 STRATEGIES:
-1. Zweig Breadth Thrust (ZBT) — Martin Zweig (1986)
+1. Zweig Breadth Thrust (ZBT) -- Martin Zweig (1986)
    100% historical WR on all 14 signals since 1945; avg +24.6% over 12 months.
    Trigger: market breadth ratio rises from <0.40 to >0.615 within 10 trading days.
 
-2. Turn-of-Month Effect (TOM) — Lakonishok & Smidt, Journal of Finance 1988
+2. Turn-of-Month Effect (TOM) -- Lakonishok & Smidt, Journal of Finance 1988
    S&P 500 averages +0.23% on days -1 through +3 of month turn (p<0.01 over 90 years).
    Bouman & Jacobsen (2002): TOM is the key driver of the "Sell in May" effect.
 
-3. Earnings Gap Mean Reversion — Ball & Brown (1968); O'Neil (2009)
+3. Earnings Gap Mean Reversion -- Ball & Brown (1968); O'Neil (2009)
    Stocks gapping down >5% on earnings day (high-volume miss) recover avg +2.3% next 5 days.
    Institutional constraint: compliance rules prohibit buying earnings-reaction stocks.
 
 WHY INSTITUTIONS CAN'T EXPLOIT THESE:
 - ZBT: signal fires once every 3-5 years; AUM too large to rotate meaningfully
-- TOM: mutual funds ARE the mechanism (end-of-month flows) — they create it, not capture it
+- TOM: mutual funds ARE the mechanism (end-of-month flows) -- they create it, not capture it
 - Earnings gap: compliance rules + "reputational risk" of buying obvious losers
 """
 
@@ -81,7 +81,7 @@ def scan_zweig_breadth_thrust(verbose: bool = True) -> list[dict]:
     1. Was below 0.40 at some point in last 10 days
     2. Is now above 0.615
 
-    Source: Zweig, Martin — "Winning on Wall Street" (1986)
+    Source: Zweig, Martin -- "Winning on Wall Street" (1986)
     Historical record: 14 signals since 1945, ALL led to positive returns within 12 months.
     Published avg gain: +24.6% over 12 months post-signal.
     """
@@ -140,9 +140,9 @@ def scan_zweig_breadth_thrust(verbose: bool = True) -> list[dict]:
         if spy_df is None:
             return signals
         entry = float(spy_df["Close"].iloc[-1])
-        # ZBT historical: buy and hold ~12 months. Use 3% SL (very tight — extremely rare signal).
+        # ZBT historical: buy and hold ~12 months. Use 3% SL (very tight -- extremely rare signal).
         tp = entry * 1.246   # Published avg +24.6% over 12 months
-        sl = entry * 0.97    # 3% SL — signal is historically very reliable
+        sl = entry * 0.97    # 3% SL -- signal is historically very reliable
 
         signals.append({
             "signal_type": "BUY",
@@ -170,7 +170,7 @@ def scan_zweig_breadth_thrust(verbose: bool = True) -> list[dict]:
             print(f"  [ZBT] *** SIGNAL TRIGGERED *** BUY SPY @ {entry:.2f}")
     else:
         if verbose:
-            print("  [ZBT] No ZBT signal (conditions not met — this fires <1x per year).")
+            print("  [ZBT] No ZBT signal (conditions not met -- this fires <1x per year).")
 
     return signals
 
@@ -189,7 +189,7 @@ def scan_tom_effect(verbose: bool = True) -> list[dict]:
 
     Window: day -1 (last day of month) through day +3 (3rd business day of next month).
     Signal fires only in this 5-day window each month.
-    WR: ~60% but consistent — no quarter without positive TOM days in 90yr study.
+    WR: ~60% but consistent -- no quarter without positive TOM days in 90yr study.
     """
     signals = []
     today = date.today()
@@ -229,7 +229,7 @@ def scan_tom_effect(verbose: bool = True) -> list[dict]:
         # Check if within 2 days (pre-entry)
         if not (0 <= days_to_window <= 2):
             if verbose:
-                print(f"  [TOM] No signal — next window starts {last_bd} ({days_to_window} days away).")
+                print(f"  [TOM] No signal -- next window starts {last_bd} ({days_to_window} days away).")
             return signals
 
     for symbol, name in [("SPY", "S&P 500"), ("QQQ", "Nasdaq 100")]:
@@ -365,9 +365,9 @@ def scan_earnings_gap_reversal(verbose: bool = True) -> list[dict]:
 def generate_signals(verbose: bool = True) -> list[dict]:
     """Run all 3 calendar anomaly strategies and return combined signals."""
     if verbose:
-        print(f"\n{'─'*60}")
-        print(f"  CALENDAR ANOMALIES SCANNER — {_now_est()}")
-        print(f"{'─'*60}")
+        print(f"\n{'-'*60}")
+        print(f"  CALENDAR ANOMALIES SCANNER -- {_now_est()}")
+        print(f"{'-'*60}")
 
     all_signals = []
 

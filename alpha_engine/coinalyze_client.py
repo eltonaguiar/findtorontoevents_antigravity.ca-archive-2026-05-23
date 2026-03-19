@@ -404,7 +404,7 @@ def get_aggregated_liquidations(symbol: str) -> dict:
 
 
 def get_aggregated_snapshot(symbol: str) -> dict:
-    """Combined Coinalyze aggregated snapshot — OI + funding + liquidations.
+    """Combined Coinalyze aggregated snapshot -- OI + funding + liquidations.
 
     Falls back to Binance-only data if Coinalyze key is not available.
     """
@@ -443,7 +443,7 @@ if __name__ == "__main__":
     test_symbols = ["BTCUSDT", "ETHUSDT", "SOLUSDT"]
 
     print("=" * 60)
-    print("Coinalyze / Binance Derivatives Client — Test Run")
+    print("Coinalyze / Binance Derivatives Client -- Test Run")
     print("=" * 60)
 
     for sym in test_symbols:
@@ -463,7 +463,7 @@ if __name__ == "__main__":
         print(f"  L/S Ratio:        {snap['long_short_ratio']:.3f}")
         print(f"  Signal:           {snap['signal']}")
 
-    # Test caching — second call should be instant
+    # Test caching -- second call should be instant
     print("\n--- Cache test (BTCUSDT again, should be instant) ---")
     t0 = time.time()
     snap2 = get_derivatives_snapshot("BTCUSDT")

@@ -1,5 +1,5 @@
 """
-ALPHA_ENGINE — Sweep Breakout Scaler Strategy
+ALPHA_ENGINE -- Sweep Breakout Scaler Strategy
 ================================================
 Reverse-engineered from top Binance Futures copy trader patterns:
   - ETHUSDT Perp only, 50x leverage, 87% WR, 18.45 P/L ratio
@@ -22,7 +22,7 @@ Confidence scoring based on:
 Applied to 12 most liquid futures symbols.
 
 References:
-  - ICT Smart Money Concepts — liquidity sweep & break of structure
+  - ICT Smart Money Concepts -- liquidity sweep & break of structure
   - TradingView: "Liquidity Sweeps: Complete Guide to Smart Money Manipulation"
   - Binance Futures Leaderboard analysis (top scalper patterns, 2025-2026)
   - Altrady: "What Is a Liquidity Sweep in Trading and How to Trade It"
@@ -38,7 +38,7 @@ from config import CRYPTO_SYMBOLS
 from indicators import rsi, atr, sma, volume_ratio
 
 
-# ── Configuration ─────────────────────────────────────────────────────
+# -- Configuration -----------------------------------------------------
 
 # Symbols to scan (most liquid perpetual futures)
 SWEEP_SYMBOLS = [
@@ -63,7 +63,7 @@ TP_PCT = 0.03             # +3% take profit
 SL_PCT = 0.015            # -1.5% stop loss (2:1 R:R)
 
 
-# ── Helpers ───────────────────────────────────────────────────────────
+# -- Helpers -----------------------------------------------------------
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -150,7 +150,7 @@ def _detect_sweep_and_breakout(
     if vol_spike < VOLUME_SPIKE_MIN:
         return None
 
-    # ── BULLISH PATTERN: sweep below range_low, then breakout above range_high ──
+    # -- BULLISH PATTERN: sweep below range_low, then breakout above range_high --
     # Sweep: wick below range_low but close inside range
     sweep_below = sweep_low < range_low
     sweep_recovered = sweep_close >= range_low and sweep_close <= range_high
@@ -187,7 +187,7 @@ def _detect_sweep_and_breakout(
             "sweep_low": sweep_low,
         }
 
-    # ── BEARISH PATTERN: sweep above range_high, then breakout below range_low ──
+    # -- BEARISH PATTERN: sweep above range_high, then breakout below range_low --
     sweep_above = sweep_high > range_high
     sweep_recovered_bear = sweep_close <= range_high and sweep_close >= range_low
 
@@ -226,7 +226,7 @@ def _detect_sweep_and_breakout(
     return None
 
 
-# ── Main Scanner ──────────────────────────────────────────────────────
+# -- Main Scanner ------------------------------------------------------
 
 def sweep_breakout_scan(data: dict[str, pd.DataFrame]) -> list[dict]:
     """Scan for sweep-breakout-scaler signals across liquid crypto pairs.
@@ -359,7 +359,7 @@ def sweep_breakout_scan(data: dict[str, pd.DataFrame]) -> list[dict]:
                     "source": (
                         "Reverse-engineered from top Binance Futures copy trader: "
                         "ETHUSDT Perp, 50x leverage, 87% WR, 18.45 P/L ratio. "
-                        "ICT Smart Money Concepts — liquidity sweep + breakout."
+                        "ICT Smart Money Concepts -- liquidity sweep + breakout."
                     ),
                 },
                 "timestamp": _now_iso(),

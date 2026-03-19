@@ -1,5 +1,5 @@
 """
-ALPHA_ENGINE — Kelly Criterion Position Sizing
+ALPHA_ENGINE -- Kelly Criterion Position Sizing
 ================================================
 Implements Gemini-recommended Kelly Criterion with ATR-adjusted sizing,
 correlation group limits, and hard risk caps.
@@ -35,7 +35,7 @@ from typing import Optional
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
-# Correlation groups — assets that move together
+# Correlation groups -- assets that move together
 # ---------------------------------------------------------------------------
 CORRELATION_GROUPS: dict[str, list[str]] = {
     "btc_correlated": [
@@ -109,7 +109,7 @@ def get_kelly_fraction(win_rate: float, avg_win: float, avg_loss: float,
     accounting for uncertainty in the win-rate estimate.
 
     Returns raw Kelly fraction (can be negative if strategy has negative edge).
-    Negative means "don't bet" — clamped to 0.0.
+    Negative means "don't bet" -- clamped to 0.0.
 
     Example: Battleground Keltner BTC (72.9% WR, avg_win=1.985%, avg_loss=1.289%):
         K = 0.729 - (0.271 * 1.289 / 1.985) = 0.553
@@ -598,10 +598,10 @@ def annotate_signal_with_kelly(
 
 if __name__ == "__main__":
     print("=" * 60)
-    print("  Kelly Criterion Position Sizing — Self-Test")
+    print("  Kelly Criterion Position Sizing -- Self-Test")
     print("=" * 60)
 
-    # Test 1: Gemini example — Battleground Keltner BTC
+    # Test 1: Gemini example -- Battleground Keltner BTC
     # 72.9% WR, avg_win=1.985%, avg_loss=1.289%
     k = get_kelly_fraction(0.729, 1.985, 1.289)
     print(f"\n  Keltner BTC: K = {k:.4f} (expected ~0.553)")

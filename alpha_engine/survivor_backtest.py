@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-SURVIVOR BACKTEST — Find strategies that ACTUALLY work
+SURVIVOR BACKTEST -- Find strategies that ACTUALLY work
 =======================================================
 Anti-overfitting protocol:
   1. Minimum 30 trades required (no tiny-sample illusions)
@@ -12,7 +12,7 @@ Anti-overfitting protocol:
   7. Profit factor > 1.2 (not barely breaking even)
   8. Consistency: both halves must be profitable
 
-Uses yfinance OHLCV data — no fake data, no lookahead bias.
+Uses yfinance OHLCV data -- no fake data, no lookahead bias.
 """
 
 import json
@@ -30,7 +30,7 @@ from scipy import stats as sp_stats
 
 warnings.filterwarnings("ignore")
 
-# ── Symbols to test ──────────────────────────────────────────────────────
+# -- Symbols to test ------------------------------------------------------
 CRYPTO = [
     "BTC-USD",
     "ETH-USD",
@@ -49,7 +49,7 @@ FOREX = ["EURUSD=X", "GBPUSD=X", "USDJPY=X", "AUDUSD=X"]
 ALL_SYMBOLS = CRYPTO + EQUITY + FOREX
 
 
-# ── Strategy definitions (pure, no dependencies) ─────────────────────────
+# -- Strategy definitions (pure, no dependencies) -------------------------
 
 
 def connors_rsi2(
@@ -374,7 +374,7 @@ def macd_divergence_reversal(df: pd.DataFrame) -> list[dict]:
 
 
 def supertrend_follow(df: pd.DataFrame, period=10, multiplier=3.0) -> list[dict]:
-    """Supertrend indicator — ATR-based trend following."""
+    """Supertrend indicator -- ATR-based trend following."""
     if len(df) < 250:
         return []
 
@@ -454,7 +454,7 @@ def supertrend_follow(df: pd.DataFrame, period=10, multiplier=3.0) -> list[dict]
     return signals
 
 
-# ── Strategy registry ────────────────────────────────────────────────────
+# -- Strategy registry ----------------------------------------------------
 
 
 def connors_r3(df: pd.DataFrame) -> list[dict]:
@@ -1080,7 +1080,7 @@ def kama_pullback_continuation(df: pd.DataFrame, pullback_atr=0.5, slope_lb=5, p
     return signals
 
 
-# ── NEW: Grok + Claude AI strategies (Feb 28 2026) ──────────────────────
+# -- NEW: Grok + Claude AI strategies (Feb 28 2026) ----------------------
 
 
 def williams_pr_trend_mr(df: pd.DataFrame, wr_period=14, sma_period=50) -> list[dict]:
@@ -1348,7 +1348,7 @@ def volume_dryup_fade(df: pd.DataFrame, rsi_oversold=30, rsi_overbought=70, vol_
     return signals
 
 
-# ── Perplexity AI Strategy Bundle (Feb 28 2026) ──────────────────────────
+# -- Perplexity AI Strategy Bundle (Feb 28 2026) --------------------------
 
 
 def short_term_return_reversal(df: pd.DataFrame, lookback=3, z_thresh=2.0) -> list[dict]:
@@ -1651,7 +1651,7 @@ def autocorr_reversion(df: pd.DataFrame, acf_window=60, acf_thresh=-0.10, ma_dev
     high = df["High"].values.astype(float).flatten()
     low = df["Low"].values.astype(float).flatten()
 
-    # Daily returns (for autocorrelation — NOT prices)
+    # Daily returns (for autocorrelation -- NOT prices)
     returns = np.diff(close, prepend=close[0]) / np.where(close > 0, close, 1.0)
 
     # MA20
@@ -1832,7 +1832,7 @@ STRATEGIES = {
         "type": "trend_following",
         "academic": True,
     },
-    # ── Grok + Claude AI strategies (Feb 28 2026) ──
+    # -- Grok + Claude AI strategies (Feb 28 2026) --
     "williams_pr_trend_mr": {
         "func": williams_pr_trend_mr,
         "desc": "Williams %R trend-aligned pullback (Larry Williams + SMA filter). Grok AI.",
@@ -1863,7 +1863,7 @@ STRATEGIES = {
         "type": "mean_reversion",
         "academic": True,
     },
-    # ── Perplexity AI Strategy Bundle (Feb 28 2026) ──
+    # -- Perplexity AI Strategy Bundle (Feb 28 2026) --
     "short_term_return_reversal": {
         "func": short_term_return_reversal,
         "desc": "Short-term return reversal: contrarian z-score (Jegadeesh & Titman 1993). Perplexity AI.",
@@ -1888,14 +1888,14 @@ STRATEGIES = {
         "type": "trend_following",
         "academic": True,
     },
-    # ── Mistral AI (Feb 28 2026) ──
+    # -- Mistral AI (Feb 28 2026) --
     "kama_mean_reversion": {
         "func": kama_mean_reversion,
         "desc": "KAMA z-score mean reversion: buy oversold vs adaptive MA (Kaufman 2013). Mistral AI.",
         "type": "mean_reversion",
         "academic": True,
     },
-    # ── GPT-5 Nano (Feb 28 2026) ──
+    # -- GPT-5 Nano (Feb 28 2026) --
     "autocorr_reversion": {
         "func": autocorr_reversion,
         "desc": "Lag-1 autocorrelation mean reversion: negative ACF + MA20 deviation (Box-Jenkins 2015). GPT-5 Nano.",
@@ -1904,7 +1904,7 @@ STRATEGIES = {
     },
 }
 
-# ── Batch 2 strategies (import + merge) ──────────────────────────────────
+# -- Batch 2 strategies (import + merge) ----------------------------------
 try:
     from batch2_strategies import BATCH2_STRATEGIES as _B2
     for _name, _info in _B2.items():
@@ -1914,7 +1914,7 @@ except ImportError:
     pass  # batch2_strategies.py not available
 
 
-# ── Data fetching ────────────────────────────────────────────────────────
+# -- Data fetching --------------------------------------------------------
 
 
 def fetch_data(symbols: list[str], period: str = "5y") -> dict[str, pd.DataFrame]:
@@ -1972,7 +1972,7 @@ def fetch_data(symbols: list[str], period: str = "5y") -> dict[str, pd.DataFrame
     return data
 
 
-# ── Regime detection ─────────────────────────────────────────────────────
+# -- Regime detection -----------------------------------------------------
 
 
 def detect_regime(close_series: np.ndarray, idx: int) -> str:
@@ -1990,7 +1990,7 @@ def detect_regime(close_series: np.ndarray, idx: int) -> str:
     return "sideways"
 
 
-# ── Main backtest engine ─────────────────────────────────────────────────
+# -- Main backtest engine -------------------------------------------------
 
 
 def run_survivor_test(data: dict[str, pd.DataFrame]) -> dict:
@@ -2106,7 +2106,7 @@ def analyze_strategy(strat_name: str, data: dict) -> dict:
     first_avg = float(np.mean(pnls[:half])) if half > 0 else 0
     second_avg = float(np.mean(pnls[half:])) if half > 0 else 0
 
-    # ── VERDICT ──────────────────────────────────────────────────────
+    # -- VERDICT ------------------------------------------------------
     checks = {
         "min_trades_30": n >= 30,
         "win_rate_gt_50": wr > 0.50,
@@ -2164,7 +2164,7 @@ def main():
     t0 = time.time()
 
     print("=" * 80)
-    print("  SURVIVOR BACKTEST — Anti-Overfitting Strategy Validation")
+    print("  SURVIVOR BACKTEST -- Anti-Overfitting Strategy Validation")
     print("  7 strategies x 24 symbols x 5 years x 8 anti-overfit checks")
     print("=" * 80)
 
@@ -2215,7 +2215,7 @@ def main():
             "ELIMINATED": "[   ]",
         }.get(v, "[   ]")
 
-        print(f"\n  {marker} {strat_name} — {v}")
+        print(f"\n  {marker} {strat_name} -- {v}")
         print(f"       {desc}")
 
         if analysis.get("total_trades", 0) < 5:
@@ -2287,10 +2287,10 @@ def main():
     print(f"\n{'=' * 80}")
     print(f"  FINAL SCORE:")
     print(
-        f"    SURVIVORS (pass 7+/8 checks):  {len(survivors)} — {', '.join(survivors) if survivors else 'NONE'}"
+        f"    SURVIVORS (pass 7+/8 checks):  {len(survivors)} -- {', '.join(survivors) if survivors else 'NONE'}"
     )
     print(
-        f"    PROMISING (pass 5-6/8 checks): {len(promising)} — {', '.join(promising) if promising else 'NONE'}"
+        f"    PROMISING (pass 5-6/8 checks): {len(promising)} -- {', '.join(promising) if promising else 'NONE'}"
     )
     print(f"    ELIMINATED:                    {len(eliminated)}")
     print(f"  Completed in {elapsed:.1f}s | Saved: {save_path}")

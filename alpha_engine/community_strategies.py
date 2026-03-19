@@ -1,5 +1,5 @@
 """
-ALPHA_ENGINE — Community-Sourced Strategies
+ALPHA_ENGINE -- Community-Sourced Strategies
 =============================================
 10+ strategies from Reddit r/algotrading, r/daytrading, YouTube, Twitter,
 QuantConnect, TradingView, and academic papers. Each returns list[dict] of
@@ -362,7 +362,7 @@ def community_momentum_breakout_volume_crypto(data: dict[str, pd.DataFrame],
 
 
 # =========================================================================
-# FOREX 6: EMA 8/21 Scalp (kenyaforexfirm.com — 65% WR, PF 1.85)
+# FOREX 6: EMA 8/21 Scalp (kenyaforexfirm.com -- 65% WR, PF 1.85)
 # =========================================================================
 
 def community_ema_8_21_scalp_forex(data: dict[str, pd.DataFrame],

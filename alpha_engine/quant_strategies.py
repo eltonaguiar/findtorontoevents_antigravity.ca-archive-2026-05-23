@@ -1,18 +1,18 @@
 """
-ALPHA_ENGINE — Quantitative Strategies
+ALPHA_ENGINE -- Quantitative Strategies
 ========================================
 4 academically-proven quant strategies for crypto assets.
 Based on peer-reviewed research and documented institutional methods.
 
 Strategies 44-47:
-  44. tsmom_28d          — Time-Series Momentum (28d lookback, 5d hold)
-                           Han, Kang & Ryu (2024) — Sharpe 1.51
-  45. cointegrated_pairs — Statistical Arbitrage: BTC/ETH spread Z-score
-                           Springer (2024) — 79-100% WR in backtests
-  46. momentum_mean_rev_blend — 50/50 Momentum + BTC-Neutral Mean Reversion
-                           Briplotnik (2024) — Sharpe 1.71, 56% annual
-  47. oi_price_divergence — Open Interest divergence from price
-                           Derivatives desk method — 60-70% accuracy
+  44. tsmom_28d          -- Time-Series Momentum (28d lookback, 5d hold)
+                           Han, Kang & Ryu (2024) -- Sharpe 1.51
+  45. cointegrated_pairs -- Statistical Arbitrage: BTC/ETH spread Z-score
+                           Springer (2024) -- 79-100% WR in backtests
+  46. momentum_mean_rev_blend -- 50/50 Momentum + BTC-Neutral Mean Reversion
+                           Briplotnik (2024) -- Sharpe 1.71, 56% annual
+  47. oi_price_divergence -- Open Interest divergence from price
+                           Derivatives desk method -- 60-70% accuracy
 
 Data: All use FREE APIs (yfinance, Binance futures).
 """
@@ -32,7 +32,7 @@ from config import CRYPTO_SYMBOLS, BINANCE_FUTURES_BASE
 from indicators import rsi, atr, sma, ema, volume_ratio
 
 
-# ── Helpers (same pattern as crypto_strategies) ────────────────────────
+# -- Helpers (same pattern as crypto_strategies) ------------------------
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -93,7 +93,7 @@ def _fetch_json_failover(urls: list[str], timeout: int = 8) -> Optional[dict | l
 # =====================================================================
 # STRATEGY 44: Time-Series Momentum (TSMOM)
 # =====================================================================
-# Academic: Han, Kang & Ryu (2024) — "Time-Series and Cross-Sectional
+# Academic: Han, Kang & Ryu (2024) -- "Time-Series and Cross-Sectional
 # Momentum in the Cryptocurrency Market"
 # Lookback: 28 days. Hold: 5 days. Long-only variant.
 # Sharpe: 1.51 (vs 0.84 buy-and-hold). Volume-weighted: Sharpe 2.17.
@@ -158,7 +158,7 @@ def tsmom_28d(data: dict[str, pd.DataFrame]) -> list[dict]:
 
             # Volatility scaling: position_size = target_vol / realized_vol
             # Target: 15% annualized (~0.94% daily)
-            # Reference: Moskowitz, Ooi & Pedersen (2012) — TSMOM with vol targeting
+            # Reference: Moskowitz, Ooi & Pedersen (2012) -- TSMOM with vol targeting
             daily_returns = close.pct_change().dropna()
             if len(daily_returns) >= 20:
                 realized_vol = float(daily_returns.iloc[-20:].std()) * (365 ** 0.5)
@@ -203,7 +203,7 @@ def tsmom_28d(data: dict[str, pd.DataFrame]) -> list[dict]:
                     "realized_vol_ann": round(realized_vol * 100, 1),
                     "target_vol_ann": "15%",
                     "hold_period": "5 days",
-                    "source": "Han, Kang & Ryu (2024) — TSMOM Sharpe 1.51 + Moskowitz et al. (2012) vol targeting",
+                    "source": "Han, Kang & Ryu (2024) -- TSMOM Sharpe 1.51 + Moskowitz et al. (2012) vol targeting",
                 },
                 "timestamp": _now_iso(),
             })
@@ -349,7 +349,7 @@ def cointegrated_pairs(data: dict[str, pd.DataFrame]) -> list[dict]:
                     "beta": round(beta, 4),
                     "phi": round(phi, 4),
                     "target_z": 0.0,
-                    "source": "Springer (2024) — Cointegrated Crypto Pairs, 79-100% WR",
+                    "source": "Springer (2024) -- Cointegrated Crypto Pairs, 79-100% WR",
                 },
                 "timestamp": _now_iso(),
             })
@@ -395,7 +395,7 @@ def momentum_mean_rev_blend(data: dict[str, pd.DataFrame]) -> list[dict]:
             high = df["High"]
             low = df["Low"]
 
-            # ── Momentum Leg ──
+            # -- Momentum Leg --
             # Z-score of 7d return vs 28d return distribution
             ret_7d = (float(close.iloc[-1]) - float(close.iloc[-7])) / float(close.iloc[-7])
             returns_28d = close.pct_change(7).dropna().iloc[-28:]
@@ -411,7 +411,7 @@ def momentum_mean_rev_blend(data: dict[str, pd.DataFrame]) -> list[dict]:
             momentum_z = (ret_7d - ret_mean) / ret_std
             momentum_bullish = momentum_z > 1.0
 
-            # ── Mean Reversion Leg (BTC-neutral) ──
+            # -- Mean Reversion Leg (BTC-neutral) --
             # Regress altcoin returns on BTC returns
             alt_returns = close.pct_change().dropna()
 
@@ -440,7 +440,7 @@ def momentum_mean_rev_blend(data: dict[str, pd.DataFrame]) -> list[dict]:
             residual_z = (current_residual - res_mean) / res_std
             mean_rev_bullish = residual_z < -2.0  # Oversold residual → expect reversion up
 
-            # ── Blend: signal if at least one leg is bullish ──
+            # -- Blend: signal if at least one leg is bullish --
             # Stronger signal when both agree
             if not momentum_bullish and not mean_rev_bullish:
                 continue
@@ -492,7 +492,7 @@ def momentum_mean_rev_blend(data: dict[str, pd.DataFrame]) -> list[dict]:
                     "btc_beta": round(beta, 3),
                     "return_7d_pct": round(ret_7d * 100, 2),
                     "both_legs": both,
-                    "source": "Briplotnik (2024) — Blended Mom+MR Sharpe 1.71",
+                    "source": "Briplotnik (2024) -- Blended Mom+MR Sharpe 1.71",
                 },
                 "timestamp": _now_iso(),
             })
@@ -573,14 +573,14 @@ def oi_price_divergence(data: dict[str, pd.DataFrame]) -> list[dict]:
             if ls_data and len(ls_data) > 0:
                 ls_ratio = float(ls_data[-1]["longShortRatio"])
 
-            # We need OI trend — approximate using price-volume dynamics
+            # We need OI trend -- approximate using price-volume dynamics
             # High volume + price drop + OI expected to drop = liquidation exhaustion
             vol_r = volume_ratio(df["Volume"], 20)
             vr = float(vol_r.iloc[-1])
 
             rsi_val = float(rsi(close, 14).iloc[-1])
 
-            # ── Bullish Divergence: price falling but selling exhausted ──
+            # -- Bullish Divergence: price falling but selling exhausted --
             # Price down 3%+ over 3 days + volume spike (liquidation) + RSI oversold
             if price_chg < -0.03 and vr > 2.0 and rsi_val < 35:
                 entry, tp, sl = _atr_tp_sl(close, high, low, 3.5, 1.5)
@@ -619,12 +619,12 @@ def oi_price_divergence(data: dict[str, pd.DataFrame]) -> list[dict]:
                         "open_interest": current_oi,
                         "long_short_ratio": round(ls_ratio, 3) if ls_ratio else None,
                         "divergence_type": "bullish_exhaustion",
-                        "source": "Derivatives desk — OI Price Divergence, 60-70% accuracy",
+                        "source": "Derivatives desk -- OI Price Divergence, 60-70% accuracy",
                     },
                     "timestamp": _now_iso(),
                 })
 
-            # ── Bearish Divergence: price rising but on declining conviction ──
+            # -- Bearish Divergence: price rising but on declining conviction --
             # Price up 5%+ but volume declining + RSI overbought
             elif price_chg > 0.05 and vr < 0.7 and rsi_val > 72:
                 entry_p = float(close.iloc[-1])
@@ -664,7 +664,7 @@ def oi_price_divergence(data: dict[str, pd.DataFrame]) -> list[dict]:
                         "open_interest": current_oi,
                         "long_short_ratio": round(ls_ratio, 3) if ls_ratio else None,
                         "divergence_type": "bearish_unsupported",
-                        "source": "Derivatives desk — OI Price Divergence, 60-70% accuracy",
+                        "source": "Derivatives desk -- OI Price Divergence, 60-70% accuracy",
                     },
                     "timestamp": _now_iso(),
                 })
@@ -675,7 +675,7 @@ def oi_price_divergence(data: dict[str, pd.DataFrame]) -> list[dict]:
 
 
 # =========================================================================
-# Registry — all quant strategies
+# Registry -- all quant strategies
 # =========================================================================
 
 QUANT_STRATEGIES = {

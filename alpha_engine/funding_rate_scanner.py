@@ -1,5 +1,5 @@
 """
-funding_rate_scanner.py — Alpha Engine: Binance Funding Rate Scanner
+funding_rate_scanner.py -- Alpha Engine: Binance Funding Rate Scanner
 =====================================================================
 Scans real-time funding rates across major USDM perpetual futures pairs.
 Detects high-confidence BUY signals (negative funding = shorts paying longs).
@@ -124,7 +124,7 @@ def _classify_signal(funding_rate: float) -> tuple[str, float, str, float, float
         return (
             "BUY",
             0.85,
-            f"Extreme negative funding ({funding_rate*100:.4f}%/8h): shorts heavily paying longs — strong mean-reversion setup",
+            f"Extreme negative funding ({funding_rate*100:.4f}%/8h): shorts heavily paying longs -- strong mean-reversion setup",
             TP_EXTREME_PCT,
             SL_PCT,
         )
@@ -132,7 +132,7 @@ def _classify_signal(funding_rate: float) -> tuple[str, float, str, float, float
         return (
             "BUY",
             0.65,
-            f"Negative funding ({funding_rate*100:.4f}%/8h): shorts paying longs — bullish funding pressure",
+            f"Negative funding ({funding_rate*100:.4f}%/8h): shorts paying longs -- bullish funding pressure",
             TP_MODERATE_PCT,
             SL_PCT,
         )
@@ -140,7 +140,7 @@ def _classify_signal(funding_rate: float) -> tuple[str, float, str, float, float
         return (
             "CAUTION",
             0.70,
-            f"Extreme positive funding ({funding_rate*100:.4f}%/8h): longs overextended — risk of long squeeze",
+            f"Extreme positive funding ({funding_rate*100:.4f}%/8h): longs overextended -- risk of long squeeze",
             0.0,
             0.0,
         )
@@ -167,7 +167,7 @@ def run_scan(verbose: bool = True) -> list[dict]:
 
     if verbose:
         print("=" * 70)
-        print("  ALPHA ENGINE — Funding Rate Scanner")
+        print("  ALPHA ENGINE -- Funding Rate Scanner")
         print(f"  Scan time: {_est_now()}")
         print("=" * 70)
 
@@ -183,7 +183,7 @@ def run_scan(verbose: bool = True) -> list[dict]:
         fr_entry = _get_latest_funding_rate(symbol, session)
         if fr_entry is None:
             if verbose:
-                print(" [SKIP — no data]")
+                print(" [SKIP -- no data]")
             continue
 
         funding_rate = float(fr_entry["fundingRate"])
@@ -319,7 +319,7 @@ def backtest_funding_rates(
     """
     if verbose:
         print("=" * 70)
-        print(f"  BACKTEST — {symbol} | last {days}d | threshold {funding_threshold*100:.4f}%")
+        print(f"  BACKTEST -- {symbol} | last {days}d | threshold {funding_threshold*100:.4f}%")
         print("=" * 70)
 
     session = requests.Session()
@@ -518,7 +518,7 @@ def backtest_funding_rates(
 def _print_backtest_results(result: dict) -> None:
     """Pretty-print backtest summary."""
     print("\n" + "=" * 50)
-    print(f"  BACKTEST RESULTS — {result['symbol']}")
+    print(f"  BACKTEST RESULTS -- {result['symbol']}")
     print("=" * 50)
     print(f"  Period:         Last {result['days']} days")
     print(f"  Threshold:      {result['threshold_pct']:+.4f}%/8h")
@@ -552,7 +552,7 @@ if __name__ == "__main__":
     import argparse
 
     parser = argparse.ArgumentParser(
-        description="Alpha Engine — Funding Rate Scanner & Backtester"
+        description="Alpha Engine -- Funding Rate Scanner & Backtester"
     )
     parser.add_argument(
         "--backtest",

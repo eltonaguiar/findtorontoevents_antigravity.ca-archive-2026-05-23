@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Price Validator — Runs every 30 min to detect and fix invalid prices in active picks.
+Price Validator -- Runs every 30 min to detect and fix invalid prices in active picks.
 Checks: zero/negative entry, TP/SL on wrong side, negative TP/SL, extreme R:R ratios.
 Covers crypto, forex, and equity picks.
 """
@@ -54,7 +54,7 @@ def validate_pick(p):
     # 1. Zero or negative entry
     if entry <= 0:
         issues.append(f"entry_price={entry} (zero/negative)")
-        return False, issues, fixes  # Can't fix — remove pick
+        return False, issues, fixes  # Can't fix -- remove pick
 
     # 2. Negative TP
     if tp is not None and float(tp) < 0:
@@ -113,7 +113,7 @@ def run_validation():
     """Main validation logic."""
     now = datetime.now(timezone.utc)
     print("=" * 60)
-    print("  PRICE VALIDATOR — 30-Minute Check")
+    print("  PRICE VALIDATOR -- 30-Minute Check")
     print(f"  {now.strftime('%Y-%m-%d %H:%M:%S UTC')}")
     print("=" * 60)
 
@@ -188,7 +188,7 @@ def run_validation():
     print("=" * 60)
 
     if not modified:
-        print("\n  All picks valid — no changes needed.")
+        print("\n  All picks valid -- no changes needed.")
 
 
 if __name__ == "__main__":

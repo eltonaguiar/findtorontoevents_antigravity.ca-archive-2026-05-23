@@ -1,4 +1,4 @@
-"""Track Record Generator — creates honest, transparent performance reports.
+"""Track Record Generator -- creates honest, transparent performance reports.
 
 Outputs JSON with: overall P/L (no cherry-picking), per-strategy breakdown
 with p-values, win/loss streaks, drawdown history, monthly returns.

@@ -68,7 +68,7 @@ def fetch_cot_data_proxy() -> Optional[dict]:
     try:
         # Alternative: use tradingster.com COT data (public)
         url = "https://www.tradingster.com/cot/legacy-futures/099741"
-        # This is a web page, not API — skip for now
+        # This is a web page, not API -- skip for now
         return None
     except Exception:
         return None

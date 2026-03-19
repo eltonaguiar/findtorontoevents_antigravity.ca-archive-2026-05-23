@@ -1,5 +1,5 @@
 """
-Risk & Regime Validation — Criteria 4 & 5
+Risk & Regime Validation -- Criteria 4 & 5
 ==========================================
 Proves: Max DD <30%, Calmar >1.0, profitable in both regimes.
 
@@ -19,7 +19,7 @@ CLOSED_PICKS_PATH = os.path.join(DATA_DIR, "closed_picks.json")
 INITIAL_CAPITAL = 10_000.0
 
 
-# ── helpers ──────────────────────────────────────────────────────────────────
+# -- helpers ------------------------------------------------------------------
 
 def _load_closed_picks():
     """Load and return closed picks sorted by exit date (earliest first)."""
@@ -54,7 +54,7 @@ def _parse_extra(pick):
         return {}
 
 
-# ── Part 1: Risk metrics ────────────────────────────────────────────────────
+# -- Part 1: Risk metrics ----------------------------------------------------
 
 def build_equity_curve(picks):
     """Build equity curve from sequential trades, return (equity_values, daily_returns)."""
@@ -200,7 +200,7 @@ def compute_trade_stats(picks):
     }
 
 
-# ── Part 2: Regime classification ───────────────────────────────────────────
+# -- Part 2: Regime classification -------------------------------------------
 
 def classify_regime(pick):
     """Classify a trade's market regime at entry into bull/bear/choppy.
@@ -284,7 +284,7 @@ def regime_analysis(picks):
     return results
 
 
-# ── Part 3: Quality gate filter ─────────────────────────────────────────────
+# -- Part 3: Quality gate filter ---------------------------------------------
 
 def apply_quality_gates(picks):
     """Filter picks through the quality gates:
@@ -312,7 +312,7 @@ def apply_quality_gates(picks):
             if regime != "bear":
                 continue
 
-        # Gate 4: volume_ratio <= 5.0 (None passes — only reject extreme spikes)
+        # Gate 4: volume_ratio <= 5.0 (None passes -- only reject extreme spikes)
         vr = p.get("volume_ratio")
         if vr is not None and _safe_float(vr, 0.0) > 5.0:
             continue
@@ -321,7 +321,7 @@ def apply_quality_gates(picks):
     return filtered
 
 
-# ── Part 4: Direction analysis ───────────────────────────────────────────────
+# -- Part 4: Direction analysis -----------------------------------------------
 
 def direction_analysis(picks):
     """Split by BUY vs SELL, compute stats and P/L contribution."""
@@ -351,7 +351,7 @@ def direction_analysis(picks):
     }
 
 
-# ── Estimate calendar days span ─────────────────────────────────────────────
+# -- Estimate calendar days span ---------------------------------------------
 
 def _estimate_days_span(picks):
     """Estimate the number of calendar days the picks span."""
@@ -369,7 +369,7 @@ def _estimate_days_span(picks):
     return max((max(dates) - min(dates)).days, 1)
 
 
-# ── Report printer ───────────────────────────────────────────────────────────
+# -- Report printer -----------------------------------------------------------
 
 def _pass_fail(condition):
     return "PASS" if condition else "FAIL"
@@ -384,7 +384,7 @@ def print_report():
 
     print(f"\nLoaded {len(picks)} closed picks from {CLOSED_PICKS_PATH}\n")
 
-    # ── Part 1: Risk Metrics ─────────────────────────────────────────────
+    # -- Part 1: Risk Metrics ---------------------------------------------
     curve = build_equity_curve(picks)
     daily_ret = compute_daily_returns(curve)
     max_dd = compute_max_drawdown(curve)
@@ -419,7 +419,7 @@ def print_report():
     c4_pass = max_dd < 30 and calmar > 1.0
     print(f"\n  >>> CRITERION 4 OVERALL: [{_pass_fail(c4_pass)}]")
 
-    # ── Part 2: Regime Analysis ──────────────────────────────────────────
+    # -- Part 2: Regime Analysis ------------------------------------------
     print(f"\nCRITERION 5: Regime Analysis")
     print("-" * 40)
 
@@ -444,7 +444,7 @@ def print_report():
     print(f"  Positive expectancy in bear?  [{_pass_fail(bear_ok)}]")
     print(f"  >>> CRITERION 5 OVERALL: [{_pass_fail(both_ok)}]")
 
-    # ── Part 3: Post-Gate Projection ─────────────────────────────────────
+    # -- Part 3: Post-Gate Projection -------------------------------------
     print(f"\nPOST-QUALITY-GATE PROJECTION")
     print("-" * 40)
 
@@ -493,7 +493,7 @@ def print_report():
     else:
         print("  WARNING: No picks survived the quality gates!")
 
-    # ── Part 4: Direction Analysis ───────────────────────────────────────
+    # -- Part 4: Direction Analysis ---------------------------------------
     print(f"\nDIRECTION ANALYSIS")
     print("-" * 40)
 

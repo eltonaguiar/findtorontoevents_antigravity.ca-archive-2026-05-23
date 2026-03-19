@@ -1,5 +1,5 @@
 """
-Backtest-to-ML Bridge — Convert backtest results into ML training data.
+Backtest-to-ML Bridge -- Convert backtest results into ML training data.
 =======================================================================
 Converts 55,000+ backtest entries from incubator/backtest_results/ into
 pseudo-closed-picks compatible with the Alpha Engine ML Ranker.
@@ -8,11 +8,11 @@ Backtest data gets 0.3x weight (lower trust due to possible look-ahead bias).
 Live picks keep 1.0 weight. Backtest ratio is capped at 3:1 vs live picks.
 
 Supports these backtest file formats:
-  1. real_data_directional_*.json — daily_pnl per strategy (individual day trades)
-  2. vectorized_backtest_results.json — per-symbol per-strategy summary stats
-  3. real_data_sweep_*.json / google_antigravity_*.json — strategy-level summaries
-  4. shortterm_battle_*.json / codex10_*.json / cursor_ai_*.json — strategy summaries
-  5. forward_matches_*.json — strategy match counts (limited, used for metadata)
+  1. real_data_directional_*.json -- daily_pnl per strategy (individual day trades)
+  2. vectorized_backtest_results.json -- per-symbol per-strategy summary stats
+  3. real_data_sweep_*.json / google_antigravity_*.json -- strategy-level summaries
+  4. shortterm_battle_*.json / codex10_*.json / cursor_ai_*.json -- strategy summaries
+  5. forward_matches_*.json -- strategy match counts (limited, used for metadata)
 
 Priority: files with daily_pnl trade-level data > summary-level files.
 """
@@ -172,7 +172,7 @@ def _make_closed_pick(
 def _parse_daily_pnl_files(backtest_dir: Path) -> list[dict]:
     """Parse real_data_directional_*.json files which have daily_pnl per strategy.
 
-    These are the richest source — each daily_pnl entry represents actual
+    These are the richest source -- each daily_pnl entry represents actual
     simulated trades with date, pnl_pct, wins, and losses.
     """
     picks = []
@@ -270,7 +270,7 @@ def _parse_daily_pnl_files(backtest_dir: Path) -> list[dict]:
 
 
 def _parse_vectorized_backtest(backtest_dir: Path) -> list[dict]:
-    """Parse vectorized_backtest_results.json — per-symbol per-strategy stats.
+    """Parse vectorized_backtest_results.json -- per-symbol per-strategy stats.
 
     These have summary-level data (total_trades, win_rate, avg_pnl_pct) but
     no individual trades. We synthesize pseudo-trades from the aggregates.
@@ -330,7 +330,7 @@ def _parse_vectorized_backtest(backtest_dir: Path) -> list[dict]:
                 win_pnl = min(win_pnl, 15.0)
                 loss_pnl = max(loss_pnl, -15.0)
 
-                # Sample a subset — don't create thousands from a single summary
+                # Sample a subset -- don't create thousands from a single summary
                 sample_wins = min(n_wins, 10)
                 sample_losses = min(n_losses, 10)
 
@@ -359,7 +359,7 @@ def _parse_vectorized_backtest(backtest_dir: Path) -> list[dict]:
 
 def _parse_sweep_files(backtest_dir: Path) -> list[dict]:
     """Parse real_data_sweep_*.json, google_antigravity_*.json, codex10_*.json,
-    cursor_ai_*.json, shortterm_battle_*.json — strategy-level summaries.
+    cursor_ai_*.json, shortterm_battle_*.json -- strategy-level summaries.
 
     These only have aggregate stats per strategy. We synthesize a small number
     of pseudo-trades from each strategy's summary.
@@ -627,7 +627,7 @@ def save_augmented_training_data(
 
 if __name__ == "__main__":
     print("=" * 60)
-    print("  Backtest-to-ML Bridge — Alpha Engine")
+    print("  Backtest-to-ML Bridge -- Alpha Engine")
     print("=" * 60)
     summary = save_augmented_training_data()
     print("\nDone.")

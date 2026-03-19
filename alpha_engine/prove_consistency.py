@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-CONSISTENCY PROOF — Multi-Session Win Rate Tracker
+CONSISTENCY PROOF -- Multi-Session Win Rate Tracker
 ====================================================
 Runs N sessions of the forex momentum strategy back-to-back,
 each with fresh data, and tracks cumulative statistics.
@@ -47,7 +47,7 @@ FOREX_PAIRS = {
 }
 
 
-# ── Indicators ─────────────────────────────────────────────────────────────────
+# -- Indicators -----------------------------------------------------------------
 def ema(s, n): return s.ewm(span=n, adjust=False).mean()
 
 def rsi(s, n=14):
@@ -70,7 +70,7 @@ def macd_hist(s):
     return float(ml - sig)
 
 
-# ── Fetch ───────────────────────────────────────────────────────────────────────
+# -- Fetch -----------------------------------------------------------------------
 def fetch_data(symbols, interval="5m", period="2d"):
     syms = " ".join(symbols)
     try:
@@ -119,7 +119,7 @@ def fetch_prices(symbols):
     return cur, hi, lo
 
 
-# ── Strategies ─────────────────────────────────────────────────────────────────
+# -- Strategies -----------------------------------------------------------------
 def sig_macd(sym, df, direction):
     if len(df) < 30: return None
     close = df["Close"]
@@ -177,7 +177,7 @@ STRAT_FNS = [sig_macd, sig_ema, sig_session]
 STRAT_NAMES = ["macd_momentum", "ema_crossover", "session_breakout"]
 
 
-# ── Single Session ──────────────────────────────────────────────────────────────
+# -- Single Session --------------------------------------------------------------
 def run_session(session_num: int) -> dict:
     """Generate picks, wait 5m, check results."""
     est_now = datetime.now(EST).strftime("%Y-%m-%d %H:%M:%S %Z")
@@ -284,7 +284,7 @@ def run_session(session_num: int) -> dict:
     }
 
 
-# ── Statistical Proof ───────────────────────────────────────────────────────────
+# -- Statistical Proof -----------------------------------------------------------
 def binomial_pvalue(wins: int, n: int, p0: float = 0.5) -> float:
     """One-sided binomial test: P(X >= wins | p=p0)."""
     if n == 0: return 1.0
@@ -303,7 +303,7 @@ def print_proof_report(history: list):
     sessions_no_signal = sum(1 for s in history if s["status"]=="NO_SIGNALS")
 
     print(f"\n{'='*70}")
-    print(f"  CONSISTENCY PROOF REPORT — {len(history)} sessions run")
+    print(f"  CONSISTENCY PROOF REPORT -- {len(history)} sessions run")
     print(f"{'='*70}")
     print(f"  Sessions complete  : {sessions_complete}")
     print(f"  Sessions no-signal : {sessions_no_signal}")
@@ -366,7 +366,7 @@ def print_proof_report(history: list):
     print(f"{'='*70}")
 
 
-# ── Main ────────────────────────────────────────────────────────────────────────
+# -- Main ------------------------------------------------------------------------
 def load_history():
     if PROOF_FILE.exists():
         with open(PROOF_FILE) as f:
@@ -400,7 +400,7 @@ if __name__ == "__main__":
             delay_sec = int(args[i+1])
 
     print(f"\n{'='*70}")
-    print(f"  CONSISTENCY PROOF — Running {n_sessions} sessions")
+    print(f"  CONSISTENCY PROOF -- Running {n_sessions} sessions")
     print(f"  Each session: generate picks → wait 5min → check results")
     print(f"  Goal: prove WR > 50% is statistically significant (p < 0.05)")
     print(f"  A one-hit wonder will FAIL after session 2 or 3.")

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-WINNING CHALLENGE v2 — EST Timestamps + Proven Forex Strategies
+WINNING CHALLENGE v2 -- EST Timestamps + Proven Forex Strategies
 ================================================================
 Lessons from v1 (14 min in):
   - Forex: 100% WR, +$1.95 (WINNER)
@@ -32,13 +32,13 @@ import numpy as np
 import pandas as pd
 import yfinance as yf
 
-# ── Paths ──────────────────────────────────────────────────────────────────────
+# -- Paths ----------------------------------------------------------------------
 BASE = Path(__file__).resolve().parent
 DATA_DIR = BASE / "data"
 CHALLENGE_FILE = DATA_DIR / "winning_challenge_v2.json"
 HISTORY_FILE   = DATA_DIR / "winning_challenge_history.json"
 
-# ── Timezones ──────────────────────────────────────────────────────────────────
+# -- Timezones ------------------------------------------------------------------
 UTC = timezone.utc
 EST = ZoneInfo("America/New_York")
 
@@ -54,7 +54,7 @@ def to_est(utc_iso: str) -> str:
     dt = datetime.fromisoformat(utc_iso.replace("Z", "+00:00"))
     return dt.astimezone(EST).strftime("%Y-%m-%d %H:%M:%S %Z")
 
-# ── Forex Universe ─────────────────────────────────────────────────────────────
+# -- Forex Universe -------------------------------------------------------------
 FOREX_PAIRS = {
     "AUDUSD=X": "SELL",   # Risk-off: USD strengthening = AUD weak
     "NZDUSD=X": "SELL",   # Risk-off: NZD weak
@@ -66,7 +66,7 @@ FOREX_PAIRS = {
 
 POSITION_SIZE = 2000  # USD per trade (for P&L calc)
 
-# ── Data Fetching ──────────────────────────────────────────────────────────────
+# -- Data Fetching --------------------------------------------------------------
 def fetch_intraday(symbols: list, interval: str = "5m", period: str = "2d") -> dict:
     """Fetch intraday OHLCV data for signal generation."""
     syms = " ".join(symbols)
@@ -117,7 +117,7 @@ def fetch_current_prices(symbols: list) -> tuple[dict, dict, dict]:
             continue
     return current, highs, lows
 
-# ── Indicators ─────────────────────────────────────────────────────────────────
+# -- Indicators -----------------------------------------------------------------
 def ema(series: pd.Series, n: int) -> pd.Series:
     return series.ewm(span=n, adjust=False).mean()
 
@@ -142,7 +142,7 @@ def macd_hist(series: pd.Series) -> float:
         ema(series, 12).values - ema(series, 26).values), 9).iloc[-1]
     return float(macd_line - signal_line)
 
-# ── Strategies ─────────────────────────────────────────────────────────────────
+# -- Strategies -----------------------------------------------------------------
 
 def strategy_macd_momentum(sym: str, df: pd.DataFrame, direction: str) -> dict | None:
     """
@@ -297,13 +297,13 @@ def strategy_session_breakout(sym: str, df: pd.DataFrame, direction: str) -> dic
 STRATEGIES = [strategy_macd_momentum, strategy_ema_momentum, strategy_session_breakout]
 
 
-# ── Generate ───────────────────────────────────────────────────────────────────
+# -- Generate -------------------------------------------------------------------
 def generate_picks():
     est_now = now_est()
     utc_iso = now_utc_iso()
 
     print("\n" + "=" * 80)
-    print("  WINNING CHALLENGE v2 — FOREX FOCUSED")
+    print("  WINNING CHALLENGE v2 -- FOREX FOCUSED")
     print(f"  Entry time (EST): {est_now}")
     print(f"  Entry time (UTC): {datetime.now(UTC).strftime('%Y-%m-%d %H:%M:%S UTC')}")
     print("=" * 80)
@@ -370,7 +370,7 @@ def generate_picks():
 
     # Print final table
     print("\n" + "=" * 80)
-    print("  PICKS — EST TIMESTAMPS CONFIRMED")
+    print("  PICKS -- EST TIMESTAMPS CONFIRMED")
     print("=" * 80)
     print(f"  {'Dir':>4s} {'Symbol':>10s} {'Entry (EST)':>22s} {'Entry $':>12s} "
           f"{'TP':>12s} {'SL':>12s} {'R:R':>4s} {'Strategy':>28s}")
@@ -386,7 +386,7 @@ def generate_picks():
     return challenge
 
 
-# ── Check ──────────────────────────────────────────────────────────────────────
+# -- Check ----------------------------------------------------------------------
 def check_picks():
     if not CHALLENGE_FILE.exists():
         print("No challenge running. Run 'generate' first.")
@@ -410,7 +410,7 @@ def check_picks():
     check_utc = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
 
     print("\n" + "=" * 80)
-    print("  WINNING CHALLENGE v2 — LIVE RESULTS")
+    print("  WINNING CHALLENGE v2 -- LIVE RESULTS")
     print(f"  Check time (EST): {check_est}")
     print(f"  Check time (UTC): {check_utc}")
     print(f"  Entry time (EST): {start_est}")
@@ -422,7 +422,7 @@ def check_picks():
     current, highs, lows = fetch_current_prices(unique_syms)
     print(f"  Got prices for {len(current)}/{len(unique_syms)} pairs")
 
-    # Score picks — only use high/low range for picks > 5 min old
+    # Score picks -- only use high/low range for picks > 5 min old
     # (avoids false TP_HIT from pre-entry historical range data)
     now_ts = datetime.now(UTC)
     results = []
@@ -501,7 +501,7 @@ def check_picks():
     scores.sort(key=lambda x: x["total_pnl_dollar"], reverse=True)
 
     # Print leaderboard
-    print(f"\n  LEADERBOARD ({elapsed_min:.0f} min elapsed) — Check: {check_est}")
+    print(f"\n  LEADERBOARD ({elapsed_min:.0f} min elapsed) -- Check: {check_est}")
     print(f"  {'#':>3} {'Strategy':>30} {'N':>3} {'W':>3} {'L':>3} "
           f"{'TP':>3} {'SL':>3} {'Avg%':>7} {'P&L $':>9}")
     print(f"  {'-'*3} {'-'*30} {'-'*3} {'-'*3} {'-'*3} {'-'*3} {'-'*3} {'-'*7} {'-'*9}")
@@ -558,7 +558,7 @@ def check_picks():
     return scores
 
 
-# ── History ────────────────────────────────────────────────────────────────────
+# -- History --------------------------------------------------------------------
 def show_history():
     """Show win rates across all runs."""
     history = []
@@ -587,7 +587,7 @@ def show_history():
               f"{h.get('final_wr',0):>5.1f}% ${h.get('final_pnl',0):>+8.2f}")
 
 
-# ── Main ───────────────────────────────────────────────────────────────────────
+# -- Main -----------------------------------------------------------------------
 if __name__ == "__main__":
     mode = sys.argv[1].lower() if len(sys.argv) > 1 else "check"
 

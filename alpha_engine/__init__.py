@@ -17,7 +17,7 @@ Modules:
 __version__ = "1.0.0"
 __author__ = "Alpha Architect"
 
-# Lazy imports — these pull in heavy dependencies (numpy, data_providers, etc.)
+# Lazy imports -- these pull in heavy dependencies (numpy, data_providers, etc.)
 # that lightweight CI scripts (momentum_catcher, hindsight_learner, etc.) don't need.
 # Importing them eagerly causes "No module named numpy" in workflows that only
 # install requests.  Wrap each in try/except so the package stays importable

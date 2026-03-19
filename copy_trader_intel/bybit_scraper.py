@@ -38,7 +38,7 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-# ── API Mirrors (failover chain per project rules) ──
+# -- API Mirrors (failover chain per project rules) --
 BYBIT_API_MIRRORS = [
     "https://api2.bybitglobal.com",
     "https://api2.bybit.com",
@@ -106,7 +106,7 @@ HEADERS = {
 COOKIE_JAR = str(Path(tempfile.gettempdir()) / "bybit_cookies.txt")
 
 
-# ── HTTP Client Strategy ──
+# -- HTTP Client Strategy --
 # Strategy 1: curl_cffi (best TLS fingerprinting)
 # Strategy 2: subprocess curl with cookie jar
 # Strategy 3: requests with cloudscraper
@@ -453,7 +453,7 @@ def position_to_pick(position: dict, trader: dict, metrics: dict) -> dict:
     side = position.get("side", "")
     direction = "LONG" if side == "Buy" else "SHORT"
 
-    # Entry price — prefer positionEntryPrice (avg for full position)
+    # Entry price -- prefer positionEntryPrice (avg for full position)
     try:
         entry_price = float(
             position.get("positionEntryPrice", position.get("entryPrice", 0))

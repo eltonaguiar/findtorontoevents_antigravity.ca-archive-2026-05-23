@@ -276,7 +276,7 @@ class PositionSizer:
             "regime_multiplier": multiplier,
         }
 
-    # ── Portfolio-Level Kelly Sizing (v1.2) ─────────────────────────
+    # -- Portfolio-Level Kelly Sizing (v1.2) -------------------------
     @staticmethod
     def kelly_fraction(
         win_rate: float,
@@ -329,7 +329,7 @@ class PositionSizer:
         """
         Compute per-symbol Value at Risk (VaR) and Conditional VaR (CVaR).
 
-        Uses historical simulation — no distributional assumptions.
+        Uses historical simulation -- no distributional assumptions.
 
         Parameters
         ----------
@@ -344,7 +344,7 @@ class PositionSizer:
         -------
         dict with:
           - var: VaR as a positive number (max expected loss)
-          - cvar: CVaR (expected shortfall — avg loss beyond VaR)
+          - cvar: CVaR (expected shortfall -- avg loss beyond VaR)
           - worst: Worst historical return
           - n_obs: Number of observations used
         """

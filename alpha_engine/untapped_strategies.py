@@ -366,7 +366,7 @@ def max_pain_gravitational(data: dict[str, pd.DataFrame],
     """Trade crypto price convergence toward options max pain near expiry."""
     signals: list[dict] = []
     # BTC/ETH ONLY: Deribit options API only supports BTC and ETH currencies.
-    # SOL options exist but with thin liquidity — max pain less meaningful.
+    # SOL options exist but with thin liquidity -- max pain less meaningful.
     target_map = {"BTC-USD": "BTC", "ETH-USD": "ETH"}
 
     now = datetime.now(timezone.utc)
@@ -519,7 +519,7 @@ def put_call_ratio_contrarian(data: dict[str, pd.DataFrame],
     """Contrarian signals from PCR proxy extremes (VIX for equities, F&G for crypto)."""
     signals: list[dict] = []
 
-    # ── Equities: VIX-based PCR proxy ──────────────────────────────
+    # -- Equities: VIX-based PCR proxy ------------------------------
     # Use ^VIX data if available, otherwise estimate from SPY realized vol
     equity_targets = ["SPY", "QQQ"]
     vix_level: Optional[float] = None
@@ -583,8 +583,8 @@ def put_call_ratio_contrarian(data: dict[str, pd.DataFrame],
             except Exception:
                 continue
 
-    # ── Crypto: Fear & Greed as PCR proxy ──────────────────────────
-    # F&G is market-wide — contrarian signal applies to all liquid crypto
+    # -- Crypto: Fear & Greed as PCR proxy --------------------------
+    # F&G is market-wide -- contrarian signal applies to all liquid crypto
     crypto_targets = ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
                       "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD"]
 
@@ -739,7 +739,7 @@ def google_trends_contrarian(data: dict[str, pd.DataFrame],
     return signals
 
 
-# ── Registry ────────────────────────────────────────────────────────────
+# -- Registry ------------------------------------------------------------
 
 
 # =====================================================================
@@ -1308,6 +1308,6 @@ UNTAPPED_STRATEGIES = {
     "turn_of_month_enhanced": turn_of_month_enhanced,        # 57.1% WR, Sharpe 3.15, 49 trades
     "vix_term_structure_signal": vix_term_structure_signal,  # 83.3% WR, Sharpe 14.79
     # Needs more tuning (disabled for now):
-    # "hurst_exponent_pairs": hurst_exponent_pairs,          # 0 trades — z>2 + Hurst<0.45 too strict
-    # "copper_gold_btc_cycle": copper_gold_btc_cycle,        # 42.9% WR, negative PnL — DISABLED
+    # "hurst_exponent_pairs": hurst_exponent_pairs,          # 0 trades -- z>2 + Hurst<0.45 too strict
+    # "copper_gold_btc_cycle": copper_gold_btc_cycle,        # 42.9% WR, negative PnL -- DISABLED
 }

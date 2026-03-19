@@ -1,14 +1,14 @@
 """
-ALPHA_ENGINE — CryptoPanic News Sentiment + Fear & Greed Index
+ALPHA_ENGINE -- CryptoPanic News Sentiment + Fear & Greed Index
 ================================================================
 Two complementary sentiment data sources combined into trading signals:
 
 1. CryptoPanic (Developer plan: 100 req/month, 24h delay, 20 items)
    - News sentiment with PanicScore (proprietary attention metric)
    - Filters: by coin, sentiment (bullish/bearish/important)
-   - Cache: 8 hours minimum (conserves quota — ~3 req/day max)
+   - Cache: 8 hours minimum (conserves quota -- ~3 req/day max)
 
-2. Fear & Greed Index (alternative.me — free, unlimited)
+2. Fear & Greed Index (alternative.me -- free, unlimited)
    - 0-100 scale: 0=Extreme Fear, 100=Extreme Greed
    - Historically: F&G ≤ 10 → strong buy zone (Nasdaq backtest: 14.6% annual)
    - F&G ≥ 90 → distribution zone (mean reversion incoming)
@@ -514,7 +514,7 @@ try:
     import pandas as pd
 except ImportError:
     pd = None
-    logger.warning("pandas not available — cryptopanic strategies will use fallback ATR")
+    logger.warning("pandas not available -- cryptopanic strategies will use fallback ATR")
 
 
 # ---------------------------------------------------------------------------

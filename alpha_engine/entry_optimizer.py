@@ -25,7 +25,7 @@ from typing import Optional
 
 logger = logging.getLogger(__name__)
 
-# ── API endpoints with 3+ fallback chain (per MEMORY.md rule) ────────
+# -- API endpoints with 3+ fallback chain (per MEMORY.md rule) --------
 
 _BINANCE_KLINE_BASES = [
     "https://api.binance.com/api/v3/klines",
@@ -45,7 +45,7 @@ _CG_ID_MAP = {
 }
 
 
-# ── Data fetching ─────────────────────────────────────────────────────
+# -- Data fetching -----------------------------------------------------
 
 def _fetch_json(url: str, timeout: int = 10) -> Optional[list | dict]:
     """Fetch JSON with basic error handling."""
@@ -87,7 +87,7 @@ def _fetch_short_klines(symbol: str, interval: str = "15m", limit: int = 16) -> 
     return None
 
 
-# ── Task 1: Entry Quality Labels for Training ────────────────────────
+# -- Task 1: Entry Quality Labels for Training ------------------------
 
 def compute_entry_quality(closed_pick: dict) -> dict:
     """For a closed trade, compute how good the entry was.
@@ -237,7 +237,7 @@ def compute_optimal_sl_from_winners(closed_picks: list[dict],
     return result
 
 
-# ── Task 1c: Real-Time Entry Timing Score ─────────────────────────────
+# -- Task 1c: Real-Time Entry Timing Score -----------------------------
 
 def compute_entry_timing_score(symbol: str, data: Optional[dict] = None,
                                 signal: Optional[dict] = None) -> float:
@@ -395,7 +395,7 @@ def compute_entry_timing_score(symbol: str, data: Optional[dict] = None,
     return round(max(0.0, min(1.0, timing_score)), 3)
 
 
-# ── Helper: Simple RSI calculation ────────────────────────────────────
+# -- Helper: Simple RSI calculation ------------------------------------
 
 def _compute_rsi(closes: list, period: int = 5) -> float:
     """Compute RSI from a list of close prices. Returns 0-100."""
@@ -425,7 +425,7 @@ def _compute_rsi(closes: list, period: int = 5) -> float:
     return 100.0 - (100.0 / (1.0 + rs))
 
 
-# ── Helper: VWAP calculation ─────────────────────────────────────────
+# -- Helper: VWAP calculation -----------------------------------------
 
 def _compute_vwap(closes: list, volumes: list) -> float:
     """Compute Volume-Weighted Average Price from closes and volumes."""
@@ -443,7 +443,7 @@ def _compute_vwap(closes: list, volumes: list) -> float:
     return cum_pv / cum_vol
 
 
-# ── Task 2: Regime Interaction Features ───────────────────────────────
+# -- Task 2: Regime Interaction Features -------------------------------
 
 def compute_regime_interactions(features_dict: dict, regime: int) -> dict:
     """Create interaction features between regime and base signals.
@@ -485,7 +485,7 @@ def compute_regime_interactions(features_dict: dict, regime: int) -> dict:
     return interactions
 
 
-# ── Standalone test ───────────────────────────────────────────────────
+# -- Standalone test ---------------------------------------------------
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")

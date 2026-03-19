@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Live Forward Test Scanner — Generates picks from proven strategies
+Live Forward Test Scanner -- Generates picks from proven strategies
 and tracks them against live market data.
 
 Runs against crypto (24/7 open). Forex/futures added when markets open.

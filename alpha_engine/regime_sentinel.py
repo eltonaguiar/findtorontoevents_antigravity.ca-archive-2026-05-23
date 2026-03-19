@@ -1,20 +1,20 @@
 """
-ALPHA_ENGINE — Regime Sentinel: 4-State On-Chain Cycle Classifier
+ALPHA_ENGINE -- Regime Sentinel: 4-State On-Chain Cycle Classifier
 ==================================================================
 Transforms the generic 5-state regime into a proper crypto cycle
 state machine based on on-chain fundamentals:
 
-  ACCUMULATION — MVRV<1.0, F&G<25, funding negative  → LONG bias, 2% risk
-  MARKUP       — MVRV 1.0-4.0, F&G 25-60, mild funding → LONG, 1.5% risk
-  DISTRIBUTION — MVRV 4.0-7.0, F&G 60-80, high funding → reduce size, tighten
-  MARKDOWN     — MVRV>7.0 or fast decline, F&G>80      → SHORT bias or CASH
+  ACCUMULATION -- MVRV<1.0, F&G<25, funding negative  → LONG bias, 2% risk
+  MARKUP       -- MVRV 1.0-4.0, F&G 25-60, mild funding → LONG, 1.5% risk
+  DISTRIBUTION -- MVRV 4.0-7.0, F&G 60-80, high funding → reduce size, tighten
+  MARKDOWN     -- MVRV>7.0 or fast decline, F&G>80      → SHORT bias or CASH
 
 Data sources (all free, no new API keys):
   - MVRV proxy: price / 200d SMA ratio (already in onchain_strategies)
   - Fear & Greed: alternative.me (already in cryptopanic_feargreed)
   - Funding rate: Binance public fapi (already in enhanced_data_feeds)
 
-Reference: Google AG review recommendation — "lowest effort, highest impact".
+Reference: Google AG review recommendation -- "lowest effort, highest impact".
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ from typing import Optional
 
 logger = logging.getLogger(__name__)
 
-# ── Data fetchers (lightweight, reuse existing patterns) ─────────────
+# -- Data fetchers (lightweight, reuse existing patterns) -------------
 
 _BINANCE_FAPI_BASES = [
     "https://fapi.binance.com",
@@ -95,7 +95,7 @@ def fetch_funding_rate() -> float:
     return 0.0
 
 
-# ── 4-State Classifier ──────────────────────────────────────────────
+# -- 4-State Classifier ----------------------------------------------
 
 REGIMES = ("ACCUMULATION", "MARKUP", "DISTRIBUTION", "MARKDOWN")
 
@@ -247,7 +247,7 @@ def classify_regime(
     }
 
 
-# ── Public API (for scanner.py integration) ─────────────────────────
+# -- Public API (for scanner.py integration) -------------------------
 
 def get_regime_sentinel(btc_prices: Optional[list[float]] = None) -> dict:
     """
@@ -260,13 +260,13 @@ def get_regime_sentinel(btc_prices: Optional[list[float]] = None) -> dict:
     return classify_regime(mvrv, fng, funding)
 
 
-# ── CLI ──────────────────────────────────────────────────────────────
+# -- CLI --------------------------------------------------------------
 
 if __name__ == "__main__":
     import sys
     result = get_regime_sentinel()
     print("=" * 60)
-    print("  REGIME SENTINEL — 4-State On-Chain Cycle Classifier")
+    print("  REGIME SENTINEL -- 4-State On-Chain Cycle Classifier")
     print("=" * 60)
     print(f"  Regime:          {result['regime']}")
     print(f"  Confidence:      {result['confidence']:.0%}")

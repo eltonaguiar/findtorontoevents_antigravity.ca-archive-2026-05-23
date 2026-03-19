@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-ALPHA ENGINE — ONE-HIT WONDER DETECTOR
+ALPHA ENGINE -- ONE-HIT WONDER DETECTOR
 =========================================
 For each strategy claiming to be a "winner", run it across
 hundreds of historical bars and simulate every trade.
@@ -12,7 +12,7 @@ A strategy is PROVEN only if:
   - P-value < 0.05 vs random (binomial test)
   - Consistent across multiple symbols (not just one)
 
-Otherwise: ONE-HIT WONDER — DEMOTED.
+Otherwise: ONE-HIT WONDER -- DEMOTED.
 """
 
 import sys
@@ -27,7 +27,7 @@ from scipy import stats
 
 EST = timezone(timedelta(hours=-5))
 
-# Strategies to test — import from challenge_v3
+# Strategies to test -- import from challenge_v3
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from challenge_v3 import (
     strat_ema_rsi_momentum, strat_rsi_divergence, strat_triple_ema_trend,
@@ -49,7 +49,7 @@ STRATEGIES = {
 
 # Test across multiple timeframes
 TIMEFRAMES = {
-    "1h":  {"interval": "1h",  "period": "3mo"},   # ~90 days of 1h bars — best data/speed tradeoff
+    "1h":  {"interval": "1h",  "period": "3mo"},   # ~90 days of 1h bars -- best data/speed tradeoff
 }
 
 def simulate_trade(entry, tp, sl, signal_type, future_bars):
@@ -70,7 +70,7 @@ def simulate_trade(entry, tp, sl, signal_type, future_bars):
             if sl and high >= sl:
                 return ((entry - sl) / entry) * 100, "SL_HIT", i + 1
 
-    # Time expiry — use last close
+    # Time expiry -- use last close
     last_close = float(future_bars["Close"].iloc[-1]) if len(future_bars) > 0 else entry
     if signal_type == "BUY":
         return ((last_close - entry) / entry) * 100, "EXPIRED", len(future_bars)
@@ -163,7 +163,7 @@ def analyze_trades(trades, strat_name):
     else:
         t_p = 1.0
 
-    # Sharpe (annualized, assuming 252 trading days/year — standard convention)
+    # Sharpe (annualized, assuming 252 trading days/year -- standard convention)
     sharpe = (avg_pnl / std_pnl) * np.sqrt(252) if std_pnl > 0 else 0
 
     # By outcome
@@ -196,7 +196,7 @@ def analyze_trades(trades, strat_name):
     elif is_promising:
         verdict = "PROMISING (needs more data)"
     elif is_one_hit:
-        verdict = "ONE-HIT WONDER — DEMOTED"
+        verdict = "ONE-HIT WONDER -- DEMOTED"
     else:
         verdict = "INCONCLUSIVE"
 
@@ -292,7 +292,7 @@ def main():
                     print(f"    {sym}: {len(trades)} trades, {wins}W/{len(trades)-wins}L")
 
             if not all_trades:
-                print(f"    No trades generated — strategy too selective or data too short")
+                print(f"    No trades generated -- strategy too selective or data too short")
                 continue
 
             result = analyze_trades(all_trades, f"{strat_name}|{tf_name}")
@@ -321,7 +321,7 @@ def main():
 
     # Final summary
     print(f"\n\n{'='*80}")
-    print(f"  FINAL VERDICT — ALL STRATEGIES")
+    print(f"  FINAL VERDICT -- ALL STRATEGIES")
     print(f"{'='*80}")
 
     proven = [r for r in all_results if "PROVEN" in r["verdict"]]
@@ -346,7 +346,7 @@ def main():
                   f"WR={r['win_rate']:.1f}% ({r['total_trades']} trades)")
 
     if demoted:
-        print(f"\n  ONE-HIT WONDERS — DEMOTED ({len(demoted)}):")
+        print(f"\n  ONE-HIT WONDERS -- DEMOTED ({len(demoted)}):")
         for r in sorted(demoted, key=lambda x: x["total_trades"]):
             print(f"    {r['strategy']:>30s}: {r['total_trades']} trades, "
                   f"PF={r['profit_factor']:.2f} WR={r['win_rate']:.1f}%")

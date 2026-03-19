@@ -6,18 +6,18 @@ Tracks top traders on dYdX v4 via the public Indexer REST API.
 dYdX v4 runs on a Cosmos app-chain; the Indexer provides a REST API
 that mirrors on-chain state without needing an API key.
 
-NO API KEY NEEDED — dYdX Indexer API is fully public and free.
+NO API KEY NEEDED -- dYdX Indexer API is fully public and free.
 
 Indexer Base URL: https://indexer.dydx.trade/v4
 Docs:            https://docs.dydx.exchange/api_integration-indexer/indexer_api
 
 Key Endpoints:
-  - GET /v4/addresses/{address}                                    — Subaccounts for address
-  - GET /v4/addresses/{address}/subaccountNumber/{n}               — Subaccount details
-  - GET /v4/perpetualPositions?address=X&subaccountNumber=0        — Open perp positions
-  - GET /v4/fills?address=X&subaccountNumber=0                     — Trade fills/history
-  - GET /v4/historical-pnl?address=X&subaccountNumber=0            — PnL ticks
-  - GET /v4/perpetualMarkets                                       — All available markets
+  - GET /v4/addresses/{address}                                    -- Subaccounts for address
+  - GET /v4/addresses/{address}/subaccountNumber/{n}               -- Subaccount details
+  - GET /v4/perpetualPositions?address=X&subaccountNumber=0        -- Open perp positions
+  - GET /v4/fills?address=X&subaccountNumber=0                     -- Trade fills/history
+  - GET /v4/historical-pnl?address=X&subaccountNumber=0            -- PnL ticks
+  - GET /v4/perpetualMarkets                                       -- All available markets
 
 Note: dYdX v4 does NOT have a built-in leaderboard API. We use known
 top-performing addresses from on-chain analysis and Copin.io rankings.
@@ -31,7 +31,7 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 import requests
 
-# ── Configuration ──
+# -- Configuration --
 DYDX_INDEXER_BASE = "https://indexer.dydx.trade/v4"
 
 # Fallback indexer endpoints
@@ -412,7 +412,7 @@ def scan_dydx(max_traders: int = 20) -> tuple:
     if markets:
         print(f"  Connected! {len(markets)} perpetual markets available")
     else:
-        print("  [WARN] Could not fetch markets — indexer may be down")
+        print("  [WARN] Could not fetch markets -- indexer may be down")
 
     all_profiles = []
     all_picks = []

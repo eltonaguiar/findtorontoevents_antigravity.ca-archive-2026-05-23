@@ -125,7 +125,7 @@ def compute_obi_velocity(
     else:
         acceleration = 0.0
 
-    # Clamp all to [-1, 1] — OBI itself is in [-1,1] so max theoretical
+    # Clamp all to [-1, 1] -- OBI itself is in [-1,1] so max theoretical
     # delta is 2.0, but we normalize by halving to stay in [-1,1].
     def _clamp(v: float) -> float:
         return max(-1.0, min(1.0, v / 2.0))

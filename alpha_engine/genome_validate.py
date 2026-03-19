@@ -17,7 +17,7 @@ import math
 import urllib.request
 from typing import Dict, List
 
-# ─── Reuse backtest engine from genome_evolution ─────────────────────────
+# --- Reuse backtest engine from genome_evolution -------------------------
 def calc_ema(values, period):
     result = [0.0] * len(values)
     mult = 2.0 / (period + 1)
@@ -183,7 +183,7 @@ def score_trades(trades):
             "pnl": round(pnl, 2), "max_consec_loss": max_consec, "avg_pnl": round(pnl/len(trades), 3)}
 
 
-# ─── Load evolved genomes ────────────────────────────────────────────────
+# --- Load evolved genomes ------------------------------------------------
 def load_genomes():
     with open("alpha_engine/data/genome_evolution_results.json") as f:
         data = json.load(f)
@@ -198,7 +198,7 @@ def load_genomes():
         "min_edge": 0.0, "vol_gate_high": 2.0, "vol_gate_extreme": 3.0,
         "trend_strength_min": 0.0, "reentry_cooldown": 0, "volume_confirm": 0.0,
     }
-    # Add a "MODERATE" genome — tight TP but less extreme than best
+    # Add a "MODERATE" genome -- tight TP but less extreme than best
     genomes["MODERATE_TIGHT"] = {
         "ema_period": 30, "atr_period": 30, "channel_mult": 1.3, "comp_window": 80,
         "tp_atr_mult": 0.8, "sl_atr_mult": 1.5, "max_hold": 18, "hma_period": 30,
@@ -223,7 +223,7 @@ def main():
     genomes = load_genomes()
     print(f"  Testing {len(genomes)} genomes\n")
 
-    # ─── TRACK A: Walk-Forward Validation (1h, 60/40 split) ──────────────
+    # --- TRACK A: Walk-Forward Validation (1h, 60/40 split) --------------
     print("=" * 90)
     print("  TRACK A: Walk-Forward Validation (1h, 60/40 split)")
     print("=" * 90)
@@ -280,7 +280,7 @@ def main():
               f"{test_s['wr']:<10.1f} {test_s['pf']:<10.2f} {test_s['trades']:<10} {test_s['pnl']:<+10.2f} | "
               f"{wr_change:<+10.1f} {verdict:<12}")
 
-    # ─── TRACK B: 4h Timeframe Test ──────────────────────────────────────
+    # --- TRACK B: 4h Timeframe Test --------------------------------------
     print(f"\n{'=' * 90}")
     print("  TRACK B: 4h Timeframe Test (completely different data)")
     print("=" * 90)
@@ -313,7 +313,7 @@ def main():
         tf4h_results[name] = {**s, "syms_ok": syms_ok, "verdict": verdict}
         print(f"  {name:<18} | {s['wr']:<8.1f} {s['pf']:<8.2f} {s['trades']:<8} {s['pnl']:<+10.2f} {syms_ok}/{len(tf4h_symbols):<5} {verdict:<12}")
 
-    # ─── TRACK C: Expanded Symbol Universe ───────────────────────────────
+    # --- TRACK C: Expanded Symbol Universe -------------------------------
     print(f"\n{'=' * 90}")
     print("  TRACK C: Expanded Symbol Universe (12 symbols, 1h)")
     print("=" * 90)
@@ -359,7 +359,7 @@ def main():
         wr_all = total_w / total_t * 100 if total_t > 0 else 0
         print(f"    {'TOTAL':<12} {total_t:<8} {wr_all:<8.1f} {'---':<8} {total_pnl:<+10.2f} {sym_pass}/{len(expanded)} pass")
 
-    # ─── FINAL RANKING ───────────────────────────────────────────────────
+    # --- FINAL RANKING ---------------------------------------------------
     print(f"\n{'=' * 90}")
     print("  FINAL RANKING -- Combined Score (WF + 4h + Symbol Breadth)")
     print("=" * 90)

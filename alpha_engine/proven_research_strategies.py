@@ -837,7 +837,7 @@ def hoffman_keltner_expansion(data: dict[str, pd.DataFrame],
 
 
 # =====================================================================
-# STRATEGY 11: Rectangle Breakout (93% target achievement — Bulkowski)
+# STRATEGY 11: Rectangle Breakout (93% target achievement -- Bulkowski)
 # =====================================================================
 
 def rectangle_breakout(data: dict[str, pd.DataFrame],
@@ -895,7 +895,7 @@ def rectangle_breakout(data: dict[str, pd.DataFrame],
 
 
 # =====================================================================
-# STRATEGY 12: Continuation Pin Bar (70% WR — with-trend only)
+# STRATEGY 12: Continuation Pin Bar (70% WR -- with-trend only)
 # =====================================================================
 
 def continuation_pin_bar(data: dict[str, pd.DataFrame],
@@ -957,7 +957,7 @@ def continuation_pin_bar(data: dict[str, pd.DataFrame],
 
 
 # =====================================================================
-# STRATEGY 13: ML Breakout Gate (67.2% accuracy — XGBoost feature gating)
+# STRATEGY 13: ML Breakout Gate (67.2% accuracy -- XGBoost feature gating)
 # =====================================================================
 
 def ml_breakout_gate(data: dict[str, pd.DataFrame],
@@ -984,7 +984,7 @@ def ml_breakout_gate(data: dict[str, pd.DataFrame],
             cur_ema50 = float(ema50.iloc[-1])
             trend_score = min(30, max(0, (cur_close - cur_ema50) / cur_ema50 * 1000))
 
-            # Feature 2: volatility_score (0-30) — lower vol = higher score
+            # Feature 2: volatility_score (0-30) -- lower vol = higher score
             rolling_std = float(close.rolling(20).std().iloc[-1])
             rolling_mean = float(close.rolling(20).mean().iloc[-1])
             if rolling_mean == 0:
@@ -995,7 +995,7 @@ def ml_breakout_gate(data: dict[str, pd.DataFrame],
             vol_r = float(volume_ratio(volume, 20).iloc[-1])
             volume_score = min(20, max(0, vol_r * 20))
 
-            # Feature 4: adx_score (0-20) — approximate ADX from DI+/DI-
+            # Feature 4: adx_score (0-20) -- approximate ADX from DI+/DI-
             atr_vals = atr(high, low, close, 14)
             cur_atr = float(atr_vals.iloc[-1])
             if cur_atr == 0:

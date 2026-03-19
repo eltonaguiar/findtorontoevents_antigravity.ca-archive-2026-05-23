@@ -6,9 +6,9 @@ Tracks top traders on decentralized perpetual exchanges via public APIs
 and subgraphs. No API key needed for most sources.
 
 Sources:
-  1. Copin.io — Aggregated DEX copy-trading (dYdX, GMX, Kwenta, etc.)
-  2. dYdX v4 — Cosmos-based, indexer API
-  3. GMX — Arbitrum, via TheGraph subgraph
+  1. Copin.io -- Aggregated DEX copy-trading (dYdX, GMX, Kwenta, etc.)
+  2. dYdX v4 -- Cosmos-based, indexer API
+  3. GMX -- Arbitrum, via TheGraph subgraph
 
 Rate limit: 500ms between calls.
 """
@@ -31,7 +31,7 @@ HEADERS = {
 }
 
 # ═══════════════════════════════════════════════════════════════
-# COPIN.IO — Aggregated DEX Trader Intelligence
+# COPIN.IO -- Aggregated DEX Trader Intelligence
 # ═══════════════════════════════════════════════════════════════
 
 COPIN_API = "https://api.copin.io"
@@ -306,7 +306,7 @@ def copin_position_to_pick(position: dict, trader: dict, protocol: str) -> dict:
 
 
 # ═══════════════════════════════════════════════════════════════
-# dYdX v4 — Direct Indexer API
+# dYdX v4 -- Direct Indexer API
 # ═══════════════════════════════════════════════════════════════
 
 DYDX_INDEXER = "https://indexer.dydx.trade/v4"
@@ -456,7 +456,7 @@ def scan_dydx_traders(max_traders: int = 15) -> tuple:
 
 
 # ═══════════════════════════════════════════════════════════════
-# GMX v2 — TheGraph Subgraph
+# GMX v2 -- TheGraph Subgraph
 # ═══════════════════════════════════════════════════════════════
 
 GMX_SUBGRAPH = "https://subgraph.satsuma-prod.com/3b2ced13c8d9/gmx/synthetics-arbitrum-stats/api"
@@ -565,7 +565,7 @@ def scan_all_dex(max_per_source: int = 10) -> tuple:
     all_profiles = []
     all_picks = []
 
-    # 1. Copin.io (aggregated DEX data) — try dedicated scraper first
+    # 1. Copin.io (aggregated DEX data) -- try dedicated scraper first
     try:
         from copin_scraper import scan_copin, save_copin_results
         copin_profiles, copin_picks = scan_copin(max_per_protocol=max_per_source)
@@ -584,7 +584,7 @@ def scan_all_dex(max_per_source: int = 10) -> tuple:
     except Exception as e:
         print(f"  [ERROR] Copin scan failed: {e}")
 
-    # 2. dYdX v4 — try dedicated scraper first
+    # 2. dYdX v4 -- try dedicated scraper first
     try:
         from dydx_scraper import scan_dydx, save_dydx_results
         dydx_profiles, dydx_picks = scan_dydx(max_traders=max_per_source)
@@ -602,7 +602,7 @@ def scan_all_dex(max_per_source: int = 10) -> tuple:
     except Exception as e:
         print(f"  [ERROR] dYdX scan failed: {e}")
 
-    # 3. GMX v2 — try dedicated scraper first
+    # 3. GMX v2 -- try dedicated scraper first
     try:
         from gmx_scraper import scan_gmx, save_gmx_results
         gmx_profiles, gmx_picks = scan_gmx(max_per_chain=max_per_source)
@@ -620,7 +620,7 @@ def scan_all_dex(max_per_source: int = 10) -> tuple:
     except Exception as e:
         print(f"  [ERROR] GMX scan failed: {e}")
 
-    # 4. Gains Network (gTrade) — NEW
+    # 4. Gains Network (gTrade) -- NEW
     try:
         from gains_scraper import scan_gains, save_gains_results
         gains_profiles, gains_picks = scan_gains(max_traders_per_network=max_per_source)
@@ -629,7 +629,7 @@ def scan_all_dex(max_per_source: int = 10) -> tuple:
         all_picks.extend(gains_picks)
         print(f"  Gains Network: {len(gains_profiles)} traders, {len(gains_picks)} picks")
     except ImportError:
-        print("  [WARN] gains_scraper.py not found — skipping Gains Network")
+        print("  [WARN] gains_scraper.py not found -- skipping Gains Network")
     except Exception as e:
         print(f"  [ERROR] Gains Network scan failed: {e}")
 

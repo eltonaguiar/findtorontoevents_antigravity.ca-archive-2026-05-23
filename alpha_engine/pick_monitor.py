@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Pick Monitor — Cross-system position tracker
+Pick Monitor -- Cross-system position tracker
 Loads active picks from alpha_engine, battleground, and KIMI,
 fetches current prices from Binance, and generates a P&L report.
 """
@@ -217,7 +217,7 @@ def run_monitor():
     """Main monitor logic."""
     now = datetime.now(timezone.utc)
     print("=" * 70)
-    print(f"  PICK MONITOR — Cross-System Position Tracker")
+    print(f"  PICK MONITOR -- Cross-System Position Tracker")
     print(f"  {now.strftime('%Y-%m-%d %H:%M:%S UTC')}")
     print("=" * 70)
 
@@ -277,13 +277,13 @@ def run_monitor():
     priced = [r for r in results if r["pnl_pct"] is not None]
     unpriced = [r for r in results if r["pnl_pct"] is None]
 
-    # Filter out extreme outliers (>1000% P&L) from summary stats — likely bad entry data
+    # Filter out extreme outliers (>1000% P&L) from summary stats -- likely bad entry data
     outliers = [r for r in priced if abs(r["pnl_pct"]) > 1000]
     priced_clean = [r for r in priced if abs(r["pnl_pct"]) <= 1000]
     if outliers:
         print(f"[NOTE] Excluded {len(outliers)} outlier(s) with >1000% P&L from summary stats:")
         for o in outliers:
-            print(f"  {o['symbol']} {o['pnl_pct']:+.1f}% (entry={o['entry_price']}, current={o['current_price']}) — likely bad entry data")
+            print(f"  {o['symbol']} {o['pnl_pct']:+.1f}% (entry={o['entry_price']}, current={o['current_price']}) -- likely bad entry data")
         print()
 
     wins = [r for r in priced_clean if r["pnl_pct"] > 0.05]
@@ -341,7 +341,7 @@ def run_monitor():
     print(f"  {'TOTAL':>8}: {len(results)} picks")
 
     print(f"\n{'-' * 70}")
-    print("  WIN / LOSS / FLAT  (crypto only — live prices)")
+    print("  WIN / LOSS / FLAT  (crypto only -- live prices)")
     print("-" * 70)
     print(f"  Priced picks: {len(priced_clean)} ({len(outliers)} outlier(s) excluded)")
     print(f"  Wins:         {len(wins)}  (>{'+'}0.05%)")
@@ -367,13 +367,13 @@ def run_monitor():
     # Forex/equity note
     if forex_picks or equity_picks:
         print(f"\n{'-' * 70}")
-        print(f"  NON-CRYPTO PICKS (market hours only — no live price)")
+        print(f"  NON-CRYPTO PICKS (market hours only -- no live price)")
         print("-" * 70)
         for r in results:
             if r["price_status"] == "market_hours_only":
                 dir_icon = "L" if r["direction"] == "LONG" else "S"
                 sym_display = r["symbol"].replace("=X", "").replace("=F", "")
-                print(f"  {dir_icon} {sym_display:<14} @ {r['entry_price']:<12.6g}  [{r['strategy']}] ({r['source']}) — market closed")
+                print(f"  {dir_icon} {sym_display:<14} @ {r['entry_price']:<12.6g}  [{r['strategy']}] ({r['source']}) -- market closed")
 
     # Per-strategy summary (top 10 by count)
     print(f"\n{'-' * 70}")

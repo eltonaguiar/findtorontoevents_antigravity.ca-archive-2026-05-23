@@ -24,7 +24,7 @@ import pandas as pd
 import yfinance as yf
 
 
-# ─── UTILITY FUNCTIONS ─────────────────────────────────────────────────────────
+# --- UTILITY FUNCTIONS ---------------------------------------------------------
 
 def binomial_p(wins: int, n: int, p_null: float = 0.5) -> float:
     """One-tailed binomial test: P(X >= wins) under null hypothesis p=p_null."""
@@ -128,7 +128,7 @@ def summarize_trades(trades: list, symbol: str, period: str = "5y") -> dict:
     }
 
 
-# ─── STRATEGY 1: DONCHIAN TURTLE BREAKOUT ──────────────────────────────────────
+# --- STRATEGY 1: DONCHIAN TURTLE BREAKOUT --------------------------------------
 # Reference: Turtle Trading (Richard Dennis, 1983), KAMA (Kaufman 1998)
 # Entry: Close > 20-bar high AND KAMA rising AND ADX > 20
 # Exit: Close < 10-bar low (trailing) OR 20 days max hold
@@ -287,7 +287,7 @@ def backtest_donchian_turtle(symbol: str = "BTC-USD", period: str = "5y") -> dic
     return summarize_trades(trades, symbol, period)
 
 
-# ─── STRATEGY 2: Z-SCORE MEAN REVERSION ────────────────────────────────────────
+# --- STRATEGY 2: Z-SCORE MEAN REVERSION ----------------------------------------
 # Reference: Corbet & Katsiampa 2018, Ornstein-Uhlenbeck framework
 # Entry LONG: Z-score < -2.0 AND ADX < 25 AND BB width > 0.02 AND ATR% > 0.3
 # Entry SHORT: Z-score > +2.0 AND same filters
@@ -474,7 +474,7 @@ def backtest_zscore_mr(symbol: str = "BTC-USD", period: str = "5y") -> dict:
     return summarize_trades(trades, symbol, period)
 
 
-# ─── STRATEGY 3: HMA TREND ─────────────────────────────────────────────────────
+# --- STRATEGY 3: HMA TREND -----------------------------------------------------
 # Reference: Alan Hull's HMA = WMA(2*WMA(n/2) - WMA(n), sqrt(n))
 # Entry LONG: HMA turns up (HMA > HMA[1]) AND close > SMA(50) AND RSI < 70
 # Entry SHORT: HMA turns down (HMA < HMA[1]) AND close < SMA(50) AND RSI > 30
@@ -615,7 +615,7 @@ def backtest_hma_trend(symbol: str = "BTC-USD", period: str = "5y") -> dict:
     return summarize_trades(trades, symbol, period)
 
 
-# ─── MAIN ──────────────────────────────────────────────────────────────────────
+# --- MAIN ----------------------------------------------------------------------
 
 def run_all():
     """Run all 3 backtests on multiple symbols."""

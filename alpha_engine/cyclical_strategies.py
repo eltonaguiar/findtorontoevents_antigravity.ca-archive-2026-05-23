@@ -1,29 +1,29 @@
 """
-ALPHA_ENGINE — Cyclical & Seasonal Strategies (Wave 9)
+ALPHA_ENGINE -- Cyclical & Seasonal Strategies (Wave 9)
 =======================================================
 10 strategies exploiting calendar effects, market cycles, Fourier analysis,
 Markov regime transitions, and macro liquidity lags.
 
 Strategies 84-93:
-  84. halving_cycle_position    — BTC halving 4-phase cycle (PlanB S2F, 480-day)
+  84. halving_cycle_position    -- BTC halving 4-phase cycle (PlanB S2F, 480-day)
                                   Last halving: Apr 19 2024 (block 840,000)
-  85. monthly_seasonality       — Calendar month anomaly + RSI confirmation
+  85. monthly_seasonality       -- Calendar month anomaly + RSI confirmation
                                   Oct 90% WR, Sep worst month, "Sell in May"
-  86. day_of_week_effect        — Intraweek return anomaly + SMA/RSI filter
+  86. day_of_week_effect        -- Intraweek return anomaly + SMA/RSI filter
                                   Fri best (+1.24%), Thu worst (-0.88%)
-  87. btc_dominance_rotation    — 4-phase BTC.D cycle (BTC season vs alt season)
+  87. btc_dominance_rotation    -- 4-phase BTC.D cycle (BTC season vs alt season)
                                   14d SMA trend of BTC.D and BTC price
-  88. turn_of_month_effect      — Last/first 3 trading days anomaly (Ariel 1987)
-                                  +0.473% avg, p<0.01 — equities AND crypto
-  89. halloween_effect          — Nov-Apr bullish vs May-Oct bearish rotation
+  88. turn_of_month_effect      -- Last/first 3 trading days anomaly (Ariel 1987)
+                                  +0.473% avg, p<0.01 -- equities AND crypto
+  89. halloween_effect          -- Nov-Apr bullish vs May-Oct bearish rotation
                                   +7.2% vs +2.1% (S&P 500, Bouman & Jacobsen 2002)
-  90. fourier_cycle_detector    — FFT dominant cycle identification on 120d close
+  90. fourier_cycle_detector    -- FFT dominant cycle identification on 120d close
                                   Trough/peak phase → contrarian entry
-  91. price_touch_recurrence    — Hawkes process inspired price magnet levels
+  91. price_touch_recurrence    -- Hawkes process inspired price magnet levels
                                   3+ touches → self-exciting revisit prediction
-  92. markov_zone_transition    — Price zone Markov chain (5 zones, 60d transition)
+  92. markov_zone_transition    -- Price zone Markov chain (5 zones, 60d transition)
                                   Hamilton (1989) regime-switching lite
-  93. m2_liquidity_lag          — Global M2 → BTC with 70-107d lag
+  93. m2_liquidity_lag          -- Global M2 → BTC with 70-107d lag
                                   Arthur Hayes / Raoul Pal / Michael Howell thesis
 
 Data sources (all FREE, CI-safe):
@@ -40,7 +40,7 @@ References:
   - Caporale & Plastun (2019): Day-of-week anomaly in crypto, IRFA
   - Ariel (1987): Turn-of-month effect, JFE
   - Lakonishok & Smidt (1988): Confirmation of calendar anomalies
-  - Ehlers (2001): "Rocket Science for Traders" — FFT cycle analysis
+  - Ehlers (2001): "Rocket Science for Traders" -- FFT cycle analysis
   - Hawkes (1971): Self-exciting point processes
   - Hamilton (1989): Regime-switching Markov models, Econometrica
   - Arthur Hayes (2024): M2 → BTC lag thesis
@@ -66,7 +66,7 @@ from config import (
 from indicators import rsi, atr, sma, ema, volume_ratio
 
 
-# ── Helpers ──────────────────────────────────────────────────────────
+# -- Helpers ----------------------------------------------------------
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -140,7 +140,7 @@ def _fetch_csv_text(url: str, timeout: int = 10) -> Optional[str]:
 # =====================================================================
 # STRATEGY 84: Halving Cycle Position
 # =====================================================================
-# BTC halving cycle — the single most powerful macro signal in crypto.
+# BTC halving cycle -- the single most powerful macro signal in crypto.
 # Last halving: April 19, 2024 (block 840,000).
 # Historical pattern:
 #   0-180 days post-halving:   Accumulation phase (quiet, sideways)
@@ -220,7 +220,7 @@ def halving_cycle_position(data: dict[str, pd.DataFrame],
                       f"bear market onset)")
         tp_mult, sl_mult = 3.0, 2.0
     else:
-        # Beyond 730 days — next halving approaching, cycle resets
+        # Beyond 730 days -- next halving approaching, cycle resets
         return signals
 
     for symbol, meta in _HALVING_SYMBOLS.items():
@@ -233,7 +233,7 @@ def halving_cycle_position(data: dict[str, pd.DataFrame],
             high = df["High"]
             low = df["Low"]
 
-            # RSI sanity check — don't BUY if already extremely overbought
+            # RSI sanity check -- don't BUY if already extremely overbought
             rsi14 = rsi(close, 14)
             current_rsi = float(rsi14.iloc[-1])
 
@@ -293,12 +293,12 @@ def halving_cycle_position(data: dict[str, pd.DataFrame],
 # Monthly return seasonality backed by decades of market data.
 #
 # Crypto (BTC historical):
-#   October:  avg +24%, WR 90% — "Uptober"
+#   October:  avg +24%, WR 90% -- "Uptober"
 #   November: avg +19%, WR 80%
 #   December: avg +12%, WR 75%
 #   April:    avg +14%, WR 75%
-#   September: avg -4.8%, WR 40% — worst month
-#   May-Aug:  weak/mixed — neutral
+#   September: avg -4.8%, WR 40% -- worst month
+#   May-Aug:  weak/mixed -- neutral
 #
 # Equities (S&P 500):
 #   Nov-Apr:  avg +7.2% (Bouman & Jacobsen 2002)
@@ -319,12 +319,12 @@ _CRYPTO_MONTH_SCORES = {
     2:  0.25,   # February:  avg +8%, WR 55% (inconsistent)
     3: -0.10,   # March:     mixed
     4:  0.50,   # April:     avg +14%, WR 75%
-    5: -0.20,   # May:       "Sell in May" — slight negative
+    5: -0.20,   # May:       "Sell in May" -- slight negative
     6: -0.30,   # June:      avg -1%, weak
     7:  0.15,   # July:      slight positive
     8: -0.15,   # August:    weak
-    9: -0.60,   # September: avg -4.8%, WR 40% — WORST
-    10: 0.85,   # October:   avg +24%, WR 90% — BEST ("Uptober")
+    9: -0.60,   # September: avg -4.8%, WR 40% -- WORST
+    10: 0.85,   # October:   avg +24%, WR 90% -- BEST ("Uptober")
     11: 0.70,   # November:  avg +19%, WR 80%
     12: 0.55,   # December:  avg +12%, WR 75%
 }
@@ -383,7 +383,7 @@ def monthly_seasonality(data: dict[str, pd.DataFrame],
             elif cat in ("stock", "penny"):
                 month_score = _EQUITY_MONTH_SCORES.get(current_month, 0.0)
             elif cat == "forex":
-                # Forex has weaker seasonality — halve the equity scores
+                # Forex has weaker seasonality -- halve the equity scores
                 month_score = _EQUITY_MONTH_SCORES.get(current_month, 0.0) * 0.5
             else:
                 month_score = 0.0
@@ -392,12 +392,12 @@ def monthly_seasonality(data: dict[str, pd.DataFrame],
             if abs(month_score) < 0.25:
                 continue
 
-            # RSI confirmation — seasonal + technical alignment
+            # RSI confirmation -- seasonal + technical alignment
             rsi14 = rsi(close, 14)
             current_rsi = float(rsi14.iloc[-1])
 
             if month_score > 0:
-                # Bullish month — need RSI not overbought
+                # Bullish month -- need RSI not overbought
                 if current_rsi > 72:
                     continue
                 signal_type = "BUY"
@@ -409,7 +409,7 @@ def monthly_seasonality(data: dict[str, pd.DataFrame],
                 entry, tp, sl = _atr_tp_sl(close, high, low, tp_mult=3.0, sl_mult=1.5)
 
             else:
-                # Bearish month — need RSI not oversold
+                # Bearish month -- need RSI not oversold
                 if current_rsi < 28:
                     continue
                 signal_type = "SELL"
@@ -456,13 +456,13 @@ def monthly_seasonality(data: dict[str, pd.DataFrame],
 # Intraweek return anomaly in crypto markets.
 #
 # BTC daily returns by day-of-week (Caporale & Plastun 2019):
-#   Monday:    +0.53% avg — second best, slight BUY
-#   Tuesday:   +0.22% avg — neutral
-#   Wednesday: +0.38% avg — slight positive
-#   Thursday:  -0.88% avg — WORST day, slight SELL
-#   Friday:    +1.24% avg — BEST day, BUY
-#   Saturday:  -0.15% avg — neutral (crypto trades 24/7)
-#   Sunday:    +0.31% avg — slight positive
+#   Monday:    +0.53% avg -- second best, slight BUY
+#   Tuesday:   +0.22% avg -- neutral
+#   Wednesday: +0.38% avg -- slight positive
+#   Thursday:  -0.88% avg -- WORST day, slight SELL
+#   Friday:    +1.24% avg -- BEST day, BUY
+#   Saturday:  -0.15% avg -- neutral (crypto trades 24/7)
+#   Sunday:    +0.31% avg -- slight positive
 #
 # Must combine with SMA(20) direction and RSI for confirmation.
 # Win rate: 55-58%
@@ -574,7 +574,7 @@ def day_of_week_effect(data: dict[str, pd.DataFrame],
                 "reason": (f"Day-of-week effect: {day_name} score={day_score:+.2f}, "
                            f"SMA(20)={'above' if trend_up else 'below'}, "
                            f"RSI={current_rsi:.0f}. "
-                           f"Ref: Caporale & Plastun (2019) — Fri +1.24%, Thu -0.88%"),
+                           f"Ref: Caporale & Plastun (2019) -- Fri +1.24%, Thu -0.88%"),
                 "timeframe": "1d",
                 "timestamp": _now_iso(),
             })
@@ -675,19 +675,19 @@ def btc_dominance_rotation(data: dict[str, pd.DataFrame],
         if btc_d_rising and btc_rising:
             phase = 1
             phase_name = "BTC Season"
-            phase_desc = "BTC.D rising + BTC price rising — capital flows to BTC"
+            phase_desc = "BTC.D rising + BTC price rising -- capital flows to BTC"
         elif not btc_d_rising and btc_rising:
             phase = 2
             phase_name = "Alt Season"
-            phase_desc = "BTC.D falling + BTC price rising — alts outperforming"
+            phase_desc = "BTC.D falling + BTC price rising -- alts outperforming"
         elif btc_d_rising and not btc_rising:
             phase = 3
             phase_name = "Flight to BTC"
-            phase_desc = "BTC.D rising + BTC price falling — alts selling harder"
+            phase_desc = "BTC.D rising + BTC price falling -- alts selling harder"
         else:
             phase = 4
             phase_name = "Bear Market"
-            phase_desc = "BTC.D falling + BTC price falling — risk-off everywhere"
+            phase_desc = "BTC.D falling + BTC price falling -- risk-off everywhere"
 
         # --- Generate signals based on phase ---
 
@@ -705,7 +705,7 @@ def btc_dominance_rotation(data: dict[str, pd.DataFrame],
                 "stop_loss": sl,
                 "confidence": round(0.65, 3),
                 "risk_reward": round(rr, 2),
-                "reason": (f"Phase {phase}: {phase_name} — {phase_desc}. "
+                "reason": (f"Phase {phase}: {phase_name} -- {phase_desc}. "
                            f"BTC.D={btc_dominance:.1f}%. Focus on BTC only"),
                 "timeframe": "1d",
                 "timestamp": _now_iso(),
@@ -723,7 +723,7 @@ def btc_dominance_rotation(data: dict[str, pd.DataFrame],
                     alt_high = alt_df["High"]
                     alt_low = alt_df["Low"]
 
-                    # RSI check — don't buy overbought alts
+                    # RSI check -- don't buy overbought alts
                     alt_rsi = float(rsi(alt_close, 14).iloc[-1])
                     if alt_rsi > 75:
                         continue
@@ -748,7 +748,7 @@ def btc_dominance_rotation(data: dict[str, pd.DataFrame],
                         "stop_loss": sl,
                         "confidence": round(min(confidence, 0.75), 3),
                         "risk_reward": round(rr, 2),
-                        "reason": (f"Phase {phase}: {phase_name} — {phase_desc}. "
+                        "reason": (f"Phase {phase}: {phase_name} -- {phase_desc}. "
                                    f"BTC.D={btc_dominance:.1f}%, RSI={alt_rsi:.0f}. "
                                    f"Alt rotation favoured"),
                         "timeframe": "1d",
@@ -787,7 +787,7 @@ def btc_dominance_rotation(data: dict[str, pd.DataFrame],
                         "stop_loss": sl,
                         "confidence": round(0.60, 3),
                         "risk_reward": round(rr, 2),
-                        "reason": (f"Phase {phase}: {phase_name} — {phase_desc}. "
+                        "reason": (f"Phase {phase}: {phase_name} -- {phase_desc}. "
                                    f"BTC.D={btc_dominance:.1f}%, alt RSI={alt_rsi:.0f}. "
                                    f"Alts losing relative ground"),
                         "timeframe": "1d",
@@ -826,7 +826,7 @@ def btc_dominance_rotation(data: dict[str, pd.DataFrame],
                         "stop_loss": sl,
                         "confidence": round(0.65, 3),
                         "risk_reward": round(rr, 2),
-                        "reason": (f"Phase {phase}: {phase_name} — {phase_desc}. "
+                        "reason": (f"Phase {phase}: {phase_name} -- {phase_desc}. "
                                    f"BTC.D={btc_dominance:.1f}%, RSI={sym_rsi:.0f}. "
                                    f"Risk-off, reduce exposure"),
                         "timeframe": "1d",
@@ -894,7 +894,7 @@ def turn_of_month_effect(data: dict[str, pd.DataFrame],
             if not in_window:
                 continue
 
-            # RSI filter — don't buy overbought
+            # RSI filter -- don't buy overbought
             rsi14 = rsi(close, 14)
             current_rsi = float(rsi14.iloc[-1])
             if current_rsi > 70:
@@ -949,7 +949,7 @@ def turn_of_month_effect(data: dict[str, pd.DataFrame],
 # =====================================================================
 # STRATEGY 89: Halloween Effect
 # =====================================================================
-# "Sell in May and go away" — one of the most documented anomalies.
+# "Sell in May and go away" -- one of the most documented anomalies.
 #
 # November through April: bullish window
 #   S&P 500 avg: +7.2%
@@ -1117,7 +1117,7 @@ def fourier_cycle_detector(data: dict[str, pd.DataFrame],
             close_arr = close.values.astype(float)
             n = len(close_arr)
 
-            # Step 1: Detrend — subtract linear fit
+            # Step 1: Detrend -- subtract linear fit
             x = np.arange(n, dtype=float)
             coeffs = np.polyfit(x, close_arr, 1)
             trend_line = np.polyval(coeffs, x)
@@ -1208,7 +1208,7 @@ def fourier_cycle_detector(data: dict[str, pd.DataFrame],
                 signal_type = "SELL"
 
             else:
-                continue  # Mid-cycle — no clear signal
+                continue  # Mid-cycle -- no clear signal
 
             rr = abs(tp - entry) / abs(entry - sl) if abs(entry - sl) > 0 else 0
 
@@ -1243,7 +1243,7 @@ def fourier_cycle_detector(data: dict[str, pd.DataFrame],
 # Self-exciting price level revisit prediction.
 #
 # Key insight: price levels that have been touched multiple times become
-# "magnets" — each touch makes the next revisit more likely.
+# "magnets" -- each touch makes the next revisit more likely.
 # This is the Hawkes process intuition applied to price levels.
 #
 # Method:
@@ -1566,7 +1566,7 @@ def markov_zone_transition(data: dict[str, pd.DataFrame],
                 signal_type = "SELL"
 
             else:
-                # Most likely to stay in same zone — no signal
+                # Most likely to stay in same zone -- no signal
                 continue
 
             rr = abs(tp - entry) / abs(entry - sl) if abs(entry - sl) > 0 else 0
@@ -1689,7 +1689,7 @@ def m2_liquidity_lag(data: dict[str, pd.DataFrame],
         except Exception:
             pass
 
-    # --- Attempt 2: Fallback — SPY 200d SMA slope as liquidity proxy ---
+    # --- Attempt 2: Fallback -- SPY 200d SMA slope as liquidity proxy ---
     if m2_rising is None:
         spy_df = data.get("SPY")
         if spy_df is not None and len(spy_df) >= 210:
@@ -1706,7 +1706,7 @@ def m2_liquidity_lag(data: dict[str, pd.DataFrame],
             except Exception:
                 pass
 
-    # --- Attempt 3: Fallback — QQQ if SPY unavailable ---
+    # --- Attempt 3: Fallback -- QQQ if SPY unavailable ---
     if m2_rising is None:
         qqq_df = data.get("QQQ")
         if qqq_df is not None and len(qqq_df) >= 210:
@@ -1763,7 +1763,7 @@ def m2_liquidity_lag(data: dict[str, pd.DataFrame],
 
                 reason = (f"M2 liquidity rising: {data_source}, "
                           f"growth={m2_growth_pct:+.2f}% (3m). "
-                          f"Crypto lags M2 by 70-107 days — bullish positioning. "
+                          f"Crypto lags M2 by 70-107 days -- bullish positioning. "
                           f"RSI={current_rsi:.0f}. "
                           f"Ref: Arthur Hayes, Raoul Pal, Michael Howell")
 

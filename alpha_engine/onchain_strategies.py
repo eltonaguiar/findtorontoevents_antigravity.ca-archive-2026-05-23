@@ -1,28 +1,28 @@
 """
-ALPHA_ENGINE — On-Chain & Macro Strategies
+ALPHA_ENGINE -- On-Chain & Macro Strategies
 ============================================
 12 strategies using on-chain metrics, macro liquidity, and blockchain data.
 All use FREE API sources (no paid subscriptions required).
 
 Strategies 34-45:
-  34. mvrv_sma_proxy           — MVRV Z-Score approximation via 200d SMA ratio
-  35. hash_ribbon_buy          — Miner capitulation/recovery from blockchain.info
-  36. stablecoin_buying_power  — SSR (Stablecoin Supply Ratio) from CoinGecko
-  37. nvt_overvaluation        — NVT ratio from blockchain.info TX volume
-  38. fear_greed_extreme_dca   — F&G ≤10 extreme-fear DCA (Nasdaq-backtested)
-  39. sopr_dip_buy_proxy       — SOPR-like metric via STH cost-basis proxy
-  40. onchain_composite_score  — Multi-layer on-chain confluence (Layers 1-4)
-  41. hayes_liquidity_index    — Arthur Hayes' Fed BS - RRP - TGA formula (FRED)
-  42. pentoshi_htf_structure   — Weekly higher lows + EMA support pullback
-  43. funding_rate_arbitrage   — Market-neutral carry (long spot + short perps)
-  44. difficulty_ribbon_signal — Difficulty ribbon compression/expansion (Woo/Puell)
-  45. active_address_momentum  — Active address 30d/90d MA crossover (Metcalfe's Law)
+  34. mvrv_sma_proxy           -- MVRV Z-Score approximation via 200d SMA ratio
+  35. hash_ribbon_buy          -- Miner capitulation/recovery from blockchain.info
+  36. stablecoin_buying_power  -- SSR (Stablecoin Supply Ratio) from CoinGecko
+  37. nvt_overvaluation        -- NVT ratio from blockchain.info TX volume
+  38. fear_greed_extreme_dca   -- F&G ≤10 extreme-fear DCA (Nasdaq-backtested)
+  39. sopr_dip_buy_proxy       -- SOPR-like metric via STH cost-basis proxy
+  40. onchain_composite_score  -- Multi-layer on-chain confluence (Layers 1-4)
+  41. hayes_liquidity_index    -- Arthur Hayes' Fed BS - RRP - TGA formula (FRED)
+  42. pentoshi_htf_structure   -- Weekly higher lows + EMA support pullback
+  43. funding_rate_arbitrage   -- Market-neutral carry (long spot + short perps)
+  44. difficulty_ribbon_signal -- Difficulty ribbon compression/expansion (Woo/Puell)
+  45. active_address_momentum  -- Active address 30d/90d MA crossover (Metcalfe's Law)
 
 Data sources (all FREE):
   - api.alternative.me/fng/          (Fear & Greed, no key)
   - blockchain.info/charts/          (hash rate, TX volume, no key)
   - api.coingecko.com/api/v3/        (market caps, rate-limited)
-  - fred.stlouisfed.org/             (Fed BS, RRP, TGA — free CSV)
+  - fred.stlouisfed.org/             (Fed BS, RRP, TGA -- free CSV)
   - Binance public API                (funding, OI, no key)
   - yfinance price data               (already loaded by scanner)
 
@@ -55,7 +55,7 @@ from config import (
 from indicators import rsi, atr, sma, ema, volume_ratio
 
 
-# ── Helpers (reuse from crypto_strategies) ────────────────────────────
+# -- Helpers (reuse from crypto_strategies) ----------------------------
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -180,7 +180,7 @@ def mvrv_sma_proxy(data: dict[str, pd.DataFrame]) -> list[dict]:
                         "mvrv_ratio": round(ratio, 3),
                         "z_score": round(z, 2),
                         "sma_200": _smart_round(sma_val),
-                        "source": "Mahmudov & Puell (2018) — MVRV Z-Score",
+                        "source": "Mahmudov & Puell (2018) -- MVRV Z-Score",
                     },
                     "timestamp": _now_iso(),
                 })
@@ -239,8 +239,8 @@ def nupl_zone_signal(data: dict[str, pd.DataFrame]) -> list[dict]:
     """BUY BTC in NUPL fear zone (< 0.2), SELL in euphoria (> 0.7).
 
     Primary: Real NUPL from Coin Metrics (MarketCap & RealizedCap).
-    Fallback: Skip signal if API unavailable (no proxy — NUPL needs real on-chain data).
-    Reference: Adamant Capital (2019) — NUPL zones predict cycle tops/bottoms.
+    Fallback: Skip signal if API unavailable (no proxy -- NUPL needs real on-chain data).
+    Reference: Adamant Capital (2019) -- NUPL zones predict cycle tops/bottoms.
     """
     signals: list[dict] = []
 
@@ -249,7 +249,7 @@ def nupl_zone_signal(data: dict[str, pd.DataFrame]) -> list[dict]:
 
     nupl = _fetch_nupl()
     if nupl is None:
-        return signals  # No proxy fallback — NUPL requires real on-chain data
+        return signals  # No proxy fallback -- NUPL requires real on-chain data
 
     try:
         df = data["BTC-USD"]
@@ -262,7 +262,7 @@ def nupl_zone_signal(data: dict[str, pd.DataFrame]) -> list[dict]:
         price = float(close.iloc[-1])
         rsi_val = float(rsi(close, 14).iloc[-1])
 
-        # ── BUY zone: NUPL < 0.2 (fear / capitulation) ──
+        # -- BUY zone: NUPL < 0.2 (fear / capitulation) --
         if nupl < 0.2:
             entry, tp, sl = _atr_tp_sl(close, high, low, 4.0, 1.5)
             rr = abs(tp - entry) / max(abs(entry - sl), 0.01)
@@ -283,7 +283,7 @@ def nupl_zone_signal(data: dict[str, pd.DataFrame]) -> list[dict]:
                     "confidence": round(conf, 2),
                     "risk_reward": round(rr, 2),
                     "reason": (
-                        f"NUPL {nupl:.3f} ({zone} zone < 0.2) — "
+                        f"NUPL {nupl:.3f} ({zone} zone < 0.2) -- "
                         f"market-wide unrealized loss = accumulation opportunity. "
                         f"RSI {rsi_val:.0f}"
                     ),
@@ -293,12 +293,12 @@ def nupl_zone_signal(data: dict[str, pd.DataFrame]) -> list[dict]:
                         "nupl": round(nupl, 4),
                         "nupl_zone": zone,
                         "data_source": "Coin Metrics Community API (real NUPL)",
-                        "source": "Adamant Capital (2019) — NUPL Cycle Zones",
+                        "source": "Adamant Capital (2019) -- NUPL Cycle Zones",
                     },
                     "timestamp": _now_iso(),
                 })
 
-        # ── SELL zone: NUPL > 0.7 (euphoria / greed) ──
+        # -- SELL zone: NUPL > 0.7 (euphoria / greed) --
         elif nupl > 0.7:
             entry, tp, sl = _atr_tp_sl(close, high, low, 3.0, 1.5)
             # Invert for SELL: tp below, sl above
@@ -319,7 +319,7 @@ def nupl_zone_signal(data: dict[str, pd.DataFrame]) -> list[dict]:
                     "confidence": round(conf, 2),
                     "risk_reward": round(rr, 2),
                     "reason": (
-                        f"NUPL {nupl:.3f} (euphoria zone > 0.7) — "
+                        f"NUPL {nupl:.3f} (euphoria zone > 0.7) -- "
                         f"extreme unrealized profit = distribution risk. "
                         f"RSI {rsi_val:.0f}"
                     ),
@@ -329,7 +329,7 @@ def nupl_zone_signal(data: dict[str, pd.DataFrame]) -> list[dict]:
                         "nupl": round(nupl, 4),
                         "nupl_zone": "euphoria",
                         "data_source": "Coin Metrics Community API (real NUPL)",
-                        "source": "Adamant Capital (2019) — NUPL Cycle Zones",
+                        "source": "Adamant Capital (2019) -- NUPL Cycle Zones",
                     },
                     "timestamp": _now_iso(),
                 })
@@ -358,7 +358,7 @@ def hash_ribbon_buy(data: dict[str, pd.DataFrame]) -> list[dict]:
     signals: list[dict] = []
 
     # BTC-ONLY: Hash rate data from blockchain.info is Bitcoin-specific (PoW mining).
-    # Other chains use PoS or different consensus — no hash ribbon equivalent.
+    # Other chains use PoS or different consensus -- no hash ribbon equivalent.
     if "BTC-USD" not in data:
         return signals
 
@@ -440,7 +440,7 @@ def hash_ribbon_buy(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "hashrate_30d_ma": round(current_30, 2),
                 "hashrate_60d_ma": round(current_60, 2),
                 "gap_pct": round(gap_pct, 2),
-                "source": "Charles Edwards (2019) — Hash Ribbons",
+                "source": "Charles Edwards (2019) -- Hash Ribbons",
             },
             "timestamp": _now_iso(),
         })
@@ -451,7 +451,7 @@ def hash_ribbon_buy(data: dict[str, pd.DataFrame]) -> list[dict]:
 
 
 # =====================================================================
-# STRATEGY 36: Stablecoin Supply Ratio (SSR) — Buying Power
+# STRATEGY 36: Stablecoin Supply Ratio (SSR) -- Buying Power
 # =====================================================================
 # SSR = BTC Market Cap / Total Stablecoin Market Cap.
 # LOW SSR = large stablecoin reserves relative to BTC = high buying
@@ -545,7 +545,7 @@ def stablecoin_buying_power(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "ssr": round(ssr, 2),
                 "btc_mcap_b": round(btc_mcap / 1e9, 1),
                 "stablecoin_mcap_b": round(total_stable_mcap / 1e9, 1),
-                "source": "CryptoQuant (2020) — Stablecoin Supply Ratio",
+                "source": "CryptoQuant (2020) -- Stablecoin Supply Ratio",
             },
             "timestamp": _now_iso(),
         })
@@ -556,7 +556,7 @@ def stablecoin_buying_power(data: dict[str, pd.DataFrame]) -> list[dict]:
 
 
 # =====================================================================
-# STRATEGY 37: NVT Ratio Signal — Overvaluation Warning / Value Buy
+# STRATEGY 37: NVT Ratio Signal -- Overvaluation Warning / Value Buy
 # =====================================================================
 # NVT = Market Cap / Daily TX Volume (90d MA). Like P/E for Bitcoin.
 # Willy Woo (2017): NVT > 150 = overbought, NVT dropping = undervalued.
@@ -648,7 +648,7 @@ def nvt_overvaluation(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "confidence": round(conf, 2),
                 "risk_reward": round(rr, 2),
                 "reason": (
-                    f"NVT {nvt:.0f} (Z={z:.1f}), network undervalued — "
+                    f"NVT {nvt:.0f} (Z={z:.1f}), network undervalued -- "
                     f"TX volume high relative to market cap"
                 ),
                 "timeframe": "1d",
@@ -658,7 +658,7 @@ def nvt_overvaluation(data: dict[str, pd.DataFrame]) -> list[dict]:
                     "nvt_z_score": round(z, 2),
                     "nvt_mean": round(nvt_mean, 1),
                     "daily_tx_volume_usd": round(latest_tx, 0),
-                    "source": "Willy Woo (2017) — NVT Ratio",
+                    "source": "Willy Woo (2017) -- NVT Ratio",
                 },
                 "timestamp": _now_iso(),
             })
@@ -687,7 +687,7 @@ def nvt_overvaluation(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "confidence": round(conf, 2),
                 "risk_reward": round(rr, 2),
                 "reason": (
-                    f"NVT {nvt:.0f} (Z={z:.1f}), network OVERVALUED — "
+                    f"NVT {nvt:.0f} (Z={z:.1f}), network OVERVALUED -- "
                     f"price disconnected from transaction volume"
                 ),
                 "timeframe": "1d",
@@ -695,7 +695,7 @@ def nvt_overvaluation(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "extra": {
                     "nvt_ratio": round(nvt, 1),
                     "nvt_z_score": round(z, 2),
-                    "source": "Willy Woo (2017) — NVT Ratio",
+                    "source": "Willy Woo (2017) -- NVT Ratio",
                 },
                 "timestamp": _now_iso(),
             })
@@ -708,7 +708,7 @@ def nvt_overvaluation(data: dict[str, pd.DataFrame]) -> list[dict]:
 # =====================================================================
 # STRATEGY 38: Fear & Greed Extreme DCA (Nasdaq-Backtested)
 # =====================================================================
-# Different from existing crypto_fear_greed_contrarian — this uses
+# Different from existing crypto_fear_greed_contrarian -- this uses
 # the exact Nasdaq-published backtested rules:
 # BUY when F&G ≤ 10 (extreme fear), SELL when F&G > 35.
 # Returned 14.6% annually, 133.4% cumulative, max DD -25.3%.
@@ -747,7 +747,7 @@ def fear_greed_extreme_dca(data: dict[str, pd.DataFrame],
         if current_fg > 10 or consecutive_extreme < 2:
             return signals
 
-        # Target major caps for DCA safety — F&G is market-wide, applies to all liquid crypto
+        # Target major caps for DCA safety -- F&G is market-wide, applies to all liquid crypto
         target_symbols = ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
                           "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD"]
 
@@ -764,7 +764,7 @@ def fear_greed_extreme_dca(data: dict[str, pd.DataFrame],
                 low = df["Low"]
                 rsi_val = float(rsi(close, 14).iloc[-1])
 
-                # Don't buy into complete freefall — need some stabilization
+                # Don't buy into complete freefall -- need some stabilization
                 price = float(close.iloc[-1])
                 price_2d_ago = float(close.iloc[-3])
                 still_crashing = (price - price_2d_ago) / price_2d_ago < -0.15
@@ -801,7 +801,7 @@ def fear_greed_extreme_dca(data: dict[str, pd.DataFrame],
                         "fear_greed": current_fg,
                         "consecutive_extreme_days": consecutive_extreme,
                         "fg_classification": fg_entries[0].get("value_classification", ""),
-                        "source": "Nasdaq Research (2024) — F&G DCA Backtest",
+                        "source": "Nasdaq Research (2024) -- F&G DCA Backtest",
                     },
                     "timestamp": _now_iso(),
                 })
@@ -841,7 +841,7 @@ def _fetch_sth_sopr() -> Optional[list[float]]:
         rows = raw.get("data", [])
         if not rows:
             return None
-        # Extract SOPRSth values — last 7 days
+        # Extract SOPRSth values -- last 7 days
         values = []
         for row in rows[-7:]:
             val = row.get("SOPRSth")
@@ -857,11 +857,11 @@ def sopr_dip_buy_proxy(data: dict[str, pd.DataFrame]) -> list[dict]:
 
     Primary: Real STH-SOPR from Coin Metrics free API.
     Fallback: SMA-based proxy if API is unavailable.
-    Reference: Renato Shirakashi (2019) — SOPR capitulation buy signal.
+    Reference: Renato Shirakashi (2019) -- SOPR capitulation buy signal.
     """
     signals: list[dict] = []
 
-    # ── Try real STH-SOPR from Coin Metrics first ──
+    # -- Try real STH-SOPR from Coin Metrics first --
     sth_sopr_values = _fetch_sth_sopr()
     use_real_sopr = sth_sopr_values is not None and len(sth_sopr_values) >= 3
 
@@ -899,7 +899,7 @@ def sopr_dip_buy_proxy(data: dict[str, pd.DataFrame]) -> list[dict]:
                                 "confidence": round(conf, 2),
                                 "risk_reward": round(rr, 2),
                                 "reason": (
-                                    f"STH-SOPR {latest_sopr:.3f} (< 0.98) — short-term holders "
+                                    f"STH-SOPR {latest_sopr:.3f} (< 0.98) -- short-term holders "
                                     f"selling at loss = capitulation. 7d avg SOPR {avg_sopr_7d:.3f}. "
                                     f"RSI {rsi_val:.0f}"
                                 ),
@@ -909,7 +909,7 @@ def sopr_dip_buy_proxy(data: dict[str, pd.DataFrame]) -> list[dict]:
                                     "sth_sopr": round(latest_sopr, 4),
                                     "sth_sopr_7d_avg": round(avg_sopr_7d, 4),
                                     "data_source": "Coin Metrics Community API (real STH-SOPR)",
-                                    "source": "Shirakashi (2019) — SOPR Capitulation Buy Signal",
+                                    "source": "Shirakashi (2019) -- SOPR Capitulation Buy Signal",
                                 },
                                 "timestamp": _now_iso(),
                             })
@@ -918,7 +918,7 @@ def sopr_dip_buy_proxy(data: dict[str, pd.DataFrame]) -> list[dict]:
         except Exception:
             pass  # Fall through to proxy
 
-    # ── Fallback: SMA-based SOPR proxy (old logic) ──
+    # -- Fallback: SMA-based SOPR proxy (old logic) --
     for symbol in ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
                    "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD"]:
         if symbol not in data:
@@ -993,7 +993,7 @@ def sopr_dip_buy_proxy(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "risk_reward": round(rr, 2),
                 "reason": (
                     f"SOPR proxy reset (fallback): dipped {max_dip*100:.1f}% below 30d SMA "
-                    f"then recovered — uptrend intact (above 200d SMA). "
+                    f"then recovered -- uptrend intact (above 200d SMA). "
                     f"RSI {rsi_val:.0f}"
                 ),
                 "timeframe": "1d",
@@ -1004,7 +1004,7 @@ def sopr_dip_buy_proxy(data: dict[str, pd.DataFrame]) -> list[dict]:
                     "sma_200": _smart_round(sma200_val),
                     "sopr_proxy": round(price / sma30_val, 3),
                     "data_source": "SMA proxy (Coin Metrics API unavailable)",
-                    "source": "Shirakashi (2019) — SOPR Reset Buy Signal",
+                    "source": "Shirakashi (2019) -- SOPR Reset Buy Signal",
                 },
                 "timestamp": _now_iso(),
             })
@@ -1031,7 +1031,7 @@ def onchain_composite_score(data: dict[str, pd.DataFrame],
     """BUY when 3+ on-chain layers agree (MVRV, volume, F&G, whale bars)."""
     signals: list[dict] = []
 
-    # Composite score uses price-based proxies (SMA, volume, F&G, whale bars) — works for all liquid crypto
+    # Composite score uses price-based proxies (SMA, volume, F&G, whale bars) -- works for all liquid crypto
     for symbol in ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
                    "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD"]:
         if symbol not in data:
@@ -1048,7 +1048,7 @@ def onchain_composite_score(data: dict[str, pd.DataFrame],
 
             price = float(close.iloc[-1])
 
-            # ── Layer 1: Macro — price vs 200d SMA (MVRV proxy) ──
+            # -- Layer 1: Macro -- price vs 200d SMA (MVRV proxy) --
             sma_200_s = sma(close, 200)
             sma_200_v = float(sma_200_s.iloc[-1])
             layer1_score = 0
@@ -1059,7 +1059,7 @@ def onchain_composite_score(data: dict[str, pd.DataFrame],
                 elif ratio < 1.15:
                     layer1_score = 1
 
-            # ── Layer 2: Volume trend — rising volume on up-days ──
+            # -- Layer 2: Volume trend -- rising volume on up-days --
             vol_r = volume_ratio(vol, 20)
             vol_ratio_val = float(vol_r.iloc[-1])
             # Check if recent volume is on up-days
@@ -1077,7 +1077,7 @@ def onchain_composite_score(data: dict[str, pd.DataFrame],
             elif vol_ratio_val >= 1.3:
                 layer2_score = 1
 
-            # ── Layer 3: Fear & Greed — extreme fear ──
+            # -- Layer 3: Fear & Greed -- extreme fear --
             layer3_score = 0
             fg_val = None
             if context and "fear_greed" in context:
@@ -1093,7 +1093,7 @@ def onchain_composite_score(data: dict[str, pd.DataFrame],
                 elif fg_val <= 25:
                     layer3_score = 1
 
-            # ── Layer 4: Whale accumulation — volume > 5x average ──
+            # -- Layer 4: Whale accumulation -- volume > 5x average --
             layer4_score = 0
             avg_vol = float(vol.rolling(20).mean().iloc[-1])
             recent_whale_bars = 0
@@ -1110,7 +1110,7 @@ def onchain_composite_score(data: dict[str, pd.DataFrame],
             elif recent_whale_bars >= 1:
                 layer4_score = 1
 
-            # ── Composite ──
+            # -- Composite --
             total_score = layer1_score + layer2_score + layer3_score + layer4_score
             max_score = 8
             layers_agreeing = sum(1 for s in [layer1_score, layer2_score,
@@ -1153,7 +1153,7 @@ def onchain_composite_score(data: dict[str, pd.DataFrame],
                 "risk_reward": round(rr, 2),
                 "reason": (
                     f"On-chain composite {total_score}/{max_score}: "
-                    f"{'+'.join(layer_desc)} — {layers_agreeing}/4 layers agree"
+                    f"{'+'.join(layer_desc)} -- {layers_agreeing}/4 layers agree"
                 ),
                 "timeframe": "1d",
                 "rsi_at_entry": round(rsi_val, 1),
@@ -1182,9 +1182,9 @@ def onchain_composite_score(data: dict[str, pd.DataFrame],
 # =====================================================================
 # Arthur Hayes' formula: Liquidity = Fed Balance Sheet - RRP - TGA.
 # When liquidity is rising → BUY crypto. When falling → reduce/SELL.
-# Data: FRED (WALCL, RRPONTSYD, WTREGEN) — all FREE CSV, weekly update.
+# Data: FRED (WALCL, RRPONTSYD, WTREGEN) -- all FREE CSV, weekly update.
 # Hayes predicted BTC to $200K in 2026 using this framework.
-# "The traditional 4-year Bitcoin cycle is dead — liquidity is king."
+# "The traditional 4-year Bitcoin cycle is dead -- liquidity is king."
 # =====================================================================
 
 _FRED_CSV_BASE = "https://fred.stlouisfed.org/graph/fredgraph.csv"
@@ -1280,9 +1280,9 @@ def hayes_liquidity_index(data: dict[str, pd.DataFrame]) -> list[dict]:
         # Signal: BUY when liquidity is expanding (rising)
         # The bigger the expansion, the stronger the signal
         if liq_change <= 0:
-            return signals  # Liquidity contracting — no buy
+            return signals  # Liquidity contracting -- no buy
 
-        # Hayes liquidity is a macro signal — rising Fed liquidity lifts all crypto boats
+        # Hayes liquidity is a macro signal -- rising Fed liquidity lifts all crypto boats
         for symbol in ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
                         "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD"]:
             if symbol not in data:
@@ -1340,7 +1340,7 @@ def hayes_liquidity_index(data: dict[str, pd.DataFrame]) -> list[dict]:
                         "fed_bs_b": round(latest_walcl, 1),
                         "rrp_b": round(latest_rrp, 1),
                         "tga_b": round(latest_tga, 1),
-                        "source": "Arthur Hayes (2024-2026) — USD Liquidity Index",
+                        "source": "Arthur Hayes (2024-2026) -- USD Liquidity Index",
                     },
                     "timestamp": _now_iso(),
                 })
@@ -1426,7 +1426,7 @@ def pentoshi_htf_structure(data: dict[str, pd.DataFrame]) -> list[dict]:
             near_support = dist_to_ema147 < 0.04 or dist_to_ema200 < 0.04
 
             if not near_support:
-                continue  # Too far from EMA support — wait for pullback
+                continue  # Too far from EMA support -- wait for pullback
 
             rsi_val = float(rsi(close, 14).iloc[-1])
             if rsi_val > 75:
@@ -1464,7 +1464,7 @@ def pentoshi_htf_structure(data: dict[str, pd.DataFrame]) -> list[dict]:
                     "ema_200d": _smart_round(ema_200_val),
                     "dist_to_support_pct": round(min_dist * 100, 2),
                     "weekly_lows": [round(x, 2) for x in weekly_lows],
-                    "source": "Pentoshi — HTF Market Structure + EMA Compounding",
+                    "source": "Pentoshi -- HTF Market Structure + EMA Compounding",
                 },
                 "timestamp": _now_iso(),
             })
@@ -1589,7 +1589,7 @@ def funding_rate_arbitrage(data: dict[str, pd.DataFrame]) -> list[dict]:
                     "annualized_pct": round(annual_pct, 1),
                     "binance_symbol": binance_sym,
                     "strategy_type": "market_neutral_carry",
-                    "source": "Funding Rate Arbitrage — documented 19-115% annual",
+                    "source": "Funding Rate Arbitrage -- documented 19-115% annual",
                 },
                 "timestamp": _now_iso(),
             })
@@ -1607,7 +1607,7 @@ def funding_rate_arbitrage(data: dict[str, pd.DataFrame]) -> list[dict]:
 # When difficulty recovers (ribbon expands after compression), surviving
 # miners signal network health → historically strong BUY.
 # Data: blockchain.info/charts/difficulty (FREE, no key).
-# Reference: Willy Woo & David Puell (2019) — Difficulty Ribbon.
+# Reference: Willy Woo & David Puell (2019) -- Difficulty Ribbon.
 # =====================================================================
 
 _DIFFICULTY_URL = "https://blockchain.info/charts/difficulty?timespan=1year&format=json"
@@ -1738,7 +1738,7 @@ def difficulty_ribbon_signal(data: dict[str, pd.DataFrame]) -> list[dict]:
             "confidence": round(conf, 2),
             "risk_reward": round(rr, 2),
             "reason": (
-                f"Difficulty ribbon expanding after compression — "
+                f"Difficulty ribbon expanding after compression -- "
                 f"miner recovery signal. Ribbon std {current_std:.4f} "
                 f"(threshold {compression_threshold:.4f}), RSI {rsi_val:.0f}"
             ),
@@ -1749,7 +1749,7 @@ def difficulty_ribbon_signal(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "compression_threshold": round(compression_threshold, 6),
                 "expansion_ratio": round(expansion_ratio, 2),
                 "was_compressed": True,
-                "source": "Willy Woo & David Puell (2019) — Difficulty Ribbon",
+                "source": "Willy Woo & David Puell (2019) -- Difficulty Ribbon",
             },
             "timestamp": _now_iso(),
         })
@@ -1765,7 +1765,7 @@ def difficulty_ribbon_signal(data: dict[str, pd.DataFrame]) -> list[dict]:
 # Tracks unique active Bitcoin addresses as a proxy for network adoption.
 # When 30d MA of active addresses crosses above 90d MA = adoption
 # accelerating → price tends to follow (Metcalfe's Law correlation).
-# LONG only — declining addresses = no signal (avoid shorting on-chain).
+# LONG only -- declining addresses = no signal (avoid shorting on-chain).
 # Data: blockchain.info/charts/n-unique-addresses (FREE, no key).
 # Reference: Metcalfe's Law applied to Bitcoin (Clearblocks, 2020)
 # =====================================================================
@@ -1868,7 +1868,7 @@ def active_address_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
             "risk_reward": round(rr, 2),
             "reason": (
                 f"Active address 30d MA ({current_30:,.0f}) crossed above "
-                f"90d MA ({current_90:,.0f}) — network growth accelerating. "
+                f"90d MA ({current_90:,.0f}) -- network growth accelerating. "
                 f"Gap {gap_pct:.1f}%, RSI {rsi_val:.0f}"
             ),
             "timeframe": "1d",
@@ -1878,7 +1878,7 @@ def active_address_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "addr_ma_90": round(current_90, 0),
                 "gap_pct": round(gap_pct, 2),
                 "crossed_recently": crossed_up_recently,
-                "source": "Metcalfe's Law — Active Address Momentum (Clearblocks, 2020)",
+                "source": "Metcalfe's Law -- Active Address Momentum (Clearblocks, 2020)",
             },
             "timestamp": _now_iso(),
         })
@@ -1889,7 +1889,7 @@ def active_address_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
 
 
 # =========================================================================
-# Registry — all on-chain strategies
+# Registry -- all on-chain strategies
 # =========================================================================
 
 ONCHAIN_STRATEGIES = {

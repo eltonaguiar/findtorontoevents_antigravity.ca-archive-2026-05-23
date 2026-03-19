@@ -1,5 +1,5 @@
 """
-DNA Mutations — Crossover strategies from tournament winners
+DNA Mutations -- Crossover strategies from tournament winners
 ============================================================
 These are hybrid strategies that combine the entry logic of one proven
 strategy with the exit/filter logic of another. Think of it like
@@ -13,9 +13,9 @@ Tournament data shows:
 - TVL inflows from DefiLlama predicted the R3 bounce that killed all shorts
 
 Mutations:
-1. connors_williams_hybrid — ConnorsRSI entry + Williams %R exit timing
-2. tvl_weighted_momentum — Use TVL inflows to decide long vs short
-3. anti_consensus_contrarian — If all signals agree, fade the consensus
+1. connors_williams_hybrid -- ConnorsRSI entry + Williams %R exit timing
+2. tvl_weighted_momentum -- Use TVL inflows to decide long vs short
+3. anti_consensus_contrarian -- If all signals agree, fade the consensus
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ try:
 except ImportError:
     pd = None
 
-# ── Helpers (same as crypto_strategies.py) ──────────────────────────
+# -- Helpers (same as crypto_strategies.py) --------------------------
 
 def _now_iso():
     return datetime.now(timezone.utc).isoformat()
@@ -81,8 +81,8 @@ def _atr(high, low, close, period=14):
 # =====================================================================
 # MUTATION 1: ConnorsRSI Entry + Williams %R Exit
 # =====================================================================
-# Parent A: ConnorsRSI — 75.7% WR on SPY. Enters on RSI(2) < 5 oversold.
-# Parent B: Williams %R — 81% WR. Exits when %R crosses back above -20
+# Parent A: ConnorsRSI -- 75.7% WR on SPY. Enters on RSI(2) < 5 oversold.
+# Parent B: Williams %R -- 81% WR. Exits when %R crosses back above -20
 #           (overbought) or below -80 (oversold).
 #
 # The mutation: Use ConnorsRSI's extreme-oversold entry (proven to catch
@@ -180,7 +180,7 @@ def connors_williams_hybrid(data: dict) -> list[dict]:
 #
 # The problem in Round 3: all AIs used Fear & Greed (backward-looking
 # sentiment) to decide direction. But TVL data (forward-looking capital
-# flow) told the opposite story — money was entering crypto.
+# flow) told the opposite story -- money was entering crypto.
 #
 # This mutation: check TVL momentum FIRST, then use RSI for timing.
 # If TVL is rising >2% weekly → bias LONG (money entering)
@@ -301,7 +301,7 @@ def tvl_weighted_momentum(data: dict) -> list[dict]:
 # =====================================================================
 
 def anti_consensus_contrarian(data: dict, all_signals: list[dict] = None) -> list[dict]:
-    """Fade extreme consensus — if everyone agrees, take the other side (DNA Mutation 3)."""
+    """Fade extreme consensus -- if everyone agrees, take the other side (DNA Mutation 3)."""
     if pd is None or all_signals is None:
         return []
 
@@ -394,9 +394,9 @@ def anti_consensus_contrarian(data: dict, all_signals: list[dict] = None) -> lis
 # =====================================================================
 # MUTATION 4: AlphaTrend + WaveTrend Confluence
 # =====================================================================
-# Parent A: AlphaTrend (KivancOzbilgic) — 62% WR, PF 2.1. Uses CCI + ATR
+# Parent A: AlphaTrend (KivancOzbilgic) -- 62% WR, PF 2.1. Uses CCI + ATR
 #           to build an adaptive trend line that flips between support/resistance.
-# Parent B: WaveTrend Oscillator (LazyBear) — 58% WR on BTC 1H, PF 1.9.
+# Parent B: WaveTrend Oscillator (LazyBear) -- 58% WR on BTC 1H, PF 1.9.
 #           Smoothed stochastic oscillator with overbought/oversold crossovers.
 #
 # Research finding: Trend-following dramatically outperforms mean reversion
@@ -419,7 +419,7 @@ def _cci(high, low, close, period=20):
 
 
 def _alphatrend(high, low, close, atr_period=14, cci_period=20, multiplier=1.0):
-    """AlphaTrend indicator — adaptive trend line using CCI + ATR."""
+    """AlphaTrend indicator -- adaptive trend line using CCI + ATR."""
     atr_val = _atr(high, low, close, atr_period)
     cci = _cci(high, low, close, cci_period)
 
@@ -439,7 +439,7 @@ def _alphatrend(high, low, close, atr_period=14, cci_period=20, multiplier=1.0):
 
 
 def _wavetrend(close, channel_len=9, avg_len=12, oversold=-60, overbought=60):
-    """WaveTrend Oscillator — smoothed stochastic wave cycles."""
+    """WaveTrend Oscillator -- smoothed stochastic wave cycles."""
     esa = close.ewm(span=channel_len, adjust=False).mean()
     d = (close - esa).abs().ewm(span=channel_len, adjust=False).mean()
     ci = (close - esa) / (0.015 * d.replace(0, 1e-10))
@@ -552,7 +552,7 @@ def alphatrend_wavetrend_confluence(data: dict) -> list[dict]:
 # Academic finding: CTREND aggregates price and volume across MULTIPLE
 # time horizons using elastic net. Weekly long-short alpha of 2.62%
 # (t-stat = 4.22). Survives transaction costs. Published in a top-tier
-# finance journal — the strongest academic backing of any strategy we have.
+# finance journal -- the strongest academic backing of any strategy we have.
 #
 # Simplified implementation: compute momentum scores across 7, 14, 30,
 # and 90 day windows. Combine them with volume-weighted averaging.
@@ -600,7 +600,7 @@ def ctrend_multi_horizon(data: dict) -> list[dict]:
         if any(np.isnan(x) for x in [m7, m14, m30, m90]):
             continue
 
-        # Weighted composite — short-term windows get more weight for timing
+        # Weighted composite -- short-term windows get more weight for timing
         composite = m7 * 0.35 + m14 * 0.30 + m30 * 0.20 + m90 * 0.15
         scores.append((symbol, cat, composite, float(close.iloc[-1]),
                         float(_atr(high, low, close, 14).iloc[-1])))
@@ -635,7 +635,7 @@ def ctrend_multi_horizon(data: dict) -> list[dict]:
             "reason": (f"DNA Mutation: CTREND composite momentum = {score:+.1f} "
                        f"(ranked top 3 of {len(scores)} assets). "
                        f"Multi-horizon momentum (7d/14d/30d/90d) all weighted by volume. "
-                       f"Based on Fieberg et al. 2025 JFQA — 2.62% weekly alpha."),
+                       f"Based on Fieberg et al. 2025 JFQA -- 2.62% weekly alpha."),
             "timeframe": "1d",
             "extra": {"ctrend_score": round(score, 2), "rank": scores.index((symbol, cat, score, current, atr14)) + 1},
             "timestamp": _now_iso(),
@@ -664,7 +664,7 @@ def ctrend_multi_horizon(data: dict) -> list[dict]:
             "reason": (f"DNA Mutation: CTREND composite momentum = {score:+.1f} "
                        f"(ranked bottom 3 of {len(scores)} assets). "
                        f"Multi-horizon momentum is negative across all windows. "
-                       f"Weakest assets tend to keep falling — academic cross-sectional momentum."),
+                       f"Weakest assets tend to keep falling -- academic cross-sectional momentum."),
             "timeframe": "1d",
             "extra": {"ctrend_score": round(score, 2), "rank": scores.index((symbol, cat, score, current, atr14)) + 1},
             "timestamp": _now_iso(),
@@ -674,7 +674,7 @@ def ctrend_multi_horizon(data: dict) -> list[dict]:
 
 
 # =====================================================================
-# DNA Mutation 6: INVERSE CTREND — Buy losers, sell winners (mean reversion)
+# DNA Mutation 6: INVERSE CTREND -- Buy losers, sell winners (mean reversion)
 # Original ctrend_multi_horizon had 0% WR because momentum fails in choppy
 # crypto markets. Inverse: buy the dip on weakest, short the top on strongest.
 # =====================================================================
@@ -749,7 +749,7 @@ def ctrend_inverse_reversion(data: dict) -> list[dict]:
             "stop_loss": _smart_round(sl),
             "confidence": round(conf, 2),
             "risk_reward": round(rr, 2),
-            "reason": (f"DNA Mutation 6: INVERSE CTREND — momentum={score:+.1f} (bottom 3), "
+            "reason": (f"DNA Mutation 6: INVERSE CTREND -- momentum={score:+.1f} (bottom 3), "
                        f"RSI={rsi_val:.0f} confirms oversold. "
                        f"Mean-reversion: weakest momentum assets bounce. "
                        f"Original momentum strategy had 0% WR → inverse logic."),
@@ -817,7 +817,7 @@ def ctrend_rsi_volume_filter(data: dict) -> list[dict]:
     scores.sort(key=lambda x: x[2], reverse=True)
     signals = []
 
-    # Top 3 = LONG — but only if RSI 50-70 (trending, not overbought) AND volume surge
+    # Top 3 = LONG -- but only if RSI 50-70 (trending, not overbought) AND volume surge
     for symbol, cat, score, current, atr14, rsi_val, vol_surge in scores[:3]:
         if score <= 0 or atr14 <= 0:
             continue
@@ -841,10 +841,10 @@ def ctrend_rsi_volume_filter(data: dict) -> list[dict]:
             "stop_loss": _smart_round(sl),
             "confidence": round(conf, 2),
             "risk_reward": round(rr, 2),
-            "reason": (f"DNA Mutation 7: CTREND+RSI+Vol — momentum={score:+.1f} (top 3), "
+            "reason": (f"DNA Mutation 7: CTREND+RSI+Vol -- momentum={score:+.1f} (top 3), "
                        f"RSI={rsi_val:.0f} (trending zone 50-70), "
                        f"Vol surge={vol_surge:.2f}x. "
-                       f"Stricter filter than original (0% WR) — requires RSI+volume confirmation."),
+                       f"Stricter filter than original (0% WR) -- requires RSI+volume confirmation."),
             "timeframe": "1d",
             "extra": {"ctrend_score": round(score, 2), "rsi": round(rsi_val, 1),
                       "vol_surge": round(vol_surge, 2)},
@@ -855,7 +855,7 @@ def ctrend_rsi_volume_filter(data: dict) -> list[dict]:
 
 
 # =====================================================================
-# DNA Mutation 8: SEASONAL CONTRARIAN — Inverse of seasonal_factor_rotation
+# DNA Mutation 8: SEASONAL CONTRARIAN -- Inverse of seasonal_factor_rotation
 # Original had 0% WR: bought above 252d SMA with positive momentum.
 # Inverse: mean-revert when price is extended from seasonal norm.
 # =====================================================================
@@ -913,7 +913,7 @@ def seasonal_contrarian_reversion(data: dict) -> list[dict]:
                     "stop_loss": sl,
                     "confidence": round(conf, 2),
                     "risk_reward": round(rr, 2),
-                    "reason": (f"DNA Mutation 8: SEASONAL CONTRARIAN — "
+                    "reason": (f"DNA Mutation 8: SEASONAL CONTRARIAN -- "
                                f"season_factor={season_factor:.3f} (price {(1-season_factor)*100:.1f}% below 252d SMA), "
                                f"RSI={rsi_val:.0f} (oversold). "
                                f"Mean-revert to seasonal norm. Original bought high → 0% WR."),
@@ -940,7 +940,7 @@ def seasonal_contrarian_reversion(data: dict) -> list[dict]:
                     "stop_loss": sl,
                     "confidence": round(conf, 2),
                     "risk_reward": round(rr, 2),
-                    "reason": (f"DNA Mutation 8: SEASONAL CONTRARIAN — "
+                    "reason": (f"DNA Mutation 8: SEASONAL CONTRARIAN -- "
                                f"season_factor={season_factor:.3f} (price {(season_factor-1)*100:.1f}% above 252d SMA), "
                                f"RSI={rsi_val:.0f} (overbought). "
                                f"Mean-revert to seasonal norm."),
@@ -955,7 +955,7 @@ def seasonal_contrarian_reversion(data: dict) -> list[dict]:
 
 
 # =====================================================================
-# DNA Mutation 9: SEASONAL MOMENTUM STRICT — Tighter version of original
+# DNA Mutation 9: SEASONAL MOMENTUM STRICT -- Tighter version of original
 # Original had 2% threshold → too loose. This uses 5% + volume + RSI filter.
 # =====================================================================
 
@@ -1023,7 +1023,7 @@ def seasonal_momentum_strict(data: dict) -> list[dict]:
                     "stop_loss": sl,
                     "confidence": round(conf, 2),
                     "risk_reward": round(rr, 2),
-                    "reason": (f"DNA Mutation 9: SEASONAL STRICT — "
+                    "reason": (f"DNA Mutation 9: SEASONAL STRICT -- "
                                f"factor={season_factor:.3f} (>{'>'}5% above SMA), "
                                f"RSI={rsi_val:.0f}, 7d mom={mom_7d*100:.1f}%, "
                                f"vol_surge={vol_surge:.2f}x. Tighter filter than original (0% WR)."),
@@ -1038,13 +1038,13 @@ def seasonal_momentum_strict(data: dict) -> list[dict]:
     return signals
 
 
-# ── Strategy registry for scanner import ────────────────────────────
+# -- Strategy registry for scanner import ----------------------------
 
 DNA_MUTATION_STRATEGIES = {
     "connors_williams_hybrid": connors_williams_hybrid,
     "tvl_weighted_momentum": tvl_weighted_momentum,
     "alphatrend_wavetrend_confluence": alphatrend_wavetrend_confluence,
-    # Original ctrend_multi_horizon KILLED (0% WR, -37% PnL) — replaced by mutations:
+    # Original ctrend_multi_horizon KILLED (0% WR, -37% PnL) -- replaced by mutations:
     "ctrend_inverse_reversion": ctrend_inverse_reversion,
     "ctrend_rsi_volume_filter": ctrend_rsi_volume_filter,
     "seasonal_contrarian_reversion": seasonal_contrarian_reversion,
@@ -1080,7 +1080,7 @@ if __name__ == "__main__":
     print("Mutation 5: ctrend_multi_horizon")
     print("  Parents: Fieberg et al. 2025 JFQA (2.62% weekly alpha)")
     print("  Logic: Rank assets by 7/14/30/90-day momentum weighted by volume")
-    print("  Key insight: Go long strongest momentum, short weakest — academic proof")
+    print("  Key insight: Go long strongest momentum, short weakest -- academic proof")
     print()
     print("Mutation 6: dna_hurst_relaxed")
     print("  Parent: hurst_mean_reversion (100% WR, 3 trades)")
@@ -1098,7 +1098,7 @@ if __name__ == "__main__":
 # =====================================================================
 # MUTATION 6: Relaxed Hurst Mean Reversion (DNA variant)
 # =====================================================================
-# Parent: hurst_mean_reversion — 100% WR on 3 trades, but filters are
+# Parent: hurst_mean_reversion -- 100% WR on 3 trades, but filters are
 # so tight it almost never fires. Relax thresholds to generate more
 # signals while preserving the core mean-reversion logic.
 # Original: Hurst<0.42, BB%B<0.15, RSI<40
@@ -1185,7 +1185,7 @@ def dna_hurst_relaxed(data: dict) -> list[dict]:
 # =====================================================================
 # MUTATION 7: Relaxed Multi-Timeframe EMA Stack (DNA variant)
 # =====================================================================
-# Parent: multi_timeframe_ema_stack — 100% WR on 2 trades.
+# Parent: multi_timeframe_ema_stack -- 100% WR on 2 trades.
 # Original: Requires perfect 4-EMA alignment (9>21>50>200) + exact crossover.
 # Relaxed: 3-EMA stack (skip SMA 200), proximity entry within 0.5% of EMA 9.
 # =====================================================================
@@ -1222,7 +1222,7 @@ def dna_ema_stack_relaxed(data: dict) -> list[dict]:
             if not (e9 > e21 > e50):
                 continue
 
-            # RELAXED: proximity entry — within 0.5% of EMA 9 (not exact crossover)
+            # RELAXED: proximity entry -- within 0.5% of EMA 9 (not exact crossover)
             distance_to_e9 = abs(current - e9) / e9
             if distance_to_e9 > 0.005:
                 continue
@@ -1274,7 +1274,7 @@ def dna_ema_stack_relaxed(data: dict) -> list[dict]:
 # =====================================================================
 # MUTATION 8: Relaxed Fractal S/R Bounce (DNA variant)
 # =====================================================================
-# Parent: fractal_sr_bounce — 71.4% WR, PF 3.68 on 14 trades.
+# Parent: fractal_sr_bounce -- 71.4% WR, PF 3.68 on 14 trades.
 # Original: 3 touches + 0.5 ATR proximity.
 # Relaxed: 2 touches + 0.75 ATR proximity.
 # =====================================================================

@@ -1,5 +1,5 @@
 """
-ALPHA_ENGINE — Justin & J Bravo Strategies V2 (Improved)
+ALPHA_ENGINE -- Justin & J Bravo Strategies V2 (Improved)
 =========================================================
 Refined based on backtest results with better filters and risk management.
 """

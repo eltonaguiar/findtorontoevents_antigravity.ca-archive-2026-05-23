@@ -455,7 +455,7 @@ def backtest_volume_spike(candles, symbol):
 
 def main():
     print("=" * 60)
-    print("  Backfill New Symbols — Closed Picks Generator")
+    print("  Backfill New Symbols -- Closed Picks Generator")
     print("=" * 60)
     print(f"  Symbols: {len(NEW_SYMBOLS)}")
     print(f"  Strategies: rsi_bounce, ema_crossover, volume_spike")

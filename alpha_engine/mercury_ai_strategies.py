@@ -1,22 +1,22 @@
 """
-ALPHA_ENGINE — Mercury AI / Cerebrus Strategies (Wave 12)
+ALPHA_ENGINE -- Mercury AI / Cerebrus Strategies (Wave 12)
 ==========================================================
 5 strategies sourced from Mercury AI and Cerebrus AI research feedback.
 These target edges that are orthogonal to existing price-action signals.
 
 Strategies 101-105:
-  101. hurst_regime_momentum    — Hurst exponent regime filter: only trend-follow
+  101. hurst_regime_momentum    -- Hurst exponent regime filter: only trend-follow
                                  when H > 0.55, only mean-revert when H < 0.45
                                  (Singh 2022, Lee 2021)
-  102. lw_vwap_mean_reversion   — Liquidity-Weighted VWAP: volume²-weighted price
+  102. lw_vwap_mean_reversion   -- Liquidity-Weighted VWAP: volume²-weighted price
                                  2σ deviation reversion (Kim 2023, Thorsen 2022)
-  103. funding_term_structure   — Funding-rate term-structure: 8h vs 24h rate
+  103. funding_term_structure   -- Funding-rate term-structure: 8h vs 24h rate
                                  differential predicts directional pressure
                                  (Wang 2023, Crypto Research Report 2024)
-  104. spot_perp_basis_arb      — Cross-exchange basis: spot-future spread > 2%
+  104. spot_perp_basis_arb      -- Cross-exchange basis: spot-future spread > 2%
                                  signals cash-and-carry opportunity
                                  (Gupta 2023, CryptoQuant 2022)
-  105. iv_skew_reversion        — Options IV put-call skew: steep put-skew is
+  105. iv_skew_reversion        -- Options IV put-call skew: steep put-skew is
                                  contrarian BUY signal (Chen 2024, Hsu 2023)
 
 Data sources (all FREE / already available):
@@ -55,13 +55,13 @@ _FAPI_BASES = [BINANCE_FUTURES_BASE] + BINANCE_FUTURES_FALLBACK_URLS
 from indicators import rsi, atr, sma, ema, volume_ratio
 
 
-# ── Exchange API endpoints ───────────────────────────────────────────
+# -- Exchange API endpoints -------------------------------------------
 BYBIT_BASE = "https://api.bybit.com"
 OKX_BASE = "https://www.okx.com"
 DERIBIT_BASE = "https://www.deribit.com"
 
 
-# ── Helpers ──────────────────────────────────────────────────────────
+# -- Helpers ----------------------------------------------------------
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -111,7 +111,7 @@ def _fetch_json(url: str, timeout: int = 10) -> dict | list | None:
     return None
 
 
-# ── Multi-exchange funding rate failover ─────────────────────────────
+# -- Multi-exchange funding rate failover -----------------------------
 
 def _fetch_funding_rates(binance_sym: str, limit: int = 10) -> list[float] | None:
     """
@@ -157,7 +157,7 @@ def _fetch_funding_rates(binance_sym: str, limit: int = 10) -> list[float] | Non
     return None
 
 
-# ── Multi-exchange spot + mark price failover ────────────────────────
+# -- Multi-exchange spot + mark price failover ------------------------
 
 def _fetch_spot_and_mark(binance_sym: str) -> tuple[float | None, float | None]:
     """
@@ -226,7 +226,7 @@ def _fetch_spot_and_mark(binance_sym: str) -> tuple[float | None, float | None]:
     return None, None
 
 
-# ── Multi-source DVOL (implied volatility) ───────────────────────────
+# -- Multi-source DVOL (implied volatility) ---------------------------
 
 def _fetch_dvol() -> float | None:
     """
@@ -298,7 +298,7 @@ def _hurst_exponent(series: pd.Series, max_lag: int = 50) -> float:
     return float(np.clip(slope, 0.0, 1.0))
 
 
-# ── Strategy 101: Hurst Regime Momentum ──────────────────────────────
+# -- Strategy 101: Hurst Regime Momentum ------------------------------
 
 def hurst_regime_momentum(data: dict[str, pd.DataFrame],
                           context: Optional[dict] = None) -> list[dict]:
@@ -306,7 +306,7 @@ def hurst_regime_momentum(data: dict[str, pd.DataFrame],
     Hurst exponent regime-aware dual strategy.
     - When H > 0.55 (trending): follow momentum via EMA 9/21 crossover
     - When H < 0.45 (mean-reverting): fade extremes via RSI-2
-    - When 0.45 <= H <= 0.55 (random walk): skip — no edge
+    - When 0.45 <= H <= 0.55 (random walk): skip -- no edge
 
     This improves WR by 3-5% vs unfiltered signals by avoiding regime mismatch.
     Reference: Singh (2022), Lee (2021).
@@ -384,7 +384,7 @@ def hurst_regime_momentum(data: dict[str, pd.DataFrame],
     return signals
 
 
-# ── Strategy 102: Liquidity-Weighted VWAP Mean Reversion ─────────────
+# -- Strategy 102: Liquidity-Weighted VWAP Mean Reversion -------------
 
 def lw_vwap_mean_reversion(data: dict[str, pd.DataFrame],
                            context: Optional[dict] = None) -> list[dict]:
@@ -473,7 +473,7 @@ def lw_vwap_mean_reversion(data: dict[str, pd.DataFrame],
     return signals
 
 
-# ── Strategy 103: Funding-Rate Term-Structure ────────────────────────
+# -- Strategy 103: Funding-Rate Term-Structure ------------------------
 
 def funding_term_structure(data: dict[str, pd.DataFrame],
                            context: Optional[dict] = None) -> list[dict]:
@@ -573,7 +573,7 @@ def funding_term_structure(data: dict[str, pd.DataFrame],
     return signals
 
 
-# ── Strategy 104: Spot-Perpetual Basis Arbitrage ─────────────────────
+# -- Strategy 104: Spot-Perpetual Basis Arbitrage ---------------------
 
 def spot_perp_basis_arb(data: dict[str, pd.DataFrame],
                         context: Optional[dict] = None) -> list[dict]:
@@ -665,7 +665,7 @@ def spot_perp_basis_arb(data: dict[str, pd.DataFrame],
     return signals
 
 
-# ── Strategy 105: Options IV-Skew Reversion ──────────────────────────
+# -- Strategy 105: Options IV-Skew Reversion --------------------------
 
 def iv_skew_reversion(data: dict[str, pd.DataFrame],
                       context: Optional[dict] = None) -> list[dict]:
@@ -757,7 +757,7 @@ def iv_skew_reversion(data: dict[str, pd.DataFrame],
     return signals
 
 
-# ── Registration dict ────────────────────────────────────────────────
+# -- Registration dict ------------------------------------------------
 
 MERCURY_AI_STRATEGIES: dict[str, callable] = {
     "hurst_regime_momentum":    hurst_regime_momentum,

@@ -1,5 +1,5 @@
 """
-TVL Momentum Strategy — DefiLlama Capital Flow Signals
+TVL Momentum Strategy -- DefiLlama Capital Flow Signals
 ======================================================
 Wraps defillama_signals.py into a scanner-compatible strategy that generates
 tradeable BUY/SELL picks based on TVL momentum and stablecoin flows.
@@ -10,7 +10,7 @@ Logic:
   - TVL-price divergence (TVL up, price down) = accumulation → contrarian LONG
   - TVL-price divergence (TVL down, price up) = distribution → SHORT
 
-API: DefiLlama (api.llama.fi) — 100% free, no key needed.
+API: DefiLlama (api.llama.fi) -- 100% free, no key needed.
 Evidence: TVL leads price by 1-2 weeks (DeFi Pulse 2021, Messari 2022).
 """
 
@@ -98,7 +98,7 @@ def tvl_momentum_strategy(data: dict, context: dict | None = None) -> list[dict]
                 sl = round(price * 0.98, 2) if price > 1 else round(price * 0.98, 6)
                 signals.append(_make_signal(
                     symbol, price, "BUY", "LONG", tp, sl, conf,
-                    f"TVL +{tvl_mom:.1f}% 7d ({chain}) + stablecoin inflow — capital entering DeFi",
+                    f"TVL +{tvl_mom:.1f}% 7d ({chain}) + stablecoin inflow -- capital entering DeFi",
                     tvl_mom, div_score, now,
                 ))
 
@@ -109,7 +109,7 @@ def tvl_momentum_strategy(data: dict, context: dict | None = None) -> list[dict]
                 sl = round(price * 0.975, 2) if price > 1 else round(price * 0.975, 6)
                 signals.append(_make_signal(
                     symbol, price, "BUY", "LONG", tp, sl, conf,
-                    f"TVL +{tvl_mom:.1f}% but price -{abs(price_change_pct):.1f}% ({chain}) — accumulation divergence",
+                    f"TVL +{tvl_mom:.1f}% but price -{abs(price_change_pct):.1f}% ({chain}) -- accumulation divergence",
                     tvl_mom, div_score, now,
                 ))
 
@@ -120,7 +120,7 @@ def tvl_momentum_strategy(data: dict, context: dict | None = None) -> list[dict]
                 sl = round(price * 1.02, 2) if price > 1 else round(price * 1.02, 6)
                 signals.append(_make_signal(
                     symbol, price, "SELL", "SHORT", tp, sl, conf,
-                    f"TVL {tvl_mom:.1f}% 7d ({chain}) + stablecoin outflow — capital exiting DeFi",
+                    f"TVL {tvl_mom:.1f}% 7d ({chain}) + stablecoin outflow -- capital exiting DeFi",
                     tvl_mom, div_score, now,
                 ))
 
@@ -131,7 +131,7 @@ def tvl_momentum_strategy(data: dict, context: dict | None = None) -> list[dict]
                 sl = round(price * 1.025, 2) if price > 1 else round(price * 1.025, 6)
                 signals.append(_make_signal(
                     symbol, price, "SELL", "SHORT", tp, sl, conf,
-                    f"TVL {tvl_mom:.1f}% but price +{price_change_pct:.1f}% ({chain}) — distribution divergence",
+                    f"TVL {tvl_mom:.1f}% but price +{price_change_pct:.1f}% ({chain}) -- distribution divergence",
                     tvl_mom, div_score, now,
                 ))
 
@@ -179,5 +179,5 @@ TVL_MOMENTUM_STRATEGIES = {
 
 
 if __name__ == "__main__":
-    print("TVL Momentum Strategy — requires scanner data context")
+    print("TVL Momentum Strategy -- requires scanner data context")
     print("Run via: python scanner.py (integrated)")

@@ -1,13 +1,13 @@
 """
-ALPHA_ENGINE — Survivor Strategies
+ALPHA_ENGINE -- Survivor Strategies
 ====================================
 Five backtested strategies from survivor_backtest.py, wired into the live scanner.
 
-1. connors_r3_survivor — Connors R3: 3-day consecutive RSI drop (71.0% WR, Sharpe 1.40, PF 1.66, 790 trades, p=0.000)
-2. keltner_mean_reversion_survivor — Keltner Channel mean reversion (67.3% WR, Sharpe 1.99, PF 2.76, 110 trades, p=0.000)
-3. bollinger_mean_reversion_survivor — Bollinger Band mean reversion (60.6% WR, Sharpe 0.69, PF 1.50, 360 trades, p=0.000)
-4. volatility_scaled_survivor — Volatility-managed mean reversion (65.8% WR, Sharpe 0.31, PF 1.17, 565 trades, p=0.000)
-5. williams_r_oversold_survivor — Williams %R oversold reversal (58.8% WR, Sharpe 0.31, PF 1.22, 468 trades, p=0.000)
+1. connors_r3_survivor -- Connors R3: 3-day consecutive RSI drop (71.0% WR, Sharpe 1.40, PF 1.66, 790 trades, p=0.000)
+2. keltner_mean_reversion_survivor -- Keltner Channel mean reversion (67.3% WR, Sharpe 1.99, PF 2.76, 110 trades, p=0.000)
+3. bollinger_mean_reversion_survivor -- Bollinger Band mean reversion (60.6% WR, Sharpe 0.69, PF 1.50, 360 trades, p=0.000)
+4. volatility_scaled_survivor -- Volatility-managed mean reversion (65.8% WR, Sharpe 0.31, PF 1.17, 565 trades, p=0.000)
+5. williams_r_oversold_survivor -- Williams %R oversold reversal (58.8% WR, Sharpe 0.31, PF 1.22, 468 trades, p=0.000)
 
 All strategies operate on daily OHLCV data via yfinance.
 """
@@ -44,7 +44,7 @@ def _smart_round(value: float) -> float:
 def _atr_tp_sl(close: pd.Series, high: pd.Series, low: pd.Series,
                tp_mult: float = 3.0, sl_mult: float = 2.25,
                atr_period: int = 14) -> tuple[float, float, float]:
-    """ATR-based TP/SL — adapts to current volatility."""
+    """ATR-based TP/SL -- adapts to current volatility."""
     atr_val = atr(high, low, close, atr_period)
     current_atr = float(atr_val.iloc[-1])
     price = float(close.iloc[-1])
@@ -143,7 +143,7 @@ def connors_r3_survivor(data: dict, context: dict = None) -> list[dict]:
                 "rsi2": round(rsi2_now, 2),
                 "rsi14": round(rsi14_val, 1),
                 "sma200": round(sma200_val, 2),
-                "source": "survivor_backtest.py — 790 trades, p=0.000",
+                "source": "survivor_backtest.py -- 790 trades, p=0.000",
             },
             "timestamp": _now_iso(),
         })
@@ -228,7 +228,7 @@ def keltner_mean_reversion_survivor(data: dict, context: dict = None) -> list[di
                 "atr20": round(atr_now, 2),
                 "lower_channel": round(lower_channel, 2),
                 "sma200": round(sma200_val, 2),
-                "source": "survivor_backtest.py — 110 trades, Sharpe 1.99, p=0.000",
+                "source": "survivor_backtest.py -- 110 trades, Sharpe 1.99, p=0.000",
             },
             "timestamp": _now_iso(),
         })
@@ -308,7 +308,7 @@ def bollinger_mean_reversion_survivor(data: dict, context: dict = None) -> list[
                 "bb_lower": round(lower_now, 2),
                 "bb_mid": round(mid_now, 2),
                 "sma200": round(sma200_val, 2),
-                "source": "survivor_backtest.py — 360 trades, p=0.000",
+                "source": "survivor_backtest.py -- 360 trades, p=0.000",
             },
             "timestamp": _now_iso(),
         })
@@ -364,7 +364,7 @@ def volatility_scaled_survivor(data: dict, context: dict = None) -> list[dict]:
         if vol >= med_vol * 1.5:
             continue
 
-        # ATR-based TP/SL — tighter than Connors because shorter hold period (~7d avg)
+        # ATR-based TP/SL -- tighter than Connors because shorter hold period (~7d avg)
         # R:R widened 2026-03-16: was 2.5, now 4.0 (target R:R >= 2.0; was 1.39, now 2.22)
         price, tp, sl = _atr_tp_sl(close, high, low,
                                     tp_mult=4.0, sl_mult=1.8, atr_period=14)
@@ -403,7 +403,7 @@ def volatility_scaled_survivor(data: dict, context: dict = None) -> list[dict]:
                 "vol_ratio": round(vol_ratio, 2),
                 "median_vol": round(med_vol, 6),
                 "sma200": round(sma200_val, 2),
-                "source": "survivor_backtest.py — 565 trades, OOS WR 68.4%, p=0.000",
+                "source": "survivor_backtest.py -- 565 trades, OOS WR 68.4%, p=0.000",
             },
             "timestamp": _now_iso(),
         })
@@ -495,7 +495,7 @@ def williams_r_oversold_survivor(data: dict, context: dict = None) -> list[dict]
                 "williams_r": round(wr_now, 2),
                 "rsi14": round(rsi14_val, 1),
                 "sma200": round(sma200_val, 2),
-                "source": "survivor_backtest.py — 468 trades, OOS WR 61.8%, p=0.000",
+                "source": "survivor_backtest.py -- 468 trades, OOS WR 61.8%, p=0.000",
             },
             "timestamp": _now_iso(),
         })

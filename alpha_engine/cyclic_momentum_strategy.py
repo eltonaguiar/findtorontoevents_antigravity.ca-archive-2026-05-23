@@ -126,7 +126,7 @@ def _fetch_live_prices() -> dict:
     print("  [PRICE] WARNING: All price APIs failed!")
     return prices
 
-# ── Paths ──
+# -- Paths --
 DATA_DIR = os.path.join(BASE_DIR, "data")
 CLOSED_PICKS_PATH = os.path.join(DATA_DIR, "closed_picks.json")
 CLOSED_PICKS_FAST_PATH = os.path.join(DATA_DIR, "closed_picks_fast.json")
@@ -135,15 +135,15 @@ CONSENSUS_OUTCOMES_PATH = os.path.join(os.path.dirname(BASE_DIR),
 STREAK_DB_PATH = os.path.join(DATA_DIR, "cyclic_streak_db.json")
 BACKTEST_RESULTS_PATH = os.path.join(DATA_DIR, "cyclic_backtest_results.json")
 
-# ── Strategy Parameters ──
+# -- Strategy Parameters --
 MIN_STREAK = 3          # Minimum consecutive wins to trigger
 MAX_STREAK_AGE_H = 72   # Ignore streaks older than 72h
 STREAK_CONF_BASE = 0.60 # Base confidence for streak = 3
 STREAK_CONF_BOOST = 0.05  # +5% per additional streak win
 STREAK_CONF_CAP = 0.92  # Never exceed this
-TP_PCT_MIN = 0.025      # Minimum 2.5% TP (was 1.5% — too tight, failed R:R gate)
+TP_PCT_MIN = 0.025      # Minimum 2.5% TP (was 1.5% -- too tight, failed R:R gate)
 TP_PCT_MAX = 0.06       # Maximum 6% TP
-SL_PCT = 0.012          # 1.2% stop loss (was 2% — made R:R < 1.5 for most signals)
+SL_PCT = 0.012          # 1.2% stop loss (was 2% -- made R:R < 1.5 for most signals)
 MIN_AVG_PNL = 1.5       # Minimum average PnL% per streak trade
 COOLDOWN_HOURS = 4      # Don't re-fire signal for same symbol within this window
 
@@ -266,7 +266,7 @@ def detect_streaks(closed_picks: list[dict], min_streak: int = MIN_STREAK) -> di
                 deduped_len += 1
 
         # If deduped streak is too short, it's just multiple strategies
-        # firing at the same time — not true sequential momentum
+        # firing at the same time -- not true sequential momentum
         if deduped_len < min_streak:
             continue
 
@@ -290,7 +290,7 @@ def detect_streaks(closed_picks: list[dict], min_streak: int = MIN_STREAK) -> di
 
 def generate_cyclic_signals(data: dict = None) -> list[dict]:
     """
-    Main strategy function — compatible with alpha_engine strategy signature.
+    Main strategy function -- compatible with alpha_engine strategy signature.
 
     Loads closed picks from all sources, detects active streaks,
     and generates continuation signals.
@@ -305,7 +305,7 @@ def generate_cyclic_signals(data: dict = None) -> list[dict]:
     # Load all closed picks sources
     all_closed = []
 
-    # Source 1: consensus outcomes (highest quality — cross-system agreement)
+    # Source 1: consensus outcomes (highest quality -- cross-system agreement)
     consensus = _load_json(CONSENSUS_OUTCOMES_PATH)
     if consensus and isinstance(consensus, dict):
         for bucket in ("closed", "active"):
@@ -357,7 +357,7 @@ def generate_cyclic_signals(data: dict = None) -> list[dict]:
         avg_pnl_pct = streak["avg_pnl"]
         last_entry = streak["last_entry"]
 
-        # Get LIVE price (mandatory — never use stale last_entry)
+        # Get LIVE price (mandatory -- never use stale last_entry)
         current_price = _live_prices.get(sym, 0)
         if current_price <= 0:
             # Try without USDT suffix variations
@@ -376,7 +376,7 @@ def generate_cyclic_signals(data: dict = None) -> list[dict]:
             _gap = abs(current_price - last_entry) / last_entry
             if _gap > 0.5:  # >50% gap = bad data
                 print(f"  [SKIP] {sym}: last_entry=${last_entry:.4f} vs live=${current_price:.4f} "
-                      f"(gap={_gap:.0%} — likely corrupted streak data)")
+                      f"(gap={_gap:.0%} -- likely corrupted streak data)")
                 continue
 
         atr = None
@@ -412,7 +412,7 @@ def generate_cyclic_signals(data: dict = None) -> list[dict]:
         # TP: use average PnL% of the streak, bounded
         tp_pct = max(TP_PCT_MIN, min(TP_PCT_MAX, avg_pnl_pct / 100))
 
-        # SL: tight — if streak breaks, exit fast
+        # SL: tight -- if streak breaks, exit fast
         # Must keep SL < TP to maintain R:R > 1.5 (forward validator gate)
         sl_pct = SL_PCT
         if atr and current_price > 0:
@@ -458,7 +458,7 @@ def generate_cyclic_signals(data: dict = None) -> list[dict]:
     return signals
 
 
-# ── ML Backtest: Streak Continuation Probability ──
+# -- ML Backtest: Streak Continuation Probability --
 
 def backtest_streak_continuation(min_streak_range=(3, 8)):
     """
@@ -528,7 +528,7 @@ def backtest_streak_continuation(min_streak_range=(3, 8)):
                 if all(t["is_win"] for t in window):
                     streak_dir = window[0]["direction"]
                     if all(t["direction"] == streak_dir for t in window):
-                        # Found a streak — does it continue?
+                        # Found a streak -- does it continue?
                         if next_trade["is_win"] and next_trade["direction"] == streak_dir:
                             continuations += 1
                             pnl_if_win.append(next_trade["pnl"])
@@ -557,7 +557,7 @@ def backtest_streak_continuation(min_streak_range=(3, 8)):
 def run_backtest_and_save():
     """Run the streak continuation backtest and save results."""
     print("=" * 60)
-    print("  CYCLIC MOMENTUM STACKING — Streak Continuation Backtest")
+    print("  CYCLIC MOMENTUM STACKING -- Streak Continuation Backtest")
     print(f"  {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}")
     print("=" * 60)
 
@@ -632,7 +632,7 @@ def run_backtest_and_save():
     return output
 
 
-# ── Variation: Adaptive Cyclic with ML Features ──
+# -- Variation: Adaptive Cyclic with ML Features --
 
 def generate_cyclic_adaptive_signals(data: dict = None) -> list[dict]:
     """
@@ -667,7 +667,7 @@ def generate_cyclic_adaptive_signals(data: dict = None) -> list[dict]:
     # Fetch live prices with 4-API fallback chain
     _live_prices = _fetch_live_prices()
 
-    # Load active picks — skip symbols that already have cyclic picks
+    # Load active picks -- skip symbols that already have cyclic picks
     _active_syms = set()
     _active_path = os.path.join(DATA_DIR, "active_picks.json")
     try:
@@ -703,7 +703,7 @@ def generate_cyclic_adaptive_signals(data: dict = None) -> list[dict]:
         if last_entry > 0 and abs(current_price - last_entry) / last_entry > 0.5:
             continue
 
-        # ── ML Feature 1: Streak Acceleration ──
+        # -- ML Feature 1: Streak Acceleration --
         # Is each trade's PnL getting bigger (accelerating) or smaller (decelerating)?
         pnls = [e["pnl"] for e in entries if e["pnl"] > 0]
         if len(pnls) >= 3:
@@ -713,26 +713,26 @@ def generate_cyclic_adaptive_signals(data: dict = None) -> list[dict]:
         else:
             acceleration = 0
 
-        # ── ML Feature 2: Multi-system agreement ──
+        # -- ML Feature 2: Multi-system agreement --
         n_strategies = len(streak["strategies_involved"])
         system_bonus = min(0.10, n_strategies * 0.025)  # +2.5% per system, max +10%
 
-        # ── ML Feature 3: Streak freshness ──
+        # -- ML Feature 3: Streak freshness --
         last_ts = _parse_ts(streak["last_ts"])
         hours_since_last = (now - last_ts).total_seconds() / 3600 if last_ts else 999
         freshness_penalty = max(0, (hours_since_last - 6) * 0.01)  # -1% per hour after 6h
 
-        # ── Adaptive confidence ──
+        # -- Adaptive confidence --
         base_conf = STREAK_CONF_BASE + (streak_len - MIN_STREAK) * STREAK_CONF_BOOST
         adaptive_conf = base_conf + system_bonus - freshness_penalty
         # Boost for accelerating streaks, penalize decelerating
         if acceleration > 0.1:
-            adaptive_conf += 0.05  # accelerating — momentum building
+            adaptive_conf += 0.05  # accelerating -- momentum building
         elif acceleration < -0.2:
-            adaptive_conf -= 0.05  # decelerating — momentum fading
+            adaptive_conf -= 0.05  # decelerating -- momentum fading
         adaptive_conf = max(0.50, min(STREAK_CONF_CAP, adaptive_conf))
 
-        # ── Adaptive TP ──
+        # -- Adaptive TP --
         base_tp_pct = max(TP_PCT_MIN, min(TP_PCT_MAX, avg_pnl_pct / 100))
         if acceleration > 0.1:
             # Accelerating: widen TP to let winners run
@@ -789,7 +789,7 @@ def generate_cyclic_adaptive_signals(data: dict = None) -> list[dict]:
     return signals
 
 
-# ── Registration for alpha_engine scanner ──
+# -- Registration for alpha_engine scanner --
 CYCLIC_STRATEGIES = {
     "cyclic_momentum_stack": generate_cyclic_signals,
     "cyclic_momentum_adaptive": generate_cyclic_adaptive_signals,

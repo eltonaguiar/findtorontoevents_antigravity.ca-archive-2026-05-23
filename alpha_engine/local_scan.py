@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local real-time scanner — validates scoring + live prices for buy guide."""
+"""Local real-time scanner -- validates scoring + live prices for buy guide."""
 
 import json
 import os
@@ -126,10 +126,10 @@ def run_scan():
 
     picks.sort(key=lambda x: x["fresh_score"], reverse=True)
 
-    # ── Output ──
+    # -- Output --
     print()
     print("=" * 80)
-    print(f"  REAL-TIME LOCAL SCAN — {now.strftime('%Y-%m-%d %H:%M:%S')} UTC")
+    print(f"  REAL-TIME LOCAL SCAN -- {now.strftime('%Y-%m-%d %H:%M:%S')} UTC")
     print("=" * 80)
 
     # Categorize

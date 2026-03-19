@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-ALPHA ENGINE — Walk-Forward Battle Test
+ALPHA ENGINE -- Walk-Forward Battle Test
 =========================================
 Real battle test: runs every strategy against REAL historical data.
 Walk-forward = each signal uses ONLY past data, then validated against
@@ -12,7 +12,7 @@ For each trading day in the test window:
   3. Walk forward day-by-day checking if TP/SL was hit using actual OHLC
   4. Record outcome (WIN/LOSS/EXPIRED)
 
-This is identical to live trading with a time machine — real data, real signals,
+This is identical to live trading with a time machine -- real data, real signals,
 real outcomes. Strategies that can't make money here get ELIMINATED.
 
 Usage:
@@ -326,7 +326,7 @@ def print_battle_report(analysis: dict, results: list[dict]):
     """Print the full battle test report with elimination recommendations."""
     print()
     print("=" * 80)
-    print("  ALPHA ENGINE — WALK-FORWARD BATTLE TEST RESULTS")
+    print("  ALPHA ENGINE -- WALK-FORWARD BATTLE TEST RESULTS")
     print("  All signals generated using ONLY past data, validated against real future prices")
     print("=" * 80)
 
@@ -357,7 +357,7 @@ def print_battle_report(analysis: dict, results: list[dict]):
               f"${d['total_pnl_dollar']:+8.2f} {d['max_drawdown_pct']*100:5.1f}% "
               f"{d['avg_mfe']*100:5.1f}%")
 
-    print(f"\n  LOSERS ({len(losers)} strategies losing money — ELIMINATE THESE):")
+    print(f"\n  LOSERS ({len(losers)} strategies losing money -- ELIMINATE THESE):")
     print(f"  {'Strategy':35s} {'Picks':>5s} {'WR':>6s} {'PF':>6s} {'Sharpe':>7s} "
           f"{'P&L':>10s} {'MaxDD':>7s} {'AvgMAE':>7s}")
     print(f"  {'-'*35} {'-'*5} {'-'*6} {'-'*6} {'-'*7} {'-'*10} {'-'*7} {'-'*7}")
@@ -368,9 +368,9 @@ def print_battle_report(analysis: dict, results: list[dict]):
               f"{d['avg_mae']*100:5.1f}%")
 
     if insufficient:
-        print(f"\n  INSUFFICIENT DATA ({len(insufficient)} strategies — too few signals):")
+        print(f"\n  INSUFFICIENT DATA ({len(insufficient)} strategies -- too few signals):")
         for s, d in insufficient:
-            print(f"    {s:35s} {d['total_picks']} picks — need more data")
+            print(f"    {s:35s} {d['total_picks']} picks -- need more data")
 
     # Asset class breakdown
     print(f"\n  ASSET CLASS BREAKDOWN:")
@@ -461,7 +461,7 @@ def main():
     log_filtered_strategies(removed)
 
     print(f"\n{'='*80}")
-    print(f"  ALPHA ENGINE — WALK-FORWARD BATTLE TEST")
+    print(f"  ALPHA ENGINE -- WALK-FORWARD BATTLE TEST")
     print(f"  {label} | {len(strategies)} strategies | {len(symbols)} symbols")
     print(f"  Test window: {args.months} months | Step: every {args.step} trading days")
     print(f"{'='*80}")

@@ -1,5 +1,5 @@
 """
-ALPHA_ENGINE — Cross-Exchange Basis Carry Strategy
+ALPHA_ENGINE -- Cross-Exchange Basis Carry Strategy
 ====================================================
 Institutional-grade carry trading via cross-exchange funding rate monitoring.
 
@@ -12,7 +12,7 @@ Data sources (FREE, no keys):
   - Binance: /fapi/v1/premiumIndex
   - Bybit:   /v5/market/tickers?category=linear
 
-Reference: Amberdata/ScienceDirect — funding arb documented 19-115% annual
+Reference: Amberdata/ScienceDirect -- funding arb documented 19-115% annual
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ import pandas as pd
 from config import CRYPTO_SYMBOLS
 from indicators import rsi, atr
 
-# ── Config ──────────────────────────────────────────────────────────────
+# -- Config --------------------------------------------------------------
 _SYMBOLS = {
     "BTC-USD": "BTCUSDT",
     "ETH-USD": "ETHUSDT",
@@ -44,10 +44,10 @@ _BINANCE_URLS = [
 _BYBIT_URL = "https://api.bybit.com/v5/market/tickers?category=linear"
 
 _SPREAD_THRESHOLD = 0.0002   # 0.02% cross-exchange spread
-_EXTREME_THRESHOLD = 0.0005  # 0.05%/8h — extreme funding (85%+ reversion)
+_EXTREME_THRESHOLD = 0.0005  # 0.05%/8h -- extreme funding (85%+ reversion)
 
 
-# ── Helpers ─────────────────────────────────────────────────────────────
+# -- Helpers -------------------------------------------------------------
 def _fetch_json(url: str, timeout: int = 8) -> Optional[dict | list]:
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "ALPHA_ENGINE/1.0"})
@@ -76,7 +76,7 @@ def _get_category(symbol: str) -> str:
     return CRYPTO_SYMBOLS.get(symbol, {}).get("cat", "crypto")
 
 
-# ── Data fetchers ───────────────────────────────────────────────────────
+# -- Data fetchers -------------------------------------------------------
 def _fetch_binance_funding() -> dict[str, float]:
     """Return {BTCUSDT: 0.0001, ...} from Binance premiumIndex."""
     for url in _BINANCE_URLS:
@@ -101,7 +101,7 @@ def _fetch_bybit_funding() -> dict[str, float]:
     return out
 
 
-# ── Strategy ────────────────────────────────────────────────────────────
+# -- Strategy ------------------------------------------------------------
 def cross_exchange_basis_carry(data: dict[str, pd.DataFrame]) -> list[dict]:
     """Cross-exchange funding rate basis carry strategy."""
     signals: list[dict] = []
@@ -124,7 +124,7 @@ def cross_exchange_basis_carry(data: dict[str, pd.DataFrame]) -> list[dict]:
         price = float(df["Close"].iloc[-1])
         rsi_val = float(rsi(df["Close"], 14).iloc[-1])
 
-        # ── Signal 1: Cross-exchange spread ──
+        # -- Signal 1: Cross-exchange spread --
         if b_fr is not None and by_fr is not None:
             spread = b_fr - by_fr
             abs_spread = abs(spread)
@@ -163,13 +163,13 @@ def cross_exchange_basis_carry(data: dict[str, pd.DataFrame]) -> list[dict]:
                         "spread": round(spread, 6),
                         "annualized_yield_pct": round(ann_yield, 1),
                         "strategy_type": "cross_exchange_carry",
-                        "source": "Cross-Exchange Basis Carry — institutional delta-neutral",
+                        "source": "Cross-Exchange Basis Carry -- institutional delta-neutral",
                     },
                     "timestamp": _now_iso(),
                 })
                 continue  # Don't double-signal same symbol
 
-        # ── Signal 2: Extreme funding on either exchange ──
+        # -- Signal 2: Extreme funding on either exchange --
         for exch, fr in [("Binance", b_fr), ("Bybit", by_fr)]:
             if fr is None:
                 continue
@@ -204,7 +204,7 @@ def cross_exchange_basis_carry(data: dict[str, pd.DataFrame]) -> list[dict]:
                     f"{exch.lower()}_fr": round(fr, 6),
                     "annualized_pct": round(abs(fr) * 3 * 365 * 100, 1),
                     "strategy_type": "extreme_funding_fade",
-                    "source": "Extreme Funding Fade — 85%+ reversion documented",
+                    "source": "Extreme Funding Fade -- 85%+ reversion documented",
                 },
                 "timestamp": _now_iso(),
             })
@@ -213,7 +213,7 @@ def cross_exchange_basis_carry(data: dict[str, pd.DataFrame]) -> list[dict]:
     return signals
 
 
-# ── Registry ────────────────────────────────────────────────────────────
+# -- Registry ------------------------------------------------------------
 BASIS_CARRY_STRATEGIES = {
     "cross_exchange_basis_carry": cross_exchange_basis_carry,
 }

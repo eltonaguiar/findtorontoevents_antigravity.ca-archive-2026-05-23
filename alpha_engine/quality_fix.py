@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Quality Fix — Auto-close SL-hit positions in active_picks.json
+Quality Fix -- Auto-close SL-hit positions in active_picks.json
 
 Addresses the critical issue:
   5 SL HITS detected but not auto-closed (UNIUSDT x2, DOGEUSDT, OPUSDT x2)
@@ -104,7 +104,7 @@ def check_tp_hit(pick, prices):
 def main():
     now = datetime.now(timezone.utc)
 
-    print(f"QUALITY FIX — Auto SL/TP Closer — {now.strftime('%Y-%m-%d %H:%M UTC')}")
+    print(f"QUALITY FIX -- Auto SL/TP Closer -- {now.strftime('%Y-%m-%d %H:%M UTC')}")
     print("=" * 60)
 
     # Load picks
@@ -192,7 +192,7 @@ def main():
 
     # No price found
     if no_price:
-        print(f"\nNO PRICE ({len(no_price)} picks — kept open):")
+        print(f"\nNO PRICE ({len(no_price)} picks -- kept open):")
         for pick in no_price:
             print(f"  {pick.get('symbol','')} [{pick.get('strategy','')}]")
 
@@ -205,7 +205,7 @@ def main():
     print(f"  No price (kept): {len(no_price)}")
 
     if total_closed == 0:
-        print("\n  No changes needed — all picks within SL/TP bounds")
+        print("\n  No changes needed -- all picks within SL/TP bounds")
         return
 
     # Quality health report

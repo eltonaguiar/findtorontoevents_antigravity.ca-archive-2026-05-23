@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-ALPHA_ENGINE — Dynamic Stop-Loss Calibrator
+ALPHA_ENGINE -- Dynamic Stop-Loss Calibrator
 =============================================
 Learns optimal SL/TP distances from historical trade outcomes using
 MAE (Maximum Adverse Excursion) and MFE (Maximum Favorable Excursion)
@@ -287,7 +287,7 @@ def recalibrate() -> dict:
     """
     closed = _load_closed_picks()
     if not closed:
-        print("  [SL_CAL] No closed picks found — using defaults")
+        print("  [SL_CAL] No closed picks found -- using defaults")
         _save_calibration({"groups": {}, "total_analyzed": 0})
         return {"groups": {}, "total_analyzed": 0}
 
@@ -675,7 +675,7 @@ def apply_calibrated_sl_tp(pick: dict, entry_quality: Optional[float] = None) ->
 
 if __name__ == "__main__":
     print("=" * 60)
-    print("  SL Calibrator — Self-Test")
+    print("  SL Calibrator -- Self-Test")
     print("=" * 60)
 
     # Test percentile

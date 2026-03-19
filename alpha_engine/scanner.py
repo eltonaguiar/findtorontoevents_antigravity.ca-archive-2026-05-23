@@ -38,7 +38,7 @@ from pathlib import Path
 import numpy as np
 
 # ---------------------------------------------------------------------------
-# Signal frequency throttle — cap signals per strategy per scan cycle
+# Signal frequency throttle -- cap signals per strategy per scan cycle
 # ---------------------------------------------------------------------------
 MAX_SIGNALS_PER_STRATEGY_PER_SCAN = 5
 
@@ -87,19 +87,19 @@ try:
 except ImportError:
     compute_obi_velocity_batch = None
 
-# Coinalyze derivatives data (OI, funding, long/short ratio) — free Binance endpoints
+# Coinalyze derivatives data (OI, funding, long/short ratio) -- free Binance endpoints
 try:
     from coinalyze_client import get_derivatives_batch
 except ImportError:
     get_derivatives_batch = None
 
-# DefiLlama TVL/stablecoin capital flow signals — free, no auth
+# DefiLlama TVL/stablecoin capital flow signals -- free, no auth
 try:
     from defillama_signals import get_defi_composite_signal
 except ImportError:
     get_defi_composite_signal = None
 
-# Cross-sectional ranking features (Liu et al. 2022 JFE — ranking > absolute forecasting)
+# Cross-sectional ranking features (Liu et al. 2022 JFE -- ranking > absolute forecasting)
 try:
     from cross_sectional import inject_cross_sectional_features
 except ImportError:
@@ -309,7 +309,7 @@ STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STR
 # Strategies can become "validated" sooner, accelerating the feedback loop.
 # ML training threshold remains at 50 (needs more data for reliable model).
 # ---------------------------------------------------------------------------
-FORWARD_GATE_MIN_TRADES = 10    # Lowered from 15 — faster feedback loop
+FORWARD_GATE_MIN_TRADES = 10    # Lowered from 15 -- faster feedback loop
 FORWARD_GATE_MIN_WR = 0.50
 EARLY_SUPPRESS_TRADES = 4       # If 0% WR after 4 trades, suppress early
 EARLY_SUPPRESS_MAX_WR = 0.10    # Below 10% WR with 4+ trades = suppress
@@ -551,7 +551,7 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     "cross_exchange_basis_carry": ["trending", "ranging", "transitional"],
 
     # =====================================================================
-    # VPIN + LUNARCRUSH (Phase 4 — 2026-03-15)
+    # VPIN + LUNARCRUSH (Phase 4 -- 2026-03-15)
     # =====================================================================
     "vpin_informed_flow":        ["trending", "ranging", "transitional"],
     "galaxy_score_momentum":     ["trending", "ranging", "transitional"],
@@ -628,7 +628,7 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     "community_penny_volume_surge":  ["trending"],
 
     # =====================================================================
-    # MERCURY AI STRATEGIES — Wave 12 (5)
+    # MERCURY AI STRATEGIES -- Wave 12 (5)
     # =====================================================================
     "hurst_regime_momentum":    ["trending", "ranging"],  # self-selecting by regime
     "lw_vwap_mean_reversion":   ["ranging", "transitional"],
@@ -637,7 +637,7 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     "iv_skew_reversion":        ["ranging", "transitional"],
 
     # =====================================================================
-    # NEXTGEN STRATEGIES — Wave 13 (12)
+    # NEXTGEN STRATEGIES -- Wave 13 (12)
     # =====================================================================
     "cointegration_pair_trade":      ["ranging"],  # mean-reversion on spread
     "adx_volatility_breakout":       ["trending"],  # ADX-confirmed breakout
@@ -655,7 +655,7 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     "puell_multiple_extreme":        ["trending", "ranging", "transitional"],  # macro on-chain
 
     # =====================================================================
-    # SURVIVOR STRATEGIES (3) — backtested survivors, mean-reversion
+    # SURVIVOR STRATEGIES (3) -- backtested survivors, mean-reversion
     # =====================================================================
     "connors_r3_survivor":                  ["ranging"],  # RSI-2 mean reversion, best in ranging
     "keltner_mean_reversion_survivor":      ["ranging", "transitional"],  # Keltner channel MR
@@ -667,14 +667,14 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     "cryptopanic_news_sentiment":           ["trending", "ranging", "transitional"],  # contrarian sentiment
 
     # =====================================================================
-    # COINTEGRATION PAIRS (cointegration_pairs.py) — mean reversion
+    # COINTEGRATION PAIRS (cointegration_pairs.py) -- mean reversion
     # =====================================================================
     # Mean-reversion on spread: works in all regimes (pairs are market-neutral)
     "cointegration_pair_zscore":         ["trending", "ranging", "transitional"],
     "cointegration_half_life_trade":     ["trending", "ranging", "transitional"],
 
     # =====================================================================
-    # CANDLESTICK PATTERNS (candlestick_patterns.py) — reversal patterns
+    # CANDLESTICK PATTERNS (candlestick_patterns.py) -- reversal patterns
     # =====================================================================
     "hammer_reversal":                   ["ranging", "transitional"],
     "engulfing_reversal":                ["ranging", "transitional"],
@@ -683,32 +683,32 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     "three_white_soldiers_black_crows":  ["trending"],
 
     # =====================================================================
-    # HOFFMAN STRATEGY (hoffman_strategy.py) — trend following
+    # HOFFMAN STRATEGY (hoffman_strategy.py) -- trend following
     # =====================================================================
     "hoffman_inventory_retracement":     ["trending"],
     "hoffman_continuation":              ["trending"],
 
     # =====================================================================
-    # SESSION BREAKOUT (session_breakout.py) — momentum/breakout
+    # SESSION BREAKOUT (session_breakout.py) -- momentum/breakout
     # =====================================================================
     "london_session_breakout":           ["trending", "transitional"],
     "ny_session_breakout":               ["trending", "transitional"],
     "asian_session_breakout":            ["ranging", "transitional"],
 
     # =====================================================================
-    # RANGE BREAKOUT (range_breakout.py) — momentum/breakout
+    # RANGE BREAKOUT (range_breakout.py) -- momentum/breakout
     # =====================================================================
     "consolidation_range_breakout":      ["trending", "transitional"],
     "volatility_contraction_breakout":   ["transitional", "trending"],
     "opening_range_breakout":            ["trending"],
 
     # =====================================================================
-    # CNN-LITE PATTERN RECOGNITION (pattern_cnn_lite.py) — universal
+    # CNN-LITE PATTERN RECOGNITION (pattern_cnn_lite.py) -- universal
     # =====================================================================
     "cnn_lite_pattern_signal":           ["trending", "ranging", "transitional"],
 
     # =====================================================================
-    # SWEEP BREAKOUT SCALER (sweep_breakout_scaler.py) — breakout/momentum
+    # SWEEP BREAKOUT SCALER (sweep_breakout_scaler.py) -- breakout/momentum
     # =====================================================================
     "sweep_breakout_scaler":             ["trending", "transitional"],
 }
@@ -931,7 +931,7 @@ def fetch_context_data() -> dict:
     except Exception:
         pass
 
-    # Binance funding rates (for top crypto) — with endpoint failover
+    # Binance funding rates (for top crypto) -- with endpoint failover
     try:
         from config import BINANCE_FUTURES_BASE
         try:
@@ -1118,7 +1118,7 @@ def check_open_picks(db: SQLiteStore, data: dict[str, pd.DataFrame]) -> list[dic
 
 
 # ---------------------------------------------------------------------------
-# ML Feature Contract — compute features at signal time (OHLCV is fresh)
+# ML Feature Contract -- compute features at signal time (OHLCV is fresh)
 # ---------------------------------------------------------------------------
 
 def _compute_rsi_raw(close: pd.Series, period: int = 14) -> float:
@@ -1266,7 +1266,7 @@ def compute_ml_features_at_entry(symbol: str, data: dict, signal: dict) -> dict:
             wick = float(high.iloc[-1] - low.iloc[-1])
             features['body_ratio'] = body / max(wick, 1e-8)
 
-        # --- Funding rate features (Phase 6 — strongest 4h-1d predictors) ---
+        # --- Funding rate features (Phase 6 -- strongest 4h-1d predictors) ---
         # Fetch live funding rate from Binance Futures API for crypto symbols
         try:
             import urllib.request
@@ -1518,7 +1518,7 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
             sig = inspect.signature(func)
             params = list(sig.parameters.keys())
 
-            # Pattern 1: func(data, symbol) — per-symbol strategies (keltner_evolved, ttm_squeeze, etc.)
+            # Pattern 1: func(data, symbol) -- per-symbol strategies (keltner_evolved, ttm_squeeze, etc.)
             if params == ["data", "symbol"]:
                 signals = []
                 for sym, df in data.items():
@@ -1528,7 +1528,7 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
                             signals.extend(sigs)
                     except Exception:
                         pass
-            # Pattern 2: func(symbol, df, market_data=...) — per-symbol with DataFrame (hoffman, session, range, cnn)
+            # Pattern 2: func(symbol, df, market_data=...) -- per-symbol with DataFrame (hoffman, session, range, cnn)
             elif len(params) >= 2 and params[0] == "symbol" and params[1] == "df":
                 signals = []
                 for sym, df in data.items():
@@ -1538,7 +1538,7 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
                             signals.extend(sigs)
                     except Exception:
                         pass
-            # Pattern 3: func(data, context=...) — standard multi-symbol strategies
+            # Pattern 3: func(data, context=...) -- standard multi-symbol strategies
             elif "context" in sig.parameters:
                 signals = func(data, context=context)
             else:
@@ -1572,7 +1572,7 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
                 for i, s in enumerate(signals):
                     signals[i] = annotate_signal_with_regime(s, regime_cache)
 
-                # Signal frequency throttle — cap per strategy per scan
+                # Signal frequency throttle -- cap per strategy per scan
                 remaining = MAX_SIGNALS_PER_STRATEGY_PER_SCAN - _signal_counts.get(name, 0)
                 if remaining <= 0:
                     logging.info(f"Signal throttle: {name} hit {MAX_SIGNALS_PER_STRATEGY_PER_SCAN} limit")
@@ -1594,7 +1594,7 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
         finally:
             _strategy_timings[name] = (time.perf_counter() - _strat_t0) * 1000
 
-    # ── Scan timing instrumentation ─────────────────────────────────────
+    # -- Scan timing instrumentation -------------------------------------
     _strategies_elapsed_ms = (time.perf_counter() - _strategies_t0) * 1000
     _n_strategies_run = len(_strategy_timings)
     _per_strategy_avg_ms = (_strategies_elapsed_ms / _n_strategies_run) if _n_strategies_run else 0
@@ -1606,7 +1606,7 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
           f"| per_strategy={_per_strategy_avg_ms:.0f}ms, "
           f"per_symbol={_per_symbol_avg_ms:.0f}ms")
 
-    # DNA Mutation 3: Anti-Consensus Contrarian — fades extreme signal agreement
+    # DNA Mutation 3: Anti-Consensus Contrarian -- fades extreme signal agreement
     try:
         from dna_mutations import anti_consensus_contrarian
         contrarian_signals = anti_consensus_contrarian(data, all_signals=all_signals)
@@ -1627,7 +1627,7 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     except Exception as e:
         print(f"  [dna_mutations_6_8] skipped: {e}")
 
-    # Sweep Breakout Scaler — reverse-engineered from top Binance copy trader
+    # Sweep Breakout Scaler -- reverse-engineered from top Binance copy trader
     try:
         from sweep_breakout_scaler import sweep_breakout_scan
         sweep_signals = sweep_breakout_scan(data)
@@ -1783,7 +1783,7 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
     if not signals:
         return []
 
-    # ── Falling knife filter (universal) ─────────────────────────────────
+    # -- Falling knife filter (universal) ---------------------------------
     # Prevents opening longs in structural bear markets.
     # Evidence: BTC/ETH/SOL longs went 1W/14L during F&G=8, BTC -34% from 200 SMA.
     FALLING_KNIFE_THRESHOLD = 0.25  # 25% below 200-day SMA
@@ -1825,7 +1825,7 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
     if pre_knife > len(signals):
         print(f"  Falling knife filter removed {pre_knife - len(signals)} signal(s)")
 
-    # ── Forex conflict resolution ─────────────────────────────────────────
+    # -- Forex conflict resolution -----------------------------------------
     # Prevents same forex pair from having both BUY and SELL in the same batch.
     # Root cause: 5 SELL + 1 BUY on AUDJPY was promoted simultaneously.
     # Fix: if >70% of signals agree on direction → keep majority; else skip pair.
@@ -1847,7 +1847,7 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
         if total == 0:
             continue
         if buys and sells:
-            # Conflicting signals — apply 70% majority rule
+            # Conflicting signals -- apply 70% majority rule
             buy_pct = len(buys) / total
             if buy_pct > 0.70:
                 _forex_kept.extend(buys)
@@ -1865,8 +1865,8 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
     if pre_conflict > len(signals):
         print(f"  Forex conflict resolution removed {pre_conflict - len(signals)} signal(s)")
 
-    # ── Risk:Reward gate ─────────────────────────────────────────────────
-    # Reject signals with RR < 1.0 (risk exceeds reward — negative expectancy).
+    # -- Risk:Reward gate -------------------------------------------------
+    # Reject signals with RR < 1.0 (risk exceeds reward -- negative expectancy).
     # Boost confidence +10% for signals with RR >= 2.0 (strong reward profile).
     MIN_RR_GATE = 1.5  # Mercury data: RR>=1.5 lifts WR 39%->68%
     HIGH_RR_BOOST_THRESHOLD = 2.0
@@ -1933,10 +1933,10 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
             s["confluence_score"] = 1.0 + len(co_strategies) * 0.15  # boost per co-strategy
             s["confluence_reason"] = f"{len(co_strategies)} other strategies agree: {', '.join(co_strategies[:5])}"
 
-    # ── OBI injection: populate orderbook_imbalance before ML scoring ─────
+    # -- OBI injection: populate orderbook_imbalance before ML scoring -----
     # Fetches live Binance L2 depth for all unique symbols in one batch call.
     # In shadow mode (OBI_SHADOW_MODE=True), scores are logged but NOT injected
-    # into signals — the ML ranker sees default 0 until shadow validation passes.
+    # into signals -- the ML ranker sees default 0 until shadow validation passes.
     if get_orderbook_scores_batch is not None:
         try:
             unique_symbols = list(symbol_counts.keys())
@@ -1962,7 +1962,7 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
         except Exception as e:
             print(f"  OBI injection failed (non-fatal): {e}")
 
-    # ── OBI velocity injection: delta-5, delta-15, acceleration ──────────
+    # -- OBI velocity injection: delta-5, delta-15, acceleration ----------
     # Computes rate-of-change of OBI from historical snapshots (obi_history.json).
     # EFMA 2025: OBI velocity is a stronger leading indicator than absolute OBI.
     # obi_scores may not be defined if get_orderbook_scores_batch is None or failed
@@ -1989,7 +1989,7 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
         except Exception as e:
             print(f"  OBI velocity injection failed (non-fatal): {e}")
 
-    # ── Derivatives injection: OI change, funding rate, long/short ratio ────
+    # -- Derivatives injection: OI change, funding rate, long/short ratio ----
     if get_derivatives_batch is not None:
         try:
             unique_symbols = list(symbol_counts.keys())
@@ -2009,7 +2009,7 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
         except Exception as e:
             print(f"  Derivatives injection failed (non-fatal): {e}")
 
-    # ── DefiLlama TVL composite signal (macro capital flow) ────
+    # -- DefiLlama TVL composite signal (macro capital flow) ----
     if get_defi_composite_signal is not None:
         try:
             defi_signal = get_defi_composite_signal()
@@ -2021,13 +2021,13 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
         except Exception as e:
             print(f"  DefiLlama injection failed (non-fatal): {e}")
 
-    # ── Finnhub economic event risk (pre-FOMC/CPI positioning) ────
+    # -- Finnhub economic event risk (pre-FOMC/CPI positioning) ----
     try:
         from finnhub_events import get_event_signal
         event_sig = get_event_signal()
         event_risk = event_sig.get("event_risk", "LOW")
         if event_risk != "LOW":
-            print(f"  Finnhub events: {event_risk} — {event_sig.get('next_event', '?')} "
+            print(f"  Finnhub events: {event_risk} -- {event_sig.get('next_event', '?')} "
                   f"in {event_sig.get('hours_until', '?')}h")
             for s in signals:
                 s["event_risk"] = event_risk
@@ -2036,34 +2036,34 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
     except Exception as e:
         print(f"  Finnhub events skipped (non-fatal): {e}")
 
-    # ── Google Trends retail sentiment (free, no API key) ────
+    # -- Google Trends retail sentiment (free, no API key) ----
     try:
         from google_trends_signal import get_crypto_sentiment
         gt_sig = get_crypto_sentiment()
         gt_signal = gt_sig.get("signal", "NEUTRAL")
         if gt_signal not in ("NEUTRAL", "UNAVAILABLE"):
-            print(f"  Google Trends: {gt_signal} — FOMO ratio {gt_sig.get('fomo_ratio', 0)}")
+            print(f"  Google Trends: {gt_signal} -- FOMO ratio {gt_sig.get('fomo_ratio', 0)}")
             for s in signals:
                 s["retail_sentiment"] = gt_signal
                 s["fomo_ratio"] = gt_sig.get("fomo_ratio", 1.0)
     except Exception as e:
         print(f"  Google Trends skipped (non-fatal): {e}")
 
-    # ── FRED macro liquidity (Hayes net liquidity index) ────
+    # -- FRED macro liquidity (Hayes net liquidity index) ----
     try:
         from fred_liquidity import get_macro_signal
         macro = get_macro_signal()
         macro_sig = macro.get("macro_signal", "NEUTRAL")
         if macro_sig != "NEUTRAL":
             factors = ", ".join(macro.get("factors", []))
-            print(f"  FRED macro: {macro_sig} — {factors}")
+            print(f"  FRED macro: {macro_sig} -- {factors}")
             for s in signals:
                 s["macro_signal"] = macro_sig
                 s["macro_score"] = macro.get("macro_score", 0)
     except Exception as e:
         print(f"  FRED macro skipped (non-fatal): {e}")
 
-    # ── VPIN injection: informed trading probability before ML scoring ────
+    # -- VPIN injection: informed trading probability before ML scoring ----
     if get_vpin_scores_batch is not None:
         try:
             crypto_syms = [s for s in symbol_counts.keys() if s.endswith("-USD")]
@@ -2086,7 +2086,7 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
         except Exception as e:
             print(f"  VPIN injection failed (non-fatal): {e}")
 
-    # ── LunarCrush Galaxy Score injection: social sentiment before ML scoring ────
+    # -- LunarCrush Galaxy Score injection: social sentiment before ML scoring ----
     if get_lunarcrush_scores_batch is not None:
         try:
             crypto_syms = [s for s in symbol_counts.keys() if s.endswith("-USD")]
@@ -2132,9 +2132,9 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
         signal["forward_wr"] = round(wr, 4)
 
         # Regime gate: upgraded from 10% penalty to tiered enforcement
-        # - Incompatible regime: 30% penalty (was 10%) — still allows exceptional signals
+        # - Incompatible regime: 30% penalty (was 10%) -- still allows exceptional signals
         # - Unknown regime: no penalty (insufficient data to judge)
-        # Based on: Kimi/Grok feedback — regime mismatch is the #1 cause of false signals
+        # Based on: Kimi/Grok feedback -- regime mismatch is the #1 cause of false signals
         if not signal.get("regime_compatible", True):
             signal["ml_score_pre_regime"] = signal["ml_score"]
             signal["ml_score"] = round(signal["ml_score"] * 0.70, 3)
@@ -2186,12 +2186,12 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
     except Exception as e:
         print(f"  [WARN] Repeat-loser check failed (non-fatal): {e}")
 
-    # ── Data-driven filters (calibrated from 273-trade PnL audit 2026-03-16) ──
+    # -- Data-driven filters (calibrated from 273-trade PnL audit 2026-03-16) --
 
-    # ── Confidence floor gate (Mar 17 2026 root cause fix) ──────────────
+    # -- Confidence floor gate (Mar 17 2026 root cause fix) --------------
     # Low-confidence signals waste capital slots. Tiered by category/direction:
-    #   crypto BUY:  >= 0.60 (slightly permissive — most volume)
-    #   crypto SELL: >= 0.80 (strict — SHORT WR is 20%)
+    #   crypto BUY:  >= 0.60 (slightly permissive -- most volume)
+    #   crypto SELL: >= 0.80 (strict -- SHORT WR is 20%)
     #   meme:        >= 0.80 BUY only (no meme shorts at all)
     #   forex:       blocked entirely (handled by auto_tuner HARD_DISABLED)
     #   default:     >= 0.65
@@ -2254,25 +2254,25 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
     # Sort by ML score (highest first)
     signals.sort(key=lambda x: x.get("ml_score", 0), reverse=True)
 
-    # ── Regime-conditional ML thresholds ──────────────────────────────────
+    # -- Regime-conditional ML thresholds ----------------------------------
     # Flat 0.65 gate was letting low-quality signals through in high-vol markets
     # where SL hit rate is highest.  Now we require higher confidence when
     # volatility is elevated (20-day rolling std of returns).
     #
     # Thresholds calibrated from 352-trade audit:
-    #   high-vol  (vol > 0.04 or regime=trending+bearish): 0.78  — only cream-of-crop
-    #   medium    (0.02 < vol <= 0.04 or regime=transitional): 0.65  — status quo
-    #   low-vol   (vol <= 0.02 or regime=ranging):            0.58  — more permissive
-    #   unknown   (no regime data):                           0.65  — safe default
+    #   high-vol  (vol > 0.04 or regime=trending+bearish): 0.78  -- only cream-of-crop
+    #   medium    (0.02 < vol <= 0.04 or regime=transitional): 0.65  -- status quo
+    #   low-vol   (vol <= 0.02 or regime=ranging):            0.58  -- more permissive
+    #   unknown   (no regime data):                           0.65  -- safe default
     #
     # Impact: reduces SL hit rate in dangerous markets while opening more
     # opportunities in calm, range-bound conditions.
 
-    # Thresholds FURTHER lowered (2026-03-18) — gate cost analysis showed
+    # Thresholds FURTHER lowered (2026-03-18) -- gate cost analysis showed
     # ML precision@20 = 0.40 (worse than random). Filtering on a broken model
     # costs alpha. Lowered to 0.30-0.40 until precision > 0.50.
     _REGIME_ML_THRESHOLDS = {
-        "high_vol": 0.20,   # Lowered from 0.40 — ML model overfitting (AUC 0.99), let signals through
+        "high_vol": 0.20,   # Lowered from 0.40 -- ML model overfitting (AUC 0.99), let signals through
         "medium":   0.15,   # Lowered from 0.35
         "low_vol":  0.10,   # Lowered from 0.30
         "unknown":  0.15,   # Lowered from 0.35
@@ -2345,7 +2345,7 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
     if skipped_corr > 0:
         print(f"  [FILTER] Skipped {skipped_corr} signals (correlation/diversification cap)")
 
-    # ── Execution cost gate: block signals where friction eats the edge ────
+    # -- Execution cost gate: block signals where friction eats the edge ----
     try:
         from execution_cost import compute_net_edge
         cost_passed = []
@@ -2359,15 +2359,15 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
             strat = s.get("strategy", "?")
             if not profitable:
                 cost_blocked += 1
-                print(f"  [COST GATE] {sym} {strat} net_edge={net_edge:.0f}bps — BLOCK")
+                print(f"  [COST GATE] {sym} {strat} net_edge={net_edge:.0f}bps -- BLOCK")
                 continue
-            print(f"  [COST GATE] {sym} {strat} net_edge={net_edge:.0f}bps — PASS")
+            print(f"  [COST GATE] {sym} {strat} net_edge={net_edge:.0f}bps -- PASS")
             cost_passed.append(s)
         if cost_blocked > 0:
             print(f"  Execution cost gate blocked {cost_blocked} signal(s)")
         diversified = cost_passed
     except ImportError:
-        print("  [WARN] execution_cost module not available — cost gate skipped")
+        print("  [WARN] execution_cost module not available -- cost gate skipped")
     except Exception as e:
         print(f"  [WARN] Execution cost gate failed (non-fatal): {e}")
 
@@ -2975,7 +2975,7 @@ def main():
     signals = run_strategies(data, context, strategy_filter)
     print(f"  Total raw signals: {len(signals)}")
 
-    # ── Dynamic Gainer Momentum: inject picks from top gainers tracker ───
+    # -- Dynamic Gainer Momentum: inject picks from top gainers tracker ---
     try:
         from gainer_tracker import run_gainer_tracker
         gainer_picks = run_gainer_tracker()
@@ -2995,7 +2995,7 @@ def main():
     except Exception as e:
         print(f"  [dynamic_gainer_momentum] skipped: {e}")
 
-    # ── Copy Trader Consensus: inject picks from top copy trader analyzer ──
+    # -- Copy Trader Consensus: inject picks from top copy trader analyzer --
     try:
         try:
             from alpha_engine.copy_trader_analyzer import analyze_top_traders
@@ -3081,7 +3081,7 @@ def main():
     elapsed = time.time() - start_time
     print_report(ranked, closed, opened, db, elapsed)
 
-    # ── Export closed picks and strategy performance to JSON ──────────────
+    # -- Export closed picks and strategy performance to JSON --------------
     # Ensures forward_trades / forward_wr are always up-to-date in JSON
     # and closed_picks.json is available for external consumers.
     try:
@@ -3222,7 +3222,7 @@ def main():
     with open(scan_path, "w") as f:
         json.dump(_sanitize_for_json(scan_snapshot), f, indent=2)
 
-    # ── Hindsight Learner: run hourly check (non-blocking) ─────────────
+    # -- Hindsight Learner: run hourly check (non-blocking) -------------
     try:
         try:
             from alpha_engine.hindsight_learner import run_hourly_check

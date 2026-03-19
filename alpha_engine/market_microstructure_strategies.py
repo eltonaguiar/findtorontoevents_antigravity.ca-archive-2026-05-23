@@ -1,24 +1,24 @@
 """
-ALPHA_ENGINE — Market Microstructure Strategies (Wave 16)
+ALPHA_ENGINE -- Market Microstructure Strategies (Wave 16)
 ==========================================================
 4 strategies exploiting cross-exchange microstructure and options market signals.
 Each follows the standard Alpha Engine pattern:
     func(data: dict[str, pd.DataFrame], context: dict | None = None) -> list[dict]
 
 Strategies:
-  1. options_25delta_skew       — 25-delta put-call IV skew from Deribit options
+  1. options_25delta_skew       -- 25-delta put-call IV skew from Deribit options
                                   Extreme fear (skew > +10) → contrarian LONG
                                   Extreme greed (skew < -5) → contrarian SHORT
                                   72% WR at extremes (Bollen & Whaley 2004 JFE)
-  2. coinbase_premium_index     — Coinbase vs Binance price spread
+  2. coinbase_premium_index     -- Coinbase vs Binance price spread
                                   Premium > 0.5% = institutional buying → LONG
                                   Premium < -0.3% = institutional selling → SHORT
                                   66% WR (Grayscale premium proxy, Kaiko Research 2023)
-  3. order_book_imbalance       — Bid/ask volume imbalance from Binance L2 order book
+  3. order_book_imbalance       -- Bid/ask volume imbalance from Binance L2 order book
                                   Imbalance > +0.3 (bids dominate) → LONG
                                   Imbalance < -0.3 (asks dominate) → SHORT
                                   82.68% WR (Cont, Kukanov & Stoikov 2014 JFM)
-  4. perpetual_basis             — Spot vs perpetual futures basis (contango/backwardation)
+  4. perpetual_basis             -- Spot vs perpetual futures basis (contango/backwardation)
                                   Basis > +0.5% (contango) → SHORT perp (mean reversion)
                                   Basis < -0.3% (backwardation) → LONG (expect bounce)
                                   71% WR with funding rate confirmation
@@ -60,7 +60,7 @@ from config import CRYPTO_SYMBOLS, fetch_binance_json
 from indicators import rsi, atr, sma, ema, volume_ratio
 
 
-# ── Helpers ──────────────────────────────────────────────────────────
+# -- Helpers ----------------------------------------------------------
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -105,7 +105,7 @@ def _fetch_json(url: str, timeout: int = 8) -> Optional[dict | list]:
         return None
 
 
-# ── Deribit helpers ──────────────────────────────────────────────────
+# -- Deribit helpers --------------------------------------------------
 
 _DERIBIT_BASE = "https://www.deribit.com/api/v2/public"
 
@@ -287,7 +287,7 @@ def options_25delta_skew(data: dict[str, pd.DataFrame],
                     "confidence": round(conf, 2),
                     "risk_reward": round(rr, 2),
                     "reason": (
-                        f"25-delta skew {skew:+.1f}% (extreme fear — puts expensive), "
+                        f"25-delta skew {skew:+.1f}% (extreme fear -- puts expensive), "
                         f"contrarian LONG, RSI {rsi_val:.0f}"
                     ),
                     "timeframe": "4h",
@@ -328,7 +328,7 @@ def options_25delta_skew(data: dict[str, pd.DataFrame],
                     "confidence": round(conf, 2),
                     "risk_reward": round(rr, 2),
                     "reason": (
-                        f"25-delta skew {skew:+.1f}% (extreme greed — calls expensive), "
+                        f"25-delta skew {skew:+.1f}% (extreme greed -- calls expensive), "
                         f"contrarian SHORT, RSI {rsi_val:.0f}"
                     ),
                     "timeframe": "4h",
@@ -348,7 +348,7 @@ def options_25delta_skew(data: dict[str, pd.DataFrame],
     return signals
 
 
-# ── Coinbase / Binance price helpers ─────────────────────────────────
+# -- Coinbase / Binance price helpers ---------------------------------
 
 def _fetch_coinbase_price(pair: str = "BTC-USD") -> Optional[float]:
     """Fetch spot price from Coinbase public API (no auth needed)."""
@@ -465,7 +465,7 @@ def coinbase_premium_index(data: dict[str, pd.DataFrame],
                         "premium_pct": round(premium_pct, 4),
                         "signal_logic": "premium > +0.5% → institutional buying",
                         "source": "Coinbase + Binance public APIs",
-                        "reference": "Kaiko Research (2023) — Coinbase Premium",
+                        "reference": "Kaiko Research (2023) -- Coinbase Premium",
                     },
                     "timestamp": _now_iso(),
                 })
@@ -510,7 +510,7 @@ def coinbase_premium_index(data: dict[str, pd.DataFrame],
                         "premium_pct": round(premium_pct, 4),
                         "signal_logic": "premium < -0.3% → institutional selling",
                         "source": "Coinbase + Binance public APIs",
-                        "reference": "Kaiko Research (2023) — Coinbase Premium",
+                        "reference": "Kaiko Research (2023) -- Coinbase Premium",
                     },
                     "timestamp": _now_iso(),
                 })
@@ -521,7 +521,7 @@ def coinbase_premium_index(data: dict[str, pd.DataFrame],
     return signals
 
 
-# ── Perpetual Basis helpers ────────────────────────────────────────
+# -- Perpetual Basis helpers ----------------------------------------
 
 # Map Alpha Engine symbol keys → Binance futures symbols
 _PERP_SYMBOLS = {
@@ -565,7 +565,7 @@ def _fetch_perp_premium_index(symbol: str = "BTCUSDT") -> Optional[dict]:
 #   overleveraged, paying shorts).
 #
 # Backwardation (basis < -0.3%):
-#   Perpetual is underpriced — panic selling / forced liquidations.
+#   Perpetual is underpriced -- panic selling / forced liquidations.
 #   Historically snaps back. → LONG signal.
 #   Combined with negative funding rate for confirmation.
 #
@@ -624,7 +624,7 @@ def perpetual_basis_strategy(data: dict[str, pd.DataFrame],
             price = float(close.iloc[-1])
             rsi_val = float(rsi(close, 14).iloc[-1])
 
-            # ── CONTANGO: basis > +0.5% → SHORT (perp overpriced) ──
+            # -- CONTANGO: basis > +0.5% → SHORT (perp overpriced) --
             if basis_pct > 0.5:
                 # Funding rate confirmation: positive funding means longs pay
                 # shorts, confirming overleveraged long positioning
@@ -683,7 +683,7 @@ def perpetual_basis_strategy(data: dict[str, pd.DataFrame],
                     "timestamp": _now_iso(),
                 })
 
-            # ── BACKWARDATION: basis < -0.3% → LONG (perp underpriced) ──
+            # -- BACKWARDATION: basis < -0.3% → LONG (perp underpriced) --
             elif basis_pct < -0.3:
                 # Funding rate confirmation: negative funding means shorts pay
                 # longs, confirming overleveraged short positioning
@@ -755,7 +755,7 @@ def perpetual_basis_strategy(data: dict[str, pd.DataFrame],
 # Strong ask imbalance  (< -0.3) → sellers overwhelming buyers  → SHORT
 #
 # Cont, Kukanov & Stoikov (2014 JFM): "The Price Impact of Order Book
-# Events" — order book imbalance explains 82.68% of contemporaneous
+# Events" -- order book imbalance explains 82.68% of contemporaneous
 # mid-price moves in liquid markets.  We adapt this to crypto using
 # Binance's public L2 depth endpoint (no auth required).
 #
@@ -848,7 +848,7 @@ def _calculate_imbalance(book: dict, levels: int = 10) -> Optional[float]:
 def order_book_imbalance(data: dict[str, pd.DataFrame],
                          context: dict | None = None) -> list[dict]:
     """
-    Order Book Imbalance — Cao et al. 2009 JFE, 82.68% accuracy.
+    Order Book Imbalance -- Cao et al. 2009 JFE, 82.68% accuracy.
 
     OBI = (bid_volume - ask_volume) / (bid_volume + ask_volume)
     BUY when OBI > 0.3 (bids dominate), SHORT when OBI < -0.3 (asks dominate).
@@ -883,10 +883,10 @@ def order_book_imbalance(data: dict[str, pd.DataFrame],
             rsi_val = float(rsi(close, 14).iloc[-1])
             vol_rat = float(volume_ratio(df["Volume"]).iloc[-1])
 
-            # ── LONG: strong bid imbalance ──────────────────────────
+            # -- LONG: strong bid imbalance --------------------------
             if imbalance > _OBI_LONG_THRESHOLD:
                 if rsi_val > 78:
-                    continue  # Already overbought — skip
+                    continue  # Already overbought -- skip
 
                 # Tight microstructure TP/SL: 2% TP, 1.5% SL
                 entry = _smart_round(price)
@@ -930,10 +930,10 @@ def order_book_imbalance(data: dict[str, pd.DataFrame],
                     "timestamp": _now_iso(),
                 })
 
-            # ── SHORT: strong ask imbalance ─────────────────────────
+            # -- SHORT: strong ask imbalance -------------------------
             elif imbalance < _OBI_SHORT_THRESHOLD:
                 if rsi_val < 22:
-                    continue  # Already oversold — skip
+                    continue  # Already oversold -- skip
 
                 # Tight microstructure TP/SL: 2% TP, 1.5% SL
                 entry = _smart_round(price)

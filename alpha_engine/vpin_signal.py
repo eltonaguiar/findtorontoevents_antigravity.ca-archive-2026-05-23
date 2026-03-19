@@ -1,11 +1,11 @@
 """
-ALPHA_ENGINE — VPIN + OFI (Combined Microstructure Alpha)
+ALPHA_ENGINE -- VPIN + OFI (Combined Microstructure Alpha)
 ==========================================================================
 Detects informed trading activity in crypto markets using trade-level data
 from Binance. Combines two complementary microstructure signals:
 
   VPIN (Volume-Synchronized Probability of Informed Trading):
-    Measures the MAGNITUDE of informed flow — how much toxic order flow exists.
+    Measures the MAGNITUDE of informed flow -- how much toxic order flow exists.
 
   OFI (Order Flow Imbalance):
     Measures the DIRECTION of net buying/selling pressure.
@@ -14,10 +14,10 @@ Combined: VPIN tells us "smart money is moving", OFI tells us "which way".
 
 Academic basis:
   - Easley, López de Prado & O'Hara (2012) "Flow Toxicity and Liquidity in a
-    High-Frequency World" — Review of Financial Studies 25(5).
-  - Abad & Yague (2012) "From PIN to VPIN" — Journal of Financial Markets.
+    High-Frequency World" -- Review of Financial Studies 25(5).
+  - Abad & Yague (2012) "From PIN to VPIN" -- Journal of Financial Markets.
   - Cont, Kukanov & Stoikov (2014) "The Price Impact of Order Book Events"
-    — Journal of Financial Econometrics 12(1). OFI predicts short-term returns.
+    -- Journal of Financial Econometrics 12(1). OFI predicts short-term returns.
   - 2026 journal: VPIN predicts BTC jumps with statistical significance.
 
 Algorithm:
@@ -61,7 +61,7 @@ VPIN_WINDOW = 10            # Number of buckets to average over
 VPIN_HIGH_THRESHOLD = 0.55  # VPIN > 0.55 = informed flow detected
 VPIN_EXTREME_THRESHOLD = 0.70  # VPIN > 0.70 = very high informed flow
 
-# OFI (Order Flow Imbalance) — Cont, Kukanov & Stoikov (2014)
+# OFI (Order Flow Imbalance) -- Cont, Kukanov & Stoikov (2014)
 OFI_DIRECTIONAL_THRESHOLD = 0.20  # |OFI| > 0.20 = meaningful directional pressure
 OFI_STRONG_THRESHOLD = 0.40       # |OFI| > 0.40 = strong directional conviction
 
@@ -117,10 +117,10 @@ def compute_vpin(trades: list,
     Compute VPIN and OFI from a list of Binance aggTrades.
 
     Returns a dict with:
-      - vpin: float in [0, 1] — probability of informed trading
-      - ofi: float in [-1, +1] — order flow imbalance (positive = net buying)
-      - ofi_abs: float in [0, 1] — absolute OFI strength
-      - vpin_ofi_confidence: float in [0, 1] — combined confidence (vpin * |ofi|)
+      - vpin: float in [0, 1] -- probability of informed trading
+      - ofi: float in [-1, +1] -- order flow imbalance (positive = net buying)
+      - ofi_abs: float in [0, 1] -- absolute OFI strength
+      - vpin_ofi_confidence: float in [0, 1] -- combined confidence (vpin * |ofi|)
       - signal: "HIGH" | "EXTREME" | "NORMAL"
       - buy_pct: percentage of buy volume (0-100)
       - n_buckets: number of volume buckets used
@@ -176,7 +176,7 @@ def compute_vpin(trades: list,
     total_all = float(np.sum(total_arr))
     buy_pct = (total_buy / total_all * 100) if total_all > 0 else 50.0
 
-    # OFI = (buy_vol - sell_vol) / (buy_vol + sell_vol) — Cont et al. (2014)
+    # OFI = (buy_vol - sell_vol) / (buy_vol + sell_vol) -- Cont et al. (2014)
     # Ranges from -1 (pure selling) to +1 (pure buying)
     ofi = float((total_buy - total_sell) / total_all) if total_all > 0 else 0.0
     ofi = max(-1.0, min(1.0, ofi))
@@ -251,8 +251,8 @@ def get_vpin_scores_batch(symbols: list[str]) -> dict[str, dict]:
 # Strategy: VPIN + OFI Combined Microstructure Alpha
 # ---------------------------------------------------------------------------
 # Combined signal requires BOTH conditions:
-#   1. VPIN > 0.55 — informed traders are active (flow toxicity)
-#   2. |OFI| > 0.20 — clear directional pressure (not just noise)
+#   1. VPIN > 0.55 -- informed traders are active (flow toxicity)
+#   2. |OFI| > 0.20 -- clear directional pressure (not just noise)
 #
 # Direction comes from OFI sign:
 #   OFI > +0.20 → net buying pressure → LONG
@@ -352,7 +352,7 @@ def vpin_informed_flow(data: dict, context: dict | None = None) -> list[dict]:
                     f"{vpin_data['n_buckets']} volume buckets"
                 ),
                 "timeframe": "5m-4h",  # Microstructure: scalp to intraday
-                "rsi_at_entry": 50,  # Placeholder — microstructure signal, not momentum
+                "rsi_at_entry": 50,  # Placeholder -- microstructure signal, not momentum
                 "volume_ratio": 1.0,
                 "extra": {
                     "vpin": vpin_val,
@@ -394,7 +394,7 @@ VPIN_STRATEGIES: dict[str, callable] = {
 
 # -- Self-test ---------------------------------------------------------------
 if __name__ == "__main__":
-    print("VPIN + OFI Microstructure Module — Self-Test")
+    print("VPIN + OFI Microstructure Module -- Self-Test")
     print("=" * 60)
     for sym in ["BTC-USD", "ETH-USD", "SOL-USD"]:
         result = get_vpin_score(sym)

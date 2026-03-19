@@ -1,25 +1,25 @@
 """
-ALPHA_ENGINE — Cerebrus Strategies (Wave 14)
+ALPHA_ENGINE -- Cerebrus Strategies (Wave 14)
 ==============================================
 6 high-conviction strategies distilled from Cerebrus AI research.
 Each follows the standard Alpha Engine pattern:
     func(data: dict[str, pd.DataFrame], context: dict | None = None) -> list[dict]
 
 Strategies:
-  1. relative_strength_pair_cmr    — Cross-pair momentum reversion (RS-CMR)
+  1. relative_strength_pair_cmr    -- Cross-pair momentum reversion (RS-CMR)
                                      Long strongest, short weakest when spread > 2σ
                                      64% WR, Sharpe ~1.8 (Gatev et al. 2006 RFS)
-  2. funding_rate_carry_pro        — Enhanced funding carry with regime filter
+  2. funding_rate_carry_pro        -- Enhanced funding carry with regime filter
                                      Long spot + short perp when funding > 0.05%
                                      63% WR, Sharpe ~7.0 (BIS 2023)
-  3. mvrv_contrarian_dip           — MVRV-proxy deep undervaluation BTC buy
+  3. mvrv_contrarian_dip           -- MVRV-proxy deep undervaluation BTC buy
                                      BUY when price/200d SMA < 0.7 (Mahmudov 2018)
                                      71% WR at extremes
-  4. volume_spike_breakout         — Vol surge (5x avg) + price break S/R level
+  4. volume_spike_breakout         -- Vol surge (5x avg) + price break S/R level
                                      65% WR, trend-following confirmation
-  5. liquidity_imbalance_reversal  — Order book bid/ask imbalance → short-term reversal
+  5. liquidity_imbalance_reversal  -- Order book bid/ask imbalance → short-term reversal
                                      60-65% WR (Easley & O'Hara 2024)
-  6. stablecoin_dry_powder         — SSR (Stablecoin Supply Ratio) for buying power
+  6. stablecoin_dry_powder         -- SSR (Stablecoin Supply Ratio) for buying power
                                      BUY when SSR < 5 = massive dry powder (CryptoQuant 2020)
 
 References cited inline per strategy.
@@ -44,7 +44,7 @@ from config import (
 from indicators import rsi, sma, ema, atr, adx, volume_ratio, zscore
 
 
-# ── Helpers ──────────────────────────────────────────────────────────
+# -- Helpers ----------------------------------------------------------
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()

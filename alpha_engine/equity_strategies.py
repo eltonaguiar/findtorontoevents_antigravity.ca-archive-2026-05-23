@@ -1,5 +1,5 @@
 """
-ALPHA_ENGINE — Equity Strategies (Stocks, Penny, Meme)
+ALPHA_ENGINE -- Equity Strategies (Stocks, Penny, Meme)
 =======================================================
 6 strategies covering large-cap stocks, penny stocks, and meme stocks.
 Each has distinct risk profiles and signal characteristics.
@@ -117,7 +117,7 @@ def momentum_factor_12m(data: dict[str, pd.DataFrame]) -> list[dict]:
 # Penny stocks are driven by volume. When a penny stock breaks above
 # its 20-day high with 5x average volume, it signals institutional
 # or whale accumulation. Tight timeframe (5-7 days).
-# Reference: Empirical — penny stock breakout patterns.
+# Reference: Empirical -- penny stock breakout patterns.
 # =========================================================================
 
 def penny_volume_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
@@ -186,7 +186,7 @@ def penny_volume_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
 # Proxy: extreme volume acceleration (5d vol trend increasing)
 # + price breaking above 10d high + positive momentum.
 # This catches the early phase of meme rallies.
-# Reference: Behavioral finance — Barber & Odean (2008).
+# Reference: Behavioral finance -- Barber & Odean (2008).
 # =========================================================================
 
 def meme_social_velocity(data: dict[str, pd.DataFrame]) -> list[dict]:
@@ -357,7 +357,7 @@ def quality_value_composite(data: dict[str, pd.DataFrame]) -> list[dict]:
 # When SPY and QQQ both show positive momentum + declining VIX proxy
 # + HYG (high yield bonds) outperforming TLT (treasuries) -> risk-on.
 # In risk-on, buy high-beta tech names.
-# Reference: Cross-asset momentum — Asness et al. (2013).
+# Reference: Cross-asset momentum -- Asness et al. (2013).
 # =========================================================================
 
 def intermarket_risk_on(data: dict[str, pd.DataFrame]) -> list[dict]:
@@ -510,7 +510,7 @@ def support_resistance_bounce(data: dict[str, pd.DataFrame]) -> list[dict]:
 # =========================================================================
 # STRATEGY 7: Connors RSI-2 (PROVEN: SPY 75.7% WR p=6e-6)
 # =========================================================================
-# Source: "Short Term Trading Strategies That Work" — Connors & Alvarez (2008)
+# Source: "Short Term Trading Strategies That Work" -- Connors & Alvarez (2008)
 # Signal: RSI(2) < 5 + price above 200-day SMA → BUY (mean reversion)
 # Exit: RSI(2) > 70 or 10-day max hold
 # Our 5yr backtest: SPY 75.7% WR, p=6e-6; QQQ 75.3% WR, p=8e-6
@@ -563,7 +563,7 @@ def connors_rsi2_scanner(data: dict[str, pd.DataFrame]) -> list[dict]:
             "confidence": round(min(0.82, 0.70 + (5.0 - rsi2) / 25.0), 2),
             "risk_reward": round(rr, 2),
             "reason": (f"Connors RSI-2={rsi2:.1f} (<5), above 200d SMA=${sma200:.2f}, "
-                       f"RSI14={rsi14:.0f} — published 73% WR (Connors & Alvarez 2008)"),
+                       f"RSI14={rsi14:.0f} -- published 73% WR (Connors & Alvarez 2008)"),
             "timeframe": "1d",
             "rsi_at_entry": round(rsi2, 2),
             "extra": {"rsi2": rsi2, "rsi14": rsi14, "sma200": round(sma200, 2),
@@ -576,7 +576,7 @@ def connors_rsi2_scanner(data: dict[str, pd.DataFrame]) -> list[dict]:
 # =========================================================================
 # STRATEGY 8: Triple RSI (PUBLISHED: 90% WR, PF=5.0 over 20yr SPY)
 # =========================================================================
-# Source: QuantifiedStrategies.com — "Triple RSI Trading Strategy"
+# Source: QuantifiedStrategies.com -- "Triple RSI Trading Strategy"
 # Signal: RSI(2)<10 AND RSI(5)<20 AND RSI(10)<30 AND above 200 SMA → BUY
 # Exit: RSI(2) > 70 or 10-day max hold
 # Higher selectivity than RSI-2 alone → fewer but higher-quality entries.
@@ -628,7 +628,7 @@ def triple_rsi_scanner(data: dict[str, pd.DataFrame]) -> list[dict]:
             "confidence": round(min(0.90, conf), 2),
             "risk_reward": round(rr, 2),
             "reason": (f"Triple RSI: RSI(2)={rsi2:.1f}, RSI(5)={rsi5:.1f}, RSI(10)={rsi10:.1f} "
-                       f"— all below thresholds, above 200d SMA. Published 90% WR PF=5.0"),
+                       f"-- all below thresholds, above 200d SMA. Published 90% WR PF=5.0"),
             "timeframe": "1d",
             "rsi_at_entry": round(rsi2, 2),
             "extra": {"rsi2": rsi2, "rsi5": rsi5, "rsi10": rsi10, "sma200": round(sma200, 2),
@@ -723,7 +723,7 @@ def vix_spike_reversal_scanner(data: dict[str, pd.DataFrame]) -> list[dict]:
 # =========================================================================
 # Published: S&P 500 +0.23% avg on days -1 through +3 of month turn (p<0.01, 90yr)
 # Institutional constraint: mutual funds CREATE this effect through end-of-month
-# NAV rebalancing — they cannot capture what they cause.
+# NAV rebalancing -- they cannot capture what they cause.
 # =========================================================================
 
 def turn_of_month_scanner(data: dict[str, pd.DataFrame]) -> list[dict]:
@@ -753,7 +753,7 @@ def turn_of_month_scanner(data: dict[str, pd.DataFrame]) -> list[dict]:
 
     tom_window = set([last_bd] + next_3)
     if today not in tom_window:
-        return signals  # Not in window — fire nothing
+        return signals  # Not in window -- fire nothing
 
     window_day = list(sorted(tom_window)).index(today)
 
@@ -910,13 +910,13 @@ def gap_reversal_tech_stocks(data: dict[str, pd.DataFrame]) -> list[dict]:
         if rsi14 < 20:
             continue  # Structural breakdown, not a gap reversal
         if rsi14 > 65:
-            continue  # Gap happened when overbought — might be justified
+            continue  # Gap happened when overbought -- might be justified
 
         # Must still be above 200d SMA (longer-term uptrend intact)
         if len(close) >= 200:
             sma200 = float(sma(close, 200).iloc[-1])
             if today_close < sma200 * 0.90:
-                continue  # Significant downtrend — don't fade
+                continue  # Significant downtrend -- don't fade
 
         current = today_close
         atr_v = float(atr(df["High"], df["Low"], close).iloc[-1])
@@ -957,7 +957,7 @@ def gap_reversal_tech_stocks(data: dict[str, pd.DataFrame]) -> list[dict]:
 
 
 # =========================================================================
-# Registry — all equity strategies
+# Registry -- all equity strategies
 # =========================================================================
 
 EQUITY_STRATEGIES = {

@@ -1,5 +1,5 @@
 """
-ALPHA_ENGINE — Configuration
+ALPHA_ENGINE -- Configuration
 ============================
 Symbols, risk parameters, strategy parameters, API endpoints.
 All thresholds are research-backed with citations in strategy files.
@@ -58,23 +58,23 @@ STARTING_CAPITAL = 10_000.0
 MAX_RISK_PER_TRADE = 0.02        # Risk 2% of capital per trade ($200 on $10K)
 MAX_ALLOCATION_PER_PICK = 0.15   # Max 15% of capital in any single pick ($1,500)
 MAX_TOTAL_EXPOSURE = 0.80        # Max 80% of capital deployed at once
-MAX_CORRELATED_EXPOSURE = 0.40   # Max 40% in same asset class (was 30% — too restrictive for crypto-heavy portfolio)
+MAX_CORRELATED_EXPOSURE = 0.40   # Max 40% in same asset class (was 30% -- too restrictive for crypto-heavy portfolio)
 
 # Pick cap system:
-# - Overall cap DISABLED — we need all strategies generating picks so we can
+# - Overall cap DISABLED -- we need all strategies generating picks so we can
 #   evaluate quality. The overall cap was starving new/rare strategies of data.
 # - Per-strategy and per-symbol caps remain to prevent domination.
 # - Directional cap remains for risk management.
-MAX_OPEN_PICKS = 999             # Effectively disabled — let all strategies generate picks
-MAX_PICKS_PER_STRATEGY = 3       # Reduced from 4 — prevent single-strategy domination
-MAX_PICKS_PER_SYMBOL = 3         # Raised from 2 — allow fast variant + base strategy on same symbol
-MAX_SAME_DIRECTION_CRYPTO = 15   # Raised from 6 — gainer tracker needs slots, we have 96+ crypto symbols
+MAX_OPEN_PICKS = 999             # Effectively disabled -- let all strategies generate picks
+MAX_PICKS_PER_STRATEGY = 3       # Reduced from 4 -- prevent single-strategy domination
+MAX_PICKS_PER_SYMBOL = 3         # Raised from 2 -- allow fast variant + base strategy on same symbol
+MAX_SAME_DIRECTION_CRYPTO = 15   # Raised from 6 -- gainer tracker needs slots, we have 96+ crypto symbols
 KELLY_CAP = 0.05  # Max 5% of capital per trade (Kelly capped)
 
 # ---------------------------------------------------------------------------
 # Quick Win 3: Strategy weight overrides for position sizing
 # Maps strategy name -> allocation multiplier (1.0 = default)
-# funding_carry has 8.19 Sharpe but gets flat allocation — scale to 2.5x
+# funding_carry has 8.19 Sharpe but gets flat allocation -- scale to 2.5x
 # ---------------------------------------------------------------------------
 STRATEGY_WEIGHT_OVERRIDES: dict[str, float] = {
     "funding_rate_carry": 2.5,        # 8.19 Sharpe, deserves bigger allocation
@@ -87,7 +87,7 @@ DEFAULT_ALLOCATION = 2000.0  # Base per-pick allocation in dollars
 
 # ---------------------------------------------------------------------------
 # Per-category risk parameters  (stop_loss_pct, take_profit_pct, max_hold_days)
-# These are DEFAULTS — strategies can override with ATR-based TP/SL
+# These are DEFAULTS -- strategies can override with ATR-based TP/SL
 # Tuned from forward-test MFE analysis (Feb 2026):
 #   - Forex: max_hold 7->14d (mean-reversion needs 10-14d to play out)
 #            TP 5%->3% (avg MFE ~1.4%, 80th pctile ~2.5%)
@@ -115,7 +115,7 @@ CATEGORY_RISK_FAST: dict[str, tuple[float, float, int]] = {
 # Fast mode: swap to tighter risk parameters when ALPHA_FAST_MODE=1
 FAST_MODE = bool(os.environ.get("ALPHA_FAST_MODE"))
 if FAST_MODE:
-    CATEGORY_RISK = CATEGORY_RISK_FAST  # noqa: F811 — intentional reassignment
+    CATEGORY_RISK = CATEGORY_RISK_FAST  # noqa: F811 -- intentional reassignment
 
 # Trailing stop (activates after TRAIL_ACTIVATE_PCT profit)
 TRAILING_STOP: dict[str, float] = {
@@ -129,7 +129,7 @@ TRAIL_ACTIVATE_PCT = 0.04
 
 # -- Crypto (yfinance tickers) --
 CRYPTO_SYMBOLS: dict[str, dict] = {
-    # Majors — signature-specific strategies tuned for each
+    # Majors -- signature-specific strategies tuned for each
     "BTC-USD":  {"name": "Bitcoin",   "tier": "major", "cat": "crypto",
                  "binance": "BTCUSDT",  "halving_cycle_pos": 0.55},
     "ETH-USD":  {"name": "Ethereum",  "tier": "major", "cat": "crypto",
@@ -193,7 +193,7 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
     "TURBO-USD":    {"name": "Turbo",    "tier": "alt", "cat": "crypto",
                      "binance": "TURBOUSDT"},
     
-    # ── Added 2026-03-16: Expanding crypto universe (missed top gainers + top 30 gaps) ──
+    # -- Added 2026-03-16: Expanding crypto universe (missed top gainers + top 30 gaps) --
     # NOTE: ZRO not on yfinance, use Binance-only (no historical OHLCV from yfinance)
     "ZRO-USD":      {"name": "LayerZero","tier": "alt", "cat": "crypto",
                      "binance": "ZROUSDT", "yf_skip": True},  # +11.5% top gainer, cross-chain bridging
@@ -219,7 +219,7 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
     "ENA-USD":      {"name": "Ethena",   "tier": "alt", "cat": "crypto",
                      "binance": "ENAUSDT"},   # Stablecoin yield, in Battleground incubators only
 
-    # ── Added 2026-03-18: Top-100 coins missing from tracking universe ──
+    # -- Added 2026-03-18: Top-100 coins missing from tracking universe --
     "KAS-USD":      {"name": "Kaspa",    "tier": "alt", "cat": "crypto",
                      "binance": "KASUSDT"},    # #54 by market cap, L1/PoW
     "ONDO-USD":     {"name": "Ondo",     "tier": "alt", "cat": "crypto",
@@ -248,7 +248,7 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
     "BOME-USD":     {"name": "Book of Meme","tier": "meme", "cat": "crypto",
                      "binance": "BOMEUSDT"},
 
-    # ── Added 2026-03-16: Expanded universe (user request — 41 symbol scan list) ──
+    # -- Added 2026-03-16: Expanded universe (user request -- 41 symbol scan list) --
     "MATIC-USD":    {"name": "Polygon",    "tier": "alt", "cat": "crypto",
                      "binance": "POLUSDT"},    # Note: yfinance still uses MATIC-USD, Binance rebranded to POL
     "BCH-USD":      {"name": "Bitcoin Cash","tier": "major", "cat": "crypto",
@@ -279,7 +279,7 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
     "FET-USD":      {"name": "Fetch.ai",   "tier": "alt", "cat": "crypto",
                      "binance": "FETUSDT"},
 
-    # ── Added 2026-03-18 Wave 40: Expanded to full top-100 coverage ──
+    # -- Added 2026-03-18 Wave 40: Expanded to full top-100 coverage --
     "FTM-USD":      {"name": "Fantom",     "tier": "alt", "cat": "crypto", "binance": "FTMUSDT"},
     "THETA-USD":    {"name": "Theta",      "tier": "alt", "cat": "crypto", "binance": "THETAUSDT"},
     "VET-USD":      {"name": "VeChain",    "tier": "alt", "cat": "crypto", "binance": "VETUSDT"},
@@ -313,7 +313,7 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
     "NEIRO-USD":    {"name": "Neiro",      "tier": "meme", "cat": "meme", "binance": "NEIROUSDT"},
     "PYTH-USD":     {"name": "Pyth",       "tier": "alt", "cat": "crypto", "binance": "PYTHUSDT"},
 
-    # ── Added 2026-03-19: Hindsight learner most-missed symbols (17 evals) ──
+    # -- Added 2026-03-19: Hindsight learner most-missed symbols (17 evals) --
     "ROBO-USD":     {"name": "Robo",       "tier": "alt", "cat": "crypto", "binance": "ROBOUSDT", "yf_skip": True},
     "JTO-USD2":     {"name": "Jito2",      "tier": "alt", "cat": "crypto", "binance": "JTOUSDT"},
     "PIXEL-USD":    {"name": "Pixels",     "tier": "alt", "cat": "crypto", "binance": "PIXELUSDT", "yf_skip": True},
@@ -325,13 +325,13 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
     "BARD-USD":     {"name": "Bard",       "tier": "alt", "cat": "crypto", "binance": "BARDUSDT", "yf_skip": True},
     "ANKR-USD":     {"name": "Ankr",       "tier": "alt", "cat": "crypto", "binance": "ANKRUSDT"},
 
-    # ── Added 2026-03-19: 1h gainer analysis — high-volume missed movers ──
+    # -- Added 2026-03-19: 1h gainer analysis -- high-volume missed movers --
     # TRUSTWORTHY (large-cap, established projects, $10M+ daily volume)
     "ETHFI-USD":    {"name": "ether.fi",   "tier": "defi", "cat": "crypto", "binance": "ETHFIUSDT"},  # Liquid staking, $24M vol
     "XMR-USD":      {"name": "Monero",     "tier": "major", "cat": "crypto", "binance": "XMRUSDT"},  # Privacy coin, established since 2014
     "QNT-USD":      {"name": "Quant",      "tier": "alt", "cat": "crypto", "binance": "QNTUSDT"},    # Enterprise blockchain, $3.3M vol
 
-    # MODERATE RISK (mid-cap, $2-10M daily volume) — ⚠️ wider stops recommended
+    # MODERATE RISK (mid-cap, $2-10M daily volume) -- [WARN]️ wider stops recommended
     "DEXE-USD":     {"name": "DeXe",       "tier": "alt", "cat": "crypto", "binance": "DEXEUSDT",
                      "risk_warning": "Small-cap DeFi governance, volatile, use wider SL"},
     "LIT-USD":      {"name": "Litentry",   "tier": "alt", "cat": "crypto", "binance": "LITUSDT",
@@ -339,7 +339,7 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
     "TOMO-USD":     {"name": "TomoChain",  "tier": "alt", "cat": "crypto", "binance": "TOMOUSDT",
                      "risk_warning": "Rebranded (Viction), thin order book"},
 
-    # HIGHER RISK (small-cap, <$2M daily volume) — ⚠️⚠️ meme/micro-cap territory
+    # HIGHER RISK (small-cap, <$2M daily volume) -- [WARN]️[WARN]️ meme/micro-cap territory
     "BAKE-USD":     {"name": "BakerySwap", "tier": "defi", "cat": "crypto", "binance": "BAKEUSDT",
                      "risk_warning": "BSC DeFi micro-cap, extreme volatility, +12% 1h swings common"},
     "HIFI-USD":     {"name": "Hifi Finance","tier": "defi", "cat": "crypto", "binance": "HIFIUSDT",
@@ -496,7 +496,7 @@ def fetch_binance_json(path: str, *, futures: bool = False, timeout: int = 10) -
             last_err = e
             continue
 
-    # All Binance bases failed — try non-Binance fallbacks for futures data
+    # All Binance bases failed -- try non-Binance fallbacks for futures data
     if futures:
         result = _futures_fallback(path, timeout=timeout)
         if result is not None:
@@ -724,7 +724,7 @@ WYCKOFF_PARAMS = {
     "breakout_vol_mult": 2.0,    # Breakout volume >= 2x average
 }
 
-# Smart Money Concepts — order block / fair value gap
+# Smart Money Concepts -- order block / fair value gap
 SMC_PARAMS = {
     "ob_lookback": 20,           # Order block search window
     "fvg_min_gap_pct": 0.005,    # Fair value gap minimum size (0.5%)
@@ -760,24 +760,24 @@ REGIME_PARAMS = {
 # ---------------------------------------------------------------------------
 # When True, OBI scores are fetched and logged but NOT injected into signals
 # (shadow mode for 24h validation per Grok's request). Set to False to go live.
-OBI_SHADOW_MODE = False  # Flipped to LIVE — 30% alpha confirmed by 3 sources (Grok, academic, AG)
+OBI_SHADOW_MODE = False  # Flipped to LIVE -- 30% alpha confirmed by 3 sources (Grok, academic, AG)
 
 
 # ===========================================================================
-# Confluence Engine — Indicator Family Classification
+# Confluence Engine -- Indicator Family Classification
 # ===========================================================================
 # Each strategy is assigned to ONE family based on its PRIMARY signal type.
 # The confluence engine requires 2+ agreeing strategies from DIFFERENT families
 # before generating a trade signal, reducing false positives.
 #
 # Families:
-#   momentum   — RSI, MACD, Connors RSI, StochRSI, cross-sectional momentum
-#   trend      — EMA, Ichimoku, Hull MA, ADX, SMA bounce, moving average systems
-#   volume     — OBV, VWAP, Volume Profile, CMF, MFI, volume-based signals
-#   sentiment  — Fear & Greed, funding rates, social momentum, carry trade
-#   on_chain   — MVRV, hash ribbon, whale flows, stablecoin supply, exchange flows
-#   structure  — S/R, FVG, BOS, Wyckoff, swing failure, chart patterns
-#   volatility — Bollinger, Keltner, ATR, DVOL, squeeze, mean reversion
+#   momentum   -- RSI, MACD, Connors RSI, StochRSI, cross-sectional momentum
+#   trend      -- EMA, Ichimoku, Hull MA, ADX, SMA bounce, moving average systems
+#   volume     -- OBV, VWAP, Volume Profile, CMF, MFI, volume-based signals
+#   sentiment  -- Fear & Greed, funding rates, social momentum, carry trade
+#   on_chain   -- MVRV, hash ribbon, whale flows, stablecoin supply, exchange flows
+#   structure  -- S/R, FVG, BOS, Wyckoff, swing failure, chart patterns
+#   volatility -- Bollinger, Keltner, ATR, DVOL, squeeze, mean reversion
 # ===========================================================================
 
 INDICATOR_FAMILIES = {
@@ -792,7 +792,7 @@ INDICATOR_FAMILIES = {
 
 STRATEGY_FAMILIES: dict[str, str] = {
     # -----------------------------------------------------------------------
-    # CRYPTO_STRATEGIES — core (crypto_strategies.py)
+    # CRYPTO_STRATEGIES -- core (crypto_strategies.py)
     # -----------------------------------------------------------------------
     "btc_ichimoku_cloud":               "trend",
     "btc_200d_sma_bounce":              "trend",
@@ -817,7 +817,7 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "vwap_sd_mean_reversion":           "volume",
     "cmf_zero_line_cross":              "volume",
     "mfi_smart_money_detection":        "volume",
-    # Wave 2 — Millionaire trader / quant / SMC
+    # Wave 2 -- Millionaire trader / quant / SMC
     "swing_failure_pattern":            "structure",
     "break_of_structure":               "structure",
     "funding_rate_carry":               "sentiment",
@@ -1046,7 +1046,7 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "news_sentiment_contrarian":        "sentiment",
 
     # -----------------------------------------------------------------------
-    # Fast Variants — relaxed-threshold mutations of proven strategies
+    # Fast Variants -- relaxed-threshold mutations of proven strategies
     # (fast_variants.py)
     # -----------------------------------------------------------------------
     "fast_rsi2_relaxed":    "momentum",     # Connors RSI-2 < 10 (relaxed from < 5)
@@ -1058,7 +1058,7 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "fast_rsi2_short":      "momentum",     # RSI-2 > 90 + below SMA200 = SHORT
 
     # -----------------------------------------------------------------------
-    # FOREX_STRATEGIES — core (forex_strategies.py)
+    # FOREX_STRATEGIES -- core (forex_strategies.py)
     # -----------------------------------------------------------------------
     "carry_trade_momentum":             "sentiment",
     "forex_mean_reversion_200d":        "trend",
@@ -1075,7 +1075,7 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "cot_positioning":                  "sentiment",
 
     # -----------------------------------------------------------------------
-    # EQUITY_STRATEGIES — core (equity_strategies.py)
+    # EQUITY_STRATEGIES -- core (equity_strategies.py)
     # -----------------------------------------------------------------------
     "momentum_factor_12m":              "momentum",
     "penny_volume_breakout":            "volume",
@@ -1091,7 +1091,7 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "gap_reversal_tech_stocks":         "volatility",
 
     # -----------------------------------------------------------------------
-    # Proven strategies — Wave 20 (proven_scanner_strategies.py)
+    # Proven strategies -- Wave 20 (proven_scanner_strategies.py)
     # Backtested across crypto/equity/futures, prop-firm elite (March 2026)
     # -----------------------------------------------------------------------
     "proven_keltner_squeeze":           "volatility",
@@ -1151,7 +1151,7 @@ STRATEGY_FAMILIES: dict[str, str] = {
 
     # -----------------------------------------------------------------------
     # Hybrid Confluence strategies (hybrid_strategies.py)
-    # World-Class Roadmap — multi-indicator confluence for higher WR
+    # World-Class Roadmap -- multi-indicator confluence for higher WR
     # -----------------------------------------------------------------------
     "hurst_volume_profile_confluence":       "volume",
     "adaptive_hurst_markov_gated":           "volatility",

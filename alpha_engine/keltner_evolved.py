@@ -1,25 +1,25 @@
 """
-ALPHA_ENGINE — Keltner Compression-Expansion (Evolved)
+ALPHA_ENGINE -- Keltner Compression-Expansion (Evolved)
 =======================================================
 Genetically evolved Keltner Channel strategy discovered by 150-generation
 genetic algorithm across 9,000 backtests on BTC, SOL, BNB, DOGE.
 
 Key discoveries from genome evolution (genome_evolution_results.json):
   - tp_atr_mult=0.5: Tiny take-profits are the biggest edge. Conventional
-    wisdom says 2-3x ATR targets; evolution converged on 0.5x — grab small
+    wisdom says 2-3x ATR targets; evolution converged on 0.5x -- grab small
     profits before reversals.
   - sl_atr_mult=2.1246: Wide stops survive crypto wicks without getting
     stop-hunted.
   - channel_mult=1.0: Tighter Keltner channel catches breakouts earlier.
   - hma_period=43: Slower HMA trend filter avoids whipsaws.
   - atr_period=37: Longer ATR lookback smooths volatility estimate.
-  - max_hold=24: Patience — hold up to 24 bars before time-stop.
+  - max_hold=24: Patience -- hold up to 24 bars before time-stop.
 
 Best genome G51883 (gen 69): 98.6% WR, PF 14.73, 142 trades across 4 symbols.
 
 Two variants:
-  1. keltner_evolved_v1 — exact best genome parameters
-  2. keltner_evolved_moderate — less extreme, wider TP for bigger moves
+  1. keltner_evolved_v1 -- exact best genome parameters
+  2. keltner_evolved_moderate -- less extreme, wider TP for bigger moves
 
 References:
   - Keltner (1960): original channel concept
@@ -343,7 +343,7 @@ def keltner_evolved_v1(data: dict, symbol: str) -> list:
 def keltner_evolved_moderate(data: dict, symbol: str) -> list:
     """Keltner Compression-Expansion with moderate evolved parameters.
 
-    Less extreme than v1 — wider take-profit for bigger moves,
+    Less extreme than v1 -- wider take-profit for bigger moves,
     tighter stop-loss for smaller drawdowns. Good for traders
     who want fewer but more conventional signals.
     """
@@ -363,14 +363,14 @@ def keltner_evolved_moderate(data: dict, symbol: str) -> list:
         min_edge=0.0,
         volume_confirm=0.0,
         strategy_name="keltner_evolved_moderate",
-        backtest_wr=95.0,  # estimated — less extreme params
+        backtest_wr=95.0,  # estimated -- less extreme params
         backtest_pf=8.0,
         genome_id="MODERATE_TIGHT",
     )
 
 
 # =========================================================================
-# Registry — importable by the scanner
+# Registry -- importable by the scanner
 # =========================================================================
 
 KELTNER_EVOLVED_STRATEGIES = {

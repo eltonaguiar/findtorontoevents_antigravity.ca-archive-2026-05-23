@@ -8,7 +8,7 @@ are too small and illiquid for their position sizes.
 STRATEGY 1: ALTCOIN SEASON ROTATION
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ACADEMIC BACKING:
-- Ante (2020) "Non-fungible tokens" — crypto capital rotation documented
+- Ante (2020) "Non-fungible tokens" -- crypto capital rotation documented
 - Liu & Tsyvinski (2021) "Risks and Returns of Cryptocurrency" (JF, 2021)
   → Factor model confirms: BTC dominance drop = cross-asset crypto momentum
 - Empirical: Every major BTC rally 2017, 2020-21, 2023-24 saw "alt season"
@@ -32,7 +32,7 @@ WHY INSTITUTIONS CAN'T USE THIS:
 - LINK ($10B cap) → $100M fund entry = 1.0% market impact
 - Small trader $10K into any alt = zero impact
 - No institutional mandate to hold "altcoins" specifically
-- Altcoins classified as "speculative crypto" — AUM constraint even stricter
+- Altcoins classified as "speculative crypto" -- AUM constraint even stricter
 
 WHY RETAIL CAN USE THIS:
 - Perfect size range: $1K–$50K positions
@@ -40,11 +40,11 @@ WHY RETAIL CAN USE THIS:
 - Simple strategy, high-conviction timing signal
 
 DATA SOURCES (100% FREE):
-- CoinGecko: /api/v3/global — BTC dominance, market cap, alt 24h change
+- CoinGecko: /api/v3/global -- BTC dominance, market cap, alt 24h change
 - yfinance: ETH-USD, SOL-USD, BTC-USD price data
 - Alternative.me: Fear & Greed (supplementary signal)
 
-─────────────────────────────────────────────────────────────────────────
+-------------------------------------------------------------------------
 
 STRATEGY 2: BITCOIN HALVING CYCLE PHASE
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -95,9 +95,9 @@ UTC = timezone.utc
 DATA_DIR = Path(__file__).resolve().parent / "data"
 DATA_DIR.mkdir(exist_ok=True)
 
-# ────────────────────────────────────────────────────────────────
+# ----------------------------------------------------------------
 # BITCOIN HALVING DATES (verified)
-# ────────────────────────────────────────────────────────────────
+# ----------------------------------------------------------------
 HALVING_DATES = [
     date(2012, 11, 28),
     date(2016, 7, 9),
@@ -156,9 +156,9 @@ def atr(df: pd.DataFrame, period: int = 14) -> pd.Series:
     return tr.rolling(period).mean()
 
 
-# ────────────────────────────────────────────────────────────────
+# ----------------------------------------------------------------
 # STRATEGY 1: ALTCOIN SEASON DETECTOR
-# ────────────────────────────────────────────────────────────────
+# ----------------------------------------------------------------
 
 ALT_ROTATION_TARGETS = {
     "ETH-USD":  {"name": "Ethereum",   "priority": 1},
@@ -331,7 +331,7 @@ def generate_altseason_signals(altseason: dict, verbose: bool = True) -> list:
                         f"Altcoin season detected (confidence {conf*100:.0f}%). "
                         f"BTC dominance {altseason['data'].get('btc_dominance', '?'):.1f}%, "
                         f"capital rotating to alts. Priority #{meta['priority']}. "
-                        f"Source: Liu & Tsyvinski (2021) JF — crypto capital rotation documented."
+                        f"Source: Liu & Tsyvinski (2021) JF -- crypto capital rotation documented."
                     ),
                     "academic_source": "Liu & Tsyvinski (2021) 'Risks and Returns of Cryptocurrency' JF",
                     "entry_time_est": now_est,
@@ -352,9 +352,9 @@ def generate_altseason_signals(altseason: dict, verbose: bool = True) -> list:
     return signals
 
 
-# ────────────────────────────────────────────────────────────────
+# ----------------------------------------------------------------
 # STRATEGY 2: BITCOIN HALVING CYCLE PHASE
-# ────────────────────────────────────────────────────────────────
+# ----------------------------------------------------------------
 
 def get_halving_cycle_phase(verbose: bool = True) -> dict:
     """
@@ -528,16 +528,16 @@ def generate_cycle_signals(phase: dict, verbose: bool = True) -> list:
     return signals
 
 
-# ────────────────────────────────────────────────────────────────
+# ----------------------------------------------------------------
 # COMBINED SCAN
-# ────────────────────────────────────────────────────────────────
+# ----------------------------------------------------------------
 
 def generate_signals(verbose: bool = True) -> list:
     """Run both strategies and combine signals."""
     now_est = datetime.now(EST).strftime("%Y-%m-%d %I:%M:%S %p EST")
     if verbose:
         print(f"\n{'='*65}")
-        print(f"  ALTCOIN SEASON + HALVING CYCLE SCAN — {now_est}")
+        print(f"  ALTCOIN SEASON + HALVING CYCLE SCAN -- {now_est}")
         print(f"{'='*65}")
 
     all_signals = []
@@ -555,7 +555,7 @@ def generate_signals(verbose: bool = True) -> list:
     all_signals.extend(cycle_sigs)
 
     if verbose:
-        print(f"\n  {'─'*60}")
+        print(f"\n  {'-'*60}")
         print(f"  Total signals: {len(all_signals)}")
         print(f"  Macro framework:")
         print(f"    Halving phase: {phase['phase_label']} → {phase['macro_bias']}")

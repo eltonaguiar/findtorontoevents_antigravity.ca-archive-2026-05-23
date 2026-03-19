@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
-ALPHA ENGINE — NEXT-GENERATION STRATEGIES
+ALPHA ENGINE -- NEXT-GENERATION STRATEGIES
 ============================================
 Built from research on REAL market inefficiencies, not indicator noise.
 
 Based on:
-1. VWAP deviation mean reversion (PF 3.48 in backtest — our ONLY proven edge)
+1. VWAP deviation mean reversion (PF 3.48 in backtest -- our ONLY proven edge)
 2. Crypto Fear & Greed extremes (documented contrarian edge)
 3. BTC dominance correlation breakdown (published 331% cumulative return)
 4. Funding rate signals (documented 6-11% APR edge)
@@ -240,7 +240,7 @@ def strat_btc_dominance_rotation(all_data, sym, meta, tf="1h"):
 # =============================================================================
 # WHY IT WORKS: Extreme funding rates on perpetual futures indicate
 # crowded positioning. When funding > 0.05%, longs are paying shorts
-# heavily — the crowd is overleveraged long. Fade it.
+# heavily -- the crowd is overleveraged long. Fade it.
 
 def get_binance_funding_rate(symbol="BTCUSDT"):
     """Fetch funding rate from Binance public API (free, no key needed)."""
@@ -278,7 +278,7 @@ FUNDING_SYMBOLS = {
 
 
 def strat_funding_rate_fade(df, sym, meta, tf="1h"):
-    """Fade extreme funding rates — the crowd is wrong at extremes."""
+    """Fade extreme funding rates -- the crowd is wrong at extremes."""
     if meta["cat"] != "crypto":
         return []
 
@@ -304,7 +304,7 @@ def strat_funding_rate_fade(df, sym, meta, tf="1h"):
         sl = price + 1.0 * atr_val
         picks.append(_make(sym, meta, "SELL", price, tp, sl, atr_val,
                            "funding_rate_fade", tf,
-                           f"Funding={rate*100:.3f}% (avg {avg_rate*100:.3f}%), crowded longs — fading"))
+                           f"Funding={rate*100:.3f}% (avg {avg_rate*100:.3f}%), crowded longs -- fading"))
 
     # Extremely negative funding (<-0.05%) = crowded shorts, BUY
     if rate < -0.0005 and avg_rate < -0.0003:
@@ -312,7 +312,7 @@ def strat_funding_rate_fade(df, sym, meta, tf="1h"):
         sl = price - 1.0 * atr_val
         picks.append(_make(sym, meta, "BUY", price, tp, sl, atr_val,
                            "funding_rate_fade", tf,
-                           f"Funding={rate*100:.3f}% (avg {avg_rate*100:.3f}%), crowded shorts — buying"))
+                           f"Funding={rate*100:.3f}% (avg {avg_rate*100:.3f}%), crowded shorts -- buying"))
     return picks
 
 

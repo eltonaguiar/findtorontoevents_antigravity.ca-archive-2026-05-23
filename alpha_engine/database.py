@@ -1,14 +1,14 @@
 """
-ALPHA_ENGINE — SQLite Persistence Layer
+ALPHA_ENGINE -- SQLite Persistence Layer
 ========================================
 Tracks every signal, pick, and strategy performance metric.
 Designed for ML feature extraction and forward-looking validation.
 
 Tables:
-  signals  — every raw signal generated (BUY/SELL with TP/SL)
-  picks    — open and closed positions with outcomes
-  strategy_stats — rolling performance per strategy
-  regime   — market regime snapshots
+  signals  -- every raw signal generated (BUY/SELL with TP/SL)
+  picks    -- open and closed positions with outcomes
+  strategy_stats -- rolling performance per strategy
+  regime   -- market regime snapshots
 """
 
 from __future__ import annotations
@@ -205,7 +205,7 @@ class SQLiteStore:
 
         entry_price = row["entry_price"]
 
-        # Gross P&L (before costs) — direction-aware for SHORT trades
+        # Gross P&L (before costs) -- direction-aware for SHORT trades
         try:
             signal_type = str(row["signal_type"]).upper()
         except (KeyError, IndexError):
@@ -349,7 +349,7 @@ class SQLiteStore:
         else:
             kelly = 0.0
 
-        # Rolling Sharpe (last 20 trades) — used by auto-tuner to catch
+        # Rolling Sharpe (last 20 trades) -- used by auto-tuner to catch
         # strategies that were once good but are now degrading
         rolling_window = 20
         if len(pnl_arr) >= rolling_window:
@@ -362,7 +362,7 @@ class SQLiteStore:
         hold_days = [r["hold_days"] for r in rows if r["hold_days"] is not None]
         avg_hold = sum(hold_days) / len(hold_days) if hold_days else 0
 
-        # Direction-aware stats (Feb 26 2026) — used by auto-tuner to avoid
+        # Direction-aware stats (Feb 26 2026) -- used by auto-tuner to avoid
         # killing strategies that are strong in one direction
         direction_stats = {}
         for direction in ("BUY", "SELL"):

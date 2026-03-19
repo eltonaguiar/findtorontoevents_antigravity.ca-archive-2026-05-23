@@ -16,7 +16,7 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).parent.parent
 
-# ─── Strategy Registry ────────────────────────────────────────────────────
+# --- Strategy Registry ----------------------------------------------------
 
 NEW_STRATEGIES = {
     "Keltner_Squeeze_Breakout": {
@@ -111,7 +111,7 @@ NEW_STRATEGIES = {
     },
 }
 
-# Strategies that failed — document but don't deploy
+# Strategies that failed -- document but don't deploy
 FAILED_STRATEGIES = {
     "RSI2_Regime_MeanRev": {
         "name": "RSI-2 Regime Mean Reversion",
@@ -237,7 +237,7 @@ def generate_strategy_summary():
     """Generate summary JSON for the audit dashboard."""
     summary = {
         "generated_at": datetime.utcnow().isoformat(),
-        "title": "New Proven Strategies — March 2026",
+        "title": "New Proven Strategies -- March 2026",
         "total_tested": 108,
         "strategies": {},
         "prop_firm_worthy": [],
@@ -294,7 +294,7 @@ def main():
         print(f"  {strat['name']:<30} WR={strat['avg_wr']*100:.1f}% DD={strat['avg_dd']*100:.1f}% Sharpe={strat['avg_sharpe']:.1f}")
     print(f"\nFailed strategies (not deployed): {len(summary['failed'])}")
     for f in summary['failed']:
-        print(f"  {f['name']:<30} WR={f['avg_wr']*100:.1f}% — {f['reason']}")
+        print(f"  {f['name']:<30} WR={f['avg_wr']*100:.1f}% -- {f['reason']}")
 
     print(f"\nReady for production deployment via alpha_engine/production_scanner.py")
 

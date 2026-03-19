@@ -1,18 +1,18 @@
 """
-ALPHA_ENGINE — Sentiment-Price Divergence Detector
+ALPHA_ENGINE -- Sentiment-Price Divergence Detector
 ===================================================
 Detects divergences between price trend and sentiment trend.
 
 BULLISH divergence: price making lower lows, sentiment making higher lows
 BEARISH divergence: price making higher highs, sentiment making lower highs
 
-Research: Bouri et al. (2022) — sentiment divergences precede 60-70% of major
-crypto reversals. Baker & Wurgler (2006) — investor sentiment predicts cross-
+Research: Bouri et al. (2022) -- sentiment divergences precede 60-70% of major
+crypto reversals. Baker & Wurgler (2006) -- investor sentiment predicts cross-
 section of returns, especially at extremes.
 
 Data sources:
-  - Fear & Greed Index (alternative.me) — primary sentiment
-  - LunarCrush Galaxy Score (CoinGecko composite) — confirmation
+  - Fear & Greed Index (alternative.me) -- primary sentiment
+  - LunarCrush Galaxy Score (CoinGecko composite) -- confirmation
 """
 
 from __future__ import annotations

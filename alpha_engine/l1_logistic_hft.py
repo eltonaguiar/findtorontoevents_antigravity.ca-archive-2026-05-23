@@ -59,7 +59,7 @@ class L1LogisticHFT:
         self.is_trained = False
         self.feature_names = []
         
-        logger.info("✅ L1 Logistic HFT INITIALIZED (v1.1 IMPLEMENTED)")
+        logger.info("[OK] L1 Logistic HFT INITIALIZED (v1.1 IMPLEMENTED)")
     
     def extract_features(self, orderbook: Dict, recent_trades: List) -> np.ndarray:
         """
@@ -285,7 +285,7 @@ class L1LogisticHFT:
         }
         
         logger.info(
-            f"✅ L1 Logistic trained: {n_selected}/{len(self.model.coef_[0])} "
+            f"[OK] L1 Logistic trained: {n_selected}/{len(self.model.coef_[0])} "
             f"features selected ({sparsity:.1%} sparsity)"
         )
         
@@ -355,4 +355,4 @@ if __name__ == "__main__":
     print(f"Feature names: {model.feature_names[:5]}...")
     
     # Note: Model needs training before prediction
-    print("\n✅ L1 Logistic HFT v1.1 IMPLEMENTATION COMPLETE")
+    print("\n[OK] L1 Logistic HFT v1.1 IMPLEMENTATION COMPLETE")

@@ -1,18 +1,18 @@
 """
-ALPHA_ENGINE — Hybrid Strategies (Wave 19)
+ALPHA_ENGINE -- Hybrid Strategies (Wave 19)
 ============================================
 5 hybrid strategies combining top-performing signals for improved accuracy.
 
 Strategies:
-  H1. hurst_volume_profile_confluence  — Hurst regime + Volume POC confluence
+  H1. hurst_volume_profile_confluence  -- Hurst regime + Volume POC confluence
                                          Mean-reversion only when price away from POC
-  H2. adaptive_hurst_markov_gated      — Hurst regime gated by Markov state
+  H2. adaptive_hurst_markov_gated      -- Hurst regime gated by Markov state
                                          Prevents firing into the trend
-  H3. multi_sigma_ema_stack            — Multi-Sigma Reversal + EMA stack alignment
+  H3. multi_sigma_ema_stack            -- Multi-Sigma Reversal + EMA stack alignment
                                          Overextension + trend confirmation
-  H4. cross_system_regime_arbitrage    — Cross-system consensus disagreement alpha
+  H4. cross_system_regime_arbitrage    -- Cross-system consensus disagreement alpha
                                          Regime transition detection
-  H5. widened_tp_momentum_carry        — Meta-strategy: widen TP on top picks
+  H5. widened_tp_momentum_carry        -- Meta-strategy: widen TP on top picks
                                          Addresses premature winner-cutting
 
 References:
@@ -40,7 +40,7 @@ from indicators import (
 )
 
 
-# ── Helpers ──────────────────────────────────────────────────────────
+# -- Helpers ----------------------------------------------------------
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -414,7 +414,7 @@ def multi_sigma_ema_stack(data: dict[str, pd.DataFrame],
             ema21 = float(ema(close, 21).iloc[-1])
             ema50 = float(ema(close, 50).iloc[-1])
 
-            # Determine signal — full stack or partial stack (2 of 3)
+            # Determine signal -- full stack or partial stack (2 of 3)
             signal_type = None
             partial_stack = False
 
@@ -601,7 +601,7 @@ def cross_system_regime_arbitrage(data: dict[str, pd.DataFrame],
             if alpha_dir == consensus_dir:
                 continue  # Agreement = no regime arbitrage signal
 
-            # Disagreement found — emit consensus direction with reduced confidence
+            # Disagreement found -- emit consensus direction with reduced confidence
             signal_type = consensus_dir
 
             atr_series = atr(high, low, close, 14)
@@ -632,7 +632,7 @@ def cross_system_regime_arbitrage(data: dict[str, pd.DataFrame],
                 "risk_reward": 1.5,
                 "reason": (f"Cross-System Arbitrage: Alpha says {alpha_dir} "
                            f"(RSI={rsi_val:.1f}) but consensus says {consensus_dir}. "
-                           f"Following consensus — regime transition likely."),
+                           f"Following consensus -- regime transition likely."),
                 "timeframe": "2-8h",
                 "extra": {
                     "alpha_direction": alpha_dir,
@@ -853,7 +853,7 @@ def widened_tp_momentum_carry(data: dict[str, pd.DataFrame],
                     "parent_confidence": round(parent_confidence, 3),
                     "tp_atr_multiple": 2.5,
                     "breakeven_applied": "breakeven" in breakeven_note,
-                    "signal_basis": "Widened TP meta-strategy — let winners run",
+                    "signal_basis": "Widened TP meta-strategy -- let winners run",
                 },
                 "timestamp": _now_iso(),
             })
@@ -918,8 +918,8 @@ def _atr_tp_sl_hybrid(close: pd.Series, high: pd.Series, low: pd.Series,
 # conditions must align simultaneously.
 #
 # Reference:
-#   - VWAP z-score: Avramov, Chordia & Goyal (2006) — volume-price dynamics
-#   - RSI oversold: Wilder (1978) — momentum exhaustion
+#   - VWAP z-score: Avramov, Chordia & Goyal (2006) -- volume-price dynamics
+#   - RSI oversold: Wilder (1978) -- momentum exhaustion
 #   - Risk/Reward: 2.5:1 target using ATR-based stops
 # =====================================================================
 
@@ -974,7 +974,7 @@ def vwap_rsi_confluence(data: dict[str, pd.DataFrame],
             if current_close <= current_open:
                 continue
 
-            # All 3 conditions met — generate signal
+            # All 3 conditions met -- generate signal
             category = _get_category(symbol)
             price, tp, sl = _atr_tp_sl_hybrid(close, high, low,
                                                tp_mult=3.5, sl_mult=1.4)
@@ -1118,7 +1118,7 @@ def hoffman_keltner_expansion(data: dict[str, pd.DataFrame],
 
             dist_to_mid = abs(current_price - kc_mid) / current_atr
             if dist_to_mid > 1.0:
-                # Price too far from middle band — not a pullback
+                # Price too far from middle band -- not a pullback
                 continue
 
             category = _get_category(symbol)
@@ -1210,7 +1210,7 @@ def hoffman_keltner_expansion(data: dict[str, pd.DataFrame],
 # (40-60, not overbought or oversold).
 #
 # Reference:
-#   - Elder (1993): Triple Screen — multi-filter trend entry
+#   - Elder (1993): Triple Screen -- multi-filter trend entry
 #   - EMA pullback: institutional accumulation during trend corrections
 #   - Risk/Reward: 2:1 target using ATR-based stops
 # =====================================================================
@@ -1271,7 +1271,7 @@ def ai_ema_pullback(data: dict[str, pd.DataFrame],
                 continue
 
             dist_to_ema21 = (current_price - e21) / current_atr
-            # Price should be near EMA21 (within 1.5 ATR above it) — pullback zone
+            # Price should be near EMA21 (within 1.5 ATR above it) -- pullback zone
             if dist_to_ema21 > 1.5 or dist_to_ema21 < -0.2:
                 continue
 
@@ -1293,7 +1293,7 @@ def ai_ema_pullback(data: dict[str, pd.DataFrame],
                 if ml_score is not None and float(ml_score) < 0.6:
                     continue
 
-            # All conditions met — generate BUY signal
+            # All conditions met -- generate BUY signal
             category = _get_category(symbol)
             price, tp, sl = _atr_tp_sl_hybrid(close, high, low,
                                                tp_mult=3.0, sl_mult=1.5)
@@ -1350,7 +1350,7 @@ def ai_ema_pullback(data: dict[str, pd.DataFrame],
     return signals
 
 
-# ── Strategy registry ────────────────────────────────────────────────
+# -- Strategy registry ------------------------------------------------
 
 HYBRID_STRATEGIES: dict[str, callable] = {
     "hurst_volume_profile_confluence": hurst_volume_profile_confluence,
@@ -1358,7 +1358,7 @@ HYBRID_STRATEGIES: dict[str, callable] = {
     "multi_sigma_ema_stack": multi_sigma_ema_stack,
     "cross_system_regime_arbitrage": cross_system_regime_arbitrage,
     "widened_tp_momentum_carry": widened_tp_momentum_carry,
-    # World-Class Roadmap — Hybrid Confluence batch (March 2026)
+    # World-Class Roadmap -- Hybrid Confluence batch (March 2026)
     "vwap_rsi_confluence": vwap_rsi_confluence,
     "hoffman_keltner_expansion": hoffman_keltner_expansion,
     "ai_ema_pullback": ai_ema_pullback,

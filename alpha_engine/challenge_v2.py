@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-ALPHA ENGINE — 2-HOUR CHALLENGE V2
+ALPHA ENGINE -- 2-HOUR CHALLENGE V2
 ====================================
 Uses 5-minute intraday data for real-time scalping.
 All timestamps in EST. Restartable rounds.
@@ -148,7 +148,7 @@ def strat_rsi_extreme(df, sym, meta):
 
 
 def strat_bollinger_squeeze(df, sym, meta):
-    """Bollinger Band squeeze breakout — volatility expansion play."""
+    """Bollinger Band squeeze breakout -- volatility expansion play."""
     close = df["Close"]
     if len(close) < 25:
         return None
@@ -215,7 +215,7 @@ def strat_momentum_burst(df, sym, meta):
 
 
 def strat_vwap_bounce(df, sym, meta):
-    """VWAP bounce — price touches VWAP and bounces."""
+    """VWAP bounce -- price touches VWAP and bounces."""
     close = df["Close"]
     vol = df["Volume"]
     high = df["High"]
@@ -247,7 +247,7 @@ def strat_vwap_bounce(df, sym, meta):
 
 
 def strat_macd_divergence(df, sym, meta):
-    """MACD histogram divergence — fast reversal signal."""
+    """MACD histogram divergence -- fast reversal signal."""
     close = df["Close"]
     if len(close) < 30:
         return None
@@ -277,7 +277,7 @@ def strat_macd_divergence(df, sym, meta):
 
 
 def strat_price_channel(df, sym, meta):
-    """Donchian channel breakout — trend following."""
+    """Donchian channel breakout -- trend following."""
     close = df["Close"]
     high = df["High"]
     low = df["Low"]
@@ -307,7 +307,7 @@ def strat_price_channel(df, sym, meta):
 
 
 def strat_mean_reversion(df, sym, meta):
-    """Z-score mean reversion — fades extreme moves."""
+    """Z-score mean reversion -- fades extreme moves."""
     close = df["Close"]
     if len(close) < 25:
         return None
@@ -320,7 +320,7 @@ def strat_mean_reversion(df, sym, meta):
         return None
     zscore = (price - mean) / std
 
-    # Extremely stretched — fade it
+    # Extremely stretched -- fade it
     if zscore < -2.0:
         tp = price + atr * 1.5
         sl = price - atr * 1.0
@@ -397,7 +397,7 @@ def start_round():
     """Start a new challenge round."""
     t = now_est()
     print("\n" + "=" * 80)
-    print("  ALPHA ENGINE — 2-HOUR CHALLENGE V2")
+    print("  ALPHA ENGINE -- 2-HOUR CHALLENGE V2")
     print(f"  Round Start: {est_str(t)}")
     print(f"  Round End:   {est_str(t + timedelta(hours=2))}")
     print("=" * 80)
@@ -424,7 +424,7 @@ def start_round():
                     all_picks.append(pick)
                     print(f"  [{pick['strategy']}] {pick['signal_type']} {sym} @ {pick['entry_price']:.8g} "
                           f"TP={pick['take_profit']:.8g} SL={pick['stop_loss']:.8g} "
-                          f"R:R={pick['risk_reward']:.1f}x — {pick['reason']}")
+                          f"R:R={pick['risk_reward']:.1f}x -- {pick['reason']}")
             except Exception as e:
                 pass
 
@@ -496,7 +496,7 @@ def start_round():
 
     # Print summary
     print(f"\n" + "=" * 80)
-    print(f"  ROUND #{round_num} — {len(all_picks)} PICKS LOCKED IN")
+    print(f"  ROUND #{round_num} -- {len(all_picks)} PICKS LOCKED IN")
     print(f"  {est_str(t)}")
     print(f"=" * 80)
     by_cat = defaultdict(list)
@@ -547,7 +547,7 @@ def check_round():
 
     t = now_est()
     print("\n" + "=" * 80)
-    print(f"  CHALLENGE V2 — ROUND #{challenge.get('round', '?')} CHECK")
+    print(f"  CHALLENGE V2 -- ROUND #{challenge.get('round', '?')} CHECK")
     print(f"  Started: {start_str}")
     print(f"  Now:     {est_str(t)}")
     print(f"  Elapsed: {elapsed_min:.0f} minutes")
@@ -753,12 +753,12 @@ def check_round():
         print(f"    {w['picks']} picks, {w['winning']}W/{w['losing']}L, "
               f"{w['win_rate']:.0f}% WR, ${w['total_pnl_dollar']:+,.2f}")
     elif strat_scores:
-        print(f"\n  NO CLEAR WINNER YET — all strategies underwater or flat")
+        print(f"\n  NO CLEAR WINNER YET -- all strategies underwater or flat")
 
     # Verdict at 2hrs+
     if elapsed_min >= 115:
         print(f"\n  {'='*60}")
-        print(f"  FINAL VERDICT — ROUND #{challenge.get('round', '?')}")
+        print(f"  FINAL VERDICT -- ROUND #{challenge.get('round', '?')}")
         print(f"  {'='*60}")
         winners = [s for s in strat_scores if s["total_pnl_dollar"] > 0]
         losers = [s for s in strat_scores if s["total_pnl_dollar"] <= 0]
@@ -776,7 +776,7 @@ def check_round():
         if all_pnl > 0:
             print(f"  VERDICT: PROFITABLE ROUND!")
         else:
-            print(f"  VERDICT: LOSING ROUND — consider restarting with 'restart'")
+            print(f"  VERDICT: LOSING ROUND -- consider restarting with 'restart'")
 
         challenge["status"] = "COMPLETED"
         challenge["final_pnl"] = round(all_pnl, 2)

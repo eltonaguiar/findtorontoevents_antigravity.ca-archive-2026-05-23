@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-USD Strength Scanner — Alpha Engine
+USD Strength Scanner -- Alpha Engine
 =====================================
 Detects USD strength/weakness regime and generates high-conviction forex picks
 aligned with the dominant USD direction.
@@ -19,7 +19,7 @@ Each pick includes 2:1 R:R via ATR-based TP/SL, MACD + RSI filters.
 Usage:
   python alpha_engine/usd_strength_scanner.py
 
-Author: Alpha Engine — KIMI Rise of the Claw
+Author: Alpha Engine -- KIMI Rise of the Claw
 """
 
 from __future__ import annotations
@@ -75,8 +75,8 @@ ATR_PERIOD     = 14
 ATR_SL_MULT    = 1.0    # Stop-loss = 1x ATR
 ATR_TP_MULT    = 2.0    # Take-profit = 2x ATR  (2:1 R:R)
 RSI_PERIOD     = 14
-RSI_OB         = 70     # Overbought — skip BUY signals
-RSI_OS         = 30     # Oversold   — skip SELL signals
+RSI_OB         = 70     # Overbought -- skip BUY signals
+RSI_OS         = 30     # Oversold   -- skip SELL signals
 MACD_FAST      = 12
 MACD_SLOW      = 26
 MACD_SIGNAL    = 9
@@ -213,7 +213,7 @@ def detect_usd_regime(data: dict[str, pd.DataFrame]) -> USDRegime:
         current = float(np.squeeze(close.iloc[-1]))
         if not np.isnan(sma5) and current < sma5:
             risk_off_breadth += 1
-            confirming.append(f"{sym} below 5d SMA ({current:.5f} < {sma5:.5f}) — risk-off")
+            confirming.append(f"{sym} below 5d SMA ({current:.5f} < {sma5:.5f}) -- risk-off")
 
     score += risk_off_breadth * 0.5   # 0.5 per pair, max 1.0
 
@@ -298,9 +298,9 @@ def _build_signal(symbol: str,
     if np.isnan(rsi_val):
         rsi_val = 50.0
     if signal_type == "SELL" and rsi_val < RSI_OS:
-        return None   # Already oversold — don't chase SELL
+        return None   # Already oversold -- don't chase SELL
     if signal_type == "BUY"  and rsi_val > RSI_OB:
-        return None   # Already overbought — don't chase BUY
+        return None   # Already overbought -- don't chase BUY
 
     # --- MACD confirmation: histogram must agree with direction ---
     macd_data = _macd(close, MACD_FAST, MACD_SLOW, MACD_SIGNAL)
@@ -365,7 +365,7 @@ def run_scan(data: dict[str, pd.DataFrame]) -> list[dict]:
     if not regime.is_strengthening:
         # Still return the regime info for inspection, but no picks
         print(f"\n[USD REGIME] {regime}")
-        print("  No USD-strength signals — regime not confirmed.")
+        print("  No USD-strength signals -- regime not confirmed.")
         return []
 
     print(f"\n[USD REGIME] {regime}")
@@ -507,7 +507,7 @@ def print_results(signals: list[dict], regime: Optional[USDRegime] = None) -> No
     """Print a clean table of signals."""
     width = 120
     print("\n" + "=" * width)
-    print("  USD STRENGTH SCANNER — RESULTS")
+    print("  USD STRENGTH SCANNER -- RESULTS")
     print("=" * width)
 
     if regime is not None:
@@ -559,7 +559,7 @@ def print_results(signals: list[dict], regime: Optional[USDRegime] = None) -> No
 
 def main() -> None:
     print("=" * 70)
-    print("  USD STRENGTH SCANNER — Alpha Engine")
+    print("  USD STRENGTH SCANNER -- Alpha Engine")
     print(f"  Run: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}")
     print("=" * 70)
 
