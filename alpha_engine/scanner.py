@@ -2995,6 +2995,21 @@ def main():
     except Exception as e:
         print(f"  [dynamic_gainer_momentum] skipped: {e}")
 
+    # ── Copy Trader Consensus: inject picks from top copy trader analyzer ──
+    try:
+        try:
+            from alpha_engine.copy_trader_analyzer import analyze_top_traders
+        except ImportError:
+            from copy_trader_analyzer import analyze_top_traders
+        ct_picks = analyze_top_traders()
+        if ct_picks:
+            signals.extend(ct_picks)
+            print(f"  [COPY TRADER] {len(ct_picks)} consensus picks from top traders")
+    except ImportError:
+        pass  # copy_trader_analyzer module not available yet
+    except Exception as e:
+        print(f"  [COPY TRADER] skipped: {e}")
+
     # Enrich signals with ML features for forward_testing/signal_quality_ml.py
     if signals:
         signals = enrich_signals_with_ml_features(signals, data)

@@ -1,0 +1,48 @@
+name: Copy Trader Portfolio Tracker
+
+on:
+  schedule:
+    # Every 30 minutes
+    - cron: '5,35 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  track-copytrader:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install requests numpy pandas
+
+      - name: Run Copy Trader Portfolio Tracker
+        run: python alpha_engine/portfolio_tracker_copytrader.py
+
+      - name: Check for portfolio changes
+        id: changes
+        run: |
+          git diff --quiet alpha_engine/data/portfolio_copytrader.json 2>/dev/null && echo "changed=false" >> $GITHUB_OUTPUT || echo "changed=true" >> $GITHUB_OUTPUT
+
+      - name: Commit portfolio changes
+        if: steps.changes.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add alpha_engine/data/portfolio_copytrader.json
+          TIMESTAMP=$(date -u +"%Y-%m-%d %H:%M UTC")
+          git commit -m "Copy trader portfolio: ${TIMESTAMP}" || true
+          git pull --rebase origin main || true
+          git push origin main || true

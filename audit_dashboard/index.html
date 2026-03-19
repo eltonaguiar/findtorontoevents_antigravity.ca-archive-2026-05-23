@@ -4332,6 +4332,68 @@ function renderClaudePortfolios() {
     });
 }
 
+// ── Copy Trader Forward Test card ──
+function renderCopyTraderPortfolio() {
+  const container = document.getElementById('tab-portfolios');
+  if (!container) return;
+  const CT_URL = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/portfolio_copytrader.json';
+  fetch(CT_URL + '?t=' + Date.now())
+    .then(r => r.ok ? r.json() : null)
+    .catch(() => null)
+    .then(data => {
+      if (!data) {
+        container.insertAdjacentHTML('beforeend', '<div class="empty-state" style="margin-top:30px;border-left:3px solid var(--purple);padding-left:12px">Copy Trader Forward Test: awaiting first data cycle</div>');
+        return;
+      }
+      const eq = data.equity || data.current_equity || 10000;
+      const init = data.initial_capital || 10000;
+      const pnl = eq - init;
+      const pnlPct = init > 0 ? (pnl / init * 100) : 0;
+      const wins = data.wins || data.total_wins || 0;
+      const losses = data.losses || data.total_losses || 0;
+      const totalTrades = wins + losses;
+      const wr = totalTrades > 0 ? (wins / totalTrades * 100) : 0;
+      const avgHold = data.avg_hold_hours || data.avg_hold_time_hours || 0;
+      const positions = data.open_positions || (data.positions ? data.positions.length : 0);
+      const updatedAt = data.updated_at || data.last_updated || '';
+      const updatedStr = updatedAt ? new Date(updatedAt).toLocaleString() : '';
+      let html = `
+        <div style="margin-top:40px;padding-top:20px;border-top:2px solid rgba(168,85,247,0.4)">
+          <h2 style="color:var(--purple);margin-bottom:5px;display:flex;align-items:center;gap:10px">
+            Copy Trader Forward Test
+            <span style="font-size:10px;background:rgba(168,85,247,0.2);color:var(--purple);padding:2px 8px;border-radius:4px;border:1px solid rgba(168,85,247,0.4);font-weight:700;letter-spacing:0.5px">FORWARD TEST</span>
+          </h2>
+          <p style="color:#888;font-size:12px;margin-bottom:15px" title="Strategies reverse-engineered from top copy traders (400-1200% ROI). Forward testing only — not backtested.">
+            Strategies reverse-engineered from top copy traders (400-1200% ROI). Forward testing only.
+            ${updatedStr ? ' | Updated: ' + updatedStr : ''}
+          </p>
+          <div style="display:flex;gap:15px;flex-wrap:wrap;margin-bottom:20px">
+            <div class="stat-card" style="background:rgba(168,85,247,0.06);padding:12px 18px;border-radius:8px;border:1px solid rgba(168,85,247,0.2)">
+              <div style="color:#888;font-size:11px">Equity</div>
+              <div style="font-size:18px;font-weight:700;color:var(--purple)">$${Number(eq).toLocaleString(undefined,{maximumFractionDigits:0})}</div>
+            </div>
+            <div class="stat-card" style="background:rgba(168,85,247,0.06);padding:12px 18px;border-radius:8px;border:1px solid rgba(168,85,247,0.2)">
+              <div style="color:#888;font-size:11px">PnL</div>
+              <div style="font-size:18px;font-weight:700;color:${pnl>=0?'var(--green)':'var(--red)'}">${pnl>=0?'+':''}$${pnl.toLocaleString(undefined,{maximumFractionDigits:0})} (${pnlPct>=0?'+':''}${pnlPct.toFixed(2)}%)</div>
+            </div>
+            <div class="stat-card" style="background:rgba(168,85,247,0.06);padding:12px 18px;border-radius:8px;border:1px solid rgba(168,85,247,0.2)">
+              <div style="color:#888;font-size:11px">W / L</div>
+              <div style="font-size:18px;font-weight:700"><span style="color:var(--green)">${wins}</span> / <span style="color:var(--red)">${losses}</span> <span style="color:#888;font-size:12px">(${wr.toFixed(1)}%)</span></div>
+            </div>
+            <div class="stat-card" style="background:rgba(168,85,247,0.06);padding:12px 18px;border-radius:8px;border:1px solid rgba(168,85,247,0.2)">
+              <div style="color:#888;font-size:11px">Avg Hold Time</div>
+              <div style="font-size:18px;font-weight:700">${avgHold > 0 ? avgHold.toFixed(1) + 'h' : '\u2014'}</div>
+            </div>
+            <div class="stat-card" style="background:rgba(168,85,247,0.06);padding:12px 18px;border-radius:8px;border:1px solid rgba(168,85,247,0.2)">
+              <div style="color:#888;font-size:11px">Open Positions</div>
+              <div style="font-size:18px;font-weight:700">${positions}</div>
+            </div>
+          </div>
+        </div>`;
+      container.insertAdjacentHTML('beforeend', html);
+    });
+}
+
 // ── Systems tab ──
 function renderSystems() {
   const sys = (D.systems || []).filter(s => !isBlockedSystem(s.name));
@@ -7695,6 +7757,7 @@ async function init() {
   fetchLivePrices();
   renderPortfolios();
   renderClaudePortfolios();
+  renderCopyTraderPortfolio();
   renderClaudeTopPicks();
   renderAIBattle();
   renderDashboards();

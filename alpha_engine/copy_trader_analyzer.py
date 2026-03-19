@@ -779,6 +779,70 @@ class CopyTraderAnalyzer:
 
 
 # ---------------------------------------------------------------------------
+# Public API for scanner integration
+# ---------------------------------------------------------------------------
+
+def analyze_top_traders() -> List[Dict[str, Any]]:
+    """
+    Run the copy trader analyzer and return consensus picks as scanner-compatible signals.
+
+    Returns a list of dicts with keys: symbol, signal_type, strategy, confidence, source, etc.
+    Compatible with alpha_engine/scanner.py signal format.
+    """
+    analyzer = CopyTraderAnalyzer()
+    result = analyzer.run()
+
+    # Load consensus picks from saved output (or from the run result)
+    consensus = []
+    try:
+        if analyzer.output_path.exists():
+            with open(analyzer.output_path, "r", encoding="utf-8") as f:
+                saved = json.load(f)
+            consensus = saved.get("consensus_picks", [])
+    except Exception:
+        pass
+
+    # Convert consensus picks to scanner signal format
+    signals = []
+    for pick in consensus:
+        direction = pick.get("direction", "long").lower()
+        signal_type = "BUY" if direction == "long" else "SELL"
+        symbol = pick.get("symbol", "")
+
+        # Normalize symbol to scanner format (e.g., BTCUSDT -> BTC-USD)
+        if symbol.endswith("USDT"):
+            scanner_symbol = symbol.replace("USDT", "-USD")
+        elif not symbol.endswith("-USD"):
+            scanner_symbol = symbol + "-USD"
+        else:
+            scanner_symbol = symbol
+
+        entry = pick.get("representative_entry", 0)
+        tp_pct = 0.04  # 4% default TP
+        sl_pct = 0.02  # 2% default SL
+
+        sig = {
+            "symbol": scanner_symbol,
+            "signal_type": signal_type,
+            "strategy": "copy_trader_consensus",
+            "confidence": pick.get("confidence", CONSENSUS_CONFIDENCE),
+            "source": "Reverse-engineered from top Bybit/Bitget copy traders (400-1200% ROI)",
+            "rationale": f"{pick.get('agreeing_traders', 0)} top traders agree on {direction} {symbol}",
+            "forward_test_only": True,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
+
+        if entry and entry > 0:
+            sig["entry_price"] = round(entry, 6)
+            sig["take_profit"] = round(entry * (1 + tp_pct), 6) if signal_type == "BUY" else round(entry * (1 - tp_pct), 6)
+            sig["stop_loss"] = round(entry * (1 - sl_pct), 6) if signal_type == "BUY" else round(entry * (1 + sl_pct), 6)
+
+        signals.append(sig)
+
+    return signals
+
+
+# ---------------------------------------------------------------------------
 # CLI entry point
 # ---------------------------------------------------------------------------
 
