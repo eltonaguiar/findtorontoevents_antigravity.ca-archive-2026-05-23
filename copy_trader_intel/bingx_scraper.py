@@ -23,8 +23,11 @@ Authenticated REST API Endpoints (require BINGX_API_KEY + BINGX_SECRET_KEY):
   - GET /openApi/copyTrading/v1/spot/traderDetail            -- Spot trader detail
   - GET /openApi/copyTrading/v1/spot/historyOrder            -- Spot history
 
+Fallback: scrapling library (anti-fingerprint web scraping) when all API
+endpoints are blocked. Uses Fetcher/StealthyFetcher for page scraping.
+
 Strategy: Try web frontend API first (no auth), fall back to REST API
-if BINGX_API_KEY env var is set.
+if BINGX_API_KEY env var is set, then scrapling page scraping as last resort.
 
 API Failover Rule: 3+ mirrors per project rules.
 Rate limit: 500ms between calls.
@@ -40,6 +43,18 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlencode
 import requests
+
+# -- Windows UTF-8 fix --
+if sys.platform == "win32":
+    sys.stdout = open(sys.stdout.fileno(), mode='w', encoding='utf-8', closefd=False, errors='replace')
+    sys.stderr = open(sys.stderr.fileno(), mode='w', encoding='utf-8', closefd=False, errors='replace')
+
+# -- Try to import scrapling for anti-fingerprint web scraping --
+try:
+    from scrapling import Fetcher, StealthyFetcher
+    HAS_SCRAPLING = True
+except ImportError:
+    HAS_SCRAPLING = False
 
 # -- API Mirrors (failover chain per project rules) --
 BINGX_WEB_MIRRORS = [
@@ -189,6 +204,99 @@ def bingx_request(method: str, path: str, params: dict = None,
     return {}
 
 
+# ======================================================================
+# scrapling fallback for BingX (anti-fingerprint page scraping)
+# ======================================================================
+
+BINGX_COPY_TRADING_PAGES = [
+    "https://bingx.com/en-us/copy-trading/",
+    "https://www.bingx.com/en-us/copy-trading/",
+    "https://bingx.com/copy-trading/",
+]
+
+
+def _scrapling_fetch_bingx_page(url: str) -> str:
+    """Fetch a BingX page using scrapling for anti-fingerprint scraping."""
+    if not HAS_SCRAPLING:
+        return ""
+    try:
+        fetcher = StealthyFetcher(auto_match=False)
+        page = fetcher.get(url)
+        if page and hasattr(page, 'text') and len(page.text) > 500:
+            return page.text
+    except Exception:
+        pass
+    try:
+        fetcher = Fetcher(auto_match=False)
+        page = fetcher.get(url)
+        if page and hasattr(page, 'text') and len(page.text) > 500:
+            return page.text
+    except Exception:
+        pass
+    return ""
+
+
+def _extract_bingx_ssr_traders(html: str) -> list:
+    """
+    Extract trader data from BingX page HTML.
+    BingX uses Next.js with __NEXT_DATA__ JSON embedded in the page.
+    """
+    import re
+
+    traders = []
+
+    # Try __NEXT_DATA__ JSON
+    match = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', html, re.DOTALL)
+    if match:
+        try:
+            data = json.loads(match.group(1))
+            page_props = data.get("props", {}).get("pageProps", {})
+            # Look for trader list in various locations
+            for key in ("traderList", "traders", "rankList", "list", "data"):
+                val = page_props.get(key)
+                if isinstance(val, list) and val:
+                    return val
+                if isinstance(val, dict):
+                    for subkey in ("list", "traders", "rows"):
+                        subval = val.get(subkey)
+                        if isinstance(subval, list) and subval:
+                            return subval
+        except (json.JSONDecodeError, KeyError):
+            pass
+
+    # Regex fallback: find trader IDs in page source
+    trader_ids = re.findall(r'"traderId"\s*:\s*"(\d+)"', html)
+    if trader_ids:
+        seen = set()
+        for tid in trader_ids:
+            if tid not in seen:
+                seen.add(tid)
+                traders.append({"traderId": tid, "nickName": f"bingx_{tid[:8]}"})
+    return traders
+
+
+def fetch_leaderboard_scrapling() -> list:
+    """
+    Fetch BingX leaderboard via scrapling anti-fingerprint page scraping.
+    Used as last-resort fallback when all API endpoints are blocked.
+    """
+    if not HAS_SCRAPLING:
+        return []
+
+    print("  [SCRAPLING] Trying anti-fingerprint page scraping...")
+    for url in BINGX_COPY_TRADING_PAGES:
+        html = _scrapling_fetch_bingx_page(url)
+        if html:
+            traders = _extract_bingx_ssr_traders(html)
+            if traders:
+                print(f"  [SCRAPLING] Found {len(traders)} traders from {url}")
+                return traders
+            else:
+                print(f"  [SCRAPLING] Page fetched but no trader data extracted")
+    print("  [SCRAPLING] All page scraping attempts failed")
+    return []
+
+
 def fetch_leaderboard(max_traders: int = 30) -> list:
     """Fetch top traders from BingX copy trading."""
     print("  Fetching BingX leaderboard...")
@@ -223,8 +331,14 @@ def fetch_leaderboard(max_traders: int = 30) -> list:
         elif isinstance(raw, list):
             traders = raw
 
+    # scrapling fallback when all API endpoints are blocked
     if not traders:
-        print("  [WARN] BingX leaderboard empty, using seeds")
+        traders_scrapling = fetch_leaderboard_scrapling()
+        if traders_scrapling:
+            traders = traders_scrapling
+
+    if not traders:
+        print("  [WARN] BingX leaderboard empty (all endpoints blocked), using seeds")
         return SEED_TRADERS
 
     print(f"  Found {len(traders)} traders")
@@ -423,6 +537,11 @@ def scan_bingx_traders(max_traders: int = 15) -> tuple:
     print("  BINGX COPY TRADER SCRAPER")
     print(f"  {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}")
     print("=" * 70)
+
+    if HAS_SCRAPLING:
+        print("  [OK] scrapling library available for anti-fingerprint fallback")
+    else:
+        print("  [INFO] scrapling not installed -- no anti-fingerprint fallback")
 
     traders = fetch_leaderboard(max_traders=30)
     print(f"  Leaderboard: {len(traders)} traders loaded")

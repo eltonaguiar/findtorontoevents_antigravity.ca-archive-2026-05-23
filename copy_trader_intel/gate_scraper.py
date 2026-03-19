@@ -6,22 +6,23 @@ Scrapes the Gate.io copy trading leaderboard for top traders,
 fetches their current positions, and converts them into
 active_picks.json compatible format.
 
-NO API KEY NEEDED -- Gate.io copy trading data is publicly accessible
-via the web frontend internal APIs.
+Two data sources:
+  1) Gate.io API v4 (api.gateio.ws/api/v4) -- authenticated with HMAC-SHA512
+     - GET /futures/usdt/contracts -- list available contracts
+     - GET /futures/usdt/tickers   -- market data (volume, funding rate, etc.)
+     - No dedicated copy-trading REST API exists in v4.
+     Requires env vars: GATE_API_KEY, GATE_API_SECRET
 
-Approach:
-  Gate.io's copy trading page (gate.com/copytrading) is a Next.js app
-  that loads data via internal APIs. These are NOT in the public API v4 docs.
-  The copy trading leader data is served via server-side rendered JSON
-  embedded in the page props, and also via XHR calls to internal endpoints.
+  2) Web frontend internal APIs (no auth, reverse-engineered from gate.com)
+     - Leader list:     GET /apiw/v2/copy_trading/leader/list
+     - Star leaders:    GET /apiw/v2/copy_trading/star_leaders
+     - Rookie leaders:  GET /apiw/v2/copy_trading/rookie_leaders
+     - Leader detail:   GET /apiw/v2/copy_trading/leader/detail
+     - Leader positions: GET /apiw/v2/copy_trading/leader/positions
+     - Leader history:  GET /apiw/v2/copy_trading/leader/history
 
-Web Frontend Endpoints (discovered from gate.com/copytrading page source):
-  - Leader list:     GET /apiw/v2/copy_trading/leader/list
-  - Star leaders:    GET /apiw/v2/copy_trading/star_leaders
-  - Rookie leaders:  GET /apiw/v2/copy_trading/rookie_leaders
-  - Leader detail:   GET /apiw/v2/copy_trading/leader/detail
-  - Leader positions: GET /apiw/v2/copy_trading/leader/positions
-  - Leader history:  GET /apiw/v2/copy_trading/leader/history
+  3) scrapling library (anti-fingerprint web scraping) for SSR page fetching
+     when plain requests get blocked.
 
 Page-level API functions (from Next.js page props):
   - getFuturesLeaderList    -- params: cycle, order_by, page, page_size, status
@@ -29,11 +30,6 @@ Page-level API functions (from Next.js page props):
   - getFuturesRookieLeaders -- rising talent
   - getFuturesFollowData    -- aggregate stats
   - getLeaderTradingData    -- volume/commission rankings
-
-Note on Gate.io API v4 (api.gateio.ws/api/v4):
-  The official public API does NOT have copy trading endpoints.
-  Only a `copy_trading_role` field exists in GET /account/detail (v4.82.0+).
-  All copy trading data must come from the web frontend APIs.
 
 API Failover Rule: 3+ mirrors per project rules.
 Rate limit: 1s between calls (Gate.io is stricter on web scraping).
@@ -43,9 +39,23 @@ import json
 import time
 import os
 import sys
+import hashlib
+import hmac
 from datetime import datetime, timezone
 from pathlib import Path
 import requests
+
+# -- Windows UTF-8 fix --
+if sys.platform == "win32":
+    sys.stdout = open(sys.stdout.fileno(), mode='w', encoding='utf-8', closefd=False, errors='replace')
+    sys.stderr = open(sys.stderr.fileno(), mode='w', encoding='utf-8', closefd=False, errors='replace')
+
+# -- Try to import scrapling for anti-fingerprint web scraping --
+try:
+    from scrapling import Fetcher, StealthyFetcher
+    HAS_SCRAPLING = True
+except ImportError:
+    HAS_SCRAPLING = False
 
 # -- Web Frontend API Mirrors (failover chain per project rules) --
 GATE_WEB_MIRRORS = [
@@ -104,6 +114,11 @@ COPYTRADING_PAGE_PATHS = [
 DATA_DIR = Path(__file__).parent / "data"
 DATA_DIR.mkdir(exist_ok=True)
 
+# -- Gate.io API v4 (authenticated) --
+GATE_API_V4_BASE = "https://api.gateio.ws/api/v4"
+GATE_API_V4_CONTRACTS = "/futures/usdt/contracts"
+GATE_API_V4_TICKERS = "/futures/usdt/tickers"
+
 RATE_LIMIT_SEC = 1.0
 
 HEADERS = {
@@ -121,6 +136,158 @@ SEED_TRADERS = [
     {"leaderId": "GT002", "nickName": "Gate_TopTrader2", "note": "Consistent WR seed"},
     {"leaderId": "GT003", "nickName": "Gate_TopTrader3", "note": "AUM leader seed"},
 ]
+
+
+# ======================================================================
+# Gate.io API v4 Authenticated Access (HMAC-SHA512)
+# ======================================================================
+
+def _get_gate_credentials():
+    """Load Gate.io API v4 credentials from env vars."""
+    key = os.environ.get("GATE_API_KEY", "")
+    secret = os.environ.get("GATE_API_SECRET", "")
+    # On Windows, try User-level registry if not in shell env
+    if sys.platform == "win32" and (not key or not secret):
+        try:
+            import subprocess
+            def _win_env(name):
+                result = subprocess.run(
+                    ["powershell", "-NoProfile", "-Command",
+                     f"[Environment]::GetEnvironmentVariable('{name}', 'User')"],
+                    capture_output=True, text=True, timeout=5
+                )
+                return result.stdout.strip()
+            if not key:
+                key = _win_env("GATE_API_KEY")
+            if not secret:
+                secret = _win_env("GATE_API_SECRET")
+        except Exception:
+            pass
+    return key, secret
+
+
+def _has_gate_credentials():
+    """Check if Gate.io API v4 credentials are configured."""
+    key, secret = _get_gate_credentials()
+    return bool(key and secret)
+
+
+def _gate_v4_sign(method: str, path: str, query_string: str = "",
+                  body: str = "") -> dict:
+    """
+    Generate Gate.io API v4 authentication headers.
+    Signature = HMAC-SHA512(signing_string, secret)
+    signing_string = method\npath\nquery_string\nhashed_body\ntimestamp
+    hashed_body = SHA512(body)
+    """
+    key, secret = _get_gate_credentials()
+    if not key or not secret:
+        return {}
+
+    timestamp = str(int(time.time()))
+    hashed_body = hashlib.sha512(body.encode("utf-8")).hexdigest()
+    signing_string = f"{method}\n{path}\n{query_string}\n{hashed_body}\n{timestamp}"
+    signature = hmac.new(
+        secret.encode("utf-8"),
+        signing_string.encode("utf-8"),
+        hashlib.sha512,
+    ).hexdigest()
+
+    return {
+        "KEY": key,
+        "SIGN": signature,
+        "Timestamp": timestamp,
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    }
+
+
+def gate_v4_get(path: str, params: dict = None, retries: int = 2) -> dict:
+    """
+    Authenticated GET to Gate.io API v4.
+    Uses HMAC-SHA512 signing per Gate.io v4 spec.
+    """
+    if not _has_gate_credentials():
+        return {}
+
+    query_string = ""
+    if params:
+        query_string = "&".join(f"{k}={v}" for k, v in sorted(params.items()))
+
+    full_url = f"{GATE_API_V4_BASE}{path}"
+    if query_string:
+        full_url += f"?{query_string}"
+
+    auth_headers = _gate_v4_sign("GET", f"/api/v4{path}", query_string)
+
+    for attempt in range(retries):
+        try:
+            resp = requests.get(full_url, headers=auth_headers, timeout=15)
+            if resp.status_code == 200:
+                return resp.json()
+            elif resp.status_code == 429:
+                time.sleep(3)
+                continue
+            else:
+                break
+        except requests.exceptions.RequestException:
+            if attempt < retries - 1:
+                time.sleep(1)
+            continue
+    return {}
+
+
+def fetch_gate_contracts() -> list:
+    """Fetch available USDT futures contracts from Gate.io API v4."""
+    data = gate_v4_get(GATE_API_V4_CONTRACTS)
+    if isinstance(data, list):
+        return data
+    return []
+
+
+def fetch_gate_tickers(contract: str = None) -> list:
+    """
+    Fetch futures ticker data from Gate.io API v4.
+    If contract is specified, returns data for that contract only.
+    """
+    params = {}
+    if contract:
+        params["contract"] = contract
+    data = gate_v4_get(GATE_API_V4_TICKERS, params=params)
+    if isinstance(data, list):
+        return data
+    return []
+
+
+# ======================================================================
+# scrapling-based page fetching (anti-fingerprint)
+# ======================================================================
+
+def _scrapling_fetch_page(url: str) -> str:
+    """
+    Fetch a web page using scrapling library for anti-fingerprint scraping.
+    Falls back to plain requests if scrapling is unavailable.
+    Returns HTML text or empty string.
+    """
+    if not HAS_SCRAPLING:
+        return ""
+    try:
+        # Try stealth fetcher first for best anti-detection
+        fetcher = StealthyFetcher(auto_match=False)
+        page = fetcher.get(url)
+        if page and hasattr(page, 'text') and len(page.text) > 500:
+            return page.text
+    except Exception:
+        pass
+    try:
+        # Fall back to basic fetcher
+        fetcher = Fetcher(auto_match=False)
+        page = fetcher.get(url)
+        if page and hasattr(page, 'text') and len(page.text) > 500:
+            return page.text
+    except Exception:
+        pass
+    return ""
 
 
 def gate_web_get(paths: list, params: dict = None, retries: int = 2) -> dict:
@@ -267,7 +434,7 @@ def fetch_leaderboard(max_traders: int = 20) -> list:
             all_traders.extend(traders)
         time.sleep(RATE_LIMIT_SEC)
 
-    # Try page scraping as last resort
+    # Try page scraping as last resort (plain requests first, then scrapling)
     if not all_traders:
         for mirror in GATE_WEB_MIRRORS:
             for page_path in COPYTRADING_PAGE_PATHS:
@@ -286,6 +453,23 @@ def fetch_leaderboard(max_traders: int = 20) -> list:
                             break
                 except requests.exceptions.RequestException:
                     continue
+            if all_traders:
+                break
+
+    # scrapling fallback: anti-fingerprint page fetch
+    if not all_traders and HAS_SCRAPLING:
+        print("  Trying scrapling anti-fingerprint fetch...")
+        for mirror in GATE_WEB_MIRRORS:
+            for page_path in COPYTRADING_PAGE_PATHS:
+                url = f"{mirror}{page_path}"
+                html = _scrapling_fetch_page(url)
+                if html:
+                    ssr = _extract_ssr_data(html)
+                    traders = _extract_list(ssr)
+                    if traders:
+                        print(f"  Found {len(traders)} traders via scrapling")
+                        all_traders.extend(traders)
+                        break
             if all_traders:
                 break
 
@@ -607,6 +791,24 @@ def scan_gate_traders(max_traders: int = 15) -> tuple:
     print("  GATE.IO COPY TRADER SCRAPER")
     print(f"  {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}")
     print("=" * 70)
+
+    # Log capabilities
+    if _has_gate_credentials():
+        print("  [OK] Gate.io API v4 credentials detected (HMAC-SHA512 auth)")
+        # Pre-fetch available contracts for symbol validation
+        contracts = fetch_gate_contracts()
+        if contracts:
+            print(f"  [OK] API v4: {len(contracts)} USDT futures contracts available")
+        else:
+            print("  [WARN] API v4: could not fetch contracts list")
+    else:
+        print("  [INFO] No GATE_API_KEY/GATE_API_SECRET -- using web scraping only")
+        print("         Set env vars for authenticated API v4 access")
+
+    if HAS_SCRAPLING:
+        print("  [OK] scrapling library available for anti-fingerprint scraping")
+    else:
+        print("  [INFO] scrapling not installed -- using plain requests")
 
     # Step 1: Fetch leaderboard
     traders = fetch_leaderboard(max_traders=30)

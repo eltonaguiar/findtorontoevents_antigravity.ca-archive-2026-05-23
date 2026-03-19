@@ -14,9 +14,15 @@ For each trader, we extract:
 - Position sizing behavior
 - Win rate by coin, by direction, by time
 - Entry criteria heuristics (breakout, mean-reversion, momentum)
+- Entry pattern classification (breakout, mean-reversion, momentum, dip-buyer)
 
 Output: strategy_profiles.json -- one profile per qualified trader
 """
+
+import sys
+if sys.platform == "win32":
+    sys.stdout = open(sys.stdout.fileno(), mode='w', encoding='utf-8', closefd=False, errors='replace')
+    sys.stderr = open(sys.stderr.fileno(), mode='w', encoding='utf-8', closefd=False, errors='replace')
 
 import json
 import time
@@ -50,6 +56,202 @@ def get_fills(address, start_time=None):
         payload["startTime"] = start_time
     result = hl_post(payload)
     return result if isinstance(result, list) else []
+
+
+# Binance API failover chain for candle data
+BINANCE_ENDPOINTS = [
+    "https://data-api.binance.vision",
+    "https://api.binance.us",
+    "https://api.binance.com",
+]
+
+
+def normalize_symbol_for_binance(coin):
+    """Convert HL coin name to Binance ticker."""
+    s = coin.upper().replace("-", "").replace("/", "")
+    # Skip non-crypto assets (equities, commodities, perps with special prefixes)
+    if s.startswith("XYZ:") or s.startswith("KM:") or s.startswith("@") or s.startswith("HYNA:"):
+        return None
+    if s.endswith("USDT"):
+        return s
+    if s.endswith("USD"):
+        return s + "T"
+    return s + "USDT"
+
+
+def fetch_klines(coin, entry_time_ms, interval="1h", limit=24):
+    """Fetch candle data around an entry timestamp from Binance with failover.
+
+    Returns list of [open_time, open, high, low, close, volume, ...] or [].
+    We request candles ending at entry_time so we get the price action leading up to entry.
+    """
+    symbol = normalize_symbol_for_binance(coin)
+    if not symbol:
+        return []
+
+    # Start time: go back `limit` candles from entry
+    interval_ms = {"1h": 3600000, "4h": 14400000, "15m": 900000}.get(interval, 3600000)
+    start_ms = entry_time_ms - (limit * interval_ms)
+
+    for endpoint in BINANCE_ENDPOINTS:
+        try:
+            url = (f"{endpoint}/api/v3/klines?symbol={symbol}"
+                   f"&interval={interval}&startTime={start_ms}"
+                   f"&endTime={entry_time_ms}&limit={limit}")
+            r = requests.get(url, timeout=10)
+            if r.status_code == 200:
+                return r.json()
+        except Exception:
+            continue
+    return []
+
+
+def classify_entry_pattern(coin, entry_price, direction, entry_time_ms):
+    """Classify a single trade entry into one of:
+    - breakout: entry near recent high (long) or low (short)
+    - mean_reversion: bounce from support/resistance
+    - momentum: following a large candle in the same direction
+    - dip_buyer: entry on a red candle during an uptrend (or green candle short in downtrend)
+    - unknown: insufficient data
+
+    Uses 1h candles for the 24 hours preceding entry.
+    """
+    klines = fetch_klines(coin, entry_time_ms, interval="1h", limit=24)
+    if len(klines) < 6:
+        return "unknown", 0.0
+
+    # Parse candle data
+    closes = [float(k[4]) for k in klines]
+    highs = [float(k[2]) for k in klines]
+    lows = [float(k[3]) for k in klines]
+    opens = [float(k[1]) for k in klines]
+    volumes = [float(k[5]) for k in klines]
+
+    recent_high = max(highs[-12:])  # 12h high
+    recent_low = min(lows[-12:])    # 12h low
+    price_range = recent_high - recent_low if recent_high > recent_low else 1e-8
+    avg_volume = statistics.mean(volumes) if volumes else 1
+
+    # Last candle before entry
+    last_close = closes[-1]
+    last_open = opens[-1]
+    last_candle_pct = (last_close - last_open) / last_open * 100 if last_open > 0 else 0
+
+    # Average candle body size
+    candle_bodies = [abs(c - o) / o * 100 for c, o in zip(closes, opens) if o > 0]
+    avg_body = statistics.mean(candle_bodies) if candle_bodies else 0.5
+
+    # Trend: compare first half average to second half
+    first_half_avg = statistics.mean(closes[:len(closes)//2]) if closes[:len(closes)//2] else entry_price
+    second_half_avg = statistics.mean(closes[len(closes)//2:]) if closes[len(closes)//2:] else entry_price
+    is_uptrend = second_half_avg > first_half_avg * 1.002
+    is_downtrend = second_half_avg < first_half_avg * 0.998
+
+    # Proximity to recent high/low (0 = at low, 1 = at high)
+    position_in_range = (entry_price - recent_low) / price_range if price_range > 0 else 0.5
+
+    # -- Pattern Classification --
+    confidence = 0.0
+
+    # BREAKOUT: entry near extreme of recent range
+    if direction == "LONG" and position_in_range > 0.85:
+        confidence = min(position_in_range, 1.0)
+        return "breakout", round(confidence, 3)
+    if direction == "SHORT" and position_in_range < 0.15:
+        confidence = min(1 - position_in_range, 1.0)
+        return "breakout", round(confidence, 3)
+
+    # MOMENTUM: last candle was large and in the same direction as the trade
+    if abs(last_candle_pct) > avg_body * 1.5:
+        if (direction == "LONG" and last_candle_pct > 0) or (direction == "SHORT" and last_candle_pct < 0):
+            confidence = min(abs(last_candle_pct) / (avg_body * 3), 1.0)
+            return "momentum", round(confidence, 3)
+
+    # DIP_BUYER: red candle in an uptrend (long), or green candle in downtrend (short)
+    if direction == "LONG" and is_uptrend and last_candle_pct < -0.1:
+        confidence = min(abs(last_candle_pct) / (avg_body * 2), 1.0)
+        return "dip_buyer", round(confidence, 3)
+    if direction == "SHORT" and is_downtrend and last_candle_pct > 0.1:
+        confidence = min(abs(last_candle_pct) / (avg_body * 2), 1.0)
+        return "dip_buyer", round(confidence, 3)
+
+    # MEAN_REVERSION: entry near support (long) or resistance (short) in range-bound market
+    if direction == "LONG" and position_in_range < 0.3 and not is_downtrend:
+        confidence = min(1 - position_in_range, 1.0)
+        return "mean_reversion", round(confidence, 3)
+    if direction == "SHORT" and position_in_range > 0.7 and not is_uptrend:
+        confidence = min(position_in_range, 1.0)
+        return "mean_reversion", round(confidence, 3)
+
+    # Fallback: if nothing clearly matches, use best guess from position
+    if direction == "LONG":
+        if position_in_range < 0.4:
+            return "mean_reversion", round(0.3, 3)
+        else:
+            return "momentum", round(0.3, 3)
+    else:
+        if position_in_range > 0.6:
+            return "mean_reversion", round(0.3, 3)
+        else:
+            return "momentum", round(0.3, 3)
+
+
+def classify_entries_for_trades(closed_trades, max_lookups=30):
+    """Classify entry patterns for a list of closed trades.
+
+    Limits API calls to max_lookups to avoid rate limiting.
+    Returns a dict with pattern counts and per-trade classifications.
+    """
+    pattern_counts = defaultdict(int)
+    pattern_details = []
+    classified = 0
+
+    for trade in closed_trades:
+        if classified >= max_lookups:
+            break
+
+        coin = trade.get("coin", "")
+        entry_price = trade.get("entry_price", 0)
+        direction = trade.get("direction", "LONG")
+        entry_time = trade.get("entry_time", 0)
+
+        if not coin or entry_price <= 0 or entry_time <= 0:
+            continue
+
+        pattern, confidence = classify_entry_pattern(coin, entry_price, direction, entry_time)
+        pattern_counts[pattern] += 1
+        classified += 1
+
+        pattern_details.append({
+            "coin": coin,
+            "direction": direction,
+            "entry_price": entry_price,
+            "pattern": pattern,
+            "confidence": confidence,
+        })
+
+        time.sleep(0.15)  # rate limit
+
+    # Determine dominant pattern
+    total_classified = sum(v for k, v in pattern_counts.items() if k != "unknown")
+    dominant_pattern = "unknown"
+    dominant_pct = 0
+    if total_classified > 0:
+        for pattern, count in pattern_counts.items():
+            if pattern == "unknown":
+                continue
+            pct = count / total_classified
+            if pct > dominant_pct:
+                dominant_pct = pct
+                dominant_pattern = pattern
+
+    return {
+        "total_classified": classified,
+        "pattern_counts": dict(pattern_counts),
+        "dominant_pattern": dominant_pattern,
+        "dominant_pattern_pct": round(dominant_pct * 100, 1),
+        "details": pattern_details[-10:],  # Keep last 10 for reference
+    }
 
 
 def reverse_engineer_trader(address, label=""):
@@ -258,6 +460,17 @@ def reverse_engineer_trader(address, label=""):
         entry_style = "MIXED_ADAPTIVE"
         entry_description = "Adapts strategy based on market conditions. No single dominant pattern."
 
+    # 9b. Price-action-based entry pattern classification
+    #     Correlate entry timestamps with candle data from Binance
+    print(f"  Classifying entry patterns from price action...")
+    entry_classification = classify_entries_for_trades(all_closed_trades, max_lookups=20)
+    if entry_classification["total_classified"] > 0:
+        print(f"     Classified {entry_classification['total_classified']} entries: "
+              f"dominant={entry_classification['dominant_pattern']} "
+              f"({entry_classification['dominant_pattern_pct']:.0f}%)")
+        for pat, cnt in entry_classification["pattern_counts"].items():
+            print(f"       {pat}: {cnt}")
+
     # 10. Liquidation rate
     liq_count = sum(1 for t in all_closed_trades if t.get("was_liquidated"))
     liq_rate = liq_count / len(all_closed_trades)
@@ -288,6 +501,13 @@ def reverse_engineer_trader(address, label=""):
             "mean_hold_hours": round(mean_hold, 1),
             "hold_p25_hours": round(p25_hold, 1),
             "hold_p75_hours": round(p75_hold, 1),
+            "entry_pattern_classification": {
+                "dominant_pattern": entry_classification.get("dominant_pattern", "unknown"),
+                "dominant_pattern_pct": entry_classification.get("dominant_pattern_pct", 0),
+                "pattern_counts": entry_classification.get("pattern_counts", {}),
+                "classified_count": entry_classification.get("total_classified", 0),
+                "sample_entries": entry_classification.get("details", []),
+            },
         },
 
         # Performance metrics
@@ -395,14 +615,30 @@ def run_reverse_engineering():
         except Exception as e:
             print(f"  [ERROR] {label}: {e}")
 
-    # Save strategy profiles
+    # Save strategy profiles (merge with existing, don't overwrite)
     out_path = DATA_DIR / "strategy_profiles.json"
+    existing_profiles = {}
+    if out_path.exists():
+        try:
+            with open(out_path) as f:
+                existing_data = json.load(f)
+            for ep in existing_data.get("profiles", []):
+                existing_profiles[ep.get("address", "")] = ep
+        except (json.JSONDecodeError, IOError):
+            pass
+
+    # Merge: new profiles overwrite existing ones by address, keep others
+    for p in all_profiles:
+        existing_profiles[p["address"]] = p
+
+    merged_profiles = list(existing_profiles.values())
+
     with open(out_path, "w") as f:
         json.dump({
             "generated_at": datetime.now(timezone.utc).isoformat(),
-            "profiles": all_profiles,
+            "profiles": merged_profiles,
         }, f, indent=2, default=str)
-    print(f"\n  💾 Saved {len(all_profiles)} strategy profiles to {out_path}")
+    print(f"\n  [OK] Saved {len(merged_profiles)} strategy profiles to {out_path}")
 
     # Generate "our version" of their strategies as reproducible rules
     strategies_path = DATA_DIR / "extracted_strategies.json"
@@ -459,7 +695,7 @@ def run_reverse_engineering():
             "strategies": extracted,
             "note": "Each strategy runs in dual mode: with safety gates AND without, to measure impact",
         }, f, indent=2, default=str)
-    print(f"  💾 Saved {len(extracted)} extracted strategies to {strategies_path}")
+    print(f"  [OK] Saved {len(extracted)} extracted strategies to {strategies_path}")
 
     # Summary
     print(f"\n{'='*70}")

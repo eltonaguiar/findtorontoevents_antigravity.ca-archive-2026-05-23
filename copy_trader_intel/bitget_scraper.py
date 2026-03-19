@@ -106,6 +106,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 import requests
 
+# -- Windows UTF-8 fix --
+if sys.platform == "win32":
+    sys.stdout = open(sys.stdout.fileno(), mode='w', encoding='utf-8', closefd=False, errors='replace')
+    sys.stderr = open(sys.stderr.fileno(), mode='w', encoding='utf-8', closefd=False, errors='replace')
+
 # -- API Mirrors (failover chain per project rules) --
 BITGET_API_MIRRORS = [
     "https://api.bitget.com",
@@ -121,11 +126,14 @@ V1_HISTORY_TRACK = "/api/mix/v1/trace/historyTrack"
 V1_REPORT_CURRENT = "/api/mix/v1/trace/report/order/currentList"
 V1_REPORT_HISTORY = "/api/mix/v1/trace/report/order/historyList"
 
-# -- v2 Authenticated Endpoints --
+# -- v2 Authenticated Endpoints (V1 is DECOMMISSIONED as of 2026) --
 V2_CURRENT_TRACK = "/api/v2/copy/mix-trader/order-current-track"
 V2_HISTORY_TRACK = "/api/v2/copy/mix-trader/order-history-track"
 V2_TOTAL_DETAIL = "/api/v2/copy/mix-trader/order-total-detail"
 V2_PROFIT_SUMMARY = "/api/v2/copy/mix-trader/profit-history-summarys"
+V2_QUERY_TRADERS = "/api/v2/copy/mix-broker/query-traders"
+V2_FOLLOWER_CURRENT = "/api/v2/copy/mix-follower/query-current-orders"
+V2_FOLLOWER_HISTORY = "/api/v2/copy/mix-follower/query-history-orders"
 
 # -- Web Scraping URLs --
 WEB_LEADERBOARD = "https://www.bitget.com/copy-trading/leaderboard-ranking/futures-roi"
@@ -207,10 +215,32 @@ def _get_api_credentials():
     """
     Load Bitget API credentials from environment variables.
     Required: BITGET_API_KEY, BITGET_API_SECRET, BITGET_API_PASSPHRASE
+    Falls back to Windows User-level env vars if not in current shell.
     """
     key = os.environ.get("BITGET_API_KEY", "")
-    secret = os.environ.get("BITGET_API_SECRET", "")
+    secret = os.environ.get("BITGET_API_SECRET", os.environ.get("BITGET_SECRET_KEY", ""))
     passphrase = os.environ.get("BITGET_API_PASSPHRASE", "")
+
+    # On Windows, try reading from User-level registry if not in shell env
+    if sys.platform == "win32" and (not key or not secret or not passphrase):
+        try:
+            import subprocess
+            def _win_env(name):
+                result = subprocess.run(
+                    ["powershell", "-NoProfile", "-Command",
+                     f"[Environment]::GetEnvironmentVariable('{name}', 'User')"],
+                    capture_output=True, text=True, timeout=5
+                )
+                return result.stdout.strip()
+            if not key:
+                key = _win_env("BITGET_API_KEY")
+            if not secret:
+                secret = _win_env("BITGET_API_SECRET") or _win_env("BITGET_SECRET_KEY")
+            if not passphrase:
+                passphrase = _win_env("BITGET_API_PASSPHRASE")
+        except Exception:
+            pass
+
     return key, secret, passphrase
 
 
@@ -238,7 +268,7 @@ def _sign_request(timestamp: str, method: str, path: str, body: str = "") -> str
 def _auth_headers(method: str, path: str, body: str = "") -> dict:
     """Build authenticated request headers."""
     key, _, passphrase = _get_api_credentials()
-    timestamp = str(int(time.time()))
+    timestamp = str(int(time.time() * 1000))
     sign = _sign_request(timestamp, method, path, body)
     return {
         **HEADERS,
@@ -265,20 +295,24 @@ def bitget_auth_get(path: str, params: dict = None, retries: int = 3) -> dict:
 
     for mirror in BITGET_API_MIRRORS:
         url = f"{mirror}{full_path}"
-        hdrs = _auth_headers("GET", full_path)
         for attempt in range(retries):
+            # Regenerate auth headers each attempt (timestamp must be fresh)
+            hdrs = _auth_headers("GET", full_path)
             try:
                 resp = requests.get(url, headers=hdrs, timeout=15)
                 if resp.status_code == 200:
                     data = resp.json()
                     if data.get("code") == "00000" or data.get("data"):
                         return data
+                    # Log non-success code for debugging
+                    print(f"    [DEBUG] Bitget API {path}: code={data.get('code')}, msg={data.get('msg', '')}")
                 elif resp.status_code == 429:
                     time.sleep(2)
                     continue
                 else:
+                    print(f"    [DEBUG] Bitget API {path}: HTTP {resp.status_code}")
                     break
-            except requests.exceptions.RequestException:
+            except requests.exceptions.RequestException as e:
                 if attempt < retries - 1:
                     time.sleep(1)
                 continue
@@ -294,8 +328,9 @@ def bitget_auth_post(path: str, body: dict = None, retries: int = 3) -> dict:
 
     for mirror in BITGET_API_MIRRORS:
         url = f"{mirror}{path}"
-        hdrs = _auth_headers("POST", path, body_str)
         for attempt in range(retries):
+            # Regenerate auth headers each attempt (timestamp must be fresh)
+            hdrs = _auth_headers("POST", path, body_str)
             try:
                 resp = requests.post(
                     url, data=body_str, headers=hdrs, timeout=15
@@ -304,10 +339,12 @@ def bitget_auth_post(path: str, body: dict = None, retries: int = 3) -> dict:
                     data = resp.json()
                     if data.get("code") == "00000" or data.get("data"):
                         return data
+                    print(f"    [DEBUG] Bitget POST {path}: code={data.get('code')}, msg={data.get('msg', '')}")
                 elif resp.status_code == 429:
                     time.sleep(2)
                     continue
                 else:
+                    print(f"    [DEBUG] Bitget POST {path}: HTTP {resp.status_code}")
                     break
             except requests.exceptions.RequestException:
                 if attempt < retries - 1:
@@ -345,35 +382,54 @@ def bitget_web_get(url: str, retries: int = 3) -> str:
 def fetch_leaderboard_api(max_traders: int = 20) -> list:
     """
     Fetch top traders via authenticated API.
-    GET /api/mix/v1/trace/traderList
-    Requires: BITGET_API_KEY, BITGET_API_SECRET, BITGET_API_PASSPHRASE
+    V2: GET /api/v2/copy/mix-broker/query-traders (requires trace read permission)
+    V1 is DECOMMISSIONED as of 2026.
+    Requires: BITGET_API_KEY, BITGET_API_SECRET, BITGET_API_PASSPHRASE + trace read perm
     """
-    print("  [API] Fetching Bitget leaderboard via authenticated API...")
+    print("  [API] Fetching Bitget leaderboard via V2 authenticated API...")
 
     all_traders = []
 
-    # Fetch by ROI (top performers)
-    for sort_rule in ["roi", "totalPL", "composite"]:
-        data = bitget_auth_get(V1_LEADERBOARD, params={
-            "sortRule": sort_rule,
-            "sortFlag": "desc",
-            "pageSize": "20",
-            "pageNo": "1",
-            "languageType": "en-US",
-        })
-        traders = data.get("data", [])
+    # Try V2 broker endpoint first
+    data = bitget_auth_get(V2_QUERY_TRADERS)
+    if data.get("code") == "00000" and data.get("data"):
+        traders = data["data"]
         if isinstance(traders, dict):
             traders = traders.get("list", traders.get("traderList", []))
-        if traders:
-            print(f"    sortRule={sort_rule}: {len(traders)} traders")
+        if isinstance(traders, list):
+            print(f"    V2 query-traders: {len(traders)} traders")
             all_traders.extend(traders)
-        time.sleep(RATE_LIMIT_SEC)
+
+    # If V2 broker failed (permissions), try V2 follower current orders
+    if not all_traders:
+        data = bitget_auth_get(V2_FOLLOWER_CURRENT, params={"productType": "USDT-FUTURES"})
+        if data.get("code") == "00000" and data.get("data"):
+            orders = data["data"]
+            if isinstance(orders, list):
+                print(f"    V2 follower-current: {len(orders)} tracked orders")
+                # Extract trader info from followed orders
+                for order in orders:
+                    all_traders.append(order)
+
+    # If V2 also failed, try V2 self-trader endpoints
+    if not all_traders:
+        for endpoint, label in [(V2_TOTAL_DETAIL, "total-detail"), (V2_PROFIT_SUMMARY, "profit-summary")]:
+            data = bitget_auth_get(endpoint)
+            if data.get("code") == "00000" and data.get("data"):
+                print(f"    V2 {label}: data found")
+                # These return own trading stats, not leaderboard
+                break
+
+    if not all_traders:
+        print("  [API] V2 API returned no leaderboard data (need 'trace read' permission)")
+        print("        Go to Bitget -> API Management -> add 'Copy Trading Read' permission")
+        return []
 
     # Deduplicate by traderUid
     seen = set()
     unique = []
     for t in all_traders:
-        uid = t.get("traderUid", "")
+        uid = t.get("traderUid", t.get("traderId", ""))
         if uid and uid not in seen:
             seen.add(uid)
             unique.append(t)
@@ -393,45 +449,58 @@ def fetch_trader_detail_api(trader_uid: str) -> dict:
     return data.get("data", {})
 
 
-def fetch_positions_api(trader_uid: str) -> list:
+def fetch_positions_api(trader_uid: str, current_trading_list: list = None) -> list:
     """
-    Fetch a trader's current open positions via authenticated API.
-    POST /api/mix/v1/trace/report/order/currentList
-    body: { traderId, pageNo, pageSize }
-    Response[]: trackingNo, symbol, holdSide, leverage, openPrice, openTime,
-                openAmount, followerNum, takeProfitPrice, stopLossPrice
+    Fetch a trader's current open positions via V2 API.
+    V1 endpoints are DECOMMISSIONED. V2 requires trace permissions.
+    Falls back to currentTradingList from leaderboard data if available.
     """
-    data = bitget_auth_post(V1_REPORT_CURRENT, body={
-        "traderId": trader_uid,
-        "pageNo": "1",
-        "pageSize": "20",
+    # Try V2 current track endpoint
+    data = bitget_auth_get(V2_CURRENT_TRACK, params={
+        "productType": "USDT-FUTURES",
+        "limit": "20",
     })
-    raw = data.get("data", {})
-    if isinstance(raw, dict):
-        return raw.get("list", raw.get("orderList", []))
-    if isinstance(raw, list):
-        return raw
+    if data.get("code") == "00000" and data.get("data"):
+        raw = data["data"]
+        if isinstance(raw, dict):
+            return raw.get("list", raw.get("orderList", []))
+        if isinstance(raw, list):
+            return raw
+
+    # If V2 failed and we have currentTradingList from leaderboard,
+    # synthesize position data from the coin list
+    if current_trading_list:
+        positions = []
+        for symbol in current_trading_list:
+            if not symbol:
+                continue
+            positions.append({
+                "symbol": symbol if "USDT" in symbol else f"{symbol}USDT",
+                "holdSide": "long",  # Default to long (most common)
+                "leverage": "5",
+                "openPrice": "0",  # Unknown -- will be filled from live price
+                "synthetic": True,
+            })
+        return positions
+
     return []
 
 
 def fetch_history_api(trader_uid: str) -> list:
     """
-    Fetch a trader's historical trades via authenticated API.
-    POST /api/mix/v1/trace/report/order/historyList
-    body: { traderId, pageNo, pageSize }
-    Response[]: trackingNo, symbol, holdSide, leverage, openPrice, closePrice,
-                openTime, closeTime, achievedProfits, profitRate, netProfit
+    Fetch a trader's historical trades via V2 API.
+    V1 endpoints are DECOMMISSIONED.
     """
-    data = bitget_auth_post(V1_REPORT_HISTORY, body={
-        "traderId": trader_uid,
-        "pageNo": "1",
-        "pageSize": "20",
+    data = bitget_auth_get(V2_HISTORY_TRACK, params={
+        "productType": "USDT-FUTURES",
+        "limit": "20",
     })
-    raw = data.get("data", {})
-    if isinstance(raw, dict):
-        return raw.get("list", raw.get("orderList", []))
-    if isinstance(raw, list):
-        return raw
+    if data.get("code") == "00000" and data.get("data"):
+        raw = data["data"]
+        if isinstance(raw, dict):
+            return raw.get("list", raw.get("orderList", []))
+        if isinstance(raw, list):
+            return raw
     return []
 
 
@@ -586,6 +655,11 @@ def calculate_stats(detail: dict, history: list = None) -> dict:
     """Calculate trader stats from detail dict and optional trade history."""
     def _float(val, default=0):
         try:
+            # Handle formatted strings like "$1,832,977.64"
+            if isinstance(val, str):
+                val = val.replace("$", "").replace(",", "").replace("%", "").strip()
+                if val.startswith("-"):
+                    return -float(val[1:])
             return float(val)
         except (ValueError, TypeError):
             return default
@@ -596,27 +670,36 @@ def calculate_stats(detail: dict, history: list = None) -> dict:
         except (ValueError, TypeError):
             return default
 
-    win_rate = _float(detail.get("winRate", detail.get("winRatio",
-                      detail.get("win_rate", 0))))
+    # V2 API returns metrics in columnList: [{describe: "ROI", value: "547.37"}, ...]
+    column_map = {}
+    for col in detail.get("columnList", []):
+        desc = col.get("describe", "").lower()
+        column_map[desc] = col.get("value", "0")
+
+    win_rate = _float(detail.get("averageWinRate", detail.get("winRate",
+                      detail.get("winRatio", detail.get("win_rate", 0)))))
     # Bitget may return win rate as percentage (e.g., 57.1) or decimal (0.571)
     if win_rate > 1:
         win_rate = win_rate / 100.0
 
-    roi = _float(detail.get("roi", detail.get("yieldRate",
-                 detail.get("roi_30d", 0))))
+    roi = _float(column_map.get("roi", detail.get("roi", detail.get("yieldRate",
+                 detail.get("roi_30d", 0)))))
     # Same for ROI -- may be percentage or decimal
     if abs(roi) > 100:
         roi = roi / 100.0
 
-    total_pnl = _float(detail.get("totalpl", detail.get("totalPnl",
-                       detail.get("profit", 0))))
-    total_trades = _int(detail.get("tradingOrders", detail.get("totalOrder",
-                        detail.get("tradeCount", 0))))
-    follower_count = _int(detail.get("followCount", detail.get("followerCount",
+    total_pnl = _float(column_map.get("total pnl",
+                       detail.get("totalpl", detail.get("totalPnl",
+                       detail.get("profit", 0)))))
+    total_trades = _int(detail.get("tradeCount", detail.get("tradingOrders",
+                        detail.get("totalOrder", 0))))
+    follower_count = _int(detail.get("totalFollowers", detail.get("followCount",
+                          detail.get("followerCount",
                           detail.get("copyTraderNum",
-                          detail.get("follower_count", 0)))))
+                          detail.get("follower_count", 0))))))
     max_dd = _float(detail.get("maxCallbackRate", detail.get("maxDrawdown", 0)))
-    copy_days = _int(detail.get("copyTradeDays", detail.get("leadDays", 0)))
+    copy_days = _int(detail.get("tradeDays", detail.get("copyTradeDays",
+                     detail.get("leadDays", 0))))
 
     # Calculate profit factor from history if available
     gross_profit = 0
@@ -698,7 +781,18 @@ def position_to_pick(position: dict, trader: dict, stats: dict) -> dict:
         except (ValueError, TypeError):
             continue
     if entry_price <= 0:
-        return None
+        # Synthetic position from currentTradingList -- use live price as entry
+        if position.get("synthetic"):
+            try:
+                resp = requests.get(
+                    f"https://api.binance.com/api/v3/ticker/price?symbol={symbol}",
+                    timeout=5)
+                if resp.status_code == 200:
+                    entry_price = float(resp.json().get("price", 0))
+            except Exception:
+                pass
+        if entry_price <= 0:
+            return None
 
     # Leverage
     try:
@@ -838,7 +932,9 @@ def scan_bitget_traders(max_traders: int = 15) -> tuple:
 
     has_api = _has_api_credentials()
     if has_api:
-        print("  Mode: AUTHENTICATED API (BITGET_API_KEY detected)")
+        key, _, passphrase = _get_api_credentials()
+        print(f"  Mode: AUTHENTICATED API (key={key[:8]}...{key[-4:]})")
+        print(f"  [OK] BITGET_API_KEY, BITGET_API_SECRET, BITGET_API_PASSPHRASE all set")
     else:
         print("  Mode: WEB SCRAPING (no API key found)")
         print("  Tip: Set BITGET_API_KEY, BITGET_API_SECRET, BITGET_API_PASSPHRASE")
@@ -888,11 +984,12 @@ def scan_bitget_traders(max_traders: int = 15) -> tuple:
 
         if has_api and uid:
             time.sleep(RATE_LIMIT_SEC)
-            detail = fetch_trader_detail_api(uid)
+            # V2 current-track and history-track are for YOUR OWN tracked orders
+            # For other traders, use currentTradingList from leaderboard
+            current_trading = trader.get("currentTradingList", [])
+            positions = fetch_positions_api(uid, current_trading_list=current_trading)
             time.sleep(RATE_LIMIT_SEC)
             history = fetch_history_api(uid)
-            time.sleep(RATE_LIMIT_SEC)
-            positions = fetch_positions_api(uid)
             time.sleep(RATE_LIMIT_SEC)
         elif uid and len(uid) > 16:
             # uid looks like a profile ID -- try web scraping
