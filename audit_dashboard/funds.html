@@ -2271,7 +2271,62 @@ function renderCopyTrader() {
     {key: 'bybit', label: 'Bybit Masters', icon: 'B', desc: 'Master trader copy-trading via Bybit API'}
   ];
 
-  let html = '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:16px;">';
+  // ========== HIGH-SCORE PICKS ==========
+  const highScorePicks = _ctData?.high_score_picks || [];
+  let hsHtml = '';
+  if (highScorePicks.length > 0) {
+    hsHtml += '<div style="margin-bottom:20px;padding:20px;background:linear-gradient(135deg,rgba(168,85,247,0.08),rgba(234,179,8,0.06));border:1px solid rgba(234,179,8,0.3);border-radius:14px;">';
+    hsHtml += '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">';
+    hsHtml += '<span style="font-size:20px;">🔥</span>';
+    hsHtml += '<h4 style="font-size:16px;font-weight:700;color:#eab308;margin:0;">High-Score Picks</h4>';
+    hsHtml += '<span style="background:#eab308;color:#000;font-size:9px;font-weight:700;padding:2px 8px;border-radius:6px;">PROVEN EDGE</span>';
+    hsHtml += '</div>';
+    hsHtml += '<p style="font-size:11px;color:var(--text-dim);margin:0 0 16px 0;">Top-rated picks from verified traders with &gt;60% win rate on this specific symbol. Only currently profitable positions shown.</p>';
+    hsHtml += '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;">';
+    for (const hs of highScorePicks) {
+      const scoreBadgeColor = hs.score >= 80 ? '#eab308' : hs.score >= 65 ? '#22c55e' : '#3b82f6';
+      const scoreBg = hs.score >= 80 ? 'rgba(234,179,8,0.15)' : hs.score >= 65 ? 'rgba(34,197,94,0.15)' : 'rgba(59,130,246,0.15)';
+      const dirColor = (hs.direction === 'LONG' || hs.direction === 'BUY') ? 'var(--green)' : 'var(--red)';
+      const pnlColor = hs.pnl_pct > 0 ? 'var(--green)' : 'var(--red)';
+      const tpStr = hs.take_profit ? (typeof hs.take_profit === 'number' ? hs.take_profit.toFixed(2) : hs.take_profit) : '--';
+      const slStr = hs.stop_loss ? (typeof hs.stop_loss === 'number' ? hs.stop_loss.toFixed(2) : hs.stop_loss) : '--';
+      const typeTag = hs.type_label === 'OUR CLONE'
+        ? '<span style="background:rgba(6,182,212,0.15);color:#06b6d4;font-size:8px;padding:1px 5px;border-radius:4px;">OUR CLONE</span>'
+        : '<span style="background:rgba(34,197,94,0.15);color:#22c55e;font-size:8px;padding:1px 5px;border-radius:4px;">THEIR PICK</span>';
+      const consensusStr = hs.consensus_count > 1 ? `<span style="color:#f59e0b;font-size:10px;" title="${hs.consensus_count} traders agree on this direction">🔥×${hs.consensus_count}</span>` : '';
+
+      hsHtml += `<div style="background:var(--card-bg);border:1px solid var(--border);border-radius:10px;padding:14px;position:relative;">`;
+      // Score badge
+      hsHtml += `<div style="position:absolute;top:10px;right:10px;background:${scoreBg};border:1px solid ${scoreBadgeColor};color:${scoreBadgeColor};font-size:18px;font-weight:800;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;" title="Composite Score: WR(30) + PF(15) + Symbol Edge(20) + PnL(15) + Consensus(10) + Activity(10)">${Math.round(hs.score)}</div>`;
+      // Symbol + Direction
+      hsHtml += `<div style="font-size:15px;font-weight:700;margin-bottom:4px;">${hs.symbol} <span style="color:${dirColor};font-size:12px;">${hs.direction}</span> ${typeTag} ${consensusStr}</div>`;
+      // Entry / TP / SL
+      hsHtml += `<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin:8px 0;">`;
+      hsHtml += `<div style="font-size:9px;color:var(--text-dim);">ENTRY<br><span style="color:var(--text);font-size:11px;">${hs.entry_price}</span></div>`;
+      hsHtml += `<div style="font-size:9px;color:var(--text-dim);">TP<br><span style="color:#22c55e;font-size:11px;">${tpStr}</span></div>`;
+      hsHtml += `<div style="font-size:9px;color:var(--text-dim);">SL<br><span style="color:#ef4444;font-size:11px;">${slStr}</span></div>`;
+      hsHtml += `</div>`;
+      // PnL
+      hsHtml += `<div style="font-size:22px;font-weight:700;color:${pnlColor};margin:4px 0;">${hs.pnl_pct > 0 ? '+' : ''}${hs.pnl_pct.toFixed(2)}%</div>`;
+      // Trader info
+      hsHtml += `<div style="font-size:10px;color:var(--text-dim);margin-top:6px;padding-top:6px;border-top:1px solid var(--border);">`;
+      hsHtml += `<span style="font-weight:600;color:var(--text);">${hs.trader_label}</span> `;
+      hsHtml += `<span style="color:#22c55e;">WR:${hs.trader_wr}%</span> `;
+      hsHtml += `<span style="color:#a855f7;">PF:${hs.trader_pf}</span> `;
+      hsHtml += `<span style="color:var(--text-dim);">${hs.trader_trades} trades</span> `;
+      hsHtml += `<span style="color:#eab308;">$${Number(hs.trader_pnl).toLocaleString()} PnL</span>`;
+      hsHtml += `</div>`;
+      hsHtml += `</div>`;
+    }
+    hsHtml += '</div></div>';
+  } else {
+    hsHtml += '<div style="margin-bottom:16px;padding:16px;background:rgba(168,85,247,0.05);border:1px solid var(--border);border-radius:10px;text-align:center;color:var(--text-dim);font-size:12px;">';
+    hsHtml += '🔥 <b>High-Score Picks</b> — No picks currently qualify. Waiting for profitable positions from high-WR traders on their top symbols.';
+    hsHtml += '</div>';
+  }
+
+  let html = hsHtml;
+  html += '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:16px;">';
 
   for (const src of expectedSources) {
     // Find matching portfolio data

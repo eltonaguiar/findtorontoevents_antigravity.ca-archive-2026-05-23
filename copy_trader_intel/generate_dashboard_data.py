@@ -84,6 +84,162 @@ def classify_pick(pick):
     return "their_position"
 
 
+def compute_pick_score(pick, trader_profile, consensus_syms, current_pnl):
+    """Score a pick 0-100 based on trader quality and pick specifics."""
+    score = 0
+
+    # 1. Trader Win Rate (max 30 pts)
+    wr = trader_profile.get("win_rate", 0)
+    score += min(wr * 100 / 3.33, 30)
+
+    # 2. Profit Factor (max 15 pts)
+    pf = trader_profile.get("profit_factor", 0)
+    score += min(pf * 5, 15)
+
+    # 3. Symbol Specialization (max 20 pts)
+    sym = pick.get("symbol", "")
+    top_coins = trader_profile.get("top_coins", [])
+    sym_base = sym.replace("USDT", "").replace("USD", "")
+    total_pnl = sum(abs(c[2]) for c in top_coins if len(c) >= 3) or 1
+    for coin_data in top_coins:
+        coin_name = coin_data[0] if isinstance(coin_data, list) else ""
+        coin_pnl = coin_data[2] if isinstance(coin_data, list) and len(coin_data) >= 3 else 0
+        if sym_base.upper() in coin_name.upper():
+            pnl_share = abs(coin_pnl) / total_pnl
+            score += min(pnl_share * 40, 20)  # scale: 50% share = 20 pts
+            break
+
+    # 4. Current PnL boost (max 15 pts) — only green positions
+    if current_pnl > 0:
+        score += min(current_pnl * 3, 15)
+
+    # 5. Consensus (max 10 pts)
+    direction = pick.get("direction", "").upper()
+    consensus_key = f"{sym}:{direction}"
+    if consensus_key in consensus_syms:
+        count = consensus_syms[consensus_key]
+        score += min(count * 5, 10)  # 2+ traders = 10 pts
+
+    # 6. Trade volume / recent activity (max 10 pts)
+    total_trades = trader_profile.get("total_trades", 0)
+    score += min(total_trades / 100, 10)
+
+    return round(min(score, 100), 1)
+
+
+def compute_high_score_picks(picks, trader_profiles, qualified_traders):
+    """Build the ranked list of high-score picks from verified traders."""
+    # Build trader lookup by label/address
+    profile_by_label = {}
+    profile_by_addr = {}
+    for tp in trader_profiles:
+        label = tp.get("label", "")
+        addr = tp.get("address", "")
+        if label:
+            profile_by_label[label.lower()] = tp
+        if addr:
+            profile_by_addr[addr.lower()] = tp
+
+    # Build consensus map: sym:dir → count
+    consensus = Counter()
+    for p in picks:
+        sym = p.get("symbol", "")
+        d = p.get("direction", "").upper()
+        if sym and d:
+            consensus[f"{sym}:{d}"] += 1
+
+    high_score = []
+    for p in picks:
+        # Match pick to trader profile
+        strategy = p.get("strategy", "")
+        trader_addr = p.get("trader_address", "")
+        profile = None
+
+        # Try matching by strategy name (e.g. copy_hl_Auros_66M → Auros_66M)
+        for prefix in ["copy_hl_", "clone_hl_copy_", "copy_"]:
+            if strategy.startswith(prefix):
+                label_part = strategy[len(prefix):].lower()
+                if label_part in profile_by_label:
+                    profile = profile_by_label[label_part]
+                    break
+
+        # Fallback: match by address
+        if not profile and trader_addr:
+            profile = profile_by_addr.get(trader_addr.lower())
+
+        if not profile:
+            continue
+
+        # Qualifying thresholds
+        wr = profile.get("win_rate", 0)
+        total_trades = profile.get("total_trades", 0)
+        if wr < 0.60 or total_trades < 50:
+            continue
+
+        # Check symbol is in trader's top_coins
+        sym = p.get("symbol", "")
+        sym_base = sym.replace("USDT", "").replace("USD", "")
+        top_coins = profile.get("top_coins", [])
+        in_top = any(
+            sym_base.upper() in (c[0].upper() if isinstance(c, list) else "")
+            for c in top_coins
+        )
+        if not in_top:
+            continue
+
+        # Calculate live PnL
+        entry = p.get("entry_price", 0)
+        try:
+            entry = float(entry) if entry else 0
+        except (ValueError, TypeError):
+            entry = 0
+        direction = p.get("direction", "").upper()
+        current_price = get_live_price(sym)
+        current_pnl = calc_unrealized_pnl(entry, current_price, direction) if entry and current_price else 0
+
+        # Only show currently profitable picks
+        if current_pnl <= 0:
+            continue
+
+        score = compute_pick_score(p, profile, consensus, current_pnl)
+        if score < 50:
+            continue
+
+        ptype = classify_pick(p)
+        consensus_key = f"{sym}:{direction}"
+
+        high_score.append({
+            "symbol": sym,
+            "direction": direction,
+            "entry_price": entry,
+            "pnl_pct": round(current_pnl, 2),
+            "take_profit": p.get("take_profit"),
+            "stop_loss": p.get("stop_loss"),
+            "score": score,
+            "trader_label": profile.get("label", "Unknown"),
+            "trader_wr": round(wr * 100, 1),
+            "trader_pf": profile.get("profit_factor", 0),
+            "trader_pnl": round(profile.get("total_realized_pnl", 0), 0),
+            "trader_trades": total_trades,
+            "consensus_count": consensus.get(consensus_key, 1),
+            "type": ptype,
+            "type_label": "OUR CLONE" if ptype == "our_clone" else "THEIR PICK",
+            "strategy": p.get("strategy", ""),
+            "discovered_at": p.get("timestamp", p.get("entry_date", "")),
+        })
+
+    # Sort by score descending, dedupe by symbol+direction (keep highest)
+    high_score.sort(key=lambda x: x["score"], reverse=True)
+    seen = set()
+    deduped = []
+    for hs in high_score:
+        key = f"{hs['symbol']}:{hs['direction']}"
+        if key not in seen:
+            seen.add(key)
+            deduped.append(hs)
+    return deduped
+
+
 def pick_matches_source(pick, source_key):
     """Check if a pick belongs to a particular exchange source."""
     aliases = SOURCE_ALIASES.get(source_key, [source_key])
@@ -333,10 +489,17 @@ def main():
             seen_ids.add(pid)
             unique_picks.append(p)
 
-    # Load trader profiles
+    # Load trader profiles (from multiple sources)
     all_profiles = []
     for f in CT_DATA.glob("*_trader_profiles.json"):
         data = load_json(f)
+        if isinstance(data, dict):
+            all_profiles.extend(data.get("profiles", data.get("traders", [])))
+        elif isinstance(data, list):
+            all_profiles.extend(data)
+    # Also load the main trader_profiles.json and qualified_traders.json
+    for extra in ["trader_profiles.json", "qualified_traders.json"]:
+        data = load_json(CT_DATA / extra)
         if isinstance(data, dict):
             all_profiles.extend(data.get("profiles", data.get("traders", [])))
         elif isinstance(data, list):
@@ -351,6 +514,11 @@ def main():
         src_data = build_source_portfolio(source, unique_picks, all_profiles)
         if src_data["total_trades"] > 0 or src_data["open_positions"] > 0:
             portfolio["portfolios"].append(src_data)
+
+    # Build high-score picks
+    high_score_picks = compute_high_score_picks(unique_picks, all_profiles, qualified)
+    portfolio["high_score_picks"] = high_score_picks
+    print(f"  [SCORE] {len(high_score_picks)} high-score picks (score >= 50, profitable, WR >= 60%)")
 
     # Build patterns
     patterns = build_patterns(unique_picks, qualified)
