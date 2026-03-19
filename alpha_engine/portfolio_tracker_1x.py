@@ -40,6 +40,11 @@ LIMIT_ORDER_DIP_PCT = 0.001      # Enter 0.1% below current (was 0.5% — too st
 CONSECUTIVE_LOSS_PAUSE_HOURS = 1 # After 2 consecutive losses, pause for 1 hour
 CONSECUTIVE_LOSS_PAUSE_COUNT = 2 # Number of consecutive losses before pausing
 
+# Time-based exit parameters (mimicking top Bybit/Bitget copy traders' 4-12h hold patterns)
+OPTIMAL_HOLD_HOURS = 12          # If profitable after 12h, close to lock in gains
+MAX_HOLD_HOURS_CRYPTO = 48       # Hard max hold time for crypto positions
+MAX_HOLD_HOURS_FOREX = 168       # Hard max hold time for forex positions (1 week)
+
 # Trailing stop parameters (spot-appropriate)
 TRAILING_STOP_ACTIVATION = 0.02  # Activate at +2% spot
 TRAILING_STOP_DISTANCE = 0.015   # Trail by 1.5%
@@ -417,6 +422,47 @@ def run_check():
                 print(f"  TRAILING STOP: {pos['symbol']} {direction} entry={entry:.6f} trail={trail:.6f} now={current:.6f} pnl=${pos['pnl_usdt']:+.2f}")
                 continue
 
+        # === Time-Based Exit Logic ===
+        # Top copy traders on Bybit/Bitget use 4-12h optimal hold with strict time exits
+        try:
+            opened_at_te = datetime.fromisoformat(pos.get("opened_at", now.isoformat()))
+            hours_open_te = (now - opened_at_te).total_seconds() / 3600
+        except Exception:
+            hours_open_te = 0
+
+        # Determine max hold hours based on asset type (forex symbols contain "=")
+        is_forex = "=" in pos.get("symbol", "") or pos.get("symbol", "").startswith("EUR") or pos.get("symbol", "").startswith("GBP") or pos.get("symbol", "").startswith("USD") or pos.get("symbol", "").startswith("JPY") or pos.get("symbol", "").startswith("AUD")
+        max_hold = MAX_HOLD_HOURS_FOREX if is_forex else MAX_HOLD_HOURS_CRYPTO
+
+        time_exit = False
+        time_exit_reason = ""
+
+        # Rule 1: If profitable after OPTIMAL_HOLD_HOURS, close to lock in gains
+        if hours_open_te > OPTIMAL_HOLD_HOURS and pnl_pct > 0:
+            time_exit = True
+            time_exit_reason = "TIME_EXIT_PROFIT"
+            print(f"  TIME EXIT (PROFIT): {pos['symbol']} {direction} open {hours_open_te:.1f}h > {OPTIMAL_HOLD_HOURS}h, pnl={pnl_pct*100:+.2f}% — locking profits")
+
+        # Rule 2: Hard max hold — close regardless (losers that didn't recover)
+        elif hours_open_te > max_hold:
+            time_exit = True
+            time_exit_reason = "TIME_EXIT_MAX_HOLD"
+            print(f"  TIME EXIT (MAX HOLD): {pos['symbol']} {direction} open {hours_open_te:.1f}h > {max_hold}h max — force closing, pnl={pnl_pct*100:+.2f}%")
+
+        if time_exit:
+            pos["close_reason"] = time_exit_reason
+            pos["close_price"] = current
+            pos["close_time"] = now.isoformat()
+            pos["pnl_pct"] = pnl_pct * 100
+            pos["pnl_usdt"] = pnl_usdt
+            pos["hours_held"] = round(hours_open_te, 1)
+            positions_to_close.append(pos_id)
+            if pnl_pct > 0:
+                portfolio["stats"]["wins"] += 1
+            else:
+                portfolio["stats"]["losses"] += 1
+            continue
+
         # Update position state
         if "high_water_mark_pnl" not in pos:
             pos["high_water_mark_pnl"] = pnl_pct * 100
@@ -691,7 +737,10 @@ def run_check():
     print(f"Equity: ${portfolio['current_balance'] + unrealized_pnl:,.2f}")
     print(f"Open positions: {len(portfolio['positions'])} / {MAX_TOTAL_POSITIONS}")
     print(f"Closed trades: {total} ({stats['wins']}W-{stats['losses']}L = {wr:.0f}% WR)")
-    print(f"TP Hits: {stats['tp_hits']} | SL Hits: {stats['sl_hits']} | Trail Stops: {stats['trailing_stops']}")
+    time_exits = sum(1 for cp in portfolio.get("closed_positions", []) if cp.get("close_reason", "").startswith("TIME_EXIT"))
+    time_profit_exits = sum(1 for cp in portfolio.get("closed_positions", []) if cp.get("close_reason") == "TIME_EXIT_PROFIT")
+    time_max_exits = sum(1 for cp in portfolio.get("closed_positions", []) if cp.get("close_reason") == "TIME_EXIT_MAX_HOLD")
+    print(f"TP Hits: {stats['tp_hits']} | SL Hits: {stats['sl_hits']} | Trail Stops: {stats['trailing_stops']} | Time Exits: {time_exits} (profit={time_profit_exits}, max={time_max_exits})")
     print(f"Total realized P&L: ${stats['total_pnl_usdt']:+,.2f}")
     print(f"Best trade: ${stats['best_trade_pnl']:+,.2f} | Worst: ${stats['worst_trade_pnl']:+,.2f}")
 

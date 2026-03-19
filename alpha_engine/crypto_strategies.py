@@ -3681,6 +3681,207 @@ def williams_r_sma_signal(data: dict[str, pd.DataFrame]) -> list[dict]:
 
 
 # =========================================================================
+# STRATEGY: Donchian Channel Breakout Scalp (Copy Trader Pattern)
+# =========================================================================
+# Reference: Richard Donchian (1960s) — Turtle Trading channel breakout.
+# Top copy traders use volatility breakouts (price breaks above 24h high
+# with volume confirmation). This strategy mirrors that pattern with
+# RSI momentum filter and scalp-style TP/SL.
+# Donchian channels are among the simplest and most robust breakout systems.
+# =========================================================================
+
+def donchian_breakout_scalp(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """Buy on Donchian 24-bar channel breakout with volume + RSI confirmation."""
+    signals = []
+    for symbol in CRYPTO_SYMBOLS:
+        df = data.get(symbol)
+        if df is None or len(df) < 30:
+            continue
+
+        try:
+            close = df["Close"]
+            high = df["High"]
+            low = df["Low"]
+            volume = df["Volume"]
+            current = float(close.iloc[-1])
+
+            # 24-bar Donchian channel (excluding current bar)
+            donchian_high = float(high.iloc[-25:-1].max())
+            donchian_low = float(low.iloc[-25:-1].min())
+            channel_width = donchian_high - donchian_low
+
+            if channel_width <= 0:
+                continue
+
+            # BUY signal: close breaks above 24-bar high
+            if current <= donchian_high:
+                continue
+
+            # Volume confirmation: today > 1.5x 20-bar average
+            vol_r = float(volume_ratio(volume).iloc[-1])
+            if vol_r < 1.5:
+                continue
+
+            # RSI momentum confirmation: RSI > 50
+            rsi_val = float(rsi(close, 14).iloc[-1])
+            if rsi_val <= 50:
+                continue
+
+            # Skip if overextended
+            if rsi_val > 85:
+                continue
+
+            # Breakout distance (how far above the channel)
+            breakout_dist = current - donchian_high
+            breakout_pct = breakout_dist / donchian_high
+
+            # Scalp-style targets matching copy trader patterns
+            tp = current + breakout_dist * 1.5   # TP = 1.5x breakout distance
+            sl = current - breakout_dist * 0.8   # SL = 0.8x breakout distance
+
+            rr = (tp - current) / (current - sl) if current > sl else 0
+            if rr < 1.3:
+                continue
+
+            # Confidence scales with volume ratio and breakout extent
+            confidence = round(min(0.85, 0.45 + vol_r * 0.08 + breakout_pct * 5.0), 2)
+
+            signals.append({
+                "strategy": "donchian_breakout_scalp",
+                "symbol": symbol, "category": _get_category(symbol),
+                "signal_type": "BUY",
+                "entry_price": _smart_round(current),
+                "take_profit": _smart_round(tp),
+                "stop_loss": _smart_round(sl),
+                "confidence": confidence,
+                "risk_reward": round(rr, 2),
+                "reason": (f"Donchian 24-bar breakout ({donchian_high:.2f}->{current:.2f}), "
+                           f"vol={vol_r:.1f}x, RSI={rsi_val:.0f}"),
+                "timeframe": "1h",
+                "rsi_at_entry": round(rsi_val, 1),
+                "volume_ratio": round(vol_r, 2),
+                "max_hold_hours": 12,
+                "extra": {
+                    "donchian_high": round(donchian_high, 4),
+                    "donchian_low": round(donchian_low, 4),
+                    "channel_width": round(channel_width, 4),
+                    "breakout_pct": round(breakout_pct * 100, 3),
+                    "source": "Donchian (1960s) Turtle breakout; copy trader volatility pattern",
+                },
+                "timestamp": _now_iso(),
+            })
+        except Exception:
+            continue
+
+    return signals
+
+
+# =========================================================================
+# STRATEGY: Funding Rate Scalp (Contrarian Funding)
+# =========================================================================
+# Reference: Kraken Research (2024) — Funding Rate as Sentiment Indicator.
+# BUY when funding rate < -0.01% (shorts paying longs — contrarian long).
+# SELL when funding rate > 0.05% (longs paying shorts — contrarian short).
+# Funding settles every 8h, so max hold = 8h with tight TP/SL.
+# Distinct from funding_rate_extreme (which needs extreme negative rates)
+# and funding_rate_carry (which only shorts extreme positive rates with
+# 2-sigma filter). This strategy trades BOTH directions at lower thresholds
+# with scalp-style tight stops.
+# =========================================================================
+
+def funding_rate_scalp(data: dict[str, pd.DataFrame],
+                       context: Optional[dict] = None) -> list[dict]:
+    """Scalp contrarian trades based on funding rate imbalances."""
+    signals = []
+    funding_data = context.get("funding_rates") if context else None
+
+    if funding_data is None:
+        funding_data = {}
+        for symbol, info in CRYPTO_SYMBOLS.items():
+            binance_sym = info.get("binance")
+            if not binance_sym:
+                continue
+            resp = fetch_binance_json(
+                f"/fapi/v1/fundingRate?symbol={binance_sym}&limit=1",
+                futures=True,
+            )
+            if resp and len(resp) > 0:
+                try:
+                    funding_data[symbol] = float(resp[0]["fundingRate"])
+                except (KeyError, ValueError):
+                    pass
+
+    for symbol, rate in funding_data.items():
+        df = data.get(symbol)
+        if df is None or len(df) < 20:
+            continue
+
+        try:
+            close = df["Close"]
+            current = float(close.iloc[-1])
+            rsi_val = float(rsi(close, 14).iloc[-1])
+
+            rate_pct = rate * 100  # Convert to percentage
+
+            if rate_pct < -0.01:
+                # Negative funding: shorts paying longs -> contrarian LONG
+                if rsi_val > 75:
+                    continue  # Already overbought, skip
+
+                tp = _smart_round(current * 1.02)   # TP = +2%
+                sl = _smart_round(current * 0.99)   # SL = -1%
+                signal_type = "BUY"
+                reason = (f"Negative funding ({rate_pct:.4f}%), shorts paying longs, "
+                          f"contrarian long. RSI={rsi_val:.0f}")
+
+            elif rate_pct > 0.05:
+                # High positive funding: longs paying shorts -> contrarian SHORT
+                if rsi_val < 30:
+                    continue  # Already oversold, skip
+
+                tp = _smart_round(current * 0.98)   # TP = -2%
+                sl = _smart_round(current * 1.01)   # SL = +1%
+                signal_type = "SELL"
+                reason = (f"High positive funding ({rate_pct:.4f}%), longs paying shorts, "
+                          f"contrarian short. RSI={rsi_val:.0f}")
+            else:
+                continue  # Funding rate in neutral zone
+
+            rr = round(abs(tp - current) / abs(current - sl), 2) if abs(current - sl) > 0 else 0
+            if rr < 1.3:
+                continue
+
+            # Confidence scales with how extreme the funding rate is
+            confidence = round(min(0.80, 0.50 + abs(rate_pct) * 3.0), 2)
+
+            signals.append({
+                "strategy": "funding_rate_scalp",
+                "symbol": symbol, "category": _get_category(symbol),
+                "signal_type": signal_type,
+                "entry_price": _smart_round(current),
+                "take_profit": tp,
+                "stop_loss": sl,
+                "confidence": confidence,
+                "risk_reward": rr,
+                "reason": reason,
+                "timeframe": "1h",
+                "rsi_at_entry": round(rsi_val, 1),
+                "max_hold_hours": 8,
+                "extra": {
+                    "funding_rate": rate,
+                    "funding_rate_pct": round(rate_pct, 4),
+                    "settlement_hours": 8,
+                    "source": "Kraken Research (2024) — Funding Rate Sentiment; scalp variant",
+                },
+                "timestamp": _now_iso(),
+            })
+        except Exception:
+            continue
+
+    return signals
+
+
+# =========================================================================
 # Registry — all crypto strategies
 # =========================================================================
 
@@ -3722,6 +3923,9 @@ CRYPTO_STRATEGIES = {
     # Wave 20 — Cumulative RSI & Williams %R
     "cumulative_rsi_signal":       cumulative_rsi_signal,
     "williams_r_sma_signal":       williams_r_sma_signal,
+    # Copy trader breakout + funding scalp
+    "donchian_breakout_scalp":     donchian_breakout_scalp,
+    "funding_rate_scalp":          funding_rate_scalp,
     **COMMUNITY_CRYPTO_STRATEGIES,
 }
 

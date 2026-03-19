@@ -24,6 +24,11 @@ LIQUIDATION_THRESHOLD = -0.95  # -95% of margin = liquidated at 20x
 MAX_RISK_PER_TRADE = 0.005  # 0.5% of equity risked per trade
 RESERVE_PCT = 0.20  # 20% stablecoin reserve — never deploy full equity
 
+# Time-based exit parameters (tighter for 20x — faster exits at leverage)
+OPTIMAL_HOLD_HOURS_20X = 6        # If profitable after 6h, close to lock in gains (top traders: 4-12h)
+MAX_HOLD_HOURS_CRYPTO_20X = 24    # Hard max hold time for crypto at 20x (24h — no overnight leverage risk)
+MAX_HOLD_HOURS_FOREX_20X = 72     # Hard max hold time for forex at 20x (3 days)
+
 # Trailing stop parameters (static fallback when ATR not available)
 TRAILING_STOP_ACTIVATION = 0.004  # Lowered: +0.4% spot (+8% at 20x) — FETUSDT peaked at +0.5% but missed 0.8%
 TRAILING_STOP_DISTANCE = 0.003    # Trail by 0.3% (6% buffer at 20x)
@@ -361,6 +366,47 @@ def run_check():
             positions_to_close.append(pos_id)
             portfolio["stats"]["losses"] += 1
             print(f"  MAX PAIN CIRCUIT: {pos['symbol']} {direction} closed at {leveraged_pnl_pct*100:.1f}% to prevent liquidation")
+            continue
+
+        # === Time-Based Exit Logic (tighter for 20x leverage) ===
+        # Top copy traders on Bybit/Bitget use 4-12h optimal hold; at 20x we exit faster
+        try:
+            opened_at_te = datetime.fromisoformat(pos.get("opened_at", now.isoformat()))
+            hours_open_te = (now - opened_at_te).total_seconds() / 3600
+        except Exception:
+            hours_open_te = 0
+
+        # Determine max hold hours based on asset type
+        is_forex = "=" in pos.get("symbol", "") or pos.get("symbol", "").startswith("EUR") or pos.get("symbol", "").startswith("GBP") or pos.get("symbol", "").startswith("USD") or pos.get("symbol", "").startswith("JPY") or pos.get("symbol", "").startswith("AUD")
+        max_hold_20x = MAX_HOLD_HOURS_FOREX_20X if is_forex else MAX_HOLD_HOURS_CRYPTO_20X
+
+        time_exit = False
+        time_exit_reason = ""
+
+        # Rule 1: If profitable after OPTIMAL_HOLD_HOURS_20X, close to lock in gains
+        if hours_open_te > OPTIMAL_HOLD_HOURS_20X and spot_pnl_pct > 0:
+            time_exit = True
+            time_exit_reason = "TIME_EXIT_PROFIT"
+            print(f"  TIME EXIT (PROFIT): {pos['symbol']} {direction} open {hours_open_te:.1f}h > {OPTIMAL_HOLD_HOURS_20X}h, lev_pnl={leveraged_pnl_pct*100:+.1f}% — locking profits at 20x")
+
+        # Rule 2: Hard max hold — close regardless (no overnight leverage risk)
+        elif hours_open_te > max_hold_20x:
+            time_exit = True
+            time_exit_reason = "TIME_EXIT_MAX_HOLD"
+            print(f"  TIME EXIT (MAX HOLD): {pos['symbol']} {direction} open {hours_open_te:.1f}h > {max_hold_20x}h max — force closing 20x, lev_pnl={leveraged_pnl_pct*100:+.1f}%")
+
+        if time_exit:
+            pos["close_reason"] = time_exit_reason
+            pos["close_price"] = current
+            pos["close_time"] = now.isoformat()
+            pos["pnl_pct"] = leveraged_pnl_pct * 100
+            pos["pnl_usdt"] = pnl_usdt
+            pos["hours_held"] = round(hours_open_te, 1)
+            positions_to_close.append(pos_id)
+            if leveraged_pnl_pct > 0:
+                portfolio["stats"]["wins"] += 1
+            else:
+                portfolio["stats"]["losses"] += 1
             continue
 
         # Update position state
@@ -702,7 +748,10 @@ def run_check():
     print(f"Open positions: {len(portfolio['positions'])}")
     print(f"Closed trades: {total} ({stats['wins']}W-{stats['losses']}L = {wr:.0f}% WR)")
     print(f"Liquidations: {stats['liquidations']}")
-    print(f"TP Hits: {stats['tp_hits']} | SL Hits: {stats['sl_hits']}")
+    time_exits = sum(1 for cp in portfolio.get("closed_positions", []) if cp.get("close_reason", "").startswith("TIME_EXIT"))
+    time_profit_exits = sum(1 for cp in portfolio.get("closed_positions", []) if cp.get("close_reason") == "TIME_EXIT_PROFIT")
+    time_max_exits = sum(1 for cp in portfolio.get("closed_positions", []) if cp.get("close_reason") == "TIME_EXIT_MAX_HOLD")
+    print(f"TP Hits: {stats['tp_hits']} | SL Hits: {stats['sl_hits']} | Time Exits: {time_exits} (profit={time_profit_exits}, max={time_max_exits})")
     print(f"Total realized P&L: ${stats['total_pnl_usdt']:+,.2f}")
     print(f"Best trade: ${stats['best_trade_pnl']:+,.2f} | Worst: ${stats['worst_trade_pnl']:+,.2f}")
 
