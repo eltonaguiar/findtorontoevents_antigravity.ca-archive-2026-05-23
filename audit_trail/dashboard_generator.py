@@ -884,12 +884,12 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
             strategy = f"{consensus_tier.lower()} consensus"
     # Pass source_strategies through for frontend display
     source_strategies = raw.get("source_strategies", {})
-    pnl = raw.get("pnl_pct", raw.get("plPercent", raw.get("unrealized_pnl_pct", raw.get("pnl_dollar", 0))))
+    pnl = raw.get("pnl_pct", raw.get("actual_pnl_pct", raw.get("plPercent", raw.get("unrealized_pnl_pct", raw.get("pnl_dollar", 0)))))
     exit_reason = raw.get("exit_reason", raw.get("close_reason", raw.get("resolved_reason", "")))
 
     pnl_val = _float(pnl)
     entry_val = _float(entry)
-    exit_price = _float(raw.get("exit_price", raw.get("current_price", raw.get("currentPrice", 0))))
+    exit_price = _float(raw.get("exit_price", raw.get("close_price", raw.get("current_price", raw.get("currentPrice", 0)))))
 
     # PnL normalization: prefer calculating from prices (no ambiguity),
     # fall back to reported value with careful fraction detection.
