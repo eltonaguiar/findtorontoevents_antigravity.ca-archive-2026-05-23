@@ -196,9 +196,12 @@ def compute_elite_score(
     elif fw_trades >= 1:
         fwd_pts = min(6, fw_wr * 12)
 
-    # Penalize unvalidated strategies: no track record = high risk at 20x
-    if fw_trades < 10:
-        fwd_pts = min(fwd_pts, 6)  # Cap at 6 pts until proven (10+ trades)
+    # Unvalidated strategies: give baseline 5 pts (not 0) — shouldn't be punished for being new
+    if fw_trades == 0 and fwd_pts == 0:
+        fwd_pts = 5  # Baseline for unproven — better than 0, less than proven (30)
+    elif fw_trades < 10:
+        fwd_pts = max(fwd_pts, 5)  # At least 5 pts even with few trades
+        fwd_pts = min(fwd_pts, 10)  # Cap at 10 until 10+ trades
 
     breakdown["forward_wr"] = round(max(0, fwd_pts), 1)
     score += max(0, fwd_pts)
