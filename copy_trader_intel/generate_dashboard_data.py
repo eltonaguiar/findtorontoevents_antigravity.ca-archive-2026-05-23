@@ -22,9 +22,23 @@ def load_json(path):
         return None
 
 
+SOURCE_ALIASES = {
+    "hyperliquid": ["hyperliquid", "copy_hl_", "_hl_"],
+    "okx": ["okx"],
+    "bybit": ["bybit"],
+    "bitget": ["bitget"],
+    "bingx": ["bingx"],
+    "gate": ["gate"],
+    "dex": ["dex", "gmx", "dydx", "gains", "copin"],
+}
+
+
 def build_source_portfolio(source_key, picks, trader_profiles):
     """Build portfolio stats for a single exchange source."""
-    source_picks = [p for p in picks if source_key in (p.get("strategy", "") + p.get("source_system", "")).lower()]
+    aliases = SOURCE_ALIASES.get(source_key, [source_key])
+    source_picks = [p for p in picks if any(
+        a in (p.get("strategy", "") + p.get("source_system", "")).lower() for a in aliases
+    )]
 
     open_picks = [p for p in source_picks if p.get("status") == "OPEN"]
     closed_picks = [p for p in source_picks if p.get("status") in ("TP_HIT", "SL_HIT", "CLOSED", "EXIT")]
