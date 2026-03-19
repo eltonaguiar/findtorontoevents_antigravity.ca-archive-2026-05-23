@@ -131,10 +131,10 @@ def build_source_portfolio(source_key, picks, trader_profiles):
         wrs = [t.get("win_rate", 0) for t in source_traders if t.get("win_rate", 0) > 0]
         avg_wr = sum(wrs) / len(wrs) * 100 if wrs else 0
 
-    # Build recent trades list (both types, labeled) with live PnL
+    # Build recent trades list — OUR CLONES FIRST so they're always visible
     recent = []
     total_unrealized = 0.0
-    for p in (their_picks + our_clones)[:100]:
+    for p in (our_clones + their_picks):
         ptype = classify_pick(p)
         entry = p.get("entry_price", 0)
         sym = p.get("symbol", "")
