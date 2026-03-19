@@ -23,6 +23,7 @@ Usage:
     python copy_trader_intel/main.py --cex-only   # All CEX (OKX+Bitget+Bybit+BingX)
     python copy_trader_intel/main.py --dex-only   # All DEX (Copin+dYdX+GMX+Drift)
     python copy_trader_intel/main.py --fast        # Quick scan (top 5 per source)
+    python copy_trader_intel/main.py --learn       # Run strategy learning engine after scan
 """
 
 import json
@@ -365,6 +366,7 @@ def main():
     cex_only = "--cex-only" in args
     dex_only = "--dex-only" in args
     fast = "--fast" in args
+    learn = "--learn" in args
 
     all_picks = []
     scraper_results = {}
@@ -543,6 +545,17 @@ def main():
         gen_dashboard()
     except Exception as e:
         print(f"  [WARN] Dashboard data generation failed: {e}")
+
+    # Optional: Strategy Learning Engine (slow — fetches fills for each trader)
+    if learn:
+        try:
+            from strategy_learner import run as run_strategy_learner
+            print(f"\n--- Strategy Learning Engine ---")
+            run_strategy_learner()
+        except Exception as e:
+            print(f"  [WARN] Strategy learner failed: {e}")
+            import traceback
+            traceback.print_exc()
 
     return deduped
 
