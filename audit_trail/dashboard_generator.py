@@ -3649,9 +3649,11 @@ def generate():
     zero_pnl_count = sum(1 for p in closed if float(p.get("pnl_pct", 0) or 0) == 0)
     total_resolved = wins + losses  # Picks with actual outcomes (excludes zero-PnL unresolved)
     overall_wr = round(wins / total_resolved * 100, 1) if total_resolved > 0 else 0
-    total_pnl = round(sum(float(p.get("pnl_pct", 0) or 0) for p in resolved_closed), 2)
-    total_win_pnl = sum(float(p.get("pnl_pct", 0) or 0) for p in resolved_closed if float(p.get("pnl_pct", 0) or 0) > 0)
-    total_loss_pnl = sum(float(p.get("pnl_pct", 0) or 0) for p in resolved_closed if float(p.get("pnl_pct", 0) or 0) < 0)
+    # Apply same MAX_PNL cap (500%) as system-level aggregation to avoid summary inflation
+    _MAX_PNL_SUMMARY = 500
+    total_pnl = round(sum(max(-_MAX_PNL_SUMMARY, min(_MAX_PNL_SUMMARY, float(p.get("pnl_pct", 0) or 0))) for p in resolved_closed), 2)
+    total_win_pnl = sum(max(0, min(_MAX_PNL_SUMMARY, float(p.get("pnl_pct", 0) or 0))) for p in resolved_closed if float(p.get("pnl_pct", 0) or 0) > 0)
+    total_loss_pnl = sum(max(-_MAX_PNL_SUMMARY, min(0, float(p.get("pnl_pct", 0) or 0))) for p in resolved_closed if float(p.get("pnl_pct", 0) or 0) < 0)
     overall_pf = round(total_win_pnl / abs(total_loss_pnl), 2) if total_loss_pnl < 0 else None
     overall_avg_win = round(total_win_pnl / wins, 2) if wins > 0 else 0
     overall_avg_loss = round(abs(total_loss_pnl) / losses, 2) if losses > 0 else 0
