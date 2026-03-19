@@ -195,6 +195,20 @@ def run_htx_scraper() -> list:
         return []
 
 
+def run_nansen_scraper() -> list:
+    """Run Nansen Smart Money token screener, return list of picks."""
+    try:
+        from nansen_scraper import scan_nansen, save_nansen_results
+        profiles, picks = scan_nansen(max_tokens=50)
+        save_nansen_results(profiles, picks)
+        return picks
+    except Exception as e:
+        print(f"  [ERROR] Nansen scraper failed: {e}")
+        import traceback
+        traceback.print_exc()
+        return []
+
+
 def deduplicate_picks(all_picks: list) -> list:
     """
     Deduplicate picks by symbol+direction.
@@ -298,7 +312,7 @@ def main():
     print("=" * 70)
     print("  COPY TRADER INTELLIGENCE v2.0 - MULTI-EXCHANGE SCANNER")
     print(f"  {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}")
-    print(f"  Sources: OKX | OKX-Futures | Hyperliquid | Bitget | Bybit | BingX | Gate.io | Binance | HTX | DEX | CoinGlass")
+    print(f"  Sources: OKX | OKX-Futures | Hyperliquid | Bitget | Bybit | BingX | Gate.io | Binance | HTX | Nansen | DEX | CoinGlass")
     print("=" * 70)
 
     # Parse flags
@@ -393,6 +407,14 @@ def main():
         all_picks.extend(htx_picks)
         scraper_results["HTX"] = len(htx_picks)
         print(f"  HTX: {len(htx_picks)} picks")
+
+    # -- Nansen Smart Money --
+    if not okx_only and not hl_only:
+        print("\n--- Nansen Smart Money ---")
+        nansen_picks = run_nansen_scraper()
+        all_picks.extend(nansen_picks)
+        scraper_results["Nansen"] = len(nansen_picks)
+        print(f"  Nansen: {len(nansen_picks)} picks")
 
     # -- CoinGlass Sentiment --
     if not okx_only and not hl_only:
