@@ -204,6 +204,63 @@
       </div>
     </div>
 
+    <!-- Update: March 19, 2026 - Copy Trader Strategy Reverse Engineering -->
+    <div class="update-entry" style="--dot-color: #c084fc;" data-tags="copy-trading,reverse-engineering,hyperliquid,strategies" data-category="trading" data-types="feature,milestone">
+      <div class="update-date">Mar 19, 2026 &mdash; 07:30 AM EST</div>
+      <div class="update-title">
+        <span class="badge badge-feature">New</span>
+        <span class="badge badge-milestone">Live</span>
+        Copy Trader Strategy Reverse Engineering &amp; On-Chain Verified Picks
+      </div>
+      <div class="update-body">
+        <h4>What Was Built</h4>
+        <p>A complete pipeline that scrapes the <strong>Hyperliquid on-chain leaderboard</strong> (32,770 traders), identifies those with a proven edge, reverse-engineers their strategy DNA, and generates picks + theoretical portfolios.</p>
+
+        <h4>Files Created</h4>
+        <table>
+          <tr><th>File</th><th>Purpose</th></tr>
+          <tr><td><code>copy_trader_intel/hyperliquid_scraper.py</code></td><td>Scrapes HL leaderboard + analyzes 90-day fills per wallet. Generates active_picks.json.</td></tr>
+          <tr><td><code>copy_trader_intel/strategy_reverse_engineer.py</code></td><td>Extracts trading DNA: scalper/day/swing style, direction bias, optimal hours, preferred coins, TP/SL targets.</td></tr>
+          <tr><td><code>copy_trader_intel/show_results.py</code></td><td>Summary view of qualified traders + strategy profiles.</td></tr>
+          <tr><td><code>copy_trader_intel/data/active_picks.json</code></td><td>179 audit-compatible picks from live positions (auto-generated).</td></tr>
+          <tr><td><code>copy_trader_intel/data/qualified_traders.json</code></td><td>14 traders with WR ≥52%, PF ≥1.2, PnL ≥$500.</td></tr>
+          <tr><td><code>copy_trader_intel/data/portfolio_tracker.json</code></td><td>$1,000 theoretical portfolio per qualified trader.</td></tr>
+          <tr><td><code>copy_trader_intel/data/strategy_profiles.json</code></td><td>Full strategy DNA per trader (style, hold times, direction bias, coins).</td></tr>
+          <tr><td><code>copy_trader_intel/data/extracted_strategies.json</code></td><td>Reproducible strategy rules with dual-mode (with/without safety gates).</td></tr>
+        </table>
+
+        <h4>Scan Results (March 19, 2026)</h4>
+        <table>
+          <tr><th>Trader</th><th>WR</th><th>PF</th><th>PnL</th><th>Trades</th><th>Edge</th><th>Safety Gate</th></tr>
+          <tr style="background:rgba(34,197,94,0.08)"><td><strong>97% WR Trader</strong></td><td style="color:#22c55e">97%</td><td>2003</td><td>$2.2M</td><td>1838</td><td>100</td><td>EXEMPT</td></tr>
+          <tr style="background:rgba(34,197,94,0.08)"><td><strong>PensionFund_24M</strong></td><td style="color:#22c55e">100%</td><td>100</td><td>$67K</td><td>210</td><td>100</td><td>EXEMPT</td></tr>
+          <tr style="background:rgba(34,197,94,0.08)"><td><strong>NMTD ("Thank you Jeff")</strong></td><td style="color:#22c55e">85%</td><td>5.1</td><td>$76K</td><td>960</td><td>93</td><td>EXEMPT</td></tr>
+          <tr><td><strong>ABC_41M</strong></td><td>72%</td><td>3.6</td><td>$3.8K</td><td>1030</td><td>88</td><td>REDUCED</td></tr>
+          <tr><td><strong>Auros (Trading Firm)</strong></td><td>58%</td><td>1.2</td><td>$1.8K</td><td>1062</td><td>55</td><td>STANDARD</td></tr>
+        </table>
+
+        <h4>Safety Gate Assessment</h4>
+        <p>Each trader's strategy is assessed against our existing safety gates. Proven strategies (≥70% WR, PF ≥3) get <strong>EXEMPT</strong> status. Strategies with WR 60-69% get <strong>REDUCED</strong> gates. All others use <strong>STANDARD</strong> gates. Dual-mode execution runs both to compare performance.</p>
+
+        <h4>Integration Points</h4>
+        <ul>
+          <li><strong>Audit Dashboard</strong> &mdash; <code>copy_trader_intel</code> registered in <code>dashboard_generator.py</code> as new data source</li>
+          <li><strong>Systems Manifest</strong> &mdash; registered in <code>hub/data/systems_manifest.json</code></li>
+          <li><strong>Funds Page</strong> &mdash; Copy Traders tab on <a href="https://findtorontoevents.ca/audit/funds.html" style="color:#a855f7">funds.html</a> shows aggregated data</li>
+          <li><strong>Bridge Script</strong> &mdash; <code>generate_dashboard_data.py</code> converts to legacy format for dashboard compatibility</li>
+        </ul>
+
+        <h4>API Endpoints Used</h4>
+        <ul>
+          <li><code>GET https://stats-data.hyperliquid.xyz/Mainnet/leaderboard</code> &mdash; 32K+ trader entries</li>
+          <li><code>POST https://api.hyperliquid.xyz/info</code> &mdash; <code>clearinghouseState</code> for positions, <code>userFills</code> for trade history</li>
+          <li>No API key needed &mdash; fully public, on-chain verifiable data</li>
+        </ul>
+
+        <p style="color:#888; font-size:11px">Last scan: Mar 19, 2026 07:28 AM EST. 50 addresses scanned, 14 qualified, 179 picks generated.</p>
+      </div>
+    </div>
+
     <!-- Update: March 17, 2026 - 20x Portfolio System + Quality Research + 6 New Strategies -->
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="20x-leverage,portfolio,strategies,regime-filter,backtest,quality,dna-mutations,ml,risk-management" data-category="trading" data-types="feature,improvement,milestone">
       <div class="update-date">Mar 17, 2026 (00:15 EST) — LIVE, continuously updated</div>
