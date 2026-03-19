@@ -595,10 +595,16 @@ function fmtDate(dateStr) {
 }
 
 function growth10k(sys) {
+  // Use actual cumulative PnL if available (most accurate)
+  if (sys.total_pnl_pct != null && sys.total_pnl_pct !== 0) {
+    return Math.round(10000 * (1 + sys.total_pnl_pct / 100));
+  }
+  // Fallback: use expectancy * trades (additive, not compound)
   const exp = sys.expectancy || 0;
   const trades = sys.closed_picks || 0;
   if (trades === 0 || exp === 0) return 10000;
-  return Math.round(10000 * Math.pow(1 + exp/100, trades));
+  const additive_return = (exp / 100) * trades;
+  return Math.round(10000 * (1 + Math.min(additive_return, 100)));
 }
 
 // ===== COMPUTE SCORE — synced with audit dashboard computeScore =====
