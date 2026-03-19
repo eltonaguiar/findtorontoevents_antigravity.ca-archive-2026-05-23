@@ -16,7 +16,8 @@ Strategy:
 Output: alpha_engine/data/etherscan_whale_signals.json
 
 Environment:
-  ETHERSCAN_API_KEY  - API key from https://etherscan.io/
+  ETHERSCAN_API_KEY or ETHERSCAN_KEY  - API key from https://etherscan.io/
+  Falls back to Windows User-level env vars via PowerShell.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ import json
 import logging
 import os
 import ssl
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -33,7 +35,41 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+# -- Windows UTF-8 fix --
+if sys.platform == "win32":
+    sys.stdout = open(sys.stdout.fileno(), mode='w', encoding='utf-8', closefd=False, errors='replace')
+    sys.stderr = open(sys.stderr.fileno(), mode='w', encoding='utf-8', closefd=False, errors='replace')
+
 logger = logging.getLogger(__name__)
+
+
+def _get_etherscan_key() -> str:
+    """
+    Load Etherscan API key from environment variables.
+    Checks: ETHERSCAN_API_KEY, ETHERSCAN_KEY (common variants).
+    Falls back to Windows User-level env vars via PowerShell if not in shell env.
+    """
+    key = os.environ.get("ETHERSCAN_API_KEY", "") or os.environ.get("ETHERSCAN_KEY", "")
+    if key:
+        return key
+
+    # On Windows, try reading from User-level registry if not in shell env
+    if sys.platform == "win32":
+        try:
+            import subprocess
+            for name in ("ETHERSCAN_API_KEY", "ETHERSCAN_KEY"):
+                result = subprocess.run(
+                    ["powershell", "-NoProfile", "-Command",
+                     f"[Environment]::GetEnvironmentVariable('{name}', 'User')"],
+                    capture_output=True, text=True, timeout=5
+                )
+                val = result.stdout.strip()
+                if val:
+                    return val
+        except Exception:
+            pass
+
+    return ""
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -93,10 +129,10 @@ class EtherscanWhaleTracker:
     """Track whale wallet activity on Ethereum via Etherscan API."""
 
     def __init__(self, api_key: str = ""):
-        self.api_key = api_key or os.environ.get("ETHERSCAN_API_KEY", "")
+        self.api_key = api_key or _get_etherscan_key()
         self.rate_limit_delay = 0.25  # 4 req/sec (leave margin from 5/sec limit)
         if not self.api_key:
-            logger.warning("No ETHERSCAN_API_KEY set - scanner will return empty results")
+            logger.warning("No ETHERSCAN_API_KEY/ETHERSCAN_KEY set - scanner will return empty results")
 
     def _get(self, params: dict) -> dict:
         """Make authenticated GET request to Etherscan API."""
@@ -353,7 +389,7 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     tracker = EtherscanWhaleTracker()
     if not tracker.api_key:
-        print("Set ETHERSCAN_API_KEY env var. Get free key at https://etherscan.io/register")
+        print("Set ETHERSCAN_API_KEY or ETHERSCAN_KEY env var. Get free key at https://etherscan.io/register")
         exit(1)
 
     print("Scanning whale wallets...")
