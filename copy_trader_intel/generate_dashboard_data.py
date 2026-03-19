@@ -168,6 +168,8 @@ def build_source_portfolio(source_key, picks, trader_profiles):
             "type": ptype,
             "type_label": type_label,
             "entry_date": entry_ts,
+            "take_profit": p.get("take_profit"),
+            "stop_loss": p.get("stop_loss"),
             "clone_source": p.get("clone_source_trader", ""),
             "clone_expected_wr": p.get("clone_expected_wr", None),
         })

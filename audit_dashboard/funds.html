@@ -2140,8 +2140,7 @@ function buildCTTable(tableId, tradeList, sortKey, sortDesc) {
   // Sort the list
   const sorted = [...tradeList].sort((a, b) => {
     let va = a[sortKey], vb = b[sortKey];
-    if (sortKey === 'pnl_pct') { va = parseFloat(va) || 0; vb = parseFloat(vb) || 0; }
-    else if (sortKey === 'entry_price') { va = parseFloat(va) || 0; vb = parseFloat(vb) || 0; }
+    if (sortKey === 'pnl_pct' || sortKey === 'entry_price' || sortKey === 'take_profit' || sortKey === 'stop_loss') { va = parseFloat(va) || 0; vb = parseFloat(vb) || 0; }
     else if (sortKey === 'entry_date') { va = va || ''; vb = vb || ''; }
     else { va = String(va || '').toLowerCase(); vb = String(vb || '').toLowerCase(); }
     if (va < vb) return sortDesc ? 1 : -1;
@@ -2157,6 +2156,8 @@ function buildCTTable(tableId, tradeList, sortKey, sortDesc) {
   h += `<th style="${thStyle}text-align:left;" onclick="sortCTTable('${tableId}','type_label')">Type${arrow('type_label')}</th>`;
   h += `<th style="${thStyle}text-align:left;" onclick="sortCTTable('${tableId}','direction')">Dir${arrow('direction')}</th>`;
   h += `<th style="${thStyle}text-align:right;" onclick="sortCTTable('${tableId}','entry_price')">Entry${arrow('entry_price')}</th>`;
+  h += `<th style="${thStyle}text-align:right;" onclick="sortCTTable('${tableId}','take_profit')">TP${arrow('take_profit')}</th>`;
+  h += `<th style="${thStyle}text-align:right;" onclick="sortCTTable('${tableId}','stop_loss')">SL${arrow('stop_loss')}</th>`;
   h += `<th style="${thStyle}text-align:right;" onclick="sortCTTable('${tableId}','pnl_pct')">PnL%${arrow('pnl_pct')}</th>`;
   h += `<th style="${thStyle}text-align:left;" onclick="sortCTTable('${tableId}','entry_date')">Entry Date (EST)${arrow('entry_date')}</th>`;
   h += `<th style="${thStyle}text-align:left;" onclick="sortCTTable('${tableId}','strategy')">Strategy${arrow('strategy')}</th>`;
@@ -2200,6 +2201,10 @@ function buildCTTable(tableId, tradeList, sortKey, sortDesc) {
     h += '<td style="padding:5px 10px;font-size:11px;">' + typeTag + '</td>';
     h += '<td style="padding:5px 10px;font-size:11px;color:' + (isLong ? 'var(--green)' : 'var(--red)') + ';">' + dir + '</td>';
     h += '<td style="padding:5px 10px;font-size:11px;text-align:right;">' + (t.entry_price || '--') + '</td>';
+    const tpVal = t.take_profit ? (typeof t.take_profit === 'number' ? t.take_profit.toFixed(2) : t.take_profit) : '--';
+    const slVal = t.stop_loss ? (typeof t.stop_loss === 'number' ? t.stop_loss.toFixed(2) : t.stop_loss) : '--';
+    h += '<td style="padding:5px 10px;font-size:10px;text-align:right;color:' + (tpVal !== '--' ? 'var(--green)' : 'var(--text-dim)') + ';">' + tpVal + '</td>';
+    h += '<td style="padding:5px 10px;font-size:10px;text-align:right;color:' + (slVal !== '--' ? 'var(--red)' : 'var(--text-dim)') + ';">' + slVal + '</td>';
     h += '<td style="padding:5px 10px;font-size:11px;text-align:right;font-weight:600;" class="' + pnlClass(tPnl) + '">' + pnlStr + '</td>';
     h += '<td style="padding:5px 10px;font-size:10px;color:var(--text-dim);">' + dateStr + '</td>';
     h += '<td style="padding:5px 10px;font-size:10px;color:var(--text-dim);" title="' + (t.strategy || '') + '">' + stratDisplay + '</td>';
