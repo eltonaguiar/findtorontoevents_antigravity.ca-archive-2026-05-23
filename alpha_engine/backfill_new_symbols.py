@@ -427,7 +427,7 @@ def backtest_volume_spike(candles, symbol):
                 vol_r = volumes[entry_idx] / vol_sma20[entry_idx] if vol_sma20[entry_idx] else 1.0
                 picks.append(_make_pick(
                     "volume_spike_backfill", symbol, entry_price, exit_price,
-                    pnl, "LOST", "LONG", 0.6,
+                    pnl, "LOST", "LONG", 0.75,
                     rsi[entry_idx] if rsi[entry_idx] else 50.0,
                     vol_r, atr[entry_idx],
                     candles[entry_idx]["open_time"], candles[i]["close_time"],
@@ -439,7 +439,7 @@ def backtest_volume_spike(candles, symbol):
                 vol_r = volumes[entry_idx] / vol_sma20[entry_idx] if vol_sma20[entry_idx] else 1.0
                 picks.append(_make_pick(
                     "volume_spike_backfill", symbol, entry_price, exit_price,
-                    pnl, "WON", "LONG", 0.7,
+                    pnl, "WON", "LONG", 0.80,
                     rsi[entry_idx] if rsi[entry_idx] else 50.0,
                     vol_r, atr[entry_idx],
                     candles[entry_idx]["open_time"], candles[i]["close_time"],
