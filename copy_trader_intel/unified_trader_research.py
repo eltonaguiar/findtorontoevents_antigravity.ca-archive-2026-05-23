@@ -49,7 +49,7 @@ ALPHA_DATA.mkdir(exist_ok=True)
 # ---------------------------------------------------------------------------
 
 def run_okx() -> list:
-    """OKX copy trading — existing scraper."""
+    """OKX copy trading - existing scraper."""
     try:
         from okx_scraper import scan_okx_traders, save_okx_results
         profiles, picks = scan_okx_traders(max_traders=10)
@@ -62,7 +62,7 @@ def run_okx() -> list:
 
 
 def run_hyperliquid() -> list:
-    """Hyperliquid — existing scraper."""
+    """Hyperliquid - existing scraper."""
     try:
         from hyperliquid_scraper import run_full_scan
         qualified, picks = run_full_scan()
@@ -74,7 +74,7 @@ def run_hyperliquid() -> list:
 
 
 def run_bitget() -> list:
-    """Bitget — new scraper (web API + HTML fallback)."""
+    """Bitget - new scraper (web API + HTML fallback)."""
     try:
         sys.path.insert(0, str(ROOT / "alpha_engine"))
         from bitget_scraper import scan_bitget_traders
@@ -88,7 +88,7 @@ def run_bitget() -> list:
 
 
 def run_bybit() -> list:
-    """Bybit — new scraper (beehive API)."""
+    """Bybit - new scraper (beehive API)."""
     try:
         sys.path.insert(0, str(ROOT / "alpha_engine"))
         from bybit_scraper import scan_bybit_traders
@@ -102,7 +102,7 @@ def run_bybit() -> list:
 
 
 def run_bingx() -> list:
-    """BingX — new scraper (frontend API + Copin fallback)."""
+    """BingX - new scraper (frontend API + Copin fallback)."""
     try:
         sys.path.insert(0, str(ROOT / "alpha_engine"))
         from bingx_gateio_scrapers import scan_bingx_traders
@@ -116,7 +116,7 @@ def run_bingx() -> list:
 
 
 def run_gateio() -> list:
-    """Gate.io — new scraper (SSR JSON + Copin fallback)."""
+    """Gate.io - new scraper (SSR JSON + Copin fallback)."""
     try:
         sys.path.insert(0, str(ROOT / "alpha_engine"))
         from bingx_gateio_scrapers import scan_gateio_traders
@@ -130,7 +130,7 @@ def run_gateio() -> list:
 
 
 def run_dex_whales() -> list:
-    """DEX whales — Copin.io + dYdX v4 + GMX v2."""
+    """DEX whales - Copin.io + dYdX v4 + GMX v2."""
     try:
         sys.path.insert(0, str(ROOT / "copy_trader_intel"))
         from dex_whale_scrapers import DexWhaleScanner
@@ -270,7 +270,7 @@ def run_all_scrapers(max_workers: int = 5) -> dict:
     now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
 
     print("\n" + "=" * 75)
-    print("  UNIFIED TRADER RESEARCH — FULL SCAN")
+    print("  UNIFIED TRADER RESEARCH - FULL SCAN")
     print(f"  {now_str}")
     print(f"  Platforms: {len(ALL_SCRAPERS)} | Parallel workers: {max_workers}")
     print("=" * 75)
@@ -383,8 +383,8 @@ def escalating_loop():
         return 15 * 60  # Default 15 min
 
     print("\n" + "#" * 75)
-    print("  UNIFIED TRADER RESEARCH — ESCALATING LOOP STARTED")
-    print("  Schedule: 3min (1h) → 5min (1h) → 7min (1h) → +2min/hour")
+    print("  UNIFIED TRADER RESEARCH - ESCALATING LOOP STARTED")
+    print("  Schedule: 3min (1h) -> 5min (1h) -> 7min (1h) -> +2min/hour")
     print(f"  Started: {datetime.now(timezone.utc).strftime('%H:%M:%S UTC')}")
     print("#" * 75 + "\n")
 

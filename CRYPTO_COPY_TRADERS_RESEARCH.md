@@ -14,7 +14,7 @@
 | **Bitget** | ✅ HTML scraping works | Web scraping | ⭐⭐⭐⭐ Great |
 | **Hyperliquid** | ✅ Blockchain-transparent | REST API (POST) | ⭐⭐⭐⭐ Great |
 | **Copin.io** | ✅ Multi-protocol aggregator | Web/API | ⭐⭐⭐ Good aggregator |
-| **Bybit** | ⚠️ Limited | JS-heavy, API requires auth | ⭐⭐ Limited |
+| **Bybit** | ✅ Public (CDN-protected) | REST API (beehive) | ⭐⭐⭐ Good |
 | **Binance** | ❌ Blocked | JS-rendered, no public API found | ⭐ Poor |
 
 **Bottom line:** OKX gives everything — full trade history with timestamps, entry/exit prices, leverage — all via unauthenticated REST API. Use OKX as the primary data source. Bitget HTML scraping works cleanly as secondary source. Hyperliquid has a fully open blockchain-based API.
@@ -448,4 +448,233 @@ def get_hyperliquid_trader_fills(address):
 
 ---
 
-*Research conducted by analyzing live data from OKX API (unauthenticated), Bitget web scraping, and Hyperliquid leaderboard. All trader metrics reflect data at time of research. Past performance does not guarantee future results.*
+*Original research conducted by analyzing live data from OKX API (unauthenticated), Bitget web scraping, and Hyperliquid leaderboard. All trader metrics reflect data at time of research. Past performance does not guarantee future results.*
+
+---
+
+## Part 10: Social & Analytics Platform Reverse-Engineering (Added 2026-03-19)
+
+### Source Assessment Matrix
+
+| Platform | Public Data | Method | Cost | Viability |
+|---|---|---|---|---|
+| **Whale Alert** | Full transfers >$100K | REST API (free tier) | Free (10 req/min) | BEST |
+| **Etherscan** | All ETH txns + token transfers | REST API (free tier) | Free (5 req/sec) | BEST |
+| **Arkham Intelligence** | Labeled entities, portfolios | REST API (free tier) | Free (10 req/min) | BEST |
+| **Twitter/X** | Tweets (trade calls) | API v2 ($100/mo) or twscrape | $0-$100/mo | Medium |
+| **TradingView** | Ideas (JS-rendered) | Playwright scraping | Free but slow | Medium |
+| **CryptoQuant** | On-chain metrics | REST API | $39/mo for Pro | Medium |
+| **Glassnode** | Entity metrics | REST API | $39-$799/mo | Low (expensive) |
+| **Nansen** | Smart money labels | No public API | Enterprise only | Skip |
+| **3Commas** | Bot marketplace | Auth-only API | No public stats | Skip |
+| **Zignaly** | Profit sharing pools | No API | Platform shrinking | Skip |
+| **Shrimpy** | N/A | Shut down | N/A | Dead |
+
+### TOP 3 Implemented: Whale Alert + Etherscan + Arkham
+
+See standalone scanner files:
+- `alpha_engine/whale_alert_scanner.py`
+- `alpha_engine/etherscan_whale_tracker.py`
+- `alpha_engine/arkham_smart_money.py`
+
+---
+
+## Part 11: Whale Alert API — Large Transfer Tracking
+
+**Free tier:** 10 requests/min, no credit card required. Get API key at https://whale-alert.io/
+
+**What it gives you:** Real-time alerts for crypto transfers >$100K between wallets, exchanges, and unknown addresses. The key signal: large transfers FROM exchanges (withdrawals = accumulation) and TO exchanges (deposits = likely selling).
+
+### Whale Alert API Endpoints
+
+```
+GET https://api.whale-alert.io/v1/transactions
+  ?api_key={KEY}
+  &min_value=500000          # Minimum USD value
+  &start={unix_timestamp}    # Start time (max 1h ago on free tier)
+  &cursor={cursor}           # Pagination
+
+GET https://api.whale-alert.io/v1/status
+  ?api_key={KEY}             # Check API status + remaining quota
+```
+
+**Response fields:**
+| Field | Description |
+|---|---|
+| `blockchain` | bitcoin, ethereum, tron, etc. |
+| `symbol` | BTC, ETH, USDT, etc. |
+| `id` | Unique transaction hash |
+| `transaction_type` | `transfer`, `mint`, `burn` |
+| `from.owner` | Source entity name (e.g., "binance", "unknown") |
+| `from.owner_type` | `exchange`, `unknown` |
+| `to.owner` | Destination entity name |
+| `to.owner_type` | `exchange`, `unknown` |
+| `amount` | Amount of tokens transferred |
+| `amount_usd` | USD value at time of transfer |
+| `timestamp` | Unix timestamp |
+
+### Signal Derivation Logic
+
+| Pattern | Signal | Rationale |
+|---|---|---|
+| Exchange -> Unknown (large BTC/ETH) | **Bullish** | Whale withdrawing to cold storage = accumulation |
+| Unknown -> Exchange (large BTC/ETH) | **Bearish** | Whale depositing to sell |
+| Exchange -> Exchange (stablecoins) | **Neutral/Watch** | Rebalancing between venues |
+| Mint (USDT/USDC) | **Bullish** | New stablecoins = fresh buying power |
+| Burn (USDT/USDC) | **Bearish** | Stablecoins redeemed = capital leaving crypto |
+| Unknown -> Unknown (very large) | **Watch** | OTC deal or internal transfer |
+
+---
+
+## Part 12: Etherscan Whale Wallet Tracker — ETH Ecosystem
+
+**Free tier:** 5 calls/sec, 100K calls/day. Get API key at https://etherscan.io/apis
+
+**Strategy:** Track known whale/fund wallets. When they accumulate a token, that is a leading indicator. Key labeled addresses come from Arkham, Etherscan labels, or community-maintained lists.
+
+### Etherscan API Endpoints Used
+
+```
+# Get ETH balance for an address
+GET https://api.etherscan.io/api?module=account&action=balance&address={ADDR}&tag=latest&apikey={KEY}
+
+# Get ERC-20 token transfers for a wallet (last 100)
+GET https://api.etherscan.io/api?module=account&action=tokentx&address={ADDR}&startblock=0&endblock=99999999&sort=desc&page=1&offset=100&apikey={KEY}
+
+# Get normal ETH transactions
+GET https://api.etherscan.io/api?module=account&action=txlist&address={ADDR}&startblock=0&endblock=99999999&sort=desc&page=1&offset=50&apikey={KEY}
+```
+
+### Known Whale/Fund Addresses (Public Labels)
+
+| Entity | Address | Type |
+|---|---|---|
+| Justin Sun | `0x176F3DAb24a159341c0509bB36B833E7fdd0a132` | Individual whale |
+| Vitalik Buterin | `0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045` | Ethereum founder |
+| Wintermute | `0x0000006daea1723962647b7e189d311d757Fb793` | Market maker |
+| Jump Trading | `0x9507c04B10486547584C37bCBd931B2a4FeE9A41` | Market maker |
+| Paradigm | `0xcDbE43Ab7eFB23D9A3f4fB76b474E7e1E19ee00C` | VC fund |
+| Binance Hot | `0x28C6c06298d514Db089934071355E5743bf21d60` | Exchange hot wallet |
+| Coinbase Hot | `0x71660c4005BA85c37ccec55d0C4493E66Fe775d3` | Exchange hot wallet |
+
+---
+
+## Part 13: Arkham Intelligence — Labeled Smart Money Tracking
+
+**Free tier:** 10 req/min, basic entity data, transfer alerts. Sign up at https://platform.arkhamintelligence.com/
+
+**What makes Arkham special:** They label 300K+ addresses with real entity names (funds, protocols, individuals). You can search "what is Paradigm buying" and get actual answers.
+
+### Arkham API Endpoints
+
+```
+# Search for an entity
+GET https://api.arkhamintelligence.com/intelligence/entity/search?query=paradigm
+  Headers: API-Key: {KEY}
+
+# Get entity portfolio
+GET https://api.arkhamintelligence.com/intelligence/address/{ADDRESS}/portfolio
+  Headers: API-Key: {KEY}
+
+# Get transfers for an entity
+GET https://api.arkhamintelligence.com/intelligence/transfers?address={ADDRESS}&limit=50
+  Headers: API-Key: {KEY}
+
+# Get token page (aggregated holder data)
+GET https://api.arkhamintelligence.com/intelligence/token/{CONTRACT_ADDRESS}
+  Headers: API-Key: {KEY}
+```
+
+### Smart Money Entities to Track
+- paradigm, a16z, jump-trading, wintermute, galaxy-digital
+- pantera-capital, dragonfly-capital, polychain-capital, multicoin-capital
+
+---
+
+## Part 14: Twitter/X Crypto Trader Tracking (Supplementary)
+
+**Access methods (ranked by reliability):**
+
+1. **twscrape** (Python library, free): Requires burner Twitter accounts for authentication, but scrapes without official API. Install: `pip install twscrape`. Works as of early 2025 but X actively fights it.
+
+2. **Twitter API v2 Basic ($100/month):** 10K tweet reads/month. Endpoint: `GET https://api.twitter.com/2/tweets/search/recent?query=...`. Useful queries:
+   - `"$BTC long" OR "$BTC short" OR "entry:" (has:media OR has:links)` — trade calls
+   - `from:CryptoCred OR from:HsakaTrades OR from:EmperorBTC` — specific traders
+
+3. **Social aggregators (free, indirect):**
+   - **LunarCrush** (already integrated): Galaxy Score, social volume, influencer tracking
+   - **Santiment** free tier: Social volume metrics, trending words
+
+**Known high-signal Twitter accounts (community consensus):**
+- @CryptoCred — Technical analysis educator, verifiable calls
+- @HsakaTrades — SFP/structure trader (basis for our swing_failure_pattern strategy)
+- @EmperorBTC — Education + calls
+- @inversebrah — Contrarian sentiment indicator
+- @GCRClassic — Macro + alt rotation calls
+- @Pentosh1 — HTF structure (basis for our pentoshi_htf_structure strategy)
+
+**Trade call regex pattern:**
+```
+TRADE_CALL_REGEX = r'\$?(BTC|ETH|SOL|[A-Z]{3,5})\s*(long|short|buy|sell)\s*(?:@|entry:?\s*)\$?([\d,.]+)'
+```
+
+---
+
+## Part 15: TradingView Idea Scraping (Supplementary)
+
+**No public API.** Requires browser automation (Playwright/Selenium).
+
+**Undocumented widget endpoint (limited but works):**
+```
+GET https://www.tradingview.com/ideas-widget/?locale=en&sort=recent&stream=BTCUSD
+```
+Returns HTML fragments with idea titles, authors, timestamps, and direction (long/short badges). Parseable with BeautifulSoup but rate-limited.
+
+**Verdict:** Too slow and fragile for production. Copy-trader APIs (OKX, Bitget) give exact trade data instead of subjective "ideas."
+
+---
+
+## Part 16: CryptoQuant / Glassnode (Supplementary)
+
+**CryptoQuant Quicktake feed** (public, scrapeable):
+```
+GET https://cryptoquant.com/quicktake
+```
+Contains analyst posts about whale movements, exchange flows, miner behavior.
+
+**Glassnode free tier** (very limited):
+```
+GET https://api.glassnode.com/v1/metrics/market/price_usd_close?a=BTC&i=24h&api_key={KEY}
+```
+
+**Better free alternatives already in the codebase:**
+- `blockchain.info/charts/` — hash rate, difficulty, TX volume (used by `onchain_strategies.py`)
+- `api.alternative.me/fng/` — Fear & Greed index (used by `onchain_strategies.py`)
+- Binance public API — funding rates, open interest
+
+These are already integrated into the Alpha Engine. Paid CryptoQuant/Glassnode tiers add entity-level tracking that Etherscan + Arkham cover for free.
+
+---
+
+## Appendix: Updated Quick Reference Links
+
+| Resource | URL | Cost |
+|---|---|---|
+| OKX Copy Trading API | https://www.okx.com/api/v5/copytrading/public-lead-traders | Free |
+| Bitget Copy Trading | https://www.bitget.com/copy-trading/futures | Free (scrape) |
+| Hyperliquid API | https://api.hyperliquid.xyz/info | Free |
+| Copin.io Explorer | https://app.copin.io/explorer | Free |
+| Whale Alert API | https://whale-alert.io/ | Free (10 req/min) |
+| Etherscan API | https://etherscan.io/apis | Free (5 req/sec) |
+| Arkham Intelligence | https://platform.arkhamintelligence.com/ | Free tier |
+| Arkham API Docs | https://docs.arkhamintelligence.com/ | Free tier |
+| Twitter API v2 | https://developer.twitter.com/en/docs | $100/mo (Basic) |
+| twscrape (Python) | https://github.com/vladkens/twscrape | Free (fragile) |
+| TradingView Ideas | https://www.tradingview.com/ideas/ | Free (JS scraping) |
+| CryptoQuant | https://cryptoquant.com/ | $39/mo Pro |
+| Glassnode | https://glassnode.com/ | $39-$799/mo |
+| LunarCrush (existing) | https://lunarcrush.com/ | Free tier |
+
+---
+
+*Updated 2026-03-19 with social/analytics platform research. Top 3 actionable sources: Whale Alert (free API, real-time whale transfers), Etherscan (free API, ETH whale wallet tracking), Arkham Intelligence (free tier, labeled smart money). Past performance does not guarantee future results.*

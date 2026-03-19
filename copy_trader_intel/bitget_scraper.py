@@ -6,41 +6,130 @@ Scrapes the Bitget copy trading leaderboard for top traders,
 fetches their current open positions, and converts them into
 active_picks.json compatible format.
 
-NO API KEY NEEDED — Bitget copy trading API is public.
+IMPORTANT: Unlike OKX, ALL Bitget copy trading API endpoints are PRIVATE
+(require API key + HMAC-SHA256 signature). There is NO public copy trading
+API on Bitget.
 
-Endpoints:
-  - Leaderboard: GET /api/mix/v1/trace/topTraders
-  - Trader detail: GET /api/mix/v1/trace/traderDetail
-  - Current positions: GET /api/mix/v1/trace/currentTrack
-  - Profit history: GET /api/mix/v1/trace/profitDateList
+Two access methods:
+  A) Authenticated REST API (preferred if API key available)
+  B) Web scraping the leaderboard HTML pages (fallback, no auth needed)
 
-API Failover: 3+ mirrors.
-Rate limit: 500ms between calls.
+=== Authenticated API Endpoints (v1 -- all require HMAC auth) ===
+
+  Leaderboard:
+    GET /api/mix/v1/trace/traderList
+      params: sortRule (composite|roi|totalPL|aum), sortFlag (asc|desc),
+              pageSize (max 20), pageNo, traderUid, traderNickName,
+              fullStatus (full|all), languageType (en-US)
+      response.data[]: traderUid, traderNickName, roi, totalpl, winRate,
+                       followCount, maxFollowCount, copyTradeDays,
+                       dailyProfit, profitRate24h, followerTotalProfit,
+                       lastTradeTime
+
+  Trader Detail:
+    GET /api/mix/v1/trace/traderDetail
+      response.data: roi, tradingOrders, accFollowers, totalpl, gainNum,
+                     lossNum, winRate, totalEquity, lastWeekRoi, lastMonthRoi
+
+  Trader Current Positions:
+    POST /api/mix/v1/trace/report/order/currentList
+      body: { traderId, symbol (opt), pageNo, pageSize (max 20) }
+      response.data[]: trackingNo, symbol, holdSide, leverage, openPrice,
+                       openTime, openAmount, followerNum, takeProfitPrice,
+                       stopLossPrice, marginAmount
+
+  Trader History Orders:
+    POST /api/mix/v1/trace/report/order/historyList
+      body: { traderId, symbol (opt), pageNo, pageSize (max 20) }
+      response.data[]: trackingNo, symbol, holdSide, leverage, openPrice,
+                       closePrice, openTime, closeTime, marginAmount,
+                       followerNum, achievedProfits, profitRate, netProfit
+
+  Trader Open Orders (v1):
+    GET /api/mix/v1/trace/currentTrack
+      params: symbol, productType, pageSize, pageNo
+      response.data[]: trackingNo, symbol, holdSide, openLeverage,
+                       openAvgPrice, openTime, stopProfitPrice, stopLossPrice
+
+  Trader History (v1):
+    GET /api/mix/v1/trace/historyTrack
+      params: startTime, endTime, pageSize, pageNo
+      response.data[]: trackingNo, symbol, holdSide, openAvgPrice,
+                       closeAvgPrice, achievedProfits, profitRate, netProfit
+
+=== Authenticated API Endpoints (v2 -- all require HMAC auth) ===
+
+  Current Tracking:
+    GET /api/v2/copy/mix-trader/order-current-track
+      params: symbol (e.g. BTCUSDT), productType (usdt-futures), limit (max 20)
+
+  History Tracking:
+    GET /api/v2/copy/mix-trader/order-history-track
+      params: productType (USDT-FUTURES), symbol, startTime, endTime,
+              order (desc), limit (max 20)
+
+  Tracking Summary:
+    GET /api/v2/copy/mix-trader/order-total-detail
+
+  Profit History:
+    GET /api/v2/copy/mix-trader/profit-history-summarys
+
+=== Web Scraping (no auth, fallback) ===
+
+  Leaderboard page: https://www.bitget.com/copy-trading/leaderboard-ranking/futures-roi
+  Trader profile:   https://www.bitget.com/copy-trading/trader/{PROFILE_ID}/futures
+
+=== Auth Headers Required (for REST API) ===
+  ACCESS-KEY: your API key
+  ACCESS-SIGN: Base64(HMAC-SHA256(timestamp + method + path + body, secret))
+  ACCESS-TIMESTAMP: UTC epoch seconds as string
+  ACCESS-PASSPHRASE: your passphrase
+
+API Failover: 3+ mirrors (api.bitget.com, capi.bitget.com, open-api.bitget.com).
+Rate limit: 500ms between calls. Leaderboard: 10 req/sec; History: 5 req/sec.
+
+Known top performers from research (CRYPTO_COPY_TRADERS_RESEARCH.md):
+  - hale (@hale, profile b1b5467f8bb73f53ac97): 1605 days, 750/750 MAX, 15.5% DD
+  - Bg-ATM (@BGUSER-D3ZSGEF5, profile b0bd4a7e86bb3956a49c): 90.3% WR, 14.7% DD
+  - ICHIZENCapital (@ICHIZENCapital): +4,302% ROI, 21.6% DD
 """
 
+import base64
+import hashlib
+import hmac
 import json
+import os
+import re
 import time
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 import requests
 
-# ── API Mirrors (failover chain) ──
+# -- API Mirrors (failover chain per project rules) --
 BITGET_API_MIRRORS = [
     "https://api.bitget.com",
     "https://capi.bitget.com",
     "https://open-api.bitget.com",
 ]
 
-# Endpoints
-LEADERBOARD_PATH = "/api/v2/copy/mix-trader/traders"
-TRADER_DETAIL_PATH = "/api/v2/copy/mix-trader/trader-detail"
-CURRENT_POSITIONS_PATH = "/api/v2/copy/mix-trader/current-track-list"
-PROFIT_HISTORY_PATH = "/api/v2/copy/mix-trader/profit-history-summarys"
-# Fallback v1 endpoints
-LEADERBOARD_PATH_V1 = "/api/mix/v1/trace/topTraders"
-TRADER_DETAIL_V1 = "/api/mix/v1/trace/traderDetail"
-POSITIONS_V1 = "/api/mix/v1/trace/currentTrack"
+# -- v1 Authenticated Endpoints --
+V1_LEADERBOARD = "/api/mix/v1/trace/traderList"
+V1_TRADER_DETAIL = "/api/mix/v1/trace/traderDetail"
+V1_CURRENT_TRACK = "/api/mix/v1/trace/currentTrack"
+V1_HISTORY_TRACK = "/api/mix/v1/trace/historyTrack"
+V1_REPORT_CURRENT = "/api/mix/v1/trace/report/order/currentList"
+V1_REPORT_HISTORY = "/api/mix/v1/trace/report/order/historyList"
+
+# -- v2 Authenticated Endpoints --
+V2_CURRENT_TRACK = "/api/v2/copy/mix-trader/order-current-track"
+V2_HISTORY_TRACK = "/api/v2/copy/mix-trader/order-history-track"
+V2_TOTAL_DETAIL = "/api/v2/copy/mix-trader/order-total-detail"
+V2_PROFIT_SUMMARY = "/api/v2/copy/mix-trader/profit-history-summarys"
+
+# -- Web Scraping URLs --
+WEB_LEADERBOARD = "https://www.bitget.com/copy-trading/leaderboard-ranking/futures-roi"
+WEB_PROFILE_BASE = "https://www.bitget.com/copy-trading/trader"
 
 DATA_DIR = Path(__file__).parent / "data"
 DATA_DIR.mkdir(exist_ok=True)
@@ -48,33 +137,142 @@ DATA_DIR.mkdir(exist_ok=True)
 RATE_LIMIT_SEC = 0.5
 
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                  "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
     "Accept": "application/json",
     "Accept-Language": "en-US,en;q=0.9",
     "Content-Type": "application/json",
 }
 
-# Seed traders (known top performers from Bitget leaderboard)
+# Known top traders from CRYPTO_COPY_TRADERS_RESEARCH.md (verified profiles)
 SEED_TRADERS = [
-    {"traderUid": "8247539523", "nickName": "CryptoKing_BG", "note": "High ROI futures trader"},
-    {"traderUid": "7632145890", "nickName": "BullWhale_Pro", "note": "Top 10 leaderboard"},
-    {"traderUid": "9015672341", "nickName": "SwingMaster_X", "note": "60%+ WR swing trader"},
+    {
+        "traderUid": "b1b5467f8bb73f53ac97",
+        "nickName": "hale",
+        "handle": "@hale",
+        "note": "1605 days, 750/750 MAX copiers, 15.5% DD, 57.1% WR",
+        "roi_30d": 0.6104,
+        "win_rate": 0.571,
+        "follower_count": 750,
+        "max_followers": 750,
+    },
+    {
+        "traderUid": "b0bd4a7e86bb3956a49c",
+        "nickName": "Bg-ATM",
+        "handle": "@BGUSER-D3ZSGEF5",
+        "note": "90.3% WR, 14.7% DD, BTCUSDT only",
+        "roi_30d": 0.5748,
+        "win_rate": 0.903,
+        "follower_count": 450,
+        "max_followers": 500,
+    },
+    {
+        "traderUid": "",
+        "nickName": "ICHIZENCapital",
+        "handle": "@ICHIZENCapital",
+        "note": "+4,302% ROI, 21.6% DD, low DD standout",
+        "roi_30d": 43.02,
+        "win_rate": 0.346,
+        "follower_count": 0,
+        "max_followers": 600,
+    },
+    {
+        "traderUid": "",
+        "nickName": "WIN-2026",
+        "handle": "@BGUSER-X15KWVSN",
+        "note": "+19,396% 30D ROI, 70.6% DD, ETHUSDT/BTCUSDT",
+        "roi_30d": 193.96,
+        "win_rate": 0.895,
+        "follower_count": 354,
+        "max_followers": 500,
+    },
+    {
+        "traderUid": "",
+        "nickName": "Rich",
+        "handle": "@BGUSER-9G3FB5CG",
+        "note": "+64.69% 30D ROI, 100% WR, BTCUSDT/ETHUSD",
+        "roi_30d": 0.6469,
+        "win_rate": 1.0,
+        "follower_count": 373,
+        "max_followers": 500,
+    },
 ]
 
 
-def bitget_get(path: str, params: dict = None, retries: int = 3) -> dict:
-    """GET request to Bitget API with mirror failover."""
+# ======================================================================
+# HMAC Authentication (required for ALL Bitget copy trading endpoints)
+# ======================================================================
+
+def _get_api_credentials():
+    """
+    Load Bitget API credentials from environment variables.
+    Required: BITGET_API_KEY, BITGET_API_SECRET, BITGET_API_PASSPHRASE
+    """
+    key = os.environ.get("BITGET_API_KEY", "")
+    secret = os.environ.get("BITGET_API_SECRET", "")
+    passphrase = os.environ.get("BITGET_API_PASSPHRASE", "")
+    return key, secret, passphrase
+
+
+def _has_api_credentials():
+    """Check if Bitget API credentials are configured."""
+    key, secret, passphrase = _get_api_credentials()
+    return bool(key and secret and passphrase)
+
+
+def _sign_request(timestamp: str, method: str, path: str, body: str = "") -> str:
+    """
+    Generate HMAC-SHA256 signature for Bitget API.
+    sign = Base64(HMAC-SHA256(timestamp + method + requestPath + body, secretKey))
+    """
+    _, secret, _ = _get_api_credentials()
+    message = timestamp + method.upper() + path + body
+    mac = hmac.new(
+        secret.encode("utf-8"),
+        message.encode("utf-8"),
+        hashlib.sha256,
+    )
+    return base64.b64encode(mac.digest()).decode("utf-8")
+
+
+def _auth_headers(method: str, path: str, body: str = "") -> dict:
+    """Build authenticated request headers."""
+    key, _, passphrase = _get_api_credentials()
+    timestamp = str(int(time.time()))
+    sign = _sign_request(timestamp, method, path, body)
+    return {
+        **HEADERS,
+        "ACCESS-KEY": key,
+        "ACCESS-SIGN": sign,
+        "ACCESS-TIMESTAMP": timestamp,
+        "ACCESS-PASSPHRASE": passphrase,
+    }
+
+
+# ======================================================================
+# API Request Helpers (with mirror failover)
+# ======================================================================
+
+def bitget_auth_get(path: str, params: dict = None, retries: int = 3) -> dict:
+    """Authenticated GET request with mirror failover."""
+    if not _has_api_credentials():
+        return {}
+
+    query = ""
+    if params:
+        query = "?" + "&".join(f"{k}={v}" for k, v in sorted(params.items()))
+    full_path = path + query
+
     for mirror in BITGET_API_MIRRORS:
-        url = f"{mirror}{path}"
+        url = f"{mirror}{full_path}"
+        hdrs = _auth_headers("GET", full_path)
         for attempt in range(retries):
             try:
-                resp = requests.get(url, params=params, headers=HEADERS, timeout=15)
+                resp = requests.get(url, headers=hdrs, timeout=15)
                 if resp.status_code == 200:
                     data = resp.json()
                     if data.get("code") == "00000" or data.get("data"):
                         return data
-                    if isinstance(data, list):
-                        return {"data": data, "code": "00000"}
                 elif resp.status_code == 429:
                     time.sleep(2)
                     continue
@@ -84,17 +282,24 @@ def bitget_get(path: str, params: dict = None, retries: int = 3) -> dict:
                 if attempt < retries - 1:
                     time.sleep(1)
                 continue
-    print(f"  [WARN] All Bitget mirrors failed for {path}")
     return {}
 
 
-def bitget_post(path: str, body: dict = None, retries: int = 3) -> dict:
-    """POST request to Bitget API with mirror failover."""
+def bitget_auth_post(path: str, body: dict = None, retries: int = 3) -> dict:
+    """Authenticated POST request with mirror failover."""
+    if not _has_api_credentials():
+        return {}
+
+    body_str = json.dumps(body) if body else ""
+
     for mirror in BITGET_API_MIRRORS:
         url = f"{mirror}{path}"
+        hdrs = _auth_headers("POST", path, body_str)
         for attempt in range(retries):
             try:
-                resp = requests.post(url, json=body or {}, headers=HEADERS, timeout=15)
+                resp = requests.post(
+                    url, data=body_str, headers=hdrs, timeout=15
+                )
                 if resp.status_code == 200:
                     data = resp.json()
                     if data.get("code") == "00000" or data.get("data"):
@@ -108,165 +313,367 @@ def bitget_post(path: str, body: dict = None, retries: int = 3) -> dict:
                 if attempt < retries - 1:
                     time.sleep(1)
                 continue
-    print(f"  [WARN] All Bitget mirrors failed for POST {path}")
     return {}
 
 
-def fetch_leaderboard(max_traders: int = 30) -> list:
-    """Fetch top traders from Bitget copy trading leaderboard."""
-    print("  Fetching Bitget leaderboard...")
-
-    # Try v2 API first
-    data = bitget_get(LEADERBOARD_PATH, params={
-        "pageSize": str(max_traders),
-        "pageNo": "1",
-    })
-
-    traders = []
-    raw = data.get("data", {})
-    if isinstance(raw, dict):
-        traders = raw.get("traderList", raw.get("list", []))
-    elif isinstance(raw, list):
-        traders = raw
-
-    # Fallback to v1 if v2 empty
-    if not traders:
-        data = bitget_get(LEADERBOARD_PATH_V1, params={
-            "pageSize": str(max_traders),
-            "pageNo": "1",
-        })
-        raw = data.get("data", {})
-        if isinstance(raw, dict):
-            traders = raw.get("list", [])
-        elif isinstance(raw, list):
-            traders = raw
-
-    if not traders:
-        print("  [WARN] Leaderboard returned no data, using seed traders")
-        return SEED_TRADERS
-
-    print(f"  Found {len(traders)} traders on leaderboard")
-
-    # Sort by totalPnl or winRate
-    for t in traders:
+def bitget_web_get(url: str, retries: int = 3) -> str:
+    """Unauthenticated GET for web scraping, returns HTML text."""
+    web_headers = {
+        "User-Agent": HEADERS["User-Agent"],
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
+    }
+    for attempt in range(retries):
         try:
-            t["_sort_pnl"] = float(t.get("totalPnl", t.get("profit", 0)))
-        except (ValueError, TypeError):
-            t["_sort_pnl"] = 0
+            resp = requests.get(url, headers=web_headers, timeout=20)
+            if resp.status_code == 200:
+                return resp.text
+            elif resp.status_code == 429:
+                time.sleep(3)
+                continue
+        except requests.exceptions.RequestException:
+            if attempt < retries - 1:
+                time.sleep(1)
+            continue
+    return ""
 
-    traders.sort(key=lambda x: x["_sort_pnl"], reverse=True)
-    return traders[:max_traders]
+
+# ======================================================================
+# Method A: Authenticated API Access
+# ======================================================================
+
+def fetch_leaderboard_api(max_traders: int = 20) -> list:
+    """
+    Fetch top traders via authenticated API.
+    GET /api/mix/v1/trace/traderList
+    Requires: BITGET_API_KEY, BITGET_API_SECRET, BITGET_API_PASSPHRASE
+    """
+    print("  [API] Fetching Bitget leaderboard via authenticated API...")
+
+    all_traders = []
+
+    # Fetch by ROI (top performers)
+    for sort_rule in ["roi", "totalPL", "composite"]:
+        data = bitget_auth_get(V1_LEADERBOARD, params={
+            "sortRule": sort_rule,
+            "sortFlag": "desc",
+            "pageSize": "20",
+            "pageNo": "1",
+            "languageType": "en-US",
+        })
+        traders = data.get("data", [])
+        if isinstance(traders, dict):
+            traders = traders.get("list", traders.get("traderList", []))
+        if traders:
+            print(f"    sortRule={sort_rule}: {len(traders)} traders")
+            all_traders.extend(traders)
+        time.sleep(RATE_LIMIT_SEC)
+
+    # Deduplicate by traderUid
+    seen = set()
+    unique = []
+    for t in all_traders:
+        uid = t.get("traderUid", "")
+        if uid and uid not in seen:
+            seen.add(uid)
+            unique.append(t)
+
+    print(f"  [API] Total unique traders: {len(unique)}")
+    return unique[:max_traders]
 
 
-def fetch_trader_detail(trader_uid: str) -> dict:
-    """Fetch detailed profile for a specific trader."""
-    data = bitget_get(TRADER_DETAIL_PATH, params={"traderId": trader_uid})
-    if not data:
-        data = bitget_get(TRADER_DETAIL_V1, params={"traderUid": trader_uid})
+def fetch_trader_detail_api(trader_uid: str) -> dict:
+    """
+    Fetch detailed profile for a specific trader.
+    GET /api/mix/v1/trace/traderDetail
+    Response: roi, tradingOrders, accFollowers, totalpl, gainNum, lossNum,
+              winRate, totalEquity, lastWeekRoi, lastMonthRoi
+    """
+    data = bitget_auth_get(V1_TRADER_DETAIL, params={"traderUid": trader_uid})
     return data.get("data", {})
 
 
-def fetch_positions(trader_uid: str) -> list:
-    """Fetch a trader's current open positions."""
-    data = bitget_get(CURRENT_POSITIONS_PATH, params={
+def fetch_positions_api(trader_uid: str) -> list:
+    """
+    Fetch a trader's current open positions via authenticated API.
+    POST /api/mix/v1/trace/report/order/currentList
+    body: { traderId, pageNo, pageSize }
+    Response[]: trackingNo, symbol, holdSide, leverage, openPrice, openTime,
+                openAmount, followerNum, takeProfitPrice, stopLossPrice
+    """
+    data = bitget_auth_post(V1_REPORT_CURRENT, body={
         "traderId": trader_uid,
-        "pageSize": "50",
         "pageNo": "1",
+        "pageSize": "20",
     })
     raw = data.get("data", {})
     if isinstance(raw, dict):
-        return raw.get("list", raw.get("trackList", []))
-    if isinstance(raw, list):
-        return raw
-
-    # Fallback v1
-    data = bitget_get(POSITIONS_V1, params={"traderUid": trader_uid, "pageSize": "50"})
-    raw = data.get("data", {})
-    if isinstance(raw, dict):
-        return raw.get("list", [])
+        return raw.get("list", raw.get("orderList", []))
     if isinstance(raw, list):
         return raw
     return []
 
 
-def fetch_profit_history(trader_uid: str) -> list:
-    """Fetch profit history for win rate calculation."""
-    data = bitget_get(PROFIT_HISTORY_PATH, params={
+def fetch_history_api(trader_uid: str) -> list:
+    """
+    Fetch a trader's historical trades via authenticated API.
+    POST /api/mix/v1/trace/report/order/historyList
+    body: { traderId, pageNo, pageSize }
+    Response[]: trackingNo, symbol, holdSide, leverage, openPrice, closePrice,
+                openTime, closeTime, achievedProfits, profitRate, netProfit
+    """
+    data = bitget_auth_post(V1_REPORT_HISTORY, body={
         "traderId": trader_uid,
-        "pageSize": "50",
+        "pageNo": "1",
+        "pageSize": "20",
     })
     raw = data.get("data", {})
     if isinstance(raw, dict):
-        return raw.get("list", [])
+        return raw.get("list", raw.get("orderList", []))
     if isinstance(raw, list):
         return raw
     return []
 
 
-def calculate_stats(detail: dict, profit_history: list) -> dict:
-    """Calculate trader stats from detail + profit history."""
-    try:
-        win_rate = float(detail.get("winRate", detail.get("winRatio", 0)))
-        if win_rate > 1:
-            win_rate = win_rate / 100.0  # Convert percentage to decimal
-    except (ValueError, TypeError):
-        win_rate = 0
+# ======================================================================
+# Method B: Web Scraping (no auth needed, parses HTML)
+# ======================================================================
 
-    try:
-        total_pnl = float(detail.get("totalPnl", detail.get("profit", 0)))
-    except (ValueError, TypeError):
-        total_pnl = 0
+def _parse_leaderboard_html(html: str) -> list:
+    """
+    Parse Bitget leaderboard HTML for trader data.
+    Falls back to regex parsing if BeautifulSoup unavailable.
+    The leaderboard page at /copy-trading/leaderboard-ranking/futures-roi
+    contains trader cards with ROI, profit, win rate, follower count.
 
-    try:
-        total_trades = int(detail.get("totalOrder", detail.get("tradeCount", 0)))
-    except (ValueError, TypeError):
-        total_trades = 0
+    Note: Bitget's leaderboard is heavily JS-rendered (React/Next.js SPA).
+    Simple HTML scraping may return an empty shell. If so, the scraper
+    falls back to seed traders from research data.
+    """
+    traders = []
 
+    # Try BeautifulSoup first
     try:
-        roi = float(detail.get("roi", detail.get("yieldRate", 0)))
-    except (ValueError, TypeError):
-        roi = 0
+        from bs4 import BeautifulSoup
+        soup = BeautifulSoup(html, "html.parser")
 
+        # Look for __NEXT_DATA__ JSON embedded in page (Next.js SSR)
+        next_data_tag = soup.find("script", id="__NEXT_DATA__")
+        if next_data_tag and next_data_tag.string:
+            try:
+                next_data = json.loads(next_data_tag.string)
+                # Navigate the Next.js props structure
+                page_props = next_data.get("props", {}).get("pageProps", {})
+                trader_list = (
+                    page_props.get("traderList", [])
+                    or page_props.get("data", {}).get("list", [])
+                    or page_props.get("list", [])
+                )
+                if trader_list:
+                    print(f"    Parsed {len(trader_list)} traders from __NEXT_DATA__")
+                    return trader_list
+            except (json.JSONDecodeError, KeyError):
+                pass
+
+        # Look for embedded JSON in script tags
+        for script in soup.find_all("script"):
+            text = script.string or ""
+            if "traderList" in text or "traderUid" in text:
+                match = re.search(r'traderList["\s:]+(\[.*?\])', text, re.DOTALL)
+                if match:
+                    try:
+                        traders = json.loads(match.group(1))
+                        if traders:
+                            print(f"    Parsed {len(traders)} from embedded JSON")
+                            return traders
+                    except json.JSONDecodeError:
+                        pass
+
+    except ImportError:
+        pass  # BeautifulSoup not available
+
+    # Regex fallback: try to find any JSON-like trader data
+    uid_matches = re.findall(r'"traderUid"\s*:\s*"([a-f0-9]+)"', html)
+    if uid_matches:
+        print(f"    Found {len(uid_matches)} trader UIDs via regex")
+        for uid in uid_matches[:20]:
+            traders.append({"traderUid": uid, "nickName": f"bg_{uid[:8]}"})
+
+    return traders
+
+
+def _parse_trader_profile_html(html: str) -> dict:
+    """
+    Parse a Bitget trader profile page for stats and current positions.
+    Profile URL: /copy-trading/trader/{PROFILE_ID}/futures
+    """
+    result = {"stats": {}, "positions": []}
+
+    # Try __NEXT_DATA__ first
     try:
-        follower_count = int(detail.get("followerCount", detail.get("copyTraderNum", 0)))
-    except (ValueError, TypeError):
-        follower_count = 0
+        from bs4 import BeautifulSoup
+        soup = BeautifulSoup(html, "html.parser")
+        next_data_tag = soup.find("script", id="__NEXT_DATA__")
+        if next_data_tag and next_data_tag.string:
+            try:
+                next_data = json.loads(next_data_tag.string)
+                page_props = next_data.get("props", {}).get("pageProps", {})
+                trader_info = page_props.get("traderInfo", page_props.get("data", {}))
+                if trader_info:
+                    result["stats"] = trader_info
+                    positions = (
+                        trader_info.get("currentOrders", [])
+                        or trader_info.get("positions", [])
+                        or page_props.get("currentOrders", [])
+                    )
+                    result["positions"] = positions or []
+                    return result
+            except (json.JSONDecodeError, KeyError):
+                pass
+    except ImportError:
+        pass
 
-    # Profit factor from history
+    # Regex fallbacks for key stats
+    def _extract_pct(pattern, text):
+        m = re.search(pattern, text)
+        if m:
+            try:
+                return float(m.group(1).replace(",", ""))
+            except ValueError:
+                return 0
+        return 0
+
+    result["stats"]["roi"] = _extract_pct(r'ROI[^>]*>([+\-]?[\d,.]+)%', html)
+    result["stats"]["winRate"] = _extract_pct(r'Win\s*Rate[^>]*>([\d,.]+)%', html)
+
+    return result
+
+
+def fetch_leaderboard_web() -> list:
+    """Scrape Bitget leaderboard via web HTML."""
+    print("  [WEB] Scraping Bitget leaderboard page...")
+
+    html = bitget_web_get(WEB_LEADERBOARD)
+    if not html:
+        print("  [WEB] Failed to fetch leaderboard page")
+        return []
+
+    traders = _parse_leaderboard_html(html)
+    if traders:
+        print(f"  [WEB] Parsed {len(traders)} traders from HTML")
+    else:
+        print("  [WEB] Page is JS-rendered (SPA), HTML parsing returned 0 traders")
+        print("  [WEB] Note: Bitget uses React SPA -- requires Playwright/Selenium")
+        print("         for full rendering. Falling back to seed traders.")
+
+    return traders
+
+
+def fetch_trader_profile_web(profile_id: str) -> dict:
+    """Scrape individual trader profile page."""
+    url = f"{WEB_PROFILE_BASE}/{profile_id}/futures"
+    html = bitget_web_get(url)
+    if not html:
+        return {"stats": {}, "positions": []}
+    return _parse_trader_profile_html(html)
+
+
+# ======================================================================
+# Stats & Conversion (shared by both methods)
+# ======================================================================
+
+def calculate_stats(detail: dict, history: list = None) -> dict:
+    """Calculate trader stats from detail dict and optional trade history."""
+    def _float(val, default=0):
+        try:
+            return float(val)
+        except (ValueError, TypeError):
+            return default
+
+    def _int(val, default=0):
+        try:
+            return int(val)
+        except (ValueError, TypeError):
+            return default
+
+    win_rate = _float(detail.get("winRate", detail.get("winRatio",
+                      detail.get("win_rate", 0))))
+    # Bitget may return win rate as percentage (e.g., 57.1) or decimal (0.571)
+    if win_rate > 1:
+        win_rate = win_rate / 100.0
+
+    roi = _float(detail.get("roi", detail.get("yieldRate",
+                 detail.get("roi_30d", 0))))
+    # Same for ROI -- may be percentage or decimal
+    if abs(roi) > 100:
+        roi = roi / 100.0
+
+    total_pnl = _float(detail.get("totalpl", detail.get("totalPnl",
+                       detail.get("profit", 0))))
+    total_trades = _int(detail.get("tradingOrders", detail.get("totalOrder",
+                        detail.get("tradeCount", 0))))
+    follower_count = _int(detail.get("followCount", detail.get("followerCount",
+                          detail.get("copyTraderNum",
+                          detail.get("follower_count", 0)))))
+    max_dd = _float(detail.get("maxCallbackRate", detail.get("maxDrawdown", 0)))
+    copy_days = _int(detail.get("copyTradeDays", detail.get("leadDays", 0)))
+
+    # Calculate profit factor from history if available
     gross_profit = 0
     gross_loss = 0
-    for entry in profit_history:
-        try:
-            pnl = float(entry.get("profit", entry.get("pnl", 0)))
+    wins = 0
+    losses = 0
+    if history:
+        for trade in history:
+            pnl = _float(trade.get("achievedProfits", trade.get("netProfit",
+                         trade.get("pnl", trade.get("profit", 0)))))
             if pnl > 0:
+                wins += 1
                 gross_profit += pnl
             elif pnl < 0:
+                losses += 1
                 gross_loss += abs(pnl)
-        except (ValueError, TypeError):
-            continue
+
+        if wins + losses > 0 and win_rate == 0:
+            win_rate = wins / (wins + losses)
+        if total_trades == 0:
+            total_trades = wins + losses
 
     profit_factor = gross_profit / gross_loss if gross_loss > 0 else 99.99
 
     return {
         "win_rate": round(win_rate, 4),
+        "roi": round(roi, 4),
         "total_pnl": round(total_pnl, 2),
         "total_trades": total_trades,
-        "roi": round(roi, 4),
         "profit_factor": round(min(profit_factor, 99.99), 2),
         "follower_count": follower_count,
+        "max_drawdown": round(max_dd, 4),
+        "copy_trade_days": copy_days,
+        "wins": wins,
+        "losses": losses,
     }
 
 
 def convert_symbol(symbol: str) -> str:
-    """Convert Bitget symbol to standard format (BTCUSDT_UMCBL -> BTCUSDT)."""
+    """
+    Convert Bitget symbol to standard format.
+    BTCUSDT_UMCBL -> BTCUSDT
+    ETHUSDT_DMCBL -> ETHUSDT
+    SBTCSUSDT    -> BTCUSDT (strip leading S for simulated)
+    """
     if not symbol:
         return ""
-    # Remove suffixes like _UMCBL, _DMCBL, etc.
-    for suffix in ["_UMCBL", "_DMCBL", "_CMCBL", "_SUMCBL", "_SDMCBL"]:
+    # Remove product type suffixes
+    for suffix in ["_UMCBL", "_DMCBL", "_CMCBL", "_SUMCBL", "_SDMCBL",
+                   "_USDT", "_USD"]:
         symbol = symbol.replace(suffix, "")
-    # Remove _USDT and join
+    # Remove underscores
     symbol = symbol.replace("_", "")
-    return symbol
+    # Handle simulated prefix
+    if symbol.startswith("S") and len(symbol) > 6:
+        symbol = symbol[1:]
+    return symbol.upper()
 
 
 def position_to_pick(position: dict, trader: dict, stats: dict) -> dict:
@@ -277,45 +684,87 @@ def position_to_pick(position: dict, trader: dict, stats: dict) -> dict:
         return None
 
     # Direction
-    side = position.get("holdSide", position.get("posSide", position.get("side", ""))).lower()
-    direction = "LONG" if side in ("long", "buy") else "SHORT"
+    side = position.get("holdSide", position.get("posSide",
+           position.get("side", ""))).lower()
+    direction = "LONG" if side in ("long", "buy", "open_long") else "SHORT"
 
-    # Entry price
-    try:
-        entry_price = float(position.get("openAvgPrice", position.get("openPrice",
-                           position.get("avgPx", 0))))
-    except (ValueError, TypeError):
-        return None
+    # Entry price -- multiple possible field names
+    entry_price = 0
+    for field in ["openPrice", "openAvgPrice", "avgPx", "openAvgPx", "entryPrice"]:
+        try:
+            entry_price = float(position.get(field, 0))
+            if entry_price > 0:
+                break
+        except (ValueError, TypeError):
+            continue
     if entry_price <= 0:
         return None
 
     # Leverage
     try:
-        leverage = float(position.get("leverage", 1))
+        leverage = float(position.get("leverage", position.get("openLeverage", 1)))
     except (ValueError, TypeError):
         leverage = 1.0
     leverage = min(leverage, 50)
 
-    nick = trader.get("nickName", trader.get("traderName", "unknown_bg"))
+    # TP/SL from position data (if trader set them)
+    try:
+        tp_from_pos = float(position.get("takeProfitPrice",
+                           position.get("stopProfitPrice", 0)))
+    except (ValueError, TypeError):
+        tp_from_pos = 0
+
+    try:
+        sl_from_pos = float(position.get("stopLossPrice", 0))
+    except (ValueError, TypeError):
+        sl_from_pos = 0
+
+    # Use trader's TP/SL if available, otherwise calculate defaults
+    if tp_from_pos > 0:
+        tp_price = tp_from_pos
+    elif direction == "LONG":
+        tp_price = round(entry_price * 1.04, 8)
+    else:
+        tp_price = round(entry_price * 0.96, 8)
+
+    if sl_from_pos > 0:
+        sl_price = sl_from_pos
+    elif direction == "LONG":
+        sl_price = round(entry_price * 0.975, 8)
+    else:
+        sl_price = round(entry_price * 1.025, 8)
+
+    nick = trader.get("nickName", trader.get("traderNickName",
+           trader.get("traderName", "unknown_bg")))
     win_rate = stats.get("win_rate", 0)
     roi = stats.get("roi", 0)
 
-    # Confidence
-    confidence = round(min(0.95, 0.65 + win_rate * 0.25 + min(roi * 0.05, 0.10)), 3)
-
-    # TP/SL: 4% TP, 2.5% SL
-    if direction == "LONG":
-        tp_price = round(entry_price * 1.04, 8)
-        sl_price = round(entry_price * 0.975, 8)
-    else:
-        tp_price = round(entry_price * 0.96, 8)
-        sl_price = round(entry_price * 1.025, 8)
+    # Confidence: base 0.65, +0.25 from WR, +0.10 max from ROI
+    confidence = round(min(0.95, 0.65 + win_rate * 0.25 + min(abs(roi) * 0.05, 0.10)), 3)
 
     # Unrealized PnL
     try:
-        upl = float(position.get("unrealizedPL", position.get("upl", 0)))
+        upl = float(position.get("unrealizedPL", position.get("upl",
+              position.get("achievedProfits", 0))))
     except (ValueError, TypeError):
         upl = 0
+
+    # Open time
+    try:
+        open_time_ms = int(position.get("openTime", position.get("cTime", 0)))
+        open_time_str = (
+            datetime.fromtimestamp(open_time_ms / 1000, tz=timezone.utc).isoformat()
+            if open_time_ms > 1_000_000_000
+            else None
+        )
+    except (ValueError, TypeError):
+        open_time_str = None
+
+    # Follower count on this specific position
+    try:
+        pos_followers = int(position.get("followerNum", 0))
+    except (ValueError, TypeError):
+        pos_followers = 0
 
     now = datetime.now(timezone.utc)
     safe_nick = nick.replace(" ", "_").replace("/", "_")[:20]
@@ -348,7 +797,7 @@ def position_to_pick(position: dict, trader: dict, stats: dict) -> dict:
         "forward_trades": stats.get("total_trades", 0),
         "forward_wr": win_rate,
         "forward_validated": win_rate >= 0.50 and stats.get("total_trades", 0) >= 10,
-        "elite_score": min(100, int(roi * 15 + win_rate * 50)),
+        "elite_score": min(100, int(abs(roi) * 15 + win_rate * 50)),
         "elite_grade": "A" if win_rate >= 0.60 else "B" if win_rate >= 0.50 else "C",
         "reason": (f"Bitget copy trader {nick} | ROI:{roi*100:.0f}% "
                    f"WR:{win_rate*100:.0f}% Followers:{stats.get('follower_count', 0)}"),
@@ -356,69 +805,130 @@ def position_to_pick(position: dict, trader: dict, stats: dict) -> dict:
         "trader_name": nick,
         "trader_roi": round(roi, 4),
         "trader_win_rate": round(win_rate, 4),
+        "trader_pnl": stats.get("total_pnl", 0),
+        "trader_max_dd": stats.get("max_drawdown", 0),
+        "trader_copy_days": stats.get("copy_trade_days", 0),
         "leverage": leverage,
         "unrealized_pnl": round(upl, 2),
+        "open_time": open_time_str,
+        "position_followers": pos_followers,
+        "inst_id_raw": raw_symbol,
         "timestamp": now.isoformat(),
     }
 
 
+# ======================================================================
+# Main Scanner
+# ======================================================================
+
 def scan_bitget_traders(max_traders: int = 15) -> tuple:
-    """Main scan: fetch leaderboard, get positions, generate picks."""
+    """
+    Main scan: fetch leaderboard, get positions for top traders, generate picks.
+    Returns (trader_profiles, picks).
+
+    Strategy:
+    1. If BITGET_API_KEY is set -> use authenticated API (full data)
+    2. Else -> try web scraping leaderboard HTML
+    3. Else -> fall back to seed traders from research
+    """
     print("=" * 70)
     print("  BITGET COPY TRADER SCRAPER")
     print(f"  {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}")
     print("=" * 70)
 
-    traders = fetch_leaderboard(max_traders=30)
-    print(f"  Leaderboard: {len(traders)} traders loaded")
+    has_api = _has_api_credentials()
+    if has_api:
+        print("  Mode: AUTHENTICATED API (BITGET_API_KEY detected)")
+    else:
+        print("  Mode: WEB SCRAPING (no API key found)")
+        print("  Tip: Set BITGET_API_KEY, BITGET_API_SECRET, BITGET_API_PASSPHRASE")
+        print("       for full leaderboard + position data access")
 
+    # -- Step 1: Get trader list --
+    traders = []
+
+    if has_api:
+        traders = fetch_leaderboard_api(max_traders=30)
+
+    if not traders:
+        traders = fetch_leaderboard_web()
+
+    if not traders:
+        print("  [FALLBACK] Using seed traders from research data")
+        traders = SEED_TRADERS
+
+    print(f"  Loaded {len(traders)} traders")
+
+    # -- Step 2: Analyze top traders --
     all_profiles = []
     all_picks = []
 
-    for i, trader in enumerate(traders[:max_traders]):
-        uid = trader.get("traderUid", trader.get("traderId", trader.get("uid", "")))
-        nick = trader.get("nickName", trader.get("traderName", f"bg_trader_{i}"))
-        if not uid:
-            continue
+    # Sort by ROI if available
+    for t in traders:
+        try:
+            t["_sort_key"] = float(t.get("roi", t.get("roi_30d",
+                              t.get("profitRate", t.get("totalpl", 0)))))
+        except (ValueError, TypeError):
+            t["_sort_key"] = 0
 
-        print(f"  [{i+1}/{min(len(traders), max_traders)}] {nick} ", end="", flush=True)
-        time.sleep(RATE_LIMIT_SEC)
+    traders.sort(key=lambda x: x.get("_sort_key", 0), reverse=True)
+    top_traders = traders[:max_traders]
 
-        # Get detail
-        detail = fetch_trader_detail(uid)
-        if not detail:
-            detail = trader  # Use leaderboard data as fallback
-        time.sleep(RATE_LIMIT_SEC)
+    for i, trader in enumerate(top_traders):
+        uid = trader.get("traderUid", trader.get("traderId",
+              trader.get("uid", "")))
+        nick = trader.get("nickName", trader.get("traderNickName",
+               trader.get("traderName", f"bg_trader_{i}")))
 
-        # Get profit history
-        profit_hist = fetch_profit_history(uid)
-        time.sleep(RATE_LIMIT_SEC)
+        print(f"  [{i+1}/{len(top_traders)}] {nick} ", end="", flush=True)
 
-        # Calculate stats
-        stats = calculate_stats(detail, profit_hist)
+        detail = {}
+        history = []
+        positions = []
 
-        # Get positions
-        positions = fetch_positions(uid)
-        time.sleep(RATE_LIMIT_SEC)
+        if has_api and uid:
+            time.sleep(RATE_LIMIT_SEC)
+            detail = fetch_trader_detail_api(uid)
+            time.sleep(RATE_LIMIT_SEC)
+            history = fetch_history_api(uid)
+            time.sleep(RATE_LIMIT_SEC)
+            positions = fetch_positions_api(uid)
+            time.sleep(RATE_LIMIT_SEC)
+        elif uid and len(uid) > 16:
+            # uid looks like a profile ID -- try web scraping
+            profile_data = fetch_trader_profile_web(uid)
+            detail = profile_data.get("stats", {})
+            positions = profile_data.get("positions", [])
+            time.sleep(RATE_LIMIT_SEC)
+
+        # Merge leaderboard data into detail for stats calculation
+        merged = {**trader, **detail} if detail else trader
+        stats = calculate_stats(merged, history)
 
         profile = {
             "traderUid": uid,
             "nickName": nick,
+            "handle": trader.get("handle", ""),
             "roi": stats["roi"],
             "win_rate": stats["win_rate"],
             "total_pnl": stats["total_pnl"],
             "total_trades": stats["total_trades"],
             "profit_factor": stats["profit_factor"],
             "follower_count": stats["follower_count"],
+            "max_drawdown": stats["max_drawdown"],
+            "copy_trade_days": stats["copy_trade_days"],
             "open_positions_count": len(positions),
             "analysis_time": datetime.now(timezone.utc).isoformat(),
+            "data_source": "api" if has_api and uid else "web" if detail else "seed",
         }
         all_profiles.append(profile)
 
         if not positions:
-            print(f"ROI:{stats['roi']*100:.0f}% WR:{stats['win_rate']*100:.0f}% -- no positions")
+            print(f"ROI:{stats['roi']*100:.0f}% WR:{stats['win_rate']*100:.0f}% "
+                  f"-- no open positions")
             continue
 
+        # Convert positions to picks
         picks_for_trader = []
         for pos in positions:
             pick = position_to_pick(pos, trader, stats)
@@ -446,12 +956,13 @@ def save_bitget_results(profiles: list, picks: list):
             "trader_count": len(profiles),
             "profiles": profiles,
         }, f, indent=2, default=str)
+    print(f"  Saved {len(profiles)} trader profiles to {profiles_path}")
 
     picks_path = DATA_DIR / "bitget_picks.json"
     with open(picks_path, "w", encoding="utf-8") as f:
         json.dump(picks, f, indent=2, default=str)
+    print(f"  Saved {len(picks)} picks to {picks_path}")
 
-    print(f"  Saved {len(profiles)} profiles, {len(picks)} picks")
     return profiles_path, picks_path
 
 

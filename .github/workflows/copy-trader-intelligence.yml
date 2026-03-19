@@ -32,7 +32,7 @@ jobs:
         run: python copy_trader_intel/performance_tracker.py
         continue-on-error: true
 
-      - name: "Step 2: Run OKX + Hyperliquid copy trader scrapers"
+      - name: "Step 2: Run ALL copy trader scrapers (OKX+HL+Bitget+Bybit+BingX+DEX)"
         run: python copy_trader_intel/main.py
         continue-on-error: true
 
@@ -59,9 +59,13 @@ jobs:
               with open(ae_file, encoding='utf-8') as f:
                   existing = json.load(f)
 
-          # Remove old copy trader picks (refresh each run)
+          # Remove old copy trader picks from ALL sources (refresh each run)
+          ct_sources = ('copy_trader_okx', 'copy_trader_intel', 'copy_trader_hyperliquid',
+                        'copy_trader_bitget', 'copy_trader_bybit', 'copy_trader_bingx',
+                        'copy_trader_dex_gmx_v2', 'copy_trader_dex_dydx',
+                        'copy_trader_dex_kwenta', 'copy_trader_dex_polynomial')
           existing = [p for p in existing if isinstance(p, dict)
-                      and p.get('source_system', '') not in ('copy_trader_okx', 'copy_trader_intel', 'copy_trader_hyperliquid')]
+                      and not p.get('source_system', '').startswith('copy_trader_')]
 
           # Add new copy trader picks
           existing.extend(ct_picks)
@@ -91,6 +95,14 @@ jobs:
           git add -f copy_trader_intel/data/trader_profiles.json 2>/dev/null || true
           git add -f copy_trader_intel/data/qualified_traders.json 2>/dev/null || true
           git add -f copy_trader_intel/data/scan_metadata.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/bitget_trader_profiles.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/bitget_picks.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/bybit_trader_profiles.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/bybit_picks.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/bingx_trader_profiles.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/bingx_picks.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/dex_trader_profiles.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/dex_picks.json 2>/dev/null || true
           git add -f copy_trader_intel/data/closed_trades.json 2>/dev/null || true
           git add -f copy_trader_intel/data/trader_performance.json 2>/dev/null || true
           git add -f copy_trader_intel/data/trader_trust.json 2>/dev/null || true

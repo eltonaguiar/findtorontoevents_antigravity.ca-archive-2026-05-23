@@ -4,37 +4,68 @@ BingX Copy Trading Scraper & Pick Generator
 ============================================
 Scrapes BingX copy trading leaderboard for top traders and their positions.
 
-NO API KEY NEEDED — BingX copy trading data is publicly accessible.
+NO API KEY NEEDED for web frontend endpoints — BingX copy trading data is
+publicly accessible via internal web APIs.
 
-Endpoints (discovered from web traffic):
+Web Frontend Endpoints (no auth, discovered from web traffic):
   - Leaderboard: POST /copy-trading/api/v1/trader/rank
   - Trader positions: GET /copy-trading/api/v1/trader/positions
   - Trader detail: GET /copy-trading/api/v1/trader/detail
+  - Trade history: GET /copy-trading/api/v1/trader/history-positions
 
+Authenticated REST API Endpoints (require BINGX_API_KEY + BINGX_SECRET_KEY):
+  Source: CCXT library + BingX PHP SDK (confirmed paths)
+  - GET /openApi/copyTrading/v1/PFutures/traderDetail       — Trader profile
+  - GET /openApi/copyTrading/v1/PFutures/profitHistorySummarys — Profit summary
+  - GET /openApi/copyTrading/v1/PFutures/profitDetail        — Per-trade PnL
+  - GET /openApi/copyTrading/v1/swap/trace/currentTrack      — Current positions
+  - GET /openApi/copyTrading/v1/PFutures/tradingPairs        — Available pairs
+  - GET /openApi/copyTrading/v1/spot/traderDetail            — Spot trader detail
+  - GET /openApi/copyTrading/v1/spot/historyOrder            — Spot history
+
+Strategy: Try web frontend API first (no auth), fall back to REST API
+if BINGX_API_KEY env var is set.
+
+API Failover Rule: 3+ mirrors per project rules.
 Rate limit: 500ms between calls.
 """
 
 import json
 import time
+import os
 import sys
+import hashlib
+import hmac
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlencode
 import requests
 
-# ── API Mirrors ──
-BINGX_API_MIRRORS = [
+# ── API Mirrors (failover chain per project rules) ──
+BINGX_WEB_MIRRORS = [
     "https://bingx.com",
+    "https://www.bingx.com",
+    "https://bingx.pro",
+]
+
+BINGX_REST_MIRRORS = [
     "https://open-api.bingx.com",
 ]
 
-# Endpoints
+# ── Web frontend endpoints (no auth needed, reverse-engineered) ──
 LEADERBOARD_PATH = "/copy-trading/api/v1/trader/rank"
 TRADER_DETAIL_PATH = "/copy-trading/api/v1/trader/detail"
 TRADER_POSITIONS_PATH = "/copy-trading/api/v1/trader/positions"
 TRADER_HISTORY_PATH = "/copy-trading/api/v1/trader/history-positions"
 
-# Public API fallback for market data
-BINGX_PUBLIC_API = "https://open-api.bingx.com"
+# ── Authenticated REST API endpoints (from CCXT + BingX PHP SDK) ──
+REST_TRADER_DETAIL = "/openApi/copyTrading/v1/PFutures/traderDetail"
+REST_PROFIT_SUMMARY = "/openApi/copyTrading/v1/PFutures/profitHistorySummarys"
+REST_PROFIT_DETAIL = "/openApi/copyTrading/v1/PFutures/profitDetail"
+REST_CURRENT_TRACK = "/openApi/copyTrading/v1/swap/trace/currentTrack"
+REST_TRADING_PAIRS = "/openApi/copyTrading/v1/PFutures/tradingPairs"
+REST_SPOT_DETAIL = "/openApi/copyTrading/v1/spot/traderDetail"
+REST_SPOT_HISTORY = "/openApi/copyTrading/v1/spot/historyOrder"
 
 DATA_DIR = Path(__file__).parent / "data"
 DATA_DIR.mkdir(exist_ok=True)
@@ -55,10 +86,10 @@ SEED_TRADERS = [
 ]
 
 
-def bingx_request(method: str, path: str, params: dict = None,
-                  body: dict = None, retries: int = 3) -> dict:
-    """Request to BingX with failover."""
-    for mirror in BINGX_API_MIRRORS:
+def bingx_web_request(method: str, path: str, params: dict = None,
+                      body: dict = None, retries: int = 3) -> dict:
+    """Request to BingX web frontend API with failover (no auth needed)."""
+    for mirror in BINGX_WEB_MIRRORS:
         url = f"{mirror}{path}"
         for attempt in range(retries):
             try:
@@ -82,7 +113,79 @@ def bingx_request(method: str, path: str, params: dict = None,
                 if attempt < retries - 1:
                     time.sleep(1)
                 continue
-    print(f"  [WARN] All BingX mirrors failed for {path}")
+    return {}
+
+
+def bingx_rest_request(path: str, params: dict = None, retries: int = 2) -> dict:
+    """
+    Authenticated GET to BingX REST API.
+    Requires BINGX_API_KEY + BINGX_SECRET_KEY env vars.
+    Uses HMAC-SHA256 signature as required by BingX /openApi/ endpoints.
+    """
+    api_key = os.environ.get("BINGX_API_KEY", "")
+    secret_key = os.environ.get("BINGX_SECRET_KEY", "")
+    if not api_key or not secret_key:
+        return {}
+
+    if params is None:
+        params = {}
+    params["timestamp"] = str(int(time.time() * 1000))
+
+    query_string = urlencode(sorted(params.items()))
+    signature = hmac.new(
+        secret_key.encode("utf-8"),
+        query_string.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+    params["signature"] = signature
+
+    auth_headers = {**HEADERS, "X-BX-APIKEY": api_key}
+
+    for mirror in BINGX_REST_MIRRORS:
+        url = f"{mirror}{path}"
+        for attempt in range(retries):
+            try:
+                resp = requests.get(url, params=params, headers=auth_headers, timeout=15)
+                if resp.status_code == 200:
+                    data = resp.json()
+                    if data.get("code") == 0 or data.get("data") is not None:
+                        return data
+                elif resp.status_code == 429:
+                    time.sleep(3)
+                    continue
+                else:
+                    break
+            except requests.exceptions.RequestException:
+                if attempt < retries - 1:
+                    time.sleep(1)
+                continue
+    return {}
+
+
+def bingx_request(method: str, path: str, params: dict = None,
+                  body: dict = None, retries: int = 3) -> dict:
+    """
+    Combined request: tries web frontend first, then REST API fallback.
+    Backwards-compatible wrapper.
+    """
+    # Try web frontend first
+    result = bingx_web_request(method, path, params=params, body=body, retries=retries)
+    if result:
+        return result
+
+    # Try REST API equivalent if we have credentials
+    rest_map = {
+        TRADER_DETAIL_PATH: REST_TRADER_DETAIL,
+        TRADER_POSITIONS_PATH: REST_CURRENT_TRACK,
+        TRADER_HISTORY_PATH: REST_PROFIT_DETAIL,
+    }
+    rest_path = rest_map.get(path)
+    if rest_path:
+        result = bingx_rest_request(rest_path, params=params, retries=retries)
+        if result:
+            return result
+
+    print(f"  [WARN] All BingX endpoints failed for {path}")
     return {}
 
 

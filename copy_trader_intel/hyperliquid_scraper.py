@@ -241,7 +241,7 @@ def analyze_trader(address: str, label: str = "") -> dict:
         len(open_positions) > 0  # Must have live positions to generate picks
     )
 
-    status_icon = "✅" if qualified else "❌"
+    status_icon = "[OK]" if qualified else "[SKIP]"
     print(f"{status_icon} WR:{win_rate*100:.0f}% PnL:${total_pnl:,.0f} PF:{profit_factor:.1f} "
           f"Trades:{total_closed} Positions:{len(open_positions)} Edge:{edge}")
 
@@ -386,7 +386,7 @@ def run_full_scan():
                 qualified.append(profile)
             time.sleep(0.3)
         except Exception as e:
-            print(f"  [ERROR] {label}: {e}")
+            print(f"  [ERROR] {label}: {str(e).encode('ascii', 'replace').decode()}")
 
     qualified.sort(key=lambda x: x.get("edge_score", 0), reverse=True)
 

@@ -551,40 +551,89 @@ def scan_gmx_traders(max_traders: int = 15) -> tuple:
 # ═══════════════════════════════════════════════════════════════
 
 def scan_all_dex(max_per_source: int = 10) -> tuple:
-    """Run all DEX scrapers and consolidate results."""
+    """Run all DEX scrapers and consolidate results.
+
+    Uses dedicated scraper modules when available (copin_scraper, dydx_scraper,
+    gmx_scraper, gains_scraper) with fallback to inline implementations above.
+    """
     print("=" * 70)
     print("  DEX ON-CHAIN TRADER INTELLIGENCE SCANNER")
     print(f"  {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}")
+    print(f"  Sources: Copin.io | dYdX v4 | GMX v2 | Gains Network")
     print("=" * 70)
 
     all_profiles = []
     all_picks = []
 
-    # 1. Copin.io (aggregated DEX data)
+    # 1. Copin.io (aggregated DEX data) — try dedicated scraper first
     try:
-        copin_profiles, copin_picks = scan_copin_traders(max_per_protocol=max_per_source)
+        from copin_scraper import scan_copin, save_copin_results
+        copin_profiles, copin_picks = scan_copin(max_per_protocol=max_per_source)
+        save_copin_results(copin_profiles, copin_picks)
         all_profiles.extend(copin_profiles)
         all_picks.extend(copin_picks)
+        print(f"  Copin.io: {len(copin_profiles)} traders, {len(copin_picks)} picks")
+    except ImportError:
+        # Fallback to inline implementation
+        try:
+            copin_profiles, copin_picks = scan_copin_traders(max_per_protocol=max_per_source)
+            all_profiles.extend(copin_profiles)
+            all_picks.extend(copin_picks)
+        except Exception as e:
+            print(f"  [ERROR] Copin scan failed: {e}")
     except Exception as e:
         print(f"  [ERROR] Copin scan failed: {e}")
 
-    # 2. dYdX v4
+    # 2. dYdX v4 — try dedicated scraper first
     try:
-        dydx_profiles, dydx_picks = scan_dydx_traders(max_traders=max_per_source)
+        from dydx_scraper import scan_dydx, save_dydx_results
+        dydx_profiles, dydx_picks = scan_dydx(max_traders=max_per_source)
+        save_dydx_results(dydx_profiles, dydx_picks)
         all_profiles.extend(dydx_profiles)
         all_picks.extend(dydx_picks)
+        print(f"  dYdX v4: {len(dydx_profiles)} traders, {len(dydx_picks)} picks")
+    except ImportError:
+        try:
+            dydx_profiles, dydx_picks = scan_dydx_traders(max_traders=max_per_source)
+            all_profiles.extend(dydx_profiles)
+            all_picks.extend(dydx_picks)
+        except Exception as e:
+            print(f"  [ERROR] dYdX scan failed: {e}")
     except Exception as e:
         print(f"  [ERROR] dYdX scan failed: {e}")
 
-    # 3. GMX v2 (profiles only — no live positions from subgraph)
+    # 3. GMX v2 — try dedicated scraper first
     try:
-        gmx_profiles, gmx_picks = scan_gmx_traders(max_traders=max_per_source)
+        from gmx_scraper import scan_gmx, save_gmx_results
+        gmx_profiles, gmx_picks = scan_gmx(max_per_chain=max_per_source)
+        save_gmx_results(gmx_profiles, gmx_picks)
         all_profiles.extend(gmx_profiles)
         all_picks.extend(gmx_picks)
+        print(f"  GMX v2: {len(gmx_profiles)} traders, {len(gmx_picks)} picks")
+    except ImportError:
+        try:
+            gmx_profiles, gmx_picks = scan_gmx_traders(max_traders=max_per_source)
+            all_profiles.extend(gmx_profiles)
+            all_picks.extend(gmx_picks)
+        except Exception as e:
+            print(f"  [ERROR] GMX scan failed: {e}")
     except Exception as e:
         print(f"  [ERROR] GMX scan failed: {e}")
 
-    # Save results
+    # 4. Gains Network (gTrade) — NEW
+    try:
+        from gains_scraper import scan_gains, save_gains_results
+        gains_profiles, gains_picks = scan_gains(max_traders_per_network=max_per_source)
+        save_gains_results(gains_profiles, gains_picks)
+        all_profiles.extend(gains_profiles)
+        all_picks.extend(gains_picks)
+        print(f"  Gains Network: {len(gains_profiles)} traders, {len(gains_picks)} picks")
+    except ImportError:
+        print("  [WARN] gains_scraper.py not found — skipping Gains Network")
+    except Exception as e:
+        print(f"  [ERROR] Gains Network scan failed: {e}")
+
+    # Save consolidated results
     now_iso = datetime.now(timezone.utc).isoformat()
 
     profiles_path = DATA_DIR / "dex_trader_profiles.json"
@@ -594,7 +643,10 @@ def scan_all_dex(max_per_source: int = 10) -> tuple:
             "source": "dex_on_chain",
             "total_profiles": len(all_profiles),
             "total_picks": len(all_picks),
-            "protocols": list(set(p.get("protocol", "unknown") for p in all_profiles)),
+            "protocols": list(set(
+                p.get("protocol", p.get("chain", p.get("network", "unknown")))
+                for p in all_profiles
+            )),
             "profiles": all_profiles,
         }, f, indent=2, default=str)
 

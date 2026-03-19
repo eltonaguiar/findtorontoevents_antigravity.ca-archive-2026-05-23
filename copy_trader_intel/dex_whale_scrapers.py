@@ -403,7 +403,7 @@ class DydxV4Scraper:
 
     INDEXER_URLS = [
         "https://indexer.dydx.trade",
-        "https://dydx-mainnet-indexer.enigma-validator.com",
+        "https://indexer.v4testnet.dydx.exchange",
     ]
 
     # Known top dYdX v4 traders (addresses from community analytics / Copin.io)
@@ -691,10 +691,9 @@ class GmxV2Scraper:
     """
 
     # GMX subgraph endpoints (public, free tier)
+    # NOTE: Satsuma endpoint was removed. Using The Graph decentralized network.
     SUBGRAPH_URLS = [
-        # GMX official stats subgraph
-        "https://subgraph.satsuma-prod.com/3b2ced13c8d9/gmx/synthetics-arbitrum-stats/api",
-        # Fallback: legacy URL
+        "https://gateway.thegraph.com/api/subgraphs/id/4CnQ4YMiLdGNzb2bPsmqQWYBAQy4LZvj7ohWNmBdHs3o",
         "https://api.thegraph.com/subgraphs/name/gmx-io/gmx-stats",
     ]
 

@@ -38,6 +38,7 @@ OUTPUT_FILE = DATA_DIR / "copy_trader_patterns.json"
 
 OKX_BASE = "https://www.okx.com"
 BYBIT_BASE = "https://api2.bybit.com"
+BYBIT_BEEHIVE_BASE = "https://api2.bybit.com/fapi/beehive/public/v1"
 
 # Filter thresholds for qualifying traders
 MIN_PNL_RATIO = 1.0       # 100%+ ROI
@@ -155,10 +156,12 @@ def okx_fetch_trade_history(unique_code: str, limit: int = 100) -> List[Dict]:
 # ---------------------------------------------------------------------------
 
 def bybit_fetch_lead_traders(limit: int = 20) -> List[Dict]:
-    """Fetch leaderboard from Bybit as fallback. Returns OKX-normalised dicts."""
+    """Fetch leaderboard from Bybit beehive API as fallback. Returns OKX-normalised dicts."""
     url = (
-        f"{BYBIT_BASE}/fapi/beehive/public/v1/common/leader-board"
-        f"?pageNo=1&pageSize={limit}&sortField=TOTAL_PNL&sortType=DESC"
+        f"{BYBIT_BEEHIVE_BASE}/common/dynamic-leader-list"
+        f"?pageNo=1&pageSize={limit}"
+        f"&sortField=LEADER_SORT_FIELD_SORT_ROI&sortType=SORT_TYPE_DESC"
+        f"&dataDuration=DATA_DURATION_THIRTY_DAY"
     )
     data = _http_get(url)
     if not data:
@@ -170,7 +173,8 @@ def bybit_fetch_lead_traders(limit: int = 20) -> List[Dict]:
     if isinstance(result, list):
         raw_list = result
     elif isinstance(result, dict):
-        raw_list = result.get("list") or result.get("data") or []
+        # Beehive API uses leaderDetails, older API uses list/data
+        raw_list = result.get("leaderDetails") or result.get("list") or result.get("data") or []
 
     traders = []
     for item in raw_list:
@@ -178,7 +182,7 @@ def bybit_fetch_lead_traders(limit: int = 20) -> List[Dict]:
             roi_raw = _to_float(item.get("roi", item.get("totalRoi", 0)))
             wr_raw = _to_float(item.get("winRate", item.get("winRatio", 0)))
             traders.append({
-                "uniqueCode": str(item.get("leaderId", item.get("traderUid", ""))),
+                "uniqueCode": str(item.get("leaderMark", item.get("leaderId", item.get("traderUid", "")))),
                 "nickName": str(item.get("nickName", item.get("nickname", "Unknown"))),
                 "pnl": str(item.get("totalPnl", item.get("pnl", "0"))),
                 "pnlRatio": str(roi_raw if roi_raw >= 1.0 else roi_raw * 100),

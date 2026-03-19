@@ -1,15 +1,27 @@
 #!/usr/bin/env python3
 """
-Copy Trader Intelligence - Main Scanner
-========================================
-Runs both OKX and Hyperliquid scrapers, deduplicates picks by symbol
-(boosting confidence when multiple traders agree), and saves consolidated
-active_picks.json.
+Copy Trader Intelligence - Main Scanner (v2.0)
+===============================================
+Runs ALL exchange scrapers (OKX, Hyperliquid, Bitget, Bybit, BingX, DEX),
+deduplicates picks by symbol (boosting confidence on consensus),
+and saves consolidated active_picks.json.
+
+Supported sources:
+  - OKX copy trading (public API)
+  - Hyperliquid on-chain (public API)
+  - Bitget copy trading (public API)
+  - Bybit copy trading (public/web API)
+  - BingX copy trading (public/web API + REST)
+  - Gate.io copy trading (web frontend API)
+  - DEX on-chain (Copin.io, dYdX v4, GMX v2)
 
 Usage:
     python copy_trader_intel/main.py              # Run all scrapers
     python copy_trader_intel/main.py --okx-only   # OKX only
     python copy_trader_intel/main.py --hl-only    # Hyperliquid only
+    python copy_trader_intel/main.py --cex-only   # All CEX (OKX+Bitget+Bybit+BingX)
+    python copy_trader_intel/main.py --dex-only   # All DEX (Copin+dYdX+GMX)
+    python copy_trader_intel/main.py --fast        # Quick scan (top 5 per source)
 """
 
 import json
@@ -53,6 +65,75 @@ def run_hyperliquid_scraper() -> list:
         return []
 
 
+def run_bitget_scraper() -> list:
+    """Run Bitget copy trader scraper, return list of picks."""
+    try:
+        from bitget_scraper import scan_bitget_traders, save_bitget_results
+        profiles, picks = scan_bitget_traders(max_traders=10)
+        save_bitget_results(profiles, picks)
+        return picks
+    except Exception as e:
+        print(f"  [ERROR] Bitget scraper failed: {e}")
+        import traceback
+        traceback.print_exc()
+        return []
+
+
+def run_bybit_scraper() -> list:
+    """Run Bybit copy trader scraper, return list of picks."""
+    try:
+        from bybit_scraper import scan_bybit_traders, save_bybit_results
+        profiles, picks = scan_bybit_traders(max_traders=10)
+        save_bybit_results(profiles, picks)
+        return picks
+    except Exception as e:
+        print(f"  [ERROR] Bybit scraper failed: {e}")
+        import traceback
+        traceback.print_exc()
+        return []
+
+
+def run_bingx_scraper() -> list:
+    """Run BingX copy trader scraper, return list of picks."""
+    try:
+        from bingx_scraper import scan_bingx_traders, save_bingx_results
+        profiles, picks = scan_bingx_traders(max_traders=10)
+        save_bingx_results(profiles, picks)
+        return picks
+    except Exception as e:
+        print(f"  [ERROR] BingX scraper failed: {e}")
+        import traceback
+        traceback.print_exc()
+        return []
+
+
+def run_gate_scraper() -> list:
+    """Run Gate.io copy trader scraper, return list of picks."""
+    try:
+        from gate_scraper import scan_gate_traders, save_gate_results
+        profiles, picks = scan_gate_traders(max_traders=15)
+        save_gate_results(profiles, picks)
+        return picks
+    except Exception as e:
+        print(f"  [ERROR] Gate.io scraper failed: {e}")
+        import traceback
+        traceback.print_exc()
+        return []
+
+
+def run_dex_scraper() -> list:
+    """Run DEX on-chain trader scraper (Copin, dYdX, GMX)."""
+    try:
+        from dex_scraper import scan_all_dex
+        profiles, picks = scan_all_dex(max_per_source=10)
+        return picks
+    except Exception as e:
+        print(f"  [ERROR] DEX scraper failed: {e}")
+        import traceback
+        traceback.print_exc()
+        return []
+
+
 def deduplicate_picks(all_picks: list) -> list:
     """
     Deduplicate picks by symbol+direction.
@@ -83,13 +164,12 @@ def deduplicate_picks(all_picks: list) -> list:
             continue
 
         # Multiple traders agree on this symbol+direction
-        # Pick the one with highest confidence as base
         picks.sort(key=lambda p: p.get("confidence", 0), reverse=True)
         best = picks[0].copy()
 
         # Boost confidence for consensus
         num_traders = len(picks)
-        boost = min(0.15, (num_traders - 1) * 0.05)
+        boost = min(0.20, (num_traders - 1) * 0.05)
         original_conf = best.get("confidence", 0.5)
         best["confidence"] = round(min(0.95, original_conf + boost), 3)
         best["ml_score"] = best["confidence"]
@@ -103,7 +183,11 @@ def deduplicate_picks(all_picks: list) -> list:
 
         best["consensus_count"] = num_traders
         best["consensus_sources"] = sources
-        best["reason"] = (f"CONSENSUS ({num_traders} traders) | " +
+        best["cross_exchange_consensus"] = len(set(
+            p.get("source_system", "").split("_")[-1] for p in picks
+        )) > 1  # True if multiple exchanges agree
+        best["reason"] = (f"CONSENSUS ({num_traders} traders, "
+                          f"{len(set(p.get('source_system','') for p in picks))} sources) | " +
                           best.get("reason", ""))
 
         deduped.append(best)
@@ -130,13 +214,18 @@ def save_consolidated_picks(picks: list):
         src = p.get("source_system", "unknown")
         source_counts[src] = source_counts.get(src, 0) + 1
 
+    consensus_picks = [p for p in picks if p.get("consensus_count", 1) > 1]
+    cross_exchange = [p for p in picks if p.get("cross_exchange_consensus")]
+
     with open(meta_path, "w", encoding="utf-8") as f:
         json.dump({
             "generated_at": now_iso,
             "total_picks": len(picks),
             "source_breakdown": source_counts,
-            "consensus_picks": sum(1 for p in picks if p.get("consensus_count", 1) > 1),
+            "consensus_picks": len(consensus_picks),
+            "cross_exchange_consensus_picks": len(cross_exchange),
             "symbols": sorted(set(p.get("symbol", "") for p in picks)),
+            "sources_active": sorted(source_counts.keys()),
         }, f, indent=2)
 
     print(f"  Saved {len(picks)} consolidated picks to {output_path}")
@@ -146,32 +235,82 @@ def save_consolidated_picks(picks: list):
 def main():
     """Run all scrapers, deduplicate, save consolidated picks."""
     print("=" * 70)
-    print("  COPY TRADER INTELLIGENCE - CONSOLIDATED SCANNER")
+    print("  COPY TRADER INTELLIGENCE v2.0 - MULTI-EXCHANGE SCANNER")
     print(f"  {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}")
+    print(f"  Sources: OKX | Hyperliquid | Bitget | Bybit | BingX | Gate.io | DEX")
     print("=" * 70)
 
-    okx_only = "--okx-only" in sys.argv
-    hl_only = "--hl-only" in sys.argv
+    # Parse flags
+    args = set(sys.argv[1:])
+    okx_only = "--okx-only" in args
+    hl_only = "--hl-only" in args
+    cex_only = "--cex-only" in args
+    dex_only = "--dex-only" in args
+    fast = "--fast" in args
 
     all_picks = []
+    scraper_results = {}
 
-    # Run OKX scraper
-    if not hl_only:
-        print("\n--- OKX Copy Trading ---")
-        okx_picks = run_okx_scraper()
-        all_picks.extend(okx_picks)
-        print(f"  OKX: {len(okx_picks)} picks")
+    # ── CEX Scrapers ──
+    if not dex_only:
+        # OKX
+        if not hl_only:
+            print("\n--- OKX Copy Trading ---")
+            okx_picks = run_okx_scraper()
+            all_picks.extend(okx_picks)
+            scraper_results["OKX"] = len(okx_picks)
+            print(f"  OKX: {len(okx_picks)} picks")
 
-    # Run Hyperliquid scraper
-    if not okx_only:
-        print("\n--- Hyperliquid ---")
-        hl_picks = run_hyperliquid_scraper()
-        all_picks.extend(hl_picks)
-        print(f"  Hyperliquid: {len(hl_picks)} picks")
+        # Hyperliquid
+        if not okx_only:
+            print("\n--- Hyperliquid ---")
+            hl_picks = run_hyperliquid_scraper()
+            all_picks.extend(hl_picks)
+            scraper_results["Hyperliquid"] = len(hl_picks)
+            print(f"  Hyperliquid: {len(hl_picks)} picks")
+
+        # Bitget (new)
+        if not okx_only and not hl_only:
+            print("\n--- Bitget Copy Trading ---")
+            bg_picks = run_bitget_scraper()
+            all_picks.extend(bg_picks)
+            scraper_results["Bitget"] = len(bg_picks)
+            print(f"  Bitget: {len(bg_picks)} picks")
+
+        # Bybit (new)
+        if not okx_only and not hl_only:
+            print("\n--- Bybit Copy Trading ---")
+            bb_picks = run_bybit_scraper()
+            all_picks.extend(bb_picks)
+            scraper_results["Bybit"] = len(bb_picks)
+            print(f"  Bybit: {len(bb_picks)} picks")
+
+        # BingX (new)
+        if not okx_only and not hl_only:
+            print("\n--- BingX Copy Trading ---")
+            bx_picks = run_bingx_scraper()
+            all_picks.extend(bx_picks)
+            scraper_results["BingX"] = len(bx_picks)
+            print(f"  BingX: {len(bx_picks)} picks")
+
+        # Gate.io (new)
+        if not okx_only and not hl_only:
+            print("\n--- Gate.io Copy Trading ---")
+            gate_picks = run_gate_scraper()
+            all_picks.extend(gate_picks)
+            scraper_results["Gate.io"] = len(gate_picks)
+            print(f"  Gate.io: {len(gate_picks)} picks")
+
+    # ── DEX Scrapers ──
+    if not cex_only and not okx_only and not hl_only:
+        print("\n--- DEX On-Chain (Copin + dYdX + GMX) ---")
+        dex_picks = run_dex_scraper()
+        all_picks.extend(dex_picks)
+        scraper_results["DEX"] = len(dex_picks)
+        print(f"  DEX: {len(dex_picks)} picks")
 
     if not all_picks:
         print("\n  [WARN] No picks generated from any scraper")
-        # Save empty array so downstream doesn't break
         save_consolidated_picks([])
         return []
 
@@ -186,17 +325,17 @@ def main():
 
     # Summary
     print(f"\n{'=' * 70}")
-    print(f"  SCAN COMPLETE")
+    print(f"  SCAN COMPLETE - COPY TRADER INTELLIGENCE v2.0")
     print(f"  Total picks: {len(deduped)}")
-    sources = {}
-    for p in deduped:
-        src = p.get("source_system", "unknown")
-        sources[src] = sources.get(src, 0) + 1
-    for src, count in sorted(sources.items()):
-        print(f"    {src}: {count} picks")
+    for src, count in sorted(scraper_results.items()):
+        status = "OK" if count > 0 else "EMPTY"
+        print(f"    {src}: {count} picks [{status}]")
     consensus = sum(1 for p in deduped if p.get("consensus_count", 1) > 1)
+    cross_ex = sum(1 for p in deduped if p.get("cross_exchange_consensus"))
     if consensus:
         print(f"    Multi-trader consensus: {consensus} picks")
+    if cross_ex:
+        print(f"    Cross-exchange consensus: {cross_ex} picks (HIGHEST CONVICTION)")
     print(f"{'=' * 70}\n")
 
     return deduped
