@@ -43,6 +43,9 @@ SYMBOLS = [
     'HBARUSDT', 'CAKEUSDT', 'ZECUSDT', 'UNIUSDT', 'AAVEUSDT',
     'FILUSDT', 'SEIUSDT', 'PENDLEUSDT', 'GALAUSDT', 'WLDUSDT',
     'STXUSDT', 'ENAUSDT', 'JUPUSDT', 'DYDXUSDT',
+    # Tier 6 — new additions (2026-03-19)
+    'ETHFIUSDT', 'QNTUSDT', 'DEXEUSDT', 'ENJUSDT', 'THEUSDT',
+    'PIXELUSDT', 'ANKRUSDT', 'HOTUSDT', 'SAHARAUSDT',
 ]
 
 HORIZONS = [1, 3, 5, 15, 60, 240, 4320, 10080]  # all: 1m, 3m, 5m, 15m, 1h, 4h, 3d, 1w
@@ -572,9 +575,9 @@ class QuickGuessAgent:
     # Data & features
     # ------------------------------------------------------------------
 
-    def _get_candles(self, symbol: str, limit: int = 200) -> pd.DataFrame | None:
+    def _get_candles(self, symbol: str, interval: str = '1m', limit: int = 200) -> pd.DataFrame | None:
         """Fetch candles with caching awareness."""
-        return fetch_klines(symbol, '1m', limit)
+        return fetch_klines(symbol, interval, limit)
 
     def _get_current_price(self, symbol: str) -> float | None:
         """Get the latest close price for a symbol."""
