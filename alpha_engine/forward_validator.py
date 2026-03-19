@@ -748,9 +748,9 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
         # Track high water mark
         hwm = pick.get("high_water_mark", entry_price)
         if signal_type == "BUY":
-            hwm = max(hwm, day_high)
+            hwm = max(hwm, day_high) if day_high is not None else hwm
         else:
-            hwm = min(hwm, day_low)
+            hwm = min(hwm, day_low) if day_low is not None else hwm
         pick["high_water_mark"] = hwm
 
         # Update current price

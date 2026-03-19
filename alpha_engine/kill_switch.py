@@ -150,7 +150,7 @@ def _check_kill_conditions_impl(
 
         if health_score is not None and total_features > 0:
             dead_pct = dead_features / total_features
-            if dead_pct > 0.5:
+            if dead_pct > 0.8:  # Raised from 0.5 — classification mode has fewer features
                 conditions.append({
                     "condition": "feature_health_collapse",
                     "severity": "emergency",
