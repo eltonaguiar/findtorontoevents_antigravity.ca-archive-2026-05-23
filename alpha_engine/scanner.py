@@ -706,6 +706,11 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     # CNN-LITE PATTERN RECOGNITION (pattern_cnn_lite.py) — universal
     # =====================================================================
     "cnn_lite_pattern_signal":           ["trending", "ranging", "transitional"],
+
+    # =====================================================================
+    # SWEEP BREAKOUT SCALER (sweep_breakout_scaler.py) — breakout/momentum
+    # =====================================================================
+    "sweep_breakout_scaler":             ["trending", "transitional"],
 }
 
 # Default for strategies not explicitly mapped: universal (all regimes)
@@ -1621,6 +1626,16 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
                 print(f"  [{mut_fn.__name__}] -> {len(mut_signals)} signal(s)")
     except Exception as e:
         print(f"  [dna_mutations_6_8] skipped: {e}")
+
+    # Sweep Breakout Scaler — reverse-engineered from top Binance copy trader
+    try:
+        from sweep_breakout_scaler import sweep_breakout_scan
+        sweep_signals = sweep_breakout_scan(data)
+        if sweep_signals:
+            all_signals.extend(sweep_signals)
+            print(f"  [sweep_breakout_scaler] -> {len(sweep_signals)} signal(s)")
+    except Exception as e:
+        print(f"  [sweep_breakout_scaler] skipped: {e}")
 
     # Gap #1: Gainer-to-Pick auto-promotion
     try:
