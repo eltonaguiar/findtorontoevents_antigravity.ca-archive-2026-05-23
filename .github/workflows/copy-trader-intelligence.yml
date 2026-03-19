@@ -1,0 +1,147 @@
+name: "Copy Trader Intelligence — Scrape + Analyze + Track"
+
+on:
+  schedule:
+    # Every 15 minutes — matches top copy trader scan frequency
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  copy-trader-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install requests numpy pandas xgboost scikit-learn joblib
+
+      - name: "Step 1: Scrape Hyperliquid top traders"
+        run: |
+          cd alpha_engine
+          python -c "
+          import sys; sys.path.insert(0, '.')
+          try:
+              from hyperliquid_traders import run_full_scan
+              result = run_full_scan()
+              picks = result.get('consensus_picks', []) if result else []
+              print(f'Hyperliquid: {len(picks)} consensus picks')
+          except Exception as e:
+              print(f'Hyperliquid scan failed (non-fatal): {e}')
+          "
+        continue-on-error: true
+
+      - name: "Step 2: Scrape OKX/Bybit/Bitget top traders"
+        run: |
+          cd alpha_engine
+          python -c "
+          import sys; sys.path.insert(0, '.')
+          try:
+              from copy_trader_analyzer import CopyTraderAnalyzer
+              analyzer = CopyTraderAnalyzer()
+              result = analyzer.run()
+              picks = result.get('consensus_picks', []) if result else []
+              print(f'Exchange scrapers: {len(picks)} consensus picks')
+          except Exception as e:
+              print(f'Exchange scraper failed (non-fatal): {e}')
+          "
+        continue-on-error: true
+
+      - name: "Step 3: Merge scraper picks into active_picks.json"
+        run: |
+          cd alpha_engine
+          python -c "
+          import json, os, sys
+          sys.path.insert(0, '.')
+
+          # Load existing active picks
+          ap_file = 'data/active_picks.json'
+          existing = []
+          if os.path.exists(ap_file):
+              with open(ap_file, encoding='utf-8') as f:
+                  existing = json.load(f)
+
+          # Load scraper results
+          new_picks = []
+          for src_file in ['data/hyperliquid_traders.json', 'data/copy_trader_patterns.json']:
+              if os.path.exists(src_file):
+                  with open(src_file, encoding='utf-8') as f:
+                      data = json.load(f)
+                  picks = data.get('consensus_picks', [])
+                  new_picks.extend(picks)
+
+          if not new_picks:
+              print('No new copy trader picks to merge')
+              sys.exit(0)
+
+          # Dedup by symbol+direction
+          existing_keys = set()
+          for p in existing:
+              if isinstance(p, dict):
+                  key = f\"{p.get('symbol','')}__{p.get('direction', p.get('signal_type',''))}\"
+                  existing_keys.add(key)
+
+          added = 0
+          for p in new_picks:
+              if not isinstance(p, dict):
+                  continue
+              key = f\"{p.get('symbol','')}__{p.get('direction', p.get('signal_type',''))}\"
+              if key not in existing_keys:
+                  existing.append(p)
+                  existing_keys.add(key)
+                  added += 1
+
+          with open(ap_file, 'w', encoding='utf-8') as f:
+              json.dump(existing, f, indent=2)
+          print(f'Merged {added} new copy trader picks ({len(existing)} total)')
+          "
+        continue-on-error: true
+
+      - name: "Step 4: Update copy trader portfolio"
+        run: python alpha_engine/portfolio_tracker_copytrader.py
+        continue-on-error: true
+
+      - name: "Step 5: Update 1x and 20x portfolios"
+        run: |
+          python alpha_engine/portfolio_tracker_1x.py || true
+          python alpha_engine/portfolio_tracker_20x.py || true
+        continue-on-error: true
+
+      - name: Commit all data changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          # Add all data files that may have changed
+          git add -f alpha_engine/data/hyperliquid_traders.json 2>/dev/null || true
+          git add -f alpha_engine/data/copy_trader_patterns.json 2>/dev/null || true
+          git add -f alpha_engine/data/portfolio_copytrader.json 2>/dev/null || true
+          git add -f alpha_engine/data/portfolio_1x.json 2>/dev/null || true
+          git add -f alpha_engine/data/portfolio_20x.json 2>/dev/null || true
+          git add -f alpha_engine/data/active_picks.json 2>/dev/null || true
+
+          # Only commit if there are changes
+          if git diff --staged --quiet; then
+            echo "No changes to commit"
+          else
+            TIMESTAMP=$(date -u +"%Y-%m-%d %H:%M UTC")
+            git commit -m "Copy trader intelligence scan ${TIMESTAMP} [skip ci]"
+
+            # Retry push up to 3 times (Antigravity may push concurrently)
+            for i in 1 2 3; do
+              git pull --rebase origin main 2>/dev/null || git rebase --abort 2>/dev/null
+              git push origin main && break || sleep 5
+            done
+          fi
