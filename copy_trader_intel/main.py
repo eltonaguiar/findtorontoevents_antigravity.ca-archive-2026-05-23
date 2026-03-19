@@ -548,6 +548,38 @@ def main():
     except Exception as e:
         print(f"  [WARN] Dashboard data generation failed: {e}")
 
+    # Merge copy trader picks into alpha engine active_picks.json
+    try:
+        ae_file = Path(__file__).parent.parent / "alpha_engine" / "data" / "active_picks.json"
+        ct_file = Path(__file__).parent / "data" / "active_picks.json"
+        clone_file = Path(__file__).parent / "data" / "clone_active_picks.json"
+        hs_file = Path(__file__).parent / "data" / "highscore_active_picks.json"
+
+        # Load all copy trader picks
+        ct_all = []
+        for src in [ct_file, clone_file, hs_file]:
+            if src.exists():
+                with open(src, encoding="utf-8") as f:
+                    data = json.load(f)
+                    if isinstance(data, list):
+                        ct_all.extend(data)
+
+        if ct_all and ae_file.exists():
+            with open(ae_file, encoding="utf-8") as f:
+                ae_picks = json.load(f)
+            # Remove old copy trader picks
+            ae_picks = [p for p in ae_picks if isinstance(p, dict)
+                        and not p.get("source_system", "").startswith("copy_trader")
+                        and "copy_hl_" not in p.get("strategy", "")
+                        and "copy_okx_" not in p.get("strategy", "")
+                        and "clone_" not in p.get("strategy", "")]
+            ae_picks.extend(ct_all)
+            with open(ae_file, "w", encoding="utf-8") as f:
+                json.dump(ae_picks, f, indent=2)
+            print(f"  [MERGE] {len(ct_all)} copy trader picks merged into alpha engine ({len(ae_picks)} total)")
+    except Exception as e:
+        print(f"  [WARN] Alpha engine merge failed: {e}")
+
     # Optional: Strategy Learning Engine (slow — fetches fills for each trader)
     if learn:
         try:
