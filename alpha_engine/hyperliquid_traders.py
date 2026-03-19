@@ -22,6 +22,17 @@ OUTPUT_FILE = os.path.join(DATA_DIR, "hyperliquid_traders.json")
 TOP_N = 10
 REQUEST_TIMEOUT = 20
 
+# Known high-performance wallets (verified via research 2026-03-19)
+# Always include these even if they don't appear on leaderboard
+KNOWN_GRINDER_WALLETS = [
+    # 97.6% WR, $537K in 2 weeks, 1215 trades/week — ETH/SOL/BTC scalper
+    "0xd260b2216B735277da6771564A01c04856E78321",
+    # 100% WR on 20 consecutive trades, $31M total PnL (may be dormant)
+    "0x9263c1bd29aa87a118242f3fbba4517037f8cc7a",
+    # $32M account, 86 simultaneous positions — market maker (use for flow signals)
+    "0xecb63caa47c7c4e77f60f1ce858cf28dc2b82b00",
+]
+
 # ---------------------------------------------------------------------------
 # HTTP helper
 # ---------------------------------------------------------------------------
@@ -392,7 +403,19 @@ def run_full_scan() -> dict:
         print("[hyperliquid] No leaderboard data available")
         return {"fetched_at": _now_iso(), "top_traders": [], "consensus_positions": [], "patterns": {}}
 
-    print(f"[hyperliquid] Got {len(leaders)} top traders, fetching details...")
+    # Always include known grinder wallets even if not on leaderboard
+    leader_addrs = {l["address"].lower() for l in leaders}
+    for wallet in KNOWN_GRINDER_WALLETS:
+        if wallet.lower() not in leader_addrs:
+            leaders.append({
+                "address": wallet,
+                "display_name": wallet[:10] + "...(known)",
+                "pnl": 0,
+                "roi": 0,
+                "account_value": 0,
+            })
+
+    print(f"[hyperliquid] Got {len(leaders)} traders (incl. known grinders), fetching details...")
 
     traders_data = []
     all_hold_hours = []
