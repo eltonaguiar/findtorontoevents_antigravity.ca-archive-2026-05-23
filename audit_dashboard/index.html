@@ -1250,6 +1250,34 @@ async function fetchForexPrices(picks) {
   return updated;
 }
 
+// ── Crypto symbol detector — prevents bare crypto tickers from hitting stock APIs ──
+const _KNOWN_CRYPTO_BARE = new Set([
+  'BTC','ETH','SOL','DOGE','XRP','ADA','AVAX','DOT','MATIC','LINK','UNI','AAVE','ATOM','FIL','APT','ARB','OP',
+  'NEAR','ICP','FTM','SAND','MANA','AXS','GALA','IMX','LRC','ENS','SNX','COMP','MKR','SUSHI','YFI','CRV','BAL',
+  'LDO','RPL','SSV','PENDLE','GMX','DYDX','INJ','SEI','SUI','TIA','PYTH','JTO','JUP','WLD','STRK','BLUR',
+  'LTC','BCH','ETC','XLM','XMR','ZEC','DASH','DCR','ZEN','RVN','KAS','FLUX','ERG','CFX','STX','NEO',
+  'SHIB','PEPE','FLOKI','BONK','WIF','MEME','TURBO','BABYDOGE','ELON','LUNC','USTC',
+  'BNB','LEO','CRO','OKB','GT','KCS','MX','HT','FTT','BGB',
+  'USDT','USDC','BUSD','DAI','TUSD','USDP','USDD','FRAX','LUSD','USDA','USDE','EURI',
+  'FET','RNDR','AGIX','OCEAN','TAO','AKT','OLAS','WLD','ARKM','VIRTUAL',
+  'THETA','TFUEL','GRT','ANKR','BAND','API3','DEGO','COS','CHZ','ENJ','RARE',
+  'ONE','ROSE','CELO','ALGO','HBAR','EGLD','FLOW','KDA','MINA','CKB','ZIL','IOTA','VET',
+  'AR','STORJ','SC','ANKR','DENT','HOT','IOTX','JASMY','RSR','ACH','CELR','NKN','CTSI','OGN',
+  'NEXO','CAKE','RUNE','OSMO','KAVA','SCRT','JUNO','EVMOS','TWT','SFP',
+  'ASTR','MOVR','GLMR','ACA','PHA','CLV','LIT','BNC',
+  'XDC','FTN','VVV','GRASS','ACX','BANANAS31','CFG','HIFI','HUMA','PLUME','BIO','SIGN','BERA','MOT',
+  'LAYER','PONR','ERA','HYPER','CVC','POLYXS','SENT','ZKP','ANIME','ESP','SAHARA','NIL','BABY',
+  'MOVE','FLUID','HASH','DEXE','SOFI','ASTER','ZBCN','JST','RIVER',
+  'EUR','GBP','JPY','AUD','CAD','CHF','NZD', // forex pairs sometimes appear bare
+]);
+function _isCryptoSymbol(sym) {
+  if (!sym) return false;
+  const s = sym.replace('=F','').replace('=X','');
+  if (s.endsWith('USDT') || s.endsWith('BUSD') || s.endsWith('PERP') || s.endsWith('-USD') || (s.endsWith('USD') && s.length > 4)) return true;
+  if (s.includes('/')) return true; // BTC/USD style
+  return _KNOWN_CRYPTO_BARE.has(s);
+}
+
 // ── Stock/ETF/Futures live price fetcher ──
 // Only fetches REAL stocks/ETFs — NOT crypto tokens with bare symbols
 const _KNOWN_STOCKS = new Set([
@@ -1260,8 +1288,8 @@ const _KNOWN_STOCKS = new Set([
   'HD','WMT','MCD','NKE','COST','KO','PEP','PG','DIS','UBER',
   'CAT','BA','RTX','GE','HON','LIN','UPS',
   'NEE','SO','PLD','AMT',
-  'GLD','SLV','IWM','HYG','XLF','SOXX',
-  'NIO','AMC','RIOT','COIN','BB',
+  'GLD','SLV','IWM','HYG','XLF','SOXX','TLT','COPX',
+  'NIO','AMC','RIOT','COIN','BB','SHOP',
   'GC','HG','SI','ZN','YM', // futures
 ]);
 async function fetchStockPrices(picks) {
@@ -1269,7 +1297,8 @@ async function fetchStockPrices(picks) {
   // Also allow explicit asset_class:'EQUITY' picks (e.g. from AI Battle / Claude Top Picks tabs)
   const stockPicks = picks.filter(p => {
     const sym = (p.symbol || '').replace('=F','');
-    if (sym.includes('=X') || sym.endsWith('USDT') || sym.endsWith('USD') || sym.endsWith('-USD')) return false;
+    if (_isCryptoSymbol(sym)) return false;
+    // Accept if marked EQUITY (callers already filter through _KNOWN_STOCKS), or if in known stocks set
     if ((p.asset_class || '').toUpperCase() === 'EQUITY') return true;
     return _KNOWN_STOCKS.has(sym);
   });
@@ -7467,9 +7496,9 @@ function renderAIBattle() {
     // Fetch stock/equity prices via 7-tier failover for non-crypto symbols
     try {
       const allPicks = agents.map((a, i) => normalizePicks(results[i], a.parser)).flat();
-      const stockSymbols = [...new Set(allPicks.map(p => p.symbol).filter(s => s && !s.endsWith('USDT') && !s.endsWith('BUSD') && !s.endsWith('PERP') && !s.includes('BTC') && !s.includes('ETH') && !livePrices[s]))];
+      const stockSymbols = [...new Set(allPicks.map(p => p.symbol).filter(s => s && !_isCryptoSymbol(s) && _KNOWN_STOCKS.has(s.replace('=F','')) && !livePrices[s]))];
       if (stockSymbols.length > 0) {
-        // Build fake pick objects so fetchStockPrices can identify them via _KNOWN_STOCKS or direct call
+        // Build fake pick objects so fetchStockPrices can identify them via _KNOWN_STOCKS
         const fakePicks = stockSymbols.map(s => ({symbol: s, asset_class: 'EQUITY', entry_price: 1}));
         await fetchStockPrices(fakePicks);
         // fetchStockPrices updates p._livePrice; copy resolved prices into livePrices
@@ -7578,7 +7607,7 @@ function renderClaudeTopPicks() {
       }
       if (priceResp && priceResp.ok) { const allPrices = await priceResp.json(); allPrices.forEach(t => { if (symbols.includes(t.symbol)) livePrices[t.symbol] = parseFloat(t.price); }); }
       // Fetch stock prices via 7-tier failover for non-crypto symbols missing from Binance
-      const stockSyms = symbols.filter(s => !livePrices[s] && !s.endsWith('USDT') && !s.endsWith('BUSD'));
+      const stockSyms = symbols.filter(s => !livePrices[s] && !_isCryptoSymbol(s) && _KNOWN_STOCKS.has(s.replace('=F','')));
       if (stockSyms.length > 0) {
         try {
           const fakePicks = stockSyms.map(s => ({symbol: s, asset_class: 'EQUITY', entry_price: 1}));
