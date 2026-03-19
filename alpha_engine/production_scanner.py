@@ -791,6 +791,70 @@ def _correct_pick_prices(pick: dict, old_entry: float, new_entry: float):
 
 
 # ---------------------------------------------------------------------------
+# 4f. Pick Quality Hard Gates (Phase 12 — data-driven from 788 closed picks)
+# ---------------------------------------------------------------------------
+# These gates are based on forward-tested data, not backtests.
+# Confidence < 0.70 = 10.2% WR (cliff). Above = 80%.
+# ML < 0.50 = 23.5% WR.  SELL in non-bearish = 30.1% WR.
+# volume_ratio > 5.0 = 17.4% WR.  Forex = 0% WR.
+# ---------------------------------------------------------------------------
+
+QUALITY_GATE_MIN_CONFIDENCE = 0.70
+QUALITY_GATE_MIN_ML_SCORE = 0.50
+QUALITY_GATE_MAX_VOL_RATIO = 5.0
+QUALITY_GATE_BLOCKED_CATEGORIES = {"forex"}  # 0% WR on 17 trades
+
+
+def apply_quality_gates(picks: list[dict], regime: str = "neutral"):
+    """Filter picks through data-driven quality gates.
+
+    Returns (passed, rejected) tuple.
+    Based on analysis of 788 forward-tested closed picks.
+    """
+    passed = []
+    rejected = []
+
+    for pick in picks:
+        conf = pick.get("confidence", 0) or 0
+        ml_score = pick.get("ml_score") or pick.get("_ml_score") or 0.5
+        category = (pick.get("category") or "crypto").lower()
+        signal_type = (pick.get("signal_type") or pick.get("direction") or "BUY").upper()
+        vol_ratio = pick.get("volume_ratio") or (pick.get("extra", {}) or {}).get("vol_ratio", 1.0)
+        if vol_ratio is None:
+            vol_ratio = 1.0
+
+        reject_reason = None
+
+        # Gate 1: Confidence cliff (10.2% vs 80% WR at 0.70 threshold)
+        if conf < QUALITY_GATE_MIN_CONFIDENCE:
+            reject_reason = f"conf={conf:.2f} < 0.70 (10.2% WR below threshold)"
+
+        # Gate 2: ML score floor (23.5% WR below 0.50)
+        elif ml_score < QUALITY_GATE_MIN_ML_SCORE:
+            reject_reason = f"ml_score={ml_score:.2f} < 0.50 (23.5% WR)"
+
+        # Gate 3: Block forex (0% WR on 17 trades)
+        elif category in QUALITY_GATE_BLOCKED_CATEGORIES:
+            reject_reason = f"category={category} (0% forward WR)"
+
+        # Gate 4: SELL in non-bearish regime (30.1% WR)
+        elif signal_type in ("SELL", "SHORT") and regime.lower() not in ("bearish",):
+            reject_reason = f"SELL in {regime} regime (30.1% WR)"
+
+        # Gate 5: Extreme volume spike (17.4% WR when vol_ratio > 5.0)
+        elif vol_ratio > QUALITY_GATE_MAX_VOL_RATIO:
+            reject_reason = f"vol_ratio={vol_ratio:.1f} > 5.0 (17.4% WR)"
+
+        if reject_reason:
+            pick["_quality_gate_rejected"] = reject_reason
+            rejected.append(pick)
+        else:
+            passed.append(pick)
+
+    return passed, rejected
+
+
+# ---------------------------------------------------------------------------
 # 5. Confidence tier labeling
 # ---------------------------------------------------------------------------
 
@@ -1200,6 +1264,13 @@ def main():
         enrich_picks_with_dynamic_risk(active, perf)
     except Exception as e:
         print(f"  [RISK] Dynamic risk failed (non-fatal): {e}")
+
+    # 6f. Pick Quality Hard Gates (Phase 12 — data-driven from 788 closed picks)
+    regime = market_ctx.get("market_regime", "neutral")
+    active, rejected = apply_quality_gates(active, regime=regime)
+    print(f"  [QUALITY GATES] Passed: {len(active)}, Rejected: {len(rejected)}")
+    for r in rejected:
+        print(f"    REJECTED: {r.get('symbol')} {r.get('strategy')} — {r.get('_quality_gate_rejected')}")
 
     # 7. Write premium_signals.json
     write_premium_signals(market_ctx, active, track)
