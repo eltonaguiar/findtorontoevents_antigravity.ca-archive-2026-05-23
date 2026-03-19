@@ -2159,7 +2159,7 @@ function buildCTTable(tableId, tradeList, sortKey, sortDesc) {
   h += `<th style="${thStyle}text-align:right;" onclick="sortCTTable('${tableId}','take_profit')">TP${arrow('take_profit')}</th>`;
   h += `<th style="${thStyle}text-align:right;" onclick="sortCTTable('${tableId}','stop_loss')">SL${arrow('stop_loss')}</th>`;
   h += `<th style="${thStyle}text-align:right;" onclick="sortCTTable('${tableId}','pnl_pct')">PnL%${arrow('pnl_pct')}</th>`;
-  h += `<th style="${thStyle}text-align:left;" onclick="sortCTTable('${tableId}','entry_date')">Entry Date (EST)${arrow('entry_date')}</th>`;
+  h += `<th style="${thStyle}text-align:left;" onclick="sortCTTable('${tableId}','entry_date')" title="When we first discovered/scraped this position (NOT when the trader opened it)">Discovered${arrow('entry_date')}</th>`;
   h += `<th style="${thStyle}text-align:left;" onclick="sortCTTable('${tableId}','strategy')">Strategy${arrow('strategy')}</th>`;
   h += '</tr></thead><tbody>';
 
@@ -2211,6 +2211,7 @@ function buildCTTable(tableId, tradeList, sortKey, sortDesc) {
     h += '</tr>';
   }
   h += '</tbody></table>';
+  h += '<div style="padding:6px 10px;font-size:9px;color:var(--text-muted);font-style:italic;">⚠️ "Discovered" = when we scraped this position, NOT when the trader opened it. PnL reflects total unrealized gain since their actual entry (which may be days/weeks/months ago). Entry prices are the trader\'s on-chain average entry.</div>';
   return h;
 }
 
