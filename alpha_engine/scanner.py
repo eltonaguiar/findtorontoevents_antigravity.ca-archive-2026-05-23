@@ -3010,6 +3010,21 @@ def main():
     except Exception as e:
         print(f"  [COPY TRADER] skipped: {e}")
 
+    # -- Copy Trader Bridge: inject filtered picks from copy_trader_intel pipeline --
+    try:
+        try:
+            from alpha_engine.copy_trader_bridge import get_copy_trader_picks
+        except ImportError:
+            from copy_trader_bridge import get_copy_trader_picks
+        bridge_picks = get_copy_trader_picks()
+        if bridge_picks:
+            signals.extend(bridge_picks)
+            print(f"  [COPY TRADER BRIDGE] {len(bridge_picks)} filtered picks from copy_trader_intel")
+    except ImportError:
+        pass  # copy_trader_bridge module not available yet
+    except Exception as e:
+        print(f"  [COPY TRADER BRIDGE] skipped: {e}")
+
     # Enrich signals with ML features for forward_testing/signal_quality_ml.py
     if signals:
         signals = enrich_signals_with_ml_features(signals, data)

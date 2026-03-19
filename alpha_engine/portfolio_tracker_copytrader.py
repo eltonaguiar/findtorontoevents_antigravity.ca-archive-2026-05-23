@@ -77,7 +77,7 @@ ACCEPTED_STRATEGIES = {
     "dynamic_gainer_momentum",
 }
 # Also accept any strategy with these keywords in the name
-STRATEGY_KEYWORDS = ["scalp", "breakout", "copy_trader", "copy_hl", "copy_okx", "okx_copy", "copy_bybit", "bybit_copy", "copy_bitget", "copy_bingx", "copy_gate", "copy_dex", "consensus"]
+STRATEGY_KEYWORDS = ["scalp", "breakout", "copy_trader", "copy_hl", "copy_okx", "okx_copy", "copy_bybit", "bybit_copy", "copy_bitget", "copy_bingx", "copy_gate", "copy_dex", "consensus", "reverse_engineered_", "copy_"]
 
 # Correlation groups
 CORRELATION_GROUPS = {
