@@ -85,46 +85,53 @@ def classify_pick(pick):
 
 
 def compute_pick_score(pick, trader_profile, consensus_syms, current_pnl):
-    """Score a pick 0-100 based on trader quality and pick specifics."""
-    score = 0
+    """Score a pick 0-100 based on trader quality and pick specifics.
+    Returns (total_score, breakdown_dict)."""
+    breakdown = {}
 
     # 1. Trader Win Rate (max 30 pts)
     wr = trader_profile.get("win_rate", 0)
-    score += min(wr * 100 / 3.33, 30)
+    breakdown["wr_pts"] = round(min(wr * 100 / 3.33, 30), 1)
 
     # 2. Profit Factor (max 15 pts)
     pf = trader_profile.get("profit_factor", 0)
-    score += min(pf * 5, 15)
+    breakdown["pf_pts"] = round(min(pf * 5, 15), 1)
 
     # 3. Symbol Specialization (max 20 pts)
     sym = pick.get("symbol", "")
     top_coins = trader_profile.get("top_coins", [])
     sym_base = sym.replace("USDT", "").replace("USD", "")
     total_pnl = sum(abs(c[2]) for c in top_coins if len(c) >= 3) or 1
+    sym_pts = 0
     for coin_data in top_coins:
         coin_name = coin_data[0] if isinstance(coin_data, list) else ""
         coin_pnl = coin_data[2] if isinstance(coin_data, list) and len(coin_data) >= 3 else 0
         if sym_base.upper() in coin_name.upper():
             pnl_share = abs(coin_pnl) / total_pnl
-            score += min(pnl_share * 40, 20)  # scale: 50% share = 20 pts
+            sym_pts = min(pnl_share * 40, 20)
             break
+    breakdown["symbol_pts"] = round(sym_pts, 1)
 
     # 4. Current PnL boost (max 15 pts) — only green positions
-    if current_pnl > 0:
-        score += min(current_pnl * 3, 15)
+    pnl_pts = min(current_pnl * 3, 15) if current_pnl > 0 else 0
+    breakdown["pnl_pts"] = round(pnl_pts, 1)
 
     # 5. Consensus (max 10 pts)
     direction = pick.get("direction", "").upper()
     consensus_key = f"{sym}:{direction}"
+    cons_pts = 0
     if consensus_key in consensus_syms:
         count = consensus_syms[consensus_key]
-        score += min(count * 5, 10)  # 2+ traders = 10 pts
+        cons_pts = min(count * 5, 10)
+    breakdown["consensus_pts"] = round(cons_pts, 1)
 
     # 6. Trade volume / recent activity (max 10 pts)
     total_trades = trader_profile.get("total_trades", 0)
-    score += min(total_trades / 100, 10)
+    breakdown["activity_pts"] = round(min(total_trades / 100, 10), 1)
 
-    return round(min(score, 100), 1)
+    total = sum(breakdown.values())
+    total = round(min(total, 100), 1)
+    return total, breakdown
 
 
 def compute_high_score_picks(picks, trader_profiles, qualified_traders):
@@ -140,13 +147,38 @@ def compute_high_score_picks(picks, trader_profiles, qualified_traders):
         if addr:
             profile_by_addr[addr.lower()] = tp
 
-    # Build consensus map: sym:dir → count
+    # Build consensus map: sym:dir → count + trader labels
     consensus = Counter()
+    consensus_labels = {}  # sym:dir → [trader_label, ...]
     for p in picks:
         sym = p.get("symbol", "")
         d = p.get("direction", "").upper()
         if sym and d:
-            consensus[f"{sym}:{d}"] += 1
+            key = f"{sym}:{d}"
+            consensus[key] += 1
+            # Find this pick's trader label
+            strat = p.get("strategy", "")
+            trader_label = ""
+            for pfx in ["copy_hl_", "clone_hl_copy_", "copy_"]:
+                if strat.startswith(pfx):
+                    lp = strat[len(pfx):]
+                    tp = profile_by_label.get(lp.lower())
+                    if tp:
+                        trader_label = tp.get("label", lp)
+                    else:
+                        trader_label = lp
+                    break
+            if not trader_label:
+                addr = p.get("trader_address", "")
+                if addr:
+                    tp = profile_by_addr.get(addr.lower())
+                    if tp:
+                        trader_label = tp.get("label", addr[:10])
+            if trader_label:
+                if key not in consensus_labels:
+                    consensus_labels[key] = []
+                if trader_label not in consensus_labels[key]:
+                    consensus_labels[key].append(trader_label)
 
     high_score = []
     for p in picks:
@@ -176,15 +208,21 @@ def compute_high_score_picks(picks, trader_profiles, qualified_traders):
         if wr < 0.60 or total_trades < 50:
             continue
 
-        # Check symbol is in trader's top_coins
+        # Check symbol is in trader's top_coins + get track record
         sym = p.get("symbol", "")
         sym_base = sym.replace("USDT", "").replace("USD", "")
         top_coins = profile.get("top_coins", [])
-        in_top = any(
-            sym_base.upper() in (c[0].upper() if isinstance(c, list) else "")
-            for c in top_coins
-        )
-        if not in_top:
+        symbol_record = None
+        for c in top_coins:
+            if isinstance(c, list) and len(c) >= 3:
+                if sym_base.upper() in c[0].upper():
+                    symbol_record = {
+                        "coin": c[0],
+                        "trades": c[1],
+                        "pnl": round(c[2], 2)
+                    }
+                    break
+        if not symbol_record:
             continue
 
         # Calculate live PnL
@@ -201,7 +239,7 @@ def compute_high_score_picks(picks, trader_profiles, qualified_traders):
         if current_pnl <= 0:
             continue
 
-        score = compute_pick_score(p, profile, consensus, current_pnl)
+        score, breakdown = compute_pick_score(p, profile, consensus, current_pnl)
         if score < 50:
             continue
 
@@ -216,12 +254,17 @@ def compute_high_score_picks(picks, trader_profiles, qualified_traders):
             "take_profit": p.get("take_profit"),
             "stop_loss": p.get("stop_loss"),
             "score": score,
+            "score_breakdown": breakdown,
             "trader_label": profile.get("label", "Unknown"),
             "trader_wr": round(wr * 100, 1),
             "trader_pf": profile.get("profit_factor", 0),
             "trader_pnl": round(profile.get("total_realized_pnl", 0), 0),
             "trader_trades": total_trades,
+            "trader_wins": profile.get("wins", 0),
+            "trader_losses": profile.get("losses", 0),
             "consensus_count": consensus.get(consensus_key, 1),
+            "consensus_traders": consensus_labels.get(consensus_key, []),
+            "symbol_record": symbol_record,
             "type": ptype,
             "type_label": "OUR CLONE" if ptype == "our_clone" else "THEIR PICK",
             "strategy": p.get("strategy", ""),
@@ -519,6 +562,88 @@ def main():
     high_score_picks = compute_high_score_picks(unique_picks, all_profiles, qualified)
     portfolio["high_score_picks"] = high_score_picks
     print(f"  [SCORE] {len(high_score_picks)} high-score picks (score >= 50, profitable, WR >= 60%)")
+
+    # Also write high-score picks as audit-compatible active_picks.json
+    # so they appear on the main /audit dashboard
+    hs_audit_picks = []
+    for hs in high_score_picks:
+        hs_audit_picks.append({
+            "symbol": hs["symbol"],
+            "direction": hs["direction"],
+            "entry_price": hs["entry_price"],
+            "take_profit": hs.get("take_profit"),
+            "stop_loss": hs.get("stop_loss"),
+            "confidence": hs["score"],
+            "source_system": "copy_trader_highscore",
+            "strategy": f"hs_{hs['trader_label']}",
+            "status": "OPEN",
+            "timestamp": hs.get("discovered_at", datetime.now(timezone.utc).isoformat()),
+            "notes": f"Score:{hs['score']} | Trader:{hs['trader_label']} WR:{hs['trader_wr']}% PF:{hs['trader_pf']} | {hs['consensus_count']}x consensus",
+            "category": "crypto",
+        })
+    hs_path = CT_DATA / "highscore_active_picks.json"
+    with open(hs_path, "w", encoding="utf-8") as f:
+        json.dump(hs_audit_picks, f, indent=2, default=str)
+    print(f"  [AUDIT] Wrote {len(hs_audit_picks)} high-score picks to highscore_active_picks.json")
+
+    # Write reverse-engineered clone picks for audit dashboard
+    # These get a LOWER confidence score until proven
+    clone_audit_picks = []
+    clone_picks_all = [p for p in unique_picks if classify_pick(p) == "our_clone"]
+    for cp in clone_picks_all:
+        sym = cp.get("symbol", "")
+        entry = cp.get("entry_price", 0)
+        try:
+            entry = float(entry) if entry else 0
+        except (ValueError, TypeError):
+            entry = 0
+        direction = cp.get("direction", "").upper()
+        current_price = get_live_price(sym)
+        pnl = calc_unrealized_pnl(entry, current_price, direction) if entry and current_price else 0
+
+        # Clone score is lower: base 30 + PnL bonus if profitable
+        clone_score = 30
+        if pnl > 0:
+            clone_score += min(pnl * 4, 20)  # up to +20 for profitable clones
+        clone_score = min(clone_score, 50)  # cap at 50 until proven
+
+        clone_audit_picks.append({
+            "symbol": sym,
+            "direction": direction,
+            "entry_price": entry,
+            "take_profit": cp.get("take_profit"),
+            "stop_loss": cp.get("stop_loss"),
+            "confidence": round(clone_score, 1),
+            "source_system": "copy_trader_clones",
+            "strategy": cp.get("strategy", "clone_unknown"),
+            "status": "OPEN",
+            "timestamp": cp.get("timestamp", datetime.now(timezone.utc).isoformat()),
+            "notes": f"Reverse-engineered clone | PnL:{pnl:+.2f}%",
+            "category": "crypto",
+        })
+    clone_path = CT_DATA / "clone_active_picks.json"
+    with open(clone_path, "w", encoding="utf-8") as f:
+        json.dump(clone_audit_picks, f, indent=2, default=str)
+    print(f"  [AUDIT] Wrote {len(clone_audit_picks)} clone picks to clone_active_picks.json")
+
+    # Build reverse-engineered summary for funds.html
+    clone_profitable = sum(1 for c in clone_audit_picks if "PnL:+" in c.get("notes", ""))
+    clone_wr = round(clone_profitable / max(len(clone_audit_picks), 1) * 100, 1)
+    portfolio["reverse_engineered"] = {
+        "total_clones": len(clone_audit_picks),
+        "profitable": clone_profitable,
+        "win_rate": clone_wr,
+        "picks": [{
+            "symbol": c["symbol"],
+            "direction": c["direction"],
+            "entry_price": c["entry_price"],
+            "take_profit": c.get("take_profit"),
+            "stop_loss": c.get("stop_loss"),
+            "confidence": c["confidence"],
+            "strategy": c["strategy"],
+            "notes": c["notes"],
+        } for c in clone_audit_picks],
+    }
 
     # Build patterns
     patterns = build_patterns(unique_picks, qualified)

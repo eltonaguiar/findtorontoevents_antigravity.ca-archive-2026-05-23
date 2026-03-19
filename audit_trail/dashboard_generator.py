@@ -956,6 +956,10 @@ JSON_PICK_SOURCES = [
     ("alpha_engine_daily",           "alpha_engine/output/latest_picks.json",                                   None),
     # ── Copy Trader Intelligence — Hyperliquid top trader positions (on-chain verified) ──
     ("copy_trader_intel",            "copy_trader_intel/data/active_picks.json",                                None),
+    # ── Copy Trader High-Score: proven edge picks from verified high-WR traders ──
+    ("copy_trader_highscore",        "copy_trader_intel/data/highscore_active_picks.json",                      None),
+    # ── Copy Trader Clones: our reverse-engineered versions (lower confidence until proven) ──
+    ("copy_trader_clones",           "copy_trader_intel/data/clone_active_picks.json",                          None),
 ]
 
 PORTFOLIO_SOURCES = [
@@ -4008,19 +4012,74 @@ def generate():
     trades_taken = total_resolved
     mercury_signal_to_trade = round(trades_taken / total_signals_seen * 100, 1) if total_signals_seen > 0 else None
 
-    # Regime-specific win rates (using volatility/regime tags if available)
-    # Approximate regime from pick metadata: use confidence as proxy for regime routing
-    # or use the volatility data we already collect
+    # Regime-specific win rates: check regime_at_entry, consensus_regime, regime, market_regime
+    # Maps variant labels to canonical regime names for consistent bucketing
+    _REGIME_ALIASES = {
+        "BULL": "TRENDING_UP", "BULLISH": "TRENDING_UP", "TRENDING_UP": "TRENDING_UP",
+        "BEAR": "TRENDING_DOWN", "BEARISH": "TRENDING_DOWN", "TRENDING_DOWN": "TRENDING_DOWN",
+        "NEUTRAL": "RANGING", "RANGE": "RANGING", "RANGE_BOUND": "RANGING", "RANGING": "RANGING",
+        "VOLATILE": "HIGH_VOLATILITY", "HIGH_VOL": "HIGH_VOLATILITY", "HIGH_VOLATILITY": "HIGH_VOLATILITY",
+        "CRASH": "CRASH", "MOMENTUM": "TRENDING_UP",
+    }
     regime_wr = {}
     regime_buckets = defaultdict(lambda: {"wins": 0, "losses": 0})
+    picks_with_regime_data = 0
     for p in resolved_closed:
-        regime = p.get("regime", p.get("market_regime"))
+        # Try multiple regime fields in priority order
+        raw_regime = (
+            p.get("regime_at_entry")
+            or p.get("consensus_regime")
+            or p.get("regime")
+            or p.get("market_regime")
+            or ""
+        )
+        regime = _REGIME_ALIASES.get(str(raw_regime).upper().strip())
         if regime:
+            picks_with_regime_data += 1
+            pnl = float(p.get("pnl_pct", 0) or 0)
             bucket = regime_buckets[regime]
-            if float(p.get("pnl_pct", 0) or 0) > 0:
+            if pnl > 0:
                 bucket["wins"] += 1
-            elif float(p.get("pnl_pct", 0) or 0) < 0:
+            elif pnl < 0:
                 bucket["losses"] += 1
+
+    # If no picks have regime data, compute a global regime from BTC 30-day SMA
+    # and assign all picks to that single regime for a baseline breakdown
+    if picks_with_regime_data == 0 and resolved_closed:
+        global_regime = "RANGING"  # default
+        try:
+            btc_url = "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=30"
+            req = urllib.request.Request(btc_url, headers={"User-Agent": "AuditDashboard/1.0"})
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                klines = json.loads(resp.read())
+            if klines and len(klines) >= 10:
+                closes = [float(k[4]) for k in klines]
+                sma_30 = sum(closes) / len(closes)
+                current_price = closes[-1]
+                if current_price > sma_30 * 1.02:
+                    global_regime = "TRENDING_UP"
+                elif current_price < sma_30 * 0.98:
+                    global_regime = "TRENDING_DOWN"
+                else:
+                    global_regime = "RANGING"
+                log.info("  Regime fallback: BTC price=%.0f, SMA30=%.0f -> %s",
+                         current_price, sma_30, global_regime)
+        except Exception as e:
+            log.warning("  Regime fallback BTC fetch failed: %s -- using RANGING", e)
+
+        bucket = regime_buckets[global_regime]
+        for p in resolved_closed:
+            pnl = float(p.get("pnl_pct", 0) or 0)
+            if pnl > 0:
+                bucket["wins"] += 1
+            elif pnl < 0:
+                bucket["losses"] += 1
+        log.info("  Regime WR: no per-pick regime data; used global BTC regime (%s) for %d picks",
+                 global_regime, len(resolved_closed))
+    else:
+        log.info("  Regime WR: %d/%d closed picks have regime data",
+                 picks_with_regime_data, len(resolved_closed) if resolved_closed else 0)
+
     for regime_name, bucket in regime_buckets.items():
         total_r = bucket["wins"] + bucket["losses"]
         if total_r > 0:
@@ -4348,6 +4407,7 @@ def generate():
         "regime_validation": regime_validation,
         "performance_alerts": perf_alerts,
         "ml_health": ml_health,
+        "data_freshness": _compute_data_freshness(ROOT / "alpha_engine" / "data" / "active_picks.json"),
     }
 
     # Write payload
@@ -4372,6 +4432,16 @@ def generate():
         print(f"  [DASHBOARD] Elite-scored {_scored} picks that had score=0")
     except Exception as e:
         print(f"  [DASHBOARD] Elite scorer warning: {e}")
+
+    # ── ML enrichment: skyrocket alerts, winner patterns, precursors, momentum ──
+    # Applied AFTER elite scoring so ML bonuses stack on top of base scores
+    try:
+        ml_data = _load_ml_enrichment_data()
+        if ml_data:
+            all_picks = payload["picks"]["active"] + payload["picks"]["recent_closed"]
+            _enrich_picks_with_ml(all_picks, ml_data)
+    except Exception as e:
+        log.warning("ML enrichment failed (non-fatal): %s", e)
 
     payload_json = json.dumps(payload, indent=2, default=str)
     out_path.write_text(payload_json, encoding="utf-8")

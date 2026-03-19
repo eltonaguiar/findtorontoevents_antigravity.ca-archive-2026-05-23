@@ -2293,13 +2293,26 @@ function renderCopyTrader() {
       const typeTag = hs.type_label === 'OUR CLONE'
         ? '<span style="background:rgba(6,182,212,0.15);color:#06b6d4;font-size:8px;padding:1px 5px;border-radius:4px;">OUR CLONE</span>'
         : '<span style="background:rgba(34,197,94,0.15);color:#22c55e;font-size:8px;padding:1px 5px;border-radius:4px;">THEIR PICK</span>';
-      const consensusStr = hs.consensus_count > 1 ? `<span style="color:#f59e0b;font-size:10px;" title="${hs.consensus_count} traders agree on this direction">🔥×${hs.consensus_count}</span>` : '';
+      // Build consensus tooltip with trader names
+      let consensusTooltip = '';
+      let consensusStr = '';
+      if (hs.consensus_count > 1) {
+        const traderNames = (hs.consensus_traders || []).join(', ') || `${hs.consensus_count} traders`;
+        consensusTooltip = `CONSENSUS: ${hs.consensus_count} different traders all have ${hs.direction} positions on ${hs.symbol} right now.\n\nTraders: ${traderNames}\n\nThis is NOT a win streak — it means multiple verified traders independently agree on this direction.`;
+        consensusStr = `<span style="color:#f59e0b;font-size:10px;cursor:help;border-bottom:1px dotted #f59e0b;" title="${consensusTooltip.replace(/"/g, '&quot;')}">🔥 ${hs.consensus_count} traders agree</span>`;
+      }
 
       hsHtml += `<div style="background:var(--card-bg);border:1px solid var(--border);border-radius:10px;padding:14px;position:relative;">`;
-      // Score badge
-      hsHtml += `<div style="position:absolute;top:10px;right:10px;background:${scoreBg};border:1px solid ${scoreBadgeColor};color:${scoreBadgeColor};font-size:18px;font-weight:800;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;" title="Composite Score: WR(30) + PF(15) + Symbol Edge(20) + PnL(15) + Consensus(10) + Activity(10)">${Math.round(hs.score)}</div>`;
+      // Score badge with actual breakdown
+      const sb = hs.score_breakdown || {};
+      const sbTitle = `Score Breakdown (${Math.round(hs.score)}/100):\n• Win Rate: ${sb.wr_pts || 0}/30\n• Profit Factor: ${sb.pf_pts || 0}/15\n• Symbol Edge: ${sb.symbol_pts || 0}/20\n• Current PnL: ${sb.pnl_pts || 0}/15\n• Consensus: ${sb.consensus_pts || 0}/10\n• Activity: ${sb.activity_pts || 0}/10`;
+      hsHtml += `<div style="position:absolute;top:10px;right:10px;background:${scoreBg};border:1px solid ${scoreBadgeColor};color:${scoreBadgeColor};font-size:18px;font-weight:800;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:help;" title="${sbTitle}">${Math.round(hs.score)}</div>`;
       // Symbol + Direction
-      hsHtml += `<div style="font-size:15px;font-weight:700;margin-bottom:4px;">${hs.symbol} <span style="color:${dirColor};font-size:12px;">${hs.direction}</span> ${typeTag} ${consensusStr}</div>`;
+      hsHtml += `<div style="font-size:15px;font-weight:700;margin-bottom:4px;">${hs.symbol} <span style="color:${dirColor};font-size:12px;">${hs.direction}</span> ${typeTag}</div>`;
+      // Consensus on separate line if present
+      if (consensusStr) {
+        hsHtml += `<div style="margin-bottom:6px;">${consensusStr}</div>`;
+      }
       // Entry / TP / SL
       hsHtml += `<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin:8px 0;">`;
       hsHtml += `<div style="font-size:9px;color:var(--text-dim);">ENTRY<br><span style="color:var(--text);font-size:11px;">${hs.entry_price}</span></div>`;
@@ -2308,14 +2321,48 @@ function renderCopyTrader() {
       hsHtml += `</div>`;
       // PnL
       hsHtml += `<div style="font-size:22px;font-weight:700;color:${pnlColor};margin:4px 0;">${hs.pnl_pct > 0 ? '+' : ''}${hs.pnl_pct.toFixed(2)}%</div>`;
+      // Score breakdown mini-bars
+      const barData = [
+        {label:'WR', pts: sb.wr_pts||0, max:30, color:'#22c55e'},
+        {label:'PF', pts: sb.pf_pts||0, max:15, color:'#a855f7'},
+        {label:'Symbol', pts: sb.symbol_pts||0, max:20, color:'#3b82f6'},
+        {label:'PnL', pts: sb.pnl_pts||0, max:15, color:'#eab308'},
+        {label:'Agree', pts: sb.consensus_pts||0, max:10, color:'#f59e0b'},
+        {label:'Vol', pts: sb.activity_pts||0, max:10, color:'#06b6d4'},
+      ];
+      hsHtml += `<div style="display:grid;grid-template-columns:repeat(6,1fr);gap:3px;margin:6px 0;padding:6px 0;border-top:1px dashed var(--border);">`;
+      for (const b of barData) {
+        const pct = Math.round(b.pts / b.max * 100);
+        hsHtml += `<div style="text-align:center;" title="${b.label}: ${b.pts}/${b.max} pts">`;
+        hsHtml += `<div style="font-size:7px;color:var(--text-dim);margin-bottom:2px;">${b.label}</div>`;
+        hsHtml += `<div style="height:4px;background:rgba(255,255,255,0.07);border-radius:2px;overflow:hidden;"><div style="height:100%;width:${pct}%;background:${b.color};border-radius:2px;"></div></div>`;
+        hsHtml += `<div style="font-size:7px;color:${b.color};margin-top:1px;">${b.pts}</div>`;
+        hsHtml += `</div>`;
+      }
+      hsHtml += `</div>`;
+      // Symbol track record
+      const sr = hs.symbol_record;
+      if (sr) {
+        const srPnlColor = sr.pnl > 0 ? '#22c55e' : '#ef4444';
+        hsHtml += `<div style="font-size:9px;color:var(--text-dim);padding:4px 0;" title="This trader's historical performance on ${sr.coin}: ${sr.trades} completed trades with $${Number(sr.pnl).toLocaleString()} total PnL">📊 <b>${sr.coin}</b> track record: <span style="color:var(--text);">${sr.trades} trades</span> → <span style="color:${srPnlColor};">$${Number(sr.pnl).toLocaleString()}</span> PnL</div>`;
+      }
       // Trader info
-      hsHtml += `<div style="font-size:10px;color:var(--text-dim);margin-top:6px;padding-top:6px;border-top:1px solid var(--border);">`;
+      hsHtml += `<div style="font-size:10px;color:var(--text-dim);margin-top:4px;padding-top:4px;border-top:1px solid var(--border);">`;
       hsHtml += `<span style="font-weight:600;color:var(--text);">${hs.trader_label}</span> `;
-      hsHtml += `<span style="color:#22c55e;">WR:${hs.trader_wr}%</span> `;
+      hsHtml += `<span style="color:#22c55e;" title="${hs.trader_wins || 0} wins / ${hs.trader_losses || 0} losses">WR:${hs.trader_wr}%</span> `;
       hsHtml += `<span style="color:#a855f7;">PF:${hs.trader_pf}</span> `;
       hsHtml += `<span style="color:var(--text-dim);">${hs.trader_trades} trades</span> `;
       hsHtml += `<span style="color:#eab308;">$${Number(hs.trader_pnl).toLocaleString()} PnL</span>`;
       hsHtml += `</div>`;
+      // Discovered timestamp
+      if (hs.discovered_at) {
+        let dStr = hs.discovered_at;
+        try {
+          const d = new Date(hs.discovered_at);
+          dStr = d.toLocaleString('en-US', {timeZone:'America/New_York', month:'short', day:'numeric', hour:'numeric', minute:'2-digit', hour12:true}) + ' EST';
+        } catch(e) {}
+        hsHtml += `<div style="font-size:8px;color:var(--text-dim);margin-top:4px;">🕐 Discovered: ${dStr}</div>`;
+      }
       hsHtml += `</div>`;
     }
     hsHtml += '</div></div>';
@@ -2413,6 +2460,48 @@ function renderCopyTrader() {
   }
 
   html += '</div>';
+
+  // ========== REVERSE ENGINEERED VERSIONS ==========
+  const revEng = _ctData?.reverse_engineered || {};
+  const revPicks = revEng.picks || [];
+  if (revPicks.length > 0) {
+    html += '<div style="margin-top:24px;padding:20px;background:linear-gradient(135deg,rgba(6,182,212,0.06),rgba(168,85,247,0.06));border:1px solid rgba(6,182,212,0.25);border-radius:14px;">';
+    html += '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">';
+    html += '<span style="font-size:18px;">🧬</span>';
+    html += '<h4 style="font-size:16px;font-weight:700;color:#06b6d4;margin:0;">Reverse Engineered Versions</h4>';
+    html += '<span style="background:#06b6d4;color:#000;font-size:9px;font-weight:700;padding:2px 8px;border-radius:6px;">CLONE PORTFOLIO</span>';
+    html += '</div>';
+    html += `<p style="font-size:11px;color:var(--text-dim);margin:0 0 10px 0;">Our attempt to replicate proven trader strategies. Confidence scores are capped at 50 until track record is established.</p>`;
+    html += `<div style="display:flex;gap:20px;margin-bottom:16px;">`;
+    html += `<div style="text-align:center;"><span style="font-size:22px;font-weight:700;color:#06b6d4;">${revEng.total_clones || 0}</span><div style="font-size:9px;color:var(--text-dim);">CLONES</div></div>`;
+    html += `<div style="text-align:center;"><span style="font-size:22px;font-weight:700;color:var(--green);">${revEng.profitable || 0}</span><div style="font-size:9px;color:var(--text-dim);">PROFITABLE</div></div>`;
+    html += `<div style="text-align:center;"><span style="font-size:22px;font-weight:700;color:${(revEng.win_rate||0) >= 50 ? 'var(--green)' : 'var(--red)'};">${revEng.win_rate || 0}%</span><div style="font-size:9px;color:var(--text-dim);">WIN RATE</div></div>`;
+    html += `</div>`;
+    html += '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;max-height:400px;overflow-y:auto;">';
+    for (const rp of revPicks) {
+      const dirColor = (rp.direction === 'LONG' || rp.direction === 'BUY') ? 'var(--green)' : 'var(--red)';
+      const pnlMatch = (rp.notes || '').match(/PnL:([+-]?\d+\.\d+)%/);
+      const pnlVal = pnlMatch ? parseFloat(pnlMatch[1]) : 0;
+      const pnlColor = pnlVal > 0 ? 'var(--green)' : 'var(--red)';
+      const confColor = rp.confidence >= 45 ? '#06b6d4' : rp.confidence >= 35 ? '#3b82f6' : 'var(--text-dim)';
+      const tpStr = rp.take_profit ? (typeof rp.take_profit === 'number' ? rp.take_profit.toFixed(2) : rp.take_profit) : '--';
+      const slStr = rp.stop_loss ? (typeof rp.stop_loss === 'number' ? rp.stop_loss.toFixed(2) : rp.stop_loss) : '--';
+      const strat = (rp.strategy || '').replace('clone_hl_copy_','').replace('clone_hl_','');
+      html += `<div style="background:var(--card-bg);border:1px solid var(--border);border-radius:8px;padding:10px;position:relative;">`;
+      html += `<div style="position:absolute;top:8px;right:8px;background:rgba(6,182,212,0.12);border:1px solid ${confColor};color:${confColor};font-size:13px;font-weight:700;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;" title="Clone confidence (capped at 50 until proven)">${Math.round(rp.confidence)}</div>`;
+      html += `<div style="font-size:13px;font-weight:600;">${rp.symbol} <span style="color:${dirColor};font-size:11px;">${rp.direction}</span></div>`;
+      html += `<div style="font-size:18px;font-weight:700;color:${pnlColor};margin:4px 0;">${pnlVal > 0 ? '+' : ''}${pnlVal.toFixed(2)}%</div>`;
+      html += `<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:2px;font-size:9px;color:var(--text-dim);">`;
+      html += `<div>ENTRY<br><span style="color:var(--text);">${rp.entry_price}</span></div>`;
+      html += `<div>TP<br><span style="color:#22c55e;">${tpStr}</span></div>`;
+      html += `<div>SL<br><span style="color:#ef4444;">${slStr}</span></div>`;
+      html += `</div>`;
+      html += `<div style="font-size:9px;color:var(--text-dim);margin-top:4px;">from: ${strat}</div>`;
+      html += `</div>`;
+    }
+    html += '</div></div>';
+  }
+
   portEl.innerHTML = html;
 
   // Render patterns section
