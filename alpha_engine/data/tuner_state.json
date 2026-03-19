@@ -480,7 +480,7 @@
       "reason": "Win rate 0.0% below 42.0% warning level"
     }
   },
-  "last_ml_train_picks": 406,
+  "last_ml_train_picks": 2505,
   "tuning_log": [
     {
       "timestamp": "2026-03-16T04:45:11.643763+00:00",
@@ -887,10 +887,96 @@
       "type": "DISABLED",
       "strategy": "proven_propfirm_conservative",
       "reason": "Win rate 20.0% < 40.0% threshold (5+ picks). Consider: mutate params, invert signal, or rotate symbols before killing."
+    },
+    {
+      "timestamp": "2026-03-19T07:17:21.379558+00:00",
+      "type": "ML_TRAINED",
+      "strategy": "ml_ranker",
+      "reason": "ROC-AUC=96.9%, samples=2505",
+      "data": {
+        "status": "trained",
+        "model_type": "random_forest",
+        "samples": 2505,
+        "cv_roc_auc": 0.9692,
+        "cv_std": 0.0614,
+        "val_roc_auc": 1.0,
+        "feature_importance": {
+          "strategy_encoded": NaN,
+          "category_encoded": NaN,
+          "confidence": NaN,
+          "rsi_at_entry": NaN,
+          "volume_ratio": NaN,
+          "risk_reward": NaN,
+          "atr_at_entry": NaN,
+          "regime_encoded": NaN
+        },
+        "champion_challenger": {
+          "promoted": false,
+          "comparison": {
+            "evaluated_at": "2026-03-19T07:17:21.190484+00:00",
+            "val_samples": 451,
+            "champion": {
+              "auc": 1.0,
+              "brier_score": 0.0026,
+              "accuracy": 1.0,
+              "max_drawdown": 0.0,
+              "profit_factor": "inf"
+            },
+            "challenger": {
+              "auc": 1.0,
+              "brier_score": 0.0035,
+              "accuracy": 1.0,
+              "max_drawdown": 0.0,
+              "profit_factor": "inf"
+            },
+            "deltas": {
+              "auc": 0.0,
+              "brier_score": 0.0009,
+              "accuracy": 0.0,
+              "max_drawdown": 0.0
+            },
+            "reasons_passed": [
+              "Max drawdown improved or unchanged (+0.0000)"
+            ],
+            "reasons_failed": [
+              "AUC delta +0.0000 < 0.02 threshold",
+              "Brier score worsened by +0.0009"
+            ],
+            "status": "rejected",
+            "rejection_reason": "AUC delta +0.0000 < 0.02 threshold; Brier score worsened by +0.0009"
+          }
+        },
+        "regression_mode": false,
+        "boruta_selection": {
+          "enabled": true,
+          "applied": false
+        },
+        "drift_detection": {
+          "drift_score": 0.6,
+          "recommendation": "halt",
+          "drifted_features": [
+            "confidence",
+            "direction_encoded",
+            "hold_duration_hours",
+            "risk_reward",
+            "sl_distance_pct",
+            "tp_distance_pct"
+          ],
+          "features_checked": 10
+        },
+        "feature_health_score": 0.375,
+        "precision_at_10": 0.3,
+        "precision_at_20": 0.35,
+        "precision_at_50": 0.2286,
+        "score_to_wr_correlation": 0.2395,
+        "low_importance_features": [],
+        "redundant_pairs": [],
+        "drop_candidates": []
+      }
     }
   ],
   "created_at": "2026-02-17T20:23:39.161869+00:00",
-  "last_updated": "2026-03-18T23:16:09.245932+00:00",
+  "last_updated": "2026-03-19T07:17:21.379885+00:00",
   "direction_restrictions": {
     "widened_tp_momentum_carry": {
       "allowed_direction": "BUY",
