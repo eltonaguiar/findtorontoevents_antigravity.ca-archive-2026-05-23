@@ -787,7 +787,15 @@ function calcEntryScore(pick, _conflictSymbols) {
   else if (pnl > 2) entryDrift = 0.85;
   breakdown.entryDrift = Math.round(entryDrift * 100);
 
-  let adjustedTotal = Math.round(afterDecay * dirPenalty * entryDrift);
+  // v97: Dampened penalty stacking — use geometric mean of multipliers instead of raw product
+  // Old: 0.80 * 0.85 * 0.85 * 1.0 = 0.578 (too harsh, everything becomes D/F)
+  // New: geometric mean of penalties = sqrt(product * 1.0) — softer but still meaningful
+  const penalties = [trust.w, timeDecay, dirPenalty, entryDrift];
+  const penaltyProduct = penalties.reduce((a, b) => a * b, 1);
+  // Blend: 60% geometric mean + 40% raw product (keeps penalties meaningful but prevents cascade)
+  const geoMean = Math.pow(penaltyProduct, 1 / penalties.length);
+  const blendedMultiplier = geoMean * 0.6 + penaltyProduct * 0.4;
+  let adjustedTotal = Math.round(rawTotal * blendedMultiplier);
 
   // v91: HARD CAPS — these override everything to prevent paper-trading disasters
   // Systems with zero track record should NEVER show as actionable
