@@ -413,6 +413,16 @@ def run_reverse_engineering():
         params = p.get("recommended_params", {})
         safety = p.get("safety_gate_impact", {})
 
+        # Build per-coin performance map for filtering
+        coin_perf = {}
+        for cb in p.get("coin_breakdown", []):
+            coin_perf[cb["coin"]] = {
+                "trades": cb.get("trades", 0),
+                "win_rate": cb.get("win_rate", 0),
+                "total_pnl": cb.get("total_pnl", 0),
+                "avg_hold_hours": cb.get("avg_hold_hours", 0),
+            }
+
         strategy = {
             "strategy_id": f"hl_copy_{p['label']}",
             "source_trader": p["address"],
@@ -420,6 +430,7 @@ def run_reverse_engineering():
             "description": f"{dna['trading_style']} {dna['entry_style']} on {', '.join(p.get('primary_coins', ['ETH']))}",
             "rules": {
                 "coins": params.get("best_coins", []),
+                "all_traded_coins": [c["coin"] for c in p.get("coin_breakdown", [])],
                 "avoid_coins": params.get("avoid_coins", []),
                 "direction": params.get("preferred_direction", "BOTH"),
                 "tp_pct": params.get("tp_pct", 3.0),
@@ -429,6 +440,7 @@ def run_reverse_engineering():
                 "min_hold_hours": dna.get("hold_p25_hours", 0.5),
                 "typical_hold_hours": dna.get("median_hold_hours", 4),
             },
+            "coin_performance": coin_perf,
             "expected_performance": {
                 "win_rate": perf.get("win_rate", 0),
                 "profit_factor": perf.get("profit_factor", 1),

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-03-19T11:29:02.436702+00:00",
+  "generated_at": "2026-03-19T11:50:43.990141+00:00",
   "strategies": [
     {
       "strategy_id": "hl_copy_whale_433roi",
@@ -8,6 +8,11 @@
       "description": "SWING_TRADER MIXED_ADAPTIVE on BTC, ETH, xyz:MU",
       "rules": {
         "coins": [
+          "BTC",
+          "ETH",
+          "xyz:MU"
+        ],
+        "all_traded_coins": [
           "BTC",
           "ETH",
           "xyz:MU"
@@ -26,6 +31,26 @@
         ],
         "min_hold_hours": 0.1,
         "typical_hold_hours": 8.2
+      },
+      "coin_performance": {
+        "BTC": {
+          "trades": 4,
+          "win_rate": 0.75,
+          "total_pnl": 231.98,
+          "avg_hold_hours": 3.1
+        },
+        "ETH": {
+          "trades": 2,
+          "win_rate": 1.0,
+          "total_pnl": 417.81,
+          "avg_hold_hours": 30.5
+        },
+        "xyz:MU": {
+          "trades": 1,
+          "win_rate": 1.0,
+          "total_pnl": 0.1,
+          "avg_hold_hours": 8.2
+        }
       },
       "expected_performance": {
         "win_rate": 0.8571,
@@ -46,6 +71,9 @@
         "coins": [
           "xyz:CL"
         ],
+        "all_traded_coins": [
+          "xyz:CL"
+        ],
         "avoid_coins": [],
         "direction": "LONG",
         "tp_pct": 3.5,
@@ -56,6 +84,14 @@
         ],
         "min_hold_hours": 9.9,
         "typical_hold_hours": 9.9
+      },
+      "coin_performance": {
+        "xyz:CL": {
+          "trades": 1,
+          "win_rate": 1.0,
+          "total_pnl": 570.03,
+          "avg_hold_hours": 9.9
+        }
       },
       "expected_performance": {
         "win_rate": 1.0,
@@ -69,11 +105,83 @@
     },
     {
       "strategy_id": "hl_copy_lb_None",
+      "source_trader": "0xb5a6924d1da4e54705079b9957f6dedee5e62f82",
+      "source_label": "lb_None",
+      "description": "SCALPER MIXED_ADAPTIVE on TRUMP, BTC, ASTER",
+      "rules": {
+        "coins": [
+          "TRUMP",
+          "BTC",
+          "ASTER",
+          "xyz:CL"
+        ],
+        "all_traded_coins": [
+          "TRUMP",
+          "BTC",
+          "ASTER",
+          "xyz:CL"
+        ],
+        "avoid_coins": [],
+        "direction": "SHORT",
+        "tp_pct": 1.48,
+        "sl_pct": 0.64,
+        "max_leverage": 10,
+        "entry_hours_utc": [
+          18,
+          0,
+          17,
+          15,
+          8
+        ],
+        "min_hold_hours": 0.2,
+        "typical_hold_hours": 0.9
+      },
+      "coin_performance": {
+        "TRUMP": {
+          "trades": 6,
+          "win_rate": 0.667,
+          "total_pnl": 4151.05,
+          "avg_hold_hours": 2.9
+        },
+        "BTC": {
+          "trades": 5,
+          "win_rate": 0.6,
+          "total_pnl": -154.3,
+          "avg_hold_hours": 0.3
+        },
+        "ASTER": {
+          "trades": 1,
+          "win_rate": 1.0,
+          "total_pnl": 1.57,
+          "avg_hold_hours": 7.0
+        },
+        "xyz:CL": {
+          "trades": 1,
+          "win_rate": 1.0,
+          "total_pnl": 134.44,
+          "avg_hold_hours": 1.2
+        }
+      },
+      "expected_performance": {
+        "win_rate": 0.6923,
+        "profit_factor": 12.43,
+        "avg_win_pct": 1.846,
+        "avg_loss_pct": -0.53,
+        "trades_per_day": "0.1 trades/day"
+      },
+      "safety_gate_mode": "EXEMPT_FROM_SAFETY_GATES",
+      "run_dual_mode": true
+    },
+    {
+      "strategy_id": "hl_copy_lb_None",
       "source_trader": "0xe60dcdf2648394b6082452707210a23017607738",
       "source_label": "lb_None",
       "description": "DAY_TRADER MIXED_ADAPTIVE on ETH",
       "rules": {
         "coins": [
+          "ETH"
+        ],
+        "all_traded_coins": [
           "ETH"
         ],
         "avoid_coins": [],
@@ -88,6 +196,14 @@
         "min_hold_hours": 1.6,
         "typical_hold_hours": 2.4
       },
+      "coin_performance": {
+        "ETH": {
+          "trades": 2,
+          "win_rate": 1.0,
+          "total_pnl": 3164.9,
+          "avg_hold_hours": 2.4
+        }
+      },
       "expected_performance": {
         "win_rate": 1.0,
         "profit_factor": 99.99,
@@ -99,37 +215,683 @@
       "run_dual_mode": true
     },
     {
-      "strategy_id": "hl_copy_Auros_66M",
-      "source_trader": "0x023a3d058020fb76cca98f01b3c48c8938a22355",
-      "source_label": "Auros_66M",
-      "description": "SCALPER MEAN_REVERSION on xyz:TSLA, HYPE, ETH",
+      "strategy_id": "hl_copy_lb_NMTD -Thank you Jeff",
+      "source_trader": "0xf517639a8872e756ac98d3c65507d2ebc25cc032",
+      "source_label": "lb_NMTD -Thank you Jeff",
+      "description": "SCALPER MIXED_ADAPTIVE on ETH, ASTER, ZEC",
       "rules": {
         "coins": [
-          "xyz:TSLA",
-          "HYPE",
-          "xyz:COIN"
+          "ETH",
+          "ASTER",
+          "ZEC",
+          "xyz:SILVER"
         ],
-        "avoid_coins": [
-          "ETH"
+        "all_traded_coins": [
+          "ETH",
+          "ASTER",
+          "ZEC",
+          "xyz:SILVER"
         ],
-        "direction": "LONG",
-        "tp_pct": 0.14,
-        "sl_pct": 0.1,
+        "avoid_coins": [],
+        "direction": "BOTH",
+        "tp_pct": 0.63,
+        "sl_pct": 0.0,
         "max_leverage": 10,
         "entry_hours_utc": [
-          9,
-          10,
-          11
+          15,
+          11,
+          13,
+          14,
+          20
         ],
         "min_hold_hours": 0.0,
         "typical_hold_hours": 0.1
       },
+      "coin_performance": {
+        "ETH": {
+          "trades": 11,
+          "win_rate": 1.0,
+          "total_pnl": 660.31,
+          "avg_hold_hours": 0.4
+        },
+        "ASTER": {
+          "trades": 1,
+          "win_rate": 1.0,
+          "total_pnl": 12.31,
+          "avg_hold_hours": 2.3
+        },
+        "ZEC": {
+          "trades": 1,
+          "win_rate": 1.0,
+          "total_pnl": 2322.24,
+          "avg_hold_hours": 25.1
+        },
+        "xyz:SILVER": {
+          "trades": 1,
+          "win_rate": 1.0,
+          "total_pnl": 93.35,
+          "avg_hold_hours": 12.8
+        }
+      },
       "expected_performance": {
-        "win_rate": 0.7414,
-        "profit_factor": 1.06,
+        "win_rate": 1.0,
+        "profit_factor": 99.99,
+        "avg_win_pct": 0.786,
+        "avg_loss_pct": 0,
+        "trades_per_day": "0.2 trades/day"
+      },
+      "safety_gate_mode": "EXEMPT_FROM_SAFETY_GATES",
+      "run_dual_mode": true
+    },
+    {
+      "strategy_id": "hl_copy_lb_None",
+      "source_trader": "0x687feda45b6847763f5bf5c01a2f6c1a3d727f5c",
+      "source_label": "lb_None",
+      "description": "SCALPER MIXED_ADAPTIVE on BTC, ETH",
+      "rules": {
+        "coins": [
+          "BTC",
+          "ETH"
+        ],
+        "all_traded_coins": [
+          "BTC",
+          "ETH"
+        ],
+        "avoid_coins": [],
+        "direction": "LONG",
+        "tp_pct": 0.19,
+        "sl_pct": 0.0,
+        "max_leverage": 10,
+        "entry_hours_utc": [
+          7,
+          20,
+          21
+        ],
+        "min_hold_hours": 0.5,
+        "typical_hold_hours": 0.6
+      },
+      "coin_performance": {
+        "BTC": {
+          "trades": 2,
+          "win_rate": 1.0,
+          "total_pnl": 590.65,
+          "avg_hold_hours": 1.1
+        },
+        "ETH": {
+          "trades": 2,
+          "win_rate": 1.0,
+          "total_pnl": 49.45,
+          "avg_hold_hours": 0.4
+        }
+      },
+      "expected_performance": {
+        "win_rate": 1.0,
+        "profit_factor": 99.99,
+        "avg_win_pct": 0.234,
+        "avg_loss_pct": 0,
+        "trades_per_day": "0.0 trades/day"
+      },
+      "safety_gate_mode": "EXEMPT_FROM_SAFETY_GATES",
+      "run_dual_mode": true
+    },
+    {
+      "strategy_id": "hl_copy_whale_1225roi",
+      "source_trader": "0xad8be12a452b5b8f9ad9883f6e8e67536627db4b",
+      "source_label": "whale_1225roi",
+      "description": "SWING_TRADER MEAN_REVERSION on TIA, XRP, MATIC",
+      "rules": {
+        "coins": [
+          "XRP",
+          "MATIC"
+        ],
+        "all_traded_coins": [
+          "TIA",
+          "XRP",
+          "MATIC"
+        ],
+        "avoid_coins": [
+          "TIA"
+        ],
+        "direction": "LONG",
+        "tp_pct": 0.44,
+        "sl_pct": 0.11,
+        "max_leverage": 10,
+        "entry_hours_utc": [
+          21,
+          1,
+          18
+        ],
+        "min_hold_hours": 1.7,
+        "typical_hold_hours": 17.5
+      },
+      "coin_performance": {
+        "TIA": {
+          "trades": 6,
+          "win_rate": 0.333,
+          "total_pnl": -20.77,
+          "avg_hold_hours": 0.0
+        },
+        "XRP": {
+          "trades": 1,
+          "win_rate": 1.0,
+          "total_pnl": 0.09,
+          "avg_hold_hours": 1.7
+        },
+        "MATIC": {
+          "trades": 1,
+          "win_rate": 1.0,
+          "total_pnl": 0.35,
+          "avg_hold_hours": 33.3
+        }
+      },
+      "expected_performance": {
+        "win_rate": 0.5,
+        "profit_factor": 0.05,
+        "avg_win_pct": 0.554,
+        "avg_loss_pct": -0.091,
+        "trades_per_day": "0.1 trades/day"
+      },
+      "safety_gate_mode": "STANDARD_SAFETY_GATES",
+      "run_dual_mode": true
+    },
+    {
+      "strategy_id": "hl_copy_whale_22M",
+      "source_trader": "0xdcac85ecae7148886029c20e661d848a4de99ce2",
+      "source_label": "whale_22M",
+      "description": "SCALPER MEAN_REVERSION on ALGO, PEOPLE, RUNE",
+      "rules": {
+        "coins": [
+          "ALGO",
+          "PEOPLE",
+          "RUNE"
+        ],
+        "all_traded_coins": [
+          "ALGO",
+          "PEOPLE",
+          "RUNE",
+          "TAO",
+          "ZK",
+          "SAGA",
+          "BOME",
+          "ZRO",
+          "W",
+          "ETC"
+        ],
+        "avoid_coins": [
+          "ZRO",
+          "ETC"
+        ],
+        "direction": "SHORT",
+        "tp_pct": 0.16,
+        "sl_pct": 0.25,
+        "max_leverage": 10,
+        "entry_hours_utc": [
+          20,
+          15,
+          19,
+          16,
+          17
+        ],
+        "min_hold_hours": 0.0,
+        "typical_hold_hours": 0.1
+      },
+      "coin_performance": {
+        "ALGO": {
+          "trades": 25,
+          "win_rate": 0.68,
+          "total_pnl": -10.74,
+          "avg_hold_hours": 0.1
+        },
+        "PEOPLE": {
+          "trades": 25,
+          "win_rate": 0.92,
+          "total_pnl": 1.73,
+          "avg_hold_hours": 0.1
+        },
+        "RUNE": {
+          "trades": 15,
+          "win_rate": 0.867,
+          "total_pnl": 3.96,
+          "avg_hold_hours": 0.1
+        },
+        "TAO": {
+          "trades": 12,
+          "win_rate": 0.5,
+          "total_pnl": 5.01,
+          "avg_hold_hours": 0.1
+        },
+        "ZK": {
+          "trades": 9,
+          "win_rate": 0.444,
+          "total_pnl": -6.43,
+          "avg_hold_hours": 0.2
+        },
+        "SAGA": {
+          "trades": 8,
+          "win_rate": 0.5,
+          "total_pnl": -2.12,
+          "avg_hold_hours": 0.4
+        },
+        "BOME": {
+          "trades": 7,
+          "win_rate": 0.429,
+          "total_pnl": -10.3,
+          "avg_hold_hours": 0.8
+        },
+        "ZRO": {
+          "trades": 6,
+          "win_rate": 0.333,
+          "total_pnl": -8.39,
+          "avg_hold_hours": 0.6
+        },
+        "W": {
+          "trades": 6,
+          "win_rate": 0.667,
+          "total_pnl": 1.98,
+          "avg_hold_hours": 0.2
+        },
+        "ETC": {
+          "trades": 6,
+          "win_rate": 0.333,
+          "total_pnl": -8.64,
+          "avg_hold_hours": 0.2
+        }
+      },
+      "expected_performance": {
+        "win_rate": 0.6391,
+        "profit_factor": 2.31,
+        "avg_win_pct": 0.205,
+        "avg_loss_pct": -0.208,
+        "trades_per_day": "1.9 trades/day"
+      },
+      "safety_gate_mode": "REDUCED_SAFETY_GATES",
+      "run_dual_mode": true
+    },
+    {
+      "strategy_id": "hl_copy_lb_None",
+      "source_trader": "0x931153baac031d055389b41d12cd32c9bf0ae7a3",
+      "source_label": "lb_None",
+      "description": "DAY_TRADER MIXED_ADAPTIVE on BTC, BNB, ETH",
+      "rules": {
+        "coins": [
+          "BTC",
+          "ETH",
+          "ADA",
+          "XRP"
+        ],
+        "all_traded_coins": [
+          "BTC",
+          "BNB",
+          "ETH",
+          "ADA",
+          "XRP",
+          "SOL"
+        ],
+        "avoid_coins": [],
+        "direction": "SHORT",
+        "tp_pct": 1.38,
+        "sl_pct": 1.75,
+        "max_leverage": 10,
+        "entry_hours_utc": [
+          20,
+          8,
+          11,
+          14,
+          7
+        ],
+        "min_hold_hours": 2.4,
+        "typical_hold_hours": 2.8
+      },
+      "coin_performance": {
+        "BTC": {
+          "trades": 5,
+          "win_rate": 0.8,
+          "total_pnl": 7405.44,
+          "avg_hold_hours": 2.3
+        },
+        "BNB": {
+          "trades": 1,
+          "win_rate": 0.0,
+          "total_pnl": -82.54,
+          "avg_hold_hours": 3.5
+        },
+        "ETH": {
+          "trades": 1,
+          "win_rate": 1.0,
+          "total_pnl": 1683.15,
+          "avg_hold_hours": 2.2
+        },
+        "ADA": {
+          "trades": 1,
+          "win_rate": 1.0,
+          "total_pnl": 995.42,
+          "avg_hold_hours": 3.2
+        },
+        "XRP": {
+          "trades": 1,
+          "win_rate": 1.0,
+          "total_pnl": 39.19,
+          "avg_hold_hours": 3.2
+        },
+        "SOL": {
+          "trades": 1,
+          "win_rate": 1.0,
+          "total_pnl": 611.31,
+          "avg_hold_hours": 2.6
+        }
+      },
+      "expected_performance": {
+        "win_rate": 0.8,
+        "profit_factor": 3.67,
+        "avg_win_pct": 1.721,
+        "avg_loss_pct": -1.461,
+        "trades_per_day": "0.1 trades/day"
+      },
+      "safety_gate_mode": "EXEMPT_FROM_SAFETY_GATES",
+      "run_dual_mode": true
+    },
+    {
+      "strategy_id": "hl_copy_lb_None",
+      "source_trader": "0x1ee7a73cb5b0b6b056d8138085b2009e6a6bedf5",
+      "source_label": "lb_None",
+      "description": "DAY_TRADER MIXED_ADAPTIVE on ETH, BTC",
+      "rules": {
+        "coins": [],
+        "all_traded_coins": [
+          "ETH",
+          "BTC"
+        ],
+        "avoid_coins": [],
+        "direction": "LONG",
+        "tp_pct": 1.08,
+        "sl_pct": 0.85,
+        "max_leverage": 10,
+        "entry_hours_utc": [
+          15,
+          14,
+          5,
+          0,
+          18
+        ],
+        "min_hold_hours": 1.1,
+        "typical_hold_hours": 2.4
+      },
+      "coin_performance": {
+        "ETH": {
+          "trades": 6,
+          "win_rate": 0.5,
+          "total_pnl": -7336.41,
+          "avg_hold_hours": 3.7
+        },
+        "BTC": {
+          "trades": 4,
+          "win_rate": 0.5,
+          "total_pnl": -68.53,
+          "avg_hold_hours": 3.8
+        }
+      },
+      "expected_performance": {
+        "win_rate": 0.5,
+        "profit_factor": 0.43,
+        "avg_win_pct": 1.348,
+        "avg_loss_pct": -0.71,
+        "trades_per_day": "0.1 trades/day"
+      },
+      "safety_gate_mode": "STANDARD_SAFETY_GATES",
+      "run_dual_mode": true
+    },
+    {
+      "strategy_id": "hl_copy_ABC_41M",
+      "source_trader": "0x162cc7c861ebd0c06b3d72319201150482518185",
+      "source_label": "ABC_41M",
+      "description": "SCALPER MEAN_REVERSION on HYPE, IP, XRP",
+      "rules": {
+        "coins": [
+          "HYPE",
+          "BTC",
+          "SOL"
+        ],
+        "all_traded_coins": [
+          "HYPE",
+          "IP",
+          "XRP",
+          "BTC",
+          "SOL",
+          "MET",
+          "ETH",
+          "MON",
+          "LDO"
+        ],
+        "avoid_coins": [
+          "XRP"
+        ],
+        "direction": "LONG",
+        "tp_pct": 0.07,
+        "sl_pct": 0.11,
+        "max_leverage": 10,
+        "entry_hours_utc": [
+          10,
+          11
+        ],
+        "min_hold_hours": 0.0,
+        "typical_hold_hours": 0.0
+      },
+      "coin_performance": {
+        "HYPE": {
+          "trades": 43,
+          "win_rate": 0.698,
+          "total_pnl": 154.96,
+          "avg_hold_hours": 0.0
+        },
+        "IP": {
+          "trades": 15,
+          "win_rate": 0.467,
+          "total_pnl": 74.45,
+          "avg_hold_hours": 0.0
+        },
+        "XRP": {
+          "trades": 8,
+          "win_rate": 0.125,
+          "total_pnl": 8.41,
+          "avg_hold_hours": 0.0
+        },
+        "BTC": {
+          "trades": 7,
+          "win_rate": 0.571,
+          "total_pnl": 6.2,
+          "avg_hold_hours": 0.0
+        },
+        "SOL": {
+          "trades": 6,
+          "win_rate": 0.667,
+          "total_pnl": 489.55,
+          "avg_hold_hours": 0.1
+        },
+        "MET": {
+          "trades": 5,
+          "win_rate": 0.6,
+          "total_pnl": 5.0,
+          "avg_hold_hours": 0.1
+        },
+        "ETH": {
+          "trades": 5,
+          "win_rate": 0.6,
+          "total_pnl": -41.9,
+          "avg_hold_hours": 0.2
+        },
+        "MON": {
+          "trades": 1,
+          "win_rate": 0.0,
+          "total_pnl": 0.09,
+          "avg_hold_hours": 0.3
+        },
+        "LDO": {
+          "trades": 1,
+          "win_rate": 0.0,
+          "total_pnl": 0.01,
+          "avg_hold_hours": 0.1
+        }
+      },
+      "expected_performance": {
+        "win_rate": 0.5714,
+        "profit_factor": 9.42,
+        "avg_win_pct": 0.091,
+        "avg_loss_pct": -0.09,
+        "trades_per_day": "1.0 trades/day"
+      },
+      "safety_gate_mode": "REDUCED_SAFETY_GATES",
+      "run_dual_mode": true
+    },
+    {
+      "strategy_id": "hl_copy_whale_13M_new",
+      "source_trader": "0x85ecf584f25db6f146718b86d493e33c5af72052",
+      "source_label": "whale_13M_new",
+      "description": "SCALPER MEAN_REVERSION on ETH",
+      "rules": {
+        "coins": [
+          "ETH"
+        ],
+        "all_traded_coins": [
+          "ETH"
+        ],
+        "avoid_coins": [],
+        "direction": "SHORT",
+        "tp_pct": 0.1,
+        "sl_pct": 0.14,
+        "max_leverage": 10,
+        "entry_hours_utc": [
+          14,
+          11,
+          15,
+          12,
+          18
+        ],
+        "min_hold_hours": 0.0,
+        "typical_hold_hours": 0.1
+      },
+      "coin_performance": {
+        "ETH": {
+          "trades": 130,
+          "win_rate": 0.638,
+          "total_pnl": 6216.23,
+          "avg_hold_hours": 0.1
+        }
+      },
+      "expected_performance": {
+        "win_rate": 0.6385,
+        "profit_factor": 2.11,
+        "avg_win_pct": 0.13,
+        "avg_loss_pct": -0.12,
+        "trades_per_day": "1.4 trades/day"
+      },
+      "safety_gate_mode": "REDUCED_SAFETY_GATES",
+      "run_dual_mode": true
+    },
+    {
+      "strategy_id": "hl_copy_Auros_66M",
+      "source_trader": "0x023a3d058020fb76cca98f01b3c48c8938a22355",
+      "source_label": "Auros_66M",
+      "description": "SCALPER MEAN_REVERSION on xyz:TSLA, ETH, HYPE",
+      "rules": {
+        "coins": [
+          "xyz:TSLA",
+          "HYPE",
+          "xyz:COIN",
+          "ME"
+        ],
+        "all_traded_coins": [
+          "xyz:TSLA",
+          "ETH",
+          "HYPE",
+          "xyz:COIN",
+          "ME",
+          "ENA",
+          "xyz:CRCL",
+          "PENGU",
+          "ORDI",
+          "ZRO"
+        ],
+        "avoid_coins": [],
+        "direction": "LONG",
+        "tp_pct": 0.14,
+        "sl_pct": 0.09,
+        "max_leverage": 10,
+        "entry_hours_utc": [
+          11,
+          10,
+          9
+        ],
+        "min_hold_hours": 0.0,
+        "typical_hold_hours": 0.1
+      },
+      "coin_performance": {
+        "xyz:TSLA": {
+          "trades": 13,
+          "win_rate": 0.692,
+          "total_pnl": -7.23,
+          "avg_hold_hours": 0.0
+        },
+        "ETH": {
+          "trades": 11,
+          "win_rate": 0.455,
+          "total_pnl": 22.29,
+          "avg_hold_hours": 0.0
+        },
+        "HYPE": {
+          "trades": 8,
+          "win_rate": 0.875,
+          "total_pnl": -165.41,
+          "avg_hold_hours": 0.1
+        },
+        "xyz:COIN": {
+          "trades": 6,
+          "win_rate": 1.0,
+          "total_pnl": 1.84,
+          "avg_hold_hours": 0.1
+        },
+        "ME": {
+          "trades": 4,
+          "win_rate": 0.75,
+          "total_pnl": -4.12,
+          "avg_hold_hours": 0.1
+        },
+        "ENA": {
+          "trades": 3,
+          "win_rate": 0.333,
+          "total_pnl": 475.08,
+          "avg_hold_hours": 0.2
+        },
+        "xyz:CRCL": {
+          "trades": 3,
+          "win_rate": 0.667,
+          "total_pnl": 2.18,
+          "avg_hold_hours": 0.2
+        },
+        "PENGU": {
+          "trades": 2,
+          "win_rate": 1.0,
+          "total_pnl": 57.03,
+          "avg_hold_hours": 0.0
+        },
+        "ORDI": {
+          "trades": 2,
+          "win_rate": 1.0,
+          "total_pnl": 2.71,
+          "avg_hold_hours": 0.4
+        },
+        "ZRO": {
+          "trades": 2,
+          "win_rate": 0.0,
+          "total_pnl": 23.82,
+          "avg_hold_hours": 0.1
+        }
+      },
+      "expected_performance": {
+        "win_rate": 0.7143,
+        "profit_factor": 1.36,
         "avg_win_pct": 0.181,
-        "avg_loss_pct": -0.083,
-        "trades_per_day": "0.6 trades/day"
+        "avg_loss_pct": -0.074,
+        "trades_per_day": "0.7 trades/day"
       },
       "safety_gate_mode": "STANDARD_SAFETY_GATES",
       "run_dual_mode": true
