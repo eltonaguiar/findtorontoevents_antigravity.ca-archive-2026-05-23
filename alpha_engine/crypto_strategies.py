@@ -2508,9 +2508,29 @@ def funding_rate_carry(data: dict[str, pd.DataFrame],
                 except (KeyError, ValueError):
                     pass
 
+    # Collect all funding rates to compute 2-sigma threshold
+    all_rates = list(funding_data.values())
+    if len(all_rates) >= 3:
+        funding_mean = sum(all_rates) / len(all_rates)
+        funding_std = (sum((r - funding_mean) ** 2 for r in all_rates) / len(all_rates)) ** 0.5
+    else:
+        funding_mean = 0.0
+        funding_std = 0.0
+
     for symbol, rate in funding_data.items():
-        # Only trigger on extremely positive funding (>0.05% per 8h = 55% APY)
-        if rate <= 0.0005:
+        # 2-sigma filter: only trade when funding rate is >2 std devs from mean
+        # This filters out "slightly elevated" funding — only extreme dislocations
+        if funding_std > 0:
+            z_funding = abs(rate - funding_mean) / funding_std
+            if z_funding < 2.0:
+                continue
+        else:
+            # Fallback: only trigger on extremely positive funding (>0.05% per 8h = 55% APY)
+            if rate <= 0.0005:
+                continue
+
+        # Still require positive funding (short bias)
+        if rate <= 0:
             continue
 
         df = data.get(symbol)
@@ -2611,6 +2631,14 @@ def liquidation_cascade_bottom(data: dict[str, pd.DataFrame]) -> list[dict]:
             vol_r = float(volume_ratio(volume).iloc[-1])
             if vol_r < 3.0:
                 continue
+
+            # Condition 2b: Dollar volume floor — calibrate to $100M+ liquidations
+            # CoinGlass data shows meaningful cascades start at ~$100M/hour.
+            # Daily candle vol should be at least $100M to indicate cascade-level activity.
+            current_vol = float(volume.iloc[-1])
+            dollar_volume = current_vol * current
+            if dollar_volume < 100_000_000:
+                continue  # Not enough volume — likely not a real cascade
 
             # Condition 3: Sign of recovery — close above midpoint of today's range
             day_range = float(high.iloc[-1]) - float(low.iloc[-1])
@@ -2944,6 +2972,28 @@ def atr_volatility_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
 
             if atr_expansion < 1.5:
                 continue  # Need at least 50% ATR expansion
+
+            # BB Squeeze detection: Bollinger bandwidth percentile < 20th
+            # over last 100 bars signals compression before breakout.
+            # The squeeze (low bandwidth) is the real signal, not the bands.
+            bb = bollinger_bands(close, 20, 2.0)
+            bb_upper = bb["upper"]
+            bb_lower = bb["lower"]
+            bb_mid = bb["middle"]
+            # Bandwidth = (upper - lower) / middle
+            bandwidth = (bb_upper - bb_lower) / bb_mid
+            bandwidth = bandwidth.dropna()
+            if len(bandwidth) >= 100:
+                bw_current = float(bandwidth.iloc[-1])
+                bw_percentile = float((bandwidth.iloc[-100:] < bw_current).sum()) / 100.0 * 100
+                # Require recent squeeze (bandwidth was in bottom 20th percentile
+                # within last 5 bars) — breakout FROM compression
+                recent_squeezed = any(
+                    float((bandwidth.iloc[-100:] < float(bandwidth.iloc[-j])).sum()) / 100.0 * 100 < 20
+                    for j in range(1, min(6, len(bandwidth)))
+                )
+                if not recent_squeezed:
+                    continue  # No squeeze detected — skip
 
             # Keltner Channel: EMA(20) ± 2.0 * ATR(14)
             ema_20 = float(ema(close, 20).iloc[-1])

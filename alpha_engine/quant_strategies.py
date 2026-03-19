@@ -156,11 +156,24 @@ def tsmom_28d(data: dict[str, pd.DataFrame]) -> list[dict]:
             if rr < 1.3:
                 continue
 
-            # Confidence: stronger momentum + volume = higher conviction
+            # Volatility scaling: position_size = target_vol / realized_vol
+            # Target: 15% annualized (~0.94% daily)
+            # Reference: Moskowitz, Ooi & Pedersen (2012) — TSMOM with vol targeting
+            daily_returns = close.pct_change().dropna()
+            if len(daily_returns) >= 20:
+                realized_vol = float(daily_returns.iloc[-20:].std()) * (365 ** 0.5)
+            else:
+                realized_vol = 0.5  # default 50% annualized vol for crypto
+            target_vol = 0.15  # 15% annualized
+            vol_scale = min(2.0, max(0.25, target_vol / realized_vol)) if realized_vol > 0 else 0.5
+
+            # Confidence: stronger momentum + volume + vol-scaling
             rank = [s for s, _ in sorted_syms].index(symbol)
             rank_pct = 1.0 - (rank / len(sorted_syms))  # 1.0 = best
 
             conf = min(0.85, 0.55 + ret_28d * 1.5 + rank_pct * 0.10)
+            # Apply vol scaling: higher confidence when vol-target ratio is favorable
+            conf = conf * (0.7 + 0.3 * min(1.0, vol_scale))
             conf = max(0.50, conf)
 
             signals.append({
@@ -176,7 +189,8 @@ def tsmom_28d(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "reason": (
                     f"TSMOM: 28d return +{ret_28d*100:.1f}% "
                     f"(rank {rank+1}/{len(sorted_syms)}), "
-                    f"vol ratio {vr:.1f}x, RSI {rsi_val:.0f}"
+                    f"vol ratio {vr:.1f}x, RSI {rsi_val:.0f}, "
+                    f"vol-scale {vol_scale:.2f}x (target 15% ann.)"
                 ),
                 "timeframe": "5d",
                 "rsi_at_entry": round(rsi_val, 1),
@@ -185,8 +199,11 @@ def tsmom_28d(data: dict[str, pd.DataFrame]) -> list[dict]:
                     "momentum_rank": rank + 1,
                     "total_symbols": len(sorted_syms),
                     "volume_ratio": round(vr, 2),
+                    "vol_scale": round(vol_scale, 3),
+                    "realized_vol_ann": round(realized_vol * 100, 1),
+                    "target_vol_ann": "15%",
                     "hold_period": "5 days",
-                    "source": "Han, Kang & Ryu (2024) — TSMOM Sharpe 1.51",
+                    "source": "Han, Kang & Ryu (2024) — TSMOM Sharpe 1.51 + Moskowitz et al. (2012) vol targeting",
                 },
                 "timestamp": _now_iso(),
             })
