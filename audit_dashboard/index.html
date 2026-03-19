@@ -3722,7 +3722,10 @@ function renderPicks() {
     : _marketRegime === 'UNKNOWN'
     ? `Insufficient data — need ≥5 active LONG picks with non-zero PnL to detect regime. No scoring penalty applied.`
     : `LONGs performing well (median ${_displayPnl}%). Trending bullish.`;
-  const regimeBanner = `<div style="background:${regimeColor}15;border:1px solid ${regimeColor}55;border-radius:8px;padding:8px 14px;margin-bottom:12px;display:flex;align-items:center;gap:8px;font-size:13px"><span style="font-size:16px">${regimeIcon}</span><span style="color:${regimeColor};font-weight:600">Market Regime: ${_marketRegime}</span><span style="color:#9ca3af">— ${regimeTip}</span></div>`;
+  // Timestamp helpers for regime banner
+  const _regimeLastUpdated = D.generated_at ? new Date(D.generated_at).toLocaleString('en-US', {timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true}) : 'unknown';
+  const _regimeNextUpdate = D.generated_at ? new Date(new Date(D.generated_at).getTime() + 15 * 60000).toLocaleString('en-US', {timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true}) : 'unknown';
+  const regimeBanner = `<div style="background:${regimeColor}15;border:1px solid ${regimeColor}55;border-radius:8px;padding:8px 14px;margin-bottom:12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px"><span style="font-size:16px">${regimeIcon}</span><span style="color:${regimeColor};font-weight:600">Market Regime: ${_marketRegime}</span><span style="color:#9ca3af">— ${regimeTip}</span><span style="margin-left:auto;font-size:11px;color:#6b7280;white-space:nowrap">Last updated: ${_regimeLastUpdated} EST · Next update: ${_regimeNextUpdate} EST</span></div>`;
 
   // Count resolved picks from ALL data (before filtering) for toggle button + info
   const _allRaw = (D.picks?.active || []);
