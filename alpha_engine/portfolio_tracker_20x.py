@@ -25,8 +25,8 @@ MAX_RISK_PER_TRADE = 0.005  # 0.5% of equity risked per trade
 RESERVE_PCT = 0.20  # 20% stablecoin reserve — never deploy full equity
 
 # Trailing stop parameters (static fallback when ATR not available)
-TRAILING_STOP_ACTIVATION = 0.008  # Activate at +0.8% spot (+16% at 20x)
-TRAILING_STOP_DISTANCE = 0.006    # Trail by 0.6% (12% buffer at 20x)
+TRAILING_STOP_ACTIVATION = 0.004  # Lowered: +0.4% spot (+8% at 20x) — FETUSDT peaked at +0.5% but missed 0.8%
+TRAILING_STOP_DISTANCE = 0.003    # Trail by 0.3% (6% buffer at 20x)
 MAX_STOP_DISTANCE_PCT = 0.015     # Tightened: 1.5% max stop (was 2%) = 30% max loss at 20x
 
 # ATR-based trailing stop multipliers (preferred when atr_at_entry available)
