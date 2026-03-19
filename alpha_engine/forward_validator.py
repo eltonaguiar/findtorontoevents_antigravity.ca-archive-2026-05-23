@@ -753,7 +753,7 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
         pick["mae"] = round(mae, 6)
 
         # Track high water mark
-        hwm = pick.get("high_water_mark", entry_price)
+        hwm = pick.get("high_water_mark") or entry_price or current_price
         if signal_type == "BUY":
             hwm = max(hwm, day_high) if day_high is not None else hwm
         else:
