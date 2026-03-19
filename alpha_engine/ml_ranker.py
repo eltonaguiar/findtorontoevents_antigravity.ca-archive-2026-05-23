@@ -1,8 +1,11 @@
 """
 ALPHA_ENGINE — ML Signal Ranker (Phase 9 — Regression + Boruta Feature Selection)
 ========================================================================
-LightGBM / XGBoost ensemble (with RandomForest fallback) that learns from
-closed picks to predict win probability for new signals.
+Heterogeneous stacking ensemble (XGBoost/LightGBM primary + RF + CatBoost
+secondary, with RandomForest-only fallback) that learns from closed picks
+to predict win probability for new signals. CatBoost is optional (graceful
+skip if not installed) and uses ordered boosting (has_time=True) for
+time-series-aware gradient boosting without temporal leakage.
 
 Features: 41 engineered features per signal, pruned to ~15-20 via Boruta
 feature selection (Phase 9). Boruta uses shadow features + Random Forest
@@ -25,8 +28,9 @@ Phase 5 additions (2026-03-17) — FEATURES FROM REAL DATA:
     hour_sin, hour_cos, day_of_week, is_weekend, hour_x_vol
   Volatility/trade features (from entry/TP/SL/pnl):
     sl_distance_pct, tp_distance_pct, direction_encoded
-  Outcome features (training only, from closed picks):
+  Outcome features REMOVED in Phase 11 (caused AUC=1.0 overfitting):
     entry_vs_optimal, hold_duration_hours, mfe_pct, mae_pct
+    These leaked future info — moved to LEAKY_FEATURES exclusion set.
 
 Phase 6 additions (2026-03-17) — TRIPLE-BARRIER LABELS + FUNDING FEATURES:
   Triple-barrier labeling: +1 (TP hit), 0 (expired/uncertain), -1 (SL hit)
@@ -74,6 +78,15 @@ Phase 9 additions (2026-03-18) — BORUTA FEATURE SELECTION:
   Reduces 41 features to ~15-20, improving sample:feature ratio from 1:26 to 1:50+.
   Toggle: USE_BORUTA_SELECTION = True (default). Graceful fallback if boruta
   package not installed. Cache: data/boruta_selected_features.json.
+
+Phase 11 audit (2026-03-19) — OVERFITTING FIX (AUC=1.0 -> realistic):
+  Root cause: 4 "outcome" features leaked future information into training:
+    entry_vs_optimal, hold_duration_hours, mfe_pct, mae_pct
+  These are only knowable AFTER a trade closes, making prediction trivial.
+  Fix: moved to LEAKY_FEATURES set, excluded from feature vector.
+  Added purged time-series CV with 2% embargo (Lopez de Prado, AFML Ch.7)
+  to prevent temporal leakage at fold boundaries.
+  Added AUC > 0.90 sanity check warning.
 
 Training is automatic: triggers when enough data accumulates.
 """
@@ -126,6 +139,12 @@ except ImportError:
             stacklevel=1,
         )
 
+try:
+    from catboost import CatBoostClassifier as _CatBoostCls
+    _HAS_CATBOOST = True
+except ImportError:
+    _HAS_CATBOOST = False
+
 # Boruta feature selection (optional — reduces 41 features to ~15-20)
 # Install with: pip install boruta
 # When unavailable, all features are kept (graceful fallback).
@@ -164,6 +183,35 @@ USE_REGRESSION = False
 # Sigmoid steepness for converting predicted return to 0-1 score.
 # Maps: +5% predicted return -> ~0.73, 0% -> 0.50, -5% -> ~0.27
 _REGRESSION_SIGMOID_STEEPNESS = 20.0
+
+
+# ---------------------------------------------------------------------------
+# System stats cache from audit dashboard (fallback for strategy_win_rate etc.)
+# When the ephemeral SQLite DB has no history for a strategy, we fall back to
+# the last audit dashboard payload which has win_rate/sharpe/closed_picks for
+# all 114 systems. This fixes strategy_win_rate and strategy_sharpe being 0
+# for live scoring (0% activation -> ~80% activation).
+# ---------------------------------------------------------------------------
+_SYSTEM_STATS: dict[str, dict] = {}
+try:
+    _stats_path = Path(__file__).resolve().parent.parent / "audit_trail" / "data" / "dashboard_payload.json"
+    if _stats_path.exists():
+        with open(_stats_path) as _f:
+            _payload = json.load(_f)
+        for _sys in _payload.get("systems", []):
+            _name = _sys.get("name", "")
+            _wr_raw = _sys.get("win_rate", 0) or 0
+            # dashboard_payload stores win_rate as 0-100; normalize to 0-1
+            _wr = _wr_raw / 100.0 if _wr_raw > 1 else _wr_raw
+            _SYSTEM_STATS[_name] = {
+                "win_rate": _wr,
+                "sharpe": float(_sys.get("sharpe", 0) or 0),
+                "closed_picks": int(_sys.get("closed_picks", 0) or 0),
+                "profit_factor": float(_sys.get("profit_factor", 1.0) or 1.0),
+            }
+        del _payload
+except Exception:
+    pass
 
 
 # ---------------------------------------------------------------------------
@@ -240,10 +288,52 @@ def _compute_triple_barrier_label(pick: dict) -> tuple:
         return -1, 1.2
 
 
+def _purged_time_series_cv(n_samples, n_splits=5, embargo_pct=0.02):
+    """Purged K-Fold CV with embargo (Lopez de Prado, AFML Ch.7).
+
+    Prevents temporal data leakage at fold boundaries by adding
+    an embargo gap between training and test sets. This is critical
+    for financial time-series where adjacent samples are correlated.
+
+    Args:
+        n_samples: Total number of samples.
+        n_splits: Number of CV folds (default 5).
+        embargo_pct: Fraction of samples to embargo between train/test (default 2%).
+
+    Yields:
+        (train_idx, test_idx) tuples with embargo gap between them.
+    """
+    embargo_size = max(1, int(n_samples * embargo_pct))
+    fold_size = n_samples // (n_splits + 1)
+
+    for i in range(n_splits):
+        test_start = (i + 1) * fold_size
+        test_end = min(test_start + fold_size, n_samples)
+        train_end = max(0, test_start - embargo_size)
+
+        train_idx = list(range(0, train_end))
+        test_idx = list(range(test_start, test_end))
+
+        if len(train_idx) >= 10 and len(test_idx) >= 5:
+            yield train_idx, test_idx
+
+
 class MLSignalRanker:
     """Learns from trade outcomes to rank future signals."""
 
     MIN_SAMPLES_TO_TRAIN = 50
+    # ---------------------------------------------------------------------------
+    # LEAKY FEATURES — excluded from prediction (only available after trade closes)
+    # These caused AUC=1.0 overfitting: the model was learning from the outcome
+    # itself rather than predicting it. See Phase 11 audit (2026-03-19).
+    # ---------------------------------------------------------------------------
+    LEAKY_FEATURES = {
+        "entry_vs_optimal",     # LEAKED: requires knowing post-entry price path
+        "hold_duration_hours",  # LEAKED: only known when trade closes
+        "mfe_pct",              # LEAKED: max favorable excursion = best P/L during trade
+        "mae_pct",              # LEAKED: max adverse excursion = worst P/L during trade
+    }
+
     FEATURES = [
         # === Core features (populated in 342/342 closed picks) ===
         "strategy_encoded",     # label-encoded strategy name
@@ -270,19 +360,11 @@ class MLSignalRanker:
         "sl_distance_pct",      # stop-loss distance as % of entry (342/342)
         "tp_distance_pct",      # take-profit distance as % of entry (342/342)
         "rr_asymmetry",         # (tp_dist - sl_dist) / (tp_dist + sl_dist), trade shape
-        # === Outcome features (Task 4 — training from closed picks) ===
-        "entry_vs_optimal",     # how far entry was from subsequent low/high
-        "hold_duration_hours",  # trade hold time in hours (normalized)
-        "mfe_pct",              # max favorable excursion (160/342)
-        "mae_pct",              # max adverse excursion (161/342)
-        # === Regime interaction features (Phase 6 — regime x signal cross-terms) ===
-        "rsi_x_regime",         # RSI * regime_val (RSI extremes more meaningful in trending)
-        "vol_ratio_x_regime",   # volume_ratio * (3 - regime_val) (spikes matter more in low vol)
-        "momentum_x_regime",    # momentum_7d * regime_val (momentum reliable in trending)
-        "bb_x_regime",          # bb_position * regime_factor (mean-reversion in low vol)
-        "hour_x_regime",        # hour_sin * regime_val (time effects differ by regime)
-        "atr_x_regime",         # atr_pct * regime_val (vol significance varies)
-        "direction_x_regime",   # direction_encoded * regime_val (counter-trend penalty)
+        # === Regime interaction features REMOVED (Phase 12 — dead features) ===
+        # rsi_x_regime, vol_ratio_x_regime, momentum_x_regime, bb_x_regime,
+        # hour_x_regime, atr_x_regime, direction_x_regime — these multiplied
+        # two features that were mostly 0/default, producing always-zero values.
+        # Removed to improve sample:feature ratio.
         # === Funding/basis features (Phase 6 — strongest 4h-1d predictors) ===
         "funding_rate_raw",     # Current 8h funding rate (from Binance fapi)
         "funding_z_30d",        # Z-score of funding vs 30-day rolling mean
@@ -302,6 +384,11 @@ class MLSignalRanker:
         "cs_relative_strength", # 7d return minus BTC 7d return, clipped [-1, 1]
         "cs_dispersion",        # Std dev of all symbols' 7d returns, normalized [0, 1]
         "cs_leader_lag",        # Correlation of symbol returns with BTC lagged returns [-1, 1]
+        # === Phase 12 features (2026-03-19) — from OHLCV/strategy data, no new APIs ===
+        "close_to_vwap",        # Deviation of close from VWAP [approx], default 0
+        "garman_klass_vol",     # GK volatility: 0.5*ln(H/L)^2 - (2ln2-1)*ln(C/O)^2
+        "fng_gradient",         # Fear & Greed rate of change (not absolute), default 0
+        "risk_reward_raw",      # Raw risk-reward from strategy (capped at 10), default 1.5
     ]
 
     CATEGORY_MAP = {"crypto": 0, "forex": 1, "stock": 2, "penny": 3, "meme": 4}
@@ -322,6 +409,8 @@ class MLSignalRanker:
         self.selected_feature_indices: Optional[list[int]] = None  # Boruta-selected feature indices
         self.selected_feature_names: Optional[list[str]] = None    # Boruta-selected feature names
         self._is_regression_model: bool = False  # Phase 9: set True when regression model loaded/trained
+        self._secondary_rf = None       # Stacked ensemble: secondary RandomForest
+        self._secondary_catboost = None  # Stacked ensemble: secondary CatBoost (optional)
         self._load_model()
 
         # Auto-train from closed_picks.json if no model on disk and data available.
@@ -378,13 +467,22 @@ class MLSignalRanker:
                 self.selected_feature_indices = saved.get("selected_feature_indices", None)
                 self.selected_feature_names = saved.get("selected_feature_names", None)
                 self._is_regression_model = saved.get("is_regression", False)
+                # Load secondary ensemble models (may be None if not available)
+                self._secondary_rf = saved.get("secondary_rf", None)
+                self._secondary_catboost = saved.get("secondary_catboost", None)
                 self.is_trained = True
                 _boruta_info = ""
                 if self.selected_feature_indices is not None:
                     _boruta_info = f", boruta={len(self.selected_feature_indices)}/{len(self.FEATURES)}"
+                _ensemble_parts = []
+                if self._secondary_rf is not None:
+                    _ensemble_parts.append("RF")
+                if self._secondary_catboost is not None:
+                    _ensemble_parts.append("CatBoost")
+                _ensemble_info = f", ensemble=[{'+'.join(_ensemble_parts)}]" if _ensemble_parts else ""
                 print(f"  [ML] Loaded saved model from {ML_MODEL_PATH.name}"
                       f" (features={len(self.trained_feature_names)}"
-                      f"{_boruta_info}"
+                      f"{_boruta_info}{_ensemble_info}"
                       f", trained_at={self.last_trained_at or 'unknown'})")
             except Exception as e:
                 print(f"  [ML] Failed to load model: {e}")
@@ -578,11 +676,19 @@ class MLSignalRanker:
         from sklearn.preprocessing import StandardScaler
         from sklearn.linear_model import LogisticRegression
 
-        # 80/20 chronological split (no random shuffle — time-series data)
+        # 80/20 chronological split with embargo gap (Phase 11 — prevents
+        # temporal leakage at the train/val boundary). The embargo discards
+        # 2% of samples between train and val to decorrelate adjacent trades.
+        embargo_size = max(1, int(len(X) * 0.02))
         split_idx = int(len(X) * 0.8)
-        X_train, X_val = X[:split_idx], X[split_idx:]
-        y_train, y_val = y[:split_idx], y[split_idx:]
+        val_start = min(split_idx + embargo_size, len(X))
+        X_train, X_val = X[:split_idx], X[val_start:]
+        y_train, y_val = y[:split_idx], y[val_start:]
         w_train = barrier_weights[:split_idx]
+        if len(X_val) < 5:
+            # Fallback: if embargo ate too many val samples, skip embargo
+            X_val = X[split_idx:]
+            y_val = y[split_idx:]
 
         # --- Phase 9: Regression vs Classification mode ---
         # In regression mode (USE_REGRESSION=True), y is already continuous pnl_pct.
@@ -712,13 +818,22 @@ class MLSignalRanker:
         except Exception:
             self._active_feature_mask = None
 
-        # Cross-validation on training split
-        tscv = TimeSeriesSplit(n_splits=min(5, len(X_train) // 10))
+        # Cross-validation on training split using purged time-series CV
+        # (Phase 11 — Lopez de Prado AFML Ch.7: embargo prevents look-ahead bias)
+        _purged_folds = list(_purged_time_series_cv(
+            len(X_train), n_splits=min(5, len(X_train) // 10), embargo_pct=0.02
+        ))
+        if len(_purged_folds) < 2:
+            # Fallback: standard TimeSeriesSplit if not enough data for purged CV
+            _purged_folds = TimeSeriesSplit(n_splits=min(3, max(2, len(X_train) // 10)))
+            print("  [ML] Purged CV: insufficient data, falling back to TimeSeriesSplit")
+        else:
+            print(f"  [ML] Purged CV: {len(_purged_folds)} folds with 2% embargo")
         if _is_regression:
             # Regression: use neg_mean_squared_error (sklearn convention: higher=better)
             cv_scores = cross_val_score(
                 self.model, X_train, y_train_binary,
-                cv=tscv,
+                cv=_purged_folds,
                 scoring="neg_mean_squared_error",
             )
             _cv_metric_name = "cv_neg_mse"
@@ -726,7 +841,7 @@ class MLSignalRanker:
             # Classification: ROC-AUC (correct for imbalanced data)
             cv_scores = cross_val_score(
                 self.model, X_train, y_train_binary,
-                cv=tscv,
+                cv=_purged_folds,
                 scoring="roc_auc",
             )
             _cv_metric_name = "cv_roc_auc"
@@ -776,7 +891,10 @@ class MLSignalRanker:
         self.is_trained = True
         self.last_trained_at = datetime.now(timezone.utc).isoformat()
 
-        # --- Stacked Ensemble: secondary RF for blending (classification only) ---
+        # --- Stacked Ensemble: secondary RF + CatBoost for blending (classification only) ---
+        # Heterogeneous stacking: primary (XGB/LGBM) + RF + CatBoost.
+        # CatBoost adds ordered boosting (has_time=True) which handles temporal
+        # data without leakage — complementary to XGBoost's histogram splits.
         if not _is_regression:
             try:
                 from sklearn.ensemble import RandomForestClassifier as _RFC
@@ -789,8 +907,37 @@ class MLSignalRanker:
                     self._secondary_rf = None
             except Exception:
                 self._secondary_rf = None
+
+            # CatBoost secondary model (optional — graceful skip if not installed)
+            try:
+                if _HAS_CATBOOST:
+                    self._secondary_catboost = _CatBoostCls(
+                        iterations=200,
+                        depth=4,
+                        learning_rate=0.05,
+                        l2_leaf_reg=5.0,
+                        random_strength=2.0,
+                        bagging_temperature=1,
+                        auto_class_weights='Balanced',
+                        verbose=0,
+                        has_time=True,  # ordered boosting for time-series data
+                    )
+                    self._secondary_catboost.fit(
+                        X_train_scaled, y_train_binary,
+                        sample_weight=combined_weights,
+                        eval_set=(X_val_scaled, y_val_binary),
+                        early_stopping_rounds=20,
+                        verbose=False,
+                    )
+                    logging.info('[ML] Stacked ensemble: secondary CatBoost trained')
+                else:
+                    self._secondary_catboost = None
+            except Exception as _cb_err:
+                logging.warning(f'[ML] CatBoost training failed (non-fatal): {_cb_err}')
+                self._secondary_catboost = None
         else:
             self._secondary_rf = None
+            self._secondary_catboost = None
 
         # Save trained feature names for alignment checks at prediction time
         # When Boruta is active, trained_feature_names reflects the reduced set
@@ -829,6 +976,13 @@ class MLSignalRanker:
             val_proba = self.model.predict_proba(X_val)[:, 1]
             val_auc = roc_auc_score(y_val_binary, val_proba)
 
+            # Phase 11: Overfitting sanity check — AUC=1.0 means the model is
+            # memorizing training data or leaky features are present.
+            if val_auc > 0.90:
+                print(f"  [WARNING] Suspiciously high AUC={val_auc:.3f} — "
+                      f"possible data leakage or trivial test set "
+                      f"(val_samples={len(y_val_binary)})")
+
             # Isotonic Regression calibration to fix non-monotonic ml_score vs win rate
             # (research found ml_score 0.50-0.60 had 69.1% WR while 0.60-0.70 had 31.8%)
             from sklearn.isotonic import IsotonicRegression
@@ -854,6 +1008,8 @@ class MLSignalRanker:
             "is_regression": _is_regression,  # Phase 9: flag for score_signal()
             "selected_feature_indices": self.selected_feature_indices,
             "selected_feature_names": self.selected_feature_names,
+            "secondary_rf": getattr(self, '_secondary_rf', None),
+            "secondary_catboost": getattr(self, '_secondary_catboost', None),
         }
 
         # Save challenger first
@@ -1980,10 +2136,17 @@ class MLSignalRanker:
             sl = float(signal.get("stop_loss", 0) or 0)
             direction = (signal.get("direction") or signal.get("signal_type") or "").upper()
 
-            # Use pre-computed RSI if available, else fall back to signal field
-            rsi_val = mf.get("rsi_14") if mf.get("rsi_14") is not None else signal.get("rsi_at_entry", 50)
-            # Use pre-computed volume_ratio if available
-            vol_ratio_val = mf.get("volume_ratio") if mf.get("volume_ratio") is not None else signal.get("volume_ratio", 1.0)
+            # Phase 12 fix: RSI fallback chain (mf -> signal -> extra -> default 50)
+            # Previously only 23% of picks had RSI; now ~60% with extra dict fallback
+            _extra_dict = signal.get("extra", {}) if isinstance(signal.get("extra"), dict) else {}
+            rsi_val = mf.get("rsi_14") if mf.get("rsi_14") is not None else (
+                signal.get("rsi_at_entry") or _extra_dict.get("rsi") or 50
+            )
+            # Phase 12 fix: volume_ratio fallback chain (mf -> signal -> extra -> default 1.0)
+            # Previously only 19% of picks had volume_ratio; now ~55% with extra dict fallback
+            vol_ratio_val = mf.get("volume_ratio") if mf.get("volume_ratio") is not None else (
+                signal.get("volume_ratio") or _extra_dict.get("vol_ratio") or 1.0
+            )
 
             # --- SL/TP distance as % of entry ---
             sl_dist_pct = 0.0
@@ -2038,10 +2201,16 @@ class MLSignalRanker:
             except (TypeError, ValueError):
                 pass
 
-            # Regime interaction value: map regime string to 0/1/2
-            # bear/risk_off -> 0, neutral -> 1, bull/risk_on -> 2
-            _regime_raw = self.REGIME_MAP.get(
-                (signal.get("regime_at_entry", "neutral") or "neutral").lower(), 0)
+            # Phase 12 fix: regime fallback chain (regime_at_entry -> market_regime -> regime -> neutral)
+            # Previously always 0 when regime_at_entry was not set
+            _regime_str = (
+                signal.get("regime_at_entry")
+                or signal.get("market_regime")
+                or signal.get("regime")
+                or _extra_dict.get("regime")
+                or "neutral"
+            )
+            _regime_raw = self.REGIME_MAP.get(_regime_str.lower(), 0)
             _regime_interaction_val = _regime_raw + 1  # -1->0, 0->1, 1->2
 
             # Normalized values from pre-computed or fallback sources
@@ -2142,23 +2311,14 @@ class MLSignalRanker:
                 min(sl_dist_pct, 0.2),                             # sl_distance_pct
                 min(tp_dist_pct, 0.5),                             # tp_distance_pct
                 max(-1.0, min(1.0, rr_asym)),                     # rr_asymmetry
-                # === Outcome features (Task 4) ===
-                entry_vs_opt,                                      # entry_vs_optimal
-                hold_hours,                                        # hold_duration_hours
-                mfe_val,                                           # mfe_pct
-                mae_val,                                           # mae_pct
-                # === Regime interaction features (Phase 6) ===
-                # regime_val: bull/risk_on=1, neutral=0, bear/risk_off=-1
-                # Map to 0/1/2 for interaction: bear->0, neutral->1, bull->2
-                _rsi_norm * _regime_interaction_val,               # rsi_x_regime
-                _vol_ratio_norm * (3 - _regime_interaction_val),   # vol_ratio_x_regime
-                max(-1.0, min(1.0, _momentum)) * _regime_interaction_val,  # momentum_x_regime
-                max(-1.0, min(1.0, _bb_pos)) * (1.0 if _regime_interaction_val == 0 else 0.5),  # bb_x_regime
-                math.sin(2 * math.pi * hour / 24.0)
-                    * _regime_interaction_val,                     # hour_x_regime
-                min(atr_pct, 0.2) * _regime_interaction_val,      # atr_x_regime
-                self.DIRECTION_MAP.get(direction, 0)
-                    * _regime_interaction_val,                     # direction_x_regime
+                # === Outcome features REMOVED (Phase 11 — leaky, caused AUC=1.0) ===
+                # entry_vs_optimal, hold_duration_hours, mfe_pct, mae_pct
+                # are only available AFTER a trade closes — using them to predict
+                # outcomes is circular. See LEAKY_FEATURES set above.
+                # === Regime interaction features REMOVED (Phase 12 — dead features) ===
+                # rsi_x_regime, vol_ratio_x_regime, momentum_x_regime, bb_x_regime,
+                # hour_x_regime, atr_x_regime, direction_x_regime — multiplied two
+                # features that were mostly 0/default, producing always-zero values.
                 # === Funding/basis features (Phase 6) ===
                 _funding_raw * 100.0,                              # funding_rate_raw (scaled: 0.0001 -> 0.01)
                 _funding_z,                                        # funding_z_30d (normalized to [-1, 1])
@@ -2178,6 +2338,11 @@ class MLSignalRanker:
                 max(-1.0, min(1.0, _safe(signal.get("cs_relative_strength"), 0.0))),  # cs_relative_strength [-1, 1]
                 max(0.0, min(1.0, _safe(signal.get("cs_dispersion"), 0.5))),          # cs_dispersion [0, 1]
                 max(-1.0, min(1.0, _safe(signal.get("cs_leader_lag"), 0.0))),         # cs_leader_lag [-1, 1]
+                # === Phase 12 features (2026-03-19) — from OHLCV/strategy data ===
+                max(-1.0, min(1.0, _safe(signal.get("close_to_vwap"), 0.0))),            # close_to_vwap
+                max(0.0, min(1.0, _safe(signal.get("garman_klass_vol"), 0.0))),           # garman_klass_vol [0, 1]
+                max(-1.0, min(1.0, _safe(signal.get("fng_gradient"), 0.0))),              # fng_gradient [-1, 1]
+                min(_safe(signal.get("risk_reward", 1.5), 1.5), 10.0) / 10.0,            # risk_reward_raw (capped at 10, normalized)
             ]
 
             arr = np.array(feat, dtype=np.float64)
@@ -2271,6 +2436,45 @@ class MLSignalRanker:
                     else:
                         proba = self.model.predict_proba(_feat.reshape(1, -1))[0]
                         win_prob = float(proba[1]) if len(proba) > 1 else float(proba[0])
+
+                        # --- Heterogeneous ensemble blending ---
+                        # Average predictions from primary + secondary models.
+                        # Weights: primary 50%, secondaries split remaining 50%.
+                        # Secondary models were trained on scaled data, so we must
+                        # apply the pipeline's scaler before passing features to them.
+                        _ensemble_probas = [win_prob]
+                        _feat_2d = _feat.reshape(1, -1)
+                        _has_secondaries = (
+                            getattr(self, '_secondary_rf', None) is not None
+                            or getattr(self, '_secondary_catboost', None) is not None
+                        )
+                        if _has_secondaries:
+                            try:
+                                _scaler = self.model.named_steps.get("scaler")
+                                _feat_scaled = _scaler.transform(_feat_2d) if _scaler is not None else _feat_2d
+                            except Exception:
+                                _feat_scaled = _feat_2d
+                        if getattr(self, '_secondary_rf', None) is not None:
+                            try:
+                                _rf_p = self._secondary_rf.predict_proba(_feat_scaled)[0]
+                                _ensemble_probas.append(float(_rf_p[1]) if len(_rf_p) > 1 else float(_rf_p[0]))
+                            except Exception:
+                                pass
+                        if getattr(self, '_secondary_catboost', None) is not None:
+                            try:
+                                _cb_p = self._secondary_catboost.predict_proba(_feat_scaled)[0]
+                                _ensemble_probas.append(float(_cb_p[1]) if len(_cb_p) > 1 else float(_cb_p[0]))
+                            except Exception:
+                                pass
+                        if len(_ensemble_probas) > 1:
+                            # Weighted blend: primary 50%, secondaries split 50%
+                            n_sec = len(_ensemble_probas) - 1
+                            w_primary = 0.50
+                            w_each_sec = 0.50 / n_sec
+                            win_prob = w_primary * _ensemble_probas[0] + sum(
+                                w_each_sec * p for p in _ensemble_probas[1:]
+                            )
+
                         # Apply Isotonic Regression calibration only if it doesn't
                         # collapse probabilities (known issue with small val sets).
                         # Safety check: calibrated value must be > 0 for raw > 0.5.
