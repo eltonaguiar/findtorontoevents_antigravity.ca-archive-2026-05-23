@@ -52,6 +52,25 @@ HISTORY_FILE = DATA_DIR / 'guess_history.json'
 MODEL_FILE = DATA_DIR / 'guess_models.pkl'
 STATS_FILE = DATA_DIR / 'guess_stats.json'
 
+BINANCE_FAPI_MIRRORS = [
+    "https://fapi.binance.com",
+    "https://fapi.binance.me",
+]
+
+def fetch_funding_rate(symbol: str) -> float:
+    """Fetch latest funding rate from Binance Futures."""
+    for base in BINANCE_FAPI_MIRRORS:
+        try:
+            url = f"{base}/fapi/v1/fundingRate?symbol={symbol}&limit=1"
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                data = json.loads(resp.read())
+                if data and len(data) > 0:
+                    return float(data[0].get("fundingRate", 0))
+        except Exception:
+            continue
+    return 0.0
+
 RETRAIN_INTERVAL = 20 * 60   # 20 minutes
 PREDICT_INTERVAL = 60        # 1 minute
 MIN_SAMPLES_TRAIN = 100      # minimum outcome rows before training (prevent overfitting on tiny datasets)
