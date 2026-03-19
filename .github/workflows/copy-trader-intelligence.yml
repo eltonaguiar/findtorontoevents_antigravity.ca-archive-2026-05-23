@@ -28,11 +28,15 @@ jobs:
       - name: Install dependencies
         run: pip install requests
 
-      - name: "Step 1: Run OKX + Hyperliquid copy trader scrapers"
+      - name: "Step 1: Track performance of existing picks (resolve TP/SL/expiry)"
+        run: python copy_trader_intel/performance_tracker.py
+        continue-on-error: true
+
+      - name: "Step 2: Run OKX + Hyperliquid copy trader scrapers"
         run: python copy_trader_intel/main.py
         continue-on-error: true
 
-      - name: "Step 2: Merge copy trader picks into alpha engine"
+      - name: "Step 3: Merge copy trader picks into alpha engine"
         run: |
           python -c "
           import json, os
@@ -68,7 +72,7 @@ jobs:
           "
         continue-on-error: true
 
-      - name: "Step 3: Update portfolios"
+      - name: "Step 4: Update portfolios"
         run: |
           python alpha_engine/portfolio_tracker_copytrader.py || true
           python alpha_engine/portfolio_tracker_1x.py || true
@@ -87,6 +91,10 @@ jobs:
           git add -f copy_trader_intel/data/trader_profiles.json 2>/dev/null || true
           git add -f copy_trader_intel/data/qualified_traders.json 2>/dev/null || true
           git add -f copy_trader_intel/data/scan_metadata.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/closed_trades.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/trader_performance.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/trader_trust.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/high_water_marks.json 2>/dev/null || true
 
           # Add alpha engine data files
           git add -f alpha_engine/data/active_picks.json 2>/dev/null || true
