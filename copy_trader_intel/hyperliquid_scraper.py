@@ -297,20 +297,37 @@ def generate_picks(profile: dict) -> list:
         direction = pos["direction"]
         entry = pos["entry_price"]
         lev = min(pos.get("leverage", 1), MAX_LEVERAGE_CAP)
+        upl = pos.get("unrealized_pnl", 0)
 
         if entry <= 0:
             continue
 
-        # TP/SL: use 3% TP, 2% SL (1.5:1 R:R) as baseline, adjusted by trader quality
+        # Check if position has already moved significantly from entry
+        # If so, use current market price as "our entry" since we're detecting it now
+        current_pnl_pct = abs(upl) / (abs(pos.get("size", 1)) * entry) if entry > 0 else 0
+        position_is_stale = current_pnl_pct > 0.10  # >10% unrealized = old position
+
+        # For stale positions, fetch current price as our effective entry
+        effective_entry = entry
+        if position_is_stale:
+            try:
+                import requests as _req
+                _resp = _req.get(f"https://api.binance.com/api/v3/ticker/price?symbol={coin}USDT", timeout=3)
+                if _resp.status_code == 200:
+                    effective_entry = float(_resp.json().get("price", entry))
+            except Exception:
+                pass
+
+        # TP/SL: use 3% TP, 2% SL (1.5:1 R:R) from effective entry
         tp_pct = 0.03 if edge >= 60 else 0.025
         sl_pct = 0.02 if edge >= 60 else 0.018
 
         if direction == "LONG":
-            tp = round(entry * (1 + tp_pct), 8)
-            sl = round(entry * (1 - sl_pct), 8)
+            tp = round(effective_entry * (1 + tp_pct), 8)
+            sl = round(effective_entry * (1 - sl_pct), 8)
         else:
-            tp = round(entry * (1 - tp_pct), 8)
-            sl = round(entry * (1 + sl_pct), 8)
+            tp = round(effective_entry * (1 - tp_pct), 8)
+            sl = round(effective_entry * (1 + sl_pct), 8)
 
         confidence = round(min(0.95, 0.35 + edge / 200 + wr * 0.25), 3)
         pick_id = f"copy_hl_{label}::{coin}USDT::{now.strftime('%Y-%m-%d_%H%M')}"
@@ -322,8 +339,11 @@ def generate_picks(profile: dict) -> list:
             "category": "crypto",
             "signal_type": "BUY" if direction == "LONG" else "SELL",
             "direction": direction,
-            "entry_price": entry,
+            "entry_price": effective_entry,
+            "original_trader_entry": entry,
             "entry_date": now.strftime("%Y-%m-%d"),
+            "detected_at": now.isoformat(),
+            "position_is_stale": position_is_stale,
             "take_profit": tp,
             "stop_loss": sl,
             "confidence": confidence,
