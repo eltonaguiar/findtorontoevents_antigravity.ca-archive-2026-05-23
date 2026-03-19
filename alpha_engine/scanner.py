@@ -1640,6 +1640,20 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     except Exception as e:
         print(f"  Warning: Could not annotate signal families: {e}")
 
+    # On-chain metrics from CoinMetrics + Mempool
+    try:
+        from coinmetrics_signal import get_onchain_features
+        from mempool_signal import get_mempool_features
+        _mempool = get_mempool_features()
+        for sig in all_signals:
+            sym = sig.get("symbol", "")
+            onchain = get_onchain_features(sym)
+            sig.setdefault("extra", {}).update(onchain)
+            sig.setdefault("extra", {}).update(_mempool)
+        print(f"  [onchain+mempool] Enriched {len(all_signals)} signals")
+    except Exception as e:
+        print(f"  [onchain+mempool] skipped: {e}")
+
     return all_signals
 
 
