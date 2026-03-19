@@ -363,6 +363,350 @@ def fetch_dex_flow(symbol: str) -> dict:
 
 
 # ======================================================================
+# Signal 7: Binance Premium Index / Funding (P0 - FREE, failover chain)
+# ======================================================================
+
+def fetch_binance_premium_index(symbol: str) -> dict:
+    """
+    Fetch funding rate from Binance premiumIndex endpoint with 3+ failover.
+    Per project API Failover Rule: never use single Binance API.
+    """
+    binance_sym = symbol.replace("-", "").replace("/", "")
+    urls = [
+        f"https://fapi.binance.com/fapi/v1/premiumIndex?symbol={binance_sym}",
+        f"https://fapi1.binance.com/fapi/v1/premiumIndex?symbol={binance_sym}",
+        f"https://fapi2.binance.com/fapi/v1/premiumIndex?symbol={binance_sym}",
+        f"https://fapi3.binance.com/fapi/v1/premiumIndex?symbol={binance_sym}",
+    ]
+    data = _safe_get_with_failover(urls)
+    if not data:
+        return {}
+
+    try:
+        result = {
+            "mark_price": float(data.get("markPrice", 0)),
+            "index_price": float(data.get("indexPrice", 0)),
+            "last_funding_rate": float(data.get("lastFundingRate", 0)),
+            "next_funding_time": data.get("nextFundingTime"),
+            "interest_rate": float(data.get("interestRate", 0)),
+        }
+        return result
+    except (KeyError, ValueError, TypeError):
+        return {}
+
+
+# ======================================================================
+# Signal 8: 24h Volume & Price Change (P0 - FREE, failover chain)
+# ======================================================================
+
+def fetch_binance_ticker_24h(symbol: str) -> dict:
+    """
+    Fetch 24h volume and price change from Binance with 3+ failover.
+    Per project API Failover Rule: Binance mirrors -> CoinGecko -> KuCoin -> CryptoCompare.
+    """
+    binance_sym = symbol.replace("-", "").replace("/", "")
+
+    # Failover chain: 3 Binance mirrors
+    urls = [
+        f"https://api1.binance.com/api/v3/ticker/24hr?symbol={binance_sym}",
+        f"https://api2.binance.com/api/v3/ticker/24hr?symbol={binance_sym}",
+        f"https://api3.binance.com/api/v3/ticker/24hr?symbol={binance_sym}",
+        f"https://api.binance.com/api/v3/ticker/24hr?symbol={binance_sym}",
+    ]
+    data = _safe_get_with_failover(urls)
+
+    # CoinGecko fallback
+    if not data:
+        cg_id_map = {
+            "BTCUSDT": "bitcoin", "ETHUSDT": "ethereum", "SOLUSDT": "solana",
+            "BNBUSDT": "binancecoin", "XRPUSDT": "ripple", "DOGEUSDT": "dogecoin",
+            "ADAUSDT": "cardano", "AVAXUSDT": "avalanche-2", "DOTUSDT": "polkadot",
+            "MATICUSDT": "matic-network", "LINKUSDT": "chainlink",
+        }
+        cg_id = cg_id_map.get(binance_sym)
+        if cg_id:
+            cg_data = _safe_get(f"https://api.coingecko.com/api/v3/coins/{cg_id}")
+            if cg_data and cg_data.get("market_data"):
+                md = cg_data["market_data"]
+                return {
+                    "volume_24h_usd": md.get("total_volume", {}).get("usd"),
+                    "price_change_24h_pct": md.get("price_change_percentage_24h"),
+                    "volume_24h_change_pct": None,  # CoinGecko doesn't provide this directly
+                    "current_price": md.get("current_price", {}).get("usd"),
+                    "source": "coingecko_fallback",
+                }
+
+    # KuCoin fallback
+    if not data:
+        kucoin_sym = f"{binance_sym[:len(binance_sym)-4]}-USDT"
+        kc_data = _safe_get(f"https://api.kucoin.com/api/v1/market/stats?symbol={kucoin_sym}")
+        if kc_data and kc_data.get("data"):
+            kd = kc_data["data"]
+            try:
+                return {
+                    "volume_24h_usd": float(kd.get("volValue", 0)),
+                    "price_change_24h_pct": float(kd.get("changeRate", 0)) * 100,
+                    "volume_24h_change_pct": None,
+                    "current_price": float(kd.get("last", 0)),
+                    "source": "kucoin_fallback",
+                }
+            except (ValueError, TypeError):
+                pass
+
+    if not data:
+        return {}
+
+    try:
+        volume_24h = float(data.get("quoteVolume", 0))
+        price_change_pct = float(data.get("priceChangePercent", 0))
+        # Volume change: compare current volume to previous 24h (not available directly,
+        # but we can use the volume to assess activity level)
+        return {
+            "volume_24h_usd": round(volume_24h, 2),
+            "price_change_24h_pct": round(price_change_pct, 2),
+            "volume_24h_change_pct": None,  # Not directly available from single 24h endpoint
+            "high_24h": float(data.get("highPrice", 0)),
+            "low_24h": float(data.get("lowPrice", 0)),
+            "current_price": float(data.get("lastPrice", 0)),
+            "weighted_avg_price": float(data.get("weightedAvgPrice", 0)),
+            "trades_count_24h": int(data.get("count", 0)),
+            "source": "binance",
+        }
+    except (KeyError, ValueError, TypeError):
+        return {}
+
+
+# ======================================================================
+# Signal 9: RSI from Last 50 1h Candles (P0 - FREE, failover chain)
+# ======================================================================
+
+def compute_rsi(closes: list, period: int = 14) -> float:
+    """Compute RSI from a list of close prices."""
+    if len(closes) < period + 1:
+        return None
+
+    deltas = [closes[i] - closes[i - 1] for i in range(1, len(closes))]
+    gains = [d if d > 0 else 0 for d in deltas]
+    losses = [-d if d < 0 else 0 for d in deltas]
+
+    # Initial averages (SMA for first N periods)
+    avg_gain = sum(gains[:period]) / period
+    avg_loss = sum(losses[:period]) / period
+
+    # EMA-style smoothing for remaining periods
+    for i in range(period, len(gains)):
+        avg_gain = (avg_gain * (period - 1) + gains[i]) / period
+        avg_loss = (avg_loss * (period - 1) + losses[i]) / period
+
+    if avg_loss == 0:
+        return 100.0
+    rs = avg_gain / avg_loss
+    return round(100.0 - (100.0 / (1.0 + rs)), 2)
+
+
+def fetch_rsi(symbol: str, period: int = 14) -> dict:
+    """
+    Fetch last 50 1h candles from Binance (with failover) and compute RSI.
+    Per project API Failover Rule: 3+ Binance mirrors.
+    """
+    binance_sym = symbol.replace("-", "").replace("/", "")
+
+    # Failover chain: Binance futures klines -> spot klines -> KuCoin
+    urls = [
+        f"https://fapi.binance.com/fapi/v1/klines?symbol={binance_sym}&interval=1h&limit=50",
+        f"https://fapi1.binance.com/fapi/v1/klines?symbol={binance_sym}&interval=1h&limit=50",
+        f"https://api1.binance.com/api/v3/klines?symbol={binance_sym}&interval=1h&limit=50",
+        f"https://api2.binance.com/api/v3/klines?symbol={binance_sym}&interval=1h&limit=50",
+    ]
+    data = _safe_get_with_failover(urls)
+
+    # KuCoin fallback
+    if not data:
+        kucoin_sym = f"{binance_sym[:len(binance_sym)-4]}-USDT"
+        kc_data = _safe_get(
+            f"https://api.kucoin.com/api/v1/market/candles?type=1hour&symbol={kucoin_sym}"
+        )
+        if kc_data and kc_data.get("data"):
+            try:
+                # KuCoin returns newest first; close is at index 2
+                candles = sorted(kc_data["data"], key=lambda c: int(c[0]))
+                closes = [float(c[2]) for c in candles[-50:]]
+                rsi = compute_rsi(closes, period)
+                if rsi is not None:
+                    return {
+                        "rsi_14_1h": rsi,
+                        "rsi_signal": _rsi_signal(rsi),
+                        "source": "kucoin_fallback",
+                    }
+            except (ValueError, TypeError, IndexError):
+                pass
+
+    # CryptoCompare fallback
+    if not data:
+        base = binance_sym.replace("USDT", "").replace("USD", "")
+        cc_data = _safe_get(
+            f"https://min-api.cryptocompare.com/data/v2/histohour?fsym={base}&tsym=USD&limit=50"
+        )
+        if cc_data and cc_data.get("Data", {}).get("Data"):
+            try:
+                closes = [float(c["close"]) for c in cc_data["Data"]["Data"]]
+                rsi = compute_rsi(closes, period)
+                if rsi is not None:
+                    return {
+                        "rsi_14_1h": rsi,
+                        "rsi_signal": _rsi_signal(rsi),
+                        "source": "cryptocompare_fallback",
+                    }
+            except (ValueError, TypeError, IndexError):
+                pass
+
+    if not data or not isinstance(data, list):
+        return {}
+
+    try:
+        # Binance klines: [openTime, open, high, low, close, volume, ...]
+        closes = [float(c[4]) for c in data]
+        rsi = compute_rsi(closes, period)
+        if rsi is None:
+            return {}
+        return {
+            "rsi_14_1h": rsi,
+            "rsi_signal": _rsi_signal(rsi),
+            "source": "binance",
+        }
+    except (KeyError, ValueError, TypeError, IndexError):
+        return {}
+
+
+def _rsi_signal(rsi: float) -> str:
+    """Classify RSI into signal categories."""
+    if rsi >= 80:
+        return "EXTREME_OVERBOUGHT"
+    elif rsi >= 70:
+        return "OVERBOUGHT"
+    elif rsi <= 20:
+        return "EXTREME_OVERSOLD"
+    elif rsi <= 30:
+        return "OVERSOLD"
+    elif 45 <= rsi <= 55:
+        return "NEUTRAL"
+    elif rsi > 55:
+        return "BULLISH_MOMENTUM"
+    else:
+        return "BEARISH_MOMENTUM"
+
+
+# ======================================================================
+# Confidence Adjustment Engine
+# ======================================================================
+
+def adjust_confidence(pick: dict) -> dict:
+    """
+    Adjust pick confidence based on enrichment signals.
+    Rules:
+      - Funding rate > 0.03% (0.0003) and LONG: reduce 0.05 (crowded trade)
+      - RSI > 70 and LONG: reduce 0.05 (overbought)
+      - RSI < 30 and LONG: increase 0.05 (oversold bounce)
+      - Volume 24h increase > 100%: increase 0.03 (volume confirmation)
+    """
+    enrichment = pick.get("enrichment", {})
+    if not enrichment:
+        return pick
+
+    original_confidence = pick.get("confidence", 0.5)
+    adjustment = 0.0
+    reasons = []
+
+    direction = pick.get("direction", pick.get("signal_type", "LONG")).upper()
+    is_long = direction in ("LONG", "BUY")
+
+    # --- Funding rate check ---
+    funding = enrichment.get("funding", {})
+    avg_funding = funding.get("avg_funding_8h")
+    premium = enrichment.get("premium_index", {})
+    last_funding = premium.get("last_funding_rate")
+
+    # Use premium index funding if available, otherwise use avg from multi-exchange
+    effective_funding = last_funding if last_funding is not None else avg_funding
+
+    if effective_funding is not None:
+        if effective_funding > 0.0003 and is_long:
+            adjustment -= 0.05
+            reasons.append(f"funding={effective_funding:.4%} crowded long, -0.05")
+        elif effective_funding > 0.0003 and not is_long:
+            adjustment += 0.03
+            reasons.append(f"funding={effective_funding:.4%} crowded long favors short, +0.03")
+        elif effective_funding < -0.0003 and not is_long:
+            adjustment -= 0.05
+            reasons.append(f"funding={effective_funding:.4%} crowded short, -0.05")
+        elif effective_funding < -0.0003 and is_long:
+            adjustment += 0.03
+            reasons.append(f"funding={effective_funding:.4%} crowded short favors long, +0.03")
+
+    # --- RSI check ---
+    rsi_data = enrichment.get("rsi", {})
+    rsi = rsi_data.get("rsi_14_1h")
+    if rsi is not None:
+        if rsi > 70 and is_long:
+            adjustment -= 0.05
+            reasons.append(f"RSI={rsi:.1f} overbought for long, -0.05")
+        elif rsi < 30 and is_long:
+            adjustment += 0.05
+            reasons.append(f"RSI={rsi:.1f} oversold bounce for long, +0.05")
+        elif rsi > 70 and not is_long:
+            adjustment += 0.05
+            reasons.append(f"RSI={rsi:.1f} overbought favors short, +0.05")
+        elif rsi < 30 and not is_long:
+            adjustment -= 0.05
+            reasons.append(f"RSI={rsi:.1f} oversold against short, -0.05")
+
+    # --- Volume confirmation check ---
+    ticker = enrichment.get("ticker_24h", {})
+    vol_change = ticker.get("volume_24h_change_pct")
+    # If we have volume_24h_usd but not change%, use trades count as proxy
+    trades_count = ticker.get("trades_count_24h", 0)
+    if vol_change is not None and vol_change > 100:
+        adjustment += 0.03
+        reasons.append(f"volume 24h change={vol_change:.0f}% >100%, +0.03")
+    elif trades_count and trades_count > 500000:
+        # High trade count as volume confirmation proxy
+        adjustment += 0.02
+        reasons.append(f"high trade activity ({trades_count:,} trades), +0.02")
+
+    # --- Fear & Greed alignment ---
+    sentiment = enrichment.get("sentiment", {})
+    fg = sentiment.get("fear_greed_index")
+    if fg is not None:
+        if fg < 25 and is_long:
+            adjustment += 0.03
+            reasons.append(f"F&G={fg} extreme fear favors long, +0.03")
+        elif fg > 75 and not is_long:
+            adjustment += 0.03
+            reasons.append(f"F&G={fg} extreme greed favors short, +0.03")
+        elif fg < 25 and not is_long:
+            adjustment -= 0.03
+            reasons.append(f"F&G={fg} extreme fear against short, -0.03")
+        elif fg > 75 and is_long:
+            adjustment -= 0.03
+            reasons.append(f"F&G={fg} extreme greed against long, -0.03")
+
+    # Apply adjustment
+    new_confidence = round(max(0.0, min(0.95, original_confidence + adjustment)), 3)
+    pick["confidence"] = new_confidence
+    pick["ml_score"] = new_confidence
+
+    # Record adjustment metadata
+    enrichment["confidence_adjustment"] = {
+        "original_confidence": original_confidence,
+        "adjustment": round(adjustment, 3),
+        "adjusted_confidence": new_confidence,
+        "reasons": reasons,
+    }
+
+    return pick
+
+
+# ======================================================================
 # Main Enrichment Engine
 # ======================================================================
 
@@ -377,6 +721,9 @@ def enrich_pick(pick: dict) -> dict:
     derivatives = _cached_fetch(f"deriv_{symbol}", 60, lambda: fetch_derivatives(symbol))
     ls_ratio = _cached_fetch(f"ls_{symbol}", 300, lambda: fetch_long_short_ratio(symbol))
     dex = _cached_fetch(f"dex_{symbol}", 120, lambda: fetch_dex_flow(symbol))
+    premium = _cached_fetch(f"premium_{symbol}", 300, lambda: fetch_binance_premium_index(symbol))
+    ticker_24h = _cached_fetch(f"ticker24h_{symbol}", 300, lambda: fetch_binance_ticker_24h(symbol))
+    rsi = _cached_fetch(f"rsi_{symbol}", 300, lambda: fetch_rsi(symbol))
 
     enrichment = {
         "fetched_at": datetime.now(timezone.utc).isoformat(),
@@ -386,6 +733,9 @@ def enrich_pick(pick: dict) -> dict:
         "sentiment": fear_greed or {},
         "market_structure": ls_ratio or {},
         "dex_flow": dex or {},
+        "premium_index": premium or {},
+        "ticker_24h": ticker_24h or {},
+        "rsi": rsi or {},
     }
 
     # Build context summary — count bearish vs bullish signals
@@ -460,6 +810,10 @@ def enrich_pick(pick: dict) -> dict:
     enrichment['context_grade'] = grade
 
     pick['enrichment'] = enrichment
+
+    # Apply confidence adjustments based on enrichment data
+    pick = adjust_confidence(pick)
+
     return pick
 
 
