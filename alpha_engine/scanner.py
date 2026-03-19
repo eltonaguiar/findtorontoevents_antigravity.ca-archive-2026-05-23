@@ -1746,6 +1746,56 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     except Exception as e:
         print(f"  [token_unlock_event_short] skipped: {e}")
 
+    # Stablecoin Flow Momentum + Disposition Effect Contrarian (Kaustia 2010 JFE)
+    try:
+        from flow_behavioral_strategies import stablecoin_flow_momentum, disposition_effect_contrarian
+        sfm_picks = stablecoin_flow_momentum(data)
+        if sfm_picks:
+            all_signals.extend(sfm_picks)
+            print(f"  [stablecoin_flow_momentum] -> {len(sfm_picks)} signal(s)")
+        dec_picks = disposition_effect_contrarian(data)
+        if dec_picks:
+            all_signals.extend(dec_picks)
+            print(f"  [disposition_effect_contrarian] -> {len(dec_picks)} signal(s)")
+    except Exception as e:
+        print(f"  [flow_behavioral_strategies] skipped: {e}")
+
+    # BTC Power Law + NVM Metcalfe + ETH Gas Fee Reversal (fundamental valuation)
+    try:
+        from fundamental_valuation_strategies import btc_power_law_deviation, nvm_metcalfe_valuation, eth_gas_fee_reversal
+        bpl_picks = btc_power_law_deviation(data)
+        if bpl_picks:
+            all_signals.extend(bpl_picks)
+            print(f"  [btc_power_law_deviation] -> {len(bpl_picks)} signal(s)")
+        nvm_picks = nvm_metcalfe_valuation(data)
+        if nvm_picks:
+            all_signals.extend(nvm_picks)
+            print(f"  [nvm_metcalfe_valuation] -> {len(nvm_picks)} signal(s)")
+        egf_picks = eth_gas_fee_reversal(data)
+        if egf_picks:
+            all_signals.extend(egf_picks)
+            print(f"  [eth_gas_fee_reversal] -> {len(egf_picks)} signal(s)")
+    except Exception as e:
+        print(f"  [fundamental_valuation_strategies] skipped: {e}")
+
+    # CME COT Positioning + Weekly OI Change Momentum + Miner Capitulation Recovery
+    try:
+        from institutional_onchain_strategies import cme_cot_positioning, weekly_oi_change_momentum, miner_capitulation_recovery
+        cot_picks = cme_cot_positioning(data)
+        if cot_picks:
+            all_signals.extend(cot_picks)
+            print(f"  [cme_cot_positioning] -> {len(cot_picks)} signal(s)")
+        oi_picks = weekly_oi_change_momentum(data)
+        if oi_picks:
+            all_signals.extend(oi_picks)
+            print(f"  [weekly_oi_change_momentum] -> {len(oi_picks)} signal(s)")
+        miner_picks = miner_capitulation_recovery(data)
+        if miner_picks:
+            all_signals.extend(miner_picks)
+            print(f"  [miner_capitulation_recovery] -> {len(miner_picks)} signal(s)")
+    except Exception as e:
+        print(f"  [institutional_onchain_strategies] skipped: {e}")
+
     # Annotate each signal with its indicator family (for confluence engine)
     try:
         from config import STRATEGY_FAMILIES

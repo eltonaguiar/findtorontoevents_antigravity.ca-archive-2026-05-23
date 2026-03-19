@@ -493,6 +493,21 @@ const _TRUST_PROVEN_STRATEGIES = {
   'extreme_fear': {w: 0.75, reason: 'F&G extreme fear DCA — contrarian proven'},
   'crypto_drawdown_convexity_recovery': {w: 0.75, reason: 'BTC: 13 trades, 61.5% WR, PF 1.67'},
   'crypto_choppiness_regime_switch': {w: 0.7, reason: '20 trades, 55.0% WR, PF 1.59'},
+  // --- SANDBOX strategies (research-backed, added 2026-03-19) ---
+  'beta_adjusted_residual_momentum': {w: 0.40, reason: 'Liu & Tsyvinski RFS — CAPM residual momentum, expected 55-60% WR'},
+  'stablecoin_flow_momentum': {w: 0.40, reason: 'Stablecoin supply flow as BTC leading indicator, expected 55-60% WR'},
+  'disposition_effect_contrarian': {w: 0.40, reason: 'Kaustia 2010 JFE — contrarian against disposition bias, expected 55-62% WR'},
+  'cross_sectional_reversal': {w: 0.40, reason: 'Short-term mean reversion (-0.6 corr with momentum), expected 52-58% WR'},
+  'token_unlock_event_short': {w: 0.40, reason: 'Keyrock study — short before cliff unlocks >2.5% supply, expected 58-65% WR'},
+  'btc_power_law_deviation': {w: 0.40, reason: 'Santostasi power-law corridor — buy below / sell above, expected 55-62% WR'},
+  'nvm_metcalfe_valuation': {w: 0.40, reason: 'Metcalfe NVM ratio — network value vs active addresses, expected 52-58% WR'},
+  'eth_gas_fee_reversal': {w: 0.40, reason: 'ETH gas fee spike reversal — high fees = peak activity, expected 55-60% WR'},
+  'okx_top_trader_consensus': {w: 0.45, reason: 'OKX verified top trader long/short ratio consensus, expected 55-65% WR'},
+  'binance_crowd_contrarian': {w: 0.40, reason: 'Fade Binance retail crowd at extreme skew, expected 52-58% WR'},
+  'cme_cot_positioning': {w: 0.40, reason: 'CME COT institutional positioning z-score, expected 55-62% WR'},
+  'weekly_oi_change_momentum': {w: 0.40, reason: 'OI surge + flat price = imminent breakout, expected 55-60% WR'},
+  'miner_capitulation_recovery': {w: 0.40, reason: 'Hash ribbon miner capitulation recovery signal, expected 58-65% WR'},
+  'gainer_auto_promote': {w: 0.35, reason: 'Auto-promoted Binance 24h top gainers — reactive, not predictive'},
 };
 const _TRUST_DEMOTED = {
   'drawdown_recovery_rsi': {w: 0.25, reason: 'BTC: 16.7% WR, -778%. Only ETH variant proven.'},
