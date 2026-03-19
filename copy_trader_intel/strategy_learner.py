@@ -214,7 +214,7 @@ def reconstruct_trades(fills):
                     "exit_size": sz,
                     "entry_fee": entry["fee"],
                     "exit_fee": fee,
-                    "is_win": pnl_pct > 0,
+                    "is_win": cpnl > 0 if cpnl != 0 else pnl_pct > 0,  # Use closedPnl (ground truth) over FIFO calc
                     "entry_hour_utc": entry_dt.hour,
                     "exit_hour_utc": exit_dt.hour,
                     "entry_hour_est": entry_dt_est.hour,
@@ -1045,6 +1045,21 @@ def analyze_trader(address, label, trader_stats):
     total_wr = sum(1 for t in trades if t["is_win"]) / len(trades)
     total_pnl = sum(t["pnl_dollar"] for t in trades)
 
+    # Detect "never closes losers" pattern (survivorship bias warning)
+    # If WR > 95% AND trader has open positions with unrealized losses
+    never_closes_losers = False
+    unrealized_losses_usd = 0
+    if total_wr > 0.95 and user_state:
+        positions = user_state.get("assetPositions", [])
+        for pos in positions:
+            p = pos.get("position", pos)
+            upl = float(p.get("unrealizedPnl", 0))
+            if upl < 0:
+                unrealized_losses_usd += abs(upl)
+        if unrealized_losses_usd > total_pnl * 0.5:  # unrealized losses > 50% of realized gains
+            never_closes_losers = True
+            print(f"    [WARN] SURVIVORSHIP BIAS: WR={total_wr*100:.0f}% but ${unrealized_losses_usd:,.0f} in unrealized losses (only closes winners)")
+
     # Profit factor
     gross_profit = sum(t["pnl_dollar"] for t in trades if t["pnl_dollar"] > 0)
     gross_loss = abs(sum(t["pnl_dollar"] for t in trades if t["pnl_dollar"] < 0))
@@ -1073,6 +1088,8 @@ def analyze_trader(address, label, trader_stats):
         },
         "fills_analyzed": len(fills),
         "trades_reconstructed": len(trades),
+        "survivorship_bias_warning": never_closes_losers,
+        "unrealized_losses_usd": round(unrealized_losses_usd, 2) if never_closes_losers else 0,
         "coin_strategies": coin_strategies,
         "learned_patterns": {
             "trading_style": hold.get("hold_style", "UNKNOWN"),
