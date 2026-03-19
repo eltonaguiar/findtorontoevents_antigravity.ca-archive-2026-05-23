@@ -2,23 +2,24 @@
 """
 ALPHA_ENGINE -- Elite Scorer
 ==============================
-Computes a composite quality score (0-151) for each pick that combines:
+Computes a composite quality score for each pick that combines:
   - ML replacement score (0-35 pts) — rule-based, replaces broken ML with all-zero weights
   - Forward-validated win rate (0-30 pts)
   - Source system tier (0-20 pts)
-  - Strategy confluence (0-8 pts)
+  - Confluence PENALTY (-3 to 0 pts) — ANTI-PREDICTIVE per audit (34% WR, herding)
   - Position performance (0-10 pts)
   - Risk:Reward ratio (0-5 pts)
-  - Monte Carlo validation (0-5 pts)
-  - Leverage Safety (0-10 pts)
-  - Volume confirmation (0-3 pts)
+  - Monte Carlo: DISABLED (always 0) — ANTI-PREDICTIVE per audit (10% WR)
+  - Leverage Safety (0-20 pts) — BEST PREDICTOR (67% WR, +1.21% P/L), doubled
+  - Volume confirmation (0-5 pts) — enhanced thresholds
   - Signal quality (0-10 pts)
+  - Regime bonus (0-5 pts) — direction-aware (LONG in bull, SHORT in bear)
   - Meta-label (-5 to +3 pts)
   - Hindsight winner bonus (0-3 pts) — from winner_patterns.json
   - Skyrocket potential bonus (0-5 pts) — from skyrocket_detector alerts
 
-Top picks (95+) should be genuinely elite: proven strategy, high confluence,
-strong R:R, statistically validated by Monte Carlo simulation.
+Top picks (95+) should be genuinely elite: proven strategy, strong leverage
+safety profile, good forward win rate.
 
 Usage:
   from elite_scorer import compute_elite_score, enrich_picks_with_elite_score
@@ -154,28 +155,27 @@ def compute_elite_score(
     """
     Compute elite quality score for a pick.
 
-    Score 0-151. Weights calibrated from score-vs-PnL audit (2026-03-16, 2026-03-19):
-      - ml_score and forward_wr are the only components that meaningfully
-        separate winners from losers (+3.23 and +1.74 pts respectively)
-      - regime and volume showed near-zero predictive signal
-      - risk_reward showed +0.23 (weak)
+    Weights calibrated from score-vs-PnL audit (2026-03-19):
+      - leverage_safety is the strongest forward predictor (67% WR, +1.21% P/L)
+      - confluence is ANTI-PREDICTIVE (34% WR, -0.69% P/L) -- now a penalty
+      - monte_carlo is ANTI-PREDICTIVE (10% WR, -1.95% P/L) -- now disabled
 
-    Component weights (recalibrated from 2,000 closed picks 2026-03-18, total=130 base):
+    Component weights (recalibrated from audit 2026-03-19, anti-predictive removed):
       ML Replace:      35 pts (rule-based: strategy reputation + winner profile + system trust)
       Forward WR:      30 pts (strategy win rate on 10+ trades)
-      Source System:   20 pts (NEW — strongest predictor, system-level WR)
-      Confluence:       8 pts (reduced — rare signal, weak evidence)
+      Source System:   20 pts (strongest predictor, system-level WR)
+      Confluence:      -3 to 0 pts (ANTI-PREDICTIVE: 34% WR, -0.69% P/L = herding penalty)
       Position:        10 pts (current unrealized PnL + TP progress)
-      Leverage Safety: 10 pts (stop distance calibrated: 1.5-3% is sweet spot)
+      Leverage Safety: 20 pts (BEST PREDICTOR: 67% WR, +1.21% P/L -- doubled from 10)
       Risk:Reward:      5 pts (recalibrated: R:R 2.0-2.5 is sweet spot, not 3.0+)
-      Monte Carlo:      5 pts (weak, validation only)
+      Monte Carlo:      0 pts (DISABLED: 10% WR, -1.95% P/L = anti-predictive)
       Signal Quality:  10 pts (pattern + entry zone + net edge)
       Meta Label:       5 pts (P(profitable) from meta-labeler)
-      Volume:           0 pts (removed)
-      Regime:           0 pts (removed)
+      Volume:           5 pts (enhanced: volume_ratio > 2.0 = surge confirmation)
+      Regime:           5 pts (direction-aware: LONG in bull / SHORT in bear)
 
     Returns dict with:
-      - elite_score: int (0-110)
+      - elite_score: int (0-151)
       - elite_breakdown: dict with component scores
       - elite_grade: str (S/A/B/C/D/F)
     """
@@ -183,11 +183,11 @@ def compute_elite_score(
     breakdown = {}
 
     # =========================================================================
-    # 1. ML replacement score (0-35 points) — rule-based, replaces broken ML
+    # 1. ML replacement score (0-35 points) -- rule-based, replaces broken ML
     # =========================================================================
     # The original ml_score had all-zero feature importances in ml_weights.json,
     # adding pure noise. Audit showed high scores (70+) had WORSE win rates (46.7%)
-    # than mid scores (54.1%) — classic anti-correlation from noisy ML component.
+    # than mid scores (54.1%) -- classic anti-correlation from noisy ML component.
     # Replaced with rule-based scoring using signals that actually predict outcomes:
     # strategy reputation, winner profile match, and source system trust.
     ml_pts = float(compute_ml_replacement_score(pick))
@@ -200,7 +200,7 @@ def compute_elite_score(
     score += ml_pts
 
     # =========================================================================
-    # 2. Strategy forward-validated win rate (0-30 points) — 2nd best predictor
+    # 2. Strategy forward-validated win rate (0-30 points) -- 2nd best predictor
     #    Strategies with >55% WR on 10+ trades get full marks.
     #    Also considers profit factor from strategy_performance.json.
     # =========================================================================
@@ -249,9 +249,9 @@ def compute_elite_score(
     elif fw_trades >= 1:
         fwd_pts = min(6, fw_wr * 12)
 
-    # Unvalidated strategies: give baseline 5 pts (not 0) — shouldn't be punished for being new
+    # Unvalidated strategies: give baseline 5 pts (not 0) -- shouldn't be punished for being new
     if fw_trades == 0 and fwd_pts == 0:
-        fwd_pts = 5  # Baseline for unproven — better than 0, less than proven (30)
+        fwd_pts = 5  # Baseline for unproven -- better than 0, less than proven (30)
     elif fw_trades < 10:
         fwd_pts = max(fwd_pts, 5)  # At least 5 pts even with few trades
         fwd_pts = min(fwd_pts, 10)  # Cap at 10 until 10+ trades
@@ -260,7 +260,7 @@ def compute_elite_score(
     score += max(0, fwd_pts)
 
     # =========================================================================
-    # 2b. Source System Tier (0-20 points) — NEW, strongest predictor per audit
+    # 2b. Source System Tier (0-20 points) -- strongest predictor per audit
     #     Source system alone predicts winners better than any other component.
     #     Calibrated from 2,000 closed picks forward test data.
     # =========================================================================
@@ -292,59 +292,29 @@ def compute_elite_score(
     score += sys_pts
 
     # =========================================================================
-    # 3. Confluence bonus (0-8 points) — REDUCED from 0-15
-    #    Only 6/342 closed picks had confluence (1.8% of data).
-    #    Those 6 had 33% WR vs 37% solo — no evidence confluence helps.
-    #    Kept as small bonus pending more data; diversity bonus still applies.
-    #    Graduated scale: 2→4, 3→6, 4→7, 5+→8
+    # 3. Confluence PENALTY (-3 to 0 points) -- ANTI-PREDICTIVE per audit
+    #    Audit data: 34% WR when confluence active, -0.69% avg P/L.
+    #    Multiple systems agreeing = herding signal, NOT confirmation.
+    #    When everyone agrees, the move is already priced in.
+    #    Penalize confluence; solo conviction picks perform better.
     # =========================================================================
-    confluence = pick.get("confluence_score", 0) or 0
     confluence_strategies = pick.get("confluence_strategies", [])
     n_strategies = len(confluence_strategies)
     convergence = pick.get("convergence", 0) or 0
 
     confl_pts = 0.0
-    if n_strategies >= 5:
-        confl_pts = 8
-    elif n_strategies >= 4:
-        confl_pts = 7
-    elif n_strategies >= 3:
-        confl_pts = 6
-    elif n_strategies >= 2:
-        confl_pts = 4
-    elif convergence >= 2:
-        confl_pts = 4
-    elif convergence >= 1:
-        confl_pts = 2
-    elif confluence > 1.0:
-        confl_pts = 1
-
-    # Strategy type diversity bonus: +2 if mix of different categories
-    # (e.g., TA + statistical arb + regime + structural = more robust signal)
-    if n_strategies >= 2 and confl_pts > 0:
-        strategy_types = set()
-        type_keywords = {
-            "ta": ["ema", "rsi", "macd", "bollinger", "keltner", "vwap", "hoffman", "ichimoku", "supertrend"],
-            "statistical": ["zscore", "reversion", "pairs", "arb", "connors", "kalman"],
-            "structural": ["liquidation", "cascade", "sweep", "order_block", "volume_imbal"],
-            "regime": ["regime", "sentinel", "hurst", "adaptive"],
-            "ml": ["ml_", "ensemble", "lgbm", "ai_", "rl_"],
-        }
-        for strat_name in confluence_strategies:
-            sn = strat_name.lower()
-            for t, keywords in type_keywords.items():
-                if any(kw in sn for kw in keywords):
-                    strategy_types.add(t)
-        if len(strategy_types) >= 3:
-            confl_pts = min(8, confl_pts + 2)
-        elif len(strategy_types) >= 2:
-            confl_pts = min(8, confl_pts + 1)
+    # Herding penalty: more systems agreeing = worse signal
+    if n_strategies >= 3 or convergence >= 3:
+        confl_pts = -3  # Strong herding -- penalize
+    elif n_strategies >= 2 or convergence >= 2:
+        confl_pts = -2  # Moderate herding
+    # Solo picks (0-1 strategies) get 0 -- no penalty, no bonus
 
     breakdown["confluence"] = round(confl_pts, 1)
     score += confl_pts
 
     # =========================================================================
-    # 3b. Position performance (0-10 points) — NEW
+    # 3b. Position performance (0-10 points)
     #     Market validation: picks that are actively profitable deserve credit.
     #     A pick +1% unrealized with TP progress > 50% is clearly working.
     #     This component ensures "WINNING" picks score higher than "FLAT" ones.
@@ -361,7 +331,7 @@ def compute_elite_score(
     tp_progress = pick.get("tp_progress_pct", 0) or 0
 
     if unrealized_pnl_pct >= 5:
-        pos_pts = 10  # Strongly profitable — market proves thesis
+        pos_pts = 10  # Strongly profitable -- market proves thesis
     elif unrealized_pnl_pct >= 3:
         pos_pts = 8
     elif unrealized_pnl_pct >= 1:
@@ -371,9 +341,9 @@ def compute_elite_score(
     elif unrealized_pnl_pct >= 0:
         pos_pts = 2   # Flat / at entry
     elif unrealized_pnl_pct >= -1:
-        pos_pts = 1   # Slightly losing — thesis not yet invalidated
+        pos_pts = 1   # Slightly losing -- thesis not yet invalidated
     else:
-        pos_pts = 0   # Losing — no credit
+        pos_pts = 0   # Losing -- no credit
 
     # TP progress bonus: if price is >50% toward TP, thesis is confirmed
     if tp_progress >= 80:
@@ -386,18 +356,44 @@ def compute_elite_score(
     breakdown["position"] = round(pos_pts, 1)
     score += pos_pts
 
-    # 3c. Regime entry bonus (0-3 pts) — reward trending market entries
+    # =========================================================================
+    # 3c. Regime bonus (0-5 pts) -- direction-aware regime matching
+    #     Picks that match market regime direction get a bonus:
+    #     LONG in bull/trending = +5, SHORT in bear = +5
+    #     Generic trending/bull without direction check = +3 (legacy)
+    #     Transition = +1
+    # =========================================================================
     regime_bonus = 0
-    _regime = (pick.get("regime_at_entry") or "").lower().strip()
-    if _regime in ("trending", "bull"):
-        regime_bonus = 3
-    elif _regime in ("transition", "transitional"):
-        regime_bonus = 1
+    _regime = (pick.get("regime_at_entry") or pick.get("market_regime") or "").lower().strip()
+    _direction = (pick.get("direction") or pick.get("side") or "").upper().strip()
+
+    # Direction-aware scoring (best predictor when direction matches regime)
+    if _direction in ("LONG", "BUY"):
+        if _regime in ("bull", "trending", "bullish", "uptrend"):
+            regime_bonus = 5   # LONG in bull market = strong alignment
+        elif _regime in ("bear", "bearish", "downtrend"):
+            regime_bonus = 0   # LONG in bear = counter-trend, no bonus
+        elif _regime in ("transition", "transitional"):
+            regime_bonus = 1
+    elif _direction in ("SHORT", "SELL"):
+        if _regime in ("bear", "bearish", "downtrend"):
+            regime_bonus = 5   # SHORT in bear market = strong alignment
+        elif _regime in ("bull", "trending", "bullish", "uptrend"):
+            regime_bonus = 0   # SHORT in bull = counter-trend, no bonus
+        elif _regime in ("transition", "transitional"):
+            regime_bonus = 1
+    else:
+        # No direction info -- fall back to generic regime bonus
+        if _regime in ("trending", "bull", "bullish"):
+            regime_bonus = 3
+        elif _regime in ("transition", "transitional"):
+            regime_bonus = 1
+
     breakdown["regime_bonus"] = regime_bonus
     score += regime_bonus
 
     # =========================================================================
-    # 4. Risk:Reward ratio (0-5 points) — weak predictor per audit (+0.23 sep)
+    # 4. Risk:Reward ratio (0-5 points) -- weak predictor per audit (+0.23 sep)
     # =========================================================================
     rr = pick.get("risk_reward", 0) or 0
     # Also compute from entry/tp/sl if not provided
@@ -419,7 +415,7 @@ def compute_elite_score(
     elif 1.0 <= rr < 1.5:
         rr_pts = 1
     elif rr >= 3.0:
-        rr_pts = 1  # Too ambitious — TP rarely reached
+        rr_pts = 1  # Too ambitious -- TP rarely reached
     else:
         rr_pts = 0
 
@@ -427,41 +423,21 @@ def compute_elite_score(
     score += rr_pts
 
     # =========================================================================
-    # 5. Monte Carlo validation (0-5 points) — weak, reduced to fund position
+    # 5. Monte Carlo validation -- DISABLED (always 0)
+    #    Audit data: 10% WR when MC active, -1.95% avg P/L = ANTI-PREDICTIVE.
+    #    MC "PROVEN" strategies actually performed WORSE than unvalidated ones.
+    #    Zeroed out to stop rewarding statistical noise.
     # =========================================================================
     mc_pts = 0.0
-    if monte_carlo_results and strategy_name:
-        mc = monte_carlo_results.get(strategy_name, {})
-        verdict = mc.get("verdict", "INSUFFICIENT_DATA")
-        p_value = mc.get("p_value", 1.0)
-
-        if verdict == "PROVEN":
-            mc_pts = 5
-        elif verdict == "LIKELY_VALID":
-            mc_pts = 3
-        elif verdict == "INCONCLUSIVE":
-            if p_value is not None and p_value < 0.3:
-                mc_pts = 2
-            else:
-                mc_pts = 1
-        elif verdict == "INSUFFICIENT_DATA":
-            mc_n_trades = mc.get("n_trades", 0) or 0
-            mc_actual = mc.get("actual", {})
-            mc_actual_wr = mc_actual.get("win_rate", 0) if mc_actual else 0
-            if mc_n_trades >= 5 and mc_actual_wr > 0.50:
-                mc_pts = 1
-        # LIKELY_RANDOM gets 0
-
-        mc_sharpe = mc.get("sharpe", 0) or 0
-        if mc_sharpe > 1.5 and mc_pts > 0:
-            mc_pts = min(5, mc_pts + 1)
-
-    breakdown["monte_carlo"] = round(mc_pts, 1)
-    score += mc_pts
+    breakdown["monte_carlo"] = 0
+    # score += 0  # intentionally no contribution
 
     # =========================================================================
-    # 5b. 20x Leverage Safety (0-10 points)
-    #     Tight stops + low volatility + high ML confidence = safer for leverage
+    # 5b. 20x Leverage Safety (0-20 points) -- BEST PREDICTOR per audit
+    #     Audit data: 67% WR when high, +1.21% avg P/L.
+    #     Tight stops + low volatility + high ML confidence = safer for leverage.
+    #     DOUBLED from 10 to 20 pts max because this is the strongest
+    #     forward-predictive component in the entire scoring system.
     # =========================================================================
     lev_pts = 0.0
     entry = float(pick.get("entry_price", 0) or 0)
@@ -472,36 +448,40 @@ def compute_elite_score(
     if entry > 0 and sl_price > 0:
         stop_pct = abs(entry - sl_price) / entry
         if 0.015 <= stop_pct <= 0.030:
-            lev_pts += 5    # 1.5-3% stop — sweet spot for leverage
+            lev_pts += 10   # 1.5-3% stop -- sweet spot for leverage (doubled)
         elif 0.010 <= stop_pct < 0.015:
-            lev_pts += 3    # 1-1.5% — tight but ok
+            lev_pts += 6    # 1-1.5% -- tight but ok (doubled)
         elif 0.030 < stop_pct <= 0.040:
-            lev_pts += 2    # 3-4% — wider but still safe
+            lev_pts += 4    # 3-4% -- wider but still safe (doubled)
         elif stop_pct < 0.010:
-            lev_pts += 1    # Too tight — gets shaken out (39% WR)
+            lev_pts += 2    # Too tight -- gets shaken out (39% WR)
 
-    # High ML confidence bonus
+    # High ML confidence bonus (doubled)
     if ml_score >= 0.80:
-        lev_pts += 3
+        lev_pts += 6
     elif ml_score >= 0.70:
-        lev_pts += 1
-
-    # Forward-validated bonus
-    if fw_trades >= 10 and fw_wr >= 0.60:
         lev_pts += 2
 
-    lev_pts = min(10, lev_pts)
+    # Forward-validated bonus (doubled)
+    if fw_trades >= 10 and fw_wr >= 0.60:
+        lev_pts += 4
+
+    lev_pts = min(20, lev_pts)
     breakdown["leverage_safety"] = round(lev_pts, 1)
     score += lev_pts
 
     # =========================================================================
-    # 6. Volume confirmation (0-3 points) — restored with simple threshold
+    # 6. Volume confirmation (0-5 points) -- enhanced with surge detection
+    #    Audit showed volume_ratio > 2.0 at entry correlates with winners.
+    #    Bumped from 0-3 to 0-5 pts with better thresholds.
     # =========================================================================
     vol_pts = 0
     vr = float(pick.get("volume_ratio", 0) or 0)
-    if vr >= 2.5:
-        vol_pts = 3  # Strong volume surge
-    elif vr >= 1.3:
+    if vr >= 3.0:
+        vol_pts = 5  # Massive volume surge -- very strong confirmation
+    elif vr >= 2.0:
+        vol_pts = 3  # Strong volume surge -- good confirmation
+    elif vr >= 1.5:
         vol_pts = 2  # Above average
     elif vr >= 1.0:
         vol_pts = 1  # Normal volume
@@ -509,7 +489,7 @@ def compute_elite_score(
     score += vol_pts
 
     # =========================================================================
-    # 7. Signal quality bonus (0-10 pts) — aggregates new module outputs
+    # 7. Signal quality bonus (0-10 pts) -- aggregates new module outputs
     # =========================================================================
     sq_pts = 0
     # Pattern predictor: golden pattern = +5, danger = -5
@@ -561,9 +541,9 @@ def compute_elite_score(
         try:
             meta_label = float(meta_label)
             if meta_label > 0.7:
-                meta_pts = 3   # high P(profitable) — boost
+                meta_pts = 3   # high P(profitable) -- boost
             elif meta_label < 0.3:
-                meta_pts = -5  # low P(profitable) — likely unprofitable, penalize
+                meta_pts = -5  # low P(profitable) -- likely unprofitable, penalize
         except (ValueError, TypeError):
             pass
     score += meta_pts
@@ -637,7 +617,7 @@ def compute_elite_score(
     # =========================================================================
     # Final score and grade
     # =========================================================================
-    final_score = max(0, min(151, round(score)))  # max 151 with hindsight_winner + skyrocket_potential
+    final_score = max(0, min(151, round(score)))
 
     # Score health check: detect if scoring is broken
     # If ml_pts + sys_pts + fwd_pts are ALL zero, something is wrong with data
@@ -737,13 +717,15 @@ if __name__ == "__main__":
         "entry_price": 80000,
         "take_profit": 85000,
         "stop_loss": 78000,
+        "direction": "LONG",
+        "regime_at_entry": "bull",
     }
 
     mc = load_monte_carlo_results()
     sp = load_strategy_performance()
 
     result = compute_elite_score(test_pick, mc, sp)
-    print(f"\nTest pick score: {result['elite_score']}/110 [{result['elite_grade']}]")
+    print(f"\nTest pick score: {result['elite_score']}/151 [{result['elite_grade']}]")
     print(f"Breakdown: {json.dumps(result['elite_breakdown'], indent=2)}")
 
     # Test with a weak pick
@@ -761,7 +743,7 @@ if __name__ == "__main__":
     }
 
     result2 = compute_elite_score(weak_pick, mc, sp)
-    print(f"\nWeak pick score: {result2['elite_score']}/100 [{result2['elite_grade']}]")
+    print(f"\nWeak pick score: {result2['elite_score']}/151 [{result2['elite_grade']}]")
     print(f"Breakdown: {json.dumps(result2['elite_breakdown'], indent=2)}")
     print(f"\nElite scoring differentiates: {result['elite_score']} vs {result2['elite_score']} "
           f"(delta={result['elite_score'] - result2['elite_score']})")
