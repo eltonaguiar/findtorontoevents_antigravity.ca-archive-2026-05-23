@@ -324,6 +324,26 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
     "SAHARA-USD":   {"name": "Sahara AI",  "tier": "alt", "cat": "crypto", "binance": "SAHARAUSDT", "yf_skip": True},
     "BARD-USD":     {"name": "Bard",       "tier": "alt", "cat": "crypto", "binance": "BARDUSDT", "yf_skip": True},
     "ANKR-USD":     {"name": "Ankr",       "tier": "alt", "cat": "crypto", "binance": "ANKRUSDT"},
+
+    # ── Added 2026-03-19: 1h gainer analysis — high-volume missed movers ──
+    # TRUSTWORTHY (large-cap, established projects, $10M+ daily volume)
+    "ETHFI-USD":    {"name": "ether.fi",   "tier": "defi", "cat": "crypto", "binance": "ETHFIUSDT"},  # Liquid staking, $24M vol
+    "XMR-USD":      {"name": "Monero",     "tier": "major", "cat": "crypto", "binance": "XMRUSDT"},  # Privacy coin, established since 2014
+    "QNT-USD":      {"name": "Quant",      "tier": "alt", "cat": "crypto", "binance": "QNTUSDT"},    # Enterprise blockchain, $3.3M vol
+
+    # MODERATE RISK (mid-cap, $2-10M daily volume) — ⚠️ wider stops recommended
+    "DEXE-USD":     {"name": "DeXe",       "tier": "alt", "cat": "crypto", "binance": "DEXEUSDT",
+                     "risk_warning": "Small-cap DeFi governance, volatile, use wider SL"},
+    "LIT-USD":      {"name": "Litentry",   "tier": "alt", "cat": "crypto", "binance": "LITUSDT",
+                     "risk_warning": "Low liquidity (<$1M vol), prone to pump/dump"},
+    "TOMO-USD":     {"name": "TomoChain",  "tier": "alt", "cat": "crypto", "binance": "TOMOUSDT",
+                     "risk_warning": "Rebranded (Viction), thin order book"},
+
+    # HIGHER RISK (small-cap, <$2M daily volume) — ⚠️⚠️ meme/micro-cap territory
+    "BAKE-USD":     {"name": "BakerySwap", "tier": "defi", "cat": "crypto", "binance": "BAKEUSDT",
+                     "risk_warning": "BSC DeFi micro-cap, extreme volatility, +12% 1h swings common"},
+    "HIFI-USD":     {"name": "Hifi Finance","tier": "defi", "cat": "crypto", "binance": "HIFIUSDT",
+                     "risk_warning": "Sub-$1M volume, fixed-rate lending protocol, illiquid"},
 }
 
 # -- Forex (yfinance tickers) --

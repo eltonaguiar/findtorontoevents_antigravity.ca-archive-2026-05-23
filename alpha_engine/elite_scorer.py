@@ -2,16 +2,20 @@
 """
 ALPHA_ENGINE -- Elite Scorer
 ==============================
-Computes a composite quality score (0-143) for each pick that combines:
-  - ML ranker probability (0-35 pts)
+Computes a composite quality score (0-151) for each pick that combines:
+  - ML replacement score (0-35 pts) — rule-based, replaces broken ML with all-zero weights
   - Forward-validated win rate (0-30 pts)
-  - Strategy confluence (0-15 pts)
+  - Source system tier (0-20 pts)
+  - Strategy confluence (0-8 pts)
   - Position performance (0-10 pts)
   - Risk:Reward ratio (0-5 pts)
   - Monte Carlo validation (0-5 pts)
-  - Leverage Safety: 10 pts (NEW — tight stops + low vol + high ML = safer for 20x)
-  - Volume confirmation (0 pts — removed)
-  - Regime compatibility (0 pts — removed)
+  - Leverage Safety (0-10 pts)
+  - Volume confirmation (0-3 pts)
+  - Signal quality (0-10 pts)
+  - Meta-label (-5 to +3 pts)
+  - Hindsight winner bonus (0-3 pts) — from winner_patterns.json
+  - Skyrocket potential bonus (0-5 pts) — from skyrocket_detector alerts
 
 Top picks (95+) should be genuinely elite: proven strategy, high confluence,
 strong R:R, statistically validated by Monte Carlo simulation.
@@ -26,6 +30,53 @@ import json
 import os
 from pathlib import Path
 from typing import Optional
+
+
+def compute_ml_replacement_score(pick: dict) -> int:
+    """
+    Rule-based replacement for the ML score component (0-35 pts).
+
+    The original ml_score lookup returned 0.0 for everything because ml_weights.json
+    had all-zero feature importances, adding noise that anti-correlated with P/L.
+
+    This replacement uses signals that actually predict outcomes:
+      - Strategy reputation (win rate + Sharpe) - most predictive signal
+      - Winner profile match (asset class, confidence sweet spot, R:R golden zone)
+      - Source system trust bonus (proven systems get credit)
+    """
+    score = 0
+
+    # Strategy reputation (most predictive signal from audit)
+    strat_wr = pick.get("strategy_win_rate", 0) or 0
+    strat_sharpe = pick.get("strategy_sharpe", 0) or 0
+    if strat_wr >= 0.65:
+        score += 15
+    elif strat_wr >= 0.55:
+        score += 10
+    elif strat_wr >= 0.45:
+        score += 5
+
+    # Winner profile match (crypto + confidence sweet spot + good R:R)
+    conf = pick.get("confidence", 0) or 0
+    rr = pick.get("risk_reward", 0) or 0
+    cat = pick.get("asset_class", pick.get("category", "")).lower()
+    if cat in ("crypto", "meme"):
+        score += 5
+    if 0.58 <= conf <= 0.72:
+        score += 5  # Sweet spot from research
+    if 2.0 <= rr <= 3.0:
+        score += 5  # Golden R:R zone
+
+    # Source system trust bonus
+    system = pick.get("source_system", pick.get("system", "")).lower()
+    proven = {"claude_gainer_st", "super_signals", "battleground", "aggregated_picks"}
+    reliable = {"mercury2", "alpha_engine", "ml_bg_system_f"}
+    if system in proven:
+        score += 5
+    elif system in reliable:
+        score += 3
+
+    return min(score, 35)  # Cap at 35 (same max as before)
 
 
 def load_monte_carlo_results(data_dir: Optional[str | Path] = None) -> dict:
@@ -85,14 +136,14 @@ def compute_elite_score(
     """
     Compute elite quality score for a pick.
 
-    Score 0-110. Weights calibrated from score-vs-PnL audit (2026-03-16):
+    Score 0-151. Weights calibrated from score-vs-PnL audit (2026-03-16, 2026-03-19):
       - ml_score and forward_wr are the only components that meaningfully
         separate winners from losers (+3.23 and +1.74 pts respectively)
       - regime and volume showed near-zero predictive signal
       - risk_reward showed +0.23 (weak)
 
     Component weights (recalibrated from 2,000 closed picks 2026-03-18, total=130 base):
-      ML Score:        35 pts (confidence/ml_score — BUG FIXED: now falls back to confidence)
+      ML Replace:      35 pts (rule-based: strategy reputation + winner profile + system trust)
       Forward WR:      30 pts (strategy win rate on 10+ trades)
       Source System:   20 pts (NEW — strongest predictor, system-level WR)
       Confluence:       8 pts (reduced — rare signal, weak evidence)
@@ -114,34 +165,18 @@ def compute_elite_score(
     breakdown = {}
 
     # =========================================================================
-    # 1. ML ranker score (0-35 points) — BEST predictor per audit
+    # 1. ML replacement score (0-35 points) — rule-based, replaces broken ML
     # =========================================================================
-    # BUG FIX: ml_score defaults to 0 (not None), so confidence fallback never
-    # triggered. Now: use ml_score if present and truthy, else fall back to confidence.
+    # The original ml_score had all-zero feature importances in ml_weights.json,
+    # adding pure noise. Audit showed high scores (70+) had WORSE win rates (46.7%)
+    # than mid scores (54.1%) — classic anti-correlation from noisy ML component.
+    # Replaced with rule-based scoring using signals that actually predict outcomes:
+    # strategy reputation, winner profile match, and source system trust.
+    ml_pts = float(compute_ml_replacement_score(pick))
+
+    # Preserve ml_score for downstream consumers (leverage safety etc.)
     ml_score = pick.get("ml_score") or pick.get("confidence") or 0.5
     ml_score = float(ml_score)
-    # Recalibrated from 2,000 closed picks (2026-03-18):
-    # 0.60-0.70: 55.9-61.0% WR (BEST range, was wrongly penalized!)
-    # 0.70-0.75: 65.9% WR (strong)
-    # 0.50-0.55: 21.4% WR (actually worst)
-    # 0.90+: 24.1% WR (overconfident — often heuristic)
-    # Use monotonic mapping with overconfidence penalty:
-    if ml_score >= 0.90:
-        ml_pts = 25.0  # Overconfidence penalty — 24% WR historically
-    elif ml_score >= 0.80:
-        ml_pts = 30.0 + (ml_score - 0.80) * 50  # 30-35
-    elif ml_score >= 0.70:
-        ml_pts = 22.0 + (ml_score - 0.70) * 80  # 22-30 (sweet spot)
-    elif ml_score >= 0.60:
-        ml_pts = 15.0 + (ml_score - 0.60) * 70  # 15-22 (was penalty zone, now rewarded)
-    elif ml_score >= 0.50:
-        ml_pts = 8.0 + (ml_score - 0.50) * 70   # 8-15
-    else:
-        ml_pts = ml_score * 16  # 0-8 for low confidence
-    # Anti-saturation: heuristic fallback produces inflated 0.80-0.95
-    ml_source = pick.get("ml_source", pick.get("score_source", ""))
-    if ml_source in ("heuristic", "fallback") and ml_score >= 0.80:
-        ml_pts = min(ml_pts, 22.0)  # Cap heuristic scores at 22/35
 
     breakdown["ml_score"] = round(ml_pts, 1)
     score += ml_pts
@@ -517,9 +552,58 @@ def compute_elite_score(
     breakdown["meta_label"] = meta_pts
 
     # =========================================================================
+    # 9. Hindsight winner bonus (0-3 points)
+    #    If the pick's symbol appears in winner_patterns.json as a frequently-
+    #    winning symbol, give a small bonus. These symbols have historically
+    #    won more often than average.
+    # =========================================================================
+    hindsight_pts = 0
+    pick_symbol = (pick.get("symbol") or "").upper().replace("-USD", "USDT")
+    try:
+        _wp_path = Path(__file__).resolve().parent / "data" / "winner_patterns.json"
+        if _wp_path.exists():
+            with open(_wp_path) as _wpf:
+                _wp_data = json.load(_wpf)
+            if _wp_data.get("status") == "active":
+                _freq_winners = _wp_data.get("most_frequent_winners", {})
+                if pick_symbol in _freq_winners or pick_symbol.replace("USDT", "") in _freq_winners:
+                    hindsight_pts = 3
+    except Exception:
+        pass
+    score += hindsight_pts
+    breakdown["hindsight_winner"] = hindsight_pts
+
+    # =========================================================================
+    # 10. Skyrocket potential bonus (0-5 points)
+    #     If skyrocket_detector has flagged this symbol with prob >= 0.65,
+    #     it has strong momentum/breakout potential worth a scoring boost.
+    # =========================================================================
+    skyrocket_pts = 0
+    try:
+        _sky_path = Path(__file__).resolve().parent.parent / "skyrocket_detector" / "data" / "alerts.json"
+        if _sky_path.exists():
+            with open(_sky_path) as _sf:
+                _sky_data = json.load(_sf)
+            # alerts.json expected format: list of {symbol, probability, ...} or dict keyed by symbol
+            if isinstance(_sky_data, list):
+                for alert in _sky_data:
+                    _alert_sym = (alert.get("symbol") or "").upper()
+                    if _alert_sym == pick_symbol and float(alert.get("probability", alert.get("prob", 0))) >= 0.65:
+                        skyrocket_pts = 5
+                        break
+            elif isinstance(_sky_data, dict):
+                _sky_entry = _sky_data.get(pick_symbol, {})
+                if float(_sky_entry.get("probability", _sky_entry.get("prob", 0))) >= 0.65:
+                    skyrocket_pts = 5
+    except Exception:
+        pass
+    score += skyrocket_pts
+    breakdown["skyrocket_potential"] = skyrocket_pts
+
+    # =========================================================================
     # Final score and grade
     # =========================================================================
-    final_score = max(0, min(143, round(score)))  # max 143 with source_system + signal quality + meta-label
+    final_score = max(0, min(151, round(score)))  # max 151 with hindsight_winner + skyrocket_potential
 
     # Score health check: detect if scoring is broken
     # If ml_pts + sys_pts + fwd_pts are ALL zero, something is wrong with data
@@ -530,8 +614,8 @@ def compute_elite_score(
         score_health = "ML_FALLBACK"  # Using default confidence, no real ML score
     breakdown["_health"] = score_health
 
-    # Grade thresholds recalibrated for 143-point max:
-    # S (100+/143 = 70%+), A (80+), B (60+), C (45+), D (30+), F (<30)
+    # Grade thresholds recalibrated for 151-point max:
+    # S (100+), A (80+), B (60+), C (45+), D (30+), F (<30)
     if final_score >= 100:
         grade = "S"
     elif final_score >= 80:
@@ -586,7 +670,7 @@ def enrich_picks_with_elite_score(
         top_grade = top.get("elite_grade", "?")
         print(f"  [ELITE] Scored {scored_count} picks. "
               f"Top: {top.get('symbol', '?')} ({top.get('strategy', '?')}) "
-              f"= {top_score}/143 [{top_grade}]")
+              f"= {top_score}/151 [{top_grade}]")
 
         # Distribution summary
         s_count = sum(1 for p in picks if p.get("elite_grade") == "S")

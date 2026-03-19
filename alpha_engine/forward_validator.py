@@ -2309,15 +2309,17 @@ def run_generation():
                 _pick_rr = 0
         _pick_cat = str(signal.get("category", "")).lower()
 
-        # trade_worthy: score >= 50 AND passed winner filter
+        # trade_worthy: score >= 45 AND passed winner filter
+        # Threshold lowered from 50 to 45 — too strict in bearish market conditions
         pick["trade_worthy"] = (isinstance(_pick_score, (int, float))
-                                and _pick_score >= 50)
+                                and _pick_score >= 45)
         if pick["trade_worthy"]:
             WINNER_FILTER_STATS["trade_worthy_count"] += 1
 
-        # leverage_worthy: score >= 68, confidence >= 0.70, crypto, R:R >= 2.0
+        # leverage_worthy: score >= 60, confidence >= 0.70, crypto, R:R >= 2.0
+        # Threshold lowered from 68 to 60 — too strict in bearish market conditions
         pick["leverage_worthy"] = (
-            isinstance(_pick_score, (int, float)) and _pick_score >= 68
+            isinstance(_pick_score, (int, float)) and _pick_score >= 60
             and _pick_conf >= 0.70
             and _pick_cat in ("crypto", "meme")
             and _pick_rr >= 2.0
