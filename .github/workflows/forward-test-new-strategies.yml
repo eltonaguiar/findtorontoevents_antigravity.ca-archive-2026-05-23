@@ -1,0 +1,41 @@
+name: Forward-Test New Strategies Tracker
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  forward-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GIT_PAT_CLASSIC }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run forward-test tracker
+        run: python alpha_engine/forward_test_new_strategies.py
+
+      - name: Commit results
+        run: |
+          git config user.name "forward-test-bot"
+          git config user.email "bot@antigravity.ca"
+          git add alpha_engine/data/new_strategy_forward_results.json
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "Forward-test update $(date -u '+%Y-%m-%d %H:%M') UTC [skip ci]"
+            git pull --rebase origin main
+            git push
+          fi
