@@ -752,12 +752,18 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
         pick["mfe"] = round(mfe, 6)
         pick["mae"] = round(mae, 6)
 
-        # Track high water mark
-        hwm = pick.get("high_water_mark") or entry_price or current_price
-        if signal_type == "BUY":
-            hwm = max(hwm, day_high) if day_high is not None else hwm
-        else:
-            hwm = min(hwm, day_low) if day_low is not None else hwm
+        # Track high water mark — robust None/NaN guard
+        _hwm_raw = pick.get("high_water_mark")
+        hwm = _hwm_raw if isinstance(_hwm_raw, (int, float)) and _hwm_raw > 0 else entry_price or current_price or 0
+        try:
+            if signal_type == "BUY":
+                if day_high is not None and isinstance(day_high, (int, float)) and hwm is not None:
+                    hwm = max(hwm, day_high)
+            else:
+                if day_low is not None and isinstance(day_low, (int, float)) and hwm is not None:
+                    hwm = min(hwm, day_low)
+        except (TypeError, ValueError):
+            pass  # Keep existing hwm on comparison failure
         pick["high_water_mark"] = hwm
 
         # Update current price
