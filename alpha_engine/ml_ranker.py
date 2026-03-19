@@ -1007,7 +1007,11 @@ class MLSignalRanker:
                 detect_redundant_features,
             )
 
-            feat_names = list(self.FEATURES[:X.shape[1]])
+            # Use Boruta-selected feature names if active, else full list
+            if _boruta_applied and _boruta_feature_names:
+                feat_names = list(_boruta_feature_names[:X_train.shape[1]])
+            else:
+                feat_names = list(self.FEATURES[:X_train.shape[1]])
             fi_scores = compute_feature_importance(self.model, X_train, feat_names)
 
             # Log top 10 most important features

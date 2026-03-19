@@ -692,40 +692,7 @@ def compute_feature_importance(model, X, feature_names: list[str]) -> dict[str, 
         n_features = min(len(feature_names),
                          X_transformed.shape[1] if hasattr(X_transformed, 'shape') else len(feature_names))
 
-        # --- Strategy 1: SHAP TreeExplainer ---
-        try:
-            import shap
-            explainer = shap.TreeExplainer(estimator)
-            shap_values = explainer.shap_values(X_transformed)
-            # For binary classification, shap_values may be a list [class0, class1]
-            if isinstance(shap_values, list):
-                shap_values = shap_values[1]  # positive class
-            mean_abs_shap = _np.abs(shap_values).mean(axis=0)
-            total = mean_abs_shap.sum()
-            if total > 0:
-                mean_abs_shap = mean_abs_shap / total
-            result = {feature_names[i]: float(mean_abs_shap[i]) for i in range(n_features)}
-            logger.info("Feature importance computed via SHAP TreeExplainer")
-            return result
-        except Exception as shap_err:
-            logger.debug("SHAP failed (%s), trying permutation importance", shap_err)
-
-        # --- Strategy 2: sklearn permutation_importance ---
-        try:
-            from sklearn.inspection import permutation_importance as perm_imp
-            perm_result = perm_imp(model, X, _np.zeros(len(X)),
-                                   n_repeats=5, random_state=42, n_jobs=-1)
-            raw = _np.abs(perm_result.importances_mean)
-            total = raw.sum()
-            if total > 0:
-                raw = raw / total
-            result = {feature_names[i]: float(raw[i]) for i in range(n_features)}
-            logger.info("Feature importance computed via permutation importance")
-            return result
-        except Exception as perm_err:
-            logger.debug("Permutation importance failed (%s), trying feature_importances_", perm_err)
-
-        # --- Strategy 3: Built-in feature_importances_ ---
+        # --- Strategy 1: Built-in feature_importances_ (most reliable for tree models) ---
         if hasattr(estimator, "feature_importances_"):
             raw = estimator.feature_importances_
             total = raw.sum()

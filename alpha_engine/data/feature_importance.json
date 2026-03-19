@@ -1,27 +1,46 @@
 {
-  "generated_at": "2026-03-19T05:44:15.649400+00:00",
+  "generated_at": "2026-03-19T05:48:08.305347+00:00",
   "model_type": "xgboost",
   "training_samples": 1114,
-  "all_zero_warning": true,
+  "all_zero_warning": false,
   "importances": {
+    "sl_distance_pct": 0.375879,
+    "atr_at_entry": 0.364955,
+    "atr_x_regime": 0.13093,
+    "tp_distance_pct": 0.087474,
+    "rr_asymmetry": 0.040763,
     "strategy_encoded": 0.0,
-    "category_encoded": 0.0,
     "confidence": 0.0,
-    "rsi_at_entry": 0.0,
-    "volume_ratio": 0.0,
     "risk_reward": 0.0,
-    "atr_at_entry": 0.0,
-    "regime_encoded": 0.0,
     "direction_encoded": 0.0,
-    "strategy_win_rate": 0.0
+    "strategy_win_rate": 0.0,
+    "day_of_week": 0.0,
+    "hold_duration_hours": 0.0,
+    "direction_x_regime": 0.0
   },
   "top_10": [
     {
-      "feature": "strategy_encoded",
-      "importance": 0.0
+      "feature": "sl_distance_pct",
+      "importance": 0.375879
     },
     {
-      "feature": "category_encoded",
+      "feature": "atr_at_entry",
+      "importance": 0.364955
+    },
+    {
+      "feature": "atr_x_regime",
+      "importance": 0.13093
+    },
+    {
+      "feature": "tp_distance_pct",
+      "importance": 0.087474
+    },
+    {
+      "feature": "rr_asymmetry",
+      "importance": 0.040763
+    },
+    {
+      "feature": "strategy_encoded",
       "importance": 0.0
     },
     {
@@ -29,23 +48,7 @@
       "importance": 0.0
     },
     {
-      "feature": "rsi_at_entry",
-      "importance": 0.0
-    },
-    {
-      "feature": "volume_ratio",
-      "importance": 0.0
-    },
-    {
       "feature": "risk_reward",
-      "importance": 0.0
-    },
-    {
-      "feature": "atr_at_entry",
-      "importance": 0.0
-    },
-    {
-      "feature": "regime_encoded",
       "importance": 0.0
     },
     {
@@ -59,25 +62,29 @@
   ],
   "low_importance": [
     "strategy_encoded",
-    "category_encoded",
     "confidence",
-    "rsi_at_entry",
-    "volume_ratio",
     "risk_reward",
-    "atr_at_entry",
-    "regime_encoded",
     "direction_encoded",
-    "strategy_win_rate"
+    "strategy_win_rate",
+    "day_of_week",
+    "hold_duration_hours",
+    "direction_x_regime"
   ],
   "redundant_pairs": [
     {
-      "feature_a": "category_encoded",
-      "feature_b": "strategy_win_rate",
-      "correlation": 0.9894
+      "feature_a": "atr_at_entry",
+      "feature_b": "atr_x_regime",
+      "correlation": 0.941
+    },
+    {
+      "feature_a": "direction_encoded",
+      "feature_b": "direction_x_regime",
+      "correlation": 0.9898
     }
   ],
   "drop_candidates": [
-    "strategy_win_rate"
+    "atr_x_regime",
+    "direction_x_regime"
   ],
   "boruta_selection": {
     "applied": true,
