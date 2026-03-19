@@ -3184,17 +3184,29 @@ def main():
             _ep = float(pd.get("entry_price", 0) or 0)
             if _ep <= 0 or (_ep < 0.001 and pd.get("category") == "crypto"):
                 continue
-            # Inject strategy performance data for forward_wr scoring
+            # Inject strategy stats from closed_picks (strategy_performance.json gets overwritten by scanner)
             try:
-                _sp_path = DATA_DIR / "strategy_performance.json"
-                if not hasattr(open_new_picks, "_sp_cache"):
-                    with open(_sp_path, encoding="utf-8") as _spf:
-                        open_new_picks._sp_cache = json.load(_spf)
-                _sp = open_new_picks._sp_cache.get(pd.get("strategy", ""), {})
-                if _sp.get("total_trades", 0) > 0:
-                    pd["forward_trades"] = _sp["total_trades"]
-                    pd["forward_wr"] = _sp.get("win_rate", 0)
-                    pd["forward_validated"] = _sp["total_trades"] >= 4
+                if not hasattr(open_new_picks, "_strat_stats"):
+                    _cp_path = DATA_DIR / "closed_picks.json"
+                    with open(_cp_path, encoding="utf-8") as _cpf:
+                        _closed = json.load(_cpf)
+                    from collections import defaultdict
+                    _ss = defaultdict(lambda: {"w": 0, "l": 0, "t": 0})
+                    for _cp in _closed:
+                        if not isinstance(_cp, dict): continue
+                        _sn = _cp.get("strategy", "")
+                        if not _sn: continue
+                        _ss[_sn]["t"] += 1
+                        if str(_cp.get("status","")).upper() == "WON" or float(_cp.get("pnl_pct",0) or 0) > 0:
+                            _ss[_sn]["w"] += 1
+                        else:
+                            _ss[_sn]["l"] += 1
+                    open_new_picks._strat_stats = dict(_ss)
+                _st = open_new_picks._strat_stats.get(pd.get("strategy", ""), {})
+                if _st.get("t", 0) > 0:
+                    pd["forward_trades"] = _st["t"]
+                    pd["forward_wr"] = round(_st["w"] / _st["t"], 4)
+                    pd["forward_validated"] = _st["t"] >= 4
             except Exception:
                 pass
             # Always re-score with latest elite_scorer (DB stores stale/zero scores)
