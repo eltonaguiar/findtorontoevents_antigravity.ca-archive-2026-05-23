@@ -730,6 +730,9 @@ JSON_PICK_SOURCES = [
     ("signal_validation",       "signals_database.json",                                       None),
     ("ml_crypto_pred_v12",      "ml_crypto_predictor/enhanced_models/live_picks/archive_v1.2/active_picks.json",
                                 "ml_crypto_predictor/enhanced_models/live_picks/archive_v1.2/closed_picks.json"),
+    # kimi_claw_research picks are frozen paper P/L from Feb 2026 research portfolio.
+    # They should NOT count toward forward-tested performance metrics.
+    # Marked paper_only=True — see _PAPER_ONLY_SYSTEMS below.
     ("kimi_claw_research",      "KIMI_CLAW_RESEARCH_FEB162026/data/active_picks.json",         None),
     ("deploy_riseoftheclaw",    "deploy_riseoftheclaw/riseoftheclaw/data/active_picks.json",    None),
     ("forward_signals",         "incubator/backtest_results/forward_signals.json",              None),
@@ -768,6 +771,14 @@ PORTFOLIO_SOURCES = [
     ("kimi_paper",      "KIMI_RISEOFTHECLAW/data/paper_portfolio.json"),
     ("portfolio_tracker","portfolio_tracker/data/portfolio_metrics.json"),
 ]
+
+# ── Paper-only systems ──
+# These systems contain frozen/paper P&L that should NOT count toward
+# forward-tested performance metrics (win rate, trade count, expectancy).
+# Picks are still loaded for display but flagged with paper_trade=True.
+_PAPER_ONLY_SYSTEMS = {
+    "kimi_claw_research",  # Frozen Feb 2026 research portfolio — unrealized paper gains counted as "wins"
+}
 
 
 # ── Pick normalization ──
@@ -1052,6 +1063,9 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "max_safe_leverage": raw.get("max_safe_leverage", 2),
         "leverage_factors": raw.get("leverage_factors", {}),
         "leverage_warning": raw.get("leverage_warning", ""),
+        # Paper-only flag: set True for frozen/research portfolios that should not
+        # count toward forward-tested performance metrics (WR, trade count, expectancy).
+        "paper_trade": source_system in _PAPER_ONLY_SYSTEMS,
     }
 
 

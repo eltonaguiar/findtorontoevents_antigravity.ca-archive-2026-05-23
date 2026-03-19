@@ -74,6 +74,22 @@ PREMIUM_SIGNALS_PATH = DATA_DIR / "premium_signals.json"
 LAST_DISCORD_ALERTS_PATH = DATA_DIR / "last_discord_alerts.json"
 HTTP_TIMEOUT = 10
 
+# Stablecoin symbols that should never be traded (pegged to $1, can't hit TP)
+STABLECOIN_SYMBOLS = {
+    "USD1USDT", "UUSDT", "USDCUSDT", "DAIUSDT", "TUSDUSDT", "BUSDUSDT",
+    "FDUSDUSDT", "USD1-USD", "USDT-USD", "USDC-USD", "DAI-USD", "TUSD-USD",
+    "BUSD-USD", "FDUSD-USD",
+}
+
+# Known stock/ETF symbols that must NOT be categorized as "crypto"
+_STOCK_CATEGORY_OVERRIDES = {
+    "TSLA": "stock", "AAPL": "stock", "MSFT": "stock", "NVDA": "stock",
+    "AMZN": "stock", "GOOGL": "stock", "META": "stock", "AMD": "stock",
+    "COIN": "stock", "MSTR": "stock", "PLTR": "stock", "SOFI": "stock",
+    "AMC": "stock", "RIVN": "stock", "NIO": "stock", "GME": "stock",
+    "SOXX": "etf", "ARKK": "etf", "GLD": "etf", "SPY": "etf", "QQQ": "etf",
+}
+
 # Confidence tier thresholds
 TIER_HIGH_CONF = 0.70
 TIER_HIGH_RR = 2.0
@@ -121,18 +137,61 @@ def backfill_direction_and_timestamp(picks: list[dict]) -> list[dict]:
 
 
 def deduplicate_picks(picks: list[dict]) -> list[dict]:
-    """Keep only the highest-confidence pick per symbol."""
-    best: dict[str, dict] = {}
+    """Keep only the highest-confidence pick per symbol+direction.
+
+    Prevents BUY+SELL conflicts on the same symbol by deduplicating
+    per (symbol, direction) pair, keeping the higher-confidence pick.
+    """
+    best: dict[tuple, dict] = {}
     for pick in picks:
         sym = pick.get("symbol", "")
+        direction = (pick.get("signal_type") or pick.get("direction") or "BUY").upper()
+        # Normalize direction
+        if direction in ("SELL", "SHORT"):
+            direction = "SHORT"
+        else:
+            direction = "LONG"
+        key = (sym, direction)
         conf = pick.get("confidence") or 0
-        if sym not in best or conf > (best[sym].get("confidence") or 0):
-            best[sym] = pick
+        if key not in best or conf > (best[key].get("confidence") or 0):
+            best[key] = pick
     deduped = list(best.values())
-    removed = len(picks) - len(deduped)
+
+    # Detect and resolve BUY+SELL conflicts: if same symbol has both LONG and SHORT,
+    # keep only the higher-confidence one
+    sym_picks: dict[str, list] = {}
+    for pick in deduped:
+        sym = pick.get("symbol", "")
+        sym_picks.setdefault(sym, []).append(pick)
+
+    final = []
+    conflicts_removed = 0
+    for sym, group in sym_picks.items():
+        if len(group) <= 1:
+            final.extend(group)
+            continue
+        # Check for direction conflict (LONG + SHORT on same symbol)
+        directions = set()
+        for p in group:
+            d = (p.get("signal_type") or p.get("direction") or "BUY").upper()
+            directions.add("SHORT" if d in ("SELL", "SHORT") else "LONG")
+        if len(directions) > 1:
+            # Conflict: keep only the highest-confidence pick
+            group.sort(key=lambda p: p.get("confidence") or 0, reverse=True)
+            winner = group[0]
+            w_dir = (winner.get("signal_type") or winner.get("direction") or "BUY").upper()
+            print(f"  [DEDUP] CONFLICT {sym}: BUY+SELL conflict, keeping {w_dir} "
+                  f"(conf={winner.get('confidence', 0):.2f}, strategy={winner.get('strategy', '')})")
+            final.append(winner)
+            conflicts_removed += len(group) - 1
+        else:
+            final.extend(group)
+
+    removed = len(picks) - len(final)
     if removed:
-        print(f"  [DEDUP] Removed {removed} duplicate picks, kept {len(deduped)} unique symbols")
-    return deduped
+        print(f"  [DEDUP] Removed {removed} picks ({conflicts_removed} conflict resolutions), "
+              f"kept {len(final)} unique")
+    return final
 
 
 # ---------------------------------------------------------------------------
