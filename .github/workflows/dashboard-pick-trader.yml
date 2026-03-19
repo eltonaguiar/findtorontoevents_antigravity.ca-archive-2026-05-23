@@ -23,6 +23,9 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Install dependencies
+        run: pip install requests numpy pandas
+
       - name: Run Dashboard Pick Trader
         run: python alpha_engine/dashboard_pick_trader.py
 

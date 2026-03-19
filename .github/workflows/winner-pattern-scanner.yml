@@ -29,6 +29,9 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Install dependencies
+        run: pip install requests numpy pandas
+
       - name: Run Winner Pattern Scanner
         working-directory: alpha_engine
         env:

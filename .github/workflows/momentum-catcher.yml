@@ -22,10 +22,9 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-          cache: 'pip'
 
       - name: Install dependencies
-        run: pip install requests numpy
+        run: pip install requests numpy pandas
 
       - name: Run Momentum Catcher
         run: python -m alpha_engine.momentum_catcher
