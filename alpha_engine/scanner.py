@@ -3184,6 +3184,19 @@ def main():
             _ep = float(pd.get("entry_price", 0) or 0)
             if _ep <= 0 or (_ep < 0.001 and pd.get("category") == "crypto"):
                 continue
+            # Inject strategy performance data for forward_wr scoring
+            try:
+                _sp_path = DATA_DIR / "strategy_performance.json"
+                if not hasattr(open_new_picks, "_sp_cache"):
+                    with open(_sp_path, encoding="utf-8") as _spf:
+                        open_new_picks._sp_cache = json.load(_spf)
+                _sp = open_new_picks._sp_cache.get(pd.get("strategy", ""), {})
+                if _sp.get("total_trades", 0) > 0:
+                    pd["forward_trades"] = _sp["total_trades"]
+                    pd["forward_wr"] = _sp.get("win_rate", 0)
+                    pd["forward_validated"] = _sp["total_trades"] >= 4
+            except Exception:
+                pass
             # Always re-score with latest elite_scorer (DB stores stale/zero scores)
             try:
                 result = compute_elite_score(pd)
