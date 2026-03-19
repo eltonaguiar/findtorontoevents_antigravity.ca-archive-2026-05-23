@@ -29,7 +29,7 @@ from skyrocket_detector.model import SkyrocketModel
 
 # Data directory for alerts
 _DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
-_MODEL_PATH = os.path.join(_DATA_DIR, "skyrocket_model.pkl")
+_MODEL_PATH = os.path.join(_DATA_DIR, "skyrocket_model.joblib")
 _ALERTS_PATH = os.path.join(_DATA_DIR, "alerts.json")
 
 
