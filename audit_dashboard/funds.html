@@ -2739,6 +2739,8 @@ function renderCopyTrader() {
   }
 
   portEl.innerHTML = html;
+  // Trigger initial price fetch immediately
+  if (typeof refreshCTLivePrices === 'function') setTimeout(refreshCTLivePrices, 500);
 
   // Render patterns section
   if (_ctPatterns) {
@@ -2817,12 +2819,24 @@ async function refreshCTLivePrices() {
   const symbols = [...new Set([...priceEls].map(el => el.dataset.symbol).filter(Boolean))];
   if (!symbols.length) return;
   try {
+    // Try batch API first (api.binance.com supports CORS)
     const syms = symbols.map(s => `"${s}"`).join(',');
-    const r = await fetch(`https://data-api.binance.vision/api/v3/ticker/price?symbols=[${syms}]`);
-    if (!r.ok) return;
-    const data = await r.json();
-    const priceMap = {};
-    for (const t of data) priceMap[t.symbol] = parseFloat(t.price);
+    let priceMap = {};
+    try {
+      const r = await fetch(`https://api.binance.com/api/v3/ticker/price?symbols=[${syms}]`);
+      if (r.ok) {
+        const data = await r.json();
+        for (const t of data) priceMap[t.symbol] = parseFloat(t.price);
+      }
+    } catch(e) {
+      // Fallback: individual requests
+      for (const sym of symbols.slice(0, 10)) {
+        try {
+          const r2 = await fetch(`https://api.binance.com/api/v3/ticker/price?symbol=${sym}`);
+          if (r2.ok) { const d = await r2.json(); priceMap[d.symbol] = parseFloat(d.price); }
+        } catch(e2) {}
+      }
+    }
     for (const el of priceEls) {
       const sym = el.dataset.symbol;
       if (priceMap[sym]) {
