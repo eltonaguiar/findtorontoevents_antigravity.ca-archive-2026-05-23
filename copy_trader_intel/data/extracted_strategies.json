@@ -1,0 +1,139 @@
+{
+  "generated_at": "2026-03-19T11:29:02.436702+00:00",
+  "strategies": [
+    {
+      "strategy_id": "hl_copy_whale_433roi",
+      "source_trader": "0xe4c6ae25959d7fc66cf2dd5965fb78c5e09c4048",
+      "source_label": "whale_433roi",
+      "description": "SWING_TRADER MIXED_ADAPTIVE on BTC, ETH, xyz:MU",
+      "rules": {
+        "coins": [
+          "BTC",
+          "ETH",
+          "xyz:MU"
+        ],
+        "avoid_coins": [],
+        "direction": "SHORT",
+        "tp_pct": 0.43,
+        "sl_pct": 0.44,
+        "max_leverage": 10,
+        "entry_hours_utc": [
+          13,
+          16,
+          8,
+          2,
+          14
+        ],
+        "min_hold_hours": 0.1,
+        "typical_hold_hours": 8.2
+      },
+      "expected_performance": {
+        "win_rate": 0.8571,
+        "profit_factor": 3.38,
+        "avg_win_pct": 0.537,
+        "avg_loss_pct": -0.363,
+        "trades_per_day": "0.1 trades/day"
+      },
+      "safety_gate_mode": "EXEMPT_FROM_SAFETY_GATES",
+      "run_dual_mode": true
+    },
+    {
+      "strategy_id": "hl_copy_PensionFund_24M",
+      "source_trader": "0x0ddf9bae2af4b874b96d287a5ad42eb47138a902",
+      "source_label": "PensionFund_24M",
+      "description": "SWING_TRADER MIXED_ADAPTIVE on xyz:CL",
+      "rules": {
+        "coins": [
+          "xyz:CL"
+        ],
+        "avoid_coins": [],
+        "direction": "LONG",
+        "tp_pct": 3.5,
+        "sl_pct": 0.0,
+        "max_leverage": 10,
+        "entry_hours_utc": [
+          6
+        ],
+        "min_hold_hours": 9.9,
+        "typical_hold_hours": 9.9
+      },
+      "expected_performance": {
+        "win_rate": 1.0,
+        "profit_factor": 99.99,
+        "avg_win_pct": 4.37,
+        "avg_loss_pct": 0,
+        "trades_per_day": "0.0 trades/day"
+      },
+      "safety_gate_mode": "EXEMPT_FROM_SAFETY_GATES",
+      "run_dual_mode": true
+    },
+    {
+      "strategy_id": "hl_copy_lb_None",
+      "source_trader": "0xe60dcdf2648394b6082452707210a23017607738",
+      "source_label": "lb_None",
+      "description": "DAY_TRADER MIXED_ADAPTIVE on ETH",
+      "rules": {
+        "coins": [
+          "ETH"
+        ],
+        "avoid_coins": [],
+        "direction": "SHORT",
+        "tp_pct": 0.49,
+        "sl_pct": 0.0,
+        "max_leverage": 10,
+        "entry_hours_utc": [
+          13,
+          3
+        ],
+        "min_hold_hours": 1.6,
+        "typical_hold_hours": 2.4
+      },
+      "expected_performance": {
+        "win_rate": 1.0,
+        "profit_factor": 99.99,
+        "avg_win_pct": 0.615,
+        "avg_loss_pct": 0,
+        "trades_per_day": "0.0 trades/day"
+      },
+      "safety_gate_mode": "EXEMPT_FROM_SAFETY_GATES",
+      "run_dual_mode": true
+    },
+    {
+      "strategy_id": "hl_copy_Auros_66M",
+      "source_trader": "0x023a3d058020fb76cca98f01b3c48c8938a22355",
+      "source_label": "Auros_66M",
+      "description": "SCALPER MEAN_REVERSION on xyz:TSLA, HYPE, ETH",
+      "rules": {
+        "coins": [
+          "xyz:TSLA",
+          "HYPE",
+          "xyz:COIN"
+        ],
+        "avoid_coins": [
+          "ETH"
+        ],
+        "direction": "LONG",
+        "tp_pct": 0.14,
+        "sl_pct": 0.1,
+        "max_leverage": 10,
+        "entry_hours_utc": [
+          9,
+          10,
+          11
+        ],
+        "min_hold_hours": 0.0,
+        "typical_hold_hours": 0.1
+      },
+      "expected_performance": {
+        "win_rate": 0.7414,
+        "profit_factor": 1.06,
+        "avg_win_pct": 0.181,
+        "avg_loss_pct": -0.083,
+        "trades_per_day": "0.6 trades/day"
+      },
+      "safety_gate_mode": "STANDARD_SAFETY_GATES",
+      "run_dual_mode": true
+    }
+  ],
+  "note": "Each strategy runs in dual mode: with safety gates AND without, to measure impact"
+}

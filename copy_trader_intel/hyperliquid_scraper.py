@@ -6,7 +6,7 @@ Scrapes the Hyperliquid leaderboard for top traders, analyzes their trades,
 identifies ones with a proven edge, and generates picks in the standard
 active_picks.json format for the /audit dashboard.
 
-NO API KEY NEEDED — Hyperliquid's API is fully public and free.
+NO API KEY NEEDED -- Hyperliquid's API is fully public and free.
 
 Discovery: Leaderboard API is at https://stats-data.hyperliquid.xyz/Mainnet/leaderboard
 Trade data API is at POST https://api.hyperliquid.xyz/info
@@ -20,7 +20,7 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 import requests
 
-# ── Configuration ──
+# -- Configuration --
 HL_INFO_API = "https://api.hyperliquid.xyz/info"
 HL_LEADERBOARD_API = "https://stats-data.hyperliquid.xyz/Mainnet/leaderboard"
 DATA_DIR = Path(__file__).parent / "data"
@@ -50,7 +50,7 @@ SEED_WALLETS = [
     ("0xecb63caa47c7c4e77f60f1ce858cf28dc2b82b00", "whale_201M"),                # $201M PnL!!! 199% ROI
     ("0x3bcae23e8c380dab4732e9a159c0456f12d866f3", "whale_2370roi"),             # $12M PnL, 2370% ROI!!
     ("0xe4c6ae25959d7fc66cf2dd5965fb78c5e09c4048", "whale_433roi"),              # $14M PnL, 433% ROI
-    ("0x023a3d058020fb76cca98f01b3c48c8938a22355", "Auros_66M"),                  # Auros — $66M PnL, 389% ROI
+    ("0x023a3d058020fb76cca98f01b3c48c8938a22355", "Auros_66M"),                  # Auros -- $66M PnL, 389% ROI
     ("0xad8be12a452b5b8f9ad9883f6e8e67536627db4b", "whale_1225roi"),             # $10.5M PnL, 1225% ROI
     ("0xdcac85ecae7148886029c20e661d848a4de99ce2", "whale_22M"),                  # $22M PnL, 70% ROI
     ("0x0ddf9bae2af4b874b96d287a5ad42eb47138a902", "PensionFund_24M"),            # "Pension Fund" $24M PnL
@@ -59,20 +59,25 @@ SEED_WALLETS = [
     ("0xe357fa9fecb084f0303ff341b0bc55c89f2bb5ce", "whale_15M_acct"),             # $15M account, $1.8M PnL
     ("0x61ceef212ff4a86933c69fb6aca2fe35d8f2a62b", "whale_7.7M_acct"),            # $7.7M account, actively trading
     ("0x85ecf584f25db6f146718b86d493e33c5af72052", "whale_13M_new"),              # $13M account, new trader
-    ("0xefd3ab65915e35105caa462442c9ecc1346728df", "2freres_19M"),                # "2 frères" $18.8M acct
+    ("0xefd3ab65915e35105caa462442c9ecc1346728df", "2freres_19M"),                # "2 freres" $18.8M acct
 ]
 
 
 def hl_post(payload: dict, retries=3) -> dict:
-    """POST to Hyperliquid info API with retry logic."""
+    """POST to Hyperliquid info API with retry logic and rate limit handling."""
     for attempt in range(retries):
         try:
             resp = requests.post(HL_INFO_API, json=payload, timeout=15)
+            if resp.status_code == 429:
+                wait = 2 ** attempt + 1
+                print(f"  [RATE] 429 - waiting {wait}s...", end="", flush=True)
+                time.sleep(wait)
+                continue
             resp.raise_for_status()
             return resp.json()
         except Exception as e:
             if attempt < retries - 1:
-                time.sleep(1)
+                time.sleep(1.5)
             else:
                 print(f"  [WARN] HL API failed: {e}")
                 return {}
@@ -233,17 +238,20 @@ def analyze_trader(address: str, label: str = "") -> dict:
     elif total_pnl > 1000: edge += 8
     elif total_pnl > 500: edge += 3
 
+    # Qualify based on edge metrics — don't require open positions
+    # (traders may be temporarily flat but still have a proven edge worth tracking)
     qualified = (
         total_closed >= MIN_TRADES and
         win_rate >= MIN_WIN_RATE and
         max_dd_pct < MAX_DRAWDOWN_PCT and
-        total_pnl >= MIN_TOTAL_PNL and
-        len(open_positions) > 0  # Must have live positions to generate picks
+        total_pnl >= MIN_TOTAL_PNL
     )
+    has_positions = len(open_positions) > 0
 
-    status_icon = "[OK]" if qualified else "[SKIP]"
+    status_icon = "[OK+POS]" if qualified and has_positions else "[OK]" if qualified else "[SKIP]"
+    pos_note = f"Pos:{len(open_positions)}" if has_positions else "FLAT"
     print(f"{status_icon} WR:{win_rate*100:.0f}% PnL:${total_pnl:,.0f} PF:{profit_factor:.1f} "
-          f"Trades:{total_closed} Positions:{len(open_positions)} Edge:{edge}")
+          f"Trades:{total_closed} {pos_note} Edge:{edge}")
 
     return {
         "address": address,
@@ -369,7 +377,7 @@ def run_full_scan():
                 display = entry.get("displayName", addr[:8])
                 addresses[addr.lower()] = f"lb_{display}"
     else:
-        print("  Leaderboard API unavailable — using seed wallets only")
+        print("  Leaderboard API unavailable -- using seed wallets only")
 
     addr_list = list(addresses.items())
     print(f"  Total addresses to analyze: {len(addr_list)}")
@@ -384,7 +392,7 @@ def run_full_scan():
             all_profiles.append(profile)
             if profile.get("qualified"):
                 qualified.append(profile)
-            time.sleep(0.3)
+            time.sleep(0.8)  # Rate limit: ~1.2 req/sec to avoid 429s
         except Exception as e:
             print(f"  [ERROR] {label}: {str(e).encode('ascii', 'replace').decode()}")
 
@@ -397,7 +405,7 @@ def run_full_scan():
         all_picks.extend(picks)
         if picks:
             for pk in picks:
-                print(f"  📊 {pk['direction']} {pk['symbol']} @ {pk['entry_price']:.4f} | "
+                print(f"  [PICK] {pk['direction']} {pk['symbol']} @ {pk['entry_price']:.4f} | "
                       f"Edge:{pk['elite_score']} | {pk['reason'][:60]}")
 
     # Step 4: Save everything
