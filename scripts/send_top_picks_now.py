@@ -437,7 +437,7 @@ def _apply_safety_filters(signals: list[dict]) -> list[dict]:
             current_sl = sig.get('sl_price', 0)
             
             if current_tp and entry:
-                current_rr = abs(current_tp - entry) / abs(entry - current_sl) if current_sl else 0
+                current_rr = abs(current_tp - entry) / abs(entry - current_sl) if current_sl and abs(entry - current_sl) > 1e-9 else 0
                 if current_rr < 1.0 or abs(current_tp - entry) / entry == 0.05:  # Static 5%
                     sig['tp_price'] = tp
                     sig['sl_price'] = sl
