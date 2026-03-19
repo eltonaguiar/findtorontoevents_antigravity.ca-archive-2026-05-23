@@ -284,11 +284,36 @@ def main():
     if clone_picks:
         # Remove old clones from active, then add fresh
         all_picks = [p for p in all_picks if p.get("source_strategy_type") != "proven_trader_strategy_clone"]
-        all_picks.extend(clone_picks)
+
+        # DIRECTIONAL CONFLICT FILTER:
+        # If the trader is SHORT on BTCUSDT, remove our clone LONG on BTCUSDT.
+        # Build a lookup of trader actual directions per symbol
+        their_directions = {}
+        for p in all_picks:
+            sym = p.get("symbol", "")
+            d = p.get("direction", "").upper()
+            if sym and d and p.get("source_strategy_type") != "proven_trader_strategy_clone":
+                if sym not in their_directions:
+                    their_directions[sym] = set()
+                their_directions[sym].add(d)
+
+        # Filter clones: keep only those that agree with the trader's actual direction
+        filtered_clones = []
+        removed = 0
+        for c in clone_picks:
+            sym = c.get("symbol", "")
+            clone_dir = c.get("direction", "").upper()
+            actual_dirs = their_directions.get(sym, set())
+            if actual_dirs and clone_dir and clone_dir not in actual_dirs:
+                removed += 1  # Clone disagrees with every trader's direction — skip
+            else:
+                filtered_clones.append(c)
+
+        all_picks.extend(filtered_clones)
         # Persist merged file so /audit also sees the clones
         with open(CT_DATA / "active_picks.json", "w", encoding="utf-8") as f:
             json.dump(all_picks, f, indent=2, default=str)
-        print(f"  [MERGE] {len(clone_picks)} clone picks merged into active_picks.json")
+        print(f"  [MERGE] {len(filtered_clones)} clone picks merged ({removed} removed — disagreed with trader direction)")
 
     # Load per-exchange picks
     for exchange in ["okx", "bybit", "bitget", "bingx", "gate"]:
