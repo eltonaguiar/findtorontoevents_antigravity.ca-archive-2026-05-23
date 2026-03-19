@@ -6229,8 +6229,8 @@ function renderAgreementMatrix() {
     const strat = cp.strategy || '';
     const status = (cp.status || cp.outcome || '').toUpperCase();
     const pnl = parseFloat(cp.pnl_pct || cp.realized_pnl_pct || 0) || 0;
-    const isWin = ['WON','WIN','TP_HIT','CLOSED_TP'].includes(status);
-    const isLoss = ['LOST','LOSS','SL_HIT','CLOSED_SL'].includes(status);
+    const isWin = pnl > 0 || (pnl === 0 && ['WON','WIN','TP_HIT','CLOSED_TP'].includes(status));
+    const isLoss = pnl < 0 || (pnl === 0 && ['LOST','LOSS','SL_HIT','CLOSED_SL'].includes(status));
 
     // System-level perf
     if (sys) {
