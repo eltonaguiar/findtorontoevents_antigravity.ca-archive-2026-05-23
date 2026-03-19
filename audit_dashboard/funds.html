@@ -2373,6 +2373,70 @@ function renderCopyTrader() {
   }
 
   let html = hsHtml;
+
+  // ========== HIGH-SCORE PERFORMANCE TRACKER ==========
+  const tracker = _ctData?.highscore_tracker || {};
+  const trackerHistory = tracker.history || [];
+  if (tracker.total_picks_tracked > 0) {
+    html += '<div style="margin-bottom:20px;padding:16px;background:linear-gradient(135deg,rgba(34,197,94,0.05),rgba(59,130,246,0.05));border:1px solid rgba(34,197,94,0.2);border-radius:12px;">';
+    html += '<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">';
+    html += '<span style="font-size:16px;">📈</span>';
+    html += '<h4 style="font-size:14px;font-weight:700;color:#22c55e;margin:0;">High-Score Performance Tracker</h4>';
+    html += '<span style="background:#22c55e;color:#000;font-size:8px;font-weight:700;padding:2px 6px;border-radius:4px;">WHAT-IF</span>';
+    html += '</div>';
+    html += '<p style="font-size:10px;color:var(--text-dim);margin:0 0 12px 0;">Tracking what would have happened if we followed every High-Score Pick. Updated each pipeline cycle.</p>';
+    // Stats row
+    const wrColor = (tracker.closed_win_rate || 0) >= 50 ? 'var(--green)' : 'var(--red)';
+    const pnlColor2 = (tracker.total_pnl || 0) >= 0 ? 'var(--green)' : 'var(--red)';
+    html += '<div style="display:flex;gap:20px;margin-bottom:14px;flex-wrap:wrap;">';
+    html += `<div style="text-align:center;"><span style="font-size:20px;font-weight:700;color:#3b82f6;">${tracker.total_picks_tracked}</span><div style="font-size:8px;color:var(--text-dim);">TOTAL</div></div>`;
+    html += `<div style="text-align:center;"><span style="font-size:20px;font-weight:700;color:#22c55e;">${tracker.active || 0}</span><div style="font-size:8px;color:var(--text-dim);">ACTIVE</div></div>`;
+    html += `<div style="text-align:center;"><span style="font-size:20px;font-weight:700;color:var(--text-dim);">${tracker.closed || 0}</span><div style="font-size:8px;color:var(--text-dim);">CLOSED</div></div>`;
+    html += `<div style="text-align:center;"><span style="font-size:20px;font-weight:700;color:${wrColor};">${tracker.closed_win_rate || 0}%</span><div style="font-size:8px;color:var(--text-dim);">CLOSED WR</div></div>`;
+    html += `<div style="text-align:center;"><span style="font-size:20px;font-weight:700;color:${pnlColor2};">${(tracker.total_pnl || 0) > 0 ? '+' : ''}${tracker.total_pnl || 0}%</span><div style="font-size:8px;color:var(--text-dim);">TOTAL PnL</div></div>`;
+    html += `<div style="text-align:center;"><span style="font-size:20px;font-weight:700;color:var(--green);">${tracker.avg_pnl_active > 0 ? '+' : ''}${tracker.avg_pnl_active || 0}%</span><div style="font-size:8px;color:var(--text-dim);">AVG ACTIVE</div></div>`;
+    html += '</div>';
+    // History table
+    if (trackerHistory.length > 0) {
+      html += '<div style="max-height:250px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;">';
+      html += '<table style="width:100%;border-collapse:collapse;font-size:10px;">';
+      html += '<thead><tr style="background:rgba(255,255,255,0.03);position:sticky;top:0;">';
+      html += '<th style="padding:6px 8px;text-align:left;color:var(--text-dim);font-weight:600;">ENTERED (EST)</th>';
+      html += '<th style="padding:6px 4px;text-align:left;color:var(--text-dim);font-weight:600;">SYMBOL</th>';
+      html += '<th style="padding:6px 4px;text-align:left;color:var(--text-dim);font-weight:600;">DIR</th>';
+      html += '<th style="padding:6px 4px;text-align:right;color:var(--text-dim);font-weight:600;">SCORE</th>';
+      html += '<th style="padding:6px 4px;text-align:right;color:var(--text-dim);font-weight:600;">ENTRY $</th>';
+      html += '<th style="padding:6px 4px;text-align:right;color:var(--text-dim);font-weight:600;">PnL</th>';
+      html += '<th style="padding:6px 4px;text-align:right;color:var(--text-dim);font-weight:600;">PEAK</th>';
+      html += '<th style="padding:6px 4px;text-align:center;color:var(--text-dim);font-weight:600;">STATUS</th>';
+      html += '</tr></thead><tbody>';
+      for (const h of [...trackerHistory].reverse()) {
+        let enteredStr = h.entered_at || '';
+        try {
+          const dt = new Date(h.entered_at);
+          enteredStr = dt.toLocaleString('en-US', {timeZone:'America/New_York', month:'short', day:'numeric', hour:'numeric', minute:'2-digit', hour12:true});
+        } catch(e) {}
+        const dColor = (h.direction === 'LONG' || h.direction === 'BUY') ? 'var(--green)' : 'var(--red)';
+        const pColor = (h.current_pnl || 0) > 0 ? 'var(--green)' : 'var(--red)';
+        const pkColor = (h.peak_pnl || 0) > 0 ? 'var(--green)' : 'var(--red)';
+        const statusBg = h.status === 'ACTIVE' ? 'rgba(34,197,94,0.15)' : 'rgba(156,163,175,0.15)';
+        const statusColor = h.status === 'ACTIVE' ? '#22c55e' : '#9ca3af';
+        html += `<tr style="border-top:1px solid var(--border);">`;
+        html += `<td style="padding:5px 8px;white-space:nowrap;">${enteredStr}</td>`;
+        html += `<td style="padding:5px 4px;font-weight:600;">${h.symbol}</td>`;
+        html += `<td style="padding:5px 4px;color:${dColor};font-weight:600;">${h.direction}</td>`;
+        html += `<td style="padding:5px 4px;text-align:right;color:#eab308;">${h.entry_score}</td>`;
+        html += `<td style="padding:5px 4px;text-align:right;">${h.entry_price}</td>`;
+        html += `<td style="padding:5px 4px;text-align:right;color:${pColor};font-weight:600;">${(h.current_pnl||0) > 0 ? '+' : ''}${(h.current_pnl||0).toFixed(2)}%</td>`;
+        html += `<td style="padding:5px 4px;text-align:right;color:${pkColor};">${(h.peak_pnl||0) > 0 ? '+' : ''}${(h.peak_pnl||0).toFixed(2)}%</td>`;
+        html += `<td style="padding:5px 4px;text-align:center;"><span style="background:${statusBg};color:${statusColor};font-size:8px;font-weight:600;padding:1px 6px;border-radius:3px;">${h.status}</span></td>`;
+        html += `</tr>`;
+      }
+      html += '</tbody></table></div>';
+    }
+    html += '</div>';
+  }
+
   html += '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:16px;">';
 
   for (const src of expectedSources) {

@@ -586,6 +586,115 @@ def main():
         json.dump(hs_audit_picks, f, indent=2, default=str)
     print(f"  [AUDIT] Wrote {len(hs_audit_picks)} high-score picks to highscore_active_picks.json")
 
+    # ========== HISTORICAL PICK TRACKER ==========
+    # Tracks what would have happened if we followed every high-score pick
+    history_path = CT_DATA / "highscore_pick_history.json"
+    try:
+        existing_history = json.loads(history_path.read_text(encoding="utf-8")) if history_path.exists() else []
+    except Exception:
+        existing_history = []
+
+    # Build lookup of existing entries by unique key
+    existing_keys = {}
+    for i, eh in enumerate(existing_history):
+        key = f"{eh.get('symbol')}:{eh.get('direction')}:{eh.get('entry_price')}:{eh.get('strategy')}"
+        existing_keys[key] = i
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    # Current high-score pick keys (still active)
+    active_hs_keys = set()
+
+    for hs in high_score_picks:
+        key = f"{hs['symbol']}:{hs['direction']}:{hs['entry_price']}:{hs.get('strategy','')}"
+        active_hs_keys.add(key)
+
+        if key in existing_keys:
+            # Update existing entry with latest PnL
+            idx = existing_keys[key]
+            existing_history[idx]["current_pnl"] = hs["pnl_pct"]
+            existing_history[idx]["current_score"] = hs["score"]
+            existing_history[idx]["last_updated"] = now_iso
+            existing_history[idx]["status"] = "ACTIVE"
+            # Track PnL snapshots (max 100 per pick)
+            snapshots = existing_history[idx].get("pnl_snapshots", [])
+            snapshots.append({"ts": now_iso, "pnl": hs["pnl_pct"]})
+            existing_history[idx]["pnl_snapshots"] = snapshots[-100:]
+        else:
+            # New pick — record entry
+            existing_history.append({
+                "symbol": hs["symbol"],
+                "direction": hs["direction"],
+                "entry_price": hs["entry_price"],
+                "take_profit": hs.get("take_profit"),
+                "stop_loss": hs.get("stop_loss"),
+                "entry_score": hs["score"],
+                "score_breakdown": hs.get("score_breakdown", {}),
+                "current_score": hs["score"],
+                "current_pnl": hs["pnl_pct"],
+                "peak_pnl": hs["pnl_pct"],
+                "trader_label": hs["trader_label"],
+                "trader_wr": hs["trader_wr"],
+                "consensus_count": hs["consensus_count"],
+                "type_label": hs["type_label"],
+                "strategy": hs.get("strategy", ""),
+                "entered_at": now_iso,
+                "discovered_at": hs.get("discovered_at", now_iso),
+                "last_updated": now_iso,
+                "status": "ACTIVE",
+                "pnl_snapshots": [{"ts": now_iso, "pnl": hs["pnl_pct"]}],
+            })
+
+    # Mark picks that are no longer in the high-score list
+    for eh in existing_history:
+        key = f"{eh.get('symbol')}:{eh.get('direction')}:{eh.get('entry_price')}:{eh.get('strategy','')}"
+        if key not in active_hs_keys and eh.get("status") == "ACTIVE":
+            # Update final PnL from live price
+            sym = eh.get("symbol", "")
+            entry = eh.get("entry_price", 0)
+            direction = eh.get("direction", "")
+            try:
+                entry = float(entry) if entry else 0
+            except (ValueError, TypeError):
+                entry = 0
+            current_price = get_live_price(sym)
+            final_pnl = calc_unrealized_pnl(entry, current_price, direction) if entry and current_price else eh.get("current_pnl", 0)
+            eh["status"] = "CLOSED"
+            eh["closed_at"] = now_iso
+            eh["final_pnl"] = round(final_pnl, 2)
+            eh["current_pnl"] = round(final_pnl, 2)
+        # Track peak PnL
+        if eh.get("current_pnl", 0) > eh.get("peak_pnl", 0):
+            eh["peak_pnl"] = eh["current_pnl"]
+
+    # Save history
+    with open(history_path, "w", encoding="utf-8") as f:
+        json.dump(existing_history, f, indent=2, default=str)
+
+    # Calculate tracker stats
+    total_tracked = len(existing_history)
+    active_tracked = sum(1 for e in existing_history if e.get("status") == "ACTIVE")
+    closed_tracked = sum(1 for e in existing_history if e.get("status") == "CLOSED")
+    closed_entries = [e for e in existing_history if e.get("status") == "CLOSED"]
+    active_entries = [e for e in existing_history if e.get("status") == "ACTIVE"]
+    wins = sum(1 for e in closed_entries if e.get("final_pnl", 0) > 0)
+    closed_wr = round(wins / max(len(closed_entries), 1) * 100, 1)
+    avg_pnl_closed = round(sum(e.get("final_pnl", 0) for e in closed_entries) / max(len(closed_entries), 1), 2) if closed_entries else 0
+    avg_pnl_active = round(sum(e.get("current_pnl", 0) for e in active_entries) / max(len(active_entries), 1), 2) if active_entries else 0
+    total_pnl = round(sum(e.get("final_pnl", e.get("current_pnl", 0)) for e in existing_history), 2)
+
+    tracker_stats = {
+        "total_picks_tracked": total_tracked,
+        "active": active_tracked,
+        "closed": closed_tracked,
+        "closed_win_rate": closed_wr,
+        "avg_pnl_closed": avg_pnl_closed,
+        "avg_pnl_active": avg_pnl_active,
+        "total_pnl": total_pnl,
+        "history": existing_history[-20:],  # Last 20 for frontend display
+    }
+    portfolio["highscore_tracker"] = tracker_stats
+    print(f"  [TRACKER] {total_tracked} picks tracked ({active_tracked} active, {closed_tracked} closed, WR:{closed_wr}%)")
+
     # Write reverse-engineered clone picks for audit dashboard
     # These get a LOWER confidence score until proven
     clone_audit_picks = []
