@@ -134,7 +134,7 @@ def build_source_portfolio(source_key, picks, trader_profiles):
     # Build recent trades list (both types, labeled) with live PnL
     recent = []
     total_unrealized = 0.0
-    for p in (their_picks + our_clones)[:30]:
+    for p in (their_picks + our_clones)[:100]:
         ptype = classify_pick(p)
         entry = p.get("entry_price", 0)
         sym = p.get("symbol", "")
@@ -148,6 +148,15 @@ def build_source_portfolio(source_key, picks, trader_profiles):
                 pnl = calc_unrealized_pnl(entry, current, direction)
                 total_unrealized += pnl
 
+        # Get entry timestamp (from pick data)
+        entry_ts = p.get("timestamp", p.get("entry_date", p.get("created_at", "")))
+
+        # Type label for dashboard display
+        if ptype == "our_clone":
+            type_label = "OUR CLONE"
+        else:
+            type_label = "THEIR PICK"
+
         recent.append({
             "symbol": sym,
             "direction": direction,
@@ -157,7 +166,10 @@ def build_source_portfolio(source_key, picks, trader_profiles):
             "hold_time": f"{p.get('hold_days', 0) or 0}d" if p.get("hold_days") else "OPEN",
             "strategy": p.get("strategy", ""),
             "type": ptype,
+            "type_label": type_label,
+            "entry_date": entry_ts,
             "clone_source": p.get("clone_source_trader", ""),
+            "clone_expected_wr": p.get("clone_expected_wr", None),
         })
 
     all_total = (their_total or len(their_open)) + (clone_total or len(clone_open))
@@ -263,6 +275,18 @@ def main():
     # Load all data
     all_picks = load_json(CT_DATA / "active_picks.json") or []
     qualified = load_json(CT_DATA / "qualified_traders.json") or {}
+
+    # Always merge clone_picks.json (our strategy clones) into active_picks
+    # This ensures clones aren't lost when the scraper overwrites active_picks
+    clone_picks = load_json(CT_DATA / "clone_picks.json") or []
+    if clone_picks:
+        # Remove old clones from active, then add fresh
+        all_picks = [p for p in all_picks if p.get("source_strategy_type") != "proven_trader_strategy_clone"]
+        all_picks.extend(clone_picks)
+        # Persist merged file so /audit also sees the clones
+        with open(CT_DATA / "active_picks.json", "w", encoding="utf-8") as f:
+            json.dump(all_picks, f, indent=2, default=str)
+        print(f"  [MERGE] {len(clone_picks)} clone picks merged into active_picks.json")
 
     # Load per-exchange picks
     for exchange in ["okx", "bybit", "bitget", "bingx", "gate"]:

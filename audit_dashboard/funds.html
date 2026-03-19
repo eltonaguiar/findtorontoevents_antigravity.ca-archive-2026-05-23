@@ -2126,33 +2126,102 @@ let _ctData = null;
 let _ctPatterns = null;
 let _ctLoaded = false;
 
+let _ctTableSorts = {};
+let _ctTableCounter = 0;
+
 function renderCTTradeTable(tradeList) {
-  let h = '<table style="width:100%;border-collapse:collapse;"><thead><tr style="background:var(--card-hover);">';
-  h += '<th style="padding:6px 10px;font-size:10px;color:var(--text-dim);text-align:left;text-transform:uppercase;">Symbol</th>';
-  h += '<th style="padding:6px 10px;font-size:10px;color:var(--text-dim);text-align:left;text-transform:uppercase;">Dir</th>';
-  h += '<th style="padding:6px 10px;font-size:10px;color:var(--text-dim);text-align:right;text-transform:uppercase;">Entry</th>';
-  h += '<th style="padding:6px 10px;font-size:10px;color:var(--text-dim);text-align:right;text-transform:uppercase;">Exit</th>';
-  h += '<th style="padding:6px 10px;font-size:10px;color:var(--text-dim);text-align:right;text-transform:uppercase;">PnL%</th>';
-  h += '<th style="padding:6px 10px;font-size:10px;color:var(--text-dim);text-align:left;text-transform:uppercase;">Hold</th>';
-  h += '<th style="padding:6px 10px;font-size:10px;color:var(--text-dim);text-align:left;text-transform:uppercase;">Strategy</th>';
+  const tableId = 'ct-trade-table-' + (_ctTableCounter++);
+  // Store the trade data globally for sorting
+  window['_ctTrades_' + tableId] = tradeList;
+  return buildCTTable(tableId, tradeList, 'pnl_pct', true);
+}
+
+function buildCTTable(tableId, tradeList, sortKey, sortDesc) {
+  // Sort the list
+  const sorted = [...tradeList].sort((a, b) => {
+    let va = a[sortKey], vb = b[sortKey];
+    if (sortKey === 'pnl_pct') { va = parseFloat(va) || 0; vb = parseFloat(vb) || 0; }
+    else if (sortKey === 'entry_price') { va = parseFloat(va) || 0; vb = parseFloat(vb) || 0; }
+    else if (sortKey === 'entry_date') { va = va || ''; vb = vb || ''; }
+    else { va = String(va || '').toLowerCase(); vb = String(vb || '').toLowerCase(); }
+    if (va < vb) return sortDesc ? 1 : -1;
+    if (va > vb) return sortDesc ? -1 : 1;
+    return 0;
+  });
+
+  const thStyle = 'padding:6px 10px;font-size:10px;color:var(--text-dim);text-transform:uppercase;cursor:pointer;user-select:none;white-space:nowrap;';
+  const arrow = (col) => col === sortKey ? (sortDesc ? ' ▼' : ' ▲') : '';
+
+  let h = `<table id="${tableId}" style="width:100%;border-collapse:collapse;"><thead><tr style="background:var(--card-hover);">`;
+  h += `<th style="${thStyle}text-align:left;" onclick="sortCTTable('${tableId}','symbol')">Symbol${arrow('symbol')}</th>`;
+  h += `<th style="${thStyle}text-align:left;" onclick="sortCTTable('${tableId}','type_label')">Type${arrow('type_label')}</th>`;
+  h += `<th style="${thStyle}text-align:left;" onclick="sortCTTable('${tableId}','direction')">Dir${arrow('direction')}</th>`;
+  h += `<th style="${thStyle}text-align:right;" onclick="sortCTTable('${tableId}','entry_price')">Entry${arrow('entry_price')}</th>`;
+  h += `<th style="${thStyle}text-align:right;" onclick="sortCTTable('${tableId}','pnl_pct')">PnL%${arrow('pnl_pct')}</th>`;
+  h += `<th style="${thStyle}text-align:left;" onclick="sortCTTable('${tableId}','entry_date')">Entry Date (EST)${arrow('entry_date')}</th>`;
+  h += `<th style="${thStyle}text-align:left;" onclick="sortCTTable('${tableId}','strategy')">Strategy${arrow('strategy')}</th>`;
   h += '</tr></thead><tbody>';
-  for (const t of tradeList) {
+
+  for (const t of sorted) {
     const tPnl = t.pnl_pct || t.pnl || t.return_pct || 0;
     const dir = (t.direction || t.side || '--').toUpperCase();
     const isLong = dir.includes('LONG') || dir.includes('BUY');
     const pnlStr = typeof tPnl === 'number' ? (tPnl >= 0 ? '+' : '') + tPnl.toFixed(2) + '%' : tPnl;
+
+    // Type tag
+    const typeLabel = t.type_label || (t.type === 'our_clone' ? 'OUR CLONE' : 'THEIR PICK');
+    const isClone = typeLabel.includes('CLONE');
+    const tagBg = isClone ? 'rgba(6,182,212,0.15)' : 'rgba(34,197,94,0.15)';
+    const tagColor = isClone ? '#06b6d4' : '#22c55e';
+    const tagTitle = isClone
+      ? 'Our independent pick generated from reverse-engineered strategy rules of this trader'
+      : "Actual open position in this trader's live portfolio on-chain";
+    const typeTag = `<span title="${tagTitle}" style="background:${tagBg};color:${tagColor};padding:2px 6px;border-radius:4px;font-size:9px;font-weight:700;cursor:help;">${typeLabel}</span>`;
+
+    // Entry date in EST
+    let dateStr = '--';
+    const rawDate = t.entry_date || '';
+    if (rawDate) {
+      try {
+        const d = new Date(rawDate);
+        if (!isNaN(d.getTime())) {
+          dateStr = d.toLocaleString('en-US', {timeZone:'America/New_York', month:'short', day:'numeric', hour:'numeric', minute:'2-digit', hour12:true});
+        }
+      } catch(e) { dateStr = rawDate.substring(0, 10); }
+    }
+
+    // Strategy display — show clone source if available
+    let stratDisplay = t.strategy || '--';
+    if (t.clone_source) stratDisplay = `<span title="Cloned from trader: ${t.clone_source}">${t.clone_source}</span>`;
+    if (stratDisplay.length > 28) stratDisplay = stratDisplay.substring(0, 26) + '…';
+
     h += '<tr style="border-top:1px solid var(--border);">';
     h += '<td style="padding:5px 10px;font-size:12px;font-weight:600;">' + (t.symbol || '--') + '</td>';
+    h += '<td style="padding:5px 10px;font-size:11px;">' + typeTag + '</td>';
     h += '<td style="padding:5px 10px;font-size:11px;color:' + (isLong ? 'var(--green)' : 'var(--red)') + ';">' + dir + '</td>';
-    h += '<td style="padding:5px 10px;font-size:11px;text-align:right;">' + (t.entry_price || t.entry || '--') + '</td>';
-    h += '<td style="padding:5px 10px;font-size:11px;text-align:right;">' + (t.exit_price || t.exit || t.close_price || '--') + '</td>';
+    h += '<td style="padding:5px 10px;font-size:11px;text-align:right;">' + (t.entry_price || '--') + '</td>';
     h += '<td style="padding:5px 10px;font-size:11px;text-align:right;font-weight:600;" class="' + pnlClass(tPnl) + '">' + pnlStr + '</td>';
-    h += '<td style="padding:5px 10px;font-size:11px;">' + (t.hold_time || t.duration || '--') + '</td>';
-    h += '<td style="padding:5px 10px;font-size:11px;color:var(--text-dim);">' + (t.strategy || t.pattern || '--') + '</td>';
+    h += '<td style="padding:5px 10px;font-size:10px;color:var(--text-dim);">' + dateStr + '</td>';
+    h += '<td style="padding:5px 10px;font-size:10px;color:var(--text-dim);" title="' + (t.strategy || '') + '">' + stratDisplay + '</td>';
     h += '</tr>';
   }
   h += '</tbody></table>';
   return h;
+}
+
+function sortCTTable(tableId, col) {
+  const key = tableId + '_' + col;
+  const prev = _ctTableSorts[tableId];
+  const desc = (prev && prev.col === col) ? !prev.desc : true;
+  _ctTableSorts[tableId] = {col, desc};
+
+  const trades = window['_ctTrades_' + tableId];
+  if (!trades) return;
+
+  const tableEl = document.getElementById(tableId);
+  if (!tableEl) return;
+  const container = tableEl.parentElement;
+  container.innerHTML = buildCTTable(tableId, trades, col, desc);
 }
 
 async function loadCopyTraderData() {
