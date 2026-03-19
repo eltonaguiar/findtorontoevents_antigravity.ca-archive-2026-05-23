@@ -73,6 +73,7 @@ export default defineConfig({
     /(?:^|\/)tests\/verify_4ai_battle\.spec\.ts$/,
     /(?:^|\/)tests\/verify_5ai_battle_round2\.spec\.ts$/,
     /(?:^|\/)tests\/audit_export_comprehensive\.spec\.ts$/,
+    /(?:^|\/)tests\/audit_visual_validation\.spec\.js$/,
   ],
   timeout: isRemoteVerify ? 90000 : 30000,
   retries: isRemoteVerify ? 1 : 0,
