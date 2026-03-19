@@ -744,6 +744,18 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     # CROSS-SECTIONAL REVERSAL (reversal_strategies.py) -- mean reversion
     # =====================================================================
     "cross_sectional_reversal":          ["ranging", "mean_reverting"],
+
+    # =====================================================================
+    # SYMBOL-SPECIFIC VARIANTS (symbol_specific_variants.py)
+    # =====================================================================
+    "cross_sectional_reversal_sol":      ["ranging", "mean_reverting"],
+    "cross_sectional_reversal_eth":      ["ranging", "mean_reverting"],
+    "residual_momentum_midcap":          ["trending", "transitional"],
+    "oi_momentum_btc":                   ["trending", "transitional"],
+    "oi_momentum_eth":                   ["trending", "transitional"],
+    "crowd_contrarian_doge":             ["ranging", "mean_reverting"],
+    "crowd_contrarian_xrp":              ["ranging", "mean_reverting"],
+    "btc_macro_composite":               ["trending", "ranging", "transitional"],
 }
 
 # Default for strategies not explicitly mapped: universal (all regimes)
@@ -1817,6 +1829,16 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
         print(f"  [onchain+mempool] Enriched {len(all_signals)} signals")
     except Exception as e:
         print(f"  [onchain+mempool] skipped: {e}")
+
+    # Symbol-Specific Strategy Variants: tuned reversal/momentum/contrarian per symbol
+    try:
+        from symbol_specific_variants import scan_all_symbol_variants
+        variant_picks = scan_all_symbol_variants(data)
+        if variant_picks:
+            all_signals.extend(variant_picks)
+            print(f"  [symbol_variants] -> {len(variant_picks)} total signal(s)")
+    except Exception as e:
+        print(f"  [symbol_variants] skipped: {e}")
 
     return all_signals
 
