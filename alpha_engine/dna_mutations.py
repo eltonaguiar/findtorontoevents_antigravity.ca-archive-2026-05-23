@@ -1081,3 +1081,331 @@ if __name__ == "__main__":
     print("  Parents: Fieberg et al. 2025 JFQA (2.62% weekly alpha)")
     print("  Logic: Rank assets by 7/14/30/90-day momentum weighted by volume")
     print("  Key insight: Go long strongest momentum, short weakest — academic proof")
+    print()
+    print("Mutation 6: dna_hurst_relaxed")
+    print("  Parent: hurst_mean_reversion (100% WR, 3 trades)")
+    print("  Relaxed: Hurst<0.48 (was 0.42), BB%B<0.25 (was 0.15), RSI<45 (was 40)")
+    print()
+    print("Mutation 7: dna_ema_stack_relaxed")
+    print("  Parent: multi_timeframe_ema_stack (100% WR, 2 trades)")
+    print("  Relaxed: 3-EMA stack (skip SMA 200), proximity entry (0.5% of EMA 9)")
+    print()
+    print("Mutation 8: dna_fractal_bounce_relaxed")
+    print("  Parent: fractal_sr_bounce (71.4% WR, PF 3.68, 14 trades)")
+    print("  Relaxed: 2 touches (was 3), 0.75 ATR proximity (was 0.5)")
+
+
+# =====================================================================
+# MUTATION 6: Relaxed Hurst Mean Reversion (DNA variant)
+# =====================================================================
+# Parent: hurst_mean_reversion — 100% WR on 3 trades, but filters are
+# so tight it almost never fires. Relax thresholds to generate more
+# signals while preserving the core mean-reversion logic.
+# Original: Hurst<0.42, BB%B<0.15, RSI<40
+# Relaxed:  Hurst<0.48, BB%B<0.25, RSI<45
+# =====================================================================
+
+def dna_hurst_relaxed(data: dict) -> list[dict]:
+    """DNA Mutation 6: Relaxed Hurst mean-reversion (wider thresholds)."""
+    if pd is None:
+        return []
+    signals = []
+
+    targets = [
+        ("BTC-USD", "crypto"), ("ETH-USD", "crypto"), ("SOL-USD", "crypto"),
+        ("XRP-USD", "crypto"), ("AVAX-USD", "crypto"), ("LINK-USD", "crypto"),
+        ("DOGE-USD", "crypto"), ("DOT-USD", "crypto"), ("ADA-USD", "crypto"),
+        ("BNB-USD", "crypto"), ("NEAR-USD", "crypto"), ("MATIC-USD", "crypto"),
+    ]
+
+    for symbol, cat in targets:
+        df = data.get(symbol)
+        if df is None or len(df) < 100:
+            continue
+        try:
+            close = df["Close"]
+            # Hurst exponent
+            lags = range(2, min(21, len(close) // 4))
+            tau = []
+            for lag in lags:
+                tau.append(float(np.std(np.subtract(close.values[lag:], close.values[:-lag]))))
+            if not tau or min(tau) <= 0:
+                continue
+            log_lags = np.log(list(lags))
+            log_tau = np.log(tau)
+            h = float(np.polyfit(log_lags, log_tau, 1)[0])
+
+            if h >= 0.48:  # RELAXED from 0.42
+                continue
+
+            # Bollinger Bands
+            bb_mid = close.rolling(20).mean()
+            bb_std = close.rolling(20).std()
+            bb_upper = bb_mid + 2 * bb_std
+            bb_lower = bb_mid - 2 * bb_std
+            bb_range = bb_upper - bb_lower
+            pct_b = float(((close - bb_lower) / bb_range.replace(0, 1e-10)).iloc[-1])
+
+            if pct_b > 0.25:  # RELAXED from 0.15
+                continue
+
+            rsi_val = float(_rsi(close, 14).iloc[-1])
+            if rsi_val > 45:  # RELAXED from 40
+                continue
+
+            current = float(close.iloc[-1])
+            mid = float(bb_mid.iloc[-1])
+            lower = float(bb_lower.iloc[-1])
+            tp = mid
+            sl = lower * 0.97
+
+            rr = (tp - current) / (current - sl) if current > sl else 0
+            if rr < 1.2:  # RELAXED from 1.3
+                continue
+
+            signals.append({
+                "strategy": "dna_hurst_relaxed",
+                "symbol": symbol, "category": cat,
+                "signal_type": "BUY",
+                "entry_price": _smart_round(current),
+                "take_profit": _smart_round(tp),
+                "stop_loss": _smart_round(sl),
+                "confidence": round(min(0.75, 0.50 + (0.48 - h) * 2.5), 2),
+                "risk_reward": round(rr, 2),
+                "reason": (f"DNA-Hurst relaxed: H={h:.3f}, BB%B={pct_b:.2f}, "
+                           f"RSI={rsi_val:.0f}. Parent: 100% WR on 3 trades."),
+                "timeframe": "1d",
+                "timestamp": _now_iso(),
+            })
+        except Exception:
+            continue
+    return signals
+
+
+# =====================================================================
+# MUTATION 7: Relaxed Multi-Timeframe EMA Stack (DNA variant)
+# =====================================================================
+# Parent: multi_timeframe_ema_stack — 100% WR on 2 trades.
+# Original: Requires perfect 4-EMA alignment (9>21>50>200) + exact crossover.
+# Relaxed: 3-EMA stack (skip SMA 200), proximity entry within 0.5% of EMA 9.
+# =====================================================================
+
+def dna_ema_stack_relaxed(data: dict) -> list[dict]:
+    """DNA Mutation 7: Relaxed EMA stack (3-EMA, proximity entry)."""
+    if pd is None:
+        return []
+    signals = []
+
+    targets = [
+        ("BTC-USD", "crypto"), ("ETH-USD", "crypto"), ("SOL-USD", "crypto"),
+        ("XRP-USD", "crypto"), ("AVAX-USD", "crypto"), ("LINK-USD", "crypto"),
+        ("DOGE-USD", "crypto"), ("DOT-USD", "crypto"), ("ADA-USD", "crypto"),
+        ("BNB-USD", "crypto"), ("NEAR-USD", "crypto"), ("MATIC-USD", "crypto"),
+    ]
+
+    for symbol, cat in targets:
+        df = data.get(symbol)
+        if df is None or len(df) < 60:
+            continue
+        try:
+            close = df["Close"]
+            high = df["High"]
+            low = df["Low"]
+            volume = df["Volume"]
+            current = float(close.iloc[-1])
+
+            e9 = float(close.ewm(span=9).mean().iloc[-1])
+            e21 = float(close.ewm(span=21).mean().iloc[-1])
+            e50 = float(close.ewm(span=50).mean().iloc[-1])
+
+            # RELAXED: 3-EMA bullish stack (skip SMA 200)
+            if not (e9 > e21 > e50):
+                continue
+
+            # RELAXED: proximity entry — within 0.5% of EMA 9 (not exact crossover)
+            distance_to_e9 = abs(current - e9) / e9
+            if distance_to_e9 > 0.005:
+                continue
+
+            # Must be pulling back (below or near EMA 9)
+            if current > e9 * 1.003:
+                continue
+
+            rsi_val = float(_rsi(close, 14).iloc[-1])
+            if rsi_val > 80:
+                continue
+
+            atr_val = float(_atr(high, low, close, 14).iloc[-1])
+            if atr_val == 0:
+                continue
+
+            tp = _smart_round(current + 3.0 * atr_val)
+            sl = _smart_round(e50 * 0.995)
+
+            rr = (tp - current) / (current - sl) if current > sl else 0
+            if rr < 1.2:
+                continue
+
+            # Stack quality
+            spread = (e9 - e50) / e50 * 100
+            vol_avg = float(volume.rolling(20).mean().iloc[-1]) or 1
+            vol_r = float(volume.iloc[-1]) / vol_avg
+
+            signals.append({
+                "strategy": "dna_ema_stack_relaxed",
+                "symbol": symbol, "category": cat,
+                "signal_type": "BUY",
+                "entry_price": _smart_round(current),
+                "take_profit": tp,
+                "stop_loss": sl,
+                "confidence": round(min(0.78, 0.52 + spread * 0.008 + vol_r * 0.015), 2),
+                "risk_reward": round(rr, 2),
+                "reason": (f"DNA-EMA relaxed: 3-EMA stack ({spread:.1f}% spread), "
+                           f"RSI={rsi_val:.0f}, dist={distance_to_e9*100:.2f}%. "
+                           f"Parent: 100% WR on 2 trades."),
+                "timeframe": "1d",
+                "timestamp": _now_iso(),
+            })
+        except Exception:
+            continue
+    return signals
+
+
+# =====================================================================
+# MUTATION 8: Relaxed Fractal S/R Bounce (DNA variant)
+# =====================================================================
+# Parent: fractal_sr_bounce — 71.4% WR, PF 3.68 on 14 trades.
+# Original: 3 touches + 0.5 ATR proximity.
+# Relaxed: 2 touches + 0.75 ATR proximity.
+# =====================================================================
+
+def dna_fractal_bounce_relaxed(data: dict) -> list[dict]:
+    """DNA Mutation 8: Relaxed fractal S/R bounce (2 touches, wider zone)."""
+    if pd is None:
+        return []
+    signals = []
+
+    targets = [
+        ("BTC-USD", "crypto"), ("ETH-USD", "crypto"), ("SOL-USD", "crypto"),
+        ("XRP-USD", "crypto"), ("AVAX-USD", "crypto"), ("LINK-USD", "crypto"),
+        ("DOGE-USD", "crypto"), ("DOT-USD", "crypto"), ("ADA-USD", "crypto"),
+        ("BNB-USD", "crypto"), ("NEAR-USD", "crypto"), ("MATIC-USD", "crypto"),
+    ]
+
+    for symbol, cat in targets:
+        df = data.get(symbol)
+        if df is None or len(df) < 60:
+            continue
+        try:
+            close = df["Close"]
+            high = df["High"]
+            low = df["Low"]
+            price = float(close.iloc[-1])
+
+            atr_series = _atr(high, low, close, 14)
+            current_atr = float(atr_series.iloc[-1])
+            if current_atr == 0 or np.isnan(current_atr):
+                continue
+
+            # Find fractal pivots (Williams method, window=5)
+            pivots = []
+            h_vals = high.values.astype(float)
+            l_vals = low.values.astype(float)
+            for i in range(5, len(df) - 5):
+                if h_vals[i] == max(h_vals[i-5:i+6]):
+                    pivots.append({"price": h_vals[i], "type": "high", "idx": i})
+                if l_vals[i] == min(l_vals[i-5:i+6]):
+                    pivots.append({"price": l_vals[i], "type": "low", "idx": i})
+
+            if len(pivots) < 4:
+                continue
+
+            # Cluster pivots into levels (0.5% tolerance)
+            levels = []
+            used = set()
+            pivot_prices = [(p["price"], p["type"], p["idx"]) for p in pivots]
+            for i, (p1, t1, idx1) in enumerate(pivot_prices):
+                if i in used:
+                    continue
+                cluster = [{"price": p1, "type": t1, "idx": idx1}]
+                used.add(i)
+                for j, (p2, t2, idx2) in enumerate(pivot_prices):
+                    if j in used:
+                        continue
+                    if abs(p2 - p1) / max(p1, 1e-10) < 0.005:
+                        cluster.append({"price": p2, "type": t2, "idx": idx2})
+                        used.add(j)
+                if len(cluster) >= 2:  # RELAXED from 3
+                    avg_price = np.mean([c["price"] for c in cluster])
+                    has_high = any(c["type"] == "high" for c in cluster)
+                    has_low = any(c["type"] == "low" for c in cluster)
+                    lvl_type = "both" if has_high and has_low else ("resistance" if has_high else "support")
+                    levels.append({
+                        "level": avg_price,
+                        "touches": len(cluster),
+                        "type": lvl_type,
+                        "indices": [c["idx"] for c in cluster],
+                    })
+
+            if not levels:
+                continue
+
+            for lvl in levels:
+                level_price = lvl["level"]
+                touches = lvl["touches"]
+                lvl_type = lvl["type"]
+
+                distance = abs(price - level_price)
+                if distance > 0.75 * current_atr:  # RELAXED from 0.5
+                    continue
+
+                if price <= level_price and lvl_type in ("support", "both"):
+                    signal_type = "BUY"
+                    tp = price + 2.5 * current_atr
+                    sl = level_price - 0.005 * level_price
+                elif price >= level_price and lvl_type in ("resistance", "both"):
+                    signal_type = "SELL"
+                    tp = price - 2.5 * current_atr
+                    sl = level_price + 0.005 * level_price
+                else:
+                    continue
+
+                reward = abs(tp - price)
+                risk = abs(price - sl)
+                if risk == 0:
+                    continue
+                rr = reward / risk
+                if rr < 1.2:
+                    continue
+
+                signals.append({
+                    "strategy": "dna_fractal_bounce_relaxed",
+                    "symbol": symbol, "category": cat,
+                    "signal_type": signal_type,
+                    "entry_price": _smart_round(price),
+                    "take_profit": _smart_round(tp),
+                    "stop_loss": _smart_round(sl),
+                    "confidence": round(min(0.78, 0.48 + touches * 0.06), 2),
+                    "risk_reward": round(rr, 2),
+                    "reason": (f"DNA-Fractal relaxed: {lvl_type} ${level_price:.2f} "
+                               f"({touches} touches). Parent: 71.4% WR, PF 3.68."),
+                    "timeframe": "1d",
+                    "timestamp": _now_iso(),
+                })
+        except Exception:
+            continue
+    return signals
+
+
+# =====================================================================
+# Registry of all DNA mutation strategies
+# =====================================================================
+
+DNA_MUTATIONS = {
+    "connors_williams_hybrid": connors_williams_hybrid,
+    "tvl_weighted_momentum": tvl_weighted_momentum,
+    "anti_consensus_contrarian": anti_consensus_contrarian,
+    "dna_hurst_relaxed": dna_hurst_relaxed,
+    "dna_ema_stack_relaxed": dna_ema_stack_relaxed,
+    "dna_fractal_bounce_relaxed": dna_fractal_bounce_relaxed,
+}

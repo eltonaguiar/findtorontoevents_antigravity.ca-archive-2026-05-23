@@ -482,6 +482,11 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     "volume_climax_reversal":       ["ranging"],
     "cmf_zero_line_cross":          ["ranging", "transitional"],
 
+    # --- DNA Mutations (relaxed variants) ---
+    "dna_hurst_relaxed":            ["ranging"],
+    "dna_ema_stack_relaxed":        ["trending"],
+    "dna_fractal_bounce_relaxed":   ["ranging", "transitional"],
+
     # --- Volatility / Squeeze (transitional -- await breakout) ---
     "entropy_adaptive_rsi":         ["ranging", "transitional"],
 
@@ -1605,6 +1610,17 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
             print(f"  [anti_consensus_contrarian] -> {len(contrarian_signals)} contrarian signal(s)")
     except Exception as e:
         print(f"  [anti_consensus_contrarian] skipped: {e}")
+
+    # DNA Mutations 6-8: Relaxed variants of high-WR strategies
+    try:
+        from dna_mutations import dna_hurst_relaxed, dna_ema_stack_relaxed, dna_fractal_bounce_relaxed
+        for mut_fn in [dna_hurst_relaxed, dna_ema_stack_relaxed, dna_fractal_bounce_relaxed]:
+            mut_signals = mut_fn(data)
+            if mut_signals:
+                all_signals.extend(mut_signals)
+                print(f"  [{mut_fn.__name__}] -> {len(mut_signals)} signal(s)")
+    except Exception as e:
+        print(f"  [dna_mutations_6_8] skipped: {e}")
 
     # Annotate each signal with its indicator family (for confluence engine)
     try:
