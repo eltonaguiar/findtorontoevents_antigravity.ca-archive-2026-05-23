@@ -23,7 +23,19 @@ TOP_N = 10
 REQUEST_TIMEOUT = 20
 
 # Known high-performance wallets (verified via research 2026-03-19)
-# Always include these even if they don't appear on leaderboard
+# Always include these even if they don't appear on leaderboard.
+#
+# "GRINDER" = A trader who:
+#   - Has 60%+ win rate over 100+ trades (statistically beyond luck)
+#   - Trades frequently (daily or multiple times per day)
+#   - Uses consistent position sizing and risk management
+#   - Has been active for 30+ days (not a one-hit wonder)
+#   - Max drawdown < 30% (disciplined, not a gambler)
+#   - Opposite of a "whale gambler" who bets big and gets lucky
+#   - Their edge comes from SKILL and CONSISTENCY, not variance
+#
+# vs "WHALE" = Large account, high variance, often 50/50 WR with big bets
+# vs "MARKET MAKER" = ~50% WR, profits from spread, not direction
 KNOWN_GRINDER_WALLETS = [
     # 97.6% WR, $537K in 2 weeks, 1215 trades/week — ETH/SOL/BTC scalper
     "0xd260b2216B735277da6771564A01c04856E78321",
