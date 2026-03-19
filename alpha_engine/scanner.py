@@ -1622,6 +1622,16 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     except Exception as e:
         print(f"  [dna_mutations_6_8] skipped: {e}")
 
+    # Gap #1: Gainer-to-Pick auto-promotion
+    try:
+        from gainer_promoter import promote_top_gainers
+        promoted = promote_top_gainers(data, existing_symbols={s.get("symbol") for s in all_signals})
+        if promoted:
+            all_signals.extend(promoted)
+            print(f"  [gainer_promoter] -> {len(promoted)} auto-promoted gainer(s)")
+    except Exception as e:
+        print(f"  [gainer_promoter] skipped: {e}")
+
     # Annotate each signal with its indicator family (for confluence engine)
     try:
         from config import STRATEGY_FAMILIES
