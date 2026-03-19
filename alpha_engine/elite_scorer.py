@@ -443,9 +443,9 @@ def compute_elite_score(
     # =========================================================================
     vol_pts = 0
     vr = float(pick.get("volume_ratio", 0) or 0)
-    if vr >= 3.0:
+    if vr >= 2.5:
         vol_pts = 3  # Strong volume surge
-    elif vr >= 1.5:
+    elif vr >= 1.3:
         vol_pts = 2  # Above average
     elif vr >= 1.0:
         vol_pts = 1  # Normal volume
