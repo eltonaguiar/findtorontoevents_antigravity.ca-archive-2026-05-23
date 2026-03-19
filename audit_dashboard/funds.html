@@ -234,6 +234,7 @@ a:hover { text-decoration:underline; }
   <button class="tab-btn" data-tab="top10" style="background:linear-gradient(135deg,rgba(6,182,212,0.15),rgba(167,139,250,0.15));border-color:var(--purple);">🏆 Top 10 Analysis</button>
   <button class="tab-btn" data-tab="livepicks">Live Picks <span class="tab-badge" id="live-pick-count">0</span></button>
   <button class="tab-btn" data-tab="factsheets">Fact Sheets</button>
+  <button class="tab-btn" data-tab="copytrader" style="background:linear-gradient(135deg,rgba(168,85,247,0.15),rgba(167,139,250,0.15));border-color:#a855f7;">Copy Traders <span class="tab-badge" style="background:#a855f7;">FWD TEST</span></button>
 </div>
 
 <div class="main">
@@ -317,6 +318,18 @@ a:hover { text-decoration:underline; }
   <div class="tab-content" id="tab-factsheets">
     <p style="color:var(--text-dim);margin:20px 0 12px;">Auto-generated fact sheets for systems with 10+ closed trades.</p>
     <div id="factsheets-container"></div>
+  </div>
+
+  <!-- TAB: Copy Trader Forward Tests -->
+  <div class="tab-content" id="tab-copytrader">
+    <div style="margin:20px 0 16px;">
+      <h3 style="font-size:18px;font-weight:800;background:linear-gradient(135deg,#a855f7,#c084fc);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;display:inline;">Copy Trader Forward Tests</h3>
+      <span class="badge" style="background:rgba(168,85,247,0.2);color:#a855f7;margin-left:10px;font-size:11px;vertical-align:middle;" data-tip="Reverse-engineered from verified top traders with 400-1200% ROI. Portfolios scraped from Hyperliquid on-chain, OKX Elite, and Bybit Masters leaderboards.">FORWARD TEST</span>
+      <p style="font-size:12px;color:var(--text-dim);margin-top:8px;max-width:800px;">Live forward-test portfolios built by reverse-engineering verified top traders from major exchanges. Each portfolio tracks trades, PnL, win rate, and risk metrics in real time. Data refreshed every cycle.</p>
+    </div>
+    <div id="ct-loading" style="text-align:center;padding:40px;color:var(--text-dim);">Loading copy trader data...</div>
+    <div id="ct-portfolios" style="display:none;"></div>
+    <div id="ct-patterns" style="display:none;margin-top:24px;"></div>
   </div>
 </div>
 
@@ -2036,6 +2049,7 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
     document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
     if (btn.dataset.tab === 'livepicks') renderLivePicks();
     if (btn.dataset.tab === 'top10') renderTop10();
+    if (btn.dataset.tab === 'copytrader') { loadCopyTraderData().then(() => renderCopyTrader()); }
   });
 });
 
@@ -2103,6 +2117,231 @@ document.getElementById('modal-overlay').addEventListener('click', (e) => {
     document.getElementById('modal-overlay').classList.remove('active');
   }
 });
+
+// ===== COPY TRADER FORWARD TESTS =====
+const CT_PORTFOLIO_URL = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/portfolio_copytrader.json';
+const CT_PATTERNS_URL = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/copy_trader_patterns.json';
+
+let _ctData = null;
+let _ctPatterns = null;
+let _ctLoaded = false;
+
+function renderCTTradeTable(tradeList) {
+  let h = '<table style="width:100%;border-collapse:collapse;"><thead><tr style="background:var(--card-hover);">';
+  h += '<th style="padding:6px 10px;font-size:10px;color:var(--text-dim);text-align:left;text-transform:uppercase;">Symbol</th>';
+  h += '<th style="padding:6px 10px;font-size:10px;color:var(--text-dim);text-align:left;text-transform:uppercase;">Dir</th>';
+  h += '<th style="padding:6px 10px;font-size:10px;color:var(--text-dim);text-align:right;text-transform:uppercase;">Entry</th>';
+  h += '<th style="padding:6px 10px;font-size:10px;color:var(--text-dim);text-align:right;text-transform:uppercase;">Exit</th>';
+  h += '<th style="padding:6px 10px;font-size:10px;color:var(--text-dim);text-align:right;text-transform:uppercase;">PnL%</th>';
+  h += '<th style="padding:6px 10px;font-size:10px;color:var(--text-dim);text-align:left;text-transform:uppercase;">Hold</th>';
+  h += '<th style="padding:6px 10px;font-size:10px;color:var(--text-dim);text-align:left;text-transform:uppercase;">Strategy</th>';
+  h += '</tr></thead><tbody>';
+  for (const t of tradeList) {
+    const tPnl = t.pnl_pct || t.pnl || t.return_pct || 0;
+    const dir = (t.direction || t.side || '--').toUpperCase();
+    const isLong = dir.includes('LONG') || dir.includes('BUY');
+    const pnlStr = typeof tPnl === 'number' ? (tPnl >= 0 ? '+' : '') + tPnl.toFixed(2) + '%' : tPnl;
+    h += '<tr style="border-top:1px solid var(--border);">';
+    h += '<td style="padding:5px 10px;font-size:12px;font-weight:600;">' + (t.symbol || '--') + '</td>';
+    h += '<td style="padding:5px 10px;font-size:11px;color:' + (isLong ? 'var(--green)' : 'var(--red)') + ';">' + dir + '</td>';
+    h += '<td style="padding:5px 10px;font-size:11px;text-align:right;">' + (t.entry_price || t.entry || '--') + '</td>';
+    h += '<td style="padding:5px 10px;font-size:11px;text-align:right;">' + (t.exit_price || t.exit || t.close_price || '--') + '</td>';
+    h += '<td style="padding:5px 10px;font-size:11px;text-align:right;font-weight:600;" class="' + pnlClass(tPnl) + '">' + pnlStr + '</td>';
+    h += '<td style="padding:5px 10px;font-size:11px;">' + (t.hold_time || t.duration || '--') + '</td>';
+    h += '<td style="padding:5px 10px;font-size:11px;color:var(--text-dim);">' + (t.strategy || t.pattern || '--') + '</td>';
+    h += '</tr>';
+  }
+  h += '</tbody></table>';
+  return h;
+}
+
+async function loadCopyTraderData() {
+  if (_ctLoaded) return;
+  try {
+    const [portfolioRes, patternsRes] = await Promise.allSettled([
+      fetch(CT_PORTFOLIO_URL).then(r => r.ok ? r.json() : null),
+      fetch(CT_PATTERNS_URL).then(r => r.ok ? r.json() : null)
+    ]);
+    _ctData = portfolioRes.status === 'fulfilled' ? portfolioRes.value : null;
+    _ctPatterns = patternsRes.status === 'fulfilled' ? patternsRes.value : null;
+    _ctLoaded = true;
+  } catch (e) {
+    console.error('Copy trader data load failed:', e);
+    _ctLoaded = true;
+  }
+}
+
+function renderCopyTrader() {
+  const loadEl = document.getElementById('ct-loading');
+  const portEl = document.getElementById('ct-portfolios');
+  const patEl = document.getElementById('ct-patterns');
+
+  if (!_ctData && !_ctPatterns) {
+    loadEl.innerHTML = '<div style="color:var(--red);padding:40px;text-align:center;">No copy trader data available yet. The pipeline will populate data once portfolios are tracked.</div>';
+    return;
+  }
+
+  loadEl.style.display = 'none';
+  portEl.style.display = 'block';
+
+  // Extract portfolios from data
+  const portfolios = _ctData?.portfolios || _ctData?.sources || [];
+  // If the JSON is a flat object with source keys, build array
+  const sources = Array.isArray(portfolios) ? portfolios : Object.entries(_ctData || {}).filter(([k]) => !['meta','metadata','updated_at','patterns','version'].includes(k)).map(([k,v]) => ({name: k, ...v}));
+
+  // Define expected portfolio sources with defaults
+  const expectedSources = [
+    {key: 'hyperliquid', label: 'Hyperliquid On-Chain', icon: 'H', desc: 'On-chain position scraping from top Hyperliquid traders'},
+    {key: 'okx', label: 'OKX Elite', icon: 'O', desc: 'Elite trader leaderboard via OKX API'},
+    {key: 'bybit', label: 'Bybit Masters', icon: 'B', desc: 'Master trader copy-trading via Bybit API'}
+  ];
+
+  let html = '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:16px;">';
+
+  for (const src of expectedSources) {
+    // Find matching portfolio data
+    const data = sources.find(s => {
+      const n = (s.name || s.source || s.exchange || '').toLowerCase();
+      return n.includes(src.key);
+    }) || {};
+
+    const trades = data.total_trades || data.trades || data.num_trades || 0;
+    const wins = data.wins || data.win_count || 0;
+    const losses = data.losses || data.loss_count || 0;
+    const wr = data.win_rate != null ? data.win_rate : (trades > 0 ? (wins / trades * 100) : 0);
+    const realizedPnl = data.realized_pnl || data.total_pnl || data.closed_pnl || 0;
+    const unrealizedPnl = data.unrealized_pnl || data.open_pnl || 0;
+    const sharpe = data.sharpe_ratio || data.sharpe || 0;
+    const maxDD = data.max_drawdown || data.drawdown || 0;
+    const expectancy = data.expectancy || data.expected_return || 0;
+    const avgHold = data.avg_hold_time || data.avg_duration || '--';
+    const tradeList = data.trades_list || data.recent_trades || data.positions || [];
+
+    const hasData = trades > 0 || realizedPnl !== 0;
+
+    html += `
+    <div style="background:var(--card);border:1px solid #a855f7;border-radius:14px;overflow:hidden;transition:border-color 0.2s,box-shadow 0.2s;" onmouseover="this.style.boxShadow='0 4px 20px rgba(168,85,247,0.15)'" onmouseout="this.style.boxShadow='none'">
+      <div style="padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px;">
+        <div style="width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,#a855f7,#7c3aed);display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:800;color:#fff;">${src.icon}</div>
+        <div style="flex:1;">
+          <div style="font-size:15px;font-weight:700;">${src.label}</div>
+          <div style="font-size:11px;color:var(--text-dim);">${src.desc}</div>
+        </div>
+        <span class="badge" style="background:rgba(168,85,247,0.2);color:#a855f7;font-size:10px;">FORWARD TEST</span>
+      </div>
+      ${hasData ? `
+      <div style="padding:16px 20px;">
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;">
+          <div style="text-align:center;">
+            <div style="font-size:18px;font-weight:700;">${trades}</div>
+            <div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;">Trades</div>
+          </div>
+          <div style="text-align:center;">
+            <div style="font-size:18px;font-weight:700;">${wins}W / ${losses}L</div>
+            <div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;">Record</div>
+          </div>
+          <div style="text-align:center;">
+            <div style="font-size:18px;font-weight:700;color:${wr >= 50 ? 'var(--green)' : 'var(--red)'};">${typeof wr === 'number' ? wr.toFixed(1) : wr}%</div>
+            <div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;">Win Rate</div>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;">
+          <div style="text-align:center;">
+            <div style="font-size:14px;font-weight:600;" class="${pnlClass(realizedPnl)}">${realizedPnl >= 0 ? '+' : ''}${typeof realizedPnl === 'number' ? realizedPnl.toFixed(2) : realizedPnl}%</div>
+            <div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;">Realized PnL</div>
+          </div>
+          <div style="text-align:center;">
+            <div style="font-size:14px;font-weight:600;" class="${pnlClass(unrealizedPnl)}">${unrealizedPnl >= 0 ? '+' : ''}${typeof unrealizedPnl === 'number' ? unrealizedPnl.toFixed(2) : unrealizedPnl}%</div>
+            <div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;">Unrealized PnL</div>
+          </div>
+          <div style="text-align:center;">
+            <div style="font-size:14px;font-weight:600;">${typeof sharpe === 'number' ? sharpe.toFixed(2) : sharpe}</div>
+            <div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;">Sharpe Ratio</div>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+          <div style="text-align:center;">
+            <div style="font-size:14px;font-weight:600;color:var(--red);">${typeof maxDD === 'number' ? maxDD.toFixed(1) : maxDD}%</div>
+            <div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;">Max Drawdown</div>
+          </div>
+          <div style="text-align:center;">
+            <div style="font-size:14px;font-weight:600;" class="${pnlClass(expectancy)}">${typeof expectancy === 'number' ? (expectancy >= 0 ? '+' : '') + expectancy.toFixed(2) : expectancy}%</div>
+            <div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;">Expectancy</div>
+          </div>
+          <div style="text-align:center;">
+            <div style="font-size:14px;font-weight:600;">${avgHold}</div>
+            <div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;">Avg Hold Time</div>
+          </div>
+        </div>
+      </div>
+      ${tradeList.length > 0 ? '<div style="border-top:1px solid var(--border);"><div style="padding:10px 20px;cursor:pointer;font-size:12px;font-weight:600;color:#a855f7;display:flex;align-items:center;justify-content:space-between;" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display===\'none\'?\'block\':\'none\';"><span>Individual Trades (' + tradeList.length + ')</span><span>&#x25BC;</span></div><div style="display:none;max-height:300px;overflow-y:auto;">' + renderCTTradeTable(tradeList) + '</div></div>' : ''}` : `
+      <div style="padding:30px 20px;text-align:center;color:var(--text-muted);">
+        <div style="font-size:13px;">No trades recorded yet</div>
+        <div style="font-size:11px;margin-top:4px;">Pipeline is active — data will appear after first trade cycle</div>
+      </div>`}
+    </div>`;
+  }
+
+  html += '</div>';
+  portEl.innerHTML = html;
+
+  // Render patterns section
+  if (_ctPatterns) {
+    patEl.style.display = 'block';
+    const topSymbols = _ctPatterns.top_symbols || _ctPatterns.most_traded || [];
+    const avgHoldP = _ctPatterns.avg_hold_time || _ctPatterns.average_duration || '--';
+    const consensus = _ctPatterns.consensus_count || _ctPatterns.consensus_picks || 0;
+    const patternList = _ctPatterns.patterns || _ctPatterns.common_patterns || [];
+
+    let patHtml = `
+    <div style="background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px 24px;">
+      <h4 style="font-size:15px;font-weight:700;color:#a855f7;margin-bottom:14px;">Copy Trader Pattern Analysis</h4>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;margin-bottom:16px;">
+        <div style="text-align:center;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:12px;">
+          <div style="font-size:20px;font-weight:700;color:#a855f7;">${consensus}</div>
+          <div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;margin-top:2px;">Consensus Picks</div>
+          <div style="font-size:9px;color:var(--text-muted);margin-top:4px;">Symbols where 2+ traders agree</div>
+        </div>
+        <div style="text-align:center;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:12px;">
+          <div style="font-size:20px;font-weight:700;">${avgHoldP}</div>
+          <div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;margin-top:2px;">Avg Hold Time</div>
+          <div style="font-size:9px;color:var(--text-muted);margin-top:4px;">Across all copy portfolios</div>
+        </div>
+      </div>`;
+
+    if (topSymbols.length > 0) {
+      patHtml += `
+      <div style="margin-top:12px;">
+        <div style="font-size:12px;font-weight:600;color:var(--text-dim);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.5px;">Top Traded Symbols</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          ${topSymbols.map(s => {
+            const sym = typeof s === 'string' ? s : (s.symbol || s.name || '');
+            const count = typeof s === 'object' ? (s.count || s.trades || '') : '';
+            return `<span style="background:rgba(168,85,247,0.12);color:#c084fc;padding:4px 10px;border-radius:6px;font-size:12px;font-weight:600;">${sym}${count ? ' (' + count + ')' : ''}</span>`;
+          }).join('')}
+        </div>
+      </div>`;
+    }
+
+    if (patternList.length > 0) {
+      patHtml += `
+      <div style="margin-top:16px;">
+        <div style="font-size:12px;font-weight:600;color:var(--text-dim);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.5px;">Common Patterns</div>
+        <div style="display:grid;gap:6px;">
+          ${patternList.map(p => {
+            const name = typeof p === 'string' ? p : (p.name || p.pattern || '');
+            const freq = typeof p === 'object' ? (p.frequency || p.count || '') : '';
+            return `<div style="font-size:12px;padding:6px 10px;background:var(--bg);border-radius:6px;border:1px solid var(--border);display:flex;justify-content:space-between;"><span>${name}</span>${freq ? '<span style="color:var(--text-dim);">' + freq + '</span>' : ''}</div>`;
+          }).join('')}
+        </div>
+      </div>`;
+    }
+
+    patHtml += '</div>';
+    patEl.innerHTML = patHtml;
+  }
+}
+
 </script>
 </body>
 </html>
