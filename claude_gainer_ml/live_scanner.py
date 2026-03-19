@@ -112,20 +112,20 @@ def _fmt_price(val) -> str:
         return f"${val:.10f}"
 
 # ── Adaptive Threshold (v1.5: rebalanced — v1.4 was unreachable, 0 picks for 12 days) ──
-DEFAULT_THRESHOLD = 0.25
+DEFAULT_THRESHOLD = 0.65
 # v1.5: Reduced boost — model max output ~25%, old 0.55+0.10=0.65 was impossible
 BUY_THRESHOLD_BOOST = 0.02   # BUY needs threshold + 0.02 (effective ~0.27)
 SELL_THRESHOLD_DISCOUNT = 0.05  # SELL can be threshold - 0.05
 MIN_SL_DISTANCE_PCT = 0.008  # v1.4: min 0.8% SL distance
 # v1.5: Relative ranking fallback — if nothing passes threshold, pick top N above floor
-RELATIVE_RANKING_FLOOR = 0.15  # Minimum probability for relative picks
+RELATIVE_RANKING_FLOOR = 0.50  # Minimum probability for relative picks (raised from 0.15)
 RELATIVE_RANKING_MAX = 3       # Max picks in relative mode
 ADAPTIVE_THRESHOLD_FILE = TRACKER_DIR / "adaptive_threshold.json"
 
 # ── v4.0: Volume Velocity & Wide Universe constants ──────────────────────
 VOLUME_VELOCITY_THRESHOLD = 3.0   # 1h vol > 3x avg hourly vol = volume spike
 VOLUME_VELOCITY_EXTREME = 5.0     # >5x = extreme spike, lower prediction threshold
-EXTREME_SPIKE_THRESHOLD = 0.15    # Prediction threshold for extreme volume spikes
+EXTREME_SPIKE_THRESHOLD = 0.45    # Prediction threshold for extreme volume spikes (raised from 0.15)
 MIN_24H_VOLUME_USD = 500_000      # Minimum 24h volume to include a pair ($500K)
 RAPID_SCAN_PRICE_CHANGE_MIN = 5.0 # Rapid scan: min +5% 1h change to flag
 RAPID_SCAN_VOL_MULT_MIN = 3.0     # Rapid scan: min 3x volume spike to flag
@@ -908,7 +908,7 @@ def get_adaptive_threshold():
 
 
 def update_adaptive_threshold(resolved_picks):
-    """v1.5: Rebalanced adaptive threshold — floor 0.15, ceiling 0.45, gentler steps."""
+    """v2.0: Raised floor/ceiling to combat class imbalance — floor 0.55, ceiling 0.80."""
     if len(resolved_picks) < 5:
         return
     recent = resolved_picks[-30:]
@@ -916,12 +916,12 @@ def update_adaptive_threshold(resolved_picks):
     wr = wins / len(recent) if recent else 0
     current = get_adaptive_threshold()
 
-    # v1.5: Gentler adjustments, realistic floor/ceiling for weak model
-    if wr < 0.30 and current < 0.45:
-        new_t = min(current + 0.02, 0.45)  # Ceiling 0.45 (was 0.75)
+    # v2.0: Higher floor/ceiling — be selective, not permissive
+    if wr < 0.30 and current < 0.80:
+        new_t = min(current + 0.02, 0.80)  # Ceiling 0.80
         reason = f"WR {wr:.0%} too low — tightening"
-    elif wr > 0.45 and current > 0.15:
-        new_t = max(current - 0.02, 0.15)  # Floor 0.15 (was 0.45)
+    elif wr > 0.50 and current > 0.55:
+        new_t = max(current - 0.02, 0.55)  # Floor 0.55
         reason = f"WR {wr:.0%} strong — relaxing"
     else:
         return

@@ -29,13 +29,19 @@ import joblib
 
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.preprocessing import StandardScaler
-from sklearn.metrics import precision_score, recall_score, f1_score, roc_auc_score
+from sklearn.metrics import precision_score, recall_score, f1_score, roc_auc_score, average_precision_score
 
 try:
     import xgboost as xgb
     HAS_XGB = True
 except ImportError:
     HAS_XGB = False
+
+try:
+    from imblearn.over_sampling import SMOTE
+    HAS_IMBLEARN = True
+except ImportError:
+    HAS_IMBLEARN = False
 
 warnings.filterwarnings("ignore", category=FutureWarning)
 
@@ -288,8 +294,8 @@ def _sample_hyperparams(stagnant_count):
     xgb_n_estimators = rng.choice([50, 100, 200, 300, 500])
     xgb_learning_rate = rng.choice([0.01, 0.03, 0.05, 0.1, 0.2])
 
-    # Classification threshold: lower = more recalls, some false positives
-    cls_threshold = rng.choice([0.20, 0.25, 0.30, 0.35, 0.40])
+    # Classification threshold: higher = more selective, better precision
+    cls_threshold = rng.choice([0.55, 0.60, 0.65, 0.70, 0.75])
 
     # After 3+ stagnant retrains, try different positive label thresholds
     gain_thresholds = [0.03]  # default 3%
@@ -407,6 +413,29 @@ def retrain_model():
     X_train, X_test = X[:split_idx], X[split_idx:]
     y_train, y_test = y[:split_idx], y[split_idx:]
 
+    # SMOTE oversampling for class imbalance
+    n_pos_train = int(sum(y_train == 1))
+    n_neg_train = int(sum(y_train == 0))
+    imbalance_ratio = n_neg_train / max(n_pos_train, 1)
+    print(f"  Class balance: {n_pos_train} pos / {n_neg_train} neg (ratio 1:{imbalance_ratio:.0f})")
+
+    if HAS_IMBLEARN and imbalance_ratio > 5 and n_pos_train >= 5:
+        target_ratio = max(0.15, n_pos_train / n_neg_train)
+        print(f"  Applying SMOTE (target minority ratio ~{target_ratio:.0%})...")
+        try:
+            smote = SMOTE(
+                sampling_strategy=target_ratio,
+                k_neighbors=min(5, n_pos_train - 1),
+                random_state=42,
+            )
+            X_train, y_train = smote.fit_resample(X_train, y_train)
+            print(f"  After SMOTE: {int(sum(y_train==1))} pos / {int(sum(y_train==0))} neg")
+        except Exception as e:
+            print(f"  [WARN] SMOTE failed ({e}), using original data")
+    else:
+        reason = "not installed" if not HAS_IMBLEARN else f"ratio OK ({imbalance_ratio:.0f}:1)" if imbalance_ratio <= 5 else f"too few positives ({n_pos_train})"
+        print(f"  SMOTE skipped: {reason}")
+
     # Scale
     scaler = StandardScaler()
     X_train_scaled = scaler.fit_transform(X_train)
@@ -473,13 +502,16 @@ def retrain_model():
     prec = precision_score(y_test, ensemble_pred, zero_division=0)
     rec = recall_score(y_test, ensemble_pred, zero_division=0)
     f1 = f1_score(y_test, ensemble_pred, zero_division=0)
-    auc = roc_auc_score(y_test, ensemble_proba) if len(np.unique(y_test)) > 1 else 0
+    roc_auc = roc_auc_score(y_test, ensemble_proba) if len(np.unique(y_test)) > 1 else 0
+    pr_auc = average_precision_score(y_test, ensemble_proba) if len(np.unique(y_test)) > 1 else 0
+    auc = pr_auc  # Use PR-AUC as primary metric (more meaningful with severe class imbalance)
 
     print(f"\n  Retrained Model Metrics (threshold={cls_threshold}):")
     print(f"    Precision: {prec:.4f}")
     print(f"    Recall:    {rec:.4f}")
     print(f"    F1:        {f1:.4f}")
-    print(f"    ROC-AUC:   {auc:.4f}")
+    print(f"    ROC-AUC:   {roc_auc:.4f}")
+    print(f"    PR-AUC:    {pr_auc:.4f} (primary metric for imbalanced data)")
 
     # Load previous metrics for comparison
     prev_meta = {}
@@ -528,10 +560,12 @@ def retrain_model():
             "precision": round(prec, 4),
             "recall": round(rec, 4),
             "f1": round(f1, 4),
-            "roc_auc": round(auc, 4),
+            "roc_auc": round(roc_auc, 4),
+            "pr_auc": round(pr_auc, 4),
         },
         "previous_metrics": prev_metrics,
         "has_xgboost": HAS_XGB,
+        "has_imblearn": HAS_IMBLEARN,
     }
     with open(TRAINING_META, "w") as f:
         json.dump(meta, f, indent=2)

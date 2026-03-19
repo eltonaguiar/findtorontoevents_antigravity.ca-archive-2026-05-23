@@ -40,8 +40,8 @@ from sklearn.calibration import CalibratedClassifierCV
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import (
     accuracy_score, precision_score, recall_score,
-    f1_score, roc_auc_score, classification_report,
-    confusion_matrix, brier_score_loss
+    f1_score, roc_auc_score, average_precision_score,
+    classification_report, confusion_matrix, brier_score_loss
 )
 import joblib
 
@@ -852,7 +852,10 @@ def train_models(df):
     else:
         ensemble_proba = rf_proba
 
-    ensemble_pred = (ensemble_proba >= 0.5).astype(int)
+    # v3.1: Raised threshold from 0.5 to 0.65 to combat class imbalance
+    # (with 0.96% positive rate, low threshold predicts everything as gainer)
+    CLASSIFICATION_THRESHOLD = 0.65
+    ensemble_pred = (ensemble_proba >= CLASSIFICATION_THRESHOLD).astype(int)
 
     acc = accuracy_score(y_test, ensemble_pred)
     prec = precision_score(y_test, ensemble_pred, zero_division=0)
@@ -860,6 +863,7 @@ def train_models(df):
     f1 = f1_score(y_test, ensemble_pred, zero_division=0)
     ensemble_brier = brier_score_loss(y_test, ensemble_proba) if len(np.unique(y_test)) > 1 else 1.0
 
+    print(f"    Threshold: {CLASSIFICATION_THRESHOLD}")
     print(f"    Accuracy:  {acc:.4f}")
     print(f"    Precision: {prec:.4f}")
     print(f"    Recall:    {rec:.4f}")
@@ -868,9 +872,12 @@ def train_models(df):
 
     if len(np.unique(y_test)) > 1:
         auc = roc_auc_score(y_test, ensemble_proba)
+        pr_auc = average_precision_score(y_test, ensemble_proba)
         print(f"    ROC-AUC:   {auc:.4f}")
+        print(f"    PR-AUC:    {pr_auc:.4f} (primary metric for imbalanced data)")
     else:
         auc = 0.0
+        pr_auc = 0.0
 
     # Confusion matrix
     cm = confusion_matrix(y_test, ensemble_pred)
@@ -918,6 +925,7 @@ def train_models(df):
         "positive_rate_train": float(sum(y_train) / len(y_train)),
         "positive_rate_test": float(sum(y_test) / len(y_test)),
         "ensemble_weights": {"rf": 0.45, "xgb": 0.55} if HAS_XGB else {"rf": 1.0},
+        "classification_threshold": CLASSIFICATION_THRESHOLD,
         "metrics": {
             "type": "BACKTEST (purged walk-forward)",
             "accuracy": round(acc, 4),
@@ -925,6 +933,7 @@ def train_models(df):
             "recall": round(rec, 4),
             "f1": round(f1, 4),
             "roc_auc": round(auc, 4),
+            "pr_auc": round(pr_auc, 4),
             "brier_score": round(ensemble_brier, 4),
         },
         "enhancements_v2": [
