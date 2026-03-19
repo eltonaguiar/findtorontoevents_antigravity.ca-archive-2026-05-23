@@ -588,6 +588,197 @@ def _extract_confidence(raw: dict) -> float:
     return 0.0
 
 
+# ── ML enrichment: skyrocket, winner patterns, precursors, momentum ──
+
+def _load_ml_enrichment_data() -> dict:
+    """Load ML scanner outputs for pick enrichment. Returns dict of loaded data; missing files are skipped."""
+    ml_data = {}
+
+    # a) Skyrocket alerts — keyed by normalized symbol
+    skyrocket_path = ROOT / "skyrocket_detector" / "data" / "alerts.json"
+    try:
+        if skyrocket_path.exists():
+            raw = json.loads(skyrocket_path.read_text(encoding="utf-8"))
+            alerts = raw.get("alerts", []) if isinstance(raw, dict) else raw
+            ml_data["skyrocket"] = {}
+            for alert in alerts:
+                sym = _normalize_symbol(alert.get("symbol", ""))
+                prob = float(alert.get("probability", 0))
+                if sym and prob >= 0.65:
+                    ml_data["skyrocket"][sym] = {
+                        "probability": round(prob, 4),
+                        "tp_pct": alert.get("tp_pct"),
+                        "timestamp": alert.get("timestamp", ""),
+                    }
+            log.info("ML enrichment: loaded %d skyrocket alerts (prob >= 0.65)", len(ml_data["skyrocket"]))
+    except Exception as e:
+        log.warning("ML enrichment: skyrocket load failed: %s", e)
+
+    # b) Winner patterns — look for most_frequent_winners list
+    winner_path = ROOT / "alpha_engine" / "data" / "winner_patterns.json"
+    try:
+        if winner_path.exists():
+            raw = json.loads(winner_path.read_text(encoding="utf-8"))
+            winners = set()
+            # Handle both list and dict formats
+            if isinstance(raw, dict):
+                for sym in raw.get("most_frequent_winners", []):
+                    winners.add(_normalize_symbol(str(sym)))
+            elif isinstance(raw, list):
+                for item in raw:
+                    if isinstance(item, str):
+                        winners.add(_normalize_symbol(item))
+                    elif isinstance(item, dict):
+                        winners.add(_normalize_symbol(item.get("symbol", "")))
+            ml_data["winners"] = winners
+            log.info("ML enrichment: loaded %d winner pattern symbols", len(winners))
+    except Exception as e:
+        log.warning("ML enrichment: winner_patterns load failed: %s", e)
+
+    # c) Precursor picks — keyed by normalized symbol, filter by precursor_score >= 4
+    precursor_path = ROOT / "alpha_engine" / "data" / "precursor_picks.json"
+    try:
+        if precursor_path.exists():
+            raw = json.loads(precursor_path.read_text(encoding="utf-8"))
+            picks = raw if isinstance(raw, list) else raw.get("picks", [])
+            ml_data["precursors"] = {}
+            for p in picks:
+                sym = _normalize_symbol(p.get("symbol", ""))
+                score = float(p.get("precursor_score", p.get("score", 0)) or 0)
+                if sym and score >= 4:
+                    ml_data["precursors"][sym] = {
+                        "score": score,
+                        "reason": p.get("precursor_reason", ""),
+                    }
+            log.info("ML enrichment: loaded %d precursor symbols (score >= 4)", len(ml_data["precursors"]))
+    except Exception as e:
+        log.warning("ML enrichment: precursor_picks load failed: %s", e)
+
+    # d) Momentum picks — active pumping symbols (status == OPEN)
+    momentum_path = ROOT / "alpha_engine" / "data" / "momentum_picks.json"
+    try:
+        if momentum_path.exists():
+            raw = json.loads(momentum_path.read_text(encoding="utf-8"))
+            picks = raw if isinstance(raw, list) else raw.get("picks", [])
+            ml_data["momentum"] = set()
+            for p in picks:
+                status = (p.get("status") or "").upper()
+                if status == "OPEN":
+                    sym = _normalize_symbol(p.get("symbol", ""))
+                    if sym:
+                        ml_data["momentum"].add(sym)
+            log.info("ML enrichment: loaded %d actively pumping momentum symbols", len(ml_data["momentum"]))
+    except Exception as e:
+        log.warning("ML enrichment: momentum_picks load failed: %s", e)
+
+    return ml_data
+
+
+def _enrich_picks_with_ml(picks: list, ml_data: dict) -> None:
+    """Add ML bonus scores to picks in-place. Caps total ML bonus at +10 per pick."""
+    if not ml_data:
+        return
+
+    skyrocket = ml_data.get("skyrocket", {})
+    winners = ml_data.get("winners", set())
+    precursors = ml_data.get("precursors", {})
+    momentum = ml_data.get("momentum", set())
+
+    enriched_count = 0
+    for pick in picks:
+        sym = _normalize_symbol(pick.get("symbol", ""))
+        if not sym:
+            continue
+
+        ml_bonus = 0
+        ml_enrichment = {}
+
+        # a) Skyrocket potential: +5
+        if sym in skyrocket:
+            ml_bonus += 5
+            pick["skyrocket_potential"] = True
+            ml_enrichment["skyrocket"] = {
+                "bonus": 5,
+                "probability": skyrocket[sym]["probability"],
+            }
+
+        # b) Winner pattern: +3
+        if sym in winners:
+            ml_bonus += 3
+            ml_enrichment["winner_pattern"] = {"bonus": 3}
+
+        # c) Precursor match: +3
+        if sym in precursors:
+            ml_bonus += 3
+            pick["precursor_match"] = True
+            ml_enrichment["precursor"] = {
+                "bonus": 3,
+                "score": precursors[sym]["score"],
+                "reason": precursors[sym]["reason"],
+            }
+
+        # d) Momentum active: +2
+        if sym in momentum:
+            ml_bonus += 2
+            pick["momentum_active"] = True
+            ml_enrichment["momentum"] = {"bonus": 2}
+
+        # Cap total ML bonus at +10
+        ml_bonus = min(ml_bonus, 10)
+
+        if ml_bonus > 0:
+            current_score = _float(pick.get("score", 0))
+            pick["score"] = round(current_score + ml_bonus, 2)
+            ml_enrichment["total_bonus"] = ml_bonus
+            pick["ml_enrichment"] = ml_enrichment
+            enriched_count += 1
+
+    log.info("ML enrichment: enhanced %d/%d picks with ML bonuses", enriched_count, len(picks))
+
+
+def _compute_data_freshness(active_picks_path: Path) -> dict:
+    """Compute data freshness metadata for the payload."""
+    now = datetime.now(timezone.utc)
+    freshness = {
+        "last_dashboard_build": now.isoformat(),
+        "last_alpha_scan": None,
+        "stale_warning": False,
+    }
+
+    try:
+        if active_picks_path.exists():
+            # Use file modification time as the scan timestamp
+            mtime = active_picks_path.stat().st_mtime
+            scan_dt = datetime.fromtimestamp(mtime, tz=timezone.utc)
+            freshness["last_alpha_scan"] = scan_dt.isoformat()
+
+            # Also try to extract most recent scan_timestamp from the picks themselves
+            raw = json.loads(active_picks_path.read_text(encoding="utf-8"))
+            picks = raw if isinstance(raw, list) else raw.get("picks", [])
+            latest_ts = None
+            for p in picks:
+                ts = p.get("scan_timestamp", "")
+                if ts and (latest_ts is None or ts > latest_ts):
+                    latest_ts = ts
+            if latest_ts:
+                freshness["last_alpha_scan"] = latest_ts
+                try:
+                    # Parse the ISO timestamp to check staleness
+                    scan_dt = datetime.fromisoformat(latest_ts.replace("Z", "+00:00"))
+                except (ValueError, TypeError):
+                    pass
+
+            # Stale if more than 2 hours old
+            age_hours = (now - scan_dt).total_seconds() / 3600
+            freshness["stale_warning"] = age_hours > 2.0
+            freshness["age_hours"] = round(age_hours, 1)
+    except Exception as e:
+        log.warning("Data freshness check failed: %s", e)
+        freshness["stale_warning"] = True
+
+    return freshness
+
+
 # ── Asset class derivation ──
 
 _CRYPTO_SUFFIXES = ("USDT", "BTC", "ETH", "BUSD", "USDC", "USD")

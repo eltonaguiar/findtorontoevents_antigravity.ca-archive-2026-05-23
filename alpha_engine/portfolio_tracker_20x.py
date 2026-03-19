@@ -86,6 +86,63 @@ SYMBOL_WHITELIST_20X = {
 }
 
 
+def fetch_btc_4h_regime():
+    """Fetch BTC price change over last 4 hours to determine market regime.
+
+    Uses Binance klines with api1/api2/api3 failover chain.
+    Returns tuple: (regime_str, btc_change_pct)
+      - "bearish" if BTC 4h change < -1%
+      - "bullish" if BTC 4h change > +1%
+      - "neutral" otherwise
+    """
+    binance_urls = [
+        "https://api1.binance.com",
+        "https://api2.binance.com",
+        "https://api3.binance.com",
+        "https://api.binance.com",
+        "https://data-api.binance.vision",
+    ]
+    for base in binance_urls:
+        try:
+            url = f"{base}/api/v3/klines?symbol=BTCUSDT&interval=1h&limit=5"
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            resp = urllib.request.urlopen(req, timeout=10)
+            klines = json.loads(resp.read())
+            if klines and len(klines) >= 4:
+                open_4h_ago = float(klines[0][1])  # open of 4h-ago candle
+                close_now = float(klines[-1][4])    # close of latest candle
+                if open_4h_ago > 0:
+                    change_pct = (close_now - open_4h_ago) / open_4h_ago * 100
+                    if change_pct < -1.0:
+                        regime = "bearish"
+                    elif change_pct > 1.0:
+                        regime = "bullish"
+                    else:
+                        regime = "neutral"
+                    return regime, round(change_pct, 2)
+        except Exception:
+            continue
+
+    # Fallback: CoinGecko BTC price (no klines, use 24h change as proxy)
+    try:
+        url = "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        resp = urllib.request.urlopen(req, timeout=10)
+        data = json.loads(resp.read())
+        change_24h = data.get("bitcoin", {}).get("usd_24h_change", 0)
+        # Approximate 4h from 24h: scale by 1/6 (rough)
+        approx_4h = change_24h / 6.0
+        if approx_4h < -1.0:
+            return "bearish", round(approx_4h, 2)
+        elif approx_4h > 1.0:
+            return "bullish", round(approx_4h, 2)
+        return "neutral", round(approx_4h, 2)
+    except Exception:
+        pass
+
+    return "neutral", 0.0  # fail-open: allow trades if regime unknown
+
+
 def fetch_prices():
     """Fetch live prices with 3-API fallback chain."""
     apis = [
@@ -479,6 +536,13 @@ def run_check():
         except Exception:
             pass
 
+    # === REGIME GATE: Block directional entries against BTC 4h trend ===
+    # At 20x leverage, entering LONGs in a bearish market is catastrophic.
+    # SOL/BTC/XRP lost ~40% each because winner_pattern_precursor entered LONGs during bearish regime.
+    btc_regime, btc_4h_change = fetch_btc_4h_regime()
+    if btc_regime != "neutral":
+        print(f"  [REGIME] BTC 4h regime: {btc_regime} ({btc_4h_change:+.2f}%)")
+
     for pick in active_picks:
         if not isinstance(pick, dict):
             continue
@@ -552,6 +616,16 @@ def run_check():
 
         # Block SHORTs at 20x -- 20.5% WR = guaranteed loss at leverage
         if BLOCK_SHORTS_20X and direction in ("SHORT", "SELL"):
+            continue
+
+        # === REGIME GATE: Hard block on directional entries at 20x ===
+        # Bearish regime: block ALL new LONGs (catastrophic at 20x)
+        # Bullish regime: block ALL new SHORTs (already blocked by BLOCK_SHORTS_20X above, but explicit)
+        if btc_regime == "bearish" and direction in ("LONG", "BUY"):
+            print(f"  REGIME GATE: blocked LONG entry on {sym} in bearish regime (BTC 4h: {btc_4h_change:+.2f}%)")
+            continue
+        if btc_regime == "bullish" and direction in ("SHORT", "SELL"):
+            print(f"  REGIME GATE: blocked SHORT entry on {sym} in bullish regime (BTC 4h: {btc_4h_change:+.2f}%)")
             continue
 
         # Regime direction filter -- don't take LONGs when market is against them

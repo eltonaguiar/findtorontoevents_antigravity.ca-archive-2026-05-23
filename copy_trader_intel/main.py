@@ -480,13 +480,22 @@ def main():
     deduped = deduplicate_picks(all_picks)
     print(f"  After dedup: {len(deduped)}")
 
-    # Enrich with market context (funding, OI, fear/greed, DVOL, L/S ratios)
+    # Enrich with market context (funding, OI, fear/greed, DVOL, L/S ratios, RSI, volume)
     try:
         from enrichment_pipeline import run_enrichment
         print(f"\n--- Market Context Enrichment ---")
         deduped = run_enrichment(deduped)
     except Exception as e:
         print(f"  [WARN] Enrichment failed (picks saved without context): {e}")
+
+    # Quality gate: filter out picks with adjusted confidence < 0.55
+    pre_gate_count = len(deduped)
+    deduped = [p for p in deduped if p.get("confidence", 0.5) >= 0.55]
+    removed = pre_gate_count - len(deduped)
+    if removed > 0:
+        print(f"  Quality gate: removed {removed} low-confidence picks (confidence < 0.55)")
+    else:
+        print(f"  Quality gate: all {len(deduped)} picks passed (confidence >= 0.55)")
 
     # Save
     save_consolidated_picks(deduped)

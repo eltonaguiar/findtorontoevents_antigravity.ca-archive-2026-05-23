@@ -296,6 +296,46 @@ def _compute_vwap(candles: list[dict]) -> float | None:
 # Core scanning logic
 # ---------------------------------------------------------------------------
 
+def _fetch_btc_4h_regime() -> tuple[str, float]:
+    """Fetch BTC 4h regime using Binance klines with failover.
+
+    Returns (regime, change_pct):
+      "bearish" if < -1%, "bullish" if > +1%, else "neutral".
+    """
+    for base in BINANCE_BASES:
+        try:
+            url = f"{base}/api/v3/klines?symbol=BTCUSDT&interval=1h&limit=5"
+            data = _fetch_json(url)
+            if data and isinstance(data, list) and len(data) >= 4:
+                open_4h = float(data[0][1])
+                close_now = float(data[-1][4])
+                if open_4h > 0:
+                    change = (close_now - open_4h) / open_4h * 100
+                    if change < -1.0:
+                        return "bearish", round(change, 2)
+                    elif change > 1.0:
+                        return "bullish", round(change, 2)
+                    return "neutral", round(change, 2)
+        except Exception:
+            continue
+        time.sleep(_RATE_LIMIT_DELAY)
+
+    # CoinGecko fallback
+    try:
+        url = f"{COINGECKO_BASE}/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true"
+        data = _fetch_json(url)
+        if data and "bitcoin" in data:
+            approx_4h = data["bitcoin"].get("usd_24h_change", 0) / 6.0
+            if approx_4h < -1.0:
+                return "bearish", round(approx_4h, 2)
+            elif approx_4h > 1.0:
+                return "bullish", round(approx_4h, 2)
+            return "neutral", round(approx_4h, 2)
+    except Exception:
+        pass
+    return "neutral", 0.0
+
+
 def scan_for_precursors(symbols: list[str] | None = None, top_n: int = 50) -> list[dict]:
     """Scan top crypto for precursor patterns that predict pumps.
 
@@ -403,7 +443,15 @@ def generate_picks(candidates: list[dict]) -> list[dict]:
     - take_profit = entry * 1.06 (6% -- average ideal TP)
     - stop_loss = entry * 0.975 (2.5% -- tight SL for momentum plays)
     - R:R = 2.4
+
+    Regime awareness: In bearish regime, only emit SHORT picks or skip entirely.
+    In bullish regime, emit normal BUY picks.
     """
+    # Check BTC 4h regime before generating any picks
+    btc_regime, btc_4h_change = _fetch_btc_4h_regime()
+    if btc_regime == "bearish":
+        log.warning("REGIME GATE: bearish regime detected (BTC 4h: %+.2f%%) -- skipping all LONG/BUY picks", btc_4h_change)
+
     now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -418,6 +466,11 @@ def generate_picks(candidates: list[dict]) -> list[dict]:
 
     picks = []
     for cand in candidates:
+        # In bearish regime: skip BUY picks entirely (this strategy is LONG-only)
+        if btc_regime == "bearish":
+            log.info("  REGIME GATE: skipping %s BUY in bearish regime", cand["symbol"])
+            continue
+
         entry = cand["current_price"]
         tp = round(entry * 1.06, 6)
         sl = round(entry * 0.975, 6)
@@ -476,6 +529,8 @@ def generate_picks(candidates: list[dict]) -> list[dict]:
             "precursor_reason": reason,
             "precursor_features": cand["features"],
             "scan_timestamp": now_iso,
+            "regime_at_signal": btc_regime,
+            "btc_4h_change_at_signal": btc_4h_change,
         }
         picks.append(pick)
 
