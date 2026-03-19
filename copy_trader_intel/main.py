@@ -24,6 +24,7 @@ Usage:
     python copy_trader_intel/main.py --dex-only   # All DEX (Copin+dYdX+GMX+Drift)
     python copy_trader_intel/main.py --fast        # Quick scan (top 5 per source)
     python copy_trader_intel/main.py --learn       # Run strategy learning engine after scan
+    python copy_trader_intel/main.py --variations  # Force variation forward tester (auto when not --fast)
 """
 
 import json
@@ -367,6 +368,7 @@ def main():
     dex_only = "--dex-only" in args
     fast = "--fast" in args
     learn = "--learn" in args
+    variations = "--variations" in args
 
     all_picks = []
     scraper_results = {}
@@ -554,6 +556,20 @@ def main():
             run_strategy_learner()
         except Exception as e:
             print(f"  [WARN] Strategy learner failed: {e}")
+            import traceback
+            traceback.print_exc()
+
+    # Strategy Variation Forward Tester (runs when --variations flag or not --fast)
+    if variations or (not fast and not okx_only and not hl_only):
+        try:
+            from strategy_variation_engine import generate_variations
+            from variation_forward_tester import update_all_variations
+            print(f"\n--- Strategy Variation Engine ---")
+            generate_variations()
+            print(f"\n--- Variation Forward Tester ---")
+            update_all_variations(picks=deduped)
+        except Exception as e:
+            print(f"  [WARN] Variation forward tester failed: {e}")
             import traceback
             traceback.print_exc()
 
