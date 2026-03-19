@@ -770,14 +770,15 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
         pick["current_price"] = current_price
         pick["last_checked"] = _now_iso()
 
-        # Hold duration
+        # Hold duration — use fractional days so sub-day max_hold (e.g. 0.5 = 12h) works
         entry_date = pick.get("entry_date", _now_date())
         try:
-            days_held = (datetime.now(timezone.utc) -
-                         datetime.strptime(entry_date, "%Y-%m-%d").replace(tzinfo=timezone.utc)).days
+            _hold_delta = (datetime.now(timezone.utc) -
+                           datetime.strptime(entry_date, "%Y-%m-%d").replace(tzinfo=timezone.utc))
+            days_held = _hold_delta.total_seconds() / 86400.0
         except (ValueError, TypeError):
             days_held = 0
-        pick["hold_days"] = days_held
+        pick["hold_days"] = round(days_held, 2)
 
         # SL grace period: compute pick age in hours from created_at timestamp
         # Trades need time to breathe — skip SL check if pick < 4 hours old
@@ -820,8 +821,7 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
                           f"(grace={SL_GRACE_HOURS}h)")
                 else:
                     exit_reason = "SL_HIT"
-                    worst_price = sl * (1 - SL_SLIPPAGE)  # LONG SL fills slightly below stop
-                    exit_price = worst_price if current_price > sl else current_price
+                    exit_price = sl * (1 - SL_SLIPPAGE)  # LONG SL fills slightly below stop
             # Trailing stop
             elif TRAILING_STOP.get(category):
                 profit_pct = (hwm - entry_price) / entry_price
@@ -842,8 +842,7 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
                           f"(grace={SL_GRACE_HOURS}h)")
                 else:
                     exit_reason = "SL_HIT"
-                    worst_price = sl * (1 + SL_SLIPPAGE)  # SHORT SL fills slightly above stop
-                    exit_price = worst_price if current_price < sl else current_price
+                    exit_price = sl * (1 + SL_SLIPPAGE)  # SHORT SL fills slightly above stop
 
         # Max hold time — score-aware: low-grade picks expire faster
         _, _, max_hold = CATEGORY_RISK.get(category, (-0.08, 0.15, 10))
