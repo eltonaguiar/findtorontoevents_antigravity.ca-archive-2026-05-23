@@ -22,121 +22,24 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install -q numpy pandas scikit-learn requests joblib
+          pip install -q requests numpy pandas scikit-learn joblib
           pip install -q lightgbm || echo "LightGBM not available, using sklearn fallback"
 
-      - name: Run Skyrocket Detector
-        run: |
-          echo "=== Skyrocket Detector — Live Scan ==="
-          python -m skyrocket_detector.detector
-        env:
-          PYTHONPATH: ${{ github.workspace }}
-
-      - name: Train model if no model exists
+      - name: Train model if needed
         run: |
           if [ ! -f skyrocket_detector/data/skyrocket_model.joblib ]; then
-            echo "No model found — running initial training on Binance historical data..."
-            python -c "
-          import sys, json, os
-          sys.path.insert(0, '.')
-          from skyrocket_detector.config import SYMBOLS, SKYROCKET_THRESHOLD, LOOKBACK_BARS, FORWARD_WINDOW
-          from skyrocket_detector.label_builder import build_labels
-          from skyrocket_detector.feature_engine import compute_features, FEATURE_NAMES
-          from skyrocket_detector.model import SkyrocketModel
-          import pandas as pd
-          import numpy as np
-          import requests, time
-
-          # Fetch historical 1h data for top 10 symbols
-          all_X, all_y = [], []
-          train_symbols = SYMBOLS[:10]
-          total = len(train_symbols)
-          failed_symbols = []
-
-          for idx, sym in enumerate(train_symbols, 1):
-              print(f'Training symbol {idx}/{total}: {sym}...')
-              try:
-                  # Try futures API first, fall back to spot
-                  url = f'https://fapi.binance.com/fapi/v1/klines?symbol={sym}&interval=1h&limit=1500'
-                  r = requests.get(url, timeout=15)
-                  if r.status_code != 200:
-                      url = f'https://api.binance.com/api/v3/klines?symbol={sym}&interval=1h&limit=1500'
-                      r = requests.get(url, timeout=15)
-                  if r.status_code != 200:
-                      # Third fallback: data-api mirror
-                      url = f'https://data-api.binance.vision/api/v3/klines?symbol={sym}&interval=1h&limit=1500'
-                      r = requests.get(url, timeout=15)
-                  if r.status_code != 200:
-                      print(f'  {sym} FAILED: HTTP {r.status_code}')
-                      failed_symbols.append(sym)
-                      continue
-                  data = r.json()
-                  if not isinstance(data, list) or len(data) < 100:
-                      print(f'  {sym} SKIPPED: only {len(data) if isinstance(data, list) else 0} bars')
-                      failed_symbols.append(sym)
-                      continue
-                  df = pd.DataFrame(data, columns=['ts','open','high','low','close','volume','ct','qv','nt','tbv','tqv','ignore'])
-                  for col in ['open','high','low','close','volume']:
-                      df[col] = pd.to_numeric(df[col])
-                  df['timestamp'] = pd.to_datetime(df['ts'], unit='ms')
-                  # Build labels (adds 'label' column)
-                  df = build_labels(df)
-                  # Compute features (adds feature columns to df copy)
-                  featured_df = compute_features(df)
-                  # Extract only feature columns and label, drop NaN
-                  feature_cols = [c for c in FEATURE_NAMES if c in featured_df.columns]
-                  merged = featured_df[feature_cols + ['label']].dropna()
-                  if len(merged) > 100:
-                      all_X.append(merged[feature_cols])
-                      all_y.append(merged['label'])
-                      print(f'  {sym}: {len(merged)} bars, {int(merged.label.sum())} positive')
-                  else:
-                      print(f'  {sym} SKIPPED: only {len(merged)} valid bars after NaN removal')
-                  time.sleep(0.5)
-              except Exception as e:
-                  print(f'  {sym} FAILED: {e}')
-                  failed_symbols.append(sym)
-
-          if failed_symbols:
-              print(f'Failed symbols: {failed_symbols}')
-
-          if all_X:
-              X = pd.concat(all_X, ignore_index=True)
-              y = pd.concat(all_y, ignore_index=True)
-              total_bars = len(X)
-              print(f'Total training bars: {total_bars}, positive labels: {int(y.sum())} ({y.mean()*100:.1f}%)')
-
-              if total_bars < 500:
-                  print(f'WARNING: Only {total_bars} bars — skipping training (need >= 500 for reliable model)')
-                  sys.exit(0)
-
-              model = SkyrocketModel()
-              print('Running walk-forward validation (3 splits)...')
-              metrics = model.walk_forward_validate(X, y, n_splits=3)
-              p = metrics.get('avg_precision', 0)
-              r = metrics.get('avg_recall', 0)
-              f = metrics.get('avg_f1', 0)
-              a = metrics.get('avg_auc', 0)
-              print(f'Walk-forward precision: {p:.3f}')
-              print(f'Walk-forward recall:    {r:.3f}')
-              print(f'Walk-forward F1:        {f:.3f}')
-              print(f'Walk-forward AUC:       {a:.3f}')
-
-              print('Training final model on all data...')
-              model.train(X, y)
-              os.makedirs('skyrocket_detector/data', exist_ok=True)
-              model.save('skyrocket_detector/data/skyrocket_model.joblib')
-              imp = model.feature_importance()
-              print(f'Top features: {json.dumps(dict(list(imp.items())[:5]), indent=2)}')
-              with open('skyrocket_detector/data/training_meta.json', 'w') as f:
-                  json.dump({'symbols': train_symbols, 'bars': total_bars, 'positive': int(y.sum()), 'metrics': metrics}, f, indent=2, default=str)
-              print('Training complete — model saved.')
-          else:
-              print('ERROR: No training data collected from any symbol')
-          "
+            echo "=== No model found — training from Binance historical data ==="
+            python -m skyrocket_detector.train || echo "WARNING: Training failed — scan will be skipped"
           else
             echo "Model exists — skipping training"
           fi
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+
+      - name: Run Skyrocket Detector scan
+        run: |
+          echo "=== Skyrocket Detector — Live Scan ==="
+          python -m skyrocket_detector.detector
         env:
           PYTHONPATH: ${{ github.workspace }}
 

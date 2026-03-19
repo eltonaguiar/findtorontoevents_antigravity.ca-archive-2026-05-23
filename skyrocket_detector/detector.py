@@ -159,12 +159,20 @@ def scan_all_symbols(symbols: list[str] = None) -> list[dict]:
     print(f"[detector] Scanning {len(symbols)} symbols for skyrocket signals...")
     print(f"[detector] Thresholds: prob >= {config.MIN_CONFIDENCE}, vol_accel >= 1.5")
 
-    # Load model
+    # Load model -- auto-train if it doesn't exist
     model = SkyrocketModel()
     if not os.path.exists(_MODEL_PATH):
-        print(f"[detector] ERROR: No trained model found at {_MODEL_PATH}")
-        print("[detector] Run training first to generate the model file.")
-        return []
+        print(f"[detector] No trained model found at {_MODEL_PATH}")
+        print("[detector] Attempting auto-training from Binance historical data...")
+        try:
+            from skyrocket_detector.train import train_if_needed
+            trained = train_if_needed()
+            if not trained:
+                print("[detector] Training failed -- cannot scan without a model")
+                return []
+        except Exception as e:
+            print(f"[detector] Training failed: {e}")
+            return []
 
     try:
         model.load(_MODEL_PATH)
