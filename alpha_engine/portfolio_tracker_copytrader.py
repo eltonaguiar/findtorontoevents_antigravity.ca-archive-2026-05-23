@@ -347,7 +347,7 @@ def run_check():
 
     # === Check existing positions for TP/SL ===
     positions_to_close = []
-    for pos_id, pos in list(portfolio["positions"].items()):
+    for pos_id, pos in list(portfolio.get("positions", {}).items()):
         sym = normalize_symbol(pos["symbol"])
         current = prices.get(sym, 0)
         if current <= 0:
