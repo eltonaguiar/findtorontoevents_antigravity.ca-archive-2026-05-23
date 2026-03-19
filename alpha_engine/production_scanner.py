@@ -935,6 +935,13 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral"):
         elif vol_ratio > QUALITY_GATE_MAX_VOL_RATIO:
             reject_reason = f"vol_ratio={vol_ratio:.1f} > 5.0 (17.4% WR)"
 
+        # Gate 6: Block unvalidated strategies with 0 forward trades and low confidence
+        elif (not pick.get("forward_validated", True)
+              and (pick.get("forward_trades", 1) or 0) == 0
+              and conf < 0.80):
+            reject_reason = (f"unvalidated strategy (forward_validated=false, "
+                             f"forward_trades=0, conf={conf:.2f} < 0.80)")
+
         if reject_reason:
             pick["_quality_gate_rejected"] = reject_reason
             rejected.append(pick)

@@ -118,6 +118,18 @@ def _strategy_boost(metrics: dict) -> tuple[float, str]:
         return 0.0, f"insufficient data ({total} trades)"
 
     # Use the most recent window (last 10) for responsiveness
+    pf = metrics.get("profit_factor_last20")
+    avg_pnl = metrics.get("avg_pnl")
+
+    # Fix 6: If WR looks decent but profit_factor < 1.0 AND avg_pnl < 0,
+    # the strategy is winning often but losing MORE per loss (bad R:R).
+    # Boost should be NEGATIVE regardless of recent WR.
+    if (pf is not None and pf < 1.0
+            and avg_pnl is not None and avg_pnl < 0
+            and wr10 >= 0.50):
+        return -0.05, (f"{wr10*100:.0f}% WR but PF={pf:.2f} < 1.0, "
+                        f"avg_pnl={avg_pnl:.2f}% (losing money despite wins)")
+
     if wr10 >= 0.70 and total >= 10:
         return +0.15, f"{wr10*100:.0f}% WR over last {min(total,10)} trades"
     if wr10 >= 0.60 and total >= 10:

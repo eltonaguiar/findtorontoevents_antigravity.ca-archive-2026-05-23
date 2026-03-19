@@ -500,6 +500,86 @@ def main():
         save_consolidated_picks([])
         return []
 
+    # --- Fix 1: Filter out HFT traders from directional cloning ---
+    print(f"\n--- HFT Filter ---")
+    pre_hft = len(all_picks)
+    filtered_picks = []
+    for pick in all_picks:
+        if not isinstance(pick, dict):
+            continue
+        trader_wr = pick.get("trader_win_rate", pick.get("clone_expected_wr", 0))
+        trader_trades = pick.get("trader_total_trades", pick.get("forward_trades", 0))
+        avg_hold = pick.get("trader_avg_hold_hours", pick.get("avg_hold_hours", None))
+
+        # Check 1: Median/avg hold time < 1 hour = HFT/market-maker, skip
+        if avg_hold is not None and avg_hold < 1.0:
+            print(f"  [HFT] Skipping {pick.get('symbol','')} from {pick.get('trader_name', pick.get('strategy',''))}: "
+                  f"avg_hold={avg_hold:.2f}h < 1h (HFT/market-maker)")
+            continue
+
+        # Check 2: 100% WR + >500 trades = likely HFT, reduce confidence
+        if trader_wr is not None and trader_trades is not None:
+            if float(trader_wr) >= 0.99 and int(trader_trades) > 500:
+                old_conf = pick.get("confidence", 0.95)
+                pick["confidence"] = 0.60
+                pick["ml_score"] = 0.60
+                print(f"  [HFT] {pick.get('symbol','')}: 100% WR + {trader_trades} trades = likely HFT, "
+                      f"confidence {old_conf:.2f} -> 0.60")
+
+        filtered_picks.append(pick)
+    all_picks = filtered_picks
+    hft_removed = pre_hft - len(all_picks)
+    if hft_removed:
+        print(f"  HFT filter: removed {hft_removed} picks from HFT/market-maker traders")
+    else:
+        print(f"  HFT filter: all {len(all_picks)} picks passed")
+
+    # --- Fix 2: Score copy trader picks based on per-symbol performance ---
+    print(f"\n--- Per-Symbol Confidence Scoring ---")
+    rescored = 0
+    for pick in all_picks:
+        if not isinstance(pick, dict):
+            continue
+        # Only apply to copy trader picks that have flat 0.95 or near-max confidence
+        source = pick.get("source_system", "")
+        if "copy_trader" not in source and "clone_" not in pick.get("strategy", ""):
+            continue
+
+        trader_wr = pick.get("trader_win_rate", pick.get("clone_expected_wr", None))
+        symbol_wr = pick.get("trader_symbol_wr", None)
+        symbol_pnl = pick.get("trader_symbol_pnl", None)
+
+        old_conf = pick.get("confidence", 0.5)
+
+        if symbol_wr is not None:
+            # Trader has history on this specific symbol
+            if symbol_pnl is not None and symbol_pnl < 0:
+                # Losing on this symbol -- cap at 0.55
+                new_conf = min(0.55, old_conf)
+                pick["confidence"] = round(new_conf, 3)
+                pick["ml_score"] = pick["confidence"]
+                pick["_conf_reason"] = f"trader losing on this symbol (WR={symbol_wr:.0%}, PnL={symbol_pnl:.2f})"
+                rescored += 1
+            else:
+                # Profitable on this symbol -- use formula, allow up to 0.90
+                new_conf = min(0.90, 0.60 + float(symbol_wr) * 0.30)
+                pick["confidence"] = round(new_conf, 3)
+                pick["ml_score"] = pick["confidence"]
+                pick["_conf_reason"] = f"per-symbol scoring (WR={symbol_wr:.0%})"
+                rescored += 1
+        elif trader_wr is not None:
+            # No per-symbol data -- cap at 0.70
+            new_conf = min(0.70, old_conf)
+            if new_conf != old_conf:
+                pick["confidence"] = round(new_conf, 3)
+                pick["ml_score"] = pick["confidence"]
+                pick["_conf_reason"] = "no per-symbol history, capped at 0.70"
+                rescored += 1
+    if rescored:
+        print(f"  Re-scored {rescored} copy trader picks based on per-symbol performance")
+    else:
+        print(f"  No copy trader picks needed re-scoring")
+
     # Deduplicate
     print(f"\n--- Deduplication ---")
     print(f"  Raw picks: {len(all_picks)}")
@@ -513,6 +593,77 @@ def main():
         deduped = run_enrichment(deduped)
     except Exception as e:
         print(f"  [WARN] Enrichment failed (picks saved without context): {e}")
+
+    # --- Fix 3: Block conflicting positions (LONG vs SHORT on same symbol) ---
+    print(f"\n--- Conflict Resolution ---")
+    sym_picks = {}
+    for p in deduped:
+        sym = p.get("symbol", "")
+        sym_picks.setdefault(sym, []).append(p)
+
+    resolved = []
+    conflicts_found = 0
+    for sym, group in sym_picks.items():
+        if len(group) <= 1:
+            resolved.extend(group)
+            continue
+        # Check for direction conflict
+        directions = {}
+        for p in group:
+            d = (p.get("direction", p.get("signal_type", "LONG"))).upper()
+            if d in ("SELL", "SHORT"):
+                d = "SHORT"
+            else:
+                d = "LONG"
+            directions.setdefault(d, []).append(p)
+
+        if len(directions) > 1:
+            # Conflict: LONG + SHORT on same symbol -- keep highest confidence
+            all_conflicting = []
+            for d_group in directions.values():
+                all_conflicting.extend(d_group)
+            all_conflicting.sort(key=lambda x: x.get("confidence", 0), reverse=True)
+            winner = all_conflicting[0]
+            w_dir = (winner.get("direction", winner.get("signal_type", "LONG"))).upper()
+            for loser in all_conflicting[1:]:
+                l_dir = (loser.get("direction", loser.get("signal_type", "LONG"))).upper()
+                l_strat = loser.get("strategy", loser.get("trader_name", "unknown"))
+                w_strat = winner.get("strategy", winner.get("trader_name", "unknown"))
+                if l_dir != w_dir:
+                    print(f"  Conflict detected: {w_strat} {w_dir} vs {l_strat} {l_dir} on {sym} "
+                          f"-- keeping {w_strat} (conf={winner.get('confidence', 0):.2f})")
+                    conflicts_found += 1
+            resolved.append(winner)
+        else:
+            resolved.extend(group)
+
+    deduped = resolved
+    if conflicts_found:
+        print(f"  Resolved {conflicts_found} LONG/SHORT conflicts")
+    else:
+        print(f"  No directional conflicts found")
+
+    # --- Fix 4: Reject stale position copies (entry price drift > 10%) ---
+    print(f"\n--- Stale Position Filter ---")
+    pre_stale = len(deduped)
+    fresh_picks = []
+    for p in deduped:
+        our_entry = p.get("entry_price", 0)
+        trader_entry = p.get("trader_entry_price", p.get("original_entry_price", None))
+
+        if our_entry and trader_entry and trader_entry > 0:
+            diff_pct = abs(our_entry - trader_entry) / trader_entry * 100
+            if diff_pct > 10.0:
+                print(f"  Stale position rejected: {p.get('symbol','')} entry ${our_entry:.4f} vs "
+                      f"trader ${trader_entry:.4f} ({diff_pct:.1f}%)")
+                continue
+        fresh_picks.append(p)
+    stale_removed = pre_stale - len(fresh_picks)
+    deduped = fresh_picks
+    if stale_removed:
+        print(f"  Removed {stale_removed} stale position copies (entry drift > 10%)")
+    else:
+        print(f"  All picks are fresh (no stale positions)")
 
     # Quality gate: filter out picks with adjusted confidence < 0.55
     pre_gate_count = len(deduped)
