@@ -54,10 +54,24 @@ STATS_FILE = DATA_DIR / 'guess_stats.json'
 
 RETRAIN_INTERVAL = 20 * 60   # 20 minutes
 PREDICT_INTERVAL = 60        # 1 minute
-MIN_SAMPLES_TRAIN = 10       # minimum outcome rows before training (lowered for 1m/3m)
+MIN_SAMPLES_TRAIN = 100      # minimum outcome rows before training (prevent overfitting on tiny datasets)
 MIN_SAMPLES_PER_SYMBOL = 20  # below this, use ALL-SYMBOLS pooled model instead of per-symbol
 CONTRARIAN_WINDOW = 200      # number of recent resolved predictions to evaluate contrarian mode
 CONTRARIAN_THRESHOLD = 0.35  # if UP accuracy below this over the window, activate contrarian mode
+MIN_OUTPUT_CONFIDENCE = 0.55 # only output predictions above this confidence (filters pure noise)
+
+# Horizon-dependent candle configuration: (interval, limit)
+# Ensures enough training data per horizon instead of 200x1m for everything
+HORIZON_CANDLE_CONFIG = {
+    1:    ('1m', 500),    # 1min horizon: 500 bars of 1m = 8.3 hours
+    3:    ('1m', 500),    # 3min horizon: 500 bars of 1m = 8.3 hours
+    5:    ('5m', 500),    # 5min horizon: 500 bars of 5m = 41 hours
+    15:   ('15m', 500),   # 15min horizon: 500 bars of 15m = 5.2 days
+    60:   ('1h', 500),    # 1h horizon: 500 bars of 1h = 20.8 days
+    240:  ('1h', 500),    # 4h horizon: 500 bars of 1h = 20.8 days
+    4320: ('1h', 500),    # 3d horizon: 500 bars of 1h = 20.8 days
+    10080:('1h', 500),    # 1w horizon: 500 bars of 1h = 20.8 days
+}
 
 # ---------------------------------------------------------------------------
 # Binance data fetcher — 3-mirror failover (per API Failover Rule)
@@ -323,10 +337,10 @@ def compute_tp_sl(current_price: float, atr: float, direction: str):
 # ---------------------------------------------------------------------------
 
 class QuickGuessAgent:
-    """Production quick-guess ML agent v2.2.
+    """Production quick-guess ML agent v2.3.
 
-    - Fetches real Binance 1m candles (3-mirror failover)
-    - Builds 27+ technical features per candle
+    - Fetches real Binance candles with horizon-appropriate intervals (3-mirror failover)
+    - Builds 30+ technical features per candle (incl. funding rate, hour-of-day)
     - Predicts direction for 1m, 3m, 5m, 15m, 1h, 4h, 3d, 1w horizons
     - Tracks every prediction, resolves against actual price
     - Retrains GradientBoosting models every 20 minutes from real outcomes
@@ -545,7 +559,7 @@ class QuickGuessAgent:
 
     def _get_current_price(self, symbol: str) -> float | None:
         """Get the latest close price for a symbol."""
-        df = self._get_candles(symbol, limit=2)
+        df = self._get_candles(symbol, '1m', limit=2)
         if df is not None and len(df) > 0:
             price = float(df['close'].iloc[-1])
             self._price_cache[symbol] = (
@@ -562,32 +576,41 @@ class QuickGuessAgent:
         """Train models using real candle data + historical outcomes."""
         print(f"\n[QuickGuess] Training at {datetime.now(timezone.utc).strftime('%H:%M:%S')} UTC")
 
+        # Fetch funding rate once per symbol (shared across horizons)
+        funding_cache = {}
+
         for symbol in self.symbols:
-            # Short horizons use 1m candles, long horizons use 1h candles
-            df_1m = self._get_candles(symbol, limit=200)
-            df_1h = None  # lazy-loaded for long horizons
+            # Cache candle DataFrames per interval to avoid redundant fetches
+            candle_cache = {}  # {interval: DataFrame}
 
-            if df_1m is None or len(df_1m) < 60:
-                print(f"  {symbol}: insufficient data, skipping")
-                continue
-
-            features_1m = build_features(df_1m)
-            close_1m = df_1m['close'].values
+            # Pre-fetch funding rate for this symbol
+            if symbol not in funding_cache:
+                funding_cache[symbol] = fetch_funding_rate(symbol)
+            fr = funding_cache[symbol]
 
             for h in self.horizons:
-                # 4h+ horizons use hourly candles (1m candles don't span far enough)
-                if h >= 240:
-                    if df_1h is None:
-                        df_1h = fetch_klines(symbol, '1h', 500)
-                    if df_1h is None or len(df_1h) < 60:
-                        continue
-                    features = build_features(df_1h)
-                    close = df_1h['close'].values
-                    h_bars = h // 60  # convert minutes to hours
-                else:
-                    features = features_1m
-                    close = close_1m
-                    h_bars = h
+                # Get horizon-appropriate candle config
+                interval, limit = HORIZON_CANDLE_CONFIG.get(h, ('1m', 500))
+
+                # Fetch candles (cached per interval)
+                if interval not in candle_cache:
+                    candle_cache[interval] = self._get_candles(symbol, interval, limit)
+                df = candle_cache[interval]
+
+                if df is None or len(df) < 60:
+                    continue
+
+                # Inject funding rate into DataFrame for feature engineering
+                df_copy = df.copy()
+                df_copy['_funding_rate'] = fr
+
+                features = build_features(df_copy)
+                close = df['close'].values
+
+                # Calculate how many bars correspond to the horizon
+                interval_minutes = {'1m': 1, '5m': 5, '15m': 15, '1h': 60}
+                int_min = interval_minutes.get(interval, 1)
+                h_bars = max(1, h // int_min)
 
                 # Target: 1 if close[i+h_bars] > close[i], else 0
                 target = (pd.Series(close).shift(-h_bars) > pd.Series(close)).astype(int)
@@ -623,7 +646,7 @@ class QuickGuessAgent:
         # Ensure ALL symbols have fitted models — fallback to DummyClassifier
         # for any symbol/horizon that failed training (API errors, insufficient data)
         from sklearn.dummy import DummyClassifier
-        n_features = 27  # number of feature columns (all except 'atr') — updated for v2.1
+        n_features = 30  # number of feature columns (all except 'atr') — v2.3: +hour_sin, hour_cos, funding_rate
         fallback_count = 0
         for symbol in self.symbols:
             for h in self.horizons:
@@ -744,25 +767,43 @@ class QuickGuessAgent:
         results = []
         now_utc = datetime.now(timezone.utc)
 
-        for symbol in self.symbols:
-            df_1m = self._get_candles(symbol, limit=200)
-            if df_1m is None or len(df_1m) < 60:
-                continue
+        # Fetch funding rates once per symbol
+        funding_cache = {}
 
-            features_1m = build_features(df_1m)
-            current_price = float(df_1m['close'].iloc[-1])
-            df_1h = None  # lazy-load for long horizons
+        for symbol in self.symbols:
+            candle_cache = {}  # {interval: DataFrame}
+            feature_cache = {}  # {interval: features DataFrame}
+
+            # Fetch funding rate
+            if symbol not in funding_cache:
+                funding_cache[symbol] = fetch_funding_rate(symbol)
+            fr = funding_cache[symbol]
+
+            # Get current price from the shortest interval available
+            current_price = None
 
             for h in self.horizons:
-                # Use hourly data for 4h+ horizons
-                if h >= 240:
-                    if df_1h is None:
-                        df_1h = fetch_klines(symbol, '1h', 500)
-                    if df_1h is None or len(df_1h) < 60:
-                        continue
-                    features = build_features(df_1h)
-                else:
-                    features = features_1m
+                # Get horizon-appropriate candle config
+                interval, limit = HORIZON_CANDLE_CONFIG.get(h, ('1m', 500))
+
+                # Fetch candles (cached per interval)
+                if interval not in candle_cache:
+                    candle_cache[interval] = self._get_candles(symbol, interval, limit)
+                df = candle_cache[interval]
+
+                if df is None or len(df) < 60:
+                    continue
+
+                # Set current price from first available data
+                if current_price is None:
+                    current_price = float(df['close'].iloc[-1])
+
+                # Build features (cached per interval)
+                if interval not in feature_cache:
+                    df_copy = df.copy()
+                    df_copy['_funding_rate'] = fr
+                    feature_cache[interval] = build_features(df_copy)
+                features = feature_cache[interval]
 
                 feat_cols = [c for c in features.columns if c != 'atr']
                 last_feat = features[feat_cols].iloc[-1:].values
@@ -808,6 +849,10 @@ class QuickGuessAgent:
 
                     direction = 'UP' if prob_up >= 0.5 else 'DOWN'
                     confidence = max(prob_up, 1 - prob_up)
+
+                    # Skip low-confidence predictions (pure noise filter)
+                    if confidence < MIN_OUTPUT_CONFIDENCE:
+                        continue
 
                     # TP/SL combos
                     tp_sl = compute_tp_sl(current_price, last_atr, direction)
@@ -1083,7 +1128,7 @@ class QuickGuessAgent:
 
     def start(self):
         """Start the agent: training + prediction loops in background threads."""
-        print("[QuickGuess] Starting production agent v2.2")
+        print("[QuickGuess] Starting production agent v2.3")
         print(f"  Symbols: {len(self.symbols)} | Horizons: {self.horizons}")
         print(f"  History: {len(self.history)} entries loaded")
         print(f"  Contrarian mode: {'ACTIVE' if self.contrarian_mode else 'inactive'}")
