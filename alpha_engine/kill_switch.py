@@ -4,12 +4,15 @@ ALPHA_ENGINE -- Auto Kill Switch
 Monitors portfolio health and automatically halts or throttles signal
 generation when anomalous conditions are detected.
 
-Kill conditions:
-  1. Feature health collapse: dead features > 50% (sudden spike)
-  2. Drawdown spike: intraday DD exceeds 2x historical 95th percentile
-  3. SL hit rate spike: >60% of last 10 trades hit SL (baseline <30%)
-  4. Win rate collapse: rolling 20-trade WR < 25% (system baseline ~35%)
-  5. Consecutive losses: 5+ losses in a row across all strategies
+Kill conditions (hard-block new picks):
+  1. Drawdown spike: intraday DD exceeds 2x historical 95th percentile
+  2. SL hit rate spike: >60% of last 10 trades hit SL (baseline <30%)
+  3. Win rate collapse: rolling 20-trade WR < 25% (system baseline ~35%)
+  4. Consecutive losses: 5+ losses in a row across all strategies
+
+Warning-only conditions (log but do NOT block picks):
+  5. Feature health collapse: dead features > 75% (many features are
+     naturally sparse; this is informational only)
 
 Severity levels:
   - warning:   reduce position sizes / subtract from scores
@@ -141,7 +144,7 @@ def _check_kill_conditions_impl(
         }
 
     # =====================================================================
-    # Condition 1: Feature health collapse (dead features > 50%)
+    # Condition 1: Feature health collapse (warning only, never blocks)
     # =====================================================================
     try:
         health_score = feature_health.get("health_score")
@@ -150,14 +153,18 @@ def _check_kill_conditions_impl(
 
         if health_score is not None and total_features > 0:
             dead_pct = dead_features / total_features
-            if dead_pct > 0.8:  # Raised from 0.5 — classification mode has fewer features
+            # Feature collapse should only WARN, never hard-block picks.
+            # Many features (obv_divergence, vol_compression, etc.) are naturally
+            # sparse or imputed constants -- this is being fixed separately.
+            # Hard-block conditions: consecutive_losses, drawdown_spike, sl_rate.
+            if dead_pct > 0.75:
                 conditions.append({
                     "condition": "feature_health_collapse",
-                    "severity": "emergency",
+                    "severity": "warning",
                     "detail": (f"Dead features: {dead_features}/{total_features} "
                                f"({dead_pct:.0%}) — health_score={health_score:.2f}"),
                 })
-                _upgrade_severity("emergency")
+                _upgrade_severity("warning")
             elif dead_pct > 0.3:
                 conditions.append({
                     "condition": "feature_health_degraded",

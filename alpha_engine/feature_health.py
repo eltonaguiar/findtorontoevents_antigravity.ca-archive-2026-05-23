@@ -232,7 +232,9 @@ def generate_health_report(
         if is_constant:
             status = "dead_constant"
             dead += 1
-        elif pct_zero > 0.80:
+        elif pct_zero > 0.90:
+            # Raised from 0.80 — many features (obv_divergence, vol_compression)
+            # are naturally sparse and shouldn't be classified as dead
             status = "mostly_zero"
             dead += 1
         elif is_stale:
