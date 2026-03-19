@@ -763,6 +763,8 @@ JSON_PICK_SOURCES = [
     ("strategy_health",              "strategy_health/data/banned_strategies.json",                              None),
     ("live_position_monitor",        "live_monitor/data/position_state.json",                                   None),
     ("alpha_engine_daily",           "alpha_engine/output/latest_picks.json",                                   None),
+    # ── Copy Trader Intelligence — Hyperliquid top trader positions (on-chain verified) ──
+    ("copy_trader_intel",            "copy_trader_intel/data/active_picks.json",                                None),
 ]
 
 PORTFOLIO_SOURCES = [

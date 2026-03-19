@@ -530,6 +530,23 @@
       "methodology": "Spike reversal detection. Momentum continuation archetype scoring.",
       "features": ["spike_reversal", "momentum_continuation"],
       "last_updated": "2026-03-02T10:00:00Z"
+    },
+    {
+      "id": "copy_trader_intel",
+      "name": "Copy Trader Intelligence (HL)",
+      "category": "specialized",
+      "status": "active",
+      "badge": "new",
+      "priority": 8,
+      "scan_interval_minutes": 15,
+      "data_endpoints": {
+        "active": "https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/copy_trader_intel/data/active_picks.json",
+        "qualified_traders": "https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/copy_trader_intel/data/qualified_traders.json"
+      },
+      "methodology": "Scrapes Hyperliquid on-chain leaderboard (32K+ traders). Analyzes 90-day fill history for each top wallet. Filters by win rate >52%, profit factor >1.2, max drawdown <60%. Mirrors live positions from qualified traders as picks. All data is fully on-chain verifiable — no faking results.",
+      "features": ["on_chain_verified", "copy_trading", "whale_tracking", "edge_scoring"],
+      "model_type": "Copy Trading Intelligence",
+      "last_updated": "2026-03-19T07:00:00Z"
     }
   ],
   "consensus_config": {
