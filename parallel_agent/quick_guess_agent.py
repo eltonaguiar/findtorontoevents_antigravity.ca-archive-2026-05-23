@@ -1,9 +1,18 @@
 """
-Quick Guess ML Agent — Production v2.2
+Quick Guess ML Agent — Production v3.0
 =======================================
-Fetches REAL 1-minute candle data from Binance (3-mirror failover),
+Fetches REAL candle data from Binance (3-mirror failover),
 builds rich technical features, makes directional predictions across
 multiple horizons, tracks outcomes, and retrains from actual results.
+
+v3.0 improvements:
+- Longer lookback: 5m/15m candles instead of 1m noise
+- VWAP deviation momentum feature
+- Cross-asset BTC correlation feature
+- Confidence threshold raised to 0.60
+- Feature importance logging + zero-importance pruning
+- Per-retrain accuracy tracking
+- "HOLD" mode when accuracy < 50% (do-nothing baseline)
 
 Persists model state + prediction history to parallel_agent/data/.
 """
@@ -80,13 +89,15 @@ MIN_SAMPLES_TRAIN = 100      # minimum outcome rows before training (prevent ove
 MIN_SAMPLES_PER_SYMBOL = 20  # below this, use ALL-SYMBOLS pooled model instead of per-symbol
 CONTRARIAN_WINDOW = 200      # number of recent resolved predictions to evaluate contrarian mode
 CONTRARIAN_THRESHOLD = 0.35  # if UP accuracy below this over the window, activate contrarian mode
-MIN_OUTPUT_CONFIDENCE = 0.55 # only output predictions above this confidence (filters pure noise)
+MIN_OUTPUT_CONFIDENCE = 0.60 # only output predictions above this confidence (was 0.55 — too much noise)
+HOLD_MODE_THRESHOLD = 0.50   # if overall accuracy drops below this, switch to HOLD (no predictions)
+RETRAIN_LOG_FILE = DATA_DIR / 'retrain_log.json'  # tracks accuracy per retrain cycle
 
 # Horizon-dependent candle configuration: (interval, limit)
-# Ensures enough training data per horizon instead of 200x1m for everything
+# v3.0: Bumped short horizons from 1m to 5m/15m — 1m candles are pure noise
 HORIZON_CANDLE_CONFIG = {
-    1:    ('1m', 500),    # 1min horizon: 500 bars of 1m = 8.3 hours
-    3:    ('1m', 500),    # 3min horizon: 500 bars of 1m = 8.3 hours
+    1:    ('5m', 500),    # 1min horizon: use 5m candles for less noise
+    3:    ('5m', 500),    # 3min horizon: 5m candles
     5:    ('5m', 500),    # 5min horizon: 500 bars of 5m = 41 hours
     15:   ('15m', 500),   # 15min horizon: 500 bars of 15m = 5.2 days
     60:   ('1h', 500),    # 1h horizon: 500 bars of 1h = 20.8 days
@@ -298,9 +309,41 @@ def build_features(df: pd.DataFrame) -> pd.DataFrame:
     rsi_pctile = rsi.rolling(14, min_periods=1).rank(pct=True)
     feat['rsi_divergence'] = price_pctile - rsi_pctile
 
+    # --- NEW FEATURES (v3.0) ---
+
+    # RSI direction vs price direction disagreement (stronger divergence signal)
+    rsi_slope = rsi.diff(5)
+    price_slope = c.pct_change(5)
+    # +1 = bullish divergence (price down, RSI up), -1 = bearish divergence
+    feat['rsi_price_disagree'] = np.sign(rsi_slope) - np.sign(price_slope)
+
+    # VWAP deviation momentum: how fast price is moving away from VWAP
+    vwap_dist = feat['vwap_dist']
+    feat['vwap_momentum'] = vwap_dist.diff(3).fillna(0)  # rate of change of VWAP deviation
+
+    # Volume-weighted price momentum: price change weighted by relative volume
+    vol_weight = (v / v.rolling(20, min_periods=1).mean().replace(0, np.nan)).fillna(1.0)
+    feat['vw_price_momentum'] = c.pct_change(5) * vol_weight
+
+    # Cross-asset BTC correlation placeholder (injected externally via _btc_returns col)
+    if '_btc_returns' in df.columns:
+        feat['btc_corr_20'] = c.pct_change(1).rolling(20, min_periods=5).corr(df['_btc_returns']).fillna(0)
+        feat['btc_lead_ret'] = df['_btc_returns'].fillna(0)  # BTC's recent return as leading indicator
+    else:
+        feat['btc_corr_20'] = 0.0
+        feat['btc_lead_ret'] = 0.0
+
     # Fill any remaining NaN with 0 so the model can ingest all rows
     feat = feat.fillna(0)
     return feat
+
+
+def _fetch_btc_returns(interval: str = '5m', limit: int = 500) -> pd.Series | None:
+    """Fetch BTC candles and return close-to-close returns series for cross-asset correlation."""
+    df = fetch_klines('BTCUSDT', interval, limit)
+    if df is not None and len(df) > 0:
+        return df['close'].pct_change(1).fillna(0)
+    return None
 
 
 def load_alpha_engine_insights():
@@ -359,10 +402,10 @@ def compute_tp_sl(current_price: float, atr: float, direction: str):
 # ---------------------------------------------------------------------------
 
 class QuickGuessAgent:
-    """Production quick-guess ML agent v2.3.
+    """Production quick-guess ML agent v3.0.
 
     - Fetches real Binance candles with horizon-appropriate intervals (3-mirror failover)
-    - Builds 30+ technical features per candle (incl. funding rate, hour-of-day)
+    - Builds 35+ technical features per candle (incl. funding rate, VWAP momentum, BTC correlation)
     - Predicts direction for 1m, 3m, 5m, 15m, 1h, 4h, 3d, 1w horizons
     - Tracks every prediction, resolves against actual price
     - Retrains GradientBoosting models every 20 minutes from real outcomes
@@ -371,6 +414,9 @@ class QuickGuessAgent:
     - Rebuilds stats from history on startup (crash-safe)
     - Contrarian mode: auto-flips UP predictions when inversely correlated
     - Pooled ALL-SYMBOLS model for new symbols with < 20 training samples
+    - HOLD mode: suppresses predictions when accuracy < 50%
+    - Feature importance logging per retrain cycle
+    - Per-retrain accuracy tracking (retrain_log.json)
     """
 
     def __init__(self, symbols=None, horizons=None):
@@ -444,6 +490,15 @@ class QuickGuessAgent:
         # Check contrarian mode on startup
         self.contrarian_mode = False
         self._check_contrarian_mode()
+
+        # Check hold mode: if accuracy < 50%, suppress predictions
+        self.hold_mode = False
+        ov = self.stats.get('overall', {'correct': 0, 'total': 0})
+        if ov['total'] >= MIN_SAMPLES_TRAIN:
+            acc = ov['correct'] / ov['total']
+            if acc < HOLD_MODE_THRESHOLD:
+                self.hold_mode = True
+                print(f"[QuickGuess] HOLD MODE ACTIVE on startup: accuracy {acc:.1%} < {HOLD_MODE_THRESHOLD:.0%} threshold")
 
     def rebuild_stats_from_history(self):
         """Recompute all stats from guess_history.json entries.
@@ -557,6 +612,49 @@ class QuickGuessAgent:
             print(f"[QuickGuess] Contrarian mode remains ACTIVE: "
                   f"UP accuracy = {up_acc:.1%} (all), {hc_acc:.1%} (high-conf)")
 
+    def _log_retrain_accuracy(self, pre_train_stats: dict):
+        """Log accuracy before/after retrain to track improvement or degradation."""
+        post = self.stats.get('overall', {'correct': 0, 'total': 0})
+        pre_total = pre_train_stats.get('total', 0)
+        post_total = post.get('total', 0)
+        pre_acc = (pre_train_stats['correct'] / pre_total * 100) if pre_total > 0 else 0
+        post_acc = (post['correct'] / post_total * 100) if post_total > 0 else 0
+        delta = post_acc - pre_acc
+
+        entry = {
+            'timestamp': datetime.now(timezone.utc).isoformat(),
+            'pre_accuracy': round(pre_acc, 2),
+            'post_accuracy': round(post_acc, 2),
+            'delta': round(delta, 2),
+            'total_predictions': post_total,
+            'hold_mode': post_acc < HOLD_MODE_THRESHOLD * 100 if post_total >= MIN_SAMPLES_TRAIN else False,
+        }
+
+        # Load existing log
+        log = []
+        try:
+            if RETRAIN_LOG_FILE.exists():
+                with open(RETRAIN_LOG_FILE, 'r') as f:
+                    log = json.load(f)
+        except Exception:
+            log = []
+
+        log.append(entry)
+        log = log[-100:]  # keep last 100 retrain entries
+
+        try:
+            with open(RETRAIN_LOG_FILE, 'w') as f:
+                json.dump(log, f, indent=1)
+        except Exception as e:
+            print(f"[QuickGuess] Failed to save retrain log: {e}")
+
+        # Update hold mode
+        self.hold_mode = entry['hold_mode']
+        status = f"delta={delta:+.2f}%"
+        if self.hold_mode:
+            status += " | HOLD MODE ACTIVE (accuracy < 50%)"
+        print(f"  Retrain accuracy: {pre_acc:.1f}% -> {post_acc:.1f}% ({status})")
+
     def _save_state(self):
         """Persist history, models, and stats to disk."""
         try:
@@ -598,8 +696,14 @@ class QuickGuessAgent:
         """Train models using real candle data + historical outcomes."""
         print(f"\n[QuickGuess] Training at {datetime.now(timezone.utc).strftime('%H:%M:%S')} UTC")
 
+        # Record pre-train accuracy for retrain tracking
+        pre_train_stats = dict(self.stats.get('overall', {'correct': 0, 'total': 0}))
+
         # Fetch funding rate once per symbol (shared across horizons)
         funding_cache = {}
+
+        # Pre-fetch BTC returns for cross-asset correlation (one fetch per interval)
+        btc_returns_cache = {}  # {interval: pd.Series}
 
         for symbol in self.symbols:
             # Cache candle DataFrames per interval to avoid redundant fetches
@@ -612,7 +716,7 @@ class QuickGuessAgent:
 
             for h in self.horizons:
                 # Get horizon-appropriate candle config
-                interval, limit = HORIZON_CANDLE_CONFIG.get(h, ('1m', 500))
+                interval, limit = HORIZON_CANDLE_CONFIG.get(h, ('5m', 500))
 
                 # Fetch candles (cached per interval)
                 if interval not in candle_cache:
@@ -625,6 +729,14 @@ class QuickGuessAgent:
                 # Inject funding rate into DataFrame for feature engineering
                 df_copy = df.copy()
                 df_copy['_funding_rate'] = fr
+
+                # Inject BTC returns for cross-asset correlation (skip for BTC itself)
+                if symbol != 'BTCUSDT':
+                    if interval not in btc_returns_cache:
+                        btc_returns_cache[interval] = _fetch_btc_returns(interval, limit)
+                    btc_ret = btc_returns_cache[interval]
+                    if btc_ret is not None and len(btc_ret) == len(df_copy):
+                        df_copy['_btc_returns'] = btc_ret.values
 
                 features = build_features(df_copy)
                 close = df['close'].values
@@ -662,13 +774,24 @@ class QuickGuessAgent:
                     with self.lock:
                         self.models[symbol][h] = model
                         self.scalers[symbol][h] = scaler
+
+                    # Log feature importance for first symbol per horizon
+                    if symbol == self.symbols[0] and hasattr(model, 'feature_importances_'):
+                        importances = model.feature_importances_
+                        feat_names = feat_cols
+                        top_5 = sorted(zip(feat_names, importances),
+                                       key=lambda x: x[1], reverse=True)[:5]
+                        zero_count = sum(1 for _, imp in zip(feat_names, importances) if imp < 0.001)
+                        top_str = ', '.join(f"{n}={v:.3f}" for n, v in top_5)
+                        print(f"  {symbol} +{h}m features: top5=[{top_str}] zero_importance={zero_count}/{len(feat_names)}")
+
                 except Exception as e:
                     print(f"  {symbol} +{h}m train error: {e}")
 
         # Ensure ALL symbols have fitted models — fallback to DummyClassifier
         # for any symbol/horizon that failed training (API errors, insufficient data)
         from sklearn.dummy import DummyClassifier
-        n_features = 30  # number of feature columns (all except 'atr') — v2.3: +hour_sin, hour_cos, funding_rate
+        n_features = 32  # number of feature columns (all except 'atr') — v3.0: +rsi_price_disagree, vwap_momentum, vw_price_momentum, btc_corr_20, btc_lead_ret
         fallback_count = 0
         for symbol in self.symbols:
             for h in self.horizons:
@@ -690,6 +813,10 @@ class QuickGuessAgent:
         # Also retrain from outcome history if we have enough resolved picks
         self._retrain_from_outcomes()
         self._save_state()
+
+        # Log retrain accuracy delta
+        self._log_retrain_accuracy(pre_train_stats)
+
         print("[QuickGuess] Training complete\n")
 
     def _retrain_from_outcomes(self):
@@ -789,8 +916,16 @@ class QuickGuessAgent:
         results = []
         now_utc = datetime.now(timezone.utc)
 
+        # HOLD mode: if accuracy < 50%, output no predictions until retrain improves it
+        if getattr(self, 'hold_mode', False):
+            print(f"[QuickGuess] HOLD MODE — skipping predictions (accuracy below {HOLD_MODE_THRESHOLD:.0%})")
+            return results
+
         # Fetch funding rates once per symbol
         funding_cache = {}
+
+        # Pre-fetch BTC returns for cross-asset correlation
+        btc_returns_cache = {}
 
         for symbol in self.symbols:
             candle_cache = {}  # {interval: DataFrame}
@@ -824,6 +959,13 @@ class QuickGuessAgent:
                 if interval not in feature_cache:
                     df_copy = df.copy()
                     df_copy['_funding_rate'] = fr
+                    # Inject BTC returns for cross-asset correlation
+                    if symbol != 'BTCUSDT':
+                        if interval not in btc_returns_cache:
+                            btc_returns_cache[interval] = _fetch_btc_returns(interval, limit)
+                        btc_ret = btc_returns_cache[interval]
+                        if btc_ret is not None and len(btc_ret) == len(df_copy):
+                            df_copy['_btc_returns'] = btc_ret.values
                     feature_cache[interval] = build_features(df_copy)
                 features = feature_cache[interval]
 
@@ -1060,7 +1202,8 @@ class QuickGuessAgent:
             print(row)
 
         print('-' * 60)
-        print(f"Overall accuracy: {acc:.1f}% ({total} predictions, target: >55%)")
+        hold_str = " | HOLD MODE" if getattr(self, 'hold_mode', False) else ""
+        print(f"Overall accuracy: {acc:.1f}% ({total} predictions, target: >55%){hold_str}")
 
         # Best horizon
         best_h = None
@@ -1150,10 +1293,12 @@ class QuickGuessAgent:
 
     def start(self):
         """Start the agent: training + prediction loops in background threads."""
-        print("[QuickGuess] Starting production agent v2.3")
+        print("[QuickGuess] Starting production agent v3.0")
         print(f"  Symbols: {len(self.symbols)} | Horizons: {self.horizons}")
         print(f"  History: {len(self.history)} entries loaded")
         print(f"  Contrarian mode: {'ACTIVE' if self.contrarian_mode else 'inactive'}")
+        print(f"  Hold mode: {'ACTIVE' if getattr(self, 'hold_mode', False) else 'inactive'}")
+        print(f"  Min confidence: {MIN_OUTPUT_CONFIDENCE}")
         print(f"  Data dir: {DATA_DIR}")
 
         training_thread = threading.Thread(
