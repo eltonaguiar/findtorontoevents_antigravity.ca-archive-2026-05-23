@@ -59,12 +59,28 @@ def _safe_float(val, default=0.0) -> float:
 # ---------------------------------------------------------------------------
 
 def fetch_leaderboard(window: str = "month") -> list:
-    """Return leaderboard entries sorted by PnL descending."""
+    """Return leaderboard entries sorted by PnL descending.
+
+    Uses stats-data.hyperliquid.xyz (GET) which is the WORKING endpoint.
+    The POST /info leaderboard endpoint returns 422.
+    """
+    # Primary: stats-data endpoint (confirmed working 2026-03-19)
     try:
-        raw = _post({"type": "leaderboard", "window": window})
+        ctx = ssl.create_default_context()
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        url = "https://stats-data.hyperliquid.xyz/Mainnet/leaderboard"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        resp = urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT, context=ctx)
+        raw = json.loads(resp.read().decode())
+        print(f"[hyperliquid] Leaderboard fetched from stats-data endpoint")
     except Exception as e:
-        print(f"[hyperliquid] leaderboard fetch failed: {e}")
-        return []
+        print(f"[hyperliquid] stats-data failed ({e}), trying POST API...")
+        try:
+            raw = _post({"type": "leaderboard", "window": window})
+        except Exception as e2:
+            print(f"[hyperliquid] leaderboard fetch failed: {e2}")
+            return []
 
     # API may return dict with a key or a plain list
     entries = []
@@ -91,10 +107,23 @@ def fetch_leaderboard(window: str = "month") -> list:
     normalised = []
     for e in entries:
         addr = e.get("ethAddress") or e.get("address") or e.get("trader") or ""
-        pnl = _safe_float(e.get("pnl") or e.get("accountValue") or e.get("profit") or 0)
-        roi = _safe_float(e.get("roi") or e.get("return") or 0)
         acct_val = _safe_float(e.get("accountValue") or e.get("equity") or 0)
         display = e.get("displayName") or e.get("name") or addr[:10]
+
+        # Extract PnL from windowPerformances if present (stats-data format)
+        pnl = 0
+        roi = 0
+        perfs = e.get("windowPerformances", [])
+        if perfs:
+            perf_dict = {p[0]: p[1] for p in perfs if isinstance(p, list) and len(p) >= 2}
+            month_perf = perf_dict.get("month", perf_dict.get("allTime", {}))
+            if isinstance(month_perf, dict):
+                pnl = _safe_float(month_perf.get("pnl", 0))
+                roi = _safe_float(month_perf.get("roi", 0))
+        if pnl == 0:
+            pnl = _safe_float(e.get("pnl") or e.get("profit") or 0)
+        if roi == 0:
+            roi = _safe_float(e.get("roi") or e.get("return") or 0)
         if addr:
             normalised.append({
                 "address": addr,
