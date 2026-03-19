@@ -224,6 +224,20 @@ def run_htx_scraper() -> list:
         return []
 
 
+def run_dune_scraper() -> list:
+    """Run Dune Analytics on-chain trader intelligence scraper, return list of picks."""
+    try:
+        from dune_scraper import scan_dune, save_dune_results
+        data, picks = scan_dune()
+        save_dune_results(data, picks)
+        return picks
+    except Exception as e:
+        print(f"  [ERROR] Dune Analytics scraper failed: {e}")
+        import traceback
+        traceback.print_exc()
+        return []
+
+
 def run_nansen_scraper() -> list:
     """Run Nansen Smart Money token screener, return list of picks."""
     try:
@@ -341,7 +355,7 @@ def main():
     print("=" * 70)
     print("  COPY TRADER INTELLIGENCE v2.1 - MULTI-EXCHANGE SCANNER")
     print(f"  {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}")
-    print(f"  Sources: OKX | OKX-Futures | Hyperliquid | Bitget | Bybit | BingX | Gate.io | Binance | HTX | Nansen | DEX | GMX | Drift | CoinGlass")
+    print(f"  Sources: OKX | OKX-Futures | Hyperliquid | Bitget | Bybit | BingX | Gate.io | Binance | HTX | Nansen | DEX | GMX | Drift | CoinGlass | Dune")
     print("=" * 70)
 
     # Parse flags
@@ -468,6 +482,14 @@ def main():
         all_picks.extend(cg_picks)
         scraper_results["CoinGlass"] = len(cg_picks)
         print(f"  CoinGlass: {len(cg_picks)} picks")
+
+    # -- Dune Analytics On-Chain Intelligence --
+    if not okx_only and not hl_only:
+        print("\n--- Dune Analytics On-Chain Intelligence ---")
+        dune_picks = run_dune_scraper()
+        all_picks.extend(dune_picks)
+        scraper_results["Dune"] = len(dune_picks)
+        print(f"  Dune: {len(dune_picks)} picks")
 
     if not all_picks:
         print("\n  [WARN] No picks generated from any scraper")
