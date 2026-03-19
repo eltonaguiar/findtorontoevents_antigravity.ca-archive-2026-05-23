@@ -1927,6 +1927,10 @@ def collect_system_stats(active, closed):
             if pick.get("expired_no_pnl"):
                 s["zero_pnl"] += 1
                 continue
+            # Skip paper-only picks (frozen research portfolios) from forward-tested metrics
+            if pick.get("paper_trade"):
+                s["zero_pnl"] += 1
+                continue
             # Guard: cap per-pick PnL at ±500% — anything beyond is almost
             # certainly a bad entry price (e.g. APT at $0.000131 instead of $9.58).
             # Log and clamp rather than discard so the trade still counts in W/L.
