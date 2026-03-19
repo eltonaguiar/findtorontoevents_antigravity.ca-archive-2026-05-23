@@ -1,10 +1,18 @@
 #!/usr/bin/env python3
 """
-Strategy Learning Engine
-=========================
+Strategy Learning Engine v2.0
+==============================
 Analyzes top traders' historical fills to reverse-engineer their actual
 entry conditions, timing patterns, sizing behavior, and psychological
 tendencies (post-win/loss behavior).
+
+v2.0 enhancements:
+- Per-coin strategy profiles (direction bias, TP/SL, hold time, entry hours per coin)
+- EST timezone conversion for entry/exit times
+- Leverage extraction from clearinghouse state
+- TP/SL inference from PnL distribution (median win% = TP, median loss% = SL)
+- Profit factor and avg PnL per trade per coin
+- Best session per coin
 
 Builds on strategy_reverse_engineer.py but goes deeper:
 - Entry timing patterns (session, hour, day-of-week)
@@ -48,6 +56,10 @@ HL_RATE_LIMIT_S = 0.8
 MAX_TRADERS = 15
 MIN_EDGE_SCORE = 60
 MAX_FILLS_PER_TRADER = 100
+
+# EST offset: UTC-5 (standard Eastern Time)
+EST_OFFSET = timedelta(hours=-5)
+TZ_EST = timezone(EST_OFFSET)
 
 
 # ─── Trading Session Definitions (UTC) ───────────────────────────────────────
@@ -98,12 +110,50 @@ def fetch_fills(address, max_fills=MAX_FILLS_PER_TRADER):
     return fills[-max_fills:]
 
 
+def fetch_user_state(address):
+    """Fetch clearinghouse state for leverage extraction.
+
+    Returns dict with per-coin leverage from open positions.
+    """
+    payload = {"type": "clearinghouseState", "user": address}
+    result = hl_post(payload)
+    if not isinstance(result, dict):
+        return {}
+    return result
+
+
+def extract_leverage_per_coin(user_state):
+    """Extract per-coin leverage from clearinghouse state positions.
+
+    Returns dict: coin -> leverage value (float).
+    """
+    leverage_map = {}
+    positions = user_state.get("assetPositions", [])
+    for pos in positions:
+        p = pos.get("position", pos)
+        coin = p.get("coin", "")
+        if not coin:
+            continue
+        lev = p.get("leverage", {})
+        if isinstance(lev, dict):
+            lev_val = float(lev.get("value", 1))
+        else:
+            lev_val = float(lev) if lev else 1.0
+        leverage_map[coin] = lev_val
+    return leverage_map
+
+
+def utc_hour_to_est(hour_utc):
+    """Convert a UTC hour (0-23) to EST hour (0-23)."""
+    return (hour_utc - 5) % 24
+
+
 # ─── Trade Reconstruction ─────────────────────────────────────────────────────
 
 def reconstruct_trades(fills):
     """Match open/close fills into complete trades.
 
-    Returns list of closed trade dicts with entry/exit info.
+    Returns list of closed trade dicts with entry/exit info including EST times.
     """
     by_coin = defaultdict(list)
     for fill in fills:
@@ -146,6 +196,10 @@ def reconstruct_trades(fills):
                 entry_dt = datetime.fromtimestamp(entry["time"] / 1000, tz=timezone.utc)
                 exit_dt = datetime.fromtimestamp(t / 1000, tz=timezone.utc)
 
+                # EST conversions
+                entry_dt_est = entry_dt.astimezone(TZ_EST)
+                exit_dt_est = exit_dt.astimezone(TZ_EST)
+
                 closed_trades.append({
                     "coin": coin,
                     "direction": entry["direction"],
@@ -163,6 +217,10 @@ def reconstruct_trades(fills):
                     "is_win": pnl_pct > 0,
                     "entry_hour_utc": entry_dt.hour,
                     "exit_hour_utc": exit_dt.hour,
+                    "entry_hour_est": entry_dt_est.hour,
+                    "exit_hour_est": exit_dt_est.hour,
+                    "entry_time_est": entry_dt_est.strftime("%Y-%m-%d %H:%M EST"),
+                    "exit_time_est": exit_dt_est.strftime("%Y-%m-%d %H:%M EST"),
                     "entry_day": DAY_NAMES[entry_dt.weekday()],
                     "exit_day": DAY_NAMES[exit_dt.weekday()],
                     "was_liquidated": is_liq,
@@ -171,6 +229,167 @@ def reconstruct_trades(fills):
 
     closed_trades.sort(key=lambda x: x.get("entry_time_ms", 0))
     return closed_trades
+
+
+# ─── Per-Coin Strategy Builder ───────────────────────────────────────────────
+
+def build_coin_strategies(trades, leverage_map=None):
+    """Build a per-coin strategy profile from closed trades.
+
+    For each coin the trader has traded, computes:
+    - Direction bias (L/S ratio)
+    - TP/SL from PnL% distribution (median win = TP, median loss = SL)
+    - Hold time breakdown (wins vs losses)
+    - Preferred entry hours (UTC + EST)
+    - Win rate overall and by direction
+    - Profit factor, avg PnL per trade
+    - Best trading session
+    - Position sizing
+    - Leverage from clearinghouse state
+
+    Args:
+        trades: list of reconstructed trade dicts
+        leverage_map: dict of coin -> leverage from clearinghouse (optional)
+
+    Returns:
+        dict: coin -> coin_profile dict
+    """
+    if leverage_map is None:
+        leverage_map = {}
+
+    coin_trades = defaultdict(list)
+    for t in trades:
+        coin_trades[t["coin"]].append(t)
+
+    coin_strategies = {}
+
+    for coin, ctrades in coin_trades.items():
+        if len(ctrades) < 2:
+            continue  # need at least 2 trades for meaningful stats
+
+        # --- Direction breakdown ---
+        longs = [t for t in ctrades if t["direction"] == "LONG"]
+        shorts = [t for t in ctrades if t["direction"] == "SHORT"]
+        total = len(ctrades)
+        long_pct = len(longs) / total * 100 if total > 0 else 50
+
+        if long_pct > 75:
+            direction_bias = "LONG_ONLY"
+        elif long_pct > 60:
+            direction_bias = "LONG_BIASED"
+        elif long_pct < 25:
+            direction_bias = "SHORT_ONLY"
+        elif long_pct < 40:
+            direction_bias = "SHORT_BIASED"
+        else:
+            direction_bias = "BALANCED"
+
+        # --- Win rates ---
+        wins = [t for t in ctrades if t["is_win"]]
+        losses = [t for t in ctrades if not t["is_win"]]
+        win_rate = len(wins) / total if total > 0 else 0
+        long_wins = sum(1 for t in longs if t["is_win"])
+        short_wins = sum(1 for t in shorts if t["is_win"])
+        long_wr = long_wins / max(len(longs), 1)
+        short_wr = short_wins / max(len(shorts), 1)
+
+        # --- TP/SL from PnL% distribution ---
+        win_pnl_pcts = [t["pnl_pct"] for t in wins if t["pnl_pct"] > 0]
+        loss_pnl_pcts = [abs(t["pnl_pct"]) for t in losses if t["pnl_pct"] < 0]
+
+        median_tp_pct = round(statistics.median(win_pnl_pcts), 4) if win_pnl_pcts else 0
+        median_sl_pct = round(statistics.median(loss_pnl_pcts), 4) if loss_pnl_pcts else 0
+        avg_tp_pct = round(statistics.mean(win_pnl_pcts), 4) if win_pnl_pcts else 0
+        avg_sl_pct = round(statistics.mean(loss_pnl_pcts), 4) if loss_pnl_pcts else 0
+        max_win_pct = round(max(win_pnl_pcts), 4) if win_pnl_pcts else 0
+        max_loss_pct = round(max(loss_pnl_pcts), 4) if loss_pnl_pcts else 0
+
+        # --- Hold time ---
+        all_holds = [t["hold_hours"] for t in ctrades if t["hold_hours"] >= 0]
+        win_holds = [t["hold_hours"] for t in wins if t["hold_hours"] >= 0]
+        loss_holds = [t["hold_hours"] for t in losses if t["hold_hours"] >= 0]
+
+        median_hold = round(statistics.median(all_holds), 3) if all_holds else 0
+        avg_hold_wins = round(statistics.mean(win_holds), 3) if win_holds else 0
+        avg_hold_losses = round(statistics.mean(loss_holds), 3) if loss_holds else 0
+
+        # --- Entry hour preferences (UTC + EST) ---
+        hour_counts_utc = defaultdict(int)
+        hour_counts_est = defaultdict(int)
+        for t in ctrades:
+            hour_counts_utc[t["entry_hour_utc"]] += 1
+            hour_counts_est[t["entry_hour_est"]] += 1
+
+        sorted_hours_utc = sorted(hour_counts_utc.items(), key=lambda x: x[1], reverse=True)
+        sorted_hours_est = sorted(hour_counts_est.items(), key=lambda x: x[1], reverse=True)
+        preferred_hours_utc = [h for h, _ in sorted_hours_utc[:3]]
+        preferred_hours_est = [h for h, _ in sorted_hours_est[:3]]
+
+        # --- Best session ---
+        session_counts = defaultdict(int)
+        session_wins = defaultdict(int)
+        for t in ctrades:
+            s = classify_session(t["entry_hour_utc"])
+            session_counts[s] += 1
+            if t["is_win"]:
+                session_wins[s] += 1
+
+        best_session = "UNKNOWN"
+        best_session_wr = 0
+        for s, count in session_counts.items():
+            if count >= 2:
+                wr = session_wins.get(s, 0) / count
+                if wr > best_session_wr:
+                    best_session_wr = wr
+                    best_session = s
+
+        # --- Profit factor ---
+        gross_profit = sum(t["pnl_dollar"] for t in ctrades if t["pnl_dollar"] > 0)
+        gross_loss = abs(sum(t["pnl_dollar"] for t in ctrades if t["pnl_dollar"] < 0))
+        profit_factor = round(gross_profit / gross_loss, 2) if gross_loss > 0 else 99.99
+
+        # --- Avg PnL per trade ---
+        total_pnl = sum(t["pnl_dollar"] for t in ctrades)
+        avg_pnl_per_trade = round(total_pnl / total, 2) if total > 0 else 0
+
+        # --- Position sizing ---
+        notionals = [t["notional_usd"] for t in ctrades if t["notional_usd"] > 0]
+        avg_position_usd = round(statistics.mean(notionals), 2) if notionals else 0
+
+        # --- Leverage from clearinghouse ---
+        leverage = leverage_map.get(coin, None)
+
+        coin_profile = {
+            "coin": coin,
+            "direction_bias": direction_bias,
+            "leverage": leverage,
+            "median_tp_pct": median_tp_pct,
+            "median_sl_pct": median_sl_pct,
+            "avg_tp_pct": avg_tp_pct,
+            "avg_sl_pct": avg_sl_pct,
+            "max_win_pct": max_win_pct,
+            "max_loss_pct": max_loss_pct,
+            "median_hold_hours": median_hold,
+            "avg_hold_hours_wins": avg_hold_wins,
+            "avg_hold_hours_losses": avg_hold_losses,
+            "preferred_entry_hours_est": preferred_hours_est,
+            "preferred_entry_hours_utc": preferred_hours_utc,
+            "win_rate": round(win_rate, 4),
+            "long_wr": round(long_wr, 4),
+            "short_wr": round(short_wr, 4),
+            "sample_size": total,
+            "long_count": len(longs),
+            "short_count": len(shorts),
+            "avg_position_usd": avg_position_usd,
+            "profit_factor": profit_factor,
+            "avg_pnl_per_trade": avg_pnl_per_trade,
+            "total_pnl": round(total_pnl, 2),
+            "best_session": best_session,
+        }
+
+        coin_strategies[coin] = coin_profile
+
+    return coin_strategies
 
 
 # ─── Pattern Analyzers ─────────────────────────────────────────────────────────
@@ -207,6 +426,9 @@ def analyze_entry_timing(trades):
     sorted_hours = sorted(hour_counts.items(), key=lambda x: x[1], reverse=True)
     peak_hours = [h for h, _ in sorted_hours[:4]]
 
+    # EST peak hours
+    peak_hours_est = [utc_hour_to_est(h) for h in peak_hours]
+
     # Preferred session (most trades)
     preferred = max(session_counts, key=session_counts.get) if session_counts else "UNKNOWN"
 
@@ -228,6 +450,7 @@ def analyze_entry_timing(trades):
         "preferred_session": preferred,
         "best_session_by_wr": best_session,
         "entry_hours_utc": peak_hours,
+        "entry_hours_est": peak_hours_est,
         "session_breakdown": session_wr,
         "hour_distribution": dict(sorted(hour_counts.items())),
     }
@@ -651,8 +874,11 @@ def compute_trades_per_day(trades):
 
 def generate_actionable_rules(trader_label, direction_info, timing_info, coin_info,
                               hold_info, entry_info, consec_info, sizing_info,
-                              day_info, trades):
-    """Generate human-readable actionable trading rules from learned patterns."""
+                              day_info, trades, coin_strategies=None):
+    """Generate human-readable actionable trading rules from learned patterns.
+
+    v2.0: Now includes per-coin specific rules when coin_strategies is provided.
+    """
     rules = []
 
     # Direction rule
@@ -668,9 +894,11 @@ def generate_actionable_rules(trader_label, direction_info, timing_info, coin_in
     pref_session = timing_info.get("preferred_session", "")
     best_session = timing_info.get("best_session_by_wr", "")
     if pref_session:
-        hours = timing_info.get("entry_hours_utc", [])
-        hours_str = ",".join(str(h) for h in hours[:3])
-        rules.append(f"Prefer {pref_session.replace('_', ' ')} entries (peak hours UTC: {hours_str})")
+        hours_utc = timing_info.get("entry_hours_utc", [])
+        hours_est = timing_info.get("entry_hours_est", [])
+        hours_utc_str = ",".join(str(h) for h in hours_utc[:3])
+        hours_est_str = ",".join(str(h) for h in hours_est[:3])
+        rules.append(f"Prefer {pref_session.replace('_', ' ')} entries (UTC: {hours_utc_str} / EST: {hours_est_str})")
 
     # Coin rule
     best_coins = coin_info.get("best_coins", [])
@@ -678,6 +906,37 @@ def generate_actionable_rules(trader_label, direction_info, timing_info, coin_in
     if winning_coins:
         coins_str = ", ".join(c["coin"] for c in winning_coins[:3])
         rules.append(f"Best coins: {coins_str}")
+
+    # Per-coin TP/SL rules (v2.0)
+    if coin_strategies:
+        for coin, cs in sorted(coin_strategies.items(), key=lambda x: x[1].get("sample_size", 0), reverse=True):
+            if cs.get("sample_size", 0) < 3:
+                continue
+            tp = cs.get("median_tp_pct", 0)
+            sl = cs.get("median_sl_pct", 0)
+            wr = cs.get("win_rate", 0)
+            lev = cs.get("leverage")
+            bias = cs.get("direction_bias", "BALANCED")
+
+            parts = [f"{coin}: {bias}"]
+            if tp > 0 and sl > 0:
+                parts.append(f"TP:{tp:.1f}%/SL:{sl:.1f}%")
+            if wr > 0:
+                parts.append(f"WR:{wr*100:.0f}%")
+            if lev is not None:
+                parts.append(f"{lev:.0f}x lev")
+            if cs.get("median_hold_hours", 0) > 0:
+                mh = cs["median_hold_hours"]
+                if mh < 1:
+                    parts.append(f"hold:{mh*60:.0f}m")
+                else:
+                    parts.append(f"hold:{mh:.1f}h")
+
+            rules.append(" | ".join(parts))
+
+            # Only show top 5 coin-specific rules
+            if len([r for r in rules if r.startswith(coin + ":")]) >= 5:
+                break
 
     # Hold time rule
     style = hold_info.get("hold_style", "")
@@ -758,6 +1017,18 @@ def analyze_trader(address, label, trader_stats):
 
     print(f"    Closed trades reconstructed: {len(trades)}")
 
+    # Fetch clearinghouse state for leverage extraction
+    user_state = fetch_user_state(address)
+    leverage_map = extract_leverage_per_coin(user_state) if user_state else {}
+    time.sleep(HL_RATE_LIMIT_S)
+
+    if leverage_map:
+        print(f"    Leverage data: {len(leverage_map)} coins ({', '.join(f'{c}:{v:.0f}x' for c, v in list(leverage_map.items())[:5])})")
+
+    # Build per-coin strategy profiles (v2.0)
+    coin_strategies = build_coin_strategies(trades, leverage_map)
+    print(f"    Per-coin profiles built: {len(coin_strategies)} coins")
+
     # Run all analyzers
     timing = analyze_entry_timing(trades)
     direction = analyze_direction_bias(trades)
@@ -779,9 +1050,10 @@ def analyze_trader(address, label, trader_stats):
     gross_loss = abs(sum(t["pnl_dollar"] for t in trades if t["pnl_dollar"] < 0))
     pf = round(gross_profit / gross_loss, 2) if gross_loss > 0 else 99.99
 
-    # Generate rules
+    # Generate rules (v2.0: pass coin_strategies for per-coin rules)
     rules = generate_actionable_rules(
-        label, direction, timing, coins, hold, entry, consec, sizing, days, trades
+        label, direction, timing, coins, hold, entry, consec, sizing, days, trades,
+        coin_strategies=coin_strategies
     )
 
     # Confidence: based on sample size and consistency
@@ -801,11 +1073,13 @@ def analyze_trader(address, label, trader_stats):
         },
         "fills_analyzed": len(fills),
         "trades_reconstructed": len(trades),
+        "coin_strategies": coin_strategies,
         "learned_patterns": {
             "trading_style": hold.get("hold_style", "UNKNOWN"),
             "preferred_session": timing.get("preferred_session", "UNKNOWN"),
             "best_session_by_wr": timing.get("best_session_by_wr", "UNKNOWN"),
             "entry_hours_utc": timing.get("entry_hours_utc", []),
+            "entry_hours_est": timing.get("entry_hours_est", []),
             "session_breakdown": timing.get("session_breakdown", {}),
             "best_coins": coins.get("best_coins", [])[:5],
             "coin_specialization": coins.get("specialization", "UNKNOWN"),
@@ -836,6 +1110,7 @@ def analyze_trader(address, label, trader_stats):
             "max_win_streak": consec.get("win_streak_data", {}).get("max_win_streak", 0),
             "max_loss_streak": consec.get("win_streak_data", {}).get("max_loss_streak", 0),
             "leverage_info": leverage,
+            "leverage_per_coin": leverage_map,
             "trades_per_day": tpd,
             "best_day_of_week": days.get("best_day_of_week", "N/A"),
             "worst_day_of_week": days.get("worst_day_of_week", "N/A"),
@@ -857,6 +1132,16 @@ def analyze_trader(address, label, trader_stats):
     print(f"    WR: {total_wr*100:.1f}% (L:{direction.get('long_win_rate',0)*100:.0f}% S:{direction.get('short_win_rate',0)*100:.0f}%)")
     print(f"    Hold: {hold.get('median_hold_hours', 0):.2f}h median | Coins: {coins.get('specialization', '?')}")
     print(f"    Post-win: {consec.get('post_win_behavior', '?')} | Post-loss: {consec.get('post_loss_behavior', '?')}")
+
+    # Per-coin summary (v2.0)
+    if coin_strategies:
+        top_coins = sorted(coin_strategies.items(), key=lambda x: x[1].get("sample_size", 0), reverse=True)[:3]
+        for coin, cs in top_coins:
+            lev_str = f" {cs['leverage']:.0f}x" if cs.get("leverage") else ""
+            print(f"    {coin}: {cs['direction_bias']} WR:{cs['win_rate']*100:.0f}% "
+                  f"TP:{cs['median_tp_pct']:.1f}%/SL:{cs['median_sl_pct']:.1f}% "
+                  f"hold:{cs['median_hold_hours']:.1f}h{lev_str} n={cs['sample_size']}")
+
     print(f"    Rules: {len(rules)} generated | Confidence: {confidence}")
 
     return result
@@ -888,10 +1173,11 @@ def load_qualified_traders():
 def run():
     """Main entry point: analyze all qualified traders and save learned strategies."""
     print("=" * 70)
-    print("  STRATEGY LEARNING ENGINE v1.0")
+    print("  STRATEGY LEARNING ENGINE v2.0")
     print(f"  {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}")
     print(f"  Max traders: {MAX_TRADERS} | Min edge score: {MIN_EDGE_SCORE}")
     print(f"  Max fills per trader: {MAX_FILLS_PER_TRADER} | Rate limit: {HL_RATE_LIMIT_S}s")
+    print(f"  Features: per-coin profiles, EST times, leverage, TP/SL inference")
     print("=" * 70)
 
     traders = load_qualified_traders()
@@ -913,7 +1199,8 @@ def run():
             result = analyze_trader(addr, label, trader)
             if result:
                 strategies.append(result)
-                print(f"    [OK] Learned {len(result['actionable_rules'])} rules")
+                n_coins = len(result.get("coin_strategies", {}))
+                print(f"    [OK] Learned {len(result['actionable_rules'])} rules, {n_coins} coin profiles")
             else:
                 print(f"    [SKIP] Insufficient data")
         except Exception as e:
@@ -925,7 +1212,7 @@ def run():
     # Save results
     output = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
-        "engine_version": "1.0",
+        "engine_version": "2.0",
         "traders_analyzed": len(strategies),
         "traders_skipped": len(traders) - len(strategies) - errors,
         "traders_errored": errors,
@@ -938,22 +1225,23 @@ def run():
         json.dump(output, f, indent=2, default=str)
 
     print(f"\n{'=' * 70}")
-    print(f"  STRATEGY LEARNING COMPLETE")
+    print(f"  STRATEGY LEARNING COMPLETE v2.0")
     print(f"  Analyzed: {len(strategies)} traders | Errors: {errors}")
     print(f"  Output: {out_path}")
 
     # Summary table
     if strategies:
-        print(f"\n  {'Trader':<28s} {'Style':<15s} {'Bias':<14s} {'WR':>6s} {'Entry':<16s} {'Rules':>5s}")
-        print(f"  {'-'*28} {'-'*15} {'-'*14} {'-'*6} {'-'*16} {'-'*5}")
+        print(f"\n  {'Trader':<28s} {'Style':<15s} {'Bias':<14s} {'WR':>6s} {'Coins':>5s} {'Rules':>5s}")
+        print(f"  {'-'*28} {'-'*15} {'-'*14} {'-'*6} {'-'*5} {'-'*5}")
         for s in strategies:
             lp = s["learned_patterns"]
             wr = s["overall_metrics"]["win_rate"] * 100
+            n_coins = len(s.get("coin_strategies", {}))
             print(f"  {s['trader_label']:<28s} "
                   f"{lp['hold_style']:<15s} "
                   f"{lp['direction_bias']:<14s} "
                   f"{wr:5.1f}% "
-                  f"{lp['entry_pattern']:<16s} "
+                  f"{n_coins:>5d} "
                   f"{len(s['actionable_rules']):>5d}")
 
     print(f"{'=' * 70}\n")

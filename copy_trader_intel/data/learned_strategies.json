@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-03-19T13:50:14.474674+00:00",
-  "engine_version": "1.0",
-  "traders_analyzed": 5,
-  "traders_skipped": 10,
+  "generated_at": "2026-03-19T17:14:35.774754+00:00",
+  "engine_version": "2.0",
+  "traders_analyzed": 4,
+  "traders_skipped": 11,
   "traders_errored": 0,
   "min_edge_score": 60,
   "strategies": [
@@ -16,12 +16,48 @@
       },
       "fills_analyzed": 100,
       "trades_reconstructed": 34,
+      "coin_strategies": {
+        "ASTER": {
+          "coin": "ASTER",
+          "direction_bias": "LONG_ONLY",
+          "leverage": null,
+          "median_tp_pct": 2.5528,
+          "median_sl_pct": 0,
+          "avg_tp_pct": 2.5507,
+          "avg_sl_pct": 0,
+          "max_win_pct": 2.6465,
+          "max_loss_pct": 0,
+          "median_hold_hours": 6.958,
+          "avg_hold_hours_wins": 6.969,
+          "avg_hold_hours_losses": 0,
+          "preferred_entry_hours_est": [
+            10
+          ],
+          "preferred_entry_hours_utc": [
+            15
+          ],
+          "win_rate": 1.0,
+          "long_wr": 1.0,
+          "short_wr": 0.0,
+          "sample_size": 34,
+          "long_count": 34,
+          "short_count": 0,
+          "avg_position_usd": 1958.95,
+          "profit_factor": 99.99,
+          "avg_pnl_per_trade": 7.87,
+          "total_pnl": 267.48,
+          "best_session": "US_SESSION"
+        }
+      },
       "learned_patterns": {
         "trading_style": "DAY_TRADER",
         "preferred_session": "US_SESSION",
         "best_session_by_wr": "US_SESSION",
         "entry_hours_utc": [
           15
+        ],
+        "entry_hours_est": [
+          10
         ],
         "session_breakdown": {
           "US_SESSION": {
@@ -72,6 +108,7 @@
           "max_notional_usd": 20003.05,
           "min_notional_usd": 146.97
         },
+        "leverage_per_coin": {},
         "trades_per_day": 34.0,
         "best_day_of_week": "Tuesday",
         "worst_day_of_week": "Tuesday",
@@ -121,8 +158,9 @@
       },
       "actionable_rules": [
         "LONG preferred (WR: 100%)",
-        "Prefer US SESSION entries (peak hours UTC: 15)",
+        "Prefer US SESSION entries (UTC: 15 / EST: 10)",
         "Best coins: ASTER",
+        "ASTER: LONG_ONLY | WR:100% | hold:7.0h",
         "DAY_TRADER style: hold 7.0h median",
         "Position size: $2K avg (highly variable)"
       ],
@@ -132,155 +170,69 @@
       "trader_label": "lb_NMTD -Thank you Jeff",
       "trader_address": "0xf517639a8872e756ac98d3c65507d2ebc25cc032",
       "trader_stats": {
-        "win_rate": 0.9419,
-        "pnl": 96902.16,
+        "win_rate": 1.0,
+        "pnl": 94448.64,
         "edge_score": 100
       },
       "fills_analyzed": 100,
-      "trades_reconstructed": 25,
-      "learned_patterns": {
-        "trading_style": "MICRO_SCALPER",
-        "preferred_session": "LONDON_SESSION",
-        "best_session_by_wr": "LONDON_SESSION",
-        "entry_hours_utc": [
-          12,
-          13
-        ],
-        "session_breakdown": {
-          "LONDON_SESSION": {
-            "trades": 25,
-            "win_rate": 0.52
-          }
-        },
-        "best_coins": [
-          {
-            "coin": "ETH",
-            "trades": 25,
-            "wr": 0.52,
-            "avg_pnl": 196.32,
-            "total_pnl": 4907.89,
-            "avg_hold_h": 0.77
-          }
-        ],
-        "coin_specialization": "SPECIALIST",
-        "direction_bias": "LONG_ONLY",
-        "long_win_rate": 0.52,
-        "short_win_rate": 0.0,
-        "better_direction": "LONG",
-        "avg_hold_hours": 0.77,
-        "median_hold_hours": 0.818,
-        "hold_style": "MICRO_SCALPER",
-        "hold_percentiles": {
-          "p10": 0.688,
-          "p25": 0.688,
-          "p75": 0.853,
-          "p90": 0.853
-        },
-        "sizing_pattern": "HIGHLY_VARIABLE",
-        "avg_position_usd": 20028.95,
-        "uses_scaling": true,
-        "entry_pattern": "MIXED",
-        "dip_entries_pct": 0.0,
-        "breakout_entries_pct": 0.0,
-        "post_win_behavior": "STEADY",
-        "post_win_size_ratio": 0.997,
-        "post_loss_behavior": "STEADY",
-        "post_loss_size_ratio": 0.863,
-        "avg_gap_after_loss_h": 0,
-        "max_win_streak": 13,
-        "max_loss_streak": 12,
-        "leverage_info": {
-          "avg_notional_usd": 20028.95,
-          "median_notional_usd": 920.03,
-          "max_notional_usd": 100671.78,
-          "min_notional_usd": 12.15
-        },
-        "trades_per_day": 25.0,
-        "best_day_of_week": "Thursday",
-        "worst_day_of_week": "Thursday",
-        "day_breakdown": {
-          "Monday": {
-            "trades": 0,
-            "win_rate": 0,
-            "pnl": 0
-          },
-          "Tuesday": {
-            "trades": 0,
-            "win_rate": 0,
-            "pnl": 0
-          },
-          "Wednesday": {
-            "trades": 0,
-            "win_rate": 0,
-            "pnl": 0
-          },
-          "Thursday": {
-            "trades": 25,
-            "win_rate": 0.52,
-            "pnl": 4907.89
-          },
-          "Friday": {
-            "trades": 0,
-            "win_rate": 0,
-            "pnl": 0
-          },
-          "Saturday": {
-            "trades": 0,
-            "win_rate": 0,
-            "pnl": 0
-          },
-          "Sunday": {
-            "trades": 0,
-            "win_rate": 0,
-            "pnl": 0
-          }
+      "trades_reconstructed": 18,
+      "coin_strategies": {
+        "ETH": {
+          "coin": "ETH",
+          "direction_bias": "LONG_ONLY",
+          "leverage": 25.0,
+          "median_tp_pct": 0.3279,
+          "median_sl_pct": 0,
+          "avg_tp_pct": 0.4599,
+          "avg_sl_pct": 0,
+          "max_win_pct": 1.1119,
+          "max_loss_pct": 0,
+          "median_hold_hours": 0.192,
+          "avg_hold_hours_wins": 0.507,
+          "avg_hold_hours_losses": 0,
+          "preferred_entry_hours_est": [
+            9
+          ],
+          "preferred_entry_hours_utc": [
+            14
+          ],
+          "win_rate": 1.0,
+          "long_wr": 1.0,
+          "short_wr": 0.0,
+          "sample_size": 18,
+          "long_count": 18,
+          "short_count": 0,
+          "avg_position_usd": 5191.92,
+          "profit_factor": 99.99,
+          "avg_pnl_per_trade": 150.97,
+          "total_pnl": 2717.46,
+          "best_session": "US_SESSION"
         }
       },
-      "overall_metrics": {
-        "win_rate": 0.52,
-        "profit_factor": 99.99,
-        "total_pnl": 4907.89,
-        "total_trades": 25
-      },
-      "actionable_rules": [
-        "LONG preferred (WR: 52%)",
-        "Prefer LONDON SESSION entries (peak hours UTC: 12,13)",
-        "Scalp style: hold 49 min median",
-        "Position size: $20K avg (highly variable)"
-      ],
-      "confidence": 0.46
-    },
-    {
-      "trader_label": "lb_None",
-      "trader_address": "0x687feda45b6847763f5bf5c01a2f6c1a3d727f5c",
-      "trader_stats": {
-        "win_rate": 0.8336,
-        "pnl": 46751.93,
-        "edge_score": 94
-      },
-      "fills_analyzed": 100,
-      "trades_reconstructed": 7,
       "learned_patterns": {
         "trading_style": "SCALPER",
-        "preferred_session": "LONDON_SESSION",
-        "best_session_by_wr": "LONDON_SESSION",
+        "preferred_session": "US_SESSION",
+        "best_session_by_wr": "US_SESSION",
         "entry_hours_utc": [
-          13
+          14
+        ],
+        "entry_hours_est": [
+          9
         ],
         "session_breakdown": {
-          "LONDON_SESSION": {
-            "trades": 7,
+          "US_SESSION": {
+            "trades": 18,
             "win_rate": 1.0
           }
         },
         "best_coins": [
           {
             "coin": "ETH",
-            "trades": 7,
+            "trades": 18,
             "wr": 1.0,
-            "avg_pnl": 1.25,
-            "total_pnl": 8.76,
-            "avg_hold_h": 0.1
+            "avg_pnl": 150.97,
+            "total_pnl": 2717.46,
+            "avg_hold_h": 0.51
           }
         ],
         "coin_specialization": "SPECIALIST",
@@ -288,35 +240,67 @@
         "long_win_rate": 1.0,
         "short_win_rate": 0.0,
         "better_direction": "LONG",
-        "avg_hold_hours": 0.1,
-        "median_hold_hours": 0.096,
+        "avg_hold_hours": 0.51,
+        "median_hold_hours": 0.192,
         "hold_style": "SCALPER",
         "hold_percentiles": {
-          "p10": 0.096,
-          "p25": 0.096,
-          "p75": 0.096,
-          "p90": 0.096
+          "p10": 0.192,
+          "p25": 0.192,
+          "p75": 1.224,
+          "p90": 1.225
         },
         "sizing_pattern": "HIGHLY_VARIABLE",
-        "avg_position_usd": 34025.37,
+        "avg_position_usd": 5191.92,
         "uses_scaling": true,
         "entry_pattern": "MIXED",
         "dip_entries_pct": 0.0,
         "breakout_entries_pct": 0.0,
-        "post_win_behavior": "SIZE_DOWN",
-        "post_win_size_ratio": 0.234,
+        "post_win_behavior": "SIZE_UP",
+        "post_win_size_ratio": 1.232,
         "post_loss_behavior": "UNKNOWN",
         "post_loss_size_ratio": 1.0,
         "avg_gap_after_loss_h": 0,
-        "max_win_streak": 7,
+        "max_win_streak": 18,
         "max_loss_streak": 0,
         "leverage_info": {
-          "avg_notional_usd": 34025.37,
-          "median_notional_usd": 531.25,
-          "max_notional_usd": 188887.81,
-          "min_notional_usd": 11.05
+          "avg_notional_usd": 5191.92,
+          "median_notional_usd": 238.76,
+          "max_notional_usd": 42092.0,
+          "min_notional_usd": 11.58
         },
-        "trades_per_day": 7.0,
+        "leverage_per_coin": {
+          "BTC": 40.0,
+          "ETH": 25.0,
+          "SOL": 20.0,
+          "SUI": 10.0,
+          "kPEPE": 10.0,
+          "CRV": 10.0,
+          "LINK": 10.0,
+          "STX": 5.0,
+          "XRP": 20.0,
+          "AAVE": 10.0,
+          "WLD": 10.0,
+          "DOT": 10.0,
+          "ADA": 10.0,
+          "TON": 10.0,
+          "GMT": 3.0,
+          "TAO": 5.0,
+          "PURR": 3.0,
+          "HYPE": 10.0,
+          "FARTCOIN": 10.0,
+          "TRUMP": 10.0,
+          "IP": 3.0,
+          "PUMP": 10.0,
+          "XPL": 10.0,
+          "WLFI": 5.0,
+          "SKY": 3.0,
+          "ASTER": 5.0,
+          "ZEC": 10.0,
+          "MON": 5.0,
+          "XMR": 5.0,
+          "AXS": 5.0
+        },
+        "trades_per_day": 18.0,
         "best_day_of_week": "Thursday",
         "worst_day_of_week": "Thursday",
         "day_breakdown": {
@@ -336,9 +320,9 @@
             "pnl": 0
           },
           "Thursday": {
-            "trades": 7,
+            "trades": 18,
             "win_rate": 1.0,
-            "pnl": 8.76
+            "pnl": 2717.46
           },
           "Friday": {
             "trades": 0,
@@ -360,205 +344,126 @@
       "overall_metrics": {
         "win_rate": 1.0,
         "profit_factor": 99.99,
-        "total_pnl": 8.76,
-        "total_trades": 7
+        "total_pnl": 2717.46,
+        "total_trades": 18
       },
       "actionable_rules": [
         "LONG preferred (WR: 100%)",
-        "Prefer LONDON SESSION entries (peak hours UTC: 13)",
+        "Prefer US SESSION entries (UTC: 14 / EST: 9)",
         "Best coins: ETH",
-        "Scalp style: hold 6 min median",
-        "Position size: $34K avg (highly variable)"
+        "ETH: LONG_ONLY | WR:100% | 25x lev | hold:12m",
+        "Scalp style: hold 12 min median",
+        "After win: increases size 1.2x",
+        "Position size: $5K avg (highly variable)"
       ],
-      "confidence": 0.47
-    },
-    {
-      "trader_label": "lb_None",
-      "trader_address": "0x1ee7a73cb5b0b6b056d8138085b2009e6a6bedf5",
-      "trader_stats": {
-        "win_rate": 0.7481,
-        "pnl": 68419.78,
-        "edge_score": 87
-      },
-      "fills_analyzed": 100,
-      "trades_reconstructed": 10,
-      "learned_patterns": {
-        "trading_style": "DAY_TRADER",
-        "preferred_session": "US_SESSION",
-        "best_session_by_wr": "US_SESSION",
-        "entry_hours_utc": [
-          18
-        ],
-        "session_breakdown": {
-          "US_SESSION": {
-            "trades": 10,
-            "win_rate": 0.0
-          }
-        },
-        "best_coins": [
-          {
-            "coin": "ETH",
-            "trades": 10,
-            "wr": 0.0,
-            "avg_pnl": -845.21,
-            "total_pnl": -8452.06,
-            "avg_hold_h": 1.28
-          }
-        ],
-        "coin_specialization": "SPECIALIST",
-        "direction_bias": "LONG_ONLY",
-        "long_win_rate": 0.0,
-        "short_win_rate": 0.0,
-        "better_direction": "EQUAL",
-        "avg_hold_hours": 1.28,
-        "median_hold_hours": 1.276,
-        "hold_style": "DAY_TRADER",
-        "hold_percentiles": {
-          "p10": 1.276,
-          "p25": 1.276,
-          "p75": 1.276,
-          "p90": 1.276
-        },
-        "sizing_pattern": "HIGHLY_VARIABLE",
-        "avg_position_usd": 12275.54,
-        "uses_scaling": true,
-        "entry_pattern": "MIXED",
-        "dip_entries_pct": 0.0,
-        "breakout_entries_pct": 0.0,
-        "post_win_behavior": "UNKNOWN",
-        "post_win_size_ratio": 1.0,
-        "post_loss_behavior": "STEADY",
-        "post_loss_size_ratio": 1.145,
-        "avg_gap_after_loss_h": 0,
-        "max_win_streak": 0,
-        "max_loss_streak": 10,
-        "leverage_info": {
-          "avg_notional_usd": 12275.54,
-          "median_notional_usd": 4059.51,
-          "max_notional_usd": 37496.72,
-          "min_notional_usd": 72.91
-        },
-        "trades_per_day": 10.0,
-        "best_day_of_week": "Wednesday",
-        "worst_day_of_week": "Wednesday",
-        "day_breakdown": {
-          "Monday": {
-            "trades": 0,
-            "win_rate": 0,
-            "pnl": 0
-          },
-          "Tuesday": {
-            "trades": 0,
-            "win_rate": 0,
-            "pnl": 0
-          },
-          "Wednesday": {
-            "trades": 10,
-            "win_rate": 0.0,
-            "pnl": -8452.06
-          },
-          "Thursday": {
-            "trades": 0,
-            "win_rate": 0,
-            "pnl": 0
-          },
-          "Friday": {
-            "trades": 0,
-            "win_rate": 0,
-            "pnl": 0
-          },
-          "Saturday": {
-            "trades": 0,
-            "win_rate": 0,
-            "pnl": 0
-          },
-          "Sunday": {
-            "trades": 0,
-            "win_rate": 0,
-            "pnl": 0
-          }
-        }
-      },
-      "overall_metrics": {
-        "win_rate": 0.0,
-        "profit_factor": 0.0,
-        "total_pnl": -8452.06,
-        "total_trades": 10
-      },
-      "actionable_rules": [
-        "Prefer US SESSION entries (peak hours UTC: 18)",
-        "DAY_TRADER style: hold 1.3h median",
-        "Position size: $12K avg (highly variable)"
-      ],
-      "confidence": 0.1
+      "confidence": 0.58
     },
     {
       "trader_label": "whale_13M_new",
       "trader_address": "0x85ecf584f25db6f146718b86d493e33c5af72052",
       "trader_stats": {
-        "win_rate": 0.5808,
-        "pnl": 80245.16,
+        "win_rate": 0.5675,
+        "pnl": 81490.93,
         "edge_score": 80
       },
       "fills_analyzed": 100,
-      "trades_reconstructed": 33,
+      "trades_reconstructed": 38,
+      "coin_strategies": {
+        "ETH": {
+          "coin": "ETH",
+          "direction_bias": "LONG_ONLY",
+          "leverage": 20.0,
+          "median_tp_pct": 0.4882,
+          "median_sl_pct": 0.1706,
+          "avg_tp_pct": 0.4649,
+          "avg_sl_pct": 0.2081,
+          "max_win_pct": 0.8139,
+          "max_loss_pct": 0.2831,
+          "median_hold_hours": 0.069,
+          "avg_hold_hours_wins": 0.277,
+          "avg_hold_hours_losses": 0.679,
+          "preferred_entry_hours_est": [
+            10
+          ],
+          "preferred_entry_hours_utc": [
+            15
+          ],
+          "win_rate": 0.9211,
+          "long_wr": 0.9167,
+          "short_wr": 1.0,
+          "sample_size": 38,
+          "long_count": 36,
+          "short_count": 2,
+          "avg_position_usd": 22244.16,
+          "profit_factor": 559.53,
+          "avg_pnl_per_trade": 129.55,
+          "total_pnl": 4922.89,
+          "best_session": "US_SESSION"
+        }
+      },
       "learned_patterns": {
         "trading_style": "SCALPER",
-        "preferred_session": "LONDON_SESSION",
-        "best_session_by_wr": "LONDON_SESSION",
+        "preferred_session": "US_SESSION",
+        "best_session_by_wr": "US_SESSION",
         "entry_hours_utc": [
-          13
+          15
+        ],
+        "entry_hours_est": [
+          10
         ],
         "session_breakdown": {
-          "LONDON_SESSION": {
-            "trades": 33,
-            "win_rate": 0.667
+          "US_SESSION": {
+            "trades": 38,
+            "win_rate": 0.921
           }
         },
         "best_coins": [
           {
             "coin": "ETH",
-            "trades": 33,
-            "wr": 0.667,
-            "avg_pnl": 27.88,
-            "total_pnl": 919.92,
-            "avg_hold_h": 0.1
+            "trades": 38,
+            "wr": 0.921,
+            "avg_pnl": 129.55,
+            "total_pnl": 4922.89,
+            "avg_hold_h": 0.31
           }
         ],
         "coin_specialization": "SPECIALIST",
-        "direction_bias": "SHORT_BIASED",
-        "long_win_rate": 0.7778,
-        "short_win_rate": 0.625,
-        "better_direction": "LONG",
-        "avg_hold_hours": 0.1,
-        "median_hold_hours": 0.039,
+        "direction_bias": "LONG_ONLY",
+        "long_win_rate": 0.9167,
+        "short_win_rate": 1.0,
+        "better_direction": "SHORT",
+        "avg_hold_hours": 0.31,
+        "median_hold_hours": 0.069,
         "hold_style": "SCALPER",
         "hold_percentiles": {
-          "p10": 0.0,
-          "p25": 0.008,
-          "p75": 0.208,
-          "p90": 0.287
+          "p10": 0.029,
+          "p25": 0.051,
+          "p75": 0.499,
+          "p90": 0.958
         },
         "sizing_pattern": "VARIABLE",
-        "avg_position_usd": 9572.75,
+        "avg_position_usd": 22244.16,
         "uses_scaling": true,
         "entry_pattern": "MIXED",
-        "dip_entries_pct": 9.4,
-        "breakout_entries_pct": 3.1,
+        "dip_entries_pct": 2.7,
+        "breakout_entries_pct": 0.0,
         "post_win_behavior": "STEADY",
-        "post_win_size_ratio": 1.128,
+        "post_win_size_ratio": 1.086,
         "post_loss_behavior": "STEADY",
-        "post_loss_size_ratio": 0.777,
+        "post_loss_size_ratio": 0.767,
         "avg_gap_after_loss_h": 0,
-        "max_win_streak": 7,
-        "max_loss_streak": 4,
+        "max_win_streak": 27,
+        "max_loss_streak": 2,
         "leverage_info": {
-          "avg_notional_usd": 9572.75,
-          "median_notional_usd": 12290.99,
-          "max_notional_usd": 18401.61,
-          "min_notional_usd": 20.22
+          "avg_notional_usd": 22244.16,
+          "median_notional_usd": 18930.92,
+          "max_notional_usd": 54753.02,
+          "min_notional_usd": 13.24
         },
-        "trades_per_day": 33.0,
+        "leverage_per_coin": {
+          "ETH": 20.0
+        },
+        "trades_per_day": 38.0,
         "best_day_of_week": "Thursday",
         "worst_day_of_week": "Thursday",
         "day_breakdown": {
@@ -578,9 +483,9 @@
             "pnl": 0
           },
           "Thursday": {
-            "trades": 33,
-            "win_rate": 0.667,
-            "pnl": 919.92
+            "trades": 38,
+            "win_rate": 0.921,
+            "pnl": 4922.89
           },
           "Friday": {
             "trades": 0,
@@ -600,19 +505,235 @@
         }
       },
       "overall_metrics": {
-        "win_rate": 0.6667,
-        "profit_factor": 16.61,
-        "total_pnl": 919.92,
-        "total_trades": 33
+        "win_rate": 0.9211,
+        "profit_factor": 559.53,
+        "total_pnl": 4922.89,
+        "total_trades": 38
       },
       "actionable_rules": [
-        "LONG preferred (WR: 78%)",
-        "Prefer LONDON SESSION entries (peak hours UTC: 13)",
+        "SHORT preferred (WR: 100%)",
+        "Prefer US SESSION entries (UTC: 15 / EST: 10)",
         "Best coins: ETH",
-        "Scalp style: hold 2 min median",
-        "Position size: $10K avg (variable)"
+        "ETH: LONG_ONLY | TP:0.5%/SL:0.2% | WR:92% | 20x lev | hold:4m",
+        "Scalp style: hold 4 min median",
+        "Position size: $22K avg (variable)"
       ],
-      "confidence": 0.6
+      "confidence": 0.75
+    },
+    {
+      "trader_label": "ABC_41M",
+      "trader_address": "0x162cc7c861ebd0c06b3d72319201150482518185",
+      "trader_stats": {
+        "win_rate": 0.7137,
+        "pnl": 2109.52,
+        "edge_score": 75
+      },
+      "fills_analyzed": 100,
+      "trades_reconstructed": 13,
+      "coin_strategies": {
+        "HYPE": {
+          "coin": "HYPE",
+          "direction_bias": "SHORT_ONLY",
+          "leverage": 5.0,
+          "median_tp_pct": 0.1582,
+          "median_sl_pct": 0.092,
+          "avg_tp_pct": 0.1582,
+          "avg_sl_pct": 0.092,
+          "max_win_pct": 0.2397,
+          "max_loss_pct": 0.092,
+          "median_hold_hours": 0.023,
+          "avg_hold_hours_wins": 0.018,
+          "avg_hold_hours_losses": 0.037,
+          "preferred_entry_hours_est": [
+            12
+          ],
+          "preferred_entry_hours_utc": [
+            17
+          ],
+          "win_rate": 0.6667,
+          "long_wr": 0.0,
+          "short_wr": 0.6667,
+          "sample_size": 3,
+          "long_count": 0,
+          "short_count": 3,
+          "avg_position_usd": 11.36,
+          "profit_factor": 99.99,
+          "avg_pnl_per_trade": 38.24,
+          "total_pnl": 114.72,
+          "best_session": "US_SESSION"
+        },
+        "BTC": {
+          "coin": "BTC",
+          "direction_bias": "LONG_ONLY",
+          "leverage": 20.0,
+          "median_tp_pct": 0.0188,
+          "median_sl_pct": 0.166,
+          "avg_tp_pct": 0.0188,
+          "avg_sl_pct": 0.1285,
+          "max_win_pct": 0.0362,
+          "max_loss_pct": 0.1747,
+          "median_hold_hours": 0.009,
+          "avg_hold_hours_wins": 0.005,
+          "avg_hold_hours_losses": 0.014,
+          "preferred_entry_hours_est": [
+            12
+          ],
+          "preferred_entry_hours_utc": [
+            17
+          ],
+          "win_rate": 0.6,
+          "long_wr": 0.6,
+          "short_wr": 0.0,
+          "sample_size": 10,
+          "long_count": 10,
+          "short_count": 0,
+          "avg_position_usd": 3680.66,
+          "profit_factor": 1.28,
+          "avg_pnl_per_trade": 0.17,
+          "total_pnl": 1.66,
+          "best_session": "US_SESSION"
+        }
+      },
+      "learned_patterns": {
+        "trading_style": "SCALPER",
+        "preferred_session": "US_SESSION",
+        "best_session_by_wr": "US_SESSION",
+        "entry_hours_utc": [
+          17
+        ],
+        "entry_hours_est": [
+          12
+        ],
+        "session_breakdown": {
+          "US_SESSION": {
+            "trades": 13,
+            "win_rate": 0.615
+          }
+        },
+        "best_coins": [
+          {
+            "coin": "BTC",
+            "trades": 10,
+            "wr": 0.6,
+            "avg_pnl": 0.17,
+            "total_pnl": 1.66,
+            "avg_hold_h": 0.01
+          },
+          {
+            "coin": "HYPE",
+            "trades": 3,
+            "wr": 0.667,
+            "avg_pnl": 38.24,
+            "total_pnl": 114.72,
+            "avg_hold_h": 0.02
+          }
+        ],
+        "coin_specialization": "SPECIALIST",
+        "direction_bias": "LONG_ONLY",
+        "long_win_rate": 0.6,
+        "short_win_rate": 0.6667,
+        "better_direction": "SHORT",
+        "avg_hold_hours": 0.01,
+        "median_hold_hours": 0.009,
+        "hold_style": "SCALPER",
+        "hold_percentiles": {
+          "p10": 0.001,
+          "p25": 0.004,
+          "p75": 0.018,
+          "p90": 0.023
+        },
+        "sizing_pattern": "HIGHLY_VARIABLE",
+        "avg_position_usd": 2833.9,
+        "uses_scaling": true,
+        "entry_pattern": "MIXED",
+        "dip_entries_pct": 0.0,
+        "breakout_entries_pct": 0.0,
+        "post_win_behavior": "STEADY",
+        "post_win_size_ratio": 1.004,
+        "post_loss_behavior": "STEADY",
+        "post_loss_size_ratio": 1.142,
+        "avg_gap_after_loss_h": 0,
+        "max_win_streak": 6,
+        "max_loss_streak": 4,
+        "leverage_info": {
+          "avg_notional_usd": 2833.9,
+          "median_notional_usd": 383.59,
+          "max_notional_usd": 29808.59,
+          "min_notional_usd": 11.35
+        },
+        "leverage_per_coin": {
+          "BTC": 20.0,
+          "ETH": 20.0,
+          "SOL": 20.0,
+          "LTC": 10.0,
+          "LDO": 10.0,
+          "XRP": 20.0,
+          "WIF": 5.0,
+          "MOODENG": 3.0,
+          "HYPE": 5.0,
+          "VIRTUAL": 5.0,
+          "MORPHO": 5.0,
+          "IP": 3.0,
+          "MON": 3.0,
+          "MET": 3.0
+        },
+        "trades_per_day": 13.0,
+        "best_day_of_week": "Thursday",
+        "worst_day_of_week": "Thursday",
+        "day_breakdown": {
+          "Monday": {
+            "trades": 0,
+            "win_rate": 0,
+            "pnl": 0
+          },
+          "Tuesday": {
+            "trades": 0,
+            "win_rate": 0,
+            "pnl": 0
+          },
+          "Wednesday": {
+            "trades": 0,
+            "win_rate": 0,
+            "pnl": 0
+          },
+          "Thursday": {
+            "trades": 13,
+            "win_rate": 0.615,
+            "pnl": 116.38
+          },
+          "Friday": {
+            "trades": 0,
+            "win_rate": 0,
+            "pnl": 0
+          },
+          "Saturday": {
+            "trades": 0,
+            "win_rate": 0,
+            "pnl": 0
+          },
+          "Sunday": {
+            "trades": 0,
+            "win_rate": 0,
+            "pnl": 0
+          }
+        }
+      },
+      "overall_metrics": {
+        "win_rate": 0.6154,
+        "profit_factor": 20.44,
+        "total_pnl": 116.38,
+        "total_trades": 13
+      },
+      "actionable_rules": [
+        "SHORT preferred (WR: 67%)",
+        "Prefer US SESSION entries (UTC: 17 / EST: 12)",
+        "Best coins: BTC, HYPE",
+        "BTC: LONG_ONLY | TP:0.0%/SL:0.2% | WR:60% | 20x lev | hold:1m",
+        "HYPE: SHORT_ONLY | TP:0.2%/SL:0.1% | WR:67% | 5x lev | hold:1m",
+        "Scalp style: hold 1 min median",
+        "Position size: $3K avg (highly variable)"
+      ],
+      "confidence": 0.38
     }
   ]
 }
