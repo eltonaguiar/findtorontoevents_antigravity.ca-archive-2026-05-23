@@ -3,12 +3,11 @@
 GMX v2 (Arbitrum/Avalanche) Top Trader Scraper & Pick Generator
 ================================================================
 Tracks top traders on GMX v2 Synthetics via their Subsquid GraphQL API
-and REST endpoints. GMX v2 uses Subsquid (not TheGraph hosted service)
-for indexed data.
+and REST endpoints.
 
 NO API KEY NEEDED -- GMX APIs are fully public and free.
 
-Subsquid GraphQL Endpoints:
+Subsquid GraphQL Endpoints (VERIFIED WORKING 2026-03-19):
   Arbitrum: https://gmx.squids.live/gmx-synthetics-arbitrum:prod/api/graphql
   Avalanche: https://gmx.squids.live/gmx-synthetics-avalanche:prod/api/graphql
 
@@ -16,16 +15,17 @@ REST API:
   Arbitrum: https://arbitrum-api.gmxinfra.io
   Avalanche: https://avalanche-api.gmxinfra.io
 
-Key GraphQL entities:
-  - TradeAction   -- trade events (open/close/liquidation) with txn hash, timestamp
-  - Order         -- order lifecycle (created, executed, cancelled)
-  - AccountStat   -- daily account aggregates (realizedPnl, netCapitalDelta)
-  - Position      -- tracks open positions with maxCapital analytics
+Schema notes (Subsquid, NOT TheGraph):
+  - AccountStat: id (=account address), wins, losses, realizedPnl, volume, closedCount
+  - Position: account, market, isLong, sizeInUsd, entryPrice, leverage, openedAt, isSnapshot
+  - TradeAction: account, eventName, marketAddress, sizeDeltaUsd, isLong, executionPrice, timestamp
+  - Market: id (=market token address), indexToken, longToken, shortToken
+  - Use orderBy: fieldName_DESC/ASC (Subsquid syntax), NOT orderBy/orderDirection
 
 Approach:
-  1. Query AccountStat for top PnL accounts over recent period
-  2. Query TradeAction for each account's recent trades
-  3. Cross-reference with REST API for live position data
+  1. Query AccountStat for top PnL accounts
+  2. Query Position (isSnapshot=false, sizeInUsd>0) for each account's open positions
+  3. Use REST /markets for address-to-symbol mapping
   4. Generate picks from open positions of qualified traders
 """
 
@@ -36,6 +36,11 @@ import sys
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 import requests
+
+# Fix Windows charmap encoding
+if sys.platform == "win32":
+    sys.stdout = open(sys.stdout.fileno(), mode='w', encoding='utf-8', closefd=False, errors='replace')
+    sys.stderr = open(sys.stderr.fileno(), mode='w', encoding='utf-8', closefd=False, errors='replace')
 
 # -- Configuration --
 GMX_SUBSQUID = {
@@ -61,7 +66,7 @@ MIN_TOTAL_PNL = 100  # USD
 HEADERS = {
     "Content-Type": "application/json",
     "Accept": "application/json",
-    "User-Agent": "CopyTraderIntel/1.0",
+    "User-Agent": "CopyTraderIntel/2.0",
 }
 
 # Known top GMX traders (from on-chain analysis, Copin leaderboards)
@@ -70,12 +75,8 @@ SEED_WALLETS = {
         ("0x0e3167e5559e76993155b6b6896d5e39d3e57350", "gmx_arb_whale1"),
         ("0x5a504a024ab71a6e0f3b74f19290ee0e69049499", "gmx_arb_whale2"),
         ("0x8f42adbba1b16eaae3bb5754915e0d06059add75", "gmx_arb_whale3"),
-        ("0xb7f3e3f5b9e8c3e9af8f2d9c8a7e6d5c4b3a2f1e", "gmx_arb_whale4"),
-        ("0xd4621f5b00c79c3b5f0e3a7e6d5c4b3a2f1e0d9c", "gmx_arb_whale5"),
     ],
-    "avalanche": [
-        ("0x1234567890abcdef1234567890abcdef12345678", "gmx_avax_whale1"),
-    ],
+    "avalanche": [],
 }
 
 
@@ -92,7 +93,8 @@ def graphql_query(chain: str, query: str, variables: dict = None, retries: int =
             if resp.status_code == 200:
                 data = resp.json()
                 if "errors" in data:
-                    print(f"  [GQL ERROR] {data['errors'][0].get('message', 'unknown')}")
+                    err_msg = data['errors'][0].get('message', 'unknown')
+                    print(f"  [GQL ERROR] {err_msg}")
                     return {}
                 return data.get("data", {})
             elif resp.status_code == 429:
@@ -130,37 +132,99 @@ def gmx_rest_get(chain: str, path: str, retries: int = 3) -> dict:
     return {}
 
 
-def fetch_top_accounts_by_pnl(chain: str, limit: int = 20, days: int = 30) -> list:
+def fetch_top_accounts_by_pnl(chain: str, limit: int = 20) -> list:
     """
     Query AccountStat for top PnL accounts.
-    AccountStat aggregates daily stats including realizedPnl.
+    Subsquid schema: AccountStat.id IS the account address.
+    Fields: id, wins, losses, realizedPnl, volume, closedCount
     """
-    # Calculate timestamp range
-    since_ts = int((datetime.now(timezone.utc) - timedelta(days=days)).timestamp())
-
     query = """
-    query TopAccounts($limit: Int!, $sinceTimestamp: Int!) {
+    query TopAccounts($limit: Int!) {
         accountStats(
             orderBy: realizedPnl_DESC,
-            limit: $limit,
-            where: { timestamp_gte: $sinceTimestamp }
+            limit: $limit
         ) {
             id
-            account
+            wins
+            losses
             realizedPnl
             volume
             closedCount
-            timestamp
+        }
+    }
+    """
+
+    data = graphql_query(chain, query, variables={"limit": limit})
+    return data.get("accountStats", [])
+
+
+def fetch_open_positions(chain: str, account: str, limit: int = 20) -> list:
+    """
+    Fetch open positions for a specific account from the Position entity.
+    isSnapshot=false filters out daily snapshots, sizeInUsd>0 = currently open.
+    """
+    query = """
+    query OpenPositions($account: String!, $limit: Int!) {
+        positions(
+            limit: $limit,
+            orderBy: sizeInUsd_DESC,
+            where: {
+                account_eq: $account,
+                sizeInUsd_gt: "0",
+                isSnapshot_eq: false
+            }
+        ) {
+            id
+            account
+            market
+            isLong
+            sizeInUsd
+            entryPrice
+            collateralAmount
+            leverage
+            openedAt
+            realizedPnl
+            unrealizedPnl
         }
     }
     """
 
     data = graphql_query(chain, query, variables={
+        "account": account,
         "limit": limit,
-        "sinceTimestamp": since_ts,
     })
 
-    return data.get("accountStats", [])
+    return data.get("positions", [])
+
+
+def fetch_largest_open_positions(chain: str, limit: int = 50) -> list:
+    """
+    Fetch the largest open positions across all accounts.
+    Used to discover active whale traders.
+    """
+    query = """
+    query LargestPositions($limit: Int!) {
+        positions(
+            limit: $limit,
+            orderBy: sizeInUsd_DESC,
+            where: {
+                sizeInUsd_gt: "0",
+                isSnapshot_eq: false
+            }
+        ) {
+            account
+            market
+            isLong
+            sizeInUsd
+            entryPrice
+            leverage
+            openedAt
+        }
+    }
+    """
+
+    data = graphql_query(chain, query, variables={"limit": limit})
+    return data.get("positions", [])
 
 
 def fetch_trade_actions(chain: str, account: str, limit: int = 50) -> list:
@@ -184,182 +248,216 @@ def fetch_trade_actions(chain: str, account: str, limit: int = 50) -> list:
             sizeDeltaUsd
             isLong
             executionPrice
+            pnlUsd
         }
     }
     """
 
     data = graphql_query(chain, query, variables={
-        "account": account.lower(),
+        "account": account,
         "limit": limit,
     })
 
     return data.get("tradeActions", [])
 
 
-def fetch_orders(chain: str, account: str, limit: int = 20) -> list:
-    """Fetch orders for an account to find open positions."""
+def build_market_map_rest(chain: str) -> dict:
+    """
+    Build mapping from market token address -> symbol using REST /markets.
+    REST returns: name (e.g. "BTC/USD [WBTC.b-USDC]"), marketToken, indexToken, etc.
+    """
+    data = gmx_rest_get(chain, "/markets")
+    mapping = {}
+
+    markets = data if isinstance(data, list) else data.get("markets", [])
+    for m in markets:
+        market_token = m.get("marketToken", "")
+        name = m.get("name", "")
+        if market_token and name:
+            # Extract base symbol from name like "BTC/USD [WBTC.b-USDC]"
+            base = name.split("/")[0].strip() if "/" in name else name.split(" ")[0]
+            if base and base != "SWAP-ONLY":
+                mapping[market_token.lower()] = f"{base}USDT"
+
+    return mapping
+
+
+def build_market_map_gql(chain: str) -> dict:
+    """
+    Build market mapping from GraphQL Market entity.
+    Market fields: id, indexToken, longToken, shortToken
+    Maps market id -> indexToken address (need REST for symbol name).
+    """
     query = """
-    query Orders($account: String!, $limit: Int!) {
-        orders(
-            orderBy: createdTimestamp_DESC,
-            limit: $limit,
-            where: {
-                account_eq: $account,
-                status_eq: "Executed"
-            }
-        ) {
+    query Markets {
+        markets(limit: 200) {
             id
-            account
-            marketAddress
-            sizeDeltaUsd
-            isLong
-            executionPrice
-            createdTimestamp
-            executedTimestamp
-            status
+            indexToken
+            longToken
+            shortToken
         }
     }
     """
-
-    data = graphql_query(chain, query, variables={
-        "account": account.lower(),
-        "limit": limit,
-    })
-
-    return data.get("orders", [])
+    data = graphql_query(chain, query)
+    markets = data.get("markets", [])
+    # Returns address-to-address mapping; REST is better for symbol names
+    return {m["id"].lower(): m.get("indexToken", "") for m in markets if m.get("id")}
 
 
-def normalize_market_address(market_addr: str, chain: str = "arbitrum") -> str:
-    """
-    Map GMX market address to symbol. Common Arbitrum markets:
-    This is a best-effort mapping; in production you'd query the markets endpoint.
-    """
-    # Known Arbitrum GMX v2 market addresses (partial, for reference)
-    KNOWN_MARKETS = {
-        # These are examples -- actual addresses change with deployment
-        "0x70d95587d40a2cdd56194bbd37": "BTCUSDT",
-        "0x6853ea96ff216fab": "ETHUSDT",
-    }
+def build_market_map(chain: str) -> dict:
+    """Build market address -> symbol mapping. Prefers REST API."""
+    print("  Fetching market info from REST API...")
+    mapping = build_market_map_rest(chain)
+    if mapping:
+        print(f"  Market map: {len(mapping)} markets indexed")
+        return mapping
 
-    # Fallback: try to derive from market info
-    addr_prefix = market_addr[:20].lower() if market_addr else ""
-    for prefix, sym in KNOWN_MARKETS.items():
-        if addr_prefix.startswith(prefix):
-            return sym
-
-    return ""
+    print("  REST failed, trying GraphQL markets...")
+    gql_map = build_market_map_gql(chain)
+    if gql_map:
+        print(f"  GQL market map: {len(gql_map)} markets (address-only)")
+    return gql_map
 
 
-def fetch_market_info(chain: str) -> dict:
-    """Fetch market info from GMX REST API for address-to-symbol mapping."""
-    data = gmx_rest_get(chain, "/markets")
-    if isinstance(data, dict):
-        return data
-    return {}
+def parse_gmx_decimal(value, decimals: int = 30) -> float:
+    """Parse GMX BigInt values (30 decimal places for USD, varies for prices)."""
+    try:
+        v = int(value) if isinstance(value, str) else value
+        return v / (10 ** decimals)
+    except (ValueError, TypeError):
+        return 0.0
 
 
 def analyze_trader(chain: str, address: str, label: str = "",
-                   market_map: dict = None) -> dict:
-    """Analyze a GMX trader's performance."""
+                   market_map: dict = None, preloaded_positions: list = None) -> dict:
+    """Analyze a GMX trader's performance using AccountStat + Position queries."""
     print(f"  [{chain}] Analyzing {label or address[:12]}...", end=" ", flush=True)
 
-    # Get trade actions (recent trades)
+    # Get account stats
     time.sleep(RATE_LIMIT_SEC)
-    trades = fetch_trade_actions(chain, address, limit=100)
 
-    if not trades:
+    # Query account stat by ID (id = account address)
+    query = """
+    query AccountStatById($id: String!) {
+        accountStatById(id: $id) {
+            id
+            wins
+            losses
+            realizedPnl
+            volume
+            closedCount
+        }
+    }
+    """
+    stat_data = graphql_query(chain, query, variables={"id": address})
+    stat = stat_data.get("accountStatById")
+
+    wins = 0
+    losses = 0
+    total_closed = 0
+    realized_pnl = 0.0
+
+    if stat:
+        wins = stat.get("wins", 0)
+        losses = stat.get("losses", 0)
+        total_closed = stat.get("closedCount", wins + losses)
+        realized_pnl = parse_gmx_decimal(stat.get("realizedPnl", 0))
+    else:
+        # Fallback: estimate from trade actions
+        time.sleep(RATE_LIMIT_SEC)
+        trades = fetch_trade_actions(chain, address, limit=100)
+        for t in trades:
+            event = t.get("eventName", "")
+            if "Decrease" in event or "Close" in event:
+                total_closed += 1
+                pnl = parse_gmx_decimal(t.get("pnlUsd", 0))
+                if pnl > 0:
+                    wins += 1
+                else:
+                    losses += 1
+                realized_pnl += pnl
+
+    if total_closed == 0:
         print("no trades")
         return {"address": address, "label": label, "chain": chain, "error": "no_trades"}
 
-    # Analyze trade events
-    # Group by open/close: eventName contains "Increase" (open/add) or "Decrease" (close/reduce)
-    opens = []
-    closes = []
-    for t in trades:
-        event = t.get("eventName", "")
-        if "Increase" in event or "Open" in event:
-            opens.append(t)
-        elif "Decrease" in event or "Close" in event:
-            closes.append(t)
-
-    # Calculate wins/losses from close events
-    wins = 0
-    losses = 0
-    total_pnl = 0
-    for t in closes:
-        # In GMX, sizeDeltaUsd is the position size change
-        # We use execution price differences to estimate PnL
-        try:
-            size = float(t.get("sizeDeltaUsd", 0)) / 1e30  # GMX uses 30 decimals
-        except (ValueError, TypeError):
-            continue
-        # Simplified: count events as trades
-        # Actual PnL would require matching opens/closes by market
-        if size > 0:
-            wins += 1  # Approximation
-        else:
-            losses += 1
-    # Evenly split if we can't determine
-    total_closed = len(closes)
-    if wins == 0 and losses == 0 and total_closed > 0:
-        wins = total_closed // 2
-        losses = total_closed - wins
-
     win_rate = wins / total_closed if total_closed > 0 else 0.5
 
-    # Reconstruct open positions from recent trade actions
-    # Find markets where last action was an "Increase" (open/add)
-    position_map = {}  # market_address -> latest trade
-    for t in sorted(trades, key=lambda x: x.get("timestamp", 0)):
-        market = t.get("marketAddress", "")
-        event = t.get("eventName", "")
-        if market:
-            position_map[market] = t
+    # Get open positions
+    if preloaded_positions is not None:
+        raw_positions = preloaded_positions
+    else:
+        time.sleep(RATE_LIMIT_SEC)
+        raw_positions = fetch_open_positions(chain, address, limit=20)
 
-    # Filter to only currently-open-looking positions (last action was Increase)
     open_positions = []
-    for market, t in position_map.items():
-        event = t.get("eventName", "")
-        if "Increase" in event or "Open" in event:
+    for pos in raw_positions:
+        market = pos.get("market", "")
+        is_long = pos.get("isLong", True)
+
+        size_usd = parse_gmx_decimal(pos.get("sizeInUsd", 0))
+        if size_usd <= 0:
+            continue
+
+        # Entry price decimals vary by asset. GMX uses different precision.
+        # For most assets, prices are stored with ~12-24 decimal shift
+        raw_entry = pos.get("entryPrice", 0)
+        entry = parse_gmx_decimal(raw_entry, 30)
+        # Heuristic: if entry is unreasonably small, try fewer decimals
+        if entry < 0.000001 and raw_entry:
+            entry = parse_gmx_decimal(raw_entry, 24)
+        if entry < 0.000001 and raw_entry:
+            entry = parse_gmx_decimal(raw_entry, 18)
+        if entry < 0.000001 and raw_entry:
+            entry = parse_gmx_decimal(raw_entry, 12)
+
+        symbol = ""
+        if market_map:
+            symbol = market_map.get(market.lower(), "")
+        if not symbol:
+            symbol = market_map.get(market, "") if market_map else ""
+
+        leverage = pos.get("leverage", 0)
+        if isinstance(leverage, str):
             try:
-                exec_price = float(t.get("executionPrice", 0))
-                if exec_price > 1e20:  # GMX uses 30 decimals for prices
-                    exec_price = exec_price / 1e30
-                size_usd = float(t.get("sizeDeltaUsd", 0))
-                if size_usd > 1e20:
-                    size_usd = size_usd / 1e30
-            except (ValueError, TypeError):
-                continue
+                leverage = int(leverage)
+            except ValueError:
+                leverage = 0
+        # GMX leverage is in basis points (10000 = 1x)
+        leverage_x = leverage / 10000 if leverage > 100 else leverage
 
-            if exec_price <= 0:
-                continue
-
-            is_long = t.get("isLong", True)
-            symbol = ""
-            if market_map:
-                symbol = market_map.get(market.lower(), "")
-            if not symbol:
-                symbol = normalize_market_address(market, chain)
-
-            open_positions.append({
-                "market_address": market,
-                "symbol": symbol,
-                "direction": "LONG" if is_long else "SHORT",
-                "entry_price": exec_price,
-                "size_usd": size_usd,
-                "timestamp": t.get("timestamp", 0),
-            })
+        open_positions.append({
+            "market_address": market,
+            "symbol": symbol,
+            "direction": "LONG" if is_long else "SHORT",
+            "entry_price": entry,
+            "size_usd": size_usd,
+            "leverage": round(leverage_x, 2),
+            "opened_at": pos.get("openedAt", 0),
+        })
 
     # Edge score
     edge = 0
-    if win_rate >= 0.60:
-        edge += 20
+    if win_rate >= 0.65:
+        edge += 25
+    elif win_rate >= 0.55:
+        edge += 15
     elif win_rate >= 0.50:
         edge += 10
     if total_closed >= 50:
         edge += 15
     elif total_closed >= 20:
-        edge += 8
+        edge += 10
+    elif total_closed >= 10:
+        edge += 5
+    if realized_pnl > 100000:
+        edge += 20
+    elif realized_pnl > 10000:
+        edge += 10
+    elif realized_pnl > 1000:
+        edge += 5
+    if len(open_positions) > 0:
+        edge += 5
 
     qualified = (
         total_closed >= MIN_TRADES
@@ -368,8 +466,8 @@ def analyze_trader(chain: str, address: str, label: str = "",
     )
 
     icon = "OK" if qualified else "SKIP"
-    print(f"[{icon}] WR:{win_rate*100:.0f}% Trades:{total_closed} "
-          f"Open:{len(open_positions)} Edge:{edge}")
+    print(f"[{icon}] WR:{win_rate*100:.0f}% W:{wins} L:{losses} "
+          f"PnL:${realized_pnl:,.0f} Open:{len(open_positions)} Edge:{edge}")
 
     return {
         "address": address,
@@ -379,9 +477,9 @@ def analyze_trader(chain: str, address: str, label: str = "",
         "total_trades": total_closed,
         "wins": wins,
         "losses": losses,
+        "realized_pnl_usd": round(realized_pnl, 2),
         "edge_score": min(edge, 100),
         "open_positions": open_positions,
-        "total_trade_actions": len(trades),
         "analysis_time": datetime.now(timezone.utc).isoformat(),
         "qualified": qualified,
     }
@@ -400,7 +498,6 @@ def generate_picks(profile: dict) -> list:
     for pos in profile.get("open_positions", []):
         symbol = pos.get("symbol", "")
         if not symbol:
-            # Skip positions we can't map to a symbol
             continue
 
         direction = pos.get("direction", "LONG")
@@ -444,14 +541,15 @@ def generate_picks(profile: dict) -> list:
             "allocation": 200.0,
             "position_sizing": "copy_trader",
             "risk_per_trade_pct": 0.025,
-            "max_safe_leverage": 1,  # GMX positions are cross-margin
+            "max_safe_leverage": pos.get("leverage", 1),
             "forward_trades": profile.get("total_trades", 0),
             "forward_wr": wr,
             "forward_validated": wr >= MIN_WIN_RATE and profile.get("total_trades", 0) >= MIN_TRADES,
             "elite_score": edge,
             "elite_grade": "A" if edge >= 50 else "B" if edge >= 30 else "C",
             "reason": (f"GMX {chain} trader {label} | WR:{wr*100:.0f}% "
-                       f"Trades:{profile.get('total_trades',0)} Edge:{edge}"),
+                       f"Trades:{profile.get('total_trades',0)} "
+                       f"PnL:${profile.get('realized_pnl_usd', 0):,.0f} Edge:{edge}"),
             "source_system": f"copy_trader_gmx_{chain}",
             "trader_address": addr,
             "chain": chain,
@@ -463,43 +561,15 @@ def generate_picks(profile: dict) -> list:
     return picks
 
 
-def build_market_map(chain: str) -> dict:
+def scan_gmx(chains: list = None, max_per_chain: int = 15) -> tuple:
     """
-    Build a mapping from market contract address to symbol.
-    Uses GMX REST API markets endpoint.
-    """
-    markets = fetch_market_info(chain)
-    mapping = {}
-
-    if isinstance(markets, dict):
-        for addr, info in markets.items():
-            if isinstance(info, dict):
-                index_token = info.get("indexToken", {})
-                if isinstance(index_token, dict):
-                    symbol_raw = index_token.get("symbol", "")
-                    if symbol_raw:
-                        mapping[addr.lower()] = f"{symbol_raw}USDT"
-                elif isinstance(index_token, str) and index_token:
-                    mapping[addr.lower()] = f"{index_token}USDT"
-    elif isinstance(markets, list):
-        for m in markets:
-            addr = m.get("marketToken", m.get("address", ""))
-            symbol = m.get("indexTokenSymbol", m.get("symbol", ""))
-            if addr and symbol:
-                mapping[addr.lower()] = f"{symbol}USDT"
-
-    return mapping
-
-
-def scan_gmx(chains: list = None, max_per_chain: int = 10) -> tuple:
-    """
-    Main GMX scan: query top accounts, analyze, generate picks.
+    Main GMX scan: query top accounts + discover whales, analyze, generate picks.
     Returns (profiles, picks).
     """
     chains = chains or ["arbitrum"]
 
     print("=" * 70)
-    print("  GMX v2 COPY TRADER INTELLIGENCE SCANNER")
+    print("  GMX v2 COPY TRADER INTELLIGENCE SCANNER (Subsquid)")
     print(f"  {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}")
     print(f"  Chains: {', '.join(chains)}")
     print("=" * 70)
@@ -511,28 +581,46 @@ def scan_gmx(chains: list = None, max_per_chain: int = 10) -> tuple:
         print(f"\n  --- {chain.upper()} ---")
 
         # Build market address -> symbol mapping
-        print("  Fetching market info...")
         market_map = build_market_map(chain)
-        if market_map:
-            print(f"  Market map: {len(market_map)} markets indexed")
-        else:
-            print("  [WARN] Could not build market map -- symbols may be missing")
 
-        # Try to discover top accounts via GraphQL
+        # Strategy 1: Top accounts by realized PnL
         print("  Querying top accounts by PnL...")
         time.sleep(RATE_LIMIT_SEC)
         top_accounts = fetch_top_accounts_by_pnl(chain, limit=max_per_chain)
 
-        # Build address list: top accounts + seed wallets
+        # Build address set: top accounts + seed wallets
         addresses = {}
         for acct in top_accounts:
-            addr = acct.get("account", "")
+            addr = acct.get("id", "")  # id IS the account address in Subsquid
             if addr:
-                addresses[addr.lower()] = f"gmx_top_{addr[:8]}"
+                pnl = parse_gmx_decimal(acct.get("realizedPnl", 0))
+                addresses[addr] = {
+                    "label": f"gmx_top_{addr[:8]}",
+                    "stats": acct,
+                }
 
+        # Strategy 2: Discover whales from largest open positions
+        print("  Discovering whale positions...")
+        time.sleep(RATE_LIMIT_SEC)
+        whale_positions = fetch_largest_open_positions(chain, limit=30)
+        whale_accounts = {}
+        for pos in whale_positions:
+            acct = pos.get("account", "")
+            if acct and acct not in addresses:
+                if acct not in whale_accounts:
+                    whale_accounts[acct] = []
+                whale_accounts[acct].append(pos)
+
+        for addr, positions in list(whale_accounts.items())[:5]:
+            addresses[addr] = {
+                "label": f"gmx_whale_{addr[:8]}",
+                "preloaded_positions": positions,
+            }
+
+        # Add seed wallets
         for addr, label in SEED_WALLETS.get(chain, []):
-            if addr.lower() not in addresses:
-                addresses[addr.lower()] = label
+            if addr not in addresses:
+                addresses[addr] = {"label": label}
 
         if not addresses:
             print(f"  No addresses found for {chain}")
@@ -540,9 +628,14 @@ def scan_gmx(chains: list = None, max_per_chain: int = 10) -> tuple:
 
         print(f"  Analyzing {len(addresses)} traders...")
 
-        for addr, label in list(addresses.items())[:max_per_chain]:
+        for addr, info in list(addresses.items())[:max_per_chain]:
             try:
-                profile = analyze_trader(chain, addr, label, market_map=market_map)
+                profile = analyze_trader(
+                    chain, addr,
+                    label=info.get("label", ""),
+                    market_map=market_map,
+                    preloaded_positions=info.get("preloaded_positions"),
+                )
                 all_profiles.append(profile)
 
                 if profile.get("qualified"):
@@ -554,7 +647,7 @@ def scan_gmx(chains: list = None, max_per_chain: int = 10) -> tuple:
 
                 time.sleep(RATE_LIMIT_SEC)
             except Exception as e:
-                print(f"  [ERROR] {label}: {e}")
+                print(f"  [ERROR] {info.get('label', addr[:12])}: {e}")
 
     print(f"\n{'='*70}")
     print(f"  GMX SCAN COMPLETE")

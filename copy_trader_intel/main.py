@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Copy Trader Intelligence - Main Scanner (v2.0)
+Copy Trader Intelligence - Main Scanner (v2.1)
 ===============================================
-Runs ALL exchange scrapers (OKX, Hyperliquid, Bitget, Bybit, BingX, DEX),
+Runs ALL exchange scrapers (OKX, Hyperliquid, Bitget, Bybit, BingX, DEX, Drift),
 deduplicates picks by symbol (boosting confidence on consensus),
 and saves consolidated active_picks.json.
 
@@ -14,13 +14,14 @@ Supported sources:
   - BingX copy trading (public/web API + REST)
   - Gate.io copy trading (web frontend API)
   - DEX on-chain (Copin.io, dYdX v4, GMX v2)
+  - Drift Protocol (Solana perp DEX via DLOB)
 
 Usage:
     python copy_trader_intel/main.py              # Run all scrapers
     python copy_trader_intel/main.py --okx-only   # OKX only
     python copy_trader_intel/main.py --hl-only    # Hyperliquid only
     python copy_trader_intel/main.py --cex-only   # All CEX (OKX+Bitget+Bybit+BingX)
-    python copy_trader_intel/main.py --dex-only   # All DEX (Copin+dYdX+GMX)
+    python copy_trader_intel/main.py --dex-only   # All DEX (Copin+dYdX+GMX+Drift)
     python copy_trader_intel/main.py --fast        # Quick scan (top 5 per source)
 """
 
@@ -134,6 +135,34 @@ def run_dex_scraper() -> list:
         return picks
     except Exception as e:
         print(f"  [ERROR] DEX scraper failed: {e}")
+        import traceback
+        traceback.print_exc()
+        return []
+
+
+def run_gmx_scraper() -> list:
+    """Run GMX v2 standalone scraper (Subsquid GraphQL + REST)."""
+    try:
+        from gmx_scraper import scan_gmx, save_gmx_results
+        profiles, picks = scan_gmx()
+        save_gmx_results(profiles, picks)
+        return picks
+    except Exception as e:
+        print(f"  [ERROR] GMX scraper failed: {e}")
+        import traceback
+        traceback.print_exc()
+        return []
+
+
+def run_drift_scraper() -> list:
+    """Run Drift Protocol (Solana) DLOB scraper."""
+    try:
+        from drift_scraper import scan_drift_traders, save_drift_results
+        profiles, picks = scan_drift_traders(max_traders=15)
+        save_drift_results(profiles, picks)
+        return picks
+    except Exception as e:
+        print(f"  [ERROR] Drift scraper failed: {e}")
         import traceback
         traceback.print_exc()
         return []
@@ -310,9 +339,9 @@ def save_consolidated_picks(picks: list):
 def main():
     """Run all scrapers, deduplicate, save consolidated picks."""
     print("=" * 70)
-    print("  COPY TRADER INTELLIGENCE v2.0 - MULTI-EXCHANGE SCANNER")
+    print("  COPY TRADER INTELLIGENCE v2.1 - MULTI-EXCHANGE SCANNER")
     print(f"  {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}")
-    print(f"  Sources: OKX | OKX-Futures | Hyperliquid | Bitget | Bybit | BingX | Gate.io | Binance | HTX | Nansen | DEX | CoinGlass")
+    print(f"  Sources: OKX | OKX-Futures | Hyperliquid | Bitget | Bybit | BingX | Gate.io | Binance | HTX | Nansen | DEX | GMX | Drift | CoinGlass")
     print("=" * 70)
 
     # Parse flags
@@ -391,6 +420,22 @@ def main():
         all_picks.extend(dex_picks)
         scraper_results["DEX"] = len(dex_picks)
         print(f"  DEX: {len(dex_picks)} picks")
+
+    # -- GMX v2 Standalone (Subsquid GraphQL) --
+    if not cex_only and not okx_only and not hl_only:
+        print("\n--- GMX v2 (Arbitrum) ---")
+        gmx_picks = run_gmx_scraper()
+        all_picks.extend(gmx_picks)
+        scraper_results["GMX"] = len(gmx_picks)
+        print(f"  GMX: {len(gmx_picks)} picks")
+
+    # -- Drift Protocol (Solana) --
+    if not cex_only and not okx_only and not hl_only:
+        print("\n--- Drift Protocol (Solana) ---")
+        drift_picks = run_drift_scraper()
+        all_picks.extend(drift_picks)
+        scraper_results["Drift"] = len(drift_picks)
+        print(f"  Drift: {len(drift_picks)} picks")
 
     # -- OKX Futures Leaderboard Sentiment --
     if not okx_only and not hl_only:
