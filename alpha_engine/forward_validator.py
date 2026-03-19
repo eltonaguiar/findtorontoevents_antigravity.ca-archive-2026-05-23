@@ -205,7 +205,7 @@ def _now_date() -> str:
 
 
 # ---------------------------------------------------------------------------
-# White's Reality Check — multiple hypothesis testing for strategy alpha
+# White's Reality Check -- multiple hypothesis testing for strategy alpha
 # ---------------------------------------------------------------------------
 
 def run_white_reality_check(closed_picks_path: Path = None) -> dict[str, float]:
@@ -271,18 +271,18 @@ def run_white_reality_check(closed_picks_path: Path = None) -> dict[str, float]:
 
 
 # ---------------------------------------------------------------------------
-# Forward-Test Gate — Action 1.3 Remediation
+# Forward-Test Gate -- Action 1.3 Remediation
 # ---------------------------------------------------------------------------
 # Requires >= 30 forward trades with WR > 50% before publishing validated
-# signals. New strategies are NOT blocked — they accumulate data in
+# signals. New strategies are NOT blocked -- they accumulate data in
 # "unvalidated" mode so they can eventually graduate.
 # ---------------------------------------------------------------------------
 
-FORWARD_GATE_MIN_TRADES = 4   # Lowered from 15 — new strategies validate faster, 225 signals were dying at this gate
-FORWARD_GATE_MIN_WR = 0.45    # Lowered from 0.50 — 45% WR is still above random for crypto
+FORWARD_GATE_MIN_TRADES = 4   # Lowered from 15 -- new strategies validate faster, 225 signals were dying at this gate
+FORWARD_GATE_MIN_WR = 0.45    # Lowered from 0.50 -- 45% WR is still above random for crypto
 
 # ---------------------------------------------------------------------------
-# Winner Filter Gate — based on research from 8,457 closed picks
+# Winner Filter Gate -- based on research from 8,457 closed picks
 # ---------------------------------------------------------------------------
 # Filters picks for quality AFTER elite scoring, BEFORE final emission.
 # Configurable and lenient by default to allow data flow.
@@ -311,7 +311,7 @@ WINNER_FILTER_CONFIG = {
     },
 
     # Time gate: UTC 13:00-16:00 is the death zone (11-21% WR)
-    # SOFT penalty instead of hard block — subtract score points
+    # SOFT penalty instead of hard block -- subtract score points
     "death_zone_start_utc": 13,
     "death_zone_end_utc": 16,
     "death_zone_penalty": 10,  # score penalty during death hours
@@ -340,7 +340,7 @@ def apply_winner_filter(signal: dict) -> tuple[bool, str]:
     """Apply the winner filter gate to a signal.
 
     Returns:
-        (passes, reason) — passes=True if signal should proceed,
+        (passes, reason) -- passes=True if signal should proceed,
         reason describes why it was blocked or passed.
     """
     if not WINNER_FILTER_ENABLED:
@@ -391,7 +391,7 @@ def apply_winner_filter(signal: dict) -> tuple[bool, str]:
         WINNER_FILTER_STATS["blocked_system"] += 1
         return False, f"strategy={strategy} is banned (consistently losing)"
 
-    # --- Check 5: Time gate (SOFT — penalty only, not a hard block) ---
+    # --- Check 5: Time gate (SOFT -- penalty only, not a hard block) ---
     try:
         now_utc = datetime.now(timezone.utc)
         if cfg["death_zone_start_utc"] <= now_utc.hour < cfg["death_zone_end_utc"]:
@@ -506,7 +506,7 @@ def load_active_picks() -> list[dict]:
 def save_active_picks(picks: list[dict]):
     DATA_DIR.mkdir(parents=True, exist_ok=True)
 
-    # ── Core whitelist kill-list filter ──
+    # -- Core whitelist kill-list filter --
     # Suppress signals from strategies on the kill list before writing.
     kill_list = _load_core_whitelist_kill_list()
     if kill_list:
@@ -519,7 +519,7 @@ def save_active_picks(picks: list[dict]):
         if killed:
             print(f"  [WHITELIST] Filtered {killed} picks from killed strategies before save")
 
-    # ── Per-symbol caps & conflict resolution ──
+    # -- Per-symbol caps & conflict resolution --
     # Max 2 picks per symbol. If LONG+SHORT conflict, keep the majority direction.
     # Added 2026-03-12: NIO had 6 picks, WIF had 7 (4 LONG + 1 SHORT), AUDJPY had 6.
     MAX_PER_SYMBOL = 2
@@ -542,7 +542,7 @@ def save_active_picks(picks: list[dict]):
         if longs and shorts:
             majority = longs if len(longs) >= len(shorts) else shorts
             minority_count = len(group) - len(majority)
-            print(f"  [CONFLICT] {sym}: {len(longs)}L/{len(shorts)}S — dropping {minority_count} minority picks")
+            print(f"  [CONFLICT] {sym}: {len(longs)}L/{len(shorts)}S -- dropping {minority_count} minority picks")
             group = majority
 
         # Cap to MAX_PER_SYMBOL (keep highest confidence)
@@ -581,7 +581,7 @@ def load_closed_picks() -> list[dict]:
 
 def save_closed_picks(picks: list[dict]):
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    # Deduplicate by pick ID — prevents phantom duplicates from re-opening
+    # Deduplicate by pick ID -- prevents phantom duplicates from re-opening
     seen_ids = set()
     deduped = []
     for p in picks:
@@ -752,7 +752,7 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
         pick["mfe"] = round(mfe, 6)
         pick["mae"] = round(mae, 6)
 
-        # Track high water mark — robust None/NaN guard
+        # Track high water mark -- robust None/NaN guard
         _hwm_raw = pick.get("high_water_mark")
         hwm = _hwm_raw if isinstance(_hwm_raw, (int, float)) and _hwm_raw > 0 else entry_price or current_price or 0
         try:
@@ -770,7 +770,7 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
         pick["current_price"] = current_price
         pick["last_checked"] = _now_iso()
 
-        # Hold duration — use fractional days so sub-day max_hold (e.g. 0.5 = 12h) works
+        # Hold duration -- use fractional days so sub-day max_hold (e.g. 0.5 = 12h) works
         entry_date = pick.get("entry_date", _now_date())
         try:
             _hold_delta = (datetime.now(timezone.utc) -
@@ -781,7 +781,7 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
         pick["hold_days"] = round(days_held, 2)
 
         # SL grace period: compute pick age in hours from created_at timestamp
-        # Trades need time to breathe — skip SL check if pick < 4 hours old
+        # Trades need time to breathe -- skip SL check if pick < 4 hours old
         SL_GRACE_HOURS = 4.0
         _pick_age_hours = None
         try:
@@ -844,7 +844,7 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
                     exit_reason = "SL_HIT"
                     exit_price = sl * (1 + SL_SLIPPAGE)  # SHORT SL fills slightly above stop
 
-        # Max hold time — score-aware: low-grade picks expire faster
+        # Max hold time -- score-aware: low-grade picks expire faster
         _, _, max_hold = CATEGORY_RISK.get(category, (-0.08, 0.15, 10))
         pick_score = float(pick.get("elite_score", 50) or 50)
         if pick_score < 30:
@@ -965,7 +965,7 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
                   f"PnL={pnl_pct*100:+.2f}%  Exit: {exit_reason}  "
                   f"Held {days_held}d  MFE={mfe*100:.1f}%  MAE={mae*100:.1f}%")
         else:
-            # Still active — update unrealized PnL
+            # Still active -- update unrealized PnL
             if signal_type == "BUY":
                 unrealized = (current_price - entry_price) / entry_price
             else:
@@ -1384,7 +1384,7 @@ def run_generation():
             print(f"  [KILL SWITCH] WARNING: {_kill_reason}")
             print(f"  [KILL SWITCH] Subtracting 5 from all elite_scores.")
         else:
-            print(f"  [KILL SWITCH] OK — no anomalous conditions detected")
+            print(f"  [KILL SWITCH] OK -- no anomalous conditions detected")
     except Exception as _ks_err:
         print(f"  [KILL SWITCH] Check failed (non-fatal, proceeding normally): {_ks_err}")
 
@@ -1523,7 +1523,7 @@ def run_generation():
 
     # Open new picks (respecting limits)
     # Exclude informational-only picks (e.g. insider_filing_scanner with $0 entry)
-    # from the cap — they consume slots but aren't real trades.
+    # from the cap -- they consume slots but aren't real trades.
     _INFORMATIONAL_STRATEGIES = {"insider_filing_scanner"}
     _tradeable_active = [p for p in active if p.get("strategy") not in _INFORMATIONAL_STRATEGIES]
     # --- Structural vs Directional tracking counters ---
@@ -1635,7 +1635,7 @@ def run_generation():
                 except Exception as _struct_cost_err:
                     pass  # Cost check failure does NOT block structural trades
 
-            # Check 4: Minimum volume (volume_ratio > 0.3 — very lenient for structural)
+            # Check 4: Minimum volume (volume_ratio > 0.3 -- very lenient for structural)
             if not _struct_blocked:
                 _struct_vol = signal.get("volume_ratio")
                 if isinstance(_struct_vol, (int, float)) and _struct_vol < 0.3:
@@ -1652,7 +1652,7 @@ def run_generation():
                 _structural_blocked += 1
                 continue
 
-            # Passed structural acceptance — bypass ALL directional gates
+            # Passed structural acceptance -- bypass ALL directional gates
             _struct_edge_bps = _struct_net_edge.get("net_edge_bps", 0) if _struct_net_edge else 0
             signal['elite_score'] = 70   # B grade default (structural = reliable)
             signal['elite_grade'] = 'B'
@@ -1707,7 +1707,7 @@ def run_generation():
             _structural_accepted += 1
 
             print(f"  [STRUCTURAL] {signal['symbol']} {strategy} "
-                  f"edge={_struct_edge_bps:.0f}bps — bypassed directional gates")
+                  f"edge={_struct_edge_bps:.0f}bps -- bypassed directional gates")
             continue  # Skip ALL directional gates below
 
         # --- Quick Win 1: RR Gate (Mercury: RR>=1.5 lifts WR 39%->68%) ---
@@ -1838,7 +1838,7 @@ def run_generation():
 
         # --- Quick Win 4: CATEGORY GATES ---
         # Forex: 0% WR (0/9), all SHORTs hit SL. Block all forex until WR > 30%.
-        # Meme SHORTs: 25% WR — block meme SHORTs specifically.
+        # Meme SHORTs: 25% WR -- block meme SHORTs specifically.
         _cat = str(signal.get("category", "")).lower()
         if _cat == "forex":
             # Compute forex WR from closed picks
@@ -1860,7 +1860,7 @@ def run_generation():
                 pass
             if _forex_wr < 0.30:
                 print(f"  [FOREX GATE] BLOCK {signal['symbol']} {strategy} "
-                      f"(forex WR={_forex_wr:.0%} — below 30% threshold)")
+                      f"(forex WR={_forex_wr:.0%} -- below 30% threshold)")
                 try:
                     if record_blocked_signal is not None:
                         record_blocked_signal(signal, "FOREX_GATE", f"forex WR={_forex_wr:.0%} < 30%")
@@ -1870,7 +1870,7 @@ def run_generation():
 
         if _cat in ("meme",) and _direction == "SHORT":
             print(f"  [MEME SHORT GATE] BLOCK {signal['symbol']} {strategy} "
-                  f"(meme SHORT WR=25% — blocking meme shorts)")
+                  f"(meme SHORT WR=25% -- blocking meme shorts)")
             try:
                 if record_blocked_signal is not None:
                     record_blocked_signal(signal, "MEME_SHORT_GATE", "meme SHORT WR=25%")
@@ -1884,7 +1884,7 @@ def run_generation():
                 _sym_vpin = _vpin_cache.get(signal["symbol"])
                 if _sym_vpin is not None:
                     if _sym_vpin > 0.55:
-                        # High toxicity — suppress entirely
+                        # High toxicity -- suppress entirely
                         print(f"  [VPIN GATE] VPIN toxicity gate: {signal['symbol']} "
                               f"VPIN={_sym_vpin:.2f} > 0.55, suppressing")
                         try:
@@ -1894,7 +1894,7 @@ def run_generation():
                             pass
                         continue
                     elif _sym_vpin >= 0.3:
-                        # Informed trading regime — only allow elite picks (score >= 60)
+                        # Informed trading regime -- only allow elite picks (score >= 60)
                         _vpin_elite = signal.get("elite_score")
                         if isinstance(_vpin_elite, (int, float)) and _vpin_elite < 60:
                             print(f"  [VPIN REGIME] Informed trading regime: {signal['symbol']} "
@@ -1906,9 +1906,9 @@ def run_generation():
                                 pass
                             continue
                         print(f"  [VPIN REGIME] Informed trading regime: {signal['symbol']} "
-                              f"VPIN={_sym_vpin:.2f}, elite_score={_vpin_elite} — allowed (elite)")
+                              f"VPIN={_sym_vpin:.2f}, elite_score={_vpin_elite} -- allowed (elite)")
                     else:
-                        # Noise trading regime (VPIN < 0.3) — favor mean-reversion strategies
+                        # Noise trading regime (VPIN < 0.3) -- favor mean-reversion strategies
                         _strat_lower = strategy.lower()
                         if any(kw in _strat_lower for kw in ('mean_reversion', 'rsi', 'bollinger')):
                             _prev_elite = signal.get("elite_score")
@@ -1992,7 +1992,7 @@ def run_generation():
             pass  # Cooldown failure must not block picks
 
         # --- Gate 7: Deflated Sharpe Penalty (Task 3) ---
-        # Does NOT block — penalizes elite_score by 15 if Sharpe not significant
+        # Does NOT block -- penalizes elite_score by 15 if Sharpe not significant
         try:
             if deflated_sharpe_ratio is not None and strategy in _dsr_cache:
                 _dsr_val = _dsr_cache[strategy]
@@ -2007,7 +2007,7 @@ def run_generation():
             pass  # DSR failure must not block picks
 
         # --- Gate 8: White's Reality Check Penalty ---
-        # Does NOT block — penalizes elite_score by 10 if strategy alpha is not
+        # Does NOT block -- penalizes elite_score by 10 if strategy alpha is not
         # significant after multiple hypothesis testing correction.
         try:
             if _wrc_cache and strategy in _wrc_cache:
@@ -2113,9 +2113,9 @@ def run_generation():
                     _cur = float(_close.iloc[-1])
                     _mom_aligned = True
                     if _direction == "LONG" and _cur < _sma5 < _sma20:
-                        _mom_aligned = False  # price falling below both SMAs — no long
+                        _mom_aligned = False  # price falling below both SMAs -- no long
                     elif _direction == "SHORT" and _cur > _sma5 > _sma20:
-                        _mom_aligned = False  # price rising above both SMAs — no short
+                        _mom_aligned = False  # price rising above both SMAs -- no short
                     if not _mom_aligned:
                         _score = signal.get("elite_score", 50)
                         if isinstance(_score, (int, float)):
@@ -2127,13 +2127,13 @@ def run_generation():
                         _sma50 = float(_close.iloc[-50:].mean())
                         _sma200 = float(_close.iloc[-200:].mean())
                         if _direction == "LONG" and _sma50 > _sma200 and _cur > _sma50:
-                            # Uptrend on daily — strong confirmation
+                            # Uptrend on daily -- strong confirmation
                             _score = signal.get("elite_score", 50)
                             if isinstance(_score, (int, float)):
                                 signal["elite_score"] = _score + 5
                             signal["daily_trend"] = "UPTREND"
                         elif _direction == "LONG" and _sma50 < _sma200:
-                            # Downtrend on daily — penalty for going long
+                            # Downtrend on daily -- penalty for going long
                             _score = signal.get("elite_score", 50)
                             if isinstance(_score, (int, float)):
                                 signal["elite_score"] = _score - 5
@@ -2185,19 +2185,19 @@ def run_generation():
                     _obi_es = signal.get("elite_score", 50)
                     if isinstance(_obi_es, (int, float)):
                         if _direction == "LONG" and _obi_combined > 0.15:
-                            # Buy pressure accelerating — favors LONG
+                            # Buy pressure accelerating -- favors LONG
                             signal["elite_score"] = _obi_es + 3
                             signal["obi_note"] = f"OBI velocity favors LONG (vel={_obi_combined:.3f}), +3"
                         elif _direction == "LONG" and _obi_combined < -0.15:
-                            # Sell pressure accelerating — opposes LONG
+                            # Sell pressure accelerating -- opposes LONG
                             signal["elite_score"] = _obi_es - 3
                             signal["obi_note"] = f"OBI velocity opposes LONG (vel={_obi_combined:.3f}), -3"
                         elif _direction == "SHORT" and _obi_combined < -0.15:
-                            # Sell pressure accelerating — favors SHORT
+                            # Sell pressure accelerating -- favors SHORT
                             signal["elite_score"] = _obi_es + 3
                             signal["obi_note"] = f"OBI velocity favors SHORT (vel={_obi_combined:.3f}), +3"
                         elif _direction == "SHORT" and _obi_combined > 0.15:
-                            # Buy pressure accelerating — opposes SHORT
+                            # Buy pressure accelerating -- opposes SHORT
                             signal["elite_score"] = _obi_es - 3
                             signal["obi_note"] = f"OBI velocity opposes SHORT (vel={_obi_combined:.3f}), -3"
         except Exception:
@@ -2315,14 +2315,14 @@ def run_generation():
         _pick_cat = str(signal.get("category", "")).lower()
 
         # trade_worthy: score >= 45 AND passed winner filter
-        # Threshold lowered from 50 to 45 — too strict in bearish market conditions
+        # Threshold lowered from 50 to 45 -- too strict in bearish market conditions
         pick["trade_worthy"] = (isinstance(_pick_score, (int, float))
                                 and _pick_score >= 45)
         if pick["trade_worthy"]:
             WINNER_FILTER_STATS["trade_worthy_count"] += 1
 
         # leverage_worthy: score >= 60, confidence >= 0.70, crypto, R:R >= 2.0
-        # Threshold lowered from 68 to 60 — too strict in bearish market conditions
+        # Threshold lowered from 68 to 60 -- too strict in bearish market conditions
         pick["leverage_worthy"] = (
             isinstance(_pick_score, (int, float)) and _pick_score >= 60
             and _pick_conf >= 0.70
@@ -2404,7 +2404,7 @@ def run_generation():
         n_total = len(new_picks)
         n_unvalidated = n_total - n_validated
         print(f"  [FORWARD GATE] {n_validated}/{n_total} picks from validated strategies "
-              f"({n_unvalidated} unvalidated — still tracked, not blocked)")
+              f"({n_unvalidated} unvalidated -- still tracked, not blocked)")
 
     # Also annotate existing active picks so all active_picks.json entries
     # carry forward-gate metadata
@@ -2703,11 +2703,11 @@ def run_generation():
                 current_score = pick.get("elite_score")
 
                 if net_bps < 0:
-                    # Negative expectancy after costs — suppress entirely
+                    # Negative expectancy after costs -- suppress entirely
                     _to_remove.append(pick)
                     _cost_suppressed += 1
                 elif net_bps < 5:
-                    # Below safety buffer — penalize elite_score by 10
+                    # Below safety buffer -- penalize elite_score by 10
                     if isinstance(current_score, (int, float)):
                         pick["elite_score"] = current_score - 10
                         pick["cost_note"] = f"Low net edge ({net_bps:.1f} bps < 5 bps buffer), -10"
@@ -2805,7 +2805,7 @@ def run_generation():
         print(f"  [META-LABELER] Skipped (non-fatal): {_meta_err}")
 
     # --- QUALITY GATE: Log low-grade picks but do NOT remove ---
-    # v99.0 gate at score<50 was too aggressive — killed 52/60 picks,
+    # v99.0 gate at score<50 was too aggressive -- killed 52/60 picks,
     # leaving dashboard empty. Scoring is handled client-side by the
     # dashboard's Gate=Score≥24 filter. Let the user decide.
     _low_grade = [p for p in active if isinstance(p.get("elite_score"), (int, float))

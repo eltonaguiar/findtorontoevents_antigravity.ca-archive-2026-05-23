@@ -3,20 +3,20 @@
 ALPHA_ENGINE -- Elite Scorer
 ==============================
 Computes a composite quality score for each pick that combines:
-  - ML replacement score (0-35 pts) — rule-based, replaces broken ML with all-zero weights
+  - ML replacement score (0-35 pts) -- rule-based, replaces broken ML with all-zero weights
   - Forward-validated win rate (0-30 pts)
   - Source system tier (0-20 pts)
-  - Confluence PENALTY (-3 to 0 pts) — ANTI-PREDICTIVE per audit (34% WR, herding)
+  - Confluence PENALTY (-3 to 0 pts) -- ANTI-PREDICTIVE per audit (34% WR, herding)
   - Position performance (0-10 pts)
   - Risk:Reward ratio (0-5 pts)
-  - Monte Carlo: DISABLED (always 0) — ANTI-PREDICTIVE per audit (10% WR)
-  - Leverage Safety (0-20 pts) — BEST PREDICTOR (67% WR, +1.21% P/L), doubled
-  - Volume confirmation (0-5 pts) — enhanced thresholds
+  - Monte Carlo: DISABLED (always 0) -- ANTI-PREDICTIVE per audit (10% WR)
+  - Leverage Safety (0-20 pts) -- BEST PREDICTOR (67% WR, +1.21% P/L), doubled
+  - Volume confirmation (0-5 pts) -- enhanced thresholds
   - Signal quality (0-10 pts)
-  - Regime bonus (0-5 pts) — direction-aware (LONG in bull, SHORT in bear)
+  - Regime bonus (0-5 pts) -- direction-aware (LONG in bull, SHORT in bear)
   - Meta-label (-5 to +3 pts)
-  - Hindsight winner bonus (0-3 pts) — from winner_patterns.json
-  - Skyrocket potential bonus (0-5 pts) — from skyrocket_detector alerts
+  - Hindsight winner bonus (0-3 pts) -- from winner_patterns.json
+  - Skyrocket potential bonus (0-5 pts) -- from skyrocket_detector alerts
 
 Top picks (95+) should be genuinely elite: proven strategy, strong leverage
 safety profile, good forward win rate.
@@ -84,9 +84,9 @@ def compute_ml_replacement_score(pick: dict) -> int:
     Rule-based replacement for the ML score component (0-35 pts).
 
     Calibrated from 788 closed picks audit (2026-03-19):
-      - Confidence >= 0.70: 80% WR (THE strongest predictor) — up to 15 pts
-      - Kelly fraction: winners avg 0.367 vs losers 0.086 — up to 10 pts
-      - Strategy reputation (win rate) — up to 10 pts
+      - Confidence >= 0.70: 80% WR (THE strongest predictor) -- up to 15 pts
+      - Kelly fraction: winners avg 0.367 vs losers 0.086 -- up to 10 pts
+      - Strategy reputation (win rate) -- up to 10 pts
     """
     score = 0
 
@@ -100,7 +100,7 @@ def compute_ml_replacement_score(pick: dict) -> int:
         score += 6    # Moderate
     elif conf >= 0.50:
         score += 3    # Below sweet spot
-    # conf < 0.50 => 0 pts (10.2% WR — nearly worthless)
+    # conf < 0.50 => 0 pts (10.2% WR -- nearly worthless)
 
     # --- Kelly fraction (winners avg 0.367 vs losers 0.086) ---
     kelly = float(pick.get("kelly_fraction", 0) or 0)
@@ -512,13 +512,13 @@ def compute_elite_score(
     vr = float(pick.get("volume_ratio", 0) or 0)
     # Audit finding: volume_ratio < 5.0 = better WR than extreme spikes
     if vr >= 5.0:
-        vol_pts = -20  # Extreme volume spike — PENALIZE (worse WR per audit)
+        vol_pts = -20  # Extreme volume spike -- PENALIZE (worse WR per audit)
     elif vr >= 3.0:
-        vol_pts = 2   # High volume — mild positive
+        vol_pts = 2   # High volume -- mild positive
     elif vr >= 1.5:
-        vol_pts = 5   # Normal-elevated volume — best zone
+        vol_pts = 5   # Normal-elevated volume -- best zone
     elif vr >= 1.0:
-        vol_pts = 3   # Normal volume — good
+        vol_pts = 3   # Normal volume -- good
     elif vr > 0:
         vol_pts = 1   # Below average but present
     breakdown["volume"] = vol_pts

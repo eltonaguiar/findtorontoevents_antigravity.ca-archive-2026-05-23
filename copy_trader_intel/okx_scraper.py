@@ -25,7 +25,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 import requests
 
-# ── API Mirrors (failover chain per project rules) ──
+# -- API Mirrors (failover chain per project rules) --
 OKX_API_MIRRORS = [
     "https://www.okx.com",
     "https://aws.okx.com",

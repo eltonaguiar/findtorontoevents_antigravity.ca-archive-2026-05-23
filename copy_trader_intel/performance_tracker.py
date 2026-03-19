@@ -34,7 +34,7 @@ except ImportError:
     print("[FATAL] requests library required: pip install requests")
     sys.exit(1)
 
-# ── Paths ──
+# -- Paths --
 DATA_DIR = Path(__file__).parent / "data"
 DATA_DIR.mkdir(exist_ok=True)
 
@@ -44,7 +44,7 @@ TRADER_PERFORMANCE_FILE = DATA_DIR / "trader_performance.json"
 TRADER_TRUST_FILE = DATA_DIR / "trader_trust.json"
 HIGH_WATER_FILE = DATA_DIR / "high_water_marks.json"
 
-# ── Binance API Mirrors (3+ failover per project rules) ──
+# -- Binance API Mirrors (3+ failover per project rules) --
 BINANCE_MIRRORS = [
     "https://api.binance.com",
     "https://api1.binance.com",
@@ -74,7 +74,7 @@ _last_request_time = 0.0
 # Pick expiry (hours)
 PICK_EXPIRY_HOURS = 48
 
-# ── Symbol mapping helpers ──
+# -- Symbol mapping helpers --
 # Map USDT pairs to CoinGecko IDs for fallback
 _CG_MAP = {
     "BTCUSDT": "bitcoin", "ETHUSDT": "ethereum", "SOLUSDT": "solana",
@@ -192,7 +192,7 @@ def batch_fetch_prices(symbols: list[str]) -> dict[str, float]:
     return prices
 
 
-# ── File I/O ──
+# -- File I/O --
 
 def load_json(path: Path) -> list | dict:
     """Load JSON file, return empty list if missing or invalid."""
@@ -211,7 +211,7 @@ def save_json(path: Path, data):
         json.dump(data, f, indent=2, default=str)
 
 
-# ── Pick Resolution ──
+# -- Pick Resolution --
 
 def parse_timestamp(ts_str: str | None) -> datetime | None:
     """Parse ISO timestamp string to datetime."""
@@ -348,7 +348,7 @@ def resolve_picks(active_picks: list, prices: dict, high_water: dict) -> tuple[l
     return still_open, newly_closed
 
 
-# ── Trader Stats ──
+# -- Trader Stats --
 
 def extract_trader_name(pick: dict) -> str:
     """Extract trader name from strategy field."""
@@ -459,7 +459,7 @@ def compute_trader_stats(active_picks: list, closed_trades: list) -> dict:
     return stats
 
 
-# ── Trust Scoring ──
+# -- Trust Scoring --
 
 def compute_trust_scores(trader_stats: dict, existing_trust: dict) -> dict:
     """
@@ -533,7 +533,7 @@ def compute_trust_scores(trader_stats: dict, existing_trust: dict) -> dict:
     return trust
 
 
-# ── Leaderboard ──
+# -- Leaderboard --
 
 def print_leaderboard(trader_stats: dict, trust_scores: dict):
     """Print a formatted leaderboard sorted by profit factor."""
@@ -549,7 +549,7 @@ def print_leaderboard(trader_stats: dict, trust_scores: dict):
     )
 
     print("\n" + "=" * 100)
-    print("  COPY TRADER LEADERBOARD — Sorted by Profit Factor")
+    print("  COPY TRADER LEADERBOARD -- Sorted by Profit Factor")
     print("=" * 100)
     print(f"  {'Rank':<5} {'Trader':<30} {'Source':<12} {'Picks':<7} "
           f"{'Open':<6} {'W/L/E':<10} {'WR%':<8} {'PF':<8} "
@@ -578,7 +578,7 @@ def print_leaderboard(trader_stats: dict, trust_scores: dict):
     print("=" * 100 + "\n")
 
 
-# ── Main ──
+# -- Main --
 
 def main():
     """Run the full performance tracking pipeline."""

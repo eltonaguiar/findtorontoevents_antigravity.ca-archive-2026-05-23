@@ -157,7 +157,7 @@ def generate_health_report(
             "dead_features": 0,
             "health_score": 0.0,
             "features": {},
-            "recommendations": ["No feature schema found — create features_schema.json"],
+            "recommendations": ["No feature schema found -- create features_schema.json"],
         }
         _save_report(report)
         return report
@@ -204,11 +204,11 @@ def generate_health_report(
             }
             if is_critical:
                 recommendations.append(
-                    f"CRITICAL: '{name}' has no data — check extraction pipeline"
+                    f"CRITICAL: '{name}' has no data -- check extraction pipeline"
                 )
             else:
                 recommendations.append(
-                    f"'{name}' has no data — may need extraction or removal"
+                    f"'{name}' has no data -- may need extraction or removal"
                 )
             continue
 
@@ -233,7 +233,7 @@ def generate_health_report(
             status = "dead_constant"
             dead += 1
         elif pct_zero > 0.90:
-            # Raised from 0.80 — many features (obv_divergence, vol_compression)
+            # Raised from 0.80 -- many features (obv_divergence, vol_compression)
             # are naturally sparse and shouldn't be classified as dead
             status = "mostly_zero"
             dead += 1
@@ -259,16 +259,16 @@ def generate_health_report(
         # Generate recommendations
         if status == "dead_constant" and is_critical:
             recommendations.append(
-                f"CRITICAL: '{name}' is constant (var={variance:.2e}) — "
+                f"CRITICAL: '{name}' is constant (var={variance:.2e}) -- "
                 f"check data source '{fdef.get('source', 'unknown')}'"
             )
         elif status == "dead_constant":
             recommendations.append(
-                f"'{name}' is constant — consider removing or fixing data source"
+                f"'{name}' is constant -- consider removing or fixing data source"
             )
         elif status == "mostly_zero":
             recommendations.append(
-                f"'{name}' is {pct_zero:.0%} zero — extraction may be broken"
+                f"'{name}' is {pct_zero:.0%} zero -- extraction may be broken"
             )
         elif is_stale:
             recommendations.append(
@@ -306,7 +306,7 @@ def generate_health_report(
                 r.split("'")[1] for r in recommendations if "'" in r
             ]:
                 recommendations.append(
-                    f"'{name}' activation rate {act_info['activation_rate']:.0%} — classified as dead"
+                    f"'{name}' activation rate {act_info['activation_rate']:.0%} -- classified as dead"
                 )
     except Exception as act_err:
         logger.warning("Feature activation tracking failed (non-fatal): %s", act_err)
@@ -323,7 +323,7 @@ def generate_health_report(
             for feat_a, feat_b, r_val in correlation_data["correlated_pairs"]:
                 recommendations.append(
                     f"High correlation: '{feat_a}' x '{feat_b}' |r|={abs(r_val):.3f} "
-                    f"— consider removing one"
+                    f"-- consider removing one"
                 )
     except Exception as corr_err:
         logger.warning("Correlation audit failed (non-fatal): %s", corr_err)
@@ -388,7 +388,7 @@ def validate_pick_features(
 
     ml_feat = _extract_ml_features(pick)
     if ml_feat is None:
-        # No features at all — all are missing
+        # No features at all -- all are missing
         return False, list(feature_defs.keys()), []
 
     missing: list[str] = []
@@ -716,7 +716,7 @@ def prune_low_importance_features(
     """Identify features contributing < threshold to the model.
 
     Returns list of feature names to consider removing.
-    Does NOT auto-remove — flags for human review only.
+    Does NOT auto-remove -- flags for human review only.
     """
     try:
         low = [name for name, score in importances.items() if score < threshold]
@@ -887,7 +887,7 @@ def compute_feature_activation(
 
 
 # ---------------------------------------------------------------------------
-# Health Stage Configuration (KIMI review — tighter KPI targets)
+# Health Stage Configuration (KIMI review -- tighter KPI targets)
 # ---------------------------------------------------------------------------
 HEALTH_STAGES = {
     "alpha": {
@@ -916,7 +916,7 @@ HEALTH_STAGES = {
     },
 }
 
-# Default stage — change to 'beta' or 'production' as system matures
+# Default stage -- change to 'beta' or 'production' as system matures
 HEALTH_STAGE = "alpha"
 
 
@@ -926,7 +926,7 @@ def get_health_thresholds() -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Correlation Audit (KIMI review — multicollinearity detection)
+# Correlation Audit (KIMI review -- multicollinearity detection)
 # ---------------------------------------------------------------------------
 
 def detect_high_correlation(
@@ -1039,7 +1039,7 @@ def detect_high_correlation(
 
     if correlated_pairs:
         logger.warning(
-            "Correlation audit: %d pairs with |r| > %.2f — health=%s",
+            "Correlation audit: %d pairs with |r| > %.2f -- health=%s",
             len(correlated_pairs), threshold, result["correlation_health"],
         )
 
@@ -1249,7 +1249,7 @@ def _save_report(report: dict) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Precision@K Measurement — "When we're most confident, are we actually right?"
+# Precision@K Measurement -- "When we're most confident, are we actually right?"
 # ---------------------------------------------------------------------------
 _KPI_REPORT_PATH = _DATA_DIR / "kpi_report.json"
 
@@ -1291,7 +1291,7 @@ def compute_score_to_wr_correlation(closed_picks: list[dict]) -> float:
     scores = [float(p.get("elite_score", 0)) for p in scored]
     wins = [1.0 if float(p.get("pnl_pct", 0) or 0) > 0 else 0.0 for p in scored]
 
-    # Spearman rank correlation (no scipy dependency — manual rank correlation)
+    # Spearman rank correlation (no scipy dependency -- manual rank correlation)
     n = len(scores)
 
     def _rank(vals):

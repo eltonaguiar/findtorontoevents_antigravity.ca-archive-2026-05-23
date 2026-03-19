@@ -22,15 +22,15 @@ LEVERAGE = 20
 BASE_POSITION_SIZE = 100  # Base $100 per position (scaled by equity + volatility)
 LIQUIDATION_THRESHOLD = -0.95  # -95% of margin = liquidated at 20x
 MAX_RISK_PER_TRADE = 0.005  # 0.5% of equity risked per trade
-RESERVE_PCT = 0.20  # 20% stablecoin reserve — never deploy full equity
+RESERVE_PCT = 0.20  # 20% stablecoin reserve -- never deploy full equity
 
-# Time-based exit parameters (tighter for 20x — faster exits at leverage)
+# Time-based exit parameters (tighter for 20x -- faster exits at leverage)
 OPTIMAL_HOLD_HOURS_20X = 6        # If profitable after 6h, close to lock in gains (top traders: 4-12h)
-MAX_HOLD_HOURS_CRYPTO_20X = 24    # Hard max hold time for crypto at 20x (24h — no overnight leverage risk)
+MAX_HOLD_HOURS_CRYPTO_20X = 24    # Hard max hold time for crypto at 20x (24h -- no overnight leverage risk)
 MAX_HOLD_HOURS_FOREX_20X = 72     # Hard max hold time for forex at 20x (3 days)
 
 # Trailing stop parameters (static fallback when ATR not available)
-TRAILING_STOP_ACTIVATION = 0.004  # Lowered: +0.4% spot (+8% at 20x) — FETUSDT peaked at +0.5% but missed 0.8%
+TRAILING_STOP_ACTIVATION = 0.004  # Lowered: +0.4% spot (+8% at 20x) -- FETUSDT peaked at +0.5% but missed 0.8%
 TRAILING_STOP_DISTANCE = 0.003    # Trail by 0.3% (6% buffer at 20x)
 MAX_STOP_DISTANCE_PCT = 0.015     # Tightened: 1.5% max stop (was 2%) = 30% max loss at 20x
 
@@ -38,7 +38,7 @@ MAX_STOP_DISTANCE_PCT = 0.015     # Tightened: 1.5% max stop (was 2%) = 30% max 
 ATR_TRAIL_MULT_20X = 0.5          # Trail distance = 0.5 * ATR (tighter for 20x leverage)
 ATR_ACTIVATION_MULT_20X = 0.3     # Activate trailing at 0.3 * ATR profit (spot terms)
 
-# Correlation groups — max 1 position per group (was 2, reduced to prevent correlated losses)
+# Correlation groups -- max 1 position per group (was 2, reduced to prevent correlated losses)
 CORRELATION_GROUPS = {
     "large_cap": ["BTC-USD", "BTCUSDT", "ETH-USD", "ETHUSDT"],
     "alt_l1": ["SOL-USD", "SOLUSDT", "AVAX-USD", "AVAXUSDT", "NEAR-USD", "NEARUSDT", "DOT-USD", "DOTUSDT"],
@@ -47,10 +47,10 @@ CORRELATION_GROUPS = {
     "exchange": ["BNB-USD", "BNBUSDT"],
     "infra": ["RENDER-USD", "RENDERUSDT", "FIL-USD", "FILUSDT", "FET-USD", "FETUSDT"],
 }
-MAX_PER_CORRELATION_GROUP = 1  # 1 per group — prevents correlated multi-loss events
-MIN_SCORE_20X = 68  # B grade minimum — data shows <68 loses at 20x leverage
-MAX_TOTAL_POSITIONS_20X = 2  # EMERGENCY: was 4, cut to 2 — max 2 open at 20x
-BLOCK_SHORTS_20X = True  # SHORT WR = 20.5% — death at leverage
+MAX_PER_CORRELATION_GROUP = 1  # 1 per group -- prevents correlated multi-loss events
+MIN_SCORE_20X = 68  # B grade minimum -- data shows <68 loses at 20x leverage
+MAX_TOTAL_POSITIONS_20X = 2  # EMERGENCY: was 4, cut to 2 -- max 2 open at 20x
+BLOCK_SHORTS_20X = True  # SHORT WR = 20.5% -- death at leverage
 
 # EMERGENCY FIXES (2026-03-18): inherited from 1x disaster analysis
 SL_GRACE_PERIOD_HOURS_20X = 4     # Don't close on SL within first 4 hours
@@ -78,7 +78,7 @@ SYMBOL_BLACKLIST_20X = {
 }
 
 # Symbol whitelist: high conviction based on historical performance
-# Only for preferential scoring — does not bypass other filters
+# Only for preferential scoring -- does not bypass other filters
 SYMBOL_WHITELIST_20X = {
     "RENDERUSDT", "FETUSDT", "BNBUSDT", "TRXUSDT",
     "FILUSDT", "HBARUSDT", "OPUSDT", "LINKUSDT",
@@ -163,7 +163,7 @@ def normalize_symbol(sym):
 
 
 def run_check():
-    """Main portfolio check — call every 30 min."""
+    """Main portfolio check -- call every 30 min."""
     portfolio = load_portfolio()
     prices = fetch_prices()
 
@@ -276,7 +276,7 @@ def run_check():
                 elif direction in ("SHORT", "SELL") and current >= sl:
                     normal_sl_hit = True
                 if normal_sl_hit:
-                    print(f"  [SL GRACE 20x] {pos['symbol']}: SL breached but within {hours_open:.1f}h grace — holding (widened SL={effective_sl:.6f})")
+                    print(f"  [SL GRACE 20x] {pos['symbol']}: SL breached but within {hours_open:.1f}h grace -- holding (widened SL={effective_sl:.6f})")
 
             if sl_hit:
                 pos["close_reason"] = "SL_HIT"
@@ -387,13 +387,13 @@ def run_check():
         if hours_open_te > OPTIMAL_HOLD_HOURS_20X and spot_pnl_pct > 0:
             time_exit = True
             time_exit_reason = "TIME_EXIT_PROFIT"
-            print(f"  TIME EXIT (PROFIT): {pos['symbol']} {direction} open {hours_open_te:.1f}h > {OPTIMAL_HOLD_HOURS_20X}h, lev_pnl={leveraged_pnl_pct*100:+.1f}% — locking profits at 20x")
+            print(f"  TIME EXIT (PROFIT): {pos['symbol']} {direction} open {hours_open_te:.1f}h > {OPTIMAL_HOLD_HOURS_20X}h, lev_pnl={leveraged_pnl_pct*100:+.1f}% -- locking profits at 20x")
 
-        # Rule 2: Hard max hold — close regardless (no overnight leverage risk)
+        # Rule 2: Hard max hold -- close regardless (no overnight leverage risk)
         elif hours_open_te > max_hold_20x:
             time_exit = True
             time_exit_reason = "TIME_EXIT_MAX_HOLD"
-            print(f"  TIME EXIT (MAX HOLD): {pos['symbol']} {direction} open {hours_open_te:.1f}h > {max_hold_20x}h max — force closing 20x, lev_pnl={leveraged_pnl_pct*100:+.1f}%")
+            print(f"  TIME EXIT (MAX HOLD): {pos['symbol']} {direction} open {hours_open_te:.1f}h > {max_hold_20x}h max -- force closing 20x, lev_pnl={leveraged_pnl_pct*100:+.1f}%")
 
         if time_exit:
             pos["close_reason"] = time_exit_reason
@@ -452,7 +452,7 @@ def run_check():
             drawdown_24h = (current_equity - equity_24h_ago) / equity_24h_ago if equity_24h_ago > 0 else 0
             if drawdown_24h < -0.05:
                 pause_new_entries = True
-                print(f"  CIRCUIT BREAKER: 24h drawdown {drawdown_24h:.1%} — pausing new entries")
+                print(f"  CIRCUIT BREAKER: 24h drawdown {drawdown_24h:.1%} -- pausing new entries")
 
     if pause_new_entries:
         active_picks = []  # Don't process new picks during drawdown
@@ -475,7 +475,7 @@ def run_check():
             hours_since_last_loss = (now - last_loss_time).total_seconds() / 3600
             if hours_since_last_loss < CONSECUTIVE_LOSS_PAUSE_HOURS_20X:
                 cooldown_active_20x = True
-                print(f"  [COOLDOWN 20x] {consecutive_losses_20x} consecutive losses — pausing new entries for {CONSECUTIVE_LOSS_PAUSE_HOURS_20X - hours_since_last_loss:.1f}h more")
+                print(f"  [COOLDOWN 20x] {consecutive_losses_20x} consecutive losses -- pausing new entries for {CONSECUTIVE_LOSS_PAUSE_HOURS_20X - hours_since_last_loss:.1f}h more")
         except Exception:
             pass
 
@@ -485,7 +485,7 @@ def run_check():
 
         # EMERGENCY: Cooldown after losses at 20x
         if cooldown_active_20x:
-            print(f"  [COOLDOWN 20x] Skipping all new entries — loss cooldown active")
+            print(f"  [COOLDOWN 20x] Skipping all new entries -- loss cooldown active")
             break
 
         sym = pick.get("symbol", "")
@@ -498,12 +498,12 @@ def run_check():
             continue
 
         # === Symbol blacklist filter ===
-        # BTCUSDT: 7.7% WR, ADAUSDT: 7.7% WR — proven losers at 20x
+        # BTCUSDT: 7.7% WR, ADAUSDT: 7.7% WR -- proven losers at 20x
         norm_sym_check = normalize_symbol(sym)
         if sym in SYMBOL_BLACKLIST_20X or norm_sym_check in SYMBOL_BLACKLIST_20X:
             continue
 
-        # Quality filter: score >= 68 for 20x (raised from 65 — data shows 65-67 still loses)
+        # Quality filter: score >= 68 for 20x (raised from 65 -- data shows 65-67 still loses)
         if score < MIN_SCORE_20X:
             continue
 
@@ -511,13 +511,13 @@ def run_check():
         if sym in SYMBOL_WHITELIST_20X or norm_sym_check in SYMBOL_WHITELIST_20X:
             score = min(100, score + 3)  # +3 bonus for whitelist, ensures eligibility at 65→68
 
-        # Forward validation gate — only block if explicitly disqualified
+        # Forward validation gate -- only block if explicitly disqualified
         # If field doesn't exist, rely on score + blacklist + time filters instead
         # (None of the current active picks populate forward_validated, so strict=True blocks everything)
         forward_validated = pick.get("forward_validated")  # None = not set, False = explicitly failed
         forward_wr = pick.get("forward_wr")
         # Only block if BOTH: explicitly failed AND has a real WR below threshold
-        # forward_wr=None/0 means "not evaluated" — let score gate handle it
+        # forward_wr=None/0 means "not evaluated" -- let score gate handle it
         if forward_validated is False and forward_wr and float(forward_wr) > 0 and float(forward_wr) < 0.55:
             continue
 
@@ -541,7 +541,7 @@ def run_check():
         if norm_base in existing_syms:
             continue
 
-        # Max total positions cap for 20x — quality over quantity
+        # Max total positions cap for 20x -- quality over quantity
         if len(portfolio["positions"]) >= MAX_TOTAL_POSITIONS_20X:
             break
 
@@ -550,11 +550,11 @@ def run_check():
         sl = float(pick.get("stop_loss", 0) or 0)
         direction = str(pick.get("direction", pick.get("signal_type", "LONG"))).upper()
 
-        # Block SHORTs at 20x — 20.5% WR = guaranteed loss at leverage
+        # Block SHORTs at 20x -- 20.5% WR = guaranteed loss at leverage
         if BLOCK_SHORTS_20X and direction in ("SHORT", "SELL"):
             continue
 
-        # Regime direction filter — don't take LONGs when market is against them
+        # Regime direction filter -- don't take LONGs when market is against them
         regime = pick.get("market_regime", "")
         long_wr_live = float(pick.get("long_wr_live", 0.5) or 0.5)
         if direction in ("LONG", "BUY") and long_wr_live < 0.45:
@@ -647,7 +647,7 @@ def run_check():
                 position_size *= hrp_scale
                 print(f"  [HRP] {sym} weight={hrp_w:.3f} scale={hrp_scale:.2f}x ({len(all_strategies)} strategies)")
         except Exception as _hrp_err:
-            pass  # HRP unavailable — keep equal-weight position size
+            pass  # HRP unavailable -- keep equal-weight position size
 
         # === Drawdown-Based Continuous Position Scaling ===
         # Linear reduction from 100% at 2% DD to 25% at 5%+ DD (replaces binary pause
@@ -740,7 +740,7 @@ def run_check():
     wr = stats["wins"] / total * 100 if total > 0 else 0
 
     print(f"\n{'='*60}")
-    print(f"20x PORTFOLIO TRACKER — {now.strftime('%Y-%m-%d %H:%M UTC')}")
+    print(f"20x PORTFOLIO TRACKER -- {now.strftime('%Y-%m-%d %H:%M UTC')}")
     print(f"{'='*60}")
     print(f"Balance: ${portfolio['current_balance']:,.2f} (started $10,000)")
     print(f"Unrealized: ${unrealized_pnl:+,.2f}")

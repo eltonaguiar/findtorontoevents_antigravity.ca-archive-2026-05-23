@@ -1,5 +1,5 @@
 """
-Momentum Catcher — Real-time crypto pump detector for Alpha Engine.
+Momentum Catcher -- Real-time crypto pump detector for Alpha Engine.
 
 Detects momentum as it starts (not after) by scanning Binance Futures
 for volume spikes + price acceleration, then scoring candidates.
@@ -19,7 +19,7 @@ try:
 except ImportError:
     raise SystemExit("requests library required: pip install requests")
 
-# ── Constants ──────────────────────────────────────────────────────────────────
+# -- Constants ------------------------------------------------------------------
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 MOMENTUM_PICKS_PATH = os.path.join(DATA_DIR, "momentum_picks.json")
@@ -43,11 +43,11 @@ BINANCE_SPOT_URL = "https://api.binance.com"
 
 KLINE_DELAY = 0.1  # 100ms between kline fetches
 
-# Death hours (UTC 13-16) — low liquidity, more fakeouts
+# Death hours (UTC 13-16) -- low liquidity, more fakeouts
 DEATH_HOURS = {13, 14, 15, 16}
 
 
-# ── API helpers ────────────────────────────────────────────────────────────────
+# -- API helpers ----------------------------------------------------------------
 
 def _get(url, params=None, timeout=15):
     """HTTP GET with timeout."""
@@ -92,12 +92,12 @@ def fetch_klines(symbol, interval="1h", limit=12):
         return []
 
 
-# ── Technical indicators ───────────────────────────────────────────────────────
+# -- Technical indicators -------------------------------------------------------
 
 def compute_rsi(closes, period=14):
     """Compute RSI from a list of close prices."""
     if len(closes) < period + 1:
-        # Not enough data — use what we have
+        # Not enough data -- use what we have
         period = max(len(closes) - 1, 1)
     if period < 1:
         return 50.0  # neutral
@@ -141,7 +141,7 @@ def compute_bollinger_position(closes, period=20):
     return max(0, min(1, (closes[-1] - lower) / band_width))
 
 
-# ── Phase 1: Scan ─────────────────────────────────────────────────────────────
+# -- Phase 1: Scan -------------------------------------------------------------
 
 def scan_for_pumps(tickers):
     """
@@ -196,12 +196,12 @@ def scan_for_pumps(tickers):
                 "volume_ratio": round(volume_ratio, 2),
             })
 
-    # Sort by volume ratio descending — strongest pumps first
+    # Sort by volume ratio descending -- strongest pumps first
     pumping.sort(key=lambda x: x["volume_ratio"], reverse=True)
     return pumping
 
 
-# ── Phase 2: Detect Momentum ──────────────────────────────────────────────────
+# -- Phase 2: Detect Momentum --------------------------------------------------
 
 def analyze_momentum(candidate):
     """
@@ -271,7 +271,7 @@ def analyze_momentum(candidate):
     return candidate
 
 
-# ── Phase 3: Score & Generate Picks ───────────────────────────────────────────
+# -- Phase 3: Score & Generate Picks -------------------------------------------
 
 def score_candidate(c):
     """Score a momentum candidate 0-100."""
@@ -371,7 +371,7 @@ def generate_pick(candidate, score):
     }
 
 
-# ── Duplicate detection ───────────────────────────────────────────────────────
+# -- Duplicate detection -------------------------------------------------------
 
 def load_existing_symbols():
     """Load symbols already in active_picks.json to avoid duplicates."""
@@ -400,7 +400,7 @@ def load_existing_symbols():
     return existing
 
 
-# ── Main pipeline ─────────────────────────────────────────────────────────────
+# -- Main pipeline -------------------------------------------------------------
 
 def run_momentum_scan():
     """Execute the full 3-phase momentum catcher pipeline."""
@@ -498,7 +498,7 @@ def _save_picks(picks):
     print(f"\n  Saved {len(picks)} picks to {MOMENTUM_PICKS_PATH}")
 
 
-# ── CLI entry point ───────────────────────────────────────────────────────────
+# -- CLI entry point -----------------------------------------------------------
 
 def main():
     picks = run_momentum_scan()

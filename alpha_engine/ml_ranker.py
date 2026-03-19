@@ -1,5 +1,5 @@
 """
-ALPHA_ENGINE — ML Signal Ranker (Phase 9 — Regression + Boruta Feature Selection)
+ALPHA_ENGINE -- ML Signal Ranker (Phase 9 -- Regression + Boruta Feature Selection)
 ========================================================================
 Heterogeneous stacking ensemble (XGBoost/LightGBM primary + RF + CatBoost
 secondary, with RandomForest-only fallback) that learns from closed picks
@@ -15,7 +15,7 @@ Model: XGBoost primary, LightGBM secondary, RandomForest fallback.
 Meta-labeling: probability gate at 0.65 suppresses low-confidence signals.
 Fallback: Heuristic scoring when < 50 closed picks (cold start).
 
-Phase 5 audit (2026-03-17) — DEAD FEATURE REMOVAL:
+Phase 5 audit (2026-03-17) -- DEAD FEATURE REMOVAL:
   Removed 22 features that were ALWAYS zero in 342 closed picks:
   - spread_pct, wick_ratio, consecutive_losses, strategy_pnl_last10 (never populated)
   - market_fear_greed, funding_rate, entry_distance_vwap (never populated)
@@ -23,37 +23,37 @@ Phase 5 audit (2026-03-17) — DEAD FEATURE REMOVAL:
   - smoothed_momentum, vpin, ofi, galaxy_score (no OHLCV data)
   - accel_10..cci_20 (10 Kimi Blueprint features, no price arrays)
 
-Phase 5 additions (2026-03-17) — FEATURES FROM REAL DATA:
+Phase 5 additions (2026-03-17) -- FEATURES FROM REAL DATA:
   Time-of-day features (from timestamp):
     hour_sin, hour_cos, day_of_week, is_weekend, hour_x_vol
   Volatility/trade features (from entry/TP/SL/pnl):
     sl_distance_pct, tp_distance_pct, direction_encoded
   Outcome features REMOVED in Phase 11 (caused AUC=1.0 overfitting):
     entry_vs_optimal, hold_duration_hours, mfe_pct, mae_pct
-    These leaked future info — moved to LEAKY_FEATURES exclusion set.
+    These leaked future info -- moved to LEAKY_FEATURES exclusion set.
 
-Phase 6 additions (2026-03-17) — TRIPLE-BARRIER LABELS + FUNDING FEATURES:
+Phase 6 additions (2026-03-17) -- TRIPLE-BARRIER LABELS + FUNDING FEATURES:
   Triple-barrier labeling: +1 (TP hit), 0 (expired/uncertain), -1 (SL hit)
     with asymmetric sample weights (loss=1.2, uncertain=0.5, win=1.0)
   Funding/basis features (strongest 4h-1d predictors per evidence review):
     funding_rate_raw, funding_z_30d, funding_persistence
 
-Phase 7 additions (2026-03-17) — LIVE MICROSTRUCTURE FEATURES:
+Phase 7 additions (2026-03-17) -- LIVE MICROSTRUCTURE FEATURES:
   Connected scanner's OBI/VPIN/funding injection to ML feature vector:
-    orderbook_imbalance — L2 depth bid-ask imbalance [-1, +1] (default 0)
-    vpin_toxicity — informed trading probability [0, 1] (default 0.5)
-    funding_rate_norm — funding_rate / 0.01 clipped [-3, +3] (default 0)
+    orderbook_imbalance -- L2 depth bid-ask imbalance [-1, +1] (default 0)
+    vpin_toxicity -- informed trading probability [0, 1] (default 0.5)
+    funding_rate_norm -- funding_rate / 0.01 clipped [-3, +3] (default 0)
   These were previously removed as dead features; scanner now populates them.
 
-Phase 8 additions (2026-03-17) — OBI VELOCITY FEATURES (EFMA 2025):
-  Order flow imbalance velocity — delta of OBI over time windows:
-    obi_delta_5 — OBI change over last 5 scans [-1, +1] (default 0)
-    obi_delta_15 — OBI change over last 15 scans [-1, +1] (default 0)
-    obi_acceleration — second derivative of OBI [-1, +1] (default 0)
+Phase 8 additions (2026-03-17) -- OBI VELOCITY FEATURES (EFMA 2025):
+  Order flow imbalance velocity -- delta of OBI over time windows:
+    obi_delta_5 -- OBI change over last 5 scans [-1, +1] (default 0)
+    obi_delta_15 -- OBI change over last 15 scans [-1, +1] (default 0)
+    obi_acceleration -- second derivative of OBI [-1, +1] (default 0)
   Academic basis: Sharpe 3.04-3.63 with ML + order flow velocity (EFMA 2025).
   History tracked in data/obi_history.json (100 snapshots per symbol).
 
-Incremental Training (2026-03-17) — WARM-START XGBOOST + DRIFT DETECTION:
+Incremental Training (2026-03-17) -- WARM-START XGBOOST + DRIFT DETECTION:
   smart_train() dispatcher: incremental by default, full retrain on drift.
   incremental_train(): warm-starts XGBoost from existing booster, adds 10 trees
     using only new closed picks since last training (via last_trained_at timestamp).
@@ -62,16 +62,16 @@ Incremental Training (2026-03-17) — WARM-START XGBOOST + DRIFT DETECTION:
   Prediction history tracked in data/prediction_history.json (last 500 entries).
   Scanner auto-backfills prediction outcomes from closed_picks.json before training.
 
-Phase 10 additions (2026-03-18) — CROSS-SECTIONAL RANKING FEATURES:
+Phase 10 additions (2026-03-18) -- CROSS-SECTIONAL RANKING FEATURES:
   Instead of predicting "will BTC go up?", rank "which of N coins will
-  outperform?" — ranking is easier than absolute forecasting (Liu et al. 2022 JFE).
+  outperform?" -- ranking is easier than absolute forecasting (Liu et al. 2022 JFE).
   Features computed in cross_sectional.py, injected by scanner onto each signal:
-    cs_momentum_rank — percentile rank of 7d return vs universe [0, 1]
-    cs_relative_strength — 7d return minus BTC 7d return, clipped [-1, 1]
-    cs_dispersion — std dev of all symbols' 7d returns, normalized [0, 1]
-    cs_leader_lag — correlation of symbol returns with BTC lagged returns [-1, 1]
+    cs_momentum_rank -- percentile rank of 7d return vs universe [0, 1]
+    cs_relative_strength -- 7d return minus BTC 7d return, clipped [-1, 1]
+    cs_dispersion -- std dev of all symbols' 7d returns, normalized [0, 1]
+    cs_leader_lag -- correlation of symbol returns with BTC lagged returns [-1, 1]
 
-Phase 9 additions (2026-03-18) — BORUTA FEATURE SELECTION:
+Phase 9 additions (2026-03-18) -- BORUTA FEATURE SELECTION:
   Boruta algorithm (Kursa & Rudnicki, 2010) identifies truly important features
   by comparing real feature importances against shadow (permuted) copies.
   select_features(): runs Boruta with RF estimator, caches results for 7 days.
@@ -79,7 +79,7 @@ Phase 9 additions (2026-03-18) — BORUTA FEATURE SELECTION:
   Toggle: USE_BORUTA_SELECTION = True (default). Graceful fallback if boruta
   package not installed. Cache: data/boruta_selected_features.json.
 
-Phase 11 audit (2026-03-19) — OVERFITTING FIX (AUC=1.0 -> realistic):
+Phase 11 audit (2026-03-19) -- OVERFITTING FIX (AUC=1.0 -> realistic):
   Root cause: 4 "outcome" features leaked future information into training:
     entry_vs_optimal, hold_duration_hours, mfe_pct, mae_pct
   These are only knowable AFTER a trade closes, making prediction trivial.
@@ -119,7 +119,7 @@ except ImportError:
     _HAS_XGBOOST = False
     import warnings
     warnings.warn(
-        "XGBoost not available — ML ranker will try LightGBM or fall back to RandomForest. "
+        "XGBoost not available -- ML ranker will try LightGBM or fall back to RandomForest. "
         "Install with: pip install xgboost",
         UserWarning,
         stacklevel=1,
@@ -133,7 +133,7 @@ except ImportError:
     if not _HAS_XGBOOST:
         import warnings
         warnings.warn(
-            "LightGBM not available — ML ranker will fall back to RandomForest. "
+            "LightGBM not available -- ML ranker will fall back to RandomForest. "
             "Install with: pip install lightgbm",
             UserWarning,
             stacklevel=1,
@@ -145,7 +145,7 @@ try:
 except ImportError:
     _HAS_CATBOOST = False
 
-# Boruta feature selection (optional — reduces 41 features to ~15-20)
+# Boruta feature selection (optional -- reduces 41 features to ~15-20)
 # Install with: pip install boruta
 # When unavailable, all features are kept (graceful fallback).
 try:
@@ -166,13 +166,13 @@ USE_BORUTA_SELECTION = True
 
 # Meta-labeling: signals with predicted win probability below this gate
 # are suppressed (scored below the scanner's MIN_ML_SCORE = 0.50 threshold).
-# Lowered from 0.65 to 0.50 — ML score is not yet predictive (precision@20=0.40
+# Lowered from 0.65 to 0.50 -- ML score is not yet predictive (precision@20=0.40
 # < base rate 0.47). Re-enable at 0.65 when feature health > 70% and
 # precision@20 > 0.52.
 META_LABEL_PROBABILITY_GATE = 0.50
 
 # ---------------------------------------------------------------------------
-# REGRESSION MODE (Phase 9): DISABLED — reverted to classification
+# REGRESSION MODE (Phase 9): DISABLED -- reverted to classification
 # ---------------------------------------------------------------------------
 # Regression was predicting pnl_pct magnitude but the target distribution is
 # near-zero (mean=0.013, std=0.11) which causes XGBRegressor to learn a
@@ -226,7 +226,7 @@ def _parse_signal_ts(signal: dict) -> Optional[datetime]:
                 if isinstance(val, datetime):
                     return val
                 val_str = str(val)
-                # Date-only strings (e.g. "2026-03-11") lack time — append midnight UTC
+                # Date-only strings (e.g. "2026-03-11") lack time -- append midnight UTC
                 if len(val_str) == 10 and val_str[4] == "-":
                     val_str += "T00:00:00+00:00"
                 return datetime.fromisoformat(val_str.replace("Z", "+00:00"))
@@ -323,7 +323,7 @@ class MLSignalRanker:
 
     MIN_SAMPLES_TO_TRAIN = 50
     # ---------------------------------------------------------------------------
-    # LEAKY FEATURES — excluded from prediction (only available after trade closes)
+    # LEAKY FEATURES -- excluded from prediction (only available after trade closes)
     # These caused AUC=1.0 overfitting: the model was learning from the outcome
     # itself rather than predicting it. See Phase 11 audit (2026-03-19).
     # ---------------------------------------------------------------------------
@@ -344,47 +344,47 @@ class MLSignalRanker:
         "risk_reward",          # TP/SL ratio (342/342)
         "atr_at_entry",         # normalized ATR (18/342, rest imputed to 0)
         "regime_encoded",       # bull=1, neutral=0, bear=-1
-        "direction_encoded",    # LONG=1, SHORT=-1 (NEW — 342/342)
+        "direction_encoded",    # LONG=1, SHORT=-1 (NEW -- 342/342)
         # === Strategy performance features (from compute_strategy_stats) ===
         "strategy_win_rate",    # strategy's historical win rate
         "strategy_sharpe",      # strategy's historical Sharpe
         "strategy_closed_picks", # how many picks this strategy has closed
-        # === Time-of-day features (Task 2 — from timestamp, 342/342) ===
+        # === Time-of-day features (Task 2 -- from timestamp, 342/342) ===
         "hour_utc",             # hour of signal (0-23 normalized to 0-1)
-        "hour_sin",             # sin(2*pi*hour/24) — cyclic encoding
-        "hour_cos",             # cos(2*pi*hour/24) — cyclic encoding
+        "hour_sin",             # sin(2*pi*hour/24) -- cyclic encoding
+        "hour_cos",             # cos(2*pi*hour/24) -- cyclic encoding
         "day_of_week",          # 0=Mon..6=Sun normalized to 0-1
         "is_weekend",           # 1 if Sat/Sun, 0 otherwise
         "hour_x_vol",           # hour_sin * atr_pct (time-volatility interaction)
-        # === Volatility/trade structure features (Task 3 — from entry/TP/SL) ===
+        # === Volatility/trade structure features (Task 3 -- from entry/TP/SL) ===
         "sl_distance_pct",      # stop-loss distance as % of entry (342/342)
         "tp_distance_pct",      # take-profit distance as % of entry (342/342)
         "rr_asymmetry",         # (tp_dist - sl_dist) / (tp_dist + sl_dist), trade shape
-        # === Regime interaction features REMOVED (Phase 12 — dead features) ===
+        # === Regime interaction features REMOVED (Phase 12 -- dead features) ===
         # rsi_x_regime, vol_ratio_x_regime, momentum_x_regime, bb_x_regime,
-        # hour_x_regime, atr_x_regime, direction_x_regime — these multiplied
+        # hour_x_regime, atr_x_regime, direction_x_regime -- these multiplied
         # two features that were mostly 0/default, producing always-zero values.
         # Removed to improve sample:feature ratio.
-        # === Funding/basis features (Phase 6 — strongest 4h-1d predictors) ===
+        # === Funding/basis features (Phase 6 -- strongest 4h-1d predictors) ===
         "funding_rate_raw",     # Current 8h funding rate (from Binance fapi)
         "funding_z_30d",        # Z-score of funding vs 30-day rolling mean
         "funding_persistence",  # Consecutive same-sign funding periods (normalized)
-        # === Live microstructure features (Phase 7 — OBI/VPIN/funding from scanner) ===
+        # === Live microstructure features (Phase 7 -- OBI/VPIN/funding from scanner) ===
         "orderbook_imbalance",  # Bid-ask imbalance from L2 depth [-1, +1], default 0
         "vpin_toxicity",        # Volume-sync probability of informed trading [0, 1], default 0.5
         "funding_rate_norm",    # Funding rate / 0.01, clipped to [-3, +3], default 0
-        # === OBI velocity features (Phase 8 — EFMA 2025: Sharpe 3.04-3.63 w/ OFI) ===
+        # === OBI velocity features (Phase 8 -- EFMA 2025: Sharpe 3.04-3.63 w/ OFI) ===
         "obi_delta_5",          # OBI change over last 5 scans [-1, +1], default 0
         "obi_delta_15",         # OBI change over last 15 scans [-1, +1], default 0
         "obi_acceleration",     # Second derivative of OBI [-1, +1], default 0
         # === Market sentiment (Fear & Greed Index from Alternative.me) ===
         "fear_greed_norm",      # Fear & Greed 0-100 normalized to 0-1 (50=neutral)
-        # === Cross-sectional ranking features (Phase 10 — Liu et al. 2022 JFE) ===
+        # === Cross-sectional ranking features (Phase 10 -- Liu et al. 2022 JFE) ===
         "cs_momentum_rank",     # Percentile rank of 7d return vs universe [0, 1] (0.5=median)
         "cs_relative_strength", # 7d return minus BTC 7d return, clipped [-1, 1]
         "cs_dispersion",        # Std dev of all symbols' 7d returns, normalized [0, 1]
         "cs_leader_lag",        # Correlation of symbol returns with BTC lagged returns [-1, 1]
-        # === Phase 12 features (2026-03-19) — from OHLCV/strategy data, no new APIs ===
+        # === Phase 12 features (2026-03-19) -- from OHLCV/strategy data, no new APIs ===
         "close_to_vwap",        # Deviation of close from VWAP [approx], default 0
         "garman_klass_vol",     # GK volatility: 0.5*ln(H/L)^2 - (2ln2-1)*ln(C/O)^2
         "fng_gradient",         # Fear & Greed rate of change (not absolute), default 0
@@ -525,7 +525,7 @@ class MLSignalRanker:
                 _bt_only = [p for p in _augmented if p.get("source") == "backtest"]
                 if _bt_only:
                     _bt_df = pd.DataFrame(_bt_only)
-                    # Align columns — only keep columns that exist in the original df
+                    # Align columns -- only keep columns that exist in the original df
                     _common_cols = [c for c in df.columns if c in _bt_df.columns]
                     if _common_cols:
                         _bt_df = _bt_df[_common_cols]
@@ -564,7 +564,7 @@ class MLSignalRanker:
             corr_audit = health_report.get("correlation_audit", {})
             if corr_audit.get("correlated_pairs"):
                 print(f"  [ML] Correlation audit: {len(corr_audit['correlated_pairs'])} pairs "
-                      f"with |r|>0.85 — health={corr_audit.get('correlation_health', '?')}")
+                      f"with |r|>0.85 -- health={corr_audit.get('correlation_health', '?')}")
 
             # Data quality summary
             dq = health_report.get("data_quality", {})
@@ -573,10 +573,10 @@ class MLSignalRanker:
                       f"({len(dq['issues'])} issues)")
 
             if health_score < min_health:
-                print(f"  [ML] WARN: Feature health low ({health_score:.2%} < {min_health:.0%}) — training anyway (alpha stage)")
-                # In alpha stage, train anyway — health gate is advisory, not blocking
+                print(f"  [ML] WARN: Feature health low ({health_score:.2%} < {min_health:.0%}) -- training anyway (alpha stage)")
+                # In alpha stage, train anyway -- health gate is advisory, not blocking
             elif health_score < min_health + 0.20:
-                print(f"  [ML] WARNING: Feature health marginal ({health_score:.2%}) — training anyway")
+                print(f"  [ML] WARNING: Feature health marginal ({health_score:.2%}) -- training anyway")
         except Exception as _fh_err:
             print(f"  [ML] Feature health check failed (non-fatal): {_fh_err}")
 
@@ -600,13 +600,13 @@ class MLSignalRanker:
                       f"drifted={_n_drifted}/{_n_checked}, rec={_drift_rec}")
 
                 if _drift_rec == "halt":
-                    # Downgrade halt to warning — drift is expected when adding
+                    # Downgrade halt to warning -- drift is expected when adding
                     # new features or after pipeline changes. Train anyway but log.
-                    print(f"  [ML] WARNING: Feature drift detected (score={_drift_score:.2f}) — "
+                    print(f"  [ML] WARNING: Feature drift detected (score={_drift_score:.2f}) -- "
                           f"proceeding with training (halt downgraded to warning). "
                           f"Drifted: {_drift_report.get('drifted_features', [])[:5]}")
                 elif _drift_rec == "retrain":
-                    print(f"  [ML] WARNING: Moderate feature drift detected (score={_drift_score:.2f}) — "
+                    print(f"  [ML] WARNING: Moderate feature drift detected (score={_drift_score:.2f}) -- "
                           f"proceeding with training. Drifted: {_drift_report.get('drifted_features', [])[:5]}")
             else:
                 print(f"  [ML] Drift detection skipped (only {len(_all_closed)} closed picks, need 50+)")
@@ -624,7 +624,7 @@ class MLSignalRanker:
 
         # Feature health gate: warn but don't block in alpha stage
         if not self._check_feature_health(X, self.FEATURES):
-            print("  [ML] WARN: Feature health check failed — training anyway (alpha stage, will auto-drop dead features)")
+            print("  [ML] WARN: Feature health check failed -- training anyway (alpha stage, will auto-drop dead features)")
 
         # --- Drop features that are 80%+ zero or NaN (uninformative) ---
         _active_features = list(self.FEATURES)
@@ -676,7 +676,7 @@ class MLSignalRanker:
         from sklearn.preprocessing import StandardScaler
         from sklearn.linear_model import LogisticRegression
 
-        # 80/20 chronological split with embargo gap (Phase 11 — prevents
+        # 80/20 chronological split with embargo gap (Phase 11 -- prevents
         # temporal leakage at the train/val boundary). The embargo discards
         # 2% of samples between train and val to decorrelate adjacent trades.
         embargo_size = max(1, int(len(X) * 0.02))
@@ -819,7 +819,7 @@ class MLSignalRanker:
             self._active_feature_mask = None
 
         # Cross-validation on training split using purged time-series CV
-        # (Phase 11 — Lopez de Prado AFML Ch.7: embargo prevents look-ahead bias)
+        # (Phase 11 -- Lopez de Prado AFML Ch.7: embargo prevents look-ahead bias)
         _purged_folds = list(_purged_time_series_cv(
             len(X_train), n_splits=min(5, len(X_train) // 10), embargo_pct=0.02
         ))
@@ -894,7 +894,7 @@ class MLSignalRanker:
         # --- Stacked Ensemble: secondary RF + CatBoost for blending (classification only) ---
         # Heterogeneous stacking: primary (XGB/LGBM) + RF + CatBoost.
         # CatBoost adds ordered boosting (has_time=True) which handles temporal
-        # data without leakage — complementary to XGBoost's histogram splits.
+        # data without leakage -- complementary to XGBoost's histogram splits.
         if not _is_regression:
             try:
                 from sklearn.ensemble import RandomForestClassifier as _RFC
@@ -908,7 +908,7 @@ class MLSignalRanker:
             except Exception:
                 self._secondary_rf = None
 
-            # CatBoost secondary model (optional — graceful skip if not installed)
+            # CatBoost secondary model (optional -- graceful skip if not installed)
             try:
                 if _HAS_CATBOOST:
                     self._secondary_catboost = _CatBoostCls(
@@ -967,7 +967,7 @@ class MLSignalRanker:
                   f"pred range=[{float(np.min(val_predictions)):.2f}%, "
                   f"{float(np.max(val_predictions)):.2f}%]")
 
-            # No isotonic calibration in regression mode — sigmoid transform
+            # No isotonic calibration in regression mode -- sigmoid transform
             # is applied in score_signal() instead
             self.calibrator = None
         else:
@@ -976,10 +976,10 @@ class MLSignalRanker:
             val_proba = self.model.predict_proba(X_val)[:, 1]
             val_auc = roc_auc_score(y_val_binary, val_proba)
 
-            # Phase 11: Overfitting sanity check — AUC=1.0 means the model is
+            # Phase 11: Overfitting sanity check -- AUC=1.0 means the model is
             # memorizing training data or leaky features are present.
             if val_auc > 0.90:
-                print(f"  [WARNING] Suspiciously high AUC={val_auc:.3f} — "
+                print(f"  [WARNING] Suspiciously high AUC={val_auc:.3f} -- "
                       f"possible data leakage or trivial test set "
                       f"(val_samples={len(y_val_binary)})")
 
@@ -1025,7 +1025,7 @@ class MLSignalRanker:
                 champion_model = saved_champion.get("model")
 
             if champion_model is not None and _is_regression:
-                # Phase 9: regression model replaces classifier — auto-promote
+                # Phase 9: regression model replaces classifier -- auto-promote
                 # (champion is likely a classifier, can't compare apples to oranges)
                 should_promote = True
                 comparison_report = {
@@ -1823,7 +1823,7 @@ class MLSignalRanker:
         return should_promote, report
 
     # ------------------------------------------------------------------
-    # Boruta Feature Selection (Phase 9 — reduce 41 features to ~15-20)
+    # Boruta Feature Selection (Phase 9 -- reduce 41 features to ~15-20)
     # ------------------------------------------------------------------
 
     def select_features(self, X: np.ndarray, y: np.ndarray,
@@ -2088,9 +2088,9 @@ class MLSignalRanker:
         # Warn if class balance is severely skewed (< 20% minority class)
         minority_pct = min(n_wins, n_losses) / total * 100 if total > 0 else 0
         if minority_pct < 20:
-            print(f"  [ML] WARNING: Severe class imbalance — minority class is only {minority_pct:.1f}%")
+            print(f"  [ML] WARNING: Severe class imbalance -- minority class is only {minority_pct:.1f}%")
         elif minority_pct < 30:
-            print(f"  [ML] NOTE: Moderate class imbalance — minority class is {minority_pct:.1f}%")
+            print(f"  [ML] NOTE: Moderate class imbalance -- minority class is {minority_pct:.1f}%")
 
         return np.array(features_list), binary_labels, np.array(sample_weights)
 
@@ -2259,7 +2259,7 @@ class MLSignalRanker:
             # Normalize: cap at 10 consecutive periods
             _funding_persist = max(-10.0, min(10.0, _funding_persist)) / 10.0
 
-            # --- Live microstructure features (Phase 7 — from scanner injection) ---
+            # --- Live microstructure features (Phase 7 -- from scanner injection) ---
             # OBI: orderbook imbalance from L2 depth, range [-1, +1], default 0
             _obi = float(signal.get("orderbook_imbalance", 0) or 0)
             _obi = max(-1.0, min(1.0, _obi))
@@ -2275,7 +2275,7 @@ class MLSignalRanker:
             _fr_live = float(signal.get("funding_rate", 0) or 0)
             _funding_norm = max(-3.0, min(3.0, _fr_live / 0.01))
 
-            # --- OBI velocity features (Phase 8 — from scanner injection) ---
+            # --- OBI velocity features (Phase 8 -- from scanner injection) ---
             # Delta-5/15 and acceleration of OBI, range [-1, +1], default 0
             _obi_d5 = _safe(signal.get("obi_delta_5"), 0.0)
             _obi_d5 = max(-1.0, min(1.0, float(_obi_d5)))
@@ -2341,13 +2341,13 @@ class MLSignalRanker:
                 min(sl_dist_pct, 0.2),                             # sl_distance_pct
                 min(tp_dist_pct, 0.5),                             # tp_distance_pct
                 max(-1.0, min(1.0, rr_asym)),                     # rr_asymmetry
-                # === Outcome features REMOVED (Phase 11 — leaky, caused AUC=1.0) ===
+                # === Outcome features REMOVED (Phase 11 -- leaky, caused AUC=1.0) ===
                 # entry_vs_optimal, hold_duration_hours, mfe_pct, mae_pct
-                # are only available AFTER a trade closes — using them to predict
+                # are only available AFTER a trade closes -- using them to predict
                 # outcomes is circular. See LEAKY_FEATURES set above.
-                # === Regime interaction features REMOVED (Phase 12 — dead features) ===
+                # === Regime interaction features REMOVED (Phase 12 -- dead features) ===
                 # rsi_x_regime, vol_ratio_x_regime, momentum_x_regime, bb_x_regime,
-                # hour_x_regime, atr_x_regime, direction_x_regime — multiplied two
+                # hour_x_regime, atr_x_regime, direction_x_regime -- multiplied two
                 # features that were mostly 0/default, producing always-zero values.
                 # === Funding/basis features (Phase 6) ===
                 _funding_raw * 100.0,                              # funding_rate_raw (scaled: 0.0001 -> 0.01)
@@ -2363,12 +2363,12 @@ class MLSignalRanker:
                 _obi_accel,                                        # obi_acceleration [-1, +1]
                 # === Market sentiment (Fear & Greed) ===
                 min(max(float(signal.get("fear_greed_index", 50) or 50), 0.0), 100.0) / 100.0,  # fear_greed_norm [0, 1]
-                # === Cross-sectional ranking features (Phase 10 — from scanner injection) ===
+                # === Cross-sectional ranking features (Phase 10 -- from scanner injection) ===
                 _safe(signal.get("cs_momentum_rank"), 0.5),         # cs_momentum_rank [0, 1]
                 max(-1.0, min(1.0, _safe(signal.get("cs_relative_strength"), 0.0))),  # cs_relative_strength [-1, 1]
                 max(0.0, min(1.0, _safe(signal.get("cs_dispersion"), 0.5))),          # cs_dispersion [0, 1]
                 max(-1.0, min(1.0, _safe(signal.get("cs_leader_lag"), 0.0))),         # cs_leader_lag [-1, 1]
-                # === Phase 12 features (2026-03-19) — from OHLCV/strategy data ===
+                # === Phase 12 features (2026-03-19) -- from OHLCV/strategy data ===
                 _close_to_vwap,                                      # close_to_vwap [-1, 1]
                 _gk_vol,                                             # garman_klass_vol [0, 1]
                 _fng_gradient,                                       # fng_gradient [-1, 1]
@@ -2416,7 +2416,7 @@ class MLSignalRanker:
             )
         if pct_dead > 0.5:
             _logging.warning(
-                "Feature health FAILED: %d/%d dead features — skipping retrain",
+                "Feature health FAILED: %d/%d dead features -- skipping retrain",
                 n_dead, n_total,
             )
             return False

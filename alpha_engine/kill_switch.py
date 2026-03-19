@@ -162,7 +162,7 @@ def _check_kill_conditions_impl(
                     "condition": "feature_health_collapse",
                     "severity": "warning",
                     "detail": (f"Dead features: {dead_features}/{total_features} "
-                               f"({dead_pct:.0%}) — health_score={health_score:.2f}"),
+                               f"({dead_pct:.0%}) -- health_score={health_score:.2f}"),
                 })
                 _upgrade_severity("warning")
             elif dead_pct > 0.3:
@@ -170,7 +170,7 @@ def _check_kill_conditions_impl(
                     "condition": "feature_health_degraded",
                     "severity": "warning",
                     "detail": (f"Dead features: {dead_features}/{total_features} "
-                               f"({dead_pct:.0%}) — health_score={health_score:.2f}"),
+                               f"({dead_pct:.0%}) -- health_score={health_score:.2f}"),
                 })
                 _upgrade_severity("warning")
     except Exception as e:
@@ -238,14 +238,14 @@ def _check_kill_conditions_impl(
                 conditions.append({
                     "condition": "sl_hit_rate_spike",
                     "severity": "critical",
-                    "detail": f"SL hit rate: {sl_hits}/10 ({sl_rate:.0%}) — baseline <30%",
+                    "detail": f"SL hit rate: {sl_hits}/10 ({sl_rate:.0%}) -- baseline <30%",
                 })
                 _upgrade_severity("critical")
             elif sl_rate > 0.40:
                 conditions.append({
                     "condition": "sl_hit_rate_elevated",
                     "severity": "warning",
-                    "detail": f"SL hit rate: {sl_hits}/10 ({sl_rate:.0%}) — baseline <30%",
+                    "detail": f"SL hit rate: {sl_hits}/10 ({sl_rate:.0%}) -- baseline <30%",
                 })
                 _upgrade_severity("warning")
     except Exception as e:
@@ -266,14 +266,14 @@ def _check_kill_conditions_impl(
                 conditions.append({
                     "condition": "win_rate_collapse",
                     "severity": "critical",
-                    "detail": f"Rolling 20-trade WR: {wins}/20 ({wr_20:.0%}) — baseline ~35%",
+                    "detail": f"Rolling 20-trade WR: {wins}/20 ({wr_20:.0%}) -- baseline ~35%",
                 })
                 _upgrade_severity("critical")
             elif wr_20 < 0.30:
                 conditions.append({
                     "condition": "win_rate_low",
                     "severity": "warning",
-                    "detail": f"Rolling 20-trade WR: {wins}/20 ({wr_20:.0%}) — baseline ~35%",
+                    "detail": f"Rolling 20-trade WR: {wins}/20 ({wr_20:.0%}) -- baseline ~35%",
                 })
                 _upgrade_severity("warning")
     except Exception as e:
@@ -344,9 +344,9 @@ def _check_kill_conditions_impl(
             max_severity, kill_reason,
         )
     elif max_severity == "warning":
-        logger.info("Kill switch: WARNING — %s", kill_reason)
+        logger.info("Kill switch: WARNING -- %s", kill_reason)
     else:
-        logger.debug("Kill switch: OK — no conditions triggered")
+        logger.debug("Kill switch: OK -- no conditions triggered")
 
     return status
 

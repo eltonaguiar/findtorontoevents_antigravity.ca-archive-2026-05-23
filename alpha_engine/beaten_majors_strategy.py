@@ -33,18 +33,18 @@ import urllib.request
 import urllib.error
 from datetime import datetime, timezone, timedelta
 
-# ── Paths ──
+# -- Paths --
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE_DIR, "data")
 OUTPUT_PATH = os.path.join(DATA_DIR, "beaten_majors_picks.json")
 
-# ── Blue-chip universe (12 symbols) ──
+# -- Blue-chip universe (12 symbols) --
 BLUE_CHIP_SYMBOLS = [
     "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "ADAUSDT",
     "AVAXUSDT", "LINKUSDT", "DOTUSDT", "ATOMUSDT", "NEARUSDT", "MATICUSDT",
 ]
 
-# ── Binance API mirrors (3+ failover per CLAUDE.md rule) ──
+# -- Binance API mirrors (3+ failover per CLAUDE.md rule) --
 BINANCE_SPOT_MIRRORS = [
     "https://api.binance.com",
     "https://api1.binance.com",
@@ -72,7 +72,7 @@ _CG_IDS = {
     "ATOMUSDT": "cosmos", "NEARUSDT": "near", "MATICUSDT": "matic-network",
 }
 
-# ── Strategy parameters ──
+# -- Strategy parameters --
 DRAWDOWN_DEEP = 0.15          # 15% drawdown for Signal A
 DRAWDOWN_MODERATE = 0.10      # 10% drawdown for Signal B
 RSI_OVERSOLD = 40             # RSI threshold for Signal A
@@ -251,7 +251,7 @@ def _analyze_symbol(symbol, candles):
 
     current_price = closes[-1]
 
-    # ── 30-day high ──
+    # -- 30-day high --
     high_30d = max(highs)
     drawdown_pct = (high_30d - current_price) / high_30d if high_30d > 0 else 0
 
@@ -260,16 +260,16 @@ def _analyze_symbol(symbol, candles):
     hours_since_high = n - 1 - high_idx
     days_since_high = round(hours_since_high / 24, 1)
 
-    # ── RSI(14) ──
+    # -- RSI(14) --
     rsi_values = _compute_rsi(closes, RSI_PERIOD)
     current_rsi = rsi_values[-1]
 
-    # ── 7-day and 30-day returns ──
+    # -- 7-day and 30-day returns --
     idx_7d = max(0, n - 168)  # 7 * 24
     ret_7d = (current_price - closes[idx_7d]) / closes[idx_7d] if closes[idx_7d] > 0 else 0
     ret_30d = (current_price - closes[0]) / closes[0] if closes[0] > 0 else 0
 
-    # ── Volume analysis ──
+    # -- Volume analysis --
     recent_vol = volumes[-1] if volumes else 0
     avg_vol_period = min(VOLUME_AVG_PERIOD, n - 1)
     if avg_vol_period > 0:
@@ -278,14 +278,14 @@ def _analyze_symbol(symbol, candles):
         avg_vol = recent_vol
     vol_ratio = recent_vol / avg_vol if avg_vol > 0 else 1.0
 
-    # ── Recovery detection: higher lows in last 3 candles ──
+    # -- Recovery detection: higher lows in last 3 candles --
     has_higher_lows = False
     if n >= 4:
         has_higher_lows = (
             lows[-1] > lows[-2] and lows[-2] > lows[-3]
         )
 
-    # ── RSI rising detection: current RSI > RSI 3 bars ago, and was below threshold ──
+    # -- RSI rising detection: current RSI > RSI 3 bars ago, and was below threshold --
     rsi_rising = False
     rsi_was_below_35 = False
     if len(rsi_values) >= 4:
@@ -294,7 +294,7 @@ def _analyze_symbol(symbol, candles):
         lookback = min(6, len(rsi_values))
         rsi_was_below_35 = any(r < RSI_RISING_FROM for r in rsi_values[-lookback:])
 
-    # ── Signal detection ──
+    # -- Signal detection --
     signal_a = (
         drawdown_pct >= DRAWDOWN_DEEP
         and current_rsi < RSI_OVERSOLD
@@ -311,7 +311,7 @@ def _analyze_symbol(symbol, candles):
     if not signal_a and not signal_b:
         return None
 
-    # ── Determine recovery type ──
+    # -- Determine recovery type --
     if signal_a and signal_b:
         recovery_type = "deep_drawdown_with_volume_spike"
     elif signal_a:
@@ -319,17 +319,17 @@ def _analyze_symbol(symbol, candles):
     else:
         recovery_type = "moderate_drawdown_volume_spike"
 
-    # ── Confidence: deeper drawdown = higher confidence ──
+    # -- Confidence: deeper drawdown = higher confidence --
     confidence = min(0.90, drawdown_pct / 0.20)
     confidence = round(max(0.50, confidence), 3)
 
-    # ── TP / SL ──
+    # -- TP / SL --
     entry_price = current_price
     take_profit = _smart_round(entry_price * (1.0 + TP_PCT), entry_price)
     stop_loss = _smart_round(entry_price * (1.0 - SL_PCT), entry_price)
     rr_ratio = round(TP_PCT / SL_PCT, 2)
 
-    # ── ATR (simplified: average of high-low over last 14 bars) ──
+    # -- ATR (simplified: average of high-low over last 14 bars) --
     atr_lookback = min(14, n)
     atr_sum = sum(highs[-(i + 1)] - lows[-(i + 1)] for i in range(atr_lookback))
     atr = atr_sum / atr_lookback if atr_lookback > 0 else 0
@@ -337,7 +337,7 @@ def _analyze_symbol(symbol, candles):
     today = _today_str()
     pick_id = f"beaten_majors_long::{symbol}::{today}"
 
-    # ── Build pick dict matching active_picks.json format ──
+    # -- Build pick dict matching active_picks.json format --
     pick = {
         "id": pick_id,
         "strategy": "beaten_majors_long",
@@ -384,7 +384,7 @@ def _analyze_symbol(symbol, candles):
         "elite_score": None,
         "elite_grade": None,
         "elite_breakdown": None,
-        # ── Beaten Majors extra fields ──
+        # -- Beaten Majors extra fields --
         "drawdown_pct": round(drawdown_pct * 100, 2),
         "days_since_high": days_since_high,
         "rsi_at_signal": round(current_rsi, 2),

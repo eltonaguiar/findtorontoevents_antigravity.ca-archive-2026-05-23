@@ -404,7 +404,7 @@ def scan_relative_strength(symbols: list[str] | None = None) -> list[dict]:
     now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
-    # ── Step 1: Get all tickers and rank by performance ──
+    # -- Step 1: Get all tickers and rank by performance --
     if symbols is not None:
         # Caller provided specific symbols -- scan those directly
         bottom_symbols = symbols
@@ -464,7 +464,7 @@ def scan_relative_strength(symbols: list[str] | None = None) -> list[dict]:
         bottom_symbols = [t["symbol"] for t in bottom_candidates]
         log.info("Selected %d worst 24h performers for 7d analysis", len(bottom_symbols))
 
-    # ── Step 2: Fetch 7d klines and compute true 7d return for each ──
+    # -- Step 2: Fetch 7d klines and compute true 7d return for each --
     candidates_with_data = []
     scanned = 0
     failed = 0
@@ -510,7 +510,7 @@ def scan_relative_strength(symbols: list[str] | None = None) -> list[dict]:
              len(bottom_20pct),
              bottom_20pct[-1]["perf_7d"] if bottom_20pct else 0)
 
-    # ── Step 3: Apply recovery signal filters ──
+    # -- Step 3: Apply recovery signal filters --
     # Load existing picks for dedup
     existing_ids = set()
     if ACTIVE_PICKS_PATH.exists():
@@ -562,7 +562,7 @@ def scan_relative_strength(symbols: list[str] | None = None) -> list[dict]:
         # sma_cross == -1 means above SMA but no recent cross in 24 bars
         # Both are acceptable (we want price above SMA)
 
-        # ── Recovery signal confirmed! Generate pick ──
+        # -- Recovery signal confirmed! Generate pick --
         log.info("  SIGNAL: %s | 7d: %.2f%% | RSI: %.1f | Vol: %.2fx | SMA cross: %s bars ago",
                  symbol, perf_7d, rsi_val, vol_ratio,
                  str(sma_cross) if sma_cross >= 0 else "24+")

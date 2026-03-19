@@ -31,6 +31,11 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+# Fix Windows charmap encoding — force UTF-8 stdout/stderr
+if sys.platform == "win32":
+    sys.stdout = open(sys.stdout.fileno(), mode='w', encoding='utf-8', closefd=False, errors='replace')
+    sys.stderr = open(sys.stderr.fileno(), mode='w', encoding='utf-8', closefd=False, errors='replace')
+
 # Ensure parent dir is on path for imports
 sys.path.insert(0, str(Path(__file__).parent))
 
@@ -251,7 +256,7 @@ def main():
     all_picks = []
     scraper_results = {}
 
-    # ── CEX Scrapers ──
+    # -- CEX Scrapers --
     if not dex_only:
         # OKX
         if not hl_only:
@@ -301,7 +306,7 @@ def main():
             scraper_results["Gate.io"] = len(gate_picks)
             print(f"  Gate.io: {len(gate_picks)} picks")
 
-    # ── DEX Scrapers ──
+    # -- DEX Scrapers --
     if not cex_only and not okx_only and not hl_only:
         print("\n--- DEX On-Chain (Copin + dYdX + GMX) ---")
         dex_picks = run_dex_scraper()
@@ -337,6 +342,13 @@ def main():
     if cross_ex:
         print(f"    Cross-exchange consensus: {cross_ex} picks (HIGHEST CONVICTION)")
     print(f"{'=' * 70}\n")
+
+    # Generate dashboard-compatible data for funds.html
+    try:
+        from generate_dashboard_data import main as gen_dashboard
+        gen_dashboard()
+    except Exception as e:
+        print(f"  [WARN] Dashboard data generation failed: {e}")
 
     return deduped
 

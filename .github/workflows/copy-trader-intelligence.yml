@@ -2,8 +2,8 @@ name: "Copy Trader Intelligence — Scrape + Analyze + Track"
 
 on:
   schedule:
-    # Every 15 minutes — matches top copy trader scan frequency
-    - cron: '*/15 * * * *'
+    # Every 10 minutes — aggressive copy trader discovery
+    - cron: '*/10 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -103,6 +103,21 @@ jobs:
           git add -f copy_trader_intel/data/bingx_picks.json 2>/dev/null || true
           git add -f copy_trader_intel/data/dex_trader_profiles.json 2>/dev/null || true
           git add -f copy_trader_intel/data/dex_picks.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/gate_trader_profiles.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/gate_picks.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/copin_trader_profiles.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/copin_picks.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/dydx_trader_profiles.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/dydx_picks.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/gmx_trader_profiles.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/gmx_picks.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/gains_trader_profiles.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/gains_picks.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/portfolio_tracker.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/strategy_profiles.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/extracted_strategies.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/unified_trader_research.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/dex_whale_picks.json 2>/dev/null || true
           git add -f copy_trader_intel/data/closed_trades.json 2>/dev/null || true
           git add -f copy_trader_intel/data/trader_performance.json 2>/dev/null || true
           git add -f copy_trader_intel/data/trader_trust.json 2>/dev/null || true
@@ -111,6 +126,7 @@ jobs:
           # Add alpha engine data files
           git add -f alpha_engine/data/active_picks.json 2>/dev/null || true
           git add -f alpha_engine/data/portfolio_copytrader.json 2>/dev/null || true
+          git add -f alpha_engine/data/copy_trader_patterns.json 2>/dev/null || true
           git add -f alpha_engine/data/portfolio_1x.json 2>/dev/null || true
           git add -f alpha_engine/data/portfolio_20x.json 2>/dev/null || true
 

@@ -1,5 +1,5 @@
 """
-ALPHA_ENGINE — Winner Pattern Precursor Strategy
+ALPHA_ENGINE -- Winner Pattern Precursor Strategy
 =================================================
 Uses HISTORICAL WINNER PATTERNS to predict the next winners.
 
@@ -8,16 +8,16 @@ Concept: Every hour, some crypto pumps. These pumps have precursor signals
 REAL-TIME to catch the NEXT pump before it happens.
 
 The Precursor Checklist (from research of 8,457 closed picks):
-1. Volume acceleration 3h (current 3h vol > 2x previous 3h)  — strongest predictor
-2. RSI between 30-45 (oversold but recovering)                — sweet spot for entry
-3. Price compressed (BB width in bottom 30th pctl of 100 bars) — coiling before expansion
-4. Price above VWAP or reclaiming it                          — institutional support
-5. At least 3 of last 5 candles green                         — momentum building
-6. NOT overbought (RSI < 70)                                  — room to run
+1. Volume acceleration 3h (current 3h vol > 2x previous 3h)  -- strongest predictor
+2. RSI between 30-45 (oversold but recovering)                -- sweet spot for entry
+3. Price compressed (BB width in bottom 30th pctl of 100 bars) -- coiling before expansion
+4. Price above VWAP or reclaiming it                          -- institutional support
+5. At least 3 of last 5 candles green                         -- momentum building
+6. NOT overbought (RSI < 70)                                  -- room to run
 
 Scoring: 1 point per precursor met (0-6). Score >= 4 => "pre-pump" candidate.
 TP: 6% (average ideal TP from reverse engineering)
-SL: 2.5% (tight SL — momentum plays)
+SL: 2.5% (tight SL -- momentum plays)
 R:R: 2.4
 
 References:
@@ -400,8 +400,8 @@ def generate_picks(candidates: list[dict]) -> list[dict]:
     """Generate actionable picks from precursor candidates.
 
     - entry_price = current close
-    - take_profit = entry * 1.06 (6% — average ideal TP)
-    - stop_loss = entry * 0.975 (2.5% — tight SL for momentum plays)
+    - take_profit = entry * 1.06 (6% -- average ideal TP)
+    - stop_loss = entry * 0.975 (2.5% -- tight SL for momentum plays)
     - R:R = 2.4
     """
     now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")

@@ -26,17 +26,17 @@ ACTIVE_PICKS_FILE = os.path.join(DATA_DIR, "active_picks.json")
 
 LEVERAGE = 1
 BASE_POSITION_SIZE = 200  # $200 per position, $10K portfolio
-MIN_SCORE_1X = 50  # Grade C+ — raised from 50 after 0/9 WR disaster
-MAX_TOTAL_POSITIONS = 10  # Raised: ML retrained, SHORT bug fixed, gainer tracker active — need more data
+MIN_SCORE_1X = 50  # Grade C+ -- raised from 50 after 0/9 WR disaster
+MAX_TOTAL_POSITIONS = 10  # Raised: ML retrained, SHORT bug fixed, gainer tracker active -- need more data
 MAX_PER_CORRELATION_GROUP = 2  # Raised from 1: allow 2 per group for diversified testing
 
-# EMERGENCY FIXES (2026-03-18): 0 wins / 9 losses — all SL hits
+# EMERGENCY FIXES (2026-03-18): 0 wins / 9 losses -- all SL hits
 # Root causes: (1) re-entry loops on losing symbols, (2) no cooldown after losses,
 # (3) no SL grace period (shakeout protection), (4) entering at market price during downtrend
 SL_GRACE_PERIOD_HOURS = 4        # Don't close on SL within first 4 hours (shakeout protection)
 SL_WIDEN_PERIOD_HOURS = 2        # Widen SL by 50% for first 2 hours (breathing room)
 SL_WIDEN_FACTOR = 1.5            # SL distance multiplied by this during grace period
-LIMIT_ORDER_DIP_PCT = 0.001      # Enter 0.1% below current (was 0.5% — too strict, missed rising entries)
+LIMIT_ORDER_DIP_PCT = 0.001      # Enter 0.1% below current (was 0.5% -- too strict, missed rising entries)
 CONSECUTIVE_LOSS_PAUSE_HOURS = 1 # After 2 consecutive losses, pause for 1 hour
 CONSECUTIVE_LOSS_PAUSE_COUNT = 2 # Number of consecutive losses before pausing
 
@@ -48,12 +48,12 @@ MAX_HOLD_HOURS_FOREX = 168       # Hard max hold time for forex positions (1 wee
 # Trailing stop parameters (spot-appropriate)
 TRAILING_STOP_ACTIVATION = 0.02  # Activate at +2% spot
 TRAILING_STOP_DISTANCE = 0.015   # Trail by 1.5%
-MAX_STOP_DISTANCE_PCT = 0.05     # 5% max stop — wider for 1x
-MIN_STOP_DISTANCE_PCT = 0.02     # 2% minimum stop — crypto noise is 1-2%/hour
+MAX_STOP_DISTANCE_PCT = 0.05     # 5% max stop -- wider for 1x
+MIN_STOP_DISTANCE_PCT = 0.02     # 2% minimum stop -- crypto noise is 1-2%/hour
 
 # Anti-Martingale position sizing (Category O18, +15-25% CAGR improvement)
 # Scale UP after wins, DOWN after losses (opposite of Martingale).
-# After a win streak, the edge is likely real — press it.
+# After a win streak, the edge is likely real -- press it.
 # After a loss streak, protect capital until edge returns.
 USE_ANTI_MARTINGALE = True
 ANTI_MARTINGALE_WIN_BOOST = 1.25   # +25% size after each consecutive win (compounds)
@@ -71,7 +71,7 @@ SCORE_TIERS = [
     (50, 75),   # Score >= 50 → $75
 ]
 
-# Correlation groups — max 3 per group at 1x
+# Correlation groups -- max 3 per group at 1x
 CORRELATION_GROUPS = {
     "large_cap": ["BTC-USD", "BTCUSDT", "ETH-USD", "ETHUSDT"],
     "alt_l1": ["SOL-USD", "SOLUSDT", "AVAX-USD", "AVAXUSDT", "NEAR-USD", "NEARUSDT", "DOT-USD", "DOTUSDT"],
@@ -240,7 +240,7 @@ def get_position_size(score):
 
 
 def run_check():
-    """Main portfolio check — call every 30 min."""
+    """Main portfolio check -- call every 30 min."""
     portfolio = load_portfolio()
     prices = fetch_prices()
 
@@ -282,7 +282,7 @@ def run_check():
         entry = pos["entry_price"]
         direction = pos["direction"]
 
-        # Calculate spot PnL (1x — no leverage multiplier)
+        # Calculate spot PnL (1x -- no leverage multiplier)
         if direction in ("LONG", "BUY"):
             pnl_pct = (current - entry) / entry
         else:
@@ -322,7 +322,7 @@ def run_check():
             except Exception:
                 hours_open = 999  # Assume old position if parsing fails
 
-            # EMERGENCY FIX: 4-hour SL grace period — don't close on SL within first 4 hours
+            # EMERGENCY FIX: 4-hour SL grace period -- don't close on SL within first 4 hours
             # This prevents shakeouts where price dips then recovers
             if hours_open < SL_GRACE_PERIOD_HOURS:
                 # During grace period, only close if price drops below WIDENED SL
@@ -349,9 +349,9 @@ def run_check():
                     sl_hit_grace = True
 
                 if not sl_hit_grace:
-                    # Within grace period and price hasn't breached widened SL — SKIP
+                    # Within grace period and price hasn't breached widened SL -- SKIP
                     if direction in ("LONG", "BUY") and current <= sl:
-                        print(f"  [SL GRACE] {pos['symbol']}: SL breached but within {hours_open:.1f}h grace period (widened SL={effective_sl:.6f}) — holding")
+                        print(f"  [SL GRACE] {pos['symbol']}: SL breached but within {hours_open:.1f}h grace period (widened SL={effective_sl:.6f}) -- holding")
                     # Don't check normal SL during grace period
                     sl = 0  # Temporarily disable normal SL check below
 
@@ -441,13 +441,13 @@ def run_check():
         if hours_open_te > OPTIMAL_HOLD_HOURS and pnl_pct > 0:
             time_exit = True
             time_exit_reason = "TIME_EXIT_PROFIT"
-            print(f"  TIME EXIT (PROFIT): {pos['symbol']} {direction} open {hours_open_te:.1f}h > {OPTIMAL_HOLD_HOURS}h, pnl={pnl_pct*100:+.2f}% — locking profits")
+            print(f"  TIME EXIT (PROFIT): {pos['symbol']} {direction} open {hours_open_te:.1f}h > {OPTIMAL_HOLD_HOURS}h, pnl={pnl_pct*100:+.2f}% -- locking profits")
 
-        # Rule 2: Hard max hold — close regardless (losers that didn't recover)
+        # Rule 2: Hard max hold -- close regardless (losers that didn't recover)
         elif hours_open_te > max_hold:
             time_exit = True
             time_exit_reason = "TIME_EXIT_MAX_HOLD"
-            print(f"  TIME EXIT (MAX HOLD): {pos['symbol']} {direction} open {hours_open_te:.1f}h > {max_hold}h max — force closing, pnl={pnl_pct*100:+.2f}%")
+            print(f"  TIME EXIT (MAX HOLD): {pos['symbol']} {direction} open {hours_open_te:.1f}h > {max_hold}h max -- force closing, pnl={pnl_pct*100:+.2f}%")
 
         if time_exit:
             pos["close_reason"] = time_exit_reason
@@ -525,7 +525,7 @@ def run_check():
             hours_since_last_loss = (now - last_loss_time).total_seconds() / 3600
             if hours_since_last_loss < CONSECUTIVE_LOSS_PAUSE_HOURS:
                 cooldown_active = True
-                print(f"  [COOLDOWN] {consecutive_losses} consecutive losses — pausing new entries for {CONSECUTIVE_LOSS_PAUSE_HOURS - hours_since_last_loss:.1f}h more")
+                print(f"  [COOLDOWN] {consecutive_losses} consecutive losses -- pausing new entries for {CONSECUTIVE_LOSS_PAUSE_HOURS - hours_since_last_loss:.1f}h more")
         except Exception:
             pass
 
@@ -535,7 +535,7 @@ def run_check():
 
         # EMERGENCY: Cooldown after consecutive losses
         if cooldown_active:
-            print(f"  [COOLDOWN] Skipping all new entries — loss cooldown active")
+            print(f"  [COOLDOWN] Skipping all new entries -- loss cooldown active")
             break
 
         # Max total positions cap (EMERGENCY: reduced to 3)
@@ -546,8 +546,8 @@ def run_check():
         strategy = pick.get("strategy", "")
         score = float(pick.get("elite_score", pick.get("score", pick.get("confidence", 0))) or 0)
 
-        # No blackout hours at 1x — trade all hours
-        # No symbol blacklist at 1x — test everything to gather data
+        # No blackout hours at 1x -- trade all hours
+        # No symbol blacklist at 1x -- test everything to gather data
 
         # Quality filter: score >= 50 for 1x (EMERGENCY: enforced strictly)
         if score < MIN_SCORE_1X:
@@ -583,7 +583,7 @@ def run_check():
                 else:
                     break
         if sym_losses >= 3:
-            print(f"  [LOSS GUARD] Skipping {sym}: {sym_losses} consecutive losses — cooling off")
+            print(f"  [LOSS GUARD] Skipping {sym}: {sym_losses} consecutive losses -- cooling off")
             continue
 
         # Only 1 position per normalized symbol (prevent duplicates like BTC-USD + BTCUSDT)
@@ -604,7 +604,7 @@ def run_check():
             continue
 
         # STALE ENTRY GUARD: if last closed trade on this symbol had same entry price
-        # and was a loss, skip — the pick hasn't refreshed from the scanner
+        # and was a loss, skip -- the pick hasn't refreshed from the scanner
         for cp in reversed(portfolio.get("closed_positions", [])[-5:]):
             cp_sym = cp.get("symbol", "")
             cp_entry = cp.get("entry_price", 0) or 0
@@ -612,7 +612,7 @@ def run_check():
             if (normalize_symbol(cp_sym) == normalize_symbol(sym)
                     and abs(cp_entry - entry) < entry * 0.001  # same price within 0.1%
                     and cp_pnl < 0):
-                print(f"  [STALE GUARD] Skipping {sym}: same entry ${entry:.2f} as last SL hit — pick not refreshed")
+                print(f"  [STALE GUARD] Skipping {sym}: same entry ${entry:.2f} as last SL hit -- pick not refreshed")
                 entry = 0  # force skip below
                 break
 
@@ -627,11 +627,11 @@ def run_check():
             if gap > 0.05:  # 5% staleness tolerance (wider than 20x)
                 continue
 
-            # EMERGENCY FIX: "Wait for dip" entry — don't enter at market price
-            # Enter at current market price (dip wait disabled — need trade data)
+            # EMERGENCY FIX: "Wait for dip" entry -- don't enter at market price
+            # Enter at current market price (dip wait disabled -- need trade data)
             entry = current
 
-        # Enforce min/max stop distance — crypto noise is 1-2%/hour
+        # Enforce min/max stop distance -- crypto noise is 1-2%/hour
         if sl > 0 and entry > 0:
             stop_dist = abs(entry - sl) / entry
             # WIDEN stops that are too tight (main cause of 0/9 WR)
@@ -730,7 +730,7 @@ def run_check():
     wr = stats["wins"] / total * 100 if total > 0 else 0
 
     print(f"\n{'='*60}")
-    print(f"1x SPOT PORTFOLIO TRACKER — {now.strftime('%Y-%m-%d %H:%M UTC')}")
+    print(f"1x SPOT PORTFOLIO TRACKER -- {now.strftime('%Y-%m-%d %H:%M UTC')}")
     print(f"{'='*60}")
     print(f"Balance: ${portfolio['current_balance']:,.2f} (started $10,000)")
     print(f"Unrealized: ${unrealized_pnl:+,.2f}")

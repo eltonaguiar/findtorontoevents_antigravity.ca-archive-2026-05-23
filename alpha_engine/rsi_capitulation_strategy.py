@@ -1,5 +1,5 @@
 """
-RSI Capitulation Sniper — Standalone Scanner
+RSI Capitulation Sniper -- Standalone Scanner
 =============================================
 Scans Binance directly for oversold coins showing bounce confirmation.
 71.4% win rate on forward tests.
@@ -10,7 +10,7 @@ Two entry modes:
 
 TP/SL via ATR(14): TP = entry + 2.5*ATR, SL = entry - 1.0*ATR  (R:R 2.5:1)
 
-Pure Python — no numpy/pandas required.
+Pure Python -- no numpy/pandas required.
 """
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ except ImportError:
 log = logging.getLogger("alpha_engine.rsi_capitulation")
 
 # ---------------------------------------------------------------------------
-# Binance API mirrors — 4+ endpoints for failover (MEMORY.md: API Failover Rule)
+# Binance API mirrors -- 4+ endpoints for failover (MEMORY.md: API Failover Rule)
 # ---------------------------------------------------------------------------
 BINANCE_KLINE_MIRRORS: list[str] = list(SPOT_BASES) if SPOT_BASES else [
     "https://api.binance.com",
@@ -57,7 +57,7 @@ BINANCE_KLINE_MIRRORS: list[str] = list(SPOT_BASES) if SPOT_BASES else [
 # Rate-limit delay between API calls (seconds)
 API_DELAY_SEC = 0.2
 
-# Default symbols — top 30 from config (binance tickers)
+# Default symbols -- top 30 from config (binance tickers)
 DEFAULT_SYMBOLS: list[str] = []
 _count = 0
 for _sym, _info in CRYPTO_SYMBOLS.items():
@@ -257,13 +257,13 @@ def scan_rsi_capitulation(symbols: list[str] | None = None) -> list[dict]:
     expiry_iso = (now_utc + timedelta(hours=24)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     for idx, symbol in enumerate(symbols):
-        # Rate limiting — 200ms between calls (skip first)
+        # Rate limiting -- 200ms between calls (skip first)
         if idx > 0:
             time.sleep(API_DELAY_SEC)
 
         raw = _fetch_klines(symbol, interval="1h", limit=100)
         if raw is None or len(raw) < 35:
-            log.debug("Skipping %s — insufficient data (%s bars)",
+            log.debug("Skipping %s -- insufficient data (%s bars)",
                       symbol, len(raw) if raw else 0)
             continue
 
@@ -293,12 +293,12 @@ def scan_rsi_capitulation(symbols: list[str] | None = None) -> list[dict]:
         # --- Detect entry signals ---
         bounce_type = None
 
-        # Mode 1: Capitulation — RSI < 30, green candle, volume > 1.5x avg
+        # Mode 1: Capitulation -- RSI < 30, green candle, volume > 1.5x avg
         is_green = closes[cur] > opens[cur]
         if rsi_now < 30 and is_green and vol_ratio > 1.5:
             bounce_type = "capitulation"
 
-        # Mode 2: Early Recovery — RSI was < 35 in last 3 bars AND RSI rising
+        # Mode 2: Early Recovery -- RSI was < 35 in last 3 bars AND RSI rising
         if bounce_type is None:
             recent_rsi = [rsi_arr[cur - i] for i in range(1, 4)
                           if (cur - i) >= 0 and rsi_arr[cur - i] is not None]
@@ -326,7 +326,7 @@ def scan_rsi_capitulation(symbols: list[str] | None = None) -> list[dict]:
             vol_bonus = min((vol_ratio - 1.5) / 10, 0.05)
             confidence = round(min(base_conf + rsi_bonus + vol_bonus, 0.85), 2)
         else:
-            # Early recovery — slightly lower base confidence
+            # Early recovery -- slightly lower base confidence
             base_conf = 0.60
             rsi_bonus = min((35 - min(recent_rsi)) / 35, 0.10) if recent_rsi else 0
             confidence = round(min(base_conf + rsi_bonus, 0.78), 2)
@@ -371,7 +371,7 @@ def scan_rsi_capitulation(symbols: list[str] | None = None) -> list[dict]:
         }
 
         picks.append(pick)
-        log.info("SIGNAL: %s %s — RSI=%.1f, Vol=%.1fx, Type=%s",
+        log.info("SIGNAL: %s %s -- RSI=%.1f, Vol=%.1fx, Type=%s",
                  symbol, "LONG", rsi_now, vol_ratio, bounce_type)
 
     return picks
@@ -388,7 +388,7 @@ def main() -> None:
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     )
 
-    log.info("RSI Capitulation Sniper — starting scan of %d symbols",
+    log.info("RSI Capitulation Sniper -- starting scan of %d symbols",
              len(DEFAULT_SYMBOLS))
 
     picks = scan_rsi_capitulation()
