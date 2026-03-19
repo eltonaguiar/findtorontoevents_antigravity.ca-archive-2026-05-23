@@ -127,6 +127,12 @@ SEED_WALLETS = [
     ("0x9cd0a696c7cbb9d44de99268194cb08e5684e5fe", "whale_3M_highmo"),            # $3.2M PnL, $3M acct, $2.1M/mo
     ("0x42b9493c505adf4b37dda028b6b47f7b5e8a5d1f", "whale_1M_144kmo"),            # $3.6M PnL, $0.8M acct, $144K/mo
     ("0xa5b0edf6b55128e0ddae8e51ac538c3188401d41", "whale_28M_13Mmo"),            # $4.9M PnL, $28M acct, $13.5M/mo
+
+    # ===== MEGA-AUM whales from trusted_copy_traders.md (March 19, 2026) =====
+    ("0x393d0b87ed38fc779fd9611144ae649ba6082109", "mega_817M_acct"),             # $817M account! Market maker / vault
+    ("0x488d2a9b70cc18ef66057a48ab3d59da1c59fe08", "mega_122M_acct"),             # $122M acct, $18.3M PnL, 18% ROI
+    ("0xe44bd27c9f10fa2f89fdb3ab4b4f0e460da29ea8", "mega_108M_acct"),             # $108M acct, whale vault
+    ("0x05cafe987297448f21a3c7ae0ae815fddecac655", "mega_93M_acct"),              # $92.8M acct, $2.3M PnL
     ("0xcada145bb9d2be13a8783b8b3d58700c79c966e5", "whale_4M_1.7Mmo"),            # $4.3M PnL, $3.7M acct, $1.7M/mo
     ("0xd985bd504d48a6e5b05e9fed8eb58b2d5b2596a0", "momentumkevin"),              # $339K PnL, 63% WR, $220K acct, 4 open pos
     ("0x720a68bf0838e33baa33fa1cbde2e93adf7d3a6a", "H_universe"),                 # $356K PnL, 76% WR, $6.5M acct, 2 open pos
