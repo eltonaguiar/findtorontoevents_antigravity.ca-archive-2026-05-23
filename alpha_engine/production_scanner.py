@@ -797,12 +797,29 @@ def _correct_pick_prices(pick: dict, old_entry: float, new_entry: float):
 # Confidence < 0.70 = 10.2% WR (cliff). Above = 80%.
 # ML < 0.50 = 23.5% WR.  SELL in non-bearish = 30.1% WR.
 # volume_ratio > 5.0 = 17.4% WR.  Forex = 0% WR.
+#
+# Phase 12b — Short-specific quality gate (Criterion 6):
+#   - Shorts overall: 30.1% WR (173 trades) — terrible
+#   - Proven short strategies (WR>50%, 3+ trades): fractal_sr_bounce, etc.
+#   - Toxic short strategies (0% WR, 5+ trades): ML-enhanced, london_breakout
+#   - Toxic short symbols (0% WR, 5+ trades): ADAUSDT, BTCUSDT, SOLUSDT
+#   - Shorts in bearish/capitulation + conf>=0.80: ~47% WR — acceptable
+#   - Shorts in ranging/consolidation: 60-92% WR — best regime for shorts
 # ---------------------------------------------------------------------------
 
 QUALITY_GATE_MIN_CONFIDENCE = 0.70
 QUALITY_GATE_MIN_ML_SCORE = 0.50
 QUALITY_GATE_MAX_VOL_RATIO = 5.0
 QUALITY_GATE_BLOCKED_CATEGORIES = {"forex"}  # 0% WR on 17 trades
+
+# Import the short trade validator for sophisticated short gating
+try:
+    from short_trade_validator import should_allow_short, get_proven_short_strategies
+    _PROVEN_SHORT_STRATEGIES = get_proven_short_strategies()
+    _SHORT_VALIDATOR_AVAILABLE = True
+except Exception:
+    _PROVEN_SHORT_STRATEGIES = set()
+    _SHORT_VALIDATOR_AVAILABLE = False
 
 
 def apply_quality_gates(picks: list[dict], regime: str = "neutral"):
@@ -837,9 +854,23 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral"):
         elif category in QUALITY_GATE_BLOCKED_CATEGORIES:
             reject_reason = f"category={category} (0% forward WR)"
 
-        # Gate 4: SELL in non-bearish regime (30.1% WR)
-        elif signal_type in ("SELL", "SHORT") and regime.lower() not in ("bearish",):
-            reject_reason = f"SELL in {regime} regime (30.1% WR)"
+        # Gate 4: SHORT/SELL quality gate (Criterion 6 — replaces blanket regime block)
+        # Uses short_trade_validator.py for data-driven decisions:
+        #   - Proven strategies (WR>50% on 3+ trades) always pass
+        #   - Toxic strategies/symbols (0% WR) always blocked
+        #   - Others need conf>=0.80 + bearish/capitulation/consolidation regime
+        elif signal_type in ("SELL", "SHORT"):
+            if _SHORT_VALIDATOR_AVAILABLE:
+                allowed, reason = should_allow_short(
+                    pick, regime=regime, proven_strategies=_PROVEN_SHORT_STRATEGIES)
+                if not allowed:
+                    reject_reason = f"SHORT gate: {reason}"
+            else:
+                # Fallback: original blanket regime block if validator unavailable
+                if regime.lower() not in ("bearish", "capitulation", "consolidation", "ranging"):
+                    reject_reason = f"SELL in {regime} regime (30.1% WR, validator unavailable)"
+                elif conf < 0.80:
+                    reject_reason = f"SHORT conf={conf:.2f} < 0.80 (higher bar for shorts)"
 
         # Gate 5: Extreme volume spike (17.4% WR when vol_ratio > 5.0)
         elif vol_ratio > QUALITY_GATE_MAX_VOL_RATIO:
