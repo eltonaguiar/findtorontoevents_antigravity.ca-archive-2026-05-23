@@ -2284,6 +2284,37 @@ class MLSignalRanker:
             _obi_accel = _safe(signal.get("obi_acceleration"), 0.0)
             _obi_accel = max(-1.0, min(1.0, float(_obi_accel)))
 
+            # --- Phase 12: Strategy stats with _SYSTEM_STATS fallback ---
+            # When strategy_stats (from DB) has no data, fall back to audit
+            # dashboard payload cache. This fixes 0% activation -> ~80%.
+            _ss = strategy_stats or {}
+            _ss_wr = _ss.get("win_rate")
+            _ss_sharpe = _ss.get("sharpe")
+            _ss_closed = _ss.get("closed_picks")
+            # Fall back to _SYSTEM_STATS if DB stats are missing/zero
+            if (_ss_wr is None or _ss_wr == 0) and strat in _SYSTEM_STATS:
+                _fallback = _SYSTEM_STATS[strat]
+                _ss_wr = _ss_wr or _fallback.get("win_rate", 0.5)
+                _ss_sharpe = _ss_sharpe or _fallback.get("sharpe", 0)
+                _ss_closed = _ss_closed or _fallback.get("closed_picks", 0)
+            _strat_wr = float(_ss_wr or 0.5)
+            _strat_sharpe_norm = min(max(float(_ss_sharpe or 0), -3), 3) / 3.0
+            _strat_closed_norm = min(int(_ss_closed or 0), 100) / 100.0
+
+            # --- Phase 12: New features from OHLCV/strategy data ---
+            _close_to_vwap = _safe(_extra_dict.get("vwap_deviation") or signal.get("vwap_deviation"), 0.0)
+            _close_to_vwap = max(-1.0, min(1.0, _close_to_vwap))
+
+            _gk_vol = _safe(_extra_dict.get("gk_vol") or signal.get("gk_vol"), 0.0)
+            _gk_vol = max(0.0, min(1.0, _gk_vol))
+
+            _fng_val = _safe(signal.get("fear_greed") or _extra_dict.get("fear_greed"), 50)
+            _fng_gradient = _safe(_extra_dict.get("fng_gradient") or signal.get("fng_gradient"), 0.0)
+            _fng_gradient = max(-1.0, min(1.0, _fng_gradient))
+
+            _rr_raw = _safe(signal.get("risk_reward") or signal.get("_rr"), 1.5)
+            _rr_raw = min(_rr_raw, 10.0) / 10.0  # normalize: cap at 10
+
             feat = [
                 # === Core features ===
                 self.strategy_encoder.get(strat, -1),
@@ -2293,13 +2324,12 @@ class MLSignalRanker:
                 _vol_ratio_norm,
                 min(float(signal.get("risk_reward", 1.5) or 1.5), 5.0) / 5.0,
                 min(atr_pct, 0.2),  # ATR capped at 20%
-                self.REGIME_MAP.get(
-                    (signal.get("regime_at_entry", "neutral") or "neutral").lower(), 0),
+                _regime_raw,  # regime_encoded (Phase 12: uses fallback chain)
                 self.DIRECTION_MAP.get(direction, 0),  # direction_encoded
-                # === Strategy performance features ===
-                (strategy_stats or {}).get("win_rate", 0.5),
-                min(max((strategy_stats or {}).get("sharpe", 0), -3), 3) / 3.0,
-                min((strategy_stats or {}).get("closed_picks", 0), 100) / 100.0,
+                # === Strategy performance features (Phase 12: _SYSTEM_STATS fallback) ===
+                _strat_wr,
+                _strat_sharpe_norm,
+                _strat_closed_norm,
                 # === Time-of-day features (Task 2) ===
                 hour / 23.0,                                       # hour_utc
                 math.sin(2 * math.pi * hour / 24.0),              # hour_sin
@@ -2339,10 +2369,10 @@ class MLSignalRanker:
                 max(0.0, min(1.0, _safe(signal.get("cs_dispersion"), 0.5))),          # cs_dispersion [0, 1]
                 max(-1.0, min(1.0, _safe(signal.get("cs_leader_lag"), 0.0))),         # cs_leader_lag [-1, 1]
                 # === Phase 12 features (2026-03-19) — from OHLCV/strategy data ===
-                max(-1.0, min(1.0, _safe(signal.get("close_to_vwap"), 0.0))),            # close_to_vwap
-                max(0.0, min(1.0, _safe(signal.get("garman_klass_vol"), 0.0))),           # garman_klass_vol [0, 1]
-                max(-1.0, min(1.0, _safe(signal.get("fng_gradient"), 0.0))),              # fng_gradient [-1, 1]
-                min(_safe(signal.get("risk_reward", 1.5), 1.5), 10.0) / 10.0,            # risk_reward_raw (capped at 10, normalized)
+                _close_to_vwap,                                      # close_to_vwap [-1, 1]
+                _gk_vol,                                             # garman_klass_vol [0, 1]
+                _fng_gradient,                                       # fng_gradient [-1, 1]
+                _rr_raw,                                             # risk_reward_raw (capped at 10, normalized)
             ]
 
             arr = np.array(feat, dtype=np.float64)
