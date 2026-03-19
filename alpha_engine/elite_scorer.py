@@ -330,6 +330,16 @@ def compute_elite_score(
     breakdown["position"] = round(pos_pts, 1)
     score += pos_pts
 
+    # 3c. Regime entry bonus (0-3 pts) — reward trending market entries
+    regime_bonus = 0
+    _regime = (pick.get("regime_at_entry") or "").lower().strip()
+    if _regime in ("trending", "bull"):
+        regime_bonus = 3
+    elif _regime in ("transition", "transitional"):
+        regime_bonus = 1
+    breakdown["regime_bonus"] = regime_bonus
+    score += regime_bonus
+
     # =========================================================================
     # 4. Risk:Reward ratio (0-5 points) — weak predictor per audit (+0.23 sep)
     # =========================================================================
