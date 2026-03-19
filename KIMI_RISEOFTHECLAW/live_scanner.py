@@ -508,6 +508,9 @@ CRYPTO = [
     # Added 2026-03-18: top-100 coins expansion
     "HYPE-USD", "XLM-USD", "TAO-USD", "KAS-USD",
     "RNDR-USD", "ONDO-USD",
+    # Added 2026-03-19: 9 new mid-cap / trending coins
+    "ETHFI-USD", "QNT-USD", "DEXE-USD", "THE-USD",
+    "PIXEL-USD", "ANKR-USD", "HOT-USD", "SAHARA-USD",
 ]
 FOREX = [
     # Major pairs

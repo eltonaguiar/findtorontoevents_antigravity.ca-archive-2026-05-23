@@ -23,6 +23,9 @@ SYMBOLS = [
     # Added 2026-03-18: top-100 coins expansion
     "HYPEUSDT", "TRXUSDT", "XLMUSDT", "TAOUSDT", "KASUSDT",
     "RENDERUSDT", "ONDOUSDT", "ICPUSDT", "LTCUSDT",
+    # Added 2026-03-19: 9 new mid-cap / trending coins
+    "ETHFIUSDT", "QNTUSDT", "DEXEUSDT", "ENJUSDT", "THEUSDT",
+    "PIXELUSDT", "ANKRUSDT", "HOTUSDT", "SAHARAUSDT",
 ]
 
 # ── Timeframe & history ──
@@ -68,6 +71,10 @@ SLIPPAGE = {
     "HYPEUSDT": 0.001, "TRXUSDT": 0.001, "XLMUSDT": 0.001,
     "TAOUSDT": 0.001, "KASUSDT": 0.001, "RENDERUSDT": 0.001,
     "ONDOUSDT": 0.001, "ICPUSDT": 0.001, "LTCUSDT": 0.001,
+    # Added 2026-03-19
+    "ETHFIUSDT": 0.001, "QNTUSDT": 0.001, "DEXEUSDT": 0.001,
+    "ENJUSDT": 0.001, "THEUSDT": 0.001, "PIXELUSDT": 0.001,
+    "ANKRUSDT": 0.001, "HOTUSDT": 0.001, "SAHARAUSDT": 0.001,
 }
 
 def round_trip_cost(symbol: str) -> float:

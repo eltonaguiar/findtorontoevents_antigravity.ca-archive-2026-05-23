@@ -143,7 +143,12 @@ def fetch_coingecko_klines(symbol, interval="1h", limit=200):
                 "LTCUSDT": "litecoin", "TRXUSDT": "tron", "MATICUSDT": "matic-network",
                 "ATOMUSDT": "cosmos", "NEARUSDT": "near", "UNIUSDT": "uniswap",
                 "APTUSDT": "aptos", "OPUSDT": "optimism", "ARBUSDT": "arbitrum",
-                "SUIUSDT": "sui"}
+                "SUIUSDT": "sui",
+                "ETHFIUSDT": "ether-fi", "QNTUSDT": "quant-network",
+                "DEXEUSDT": "dexe", "ENJUSDT": "enjincoin",
+                "THEUSDT": "thena", "PIXELUSDT": "pixels",
+                "ANKRUSDT": "ankr", "HOTUSDT": "holotoken",
+                "SAHARAUSDT": "sahara-ai"}
     coin_id = coin_map.get(symbol)
     if not coin_id:
         return []

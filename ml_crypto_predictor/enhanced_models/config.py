@@ -1,5 +1,5 @@
 """
-Enhanced ML Config — 30 Crypto Pairs × 5 Timeframes × 4 Model Variants
+Enhanced ML Config — 50 Crypto Pairs × 5 Timeframes × 4 Model Variants
 ========================================================================
 Expanded pair bucket from 14 → 30 covering majors, alts, DeFi, meme, AI/data.
 """
@@ -16,8 +16,8 @@ AB_TEST_DIR = BASE_DIR / "ab_tests"
 for d in [DATA_DIR, MODELS_DIR, RESULTS_DIR, AB_TEST_DIR]:
     d.mkdir(parents=True, exist_ok=True)
 
-# ─── 41 Target Crypto Pairs ──────────────────────────────────────────────────
-# Full target universe for v4 testing (user-specified 41 symbols)
+# ─── 50 Target Crypto Pairs ──────────────────────────────────────────────────
+# Full target universe for v4 testing (user-specified 50 symbols)
 CRYPTO_PAIRS = [
     # === Tier 1: Majors (6) — tightest spreads, deepest books ===
     "BTCUSDT",    # Bitcoin
@@ -65,6 +65,16 @@ CRYPTO_PAIRS = [
     "ZKUSDT",     # ZKsync
     "ZROUSDT",    # LayerZero
     "POLUSDT",    # Polygon (was MATIC)
+    # === Tier 6: New Additions (9) — Mar 19 2026 ===
+    "ETHFIUSDT",  # Ether.fi
+    "QNTUSDT",    # Quant
+    "DEXEUSDT",   # DeXe
+    "ENJUSDT",    # Enjin
+    "THEUSDT",    # Thena
+    "PIXELUSDT",  # Pixels
+    "ANKRUSDT",   # Ankr
+    "HOTUSDT",    # Holo
+    "SAHARAUSDT", # Sahara AI
 ]
 
 # Pairs from other exchanges (not on Binance or limited)
@@ -353,6 +363,10 @@ SLIPPAGE_MAP = {
     # Tier 5 Small-cap / Volatile
     "APEUSDT": 0.0012, "CHZUSDT": 0.001, "ZKUSDT": 0.0015,
     "ZROUSDT": 0.0015, "POLUSDT": 0.001,
+    # Tier 6 New Additions (Mar 19 2026)
+    "ETHFIUSDT": 0.0012, "QNTUSDT": 0.001, "DEXEUSDT": 0.0015,
+    "ENJUSDT": 0.001, "THEUSDT": 0.0015, "PIXELUSDT": 0.0015,
+    "ANKRUSDT": 0.001, "HOTUSDT": 0.0012, "SAHARAUSDT": 0.0015,
     # Legacy (still in some models)
     "MKRUSDT": 0.0015, "UNIUSDT": 0.001, "JUPUSDT": 0.0012,
     "RAYUSDT": 0.0015, "PEPEUSDT": 0.002, "RENDERUSDT": 0.001,

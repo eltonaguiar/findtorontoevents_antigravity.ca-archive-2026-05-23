@@ -31,6 +31,9 @@ CANDIDATE_PAIRS = [
     # Added 2026-03-18: top-100 coins expansion
     "HYPEUSDT", "TRXUSDT", "XLMUSDT", "KASUSDT", "RENDERUSDT",
     "ONDOUSDT", "ICPUSDT", "ETCUSDT", "LTCUSDT",
+    # Added 2026-03-19: new symbols
+    "ETHFIUSDT", "QNTUSDT", "DEXEUSDT", "ENJUSDT", "THEUSDT",
+    "PIXELUSDT", "ANKRUSDT", "HOTUSDT", "SAHARAUSDT",
 ]
 
 # Default top-10 (can be overridden by dynamic volume ranking)
@@ -85,6 +88,10 @@ SLIPPAGE_MAP = {
     "HYPEUSDT": 0.001, "TRXUSDT": 0.001, "XLMUSDT": 0.001,
     "KASUSDT": 0.001, "RENDERUSDT": 0.001, "ONDOUSDT": 0.001,
     "ICPUSDT": 0.001, "ETCUSDT": 0.001, "LTCUSDT": 0.001,
+    # Added 2026-03-19
+    "ETHFIUSDT": 0.0015, "QNTUSDT": 0.0012, "DEXEUSDT": 0.0015,
+    "ENJUSDT": 0.0012, "THEUSDT": 0.0015, "PIXELUSDT": 0.0015,
+    "ANKRUSDT": 0.0012, "HOTUSDT": 0.0012, "SAHARAUSDT": 0.0015,
 }
 
 def get_total_cost(pair: str) -> float:

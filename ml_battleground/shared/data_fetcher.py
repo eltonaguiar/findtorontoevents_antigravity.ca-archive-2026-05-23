@@ -20,6 +20,9 @@ PAIRS = [
     # Tier 3 (mid-cap)
     "DOGEUSDT", "ARBUSDT", "OPUSDT", "INJUSDT", "FETUSDT",
     "TIAUSDT", "SEIUSDT", "FILUSDT",
+    # Tier 4 (new additions — Mar 19 2026)
+    "ETHFIUSDT", "QNTUSDT", "DEXEUSDT", "ENJUSDT", "THEUSDT",
+    "PIXELUSDT", "ANKRUSDT", "HOTUSDT", "SAHARAUSDT",
 ]
 
 _BINANCE_BASES = [
