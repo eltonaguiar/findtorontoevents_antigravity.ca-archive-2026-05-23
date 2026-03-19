@@ -31,6 +31,24 @@ import os
 from pathlib import Path
 from typing import Optional
 
+# ---------------------------------------------------------------------------
+# Risk-warning symbol lookup (built once from config.CRYPTO_SYMBOLS)
+# Symbols with risk_warning in config get a scoring penalty.
+# ---------------------------------------------------------------------------
+_RISK_WARNING_SYMBOLS: dict[str, str] = {}
+try:
+    from config import CRYPTO_SYMBOLS
+    for _key, _meta in CRYPTO_SYMBOLS.items():
+        _rw = _meta.get("risk_warning", "")
+        if _rw:
+            _binance = (_meta.get("binance") or "").upper()
+            _yf = _key.upper().replace("-USD", "USDT")
+            if _binance:
+                _RISK_WARNING_SYMBOLS[_binance] = _rw
+            _RISK_WARNING_SYMBOLS[_yf] = _rw
+except ImportError:
+    pass
+
 
 def compute_ml_replacement_score(pick: dict) -> int:
     """
@@ -599,6 +617,22 @@ def compute_elite_score(
         pass
     score += skyrocket_pts
     breakdown["skyrocket_potential"] = skyrocket_pts
+
+    # =========================================================================
+    # 11. Risk-warning penalty (-3 points)
+    #     Symbols flagged with risk_warning in config.py (low liquidity,
+    #     micro-cap, extreme volatility) get a small penalty to naturally
+    #     deprioritize them vs safer picks at similar score levels.
+    # =========================================================================
+    risk_penalty = 0
+    _pick_sym_upper = pick_symbol  # already uppercased + normalized above
+    if _pick_sym_upper in _RISK_WARNING_SYMBOLS:
+        risk_penalty = -3
+    # Also check the raw symbol field (may be BAKEUSDT instead of BTC-USD format)
+    elif (pick.get("symbol") or "").upper() in _RISK_WARNING_SYMBOLS:
+        risk_penalty = -3
+    score += risk_penalty
+    breakdown["risk_warning_penalty"] = risk_penalty
 
     # =========================================================================
     # Final score and grade
