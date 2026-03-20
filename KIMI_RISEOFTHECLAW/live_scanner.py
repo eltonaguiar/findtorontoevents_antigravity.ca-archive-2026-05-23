@@ -9244,7 +9244,7 @@ def run_scanner() -> int:
         algo_obj["cash"] = round(avail_cash - extra, 2)
         # Mirror update into algo's activePicks list
         for ap in algo_obj.get("activePicks", []):
-            if ap.get("symbol") == sym and abs(float(afloat(p.get("allocation", 0) or 0)) - old_alloc) < 1.0:
+            if ap.get("symbol") == sym and abs(float(p.get("allocation", 0) or 0) - old_alloc) < 1.0:
                 ap["allocation"] = new_alloc
                 ap["shares"] = new_shares
                 break
