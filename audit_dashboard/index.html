@@ -2438,7 +2438,57 @@ function picksTable(picks, cols) {
           const allocTooltip = `<div class="insight-tooltip" style="border-top:3px solid ${at.color}"><div style="background:${at.color};padding:5px 12px;border-radius:7px 7px 0 0"><span style="font-size:11px;font-weight:800;color:#fff;letter-spacing:1px">${at.label} TIER</span></div><div style="padding:10px 12px">${safeDesc ? '<div style="font-size:11px;color:#c4b5fd;line-height:1.5;margin-bottom:8px;font-style:italic">' + safeDesc + '</div>' : ''}<div style="font-size:11px;color:#e2e8f0;line-height:1.5;margin-bottom:6px">${safeDetail}</div><div style="display:flex;gap:12px;margin:6px 0"><div style="font-size:10px"><span style="color:#9ca3af">Max Alloc:</span> <span style="color:${at.color};font-weight:700">${(at.allocation_max*100).toFixed(0)}%</span></div><div style="font-size:10px"><span style="color:#9ca3af">Score Mult:</span> <span style="color:${at.color};font-weight:700">${(at.score_multiplier*100).toFixed(0)}%</span></div></div><div style="font-size:10px;color:#94a3b8;margin-top:6px;padding-top:6px;border-top:1px solid #334155"><span style="color:#a78bfa;font-weight:600">Promotion Path:</span> ${safePromo}</div></div></div>`;
           return ` <span class="insight-badge-wrap">${allocBadge}${allocTooltip}</span>`;
         })() : '';
-        return `<td>${stratTooltipHtml(v, stratLookup)}${ib}${ab}</td>`;
+        // Copy trader tooltip — identifies source type (direct copy, clone, reverse-engineered, consensus)
+        const ctb = (() => {
+          const sl = (v || '').toLowerCase();
+          const sys = (p.source_system || '').toLowerCase();
+          const isCopyTrader = sl.startsWith('copy_hl_') || sl.startsWith('copy_trader') || sl.startsWith('clone_hl_') || sl.startsWith('bitget_copy') || sl.startsWith('okx_copy') || sl.startsWith('okx_futures_') || sys.includes('copy_trader') || sys.includes('okx_futures');
+          if (!isCopyTrader) return '';
+          const extra = p.extra || {};
+          const traderName = extra.trader_name || p.trader_address || '';
+          const platform = extra.platform || (sl.includes('_hl_') ? 'Hyperliquid' : sl.includes('bitget') ? 'Bitget' : sl.includes('okx_') ? 'OKX' : '');
+          const traderWr = p.forward_wr != null ? (p.forward_wr <= 1 ? (p.forward_wr * 100).toFixed(0) : Number(p.forward_wr).toFixed(0)) : '';
+          const traderTrades = p.forward_trades || '';
+          const consensusCount = extra.consensus_count || extra.num_traders || 0;
+          let ctType = 'DIRECT_COPY';
+          let ctIcon = '\uD83D\uDCCB'; // clipboard
+          let ctColor = '#60a5fa';
+          let ctLabel = 'Copy Trade';
+          let ctDetail = '';
+          if (sl.startsWith('clone_hl_') || sl.startsWith('clone_')) {
+            ctType = 'CLONE';
+            ctIcon = '\uD83E\uDDEC'; // DNA
+            ctColor = '#a78bfa';
+            ctLabel = 'Strategy Clone';
+            const traderLabel = sl.replace('clone_hl_copy_', '').replace('clone_hl_', '').replace(/_/g, ' ');
+            ctDetail = `Strategy Clone \u2014 Reverse-engineered from ${traderLabel} trading patterns on ${platform || 'Hyperliquid'}. The clone replicates entry/exit logic observed in the trader&apos;s positions.`;
+            if (traderWr) ctDetail += ` Original trader: ${traderWr}% WR over ${traderTrades} trades.`;
+            ctDetail += ` \u26A0 Clone WR is the trader&apos;s historical stat, NOT verified forward performance of this clone.`;
+          } else if (sl.includes('sweep_breakout') || sl.includes('cross_sectional_reversal') || sl.includes('disposition_effect')) {
+            ctType = 'RESEARCH';
+            ctIcon = '\uD83D\uDD2C'; // microscope
+            ctColor = '#22c55e';
+            ctLabel = 'Research Strategy';
+            ctDetail = `Research Strategy \u2014 Inspired by patterns observed in top copy traders. Based on academic research into trader behavior and market microstructure.`;
+          } else if (consensusCount >= 2) {
+            ctType = 'CONSENSUS';
+            ctIcon = '\uD83E\uDD1D'; // handshake
+            ctColor = '#fbbf24';
+            ctLabel = `${consensusCount}-Trader Consensus`;
+            ctDetail = `Multi-Trader Consensus \u2014 ${consensusCount} independent traders agree on this direction. Cross-platform agreement increases conviction.`;
+          } else {
+            // Direct copy
+            const traderLabel = sl.replace('copy_hl_', '').replace('copy_trader_', '').replace('bitget_copy_', '').replace('okx_copy_', '').replace('okx_futures_', 'OKX ').replace(/_/g, ' ');
+            ctDetail = `Direct Copy \u2014 Mirrors positions from ${traderLabel} on ${platform || 'exchange'}.`;
+            if (traderWr) ctDetail += ` Trader stats: ${traderWr}% WR over ${traderTrades} trades.`;
+            ctDetail += ` \u26A0 Trader WR is self-reported/historical, NOT our verified forward performance.`;
+          }
+          const safeDet = ctDetail.replace(/"/g, '&quot;');
+          const badge = `<span style="cursor:help;font-size:8px;font-weight:700;background:${ctColor}22;color:${ctColor};border:1px solid ${ctColor}44;border-radius:3px;padding:0 4px;margin-left:2px;white-space:nowrap">${ctIcon} ${ctLabel}</span>`;
+          const tooltip = `<div class="insight-tooltip" style="border-top:3px solid ${ctColor}"><div style="background:${ctColor};padding:5px 12px;border-radius:7px 7px 0 0"><span style="font-size:11px;font-weight:800;color:#fff;letter-spacing:1px">${ctType.replace(/_/g, ' ')}</span></div><div style="padding:10px 12px"><div style="font-size:11px;color:#e2e8f0;line-height:1.5;margin-bottom:8px">${safeDet}</div>${traderWr ? '<div style="display:flex;gap:12px;margin:6px 0"><div style="font-size:10px"><span style="color:#9ca3af">Trader WR:</span> <span style="color:' + ctColor + ';font-weight:700">' + traderWr + '%</span></div><div style="font-size:10px"><span style="color:#9ca3af">Trades:</span> <span style="color:' + ctColor + ';font-weight:700">' + traderTrades + '</span></div></div>' : ''}<div style="font-size:9px;color:#f59e0b;margin-top:6px;padding-top:6px;border-top:1px solid #334155">\u26A0 Copy trader forward stats reflect the trader&apos;s record, not verified system performance. Score may be inflated.</div></div></div>`;
+          return ` <span class="insight-badge-wrap">${badge}${tooltip}</span>`;
+        })();
+        return `<td>${stratTooltipHtml(v, stratLookup)}${ib}${ab}${ctb}</td>`;
       }
       if (c.key === 'trade_timeframe') {
         const tfMap = {

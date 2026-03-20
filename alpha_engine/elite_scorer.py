@@ -211,6 +211,30 @@ def compute_elite_score(
     breakdown = {}
 
     # =========================================================================
+    # 0. Copy trader confidence deflation (2026-03-19 scoring audit)
+    # Copy trader scrapers set confidence based on trader profile quality
+    # (PnL, account size, trade count) — NOT signal quality like other systems.
+    # A 0.95 confidence from copy_hl means "good trader", not "strong signal".
+    # The 80% WR correlation for conf>=0.70 was calibrated on non-copy picks.
+    # Deflate to avoid gaming the ML replacement score component.
+    # =========================================================================
+    _ct_strategy = (pick.get("strategy") or "").lower()
+    _ct_source = (pick.get("source_system") or "").lower()
+    _is_copy_pick = any(tag in _ct_strategy for tag in [
+        "copy_hl_", "copy_trader", "clone_hl_", "bitget_copy",
+        "okx_copy", "okx_futures_",
+    ]) or "copy_trader" in _ct_source
+    if _is_copy_pick:
+        raw_conf = float(pick.get("confidence", 0) or 0)
+        # Cap copy trader confidence at 0.60 — "moderate" tier, not "proven"
+        # This prevents them from getting 12-15 pts in the ML component
+        if raw_conf > 0.60:
+            pick = dict(pick)  # shallow copy to avoid mutating original
+            pick["confidence"] = 0.60
+        breakdown["_copy_trader"] = True
+        breakdown["_original_confidence"] = raw_conf
+
+    # =========================================================================
     # 1. ML replacement score (0-35 points) -- rule-based, replaces broken ML
     # =========================================================================
     # Recalibrated from 788 closed picks (2026-03-19):
@@ -234,6 +258,37 @@ def compute_elite_score(
     fw_wr = pick.get("forward_wr", 0) or 0
     fw_trades = pick.get("forward_trades", 0) or 0
     strategy_name = pick.get("strategy", "")
+
+    # =========================================================================
+    # COPY TRADER DEFLATION (2026-03-19 scoring audit fix)
+    # Copy trader picks inject the TRADER's historical WR/trades as forward_wr
+    # and forward_trades. This massively inflates scores because a trader with
+    # 1220 trades and 100% WR gets full 30 pts forward credit — but that's
+    # the trader's self-reported stats, NOT our verified forward performance.
+    # Fix: cap copy trader forward credit and flag as unverified.
+    # =========================================================================
+    _is_copy_trader = any(tag in strategy_name.lower() for tag in [
+        "copy_hl_", "copy_trader", "clone_hl_", "bitget_copy",
+        "okx_copy", "okx_futures_",
+    ]) or "copy_trader" in (pick.get("source_system") or "").lower()
+
+    if _is_copy_trader:
+        # Trader-reported stats are NOT forward-validated system performance.
+        # Cap: max 8 pts (equivalent to 3-4 verified trades with decent WR).
+        # The real edge must be proven by our own closed-pick tracking.
+        _trader_wr = fw_wr
+        _trader_trades = fw_trades
+        # Reset to reflect actual system-verified performance (0 until proven)
+        fw_wr = 0
+        fw_trades = 0
+        # Check if strategy_performance has real closed data for this strategy
+        if strategy_perf and strategy_name in strategy_perf:
+            sp = strategy_perf[strategy_name]
+            _real_trades = sp.get("closed_picks", 0)
+            if _real_trades >= 1:
+                fw_trades = _real_trades
+                fw_wr = sp.get("win_rate", 0)
+                # These are real verified trades — normal scoring applies
 
     # Enrich from strategy_performance if available
     if strategy_perf and strategy_name in strategy_perf:
@@ -302,6 +357,11 @@ def compute_elite_score(
         "kimi_riseoftheclaw": 8, "luxalgo_filters": 8,
         "kimi_signal_tracking": 8, "quan_engine": 5,
         "coinglass": 5, "rapid_fire": 3,
+        # TIER 3b: Copy trader systems — unverified external trader stats
+        # Score conservatively: trader WR is self-reported, not our forward test
+        "copy_trader_intel": 5, "copy_trader_bitget": 5,
+        "copy_trader_okx": 5, "copy_trader_clones": 5,
+        "okx_futures_leaderboard": 5,
         # TIER 4: Known losers (< 30% WR)
         "alpha_engine_fast": 0, "stocks_competition": 0,
         "claude_gainer_ml_perf": 0,
