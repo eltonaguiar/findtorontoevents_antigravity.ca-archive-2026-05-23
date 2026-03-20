@@ -202,10 +202,10 @@ def compute_high_score_picks(picks, trader_profiles, qualified_traders):
         if not profile:
             continue
 
-        # Qualifying thresholds
+        # Qualifying thresholds — lowered to capture more proven traders
         wr = profile.get("win_rate", 0)
         total_trades = profile.get("total_trades", 0)
-        if wr < 0.60 or total_trades < 50:
+        if wr < 0.50 or total_trades < 10:
             continue
 
         # Check symbol is in trader's top_coins + get track record
@@ -222,8 +222,9 @@ def compute_high_score_picks(picks, trader_profiles, qualified_traders):
                         "pnl": round(c[2], 2)
                     }
                     break
+        # Don't skip picks without symbol record — give them a baseline score
         if not symbol_record:
-            continue
+            symbol_record = {"coin": sym_base, "trades": 0, "pnl": 0}
 
         # Calculate live PnL
         entry = p.get("entry_price", 0)
@@ -275,9 +276,8 @@ def compute_high_score_picks(picks, trader_profiles, qualified_traders):
                 else:
                     sl_distance_pct = round((sl - current_price) / entry * 100, 2)
 
-        # Only show currently profitable picks OR recently TP-hit
-        if current_pnl <= 0 and pick_status == "ACTIVE":
-            continue
+        # Show ALL active picks (removed profitable-only filter)
+        # Previously filtered to only profitable — this was killing all picks
 
         # ── Average hold time from trader profile ──
         avg_hold_hours = None
@@ -307,7 +307,7 @@ def compute_high_score_picks(picks, trader_profiles, qualified_traders):
             pass
 
         score, breakdown = compute_pick_score(p, profile, consensus, current_pnl)
-        if score < 50:
+        if score < 25:
             continue
 
         ptype = classify_pick(p)
