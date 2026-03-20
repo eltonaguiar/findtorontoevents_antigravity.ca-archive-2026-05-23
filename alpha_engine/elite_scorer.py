@@ -17,6 +17,9 @@ Computes a composite quality score for each pick that combines:
   - Meta-label (-5 to +3 pts)
   - Hindsight winner bonus (0-3 pts) -- from winner_patterns.json
   - Skyrocket potential bonus (0-5 pts) -- from skyrocket_detector alerts
+  - Proven strategy bonus (0-10 pts) -- academically backed OOS strategies
+  - Strategy track record (-5 to +10 pts) -- actual closed-pick WR in our system
+  - Super signal cap: unproven "super" strategies capped at 70
 
 Top picks (95+) should be genuinely elite: proven strategy, strong leverage
 safety profile, good forward win rate.
@@ -199,8 +202,12 @@ def compute_elite_score(
       Volume:       -20 to 5 pts (penalize vol_ratio > 5.0, reward normal 1.5-3.0)
       Regime:       -30 to 15 pts (ranging=+15, SELL in bull=-30, direction-aware)
 
+      Proven Strat:    10 pts (academically-backed OOS strategies)
+      Track Record: -5 to 10 pts (actual closed-pick WR in our system)
+      Super Cap:      cap at 70 for unproven "super" strategies
+
     Returns dict with:
-      - elite_score: int (0-163)
+      - elite_score: int (0-183)
       - elite_breakdown: dict with component scores
       - elite_grade: str (S/A/B/C/D/F)
     """
@@ -695,6 +702,52 @@ def compute_elite_score(
     breakdown["skyrocket_potential"] = skyrocket_pts
 
     # =========================================================================
+    # 10b. Proven Strategy Bonus (0-10 points)
+    #      Academically-backed strategies with out-of-sample (OOS) evidence
+    #      deserve a score boost independent of our forward data (which may
+    #      have too few picks yet). These WRs/CAGRs are from published
+    #      research and verified OOS backtests.
+    # =========================================================================
+    PROVEN_STRATEGY_BONUSES = {
+        # +10: 75% OOS WR (Keltner compression)
+        "keltner_compression_btc": 10,
+        "keltner_compression_sol": 10,
+        # +8: 122% CAGR proven / 35% OOS / Sharpe 1.42
+        "rsi5_momentum_btc": 8,
+        "btc_overnight_session": 8,
+        "weekly_momentum_rotation": 8,
+        # +6: proven pattern / Sharpe 1.8-3.5
+        "connors_rsi2_crypto": 6,
+        "funding_rate_carry": 6,
+        "funding_rate_scalp": 6,
+    }
+    proven_pts = PROVEN_STRATEGY_BONUSES.get(strategy_name, 0)
+    score += proven_pts
+    breakdown["proven_strategy_bonus"] = proven_pts
+
+    # =========================================================================
+    # 10c. Strategy Track Record (−5 to +10 points)
+    #      Uses actual closed-pick performance from our system to reward
+    #      strategies that win and penalize strategies that consistently lose.
+    #      Read from alpha_engine/data/strategy_performance.json.
+    # =========================================================================
+    track_pts = 0
+    if strategy_perf and strategy_name in strategy_perf:
+        _sp = strategy_perf[strategy_name]
+        _sp_closed = _sp.get("closed_picks", 0)
+        _sp_wr = _sp.get("win_rate", 0)
+        if _sp_closed >= 5:
+            if _sp_wr > 0.55:
+                track_pts = 10   # Proven winner in our system
+            elif _sp_wr > 0.45:
+                track_pts = 5    # Decent track record
+            elif _sp_wr < 0.35:
+                track_pts = -5   # Proven loser — penalize
+            # 0.35-0.45 WR = 0 pts (mediocre, no bonus or penalty)
+    breakdown["strategy_track_record"] = track_pts
+    score += track_pts
+
+    # =========================================================================
     # 11. Risk-warning penalty (-3 points)
     #     Symbols flagged with risk_warning in config.py (low liquidity,
     #     micro-cap, extreme volatility) get a small penalty to naturally
@@ -713,10 +766,31 @@ def compute_elite_score(
     # =========================================================================
     # Final score and grade
     # =========================================================================
-    # Max theoretical: 35+30+20+0+10+15+5+0+20+5+10+5+3+5+0 = 163
-    # But penalties (confluence -3, regime -30, volume -20, meta -5, risk -3)
+    # Max theoretical: 35+30+20+0+10+15+5+0+20+5+10+5+3+5+10+10+0 = 183
+    # But penalties (confluence -3, regime -30, volume -20, meta -5, risk -3, track -5)
     # can push score negative; floor at 0.
-    final_score = max(0, min(163, round(score)))
+    final_score = max(0, min(183, round(score)))
+
+    # =========================================================================
+    # Super-signal score cap
+    # Strategy names containing "super" inflate scores via source_system tier.
+    # If the strategy has < 5 closed picks OR < 40% WR in our data, cap at 70.
+    # This prevents unproven "super" strategies from ranking as elite.
+    # =========================================================================
+    if "super" in strategy_name.lower():
+        _super_capped = False
+        if strategy_perf and strategy_name in strategy_perf:
+            _sp_super = strategy_perf[strategy_name]
+            _super_closed = _sp_super.get("closed_picks", 0)
+            _super_wr = _sp_super.get("win_rate", 0)
+            if _super_closed < 5 or _super_wr < 0.40:
+                _super_capped = True
+        else:
+            # No performance data at all — unproven, cap it
+            _super_capped = True
+        if _super_capped:
+            final_score = min(final_score, 70)
+            breakdown["_super_signal_capped"] = True
 
     # Score health check: detect if scoring is broken
     # If ml_pts + sys_pts + fwd_pts are ALL zero, something is wrong with data
@@ -727,11 +801,11 @@ def compute_elite_score(
         score_health = "ML_FALLBACK"  # Using default confidence, no real ML score
     breakdown["_health"] = score_health
 
-    # Grade thresholds recalibrated for 163-point max:
-    # S (110+), A (85+), B (65+), C (45+), D (30+), F (<30)
-    if final_score >= 110:
+    # Grade thresholds recalibrated for 183-point max:
+    # S (120+), A (90+), B (65+), C (45+), D (30+), F (<30)
+    if final_score >= 120:
         grade = "S"
-    elif final_score >= 85:
+    elif final_score >= 90:
         grade = "A"
     elif final_score >= 65:
         grade = "B"
@@ -783,7 +857,7 @@ def enrich_picks_with_elite_score(
         top_grade = top.get("elite_grade", "?")
         print(f"  [ELITE] Scored {scored_count} picks. "
               f"Top: {top.get('symbol', '?')} ({top.get('strategy', '?')}) "
-              f"= {top_score}/163 [{top_grade}]")
+              f"= {top_score}/183 [{top_grade}]")
 
         # Distribution summary
         s_count = sum(1 for p in picks if p.get("elite_grade") == "S")
@@ -824,7 +898,7 @@ if __name__ == "__main__":
     sp = load_strategy_performance()
 
     result = compute_elite_score(test_pick, mc, sp)
-    print(f"\nTest pick score: {result['elite_score']}/163 [{result['elite_grade']}]")
+    print(f"\nTest pick score: {result['elite_score']}/183 [{result['elite_grade']}]")
     print(f"Breakdown: {json.dumps(result['elite_breakdown'], indent=2)}")
 
     # Test with a weak pick
@@ -842,7 +916,7 @@ if __name__ == "__main__":
     }
 
     result2 = compute_elite_score(weak_pick, mc, sp)
-    print(f"\nWeak pick score: {result2['elite_score']}/163 [{result2['elite_grade']}]")
+    print(f"\nWeak pick score: {result2['elite_score']}/183 [{result2['elite_grade']}]")
     print(f"Breakdown: {json.dumps(result2['elite_breakdown'], indent=2)}")
     print(f"\nElite scoring differentiates: {result['elite_score']} vs {result2['elite_score']} "
           f"(delta={result['elite_score'] - result2['elite_score']})")
