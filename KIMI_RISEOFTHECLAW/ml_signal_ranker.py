@@ -345,16 +345,47 @@ class MLSignalRanker:
             X = self._build_features(df, t_stats)
             y = df["won"].values
             wins = int(y.sum())
+            feature_names = list(X.columns)
+            tscv = TimeSeriesSplit(n_splits=5)
+
+            # --- Fix 3: Optuna hyperparameter tuning ---
+            best_params = {'n_estimators': 500, 'max_depth': 8, 'min_samples_leaf': 3}
+            optuna_ran = False
+            try:
+                import optuna
+                optuna.logging.set_verbosity(optuna.logging.WARNING)
+
+                def objective(trial):
+                    params = {
+                        'n_estimators': trial.suggest_int('n_estimators', 200, 800),
+                        'max_depth': trial.suggest_int('max_depth', 4, 12),
+                        'min_samples_leaf': trial.suggest_int('min_samples_leaf', 2, 10),
+                        'min_samples_split': trial.suggest_int('min_samples_split', 3, 15),
+                        'max_features': trial.suggest_categorical('max_features', ['sqrt', 'log2', 0.5, 0.7]),
+                    }
+                    rf = RandomForestClassifier(**params, class_weight='balanced', random_state=42, n_jobs=-1)
+                    scores = cross_val_score(rf, X, y, cv=tscv, scoring='roc_auc')
+                    return scores.mean()
+
+                study = optuna.create_study(direction='maximize')
+                study.optimize(objective, n_trials=15, timeout=60)  # 15 trials, max 60 seconds
+                best_params = study.best_params
+                print(f"  [OPTUNA] Best params: {best_params} (AUC: {study.best_value:.4f})")
+                optuna_ran = True
+                optuna_best_auc = study.best_value
+            except ImportError:
+                print("  [OPTUNA] optuna not installed, using default params")
+            except Exception as e:
+                print(f"  [OPTUNA] Tuning failed: {e}, using defaults")
+
             model = RandomForestClassifier(
-                n_estimators=500,
-                max_depth=8,
-                min_samples_leaf=3,
+                **best_params,
                 class_weight="balanced",
                 random_state=42,
                 n_jobs=-1,
             )
             # TimeSeriesSplit prevents look-ahead bias in trading data. Fixed 2026-03-13
-            cv_scores = cross_val_score(model, X, y, cv=TimeSeriesSplit(n_splits=5), scoring="roc_auc")
+            cv_scores = cross_val_score(model, X, y, cv=tscv, scoring="roc_auc")
             avg_auc = cv_scores.mean()
 
             # Check AUC threshold before accepting the model
@@ -365,14 +396,20 @@ class MLSignalRanker:
                     self._compute_heuristic_weights()
                 return had_prior_model
 
-            model.fit(X, y)
+            # Train/test split for SHAP and permutation importance analysis
+            from sklearn.model_selection import train_test_split
+            X_train, X_test, y_train, y_test = train_test_split(
+                X, y, test_size=0.2, random_state=42, stratify=y if wins >= 5 else None
+            )
+
+            model.fit(X, y)  # Final model trained on ALL data
             self.model = model
             self.is_trained = True
             self.cv_auc = avg_auc
             self.data_dir.mkdir(parents=True, exist_ok=True)
             joblib.dump(model, self.model_path)
-            feat_importance = dict(zip(X.columns, model.feature_importances_.tolist()))
-            stats = {
+            feat_importance = dict(zip(feature_names, model.feature_importances_.tolist()))
+            training_stats = {
                 "trained_at": datetime.now(timezone.utc).isoformat(),
                 "n_samples": len(df),
                 "n_wins": int(y.sum()),
@@ -382,8 +419,46 @@ class MLSignalRanker:
                 "feature_importances": feat_importance,
                 "mode": "random_forest",
             }
+            if optuna_ran:
+                training_stats['optuna_best_params'] = best_params
+                training_stats['optuna_best_auc'] = round(float(optuna_best_auc), 4)
+
+            # --- Fix 1: SHAP feature importance ---
+            try:
+                import shap
+                explainer = shap.TreeExplainer(model)
+                shap_values = explainer.shap_values(X_test)
+                if isinstance(shap_values, list):
+                    shap_values = shap_values[1]  # For binary classification, use class 1
+                mean_abs_shap = np.abs(shap_values).mean(axis=0)
+                shap_feature_importance = dict(zip(feature_names, mean_abs_shap))
+                # Log top features
+                sorted_features = sorted(shap_feature_importance.items(), key=lambda x: -x[1])
+                print(f"  [SHAP] Top features: {[(f, round(v,4)) for f,v in sorted_features[:5]]}")
+                # Save to training stats
+                training_stats['shap_importance'] = {f: round(float(v), 6) for f, v in sorted_features}
+            except ImportError:
+                print("  [SHAP] shap not installed, using Gini importance")
+            except Exception as e:
+                print(f"  [SHAP] Failed: {e}")
+
+            # --- Fix 2: Permutation importance ---
+            try:
+                from sklearn.inspection import permutation_importance
+                perm_result = permutation_importance(model, X_test, y_test, n_repeats=10, random_state=42, n_jobs=-1)
+                perm_imp = dict(zip(feature_names, perm_result.importances_mean))
+                sorted_perm = sorted(perm_imp.items(), key=lambda x: -x[1])
+                print(f"  [PERM] Top features: {[(f, round(v,4)) for f,v in sorted_perm[:5]]}")
+                # Features with negative importance can be dropped
+                droppable = [f for f, v in perm_imp.items() if v < 0]
+                if droppable:
+                    print(f"  [PERM] DROPPABLE features (negative importance): {droppable}")
+                training_stats['permutation_importance'] = {f: round(float(v), 6) for f, v in sorted_perm}
+            except Exception as e:
+                print(f"  [PERM] Permutation importance failed: {e}")
+
             with open(self.stats_path, "w") as f:
-                json.dump(stats, f, indent=2)
+                json.dump(training_stats, f, indent=2)
             logger.info(f"RF model trained: {len(df)} samples, AUC={avg_auc:.3f}")
             self._compute_ml_weights(t_stats)
             return True
