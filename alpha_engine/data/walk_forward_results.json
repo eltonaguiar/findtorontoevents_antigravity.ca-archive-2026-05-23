@@ -18,7 +18,7 @@
     },
     "binance_smart_money": {
       "strategy": "binance_smart_money",
-      "n_picks": 10,
+      "n_picks": 13,
       "n_folds": 0,
       "train_window": 0,
       "test_window": 0,
@@ -66,7 +66,7 @@
     },
     "copy_hl_NMTD_25M": {
       "strategy": "copy_hl_NMTD_25M",
-      "n_picks": 11,
+      "n_picks": 13,
       "n_folds": 0,
       "train_window": 0,
       "test_window": 0,
@@ -1698,7 +1698,7 @@
     },
     "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack": {
       "strategy": "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack",
-      "n_picks": 12,
+      "n_picks": 13,
       "n_folds": 0,
       "train_window": 0,
       "test_window": 0,
@@ -2466,7 +2466,7 @@
     },
     "rsi_bounce_backfill": {
       "strategy": "rsi_bounce_backfill",
-      "n_picks": 41,
+      "n_picks": 38,
       "n_folds": 0,
       "train_window": 0,
       "test_window": 0,
@@ -2530,16 +2530,16 @@
     },
     "volume_spike_backfill": {
       "strategy": "volume_spike_backfill",
-      "n_picks": 125,
-      "n_folds": 9,
+      "n_picks": 114,
+      "n_folds": 7,
       "train_window": 30,
       "test_window": 15,
       "step_size": 10,
-      "train_wr_avg": 0.2481,
-      "test_wr_avg": 0.2444,
-      "degradation": 0.0037,
+      "train_wr_avg": 0.2238,
+      "test_wr_avg": 0.2381,
+      "degradation": -0.0143,
       "worst_degradation": 0.2333,
-      "consistency": 0.8889,
+      "consistency": 0.8571,
       "verdict": "VALIDATED",
       "folds": [
         {
@@ -2609,10 +2609,10 @@
           "train_size": 30,
           "test_size": 15,
           "train_wr": 0.2333,
-          "test_wr": 0.2,
-          "wr_degradation": 0.0333,
+          "test_wr": 0.2667,
+          "wr_degradation": -0.0333,
           "train_avg_pnl": -0.0055,
-          "test_avg_pnl": -0.007
+          "test_avg_pnl": -0.004
         },
         {
           "fold": 5,
@@ -2626,11 +2626,11 @@
           ],
           "train_size": 30,
           "test_size": 15,
-          "train_wr": 0.1333,
-          "test_wr": 0.4,
-          "wr_degradation": -0.2667,
-          "train_avg_pnl": -0.01,
-          "test_avg_pnl": 0.002
+          "train_wr": 0.1667,
+          "test_wr": 0.2667,
+          "wr_degradation": -0.1,
+          "train_avg_pnl": -0.0085,
+          "test_avg_pnl": -0.004
         },
         {
           "fold": 6,
@@ -2644,10 +2644,10 @@
           ],
           "train_size": 30,
           "test_size": 15,
-          "train_wr": 0.2333,
+          "train_wr": 0.2,
           "test_wr": 0.1333,
-          "wr_degradation": 0.1,
-          "train_avg_pnl": -0.0055,
+          "wr_degradation": 0.0667,
+          "train_avg_pnl": -0.007,
           "test_avg_pnl": -0.01
         },
         {
@@ -2662,54 +2662,18 @@
           ],
           "train_size": 30,
           "test_size": 15,
-          "train_wr": 0.2667,
-          "test_wr": 0.3333,
-          "wr_degradation": -0.0667,
-          "train_avg_pnl": -0.004,
-          "test_avg_pnl": -0.001
-        },
-        {
-          "fold": 8,
-          "train_range": [
-            70,
-            100
-          ],
-          "test_range": [
-            100,
-            115
-          ],
-          "train_size": 30,
-          "test_size": 15,
-          "train_wr": 0.3,
-          "test_wr": 0.3333,
-          "wr_degradation": -0.0333,
-          "train_avg_pnl": -0.0025,
-          "test_avg_pnl": -0.001
-        },
-        {
-          "fold": 9,
-          "train_range": [
-            80,
-            110
-          ],
-          "test_range": [
-            110,
-            125
-          ],
-          "train_size": 30,
-          "test_size": 15,
-          "train_wr": 0.3,
-          "test_wr": 0.2,
-          "wr_degradation": 0.1,
-          "train_avg_pnl": -0.0025,
-          "test_avg_pnl": -0.007
+          "train_wr": 0.2,
+          "test_wr": 0.4,
+          "wr_degradation": -0.2,
+          "train_avg_pnl": -0.007,
+          "test_avg_pnl": 0.002
         }
       ]
     },
     "winner_pattern_precursor": {
       "strategy": "winner_pattern_precursor",
-      "n_picks": 36,
-      "n_folds": 0,
+      "n_picks": 45,
+      "n_folds": 1,
       "train_window": 0,
       "test_window": 0,
       "step_size": 0,
@@ -2719,19 +2683,19 @@
       "worst_degradation": 0.0,
       "consistency": 0.0,
       "verdict": "INSUFFICIENT_DATA",
-      "reason": "too_few_trades",
+      "reason": "too_few_folds",
       "folds": []
     }
   },
   "strategy_rankings": [
     {
       "strategy": "volume_spike_backfill",
-      "n_picks": 125,
-      "n_folds": 9,
-      "train_wr_avg": 0.2481,
-      "test_wr_avg": 0.2444,
-      "degradation": 0.0037,
-      "consistency": 0.8889,
+      "n_picks": 114,
+      "n_folds": 7,
+      "train_wr_avg": 0.2238,
+      "test_wr_avg": 0.2381,
+      "degradation": -0.0143,
+      "consistency": 0.8571,
       "verdict": "VALIDATED"
     },
     {
@@ -2746,7 +2710,7 @@
     },
     {
       "strategy": "binance_smart_money",
-      "n_picks": 10,
+      "n_picks": 13,
       "n_folds": 0,
       "train_wr_avg": 0.0,
       "test_wr_avg": 0.0,
@@ -2776,7 +2740,7 @@
     },
     {
       "strategy": "copy_hl_NMTD_25M",
-      "n_picks": 11,
+      "n_picks": 13,
       "n_folds": 0,
       "train_wr_avg": 0.0,
       "test_wr_avg": 0.0,
@@ -3796,7 +3760,7 @@
     },
     {
       "strategy": "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack",
-      "n_picks": 12,
+      "n_picks": 13,
       "n_folds": 0,
       "train_wr_avg": 0.0,
       "test_wr_avg": 0.0,
@@ -4276,7 +4240,7 @@
     },
     {
       "strategy": "rsi_bounce_backfill",
-      "n_picks": 41,
+      "n_picks": 38,
       "n_folds": 0,
       "train_wr_avg": 0.0,
       "test_wr_avg": 0.0,
@@ -4316,8 +4280,8 @@
     },
     {
       "strategy": "winner_pattern_precursor",
-      "n_picks": 36,
-      "n_folds": 0,
+      "n_picks": 45,
+      "n_folds": 1,
       "train_wr_avg": 0.0,
       "test_wr_avg": 0.0,
       "degradation": 0.0,
@@ -4326,11 +4290,11 @@
     }
   ],
   "total_strategies": 160,
-  "total_picks_analyzed": 499,
+  "total_picks_analyzed": 500,
   "validated_count": 1,
   "marginal_count": 0,
   "overfitted_count": 0,
   "insufficient_data_count": 159,
-  "timestamp": "2026-03-20T10:02:31.348700+00:00",
+  "timestamp": "2026-03-20T13:23:12.842433+00:00",
   "elapsed_seconds": 0.0
 }
