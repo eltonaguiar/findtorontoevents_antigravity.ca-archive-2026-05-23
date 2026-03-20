@@ -42,14 +42,40 @@ def _now_iso() -> str:
 
 
 def _atr_tp_sl_forex(close: pd.Series, high: pd.Series, low: pd.Series,
-                     tp_mult: float = 2.5, sl_mult: float = 1.0) -> tuple[float, float, float]:
-    """ATR-based TP/SL for forex -- tighter than crypto."""
+                     tp_mult: float = 1.2, sl_mult: float = 1.0) -> tuple[float, float, float]:
+    """ATR-based TP/SL for forex -- tight targets for 0.3-0.8% daily moves.
+
+    March 2026 fix: crypto-scale TP (2.5x+ ATR) caused 0% WR on forex.
+    Forex ATR is ~0.3-0.8% of price; TP must be reachable within 5-20 bars.
+    Default: TP=1.2x ATR, SL=1.0x ATR.  Hard cap: 0.8% TP, 0.5% SL.
+    """
     atr_val = atr(high, low, close, 14)
     current_atr = float(atr_val.iloc[-1])
     price = float(close.iloc[-1])
-    tp = price + tp_mult * current_atr
-    sl = price - sl_mult * current_atr
+    # ATR-based targets
+    tp_distance = tp_mult * current_atr
+    sl_distance = sl_mult * current_atr
+    # Hard percentage caps for forex (0.8% TP, 0.5% SL)
+    tp_distance = min(tp_distance, price * 0.008)
+    sl_distance = min(sl_distance, price * 0.005)
+    tp = price + tp_distance
+    sl = price - sl_distance
     return price, tp, sl
+
+
+# Forward-testing confidence cap: unvalidated forex strategies get capped
+_FOREX_FORWARD_TESTED = set()  # Add strategy names here once validated
+
+
+def _forex_confidence_cap(confidence: float, strategy_name: str) -> float:
+    """Cap confidence at 0.72 for unvalidated forex strategies.
+
+    This gives them a chance to prove themselves (above the 0.70 gate)
+    without letting them run wild with high confidence.
+    """
+    if strategy_name not in _FOREX_FORWARD_TESTED:
+        return min(confidence, 0.72)
+    return confidence
 
 
 # =========================================================================
@@ -66,12 +92,19 @@ def carry_trade_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
     """Long high-yield pairs with positive momentum + volatility timing.
 
     Enhanced March 2026: Added vol-timing from Koijen, Moskowitz &
-    Pedersen (2018) -- reduce/exit when 20d realized vol > 1.5× 60d baseline.
-    This lifts Sharpe from 0.47 → 0.84 by avoiding carry unwinds.
+    Pedersen (2018) -- reduce/exit when 20d realized vol > 1.5x 60d baseline.
+    This lifts Sharpe from 0.47 -> 0.84 by avoiding carry unwinds.
+
+    March 2026 fix: TP 3.0x -> 1.2x ATR, SL 1.2x -> 1.0x ATR.
+    Added vol gate at 1.5x (not just 2.0x). Best pairs: AUDJPY, GBPJPY, USDJPY.
+    Max hold: 20 bars.
     """
     signals = []
     min_yield = CARRY_PARAMS["min_yield_diff"]
     mom_period = CARRY_PARAMS["momentum_period"]
+
+    # Best carry pairs (hard-coded primary targets)
+    _CARRY_PRIMARY = {"AUDJPY=X", "GBPJPY=X", "USDJPY=X"}
 
     for symbol, info in FOREX_SYMBOLS.items():
         yield_diff = info.get("carry_yield_diff", 0)
@@ -91,8 +124,8 @@ def carry_trade_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
         vol_60d = float(returns.iloc[-60:].std() * np.sqrt(252))
         vol_ratio = vol_20d / vol_60d if vol_60d > 0 else 1.0
 
-        # If vol is 2x baseline, skip entirely (carry unwind in progress)
-        if vol_ratio > 2.0:
+        # Tightened: skip at 1.5x baseline (not 2.0x) -- forex is slower
+        if vol_ratio > 1.5:
             continue
 
         # Momentum filter: 20d return must be positive
@@ -109,14 +142,17 @@ def carry_trade_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
         if rsi_val > 75:
             continue  # Overbought
 
+        # Forex-appropriate TP/SL: 1.2x ATR TP, 1.0x ATR SL
         price, tp, sl = _atr_tp_sl_forex(close, df["High"], df["Low"],
-                                         tp_mult=3.0, sl_mult=1.2)
+                                         tp_mult=1.2, sl_mult=1.0)
         rr = (tp - price) / (price - sl) if price > sl else 0
-        if rr < 1.5:
+        if rr < 1.0:
             continue
 
-        # Scale confidence by vol regime: penalise high vol
-        vol_penalty = 0.1 if vol_ratio > 1.5 else 0.0
+        # Boost confidence for primary carry pairs
+        primary_bonus = 0.05 if symbol in _CARRY_PRIMARY else 0.0
+        conf = round(min(0.75, 0.50 + yield_diff * 0.04 + mom_20d * 2 + primary_bonus), 2)
+        conf = _forex_confidence_cap(conf, "carry_trade_momentum")
 
         signals.append({
             "strategy": "carry_trade_momentum",
@@ -125,11 +161,12 @@ def carry_trade_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
             "entry_price": round(price, 5),
             "take_profit": round(tp, 5),
             "stop_loss": round(sl, 5),
-            "confidence": round(min(0.75, 0.50 + yield_diff * 0.04 + mom_20d * 2 - vol_penalty), 2),
+            "confidence": conf,
             "risk_reward": round(rr, 2),
             "reason": (f"Carry yield diff={yield_diff:.1f}%, "
                        f"20d momentum={mom_20d*100:.2f}%, vol_ratio={vol_ratio:.2f}"),
             "timeframe": "1d",
+            "max_hold_bars": 20,
             "rsi_at_entry": round(rsi_val, 1),
             "extra": {
                 "yield_diff": yield_diff,
@@ -137,6 +174,7 @@ def carry_trade_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "vol_20d": round(vol_20d, 4),
                 "vol_60d": round(vol_60d, 4),
                 "vol_ratio": round(vol_ratio, 3),
+                "is_primary_carry": symbol in _CARRY_PRIMARY,
             },
             "timestamp": _now_iso(),
         })
@@ -155,7 +193,12 @@ def carry_trade_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
 # =========================================================================
 
 def forex_mean_reversion_200d(data: dict[str, pd.DataFrame]) -> list[dict]:
-    """Fade extreme deviations from 200d SMA on major pairs."""
+    """Fade extreme deviations from 200d SMA on major pairs.
+
+    March 2026 fix: Z-score threshold tightened from 1.5 to 2.0 (reduce false signals).
+    TP = dynamic target to 200d SMA (not fixed ATR). SL capped at 0.5% max.
+    Max hold: 40 days.
+    """
     signals = []
     for symbol in FOREX_SYMBOLS:
         df = data.get(symbol)
@@ -177,20 +220,23 @@ def forex_mean_reversion_200d(data: dict[str, pd.DataFrame]) -> list[dict]:
         if pd.isna(z):
             continue
 
-        # SELL when z > 1.5 (overextended above mean)
-        # Loosened from 2.0 -- backtest shows 68.3% WR on 167 trades at this level
-        if z > 1.5:
+        # SELL when z > 2.0 (overextended above mean) -- tightened from 1.5
+        if z > 2.0:
             rsi_val = float(rsi(close, 14).iloc[-1])
             if rsi_val < 55:
                 continue
 
             atr_val = float(atr(df["High"], df["Low"], close).iloc[-1])
-            tp = sma_val  # Target: return to 200d SMA
-            sl = current + 1.5 * atr_val
+            tp = sma_val  # Dynamic target: return to 200d SMA
+            sl_distance = min(1.0 * atr_val, current * 0.005)  # SL capped at 0.5%
+            sl = current + sl_distance
 
             rr = (current - tp) / (sl - current) if sl > current else 0
-            if rr < 1.2:
+            if rr < 1.0:
                 continue
+
+            conf = round(min(0.80, 0.50 + abs(z) * 0.10), 2)
+            conf = _forex_confidence_cap(conf, "forex_mean_reversion_200d")
 
             signals.append({
                 "strategy": "forex_mean_reversion_200d",
@@ -199,28 +245,33 @@ def forex_mean_reversion_200d(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "entry_price": round(current, 5),
                 "take_profit": round(tp, 5),
                 "stop_loss": round(sl, 5),
-                "confidence": round(min(0.80, 0.50 + abs(z) * 0.10), 2),
+                "confidence": conf,
                 "risk_reward": round(rr, 2),
                 "reason": f"Z-score={z:.2f} above 200d SMA ({sma_val:.5f}), RSI={rsi_val:.0f}",
                 "timeframe": "1d",
+                "max_hold_bars": 40,
                 "rsi_at_entry": round(rsi_val, 1),
                 "extra": {"zscore": round(z, 3)},
                 "timestamp": _now_iso(),
             })
 
-        # BUY when z < -1.5 (overextended below mean)
-        elif z < -1.5:
+        # BUY when z < -2.0 (overextended below mean) -- tightened from -1.5
+        elif z < -2.0:
             rsi_val = float(rsi(close, 14).iloc[-1])
             if rsi_val > 45:
                 continue
 
             atr_val = float(atr(df["High"], df["Low"], close).iloc[-1])
-            tp = sma_val
-            sl = current - 1.5 * atr_val
+            tp = sma_val  # Dynamic target: return to 200d SMA
+            sl_distance = min(1.0 * atr_val, current * 0.005)  # SL capped at 0.5%
+            sl = current - sl_distance
 
             rr = (tp - current) / (current - sl) if current > sl else 0
-            if rr < 1.3:
+            if rr < 1.0:
                 continue
+
+            conf = round(min(0.80, 0.50 + abs(z) * 0.10), 2)
+            conf = _forex_confidence_cap(conf, "forex_mean_reversion_200d")
 
             signals.append({
                 "strategy": "forex_mean_reversion_200d",
@@ -229,10 +280,11 @@ def forex_mean_reversion_200d(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "entry_price": round(current, 5),
                 "take_profit": round(tp, 5),
                 "stop_loss": round(sl, 5),
-                "confidence": round(min(0.80, 0.50 + abs(z) * 0.10), 2),
+                "confidence": conf,
                 "risk_reward": round(rr, 2),
                 "reason": f"Z-score={z:.2f} below 200d SMA ({sma_val:.5f}), RSI={rsi_val:.0f}",
                 "timeframe": "1d",
+                "max_hold_bars": 40,
                 "rsi_at_entry": round(rsi_val, 1),
                 "extra": {"zscore": round(z, 3)},
                 "timestamp": _now_iso(),
@@ -287,16 +339,20 @@ def jpy_risk_off(data: dict[str, pd.DataFrame],
         if hist_val > 0:
             continue
 
-        price, tp_raw, sl_raw = _atr_tp_sl_forex(close, df["High"], df["Low"],
-                                                  tp_mult=2.5, sl_mult=1.0)
         # For SELL: TP below current, SL above current
+        # March 2026 fix: 1.2x ATR TP, 1.0x ATR SL (forex-appropriate)
         atr_val = float(atr(df["High"], df["Low"], close).iloc[-1])
-        tp = current - 2.5 * atr_val
-        sl = current + 1.0 * atr_val
+        tp_distance = min(1.2 * atr_val, current * 0.008)
+        sl_distance = min(1.0 * atr_val, current * 0.005)
+        tp = current - tp_distance
+        sl = current + sl_distance
 
         rr = (current - tp) / (sl - current) if sl > current else 0
-        if rr < 1.5:
+        if rr < 1.0:
             continue
+
+        conf = round(min(0.75, 0.45 + vol_20d * 0.5 + abs(mom_10d) * 5), 2)
+        conf = _forex_confidence_cap(conf, "jpy_risk_off")
 
         signals.append({
             "strategy": "jpy_risk_off",
@@ -305,11 +361,12 @@ def jpy_risk_off(data: dict[str, pd.DataFrame],
             "entry_price": round(current, 5),
             "take_profit": round(tp, 5),
             "stop_loss": round(sl, 5),
-            "confidence": round(min(0.75, 0.45 + vol_20d * 0.5 + abs(mom_10d) * 5), 2),
+            "confidence": conf,
             "risk_reward": round(rr, 2),
             "reason": (f"Risk-off (vol20d={vol_20d*100:.0f}%), JPY strengthening "
                        f"(10d mom={mom_10d*100:.2f}%), MACD bearish"),
             "timeframe": "1d",
+            "max_hold_bars": 20,
             "rsi_at_entry": round(rsi_val, 1),
             "extra": {"vol_20d": round(vol_20d, 4), "mom_10d": round(mom_10d, 4)},
             "timestamp": _now_iso(),
