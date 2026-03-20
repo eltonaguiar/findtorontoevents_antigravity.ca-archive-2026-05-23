@@ -962,6 +962,8 @@ JSON_PICK_SOURCES = [
     ("copy_trader_clones",           "copy_trader_intel/data/clone_active_picks.json",                          None),
     # ── Copy Trader Variations: paper-trading strategy mutations (process-of-elimination tournament) ──
     ("copy_trader_variations",       "copy_trader_intel/data/variation_active_picks.json",                       None),
+    # ── Proven Strategies (backtested, research-backed: RSI-BB, TSMOM, Forex RSI-2) ──
+    ("proven_strategies",            "proven_strategies/data/proven_strategy_picks.json",                        None),
 ]
 
 PORTFOLIO_SOURCES = [

@@ -153,6 +153,8 @@ SYSTEM_SOURCES = [
     ("ai_challenge_mercury",         "audit_dashboard/data/ai_challenge_mercury_active_picks.json"),
     ("ai_challenge_predictable",     "audit_dashboard/data/ai_challenge_predictable_active_picks.json"),
     ("ai_challenge_scanner",         "audit_dashboard/data/ai_challenge_scanner_active_picks.json"),
+    # ── Proven Strategies (backtested, research-backed) ──
+    ("proven_strategies",            "proven_strategies/data/proven_strategy_picks.json"),
 ]
 
 
