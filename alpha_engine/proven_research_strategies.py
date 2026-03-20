@@ -1,7 +1,7 @@
 """
 ALPHA_ENGINE -- Proven Research Strategies (2026-03-16 Cohort)
 ==============================================================
-15 research-backed strategies with documented win rates.
+18 research-backed strategies with documented win rates.
 
 Strategies:
   1. vwap_trend_bounce          -- VWAP bounce in trend (65-70% WR)
@@ -19,6 +19,9 @@ Strategies:
  13. ml_breakout_gate           -- XGBoost feature-gated breakout (67.2% accuracy)
  14. dynamic_exit_enhanced      -- Close > prev day high dynamic entry (68% WR)
  15. mean_reversion_bb_timed    -- Bollinger Band mean reversion with time exit (64% WR, 1.9 PF)
+ 16. rsi5_momentum_btc          -- RSI(5) cross-above-50 momentum (CAGR 122%, QuantifiedStrategies.com)
+ 17. btc_overnight_session      -- BTC overnight session anomaly (35% OOS, QuantPedia)
+ 18. weekly_momentum_rotation   -- Top-3 weekly momentum rotation (Sharpe 1.42, ScienceDirect 2025)
 
 References:
   - Hoffman (2018): EMA alignment + IRB concept
@@ -26,6 +29,9 @@ References:
   - Bulkowski (2005): Candlestick pattern win rates, rectangle breakout statistics
   - Carr & Wu (2009): VWAP institutional execution
   - Nison (1991): Pin bar / hammer candlestick patterns
+  - QuantifiedStrategies.com: RSI(5) > 50 momentum on BTC (CAGR 122% vs 101% buy-and-hold)
+  - QuantPedia: BTC overnight session anomaly (35% OOS return 2021-2024, -12% max DD)
+  - ScienceDirect (2025): Weekly momentum rotation in crypto (Sharpe 1.42, 3.47% weekly return)
 """
 
 from __future__ import annotations
@@ -1163,6 +1169,222 @@ def mean_reversion_bb_timed(data: dict[str, pd.DataFrame],
     return results
 
 
+# =====================================================================
+# STRATEGY 16: RSI(5) Momentum BTC (CAGR 122% -- QuantifiedStrategies.com)
+# =====================================================================
+
+_RSI5_MOMENTUM_SYMBOLS = {"BTCUSDT", "BTCUSD", "BTC-USD", "ETHUSDT", "ETHUSD", "ETH-USD"}
+
+
+def rsi5_momentum_btc(data: dict[str, pd.DataFrame],
+                      context: dict = None) -> List[Dict]:
+    """
+    RSI(5) cross-above-50 momentum strategy.
+    Source: QuantifiedStrategies.com — CAGR 122% vs 101% buy-and-hold.
+    ONLY trades BTC-USD and ETH-USD (proven pairs).
+    BUY when RSI(5) crosses ABOVE 50 from below (momentum confirmation).
+    This is MOMENTUM, not mean reversion — do NOT buy RSI<30.
+    """
+    results = []
+    for symbol, df in data.items():
+        try:
+            # Only trade proven pairs
+            if symbol not in _RSI5_MOMENTUM_SYMBOLS:
+                continue
+            if not isinstance(df, pd.DataFrame) or len(df) < 60:
+                continue
+
+            close = df["close"]
+            high = df["high"]
+            low = df["low"]
+            volume = df["volume"]
+
+            rsi5 = rsi(close, 5)
+            cur_rsi5 = float(rsi5.iloc[-1])
+            prev_rsi5 = float(rsi5.iloc[-2])
+
+            # MOMENTUM cross: RSI(5) crosses ABOVE 50 from below
+            if not (prev_rsi5 < 50.0 and cur_rsi5 >= 50.0):
+                continue
+
+            price = float(close.iloc[-1])
+            tp = _smart_round(price * 1.03)   # 3% TP (avg BTC daily range)
+            sl = _smart_round(price * 0.98)   # 2% SL
+            atr_v = float(atr(high, low, close, 14).iloc[-1])
+            vol_r = float(volume_ratio(volume, 20).iloc[-1])
+
+            pick = _buy_pick(
+                "rsi5_momentum_btc", symbol, price, tp, sl,
+                0.75,
+                f"RSI(5) momentum cross: {prev_rsi5:.1f} -> {cur_rsi5:.1f} (above 50), "
+                f"QuantifiedStrategies.com CAGR 122%",
+                timeframe="1h",
+                rsi_val=cur_rsi5, atr_val=atr_v, vol_ratio=vol_r,
+            )
+            pick["extra"] = {
+                "source": "QuantifiedStrategies.com",
+                "backtest_cagr": "122%",
+                "benchmark_cagr": "101% (buy-and-hold)",
+                "rsi_period": 5,
+                "momentum_not_mean_reversion": True,
+            }
+            results.append(_enhance_pick(pick, data))
+        except Exception:
+            continue
+    return results
+
+
+# =====================================================================
+# STRATEGY 17: BTC Overnight Session (35% OOS -- QuantPedia)
+# =====================================================================
+
+def btc_overnight_session(data: dict[str, pd.DataFrame],
+                          context: dict = None) -> List[Dict]:
+    """
+    BTC overnight session anomaly.
+    Source: QuantPedia — 35% out-of-sample return 2021-2024, -12% max DD.
+    BUY at NYSE close (~20-22 UTC) if price >= max(close over last 10 candles).
+    EXIT at NYSE open (~14-15 UTC). Overnight hold only.
+    """
+    results = []
+    _BTC_SYMBOLS = {"BTCUSDT", "BTCUSD", "BTC-USD"}
+
+    for symbol, df in data.items():
+        try:
+            # Only trade BTC
+            if symbol not in _BTC_SYMBOLS:
+                continue
+            if not isinstance(df, pd.DataFrame) or len(df) < 60:
+                continue
+
+            close = df["close"]
+            high = df["high"]
+            low = df["low"]
+            volume = df["volume"]
+
+            # Check current hour (UTC)
+            cur_hour = datetime.now(timezone.utc).hour
+            if cur_hour not in (20, 21, 22):
+                continue
+
+            price = float(close.iloc[-1])
+
+            # Price must be >= max of last 10 closes (momentum filter)
+            last_10_max = float(close.iloc[-11:-1].max())
+            if price < last_10_max:
+                continue
+
+            tp = _smart_round(price * 1.015)   # 1.5% TP (tight overnight)
+            sl = _smart_round(price * 0.99)    # 1% SL (tight overnight)
+            atr_v = float(atr(high, low, close, 14).iloc[-1])
+            vol_r = float(volume_ratio(volume, 20).iloc[-1])
+
+            pick = _buy_pick(
+                "btc_overnight_session", symbol, price, tp, sl,
+                0.72,
+                f"BTC overnight session: price={price:.2f} >= 10-bar max={last_10_max:.2f}, "
+                f"enter NYSE close (hour={cur_hour} UTC), exit NYSE open",
+                timeframe="1h",
+                rsi_val=float(rsi(close, 14).iloc[-1]),
+                atr_val=atr_v, vol_ratio=vol_r,
+            )
+            pick["max_hold_hours"] = 18
+            pick["session_strategy"] = True
+            pick["extra"] = {
+                "source": "QuantPedia",
+                "oos_return": "35% (2021-2024)",
+                "max_drawdown": "-12%",
+                "entry_window_utc": "20:00-22:00",
+                "exit_window_utc": "14:00-15:00",
+            }
+            results.append(_enhance_pick(pick, data))
+        except Exception:
+            continue
+    return results
+
+
+# =====================================================================
+# STRATEGY 18: Weekly Momentum Rotation (Sharpe 1.42 -- ScienceDirect 2025)
+# =====================================================================
+
+def weekly_momentum_rotation(data: dict[str, pd.DataFrame],
+                             context: dict = None) -> List[Dict]:
+    """
+    Weekly cross-sectional momentum rotation.
+    Source: ScienceDirect 2025 — Sharpe 1.42, 3.47% avg weekly return.
+    Compute 7-day returns for all tracked symbols.
+    BUY the top 3 by 7d return, only if 7d return > 5%.
+    """
+    results = []
+    try:
+        # Compute 7-day returns for all symbols
+        returns_7d = []
+        for symbol, df in data.items():
+            try:
+                if not isinstance(df, pd.DataFrame) or len(df) < 168:
+                    continue
+                close = df["close"]
+                # 7-day return: use 168 hourly bars (7 * 24) or last available
+                bars_7d = min(168, len(close) - 1)
+                price_now = float(close.iloc[-1])
+                price_7d_ago = float(close.iloc[-bars_7d - 1])
+                if price_7d_ago <= 0:
+                    continue
+                ret_7d = (price_now - price_7d_ago) / price_7d_ago
+                returns_7d.append((symbol, ret_7d, df))
+            except Exception:
+                continue
+
+        if not returns_7d:
+            return results
+
+        # Sort by 7d return descending, take top 3
+        returns_7d.sort(key=lambda x: x[1], reverse=True)
+        top_n = returns_7d[:3]
+
+        for symbol, ret_7d, df in top_n:
+            try:
+                # Only enter if 7d return > 5% (strong momentum threshold)
+                if ret_7d <= 0.05:
+                    continue
+
+                close = df["close"]
+                high = df["high"]
+                low = df["low"]
+                volume = df["volume"]
+
+                price = float(close.iloc[-1])
+                tp = _smart_round(price * 1.05)   # 5% TP (weekly hold)
+                sl = _smart_round(price * 0.97)   # 3% SL (wider for weekly)
+                atr_v = float(atr(high, low, close, 14).iloc[-1])
+                vol_r = float(volume_ratio(volume, 20).iloc[-1])
+
+                pick = _buy_pick(
+                    "weekly_momentum_rotation", symbol, price, tp, sl,
+                    0.70,
+                    f"Weekly momentum rotation: 7d return={ret_7d:.1%}, "
+                    f"top-3 performer, ScienceDirect 2025 Sharpe 1.42",
+                    timeframe="1d",
+                    rsi_val=float(rsi(close, 14).iloc[-1]),
+                    atr_val=atr_v, vol_ratio=vol_r,
+                )
+                pick["rebalance_weekly"] = True
+                pick["max_hold_hours"] = 168
+                pick["extra"] = {
+                    "source": "ScienceDirect 2025",
+                    "sharpe_ratio": 1.42,
+                    "avg_weekly_return": "3.47%",
+                    "7d_return": f"{ret_7d:.2%}",
+                    "rank": returns_7d.index((symbol, ret_7d, df)) + 1,
+                }
+                results.append(_enhance_pick(pick, data))
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return results
+
+
 # -- Strategy Registry -------------------------------------------------------
 
 PROVEN_RESEARCH_STRATEGIES = {
@@ -1181,4 +1403,7 @@ PROVEN_RESEARCH_STRATEGIES = {
     "ml_breakout_gate": ml_breakout_gate,
     "dynamic_exit_enhanced": dynamic_exit_enhanced,
     "mean_reversion_bb_timed": mean_reversion_bb_timed,
+    "rsi5_momentum_btc": rsi5_momentum_btc,
+    "btc_overnight_session": btc_overnight_session,
+    "weekly_momentum_rotation": weekly_momentum_rotation,
 }
