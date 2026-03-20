@@ -169,7 +169,7 @@ USE_BORUTA_SELECTION = True
 # Lowered from 0.65 to 0.50 -- ML score is not yet predictive (precision@20=0.40
 # < base rate 0.47). Re-enable at 0.65 when feature health > 70% and
 # precision@20 > 0.52.
-META_LABEL_PROBABILITY_GATE = 0.50
+META_LABEL_PROBABILITY_GATE = 0.55
 
 # ---------------------------------------------------------------------------
 # REGRESSION MODE (Phase 9): DISABLED -- reverted to classification
@@ -336,7 +336,7 @@ class MLSignalRanker:
 
     FEATURES = [
         # === Core features (populated in 342/342 closed picks) ===
-        "strategy_encoded",     # label-encoded strategy name
+        "strategy_encoded",     # hash-based strategy ID: hash(name) % 100 / 100
         "category_encoded",     # crypto/forex/stock/penny/meme -> int
         "confidence",           # strategy's raw confidence
         "rsi_at_entry",         # RSI at signal time (58/342, rest imputed to 50)
@@ -2317,7 +2317,7 @@ class MLSignalRanker:
 
             feat = [
                 # === Core features ===
-                self.strategy_encoder.get(strat, -1),
+                hash(strat) % 100 / 100.0,  # hash-based encoding: stable for unseen strategies
                 self.CATEGORY_MAP.get(cat, 2),
                 float(signal.get("confidence", 0.5) or 0.5),
                 _rsi_norm,

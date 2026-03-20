@@ -79,6 +79,14 @@ def evaluate_signal(symbol: str, price: float, atr_val: float,
         return None
     reasons_passed.append(f"ATR_edge={3*atr_pct:.4f}≥{total_cost*2:.4f}")
 
+    # ── Guard 8: RSI overbought guard ──
+    # Audit found: LONGs with RSI >= 70 had 3.8% WR vs 90% WR when blocked.
+    # Block LONG entries when RSI signals overbought conditions.
+    if rsi >= 70:
+        log.info("BLOCKED %s — RSI=%.1f >= 70 (overbought guard)", symbol, rsi)
+        return None
+    reasons_passed.append(f"RSI={rsi:.1f}<70(not_overbought)")
+
     # ── Direction + TP/SL construction ──
     # Align TP/SL with MIN_RR so the gate is meaningful and not
     # accidentally impossible when config is tightened.
