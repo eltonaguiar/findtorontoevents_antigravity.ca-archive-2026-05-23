@@ -647,9 +647,26 @@ def run_check():
                     sym_losses += 1
                 else:
                     break
-        if sym_losses >= 3:
+        if sym_losses >= 2:  # Tightened from 3 to 2
             print(f"  [LOSS GUARD] Skipping {sym}: {sym_losses} consecutive losses -- cooling off")
             continue
+
+        # TIME COOLDOWN: Don't re-enter a symbol within 4 hours of its last SL hit
+        SL_COOLDOWN_HOURS = 4
+        last_sl_time = None
+        for cp in reversed(recent_closed[-20:]):
+            cp_sym = normalize_symbol(cp.get("symbol", ""))
+            if cp_sym == normalize_symbol(sym) and cp.get("close_reason", "") == "SL_HIT":
+                try:
+                    last_sl_time = datetime.fromisoformat(cp.get("close_time", ""))
+                except Exception:
+                    pass
+                break
+        if last_sl_time:
+            hours_since_sl = (now - last_sl_time).total_seconds() / 3600
+            if hours_since_sl < SL_COOLDOWN_HOURS:
+                print(f"  [SL COOLDOWN] Skipping {sym}: SL hit {hours_since_sl:.1f}h ago, need {SL_COOLDOWN_HOURS}h cooldown")
+                continue
 
         # Only 1 position per normalized symbol (prevent duplicates like BTC-USD + BTCUSDT)
         norm_base = normalize_symbol(sym)
