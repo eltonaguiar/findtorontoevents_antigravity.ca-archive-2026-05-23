@@ -594,6 +594,16 @@ def main():
     except Exception as e:
         print(f"  [WARN] Enrichment failed (picks saved without context): {e}")
 
+    # --- Meta-Consensus Scorer: re-rank picks by ML meta-score ---
+    try:
+        sys.path.insert(0, str(Path(__file__).parent.parent / "alpha_engine"))
+        from meta_consensus_scorer import score_picks as meta_score_picks
+        deduped = meta_score_picks(deduped, gate=0.55, retrain=True)
+    except Exception as e:
+        print(f"  [WARN] Meta-consensus scorer failed (continuing without): {e}")
+        import traceback
+        traceback.print_exc()
+
     # --- Fix 3: Block conflicting positions (LONG vs SHORT on same symbol) ---
     print(f"\n--- Conflict Resolution ---")
     sym_picks = {}
