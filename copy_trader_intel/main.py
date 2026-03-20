@@ -674,6 +674,64 @@ def main():
     else:
         print(f"  Quality gate: all {len(deduped)} picks passed (confidence >= 0.55)")
 
+    # --- DATA-DRIVEN QUALITY FILTERS (from 884 closed trade analysis) ---
+    print(f"\n--- Data-Driven Quality Filters (884 trade analysis) ---")
+    pre_quality = len(deduped)
+    quality_filtered = []
+    quality_reasons = {"low_score": 0, "weak_short": 0, "bad_hour": 0, "high_rsi": 0, "vol_spike": 0}
+
+    current_hour_utc = datetime.now(timezone.utc).hour
+    BAD_HOURS = {8, 9, 10, 11, 12, 13}  # 9-19% WR
+
+    for p in deduped:
+        if not isinstance(p, dict):
+            continue
+
+        # Compute score from various possible fields
+        score = float(p.get("elite_score", p.get("score", p.get("confidence", 0) * 100)) or 0)
+        direction = str(p.get("direction", p.get("signal_type", "LONG"))).upper()
+
+        # Filter 1: Minimum score 60 for active_picks (portfolio tracker applies 80 gate)
+        if score < 60:
+            quality_reasons["low_score"] += 1
+            continue
+
+        # Filter 2: Shorts need higher score (shorts have 13.8% WR overall)
+        if direction in ("SHORT", "SELL") and score < 75:
+            quality_reasons["weak_short"] += 1
+            continue
+
+        # Filter 3: Bad hours — 08:00-13:00 UTC (9-19% WR)
+        if current_hour_utc in BAD_HOURS:
+            # Don't hard-block at this level (scrapers run on schedule),
+            # but tag the pick so portfolio tracker can filter
+            p["_bad_hour_entry"] = True
+
+        # Filter 4: RSI > 70 for LONG entries (7.9% WR)
+        enrichment = p.get("enrichment", {})
+        rsi_data = enrichment.get("rsi", {})
+        rsi = rsi_data.get("rsi_14_1h", None)
+        if rsi is not None and direction in ("LONG", "BUY") and float(rsi) > 70:
+            quality_reasons["high_rsi"] += 1
+            continue
+
+        # Filter 5: Volume spike > 5x (11% WR for extreme spikes)
+        vol_ratio = enrichment.get("volume_ratio", enrichment.get("vol_ratio", None))
+        if vol_ratio is not None and float(vol_ratio) > 5.0:
+            quality_reasons["vol_spike"] += 1
+            continue
+
+        quality_filtered.append(p)
+
+    quality_removed = pre_quality - len(quality_filtered)
+    deduped = quality_filtered
+    if quality_removed > 0:
+        reason_str = ", ".join(f"{k}={v}" for k, v in quality_reasons.items() if v > 0)
+        print(f"  [QUALITY] Removed {quality_removed} low-quality picks ({reason_str})")
+        print(f"  [QUALITY] {len(deduped)} picks remaining after data-driven filters")
+    else:
+        print(f"  [QUALITY] All {len(deduped)} picks passed data-driven quality filters")
+
     # Save
     save_consolidated_picks(deduped)
 
