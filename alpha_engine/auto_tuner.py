@@ -129,19 +129,11 @@ HARD_DISABLED_STRATEGIES = {
     "rapid_fire",                        # 152 trades, 25% WR, PF 0.34, -429% PnL -- system banned
     "stocks_competition",                # 174 trades, 26.4% WR -- system banned
     "mercury2_fast",                     # 15 trades, 25% WR, PF 0.02 -- system banned
-    # Blanket forex disable: 0% system-wide forex WR (0/9+), all SL_HIT
-    "carry_trade_momentum",              # forex -- 0% category WR
-    "forex_mean_reversion_200d",         # forex -- 0% category WR
-    "jpy_risk_off",                      # forex -- 0% category WR
-    "dxy_correlation_regime",            # forex -- 0% category WR
-    "dxy_rsi_mean_reversion",            # forex -- 0% category WR
-    "sunday_night_gap_trade",            # forex -- 0% category WR
-    "session_volatility_expansion",      # forex -- 0% category WR
-    "forex_tsmom_12m",                   # forex -- 0% category WR
-    "forex_rsi2_mean_reversion",         # forex -- 0% category WR
-    "community_ema_8_21_scalp_forex",    # forex -- 0% category WR (ema_scalp_forex)
-    "community_forex_zscore_mean_reversion",  # forex -- 0% category WR
-    "cot_positioning",                   # forex -- 0% category WR
+    # --- March 2026: forex strategies RE-ENABLED after fixing TP/SL parameters ---
+    # Root cause: crypto-scale TP (2.5-3.0x ATR) was unreachable on forex.
+    # Fixed to 1.2x ATR TP, 1.0x ATR SL, 0.8%/0.5% hard caps.
+    # Keep community_london_breakout_v2_forex disabled (needs intraday data).
+    # "community_london_breakout_v2_forex" is already in the list above (Mar 16).
 }
 
 # Pattern-based disables: strategies matching these patterns are auto-killed.
@@ -151,8 +143,10 @@ HARD_DISABLED_PATTERNS = [
     "_15m_D_ensemble_stack",   # frozen ml_score bug, 0% WR across all symbols
 ]
 
-# Blanket forex category disable: 0% system-wide WR (0/9+), all SL_HIT
-HARD_DISABLED_CATEGORIES = {"forex"}
+# March 2026: forex re-enabled after fixing crypto-scale TP/SL targets.
+# Root cause of 0% WR was TP at 2.5-3.0x ATR (unreachable on 0.3-0.8% daily forex moves).
+# Fixed to 1.2x ATR TP, 1.0x ATR SL, with 0.8%/0.5% hard percentage caps.
+HARD_DISABLED_CATEGORIES = set()  # was {"forex"} -- re-enabled with proper parameters
 
 
 def is_strategy_disabled(strategy_name: str, category: str = "") -> bool:

@@ -415,11 +415,16 @@ def dxy_correlation_regime(data: dict[str, pd.DataFrame]) -> list[dict]:
             return signals  # Already oversold, don't chase
 
         atr_val = float(atr(eurusd["High"], eurusd["Low"], close).iloc[-1])
-        tp = current - 3.0 * atr_val
-        sl = current + 1.2 * atr_val
+        tp_distance = min(1.2 * atr_val, current * 0.008)
+        sl_distance = min(1.0 * atr_val, current * 0.005)
+        tp = current - tp_distance
+        sl = current + sl_distance
         rr = (current - tp) / (sl - current) if sl > current else 0
-        if rr < 1.5:
+        if rr < 1.0:
             return signals
+
+        conf = round(min(0.75, 0.45 + adx_val * 0.008), 2)
+        conf = _forex_confidence_cap(conf, "dxy_correlation_regime")
 
         signals.append({
             "strategy": "dxy_correlation_regime",
@@ -428,10 +433,11 @@ def dxy_correlation_regime(data: dict[str, pd.DataFrame]) -> list[dict]:
             "entry_price": round(current, 5),
             "take_profit": round(tp, 5),
             "stop_loss": round(sl, 5),
-            "confidence": round(min(0.75, 0.45 + adx_val * 0.008), 2),
+            "confidence": conf,
             "risk_reward": round(rr, 2),
             "reason": f"DXY trending UP (ADX={adx_val:.0f}), USD strong, SELL EUR/USD",
             "timeframe": "1d",
+            "max_hold_bars": 20,
             "rsi_at_entry": round(rsi_val, 1),
             "extra": {"adx": round(adx_val, 1)},
             "timestamp": _now_iso(),
@@ -443,11 +449,16 @@ def dxy_correlation_regime(data: dict[str, pd.DataFrame]) -> list[dict]:
             return signals
 
         atr_val = float(atr(eurusd["High"], eurusd["Low"], close).iloc[-1])
-        tp = current + 3.0 * atr_val
-        sl = current - 1.2 * atr_val
+        tp_distance = min(1.2 * atr_val, current * 0.008)
+        sl_distance = min(1.0 * atr_val, current * 0.005)
+        tp = current + tp_distance
+        sl = current - sl_distance
         rr = (tp - current) / (current - sl) if current > sl else 0
-        if rr < 1.5:
+        if rr < 1.0:
             return signals
+
+        conf = round(min(0.75, 0.45 + adx_val * 0.008), 2)
+        conf = _forex_confidence_cap(conf, "dxy_correlation_regime")
 
         signals.append({
             "strategy": "dxy_correlation_regime",
@@ -456,10 +467,11 @@ def dxy_correlation_regime(data: dict[str, pd.DataFrame]) -> list[dict]:
             "entry_price": round(current, 5),
             "take_profit": round(tp, 5),
             "stop_loss": round(sl, 5),
-            "confidence": round(min(0.75, 0.45 + adx_val * 0.008), 2),
+            "confidence": conf,
             "risk_reward": round(rr, 2),
             "reason": f"DXY trending DOWN (ADX={adx_val:.0f}), USD weak, BUY EUR/USD",
             "timeframe": "1d",
+            "max_hold_bars": 20,
             "rsi_at_entry": round(rsi_val, 1),
             "extra": {"adx": round(adx_val, 1)},
             "timestamp": _now_iso(),
@@ -688,20 +700,20 @@ def dxy_rsi_mean_reversion(data: dict[str, pd.DataFrame]) -> list[dict]:
     atr_v = float(atr(eurusd["High"], eurusd["Low"], close, 14).iloc[-1])
 
     if dxy_overbought:
-        # USD peak → BUY EUR pairs
+        # USD peak -> BUY EUR pairs
         pair_targets = [
-            ("EURUSD=X", "BUY", 2.5, 1.0),   # Primary DXY pair
-            ("GBPUSD=X", "BUY", 2.5, 1.0),   # Correlated
-            ("AUDUSD=X", "BUY", 2.0, 1.0),   # Risk-on pair
+            ("EURUSD=X", "BUY", 1.2, 1.0),   # Primary DXY pair
+            ("GBPUSD=X", "BUY", 1.2, 1.0),   # Correlated
+            ("AUDUSD=X", "BUY", 1.2, 1.0),   # Risk-on pair
         ]
         signal_type = "BUY"
-        reason_prefix = f"DXY overbought (EUR/USD RSI={rsi14:.0f}, DXY proxy RSI≈{100-rsi14:.0f}), USD reverting"
+        reason_prefix = f"DXY overbought (EUR/USD RSI={rsi14:.0f}, DXY proxy RSI~{100-rsi14:.0f}), USD reverting"
     else:
-        # USD bottom → SELL EUR pairs
+        # USD bottom -> SELL EUR pairs
         pair_targets = [
-            ("EURUSD=X", "SELL", 2.5, 1.0),
-            ("GBPUSD=X", "SELL", 2.5, 1.0),
-            ("AUDUSD=X", "SELL", 2.0, 1.0),
+            ("EURUSD=X", "SELL", 1.2, 1.0),
+            ("GBPUSD=X", "SELL", 1.2, 1.0),
+            ("AUDUSD=X", "SELL", 1.2, 1.0),
         ]
         signal_type = "SELL"
         reason_prefix = f"DXY oversold (EUR/USD RSI={rsi14:.0f}), USD bounce expected"
@@ -716,17 +728,24 @@ def dxy_rsi_mean_reversion(data: dict[str, pd.DataFrame]) -> list[dict]:
         sym_rsi = float(rsi(sym_close, 14).iloc[-1])
         sym_atr = float(atr(df["High"], df["Low"], sym_close, 14).iloc[-1])
 
+        # Forex-appropriate TP/SL with percentage caps
+        tp_distance = min(tp_mult * sym_atr, sym_current * 0.008)
+        sl_distance = min(sl_mult * sym_atr, sym_current * 0.005)
+
         if sig_type == "BUY":
-            tp = sym_current + tp_mult * sym_atr
-            sl = sym_current - sl_mult * sym_atr
+            tp = sym_current + tp_distance
+            sl = sym_current - sl_distance
             rr = (tp - sym_current) / (sym_current - sl) if sym_current > sl else 0
         else:
-            tp = sym_current - tp_mult * sym_atr
-            sl = sym_current + sl_mult * sym_atr
+            tp = sym_current - tp_distance
+            sl = sym_current + sl_distance
             rr = (sym_current - tp) / (sl - sym_current) if sl > sym_current else 0
 
-        if rr < 1.5:
+        if rr < 1.0:
             continue
+
+        conf = round(min(0.72, 0.50 + abs(rsi14 - 50) * 0.007), 2)
+        conf = _forex_confidence_cap(conf, "dxy_rsi_mean_reversion")
 
         signals.append({
             "strategy": "dxy_rsi_mean_reversion",
@@ -735,11 +754,12 @@ def dxy_rsi_mean_reversion(data: dict[str, pd.DataFrame]) -> list[dict]:
             "entry_price": round(sym_current, 5),
             "take_profit": round(tp, 5),
             "stop_loss": round(sl, 5),
-            "confidence": round(min(0.72, 0.50 + abs(rsi14 - 50) * 0.007), 2),
+            "confidence": conf,
             "risk_reward": round(rr, 2),
             "reason": (f"{reason_prefix}. "
-                       f"Menkhoff et al. (2012): DXY RSI extremes → mean reversion 70% WR."),
+                       f"Menkhoff et al. (2012): DXY RSI extremes -> mean reversion 70% WR."),
             "timeframe": "1d",
+            "max_hold_bars": 20,
             "rsi_at_entry": round(sym_rsi, 1),
             "extra": {
                 "eurusd_rsi": round(rsi14, 1),
@@ -794,12 +814,16 @@ def sunday_night_gap_trade(data: dict[str, pd.DataFrame]) -> list[dict]:
         rsi_val = float(rsi(close, 14).iloc[-1])
 
         if gap > 0:
-            # Gap up → fade with SELL (expect gap fill down)
+            # Gap up -> fade with SELL (expect gap fill down)
             tp = prev_close  # Target: fill the gap
-            sl = current_price + 1.5 * atr_val
+            sl_distance = min(1.0 * atr_val, current_price * 0.005)
+            sl = current_price + sl_distance
             rr = (current_price - tp) / (sl - current_price) if sl > current_price else 0
             if rr < 1.0 or rsi_val < 25:
                 continue
+
+            conf = round(min(0.72, 0.45 + gap_pips * 0.003), 2)
+            conf = _forex_confidence_cap(conf, "sunday_night_gap_trade")
 
             signals.append({
                 "strategy": "sunday_night_gap_trade",
@@ -808,21 +832,26 @@ def sunday_night_gap_trade(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "entry_price": round(current_price, 5),
                 "take_profit": round(tp, 5),
                 "stop_loss": round(sl, 5),
-                "confidence": round(min(0.72, 0.45 + gap_pips * 0.003), 2),
+                "confidence": conf,
                 "risk_reward": round(rr, 2),
                 "reason": f"Gap-up fade ({gap_pips:.0f} pips), target fill to {prev_close:.5f}",
                 "timeframe": "1d",
+                "max_hold_bars": 5,
                 "rsi_at_entry": round(rsi_val, 1),
                 "extra": {"gap_pips": round(gap_pips, 1), "direction": "gap_up_fade"},
                 "timestamp": _now_iso(),
             })
         else:
-            # Gap down → fade with BUY (expect gap fill up)
+            # Gap down -> fade with BUY (expect gap fill up)
             tp = prev_close
-            sl = current_price - 1.5 * atr_val
+            sl_distance = min(1.0 * atr_val, current_price * 0.005)
+            sl = current_price - sl_distance
             rr = (tp - current_price) / (current_price - sl) if current_price > sl else 0
             if rr < 1.0 or rsi_val > 75:
                 continue
+
+            conf = round(min(0.72, 0.45 + gap_pips * 0.003), 2)
+            conf = _forex_confidence_cap(conf, "sunday_night_gap_trade")
 
             signals.append({
                 "strategy": "sunday_night_gap_trade",
@@ -831,10 +860,11 @@ def sunday_night_gap_trade(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "entry_price": round(current_price, 5),
                 "take_profit": round(tp, 5),
                 "stop_loss": round(sl, 5),
-                "confidence": round(min(0.72, 0.45 + gap_pips * 0.003), 2),
+                "confidence": conf,
                 "risk_reward": round(rr, 2),
                 "reason": f"Gap-down fade ({gap_pips:.0f} pips), target fill to {prev_close:.5f}",
                 "timeframe": "1d",
+                "max_hold_bars": 5,
                 "rsi_at_entry": round(rsi_val, 1),
                 "extra": {"gap_pips": round(gap_pips, 1), "direction": "gap_down_fade"},
                 "timestamp": _now_iso(),
@@ -888,11 +918,17 @@ def session_volatility_expansion(data: dict[str, pd.DataFrame]) -> list[dict]:
             # Bullish breakout after compression
             if rsi_val > 80:
                 continue
-            tp = current + 2.5 * atr_20  # Use ATR(20) for TP (expansion target)
-            sl = current - 1.0 * atr_20
+            # Forex-appropriate: 1.2x ATR TP, 1.0x ATR SL with % caps
+            tp_distance = min(1.2 * atr_20, current * 0.008)
+            sl_distance = min(1.0 * atr_20, current * 0.005)
+            tp = current + tp_distance
+            sl = current - sl_distance
             rr = (tp - current) / (current - sl) if current > sl else 0
-            if rr < 1.5:
+            if rr < 1.0:
                 continue
+
+            conf = round(min(0.72, 0.45 + (0.65 - vol_compression) * 2), 2)
+            conf = _forex_confidence_cap(conf, "session_volatility_expansion")
 
             signals.append({
                 "strategy": "session_volatility_expansion",
@@ -901,11 +937,12 @@ def session_volatility_expansion(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "entry_price": round(current, 5),
                 "take_profit": round(tp, 5),
                 "stop_loss": round(sl, 5),
-                "confidence": round(min(0.72, 0.45 + (0.65 - vol_compression) * 2), 2),
+                "confidence": conf,
                 "risk_reward": round(rr, 2),
                 "reason": (f"Vol compression ({vol_compression:.2f}x), "
                            f"bullish breakout above 5d high ({high_5d:.5f})"),
                 "timeframe": "1d",
+                "max_hold_bars": 20,
                 "rsi_at_entry": round(rsi_val, 1),
                 "extra": {"vol_compression": round(vol_compression, 3),
                           "atr_5": round(atr_5, 6), "atr_20": round(atr_20, 6)},
@@ -916,11 +953,16 @@ def session_volatility_expansion(data: dict[str, pd.DataFrame]) -> list[dict]:
             # Bearish breakout after compression
             if rsi_val < 20:
                 continue
-            tp = current - 2.5 * atr_20
-            sl = current + 1.0 * atr_20
+            tp_distance = min(1.2 * atr_20, current * 0.008)
+            sl_distance = min(1.0 * atr_20, current * 0.005)
+            tp = current - tp_distance
+            sl = current + sl_distance
             rr = (current - tp) / (sl - current) if sl > current else 0
-            if rr < 1.5:
+            if rr < 1.0:
                 continue
+
+            conf = round(min(0.72, 0.45 + (0.65 - vol_compression) * 2), 2)
+            conf = _forex_confidence_cap(conf, "session_volatility_expansion")
 
             signals.append({
                 "strategy": "session_volatility_expansion",
@@ -929,11 +971,12 @@ def session_volatility_expansion(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "entry_price": round(current, 5),
                 "take_profit": round(tp, 5),
                 "stop_loss": round(sl, 5),
-                "confidence": round(min(0.72, 0.45 + (0.65 - vol_compression) * 2), 2),
+                "confidence": conf,
                 "risk_reward": round(rr, 2),
                 "reason": (f"Vol compression ({vol_compression:.2f}x), "
                            f"bearish breakout below 5d low ({low_5d:.5f})"),
                 "timeframe": "1d",
+                "max_hold_bars": 20,
                 "rsi_at_entry": round(rsi_val, 1),
                 "extra": {"vol_compression": round(vol_compression, 3),
                           "atr_5": round(atr_5, 6), "atr_20": round(atr_20, 6)},
@@ -984,14 +1027,19 @@ def forex_tsmom_12m(data: dict[str, pd.DataFrame]) -> list[dict]:
         atr_val = float(atr(df["High"], df["Low"], close, 14).iloc[-1])
 
         if ret_12m > 0:
-            # Positive momentum → LONG
+            # Positive momentum -> LONG
             if rsi_val > 78:
                 continue  # Too stretched
-            tp = current + 2.5 * atr_val
-            sl = current - 1.2 * atr_val
+            tp_distance = min(1.2 * atr_val, current * 0.008)
+            sl_distance = min(1.0 * atr_val, current * 0.005)
+            tp = current + tp_distance
+            sl = current - sl_distance
             rr = (tp - current) / (current - sl) if current > sl else 0
-            if rr < 1.3:
+            if rr < 1.0:
                 continue
+
+            conf = round(min(0.70, 0.45 + abs(ret_12m) * 0.8), 2)
+            conf = _forex_confidence_cap(conf, "forex_tsmom_12m")
 
             signals.append({
                 "strategy": "forex_tsmom_12m",
@@ -1000,11 +1048,12 @@ def forex_tsmom_12m(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "entry_price": round(current, 5),
                 "take_profit": round(tp, 5),
                 "stop_loss": round(sl, 5),
-                "confidence": round(min(0.70, 0.45 + abs(ret_12m) * 0.8), 2),
+                "confidence": conf,
                 "risk_reward": round(rr, 2),
                 "reason": (f"TSMOM: 12m return={ret_12m*100:.1f}%, "
                            f"vol={realized_vol*100:.1f}%, RSI={rsi_val:.0f}"),
                 "timeframe": "1d",
+                "max_hold_bars": 20,
                 "rsi_at_entry": round(rsi_val, 1),
                 "extra": {
                     "return_12m": round(ret_12m, 4),
@@ -1016,14 +1065,19 @@ def forex_tsmom_12m(data: dict[str, pd.DataFrame]) -> list[dict]:
             })
 
         else:
-            # Negative momentum → SHORT
+            # Negative momentum -> SHORT
             if rsi_val < 22:
                 continue
-            tp = current - 2.5 * atr_val
-            sl = current + 1.2 * atr_val
+            tp_distance = min(1.2 * atr_val, current * 0.008)
+            sl_distance = min(1.0 * atr_val, current * 0.005)
+            tp = current - tp_distance
+            sl = current + sl_distance
             rr = (current - tp) / (sl - current) if sl > current else 0
-            if rr < 1.3:
+            if rr < 1.0:
                 continue
+
+            conf = round(min(0.70, 0.45 + abs(ret_12m) * 0.8), 2)
+            conf = _forex_confidence_cap(conf, "forex_tsmom_12m")
 
             signals.append({
                 "strategy": "forex_tsmom_12m",
@@ -1032,11 +1086,12 @@ def forex_tsmom_12m(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "entry_price": round(current, 5),
                 "take_profit": round(tp, 5),
                 "stop_loss": round(sl, 5),
-                "confidence": round(min(0.70, 0.45 + abs(ret_12m) * 0.8), 2),
+                "confidence": conf,
                 "risk_reward": round(rr, 2),
                 "reason": (f"TSMOM: 12m return={ret_12m*100:.1f}%, "
                            f"vol={realized_vol*100:.1f}%, RSI={rsi_val:.0f}"),
                 "timeframe": "1d",
+                "max_hold_bars": 20,
                 "rsi_at_entry": round(rsi_val, 1),
                 "extra": {
                     "return_12m": round(ret_12m, 4),
@@ -1233,10 +1288,12 @@ _RSI2_EXCLUDE = {"USDCAD=X"}
 def forex_rsi2_mean_reversion(data: dict[str, pd.DataFrame]) -> list[dict]:
     """RSI(2) extreme mean reversion on forex. Backtest: 57.6% WR, +32.23%.
 
-    Logic:
-      - RSI(2) < 10 AND price > 200 SMA → BUY (oversold bounce)
-      - RSI(2) > 90 AND price < 200 SMA → SELL (overbought fade)
-      - 5-day hold period, ATR TP=1.5x, SL=0.8x
+    March 2026 fix: replaced fixed ATR TP with RSI(2) exit conditions.
+      - BUY exit: when RSI(2) > 60 (mean reverted)
+      - SELL exit: when RSI(2) < 40
+      - Hard SL backstop: 1.0x ATR or 0.8% max
+      - RSI(2) exit target encoded as TP at 1.2x ATR (proxy for tracker)
+      - 5-day hold max
     """
     signals = []
 
@@ -1270,16 +1327,21 @@ def forex_rsi2_mean_reversion(data: dict[str, pd.DataFrame]) -> list[dict]:
 
         # OVERSOLD: RSI(2) < 10 + price above 200 SMA (trend intact)
         if rsi_val < 10 and current > sma_200:
-            tp = current + 1.5 * atr_val
-            sl = current - 0.8 * atr_val
+            # TP: RSI(2) > 60 exit (proxy as 1.2x ATR for tracker)
+            tp_distance = min(1.2 * atr_val, current * 0.008)
+            # Hard SL: 1.0x ATR or 0.8% max (whichever is tighter)
+            sl_distance = min(1.0 * atr_val, current * 0.008)
+            tp = current + tp_distance
+            sl = current - sl_distance
             rr = (tp - current) / (current - sl) if current > sl else 0
-            if rr < 1.3:
+            if rr < 1.0:
                 continue
 
             # Higher confidence for JPY crosses (proven edge)
             is_jpy = "JPY" in symbol
             conf_base = 0.65 if is_jpy else 0.55
             conf = round(min(0.82, conf_base + (10 - rsi_val) * 0.02), 2)
+            conf = _forex_confidence_cap(conf, "forex_rsi2_mean_reversion")
 
             signals.append({
                 "strategy": "forex_rsi2_mean_reversion",
@@ -1291,14 +1353,18 @@ def forex_rsi2_mean_reversion(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "confidence": conf,
                 "risk_reward": round(rr, 2),
                 "reason": (f"RSI(2)={rsi_val:.1f} OVERSOLD, above 200d SMA ({sma_200:.5f}), "
-                           f"ATR-based TP/SL, 5d hold. Backtest: 57.6% WR."),
+                           f"exit when RSI(2)>60, hard SL 0.8%. Backtest: 57.6% WR."),
                 "timeframe": "1d",
+                "max_hold_bars": 5,
                 "rsi_at_entry": round(rsi_14, 1),
                 "volume_ratio": 1.0,
                 "extra": {
                     "rsi_2": round(rsi_val, 1),
                     "sma_200": round(sma_200, 5),
                     "hold_target_days": 5,
+                    "exit_rsi2_long": 60,
+                    "exit_rsi2_short": 40,
+                    "hard_sl_pct": 0.008,
                     "backtest_wr": 57.6,
                     "is_jpy_cross": is_jpy,
                     "reference": "Connors RSI-2 adapted for FX",
@@ -1308,15 +1374,19 @@ def forex_rsi2_mean_reversion(data: dict[str, pd.DataFrame]) -> list[dict]:
 
         # OVERBOUGHT: RSI(2) > 90 + price below 200 SMA (downtrend)
         elif rsi_val > 90 and current < sma_200:
-            tp = current - 1.5 * atr_val
-            sl = current + 0.8 * atr_val
+            # TP: RSI(2) < 40 exit (proxy as 1.2x ATR for tracker)
+            tp_distance = min(1.2 * atr_val, current * 0.008)
+            sl_distance = min(1.0 * atr_val, current * 0.008)
+            tp = current - tp_distance
+            sl = current + sl_distance
             rr = (current - tp) / (sl - current) if sl > current else 0
-            if rr < 1.3:
+            if rr < 1.0:
                 continue
 
             is_jpy = "JPY" in symbol
             conf_base = 0.65 if is_jpy else 0.55
             conf = round(min(0.82, conf_base + (rsi_val - 90) * 0.02), 2)
+            conf = _forex_confidence_cap(conf, "forex_rsi2_mean_reversion")
 
             signals.append({
                 "strategy": "forex_rsi2_mean_reversion",
@@ -1328,14 +1398,18 @@ def forex_rsi2_mean_reversion(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "confidence": conf,
                 "risk_reward": round(rr, 2),
                 "reason": (f"RSI(2)={rsi_val:.1f} OVERBOUGHT, below 200d SMA ({sma_200:.5f}), "
-                           f"ATR-based TP/SL, 5d hold. Backtest: 57.6% WR."),
+                           f"exit when RSI(2)<40, hard SL 0.8%. Backtest: 57.6% WR."),
                 "timeframe": "1d",
+                "max_hold_bars": 5,
                 "rsi_at_entry": round(rsi_14, 1),
                 "volume_ratio": 1.0,
                 "extra": {
                     "rsi_2": round(rsi_val, 1),
                     "sma_200": round(sma_200, 5),
                     "hold_target_days": 5,
+                    "exit_rsi2_long": 60,
+                    "exit_rsi2_short": 40,
+                    "hard_sl_pct": 0.008,
                     "backtest_wr": 57.6,
                     "is_jpy_cross": is_jpy,
                     "reference": "Connors RSI-2 adapted for FX",

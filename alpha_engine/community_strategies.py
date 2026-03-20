@@ -386,40 +386,49 @@ def community_ema_8_21_scalp_forex(data: dict[str, pd.DataFrame],
         vol_r = float(volume_ratio(df["Volume"]).iloc[-1]) if "Volume" in df.columns else 1.0
 
         if e8_prev <= e21_prev and e8_cur > e21_cur and 40 <= rsi_val <= 70:
-            tp = price + 1.5 * atr_val
-            sl = price - 1.0 * atr_val
+            # Forex-appropriate: 1.2x ATR TP, 1.0x ATR SL with % caps
+            tp_dist = min(1.2 * atr_val, price * 0.008)
+            sl_dist = min(1.0 * atr_val, price * 0.005)
+            tp = price + tp_dist
+            sl = price - sl_dist
             rr = (tp - price) / (price - sl) if price > sl else 0
             if rr < 1.0:
                 continue
+            conf = round(min(0.72, 0.50 + (rsi_val - 40) / 60), 2)
             signals.append({
                 "strategy": "community_ema_8_21_scalp_forex",
                 "symbol": symbol, "category": "forex",
                 "signal_type": "BUY",
                 "entry_price": round(price, 5),
                 "take_profit": round(tp, 5), "stop_loss": round(sl, 5),
-                "confidence": round(min(0.75, 0.50 + (rsi_val - 40) / 60), 2),
+                "confidence": conf,
                 "risk_reward": round(rr, 2),
                 "reason": f"EMA8/21 bullish cross, RSI={rsi_val:.0f}",
                 "timeframe": "1d",
+                "max_hold_bars": 20,
                 "rsi_at_entry": round(rsi_val, 1), "volume_ratio": round(vol_r, 2),
                 "atr_at_entry": round(atr_val, 6), "timestamp": _now_iso(),
             })
         elif e8_prev >= e21_prev and e8_cur < e21_cur and 30 <= rsi_val <= 60:
-            tp = price - 1.5 * atr_val
-            sl = price + 1.0 * atr_val
+            tp_dist = min(1.2 * atr_val, price * 0.008)
+            sl_dist = min(1.0 * atr_val, price * 0.005)
+            tp = price - tp_dist
+            sl = price + sl_dist
             rr = (price - tp) / (sl - price) if sl > price else 0
             if rr < 1.0:
                 continue
+            conf = round(min(0.72, 0.50 + (60 - rsi_val) / 60), 2)
             signals.append({
                 "strategy": "community_ema_8_21_scalp_forex",
                 "symbol": symbol, "category": "forex",
                 "signal_type": "SELL",
                 "entry_price": round(price, 5),
                 "take_profit": round(tp, 5), "stop_loss": round(sl, 5),
-                "confidence": round(min(0.75, 0.50 + (60 - rsi_val) / 60), 2),
+                "confidence": conf,
                 "risk_reward": round(rr, 2),
                 "reason": f"EMA8/21 bearish cross, RSI={rsi_val:.0f}",
                 "timeframe": "1d",
+                "max_hold_bars": 20,
                 "rsi_at_entry": round(rsi_val, 1), "volume_ratio": round(vol_r, 2),
                 "atr_at_entry": round(atr_val, 6), "timestamp": _now_iso(),
             })
@@ -432,7 +441,12 @@ def community_ema_8_21_scalp_forex(data: dict[str, pd.DataFrame],
 
 def community_london_breakout_v2_forex(data: dict[str, pd.DataFrame],
                                        context: Optional[dict] = None) -> list[dict]:
-    """BUY: price breaks above 5-day high with volume. SELL: price breaks below 5-day low. TP 2x ATR, SL 1x ATR."""
+    """DISABLED: needs intraday (1H/4H) data to work properly. On daily data,
+    this is just a generic 5-day breakout that doesn't capture the London
+    session dynamics it was designed for. 0% WR in production.
+    """
+    return []  # Disabled -- needs intraday data, can't work on daily bars
+
     signals = []
     for symbol in FOREX_SYMBOLS:
         df = data.get(symbol)
@@ -515,39 +529,50 @@ def community_forex_zscore_mean_reversion(data: dict[str, pd.DataFrame],
 
         if z_cur < -2.0 and rsi_val < 35:
             tp = mean_price
-            sl = price - 1.5 * atr_val
+            sl_dist = min(1.0 * atr_val, price * 0.005)
+            sl = price - sl_dist
+            # Cap TP distance too
+            tp_dist = min(abs(tp - price), price * 0.008)
+            tp = price + tp_dist
             rr = (tp - price) / (price - sl) if price > sl else 0
             if rr < 1.0:
                 continue
+            conf = round(min(0.72, 0.50 + abs(z_cur) * 0.10), 2)
             signals.append({
                 "strategy": "community_forex_zscore_mean_reversion",
                 "symbol": symbol, "category": "forex",
                 "signal_type": "BUY",
                 "entry_price": round(price, 5),
                 "take_profit": round(tp, 5), "stop_loss": round(sl, 5),
-                "confidence": round(min(0.80, 0.50 + abs(z_cur) * 0.10), 2),
+                "confidence": conf,
                 "risk_reward": round(rr, 2),
                 "reason": f"Z-score={z_cur:.2f} (oversold), RSI={rsi_val:.0f}, target mean",
                 "timeframe": "1d",
+                "max_hold_bars": 20,
                 "rsi_at_entry": round(rsi_val, 1), "volume_ratio": round(vol_r, 2),
                 "atr_at_entry": round(atr_val, 6), "timestamp": _now_iso(),
             })
         elif z_cur > 2.0 and rsi_val > 65:
             tp = mean_price
-            sl = price + 1.5 * atr_val
+            sl_dist = min(1.0 * atr_val, price * 0.005)
+            sl = price + sl_dist
+            tp_dist = min(abs(price - tp), price * 0.008)
+            tp = price - tp_dist
             rr = (price - tp) / (sl - price) if sl > price else 0
             if rr < 1.0:
                 continue
+            conf = round(min(0.72, 0.50 + abs(z_cur) * 0.10), 2)
             signals.append({
                 "strategy": "community_forex_zscore_mean_reversion",
                 "symbol": symbol, "category": "forex",
                 "signal_type": "SELL",
                 "entry_price": round(price, 5),
                 "take_profit": round(tp, 5), "stop_loss": round(sl, 5),
-                "confidence": round(min(0.80, 0.50 + abs(z_cur) * 0.10), 2),
+                "confidence": conf,
                 "risk_reward": round(rr, 2),
                 "reason": f"Z-score={z_cur:.2f} (overbought), RSI={rsi_val:.0f}, target mean",
                 "timeframe": "1d",
+                "max_hold_bars": 20,
                 "rsi_at_entry": round(rsi_val, 1), "volume_ratio": round(vol_r, 2),
                 "atr_at_entry": round(atr_val, 6), "timestamp": _now_iso(),
             })
