@@ -1,0 +1,58 @@
+name: VOLATILE ALT SCANNER — Hyperliquid High-Vol Alts
+
+on:
+  schedule:
+    - cron: '3,18,33,48 * * * *'  # Every 15 min (offset to avoid collisions)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: volatile-alt-scanner
+  cancel-in-progress: true
+
+jobs:
+  volatile-alt-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install requests numpy
+
+      - name: Run Volatile Alt Scanner
+        working-directory: alpha_engine
+        run: |
+          echo "============================================"
+          echo "  VOLATILE ALT SCANNER — Hyperliquid"
+          echo "  High-Vol Mid-Cap Altcoins"
+          echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+          echo "============================================"
+          python volatile_alt_scanner.py
+
+      - name: Commit scanner results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add alpha_engine/data/volatile_alt_picks.json alpha_engine/data/active_picks.json 2>/dev/null || true
+          git diff --cached --quiet || git commit -m "Volatile Alt scan $(date -u '+%Y-%m-%d %H:%M') [AUTO]"
+
+      - name: Push with retry
+        run: |
+          git clean -fd 2>/dev/null || true
+          git checkout -- . 2>/dev/null || true
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push && break
+            echo "Push attempt $i failed, retrying..."
+            sleep 5
+          done
