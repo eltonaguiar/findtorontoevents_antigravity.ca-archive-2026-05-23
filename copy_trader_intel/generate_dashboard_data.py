@@ -933,9 +933,9 @@ def main():
     # Save to alpha_engine/data/
     ALPHA_DATA.mkdir(parents=True, exist_ok=True)
 
-    with open(ALPHA_DATA / "portfolio_copytrader.json", "w", encoding="utf-8") as f:
+    with open(ALPHA_DATA / "portfolio_copytrader_dashboard.json", "w", encoding="utf-8") as f:
         json.dump(portfolio, f, indent=2)
-    print(f"[OK] Wrote portfolio_copytrader.json ({len(portfolio['portfolios'])} sources)")
+    print(f"[OK] Wrote portfolio_copytrader_dashboard.json ({len(portfolio['portfolios'])} sources)")
     for p in portfolio["portfolios"]:
         tp = p.get("their_positions", {})
         oc = p.get("our_clones", {})
