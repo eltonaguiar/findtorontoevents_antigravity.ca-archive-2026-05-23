@@ -30,7 +30,7 @@ jobs:
 
       - name: Scan unresolved failures and trigger reruns
         env:
-          GITHUB_TOKEN: ${{ secrets.GIT_PAT_CLASSIC || github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
           FAILURE_GUARD_BRANCH: main
           FAILURE_GUARD_PAGES: "6"
           FAILURE_GUARD_PER_PAGE: "100"
