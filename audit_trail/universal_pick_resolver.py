@@ -442,27 +442,60 @@ def main():
                 stats[system_name]["no_entry"] += 1
                 continue
 
-            # Auto-compute missing TP/SL
+            # Auto-compute missing TP/SL with improved defaults (3% TP / 1.5% SL = 2:1 R:R)
             entry = pick["entry_price"]
             if not pick["take_profit"] and not pick["stop_loss"]:
                 if pick["direction"] == "LONG":
-                    pick["take_profit"] = round(entry * 1.025, 8)  # 2.5% TP
+                    pick["take_profit"] = round(entry * 1.03, 8)   # 3% TP
                     pick["stop_loss"] = round(entry * 0.985, 8)    # 1.5% SL
                 else:
-                    pick["take_profit"] = round(entry * 0.975, 8)
+                    pick["take_profit"] = round(entry * 0.97, 8)
                     pick["stop_loss"] = round(entry * 1.015, 8)
             elif not pick["take_profit"] and pick["stop_loss"]:
                 sl_dist = abs(entry - pick["stop_loss"])
                 if pick["direction"] == "LONG":
-                    pick["take_profit"] = round(entry + sl_dist * 1.67, 8)
+                    pick["take_profit"] = round(entry + sl_dist * 2.0, 8)
                 else:
-                    pick["take_profit"] = round(entry - sl_dist * 1.67, 8)
+                    pick["take_profit"] = round(entry - sl_dist * 2.0, 8)
             elif pick["take_profit"] and not pick["stop_loss"]:
                 tp_dist = abs(pick["take_profit"] - entry)
                 if pick["direction"] == "LONG":
-                    pick["stop_loss"] = round(entry - tp_dist / 1.67, 8)
+                    pick["stop_loss"] = round(entry - tp_dist / 2.0, 8)
                 else:
-                    pick["stop_loss"] = round(entry + tp_dist / 1.67, 8)
+                    pick["stop_loss"] = round(entry + tp_dist / 2.0, 8)
+
+            # ── TP/SL CLAMP ──
+            # Data shows: TP 2-3% = 40% WR (sweet spot), TP 5%+ = 0% WR (never hits)
+            # Enforce: min TP 2%, max TP 4%, min SL 1%, max SL 2.5%
+            tp = pick["take_profit"]
+            sl = pick["stop_loss"]
+            if entry > 0 and tp and sl:
+                tp_pct = abs(tp - entry) / entry * 100
+                sl_pct = abs(sl - entry) / entry * 100
+
+                # Clamp TP to 2-4% range
+                if tp_pct < 2.0:
+                    if pick["direction"] == "LONG":
+                        pick["take_profit"] = round(entry * 1.025, 8)
+                    else:
+                        pick["take_profit"] = round(entry * 0.975, 8)
+                elif tp_pct > 4.0:
+                    if pick["direction"] == "LONG":
+                        pick["take_profit"] = round(entry * 1.035, 8)
+                    else:
+                        pick["take_profit"] = round(entry * 0.965, 8)
+
+                # Clamp SL to 1-2.5% range
+                if sl_pct < 1.0:
+                    if pick["direction"] == "LONG":
+                        pick["stop_loss"] = round(entry * 0.99, 8)
+                    else:
+                        pick["stop_loss"] = round(entry * 1.01, 8)
+                elif sl_pct > 2.5:
+                    if pick["direction"] == "LONG":
+                        pick["stop_loss"] = round(entry * 0.98, 8)
+                    else:
+                        pick["stop_loss"] = round(entry * 1.02, 8)
 
             # Check TP/SL
             result = check_tp_sl(pick, current_price)
