@@ -2983,6 +2983,23 @@ def main():
         except Exception as _dyn_err:
             print(f"  [DYNAMIC] Skipped: {_dyn_err}")
 
+    # Merge missed-opportunity recommendations (symbols we keep missing)
+    _missed_opp_count = 0
+    if strategy_filter in ("all", "crypto"):
+        try:
+            from missed_opportunity_analyzer import get_universe_additions
+            _missed_adds = get_universe_additions()
+            if _missed_adds:
+                _existing_mo = set(symbols)
+                for _msym in _missed_adds:
+                    if _msym not in _existing_mo:
+                        symbols.append(_msym)
+                        _missed_opp_count += 1
+                if _missed_opp_count > 0:
+                    print(f"  [MISSED-OPP] Added {_missed_opp_count} symbols from missed opportunity analyzer")
+        except Exception as _mo_err:
+            print(f"  [MISSED-OPP] Skipped: {_mo_err}")
+
     # Merge hindsight winner patterns (symbols that pump frequently)
     _hindsight_count = 0
     if strategy_filter in ("all", "crypto"):
