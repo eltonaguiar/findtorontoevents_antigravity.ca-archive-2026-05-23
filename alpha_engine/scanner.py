@@ -326,8 +326,22 @@ try:
 except ImportError:
     INSTITUTIONAL_ONCHAIN_STRATEGIES = {}
 
+# Sideways Market Strategies: grid range scalper, squeeze range fade, intraday seasonality
+# + Heikin Ashi trend filter (confidence adjuster applied post-collection)
+try:
+    from sideways_market_strategies import SIDEWAYS_MARKET_STRATEGIES, apply_ha_filter
+except ImportError:
+    SIDEWAYS_MARKET_STRATEGIES = {}
+    apply_ha_filter = None
+
+# Microstructure Momentum: VPIN spike continuation + cointegration half-life pairs
+try:
+    from microstructure_momentum import MICROSTRUCTURE_MOMENTUM_STRATEGIES
+except ImportError:
+    MICROSTRUCTURE_MOMENTUM_STRATEGIES = {}
+
 VERSION = "2.0"
-STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES) + len(DIVERGENCE_STRATEGIES) + len(GARCH_STRATEGIES) + len(COINTEGRATION_STRATEGIES) + len(CANDLESTICK_STRATEGIES) + len(HOFFMAN_STRATEGIES) + len(SESSION_STRATEGIES) + len(RANGE_BREAKOUT_STRATEGIES) + len(CNN_LITE_STRATEGIES) + len(CASCADE_CONTRARIAN_STRATEGIES) + len(HYBRID_STRATEGIES) + len(ANTIGRAVITY_STRATEGIES) + len(TOKEN_UNLOCK_EVENT_STRATEGIES) + len(FLOW_BEHAVIORAL_STRATEGIES) + len(FUNDAMENTAL_VALUATION_STRATEGIES) + len(INSTITUTIONAL_ONCHAIN_STRATEGIES)
+STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES) + len(DIVERGENCE_STRATEGIES) + len(GARCH_STRATEGIES) + len(COINTEGRATION_STRATEGIES) + len(CANDLESTICK_STRATEGIES) + len(HOFFMAN_STRATEGIES) + len(SESSION_STRATEGIES) + len(RANGE_BREAKOUT_STRATEGIES) + len(CNN_LITE_STRATEGIES) + len(CASCADE_CONTRARIAN_STRATEGIES) + len(HYBRID_STRATEGIES) + len(ANTIGRAVITY_STRATEGIES) + len(TOKEN_UNLOCK_EVENT_STRATEGIES) + len(FLOW_BEHAVIORAL_STRATEGIES) + len(FUNDAMENTAL_VALUATION_STRATEGIES) + len(INSTITUTIONAL_ONCHAIN_STRATEGIES) + len(SIDEWAYS_MARKET_STRATEGIES) + len(MICROSTRUCTURE_MOMENTUM_STRATEGIES)
 
 
 # ---------------------------------------------------------------------------
@@ -756,6 +770,13 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     "crowd_contrarian_doge":             ["ranging", "mean_reverting"],
     "crowd_contrarian_xrp":              ["ranging", "mean_reverting"],
     "btc_macro_composite":               ["trending", "ranging", "transitional"],
+
+    # =====================================================================
+    # SIDEWAYS MARKET STRATEGIES (3 + HA filter)
+    # =====================================================================
+    "grid_range_scalper":                ["ranging", "mean_reverting"],
+    "squeeze_range_fade":                ["ranging", "mean_reverting"],
+    "intraday_seasonality":              ["trending", "ranging", "transitional"],
 }
 
 # Default for strategies not explicitly mapped: universal (all regimes)
@@ -1523,6 +1544,12 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     # Institutional On-Chain: COT positioning, OI breakout, miner capitulation
     if strategy_filter in ("all", "crypto") and INSTITUTIONAL_ONCHAIN_STRATEGIES:
         strategies.update(INSTITUTIONAL_ONCHAIN_STRATEGIES)
+    # Sideways Market: grid range scalper, squeeze range fade, intraday seasonality
+    if strategy_filter in ("all", "crypto") and SIDEWAYS_MARKET_STRATEGIES:
+        strategies.update(SIDEWAYS_MARKET_STRATEGIES)
+    # Microstructure Momentum: VPIN spike continuation + cointegration half-life pairs
+    if strategy_filter in ("all", "crypto") and MICROSTRUCTURE_MOMENTUM_STRATEGIES:
+        strategies.update(MICROSTRUCTURE_MOMENTUM_STRATEGIES)
 
     # Load disabled strategies and direction restrictions from auto-tuner
     disabled = set()
@@ -1771,6 +1798,21 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
             sig["family"] = STRATEGY_FAMILIES.get(sig.get("strategy", ""), "unknown")
     except Exception as e:
         print(f"  Warning: Could not annotate signal families: {e}")
+
+    # Heikin Ashi trend filter: adjust confidence based on HA candle direction
+    # BUY + bearish HA -> -0.08 conf, BUY + bullish HA -> +0.05 conf (and inverse for SELL)
+    if apply_ha_filter is not None:
+        try:
+            ha_adjusted = 0
+            for sig in all_signals:
+                old_conf = sig.get("confidence", 0.5)
+                apply_ha_filter(sig, data)
+                if sig.get("confidence", old_conf) != old_conf:
+                    ha_adjusted += 1
+            if ha_adjusted:
+                print(f"  [heikin_ashi_filter] Adjusted confidence on {ha_adjusted}/{len(all_signals)} signals")
+        except Exception as e:
+            print(f"  [heikin_ashi_filter] skipped: {e}")
 
     # On-chain metrics from CoinMetrics + Mempool
     try:
