@@ -2,8 +2,10 @@
 """
 Copy Trader Pattern Portfolio Tracker
 Forward-tests strategies derived from PROVEN copy trader patterns (400-1200% ROI).
-These are pre-validated by real trader performance, so they bypass normal backtesting
-and use looser entry gates (MIN_SCORE=40, no blackout hours, no symbol blacklist).
+These are pre-validated by real trader performance.
+Data-driven quality filters from 884 closed trade analysis:
+MIN_SCORE=80 (65.9% WR), short filter (13.8% WR), bad hours 08-13 UTC blocked,
+RSI>70 LONG blocked (7.9% WR), volume spike >5x blocked (11% WR).
 
 Strict exits mimic copy trader discipline: 8h optimal hold, 24h hard max,
 early trailing stop activation at +1.5%.
@@ -31,7 +33,7 @@ COPY_TRADER_PICKS_FILE = os.path.join(os.path.dirname(__file__), "..", "copy_tra
 
 LEVERAGE = 1
 BASE_POSITION_SIZE = 150  # $150 base per position, $10K portfolio
-MIN_SCORE = 40  # Lower than 1x's 50 -- benefit of the doubt for pre-validated patterns
+MIN_SCORE = 80  # Data-driven: scores below 80 have ~33% WR regardless. Only 80+ has 65.9% WR.
 MAX_TOTAL_POSITIONS = 10
 MAX_PER_CORRELATION_GROUP = 3
 
@@ -41,6 +43,7 @@ CONSENSUS_SIZE_2 = 150   # 2 trader pattern matches = $150
 CONSENSUS_SIZE_3_PLUS = 200  # 3+ trader pattern matches = $200
 
 # Strict copy trader exits (mimicking their discipline)
+MIN_HOLD_HOURS = 4       # Data-driven: exits before 1h have 13.3% WR. Hold at least 4h.
 OPTIMAL_HOLD_HOURS = 8   # Between their 4-12h average -- close if profitable
 MAX_HOLD_HOURS = 24      # No multi-day holds -- strict 24h cutoff
 
@@ -372,9 +375,13 @@ def run_check():
         except Exception:
             hours_open = 999
 
-        # Check TP hit
+        # DATA-DRIVEN: Minimum hold time guard (exits < 4h have poor WR)
+        # SL hits still allowed through (capital protection), but TP/trailing/time exits delayed
+        min_hold_met = hours_open >= MIN_HOLD_HOURS
+
+        # Check TP hit (only if minimum hold time met)
         tp = pos.get("take_profit", 0)
-        if tp > 0:
+        if tp > 0 and min_hold_met:
             tp_hit = False
             if direction in ("LONG", "BUY") and current >= tp:
                 tp_hit = True
@@ -463,9 +470,9 @@ def run_check():
                 old_trail = pos.get("trailing_stop", float("inf"))
                 pos["trailing_stop"] = min(old_trail, new_trail)
 
-        # Check trailing stop hit
+        # Check trailing stop hit (only if minimum hold time met)
         trail = pos.get("trailing_stop", 0)
-        if trail > 0:
+        if trail > 0 and min_hold_met:
             trail_hit = False
             if direction in ("LONG", "BUY") and current <= trail:
                 trail_hit = True
@@ -496,7 +503,7 @@ def run_check():
         time_exit = False
         time_exit_reason = ""
 
-        # Rule 1: If profitable after 8h optimal hold, close to lock in gains
+        # Rule 1: If profitable after 8h optimal hold, close to lock in gains (min hold already met)
         if hours_open > OPTIMAL_HOLD_HOURS and pnl_pct > 0:
             time_exit = True
             time_exit_reason = "TIME_EXIT_PROFIT"
@@ -603,12 +610,41 @@ def run_check():
         if not is_accepted_strategy(strategy):
             continue
 
-        # Quality filter: score >= 40 (looser for pre-validated patterns)
+        # Quality filter: score >= 80 (data-driven: below 80 = ~33% WR)
         if score < MIN_SCORE:
             continue
 
-        # No blackout hours -- copy traders trade 24/7
-        # No symbol blacklist -- these patterns are pre-validated
+        # DATA-DRIVEN FILTER: Short direction — shorts have 13.8% WR, -9.19% avg PnL
+        direction_raw = str(pick.get("direction", pick.get("signal_type", "LONG"))).upper()
+        if direction_raw in ("SHORT", "SELL") and score < 90:
+            print(f"  [QUALITY] Skipping {sym} SHORT: score {score:.0f} < 90 (shorts need exceptional scores, 13.8% WR overall)")
+            continue
+
+        # DATA-DRIVEN FILTER: Bad hours — 08:00-13:00 UTC has 9-19% WR
+        current_hour = now.hour
+        BAD_HOURS = {8, 9, 10, 11, 12, 13}
+        GOOD_HOURS = {23, 7}  # 60-74% WR
+        if current_hour in BAD_HOURS:
+            print(f"  [QUALITY] Skipping {sym}: current hour {current_hour:02d}:00 UTC is in bad hours (9-19% WR)")
+            continue
+
+        # DATA-DRIVEN FILTER: RSI > 70 for LONG entries — 7.9% WR
+        enrichment = pick.get("enrichment", {})
+        rsi_data = enrichment.get("rsi", {})
+        rsi = rsi_data.get("rsi_14_1h", None)
+        if rsi is not None and direction_raw in ("LONG", "BUY") and rsi > 70:
+            print(f"  [QUALITY] Skipping {sym} LONG: RSI {rsi:.1f} > 70 (7.9% WR for overbought entries)")
+            continue
+
+        # DATA-DRIVEN FILTER: Volume spike > 5x — extreme spikes predict losses (11% WR)
+        vol_ratio = enrichment.get("volume_ratio", enrichment.get("vol_ratio", None))
+        if vol_ratio is not None and float(vol_ratio) > 5.0:
+            print(f"  [QUALITY] Skipping {sym}: volume spike {float(vol_ratio):.1f}x > 5x (11% WR for extreme spikes)")
+            continue
+
+        # Boost logging for good hours
+        if current_hour in GOOD_HOURS:
+            print(f"  [QUALITY] Good entry hour {current_hour:02d}:00 UTC (60-74% WR) for {sym}")
 
         # Correlation group limit: max 3 per group
         skip_corr = False
