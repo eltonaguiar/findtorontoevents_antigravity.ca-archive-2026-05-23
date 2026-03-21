@@ -543,9 +543,15 @@ a:hover { text-decoration: underline; }
   <button id="btn-best-fresh" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Best available picks — highest score, recent, good confidence">🔥 Best Picks</button>
   <button id="btn-proven-picks" style="background:linear-gradient(135deg,#22c55e,#059669);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Show only picks from PROVEN systems (battleground, alpha_engine, luxalgo, etc.) sorted by score">★ Proven Only</button>
   <button id="btn-strong-picks" style="background:linear-gradient(135deg,#4caf50,#22d3ee);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Currently profitable picks moving toward target">⚡ In Profit</button>
-  <button id="btn-score-gate" style="background:linear-gradient(135deg,#a78bfa,#7c3aed);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="SCORE GATE: Hide picks below Score 24 (decision tree: Score>24 = WIN). Trained on 1,908 trades.">🎯 Score Gate (24+)</button>
-  <button id="btn-trade-worthy" style="background:linear-gradient(135deg,#f59e0b,#d97706);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="TRADE ENTRY: Score ≥ 30, confidence ≥ 0.50, crypto only. Calibrated for current bearish regime.">📈 Trade Entry (30+)</button>
-  <button id="btn-leverage-worthy" style="background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="LEVERAGE ENTRY: Score ≥ 50, confidence ≥ 0.65, crypto only. High-conviction for leveraged positions.">⚡ Leverage Entry (50+)</button>
+  <select id="f-score-tier" style="background:linear-gradient(135deg,#1e1e3f,#12122a);color:#e0e0e0;border:1px solid #a78bfa;border-radius:6px;padding:6px 12px;font-weight:700;font-size:12px;cursor:pointer;margin-left:4px;min-width:240px;" title="Score-based pick filter — tiers backed by real performance data from 2,529 closed trades">
+    <option value="">All Scores (no filter)</option>
+    <option value="noise">🚫 Below 30 — Do Not Trade (19-35% WR)</option>
+    <option value="paper">📋 30-49 — Paper Trade Zone (35% WR, -0.65% avg)</option>
+    <option value="trade" selected>💰 50+ — Trade Entry 1x (53% WR)</option>
+    <option value="conviction">⚡ 70+ — High Conviction 2x Max (82% WR)</option>
+  </select>
+  <span id="score-tier-leverage-label" style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:4px;font-size:11px;font-weight:600;margin-left:4px;background:rgba(34,197,94,0.15);color:#22c55e;border:1px solid rgba(34,197,94,0.3);">💰 1x — No Leverage</span>
+
   <button id="btn-export-excel" style="background:linear-gradient(135deg,#217346,#33a852);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Export filtered active picks to CSV (opens in Excel)">📊 Export Active (CSV)</button>
   <button id="btn-export-closed" style="background:linear-gradient(135deg,#4a2176,#7c3aed);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Export filtered closed/resolved picks to CSV">📋 Export Closed (CSV)</button>
   <button id="btn-clear-filters" style="background:var(--card);color:var(--text-dim);border:1px solid var(--border);border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:4px;">Clear All</button>
@@ -1822,6 +1828,12 @@ function renderSummary() {
     activePicks = activePicks.filter(p => (p.score || 0) >= 24);
     closedPicks = closedPicks.filter(p => (p.score || 0) >= 24);
   }
+  // Apply score tier dropdown filter to summary stats
+  const summaryScoreTier = (el('f-score-tier') || {}).value || '';
+  if (summaryScoreTier === 'noise') { activePicks = activePicks.filter(p => (p.score || 0) < 30); closedPicks = closedPicks.filter(p => (p.score || 0) < 30); }
+  else if (summaryScoreTier === 'paper') { activePicks = activePicks.filter(p => { const s=p.score||0; return s>=30&&s<50; }); closedPicks = closedPicks.filter(p => { const s=p.score||0; return s>=30&&s<50; }); }
+  else if (summaryScoreTier === 'trade') { activePicks = activePicks.filter(p => (p.score || 0) >= 50); closedPicks = closedPicks.filter(p => (p.score || 0) >= 50); }
+  else if (summaryScoreTier === 'conviction') { activePicks = activePicks.filter(p => (p.score || 0) >= 70); closedPicks = closedPicks.filter(p => (p.score || 0) >= 70); }
 
   // Compute filtered stats
   const totalActive = activePicks.length;
@@ -1892,7 +1904,7 @@ function renderSummary() {
     { label: 'Active Picks', value: totalActive, tip: cardTips.active,
       sub: `<span style="color:var(--green);cursor:help" title="${provenBreakdownHtml.replace(/"/g,'&quot;')}">${provenPicks} proven</span> · <span style="color:var(--yellow)">${probationPicks} sandbox</span>` },
     { label: 'Closed Picks', value: hasFilters ? totalClosed : (s.total_closed_picks || 0), tip: cardTips.closed },
-    { label: 'Win Rate', value: fmt(displayWinRate) + '%', cls: displayWinRate >= 50 ? 'positive' : 'negative', tip: cardTips.winRate },
+    { label: 'Win Rate', value: fmt(displayWinRate) + '%', cls: displayWinRate >= 50 ? 'positive' : 'negative', tip: cardTips.winRate + ' — Click for drill-down by system, month, and score tier.', clickable: true, clickFn: 'showWrDrillDown' },
     { label: 'Total PnL', value: fmtPct(displayPnl), cls: displayPnl >= 0 ? 'positive' : 'negative', tip: cardTips.totalPnl },
     { label: 'Profit Factor', value: displayPF === Infinity ? '∞' : displayPF != null ? fmt(displayPF, 2) : '\u2014', cls: displayPF >= 1.0 ? 'positive' : 'negative', tip: cardTips.profitFactor },
     { label: 'Expectancy', value: displayExpectancy != null ? (displayExpectancy >= 0 ? '+' : '') + fmt(displayExpectancy, 2) + '%' : '\u2014', cls: displayExpectancy >= 0 ? 'positive' : 'negative', tip: cardTips.expectancy },
@@ -1988,8 +2000,8 @@ function renderSummary() {
   }
 
   el('summary-cards').innerHTML = cards.map(c =>
-    `<div class="stat-card">
-      <div class="label">${c.label}</div>
+    `<div class="stat-card" ${c.clickFn ? 'onclick="'+c.clickFn+'()" style="cursor:pointer;border:1px solid rgba(34,211,238,0.3);transition:all 0.2s" onmouseover="this.style.borderColor=\'var(--cyan)\';this.style.boxShadow=\'0 0 12px rgba(34,211,238,0.2)\'" onmouseout="this.style.borderColor=\'rgba(34,211,238,0.3)\';this.style.boxShadow=\'none\'"' : ''}>
+      <div class="label">${c.label}${c.clickFn ? ' <span style="font-size:10px;opacity:0.6">🔍</span>' : ''}</div>
       <div class="value ${c.cls||''}">${c.value}</div>
       ${c.sub ? '<div class="sub-detail">' + c.sub + '</div>' : ''}
       ${c.tip ? '<div class="card-tip">' + c.tip + '</div>' : ''}
@@ -3374,28 +3386,20 @@ function renderPicks() {
       return t.tier === 'PROVEN' || t.tier === 'RELIABLE';
     });
   }
-  // Score Gate filter (v98.2): hide picks below Score 24
-  // Decision tree trained on 1,908 trades: Score>24 = WIN (AUC 0.93)
+  // Score Tier dropdown filter (v99.1): data-backed categories from 2,529 closed trades audit
+  const scoreTier = (el('f-score-tier') || {}).value || '';
+  if (scoreTier === 'noise') {
+    activePicks = activePicks.filter(p => (p.score || 0) < 30);
+  } else if (scoreTier === 'paper') {
+    activePicks = activePicks.filter(p => { const s = p.score || 0; return s >= 30 && s < 50; });
+  } else if (scoreTier === 'trade') {
+    activePicks = activePicks.filter(p => (p.score || 0) >= 50);
+  } else if (scoreTier === 'conviction') {
+    activePicks = activePicks.filter(p => (p.score || 0) >= 70);
+  }
+  // Legacy compat: score gate filter still used by some preset buttons
   if (window._scoreGateFilter) {
     activePicks = activePicks.filter(p => (p.score || 0) >= 24);
-  }
-  // Trade Entry filter: Score >= 30, conf >= 0.5, crypto (further loosened for bearish regime)
-  if (window._tradeWorthyFilter) {
-    activePicks = activePicks.filter(p => {
-      const s = p.score || 0;
-      const c = p.confidence || 0;
-      const ac = (p.asset_class || '').toUpperCase();
-      return s >= 30 && c >= 0.5 && ac === 'CRYPTO';
-    });
-  }
-  // Leverage Entry filter: Score >= 50, conf >= 0.65, crypto only
-  if (window._leverageWorthyFilter) {
-    activePicks = activePicks.filter(p => {
-      const s = p.score || 0;
-      const c = p.confidence || 0;
-      const ac = (p.asset_class || '').toUpperCase();
-      return s >= 50 && c >= 0.65 && ac === 'CRYPTO';
-    });
   }
   // Auto-hide rapid_fire picks with score < 10 (v98.2: 212 picks avg score 8, pure noise)
   activePicks = activePicks.filter(p => {
@@ -4872,73 +4876,137 @@ el('btn-proven-picks').addEventListener('click', () => {
 // ── TP HIT toggle — show/hide picks that already hit take profit ──
 window._showTpHitPicks = false;
 
-// ── Score Gate preset — hide noise below Score 24 (decision tree: Score>24 = WIN) ──
+// ── Score Tier dropdown (v99.1): replaces 3 separate score buttons with data-backed tiers ──
 window._scoreGateFilter = false;
-el('btn-score-gate').addEventListener('click', () => {
-  window._scoreGateFilter = !window._scoreGateFilter;
-  const btn = el('btn-score-gate');
-  if (window._scoreGateFilter) {
-    btn.style.background = 'linear-gradient(135deg,#22c55e,#059669)';
-    btn.textContent = '🎯 Score Gate ON (24+)';
-  } else {
-    btn.style.background = 'linear-gradient(135deg,#a78bfa,#7c3aed)';
-    btn.textContent = '🎯 Score Gate (24+)';
-  }
-  renderSummary();
-  renderPicks();
-});
-
-// ── Trade Entry filter — Score >= 30, conf >= 0.50, crypto (loosened for bearish regime) ──
 window._tradeWorthyFilter = false;
 window._leverageWorthyFilter = false;
-el('btn-trade-worthy').addEventListener('click', () => {
-  window._tradeWorthyFilter = !window._tradeWorthyFilter;
-  window._leverageWorthyFilter = false;
-  const btn = el('btn-trade-worthy');
-  const btn2 = el('btn-leverage-worthy');
-  if (window._tradeWorthyFilter) {
-    btn.style.background = 'linear-gradient(135deg,#22c55e,#059669)';
-    btn.textContent = '📈 Trade Entry ON';
-    el('f-sort').value = 'score_desc';
-    el('f-asset').value = 'CRYPTO';
+
+// Score tier dropdown change handler
+el('f-score-tier').addEventListener('change', () => {
+  const tier = el('f-score-tier').value;
+  const leverageLabel = el('score-tier-leverage-label');
+  // Update leverage guidance label
+  if (tier === 'conviction') {
+    leverageLabel.innerHTML = '⚡ 2x Max — Kelly: 0.69';
+    leverageLabel.style.background = 'rgba(239,68,68,0.15)';
+    leverageLabel.style.color = '#f87171';
+    leverageLabel.style.borderColor = 'rgba(239,68,68,0.3)';
+  } else if (tier === 'trade') {
+    leverageLabel.innerHTML = '💰 1x — No Leverage';
+    leverageLabel.style.background = 'rgba(34,197,94,0.15)';
+    leverageLabel.style.color = '#22c55e';
+    leverageLabel.style.borderColor = 'rgba(34,197,94,0.3)';
+  } else if (tier === 'paper') {
+    leverageLabel.innerHTML = '📋 Paper Only — 35% WR';
+    leverageLabel.style.background = 'rgba(245,158,11,0.15)';
+    leverageLabel.style.color = '#f59e0b';
+    leverageLabel.style.borderColor = 'rgba(245,158,11,0.3)';
+  } else if (tier === 'noise') {
+    leverageLabel.innerHTML = '🚫 Do Not Trade — 19% WR';
+    leverageLabel.style.background = 'rgba(239,68,68,0.15)';
+    leverageLabel.style.color = '#ef4444';
+    leverageLabel.style.borderColor = 'rgba(239,68,68,0.3)';
   } else {
-    btn.style.background = 'linear-gradient(135deg,#f59e0b,#d97706)';
-    btn.textContent = '📈 Trade Entry (30+)';
+    leverageLabel.innerHTML = '📊 All Scores — No Filter';
+    leverageLabel.style.background = 'rgba(167,139,250,0.15)';
+    leverageLabel.style.color = '#a78bfa';
+    leverageLabel.style.borderColor = 'rgba(167,139,250,0.3)';
   }
-  btn2.style.background = 'linear-gradient(135deg,#ef4444,#dc2626)';
-  btn2.textContent = '⚡ Leverage Entry (50+)';
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-  document.querySelector('[data-tab="active"]').classList.add('active');
-  el('tab-active').classList.add('active');
+  // Switch to Active Picks tab when filtering
+  if (tier) {
+    el('f-sort').value = 'score_desc';
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    document.querySelector('[data-tab="active"]').classList.add('active');
+    el('tab-active').classList.add('active');
+  }
   renderSummary();
   renderPicks();
 });
 
-// ── Leverage Entry filter — Score >= 50, conf >= 0.65, crypto only ──
-el('btn-leverage-worthy').addEventListener('click', () => {
-  window._leverageWorthyFilter = !window._leverageWorthyFilter;
-  window._tradeWorthyFilter = false;
-  const btn = el('btn-leverage-worthy');
-  const btn2 = el('btn-trade-worthy');
-  if (window._leverageWorthyFilter) {
-    btn.style.background = 'linear-gradient(135deg,#22c55e,#059669)';
-    btn.textContent = '⚡ Leverage Entry ON';
-    el('f-sort').value = 'score_desc';
-    el('f-asset').value = 'CRYPTO';
-  } else {
-    btn.style.background = 'linear-gradient(135deg,#ef4444,#dc2626)';
-    btn.textContent = '⚡ Leverage Entry (50+)';
-  }
-  btn2.style.background = 'linear-gradient(135deg,#f59e0b,#d97706)';
-  btn2.textContent = '📈 Trade Entry (30+)';
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-  document.querySelector('[data-tab="active"]').classList.add('active');
-  el('tab-active').classList.add('active');
-  renderSummary();
-  renderPicks();
-});
+// ── WR Drill-Down Modal ──
+window.showWrDrillDown = function() {
+  const closed = (D.picks||{}).recent_closed || [];
+  if (!closed.length) return;
+  // Build WR by system
+  const sysCounts = {};
+  closed.forEach(p => {
+    const sys = p.source_system || 'unknown';
+    if (!sysCounts[sys]) sysCounts[sys] = {wins:0,total:0,pnl:0};
+    sysCounts[sys].total++;
+    const pnl = parseFloat(p.pnl_pct||0);
+    sysCounts[sys].pnl += pnl;
+    if (pnl > 0) sysCounts[sys].wins++;
+  });
+  // Build WR by month
+  const monthCounts = {};
+  closed.forEach(p => {
+    const ts = p.timestamp || '';
+    if (!ts) return;
+    const month = ts.substring(0,7);
+    if (!monthCounts[month]) monthCounts[month] = {wins:0,total:0,pnl:0};
+    monthCounts[month].total++;
+    const pnl = parseFloat(p.pnl_pct||0);
+    monthCounts[month].pnl += pnl;
+    if (pnl > 0) monthCounts[month].wins++;
+  });
+  // Build WR by score tier
+  const tierDefs = [{label:'< 25 (noise)',lo:0,hi:25},{label:'25-29',lo:25,hi:30},{label:'30-49 (trade)',lo:30,hi:50},{label:'50-69 (strong)',lo:50,hi:70},{label:'70+ (conviction)',lo:70,hi:999}];
+  const tierCounts = tierDefs.map(t=>({...t,wins:0,total:0,pnl:0}));
+  closed.forEach(p => {
+    const s = parseFloat(p.score||0);
+    const pnl = parseFloat(p.pnl_pct||0);
+    tierCounts.forEach(t => { if (s >= t.lo && s < t.hi) { t.total++; t.pnl += pnl; if (pnl > 0) t.wins++; } });
+  });
+  // Sort systems by trade count
+  const sysArr = Object.entries(sysCounts).sort((a,b) => b[1].total - a[1].total).slice(0,25);
+  let sysHtml = '<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th style="text-align:left;padding:6px;border-bottom:2px solid var(--border)">System</th><th style="text-align:right;padding:6px;border-bottom:2px solid var(--border)">Trades</th><th style="text-align:right;padding:6px;border-bottom:2px solid var(--border)">WR</th><th style="text-align:right;padding:6px;border-bottom:2px solid var(--border)">Sum PnL</th></tr></thead><tbody>';
+  sysArr.forEach(([sys,d]) => {
+    const wr = d.total > 0 ? (d.wins/d.total*100).toFixed(0) : 0;
+    const wrColor = wr >= 60 ? '#22c55e' : wr >= 50 ? '#fbbf24' : '#ef4444';
+    const pnlColor = d.pnl >= 0 ? '#22c55e' : '#ef4444';
+    sysHtml += `<tr style="border-bottom:1px solid var(--border)"><td style="padding:5px;color:var(--text)">${sys.replace(/_/g,' ')}</td><td style="text-align:right;padding:5px">${d.total}</td><td style="text-align:right;padding:5px;color:${wrColor};font-weight:700">${wr}%</td><td style="text-align:right;padding:5px;color:${pnlColor}">${d.pnl>=0?'+':''}${d.pnl.toFixed(1)}%</td></tr>`;
+  });
+  sysHtml += '</tbody></table>';
+  // Month table
+  let monthHtml = '<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th style="text-align:left;padding:6px;border-bottom:2px solid var(--border)">Month</th><th style="text-align:right;padding:6px;border-bottom:2px solid var(--border)">Trades</th><th style="text-align:right;padding:6px;border-bottom:2px solid var(--border)">WR</th><th style="text-align:right;padding:6px;border-bottom:2px solid var(--border)">Sum PnL</th></tr></thead><tbody>';
+  Object.keys(monthCounts).sort().forEach(m => {
+    const d = monthCounts[m];
+    const wr = d.total > 0 ? (d.wins/d.total*100).toFixed(0) : 0;
+    const wrColor = wr >= 60 ? '#22c55e' : wr >= 50 ? '#fbbf24' : '#ef4444';
+    const pnlColor = d.pnl >= 0 ? '#22c55e' : '#ef4444';
+    monthHtml += `<tr style="border-bottom:1px solid var(--border)"><td style="padding:5px;color:var(--text)">${m}</td><td style="text-align:right;padding:5px">${d.total}</td><td style="text-align:right;padding:5px;color:${wrColor};font-weight:700">${wr}%</td><td style="text-align:right;padding:5px;color:${pnlColor}">${d.pnl>=0?'+':''}${d.pnl.toFixed(1)}%</td></tr>`;
+  });
+  monthHtml += '</tbody></table>';
+  // Tier table
+  let tierHtml = '<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th style="text-align:left;padding:6px;border-bottom:2px solid var(--border)">Score Tier</th><th style="text-align:right;padding:6px;border-bottom:2px solid var(--border)">Trades</th><th style="text-align:right;padding:6px;border-bottom:2px solid var(--border)">WR</th><th style="text-align:right;padding:6px;border-bottom:2px solid var(--border)">Sum PnL</th><th style="text-align:right;padding:6px;border-bottom:2px solid var(--border)">Leverage</th></tr></thead><tbody>';
+  tierCounts.forEach(t => {
+    if (t.total === 0) return;
+    const wr = (t.wins/t.total*100).toFixed(0);
+    const wrColor = wr >= 60 ? '#22c55e' : wr >= 50 ? '#fbbf24' : '#ef4444';
+    const pnlColor = t.pnl >= 0 ? '#22c55e' : '#ef4444';
+    const lev = t.lo >= 70 ? '2x max' : t.lo >= 50 ? '1x only' : t.lo >= 30 ? 'Paper only' : 'Do not trade';
+    tierHtml += `<tr style="border-bottom:1px solid var(--border)"><td style="padding:5px;color:var(--text)">${t.label}</td><td style="text-align:right;padding:5px">${t.total}</td><td style="text-align:right;padding:5px;color:${wrColor};font-weight:700">${wr}%</td><td style="text-align:right;padding:5px;color:${pnlColor}">${t.pnl>=0?'+':''}${t.pnl.toFixed(1)}%</td><td style="text-align:right;padding:5px;font-weight:600">${lev}</td></tr>`;
+  });
+  tierHtml += '</tbody></table>';
+  // Build modal
+  const modal = document.createElement('div');
+  modal.className = 'trade-modal-overlay active';
+  modal.innerHTML = `<div class="trade-modal" style="max-width:900px">
+    <button class="trade-modal-close" onclick="this.closest('.trade-modal-overlay').remove()">&times;</button>
+    <h3 style="color:var(--cyan)">📊 Win Rate Drill-Down</h3>
+    <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap">
+      <button onclick="document.querySelectorAll('.wr-tab-content').forEach(e=>e.style.display='none');document.getElementById('wr-tab-system').style.display='block';this.parentElement.querySelectorAll('button').forEach(b=>b.style.opacity='0.5');this.style.opacity='1'" style="padding:6px 14px;background:var(--card);border:1px solid var(--cyan);color:var(--cyan);border-radius:6px;cursor:pointer;font-weight:700;font-size:12px;opacity:1">By System</button>
+      <button onclick="document.querySelectorAll('.wr-tab-content').forEach(e=>e.style.display='none');document.getElementById('wr-tab-month').style.display='block';this.parentElement.querySelectorAll('button').forEach(b=>b.style.opacity='0.5');this.style.opacity='1'" style="padding:6px 14px;background:var(--card);border:1px solid var(--purple);color:var(--purple);border-radius:6px;cursor:pointer;font-weight:700;font-size:12px;opacity:0.5">By Month</button>
+      <button onclick="document.querySelectorAll('.wr-tab-content').forEach(e=>e.style.display='none');document.getElementById('wr-tab-tier').style.display='block';this.parentElement.querySelectorAll('button').forEach(b=>b.style.opacity='0.5');this.style.opacity='1'" style="padding:6px 14px;background:var(--card);border:1px solid var(--yellow);color:var(--yellow);border-radius:6px;cursor:pointer;font-weight:700;font-size:12px;opacity:0.5">By Score Tier</button>
+    </div>
+    <div id="wr-tab-system" class="wr-tab-content" style="max-height:50vh;overflow-y:auto">${sysHtml}</div>
+    <div id="wr-tab-month" class="wr-tab-content" style="display:none;max-height:50vh;overflow-y:auto">${monthHtml}</div>
+    <div id="wr-tab-tier" class="wr-tab-content" style="display:none;max-height:50vh;overflow-y:auto">${tierHtml}</div>
+  </div>`;
+  modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
+  document.body.appendChild(modal);
+};
 
 // ── Clear All filters ──
 el('btn-clear-filters').addEventListener('click', () => {
@@ -4947,12 +5015,12 @@ el('btn-clear-filters').addEventListener('click', () => {
   window._showTpHitPicks = false;
   window._tradeWorthyFilter = false;
   window._leverageWorthyFilter = false;
-  el('btn-score-gate').style.background = 'linear-gradient(135deg,#a78bfa,#7c3aed)';
-  el('btn-score-gate').textContent = '🎯 Score Gate (24+)';
-  el('btn-trade-worthy').style.background = 'linear-gradient(135deg,#f59e0b,#d97706)';
-  el('btn-trade-worthy').textContent = '📈 Trade Entry (30+)';
-  el('btn-leverage-worthy').style.background = 'linear-gradient(135deg,#ef4444,#dc2626)';
-  el('btn-leverage-worthy').textContent = '⚡ Leverage Entry (50+)';
+  el('f-score-tier').value = '';
+  const leverageLabel = el('score-tier-leverage-label');
+  leverageLabel.innerHTML = '📊 All Scores — No Filter';
+  leverageLabel.style.background = 'rgba(167,139,250,0.15)';
+  leverageLabel.style.color = '#a78bfa';
+  leverageLabel.style.borderColor = 'rgba(167,139,250,0.3)';
   ['f-asset','f-system','f-status','f-dir','f-pnl','f-conf','f-age','f-tp-rem','f-sort','f-conflicts','f-timeframe'].forEach(id => {
     el(id).value = '';
   });
