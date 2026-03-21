@@ -642,6 +642,33 @@ def run_check():
             print(f"  [QUALITY] Skipping {sym}: volume spike {float(vol_ratio):.1f}x > 5x (11% WR for extreme spikes)")
             continue
 
+        # Pump guard — block pumped tokens
+        try:
+            from alpha_engine.pump_guard import calculate_pump_risk
+            pump_risk = calculate_pump_risk(sym, 0, 1.0)  # basic check
+            if pump_risk > 0.7:
+                print(f"  [PUMP GUARD] Blocking {sym} — pump risk {pump_risk:.2f}")
+                continue
+            elif pump_risk > 0.5:
+                print(f"  [PUMP GUARD] Warning on {sym} — pump risk {pump_risk:.2f}, reducing size")
+                _pump_size_penalty = 0.5  # applied later at position sizing
+            else:
+                _pump_size_penalty = 1.0
+        except Exception:
+            _pump_size_penalty = 1.0
+
+        # Strategy-pair affinity check
+        try:
+            from alpha_engine.strategy_pair_affinity import get_affinity
+            affinity = get_affinity(strategy, sym)
+            if affinity is not None and affinity < 0.2:
+                print(f"  [AFFINITY] Skipping {sym} — affinity {affinity:.2f} too low for {strategy}")
+                continue
+            if affinity and affinity > 0.7:
+                print(f"  [AFFINITY] HIGH affinity {affinity:.2f} for {sym} + {strategy}")
+        except Exception:
+            pass
+
         # Boost logging for good hours
         if current_hour in GOOD_HOURS:
             print(f"  [QUALITY] Good entry hour {current_hour:02d}:00 UTC (60-74% WR) for {sym}")
@@ -744,6 +771,35 @@ def run_check():
             ml_prob = score / 100.0
             conformal_mult = conformal.size_multiplier(ml_prob)
             position_size = round(position_size * conformal_mult, 2)
+
+        # Apply pump guard size penalty
+        if _pump_size_penalty < 1.0:
+            position_size = round(position_size * _pump_size_penalty, 2)
+            print(f"    [PUMP GUARD] Reduced size to ${position_size} (penalty {_pump_size_penalty:.2f}x)")
+
+        # Dynamic sizing from price regression ML
+        try:
+            from alpha_engine.price_regression import predict_pnl
+            prediction = predict_pnl(pick)
+            if prediction:
+                pred_mult = prediction.get('position_size_multiplier', 1.0)
+                position_size = round(position_size * pred_mult, 2)
+                # Also use recommended TP/SL if available
+                rec_tp = prediction.get('recommended_tp_pct')
+                rec_sl = prediction.get('recommended_sl_pct')
+                if rec_tp and rec_tp > 0:
+                    if direction in ("LONG", "BUY"):
+                        tp = round(entry * (1 + rec_tp/100), 8)
+                    else:
+                        tp = round(entry * (1 - rec_tp/100), 8)
+                if rec_sl and rec_sl > 0:
+                    if direction in ("LONG", "BUY"):
+                        sl = round(entry * (1 - rec_sl/100), 8)
+                    else:
+                        sl = round(entry * (1 + rec_sl/100), 8)
+                print(f"    [ML-SIZING] pred_pnl={prediction.get('predicted_pnl_pct',0):+.2f}% mult={pred_mult:.2f}x tp={rec_tp}% sl={rec_sl}%")
+        except Exception:
+            pass  # Non-fatal
 
         # Apply anti-martingale sizing
         am_mult = get_anti_martingale_multiplier(portfolio.get("closed_positions", []))
