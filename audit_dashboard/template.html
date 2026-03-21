@@ -1084,7 +1084,18 @@ const PRICE_APIS = [
         NEAR:'near',HBAR:'hedera-hashgraph',OP:'optimism',MATIC:'matic-network',
         TRX:'tron',MANA:'decentraland',SHIB:'shiba-inu',BONK:'bonk',FLOKI:'floki',
         RENDER:'render-token',FET:'fetch-ai',UNI:'uniswap',AAVE:'aave',ARB:'arbitrum',
-        SUI:'sui',APT:'aptos',SEI:'sei-network',PEPE:'pepe',WIF:'dogwifcoin'};
+        SUI:'sui',APT:'aptos',SEI:'sei-network',PEPE:'pepe',WIF:'dogwifcoin',
+        TON:'the-open-network',INJ:'injective-protocol',KAS:'kaspa',HYPE:'hyperliquid',
+        IP:'story-protocol',TAO:'bittensor',STX:'blockstack',RUNE:'thorchain',
+        PENDL:'pendle',TIA:'celestia',GRASS:'grass',GOAT:'goatseus-maximus',
+        MOODENG:'moo-deng',POPCAT:'popcat',BRETT:'based-brett',FARTCOIN:'fartcoin',
+        ZETA:'zetachain',MON:'monprotocol',MNT:'mantle',DYDX:'dydx',BERA:'berachain',
+        INIT:'initia',XMR:'monero',LIT:'litentry',MERL:'merlin-chain',
+        VINE:'vine',MAVIA:'heroes-of-mavia',MORPHO:'morpho',PROMPT:'wayfinder',
+        ZORA:'zora',MEGA:'megaeth',STABLE:'stable-protocol',MELANIA:'melania-meme',
+        GRIFFIN:'griffain',ZEREBRO:'zerebro',CHILLGUY:'just-a-chill-guy',
+        AERO:'aerodrome-finance',CC:'lumi-credits',SKR:'sekiro',BRETT:'based-brett',
+        VVV:'venice-token',DOOD:'doodles-official',PURR:'purr',KASUSDT:'kaspa'};
       const bases = [...new Set(symbols.map(s => s.replace(/USDT$|USD$/,'')))];
       const ids = bases.map(b => idMap[b] || b.toLowerCase()).filter(Boolean).join(',');
       if (!ids) return {};
@@ -3716,13 +3727,14 @@ function renderPicks() {
     // exists for legacy pages that lack build-time scoring, but it should not
     // overwrite already-validated copy trader scores from the payload.
     const hasServerScore = Number.isFinite(Number(p.score));
-    const result = hasServerScore ? { score: Number(p.score), breakdown: p._scoreBreakdown || {} } : computeScore(p);
+    // Always compute browser-side score for breakdown, even when using server score
+    const computed = computeScore(p);
+    const result = hasServerScore ? { score: Number(p.score), breakdown: computed.breakdown } : computed;
     if (!hasServerScore) {
       p.score = result.score;
     }
-    if (!p._scoreBreakdown) {
-      p._scoreBreakdown = result.breakdown;
-    }
+    // Always set breakdown from computed (browser-side) so tooltip shows components
+    p._scoreBreakdown = computed.breakdown;
     // System performance score (0-100)
     p.system_score = computeSystemScore(p);
     // Strategy performance score from breakdown (0-100)
