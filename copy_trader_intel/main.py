@@ -767,6 +767,15 @@ def main():
     except Exception as e:
         print(f"  [WARN] Dashboard data generation failed: {e}")
 
+    # Trusted trader performance tracking + insights
+    try:
+        from trusted_trader_tracker import run as run_trusted_tracker
+        run_trusted_tracker()
+    except Exception as e:
+        print(f"  [WARN] Trusted trader tracker failed: {e}")
+        import traceback
+        traceback.print_exc()
+
     # Merge copy trader picks into alpha engine active_picks.json
     try:
         ae_file = Path(__file__).parent.parent / "alpha_engine" / "data" / "active_picks.json"
