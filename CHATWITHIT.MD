@@ -154,13 +154,37 @@ Hyperliquid info:        POST https://api.hyperliquid.xyz/info
 
 ---
 
+---
+
+## Multi-Asset & CTA Integration into findtorontoevents.ca/audit — 2026-03-21
+
+### Current State: 168 picks across 5 asset classes flowing to audit dashboard
+
+| Category | Picks | Source | Status |
+|----------|-------|--------|--------|
+| Crypto | 66 | HL, OKX, Bitget, Bybit, Alpha Engine | ACTIVE |
+| Equity | 46 | Yahoo analysts, RSI-2, smart money, TSMOM | NEW - integrated |
+| Commodity | 33 | CFTC COT (real), seasonal, TSMOM, momentum | NEW - integrated |
+| Forex | 19 | Carry, RSI-2, IG contrarian, TSMOM, FX multi-factor | NEW - integrated |
+| Bond | 4 | TSMOM, cross-asset signals | NEW - integrated |
+
+Quality: 73.5% pass rate, avg confidence 0.706, avg R:R 2.81. 27 flagged (wide TP on commodities/stocks).
+
+### New Files Created
+
+`multi_asset_bridge.py`, `pick_quality_monitor.py`, `multi_asset_copytrader_scraper.py` (v3.1, 18 strategies), `cta_strategy_replicator.py` (6 CTA strategies, Sharpe 0.95-1.84), `multi_asset_backtester.py`, `variation_portfolio_builder.py`, `multi_asset_scorer.py`, `commodities_strategies.py` (8 strategies), `multi_asset_copytrader.spec.ts` (68 tests), 6 research JSON reports, multi-asset-scanner.yml (v2 workflow)
+
+### Reverse-Engineered Strategies Live
+
+TSMOM Blend (Sharpe 1.31), Cross-Asset TSMOM (1.84), FX Multi-Factor (0.95), Donchian 55-day, Commodity Momentum+Term (0.96), CFTC COT Commercial, Bollinger Breakout (87.5% WR), Yahoo Analyst Consensus
+
+---
+
 ### Previous Notes Preserved
 
-- `copy_trader_intel/data/unified_trader_research.json` was stale (`total_raw: 5`). The new scrapers write fresh output to separate files (`data/zulutrade_picks.json`, `data/etoro_picks.json`, `data/myfxbook_picks.json`) then consolidate into `data/active_picks.json` via `main.py`.
-- `alpha_engine/data/portfolio_copytrader.json` had invalid JSON with merge markers — separate issue.
-- Existing source families: Bitget (`bitget_copy_*`), BingX (`bingx_copy_*`), HL copy/clone variants (`copy_hl_*`, `clone_hl_*`).
-- MQL5 crawler scaffold exists at `tmp/mql5_forex_signal_crawler.py` but hits anti-bot blocks during live crawl.
-- Earlier note: Bitget copy trading was already identified as a live source family worth deeper collection.
+- `copy_trader_intel/data/unified_trader_research.json` was stale (`total_raw: 5`).
+- Existing source families: Bitget, BingX, HL copy/clone variants.
+- MQL5 crawler scaffold at `tmp/mql5_forex_signal_crawler.py` hits anti-bot blocks.
 
 ---
 
