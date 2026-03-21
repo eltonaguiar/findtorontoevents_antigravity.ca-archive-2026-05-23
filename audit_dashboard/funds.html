@@ -327,6 +327,7 @@ a:hover { text-decoration:underline; }
       <span class="badge" style="background:rgba(168,85,247,0.2);color:#a855f7;margin-left:10px;font-size:11px;vertical-align:middle;" data-tip="Reverse-engineered from verified top traders with 400-1200% ROI. Portfolios scraped from Hyperliquid on-chain, OKX Elite, and Bybit Masters leaderboards.">FORWARD TEST</span>
       <p style="font-size:12px;color:var(--text-dim);margin-top:8px;max-width:800px;">Live forward-test portfolios built by reverse-engineering verified top traders from major exchanges. Each portfolio tracks trades, PnL, win rate, and risk metrics in real time. Data refreshed every cycle.</p>
     </div>
+    <div id="ct-live-tracker"></div>
     <div id="ct-loading" style="text-align:center;padding:40px;color:var(--text-dim);">Loading copy trader data...</div>
     <div id="ct-portfolios" style="display:none;"></div>
     <div id="ct-patterns" style="display:none;margin-top:24px;"></div>
@@ -2136,6 +2137,149 @@ document.getElementById('modal-overlay').addEventListener('click', (e) => {
 // ===== COPY TRADER FORWARD TESTS =====
 const CT_PORTFOLIO_URL = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/portfolio_copytrader_dashboard.json';
 const CT_PATTERNS_URL = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/copy_trader_patterns.json';
+const CT_TRACKER_URL = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/portfolio_copytrader.json';
+
+// Live portfolio tracker with Binance prices
+let _trackerData = null;
+async function loadTrackerData() {
+  try {
+    const r = await fetch(CT_TRACKER_URL + '?t=' + Date.now());
+    if (r.ok) _trackerData = await r.json();
+  } catch(e) { console.warn('Tracker load failed:', e); }
+}
+
+async function fetchLivePrices(symbols) {
+  const prices = {};
+  try {
+    const r = await fetch('https://api.binance.com/api/v3/ticker/price');
+    if (r.ok) {
+      const data = await r.json();
+      for (const t of data) { if (symbols.includes(t.symbol)) prices[t.symbol] = parseFloat(t.price); }
+    }
+  } catch(e) {
+    try {
+      const r2 = await fetch('https://api1.binance.com/api/v3/ticker/price');
+      if (r2.ok) { const data = await r2.json(); for (const t of data) { if (symbols.includes(t.symbol)) prices[t.symbol] = parseFloat(t.price); } }
+    } catch(e2) {}
+  }
+  return prices;
+}
+
+function renderLiveTracker() {
+  const el = document.getElementById('ct-live-tracker');
+  if (!el || !_trackerData) return;
+
+  const positions = _trackerData.positions || {};
+  const closed = _trackerData.closed_positions || [];
+  const stats = _trackerData.stats || {};
+  const balance = _trackerData.current_balance || 10000;
+  const start = _trackerData.starting_balance || 10000;
+  const leverage = _trackerData.leverage || 1;
+  const totalTrades = stats.total_trades || 0;
+  const wins = stats.wins || 0;
+  const losses = stats.losses || 0;
+  const wr = totalTrades > 0 ? (wins/totalTrades*100).toFixed(1) : '0.0';
+  const pnl = stats.total_pnl_usdt || 0;
+  const returnPct = ((balance/start - 1)*100).toFixed(2);
+
+  const posArr = Object.values(positions);
+  const symbols = posArr.map(p => p.symbol);
+
+  fetchLivePrices(symbols).then(prices => {
+    let totalUnrealized = 0;
+    let posHtml = '';
+
+    for (const pos of posArr) {
+      const sym = pos.symbol;
+      const live = prices[sym] || 0;
+      const entry = pos.entry_price || 0;
+      const dir = pos.direction || 'LONG';
+      const size = pos.position_size || 0;
+      let pnlPct = 0;
+      if (live > 0 && entry > 0) {
+        pnlPct = dir === 'LONG' || dir === 'BUY' ? (live - entry)/entry*100 : (entry - live)/entry*100;
+      }
+      const pnlUsd = size * pnlPct / 100 * leverage;
+      totalUnrealized += pnlUsd;
+      const pnlColor = pnlPct >= 0 ? '#22c55e' : '#ef4444';
+      const dirColor = dir === 'LONG' || dir === 'BUY' ? '#22c55e' : '#ef4444';
+      const strat = (pos.strategy || '').replace(/_/g,' ').substring(0,25);
+
+      posHtml += '<tr style="border-bottom:1px solid rgba(255,255,255,0.05);">';
+      posHtml += '<td style="padding:6px 8px;font-weight:600;">' + sym + '</td>';
+      posHtml += '<td style="padding:6px 8px;color:' + dirColor + ';font-weight:700;">' + dir + '</td>';
+      posHtml += '<td style="padding:6px 8px;text-align:right;font-family:monospace;">$' + entry.toPrecision(6) + '</td>';
+      posHtml += '<td style="padding:6px 8px;text-align:right;font-family:monospace;">' + (live > 0 ? '$'+live.toPrecision(6) : '...') + '</td>';
+      posHtml += '<td style="padding:6px 8px;text-align:right;color:' + pnlColor + ';font-weight:700;">' + (pnlPct>=0?'+':'') + pnlPct.toFixed(2) + '%</td>';
+      posHtml += '<td style="padding:6px 8px;text-align:right;color:' + pnlColor + ';font-weight:600;">$' + (pnlUsd>=0?'+':'') + pnlUsd.toFixed(2) + '</td>';
+      posHtml += '<td style="padding:6px 8px;text-align:right;font-size:11px;color:var(--text-dim);">$' + size + '</td>';
+      posHtml += '<td style="padding:6px 8px;font-size:10px;color:var(--text-dim);">' + strat + '</td>';
+      posHtml += '</tr>';
+    }
+
+    const equity = balance + totalUnrealized;
+    const eqColor = equity >= start ? '#22c55e' : '#ef4444';
+    const urColor = totalUnrealized >= 0 ? '#22c55e' : '#ef4444';
+
+    let h = '<div style="background:linear-gradient(135deg,rgba(34,211,238,0.08),rgba(168,85,247,0.06));border:1px solid rgba(34,211,238,0.3);border-radius:14px;padding:20px;margin-bottom:20px;">';
+    h += '<div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap;">';
+    h += '<span style="font-size:24px;">💰</span>';
+    h += '<h3 style="font-size:18px;font-weight:800;color:#22d3ee;margin:0;">Live Forward Test Portfolio</h3>';
+    h += '<span style="background:#22d3ee;color:#000;font-size:9px;font-weight:700;padding:2px 8px;border-radius:6px;">LIVE TRACKING</span>';
+    h += '<span style="font-size:11px;color:var(--text-dim);margin-left:auto;">' + leverage + 'x leverage</span>';
+    h += '</div>';
+
+    // Summary cards
+    h += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px;">';
+    h += '<div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:10px;text-align:center;"><div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;">Balance</div><div style="font-size:18px;font-weight:700;color:#fff;">$' + balance.toFixed(2) + '</div></div>';
+    h += '<div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:10px;text-align:center;"><div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;">Unrealized</div><div style="font-size:18px;font-weight:700;color:' + urColor + ';">$' + (totalUnrealized>=0?'+':'') + totalUnrealized.toFixed(2) + '</div></div>';
+    h += '<div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:10px;text-align:center;"><div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;">Equity</div><div style="font-size:18px;font-weight:700;color:' + eqColor + ';">$' + equity.toFixed(2) + '</div></div>';
+    h += '<div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:10px;text-align:center;"><div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;">Win Rate</div><div style="font-size:18px;font-weight:700;color:' + (parseFloat(wr)>=50?'#22c55e':'#ef4444') + ';">' + wr + '%</div></div>';
+    h += '<div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:10px;text-align:center;"><div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;">Trades</div><div style="font-size:18px;font-weight:700;color:#fff;">' + totalTrades + ' (' + wins + 'W/' + losses + 'L)</div></div>';
+    h += '<div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:10px;text-align:center;"><div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;">Realized PnL</div><div style="font-size:18px;font-weight:700;color:' + (pnl>=0?'#22c55e':'#ef4444') + ';">$' + (pnl>=0?'+':'') + pnl.toFixed(2) + '</div></div>';
+    h += '</div>';
+
+    // Positions table
+    if (posArr.length > 0) {
+      h += '<div style="overflow-x:auto;">';
+      h += '<table style="width:100%;border-collapse:collapse;"><thead><tr style="background:rgba(255,255,255,0.03);">';
+      h += '<th style="padding:6px 8px;font-size:10px;color:var(--text-dim);text-align:left;">Symbol</th>';
+      h += '<th style="padding:6px 8px;font-size:10px;color:var(--text-dim);text-align:left;">Dir</th>';
+      h += '<th style="padding:6px 8px;font-size:10px;color:var(--text-dim);text-align:right;">Entry</th>';
+      h += '<th style="padding:6px 8px;font-size:10px;color:var(--text-dim);text-align:right;">Live Price</th>';
+      h += '<th style="padding:6px 8px;font-size:10px;color:var(--text-dim);text-align:right;">PnL %</th>';
+      h += '<th style="padding:6px 8px;font-size:10px;color:var(--text-dim);text-align:right;">PnL $</th>';
+      h += '<th style="padding:6px 8px;font-size:10px;color:var(--text-dim);text-align:right;">Size</th>';
+      h += '<th style="padding:6px 8px;font-size:10px;color:var(--text-dim);text-align:left;">Strategy</th>';
+      h += '</tr></thead><tbody>' + posHtml + '</tbody></table>';
+      h += '</div>';
+    } else {
+      h += '<div style="text-align:center;color:var(--text-dim);padding:20px;">No open positions</div>';
+    }
+
+    // Recent closed trades
+    if (closed.length > 0) {
+      h += '<div style="margin-top:16px;"><h4 style="font-size:13px;color:var(--text-dim);margin-bottom:8px;">Recent Closed Trades (' + closed.length + ')</h4>';
+      h += '<div style="display:flex;flex-wrap:wrap;gap:8px;">';
+      for (const t of closed.slice(-10).reverse()) {
+        const tPnl = t.pnl_pct || 0;
+        const tColor = tPnl >= 0 ? '#22c55e' : '#ef4444';
+        h += '<div style="background:var(--card);border:1px solid ' + tColor + '33;border-radius:6px;padding:6px 10px;font-size:11px;">';
+        h += '<span style="font-weight:600;">' + (t.symbol||'?') + '</span> ';
+        h += '<span style="color:' + tColor + ';font-weight:700;">' + (tPnl>=0?'+':'') + tPnl.toFixed(2) + '%</span> ';
+        h += '<span style="color:var(--text-dim);">' + (t.close_reason||'') + '</span>';
+        h += '</div>';
+      }
+      h += '</div></div>';
+    }
+
+    h += '</div>';
+    el.innerHTML = h;
+
+    // Auto-refresh every 30 seconds
+    setTimeout(() => renderLiveTracker(), 30000);
+  });
+}
 
 let _ctData = null;
 let _ctPatterns = null;
@@ -2266,6 +2410,9 @@ function renderCopyTrader() {
   const portEl = document.getElementById('ct-portfolios');
   const patEl = document.getElementById('ct-patterns');
 
+  // Load and render live tracker first
+  loadTrackerData().then(() => renderLiveTracker());
+
   if (!_ctData && !_ctPatterns) {
     loadEl.innerHTML = '<div style="color:var(--red);padding:40px;text-align:center;">No copy trader data available yet. The pipeline will populate data once portfolios are tracked.</div>';
     return;
@@ -2305,7 +2452,25 @@ function renderCopyTrader() {
     hsHtml += '<input type="checkbox" id="hs-active-filter" checked onchange="toggleHsFilter()" style="accent-color:#eab308;cursor:pointer;">';
     hsHtml += 'Active only</label>';
     hsHtml += '</div>';
-    hsHtml += '<p style="font-size:11px;color:var(--text-dim);margin:4px 0 14px 0;max-width:700px;">Picks from verified copy traders with &gt;60% win rate on this specific coin. Prices refresh live. Green gauge = distance to Take Profit, Red = distance to Stop Loss.</p>';
+    hsHtml += '<p style="font-size:11px;color:var(--text-dim);margin:4px 0 10px 0;max-width:700px;">Picks from verified copy traders with &gt;60% win rate on this specific coin. Prices refresh live. Green gauge = distance to Take Profit, Red = distance to Stop Loss.</p>';
+    // Enrichment quality summary bar
+    {
+      const alignedCount  = highScorePicks.filter(h => h.enrichment_grade === 'STRONG_ALIGNMENT').length;
+      const moderateCount = highScorePicks.filter(h => h.enrichment_grade === 'MODERATE_ALIGNMENT').length;
+      const contraryCount = highScorePicks.filter(h => h.enrichment_grade === 'STRONG_CONTRARY').length;
+      const noGradeCount  = highScorePicks.length - alignedCount - moderateCount - contraryCount;
+      if (alignedCount + contraryCount + moderateCount > 0) {
+        hsHtml += `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:14px;padding:7px 10px;background:rgba(255,255,255,0.03);border-radius:8px;border:1px solid rgba(255,255,255,0.06);"`+`>`;
+        hsHtml += `<span style="font-size:9px;font-weight:700;letter-spacing:.05em;color:var(--text-dim);">⚖️ SIGNAL QUALITY</span>`;
+        if (alignedCount  > 0) hsHtml += `<span style="font-size:9px;padding:2px 8px;border-radius:10px;background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.35);color:#22c55e;" title="${alignedCount} picks have multiple on-chain/DeFi signals confirming their direction">⚡ ${alignedCount} strong aligned</span>`;
+        if (moderateCount > 0) hsHtml += `<span style="font-size:9px;padding:2px 8px;border-radius:10px;background:rgba(134,239,172,0.08);border:1px solid rgba(134,239,172,0.25);color:#86efac;" title="${moderateCount} picks have some market signals aligned">✅ ${moderateCount} moderate</span>`;
+        if (contraryCount > 0) hsHtml += `<span style="font-size:9px;padding:2px 8px;border-radius:10px;background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.35);color:#ef4444;" title="${contraryCount} picks have multiple market signals opposing direction — still shown if score > 65">⚠️ ${contraryCount} contrary</span>`;
+        if (noGradeCount  > 0) hsHtml += `<span style="font-size:9px;padding:2px 8px;border-radius:10px;background:rgba(255,255,255,0.05);color:var(--text-dim);">· ${noGradeCount} pending</span>`;
+        const qualityPct = highScorePicks.length > 0 ? Math.round((alignedCount + moderateCount) / highScorePicks.length * 100) : 0;
+        hsHtml += `<span style="margin-left:auto;font-size:9px;color:${qualityPct >= 60 ? '#22c55e' : qualityPct >= 40 ? '#eab308' : '#ef4444'};font-weight:700;">${qualityPct}% quality signal coverage</span>`;
+        hsHtml += `</div>`;
+      }
+    }
     hsHtml += '<div id="hs-cards" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;">';
 
     for (const hs of highScorePicks) {
