@@ -8942,9 +8942,10 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         });
 
-        // --- Column filter inputs ---
+        // --- Column filter inputs (skip agreement matrix — not useful there) ---
         if (headers.length < 3) return;
         if (table.querySelectorAll('tr').length < 5) return;
+        if (table.closest('#agreement-matrix') || table.closest('#matrix-body')) return;
 
         const filterRow = document.createElement('tr');
         filterRow.className = 'filter-row';
