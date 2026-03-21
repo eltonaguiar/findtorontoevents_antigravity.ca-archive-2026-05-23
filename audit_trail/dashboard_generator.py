@@ -4570,14 +4570,20 @@ def generate():
     # ── Score ALL picks with elite scorer (v100) ──
     # Without this, most picks have score=0 because source systems don't compute scores
     try:
-        from alpha_engine.elite_scorer import compute_elite_score, load_monte_carlo_results, load_strategy_performance
+        from alpha_engine.elite_scorer import (
+            compute_elite_score,
+            load_copy_trader_scorebook,
+            load_monte_carlo_results,
+            load_strategy_performance,
+        )
         _mc = load_monte_carlo_results()
         _sp = load_strategy_performance()
+        _ct = load_copy_trader_scorebook()
         _scored = 0
         for pick_list in [payload["picks"]["active"], payload["picks"]["recent_closed"]]:
             for pick in pick_list:
                 if not pick.get("score") and not pick.get("elite_score"):
-                    result = compute_elite_score(pick, _mc, _sp)
+                    result = compute_elite_score(pick, _mc, _sp, _ct)
                     pick["score"] = result["elite_score"]
                     pick["elite_grade"] = result["elite_grade"]
                     pick["_scoreBreakdown"] = result["elite_breakdown"]
