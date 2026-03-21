@@ -10,7 +10,7 @@ Computes a composite quality score for each pick that combines:
   - Position performance (0-10 pts)
   - Risk:Reward ratio (0-5 pts)
   - Monte Carlo: DISABLED (always 0) -- ANTI-PREDICTIVE per audit (10% WR)
-  - Leverage Safety (0-20 pts) -- BEST PREDICTOR (67% WR, +1.21% P/L), doubled
+  - Leverage Safety (0-10 pts) -- BEST PREDICTOR (67% WR, +1.21% P/L), capped at 10
   - Volume confirmation (0-5 pts) -- enhanced thresholds
   - Signal quality (0-10 pts)
   - Regime bonus (0-5 pts) -- direction-aware (LONG in bull, SHORT in bear)
@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from pathlib import Path
 from typing import Optional
 
@@ -173,6 +174,72 @@ def load_strategy_performance(data_dir: Optional[str | Path] = None) -> dict:
     except Exception:
         pass
     return {}
+
+
+def rebuild_strategy_performance(closed_picks_path: Optional[str | Path] = None) -> dict:
+    """
+    Build strategy_performance.json from closed_picks.json.
+
+    Groups closed picks by strategy name, and for each strategy with 3+
+    trades computes: closed_picks count, win_rate, avg_pnl, profit_factor.
+    Saves the result to strategy_performance.json and returns it.
+    """
+    if closed_picks_path is None:
+        closed_picks_path = Path(__file__).resolve().parent / "data" / "closed_picks.json"
+    else:
+        closed_picks_path = Path(closed_picks_path)
+
+    perf_path = closed_picks_path.parent / "strategy_performance.json"
+
+    if not closed_picks_path.exists():
+        return {}
+
+    try:
+        with open(closed_picks_path, encoding="utf-8") as f:
+            closed_picks = json.load(f)
+    except Exception:
+        return {}
+
+    if not isinstance(closed_picks, list):
+        return {}
+
+    # Group PnLs by strategy
+    strategy_pnls: dict[str, list[float]] = {}
+    for pick in closed_picks:
+        strat = pick.get("strategy") or ""
+        if not strat:
+            continue
+        try:
+            pnl = float(pick.get("pnl_pct", pick.get("final_pnl", pick.get("current_pnl", 0))) or 0)
+        except (ValueError, TypeError):
+            continue
+        strategy_pnls.setdefault(strat, []).append(pnl)
+
+    # Compute stats for strategies with 3+ trades
+    performance: dict[str, dict] = {}
+    for strat, pnls in strategy_pnls.items():
+        if len(pnls) < 3:
+            continue
+        wins = [p for p in pnls if p > 0]
+        losses = [p for p in pnls if p <= 0]
+        gross_profit = sum(wins) if wins else 0.0
+        gross_loss = abs(sum(losses)) if losses else 0.0
+        profit_factor = (gross_profit / gross_loss) if gross_loss > 0 else (10.0 if gross_profit > 0 else 0.0)
+        performance[strat] = {
+            "closed_picks": len(pnls),
+            "win_rate": round(len(wins) / len(pnls), 4),
+            "avg_pnl": round(sum(pnls) / len(pnls), 4),
+            "profit_factor": round(profit_factor, 4),
+        }
+
+    # Save
+    try:
+        with open(perf_path, "w", encoding="utf-8") as f:
+            json.dump(performance, f, indent=2)
+    except Exception as e:
+        print(f"  [ELITE] Failed to save strategy_performance.json: {e}")
+
+    return performance
 
 
 def _normalize_copytrader_key(value: object) -> str:
@@ -374,7 +441,7 @@ def compute_elite_score(
       Source System:   20 pts (system-level WR tier)
       Confluence:      -3 to 0 pts (ANTI-PREDICTIVE: 34% WR = herding penalty)
       Position:        10 pts (current unrealized PnL + TP progress)
-      Leverage Safety: 20 pts (BEST PREDICTOR: 67% WR, +1.21% P/L)
+      Leverage Safety: 10 pts (BEST PREDICTOR: 67% WR, +1.21% P/L, capped)
       Risk:Reward:      5 pts (R:R 2.0-2.5 sweet spot)
       Monte Carlo:      0 pts (DISABLED: anti-predictive)
       Signal Quality:  10 pts (pattern + entry zone + net edge)
@@ -391,6 +458,24 @@ def compute_elite_score(
       - elite_breakdown: dict with component scores
       - elite_grade: str (S/A/B/C/D/F)
     """
+    # --- Auto-rebuild strategy_performance.json if missing or stale (>1 hour) ---
+    if strategy_perf is None:
+        data_dir = Path(__file__).resolve().parent / "data"
+        perf_path = data_dir / "strategy_performance.json"
+        needs_rebuild = True
+        if perf_path.exists():
+            age_seconds = time.time() - perf_path.stat().st_mtime
+            if age_seconds < 3600:
+                needs_rebuild = False
+        if needs_rebuild:
+            closed_path = data_dir / "closed_picks.json"
+            if closed_path.exists():
+                strategy_perf = rebuild_strategy_performance(closed_path)
+            else:
+                strategy_perf = load_strategy_performance(data_dir)
+        else:
+            strategy_perf = load_strategy_performance(data_dir)
+
     # Flatten extra_json so all fields are accessible uniformly
     pick = _flatten_extra_json(pick)
 
@@ -596,27 +681,28 @@ def compute_elite_score(
     # =========================================================================
     pos_pts = 0.0
     unrealized_pnl = pick.get("unrealized_pnl_pct", 0) or 0
-    # unrealized_pnl may be a fraction (0.01 = 1%) or percentage (1.0 = 1%)
-    # Normalize: if < 1.0 magnitude, treat as fraction and convert to pct
-    if abs(unrealized_pnl) < 0.5 and abs(unrealized_pnl) > 0:
-        unrealized_pnl_pct = unrealized_pnl * 100
+    # Normalize to fraction: if magnitude >= 1.0, treat as percentage and convert
+    # e.g. 111 (meaning 111%) -> 1.11; 0.05 (meaning 5%) stays 0.05
+    if abs(unrealized_pnl) >= 1.0:
+        pnl_frac = unrealized_pnl / 100.0
     else:
-        unrealized_pnl_pct = unrealized_pnl
+        pnl_frac = unrealized_pnl
 
     tp_progress = pick.get("tp_progress_pct", 0) or 0
 
-    if unrealized_pnl_pct >= 5:
-        pos_pts = 10  # Strongly profitable -- market proves thesis
-    elif unrealized_pnl_pct >= 3:
-        pos_pts = 8
-    elif unrealized_pnl_pct >= 1:
-        pos_pts = 6
-    elif unrealized_pnl_pct >= 0.2:
-        pos_pts = 4   # Mildly profitable
-    elif unrealized_pnl_pct >= 0:
-        pos_pts = 2   # Flat / at entry
-    elif unrealized_pnl_pct >= -1:
-        pos_pts = 1   # Slightly losing -- thesis not yet invalidated
+    # Position PnL scoring (fraction-based: 0.50 = 50%+)
+    if pnl_frac >= 0.50:
+        pos_pts = 10  # 50%+ -- exceptional, max credit
+    elif pnl_frac >= 0.20:
+        pos_pts = 8   # 20%+ -- strongly profitable
+    elif pnl_frac >= 0.10:
+        pos_pts = 6   # 10%+ -- solidly profitable
+    elif pnl_frac >= 0.05:
+        pos_pts = 4   # 5%+ -- mildly profitable
+    elif pnl_frac >= 0.02:
+        pos_pts = 2   # 2%+ -- slightly profitable
+    elif pnl_frac >= 0:
+        pos_pts = 1   # Breakeven+ -- at least not losing
     else:
         pos_pts = 0   # Losing -- no credit
 
@@ -714,11 +800,10 @@ def compute_elite_score(
     # score += 0  # intentionally no contribution
 
     # =========================================================================
-    # 5b. 20x Leverage Safety (0-20 points) -- BEST PREDICTOR per audit
+    # 5b. Leverage Safety (0-10 points) -- BEST PREDICTOR per audit
     #     Audit data: 67% WR when high, +1.21% avg P/L.
     #     Tight stops + low volatility + high ML confidence = safer for leverage.
-    #     DOUBLED from 10 to 20 pts max because this is the strongest
-    #     forward-predictive component in the entire scoring system.
+    #     Capped at 10 pts max to prevent inflation (was 20, could reach 16+).
     # =========================================================================
     lev_pts = 0.0
     entry = float(pick.get("entry_price", 0) or 0)
@@ -747,7 +832,7 @@ def compute_elite_score(
     if fw_trades >= 10 and fw_wr >= 0.60:
         lev_pts += 4
 
-    lev_pts = min(20, lev_pts)
+    lev_pts = min(10, lev_pts)  # Cap at 10 (was 20, caused 16+ inflation)
     breakdown["leverage_safety"] = round(lev_pts, 1)
     score += lev_pts
 
@@ -903,6 +988,31 @@ def compute_elite_score(
         "funding_rate_scalp": 6,
     }
     proven_pts = PROVEN_STRATEGY_BONUSES.get(strategy_name, 0)
+
+    # Active strategy pattern matching -- these families are actively producing picks
+    if proven_pts == 0:
+        _strat_lower = strategy_name.lower()
+        if any(_strat_lower.startswith(pfx) for pfx in [
+            "bitget_copy_", "hs_nmtd_", "copy_hl_",
+            "ml_enhanced_",
+        ]):
+            proven_pts = 8  # Proven active strategy families
+        elif _strat_lower.startswith("binance_smart_money"):
+            proven_pts = 8
+        elif _strat_lower.startswith("copy_trader_consensus"):
+            proven_pts = 8
+        elif _strat_lower.startswith("strong consensus"):
+            proven_pts = 6  # Consensus picks -- moderate evidence
+        elif _strat_lower.startswith("winner_pattern_precursor"):
+            proven_pts = 6
+        elif "winner_pattern" in _strat_lower:
+            proven_pts = 4  # Generic winner pattern -- needs more data
+        elif any(tag in _strat_lower for tag in [
+            "copy_hl_", "hs_nmtd", "bitget_copy", "okx_copy",
+            "bybit_copy", "copy_trader",
+        ]):
+            proven_pts = 6  # Other copy trader systems
+
     score += proven_pts
     breakdown["proven_strategy_bonus"] = proven_pts
 
@@ -913,19 +1023,41 @@ def compute_elite_score(
     #      Read from alpha_engine/data/strategy_performance.json.
     # =========================================================================
     track_pts = 0
+    _track_basis = "none"
     if strategy_perf and strategy_name in strategy_perf:
         _sp = strategy_perf[strategy_name]
         _sp_closed = _sp.get("closed_picks", 0)
         _sp_wr = _sp.get("win_rate", 0)
         if _sp_closed >= 5:
+            _track_basis = "strategy"
             if _sp_wr > 0.55:
                 track_pts = 10   # Proven winner in our system
             elif _sp_wr > 0.45:
                 track_pts = 5    # Decent track record
             elif _sp_wr < 0.35:
-                track_pts = -5   # Proven loser — penalize
+                track_pts = -5   # Proven loser -- penalize
             # 0.35-0.45 WR = 0 pts (mediocre, no bonus or penalty)
+
+    # Fallback: if no strategy-level data, use source_system-level stats as proxy
+    # (partial credit: up to 5/10 instead of 10/10)
+    if track_pts == 0 and _track_basis == "none":
+        _sys_wr = float(pick.get("system_win_rate", pick.get("win_rate", 0)) or 0)
+        _sys_closed = int(pick.get("system_closed_picks", pick.get("closed_picks", 0)) or 0)
+        if _sys_wr > 0 and _sys_closed >= 5:
+            _track_basis = "system"
+            if _sys_wr > 0.55:
+                track_pts = 5    # System-level winner -- partial credit (max 5)
+            elif _sys_wr > 0.45:
+                track_pts = 3    # System-level decent -- partial credit
+            elif _sys_wr < 0.35:
+                track_pts = -3   # System-level loser -- partial penalty
+        elif _sys_wr > 0:
+            _track_basis = "system_sparse"
+            if _sys_wr > 0.55:
+                track_pts = 2    # Sparse but promising
+
     breakdown["strategy_track_record"] = track_pts
+    breakdown["_track_record_basis"] = _track_basis
     score += track_pts
 
     # =========================================================================

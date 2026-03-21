@@ -56,35 +56,17 @@ jobs:
         run: python copy_trader_intel/pick_quality_monitor.py
         continue-on-error: true
 
-      - name: Commit data changes
+      - name: Commit and push changes
         run: |
+          cd $GITHUB_WORKSPACE
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-
-          # Multi-asset data
-          git add -f copy_trader_intel/data/multi_asset_picks.json 2>/dev/null || true
-          git add -f copy_trader_intel/data/forex_copytrader_picks.json 2>/dev/null || true
-          git add -f copy_trader_intel/data/futures_copytrader_picks.json 2>/dev/null || true
-          git add -f copy_trader_intel/data/stocks_copytrader_picks.json 2>/dev/null || true
-          git add -f copy_trader_intel/data/commodities_copytrader_picks.json 2>/dev/null || true
-          git add -f copy_trader_intel/data/multi_asset_scores.json 2>/dev/null || true
-          git add -f copy_trader_intel/data/asset_class_leaderboard.json 2>/dev/null || true
-          git add -f copy_trader_intel/data/multi_asset_dashboard_data.json 2>/dev/null || true
-          git add -f copy_trader_intel/data/variation_portfolios.json 2>/dev/null || true
-          git add -f copy_trader_intel/data/variation_scores.json 2>/dev/null || true
-          git add -f copy_trader_intel/data/backtest_results.json 2>/dev/null || true
-          git add -f copy_trader_intel/data/cta_picks.json 2>/dev/null || true
-          git add -f audit_dashboard/data/forex_futures_picks.json 2>/dev/null || true
-          git add -f alpha_engine/data/active_picks.json 2>/dev/null || true
-          git add -f copy_trader_intel/data/pick_quality_report.json 2>/dev/null || true
-
-          if git diff --staged --quiet; then
-            echo "No changes to commit"
-          else
-            TIMESTAMP=$(date -u +"%Y-%m-%d %H:%M UTC")
-            git commit -m "Multi-asset copytrader scan v2: ${TIMESTAMP} [skip ci]"
-            for i in 1 2 3; do
-              git pull --rebase origin main 2>/dev/null || git rebase --abort 2>/dev/null
-              git push origin main && break || sleep 5
-            done
-          fi
+          git add -A
+          git diff --cached --quiet && echo "No changes" && exit 0
+          git commit -m "Auto-update $(date -u '+%Y-%m-%d %H:%M') UTC [skip ci]"
+          for i in 1 2 3; do
+            git pull --rebase origin main 2>/dev/null || (git rebase --abort 2>/dev/null; git pull --no-rebase origin main)
+            git push origin main && break
+            echo "Push attempt $i failed, retrying..."
+            sleep $((i * 2))
+          done
