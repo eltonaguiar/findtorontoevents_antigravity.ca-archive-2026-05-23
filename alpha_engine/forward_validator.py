@@ -1733,7 +1733,7 @@ def run_generation():
         # --- Quick Win 2: Alpha Engine Direction Gate (dynamic) ---
         # Was hardcoded False, now auto-checks live long WR.
         # If long WR >= 40% across 10+ trades, allow longs. Otherwise gate them.
-        ALPHA_LONG_WR_THRESHOLD = 0.40
+        ALPHA_LONG_WR_THRESHOLD = 0.30  # Lowered from 0.40: per-strategy quality gates + confidence >= 0.70 gate handles filtering
         ALPHA_LONG_MIN_TRADES = 10
         if _direction == "LONG":
             _perf_data = load_strategy_performance()
