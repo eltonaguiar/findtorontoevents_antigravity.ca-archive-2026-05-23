@@ -555,6 +555,7 @@ a:hover { text-decoration: underline; }
 
   <button id="btn-export-excel" style="background:linear-gradient(135deg,#217346,#33a852);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Export filtered active picks to CSV (opens in Excel)">📊 Export Active (CSV)</button>
   <button id="btn-export-closed" style="background:linear-gradient(135deg,#4a2176,#7c3aed);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Export filtered closed/resolved picks to CSV">📋 Export Closed (CSV)</button>
+  <button id="btn-tldr" onclick="showTLDR()" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="What REALLY would have won? Hourly analysis of winning filter combos">TL;DR Winners</button>
   <button id="btn-clear-filters" style="background:var(--card);color:var(--text-dim);border:1px solid var(--border);border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:4px;">Clear All</button>
   <span id="active-filter-tags" style="display:none;margin-left:8px;font-size:11px;color:var(--purple);"></span>
   <button id="btn-col-settings" style="background:var(--card);color:var(--cyan);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:14px;cursor:pointer;margin-left:4px;" title="Customize visible columns">&#x2699;</button>
@@ -590,7 +591,6 @@ a:hover { text-decoration: underline; }
   <button class="tab-btn" data-tab="closed">Closed Picks</button>
   <button class="tab-btn" data-tab="portfolios">Portfolios</button>
   <a href="funds.html" class="tab-btn" style="text-decoration:none;color:#fbbf24;display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(251,191,36,0.15),rgba(245,158,11,0.08));border:1px solid rgba(251,191,36,0.3);border-radius:6px;" title="Strategy Funds — BlackRock-inspired system allocation & AUM">🏦 Funds</a>
-  <a href="antigravity_picks.html" class="tab-btn" style="text-decoration:none;color:#22d3ee;display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(34,211,238,0.15),rgba(96,165,250,0.08));border:1px solid rgba(34,211,238,0.3);border-radius:6px;font-weight:600;" title="Antigravity AI Top 3 Picks with Live P/L tracking">🚀 Antigravity Top Picks</a>
   <a href="portfolio_history.html" class="tab-btn" style="text-decoration:none;color:#a78bfa;display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(167,139,250,0.15),rgba(167,139,250,0.08));border:1px solid rgba(167,139,250,0.3);border-radius:6px;" title="30 Simulated Portfolios — Score Leaders, Proven Only, Contrarian, Prop Firm challenges">📊 Portfolios</a>
   <button class="tab-btn" data-tab="dashboards">Dashboards</button>
   <button class="tab-btn" data-tab="systems">Systems</button>
@@ -8763,6 +8763,190 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 });
+</script>
+<!-- TL;DR Winners Modal -->
+<div id="tldr-modal" style="display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,0.8);backdrop-filter:blur(6px);overflow-y:auto;">
+  <div style="max-width:900px;margin:40px auto;padding:24px;background:#0f0f1e;border:1px solid #2a2a4a;border-radius:12px;position:relative;">
+    <button onclick="document.getElementById('tldr-modal').style.display='none'" style="position:absolute;top:12px;right:16px;background:none;border:none;color:#888;font-size:24px;cursor:pointer;">&times;</button>
+    <h2 style="margin-bottom:4px;font-size:20px;background:linear-gradient(135deg,#f59e0b,#ef4444);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">TL;DR What REALLY Would've Won</h2>
+    <div id="tldr-generated" style="font-size:11px;color:#888;margin-bottom:16px;"></div>
+    <div id="tldr-tabs" style="display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap;"></div>
+    <div id="tldr-content" style="font-size:13px;line-height:1.6;"></div>
+  </div>
+</div>
+<script>
+(function(){
+const TLDR_URL = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/tldr_report.json';
+let _tldrData = null;
+
+window.showTLDR = async function() {
+  const modal = document.getElementById('tldr-modal');
+  modal.style.display = 'block';
+  const content = document.getElementById('tldr-content');
+  const tabs = document.getElementById('tldr-tabs');
+  const gen = document.getElementById('tldr-generated');
+
+  if (!_tldrData) {
+    content.innerHTML = '<div style="text-align:center;padding:40px;color:#888;">Loading report...</div>';
+    try {
+      const r = await fetch(TLDR_URL + '?t=' + Date.now());
+      _tldrData = await r.json();
+    } catch(e) {
+      content.innerHTML = '<div style="color:#f44336;padding:20px;">Failed to load report. Run tldr_winner_report.py first.</div>';
+      return;
+    }
+  }
+
+  const d = _tldrData;
+  gen.textContent = 'Generated: ' + (d.generated_at || '?') + ' | ' + (d.total_closed_analyzed || 0) + ' closed picks analyzed';
+
+  const windowNames = Object.keys(d.time_windows || {});
+  const labels = {last_1h:'1H',last_4h:'4H',last_24h:'24H',last_48h:'48H',all_time:'ALL'};
+
+  tabs.innerHTML = '';
+  windowNames.forEach((w, i) => {
+    const btn = document.createElement('button');
+    btn.textContent = labels[w] || w;
+    btn.style.cssText = 'padding:6px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid #2a2a4a;' +
+      (i === 0 ? 'background:#f59e0b;color:#000;' : 'background:#1a1a2e;color:#e0e0e0;');
+    btn.onclick = function() {
+      tabs.querySelectorAll('button').forEach(b => { b.style.background='#1a1a2e'; b.style.color='#e0e0e0'; });
+      btn.style.background='#f59e0b'; btn.style.color='#000';
+      renderWindow(w);
+    };
+    tabs.appendChild(btn);
+  });
+
+  if (windowNames.length) renderWindow(windowNames[0]);
+
+  function renderWindow(wName) {
+    const w = d.time_windows[wName];
+    if (!w) { content.innerHTML = '<div style="color:#888;">No data</div>'; return; }
+    let h = '';
+
+    // TL;DR Summary
+    h += `<div style="background:linear-gradient(135deg,rgba(245,158,11,0.1),rgba(239,68,68,0.1));border:1px solid rgba(245,158,11,0.3);border-radius:8px;padding:14px 18px;margin-bottom:16px;">`;
+    h += `<div style="font-weight:700;color:#f59e0b;margin-bottom:6px;font-size:14px;">TL;DR</div>`;
+    h += `<div style="color:#e0e0e0;">${esc(w.tldr_summary || 'No summary')}</div>`;
+    h += `</div>`;
+
+    // Baseline
+    const bl = w.baseline || {};
+    h += `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px;">`;
+    h += statCard('Total Trades', w.total_trades, '');
+    h += statCard('Baseline WR', bl.wr + '%', bl.wr >= 50 ? '#4caf50' : '#f44336');
+    h += statCard('Total PnL', fmtPnl(bl.pnl), bl.pnl >= 0 ? '#4caf50' : '#f44336');
+    h += statCard('Avg PnL', fmtPnl(bl.avg_pnl), bl.avg_pnl >= 0 ? '#4caf50' : '#f44336');
+    h += `</div>`;
+
+    // Best Filters
+    h += `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px;">`;
+    h += filterCard('Best Single Filter', w.best_single_filter, true);
+    h += filterCard('Best 2-Filter Combo', w.best_2_combo, false);
+    h += filterCard('Best 3-Filter Combo', w.best_3_combo, false);
+    h += `</div>`;
+
+    // Winning Strategies
+    if (w.winning_strategies && w.winning_strategies.length) {
+      h += sectionTitle('Winning Strategies', '#4caf50');
+      h += `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px;margin-bottom:16px;">`;
+      w.winning_strategies.slice(0, 6).forEach(s => {
+        const color = s.pnl >= 0 ? '#4caf50' : '#f44336';
+        h += `<div style="background:#1a1a2e;border:1px solid #2a2a4a;border-radius:6px;padding:10px 12px;border-left:3px solid ${color};">`;
+        h += `<div style="font-weight:700;font-size:12px;color:#e0e0e0;margin-bottom:4px;">${esc(s.name)}</div>`;
+        h += `<div style="font-size:11px;color:#888;">`;
+        h += `<span style="color:${color};font-weight:700;">${fmtPnl(s.pnl)}</span> PnL | `;
+        h += `${s.wr}% WR | ${s.trades} trades`;
+        if (s.best_symbol) h += ` | Best: <span style="color:#60a5fa;">${esc(s.best_symbol)}</span>`;
+        h += `</div></div>`;
+      });
+      h += `</div>`;
+    }
+
+    // Winning Symbols
+    if (w.winning_symbols && w.winning_symbols.length) {
+      h += sectionTitle('Top Symbols', '#60a5fa');
+      h += `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px;">`;
+      w.winning_symbols.slice(0, 8).forEach(s => {
+        const color = s.pnl >= 0 ? '#4caf50' : '#f44336';
+        h += `<span style="background:#1a1a2e;border:1px solid #2a2a4a;border-radius:6px;padding:6px 10px;font-size:11px;">`;
+        h += `<strong style="color:#60a5fa;">${esc(s.name)}</strong> `;
+        h += `<span style="color:${color};font-weight:700;">${fmtPnl(s.pnl)}</span> `;
+        h += `<span style="color:#888;">${s.wr}% (${s.trades})</span></span>`;
+      });
+      h += `</div>`;
+    }
+
+    // AVOID
+    if (w.avoid && w.avoid.length) {
+      h += sectionTitle('AVOID', '#f44336');
+      h += `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px;margin-bottom:16px;">`;
+      w.avoid.forEach(a => {
+        h += `<div style="background:rgba(244,67,54,0.05);border:1px solid rgba(244,67,54,0.2);border-radius:6px;padding:10px 12px;border-left:3px solid #f44336;">`;
+        h += `<div style="font-weight:700;font-size:12px;color:#fca5a5;margin-bottom:4px;">${esc(a.name || a.filter || '?')}</div>`;
+        h += `<div style="font-size:11px;color:#888;">`;
+        h += `<span style="color:#f44336;font-weight:700;">${fmtPnl(a.pnl)}</span> PnL | ${a.wr}% WR | ${a.trades} trades`;
+        if (a.reason) h += ` | <em>${esc(a.reason)}</em>`;
+        h += `</div></div>`;
+      });
+      h += `</div>`;
+    }
+
+    // Additional filter suggestions
+    if (w.additional_filters && w.additional_filters.length) {
+      h += sectionTitle('Filter Suggestions', '#a78bfa');
+      h += `<div style="background:#1a1a2e;border:1px solid #2a2a4a;border-radius:6px;padding:12px 14px;margin-bottom:16px;">`;
+      w.additional_filters.forEach(s => {
+        h += `<div style="font-size:12px;color:#e0e0e0;padding:4px 0;border-bottom:1px solid #1f1f3a;">&#x2192; ${esc(s)}</div>`;
+      });
+      h += `</div>`;
+    }
+
+    content.innerHTML = h;
+  }
+
+  function statCard(label, value, color) {
+    return `<div style="background:#1a1a2e;border:1px solid #2a2a4a;border-radius:6px;padding:10px;text-align:center;">` +
+      `<div style="font-size:10px;color:#888;text-transform:uppercase;">${label}</div>` +
+      `<div style="font-size:22px;font-weight:700;color:${color || '#e0e0e0'};margin-top:2px;">${value}</div></div>`;
+  }
+
+  function filterCard(title, data, isSingle) {
+    if (!data) return `<div style="background:#1a1a2e;border:1px solid #2a2a4a;border-radius:6px;padding:12px;opacity:0.5;">` +
+      `<div style="font-size:10px;color:#888;text-transform:uppercase;margin-bottom:6px;">${title}</div>` +
+      `<div style="color:#888;font-size:12px;">Not enough data</div></div>`;
+    const filters = isSingle ? (data.filter || '?') :
+      (Array.isArray(data.filters) ? data.filters.join(' + ') : (data.filters || '?'));
+    const color = data.pnl >= 0 ? '#4caf50' : '#f44336';
+    let card = `<div style="background:#1a1a2e;border:1px solid ${color};border-radius:6px;padding:12px;">`;
+    card += `<div style="font-size:10px;color:#888;text-transform:uppercase;margin-bottom:6px;">${title}</div>`;
+    card += `<div style="font-size:14px;font-weight:700;color:#f59e0b;margin-bottom:6px;">${esc(filters)}</div>`;
+    card += `<div style="font-size:12px;">`;
+    card += `<span style="color:${color};font-weight:700;">${fmtPnl(data.pnl)}</span> PnL | `;
+    card += `${data.wr}% WR | ${data.trades} trades`;
+    if (data.improvement) card += `<div style="font-size:10px;color:#4caf50;margin-top:4px;">${esc(data.improvement)}</div>`;
+    card += `</div></div>`;
+    return card;
+  }
+
+  function sectionTitle(text, color) {
+    return `<div style="font-weight:700;font-size:14px;color:${color};margin-bottom:8px;padding-bottom:4px;border-bottom:1px solid ${color}33;">${text}</div>`;
+  }
+
+  function fmtPnl(v) {
+    if (v == null) return '0%';
+    const n = parseFloat(v);
+    return (n >= 0 ? '+' : '') + n.toFixed(1) + '%';
+  }
+
+  function esc(s) {
+    if (!s) return '';
+    const d = document.createElement('div');
+    d.textContent = String(s);
+    return d.innerHTML;
+  }
+};
+})();
 </script>
 <div style="position:fixed;bottom:0;left:0;right:0;background:rgba(10,10,18,0.95);border-top:1px solid #2a2a4a;padding:6px 16px;font-size:11px;color:#888;text-align:center;z-index:9999;backdrop-filter:blur(4px);">
   <strong style="color:#f59e0b;">Disclaimer:</strong> This is <strong>NOT financial advice</strong>. All trading signals, picks, scores, and analysis are for <strong>educational and research purposes only</strong>. Past performance does not guarantee future results. Trading cryptocurrencies involves substantial risk of loss. Always do your own research (DYOR) before making any investment decisions.
