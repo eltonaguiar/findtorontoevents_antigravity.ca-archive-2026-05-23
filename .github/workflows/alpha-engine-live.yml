@@ -276,6 +276,11 @@ jobs:
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
         run: python alpha_engine/filter_danger_analyzer.py || echo "Filter danger analyzer failed (non-fatal)"
 
+      # ── Strategy Consensus Matrix: true signal quality at strategy level ──
+      - name: Strategy Consensus Matrix
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        run: python alpha_engine/strategy_consensus_matrix.py || echo "Strategy consensus matrix failed (non-fatal)"
+
       - name: Push Alpha Engine picks to Audit Trail
         env:
           PYTHONPATH: ${{ github.workspace }}

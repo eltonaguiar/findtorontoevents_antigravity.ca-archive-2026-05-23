@@ -1690,6 +1690,7 @@ async function fetchLivePrices(isAutoRefresh) {
     }
     _updateLiveIndicator();
     renderPicks();
+    renderStrategyConsensus();
     renderAgreementMatrix();
     renderOverview();
     renderLeaderboard();
@@ -4026,7 +4027,7 @@ function renderOverview() {
     <td><span style="background:${qColor}22;color:${qColor};padding:1px 6px;border-radius:3px;font-size:10px;font-weight:600;margin-right:4px">${s._quartile}</span>${sysLink(s.name)} <span style="color:${tierColor};font-size:9px">${tierIcon}</span></td>
     <td class="num">${drillLink(s.active_picks, 'f-system', s.name, 'active')}</td>
     <td class="num">${drillLink(s.closed_picks, 'f-system', s.name, 'closed')}</td>
-    <td class="num" style="color:${(s.win_rate||0)>=50?'var(--green)':'var(--red)'}; font-weight:600">${fmt(Math.min(100, s.win_rate||0))}%</td>
+    <td class="num" style="color:${(s.win_rate||0)>=50?'var(--green)':'var(--red)'}; font-weight:600">${fmt(Math.min(100, s.win_rate||0))}%${(()=>{const td=_trendData[s.name];if(!td||td.all.trades<3)return '';const diff=td['4h'].wr-(s.win_rate||0);if(td['4h'].trades<2)return '';if(diff>=10)return ' <span title="4h WR: '+td['4h'].wr+'% ('+td['4h'].trades+' trades)" style="font-size:10px;cursor:help">\uD83D\uDFE2\u2197</span>';if(diff<=-10)return ' <span title="4h WR: '+td['4h'].wr+'% ('+td['4h'].trades+' trades)" style="font-size:10px;cursor:help">\uD83D\uDD34\u2198</span>';return ' <span title="4h WR: '+td['4h'].wr+'% ('+td['4h'].trades+' trades)" style="font-size:10px;cursor:help">\u27A1</span>';})()}</td>
     <td class="num ${pnlClass(s.total_pnl_pct)}">${fmtPct(s.total_pnl_pct)}</td>
     <td class="num" style="color:${(s.profit_factor||0)>=1?'var(--green)':'var(--red)'}">${s.profit_factor!=null ? fmt(s.profit_factor,2) : '\u2014'}</td>
     <td class="num" style="color:${(s.expectancy||0)>=0?'var(--green)':'var(--red)'}">${s.expectancy!=null ? (s.expectancy>=0?'+':'')+fmt(s.expectancy,2)+'%' : '\u2014'}</td>
@@ -4034,6 +4035,83 @@ function renderOverview() {
     <td style="white-space:nowrap;font-size:11px;color:var(--text-dim)">${s.last_signal_at ? toEST(s.last_signal_at) : '\u2014'}</td>
     <td>${statusBadge(s.status)}</td>
   </tr>`}).join('');
+
+  // ── System Health — Live Trends ──
+  // Compare short-term vs long-term performance to detect hot/cold streaks
+  const _trendPicks = (D.picks?.recent_closed || []).filter(p => !isBlockedSystem(p.source_system));
+  const _trendNow = Date.now();
+  const _trendWindows = [{k:'4h',ms:4*3600e3},{k:'8h',ms:8*3600e3},{k:'24h',ms:24*3600e3}];
+  function _trendWR(picks, cutoffMs) {
+    const subset = cutoffMs ? picks.filter(p => {const t=new Date(p.timestamp||0).getTime(); return t && (_trendNow-t)<=cutoffMs;}) : picks;
+    if (!subset.length) return {trades:0,wr:0,pnl:0};
+    const wins = subset.filter(p => (p.pnl_pct||0) > 0).length;
+    const pnl = subset.reduce((a,p) => a + (p.pnl_pct||0), 0);
+    return {trades:subset.length, wr: Math.round(wins/subset.length*1000)/10, pnl: Math.round(pnl*100)/100};
+  }
+  // Group by system
+  const _trendBySys = {};
+  _trendPicks.forEach(p => { const s = p.source_system||'unknown'; (_trendBySys[s] = _trendBySys[s]||[]).push(p); });
+  const _trendData = {};
+  Object.entries(_trendBySys).forEach(([sys, picks]) => {
+    const stats = {};
+    _trendWindows.forEach(w => { stats[w.k] = _trendWR(picks, w.ms); });
+    stats.all = _trendWR(picks, null);
+    // Detect trend
+    const wr4=stats['4h'].wr, wr8=stats['8h'].wr, wr24=stats['24h'].wr, wrAll=stats.all.wr;
+    const t4=stats['4h'].trades, t24=stats['24h'].trades, tAll=stats.all.trades;
+    let trend='STABLE', detail='';
+    if (tAll < 3) { trend='INSUFFICIENT_DATA'; }
+    else if (t4>=2 && wr4-wrAll>=20) { trend='HOT_STREAK'; detail=wr4+'% WR (4h) vs '+wrAll+'% all-time = +'+(Math.round((wr4-wrAll)*10)/10)+'pp'; }
+    else if (t4>=2 && wrAll-wr4>=20) { trend='COLD_STREAK'; detail=wr4+'% WR (4h) vs '+wrAll+'% all-time = '+(Math.round((wr4-wrAll)*10)/10)+'pp'; }
+    else if (t24>=3 && wrAll>=50 && wr24<35) { trend='NEWLY_BROKEN'; detail='Was '+wrAll+'% but '+wr24+'% in 24h'; }
+    else if (t24>=3 && wrAll<40 && wr24>=60) { trend='NEWLY_FIXED'; detail='Was '+wrAll+'% but '+wr24+'% in 24h'; }
+    else if (t4>=2 && wr4>wr8 && wr8>wr24) { trend='TRENDING_UP'; detail=wr24+'% -> '+wr8+'% -> '+wr4+'%'; }
+    else if (t4>=2 && wr4<wr8 && wr8<wr24) { trend='TRENDING_DOWN'; detail=wr24+'% -> '+wr8+'% -> '+wr4+'%'; }
+    else { detail=wr4+'% (4h) vs '+wrAll+'% all-time'; }
+    _trendData[sys] = {...stats, trend, detail};
+  });
+  // Build trend section HTML
+  const _hotSystems = Object.entries(_trendData).filter(([,d]) => d.trend==='HOT_STREAK'||d.trend==='NEWLY_FIXED'||d.trend==='TRENDING_UP');
+  const _coldSystems = Object.entries(_trendData).filter(([,d]) => d.trend==='COLD_STREAK'||d.trend==='NEWLY_BROKEN'||d.trend==='TRENDING_DOWN');
+  function _trendCard(sys, d, isHot) {
+    const border = isHot ? 'rgba(34,197,94,0.4)' : 'rgba(239,68,68,0.4)';
+    const bg = isHot ? 'rgba(34,197,94,0.08)' : 'rgba(239,68,68,0.08)';
+    const icon = d.trend==='HOT_STREAK'?'\uD83D\uDD25':d.trend==='COLD_STREAK'?'\uD83E\uDDCA':d.trend==='TRENDING_UP'?'\u2197\uFE0F':d.trend==='TRENDING_DOWN'?'\u2198\uFE0F':d.trend==='NEWLY_FIXED'?'\uD83D\uDD27':'\uD83D\uDC94';
+    const trendLabel = d.trend.replace(/_/g,' ');
+    const wr4=d['4h'].wr, wr24=d['24h'].wr, wrAll=d.all.wr;
+    const maxWr = Math.max(wr4, wr24, wrAll, 1);
+    function miniBar(val, label, color) {
+      const w = Math.round(val/maxWr*100);
+      return '<div style="display:flex;align-items:center;gap:6px;margin:2px 0"><span style="font-size:10px;color:var(--text-dim);min-width:28px">'+label+'</span><div style="flex:1;background:rgba(255,255,255,0.05);border-radius:3px;height:14px;overflow:hidden"><div style="width:'+w+'%;background:'+color+';height:100%;border-radius:3px;min-width:2px"></div></div><span style="font-size:11px;font-weight:600;min-width:36px;text-align:right;color:'+color+'">'+val+'%</span></div>';
+    }
+    return '<div style="background:'+bg+';border:1px solid '+border+';border-radius:8px;padding:10px 14px;min-width:200px;flex:1;max-width:320px">'
+      +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">'
+      +'<span style="font-size:12px;font-weight:600;color:var(--text)">'+icon+' '+sys.replace(/_/g,' ')+'</span>'
+      +'<span style="font-size:9px;padding:2px 6px;border-radius:3px;background:'+(isHot?'rgba(34,197,94,0.2)':'rgba(239,68,68,0.2)')+';color:'+(isHot?'var(--green)':'var(--red)')+';font-weight:600">'+trendLabel+'</span>'
+      +'</div>'
+      +miniBar(wr4,'4h',isHot?'#22c55e':'#ef4444')
+      +miniBar(wr24,'24h','#60a5fa')
+      +miniBar(wrAll,'All','#888')
+      +'<div style="font-size:10px;color:var(--text-dim);margin-top:4px">'+d.detail+'</div>'
+      +'</div>';
+  }
+  let trendSectionHTML = '';
+  if (_hotSystems.length || _coldSystems.length) {
+    let cards = '';
+    if (_hotSystems.length) {
+      cards += '<div style="margin-bottom:8px"><span style="font-size:12px;font-weight:600;color:var(--green)">\uD83D\uDD25 Hot Streaks</span></div><div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px">';
+      _hotSystems.forEach(([sys,d]) => { cards += _trendCard(sys,d,true); });
+      cards += '</div>';
+    }
+    if (_coldSystems.length) {
+      cards += '<div style="margin-bottom:8px"><span style="font-size:12px;font-weight:600;color:var(--red)">\uD83E\uDDCA Cold Streaks</span></div><div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px">';
+      _coldSystems.forEach(([sys,d]) => { cards += _trendCard(sys,d,false); });
+      cards += '</div>';
+    }
+    trendSectionHTML = '<div style="margin-bottom:20px"><h2 style="margin-bottom:4px">System Health \u2014 Live Trends</h2>'
+      +'<p style="color:var(--text-dim);font-size:12px;margin:0 0 10px">Short-term vs long-term WR comparison. A 60% all-time system could be 20% right now.</p>'
+      +cards+'</div>';
+  }
 
   // ── Performance Breakdown by Category ──
   // Group systems by tier and WR threshold to show "the good within the horrible"
@@ -4192,7 +4270,7 @@ function renderOverview() {
     </div>`;
   }
 
-  el('tab-overview').innerHTML = breakdownHTML + activePositiveHTML + `
+  el('tab-overview').innerHTML = trendSectionHTML + breakdownHTML + activePositiveHTML + `
     <h2 style="margin-bottom:12px">Asset Class Breakdown</h2>
     <table class="data-table"><thead><tr>
       <th>Asset Class</th><th class="num">Active</th><th class="num">Closed</th><th class="num">Wins</th><th class="num">Losses</th>
@@ -6958,6 +7036,219 @@ function renderAgreementMatrix() {
   el('agreement-matrix').style.display = 'block';
 }
 
+
+// ── Strategy Consensus Matrix (True Signal — strategy-level, not system-level) ──
+function renderStrategyConsensus() {
+  var scmEl = el('strategy-consensus-matrix');
+  var bodyEl = el('scm-body');
+  if (!scmEl || !bodyEl) return;
+
+  var picks = D.picks?.active || [];
+  var closedPicks = D.picks?.recent_closed || [];
+  if (!picks.length) { scmEl.style.display = 'none'; return; }
+
+  function normSym(s) {
+    s = (s||'').toUpperCase().replace(/-/g,'').replace(/\/.*$/,'');
+    if (s.endsWith('USD') && !s.endsWith('USDT')) s += 'T';
+    if (!s.endsWith('USDT') && !s.endsWith('USD')) s += 'USDT';
+    return s;
+  }
+
+  var stratDirPerf = {};
+  var stratPerfAll = {};
+  for (var ci = 0; ci < closedPicks.length; ci++) {
+    var cp = closedPicks[ci];
+    var strat = cp.strategy || '';
+    if (!strat) continue;
+    var dir = (cp.direction||'').toUpperCase();
+    var status = (cp.status || cp.outcome || '').toUpperCase();
+    var pnl = parseFloat(cp.pnl_pct || 0) || 0;
+    var isWin = pnl > 0 || ['WON','WIN','TP_HIT','CLOSED_TP'].indexOf(status) >= 0;
+    var isLoss = pnl < 0 || ['LOST','LOSS','SL_HIT','CLOSED_SL'].indexOf(status) >= 0;
+    if (cp._auto_expired && Math.abs(pnl) < 0.001) continue;
+
+    if (!stratPerfAll[strat]) stratPerfAll[strat] = {wins:0,losses:0,trades:0,pnl:0};
+    stratPerfAll[strat].trades++;
+    if (isWin) stratPerfAll[strat].wins++;
+    if (isLoss) stratPerfAll[strat].losses++;
+    stratPerfAll[strat].pnl += pnl;
+
+    if (dir === 'LONG' || dir === 'SHORT') {
+      var sdKey = strat + '::' + dir;
+      if (!stratDirPerf[sdKey]) stratDirPerf[sdKey] = {wins:0,losses:0,trades:0,pnl:0};
+      stratDirPerf[sdKey].trades++;
+      if (isWin) stratDirPerf[sdKey].wins++;
+      if (isLoss) stratDirPerf[sdKey].losses++;
+      stratDirPerf[sdKey].pnl += pnl;
+    }
+  }
+
+  function getWR(p) { var r = p.wins + p.losses; return r > 0 ? (p.wins / r * 100) : 0; }
+  function scmIsWinner(p) {
+    if (!p || p.trades < 3) return false;
+    var wr = getWR(p);
+    return (wr >= 50 && p.trades >= 5) || (wr >= 60 && p.trades >= 3);
+  }
+
+  var symDirMap = {};
+  for (var pi = 0; pi < picks.length; pi++) {
+    var p = picks[pi];
+    var sym = normSym(p.symbol);
+    var pDir = (p.direction||'').toUpperCase();
+    if (pDir !== 'LONG' && pDir !== 'SHORT') continue;
+    var pStrat = p.strategy || '';
+    if (!pStrat) continue;
+    var source = p.source_system || '';
+    var pKey = sym + '::' + pDir;
+    if (!symDirMap[pKey]) symDirMap[pKey] = {symbol:sym, direction:pDir, winning:[], losing:[], untracked:[], total:0};
+    symDirMap[pKey].total++;
+
+    var prof = stratDirPerf[pStrat + '::' + pDir] || null;
+    if (!prof || prof.trades < 3) prof = stratPerfAll[pStrat] || null;
+    if (!prof || prof.trades < 3) {
+      var fwdWr = p.strat_fwd_wr;
+      var fwdTrades = p.strat_fwd_trades;
+      if (fwdWr != null && fwdTrades != null && fwdTrades >= 3) {
+        var wEst = Math.round(fwdWr / 100 * fwdTrades);
+        prof = {wins: wEst, losses: fwdTrades - wEst, trades: fwdTrades, pnl: 0};
+      }
+    }
+
+    var entry = {name: pStrat, system: source, wr: prof ? +getWR(prof).toFixed(1) : 0, trades: prof ? prof.trades : 0, pnl: prof ? +prof.pnl.toFixed(2) : 0};
+    if (prof && prof.trades >= 3) {
+      if (scmIsWinner(prof)) symDirMap[pKey].winning.push(entry);
+      else symDirMap[pKey].losing.push(entry);
+    } else {
+      symDirMap[pKey].untracked.push(entry);
+    }
+  }
+
+  for (var vk in symDirMap) {
+    symDirMap[vk].winning.sort(function(a,b) { return b.wr - a.wr || b.trades - a.trades; });
+    symDirMap[vk].losing.sort(function(a,b) { return b.wr - a.wr || b.trades - a.trades; });
+  }
+
+  function getConviction(w) { return w >= 5 ? 'VERY_HIGH' : w >= 3 ? 'HIGH' : w >= 2 ? 'MEDIUM' : w >= 1 ? 'LOW' : 'NONE'; }
+  function convBadge(c) {
+    var colors = {VERY_HIGH:'#22c55e',HIGH:'#22c55e',MEDIUM:'#eab308',LOW:'#f97316',NONE:'#ef4444'};
+    var bg = {VERY_HIGH:'rgba(34,197,94,0.15)',HIGH:'rgba(34,197,94,0.12)',MEDIUM:'rgba(234,179,8,0.12)',LOW:'rgba(249,115,22,0.12)',NONE:'rgba(239,68,68,0.12)'};
+    return '<span style="display:inline-block;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:700;color:' + colors[c] + ';background:' + bg[c] + ';border:1px solid ' + colors[c] + '30;letter-spacing:0.5px;">' + c.replace(/_/g,' ') + '</span>';
+  }
+
+  var scmEntries = [];
+  for (var ek in symDirMap) {
+    var ev = symDirMap[ek];
+    if (ev.total >= 2) scmEntries.push(ev);
+  }
+  scmEntries.sort(function(a,b) {
+    if (a.winning.length !== b.winning.length) return b.winning.length - a.winning.length;
+    return b.total - a.total;
+  });
+
+  if (!scmEntries.length) { scmEl.style.display = 'none'; return; }
+
+  var highConvLong = scmEntries.filter(function(e) { return e.direction === 'LONG' && e.winning.length >= 3; });
+  var highConvShort = scmEntries.filter(function(e) { return e.direction === 'SHORT' && e.winning.length >= 3; });
+  var avoidList = scmEntries.filter(function(e) { return e.winning.length === 0 && e.total >= 3; });
+
+  var h = '';
+  h += '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;align-items:center;">';
+  h += '<span style="font-size:11px;color:var(--text-dim);">Strategy-level consensus (only winning strategies count):</span>';
+  if (highConvLong.length) h += '<span style="font-size:11px;color:var(--green);">HIGH conviction LONG: <b>' + highConvLong.map(function(e){return e.symbol.replace('USDT','')}).join(', ') + '</b></span>';
+  if (highConvShort.length) h += '<span style="font-size:11px;color:var(--red);">HIGH conviction SHORT: <b>' + highConvShort.map(function(e){return e.symbol.replace('USDT','')}).join(', ') + '</b></span>';
+  if (avoidList.length) h += '<span style="font-size:11px;color:#666;">AVOID (' + avoidList.length + ' combos with 0 winners)</span>';
+  h += '</div>';
+
+  h += '<table class="matrix-table"><thead><tr>';
+  h += '<th style="text-align:left;min-width:120px;">Symbol</th>';
+  h += '<th>Dir</th>';
+  h += '<th style="color:var(--green)">Winners</th>';
+  h += '<th style="color:var(--red)">Losers</th>';
+  h += '<th style="color:var(--text-dim)">Untracked</th>';
+  h += '<th>Total</th>';
+  h += '<th>True Consensus</th>';
+  h += '<th>Conviction</th>';
+  h += '<th style="min-width:200px;">Top Winning Strategies</th>';
+  h += '</tr></thead><tbody>';
+
+  for (var si = 0; si < scmEntries.length; si++) {
+    var e = scmEntries[si];
+    var conv = getConviction(e.winning.length);
+    var dirColor = e.direction === 'LONG' ? 'var(--green)' : 'var(--red)';
+    var rowBg = (conv === 'HIGH' || conv === 'VERY_HIGH') ? 'background:rgba(34,197,94,0.04)' : conv === 'NONE' ? 'background:rgba(239,68,68,0.03)' : '';
+
+    h += '<tr style="' + rowBg + '">';
+    h += '<td style="font-weight:600;">' + e.symbol.replace('USDT','') + '</td>';
+    h += '<td><span style="color:' + dirColor + ';font-weight:600;">' + e.direction + '</span></td>';
+    h += '<td style="color:var(--green);font-weight:700;">' + e.winning.length + '</td>';
+    h += '<td style="color:var(--red);">' + e.losing.length + '</td>';
+    h += '<td style="color:var(--text-dim);">' + e.untracked.length + '</td>';
+    h += '<td>' + e.total + '</td>';
+    h += '<td style="font-weight:700;color:' + (e.winning.length >= 3 ? 'var(--green)' : e.winning.length >= 1 ? 'var(--yellow)' : 'var(--red)') + ';">' + e.winning.length + '</td>';
+    h += '<td>' + convBadge(conv) + '</td>';
+
+    h += '<td style="text-align:left;font-size:11px;">';
+    if (e.winning.length > 0) {
+      var shown = e.winning.slice(0, 3);
+      for (var wj = 0; wj < shown.length; wj++) {
+        var w = shown[wj];
+        h += '<div style="margin-bottom:2px;" title="' + w.name + ' (' + w.system + ') ' + w.trades + ' trades, ' + w.wr + '% WR">';
+        h += '<span style="color:var(--green);">' + w.wr.toFixed(0) + '%</span> ';
+        h += '<span style="color:var(--text);">' + (w.name.length > 30 ? w.name.substring(0,28) + '..' : w.name) + '</span> ';
+        h += '<span style="color:var(--text-dim);font-size:9px;">(' + w.trades + 't)</span>';
+        h += '</div>';
+      }
+      if (e.winning.length > 3) {
+        var detailId = 'scm-detail-' + e.symbol + '-' + e.direction;
+        h += '<div id="' + detailId + '" style="display:none;">';
+        for (var wk = 3; wk < e.winning.length; wk++) {
+          var w2 = e.winning[wk];
+          h += '<div style="margin-bottom:2px;">';
+          h += '<span style="color:var(--green);">' + w2.wr.toFixed(0) + '%</span> ';
+          h += '<span style="color:var(--text);">' + (w2.name.length > 30 ? w2.name.substring(0,28) + '..' : w2.name) + '</span> ';
+          h += '<span style="color:var(--text-dim);font-size:9px;">(' + w2.trades + 't)</span>';
+          h += '</div>';
+        }
+        h += '</div>';
+        h += '<a href="#" style="color:var(--cyan);font-size:10px;" onclick="event.preventDefault();var d=document.getElementById(\'' + detailId + '\');d.style.display=d.style.display===\'none\'?\'block\':\'none\';this.textContent=d.style.display===\'none\'?\'+' + (e.winning.length-3) + ' more...\':\'collapse\';">+' + (e.winning.length-3) + ' more...</a>';
+      }
+    } else {
+      h += '<span style="color:#666;">No winning strategies</span>';
+    }
+
+    if (e.losing.length > 0) {
+      var loseId = 'scm-lose-' + e.symbol + '-' + e.direction;
+      h += '<a href="#" style="color:var(--red);font-size:9px;display:block;margin-top:2px;" onclick="event.preventDefault();var d=document.getElementById(\'' + loseId + '\');d.style.display=d.style.display===\'none\'?\'block\':\'none\';">' + e.losing.length + ' losing</a>';
+      h += '<div id="' + loseId + '" style="display:none;border-top:1px solid var(--border);margin-top:3px;padding-top:3px;">';
+      for (var lm = 0; lm < Math.min(e.losing.length, 5); lm++) {
+        var l = e.losing[lm];
+        h += '<div style="margin-bottom:1px;">';
+        h += '<span style="color:var(--red);">' + l.wr.toFixed(0) + '%</span> ';
+        h += '<span style="color:var(--text-dim);">' + (l.name.length > 25 ? l.name.substring(0,23) + '..' : l.name) + '</span> ';
+        h += '<span style="color:#555;font-size:9px;">(' + l.trades + 't)</span>';
+        h += '</div>';
+      }
+      h += '</div>';
+    }
+    h += '</td>';
+    h += '</tr>';
+  }
+
+  h += '</tbody></table>';
+
+  h += '<div style="margin-top:12px;padding-top:8px;border-top:1px solid var(--border);font-size:10px;color:var(--text-dim);line-height:1.6;">';
+  h += '<b>True Consensus</b> = only strategies with WR&gt;=50%+5t or WR&gt;=60%+3t count. ';
+  h += 'A system may have 10 strategies, but only 2 are profitable on BTC LONG. Only those 2 count here.<br>';
+  h += '<b>Conviction:</b> VERY_HIGH (5+) | HIGH (3+) | MEDIUM (2) | LOW (1) | NONE (0 winning strategies). ';
+  h += 'The Legacy Agreement Matrix counts <em>systems</em> &mdash; this counts <em>proven winning strategies</em>.';
+  h += '</div>';
+
+  bodyEl.innerHTML = h;
+  el('scm-timestamp').textContent = D.generated_at ? 'Data: ' + new Date(D.generated_at).toLocaleString('en-US', { timeZone: 'America/New_York' }) + ' EST' : '';
+  scmEl.style.display = 'block';
+}
+
+
 // ── Performance Analytics tab ──
 function renderPerformance() {
   const closed = (D.picks?.recent_closed || []).slice();
@@ -8023,6 +8314,7 @@ async function init() {
   el('f-asset').value = 'CRYPTO';
   window._scoreGateFilter = false;
 
+  renderStrategyConsensus();
   renderAgreementMatrix();
   renderOverview();
   renderPicks();
