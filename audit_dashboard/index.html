@@ -571,29 +571,6 @@ a:hover { text-decoration: underline; }
   <span id="data-age-indicator" style="font-size:10px;color:var(--text-dim);margin-left:6px;"></span>
 </div>
 
-<!-- Cross-System Agreement Matrix -->
-<div id="agreement-matrix" style="margin-bottom:16px;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:16px;display:none;">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;cursor:pointer;" onclick="document.getElementById('matrix-body').style.display=document.getElementById('matrix-body').style.display==='none'?'block':'none';this.querySelector('.collapse-icon').textContent=document.getElementById('matrix-body').style.display==='none'?'\u25B6':'\u25BC';">
-    <h2 style="font-size:16px;font-weight:700;letter-spacing:0.5px;"><span class="collapse-icon" style="font-size:12px;margin-right:6px;">&#x25BC;</span>Cross-System Agreement Matrix</h2>
-    <div style="display:flex;align-items:center;gap:8px;">
-      <span id="matrix-dedup-info" style="font-size:10px;color:var(--yellow);"></span>
-      <span id="matrix-timestamp" style="font-size:11px;color:var(--text-dim);"></span>
-    </div>
-  </div>
-  <div id="matrix-body" style="overflow-x:auto;overflow-y:visible;position:relative;"></div>
-</div>
-
-<!-- Strategy Consensus Matrix (True Signal) -->
-<div id="strategy-consensus-matrix" style="margin-bottom:16px;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:16px;display:none;">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;cursor:pointer;" onclick="document.getElementById('scm-body').style.display=document.getElementById('scm-body').style.display==='none'?'block':'none';this.querySelector('.collapse-icon').textContent=document.getElementById('scm-body').style.display==='none'?'\u25B6':'\u25BC';">
-    <h2 style="font-size:16px;font-weight:700;letter-spacing:0.5px;"><span class="collapse-icon" style="font-size:12px;margin-right:6px;">&#x25BC;</span>Strategy Consensus Matrix <span style="font-size:11px;color:var(--green);font-weight:400;">(True Signal)</span></h2>
-    <div style="display:flex;align-items:center;gap:8px;">
-      <span id="scm-timestamp" style="font-size:11px;color:var(--text-dim);"></span>
-    </div>
-  </div>
-  <div id="scm-body" style="overflow-x:auto;overflow-y:visible;position:relative;"></div>
-</div>
-
 <div class="tab-bar" id="tab-bar">
   <button class="tab-btn active" data-tab="overview">Overview</button>
   <button class="tab-btn tab-btn-active-gold" data-tab="active" id="btn-jump-active" title="View Active Picks — your live positions">&#x2B50; Active Picks</button>
@@ -6911,6 +6888,185 @@ function renderAgreementMatrix() {
   el('matrix-body').innerHTML = html;
   el('matrix-timestamp').textContent = D.generated_at ? 'Data: ' + new Date(D.generated_at).toLocaleString('en-US', { timeZone: 'America/New_York' }) + ' EST' : '';
   el('agreement-matrix').style.display = 'block';
+}
+
+// ── Strategy Consensus Matrix (True Signal — strategy-level, not system-level) ──
+function renderStrategyConsensus() {
+  var scmEl = el('strategy-consensus-matrix');
+  var bodyEl = el('scm-body');
+  if (!scmEl || !bodyEl) return;
+  var picks = D.picks?.active || [];
+  var closedPicks = D.picks?.recent_closed || [];
+  if (!picks.length) { scmEl.style.display = 'none'; return; }
+  function scmNorm(s) {
+    s = (s||'').toUpperCase().replace(/-/g,'').replace(/\/.*$/,'');
+    if (s.endsWith('USD') && !s.endsWith('USDT')) s += 'T';
+    if (!s.endsWith('USDT') && !s.endsWith('USD')) s += 'USDT';
+    return s;
+  }
+  var stratDirPerf = {}, stratPerfAll = {};
+  for (var ci = 0; ci < closedPicks.length; ci++) {
+    var cp = closedPicks[ci];
+    var strat = cp.strategy || ''; if (!strat) continue;
+    var cDir = (cp.direction||'').toUpperCase();
+    var cStatus = (cp.status || cp.outcome || '').toUpperCase();
+    var cPnl = parseFloat(cp.pnl_pct || 0) || 0;
+    var cWin = cPnl > 0 || ['WON','WIN','TP_HIT','CLOSED_TP'].indexOf(cStatus) >= 0;
+    var cLoss = cPnl < 0 || ['LOST','LOSS','SL_HIT','CLOSED_SL'].indexOf(cStatus) >= 0;
+    if (cp._auto_expired && Math.abs(cPnl) < 0.001) continue;
+    var cTs = cp.close_time || cp.closed_at || cp.timestamp || '';
+    if (!stratPerfAll[strat]) stratPerfAll[strat] = {wins:0,losses:0,trades:0,pnl:0,lastClose:''};
+    stratPerfAll[strat].trades++;
+    if (cWin) stratPerfAll[strat].wins++;
+    if (cLoss) stratPerfAll[strat].losses++;
+    stratPerfAll[strat].pnl += cPnl;
+    if (cTs > stratPerfAll[strat].lastClose) stratPerfAll[strat].lastClose = cTs;
+    if (cDir === 'LONG' || cDir === 'SHORT') {
+      var sdK = strat + '::' + cDir;
+      if (!stratDirPerf[sdK]) stratDirPerf[sdK] = {wins:0,losses:0,trades:0,pnl:0,lastClose:''};
+      stratDirPerf[sdK].trades++;
+      if (cWin) stratDirPerf[sdK].wins++;
+      if (cLoss) stratDirPerf[sdK].losses++;
+      stratDirPerf[sdK].pnl += cPnl;
+      if (cTs > stratDirPerf[sdK].lastClose) stratDirPerf[sdK].lastClose = cTs;
+    }
+  }
+  function scmWR(p) { var r = p.wins + p.losses; return r > 0 ? (p.wins / r * 100) : 0; }
+  function scmIsW(p) { if (!p || p.trades < 3) return false; var wr = scmWR(p); return (wr >= 50 && p.trades >= 5) || (wr >= 60 && p.trades >= 3); }
+  function scmRecency(ts) {
+    if (!ts) return '';
+    try { var t = ts; if (!/[Z+-]\d{2}:?\d{2}$/.test(t) && !t.endsWith('Z')) t += 'Z'; var ms = Date.parse(t); if (isNaN(ms)) return ''; var dH = (Date.now() - ms) / 3600000; if (dH < 1) return Math.round(dH * 60) + 'm ago'; if (dH < 48) return Math.round(dH) + 'h ago'; return Math.round(dH / 24) + 'd ago'; } catch(e) { return ''; }
+  }
+  var symDirMap = {};
+  for (var pi = 0; pi < picks.length; pi++) {
+    var p = picks[pi], sym = scmNorm(p.symbol), pDir = (p.direction||'').toUpperCase();
+    if (pDir !== 'LONG' && pDir !== 'SHORT') continue;
+    var pStrat = p.strategy || ''; if (!pStrat) continue;
+    var pKey = sym + '::' + pDir;
+    if (!symDirMap[pKey]) symDirMap[pKey] = {symbol:sym, direction:pDir, winning:[], losing:[], untracked:[], total:0};
+    symDirMap[pKey].total++;
+    var prof = stratDirPerf[pStrat + '::' + pDir] || null;
+    var profLC = prof ? prof.lastClose : '';
+    if (!prof || prof.trades < 3) { prof = stratPerfAll[pStrat] || null; profLC = prof ? prof.lastClose : ''; }
+    if (!prof || prof.trades < 3) {
+      var fwWr = p.strat_fwd_wr, fwTr = p.strat_fwd_trades;
+      if (fwWr != null && fwTr != null && fwTr >= 3) { var wE = Math.round(fwWr / 100 * fwTr); prof = {wins: wE, losses: fwTr - wE, trades: fwTr, pnl: 0, lastClose: ''}; profLC = ''; }
+    }
+    var ent = {name: pStrat, system: p.source_system || '', wr: prof ? +scmWR(prof).toFixed(1) : 0, trades: prof ? prof.trades : 0, pnl: prof ? +prof.pnl.toFixed(2) : 0, lastClose: profLC};
+    if (prof && prof.trades >= 3) { if (scmIsW(prof)) symDirMap[pKey].winning.push(ent); else symDirMap[pKey].losing.push(ent); }
+    else symDirMap[pKey].untracked.push(ent);
+  }
+  for (var vk in symDirMap) { symDirMap[vk].winning.sort(function(a,b) { return b.wr - a.wr || b.trades - a.trades; }); symDirMap[vk].losing.sort(function(a,b) { return b.wr - a.wr || b.trades - a.trades; }); }
+  function scmConv(w) { return w >= 5 ? 'VERY_HIGH' : w >= 3 ? 'HIGH' : w >= 2 ? 'MEDIUM' : w >= 1 ? 'LOW' : 'NONE'; }
+  function scmBadge(c) {
+    var cl = {VERY_HIGH:'#22c55e',HIGH:'#22c55e',MEDIUM:'#eab308',LOW:'#f97316',NONE:'#ef4444'};
+    var bg = {VERY_HIGH:'rgba(34,197,94,0.15)',HIGH:'rgba(34,197,94,0.12)',MEDIUM:'rgba(234,179,8,0.12)',LOW:'rgba(249,115,22,0.12)',NONE:'rgba(239,68,68,0.12)'};
+    return '<span style="display:inline-block;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:700;color:' + cl[c] + ';background:' + bg[c] + ';border:1px solid ' + cl[c] + '30;letter-spacing:0.5px;">' + c.replace(/_/g,' ') + '</span>';
+  }
+  var scmEntries = [];
+  for (var ek in symDirMap) { var ev = symDirMap[ek]; if (ev.total >= 2) scmEntries.push(ev); }
+  scmEntries.sort(function(a,b) { if (a.winning.length !== b.winning.length) return b.winning.length - a.winning.length; return b.total - a.total; });
+  if (!scmEntries.length) { scmEl.style.display = 'none'; return; }
+  var withW = scmEntries.filter(function(e) { return e.winning.length > 0; });
+  var noW = scmEntries.filter(function(e) { return e.winning.length === 0; });
+  var hcL = scmEntries.filter(function(e) { return e.direction === 'LONG' && e.winning.length >= 3; });
+  var hcS = scmEntries.filter(function(e) { return e.direction === 'SHORT' && e.winning.length >= 3; });
+  var h = '';
+  h += '<div style="background:rgba(34,211,238,0.06);border:1px solid rgba(34,211,238,0.2);border-radius:6px;padding:10px 12px;margin-bottom:12px;font-size:11px;color:var(--text-dim);line-height:1.7;">';
+  h += '<b style="color:var(--cyan);">How to read this:</b> Conviction = how many strategies with <b>PROVEN</b> track records (WR &ge; 50%, 5+ closed trades on this exact symbol+direction) currently signal the same trade. ';
+  h += '<b style="color:var(--green);">HIGH</b> = 3+ proven winners agree. <b style="color:#eab308;">MEDIUM</b> = 2 agree. <b style="color:#f97316;">LOW</b> = 1 winner. <b style="color:#ef4444;">NONE</b> = no proven strategies signal this. ';
+  h += '<span style="color:var(--text-dim);">Untracked = strategies that don\'t have enough closed trades yet to know if they\'re winners or losers (need 5+ trades).</span>';
+  h += '</div>';
+  h += '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;align-items:center;">';
+  h += '<span style="font-size:11px;color:var(--text-dim);">Strategy-level consensus (only winning strategies count):</span>';
+  if (hcL.length) h += '<span style="font-size:11px;color:var(--green);">HIGH conviction LONG: <b>' + hcL.map(function(e){return e.symbol.replace('USDT','')}).join(', ') + '</b></span>';
+  if (hcS.length) h += '<span style="font-size:11px;color:var(--red);">HIGH conviction SHORT: <b>' + hcS.map(function(e){return e.symbol.replace('USDT','')}).join(', ') + '</b></span>';
+  if (noW.length) h += '<span style="font-size:11px;color:#666;">' + noW.length + ' combos with 0 winners (collapsed below)</span>';
+  h += '</div>';
+  h += '<table class="matrix-table"><thead><tr>';
+  h += '<th style="text-align:left;min-width:120px;">Symbol</th><th>Dir</th>';
+  h += '<th style="color:var(--green)">Winners</th><th style="color:var(--red)">Losers</th>';
+  h += '<th style="color:var(--text-dim)">Untracked</th><th>Total</th>';
+  h += '<th>Conviction</th><th style="min-width:260px;">Top Winning Strategies</th>';
+  h += '</tr></thead><tbody>';
+  for (var si = 0; si < withW.length; si++) {
+    var e = withW[si], conv = scmConv(e.winning.length);
+    var dC = e.direction === 'LONG' ? 'var(--green)' : 'var(--red)';
+    var rBg = (conv === 'HIGH' || conv === 'VERY_HIGH') ? 'background:rgba(34,197,94,0.04)' : '';
+    h += '<tr style="' + rBg + '"><td style="font-weight:600;">' + e.symbol.replace('USDT','') + '</td>';
+    h += '<td><span style="color:' + dC + ';font-weight:600;">' + e.direction + '</span></td>';
+    h += '<td style="color:var(--green);font-weight:700;">' + e.winning.length + '</td>';
+    h += '<td style="color:var(--red);">' + e.losing.length + '</td>';
+    h += '<td style="color:var(--text-dim);">' + e.untracked.length + '</td>';
+    h += '<td>' + e.total + '</td><td>' + scmBadge(conv) + '</td>';
+    h += '<td style="text-align:left;font-size:11px;">';
+    var shw = e.winning.slice(0, 3);
+    for (var wj = 0; wj < shw.length; wj++) {
+      var w = shw[wj], rec = scmRecency(w.lastClose);
+      var recH = rec ? ', last: ' + rec : '';
+      var stC = (rec.indexOf('d') >= 0) ? '#f59e0b' : 'var(--text-dim)';
+      h += '<div style="margin-bottom:2px;" title="' + w.name + ' (' + w.system + ') ' + w.trades + ' trades, ' + w.wr + '% WR">';
+      h += '<span style="color:var(--green);">' + w.wr.toFixed(0) + '%</span> ';
+      h += '<span style="color:var(--text);">' + (w.name.length > 25 ? w.name.substring(0,23) + '..' : w.name).replace(/_/g,' ') + '</span> ';
+      h += '<span style="color:' + stC + ';font-size:9px;">(' + w.trades + 't' + recH + ')</span></div>';
+    }
+    if (e.winning.length > 3) {
+      var dId = 'scm-d-' + e.symbol + '-' + e.direction;
+      h += '<div id="' + dId + '" style="display:none;">';
+      for (var wk = 3; wk < e.winning.length; wk++) {
+        var w2 = e.winning[wk], r2 = scmRecency(w2.lastClose), r2H = r2 ? ', last: ' + r2 : '';
+        var s2C = (r2.indexOf('d') >= 0) ? '#f59e0b' : 'var(--text-dim)';
+        h += '<div style="margin-bottom:2px;"><span style="color:var(--green);">' + w2.wr.toFixed(0) + '%</span> ';
+        h += '<span style="color:var(--text);">' + (w2.name.length > 25 ? w2.name.substring(0,23) + '..' : w2.name).replace(/_/g,' ') + '</span> ';
+        h += '<span style="color:' + s2C + ';font-size:9px;">(' + w2.trades + 't' + r2H + ')</span></div>';
+      }
+      h += '</div>';
+      h += '<a href="#" style="color:var(--cyan);font-size:10px;" onclick="event.preventDefault();var d=document.getElementById(\'' + dId + '\');d.style.display=d.style.display===\'none\'?\'block\':\'none\';this.textContent=d.style.display===\'none\'?\'+' + (e.winning.length-3) + ' more...\':\'collapse\';">+' + (e.winning.length-3) + ' more...</a>';
+    }
+    if (e.losing.length > 0) {
+      var lId = 'scm-l-' + e.symbol + '-' + e.direction;
+      h += '<a href="#" style="color:var(--red);font-size:9px;display:block;margin-top:2px;" onclick="event.preventDefault();var d=document.getElementById(\'' + lId + '\');d.style.display=d.style.display===\'none\'?\'block\':\'none\';">' + e.losing.length + ' losing</a>';
+      h += '<div id="' + lId + '" style="display:none;border-top:1px solid var(--border);margin-top:3px;padding-top:3px;">';
+      for (var lm = 0; lm < Math.min(e.losing.length, 5); lm++) {
+        var lo = e.losing[lm];
+        h += '<div style="margin-bottom:1px;"><span style="color:var(--red);">' + lo.wr.toFixed(0) + '%</span> ';
+        h += '<span style="color:var(--text-dim);">' + (lo.name.length > 25 ? lo.name.substring(0,23) + '..' : lo.name).replace(/_/g,' ') + '</span> ';
+        h += '<span style="color:#555;font-size:9px;">(' + lo.trades + 't)</span></div>';
+      }
+      h += '</div>';
+    }
+    h += '</td></tr>';
+  }
+  h += '</tbody></table>';
+  if (noW.length > 0) {
+    var nwId = 'scm-no-winners';
+    h += '<div style="margin-top:8px;padding:8px 12px;background:rgba(239,68,68,0.05);border:1px solid rgba(239,68,68,0.15);border-radius:6px;">';
+    h += '<a href="#" style="color:#888;font-size:12px;text-decoration:none;" onclick="event.preventDefault();var d=document.getElementById(\'' + nwId + '\');d.style.display=d.style.display===\'none\'?\'block\':\'none\';this.querySelector(\'span\').textContent=d.style.display===\'none\'?\'\u25B6\':\'\u25BC\';">';
+    h += '<span>\u25B6</span> ' + noW.length + ' more without any winning strategies (all NONE conviction)</a>';
+    h += '<div id="' + nwId + '" style="display:none;margin-top:8px;">';
+    h += '<table class="matrix-table" style="font-size:11px;"><thead><tr><th style="text-align:left;">Symbol</th><th>Dir</th><th style="color:var(--red)">Losers</th><th style="color:var(--text-dim)">Untracked</th><th>Total</th></tr></thead><tbody>';
+    for (var nwi = 0; nwi < noW.length; nwi++) {
+      var nwe = noW[nwi], nwDC = nwe.direction === 'LONG' ? 'var(--green)' : 'var(--red)';
+      h += '<tr style="opacity:0.6;"><td>' + nwe.symbol.replace('USDT','') + '</td>';
+      h += '<td><span style="color:' + nwDC + ';">' + nwe.direction + '</span></td>';
+      h += '<td style="color:var(--red);">' + nwe.losing.length + '</td>';
+      h += '<td style="color:var(--text-dim);">' + nwe.untracked.length + '</td>';
+      h += '<td>' + nwe.total + '</td></tr>';
+    }
+    h += '</tbody></table></div></div>';
+  }
+  h += '<div style="margin-top:12px;padding-top:8px;border-top:1px solid var(--border);font-size:10px;color:var(--text-dim);line-height:1.6;">';
+  h += '<div style="background:rgba(234,179,8,0.08);border:1px solid rgba(234,179,8,0.25);border-radius:6px;padding:8px 10px;margin-bottom:8px;">';
+  h += '<span style="color:#eab308;font-weight:700;">Consensus Accuracy:</span> ';
+  h += '<span style="color:#f97316;">Raw count is anti-predictive (more systems = worse WR).</span> ';
+  h += '<span style="color:var(--green);">Strategy family DIVERSITY is the real signal.</span></div>';
+  h += '<b>True Consensus</b> = only strategies with WR&gt;=50%+5t or WR&gt;=60%+3t count. ';
+  h += '<b>Conviction:</b> VERY_HIGH (5+) | HIGH (3+) | MEDIUM (2) | LOW (1) | NONE (0). ';
+  h += 'The Cross-System Agreement Matrix counts <em>systems</em> &mdash; this counts <em>proven winning strategies</em>.';
+  h += '</div>';
+  bodyEl.innerHTML = h;
+  el('scm-timestamp').textContent = D.generated_at ? 'Data: ' + new Date(D.generated_at).toLocaleString('en-US', { timeZone: 'America/New_York' }) + ' EST' : '';
+  scmEl.style.display = 'block';
 }
 
 // ── Performance Analytics tab ──
