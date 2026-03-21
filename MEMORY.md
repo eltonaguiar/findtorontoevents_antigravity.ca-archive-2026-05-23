@@ -7,3 +7,4 @@
 - Refactored run_predictions and run_backtests to use parallel execution and logging.
 - Added cache directory creation and ensured data persistence.
 - Long-term crypto mission: judge pick quality against the true hourly crypto winners, with a wider liquid universe and hindsight reverse-engineering of better entries and TP/SL templates.
+- Copy-trading research note: BingX and MQL5 are the strongest public source families for large-scale verified trader pools. BingX exposes crypto leaderboard cards with public performance stats; MQL5 exposes forex signal cards with growth, reliability, copy price, and category listings.

@@ -76,6 +76,7 @@ export default defineConfig({
     /(?:^|\/)tests\/audit_visual_validation\.spec\.js$/,
     /(?:^|\/)tests\/audit_copytrader_inspection\.spec\.ts$/,
     /(?:^|\/)tests\/supplemental_api_portfolio\.spec\.ts$/,
+    /(?:^|\/)tests\/multi_asset_copytrader\.spec\.ts$/,
   ],
   timeout: isRemoteVerify ? 90000 : 30000,
   retries: isRemoteVerify ? 1 : 0,

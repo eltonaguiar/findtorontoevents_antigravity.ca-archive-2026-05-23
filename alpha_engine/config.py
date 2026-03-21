@@ -20,9 +20,6 @@ MACRO_TICKERS = {
     "SPY": "SPY",
 }
 
-# Macro tickers for macro data loading
-MACRO_TICKERS = {"SPY": "SPY"}
-
 # Backtest start date for data loading (YYYY-MM-DD)
 BACKTEST_START = "2020-01-01"
 

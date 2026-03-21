@@ -254,6 +254,48 @@ def run_nansen_scraper() -> list:
         return []
 
 
+def run_zulutrade_scraper() -> list:
+    """Run ZuluTrade forex copy trading scraper, return list of picks."""
+    try:
+        from zulutrade_scraper import scan_zulutrade_traders, save_zulutrade_results
+        profiles, picks = scan_zulutrade_traders(max_traders=20)
+        save_zulutrade_results(profiles, picks)
+        return picks
+    except Exception as e:
+        print(f"  [ERROR] ZuluTrade scraper failed: {e}")
+        import traceback
+        traceback.print_exc()
+        return []
+
+
+def run_etoro_scraper() -> list:
+    """Run eToro Popular Investor scraper (forex + crypto), return list of picks."""
+    try:
+        from etoro_scraper import scan_etoro_traders, save_etoro_results
+        profiles, picks = scan_etoro_traders(max_traders=20)
+        save_etoro_results(profiles, picks)
+        return picks
+    except Exception as e:
+        print(f"  [ERROR] eToro scraper failed: {e}")
+        import traceback
+        traceback.print_exc()
+        return []
+
+
+def run_myfxbook_scraper() -> list:
+    """Run Myfxbook AutoTrade + community sentiment scraper, return list of picks."""
+    try:
+        from myfxbook_scraper import scan_myfxbook, save_myfxbook_results
+        profiles, picks = scan_myfxbook(max_systems=15)
+        save_myfxbook_results(profiles, picks)
+        return picks
+    except Exception as e:
+        print(f"  [ERROR] Myfxbook scraper failed: {e}")
+        import traceback
+        traceback.print_exc()
+        return []
+
+
 def deduplicate_picks(all_picks: list) -> list:
     """
     Deduplicate picks by symbol+direction.
@@ -357,7 +399,7 @@ def main():
     print("=" * 70)
     print("  COPY TRADER INTELLIGENCE v2.1 - MULTI-EXCHANGE SCANNER")
     print(f"  {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}")
-    print(f"  Sources: OKX | OKX-Futures | Hyperliquid | Bitget | Bybit | BingX | Gate.io | Binance | HTX | Nansen | DEX | GMX | Drift | CoinGlass | Dune")
+    print(f"  Sources: OKX | OKX-Futures | Hyperliquid | Bitget | Bybit | BingX | Gate.io | Binance | HTX | Nansen | DEX | GMX | Drift | CoinGlass | Dune | ZuluTrade | eToro | Myfxbook")
     print("=" * 70)
 
     # Parse flags
@@ -494,6 +536,30 @@ def main():
         all_picks.extend(dune_picks)
         scraper_results["Dune"] = len(dune_picks)
         print(f"  Dune: {len(dune_picks)} picks")
+
+    # -- Forex: ZuluTrade copy traders --
+    if not okx_only and not hl_only and not cex_only and not dex_only:
+        print("\n--- ZuluTrade Forex Copy Trading ---")
+        zt_picks = run_zulutrade_scraper()
+        all_picks.extend(zt_picks)
+        scraper_results["ZuluTrade"] = len(zt_picks)
+        print(f"  ZuluTrade: {len(zt_picks)} picks")
+
+    # -- Forex/Crypto: eToro Popular Investors --
+    if not okx_only and not hl_only and not cex_only and not dex_only:
+        print("\n--- eToro Popular Investors ---")
+        et_picks = run_etoro_scraper()
+        all_picks.extend(et_picks)
+        scraper_results["eToro"] = len(et_picks)
+        print(f"  eToro: {len(et_picks)} picks")
+
+    # -- Forex: Myfxbook AutoTrade + sentiment --
+    if not okx_only and not hl_only and not cex_only and not dex_only:
+        print("\n--- Myfxbook AutoTrade & Sentiment ---")
+        mfx_picks = run_myfxbook_scraper()
+        all_picks.extend(mfx_picks)
+        scraper_results["Myfxbook"] = len(mfx_picks)
+        print(f"  Myfxbook: {len(mfx_picks)} picks")
 
     if not all_picks:
         print("\n  [WARN] No picks generated from any scraper")

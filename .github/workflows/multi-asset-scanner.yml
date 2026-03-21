@@ -32,8 +32,12 @@ jobs:
       - name: Install dependencies
         run: pip install requests numpy pandas yfinance
 
-      - name: "Step 1: Run multi-asset copytrader scraper (forex/futures/stocks/commodities)"
+      - name: "Step 1a: Run multi-asset copytrader scraper (forex/futures/stocks/commodities)"
         run: python copy_trader_intel/multi_asset_copytrader_scraper.py
+        continue-on-error: true
+
+      - name: "Step 1b: Run CTA strategy replicator (academically-verified strategies)"
+        run: python copy_trader_intel/cta_strategy_replicator.py
         continue-on-error: true
 
       - name: "Step 2: Score all multi-asset strategies"
@@ -54,8 +58,14 @@ jobs:
           if os.path.exists(ma_file):
               with open(ma_file, encoding='utf-8') as f:
                   data = json.load(f)
-              for cat in ['forex', 'futures', 'commodities', 'stocks']:
-                  ma_picks.extend(data.get(cat, []))
+              ma_picks.extend(data.get('picks', []))
+
+          # Also load CTA picks
+          cta_file = 'copy_trader_intel/data/cta_picks.json'
+          if os.path.exists(cta_file):
+              with open(cta_file, encoding='utf-8') as f:
+                  cta_data = json.load(f)
+              ma_picks.extend(cta_data.get('picks', []))
 
           if not ma_picks:
               print('No multi-asset picks to merge')
@@ -145,6 +155,7 @@ jobs:
           git add -f copy_trader_intel/data/variation_portfolios.json 2>/dev/null || true
           git add -f copy_trader_intel/data/variation_scores.json 2>/dev/null || true
           git add -f copy_trader_intel/data/backtest_results.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/cta_picks.json 2>/dev/null || true
           git add -f audit_dashboard/data/forex_futures_picks.json 2>/dev/null || true
           git add -f alpha_engine/data/active_picks.json 2>/dev/null || true
 
