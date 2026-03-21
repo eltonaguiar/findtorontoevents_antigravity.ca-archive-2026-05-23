@@ -354,29 +354,29 @@ TSMOM Blend (Sharpe 1.31), Cross-Asset TSMOM (1.84), FX Multi-Factor (0.95), Don
 | `copy_trader_intel/data/quality_backtest_results.json` | Full quality grades, strategies, and backtest output (1,071 lines) |
 
 ### LOW-SCORE TRACKER SNAPSHOT (auto-updated)
-**Last scan:** 2026-03-21 19:18:41 UTC
-**Low-score winners:** 54 picks with score <50 and PnL > 0
-**Total missed PnL:** +81.38%
+**Last scan:** 2026-03-21 20:14:08 UTC
+**Low-score winners:** 15 picks with score <50 and PnL > 0
+**Total missed PnL:** +22.95%
 
 | Strategy Family | Winners | Total PnL% | Avg Score | Recommended Boost |
 |-----------------|---------|------------|-----------|-------------------|
-| rapid_fire | 19 | +39.1% | 45 | +10 |
-| copy_trader_highscore | 28 | +36.5% | 43 | +12 |
-| kimi_signal_tracking | 6 | +4.6% | 35 | - |
-| alpha_engine | 1 | +1.1% | 46 | - |
+| alpha_engine | 1 | +16.0% | 41 | - |
+| copy_trader_highscore | 12 | +5.8% | 36 | +18 |
+| rapid_fire | 1 | +0.8% | 26 | - |
+| kimi_signal_tracking | 1 | +0.3% | 19 | - |
 
 **Top 10 hidden winners:**
 
 | Symbol | PnL% | Score | Family |
 |--------|-------|-------|--------|
-| SIGNUSDT | +7.65% | 46 (boosted) | rapid_fire |
-| KATUSDT | +7.33% | 46 (boosted) | rapid_fire |
-| BARDUSDT | +6.80% | 44 (boosted) | rapid_fire |
-| PUMPUSDT | +5.35% | 46 (boosted) | copy_trader_highscore |
-| PENGUUSDT | +4.87% | 46 (boosted) | copy_trader_highscore |
-| WLDUSDT | +4.64% | 44 (boosted) | copy_trader_highscore |
-| DOTUSDT | +4.16% | 46 (boosted) | copy_trader_highscore |
-| ROBOUSDT | +3.03% | 46 (boosted) | rapid_fire |
-| PHAUSDT | +2.81% | 46 (boosted) | rapid_fire |
-| VIRTUALUSDT | +2.79% | 46 (boosted) | copy_trader_highscore |
+| ANIMEUSDT | +16.02% | 41 | alpha_engine |
+| ONDOUSDT | +1.50% | 24 | copy_trader_highscore |
+| BNBUSDT | +1.20% | 42 | copy_trader_highscore |
+| SOLUSDT | +0.97% | 29 | copy_trader_highscore |
+| RENDERUSDT | +0.83% | 26 | rapid_fire |
+| UNIUSDT | +0.66% | 46 | copy_trader_highscore |
+| ETHUSDT | +0.61% | 29 | copy_trader_highscore |
+| LTCUSDT | +0.34% | 19 | kimi_signal_tracking |
+| AVAXUSDT | +0.21% | 49 | copy_trader_highscore |
+| DOGEUSDT | +0.16% | 35 | copy_trader_highscore |
 
