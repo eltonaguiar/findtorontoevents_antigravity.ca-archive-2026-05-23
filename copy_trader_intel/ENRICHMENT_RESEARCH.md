@@ -1015,3 +1015,75 @@ The system will have meaningful enrichment context for every pick within 2 weeks
 - **Market cap vs ATH:** 47% below ($2.54T vs $4.82T) — deep accumulation territory
 - **BTC dominance:** 50.71% — neutral (no alt season signal yet)
 - **Hourly monitoring:** Scheduled (job `84424c09`) to track when supplemental strategies fire
+
+---
+
+## Part 8: Deep Codebase Gap Analysis (2026-03-21)
+
+*From comprehensive code audit of alpha_engine/, KIMI_RISEOFTHECLAW/, and copy_trader_intel/*
+
+### Dormant Code — Already Written, Not Activated
+
+| File | What It Does | Why Dormant | Action |
+|---|---|---|---|
+| `KIMI_RISEOFTHECLAW/api_config.py:195` | `get_exchange_netflow()` — CryptoQuant exchange flow | Partially coded, not called in live_scanner | Wire into KIMI scanner |
+| `alpha_engine/mempool_signal.py` | BTC mempool congestion signals | Implemented but not in scanner strategy registry | Add to `scanner.py` imports |
+| `LUNARCRUSH_API` env var | Social sentiment Galaxy Score | Key exists, never called | Build `lunarcrush_galaxy_score` strategy |
+
+### Critical Data Gaps (by predicted impact on win rate)
+
+**Tier 1 — Highest ROI (estimated +2-5% win rate)**
+
+1. **Stablecoin exchange inflow velocity**
+   - When USDC/USDT flow INTO exchanges at 2-3x normal rate = distribution risk (65%+ predictive for 3-5 day tops)
+   - Source: CryptoQuant (API key exists), DefiLlama stablecoin endpoints
+   - Strategy: `stablecoin_inflow_warning` — SELL signal when inflow velocity > 2x 7d average
+
+2. **Cross-exchange funding rate divergence**
+   - Binance funding +0.2% but Bybit -0.1% = basis arb predicting directional move
+   - Source: Already have Binance + Bybit funding APIs
+   - Strategy: `funding_spread_arbitrage` — trade the convergence
+
+3. **DEX swap volume (Uniswap V4)**
+   - Uniswap subgraph is FREE (no key). $2B+ flows in Feb 2026
+   - Concentrated liquidity repositioning predicts next move 1-2 candles ahead
+   - Strategy: `dex_volume_momentum` — rising DEX volume with low CEX volume = smart money accumulating
+
+**Tier 2 — Medium ROI**
+
+4. **Solana TPS + Pump.fun launch rate**
+   - Meme coin launch velocity correlates with Solana ecosystem rallies 3-5 days ahead
+   - Source: Solana RPC (free), Helius API (free tier)
+   - Strategy: `solana_ecosystem_momentum`
+
+5. **Global macro overlay (VIX, DXY, treasury spread)**
+   - VIX > 30 + crypto rally = trap. DXY falling + BTC rising = confirmed
+   - Source: Yahoo Finance (yfinance already imported), FRED API
+   - Strategy: `macro_regime_filter` — confidence modifier on all signals
+
+6. **Orderbook depth cross-exchange**
+   - Binance thin book + Kraken thick book = manipulation in progress
+   - Source: Already have Binance + Kraken + Bybit APIs
+   - Strategy: `cross_exchange_depth_divergence`
+
+### Integration Priority for Next Wave
+
+```
+Wave 4 (immediate — activate dormant code):
+  1. Wire mempool_signal.py into scanner
+  2. Activate CryptoQuant exchange netflow
+  3. Build LunarCrush Galaxy Score strategy
+
+Wave 5 (new APIs — all FREE):
+  4. btc_dominance_rotation (Coinlore)
+  5. btc_miner_revenue_divergence (Blockchain.info)
+  6. market_cap_ath_distance (Coinpaprika)
+  7. solana_tps_momentum (Solana RPC)
+  8. gemini_premium_tracker (Gemini)
+  9. btc_fee_volatility_predictor (Blockchain.info)
+
+Wave 6 (DEX + stablecoin — highest ceiling):
+  10. stablecoin_inflow_warning (CryptoQuant + DefiLlama)
+  11. dex_volume_momentum (Uniswap subgraph)
+  12. funding_spread_arbitrage (Binance + Bybit cross-exchange)
+```
