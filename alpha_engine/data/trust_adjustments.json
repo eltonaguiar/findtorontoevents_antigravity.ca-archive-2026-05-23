@@ -1,27 +1,36 @@
 {
   "strategy_adjustments": {
     "rsi_bounce_backfill": {
-      "boost": 0.05,
-      "reason": "50% WR over last 10 trades",
-      "total_trades": 27,
-      "wr_last10": 0.5,
+      "boost": 0.1,
+      "reason": "60% WR over last 10 trades",
+      "total_trades": 23,
+      "wr_last10": 0.6,
       "wr_last20": 0.55,
       "profit_factor": 1.69,
-      "avg_pnl": 0.0031
+      "avg_pnl": 0.0029
+    },
+    "ema_crossover_backfill": {
+      "boost": 0.05,
+      "reason": "50% WR over last 10 trades",
+      "total_trades": 33,
+      "wr_last10": 0.5,
+      "wr_last20": 0.5,
+      "profit_factor": 1.5,
+      "avg_pnl": 0.0075
     },
     "ml_enhanced_BNBUSDT_15m_B_lightgbm": {
       "boost": 0.15,
       "reason": "100% WR over last 10 trades",
-      "total_trades": 14,
+      "total_trades": 15,
       "wr_last10": 1.0,
-      "wr_last20": 0.9286,
-      "profit_factor": 435.32,
-      "avg_pnl": 0.0683
+      "wr_last20": 0.9333,
+      "profit_factor": 455.56,
+      "avg_pnl": 0.0667
     },
     "ml_enhanced_FETUSDT_1d_B_lightgbm": {
       "boost": 0.15,
       "reason": "100% WR over last 10 trades",
-      "total_trades": 13,
+      "total_trades": 14,
       "wr_last10": 1.0,
       "wr_last20": 1.0,
       "profit_factor": 99.0,
@@ -66,37 +75,42 @@
     "winner_pattern_precursor": {
       "boost": -0.15,
       "reason": "10% WR over last 10 trades",
-      "total_trades": 52,
+      "total_trades": 69,
       "wr_last10": 0.1,
-      "wr_last20": 0.05,
-      "profit_factor": 0.0,
-      "avg_pnl": -0.0059
+      "wr_last20": 0.15,
+      "profit_factor": 0.59,
+      "avg_pnl": -0.0049
     },
     "copy_hl_NMTD_25M": {
       "boost": 0.15,
       "reason": "70% WR over last 10 trades",
-      "total_trades": 14,
+      "total_trades": 16,
       "wr_last10": 0.7,
-      "wr_last20": 0.7857,
-      "profit_factor": 5.15,
-      "avg_pnl": 0.0187
+      "wr_last20": 0.8125,
+      "profit_factor": 6.09,
+      "avg_pnl": 0.02
     },
     "binance_smart_money": {
-      "boost": 0.1,
-      "reason": "60% WR over last 10 trades",
-      "total_trades": 13,
+      "boost": 0.15,
+      "reason": "70% WR over last 10 trades",
+      "total_trades": 18,
+      "wr_last10": 0.7,
+      "wr_last20": 0.5556,
+      "profit_factor": 3.4,
+      "avg_pnl": 0.0154
+    },
+    "hl_funding_fade": {
+      "boost": 0.05,
+      "reason": "60% WR over last 5 trades",
+      "total_trades": 5,
       "wr_last10": 0.6,
-      "wr_last20": 0.4615,
-      "profit_factor": 2.08,
-      "avg_pnl": 0.007
+      "wr_last20": 0.6,
+      "profit_factor": 2.86,
+      "avg_pnl": 0.0193
     }
   },
   "symbol_adjustments": {
     "volume_spike_backfill": {
-      "PIXELUSDT": {
-        "boost": -0.1,
-        "reason": "16% WR (31 trades)"
-      },
       "SAHARAUSDT": {
         "boost": -0.1,
         "reason": "27% WR (33 trades)"
@@ -104,6 +118,10 @@
       "ANKRUSDT": {
         "boost": -0.1,
         "reason": "29% WR (21 trades)"
+      },
+      "PIXELUSDT": {
+        "boost": -0.1,
+        "reason": "10% WR (10 trades)"
       }
     },
     "rsi_bounce_backfill": {
@@ -115,13 +133,13 @@
     "ml_enhanced_BNBUSDT_15m_B_lightgbm": {
       "BNBUSDT": {
         "boost": 0.08,
-        "reason": "93% WR (14 trades)"
+        "reason": "93% WR (15 trades)"
       }
     },
     "ml_enhanced_FETUSDT_1d_B_lightgbm": {
       "FETUSDT": {
         "boost": 0.08,
-        "reason": "100% WR (13 trades)"
+        "reason": "100% WR (14 trades)"
       }
     },
     "ml_enhanced_BTCUSDT_15m_D_ensemble_stack": {
@@ -147,13 +165,19 @@
         "boost": 0.08,
         "reason": "100% WR (6 trades)"
       }
+    },
+    "copy_hl_NMTD_25M": {
+      "FARTCOINUSDT": {
+        "boost": 0.08,
+        "reason": "100% WR (5 trades)"
+      }
     }
   },
   "meta": {
     "total_closed_analyzed": 485,
-    "strategies_analyzed": 148,
-    "strategies_boosted": 7,
+    "strategies_analyzed": 151,
+    "strategies_boosted": 9,
     "strategies_penalized": 3
   },
-  "last_updated": "2026-03-21T00:50:40.226747+00:00"
+  "last_updated": "2026-03-21T12:24:56.327754+00:00"
 }
