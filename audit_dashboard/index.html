@@ -8806,9 +8806,14 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         });
 
-        // --- Column filter inputs ---
+        // --- Column filter inputs (skip for performance/leaderboard/forward-trades tables — too noisy) ---
         if (headers.length < 3) return;
         if (table.querySelectorAll('tr').length < 5) return;
+        // Skip filter rows for specific sections that don't benefit from inline filters
+        const parentSection = table.closest('#tab-performance, #tab-systems, #tab-leaderboard, #tab-btvsfwd, #tab-portfolios, [id*="perf-breakdown"], [id*="forward-trades"]');
+        const tableText = (table.querySelector('thead')?.textContent || '').toLowerCase();
+        const isMetaTable = tableText.includes('category') || tableText.includes('rank') || tableText.includes('system') || tableText.includes('asset class') || tableText.includes('open') && tableText.includes('winners');
+        if (parentSection || isMetaTable) return; // Skip — these tables have their own filters or don't need them
 
         const filterRow = document.createElement('tr');
         filterRow.className = 'filter-row';
