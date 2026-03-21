@@ -1,8 +1,14 @@
 import json
 import time
+import sys
 import urllib.request
 import urllib.error
 from datetime import datetime, timezone
+
+# Windows UTF-8 fix
+if sys.platform == "win32":
+    sys.stdout = open(sys.stdout.fileno(), mode='w', encoding='utf-8', closefd=False, errors='replace')
+    sys.stderr = open(sys.stderr.fileno(), mode='w', encoding='utf-8', closefd=False, errors='replace')
 
 BASE = "https://www.okx.com/api/v5/copytrading"
 
