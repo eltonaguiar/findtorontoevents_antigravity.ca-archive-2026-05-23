@@ -22,6 +22,46 @@
 
 ---
 
+## Audit Dashboard Session 2 — 2026-03-21 15:30-16:00 EST
+
+### Fixes Deployed
+
+1. **Score tier filter not applying to Closed Picks** (CRITICAL BUG): The `f-score-tier` dropdown (50+, 70+, etc.) was only filtering `activePicks` in `renderPicks()`, not `closedPicks`. Users selecting "50+ Trade Entry" still saw closed picks with score 44. Fixed by adding matching filter to closedPicks in renderPicks().
+
+2. **Closed picks missing entry/close dates**: `_normalize_pick()` now outputs a separate `closed_at` field sourced from `resolved_at`/`closed_at`/`exit_time`. Timestamp priority reordered so entry-time fields come first. Closed Picks tab now shows "Entered (EST)" and "Closed (EST)" as separate columns.
+
+3. **Closed picks missing Score column**: Added `score` to `closedCols` array. Score badges with grade (A-F) now visible in closed picks.
+
+4. **Filter banner incomplete**: `renderSummary()` and `renderPicks()` now include score tier in the filter display (e.g., "Score >= 50").
+
+5. **Copy trader badges**: Strategy cells show colored badges — REAL COPY (green), RE CLONE (purple), CONSENSUS (yellow), HI-SCORE (blue) — with tooltips explaining each type.
+
+6. **Agreement matrix filter inputs removed**: Column filter inputs were cluttering the cross-system matrix without value.
+
+7. **Collapsible overview sections**: Performance Breakdown, Active Positive Systems, Asset Class, System Leaderboard all collapsible.
+
+8. **Per-strategy breakdown in backend**: `collect_system_stats()` now tracks per-strategy stats within each system (WR, PnL, LONG/SHORT direction, top symbols). Data available in payload for frontend drill-down.
+
+9. **WR Drill-Down clarification**: Added note "Closed trades only — active/open positions are NOT included."
+
+### Score Analysis (concerning findings)
+
+| Score Tier | Trades | WR | Avg PnL | Status |
+|---|---|---|---|---|
+| 0-24 | 13 | 0% | -4.39% | Working correctly |
+| 25-49 | 1,007 | 47.3% | -0.14% | Expected |
+| **50-69** | **892** | **35.4%** | **-0.67%** | **BROKEN — worse than 25-49** |
+| 70+ | 66 | 57.6% | +2.65% | Working well |
+
+The 50-69 tier underperforming the 25-49 tier suggests scoring is boosting wrong picks into "trade" zone. Needs deeper investigation into which score components are misleading.
+
+### Regime Issues
+- All 1,978 recent_closed picks have `unknown` regime — picks aren't tagged at entry time
+- Summary shows RANGING for full 9,938 dataset — only one regime detected
+- Direction: LONG 40.5% WR, SHORT 47.2% WR but worse avg PnL (-0.74%)
+
+---
+
 ## CopyTrader Research Summary — Updated 2026-03-21
 
 ---

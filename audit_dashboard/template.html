@@ -3796,6 +3796,11 @@ function renderPicks() {
   });
   let closedPicks = (D.picks?.recent_closed || []).filter(p => matchFilter(p, f));
   closedPicks = closedPicks.filter(p => !isBlockedSystem(p.source_system));
+  // Apply score tier filter to closed picks (same as active picks)
+  if (scoreTier === 'noise') { closedPicks = closedPicks.filter(p => (p.score || 0) < 30); }
+  else if (scoreTier === 'paper') { closedPicks = closedPicks.filter(p => { const s = p.score || 0; return s >= 30 && s < 50; }); }
+  else if (scoreTier === 'trade') { closedPicks = closedPicks.filter(p => (p.score || 0) >= 50); }
+  else if (scoreTier === 'conviction') { closedPicks = closedPicks.filter(p => (p.score || 0) >= 70); }
 
   // Store for AI analysis modal lookup
   window._renderedPicks = activePicks;
