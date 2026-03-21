@@ -382,7 +382,12 @@ const ENGINE_COLORS = {genesis:'#00ff88',atlas:'#00aaff',nexus:'#ff6600',legion:
 const ENGINE_NAMES_MAP = {
   genetic_programmer:'genesis', gp:'genesis', audit_ensemble:'nexus', audit:'nexus',
   mape:'atlas', map_elites:'atlas', ensemble:'legion', ensemble_coevolution:'legion',
-  failure_evolver:'phoenix', failure:'phoenix'
+  failure_evolver:'phoenix', failure:'phoenix',
+  dna_winner_mutations:'genesis', dna_winner:'genesis',
+  mega_mutation:'atlas', "mega mutation":'atlas',
+  confluence_dna_mutations:'nexus', confluence_mutation:'nexus', confluence:'nexus',
+  battleground_mutation:'legion', battleground:'legion',
+  momentum_scalp:'phoenix', momentum_scalp_mutations:'phoenix'
 };
 const CLOSED_PICKS_KEY = 'darwin_closed_picks';
 const TRACKED_PICKS_KEY = 'darwin_tracked_picks';
@@ -418,7 +423,7 @@ function clearClosedPicks() {
 
 // Generate a unique key for a pick to track it
 function pickKey(p) {
-  return (p.symbol||'') + '_' + (p.engine||p.source_system||'') + '_' + (p.strategy||'') + '_' + (p.direction||'');
+  return (p.symbol||'') + '_' + (p.engine||p.source_system||'') + '_' + (p.strategy||p.mutation_name||'') + '_' + resolveDirection(p);
 }
 
 function timeAgo(ts) {
@@ -465,8 +470,16 @@ function pct(v) {
 }
 
 function resolveEngine(p) {
-  const raw = (p.engine || p.source_system || 'unknown').toLowerCase();
+  const raw = (p.engine || p.source_system || p.tag || 'unknown').toLowerCase();
   return ENGINE_NAMES_MAP[raw] || raw;
+}
+
+function resolveDirection(p) {
+  let dir = p.direction || p.signal || p.signal_type || '';
+  dir = dir.toUpperCase();
+  if (dir === 'BUY') return 'LONG';
+  if (dir === 'SELL') return 'SHORT';
+  return dir || '—';
 }
 
 async function fetchJSON(url) {
@@ -519,19 +532,21 @@ async function checkTPSL(picks) {
     if (!price) continue;
 
     const entry = parseFloat(p.entry_price) || 0;
-    const tp = parseFloat(p.take_profit) || 0;
-    const sl = parseFloat(p.stop_loss) || 0;
-    const dir = (p.direction || '').toUpperCase();
+    const tp = parseFloat(p.take_profit || p.tp_price) || 0;
+    const sl = parseFloat(p.stop_loss || p.sl_price) || 0;
+    const dir = resolveDirection(p);
 
     // Calculate TP/SL from percentages if absolute values are 0 but percentages exist
     let effectiveTP = tp;
     let effectiveSL = sl;
     if (entry > 0) {
       if (tp === 0 && p.tp_pct) {
-        effectiveTP = dir === 'LONG' ? entry * (1 + p.tp_pct) : entry * (1 - p.tp_pct);
+        const tpPct = p.tp_pct > 1 ? p.tp_pct / 100 : p.tp_pct; // handle both 5.2 and 0.052
+        effectiveTP = dir === 'LONG' ? entry * (1 + tpPct) : entry * (1 - tpPct);
       }
       if (sl === 0 && p.sl_pct) {
-        effectiveSL = dir === 'LONG' ? entry * (1 - p.sl_pct) : entry * (1 + p.sl_pct);
+        const slPct = p.sl_pct > 1 ? p.sl_pct / 100 : p.sl_pct;
+        effectiveSL = dir === 'LONG' ? entry * (1 - slPct) : entry * (1 + slPct);
       }
     }
 
@@ -547,8 +562,8 @@ async function checkTPSL(picks) {
         take_profit: effectiveTP,
         stop_loss: effectiveSL,
         engine: resolveEngine(p),
-        strategy: p.strategy,
-        opened: p.timestamp || new Date().toISOString(),
+        strategy: p.strategy || p.mutation_name,
+        opened: p.timestamp || p.opened_at || new Date().toISOString(),
         closed: false
       };
       changed = true;
@@ -652,18 +667,18 @@ function renderPicks(picks) {
     const confPct = (conf <= 1 ? conf*100 : conf).toFixed(0);
     const barW = Math.min(confPct, 100);
     const barColor = ENGINE_COLORS[eng] || '#888';
-    const dir = (p.direction||'—').toUpperCase();
-    const ts = toEST(p.timestamp);
+    const dir = resolveDirection(p);
+    const ts = toEST(p.timestamp || p.opened_at);
 
     // Entry price: use entry_price field, or try to derive
     const entry = parseFloat(p.entry_price) || 0;
     const entryStr = fmtPrice(entry, p.symbol);
 
     // TP/SL: use absolute values or derive from percentages
-    let tp = parseFloat(p.take_profit) || 0;
-    let sl = parseFloat(p.stop_loss) || 0;
-    if (entry > 0 && tp === 0 && p.tp_pct) tp = dir === 'LONG' ? entry * (1 + p.tp_pct) : entry * (1 - p.tp_pct);
-    if (entry > 0 && sl === 0 && p.sl_pct) sl = dir === 'LONG' ? entry * (1 - p.sl_pct) : entry * (1 + p.sl_pct);
+    let tp = parseFloat(p.take_profit || p.tp_price) || 0;
+    let sl = parseFloat(p.stop_loss || p.sl_price) || 0;
+    if (entry > 0 && tp === 0 && p.tp_pct) { const r = p.tp_pct > 1 ? p.tp_pct/100 : p.tp_pct; tp = dir === 'LONG' ? entry * (1 + r) : entry * (1 - r); }
+    if (entry > 0 && sl === 0 && p.sl_pct) { const r = p.sl_pct > 1 ? p.sl_pct/100 : p.sl_pct; sl = dir === 'LONG' ? entry * (1 - r) : entry * (1 + r); }
     const tpStr = fmtPrice(tp, p.symbol);
     const slStr = fmtPrice(sl, p.symbol);
 
@@ -766,11 +781,16 @@ function renderConsensus(picks) {
   html += '<table style="width:100%"><thead><tr><th>Symbol</th><th>Engines</th><th>Avg Confidence</th><th>Direction</th><th>Avg Win Rate</th></tr></thead><tbody>';
   consensus.sort((a,b) => b[1].length - a[1].length);
   consensus.forEach(([sym, arr]) => {
-    const engines = arr.map(p => `<span class="engine-tag ${resolveEngine(p)}">${resolveEngine(p).toUpperCase()}</span>`).join(' ');
+    const engineCounts = {};
+    arr.forEach(p => { const e = resolveEngine(p); engineCounts[e] = (engineCounts[e] || 0) + 1; });
+    const engines = Object.entries(engineCounts)
+      .sort((a,b) => b[1] - a[1])
+      .map(([e, c]) => `<span class="engine-tag ${e}">${e.toUpperCase()}${c > 1 ? ' ('+c+')' : ''}</span>`)
+      .join(' ');
     const avgConf = arr.reduce((s,p) => s + (parseFloat(p.confidence)||0), 0) / arr.length;
     const avgWR = arr.reduce((s,p) => s + (parseFloat(p.win_rate)||0), 0) / arr.length;
-    const dirs = arr.map(p => (p.direction||'').toLowerCase());
-    const dir = dirs.every(d => d === dirs[0]) ? dirs[0].toUpperCase() : 'MIXED';
+    const dirs = arr.map(p => resolveDirection(p));
+    const dir = dirs.every(d => d === dirs[0]) ? dirs[0] : 'MIXED';
     html += `<tr>
       <td style="font-weight:700;color:var(--text-bright)">${sym}</td>
       <td>${engines}</td>
@@ -835,18 +855,28 @@ async function loadData() {
   const results = ENGINES.map((e, i) => {
     const live = liveResults[i];
     const old = oldResults[i];
+    // Normalize: some files use open_picks instead of picks
+    if (live && !live.picks && live.open_picks) live.picks = live.open_picks;
+    if (old && !old.picks && old.open_picks) old.picks = old.open_picks;
     if (live && live.picks && live.picks.length > 0) {
       // Merge metadata for dashboard cards
       live.status = 'active';
       live.last_run = live.metadata?.timestamp || live.generated_at || live.timestamp;
       live.best_fitness = live.metadata?.total_mutations || live.best_fitness || (live.picks ? live.picks.length : 0);
       live.picks_count = live.picks ? live.picks.length : 0;
+      live.strategies_count = live.metadata?.total_mutations || live.strategies_count || live.picks_count;
       return live;
+    }
+    if (old) {
+      if (!old.strategies_count) old.strategies_count = old.metadata?.total_mutations || (old.picks ? old.picks.length : 0);
     }
     return old;
   });
-  // Also fetch universal picks
-  const universalData = await fetchData('universal_picks.json');
+  // Also fetch universal picks and server-side closed picks
+  const [universalData, serverClosedData] = await Promise.all([
+    fetchData('universal_picks.json'),
+    fetchData('closed_picks.json')
+  ]);
 
   ENGINES.forEach((e, i) => {
     engineData[e] = results[i];
@@ -874,6 +904,29 @@ async function loadData() {
         });
       }
     }
+  }
+
+  // Merge server-side closed picks from data files
+  const serverClosed = [];
+  if (Array.isArray(serverClosedData) && serverClosedData.length > 0) {
+    serverClosed.push(...serverClosedData);
+  }
+  ENGINES.forEach(e => {
+    const d = engineData[e];
+    if (d && d.closed_picks && d.closed_picks.length > 0) {
+      d.closed_picks.forEach(p => { p.engine = p.engine || e; serverClosed.push(p); });
+    }
+  });
+  if (serverClosed.length > 0) {
+    const existingKeys = new Set(closedPicks.map(p => pickKey(p)));
+    serverClosed.forEach(p => {
+      const key = pickKey(p);
+      if (!existingKeys.has(key)) {
+        closedPicks.push(p);
+        existingKeys.add(key);
+      }
+    });
+    savePersistedState();
   }
 
   // Check TP/SL against live prices

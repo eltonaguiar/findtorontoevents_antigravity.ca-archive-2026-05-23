@@ -500,9 +500,16 @@ a:hover { text-decoration: underline; }
   .filter-bar { flex-direction: column; }
   .tab-btn { padding: 8px 10px; font-size: 12px; }
 }
+/* Toast notifications */
+.toast-container { position: fixed; bottom: 40px; right: 20px; z-index: 10000; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+.toast { background: rgba(26,26,46,0.95); border: 1px solid var(--border); border-radius: 8px; padding: 8px 16px; color: var(--text); font-size: 12px; backdrop-filter: blur(8px); box-shadow: 0 4px 12px rgba(0,0,0,0.4); transform: translateX(120%); animation: toastSlideIn 0.3s ease forwards; pointer-events: auto; }
+.toast.toast-out { animation: toastSlideOut 0.3s ease forwards; }
+@keyframes toastSlideIn { from { transform: translateX(120%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+@keyframes toastSlideOut { from { transform: translateX(0); opacity: 1; } to { transform: translateX(120%); opacity: 0; } }
 </style>
 </head>
 <body>
+<div class="toast-container" id="toast-container"></div>
 
 <div class="header">
   <h1>Unified Audit Dashboard <span style="font-size:0.45em;opacity:0.6;font-weight:400;">v99.0</span></h1>
@@ -1744,6 +1751,33 @@ function _updateLiveIndicator() {
   }
 }
 
+// ── Toast Notification System ──
+function showToast(msg, duration) {
+  duration = duration || 3000;
+  const container = document.getElementById('toast-container');
+  if (!container) return;
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  toast.textContent = msg;
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.classList.add('toast-out');
+    setTimeout(() => { toast.remove(); }, 300);
+  }, duration);
+}
+// Intercept meta-refresh to show toast before page reloads
+(function() {
+  const metaRefresh = document.querySelector('meta[http-equiv="refresh"]');
+  if (metaRefresh) {
+    const secs = parseInt(metaRefresh.content, 10) || 300;
+    metaRefresh.remove();
+    setTimeout(() => {
+      showToast('Refreshing data...', 2500);
+      setTimeout(() => { location.reload(); }, 2500);
+    }, secs * 1000);
+  }
+})();
+
 // Auto-refresh every 30 seconds
 let _priceRefreshCountdown = 30;
 setInterval(() => {
@@ -1752,6 +1786,7 @@ setInterval(() => {
   if (el) el.textContent = `Next: ${Math.max(0,_priceRefreshCountdown)}s`;
   if (_priceRefreshCountdown <= 0) {
     _priceRefreshCountdown = 30;
+    showToast('Updating prices...', 2000);
     fetchLivePrices(true);
   }
 }, 1000);
@@ -2446,6 +2481,7 @@ function picksTable(picks, cols) {
         return `<td><a href="${url}" target="_blank" title="${assetTip}" style="text-decoration: underline dotted;">${v}</a>${memeWarn}${liqWarn}</td>`;
       }
       if (c.key === 'score') {
+        if (p.score == null) return '<td class="num" style="color:var(--text-dim)">\u2014</td>';
         const s = p.score ?? 0;
         const b = p._scoreBreakdown || {};
         const color = s >= 70 ? 'var(--green)' : s >= 45 ? 'var(--yellow)' : 'var(--red)';
@@ -3624,6 +3660,9 @@ function renderPicks() {
         provenNames: provenOpposing.map(s => s.system),
       };
     }
+    // Clear any raw score from data to prevent stale values leaking before computation
+    p.score = undefined;
+    p._scoreBreakdown = undefined;
     const result = computeScore(p);
     p.score = result.score;
     p._scoreBreakdown = result.breakdown;
@@ -3796,6 +3835,12 @@ function renderPicks() {
   });
   let closedPicks = (D.picks?.recent_closed || []).filter(p => matchFilter(p, f));
   closedPicks = closedPicks.filter(p => !isBlockedSystem(p.source_system));
+  // Default sort: most recently closed first
+  closedPicks.sort((a, b) => {
+    const ta = a.closed_at || a.exit_timestamp || a.resolved_at || '';
+    const tb = b.closed_at || b.exit_timestamp || b.resolved_at || '';
+    return tb.localeCompare(ta);
+  });
   // Apply score tier filter to closed picks (same as active picks)
   if (scoreTier === 'noise') { closedPicks = closedPicks.filter(p => (p.score || 0) < 30); }
   else if (scoreTier === 'paper') { closedPicks = closedPicks.filter(p => { const s = p.score || 0; return s >= 30 && s < 50; }); }
@@ -4025,6 +4070,30 @@ function renderOverview() {
 
   const qColors = {Q1: '#22c55e', Q2: '#60a5fa', Q3: '#f59e0b', Q4: '#ef4444'};
   const tierBadges = {PROVEN: '\u2605', PROBATION: '\u26a0', SANDBOX: '\u2610'};
+
+  // Strategy drill-down table builder (used in system ranking rows)
+  function buildStratDrillDown(sys) {
+    const strats = sys.strategies || [];
+    if (!strats.length) return '';
+    let h = '<table style="width:100%;font-size:11px;border-collapse:collapse">';
+    h += '<tr style="color:var(--text-dim)"><th style="text-align:left;padding:2px 6px">Strategy</th><th>Active</th><th>Closed</th><th>WR</th><th>PnL</th><th>Status</th></tr>';
+    strats.forEach(st => {
+      const wr = st.win_rate != null ? fmt(Math.min(100,st.win_rate),1)+'%' : '\u2014';
+      const wrColor = (st.win_rate||0) >= 50 ? 'var(--green)' : 'var(--red)';
+      const pnl = st.total_pnl_pct != null ? fmtPct(st.total_pnl_pct) : '\u2014';
+      h += '<tr style="border-top:1px solid rgba(255,255,255,0.05)">';
+      h += '<td style="padding:2px 6px;color:var(--text-bright)">' + (st.name||'').replace(/_/g,' ') + '</td>';
+      h += '<td class="num">' + (st.active_picks||0) + '</td>';
+      h += '<td class="num">' + (st.closed_picks||0) + '</td>';
+      h += '<td class="num" style="color:' + wrColor + '">' + wr + '</td>';
+      h += '<td class="num ' + pnlClass(st.total_pnl_pct) + '">' + pnl + '</td>';
+      h += '<td>' + statusBadge(st.status) + '</td>';
+      h += '</tr>';
+    });
+    h += '</table>';
+    return h;
+  }
+
   const _scm = D.system_clean_metrics || {};
   let sysRows = topSys.map((s, i) => {
     const qColor = qColors[s._quartile];
@@ -8160,6 +8229,7 @@ async function init() {
   }
   updateAge();
   setInterval(updateAge, 30000);
+  showToast('Data loaded', 2000);
 }
 // Set default asset filter to Crypto on page load
 el('f-asset').value = 'CRYPTO';
