@@ -1166,10 +1166,12 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
                 sl_val = round(entry_val + tp_dist / 1.67, 8)
 
     # Timestamp extraction (each system uses different field names)
-    _ts_keys = ("timestamp", "entry_date", "entryDate", "created_at", "generated_at",
-                "signal_time", "signal_time_est", "opened_at", "last_checked",
-                "timestamp_est", "last_checked_est", "scraped_at",
-                "resolved_at", "closed_at", "exit_time", "entry_time", "scan_time")
+    # Entry timestamp — prioritize entry-time fields; avoid using close/resolved as entry
+    _ts_keys = ("timestamp", "entry_date", "entryDate", "entry_time", "created_at",
+                "generated_at", "signal_time", "signal_time_est", "opened_at",
+                "timestamp_est", "scraped_at", "scan_time",
+                "last_checked", "last_checked_est",
+                "resolved_at", "closed_at", "exit_time")
     ts = ""
     for _k in _ts_keys:
         _v = raw.get(_k)
@@ -1236,6 +1238,7 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "pnl_pct": pnl_val,
         "exit_reason": str(exit_reason) if exit_reason else "",
         "timestamp": ts,
+        "closed_at": raw.get("resolved_at") or raw.get("closed_at") or raw.get("exit_time") or raw.get("close_time") or "",
         "age_hours": age_hours,
         "tp_remaining_pct": tp_remaining_pct,
         "sl_remaining_pct": sl_remaining_pct,
