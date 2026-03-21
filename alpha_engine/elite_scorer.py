@@ -603,9 +603,16 @@ def compute_elite_score(
     elif fw_trades >= 1:
         fwd_pts = min(6, fw_wr * 12)
 
-    # Unvalidated strategies: give baseline 5 pts (not 0) -- shouldn't be punished for being new
+    # Unvalidated strategies: give baseline pts -- shouldn't be punished for being new
     if fw_trades == 0 and fwd_pts == 0:
-        fwd_pts = 5  # Baseline for unproven -- better than 0, less than proven (30)
+        # Verified copy traders (copy_hl_* with 50+ trader-reported trades) get higher baseline
+        if _is_copy_trader and "copy_hl_" in _ct_strategy:
+            if _trader_trades >= 50:
+                fwd_pts = 15  # Verified copy trader with deep track record (15/30)
+            else:
+                fwd_pts = 5   # Unverified/new copy trader -- standard baseline (5/30)
+        else:
+            fwd_pts = 5  # Baseline for unproven -- better than 0, less than proven (30)
     elif fw_trades < 10:
         fwd_pts = max(fwd_pts, 5)  # At least 5 pts even with few trades
         fwd_pts = min(fwd_pts, 10)  # Cap at 10 until 10+ trades
@@ -690,21 +697,24 @@ def compute_elite_score(
 
     tp_progress = pick.get("tp_progress_pct", 0) or 0
 
-    # Position PnL scoring (fraction-based: 0.50 = 50%+)
-    if pnl_frac >= 0.50:
-        pos_pts = 10  # 50%+ -- exceptional, max credit
+    # Position PnL scoring (fraction-based, centered at 5/10 for neutral)
+    # +100% = 10, +50% = 9, +20% = 8, +5% = 7, 0% = 5, -5% = 3, -20% = 1
+    if pnl_frac >= 1.00:
+        pos_pts = 10  # 100%+ -- exceptional
+    elif pnl_frac >= 0.50:
+        pos_pts = 9   # 50%+ -- outstanding
     elif pnl_frac >= 0.20:
         pos_pts = 8   # 20%+ -- strongly profitable
-    elif pnl_frac >= 0.10:
-        pos_pts = 6   # 10%+ -- solidly profitable
     elif pnl_frac >= 0.05:
-        pos_pts = 4   # 5%+ -- mildly profitable
-    elif pnl_frac >= 0.02:
-        pos_pts = 2   # 2%+ -- slightly profitable
+        pos_pts = 7   # 5%+ -- mildly profitable
     elif pnl_frac >= 0:
-        pos_pts = 1   # Breakeven+ -- at least not losing
+        pos_pts = 5   # 0% -- neutral (breakeven)
+    elif pnl_frac >= -0.05:
+        pos_pts = 3   # -5% -- slightly losing
+    elif pnl_frac >= -0.20:
+        pos_pts = 1   # -20% -- losing significantly
     else:
-        pos_pts = 0   # Losing -- no credit
+        pos_pts = 0   # < -20% -- deep loss, no credit
 
     # TP progress bonus: if price is >50% toward TP, thesis is confirmed
     if tp_progress >= 80:
@@ -1120,9 +1130,27 @@ def compute_elite_score(
     breakdown["risk_warning_penalty"] = risk_penalty
 
     # =========================================================================
+    # 12. Technical alignment gate (+5 / -10 points)
+    #     Multi-timeframe RSI/MACD/SMA confirmation from technical_analyzer.
+    #     Aligned picks (2/3 timeframes agree with direction) get a bonus.
+    #     Misaligned picks get a penalty -- fighting the trend is costly.
+    # =========================================================================
+    tech_alignment = pick.get("technical_alignment")
+    tech_pts = 0
+    if tech_alignment is True:
+        tech_pts = 5   # Technicals confirm direction
+    elif tech_alignment is False:
+        tech_pts = -10  # Technicals oppose direction -- strong penalty
+    # else: no technical data available, no adjustment
+    score += tech_pts
+    breakdown["technical_alignment"] = tech_pts
+    if pick.get("technical_verdict"):
+        breakdown["_technical_verdict"] = pick["technical_verdict"]
+
+    # =========================================================================
     # Final score and grade
     # =========================================================================
-    # Max theoretical: 35+30+20+0+10+15+5+0+20+5+10+5+3+5+10+10+0 = 183
+    # Max theoretical: 35+30+20+0+10+15+5+0+20+5+10+5+3+5+10+10+5 = 188
     # But penalties (confluence -3, regime -30, volume -20, meta -5, risk -3, track -5)
     # can push score negative; floor at 0.
     # Normalize to 0-100 scale

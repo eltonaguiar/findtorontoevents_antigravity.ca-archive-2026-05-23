@@ -4582,6 +4582,36 @@ def generate():
     out_dir = ROOT / "audit_trail" / "data"
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / "dashboard_payload.json"
+    # ── Enrich picks with technical analysis (RSI/MACD/SMA multi-timeframe) ──
+    # Must run BEFORE elite scoring so the scorer can apply alignment bonus/penalty
+    try:
+        _ta_path = ROOT / "copy_trader_intel" / "data" / "technical_analysis.json"
+        if _ta_path.exists():
+            _ta_data = json.loads(_ta_path.read_text(encoding="utf-8"))
+            _ta_by_sym = {p["sym"]: p for p in _ta_data.get("picks", []) if "sym" in p}
+            _ta_enriched = 0
+            for pick_list in [payload["picks"]["active"], payload["picks"]["recent_closed"]]:
+                for pick in pick_list:
+                    sym = (pick.get("symbol") or "").upper()
+                    ta_entry = _ta_by_sym.get(sym)
+                    if ta_entry:
+                        pick["technical_alignment"] = ta_entry.get("aligned", False)
+                        pick["technical_verdict"] = ta_entry.get("v_4h", "?")
+                        pick["technical_rsi_1h"] = ta_entry.get("rsi_1h")
+                        pick["technical_rsi_4h"] = ta_entry.get("rsi_4h")
+                        pick["technical_v_1h"] = ta_entry.get("v_1h", "?")
+                        pick["technical_v_4h"] = ta_entry.get("v_4h", "?")
+                        pick["technical_v_1d"] = ta_entry.get("v_1d", "?")
+                        pick["technical_buy_tfs"] = ta_entry.get("buy_tfs", 0)
+                        pick["technical_sell_tfs"] = ta_entry.get("sell_tfs", 0)
+                        pick["technical_alignment_str"] = ta_entry.get("alignment", "?")
+                        _ta_enriched += 1
+            print(f"  [DASHBOARD] Technical analysis enriched {_ta_enriched} picks ({len(_ta_by_sym)} symbols in TA data)")
+        else:
+            print("  [DASHBOARD] No technical_analysis.json found -- skipping TA enrichment")
+    except Exception as e:
+        print(f"  [DASHBOARD] Technical analysis enrichment warning: {e}")
+
     # ── Score ALL picks with elite scorer (v100) ──
     # Without this, most picks have score=0 because source systems don't compute scores
     try:

@@ -374,6 +374,18 @@ a:hover { text-decoration: underline; }
 }
 .trade-modal-close:hover { background: var(--card-hover); border-color: var(--red); color: var(--red); }
 .trade-modal h3 { font-size: 17px; color: var(--purple); margin-bottom: 16px; padding-right: 40px; }
+/* Symbol Deep-Dive Modal */
+.sym-modal-overlay { position:fixed;inset:0;background:rgba(0,0,0,0.7);backdrop-filter:blur(4px);z-index:9999;display:flex;align-items:center;justify-content:center; }
+.sym-modal { background:#0d1117;border:1px solid #30363d;border-radius:12px;max-width:620px;width:95%;max-height:85vh;overflow-y:auto;padding:20px;box-shadow:0 8px 32px rgba(0,0,0,0.5); }
+.sym-modal-header { display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;font-size:20px;font-weight:700;color:var(--text-bright,#fff); }
+.sym-modal-close { background:none;border:1px solid #30363d;color:#8b949e;font-size:18px;cursor:pointer;width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center; }
+.sym-modal-close:hover { border-color:var(--red);color:var(--red); }
+.sym-modal-grid { display:grid;grid-template-columns:1fr 1fr;gap:8px; }
+.sym-stat { background:#161b22;border:1px solid #21262d;border-radius:8px;padding:8px 12px; }
+.sym-stat-label { display:block;font-size:10px;color:#8b949e;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px; }
+.sym-stat-value { font-size:14px;font-weight:600;color:#e6edf3; }
+.sym-perf-grid { display:grid;grid-template-columns:repeat(5,1fr);gap:6px; }
+.sym-perf-item { border-radius:6px;padding:6px 8px;text-align:center; }
 .trade-modal-stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
@@ -2541,7 +2553,7 @@ function picksTable(picks, cols) {
             liqWarn = ` <span title="${msg}" style="cursor:help;font-size:10px;background:#dc262644;color:#fca5a5;border:1px solid #dc2626;border-radius:3px;padding:0 3px;margin-left:2px;white-space:nowrap">LIQUIDATED</span>`;
         }
 
-        return `<td><a href="${url}" target="_blank" title="${assetTip}" style="text-decoration: underline dotted;">${v}</a>${memeWarn}${liqWarn}</td>`;
+        return `<td><a href="javascript:void(0)" onclick="openSymModal('${v}')" title="${assetTip}" style="text-decoration: underline dotted;cursor:pointer">${v}</a>${memeWarn}${liqWarn}</td>`;
       }
       if (c.key === 'score') {
         if (p.score == null) return '<td class="num" style="color:var(--text-dim)">\u2014</td>';
@@ -8302,6 +8314,153 @@ async function init() {
 }
 // Set default asset filter to Crypto on page load
 el('f-asset').value = 'CRYPTO';
+
+// ── Symbol Deep-Dive Modal ──
+async function openSymModal(symbol) {
+  const overlay = document.getElementById('symModalOverlay');
+  const title = document.getElementById('symModalTitle');
+  const body = document.getElementById('symModalBody');
+  overlay.style.display = 'flex';
+  title.textContent = symbol;
+  body.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-dim)">Loading stats...</div>';
+
+  const allPicks = [...(D.picks?.active||[]), ...(D.picks?.recent_closed||[])];
+  const symPicks = allPicks.filter(p => p.symbol === symbol);
+  const activePicks = (D.picks?.active||[]).filter(p => p.symbol === symbol);
+  const closedPicks = (D.picks?.recent_closed||[]).filter(p => p.symbol === symbol);
+
+  const closedPnls = closedPicks.map(p => parseFloat(p.pnl_pct)||0);
+  const internalWR = closedPnls.length ? (closedPnls.filter(x=>x>0).length/closedPnls.length*100).toFixed(1) : 'N/A';
+  const avgPnl = closedPnls.length ? (closedPnls.reduce((a,b)=>a+b,0)/closedPnls.length).toFixed(2) : 'N/A';
+  const systems = [...new Set(symPicks.map(p=>p.source_system||'unknown'))];
+  const directions = symPicks.map(p=>(p.direction||'').toUpperCase());
+  const longCount = directions.filter(d=>d==='LONG'||d==='BUY').length;
+  const shortCount = directions.filter(d=>d==='SHORT'||d==='SELL').length;
+
+  const base = symbol.replace(/USDT$|USD$/,'').toLowerCase();
+  const cgMap = {btc:'bitcoin',eth:'ethereum',sol:'solana',xrp:'ripple',bnb:'binancecoin',
+    doge:'dogecoin',ada:'cardano',avax:'avalanche-2',link:'chainlink',dot:'polkadot',
+    ton:'the-open-network',inj:'injective-protocol',kas:'kaspa',hype:'hyperliquid',
+    fet:'fetch-ai',render:'render-token',uni:'uniswap',aave:'aave',arb:'arbitrum',
+    sui:'sui',apt:'aptos',near:'near',tia:'celestia',tao:'bittensor',stx:'blockstack',
+    rune:'thorchain',pendle:'pendle',pepe:'pepe',shib:'shiba-inu',bonk:'bonk',floki:'floki',
+    op:'optimism',matic:'matic-network',sei:'sei-network',wif:'dogwifcoin',bera:'berachain',
+    hbar:'hedera-hashgraph',mana:'decentraland',trx:'tron',xmr:'monero',ltc:'litecoin',
+    atom:'cosmos',fil:'filecoin',algo:'algorand',vet:'vechain',grt:'the-graph',
+    mkr:'maker',snx:'synthetix-network-token',comp:'compound-governance-token',
+    dydx:'dydx',gmx:'gmx',mnt:'mantle',imx:'immutable-x',flow:'flow',
+    sand:'the-sandbox',axs:'axie-infinity',gala:'gala',ape:'apecoin',
+    ldo:'lido-dao',crv:'curve-dao-token',sushi:'sushi'};
+  const cgId = cgMap[base] || base;
+
+  let cgData = null;
+  try {
+    const r = await fetch('https://api.coingecko.com/api/v3/coins/' + cgId + '?localization=false&tickers=false&community_data=false&developer_data=false&sparkline=false');
+    if (r.ok) cgData = await r.json();
+  } catch(e) {}
+
+  let html = '<div class="sym-modal-grid">';
+
+  if (cgData) {
+    const md = cgData.market_data || {};
+    const price = md.current_price?.usd;
+    const vol = md.total_volume?.usd;
+    const mcap = md.market_cap?.usd;
+    const high24 = md.high_24h?.usd;
+    const low24 = md.low_24h?.usd;
+    const ath = md.ath?.usd;
+    const athDate = md.ath_date?.usd ? new Date(md.ath_date.usd).toLocaleDateString() : '';
+    const athDrop = md.ath_change_percentage?.usd;
+
+    html += `<div class="sym-stat"><span class="sym-stat-label">Price</span><span class="sym-stat-value">$${price ? price.toLocaleString(undefined,{maximumFractionDigits:6}) : '?'}</span></div>`;
+    html += `<div class="sym-stat"><span class="sym-stat-label">24h Volume</span><span class="sym-stat-value">$${vol ? (vol/1e6).toFixed(1)+'M' : '?'}</span></div>`;
+    html += `<div class="sym-stat"><span class="sym-stat-label">Market Cap</span><span class="sym-stat-value">$${mcap ? (mcap/1e9).toFixed(2)+'B' : '?'}</span></div>`;
+    html += `<div class="sym-stat"><span class="sym-stat-label">24h Range</span><span class="sym-stat-value">$${low24 != null ? low24.toLocaleString(undefined,{maximumFractionDigits:4}) : '?'} - $${high24 != null ? high24.toLocaleString(undefined,{maximumFractionDigits:4}) : '?'}</span></div>`;
+    html += `<div class="sym-stat"><span class="sym-stat-label">ATH</span><span class="sym-stat-value">$${ath != null ? ath.toLocaleString() : '?'} (${athDate})</span></div>`;
+    html += `<div class="sym-stat"><span class="sym-stat-label">From ATH</span><span class="sym-stat-value" style="color:var(--red)">${athDrop != null ? athDrop.toFixed(1) : '?'}%</span></div>`;
+
+    const perfs = [
+      ['24h', md.price_change_percentage_24h],
+      ['7d', md.price_change_percentage_7d],
+      ['14d', md.price_change_percentage_14d],
+      ['30d', md.price_change_percentage_30d],
+      ['1y', md.price_change_percentage_1y],
+    ];
+    html += `</div><div style="margin-top:16px"><div style="font-weight:600;color:var(--text-bright,#fff);margin-bottom:8px">Performance</div><div class="sym-perf-grid">`;
+    for (const [label, val] of perfs) {
+      if (val == null) continue;
+      const color = val >= 0 ? '#22c55e' : '#ef4444';
+      const bgColor = val >= 0 ? '#22c55e22' : '#ef444422';
+      html += `<div class="sym-perf-item" style="background:${bgColor};border:1px solid ${color}44"><span style="color:${color};font-weight:700;font-size:14px">${val>=0?'+':''}${val.toFixed(2)}%</span><span style="color:var(--text-dim);font-size:11px">${label}</span></div>`;
+    }
+    html += '</div>';
+  } else {
+    html += `<div class="sym-stat" style="grid-column:span 2"><span class="sym-stat-label">External data unavailable for ${symbol}</span></div></div>`;
+  }
+
+  // Technical Analysis section (from technical_analyzer.py enrichment)
+  const taRef = symPicks.find(p => p.technical_v_4h && p.technical_v_4h !== '?');
+  if (taRef) {
+    html += '<div style="margin-top:16px;border-top:1px solid #30363d;padding-top:12px">';
+    html += '<div style="font-weight:600;color:var(--text-bright,#fff);margin-bottom:8px">Technical Analysis (RSI/MACD/SMA)</div>';
+    const aligned = taRef.technical_alignment;
+    const alignColor = aligned ? '#22c55e' : '#ef4444';
+    const alignLabel = aligned ? 'ALIGNED' : 'MISALIGNED';
+    html += `<div style="margin-bottom:8px;padding:6px 10px;border-radius:6px;background:${aligned ? '#22c55e18' : '#ef444418'};border:1px solid ${alignColor}44;display:inline-block">`;
+    html += `<span style="color:${alignColor};font-weight:700;font-size:13px">${alignLabel}</span>`;
+    html += ` <span style="color:var(--text-dim);font-size:11px">(${taRef.technical_alignment_str||'?'})</span></div>`;
+    html += '<div class="sym-modal-grid">';
+    const tfData = [
+      {label:'1H', verdict: taRef.technical_v_1h||'?'},
+      {label:'4H', verdict: taRef.technical_v_4h||'?'},
+      {label:'1D', verdict: taRef.technical_v_1d||'?'}
+    ];
+    for (const tf of tfData) {
+      const vColor = tf.verdict.includes('BUY') ? '#22c55e' : tf.verdict.includes('SELL') ? '#ef4444' : '#f59e0b';
+      html += `<div class="sym-stat"><span class="sym-stat-label">${tf.label} Verdict</span><span class="sym-stat-value" style="color:${vColor}">${tf.verdict}</span></div>`;
+    }
+    const rsi4h = taRef.technical_rsi_4h;
+    if (rsi4h != null) {
+      const rsiColor = rsi4h < 30 ? '#22c55e' : rsi4h > 70 ? '#ef4444' : '#f59e0b';
+      const rsiLabel = rsi4h < 30 ? 'Oversold' : rsi4h > 70 ? 'Overbought' : 'Neutral';
+      html += `<div class="sym-stat"><span class="sym-stat-label">RSI 4H</span><span class="sym-stat-value" style="color:${rsiColor}">${rsi4h.toFixed(1)} (${rsiLabel})</span></div>`;
+    }
+    html += '</div></div>';
+  }
+
+  html += '<div style="margin-top:16px;border-top:1px solid #30363d;padding-top:12px">';
+  html += '<div style="font-weight:600;color:var(--text-bright,#fff);margin-bottom:8px">Our System Data</div>';
+  html += '<div class="sym-modal-grid">';
+  html += `<div class="sym-stat"><span class="sym-stat-label">Active Picks</span><span class="sym-stat-value">${activePicks.length}</span></div>`;
+  html += `<div class="sym-stat"><span class="sym-stat-label">Closed Picks</span><span class="sym-stat-value">${closedPicks.length}</span></div>`;
+  html += `<div class="sym-stat"><span class="sym-stat-label">Our Win Rate</span><span class="sym-stat-value" style="color:${parseFloat(internalWR)>=50?'var(--green)':'var(--red)'}">${internalWR}%</span></div>`;
+  html += `<div class="sym-stat"><span class="sym-stat-label">Avg PnL</span><span class="sym-stat-value" style="color:${parseFloat(avgPnl)>=0?'var(--green)':'var(--red)'}">${avgPnl}%</span></div>`;
+  html += `<div class="sym-stat"><span class="sym-stat-label">Direction Bias</span><span class="sym-stat-value">${longCount}L / ${shortCount}S</span></div>`;
+  html += `<div class="sym-stat"><span class="sym-stat-label">Systems</span><span class="sym-stat-value">${systems.length} (${systems.join(', ').substring(0,40)})</span></div>`;
+  html += '</div>';
+
+  if (activePicks.length > 0) {
+    html += '<div style="margin-top:12px"><div style="font-weight:600;color:var(--text-bright,#fff);font-size:12px;margin-bottom:4px">Active Positions</div>';
+    html += '<table style="width:100%;font-size:11px;border-collapse:collapse"><tr style="color:var(--text-dim)"><th style="text-align:left;padding:2px 4px">Dir</th><th>Entry</th><th>TP</th><th>SL</th><th>Score</th><th>Strategy</th></tr>';
+    for (const p of activePicks.slice(0,10)) {
+      const dir = (p.direction||'?').toUpperCase();
+      const dirColor = dir==='LONG'||dir==='BUY' ? 'var(--green)' : 'var(--red)';
+      html += `<tr style="border-top:1px solid #21262d"><td style="color:${dirColor};font-weight:600;padding:2px 4px">${dir}</td><td class="num">${Number(p.entry_price||0).toPrecision(6)}</td><td class="num" style="color:var(--green)">${p.take_profit ? Number(p.take_profit).toPrecision(6) : '\u2014'}</td><td class="num" style="color:var(--red)">${p.stop_loss ? Number(p.stop_loss).toPrecision(6) : '\u2014'}</td><td class="num">${p.score||'?'}</td><td style="color:var(--text-dim)">${(p.strategy||'').substring(0,25)}</td></tr>`;
+    }
+    html += '</table></div>';
+  }
+
+  html += `<div style="margin-top:12px;text-align:center"><a href="https://www.tradingview.com/chart/?symbol=BINANCE:${symbol}" target="_blank" style="color:var(--cyan);text-decoration:none;font-size:12px">Open on TradingView &#x2197;</a>&nbsp;&nbsp;<a href="https://www.coingecko.com/en/coins/${cgId}" target="_blank" style="color:var(--cyan);text-decoration:none;font-size:12px">CoinGecko &#x2197;</a></div>`;
+
+  html += '</div>';
+  body.innerHTML = html;
+}
+
+function closeSymModal() {
+  document.getElementById('symModalOverlay').style.display = 'none';
+}
+document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeSymModal(); });
+
 init();
 </script>
 
@@ -8310,6 +8469,17 @@ init();
   <div class="trade-modal">
     <button class="trade-modal-close" onclick="closeTradeModal()">&times;</button>
     <div id="trade-modal-content"></div>
+  </div>
+</div>
+
+<!-- Symbol Deep-Dive Modal -->
+<div class="sym-modal-overlay" id="symModalOverlay" style="display:none" onclick="closeSymModal()">
+  <div class="sym-modal" onclick="event.stopPropagation()">
+    <div class="sym-modal-header">
+      <span id="symModalTitle"></span>
+      <button class="sym-modal-close" onclick="closeSymModal()">&times;</button>
+    </div>
+    <div id="symModalBody">Loading...</div>
   </div>
 </div>
 
