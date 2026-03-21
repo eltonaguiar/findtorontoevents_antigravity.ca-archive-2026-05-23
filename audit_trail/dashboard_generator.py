@@ -962,8 +962,11 @@ JSON_PICK_SOURCES = [
     ("copy_trader_clones",           "copy_trader_intel/data/clone_active_picks.json",                          None),
     # ── Copy Trader Variations: paper-trading strategy mutations (process-of-elimination tournament) ──
     ("copy_trader_variations",       "copy_trader_intel/data/variation_active_picks.json",                       None),
+    # ── Copy Trader Consensus: 2+ independent traders agree on same symbol+direction (highest conviction) ──
+    ("copy_trader_consensus",        "copy_trader_intel/data/consensus_active_picks.json",                       None),
     # ── Proven Strategies (backtested, research-backed: RSI-BB, TSMOM, Forex RSI-2) ──
     ("proven_strategies",            "proven_strategies/data/proven_strategy_picks.json",                        None),
+
 ]
 
 PORTFOLIO_SOURCES = [
@@ -979,6 +982,23 @@ PORTFOLIO_SOURCES = [
 # Picks are still loaded for display but flagged with paper_trade=True.
 _PAPER_ONLY_SYSTEMS = {
     "kimi_claw_research",  # Frozen Feb 2026 research portfolio — unrealized paper gains counted as "wins"
+}
+
+# ── Hidden/inactive systems ──
+# Systems that are genuinely defunct: missing data files with no workflow to
+# generate them, or legacy/one-off systems that will never produce new picks.
+# Hidden systems are excluded from the dashboard UI to reduce clutter.
+# NOTE: Do NOT add systems that are merely temporarily inactive (no picks right
+# now but have a running workflow).  Only add truly dead systems.
+_HIDDEN_SYSTEMS = {
+    "agreement_alpha",       # No data file, no workflow — never wired
+    "alpha_engine_daily",    # No data file, no workflow — superseded by alpha_engine
+    "kimi_feb172026",        # No data file, no workflow — frozen Feb 17 snapshot, superseded
+    "universal_picks",       # Duplicate of genome (same file: genome/data/universal_picks.json)
+    "stocks_crypto_comp",    # Competition results format, not tradeable picks
+    "stocks_forex_comp",     # Competition results format, not tradeable picks
+    "stocks_penny_comp",     # Competition results format, not tradeable picks
+    "stocks_meme_comp",      # Competition results format, not tradeable picks
 }
 
 
@@ -1308,6 +1328,8 @@ def collect_all_picks():
     sources_loaded = 0
 
     for sys_name, active_path, closed_path in JSON_PICK_SOURCES:
+        if sys_name in _HIDDEN_SYSTEMS:
+            continue
         if active_path:
             data = _safe_json(ROOT / active_path)
             if data:
@@ -2197,7 +2219,10 @@ def collect_system_stats(active, closed):
                 s["zero_pnl"] += 1
 
     # Ensure all registered JSON_PICK_SOURCES appear even with 0 picks
+    # (skip hidden/inactive systems)
     for sys_name, _, _ in JSON_PICK_SOURCES:
+        if sys_name in _HIDDEN_SYSTEMS:
+            continue
         if sys_name not in systems:
             systems[sys_name] = {"active": 0, "closed": 0, "wins": 0, "losses": 0, "zero_pnl": 0,
                                   "total_pnl": 0.0, "unrealized_pnl": 0.0, "win_pnl": 0.0, "loss_pnl": 0.0,
@@ -2208,6 +2233,8 @@ def collect_system_stats(active, closed):
 
     result = []
     for name, s in sorted(systems.items()):
+        if name in _HIDDEN_SYSTEMS:
+            continue
         total = s["wins"] + s["losses"]
         wr = (s["wins"] / total * 100) if total > 0 else 0
         avg_pnl = (s["total_pnl"] / s["closed"]) if s["closed"] > 0 else 0
@@ -2294,7 +2321,12 @@ def collect_system_stats(active, closed):
             "sell_f1": sell_f1,
             "asset_classes": sorted(s["asset_classes"]),
             "last_signal_at": s["last_ts"],
-            "status": "active" if s["active"] > 0 else ("monitoring" if s["closed"] > 0 else "empty"),
+            "status": (
+                "active" if s["active"] > 0
+                else "monitoring" if s["wins"] + s["losses"] > 0  # has real resolved trades
+                else "stale" if s["closed"] > 0  # has picks but all auto-expired / zero PnL
+                else "empty"
+            ),
             # Per-strategy breakdown within this system
             "strategies": _build_strategy_breakdown(sys_strategies.get(name, {})),
         })
@@ -3905,7 +3937,11 @@ def generate():
         log.info("  Entry drift guard: rejected %d picks with >15%% entry/live drift", drift_rejected)
     active = drift_clean
 
-    systems = collect_system_stats(active, closed)
+    # Use all_closed_including_expired for system stats so that systems with
+    # only auto-expired picks show as "monitoring" rather than "empty".
+    # The expired_no_pnl / paper_trade flags are already handled inside
+    # collect_system_stats (they increment zero_pnl and skip PnL tracking).
+    systems = collect_system_stats(active, all_closed_including_expired)
     portfolios = collect_portfolios()
     audit_events = collect_audit_events(50)
     filter_events = collect_filter_log(50)
