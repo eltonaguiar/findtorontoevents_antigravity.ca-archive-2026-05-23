@@ -571,18 +571,6 @@ a:hover { text-decoration: underline; }
   <span id="data-age-indicator" style="font-size:10px;color:var(--text-dim);margin-left:6px;"></span>
 </div>
 
-<!-- Cross-System Agreement Matrix -->
-<div id="agreement-matrix" style="margin-bottom:16px;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:16px;display:none;">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;cursor:pointer;" onclick="document.getElementById('matrix-body').style.display=document.getElementById('matrix-body').style.display==='none'?'block':'none';this.querySelector('.collapse-icon').textContent=document.getElementById('matrix-body').style.display==='none'?'\u25B6':'\u25BC';">
-    <h2 style="font-size:16px;font-weight:700;letter-spacing:0.5px;"><span class="collapse-icon" style="font-size:12px;margin-right:6px;">&#x25BC;</span>Cross-System Agreement Matrix</h2>
-    <div style="display:flex;align-items:center;gap:8px;">
-      <span id="matrix-dedup-info" style="font-size:10px;color:var(--yellow);"></span>
-      <span id="matrix-timestamp" style="font-size:11px;color:var(--text-dim);"></span>
-    </div>
-  </div>
-  <div id="matrix-body" style="overflow-x:auto;overflow-y:visible;position:relative;"></div>
-</div>
-
 <div class="tab-bar" id="tab-bar">
   <button class="tab-btn active" data-tab="overview">Overview</button>
   <button class="tab-btn tab-btn-active-gold" data-tab="active" id="btn-jump-active" title="View Active Picks — your live positions">&#x2B50; Active Picks</button>
@@ -756,6 +744,18 @@ a:hover { text-decoration: underline; }
       </div>
     </div>
   </div>
+</div>
+
+<!-- Cross-System Agreement Matrix (moved below tabs for better UX) -->
+<div id="agreement-matrix" style="margin-bottom:16px;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:16px;display:none;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;cursor:pointer;" onclick="document.getElementById('matrix-body').style.display=document.getElementById('matrix-body').style.display==='none'?'block':'none';this.querySelector('.collapse-icon').textContent=document.getElementById('matrix-body').style.display==='none'?'\u25B6':'\u25BC';">
+    <h2 style="font-size:16px;font-weight:700;letter-spacing:0.5px;"><span class="collapse-icon" style="font-size:12px;margin-right:6px;">&#x25BC;</span>Cross-System Agreement Matrix</h2>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <span id="matrix-dedup-info" style="font-size:10px;color:var(--yellow);"></span>
+      <span id="matrix-timestamp" style="font-size:11px;color:var(--text-dim);"></span>
+    </div>
+  </div>
+  <div id="matrix-body" style="overflow-x:auto;overflow-y:visible;position:relative;"></div>
 </div>
 
 <script>
@@ -1853,12 +1853,13 @@ function renderSummary() {
   else if (summaryScoreTier === 'trade') { activePicks = activePicks.filter(p => (p.score || 0) >= 50); closedPicks = closedPicks.filter(p => (p.score || 0) >= 50); }
   else if (summaryScoreTier === 'conviction') { activePicks = activePicks.filter(p => (p.score || 0) >= 70); closedPicks = closedPicks.filter(p => (p.score || 0) >= 70); }
 
-  // Compute filtered stats
+  // Compute filtered stats (exclude zero-PnL picks from win rate, matching backend methodology)
   const totalActive = activePicks.length;
   const totalClosed = closedPicks.length;
   const wins = closedPicks.filter(p => (p.pnl_pct || 0) > 0).length;
-  const losses = closedPicks.length - wins;
-  const winRate = closedPicks.length > 0 ? (wins / closedPicks.length * 100) : (hasFilters ? 0 : s.overall_win_rate);
+  const losses = closedPicks.filter(p => (p.pnl_pct || 0) < 0).length;
+  const resolved = wins + losses;
+  const winRate = resolved > 0 ? (wins / resolved * 100) : (hasFilters ? 0 : s.overall_win_rate);
   const totalPnl = closedPicks.length > 0 ? closedPicks.reduce((sum, p) => sum + (p.pnl_pct || 0), 0) : (hasFilters ? 0 : s.total_pnl_pct);
   const winPnl = closedPicks.filter(p => (p.pnl_pct||0) > 0).reduce((sum, p) => sum + p.pnl_pct, 0);
   const lossPnl = Math.abs(closedPicks.filter(p => (p.pnl_pct||0) < 0).reduce((sum, p) => sum + p.pnl_pct, 0));
@@ -4134,7 +4135,7 @@ function renderOverview() {
   breakdownRows += tierRow('Systems WR < 50% (min 5)', '#ef4444', '\u2717', wrBadAgg, wrBad.map(s=>s.name), wrBad);
 
   // ── Timeframe Stats ──
-  const tfStats = s.timeframe_stats || {};
+  const tfStats = (D.summary || {}).timeframe_stats || {};
   const tfLabels = {'24h': 'Last 24h', '7d': 'Last 7d', '30d': 'Last 30d', 'all': 'All Time'};
   let tfRows = '';
   for (const [k, label] of Object.entries(tfLabels)) {
@@ -5104,185 +5105,206 @@ el('f-score-tier').addEventListener('change', () => {
   renderPicks();
 });
 
-// ── WR Drill-Down Modal ──
+// ── WR Drill-Down Modal (v2 — age filter, strategy breakdown, excludes zero-PnL) ──
 window.showWrDrillDown = function() {
-  const closed = (D.picks||{}).recent_closed || [];
+  const allClosed = (D.picks||{}).recent_closed || [];
   const active = (D.picks||{}).active || [];
-  if (!closed.length) return;
-  // Calculate overall WR
-  const totalWins = closed.filter(p => parseFloat(p.pnl_pct||0) > 0).length;
-  const overallWr = (totalWins / closed.length * 100).toFixed(1);
-  const overallPnl = closed.reduce((s,p) => s + parseFloat(p.pnl_pct||0), 0);
-  const overallAvgPnl = (overallPnl / closed.length).toFixed(2);
-  // Build WR by system with timestamps
-  const sysCounts = {};
-  closed.forEach(p => {
-    const sys = p.source_system || 'unknown';
-    if (!sysCounts[sys]) sysCounts[sys] = {wins:0,total:0,pnl:0,lastClosed:null};
-    sysCounts[sys].total++;
-    const pnl = parseFloat(p.pnl_pct||0);
-    sysCounts[sys].pnl += pnl;
-    if (pnl > 0) sysCounts[sys].wins++;
-    const ts = p.timestamp || p.closed_at || '';
-    if (ts && (!sysCounts[sys].lastClosed || ts > sysCounts[sys].lastClosed)) sysCounts[sys].lastClosed = ts;
-  });
-  // Add last active pick timestamps
-  active.forEach(p => {
-    const sys = p.source_system || 'unknown';
-    if (!sysCounts[sys]) sysCounts[sys] = {wins:0,total:0,pnl:0,lastClosed:null};
-    const ts = p.timestamp || '';
-    if (!sysCounts[sys].lastActive || (ts && ts > sysCounts[sys].lastActive)) sysCounts[sys].lastActive = ts;
-  });
-  // Build WR by month
-  const monthCounts = {};
-  closed.forEach(p => {
-    const ts = p.timestamp || '';
-    if (!ts) return;
-    const month = ts.substring(0,7);
-    if (!monthCounts[month]) monthCounts[month] = {wins:0,total:0,pnl:0};
-    monthCounts[month].total++;
-    const pnl = parseFloat(p.pnl_pct||0);
-    monthCounts[month].pnl += pnl;
-    if (pnl > 0) monthCounts[month].wins++;
-  });
-  // Build WR by score tier
-  const tierDefs = [{label:'< 25 (noise)',lo:0,hi:25},{label:'25-29',lo:25,hi:30},{label:'30-49 (paper)',lo:30,hi:50},{label:'50-69 (trade)',lo:50,hi:70},{label:'70+ (conviction)',lo:70,hi:999}];
-  const tierCounts = tierDefs.map(t=>({...t,wins:0,total:0,pnl:0}));
-  closed.forEach(p => {
-    const s = parseFloat(p.score||0);
-    const pnl = parseFloat(p.pnl_pct||0);
-    tierCounts.forEach(t => { if (s >= t.lo && s < t.hi) { t.total++; t.pnl += pnl; if (pnl > 0) t.wins++; } });
-  });
-  // Helper: format timestamp to EST
-  const fmtTs = (ts) => {
-    if (!ts) return '<span style="color:#666">—</span>';
-    try {
-      const d = new Date(ts);
-      if (isNaN(d)) return '<span style="color:#666">—</span>';
-      return d.toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'America/New_York'}).replace(',','');
-    } catch(e) { return '<span style="color:#666">—</span>'; }
-  };
-  // Helper: build sortable table
-  const thStyle = 'text-align:right;padding:6px;border-bottom:2px solid var(--border);cursor:pointer;user-select:none;white-space:nowrap';
-  const thStyleL = 'text-align:left;padding:6px;border-bottom:2px solid var(--border);cursor:pointer;user-select:none;white-space:nowrap';
-  // System table — default sort by WR desc
-  const sysArr = Object.entries(sysCounts).map(([sys,d]) => ({
-    sys, ...d,
-    wr: d.total > 0 ? d.wins/d.total*100 : 0,
-    avgPnl: d.total > 0 ? d.pnl/d.total : 0
-  })).sort((a,b) => b.wr - a.wr);
-  function buildSysTable(data) {
-    let html = '<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr>';
-    html += '<th style="'+thStyleL+'" data-wrsort="sys">System ↕</th>';
-    html += '<th style="'+thStyle+'" data-wrsort="total">Trades ↕</th>';
-    html += '<th style="'+thStyle+'" data-wrsort="wr">WR % ↕</th>';
-    html += '<th style="'+thStyle+'" data-wrsort="avgPnl">Avg PnL % ↕</th>';
-    html += '<th style="'+thStyle+'" data-wrsort="lastActive">Last Active ↕</th>';
-    html += '<th style="'+thStyle+'" data-wrsort="lastClosed">Last Closed ↕</th>';
-    html += '</tr></thead><tbody>';
-    data.forEach(d => {
-      const wrColor = d.wr >= 60 ? '#22c55e' : d.wr >= 50 ? '#fbbf24' : '#ef4444';
-      const pnlColor = d.avgPnl >= 0 ? '#22c55e' : '#ef4444';
-      html += '<tr style="border-bottom:1px solid var(--border)">';
-      html += '<td style="padding:5px;color:var(--text)">'+d.sys.replace(/_/g,' ')+'</td>';
-      html += '<td style="text-align:right;padding:5px">'+d.total+'</td>';
-      html += '<td style="text-align:right;padding:5px;color:'+wrColor+';font-weight:700">'+d.wr.toFixed(0)+'%</td>';
-      html += '<td style="text-align:right;padding:5px;color:'+pnlColor+'">'+(d.avgPnl>=0?'+':'')+d.avgPnl.toFixed(2)+'%</td>';
-      html += '<td style="text-align:right;padding:5px;font-size:11px;color:#9ca3af">'+fmtTs(d.lastActive)+'</td>';
-      html += '<td style="text-align:right;padding:5px;font-size:11px;color:#9ca3af">'+fmtTs(d.lastClosed)+'</td>';
-      html += '</tr>';
-    });
-    html += '</tbody></table>';
-    return html;
+  if (!allClosed.length) return;
+
+  const ageFilters = [{label:'All',hours:0},{label:'\u2264 1h',hours:1},{label:'\u2264 2h',hours:2},{label:'\u2264 4h',hours:4},{label:'\u2264 12h',hours:12},{label:'\u2264 24h',hours:24},{label:'\u2264 48h',hours:48}];
+
+  function getTradeAgeH(p) {
+    const entry = p.timestamp || p.entry_date || '';
+    const close = p.closed_at || p.resolved_at || '';
+    if (!entry) return null;
+    const eMs = new Date(entry).getTime(), cMs = close ? new Date(close).getTime() : Date.now();
+    return (isNaN(eMs)||isNaN(cMs)) ? null : (cMs - eMs) / 3600000;
   }
-  let sysHtml = buildSysTable(sysArr);
-  // Month table
-  const monthArr = Object.entries(monthCounts).map(([m,d]) => ({
-    month: m, ...d,
-    wr: d.total > 0 ? d.wins/d.total*100 : 0,
-    avgPnl: d.total > 0 ? d.pnl/d.total : 0
-  })).sort((a,b) => a.month.localeCompare(b.month));
-  let monthHtml = '<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr>';
-  monthHtml += '<th style="'+thStyleL+'">Month</th><th style="'+thStyle+'">Trades</th><th style="'+thStyle+'">WR %</th><th style="'+thStyle+'">Avg PnL %</th>';
-  monthHtml += '</tr></thead><tbody>';
-  monthArr.forEach(d => {
-    const wrColor = d.wr >= 60 ? '#22c55e' : d.wr >= 50 ? '#fbbf24' : '#ef4444';
-    const pnlColor = d.avgPnl >= 0 ? '#22c55e' : '#ef4444';
-    monthHtml += '<tr style="border-bottom:1px solid var(--border)"><td style="padding:5px;color:var(--text)">'+d.month+'</td><td style="text-align:right;padding:5px">'+d.total+'</td><td style="text-align:right;padding:5px;color:'+wrColor+';font-weight:700">'+d.wr.toFixed(0)+'%</td><td style="text-align:right;padding:5px;color:'+pnlColor+'">'+(d.avgPnl>=0?'+':'')+d.avgPnl.toFixed(2)+'%</td></tr>';
-  });
-  monthHtml += '</tbody></table>';
-  // Tier table
-  let tierHtml = '<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr>';
-  tierHtml += '<th style="'+thStyleL+'">Score Tier</th><th style="'+thStyle+'">Trades</th><th style="'+thStyle+'">WR %</th><th style="'+thStyle+'">Avg PnL %</th><th style="'+thStyle+'">Leverage</th>';
-  tierHtml += '</tr></thead><tbody>';
-  tierCounts.forEach(t => {
-    if (t.total === 0) return;
-    const wr = (t.wins/t.total*100);
-    const avgPnl = t.pnl/t.total;
-    const wrColor = wr >= 60 ? '#22c55e' : wr >= 50 ? '#fbbf24' : '#ef4444';
-    const pnlColor = avgPnl >= 0 ? '#22c55e' : '#ef4444';
-    const lev = t.lo >= 70 ? '2x max' : t.lo >= 50 ? '1x only' : t.lo >= 30 ? 'Paper only' : 'Do not trade';
-    tierHtml += '<tr style="border-bottom:1px solid var(--border)"><td style="padding:5px;color:var(--text)">'+t.label+'</td><td style="text-align:right;padding:5px">'+t.total+'</td><td style="text-align:right;padding:5px;color:'+wrColor+';font-weight:700">'+wr.toFixed(0)+'%</td><td style="text-align:right;padding:5px;color:'+pnlColor+'">'+(avgPnl>=0?'+':'')+avgPnl.toFixed(2)+'%</td><td style="text-align:right;padding:5px;font-weight:600">'+lev+'</td></tr>';
-  });
-  tierHtml += '</tbody></table>';
-  // Build modal with overall WR header
-  const wrColor = overallWr >= 50 ? '#22c55e' : '#ef4444';
-  const avgPnlColor = parseFloat(overallAvgPnl) >= 0 ? '#22c55e' : '#ef4444';
+
+  function buildStats(maxH) {
+    const closed = maxH > 0 ? allClosed.filter(p => { const h = getTradeAgeH(p); return h !== null && h <= maxH; }) : allClosed;
+    const wins = closed.filter(p => parseFloat(p.pnl_pct||0) > 0).length;
+    const losses = closed.filter(p => parseFloat(p.pnl_pct||0) < 0).length;
+    const resolved = wins + losses;
+    const zeroPnl = closed.length - resolved;
+    const wr = resolved > 0 ? (wins/resolved*100).toFixed(1) : '0.0';
+    const totalPnl = closed.reduce((s,p) => s + parseFloat(p.pnl_pct||0), 0);
+    const avgPnl = resolved > 0 ? (totalPnl/resolved).toFixed(2) : '0.00';
+
+    const sysCounts = {};
+    closed.forEach(p => {
+      const sys = p.source_system || 'unknown';
+      const strat = p.strategy || p.signal_type || 'default';
+      if (!sysCounts[sys]) sysCounts[sys] = {wins:0,losses:0,total:0,pnl:0,lastClosed:null,strategies:{}};
+      sysCounts[sys].total++;
+      const pnl = parseFloat(p.pnl_pct||0);
+      sysCounts[sys].pnl += pnl;
+      if (pnl > 0) sysCounts[sys].wins++; else if (pnl < 0) sysCounts[sys].losses++;
+      const ts = p.timestamp || p.closed_at || '';
+      if (ts && (!sysCounts[sys].lastClosed || ts > sysCounts[sys].lastClosed)) sysCounts[sys].lastClosed = ts;
+      if (!sysCounts[sys].strategies[strat]) sysCounts[sys].strategies[strat] = {wins:0,losses:0,total:0,pnl:0};
+      sysCounts[sys].strategies[strat].total++;
+      sysCounts[sys].strategies[strat].pnl += pnl;
+      if (pnl > 0) sysCounts[sys].strategies[strat].wins++; else if (pnl < 0) sysCounts[sys].strategies[strat].losses++;
+    });
+    active.forEach(p => {
+      const sys = p.source_system || 'unknown';
+      if (!sysCounts[sys]) sysCounts[sys] = {wins:0,losses:0,total:0,pnl:0,lastClosed:null,strategies:{}};
+      const ts = p.timestamp || '';
+      if (!sysCounts[sys].lastActive || (ts && ts > sysCounts[sys].lastActive)) sysCounts[sys].lastActive = ts;
+    });
+
+    const monthCounts = {};
+    closed.forEach(p => {
+      const ts = p.timestamp || ''; if (!ts) return;
+      const month = ts.substring(0,7);
+      if (!monthCounts[month]) monthCounts[month] = {wins:0,losses:0,total:0,pnl:0};
+      monthCounts[month].total++;
+      const pnl = parseFloat(p.pnl_pct||0);
+      monthCounts[month].pnl += pnl;
+      if (pnl > 0) monthCounts[month].wins++; else if (pnl < 0) monthCounts[month].losses++;
+    });
+
+    const tierDefs = [{label:'< 25 (noise)',lo:0,hi:25},{label:'25-29',lo:25,hi:30},{label:'30-49 (paper)',lo:30,hi:50},{label:'50-69 (trade)',lo:50,hi:70},{label:'70+ (conviction)',lo:70,hi:999}];
+    const tierCounts = tierDefs.map(t=>({...t,wins:0,losses:0,total:0,pnl:0}));
+    closed.forEach(p => {
+      const sc = parseFloat(p.score||0), pnl = parseFloat(p.pnl_pct||0);
+      tierCounts.forEach(t => { if (sc >= t.lo && sc < t.hi) { t.total++; t.pnl += pnl; if (pnl > 0) t.wins++; else if (pnl < 0) t.losses++; } });
+    });
+
+    return {closed, wins, losses, resolved, zeroPnl, wr, totalPnl, avgPnl, sysCounts, monthCounts, tierCounts};
+  }
+
+  const fmtTs = (ts) => {
+    if (!ts) return '<span style="color:#666">\u2014</span>';
+    try { const d = new Date(ts); return isNaN(d) ? '<span style="color:#666">\u2014</span>' : d.toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'America/New_York'}).replace(',',''); } catch(e) { return '<span style="color:#666">\u2014</span>'; }
+  };
+  const thS = 'text-align:right;padding:6px;border-bottom:2px solid var(--border);cursor:pointer;user-select:none;white-space:nowrap';
+  const thSL = 'text-align:left;padding:6px;border-bottom:2px solid var(--border);cursor:pointer;user-select:none;white-space:nowrap';
+  const wrClr = v => v >= 60 ? '#22c55e' : v >= 50 ? '#fbbf24' : '#ef4444';
+  const pnlClr = v => v >= 0 ? '#22c55e' : '#ef4444';
+
+  function buildSysTable(sysCounts) {
+    const arr = Object.entries(sysCounts).map(([sys,d]) => {
+      const res = d.wins+d.losses;
+      return {sys,...d, wr: res > 0 ? d.wins/res*100 : 0, avgPnl: res > 0 ? d.pnl/res : 0,
+        stratArr: Object.entries(d.strategies||{}).map(([st,sd]) => { const sr=sd.wins+sd.losses; return {strat:st,...sd, wr:sr>0?sd.wins/sr*100:0, avgPnl:sr>0?sd.pnl/sr:0}; }).sort((a,b)=>b.wr-a.wr)};
+    }).sort((a,b) => b.wr - a.wr);
+    let h = '<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr>';
+    h += '<th style="'+thSL+'" data-wrsort="sys">System / Strategy \u2195</th>';
+    h += '<th style="'+thS+'" data-wrsort="resolved">Trades \u2195</th>';
+    h += '<th style="'+thS+'" data-wrsort="wins">W</th><th style="'+thS+'" data-wrsort="losses">L</th>';
+    h += '<th style="'+thS+'" data-wrsort="wr">WR % \u2195</th>';
+    h += '<th style="'+thS+'" data-wrsort="avgPnl">Avg PnL \u2195</th>';
+    h += '<th style="'+thS+'" data-wrsort="lastClosed">Last Closed \u2195</th>';
+    h += '</tr></thead><tbody>';
+    arr.forEach(d => {
+      const res = d.wins+d.losses;
+      const hasS = d.stratArr.length > 1;
+      const rid = 'wr-s-' + d.sys.replace(/[^a-zA-Z0-9]/g,'_');
+      h += '<tr style="border-bottom:1px solid var(--border);cursor:'+(hasS?'pointer':'default')+'" '+(hasS?'onclick="var e=document.getElementById(\''+rid+'\');e.style.display=e.style.display===\'none\'?\'table-row-group\':\'none\';this.querySelector(\'.wr-arrow\').textContent=e.style.display===\'none\'?\'\u25B6\':\'\u25BC\'"':'')+'>';
+      h += '<td style="padding:5px;color:var(--text);font-weight:600">'+(hasS?'<span class="wr-arrow" style="font-size:10px;color:var(--text-dim);margin-right:4px">\u25B6</span>':'')+d.sys.replace(/_/g,' ')+'</td>';
+      h += '<td style="text-align:right;padding:5px">'+res+(d.total-res>0?' <span style="color:#666;font-size:10px">(+'+(d.total-res)+' zero)</span>':'')+'</td>';
+      h += '<td style="text-align:right;padding:5px;color:#22c55e">'+d.wins+'</td>';
+      h += '<td style="text-align:right;padding:5px;color:#ef4444">'+d.losses+'</td>';
+      h += '<td style="text-align:right;padding:5px;color:'+wrClr(d.wr)+';font-weight:700">'+d.wr.toFixed(1)+'%</td>';
+      h += '<td style="text-align:right;padding:5px;color:'+pnlClr(d.avgPnl)+'">'+(d.avgPnl>=0?'+':'')+d.avgPnl.toFixed(2)+'%</td>';
+      h += '<td style="text-align:right;padding:5px;font-size:11px;color:#9ca3af">'+fmtTs(d.lastClosed)+'</td></tr>';
+      if (hasS) {
+        h += '<tbody id="'+rid+'" style="display:none">';
+        d.stratArr.forEach(st => {
+          const sr = st.wins+st.losses;
+          h += '<tr style="border-bottom:1px solid rgba(255,255,255,0.04);background:rgba(255,255,255,0.02)">';
+          h += '<td style="padding:4px 5px 4px 24px;color:var(--text-dim);font-size:11px">\u2514 '+st.strat.replace(/_/g,' ')+'</td>';
+          h += '<td style="text-align:right;padding:4px 5px;font-size:11px">'+sr+'</td>';
+          h += '<td style="text-align:right;padding:4px 5px;font-size:11px;color:#22c55e">'+st.wins+'</td>';
+          h += '<td style="text-align:right;padding:4px 5px;font-size:11px;color:#ef4444">'+st.losses+'</td>';
+          h += '<td style="text-align:right;padding:4px 5px;font-size:11px;color:'+wrClr(st.wr)+';font-weight:600">'+st.wr.toFixed(1)+'%</td>';
+          h += '<td style="text-align:right;padding:4px 5px;font-size:11px;color:'+pnlClr(st.avgPnl)+'">'+(st.avgPnl>=0?'+':'')+st.avgPnl.toFixed(2)+'%</td>';
+          h += '<td></td></tr>';
+        });
+        h += '</tbody>';
+      }
+    });
+    h += '</tbody></table>';
+    return h;
+  }
+
+  function buildMonthTable(mc) {
+    const arr = Object.entries(mc).map(([m,d]) => { const r=d.wins+d.losses; return {month:m,...d, wr:r>0?d.wins/r*100:0, avgPnl:r>0?d.pnl/r:0}; }).sort((a,b)=>a.month.localeCompare(b.month));
+    let h = '<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr>';
+    h += '<th style="'+thSL+'">Month</th><th style="'+thS+'">Trades</th><th style="'+thS+'">W</th><th style="'+thS+'">L</th><th style="'+thS+'">WR %</th><th style="'+thS+'">Avg PnL</th></tr></thead><tbody>';
+    arr.forEach(d => { const r=d.wins+d.losses; h += '<tr style="border-bottom:1px solid var(--border)"><td style="padding:5px;color:var(--text)">'+d.month+'</td><td style="text-align:right;padding:5px">'+r+'</td><td style="text-align:right;padding:5px;color:#22c55e">'+d.wins+'</td><td style="text-align:right;padding:5px;color:#ef4444">'+d.losses+'</td><td style="text-align:right;padding:5px;color:'+wrClr(d.wr)+';font-weight:700">'+d.wr.toFixed(1)+'%</td><td style="text-align:right;padding:5px;color:'+pnlClr(d.avgPnl)+'">'+(d.avgPnl>=0?'+':'')+d.avgPnl.toFixed(2)+'%</td></tr>'; });
+    h += '</tbody></table>';
+    return h;
+  }
+
+  function buildTierTable(tc) {
+    let h = '<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr>';
+    h += '<th style="'+thSL+'">Score Tier</th><th style="'+thS+'">Trades</th><th style="'+thS+'">W</th><th style="'+thS+'">L</th><th style="'+thS+'">WR %</th><th style="'+thS+'">Avg PnL</th><th style="'+thS+'">Leverage</th></tr></thead><tbody>';
+    tc.forEach(t => { const r=t.wins+t.losses; if(!r) return; const wr=t.wins/r*100, ap=t.pnl/r; const lev=t.lo>=70?'2x max':t.lo>=50?'1x only':t.lo>=30?'Paper only':'Do not trade';
+      h += '<tr style="border-bottom:1px solid var(--border)"><td style="padding:5px;color:var(--text)">'+t.label+'</td><td style="text-align:right;padding:5px">'+r+'</td><td style="text-align:right;padding:5px;color:#22c55e">'+t.wins+'</td><td style="text-align:right;padding:5px;color:#ef4444">'+t.losses+'</td><td style="text-align:right;padding:5px;color:'+wrClr(wr)+';font-weight:700">'+wr.toFixed(1)+'%</td><td style="text-align:right;padding:5px;color:'+pnlClr(ap)+'">'+(ap>=0?'+':'')+ap.toFixed(2)+'%</td><td style="text-align:right;padding:5px;font-weight:600">'+lev+'</td></tr>'; });
+    h += '</tbody></table>';
+    return h;
+  }
+
+  function renderDD(maxH, modal) {
+    const st = buildStats(maxH);
+    const summaryNote = (D.summary||{}).total_closed_picks ? 'Showing recent '+st.closed.length.toLocaleString()+' of '+((D.summary||{}).total_closed_picks||0).toLocaleString()+' total closed trades. Full dataset WR: '+((D.summary||{}).overall_win_rate||'?')+'%' : '';
+    const hdr = modal.querySelector('#wr-drill-header');
+    hdr.innerHTML = '<div style="display:flex;gap:20px;align-items:center;flex-wrap:wrap;padding:12px;background:var(--card);border-radius:8px;border:1px solid var(--border)">'
+      + '<div style="text-align:center"><div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px">Overall Win Rate</div><div style="font-size:32px;font-weight:800;color:'+wrClr(st.wr)+'">'+st.wr+'%</div></div>'
+      + '<div style="text-align:center"><div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px">Avg PnL / Trade</div><div style="font-size:24px;font-weight:700;color:'+pnlClr(st.avgPnl)+'">'+(parseFloat(st.avgPnl)>=0?'+':'')+st.avgPnl+'%</div></div>'
+      + '<div style="text-align:center"><div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px">Resolved Trades</div><div style="font-size:24px;font-weight:700;color:var(--text)">'+st.resolved.toLocaleString()+'</div></div>'
+      + '<div style="text-align:center"><div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px">W / L</div><div style="font-size:20px;font-weight:700"><span style="color:#22c55e">'+st.wins+'</span> / <span style="color:#ef4444">'+st.losses+'</span></div></div>'
+      + '<div style="text-align:center"><div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px">Systems</div><div style="font-size:24px;font-weight:700;color:var(--text)">'+Object.keys(st.sysCounts).length+'</div></div>'
+      + '</div>'
+      + (st.zeroPnl > 0 ? '<div style="font-size:10px;color:var(--text-dim);margin-top:4px">'+st.zeroPnl+' zero-PnL trades excluded from WR (unresolved/no outcome)</div>' : '')
+      + (summaryNote ? '<div style="font-size:10px;color:var(--yellow);margin-top:2px">'+summaryNote+'</div>' : '')
+      + (maxH > 0 ? '<div style="font-size:10px;color:var(--cyan);margin-top:2px">Filtered to trades held \u2264 '+maxH+'h</div>' : '');
+    modal.querySelector('#wr-tab-system').innerHTML = buildSysTable(st.sysCounts);
+    modal.querySelector('#wr-tab-month').innerHTML = buildMonthTable(st.monthCounts);
+    modal.querySelector('#wr-tab-tier').innerHTML = buildTierTable(st.tierCounts);
+  }
+
   const modal = document.createElement('div');
   modal.className = 'trade-modal-overlay active';
-  modal.innerHTML = `<div class="trade-modal" style="max-width:1000px">
-    <button class="trade-modal-close" onclick="this.closest('.trade-modal-overlay').remove()">&times;</button>
-    <h3 style="color:var(--cyan);margin-bottom:4px">📊 Win Rate Drill-Down</h3>
-    <div style="display:flex;gap:24px;align-items:center;margin-bottom:16px;padding:12px;background:var(--card);border-radius:8px;border:1px solid var(--border)">
-      <div style="text-align:center">
-        <div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px">Overall Win Rate</div>
-        <div style="font-size:32px;font-weight:800;color:${wrColor}">${overallWr}%</div>
-      </div>
-      <div style="text-align:center">
-        <div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px">Avg PnL / Trade</div>
-        <div style="font-size:24px;font-weight:700;color:${avgPnlColor}">${parseFloat(overallAvgPnl)>=0?'+':''}${overallAvgPnl}%</div>
-      </div>
-      <div style="text-align:center">
-        <div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px">Total Trades</div>
-        <div style="font-size:24px;font-weight:700;color:var(--text)">${closed.length.toLocaleString()}</div>
-      </div>
-      <div style="text-align:center">
-        <div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px">Systems</div>
-        <div style="font-size:24px;font-weight:700;color:var(--text)">${Object.keys(sysCounts).length}</div>
-      </div>
-    </div>
-    <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap">
-      <button onclick="document.querySelectorAll('.wr-tab-content').forEach(e=>e.style.display='none');document.getElementById('wr-tab-system').style.display='block';this.parentElement.querySelectorAll('button').forEach(b=>b.style.opacity='0.5');this.style.opacity='1'" style="padding:6px 14px;background:var(--card);border:1px solid var(--cyan);color:var(--cyan);border-radius:6px;cursor:pointer;font-weight:700;font-size:12px;opacity:1">By System (${Object.keys(sysCounts).length})</button>
-      <button onclick="document.querySelectorAll('.wr-tab-content').forEach(e=>e.style.display='none');document.getElementById('wr-tab-month').style.display='block';this.parentElement.querySelectorAll('button').forEach(b=>b.style.opacity='0.5');this.style.opacity='1'" style="padding:6px 14px;background:var(--card);border:1px solid var(--purple);color:var(--purple);border-radius:6px;cursor:pointer;font-weight:700;font-size:12px;opacity:0.5">By Month (${monthArr.length})</button>
-      <button onclick="document.querySelectorAll('.wr-tab-content').forEach(e=>e.style.display='none');document.getElementById('wr-tab-tier').style.display='block';this.parentElement.querySelectorAll('button').forEach(b=>b.style.opacity='0.5');this.style.opacity='1'" style="padding:6px 14px;background:var(--card);border:1px solid var(--yellow);color:var(--yellow);border-radius:6px;cursor:pointer;font-weight:700;font-size:12px;opacity:0.5">By Score Tier</button>
-    </div>
-    <div id="wr-tab-system" class="wr-tab-content" style="max-height:50vh;overflow-y:auto">${sysHtml}</div>
-    <div id="wr-tab-month" class="wr-tab-content" style="display:none;max-height:50vh;overflow-y:auto">${monthHtml}</div>
-    <div id="wr-tab-tier" class="wr-tab-content" style="display:none;max-height:50vh;overflow-y:auto">${tierHtml}</div>
-  </div>`;
-  modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
-  // Add sort via delegation on container
-  const sysContainer = modal.querySelector('#wr-tab-system');
-  let _wrSortDir = {};
-  sysContainer.addEventListener('click', (e) => {
-    const th = e.target.closest('[data-wrsort]');
-    if (!th) return;
-    const key = th.dataset.wrsort;
-    _wrSortDir[key] = _wrSortDir[key] === 'asc' ? 'desc' : 'asc';
-    const dir = _wrSortDir[key];
-    const sorted = [...sysArr].sort((a,b) => {
-      let va = a[key], vb = b[key];
-      if (key === 'sys') return dir === 'asc' ? (va||'').localeCompare(vb||'') : (vb||'').localeCompare(va||'');
-      if (key === 'lastActive' || key === 'lastClosed') {
-        va = va || ''; vb = vb || '';
-        return dir === 'asc' ? va.localeCompare(vb) : vb.localeCompare(va);
-      }
-      va = va || 0; vb = vb || 0;
-      return dir === 'asc' ? va - vb : vb - va;
+  let ageBtns = '<div style="display:flex;align-items:center;gap:6px;margin-bottom:12px;flex-wrap:wrap"><span style="font-size:11px;color:var(--text-dim);font-weight:600;margin-right:4px">Trade Age:</span>';
+  ageFilters.forEach((af,i) => { ageBtns += '<button class="wr-age-btn" data-age="'+af.hours+'" style="padding:4px 10px;background:'+(i===0?'var(--cyan)':'var(--card)')+';color:'+(i===0?'#000':'var(--text-dim)')+';border:1px solid '+(i===0?'var(--cyan)':'var(--border)')+';border-radius:4px;cursor:pointer;font-size:11px;font-weight:600">'+af.label+'</button>'; });
+  ageBtns += '</div>';
+  const tbS = 'padding:6px 14px;background:var(--card);border-radius:6px;cursor:pointer;font-weight:700;font-size:12px';
+  modal.innerHTML = '<div class="trade-modal" style="max-width:1100px">'
+    + '<button class="trade-modal-close" onclick="this.closest(\'.trade-modal-overlay\').remove()">&times;</button>'
+    + '<h3 style="color:var(--cyan);margin-bottom:4px">\ud83d\udcca Win Rate Drill-Down</h3>'
+    + '<div id="wr-drill-header" style="margin-bottom:12px"></div>'
+    + ageBtns
+    + '<div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap" id="wr-tab-btns">'
+    + '<button class="wr-tab-btn" data-wrtab="system" style="'+tbS+';border:1px solid var(--cyan);color:var(--cyan);opacity:1">By System</button>'
+    + '<button class="wr-tab-btn" data-wrtab="month" style="'+tbS+';border:1px solid var(--purple);color:var(--purple);opacity:0.5">By Month</button>'
+    + '<button class="wr-tab-btn" data-wrtab="tier" style="'+tbS+';border:1px solid var(--yellow);color:var(--yellow);opacity:0.5">By Score Tier</button>'
+    + '</div>'
+    + '<div id="wr-tab-system" class="wr-tab-content" style="max-height:50vh;overflow-y:auto"></div>'
+    + '<div id="wr-tab-month" class="wr-tab-content" style="display:none;max-height:50vh;overflow-y:auto"></div>'
+    + '<div id="wr-tab-tier" class="wr-tab-content" style="display:none;max-height:50vh;overflow-y:auto"></div>'
+    + '</div>';
+  modal.querySelectorAll('.wr-age-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      modal.querySelectorAll('.wr-age-btn').forEach(b => { b.style.background='var(--card)'; b.style.color='var(--text-dim)'; b.style.borderColor='var(--border)'; });
+      btn.style.background='var(--cyan)'; btn.style.color='#000'; btn.style.borderColor='var(--cyan)';
+      renderDD(parseInt(btn.dataset.age), modal);
     });
-    sysContainer.innerHTML = buildSysTable(sorted);
   });
+  modal.querySelectorAll('.wr-tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      modal.querySelectorAll('.wr-tab-content').forEach(e => e.style.display='none');
+      modal.querySelector('#wr-tab-'+btn.dataset.wrtab).style.display='block';
+      modal.querySelectorAll('.wr-tab-btn').forEach(b => b.style.opacity='0.5');
+      btn.style.opacity='1';
+    });
+  });
+  modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
   document.body.appendChild(modal);
+  renderDD(0, modal);
 };
 
 // ── Clear All filters ──
