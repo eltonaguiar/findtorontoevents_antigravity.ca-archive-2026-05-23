@@ -43,3 +43,35 @@ Current filter at score>=50 is TOO AGGRESSIVE — killing 76% of winning picks.
 - [ ] Boost copy_trader_clones base score from ~15 to 55
 - [ ] Lower score threshold from 50 to 30 in default filter
 - [ ] Add strategy-family scoring weights to score calculation
+
+### LOW-SCORE TRACKER SNAPSHOT (auto-updated)
+**Last scan:** 2026-03-21 09:16:44 UTC
+**Low-score winners:** 137 picks with score <50 and PnL > 0
+**Total missed PnL:** +339.20%
+
+| Strategy Family | Winners | Total PnL% | Avg Score | Recommended Boost |
+|-----------------|---------|------------|-----------|-------------------|
+| copy_trader_highscore | 71 | +181.0% | 33 | +22 |
+| copy_trader_intel | 36 | +88.6% | 36 | +19 |
+| rapid_fire | 12 | +35.1% | 41 | +14 |
+| kimi_signal_tracking | 14 | +31.1% | 24 | +31 |
+| copy_trader_clones | 1 | +2.2% | 18 | - |
+| super_signals | 1 | +1.0% | 40 | - |
+| quan_engine | 1 | +0.1% | 31 | - |
+| alpha_engine | 1 | +0.0% | 25 | - |
+
+**Top 10 hidden winners:**
+
+| Symbol | PnL% | Score | Family |
+|--------|-------|-------|--------|
+| FARTCOINUSDT | +14.44% | 41 | copy_trader_highscore |
+| FARTCOINUSDT | +14.44% | 40 | copy_trader_highscore |
+| SPXUSDT | +11.27% | 39 | copy_trader_intel |
+| TRUMPUSDT | +9.88% | 36 | copy_trader_highscore |
+| ASTERUSDT | +9.71% | 36 | copy_trader_highscore |
+| FETUSDT | +9.64% | 15 | copy_trader_highscore |
+| FETUSDT | +9.64% | 21 | copy_trader_highscore |
+| POLYXUSDT | +9.03% | 34 | rapid_fire |
+| WLFIUSDT | +8.00% | 36 | copy_trader_intel |
+| HYPEUSDT | +7.42% | 40 | copy_trader_intel |
+
