@@ -45,6 +45,8 @@ REQUIRED_ELEMENTS = [
     # Key scoring logic
     ("UNPROVEN", "Unproven trust tier"),
     ("score_multiplier", "Allocation tier multipliers"),
+    # Persistent enhancements (external JS — survives generator overwrites)
+    ("dashboard_enhancements.js", "Dashboard enhancements script tag"),
 ]
 
 # Patterns that should have similar counts in both files (within tolerance)
