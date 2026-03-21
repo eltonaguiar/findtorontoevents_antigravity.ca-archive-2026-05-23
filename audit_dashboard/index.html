@@ -2171,6 +2171,21 @@ function showStratHistory(strategy, system) {
       const pnl = t.pnl_pct || 0;
       const cls = pnl > 0 ? 'pnl-pos' : pnl < 0 ? 'pnl-neg' : '';
       const icon = pnl > 0 ? '&#x2705;' : '&#x274c;';
+      const entryTs = t.timestamp || t.entry_date || t.created_at || '';
+      const exitTs = t.exit_timestamp || t.closed_at || t.exit_time_est || t.exit_date || t.resolved_at || '';
+      let holdStr = '—';
+      if (entryTs && exitTs) {
+        try {
+          let e1 = String(entryTs).trim(), e2 = String(exitTs).trim();
+          if (!/[Z+-]\d{2}:?\d{2}$/.test(e1) && !e1.endsWith('Z')) e1 += 'Z';
+          if (!/[Z+-]\d{2}:?\d{2}$/.test(e2) && !e2.endsWith('Z')) e2 += 'Z';
+          const ms = Date.parse(e2) - Date.parse(e1);
+          if (!isNaN(ms) && ms > 0) {
+            const hrs = ms / 3600000;
+            holdStr = hrs < 1 ? Math.round(hrs*60)+'m' : hrs < 24 ? hrs.toFixed(1)+'h' : (hrs/24).toFixed(1)+'d';
+          }
+        } catch(e) {}
+      }
       return `<tr>
         <td>${icon}</td>
         <td>${t.symbol||'—'}</td>
@@ -2178,13 +2193,15 @@ function showStratHistory(strategy, system) {
         <td class="num ${cls}" style="font-weight:600">${fmtPct(pnl)}</td>
         <td>${t.exit_reason||'—'}</td>
         <td class="num">${t.entry_price ? Number(t.entry_price).toPrecision(6) : '—'}</td>
-        <td style="font-size:11px;white-space:nowrap">${toEST(t.timestamp)}</td>
+        <td style="font-size:11px;white-space:nowrap">${toEST(entryTs)}</td>
+        <td style="font-size:11px;white-space:nowrap">${exitTs ? toEST(exitTs) : '—'}</td>
+        <td style="font-size:11px;white-space:nowrap;font-weight:600">${holdStr}</td>
         <td style="font-size:11px;color:var(--text-dim)">${sysLinks[t.source_system] ? `<a href="${sysLinks[t.source_system]}" target="_blank" style="color:var(--cyan)">${(t.source_system||'').replace(/_/g,' ')}</a>` : (t.source_system||'').replace(/_/g,' ')}</td>
       </tr>`;
     }).join('');
 
     const table = `<table class="data-table"><thead><tr>
-      <th></th><th>Symbol</th><th>Dir</th><th>PnL%</th><th>Exit</th><th>Entry</th><th>Time</th><th>System</th>
+      <th></th><th>Symbol</th><th>Dir</th><th>PnL%</th><th>Exit Reason</th><th>Entry Price</th><th>Entry (EST)</th><th>Exit (EST)</th><th>Hold</th><th>System</th>
     </tr></thead><tbody>${rows}</tbody></table>`;
 
     if (shown === 0) {
@@ -3780,6 +3797,34 @@ function renderPicks() {
   // Wire TP HIT toggle button
   const _tpBtn = document.getElementById('btn-tp-hit-toggle');
   if (_tpBtn) _tpBtn.addEventListener('click', () => { window._showTpHitPicks = !window._showTpHitPicks; renderSummary(); renderPicks(); });
+  // Compute entry/exit times and holding period for closed picks
+  closedPicks.forEach(p => {
+    const entryTs = p.timestamp || p.entry_date || p.created_at || p.generated_at || '';
+    const exitTs = p.exit_timestamp || p.closed_at || p.exit_time_est || p.exit_date || p.resolved_at || '';
+    p._entry_time = toEST(entryTs);
+    p._exit_time = exitTs ? toEST(exitTs) : '—';
+    // Calculate holding period
+    if (entryTs && exitTs) {
+      try {
+        let e1 = String(entryTs).trim(), e2 = String(exitTs).trim();
+        if (!/[Z+-]\d{2}:?\d{2}$/.test(e1) && !e1.endsWith('Z')) e1 += 'Z';
+        if (!/[Z+-]\d{2}:?\d{2}$/.test(e2) && !e2.endsWith('Z')) e2 += 'Z';
+        const ms = Date.parse(e2) - Date.parse(e1);
+        if (!isNaN(ms) && ms > 0) {
+          const hrs = ms / 3600000;
+          if (hrs < 1) p._hold_period = Math.round(hrs * 60) + 'm';
+          else if (hrs < 24) p._hold_period = hrs.toFixed(1) + 'h';
+          else if (hrs < 168) p._hold_period = (hrs / 24).toFixed(1) + 'd';
+          else p._hold_period = Math.round(hrs / 168) + 'w';
+        } else { p._hold_period = '—'; }
+      } catch(e) { p._hold_period = '—'; }
+    } else if (p.hold_hours || p.hold_days) {
+      const h = p.hold_hours || (p.hold_days * 24) || 0;
+      if (h < 1) p._hold_period = Math.round(h * 60) + 'm';
+      else if (h < 24) p._hold_period = h.toFixed(1) + 'h';
+      else p._hold_period = (h / 24).toFixed(1) + 'd';
+    } else { p._hold_period = '—'; }
+  });
   el('tab-closed').innerHTML = `<h2 style="margin-bottom:12px">Recent Closed Picks (${closedPicks.length})${filterNote}</h2>` + picksTable(closedPicks, closedCols);
 
   // Wire sorting
