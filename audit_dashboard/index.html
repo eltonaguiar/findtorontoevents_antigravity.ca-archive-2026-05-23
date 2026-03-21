@@ -3871,7 +3871,7 @@ function renderPicks() {
   const _tpLabel = _tpHitCount > 0 ? `${window._showTpHitPicks ? 'Hide' : 'Show'} TP Winners (${_tpHitCount})` : (window._showTpHitPicks ? 'Hide TP Winners' : 'Show TP Winners');
   const _tpHitBtn = ` <button id="btn-tp-hit-toggle" style="background:${window._showTpHitPicks ? 'linear-gradient(135deg,#22c55e,#059669)' : 'linear-gradient(135deg,#374151,#1f2937)'};color:#fff;border:none;border-radius:6px;padding:4px 12px;font-weight:600;font-size:11px;cursor:pointer;vertical-align:middle;margin-left:8px" title="Show/hide picks that already hit Take Profit. These are winners but no longer active entries.">${_tpLabel}</button>`;
   const _resolvedNote = (_tpHitCount + _slHitCount) > 0 ? ` <span style="font-size:11px;color:#6b7280;margin-left:4px">(${_tpHitCount} TP + ${_slHitCount} SL resolved, hidden)</span>` : '';
-  el('tab-active').innerHTML = regimeBanner + warningSection + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}${_tpHitBtn}${_resolvedNote}</h2>` + picksTable(activePicks, activeCols);
+  el('tab-active').innerHTML = regimeBanner + warningSection + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}<span id="what-worked-btn" onclick="showWhatWorked()" style="cursor:pointer;font-size:16px;margin-left:8px;vertical-align:middle;background:linear-gradient(135deg,#a78bfa,#22d3ee);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-weight:700" title="What's working right now? Click to see live insights">&#x1F4A1; Insights</span>${_tpHitBtn}${_resolvedNote}</h2>` + picksTable(activePicks, activeCols);
   // Wire TP HIT toggle button
   const _tpBtn = document.getElementById('btn-tp-hit-toggle');
   if (_tpBtn) _tpBtn.addEventListener('click', () => { window._showTpHitPicks = !window._showTpHitPicks; renderSummary(); renderPicks(); });
@@ -8271,6 +8271,302 @@ init();
     btn.addEventListener('click', renderScoreTracker);
   });
 })();
+</script>
+
+<!-- ═══ WHAT WORKED INSIGHT WIDGET ═══ -->
+<script>
+function _wwStratFamily(s) {
+  s = (s || '').toLowerCase().trim();
+  if (!s) return 'unknown';
+  if (s.startsWith('copy_hl_') || s.startsWith('clone_hl_')) return 'copy_trader';
+  if (s.startsWith('bitget_copy_')) return 'bitget_copy';
+  if (s.startsWith('bingx_copy_')) return 'bingx_copy';
+  if (s.startsWith('ml_enhanced_') || s.startsWith('ml_')) return 'ml_enhanced';
+  if (s.includes('_mut') || s.startsWith('dna_')) return 'dna_mutation';
+  if (s.includes('gainer_compression')) return 'gainer_compression';
+  if (s.includes('rsi') && !s.includes('stoch')) return 'rsi_strategies';
+  if (s.includes('stochrsi') || s.includes('stoch_rsi')) return 'stochrsi';
+  if (s.includes('macd')) return 'macd';
+  if (s.includes('bb') || s.includes('bollinger')) return 'bollinger';
+  if (s.includes('keltner')) return 'keltner';
+  if (s.startsWith('coinglass_')) return 'coinglass';
+  if (s.includes('ensemble') || s.includes('consensus') || s.includes('goldmine')) return 'ensemble';
+  if (s.includes('fear') || s.includes('sentiment') || s.includes('contrarian')) return 'sentiment';
+  if (s.includes('breakout')) return 'breakout';
+  if (s.includes('vwap')) return 'vwap';
+  if (s.includes('whale') || s.includes('smart_money') || s.includes('binance_smart')) return 'smart_money';
+  if (s.includes('super')) return 'super_signals';
+  if (s.includes('funding')) return 'funding_rate';
+  if (s.includes('drawdown') || s.includes('recovery')) return 'drawdown_recovery';
+  if (s.includes('volume') || s.includes('vol_')) return 'volume';
+  if (s.includes('adx') || s.includes('trend')) return 'trend';
+  if (s.includes('ema') || s.includes('sma') || s.includes('moving_avg')) return 'moving_average';
+  if (s.includes('rapid')) return 'rapid_fire';
+  if (s.includes('scalp')) return 'scalp';
+  if (s.includes('multi_period') || s.includes('confluence')) return 'confluence';
+  if (s.includes('leverage') || s.includes('liquidation')) return 'leverage_signals';
+  return s.includes('_') ? s.split('_')[0] : s;
+}
+
+function showWhatWorked() {
+  const picks = (D.picks && D.picks.active) || [];
+  if (!picks.length) { alert('No active picks loaded'); return; }
+
+  // Analyze
+  const winners = picks.filter(p => (p.pnl_pct || 0) > 0);
+  const losers = picks.filter(p => (p.pnl_pct || 0) < 0);
+  const flat = picks.filter(p => (p.pnl_pct || 0) === 0);
+  const total = picks.length;
+  const nonFlat = winners.length + losers.length;
+  const wr = nonFlat ? (winners.length / nonFlat * 100).toFixed(1) : '0.0';
+  const totalPnl = picks.reduce((s, p) => s + (p.pnl_pct || 0), 0).toFixed(2);
+
+  // Direction
+  const dirStats = {};
+  ['LONG', 'SHORT'].forEach(d => {
+    const dp = picks.filter(p => p.direction === d);
+    const dw = dp.filter(p => (p.pnl_pct || 0) > 0).length;
+    const dl = dp.filter(p => (p.pnl_pct || 0) < 0).length;
+    const dnf = dw + dl;
+    dirStats[d] = {
+      count: dp.length, winners: dw, losers: dl,
+      wr: dnf ? (dw / dnf * 100).toFixed(1) : '0.0',
+      pnl: dp.reduce((s, p) => s + (p.pnl_pct || 0), 0).toFixed(2)
+    };
+  });
+
+  // Strategy families
+  const famStats = {};
+  picks.forEach(p => {
+    const fam = _wwStratFamily(p.strategy);
+    if (!famStats[fam]) famStats[fam] = { picks: 0, winners: 0, losers: 0, pnl: 0 };
+    famStats[fam].picks++;
+    const pnl = p.pnl_pct || 0;
+    famStats[fam].pnl += pnl;
+    if (pnl > 0) famStats[fam].winners++;
+    else if (pnl < 0) famStats[fam].losers++;
+  });
+  Object.keys(famStats).forEach(k => {
+    const s = famStats[k];
+    const nf = s.winners + s.losers;
+    s.wr = nf ? (s.winners / nf * 100).toFixed(1) : '0.0';
+    s.avgPnl = s.picks ? (s.pnl / s.picks).toFixed(2) : '0.00';
+    s.pnl = s.pnl.toFixed(2);
+  });
+
+  // Filter qualified (>=3 picks), sort by WR
+  const qualified = Object.entries(famStats).filter(([,v]) => v.picks >= 3);
+  const bestStrats = [...qualified].sort((a,b) => b[1].wr - a[1].wr || b[1].pnl - a[1].pnl).slice(0, 8);
+  const worstStrats = [...qualified].sort((a,b) => a[1].wr - b[1].wr || a[1].pnl - b[1].pnl).slice(0, 8);
+
+  // Source system ranking
+  const sysStats = {};
+  picks.forEach(p => {
+    const sys = p.source_system || 'unknown';
+    if (!sysStats[sys]) sysStats[sys] = { picks: 0, winners: 0, losers: 0, pnl: 0 };
+    sysStats[sys].picks++;
+    const pnl = p.pnl_pct || 0;
+    sysStats[sys].pnl += pnl;
+    if (pnl > 0) sysStats[sys].winners++;
+    else if (pnl < 0) sysStats[sys].losers++;
+  });
+  Object.keys(sysStats).forEach(k => {
+    const s = sysStats[k];
+    const nf = s.winners + s.losers;
+    s.wr = nf ? (s.winners / nf * 100).toFixed(1) : '0.0';
+    s.pnl = s.pnl.toFixed(2);
+  });
+  const sysRanking = Object.entries(sysStats).filter(([,v]) => v.picks >= 5).sort((a,b) => b[1].wr - a[1].wr);
+
+  // Score buckets
+  const scoreBuckets = { '<30': [], '30-49': [], '50-69': [], '>=70': [] };
+  picks.forEach(p => {
+    const sc = p.score;
+    if (sc == null) return;
+    if (sc >= 70) scoreBuckets['>=70'].push(p);
+    else if (sc >= 50) scoreBuckets['50-69'].push(p);
+    else if (sc >= 30) scoreBuckets['30-49'].push(p);
+    else scoreBuckets['<30'].push(p);
+  });
+
+  // Trustworthy badges (>60% WR, >=5 picks)
+  const trustworthy = qualified.filter(([,v]) => parseFloat(v.wr) >= 60).map(([k]) => k);
+  const avoid = qualified.filter(([,v]) => parseFloat(v.wr) < 40 && v.picks >= 5).map(([k]) => k);
+
+  // Build TLDR
+  const longWr = parseFloat(dirStats.LONG.wr);
+  const shortWr = parseFloat(dirStats.SHORT.wr);
+  let tldr = '';
+  if (Math.abs(longWr - shortWr) > 5) {
+    const better = longWr > shortWr ? 'LONG' : 'SHORT';
+    tldr += `${better} picks winning ${Math.max(longWr, shortWr)}%. `;
+  }
+  if (bestStrats.length >= 2) tldr += `${bestStrats[0][0].replace(/_/g,' ')} + ${bestStrats[1][0].replace(/_/g,' ')} dominate. `;
+  if (worstStrats.length) tldr += `Avoid ${worstStrats[0][0].replace(/_/g,' ')} (${worstStrats[0][1].pnl}% PnL). `;
+
+  // Direction bar helper
+  function dirBar(label, data, color) {
+    const barW = Math.min(parseFloat(data.wr), 100);
+    const pnlColor = parseFloat(data.pnl) >= 0 ? '#22c55e' : '#ef4444';
+    return `<div style="margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;margin-bottom:3px">
+        <span style="color:${color};font-weight:600">${label}</span>
+        <span style="color:var(--text-dim);font-size:12px">${data.count} picks | WR: ${data.wr}% | PnL: <span style="color:${pnlColor}">${parseFloat(data.pnl)>=0?'+':''}${data.pnl}%</span></span>
+      </div>
+      <div style="height:8px;background:#1a1a2e;border-radius:4px;overflow:hidden">
+        <div style="height:100%;width:${barW}%;background:${color};border-radius:4px;transition:width 0.5s"></div>
+      </div>
+    </div>`;
+  }
+
+  // Strategy row helper
+  function stratRow(name, data, rank) {
+    const wrVal = parseFloat(data.wr);
+    const wrColor = wrVal >= 60 ? '#22c55e' : wrVal >= 50 ? '#f59e0b' : '#ef4444';
+    const pnlVal = parseFloat(data.pnl);
+    const pnlColor = pnlVal >= 0 ? '#22c55e' : '#ef4444';
+    return `<tr>
+      <td style="padding:4px 8px;color:var(--text);font-size:12px">${rank}</td>
+      <td style="padding:4px 8px;color:var(--cyan);font-size:12px;font-weight:600">${name.replace(/_/g, ' ')}</td>
+      <td style="padding:4px 8px;color:${wrColor};font-weight:700;font-size:12px">${data.wr}%</td>
+      <td style="padding:4px 8px;color:${pnlColor};font-size:12px">${pnlVal>=0?'+':''}${data.pnl}%</td>
+      <td style="padding:4px 8px;color:var(--text-dim);font-size:12px">${data.avgPnl ? (parseFloat(data.avgPnl)>=0?'+':'')+data.avgPnl+'%' : '-'}</td>
+      <td style="padding:4px 8px;color:var(--text-dim);font-size:12px">${data.picks}</td>
+    </tr>`;
+  }
+
+  // Score bucket rows
+  let scoreSectionHtml = '';
+  Object.entries(scoreBuckets).forEach(([bucket, bpicks]) => {
+    if (!bpicks.length) return;
+    const bw = bpicks.filter(p => (p.pnl_pct || 0) > 0).length;
+    const bl = bpicks.filter(p => (p.pnl_pct || 0) < 0).length;
+    const bwr = (bw + bl) ? (bw / (bw + bl) * 100).toFixed(1) : '0.0';
+    const bpnl = bpicks.reduce((s, p) => s + (p.pnl_pct || 0), 0);
+    const bavg = (bpnl / bpicks.length).toFixed(2);
+    const wrColor = parseFloat(bwr) >= 55 ? '#22c55e' : parseFloat(bwr) >= 45 ? '#f59e0b' : '#ef4444';
+    scoreSectionHtml += `<tr>
+      <td style="padding:4px 8px;color:var(--cyan);font-size:12px">${bucket}</td>
+      <td style="padding:4px 8px;color:${wrColor};font-weight:700;font-size:12px">${bwr}%</td>
+      <td style="padding:4px 8px;color:${parseFloat(bavg)>=0?'#22c55e':'#ef4444'};font-size:12px">${parseFloat(bavg)>=0?'+':''}${bavg}%</td>
+      <td style="padding:4px 8px;color:var(--text-dim);font-size:12px">${bpicks.length}</td>
+    </tr>`;
+  });
+
+  // System ranking section
+  let sysHtml = '';
+  sysRanking.slice(0, 10).forEach(([name, data], i) => {
+    const wrVal = parseFloat(data.wr);
+    const wrColor = wrVal >= 60 ? '#22c55e' : wrVal >= 50 ? '#f59e0b' : '#ef4444';
+    sysHtml += `<tr>
+      <td style="padding:3px 8px;color:var(--text-dim);font-size:11px">${i+1}</td>
+      <td style="padding:3px 8px;color:var(--text);font-size:11px">${name.replace(/_/g,' ')}</td>
+      <td style="padding:3px 8px;color:${wrColor};font-weight:700;font-size:11px">${data.wr}%</td>
+      <td style="padding:3px 8px;color:${parseFloat(data.pnl)>=0?'#22c55e':'#ef4444'};font-size:11px">${parseFloat(data.pnl)>=0?'+':''}${data.pnl}%</td>
+      <td style="padding:3px 8px;color:var(--text-dim);font-size:11px">${data.picks}</td>
+    </tr>`;
+  });
+
+  // Build modal
+  const modal = document.createElement('div');
+  modal.className = 'trade-modal-overlay active';
+  modal.onclick = function(e) { if (e.target === modal) modal.remove(); };
+  modal.innerHTML = `<div class="trade-modal" style="max-width:900px;max-height:90vh;overflow-y:auto">
+    <button class="trade-modal-close" onclick="this.closest('.trade-modal-overlay').remove()">&times;</button>
+    <h3 style="color:var(--cyan);margin-bottom:4px;font-size:18px">&#x1F4A1; What's Working Right Now</h3>
+    <div style="font-size:11px;color:var(--text-dim);margin-bottom:12px">Live analysis of ${total} active picks | ${winners.length} winning, ${losers.length} losing, ${flat.length} flat</div>
+
+    <!-- TLDR -->
+    <div style="background:linear-gradient(135deg,rgba(34,211,238,0.1),rgba(167,139,250,0.1));border:1px solid rgba(34,211,238,0.3);border-radius:8px;padding:12px 16px;margin-bottom:16px">
+      <div style="color:var(--cyan);font-weight:700;font-size:13px;margin-bottom:4px">TL;DR</div>
+      <div style="color:var(--text);font-size:13px;font-weight:600">${tldr || 'Analyzing patterns...'}</div>
+    </div>
+
+    <!-- Direction comparison -->
+    <div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:12px 16px;margin-bottom:12px">
+      <div style="color:var(--text);font-weight:600;font-size:13px;margin-bottom:10px">Direction Analysis</div>
+      ${dirBar('LONG', dirStats.LONG, '#22c55e')}
+      ${dirBar('SHORT', dirStats.SHORT, '#ef4444')}
+    </div>
+
+    <!-- Two columns: Best / Worst -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">
+      <!-- WINNING NOW -->
+      <div style="background:var(--card);border:1px solid #22c55e44;border-radius:8px;padding:12px">
+        <div style="color:#22c55e;font-weight:700;font-size:13px;margin-bottom:8px">&#x2705; WINNING NOW</div>
+        <table style="width:100%;border-collapse:collapse">
+          <thead><tr style="border-bottom:1px solid var(--border)">
+            <th style="padding:3px 8px;color:var(--text-dim);font-size:10px;text-align:left">#</th>
+            <th style="padding:3px 8px;color:var(--text-dim);font-size:10px;text-align:left">Strategy</th>
+            <th style="padding:3px 8px;color:var(--text-dim);font-size:10px;text-align:left">WR</th>
+            <th style="padding:3px 8px;color:var(--text-dim);font-size:10px;text-align:left">PnL</th>
+            <th style="padding:3px 8px;color:var(--text-dim);font-size:10px;text-align:left">Avg</th>
+            <th style="padding:3px 8px;color:var(--text-dim);font-size:10px;text-align:left">N</th>
+          </tr></thead>
+          <tbody>${bestStrats.map(([k,v], i) => stratRow(k, v, i+1)).join('')}</tbody>
+        </table>
+      </div>
+
+      <!-- LOSING NOW -->
+      <div style="background:var(--card);border:1px solid #ef444444;border-radius:8px;padding:12px">
+        <div style="color:#ef4444;font-weight:700;font-size:13px;margin-bottom:8px">&#x274C; LOSING NOW</div>
+        <table style="width:100%;border-collapse:collapse">
+          <thead><tr style="border-bottom:1px solid var(--border)">
+            <th style="padding:3px 8px;color:var(--text-dim);font-size:10px;text-align:left">#</th>
+            <th style="padding:3px 8px;color:var(--text-dim);font-size:10px;text-align:left">Strategy</th>
+            <th style="padding:3px 8px;color:var(--text-dim);font-size:10px;text-align:left">WR</th>
+            <th style="padding:3px 8px;color:var(--text-dim);font-size:10px;text-align:left">PnL</th>
+            <th style="padding:3px 8px;color:var(--text-dim);font-size:10px;text-align:left">Avg</th>
+            <th style="padding:3px 8px;color:var(--text-dim);font-size:10px;text-align:left">N</th>
+          </tr></thead>
+          <tbody>${worstStrats.map(([k,v], i) => stratRow(k, v, i+1)).join('')}</tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Score buckets -->
+    ${scoreSectionHtml ? `<div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:12px 16px;margin-bottom:12px">
+      <div style="color:var(--text);font-weight:600;font-size:13px;margin-bottom:8px">Score vs Performance</div>
+      <table style="width:100%;border-collapse:collapse">
+        <thead><tr style="border-bottom:1px solid var(--border)">
+          <th style="padding:3px 8px;color:var(--text-dim);font-size:10px;text-align:left">Score Range</th>
+          <th style="padding:3px 8px;color:var(--text-dim);font-size:10px;text-align:left">Win Rate</th>
+          <th style="padding:3px 8px;color:var(--text-dim);font-size:10px;text-align:left">Avg PnL</th>
+          <th style="padding:3px 8px;color:var(--text-dim);font-size:10px;text-align:left">Picks</th>
+        </tr></thead>
+        <tbody>${scoreSectionHtml}</tbody>
+      </table>
+    </div>` : ''}
+
+    <!-- System ranking -->
+    ${sysHtml ? `<div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:12px 16px;margin-bottom:12px">
+      <div style="color:var(--text);font-weight:600;font-size:13px;margin-bottom:8px">System Ranking (by WR on active picks)</div>
+      <table style="width:100%;border-collapse:collapse">
+        <thead><tr style="border-bottom:1px solid var(--border)">
+          <th style="padding:3px 8px;color:var(--text-dim);font-size:10px;text-align:left">#</th>
+          <th style="padding:3px 8px;color:var(--text-dim);font-size:10px;text-align:left">System</th>
+          <th style="padding:3px 8px;color:var(--text-dim);font-size:10px;text-align:left">WR</th>
+          <th style="padding:3px 8px;color:var(--text-dim);font-size:10px;text-align:left">PnL</th>
+          <th style="padding:3px 8px;color:var(--text-dim);font-size:10px;text-align:left">Picks</th>
+        </tr></thead>
+        <tbody>${sysHtml}</tbody>
+      </table>
+    </div>` : ''}
+
+    <!-- Badge lists -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div style="background:var(--card);border:1px solid #22c55e33;border-radius:8px;padding:12px">
+        <div style="color:#22c55e;font-weight:700;font-size:12px;margin-bottom:8px">&#x1F3C6; TRUSTWORTHY (>60% WR)</div>
+        <div style="display:flex;flex-wrap:wrap;gap:4px">${trustworthy.length ? trustworthy.map(t => `<span style="background:#22c55e22;color:#22c55e;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600">${t.replace(/_/g,' ')}</span>`).join('') : '<span style="color:var(--text-dim);font-size:11px">None with >60% WR right now</span>'}</div>
+      </div>
+      <div style="background:var(--card);border:1px solid #ef444433;border-radius:8px;padding:12px">
+        <div style="color:#ef4444;font-weight:700;font-size:12px;margin-bottom:8px">&#x26A0;&#xFE0F; AVOID (<40% WR)</div>
+        <div style="display:flex;flex-wrap:wrap;gap:4px">${avoid.length ? avoid.map(t => `<span style="background:#ef444422;color:#ef4444;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600">${t.replace(/_/g,' ')}</span>`).join('') : '<span style="color:var(--text-dim);font-size:11px">None below 40% WR right now</span>'}</div>
+      </div>
+    </div>
+  </div>`;
+  document.body.appendChild(modal);
+}
 </script>
 
 <!-- ══════════════════════════════════════════════════════════════════
