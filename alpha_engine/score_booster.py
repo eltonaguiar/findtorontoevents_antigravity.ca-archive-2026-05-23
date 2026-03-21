@@ -205,6 +205,53 @@ def compute_boost(family: str, live_stats: dict, closed_stats: dict) -> int:
     return base_boost
 
 
+def _load_consensus_lessons() -> dict[str, dict]:
+    """
+    Load consensus lesson data from copytrader_lesson_extractor output.
+    Returns dict keyed by "{symbol}_{direction}" → lesson data.
+    """
+    lessons_path = ROOT / "copy_trader_intel" / "data" / "copytrader_lessons.json"
+    if not lessons_path.exists():
+        return {}
+    try:
+        with open(lessons_path) as f:
+            data = json.load(f)
+        lessons = data.get("lessons", [])
+        return {f"{l['symbol']}_{l['direction']}": l for l in lessons}
+    except Exception as e:
+        log.warning("Could not load consensus lessons: %s", e)
+        return {}
+
+
+def _position_health_adjustment(pick: dict, consensus_lessons: dict) -> int:
+    """
+    Returns a small score delta based on whether the pick is currently
+    winning or losing in the context of consensus picks.
+
+    Adjustments:
+      +5  : pick is in a consensus group where avg unrealized PnL > $50k
+      +2  : pick is in a profitable consensus group ($1k-$50k)
+       0  : neutral or no consensus data
+      -2  : pick is in a losing consensus group (-$1k to -$50k)
+      -5  : pick is in a heavily losing consensus group (< -$50k avg)
+    """
+    key = f"{pick.get('symbol', '')}_{pick.get('direction', '')}"
+    lesson = consensus_lessons.get(key)
+    if not lesson:
+        return 0
+
+    avg_pnl = lesson.get("avg_unrealized_pnl") or 0
+    if avg_pnl >= 50_000:
+        return 5
+    elif avg_pnl >= 1_000:
+        return 2
+    elif avg_pnl <= -50_000:
+        return -5
+    elif avg_pnl <= -1_000:
+        return -2
+    return 0
+
+
 def run_score_booster(payload_path: Path | None = None) -> dict:
     """
     Main entry point. Loads dashboard payload, applies score boosts,
@@ -227,6 +274,10 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
 
     active_picks = payload.get("picks", {}).get("active", [])
     closed_picks = payload.get("picks", {}).get("recent_closed", [])
+
+    # Load lesson data for position health adjustments
+    consensus_lessons = _load_consensus_lessons()
+    log.info("Loaded %d consensus lessons for position health adjustments", len(consensus_lessons))
 
     log.info("Active picks: %d, Closed picks: %d", len(active_picks), len(closed_picks))
 
@@ -258,6 +309,10 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
 
         old_score = _float(pick.get("score", 0))
         boost_amount = stats["boost"]
+
+        # Position health: small ±5 pt adjustment from consensus lesson data
+        health_adj = _position_health_adjustment(pick, consensus_lessons)
+        boost_amount += health_adj
 
         # Don't boost picks that already have high scores
         if old_score >= 70:
