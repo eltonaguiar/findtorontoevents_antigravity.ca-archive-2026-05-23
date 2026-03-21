@@ -61,6 +61,10 @@ jobs:
           pip install pymysql -q 2>/dev/null || true
           python alpha_engine/audit_sync.py 2>&1 || echo "Audit sync failed (non-fatal)"
 
+      - name: Run system trend detector
+        run: python alpha_engine/system_trend_detector.py
+        continue-on-error: true
+
       - name: Validate JavaScript in dashboard HTML (Node.js)
         run: |
           node -e "
@@ -96,7 +100,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add audit_trail/data/dashboard_payload.json audit_trail/data/universal_resolved_picks.json audit_trail/data/stock_prices.json audit_dashboard/index.html audit_dashboard/trading_blueprint.html audit_dashboard/data/ai_challenge_*.json
+          git add audit_trail/data/dashboard_payload.json audit_trail/data/universal_resolved_picks.json audit_trail/data/stock_prices.json audit_dashboard/index.html audit_dashboard/trading_blueprint.html audit_dashboard/data/ai_challenge_*.json alpha_engine/data/system_trends.json
           git diff --cached --quiet && echo "No changes to commit" && exit 0
           # Soft-reset to avoid rebase conflicts on auto-generated files
           git stash
