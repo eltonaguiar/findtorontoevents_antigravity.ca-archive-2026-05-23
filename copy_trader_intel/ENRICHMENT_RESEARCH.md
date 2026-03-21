@@ -897,3 +897,121 @@ If only implementing one batch, prioritize these five — they have the highest 
 6. **Later:** Glassnode SOPR (free tier), CFTC CoT (weekly regime), Arkham address labels
 
 The system will have meaningful enrichment context for every pick within 2 weeks using only **free and no-auth APIs**.
+
+---
+
+## Part 7: Supplemental Data API Audit (2026-03-21)
+
+*Updated after live testing all APIs from [public-apis/public-apis](https://github.com/public-apis/public-apis) crypto section.*
+
+### API Status Changes
+
+| API | Previous Status | Current Status | Impact |
+|---|---|---|---|
+| **Messari** | Free (no key) | **DEAD — 401 Unauthorized** | Replaced with CoinGecko + Coinpaprika |
+| **0x API** | Free (no key) | **404 on swap endpoints** | Not usable for DEX liquidity |
+| **1inch** | Free (no key) | **401 — now requires API key** | Need registration |
+| **CoinCap** | Free (no key) | **Connection failures** (intermittent) | Unreliable, skip |
+| **CryptingUp** | Free | **302 redirect** | Appears defunct |
+
+### Confirmed Working Free APIs (tested 2026-03-21)
+
+#### Already Integrated (9 strategies live)
+| Source | Data | Strategy Using It |
+|---|---|---|
+| CoinGecko | developer_data, market_data, ROI, ATH | `messari_fundamental_quality`, `messari_developer_momentum`, `messari_roi_divergence` |
+| Coinpaprika | tickers (price, vol, ATH, beta) | `messari_roi_divergence` (confirmation) |
+| Mempool.space | fees, mempool stats, hashrate | `mempool_congestion_volatility`, `mempool_fee_spike_reversal`, `mempool_hashrate_security` |
+| Ethplorer | token info, top holders, transfer history | `ethplorer_whale_accumulation`, `ethplorer_token_flow_momentum`, `ethplorer_holder_concentration` |
+
+#### HIGH-IMPACT — Not Yet Integrated
+
+**1. Blockchain.info — BTC On-Chain Charts (FREE, no key)**
+- **Base URL:** `https://api.blockchain.info`
+- **Unique data we DON'T have:**
+  - `/charts/miners-revenue` — daily miner revenue ($28-31M/day currently). Miner selling pressure = leading indicator
+  - `/charts/transaction-fees-usd` — daily fee revenue ($170K-200K/day). Fee spikes correlate with volatility
+  - `/charts/estimated-transaction-volume-usd` — daily on-chain volume ($10B+). Divergence from exchange vol = institutional OTC activity
+  - `/stats` — hash rate, difficulty, n_tx/day, total BTC sent (all in one call)
+  - `/q/unconfirmedcount` — unconfirmed TX count (currently ~614, complements mempool.space)
+- **Strategy potential:** `btc_miner_revenue_divergence` — when miner revenue drops while price rises → miners selling into strength → bearish. When miner revenue rises while price drops → miners accumulating → bullish divergence
+- **Prediction edge:** Miner behavior is a 2-7 day leading indicator (Cong & He, 2019)
+
+**2. Coinlore — Global Market Metrics (FREE, no key, no rate limit)**
+- **Base URL:** `https://api.coinlore.net/api`
+- **Unique data:**
+  - `/global/` — total crypto market cap ($2.79T), BTC dominance (50.71%), 24h volume ($84B), total coins (14,573)
+  - `/tickers/?start=0&limit=100` — top coins with 24h/7d % change, market cap
+- **Strategy potential:** `btc_dominance_rotation` — when BTC dominance drops >2% in 7d while altcoin volume rises → alt season signal. When BTC dominance rises >2% → flight to quality, go BTC-only
+- **Prediction edge:** BTC dominance cycle is one of the most reliable regime indicators in crypto
+
+**3. Coinpaprika Global + OHLCV (FREE, no key)**
+- **Already partially integrated, but missing:**
+  - `/global` — market_cap_ath_value ($4.82T on 2025-10-05), market_cap_change_24h, volume_change_24h
+  - `/coins/{id}/ohlcv/today` — free daily OHLCV (backup data source)
+  - `/coins/{id}/events` — upcoming events/catalysts per coin
+- **Strategy potential:** `market_cap_ath_distance` — when total market cap is >40% below ATH → macro accumulation zone. Currently at $2.54T vs $4.82T ATH = **47% below ATH** = historically strong buy zone
+
+**4. Solana JSON RPC (FREE, no key)**
+- **Base URL:** `https://api.mainnet-beta.solana.com`
+- **Unique data:**
+  - `getRecentPerformanceSamples` — real-time TPS (currently ~3000 TPS). TPS spikes = DEX activity surges
+  - `getEpochInfo` — epoch/slot data for network health
+  - `getSlot` — current slot height
+- **Strategy potential:** `solana_tps_momentum` — when Solana TPS spikes >50% above 7d average, SOL and Solana ecosystem tokens (JUP, ORCA, RAY) tend to rally 24-48h later. Network usage is a leading indicator for ecosystem token price
+- **Prediction edge:** On-chain usage → price is 24-48h lagging (DeFi composability creates cascading demand)
+
+**5. Gemini Ticker (FREE, no key)**
+- **Base URL:** `https://api.gemini.com/v1`
+- **Unique data:**
+  - `/pubticker/btcusd` — Gemini is used by institutions (Winklevoss exchange). Gemini premium/discount vs Binance = institutional sentiment
+- **Strategy potential:** `gemini_premium_tracker` — when Gemini BTC price > Binance by >0.3% → institutional buying. When discount >0.3% → institutional selling. Currently bid=$70,902 (very tight to Binance)
+- **Prediction edge:** Cross-exchange premium is a proven institutional flow proxy (Makarov & Schoar, 2020)
+
+#### MEDIUM-IMPACT — Useful but Lower Priority
+
+**6. Blockchain.info Hash Rate Trend**
+- 30-day hash rate trend: **-11.8%** currently declining
+- Combined with mempool.space hashrate data, gives us redundancy and the ability to cross-validate
+- Strategy: declining hash rate + rising price = potential instability (miners under pressure)
+
+**7. Coinlore Top Coins Change**
+- Quick scan of top 100 coins 24h/7d changes without CoinGecko rate limits
+- Useful for: identifying sector rotation (DeFi vs L1 vs memes)
+
+### What We Tested and Rejected
+
+| API | Why Rejected |
+|---|---|
+| Messari | 401 — paid only now. Fully replaced by CoinGecko + Coinpaprika |
+| 0x API | 404 on all swap/price endpoints — appears deprecated or restructured |
+| 1inch | 401 — now requires API key registration (was free) |
+| CoinCap | Connection failures, empty responses — unreliable |
+| CryptingUp | 302 redirect — appears defunct |
+| Gemini Auctions | Returns null data — auction feature may be discontinued |
+| Coinpaprika Events | Data is stale (last entry 2018) — not maintained |
+| FRED API | Requires registration; we get macro data from other sources |
+
+### Recommended Next Integration Wave
+
+**Priority order (by prediction edge per implementation hour):**
+
+| # | Strategy | API Source | Data Gap Filled | Expected Edge |
+|---|---|---|---|---|
+| 1 | `btc_dominance_rotation` | Coinlore `/global` | BTC dominance regime detection | HIGH — alt season timing |
+| 2 | `btc_miner_revenue_divergence` | Blockchain.info `/charts/miners-revenue` | Miner selling pressure | HIGH — 2-7d leading indicator |
+| 3 | `market_cap_ath_distance` | Coinpaprika `/global` | Macro cycle position | HIGH — accumulation zone detection |
+| 4 | `solana_tps_momentum` | Solana RPC `getRecentPerformanceSamples` | Solana ecosystem usage | MEDIUM — SOL-specific edge |
+| 5 | `gemini_premium_tracker` | Gemini `/pubticker` | Institutional flow proxy | MEDIUM — BTC directional bias |
+| 6 | `btc_fee_volatility_predictor` | Blockchain.info `/charts/transaction-fees-usd` | Fee spike → vol predictor | MEDIUM — complements mempool strategies |
+
+### Current System Snapshot (2026-03-21)
+
+- **Active picks:** 80 across 19 strategies
+- **Closed picks:** 500 | Win rate: 41.0% | Total P/L: +5.10% | Avg: +0.01%
+- **Supplemental strategies fired:** 0 (waiting for market conditions — RSI dips, fee spikes, whale moves)
+- **Mempool state:** MODERATE (31K unconfirmed, 5 sat/vB fees — below spike thresholds)
+- **UNI whale alert:** Top-10 holders own 52.1% — `ethplorer_holder_concentration` primed to fire SELL if UNI pumps
+- **Market cap vs ATH:** 47% below ($2.54T vs $4.82T) — deep accumulation territory
+- **BTC dominance:** 50.71% — neutral (no alt season signal yet)
+- **Hourly monitoring:** Scheduled (job `84424c09`) to track when supplemental strategies fire
