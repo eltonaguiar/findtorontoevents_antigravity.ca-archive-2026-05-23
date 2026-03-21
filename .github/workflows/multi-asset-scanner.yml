@@ -48,94 +48,12 @@ jobs:
         run: python copy_trader_intel/variation_portfolio_builder.py
         continue-on-error: true
 
-      - name: "Step 4: Merge multi-asset picks into alpha engine active_picks"
-        run: |
-          python -c "
-          import json, os
-
-          ma_file = 'copy_trader_intel/data/multi_asset_picks.json'
-          ma_picks = []
-          if os.path.exists(ma_file):
-              with open(ma_file, encoding='utf-8') as f:
-                  data = json.load(f)
-              ma_picks.extend(data.get('picks', []))
-
-          # Also load CTA picks
-          cta_file = 'copy_trader_intel/data/cta_picks.json'
-          if os.path.exists(cta_file):
-              with open(cta_file, encoding='utf-8') as f:
-                  cta_data = json.load(f)
-              ma_picks.extend(cta_data.get('picks', []))
-
-          if not ma_picks:
-              print('No multi-asset picks to merge')
-              exit(0)
-
-          ae_file = 'alpha_engine/data/active_picks.json'
-          existing = []
-          if os.path.exists(ae_file):
-              with open(ae_file, encoding='utf-8') as f:
-                  existing = json.load(f)
-
-          # Remove stale multi-asset picks (refresh each run)
-          existing = [p for p in existing if isinstance(p, dict)
-                      and not p.get('source_system', '').startswith('multi_asset_')]
-
-          existing.extend(ma_picks)
-          with open(ae_file, 'w', encoding='utf-8') as f:
-              json.dump(existing, f, indent=2)
-          print(f'Merged {len(ma_picks)} multi-asset picks ({len(existing)} total)')
-          "
+      - name: "Step 4: Bridge — merge multi-asset + CTA picks into alpha engine active_picks"
+        run: python copy_trader_intel/multi_asset_bridge.py
         continue-on-error: true
 
-      - name: "Step 5: Update audit dashboard forex/futures/commodity/stock picks"
-        run: |
-          python -c "
-          import json, os
-          from datetime import datetime, timezone
-
-          all_picks = []
-
-          # From multi-asset scraper
-          ma_file = 'copy_trader_intel/data/multi_asset_picks.json'
-          if os.path.exists(ma_file):
-              with open(ma_file, encoding='utf-8') as f:
-                  data = json.load(f)
-              for cat in ['forex', 'futures', 'commodities', 'stocks']:
-                  all_picks.extend(data.get(cat, []))
-
-          # From alpha engine (non-crypto only)
-          ae_file = 'alpha_engine/data/active_picks.json'
-          if os.path.exists(ae_file):
-              with open(ae_file, encoding='utf-8') as f:
-                  ae_data = json.load(f)
-              for p in ae_data:
-                  if isinstance(p, dict) and p.get('category') in ('forex', 'futures', 'commodity', 'stock', 'equity'):
-                      all_picks.append(p)
-
-          # Deduplicate by ID
-          seen = set()
-          unique = []
-          for p in all_picks:
-              pid = p.get('id', '')
-              if pid and pid not in seen:
-                  seen.add(pid)
-                  unique.append(p)
-
-          out = {
-              'generated_at': datetime.now(timezone.utc).isoformat(),
-              'total_picks': len(unique),
-              'forex_count': sum(1 for p in unique if p.get('category') == 'forex'),
-              'futures_count': sum(1 for p in unique if p.get('category') == 'futures'),
-              'commodity_count': sum(1 for p in unique if p.get('category') == 'commodity'),
-              'stock_count': sum(1 for p in unique if p.get('category') in ('stock', 'equity')),
-              'picks': unique,
-          }
-          os.makedirs('audit_dashboard/data', exist_ok=True)
-          with open('audit_dashboard/data/forex_futures_picks.json', 'w', encoding='utf-8') as f:
-              json.dump(out, f, indent=2)
-          print(f'Audit dashboard updated: {out[\"total_picks\"]} picks')
-          "
+      - name: "Step 5: Quality monitor — validate non-crypto pick quality"
+        run: python copy_trader_intel/pick_quality_monitor.py
         continue-on-error: true
 
       - name: Commit data changes
@@ -158,6 +76,7 @@ jobs:
           git add -f copy_trader_intel/data/cta_picks.json 2>/dev/null || true
           git add -f audit_dashboard/data/forex_futures_picks.json 2>/dev/null || true
           git add -f alpha_engine/data/active_picks.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/pick_quality_report.json 2>/dev/null || true
 
           if git diff --staged --quiet; then
             echo "No changes to commit"
