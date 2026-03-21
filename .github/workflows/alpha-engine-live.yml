@@ -235,6 +235,12 @@ jobs:
             echo "No DISCORD_WEBHOOK_FRESHPICKS set, skipping"
           fi
 
+      # ── TL;DR Winner Report: what filter combos would've won ──
+      - name: TL;DR Winner Report
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        working-directory: alpha_engine
+        run: python tldr_winner_report.py || echo "TL;DR report failed (non-fatal)"
+
       # ── Score Corrector: detect scoring inversions & calibrate ──
       - name: Score Corrector (calibrate scoring)
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
