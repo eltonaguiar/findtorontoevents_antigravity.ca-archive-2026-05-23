@@ -167,6 +167,20 @@ jobs:
                   ftp.storbinary("STOR index.html", f)
               print(f"Uploaded {src.stat().st_size} bytes to findtorontoevents.ca/audit/")
 
+              # Deploy dashboard_enhancements.js (persistent features)
+              enh_js = Path("audit_dashboard/dashboard_enhancements.js")
+              if enh_js.exists():
+                  with open(enh_js, "rb") as f:
+                      ftp.storbinary("STOR dashboard_enhancements.js", f)
+                  print(f"Uploaded {enh_js.stat().st_size} bytes to audit/dashboard_enhancements.js")
+
+              # Deploy funds.html
+              funds_html = Path("audit_dashboard/funds.html")
+              if funds_html.exists():
+                  with open(funds_html, "rb") as f:
+                      ftp.storbinary("STOR funds.html", f)
+                  print(f"Uploaded {funds_html.stat().st_size} bytes to audit/funds.html")
+
               # Deploy data/ folder (claudes_test_dashboard.json, predictability, etc.)
               try:
                   ftp.mkd("data")
