@@ -123,36 +123,64 @@ _YFINANCE_TO_ETH_CONTRACT: dict[str, str] = {
 
 
 # =========================================================================
-# MESSARI API STRATEGIES
+# FUNDAMENTAL DATA STRATEGIES (CoinGecko + Coinpaprika)
 # =========================================================================
-# Messari provides fundamental metrics for thousands of crypto assets.
-# Free tier: no API key required, ~20 req/min rate limit.
-# Endpoints: /v1/assets/{slug}/metrics, /v1/assets/{slug}/profile
+# Messari API went paid-only (401). Replaced with two FREE alternatives:
+#   - CoinGecko: developer_data (commits, stars, forks), community_data,
+#                market_data (ATH, price changes), no key required
+#   - Coinpaprika: ROI metrics, ATH data, volume, beta, no key required
+# Both validated live 2026-03-21.
 # =========================================================================
 
-MESSARI_BASE = "https://data.messari.io/api/v1"
+COINGECKO_BASE = "https://api.coingecko.com/api/v3"
+COINPAPRIKA_BASE = "https://api.coinpaprika.com/v1"
+
+# CoinGecko uses different IDs than Messari slugs
+_YFINANCE_TO_COINGECKO: dict[str, str] = {
+    "BTC-USD": "bitcoin", "ETH-USD": "ethereum", "SOL-USD": "solana",
+    "BNB-USD": "binancecoin", "XRP-USD": "ripple", "ADA-USD": "cardano",
+    "AVAX-USD": "avalanche-2", "LINK-USD": "chainlink", "NEAR-USD": "near",
+    "DOT-USD": "polkadot", "DOGE-USD": "dogecoin", "ATOM-USD": "cosmos",
+    "UNI-USD": "uniswap", "LTC-USD": "litecoin", "ETC-USD": "ethereum-classic",
+    "FIL-USD": "filecoin", "INJ-USD": "injective-protocol", "TIA-USD": "celestia",
+    "AAVE-USD": "aave", "MKR-USD": "maker", "CRV-USD": "curve-dao-token",
+    "RNDR-USD": "render-token", "ARB-USD": "arbitrum", "OP-USD": "optimism",
+    "SUI-USD": "sui", "APT-USD": "aptos", "SEI-USD": "sei-network",
+    "TRX-USD": "tron", "SHIB-USD": "shiba-inu", "PEPE-USD": "pepe",
+}
+
+_YFINANCE_TO_COINPAPRIKA: dict[str, str] = {
+    "BTC-USD": "btc-bitcoin", "ETH-USD": "eth-ethereum", "SOL-USD": "sol-solana",
+    "BNB-USD": "bnb-binance-coin", "XRP-USD": "xrp-xrp", "ADA-USD": "ada-cardano",
+    "AVAX-USD": "avax-avalanche", "LINK-USD": "link-chainlink",
+    "DOT-USD": "dot-polkadot", "DOGE-USD": "doge-dogecoin", "ATOM-USD": "atom-cosmos",
+    "UNI-USD": "uni-uniswap", "LTC-USD": "ltc-litecoin",
+    "FIL-USD": "fil-filecoin", "AAVE-USD": "aave-aave",
+    "ARB-USD": "arb-arbitrum", "OP-USD": "op-optimism",
+    "SUI-USD": "sui-sui", "APT-USD": "apt-aptos",
+}
 
 
-def _fetch_messari_metrics(slug: str) -> Optional[dict]:
-    """Fetch comprehensive metrics for a single asset from Messari."""
-    url = f"{MESSARI_BASE}/assets/{slug}/metrics"
-    data = _fetch_json(url, timeout=12)
-    if data and data.get("status", {}).get("elapsed") is not None:
-        return data.get("data")
-    # Retry with v2 endpoint
-    url_v2 = f"https://data.messari.io/api/v2/assets/{slug}/metrics"
-    data = _fetch_json(url_v2, timeout=12)
-    if data and isinstance(data.get("data"), dict):
-        return data["data"]
-    return None
+def _fetch_coingecko_coin(cg_id: str) -> Optional[dict]:
+    """Fetch comprehensive coin data from CoinGecko (free, no key)."""
+    url = (f"{COINGECKO_BASE}/coins/{cg_id}"
+           "?localization=false&tickers=false&market_data=true"
+           "&community_data=true&developer_data=true&sparkline=false")
+    return _fetch_json(url, timeout=12)
+
+
+def _fetch_coinpaprika_ticker(cp_id: str) -> Optional[dict]:
+    """Fetch ticker data from Coinpaprika (free, no key)."""
+    return _fetch_json(f"{COINPAPRIKA_BASE}/tickers/{cp_id}", timeout=10)
 
 
 # =====================================================================
-# STRATEGY S1: Messari Fundamental Quality Filter
+# STRATEGY S1: Fundamental Quality Filter (CoinGecko)
 # =====================================================================
-# Combines developer activity, ROI metrics, and volatility to score
+# Combines developer activity, ROI metrics, and community data to score
 # asset quality. BUY high-quality assets in dips (RSI < 45).
 # Academic: Cong, He & Tang (2023) -- crypto fundamental signals predict returns.
+# Data: CoinGecko developer_data (commits, stars, forks, contributors)
 # =====================================================================
 
 def messari_fundamental_quality(data: dict[str, pd.DataFrame],
@@ -160,7 +188,7 @@ def messari_fundamental_quality(data: dict[str, pd.DataFrame],
     """BUY high-quality altcoins (strong dev activity + good ROI) on dips."""
     signals: list[dict] = []
 
-    for symbol, slug in _YFINANCE_TO_MESSARI.items():
+    for symbol, cg_id in _YFINANCE_TO_COINGECKO.items():
         if symbol not in data or symbol in ("BTC-USD", "ETH-USD"):
             continue  # Focus on altcoins where fundamentals matter most
         try:
@@ -178,54 +206,53 @@ def messari_fundamental_quality(data: dict[str, pd.DataFrame],
             if rsi_val > 45:
                 continue
 
-            # Fetch Messari fundamentals
-            metrics = _fetch_messari_metrics(slug)
-            if not metrics:
+            # Fetch CoinGecko fundamentals (dev + community + market)
+            coin = _fetch_coingecko_coin(cg_id)
+            if not coin:
                 continue
 
-            # Extract quality signals
-            dev_activity = 0.0
-            roi_data = metrics.get("roi_data", {}) or {}
-            dev_data = metrics.get("developer_activity", {}) or {}
-            market_data = metrics.get("market_data", {}) or {}
-            misc_data = metrics.get("misc_data", {}) or {}
+            dev_data = coin.get("developer_data", {}) or {}
+            market_data = coin.get("market_data", {}) or {}
+            community_data = coin.get("community_data", {}) or {}
 
-            # Developer activity score (stars, commits, contributors)
+            # Developer activity score
             stars = dev_data.get("stars", 0) or 0
-            watchers = dev_data.get("watchers", 0) or 0
-            commits_last_year = dev_data.get("commits_last_1_year", 0) or 0
-            contributors = dev_data.get("contributors", 0) or 0
+            forks = dev_data.get("forks", 0) or 0
+            commits_4w = dev_data.get("commit_count_4_weeks", 0) or 0
+            # Annualize 4-week commits
+            commits_annual = commits_4w * 13
 
-            # Normalize dev score: active project = commits>100, contributors>10
-            if commits_last_year > 100 and contributors > 10:
-                dev_activity = min(1.0, (commits_last_year / 500) * 0.5
-                                  + (contributors / 50) * 0.3
-                                  + (stars / 5000) * 0.2)
-            elif commits_last_year > 50:
+            # Normalize dev score
+            dev_activity = 0.0
+            if commits_4w > 10 and (stars > 100 or forks > 50):
+                dev_activity = min(1.0, (commits_4w / 50) * 0.5
+                                  + (stars / 5000) * 0.3
+                                  + (forks / 2000) * 0.2)
+            elif commits_4w > 5:
                 dev_activity = 0.3
             else:
                 continue  # Skip dead/low-activity projects
 
-            # ROI quality: positive 30d ROI with reasonable volatility
-            roi_30d = roi_data.get("percent_change_last_1_month", 0) or 0
-            roi_1y = roi_data.get("percent_change_last_1_year", 0) or 0
-            vol_30d = (market_data.get("volatility", {}) or {}).get("volatility_last_30_days", 0) or 0
+            # ROI from market_data
+            roi_30d = market_data.get("price_change_percentage_30d", 0) or 0
+            roi_1y = market_data.get("price_change_percentage_1y", 0) or 0
 
-            # Quality score: high dev + positive long-term ROI + manageable vol
+            # ATH distance as value indicator
+            ath_change = market_data.get("ath_change_percentage", {}).get("usd", 0) or 0
+
+            # Quality score: high dev + positive long-term ROI + distance from ATH
             quality = (dev_activity * 0.4
-                       + min(1.0, max(0, roi_1y / 200)) * 0.3
-                       + max(0, 1.0 - vol_30d * 2) * 0.3)
+                       + min(1.0, max(0, roi_1y / 200 + 0.5)) * 0.3
+                       + min(1.0, max(0, abs(ath_change) / 80)) * 0.3)
 
             if quality < 0.35:
-                continue  # Not high enough quality
+                continue
 
-            # Generate signal
             entry, tp, sl = _atr_tp_sl(close, high, low, 3.0, 2.0)
             rr = abs(tp - entry) / max(abs(entry - sl), 0.01)
             if rr < 1.5:
                 continue
 
-            # Deeper dip + higher quality = higher confidence
             dip_depth = max(0, (45 - rsi_val) / 45)
             conf = min(0.82, 0.50 + quality * 0.25 + dip_depth * 0.15)
 
@@ -241,7 +268,7 @@ def messari_fundamental_quality(data: dict[str, pd.DataFrame],
                 "risk_reward": round(rr, 2),
                 "reason": (
                     f"High-quality fundamentals (score={quality:.2f}): "
-                    f"{commits_last_year} commits/yr, {contributors} contributors, "
+                    f"{commits_4w} commits/4w, {stars} stars, "
                     f"RSI dip at {rsi_val:.0f}"
                 ),
                 "timeframe": "1d",
@@ -251,10 +278,11 @@ def messari_fundamental_quality(data: dict[str, pd.DataFrame],
                     "dev_activity": round(dev_activity, 3),
                     "roi_30d_pct": round(roi_30d, 2),
                     "roi_1y_pct": round(roi_1y, 2),
-                    "volatility_30d": round(vol_30d, 4),
-                    "commits_last_year": commits_last_year,
-                    "contributors": contributors,
-                    "source": "Messari API -- Cong, He & Tang (2023 Mgmt Science)",
+                    "ath_change_pct": round(ath_change, 2),
+                    "commits_4w": commits_4w,
+                    "stars": stars,
+                    "forks": forks,
+                    "source": "CoinGecko developer_data -- Cong, He & Tang (2023)",
                 },
                 "timestamp": _now_iso(),
             })
@@ -265,18 +293,19 @@ def messari_fundamental_quality(data: dict[str, pd.DataFrame],
 
 
 # =====================================================================
-# STRATEGY S2: Messari Developer Momentum
+# STRATEGY S2: Developer Momentum (CoinGecko)
 # =====================================================================
-# Rising developer activity (commits, contributors) is a 3-6 month
+# Rising developer activity (commits, forks, stars) is a 3-6 month
 # leading indicator for price appreciation in crypto assets.
 # Academic: Cong, He & Tang (2023), Sockin & Xiong (2023)
+# Data: CoinGecko developer_data + code_additions/deletions
 # =====================================================================
 
 def messari_developer_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
-    """BUY assets with accelerating developer activity + price consolidation."""
+    """BUY assets with strong developer activity + price consolidation."""
     signals: list[dict] = []
 
-    for symbol, slug in _YFINANCE_TO_MESSARI.items():
+    for symbol, cg_id in _YFINANCE_TO_COINGECKO.items():
         if symbol not in data:
             continue
         try:
@@ -287,43 +316,42 @@ def messari_developer_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
             close = df["Close"]
             high = df["High"]
             low = df["Low"]
-            price = float(close.iloc[-1])
 
             # Price must be consolidating (low recent volatility)
             returns_20d = close.pct_change(1).tail(20)
             vol_20d = float(returns_20d.std())
-            if vol_20d > 0.06:  # >6% daily vol = too volatile, not consolidating
+            if vol_20d > 0.06:
                 continue
 
-            # Fetch Messari dev metrics
-            metrics = _fetch_messari_metrics(slug)
-            if not metrics:
+            # Fetch CoinGecko dev metrics
+            coin = _fetch_coingecko_coin(cg_id)
+            if not coin:
                 continue
 
-            dev_data = metrics.get("developer_activity", {}) or {}
-            commits_1y = dev_data.get("commits_last_1_year", 0) or 0
-            contributors = dev_data.get("contributors", 0) or 0
-            code_changes_4w = dev_data.get("lines_added_last_4_weeks", 0) or 0
-            code_deleted_4w = dev_data.get("lines_deleted_last_4_weeks", 0) or 0
+            dev_data = coin.get("developer_data", {}) or {}
+            commits_4w = dev_data.get("commit_count_4_weeks", 0) or 0
+            stars = dev_data.get("stars", 0) or 0
+            forks = dev_data.get("forks", 0) or 0
+            additions_4w = dev_data.get("code_additions_deletions_4_weeks", {}).get("additions", 0) or 0
+            deletions_4w = dev_data.get("code_additions_deletions_4_weeks", {}).get("deletions", 0) or 0
+            net_code = additions_4w - abs(deletions_4w)
 
-            # Strong dev momentum: lots of recent code changes
-            net_code = code_changes_4w - code_deleted_4w
-            if commits_1y < 200 or contributors < 15 or net_code < 1000:
-                continue  # Not enough dev momentum
+            # Strong dev momentum
+            if commits_4w < 15 or (stars < 200 and forks < 100):
+                continue
 
-            # SMA trend: 20d above 50d (uptrend forming)
+            # SMA trend: 20d above 50d
             sma_20 = float(sma(close, 20).iloc[-1])
             sma_50 = float(sma(close, 50).iloc[-1])
             if sma_20 <= sma_50:
-                continue  # No uptrend confirmation
+                continue
 
             entry, tp, sl = _atr_tp_sl(close, high, low, 3.5, 2.0)
             rr = abs(tp - entry) / max(abs(entry - sl), 0.01)
             if rr < 1.5:
                 continue
 
-            # Higher commits + more contributors = higher confidence
-            dev_score = min(1.0, commits_1y / 1000 * 0.5 + contributors / 50 * 0.5)
+            dev_score = min(1.0, commits_4w / 80 * 0.5 + stars / 5000 * 0.3 + forks / 2000 * 0.2)
             conf = min(0.78, 0.52 + dev_score * 0.20 + (1 - vol_20d / 0.06) * 0.10)
 
             signals.append({
@@ -337,17 +365,18 @@ def messari_developer_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "confidence": round(conf, 2),
                 "risk_reward": round(rr, 2),
                 "reason": (
-                    f"Dev momentum: {commits_1y} commits/yr, {contributors} contributors, "
-                    f"+{net_code:,} net lines (4w). Price consolidating (vol={vol_20d:.3f})"
+                    f"Dev momentum: {commits_4w} commits/4w, {stars} stars, "
+                    f"+{net_code:,} net lines. Consolidating (vol={vol_20d:.3f})"
                 ),
                 "timeframe": "1d",
                 "extra": {
-                    "commits_1y": commits_1y,
-                    "contributors": contributors,
+                    "commits_4w": commits_4w,
+                    "stars": stars,
+                    "forks": forks,
                     "net_code_4w": net_code,
                     "volatility_20d": round(vol_20d, 4),
                     "sma_20_above_50": True,
-                    "source": "Messari API -- Sockin & Xiong (2023)",
+                    "source": "CoinGecko developer_data -- Sockin & Xiong (2023)",
                 },
                 "timestamp": _now_iso(),
             })
@@ -358,18 +387,19 @@ def messari_developer_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
 
 
 # =====================================================================
-# STRATEGY S3: Messari ROI Divergence
+# STRATEGY S3: ROI Divergence (Coinpaprika + CoinGecko)
 # =====================================================================
-# When Messari's computed ROI metrics diverge from recent price action,
+# When fundamental ROI metrics diverge from recent price action,
 # it signals a mismatch between fundamentals and market perception.
-# BUY when fundamental ROI is positive but price has pulled back.
+# BUY when long-term ROI is positive but price has pulled back.
+# Data: Coinpaprika tickers (ATH, volume, beta) + CoinGecko price changes
 # =====================================================================
 
 def messari_roi_divergence(data: dict[str, pd.DataFrame]) -> list[dict]:
-    """BUY when Messari ROI metrics are positive but price has pulled back."""
+    """BUY when fundamental ROI is positive but price has pulled back."""
     signals: list[dict] = []
 
-    for symbol, slug in _YFINANCE_TO_MESSARI.items():
+    for symbol, cg_id in _YFINANCE_TO_COINGECKO.items():
         if symbol not in data:
             continue
         try:
@@ -389,36 +419,54 @@ def messari_roi_divergence(data: dict[str, pd.DataFrame]) -> list[dict]:
             if price_7d_return > -0.03:
                 continue  # Need at least 3% pullback
 
-            # Fetch Messari ROI data
-            metrics = _fetch_messari_metrics(slug)
-            if not metrics:
+            # Fetch CoinGecko market data for ROI
+            coin = _fetch_coingecko_coin(cg_id)
+            if not coin:
                 continue
 
-            roi_data = metrics.get("roi_data", {}) or {}
-            roi_30d = roi_data.get("percent_change_last_1_month", 0) or 0
-            roi_1y = roi_data.get("percent_change_last_1_year", 0) or 0
+            md = coin.get("market_data", {}) or {}
+            roi_30d = md.get("price_change_percentage_30d", 0) or 0
+            roi_1y = md.get("price_change_percentage_1y", 0) or 0
+            ath_change = md.get("ath_change_percentage", {}).get("usd", 0) or 0
+
+            # Also try Coinpaprika for extra confirmation
+            cp_id = _YFINANCE_TO_COINPAPRIKA.get(symbol)
+            cp_beta = None
+            if cp_id:
+                cp_data = _fetch_coinpaprika_ticker(cp_id)
+                if cp_data:
+                    cp_quotes = cp_data.get("quotes", {}).get("USD", {})
+                    cp_beta = cp_quotes.get("beta_value")
 
             # Divergence: positive medium/long-term ROI but recent pullback
-            # This suggests the dip is temporary, not a trend reversal
             if roi_30d <= 0 and roi_1y <= 0:
-                continue  # Fundamentals also weak, skip
+                continue
 
-            # At least one timeframe must show positive momentum
             if roi_30d <= 5 and roi_1y <= 20:
-                continue  # Not strong enough divergence
+                continue
 
             rsi_val = float(rsi(close, 14).iloc[-1])
             if rsi_val > 50:
-                continue  # Not oversold enough
+                continue
 
             entry, tp, sl = _atr_tp_sl(close, high, low, 3.0, 2.0)
             rr = abs(tp - entry) / max(abs(entry - sl), 0.01)
             if rr < 1.5:
                 continue
 
-            # Stronger divergence = higher confidence
             divergence_strength = min(1.0, abs(price_7d_return) * 10 + max(0, roi_30d / 50))
             conf = min(0.75, 0.48 + divergence_strength * 0.25)
+
+            extra = {
+                "price_7d_return_pct": round(price_7d_return * 100, 2),
+                "roi_30d_pct": round(roi_30d, 2),
+                "roi_1y_pct": round(roi_1y, 2),
+                "ath_change_pct": round(ath_change, 2),
+                "divergence_strength": round(divergence_strength, 3),
+                "source": "CoinGecko + Coinpaprika -- ROI/Price divergence",
+            }
+            if cp_beta is not None:
+                extra["beta"] = round(cp_beta, 3)
 
             signals.append({
                 "strategy": "messari_roi_divergence",
@@ -436,13 +484,7 @@ def messari_roi_divergence(data: dict[str, pd.DataFrame]) -> list[dict]:
                 ),
                 "timeframe": "1d",
                 "rsi_at_entry": round(rsi_val, 1),
-                "extra": {
-                    "price_7d_return_pct": round(price_7d_return * 100, 2),
-                    "roi_30d_pct": round(roi_30d, 2),
-                    "roi_1y_pct": round(roi_1y, 2),
-                    "divergence_strength": round(divergence_strength, 3),
-                    "source": "Messari API -- ROI/Price divergence",
-                },
+                "extra": extra,
                 "timestamp": _now_iso(),
             })
         except Exception:

@@ -398,6 +398,22 @@ EQUITY_SYMBOLS: dict[str, dict] = {
     "MSTR": {"name": "MicroStrategy","cat": "stock"},
 }
 
+# -- Commodities (yfinance tickers) --
+COMMODITY_SYMBOLS: dict[str, dict] = {
+    "GC=F":  {"name": "Gold",        "cat": "commodity", "atr_mult_tp": 2.0, "atr_mult_sl": 1.5, "seasonal_bullish": [1, 2, 8, 9]},
+    "SI=F":  {"name": "Silver",      "cat": "commodity", "atr_mult_tp": 2.5, "atr_mult_sl": 1.5, "seasonal_bullish": [1, 2, 7, 8]},
+    "CL=F":  {"name": "Crude Oil",   "cat": "commodity", "atr_mult_tp": 2.0, "atr_mult_sl": 1.5, "seasonal_bullish": [1, 2, 3]},
+    "NG=F":  {"name": "Natural Gas", "cat": "commodity", "atr_mult_tp": 3.0, "atr_mult_sl": 2.0, "seasonal_bullish": [10, 11, 12]},
+    "HG=F":  {"name": "Copper",      "cat": "commodity", "atr_mult_tp": 2.0, "atr_mult_sl": 1.5, "seasonal_bullish": [1, 2, 3]},
+    "ZC=F":  {"name": "Corn",        "cat": "commodity", "atr_mult_tp": 2.0, "atr_mult_sl": 1.5, "seasonal_bullish": [5, 6, 7]},
+    "ZW=F":  {"name": "Wheat",       "cat": "commodity", "atr_mult_tp": 2.5, "atr_mult_sl": 1.5, "seasonal_bullish": [5, 6, 7]},
+    "ZS=F":  {"name": "Soybeans",    "cat": "commodity", "atr_mult_tp": 2.0, "atr_mult_sl": 1.5, "seasonal_bullish": [5, 6, 7]},
+    "KC=F":  {"name": "Coffee",      "cat": "commodity", "atr_mult_tp": 3.0, "atr_mult_sl": 2.0, "seasonal_bullish": [3, 4, 5]},
+    "SB=F":  {"name": "Sugar",       "cat": "commodity", "atr_mult_tp": 2.5, "atr_mult_sl": 1.5, "seasonal_bullish": [2, 3, 4]},
+    "PL=F":  {"name": "Platinum",    "cat": "commodity", "atr_mult_tp": 2.0, "atr_mult_sl": 1.5, "seasonal_bullish": [1, 4]},
+    "CT=F":  {"name": "Cotton",      "cat": "commodity", "atr_mult_tp": 2.5, "atr_mult_sl": 2.0, "seasonal_bullish": [3, 4, 5]},
+}
+
 # -- Futures (yfinance tickers) --
 FUTURES_SYMBOLS: dict[str, dict] = {
     "ES=F":  {"name": "S&P 500 E-mini",   "cat": "futures", "exchange": "CME"},
@@ -423,16 +439,18 @@ ETF_SYMBOLS: dict[str, dict] = {
 }
 
 # Per-category risk parameters for futures & ETFs
+CATEGORY_RISK["commodity"] = (-0.05, 0.10, 14)  # 5% stop, 10% target, 14 day max hold
 CATEGORY_RISK["futures"] = (-0.04, 0.08, 10)   # Moderate SL, decent TP, 10-day hold
 CATEGORY_RISK["etf"]     = (-0.05, 0.10, 15)   # Similar to stocks but longer hold
 
+TRAILING_STOP["commodity"] = 0.08
 TRAILING_STOP["futures"] = 0.06
 TRAILING_STOP["etf"]     = 0.06
 
 # Convenience: all symbols flat list
 ALL_SYMBOLS: dict[str, dict] = {
     **CRYPTO_SYMBOLS, **FOREX_SYMBOLS, **EQUITY_SYMBOLS,
-    **FUTURES_SYMBOLS, **ETF_SYMBOLS,
+    **COMMODITY_SYMBOLS, **FUTURES_SYMBOLS, **ETF_SYMBOLS,
 }
 
 # ---------------------------------------------------------------------------

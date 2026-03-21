@@ -1,78 +1,160 @@
-name: Multi-Asset Scanner
+name: "Multi-Asset Copytrader Scanner v2 — Forex/Futures/Stocks/Commodities"
+
+# v2 REBUILD: Old scanner disabled 2026-03-16 (25.8% WR, -36% PnL).
+# New approach: uses copy_trader_intel pattern (proven 57%+ WR on crypto)
+# with multi-asset scraping, backtesting, and variation portfolios.
 
 on:
-  # DISABLED 2026-03-16: multi_asset blocked (25.8% WR, 80 trades, -36% PnL, PF 0.28). Proven loser.
-  # schedule:
-  #   - cron: '0 13-21 * * 1-5'
-  #   - cron: '0 0,2,4,6,8,10,22 * * 1-5'
-  #   - cron: '0 23 * * 0'
+  schedule:
+    # Every 30 minutes — covers London+NY overlap and Asian session
+    - cron: '*/30 * * * *'
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  scan:
+  multi-asset-scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
 
-      - name: Set up Python
+      - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.12'
 
       - name: Install dependencies
-        run: pip install pandas numpy yfinance
+        run: pip install requests numpy pandas yfinance
 
-      - name: Determine scan scope
-        id: scope
+      - name: "Step 1: Run multi-asset copytrader scraper (forex/futures/stocks/commodities)"
+        run: python copy_trader_intel/multi_asset_copytrader_scraper.py
+        continue-on-error: true
+
+      - name: "Step 2: Score all multi-asset strategies"
+        run: python copy_trader_intel/multi_asset_scorer.py
+        continue-on-error: true
+
+      - name: "Step 3: Build variation portfolios (conservative/moderate/aggressive/scalper/swing)"
+        run: python copy_trader_intel/variation_portfolio_builder.py
+        continue-on-error: true
+
+      - name: "Step 4: Merge multi-asset picks into alpha engine active_picks"
         run: |
-          HOUR=$(date -u +%H)
-          DOW=$(date -u +%u)  # 1=Mon, 7=Sun
-          # During US market hours (13-21 UTC, Mon-Fri): scan all asset classes
-          if [ "$HOUR" -ge 13 ] && [ "$HOUR" -le 21 ] && [ "$DOW" -le 5 ]; then
-            echo "args=" >> $GITHUB_OUTPUT
-          else
-            # Outside market hours: only futures and forex (they trade 24/5)
-            echo "args=--futures-only --forex-only" >> $GITHUB_OUTPUT
-          fi
+          python -c "
+          import json, os
 
-      - name: Run multi-asset scan
-        run: python multi_asset/scanner.py ${{ steps.scope.outputs.args }}
+          ma_file = 'copy_trader_intel/data/multi_asset_picks.json'
+          ma_picks = []
+          if os.path.exists(ma_file):
+              with open(ma_file, encoding='utf-8') as f:
+                  data = json.load(f)
+              for cat in ['forex', 'futures', 'commodities', 'stocks']:
+                  ma_picks.extend(data.get(cat, []))
 
-      - name: Commit updated picks
+          if not ma_picks:
+              print('No multi-asset picks to merge')
+              exit(0)
+
+          ae_file = 'alpha_engine/data/active_picks.json'
+          existing = []
+          if os.path.exists(ae_file):
+              with open(ae_file, encoding='utf-8') as f:
+                  existing = json.load(f)
+
+          # Remove stale multi-asset picks (refresh each run)
+          existing = [p for p in existing if isinstance(p, dict)
+                      and not p.get('source_system', '').startswith('multi_asset_')]
+
+          existing.extend(ma_picks)
+          with open(ae_file, 'w', encoding='utf-8') as f:
+              json.dump(existing, f, indent=2)
+          print(f'Merged {len(ma_picks)} multi-asset picks ({len(existing)} total)')
+          "
+        continue-on-error: true
+
+      - name: "Step 5: Update audit dashboard forex/futures/commodity/stock picks"
+        run: |
+          python -c "
+          import json, os
+          from datetime import datetime, timezone
+
+          all_picks = []
+
+          # From multi-asset scraper
+          ma_file = 'copy_trader_intel/data/multi_asset_picks.json'
+          if os.path.exists(ma_file):
+              with open(ma_file, encoding='utf-8') as f:
+                  data = json.load(f)
+              for cat in ['forex', 'futures', 'commodities', 'stocks']:
+                  all_picks.extend(data.get(cat, []))
+
+          # From alpha engine (non-crypto only)
+          ae_file = 'alpha_engine/data/active_picks.json'
+          if os.path.exists(ae_file):
+              with open(ae_file, encoding='utf-8') as f:
+                  ae_data = json.load(f)
+              for p in ae_data:
+                  if isinstance(p, dict) and p.get('category') in ('forex', 'futures', 'commodity', 'stock', 'equity'):
+                      all_picks.append(p)
+
+          # Deduplicate by ID
+          seen = set()
+          unique = []
+          for p in all_picks:
+              pid = p.get('id', '')
+              if pid and pid not in seen:
+                  seen.add(pid)
+                  unique.append(p)
+
+          out = {
+              'generated_at': datetime.now(timezone.utc).isoformat(),
+              'total_picks': len(unique),
+              'forex_count': sum(1 for p in unique if p.get('category') == 'forex'),
+              'futures_count': sum(1 for p in unique if p.get('category') == 'futures'),
+              'commodity_count': sum(1 for p in unique if p.get('category') == 'commodity'),
+              'stock_count': sum(1 for p in unique if p.get('category') in ('stock', 'equity')),
+              'picks': unique,
+          }
+          os.makedirs('audit_dashboard/data', exist_ok=True)
+          with open('audit_dashboard/data/forex_futures_picks.json', 'w', encoding='utf-8') as f:
+              json.dump(out, f, indent=2)
+          print(f'Audit dashboard updated: {out[\"total_picks\"]} picks')
+          "
+        continue-on-error: true
+
+      - name: Commit data changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          # Save our generated files before any git operations
-          cp multi_asset/data/multi_asset_picks.json /tmp/multi_asset_picks.json 2>/dev/null || true
-          cp multi_asset/data/multi_asset_closed.json /tmp/multi_asset_closed.json 2>/dev/null || true
-          cp multi_asset/data/active_picks.json /tmp/active_picks.json 2>/dev/null || true
-          cp multi_asset/data/backtest_results.json /tmp/backtest_results.json 2>/dev/null || true
-          for attempt in 1 2 3; do
-            # Reset to clean state and pull latest
-            git checkout -- . 2>/dev/null || true
-            git clean -fd 2>/dev/null || true
-            git rebase --abort 2>/dev/null || true
-            git pull origin main || true
-            # Restore our generated files on top of latest
-            cp /tmp/multi_asset_picks.json multi_asset/data/multi_asset_picks.json 2>/dev/null || true
-            cp /tmp/multi_asset_closed.json multi_asset/data/multi_asset_closed.json 2>/dev/null || true
-            cp /tmp/active_picks.json multi_asset/data/active_picks.json 2>/dev/null || true
-            cp /tmp/backtest_results.json multi_asset/data/backtest_results.json 2>/dev/null || true
-            git add multi_asset/data/multi_asset_picks.json multi_asset/data/multi_asset_closed.json multi_asset/data/active_picks.json multi_asset/data/backtest_results.json
-            if git diff --staged --quiet; then
-              echo "No changes to commit"
-              break
-            fi
-            git commit -m "Multi-asset scan $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]"
-            if git push origin main; then
-              echo "Push succeeded on attempt $attempt"
-              break
-            fi
-            echo "Push failed (attempt $attempt), retrying..."
-          done
+
+          # Multi-asset data
+          git add -f copy_trader_intel/data/multi_asset_picks.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/forex_copytrader_picks.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/futures_copytrader_picks.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/stocks_copytrader_picks.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/commodities_copytrader_picks.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/multi_asset_scores.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/asset_class_leaderboard.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/multi_asset_dashboard_data.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/variation_portfolios.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/variation_scores.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/backtest_results.json 2>/dev/null || true
+          git add -f audit_dashboard/data/forex_futures_picks.json 2>/dev/null || true
+          git add -f alpha_engine/data/active_picks.json 2>/dev/null || true
+
+          if git diff --staged --quiet; then
+            echo "No changes to commit"
+          else
+            TIMESTAMP=$(date -u +"%Y-%m-%d %H:%M UTC")
+            git commit -m "Multi-asset copytrader scan v2: ${TIMESTAMP} [skip ci]"
+            for i in 1 2 3; do
+              git pull --rebase origin main 2>/dev/null || git rebase --abort 2>/dev/null
+              git push origin main && break || sleep 5
+            done
+          fi
