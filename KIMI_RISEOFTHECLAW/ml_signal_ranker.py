@@ -336,7 +336,7 @@ class MLSignalRanker:
         return self._train_model(df, had_model)
 
     def _train_model(self, df: pd.DataFrame, had_prior_model: bool = False) -> bool:
-        """Train RandomForest on closed picks."""
+        """Train RandomForest on closed picks + optional mega dataset augmentation."""
         try:
             from sklearn.ensemble import RandomForestClassifier
             from sklearn.model_selection import cross_val_score, TimeSeriesSplit
@@ -344,6 +344,29 @@ class MLSignalRanker:
             t_stats = self._load_tournament_stats()
             X = self._build_features(df, t_stats)
             y = df["won"].values
+            n_live = len(y)
+
+            # --- Mega dataset augmentation ---
+            sample_weights = np.ones(len(y))  # Live data weight = 1.0
+            mega_samples = 0
+            try:
+                from mega_data_bridge import load_mega_training_data
+                mega_df = load_mega_training_data(max_samples=5000)
+                if len(mega_df) > 0:
+                    mega_feature_cols = self.FEATURE_COLS
+                    X_mega = mega_df[mega_feature_cols]
+                    y_mega = mega_df["won"].values
+                    w_mega = mega_df["source_weight"].values * 0.5  # Halve mega weights
+                    X = pd.concat([X, X_mega], ignore_index=True)
+                    y = np.concatenate([y, y_mega])
+                    sample_weights = np.concatenate([sample_weights, w_mega])
+                    mega_samples = len(y_mega)
+                    mega_wins = int(y_mega.sum())
+                    print(f"  [MEGA] Augmented training: {n_live} live + {mega_samples} mega "
+                          f"= {len(y)} total ({mega_wins}W/{mega_samples - mega_wins}L from mega)")
+            except Exception as e:
+                print(f"  [MEGA] Augmentation skipped: {e}")
+
             wins = int(y.sum())
             feature_names = list(X.columns)
             tscv = TimeSeriesSplit(n_splits=5)
@@ -402,7 +425,7 @@ class MLSignalRanker:
                 X, y, test_size=0.2, random_state=42, stratify=y if wins >= 5 else None
             )
 
-            model.fit(X, y)  # Final model trained on ALL data
+            model.fit(X, y, sample_weight=sample_weights)  # Final model trained on ALL data
             self.model = model
             self.is_trained = True
             self.cv_auc = avg_auc
@@ -411,7 +434,9 @@ class MLSignalRanker:
             feat_importance = dict(zip(feature_names, model.feature_importances_.tolist()))
             training_stats = {
                 "trained_at": datetime.now(timezone.utc).isoformat(),
-                "n_samples": len(df),
+                "n_samples": len(y),
+                "n_live_samples": n_live,
+                "n_mega_samples": mega_samples,
                 "n_wins": int(y.sum()),
                 "n_losses": int(len(y) - y.sum()),
                 "cv_auc_mean": round(float(avg_auc), 4),
