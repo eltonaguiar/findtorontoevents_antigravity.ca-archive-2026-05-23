@@ -2512,7 +2512,23 @@ function picksTable(picks, cols) {
           const allocTooltip = `<div class="insight-tooltip" style="border-top:3px solid ${at.color}"><div style="background:${at.color};padding:5px 12px;border-radius:7px 7px 0 0"><span style="font-size:11px;font-weight:800;color:#fff;letter-spacing:1px">${at.label} TIER</span></div><div style="padding:10px 12px">${safeDesc ? '<div style="font-size:11px;color:#c4b5fd;line-height:1.5;margin-bottom:8px;font-style:italic">' + safeDesc + '</div>' : ''}<div style="font-size:11px;color:#e2e8f0;line-height:1.5;margin-bottom:6px">${safeDetail}</div><div style="display:flex;gap:12px;margin:6px 0"><div style="font-size:10px"><span style="color:#9ca3af">Max Alloc:</span> <span style="color:${at.color};font-weight:700">${(at.allocation_max*100).toFixed(0)}%</span></div><div style="font-size:10px"><span style="color:#9ca3af">Score Mult:</span> <span style="color:${at.color};font-weight:700">${(at.score_multiplier*100).toFixed(0)}%</span></div></div><div style="font-size:10px;color:#94a3b8;margin-top:6px;padding-top:6px;border-top:1px solid #334155"><span style="color:#a78bfa;font-weight:600">Promotion Path:</span> ${safePromo}</div></div></div>`;
           return ` <span class="insight-badge-wrap">${allocBadge}${allocTooltip}</span>`;
         })() : '';
-        return `<td>${stratTooltipHtml(v, stratLookup)}${ib}${ab}</td>`;
+        // Copy trader type badge — distinguish live copy vs reverse-engineered vs consensus
+        let copyBadge = '';
+        const _strat = (v||'').toLowerCase();
+        const _sys = (p.source_system||'').toLowerCase();
+        const _reason = (p.reason||'').toLowerCase();
+        if (_strat.includes('copy') || _sys.includes('copy') || _strat.includes('clone') || _strat.includes('bitget_copy') || _strat.includes('hs_')) {
+          if (_strat.startsWith('clone_')) {
+            copyBadge = ' <span style="cursor:help;font-size:8px;font-weight:700;background:#a855f722;color:#a855f7;border:1px solid #a855f744;border-radius:3px;padding:0 4px;white-space:nowrap" title="REVERSE-ENGINEERED CLONE: Strategy pattern extracted from this trader\'s historical trades and applied algorithmically to new entries. NOT a live copy of their current positions.">RE CLONE</span>';
+          } else if (_reason.includes('consensus') || _reason.includes('traders,')) {
+            copyBadge = ' <span style="cursor:help;font-size:8px;font-weight:700;background:#f59e0b22;color:#f59e0b;border:1px solid #f59e0b44;border-radius:3px;padding:0 4px;white-space:nowrap" title="COPY TRADER CONSENSUS: Multiple traders on the same exchange are taking the same position. Higher confidence signal — not just one trader\'s opinion.">CONSENSUS</span>';
+          } else if (_sys === 'copy_trader_highscore') {
+            copyBadge = ' <span style="cursor:help;font-size:8px;font-weight:700;background:#3b82f622;color:#3b82f6;border:1px solid #3b82f644;border-radius:3px;padding:0 4px;white-space:nowrap" title="HIGH-SCORE FILTER: This pick originated from a live copy trader position, then passed through an additional quality filter selecting only the highest-scoring picks from the copy trader pool.">HI-SCORE</span>';
+          } else if (_strat.startsWith('copy_') || _strat.startsWith('bitget_copy') || _strat.startsWith('bingx_copy')) {
+            copyBadge = ' <span style="cursor:help;font-size:8px;font-weight:700;background:#22c55e22;color:#22c55e;border:1px solid #22c55e44;border-radius:3px;padding:0 4px;white-space:nowrap" title="LIVE TRADER COPY: This is an actual current position from a real trader on the exchange (Hyperliquid/Bitget/BingX). Entry price and direction match their live account.">LIVE COPY</span>';
+          }
+        }
+        return `<td>${stratTooltipHtml(v, stratLookup)}${copyBadge}${ib}${ab}</td>`;
       }
       if (c.key === 'trade_timeframe') {
         const tfMap = {
