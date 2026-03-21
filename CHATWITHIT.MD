@@ -354,33 +354,29 @@ TSMOM Blend (Sharpe 1.31), Cross-Asset TSMOM (1.84), FX Multi-Factor (0.95), Don
 | `copy_trader_intel/data/quality_backtest_results.json` | Full quality grades, strategies, and backtest output (1,071 lines) |
 
 ### LOW-SCORE TRACKER SNAPSHOT (auto-updated)
-**Last scan:** 2026-03-21 16:19:59 UTC
-**Low-score winners:** 262 picks with score <50 and PnL > 0
-**Total missed PnL:** +532.36%
+**Last scan:** 2026-03-21 19:18:41 UTC
+**Low-score winners:** 54 picks with score <50 and PnL > 0
+**Total missed PnL:** +81.38%
 
 | Strategy Family | Winners | Total PnL% | Avg Score | Recommended Boost |
 |-----------------|---------|------------|-----------|-------------------|
-| copy_trader_intel | 129 | +296.4% | 38 | +17 |
-| copy_trader_highscore | 92 | +168.7% | 34 | +21 |
-| rapid_fire | 28 | +59.8% | 40 | +15 |
-| kimi_signal_tracking | 9 | +4.6% | 33 | - |
-| copy_trader_clones | 1 | +1.3% | 18 | - |
-| alpha_engine | 1 | +1.0% | 40 | - |
-| quan_engine | 1 | +0.4% | 31 | - |
-| super_signals | 1 | +0.2% | 44 | - |
+| rapid_fire | 19 | +39.1% | 45 | +10 |
+| copy_trader_highscore | 28 | +36.5% | 43 | +12 |
+| kimi_signal_tracking | 6 | +4.6% | 35 | - |
+| alpha_engine | 1 | +1.1% | 46 | - |
 
 **Top 10 hidden winners:**
 
 | Symbol | PnL% | Score | Family |
 |--------|-------|-------|--------|
-| WLDUSDT | +9.91% | 35 | copy_trader_highscore |
-| UNIUSDT | +9.52% | 36 | copy_trader_intel |
-| BERAUSDT | +9.12% | 39 | copy_trader_intel |
-| NIGHTUSDT | +8.16% | 36 | rapid_fire |
-| KATUSDT | +7.95% | 39 | rapid_fire |
-| FETUSDT | +7.93% | 25 | copy_trader_highscore |
-| FETUSDT | +7.93% | 18 | copy_trader_highscore |
-| FETUSDT | +7.93% | 24 | copy_trader_highscore |
-| FILUSDT | +7.59% | 39 | copy_trader_intel |
-| XPLUSDT | +7.50% | 42 | copy_trader_intel |
+| SIGNUSDT | +7.65% | 46 (boosted) | rapid_fire |
+| KATUSDT | +7.33% | 46 (boosted) | rapid_fire |
+| BARDUSDT | +6.80% | 44 (boosted) | rapid_fire |
+| PUMPUSDT | +5.35% | 46 (boosted) | copy_trader_highscore |
+| PENGUUSDT | +4.87% | 46 (boosted) | copy_trader_highscore |
+| WLDUSDT | +4.64% | 44 (boosted) | copy_trader_highscore |
+| DOTUSDT | +4.16% | 46 (boosted) | copy_trader_highscore |
+| ROBOUSDT | +3.03% | 46 (boosted) | rapid_fire |
+| PHAUSDT | +2.81% | 46 (boosted) | rapid_fire |
+| VIRTUALUSDT | +2.79% | 46 (boosted) | copy_trader_highscore |
 
