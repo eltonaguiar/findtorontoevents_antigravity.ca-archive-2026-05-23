@@ -2205,14 +2205,35 @@ function renderLiveTracker() {
       const dirColor = dir === 'LONG' || dir === 'BUY' ? '#22c55e' : '#ef4444';
       const strat = (pos.strategy || '').replace(/_/g,' ').substring(0,25);
 
+      // Entry time in EST + hold duration
+      const openedAt = pos.opened_at || pos.entry_time || pos.timestamp || '';
+      let entryEst = '--';
+      let holdStr = '--';
+      if (openedAt) {
+        try {
+          const d = new Date(openedAt);
+          if (!isNaN(d)) {
+            entryEst = d.toLocaleString('en-US', {timeZone:'America/New_York', month:'short', day:'numeric', hour:'numeric', minute:'2-digit', hour12:true});
+            const hrsHeld = (Date.now() - d.getTime()) / 3600000;
+            holdStr = hrsHeld < 1 ? Math.round(hrsHeld*60)+'m' : hrsHeld < 24 ? hrsHeld.toFixed(1)+'h' : (hrsHeld/24).toFixed(1)+'d';
+          }
+        } catch(e) {}
+      }
+      const tp = pos.take_profit || 0;
+      const sl = pos.stop_loss || 0;
+
       posHtml += '<tr style="border-bottom:1px solid rgba(255,255,255,0.05);">';
       posHtml += '<td style="padding:6px 8px;font-weight:600;">' + sym + '</td>';
       posHtml += '<td style="padding:6px 8px;color:' + dirColor + ';font-weight:700;">' + dir + '</td>';
       posHtml += '<td style="padding:6px 8px;text-align:right;font-family:monospace;">$' + entry.toPrecision(6) + '</td>';
       posHtml += '<td style="padding:6px 8px;text-align:right;font-family:monospace;">' + (live > 0 ? '$'+live.toPrecision(6) : '...') + '</td>';
+      posHtml += '<td style="padding:6px 8px;text-align:right;color:#22c55e;font-size:10px;">' + (tp > 0 ? '$'+tp.toPrecision(6) : '--') + '</td>';
+      posHtml += '<td style="padding:6px 8px;text-align:right;color:#ef4444;font-size:10px;">' + (sl > 0 ? '$'+sl.toPrecision(6) : '--') + '</td>';
       posHtml += '<td style="padding:6px 8px;text-align:right;color:' + pnlColor + ';font-weight:700;">' + (pnlPct>=0?'+':'') + pnlPct.toFixed(2) + '%</td>';
       posHtml += '<td style="padding:6px 8px;text-align:right;color:' + pnlColor + ';font-weight:600;">$' + (pnlUsd>=0?'+':'') + pnlUsd.toFixed(2) + '</td>';
       posHtml += '<td style="padding:6px 8px;text-align:right;font-size:11px;color:var(--text-dim);">$' + size + '</td>';
+      posHtml += '<td style="padding:6px 8px;font-size:10px;color:var(--text-dim);">' + entryEst + '</td>';
+      posHtml += '<td style="padding:6px 8px;font-size:10px;font-weight:600;color:var(--text-dim);">' + holdStr + '</td>';
       posHtml += '<td style="padding:6px 8px;font-size:10px;color:var(--text-dim);">' + strat + '</td>';
       posHtml += '</tr>';
     }
@@ -2247,9 +2268,13 @@ function renderLiveTracker() {
       h += '<th style="padding:6px 8px;font-size:10px;color:var(--text-dim);text-align:left;">Dir</th>';
       h += '<th style="padding:6px 8px;font-size:10px;color:var(--text-dim);text-align:right;">Entry</th>';
       h += '<th style="padding:6px 8px;font-size:10px;color:var(--text-dim);text-align:right;">Live Price</th>';
+      h += '<th style="padding:6px 8px;font-size:10px;color:var(--text-dim);text-align:right;">TP</th>';
+      h += '<th style="padding:6px 8px;font-size:10px;color:var(--text-dim);text-align:right;">SL</th>';
       h += '<th style="padding:6px 8px;font-size:10px;color:var(--text-dim);text-align:right;">PnL %</th>';
       h += '<th style="padding:6px 8px;font-size:10px;color:var(--text-dim);text-align:right;">PnL $</th>';
       h += '<th style="padding:6px 8px;font-size:10px;color:var(--text-dim);text-align:right;">Size</th>';
+      h += '<th style="padding:6px 8px;font-size:10px;color:var(--text-dim);text-align:left;">Entry (EST)</th>';
+      h += '<th style="padding:6px 8px;font-size:10px;color:var(--text-dim);text-align:left;">Hold</th>';
       h += '<th style="padding:6px 8px;font-size:10px;color:var(--text-dim);text-align:left;">Strategy</th>';
       h += '</tr></thead><tbody>' + posHtml + '</tbody></table>';
       h += '</div>';
@@ -2257,14 +2282,46 @@ function renderLiveTracker() {
       h += '<div style="text-align:center;color:var(--text-dim);padding:20px;">No open positions</div>';
     }
 
-    // Recent closed trades
+    // Recent closed trades (Realized P/L)
     if (closed.length > 0) {
-      h += '<div style="margin-top:16px;"><h4 style="font-size:13px;color:var(--text-dim);margin-bottom:8px;">Recent Closed Trades (' + closed.length + ')</h4>';
-      h += '<div style="display:flex;flex-wrap:wrap;gap:8px;">';
-      for (const t of closed.slice(-10).reverse()) {
+      const cWins = closed.filter(t => (t.pnl_pct||0) > 0).length;
+      const cLosses = closed.length - cWins;
+      const cTotalPnl = closed.reduce((s,t) => s + (t.pnl_usdt||0), 0);
+      h += '<div style="margin-top:20px;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px;">';
+      h += '<h4 style="font-size:14px;color:#a855f7;margin-bottom:4px;">Realized P/L — Closed Trades (' + closed.length + ')</h4>';
+      h += '<div style="font-size:11px;color:var(--text-dim);margin-bottom:12px;">' + cWins + 'W / ' + cLosses + 'L | Total: <span style="color:' + (cTotalPnl>=0?'#22c55e':'#ef4444') + ';font-weight:700;">$' + (cTotalPnl>=0?'+':'') + cTotalPnl.toFixed(2) + '</span></div>';
+      h += '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;"><thead><tr style="background:rgba(255,255,255,0.03);">';
+      h += '<th style="padding:4px 8px;font-size:10px;color:var(--text-dim);text-align:left;">Symbol</th>';
+      h += '<th style="padding:4px 8px;font-size:10px;color:var(--text-dim);text-align:left;">Dir</th>';
+      h += '<th style="padding:4px 8px;font-size:10px;color:var(--text-dim);text-align:right;">PnL %</th>';
+      h += '<th style="padding:4px 8px;font-size:10px;color:var(--text-dim);text-align:right;">PnL $</th>';
+      h += '<th style="padding:4px 8px;font-size:10px;color:var(--text-dim);text-align:left;">Exit Reason</th>';
+      h += '<th style="padding:4px 8px;font-size:10px;color:var(--text-dim);text-align:left;">Closed (EST)</th>';
+      h += '<th style="padding:4px 8px;font-size:10px;color:var(--text-dim);text-align:left;">Hold</th>';
+      h += '<th style="padding:4px 8px;font-size:10px;color:var(--text-dim);text-align:left;">Strategy</th>';
+      h += '</tr></thead><tbody>';
+      for (const t of closed.slice(-20).reverse()) {
         const tPnl = t.pnl_pct || 0;
+        const tUsd = t.pnl_usdt || 0;
         const tColor = tPnl >= 0 ? '#22c55e' : '#ef4444';
-        h += '<div style="background:var(--card);border:1px solid ' + tColor + '33;border-radius:6px;padding:6px 10px;font-size:11px;">';
+        const icon = tPnl >= 0 ? '✅' : '❌';
+        let closeEst = '--';
+        let holdTime = '--';
+        const closeTs = t.close_time || t.closed_at || '';
+        const openTs = t.opened_at || t.entry_time || '';
+        if (closeTs) { try { closeEst = new Date(closeTs).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true}); } catch(e){} }
+        if (openTs && closeTs) { try { const ms = new Date(closeTs) - new Date(openTs); if (ms>0) { const hrs=ms/3600000; holdTime = hrs<1?Math.round(hrs*60)+'m':hrs<24?hrs.toFixed(1)+'h':(hrs/24).toFixed(1)+'d'; } } catch(e){} }
+        else if (t.hours_held) { const hrs = t.hours_held; holdTime = hrs<1?Math.round(hrs*60)+'m':hrs<24?hrs.toFixed(1)+'h':(hrs/24).toFixed(1)+'d'; }
+        h += '<tr style="border-bottom:1px solid rgba(255,255,255,0.05);">';
+        h += '<td style="padding:4px 8px;font-size:11px;">' + icon + ' ' + (t.symbol||'?') + '</td>';
+        h += '<td style="padding:4px 8px;font-size:11px;color:' + (t.direction==='LONG'?'#22c55e':'#ef4444') + ';">' + (t.direction||'?') + '</td>';
+        h += '<td style="padding:4px 8px;font-size:11px;text-align:right;color:' + tColor + ';font-weight:700;">' + (tPnl>=0?'+':'') + tPnl.toFixed(2) + '%</td>';
+        h += '<td style="padding:4px 8px;font-size:11px;text-align:right;color:' + tColor + ';">$' + (tUsd>=0?'+':'') + tUsd.toFixed(2) + '</td>';
+        h += '<td style="padding:4px 8px;font-size:10px;color:var(--text-dim);">' + (t.close_reason||'?') + '</td>';
+        h += '<td style="padding:4px 8px;font-size:10px;color:var(--text-dim);">' + closeEst + '</td>';
+        h += '<td style="padding:4px 8px;font-size:10px;font-weight:600;">' + holdTime + '</td>';
+        h += '<td style="padding:4px 8px;font-size:10px;color:var(--text-dim);">' + ((t.strategy||'').replace(/_/g,' ').substring(0,25)) + '</td>';
+        h += '</tr>';
         h += '<span style="font-weight:600;">' + (t.symbol||'?') + '</span> ';
         h += '<span style="color:' + tColor + ';font-weight:700;">' + (tPnl>=0?'+':'') + tPnl.toFixed(2) + '%</span> ';
         h += '<span style="color:var(--text-dim);">' + (t.close_reason||'') + '</span>';
