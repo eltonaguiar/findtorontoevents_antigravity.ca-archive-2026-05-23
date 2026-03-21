@@ -2735,6 +2735,8 @@ def open_new_picks(signals: list[dict], db: SQLiteStore,
             "confidence": signal.get("confidence"),
             "ml_score": signal.get("ml_score"),
             "regime": regime_str,
+            "regime_at_entry": ((context or {}).get("hmm_regime", {}).get("aggregate", {}).get("market_regime") or regime_str or "UNKNOWN").upper(),
+            "regime_timestamp": (context or {}).get("hmm_regime", {}).get("generated_at", ""),
             "atr_at_entry": signal.get("atr_at_entry"),
             "rsi_at_entry": signal.get("rsi_at_entry"),
             "volume_ratio": signal.get("volume_ratio"),
@@ -3488,6 +3490,17 @@ def main():
                 pd["elite_breakdown"] = result["elite_breakdown"]
             except Exception:
                 pass
+            # Stamp regime_at_entry from HMM regime data if missing
+            if not pd.get("regime_at_entry"):
+                try:
+                    _hmm_path = DATA_DIR / "hmm_regime.json"
+                    if _hmm_path.exists():
+                        with open(_hmm_path, encoding="utf-8") as _hf:
+                            _hmm = json.load(_hf)
+                        pd["regime_at_entry"] = (_hmm.get("aggregate", {}).get("market_regime") or "UNKNOWN").upper()
+                        pd["regime_timestamp"] = _hmm.get("generated_at", "")
+                except Exception:
+                    pd["regime_at_entry"] = "UNKNOWN"
             active_export.append(pd)
         active_path = DATA_DIR / "active_picks.json"
         with open(active_path, "w", encoding="utf-8") as f:

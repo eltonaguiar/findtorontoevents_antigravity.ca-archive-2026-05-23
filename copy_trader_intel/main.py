@@ -760,6 +760,22 @@ def main():
     except Exception as _e:
         print(f"  [WARN] Audit trail recording failed (non-fatal): {_e}")
 
+    # Stamp regime_at_entry on all picks from HMM regime data
+    try:
+        _hmm_path = Path(__file__).parent.parent / "alpha_engine" / "data" / "hmm_regime.json"
+        if _hmm_path.exists():
+            with open(_hmm_path, encoding="utf-8") as _hf:
+                _hmm = json.load(_hf)
+            _regime_label = (_hmm.get("aggregate", {}).get("market_regime") or "UNKNOWN").upper()
+            _regime_ts = _hmm.get("generated_at", "")
+            for _p in deduped:
+                if not _p.get("regime_at_entry"):
+                    _p["regime_at_entry"] = _regime_label
+                    _p["regime_timestamp"] = _regime_ts
+            print(f"  [REGIME] Stamped {len(deduped)} picks with regime_at_entry={_regime_label}")
+    except Exception as _re:
+        print(f"  [WARN] Regime stamping failed: {_re}")
+
     # Save
     save_consolidated_picks(deduped)
 
