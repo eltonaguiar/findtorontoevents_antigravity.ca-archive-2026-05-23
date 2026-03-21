@@ -1118,15 +1118,32 @@ const PRICE_APIS = [
 
 let _livePriceState = { api: null, lastUpdate: null, updated: 0, total: 0, errors: [] };
 
+// ── Commodity symbol map (XAGUSDT → XAG/USD via forex API) ──
+const COMMODITY_MAP = {
+  'XAGUSDT': {base:'XAG', quote:'USD'},
+  'XAUUSDT': {base:'XAU', quote:'USD'},
+  'XPTUSDT': {base:'XPT', quote:'USD'},
+  'XPDUSDT': {base:'XPD', quote:'USD'},
+};
+
 // ── Forex live price fetcher ──
-// Forex =X symbols (EURUSD=X) need dedicated APIs since Binance/CoinGecko don't cover them
+// Forex =X symbols (EURUSD=X) and commodity USDT symbols need dedicated APIs
 async function fetchForexPrices(picks) {
-  const forexPicks = picks.filter(p => (p.symbol||'').includes('=X'));
+  // Include both =X forex pairs AND commodity USDT symbols
+  const forexPicks = picks.filter(p => {
+    const sym = p.symbol || '';
+    return sym.includes('=X') || COMMODITY_MAP[sym];
+  });
   if (!forexPicks.length) return 0;
 
-  // Parse forex symbols: EURUSD=X → base=EUR, quote=USD
+  // Parse forex symbols: EURUSD=X → base=EUR, quote=USD; XAGUSDT → base=XAG, quote=USD
   const forexPairs = {};
   for (const p of forexPicks) {
+    // Check commodity map first (XAGUSDT, XAUUSDT, etc.)
+    if (COMMODITY_MAP[p.symbol]) {
+      forexPairs[p.symbol] = COMMODITY_MAP[p.symbol];
+      continue;
+    }
     const sym = p.symbol.replace('=X','');
     // Standard 6-char forex pairs: first 3 = base, last 3 = quote
     if (sym.length === 6) {
@@ -1580,6 +1597,8 @@ async function fetchLivePrices(isAutoRefresh) {
   const cryptoSyms = [...new Set(picks
     .filter(p => {
       const sym = p.symbol || '';
+      // Skip commodities — they're handled by the forex fetcher
+      if (COMMODITY_MAP[sym]) return false;
       return sym.endsWith('USDT') || sym.endsWith('USD') || sym.endsWith('-USD') ||
              (p.asset_class||'').toUpperCase() === 'CRYPTO';
     })
