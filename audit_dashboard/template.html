@@ -1794,7 +1794,8 @@ function el(id) { return document.getElementById(id); }
 function renderSummary() {
   const s = D.summary || {};
   const f = typeof getFilters === 'function' ? getFilters() : {};
-  const hasFilters = f.asset || f.system || f.status || f.dir || f.search || f.pnl || f.conf || f.age || f.tpRem || f.conflicts || window._provenOnlyFilter || window._scoreGateFilter;
+  const scoreTierVal = (el('f-score-tier') || {}).value || '';
+  const hasFilters = f.asset || f.system || f.status || f.dir || f.search || f.pnl || f.conf || f.age || f.tpRem || f.conflicts || window._provenOnlyFilter || window._scoreGateFilter || scoreTierVal;
 
   // When filters active, recompute stats from filtered picks
   let activePicks = D.picks?.active || [];
@@ -2084,7 +2085,11 @@ function renderSummary() {
       if (f.tpRem) tags.push('<span class="filter-tag">TP Rem ≤ ' + f.tpRem + '%</span>');
       if (f.search) tags.push('<span class="filter-tag">Search: ' + f.search + '</span>');
       if (f.conflicts && f.conflicts !== '') tags.push('<span class="filter-tag">' + f.conflicts + '</span>');
-      indicator.innerHTML = '⚠️ <strong>Filtered view</strong> — metrics above reflect only: ' + tags.join(' ') + ' <span style="color:#6b7280;margin-left:6px">(showing ' + totalActive + ' of ' + (D.picks?.active||[]).length + ' total active picks)</span>';
+      if (scoreTierVal === 'trade') tags.push('<span class="filter-tag" style="background:#a78bfa;color:#000">Score \u2265 50</span>');
+      else if (scoreTierVal === 'conviction') tags.push('<span class="filter-tag" style="background:#f59e0b;color:#000">Score \u2265 70</span>');
+      else if (scoreTierVal === 'paper') tags.push('<span class="filter-tag" style="background:#6b7280;color:#fff">Score 30-49</span>');
+      else if (scoreTierVal === 'noise') tags.push('<span class="filter-tag" style="background:#ef4444;color:#fff">Score &lt; 30</span>');
+      indicator.innerHTML = '\u26a0\ufe0f <strong>Filtered view</strong> — metrics above reflect only: ' + tags.join(' ') + ' <span style="color:#6b7280;margin-left:6px">(showing ' + totalActive + ' of ' + (D.picks?.active||[]).length + ' total active picks)</span>';
       indicator.style.display = 'block';
     } else {
       indicator.style.display = 'none';
@@ -2674,6 +2679,10 @@ function picksTable(picks, cols) {
         return `<td style="cursor:help">${link}${tierBadge}</td>`;
       }
       if (c.key === 'timestamp') return `<td style="white-space:nowrap;font-size:11px">${toEST(v)}</td>`;
+      if (c.key === 'closed_at') {
+        const cv = p.closed_at || p.resolved_at || '';
+        return `<td style="white-space:nowrap;font-size:11px">${cv ? toEST(cv) : '<span style="color:var(--text-dim)">\u2014</span>'}</td>`;
+      }
       if (c.key === 'price_position') return priceGauge(p);
       if (c.key === 'tp_remaining_pct' || c.key === 'sl_remaining_pct') {
         if (v == null) return '<td class="num" style="color:var(--text-dim)">—</td>';
@@ -2774,8 +2783,9 @@ let activeCols = getVisibleCols();
 const closedCols = [
   {key:'symbol',label:'Symbol'},{key:'direction',label:'Dir'},{key:'asset_class',label:'Asset'},
   {key:'source_system',label:'System'},{key:'strategy',label:'Strategy'},
-  {key:'entry_price',label:'Entry'},{key:'pnl_pct',label:'PnL%'},
-  {key:'exit_reason',label:'Exit Reason'},{key:'timestamp',label:'Time'},
+  {key:'entry_price',label:'Entry'},{key:'pnl_pct',label:'PnL%'},{key:'score',label:'Score'},
+  {key:'exit_reason',label:'Exit Reason'},
+  {key:'timestamp',label:'Entered (EST)'},{key:'closed_at',label:'Closed (EST)'},
 ];
 
 // ── Top-level helper: system name → hyperlink (used by overview + agreement matrix) ──
@@ -3795,7 +3805,12 @@ function renderPicks() {
   if (f.system) activeFilters.push({name: 'System', val: f.system.replace(/_/g,' ')});
   if (f.conflicts && f.conflicts !== '') activeFilters.push({name: 'Conflicts', val: f.conflicts});
   if (window._provenOnlyFilter) activeFilters.push({name: 'Tier', val: 'PROVEN only'});
-  if (window._scoreGateFilter) activeFilters.push({name: 'Gate', val: 'Score ≥ 24'});
+  if (window._scoreGateFilter) activeFilters.push({name: 'Gate', val: 'Score \u2265 24'});
+  const _scoreTierV = (el('f-score-tier') || {}).value || '';
+  if (_scoreTierV === 'trade') activeFilters.push({name: 'Score', val: '\u2265 50'});
+  else if (_scoreTierV === 'conviction') activeFilters.push({name: 'Score', val: '\u2265 70'});
+  else if (_scoreTierV === 'paper') activeFilters.push({name: 'Score', val: '30-49'});
+  else if (_scoreTierV === 'noise') activeFilters.push({name: 'Score', val: '< 30'});
   const filterNote = activeFilters.length > 0
     ? ` <span style="color:var(--purple);font-size:12px">(${activeFilters.length} filter${activeFilters.length>1?'s':''}: ${activeFilters.map(f => `<span style="background:rgba(167,139,250,0.15);padding:1px 6px;border-radius:3px;margin:0 2px" title="${f.name}: ${f.val}">${f.name}=${f.val}</span>`).join(' ')})</span>`
     : '';
@@ -4004,7 +4019,7 @@ function renderOverview() {
     const pnlTip = `Raw: ${fmtPct(s.total_pnl_pct)} | Capped +/-10%: ${capPnl != null ? fmtPct(capPnl) : 'N/A'} | Median: ${medPnl != null ? fmtPct(medPnl) : 'N/A'}`;
     return `<tr>
     <td style="text-align:center;font-weight:700;color:${qColor}">#${rank}</td>
-    <td><span style="background:${qColor}22;color:${qColor};padding:1px 6px;border-radius:3px;font-size:10px;font-weight:600;margin-right:4px">${s._quartile}</span>${sysLink(s.name)} <span style="color:${tierColor};font-size:9px">${tierIcon}</span></td>
+    <td><span style="background:${qColor}22;color:${qColor};padding:1px 6px;border-radius:3px;font-size:10px;font-weight:600;margin-right:4px">${s._quartile}</span>${sysLink(s.name)} <span style="color:${tierColor};font-size:9px">${tierIcon}</span>${(s.strategies||[]).length > 0 ? ' <span onclick="event.stopPropagation();_toggleStratDD(\''+s.name+'\')" style="cursor:pointer;font-size:10px;color:var(--cyan);opacity:0.7;margin-left:4px" title="Show strategy breakdown">\u25B6 '+s.strategies.length+' strats</span>' : ''}</td>
     <td class="num">${drillLink(s.active_picks, 'f-system', s.name, 'active')}</td>
     <td class="num">${drillLink(s.closed_picks, 'f-system', s.name, 'closed')}</td>
     <td class="num" style="color:${(s.win_rate||0)>=50?'var(--green)':'var(--red)'}; font-weight:600">${fmt(Math.min(100, s.win_rate||0))}%</td>
@@ -4015,7 +4030,15 @@ function renderOverview() {
     <td class="num" style="color:${(s.expectancy||0)>=0?'var(--green)':'var(--red)'}">${s.expectancy!=null ? (s.expectancy>=0?'+':'')+fmt(s.expectancy,2)+'%' : '\u2014'}</td>
     <td style="white-space:nowrap;font-size:11px;color:var(--text-dim)">${s.last_signal_at ? toEST(s.last_signal_at) : '\u2014'}</td>
     <td>${statusBadge(s.status)}</td>
-  </tr>`}).join('');
+  </tr>
+  ${(s.strategies||[]).length > 0 ? '<tr id="strat-dd-'+s.name.replace(/[^a-zA-Z0-9]/g,'_')+'" style="display:none"><td colspan="11" style="padding:4px 8px 12px 24px;background:rgba(255,255,255,0.015)"><div style="font-size:11px;color:var(--text-dim);margin-bottom:4px;font-weight:600">Strategy breakdown for '+s.name.replace(/_/g,' ')+':</div>'+buildStratDrillDown(s)+'</td></tr>' : ''}`}).join('');
+
+  // Wire system name clicks to toggle strategy drill-down
+  window._toggleStratDD = function(sysName) {
+    const rowId = 'strat-dd-' + sysName.replace(/[^a-zA-Z0-9]/g, '_');
+    const row = document.getElementById(rowId);
+    if (row) row.style.display = row.style.display === 'none' ? 'table-row' : 'none';
+  };
 
   // ── Performance Breakdown by Category ──
   // Group systems by tier and WR threshold to show "the good within the horrible"
@@ -4180,6 +4203,7 @@ function renderOverview() {
     </tr></thead><tbody>${breakdownRows}</tbody></table>
     <div style="margin:10px 0 20px;padding:8px 14px;background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.3);border-radius:8px;font-size:12px;color:var(--text-dim)">
       <strong style="color:var(--green)">Key insight:</strong> Trading only systems with WR \u2265 50% yields <strong style="color:var(--green)">${fmt(wrGoodAgg.wr)}% WR</strong> and <strong style="color:${wrGoodAgg.totalPnl>=0?'var(--green)':'var(--red)'}">${fmtPct(wrGoodAgg.totalPnl)} total PnL</strong> vs ${fmtPct(wrBadAgg.totalPnl)} for WR < 50% systems. The Score column already weights this.
+    </div>
     </div>`;
 
   // ── Systems with Active Picks AND Positive History ──
@@ -4203,16 +4227,25 @@ function renderOverview() {
     }).join('');
     activePositiveHTML = `
     <div style="margin:0 0 20px;padding:12px 16px;background:rgba(34,197,94,0.06);border:1px solid rgba(34,197,94,0.25);border-radius:8px;">
-      <h3 style="font-size:14px;color:var(--green);margin:0 0 6px;">\u2705 Systems with Active Picks AND Positive History <span style="font-size:11px;color:var(--text-dim);font-weight:400">(${activePositiveSys.length} systems currently generating profitable signals)</span></h3>
+      <div style="cursor:pointer;display:flex;align-items:center;gap:6px;margin-bottom:6px" onclick="var t=this.parentElement.querySelector('.ov-collapsible');t.style.display=t.style.display==='none'?'block':'none';this.querySelector('.ov-arrow').textContent=t.style.display==='none'?'\u25B6':'\u25BC'">
+        <span class="ov-arrow" style="font-size:10px;color:var(--text-dim)">\u25BC</span>
+        <h3 style="font-size:14px;color:var(--green);margin:0">\u2705 Systems with Active Picks AND Positive History <span style="font-size:11px;color:var(--text-dim);font-weight:400">(${activePositiveSys.length} systems)</span></h3>
+      </div>
+      <div class="ov-collapsible">
       <p style="font-size:11px;color:var(--text-dim);margin:0 0 8px;">These systems have open positions right now AND a positive historical track record (min 3 closed trades).</p>
       <table class="data-table" style="margin:0"><thead><tr>
         <th>System</th><th class="num">Active Picks</th><th class="num">Closed</th><th class="num">Win Rate</th><th class="num">Total PnL</th>
       </tr></thead><tbody>${apRows}</tbody></table>
+      </div>
     </div>`;
   }
 
   el('tab-overview').innerHTML = breakdownHTML + activePositiveHTML + `
-    <h2 style="margin-bottom:12px">Asset Class Breakdown</h2>
+    <div style="cursor:pointer;display:flex;align-items:center;gap:8px;margin-bottom:8px" onclick="var t=document.getElementById('ov-ac-body');t.style.display=t.style.display==='none'?'block':'none';this.querySelector('.ov-arrow').textContent=t.style.display==='none'?'\u25B6':'\u25BC'">
+      <span class="ov-arrow" style="font-size:12px;color:var(--text-dim)">\u25BC</span>
+      <h2 style="margin:0">Asset Class Breakdown</h2>
+    </div>
+    <div id="ov-ac-body">
     <table class="data-table"><thead><tr>
       <th>Asset Class</th><th class="num">Active</th><th class="num">Closed</th><th class="num">Wins</th><th class="num">Losses</th>
       <th class="num col-tip" data-tip="Win Rate = Percentage of trades that were profitable.">Win Rate</th>
@@ -4222,9 +4255,14 @@ function renderOverview() {
       <th class="num col-tip" data-tip="Average PnL of losing trades.">Avg Loss</th>
       <th class="num col-tip" data-tip="Expectancy = expected PnL per trade = (WR\u00d7AvgWin) \u2212 (LR\u00d7AvgLoss). Positive = profitable over time.">Expect.</th>
     </tr></thead><tbody>${acRows}</tbody></table>
+    </div>
 
-    <h2 style="margin:20px 0 12px">System Leaderboard <span style="font-size:12px;color:var(--text-dim);font-weight:400">-- Composite Ranking (min 5 closed trades)</span></h2>
-    <p style="color:var(--text-dim);font-size:12px;margin:0 0 10px">Ranked by a composite score modeled after institutional fund-of-funds methodology. Each system is scored across 5 dimensions (Win Rate 30%, Profit Factor 25%, Expectancy 20%, Risk-Adjusted Return 15%, Track Record Length 10%), then ranked by percentile within the universe. <strong>Q1</strong> = top quartile, <strong>Q4</strong> = bottom. Hover Total PnL for raw/capped/median breakdown.</p>
+    <div style="cursor:pointer;display:flex;align-items:center;gap:8px;margin:20px 0 8px" onclick="var t=document.getElementById('ov-leaderboard-body');t.style.display=t.style.display==='none'?'block':'none';this.querySelector('.ov-arrow').textContent=t.style.display==='none'?'\u25B6':'\u25BC'">
+      <span class="ov-arrow" style="font-size:12px;color:var(--text-dim)">\u25BC</span>
+      <h2 style="margin:0">System Leaderboard <span style="font-size:12px;color:var(--text-dim);font-weight:400">-- Composite Ranking (min 5 closed trades)</span></h2>
+    </div>
+    <div id="ov-leaderboard-body">
+    <p style="color:var(--text-dim);font-size:12px;margin:0 0 10px">Ranked by composite score. Click any system name to see its strategy breakdown with LONG/SHORT direction stats and top symbols. <strong>Q1</strong> = top quartile.</p>
     <table class="data-table" id="overview-sys-table"><thead><tr>
       <th class="num" style="cursor:pointer;width:40px" data-osort="_rank">Rank</th>
       <th style="cursor:pointer" data-osort="name">System</th><th class="num" style="cursor:pointer" data-osort="active_picks">Active</th><th class="num" style="cursor:pointer" data-osort="closed_picks">Closed</th>
@@ -4236,6 +4274,7 @@ function renderOverview() {
       <th class="col-tip" style="cursor:pointer" data-osort="last_signal_at" data-tip="When this system last generated a pick.">Last Pick</th>
       <th style="cursor:pointer" data-osort="status">Status</th>
     </tr></thead><tbody>${sysRows}</tbody></table>
+    </div>
   `;
 
   // ── Open Forward-Trade Stats: Live P/L by System ──

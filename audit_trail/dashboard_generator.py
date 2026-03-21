@@ -2098,6 +2098,7 @@ def collect_portfolios():
 def collect_system_stats(active, closed):
     """Compute per-system stats from collected picks."""
     systems = {}
+    sys_strategies = {}
     for pick in active + closed:
         sys_name = pick["source_system"]
         if sys_name not in systems:
@@ -2109,12 +2110,28 @@ def collect_system_stats(active, closed):
                                   "long_wins": 0, "long_losses": 0,
                                   "short_wins": 0, "short_losses": 0}
         s = systems[sys_name]
+        if sys_name not in sys_strategies:
+            sys_strategies[sys_name] = {}
         s["asset_classes"].add(pick["asset_class"])
         ts = pick.get("timestamp", "")
         if ts and ts > s["last_ts"]:
             s["last_ts"] = ts
+        # Strategy-level tracking
+        strat_name = pick.get("strategy") or pick.get("signal_type") or "default"
+        direction = pick.get("direction", "LONG")
+        symbol = pick.get("symbol", "")
+        if strat_name not in sys_strategies[sys_name]:
+            sys_strategies[sys_name][strat_name] = {
+                "active": 0, "wins": 0, "losses": 0, "total_pnl": 0.0,
+                "long_wins": 0, "long_losses": 0, "short_wins": 0, "short_losses": 0,
+                "symbols": {}, "last_ts": "",
+            }
+        strat = sys_strategies[sys_name][strat_name]
+        if ts and ts > strat["last_ts"]:
+            strat["last_ts"] = ts
         if pick["status"] == "OPEN":
             s["active"] += 1
+            strat["active"] += 1
             # Add unrealized PNL for active picks (cap outliers from bad entry prices)
             unrealized = pick.get("unrealized_pnl_pct", pick.get("pnl_pct", 0))
             if abs(unrealized) > 500:
@@ -2145,21 +2162,34 @@ def collect_system_stats(active, closed):
                 pnl = MAX_PNL if pnl > 0 else -MAX_PNL
             s["total_pnl"] += pnl
             s["pnl_series"].append(pnl)
+            strat["total_pnl"] += pnl
+            # Per-symbol tracking within strategy
+            if symbol not in strat["symbols"]:
+                strat["symbols"][symbol] = {"wins": 0, "losses": 0, "pnl": 0.0}
+            strat["symbols"][symbol]["pnl"] += pnl
             direction = pick.get("direction", "LONG")
             if pnl > 0:
                 s["wins"] += 1
+                strat["wins"] += 1
+                strat["symbols"][symbol]["wins"] += 1
                 s["win_pnl"] += pnl
                 if direction == "SHORT":
                     s["short_wins"] += 1
+                    strat["short_wins"] += 1
                 else:
                     s["long_wins"] += 1
+                    strat["long_wins"] += 1
             elif pnl < 0:
                 s["losses"] += 1
+                strat["losses"] += 1
+                strat["symbols"][symbol]["losses"] += 1
                 s["loss_pnl"] += pnl
                 if direction == "SHORT":
                     s["short_losses"] += 1
+                    strat["short_losses"] += 1
                 else:
                     s["long_losses"] += 1
+                    strat["long_losses"] += 1
             else:
                 s["zero_pnl"] += 1
 
@@ -2262,7 +2292,56 @@ def collect_system_stats(active, closed):
             "asset_classes": sorted(s["asset_classes"]),
             "last_signal_at": s["last_ts"],
             "status": "active" if s["active"] > 0 else ("monitoring" if s["closed"] > 0 else "empty"),
+            # Per-strategy breakdown within this system
+            "strategies": _build_strategy_breakdown(sys_strategies.get(name, {})),
         })
+    return result
+
+
+def _build_strategy_breakdown(strat_dict):
+    """Build per-strategy stats list from raw strategy dict."""
+    result = []
+    for strat_name, sd in sorted(strat_dict.items()):
+        resolved = sd["wins"] + sd["losses"]
+        if resolved == 0 and sd["active"] == 0:
+            continue
+        wr = round(sd["wins"] / resolved * 100, 1) if resolved > 0 else 0
+        avg_pnl = round(sd["total_pnl"] / resolved, 2) if resolved > 0 else 0
+        long_total = sd["long_wins"] + sd["long_losses"]
+        short_total = sd["short_wins"] + sd["short_losses"]
+        long_wr = round(sd["long_wins"] / long_total * 100, 1) if long_total > 0 else None
+        short_wr = round(sd["short_wins"] / short_total * 100, 1) if short_total > 0 else None
+        # Top symbols by trade count (max 5)
+        top_symbols = sorted(sd["symbols"].items(), key=lambda x: x[1]["wins"] + x[1]["losses"], reverse=True)[:5]
+        top_syms = []
+        for sym, sym_stats in top_symbols:
+            sym_res = sym_stats["wins"] + sym_stats["losses"]
+            top_syms.append({
+                "symbol": sym,
+                "wins": sym_stats["wins"],
+                "losses": sym_stats["losses"],
+                "wr": round(sym_stats["wins"] / sym_res * 100, 1) if sym_res > 0 else 0,
+                "pnl": round(sym_stats["pnl"], 2),
+            })
+        result.append({
+            "name": strat_name,
+            "active": sd["active"],
+            "resolved": resolved,
+            "wins": sd["wins"],
+            "losses": sd["losses"],
+            "win_rate": wr,
+            "avg_pnl": avg_pnl,
+            "total_pnl": round(sd["total_pnl"], 2),
+            "long_wins": sd["long_wins"],
+            "long_losses": sd["long_losses"],
+            "long_wr": long_wr,
+            "short_wins": sd["short_wins"],
+            "short_losses": sd["short_losses"],
+            "short_wr": short_wr,
+            "last_signal_at": sd["last_ts"],
+            "top_symbols": top_syms,
+        })
+    result.sort(key=lambda x: x["resolved"], reverse=True)
     return result
 
 
