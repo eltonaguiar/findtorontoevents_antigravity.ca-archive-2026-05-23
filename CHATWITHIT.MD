@@ -234,3 +234,32 @@ TSMOM Blend (Sharpe 1.31), Cross-Asset TSMOM (1.84), FX Multi-Factor (0.95), Don
 | `copy_trader_intel/copytrader_quality_backtest.py` | 4-phase quality verify + backtest pipeline |
 | `copy_trader_intel/data/quality_backtest_results.json` | Full quality grades, strategies, and backtest output (1,071 lines) |
 
+### LOW-SCORE TRACKER SNAPSHOT (auto-updated)
+**Last scan:** 2026-03-21 15:15:57 UTC
+**Low-score winners:** 181 picks with score <50 and PnL > 0
+**Total missed PnL:** +412.47%
+
+| Strategy Family | Winners | Total PnL% | Avg Score | Recommended Boost |
+|-----------------|---------|------------|-----------|-------------------|
+| copy_trader_intel | 88 | +218.7% | 37 | +18 |
+| copy_trader_highscore | 71 | +129.0% | 32 | +23 |
+| rapid_fire | 6 | +26.7% | 39 | +15 |
+| kimi_signal_tracking | 9 | +18.0% | 26 | +29 |
+| alpha_engine | 3 | +15.4% | 27 | +28 |
+| copy_trader_clones | 4 | +4.7% | 20 | - |
+
+**Top 10 hidden winners:**
+
+| Symbol | PnL% | Score | Family |
+|--------|-------|-------|--------|
+| WAXPUSDT | +17.29% | 46 | rapid_fire |
+| ANIMEUSDT | +15.36% | 35 | alpha_engine |
+| FARTCOINUSDT | +14.44% | 40 | copy_trader_highscore |
+| POPCATUSDT | +11.56% | 39 | copy_trader_intel |
+| SPXUSDT | +9.26% | 39 | copy_trader_intel |
+| WLDUSDT | +8.72% | 34 | copy_trader_intel |
+| UNIUSDT | +8.56% | 36 | copy_trader_intel |
+| ZENUSDT | +7.08% | 39 | copy_trader_intel |
+| TURBOUSDT | +7.05% | 36 | copy_trader_intel |
+| CAKEUSDT | +6.73% | 36 | copy_trader_intel |
+
