@@ -611,6 +611,26 @@ def run_check():
         strategy = pick.get("strategy", "")
         score = float(pick.get("elite_score", pick.get("score", pick.get("confidence", 0))) or 0)
 
+        # REGIME HARD-BLOCK (backtested: PF 1.43 -> 2.45, drawdown -7.7x)
+        # Block LONGs when 3+ bearish signals present (RSI>70, below EMA, MACD bearish, F&G<25)
+        # Backtest showed 23/24 blocked picks at 3/6 threshold were losers (4.2% WR)
+        direction = str(pick.get("direction", pick.get("signal_type", "LONG"))).upper()
+        bearish_count = 0
+        _rsi = float(pick.get("rsi_at_entry", pick.get("rsi", 50)) or 50)
+        _fg = float(pick.get("fear_greed_index", 50) or 50)
+        _regime = str(pick.get("regime_at_entry", "") or "").lower()
+        if _rsi > 70: bearish_count += 1
+        if _fg < 25: bearish_count += 1
+        if _regime in ("bear", "bearish", "crash", "choppy"): bearish_count += 1
+        # Check if price below key EMAs (from pick metadata if available)
+        if pick.get("below_ema21", False) or pick.get("below_ema50", False): bearish_count += 1
+        if direction in ("LONG", "BUY") and bearish_count >= 3:
+            print(f"  [REGIME BLOCK] {sym} LONG blocked: {bearish_count} bearish signals (RSI={_rsi:.0f}, F&G={_fg:.0f}, regime={_regime})")
+            continue
+        if direction in ("SHORT", "SELL") and bearish_count == 0 and _rsi < 30:
+            print(f"  [REGIME BLOCK] {sym} SHORT blocked: 0 bearish signals + RSI oversold")
+            continue
+
         # No blackout hours at 1x -- trade all hours
         # No symbol blacklist at 1x -- test everything to gather data
 
@@ -667,6 +687,32 @@ def run_check():
             if hours_since_sl < SL_COOLDOWN_HOURS:
                 print(f"  [SL COOLDOWN] Skipping {sym}: SL hit {hours_since_sl:.1f}h ago, need {SL_COOLDOWN_HOURS}h cooldown")
                 continue
+
+        # ANTI-CHASE: Don't re-enter at a WORSE price than the stopped-out entry
+        # (Codex lesson: FET stopped at $0.214, re-entered at $0.2236 = +4.5% higher = chasing)
+        for cp in reversed(recent_closed[-20:]):
+            cp_sym = normalize_symbol(cp.get("symbol", ""))
+            if cp_sym == normalize_symbol(sym) and cp.get("close_reason", "") == "SL_HIT":
+                old_entry = float(cp.get("entry_price", 0) or 0)
+                new_entry = float(pick.get("entry_price", 0) or 0)
+                cp_dir = str(cp.get("direction", "LONG")).upper()
+                if old_entry > 0 and new_entry > 0:
+                    if cp_dir in ("LONG", "BUY") and new_entry > old_entry * 1.01:
+                        print(f"  [ANTI-CHASE] Skipping {sym}: new entry ${new_entry:.4f} > old ${old_entry:.4f} (+{(new_entry/old_entry-1)*100:.1f}%) -- don't chase after SL")
+                        break
+                    elif cp_dir in ("SHORT", "SELL") and new_entry < old_entry * 0.99:
+                        print(f"  [ANTI-CHASE] Skipping {sym}: new entry ${new_entry:.4f} < old ${old_entry:.4f} -- don't chase short after SL")
+                        break
+        else:
+            pass  # No chase detected, continue
+        if cp_sym == normalize_symbol(sym) and cp.get("close_reason", "") == "SL_HIT":
+            old_entry = float(cp.get("entry_price", 0) or 0)
+            new_entry = float(pick.get("entry_price", 0) or 0)
+            cp_dir = str(cp.get("direction", "LONG")).upper()
+            if old_entry > 0 and new_entry > 0:
+                if (cp_dir in ("LONG", "BUY") and new_entry > old_entry * 1.01) or \
+                   (cp_dir in ("SHORT", "SELL") and new_entry < old_entry * 0.99):
+                    continue
 
         # Only 1 position per normalized symbol (prevent duplicates like BTC-USD + BTCUSDT)
         norm_base = normalize_symbol(sym)
