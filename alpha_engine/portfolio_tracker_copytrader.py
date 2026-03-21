@@ -101,7 +101,7 @@ def fetch_prices():
     apis = [
         ("https://api.binance.com/api/v3/ticker/price", "binance"),
         ("https://api1.binance.com/api/v3/ticker/price", "binance_mirror"),
-        ("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana,dogecoin,ripple,cardano,avalanche-2,chainlink,polkadot,near,shiba-inu,filecoin,bnb,fetch-ai,render-token,tia-token,atom,ondo,cake,zec&vs_currencies=usd", "coingecko"),
+        ("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana,dogecoin,ripple,cardano,avalanche-2,chainlink,polkadot,near,shiba-inu,filecoin,bnb,fetch-ai,render-token,tia-token,atom,ondo,cake,zec,fartcoin,axie-infinity,tao-network,the-open-network,sui,aave,pump-fun&vs_currencies=usd", "coingecko"),
     ]
 
     for url, source in apis:
@@ -111,7 +111,21 @@ def fetch_prices():
             data = json.loads(resp.read())
 
             if source.startswith("binance"):
-                return {t["symbol"]: float(t["price"]) for t in data}
+                prices = {t["symbol"]: float(t["price"]) for t in data}
+                # Backfill missing tokens from Hyperliquid
+                try:
+                    hl_req = urllib.request.Request("https://api.hyperliquid.xyz/info",
+                        data=json.dumps({"type": "allMids"}).encode(),
+                        headers={"Content-Type": "application/json"}, method="POST")
+                    hl_resp = urllib.request.urlopen(hl_req, timeout=5)
+                    hl_mids = json.loads(hl_resp.read())
+                    for coin, mid in hl_mids.items():
+                        sym = coin + "USDT"
+                        if sym not in prices and float(mid) > 0:
+                            prices[sym] = float(mid)
+                except Exception:
+                    pass
+                return prices
             elif source == "coingecko":
                 mapping = {
                     "bitcoin": "BTCUSDT", "ethereum": "ETHUSDT", "solana": "SOLUSDT",
@@ -120,6 +134,9 @@ def fetch_prices():
                     "near": "NEARUSDT", "shiba-inu": "SHIBUSDT", "filecoin": "FILUSDT",
                     "bnb": "BNBUSDT", "fetch-ai": "FETUSDT", "render-token": "RENDERUSDT",
                     "atom": "ATOMUSDT", "cake": "CAKEUSDT",
+                    "fartcoin": "FARTCOINUSDT", "axie-infinity": "AXSUSDT",
+                    "tao-network": "TAOUSDT", "the-open-network": "TONUSDT",
+                    "sui": "SUIUSDT", "aave": "AAVEUSDT", "pump-fun": "PUMPUSDT",
                 }
                 prices = {}
                 for cg_id, sym in mapping.items():
