@@ -2525,7 +2525,7 @@ function picksTable(picks, cols) {
           } else if (_sys === 'copy_trader_highscore') {
             copyBadge = ' <span style="cursor:help;font-size:8px;font-weight:700;background:#3b82f622;color:#3b82f6;border:1px solid #3b82f644;border-radius:3px;padding:0 4px;white-space:nowrap" title="HIGH-SCORE FILTER: This pick originated from a live copy trader position, then passed through an additional quality filter selecting only the highest-scoring picks from the copy trader pool.">HI-SCORE</span>';
           } else if (_strat.startsWith('copy_') || _strat.startsWith('bitget_copy') || _strat.startsWith('bingx_copy')) {
-            copyBadge = ' <span style="cursor:help;font-size:8px;font-weight:700;background:#22c55e22;color:#22c55e;border:1px solid #22c55e44;border-radius:3px;padding:0 4px;white-space:nowrap" title="LIVE TRADER COPY: This is an actual current position from a real trader on the exchange (Hyperliquid/Bitget/BingX). Entry price and direction match their live account.">LIVE COPY</span>';
+            copyBadge = ' <span style="cursor:help;font-size:8px;font-weight:700;background:#22c55e22;color:#22c55e;border:1px solid #22c55e44;border-radius:3px;padding:0 4px;white-space:nowrap" title="REAL LIVE TRADER COPY: This is an actual current position from a real trader on the exchange (Hyperliquid/Bitget/BingX). Entry price and direction match their live account.">\u2705 REAL COPY</span>';
           }
         }
         return `<td>${stratTooltipHtml(v, stratLookup)}${copyBadge}${ib}${ab}</td>`;
