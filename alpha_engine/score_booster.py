@@ -53,6 +53,7 @@ log = logging.getLogger("score_booster")
 # Maps strategy/source_system substrings to a family name.
 # Order matters: first match wins.
 FAMILY_TAGS = [
+    ("copy_trader_consensus", ["copy_trader_consensus", "ct_consensus_"]),
     ("copy_trader_highscore", ["copy_trader_highscore", "highscore", "hs_"]),
     ("copy_trader_clones", ["copy_trader_clones", "clone_hl_"]),
     ("copy_trader_intel", ["copy_trader_intel", "copy_hl_", "copy_trader"]),
@@ -67,6 +68,7 @@ FAMILY_TAGS = [
 # compute a live boost. Format: (min_boost, max_boost, baseline_wr).
 # ──────────────────────────────────────────────────────────────────────
 BASELINE_BOOSTS = {
+    "copy_trader_consensus": {"boost": 45, "known_wr": 0.72, "known_pnl": 180.0},
     "copy_trader_intel":     {"boost": 35, "known_wr": 0.65, "known_pnl": 135.0},
     "copy_trader_highscore": {"boost": 35, "known_wr": 0.70, "known_pnl": 57.0},
     "copy_trader_clones":    {"boost": 40, "known_wr": 0.55, "known_pnl": 30.0},
