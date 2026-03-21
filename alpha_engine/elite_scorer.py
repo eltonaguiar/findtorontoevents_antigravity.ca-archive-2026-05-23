@@ -769,7 +769,12 @@ def compute_elite_score(
     # Max theoretical: 35+30+20+0+10+15+5+0+20+5+10+5+3+5+10+10+0 = 183
     # But penalties (confluence -3, regime -30, volume -20, meta -5, risk -3, track -5)
     # can push score negative; floor at 0.
-    final_score = max(0, min(183, round(score)))
+    # Normalize to 0-100 scale
+    # Realistic achievable max is ~80 raw points (ML 35 + FWD 30 + proven 10 + leverage 10 + ...)
+    # Use 80 as divisor so a genuinely excellent pick scores 90-100
+    raw_score = max(0, score)
+    final_score = round(raw_score * 100 / 80)
+    final_score = max(0, min(100, final_score))
 
     # =========================================================================
     # Super-signal score cap
@@ -789,7 +794,7 @@ def compute_elite_score(
             # No performance data at all — unproven, cap it
             _super_capped = True
         if _super_capped:
-            final_score = min(final_score, 70)
+            final_score = min(final_score, 52)  # ~70/133 normalized
             breakdown["_super_signal_capped"] = True
 
     # Score health check: detect if scoring is broken
@@ -801,17 +806,17 @@ def compute_elite_score(
         score_health = "ML_FALLBACK"  # Using default confidence, no real ML score
     breakdown["_health"] = score_health
 
-    # Grade thresholds recalibrated for 183-point max:
-    # S (120+), A (90+), B (65+), C (45+), D (30+), F (<30)
-    if final_score >= 120:
+    # Grade thresholds on 0-100 normalized scale:
+    # S (90+), A (75+), B (55+), C (40+), D (25+), F (<25)
+    if final_score >= 90:
         grade = "S"
-    elif final_score >= 90:
+    elif final_score >= 75:
         grade = "A"
-    elif final_score >= 65:
+    elif final_score >= 55:
         grade = "B"
-    elif final_score >= 45:
+    elif final_score >= 40:
         grade = "C"
-    elif final_score >= 30:
+    elif final_score >= 25:
         grade = "D"
     else:
         grade = "F"

@@ -316,6 +316,8 @@ a:hover { text-decoration: underline; }
 .matrix-cell-short { color: var(--red); }
 .matrix-cell-dash { color: #333; font-size: 12px; }
 .matrix-tooltip { display: none; position: absolute; z-index: 9999; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); min-width: 220px; max-width: 300px; background: #12122a; border: 1px solid var(--purple); border-radius: 8px; padding: 10px 12px; box-shadow: 0 8px 32px rgba(0,0,0,0.6); font-size: 11px; line-height: 1.5; color: var(--text); text-align: left; pointer-events: none; white-space: normal; }
+.matrix-tooltip.tip-right { left: auto; right: 0; transform: none; }
+.matrix-tooltip.tip-left { left: 0; transform: none; }
 .matrix-tooltip::after { content: ''; position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); border: 6px solid transparent; border-bottom-color: var(--purple); }
 .matrix-cell-wrap { position: relative; display: inline-block; }
 .matrix-cell-wrap:hover .matrix-tooltip { display: block; }
@@ -543,6 +545,7 @@ a:hover { text-decoration: underline; }
   <button id="btn-best-fresh" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Best available picks — highest score, recent, good confidence">🔥 Best Picks</button>
   <button id="btn-proven-picks" style="background:linear-gradient(135deg,#22c55e,#059669);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Show only picks from PROVEN systems (battleground, alpha_engine, luxalgo, etc.) sorted by score">★ Proven Only</button>
   <button id="btn-strong-picks" style="background:linear-gradient(135deg,#4caf50,#22d3ee);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Currently profitable picks moving toward target">⚡ In Profit</button>
+  <button id="btn-fresh-picks" style="background:linear-gradient(135deg,#06b6d4,#0ea5e9);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Picks generated within the last hour — most actionable right now">&#x23F1; Fresh (&lt;1h)</button>
   <select id="f-score-tier" style="background:linear-gradient(135deg,#1e1e3f,#12122a);color:#e0e0e0;border:1px solid #a78bfa;border-radius:6px;padding:6px 12px;font-weight:700;font-size:12px;cursor:pointer;margin-left:4px;min-width:240px;" title="Score-based pick filter — tiers backed by real performance data from 2,529 closed trades">
     <option value="">All Scores (no filter)</option>
     <option value="noise">🚫 Below 30 — Do Not Trade (19-35% WR)</option>
@@ -3892,7 +3895,65 @@ function renderPicks() {
   const _tpLabel = _tpHitCount > 0 ? `${window._showTpHitPicks ? 'Hide' : 'Show'} TP Winners (${_tpHitCount})` : (window._showTpHitPicks ? 'Hide TP Winners' : 'Show TP Winners');
   const _tpHitBtn = ` <button id="btn-tp-hit-toggle" style="background:${window._showTpHitPicks ? 'linear-gradient(135deg,#22c55e,#059669)' : 'linear-gradient(135deg,#374151,#1f2937)'};color:#fff;border:none;border-radius:6px;padding:4px 12px;font-weight:600;font-size:11px;cursor:pointer;vertical-align:middle;margin-left:8px" title="Show/hide picks that already hit Take Profit. These are winners but no longer active entries.">${_tpLabel}</button>`;
   const _resolvedNote = (_tpHitCount + _slHitCount) > 0 ? ` <span style="font-size:11px;color:#6b7280;margin-left:4px">(${_tpHitCount} TP + ${_slHitCount} SL resolved, hidden)</span>` : '';
-  el('tab-active').innerHTML = regimeBanner + warningSection + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}${_tpHitBtn}${_resolvedNote}</h2>` + picksTable(activePicks, activeCols);
+  // ── "What Works Right Now" pattern summary ──
+  let whatWorksHtml = '';
+  if (activePicks.length >= 3) {
+    const winPicks = activePicks.filter(p => (p.pnl_pct || 0) > 0);
+    const losePicks = activePicks.filter(p => (p.pnl_pct || 0) < 0);
+    const winRate = activePicks.length > 0 ? ((winPicks.length / activePicks.length) * 100).toFixed(0) : 0;
+    const pills = [];
+
+    // Best timeframe
+    const tfWins = {};
+    winPicks.forEach(p => { const tf = p.timeframe || 'unknown'; tfWins[tf] = (tfWins[tf] || 0) + 1; });
+    const tfSorted = Object.entries(tfWins).sort((a, b) => b[1] - a[1]);
+    if (tfSorted.length > 0) {
+      const tfTotal = activePicks.filter(p => p.timeframe === tfSorted[0][0]).length;
+      const tfPct = tfTotal > 0 ? ((tfSorted[0][1] / tfTotal) * 100).toFixed(0) : 0;
+      pills.push({ label: `${tfSorted[0][0]} wins ${tfPct}%`, color: '#22d3ee' });
+    }
+
+    // Best direction
+    const dirWins = {};
+    winPicks.forEach(p => { const d = p.direction || p.side || 'unknown'; dirWins[d] = (dirWins[d] || 0) + 1; });
+    const dirSorted = Object.entries(dirWins).sort((a, b) => b[1] - a[1]);
+    if (dirSorted.length > 0) {
+      const dirTotal = activePicks.filter(p => (p.direction || p.side) === dirSorted[0][0]).length;
+      const dirPct = dirTotal > 0 ? ((dirSorted[0][1] / dirTotal) * 100).toFixed(0) : 0;
+      pills.push({ label: `${dirSorted[0][0].toUpperCase()} wins ${dirPct}%`, color: '#22c55e' });
+    }
+
+    // Best system
+    const sysWins = {};
+    winPicks.forEach(p => { const s = p.source_system || 'unknown'; sysWins[s] = (sysWins[s] || 0) + 1; });
+    const sysSorted = Object.entries(sysWins).sort((a, b) => b[1] - a[1]);
+    if (sysSorted.length > 0) {
+      pills.push({ label: `${sysSorted[0][0].replace(/_/g, ' ')} top system`, color: '#a78bfa' });
+    }
+
+    // Best leverage
+    const levWins = {};
+    winPicks.forEach(p => { const l = p.max_safe_leverage || p.leverage || '1x'; levWins[l] = (levWins[l] || 0) + 1; });
+    const levSorted = Object.entries(levWins).sort((a, b) => b[1] - a[1]);
+    if (levSorted.length > 0 && levSorted[0][0] !== '1x') {
+      pills.push({ label: `${levSorted[0][0]}x LEV best`, color: '#f59e0b' });
+    }
+
+    // Avg PnL of winners
+    if (winPicks.length > 0) {
+      const avgWinPnl = (winPicks.reduce((a, p) => a + (p.pnl_pct || 0), 0) / winPicks.length).toFixed(2);
+      pills.push({ label: `avg winner +${avgWinPnl}%`, color: '#22c55e' });
+    }
+
+    const pillsHtml = pills.slice(0, 5).map(p => `<span style="display:inline-block;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:600;background:${p.color}18;color:${p.color};border:1px solid ${p.color}44;margin:3px 4px;">${p.label}</span>`).join('');
+
+    whatWorksHtml = `<div style="background:rgba(34,197,94,0.06);border:1px solid rgba(34,197,94,0.2);border-radius:10px;padding:10px 16px;margin-bottom:14px;">
+      <div style="font-size:13px;font-weight:700;color:#22c55e;margin-bottom:6px;">What Works Right Now <span style="font-size:11px;font-weight:400;color:var(--text-dim)">(${winPicks.length}/${activePicks.length} in profit = ${winRate}%)</span></div>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:2px;">${pillsHtml}</div>
+    </div>`;
+  }
+
+  el('tab-active').innerHTML = regimeBanner + warningSection + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}${_tpHitBtn}${_resolvedNote}</h2>` + whatWorksHtml + picksTable(activePicks, activeCols);
   // Wire TP HIT toggle button
   const _tpBtn = document.getElementById('btn-tp-hit-toggle');
   if (_tpBtn) _tpBtn.addEventListener('click', () => { window._showTpHitPicks = !window._showTpHitPicks; renderSummary(); renderPicks(); });
@@ -5044,6 +5105,21 @@ el('btn-strong-picks').addEventListener('click', () => {
   if (profitCount === 0) {
     el('f-pnl').value = '';
   }
+  // Switch to Active Picks tab
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  document.querySelector('[data-tab="active"]').classList.add('active');
+  el('tab-active').classList.add('active');
+  renderPicks();
+});
+
+// ── Fresh Picks preset — picks < 1 hour old ──
+el('btn-fresh-picks').addEventListener('click', () => {
+  window._provenOnlyFilter = false;
+  ['f-pnl','f-conf','f-tp-rem','f-dir','f-asset','f-system','f-status','f-conflicts','f-timeframe'].forEach(id => el(id).value = '');
+  el('f-search').value = '';
+  el('f-age').value = '1';
+  el('f-sort').value = 'age_hours_asc';
   // Switch to Active Picks tab
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
@@ -7449,7 +7525,45 @@ function renderPerformance() {
     '<a href="trading_blueprint.html" target="_blank" style="display:inline-flex;align-items:center;gap:8px;padding:10px 20px;background:linear-gradient(135deg,#06b6d4,#a78bfa);color:#fff;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px;">' +
     '\ud83d\udcca Open Crypto Trading Blueprint</a>' +
     '<span style="color:var(--text-dim);font-size:12px;">Full system analysis for AI/human review — strategy breakdowns, BT vs FWD, simulated optimal portfolios, reviewer questions</span></div>';
-  el('tab-performance').innerHTML = blueprintBtn + s1Html + s2Html + s3Html + s4Html + s5Html + s6Html + s7Html;
+  const collapseAllBtn = `<div style="margin:0 0 12px;display:flex;gap:8px;">
+    <button id="btn-perf-collapse-all" style="background:var(--card);color:var(--cyan);border:1px solid var(--border);border-radius:6px;padding:5px 14px;font-size:12px;font-weight:600;cursor:pointer;">Collapse All</button>
+    <button id="btn-perf-expand-all" style="background:var(--card);color:var(--cyan);border:1px solid var(--border);border-radius:6px;padding:5px 14px;font-size:12px;font-weight:600;cursor:pointer;">Expand All</button>
+  </div>`;
+  el('tab-performance').innerHTML = blueprintBtn + collapseAllBtn + s1Html + s2Html + s3Html + s4Html + s5Html + s6Html + s7Html;
+
+  // ── Make perf-section headings collapsible ──
+  document.querySelectorAll('#tab-performance .perf-section > h3').forEach(h3 => {
+    h3.style.cursor = 'pointer';
+    h3.style.userSelect = 'none';
+    h3.setAttribute('data-expanded', 'true');
+    h3.innerHTML = `<span class="perf-chevron" style="display:inline-block;margin-right:6px;transition:transform 0.2s;font-size:12px;">&#x25BC;</span>` + h3.innerHTML;
+    h3.addEventListener('click', function() {
+      const content = this.nextElementSibling;
+      const isExpanded = this.getAttribute('data-expanded') === 'true';
+      // Toggle all siblings after the h3 within the perf-section
+      let sibling = this.nextElementSibling;
+      while (sibling) {
+        sibling.style.display = isExpanded ? 'none' : '';
+        sibling = sibling.nextElementSibling;
+      }
+      this.setAttribute('data-expanded', isExpanded ? 'false' : 'true');
+      this.querySelector('.perf-chevron').style.transform = isExpanded ? 'rotate(-90deg)' : '';
+    });
+  });
+
+  // Collapse All / Expand All buttons
+  const btnCollapseAll = document.getElementById('btn-perf-collapse-all');
+  const btnExpandAll = document.getElementById('btn-perf-expand-all');
+  if (btnCollapseAll) btnCollapseAll.addEventListener('click', () => {
+    document.querySelectorAll('#tab-performance .perf-section > h3').forEach(h3 => {
+      if (h3.getAttribute('data-expanded') === 'true') h3.click();
+    });
+  });
+  if (btnExpandAll) btnExpandAll.addEventListener('click', () => {
+    document.querySelectorAll('#tab-performance .perf-section > h3').forEach(h3 => {
+      if (h3.getAttribute('data-expanded') === 'false') h3.click();
+    });
+  });
 
   // ── Wire up Super Parameter Analysis ──
   function renderParamAnalysis(filteredClosed) {
@@ -8827,6 +8941,23 @@ function exportTableToExcel(tableEl, filename) {
 }
 
 // Add export buttons + sortable headers + column filters to all major tables
+// Tooltip overflow fix: prevent tooltips from going off-screen
+document.addEventListener('mouseover', function(e) {
+    const wrap = e.target.closest('.matrix-cell-wrap');
+    if (!wrap) return;
+    const tip = wrap.querySelector('.matrix-tooltip');
+    if (!tip) return;
+    tip.classList.remove('tip-right', 'tip-left');
+    requestAnimationFrame(function() {
+        const rect = tip.getBoundingClientRect();
+        if (rect.right > window.innerWidth - 10) {
+            tip.classList.add('tip-right');
+        } else if (rect.left < 10) {
+            tip.classList.add('tip-left');
+        }
+    });
+}, true);
+
 document.addEventListener('DOMContentLoaded', function() {
     document.querySelectorAll('table').forEach((table, idx) => {
         if (table.querySelectorAll('tr').length < 3) return;

@@ -68,6 +68,38 @@ except ImportError:
     _HAS_UNIVERSE_MGR = False
 
 # ---------------------------------------------------------------------------
+# Data source integrations (all optional, fail-safe)
+# ---------------------------------------------------------------------------
+
+# CoinMetrics: MVRV, NVT, active addresses (free API, no key)
+try:
+    from coinmetrics_signal import get_onchain_features
+    _HAS_COINMETRICS = True
+except ImportError:
+    _HAS_COINMETRICS = False
+
+# Mempool.space: BTC mempool congestion & fee pressure
+try:
+    from mempool_signal import get_mempool_features
+    _HAS_MEMPOOL = True
+except ImportError:
+    _HAS_MEMPOOL = False
+
+# Market modifiers: BTC dominance, treasury boost, supply change
+try:
+    from market_modifiers import apply_all_modifiers
+    _HAS_MARKET_MODIFIERS = True
+except ImportError:
+    _HAS_MARKET_MODIFIERS = False
+
+# Missed opportunity analyzer: add symbols we keep missing
+try:
+    from missed_opportunity_analyzer import get_universe_additions
+    _HAS_MISSED_OPP = True
+except ImportError:
+    _HAS_MISSED_OPP = False
+
+# ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
 PREMIUM_SIGNALS_PATH = DATA_DIR / "premium_signals.json"
@@ -96,6 +128,16 @@ TIER_HIGH_RR = 2.0
 TIER_MED_CONF = 0.55
 TIER_MED_RR = 1.5
 
+# ---------------------------------------------------------------------------
+# Optimal entry override (from data/optimal_entry_analysis.json rank 3)
+# BUY_ONLY + TP 3% + SL 2% => 56.25% WR, PF 2.989 on 48 trades
+# Set ALPHA_OPTIMAL_ENTRY=1 env var to activate (does NOT change defaults yet)
+# ---------------------------------------------------------------------------
+OPTIMAL_ENTRY_ENABLED = os.environ.get("ALPHA_OPTIMAL_ENTRY", "0") == "1"
+OPTIMAL_ENTRY_TP_PCT = 0.03   # 3%
+OPTIMAL_ENTRY_SL_PCT = 0.02   # 2%
+OPTIMAL_ENTRY_BUY_ONLY = True  # filter to BUY/LONG only
+
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -106,6 +148,152 @@ def _now_iso() -> str:
 # ---------------------------------------------------------------------------
 
 _COINGECKO_ID_RE = re.compile(r'^([A-Z]+)\d{4,}-(.+)$')
+
+# Known bad/non-Binance symbols (Hyperliquid-specific naming, delisted, etc.)
+BAD_SYMBOLS = {
+    "kPEPEUSDT", "kBONKUSDT", "kSHIBUSDT", "kFLOKIUSDT", "kDOGEUSDT",
+    "0GUSDT", "2ZUSDT",
+    "STABLEUSDT", "USD1USDT", "UUSDT", "USDEUSDT", "XUSDUSDT",
+    "WLFIUSDT", "BEATUSDT", "VVVUSDT", "OPNUSDT", "BARDUSDT",
+    "XPLUSDT",
+}
+
+# TP cap: max allowed distance from entry (as a fraction)
+TP_CAP_CRYPTO = 0.12   # 12% max for crypto
+TP_CAP_FOREX = 0.010   # 1.0% max for forex
+
+# Stale pick threshold: picks open >48h with no price update are closed
+STALE_HOURS_THRESHOLD = 48
+
+
+def filter_bad_symbols(picks: list[dict]) -> list[dict]:
+    """Remove picks with known bad symbols or non-standard naming.
+
+    Rejects:
+      - Symbols in the BAD_SYMBOLS set
+      - Symbols starting with a lowercase letter (Hyperliquid 'k' prefix tokens)
+      - Symbols starting with a digit followed by non-digit (e.g. '2ZUSDT')
+        Exception: '1000' prefix is valid Binance naming (e.g. 1000PEPEUSDT)
+    """
+    clean = []
+    removed = 0
+    for pick in picks:
+        sym = pick.get("symbol", "")
+        reject_reason = None
+
+        if sym in BAD_SYMBOLS:
+            reject_reason = f"in BAD_SYMBOLS blocklist"
+        elif sym and sym[0].islower():
+            reject_reason = f"starts with lowercase '{sym[0]}' (non-Binance)"
+        elif sym and sym[0].isdigit() and not sym.startswith("1000"):
+            reject_reason = f"starts with digit '{sym[0]}' (non-standard)"
+
+        if reject_reason:
+            print(f"  [BAD_SYMBOL] Removing {sym} ({pick.get('strategy', '')}): {reject_reason}")
+            removed += 1
+        else:
+            clean.append(pick)
+
+    if removed:
+        print(f"  [BAD_SYMBOL] Removed {removed} picks with invalid symbols")
+    return clean
+
+
+def close_stale_picks(picks: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Close picks that have been open >48h with ZERO price updates.
+
+    A pick is considered stale if:
+      - last_checked is None/null (never validated against live price)
+      - current_price is None/null or equals entry_price (never updated)
+      - entry_date is >48h ago
+
+    Returns (active, closed_as_stale) tuple.
+    """
+    now = datetime.now(timezone.utc)
+    still_active = []
+    closed_stale = []
+
+    for pick in picks:
+        last_checked = pick.get("last_checked")
+        current_price = pick.get("current_price")
+        entry_price = pick.get("entry_price")
+        entry_date_str = pick.get("entry_date") or pick.get("timestamp") or ""
+
+        # Parse entry date
+        entry_dt = None
+        if entry_date_str:
+            try:
+                if "T" in entry_date_str:
+                    entry_dt = datetime.fromisoformat(entry_date_str.replace("Z", "+00:00"))
+                else:
+                    entry_dt = datetime.strptime(entry_date_str, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+            except Exception:
+                pass
+
+        # Check if stale: no price updates AND old enough
+        is_never_checked = last_checked is None
+        is_price_unchanged = current_price is None or current_price == entry_price
+        is_old_enough = entry_dt and (now - entry_dt).total_seconds() > STALE_HOURS_THRESHOLD * 3600
+
+        if is_never_checked and is_price_unchanged and is_old_enough:
+            pick["exit_reason"] = "STALE_NO_DATA"
+            pick["exit_date"] = now.isoformat()
+            pick["status"] = "CLOSED"
+            pick["pnl_pct"] = 0.0
+            pick["pnl_dollar"] = 0.0
+            closed_stale.append(pick)
+            print(f"  [STALE] Closing {pick.get('symbol')} ({pick.get('strategy', '')}): "
+                  f"open since {entry_date_str}, never price-checked")
+        else:
+            still_active.append(pick)
+
+    if closed_stale:
+        print(f"  [STALE] Closed {len(closed_stale)} stale picks (>{STALE_HOURS_THRESHOLD}h, no price data)")
+    return still_active, closed_stale
+
+
+def cap_tp_targets(picks: list[dict]) -> list[dict]:
+    """Clamp TP targets to max allowed distance from entry.
+
+    Crypto: max 12% from entry
+    Forex:  max 1.0% from entry
+    """
+    capped = 0
+    for pick in picks:
+        entry = pick.get("entry_price") or 0
+        tp = pick.get("take_profit") or 0
+        if entry <= 0 or tp <= 0:
+            continue
+
+        category = (pick.get("category") or "crypto").lower()
+        if category in ("forex",):
+            max_dist = TP_CAP_FOREX
+        else:
+            max_dist = TP_CAP_CRYPTO
+
+        direction = (pick.get("signal_type") or pick.get("direction") or "BUY").upper()
+        is_short = direction in ("SELL", "SHORT")
+
+        if is_short:
+            tp_dist = (entry - tp) / entry
+            if tp_dist > max_dist:
+                old_tp = tp
+                pick["take_profit"] = round(entry * (1 - max_dist), 8)
+                capped += 1
+                print(f"  [TP_CAP] {pick.get('symbol')} SHORT: TP {old_tp:.8f} -> "
+                      f"{pick['take_profit']:.8f} (capped from {tp_dist*100:.1f}% to {max_dist*100:.1f}%)")
+        else:
+            tp_dist = (tp - entry) / entry
+            if tp_dist > max_dist:
+                old_tp = tp
+                pick["take_profit"] = round(entry * (1 + max_dist), 8)
+                capped += 1
+                print(f"  [TP_CAP] {pick.get('symbol')} LONG: TP {old_tp:.8f} -> "
+                      f"{pick['take_profit']:.8f} (capped from {tp_dist*100:.1f}% to {max_dist*100:.1f}%)")
+
+    if capped:
+        print(f"  [TP_CAP] Capped {capped} picks to max TP distance")
+    return picks
 
 
 def sanitize_symbols(picks: list[dict]) -> list[dict]:
@@ -1258,6 +1446,28 @@ def main():
         except Exception as e:
             print(f"  [UNIVERSE] Skipped: {e}")
 
+    # 0b. Add missed-opportunity symbols to scan universe
+    if _HAS_MISSED_OPP:
+        try:
+            extra_symbols = get_universe_additions()
+            if extra_symbols:
+                import config as _cfg
+                current_syms = getattr(_cfg, "CRYPTO_SYMBOLS", {})
+                added_count = 0
+                for sym in extra_symbols:
+                    if sym not in current_syms:
+                        # Add with minimal metadata so strategies can scan it
+                        current_syms[sym] = {"binance": sym, "source": "missed_opp"}
+                        added_count += 1
+                if added_count:
+                    _cfg.CRYPTO_SYMBOLS = current_syms
+                    print(f"  [MISSED-OPP] Added {added_count} symbols from analyzer: "
+                          f"{', '.join(extra_symbols[:5])}{'...' if len(extra_symbols) > 5 else ''}")
+            else:
+                print("  [MISSED-OPP] No new symbols to add")
+        except Exception as e:
+            print(f"  [MISSED-OPP] Skipped: {e}")
+
     # 1. Market context
     market_ctx = fetch_market_context()
 
@@ -1272,8 +1482,27 @@ def main():
 
     # 3b. Data quality fixes
     active = sanitize_symbols(active)
+    active = filter_bad_symbols(active)
     active = backfill_direction_and_timestamp(active)
     active = deduplicate_picks(active)
+
+    # 3c. Close stale picks (open >48h with no price updates)
+    active, stale_closed = close_stale_picks(active)
+    if stale_closed:
+        # Append stale-closed picks to closed_picks.json
+        try:
+            closed_path = DATA_DIR / "closed_picks.json"
+            existing_closed = []
+            if closed_path.exists():
+                with open(closed_path) as f:
+                    existing_closed = json.load(f)
+            existing_closed.extend(stale_closed)
+            with open(closed_path, "w") as f:
+                json.dump(_sanitize_for_json(existing_closed), f, indent=2)
+            print(f"  [STALE] Appended {len(stale_closed)} stale picks to closed_picks.json")
+            closed.extend(stale_closed)
+        except Exception as e:
+            print(f"  [STALE] Could not persist stale closures: {e}")
 
     # 4. Enrich with live Binance prices
     active = enrich_picks(active)
@@ -1321,6 +1550,94 @@ def main():
     if removed:
         print(f"  [FILTER] Removed {removed} picks with invalid prices")
     active = valid_picks
+
+    # 4d. Cap TP targets (ML sometimes sets unrealistic 31% targets)
+    active = cap_tp_targets(active)
+
+    # 4e. CoinMetrics on-chain enrichment (MVRV, NVT, active addresses)
+    if _HAS_COINMETRICS:
+        try:
+            enriched_cm = 0
+            for sig in active:
+                sym = sig.get("symbol", "")
+                # CoinMetrics only covers major chains -- skip forex/stocks
+                cat = (sig.get("category") or "crypto").lower()
+                if cat not in ("crypto",):
+                    continue
+                try:
+                    features = get_onchain_features(sym)
+                    if features:
+                        sig.setdefault("onchain", {}).update(features)
+                        enriched_cm += 1
+                except Exception:
+                    pass
+            print(f"  [COINMETRICS] Enriched {enriched_cm}/{len(active)} picks with on-chain data")
+        except Exception as e:
+            print(f"  [WARN] CoinMetrics enrichment failed: {e}")
+
+    # 4f-pre. Mempool.space BTC congestion enrichment
+    if _HAS_MEMPOOL:
+        try:
+            mempool_data = get_mempool_features()
+            if mempool_data:
+                for sig in active:
+                    # Attach mempool context to BTC picks (congestion affects all crypto indirectly)
+                    cat = (sig.get("category") or "crypto").lower()
+                    if cat == "crypto":
+                        sig.setdefault("mempool", {}).update(mempool_data)
+                print(f"  [MEMPOOL] Attached mempool data to crypto picks "
+                      f"(fee={mempool_data.get('mempool_fee_fastest', '?')} sat/vB, "
+                      f"{mempool_data.get('mempool_mb', '?')} MB)")
+            else:
+                print(f"  [MEMPOOL] No data returned")
+        except Exception as e:
+            print(f"  [WARN] Mempool enrichment failed: {e}")
+
+    # 4g. Market modifiers (BTC dominance, treasury boost, supply change)
+    if _HAS_MARKET_MODIFIERS:
+        try:
+            modified_count = 0
+            for sig in active:
+                old_conf = sig.get("confidence", 0.5)
+                apply_all_modifiers(sig)
+                if sig.get("confidence", old_conf) != old_conf:
+                    modified_count += 1
+            print(f"  [MARKET_MOD] Applied modifiers to {modified_count}/{len(active)} picks")
+        except Exception as e:
+            print(f"  [WARN] Market modifiers failed: {e}")
+
+    # 4h. Optimal entry override (env ALPHA_OPTIMAL_ENTRY=1 to activate)
+    if OPTIMAL_ENTRY_ENABLED:
+        try:
+            opt_filtered = 0
+            opt_adjusted = 0
+            filtered_active = []
+            for sig in active:
+                direction = (sig.get("signal_type") or sig.get("direction") or "BUY").upper()
+                # BUY_ONLY filter: drop SHORT/SELL picks
+                if OPTIMAL_ENTRY_BUY_ONLY and direction in ("SELL", "SHORT"):
+                    opt_filtered += 1
+                    continue
+                # Override TP/SL to optimal percentages
+                entry = sig.get("entry_price", 0) or 0
+                if entry > 0:
+                    if direction in ("BUY", "LONG"):
+                        sig["take_profit"] = round(entry * (1 + OPTIMAL_ENTRY_TP_PCT), 8)
+                        sig["stop_loss"] = round(entry * (1 - OPTIMAL_ENTRY_SL_PCT), 8)
+                    else:
+                        sig["take_profit"] = round(entry * (1 - OPTIMAL_ENTRY_TP_PCT), 8)
+                        sig["stop_loss"] = round(entry * (1 + OPTIMAL_ENTRY_SL_PCT), 8)
+                    # Recalculate R:R
+                    tp_dist = abs(sig["take_profit"] - entry)
+                    sl_dist = abs(sig["stop_loss"] - entry)
+                    sig["risk_reward"] = round(tp_dist / sl_dist, 2) if sl_dist > 0 else 1.5
+                    opt_adjusted += 1
+                filtered_active.append(sig)
+            active = filtered_active
+            print(f"  [OPTIMAL_ENTRY] Active: TP={OPTIMAL_ENTRY_TP_PCT*100:.0f}% SL={OPTIMAL_ENTRY_SL_PCT*100:.0f}% "
+                  f"BUY_ONLY={OPTIMAL_ENTRY_BUY_ONLY} -- adjusted {opt_adjusted}, filtered {opt_filtered} shorts")
+        except Exception as e:
+            print(f"  [WARN] Optimal entry override failed: {e}")
 
     # 5. Assign confidence tiers
     active = assign_tiers(active)

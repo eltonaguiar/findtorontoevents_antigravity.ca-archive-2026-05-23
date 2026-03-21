@@ -500,6 +500,43 @@ def main():
         save_consolidated_picks([])
         return []
 
+    # --- Fix 0: Propagate HFT flag from qualified_traders.json ---
+    # Read median_hold_hours from trader profiles and tag picks so HFT filter can detect them
+    try:
+        qt_path = DATA_DIR / "qualified_traders.json"
+        if qt_path.exists():
+            with open(qt_path, encoding="utf-8") as _qf:
+                qt_data = json.load(_qf)
+            qt_traders = qt_data.get("traders", []) if isinstance(qt_data, dict) else qt_data
+            # Build lookup: address/label -> median_hold_hours
+            hold_hours_map = {}
+            for t in qt_traders:
+                addr = t.get("address", "")
+                label = t.get("label", "")
+                mhh = t.get("median_hold_hours")
+                if mhh is not None:
+                    if addr:
+                        hold_hours_map[addr.lower()] = float(mhh)
+                    if label:
+                        hold_hours_map[label.lower()] = float(mhh)
+            # Tag picks with avg_hold_hours from their trader
+            tagged_hft = 0
+            for pick in all_picks:
+                if not isinstance(pick, dict):
+                    continue
+                if pick.get("avg_hold_hours") is not None or pick.get("trader_avg_hold_hours") is not None:
+                    continue  # Already has hold data
+                trader_addr = (pick.get("trader_address", "") or "").lower()
+                trader_name = (pick.get("trader_name", "") or "").lower()
+                mhh = hold_hours_map.get(trader_addr) or hold_hours_map.get(trader_name)
+                if mhh is not None and mhh < 1.0:
+                    pick["avg_hold_hours"] = mhh
+                    tagged_hft += 1
+            if tagged_hft:
+                print(f"  [HFT-TAG] Tagged {tagged_hft} picks with avg_hold_hours from qualified_traders.json")
+    except Exception as _qt_err:
+        print(f"  [WARN] Could not load qualified_traders.json for HFT tagging: {_qt_err}")
+
     # --- Fix 1: Filter out HFT traders from directional cloning ---
     print(f"\n--- HFT Filter ---")
     pre_hft = len(all_picks)
@@ -575,6 +612,24 @@ def main():
                 pick["ml_score"] = pick["confidence"]
                 pick["_conf_reason"] = "no per-symbol history, capped at 0.70"
                 rescored += 1
+    # Safety net: if confidence is still > 0.90 after all scoring checks,
+    # force it down to 0.70 — no copy trader pick should bypass with inflated 0.95
+    safety_capped = 0
+    for pick in all_picks:
+        if not isinstance(pick, dict):
+            continue
+        source = pick.get("source_system", "")
+        if "copy_trader" not in source and "clone_" not in pick.get("strategy", ""):
+            continue
+        if pick.get("confidence", 0) > 0.90:
+            pick["confidence"] = 0.70
+            pick["ml_score"] = 0.70
+            pick["_conf_reason"] = pick.get("_conf_reason", "") + " | safety-net capped from >0.90 to 0.70"
+            safety_capped += 1
+    if safety_capped:
+        rescored += safety_capped
+        print(f"  Safety net: capped {safety_capped} copy trader picks from >0.90 to 0.70")
+
     if rescored:
         print(f"  Re-scored {rescored} copy trader picks based on per-symbol performance")
     else:
@@ -661,6 +716,16 @@ def main():
         our_entry = p.get("entry_price", 0)
         trader_entry = p.get("trader_entry_price", p.get("original_entry_price",
                         p.get("original_trader_entry", None)))
+
+        # Handle position_is_stale boolean flag
+        if p.get("position_is_stale", False):
+            trader_entry_stale = p.get("trader_entry_price", p.get("original_trader_entry", 0))
+            our_entry_stale = p.get("entry_price", 0)
+            if trader_entry_stale and our_entry_stale and abs(our_entry_stale - trader_entry_stale) / max(trader_entry_stale, 0.0001) > 0.10:
+                print(f"  Stale+drifted rejected: {p.get('symbol','')} flagged stale, "
+                      f"entry ${our_entry_stale:.4f} vs trader ${trader_entry_stale:.4f} "
+                      f"(drift {abs(our_entry_stale - trader_entry_stale) / max(trader_entry_stale, 0.0001) * 100:.1f}%)")
+                continue
 
         if our_entry and trader_entry and trader_entry > 0:
             diff_pct = abs(our_entry - trader_entry) / trader_entry * 100
@@ -837,6 +902,41 @@ def main():
                         and "copy_okx_" not in p.get("strategy", "")
                         and "clone_" not in p.get("strategy", "")]
             ae_picks.extend(ct_all)
+
+            # Post-merge conflict resolution: resolve LONG vs SHORT on same symbol
+            seen_symbols = {}
+            final_merged = []
+            merge_conflicts = 0
+            for pick in ae_picks:
+                if not isinstance(pick, dict):
+                    continue
+                key = pick.get("symbol", "")
+                if not key:
+                    final_merged.append(pick)
+                    continue
+                if key in seen_symbols:
+                    existing = seen_symbols[key]
+                    existing_dir = str(existing.get("direction", existing.get("signal_type", "LONG"))).upper()
+                    pick_dir = str(pick.get("direction", pick.get("signal_type", "LONG"))).upper()
+                    # Normalize directions
+                    existing_dir = "SHORT" if existing_dir in ("SHORT", "SELL") else "LONG"
+                    pick_dir = "SHORT" if pick_dir in ("SHORT", "SELL") else "LONG"
+                    if existing_dir != pick_dir:
+                        # Conflict! Keep higher confidence
+                        if pick.get("confidence", 0) > existing.get("confidence", 0):
+                            final_merged = [p for p in final_merged if p.get("symbol") != key]
+                            final_merged.append(pick)
+                            seen_symbols[key] = pick
+                        merge_conflicts += 1
+                        continue
+                    # Same direction, same symbol — keep existing (first wins)
+                    continue
+                seen_symbols[key] = pick
+                final_merged.append(pick)
+            ae_picks = final_merged
+            if merge_conflicts:
+                print(f"  [MERGE-CONFLICT] Resolved {merge_conflicts} LONG/SHORT conflicts after merge")
+
             with open(ae_file, "w", encoding="utf-8") as f:
                 json.dump(ae_picks, f, indent=2)
             print(f"  [MERGE] {len(ct_all)} copy trader picks merged into alpha engine ({len(ae_picks)} total)")
