@@ -571,18 +571,6 @@ a:hover { text-decoration: underline; }
   <span id="data-age-indicator" style="font-size:10px;color:var(--text-dim);margin-left:6px;"></span>
 </div>
 
-<!-- Cross-System Agreement Matrix -->
-<div id="agreement-matrix" style="margin-bottom:16px;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:16px;display:none;">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;cursor:pointer;" onclick="document.getElementById('matrix-body').style.display=document.getElementById('matrix-body').style.display==='none'?'block':'none';this.querySelector('.collapse-icon').textContent=document.getElementById('matrix-body').style.display==='none'?'\u25B6':'\u25BC';">
-    <h2 style="font-size:16px;font-weight:700;letter-spacing:0.5px;"><span class="collapse-icon" style="font-size:12px;margin-right:6px;">&#x25BC;</span>Cross-System Agreement Matrix</h2>
-    <div style="display:flex;align-items:center;gap:8px;">
-      <span id="matrix-dedup-info" style="font-size:10px;color:var(--yellow);"></span>
-      <span id="matrix-timestamp" style="font-size:11px;color:var(--text-dim);"></span>
-    </div>
-  </div>
-  <div id="matrix-body" style="overflow-x:auto;overflow-y:visible;position:relative;"></div>
-</div>
-
 <div class="tab-bar" id="tab-bar">
   <button class="tab-btn active" data-tab="overview">Overview</button>
   <button class="tab-btn tab-btn-active-gold" data-tab="active" id="btn-jump-active" title="View Active Picks — your live positions">&#x2B50; Active Picks</button>
@@ -607,6 +595,18 @@ a:hover { text-decoration: underline; }
   <button class="tab-btn" data-tab="aibattle" style="color:#f59e0b;background:linear-gradient(135deg,rgba(245,158,11,0.18),rgba(239,68,68,0.08));border:1px solid rgba(245,158,11,0.4);border-radius:6px;font-weight:700">4-AI Battle</button>
 </div>
 
+
+<!-- Cross-System Agreement Matrix (moved below tabs) -->
+<div id="agreement-matrix" style="margin-bottom:16px;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:16px;display:none;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;cursor:pointer;" onclick="document.getElementById('matrix-body').style.display=document.getElementById('matrix-body').style.display==='none'?'block':'none';this.querySelector('.collapse-icon').textContent=document.getElementById('matrix-body').style.display==='none'?'\u25B6':'\u25BC';">
+    <h2 style="font-size:16px;font-weight:700;letter-spacing:0.5px;"><span class="collapse-icon" style="font-size:12px;margin-right:6px;">&#x25B6;</span>Cross-System Agreement Matrix</h2>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <span id="matrix-dedup-info" style="font-size:10px;color:var(--yellow);"></span>
+      <span id="matrix-timestamp" style="font-size:11px;color:var(--text-dim);"></span>
+    </div>
+  </div>
+  <div id="matrix-body" style="overflow-x:auto;overflow-y:visible;position:relative;display:none;"></div>
+</div>
 
 <!-- Strategy History Modal -->
 <div id="strat-history-modal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);z-index:9999;overflow:auto">
