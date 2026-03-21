@@ -3108,23 +3108,20 @@ async function refreshCTLivePrices() {
   const symbols = [...new Set([...priceEls].map(el => el.dataset.symbol).filter(Boolean))];
   if (!symbols.length) return;
   try {
-    // Try batch API first (api.binance.com supports CORS)
-    const syms = symbols.map(s => `"${s}"`).join(',');
+    // Fetch ALL Binance prices (no symbols param — avoids CORS block)
     let priceMap = {};
+    const symbolSet = new Set(symbols);
     try {
-      const r = await fetch(`https://api.binance.com/api/v3/ticker/price?symbols=[${syms}]`);
+      const r = await fetch('https://api.binance.com/api/v3/ticker/price');
       if (r.ok) {
         const data = await r.json();
-        for (const t of data) priceMap[t.symbol] = parseFloat(t.price);
+        for (const t of data) { if (symbolSet.has(t.symbol)) priceMap[t.symbol] = parseFloat(t.price); }
       }
     } catch(e) {
-      // Fallback: individual requests
-      for (const sym of symbols.slice(0, 10)) {
-        try {
-          const r2 = await fetch(`https://api.binance.com/api/v3/ticker/price?symbol=${sym}`);
-          if (r2.ok) { const d = await r2.json(); priceMap[d.symbol] = parseFloat(d.price); }
-        } catch(e2) {}
-      }
+      try {
+        const r2 = await fetch('https://api1.binance.com/api/v3/ticker/price');
+        if (r2.ok) { const data = await r2.json(); for (const t of data) { if (symbolSet.has(t.symbol)) priceMap[t.symbol] = parseFloat(t.price); } }
+      } catch(e2) {}
     }
     for (const el of priceEls) {
       const sym = el.dataset.symbol;
