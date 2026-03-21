@@ -1,0 +1,218 @@
+{
+  "timestamp": "2026-03-21T19:37:37.731821+00:00",
+  "total_observations": 72,
+  "indicators": {
+    "rsi_14": {
+      "correlation": 0.204,
+      "above_median_pnl": -0.0364,
+      "below_median_pnl": -1.8263,
+      "median_value": 48.459,
+      "sample_count": 72,
+      "signal_strength": "MODERATE"
+    },
+    "rsi_2": {
+      "correlation": 0.2202,
+      "above_median_pnl": -0.111,
+      "below_median_pnl": -1.7516,
+      "median_value": 47.8602,
+      "sample_count": 72,
+      "signal_strength": "MODERATE"
+    },
+    "macd_histogram": {
+      "correlation": 0.1308,
+      "above_median_pnl": -1.2764,
+      "below_median_pnl": -0.5457,
+      "median_value": -0.0,
+      "sample_count": 72,
+      "signal_strength": "WEAK"
+    },
+    "bollinger_pct_b": {
+      "correlation": 0.1567,
+      "above_median_pnl": -1.6585,
+      "below_median_pnl": -0.1186,
+      "median_value": 0.3558,
+      "sample_count": 72,
+      "signal_strength": "MODERATE"
+    },
+    "volume_ratio": {
+      "correlation": 0.0947,
+      "above_median_pnl": -0.1592,
+      "below_median_pnl": -1.7035,
+      "median_value": 0.2771,
+      "sample_count": 72,
+      "signal_strength": "WEAK"
+    },
+    "atr_pct": {
+      "correlation": -0.0809,
+      "above_median_pnl": -1.6418,
+      "below_median_pnl": -0.2209,
+      "median_value": 0.6115,
+      "sample_count": 72,
+      "signal_strength": "WEAK (inverse)"
+    },
+    "ema_alignment": {
+      "correlation": 0.1178,
+      "above_median_pnl": -0.9313,
+      "below_median_pnl": 0.0,
+      "median_value": 0.0,
+      "sample_count": 72,
+      "signal_strength": "WEAK"
+    },
+    "stoch_k": {
+      "correlation": 0.2315,
+      "above_median_pnl": 0.0105,
+      "below_median_pnl": -1.8732,
+      "median_value": 34.8066,
+      "sample_count": 72,
+      "signal_strength": "MODERATE"
+    },
+    "stoch_d": {
+      "correlation": 0.2122,
+      "above_median_pnl": -1.7048,
+      "below_median_pnl": -0.1579,
+      "median_value": 33.2018,
+      "sample_count": 72,
+      "signal_strength": "MODERATE"
+    },
+    "obv_trend": {
+      "correlation": -0.0291,
+      "above_median_pnl": -1.4495,
+      "below_median_pnl": -0.4131,
+      "median_value": -0.0496,
+      "sample_count": 72,
+      "signal_strength": "NONE (inverse)"
+    },
+    "adx": {
+      "correlation": -0.0746,
+      "above_median_pnl": -1.9829,
+      "below_median_pnl": 0.1202,
+      "median_value": 15.0963,
+      "sample_count": 72,
+      "signal_strength": "WEAK (inverse)"
+    },
+    "vwap_deviation_pct": {
+      "correlation": 0.2296,
+      "above_median_pnl": -0.0006,
+      "below_median_pnl": -1.862,
+      "median_value": -4.0024,
+      "sample_count": 72,
+      "signal_strength": "MODERATE"
+    },
+    "consecutive_candles": {
+      "correlation": 0.3526,
+      "above_median_pnl": 0.2767,
+      "below_median_pnl": -2.4414,
+      "median_value": 1.0,
+      "sample_count": 72,
+      "signal_strength": "STRONG"
+    },
+    "dist_from_200sma_pct": {
+      "correlation": 0.1511,
+      "above_median_pnl": -0.1739,
+      "below_median_pnl": -1.6888,
+      "median_value": -2.4439,
+      "sample_count": 72,
+      "signal_strength": "MODERATE"
+    }
+  },
+  "best_combinations": [
+    {
+      "indicators": [
+        "stoch_k",
+        "stoch_d"
+      ],
+      "spread": 15.6356,
+      "best_quadrant": "HH",
+      "best_quadrant_avg_pnl": 0.0325,
+      "worst_quadrant": "LH",
+      "worst_quadrant_avg_pnl": -15.6031,
+      "sample_count": 72
+    },
+    {
+      "indicators": [
+        "rsi_14",
+        "bollinger_pct_b"
+      ],
+      "spread": 12.369,
+      "best_quadrant": "HH",
+      "best_quadrant_avg_pnl": -0.031,
+      "worst_quadrant": "LH",
+      "worst_quadrant_avg_pnl": -12.4,
+      "sample_count": 72
+    },
+    {
+      "indicators": [
+        "bollinger_pct_b",
+        "stoch_k"
+      ],
+      "spread": 9.3831,
+      "best_quadrant": "HH",
+      "best_quadrant_avg_pnl": 0.0699,
+      "worst_quadrant": "HL",
+      "worst_quadrant_avg_pnl": -9.3132,
+      "sample_count": 72
+    }
+  ],
+  "recommendations": [
+    {
+      "indicator": "consecutive_candles",
+      "action": "boost",
+      "condition": "consecutive_candles >= 1.0",
+      "threshold": 1.0,
+      "correlation": 0.3526,
+      "confidence": "high",
+      "rationale": "Picks with consecutive_candles above median (1.0) average 0.28% PnL vs -2.44% below",
+      "sample_count": 72
+    },
+    {
+      "indicator": "stoch_k",
+      "action": "boost",
+      "condition": "stoch_k >= 34.81",
+      "threshold": 34.8066,
+      "correlation": 0.2315,
+      "confidence": "medium",
+      "rationale": "Picks with stoch_k above median (34.81) average 0.01% PnL vs -1.87% below",
+      "sample_count": 72
+    },
+    {
+      "indicator": "vwap_deviation_pct",
+      "action": "boost",
+      "condition": "vwap_deviation_pct >= -4.0",
+      "threshold": -4.0024,
+      "correlation": 0.2296,
+      "confidence": "medium",
+      "rationale": "Picks with vwap_deviation_pct above median (-4.0) average -0.0% PnL vs -1.86% below",
+      "sample_count": 72
+    },
+    {
+      "indicator": "rsi_2",
+      "action": "boost",
+      "condition": "rsi_2 >= 47.86",
+      "threshold": 47.8602,
+      "correlation": 0.2202,
+      "confidence": "medium",
+      "rationale": "Picks with rsi_2 above median (47.86) average -0.11% PnL vs -1.75% below",
+      "sample_count": 72
+    },
+    {
+      "indicator": "rsi_14",
+      "action": "boost",
+      "condition": "rsi_14 >= 48.46",
+      "threshold": 48.459,
+      "correlation": 0.204,
+      "confidence": "medium",
+      "rationale": "Picks with rsi_14 above median (48.46) average -0.04% PnL vs -1.83% below",
+      "sample_count": 72
+    },
+    {
+      "indicator": "dist_from_200sma_pct",
+      "action": "boost",
+      "condition": "dist_from_200sma_pct >= -2.44",
+      "threshold": -2.4439,
+      "correlation": 0.1511,
+      "confidence": "medium",
+      "rationale": "Picks with dist_from_200sma_pct above median (-2.44) average -0.17% PnL vs -1.69% below",
+      "sample_count": 72
+    }
+  ]
+}
