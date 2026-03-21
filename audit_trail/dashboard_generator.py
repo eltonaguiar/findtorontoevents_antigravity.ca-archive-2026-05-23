@@ -3939,18 +3939,26 @@ def generate():
         mercury_net_sharpe_annual = None
 
     # ── Sortino Ratio ──
-    # (mean_daily_return - risk_free) / downside_deviation, annualized * sqrt(252)
+    # Per-TRADE Sortino (more accurate than daily aggregation which distorts with 500+ trades/day)
+    # Sortino = mean_return / downside_deviation
     sortino_ratio = None
     sortino_ratio_annual = None
-    if len(daily_pnl) >= 2:
-        daily_vals_s = [v for _, v in sorted(daily_pnl.items())]
-        mean_daily_s = sum(daily_vals_s) / len(daily_vals_s)
-        risk_free_daily = 0.0001  # ~3.65% annual / 252 days, in pct terms ~0.01%
-        downside_sq = [min(0, r - risk_free_daily) ** 2 for r in daily_vals_s]
+    trade_pnls = [float(p.get("pnl_pct", 0) or 0) for p in resolved_closed if float(p.get("pnl_pct", 0) or 0) != 0]
+    if len(trade_pnls) >= 10:
+        mean_trade = sum(trade_pnls) / len(trade_pnls)
+        risk_free_per_trade = 0.0  # no risk-free per trade
+        downside_sq = [min(0, r - risk_free_per_trade) ** 2 for r in trade_pnls]
         downside_dev = math.sqrt(sum(downside_sq) / len(downside_sq)) if downside_sq else 0
         if downside_dev > 0:
-            sortino_ratio = round((mean_daily_s - risk_free_daily) / downside_dev, 4)
-            sortino_ratio_annual = round(sortino_ratio * math.sqrt(252), 2)
+            sortino_ratio = round((mean_trade - risk_free_per_trade) / downside_dev, 4)
+            # Annualize: estimate trades per year from data span
+            if len(daily_pnl) >= 2:
+                days_span = max(1, len(daily_pnl))
+                trades_per_day = len(trade_pnls) / days_span
+                trades_per_year = trades_per_day * 252
+                sortino_ratio_annual = round(sortino_ratio * math.sqrt(trades_per_year), 2)
+            else:
+                sortino_ratio_annual = round(sortino_ratio * math.sqrt(252), 2)
         else:
             sortino_ratio = 0.0
             sortino_ratio_annual = 0.0
