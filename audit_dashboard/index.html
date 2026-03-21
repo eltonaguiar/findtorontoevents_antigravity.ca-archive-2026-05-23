@@ -1972,7 +1972,7 @@ function renderSummary() {
       label: 'Regime WR',
       value: Object.entries(mRegimeWR).map(function(e) { return fmt(e[1].win_rate,1) + '%'; }).join(' / '),
       cls: '',
-      tip: 'Win rate by market regime. ' + regimeParts + '. Targets: lowADX >55%, highATR >50%, normal >50%.'
+      tip: 'Win rate by market regime: ' + regimeParts + '. RANGING = sideways/choppy (no clear trend). TRENDING = strong directional move. VOLATILE = large unpredictable swings.'
     });
   }
 
@@ -2550,6 +2550,32 @@ function picksTable(picks, cols) {
       if (c.key === 'bt_win_rate') return `<td class="num">${v != null ? fmt(v,1)+'%' : '—'}</td>`;
       if (c.key === 'bt_profit_factor') return `<td class="num">${v != null ? fmt(v,2) : '—'}</td>`;
       // Recent performance metrics for top 5‑10 picks
+      if (c.key === '_streak') {
+        // Build visual streak indicator from last 10 closed trades for this strategy
+        const strat = p.strategy || p.source_system || '';
+        const sym = p.symbol || '';
+        const dir = (p.direction||'').toUpperCase();
+        const allClosed = D.picks?.recent_closed || [];
+        // Find last 10 closed trades matching this strategy (or strategy+symbol)
+        const matching = allClosed.filter(cp => {
+          const cpStrat = cp.strategy || cp.source_system || '';
+          return cpStrat === strat;
+        }).slice(0, 10);
+        if (matching.length === 0) {
+          return '<td style="font-size:10px;color:var(--text-dim);white-space:nowrap;" title="No closed trade history for this strategy">—</td>';
+        }
+        const wins = matching.filter(cp => (cp.pnl_pct||0) > 0).length;
+        const wr = (wins / matching.length * 100).toFixed(0);
+        const blocks = matching.map(cp => {
+          const pnl = cp.pnl_pct || 0;
+          if (pnl > 0) return '<span style="display:inline-block;width:8px;height:12px;background:#22c55e;border-radius:2px;margin:0 1px;" title="WIN '+pnl.toFixed(2)+'%"></span>';
+          return '<span style="display:inline-block;width:8px;height:12px;background:#ef4444;border-radius:2px;margin:0 1px;" title="LOSS '+pnl.toFixed(2)+'%"></span>';
+        }).join('');
+        const wrColor = wins/matching.length >= 0.6 ? '#22c55e' : wins/matching.length >= 0.4 ? '#eab308' : '#ef4444';
+        const trustLabel = wins/matching.length >= 0.6 ? 'Trustworthy' : wins/matching.length >= 0.4 ? 'Mixed' : 'Unreliable';
+        const tip = `Last ${matching.length} trades: ${wins}W/${matching.length-wins}L = ${wr}% WR. ${trustLabel} strategy.`;
+        return `<td style="white-space:nowrap;cursor:help;" title="${tip}">${blocks} <span style="font-size:9px;color:${wrColor};font-weight:700;">${wr}%</span></td>`;
+      }
       if (c.key === 'recent_pnl') {
         const cls = v != null ? (v > 0 ? 'pnl-pos' : v < 0 ? 'pnl-neg' : '') : '';
         const strat = (p.strategy||'').replace(/'/g,'\\\'');
@@ -2710,6 +2736,7 @@ const allActiveCols = [
   {key:'_pos_status',label:'POS', default:true},
   {key:'bt_win_rate',label:'BT WR%', default:false},
   {key:'bt_profit_factor',label:'BT PF', default:false},
+  {key:'_streak',label:'Last 10', default:true},
   {key:'recent_pnl',label:'Recent PnL%', default:false},
   {key:'recent_max_dd',label:'Recent Max DD%', default:false},
   {key:'price_position',label:'Price Pos', default:true},
@@ -3833,7 +3860,9 @@ function renderPicks() {
     : _marketRegime === 'UNKNOWN'
     ? `Insufficient data — need ≥5 active LONG picks with non-zero PnL to detect regime. No scoring penalty applied.`
     : `LONGs performing well (median ${_displayPnl}%). Trending bullish.`;
-  const regimeBanner = `<div style="background:${regimeColor}15;border:1px solid ${regimeColor}55;border-radius:8px;padding:8px 14px;margin-bottom:12px;display:flex;align-items:center;gap:8px;font-size:13px"><span style="font-size:16px">${regimeIcon}</span><span style="color:${regimeColor};font-weight:600">Market Regime: ${_marketRegime}</span><span style="color:#9ca3af">— ${regimeTip}</span></div>`;
+  const _regimeUpdatedAt = D.generated_at ? new Date(D.generated_at).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) + ' EST' : '';
+  const _regimeTimestampHtml = _regimeUpdatedAt ? `<span style="color:#6b7280;font-size:11px;margin-left:auto;white-space:nowrap">Last updated: ${_regimeUpdatedAt} · Next: ~15 min</span>` : '';
+  const regimeBanner = `<div style="background:${regimeColor}15;border:1px solid ${regimeColor}55;border-radius:8px;padding:8px 14px;margin-bottom:12px;display:flex;align-items:center;gap:8px;font-size:13px;flex-wrap:wrap"><span style="font-size:16px">${regimeIcon}</span><span style="color:${regimeColor};font-weight:600">Market Regime: ${_marketRegime}</span><span style="color:#9ca3af">— ${regimeTip}</span>${_regimeTimestampHtml}</div>`;
 
   // Count resolved picks from ALL data (before filtering) for toggle button + info
   const _allRaw = (D.picks?.active || []);
