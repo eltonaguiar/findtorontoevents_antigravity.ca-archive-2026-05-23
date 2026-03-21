@@ -62,6 +62,18 @@ def _safe_get(url, params=None, headers=None, timeout=8):
     return None
 
 
+def _safe_get_with_failover(urls: list, params=None, headers=None, timeout=8):
+    """Try multiple URLs in order, return first successful JSON response."""
+    for url in urls:
+        try:
+            resp = requests.get(url, params=params, headers=headers, timeout=timeout)
+            if resp.status_code == 200:
+                return resp.json()
+        except Exception:
+            continue
+    return None
+
+
 # ======================================================================
 # Signal 1: Aggregate Funding Rate (P0 - FREE)
 # ======================================================================
@@ -597,6 +609,339 @@ def _rsi_signal(rsi: float) -> str:
 
 
 # ======================================================================
+# Signal 10: BTC Mempool Network Demand (P0 - FREE, no auth)
+# ======================================================================
+
+def fetch_mempool_btc() -> dict:
+    """
+    Fetch Bitcoin mempool fee rates + backlog from mempool.space (free, no auth).
+    Fee rate spikes historically precede BTC price rallies by 3-14 days,
+    reflecting genuine on-chain demand rather than speculative paper trading.
+    """
+    result = {}
+
+    # Recommended fee rates (sat/vB)
+    fees = _safe_get("https://mempool.space/api/v1/fees/recommended", timeout=8)
+    if fees:
+        try:
+            fastest = int(fees.get("fastestFee", 0))
+            economy = int(fees.get("economyFee", 0))
+            result["btc_fee_fastest_sat_vb"] = fastest
+            result["btc_fee_economy_sat_vb"] = economy
+            result["btc_network_congestion"] = (
+                "EXTREME" if fastest >= 100 else
+                "HIGH"    if fastest >= 40  else
+                "NORMAL"  if fastest >= 15  else
+                "LOW"
+            )
+            result["btc_demand_signal"] = (
+                "BULLISH_DEMAND" if fastest >= 40 else
+                "RISING_DEMAND"  if fastest >= 15 else
+                "LOW_DEMAND"
+            )
+        except (KeyError, ValueError, TypeError):
+            pass
+
+    # Mempool backlog size
+    mempool_data = _safe_get("https://mempool.space/api/mempool", timeout=8)
+    if mempool_data:
+        try:
+            vsize_mb = round(int(mempool_data.get("vsize", 0)) / 1_000_000, 2)
+            result["btc_mempool_tx_count"] = int(mempool_data.get("count", 0))
+            result["btc_mempool_vsize_mb"] = vsize_mb
+            result["btc_mempool_backlog"] = (
+                "EXTREME" if vsize_mb > 100 else
+                "HIGH"    if vsize_mb > 50  else
+                "NORMAL"  if vsize_mb > 5   else
+                "EMPTY"
+            )
+        except (KeyError, ValueError, TypeError):
+            pass
+
+    return result
+
+
+# ======================================================================
+# Signal 11: 0x DEX Liquidity Depth (P1 - FREE, no auth)
+# ======================================================================
+
+_0X_TOKEN_MAP = {
+    "BTCUSDT":  {"sell": "0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599", "amt": "100000000"},
+    "ETHUSDT":  {"sell": "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE", "amt": "10000000000000000000"},
+    "LINKUSDT": {"sell": "0x514910771AF9Ca656af840dff83E8264EcF986CA", "amt": "1000000000000000000000"},
+    "BNBUSDT":  {"sell": "0xB8c77482e45F1F44dE1745F52C74426C631bDD52", "amt": "10000000000000000000"},
+}
+_0X_USDC = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"
+
+
+def fetch_0x_liquidity(symbol: str) -> dict:
+    """
+    Test DEX liquidity depth via 0x swap API (free, no auth).
+    High price impact = liquidity thinning = smart money exiting.
+    Covers Uniswap, Curve, Balancer, and 30+ Ethereum DEX sources.
+    """
+    token_info = _0X_TOKEN_MAP.get(symbol)
+    if not token_info:
+        return {}
+
+    # Try v1 API then permit2 v2
+    data = (
+        _safe_get(
+            "https://api.0x.org/swap/v1/price",
+            params={"sellToken": token_info["sell"], "buyToken": _0X_USDC, "sellAmount": token_info["amt"]},
+            headers={"0x-api-version": "1"},
+            timeout=10,
+        ) or
+        _safe_get(
+            "https://api.0x.org/swap/permit2/price",
+            params={"chainId": "1", "sellToken": token_info["sell"], "buyToken": _0X_USDC, "sellAmount": token_info["amt"]},
+            timeout=10,
+        )
+    )
+    if not data:
+        return {}
+
+    try:
+        price_impact = float(data.get("estimatedPriceImpact") or data.get("priceImpact") or 0)
+        return {
+            "dex_price_impact_pct": round(price_impact, 4),
+            "dex_source_count": len(data.get("sources", [])),
+            "dex_liquidity_grade": (
+                "DEEP"      if price_impact < 0.1 else
+                "NORMAL"    if price_impact < 0.5 else
+                "THIN"      if price_impact < 1.5 else
+                "VERY_THIN"
+            ),
+            "dex_liquidity_signal": (
+                "HEALTHY_LIQUIDITY"  if price_impact < 0.1 else
+                "NORMAL_LIQUIDITY"   if price_impact < 0.5 else
+                "THINNING_LIQUIDITY" if price_impact < 1.5 else
+                "ILLIQUID_WARNING"
+            ),
+        }
+    except (KeyError, ValueError, TypeError):
+        return {}
+
+
+# ======================================================================
+# Signal 12: 1inch DEX/CEX Price Spread (P1 - FREE, no auth)
+# ======================================================================
+
+_1INCH_TOKEN_MAP = {
+    "BTCUSDT":  {"src": "0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599", "decimals": 8,  "amount": "100000000"},
+    "ETHUSDT":  {"src": "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE", "decimals": 18, "amount": "1000000000000000000"},
+    "LINKUSDT": {"src": "0x514910771AF9Ca656af840dff83E8264EcF986CA", "decimals": 18, "amount": "100000000000000000000"},
+}
+_1INCH_USDC = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"
+
+
+def fetch_1inch_spread(symbol: str) -> dict:
+    """
+    Compare 1inch aggregated DEX price vs Binance CEX spot price.
+    DEX > CEX (+spread) = DEX buyers more aggressive = bullish pressure building on CEX.
+    DEX < CEX (-spread) = CEX running ahead of DEX = potential pullback signal.
+    Uses v5.2 endpoint with v5.0 fallback (both no-auth).
+    """
+    token_info = _1INCH_TOKEN_MAP.get(symbol)
+    if not token_info:
+        return {}
+
+    params_v52 = {"src": token_info["src"], "dst": _1INCH_USDC, "amount": token_info["amount"]}
+    params_v50 = {"fromTokenAddress": token_info["src"], "toTokenAddress": _1INCH_USDC, "amount": token_info["amount"]}
+    quote = (
+        _safe_get("https://api.1inch.io/v5.2/1/quote", params=params_v52, timeout=10) or
+        _safe_get("https://api.1inch.io/v5.0/1/quote", params=params_v50, timeout=10)
+    )
+    if not quote:
+        return {}
+
+    try:
+        # Handle v5.2 (dstAmount) and v5.0 (toTokenAmount) response formats
+        raw_out = quote.get("dstAmount") or quote.get("toTokenAmount") or quote.get("toAmount")
+        if not raw_out:
+            return {}
+        usdc_out = float(raw_out) / 1e6  # USDC has 6 decimals
+        amount_float = float(token_info["amount"]) / (10 ** token_info["decimals"])
+        dex_price = usdc_out / amount_float
+
+        # Get Binance CEX spot price for comparison
+        binance_sym = symbol.replace("-", "").replace("/", "")
+        cex_data = _safe_get(f"https://api.binance.com/api/v3/ticker/price?symbol={binance_sym}", timeout=5)
+        if not cex_data:
+            return {"dex_1inch_price": round(dex_price, 4)}
+        cex_price = float(cex_data.get("price", 0))
+        if not cex_price:
+            return {"dex_1inch_price": round(dex_price, 4)}
+
+        spread_pct = (dex_price - cex_price) / cex_price * 100
+        return {
+            "dex_1inch_price": round(dex_price, 4),
+            "cex_binance_price": round(cex_price, 4),
+            "defi_cex_spread_pct": round(spread_pct, 4),
+            "defi_cex_signal": (
+                "DEX_PREMIUM_BULLISH"  if spread_pct > 0.3  else
+                "DEX_DISCOUNT_BEARISH" if spread_pct < -0.3 else
+                "PRICE_ALIGNED"
+            ),
+        }
+    except (KeyError, ValueError, TypeError):
+        return {}
+
+
+# ======================================================================
+# Signal 13: Messari On-Chain Fundamentals (P0 - FREE, no auth)
+# ======================================================================
+
+_MESSARI_SLUG_MAP = {
+    "BTCUSDT":  "bitcoin",       "ETHUSDT":  "ethereum",      "SOLUSDT":  "solana",
+    "BNBUSDT":  "binance-coin",  "XRPUSDT":  "xrp",           "DOGEUSDT": "dogecoin",
+    "ADAUSDT":  "cardano",       "AVAXUSDT": "avalanche",      "LINKUSDT": "chainlink",
+    "DOTUSDT":  "polkadot",      "MATICUSDT":"polygon",        "ARBUSDT":  "arbitrum",
+    "OPUSDT":   "optimism",      "INJUSDT":  "injective",      "SUIUSDT":  "sui",
+    "APTUSDT":  "aptos",         "NEARUSDT": "near-protocol",
+}
+
+
+def fetch_messari_fundamentals(symbol: str) -> dict:
+    """
+    Fetch on-chain fundamental metrics from Messari (free, no auth required).
+    Key alpha signals not available from pure price feeds:
+      - active_addresses_24h: adoption momentum, leads price on alts by weeks
+      - txn_volume_usd_24h: real economic throughput (NVT ratio proxy)
+      - nvt_ratio: market_cap / txn_volume — historically >100 = overvalued
+      - real_volume_24h_usd: wash-trading-adjusted volume
+      - annual_inflation_pct: supply dilution pressure (critical for alts)
+    """
+    slug = _MESSARI_SLUG_MAP.get(symbol)
+    if not slug:
+        return {}
+
+    data = _safe_get(
+        f"https://data.messari.io/api/v1/assets/{slug}/metrics",
+        timeout=12,
+    )
+    if not data or not data.get("data"):
+        return {}
+
+    try:
+        metrics = data["data"]
+        result = {}
+
+        ocd = metrics.get("on_chain_data") or {}
+        if ocd.get("active_addresses"):
+            result["active_addresses_24h"] = int(ocd["active_addresses"])
+        if ocd.get("txn_volume_last_24_hours"):
+            result["txn_volume_usd_24h"] = round(float(ocd["txn_volume_last_24_hours"]), 0)
+        if ocd.get("transactions_last_24_hours"):
+            result["txn_count_24h"] = int(ocd["transactions_last_24_hours"])
+
+        # Real vs reported volume (wash-trading indicator)
+        md = metrics.get("market_data") or {}
+        real_vol = md.get("real_volume_last_24_hours")
+        rpt_vol = md.get("volume_last_24_hours")
+        if real_vol:
+            result["real_volume_24h_usd"] = round(float(real_vol), 0)
+        if real_vol and rpt_vol and float(rpt_vol) > 0:
+            result["real_vol_ratio"] = round(float(real_vol) / float(rpt_vol), 3)
+
+        # NVT ratio: price disconnected from on-chain utility when high
+        mcap = (metrics.get("marketcap") or {}).get("current_marketcap_usd")
+        txn_vol = ocd.get("txn_volume_last_24_hours")
+        if mcap and txn_vol and float(txn_vol) > 0:
+            nvt = float(mcap) / float(txn_vol)
+            result["nvt_ratio"] = round(nvt, 1)
+            result["nvt_signal"] = (
+                "OVERVALUED"  if nvt > 100 else
+                "ELEVATED"    if nvt > 60  else
+                "FAIR"        if nvt > 20  else
+                "UNDERVALUED"
+            )
+
+        # Supply inflation pressure (dilutive for long alts)
+        supply = metrics.get("supply") or {}
+        if supply.get("annual_inflation_percent") is not None:
+            result["annual_inflation_pct"] = round(float(supply["annual_inflation_percent"]), 3)
+
+        return result
+    except (KeyError, ValueError, TypeError):
+        return {}
+
+
+# ======================================================================
+# Signal 14: Coinpaprika Supplemental Metrics (P1 - FREE, no auth, CORS OK)
+# ======================================================================
+
+_COINPAPRIKA_ID_MAP = {
+    "BTCUSDT":  "btc-bitcoin",        "ETHUSDT":  "eth-ethereum",
+    "SOLUSDT":  "sol-solana",          "BNBUSDT":  "bnb-binance-coin",
+    "XRPUSDT":  "xrp-xrp",            "DOGEUSDT": "doge-dogecoin",
+    "ADAUSDT":  "ada-cardano",         "AVAXUSDT": "avax-avalanche-2",
+    "LINKUSDT": "link-chainlink",      "DOTUSDT":  "dot-polkadot",
+    "MATICUSDT":"matic-polygon",       "SUIUSDT":  "sui-sui",
+    "ARBUSDT":  "arb-arbitrum",        "OPUSDT":   "op-optimism",
+    "INJUSDT":  "inj-injective-protocol", "NEARUSDT": "near-near-protocol",
+    "APTUSDT":  "apt-aptos",
+}
+
+
+def fetch_coinpaprika_metrics(symbol: str) -> dict:
+    """
+    Fetch supplemental multi-timeframe metrics from Coinpaprika (free, no auth).
+    Unique signals vs CoinGecko: 7d/30d/1y % change, ATH distance, market cap rank.
+    Weekly momentum alignment/opposition is used in confidence calibration.
+    """
+    coin_id = _COINPAPRIKA_ID_MAP.get(symbol)
+    if not coin_id:
+        return {}
+
+    data = _safe_get(f"https://api.coinpaprika.com/v1/tickers/{coin_id}", timeout=8)
+    if not data:
+        return {}
+
+    try:
+        quotes = data.get("quotes", {}).get("USD", {})
+        result = {}
+
+        for key, field in [
+            ("price_change_7d_pct",  "percent_change_7d"),
+            ("price_change_30d_pct", "percent_change_30d"),
+            ("price_change_1y_pct",  "percent_change_1y"),
+        ]:
+            val = quotes.get(field)
+            if val is not None:
+                result[key] = round(float(val), 2)
+
+        if data.get("rank"):
+            result["market_cap_rank"] = int(data["rank"])
+
+        ath = quotes.get("ath_price")
+        cur = quotes.get("price")
+        if ath and cur and float(ath) > 0:
+            ath_dist = ((float(cur) - float(ath)) / float(ath)) * 100
+            result["ath_distance_pct"] = round(ath_dist, 1)
+            result["ath_zone"] = (
+                "NEAR_ATH"      if ath_dist > -10 else
+                "RECOVERY"      if ath_dist > -40 else
+                "MID_RANGE"     if ath_dist > -70 else
+                "DEEP_DISCOUNT"
+            )
+
+        pct_7d = result.get("price_change_7d_pct")
+        if pct_7d is not None:
+            result["weekly_momentum"] = (
+                "STRONG_UPTREND"   if pct_7d > 15  else
+                "UPTREND"          if pct_7d > 5   else
+                "STRONG_DOWNTREND" if pct_7d < -15 else
+                "DOWNTREND"        if pct_7d < -5  else
+                "SIDEWAYS"
+            )
+
+        return result
+    except (KeyError, ValueError, TypeError):
+        return {}
+
+
+# ======================================================================
 # Confidence Adjustment Engine
 # ======================================================================
 
@@ -690,6 +1035,37 @@ def adjust_confidence(pick: dict) -> dict:
             adjustment -= 0.03
             reasons.append(f"F&G={fg} extreme greed against long, -0.03")
 
+    # --- Messari NVT check (on-chain fundamental valuation) ---
+    on_chain = enrichment.get("on_chain", {})
+    nvt = on_chain.get("nvt_ratio")
+    if nvt is not None and nvt > 100 and is_long:
+        adjustment -= 0.03
+        reasons.append(f"NVT={nvt:.0f} overvalued vs on-chain activity, -0.03")
+
+    # --- Coinpaprika weekly momentum alignment ---
+    supplemental = enrichment.get("supplemental", {})
+    pct_7d = supplemental.get("price_change_7d_pct")
+    if pct_7d is not None:
+        if pct_7d > 10 and is_long:
+            adjustment += 0.02
+            reasons.append(f"7d momentum={pct_7d:.1f}% confirms long, +0.02")
+        elif pct_7d < -10 and not is_long:
+            adjustment += 0.02
+            reasons.append(f"7d momentum={pct_7d:.1f}% confirms short, +0.02")
+        elif pct_7d > 10 and not is_long:
+            adjustment -= 0.03
+            reasons.append(f"7d momentum={pct_7d:.1f}% against short, -0.03")
+        elif pct_7d < -10 and is_long:
+            adjustment -= 0.03
+            reasons.append(f"7d momentum={pct_7d:.1f}% against long, -0.03")
+
+    # --- BTC mempool demand boost ---
+    mempool = enrichment.get("mempool", {})
+    btc_demand = mempool.get("btc_demand_signal")
+    if btc_demand == "BULLISH_DEMAND" and is_long and "BTC" in pick.get("symbol", ""):
+        adjustment += 0.02
+        reasons.append(f"BTC mempool demand={btc_demand}, +0.02")
+
     # Apply adjustment
     new_confidence = round(max(0.0, min(0.95, original_confidence + adjustment)), 3)
     pick["confidence"] = new_confidence
@@ -724,6 +1100,12 @@ def enrich_pick(pick: dict) -> dict:
     premium = _cached_fetch(f"premium_{symbol}", 300, lambda: fetch_binance_premium_index(symbol))
     ticker_24h = _cached_fetch(f"ticker24h_{symbol}", 300, lambda: fetch_binance_ticker_24h(symbol))
     rsi = _cached_fetch(f"rsi_{symbol}", 300, lambda: fetch_rsi(symbol))
+    # New supplemental signals (all free, no auth)
+    mempool     = _cached_fetch("mempool_btc", 180,  fetch_mempool_btc)           if "BTC" in symbol else {}
+    dex_0x      = _cached_fetch(f"0x_{symbol}",  300,  lambda: fetch_0x_liquidity(symbol))
+    dex_1inch   = _cached_fetch(f"1inch_{symbol}", 300, lambda: fetch_1inch_spread(symbol))
+    on_chain    = _cached_fetch(f"messari_{symbol}", 3600, lambda: fetch_messari_fundamentals(symbol))
+    supplemental = _cached_fetch(f"paprika_{symbol}", 3600, lambda: fetch_coinpaprika_metrics(symbol))
 
     enrichment = {
         "fetched_at": datetime.now(timezone.utc).isoformat(),
@@ -736,6 +1118,12 @@ def enrich_pick(pick: dict) -> dict:
         "premium_index": premium or {},
         "ticker_24h": ticker_24h or {},
         "rsi": rsi or {},
+        # New signals
+        "mempool": mempool or {},
+        "dex_0x": dex_0x or {},
+        "dex_1inch": dex_1inch or {},
+        "on_chain": on_chain or {},
+        "supplemental": supplemental or {},
     }
 
     # Build context summary — count bearish vs bullish signals
@@ -776,6 +1164,30 @@ def enrich_pick(pick: dict) -> dict:
         bearish_signals.append("DEX_BUY_FRENZY")  # contrarian
     elif 'AGGRESSIVE_SELL' in dex_sig:
         bullish_signals.append("DEX_PANIC_SELL")  # contrarian
+
+    # Messari NVT signal (on-chain valuation)
+    nvt_sig = (enrichment.get("on_chain") or {}).get('nvt_signal', '')
+    if nvt_sig == 'OVERVALUED':
+        bearish_signals.append("NVT_OVERVALUED")
+    elif nvt_sig == 'UNDERVALUED':
+        bullish_signals.append("NVT_UNDERVALUED")
+
+    # Coinpaprika weekly momentum
+    weekly_mom = (enrichment.get("supplemental") or {}).get('weekly_momentum', '')
+    if weekly_mom == 'STRONG_UPTREND':
+        bullish_signals.append("7D_STRONG_UPTREND")
+    elif weekly_mom == 'STRONG_DOWNTREND':
+        bearish_signals.append("7D_STRONG_DOWNTREND")
+
+    # BTC mempool demand
+    btc_demand = (enrichment.get("mempool") or {}).get('btc_demand_signal', '')
+    if btc_demand == 'BULLISH_DEMAND':
+        bullish_signals.append("BTC_NETWORK_DEMAND")
+
+    # 0x liquidity warning
+    liq_sig = (enrichment.get("dex_0x") or {}).get('dex_liquidity_signal', '')
+    if liq_sig == 'ILLIQUID_WARNING':
+        bearish_signals.append("DEX_ILLIQUID")
 
     # Determine overall context
     direction = pick.get('direction', 'LONG')

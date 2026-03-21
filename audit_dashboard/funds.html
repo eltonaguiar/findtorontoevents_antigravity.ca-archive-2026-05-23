@@ -2385,7 +2385,7 @@ function renderCopyTrader() {
       hsHtml += `<div class="hs-card" data-status="${status}" style="background:var(--card-bg);border:${cardBorder};border-radius:10px;padding:14px;position:relative;opacity:${cardOpacity};${!isActive ? 'display:none;' : ''}">`;
       // Score badge
       const sb = hs.score_breakdown || {};
-      const sbTitle = `Score Breakdown (${Math.round(hs.score)}/100):\n• Win Rate: ${sb.wr_pts || 0}/30\n• Profit Factor: ${sb.pf_pts || 0}/15\n• Symbol Edge: ${sb.symbol_pts || 0}/20\n• Current PnL: ${sb.pnl_pts || 0}/15\n• Consensus: ${sb.consensus_pts || 0}/10\n• Activity: ${sb.activity_pts || 0}/10`;
+      const sbTitle = `Score Breakdown (${Math.round(hs.score)}/100):\n• Win Rate: ${sb.wr_pts || 0}/30\n• Profit Factor: ${sb.pf_pts || 0}/15\n• Symbol Edge: ${sb.symbol_pts || 0}/20\n• Current PnL: ${sb.pnl_pts || 0}/15\n• Consensus: ${sb.consensus_pts || 0}/10\n• Activity: ${sb.activity_pts || 0}/10\n• On-Chain/DeFi: ${sb.enrich_pts || 0}/15`;  
       hsHtml += `<div style="position:absolute;top:10px;right:10px;background:${scoreBg};border:1px solid ${scoreBadgeColor};color:${scoreBadgeColor};font-size:18px;font-weight:800;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:help;" title="${sbTitle}">${Math.round(hs.score)}</div>`;
       // Symbol + Direction + Status
       hsHtml += `<div style="font-size:15px;font-weight:700;margin-bottom:4px;">${hs.symbol.replace('USDT','')} <span style="color:${dirColor};font-size:12px;">${hs.direction}</span> ${typeTag} ${statusBadge}</div>`;
@@ -2418,8 +2418,9 @@ function renderCopyTrader() {
         {label:'PnL', pts: sb.pnl_pts||0, max:15, color:'#eab308'},
         {label:'Agree', pts: sb.consensus_pts||0, max:10, color:'#f59e0b'},
         {label:'Vol', pts: sb.activity_pts||0, max:10, color:'#06b6d4'},
+        {label:'Chain', pts: sb.enrich_pts||0, max:15, color:'#ec4899'},
       ];
-      hsHtml += `<div style="display:grid;grid-template-columns:repeat(6,1fr);gap:3px;margin:4px 0;padding:4px 0;border-top:1px dashed var(--border);">`;
+      hsHtml += `<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:4px 0;padding:4px 0;border-top:1px dashed var(--border);">`;
       for (const b of barData) {
         const pct = Math.round(b.pts / b.max * 100);
         hsHtml += `<div style="text-align:center;" title="${b.label}: ${b.pts}/${b.max} pts">`;
@@ -2436,6 +2437,70 @@ function renderCopyTrader() {
         const srLabel = hs.symbol.replace('USDT','');
         hsHtml += `<div style="font-size:9px;color:var(--text-dim);padding:4px 0;" title="${hs.trader_label}'s complete trading history on ${srLabel}: ${sr.trades} closed trades, total realized PnL $${Number(sr.pnl).toLocaleString()}">📊 <b>${hs.trader_label}</b>'s ${srLabel} history: <span style="color:var(--text);">${sr.trades} trades</span> → <span style="color:${srPnlColor};">$${Number(sr.pnl).toLocaleString()}</span> realized${sr.pnl < 0 ? ' ⚠️' : ''}</div>`;
       }
+
+      // Enrichment signal pills — on-chain + DeFi signals from new supplemental APIs
+      {
+        const pills = [];
+        const isLong = hs.direction === 'LONG';
+
+        // Context grade (market signal alignment)
+        const grade = hs.enrichment_grade || '';
+        if (grade === 'STRONG_ALIGNMENT')
+          pills.push({label:'⚡ '+grade.replace('_',' '), color:'#22c55e', title:'Multiple market signals align with this pick direction'});
+        else if (grade === 'STRONG_CONTRARY')
+          pills.push({label:'⚠️ CONTRARY SIGNALS', color:'#ef4444', title:'Multiple market signals oppose this pick direction'});
+        else if (grade === 'MODERATE_ALIGNMENT')
+          pills.push({label:'✅ MODERATE ALIGN', color:'#86efac', title:'Some market signals align with this pick'});
+
+        // NVT (on-chain valuation)
+        const nvt = hs.nvt_signal || '';
+        if (nvt === 'UNDERVALUED') pills.push({label:'💎 NVT UNDERVALUED', color:'#22c55e', title:`On-chain NVT ratio suggests undervalued — real economic activity is high`});
+        else if (nvt === 'OVERVALUED') pills.push({label:'🔴 NVT OVERVALUED', color:'#ef4444', title:`NVT ratio > 100 — price disconnected from on-chain activity (historically bearish)`});
+        else if (nvt === 'ELEVATED') pills.push({label:'🟡 NVT ELEVATED', color:'#eab308', title:`NVT ratio elevated — valuation stretched vs on-chain throughput`});
+
+        // Weekly momentum (Coinpaprika 7d)
+        const mom = hs.weekly_momentum || '';
+        if (mom === 'STRONG_UPTREND') pills.push({label:`📈 +${(hs.ath_distance_pct||0).toFixed(0) !== '0' ? '' : ''}7D UPTREND`, color: isLong ? '#22c55e' : '#ef4444', title:`7-day price momentum: ${mom}`});
+        else if (mom === 'STRONG_DOWNTREND') pills.push({label:'📉 7D DOWNTREND', color: isLong ? '#ef4444' : '#22c55e', title:`7-day price momentum: ${mom}`});
+
+        // ATH distance
+        const athDist = hs.ath_distance_pct;
+        if (athDist != null && athDist > -10) pills.push({label:'🏆 NEAR ATH', color:'#f59e0b', title:`Only ${Math.abs(athDist).toFixed(1)}% below all-time high`});
+        else if (athDist != null && athDist < -70) pills.push({label:`🔥 ${Math.abs(athDist).toFixed(0)}% OFF ATH`, color:'#22c55e', title:`Deep discount — ${Math.abs(athDist).toFixed(1)}% below all-time high`});
+
+        // BTC mempool demand
+        const mempoolDemand = hs.btc_mempool_demand || '';
+        if (mempoolDemand === 'BULLISH_DEMAND' && hs.symbol.includes('BTC'))
+          pills.push({label:`⛏️ BTC FEE ${hs.btc_fee_sat_vb || '?'} SAT/VB`, color:'#22c55e', title:'BTC network congestion (high fees) = genuine on-chain demand — historically precedes price rally +3-14 days'});
+
+        // 1inch DEX/CEX spread
+        const defiSig = hs.defi_cex_signal || '';
+        if (defiSig === 'DEX_PREMIUM_BULLISH')
+          pills.push({label:'🟢 DEX PREMIUM', color:'#22c55e', title:`DEX price +${(hs.defi_cex_spread_pct||0).toFixed(2)}% above CEX — DeFi buyers more aggressive (bullish pressure building on CEX)`});
+        else if (defiSig === 'DEX_DISCOUNT_BEARISH')
+          pills.push({label:'🔴 DEX DISCOUNT', color:'#ef4444', title:`DEX price ${(hs.defi_cex_spread_pct||0).toFixed(2)}% below CEX — CEX running ahead of DeFi (potential pullback signal)`});
+
+        // 0x liquidity
+        const liqSig = hs.dex_liquidity_signal || '';
+        if (liqSig === 'ILLIQUID_WARNING')
+          pills.push({label:'⚠️ THIN LIQUIDITY', color:'#ef4444', title:'0x swap shows high price impact — DEX liquidity is thin, smart money may be exiting'});
+        else if (liqSig === 'DEEP')
+          pills.push({label:'💧 DEEP LIQUIDITY', color:'#3b82f6', title:'0x swap shows excellent DEX liquidity depth'});
+
+        // Active addresses
+        const addrs = hs.active_addresses_24h;
+        if (addrs && addrs > 100000)
+          pills.push({label:`👥 ${(addrs/1000).toFixed(0)}K ACTIVE ADDRS`, color:'#a855f7', title:`Messari: ${addrs.toLocaleString()} active on-chain addresses in 24h — strong adoption signal`});
+
+        if (pills.length > 0) {
+          hsHtml += `<div style="display:flex;flex-wrap:wrap;gap:4px;margin:6px 0;padding:5px 0;border-top:1px dashed var(--border);">`;
+          for (const p of pills) {
+            hsHtml += `<span style="font-size:8px;font-weight:600;padding:2px 5px;border-radius:4px;background:${p.color}22;border:1px solid ${p.color}55;color:${p.color};cursor:help;white-space:nowrap;" title="${p.title}">${p.label}</span>`;
+          }
+          hsHtml += `</div>`;
+        }
+      }
+
       // Trader info (clearer labels)
       hsHtml += `<div style="font-size:10px;color:var(--text-dim);margin-top:4px;padding-top:4px;border-top:1px solid var(--border);">`;
       hsHtml += `<span style="font-weight:600;color:var(--text);">${hs.trader_label}</span> `;

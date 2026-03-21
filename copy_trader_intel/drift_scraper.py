@@ -425,6 +425,53 @@ def generate_picks(profile: dict) -> list:
     return picks
 
 
+def fetch_solana_health() -> dict:
+    """
+    Fetch Solana network health metrics via JSON RPC (free public endpoint, no auth).
+    Returns TPS and epoch info as Solana ecosystem activity context.
+    High TPS = healthy network = confidence boost for Drift/Solana picks.
+    """
+    rpc_url = "https://api.mainnet-beta.solana.com"
+    headers = {"Content-Type": "application/json"}
+    result = {}
+
+    try:
+        resp = requests.post(
+            rpc_url,
+            json={"jsonrpc": "2.0", "id": 1, "method": "getRecentPerformanceSamples", "params": [4]},
+            headers=headers, timeout=10,
+        )
+        if resp.status_code == 200:
+            samples = resp.json().get("result", [])
+            tps_vals = [s["numTransactions"] / s["samplePeriodSecs"]
+                        for s in samples if s.get("samplePeriodSecs", 0) > 0]
+            if tps_vals:
+                avg_tps = sum(tps_vals) / len(tps_vals)
+                result["solana_tps"] = round(avg_tps, 0)
+                result["solana_network_health"] = (
+                    "HIGH_ACTIVITY" if avg_tps > 3000 else
+                    "NORMAL"        if avg_tps > 1000 else
+                    "LOW_ACTIVITY"
+                )
+    except Exception:
+        pass
+
+    try:
+        resp = requests.post(
+            rpc_url,
+            json={"jsonrpc": "2.0", "id": 2, "method": "getEpochInfo", "params": []},
+            headers=headers, timeout=10,
+        )
+        if resp.status_code == 200:
+            ei = resp.json().get("result", {})
+            result["solana_epoch"] = ei.get("epoch")
+            result["solana_slot"] = ei.get("absoluteSlot")
+    except Exception:
+        pass
+
+    return result
+
+
 def scan_drift_traders(max_traders: int = 15, markets: list = None) -> tuple:
     """
     Main Drift scan: discover active traders via DLOB, analyze, generate picks.
@@ -434,6 +481,15 @@ def scan_drift_traders(max_traders: int = 15, markets: list = None) -> tuple:
     print("  DRIFT PROTOCOL (SOLANA) COPY TRADER INTELLIGENCE SCANNER")
     print(f"  {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}")
     print(f"  DLOB Server: {DLOB_BASE}")
+
+    # Solana network health check via JSON RPC
+    sol_health = fetch_solana_health()
+    if sol_health.get("solana_tps"):
+        tps = sol_health["solana_tps"]
+        health = sol_health.get("solana_network_health", "UNKNOWN")
+        epoch = sol_health.get("solana_epoch", "?")
+        print(f"  Solana Network: {tps:.0f} TPS | {health} | Epoch {epoch}")
+
     print("=" * 70)
 
     # Step 1: Discover active traders across perp markets

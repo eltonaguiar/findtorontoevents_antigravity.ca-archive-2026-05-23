@@ -46,7 +46,25 @@ CREATE TABLE IF NOT EXISTS raw_picks (
     was_banned          INTEGER DEFAULT 0,
     was_demoted         INTEGER DEFAULT 0,
     was_wr_suppressed   INTEGER DEFAULT 0,
-    created_by          TEXT DEFAULT 'aggregator'
+    created_by          TEXT DEFAULT 'aggregator',
+    -- Enrichment signal columns (populated from enrichment_pipeline.py outputs)
+    enrichment_grade        TEXT,      -- STRONG_ALIGNMENT / MODERATE_ALIGNMENT / STRONG_CONTRARY / NEUTRAL_CONDITIONS
+    enrichment_alignment    INTEGER,   -- count of signals aligned with pick direction
+    enrichment_contrary     INTEGER,   -- count of contrary signals
+    enrichment_rsi          REAL,      -- rsi_14_1h
+    enrichment_fear_greed   INTEGER,   -- fear_greed_index 0-100
+    enrichment_funding_rate REAL,      -- avg_funding_8h across exchanges
+    enrichment_nvt_ratio    REAL,      -- Messari NVT ratio
+    enrichment_nvt_signal   TEXT,      -- OVERVALUED / ELEVATED / FAIR / UNDERVALUED
+    enrichment_weekly_mom   TEXT,      -- Coinpaprika 7d momentum classification
+    enrichment_pct_7d       REAL,      -- 7-day price change %
+    enrichment_btc_mempool  TEXT,      -- btc_demand_signal (BTC picks only)
+    enrichment_btc_fee_sat  INTEGER,   -- BTC fastest fee rate sat/vB
+    enrichment_defi_cex_sig TEXT,      -- 1inch DEX/CEX signal
+    enrichment_defi_spread  REAL,      -- defi_cex_spread_pct
+    enrichment_dex_liq      TEXT,      -- 0x liquidity signal
+    enrichment_active_addrs INTEGER,   -- Messari active addresses 24h
+    enrichment_data         TEXT       -- full enrichment JSON blob
 );
 
 CREATE INDEX IF NOT EXISTS idx_raw_run    ON raw_picks(aggregation_run_id);

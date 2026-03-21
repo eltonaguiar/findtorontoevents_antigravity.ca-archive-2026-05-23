@@ -129,8 +129,61 @@ def compute_pick_score(pick, trader_profile, consensus_syms, current_pnl):
     total_trades = trader_profile.get("total_trades", 0)
     breakdown["activity_pts"] = round(min(total_trades / 100, 10), 1)
 
+    # 7. Enrichment signal alignment (max 15 pts) — new supplemental APIs
+    enrichment = pick.get("enrichment", {})
+    enrich_pts = 0.0
+    if enrichment:
+        is_long = direction == "LONG"
+
+        # Context grade from market signal alignment
+        grade = enrichment.get("context_grade", "")
+        if grade == "STRONG_ALIGNMENT":
+            enrich_pts += 6
+        elif grade == "MODERATE_ALIGNMENT":
+            enrich_pts += 3
+        elif grade == "STRONG_CONTRARY":
+            enrich_pts -= 4
+
+        # Messari NVT on-chain valuation
+        nvt_sig = (enrichment.get("on_chain") or {}).get("nvt_signal", "")
+        if nvt_sig == "UNDERVALUED":
+            enrich_pts += 3
+        elif nvt_sig == "OVERVALUED":
+            enrich_pts -= 2
+
+        # Coinpaprika weekly momentum alignment
+        weekly = (enrichment.get("supplemental") or {}).get("weekly_momentum", "")
+        if weekly == "STRONG_UPTREND" and is_long:
+            enrich_pts += 3
+        elif weekly == "STRONG_DOWNTREND" and not is_long:
+            enrich_pts += 3
+        elif weekly == "STRONG_DOWNTREND" and is_long:
+            enrich_pts -= 2
+        elif weekly == "STRONG_UPTREND" and not is_long:
+            enrich_pts -= 2
+
+        # BTC mempool demand (BTC picks only)
+        if "BTC" in sym:
+            btc_demand = (enrichment.get("mempool") or {}).get("btc_demand_signal", "")
+            if btc_demand == "BULLISH_DEMAND" and is_long:
+                enrich_pts += 2
+
+        # 1inch DEX/CEX price spread
+        defi_sig = (enrichment.get("dex_1inch") or {}).get("defi_cex_signal", "")
+        if defi_sig == "DEX_PREMIUM_BULLISH" and is_long:
+            enrich_pts += 2
+        elif defi_sig == "DEX_DISCOUNT_BEARISH" and not is_long:
+            enrich_pts += 2
+
+        # 0x liquidity depth
+        liq_sig = (enrichment.get("dex_0x") or {}).get("dex_liquidity_signal", "")
+        if liq_sig == "ILLIQUID_WARNING":
+            enrich_pts -= 3
+
+    breakdown["enrich_pts"] = round(max(-10, min(enrich_pts, 15)), 1)
+
     total = sum(breakdown.values())
-    total = round(min(total, 100), 1)
+    total = round(min(max(total, 0), 100), 1)
     return total, breakdown
 
 
@@ -342,6 +395,22 @@ def compute_high_score_picks(picks, trader_profiles, qualified_traders):
             "discovered_at": discovered_at,
             "avg_hold_hours": avg_hold_hours,
             "hours_since_entry": hours_since_entry,
+            # Enrichment signal summary for dashboard display
+            "enrichment_grade": (pick.get("enrichment") or {}).get("context_grade", ""),
+            "enrichment_alignment": (pick.get("enrichment") or {}).get("alignment_score", 0),
+            "enrichment_contrary": (pick.get("enrichment") or {}).get("contrary_score", 0),
+            "enrichment_context": (pick.get("enrichment") or {}).get("context_summary", ""),
+            "nvt_signal": ((pick.get("enrichment") or {}).get("on_chain") or {}).get("nvt_signal", ""),
+            "nvt_ratio": ((pick.get("enrichment") or {}).get("on_chain") or {}).get("nvt_ratio"),
+            "weekly_momentum": ((pick.get("enrichment") or {}).get("supplemental") or {}).get("weekly_momentum", ""),
+            "ath_distance_pct": ((pick.get("enrichment") or {}).get("supplemental") or {}).get("ath_distance_pct"),
+            "btc_mempool_demand": ((pick.get("enrichment") or {}).get("mempool") or {}).get("btc_demand_signal", ""),
+            "btc_fee_sat_vb": ((pick.get("enrichment") or {}).get("mempool") or {}).get("btc_fee_fastest_sat_vb"),
+            "defi_cex_signal": ((pick.get("enrichment") or {}).get("dex_1inch") or {}).get("defi_cex_signal", ""),
+            "defi_cex_spread_pct": ((pick.get("enrichment") or {}).get("dex_1inch") or {}).get("defi_cex_spread_pct"),
+            "dex_liquidity_signal": ((pick.get("enrichment") or {}).get("dex_0x") or {}).get("dex_liquidity_signal", ""),
+            "active_addresses_24h": ((pick.get("enrichment") or {}).get("on_chain") or {}).get("active_addresses_24h"),
+            "confidence_adj_reasons": ((pick.get("enrichment") or {}).get("confidence_adjustment") or {}).get("reasons", []),
         })
 
     # Sort by score descending, dedupe by symbol+direction (keep highest)

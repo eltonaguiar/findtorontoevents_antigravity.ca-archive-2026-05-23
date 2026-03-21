@@ -239,16 +239,49 @@ def record_raw_pick(source_system: str, pick: dict, run_id: str) -> Optional[str
 
     pick_id = str(uuid.uuid4())
     conn = get_connection()
+
+    # Extract enrichment fields from pick (populated by enrichment_pipeline.py)
+    enrichment = pick.get("enrichment") or {}
+    enrich_grade    = enrichment.get("context_grade")
+    enrich_align    = enrichment.get("alignment_score")
+    enrich_contrary = enrichment.get("contrary_score")
+    enrich_rsi      = (enrichment.get("rsi") or {}).get("rsi_14_1h")
+    enrich_fg       = (enrichment.get("sentiment") or {}).get("fear_greed_index")
+    enrich_funding  = (enrichment.get("funding") or {}).get("avg_funding_8h")
+    enrich_nvt_r    = (enrichment.get("on_chain") or {}).get("nvt_ratio")
+    enrich_nvt_s    = (enrichment.get("on_chain") or {}).get("nvt_signal")
+    enrich_weekly   = (enrichment.get("supplemental") or {}).get("weekly_momentum")
+    enrich_pct7d    = (enrichment.get("supplemental") or {}).get("price_change_7d_pct")
+    enrich_mem_sig  = (enrichment.get("mempool") or {}).get("btc_demand_signal")
+    enrich_mem_fee  = (enrichment.get("mempool") or {}).get("btc_fee_fastest_sat_vb")
+    enrich_defi_sig = (enrichment.get("dex_1inch") or {}).get("defi_cex_signal")
+    enrich_defi_spd = (enrichment.get("dex_1inch") or {}).get("defi_cex_spread_pct")
+    enrich_dex_liq  = (enrichment.get("dex_0x") or {}).get("dex_liquidity_signal")
+    enrich_addrs    = (enrichment.get("on_chain") or {}).get("active_addresses_24h")
+    enrich_blob     = json.dumps(enrichment, default=str) if enrichment else None
+
     try:
         conn.execute(
             "INSERT INTO raw_picks "
             "(id, aggregation_run_id, source_system, symbol, asset_class, direction, "
             "entry_price, take_profit, stop_loss, risk_reward, confidence, strategy, "
-            "raw_payload, signal_timestamp, recorded_at, dedup_hash) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "raw_payload, signal_timestamp, recorded_at, dedup_hash, "
+            "enrichment_grade, enrichment_alignment, enrichment_contrary, "
+            "enrichment_rsi, enrichment_fear_greed, enrichment_funding_rate, "
+            "enrichment_nvt_ratio, enrichment_nvt_signal, enrichment_weekly_mom, "
+            "enrichment_pct_7d, enrichment_btc_mempool, enrichment_btc_fee_sat, "
+            "enrichment_defi_cex_sig, enrichment_defi_spread, enrichment_dex_liq, "
+            "enrichment_active_addrs, enrichment_data) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (pick_id, run_id, source_system, symbol, derive_asset_class(symbol),
              direction, entry, tp, sl, rr, conf, strategy,
-             json.dumps(pick, default=str), signal_ts, _now_iso(), dedup),
+             json.dumps(pick, default=str), signal_ts, _now_iso(), dedup,
+             enrich_grade, enrich_align, enrich_contrary,
+             enrich_rsi, enrich_fg, enrich_funding,
+             enrich_nvt_r, enrich_nvt_s, enrich_weekly,
+             enrich_pct7d, enrich_mem_sig, enrich_mem_fee,
+             enrich_defi_sig, enrich_defi_spd, enrich_dex_liq,
+             enrich_addrs, enrich_blob),
         )
         conn.commit()
 
