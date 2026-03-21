@@ -9032,6 +9032,304 @@ window.showTLDR = async function() {
   }
 };
 })();
+
+// ── What-If Consensus Profitability Modal ──
+function showConsensusWhatIf() {
+  let modal = document.getElementById('whatif-modal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'whatif-modal';
+    modal.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.7);backdrop-filter:blur(4px);';
+    modal.onclick = function(e) { if (e.target === modal) modal.style.display = 'none'; };
+    document.body.appendChild(modal);
+  }
+  modal.style.display = 'flex';
+  modal.innerHTML = '<div style="background:#12122a;border:1px solid #8b5cf6;border-radius:12px;max-width:900px;width:95%;max-height:85vh;overflow-y:auto;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,0.8);"><div style="text-align:center;color:#888;padding:40px;">Loading consensus analysis...</div></div>';
+
+  // Try to compute from current dashboard data (D is global)
+  if (typeof D !== 'undefined' && D.picks && D.picks.recent_closed) {
+    renderWhatIfFromData(D.picks.recent_closed, modal);
+  } else {
+    // Fallback: fetch pre-computed JSON
+    fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/consensus_what_if.json')
+      .then(r => r.json())
+      .then(data => renderWhatIfFromJSON(data, modal))
+      .catch(() => { modal.querySelector('div').innerHTML = '<div style="color:#f87171;padding:20px;">Failed to load consensus data. Run consensus_what_if.py first.</div>'; });
+  }
+}
+
+function renderWhatIfFromData(closedRaw, modal) {
+  const closed = closedRaw.filter(p => !p._auto_expired && (p.status === 'WON' || p.status === 'LOST'));
+  if (!closed.length) {
+    modal.querySelector('div').innerHTML = '<div style="color:#888;padding:20px;">No closed picks available.</div>';
+    return;
+  }
+
+  // Compute system agreement count for each pick
+  closed.forEach(p => {
+    let sc = p.system_agreement_count || 0;
+    if (!sc && p.source_systems) sc = p.source_systems.length || 1;
+    p._sys_agree = sc || 1;
+  });
+
+  function stats(arr) {
+    if (!arr.length) return {trades:0,wr:0,pnl:0,avg:0,wins:0,losses:0};
+    const w = arr.filter(p => p.status==='WON').length;
+    const pnl = arr.reduce((s,p) => s + (p.pnl_pct||0), 0);
+    return {trades:arr.length, wr: +(w/arr.length*100).toFixed(1), pnl: +pnl.toFixed(2), avg: +(pnl/arr.length).toFixed(3), wins:w, losses:arr.length-w};
+  }
+
+  // Agreement levels
+  const levels = [
+    {label:'1 system (solo)', min:0, max:1, color:'#ef4444'},
+    {label:'2-3 systems', min:2, max:3, color:'#f59e0b'},
+    {label:'4-7 systems', min:4, max:7, color:'#22c55e'},
+    {label:'8-14 systems', min:8, max:14, color:'#3b82f6'},
+    {label:'15+ systems', min:15, max:999, color:'#a855f7'},
+  ];
+  const levelStats = levels.map(l => {
+    const picks = closed.filter(p => p._sys_agree >= l.min && p._sys_agree <= l.max);
+    return {...l, ...stats(picks)};
+  });
+
+  // Strategy pairs (top combos by WR with min trades)
+  const symGroups = {};
+  closed.forEach(p => {
+    const k = p.symbol + '|' + p.direction;
+    (symGroups[k] = symGroups[k] || []).push(p);
+  });
+  const pairMap = {};
+  Object.values(symGroups).forEach(group => {
+    if (group.length < 2) return;
+    const strats = [...new Set(group.map(p => (p.source_system||'?') + '::' + (p.strategy||'?')))].sort();
+    if (strats.length < 2) return;
+    for (let i = 0; i < Math.min(strats.length, 8); i++) {
+      for (let j = i+1; j < Math.min(strats.length, 8); j++) {
+        const key = strats[i] + ' + ' + strats[j];
+        if (!pairMap[key]) pairMap[key] = [];
+        group.forEach(p => {
+          const pid = p.symbol + p.direction + p.timestamp + p.strategy;
+          if (!pairMap[key].find(x => x.symbol+x.direction+x.timestamp+x.strategy === pid))
+            pairMap[key].push(p);
+        });
+      }
+    }
+  });
+  const pairs = Object.entries(pairMap)
+    .map(([k, picks]) => ({pair: k, ...stats(picks), syms: [...new Set(picks.map(p=>p.symbol))].slice(0,5)}))
+    .filter(p => p.trades >= 3)
+    .sort((a,b) => (b.wr * Math.min(b.trades,50)) - (a.wr * Math.min(a.trades,50)));
+
+  // System combos
+  const comboMap = {};
+  closed.forEach(p => {
+    const sys = [...new Set(p.source_systems || [])].sort();
+    if (sys.length < 2) return;
+    for (let i = 0; i < Math.min(sys.length, 6); i++) {
+      for (let j = i+1; j < Math.min(sys.length, 6); j++) {
+        const key = sys[i] + ' + ' + sys[j];
+        (comboMap[key] = comboMap[key] || []).push(p);
+      }
+    }
+  });
+  const combos = Object.entries(comboMap)
+    .map(([k, picks]) => ({combo: k, ...stats(picks)}))
+    .filter(c => c.trades >= 10)
+    .sort((a,b) => (b.wr * Math.min(b.trades,50)) - (a.wr * Math.min(a.trades,50)));
+
+  // Find best level
+  const bestLevel = levelStats.filter(l => l.trades >= 5).sort((a,b) => b.wr - a.wr)[0];
+  const soloLevel = levelStats[0];
+
+  // Build HTML
+  let h = '';
+  h += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">';
+  h += '<h2 style="font-size:20px;color:#a855f7;font-weight:800;">What-If Consensus Profitability</h2>';
+  h += '<button onclick="document.getElementById(\'whatif-modal\').style.display=\'none\'" style="background:none;border:none;color:#888;font-size:24px;cursor:pointer;padding:4px 8px;">&times;</button>';
+  h += '</div>';
+  h += '<p style="font-size:12px;color:#94a3b8;margin-bottom:20px;">Backtested on <strong>' + closed.length + '</strong> closed picks. Shows what would happen if you only traded when multiple systems agree.</p>';
+
+  // TLDR box
+  if (bestLevel && soloLevel.trades) {
+    const boost = (bestLevel.wr - soloLevel.wr).toFixed(1);
+    h += '<div style="background:linear-gradient(135deg,rgba(139,92,246,0.15),rgba(168,85,247,0.1));border:1px solid #8b5cf6;border-radius:8px;padding:14px;margin-bottom:20px;">';
+    h += '<div style="font-size:13px;font-weight:700;color:#c4b5fd;margin-bottom:6px;">KEY FINDING</div>';
+    h += '<div style="font-size:13px;color:#e2e8f0;line-height:1.6;">';
+    h += 'The <strong style="color:#a855f7;">' + bestLevel.label + '</strong> sweet spot has <strong style="color:#22c55e;">' + bestLevel.wr + '% WR</strong>';
+    h += ' vs solo picks at ' + soloLevel.wr + '% WR (<strong style="color:#22c55e;">+' + boost + 'pp boost</strong>).';
+    if (pairs.length) {
+      h += ' Best strategy pair: <strong style="color:#f59e0b;">' + pairs[0].pair.split(' + ').map(s=>s.split('::')[1]||s).join(' + ') + '</strong> at ' + pairs[0].wr + '% WR (' + pairs[0].trades + ' trades).';
+    }
+    h += '</div></div>';
+  }
+
+  // Agreement Level Table
+  h += '<h3 style="font-size:15px;color:#c4b5fd;margin-bottom:8px;">Performance by Agreement Level</h3>';
+  h += '<table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:24px;">';
+  h += '<thead><tr style="border-bottom:1px solid #333;">';
+  h += '<th style="text-align:left;padding:8px;color:#94a3b8;">Agreement</th>';
+  h += '<th style="text-align:center;padding:8px;color:#94a3b8;">Trades</th>';
+  h += '<th style="text-align:center;padding:8px;color:#94a3b8;">Win Rate</th>';
+  h += '<th style="text-align:center;padding:8px;color:#94a3b8;">W/L</th>';
+  h += '<th style="text-align:center;padding:8px;color:#94a3b8;">Total PnL</th>';
+  h += '<th style="text-align:center;padding:8px;color:#94a3b8;">Avg PnL</th>';
+  h += '<th style="text-align:center;padding:8px;color:#94a3b8;">Edge</th>';
+  h += '</tr></thead><tbody>';
+  levelStats.forEach(l => {
+    const wrColor = l.wr >= 50 ? '#22c55e' : l.wr >= 40 ? '#f59e0b' : '#ef4444';
+    const pnlColor = l.pnl >= 0 ? '#22c55e' : '#ef4444';
+    const isBest = bestLevel && l.label === bestLevel.label;
+    const rowBg = isBest ? 'rgba(139,92,246,0.15)' : 'transparent';
+    h += '<tr style="border-bottom:1px solid #1a1a30;background:' + rowBg + ';">';
+    h += '<td style="padding:8px;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:' + l.color + ';margin-right:6px;"></span>' + l.label + (isBest ? ' <span style="color:#a855f7;font-weight:700;">BEST</span>' : '') + '</td>';
+    h += '<td style="text-align:center;padding:8px;color:#e2e8f0;font-weight:600;">' + l.trades + '</td>';
+    h += '<td style="text-align:center;padding:8px;color:' + wrColor + ';font-weight:700;">' + l.wr + '%</td>';
+    h += '<td style="text-align:center;padding:8px;color:#94a3b8;">' + l.wins + '/' + l.losses + '</td>';
+    h += '<td style="text-align:center;padding:8px;color:' + pnlColor + ';font-weight:600;">' + (l.pnl>=0?'+':'') + l.pnl.toFixed(1) + '%</td>';
+    h += '<td style="text-align:center;padding:8px;color:' + pnlColor + ';">' + (l.avg>=0?'+':'') + l.avg.toFixed(3) + '%</td>';
+    const edge = soloLevel.wr > 0 ? (l.wr - soloLevel.wr).toFixed(1) : '—';
+    h += '<td style="text-align:center;padding:8px;color:' + (parseFloat(edge)>0?'#22c55e':'#ef4444') + ';">' + (parseFloat(edge)>0?'+':'') + edge + 'pp</td>';
+    h += '</tr>';
+  });
+  h += '</tbody></table>';
+
+  // Top Strategy Pairs
+  h += '<h3 style="font-size:15px;color:#fbbf24;margin-bottom:8px;">Top Strategy Pairs (When Both Agree)</h3>';
+  h += '<p style="font-size:11px;color:#64748b;margin-bottom:8px;">Strategies from different systems that, when both signaling the same symbol+direction, produce the best results.</p>';
+  h += '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:24px;">';
+  h += '<thead><tr style="border-bottom:1px solid #333;">';
+  h += '<th style="text-align:left;padding:6px;color:#94a3b8;">#</th>';
+  h += '<th style="text-align:left;padding:6px;color:#94a3b8;">Strategy Pair</th>';
+  h += '<th style="text-align:center;padding:6px;color:#94a3b8;">Trades</th>';
+  h += '<th style="text-align:center;padding:6px;color:#94a3b8;">WR</th>';
+  h += '<th style="text-align:center;padding:6px;color:#94a3b8;">Avg PnL</th>';
+  h += '<th style="text-align:left;padding:6px;color:#94a3b8;">Symbols</th>';
+  h += '</tr></thead><tbody>';
+  pairs.slice(0, 15).forEach((p, i) => {
+    const wrColor = p.wr >= 60 ? '#22c55e' : p.wr >= 45 ? '#f59e0b' : '#ef4444';
+    const pnlColor = p.avg >= 0 ? '#22c55e' : '#ef4444';
+    const pairDisplay = p.pair.split(' + ').map(s => {
+      const parts = s.split('::');
+      return '<span style="color:#94a3b8;font-size:10px;">' + (parts[0]||'') + '</span> <span style="color:#e2e8f0;">' + (parts[1]||parts[0]) + '</span>';
+    }).join(' <span style="color:#8b5cf6;">+</span> ');
+    h += '<tr style="border-bottom:1px solid #1a1a30;">';
+    h += '<td style="padding:6px;color:#64748b;">' + (i+1) + '</td>';
+    h += '<td style="padding:6px;">' + pairDisplay + '</td>';
+    h += '<td style="text-align:center;padding:6px;color:#e2e8f0;font-weight:600;">' + p.trades + '</td>';
+    h += '<td style="text-align:center;padding:6px;color:' + wrColor + ';font-weight:700;">' + p.wr + '%</td>';
+    h += '<td style="text-align:center;padding:6px;color:' + pnlColor + ';">' + (p.avg>=0?'+':'') + p.avg.toFixed(3) + '%</td>';
+    h += '<td style="padding:6px;color:#64748b;font-size:10px;">' + p.syms.join(', ') + '</td>';
+    h += '</tr>';
+  });
+  h += '</tbody></table></div>';
+
+  // Top System Combos
+  h += '<h3 style="font-size:15px;color:#22d3ee;margin-bottom:8px;">Top System Combos</h3>';
+  h += '<p style="font-size:11px;color:#64748b;margin-bottom:8px;">When both systems have picks on the same symbol+direction simultaneously, these combos perform best.</p>';
+  h += '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:24px;">';
+  h += '<thead><tr style="border-bottom:1px solid #333;">';
+  h += '<th style="text-align:left;padding:6px;color:#94a3b8;">#</th>';
+  h += '<th style="text-align:left;padding:6px;color:#94a3b8;">System Combo</th>';
+  h += '<th style="text-align:center;padding:6px;color:#94a3b8;">Trades</th>';
+  h += '<th style="text-align:center;padding:6px;color:#94a3b8;">WR</th>';
+  h += '<th style="text-align:center;padding:6px;color:#94a3b8;">Total PnL</th>';
+  h += '<th style="text-align:center;padding:6px;color:#94a3b8;">Avg PnL</th>';
+  h += '</tr></thead><tbody>';
+  combos.slice(0, 15).forEach((c, i) => {
+    const wrColor = c.wr >= 50 ? '#22c55e' : c.wr >= 40 ? '#f59e0b' : '#ef4444';
+    const pnlColor = c.pnl >= 0 ? '#22c55e' : '#ef4444';
+    h += '<tr style="border-bottom:1px solid #1a1a30;">';
+    h += '<td style="padding:6px;color:#64748b;">' + (i+1) + '</td>';
+    h += '<td style="padding:6px;color:#e2e8f0;">' + c.combo + '</td>';
+    h += '<td style="text-align:center;padding:6px;color:#e2e8f0;font-weight:600;">' + c.trades + '</td>';
+    h += '<td style="text-align:center;padding:6px;color:' + wrColor + ';font-weight:700;">' + c.wr + '%</td>';
+    h += '<td style="text-align:center;padding:6px;color:' + pnlColor + ';font-weight:600;">' + (c.pnl>=0?'+':'') + c.pnl.toFixed(1) + '%</td>';
+    h += '<td style="text-align:center;padding:6px;color:' + pnlColor + ';">' + (c.avg>=0?'+':'') + c.avg.toFixed(3) + '%</td>';
+    h += '</tr>';
+  });
+  h += '</tbody></table></div>';
+
+  // Worst performers
+  const worstPairs = [...pairs].sort((a,b) => a.wr - b.wr).slice(0, 5);
+  if (worstPairs.length) {
+    h += '<h3 style="font-size:14px;color:#ef4444;margin-bottom:8px;">Worst Strategy Pairs (Avoid These Combos)</h3>';
+    h += '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:16px;">';
+    h += '<thead><tr style="border-bottom:1px solid #333;"><th style="text-align:left;padding:6px;color:#94a3b8;">Pair</th><th style="text-align:center;padding:6px;color:#94a3b8;">Trades</th><th style="text-align:center;padding:6px;color:#94a3b8;">WR</th><th style="text-align:center;padding:6px;color:#94a3b8;">Avg PnL</th></tr></thead><tbody>';
+    worstPairs.forEach(p => {
+      const names = p.pair.split(' + ').map(s => s.split('::')[1]||s).join(' + ');
+      h += '<tr style="border-bottom:1px solid #1a1a30;"><td style="padding:6px;color:#fca5a5;">' + names + '</td>';
+      h += '<td style="text-align:center;padding:6px;">' + p.trades + '</td>';
+      h += '<td style="text-align:center;padding:6px;color:#ef4444;font-weight:700;">' + p.wr + '%</td>';
+      h += '<td style="text-align:center;padding:6px;color:#ef4444;">' + p.avg.toFixed(3) + '%</td></tr>';
+    });
+    h += '</tbody></table></div>';
+  }
+
+  // Direction breakdown
+  h += '<h3 style="font-size:14px;color:#818cf8;margin-bottom:8px;">LONG vs SHORT by Agreement</h3>';
+  ['LONG','SHORT'].forEach(dir => {
+    const dirPicks = closed.filter(p => p.direction === dir);
+    const lo = stats(dirPicks.filter(p => p._sys_agree <= 3));
+    const mid = stats(dirPicks.filter(p => p._sys_agree >= 4 && p._sys_agree <= 14));
+    const hi = stats(dirPicks.filter(p => p._sys_agree >= 15));
+    const arrow = dir === 'LONG' ? '&#x25B2;' : '&#x25BC;';
+    const dirColor = dir === 'LONG' ? '#22c55e' : '#ef4444';
+    h += '<div style="display:inline-block;margin-right:20px;margin-bottom:12px;background:#0f1628;border-radius:6px;padding:10px 14px;border:1px solid #1e293b;">';
+    h += '<div style="font-size:13px;font-weight:700;color:' + dirColor + ';margin-bottom:6px;">' + arrow + ' ' + dir + ' (' + dirPicks.length + ' trades)</div>';
+    h += '<div style="font-size:11px;color:#94a3b8;">Low (1-3): <span style="color:' + (lo.wr>=45?'#22c55e':'#ef4444') + '">' + lo.wr + '% WR</span> (' + lo.trades + ') | ';
+    h += 'Med (4-14): <span style="color:' + (mid.wr>=45?'#22c55e':'#ef4444') + '">' + mid.wr + '% WR</span> (' + mid.trades + ') | ';
+    h += 'High (15+): <span style="color:' + (hi.wr>=45?'#22c55e':'#ef4444') + '">' + hi.wr + '% WR</span> (' + hi.trades + ')</div>';
+    h += '</div>';
+  });
+
+  h += '<div style="margin-top:16px;padding-top:12px;border-top:1px solid #333;font-size:10px;color:#64748b;text-align:center;">Analysis computed live from ' + closed.length + ' closed picks. Agreement = number of systems with active picks on same symbol+direction.</div>';
+
+  modal.querySelector('div').innerHTML = h;
+}
+
+function renderWhatIfFromJSON(data, modal) {
+  // Fallback: render from pre-computed JSON
+  let h = '';
+  h += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">';
+  h += '<h2 style="font-size:20px;color:#a855f7;font-weight:800;">What-If Consensus Profitability</h2>';
+  h += '<button onclick="document.getElementById(\'whatif-modal\').style.display=\'none\'" style="background:none;border:none;color:#888;font-size:24px;cursor:pointer;">&times;</button>';
+  h += '</div>';
+  if (data.tldr) {
+    h += '<div style="background:rgba(139,92,246,0.1);border:1px solid #8b5cf6;border-radius:8px;padding:14px;margin-bottom:16px;">';
+    h += '<div style="font-size:12px;color:#c4b5fd;font-weight:700;margin-bottom:4px;">TLDR</div>';
+    h += '<div style="font-size:13px;color:#e2e8f0;line-height:1.6;">' + data.tldr + '</div>';
+    h += '</div>';
+  }
+  const levels = data.by_agreement_level || {};
+  h += '<h3 style="font-size:14px;color:#c4b5fd;margin-bottom:8px;">By Agreement Level</h3>';
+  h += '<table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:20px;">';
+  h += '<thead><tr style="border-bottom:1px solid #333;"><th style="text-align:left;padding:6px;color:#94a3b8;">Level</th><th style="text-align:center;padding:6px;color:#94a3b8;">Trades</th><th style="text-align:center;padding:6px;color:#94a3b8;">WR</th><th style="text-align:center;padding:6px;color:#94a3b8;">PnL</th></tr></thead><tbody>';
+  Object.entries(levels).forEach(([k,v]) => {
+    const wrColor = v.wr >= 50 ? '#22c55e' : v.wr >= 40 ? '#f59e0b' : '#ef4444';
+    h += '<tr style="border-bottom:1px solid #1a1a30;"><td style="padding:6px;color:#e2e8f0;">' + k.replace(/_/g,' ') + '</td>';
+    h += '<td style="text-align:center;padding:6px;">' + v.trades + '</td>';
+    h += '<td style="text-align:center;padding:6px;color:' + wrColor + ';font-weight:700;">' + v.wr + '%</td>';
+    h += '<td style="text-align:center;padding:6px;color:' + (v.pnl>=0?'#22c55e':'#ef4444') + ';">' + (v.pnl>=0?'+':'') + v.pnl.toFixed(1) + '</td></tr>';
+  });
+  h += '</tbody></table>';
+  const bp = data.best_strategy_pairs || [];
+  if (bp.length) {
+    h += '<h3 style="font-size:14px;color:#fbbf24;margin-bottom:8px;">Top Strategy Pairs</h3>';
+    h += '<table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:16px;">';
+    h += '<thead><tr style="border-bottom:1px solid #333;"><th style="text-align:left;padding:6px;color:#94a3b8;">Pair</th><th style="text-align:center;padding:6px;color:#94a3b8;">Trades</th><th style="text-align:center;padding:6px;color:#94a3b8;">WR</th><th style="text-align:center;padding:6px;color:#94a3b8;">Avg PnL</th></tr></thead><tbody>';
+    bp.slice(0,10).forEach(p => {
+      const names = (p.pair || []).map(s => s.split('::')[1]||s).join(' + ');
+      const wrColor = p.wr >= 60 ? '#22c55e' : p.wr >= 45 ? '#f59e0b' : '#ef4444';
+      h += '<tr style="border-bottom:1px solid #1a1a30;"><td style="padding:6px;color:#e2e8f0;">' + names + '</td>';
+      h += '<td style="text-align:center;padding:6px;">' + p.trades + '</td>';
+      h += '<td style="text-align:center;padding:6px;color:' + wrColor + ';font-weight:700;">' + p.wr + '%</td>';
+      h += '<td style="text-align:center;padding:6px;color:' + (p.avg_pnl>=0?'#22c55e':'#ef4444') + ';">' + (p.avg_pnl>=0?'+':'') + (p.avg_pnl||0).toFixed(3) + '%</td></tr>';
+    });
+    h += '</tbody></table>';
+  }
+  h += '<div style="font-size:10px;color:#64748b;text-align:center;">Pre-computed at ' + (data.generated_at||'?') + ' from ' + (data.total_closed_analyzed||'?') + ' picks.</div>';
+  modal.querySelector('div').innerHTML = h;
+}
 </script>
 <div style="position:fixed;bottom:0;left:0;right:0;background:rgba(10,10,18,0.95);border-top:1px solid #2a2a4a;padding:6px 16px;font-size:11px;color:#888;text-align:center;z-index:9999;backdrop-filter:blur(4px);">
   <strong style="color:#f59e0b;">Disclaimer:</strong> This is <strong>NOT financial advice</strong>. All trading signals, picks, scores, and analysis are for <strong>educational and research purposes only</strong>. Past performance does not guarantee future results. Trading cryptocurrencies involves substantial risk of loss. Always do your own research (DYOR) before making any investment decisions.
