@@ -547,10 +547,10 @@ a:hover { text-decoration: underline; }
     <option value="">All Scores (no filter)</option>
     <option value="noise">🚫 Below 30 — Do Not Trade (19-35% WR)</option>
     <option value="paper">📋 30-49 — Paper Trade Zone (35% WR, -0.65% avg)</option>
-    <option value="trade" selected>💰 50+ — Trade Entry 1x (53% WR)</option>
+    <option value="trade">💰 50+ — Trade Entry 1x (53% WR)</option>
     <option value="conviction">⚡ 70+ — High Conviction 2x Max (82% WR)</option>
   </select>
-  <span id="score-tier-leverage-label" style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:4px;font-size:11px;font-weight:600;margin-left:4px;background:rgba(34,197,94,0.15);color:#22c55e;border:1px solid rgba(34,197,94,0.3);">💰 1x — No Leverage</span>
+  <span id="score-tier-leverage-label" style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:4px;font-size:11px;font-weight:600;margin-left:4px;background:rgba(107,114,128,0.15);color:#9ca3af;border:1px solid rgba(107,114,128,0.3);">All scores — no tier filter</span>
 
   <button id="btn-export-excel" style="background:linear-gradient(135deg,#217346,#33a852);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Export filtered active picks to CSV (opens in Excel)">📊 Export Active (CSV)</button>
   <button id="btn-export-closed" style="background:linear-gradient(135deg,#4a2176,#7c3aed);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Export filtered closed/resolved picks to CSV">📋 Export Closed (CSV)</button>
@@ -569,18 +569,6 @@ a:hover { text-decoration: underline; }
   <button id="btn-full-refresh" style="background:var(--card);color:#f59e0b;border:1px solid #f59e0b;border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:4px;" title="Triggers GitHub Actions pipeline to regenerate ALL data from scratch (all 30+ sources). Takes ~3-5 min. Page auto-reloads when done. Note: requires GitHub auth token — if not set, page just reloads after 3 min (pipeline runs on schedule anyway).">🔄 Full Refresh</button>
   <button id="btn-refresh-picks" style="background:var(--card);color:#22d3ee;border:1px solid #22d3ee;border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:4px;" title="Run Momentum Scalp Scanner + Tracked Picks Generator. Scans Binance for top gainers, runs strategies on new symbols, generates forward-test picks. Takes ~2-3 min.">&#9889; Refresh Picks</button>
   <span id="data-age-indicator" style="font-size:10px;color:var(--text-dim);margin-left:6px;"></span>
-</div>
-
-<!-- Cross-System Agreement Matrix -->
-<div id="agreement-matrix" style="margin-bottom:16px;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:16px;display:none;">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;cursor:pointer;" onclick="document.getElementById('matrix-body').style.display=document.getElementById('matrix-body').style.display==='none'?'block':'none';this.querySelector('.collapse-icon').textContent=document.getElementById('matrix-body').style.display==='none'?'\u25B6':'\u25BC';">
-    <h2 style="font-size:16px;font-weight:700;letter-spacing:0.5px;"><span class="collapse-icon" style="font-size:12px;margin-right:6px;">&#x25BC;</span>Cross-System Agreement Matrix</h2>
-    <div style="display:flex;align-items:center;gap:8px;">
-      <span id="matrix-dedup-info" style="font-size:10px;color:var(--yellow);"></span>
-      <span id="matrix-timestamp" style="font-size:11px;color:var(--text-dim);"></span>
-    </div>
-  </div>
-  <div id="matrix-body" style="overflow-x:auto;overflow-y:visible;position:relative;"></div>
 </div>
 
 <div class="tab-bar" id="tab-bar">
@@ -3876,7 +3864,8 @@ function renderPicks() {
   const _tpLabel = _tpHitCount > 0 ? `${window._showTpHitPicks ? 'Hide' : 'Show'} TP Winners (${_tpHitCount})` : (window._showTpHitPicks ? 'Hide TP Winners' : 'Show TP Winners');
   const _tpHitBtn = ` <button id="btn-tp-hit-toggle" style="background:${window._showTpHitPicks ? 'linear-gradient(135deg,#22c55e,#059669)' : 'linear-gradient(135deg,#374151,#1f2937)'};color:#fff;border:none;border-radius:6px;padding:4px 12px;font-weight:600;font-size:11px;cursor:pointer;vertical-align:middle;margin-left:8px" title="Show/hide picks that already hit Take Profit. These are winners but no longer active entries.">${_tpLabel}</button>`;
   const _resolvedNote = (_tpHitCount + _slHitCount) > 0 ? ` <span style="font-size:11px;color:#6b7280;margin-left:4px">(${_tpHitCount} TP + ${_slHitCount} SL resolved, hidden)</span>` : '';
-  el('tab-active').innerHTML = regimeBanner + warningSection + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}${_tpHitBtn}${_resolvedNote}</h2>` + picksTable(activePicks, activeCols);
+  el('tab-active').innerHTML = regimeBanner + warningSection + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}${_tpHitBtn}${_resolvedNote}</h2><div id="active-inline-filters" style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px;align-items:center;font-size:11px;"></div>` + picksTable(activePicks, activeCols);
+  updateInlineFilters();
   // Wire TP HIT toggle button
   const _tpBtn = document.getElementById('btn-tp-hit-toggle');
   if (_tpBtn) _tpBtn.addEventListener('click', () => { window._showTpHitPicks = !window._showTpHitPicks; renderSummary(); renderPicks(); });
@@ -4983,7 +4972,28 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
 });
 
 // ── Filter events ──
-function onFilterChange() { renderSummary(); renderPicks(); }
+function onFilterChange() { renderSummary(); renderPicks(); updateInlineFilters(); }
+function updateInlineFilters() {
+  const container = document.getElementById('active-inline-filters');
+  if (!container) return;
+  const f = typeof getFilters === 'function' ? getFilters() : {};
+  const scoreTier = (el('f-score-tier') || {}).value || '';
+  let pills = [];
+  if (f.asset) pills.push({label: f.asset, filter: 'f-asset'});
+  if (f.dir) pills.push({label: f.dir, filter: 'f-dir'});
+  if (f.system) pills.push({label: f.system.replace(/_/g,' '), filter: 'f-system'});
+  if (f.timeframe) pills.push({label: 'TF: '+f.timeframe, filter: 'f-timeframe'});
+  if (scoreTier) {
+    const opt = el('f-score-tier');
+    const text = opt ? opt.options[opt.selectedIndex]?.textContent : scoreTier;
+    pills.push({label: 'Score: '+text, filter: 'f-score-tier'});
+  }
+  if (f.conf) pills.push({label: 'Conf \u2265 '+f.conf, filter: 'f-conf'});
+  if (f.search) pills.push({label: '\uD83D\uDD0D '+f.search, filter: 'f-search', isInput: true});
+  if (!pills.length) { container.innerHTML = ''; return; }
+  container.innerHTML = '<span style="color:var(--text-dim);margin-right:4px;">Filters:</span>' +
+    pills.map(function(p) { return '<span style="background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.4);color:#fca5a5;padding:1px 6px;border-radius:4px;cursor:pointer;font-weight:600;" onclick="document.getElementById(\''+p.filter+'\').value=\'\';onFilterChange();" title="Click to remove this filter">'+p.label+' \u2715</span>'; }).join('');
+}
 ['f-asset', 'f-system', 'f-status', 'f-dir', 'f-pnl', 'f-conf', 'f-age', 'f-tp-rem', 'f-sort', 'f-conflicts', 'f-timeframe'].forEach(id => {
   el(id).addEventListener('change', onFilterChange);
 });
@@ -8865,7 +8875,8 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         });
 
-        // --- Column filter inputs ---
+        // --- Column filter inputs (DISABLED — adds noise, page has dedicated filter bar) ---
+        return; // Skip all inline column filters
         if (headers.length < 3) return;
         if (table.querySelectorAll('tr').length < 5) return;
 
@@ -8904,6 +8915,30 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 });
 </script>
+
+<!-- Cross-System Agreement Matrix (moved to bottom) -->
+<div id="agreement-matrix" style="margin-bottom:16px;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:16px;display:none;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;cursor:pointer;" onclick="document.getElementById('matrix-body').style.display=document.getElementById('matrix-body').style.display==='none'?'block':'none';this.querySelector('.collapse-icon').textContent=document.getElementById('matrix-body').style.display==='none'?'\u25B6':'\u25BC';">
+    <h2 style="font-size:16px;font-weight:700;letter-spacing:0.5px;"><span class="collapse-icon" style="font-size:12px;margin-right:6px;">&#x25BC;</span>Cross-System Agreement Matrix</h2>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <span id="matrix-dedup-info" style="font-size:10px;color:var(--yellow);"></span>
+      <span id="matrix-timestamp" style="font-size:11px;color:var(--text-dim);"></span>
+    </div>
+  </div>
+  <div id="matrix-body" style="overflow-x:auto;overflow-y:visible;position:relative;"></div>
+</div>
+
+<!-- Strategy Consensus Matrix (True Signal) -->
+<div id="strategy-consensus-matrix" style="margin-bottom:16px;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:16px;display:none;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;cursor:pointer;" onclick="document.getElementById('scm-body').style.display=document.getElementById('scm-body').style.display==='none'?'block':'none';this.querySelector('.collapse-icon').textContent=document.getElementById('scm-body').style.display==='none'?'\u25B6':'\u25BC';">
+    <h2 style="font-size:16px;font-weight:700;letter-spacing:0.5px;"><span class="collapse-icon" style="font-size:12px;margin-right:6px;">&#x25BC;</span>Strategy Consensus Matrix <span style="font-size:11px;color:var(--green);font-weight:400;">(True Signal)</span></h2>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <span id="scm-timestamp" style="font-size:11px;color:var(--text-dim);"></span>
+    </div>
+  </div>
+  <div id="scm-body" style="overflow-x:auto;overflow-y:visible;position:relative;"></div>
+</div>
+
 <div style="position:fixed;bottom:0;left:0;right:0;background:rgba(10,10,18,0.95);border-top:1px solid #2a2a4a;padding:6px 16px;font-size:11px;color:#888;text-align:center;z-index:9999;backdrop-filter:blur(4px);">
   <strong style="color:#f59e0b;">Disclaimer:</strong> This is <strong>NOT financial advice</strong>. All trading signals, picks, scores, and analysis are for <strong>educational and research purposes only</strong>. Past performance does not guarantee future results. Trading cryptocurrencies involves substantial risk of loss. Always do your own research (DYOR) before making any investment decisions.
 </div>
