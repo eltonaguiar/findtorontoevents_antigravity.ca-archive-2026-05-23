@@ -325,7 +325,7 @@ a:hover { text-decoration:underline; }
     <div style="margin:20px 0 16px;">
       <h3 style="font-size:18px;font-weight:800;background:linear-gradient(135deg,#a855f7,#c084fc);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;display:inline;">Copy Trader Forward Tests</h3>
       <span class="badge" style="background:rgba(168,85,247,0.2);color:#a855f7;margin-left:10px;font-size:11px;vertical-align:middle;" data-tip="Reverse-engineered from verified top traders with 400-1200% ROI. Portfolios scraped from Hyperliquid on-chain, OKX Elite, and Bybit Masters leaderboards.">FORWARD TEST</span>
-      <p style="font-size:12px;color:var(--text-dim);margin-top:8px;max-width:800px;">Live forward-test portfolios built by reverse-engineering verified top traders from major exchanges. Each portfolio tracks trades, PnL, win rate, and risk metrics in real time. Data refreshed every cycle.</p>
+      <p style="font-size:12px;color:var(--text-dim);margin-top:8px;max-width:800px;">Live forward-test portfolios built by reverse-engineering verified top traders from major exchanges. Each portfolio tracks trades, PnL, win rate, and risk metrics in real time. Data refreshed every <b>10-15 minutes</b> (copy trader scan cycle). Positions are checked for TP/SL exits every <b>30 minutes</b> (portfolio tracker cycle).</p>
     </div>
     <div id="ct-live-tracker"></div>
     <div id="ct-loading" style="text-align:center;padding:40px;color:var(--text-dim);">Loading copy trader data...</div>
@@ -2640,7 +2640,7 @@ function renderCopyTrader() {
         {label:'PnL', pts: sb.pnl_pts||0, max:15, color:'#eab308'},
         {label:'Agree', pts: sb.consensus_pts||0, max:10, color:'#f59e0b'},
         {label:'Vol', pts: sb.activity_pts||0, max:10, color:'#06b6d4'},
-        {label:'Chain', pts: sb.enrich_pts||0, max:15, color:'#ec4899'},
+        {label:'On-Chain', pts: sb.enrich_pts||0, max:15, color:'#ec4899'},
       ];
       hsHtml += `<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:4px 0;padding:4px 0;border-top:1px dashed var(--border);">`;
       for (const b of barData) {
@@ -2769,22 +2769,24 @@ function renderCopyTrader() {
     html += `<div style="text-align:center;"><span style="font-size:20px;font-weight:700;color:#22c55e;">${tracker.active || 0}</span><div style="font-size:8px;color:var(--text-dim);">ACTIVE</div></div>`;
     html += `<div style="text-align:center;"><span style="font-size:20px;font-weight:700;color:var(--text-dim);">${tracker.closed || 0}</span><div style="font-size:8px;color:var(--text-dim);">CLOSED</div></div>`;
     html += `<div style="text-align:center;"><span style="font-size:20px;font-weight:700;color:${wrColor};">${tracker.closed_win_rate || 0}%</span><div style="font-size:8px;color:var(--text-dim);">CLOSED WR</div></div>`;
-    html += `<div style="text-align:center;"><span style="font-size:20px;font-weight:700;color:${pnlColor2};">${(tracker.total_pnl || 0) > 0 ? '+' : ''}${tracker.total_pnl || 0}%</span><div style="font-size:8px;color:var(--text-dim);">TOTAL PnL</div></div>`;
-    html += `<div style="text-align:center;"><span style="font-size:20px;font-weight:700;color:var(--green);">${tracker.avg_pnl_active > 0 ? '+' : ''}${tracker.avg_pnl_active || 0}%</span><div style="font-size:8px;color:var(--text-dim);">AVG ACTIVE</div></div>`;
+    const avgPnlPerTrade = tracker.total_picks_tracked > 0 ? ((tracker.total_pnl || 0) / tracker.total_picks_tracked).toFixed(2) : '0.00';
+    const avgColor = parseFloat(avgPnlPerTrade) >= 0 ? 'var(--green)' : 'var(--red)';
+    html += `<div style="text-align:center;cursor:help;" title="Average PnL per trade = Total PnL sum / Total picks. This is your actual expected return per trade, not portfolio return. Total sum of all trade PnL%: ${tracker.total_pnl || 0}% across ${tracker.total_picks_tracked} trades."><span style="font-size:20px;font-weight:700;color:${avgColor};">${parseFloat(avgPnlPerTrade) > 0 ? '+' : ''}${avgPnlPerTrade}%</span><div style="font-size:8px;color:var(--text-dim);">AVG PnL/TRADE</div></div>`;
+    html += `<div style="text-align:center;cursor:help;" title="Average unrealized PnL of currently open positions."><span style="font-size:20px;font-weight:700;color:var(--green);">${tracker.avg_pnl_active > 0 ? '+' : ''}${tracker.avg_pnl_active || 0}%</span><div style="font-size:8px;color:var(--text-dim);">AVG ACTIVE</div></div>`;
     html += '</div>';
     // History table
     if (trackerHistory.length > 0) {
       html += '<div style="max-height:250px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;">';
       html += '<table style="width:100%;border-collapse:collapse;font-size:10px;">';
       html += '<thead><tr style="background:rgba(255,255,255,0.03);position:sticky;top:0;">';
-      html += '<th style="padding:6px 8px;text-align:left;color:var(--text-dim);font-weight:600;">ENTERED (EST)</th>';
+      html += '<th style="padding:6px 8px;text-align:left;color:var(--text-dim);font-weight:600;" title="When this pick was first discovered and tracked by the high-score pipeline (Eastern Time)">ENTERED (EST)</th>';
       html += '<th style="padding:6px 4px;text-align:left;color:var(--text-dim);font-weight:600;">SYMBOL</th>';
       html += '<th style="padding:6px 4px;text-align:left;color:var(--text-dim);font-weight:600;">DIR</th>';
       html += '<th style="padding:6px 4px;text-align:right;color:var(--text-dim);font-weight:600;">SCORE</th>';
-      html += '<th style="padding:6px 4px;text-align:right;color:var(--text-dim);font-weight:600;">ENTRY $</th>';
-      html += '<th style="padding:6px 4px;text-align:right;color:var(--text-dim);font-weight:600;">PnL</th>';
-      html += '<th style="padding:6px 4px;text-align:right;color:var(--text-dim);font-weight:600;">PEAK</th>';
-      html += '<th style="padding:6px 4px;text-align:center;color:var(--text-dim);font-weight:600;">STATUS</th>';
+      html += '<th style="padding:6px 4px;text-align:right;color:var(--text-dim);font-weight:600;" title="The price at which this pick was entered/discovered">ENTRY $</th>';
+      html += '<th style="padding:6px 4px;text-align:right;color:var(--text-dim);font-weight:600;" title="Current unrealized profit/loss percentage. Calculated as (current_price - entry_price) / entry_price for LONG, or inverse for SHORT. This is the PnL if you closed the trade RIGHT NOW.">PnL</th>';
+      html += '<th style="padding:6px 4px;text-align:right;color:var(--text-dim);font-weight:600;" title="Peak PnL = the highest unrealized PnL this trade reached before closing or current. Shows how much profit you COULD have captured at the best moment. If Peak > PnL, the trade pulled back from its high.">PEAK</th>';
+      html += '<th style="padding:6px 4px;text-align:center;color:var(--text-dim);font-weight:600;" title="ACTIVE = position still open. TP_HIT = Take Profit target was reached (winner). SL_HIT = Stop Loss was hit (loser). CLOSED = manually closed or expired.">STATUS</th>';
       html += '</tr></thead><tbody>';
       for (const h of [...trackerHistory].reverse()) {
         let enteredStr = h.entered_at || '';
