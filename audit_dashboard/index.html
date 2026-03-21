@@ -1794,7 +1794,9 @@ function el(id) { return document.getElementById(id); }
 function renderSummary() {
   const s = D.summary || {};
   const f = typeof getFilters === 'function' ? getFilters() : {};
-  const hasFilters = f.asset || f.system || f.status || f.dir || f.search || f.pnl || f.conf || f.age || f.tpRem || f.conflicts || window._provenOnlyFilter || window._scoreGateFilter;
+  const _hasScoreTier = (el('f-score-tier') || {}).value || '';
+  const _hasSort = (el('f-sort') || {}).value || '';
+  const hasFilters = f.asset || f.system || f.status || f.dir || f.search || f.pnl || f.conf || f.age || f.tpRem || f.conflicts || f.timeframe || _hasScoreTier || _hasSort || window._provenOnlyFilter || window._scoreGateFilter;
 
   // When filters active, recompute stats from filtered picks
   let activePicks = D.picks?.active || [];
@@ -2072,17 +2074,31 @@ function renderSummary() {
       const tags = [];
       if (window._provenOnlyFilter) tags.push('<span class="filter-tag" style="background:#22c55e;color:#000">★ Proven Only</span>');
       if (window._scoreGateFilter) tags.push('<span class="filter-tag" style="background:#a78bfa;color:#000">🎯 Score ≥ 24</span>');
-      if (f.timeframe) tags.push('<span class="filter-tag">TF=' + f.timeframe + '</span>');
-      if (f.asset) tags.push('<span class="filter-tag">' + f.asset + '</span>');
-      if (f.system) tags.push('<span class="filter-tag">' + f.system.replace(/_/g,' ') + '</span>');
-      if (f.dir) tags.push('<span class="filter-tag">' + f.dir + '</span>');
-      if (f.status) tags.push('<span class="filter-tag">' + f.status + '</span>');
-      if (f.pnl) tags.push('<span class="filter-tag">PnL: ' + f.pnl + '</span>');
-      if (f.conf) tags.push('<span class="filter-tag">Conf ≥ ' + f.conf + '</span>');
-      if (f.age) tags.push('<span class="filter-tag">Age ≤ ' + f.age + 'h</span>');
-      if (f.tpRem) tags.push('<span class="filter-tag">TP Rem ≤ ' + f.tpRem + '%</span>');
-      if (f.search) tags.push('<span class="filter-tag">Search: ' + f.search + '</span>');
-      if (f.conflicts && f.conflicts !== '') tags.push('<span class="filter-tag">' + f.conflicts + '</span>');
+      if (f.timeframe) tags.push('<span class="filter-tag" style="cursor:pointer" onclick="el(\'f-timeframe\').value=\'\';onFilterChange();">TF=' + f.timeframe + ' ✕</span>');
+      if (f.asset) tags.push('<span class="filter-tag" style="cursor:pointer" onclick="el(\'f-asset\').value=\'\';onFilterChange();">' + f.asset + ' ✕</span>');
+      if (f.system) tags.push('<span class="filter-tag" style="cursor:pointer" onclick="el(\'f-system\').value=\'\';onFilterChange();">' + f.system.replace(/_/g,' ') + ' ✕</span>');
+      if (f.dir) tags.push('<span class="filter-tag" style="cursor:pointer" onclick="el(\'f-dir\').value=\'\';onFilterChange();">' + f.dir + ' ✕</span>');
+      if (f.status) tags.push('<span class="filter-tag" style="cursor:pointer" onclick="el(\'f-status\').value=\'\';onFilterChange();">' + f.status + ' ✕</span>');
+      if (f.pnl) tags.push('<span class="filter-tag" style="cursor:pointer" onclick="el(\'f-pnl\').value=\'\';onFilterChange();">PnL: ' + f.pnl + ' ✕</span>');
+      if (f.conf) tags.push('<span class="filter-tag" style="cursor:pointer" onclick="el(\'f-conf\').value=\'\';onFilterChange();">Conf ≥ ' + f.conf + ' ✕</span>');
+      if (f.age) tags.push('<span class="filter-tag" style="cursor:pointer" onclick="el(\'f-age\').value=\'\';onFilterChange();">Age ≤ ' + f.age + 'h ✕</span>');
+      if (f.tpRem) tags.push('<span class="filter-tag" style="cursor:pointer" onclick="el(\'f-tp-rem\').value=\'\';onFilterChange();">TP Rem ≤ ' + f.tpRem + '% ✕</span>');
+      if (f.search) tags.push('<span class="filter-tag" style="cursor:pointer" onclick="el(\'f-search\').value=\'\';onFilterChange();">Search: ' + f.search + ' ✕</span>');
+      if (f.conflicts && f.conflicts !== '') tags.push('<span class="filter-tag" style="cursor:pointer" onclick="el(\'f-conflicts\').value=\'\';onFilterChange();">' + f.conflicts + ' ✕</span>');
+      // Score tier
+      const _scoreTierEl = el('f-score-tier');
+      const _scoreTierVal = _scoreTierEl ? _scoreTierEl.value : '';
+      if (_scoreTierVal) {
+        const _scoreTierText = _scoreTierEl.options[_scoreTierEl.selectedIndex]?.textContent || _scoreTierVal;
+        tags.push('<span class="filter-tag" style="background:#eab30833;border-color:#eab308;color:#eab308;cursor:pointer" onclick="el(\'f-score-tier\').value=\'\';onFilterChange();">Score: ' + _scoreTierText + ' ✕</span>');
+      }
+      // Sort
+      const _sortEl = el('f-sort');
+      const _sortVal = _sortEl ? _sortEl.value : '';
+      if (_sortVal) {
+        const _sortText = _sortEl.options[_sortEl.selectedIndex]?.textContent || _sortVal;
+        tags.push('<span class="filter-tag" style="background:#6b728033;border-color:#6b7280;color:#9ca3af;cursor:pointer" onclick="el(\'f-sort\').value=\'\';onFilterChange();">Sort: ' + _sortText + ' ✕</span>');
+      }
       indicator.innerHTML = '⚠️ <strong>Filtered view</strong> — metrics above reflect only: ' + tags.join(' ') + ' <span style="color:#6b7280;margin-left:6px">(showing ' + totalActive + ' of ' + (D.picks?.active||[]).length + ' total active picks)</span>';
       indicator.style.display = 'block';
     } else {
