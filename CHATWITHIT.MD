@@ -45,30 +45,31 @@ Current filter at score>=50 is TOO AGGRESSIVE — killing 76% of winning picks.
 - [ ] Add strategy-family scoring weights to score calculation
 
 ### LOW-SCORE TRACKER SNAPSHOT (auto-updated)
-**Last scan:** 2026-03-21 11:17:07 UTC
-**Low-score winners:** 122 picks with score <50 and PnL > 0
-**Total missed PnL:** +214.17%
+**Last scan:** 2026-03-21 12:20:28 UTC
+**Low-score winners:** 134 picks with score <50 and PnL > 0
+**Total missed PnL:** +219.44%
 
 | Strategy Family | Winners | Total PnL% | Avg Score | Recommended Boost |
 |-----------------|---------|------------|-----------|-------------------|
-| copy_trader_highscore | 66 | +104.6% | 30 | +24 |
-| kimi_signal_tracking | 17 | +46.3% | 24 | +30 |
-| rapid_fire | 14 | +45.4% | 40 | +15 |
-| copy_trader_clones | 15 | +10.4% | 26 | +28 |
-| copy_trader_intel | 8 | +6.9% | 34 | +21 |
-| alpha_engine | 2 | +0.5% | 44 | - |
+| copy_trader_highscore | 73 | +106.9% | 30 | +25 |
+| rapid_fire | 19 | +48.5% | 40 | +15 |
+| kimi_signal_tracking | 18 | +44.9% | 25 | +30 |
+| copy_trader_clones | 12 | +12.7% | 26 | +28 |
+| copy_trader_intel | 7 | +5.7% | 34 | +21 |
+| alpha_engine | 3 | +0.4% | 42 | - |
+| super_signals | 2 | +0.2% | 30 | - |
 
 **Top 10 hidden winners:**
 
 | Symbol | PnL% | Score | Family |
 |--------|-------|-------|--------|
 | WAXPUSDT | +17.29% | 46 | rapid_fire |
-| FARTCOINUSDT | +14.44% | 44 | copy_trader_highscore |
-| FIL-USD | +6.86% | 20 | kimi_signal_tracking |
-| ATOM-USD | +6.71% | 18 | kimi_signal_tracking |
-| SOL-USD | +5.63% | 18 | kimi_signal_tracking |
-| XRP-USD | +5.61% | 21 | kimi_signal_tracking |
-| WLDUSDT | +5.55% | 40 | copy_trader_highscore |
+| FARTCOINUSDT | +14.44% | 40 | copy_trader_highscore |
+| ATOM-USD | +7.00% | 18 | kimi_signal_tracking |
+| FIL-USD | +6.05% | 20 | kimi_signal_tracking |
+| XRP-USD | +5.67% | 18 | kimi_signal_tracking |
+| WLDUSDT | +5.55% | 35 | copy_trader_highscore |
+| SOL-USD | +5.31% | 18 | kimi_signal_tracking |
 | PUMPUSDT | +5.15% | 36 | copy_trader_highscore |
 | PENGUUSDT | +4.93% | 36 | rapid_fire |
 | WAXPUSDT | +4.79% | 36 | rapid_fire |
