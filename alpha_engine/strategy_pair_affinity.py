@@ -216,13 +216,16 @@ def _ensure_loaded():
         save_matrix(_MATRIX, _DETAIL)
 
 
-def get_affinity(strategy_name: str, symbol: str) -> float:
-    """Returns 0.0-1.0 affinity score. Higher = better historical performance."""
+def get_affinity(strategy_name: str, symbol: str) -> float | None:
+    """Returns 0.0-1.0 affinity score, or None if no data exists for this strategy.
+    Higher = better historical performance. None means untested (no backtest data)."""
     _ensure_loaded()
     sym = symbol.upper()
     if not sym.endswith("USDT") and not sym.endswith("USD"):
         sym = sym + "USDT"
-    strats = _MATRIX.get(strategy_name, {})
+    strats = _MATRIX.get(strategy_name)
+    if strats is None:
+        return None  # Strategy not in matrix — no backtest data exists
     return strats.get(sym, 0.0)
 
 
