@@ -1667,31 +1667,50 @@ async function fetchLivePrices(isAutoRefresh) {
 
   if (updated > 0) {
     if (!isAutoRefresh) {
-      const f = typeof getFilters === 'function' ? getFilters() : {};
-      const livePicks = picks.filter(p => p._livePrice).filter(p => typeof matchFilter === 'function' ? matchFilter(p, f) : true);
-      const activePnls = livePicks.map(p => p.pnl_pct || 0);
-      if (activePnls.length > 0) {
-        const avgActivePnl = activePnls.reduce((a,b) => a+b, 0) / activePnls.length;
-        const positiveCount = activePnls.filter(p => p > 0).length;
-        const negativeCount = activePnls.filter(p => p <= 0).length;
-        const summaryEl = el('summary-cards');
-        if (summaryEl) {
-          const liveCard = document.createElement('div');
-          liveCard.className = 'stat-card';
-          liveCard.innerHTML = `<div class="label">Active PnL (Live) <span style="color:#22c55e;font-size:9px">\u26a1</span></div><div class="value ${avgActivePnl >= 0 ? 'positive' : 'negative'}">${avgActivePnl >= 0 ? '+' : ''}${avgActivePnl.toFixed(2)}%</div><div class="sub-detail">${livePicks.length} picks with live prices</div><div class="card-tip">Average unrealized PnL across all active picks with live price data. Auto-refreshes every 30s via ${usedApi}. Only includes picks matched by current filters.</div>`;
-          summaryEl.appendChild(liveCard);
-          const liveSplitCard = document.createElement('div');
-          liveSplitCard.className = 'stat-card';
-          liveSplitCard.innerHTML = `<div class="label">Active W/L (Live) <span style="color:#22c55e;font-size:9px">\u26a1</span></div><div class="value">${positiveCount} / ${negativeCount}</div><div class="sub-detail">${(positiveCount/(positiveCount+negativeCount)*100).toFixed(0)}% currently green</div><div class="card-tip">Of the ${livePicks.length} live-priced picks, how many are currently profitable (green) vs underwater (red). This is a snapshot — picks can flip as prices move.</div>`;
-          summaryEl.appendChild(liveSplitCard);
-        }
-      }
+      window._livePriceApi = usedApi;
+      _appendLivePnlCards(usedApi);
     }
     _updateLiveIndicator();
     renderPicks();
     renderAgreementMatrix();
     renderOverview();
     renderLeaderboard();
+  }
+}
+
+// Reusable function to append live PnL cards to summary — called on initial fetch AND after renderSummary()
+function _appendLivePnlCards(apiName) {
+  const picks = ((D.picks||{}).active||[]);
+  const f = typeof getFilters === 'function' ? getFilters() : {};
+  const livePicks = picks.filter(p => p._livePrice).filter(p => typeof matchFilter === 'function' ? matchFilter(p, f) : true);
+  // Also apply score tier filter
+  const scoreTier = (el('f-score-tier') || {}).value || '';
+  const filteredLive = livePicks.filter(p => {
+    const s = p.score || 0;
+    if (scoreTier === 'noise') return s < 30;
+    if (scoreTier === 'paper') return s >= 30 && s < 50;
+    if (scoreTier === 'trade') return s >= 50;
+    if (scoreTier === 'conviction') return s >= 70;
+    return true;
+  });
+  const activePnls = filteredLive.map(p => p.pnl_pct || 0);
+  if (activePnls.length > 0) {
+    const avgActivePnl = activePnls.reduce((a,b) => a+b, 0) / activePnls.length;
+    const positiveCount = activePnls.filter(p => p > 0).length;
+    const negativeCount = activePnls.filter(p => p <= 0).length;
+    const summaryEl = el('summary-cards');
+    if (summaryEl) {
+      // Remove existing live cards first to avoid duplication
+      summaryEl.querySelectorAll('.live-pnl-card').forEach(c => c.remove());
+      const liveCard = document.createElement('div');
+      liveCard.className = 'stat-card live-pnl-card';
+      liveCard.innerHTML = `<div class="label">Active PnL (Live) <span style="color:#22c55e;font-size:9px">\u26a1</span></div><div class="value ${avgActivePnl >= 0 ? 'positive' : 'negative'}">${avgActivePnl >= 0 ? '+' : ''}${avgActivePnl.toFixed(2)}%</div><div class="sub-detail">${filteredLive.length} picks with live prices</div><div class="card-tip">Average unrealized PnL across all active picks with live price data. Auto-refreshes every 30s via ${apiName||'API'}. Only includes picks matched by current filters.</div>`;
+      summaryEl.appendChild(liveCard);
+      const liveSplitCard = document.createElement('div');
+      liveSplitCard.className = 'stat-card live-pnl-card';
+      liveSplitCard.innerHTML = `<div class="label">Active W/L (Live) <span style="color:#22c55e;font-size:9px">\u26a1</span></div><div class="value">${positiveCount} / ${negativeCount}</div><div class="sub-detail">${(positiveCount/(positiveCount+negativeCount)*100).toFixed(0)}% currently green</div><div class="card-tip">Of the ${filteredLive.length} live-priced picks, how many are currently profitable (green) vs underwater (red). This is a snapshot \u2014 picks can flip as prices move.</div>`;
+      summaryEl.appendChild(liveSplitCard);
+    }
   }
 }
 
@@ -2008,6 +2027,9 @@ function renderSummary() {
     </div>`
   ).join('') + mercuryHtml;
   el('last-updated').textContent = D.generated_at ? new Date(D.generated_at).toLocaleString('en-US', { timeZone: 'America/New_York' }) + ' EST' : 'unknown';
+
+  // Re-append live PnL cards if live prices have been fetched
+  if (window._livePriceApi) _appendLivePnlCards(window._livePriceApi);
 
   // ── Active filter indicator ──
   const indicator = el('filter-active-indicator');
