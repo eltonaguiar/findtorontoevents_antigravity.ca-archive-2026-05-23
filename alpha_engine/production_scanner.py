@@ -1362,6 +1362,13 @@ def main():
     except Exception as e:
         print(f"  [RISK] Dynamic risk failed (non-fatal): {e}")
 
+    # 6e2. Pump-and-Dump detection guard -- add pump_risk_score to each pick
+    try:
+        from pump_guard import enrich_picks_with_pump_risk
+        active = enrich_picks_with_pump_risk(active)
+    except Exception as e:
+        print(f"  [PUMP_GUARD] Skipped: {e}")
+
     # 6f. Pick Quality Hard Gates (Phase 12 -- data-driven from 788 closed picks)
     regime = market_ctx.get("market_regime", "neutral")
     active, rejected = apply_quality_gates(active, regime=regime)
