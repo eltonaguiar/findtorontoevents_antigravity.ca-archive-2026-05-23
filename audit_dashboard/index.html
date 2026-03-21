@@ -583,6 +583,17 @@ a:hover { text-decoration: underline; }
   <div id="matrix-body" style="overflow-x:auto;overflow-y:visible;position:relative;"></div>
 </div>
 
+<!-- Strategy Consensus Matrix (True Signal) -->
+<div id="strategy-consensus-matrix" style="margin-bottom:16px;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:16px;display:none;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;cursor:pointer;" onclick="document.getElementById('scm-body').style.display=document.getElementById('scm-body').style.display==='none'?'block':'none';this.querySelector('.collapse-icon').textContent=document.getElementById('scm-body').style.display==='none'?'\u25B6':'\u25BC';">
+    <h2 style="font-size:16px;font-weight:700;letter-spacing:0.5px;"><span class="collapse-icon" style="font-size:12px;margin-right:6px;">&#x25BC;</span>Strategy Consensus Matrix <span style="font-size:11px;color:var(--green);font-weight:400;">(True Signal)</span></h2>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <span id="scm-timestamp" style="font-size:11px;color:var(--text-dim);"></span>
+    </div>
+  </div>
+  <div id="scm-body" style="overflow-x:auto;overflow-y:visible;position:relative;"></div>
+</div>
+
 <div class="tab-bar" id="tab-bar">
   <button class="tab-btn active" data-tab="overview">Overview</button>
   <button class="tab-btn tab-btn-active-gold" data-tab="active" id="btn-jump-active" title="View Active Picks — your live positions">&#x2B50; Active Picks</button>
@@ -1672,6 +1683,7 @@ async function fetchLivePrices(isAutoRefresh) {
     _updateLiveIndicator();
     renderPicks();
     renderAgreementMatrix();
+    renderStrategyConsensus();
     renderOverview();
     renderLeaderboard();
   }
@@ -2739,7 +2751,8 @@ const closedCols = [
   {key:'symbol',label:'Symbol'},{key:'direction',label:'Dir'},{key:'asset_class',label:'Asset'},
   {key:'source_system',label:'System'},{key:'strategy',label:'Strategy'},
   {key:'entry_price',label:'Entry'},{key:'pnl_pct',label:'PnL%'},
-  {key:'exit_reason',label:'Exit Reason'},{key:'timestamp',label:'Time'},
+  {key:'exit_reason',label:'Exit Reason'},
+  {key:'_entry_time',label:'Entry (EST)'},{key:'_exit_time',label:'Exit (EST)'},{key:'_hold_period',label:'Hold'},
 ];
 
 // ── Top-level helper: system name → hyperlink (used by overview + agreement matrix) ──
@@ -3845,6 +3858,25 @@ function renderPicks() {
   // Wire TP HIT toggle button
   const _tpBtn = document.getElementById('btn-tp-hit-toggle');
   if (_tpBtn) _tpBtn.addEventListener('click', () => { window._showTpHitPicks = !window._showTpHitPicks; renderSummary(); renderPicks(); });
+  // Compute entry/exit times and hold period for closed picks
+  closedPicks.forEach(p => {
+    const entryTs = p.timestamp || p.entry_date || p.created_at || '';
+    const exitTs = p.exit_timestamp || p.closed_at || p.exit_time_est || p.exit_date || p.resolved_at || '';
+    p._entry_time = toEST(entryTs);
+    p._exit_time = exitTs ? toEST(exitTs) : '';
+    if (entryTs && exitTs) {
+      try {
+        let e1 = String(entryTs).trim(), e2 = String(exitTs).trim();
+        if (!/[Z+-]\d{2}:?\d{2}$/.test(e1) && !e1.endsWith('Z')) e1 += 'Z';
+        if (!/[Z+-]\d{2}:?\d{2}$/.test(e2) && !e2.endsWith('Z')) e2 += 'Z';
+        const ms = Date.parse(e2) - Date.parse(e1);
+        if (!isNaN(ms) && ms > 0) {
+          const hrs = ms / 3600000;
+          p._hold_period = hrs < 1 ? Math.round(hrs*60)+'m' : hrs < 24 ? hrs.toFixed(1)+'h' : (hrs/24).toFixed(1)+'d';
+        } else p._hold_period = '';
+      } catch(e) { p._hold_period = ''; }
+    } else p._hold_period = '';
+  });
   el('tab-closed').innerHTML = `<h2 style="margin-bottom:12px">Recent Closed Picks (${closedPicks.length})${filterNote}</h2>` + picksTable(closedPicks, closedCols);
 
   // Wire sorting
