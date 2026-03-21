@@ -48,6 +48,7 @@ jobs:
       - name: Generate dashboard payload and build HTML
         run: |
           python -m audit_trail.dashboard_generator
+          python -m alpha_engine.score_booster || echo "Score booster warning (non-fatal)"
           python -m audit_dashboard.blueprint_generator
 
       - name: Sync portfolio data to MySQL (ejaguiar1_stocks)
