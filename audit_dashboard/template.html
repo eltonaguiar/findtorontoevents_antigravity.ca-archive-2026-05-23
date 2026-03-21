@@ -1594,20 +1594,49 @@ async function fetchLivePrices(isAutoRefresh) {
     nonCryptoUpdated++;
   }
 
-  const cryptoSyms = [...new Set(picks
+  // ── Symbol normalizer: maps variant formats to Binance-compatible tickers ──
+  // Returns {apiSym, multiplier} — multiplier scales price back to original denomination
+  function normalizeCryptoSym(raw) {
+    let sym = raw.replace(/-/g, '');
+    let mult = 1;
+    // kPEPEUSDT / kBONKUSDT → Hyperliquid 1000x notation → strip k, price * 1000
+    if (/^k[A-Z]/.test(sym)) {
+      sym = sym.substring(1);  // kPEPEUSDT → PEPEUSDT
+      mult = 1000;
+    }
+    // KPEPEUSDT / KBONKUSDT → uppercase K variant
+    if (/^K[A-Z]{3,}USDT$/.test(sym) && !sym.startsWith('KAS') && !sym.startsWith('KDA')) {
+      sym = sym.substring(1);
+      mult = 1000;
+    }
+    // 1000PEPEUSDT → futures format → strip 1000, price * 1000
+    if (sym.startsWith('1000')) {
+      sym = sym.substring(4);
+      mult = 1000;
+    }
+    // FLOKI_USDT → strip underscore
+    sym = sym.replace(/_/g, '');
+    // Bare tickers need USDT suffix
+    if (!sym.endsWith('USDT') && !sym.endsWith('USD')) sym += 'USDT';
+    return { apiSym: sym, multiplier: mult };
+  }
+
+  // Build unique API symbols and track multipliers per original symbol
+  const symMultipliers = {};  // originalSym → {apiSym, multiplier}
+  const cryptoPickSyms = picks
     .filter(p => {
       const sym = p.symbol || '';
-      // Skip commodities — they're handled by the forex fetcher
       if (COMMODITY_MAP[sym]) return false;
       return sym.endsWith('USDT') || sym.endsWith('USD') || sym.endsWith('-USD') ||
+             sym.startsWith('1000') || /^k[A-Z]/.test(sym) || /^K[A-Z]{3,}USDT/.test(sym) ||
              (p.asset_class||'').toUpperCase() === 'CRYPTO';
     })
-    .map(p => {
-      const sym = p.symbol.replace(/-/g,'');
-      // Bare crypto tickers (e.g. CGPT, VANA) need USDT suffix for API lookup
-      return (sym.endsWith('USDT') || sym.endsWith('USD')) ? sym : sym + 'USDT';
-    })
-  )];
+    .map(p => p.symbol);
+
+  for (const raw of cryptoPickSyms) {
+    if (!symMultipliers[raw]) symMultipliers[raw] = normalizeCryptoSym(raw);
+  }
+  const cryptoSyms = [...new Set(Object.values(symMultipliers).map(v => v.apiSym))];
   if (!cryptoSyms.length) { if (nonCryptoUpdated > 0) renderPicks(); return; }
 
   let priceMap = {};
@@ -1640,8 +1669,12 @@ async function fetchLivePrices(isAutoRefresh) {
 
   let updated = 0;
   for (const p of picks) {
-    const sym = (p.symbol||'').replace(/-/g,'');
-    const livePrice = priceMap[sym] || priceMap[sym.replace(/USD$/,'USDT')] || priceMap[sym + 'USDT'] || priceMap[sym + 'USD'];
+    const raw = (p.symbol||'');
+    const norm = symMultipliers[raw] || normalizeCryptoSym(raw);
+    const apiSym = norm.apiSym;
+    const rawPrice = priceMap[apiSym] || priceMap[apiSym.replace(/USD$/,'USDT')] || priceMap[apiSym + 'USDT'] || priceMap[apiSym + 'USD'];
+    // Apply multiplier: kPEPEUSDT entry is 0.003 (= PEPE*1000), so live price = PEPE * 1000
+    const livePrice = rawPrice ? rawPrice * norm.multiplier : null;
     if (!livePrice || !p.entry_price) continue;
     const entry = parseFloat(p.entry_price);
     if (!entry) continue;
