@@ -1906,13 +1906,24 @@ function renderSummary() {
   const displayLosses = hasFilters ? losses : (s.losses || 0);
   const displaySystems = hasFilters ? uniqueSystems : (s.total_systems || 0);
 
+  // ── Institutional clean metrics ──
+  const cm = s.clean_metrics || {};
+  const cappedPnl = cm.total_pnl_capped;
+  const medianPnl = cm.median_trade_pnl;
+  const outlierCount = cm.outlier_count || 0;
+  const topSymbol = cm.top_symbol;
+  const topSymbolPct = cm.top_symbol_pnl_pct || 0;
+  const concWarning = cm.concentration_warning;
+  const sharpePerTrade = cm.sharpe_per_trade;
+  const winLossRatio = cm.win_loss_ratio;
+
   const cardTips = {
     active: `Total active (open) picks across ${hasFilters ? 'filtered' : 'all'} systems. ${provenPicks} from proven systems (30+ trades, 45%+ WR) and ${probationPicks} from probation/sandbox systems. Stale picks (>48h with <1% PnL) and broken entries (>$1M) are auto-hidden.\n\n───── PROVEN BREAKDOWN ─────\n${provenBreakdownHtml}`,
     closed: `Recently closed trades ${hasFilters ? 'matching current filters' : '(up to 2,000 most recent)'}. Used to calculate Win Rate, PnL, and Profit Factor.`,
     winRate: `Percentage of closed trades that were profitable. Calculated from ${hasFilters ? totalClosed + ' filtered' : 'all'} closed trades. Above 50% = edge exists.`,
-    totalPnl: `Cumulative PnL% across all ${hasFilters ? totalClosed + ' filtered' : ''} closed trades. This is the sum of each trade's individual return, NOT compounded.`,
-    profitFactor: `Total winning PnL ÷ Total losing PnL. PF > 1.0 = making more than losing. PF > 2.0 = strong edge. ${hasFilters ? 'Computed from filtered data.' : ''}`,
-    expectancy: `Average PnL per trade. Positive = each trade makes money on average. Calculated as Total PnL ÷ Number of closed trades.`,
+    totalPnl: `Cumulative PnL% across all ${hasFilters ? totalClosed + ' filtered' : ''} closed trades. This is the sum of each trade's individual return, NOT compounded.${cappedPnl != null ? '\n\nExcl. Outliers (capped +/-10%): ' + fmtPct(cappedPnl) + '\n' + outlierCount + ' trades had |PnL| > 10% and were capped.' : ''}${concWarning ? '\n\n' + concWarning : ''}`,
+    profitFactor: `Total winning PnL / Total losing PnL. PF > 1.0 = making more than losing. PF > 2.0 = strong edge. ${hasFilters ? 'Computed from filtered data.' : ''}`,
+    expectancy: `Average PnL per trade. Positive = each trade makes money on average. Calculated as Total PnL / Number of closed trades.`,
     avgWinLoss: `Average winning trade size vs average losing trade size. Ideally wins should be larger than losses (favorable R:R).`,
     wl: `Raw count of winning vs losing closed trades. ${displayWins}W at avg +${fmt(displayAvgWin,2)}% vs ${displayLosses}L at avg -${fmt(displayAvgLoss,2)}%.`,
     systems: `Number of unique trading systems with active picks ${hasFilters ? 'matching current filters' : ''}. Each system runs different algorithms/strategies.`,
@@ -1923,13 +1934,27 @@ function renderSummary() {
       sub: `<span style="color:var(--green);cursor:help" title="${provenBreakdownHtml.replace(/"/g,'&quot;')}">${provenPicks} proven</span> · <span style="color:var(--yellow)">${probationPicks} sandbox</span>` },
     { label: 'Closed Picks', value: hasFilters ? totalClosed : (s.total_closed_picks || 0), tip: cardTips.closed },
     { label: 'Win Rate', value: fmt(displayWinRate) + '%', cls: displayWinRate >= 50 ? 'positive' : 'negative', tip: cardTips.winRate + ' — Click for drill-down by system, month, and score tier.', clickable: true, clickFn: 'showWrDrillDown' },
-    { label: 'Total PnL', value: fmtPct(displayPnl), cls: displayPnl >= 0 ? 'positive' : 'negative', tip: cardTips.totalPnl },
-    { label: 'Profit Factor', value: displayPF === Infinity ? '∞' : displayPF != null ? fmt(displayPF, 2) : '\u2014', cls: displayPF >= 1.0 ? 'positive' : 'negative', tip: cardTips.profitFactor },
+    { label: 'Total PnL', value: fmtPct(displayPnl), cls: displayPnl >= 0 ? 'positive' : 'negative', tip: cardTips.totalPnl,
+      sub: cappedPnl != null ? `<span style="color:var(--text-dim);font-size:10px">excl. outliers: <span style="color:${cappedPnl >= 0 ? 'var(--green)' : 'var(--red)'};font-weight:600">${fmtPct(cappedPnl)}</span> (${outlierCount} capped)</span>` : '' },
+    { label: 'Median Trade', value: medianPnl != null ? fmtPct(medianPnl) : '\u2014', cls: medianPnl != null ? (medianPnl >= 0 ? 'positive' : 'negative') : '', tip: 'Median PnL per trade. Unlike average, the median is NOT affected by outliers. If median is negative but total PnL is positive, a few big winners are masking many small losses. This is the most honest single metric.' },
+    { label: 'Profit Factor', value: displayPF === Infinity ? '\u221e' : displayPF != null ? fmt(displayPF, 2) : '\u2014', cls: displayPF >= 1.0 ? 'positive' : 'negative', tip: cardTips.profitFactor },
     { label: 'Expectancy', value: displayExpectancy != null ? (displayExpectancy >= 0 ? '+' : '') + fmt(displayExpectancy, 2) + '%' : '\u2014', cls: displayExpectancy >= 0 ? 'positive' : 'negative', tip: cardTips.expectancy },
-    { label: 'Avg Win / Loss', value: `+${fmt(displayAvgWin, 2)}% / -${fmt(displayAvgLoss, 2)}%`, tip: cardTips.avgWinLoss },
+    { label: 'Avg Win / Loss', value: `+${fmt(displayAvgWin, 2)}% / -${fmt(displayAvgLoss, 2)}%`, tip: cardTips.avgWinLoss,
+      sub: winLossRatio != null ? `<span style="color:var(--text-dim);font-size:10px">W/L Ratio: <span style="color:${winLossRatio >= 1 ? 'var(--green)' : 'var(--red)'}; font-weight:600">${fmt(winLossRatio, 2)}</span></span>` : '' },
     { label: 'W / L', value: `${displayWins} / ${displayLosses}`, tip: cardTips.wl },
     { label: 'Systems', value: displaySystems, tip: cardTips.systems },
   ];
+
+  // ── Concentration Warning Badge ──
+  if (concWarning && !hasFilters) {
+    cards.push({
+      label: 'Concentration Risk',
+      value: topSymbol ? topSymbol + ' ' + fmt(topSymbolPct, 0) + '%' : 'OK',
+      cls: topSymbolPct > 50 ? 'negative' : topSymbolPct > 25 ? '' : 'positive',
+      tip: concWarning || 'No concentration issues detected. Top symbol contributes less than 25% of total PnL.',
+      sub: topSymbolPct > 25 ? `<span style="color:var(--red);font-size:10px;font-weight:600">${topSymbolPct > 50 ? 'HIGH' : 'MODERATE'} — diversify</span>` : `<span style="color:var(--green);font-size:10px">healthy diversification</span>`
+    });
+  }
 
   // ── Mercury Validation Metrics ──
   const mDailyVol = s.daily_volatility_pct;
@@ -1993,6 +2018,16 @@ function renderSummary() {
     cls: mCalmar != null ? (mCalmar >= 3.0 ? 'positive' : (mCalmar >= 1.0 ? '' : 'negative')) : '',
     tip: 'Calmar = Your annual profit divided by your worst dip. ELI5: If you made 30% this year but your account dropped 10% at one point, your Calmar is 3.0 (30/10). It answers: "Is the profit worth the stomach-churning drops?" Calmar 1.0 = barely worth it. Calmar 3.0+ = great returns with manageable pain. Target for world-class: 3.0+.'
   });
+
+  // ── Per-Trade Sharpe card (from stats cleaner) ──
+  if (sharpePerTrade != null) {
+    mercuryCards.push({
+      label: 'Sharpe (per-trade)',
+      value: fmt(sharpePerTrade, 4),
+      cls: sharpePerTrade > 0 ? 'positive' : 'negative',
+      tip: 'Per-trade Sharpe Ratio computed on capped (+/-10%) returns. Unlike daily Sharpe, this measures risk-adjusted return per individual trade. Positive = on average, each trade adds more return than risk. Computed from ' + (cm.total_resolved || 0) + ' resolved trades with outliers capped.'
+    });
+  }
 
   // ── Backtest-Forward Correlation card ──
   const mBtFwdCorr = s.bt_fwd_correlation;
@@ -3953,22 +3988,30 @@ function renderOverview() {
 
   const qColors = {Q1: '#22c55e', Q2: '#60a5fa', Q3: '#f59e0b', Q4: '#ef4444'};
   const tierBadges = {PROVEN: '\u2605', PROBATION: '\u26a0', SANDBOX: '\u2610'};
+  const _scm = D.system_clean_metrics || {};
   let sysRows = topSys.map((s, i) => {
     const qColor = qColors[s._quartile];
     const rank = i + 1;
     const tierIcon = tierBadges[s._tier] || '';
     const tierColor = s._tier === 'PROVEN' ? '#22c55e' : s._tier === 'PROBATION' ? '#f59e0b' : 'var(--text-dim)';
     const compositeTitle = `Composite Score: ${s._composite}/100\nWR Percentile: ${Math.round(percentileRank(wrArr, s.win_rate||0))}%\nPF Percentile: ${Math.round(percentileRank(pfArr, s.profit_factor||0))}%\nExpectancy Percentile: ${Math.round(percentileRank(expArr, s.expectancy||0))}%\nSharpe Proxy Percentile: ${Math.round(percentileRank(sharpeArr, s._sharpeProxy||0))}%\nTrack Record: ${s.closed_picks} trades`;
+    const sc = _scm[s.name] || {};
+    const medPnl = sc.median_trade_pnl;
+    const capPnl = sc.total_pnl_capped;
+    const topSPct = sc.top_symbol_pnl_pct || 0;
+    const topSName = sc.top_symbol || '';
+    const pnlTip = `Raw: ${fmtPct(s.total_pnl_pct)} | Capped +/-10%: ${capPnl != null ? fmtPct(capPnl) : 'N/A'} | Median: ${medPnl != null ? fmtPct(medPnl) : 'N/A'}`;
     return `<tr>
     <td style="text-align:center;font-weight:700;color:${qColor}">#${rank}</td>
     <td><span style="background:${qColor}22;color:${qColor};padding:1px 6px;border-radius:3px;font-size:10px;font-weight:600;margin-right:4px">${s._quartile}</span>${sysLink(s.name)} <span style="color:${tierColor};font-size:9px">${tierIcon}</span></td>
     <td class="num">${drillLink(s.active_picks, 'f-system', s.name, 'active')}</td>
     <td class="num">${drillLink(s.closed_picks, 'f-system', s.name, 'closed')}</td>
     <td class="num" style="color:${(s.win_rate||0)>=50?'var(--green)':'var(--red)'}; font-weight:600">${fmt(Math.min(100, s.win_rate||0))}%</td>
-    <td class="num ${pnlClass(s.total_pnl_pct)}">${fmtPct(s.total_pnl_pct)}</td>
+    <td class="num ${pnlClass(s.total_pnl_pct)}" title="${pnlTip}">${fmtPct(s.total_pnl_pct)}</td>
+    <td class="num ${pnlClass(medPnl)}" style="font-weight:600">${medPnl != null ? fmtPct(medPnl) : '\u2014'}</td>
+    <td class="num" style="color:${topSPct > 50 ? 'var(--red)' : topSPct > 25 ? 'var(--yellow)' : 'var(--green)'};font-size:11px" title="${topSName} = ${fmt(topSPct,0)}% of PnL">${topSPct > 0 ? fmt(topSPct,0) + '%' : '\u2014'}</td>
     <td class="num" style="color:${(s.profit_factor||0)>=1?'var(--green)':'var(--red)'}">${s.profit_factor!=null ? fmt(s.profit_factor,2) : '\u2014'}</td>
     <td class="num" style="color:${(s.expectancy||0)>=0?'var(--green)':'var(--red)'}">${s.expectancy!=null ? (s.expectancy>=0?'+':'')+fmt(s.expectancy,2)+'%' : '\u2014'}</td>
-    <td class="num" style="text-align:center;cursor:help" title="${compositeTitle}"><span style="background:${qColor}22;color:${qColor};padding:2px 8px;border-radius:4px;font-weight:700;font-size:13px">${s._composite}</span></td>
     <td style="white-space:nowrap;font-size:11px;color:var(--text-dim)">${s.last_signal_at ? toEST(s.last_signal_at) : '\u2014'}</td>
     <td>${statusBadge(s.status)}</td>
   </tr>`}).join('');
@@ -4090,9 +4133,46 @@ function renderOverview() {
   breakdownRows += tierRow('Systems WR \u2265 50% (min 5)', '#22c55e', '\u2713', wrGoodAgg, wrGood.map(s=>s.name), wrGood);
   breakdownRows += tierRow('Systems WR < 50% (min 5)', '#ef4444', '\u2717', wrBadAgg, wrBad.map(s=>s.name), wrBad);
 
+  // ── Timeframe Stats ──
+  const tfStats = s.timeframe_stats || {};
+  const tfLabels = {'24h': 'Last 24h', '7d': 'Last 7d', '30d': 'Last 30d', 'all': 'All Time'};
+  let tfRows = '';
+  for (const [k, label] of Object.entries(tfLabels)) {
+    const tf = tfStats[k] || {};
+    if (tf.total_resolved != null) {
+      tfRows += `<tr>
+        <td style="font-weight:600">${label}</td>
+        <td class="num">${tf.total_resolved || 0}</td>
+        <td class="num ${pnlClass(tf.total_pnl_raw)}" style="font-weight:600">${fmtPct(tf.total_pnl_raw)}</td>
+        <td class="num ${pnlClass(tf.total_pnl_capped)}">${fmtPct(tf.total_pnl_capped)}</td>
+        <td class="num ${pnlClass(tf.median_trade_pnl)}" style="font-weight:600">${fmtPct(tf.median_trade_pnl)}</td>
+        <td class="num">${tf.avg_trade_pnl != null ? fmtPct(tf.avg_trade_pnl) : '\u2014'}</td>
+        <td class="num">${tf.profit_factor != null ? fmt(tf.profit_factor, 2) : '\u2014'}</td>
+        <td class="num">${tf.sharpe_per_trade != null ? fmt(tf.sharpe_per_trade, 4) : '\u2014'}</td>
+        <td class="num">${tf.outlier_count || 0}</td>
+      </tr>`;
+    }
+  }
+
   const breakdownHTML = `
     <h2 style="margin-bottom:4px">Performance Breakdown</h2>
     <p style="color:var(--text-dim);font-size:12px;margin:0 0 10px">Why overall stats look bad: unproven sandbox systems drag down the average. Click any tier row to expand and see individual systems.</p>
+
+    <div style="margin:0 0 16px;padding:12px 16px;background:linear-gradient(135deg,rgba(139,92,246,0.06),rgba(59,130,246,0.04));border:1px solid rgba(139,92,246,0.2);border-radius:8px;">
+      <h3 style="font-size:14px;color:#a78bfa;margin:0 0 8px">Timeframe Performance <span style="font-size:11px;color:var(--text-dim);font-weight:400">-- institutional-grade capped stats</span></h3>
+      <table class="data-table" style="margin:0"><thead><tr>
+        <th>Period</th>
+        <th class="num col-tip" data-tip="Number of resolved (non-zero PnL) trades in this period.">Trades</th>
+        <th class="num col-tip" data-tip="Raw total PnL without any capping. Can be distorted by outliers.">Raw PnL</th>
+        <th class="num col-tip" data-tip="Total PnL with each trade capped at +/-10%. Hedge fund standard to prevent single outlier trades from inflating stats.">Capped PnL</th>
+        <th class="num col-tip" data-tip="Median trade PnL. The middle trade. Not affected by outliers at all. Most honest single metric.">Median</th>
+        <th class="num col-tip" data-tip="Average PnL per trade.">Avg Trade</th>
+        <th class="num col-tip" data-tip="Profit Factor = gross wins / gross losses.">PF</th>
+        <th class="num col-tip" data-tip="Per-trade Sharpe ratio on capped returns.">Sharpe</th>
+        <th class="num col-tip" data-tip="Number of trades with |PnL| > 10% that were capped.">Outliers</th>
+      </tr></thead><tbody>${tfRows}</tbody></table>
+    </div>
+
     <table class="data-table"><thead><tr>
       <th>Category</th><th class="num">Systems</th><th class="num col-tip" data-tip="Active = currently open positions (trades not yet closed). These are live, in-progress trades.">Active</th><th class="num col-tip" data-tip="Closed = completed trades with a final P&L result. Only closed trades count for win rate and performance.">Closed</th><th class="num">Wins</th><th class="num">Losses</th>
       <th class="num">Win Rate</th><th class="num">Total PnL</th><th class="num col-tip" data-tip="Profit Factor = gross wins / gross losses. Above 1.0 = profitable. Above 1.5 = strong.">PF</th>
@@ -4142,15 +4222,16 @@ function renderOverview() {
       <th class="num col-tip" data-tip="Expectancy = expected PnL per trade = (WR\u00d7AvgWin) \u2212 (LR\u00d7AvgLoss). Positive = profitable over time.">Expect.</th>
     </tr></thead><tbody>${acRows}</tbody></table>
 
-    <h2 style="margin:20px 0 12px">System Leaderboard <span style="font-size:12px;color:var(--text-dim);font-weight:400">— Composite Ranking (min 5 closed trades)</span></h2>
-    <p style="color:var(--text-dim);font-size:12px;margin:0 0 10px">Ranked by a composite score modeled after institutional fund-of-funds methodology. Each system is scored across 5 dimensions (Win Rate 30%, Profit Factor 25%, Expectancy 20%, Risk-Adjusted Return 15%, Track Record Length 10%), then ranked by percentile within the universe. <strong>Q1</strong> = top quartile, <strong>Q4</strong> = bottom. Hover the score for a full breakdown.</p>
+    <h2 style="margin:20px 0 12px">System Leaderboard <span style="font-size:12px;color:var(--text-dim);font-weight:400">-- Composite Ranking (min 5 closed trades)</span></h2>
+    <p style="color:var(--text-dim);font-size:12px;margin:0 0 10px">Ranked by a composite score modeled after institutional fund-of-funds methodology. Each system is scored across 5 dimensions (Win Rate 30%, Profit Factor 25%, Expectancy 20%, Risk-Adjusted Return 15%, Track Record Length 10%), then ranked by percentile within the universe. <strong>Q1</strong> = top quartile, <strong>Q4</strong> = bottom. Hover Total PnL for raw/capped/median breakdown.</p>
     <table class="data-table" id="overview-sys-table"><thead><tr>
       <th class="num" style="cursor:pointer;width:40px" data-osort="_rank">Rank</th>
       <th style="cursor:pointer" data-osort="name">System</th><th class="num" style="cursor:pointer" data-osort="active_picks">Active</th><th class="num" style="cursor:pointer" data-osort="closed_picks">Closed</th>
-      <th class="num" style="cursor:pointer" data-osort="win_rate">Win Rate</th><th class="num" style="cursor:pointer" data-osort="total_pnl_pct">Total PnL</th>
-      <th class="num col-tip" style="cursor:pointer" data-osort="profit_factor" data-tip="Profit Factor = gross wins / gross losses. >1 = profitable. The single most important metric for system quality.">PF</th>
+      <th class="num" style="cursor:pointer" data-osort="win_rate">Win Rate</th><th class="num col-tip" style="cursor:pointer" data-osort="total_pnl_pct" data-tip="Total PnL (hover each cell for raw/capped/median breakdown).">Total PnL</th>
+      <th class="num col-tip" style="cursor:pointer" data-tip="Median trade PnL. Not affected by outliers. Most honest metric per system.">Median</th>
+      <th class="num col-tip" style="cursor:pointer" data-tip="Concentration: % of system PnL from top symbol. Red (>50%) = high risk. Yellow (>25%) = moderate. Green = diversified.">Conc.</th>
+      <th class="num col-tip" style="cursor:pointer" data-osort="profit_factor" data-tip="Profit Factor = gross wins / gross losses. >1 = profitable.">PF</th>
       <th class="num col-tip" style="cursor:pointer" data-osort="expectancy" data-tip="Expectancy = expected PnL per trade. Positive = profitable system over time.">Expect.</th>
-      <th class="num col-tip" style="cursor:pointer" data-osort="_composite" data-tip="Composite Score (0-100). Percentile-weighted across: WR (30%), PF (25%), Expectancy (20%), Risk-Adjusted Return (15%), Track Record (10%). Modeled after CTA/hedge fund ranking methodology.">Score</th>
       <th class="col-tip" style="cursor:pointer" data-osort="last_signal_at" data-tip="When this system last generated a pick.">Last Pick</th>
       <th style="cursor:pointer" data-osort="status">Status</th>
     </tr></thead><tbody>${sysRows}</tbody></table>
@@ -4245,17 +4326,27 @@ function renderOverview() {
       if (oSortKey === 'last_signal_at') return String(av||'').localeCompare(String(bv||'')) * oSortDir;
       return ((parseFloat(av)||0) - (parseFloat(bv)||0)) * oSortDir;
     });
-    const rows = sorted.map(s => `<tr>
+    const scm = D.system_clean_metrics || {};
+    const rows = sorted.map(s => {
+      const sc = scm[s.name] || {};
+      const medPnl = sc.median_trade_pnl;
+      const capPnl = sc.total_pnl_capped;
+      const topSPct = sc.top_symbol_pnl_pct || 0;
+      const topSName = sc.top_symbol || '';
+      const pnlTip = `Raw: ${fmtPct(s.total_pnl_pct)} | Capped +/-10%: ${capPnl != null ? fmtPct(capPnl) : 'N/A'} | Median: ${medPnl != null ? fmtPct(medPnl) : 'N/A'}`;
+      return `<tr>
     <td>${sysLink(s.name)}</td>
     <td class="num">${drillLink(s.active_picks, 'f-system', s.name, 'active')}</td>
     <td class="num">${drillLink(s.closed_picks, 'f-system', s.name, 'closed')}</td>
     <td class="num">${fmt(Math.min(100, s.win_rate||0))}%</td>
-    <td class="num ${pnlClass(s.total_pnl_pct)}">${fmtPct(s.total_pnl_pct)}</td>
+    <td class="num ${pnlClass(s.total_pnl_pct)}" title="${pnlTip}">${fmtPct(s.total_pnl_pct)}</td>
+    <td class="num ${pnlClass(medPnl)}" style="font-weight:600">${medPnl != null ? fmtPct(medPnl) : '\u2014'}</td>
+    <td class="num" style="color:${topSPct > 50 ? 'var(--red)' : topSPct > 25 ? 'var(--yellow)' : 'var(--green)'};font-size:11px" title="${topSName} = ${fmt(topSPct,0)}% of PnL">${topSPct > 0 ? fmt(topSPct,0) + '%' : '\u2014'}</td>
     <td class="num" style="color:${(s.profit_factor||0)>=1?'var(--green)':'var(--red)'}">${s.profit_factor!=null ? fmt(s.profit_factor,2) : '\u2014'}</td>
     <td class="num" style="color:${(s.expectancy||0)>=0?'var(--green)':'var(--red)'}">${s.expectancy!=null ? (s.expectancy>=0?'+':'')+fmt(s.expectancy,2)+'%' : '\u2014'}</td>
     <td style="white-space:nowrap;font-size:11px;color:var(--text-dim)">${s.last_signal_at ? toEST(s.last_signal_at) : '\u2014'}</td>
     <td>${statusBadge(s.status)}</td>
-  </tr>`).join('');
+  </tr>`;}).join('');
     const table = el('overview-sys-table');
     if (table) {
       table.querySelector('tbody').innerHTML = rows;

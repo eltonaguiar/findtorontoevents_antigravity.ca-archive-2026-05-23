@@ -4110,6 +4110,25 @@ def generate():
              sortino_ratio or 0, sortino_ratio_annual or 0, calmar_ratio or 0,
              bt_fwd_correlation if bt_fwd_correlation is not None else "N/A", bt_fwd_n)
 
+    # ── Institutional Stats Cleaner ──
+    # Capped returns, concentration risk, risk-adjusted metrics
+    try:
+        from alpha_engine.stats_cleaner import compute_clean_metrics, compute_timeframe_stats, compute_system_clean_metrics
+        clean_metrics = compute_clean_metrics(resolved_closed, cap_pct=10.0)
+        timeframe_stats = compute_timeframe_stats(resolved_closed, cap_pct=10.0)
+        system_clean_metrics = compute_system_clean_metrics(resolved_closed, cap_pct=10.0)
+        log.info("  Stats cleaner: raw=%+.1f%% capped=%+.1f%% outliers=%d median=%+.2f%% top_sym=%s (%.1f%%)",
+                 clean_metrics.get("total_pnl_raw", 0), clean_metrics.get("total_pnl_capped", 0),
+                 clean_metrics.get("outlier_count", 0), clean_metrics.get("median_trade_pnl", 0),
+                 clean_metrics.get("top_symbol", "?"), clean_metrics.get("top_symbol_pnl_pct", 0))
+        if clean_metrics.get("concentration_warning"):
+            log.warning("  %s", clean_metrics["concentration_warning"])
+    except Exception as e:
+        log.warning("Stats cleaner failed (non-fatal): %s", e)
+        clean_metrics = {}
+        timeframe_stats = {}
+        system_clean_metrics = {}
+
     # Asset class breakdown
     ac_breakdown = {}
     for p in active + closed:
@@ -4395,8 +4414,12 @@ def generate():
             # Backtest-forward correlation
             "bt_fwd_correlation": bt_fwd_correlation,
             "bt_fwd_correlation_n": bt_fwd_n,
+            # Institutional stats cleaner
+            "clean_metrics": clean_metrics if clean_metrics else None,
+            "timeframe_stats": timeframe_stats if timeframe_stats else None,
         },
         "systems": systems,
+        "system_clean_metrics": system_clean_metrics if system_clean_metrics else {},
         "picks": {
             "active": sorted(active, key=lambda x: x.get("timestamp", ""), reverse=True),
             "recent_closed": recent_closed,
