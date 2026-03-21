@@ -76,7 +76,8 @@ a:hover { text-decoration: underline; }
 .perf-alert.sev-LOW { background: rgba(59,130,246,0.10); border: 1px solid rgba(59,130,246,0.3); color: #93c5fd; }
 .alert-count-badge { display: inline-block; background: #ef4444; color: #fff; font-size: 9px; font-weight: 700; border-radius: 50%; min-width: 16px; height: 16px; line-height: 16px; text-align: center; margin-left: 4px; }
 #filter-active-indicator { margin: -8px 0 12px 0; padding: 6px 14px; background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.3); border-radius: 8px; font-size: 12px; color: #fca5a5; display: none; }
-#filter-active-indicator .filter-tag { display: inline-block; background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.4); border-radius: 4px; padding: 1px 6px; margin: 0 3px; font-weight: 600; color: #ef4444; font-size: 11px; }
+#filter-active-indicator .filter-tag { display: inline-block; border-radius: 4px; padding: 1px 8px; margin: 0 3px; font-weight: 600; font-size: 11px; }
+.filter-active { border: 2px solid #ef4444 !important; box-shadow: 0 0 8px rgba(239, 68, 68, 0.5) !important; }
 .limit-order-badge { display: inline-block; font-size: 9px; background: rgba(59,130,246,0.15); color: #60a5fa; border: 1px solid rgba(59,130,246,0.4); border-radius: 3px; padding: 0 4px; margin-left: 3px; cursor: help; white-space: nowrap; vertical-align: middle; }
 
 /* Filter bar */
@@ -530,7 +531,7 @@ a:hover { text-decoration: underline; }
   <label>PnL:</label>
   <select id="f-pnl"><option value="">All</option><option value="pos">Profitable (>0%)</option><option value="neg">Losing (<0%)</option><option value="gt5">PnL > 5%</option><option value="gt10">PnL > 10%</option></select>
   <label>Conf:</label>
-  <select id="f-conf"><option value="">All</option><option value="0.5">≥ 0.50</option><option value="0.65">≥ 0.65</option><option value="0.75">≥ 0.75</option><option value="0.85">≥ 0.85</option></select>
+  <select id="f-conf"><option value="">All</option><option value="0.65">≥ 0.65</option><option value="0.75">≥ 0.75</option><option value="0.75-0.85">0.75-0.85 (Sweet Spot)</option><option value="0.85">≥ 0.85</option></select>
   <label>Age:</label>
   <select id="f-age"><option value="" selected>All</option><option value="1">≤ 1h</option><option value="2">≤ 2h</option><option value="4">≤ 4h</option><option value="12">≤ 12h</option><option value="24">≤ 24h</option><option value="48">≤ 48h</option></select>
   <label>TP Rem:</label>
@@ -2035,21 +2036,23 @@ function renderSummary() {
   const indicator = el('filter-active-indicator');
   if (indicator) {
     if (hasFilters) {
-      const tags = [];
-      if (window._provenOnlyFilter) tags.push('<span class="filter-tag" style="background:#22c55e;color:#000">★ Proven Only</span>');
-      if (window._scoreGateFilter) tags.push('<span class="filter-tag" style="background:#a78bfa;color:#000">🎯 Score ≥ 24</span>');
-      if (f.timeframe) tags.push('<span class="filter-tag">TF=' + f.timeframe + '</span>');
-      if (f.asset) tags.push('<span class="filter-tag">' + f.asset + '</span>');
-      if (f.system) tags.push('<span class="filter-tag">' + f.system.replace(/_/g,' ') + '</span>');
-      if (f.dir) tags.push('<span class="filter-tag">' + f.dir + '</span>');
-      if (f.status) tags.push('<span class="filter-tag">' + f.status + '</span>');
-      if (f.pnl) tags.push('<span class="filter-tag">PnL: ' + f.pnl + '</span>');
-      if (f.conf) tags.push('<span class="filter-tag">Conf ≥ ' + f.conf + '</span>');
-      if (f.age) tags.push('<span class="filter-tag">Age ≤ ' + f.age + 'h</span>');
-      if (f.tpRem) tags.push('<span class="filter-tag">TP Rem ≤ ' + f.tpRem + '%</span>');
-      if (f.search) tags.push('<span class="filter-tag">Search: ' + f.search + '</span>');
-      if (f.conflicts && f.conflicts !== '') tags.push('<span class="filter-tag">' + f.conflicts + '</span>');
-      indicator.innerHTML = '⚠️ <strong>Filtered view</strong> — metrics above reflect only: ' + tags.join(' ') + ' <span style="color:#6b7280;margin-left:6px">(showing ' + totalActive + ' of ' + (D.picks?.active||[]).length + ' total active picks)</span>';
+      const activeTags = [];
+      if (window._provenOnlyFilter) activeTags.push({label: '★ Proven Only', color: '#22c55e'});
+      if (window._scoreGateFilter) activeTags.push({label: '🎯 Score ≥ 24', color: '#a78bfa'});
+      if (f.asset) activeTags.push({label: f.asset, color: '#22d3ee'});
+      if (f.system) activeTags.push({label: f.system.replace(/_/g,' '), color: '#a78bfa'});
+      if (f.status) activeTags.push({label: f.status, color: '#94a3b8'});
+      if (f.dir) activeTags.push({label: f.dir, color: f.dir === 'LONG' ? '#22c55e' : '#ef4444'});
+      if (f.timeframe) activeTags.push({label: 'TF=' + f.timeframe, color: '#f59e0b'});
+      if (f.search) activeTags.push({label: '🔍 ' + f.search, color: '#60a5fa'});
+      if (f.pnl) activeTags.push({label: 'PnL: ' + f.pnl, color: '#34d399'});
+      if (f.conf) activeTags.push({label: f.conf === '0.75-0.85' ? 'Conf 0.75-0.85' : 'Conf ≥ ' + f.conf, color: '#fb923c'});
+      if (f.age) activeTags.push({label: 'Age ≤ ' + f.age + 'h', color: '#a78bfa'});
+      if (f.tpRem) activeTags.push({label: 'TP Rem ≤ ' + f.tpRem + '%', color: '#22c55e'});
+      if (f.conflicts && f.conflicts !== '') activeTags.push({label: f.conflicts, color: '#f43f5e'});
+      if (f.sort && f.sort !== '') activeTags.push({label: 'Sort: ' + f.sort, color: '#6b7280'});
+      const tagHtml = activeTags.map(t => '<span class="filter-tag" style="background:' + t.color + '22;color:' + t.color + ';border:1px solid ' + t.color + '55">' + t.label + '</span>').join(' ');
+      indicator.innerHTML = '⚠️ <strong>Filtered view</strong> — ' + tagHtml + ' <span style="color:#6b7280;margin-left:6px">(showing ' + totalActive + ' of ' + (D.picks?.active||[]).length + ' total active picks)</span>';
       indicator.style.display = 'block';
     } else {
       indicator.style.display = 'none';
@@ -2110,7 +2113,7 @@ function matchFilter(pick, f) {
   if (f.pnl === 'neg' && pnl >= 0) return false;
   if (f.pnl === 'gt5' && pnl <= 5) return false;
   if (f.pnl === 'gt10' && pnl <= 10) return false;
-  if (f.conf && (pick.confidence || 0) < parseFloat(f.conf)) return false;
+  if (f.conf) { const c = pick.confidence || 0; if (f.conf === '0.75-0.85') { if (c < 0.75 || c >= 0.85) return false; } else if (c < parseFloat(f.conf)) return false; }
   if (f.age) { if (pick.age_hours == null || pick.age_hours > parseFloat(f.age)) return false; }
   if (f.tpRem) { if (pick.tp_remaining_pct == null || pick.tp_remaining_pct > parseFloat(f.tpRem)) return false; }
   // Conflict filter
@@ -3685,7 +3688,7 @@ function renderPicks() {
   // Show active filters summary with NAMES of active filters
   const activeFilters = [];
   if (f.pnl) activeFilters.push({name: 'PnL', val: f.pnl === 'pos' ? '>0%' : f.pnl === 'neg' ? '<0%' : f.pnl === 'gt5' ? '>5%' : '>10%'});
-  if (f.conf) activeFilters.push({name: 'Conf', val: '≥' + f.conf});
+  if (f.conf) activeFilters.push({name: 'Conf', val: f.conf === '0.75-0.85' ? '0.75-0.85' : '≥' + f.conf});
   if (f.age) activeFilters.push({name: 'Age', val: '≤' + f.age + 'h'});
   if (f.tpRem) activeFilters.push({name: 'TP Rem', val: '≤' + f.tpRem + '%'});
   if (f.sort) activeFilters.push({name: 'Sort', val: f.sort.replace(/_/g,' ')});
@@ -4824,8 +4827,21 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
   });
 });
 
+// ── Filter glow — red border on active filters ──
+function updateFilterGlow() {
+  const filterIds = ['f-asset','f-system','f-status','f-dir','f-pnl','f-conf','f-age','f-tp-rem','f-conflicts','f-timeframe','f-sort','f-score-tier'];
+  filterIds.forEach(id => {
+    const elem = document.getElementById(id);
+    if (!elem) return;
+    const isActive = elem.tagName === 'INPUT' ? elem.value.trim() !== '' : elem.value !== '';
+    elem.classList.toggle('filter-active', isActive);
+  });
+  const search = document.getElementById('f-search');
+  if (search) search.classList.toggle('filter-active', search.value.trim() !== '');
+}
+
 // ── Filter events ──
-function onFilterChange() { renderSummary(); renderPicks(); }
+function onFilterChange() { renderSummary(); renderPicks(); updateFilterGlow(); }
 ['f-asset', 'f-system', 'f-status', 'f-dir', 'f-pnl', 'f-conf', 'f-age', 'f-tp-rem', 'f-sort', 'f-conflicts', 'f-timeframe'].forEach(id => {
   el(id).addEventListener('change', onFilterChange);
 });
@@ -4854,6 +4870,7 @@ el('btn-best-fresh').addEventListener('click', () => {
   document.querySelector('[data-tab="active"]').classList.add('active');
   el('tab-active').classList.add('active');
   renderPicks();
+  updateFilterGlow();
 });
 
 // ── In Profit preset — currently profitable picks ──
@@ -4876,6 +4893,7 @@ el('btn-strong-picks').addEventListener('click', () => {
   document.querySelector('[data-tab="active"]').classList.add('active');
   el('tab-active').classList.add('active');
   renderPicks();
+  updateFilterGlow();
 });
 
 // ── Proven Picks preset — only picks from PROVEN systems ──
@@ -4893,6 +4911,7 @@ el('btn-proven-picks').addEventListener('click', () => {
   document.querySelector('[data-tab="active"]').classList.add('active');
   el('tab-active').classList.add('active');
   renderPicks();
+  updateFilterGlow();
 });
 
 // ── TP HIT toggle — show/hide picks that already hit take profit ──
@@ -4944,6 +4963,7 @@ el('f-score-tier').addEventListener('change', () => {
   }
   renderSummary();
   renderPicks();
+  updateFilterGlow();
 });
 
 // ── WR Drill-Down Modal ──
@@ -5147,6 +5167,7 @@ el('btn-clear-filters').addEventListener('click', () => {
   sortCol = null; sortAsc = true;
   renderSummary();
   renderPicks();
+  updateFilterGlow();
 });
 
 // ── Export to Excel (CSV with BOM for Excel compatibility) ──
@@ -7878,6 +7899,7 @@ async function init() {
   renderAgreementMatrix();
   renderOverview();
   renderPicks();
+  updateFilterGlow();
   // Fetch live prices and update PnL after initial render
   fetchLivePrices();
   renderPortfolios();
