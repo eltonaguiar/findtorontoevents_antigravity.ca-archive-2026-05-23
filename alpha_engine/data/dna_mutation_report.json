@@ -1,15 +1,15 @@
 {
-  "generated_at": "2026-03-21T08:30:21.588633+00:00",
+  "generated_at": "2026-03-21T09:46:07.133493+00:00",
   "super_losers": [
     {
       "strategy": "st_multi_day_momentum",
       "stats": {
-        "trades": 121,
-        "wr": 15.7,
-        "pnl": -361.11,
-        "avg_pnl": -2.984,
-        "wins": 19,
-        "losses": 102
+        "trades": 107,
+        "wr": 7.5,
+        "pnl": -367.76,
+        "avg_pnl": -3.437,
+        "wins": 8,
+        "losses": 99
       },
       "mutations_created": [
         "inverse_st_multi_day_momentum",
@@ -20,12 +20,12 @@
     {
       "strategy": "claude_gainer_1h",
       "stats": {
-        "trades": 47,
-        "wr": 21.3,
-        "pnl": -117.37,
-        "avg_pnl": -2.497,
-        "wins": 10,
-        "losses": 37
+        "trades": 60,
+        "wr": 28.3,
+        "pnl": -125.43,
+        "avg_pnl": -2.091,
+        "wins": 17,
+        "losses": 43
       },
       "mutations_created": [
         "inverse_claude_gainer_1h",
@@ -100,13 +100,31 @@
   ],
   "super_winners": [
     {
+      "strategy": "funding_momentum",
+      "stats": {
+        "trades": 91,
+        "wr": 65.9,
+        "pnl": 39.66,
+        "avg_pnl": 0.436,
+        "wins": 60,
+        "losses": 31
+      },
+      "mutations_created": [
+        "funding_momentum_tight",
+        "funding_momentum_wide",
+        "funding_momentum_fast",
+        "funding_momentum_slow",
+        "funding_momentum_aggressive"
+      ]
+    },
+    {
       "strategy": "copy_hl_NMTD_25M",
       "stats": {
-        "trades": 14,
-        "wr": 78.6,
-        "pnl": 26.14,
-        "avg_pnl": 1.867,
-        "wins": 11,
+        "trades": 15,
+        "wr": 80.0,
+        "pnl": 29.09,
+        "avg_pnl": 1.939,
+        "wins": 12,
         "losses": 3
       },
       "mutations_created": [
@@ -116,10 +134,28 @@
         "copy_hl_NMTD_25M_slow",
         "copy_hl_NMTD_25M_aggressive"
       ]
+    },
+    {
+      "strategy": "st_obv_support_divergence",
+      "stats": {
+        "trades": 123,
+        "wr": 61.0,
+        "pnl": 17.88,
+        "avg_pnl": 0.145,
+        "wins": 75,
+        "losses": 48
+      },
+      "mutations_created": [
+        "st_obv_support_divergence_tight",
+        "st_obv_support_divergence_wide",
+        "st_obv_support_divergence_fast",
+        "st_obv_support_divergence_slow",
+        "st_obv_support_divergence_aggressive"
+      ]
     }
   ],
-  "mutations_generated": 44,
-  "merged_into_active": 44,
+  "mutations_generated": 15,
+  "merged_into_active": 15,
   "tracker_summary": {
     "tracked_mutations": 0,
     "killed": 0,
@@ -127,7 +163,7 @@
     "active": 0
   },
   "mutation_picks_by_category": {
-    "loser_inverse": 39,
-    "winner_amplify": 5
+    "loser_inverse": 15,
+    "winner_amplify": 0
   }
 }
