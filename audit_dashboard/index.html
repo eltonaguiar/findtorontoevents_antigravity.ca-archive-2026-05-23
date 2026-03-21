@@ -589,17 +589,8 @@ select.filter-glow, input.filter-glow {
   <div id="scm-body" style="overflow-x:auto;overflow-y:visible;position:relative;"></div>
 </div>
 
-<!-- Cross-System Agreement Matrix (Legacy — collapsed by default) -->
-<div id="agreement-matrix" style="margin-bottom:16px;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:16px;display:none;">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;cursor:pointer;" onclick="document.getElementById('matrix-body').style.display=document.getElementById('matrix-body').style.display==='none'?'block':'none';this.querySelector('.collapse-icon').textContent=document.getElementById('matrix-body').style.display==='none'?'\u25B6':'\u25BC';">
-    <h2 style="font-size:16px;font-weight:700;letter-spacing:0.5px;color:var(--text-dim);"><span class="collapse-icon" style="font-size:12px;margin-right:6px;">&#x25B6;</span>Cross-System Agreement Matrix <span style="font-size:11px;color:var(--text-dim);font-weight:400;">(Legacy - System Level)</span></h2>
-    <div style="display:flex;align-items:center;gap:8px;">
-      <span id="matrix-dedup-info" style="font-size:10px;color:var(--yellow);"></span>
-      <span id="matrix-timestamp" style="font-size:11px;color:var(--text-dim);"></span>
-    </div>
-  </div>
-  <div id="matrix-body" style="overflow-x:auto;overflow-y:visible;position:relative;display:none;"></div>
-</div>
+<!-- Legacy system-level agreement matrix removed — replaced by Strategy Consensus Matrix -->
+<div id="agreement-matrix" style="display:none;"></div>
 
 <div class="tab-bar" id="tab-bar">
   <button class="tab-btn active" data-tab="overview">Overview</button>
@@ -5170,9 +5161,35 @@ el('f-score-tier').addEventListener('change', () => {
 
 // ── WR Drill-Down Modal ──
 window.showWrDrillDown = function() {
-  const closed = (D.picks||{}).recent_closed || [];
+  let closed = (D.picks||{}).recent_closed || [];
   const active = (D.picks||{}).active || [];
   if (!closed.length) return;
+  // Apply current filters to drill-down (so it matches summary cards)
+  const f = typeof getFilters === 'function' ? getFilters() : {};
+  const hasF = f.asset || f.system || f.dir || f.search || f.timeframe;
+  if (hasF) {
+    closed = closed.filter(p => {
+      if (f.asset && (p.asset_class||'').toUpperCase() !== f.asset.toUpperCase()) return false;
+      if (f.system && p.source_system !== f.system) return false;
+      if (f.dir && (p.direction||'').toUpperCase() !== f.dir.toUpperCase()) return false;
+      if (f.search && !(p.symbol||'').toUpperCase().includes(f.search) && !(p.strategy||'').toUpperCase().includes(f.search)) return false;
+      if (f.timeframe && (p.trade_timeframe||'').toUpperCase() !== f.timeframe.toUpperCase()) return false;
+      return true;
+    });
+  }
+  // Also apply score tier filter
+  const scoreTierVal = (document.getElementById('f-score-tier') || {}).value || '';
+  if (scoreTierVal) {
+    closed = closed.filter(p => {
+      const sc = p.score || 0;
+      if (scoreTierVal === 'noise') return sc < 30;
+      if (scoreTierVal === 'paper') return sc >= 30 && sc < 50;
+      if (scoreTierVal === 'trade') return sc >= 50;
+      if (scoreTierVal === 'conviction') return sc >= 70;
+      return true;
+    });
+  }
+  const filterNote = hasF || scoreTierVal ? ' (filtered)' : ' (all trades)';
   // Calculate overall WR
   const totalWins = closed.filter(p => parseFloat(p.pnl_pct||0) > 0).length;
   const overallWr = (totalWins / closed.length * 100).toFixed(1);
@@ -5296,7 +5313,7 @@ window.showWrDrillDown = function() {
   modal.className = 'trade-modal-overlay active';
   modal.innerHTML = `<div class="trade-modal" style="max-width:1000px">
     <button class="trade-modal-close" onclick="this.closest('.trade-modal-overlay').remove()">&times;</button>
-    <h3 style="color:var(--cyan);margin-bottom:4px">📊 Win Rate Drill-Down</h3>
+    <h3 style="color:var(--cyan);margin-bottom:4px">📊 Win Rate Drill-Down${filterNote}</h3>
     <div style="display:flex;gap:24px;align-items:center;margin-bottom:16px;padding:12px;background:var(--card);border-radius:8px;border:1px solid var(--border)">
       <div style="text-align:center">
         <div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px">Overall Win Rate</div>
@@ -7237,6 +7254,12 @@ function renderStrategyConsensus() {
   h += '</tbody></table>';
 
   h += '<div style="margin-top:12px;padding-top:8px;border-top:1px solid var(--border);font-size:10px;color:var(--text-dim);line-height:1.6;">';
+  h += '<div style="background:rgba(234,179,8,0.08);border:1px solid rgba(234,179,8,0.25);border-radius:6px;padding:8px 10px;margin-bottom:8px;">';
+  h += '<span style="color:#eab308;font-weight:700;">Consensus Accuracy:</span> ';
+  h += '<span style="color:#f97316;">Raw count is anti-predictive (more systems = worse WR).</span> ';
+  h += '<span style="color:var(--green);">Strategy family DIVERSITY is the real signal: 3+ families = ~59% WR vs ~40% for 1 family.</span> ';
+  h += '<span style="color:var(--text-dim);">Best combo: momentum+trend+volume (64% WR). Best solo family: copy_trader (57% WR).</span>';
+  h += '</div>';
   h += '<b>True Consensus</b> = only strategies with WR&gt;=50%+5t or WR&gt;=60%+3t count. ';
   h += 'A system may have 10 strategies, but only 2 are profitable on BTC LONG. Only those 2 count here.<br>';
   h += '<b>Conviction:</b> VERY_HIGH (5+) | HIGH (3+) | MEDIUM (2) | LOW (1) | NONE (0 winning strategies). ';
