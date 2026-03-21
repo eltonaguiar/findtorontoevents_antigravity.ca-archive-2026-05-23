@@ -5314,7 +5314,8 @@ window.showWrDrillDown = function() {
       + '<div style="text-align:center"><div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px">W / L</div><div style="font-size:20px;font-weight:700"><span style="color:#22c55e">'+st.wins+'</span> / <span style="color:#ef4444">'+st.losses+'</span></div></div>'
       + '<div style="text-align:center"><div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px">Systems</div><div style="font-size:24px;font-weight:700;color:var(--text)">'+Object.keys(st.sysCounts).length+'</div></div>'
       + '</div>'
-      + (st.zeroPnl > 0 ? '<div style="font-size:10px;color:var(--text-dim);margin-top:4px">'+st.zeroPnl+' zero-PnL trades excluded from WR (unresolved/no outcome)</div>' : '')
+      + '<div style="font-size:10px;color:var(--text-dim);margin-top:4px">\ud83d\udcca <strong>Closed trades only</strong> \u2014 active/open positions are NOT included. WR and PnL reflect only trades that have hit TP, SL, or been manually closed.</div>'
+      + (st.zeroPnl > 0 ? '<div style="font-size:10px;color:var(--text-dim);margin-top:2px">'+st.zeroPnl+' zero-PnL trades excluded from WR (unresolved/no outcome)</div>' : '')
       + (summaryNote ? '<div style="font-size:10px;color:var(--yellow);margin-top:2px">'+summaryNote+'</div>' : '')
       + (maxH > 0 ? '<div style="font-size:10px;color:var(--cyan);margin-top:2px">Filtered to trades held \u2264 '+maxH+'h</div>' : '');
     modal.querySelector('#wr-tab-system').innerHTML = buildSysTable(st.sysCounts);
