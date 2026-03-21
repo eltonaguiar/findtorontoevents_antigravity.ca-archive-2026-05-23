@@ -1843,6 +1843,14 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
         except Exception as e:
             print(f"  [heikin_ashi_filter] skipped: {e}")
 
+    # HTF (Higher Timeframe) confirmation filter: daily EMA/RSI/BB/MACD/Williams %R
+    # Penalizes picks against daily trend (-0.10 conf), boosts aligned picks (+0.05)
+    try:
+        from htf_confirmation import apply_htf_filter as _apply_htf
+        all_signals = _apply_htf(all_signals)
+    except Exception as e:
+        print(f"  [htf_confirmation] skipped: {e}")
+
     # On-chain metrics from CoinMetrics + Mempool
     try:
         from coinmetrics_signal import get_onchain_features
