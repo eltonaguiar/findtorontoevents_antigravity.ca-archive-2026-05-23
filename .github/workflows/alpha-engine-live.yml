@@ -235,6 +235,18 @@ jobs:
             echo "No DISCORD_WEBHOOK_FRESHPICKS set, skipping"
           fi
 
+      # ── Score Corrector: detect scoring inversions & calibrate ──
+      - name: Score Corrector (calibrate scoring)
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        working-directory: alpha_engine
+        run: python score_corrector.py || echo "Score corrector failed (non-fatal)"
+
+      # ── Portfolio Insight Monitor: cross-portfolio analysis ──
+      - name: Portfolio Insight Monitor
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        working-directory: alpha_engine
+        run: python portfolio_monitor.py || echo "Portfolio monitor failed (non-fatal)"
+
       # ── Auto-Tuner: evaluate + disable underperformers + boost winners ──
       - name: Run Auto-Tuner (enforce strategy quality)
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
