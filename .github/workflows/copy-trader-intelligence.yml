@@ -2,9 +2,13 @@ name: "Copy Trader Intelligence — Scrape + Analyze + Track"
 
 on:
   schedule:
-    # Every 10 minutes — aggressive copy trader discovery
-    - cron: '*/10 * * * *'
+    # Every 15 minutes — copy trader discovery (was 10min but runs take ~12min)
+    - cron: '*/15 * * * *'
   workflow_dispatch:
+
+concurrency:
+  group: copy-trader-intel
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -12,7 +16,7 @@ permissions:
 jobs:
   copy-trader-scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 14
 
     steps:
       - name: Checkout

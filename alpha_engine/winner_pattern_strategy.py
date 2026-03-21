@@ -476,6 +476,12 @@ def generate_picks(candidates: list[dict]) -> list[dict]:
         sl = round(entry * 0.975, 6)
         confidence = round(cand["score"] / 6.0, 3)
 
+        # Quality gate: require 5/6 precursors (conf >= 0.833)
+        # Data shows 4/6 picks (conf=0.667) have only 10% WR
+        if cand["score"] < 5:
+            log.info("  QUALITY GATE: skipping %s (score %d/6 < 5)", cand["symbol"], cand["score"])
+            continue
+
         # Unique ID: strategy::symbol::date
         pick_id = f"winner_pattern_precursor::{cand['symbol']}::{now_str}"
         if pick_id in existing_ids:
