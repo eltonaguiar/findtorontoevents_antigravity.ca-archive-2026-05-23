@@ -45,32 +45,31 @@ Current filter at score>=50 is TOO AGGRESSIVE — killing 76% of winning picks.
 - [ ] Add strategy-family scoring weights to score calculation
 
 ### LOW-SCORE TRACKER SNAPSHOT (auto-updated)
-**Last scan:** 2026-03-21 10:17:05 UTC
-**Low-score winners:** 52 picks with score <50 and PnL > 0
-**Total missed PnL:** +105.37%
+**Last scan:** 2026-03-21 11:17:07 UTC
+**Low-score winners:** 122 picks with score <50 and PnL > 0
+**Total missed PnL:** +214.17%
 
 | Strategy Family | Winners | Total PnL% | Avg Score | Recommended Boost |
 |-----------------|---------|------------|-----------|-------------------|
-| copy_trader_highscore | 21 | +37.5% | 45 | +10 |
-| kimi_signal_tracking | 11 | +29.1% | 38 | +17 |
-| copy_trader_intel | 9 | +19.4% | 37 | +18 |
-| goldmine_stocks | 8 | +18.5% | 37 | +17 |
-| quan_engine | 1 | +0.5% | 31 | - |
-| kimi_riseoftheclaw | 1 | +0.4% | 41 | - |
-| alpha_engine | 1 | +0.0% | 35 | - |
+| copy_trader_highscore | 66 | +104.6% | 30 | +24 |
+| kimi_signal_tracking | 17 | +46.3% | 24 | +30 |
+| rapid_fire | 14 | +45.4% | 40 | +15 |
+| copy_trader_clones | 15 | +10.4% | 26 | +28 |
+| copy_trader_intel | 8 | +6.9% | 34 | +21 |
+| alpha_engine | 2 | +0.5% | 44 | - |
 
 **Top 10 hidden winners:**
 
 | Symbol | PnL% | Score | Family |
 |--------|-------|-------|--------|
-| COP | +7.69% | 24 | goldmine_stocks |
-| ATOM-USD | +7.00% | 35 (boosted) | kimi_signal_tracking |
-| FIL-USD | +6.86% | 37 (boosted) | kimi_signal_tracking |
-| SOL-USD | +5.74% | 35 (boosted) | copy_trader_intel |
-| XRP-USD | +5.37% | 35 (boosted) | copy_trader_intel |
-| BCH-USD | +4.70% | 37 (boosted) | copy_trader_intel |
-| FETUSDT | +4.37% | 39 (boosted) | copy_trader_highscore |
-| FETUSDT | +4.37% | 45 (boosted) | copy_trader_highscore |
-| JPY=X | +3.88% | 49 (boosted) | kimi_signal_tracking |
-| XOM | +3.61% | 41 | goldmine_stocks |
+| WAXPUSDT | +17.29% | 46 | rapid_fire |
+| FARTCOINUSDT | +14.44% | 44 | copy_trader_highscore |
+| FIL-USD | +6.86% | 20 | kimi_signal_tracking |
+| ATOM-USD | +6.71% | 18 | kimi_signal_tracking |
+| SOL-USD | +5.63% | 18 | kimi_signal_tracking |
+| XRP-USD | +5.61% | 21 | kimi_signal_tracking |
+| WLDUSDT | +5.55% | 40 | copy_trader_highscore |
+| PUMPUSDT | +5.15% | 36 | copy_trader_highscore |
+| PENGUUSDT | +4.93% | 36 | rapid_fire |
+| WAXPUSDT | +4.79% | 36 | rapid_fire |
 
