@@ -413,11 +413,11 @@ def enrich_all_picks(picks: list[dict] | None = None,
             pick["sl_progress_pct"] = 0.0
 
         # High-water mark tracking
-        hwm = pick.get("high_water_mark", live_price)
+        hwm = pick.get("high_water_mark") or live_price
         if is_short:
-            pick["high_water_mark"] = min(hwm, live_price)
+            pick["high_water_mark"] = min(hwm, live_price) if hwm else live_price
         else:
-            pick["high_water_mark"] = max(hwm, live_price)
+            pick["high_water_mark"] = max(hwm, live_price) if hwm else live_price
 
         # TP/SL hit detection
         if tp and tp > 0:
