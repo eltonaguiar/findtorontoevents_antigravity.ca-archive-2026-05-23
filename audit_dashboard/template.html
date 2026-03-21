@@ -589,7 +589,6 @@ a:hover { text-decoration: underline; }
   <button class="tab-btn" data-tab="closed">Closed Picks</button>
   <button class="tab-btn" data-tab="portfolios">Portfolios</button>
   <a href="funds.html" class="tab-btn" style="text-decoration:none;color:#fbbf24;display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(251,191,36,0.15),rgba(245,158,11,0.08));border:1px solid rgba(251,191,36,0.3);border-radius:6px;" title="Strategy Funds — BlackRock-inspired system allocation & AUM">🏦 Funds</a>
-  <a href="antigravity_picks.html" class="tab-btn" style="text-decoration:none;color:#22d3ee;display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(34,211,238,0.15),rgba(96,165,250,0.08));border:1px solid rgba(34,211,238,0.3);border-radius:6px;font-weight:600;" title="Antigravity AI Top 3 Picks with Live P/L tracking">🚀 Antigravity Top Picks</a>
   <a href="portfolio_history.html" class="tab-btn" style="text-decoration:none;color:#a78bfa;display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(167,139,250,0.15),rgba(167,139,250,0.08));border:1px solid rgba(167,139,250,0.3);border-radius:6px;" title="30 Simulated Portfolios — Score Leaders, Proven Only, Contrarian, Prop Firm challenges">📊 Portfolios</a>
   <button class="tab-btn" data-tab="dashboards">Dashboards</button>
   <button class="tab-btn" data-tab="systems">Systems</button>
@@ -3305,6 +3304,49 @@ function computeScore(p) {
   }
   breakdown.consensusMult = Math.round(consensusMult * 100);
 
+  // 9d. Proven Confluence Boost — reward picks backed by historically proven strategies
+  // When agreeing strategies have >50 trades, >50% WR, positive avg PnL → the pick is
+  // "based on something that works". Boost score proportional to proven confluence strength.
+  let provenBoost = 1.0;
+  let provenCount = 0;
+  let provenDetails = [];
+  if (typeof _strategyStats !== 'undefined') {
+    // Check own strategy first
+    const ownStrat = p.strategy || '';
+    const ownStats = _strategyStats[ownStrat];
+    if (ownStats && ownStats.proven) {
+      provenCount++;
+      provenDetails.push(ownStrat + ' (' + ownStats.trades + 't, ' + ownStats.wr.toFixed(0) + '% WR)');
+    }
+    // Check confluence strategies
+    const confStrats = p.confluence_strategies || [];
+    confStrats.forEach(strat => {
+      const stats = _strategyStats[strat];
+      if (stats && stats.proven) {
+        provenCount++;
+        provenDetails.push(strat + ' (' + stats.trades + 't, ' + stats.wr.toFixed(0) + '% WR)');
+      }
+    });
+    // Also check agreeing systems' overall performance
+    const agreeingSystems = p.source_systems || [];
+    agreeingSystems.forEach(sysName => {
+      if (D.systems) {
+        const sys = D.systems.find(s => s.name === sysName);
+        if (sys && (sys.closed_picks || 0) >= 50 && (sys.win_rate || 0) >= 50 && (sys.total_pnl_pct || 0) > 0) {
+          provenCount++;
+          provenDetails.push(sysName + ' (sys: ' + sys.closed_picks + 't, ' + (sys.win_rate||0).toFixed(0) + '% WR)');
+        }
+      }
+    });
+  }
+  // Graduated boost: more proven agreement = bigger boost
+  if (provenCount >= 3) provenBoost = 1.25;       // +25% — 3+ proven strategies/systems agree
+  else if (provenCount >= 2) provenBoost = 1.15;   // +15% — 2 proven agree
+  else if (provenCount >= 1) provenBoost = 1.08;   // +8% — 1 proven strategy backs this
+  breakdown.provenBoost = Math.round(provenBoost * 100);
+  breakdown.provenCount = provenCount;
+  breakdown.provenDetails = provenDetails;
+
   // v98.1: PnL-aware time decay — stop crushing profitable aging picks.
   // Data: >72h picks with profit = 100% WR. Freshness component already handles PnL-aware decay.
   // Old: flat 0.25x at 48h+ destroyed +10% winners. New: winners decay gently, losers decay hard.
@@ -3332,7 +3374,7 @@ function computeScore(p) {
   // v98.1: Combined multiplier with floor to prevent extinction stacking.
   // Old: trust 0.10 × insight 0.30 × timeDecay 0.25 × dirPenalty 0.60 = 0.0045x (99.55% penalty!)
   // New: compute combined mult, floor at 0.10x so scoring components can still differentiate.
-  const combinedMult = (dirPenalty || 1.0) * (entryDrift || 1.0) * (insightMult || 1.0) * (consensusMult || 1.0) * (regimeAdj || 1.0);
+  const combinedMult = (dirPenalty || 1.0) * (entryDrift || 1.0) * (insightMult || 1.0) * (consensusMult || 1.0) * (regimeAdj || 1.0) * (provenBoost || 1.0);
   const flooredMult = Math.max(0.10, combinedMult); // Never let post-trust multipliers crush below 10%
   let adjustedTotal = Math.round(afterDecay * flooredMult);
   breakdown.timeDecay = Math.round(timeDecay * 100);
@@ -3444,6 +3486,29 @@ function renderPicks() {
     if (_isTpHit(p) && window._showTpHitPicks) return true;  // TP HIT + toggle on — keep
     return false;  // All other resolved picks (SL HIT, or TP HIT with toggle off) — hide
   });
+  // ── Build proven strategy stats from closed picks (for Proven Confluence Boost) ──
+  // Groups closed picks by strategy name → {trades, wins, avgPnl, wr, pf}
+  // Used by computeScore to boost picks when agreeing strategies are historically proven.
+  const _strategyStats = {};
+  (D.picks?.closed || []).forEach(p => {
+    const strat = p.strategy || '';
+    if (!strat) return;
+    if (!_strategyStats[strat]) _strategyStats[strat] = { trades: 0, wins: 0, totalPnl: 0, totalWinPnl: 0, totalLossPnl: 0 };
+    const s = _strategyStats[strat];
+    s.trades++;
+    const pnl = p.pnl_pct ?? 0;
+    s.totalPnl += pnl;
+    if (pnl > 0) { s.wins++; s.totalWinPnl += pnl; }
+    else { s.totalLossPnl += Math.abs(pnl); }
+  });
+  Object.values(_strategyStats).forEach(s => {
+    s.wr = s.trades > 0 ? (s.wins / s.trades * 100) : 0;
+    s.avgPnl = s.trades > 0 ? s.totalPnl / s.trades : 0;
+    s.pf = s.totalLossPnl > 0 ? s.totalWinPnl / s.totalLossPnl : (s.totalWinPnl > 0 ? 99 : 0);
+    s.proven = s.trades >= 50 && s.wr >= 50 && s.avgPnl > 0;
+    s.strong = s.trades >= 30 && s.wr >= 55 && s.avgPnl > 0.5;
+  });
+
   // Compute system-wide performance score (0-100) based on system win rate.
   function computeSystemScore(p) {
     if (!D.systems) return 0;
@@ -4104,10 +4169,11 @@ function renderOverview() {
       const totalUnrealizedPnl = withPnl.reduce((a, p) => a + p.pnl_pct, 0);
       const bestPick = withPnl.length > 0 ? withPnl.reduce((best, p) => p.pnl_pct > best.pnl_pct ? p : best) : null;
       const worstPick = withPnl.length > 0 ? withPnl.reduce((worst, p) => p.pnl_pct < worst.pnl_pct ? p : worst) : null;
+      const lastPick = sysPicks.filter(p => p.timestamp).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))[0] || null;
       return {
         name: s.name, total: sysPicks.length, withPnl: withPnl.length,
         avgPnl, winners, losers, totalUnrealizedPnl,
-        bestPick, worstPick, wr: s.win_rate
+        bestPick, worstPick, lastPick, wr: s.win_rate
       };
     }).filter(s => s.withPnl > 0).sort((a, b) => b.avgPnl - a.avgPnl);
 
@@ -4122,8 +4188,9 @@ function renderOverview() {
           <td class="num" style="color:${s.avgPnl >= 0 ? 'var(--green)' : 'var(--red)'}; font-weight:600">${s.avgPnl >= 0 ? '+' : ''}${fmt(s.avgPnl, 2)}%</td>
           <td class="num" style="color:${s.totalUnrealizedPnl >= 0 ? 'var(--green)' : 'var(--red)'}">${s.totalUnrealizedPnl >= 0 ? '+' : ''}${fmt(s.totalUnrealizedPnl, 1)}%</td>
           <td class="num">${wlRatio}</td>
-          <td style="font-size:11px">${s.bestPick ? '<span style="color:var(--green)">'+s.bestPick.symbol+' +'+fmt(s.bestPick.pnl_pct,2)+'%</span>' : '\u2014'}</td>
-          <td style="font-size:11px">${s.worstPick ? '<span style="color:var(--red)">'+s.worstPick.symbol+' '+fmt(s.worstPick.pnl_pct,2)+'%</span>' : '\u2014'}</td>
+          <td style="font-size:11px">${s.bestPick ? '<span style="color:var(--green)">'+s.bestPick.symbol+' +'+fmt(s.bestPick.pnl_pct,2)+'%</span><br><span style="color:var(--text-dim);font-size:10px">'+(s.bestPick.timestamp ? toEST(s.bestPick.timestamp) : '')+'</span>' : '\u2014'}</td>
+          <td style="font-size:11px">${s.worstPick ? '<span style="color:var(--red)">'+s.worstPick.symbol+' '+fmt(s.worstPick.pnl_pct,2)+'%</span><br><span style="color:var(--text-dim);font-size:10px">'+(s.worstPick.timestamp ? toEST(s.worstPick.timestamp) : '')+'</span>' : '\u2014'}</td>
+          <td style="font-size:11px">${s.lastPick ? '<span style="color:var(--cyan)">'+s.lastPick.symbol+'</span>'+(s.lastPick.pnl_pct != null ? ' <span style="color:'+(s.lastPick.pnl_pct >= 0 ? 'var(--green)' : 'var(--red)') +'">'+(s.lastPick.pnl_pct >= 0 ? '+' : '')+fmt(s.lastPick.pnl_pct,2)+'%</span>' : '')+'<br><span style="color:var(--text-dim);font-size:10px">'+(s.lastPick.timestamp ? toEST(s.lastPick.timestamp) : '')+'</span>' : '\u2014'}</td>
         </tr>`;
       }).join('');
 
@@ -4145,7 +4212,7 @@ function renderOverview() {
           <th class="num col-tip" data-tip="Average unrealized P/L across all open picks for this system.">Avg P/L</th>
           <th class="num col-tip" data-tip="Total unrealized P/L (sum of all open picks).">Total P/L</th>
           <th class="num col-tip" data-tip="Winners/Losers ratio. Higher = more winning picks right now.">W/L</th>
-          <th>Best Pick</th><th>Worst Pick</th>
+          <th>Best Pick</th><th>Worst Pick</th><th>Last Pick</th>
         </tr></thead><tbody>${osRows}</tbody></table>`;
     }
   }
@@ -5295,6 +5362,10 @@ function _buildScoreBreakdown(p, scoreResult) {
   parts.push(`Entry drift: ${b.entryDrift}% (PnL=${pickPnl}%)`);
   parts.push(`Insight mult: ${b.insightMult}%${p._allocTier ? ' (alloc tier ' + p._allocTier.tier + ')' : p._signalInsight ? ' (insight ' + p._signalInsight.tier + ')' : ''}`);
   parts.push(`Consensus mult: ${b.consensusMult}%`);
+  // Proven Confluence Boost
+  if (b.provenBoost && b.provenBoost !== 100) {
+    parts.push(`Proven Confluence: ${b.provenBoost}% (${b.provenCount} proven${b.provenDetails && b.provenDetails.length ? ': ' + b.provenDetails.join(', ') : ''})`);
+  }
   // Regime sentinel
   if (b.regimeLabel) parts.push(`Regime sentinel: ${b.regimeLabel}, adj=${b.regimeAdj}%`);
   // PnL floor
