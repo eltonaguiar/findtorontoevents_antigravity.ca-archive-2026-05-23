@@ -1,5 +1,27 @@
 # CHATWITHIT.MD
 
+## Audit Dashboard Fixes — 2026-03-21
+
+### Issues Fixed
+
+1. **`s is not defined` crash in `renderOverview` (line 4137)**: The variable `s` was defined as `D.summary` in the `init` function scope but referenced in `renderOverview` which has its own scope. Changed `s.timeframe_stats` → `(D.summary || {}).timeframe_stats`. This crash prevented the Overview tab from rendering at all.
+
+2. **Cross-System Agreement Matrix position**: Moved from above the tab bar (line 574) to below all tab content sections. It now appears after the tab content instead of cluttering the top of the page.
+
+3. **Win rate calculation mismatch (37.2% vs 45.8%)**: The frontend filtered win rate was dividing `wins / closedPicks.length` which counted zero-PnL picks as losses. The backend (`dashboard_generator.py`) correctly uses `wins / (wins + losses)` excluding zero-PnL picks. Fixed frontend to match: `losses = closedPicks.filter(p => p.pnl_pct < 0).length` and `winRate = wins / (wins + losses) * 100`.
+
+### Files Modified
+- `audit_dashboard/index.html` — all 3 fixes
+- `audit_dashboard/template.html` — all 3 fixes (template source for regeneration)
+
+### Root Cause Analysis — Win Rate
+- Backend payload: 4565 wins / 9977 resolved = **45.8% WR** (correct, excludes 121 zero-PnL)
+- Frontend `recent_closed`: only 2000 picks (capped subset), filtered to CRYPTO by default
+- Old frontend formula: 822 wins / 2000 total = 41.1% (wrong — 20 zero-PnL counted as losses)
+- Additionally, the default `f-asset = CRYPTO` filter was active, further filtering to crypto-only closed picks
+
+---
+
 ## CopyTrader Research Summary — Updated 2026-03-21
 
 ---
@@ -139,3 +161,52 @@ Hyperliquid info:        POST https://api.hyperliquid.xyz/info
 - Existing source families: Bitget (`bitget_copy_*`), BingX (`bingx_copy_*`), HL copy/clone variants (`copy_hl_*`, `clone_hl_*`).
 - MQL5 crawler scaffold exists at `tmp/mql5_forex_signal_crawler.py` but hits anti-bot blocks during live crawl.
 - Earlier note: Bitget copy trading was already identified as a live source family worth deeper collection.
+
+---
+
+### Trade Quality Verification & Backtesting Results (2026-03-21)
+
+221 real trades pulled from OKX Copy Trading API, verified, reverse-engineered, and backtested.
+
+#### Quality Grades (Fraud Detection + Performance Scoring)
+
+| Trader | Grade | Score | WR | PF | Sharpe | Total PnL | MaxDD% | Red Flags |
+|--------|-------|-------|-----|-----|--------|-----------|--------|-----------|
+| **nightraid-** | **A** | **90** | 72.5% | 23.83 | 0.458 | $127,042 | 6.0% | none |
+| Expert-Ethash-Camel | B | 70 | 67.6% | 3.85 | 0.270 | $152,985 | 217% | EXTREME_DRAWDOWN |
+| CrowleyZhou | B | 70 | 71.4% | 4.87 | -0.237 | $56,635 | 20.5% | SINGLE_TRADE_DOMINANCE |
+| FJ Investment | D | 45 | 47.0% | 1.44 | 0.279 | $113,309 | 173% | EXTREME_DRAWDOWN |
+
+#### Reverse-Engineered Strategy Parameters
+
+| Trader | Archetype | TP% | SL% | R:R | Lev | Hold | Bias | Top Instrument |
+|--------|-----------|-----|-----|------|-----|------|------|----------------|
+| nightraid- | POSITION | 78.0 | 54.0 | 8.9 | 47.2x | 123h | NEUTRAL | ETH-USDT (70%) |
+| Expert-Ethash-Camel | SWING | 7.2 | 5.3 | 1.29 | 10.5x | 24h | NEUTRAL | ETH-USDT (53%) |
+| CrowleyZhou | POSITION | 59.7 | 384.9 | 0.2 | 10x | 256h | LONG | WCT-USDT (57%) |
+| FJ Investment | SWING | 68.8 | 26.5 | 3.28 | 25.4x | 28h | LONG | BTC-USDT (98%) |
+
+#### Walk-Forward Backtest (70/30 Split)
+
+| Trader | OS Trades | OS WR | OS PF | OS PnL | OS Sharpe |
+|--------|-----------|-------|-------|--------|-----------|
+| Expert-Ethash-Camel | 23 | 73.9% | 3.90 | +$4,950 | 0.419 |
+| FJ Investment | 30 | 53.3% | 1.63 | +$83,585 | 0.278 |
+| nightraid- | 12 | 58.3% | 1.35 | +$1,481 | 0.035 |
+| CrowleyZhou | 3 | 33.3% | 4.49 | +$51,025 | -0.640 |
+
+#### TP/SL Grid Optimization — Best Combo: 2x TP / 0.5x SL (universal)
+
+| Trader | Optimized TP% | Optimized SL% | Sim Return |
+|--------|---------------|---------------|------------|
+| nightraid- | 156.0% | 27.0% | +1,056% |
+| FJ Investment | 137.7% | 13.2% | +751.6% |
+| Expert-Ethash-Camel | 14.5% | 2.6% | +38.0% |
+
+#### Additional Files Created (This Session)
+
+| File | Purpose |
+|------|---------|
+| `copy_trader_intel/copytrader_quality_backtest.py` | 4-phase quality verify + backtest pipeline |
+| `copy_trader_intel/data/quality_backtest_results.json` | Full quality grades, strategies, and backtest output (1,071 lines) |
+
