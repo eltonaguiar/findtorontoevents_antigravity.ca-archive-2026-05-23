@@ -18,7 +18,7 @@
     },
     "binance_smart_money": {
       "strategy": "binance_smart_money",
-      "n_picks": 17,
+      "n_picks": 18,
       "n_folds": 0,
       "train_window": 0,
       "test_window": 0,
@@ -307,6 +307,22 @@
     "hl_funding_fade": {
       "strategy": "hl_funding_fade",
       "n_picks": 5,
+      "n_folds": 0,
+      "train_window": 0,
+      "test_window": 0,
+      "step_size": 0,
+      "train_wr_avg": 0.0,
+      "test_wr_avg": 0.0,
+      "degradation": 0.0,
+      "worst_degradation": 0.0,
+      "consistency": 0.0,
+      "verdict": "INSUFFICIENT_DATA",
+      "reason": "too_few_trades",
+      "folds": []
+    },
+    "hl_mean_reversion": {
+      "strategy": "hl_mean_reversion",
+      "n_picks": 1,
       "n_folds": 0,
       "train_window": 0,
       "test_window": 0,
@@ -2578,16 +2594,16 @@
     },
     "volume_spike_backfill": {
       "strategy": "volume_spike_backfill",
-      "n_picks": 107,
-      "n_folds": 7,
+      "n_picks": 104,
+      "n_folds": 6,
       "train_window": 30,
       "test_window": 15,
       "step_size": 10,
-      "train_wr_avg": 0.2286,
-      "test_wr_avg": 0.2476,
-      "degradation": -0.019,
+      "train_wr_avg": 0.2278,
+      "test_wr_avg": 0.2222,
+      "degradation": 0.0056,
       "worst_degradation": 0.2,
-      "consistency": 0.8571,
+      "consistency": 0.8333,
       "verdict": "VALIDATED",
       "folds": [
         {
@@ -2602,11 +2618,11 @@
           ],
           "train_size": 30,
           "test_size": 15,
-          "train_wr": 0.2333,
-          "test_wr": 0.3333,
-          "wr_degradation": -0.1,
-          "train_avg_pnl": -0.0055,
-          "test_avg_pnl": -0.001
+          "train_wr": 0.3,
+          "test_wr": 0.2,
+          "wr_degradation": 0.1,
+          "train_avg_pnl": -0.0025,
+          "test_avg_pnl": -0.007
         },
         {
           "fold": 2,
@@ -2639,10 +2655,10 @@
           "train_size": 30,
           "test_size": 15,
           "train_wr": 0.2333,
-          "test_wr": 0.1333,
-          "wr_degradation": 0.1,
+          "test_wr": 0.2667,
+          "wr_degradation": -0.0333,
           "train_avg_pnl": -0.0055,
-          "test_avg_pnl": -0.01
+          "test_avg_pnl": -0.004
         },
         {
           "fold": 4,
@@ -2656,11 +2672,11 @@
           ],
           "train_size": 30,
           "test_size": 15,
-          "train_wr": 0.2,
-          "test_wr": 0.3333,
-          "wr_degradation": -0.1333,
-          "train_avg_pnl": -0.007,
-          "test_avg_pnl": -0.001
+          "train_wr": 0.1667,
+          "test_wr": 0.2667,
+          "wr_degradation": -0.1,
+          "train_avg_pnl": -0.0085,
+          "test_avg_pnl": -0.004
         },
         {
           "fold": 5,
@@ -2697,30 +2713,12 @@
           "wr_degradation": -0.2,
           "train_avg_pnl": -0.007,
           "test_avg_pnl": 0.002
-        },
-        {
-          "fold": 7,
-          "train_range": [
-            60,
-            90
-          ],
-          "test_range": [
-            90,
-            105
-          ],
-          "train_size": 30,
-          "test_size": 15,
-          "train_wr": 0.2667,
-          "test_wr": 0.3333,
-          "wr_degradation": -0.0667,
-          "train_avg_pnl": -0.004,
-          "test_avg_pnl": -0.001
         }
       ]
     },
     "winner_pattern_precursor": {
       "strategy": "winner_pattern_precursor",
-      "n_picks": 57,
+      "n_picks": 58,
       "n_folds": 2,
       "train_window": 0,
       "test_window": 0,
@@ -2738,12 +2736,12 @@
   "strategy_rankings": [
     {
       "strategy": "volume_spike_backfill",
-      "n_picks": 107,
-      "n_folds": 7,
-      "train_wr_avg": 0.2286,
-      "test_wr_avg": 0.2476,
-      "degradation": -0.019,
-      "consistency": 0.8571,
+      "n_picks": 104,
+      "n_folds": 6,
+      "train_wr_avg": 0.2278,
+      "test_wr_avg": 0.2222,
+      "degradation": 0.0056,
+      "consistency": 0.8333,
       "verdict": "VALIDATED"
     },
     {
@@ -2758,7 +2756,7 @@
     },
     {
       "strategy": "binance_smart_money",
-      "n_picks": 17,
+      "n_picks": 18,
       "n_folds": 0,
       "train_wr_avg": 0.0,
       "test_wr_avg": 0.0,
@@ -2939,6 +2937,16 @@
     {
       "strategy": "hl_funding_fade",
       "n_picks": 5,
+      "n_folds": 0,
+      "train_wr_avg": 0.0,
+      "test_wr_avg": 0.0,
+      "degradation": 0.0,
+      "consistency": 0.0,
+      "verdict": "INSUFFICIENT_DATA"
+    },
+    {
+      "strategy": "hl_mean_reversion",
+      "n_picks": 1,
       "n_folds": 0,
       "train_wr_avg": 0.0,
       "test_wr_avg": 0.0,
@@ -4358,7 +4366,7 @@
     },
     {
       "strategy": "winner_pattern_precursor",
-      "n_picks": 57,
+      "n_picks": 58,
       "n_folds": 2,
       "train_wr_avg": 0.0,
       "test_wr_avg": 0.0,
@@ -4367,12 +4375,12 @@
       "verdict": "INSUFFICIENT_DATA"
     }
   ],
-  "total_strategies": 163,
+  "total_strategies": 164,
   "total_picks_analyzed": 499,
   "validated_count": 1,
   "marginal_count": 0,
   "overfitted_count": 0,
-  "insufficient_data_count": 162,
-  "timestamp": "2026-03-21T09:46:07.443792+00:00",
+  "insufficient_data_count": 163,
+  "timestamp": "2026-03-21T11:20:47.237915+00:00",
   "elapsed_seconds": 0.0
 }

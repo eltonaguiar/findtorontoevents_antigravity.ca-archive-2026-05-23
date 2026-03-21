@@ -1,12 +1,12 @@
 {
-  "generated_at": "2026-03-21T09:46:07.709284+00:00",
+  "generated_at": "2026-03-21T11:20:47.551804+00:00",
   "symbols": {
     "XRPUSDT": {
       "LONG": {
-        "total_signals": 7,
+        "total_signals": 4,
         "winning_signals": 1,
         "losing_signals": 1,
-        "untracked_signals": 5,
+        "untracked_signals": 2,
         "true_consensus": 1,
         "conviction": "LOW",
         "winning_strategies": [
@@ -33,33 +33,23 @@
         ]
       },
       "SHORT": {
-        "total_signals": 6,
-        "winning_signals": 1,
+        "total_signals": 9,
+        "winning_signals": 0,
         "losing_signals": 0,
-        "untracked_signals": 5,
-        "true_consensus": 1,
-        "conviction": "LOW",
-        "winning_strategies": [
-          {
-            "name": "copy_hl_NMTD_25M",
-            "system": "copy_trader_intel",
-            "wr": 80.0,
-            "trades": 15,
-            "pnl": 29.09,
-            "avg_pnl": 1.939,
-            "match_level": "strat_agg"
-          }
-        ],
+        "untracked_signals": 9,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
         "losing_strategies": []
       }
     },
     "ETHUSDT": {
       "LONG": {
-        "total_signals": 20,
-        "winning_signals": 4,
+        "total_signals": 17,
+        "winning_signals": 3,
         "losing_signals": 3,
-        "untracked_signals": 13,
-        "true_consensus": 4,
+        "untracked_signals": 11,
+        "true_consensus": 3,
         "conviction": "HIGH",
         "winning_strategies": [
           {
@@ -70,15 +60,6 @@
             "pnl": 2.36,
             "avg_pnl": 0.785,
             "match_level": "exact"
-          },
-          {
-            "name": "copy_hl_NMTD_25M",
-            "system": "copy_trader_intel",
-            "wr": 100.0,
-            "trades": 3,
-            "pnl": 8.85,
-            "avg_pnl": 2.949,
-            "match_level": "sym+dir"
           },
           {
             "name": "crypto-fear-reversal-scout",
@@ -127,15 +108,7 @@
             "avg_pnl": -3.888,
             "match_level": "dir_agg"
           }
-        ],
-        "best_pair": {
-          "strategies": [
-            "copy_hl_NMTD_25M",
-            "drawdown_recovery_rsi_eth"
-          ],
-          "combined_wr": 100.0,
-          "edge_pct": 0.0
-        }
+        ]
       },
       "SHORT": {
         "total_signals": 4,
@@ -145,35 +118,18 @@
         "true_consensus": 0,
         "conviction": "NONE",
         "winning_strategies": [],
-        "losing_strategies": [],
-        "best_pair": {
-          "strategies": [
-            "copy_hl_NMTD_25M",
-            "drawdown_recovery_rsi_eth"
-          ],
-          "combined_wr": 100.0,
-          "edge_pct": 0.0
-        }
+        "losing_strategies": []
       }
     },
     "BTCUSDT": {
       "SHORT": {
-        "total_signals": 7,
-        "winning_signals": 2,
+        "total_signals": 5,
+        "winning_signals": 1,
         "losing_signals": 1,
-        "untracked_signals": 4,
-        "true_consensus": 2,
-        "conviction": "MEDIUM",
+        "untracked_signals": 3,
+        "true_consensus": 1,
+        "conviction": "LOW",
         "winning_strategies": [
-          {
-            "name": "copy_hl_NMTD_25M",
-            "system": "copy_trader_intel",
-            "wr": 80.0,
-            "trades": 15,
-            "pnl": 29.09,
-            "avg_pnl": 1.939,
-            "match_level": "strat_agg"
-          },
           {
             "name": "luxalgo_confluence",
             "system": "luxalgo_filters",
@@ -197,10 +153,10 @@
         ]
       },
       "LONG": {
-        "total_signals": 24,
+        "total_signals": 18,
         "winning_signals": 3,
-        "losing_signals": 3,
-        "untracked_signals": 18,
+        "losing_signals": 2,
+        "untracked_signals": 13,
         "true_consensus": 3,
         "conviction": "HIGH",
         "winning_strategies": [
@@ -234,15 +190,6 @@
         ],
         "losing_strategies": [
           {
-            "name": "winner_pattern_precursor",
-            "system": "alpha_engine",
-            "wr": 22.8,
-            "trades": 57,
-            "pnl": -26.81,
-            "avg_pnl": -0.47,
-            "match_level": "dir_agg"
-          },
-          {
             "name": "crypto-bb-squeeze-scout",
             "system": "kimi_riseoftheclaw",
             "wr": 0.0,
@@ -263,7 +210,27 @@
         ]
       }
     },
-    "BNBUSDT": {
+    "ASTERUSDT": {
+      "LONG": {
+        "total_signals": 4,
+        "winning_signals": 0,
+        "losing_signals": 1,
+        "untracked_signals": 3,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": [
+          {
+            "name": "winner_pattern_precursor",
+            "system": "alpha_engine",
+            "wr": 22.8,
+            "trades": 57,
+            "pnl": -26.81,
+            "avg_pnl": -0.47,
+            "match_level": "dir_agg"
+          }
+        ]
+      },
       "SHORT": {
         "total_signals": 2,
         "winning_signals": 0,
@@ -272,33 +239,168 @@
         "true_consensus": 0,
         "conviction": "NONE",
         "winning_strategies": [],
-        "losing_strategies": [],
-        "best_pair": {
-          "strategies": [
-            "ml_enhanced_BNBUSDT_15m_B_lightgbm",
-            "st_obv_support_divergence"
-          ],
-          "combined_wr": 87.5,
-          "edge_pct": 0.0
-        }
-      },
+        "losing_strategies": []
+      }
+    },
+    "ETHFIUSDT": {
       "LONG": {
-        "total_signals": 13,
-        "winning_signals": 2,
-        "losing_signals": 3,
-        "untracked_signals": 8,
-        "true_consensus": 2,
-        "conviction": "MEDIUM",
+        "total_signals": 3,
+        "winning_signals": 0,
+        "losing_signals": 1,
+        "untracked_signals": 2,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": [
+          {
+            "name": "winner_pattern_precursor",
+            "system": "alpha_engine",
+            "wr": 22.8,
+            "trades": 57,
+            "pnl": -26.81,
+            "avg_pnl": -0.47,
+            "match_level": "dir_agg"
+          }
+        ]
+      },
+      "SHORT": {
+        "total_signals": 1,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 1,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      }
+    },
+    "WLFIUSDT": {
+      "LONG": {
+        "total_signals": 2,
+        "winning_signals": 0,
+        "losing_signals": 1,
+        "untracked_signals": 1,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": [
+          {
+            "name": "winner_pattern_precursor",
+            "system": "alpha_engine",
+            "wr": 22.8,
+            "trades": 57,
+            "pnl": -26.81,
+            "avg_pnl": -0.47,
+            "match_level": "dir_agg"
+          }
+        ]
+      },
+      "SHORT": {
+        "total_signals": 1,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 1,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      }
+    },
+    "TRUMPUSDT": {
+      "LONG": {
+        "total_signals": 1,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 1,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      },
+      "SHORT": {
+        "total_signals": 2,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 2,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      }
+    },
+    "RLUSDUSDT": {
+      "LONG": {
+        "total_signals": 7,
+        "winning_signals": 0,
+        "losing_signals": 1,
+        "untracked_signals": 6,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": [
+          {
+            "name": "winner_pattern_precursor",
+            "system": "alpha_engine",
+            "wr": 22.8,
+            "trades": 57,
+            "pnl": -26.81,
+            "avg_pnl": -0.47,
+            "match_level": "dir_agg"
+          }
+        ]
+      },
+      "SHORT": {
+        "total_signals": 1,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 1,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      }
+    },
+    "IPUSDT": {
+      "LONG": {
+        "total_signals": 1,
+        "winning_signals": 1,
+        "losing_signals": 0,
+        "untracked_signals": 0,
+        "true_consensus": 1,
+        "conviction": "LOW",
         "winning_strategies": [
           {
-            "name": "ml_enhanced_BNBUSDT_15m_B_lightgbm",
+            "name": "hl_funding_fade",
             "system": "alpha_engine",
-            "wr": 100.0,
-            "trades": 4,
-            "pnl": 13.5,
-            "avg_pnl": 3.374,
-            "match_level": "exact"
-          },
+            "wr": 60.0,
+            "trades": 5,
+            "pnl": 9.65,
+            "avg_pnl": 1.93,
+            "match_level": "dir_agg"
+          }
+        ],
+        "losing_strategies": []
+      },
+      "SHORT": {
+        "total_signals": 3,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 3,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      }
+    },
+    "BNBUSDT": {
+      "LONG": {
+        "total_signals": 8,
+        "winning_signals": 1,
+        "losing_signals": 3,
+        "untracked_signals": 4,
+        "true_consensus": 1,
+        "conviction": "LOW",
+        "winning_strategies": [
           {
             "name": "st_obv_support_divergence",
             "system": "claude_gainer_st",
@@ -337,100 +439,490 @@
             "avg_pnl": 0,
             "match_level": "fwd_meta"
           }
-        ],
-        "best_pair": {
-          "strategies": [
-            "ml_enhanced_BNBUSDT_15m_B_lightgbm",
-            "st_obv_support_divergence"
-          ],
-          "combined_wr": 87.5,
-          "edge_pct": 0.0
-        }
+        ]
+      },
+      "SHORT": {
+        "total_signals": 3,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 3,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
       }
     },
-    "SOLUSDT": {
-      "SHORT": {
-        "total_signals": 10,
-        "winning_signals": 2,
-        "losing_signals": 0,
-        "untracked_signals": 8,
-        "true_consensus": 2,
-        "conviction": "MEDIUM",
-        "winning_strategies": [
-          {
-            "name": "copy_hl_NMTD_25M",
-            "system": "copy_trader_intel",
-            "wr": 80.0,
-            "trades": 15,
-            "pnl": 29.09,
-            "avg_pnl": 1.939,
-            "match_level": "strat_agg"
-          },
-          {
-            "name": "luxalgo_confluence",
-            "system": "luxalgo_filters",
-            "wr": 80.0,
-            "trades": 10,
-            "pnl": 17.76,
-            "avg_pnl": 1.776,
-            "match_level": "dir_agg"
-          }
-        ],
-        "losing_strategies": []
-      },
+    "NEARUSDT": {
       "LONG": {
-        "total_signals": 13,
+        "total_signals": 10,
         "winning_signals": 0,
-        "losing_signals": 5,
-        "untracked_signals": 8,
+        "losing_signals": 1,
+        "untracked_signals": 9,
         "true_consensus": 0,
         "conviction": "NONE",
         "winning_strategies": [],
         "losing_strategies": [
           {
-            "name": "stoch-rsi-crypto",
+            "name": "st_fear_greed_contrarian",
+            "system": "claude_gainer_st",
+            "wr": 33.9,
+            "trades": 56,
+            "pnl": -36.7,
+            "avg_pnl": -0.655,
+            "match_level": "exact"
+          }
+        ]
+      },
+      "SHORT": {
+        "total_signals": 2,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 2,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      }
+    },
+    "DOTUSDT": {
+      "SHORT": {
+        "total_signals": 2,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 2,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      },
+      "LONG": {
+        "total_signals": 9,
+        "winning_signals": 0,
+        "losing_signals": 5,
+        "untracked_signals": 4,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": [
+          {
+            "name": "st_fear_greed_contrarian",
+            "system": "claude_gainer_st",
+            "wr": 39.3,
+            "trades": 28,
+            "pnl": -15.41,
+            "avg_pnl": -0.55,
+            "match_level": "exact"
+          },
+          {
+            "name": "volume-spike-scout",
             "system": "riseoftheclaw",
-            "wr": 40.0,
-            "trades": 10,
+            "wr": 0.0,
+            "trades": 4,
             "pnl": 0,
             "avg_pnl": 0,
             "match_level": "fwd_meta"
           },
           {
-            "name": "stoch-rsi-crypto",
-            "system": "kimi_riseoftheclaw",
-            "wr": 40.0,
-            "trades": 10,
-            "pnl": 0,
-            "avg_pnl": 0,
-            "match_level": "fwd_meta"
-          },
-          {
-            "name": "stoch-rsi-crypto",
-            "system": "kimi_live_signals",
-            "wr": 40.0,
-            "trades": 10,
-            "pnl": 0,
-            "avg_pnl": 0,
-            "match_level": "fwd_meta"
-          },
-          {
-            "name": "crypto-bb-squeeze-scout",
+            "name": "volume-spike-scout",
             "system": "kimi_riseoftheclaw",
             "wr": 0.0,
-            "trades": 5,
-            "pnl": -19.44,
-            "avg_pnl": -3.888,
+            "trades": 4,
+            "pnl": 0,
+            "avg_pnl": 0,
+            "match_level": "fwd_meta"
+          },
+          {
+            "name": "volume-spike-scout",
+            "system": "kimi_live_signals",
+            "wr": 0.0,
+            "trades": 4,
+            "pnl": 0,
+            "avg_pnl": 0,
+            "match_level": "fwd_meta"
+          },
+          {
+            "name": "luxalgo_confluence",
+            "system": "luxalgo_filters",
+            "wr": 0.0,
+            "trades": 3,
+            "pnl": -5.47,
+            "avg_pnl": -1.824,
+            "match_level": "exact"
+          }
+        ]
+      }
+    },
+    "ADAUSDT": {
+      "LONG": {
+        "total_signals": 2,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 2,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      },
+      "SHORT": {
+        "total_signals": 6,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 6,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      }
+    },
+    "1000PEPEUSDT": {
+      "LONG": {
+        "total_signals": 2,
+        "winning_signals": 2,
+        "losing_signals": 0,
+        "untracked_signals": 0,
+        "true_consensus": 2,
+        "conviction": "MEDIUM",
+        "winning_strategies": [
+          {
+            "name": "binance_smart_money",
+            "system": "alpha_engine",
+            "wr": 52.9,
+            "trades": 17,
+            "pnl": 22.32,
+            "avg_pnl": 1.313,
             "match_level": "dir_agg"
           },
           {
-            "name": "crypto-bb-squeeze-scout",
+            "name": "binance_smart_money",
+            "system": "copy_trader_intel",
+            "wr": 52.9,
+            "trades": 17,
+            "pnl": 22.32,
+            "avg_pnl": 1.313,
+            "match_level": "dir_agg"
+          }
+        ],
+        "losing_strategies": []
+      }
+    },
+    "SIRENUSDT": {
+      "SHORT": {
+        "total_signals": 1,
+        "winning_signals": 1,
+        "losing_signals": 0,
+        "untracked_signals": 0,
+        "true_consensus": 1,
+        "conviction": "LOW",
+        "winning_strategies": [
+          {
+            "name": "binance_smart_money",
+            "system": "copy_trader_intel",
+            "wr": 52.9,
+            "trades": 17,
+            "pnl": 22.32,
+            "avg_pnl": 1.313,
+            "match_level": "strat_agg"
+          }
+        ],
+        "losing_strategies": []
+      }
+    },
+    "LYNUSDT": {
+      "LONG": {
+        "total_signals": 1,
+        "winning_signals": 1,
+        "losing_signals": 0,
+        "untracked_signals": 0,
+        "true_consensus": 1,
+        "conviction": "LOW",
+        "winning_strategies": [
+          {
+            "name": "binance_smart_money",
+            "system": "copy_trader_intel",
+            "wr": 52.9,
+            "trades": 17,
+            "pnl": 22.32,
+            "avg_pnl": 1.313,
+            "match_level": "dir_agg"
+          }
+        ],
+        "losing_strategies": []
+      }
+    },
+    "PIPPINUSDT": {
+      "LONG": {
+        "total_signals": 2,
+        "winning_signals": 0,
+        "losing_signals": 2,
+        "untracked_signals": 0,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": [
+          {
+            "name": "binance_smart_money",
+            "system": "alpha_engine",
+            "wr": 33.3,
+            "trades": 3,
+            "pnl": -0.85,
+            "avg_pnl": -0.282,
+            "match_level": "exact"
+          },
+          {
+            "name": "binance_smart_money",
+            "system": "copy_trader_intel",
+            "wr": 33.3,
+            "trades": 3,
+            "pnl": -0.85,
+            "avg_pnl": -0.282,
+            "match_level": "sym+dir"
+          }
+        ]
+      }
+    },
+    "ZECUSDT": {
+      "LONG": {
+        "total_signals": 3,
+        "winning_signals": 1,
+        "losing_signals": 2,
+        "untracked_signals": 0,
+        "true_consensus": 1,
+        "conviction": "LOW",
+        "winning_strategies": [
+          {
+            "name": "binance_smart_money",
+            "system": "copy_trader_intel",
+            "wr": 52.9,
+            "trades": 17,
+            "pnl": 22.32,
+            "avg_pnl": 1.313,
+            "match_level": "dir_agg"
+          }
+        ],
+        "losing_strategies": [
+          {
+            "name": "claude_gainer_1h",
+            "system": "claude_gainer",
+            "wr": 28.3,
+            "trades": 60,
+            "pnl": -125.42,
+            "avg_pnl": -2.09,
+            "match_level": "dir_agg"
+          },
+          {
+            "name": "winner_pattern_precursor",
+            "system": "alpha_engine",
+            "wr": 22.8,
+            "trades": 57,
+            "pnl": -26.81,
+            "avg_pnl": -0.47,
+            "match_level": "dir_agg"
+          }
+        ]
+      },
+      "SHORT": {
+        "total_signals": 3,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 3,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      }
+    },
+    "HYPEUSDT": {
+      "LONG": {
+        "total_signals": 8,
+        "winning_signals": 2,
+        "losing_signals": 0,
+        "untracked_signals": 6,
+        "true_consensus": 2,
+        "conviction": "MEDIUM",
+        "winning_strategies": [
+          {
+            "name": "binance_smart_money",
+            "system": "alpha_engine",
+            "wr": 52.9,
+            "trades": 17,
+            "pnl": 22.32,
+            "avg_pnl": 1.313,
+            "match_level": "dir_agg"
+          },
+          {
+            "name": "binance_smart_money",
+            "system": "copy_trader_intel",
+            "wr": 52.9,
+            "trades": 17,
+            "pnl": 22.32,
+            "avg_pnl": 1.313,
+            "match_level": "dir_agg"
+          }
+        ],
+        "losing_strategies": []
+      }
+    },
+    "PAXGUSDT": {
+      "LONG": {
+        "total_signals": 2,
+        "winning_signals": 1,
+        "losing_signals": 1,
+        "untracked_signals": 0,
+        "true_consensus": 1,
+        "conviction": "LOW",
+        "winning_strategies": [
+          {
+            "name": "binance_smart_money",
+            "system": "copy_trader_intel",
+            "wr": 52.9,
+            "trades": 17,
+            "pnl": 22.32,
+            "avg_pnl": 1.313,
+            "match_level": "dir_agg"
+          }
+        ],
+        "losing_strategies": [
+          {
+            "name": "winner_pattern_precursor",
+            "system": "alpha_engine",
+            "wr": 22.8,
+            "trades": 57,
+            "pnl": -26.81,
+            "avg_pnl": -0.47,
+            "match_level": "dir_agg"
+          }
+        ]
+      }
+    },
+    "XAGUSDT": {
+      "LONG": {
+        "total_signals": 2,
+        "winning_signals": 2,
+        "losing_signals": 0,
+        "untracked_signals": 0,
+        "true_consensus": 2,
+        "conviction": "MEDIUM",
+        "winning_strategies": [
+          {
+            "name": "binance_smart_money",
+            "system": "alpha_engine",
+            "wr": 52.9,
+            "trades": 17,
+            "pnl": 22.32,
+            "avg_pnl": 1.313,
+            "match_level": "dir_agg"
+          },
+          {
+            "name": "binance_smart_money",
+            "system": "copy_trader_intel",
+            "wr": 52.9,
+            "trades": 17,
+            "pnl": 22.32,
+            "avg_pnl": 1.313,
+            "match_level": "dir_agg"
+          }
+        ],
+        "losing_strategies": []
+      }
+    },
+    "2ZUSDT": {
+      "LONG": {
+        "total_signals": 2,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 2,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      }
+    },
+    "0GUSDT": {
+      "LONG": {
+        "total_signals": 2,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 2,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      }
+    },
+    "AVAXUSDT": {
+      "SHORT": {
+        "total_signals": 5,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 5,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      },
+      "LONG": {
+        "total_signals": 9,
+        "winning_signals": 3,
+        "losing_signals": 3,
+        "untracked_signals": 3,
+        "true_consensus": 3,
+        "conviction": "HIGH",
+        "winning_strategies": [
+          {
+            "name": "st_obv_support_divergence",
+            "system": "claude_gainer_st",
+            "wr": 100.0,
+            "trades": 11,
+            "pnl": 14.47,
+            "avg_pnl": 1.315,
+            "match_level": "exact"
+          },
+          {
+            "name": "crypto-fear-reversal-scout",
+            "system": "kimi_riseoftheclaw",
+            "wr": 55.0,
+            "trades": 20,
+            "pnl": 0,
+            "avg_pnl": 0,
+            "match_level": "fwd_meta"
+          },
+          {
+            "name": "crypto-fear-reversal-scout",
+            "system": "kimi_live_signals",
+            "wr": 55.0,
+            "trades": 20,
+            "pnl": 0,
+            "avg_pnl": 0,
+            "match_level": "fwd_meta"
+          }
+        ],
+        "losing_strategies": [
+          {
+            "name": "winner_pattern_precursor",
+            "system": "alpha_engine",
+            "wr": 22.8,
+            "trades": 57,
+            "pnl": -26.81,
+            "avg_pnl": -0.47,
+            "match_level": "dir_agg"
+          },
+          {
+            "name": "volume-spike-scout",
+            "system": "kimi_riseoftheclaw",
+            "wr": 0.0,
+            "trades": 4,
+            "pnl": 0,
+            "avg_pnl": 0,
+            "match_level": "fwd_meta"
+          },
+          {
+            "name": "volume-spike-scout",
             "system": "kimi_live_signals",
             "wr": 0.0,
-            "trades": 5,
-            "pnl": -19.44,
-            "avg_pnl": -3.888,
-            "match_level": "dir_agg"
+            "trades": 4,
+            "pnl": 0,
+            "avg_pnl": 0,
+            "match_level": "fwd_meta"
           }
         ]
       }
@@ -525,10 +1017,10 @@
     },
     "LTCUSDT": {
       "LONG": {
-        "total_signals": 4,
+        "total_signals": 3,
         "winning_signals": 0,
-        "losing_signals": 1,
-        "untracked_signals": 3,
+        "losing_signals": 2,
+        "untracked_signals": 1,
         "true_consensus": 0,
         "conviction": "NONE",
         "winning_strategies": [],
@@ -541,14 +1033,23 @@
             "pnl": -125.42,
             "avg_pnl": -2.09,
             "match_level": "dir_agg"
+          },
+          {
+            "name": "winner_pattern_precursor",
+            "system": "alpha_engine",
+            "wr": 22.8,
+            "trades": 57,
+            "pnl": -26.81,
+            "avg_pnl": -0.47,
+            "match_level": "dir_agg"
           }
         ]
       },
       "SHORT": {
-        "total_signals": 4,
+        "total_signals": 2,
         "winning_signals": 0,
         "losing_signals": 0,
-        "untracked_signals": 4,
+        "untracked_signals": 2,
         "true_consensus": 0,
         "conviction": "NONE",
         "winning_strategies": [],
@@ -557,10 +1058,10 @@
     },
     "PENDLEUSDT": {
       "LONG": {
-        "total_signals": 2,
+        "total_signals": 1,
         "winning_signals": 0,
         "losing_signals": 1,
-        "untracked_signals": 1,
+        "untracked_signals": 0,
         "true_consensus": 0,
         "conviction": "NONE",
         "winning_strategies": [],
@@ -579,23 +1080,13 @@
     },
     "STXUSDT": {
       "LONG": {
-        "total_signals": 3,
-        "winning_signals": 1,
+        "total_signals": 2,
+        "winning_signals": 0,
         "losing_signals": 2,
         "untracked_signals": 0,
-        "true_consensus": 1,
-        "conviction": "LOW",
-        "winning_strategies": [
-          {
-            "name": "copy_hl_NMTD_25M",
-            "system": "copy_trader_intel",
-            "wr": 80.0,
-            "trades": 15,
-            "pnl": 29.09,
-            "avg_pnl": 1.939,
-            "match_level": "dir_agg"
-          }
-        ],
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
         "losing_strategies": [
           {
             "name": "claude_gainer_1h",
@@ -640,74 +1131,13 @@
         ]
       },
       "SHORT": {
-        "total_signals": 4,
-        "winning_signals": 1,
-        "losing_signals": 0,
-        "untracked_signals": 3,
-        "true_consensus": 1,
-        "conviction": "LOW",
-        "winning_strategies": [
-          {
-            "name": "copy_hl_NMTD_25M",
-            "system": "copy_trader_intel",
-            "wr": 80.0,
-            "trades": 15,
-            "pnl": 29.09,
-            "avg_pnl": 1.939,
-            "match_level": "strat_agg"
-          }
-        ],
-        "losing_strategies": []
-      }
-    },
-    "ZECUSDT": {
-      "LONG": {
         "total_signals": 2,
         "winning_signals": 0,
-        "losing_signals": 2,
-        "untracked_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 2,
         "true_consensus": 0,
         "conviction": "NONE",
         "winning_strategies": [],
-        "losing_strategies": [
-          {
-            "name": "claude_gainer_1h",
-            "system": "claude_gainer",
-            "wr": 28.3,
-            "trades": 60,
-            "pnl": -125.42,
-            "avg_pnl": -2.09,
-            "match_level": "dir_agg"
-          },
-          {
-            "name": "winner_pattern_precursor",
-            "system": "alpha_engine",
-            "wr": 22.8,
-            "trades": 57,
-            "pnl": -26.81,
-            "avg_pnl": -0.47,
-            "match_level": "dir_agg"
-          }
-        ]
-      },
-      "SHORT": {
-        "total_signals": 5,
-        "winning_signals": 1,
-        "losing_signals": 0,
-        "untracked_signals": 4,
-        "true_consensus": 1,
-        "conviction": "LOW",
-        "winning_strategies": [
-          {
-            "name": "copy_hl_NMTD_25M",
-            "system": "copy_trader_intel",
-            "wr": 80.0,
-            "trades": 15,
-            "pnl": 29.09,
-            "avg_pnl": 1.939,
-            "match_level": "strat_agg"
-          }
-        ],
         "losing_strategies": []
       }
     },
@@ -753,1616 +1183,6 @@
             "match_level": "dir_agg"
           }
         ]
-      }
-    },
-    "UNIUSDT": {
-      "LONG": {
-        "total_signals": 5,
-        "winning_signals": 0,
-        "losing_signals": 1,
-        "untracked_signals": 4,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": [
-          {
-            "name": "winner_pattern_precursor",
-            "system": "alpha_engine",
-            "wr": 22.8,
-            "trades": 57,
-            "pnl": -26.81,
-            "avg_pnl": -0.47,
-            "match_level": "dir_agg"
-          }
-        ]
-      }
-    },
-    "RLUSDUSDT": {
-      "LONG": {
-        "total_signals": 7,
-        "winning_signals": 0,
-        "losing_signals": 1,
-        "untracked_signals": 6,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": [
-          {
-            "name": "winner_pattern_precursor",
-            "system": "alpha_engine",
-            "wr": 22.8,
-            "trades": 57,
-            "pnl": -26.81,
-            "avg_pnl": -0.47,
-            "match_level": "dir_agg"
-          }
-        ]
-      },
-      "SHORT": {
-        "total_signals": 1,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 1,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      }
-    },
-    "ASTERUSDT": {
-      "LONG": {
-        "total_signals": 4,
-        "winning_signals": 0,
-        "losing_signals": 1,
-        "untracked_signals": 3,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": [
-          {
-            "name": "winner_pattern_precursor",
-            "system": "alpha_engine",
-            "wr": 22.8,
-            "trades": 57,
-            "pnl": -26.81,
-            "avg_pnl": -0.47,
-            "match_level": "dir_agg"
-          }
-        ]
-      },
-      "SHORT": {
-        "total_signals": 4,
-        "winning_signals": 1,
-        "losing_signals": 0,
-        "untracked_signals": 3,
-        "true_consensus": 1,
-        "conviction": "LOW",
-        "winning_strategies": [
-          {
-            "name": "copy_hl_NMTD_25M",
-            "system": "copy_trader_intel",
-            "wr": 80.0,
-            "trades": 15,
-            "pnl": 29.09,
-            "avg_pnl": 1.939,
-            "match_level": "strat_agg"
-          }
-        ],
-        "losing_strategies": []
-      }
-    },
-    "TONUSDT": {
-      "LONG": {
-        "total_signals": 2,
-        "winning_signals": 0,
-        "losing_signals": 1,
-        "untracked_signals": 1,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": [
-          {
-            "name": "strong consensus (alpha_engine, ml_crypto_pred)",
-            "system": "super_signals",
-            "wr": 20.0,
-            "trades": 5,
-            "pnl": 49.74,
-            "avg_pnl": 9.948,
-            "match_level": "dir_agg"
-          }
-        ]
-      },
-      "SHORT": {
-        "total_signals": 7,
-        "winning_signals": 1,
-        "losing_signals": 0,
-        "untracked_signals": 6,
-        "true_consensus": 1,
-        "conviction": "LOW",
-        "winning_strategies": [
-          {
-            "name": "copy_hl_NMTD_25M",
-            "system": "copy_trader_intel",
-            "wr": 80.0,
-            "trades": 15,
-            "pnl": 29.09,
-            "avg_pnl": 1.939,
-            "match_level": "strat_agg"
-          }
-        ],
-        "losing_strategies": []
-      }
-    },
-    "FETUSDT": {
-      "LONG": {
-        "total_signals": 7,
-        "winning_signals": 0,
-        "losing_signals": 1,
-        "untracked_signals": 6,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": [
-          {
-            "name": "strong consensus (alpha_engine, ml_crypto_pred)",
-            "system": "super_signals",
-            "wr": 20.0,
-            "trades": 5,
-            "pnl": 49.74,
-            "avg_pnl": 9.948,
-            "match_level": "dir_agg"
-          }
-        ]
-      },
-      "SHORT": {
-        "total_signals": 4,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 4,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      }
-    },
-    "APTUSDT": {
-      "LONG": {
-        "total_signals": 7,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 7,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      },
-      "SHORT": {
-        "total_signals": 2,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 2,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      }
-    },
-    "WLFIUSDT": {
-      "LONG": {
-        "total_signals": 3,
-        "winning_signals": 1,
-        "losing_signals": 1,
-        "untracked_signals": 1,
-        "true_consensus": 1,
-        "conviction": "LOW",
-        "winning_strategies": [
-          {
-            "name": "copy_hl_NMTD_25M",
-            "system": "copy_trader_intel",
-            "wr": 80.0,
-            "trades": 15,
-            "pnl": 29.09,
-            "avg_pnl": 1.939,
-            "match_level": "dir_agg"
-          }
-        ],
-        "losing_strategies": [
-          {
-            "name": "winner_pattern_precursor",
-            "system": "alpha_engine",
-            "wr": 22.8,
-            "trades": 57,
-            "pnl": -26.81,
-            "avg_pnl": -0.47,
-            "match_level": "dir_agg"
-          }
-        ]
-      },
-      "SHORT": {
-        "total_signals": 2,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 2,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      }
-    },
-    "SHIBUSDT": {
-      "LONG": {
-        "total_signals": 2,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 2,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      },
-      "SHORT": {
-        "total_signals": 1,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 1,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      }
-    },
-    "PIXELUSDT": {
-      "LONG": {
-        "total_signals": 4,
-        "winning_signals": 0,
-        "losing_signals": 1,
-        "untracked_signals": 3,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": [
-          {
-            "name": "winner_pattern_precursor",
-            "system": "alpha_engine",
-            "wr": 22.8,
-            "trades": 57,
-            "pnl": -26.81,
-            "avg_pnl": -0.47,
-            "match_level": "dir_agg"
-          }
-        ]
-      },
-      "SHORT": {
-        "total_signals": 1,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 1,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      }
-    },
-    "USDCUSDT": {
-      "LONG": {
-        "total_signals": 2,
-        "winning_signals": 0,
-        "losing_signals": 1,
-        "untracked_signals": 1,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": [
-          {
-            "name": "winner_pattern_precursor",
-            "system": "alpha_engine",
-            "wr": 22.8,
-            "trades": 57,
-            "pnl": -26.81,
-            "avg_pnl": -0.47,
-            "match_level": "dir_agg"
-          }
-        ]
-      }
-    },
-    "USD1USDT": {
-      "LONG": {
-        "total_signals": 2,
-        "winning_signals": 0,
-        "losing_signals": 1,
-        "untracked_signals": 1,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": [
-          {
-            "name": "winner_pattern_precursor",
-            "system": "alpha_engine",
-            "wr": 22.8,
-            "trades": 57,
-            "pnl": -26.81,
-            "avg_pnl": -0.47,
-            "match_level": "dir_agg"
-          }
-        ]
-      }
-    },
-    "SUIUSDT": {
-      "SHORT": {
-        "total_signals": 2,
-        "winning_signals": 1,
-        "losing_signals": 0,
-        "untracked_signals": 1,
-        "true_consensus": 1,
-        "conviction": "LOW",
-        "winning_strategies": [
-          {
-            "name": "copy_hl_NMTD_25M",
-            "system": "copy_trader_intel",
-            "wr": 80.0,
-            "trades": 15,
-            "pnl": 29.09,
-            "avg_pnl": 1.939,
-            "match_level": "strat_agg"
-          }
-        ],
-        "losing_strategies": []
-      },
-      "LONG": {
-        "total_signals": 13,
-        "winning_signals": 0,
-        "losing_signals": 2,
-        "untracked_signals": 11,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": [
-          {
-            "name": "luxalgo_confluence",
-            "system": "luxalgo_filters",
-            "wr": 20.0,
-            "trades": 5,
-            "pnl": -5.17,
-            "avg_pnl": -1.034,
-            "match_level": "exact"
-          },
-          {
-            "name": "super consensus (alpha_engine, luxalgo_filters, ml_crypto_pred)",
-            "system": "super_signals",
-            "wr": 0.0,
-            "trades": 3,
-            "pnl": 0,
-            "avg_pnl": 0,
-            "match_level": "fwd_meta"
-          }
-        ]
-      }
-    },
-    "KPEPEUSDT": {
-      "SHORT": {
-        "total_signals": 5,
-        "winning_signals": 1,
-        "losing_signals": 0,
-        "untracked_signals": 4,
-        "true_consensus": 1,
-        "conviction": "LOW",
-        "winning_strategies": [
-          {
-            "name": "copy_hl_NMTD_25M",
-            "system": "copy_trader_intel",
-            "wr": 80.0,
-            "trades": 15,
-            "pnl": 29.09,
-            "avg_pnl": 1.939,
-            "match_level": "strat_agg"
-          }
-        ],
-        "losing_strategies": []
-      }
-    },
-    "CRVUSDT": {
-      "LONG": {
-        "total_signals": 1,
-        "winning_signals": 1,
-        "losing_signals": 0,
-        "untracked_signals": 0,
-        "true_consensus": 1,
-        "conviction": "LOW",
-        "winning_strategies": [
-          {
-            "name": "copy_hl_NMTD_25M",
-            "system": "copy_trader_intel",
-            "wr": 80.0,
-            "trades": 15,
-            "pnl": 29.09,
-            "avg_pnl": 1.939,
-            "match_level": "dir_agg"
-          }
-        ],
-        "losing_strategies": []
-      }
-    },
-    "LINKUSDT": {
-      "SHORT": {
-        "total_signals": 8,
-        "winning_signals": 1,
-        "losing_signals": 0,
-        "untracked_signals": 7,
-        "true_consensus": 1,
-        "conviction": "LOW",
-        "winning_strategies": [
-          {
-            "name": "copy_hl_NMTD_25M",
-            "system": "copy_trader_intel",
-            "wr": 80.0,
-            "trades": 15,
-            "pnl": 29.09,
-            "avg_pnl": 1.939,
-            "match_level": "strat_agg"
-          }
-        ],
-        "losing_strategies": []
-      },
-      "LONG": {
-        "total_signals": 9,
-        "winning_signals": 2,
-        "losing_signals": 3,
-        "untracked_signals": 4,
-        "true_consensus": 2,
-        "conviction": "MEDIUM",
-        "winning_strategies": [
-          {
-            "name": "super consensus (alpha_engine, chatgpt_combined, kimi)",
-            "system": "super_signals",
-            "wr": 75.0,
-            "trades": 4,
-            "pnl": 0,
-            "avg_pnl": 0,
-            "match_level": "fwd_meta"
-          },
-          {
-            "name": "ensemble",
-            "system": "mercury2",
-            "wr": 71.4,
-            "trades": 7,
-            "pnl": 31.53,
-            "avg_pnl": 4.504,
-            "match_level": "dir_agg"
-          }
-        ],
-        "losing_strategies": [
-          {
-            "name": "stoch-rsi-crypto",
-            "system": "riseoftheclaw",
-            "wr": 40.0,
-            "trades": 10,
-            "pnl": 0,
-            "avg_pnl": 0,
-            "match_level": "fwd_meta"
-          },
-          {
-            "name": "stoch-rsi-crypto",
-            "system": "kimi_riseoftheclaw",
-            "wr": 40.0,
-            "trades": 10,
-            "pnl": 0,
-            "avg_pnl": 0,
-            "match_level": "fwd_meta"
-          },
-          {
-            "name": "stoch-rsi-crypto",
-            "system": "kimi_live_signals",
-            "wr": 40.0,
-            "trades": 10,
-            "pnl": 0,
-            "avg_pnl": 0,
-            "match_level": "fwd_meta"
-          }
-        ]
-      }
-    },
-    "AAVEUSDT": {
-      "LONG": {
-        "total_signals": 3,
-        "winning_signals": 1,
-        "losing_signals": 0,
-        "untracked_signals": 2,
-        "true_consensus": 1,
-        "conviction": "LOW",
-        "winning_strategies": [
-          {
-            "name": "copy_hl_NMTD_25M",
-            "system": "copy_trader_intel",
-            "wr": 80.0,
-            "trades": 15,
-            "pnl": 29.09,
-            "avg_pnl": 1.939,
-            "match_level": "dir_agg"
-          }
-        ],
-        "losing_strategies": []
-      },
-      "SHORT": {
-        "total_signals": 2,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 2,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      }
-    },
-    "WLDUSDT": {
-      "SHORT": {
-        "total_signals": 4,
-        "winning_signals": 1,
-        "losing_signals": 0,
-        "untracked_signals": 3,
-        "true_consensus": 1,
-        "conviction": "LOW",
-        "winning_strategies": [
-          {
-            "name": "copy_hl_NMTD_25M",
-            "system": "copy_trader_intel",
-            "wr": 80.0,
-            "trades": 15,
-            "pnl": 29.09,
-            "avg_pnl": 1.939,
-            "match_level": "strat_agg"
-          }
-        ],
-        "losing_strategies": []
-      }
-    },
-    "DOTUSDT": {
-      "SHORT": {
-        "total_signals": 2,
-        "winning_signals": 1,
-        "losing_signals": 0,
-        "untracked_signals": 1,
-        "true_consensus": 1,
-        "conviction": "LOW",
-        "winning_strategies": [
-          {
-            "name": "copy_hl_NMTD_25M",
-            "system": "copy_trader_intel",
-            "wr": 80.0,
-            "trades": 15,
-            "pnl": 29.09,
-            "avg_pnl": 1.939,
-            "match_level": "strat_agg"
-          }
-        ],
-        "losing_strategies": []
-      },
-      "LONG": {
-        "total_signals": 8,
-        "winning_signals": 0,
-        "losing_signals": 5,
-        "untracked_signals": 3,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": [
-          {
-            "name": "st_fear_greed_contrarian",
-            "system": "claude_gainer_st",
-            "wr": 39.3,
-            "trades": 28,
-            "pnl": -15.41,
-            "avg_pnl": -0.55,
-            "match_level": "exact"
-          },
-          {
-            "name": "volume-spike-scout",
-            "system": "riseoftheclaw",
-            "wr": 0.0,
-            "trades": 4,
-            "pnl": 0,
-            "avg_pnl": 0,
-            "match_level": "fwd_meta"
-          },
-          {
-            "name": "volume-spike-scout",
-            "system": "kimi_riseoftheclaw",
-            "wr": 0.0,
-            "trades": 4,
-            "pnl": 0,
-            "avg_pnl": 0,
-            "match_level": "fwd_meta"
-          },
-          {
-            "name": "volume-spike-scout",
-            "system": "kimi_live_signals",
-            "wr": 0.0,
-            "trades": 4,
-            "pnl": 0,
-            "avg_pnl": 0,
-            "match_level": "fwd_meta"
-          },
-          {
-            "name": "luxalgo_confluence",
-            "system": "luxalgo_filters",
-            "wr": 0.0,
-            "trades": 3,
-            "pnl": -5.47,
-            "avg_pnl": -1.824,
-            "match_level": "exact"
-          }
-        ]
-      }
-    },
-    "ADAUSDT": {
-      "SHORT": {
-        "total_signals": 7,
-        "winning_signals": 1,
-        "losing_signals": 0,
-        "untracked_signals": 6,
-        "true_consensus": 1,
-        "conviction": "LOW",
-        "winning_strategies": [
-          {
-            "name": "copy_hl_NMTD_25M",
-            "system": "copy_trader_intel",
-            "wr": 80.0,
-            "trades": 15,
-            "pnl": 29.09,
-            "avg_pnl": 1.939,
-            "match_level": "strat_agg"
-          }
-        ],
-        "losing_strategies": []
-      },
-      "LONG": {
-        "total_signals": 4,
-        "winning_signals": 0,
-        "losing_signals": 1,
-        "untracked_signals": 3,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": [
-          {
-            "name": "winner_pattern_precursor",
-            "system": "alpha_engine",
-            "wr": 22.8,
-            "trades": 57,
-            "pnl": -26.81,
-            "avg_pnl": -0.47,
-            "match_level": "dir_agg"
-          }
-        ]
-      }
-    },
-    "GMTUSDT": {
-      "LONG": {
-        "total_signals": 1,
-        "winning_signals": 1,
-        "losing_signals": 0,
-        "untracked_signals": 0,
-        "true_consensus": 1,
-        "conviction": "LOW",
-        "winning_strategies": [
-          {
-            "name": "copy_hl_NMTD_25M",
-            "system": "copy_trader_intel",
-            "wr": 80.0,
-            "trades": 15,
-            "pnl": 29.09,
-            "avg_pnl": 1.939,
-            "match_level": "dir_agg"
-          }
-        ],
-        "losing_strategies": []
-      }
-    },
-    "TAOUSDT": {
-      "SHORT": {
-        "total_signals": 7,
-        "winning_signals": 1,
-        "losing_signals": 0,
-        "untracked_signals": 6,
-        "true_consensus": 1,
-        "conviction": "LOW",
-        "winning_strategies": [
-          {
-            "name": "copy_hl_NMTD_25M",
-            "system": "copy_trader_intel",
-            "wr": 80.0,
-            "trades": 15,
-            "pnl": 29.09,
-            "avg_pnl": 1.939,
-            "match_level": "strat_agg"
-          }
-        ],
-        "losing_strategies": []
-      },
-      "LONG": {
-        "total_signals": 2,
-        "winning_signals": 1,
-        "losing_signals": 0,
-        "untracked_signals": 1,
-        "true_consensus": 1,
-        "conviction": "LOW",
-        "winning_strategies": [
-          {
-            "name": "ensemble",
-            "system": "mercury2",
-            "wr": 71.4,
-            "trades": 7,
-            "pnl": 31.53,
-            "avg_pnl": 4.504,
-            "match_level": "dir_agg"
-          }
-        ],
-        "losing_strategies": []
-      }
-    },
-    "FARTCOINUSDT": {
-      "LONG": {
-        "total_signals": 2,
-        "winning_signals": 1,
-        "losing_signals": 0,
-        "untracked_signals": 1,
-        "true_consensus": 1,
-        "conviction": "LOW",
-        "winning_strategies": [
-          {
-            "name": "copy_hl_NMTD_25M",
-            "system": "copy_trader_intel",
-            "wr": 100.0,
-            "trades": 4,
-            "pnl": 11.79,
-            "avg_pnl": 2.949,
-            "match_level": "sym+dir"
-          }
-        ],
-        "losing_strategies": []
-      },
-      "SHORT": {
-        "total_signals": 1,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 1,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      }
-    },
-    "TRUMPUSDT": {
-      "SHORT": {
-        "total_signals": 4,
-        "winning_signals": 1,
-        "losing_signals": 0,
-        "untracked_signals": 3,
-        "true_consensus": 1,
-        "conviction": "LOW",
-        "winning_strategies": [
-          {
-            "name": "copy_hl_NMTD_25M",
-            "system": "copy_trader_intel",
-            "wr": 80.0,
-            "trades": 15,
-            "pnl": 29.09,
-            "avg_pnl": 1.939,
-            "match_level": "strat_agg"
-          }
-        ],
-        "losing_strategies": []
-      },
-      "LONG": {
-        "total_signals": 1,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 1,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      }
-    },
-    "IPUSDT": {
-      "SHORT": {
-        "total_signals": 6,
-        "winning_signals": 1,
-        "losing_signals": 0,
-        "untracked_signals": 5,
-        "true_consensus": 1,
-        "conviction": "LOW",
-        "winning_strategies": [
-          {
-            "name": "copy_hl_NMTD_25M",
-            "system": "copy_trader_intel",
-            "wr": 80.0,
-            "trades": 15,
-            "pnl": 29.09,
-            "avg_pnl": 1.939,
-            "match_level": "strat_agg"
-          }
-        ],
-        "losing_strategies": []
-      },
-      "LONG": {
-        "total_signals": 1,
-        "winning_signals": 1,
-        "losing_signals": 0,
-        "untracked_signals": 0,
-        "true_consensus": 1,
-        "conviction": "LOW",
-        "winning_strategies": [
-          {
-            "name": "hl_funding_fade",
-            "system": "alpha_engine",
-            "wr": 60.0,
-            "trades": 5,
-            "pnl": 9.65,
-            "avg_pnl": 1.93,
-            "match_level": "dir_agg"
-          }
-        ],
-        "losing_strategies": []
-      }
-    },
-    "PUMPUSDT": {
-      "SHORT": {
-        "total_signals": 6,
-        "winning_signals": 1,
-        "losing_signals": 0,
-        "untracked_signals": 5,
-        "true_consensus": 1,
-        "conviction": "LOW",
-        "winning_strategies": [
-          {
-            "name": "copy_hl_NMTD_25M",
-            "system": "copy_trader_intel",
-            "wr": 80.0,
-            "trades": 15,
-            "pnl": 29.09,
-            "avg_pnl": 1.939,
-            "match_level": "strat_agg"
-          }
-        ],
-        "losing_strategies": []
-      },
-      "LONG": {
-        "total_signals": 2,
-        "winning_signals": 0,
-        "losing_signals": 1,
-        "untracked_signals": 1,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": [
-          {
-            "name": "winner_pattern_precursor",
-            "system": "alpha_engine",
-            "wr": 22.8,
-            "trades": 57,
-            "pnl": -26.81,
-            "avg_pnl": -0.47,
-            "match_level": "dir_agg"
-          }
-        ]
-      }
-    },
-    "XPLUSDT": {
-      "LONG": {
-        "total_signals": 3,
-        "winning_signals": 2,
-        "losing_signals": 1,
-        "untracked_signals": 0,
-        "true_consensus": 2,
-        "conviction": "MEDIUM",
-        "winning_strategies": [
-          {
-            "name": "copy_hl_NMTD_25M",
-            "system": "copy_trader_intel",
-            "wr": 80.0,
-            "trades": 15,
-            "pnl": 29.09,
-            "avg_pnl": 1.939,
-            "match_level": "dir_agg"
-          },
-          {
-            "name": "copy_hl_NMTD_25M",
-            "system": "alpha_engine",
-            "wr": 80.0,
-            "trades": 15,
-            "pnl": 29.09,
-            "avg_pnl": 1.939,
-            "match_level": "dir_agg"
-          }
-        ],
-        "losing_strategies": [
-          {
-            "name": "winner_pattern_precursor",
-            "system": "alpha_engine",
-            "wr": 22.8,
-            "trades": 57,
-            "pnl": -26.81,
-            "avg_pnl": -0.47,
-            "match_level": "dir_agg"
-          }
-        ]
-      },
-      "SHORT": {
-        "total_signals": 2,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 2,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      }
-    },
-    "SKYUSDT": {
-      "LONG": {
-        "total_signals": 1,
-        "winning_signals": 1,
-        "losing_signals": 0,
-        "untracked_signals": 0,
-        "true_consensus": 1,
-        "conviction": "LOW",
-        "winning_strategies": [
-          {
-            "name": "copy_hl_NMTD_25M",
-            "system": "copy_trader_intel",
-            "wr": 80.0,
-            "trades": 15,
-            "pnl": 29.09,
-            "avg_pnl": 1.939,
-            "match_level": "dir_agg"
-          }
-        ],
-        "losing_strategies": []
-      }
-    },
-    "MONUSDT": {
-      "LONG": {
-        "total_signals": 1,
-        "winning_signals": 1,
-        "losing_signals": 0,
-        "untracked_signals": 0,
-        "true_consensus": 1,
-        "conviction": "LOW",
-        "winning_strategies": [
-          {
-            "name": "copy_hl_NMTD_25M",
-            "system": "copy_trader_intel",
-            "wr": 80.0,
-            "trades": 15,
-            "pnl": 29.09,
-            "avg_pnl": 1.939,
-            "match_level": "dir_agg"
-          }
-        ],
-        "losing_strategies": []
-      },
-      "SHORT": {
-        "total_signals": 2,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 2,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      }
-    },
-    "XMRUSDT": {
-      "SHORT": {
-        "total_signals": 4,
-        "winning_signals": 2,
-        "losing_signals": 0,
-        "untracked_signals": 2,
-        "true_consensus": 2,
-        "conviction": "MEDIUM",
-        "winning_strategies": [
-          {
-            "name": "copy_hl_NMTD_25M",
-            "system": "copy_trader_intel",
-            "wr": 80.0,
-            "trades": 15,
-            "pnl": 29.09,
-            "avg_pnl": 1.939,
-            "match_level": "strat_agg"
-          },
-          {
-            "name": "copy_hl_NMTD_25M",
-            "system": "alpha_engine",
-            "wr": 80.0,
-            "trades": 15,
-            "pnl": 29.09,
-            "avg_pnl": 1.939,
-            "match_level": "strat_agg"
-          }
-        ],
-        "losing_strategies": []
-      },
-      "LONG": {
-        "total_signals": 1,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 1,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      }
-    },
-    "AVAXUSDT": {
-      "SHORT": {
-        "total_signals": 7,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 7,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      },
-      "LONG": {
-        "total_signals": 7,
-        "winning_signals": 2,
-        "losing_signals": 2,
-        "untracked_signals": 3,
-        "true_consensus": 2,
-        "conviction": "MEDIUM",
-        "winning_strategies": [
-          {
-            "name": "crypto-fear-reversal-scout",
-            "system": "kimi_riseoftheclaw",
-            "wr": 55.0,
-            "trades": 20,
-            "pnl": 0,
-            "avg_pnl": 0,
-            "match_level": "fwd_meta"
-          },
-          {
-            "name": "crypto-fear-reversal-scout",
-            "system": "kimi_live_signals",
-            "wr": 55.0,
-            "trades": 20,
-            "pnl": 0,
-            "avg_pnl": 0,
-            "match_level": "fwd_meta"
-          }
-        ],
-        "losing_strategies": [
-          {
-            "name": "volume-spike-scout",
-            "system": "kimi_riseoftheclaw",
-            "wr": 0.0,
-            "trades": 4,
-            "pnl": 0,
-            "avg_pnl": 0,
-            "match_level": "fwd_meta"
-          },
-          {
-            "name": "volume-spike-scout",
-            "system": "kimi_live_signals",
-            "wr": 0.0,
-            "trades": 4,
-            "pnl": 0,
-            "avg_pnl": 0,
-            "match_level": "fwd_meta"
-          }
-        ]
-      }
-    },
-    "DOGEUSDT": {
-      "SHORT": {
-        "total_signals": 10,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 10,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      },
-      "LONG": {
-        "total_signals": 4,
-        "winning_signals": 0,
-        "losing_signals": 1,
-        "untracked_signals": 3,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": [
-          {
-            "name": "winner_pattern_precursor",
-            "system": "alpha_engine",
-            "wr": 22.8,
-            "trades": 57,
-            "pnl": -26.81,
-            "avg_pnl": -0.47,
-            "match_level": "dir_agg"
-          }
-        ]
-      }
-    },
-    "INJUSDT": {
-      "LONG": {
-        "total_signals": 2,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 2,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      }
-    },
-    "BCHUSDT": {
-      "LONG": {
-        "total_signals": 4,
-        "winning_signals": 0,
-        "losing_signals": 1,
-        "untracked_signals": 3,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": [
-          {
-            "name": "winner_pattern_precursor",
-            "system": "alpha_engine",
-            "wr": 22.8,
-            "trades": 57,
-            "pnl": -26.81,
-            "avg_pnl": -0.47,
-            "match_level": "dir_agg"
-          }
-        ]
-      },
-      "SHORT": {
-        "total_signals": 1,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 1,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      }
-    },
-    "SEIUSDT": {
-      "LONG": {
-        "total_signals": 1,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 1,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      }
-    },
-    "ZROUSDT": {
-      "SHORT": {
-        "total_signals": 3,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 3,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      }
-    },
-    "TIAUSDT": {
-      "LONG": {
-        "total_signals": 7,
-        "winning_signals": 3,
-        "losing_signals": 0,
-        "untracked_signals": 4,
-        "true_consensus": 3,
-        "conviction": "HIGH",
-        "winning_strategies": [
-          {
-            "name": "crypto-rsi-divergence-scout",
-            "system": "riseoftheclaw",
-            "wr": 66.7,
-            "trades": 3,
-            "pnl": 0,
-            "avg_pnl": 0,
-            "match_level": "fwd_meta"
-          },
-          {
-            "name": "crypto-rsi-divergence-scout",
-            "system": "kimi_riseoftheclaw",
-            "wr": 66.7,
-            "trades": 3,
-            "pnl": 0,
-            "avg_pnl": 0,
-            "match_level": "fwd_meta"
-          },
-          {
-            "name": "crypto-rsi-divergence-scout",
-            "system": "kimi_live_signals",
-            "wr": 66.7,
-            "trades": 3,
-            "pnl": 0,
-            "avg_pnl": 0,
-            "match_level": "fwd_meta"
-          }
-        ],
-        "losing_strategies": []
-      }
-    },
-    "NEARUSDT": {
-      "SHORT": {
-        "total_signals": 2,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 2,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      },
-      "LONG": {
-        "total_signals": 7,
-        "winning_signals": 0,
-        "losing_signals": 1,
-        "untracked_signals": 6,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": [
-          {
-            "name": "winner_pattern_precursor",
-            "system": "alpha_engine",
-            "wr": 22.8,
-            "trades": 57,
-            "pnl": -26.81,
-            "avg_pnl": -0.47,
-            "match_level": "dir_agg"
-          }
-        ]
-      }
-    },
-    "FILUSDT": {
-      "SHORT": {
-        "total_signals": 3,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 3,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      }
-    },
-    "KBONKUSDT": {
-      "SHORT": {
-        "total_signals": 2,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 2,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      }
-    },
-    "WIFUSDT": {
-      "SHORT": {
-        "total_signals": 1,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 1,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      },
-      "LONG": {
-        "total_signals": 3,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 3,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      }
-    },
-    "ONDOUSDT": {
-      "LONG": {
-        "total_signals": 6,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 6,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      },
-      "SHORT": {
-        "total_signals": 3,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 3,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      }
-    },
-    "ENAUSDT": {
-      "SHORT": {
-        "total_signals": 3,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 3,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      },
-      "LONG": {
-        "total_signals": 3,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 3,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      }
-    },
-    "HYPEUSDT": {
-      "SHORT": {
-        "total_signals": 3,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 3,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      },
-      "LONG": {
-        "total_signals": 3,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 3,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      }
-    },
-    "PENGUUSDT": {
-      "SHORT": {
-        "total_signals": 3,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 3,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      },
-      "LONG": {
-        "total_signals": 2,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 2,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      }
-    },
-    "SPXUSDT": {
-      "SHORT": {
-        "total_signals": 1,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 1,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      }
-    },
-    "BERAUSDT": {
-      "SHORT": {
-        "total_signals": 2,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 2,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      }
-    },
-    "SYRUPUSDT": {
-      "SHORT": {
-        "total_signals": 2,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 2,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      }
-    },
-    "AVNTUSDT": {
-      "SHORT": {
-        "total_signals": 2,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 2,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      }
-    },
-    "0GUSDT": {
-      "SHORT": {
-        "total_signals": 2,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 2,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      }
-    },
-    "LITUSDT": {
-      "SHORT": {
-        "total_signals": 5,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 5,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      }
-    },
-    "DASHUSDT": {
-      "SHORT": {
-        "total_signals": 2,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 2,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      }
-    },
-    "AZTECUSDT": {
-      "LONG": {
-        "total_signals": 1,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 1,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      }
-    },
-    "1000PEPEUSDT": {
-      "LONG": {
-        "total_signals": 1,
-        "winning_signals": 1,
-        "losing_signals": 0,
-        "untracked_signals": 0,
-        "true_consensus": 1,
-        "conviction": "LOW",
-        "winning_strategies": [
-          {
-            "name": "binance_smart_money",
-            "system": "alpha_engine",
-            "wr": 50.0,
-            "trades": 16,
-            "pnl": 16.88,
-            "avg_pnl": 1.055,
-            "match_level": "dir_agg"
-          }
-        ],
-        "losing_strategies": []
-      }
-    },
-    "SIRENUSDT": {
-      "SHORT": {
-        "total_signals": 1,
-        "winning_signals": 1,
-        "losing_signals": 0,
-        "untracked_signals": 0,
-        "true_consensus": 1,
-        "conviction": "LOW",
-        "winning_strategies": [
-          {
-            "name": "binance_smart_money",
-            "system": "alpha_engine",
-            "wr": 50.0,
-            "trades": 16,
-            "pnl": 16.88,
-            "avg_pnl": 1.055,
-            "match_level": "strat_agg"
-          }
-        ],
-        "losing_strategies": []
-      }
-    },
-    "PAXGUSDT": {
-      "LONG": {
-        "total_signals": 2,
-        "winning_signals": 1,
-        "losing_signals": 1,
-        "untracked_signals": 0,
-        "true_consensus": 1,
-        "conviction": "LOW",
-        "winning_strategies": [
-          {
-            "name": "binance_smart_money",
-            "system": "alpha_engine",
-            "wr": 50.0,
-            "trades": 16,
-            "pnl": 16.88,
-            "avg_pnl": 1.055,
-            "match_level": "dir_agg"
-          }
-        ],
-        "losing_strategies": [
-          {
-            "name": "winner_pattern_precursor",
-            "system": "alpha_engine",
-            "wr": 22.8,
-            "trades": 57,
-            "pnl": -26.81,
-            "avg_pnl": -0.47,
-            "match_level": "dir_agg"
-          }
-        ]
-      }
-    },
-    "XAGUSDT": {
-      "LONG": {
-        "total_signals": 1,
-        "winning_signals": 1,
-        "losing_signals": 0,
-        "untracked_signals": 0,
-        "true_consensus": 1,
-        "conviction": "LOW",
-        "winning_strategies": [
-          {
-            "name": "binance_smart_money",
-            "system": "alpha_engine",
-            "wr": 50.0,
-            "trades": 16,
-            "pnl": 16.88,
-            "avg_pnl": 1.055,
-            "match_level": "dir_agg"
-          }
-        ],
-        "losing_strategies": []
-      }
-    },
-    "2ZUSDT": {
-      "LONG": {
-        "total_signals": 1,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 1,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
       }
     },
     "TRXUSDT": {
@@ -2440,38 +1260,58 @@
         "losing_strategies": []
       }
     },
-    "QNTUSDT": {
+    "TAOUSDT": {
       "LONG": {
-        "total_signals": 1,
+        "total_signals": 2,
         "winning_signals": 1,
         "losing_signals": 0,
-        "untracked_signals": 0,
+        "untracked_signals": 1,
         "true_consensus": 1,
         "conviction": "LOW",
         "winning_strategies": [
           {
             "name": "ensemble",
             "system": "mercury2",
-            "wr": 71.4,
-            "trades": 7,
-            "pnl": 31.53,
-            "avg_pnl": 4.504,
+            "wr": 62.5,
+            "trades": 8,
+            "pnl": 26.86,
+            "avg_pnl": 3.357,
             "match_level": "dir_agg"
           }
         ],
         "losing_strategies": []
-      }
-    },
-    "PEPEUSDT": {
-      "LONG": {
-        "total_signals": 2,
+      },
+      "SHORT": {
+        "total_signals": 4,
         "winning_signals": 0,
         "losing_signals": 0,
-        "untracked_signals": 2,
+        "untracked_signals": 4,
         "true_consensus": 0,
         "conviction": "NONE",
         "winning_strategies": [],
         "losing_strategies": []
+      }
+    },
+    "OPNUSDT": {
+      "LONG": {
+        "total_signals": 5,
+        "winning_signals": 0,
+        "losing_signals": 1,
+        "untracked_signals": 4,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": [
+          {
+            "name": "winner_pattern_precursor",
+            "system": "alpha_engine",
+            "wr": 22.8,
+            "trades": 57,
+            "pnl": -26.81,
+            "avg_pnl": -0.47,
+            "match_level": "dir_agg"
+          }
+        ]
       },
       "SHORT": {
         "total_signals": 1,
@@ -2481,6 +1321,28 @@
         "true_consensus": 0,
         "conviction": "NONE",
         "winning_strategies": [],
+        "losing_strategies": []
+      }
+    },
+    "OPUSDT": {
+      "LONG": {
+        "total_signals": 1,
+        "winning_signals": 1,
+        "losing_signals": 0,
+        "untracked_signals": 0,
+        "true_consensus": 1,
+        "conviction": "LOW",
+        "winning_strategies": [
+          {
+            "name": "st_fear_greed_contrarian",
+            "system": "claude_gainer_st",
+            "wr": 60.0,
+            "trades": 65,
+            "pnl": 32.2,
+            "avg_pnl": 0.495,
+            "match_level": "exact"
+          }
+        ],
         "losing_strategies": []
       }
     },
@@ -3144,12 +2006,124 @@
         "losing_strategies": []
       }
     },
-    "UUSDT": {
+    "DOGEUSDT": {
+      "SHORT": {
+        "total_signals": 7,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 7,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      },
       "LONG": {
+        "total_signals": 2,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 2,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      }
+    },
+    "LINKUSDT": {
+      "SHORT": {
         "total_signals": 5,
         "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 5,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      },
+      "LONG": {
+        "total_signals": 12,
+        "winning_signals": 2,
+        "losing_signals": 4,
+        "untracked_signals": 6,
+        "true_consensus": 2,
+        "conviction": "MEDIUM",
+        "winning_strategies": [
+          {
+            "name": "super consensus (alpha_engine, chatgpt_combined, kimi)",
+            "system": "super_signals",
+            "wr": 75.0,
+            "trades": 4,
+            "pnl": 0,
+            "avg_pnl": 0,
+            "match_level": "fwd_meta"
+          },
+          {
+            "name": "ensemble",
+            "system": "mercury2",
+            "wr": 62.5,
+            "trades": 8,
+            "pnl": 26.86,
+            "avg_pnl": 3.357,
+            "match_level": "dir_agg"
+          }
+        ],
+        "losing_strategies": [
+          {
+            "name": "stoch-rsi-crypto",
+            "system": "riseoftheclaw",
+            "wr": 40.0,
+            "trades": 10,
+            "pnl": 0,
+            "avg_pnl": 0,
+            "match_level": "fwd_meta"
+          },
+          {
+            "name": "stoch-rsi-crypto",
+            "system": "kimi_riseoftheclaw",
+            "wr": 40.0,
+            "trades": 10,
+            "pnl": 0,
+            "avg_pnl": 0,
+            "match_level": "fwd_meta"
+          },
+          {
+            "name": "stoch-rsi-crypto",
+            "system": "kimi_live_signals",
+            "wr": 40.0,
+            "trades": 10,
+            "pnl": 0,
+            "avg_pnl": 0,
+            "match_level": "fwd_meta"
+          },
+          {
+            "name": "winner_pattern_precursor",
+            "system": "alpha_engine",
+            "wr": 22.8,
+            "trades": 57,
+            "pnl": -26.81,
+            "avg_pnl": -0.47,
+            "match_level": "dir_agg"
+          }
+        ]
+      }
+    },
+    "WAXPUSDT": {
+      "LONG": {
+        "total_signals": 2,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 2,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      }
+    },
+    "SAHARAUSDT": {
+      "LONG": {
+        "total_signals": 3,
+        "winning_signals": 0,
         "losing_signals": 1,
-        "untracked_signals": 4,
+        "untracked_signals": 2,
         "true_consensus": 0,
         "conviction": "NONE",
         "winning_strategies": [],
@@ -3167,6 +2141,84 @@
       }
     },
     "EURUSDT": {
+      "LONG": {
+        "total_signals": 4,
+        "winning_signals": 0,
+        "losing_signals": 1,
+        "untracked_signals": 3,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": [
+          {
+            "name": "winner_pattern_precursor",
+            "system": "alpha_engine",
+            "wr": 22.8,
+            "trades": 57,
+            "pnl": -26.81,
+            "avg_pnl": -0.47,
+            "match_level": "dir_agg"
+          }
+        ]
+      }
+    },
+    "USDEUSDT": {
+      "LONG": {
+        "total_signals": 2,
+        "winning_signals": 0,
+        "losing_signals": 1,
+        "untracked_signals": 1,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": [
+          {
+            "name": "winner_pattern_precursor",
+            "system": "alpha_engine",
+            "wr": 22.8,
+            "trades": 57,
+            "pnl": -26.81,
+            "avg_pnl": -0.47,
+            "match_level": "dir_agg"
+          }
+        ]
+      }
+    },
+    "WIFUSDT": {
+      "LONG": {
+        "total_signals": 3,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 3,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      }
+    },
+    "PEPEUSDT": {
+      "LONG": {
+        "total_signals": 2,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 2,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      },
+      "SHORT": {
+        "total_signals": 1,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 1,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      }
+    },
+    "UUSDT": {
       "LONG": {
         "total_signals": 5,
         "winning_signals": 0,
@@ -3200,12 +2252,22 @@
         "losing_strategies": []
       }
     },
-    "USDEUSDT": {
+    "TONUSDT": {
+      "SHORT": {
+        "total_signals": 4,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 4,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      },
       "LONG": {
         "total_signals": 2,
         "winning_signals": 0,
-        "losing_signals": 1,
-        "untracked_signals": 1,
+        "losing_signals": 2,
+        "untracked_signals": 0,
         "true_consensus": 0,
         "conviction": "NONE",
         "winning_strategies": [],
@@ -3218,16 +2280,25 @@
             "pnl": -26.81,
             "avg_pnl": -0.47,
             "match_level": "dir_agg"
+          },
+          {
+            "name": "strong consensus (alpha_engine, ml_crypto_pred)",
+            "system": "super_signals",
+            "wr": 20.0,
+            "trades": 5,
+            "pnl": 49.74,
+            "avg_pnl": 9.948,
+            "match_level": "dir_agg"
           }
         ]
       }
     },
     "RENDERUSDT": {
       "LONG": {
-        "total_signals": 10,
+        "total_signals": 12,
         "winning_signals": 0,
         "losing_signals": 3,
-        "untracked_signals": 7,
+        "untracked_signals": 9,
         "true_consensus": 0,
         "conviction": "NONE",
         "winning_strategies": [],
@@ -3262,10 +2333,74 @@
         ]
       },
       "SHORT": {
-        "total_signals": 5,
+        "total_signals": 7,
         "winning_signals": 0,
         "losing_signals": 0,
-        "untracked_signals": 5,
+        "untracked_signals": 7,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      }
+    },
+    "XPLUSDT": {
+      "SHORT": {
+        "total_signals": 1,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 1,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      },
+      "LONG": {
+        "total_signals": 1,
+        "winning_signals": 0,
+        "losing_signals": 1,
+        "untracked_signals": 0,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": [
+          {
+            "name": "winner_pattern_precursor",
+            "system": "alpha_engine",
+            "wr": 22.8,
+            "trades": 57,
+            "pnl": -26.81,
+            "avg_pnl": -0.47,
+            "match_level": "dir_agg"
+          }
+        ]
+      }
+    },
+    "PIXELUSDT": {
+      "LONG": {
+        "total_signals": 3,
+        "winning_signals": 0,
+        "losing_signals": 1,
+        "untracked_signals": 2,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": [
+          {
+            "name": "winner_pattern_precursor",
+            "system": "alpha_engine",
+            "wr": 22.8,
+            "trades": 57,
+            "pnl": -26.81,
+            "avg_pnl": -0.47,
+            "match_level": "dir_agg"
+          }
+        ]
+      },
+      "SHORT": {
+        "total_signals": 1,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 1,
         "true_consensus": 0,
         "conviction": "NONE",
         "winning_strategies": [],
@@ -3292,6 +2427,28 @@
             "match_level": "dir_agg"
           }
         ]
+      }
+    },
+    "ENAUSDT": {
+      "SHORT": {
+        "total_signals": 2,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 2,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      },
+      "LONG": {
+        "total_signals": 3,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 3,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
       }
     },
     "KITEUSDT": {
@@ -3326,12 +2483,56 @@
         "losing_strategies": []
       }
     },
-    "OPNUSDT": {
+    "USD1USDT": {
       "LONG": {
-        "total_signals": 4,
+        "total_signals": 1,
         "winning_signals": 0,
         "losing_signals": 1,
-        "untracked_signals": 3,
+        "untracked_signals": 0,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": [
+          {
+            "name": "winner_pattern_precursor",
+            "system": "alpha_engine",
+            "wr": 22.8,
+            "trades": 57,
+            "pnl": -26.81,
+            "avg_pnl": -0.47,
+            "match_level": "dir_agg"
+          }
+        ]
+      }
+    },
+    "UNIUSDT": {
+      "LONG": {
+        "total_signals": 3,
+        "winning_signals": 0,
+        "losing_signals": 1,
+        "untracked_signals": 2,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": [
+          {
+            "name": "winner_pattern_precursor",
+            "system": "alpha_engine",
+            "wr": 22.8,
+            "trades": 57,
+            "pnl": -26.81,
+            "avg_pnl": -0.47,
+            "match_level": "dir_agg"
+          }
+        ]
+      }
+    },
+    "BCHUSDT": {
+      "LONG": {
+        "total_signals": 3,
+        "winning_signals": 0,
+        "losing_signals": 1,
+        "untracked_signals": 2,
         "true_consensus": 0,
         "conviction": "NONE",
         "winning_strategies": [],
@@ -3358,12 +2559,12 @@
         "losing_strategies": []
       }
     },
-    "KATUSDT": {
+    "XUSDUSDT": {
       "LONG": {
-        "total_signals": 5,
+        "total_signals": 1,
         "winning_signals": 0,
         "losing_signals": 1,
-        "untracked_signals": 4,
+        "untracked_signals": 0,
         "true_consensus": 0,
         "conviction": "NONE",
         "winning_strategies": [],
@@ -3378,16 +2579,28 @@
             "match_level": "dir_agg"
           }
         ]
-      },
-      "SHORT": {
+      }
+    },
+    "USDCUSDT": {
+      "LONG": {
         "total_signals": 1,
         "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 1,
+        "losing_signals": 1,
+        "untracked_signals": 0,
         "true_consensus": 0,
         "conviction": "NONE",
         "winning_strategies": [],
-        "losing_strategies": []
+        "losing_strategies": [
+          {
+            "name": "winner_pattern_precursor",
+            "system": "alpha_engine",
+            "wr": 22.8,
+            "trades": 57,
+            "pnl": -26.81,
+            "avg_pnl": -0.47,
+            "match_level": "dir_agg"
+          }
+        ]
       }
     },
     "FDUSDUSDT": {
@@ -3444,28 +2657,6 @@
         "losing_strategies": []
       }
     },
-    "SAHARAUSDT": {
-      "LONG": {
-        "total_signals": 2,
-        "winning_signals": 0,
-        "losing_signals": 1,
-        "untracked_signals": 1,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": [
-          {
-            "name": "winner_pattern_precursor",
-            "system": "alpha_engine",
-            "wr": 22.8,
-            "trades": 57,
-            "pnl": -26.81,
-            "avg_pnl": -0.47,
-            "match_level": "dir_agg"
-          }
-        ]
-      }
-    },
     "SIGNUSDT": {
       "LONG": {
         "total_signals": 3,
@@ -3520,6 +2711,111 @@
         "losing_strategies": []
       }
     },
+    "ZROUSDT": {
+      "LONG": {
+        "total_signals": 1,
+        "winning_signals": 0,
+        "losing_signals": 1,
+        "untracked_signals": 0,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": [
+          {
+            "name": "winner_pattern_precursor",
+            "system": "alpha_engine",
+            "wr": 22.8,
+            "trades": 57,
+            "pnl": -26.81,
+            "avg_pnl": -0.47,
+            "match_level": "dir_agg"
+          }
+        ]
+      },
+      "SHORT": {
+        "total_signals": 1,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 1,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      }
+    },
+    "PUMPUSDT": {
+      "LONG": {
+        "total_signals": 2,
+        "winning_signals": 0,
+        "losing_signals": 1,
+        "untracked_signals": 1,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": [
+          {
+            "name": "winner_pattern_precursor",
+            "system": "alpha_engine",
+            "wr": 22.8,
+            "trades": 57,
+            "pnl": -26.81,
+            "avg_pnl": -0.47,
+            "match_level": "dir_agg"
+          }
+        ]
+      },
+      "SHORT": {
+        "total_signals": 4,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 4,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      }
+    },
+    "SUIUSDT": {
+      "LONG": {
+        "total_signals": 11,
+        "winning_signals": 0,
+        "losing_signals": 2,
+        "untracked_signals": 9,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": [
+          {
+            "name": "luxalgo_confluence",
+            "system": "luxalgo_filters",
+            "wr": 20.0,
+            "trades": 5,
+            "pnl": -5.17,
+            "avg_pnl": -1.034,
+            "match_level": "exact"
+          },
+          {
+            "name": "super consensus (alpha_engine, luxalgo_filters, ml_crypto_pred)",
+            "system": "super_signals",
+            "wr": 0.0,
+            "trades": 3,
+            "pnl": 0,
+            "avg_pnl": 0,
+            "match_level": "fwd_meta"
+          }
+        ]
+      },
+      "SHORT": {
+        "total_signals": 2,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 2,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      }
+    },
     "ETCUSDT": {
       "LONG": {
         "total_signals": 3,
@@ -3532,11 +2828,73 @@
           {
             "name": "ensemble",
             "system": "mercury2",
-            "wr": 71.4,
-            "trades": 7,
-            "pnl": 31.53,
-            "avg_pnl": 4.504,
+            "wr": 62.5,
+            "trades": 8,
+            "pnl": 26.86,
+            "avg_pnl": 3.357,
             "match_level": "dir_agg"
+          }
+        ],
+        "losing_strategies": []
+      }
+    },
+    "SHIBUSDT": {
+      "LONG": {
+        "total_signals": 1,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 1,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      },
+      "SHORT": {
+        "total_signals": 1,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 1,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      }
+    },
+    "TIAUSDT": {
+      "LONG": {
+        "total_signals": 5,
+        "winning_signals": 3,
+        "losing_signals": 0,
+        "untracked_signals": 2,
+        "true_consensus": 3,
+        "conviction": "HIGH",
+        "winning_strategies": [
+          {
+            "name": "crypto-rsi-divergence-scout",
+            "system": "riseoftheclaw",
+            "wr": 66.7,
+            "trades": 3,
+            "pnl": 0,
+            "avg_pnl": 0,
+            "match_level": "fwd_meta"
+          },
+          {
+            "name": "crypto-rsi-divergence-scout",
+            "system": "kimi_riseoftheclaw",
+            "wr": 66.7,
+            "trades": 3,
+            "pnl": 0,
+            "avg_pnl": 0,
+            "match_level": "fwd_meta"
+          },
+          {
+            "name": "crypto-rsi-divergence-scout",
+            "system": "kimi_live_signals",
+            "wr": 66.7,
+            "trades": 3,
+            "pnl": 0,
+            "avg_pnl": 0,
+            "match_level": "fwd_meta"
           }
         ],
         "losing_strategies": []
@@ -3576,22 +2934,110 @@
         ]
       }
     },
-    "STABLEUSDT": {
+    "FETUSDT": {
       "LONG": {
-        "total_signals": 2,
+        "total_signals": 7,
+        "winning_signals": 0,
+        "losing_signals": 1,
+        "untracked_signals": 6,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": [
+          {
+            "name": "strong consensus (alpha_engine, ml_crypto_pred)",
+            "system": "super_signals",
+            "wr": 20.0,
+            "trades": 5,
+            "pnl": 49.74,
+            "avg_pnl": 9.948,
+            "match_level": "dir_agg"
+          }
+        ]
+      },
+      "SHORT": {
+        "total_signals": 5,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 5,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      }
+    },
+    "SOLUSDT": {
+      "LONG": {
+        "total_signals": 9,
+        "winning_signals": 0,
+        "losing_signals": 5,
+        "untracked_signals": 4,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": [
+          {
+            "name": "stoch-rsi-crypto",
+            "system": "riseoftheclaw",
+            "wr": 40.0,
+            "trades": 10,
+            "pnl": 0,
+            "avg_pnl": 0,
+            "match_level": "fwd_meta"
+          },
+          {
+            "name": "stoch-rsi-crypto",
+            "system": "kimi_riseoftheclaw",
+            "wr": 40.0,
+            "trades": 10,
+            "pnl": 0,
+            "avg_pnl": 0,
+            "match_level": "fwd_meta"
+          },
+          {
+            "name": "stoch-rsi-crypto",
+            "system": "kimi_live_signals",
+            "wr": 40.0,
+            "trades": 10,
+            "pnl": 0,
+            "avg_pnl": 0,
+            "match_level": "fwd_meta"
+          },
+          {
+            "name": "crypto-bb-squeeze-scout",
+            "system": "kimi_riseoftheclaw",
+            "wr": 0.0,
+            "trades": 5,
+            "pnl": -19.44,
+            "avg_pnl": -3.888,
+            "match_level": "dir_agg"
+          },
+          {
+            "name": "crypto-bb-squeeze-scout",
+            "system": "kimi_live_signals",
+            "wr": 0.0,
+            "trades": 5,
+            "pnl": -19.44,
+            "avg_pnl": -3.888,
+            "match_level": "dir_agg"
+          }
+        ]
+      },
+      "SHORT": {
+        "total_signals": 7,
         "winning_signals": 1,
         "losing_signals": 0,
-        "untracked_signals": 1,
+        "untracked_signals": 6,
         "true_consensus": 1,
         "conviction": "LOW",
         "winning_strategies": [
           {
-            "name": "hl_funding_fade",
-            "system": "alpha_engine",
-            "wr": 60.0,
-            "trades": 5,
-            "pnl": 9.65,
-            "avg_pnl": 1.93,
+            "name": "luxalgo_confluence",
+            "system": "luxalgo_filters",
+            "wr": 80.0,
+            "trades": 10,
+            "pnl": 17.76,
+            "avg_pnl": 1.776,
             "match_level": "dir_agg"
           }
         ],
@@ -3642,6 +3088,28 @@
         "losing_strategies": []
       }
     },
+    "APTUSDT": {
+      "LONG": {
+        "total_signals": 4,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 4,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      },
+      "SHORT": {
+        "total_signals": 2,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 2,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      }
+    },
     "COINUSDT": {
       "LONG": {
         "total_signals": 1,
@@ -3676,29 +3144,53 @@
         ]
       }
     },
-    "THEUSDT": {
+    "STABLEUSDT": {
       "LONG": {
-        "total_signals": 2,
+        "total_signals": 1,
         "winning_signals": 1,
         "losing_signals": 0,
-        "untracked_signals": 1,
+        "untracked_signals": 0,
         "true_consensus": 1,
         "conviction": "LOW",
         "winning_strategies": [
           {
-            "name": "ensemble",
-            "system": "mercury2",
-            "wr": 71.4,
-            "trades": 7,
-            "pnl": 31.53,
-            "avg_pnl": 4.504,
+            "name": "hl_funding_fade",
+            "system": "alpha_engine",
+            "wr": 60.0,
+            "trades": 5,
+            "pnl": 9.65,
+            "avg_pnl": 1.93,
             "match_level": "dir_agg"
           }
         ],
         "losing_strategies": []
       }
     },
-    "WAXPUSDT": {
+    "XMRUSDT": {
+      "SHORT": {
+        "total_signals": 2,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 2,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      }
+    },
+    "KPEPEUSDT": {
+      "SHORT": {
+        "total_signals": 2,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 2,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      }
+    },
+    "AAVEUSDT": {
       "LONG": {
         "total_signals": 2,
         "winning_signals": 0,
@@ -3710,7 +3202,19 @@
         "losing_strategies": []
       }
     },
-    "ETHFIUSDT": {
+    "WLDUSDT": {
+      "SHORT": {
+        "total_signals": 2,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 2,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      }
+    },
+    "FARTCOINUSDT": {
       "LONG": {
         "total_signals": 1,
         "winning_signals": 0,
@@ -3720,12 +3224,14 @@
         "conviction": "NONE",
         "winning_strategies": [],
         "losing_strategies": []
-      },
+      }
+    },
+    "LITUSDT": {
       "SHORT": {
-        "total_signals": 1,
+        "total_signals": 2,
         "winning_signals": 0,
         "losing_signals": 0,
-        "untracked_signals": 1,
+        "untracked_signals": 2,
         "true_consensus": 0,
         "conviction": "NONE",
         "winning_strategies": [],
@@ -3762,6 +3268,38 @@
             "match_level": "dir_agg"
           }
         ]
+      }
+    },
+    "KATUSDT": {
+      "LONG": {
+        "total_signals": 5,
+        "winning_signals": 0,
+        "losing_signals": 1,
+        "untracked_signals": 4,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": [
+          {
+            "name": "winner_pattern_precursor",
+            "system": "alpha_engine",
+            "wr": 22.8,
+            "trades": 57,
+            "pnl": -26.81,
+            "avg_pnl": -0.47,
+            "match_level": "dir_agg"
+          }
+        ]
+      },
+      "SHORT": {
+        "total_signals": 1,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 1,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
       }
     },
     "COSUSDT": {
@@ -3810,26 +3348,16 @@
         "losing_strategies": []
       }
     },
-    "XUSDUSDT": {
+    "THEUSDT": {
       "LONG": {
         "total_signals": 1,
         "winning_signals": 0,
-        "losing_signals": 1,
-        "untracked_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 1,
         "true_consensus": 0,
         "conviction": "NONE",
         "winning_strategies": [],
-        "losing_strategies": [
-          {
-            "name": "winner_pattern_precursor",
-            "system": "alpha_engine",
-            "wr": 22.8,
-            "trades": 57,
-            "pnl": -26.81,
-            "avg_pnl": -0.47,
-            "match_level": "dir_agg"
-          }
-        ]
+        "losing_strategies": []
       }
     },
     "XLEUSDT": {
@@ -3898,12 +3426,56 @@
         ]
       }
     },
-    "METISUSDT": {
+    "ONDOUSDT": {
       "LONG": {
-        "total_signals": 1,
+        "total_signals": 7,
         "winning_signals": 0,
         "losing_signals": 0,
-        "untracked_signals": 1,
+        "untracked_signals": 7,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      },
+      "SHORT": {
+        "total_signals": 5,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 5,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      }
+    },
+    "METISUSDT": {
+      "LONG": {
+        "total_signals": 2,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 2,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      }
+    },
+    "PENGUUSDT": {
+      "LONG": {
+        "total_signals": 3,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 3,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": []
+      },
+      "SHORT": {
+        "total_signals": 2,
+        "winning_signals": 0,
+        "losing_signals": 0,
+        "untracked_signals": 2,
         "true_consensus": 0,
         "conviction": "NONE",
         "winning_strategies": [],
@@ -3951,8 +3523,10 @@
         "conviction": "NONE",
         "winning_strategies": [],
         "losing_strategies": []
-      },
-      "LONG": {
+      }
+    },
+    "FILUSDT": {
+      "SHORT": {
         "total_signals": 2,
         "winning_signals": 0,
         "losing_signals": 0,
@@ -4022,167 +3596,138 @@
         "winning_strategies": [],
         "losing_strategies": []
       }
-    },
-    "POLYXUSDT": {
-      "LONG": {
-        "total_signals": 1,
-        "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 1,
-        "true_consensus": 0,
-        "conviction": "NONE",
-        "winning_strategies": [],
-        "losing_strategies": []
-      }
     }
   },
-  "best_strategy_pairs": [
-    {
-      "strategy_1": "copy_hl_NMTD_25M",
-      "strategy_2": "drawdown_recovery_rsi_eth",
-      "both_signaled": 3,
-      "combined_wr": 100.0,
-      "individual_avg_wr": 100.0,
-      "edge_pct": 0.0,
-      "symbols": [
-        "ETHUSDT"
-      ]
-    },
-    {
-      "strategy_1": "ml_enhanced_BNBUSDT_15m_B_lightgbm",
-      "strategy_2": "st_obv_support_divergence",
-      "both_signaled": 4,
-      "combined_wr": 87.5,
-      "individual_avg_wr": 87.5,
-      "edge_pct": 0.0,
-      "symbols": [
-        "BNBUSDT"
-      ]
-    }
-  ],
+  "best_strategy_pairs": [],
   "summary": {
     "high_conviction_longs": [
       {
         "symbol": "ETHUSDT",
-        "winning_strategies": 4,
-        "total_strategies": 20,
+        "winning_strategies": 3,
+        "total_strategies": 17,
         "conviction": "HIGH"
       },
       {
         "symbol": "BTCUSDT",
         "winning_strategies": 3,
-        "total_strategies": 24,
+        "total_strategies": 18,
+        "conviction": "HIGH"
+      },
+      {
+        "symbol": "AVAXUSDT",
+        "winning_strategies": 3,
+        "total_strategies": 9,
         "conviction": "HIGH"
       },
       {
         "symbol": "TIAUSDT",
         "winning_strategies": 3,
-        "total_strategies": 7,
+        "total_strategies": 5,
         "conviction": "HIGH"
       }
     ],
     "high_conviction_shorts": [],
     "medium_conviction_longs": [
-      "AVAXUSDT",
-      "BNBUSDT",
+      "1000PEPEUSDT",
       "ENJUSDT",
+      "HYPEUSDT",
       "LINKUSDT",
-      "XPLUSDT"
+      "XAGUSDT"
     ],
-    "medium_conviction_shorts": [
-      "BTCUSDT",
-      "SOLUSDT",
-      "XMRUSDT"
-    ],
+    "medium_conviction_shorts": [],
     "avoid": [
-      "BNBUSDT SHORT - only losing/untracked strategies signal (2 signals, 0 winners)",
-      "SOLUSDT LONG - only losing/untracked strategies signal (13 signals, 0 winners)",
-      "LTCUSDT LONG - only losing/untracked strategies signal (4 signals, 0 winners)",
-      "PENDLEUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
-      "ZECUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
-      "UNIUSDT LONG - only losing/untracked strategies signal (5 signals, 0 winners)",
-      "RLUSDUSDT LONG - only losing/untracked strategies signal (7 signals, 0 winners)",
       "ASTERUSDT LONG - only losing/untracked strategies signal (4 signals, 0 winners)",
-      "TONUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
-      "FETUSDT LONG - only losing/untracked strategies signal (7 signals, 0 winners)",
-      "APTUSDT LONG - only losing/untracked strategies signal (7 signals, 0 winners)",
-      "SHIBUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
-      "PIXELUSDT LONG - only losing/untracked strategies signal (4 signals, 0 winners)",
-      "USDCUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
-      "USD1USDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
-      "AVAXUSDT SHORT - only losing/untracked strategies signal (7 signals, 0 winners)",
-      "LTCUSDT SHORT - only losing/untracked strategies signal (4 signals, 0 winners)",
-      "DOGEUSDT SHORT - only losing/untracked strategies signal (10 signals, 0 winners)",
-      "INJUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
-      "SUIUSDT LONG - only losing/untracked strategies signal (13 signals, 0 winners)",
-      "BCHUSDT LONG - only losing/untracked strategies signal (4 signals, 0 winners)",
-      "AAVEUSDT SHORT - only losing/untracked strategies signal (2 signals, 0 winners)",
-      "ZROUSDT SHORT - only losing/untracked strategies signal (3 signals, 0 winners)",
-      "ADAUSDT LONG - only losing/untracked strategies signal (4 signals, 0 winners)",
-      "NEARUSDT SHORT - only losing/untracked strategies signal (2 signals, 0 winners)",
-      "FILUSDT SHORT - only losing/untracked strategies signal (3 signals, 0 winners)",
-      "KBONKUSDT SHORT - only losing/untracked strategies signal (2 signals, 0 winners)",
-      "ONDOUSDT LONG - only losing/untracked strategies signal (6 signals, 0 winners)",
-      "ENAUSDT SHORT - only losing/untracked strategies signal (3 signals, 0 winners)",
-      "HYPEUSDT SHORT - only losing/untracked strategies signal (3 signals, 0 winners)",
-      "PENGUUSDT SHORT - only losing/untracked strategies signal (3 signals, 0 winners)",
-      "BERAUSDT SHORT - only losing/untracked strategies signal (2 signals, 0 winners)",
-      "SYRUPUSDT SHORT - only losing/untracked strategies signal (2 signals, 0 winners)",
-      "XPLUSDT SHORT - only losing/untracked strategies signal (2 signals, 0 winners)",
-      "WLFIUSDT SHORT - only losing/untracked strategies signal (2 signals, 0 winners)",
-      "AVNTUSDT SHORT - only losing/untracked strategies signal (2 signals, 0 winners)",
-      "0GUSDT SHORT - only losing/untracked strategies signal (2 signals, 0 winners)",
-      "MONUSDT SHORT - only losing/untracked strategies signal (2 signals, 0 winners)",
-      "LITUSDT SHORT - only losing/untracked strategies signal (5 signals, 0 winners)",
-      "DASHUSDT SHORT - only losing/untracked strategies signal (2 signals, 0 winners)",
-      "ETHUSDT SHORT - only losing/untracked strategies signal (4 signals, 0 winners)",
-      "DOTUSDT LONG - only losing/untracked strategies signal (8 signals, 0 winners)",
+      "ETHFIUSDT LONG - only losing/untracked strategies signal (3 signals, 0 winners)",
+      "WLFIUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
+      "RLUSDUSDT LONG - only losing/untracked strategies signal (7 signals, 0 winners)",
+      "XRPUSDT SHORT - only losing/untracked strategies signal (9 signals, 0 winners)",
+      "NEARUSDT LONG - only losing/untracked strategies signal (10 signals, 0 winners)",
+      "DOTUSDT SHORT - only losing/untracked strategies signal (2 signals, 0 winners)",
+      "ADAUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
+      "BNBUSDT SHORT - only losing/untracked strategies signal (3 signals, 0 winners)",
+      "PIPPINUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
+      "DOTUSDT LONG - only losing/untracked strategies signal (9 signals, 0 winners)",
+      "2ZUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
+      "0GUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
+      "AVAXUSDT SHORT - only losing/untracked strategies signal (5 signals, 0 winners)",
+      "IPUSDT SHORT - only losing/untracked strategies signal (3 signals, 0 winners)",
+      "LTCUSDT LONG - only losing/untracked strategies signal (3 signals, 0 winners)",
+      "STXUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
       "TRXUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
-      "NEARUSDT LONG - only losing/untracked strategies signal (7 signals, 0 winners)",
-      "DOGEUSDT LONG - only losing/untracked strategies signal (4 signals, 0 winners)",
-      "WIFUSDT LONG - only losing/untracked strategies signal (3 signals, 0 winners)",
-      "PEPEUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
+      "OPNUSDT LONG - only losing/untracked strategies signal (5 signals, 0 winners)",
       "GOOGLUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
       "NVDAUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
       "MSFTUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
       "BACUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
       "AMZNUSDT LONG - only losing/untracked strategies signal (3 signals, 0 winners)",
-      "UUSDT LONG - only losing/untracked strategies signal (5 signals, 0 winners)",
-      "EURUSDT LONG - only losing/untracked strategies signal (5 signals, 0 winners)",
-      "ANKRUSDT LONG - only losing/untracked strategies signal (4 signals, 0 winners)",
-      "USDEUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
-      "RENDERUSDT LONG - only losing/untracked strategies signal (10 signals, 0 winners)",
-      "PHAUSDT LONG - only losing/untracked strategies signal (3 signals, 0 winners)",
-      "KITEUSDT LONG - only losing/untracked strategies signal (4 signals, 0 winners)",
-      "PUMPUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
-      "OPNUSDT LONG - only losing/untracked strategies signal (4 signals, 0 winners)",
-      "KATUSDT LONG - only losing/untracked strategies signal (5 signals, 0 winners)",
-      "SAHARAUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
-      "SIGNUSDT LONG - only losing/untracked strategies signal (3 signals, 0 winners)",
-      "ARBUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
+      "DOGEUSDT SHORT - only losing/untracked strategies signal (7 signals, 0 winners)",
+      "LINKUSDT SHORT - only losing/untracked strategies signal (5 signals, 0 winners)",
       "WAXPUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
-      "RENDERUSDT SHORT - only losing/untracked strategies signal (5 signals, 0 winners)",
+      "SAHARAUSDT LONG - only losing/untracked strategies signal (3 signals, 0 winners)",
+      "ADAUSDT SHORT - only losing/untracked strategies signal (6 signals, 0 winners)",
+      "EURUSDT LONG - only losing/untracked strategies signal (4 signals, 0 winners)",
+      "USDEUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
+      "WIFUSDT LONG - only losing/untracked strategies signal (3 signals, 0 winners)",
+      "PEPEUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
+      "UUSDT LONG - only losing/untracked strategies signal (5 signals, 0 winners)",
+      "ANKRUSDT LONG - only losing/untracked strategies signal (4 signals, 0 winners)",
+      "TONUSDT SHORT - only losing/untracked strategies signal (4 signals, 0 winners)",
+      "NEARUSDT SHORT - only losing/untracked strategies signal (2 signals, 0 winners)",
+      "RENDERUSDT LONG - only losing/untracked strategies signal (12 signals, 0 winners)",
+      "PIXELUSDT LONG - only losing/untracked strategies signal (3 signals, 0 winners)",
+      "PHAUSDT LONG - only losing/untracked strategies signal (3 signals, 0 winners)",
+      "ZECUSDT SHORT - only losing/untracked strategies signal (3 signals, 0 winners)",
+      "ENAUSDT SHORT - only losing/untracked strategies signal (2 signals, 0 winners)",
+      "KITEUSDT LONG - only losing/untracked strategies signal (4 signals, 0 winners)",
+      "UNIUSDT LONG - only losing/untracked strategies signal (3 signals, 0 winners)",
+      "BCHUSDT LONG - only losing/untracked strategies signal (3 signals, 0 winners)",
+      "SIGNUSDT LONG - only losing/untracked strategies signal (3 signals, 0 winners)",
+      "TONUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
+      "PUMPUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
+      "SUIUSDT LONG - only losing/untracked strategies signal (11 signals, 0 winners)",
+      "DOGEUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
+      "ARBUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
+      "FETUSDT LONG - only losing/untracked strategies signal (7 signals, 0 winners)",
+      "SOLUSDT LONG - only losing/untracked strategies signal (9 signals, 0 winners)",
+      "APTUSDT LONG - only losing/untracked strategies signal (4 signals, 0 winners)",
+      "TRUMPUSDT SHORT - only losing/untracked strategies signal (2 signals, 0 winners)",
+      "PUMPUSDT SHORT - only losing/untracked strategies signal (4 signals, 0 winners)",
+      "AXSUSDT SHORT - only losing/untracked strategies signal (2 signals, 0 winners)",
+      "XMRUSDT SHORT - only losing/untracked strategies signal (2 signals, 0 winners)",
+      "KPEPEUSDT SHORT - only losing/untracked strategies signal (2 signals, 0 winners)",
+      "AAVEUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
+      "TAOUSDT SHORT - only losing/untracked strategies signal (4 signals, 0 winners)",
+      "ASTERUSDT SHORT - only losing/untracked strategies signal (2 signals, 0 winners)",
+      "WLDUSDT SHORT - only losing/untracked strategies signal (2 signals, 0 winners)",
+      "LITUSDT SHORT - only losing/untracked strategies signal (2 signals, 0 winners)",
+      "SUIUSDT SHORT - only losing/untracked strategies signal (2 signals, 0 winners)",
+      "ETHUSDT SHORT - only losing/untracked strategies signal (4 signals, 0 winners)",
+      "RENDERUSDT SHORT - only losing/untracked strategies signal (7 signals, 0 winners)",
       "BARDUSDT SHORT - only losing/untracked strategies signal (2 signals, 0 winners)",
+      "KATUSDT LONG - only losing/untracked strategies signal (5 signals, 0 winners)",
       "DEGOUSDT SHORT - only losing/untracked strategies signal (2 signals, 0 winners)",
       "COSUSDT LONG - only losing/untracked strategies signal (3 signals, 0 winners)",
       "HBARUSDT SHORT - only losing/untracked strategies signal (2 signals, 0 winners)",
       "APTUSDT SHORT - only losing/untracked strategies signal (2 signals, 0 winners)",
-      "FETUSDT SHORT - only losing/untracked strategies signal (4 signals, 0 winners)",
+      "FETUSDT SHORT - only losing/untracked strategies signal (5 signals, 0 winners)",
       "GLDUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
-      "ONDOUSDT SHORT - only losing/untracked strategies signal (3 signals, 0 winners)",
-      "PENGUUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
+      "ONDOUSDT LONG - only losing/untracked strategies signal (7 signals, 0 winners)",
+      "ONDOUSDT SHORT - only losing/untracked strategies signal (5 signals, 0 winners)",
+      "METISUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
       "ENAUSDT LONG - only losing/untracked strategies signal (3 signals, 0 winners)",
-      "HYPEUSDT LONG - only losing/untracked strategies signal (3 signals, 0 winners)",
+      "PENGUUSDT LONG - only losing/untracked strategies signal (3 signals, 0 winners)",
+      "LTCUSDT SHORT - only losing/untracked strategies signal (2 signals, 0 winners)",
+      "FILUSDT SHORT - only losing/untracked strategies signal (2 signals, 0 winners)",
+      "PENGUUSDT SHORT - only losing/untracked strategies signal (2 signals, 0 winners)",
       "VANRYUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
-      "WUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)",
-      "BONKUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)"
+      "WUSDT LONG - only losing/untracked strategies signal (2 signals, 0 winners)"
     ]
   },
   "meta": {
-    "active_count": 669,
+    "active_count": 575,
     "closed_count": 2000,
-    "total_profiles": 478,
-    "winning_profiles": 57,
-    "losing_profiles": 81
+    "total_profiles": 479,
+    "winning_profiles": 56,
+    "losing_profiles": 80
   }
 }
