@@ -181,8 +181,12 @@ def get_consensus_position_size(pick):
 
 def load_portfolio():
     if os.path.exists(PORTFOLIO_FILE):
-        with open(PORTFOLIO_FILE, "r", encoding="utf-8") as f:
-            portfolio = json.load(f)
+        try:
+            with open(PORTFOLIO_FILE, "r", encoding="utf-8") as f:
+                portfolio = json.load(f)
+        except (json.JSONDecodeError, ValueError) as e:
+            print(f"[WARN] Corrupted portfolio JSON, resetting: {e}")
+            return _new_portfolio()
         _defaults = {
             "tp_hits": 0, "sl_hits": 0, "trailing_stops": 0,
             "best_trade_pnl": 0, "worst_trade_pnl": 0,
