@@ -742,6 +742,24 @@ def main():
     else:
         print(f"  [QUALITY] All {len(deduped)} picks passed data-driven quality filters")
 
+    # Record to audit trail SQLite DB for historical enrichment analysis + ML training
+    try:
+        _audit_root = str(Path(__file__).parent.parent)
+        if _audit_root not in sys.path:
+            sys.path.insert(0, _audit_root)
+        from audit_trail.recorder import start_run, record_raw_pick as _record_pick, finish_run
+        _run_id = start_run()
+        _recorded = 0
+        for _p in deduped:
+            _src = _p.get("source_system") or _p.get("strategy") or "copy_trader"
+            if _record_pick(_src, _p, _run_id):
+                _recorded += 1
+        _consensus_ct = sum(1 for _p in deduped if _p.get("consensus_count", 1) > 1)
+        finish_run(_run_id, consensus_count=_consensus_ct, systems_loaded=len(scraper_results), raw_count=_recorded)
+        print(f"  [AUDIT] {_recorded}/{len(deduped)} picks recorded to SQLite audit trail (run={_run_id[:8]})")
+    except Exception as _e:
+        print(f"  [WARN] Audit trail recording failed (non-fatal): {_e}")
+
     # Save
     save_consolidated_picks(deduped)
 

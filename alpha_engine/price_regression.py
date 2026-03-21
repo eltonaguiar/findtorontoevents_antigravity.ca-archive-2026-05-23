@@ -4,12 +4,14 @@ Price Change Regression Model
 =============================
 Predicts HOW MUCH a crypto will move (not just direction).
 
-Model 1: PnL% Regression  — continuous target from -50% to +100%
-Model 2: Optimal TP/SL     — best TP/SL per symbol+strategy combo
+Model 1: PnL% Regression  -- GradientBoosting with decision stumps (numpy-only)
+Model 2: Optimal TP/SL    -- best TP/SL per symbol+strategy combo
 
 Training data:
   - mega_training_data.json  (308K trades, ~50K with pnl_pct)
   - closed_picks.json        (500 trades with rich features)
+
+Zero external ML dependencies -- uses numpy-only gradient boosting.
 
 Usage:
   python price_regression.py              # Train + save model
@@ -40,14 +42,247 @@ warnings.filterwarnings('ignore')
 
 import numpy as np
 
-try:
-    from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
-    from sklearn.model_selection import TimeSeriesSplit
-    from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
-    from sklearn.preprocessing import LabelEncoder
-except ImportError:
-    print("ERROR: scikit-learn required. Install with: pip install scikit-learn")
-    sys.exit(1)
+# ---------------------------------------------------------------------------
+# Numpy-only Gradient Boosting Regressor
+# ---------------------------------------------------------------------------
+
+class DecisionStump:
+    """Single-split decision tree (depth=1 weak learner)."""
+    __slots__ = ('feature_idx', 'threshold', 'left_val', 'right_val')
+
+    def __init__(self):
+        self.feature_idx = 0
+        self.threshold = 0.0
+        self.left_val = 0.0
+        self.right_val = 0.0
+
+    def predict(self, X: np.ndarray) -> np.ndarray:
+        mask = X[:, self.feature_idx] <= self.threshold
+        out = np.empty(X.shape[0], dtype=np.float64)
+        out[mask] = self.left_val
+        out[~mask] = self.right_val
+        return out
+
+
+class DecisionTreeRegressor:
+    """
+    Minimal depth-limited decision tree for gradient boosting.
+    Splits greedily by variance reduction on a random subset of features.
+    """
+
+    def __init__(self, max_depth: int = 4, min_samples_leaf: int = 20,
+                 max_features_frac: float = 0.8):
+        self.max_depth = max_depth
+        self.min_samples_leaf = min_samples_leaf
+        self.max_features_frac = max_features_frac
+        self._tree = None
+
+    def fit(self, X: np.ndarray, y: np.ndarray):
+        n_features = X.shape[1]
+        n_try = max(1, int(n_features * self.max_features_frac))
+        self._tree = self._build(X, y, depth=0, feature_subset_size=n_try)
+        return self
+
+    def _build(self, X, y, depth, feature_subset_size):
+        n = len(y)
+        node_val = float(np.mean(y))
+
+        if depth >= self.max_depth or n < 2 * self.min_samples_leaf:
+            return ('leaf', node_val)
+
+        best_score = np.var(y) * n  # total variance * n = SSE
+        best_split = None
+
+        # Random feature subset
+        all_feats = np.arange(X.shape[1])
+        if feature_subset_size < X.shape[1]:
+            feat_idx = np.random.choice(all_feats, size=feature_subset_size, replace=False)
+        else:
+            feat_idx = all_feats
+
+        for fi in feat_idx:
+            col = X[:, fi]
+            # Try up to 20 quantile-based thresholds for speed
+            unique_vals = np.unique(col)
+            if len(unique_vals) <= 1:
+                continue
+            if len(unique_vals) > 20:
+                percentiles = np.linspace(5, 95, 20)
+                thresholds = np.percentile(col, percentiles)
+                thresholds = np.unique(thresholds)
+            else:
+                thresholds = (unique_vals[:-1] + unique_vals[1:]) / 2.0
+
+            for thr in thresholds:
+                left_mask = col <= thr
+                n_left = np.sum(left_mask)
+                n_right = n - n_left
+
+                if n_left < self.min_samples_leaf or n_right < self.min_samples_leaf:
+                    continue
+
+                y_left = y[left_mask]
+                y_right = y[~left_mask]
+                sse = np.var(y_left) * n_left + np.var(y_right) * n_right
+
+                if sse < best_score:
+                    best_score = sse
+                    best_split = (fi, thr, left_mask)
+
+        if best_split is None:
+            return ('leaf', node_val)
+
+        fi, thr, left_mask = best_split
+        left_tree = self._build(X[left_mask], y[left_mask], depth + 1, feature_subset_size)
+        right_tree = self._build(X[~left_mask], y[~left_mask], depth + 1, feature_subset_size)
+        return ('split', fi, thr, left_tree, right_tree)
+
+    def predict(self, X: np.ndarray) -> np.ndarray:
+        return np.array([self._predict_one(x, self._tree) for x in X], dtype=np.float64)
+
+    def _predict_one(self, x, node):
+        if node[0] == 'leaf':
+            return node[1]
+        _, fi, thr, left, right = node
+        if x[fi] <= thr:
+            return self._predict_one(x, left)
+        else:
+            return self._predict_one(x, right)
+
+
+class GradientBoostingRegressorNP:
+    """
+    Gradient Boosting Regressor using numpy only.
+    Uses Huber loss for robustness to outliers.
+    """
+
+    def __init__(self, n_estimators: int = 200, learning_rate: float = 0.05,
+                 max_depth: int = 4, min_samples_leaf: int = 20,
+                 subsample: float = 0.8, huber_delta: float = 5.0,
+                 random_state: int = 42):
+        self.n_estimators = n_estimators
+        self.learning_rate = learning_rate
+        self.max_depth = max_depth
+        self.min_samples_leaf = min_samples_leaf
+        self.subsample = subsample
+        self.huber_delta = huber_delta
+        self.random_state = random_state
+
+        self.init_prediction_ = 0.0
+        self.trees_ = []
+        self.feature_importances_ = None
+
+    def _huber_negative_gradient(self, y, pred, delta):
+        """Pseudo-residuals for Huber loss."""
+        diff = y - pred
+        mask = np.abs(diff) <= delta
+        grad = np.where(mask, diff, delta * np.sign(diff))
+        return grad
+
+    def fit(self, X: np.ndarray, y: np.ndarray):
+        np.random.seed(self.random_state)
+        n, n_features = X.shape
+
+        # Initialize with median (robust)
+        self.init_prediction_ = float(np.median(y))
+        pred = np.full(n, self.init_prediction_, dtype=np.float64)
+        self.trees_ = []
+
+        # Feature importance accumulator
+        feat_importance = np.zeros(n_features, dtype=np.float64)
+        subsample_size = max(1, int(n * self.subsample))
+
+        for i in range(self.n_estimators):
+            # Compute pseudo-residuals (Huber)
+            residuals = self._huber_negative_gradient(y, pred, self.huber_delta)
+
+            # Subsample
+            if self.subsample < 1.0:
+                idx = np.random.choice(n, size=subsample_size, replace=False)
+                X_sub, r_sub = X[idx], residuals[idx]
+            else:
+                X_sub, r_sub = X, residuals
+
+            # Fit tree to residuals
+            tree = DecisionTreeRegressor(
+                max_depth=self.max_depth,
+                min_samples_leaf=self.min_samples_leaf,
+                max_features_frac=0.8,
+            )
+            tree.fit(X_sub, r_sub)
+
+            # Update predictions
+            update = tree.predict(X) * self.learning_rate
+            pred += update
+            self.trees_.append(tree)
+
+            # Accumulate feature importance (approximate via split features)
+            self._accumulate_importance(tree._tree, feat_importance)
+
+            if (i + 1) % 50 == 0 or i == 0:
+                mae = np.mean(np.abs(y - pred))
+                print(f"    Iter {i+1:4d}/{self.n_estimators}: MAE={mae:.4f}%")
+
+        # Normalize feature importances
+        total = feat_importance.sum()
+        if total > 0:
+            self.feature_importances_ = feat_importance / total
+        else:
+            self.feature_importances_ = np.ones(n_features) / n_features
+
+        return self
+
+    def _accumulate_importance(self, node, importance):
+        """Walk tree and count how many times each feature is used for splitting."""
+        if node[0] == 'leaf':
+            return
+        _, fi, thr, left, right = node
+        importance[fi] += 1.0
+        self._accumulate_importance(left, importance)
+        self._accumulate_importance(right, importance)
+
+    def predict(self, X: np.ndarray) -> np.ndarray:
+        pred = np.full(X.shape[0], self.init_prediction_, dtype=np.float64)
+        for tree in self.trees_:
+            pred += tree.predict(X) * self.learning_rate
+        return pred
+
+
+# ---------------------------------------------------------------------------
+# Time Series Split (numpy-only)
+# ---------------------------------------------------------------------------
+
+def time_series_split(n: int, n_splits: int = 5):
+    """Generate TimeSeriesSplit indices."""
+    min_train = n // (n_splits + 1)
+    fold_size = n // (n_splits + 1)
+    for i in range(n_splits):
+        train_end = min_train + fold_size * i + fold_size
+        test_end = min(train_end + fold_size, n)
+        if test_end <= train_end:
+            continue
+        train_idx = np.arange(0, train_end)
+        test_idx = np.arange(train_end, test_end)
+        yield train_idx, test_idx
+
+
+# ---------------------------------------------------------------------------
+# Metrics
+# ---------------------------------------------------------------------------
+
+def mae(y_true, y_pred):
+    return float(np.mean(np.abs(y_true - y_pred)))
+
+def rmse(y_true, y_pred):
+    return float(np.sqrt(np.mean((y_true - y_pred) ** 2)))
+
+def r2_score(y_true, y_pred):
+    ss_res = np.sum((y_true - y_pred) ** 2)
+    ss_tot = np.sum((y_true - np.mean(y_true)) ** 2)
+    if ss_tot == 0:
+        return 0.0
+    return float(1.0 - ss_res / ss_tot)
+
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -65,7 +300,7 @@ MODEL_PATH = DATA_DIR / "price_regression_model.pkl"
 ASSET_CLASS_MAP = {'crypto': 0, 'stock': 1, 'forex': 2}
 DIRECTION_MAP = {'LONG': 1, 'SHORT': 0, 'BUY': 1, 'SELL': 0}
 
-# Stable hash for categorical encoding (deterministic across runs)
+
 def stable_hash(s: str, mod: int = 10000) -> int:
     """Hash a string to a stable integer for categorical encoding."""
     return int(hashlib.md5(s.encode('utf-8', errors='replace')).hexdigest()[:8], 16) % mod
@@ -77,13 +312,11 @@ def extract_features_mega(trade: dict) -> dict | None:
     if pnl is None:
         return None
 
-    # Clamp extreme outliers
     pnl = max(-100.0, min(100.0, float(pnl)))
 
-    # Parse entry date for temporal features
     entry_date = trade.get('entry_date', '')
-    hour_utc = 12  # default midday
-    day_of_week = 3  # default Wednesday
+    hour_utc = 12
+    day_of_week = 3
     if entry_date:
         try:
             dt = datetime.fromisoformat(entry_date.replace('Z', '+00:00'))
@@ -98,10 +331,6 @@ def extract_features_mega(trade: dict) -> dict | None:
     asset_class_str = trade.get('asset_class', 'crypto')
     source = trade.get('source', 'unknown')
 
-    # TP/SL distances (not in mega data, but keep as defaults)
-    entry_price = trade.get('entry_price', 0)
-    exit_price = trade.get('exit_price', 0)
-
     features = {
         'strategy_hash': stable_hash(strategy),
         'symbol_hash': stable_hash(symbol),
@@ -112,7 +341,6 @@ def extract_features_mega(trade: dict) -> dict | None:
         'source_weight': float(trade.get('source_weight', 0.7)),
         'source_hash': stable_hash(source),
         'confidence_num': _parse_confidence(trade.get('confidence', 0.5)),
-        # Rich features (defaults for mega data)
         'rsi_at_entry': 50.0,
         'atr_at_entry': 0.0,
         'volume_ratio': 1.0,
@@ -150,7 +378,6 @@ def extract_features_closed(pick: dict) -> dict | None:
     direction_str = pick.get('signal_type', pick.get('direction', 'LONG'))
     asset_class_str = pick.get('category', 'crypto')
 
-    # Compute TP/SL distances
     entry_price = float(pick.get('entry_price', 0) or 0)
     tp = float(pick.get('take_profit', 0) or 0)
     sl = float(pick.get('stop_loss', 0) or 0)
@@ -168,7 +395,6 @@ def extract_features_closed(pick: dict) -> dict | None:
         'source_weight': float(pick.get('source_weight', 1.0) or 1.0),
         'source_hash': stable_hash(pick.get('source', pick.get('source_system', 'closed'))),
         'confidence_num': _parse_confidence(pick.get('confidence', 0.5)),
-        # Rich features from closed_picks
         'rsi_at_entry': float(pick.get('rsi_at_entry', pick.get('rsi', 50.0)) or 50.0),
         'atr_at_entry': float(pick.get('atr_at_entry', pick.get('atr', 0.0)) or 0.0),
         'volume_ratio': float(pick.get('volume_ratio', 1.0) or 1.0),
@@ -193,7 +419,6 @@ def _parse_confidence(val) -> float:
     return conf_map.get(val_str, 0.5)
 
 
-# Feature column order (must be consistent)
 FEATURE_COLUMNS = [
     'strategy_hash', 'symbol_hash', 'direction', 'entry_hour_utc',
     'day_of_week', 'asset_class', 'source_weight', 'source_hash',
@@ -215,13 +440,7 @@ def features_to_array(features: dict) -> list:
 def build_tp_sl_model(trades: list[dict]) -> dict:
     """
     Build a lookup table of recommended TP/SL per symbol and strategy.
-
-    From winning trades: learn what TP% works best.
-    From losing trades: learn what SL% would have minimized damage.
-
-    Returns: {(symbol_hash, strategy_hash): {recommended_tp_pct, recommended_sl_pct, ...}}
     """
-    # Group trades by symbol+strategy
     groups = defaultdict(lambda: {'wins': [], 'losses': [], 'all_pnl': []})
 
     for trade in trades:
@@ -235,24 +454,18 @@ def build_tp_sl_model(trades: list[dict]) -> dict:
         pnl = float(pnl)
 
         entry = float(trade.get('entry_price', 0) or 0)
-        exit_p = float(trade.get('exit_price', 0) or 0)
         tp_val = trade.get('take_profit', 0)
-        sl_val = trade.get('stop_loss', 0)
 
         groups[key]['all_pnl'].append(pnl)
 
         if pnl > 0:
-            # For winners: record the actual PnL% achieved (this is the TP that worked)
             groups[key]['wins'].append(pnl)
-            # Also record TP distance if available
             if tp_val and entry:
                 tp_dist = abs(float(tp_val) - entry) / entry * 100
                 groups[key]['wins'].append(tp_dist)
         else:
-            # For losers: record the magnitude of loss (what SL should have caught)
             groups[key]['losses'].append(abs(pnl))
 
-    # Build recommendations
     recommendations = {}
     for key, data in groups.items():
         wins = data['wins']
@@ -262,17 +475,15 @@ def build_tp_sl_model(trades: list[dict]) -> dict:
         if len(all_pnl) < 3:
             continue
 
-        # Recommended TP: median of winning trade PnLs (or default 3%)
         if wins:
             recommended_tp = float(np.median(wins))
-            recommended_tp = max(0.5, min(15.0, recommended_tp))  # clamp
+            recommended_tp = max(0.5, min(15.0, recommended_tp))
         else:
             recommended_tp = 3.0
 
-        # Recommended SL: median of losing trade magnitudes (or default 2%)
         if losses:
             recommended_sl = float(np.median(losses))
-            recommended_sl = max(0.3, min(10.0, recommended_sl))  # clamp
+            recommended_sl = max(0.3, min(10.0, recommended_sl))
         else:
             recommended_sl = 2.0
 
@@ -308,11 +519,8 @@ def build_tp_sl_model(trades: list[dict]) -> dict:
 # ---------------------------------------------------------------------------
 
 def load_training_data() -> tuple[list[list[float]], list[float], list[dict]]:
-    """
-    Load and featurize all training data.
-    Returns: (X, y, raw_trades) — sorted by date for time-series split.
-    """
-    records = []  # (date_str, features_array, target, raw_trade)
+    """Load and featurize all training data, sorted by date."""
+    records = []
 
     # 1. Load mega_training_data.json
     print(f"Loading {MEGA_DATA_PATH} ...")
@@ -361,8 +569,7 @@ def load_training_data() -> tuple[list[list[float]], list[float], list[dict]]:
         print("ERROR: No training data loaded!")
         sys.exit(1)
 
-    # Sort by date for time-series split
-    records.sort(key=lambda r: r[0])
+    records.sort(key=lambda r: r[0] or '2020-01-01')
 
     X = [r[1] for r in records]
     y = [r[2] for r in records]
@@ -374,14 +581,13 @@ def load_training_data() -> tuple[list[list[float]], list[float], list[dict]]:
 def train_model():
     """Train the price regression model and save it."""
     print("=" * 70)
-    print("PRICE REGRESSION MODEL — Training")
+    print("PRICE REGRESSION MODEL -- Training (numpy-only GBR)")
     print("=" * 70)
 
     X_list, y_list, raw_trades = load_training_data()
     X = np.array(X_list, dtype=np.float64)
     y = np.array(y_list, dtype=np.float64)
 
-    # Replace NaN/Inf with 0
     X = np.nan_to_num(X, nan=0.0, posinf=0.0, neginf=0.0)
     y = np.nan_to_num(y, nan=0.0, posinf=100.0, neginf=-100.0)
 
@@ -395,60 +601,58 @@ def train_model():
     print(f"  <0:     {np.sum(y < 0)} ({np.sum(y < 0)/len(y)*100:.1f}%)")
 
     # --- Time-series cross-validation ---
-    print(f"\n{'─' * 70}")
+    print(f"\n{'=' * 70}")
     print("Cross-validation (TimeSeriesSplit, 5 folds)")
-    print(f"{'─' * 70}")
+    print(f"{'=' * 70}")
 
-    tscv = TimeSeriesSplit(n_splits=5)
     fold_metrics = []
 
-    for fold_i, (train_idx, test_idx) in enumerate(tscv.split(X)):
+    for fold_i, (train_idx, test_idx) in enumerate(time_series_split(len(y), n_splits=5)):
         X_train, X_test = X[train_idx], X[test_idx]
         y_train, y_test = y[train_idx], y[test_idx]
 
-        model = GradientBoostingRegressor(
-            n_estimators=300,
-            max_depth=5,
+        print(f"\n  --- Fold {fold_i+1} (train={len(train_idx)}, test={len(test_idx)}) ---")
+
+        model = GradientBoostingRegressorNP(
+            n_estimators=150,
+            max_depth=4,
             learning_rate=0.05,
             subsample=0.8,
             min_samples_leaf=20,
-            loss='huber',       # robust to outliers
-            alpha=0.9,
-            random_state=42,
+            huber_delta=5.0,
+            random_state=42 + fold_i,
         )
         model.fit(X_train, y_train)
         y_pred = model.predict(X_test)
 
-        mae = mean_absolute_error(y_test, y_pred)
-        rmse = math.sqrt(mean_squared_error(y_test, y_pred))
-        r2 = r2_score(y_test, y_pred)
+        fold_mae = mae(y_test, y_pred)
+        fold_rmse = rmse(y_test, y_pred)
+        fold_r2 = r2_score(y_test, y_pred)
 
-        # Direction accuracy: did we predict the sign correctly?
         direction_correct = np.sum(np.sign(y_pred) == np.sign(y_test))
         direction_acc = direction_correct / len(y_test) * 100
 
-        fold_metrics.append({'mae': mae, 'rmse': rmse, 'r2': r2, 'dir_acc': direction_acc})
-        print(f"  Fold {fold_i+1}: MAE={mae:.4f}%  RMSE={rmse:.4f}%  R²={r2:.4f}  DirAcc={direction_acc:.1f}%  (train={len(train_idx)}, test={len(test_idx)})")
+        fold_metrics.append({'mae': fold_mae, 'rmse': fold_rmse, 'r2': fold_r2, 'dir_acc': direction_acc})
+        print(f"  Fold {fold_i+1} result: MAE={fold_mae:.4f}%  RMSE={fold_rmse:.4f}%  R2={fold_r2:.4f}  DirAcc={direction_acc:.1f}%")
 
     avg_mae = np.mean([m['mae'] for m in fold_metrics])
     avg_rmse = np.mean([m['rmse'] for m in fold_metrics])
     avg_r2 = np.mean([m['r2'] for m in fold_metrics])
     avg_dir = np.mean([m['dir_acc'] for m in fold_metrics])
-    print(f"\n  AVG:    MAE={avg_mae:.4f}%  RMSE={avg_rmse:.4f}%  R²={avg_r2:.4f}  DirAcc={avg_dir:.1f}%")
+    print(f"\n  AVG:    MAE={avg_mae:.4f}%  RMSE={avg_rmse:.4f}%  R2={avg_r2:.4f}  DirAcc={avg_dir:.1f}%")
 
     # --- Train final model on ALL data ---
-    print(f"\n{'─' * 70}")
+    print(f"\n{'=' * 70}")
     print("Training final model on all data...")
-    print(f"{'─' * 70}")
+    print(f"{'=' * 70}")
 
-    final_model = GradientBoostingRegressor(
-        n_estimators=500,
-        max_depth=5,
+    final_model = GradientBoostingRegressorNP(
+        n_estimators=300,
+        max_depth=4,
         learning_rate=0.05,
         subsample=0.8,
         min_samples_leaf=20,
-        loss='huber',
-        alpha=0.9,
+        huber_delta=5.0,
         random_state=42,
     )
     final_model.fit(X, y)
@@ -462,16 +666,16 @@ def train_model():
         print(f"  {name:25s} {imp:.4f}  {bar}")
 
     # --- Build TP/SL model ---
-    print(f"\n{'─' * 70}")
+    print(f"\n{'=' * 70}")
     print("Building Optimal TP/SL lookup model...")
-    print(f"{'─' * 70}")
+    print(f"{'=' * 70}")
 
     tp_sl_model = build_tp_sl_model(raw_trades)
     global_rec = tp_sl_model.get(('__global__', '__global__'), {})
     print(f"  Symbol+Strategy combos: {len(tp_sl_model) - 1}")
-    print(f"  Global defaults — TP: {global_rec.get('recommended_tp_pct', '?')}%  SL: {global_rec.get('recommended_sl_pct', '?')}%")
+    print(f"  Global defaults -- TP: {global_rec.get('recommended_tp_pct', '?')}%  SL: {global_rec.get('recommended_sl_pct', '?')}%")
 
-    # --- Compute calibration stats for position sizing ---
+    # --- Calibration ---
     y_pred_all = final_model.predict(X)
     residuals = y - y_pred_all
     residual_std = float(np.std(residuals))
@@ -512,6 +716,7 @@ def train_model():
 
 _cached_model = None
 
+
 def _load_model():
     global _cached_model
     if _cached_model is None:
@@ -549,10 +754,8 @@ def predict_pnl(pick: dict) -> dict:
     calibration = bundle['calibration']
     residual_std = calibration['residual_std']
 
-    # Extract features (use closed_picks extractor — it handles both formats)
     result = extract_features_closed(pick)
     if result is None:
-        # If no pnl_pct in pick, create a dummy to get features
         pick_copy = dict(pick)
         pick_copy['pnl_pct'] = 0.0
         result = extract_features_closed(pick_copy)
@@ -561,18 +764,16 @@ def predict_pnl(pick: dict) -> dict:
     feat_array = np.nan_to_num(feat_array, nan=0.0, posinf=0.0, neginf=0.0)
 
     predicted_pnl = float(model.predict(feat_array)[0])
-
-    # Clamp prediction to reasonable range
     predicted_pnl = max(-50.0, min(50.0, predicted_pnl))
 
-    # Direction confidence: how far from 0 is the prediction relative to noise
+    # Direction confidence
     if residual_std > 0:
         z_score = abs(predicted_pnl) / residual_std
-        direction_confidence = min(1.0, z_score / 3.0)  # z=3 -> 100% confidence
+        direction_confidence = min(1.0, z_score / 3.0)
     else:
         direction_confidence = 0.5
 
-    # TP/SL from lookup
+    # TP/SL lookup
     sym_hash = stable_hash(pick.get('symbol', 'unknown'))
     strat_hash = stable_hash(pick.get('strategy', 'unknown'))
     tp_sl = tp_sl_model.get(
@@ -585,17 +786,14 @@ def predict_pnl(pick: dict) -> dict:
 
     # Adjust TP/SL based on predicted magnitude
     if abs(predicted_pnl) > 1.0:
-        # Scale TP with prediction but cap it
         magnitude_ratio = min(3.0, abs(predicted_pnl) / recommended_tp) if recommended_tp > 0 else 1.0
         recommended_tp = round(recommended_tp * max(0.5, min(2.0, magnitude_ratio)), 2)
 
-    # Predicted hold time (rough heuristic from data)
-    hold_hours = max(1.0, abs(predicted_pnl) * 4.0)  # bigger moves take longer
-    hold_hours = min(168.0, hold_hours)  # cap at 1 week
+    # Predicted hold time heuristic
+    hold_hours = max(1.0, abs(predicted_pnl) * 4.0)
+    hold_hours = min(168.0, hold_hours)
 
-    # Position size multiplier:
-    # - predicted_pnl > 2% and confidence > 0.6 => trade bigger
-    # - predicted_pnl < 0.5% or confidence < 0.3 => trade smaller or skip
+    # Position size multiplier
     if direction_confidence > 0.6 and abs(predicted_pnl) > 2.0:
         size_mult = min(2.0, 1.0 + direction_confidence)
     elif direction_confidence < 0.3 or abs(predicted_pnl) < 0.3:
@@ -603,7 +801,7 @@ def predict_pnl(pick: dict) -> dict:
     else:
         size_mult = 1.0
 
-    # Prediction quality assessment
+    # Quality assessment
     sample_size = tp_sl.get('sample_size', 0)
     if sample_size >= 20 and direction_confidence > 0.5:
         quality = 'high'
@@ -625,16 +823,16 @@ def predict_pnl(pick: dict) -> dict:
 
 def predict_batch(picks: list[dict]) -> list[dict]:
     """Predict PnL% for a batch of picks. Loads model once."""
-    _load_model()  # warm cache
+    _load_model()
     return [predict_pnl(p) for p in picks]
 
 
 # ---------------------------------------------------------------------------
-# Demo: predict on recent closed picks
+# Demo
 # ---------------------------------------------------------------------------
 
 def demo_predictions():
-    """Run predictions on closed_picks and show a comparison."""
+    """Run predictions on closed_picks and show comparison."""
     print("\n" + "=" * 70)
     print("DEMO: Predictions vs Actual on closed_picks.json")
     print("=" * 70)
@@ -650,9 +848,8 @@ def demo_predictions():
         print(f"  {CLOSED_PICKS_PATH} not found.")
         return
 
-    # Show first 20 predictions
     print(f"\n{'Symbol':<12} {'Strategy':<28} {'Actual':>8} {'Predicted':>10} {'Dir?':>5} {'TP%':>6} {'SL%':>6} {'Size':>5} {'Quality':<7}")
-    print("─" * 100)
+    print("-" * 100)
 
     correct_dir = 0
     total = 0

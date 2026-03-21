@@ -360,7 +360,11 @@ def compute_high_score_picks(picks, trader_profiles, qualified_traders):
             pass
 
         score, breakdown = compute_pick_score(p, profile, consensus, current_pnl)
-        if score < 25:
+        if score < 35:
+            continue
+        # Veto strong contrary enrichment signals unless pick scores very high
+        enrich_grade = (pick.get("enrichment") or {}).get("context_grade", "")
+        if enrich_grade == "STRONG_CONTRARY" and score < 65:
             continue
 
         ptype = classify_pick(p)
@@ -413,8 +417,12 @@ def compute_high_score_picks(picks, trader_profiles, qualified_traders):
             "confidence_adj_reasons": ((pick.get("enrichment") or {}).get("confidence_adjustment") or {}).get("reasons", []),
         })
 
-    # Sort by score descending, dedupe by symbol+direction (keep highest)
-    high_score.sort(key=lambda x: (-1 if x["pick_status"] == "ACTIVE" else 0, -x["score"]))
+    # Sort: ACTIVE first, then by score + enrichment grade bonus as tiebreaker
+    def _hs_sort_key(x):
+        grade = x.get("enrichment_grade", "")
+        grade_bonus = 5 if grade == "STRONG_ALIGNMENT" else (2 if grade == "MODERATE_ALIGNMENT" else (-3 if grade == "STRONG_CONTRARY" else 0))
+        return (-1 if x["pick_status"] == "ACTIVE" else 0, -(x["score"] + grade_bonus))
+    high_score.sort(key=_hs_sort_key)
     seen = set()
     deduped = []
     for hs in high_score:

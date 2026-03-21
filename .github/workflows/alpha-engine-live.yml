@@ -259,6 +259,12 @@ jobs:
         working-directory: alpha_engine
         run: python -m auto_tuner || echo "Auto-tuner run failed (non-fatal)"
 
+      # ── Auto DNA Mutator: create inverse + amplification mutations ──
+      - name: Auto DNA Mutator (mutate before kill)
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        continue-on-error: true
+        run: python alpha_engine/auto_dna_mutator.py || echo "Auto DNA Mutator failed (non-fatal)"
+
       # ── Walk-Forward Validation: detect overfitting per strategy ──
       - name: Walk-Forward Validation
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
