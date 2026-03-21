@@ -79,6 +79,13 @@ a:hover { text-decoration: underline; }
 #filter-active-indicator .filter-tag { display: inline-block; background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.4); border-radius: 4px; padding: 1px 6px; margin: 0 3px; font-weight: 600; color: #ef4444; font-size: 11px; }
 .limit-order-badge { display: inline-block; font-size: 9px; background: rgba(59,130,246,0.15); color: #60a5fa; border: 1px solid rgba(59,130,246,0.4); border-radius: 3px; padding: 0 4px; margin-left: 3px; cursor: help; white-space: nowrap; vertical-align: middle; }
 
+/* Red glow on active filters */
+select.filter-glow, input.filter-glow {
+  border: 2px solid #ef4444 !important;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.5) !important;
+  outline: none !important;
+}
+
 /* Filter bar */
 .filter-bar {
   display: flex;
@@ -571,16 +578,27 @@ a:hover { text-decoration: underline; }
   <span id="data-age-indicator" style="font-size:10px;color:var(--text-dim);margin-left:6px;"></span>
 </div>
 
-<!-- Cross-System Agreement Matrix -->
+<!-- Strategy Consensus Matrix (True Signal) -->
+<div id="strategy-consensus-matrix" style="margin-bottom:16px;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:16px;display:none;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;cursor:pointer;" onclick="document.getElementById('scm-body').style.display=document.getElementById('scm-body').style.display==='none'?'block':'none';this.querySelector('.collapse-icon').textContent=document.getElementById('scm-body').style.display==='none'?'\u25B6':'\u25BC';">
+    <h2 style="font-size:16px;font-weight:700;letter-spacing:0.5px;"><span class="collapse-icon" style="font-size:12px;margin-right:6px;">&#x25BC;</span>Strategy Consensus Matrix <span style="font-size:11px;color:var(--green);font-weight:400;">(True Signal)</span></h2>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <span id="scm-timestamp" style="font-size:11px;color:var(--text-dim);"></span>
+    </div>
+  </div>
+  <div id="scm-body" style="overflow-x:auto;overflow-y:visible;position:relative;"></div>
+</div>
+
+<!-- Cross-System Agreement Matrix (Legacy — collapsed by default) -->
 <div id="agreement-matrix" style="margin-bottom:16px;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:16px;display:none;">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;cursor:pointer;" onclick="document.getElementById('matrix-body').style.display=document.getElementById('matrix-body').style.display==='none'?'block':'none';this.querySelector('.collapse-icon').textContent=document.getElementById('matrix-body').style.display==='none'?'\u25B6':'\u25BC';">
-    <h2 style="font-size:16px;font-weight:700;letter-spacing:0.5px;"><span class="collapse-icon" style="font-size:12px;margin-right:6px;">&#x25BC;</span>Cross-System Agreement Matrix</h2>
+    <h2 style="font-size:16px;font-weight:700;letter-spacing:0.5px;color:var(--text-dim);"><span class="collapse-icon" style="font-size:12px;margin-right:6px;">&#x25B6;</span>Cross-System Agreement Matrix <span style="font-size:11px;color:var(--text-dim);font-weight:400;">(Legacy - System Level)</span></h2>
     <div style="display:flex;align-items:center;gap:8px;">
       <span id="matrix-dedup-info" style="font-size:10px;color:var(--yellow);"></span>
       <span id="matrix-timestamp" style="font-size:11px;color:var(--text-dim);"></span>
     </div>
   </div>
-  <div id="matrix-body" style="overflow-x:auto;overflow-y:visible;position:relative;"></div>
+  <div id="matrix-body" style="overflow-x:auto;overflow-y:visible;position:relative;display:none;"></div>
 </div>
 
 <div class="tab-bar" id="tab-bar">
@@ -1795,7 +1813,9 @@ function el(id) { return document.getElementById(id); }
 function renderSummary() {
   const s = D.summary || {};
   const f = typeof getFilters === 'function' ? getFilters() : {};
-  const hasFilters = f.asset || f.system || f.status || f.dir || f.search || f.pnl || f.conf || f.age || f.tpRem || f.conflicts || window._provenOnlyFilter || window._scoreGateFilter;
+  const scoreTierActive = (el('f-score-tier') || {}).value || '';
+  const sortActive = (el('f-sort') || {}).value || '';
+  const hasFilters = f.asset || f.system || f.status || f.dir || f.search || f.pnl || f.conf || f.age || f.tpRem || f.conflicts || f.timeframe || scoreTierActive || sortActive || window._provenOnlyFilter || window._scoreGateFilter;
 
   // When filters active, recompute stats from filtered picks
   let activePicks = D.picks?.active || [];
@@ -2049,6 +2069,18 @@ function renderSummary() {
       if (f.tpRem) tags.push('<span class="filter-tag">TP Rem ≤ ' + f.tpRem + '%</span>');
       if (f.search) tags.push('<span class="filter-tag">Search: ' + f.search + '</span>');
       if (f.conflicts && f.conflicts !== '') tags.push('<span class="filter-tag">' + f.conflicts + '</span>');
+      // Score tier
+      const scoreTierVal = (el('f-score-tier') || {}).value || '';
+      if (scoreTierVal) {
+        const scoreTierText = el('f-score-tier').options[el('f-score-tier').selectedIndex]?.textContent || scoreTierVal;
+        tags.push('<span class="filter-tag" style="background:#eab30833;border-color:#eab308;color:#eab308">Score: ' + scoreTierText + '</span>');
+      }
+      // Sort
+      const sortVal = (el('f-sort') || {}).value || '';
+      if (sortVal) {
+        const sortText = el('f-sort').options[el('f-sort').selectedIndex]?.textContent || sortVal;
+        tags.push('<span class="filter-tag" style="background:#6b728033;border-color:#6b7280;color:#9ca3af">Sort: ' + sortText + '</span>');
+      }
       indicator.innerHTML = '⚠️ <strong>Filtered view</strong> — metrics above reflect only: ' + tags.join(' ') + ' <span style="color:#6b7280;margin-left:6px">(showing ' + totalActive + ' of ' + (D.picks?.active||[]).length + ' total active picks)</span>';
       indicator.style.display = 'block';
     } else {
@@ -4922,11 +4954,26 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
 });
 
 // ── Filter events ──
-function onFilterChange() { renderSummary(); renderPicks(); }
+function updateFilterGlow() {
+  ['f-asset','f-system','f-status','f-dir','f-pnl','f-conf','f-age','f-tp-rem','f-sort','f-conflicts','f-timeframe'].forEach(id => {
+    const e = el(id);
+    if (e) e.classList.toggle('filter-glow', e.value !== '');
+  });
+  const search = el('f-search');
+  if (search) search.classList.toggle('filter-glow', search.value.trim() !== '');
+  // Also check score-tier dropdown
+  const scoreTier = el('f-score-tier');
+  if (scoreTier) scoreTier.classList.toggle('filter-glow', scoreTier.value !== '');
+}
+function onFilterChange() { updateFilterGlow(); renderSummary(); renderPicks(); }
 ['f-asset', 'f-system', 'f-status', 'f-dir', 'f-pnl', 'f-conf', 'f-age', 'f-tp-rem', 'f-sort', 'f-conflicts', 'f-timeframe'].forEach(id => {
   el(id).addEventListener('change', onFilterChange);
 });
 el('f-search').addEventListener('input', onFilterChange);
+// Score tier dropdown also needs glow
+if (el('f-score-tier')) el('f-score-tier').addEventListener('change', onFilterChange);
+// Apply glow on initial load
+setTimeout(updateFilterGlow, 500);
 
 // ── Refresh button ──
 el('btn-refresh').addEventListener('click', () => {
