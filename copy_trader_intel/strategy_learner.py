@@ -228,6 +228,57 @@ def reconstruct_trades(fills):
                 })
 
     closed_trades.sort(key=lambda x: x.get("entry_time_ms", 0))
+
+    # FALLBACK: If FIFO produced too few trades but we have close fills with closedPnl,
+    # use close fills directly. This handles traders with overlapping/partial fills
+    # where opens < closes (common on Hyperliquid).
+    if len(closed_trades) < 5:
+        close_fills = [f for f in fills if "Close" in f.get("dir", "") and float(f.get("closedPnl", 0)) != 0]
+        if len(close_fills) >= 5:
+            closed_trades = []
+            for f in close_fills:
+                coin = f.get("coin", "")
+                d = f.get("dir", "")
+                px = float(f.get("px", 0))
+                sz = float(f.get("sz", 0))
+                t = f.get("time", 0)
+                cpnl = float(f.get("closedPnl", 0))
+                fee = float(f.get("fee", 0))
+                is_liq = f.get("liquidation", False)
+                direction = "LONG" if "Long" in d else "SHORT"
+
+                dt_utc = datetime.fromtimestamp(t / 1000, tz=timezone.utc)
+                dt_est = dt_utc.astimezone(TZ_EST)
+
+                closed_trades.append({
+                    "coin": coin,
+                    "direction": direction,
+                    "entry_price": px,  # approximate (close price as proxy)
+                    "exit_price": px,
+                    "entry_time_ms": t,
+                    "exit_time_ms": t,
+                    "hold_hours": 0,  # unknown from close fills alone
+                    "pnl_pct": round(cpnl / (px * sz) * 100, 4) if px * sz > 0 else 0,
+                    "pnl_dollar": cpnl,
+                    "entry_size": sz,
+                    "exit_size": sz,
+                    "entry_fee": 0,
+                    "exit_fee": fee,
+                    "is_win": cpnl > 0,
+                    "entry_hour_utc": dt_utc.hour,
+                    "exit_hour_utc": dt_utc.hour,
+                    "entry_hour_est": dt_est.hour,
+                    "exit_hour_est": dt_est.hour,
+                    "entry_time_est": dt_est.strftime("%Y-%m-%d %H:%M EST"),
+                    "exit_time_est": dt_est.strftime("%Y-%m-%d %H:%M EST"),
+                    "entry_day": DAY_NAMES[dt_utc.weekday()],
+                    "exit_day": DAY_NAMES[dt_utc.weekday()],
+                    "was_liquidated": is_liq,
+                    "notional_usd": round(px * sz, 2),
+                    "_from_close_fill": True,
+                })
+            closed_trades.sort(key=lambda x: x.get("entry_time_ms", 0))
+
     return closed_trades
 
 
