@@ -1,34 +1,11 @@
 {
   "created_at": "2026-03-21T08:48:06.066016+00:00",
   "starting_balance": 10000,
-  "current_balance": 10000,
+  "current_balance": 9998.335707420883,
   "leverage": 1,
   "tracker_type": "copytrader_raw_ungated",
   "description": "UNGATED copy trader forward-test. Accepts ALL picks with NO safety gates (no min score, no blacklist, no correlation limits, no LONG-only, no cooldowns). Purpose: compare pure signals vs gated version to see if gates add value.",
   "positions": {
-    "FETUSDT_winner_pattern_precursor": {
-      "symbol": "FETUSDT",
-      "strategy": "winner_pattern_precursor",
-      "direction": "BUY",
-      "entry_price": 0.233072,
-      "take_profit": 0.24705632,
-      "stop_loss": 0.22607984,
-      "score": 21.0,
-      "position_size": 50.0,
-      "leverage": 1,
-      "opened_at": "2026-03-21T08:48:06.960285+00:00",
-      "current_pnl_pct": -0.7178039404132662,
-      "current_pnl_usdt": -0.3589019702066331,
-      "hwm_price": 0.233072,
-      "trailing_stop": 0,
-      "high_water_mark_pnl": 0,
-      "ml_score_at_entry": 0.21,
-      "conformal_multiplier": 0.5,
-      "consensus_count": 1,
-      "ungated": true,
-      "current_price": 0.231399,
-      "last_checked": "2026-03-21T08:53:20.979756+00:00"
-    },
     "STABLEUSDT_hl_funding_fade": {
       "symbol": "STABLEUSDT",
       "strategy": "hl_funding_fade",
@@ -124,8 +101,8 @@
       "position_size": 50.0,
       "leverage": 1,
       "opened_at": "2026-03-21T08:48:06.960285+00:00",
-      "current_pnl_pct": 0,
-      "current_pnl_usdt": 0,
+      "current_pnl_pct": -0.2550658920221057,
+      "current_pnl_usdt": -0.12753294601105286,
       "hwm_price": 70570.0,
       "trailing_stop": 0,
       "high_water_mark_pnl": 0.001417032733456143,
@@ -133,8 +110,8 @@
       "conformal_multiplier": 0.5,
       "consensus_count": 1,
       "ungated": true,
-      "current_price": 70571.0,
-      "last_checked": "2026-03-21T08:53:20.979756+00:00"
+      "current_price": 70390.0,
+      "last_checked": "2026-03-21T19:32:54.507572+00:00"
     },
     "USD1USDT_winner_pattern_precursor": {
       "symbol": "USD1USDT",
@@ -219,9 +196,60 @@
       "conformal_multiplier": 0.5,
       "consensus_count": 1,
       "ungated": true
+    },
+    "XAGUSDT_binance_smart_money": {
+      "symbol": "XAGUSDT",
+      "strategy": "binance_smart_money",
+      "direction": "LONG",
+      "entry_price": 67.99,
+      "take_profit": 71.72945,
+      "stop_loss": 65.9503,
+      "score": 74.0,
+      "position_size": 40.0,
+      "leverage": 1,
+      "opened_at": "2026-03-21T19:32:54.507572+00:00",
+      "current_pnl_pct": 0,
+      "current_pnl_usdt": 0,
+      "hwm_price": 67.99,
+      "trailing_stop": 0,
+      "high_water_mark_pnl": 0,
+      "ml_score_at_entry": 0.74,
+      "conformal_multiplier": 0.5,
+      "consensus_count": 1,
+      "ungated": true
     }
   },
-  "closed_positions": [],
+  "closed_positions": [
+    {
+      "symbol": "FETUSDT",
+      "strategy": "winner_pattern_precursor",
+      "direction": "BUY",
+      "entry_price": 0.233072,
+      "take_profit": 0.24705632,
+      "stop_loss": 0.22607984,
+      "score": 21.0,
+      "position_size": 50.0,
+      "leverage": 1,
+      "opened_at": "2026-03-21T08:48:06.960285+00:00",
+      "current_pnl_pct": -0.7178039404132662,
+      "current_pnl_usdt": -0.3589019702066331,
+      "hwm_price": 0.233072,
+      "trailing_stop": 0,
+      "high_water_mark_pnl": 0,
+      "ml_score_at_entry": 0.21,
+      "conformal_multiplier": 0.5,
+      "consensus_count": 1,
+      "ungated": true,
+      "current_price": 0.231399,
+      "last_checked": "2026-03-21T08:53:20.979756+00:00",
+      "close_reason": "SL_HIT",
+      "close_price": 0.225314,
+      "close_time": "2026-03-21T19:32:54.507572+00:00",
+      "pnl_pct": -3.328585158234372,
+      "pnl_usdt": -1.664292579117186,
+      "hours_held": 10.7
+    }
+  ],
   "snapshots": [
     {
       "time": "2026-03-21T08:48:06.960285+00:00",
@@ -242,22 +270,32 @@
       "total_trades": 10,
       "wins": 0,
       "losses": 0
+    },
+    {
+      "time": "2026-03-21T19:32:54.507572+00:00",
+      "balance": 9998.335707420883,
+      "unrealized_pnl": -0.12753294601105286,
+      "equity": 9998.208174474872,
+      "open_positions": 10,
+      "total_trades": 11,
+      "wins": 0,
+      "losses": 1
     }
   ],
   "stats": {
-    "total_trades": 10,
+    "total_trades": 11,
     "wins": 0,
-    "losses": 0,
+    "losses": 1,
     "tp_hits": 0,
-    "sl_hits": 0,
+    "sl_hits": 1,
     "trailing_stops": 0,
     "time_exits": 0,
-    "total_pnl_usdt": 0,
+    "total_pnl_usdt": -1.664292579117186,
     "best_trade_pnl": 0,
-    "worst_trade_pnl": 0,
+    "worst_trade_pnl": -1.664292579117186,
     "copytrader_metrics": {
-      "avg_hold_hours": 0,
-      "total_hold_hours": 0,
+      "avg_hold_hours": 10.7,
+      "total_hold_hours": 10.7,
       "hold_duration_buckets": {
         "0-4h": {
           "trades": 0,
@@ -265,9 +303,9 @@
           "pnl": 0
         },
         "4-12h": {
-          "trades": 0,
+          "trades": 1,
           "wins": 0,
-          "pnl": 0
+          "pnl": -1.66
         },
         "12-24h": {
           "trades": 0,
@@ -280,7 +318,13 @@
           "pnl": 0
         }
       },
-      "entry_hour_performance": {}
+      "entry_hour_performance": {
+        "8": {
+          "trades": 1,
+          "wins": 0,
+          "pnl": -1.66
+        }
+      }
     }
   }
 }
