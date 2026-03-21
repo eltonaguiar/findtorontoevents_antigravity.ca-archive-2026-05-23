@@ -45,19 +45,17 @@ Current filter at score>=50 is TOO AGGRESSIVE — killing 76% of winning picks.
 - [ ] Add strategy-family scoring weights to score calculation
 
 ### LOW-SCORE TRACKER SNAPSHOT (auto-updated)
-**Last scan:** 2026-03-21 12:20:28 UTC
-**Low-score winners:** 134 picks with score <50 and PnL > 0
-**Total missed PnL:** +219.44%
+**Last scan:** 2026-03-21 13:25:01 UTC
+**Low-score winners:** 132 picks with score <50 and PnL > 0
+**Total missed PnL:** +218.66%
 
 | Strategy Family | Winners | Total PnL% | Avg Score | Recommended Boost |
 |-----------------|---------|------------|-----------|-------------------|
-| copy_trader_highscore | 73 | +106.9% | 30 | +25 |
-| rapid_fire | 19 | +48.5% | 40 | +15 |
-| kimi_signal_tracking | 18 | +44.9% | 25 | +30 |
-| copy_trader_clones | 12 | +12.7% | 26 | +28 |
-| copy_trader_intel | 7 | +5.7% | 34 | +21 |
-| alpha_engine | 3 | +0.4% | 42 | - |
-| super_signals | 2 | +0.2% | 30 | - |
+| copy_trader_highscore | 73 | +111.4% | 30 | +25 |
+| rapid_fire | 17 | +47.4% | 40 | +14 |
+| kimi_signal_tracking | 20 | +42.9% | 25 | +30 |
+| copy_trader_clones | 14 | +10.6% | 26 | +29 |
+| copy_trader_intel | 8 | +6.5% | 34 | +21 |
 
 **Top 10 hidden winners:**
 
@@ -65,12 +63,12 @@ Current filter at score>=50 is TOO AGGRESSIVE — killing 76% of winning picks.
 |--------|-------|-------|--------|
 | WAXPUSDT | +17.29% | 46 | rapid_fire |
 | FARTCOINUSDT | +14.44% | 40 | copy_trader_highscore |
-| ATOM-USD | +7.00% | 18 | kimi_signal_tracking |
 | FIL-USD | +6.05% | 20 | kimi_signal_tracking |
-| XRP-USD | +5.67% | 18 | kimi_signal_tracking |
+| XRP-USD | +5.96% | 18 | kimi_signal_tracking |
+| SOL-USD | +5.68% | 18 | kimi_signal_tracking |
 | WLDUSDT | +5.55% | 35 | copy_trader_highscore |
-| SOL-USD | +5.31% | 18 | kimi_signal_tracking |
 | PUMPUSDT | +5.15% | 36 | copy_trader_highscore |
+| ATOM-USD | +4.98% | 18 | kimi_signal_tracking |
 | PENGUUSDT | +4.93% | 36 | rapid_fire |
 | WAXPUSDT | +4.79% | 36 | rapid_fire |
 
