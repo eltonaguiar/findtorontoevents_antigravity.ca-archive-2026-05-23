@@ -4134,7 +4134,7 @@ function renderOverview() {
   breakdownRows += tierRow('Systems WR < 50% (min 5)', '#ef4444', '\u2717', wrBadAgg, wrBad.map(s=>s.name), wrBad);
 
   // ── Timeframe Stats ──
-  const tfStats = s.timeframe_stats || {};
+  const tfStats = (D.summary || {}).timeframe_stats || {};
   const tfLabels = {'24h': 'Last 24h', '7d': 'Last 7d', '30d': 'Last 30d', 'all': 'All Time'};
   let tfRows = '';
   for (const [k, label] of Object.entries(tfLabels)) {
