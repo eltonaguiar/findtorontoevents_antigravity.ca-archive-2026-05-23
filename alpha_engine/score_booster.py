@@ -366,6 +366,37 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
             "pnl_pct": round(_float(pick.get("pnl_pct", 0)), 2),
         })
 
+    # ── Opposing-pick penalty: penalize when same symbol has LONG and SHORT ──
+    # XRP at score 100 LONG + score 100 SHORT = contradiction = neither is trustworthy
+    symbol_dirs = defaultdict(list)
+    for pick in active_picks:
+        sym = pick.get("symbol", "").upper().replace("-USD", "USDT")
+        d = str(pick.get("direction", pick.get("signal_type", ""))).upper()
+        if d in ("LONG", "BUY"):
+            symbol_dirs[sym].append(("LONG", pick))
+        elif d in ("SHORT", "SELL"):
+            symbol_dirs[sym].append(("SHORT", pick))
+
+    opposing_penalized = 0
+    for sym, entries in symbol_dirs.items():
+        dirs = set(d for d, _ in entries)
+        if len(dirs) > 1:  # Both LONG and SHORT exist
+            for _, pick in entries:
+                old = _float(pick.get("score", 0))
+                pick["score"] = max(0, int(old * 0.80))  # -20% penalty
+                pick["_opposing_penalty"] = True
+                opposing_penalized += 1
+    if opposing_penalized:
+        log.info("Opposing-pick penalty: %d picks penalized (-20%%) across %d contested symbols",
+                 opposing_penalized, sum(1 for d in symbol_dirs.values() if len(set(x[0] for x in d)) > 1))
+
+    # ── Cap all scores at 100 (safety net) ──
+    for pick in active_picks:
+        s = _float(pick.get("score", 0))
+        if s > 100:
+            pick["score"] = 100
+            pick["_capped_at_100"] = True
+
     # ── Save updated payload ──
     log.info("Boosted %d picks (total +%d score points)", boosted_count, total_boost_pts)
 

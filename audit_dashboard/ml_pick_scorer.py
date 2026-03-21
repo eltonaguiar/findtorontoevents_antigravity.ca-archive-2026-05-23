@@ -72,8 +72,8 @@ def enhance_pick(pick, model):
     ml_multiplier = meta_prob * hindsight_prob * skyrocket_score * 1.1  # Alpha bonus
     
     original_score = pick.get('score', 50)
-    enhanced_score = original_score * ml_multiplier
-    
+    enhanced_score = min(100, original_score * ml_multiplier)  # Cap at 100
+
     pick['ml_meta_prob'] = round(meta_prob, 3)
     pick['hindsight_win_prob'] = round(hindsight_prob, 3)
     pick['skyrocket_potential'] = round(skyrocket_score, 3)
