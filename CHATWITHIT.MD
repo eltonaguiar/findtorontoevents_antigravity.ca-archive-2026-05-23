@@ -275,31 +275,33 @@ TSMOM Blend (Sharpe 1.31), Cross-Asset TSMOM (1.84), FX Multi-Factor (0.95), Don
 | `copy_trader_intel/data/quality_backtest_results.json` | Full quality grades, strategies, and backtest output (1,071 lines) |
 
 ### LOW-SCORE TRACKER SNAPSHOT (auto-updated)
-**Last scan:** 2026-03-21 15:15:57 UTC
-**Low-score winners:** 181 picks with score <50 and PnL > 0
-**Total missed PnL:** +412.47%
+**Last scan:** 2026-03-21 16:19:59 UTC
+**Low-score winners:** 262 picks with score <50 and PnL > 0
+**Total missed PnL:** +532.36%
 
 | Strategy Family | Winners | Total PnL% | Avg Score | Recommended Boost |
 |-----------------|---------|------------|-----------|-------------------|
-| copy_trader_intel | 88 | +218.7% | 37 | +18 |
-| copy_trader_highscore | 71 | +129.0% | 32 | +23 |
-| rapid_fire | 6 | +26.7% | 39 | +15 |
-| kimi_signal_tracking | 9 | +18.0% | 26 | +29 |
-| alpha_engine | 3 | +15.4% | 27 | +28 |
-| copy_trader_clones | 4 | +4.7% | 20 | - |
+| copy_trader_intel | 129 | +296.4% | 38 | +17 |
+| copy_trader_highscore | 92 | +168.7% | 34 | +21 |
+| rapid_fire | 28 | +59.8% | 40 | +15 |
+| kimi_signal_tracking | 9 | +4.6% | 33 | - |
+| copy_trader_clones | 1 | +1.3% | 18 | - |
+| alpha_engine | 1 | +1.0% | 40 | - |
+| quan_engine | 1 | +0.4% | 31 | - |
+| super_signals | 1 | +0.2% | 44 | - |
 
 **Top 10 hidden winners:**
 
 | Symbol | PnL% | Score | Family |
 |--------|-------|-------|--------|
-| WAXPUSDT | +17.29% | 46 | rapid_fire |
-| ANIMEUSDT | +15.36% | 35 | alpha_engine |
-| FARTCOINUSDT | +14.44% | 40 | copy_trader_highscore |
-| POPCATUSDT | +11.56% | 39 | copy_trader_intel |
-| SPXUSDT | +9.26% | 39 | copy_trader_intel |
-| WLDUSDT | +8.72% | 34 | copy_trader_intel |
-| UNIUSDT | +8.56% | 36 | copy_trader_intel |
-| ZENUSDT | +7.08% | 39 | copy_trader_intel |
-| TURBOUSDT | +7.05% | 36 | copy_trader_intel |
-| CAKEUSDT | +6.73% | 36 | copy_trader_intel |
+| WLDUSDT | +9.91% | 35 | copy_trader_highscore |
+| UNIUSDT | +9.52% | 36 | copy_trader_intel |
+| BERAUSDT | +9.12% | 39 | copy_trader_intel |
+| NIGHTUSDT | +8.16% | 36 | rapid_fire |
+| KATUSDT | +7.95% | 39 | rapid_fire |
+| FETUSDT | +7.93% | 25 | copy_trader_highscore |
+| FETUSDT | +7.93% | 18 | copy_trader_highscore |
+| FETUSDT | +7.93% | 24 | copy_trader_highscore |
+| FILUSDT | +7.59% | 39 | copy_trader_intel |
+| XPLUSDT | +7.50% | 42 | copy_trader_intel |
 
