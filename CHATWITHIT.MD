@@ -45,33 +45,32 @@ Current filter at score>=50 is TOO AGGRESSIVE — killing 76% of winning picks.
 - [ ] Add strategy-family scoring weights to score calculation
 
 ### LOW-SCORE TRACKER SNAPSHOT (auto-updated)
-**Last scan:** 2026-03-21 09:16:44 UTC
-**Low-score winners:** 137 picks with score <50 and PnL > 0
-**Total missed PnL:** +339.20%
+**Last scan:** 2026-03-21 10:17:05 UTC
+**Low-score winners:** 52 picks with score <50 and PnL > 0
+**Total missed PnL:** +105.37%
 
 | Strategy Family | Winners | Total PnL% | Avg Score | Recommended Boost |
 |-----------------|---------|------------|-----------|-------------------|
-| copy_trader_highscore | 71 | +181.0% | 33 | +22 |
-| copy_trader_intel | 36 | +88.6% | 36 | +19 |
-| rapid_fire | 12 | +35.1% | 41 | +14 |
-| kimi_signal_tracking | 14 | +31.1% | 24 | +31 |
-| copy_trader_clones | 1 | +2.2% | 18 | - |
-| super_signals | 1 | +1.0% | 40 | - |
-| quan_engine | 1 | +0.1% | 31 | - |
-| alpha_engine | 1 | +0.0% | 25 | - |
+| copy_trader_highscore | 21 | +37.5% | 45 | +10 |
+| kimi_signal_tracking | 11 | +29.1% | 38 | +17 |
+| copy_trader_intel | 9 | +19.4% | 37 | +18 |
+| goldmine_stocks | 8 | +18.5% | 37 | +17 |
+| quan_engine | 1 | +0.5% | 31 | - |
+| kimi_riseoftheclaw | 1 | +0.4% | 41 | - |
+| alpha_engine | 1 | +0.0% | 35 | - |
 
 **Top 10 hidden winners:**
 
 | Symbol | PnL% | Score | Family |
 |--------|-------|-------|--------|
-| FARTCOINUSDT | +14.44% | 41 | copy_trader_highscore |
-| FARTCOINUSDT | +14.44% | 40 | copy_trader_highscore |
-| SPXUSDT | +11.27% | 39 | copy_trader_intel |
-| TRUMPUSDT | +9.88% | 36 | copy_trader_highscore |
-| ASTERUSDT | +9.71% | 36 | copy_trader_highscore |
-| FETUSDT | +9.64% | 15 | copy_trader_highscore |
-| FETUSDT | +9.64% | 21 | copy_trader_highscore |
-| POLYXUSDT | +9.03% | 34 | rapid_fire |
-| WLFIUSDT | +8.00% | 36 | copy_trader_intel |
-| HYPEUSDT | +7.42% | 40 | copy_trader_intel |
+| COP | +7.69% | 24 | goldmine_stocks |
+| ATOM-USD | +7.00% | 35 (boosted) | kimi_signal_tracking |
+| FIL-USD | +6.86% | 37 (boosted) | kimi_signal_tracking |
+| SOL-USD | +5.74% | 35 (boosted) | copy_trader_intel |
+| XRP-USD | +5.37% | 35 (boosted) | copy_trader_intel |
+| BCH-USD | +4.70% | 37 (boosted) | copy_trader_intel |
+| FETUSDT | +4.37% | 39 (boosted) | copy_trader_highscore |
+| FETUSDT | +4.37% | 45 (boosted) | copy_trader_highscore |
+| JPY=X | +3.88% | 49 (boosted) | kimi_signal_tracking |
+| XOM | +3.61% | 41 | goldmine_stocks |
 
