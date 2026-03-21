@@ -354,29 +354,28 @@ TSMOM Blend (Sharpe 1.31), Cross-Asset TSMOM (1.84), FX Multi-Factor (0.95), Don
 | `copy_trader_intel/data/quality_backtest_results.json` | Full quality grades, strategies, and backtest output (1,071 lines) |
 
 ### LOW-SCORE TRACKER SNAPSHOT (auto-updated)
-**Last scan:** 2026-03-21 19:18:41 UTC
-**Low-score winners:** 54 picks with score <50 and PnL > 0
-**Total missed PnL:** +81.38%
+**Last scan:** 2026-03-21 21:17:52 UTC
+**Low-score winners:** 20 picks with score <50 and PnL > 0
+**Total missed PnL:** +7.57%
 
 | Strategy Family | Winners | Total PnL% | Avg Score | Recommended Boost |
 |-----------------|---------|------------|-----------|-------------------|
-| rapid_fire | 19 | +39.1% | 45 | +10 |
-| copy_trader_highscore | 28 | +36.5% | 43 | +12 |
-| kimi_signal_tracking | 6 | +4.6% | 35 | - |
-| alpha_engine | 1 | +1.1% | 46 | - |
+| copy_trader_highscore | 14 | +6.1% | 32 | +23 |
+| rapid_fire | 1 | +0.8% | 30 | - |
+| kimi_signal_tracking | 5 | +0.7% | 24 | - |
 
 **Top 10 hidden winners:**
 
 | Symbol | PnL% | Score | Family |
 |--------|-------|-------|--------|
-| SIGNUSDT | +7.65% | 46 (boosted) | rapid_fire |
-| KATUSDT | +7.33% | 46 (boosted) | rapid_fire |
-| BARDUSDT | +6.80% | 44 (boosted) | rapid_fire |
-| PUMPUSDT | +5.35% | 46 (boosted) | copy_trader_highscore |
-| PENGUUSDT | +4.87% | 46 (boosted) | copy_trader_highscore |
-| WLDUSDT | +4.64% | 44 (boosted) | copy_trader_highscore |
-| DOTUSDT | +4.16% | 46 (boosted) | copy_trader_highscore |
-| ROBOUSDT | +3.03% | 46 (boosted) | rapid_fire |
-| PHAUSDT | +2.81% | 46 (boosted) | rapid_fire |
-| VIRTUALUSDT | +2.79% | 46 (boosted) | copy_trader_highscore |
+| SOLUSDT | +1.37% | 29 | copy_trader_highscore |
+| BNBUSDT | +1.08% | 42 | copy_trader_highscore |
+| ADAUSDT | +0.83% | 19 | copy_trader_highscore |
+| ETHUSDT | +0.81% | 29 | copy_trader_highscore |
+| RENDERUSDT | +0.78% | 30 | rapid_fire |
+| UNIUSDT | +0.66% | 46 | copy_trader_highscore |
+| LTCUSDT | +0.34% | 19 | kimi_signal_tracking |
+| ONDOUSDT | +0.23% | 24 | copy_trader_highscore |
+| HYPEUSDT | +0.22% | 42 | copy_trader_highscore |
+| AVAXUSDT | +0.21% | 49 | copy_trader_highscore |
 
