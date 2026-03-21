@@ -625,8 +625,21 @@ def run_check():
         # Check if price below key EMAs (from pick metadata if available)
         if pick.get("below_ema21", False) or pick.get("below_ema50", False): bearish_count += 1
         if direction in ("LONG", "BUY") and bearish_count >= 3:
-            print(f"  [REGIME BLOCK] {sym} LONG blocked: {bearish_count} bearish signals (RSI={_rsi:.0f}, F&G={_fg:.0f}, regime={_regime})")
-            continue
+            # BYPASS: A/S tier (score >= 75) or proven copy trader consensus
+            _strat_lower = strategy.lower()
+            _is_bypass = (
+                score >= 75  # A/S tier: 100% WR on 3 trades
+                or "binance_smart_money" in _strat_lower  # 100% WR in bearish
+                or ("copy_" in _strat_lower and float(pick.get("confidence", 0) or 0) >= 0.85)  # High-conf copy trader
+                or ("ct_consensus" in _strat_lower)  # Cross-trader consensus
+            )
+            if _is_bypass:
+                print(f"  [REGIME BYPASS] {sym} LONG allowed despite {bearish_count} bearish signals: score={score:.0f} strat={strategy[:30]} (SIZE HALVED)")
+                pick["_regime_bypass"] = True
+                pick["_regime_size_mult"] = 0.5  # Enter at half size in bearish
+            else:
+                print(f"  [REGIME BLOCK] {sym} LONG blocked: {bearish_count} bearish signals (RSI={_rsi:.0f}, F&G={_fg:.0f}, regime={_regime})")
+                continue
         if direction in ("SHORT", "SELL") and bearish_count == 0 and _rsi < 30:
             print(f"  [REGIME BLOCK] {sym} SHORT blocked: 0 bearish signals + RSI oversold")
             continue
